@@ -16,7 +16,7 @@
 """Unit tests for embargo teardown nodes (teardown.py)."""
 
 import logging
-from typing import cast
+from typing import Any, cast
 from unittest.mock import ANY, MagicMock, patch
 
 import py_trees
@@ -62,6 +62,7 @@ from vultron.core.models.embargo_termination import (
     TerminationCauseKind,
     ThreatSignal,
 )
+from vultron.core.models.protocols import PersistableModel
 from vultron.core.states.em import EM
 from vultron.core.states.embargo_register import (
     EmbargoRegisterStatus,
@@ -98,7 +99,7 @@ def _setup_blackboard_with_factory(
 class TestHasEmbargoActiveNode:
     """Tests for HasEmbargoActiveNode."""
 
-    def test_returns_success_when_em_active(self):
+    def test_returns_success_when_em_active(self) -> None:
         """Returns SUCCESS when EM state is ACTIVE."""
         dl = SqliteDataLayer(
             "sqlite:///:memory:",
@@ -118,7 +119,7 @@ class TestHasEmbargoActiveNode:
 
         assert node.status == py_trees.common.Status.SUCCESS
 
-    def test_returns_success_when_em_revise(self):
+    def test_returns_success_when_em_revise(self) -> None:
         """Returns SUCCESS when EM state is REVISE (also an active embargo)."""
         dl = SqliteDataLayer(
             "sqlite:///:memory:",
@@ -138,7 +139,7 @@ class TestHasEmbargoActiveNode:
 
         assert node.status == py_trees.common.Status.SUCCESS
 
-    def test_returns_failure_when_em_exited(self):
+    def test_returns_failure_when_em_exited(self) -> None:
         """Returns FAILURE when EM state is EXITED (teardown already done)."""
         dl = SqliteDataLayer(
             "sqlite:///:memory:",
@@ -158,7 +159,7 @@ class TestHasEmbargoActiveNode:
 
         assert node.status == py_trees.common.Status.FAILURE
 
-    def test_returns_failure_when_case_missing(self):
+    def test_returns_failure_when_case_missing(self) -> None:
         """Returns FAILURE when case is not found in the DataLayer."""
         dl = SqliteDataLayer(
             "sqlite:///:memory:",
@@ -206,7 +207,7 @@ class TestTerminationCauseIsAdmissibleNode:
         return node
 
     @pytest.mark.spec("EMB-13-005")
-    def test_the_case_manager_may_name_a_threat_signal(self):
+    def test_the_case_manager_may_name_a_threat_signal(self) -> None:
         node = self._tick(
             "tca-manager",
             CASE_MANAGER_ACTOR,
@@ -215,7 +216,7 @@ class TestTerminationCauseIsAdmissibleNode:
         assert node.status == py_trees.common.Status.SUCCESS
 
     @pytest.mark.spec("EMB-13-005")
-    def test_a_participant_threat_signal_is_refused(self):
+    def test_a_participant_threat_signal_is_refused(self) -> None:
         node = self._tick(
             "tca-owner",
             OTHER_PARTICIPANT_ACTOR,
@@ -235,12 +236,14 @@ class TestTerminationCauseIsAdmissibleNode:
         ],
         ids=["no-cause", "fix-ready"],
     )
-    def test_a_participant_may_name_any_other_cause(self, termination):
+    def test_a_participant_may_name_any_other_cause(
+        self, termination: EmbargoTermination
+    ) -> None:
         node = self._tick("tca-other", OTHER_PARTICIPANT_ACTOR, termination)
         assert node.status == py_trees.common.Status.SUCCESS
 
     @pytest.mark.spec("EMB-13-005")
-    def test_a_threat_signal_with_no_case_manager_is_refused(self):
+    def test_a_threat_signal_with_no_case_manager_is_refused(self) -> None:
         """No CASE_MANAGER resolves, so no sender is it: refused."""
         dl = SqliteDataLayer(
             "sqlite:///:memory:",
@@ -269,7 +272,7 @@ class TestTerminationCauseIsAdmissibleNode:
         assert "case status update" in node.feedback_message
 
     @pytest.mark.spec("EMB-13-005")
-    def test_a_threat_signal_on_a_missing_case_fails(self):
+    def test_a_threat_signal_on_a_missing_case_fails(self) -> None:
         dl = SqliteDataLayer(
             "sqlite:///:memory:",
             actor_id="https://test.example/api/v2/actors/test-actor",
@@ -298,7 +301,7 @@ class TestClearActiveEmbargoNode:
     """Tests for ClearActiveEmbargoNode."""
 
     @pytest.mark.spec("EMB-07-001")
-    def test_transitions_em_active_to_exited_and_clears_pointer(self):
+    def test_transitions_em_active_to_exited_and_clears_pointer(self) -> None:
         """Terminates the ACTIVE entry: EM derives EXITED and no embargo is active."""
         dl = SqliteDataLayer(
             "sqlite:///:memory:",
@@ -330,7 +333,7 @@ class TestClearActiveEmbargoNode:
 
     @pytest.mark.spec("EP-08-003")
     @pytest.mark.spec("EP-08-004")
-    def test_teardown_forgets_every_open_revision(self):
+    def test_teardown_forgets_every_open_revision(self) -> None:
         """The replay path cancels every open revision and prunes the index.
 
         ``ClearActiveEmbargoNode`` applies the ``TERMINATE`` step through
@@ -384,7 +387,9 @@ class TestClearActiveEmbargoNode:
             if e.id_ in revisions
         } == {rid: EmbargoRegisterStatus.CANCELLED for rid in revisions}
 
-    def test_teardown_logged_in_narrative_form(self, caplog):
+    def test_teardown_logged_in_narrative_form(
+        self, caplog: pytest.LogCaptureFixture
+    ) -> None:
         """EM ACTIVE → EXITED is logged at INFO (SL-04-001, AC-16)."""
         dl = SqliteDataLayer(
             "sqlite:///:memory:",
@@ -424,7 +429,9 @@ class TestClearActiveEmbargoNode:
             f" for case '{case.id_}'"
         )
 
-    def test_cleared_embargo_detail_line_is_debug(self, caplog):
+    def test_cleared_embargo_detail_line_is_debug(
+        self, caplog: pytest.LogCaptureFixture
+    ) -> None:
         """The verbose "Cleared active embargo" detail line is DEBUG."""
         dl = SqliteDataLayer(
             "sqlite:///:memory:",
@@ -460,7 +467,7 @@ class TestClearActiveEmbargoNode:
         assert all(r.levelno == logging.DEBUG for r in detail)
 
     @pytest.mark.spec("EMB-07-002")
-    def test_transitions_em_revise_to_exited(self):
+    def test_transitions_em_revise_to_exited(self) -> None:
         """Transitions EM.REVISE → EXITED."""
         dl = SqliteDataLayer(
             "sqlite:///:memory:",
@@ -490,7 +497,7 @@ class TestClearActiveEmbargoNode:
         assert updated.current_status.em.state == EM.EXITED
 
     @pytest.mark.spec("EMB-07-003")
-    def test_idempotent_when_already_exited(self):
+    def test_idempotent_when_already_exited(self) -> None:
         """Returns SUCCESS without modifying state when EM already EXITED."""
         dl = SqliteDataLayer(
             "sqlite:///:memory:",
@@ -519,7 +526,9 @@ class TestClearActiveEmbargoNode:
         updated = cast(VulnerabilityCase, dl.read(case.id_))
         assert updated.current_status.em.state == EM.EXITED
 
-    def test_state_sync_override_for_unexpected_em_state(self, caplog):
+    def test_state_sync_override_for_unexpected_em_state(
+        self, caplog: pytest.LogCaptureFixture
+    ) -> None:
         """A teardown with no embargo in force is logged and changes nothing.
 
         The register refuses to terminate an embargo that is not ``ACTIVE``
@@ -561,7 +570,7 @@ class TestClearActiveEmbargoNode:
         assert updated.embargo_register == []
 
     @pytest.mark.spec("CM-23-016")
-    def test_ends_only_the_embargo_the_update_names(self):
+    def test_ends_only_the_embargo_the_update_names(self) -> None:
         """A ``Remove`` naming an embargo not in force ends nothing, even
         though another embargo is in force (ADR-0122, #4294 AC-3)."""
         dl = SqliteDataLayer(
@@ -593,7 +602,7 @@ class TestClearActiveEmbargoNode:
         assert updated.em_state == EM.REVISE
         assert updated.active_embargo_id == _e1(case)
 
-    def test_returns_failure_when_case_missing(self):
+    def test_returns_failure_when_case_missing(self) -> None:
         """Returns FAILURE when the case is not found in the DataLayer."""
         dl = SqliteDataLayer(
             "sqlite:///:memory:",
@@ -618,7 +627,7 @@ class TestClearActiveEmbargoNode:
 
         assert node.status == py_trees.common.Status.FAILURE
 
-    def test_single_save_call(self):
+    def test_single_save_call(self) -> None:
         """The register step deriving EM EXITED is saved in one write."""
         dl = SqliteDataLayer(
             "sqlite:///:memory:",
@@ -644,11 +653,11 @@ class TestClearActiveEmbargoNode:
         writes: list[object] = []
         original_save, original_save_many = dl.save, dl.save_many
 
-        def recording_save(obj):
+        def recording_save(obj: PersistableModel) -> None:
             writes.append(obj)
             return original_save(obj)
 
-        def recording_save_many(objs):
+        def recording_save_many(objs: list[PersistableModel]) -> None:
             writes.append(list(objs))
             return original_save_many(objs)
 
@@ -661,7 +670,7 @@ class TestClearActiveEmbargoNode:
         assert len(writes) == 1, f"Expected exactly 1 write, got {writes}"
 
     @pytest.mark.spec("CM-23-016")
-    def test_writes_through_the_one_apply_function(self):
+    def test_writes_through_the_one_apply_function(self) -> None:
         """The step is applied by ``apply_embargo_change`` (ADR-0124); a
         step it refuses is a refusal, and nothing is written."""
         from vultron.core.behaviors.embargo.nodes import teardown
@@ -768,7 +777,7 @@ def _copy_node(
     node.trigger_activity_factory = MagicMock()
     node.activity = type("Carrier", (), {"log_entry": entry})()
     # Ticked by hand, outside a tree run: the act's instant is stated here.
-    node._require_act_instant = authored_at  # type: ignore[method-assign]
+    node._require_act_instant = authored_at
     return node
 
 
@@ -790,7 +799,7 @@ class TestApplyEmbargoTeardownNode:
 
     @pytest.mark.spec("EMB-07-001")
     @pytest.mark.spec("CM-23-016")
-    def test_transitions_em_active_to_exited(self):
+    def test_transitions_em_active_to_exited(self) -> None:
         """The entry's step terminates the embargo it names: EXITED."""
         dl, case = self._store("atn1", EM.ACTIVE)
 
@@ -812,7 +821,7 @@ class TestApplyEmbargoTeardownNode:
 
     @pytest.mark.spec("EMB-13-010")
     @pytest.mark.spec("EMB-13-016")
-    def test_stores_the_termination_the_entry_carries(self):
+    def test_stores_the_termination_the_entry_carries(self) -> None:
         """The entry's cause and reason are stored as carried, and
         ``causedBy`` names the ledgered Update itself, whatever act the
         sender named: the replica works no cause out (EMB-13-017)."""
@@ -836,7 +845,9 @@ class TestApplyEmbargoTeardownNode:
         )
 
     @pytest.mark.spec("EMB-13-010")
-    def test_a_termination_with_no_summary_takes_the_default_reason(self):
+    def test_a_termination_with_no_summary_takes_the_default_reason(
+        self,
+    ) -> None:
         """A reason the sender gave none of is the cause kind's default, as
         the CASE_MANAGER stores it, so every node stores the same one."""
         dl, case = self._store("atn-nosummary", EM.ACTIVE)
@@ -853,7 +864,9 @@ class TestApplyEmbargoTeardownNode:
             == DEFAULT_TERMINATION_SUMMARY[TerminationCauseKind.OTHER]
         )
 
-    def test_teardown_logged_at_info(self, caplog):
+    def test_teardown_logged_at_info(
+        self, caplog: pytest.LogCaptureFixture
+    ) -> None:
         """The copied teardown is a lifecycle milestone, logged at INFO."""
         dl, case = self._store("atn-log", EM.ACTIVE)
 
@@ -869,7 +882,9 @@ class TestApplyEmbargoTeardownNode:
 
     @pytest.mark.spec("EMB-07-002")
     @pytest.mark.spec("EP-08-004")
-    def test_transitions_em_revise_to_exited_cancelling_the_revision(self):
+    def test_transitions_em_revise_to_exited_cancelling_the_revision(
+        self,
+    ) -> None:
         """REVISE → EXITED: the open revision is cancelled in the same step."""
         dl, case = self._store("atn2", EM.REVISE)
 
@@ -887,7 +902,7 @@ class TestApplyEmbargoTeardownNode:
         )
 
     @pytest.mark.spec("EMB-07-003")
-    def test_idempotent_when_already_exited(self):
+    def test_idempotent_when_already_exited(self) -> None:
         """An entry whose embargo has already ended changes nothing."""
         dl, case = self._store("atn3", EM.EXITED)
         before = cast(VulnerabilityCase, dl.read(case.id_)).embargo_register
@@ -901,7 +916,9 @@ class TestApplyEmbargoTeardownNode:
         assert updated.embargo_register == before
 
     @pytest.mark.spec("CM-23-016")
-    def test_ends_the_embargo_the_entry_names_never_the_local_one(self):
+    def test_ends_the_embargo_the_entry_names_never_the_local_one(
+        self,
+    ) -> None:
         """An entry naming an embargo not in force here ends nothing, even
         with another in force (#4294 AC-3): as on the CASE_MANAGER, where
         such an ``Update`` is ledgered with no effect (CLP-02-013)."""
@@ -919,7 +936,7 @@ class TestApplyEmbargoTeardownNode:
         assert updated.active_embargo_id == _e1(case)
 
     @pytest.mark.spec("EMB-13-001")
-    def test_leaves_consent_rows_and_leaves_nobody_a_signatory(self):
+    def test_leaves_consent_rows_and_leaves_nobody_a_signatory(self) -> None:
         """Teardown writes no consent: rows stay, but no embargo is in force."""
         dl, case = self._store("atn5", EM.ACTIVE)
         participant = make(
@@ -953,7 +970,7 @@ class TestApplyEmbargoTeardownNode:
         assert updated_p.embargo_consents == participant.embargo_consents
         assert not updated_p.is_signatory(updated_case.active_embargo_id)
 
-    def test_returns_success_when_case_missing(self):
+    def test_returns_success_when_case_missing(self) -> None:
         """A case this replica does not hold is skipped (Regime 2)."""
         dl = SqliteDataLayer(
             "sqlite:///:memory:",
@@ -989,7 +1006,9 @@ class TestApplyEmbargoTeardownNode:
             "termination-with-no-cause",
         ],
     )
-    def test_refuses_a_malformed_entry(self, entry_kwargs):
+    def test_refuses_a_malformed_entry(
+        self, entry_kwargs: dict[str, Any]
+    ) -> None:
         """A malformed or missing termination, or an entry that names no
         inline embargo or no act: FAILURE, unchanged, not persisted."""
         dl, case = self._store("atn-bad", EM.ACTIVE)
@@ -1007,7 +1026,9 @@ class TestApplyEmbargoTeardownNode:
         )
 
     @pytest.mark.spec("EMB-18-003")
-    def test_refuses_an_end_time_entry_whose_embargo_it_cannot_read(self):
+    def test_refuses_an_end_time_entry_whose_embargo_it_cannot_read(
+        self,
+    ) -> None:
         """An ``END_TIME_REACHED`` against an unreadable embargo fails
         closed: FAILURE, nothing written, nothing raised."""
         dl = SqliteDataLayer(
@@ -1034,7 +1055,9 @@ class TestApplyEmbargoTeardownNode:
         )
 
     @pytest.mark.spec("CM-23-016")
-    def test_a_step_the_apply_function_refuses_is_held_for_gap_handling(self):
+    def test_a_step_the_apply_function_refuses_is_held_for_gap_handling(
+        self,
+    ) -> None:
         """Its received Announce is held, never patched over (ADR-0124)."""
         from vultron.core.models.received_activity_record import (
             ReceivedActivityRecord,
@@ -1081,8 +1104,8 @@ class TestApplyEmbargoTeardownNode:
 
     @pytest.mark.spec("SYNC-14-006")
     def test_a_refused_step_the_bound_cannot_hold_is_not_marked_held(
-        self, monkeypatch
-    ):
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         """With the holding area full, the refusal is reported as not held."""
         from vultron.core.models.received_activity_record import (
             ReceivedActivityRecord,
@@ -1123,7 +1146,9 @@ class TestApplyEmbargoTeardownNode:
         assert "holding area bound dropped its Add" in (node.feedback_message)
 
     @pytest.mark.spec("SYNC-14-001")
-    def test_a_refused_step_with_no_activity_to_hold_is_a_wiring_error(self):
+    def test_a_refused_step_with_no_activity_to_hold_is_a_wiring_error(
+        self,
+    ) -> None:
         """An event that names no activity cannot be held: a wiring fault."""
         from vultron.errors import VultronEntryRefusedError, VultronWiringError
 
@@ -1157,7 +1182,7 @@ class TestSendAnnounceEmbargoEventNode:
         )
         return factory
 
-    def test_emits_announce_activity_and_queues_to_outbox(self):
+    def test_emits_announce_activity_and_queues_to_outbox(self) -> None:
         """Node calls announce_embargo and queues the activity to outbox."""
         case, _, dl = make_case_with_manager("saee1", em_state=EM.ACTIVE)
         _, embargo = make_case_and_embargo("saee1")
@@ -1188,7 +1213,7 @@ class TestSendAnnounceEmbargoEventNode:
         outbox = dl.outbox_list()
         assert "https://example.org/activities/announce1" in outbox
 
-    def test_returns_success_when_factory_unavailable(self):
+    def test_returns_success_when_factory_unavailable(self) -> None:
         """Node returns SUCCESS (skips gracefully) when no factory is set."""
         case, _, dl = make_case_with_manager("saee2", em_state=EM.ACTIVE)
         _, embargo = make_case_and_embargo("saee2")
@@ -1207,7 +1232,7 @@ class TestSendAnnounceEmbargoEventNode:
 
         assert node.status == py_trees.common.Status.SUCCESS
 
-    def test_returns_failure_when_case_not_found(self):
+    def test_returns_failure_when_case_not_found(self) -> None:
         """Node returns FAILURE when the case cannot be read from the DataLayer."""
         dl = SqliteDataLayer(
             "sqlite:///:memory:",
@@ -1233,7 +1258,7 @@ class TestSendAnnounceEmbargoEventNode:
         assert node.status == py_trees.common.Status.FAILURE
         factory.announce_embargo.assert_not_called()
 
-    def test_returns_success_when_no_case_manager(self):
+    def test_returns_success_when_no_case_manager(self) -> None:
         """Node returns SUCCESS (skips gracefully) when no CASE_MANAGER is found."""
         dl = SqliteDataLayer(
             "sqlite:///:memory:",
@@ -1267,7 +1292,7 @@ class TestSendAnnounceEmbargoEventNode:
         ),
     )
     @pytest.mark.spec("CM-24-014", "CM-24-008")
-    def test_fails_when_no_case_manager(self):
+    def test_fails_when_no_case_manager(self) -> None:
         """A roster with no CASE_MANAGER is a fault: FAILURE, not a skip."""
         dl = SqliteDataLayer(
             "sqlite:///:memory:",
@@ -1292,7 +1317,7 @@ class TestSendAnnounceEmbargoEventNode:
         assert node.status == py_trees.common.Status.FAILURE
         factory.announce_embargo.assert_not_called()
 
-    def test_returns_failure_when_factory_refuses(self):
+    def test_returns_failure_when_factory_refuses(self) -> None:
         """Node returns FAILURE when the factory refuses the activity."""
         case, _, dl = make_case_with_manager("saee5", em_state=EM.ACTIVE)
         _, embargo = make_case_and_embargo("saee5")
@@ -1314,7 +1339,7 @@ class TestSendAnnounceEmbargoEventNode:
         assert node.status == py_trees.common.Status.FAILURE
 
     @pytest.mark.spec("BTND-09-004")
-    def test_outbox_write_failure_leaves_the_tree(self):
+    def test_outbox_write_failure_leaves_the_tree(self) -> None:
         """A failed outbox write is a store fault: it escapes, never SUCCESS."""
         case, _, dl = make_case_with_manager("saee6", em_state=EM.ACTIVE)
         _, embargo = make_case_and_embargo("saee6")

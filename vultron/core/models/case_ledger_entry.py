@@ -107,7 +107,7 @@ class CaseLedgerEntry(CoreObject):
     CLP-04-007.
     """
 
-    type_: Literal["CaseLedgerEntry"] = Field(  # type: ignore[assignment]
+    type_: Literal["CaseLedgerEntry"] = Field(
         default="CaseLedgerEntry",
         validation_alias="type",
         serialization_alias="type",
@@ -195,7 +195,7 @@ class CaseLedgerEntry(CoreObject):
     # Both required, with no clock default: an entry is made from a committed
     # record, whose stamp is the committing act's instant, or parsed from a
     # peer's (ADR-0176).
-    published: datetime  # pyright: ignore[reportGeneralTypeIssues]
+    published: datetime
     # Absent unless stated, not CoreObject's required time: an entry is
     # written once and never updated (CLP-04-001), so the one time it has is
     # its commit stamp; a received entry keeps an ``updated`` its sender
@@ -238,7 +238,7 @@ class CaseLedgerEntry(CoreObject):
 
     @model_validator(mode="before")
     @classmethod
-    def _set_id_from_case(cls, data: Any) -> Any:
+    def _set_id_from_case(cls, data: object) -> object:
         """Compute ``id_`` from ``context`` and ``log_index``.
 
         ``log_index`` is read in either spelling, because an entry parsed

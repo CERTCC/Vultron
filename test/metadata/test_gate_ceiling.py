@@ -232,7 +232,7 @@ def _whole_suite_gates(text: str) -> list[str]:
 
 
 @pytest.mark.parametrize(
-    "command,is_whole_suite",
+    ("command", "is_whole_suite"),
     [
         # The three whole-suite shapes, one control each: a detector that
         # keyed on the marker rather than on the paths would read only one.
@@ -1135,10 +1135,12 @@ def test_ci_test_job_has_a_timeout() -> None:
     job = _python_app_jobs()["test"]
     assert isinstance(job, dict)
     minutes = job.get("timeout-minutes")
-    assert isinstance(minutes, int) and minutes > 0, (
+    failure = (
         "The `test` job that runs pytest needs `timeout-minutes`; the cap is "
         "on the job, so every matrix part carries it (TB-14-005)."
     )
+    assert isinstance(minutes, int), failure
+    assert minutes > 0, failure
 
 
 def _uncapped_jobs(file_name: str, wf_data: dict[str, Any]) -> list[str]:
@@ -1151,9 +1153,9 @@ def _uncapped_jobs(file_name: str, wf_data: dict[str, Any]) -> list[str]:
     """
     jobs = wf_data.get("jobs")
     # A file with no jobs would pass while checking nothing.
-    assert isinstance(jobs, dict) and jobs, (
-        f"{file_name} has no non-empty `jobs:` mapping"
-    )
+    failure = f"{file_name} has no non-empty `jobs:` mapping"
+    assert isinstance(jobs, dict), failure
+    assert jobs, failure
     missing = []
     for job_key, job_spec in jobs.items():
         if isinstance(job_spec, dict) and "uses" in job_spec:

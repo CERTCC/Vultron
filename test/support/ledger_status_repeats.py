@@ -55,7 +55,7 @@ _VOLATILE_KEYS = frozenset({"id", "id_", "name", "published", "updated"})
 StatusEntry = tuple[int, str, Mapping[str, Any]]
 
 
-def _content(value: Any) -> Any:
+def _content(value: object) -> object:
     """*value* without the keys that differ between equal statuses."""
     if isinstance(value, Mapping):
         return {
@@ -68,7 +68,7 @@ def _content(value: Any) -> Any:
     return value
 
 
-def _ref_id(value: Any) -> str | None:
+def _ref_id(value: object) -> str | None:
     """The id *value* names, inline or by reference."""
     if isinstance(value, Mapping):
         value = value.get("id", value.get("id_"))

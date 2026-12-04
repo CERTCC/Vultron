@@ -114,7 +114,7 @@ for _name, (_body, _activity) in _CORPUS.items():
             _REACHABLE[_key].append(_name)
 
 
-def test_corpus_parses_and_reaches_mutable_classes():
+def test_corpus_parses_and_reaches_mutable_classes() -> None:
     """The gate must cover the classes ``frozen`` never protected (DF-09-009).
 
     A corpus that parses nothing, or reaches only frozen wire classes, passes the
@@ -133,7 +133,7 @@ def test_corpus_parses_and_reaches_mutable_classes():
     )
 
 
-def test_every_example_parses_as_delivered():
+def test_every_example_parses_as_delivered() -> None:
     """An example a receiver refuses documents a wire form that does not work.
 
     Each body is dumped the way ``outbox_delivery`` sends it.  The three
@@ -145,7 +145,7 @@ def test_every_example_parses_as_delivered():
     )
 
 
-def test_unparseable_exemptions_are_collected():
+def test_unparseable_exemptions_are_collected() -> None:
     """An exemption for an example nobody collects hides nothing and must go."""
     missing = sorted(set(_UNPARSEABLE) - set(activity_examples()))
     assert not missing, f"_UNPARSEABLE names uncollected examples: {missing}"
@@ -153,7 +153,7 @@ def test_unparseable_exemptions_are_collected():
 
 @pytest.mark.spec("VM-08-002")
 @pytest.mark.parametrize("example_name", sorted(_CORPUS))
-def test_evidence_is_the_delivered_body(example_name: str):
+def test_evidence_is_the_delivered_body(example_name: str) -> None:
     """What the parser seals is the sender's body, not a re-serialization."""
     body, activity = _CORPUS[example_name]
 
@@ -163,7 +163,9 @@ def test_evidence_is_the_delivered_body(example_name: str):
 @pytest.mark.spec("VM-08-002")
 @pytest.mark.spec("VM-08-005")
 @pytest.mark.parametrize("class_key", sorted(_REACHABLE))
-def test_tampering_with_a_reachable_class_leaves_the_evidence(class_key: str):
+def test_tampering_with_a_reachable_class_leaves_the_evidence(
+    class_key: str,
+) -> None:
     """No object parsed from the body can reach the evidence taken from it.
 
     Parsed afresh per class so one class's tampering cannot mask another's.
@@ -191,7 +193,7 @@ def test_tampering_with_a_reachable_class_leaves_the_evidence(class_key: str):
 
 
 @pytest.mark.spec("VM-08-003")
-def test_trigger_activity_port_returns_wire_blob_not_dict():
+def test_trigger_activity_port_returns_wire_blob_not_dict() -> None:
     """TriggerActivityPort activity methods must return frozen wire blobs, not dicts (VM-08-003)."""
     from vultron.core.ports.trigger_activity import TriggerActivityPort
 

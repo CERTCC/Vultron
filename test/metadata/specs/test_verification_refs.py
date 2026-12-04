@@ -26,6 +26,7 @@ from test.metadata.specs._helpers import write_yaml
 from test.metadata.specs.conftest import spec_file_data
 from vultron.metadata.specs.lint import lint
 from vultron.metadata.specs.registry import load_registry
+from vultron.metadata.specs.schema import BehavioralSpec, StatementSpec
 from vultron.metadata.specs.verification_refs import (
     SuiteIndex,
     changed_requirement_ids,
@@ -78,7 +79,9 @@ def _tree(root: Path) -> SuiteIndex:
     return SuiteIndex.build(root)
 
 
-def _spec(root: Path, verification: str, kind: str = "project"):
+def _spec(
+    root: Path, verification: str, kind: str = "project"
+) -> BehavioralSpec | StatementSpec:
     specs = root / "specs"
     specs.mkdir(exist_ok=True)
     write_yaml(
@@ -91,7 +94,7 @@ def _spec(root: Path, verification: str, kind: str = "project"):
 
 
 class TestIndexModule:
-    def test_nodes_follow_the_class_chain(self):
+    def test_nodes_follow_the_class_chain(self) -> None:
         module = index_module(Path("test_a.py"), _MODULE_A)
         assert {
             "test_alpha",
@@ -102,19 +105,19 @@ class TestIndexModule:
             "TestGroup::helper",
         } <= module.nodes
 
-    def test_a_def_inside_a_function_is_a_name_not_a_node(self):
+    def test_a_def_inside_a_function_is_a_name_not_a_node(self) -> None:
         module = index_module(Path("test_a.py"), _MODULE_A)
         assert "test_nested_in_a_function" in module.names
         assert not any(
             n.endswith("test_nested_in_a_function") for n in module.nodes
         )
 
-    def test_the_module_stem_is_a_name(self):
+    def test_the_module_stem_is_a_name(self) -> None:
         assert "test_a" in index_module(Path("test_a.py"), _MODULE_A).names
 
 
 class TestClauseRefs:
-    def test_reads_files_nodes_dirs_and_names(self, tmp_path):
+    def test_reads_files_nodes_dirs_and_names(self, tmp_path: Path) -> None:
         index = _tree(tmp_path)
         refs = clause_refs(
             "`test/pkg/test_a.py::TestGroup::test_beta` and `test_only_in_b` "
@@ -126,7 +129,9 @@ class TestClauseRefs:
         assert refs.dirs == ("test/other/",)
         assert refs.names == ("test_only_in_b", "test_prefix_*")
 
-    def test_a_file_path_is_not_a_directory_reference(self, tmp_path):
+    def test_a_file_path_is_not_a_directory_reference(
+        self, tmp_path: Path
+    ) -> None:
         refs = clause_refs("`test/pkg/test_a.py`", _tree(tmp_path))
         assert refs.dirs == ()
 
@@ -138,59 +143,73 @@ class TestUnresolvedTestRefs:
         spec = _spec(tmp_path, verification)
         return unresolved_test_refs("TST-01-001", spec, index)
 
-    def test_a_resolved_name_passes(self, tmp_path):
+    def test_a_resolved_name_passes(self, tmp_path: Path) -> None:
         assert self._problems(tmp_path, "`test_alpha` checks it.") == []
 
-    def test_an_unresolved_name_is_reported(self, tmp_path):
+    def test_an_unresolved_name_is_reported(self, tmp_path: Path) -> None:
         (problem,) = self._problems(tmp_path, "`test_missing` checks it.")
         assert "`test_missing`" in problem
         assert "no test file defines it" in problem
 
     def test_a_name_in_a_module_other_than_the_one_named_is_reported(
-        self, tmp_path
-    ):
+        self, tmp_path: Path
+    ) -> None:
         (problem,) = self._problems(
             tmp_path, "`test_only_in_b` in `test/pkg/test_a.py` checks it."
         )
         assert "defined in test/other/test_b.py" in problem
 
-    def test_a_name_under_a_named_directory_passes(self, tmp_path):
+    def test_a_name_under_a_named_directory_passes(
+        self, tmp_path: Path
+    ) -> None:
         verification = "`test_only_in_b` in `test/other/` checks it."
         assert self._problems(tmp_path, verification) == []
 
-    def test_a_name_resolves_against_any_named_file(self, tmp_path):
+    def test_a_name_resolves_against_any_named_file(
+        self, tmp_path: Path
+    ) -> None:
         verification = (
             "`test_alpha` and `test_only_in_b` in `test/pkg/test_a.py` and "
             "`test/other/test_b.py`."
         )
         assert self._problems(tmp_path, verification) == []
 
-    def test_a_full_node_path_passes(self, tmp_path):
+    def test_a_full_node_path_passes(self, tmp_path: Path) -> None:
         verification = "`test/pkg/test_a.py::TestGroup::TestInner::test_gamma`"
         assert self._problems(tmp_path, verification) == []
 
-    def test_a_method_named_without_its_class_is_reported(self, tmp_path):
+    def test_a_method_named_without_its_class_is_reported(
+        self, tmp_path: Path
+    ) -> None:
         (problem,) = self._problems(
             tmp_path, "`test/pkg/test_a.py::test_beta` checks it."
         )
         assert "`test_beta` is not a test in test/pkg/test_a.py" in problem
 
-    def test_a_parametrized_node_resolves_without_its_id(self, tmp_path):
+    def test_a_parametrized_node_resolves_without_its_id(
+        self, tmp_path: Path
+    ) -> None:
         verification = "`test/pkg/test_a.py::test_alpha[case-1]`"
         assert self._problems(tmp_path, verification) == []
 
-    def test_a_node_in_a_missing_file_is_left_to_ms_15_001(self, tmp_path):
+    def test_a_node_in_a_missing_file_is_left_to_ms_15_001(
+        self, tmp_path: Path
+    ) -> None:
         assert self._problems(tmp_path, "`test/pkg/test_gone.py::x`") == []
 
-    def test_a_prefix_pattern_resolves_on_any_match(self, tmp_path):
+    def test_a_prefix_pattern_resolves_on_any_match(
+        self, tmp_path: Path
+    ) -> None:
         assert self._problems(tmp_path, "the `test_alp*` tests") == []
         (problem,) = self._problems(tmp_path, "the `test_zzz*` tests")
         assert "`test_zzz*`" in problem
 
-    def test_a_test_file_name_is_not_a_test_name(self, tmp_path):
+    def test_a_test_file_name_is_not_a_test_name(self, tmp_path: Path) -> None:
         assert self._problems(tmp_path, "see test_a.py") == []
 
-    def test_the_corpus_check_reports_through_lint(self, tmp_path):
+    def test_the_corpus_check_reports_through_lint(
+        self, tmp_path: Path
+    ) -> None:
         _tree(tmp_path)
         _spec(tmp_path, "`test_missing` checks it.")
         assert check_test_refs(
@@ -207,17 +226,19 @@ class TestUnresolvedTestRefs:
 
 @pytest.mark.spec("MS-10-011")
 class TestNamedTestsLackMarker:
-    def test_a_marked_named_file_passes(self, tmp_path):
+    def test_a_marked_named_file_passes(self, tmp_path: Path) -> None:
         index = _tree(tmp_path)
         spec = _spec(tmp_path, "`test/pkg/test_a.py` checks it.", "protocol")
         assert not named_tests_lack_marker("TST-01-001", spec, index)
 
-    def test_an_unmarked_named_file_fails(self, tmp_path):
+    def test_an_unmarked_named_file_fails(self, tmp_path: Path) -> None:
         index = _tree(tmp_path)
         spec = _spec(tmp_path, "`test/other/test_b.py` checks it.", "protocol")
         assert named_tests_lack_marker("TST-01-001", spec, index)
 
-    def test_a_marker_only_in_a_string_does_not_mark_the_file(self, tmp_path):
+    def test_a_marker_only_in_a_string_does_not_mark_the_file(
+        self, tmp_path: Path
+    ) -> None:
         """Marker text in a string literal is not a marker (#6062)."""
         _tree(tmp_path)
         (tmp_path / "test" / "other" / "test_b.py").write_text(
@@ -229,7 +250,9 @@ class TestNamedTestsLackMarker:
         spec = _spec(tmp_path, "`test/other/test_b.py` checks it.", "protocol")
         assert named_tests_lack_marker("TST-01-001", spec, index)
 
-    def test_a_named_file_that_does_not_parse_is_named(self, tmp_path):
+    def test_a_named_file_that_does_not_parse_is_named(
+        self, tmp_path: Path
+    ) -> None:
         """A marked file that does not parse raises with its path (#6062)."""
         _tree(tmp_path)
         broken = tmp_path / "test" / "other" / "test_b.py"
@@ -243,35 +266,39 @@ class TestNamedTestsLackMarker:
         assert raised.value.filename is not None
         assert raised.value.filename.endswith("test/other/test_b.py")
 
-    def test_one_marked_file_among_several_is_enough(self, tmp_path):
+    def test_one_marked_file_among_several_is_enough(
+        self, tmp_path: Path
+    ) -> None:
         index = _tree(tmp_path)
         verification = "`test/other/test_b.py` and `test/pkg/test_a.py`"
         spec = _spec(tmp_path, verification, "foundation")
         assert not named_tests_lack_marker("TST-01-001", spec, index)
 
-    def test_a_clause_naming_no_test_file_is_not_held(self, tmp_path):
+    def test_a_clause_naming_no_test_file_is_not_held(
+        self, tmp_path: Path
+    ) -> None:
         index = _tree(tmp_path)
         spec = _spec(tmp_path, "Inspection confirms it.", "protocol")
         assert not named_tests_lack_marker("TST-01-001", spec, index)
 
-    def test_other_kinds_are_not_held(self, tmp_path):
+    def test_other_kinds_are_not_held(self, tmp_path: Path) -> None:
         index = _tree(tmp_path)
         spec = _spec(tmp_path, "`test/other/test_b.py` checks it.", "project")
         assert not named_tests_lack_marker("TST-01-001", spec, index)
 
-    def test_the_extractor_lists_the_failing_ids(self, tmp_path):
+    def test_the_extractor_lists_the_failing_ids(self, tmp_path: Path) -> None:
         _tree(tmp_path)
         _spec(tmp_path, "`test/other/test_b.py` checks it.", "protocol")
         assert unmarked_named_test_ids(tmp_path) == {"TST-01-001"}
 
 
 class TestChangedRequirementIds:
-    def test_new_and_changed_ids_are_listed(self):
+    def test_new_and_changed_ids_are_listed(self) -> None:
         base = {"A": "1", "B": "2", "C": "3"}
         head = {"A": "1", "B": "changed", "D": "new"}
         assert changed_requirement_ids(base, head) == {"B", "D"}
 
-    def test_fingerprints_change_with_any_field(self, tmp_path):
+    def test_fingerprints_change_with_any_field(self, tmp_path: Path) -> None:
         _spec(tmp_path, "`test_alpha` checks it.")
         before = requirement_fingerprints(tmp_path)
         _spec(tmp_path, "`test_alpha` checks it, again.")

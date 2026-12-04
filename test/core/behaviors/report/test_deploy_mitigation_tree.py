@@ -24,8 +24,11 @@ Covers all acceptance criteria from issue #1954:
 - AC-5: Integration — early-exit, stay-deferred, full-deploy arm, falls-through-to-monitor
 """
 
+from collections.abc import Callable
+
 import py_trees
 import pytest
+from py_trees.behaviour import Behaviour
 from py_trees.common import Status
 
 from test.core.behaviors.bt_harness import BTTestScenario
@@ -131,28 +134,28 @@ def _seed_rm_status(
 # ---------------------------------------------------------------------------
 
 
-def test_create_deploy_mitigation_tree_returns_behaviour():
+def test_create_deploy_mitigation_tree_returns_behaviour() -> None:
     tree = create_deploy_mitigation_tree(
         case_id=CASE_ID, actor_id=DEPLOYER_ACTOR_ID
     )
     assert isinstance(tree, py_trees.behaviour.Behaviour)
 
 
-def test_create_deploy_mitigation_tree_root_name():
+def test_create_deploy_mitigation_tree_root_name() -> None:
     tree = create_deploy_mitigation_tree(
         case_id=CASE_ID, actor_id=DEPLOYER_ACTOR_ID
     )
     assert tree.name == "DeployMitigationBT"
 
 
-def test_tree_root_is_fallback():
+def test_tree_root_is_fallback() -> None:
     tree = create_deploy_mitigation_tree(
         case_id=CASE_ID, actor_id=DEPLOYER_ACTOR_ID
     )
     assert isinstance(tree, py_trees.composites.Selector)
 
 
-def test_tree_has_four_arms():
+def test_tree_has_four_arms() -> None:
     """DeployMitigationBT Fallback has exactly 4 arms."""
     tree = create_deploy_mitigation_tree(
         case_id=CASE_ID, actor_id=DEPLOYER_ACTOR_ID
@@ -164,7 +167,7 @@ def test_tree_has_four_arms():
     assert tree.children[3].name == "_MonitorDeploymentIfDesired"
 
 
-def test_should_stay_deferred_arm_composition():
+def test_should_stay_deferred_arm_composition() -> None:
     """_ShouldStayInRmDeferred = RMinStateDeferred + NoNewDeploymentInfo call-out."""
     tree = create_deploy_mitigation_tree(
         case_id=CASE_ID, actor_id=DEPLOYER_ACTOR_ID
@@ -176,7 +179,7 @@ def test_should_stay_deferred_arm_composition():
     assert arm.children[1].name == "NoNewDeploymentInfo"
 
 
-def test_deploy_mitigation_if_available_arm_composition():
+def test_deploy_mitigation_if_available_arm_composition() -> None:
     """_DeployMitigationIfAvailable arm: 1 guard + 3 call-outs (CheckDeployerRoleNode removed per #2664)."""
     tree = create_deploy_mitigation_tree(
         case_id=CASE_ID, actor_id=DEPLOYER_ACTOR_ID
@@ -190,7 +193,7 @@ def test_deploy_mitigation_if_available_arm_composition():
     assert arm.children[3].name == "DeployMitigation"
 
 
-def test_monitor_arm_composition():
+def test_monitor_arm_composition() -> None:
     """_MonitorDeploymentIfDesired arm: MonitoringRequirement + MonitorDeployment."""
     tree = create_deploy_mitigation_tree(
         case_id=CASE_ID, actor_id=DEPLOYER_ACTOR_ID
@@ -207,7 +210,7 @@ def test_monitor_arm_composition():
 # ---------------------------------------------------------------------------
 
 
-def test_bundle_has_seven_fields():
+def test_bundle_has_seven_fields() -> None:
     import dataclasses
 
     field_names = {
@@ -229,7 +232,7 @@ def test_bundle_has_seven_fields():
 # ---------------------------------------------------------------------------
 
 
-def test_default_call_out_children_are_deterministic():
+def test_default_call_out_children_are_deterministic() -> None:
     """DETERMINISTIC: ceiling/floor of each node's stochastic p (BT-23-002)."""
     tree = create_deploy_mitigation_tree(
         case_id=CASE_ID, actor_id=DEPLOYER_ACTOR_ID
@@ -255,7 +258,7 @@ def test_default_call_out_children_are_deterministic():
     assert isinstance(unwrap_call_out(monitor_arm.children[1]), AlwaysSucceed)
 
 
-def test_bundle_parameter_accepted():
+def test_bundle_parameter_accepted() -> None:
     tree = create_deploy_mitigation_tree(
         case_id=CASE_ID,
         actor_id=DEPLOYER_ACTOR_ID,
@@ -264,7 +267,7 @@ def test_bundle_parameter_accepted():
     assert isinstance(tree, py_trees.behaviour.Behaviour)
 
 
-def test_deterministic_singleton_is_instance_of_bundle():
+def test_deterministic_singleton_is_instance_of_bundle() -> None:
     assert isinstance(
         DEPLOY_MITIGATION_DETERMINISTIC, DeployMitigationCallOutBundle
     )
@@ -275,7 +278,7 @@ def test_deterministic_singleton_is_instance_of_bundle():
 # ---------------------------------------------------------------------------
 
 
-def _marker_factory(label: str):
+def _marker_factory(label: str) -> Callable[[str], Behaviour]:
     def factory(name: str) -> py_trees.behaviour.Behaviour:
         class _Marker(CallOutBackend):
             def answer(self) -> CallOutAnswer:
@@ -298,8 +301,12 @@ _CALL_OUT_SEAMS = [
 ]
 
 
-@pytest.mark.parametrize("field,label,arm_idx,child_idx", _CALL_OUT_SEAMS)
-def test_each_factory_is_wired(field, label, arm_idx, child_idx):
+@pytest.mark.parametrize(
+    ("field", "label", "arm_idx", "child_idx"), _CALL_OUT_SEAMS
+)
+def test_each_factory_is_wired(
+    field: str, label: str, arm_idx: int, child_idx: int | None
+) -> None:
     """Each of the 7 factory fields is individually wired into the tree."""
     sentinel = {"called": False}
 
@@ -314,7 +321,7 @@ def test_each_factory_is_wired(field, label, arm_idx, child_idx):
 
         return _Marker(name=label)
 
-    bundle = DeployMitigationCallOutBundle(**{field: custom_factory})  # type: ignore[arg-type]
+    bundle = DeployMitigationCallOutBundle(**{field: custom_factory})
     tree = create_deploy_mitigation_tree(
         case_id=CASE_ID, actor_id=DEPLOYER_ACTOR_ID, call_out=bundle
     )
@@ -325,7 +332,7 @@ def test_each_factory_is_wired(field, label, arm_idx, child_idx):
         assert tree.children[arm_idx].children[child_idx].name == label
 
 
-def test_all_factories_replaceable():
+def test_all_factories_replaceable() -> None:
     bundle = DeployMitigationCallOutBundle(
         mitigation_deployed_factory=_marker_factory("MD"),  # type: ignore[arg-type]
         mitigation_available_factory=_marker_factory("MA"),  # type: ignore[arg-type]
@@ -343,7 +350,7 @@ def test_all_factories_replaceable():
         assert label in tree_str
 
 
-def test_stochastic_bundle_children_are_fuzzer_nodes():
+def test_stochastic_bundle_children_are_fuzzer_nodes() -> None:
     """STOCHASTIC bundle produces the correct fuzzer-class nodes."""
     from vultron.demo.fuzzer.bundles.deploy_mitigation import (
         DEPLOY_MITIGATION_STOCHASTIC,
@@ -402,7 +409,7 @@ def test_early_exit_when_mitigation_already_deployed(
     must not run.
     """
     bundle = DeployMitigationCallOutBundle(
-        mitigation_deployed_factory=AlwaysSucceed,  # type: ignore[arg-type]
+        mitigation_deployed_factory=AlwaysSucceed,
     )
     tree = create_deploy_mitigation_tree(
         case_id=CASE_ID, actor_id=DEPLOYER_ACTOR_ID, call_out=bundle
@@ -450,7 +457,7 @@ def test_stay_deferred_fails_when_new_info_present(
     _seed_rm_status(bt_scenario, CASE_ID, DEPLOYER_ACTOR_ID, rm=RM.DEFERRED)
 
     bundle = DeployMitigationCallOutBundle(
-        no_new_deployment_info_factory=AlwaysFail,  # type: ignore[arg-type]
+        no_new_deployment_info_factory=AlwaysFail,
     )
     tree = create_deploy_mitigation_tree(
         case_id=CASE_ID, actor_id=DEPLOYER_ACTOR_ID, call_out=bundle
@@ -482,9 +489,9 @@ def test_deploy_arm_completes_when_mitigation_succeeds(
     # Pin all three deploy-arm call-outs explicitly so the test is independent
     # of future changes to the DETERMINISTIC defaults.
     bundle = DeployMitigationCallOutBundle(
-        mitigation_available_factory=AlwaysSucceed,  # type: ignore[arg-type]
-        prioritize_deployment_factory=AlwaysSucceed,  # type: ignore[arg-type]
-        deploy_mitigation_factory=AlwaysSucceed,  # type: ignore[arg-type]
+        mitigation_available_factory=AlwaysSucceed,
+        prioritize_deployment_factory=AlwaysSucceed,
+        deploy_mitigation_factory=AlwaysSucceed,
     )
     tree = create_deploy_mitigation_tree(
         case_id=CASE_ID, actor_id=DEPLOYER_ACTOR_ID, call_out=bundle
@@ -507,7 +514,7 @@ def test_deploy_arm_falls_through_to_monitor_when_deploy_mitigation_fails(
     _seed_rm_status(bt_scenario, CASE_ID, DEPLOYER_ACTOR_ID, rm=RM.ACCEPTED)
 
     bundle = DeployMitigationCallOutBundle(
-        mitigation_available_factory=AlwaysFail,  # type: ignore[arg-type]
+        mitigation_available_factory=AlwaysFail,
     )
     tree = create_deploy_mitigation_tree(
         case_id=CASE_ID, actor_id=DEPLOYER_ACTOR_ID, call_out=bundle

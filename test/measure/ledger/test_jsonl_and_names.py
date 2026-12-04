@@ -14,6 +14,7 @@
 """The tolerant JSONL reader and the shared display-name resolver (CEH-02-001, CEH-02-008)."""
 
 import json
+from pathlib import Path
 
 import pytest
 
@@ -31,7 +32,7 @@ from vultron.measure.ledger import (
 
 @pytest.mark.spec("CEH-02-001")
 @pytest.mark.spec("CEH-02-008")
-def test_a_malformed_row_degrades_to_one_unusable_row(tmp_path):
+def test_a_malformed_row_degrades_to_one_unusable_row(tmp_path: Path) -> None:
     path = tmp_path / "any-name.jsonl"
     path.write_text(
         "\n".join(
@@ -59,24 +60,26 @@ def test_a_malformed_row_degrades_to_one_unusable_row(tmp_path):
     assert ledger.entries == [{"logIndex": 0}, {"logIndex": 1}]
 
 
-def test_an_unreadable_file_raises(tmp_path):
+def test_an_unreadable_file_raises(tmp_path: Path) -> None:
     with pytest.raises(LedgerReadError, match="Cannot read"):
         read_ledger_file(tmp_path / "missing.jsonl")
 
 
-def test_a_non_utf8_file_raises(tmp_path):
+def test_a_non_utf8_file_raises(tmp_path: Path) -> None:
     path = tmp_path / "binary.jsonl"
     path.write_bytes(b"\xff\xfe\x00")
     with pytest.raises(LedgerReadError, match="Cannot read"):
         read_ledger_file(path)
 
 
-def test_an_unusable_row_describes_itself(tmp_path):
+def test_an_unusable_row_describes_itself(tmp_path: Path) -> None:
     row = UnusableRow(path=tmp_path / "f.jsonl", line=3, reason="bad")
     assert row.describe() == f"{tmp_path / 'f.jsonl'} line 3: bad"
 
 
-def test_rows_parsed_one_at_a_time_make_the_same_ledger(tmp_path):
+def test_rows_parsed_one_at_a_time_make_the_same_ledger(
+    tmp_path: Path,
+) -> None:
     """A row received alone, as from an event stream, parses the same way."""
     path = tmp_path / "stream"
     parsed = [
@@ -92,7 +95,7 @@ def test_rows_parsed_one_at_a_time_make_the_same_ledger(tmp_path):
 
 
 class TestDisplayNames:
-    def test_names_come_from_inline_actor_objects(self):
+    def test_names_come_from_inline_actor_objects(self) -> None:
         replicas = {
             "b": [
                 {
@@ -131,11 +134,11 @@ class TestDisplayNames:
             "https://x/actors/u2": "Rep",
         }
 
-    def test_a_named_uri_resolves_to_its_name(self):
+    def test_a_named_uri_resolves_to_its_name(self) -> None:
         uri = "https://x/actors/0a1b2c3d4e"
         assert friendly_actor_name(uri, {uri: "Vendor"}) == "Vendor"
 
-    def test_an_unnamed_uri_falls_back_to_its_last_segment(self):
+    def test_an_unnamed_uri_falls_back_to_its_last_segment(self) -> None:
         assert (
             friendly_actor_name("https://x/actors/case-actor") == "Case Actor"
         )
@@ -148,10 +151,12 @@ class TestDisplayNames:
         ("uri", "expected"),
         [("https://x/actors/---", "---"), ("/", ""), ("-", "-")],
     )
-    def test_a_uri_with_no_word_shows_its_raw_segment(self, uri, expected):
+    def test_a_uri_with_no_word_shows_its_raw_segment(
+        self, uri: str, expected: str
+    ) -> None:
         """The pre-move behavior: never the no-actor dash for a real URI."""
         assert friendly_actor_name(uri) == expected
 
     @pytest.mark.parametrize("uri", [None, ""])
-    def test_no_actor_reads_as_an_em_dash(self, uri):
+    def test_no_actor_reads_as_an_em_dash(self, uri: str | None) -> None:
         assert friendly_actor_name(uri) == "—"

@@ -44,6 +44,7 @@ from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.case_participant import CaseParticipant
 from vultron.core.models.events.base import MessageSemantics
 from vultron.core.models.pending_assertion import get_pending_assertion_store
+from vultron.core.models.use_case_result import ActivityResult
 from vultron.core.states.em import EM
 from vultron.core.use_cases.triggers.embargo import (
     SvcAcceptEmbargoUseCase,
@@ -159,7 +160,7 @@ def test_non_manager_trigger_asks_and_writes_no_em_state(
 
 def _propose(
     dl: SqliteDataLayer, actor_id: str, case_id: str, end_time: datetime
-):
+) -> ActivityResult:
     return run_in_act(
         SvcProposeEmbargoUseCase(
             dl,
@@ -239,7 +240,7 @@ def _answer_or_teardown(
     actor_id: str,
     case_id: str,
     proposal_id: str,
-):
+) -> ActivityResult:
     """Run the non-manager *kind* trigger once against the stored case."""
     factory = TriggerActivityAdapter(dl)
     render = As2WireRenderAdapter()

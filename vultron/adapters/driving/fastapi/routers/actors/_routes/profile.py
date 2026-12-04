@@ -63,7 +63,7 @@ catch_all_router = APIRouter(prefix="/actors", tags=["Actors"])
 )
 def get_actor_profile(
     actor_id: str, datalayer: DataLayer = Depends(get_actor_dl)
-):
+) -> AS2JSONResponse:
     """Returns an actor's discovery profile.
 
     Includes actor metadata (name, type), inbox URL, outbox URL, the
@@ -142,7 +142,9 @@ def get_action_rules(
     description="Returns an Actor by surrogate key or canonical ID.",
     operation_id="actors_get",
 )
-def get_actor(actor_id: str, datalayer: DataLayer = Depends(get_actor_dl)):
+def get_actor(
+    actor_id: str, datalayer: DataLayer = Depends(get_actor_dl)
+) -> AS2JSONResponse:
     """Returns an Actor by actor_id.
 
     Accepts either a canonical actor ID or the actor's surrogate key.  The

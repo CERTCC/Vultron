@@ -19,25 +19,25 @@ from vultron.core.case_states.patterns import potential_actions as pa
 
 
 class MyTestCase(unittest.TestCase):
-    def setUp(self):
+    def setUp(self) -> None:
         self.model = CVDmodel()
         pass
 
-    def tearDown(self):
+    def tearDown(self) -> None:
         pass
 
-    def test_pa_action(self):
+    def test_pa_action(self) -> None:
         for state in self.model.states:
             result = pa.action(state)
             # actions should be a list
-            self.assertIsInstance(result, list)
+            assert isinstance(result, list)
             # actions should be non-empty
-            self.assertGreater(len(result), 0)
+            assert len(result) > 0
             # actions should be a list of enums
             for a in result:
-                self.assertIsInstance(a, pa.Actions)
+                assert isinstance(a, pa.Actions)
             # actions should be unique
-            self.assertEqual(len(result), len(set(result)))
+            assert len(result) == len(set(result))
 
 
 if __name__ == "__main__":

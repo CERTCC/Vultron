@@ -117,5 +117,6 @@ def test_a_clock_decision_outside_a_received_run_leaves_no_key() -> None:
 
     ClockDecision(name="Decision", child=_Probe()).tick_once()
 
-    assert "activity" not in storage and "/activity" not in storage
+    assert "activity" not in storage
+    assert "/activity" not in storage
     assert current_run_cause() is None

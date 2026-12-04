@@ -118,7 +118,7 @@ class ActorResolutionCallOutBundle(CallOutBundle):
     """
 
     resolve_actor_factory: CallOutBackendFactory = field(
-        default=always_succeed_as(ResolveActorDetailsCapability)  # type: ignore[assignment]
+        default=always_succeed_as(ResolveActorDetailsCapability)
     )
     """ResolveActorDetails (Retriever): p=0.90 → the bound ceiling.
 

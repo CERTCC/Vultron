@@ -59,7 +59,7 @@ def _propose(ledger: Ledger, embargo_id: str = EMBARGO_2) -> int:
     )
 
 
-def test_a_joined_participant_reaches_the_state_of_its_last_rm_event():
+def test_a_joined_participant_reaches_the_state_of_its_last_rm_event() -> None:
     """The reached state and the events come from one walk, so they agree."""
     ledger = Ledger()
     ledger.standard_genesis()
@@ -80,7 +80,7 @@ def test_a_joined_participant_reaches_the_state_of_its_last_rm_event():
         assert reached_one.rm is by_kind[rm_events[-1].kind]
 
 
-def test_each_participant_keeps_the_last_state_it_reached():
+def test_each_participant_keeps_the_last_state_it_reached() -> None:
     ledger = Ledger()
     ledger.standard_genesis()
     seat_vendor(ledger, VENDOR, "Vf")
@@ -103,22 +103,24 @@ def test_each_participant_keeps_the_last_state_it_reached():
         joined=True,
     )
     manager = reached.for_participant(CM)
-    assert manager is not None and manager.rm is RM.ACCEPTED
+    assert manager is not None
+    assert manager.rm is RM.ACCEPTED
     assert reached.for_participant("urn:unknown") is None
 
 
 @pytest.mark.spec("CEH-04-015")
-def test_a_state_behind_the_one_reached_is_not_reached():
+def test_a_state_behind_the_one_reached_is_not_reached() -> None:
     ledger = Ledger()
     ledger.standard_genesis()
     ledger.add_status(OWNER, status("owner-v", OWNER, "VALID"))
     ledger.add_status(OWNER, status("owner-r2", OWNER, "RECEIVED"))
     owner = _reached(ledger).for_participant(OWNER)
-    assert owner is not None and owner.rm is RM.VALID
+    assert owner is not None
+    assert owner.rm is RM.VALID
 
 
 @pytest.mark.spec("CEH-04-010")
-def test_an_inert_invitee_reaches_its_state_without_a_case_event():
+def test_an_inert_invitee_reaches_its_state_without_a_case_event() -> None:
     ledger = Ledger()
     ledger.standard_genesis()
     ledger.seat(
@@ -137,7 +139,7 @@ def test_an_inert_invitee_reaches_its_state_without_a_case_event():
     assert (invitee.rm, invitee.joined) == (RM.CLOSED, False)
 
 
-def test_the_case_reaches_the_public_state_it_adopts():
+def test_the_case_reaches_the_public_state_it_adopts() -> None:
     ledger = Ledger()
     ledger.standard_genesis()
     publish(ledger, "Pxa")
@@ -146,7 +148,7 @@ def test_the_case_reaches_the_public_state_it_adopts():
     assert reached.model_dump(mode="json")["pxa"] == "Pxa"
 
 
-def test_the_genesis_register_is_carried():
+def test_the_genesis_register_is_carried() -> None:
     ledger = Ledger()
     ledger.standard_genesis()
     reached = _reached(ledger)
@@ -154,13 +156,13 @@ def test_the_genesis_register_is_carried():
     assert reached.em() is EM.ACTIVE
 
 
-def test_no_embargo_is_em_none():
+def test_no_embargo_is_em_none() -> None:
     ledger = Ledger()
     ledger.genesis([], with_embargo=False)
     assert _reached(ledger).em() is EM.NONE
 
 
-def test_a_proposal_with_no_embargo_in_force_is_proposed():
+def test_a_proposal_with_no_embargo_in_force_is_proposed() -> None:
     ledger = Ledger()
     ledger.genesis([], with_embargo=False)
     _propose(ledger)
@@ -170,14 +172,14 @@ def test_a_proposal_with_no_embargo_in_force_is_proposed():
     assert reached.em() is EM.PROPOSED
 
 
-def test_a_proposal_beside_the_embargo_in_force_is_revise():
+def test_a_proposal_beside_the_embargo_in_force_is_revise() -> None:
     ledger = Ledger()
     ledger.standard_genesis()
     _propose(ledger)
     assert _reached(ledger).em() is EM.REVISE
 
 
-def test_an_activation_supersedes_the_embargo_in_force():
+def test_an_activation_supersedes_the_embargo_in_force() -> None:
     ledger = Ledger()
     ledger.standard_genesis()
     _propose(ledger)
@@ -190,7 +192,7 @@ def test_an_activation_supersedes_the_embargo_in_force():
     assert reached.em() is EM.ACTIVE
 
 
-def test_the_owners_rejection_closes_a_proposal():
+def test_the_owners_rejection_closes_a_proposal() -> None:
     ledger = Ledger()
     ledger.genesis([], with_embargo=False)
     _propose(ledger)
@@ -202,7 +204,7 @@ def test_the_owners_rejection_closes_a_proposal():
     assert reached.em() is EM.NONE
 
 
-def test_an_undone_invitation_cancels_its_proposal():
+def test_an_undone_invitation_cancels_its_proposal() -> None:
     ledger = Ledger()
     ledger.standard_genesis()
     _propose(ledger)
@@ -217,7 +219,7 @@ def test_an_undone_invitation_cancels_its_proposal():
     assert reached.em() is EM.ACTIVE
 
 
-def test_closing_an_unknown_or_settled_proposal_changes_nothing():
+def test_closing_an_unknown_or_settled_proposal_changes_nothing() -> None:
     ledger = Ledger()
     ledger.standard_genesis()
     ledger.add(
@@ -230,7 +232,7 @@ def test_closing_an_unknown_or_settled_proposal_changes_nothing():
 
 
 @pytest.mark.spec("CEH-04-005")
-def test_a_termination_exits_and_cancels_every_open_proposal():
+def test_a_termination_exits_and_cancels_every_open_proposal() -> None:
     """EP-08-004: termination cancels every proposal in the same step."""
     ledger = Ledger()
     ledger.standard_genesis()
@@ -249,7 +251,7 @@ def test_a_termination_exits_and_cancels_every_open_proposal():
     assert reached.em() is EM.EXITED
 
 
-def test_a_carried_register_never_reopens_a_final_entry():
+def test_a_carried_register_never_reopens_a_final_entry() -> None:
     ledger = Ledger()
     ledger.standard_genesis()
     ledger.add(
@@ -277,7 +279,7 @@ def test_a_carried_register_never_reopens_a_final_entry():
     }
 
 
-def test_a_register_breaking_its_invariants_has_no_em():
+def test_a_register_breaking_its_invariants_has_no_em() -> None:
     reached = ReachedState(
         embargo_register={EMBARGO: _S.ACTIVE, EMBARGO_2: _S.TERMINATED}
     )
@@ -285,7 +287,7 @@ def test_a_register_breaking_its_invariants_has_no_em():
         reached.em()
 
 
-def test_a_participant_is_listed_once():
+def test_a_participant_is_listed_once() -> None:
     with pytest.raises(ValueError, match="more than once"):
         ReachedState(
             participants=[
@@ -295,12 +297,12 @@ def test_a_participant_is_listed_once():
         )
 
 
-def test_roles_are_sorted_and_listed_once():
+def test_roles_are_sorted_and_listed_once() -> None:
     with pytest.raises(ValueError, match="sorted"):
         ReachedParticipant(participant=VENDOR, roles=("VENDOR", "DEPLOYER"))
 
 
-def test_a_stale_carried_status_never_moves_an_entry_back():
+def test_a_stale_carried_status_never_moves_an_entry_back() -> None:
     """A later snapshot still listing the embargo as proposed."""
     ledger = Ledger()
     ledger.standard_genesis()
@@ -327,7 +329,7 @@ def test_a_stale_carried_status_never_moves_an_entry_back():
     assert reached.em() is EM.ACTIVE
 
 
-def test_an_activation_never_reopens_a_rejected_proposal():
+def test_an_activation_never_reopens_a_rejected_proposal() -> None:
     ledger = Ledger()
     ledger.standard_genesis()
     _propose(ledger)
@@ -342,7 +344,7 @@ def test_an_activation_never_reopens_a_rejected_proposal():
     }
 
 
-def test_a_termination_of_an_unrecorded_embargo_records_it_ended():
+def test_a_termination_of_an_unrecorded_embargo_records_it_ended() -> None:
     """A merge missing the activation still ends the embargo."""
     ledger = Ledger()
     ledger.genesis([], with_embargo=False)
@@ -355,7 +357,7 @@ def test_a_termination_of_an_unrecorded_embargo_records_it_ended():
     assert _reached(ledger).embargo_register == {EMBARGO_2: _S.TERMINATED}
 
 
-def test_a_role_given_up_is_no_longer_reached():
+def test_a_role_given_up_is_no_longer_reached() -> None:
     """An ownership transfer restates the old owner's case roles without
     CASE_OWNER; its statuses still name the role it held."""
     ledger = Ledger()
@@ -371,19 +373,20 @@ def test_a_role_given_up_is_no_longer_reached():
     assert owner.roles == ("COORDINATOR",)
 
 
-def test_with_no_stated_case_roles_every_role_named_is_reached():
+def test_with_no_stated_case_roles_every_role_named_is_reached() -> None:
     ledger = Ledger()
     ledger.genesis([])
     ledger.add_status(
         VENDOR, status("v-r", VENDOR, "RECEIVED", vf="Vf", roles=("VENDOR",))
     )
     vendor = _reached(ledger).for_participant(VENDOR)
-    assert vendor is not None and vendor.roles == ("VENDOR",)
+    assert vendor is not None
+    assert vendor.roles == ("VENDOR",)
 
 
 @pytest.mark.spec("CEH-04-003")
 @pytest.mark.spec("CEH-04-004")
-def test_a_vendor_and_deployer_reaches_its_fix_path_and_deployment():
+def test_a_vendor_and_deployer_reaches_its_fix_path_and_deployment() -> None:
     ledger = Ledger()
     ledger.standard_genesis()
     seat_vendor(ledger, VENDOR, "Vf", deployer=True)
@@ -403,16 +406,19 @@ def test_a_vendor_and_deployer_reaches_its_fix_path_and_deployment():
     assert (vendor.vf, vendor.d) == (CS_vf.VF, CS_d.D)
 
 
-def test_a_fix_path_behind_the_one_reached_is_not_reached():
+def test_a_fix_path_behind_the_one_reached_is_not_reached() -> None:
     ledger = Ledger()
     ledger.standard_genesis()
     seat_vendor(ledger, VENDOR, "VF")
     ledger.add_status(VENDOR, status("v-back", VENDOR, "RECEIVED", vf="Vf"))
     vendor = _reached(ledger).for_participant(VENDOR)
-    assert vendor is not None and vendor.vf is CS_vf.VF
+    assert vendor is not None
+    assert vendor.vf is CS_vf.VF
 
 
-def test_the_steps_hold_one_state_per_entry_and_end_where_the_case_does():
+def test_the_steps_hold_one_state_per_entry_and_end_where_the_case_does() -> (
+    None
+):
     ledger = Ledger()
     ledger.standard_genesis()
     seat_vendor(ledger, VENDOR, "Vf")
@@ -423,12 +429,14 @@ def test_the_steps_hold_one_state_per_entry_and_end_where_the_case_does():
     assert (history, steps[-1]) == derive_case(case_ledger)
     assert steps[0].for_participant(VENDOR) is None
     seated = steps[1].for_participant(VENDOR)
-    assert seated is not None and seated.rm is RM.RECEIVED
+    assert seated is not None
+    assert seated.rm is RM.RECEIVED
     validated = steps[2].for_participant(VENDOR)
-    assert validated is not None and validated.rm is RM.VALID
+    assert validated is not None
+    assert validated.rm is RM.VALID
 
 
-def test_a_ledger_with_no_row_reaches_the_starting_state():
+def test_a_ledger_with_no_row_reaches_the_starting_state() -> None:
     case_ledger = Ledger()
     case_ledger.standard_genesis()
     empty = case_ledger.case_ledger().model_copy(update={"rows": []})

@@ -15,6 +15,8 @@
 
 """Tests for ``InboxReplayAdapter`` (SYNC-14-009, ADR-0135)."""
 
+from collections.abc import Iterator
+
 import pytest
 
 from test.support.received import received_record
@@ -32,7 +34,7 @@ _ANNOUNCE_ID = "https://example.org/activities/announce-3"
 
 
 @pytest.fixture
-def dl():
+def dl() -> Iterator[SqliteDataLayer]:
     db = SqliteDataLayer("sqlite:///:memory:", actor_id=_RECEIVER)
     yield db
     db.close()
@@ -48,13 +50,13 @@ def _hold(dl: CasePersistence) -> None:
     )
 
 
-def test_adapter_satisfies_the_port(dl):
+def test_adapter_satisfies_the_port(dl: SqliteDataLayer) -> None:
     port: InboxReplayPort = InboxReplayAdapter(dl)
     assert callable(port.replay_held)
 
 
 @pytest.mark.spec("SYNC-14-009")
-def test_queues_the_held_activity_by_its_own_id(dl):
+def test_queues_the_held_activity_by_its_own_id(dl: SqliteDataLayer) -> None:
     _hold(dl)
 
     InboxReplayAdapter(dl).replay_held(_ANNOUNCE_ID)
@@ -68,7 +70,7 @@ def test_queues_the_held_activity_by_its_own_id(dl):
 
 
 @pytest.mark.spec("SYNC-14-009")
-def test_an_id_already_queued_is_not_queued_twice(dl):
+def test_an_id_already_queued_is_not_queued_twice(dl: SqliteDataLayer) -> None:
     _hold(dl)
     adapter = InboxReplayAdapter(dl)
 
@@ -79,7 +81,9 @@ def test_an_id_already_queued_is_not_queued_twice(dl):
 
 
 @pytest.mark.spec("SYNC-14-009")
-def test_an_activity_nothing_holds_is_a_wiring_error(dl):
+def test_an_activity_nothing_holds_is_a_wiring_error(
+    dl: SqliteDataLayer,
+) -> None:
     """A queued id with no held body would be dropped by the replay."""
     with pytest.raises(VultronWiringError, match="nothing holds"):
         InboxReplayAdapter(dl).replay_held(_ANNOUNCE_ID)

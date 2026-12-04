@@ -119,7 +119,7 @@ def _collect_violations() -> frozenset[str]:
     return frozenset(violations)
 
 
-def test_vocab_activities_boundary():
+def test_vocab_activities_boundary() -> None:
     """No file outside the allowed layer may import internal vocab activity classes.
 
     Spec: AF-05-001, AF-06-001

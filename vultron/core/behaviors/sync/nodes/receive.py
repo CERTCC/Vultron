@@ -36,8 +36,8 @@ from vultron.core.models.case_ledger_entry import CaseLedgerEntry
 from vultron.core.ports.sync_activity import SyncActivityPort
 from vultron.core.sync_helpers import store_ledger_entry
 from vultron.errors import (
-    VultronError,
     VultronNotFoundError,
+    VultronValidationError,
     VultronWiringError,
 )
 
@@ -389,12 +389,12 @@ class SendRejectLogEntryNode(DeclaredRefusalMixin, DataLayerActionWithPorts):
                 f"{self.name}: sync_port must be injected to send rejection"
             )
         if not sender_id:
-            raise VultronError(
+            raise VultronValidationError(
                 f"{self.name}: activity.actor_id missing for rejection target"
             )
         add_id = getattr(self.activity, "activity_id", None)
         if not add_id:
-            raise VultronError(
+            raise VultronValidationError(
                 f"{self.name}: activity.activity_id missing for the"
                 " rejection's inReplyTo (RF-08-004)"
             )

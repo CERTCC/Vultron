@@ -73,7 +73,7 @@ def _dead(root: Path) -> list[DeadReference]:
 
 
 @pytest.mark.spec("DOCBW-03-007")
-def test_clean_tree_has_no_dead_references(tmp_path):
+def test_clean_tree_has_no_dead_references(tmp_path: Path) -> None:
     _build_tree(tmp_path, CLEAN)
     scan = scan_site(tmp_path)
     assert scan.dead == []
@@ -84,7 +84,7 @@ def test_clean_tree_has_no_dead_references(tmp_path):
 
 @pytest.mark.spec("DF-09-009")
 @pytest.mark.spec("DOCBW-03-019")
-def test_absent_site_raises(tmp_path):
+def test_absent_site_raises(tmp_path: Path) -> None:
     (tmp_path / "mkdocs.yml").write_text(f"site_url: '{SITE_URL}'\n", "utf-8")
     with pytest.raises(FileNotFoundError, match="absent or empty"):
         scan_site(tmp_path)
@@ -92,7 +92,7 @@ def test_absent_site_raises(tmp_path):
 
 @pytest.mark.spec("DF-09-009")
 @pytest.mark.spec("DOCBW-03-019")
-def test_empty_site_raises(tmp_path):
+def test_empty_site_raises(tmp_path: Path) -> None:
     _build_tree(tmp_path, {})
     (tmp_path / "site").mkdir()
     with pytest.raises(FileNotFoundError, match="absent or empty"):
@@ -100,7 +100,7 @@ def test_empty_site_raises(tmp_path):
 
 
 @pytest.mark.spec("DF-09-009")
-def test_site_without_html_raises(tmp_path):
+def test_site_without_html_raises(tmp_path: Path) -> None:
     _build_tree(tmp_path, {"assets/site.css": "body {}"})
     with pytest.raises(FileNotFoundError, match="no HTML pages"):
         scan_site(tmp_path)
@@ -110,7 +110,7 @@ def test_site_without_html_raises(tmp_path):
 
 
 @pytest.mark.spec("DOCBW-03-007")
-def test_reference_to_withheld_page_is_dead(tmp_path):
+def test_reference_to_withheld_page_is_dead(tmp_path: Path) -> None:
     """The #3574 shape: a correct-looking relative link to an unbuilt page."""
     _build_tree(
         tmp_path,
@@ -122,7 +122,7 @@ def test_reference_to_withheld_page_is_dead(tmp_path):
 
 
 @pytest.mark.spec("DOCBW-03-007")
-def test_reference_ending_in_md_is_dead(tmp_path):
+def test_reference_ending_in_md_is_dead(tmp_path: Path) -> None:
     _build_tree(
         tmp_path,
         {**CLEAN, "guide/index.html": _page("../reference/topic.md")},
@@ -132,7 +132,7 @@ def test_reference_ending_in_md_is_dead(tmp_path):
 
 @pytest.mark.spec("DOCBW-03-007")
 @pytest.mark.spec("DOCBW-03-018")
-def test_dead_reference_on_unreachable_page_is_found(tmp_path):
+def test_dead_reference_on_unreachable_page_is_found(tmp_path: Path) -> None:
     """Anti-crawl: no page links to ``orphan/``, and its links are still read."""
     _build_tree(tmp_path, {**CLEAN, "orphan/index.html": _page("../gone/")})
     assert _dead(tmp_path) == [
@@ -151,12 +151,14 @@ def test_dead_reference_on_unreachable_page_is_found(tmp_path):
         "/Vultron/missing.css",  # root-absolute under it, but unbuilt
     ],
 )
-def test_unresolvable_reference_is_dead(tmp_path, href: str):
+def test_unresolvable_reference_is_dead(tmp_path: Path, href: str) -> None:
     _build_tree(tmp_path, {**CLEAN, "index.html": _page(href)})
     assert [d.reference for d in _dead(tmp_path)] == [href]
 
 
-def test_dead_references_are_sorted_by_page_then_reference(tmp_path):
+def test_dead_references_are_sorted_by_page_then_reference(
+    tmp_path: Path,
+) -> None:
     _build_tree(
         tmp_path,
         {
@@ -176,7 +178,9 @@ def test_dead_references_are_sorted_by_page_then_reference(tmp_path):
 
 
 @pytest.mark.spec("DOCBW-03-007")
-def test_root_absolute_reference_under_site_url_resolves(tmp_path):
+def test_root_absolute_reference_under_site_url_resolves(
+    tmp_path: Path,
+) -> None:
     """``404.html`` writes its references under ``site_url``'s path."""
     _build_tree(
         tmp_path,
@@ -191,7 +195,9 @@ def test_root_absolute_reference_under_site_url_resolves(tmp_path):
 
 
 @pytest.mark.spec("DOCBW-03-007")
-def test_entity_obfuscated_mailto_is_not_an_internal_reference(tmp_path):
+def test_entity_obfuscated_mailto_is_not_an_internal_reference(
+    tmp_path: Path,
+) -> None:
     """Material encodes ``mailto:`` as character references."""
     obfuscated = "".join(f"&#{ord(c)};" for c in "mailto:a@example.org")
     _build_tree(tmp_path, {**CLEAN, "guide/index.html": _page(obfuscated)})
@@ -210,12 +216,16 @@ def test_entity_obfuscated_mailto_is_not_an_internal_reference(tmp_path):
         "guide/index.html#x",
     ],
 )
-def test_fragment_and_query_are_stripped_before_resolution(tmp_path, href):
+def test_fragment_and_query_are_stripped_before_resolution(
+    tmp_path: Path, href: str
+) -> None:
     _build_tree(tmp_path, {**CLEAN, "orphan/index.html": _page(f"../{href}")})
     assert _dead(tmp_path) == []
 
 
-def test_percent_encoded_and_entity_escaped_paths_resolve(tmp_path):
+def test_percent_encoded_and_entity_escaped_paths_resolve(
+    tmp_path: Path,
+) -> None:
     _build_tree(
         tmp_path,
         {
@@ -227,7 +237,7 @@ def test_percent_encoded_and_entity_escaped_paths_resolve(tmp_path):
     assert _dead(tmp_path) == []
 
 
-def test_data_attribute_is_not_a_reference(tmp_path):
+def test_data_attribute_is_not_a_reference(tmp_path: Path) -> None:
     _build_tree(
         tmp_path,
         {**CLEAN, "orphan/index.html": '<div data-href="nowhere/"></div>'},
@@ -236,7 +246,7 @@ def test_data_attribute_is_not_a_reference(tmp_path):
 
 
 @pytest.mark.spec("DOCBW-03-007")
-def test_unquoted_reference_is_resolved(tmp_path):
+def test_unquoted_reference_is_resolved(tmp_path: Path) -> None:
     _build_tree(
         tmp_path,
         {
@@ -250,7 +260,7 @@ def test_unquoted_reference_is_resolved(tmp_path):
 
 
 @pytest.mark.spec("DOCBW-03-007")
-def test_every_srcset_candidate_is_resolved(tmp_path):
+def test_every_srcset_candidate_is_resolved(tmp_path: Path) -> None:
     _build_tree(
         tmp_path,
         {
@@ -268,7 +278,7 @@ def test_every_srcset_candidate_is_resolved(tmp_path):
     assert scan.references == 7 + 3
 
 
-def test_srcset_data_uri_is_not_split_at_its_comma(tmp_path):
+def test_srcset_data_uri_is_not_split_at_its_comma(tmp_path: Path) -> None:
     """A comma inside a candidate URL does not start a new candidate."""
     _build_tree(
         tmp_path,
@@ -283,15 +293,19 @@ def test_srcset_data_uri_is_not_split_at_its_comma(tmp_path):
 
 
 @pytest.mark.parametrize(
-    "site_url, expected",
+    ("site_url", "expected"),
     [(SITE_URL, "/Vultron/"), ("https://example.org", "/"), (None, "/")],
 )
-def test_site_base_path(tmp_path, site_url, expected):
+def test_site_base_path(
+    tmp_path: Path, site_url: str | None, expected: str
+) -> None:
     _build_tree(tmp_path, {}, site_url=site_url)
     assert site_base_path(tmp_path) == expected
 
 
-def test_without_site_url_root_absolute_resolves_from_site_root(tmp_path):
+def test_without_site_url_root_absolute_resolves_from_site_root(
+    tmp_path: Path,
+) -> None:
     _build_tree(
         tmp_path,
         {**CLEAN, "404.html": _page("/assets/site.css")},
@@ -303,7 +317,9 @@ def test_without_site_url_root_absolute_resolves_from_site_root(tmp_path):
 # --- CLI -----------------------------------------------------------------
 
 
-def test_main_exits_zero_and_reports_coverage_on_clean_tree(tmp_path, capsys):
+def test_main_exits_zero_and_reports_coverage_on_clean_tree(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
     _build_tree(tmp_path, CLEAN)
     main(["--root", str(tmp_path)])
     out = capsys.readouterr().out
@@ -311,7 +327,9 @@ def test_main_exits_zero_and_reports_coverage_on_clean_tree(tmp_path, capsys):
 
 
 @pytest.mark.spec("DOCBW-03-007")
-def test_main_reports_each_dead_reference_and_exits_nonzero(tmp_path, capsys):
+def test_main_reports_each_dead_reference_and_exits_nonzero(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
     _build_tree(tmp_path, {**CLEAN, "orphan/index.html": _page("../gone/")})
     with pytest.raises(SystemExit) as exc:
         main(["--root", str(tmp_path)])
@@ -323,8 +341,8 @@ def test_main_reports_each_dead_reference_and_exits_nonzero(tmp_path, capsys):
 
 @pytest.mark.spec("DF-09-009")
 def test_main_exits_nonzero_when_no_internal_reference_was_checked(
-    tmp_path, capsys
-):
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
     """Only external and fragment links: a pass would have resolved nothing."""
     _build_tree(
         tmp_path, {"index.html": _page("https://example.com/", "#top")}
@@ -338,7 +356,9 @@ def test_main_exits_nonzero_when_no_internal_reference_was_checked(
 
 @pytest.mark.spec("DF-09-009")
 @pytest.mark.spec("DOCBW-03-019")
-def test_main_exits_nonzero_without_a_built_site(tmp_path, capsys):
+def test_main_exits_nonzero_without_a_built_site(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
     (tmp_path / "mkdocs.yml").write_text(f"site_url: '{SITE_URL}'\n", "utf-8")
     with pytest.raises(SystemExit) as exc:
         main(["--root", str(tmp_path)])

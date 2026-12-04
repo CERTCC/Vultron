@@ -65,7 +65,7 @@ class OutboxDeadLetterEntry(CoreRecord):
             from the store's bookkeeping clock (ADR-0176).
     """
 
-    type_: Literal["OutboxDeadLetterEntry"] = Field(  # type: ignore[assignment]
+    type_: Literal["OutboxDeadLetterEntry"] = Field(
         default="OutboxDeadLetterEntry",
         validation_alias="type",
         serialization_alias="type",
@@ -98,7 +98,7 @@ class InboxDeadLetterEntry(CoreRecord):
             from the store's bookkeeping clock (ADR-0176).
     """
 
-    type_: Literal["InboxDeadLetterEntry"] = Field(  # type: ignore[assignment]
+    type_: Literal["InboxDeadLetterEntry"] = Field(
         default="InboxDeadLetterEntry",
         validation_alias="type",
         serialization_alias="type",

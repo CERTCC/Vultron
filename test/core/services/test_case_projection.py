@@ -46,6 +46,7 @@ from vultron.core.models.case_projection import (
 from vultron.core.models.case_projection_profile import (
     JOINED_PROFILE,
     PUBLIC_PROFILE,
+    ProjectionProfile,
 )
 from vultron.core.models.events.base import MessageSemantics
 from vultron.core.models.ledger_position import LedgerPosition
@@ -86,7 +87,12 @@ def dl() -> Iterator[SqliteDataLayer]:
         yield store
 
 
-def _project(dl: SqliteDataLayer, port: Any, **overrides: Any):
+def _project(
+    dl: SqliteDataLayer, port: object, **overrides: Any
+) -> dict[
+    str,
+    list[JsonValue] | dict[str, JsonValue] | str | bool | int | float | None,
+]:
     args: dict[str, Any] = {
         "case_id": CASE_ID,
         "actor_id": COORDINATOR,
@@ -106,7 +112,7 @@ def test_the_recording_port_is_a_projection_port() -> None:
 @pytest.mark.spec("CSAF-06-001")
 @pytest.mark.parametrize("profile", [PUBLIC_PROFILE, JOINED_PROFILE])
 def test_the_port_gets_the_cut_by_the_call_sites_profile(
-    dl: SqliteDataLayer, profile: Any
+    dl: SqliteDataLayer, profile: ProjectionProfile
 ) -> None:
     store_projected_replica(dl)
     port = _Recording()

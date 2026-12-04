@@ -301,7 +301,8 @@ class SenderIsRoleOfferTargetNode(SenderIsRequestAddresseeNode):
         Raises:
             NoStandingError: The target has left the case (RM ``CLOSED``).
         """
-        assert self.datalayer is not None and self._case is not None
+        assert self.datalayer is not None
+        assert self._case is not None
         _refuse_if_closed(
             self.datalayer, self._case, self.sender_actor_id, "Target"
         )

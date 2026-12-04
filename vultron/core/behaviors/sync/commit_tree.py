@@ -29,6 +29,7 @@ from vultron.core.behaviors.sync.nodes import (
     ReconstructChainTailNode,
     RequireSyncPortNode,
 )
+from vultron.errors import VultronLedgerCommitRefusedError
 
 
 def create_commit_log_entry_tree(
@@ -142,9 +143,9 @@ def commit_emitted_activity(
     (SYNC-09-002, ADR-0119).  The caller runs the queue write and this
     commit in one transaction, so the activity is not delivered before the
     entry commits (OX-03-002, ADR-0146).  Returns the decoded snapshot;
-    raises ``RuntimeError`` when the ledger refused the commit, so a caller
-    that is itself a BT node fails and its act rolls the queued activity
-    back, and
+    raises :class:`~vultron.errors.VultronLedgerCommitRefusedError` when the
+    ledger refused the commit, so a caller that is itself a BT node fails
+    and its act rolls the queued activity back, and
     :class:`~vultron.errors.VultronBTInternalError` when the nested commit
     failed on an internal error, so no caller absorbs it as a refusal
     (ADR-0095).
@@ -179,7 +180,7 @@ def commit_emitted_activity(
         f"nested ledger commit for {semantic_type}/{activity_id}"
     )
     if result.status != py_trees.common.Status.SUCCESS:
-        raise RuntimeError(
+        raise VultronLedgerCommitRefusedError(
             f"ledger commit failed for {semantic_type}/{activity_id}:"
             f" {result.feedback_message}"
         )

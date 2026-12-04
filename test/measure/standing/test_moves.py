@@ -54,14 +54,16 @@ _OWNER = (CVDRole.CASE_OWNER,)
 
 
 @pytest.mark.parametrize("rm", list(RM))
-def test_with_no_case_state_the_rm_moves_are_the_rm_table(rm):
+def test_with_no_case_state_the_rm_moves_are_the_rm_table(rm: RM) -> None:
     assert [m.destination for m in rm_moves(_P, rm, None, None)] == [
         dest for dest in RM if is_valid_rm_transition(rm, dest)
     ]
 
 
 @pytest.mark.spec("CSB-18-001")
-def test_an_rm_move_that_would_leave_a_ready_fix_unaccepted_is_not_allowed():
+def test_an_rm_move_that_would_leave_a_ready_fix_unaccepted_is_not_allowed() -> (
+    None
+):
     """A ready fix needs the report Accepted, Deferred or Closed."""
     assert [
         m.destination for m in rm_moves(_P, RM.RECEIVED, CS_vf.VF, CS_d.d)
@@ -78,7 +80,9 @@ def _event(state: CS, dest: CS) -> CSEvent:
 
 
 @pytest.mark.parametrize("state", list(CS))
-def test_with_an_accepted_report_the_cs_moves_are_the_cs_machines(state):
+def test_with_an_accepted_report_the_cs_moves_are_the_cs_machines(
+    state: CS,
+) -> None:
     assert [m.destination for m in cs_moves(_P, state, RM.ACCEPTED)] == sorted(
         next_cs_states(state),
         key=lambda dest: list(CSEvent).index(_event(state, dest)),
@@ -86,7 +90,7 @@ def test_with_an_accepted_report_the_cs_moves_are_the_cs_machines(state):
 
 
 @pytest.mark.spec("CSB-18-001")
-def test_a_fix_is_not_allowed_ready_before_the_report_is_accepted():
+def test_a_fix_is_not_allowed_ready_before_the_report_is_accepted() -> None:
     assert [m.event for m in cs_moves(_P, CS.Vfdpxa, RM.RECEIVED)] == [
         CSEvent.P,
         CSEvent.X,
@@ -102,20 +106,20 @@ def test_a_fix_is_not_allowed_ready_before_the_report_is_accepted():
 
 @pytest.mark.spec("CSB-17-009")
 @pytest.mark.spec("CSB-17-012")
-def test_an_ephemeral_state_allows_only_its_forced_event():
+def test_an_ephemeral_state_allows_only_its_forced_event() -> None:
     assert [m.event for m in cs_moves(_P, CS.vfdPxa, RM.START)] == [CSEvent.V]
     assert [m.event for m in cs_moves(_P, CS.VfdpXa, RM.ACCEPTED)] == [
         CSEvent.P
     ]
 
 
-def test_a_complete_history_allows_no_cs_move():
+def test_a_complete_history_allows_no_cs_move() -> None:
     assert cs_moves(_P, CS.VFDPXA, RM.CLOSED) == ()
 
 
 @pytest.mark.spec("EMB-18-006")
 @pytest.mark.parametrize("em", list(EM))
-def test_the_case_owners_em_moves_are_the_em_table(em):
+def test_the_case_owners_em_moves_are_the_em_table(em: EM) -> None:
     assert {
         (m.trigger, m.destination)
         for m in em_moves(_P, _OWNER, em, CS_pxa.pxa)
@@ -128,7 +132,7 @@ def test_the_case_owners_em_moves_are_the_em_table(em):
 
 
 @pytest.mark.spec("CSB-18-002")
-def test_no_embargo_goes_into_force_beside_public_awareness():
+def test_no_embargo_goes_into_force_beside_public_awareness() -> None:
     assert [
         (m.trigger, m.destination)
         for m in em_moves(_P, _OWNER, EM.ACTIVE, CS_pxa.Pxa)
@@ -145,17 +149,19 @@ def test_no_embargo_goes_into_force_beside_public_awareness():
 @pytest.mark.spec("CSB-18-002")
 @pytest.mark.parametrize("em", [EM.NONE, EM.PROPOSED])
 @pytest.mark.parametrize("pxa", [CS_pxa.Pxa, CS_pxa.pXa, CS_pxa.pxA])
-def test_no_embargo_is_proposed_once_it_could_never_start(em, pxa):
+def test_no_embargo_is_proposed_once_it_could_never_start(
+    em: EM, pxa: CS_pxa
+) -> None:
     assert not any(
         m.trigger is _T.PROPOSE for m in em_moves(_P, _OWNER, em, pxa)
     )
 
 
-def test_an_exited_embargo_allows_no_em_move():
+def test_an_exited_embargo_allows_no_em_move() -> None:
     assert em_moves(_P, _OWNER, EM.EXITED, CS_pxa.pxa) == ()
 
 
-def test_a_move_its_table_does_not_hold_is_refused():
+def test_a_move_its_table_does_not_hold_is_refused() -> None:
     with pytest.raises(ValidationError, match="not an RM transition"):
         RMMove(participant=_P, source=RM.START, destination=RM.CLOSED)
     with pytest.raises(ValidationError, match="not in the EM transition"):
@@ -174,7 +180,7 @@ def test_a_move_its_table_does_not_hold_is_refused():
         )
 
 
-def test_a_cs_move_must_name_the_event_it_takes():
+def test_a_cs_move_must_name_the_event_it_takes() -> None:
     with pytest.raises(ValidationError, match="is not the event"):
         CSMove(
             participant=_P,
@@ -184,7 +190,7 @@ def test_a_cs_move_must_name_the_event_it_takes():
         )
 
 
-def test_a_cs_move_serializes_its_states_by_notation():
+def test_a_cs_move_serializes_its_states_by_notation() -> None:
     move = CSMove(
         participant=_P,
         event=CSEvent.V,
@@ -201,7 +207,7 @@ def test_a_cs_move_serializes_its_states_by_notation():
     }
 
 
-def test_a_cs_move_extends_a_prefix_into_one_a_measure_can_score():
+def test_a_cs_move_extends_a_prefix_into_one_a_measure_can_score() -> None:
     """What #6369 ranks: the history extended by one allowed move."""
     (move,) = [
         m for m in cs_moves(_P, CS.Vfdpxa, RM.ACCEPTED) if m.event == "F"
@@ -211,7 +217,7 @@ def test_a_cs_move_extends_a_prefix_into_one_a_measure_can_score():
     assert score_prefix(extended).prefix == extended
 
 
-def test_a_cs_move_refuses_a_prefix_that_does_not_reach_its_source():
+def test_a_cs_move_refuses_a_prefix_that_does_not_reach_its_source() -> None:
     move = CSMove(
         participant=_P,
         event=CSEvent.F,
@@ -236,7 +242,7 @@ def _every_move() -> list[RMMove | CSMove | EMMove]:
     return moves
 
 
-def test_every_move_is_named_by_its_machine_and_trigger():
+def test_every_move_is_named_by_its_machine_and_trigger() -> None:
     """AC-5 (#6368): a move's name is its machine's trigger."""
     for move in _every_move():
         machine, trigger = move.name.split(".")
@@ -244,7 +250,7 @@ def test_every_move_is_named_by_its_machine_and_trigger():
         assert machine == type(move).__name__[:2].lower()
 
 
-def test_no_move_is_named_by_an_as2_type():
+def test_no_move_is_named_by_an_as2_type() -> None:
     """AC-5 (#6368): never by a wire activity or object type."""
     as2_types = {
         str(member).lower()
@@ -264,18 +270,18 @@ def test_no_move_is_named_by_an_as2_type():
     assert {name.lower() for name in names}.isdisjoint(as2_types)
 
 
-def test_an_rm_move_names_its_trigger():
+def test_an_rm_move_names_its_trigger() -> None:
     (move,) = rm_moves(_P, RM.START, None, None)
     assert (move.trigger, move.name) == (RM_Trigger.RECEIVE, "rm.receive")
     assert move.participant == _P
 
 
 @pytest.mark.parametrize("trigger", list(EM_Trigger))
-def test_every_em_trigger_says_who_may_make_it(trigger):
+def test_every_em_trigger_says_who_may_make_it(trigger: EM_Trigger) -> None:
     assert trigger in EM_TRIGGER_ROLES
 
 
-def test_any_participant_may_propose_and_only_the_case_owner_decides():
+def test_any_participant_may_propose_and_only_the_case_owner_decides() -> None:
     """The fixed rule (#6368): propose is anyone's; the rest the owner's."""
     vendor = em_moves(_P, (CVDRole.VENDOR,), EM.REVISE, CS_pxa.pxa)
     assert {m.trigger for m in vendor} == {_T.PROPOSE}
@@ -289,7 +295,7 @@ def test_any_participant_may_propose_and_only_the_case_owner_decides():
     assert all(m.participant == _P for m in owner)
 
 
-def test_may_make_em_move_reads_the_role_table():
+def test_may_make_em_move_reads_the_role_table() -> None:
     assert may_make_em_move(_T.PROPOSE, ())
     assert not may_make_em_move(_T.TERMINATE, (CVDRole.CASE_MANAGER,))
     assert may_make_em_move(_T.TERMINATE, (CVDRole.CASE_OWNER,))

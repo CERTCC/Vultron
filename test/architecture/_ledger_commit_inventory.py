@@ -54,6 +54,7 @@ import functools
 import importlib
 import inspect
 from collections.abc import Callable, Iterator
+from pathlib import Path
 from types import ModuleType
 from typing import Any
 
@@ -81,7 +82,7 @@ def _callee_name(call: ast.Call) -> str | None:
     return None
 
 
-def _resolve(name: str, module: ModuleType) -> Any:
+def _resolve(name: str, module: ModuleType) -> object:
     """Resolve *name* as *module* sees it, or through a module it imported."""
     found = getattr(module, name, None)
     if found is not None:
@@ -208,7 +209,7 @@ def received_commit_semantics() -> set[str]:
     return committed
 
 
-def _module_name(path: Any) -> str:
+def _module_name(path: Path) -> str:
     rel = path.relative_to(_corpus.REPO_ROOT).with_suffix("")
     return ".".join(rel.parts)
 
@@ -297,7 +298,7 @@ def _class_attribute_values(
 
 
 def _calls_on_lines_with(
-    path: Any, tree: ast.AST, fragment: str
+    path: Path, tree: ast.AST, fragment: str
 ) -> Iterator[ast.Call]:
     """Every call in *tree* whose source lines include *fragment*.
 
@@ -415,7 +416,7 @@ def _assigned_values(
 
 
 def _semantic_type_keyword_values(
-    path: Any, tree: ast.AST, module: ModuleType
+    path: Path, tree: ast.AST, module: ModuleType
 ) -> Iterator[str]:
     """The value of every ``semantic_type=`` keyword in *tree*.
 
@@ -464,7 +465,7 @@ def _semantic_type_keyword_values(
 
 
 def _semantic_type_positional_values(
-    path: Any, tree: ast.AST, module: ModuleType
+    path: Path, tree: ast.AST, module: ModuleType
 ) -> Iterator[str]:
     """Each ``*SEMANTIC_TYPE`` constant passed as a positional call argument.
 

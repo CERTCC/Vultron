@@ -41,24 +41,24 @@ from vultron.wire.as2.vocab.base.registry import VOCABULARY, WIRE_TYPE_MAP
 # --- Own root (ARCH-25-004, ARCH-12-001; ADR-0099) -----------------------------
 
 
-def test_as_base_stands_directly_on_base_model():
+def test_as_base_stands_directly_on_base_model() -> None:
     """``as_Base`` has its own root; nothing core sits between it and Pydantic."""
     assert as_Base.__bases__ == (BaseModel,)
 
 
-def test_wire_base_inherits_no_core_root():
+def test_wire_base_inherits_no_core_root() -> None:
     """Neither wire base inherits either core root."""
     for wire_cls in (as_Base, as_Object):
         assert not issubclass(wire_cls, CoreRecord)
         assert not issubclass(wire_cls, CoreObject)
 
 
-def test_as_object_still_inherits_as_base():
+def test_as_object_still_inherits_as_base() -> None:
     """Wire-branch shape preserved: as_Object -> as_Base."""
     assert issubclass(as_Object, as_Base)
 
 
-def test_as_object_mro_is_wire_only():
+def test_as_object_mro_is_wire_only() -> None:
     """No ``vultron.core`` class appears in ``as_Object``'s MRO."""
     core_bases = [
         cls.__qualname__
@@ -71,14 +71,14 @@ def test_as_object_mro_is_wire_only():
 # --- Field-precedence / wire-semantics preserved ---------------------------
 
 
-def test_as_base_id_uses_wire_default():
+def test_as_base_id_uses_wire_default() -> None:
     """as_Base.id_ defaults through the shared minter (urn:uuid: prefix)."""
     obj = as_Base()
     assert obj.id_.startswith(URN_UUID_PREFIX)
 
 
 @pytest.mark.spec("VM-10-002")
-def test_as_base_context_is_the_default_list():
+def test_as_base_context_is_the_default_list() -> None:
     """Wire branch: context_ defaults to AS2 then Vultron (VM-10-001).
 
     AS2 first, so a receiver that does not process JSON-LD still finds it;
@@ -88,7 +88,7 @@ def test_as_base_context_is_the_default_list():
     assert obj.context_ == [ACTIVITY_STREAMS_NS, VULTRON_CONTEXT_URI]
 
 
-def test_as_base_default_context_is_a_fresh_list():
+def test_as_base_default_context_is_a_fresh_list() -> None:
     """Each object gets its own default list, so mutating one leaves others."""
     first, second = as_Base(), as_Base()
     assert isinstance(first.context_, list)
@@ -96,13 +96,13 @@ def test_as_base_default_context_is_a_fresh_list():
     assert second.context_ == [ACTIVITY_STREAMS_NS, VULTRON_CONTEXT_URI]
 
 
-def test_as_base_type_set_from_class_name():
+def test_as_base_type_set_from_class_name() -> None:
     """Wire model_validator sets type_ from stripped class name."""
     obj = as_Base()
     assert obj.type_ == "Base"
 
 
-def test_as_base_context_alias_accepted():
+def test_as_base_context_alias_accepted() -> None:
     """@context validation alias still accepted on as_Base."""
     obj = as_Base.model_validate(
         with_times(
@@ -112,19 +112,19 @@ def test_as_base_context_alias_accepted():
     assert obj.context_ == "https://www.w3.org/ns/activitystreams"
 
 
-def test_as_object_type_set_from_class_name():
+def test_as_object_type_set_from_class_name() -> None:
     """Wire model_validator sets type_ from stripped class name on as_Object."""
     obj = make(as_Object)
     assert obj.type_ == "Object"
 
 
-def test_as_object_published_defaults_to_now():
+def test_as_object_published_defaults_to_now() -> None:
     """as_Object.published default still provided (from as_Object field def)."""
     obj = make(as_Object)
     assert obj.published is not None
 
 
-def test_as_object_datetime_roundtrip():
+def test_as_object_datetime_roundtrip() -> None:
     """as_Object wire datetime validators still accept ISO strings."""
     iso = "2026-01-15T12:00:00+00:00"
     obj = as_Object.model_validate(with_times(as_Object, {"published": iso}))
@@ -132,7 +132,7 @@ def test_as_object_datetime_roundtrip():
     assert obj.published.tzinfo is not None
 
 
-def test_as_object_naive_datetime_string_normalized_to_utc():
+def test_as_object_naive_datetime_string_normalized_to_utc() -> None:
     """validate_datetime normalizes offset-less ISO strings to UTC (CS-13-001, ADR-0032)."""
 
     naive_iso = "2026-01-15T12:00:00"
@@ -146,7 +146,7 @@ def test_as_object_naive_datetime_string_normalized_to_utc():
     assert obj.published.hour == 12
 
 
-def test_as_object_naive_datetime_object_normalized_to_utc():
+def test_as_object_naive_datetime_object_normalized_to_utc() -> None:
     """validate_datetime normalizes naive datetime objects to UTC (CS-13-001, ADR-0032)."""
 
     naive_dt = datetime(2026, 1, 15, 12, 0, 0)  # noqa: DTZ001 — deliberately naive
@@ -159,7 +159,7 @@ def test_as_object_naive_datetime_object_normalized_to_utc():
     assert obj.start_time.tzinfo == UTC
 
 
-def test_as_object_attributed_to_accepts_an_inline_object():
+def test_as_object_attributed_to_accepts_an_inline_object() -> None:
     """``attributedTo`` holds an embedded object, not only an IRI (AS2 4).
 
     ``CoreObject`` narrows ``attributed_to`` to ``NonEmptyString | None``; the
@@ -186,7 +186,9 @@ def test_as_object_attributed_to_accepts_an_inline_object():
 
 
 @pytest.mark.spec("MV-04-005")
-def test_as_object_attributed_to_refuses_an_untyped_dict_that_is_no_object():
+def test_as_object_attributed_to_refuses_an_untyped_dict_that_is_no_object() -> (
+    None
+):
     """An untyped inline dict that fails ``as_Object`` is not read as a Link.
 
     The dict below lacks the times an ``as_Object`` requires.  A Link needs an
@@ -203,7 +205,7 @@ def test_as_object_attributed_to_refuses_an_untyped_dict_that_is_no_object():
 
 
 @pytest.mark.spec("MV-04-005")
-def test_as_object_attributed_to_keeps_an_inline_link_with_an_href():
+def test_as_object_attributed_to_keeps_an_inline_link_with_an_href() -> None:
     """A genuine Link, one naming its ``href``, still fills the slot."""
     obj = as_Object.model_validate(
         with_times(
@@ -215,7 +217,7 @@ def test_as_object_attributed_to_keeps_an_inline_link_with_an_href():
     assert obj.attributed_to.href == "https://example.org/alice"
 
 
-def test_as_object_id_uses_wire_default():
+def test_as_object_id_uses_wire_default() -> None:
     """as_Object.id_ defaults through the shared minter."""
     obj = make(as_Object)
     assert obj.id_.startswith(URN_UUID_PREFIX)
@@ -224,7 +226,7 @@ def test_as_object_id_uses_wire_default():
 # --- Registry: __init_subclass__ still fires for wire concrete types --------
 
 
-def test_concrete_wire_subclass_still_registers():
+def test_concrete_wire_subclass_still_registers() -> None:
     """A concrete as_Object subclass with Literal type_ is still auto-registered.
 
     Regression: the inheritance change must not break VOCABULARY/WIRE_TYPE_MAP
@@ -255,7 +257,7 @@ def test_concrete_wire_subclass_still_registers():
 
 
 @pytest.mark.spec("VM-02-003")
-def test_to_dict_emits_aliased_keys_without_none_values():
+def test_to_dict_emits_aliased_keys_without_none_values() -> None:
     """`to_dict()` keys a dict by the wire aliases, as `to_json()` does."""
     obj = make(as_Object, attributed_to="https://example.org/actors/finder")
 
@@ -271,7 +273,7 @@ def test_to_dict_emits_aliased_keys_without_none_values():
 
 
 @pytest.mark.spec("VM-02-003")
-def test_to_dict_has_the_keys_to_json_emits():
+def test_to_dict_has_the_keys_to_json_emits() -> None:
     """One object gives one key set, whichever convenience method serializes it."""
     obj = make(as_Object, attributed_to="https://example.org/actors/finder")
 

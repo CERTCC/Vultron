@@ -75,11 +75,11 @@ class FakeDataLayer:
         self._objects: dict[str, Any] = dict(objects or {})
         self.reads: list[str] = []
 
-    def add(self, obj: Any) -> Any:
+    def add[O: as_Object](self, obj: O) -> O:
         self._objects[obj.id_] = obj
         return obj
 
-    def read(self, obj_id: str) -> Any:
+    def read(self, obj_id: str) -> object:
         self.reads.append(obj_id)
         return self._objects.get(obj_id)
 
@@ -355,7 +355,7 @@ def test_unresolvable_reference_in_object_slot_is_refused() -> None:
     Uses as_CaseParticipant.participant_statuses (list[as_ParticipantStatus])
     because a string slot defers rather than refuses.
     """
-    with pytest.raises(ValueError) as excinfo:
+    with pytest.raises(VultronReferenceResolutionError) as excinfo:
         materialise_object_slots(
             as_CaseParticipant,
             {
@@ -374,7 +374,7 @@ def test_refusal_does_not_leave_a_bare_string_behind() -> None:
 
     Uses as_CaseParticipant.participant_statuses (list[as_ParticipantStatus]).
     """
-    with pytest.raises(ValueError):
+    with pytest.raises(VultronReferenceResolutionError):
         materialise(
             as_CaseParticipant,
             {
@@ -389,7 +389,7 @@ def test_refusal_does_not_leave_a_bare_string_behind() -> None:
 
 
 def test_unresolvable_scalar_reference_is_refused() -> None:
-    with pytest.raises(ValueError):
+    with pytest.raises(VultronReferenceResolutionError):
         materialise_object_slots(
             as_ParticipantStatus,
             {
@@ -557,7 +557,7 @@ def test_reference_resolving_to_a_non_object_is_still_refused() -> None:
         id_ = "https://example.org/statuses/not-an-object"
 
     stray = _NotAnObject()
-    dl = FakeDataLayer({stray.id_: stray})  # type: ignore[dict-item]
+    dl = FakeDataLayer({stray.id_: stray})
 
     with pytest.raises(
         VultronReferenceResolutionError, match="neither an AS2 object"

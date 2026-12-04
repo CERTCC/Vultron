@@ -36,7 +36,9 @@ SECOND_ID = "https://example.org/actors/second-coordinator"
 OWNER_ID = "https://example.org/actors/owner"
 
 
-def _participant(suffix: str, actor_id: str, *roles: CVDRole):
+def _participant(
+    suffix: str, actor_id: str, *roles: CVDRole
+) -> CaseParticipant:
     return make(
         CaseParticipant,
         id_=f"{CASE_ID}/participants/{suffix}",

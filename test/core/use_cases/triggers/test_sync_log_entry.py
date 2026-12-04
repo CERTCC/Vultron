@@ -27,6 +27,7 @@ Covers, against a real in-memory store (``notes/triggers-test-coverage.md``):
 """
 
 import json
+from collections.abc import Iterator
 
 import pytest
 
@@ -66,7 +67,7 @@ _FOREIGN_CM_ID = "https://elsewhere.example/actors/other-cm"
 
 
 @pytest.fixture
-def actor_and_dl():
+def actor_and_dl() -> Iterator[tuple[as_Service, SqliteDataLayer]]:
     actor = make(as_Service, name="Case Manager Co")
     reset_datalayer(actor.id_)
     dl = SqliteDataLayer("sqlite:///:memory:", actor_id=actor.id_)
@@ -111,7 +112,9 @@ def _seed_case(
     return case
 
 
-def _run(dl: SqliteDataLayer, request: SyncLogEntryTriggerRequest):
+def _run(
+    dl: SqliteDataLayer, request: SyncLogEntryTriggerRequest
+) -> SyncLogEntryResult:
     return run_in_act(
         SvcSyncLogEntryUseCase(
             dl,
@@ -126,7 +129,9 @@ def _run(dl: SqliteDataLayer, request: SyncLogEntryTriggerRequest):
 
 @pytest.mark.spec("SYNC-02-002")
 @pytest.mark.spec("TRIG-10-004")
-def test_commits_a_canonical_entry_and_returns_its_identity(actor_and_dl):
+def test_commits_a_canonical_entry_and_returns_its_identity(
+    actor_and_dl: tuple[as_Service, SqliteDataLayer],
+) -> None:
     actor, dl = actor_and_dl
     case = _seed_case(dl, actor.id_)
 
@@ -153,7 +158,9 @@ def test_commits_a_canonical_entry_and_returns_its_identity(actor_and_dl):
 
 @pytest.mark.spec("SYNC-02-003")
 @pytest.mark.spec("PCR-08-001")
-def test_fans_the_entry_out_to_the_peer_participant(actor_and_dl):
+def test_fans_the_entry_out_to_the_peer_participant(
+    actor_and_dl: tuple[as_Service, SqliteDataLayer],
+) -> None:
     actor, dl = actor_and_dl
     case = _seed_case(dl, actor.id_)
     before = set(dl.outbox_list())
@@ -178,14 +185,16 @@ def test_fans_the_entry_out_to_the_peer_participant(actor_and_dl):
 
 
 @pytest.mark.spec("VM-08-003")
-def test_requires_a_trigger_activity_port():
+def test_requires_a_trigger_activity_port() -> None:
     """The entry is the factory-built Add's sealed blob (#3743)."""
     assert SvcSyncLogEntryUseCase._requires_trigger_activity is True
 
 
 @pytest.mark.spec("VM-08-003")
 @pytest.mark.spec("CLP-07-013")
-def test_the_entry_is_the_case_managers_factory_built_announce(actor_and_dl):
+def test_the_entry_is_the_case_managers_factory_built_announce(
+    actor_and_dl: tuple[as_Service, SqliteDataLayer],
+) -> None:
     actor, dl = actor_and_dl
     case = _seed_case(dl, actor.id_)
 
@@ -205,10 +214,13 @@ def test_the_entry_is_the_case_managers_factory_built_announce(actor_and_dl):
     assert snapshot["actor"] == actor.id_
     assert snapshot["object"]["id"] == case.id_
     sealed = read_sealed_body(dl, snapshot["id"])
-    assert sealed is not None and json.loads(sealed.body) == snapshot
+    assert sealed is not None
+    assert json.loads(sealed.body) == snapshot
 
 
-def test_a_repeated_request_commits_one_entry(actor_and_dl):
+def test_a_repeated_request_commits_one_entry(
+    actor_and_dl: tuple[as_Service, SqliteDataLayer],
+) -> None:
     """The Add's id is derived from the request (ID-04-004)."""
     actor, dl = actor_and_dl
     case = _seed_case(dl, actor.id_)
@@ -224,7 +236,9 @@ def test_a_repeated_request_commits_one_entry(actor_and_dl):
     assert first.log_entry_id == second.log_entry_id
 
 
-def test_unknown_requester_is_not_found(actor_and_dl):
+def test_unknown_requester_is_not_found(
+    actor_and_dl: tuple[as_Service, SqliteDataLayer],
+) -> None:
     actor, dl = actor_and_dl
     case = _seed_case(dl, actor.id_)
     with pytest.raises(VultronNotFoundError):
@@ -242,8 +256,8 @@ def test_unknown_requester_is_not_found(actor_and_dl):
 @pytest.mark.spec("CLP-10-014")
 @pytest.mark.spec("DL-07-009")
 def test_single_container_commit_lands_in_the_case_managers_store(
-    actor_and_dl,
-):
+    actor_and_dl: tuple[as_Service, SqliteDataLayer],
+) -> None:
     """Requester ≠ CASE_MANAGER, both hosted here (the single-server demo).
 
     The tree runs as the CASE_MANAGER: the entry is minted in *its* store, the
@@ -263,6 +277,7 @@ def test_single_container_commit_lands_in_the_case_managers_store(
         # the same case (same id, same genesis hash); only the latter mints.
         cm_dl.create(case)
         for pid in case.case_participants:
+            assert isinstance(pid, str)
             participant = dl.read(pid)
             assert participant is not None
             cm_dl.create(participant)
@@ -291,8 +306,8 @@ def test_single_container_commit_lands_in_the_case_managers_store(
 
 @pytest.mark.spec("CLP-10-014")
 def test_store_without_the_canonical_log_refuses_before_any_tree(
-    actor_and_dl,
-):
+    actor_and_dl: tuple[as_Service, SqliteDataLayer],
+) -> None:
     """The case's CASE_MANAGER is on another container: the trigger refuses
     before running a tree as it (BT-05-005, ADR-0109), rather than returning
     an entry it did not record."""

@@ -49,31 +49,29 @@ def parse_graphql(
     epic = issue.get("number")
     epic_schedule = schedule_of(issue, project_number)
 
-    candidates: list[Candidate] = []
-    for node in (issue.get("subIssues") or {}).get("nodes") or []:
-        candidates.append(
-            Candidate(
-                number=node["number"],
-                title=node.get("title") or "",
-                state=node.get("state") or "OPEN",
-                issue_type=(node.get("issueType") or {}).get("name"),
-                labels=[
-                    label["name"]
-                    for label in (node.get("labels") or {}).get("nodes") or []
-                ],
-                assignees=_logins(node),
-                # Fail closed: eligibility requires every blocker CLOSED, so a
-                # blocker whose state is absent or null counts as blocking. The
-                # inverse test (== "OPEN") would make a malformed payload look
-                # workable.
-                open_blockers=[
-                    b["number"]
-                    for b in (node.get("blockedBy") or {}).get("nodes") or []
-                    if b.get("state") != "CLOSED"
-                ],
-                child_count=(node.get("subIssues") or {}).get("totalCount")
-                or 0,
-                schedule=schedule_of(node, project_number),
-            )
+    candidates: list[Candidate] = [
+        Candidate(
+            number=node["number"],
+            title=node.get("title") or "",
+            state=node.get("state") or "OPEN",
+            issue_type=(node.get("issueType") or {}).get("name"),
+            labels=[
+                label["name"]
+                for label in (node.get("labels") or {}).get("nodes") or []
+            ],
+            assignees=_logins(node),
+            # Fail closed: eligibility requires every blocker CLOSED, so a
+            # blocker whose state is absent or null counts as blocking. The
+            # inverse test (== "OPEN") would make a malformed payload look
+            # workable.
+            open_blockers=[
+                b["number"]
+                for b in (node.get("blockedBy") or {}).get("nodes") or []
+                if b.get("state") != "CLOSED"
+            ],
+            child_count=(node.get("subIssues") or {}).get("totalCount") or 0,
+            schedule=schedule_of(node, project_number),
         )
+        for node in (issue.get("subIssues") or {}).get("nodes") or []
+    ]
     return epic, epic_schedule, candidates

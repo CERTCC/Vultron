@@ -66,7 +66,7 @@ from vultron.errors import (
 
 
 @pytest.mark.spec("CM-34-002")
-def test_the_update_trigger_sends_the_update_to_the_case_manager():
+def test_the_update_trigger_sends_the_update_to_the_case_manager() -> None:
     """One queued Offer of the Update, to the CASE_MANAGER, targeting the
     case, carrying the item's id and the supplied field alone."""
     dl = store(OFFERER_ID)
@@ -98,7 +98,9 @@ def test_the_update_trigger_sends_the_update_to_the_case_manager():
 
 
 @pytest.mark.spec("CM-34-009")
-def test_an_actor_that_may_not_act_on_the_case_cannot_offer_an_update():
+def test_an_actor_that_may_not_act_on_the_case_cannot_offer_an_update() -> (
+    None
+):
     dl = store(INVITEE_ID)
     seed_held_item(dl)
     dl.create(make(VultronOrganization, id_=INVITEE_ID, name="Coordinator"))
@@ -110,7 +112,7 @@ def test_an_actor_that_may_not_act_on_the_case_cannot_offer_an_update():
 
 
 @pytest.mark.spec("CM-34-008")
-def test_an_update_of_an_item_the_replica_does_not_hold_is_refused():
+def test_an_update_of_an_item_the_replica_does_not_hold_is_refused() -> None:
     """There is no item to name: the trigger refuses, queuing nothing."""
     dl = store(OFFERER_ID)
 
@@ -120,14 +122,14 @@ def test_an_update_of_an_item_the_replica_does_not_hold_is_refused():
     assert dl.outbox_list() == []
 
 
-def test_an_update_request_must_supply_a_field():
+def test_an_update_request_must_supply_a_field() -> None:
     with pytest.raises(ValueError, match="needs a name, an id or a note"):
         OfferVulnerabilityItemUpdateTriggerRequest(
             actor_id=OFFERER_ID, case_id=CASE_ID, item_id=HELD_ITEM_ID
         )
 
 
-def test_the_update_trigger_offers_a_name_and_notes_too():
+def test_the_update_trigger_offers_a_name_and_notes_too() -> None:
     dl = store(OFFERER_ID)
     seed_held_item(dl)
 
@@ -159,7 +161,9 @@ def test_the_update_trigger_offers_a_name_and_notes_too():
     assert not item.get("ids")
 
 
-def test_the_case_manager_cannot_admit_an_update_the_item_now_reflects():
+def test_the_case_manager_cannot_admit_an_update_the_item_now_reflects() -> (
+    None
+):
     """Two held offers of one change: once one is admitted, the other would
     change nothing, so its admission is refused and nothing is sent."""
     dl = store(CASE_MANAGER_ID)
@@ -188,7 +192,7 @@ def test_the_case_manager_cannot_admit_an_update_the_item_now_reflects():
 
 
 @pytest.mark.spec("CM-34-002")
-def test_a_replica_that_holds_the_item_inline_can_offer_an_update():
+def test_a_replica_that_holds_the_item_inline_can_offer_an_update() -> None:
     """An Announce seeds a replica's case with its items inline and no
     record of their own: the item is held all the same."""
     dl = store(OFFERER_ID)
@@ -202,7 +206,7 @@ def test_a_replica_that_holds_the_item_inline_can_offer_an_update():
     assert update["object"]["id"] == HELD_ITEM_ID
 
 
-def test_the_accept_trigger_without_a_trigger_port_is_a_wiring_error():
+def test_the_accept_trigger_without_a_trigger_port_is_a_wiring_error() -> None:
     """It reads the offer as received through the port before any act."""
     dl = store(CASE_MANAGER_ID)
     seed_held_item(dl)

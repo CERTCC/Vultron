@@ -50,18 +50,21 @@ from vultron.core.behaviors.case.nodes.participant.roles import (
 from vultron.core.behaviors.helpers.ports_base import BehaviourWithPortHooks
 from vultron.core.behaviors.node_logger import node_logger
 from vultron.enums.roles import CVDRole, parse_role
+from vultron.errors import VultronValidationError
 
 
 def _parse_injected_role(raw: object) -> CVDRole:
     """Parse one injected role string, refusing a non-string outright.
 
     Raises:
-        TypeError: *raw* is not a string.
-        ValueError: *raw* is not a role; a former role value such as
-            ``"finder"`` is not one either (ADR-0175).
+        VultronValidationError: *raw* is not a string, or not a role; a
+            former role value such as ``"finder"`` is not one either
+            (ADR-0175).
     """
     if not isinstance(raw, str):
-        raise TypeError(f"{raw!r} is not a role string ({type(raw).__name__})")
+        raise VultronValidationError(
+            f"{raw!r} is not a role string ({type(raw).__name__})"
+        )
     return parse_role(raw)
 
 
@@ -81,7 +84,7 @@ class EvaluateDefaultRolesNode(BehaviourWithPortHooks):
     using an instance-computed remapping.
     """
 
-    logger: logging.Logger  # type: ignore[assignment]
+    logger: logging.Logger
 
     def __init__(
         self,
@@ -95,7 +98,7 @@ class EvaluateDefaultRolesNode(BehaviourWithPortHooks):
         self.suggested_actor_id = suggested_actor_id
         self.case_id = case_id
         self.recommendation_id = recommendation_id
-        self.logger = node_logger(self)  # type: ignore[assignment]
+        self.logger = node_logger(self)
         self._injected_roles = self._coerce_injected_roles(injected_roles)
         self._roles_key = suggested_roles_key(recommendation_id)
 
@@ -116,7 +119,7 @@ class EvaluateDefaultRolesNode(BehaviourWithPortHooks):
         for raw in injected_roles:
             try:
                 coerced.append(_parse_injected_role(raw))
-            except (TypeError, ValueError) as exc:
+            except VultronValidationError as exc:
                 self.logger.warning(
                     "%s: ignoring unrecognized injected role %r for actor"
                     " '%s' in case '%s': %s",

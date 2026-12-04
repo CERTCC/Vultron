@@ -47,7 +47,7 @@ _COMMITTED_DIR = _REPO_ROOT / "docs" / "reference" / "examples"
 
 
 @pytest.fixture(scope="module")
-def generated_dir(tmp_path_factory) -> Path:
+def generated_dir(tmp_path_factory: pytest.TempPathFactory) -> Path:
     """Run the generator into a temp directory and return that directory."""
     tmpdir: Path = tmp_path_factory.mktemp("vocab_examples")
     main(outdir=str(tmpdir))
@@ -55,7 +55,7 @@ def generated_dir(tmp_path_factory) -> Path:
 
 
 @pytest.fixture(scope="module")
-def generated_files(generated_dir) -> frozenset[str]:
+def generated_files(generated_dir: Path) -> frozenset[str]:
     """Return the set of filenames the generator produced."""
     return frozenset(
         p.name for p in generated_dir.iterdir() if p.suffix == ".json"
@@ -71,8 +71,8 @@ def committed_files() -> frozenset[str]:
 
 
 def test_committed_examples_match_generator_output(
-    generated_files, committed_files
-):
+    generated_files: frozenset[str], committed_files: frozenset[str]
+) -> None:
     """The set of committed JSON files must equal the set the generator produces.
 
     Failure means either:
@@ -102,7 +102,9 @@ def test_committed_examples_match_generator_output(
     assert not messages, "\n\n".join(messages)
 
 
-def test_all_committed_examples_are_valid_json(committed_files):
+def test_all_committed_examples_are_valid_json(
+    committed_files: frozenset[str],
+) -> None:
     """Every committed JSON example file must parse as valid JSON."""
     invalid = []
     for filename in sorted(committed_files):
@@ -142,8 +144,10 @@ def _reported_diff(committed: str, generated: str, filename: str) -> str:
 
 
 def test_committed_examples_are_byte_identical_to_generated(
-    generated_dir, generated_files, committed_files
-):
+    generated_dir: Path,
+    generated_files: frozenset[str],
+    committed_files: frozenset[str],
+) -> None:
     """Every committed example is byte-for-byte what the generator writes.
 
     Catches both halves of going stale: a serializer change (a renamed alias,
@@ -202,7 +206,9 @@ def _times(value: object) -> list[str]:
     return found
 
 
-def test_committed_example_timestamps_are_utc_offset(committed_files):
+def test_committed_example_timestamps_are_utc_offset(
+    committed_files: frozenset[str],
+) -> None:
     """Wire timestamps carry an explicit ``+00:00`` UTC offset (ADR-0103)."""
     bad = [
         f"{filename}: {stamp}"
@@ -216,7 +222,9 @@ def test_committed_example_timestamps_are_utc_offset(committed_files):
 
 
 @pytest.mark.spec("CS-13-007")
-def test_committed_example_timestamps_take_the_fixed_form(committed_files):
+def test_committed_example_timestamps_take_the_fixed_form(
+    committed_files: frozenset[str],
+) -> None:
     """Every example timestamp has six fractional digits (ADR-0167)."""
     fixed = re.compile(r"\.\d{6}[+-]\d{2}:\d{2}$")
     bad = [

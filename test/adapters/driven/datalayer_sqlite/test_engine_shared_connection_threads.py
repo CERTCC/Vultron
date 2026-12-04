@@ -48,7 +48,9 @@ def _record(id_: str) -> DBRecord:
     return DBRecord(id_=id_, type_="Note", data={"id": id_, "type": "Note"})
 
 
-def test_session_on_another_thread_cannot_roll_back_an_open_transaction():
+def test_session_on_another_thread_cannot_roll_back_an_open_transaction() -> (
+    None
+):
     dl = SqliteDataLayer(
         "sqlite:///:memory:", actor_id="https://example.org/actors/a"
     )
@@ -96,7 +98,7 @@ def test_session_on_another_thread_cannot_roll_back_an_open_transaction():
     )
 
 
-def test_nested_read_sessions_on_one_thread_do_not_deadlock():
+def test_nested_read_sessions_on_one_thread_do_not_deadlock() -> None:
     """The guard is re-entrant: a session opened inside another proceeds.
 
     Only *reads* are nested here.  Two sessions on one ``StaticPool``

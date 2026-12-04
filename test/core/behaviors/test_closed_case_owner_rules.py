@@ -223,7 +223,7 @@ def _closed_owner_store(receiver: str) -> BTTestScenario:
 
 
 def _rule(use_case: type) -> SenderRule:
-    rule = use_case.sender_entitlement  # type: ignore[attr-defined]
+    rule = use_case.sender_entitlement
     assert isinstance(rule, SenderRule)
     return rule
 

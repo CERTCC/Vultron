@@ -17,7 +17,9 @@ from test.support.objects import authored_at, make
 from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.core.behaviors.bridge import BTBridge
 from vultron.core.models.actor import VultronService
+from vultron.core.models.report import VulnerabilityReport
 from vultron.wire.as2.factories import rm_submit_report_activity
+from vultron.wire.as2.vocab.base.objects.activities.transitive import as_Offer
 
 # imported for vocabulary registration side-effect
 from vultron.wire.as2.vocab.objects.vulnerability_case import (  # noqa: F401
@@ -29,7 +31,7 @@ from vultron.wire.as2.vocab.objects.vulnerability_report import (
 
 
 @pytest.fixture
-def datalayer(actor_id):
+def datalayer(actor_id: str) -> SqliteDataLayer:
     """The vendor's own store — the actor these trees execute as (ADR-0073).
 
     Scoped to ``actor_id`` rather than a generic test actor because a BT's store
@@ -42,19 +44,19 @@ def datalayer(actor_id):
 
 
 @pytest.fixture
-def actor_id():
+def actor_id() -> str:
     """Vendor (receiver) actor ID."""
     return "https://example.org/actors/vendor"
 
 
 @pytest.fixture
-def reporter_actor_id():
+def reporter_actor_id() -> str:
     """Reporter actor ID."""
     return "https://example.org/actors/reporter"
 
 
 @pytest.fixture
-def actor(datalayer, actor_id):
+def actor(datalayer: SqliteDataLayer, actor_id: str) -> VultronService:
     """Create vendor actor in the DataLayer with an outbox."""
     obj = make(VultronService, id_=actor_id, name="Vendor Co")
     datalayer.create(obj)
@@ -62,7 +64,9 @@ def actor(datalayer, actor_id):
 
 
 @pytest.fixture
-def reporter_actor(datalayer, reporter_actor_id):
+def reporter_actor(
+    datalayer: SqliteDataLayer, reporter_actor_id: str
+) -> VultronService:
     """Create reporter actor in the DataLayer."""
     obj = make(VultronService, id_=reporter_actor_id, name="Reporter Co")
     datalayer.create(obj)
@@ -70,7 +74,7 @@ def reporter_actor(datalayer, reporter_actor_id):
 
 
 @pytest.fixture
-def report(datalayer):
+def report(datalayer: SqliteDataLayer) -> VulnerabilityReport:
     """Create test as_VulnerabilityReport."""
     obj = make(
         as_VulnerabilityReport,
@@ -83,7 +87,12 @@ def report(datalayer):
 
 
 @pytest.fixture
-def offer(datalayer, report, actor_id, reporter_actor_id):
+def offer(
+    datalayer: SqliteDataLayer,
+    report: VulnerabilityReport,
+    actor_id: str,
+    reporter_actor_id: str,
+) -> as_Offer:
     """Create test Offer activity (reporter submits report to vendor)."""
     obj = rm_submit_report_activity(
         report=report,
@@ -96,7 +105,7 @@ def offer(datalayer, report, actor_id, reporter_actor_id):
 
 
 @pytest.fixture
-def bridge(datalayer):
+def bridge(datalayer: SqliteDataLayer) -> BTBridge:
     """BT bridge for tree execution (includes TriggerActivityAdapter)."""
     from vultron.adapters.driven.trigger_activity_adapter import (
         TriggerActivityAdapter,

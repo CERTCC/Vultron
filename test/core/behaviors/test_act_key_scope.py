@@ -20,6 +20,7 @@ exception (BT-17-007); ``with_case_id`` is that seeder called for
 ``/case_id``.
 """
 
+from collections.abc import Iterator
 from dataclasses import replace
 
 import py_trees
@@ -46,7 +47,7 @@ _KEYS = ("/case_id", "case_id", "/invitee_id", "invitee_id")
 
 
 @pytest.fixture(autouse=True)
-def _clean_keys():
+def _clean_keys() -> Iterator[None]:
     storage = py_trees.blackboard.Blackboard.storage
     for key in _KEYS:
         storage.pop(key, None)

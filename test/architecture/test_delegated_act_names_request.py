@@ -632,6 +632,6 @@ def test_every_received_request_reader_maps_the_run_key() -> None:
     unmapped = sorted(
         cls.__qualname__
         for cls in readers
-        if cls._domain_port_remappings().get("activity") != "/activity"  # type: ignore[attr-defined]
+        if cls._domain_port_remappings().get("activity") != "/activity"
     )
     assert not unmapped, unmapped

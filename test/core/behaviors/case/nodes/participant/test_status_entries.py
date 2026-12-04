@@ -19,6 +19,8 @@ stored without attaching; ``CommitParticipantStatusEntriesNode`` finds the
 case from the status it records when its tree names none.
 """
 
+from collections.abc import Iterator
+
 import pytest
 
 from test.support.objects import make
@@ -46,7 +48,7 @@ _ACTOR = "https://example.org/actors/vendor"
 
 
 @pytest.fixture
-def dl():
+def dl() -> Iterator[SqliteDataLayer]:
     store = SqliteDataLayer("sqlite:///:memory:", actor_id=_ACTOR)
     yield store
     store.close()
@@ -69,7 +71,9 @@ def _context() -> ParticipantTransitionContext:
     )
 
 
-def _stored(dl, *, actor: str = _ACTOR, case: str = _CASE) -> str:
+def _stored(
+    dl: SqliteDataLayer, *, actor: str = _ACTOR, case: str = _CASE
+) -> str:
     status = make(
         ParticipantStatus,
         attributed_to=actor,
@@ -82,13 +86,13 @@ def _stored(dl, *, actor: str = _ACTOR, case: str = _CASE) -> str:
 
 
 @pytest.mark.spec("RSH-08-006")
-def test_a_followed_step_is_the_baseline(dl):
+def test_a_followed_step_is_the_baseline(dl: SqliteDataLayer) -> None:
     context = context_after_followed(dl, _context(), [_stored(dl)])
 
     assert context.current_vf == CS_vf.Vf
 
 
-def test_nothing_followed_leaves_the_context(dl):
+def test_nothing_followed_leaves_the_context(dl: SqliteDataLayer) -> None:
     context = _context()
 
     assert context_after_followed(dl, context, None) is context
@@ -102,24 +106,30 @@ def test_nothing_followed_leaves_the_context(dl):
     ],
     ids=["another-actor", "another-case"],
 )
-def test_a_step_of_another_participant_is_refused(dl, owner):
+def test_a_step_of_another_participant_is_refused(
+    dl: SqliteDataLayer, owner: dict[str, str]
+) -> None:
     with pytest.raises(VultronValidationError):
         context_after_followed(dl, _context(), [_stored(dl, **owner)])
 
 
-def test_a_followed_step_that_is_not_stored_is_refused(dl):
+def test_a_followed_step_that_is_not_stored_is_refused(
+    dl: SqliteDataLayer,
+) -> None:
     with pytest.raises(VultronNotFoundError):
         context_after_followed(dl, _context(), ["urn:uuid:never-stored"])
 
 
-def test_the_commit_node_finds_the_case_from_the_status(dl):
+def test_the_commit_node_finds_the_case_from_the_status(
+    dl: SqliteDataLayer,
+) -> None:
     node = CommitParticipantStatusEntriesNode(status_ids=[_stored(dl)])
     node.datalayer = dl
 
     assert node._written_case_id() == _CASE
 
 
-def test_an_id_that_names_no_status_is_a_fault(dl):
+def test_an_id_that_names_no_status_is_a_fault(dl: SqliteDataLayer) -> None:
     """A written id that reads back as no status names no case to record in."""
     record = _context().participant
     assert isinstance(record, CaseParticipant)

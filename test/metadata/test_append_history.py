@@ -38,7 +38,7 @@ _VALID_SOURCE = {
 }
 
 
-@pytest.fixture()
+@pytest.fixture
 def fake_repo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     """Create a minimal fake repo root with pyproject.toml and plan/."""
     (tmp_path / "pyproject.toml").write_text("[project]\nname = 'test'\n")
@@ -1090,7 +1090,7 @@ _COMMENT_URL = (
 class TestGitHubCommentMode:
     """HM-08: the CLI's comment mode, file forms and refusals."""
 
-    @pytest.fixture()
+    @pytest.fixture
     def existing(self, monkeypatch: pytest.MonkeyPatch) -> set[int]:
         """Issues that exist; #5837 is a pull request."""
         issues: set[int] = {42, 2159, 4646}

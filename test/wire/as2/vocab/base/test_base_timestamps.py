@@ -9,6 +9,7 @@
 from datetime import UTC, datetime
 
 import pytest
+from pydantic import ValidationError
 
 from test.support.blank_strings import BLANKS
 from test.support.objects import make, with_times
@@ -21,7 +22,7 @@ _TIMESTAMP_FIELDS = ("start_time", "end_time", "published", "updated")
 @pytest.mark.spec("CS-08-001")
 @pytest.mark.parametrize("field", _TIMESTAMP_FIELDS)
 @pytest.mark.parametrize("blank", BLANKS)
-def test_blank_timestamp_is_read_as_absent(field: str, blank: str):
+def test_blank_timestamp_is_read_as_absent(field: str, blank: str) -> None:
     """A blank timestamp string carries no time, so it is absence, not garbage.
 
     Rejecting it outright is not an option for a *nested* object: a nested
@@ -41,13 +42,13 @@ def test_blank_timestamp_is_read_as_absent(field: str, blank: str):
 
 @pytest.mark.spec("CS-08-001")
 @pytest.mark.parametrize("field", _TIMESTAMP_FIELDS)
-def test_unparseable_timestamp_is_still_rejected(field: str):
+def test_unparseable_timestamp_is_still_rejected(field: str) -> None:
     """Blank is absence; garbage is malformed, and stays an error.
 
     Pins the boundary the blank check must not cross.  A guard broad enough to
     absorb ``"not-a-date"`` would report a corrupt timestamp as a missing one.
     """
-    with pytest.raises(ValueError):
+    with pytest.raises(ValidationError):
         as_Object.model_validate(
             with_times(as_Object, {"type": "Object", **{field: "not-a-date"}})
         )
@@ -55,7 +56,7 @@ def test_unparseable_timestamp_is_still_rejected(field: str):
 
 @pytest.mark.spec("CS-08-001")
 @pytest.mark.parametrize("field", _TIMESTAMP_FIELDS)
-def test_supplied_timestamp_survives_verbatim(field: str):
+def test_supplied_timestamp_survives_verbatim(field: str) -> None:
     """Non-vacuity: the blank handling must not disturb a real value."""
     obj = as_Object.model_validate(
         with_times(
@@ -69,7 +70,7 @@ def test_supplied_timestamp_survives_verbatim(field: str):
 
 @pytest.mark.spec("CS-08-001")
 @pytest.mark.spec("CLP-15-008")
-def test_blank_timestamp_is_not_the_same_as_an_omitted_key():
+def test_blank_timestamp_is_not_the_same_as_an_omitted_key() -> None:
     """Blank reads as an explicit ``null``, not as omission — the two differ.
 
     ``published`` and ``updated`` carry ``default_factory=now_utc``, so an
@@ -100,7 +101,7 @@ def test_blank_timestamp_is_not_the_same_as_an_omitted_key():
 
 
 @pytest.mark.spec("CLP-15-006")
-def test_a_built_activity_carries_published_by_default():
+def test_a_built_activity_carries_published_by_default() -> None:
     """Every activity a sender builds is stamped ``published`` (CLP-15-006).
 
     The stamp is the ``as_Object`` field default, which every activity class

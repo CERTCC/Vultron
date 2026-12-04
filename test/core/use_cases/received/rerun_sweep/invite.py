@@ -20,6 +20,7 @@ which the joiner answers in turn with its own ledger position (CM-11-011).
 The two Invites are also delivered to the joiner's own store.
 """
 
+from collections.abc import Callable
 from typing import Any, cast
 
 from test.support.ledger_rebuild import run_use_case
@@ -29,6 +30,7 @@ from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.adapters.outbox_sealed_body import read_sealed_body_dict
 from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.case_ledger_entry import CaseLedgerEntry
+from vultron.core.models.events import AnyReceivedEvent
 from vultron.core.models.events.base import MessageSemantics
 from vultron.core.models.ledger_position import LedgerPosition
 from vultron.core.models.use_case_result import HandlerDisposition
@@ -82,7 +84,7 @@ def _invited(name: str) -> tuple[LedgerNetwork, as_Invite]:
     return net, invite
 
 
-def _at_joiner(net: LedgerNetwork, activity_id: str) -> Any:
+def _at_joiner(net: LedgerNetwork, activity_id: str) -> AnyReceivedEvent:
     """The CASE_MANAGER's queued *activity_id*, as JOINER's inbox extracts it."""
     body = read_sealed_body_dict(net.stores[MANAGER], activity_id)
     assert body is not None, f"'{activity_id}' was never sealed"
@@ -117,14 +119,14 @@ def _joined(name: str) -> tuple[LedgerNetwork, as_Invite]:
     return net, invites[0]
 
 
-def _recorded(activity_id: str):
+def _recorded(activity_id: str) -> Callable[[Any], str | None]:
     """JOINER's intake recorded *activity_id*.
 
     The joiner's trees commit nothing (only the CASE_MANAGER does,
     CLP-09-001), so the record is what a re-run could write again.
     """
 
-    def _check(dl: Any) -> str | None:
+    def _check(dl: SqliteDataLayer) -> str | None:
         if held_received_record(dl, activity_id) is None:
             return f"the joiner holds no record of '{activity_id}'"
         return None

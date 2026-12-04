@@ -247,7 +247,7 @@ class RecordParticipantAcceptanceNode(_RecordParticipantAnswerNode):
         embargo_id: str,
         accepting_actor_id: str,
         name: str | None = None,
-    ):
+    ) -> None:
         super().__init__(case_id=case_id, embargo_id=embargo_id, name=name)
         self.accepting_actor_id = accepting_actor_id
 
@@ -304,7 +304,7 @@ class RecordParticipantRejectionNode(_RecordParticipantAnswerNode):
         embargo_id: str,
         rejecting_actor_id: str,
         name: str | None = None,
-    ):
+    ) -> None:
         super().__init__(case_id=case_id, embargo_id=embargo_id, name=name)
         self.rejecting_actor_id = rejecting_actor_id
 

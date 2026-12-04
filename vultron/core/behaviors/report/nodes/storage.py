@@ -25,11 +25,10 @@ admit it (CLP-10-017, CLP-10-019).
 Per issue #759 AC-1, AC-2, AC-3, AC-4.
 """
 
-from typing import Any
-
 from py_trees.common import Status
 
 from vultron.core.behaviors.helpers import DataLayerActionWithPorts
+from vultron.core.models.protocols import PersistableModel
 from vultron.core.services.idempotent_store import idempotent_store
 
 
@@ -44,9 +43,9 @@ class StoreReportNode(DataLayerActionWithPorts):
     def __init__(
         self,
         report_id: str,
-        report_obj: Any,
+        report_obj: PersistableModel | None,
         name: str | None = None,
-    ):
+    ) -> None:
         """Initialize StoreReportNode.
 
         Args:

@@ -88,13 +88,12 @@ def replaces_violations(embargoes: Sequence[EmbargoEvent]) -> list[str]:
     chain from any embargo must end rather than come back on itself.
     """
     by_id = {embargo.id_: embargo for embargo in embargoes}
-    violations: list[str] = []
-    for embargo in embargoes:
-        if embargo.replaces is not None and embargo.replaces not in by_id:
-            violations.append(
-                f"'{embargo.id_}' replaces '{embargo.replaces}', which the"
-                " register does not hold"
-            )
+    violations: list[str] = [
+        f"'{embargo.id_}' replaces '{embargo.replaces}', which the"
+        " register does not hold"
+        for embargo in embargoes
+        if embargo.replaces is not None and embargo.replaces not in by_id
+    ]
     looped: set[str] = set()
     for embargo in embargoes:
         seen = {embargo.id_}

@@ -9,6 +9,7 @@ from vultron.errors import (
     VultronInvalidStateTransitionError,
     VultronNotFoundError,
     VultronProofVerificationError,
+    VultronRefusalError,
     VultronValidationError,
 )
 from vultron.wire.as2.errors import (
@@ -143,7 +144,9 @@ class VultronApiError(VultronError):
     """Base class for all Vultron API v2 errors."""
 
 
-class VultronApiValidationError(VultronApiError, ValueError):
+class VultronApiValidationError(
+    VultronRefusalError, VultronApiError, ValueError
+):
     """Raised when there is a validation error in the API request."""
 
 
@@ -154,7 +157,7 @@ class VultronApiDispatchError(VultronApiError, RuntimeError):
 class VultronApiHandlerSemanticMismatchError(VultronApiError, ValueError):
     """Raised when the semantics of an activity do not match the expected semantics for its handler."""
 
-    def __init__(self, expected: str, actual: str):
+    def __init__(self, expected: str, actual: str) -> None:
         self.expected = expected
         self.actual = actual
         super().__init__(

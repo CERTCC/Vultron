@@ -22,10 +22,10 @@ a retried attempt would be false if a later attempt succeeded (ASK-07-007).
 
 import asyncio
 import logging
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from datetime import datetime
 from types import SimpleNamespace
-from typing import Any
+from typing import Any, Never
 from unittest.mock import Mock
 
 import pytest
@@ -48,10 +48,14 @@ from vultron.adapters.inbox_holding import InboxHolding
 from vultron.adapters.outbox_sealed_body import read_sealed_body_dict
 from vultron.core.behaviors.inbox import InboxOutcome, InboxOutcomeStatus
 from vultron.core.models._helpers import now_utc
+from vultron.core.models.events import VultronEvent
 from vultron.core.models.fault_classes import (
     VULTRON_FAILURE_INTERNAL_PROCESSING_ERROR,
 )
+from vultron.core.models.received_activity_record import ReceivedActivityRecord
 from vultron.core.models.use_case_result import HandlerResult
+from vultron.core.ports.datalayer import DataLayer
+from vultron.core.ports.dispatcher import ActivityDispatcher
 from vultron.errors import (
     VultronProtocolViolationError,
     VultronValidationError,
@@ -74,7 +78,7 @@ _CASE = "https://example.org/cases/case-replay-retry"
 
 
 @pytest.fixture(autouse=True)
-def clear_actor_locks():
+def clear_actor_locks() -> Iterator[None]:
     """Drop cached per-actor locks: an asyncio.Lock binds to its first loop,
     and these tests run several loops."""
     io._actor_inbox_locks.clear()
@@ -161,7 +165,7 @@ def _dispatcher(
     return dispatcher
 
 
-def _raises(_event: Any, _dl: Any) -> HandlerResult:
+def _raises(_event: VultronEvent, _dl: DataLayer) -> HandlerResult:
     raise RuntimeError("the use case raised")
 
 
@@ -175,7 +179,7 @@ def _run(dl: SqliteDataLayer, dispatcher: Mock) -> None:
 
 
 def _reparse_raises(monkeypatch: pytest.MonkeyPatch, error: Exception) -> None:
-    def _raise(self: InboxHolding, _pending: Any) -> Any:
+    def _raise(self: InboxHolding, _pending: ReceivedActivityRecord) -> Never:
         raise error
 
     monkeypatch.setattr(InboxHolding, "_route_from", _raise)
@@ -198,7 +202,9 @@ def _logged(caplog: pytest.LogCaptureFixture, *parts: str) -> bool:
 @pytest.mark.usefixtures("outbox_drains")
 @pytest.mark.spec("IE-06-008", "IE-06-009")
 def test_a_failing_replay_is_answered_only_when_dead_lettered(
-    dl: SqliteDataLayer, monkeypatch: pytest.MonkeyPatch, caplog
+    dl: SqliteDataLayer,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
 ) -> None:
     """Every attempt but the last is re-queued unanswered; the last is
     dead-lettered and answered with one internal-error fault.  Each one is
@@ -207,7 +213,7 @@ def test_a_failing_replay_is_answered_only_when_dead_lettered(
     item = _queued_item(dl)
     faults_seen: list[int] = []
 
-    def _raise(event: Any, store: Any) -> HandlerResult:
+    def _raise(event: VultronEvent, store: DataLayer) -> HandlerResult:
         faults_seen.append(len(_faults_queued(dl)))
         return _raises(event, store)
 
@@ -281,7 +287,7 @@ def test_a_retry_that_succeeds_is_never_answered(
     item = _queued_item(dl)
     calls: list[str] = []
 
-    def _fail_once(event: Any, store: Any) -> HandlerResult:
+    def _fail_once(event: VultronEvent, store: DataLayer) -> HandlerResult:
         calls.append(event.activity_id)
         if len(calls) == 1:
             return _raises(event, store)
@@ -335,7 +341,9 @@ def test_a_refused_replay_is_final(
 @pytest.mark.usefixtures("outbox_drains")
 @pytest.mark.spec("IE-06-009", "IE-06-010")
 def test_a_protocol_violation_is_dropped_and_answered_at_once(
-    dl: SqliteDataLayer, monkeypatch: pytest.MonkeyPatch, caplog
+    dl: SqliteDataLayer,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
 ) -> None:
     """A permanent failure is not retried, so its sender is answered now."""
     _max_attempts(monkeypatch, 3)
@@ -424,7 +432,7 @@ def test_a_replay_rejected_before_dispatch_is_not_lost(
     _max_attempts(monkeypatch, 2)
     item = _queued_item(dl)
 
-    def _extract_raises(*_args: Any, **_kwargs: Any) -> Any:
+    def _extract_raises(*_args: Any, **_kwargs: Any) -> Never:
         raise error
 
     monkeypatch.setattr(pipeline, "extract_event", _extract_raises)
@@ -506,7 +514,9 @@ def test_a_dead_lettered_fault_is_not_answered_with_a_fault(
 @pytest.mark.spec("ASK-07-010")
 @pytest.mark.usefixtures("outbox_drains")
 def test_a_dead_letter_fault_that_cannot_be_queued_is_logged(
-    dl: SqliteDataLayer, monkeypatch: pytest.MonkeyPatch, caplog
+    dl: SqliteDataLayer,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
 ) -> None:
     """The item is already dead-lettered; the fault's failure only logs."""
     _max_attempts(monkeypatch, 1)
@@ -594,7 +604,7 @@ _ACT_WRITE = "https://example.org/notes/written-by-the-act"
 def _writes_then(dl: SqliteDataLayer, error: BaseException) -> Callable:
     """A use case that writes to the receiver's store, then raises *error*."""
 
-    def _act(_event: Any, _store: Any) -> HandlerResult:
+    def _act(_event: VultronEvent, _store: DataLayer) -> HandlerResult:
         dl.save(
             make(as_Note, id_=_ACT_WRITE, content="kept only if committed")
         )
@@ -603,7 +613,9 @@ def _writes_then(dl: SqliteDataLayer, error: BaseException) -> Callable:
     return _act
 
 
-def _assert_untouched(dl: SqliteDataLayer, item: as_Activity, count: int):
+def _assert_untouched(
+    dl: SqliteDataLayer, item: as_Activity, count: int
+) -> None:
     """The four IE-06-005 facts after an interrupted attempt."""
     assert dl.inbox_list() == [item.id_], "the id is still queued"
     assert InboxHolding(dl).held(item.id_) is not None, "still held"
@@ -691,7 +703,11 @@ def _serve_once(
 
     dispatched: list[str] = []
 
-    def _dispatch(event: Any, dl: Any, dispatcher: Any = None) -> Any:
+    def _dispatch(
+        event: VultronEvent,
+        dl: DataLayer,
+        dispatcher: ActivityDispatcher | None = None,
+    ) -> HandlerResult:
         dispatched.append(event.activity_id)
         return use_case(event, dl)
 
@@ -745,7 +761,7 @@ def test_a_failing_startup_replay_is_requeued_with_its_count(
 
     counts: list[int] = []
 
-    def _raise(event: Any, store: Any) -> HandlerResult:
+    def _raise(event: VultronEvent, store: DataLayer) -> HandlerResult:
         counts.append(dl.get_inbox_attempt_count(item.id_))
         return _raises(event, store)
 
@@ -759,7 +775,9 @@ def test_a_failing_startup_replay_is_requeued_with_its_count(
 
 @pytest.mark.spec("IE-06-006", "IE-06-005")
 def test_a_startup_replay_that_raises_does_not_stop_the_next_actor(
-    dl: SqliteDataLayer, monkeypatch: pytest.MonkeyPatch, caplog
+    dl: SqliteDataLayer,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
 ) -> None:
     """One actor's raise is logged, an actor with an empty queue is
     skipped, and the next actor is still replayed.  (That the raised
@@ -777,7 +795,7 @@ def test_a_startup_replay_that_raises_does_not_stop_the_next_actor(
     stores = {_RECEIVER: dl, empty_id: empty, other_id: other}
     replayed: list[str] = []
 
-    async def _replay(store: Any, actor_id: str, *_args: Any) -> None:
+    async def _replay(store: DataLayer, actor_id: str, *_args: Any) -> None:
         replayed.append(actor_id)
         if actor_id == _RECEIVER:
             raise RuntimeError("store fault")
@@ -837,7 +855,9 @@ def test_a_dead_letter_fault_is_authored_at_its_processing_acts_instant(
 @pytest.mark.spec("IE-06-005", "ASK-07-010")
 @pytest.mark.usefixtures("outbox_drains")
 def test_a_held_fault_that_fails_part_way_keeps_none_of_its_writes(
-    dl: SqliteDataLayer, monkeypatch: pytest.MonkeyPatch, caplog
+    dl: SqliteDataLayer,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
 ) -> None:
     """The fault's record is written, then its queue append fails: the
     fault's own block rolls the record back, and the dead letter still
@@ -923,7 +943,9 @@ def test_the_server_starts_before_the_startup_replay_ends(
 
 
 @pytest.mark.spec("SL-03-004")
-def test_the_rejected_line_keeps_the_reason_without_the_group(caplog):
+def test_the_rejected_line_keeps_the_reason_without_the_group(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
     """The received runner logged the refusal with its group; the drain's
     WARNING keeps the reason's facts without it (#6477)."""
     outcome = InboxOutcome(

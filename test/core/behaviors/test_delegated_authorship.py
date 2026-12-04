@@ -40,7 +40,7 @@ def test_attributed_to_is_the_requesting_actor() -> None:
 
 @pytest.mark.spec("CM-24-008")
 @pytest.mark.parametrize(
-    "doing, requesting", [("", REQUESTER), (MANAGER, ""), ("", "")]
+    ("doing", "requesting"), [("", REQUESTER), (MANAGER, ""), ("", "")]
 )
 def test_empty_identity_is_refused_not_defaulted(
     doing: str, requesting: str

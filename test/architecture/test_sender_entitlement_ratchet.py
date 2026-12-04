@@ -41,6 +41,7 @@ import pkgutil
 import re
 import sys
 from collections import Counter
+from collections.abc import Iterator
 from types import ModuleType
 from typing import NamedTuple
 
@@ -62,7 +63,7 @@ from vultron.semantic_registry import SEMANTIC_REGISTRY
 # ---------------------------------------------------------------------------
 
 
-def _received_entries():
+def _received_entries() -> Iterator[tuple[MessageSemantics, type]]:
     """Yield (semantics, use_case_class) for every handled non-UNKNOWN entry.
 
     An entry with no use case is recognized but not handled (SE-05-002), so
@@ -86,12 +87,14 @@ def _received_entries():
 
 
 @pytest.mark.parametrize(
-    "semantics,use_case_class",
+    ("semantics", "use_case_class"),
     list(_received_entries()),
     ids=[semantics.name for semantics, _ in _received_entries()],
 )
 @pytest.mark.spec("SE-03-006")
-def test_use_case_has_sender_entitlement_declared(semantics, use_case_class):
+def test_use_case_has_sender_entitlement_declared(
+    semantics: MessageSemantics, use_case_class: type
+) -> None:
     """Every received use case must declare ``sender_entitlement``."""
     assert hasattr(use_case_class, "sender_entitlement"), (
         f"{use_case_class.__name__} (semantics={semantics.name}) "
@@ -133,7 +136,7 @@ def _import_vultron_behaviors() -> None:
             pass
 
 
-def test_no_sender_condition_node_outside_sender_entitlement_module():
+def test_no_sender_condition_node_outside_sender_entitlement_module() -> None:
     """No SenderEntitlementConditionNode subclass may live outside its package."""
     _import_vultron_behaviors()
 
@@ -191,11 +194,13 @@ OLD_NAMES = [
 
 
 @pytest.mark.parametrize(
-    "module_path,class_name",
+    ("module_path", "class_name"),
     OLD_NAMES,
     ids=[f"{m}.{c}" for m, c in OLD_NAMES],
 )
-def test_old_node_name_removed_from_former_module(module_path, class_name):
+def test_old_node_name_removed_from_former_module(
+    module_path: str, class_name: str
+) -> None:
     """Old sender-check node names must no longer exist in their former module."""
     try:
         mod = importlib.import_module(module_path)
@@ -220,7 +225,7 @@ ANY_ACTOR_USE_CASES = frozenset(
 
 
 @pytest.mark.spec("HP-01-011")
-def test_any_actor_is_declared_only_by_new_report_use_cases():
+def test_any_actor_is_declared_only_by_new_report_use_cases() -> None:
     """``ANY_ACTOR`` declares no check, so it must not spread as an exemption."""
     declaring = {
         use_case_class.__name__

@@ -22,12 +22,14 @@ from the document.
 """
 
 import json
+from collections.abc import Iterator
 from typing import Any
 from unittest.mock import AsyncMock, patch
 
 import pytest
 from fastapi import FastAPI, status
 from fastapi.testclient import TestClient
+from httpx2 import Response
 
 from test.support.future_dates import days_from_now
 from test.wire.csaf._documents import (
@@ -35,6 +37,7 @@ from test.wire.csaf._documents import (
     section,
     vulnerability_report_document,
 )
+from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.adapters.driving.fastapi.deps import get_trigger_dl
 from vultron.adapters.driving.fastapi.routers import (
     trigger_report as trigger_report_router,
@@ -42,6 +45,7 @@ from vultron.adapters.driving.fastapi.routers import (
 from vultron.core.models.attached_document import AttachedDocument
 from vultron.core.models.report import VulnerabilityReport
 from vultron.core.models.report_claims import MAX_CSAF_CONTENT_CHARS
+from vultron.wire.as2.vocab.base.objects.actors import as_Service
 
 _FLUSH = "vultron.adapters.driving.fastapi.trigger_runner.outbox_handler"
 _RECIPIENT = "https://example.org/actors/vendor"
@@ -51,14 +55,14 @@ _SUMMARY = "A short summary."
 
 
 @pytest.fixture(autouse=True)
-def _no_outbox_delivery():
+def _no_outbox_delivery() -> Iterator[None]:
     """No delivery: the queued flush is asserted in the routes contract."""
     with patch(_FLUSH, new_callable=AsyncMock):
         yield
 
 
 @pytest.fixture
-def client(dl):
+def client(dl: SqliteDataLayer) -> Iterator[TestClient]:
     app = FastAPI()
     app.include_router(trigger_report_router.router)
     app.dependency_overrides[get_trigger_dl] = lambda: dl
@@ -85,14 +89,14 @@ def _report_document(*, days_to_disclosure: int = 30) -> dict[str, Any]:
     return data
 
 
-def _submit(client, actor, **body: Any):
+def _submit(client: TestClient, actor: as_Service, **body: Any) -> Response:
     return client.post(
         f"/actors/{actor.id_}/trigger/submit-report",
         json={"report_content": _TEXT, "recipient_id": _RECIPIENT, **body},
     )
 
 
-def _offered_report(resp) -> dict[str, Any]:
+def _offered_report(resp: Response) -> dict[str, Any]:
     assert resp.status_code == status.HTTP_202_ACCEPTED, resp.text
     report: dict[str, Any] = resp.json()["offer"]["object"]
     return report
@@ -106,8 +110,8 @@ def _offered_report(resp) -> dict[str, Any]:
 @pytest.mark.spec("CSAF-01-001")
 @pytest.mark.spec("CSAF-01-002")
 def test_a_valid_csaf_document_is_sent_as_an_attached_json_document(
-    client, actor
-):
+    client: TestClient, actor: as_Service
+) -> None:
     data = _report_document()
 
     report = _offered_report(
@@ -122,7 +126,9 @@ def test_a_valid_csaf_document_is_sent_as_an_attached_json_document(
 
 
 @pytest.mark.spec("CSAF-01-001")
-def test_the_stored_report_keeps_the_attachment(client, actor, dl):
+def test_the_stored_report_keeps_the_attachment(
+    client: TestClient, actor: as_Service, dl: SqliteDataLayer
+) -> None:
     data = _report_document()
 
     report = _offered_report(
@@ -142,7 +148,9 @@ def test_the_stored_report_keeps_the_attachment(client, actor, dl):
     assert stored.content == _TEXT
 
 
-def test_without_a_document_the_report_attaches_nothing(client, actor):
+def test_without_a_document_the_report_attaches_nothing(
+    client: TestClient, actor: as_Service
+) -> None:
     report = _offered_report(_submit(client, actor, report_name="Widget"))
 
     assert "attachment" not in report
@@ -162,7 +170,7 @@ def _schema_invalid_document() -> dict[str, Any]:
     return data
 
 
-def _refusal(resp) -> tuple[str, list[str]]:
+def _refusal(resp: Response) -> tuple[str, list[str]]:
     assert resp.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT, resp.text
     detail = resp.json()["detail"]
     return detail["message"], [d["message"] for d in detail["details"]]
@@ -171,8 +179,8 @@ def _refusal(resp) -> tuple[str, list[str]]:
 @pytest.mark.spec("CSAF-04-009")
 @pytest.mark.spec("CSAF-02-007")
 def test_a_schema_invalid_document_is_refused_naming_each_fault(
-    client, actor, dl
-):
+    client: TestClient, actor: as_Service, dl: SqliteDataLayer
+) -> None:
     outbox_before = set(dl.outbox_list())
 
     _, faults = _refusal(
@@ -194,7 +202,9 @@ def test_a_schema_invalid_document_is_refused_naming_each_fault(
 
 
 @pytest.mark.spec("CSAF-04-009")
-def test_a_document_of_another_category_is_refused(client, actor, dl):
+def test_a_document_of_another_category_is_refused(
+    client: TestClient, actor: as_Service, dl: SqliteDataLayer
+) -> None:
     outbox_before = set(dl.outbox_list())
 
     _, faults = _refusal(
@@ -215,7 +225,9 @@ def test_a_document_of_another_category_is_refused(client, actor, dl):
 
 
 @pytest.mark.spec("CSAF-04-009")
-def test_every_fault_is_named_not_only_the_first(client, actor):
+def test_every_fault_is_named_not_only_the_first(
+    client: TestClient, actor: as_Service
+) -> None:
     data = _schema_invalid_document()
     section(data, "document")["category"] = "csaf_security_advisory"
 
@@ -230,7 +242,9 @@ def test_every_fault_is_named_not_only_the_first(client, actor):
 
 
 @pytest.mark.spec("CSAF-04-009")
-def test_a_json_object_that_is_not_csaf_is_refused(client, actor, dl):
+def test_a_json_object_that_is_not_csaf_is_refused(
+    client: TestClient, actor: as_Service, dl: SqliteDataLayer
+) -> None:
     _, faults = _refusal(
         _submit(
             client,
@@ -246,7 +260,9 @@ def test_a_json_object_that_is_not_csaf_is_refused(client, actor, dl):
 
 
 @pytest.mark.spec("CSAF-04-009")
-def test_a_document_larger_than_a_receiver_reads_is_refused(client, actor, dl):
+def test_a_document_larger_than_a_receiver_reads_is_refused(
+    client: TestClient, actor: as_Service, dl: SqliteDataLayer
+) -> None:
     data = _report_document()
     data["padding"] = "x" * MAX_CSAF_CONTENT_CHARS
 
@@ -257,7 +273,9 @@ def test_a_document_larger_than_a_receiver_reads_is_refused(client, actor, dl):
     assert dl.list_objects("VulnerabilityReport") == []
 
 
-def test_a_document_with_text_that_is_not_unicode_is_422(client, actor, dl):
+def test_a_document_with_text_that_is_not_unicode_is_422(
+    client: TestClient, actor: as_Service, dl: SqliteDataLayer
+) -> None:
     data = _report_document()
     section(data, "document")["title"] = "\ud800"
     body = {
@@ -278,7 +296,9 @@ def test_a_document_with_text_that_is_not_unicode_is_422(client, actor, dl):
     assert dl.list_objects("VulnerabilityReport") == []
 
 
-def test_a_csaf_document_that_is_not_an_object_is_422(client, actor):
+def test_a_csaf_document_that_is_not_an_object_is_422(
+    client: TestClient, actor: as_Service
+) -> None:
     resp = _submit(
         client, actor, report_name="Widget", csaf_document=["not", "CSAF"]
     )
@@ -286,7 +306,9 @@ def test_a_csaf_document_that_is_not_an_object_is_422(client, actor):
     assert resp.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT
 
 
-def test_a_report_with_neither_name_nor_document_is_422(client, actor):
+def test_a_report_with_neither_name_nor_document_is_422(
+    client: TestClient, actor: as_Service
+) -> None:
     resp = _submit(client, actor)
 
     assert resp.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT
@@ -301,8 +323,8 @@ def test_a_report_with_neither_name_nor_document_is_422(client, actor):
 @pytest.mark.spec("CSAF-04-010")
 @pytest.mark.spec("CSAF-02-004")
 def test_a_missing_name_summary_and_embargo_end_come_from_the_document(
-    client, actor
-):
+    client: TestClient, actor: as_Service
+) -> None:
     data = _report_document(days_to_disclosure=30)
     disclosure = data["vulnerabilities"][0]["disclosure_date"]
 
@@ -317,7 +339,9 @@ def test_a_missing_name_summary_and_embargo_end_come_from_the_document(
 
 
 @pytest.mark.spec("CSAF-04-010")
-def test_a_stated_name_summary_and_embargo_end_are_kept(client, actor):
+def test_a_stated_name_summary_and_embargo_end_are_kept(
+    client: TestClient, actor: as_Service
+) -> None:
     end = days_from_now(60).replace(microsecond=0)
 
     resp = _submit(
@@ -339,8 +363,8 @@ def test_a_stated_name_summary_and_embargo_end_are_kept(client, actor):
 
 @pytest.mark.spec("CSAF-04-010")
 def test_a_document_that_sets_exploitation_proposes_no_embargo_end(
-    client, actor
-):
+    client: TestClient, actor: as_Service
+) -> None:
     # The fixture's vulnerability states SSVC Exploitation PoC, which sets X,
     # so the case would start with no embargo (EP-04-020).
     resp = _submit(
@@ -353,8 +377,8 @@ def test_a_document_that_sets_exploitation_proposes_no_embargo_end(
 
 @pytest.mark.spec("CSAF-04-010")
 def test_a_stated_embargo_end_is_kept_when_the_document_sets_exploitation(
-    client, actor
-):
+    client: TestClient, actor: as_Service
+) -> None:
     end = days_from_now(20).replace(microsecond=0)
 
     resp = _submit(
@@ -369,7 +393,9 @@ def test_a_stated_embargo_end_is_kept_when_the_document_sets_exploitation(
     )
 
 
-def test_a_past_disclosure_date_proposes_no_embargo_end(client, actor):
+def test_a_past_disclosure_date_proposes_no_embargo_end(
+    client: TestClient, actor: as_Service
+) -> None:
     data = _report_document()
     data["vulnerabilities"][0]["disclosure_date"] = "2020-01-01T00:00:00Z"
 
@@ -380,7 +406,9 @@ def test_a_past_disclosure_date_proposes_no_embargo_end(client, actor):
 
 
 @pytest.mark.spec("CSAF-04-010")
-def test_a_document_whose_title_reads_as_nothing_is_refused(client, actor, dl):
+def test_a_document_whose_title_reads_as_nothing_is_refused(
+    client: TestClient, actor: as_Service, dl: SqliteDataLayer
+) -> None:
     # The schema allows a title of only whitespace, which names nothing.
     data = _report_document()
     section(data, "document")["title"] = "   "
@@ -394,7 +422,9 @@ def test_a_document_whose_title_reads_as_nothing_is_refused(client, actor, dl):
     assert dl.list_objects("VulnerabilityReport") == []
 
 
-def test_a_stated_name_rescues_a_document_with_a_blank_title(client, actor):
+def test_a_stated_name_rescues_a_document_with_a_blank_title(
+    client: TestClient, actor: as_Service
+) -> None:
     data = _report_document()
     section(data, "document")["title"] = "   "
 

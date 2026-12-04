@@ -83,7 +83,7 @@ def demo_initialize_case(
     reporter: as_Actor,
     vendor: as_Actor,
     coordinator: as_Actor | None = None,
-):
+) -> None:
     """
     Demonstrates the full case initialization workflow.
 

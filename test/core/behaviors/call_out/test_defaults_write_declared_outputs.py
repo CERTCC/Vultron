@@ -93,9 +93,13 @@ def _singletons(package: object, suffix: str) -> dict[str, CallOutBundle]:
     """Every bundle instance named ``*<suffix>`` in *package*'s modules."""
     found: dict[str, CallOutBundle] = {}
     for module in _modules(package):
-        for name, obj in vars(module).items():
-            if name.endswith(suffix) and isinstance(obj, CallOutBundle):
-                found[name] = obj
+        found.update(
+            {
+                name: obj
+                for name, obj in vars(module).items()
+                if name.endswith(suffix) and isinstance(obj, CallOutBundle)
+            }
+        )
     return found
 
 

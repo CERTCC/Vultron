@@ -58,9 +58,9 @@ def _stochastic_gather_info(name: str) -> py_trees.behaviour.Behaviour:
 
 
 VALIDATION_STOCHASTIC = ValidationCallOutBundle(
-    credibility_factory=_stochastic_credibility,  # type: ignore[arg-type]
-    validity_factory=_stochastic_validity,  # type: ignore[arg-type]
-    gather_info_factory=_stochastic_gather_info,  # type: ignore[arg-type]
+    credibility_factory=_stochastic_credibility,
+    validity_factory=_stochastic_validity,
+    gather_info_factory=_stochastic_gather_info,
 )
 """Stochastic bundle: all nodes use probabilistic fuzzer classes."""
 

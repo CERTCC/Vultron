@@ -35,12 +35,16 @@ from test.support.ledger_rebuild import run_use_case
 from test.support.objects import authored_at, make
 from test.support.received import delivered_body
 from test.support.signing import resigned
+from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.adapters.driving.fastapi.inbox_handler import prepare_for_dispatch
 from vultron.adapters.driving.fastapi.inbox_orchestration import (
     FastAPIIngressAdapter,
 )
 from vultron.core.models.case_participant import CaseParticipant
-from vultron.core.models.use_case_result import HandlerDisposition
+from vultron.core.models.use_case_result import (
+    HandlerDisposition,
+    HandlerResult,
+)
 from vultron.wire.as2.factories import (
     offer_case_ownership_transfer_activity,
     rm_close_case_activity,
@@ -100,7 +104,7 @@ _ACTS: dict[str, tuple[Callable[[str], as_Activity], str, tuple[str, ...]]] = {
 }
 
 
-def _slot(body: dict[str, Any], path: tuple[str, ...]) -> Any:
+def _slot(body: dict[str, Any], path: tuple[str, ...]) -> dict[str, Any]:
     value: Any = body
     for key in path:
         value = value[key]
@@ -141,7 +145,7 @@ def _carrying_a_full_case(
     return resigned(body, alter=_carry)
 
 
-def _deliver(net: LedgerNetwork, body: dict[str, Any]) -> Any:
+def _deliver(net: LedgerNetwork, body: dict[str, Any]) -> HandlerResult:
     """Route *body* to the CASE_MANAGER through the inbox's ingress edge.
 
     The body is parsed, staged and rehydrated as the inbox does it, so the
@@ -158,7 +162,7 @@ def _deliver(net: LedgerNetwork, body: dict[str, Any]) -> Any:
     return run_use_case(dl, event)
 
 
-def _participant_ids(dl: Any) -> set[str]:
+def _participant_ids(dl: SqliteDataLayer) -> set[str]:
     return {o.id_ for o in dl.list_objects("CaseParticipant")}
 
 
@@ -181,7 +185,7 @@ def _entry_snapshot(
 @pytest.mark.spec("AKM-03-004")
 @pytest.mark.spec("CLP-07-011")
 @pytest.mark.parametrize("act", sorted(_ACTS))
-def test_the_ledgered_act_carries_only_the_case_reference(act):
+def test_the_ledgered_act_carries_only_the_case_reference(act: str) -> None:
     """The CASE_MANAGER commits the act, and its entry names the case.
 
     A replica applying the entry gains no record from it: the entry carries
@@ -207,8 +211,8 @@ def test_the_ledgered_act_carries_only_the_case_reference(act):
 @pytest.mark.parametrize("case_id", [CASE_ID, UNHELD_CASE_ID])
 @pytest.mark.parametrize("act", sorted(_ACTS))
 def test_the_ingress_edge_keeps_the_reference_as_a_reference(
-    act, case_id, caplog
-):
+    act: str, case_id: str, caplog: pytest.LogCaptureFixture
+) -> None:
     """Staging and rehydration leave the reference as it arrived.
 
     Staging does not stage it as a case row, and rehydration does not cast
@@ -234,7 +238,7 @@ def test_the_ingress_edge_keeps_the_reference_as_a_reference(
 
 @pytest.mark.spec("AKM-03-005")
 @pytest.mark.parametrize("act", sorted(_ACTS))
-def test_a_carried_full_case_is_read_for_its_id_alone(act):
+def test_a_carried_full_case_is_read_for_its_id_alone(act: str) -> None:
     """A full case another sender still carries is not refused.
 
     The CASE_MANAGER reads only its id: the case keeps its own name, the
@@ -258,7 +262,7 @@ def test_a_carried_full_case_is_read_for_its_id_alone(act):
 
 @pytest.mark.spec("AKM-03-006")
 @pytest.mark.parametrize("act", sorted(_ACTS))
-def test_an_act_naming_a_case_the_manager_lacks_is_refused(act):
+def test_an_act_naming_a_case_the_manager_lacks_is_refused(act: str) -> None:
     """The act carries no case to act on, so an unheld case is refused,
     and the reason names the activity and the case (AKM-03-006)."""
     build, _, _ = _ACTS[act]

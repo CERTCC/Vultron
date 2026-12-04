@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import frontmatter
 import pytest
 
@@ -9,7 +11,9 @@ from vultron.core.case_states.make_doc import print_model, print_readme
 
 
 @pytest.mark.spec("DF-11-005")
-def test_readme_keeps_the_description_its_landing_page_lists(tmp_path):
+def test_readme_keeps_the_description_its_landing_page_lists(
+    tmp_path: Path,
+) -> None:
     print_readme(model_dir=str(tmp_path))
     post = frontmatter.loads((tmp_path / "index.md").read_text())
     assert post.metadata["description"] == (
@@ -19,7 +23,7 @@ def test_readme_keeps_the_description_its_landing_page_lists(tmp_path):
 
 
 @pytest.mark.spec("DF-11-012", "DF-11-033")
-def test_readme_declares_itself_working_record(tmp_path):
+def test_readme_declares_itself_working_record(tmp_path: Path) -> None:
     print_readme(model_dir=str(tmp_path))
     post = frontmatter.loads((tmp_path / "index.md").read_text())
     assert post.metadata["stakeholder_type"] == ["project-contributor"]
@@ -27,7 +31,9 @@ def test_readme_declares_itself_working_record(tmp_path):
 
 
 @pytest.mark.spec("DF-11-012", "DF-11-033")
-def test_every_state_page_declares_itself_working_record(tmp_path):
+def test_every_state_page_declares_itself_working_record(
+    tmp_path: Path,
+) -> None:
     print_model(model_dir=str(tmp_path))
     pages = sorted(tmp_path.glob("state_*.md"))
     assert pages

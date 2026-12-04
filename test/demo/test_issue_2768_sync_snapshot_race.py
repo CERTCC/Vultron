@@ -37,11 +37,14 @@ tests assert both halves of that behavior:
 """
 
 from types import SimpleNamespace
+from typing import Any
 from unittest.mock import MagicMock
 
 import pytest
+from _pytest.monkeypatch import MonkeyPatch
 
 import vultron.demo.helpers.sync.replica as sync_replica
+from vultron.demo.utils import DataLayerClient
 
 _CASE_ID = "urn:uuid:test-case-2768-0001"
 
@@ -54,7 +57,7 @@ def _entries_up_to(highest: int) -> list[dict]:
     ]
 
 
-def _stub_case_reads(monkeypatch):
+def _stub_case_reads(monkeypatch: MonkeyPatch) -> None:
     """Make the case-existence and participant/embargo checks (steps 1-3) pass
     so control reliably reaches the log-consistency section under test."""
     monkeypatch.setattr(
@@ -68,7 +71,9 @@ def _stub_case_reads(monkeypatch):
     monkeypatch.setattr(sync_replica, "as_VulnerabilityCase", fake_case_cls)
 
 
-def test_verify_replica_state_waits_for_lagging_auth_ledger(monkeypatch):
+def test_verify_replica_state_waits_for_lagging_auth_ledger(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """An entry still in flight to the authoritative ledger must not be reported
     as divergence — the check waits for it to arrive (#2768)."""
     _stub_case_reads(monkeypatch)
@@ -81,7 +86,7 @@ def test_verify_replica_state_waits_for_lagging_auth_ledger(monkeypatch):
     # on the next — the entry was in flight, not missing.
     auth_reads = {"n": 0}
 
-    def _entries(client, cid):
+    def _entries(client: DataLayerClient, cid: str) -> list[dict[Any, Any]]:
         if client is replica_client:
             return _entries_up_to(8)
         auth_reads["n"] += 1
@@ -104,7 +109,9 @@ def test_verify_replica_state_waits_for_lagging_auth_ledger(monkeypatch):
     assert auth_reads["n"] >= 2
 
 
-def test_verify_replica_state_reports_unrecoverable_divergence(monkeypatch):
+def test_verify_replica_state_reports_unrecoverable_divergence(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """If the authoritative ledger never gains the replica's tail entry, that is
     genuine divergence and must still be reported, not masked by the wait."""
     _stub_case_reads(monkeypatch)
@@ -112,7 +119,7 @@ def test_verify_replica_state_reports_unrecoverable_divergence(monkeypatch):
     auth_client = MagicMock(name="auth")
     replica_client = MagicMock(name="replica")
 
-    def _entries(client, cid):
+    def _entries(client: DataLayerClient, cid: str) -> list[dict[Any, Any]]:
         if client is replica_client:
             return _entries_up_to(8)
         return _entries_up_to(7)  # authoritative ledger never gains index 8

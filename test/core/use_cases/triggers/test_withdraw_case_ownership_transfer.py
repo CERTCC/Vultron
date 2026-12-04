@@ -30,16 +30,20 @@ from unittest.mock import MagicMock
 
 import pytest
 
+from test.core.use_cases.triggers.conftest import ActorStore
 from test.support.act_runner import run_in_act
 from test.support.case_owner import CASE_OWNER_ID
 from test.support.objects import authored_at, make, with_times
 from test.support.trigger_results import activity_of
 from vultron.adapters.driven.clock import SystemClock
+from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.adapters.driven.sync_activity_adapter import SyncActivityAdapter
 from vultron.adapters.driven.trigger_activity_adapter import (
     TriggerActivityAdapter,
 )
 from vultron.adapters.driven.wire_render.as2 import As2WireRenderAdapter
+from vultron.core.models.case import VulnerabilityCase
+from vultron.core.models.use_case_result import ActivityResult
 from vultron.core.use_cases.triggers.actor import (
     SvcWithdrawCaseOwnershipTransferUseCase,
 )
@@ -52,13 +56,16 @@ from vultron.wire.as2.enums import as_TransitiveActivityType as TAtype
 from vultron.wire.as2.factories.case import (
     offer_case_ownership_transfer_activity,
 )
+from vultron.wire.as2.vocab.base.objects.activities.transitive import as_Offer
 from vultron.wire.as2.vocab.objects.case_participant import as_CaseParticipant
 from vultron.wire.as2.vocab.objects.vulnerability_case import (
     as_VulnerabilityCase,
 )
 
 
-def _seed_case(dl: Any, owner_id: str, case_manager_id: str):
+def _seed_case(
+    dl: SqliteDataLayer, owner_id: str, case_manager_id: str
+) -> VulnerabilityCase:
     """A case owned by *owner_id* and managed by *case_manager_id*."""
     case = make(
         as_VulnerabilityCase,
@@ -83,7 +90,9 @@ def _seed_case(dl: Any, owner_id: str, case_manager_id: str):
     return case
 
 
-def _proposal(case_id: str, name: str, owner_id: str, to: list[str] | None):
+def _proposal(
+    case_id: str, name: str, owner_id: str, to: list[str] | None
+) -> as_Offer:
     """The Owner's own Offer, as the offer trigger builds it (ADR-0199)."""
     return offer_case_ownership_transfer_activity(
         as_VulnerabilityCase.model_validate(
@@ -100,8 +109,12 @@ def _proposal(case_id: str, name: str, owner_id: str, to: list[str] | None):
 
 
 def _owners_offer(
-    dl: Any, case, case_manager_id: str, owner_id: str, transferee_id: str
-):
+    dl: SqliteDataLayer,
+    case: VulnerabilityCase,
+    case_manager_id: str,
+    owner_id: str,
+    transferee_id: str,
+) -> as_Offer:
     """The Owner's Offer as the offer trigger stored it in its store
     (ADR-0199)."""
     proposal = offer_case_ownership_transfer_activity(
@@ -124,7 +137,9 @@ def _owners_offer(
     return proposal
 
 
-def _execute(dl: Any, actor_id: str, offer_id: str):
+def _execute(
+    dl: SqliteDataLayer, actor_id: str, offer_id: str
+) -> ActivityResult:
     return run_in_act(
         SvcWithdrawCaseOwnershipTransferUseCase(
             dl,
@@ -140,7 +155,9 @@ def _execute(dl: Any, actor_id: str, offer_id: str):
 
 
 @pytest.fixture
-def owner_world(actor_store):
+def owner_world(
+    actor_store: ActorStore,
+) -> tuple[Any, Any, Any, VulnerabilityCase, as_Offer]:
     """The owner's own store, holding the case and the proposal it sent.
 
     The trigger runs as the owner against its own store (ADR-0073,
@@ -161,7 +178,9 @@ def owner_world(actor_store):
 @pytest.mark.spec("TRIG-11-006")
 @pytest.mark.spec("CM-21-015")
 @pytest.mark.spec("TRIG-11-004")
-def test_withdrawal_is_addressed_to_the_case_manager(owner_world):
+def test_withdrawal_is_addressed_to_the_case_manager(
+    owner_world: tuple[Any, Any, Any, VulnerabilityCase, as_Offer],
+) -> None:
     dl, owner, case_manager, _, offer = owner_world
 
     result = _execute(dl, owner.id_, offer.id_)
@@ -181,7 +200,9 @@ def test_withdrawal_is_addressed_to_the_case_manager(owner_world):
 
 
 @pytest.mark.spec("TRIG-11-006")
-def test_withdrawal_is_persisted_and_queued(owner_world):
+def test_withdrawal_is_persisted_and_queued(
+    owner_world: tuple[Any, Any, Any, VulnerabilityCase, as_Offer],
+) -> None:
     dl, owner, _, _, offer = owner_world
 
     result = _execute(dl, owner.id_, offer.id_)
@@ -191,7 +212,7 @@ def test_withdrawal_is_persisted_and_queued(owner_world):
     assert undo_id in dl.outbox_list()
 
 
-def test_raises_when_offer_not_held(actor_store):
+def test_raises_when_offer_not_held(actor_store: ActorStore) -> None:
     owner, dl = actor_store("Vendor")
 
     with pytest.raises(VultronNotFoundError):
@@ -199,7 +220,9 @@ def test_raises_when_offer_not_held(actor_store):
     assert dl.outbox_list() == []
 
 
-def test_raises_when_actor_not_found(owner_world):
+def test_raises_when_actor_not_found(
+    owner_world: tuple[Any, Any, Any, VulnerabilityCase, as_Offer],
+) -> None:
     dl, _, _, _, offer = owner_world
 
     with pytest.raises(VultronNotFoundError):
@@ -207,7 +230,7 @@ def test_raises_when_actor_not_found(owner_world):
     assert dl.outbox_list() == []
 
 
-def test_raises_when_proposal_names_no_case():
+def test_raises_when_proposal_names_no_case() -> None:
     """A held Owner's Offer with no ``object`` yields no case id."""
     actor_id = "https://example.org/actors/owner-nocase"
     actor = MagicMock()
@@ -232,8 +255,8 @@ def test_raises_when_proposal_names_no_case():
     ],
 )
 def test_the_owners_offer_is_recognised_whatever_form_its_type_takes(
-    offer_type,
-):
+    offer_type: TAtype | str,
+) -> None:
     """The Owner's Offer's type is read from a wire StrEnum or a core
     ``str``: neither is refused as not-an-Offer."""
     case_id = "https://example.org/cases/held-forms"
@@ -291,7 +314,9 @@ _HELD_CASE = SimpleNamespace(
         ),
     ],
 )
-def test_naming_an_activity_that_is_not_the_owners_offer_is_refused(held):
+def test_naming_an_activity_that_is_not_the_owners_offer_is_refused(
+    held: SimpleNamespace,
+) -> None:
     """An activity this actor holds that is not its own ownership-transfer
     Offer (an Offer of something else, an Invite of the case, or an Offer
     naming no sender) is refused before any tree runs."""
@@ -312,7 +337,9 @@ def test_naming_an_activity_that_is_not_the_owners_offer_is_refused(held):
 
 @pytest.mark.spec("TRIG-11-006")
 @pytest.mark.spec("CM-21-015")
-def test_naming_the_offer_rather_than_the_proposal_is_refused(owner_world):
+def test_naming_the_offer_rather_than_the_proposal_is_refused(
+    owner_world: tuple[Any, Any, Any, VulnerabilityCase, as_Offer],
+) -> None:
     """``offer_id`` names the owner's own Offer, never the CASE_MANAGER's
     Offer made from it: an Offer another actor sent is refused before
     anything is sent, with an error that says what to name (ADR-0199)."""
@@ -342,7 +369,9 @@ def test_naming_the_offer_rather_than_the_proposal_is_refused(owner_world):
 
 @pytest.mark.spec("CM-21-015")
 @pytest.mark.spec("PCR-08-011")
-def test_withdrawal_of_an_offer_for_a_case_not_held_is_not_sent(actor_store):
+def test_withdrawal_of_an_offer_for_a_case_not_held_is_not_sent(
+    actor_store: ActorStore,
+) -> None:
     """A store that does not hold the case cannot name its CASE_MANAGER.
 
     The proposal names the owner as ``actor``; falling back to it would
@@ -360,7 +389,9 @@ def test_withdrawal_of_an_offer_for_a_case_not_held_is_not_sent(actor_store):
 
 @pytest.mark.spec("CM-21-015")
 @pytest.mark.spec("PCR-08-011")
-def test_withdrawal_with_no_case_manager_to_address_is_not_sent(actor_store):
+def test_withdrawal_with_no_case_manager_to_address_is_not_sent(
+    actor_store: ActorStore,
+) -> None:
     """A held case whose roster names no CASE_MANAGER sends nothing.
 
     It is refused as not found before the tree runs, as the offer trigger

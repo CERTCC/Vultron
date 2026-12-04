@@ -52,7 +52,9 @@ def _render(page: _Page | None) -> str:
     ("page_type", "label"),
     [(member.value, label) for member, label in PAGE_TYPE_BADGES.items()],
 )
-def test_each_rendered_type_shows_its_label(page_type, label):
+def test_each_rendered_type_shows_its_label(
+    page_type: str, label: str
+) -> None:
     html = _render(_Page({"page_type": page_type}))
 
     assert f'class="page-type page-type--{page_type}"' in html
@@ -60,7 +62,7 @@ def test_each_rendered_type_shows_its_label(page_type, label):
 
 
 @pytest.mark.spec("DF-11-037")
-def test_every_type_but_routing_has_a_badge():
+def test_every_type_but_routing_has_a_badge() -> None:
     assert set(PAGE_TYPE_BADGES) == set(PageType) - {PageType.ROUTING}
 
 
@@ -85,11 +87,11 @@ def test_every_type_but_routing_has_a_badge():
         "no-page",
     ],
 )
-def test_no_badge_without_a_rendered_type(page):
+def test_no_badge_without_a_rendered_type(page: _Page | None) -> None:
     assert _render(page) == ""
 
 
-def test_the_template_names_no_type_the_schema_lacks():
+def test_the_template_names_no_type_the_schema_lacks() -> None:
     """A label in the template with no schema entry is a stale badge."""
     source = (_OVERRIDES / "partials" / "page_type.html").read_text()
     labels_block = re.search(r"page_type_labels = \{(.*?)\}", source, re.S)
@@ -104,7 +106,7 @@ def test_the_template_names_no_type_the_schema_lacks():
 @pytest.mark.parametrize(
     "page_type", [member.value for member in PAGE_TYPE_BADGES]
 )
-def test_each_rendered_type_has_an_icon_rule(page_type):
+def test_each_rendered_type_has_an_icon_rule(page_type: str) -> None:
     css = (_STYLESHEETS / "page_type.css").read_text()
     rule = re.search(
         rf"\.page-type--{re.escape(page_type)}\s*\{{(.*?)\}}", css, re.S
@@ -116,12 +118,12 @@ def test_each_rendered_type_has_an_icon_rule(page_type):
 
 
 @pytest.mark.spec("DF-11-037")
-def test_routing_has_no_style_rule():
+def test_routing_has_no_style_rule() -> None:
     css = (_STYLESHEETS / "page_type.css").read_text()
     assert ".page-type--routing" not in css
 
 
-def test_the_theme_override_includes_the_badge_in_the_content_block():
+def test_the_theme_override_includes_the_badge_in_the_content_block() -> None:
     source = (_OVERRIDES / "main.html").read_text()
     block = re.search(
         r"\{% block content %\}(.*?)\{% endblock %\}", source, re.S
@@ -133,7 +135,7 @@ def test_the_theme_override_includes_the_badge_in_the_content_block():
     assert "{{ super() }}" in block[1]
 
 
-def test_the_site_loads_the_override_and_the_stylesheet():
+def test_the_site_loads_the_override_and_the_stylesheet() -> None:
     config = mkdocs_config(_ROOT)
     theme = config.get("theme")
     extra_css = (_STYLESHEETS / "extra.css").read_text()
@@ -167,7 +169,7 @@ def _page_template(rel: str) -> str | None:
     return None if template is None else str(template)
 
 
-def test_no_reader_facing_page_replaces_the_theme_template():
+def test_no_reader_facing_page_replaces_the_theme_template() -> None:
     """A page with its own ``template:`` must extend main.html to keep the badge.
 
     A template that extends ``main.html`` is safe: it inherits the page-type
@@ -196,11 +198,13 @@ def test_no_reader_facing_page_replaces_the_theme_template():
     ],
     ids=["trimmed", "plain", "base"],
 )
-def test_the_extends_pattern_reads_both_spellings(source, inherits):
+def test_the_extends_pattern_reads_both_spellings(
+    source: str, inherits: bool
+) -> None:
     assert bool(_EXTENDS_MAIN.search(source)) is inherits
 
 
-def test_home_template_extends_main_html():
+def test_home_template_extends_main_html() -> None:
     """home.html must extend main.html so the page-type badge is inherited."""
     assert _template_inherits_badge("home.html")
 
@@ -241,7 +245,7 @@ _HERO: dict[str, object] = {
 }
 
 
-def test_home_template_renders_the_hero_before_the_content():
+def test_home_template_renders_the_hero_before_the_content() -> None:
     html = _render_home({"hero": _HERO})
 
     assert html.index('class="vultron-hero"') < html.index("<article>")
@@ -249,7 +253,7 @@ def test_home_template_renders_the_hero_before_the_content():
     assert "A &#34;quoted&#34; tagline" in html
 
 
-def test_home_template_marks_only_the_first_button_primary():
+def test_home_template_marks_only_the_first_button_primary() -> None:
     html = _render_home({"hero": _HERO})
 
     assert re.search(
@@ -266,18 +270,20 @@ def test_home_template_marks_only_the_first_button_primary():
     [{}, {"title": "No hero"}, None],
     ids=["empty", "no-hero", "no-meta"],
 )
-def test_home_template_renders_nothing_extra_when_no_hero(meta):
+def test_home_template_renders_nothing_extra_when_no_hero(
+    meta: dict[str, object] | None,
+) -> None:
     html = _render_home(meta)
 
     assert "vultron-hero" not in html
     assert "<article>BODY</article>" in html
 
 
-def test_home_template_omits_image_when_absent():
+def test_home_template_omits_image_when_absent() -> None:
     assert "<img" not in _render_home({"hero": _HERO})
 
 
-def test_home_template_renders_an_image_with_its_alt_text():
+def test_home_template_renders_an_image_with_its_alt_text() -> None:
     html = _render_home(
         {
             "hero": {
@@ -292,7 +298,7 @@ def test_home_template_renders_an_image_with_its_alt_text():
     assert 'alt="A &lt;diagram&gt;"' in html
 
 
-def test_every_hero_image_has_alt_text():
+def test_every_hero_image_has_alt_text() -> None:
     """A hero ``image:`` without non-empty ``image_alt:`` is inaccessible."""
     tree = classify_docs_tree(_ROOT)
     missing = []
@@ -317,7 +323,7 @@ _HAND_BADGE = re.compile(
 
 
 @pytest.mark.spec("DF-11-038")
-def test_no_page_writes_a_badge_by_hand():
+def test_no_page_writes_a_badge_by_hand() -> None:
     """Badges come only from frontmatter; no check compares a hand-written one."""
     sources = sorted((_ROOT / "docs").rglob("*.md"))
     hand_written = [
@@ -339,5 +345,5 @@ def test_no_page_writes_a_badge_by_hand():
     ids=["html", "attr-list"],
 )
 @pytest.mark.spec("DF-11-038")
-def test_the_hand_badge_pattern_catches_both_spellings(text):
+def test_the_hand_badge_pattern_catches_both_spellings(text: str) -> None:
     assert _HAND_BADGE.search(text)

@@ -27,6 +27,7 @@ collection types (ARCH-23-003, ISSUE-3564 AC-5).
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
 
 import json
+from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
@@ -39,6 +40,7 @@ from vultron.core.models._helpers import (
     now_utc,
 )
 from vultron.core.models.actor import (
+    CoreActor,
     VultronApplication,
     VultronGroup,
     VultronOrganization,
@@ -113,8 +115,8 @@ _ARRIVED_AT = datetime(2026, 1, 2, 3, 4, 5, tzinfo=UTC)
 @pytest.mark.parametrize("field_name", _ENDPOINTS)
 @pytest.mark.parametrize("shape", _ADDRESSED)
 def test_an_addressed_arrival_resolves_to_its_url(
-    actor_cls, field_name, shape
-):
+    actor_cls: type[as_Actor | as_Service], field_name: str, shape: str
+) -> None:
     """A shape naming an address yields a wire collection at that URL."""
     data = {"id": ACTOR_ID, **_arrival_shapes(field_name)[shape]}
 
@@ -130,8 +132,8 @@ def test_an_addressed_arrival_resolves_to_its_url(
 @pytest.mark.parametrize("field_name", _ENDPOINTS)
 @pytest.mark.parametrize("shape", _UNADDRESSED)
 def test_a_wire_actor_derives_no_endpoint_it_was_not_given(
-    actor_cls, field_name, shape
-):
+    actor_cls: type[as_Actor], field_name: str, shape: str
+) -> None:
     """A shape naming no address leaves the endpoint absent (ADR-0159).
 
     Deriving ``{actor_id}/{field}`` would publish an address the actor never
@@ -149,8 +151,8 @@ def test_a_wire_actor_derives_no_endpoint_it_was_not_given(
 @pytest.mark.parametrize("field_name", _ENDPOINTS)
 @pytest.mark.parametrize("shape", _ADDRESSED)
 def test_core_actor_reduces_an_addressed_arrival_to_the_url(
-    actor_cls, field_name, shape
-):
+    actor_cls: type[CoreActor], field_name: str, shape: str
+) -> None:
     """``CoreActor`` holds an addressed arrival as its URL.
 
     Core models an endpoint as an address, not a list: a collection dict
@@ -168,8 +170,8 @@ def test_core_actor_reduces_an_addressed_arrival_to_the_url(
 @pytest.mark.parametrize("field_name", _ENDPOINTS)
 @pytest.mark.parametrize("shape", _UNADDRESSED)
 def test_core_actor_derives_no_endpoint_it_was_not_given(
-    actor_cls, field_name, shape
-):
+    actor_cls: type[CoreActor], field_name: str, shape: str
+) -> None:
     """A record of a peer holds only what the peer's profile supplied."""
     data = {"id": ACTOR_ID, **_arrival_shapes(field_name)[shape]}
 
@@ -180,7 +182,9 @@ def test_core_actor_derives_no_endpoint_it_was_not_given(
 
 
 @pytest.mark.parametrize("field_name", _ENDPOINTS)
-def test_a_hosted_actor_publishes_the_endpoints_it_states(field_name):
+def test_a_hosted_actor_publishes_the_endpoints_it_states(
+    field_name: str,
+) -> None:
     """A hosted actor states its endpoints, so its profile carries both.
 
     ActivityPub requires an actor to publish an inbox and an outbox
@@ -203,7 +207,9 @@ def test_a_hosted_actor_publishes_the_endpoints_it_states(field_name):
 
 @pytest.mark.parametrize("empty", [None, "", "   "])
 @pytest.mark.parametrize("field_name", _ENDPOINTS)
-def test_core_actor_reads_an_empty_endpoint_as_absent(field_name, empty):
+def test_core_actor_reads_an_empty_endpoint_as_absent(
+    field_name: str, empty: str | None
+) -> None:
     """``None``, ``""`` and blank strings name no address, built or assigned."""
     built = VultronOrganization.model_validate(
         with_times(VultronOrganization, {"id": ACTOR_ID, field_name: empty})
@@ -223,7 +229,7 @@ def test_core_actor_reads_an_empty_endpoint_as_absent(field_name, empty):
 
 
 @pytest.mark.parametrize("field_name", _ENDPOINTS)
-def test_padded_endpoint_uri_is_stripped(field_name):
+def test_padded_endpoint_uri_is_stripped(field_name: str) -> None:
     """Surrounding whitespace is not part of an address, on either branch."""
     padded = {"id": ACTOR_ID, field_name: " https://example.org/box "}
 
@@ -248,8 +254,8 @@ def test_padded_endpoint_uri_is_stripped(field_name):
 @pytest.mark.spec("OID-01-013")
 @pytest.mark.parametrize("field_name", _ENDPOINTS)
 def test_inline_idless_collection_through_the_parser_is_refused(
-    field_name,
-):
+    field_name: str,
+) -> None:
     """An inline actor whose endpoint collection has no ``id`` is refused.
 
     The collection is an Object, so a received one must carry its id
@@ -273,7 +279,7 @@ def test_inline_idless_collection_through_the_parser_is_refused(
 
 
 @pytest.mark.spec("ARCH-23-003")
-def test_serialized_endpoints_carry_only_address_type_and_items():
+def test_serialized_endpoints_carry_only_address_type_and_items() -> None:
     """An endpoint serializes as an address, type and items — nothing else.
 
     Pins the wire form byte-for-byte on the fields this area owns.  In
@@ -309,8 +315,8 @@ def test_serialized_endpoints_carry_only_address_type_and_items():
 @pytest.mark.parametrize("field_name", _ENDPOINTS)
 @pytest.mark.parametrize("shape", _ADDRESSED)
 def test_endpoint_without_arrived_stamp_carries_no_clock_stamp(
-    actor_cls, field_name, shape
-):
+    actor_cls: type[as_Actor | as_Service], field_name: str, shape: str
+) -> None:
     """An endpoint is an address, so no arrival shape gets a clock stamp.
 
     ``as_Object`` mints ``published`` and ``updated`` from ``now_utc()`` on
@@ -334,7 +340,9 @@ def test_endpoint_without_arrived_stamp_carries_no_clock_stamp(
 
 
 @pytest.mark.parametrize("field_name", _ENDPOINTS)
-def test_constructed_actor_endpoints_carry_no_clock_stamp(field_name):
+def test_constructed_actor_endpoints_carry_no_clock_stamp(
+    field_name: str,
+) -> None:
     """The endpoints a new actor states are unstamped.
 
     This is the shape a hosted ``as_Service`` stores, and the one that must
@@ -360,7 +368,9 @@ def test_constructed_actor_endpoints_carry_no_clock_stamp(field_name):
 
 
 @pytest.mark.parametrize("field_name", _ENDPOINTS)
-def test_endpoint_collection_keeps_the_time_it_arrived_with(field_name):
+def test_endpoint_collection_keeps_the_time_it_arrived_with(
+    field_name: str,
+) -> None:
     """Not stamping an address never means discarding a stated time.
 
     A collection that arrives carrying ``published``/``updated`` keeps them as
@@ -410,7 +420,11 @@ def _as_wire_json(actor: as_Actor) -> dict[str, Any]:
     ids=["uri-endpoints", "to_json"],
 )
 @pytest.mark.parametrize("actor_cls", _ALL_WIRE_ACTOR_CLASSES)
-def test_actor_round_trips_across_a_clock_tick(actor_cls, dump, monkeypatch):
+def test_actor_round_trips_across_a_clock_tick(
+    actor_cls: type[as_Actor],
+    dump: Callable[..., Any],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """AS2 actor → stored/wire form → AS2 actor is equal whatever the clock.
 
     The rebuild happens an hour later here, so any clock stamp minted on the
@@ -433,7 +447,9 @@ def test_actor_round_trips_across_a_clock_tick(actor_cls, dump, monkeypatch):
 
 
 @pytest.mark.parametrize("field_name", _ENDPOINTS)
-def test_inbound_rule_reaches_an_item_nested_in_an_endpoint_dict(field_name):
+def test_inbound_rule_reaches_an_item_nested_in_an_endpoint_dict(
+    field_name: str,
+) -> None:
     """The inbound context survives the endpoint coercion into nested items.
 
     ``_coerce_uri_to_collection`` validates a collection dict itself, so it
@@ -449,7 +465,7 @@ def test_inbound_rule_reaches_an_item_nested_in_an_endpoint_dict(field_name):
         "published": "2026-01-01T00:00:00+00:00",
     }
 
-    def actor_with(collection_item: dict[str, Any]) -> Any:
+    def actor_with(collection_item: dict[str, Any]) -> as_Service:
         collection: dict[str, Any] = {
             "type": "OrderedCollection",
             "id": f"{ACTOR_ID}/{field_name}",
@@ -469,7 +485,9 @@ def test_inbound_rule_reaches_an_item_nested_in_an_endpoint_dict(field_name):
 
 
 @pytest.mark.parametrize("actor_cls", _ACTOR_CLASSES)
-def test_unmodelled_actor_collections_are_tolerated_and_not_echoed(actor_cls):
+def test_unmodelled_actor_collections_are_tolerated_and_not_echoed(
+    actor_cls: type[as_Actor | as_Service],
+) -> None:
     """A remote actor's ``followers``/``following`` URIs parse and are dropped.
 
     Vultron no longer models these collections (ISSUE-3563), so a remote

@@ -292,7 +292,7 @@ class _Projector:
         # field, but an object on the wire) is not one either way; checking
         # the export first keeps an exported model a reference regardless.
         if annotation in self._exported:
-            return {"kind": "ref", "type": self._exported[annotation]}  # type: ignore[index]
+            return {"kind": "ref", "type": self._exported[annotation]}
         # An embedded AS2 object in an AS2 reference slot (an inline case, a
         # wire Link) is a JSON object the export does not model (#3894), and
         # so is a vendor record's product or product status, which Log
@@ -352,7 +352,7 @@ def _strip_absent_as_empty(annotation: object) -> tuple[object, bool]:
         return annotation, False
     if not kept:
         return base, True
-    return typing.Annotated[(base, *kept)], True  # type: ignore[valid-type]
+    return typing.Annotated[(base, *kept)], True
 
 
 def _metadata(items: Sequence[object]) -> list[object]:
@@ -480,7 +480,7 @@ def _full_annotation(field: FieldInfo) -> object:
     """
     if not field.metadata:
         return field.annotation
-    return typing.Annotated[(field.annotation, *field.metadata)]  # type: ignore[valid-type]
+    return typing.Annotated[(field.annotation, *field.metadata)]
 
 
 def _wire_key(name: str, field: FieldInfo) -> str:
@@ -490,7 +490,8 @@ def _wire_key(name: str, field: FieldInfo) -> str:
 def _field_probe(model: type[BaseModel], name: str, key: str) -> Probe:
     """Return a probe that dumps *value* as *model*'s field *name* writes it."""
 
-    def probe(value: object) -> Any:
+    # A JSON value, whose shape only the caller knows (it indexes the result).
+    def probe(value: object) -> Any:  # noqa: ANN401
         values: dict[str, Any] = {name: value}
         instance = model.model_construct(None, **values)
         dumped = instance.model_dump(
@@ -704,13 +705,13 @@ def _render_shapes(
         lines.append(f"  {name}: {{")
         lines.append(f"    closed: {closed},")
         lines.append("    fields: [")
-        for field in shapes[name]:
-            lines.append(
-                f"      {{ key: {_ts(field.key)}, "
-                f"required: {_ts(field.required)}, "
-                f"nullable: {_ts(field.nullable)}, "
-                f"shape: {_ts_shape(field.shape, enums)} }},"
-            )
+        lines.extend(
+            f"      {{ key: {_ts(field.key)}, "
+            f"required: {_ts(field.required)}, "
+            f"nullable: {_ts(field.nullable)}, "
+            f"shape: {_ts_shape(field.shape, enums)} }},"
+            for field in shapes[name]
+        )
         lines.append("    ],")
         lines.append("  },")
     lines.append(

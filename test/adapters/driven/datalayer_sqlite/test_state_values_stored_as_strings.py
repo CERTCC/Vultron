@@ -58,7 +58,7 @@ def _stored(dl: SqliteDataLayer, type_: str, id_: str) -> dict[str, Any]:
 
 def test_a_participant_status_row_stores_rm_vf_and_d_as_bare_labels(
     dl: SqliteDataLayer,
-):
+) -> None:
     status = make(
         ParticipantStatus,
         id_="urn:uuid:ps-stored",
@@ -78,7 +78,7 @@ def test_a_participant_status_row_stores_rm_vf_and_d_as_bare_labels(
 
 def test_a_case_status_row_stores_em_and_pxa_as_bare_labels(
     dl: SqliteDataLayer,
-):
+) -> None:
     status = make(CaseStatus, id_="urn:uuid:cs-stored", context="urn:case:1")
     dl.save(status)
 

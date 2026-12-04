@@ -630,13 +630,13 @@ def check_case_invitations(
                 f" found {len(found)}."
             )
     owner_ids = {p.get("id") for p in owners}
-    for stub in stubs:
-        if stub.get("inReplyTo") not in owner_ids:
-            violations.append(
-                f"Stub Invite {stub.get('id')!r} names"
-                f" {stub.get('inReplyTo')!r} in inReplyTo, which is no"
-                " Case Owner's Invite in case-actor log."
-            )
+    violations.extend(
+        f"Stub Invite {stub.get('id')!r} names"
+        f" {stub.get('inReplyTo')!r} in inReplyTo, which is no"
+        " Case Owner's Invite in case-actor log."
+        for stub in stubs
+        if stub.get("inReplyTo") not in owner_ids
+    )
     return violations
 
 
@@ -1042,16 +1042,14 @@ def check_no_rejected_invite_entries(
     """
     violations: list[str] = []
     for actor, entries in replicas.items():
-        for e in entries:
-            if (
-                semantic_type(e) == "invite_actor_to_case"
-                and "disposition" in e
-            ):
-                violations.append(
-                    f"Actor {actor!r} logIndex={log_index(e)}: stale"
-                    f" 'disposition' field present on invite_actor_to_case entry"
-                    f" (CLP-04-007 / CLP-13-001 violation)"
-                )
+        violations.extend(
+            f"Actor {actor!r} logIndex={log_index(e)}: stale"
+            f" 'disposition' field present on invite_actor_to_case entry"
+            f" (CLP-04-007 / CLP-13-001 violation)"
+            for e in entries
+            if semantic_type(e) == "invite_actor_to_case"
+            and "disposition" in e
+        )
     return violations
 
 
@@ -1176,8 +1174,9 @@ def for_each_replica(
             for e in entries
         ):
             continue
-        for msg in check({actor: entries}):
-            violations.append(f"Actor {actor!r}: {msg}")
+        violations.extend(
+            f"Actor {actor!r}: {msg}" for msg in check({actor: entries})
+        )
     return violations
 
 

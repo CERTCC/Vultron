@@ -27,6 +27,7 @@ import logging
 from datetime import UTC, datetime, timedelta
 from typing import Any, cast
 
+import py_trees
 import pytest
 
 from test.support.act_clock import ACT_AT
@@ -38,6 +39,7 @@ from test.support.received import delivered_body
 from test.support.signing import resigned
 from vultron.core.behaviors import act_keys
 from vultron.core.behaviors.act_key_scope import with_act_keys
+from vultron.core.behaviors.bridge import BTExecutionResult
 from vultron.core.models.fault_classes import (
     VULTRON_FAILURE_LEDGER_ENTRY_REFUSED_CASE_DIVERGED,
 )
@@ -50,6 +52,7 @@ from vultron.core.states.participant_embargo_consent import (
     EmbargoConsentState,
 )
 from vultron.wire.as2.factories import create_processing_fault_activity
+from vultron.wire.as2.vocab.base.objects.activities.transitive import as_Add
 from vultron.wire.as2.vocab.objects.processing_fault import as_ProcessingFault
 
 from ._ledger_network import (
@@ -135,7 +138,8 @@ def _state(net: LedgerNetwork, peer: str) -> VultronReplicationState | None:
 def _age_last_reseed(net: LedgerNetwork, peer: str, seconds: float) -> None:
     """Move the peer's last re-seed *seconds* into the past."""
     state = _state(net, peer)
-    assert state is not None and state.last_reseeded_at is not None
+    assert state is not None
+    assert state.last_reseeded_at is not None
     state.last_reseeded_at -= timedelta(seconds=seconds)
     net.stores[MANAGER].save(state)
 
@@ -402,7 +406,8 @@ def test_a_repeat_fault_sent_by_the_acknowledgement_is_a_warning(
     assert not _reseed_records(caplog, logging.ERROR)
     (warning,) = _reseed_records(caplog, logging.WARNING)
     message = warning.getMessage()
-    assert "before" in message and "SYNC-16-008" in message
+    assert "before" in message
+    assert "SYNC-16-008" in message
     assert entry.id_ in message
 
 
@@ -456,7 +461,8 @@ def test_an_acknowledgement_short_of_the_reseed_is_no_error(
     )
     _report(net)
     state = _state(net, BYSTANDER)
-    assert state is not None and state.last_reseed_position is not None
+    assert state is not None
+    assert state.last_reseed_position is not None
     assert state.last_reseed_position.log_index == 1
     _acknowledge(
         net,
@@ -648,7 +654,9 @@ def test_a_fault_naming_an_announce_this_actor_did_not_send_is_refused() -> (
     assert _seeds(net) == []
 
 
-def _run_reseed(net: LedgerNetwork, node: Any) -> Any:
+def _run_reseed(
+    net: LedgerNetwork, node: py_trees.behaviour.Behaviour
+) -> BTExecutionResult:
     from vultron.adapters.driven.trigger_activity_adapter import (
         TriggerActivityAdapter,
     )
@@ -695,7 +703,8 @@ def test_the_report_node_keeps_the_error_for_a_fault_claiming_no_time(
         result = _run_reseed(net, seeded)
 
     assert result.status is Status.SUCCESS
-    assert node.repeated and not node.stale
+    assert node.repeated
+    assert not node.stale
     assert _reseed_records(caplog, logging.ERROR)
 
 
@@ -715,7 +724,8 @@ def test_the_reseed_node_sends_no_case_to_a_peer_not_active() -> None:
     result = _run_reseed(net, seeded)
 
     assert result.status is Status.SUCCESS
-    assert node.withheld and not node.reseeded
+    assert node.withheld
+    assert not node.reseeded
     assert _seeds(net, _STRANGER) == []
     assert _state(net, _STRANGER) is None
 
@@ -739,7 +749,8 @@ def test_a_reseed_that_refuses_a_withheld_peer_declares_the_refusal() -> None:
     result = _run_reseed(net, seeded)
 
     assert result.status is Status.FAILURE
-    assert node.withheld and not node.reseeded
+    assert node.withheld
+    assert not node.reseeded
     assert node.declared_refusal == (
         f"the sender is not an active participant of case '{net.case_id}';"
         " no case copy sent (CM-10-004)"
@@ -770,9 +781,9 @@ def test_the_reseed_node_fails_when_its_gate_is_undecidable() -> None:
     assert not node.reseeded
 
 
-def _stored_announce(net: LedgerNetwork, announce_id: str) -> Any:
+def _stored_announce(net: LedgerNetwork, announce_id: str) -> as_Add:
     activity = net.stores[MANAGER].read(announce_id)
-    assert activity is not None
+    assert isinstance(activity, as_Add)
     return activity
 
 

@@ -23,6 +23,7 @@ from vultron.core.models.attached_document import (
     AttachedImage,
     AttachedVideo,
 )
+from vultron.core.models.base import CoreObject
 from vultron.core.models.report import VulnerabilityReport
 from vultron.wire.as2.parser import parse_activity
 
@@ -185,7 +186,7 @@ def test_a_file_its_own_class_refuses_is_not_kept_untyped() -> None:
     ],
 )
 def test_a_report_keeps_a_file_attached_beside_its_documents(
-    type_, cls
+    type_: str, cls: type[CoreObject]
 ) -> None:
     report = _parsed_report(
         [

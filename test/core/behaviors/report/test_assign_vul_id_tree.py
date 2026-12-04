@@ -24,6 +24,7 @@ from vultron.core.behaviors.call_out import unwrap_call_out
 from vultron.core.behaviors.call_out.answer import CallOutAnswer
 from vultron.core.behaviors.call_out.backend import CallOutBackend
 from vultron.core.behaviors.call_out.nodes import AlwaysSucceed
+from vultron.core.behaviors.call_out.protocol import CallOutBackendFactory
 from vultron.core.behaviors.report.assign_vul_id_tree import (
     create_assign_vul_id_tree,
 )
@@ -40,8 +41,8 @@ from vultron.demo.fuzzer.report_management.assign_vul_id import (
 CASE_ID = "https://example.org/cases/test-001"
 
 
-def _marker_factory(label):
-    def factory(name):
+def _marker_factory(label: str) -> CallOutBackendFactory:
+    def factory(name: str) -> CallOutBackend:
         class _Marker(CallOutBackend):
             def answer(self) -> CallOutAnswer:
                 return CallOutAnswer.yes()
@@ -51,17 +52,17 @@ def _marker_factory(label):
     return factory
 
 
-def test_create_assign_vul_id_tree_returns_behaviour():
+def test_create_assign_vul_id_tree_returns_behaviour() -> None:
     tree = create_assign_vul_id_tree(case_id=CASE_ID)
     assert isinstance(tree, py_trees.behaviour.Behaviour)
 
 
-def test_create_assign_vul_id_tree_root_name():
+def test_create_assign_vul_id_tree_root_name() -> None:
     tree = create_assign_vul_id_tree(case_id=CASE_ID)
     assert tree.name == "AssignVulIDBT"
 
 
-def test_default_children_are_deterministic():
+def test_default_children_are_deterministic() -> None:
     """Default (no bundle) produces DETERMINISTIC AlwaysSucceed nodes (BT-23-002)."""
     tree = create_assign_vul_id_tree(case_id=CASE_ID)
     assert len(tree.children) == 2
@@ -69,7 +70,7 @@ def test_default_children_are_deterministic():
     assert isinstance(unwrap_call_out(tree.children[1]), AlwaysSucceed)
 
 
-def test_stochastic_bundle_children_are_fuzzer_nodes():
+def test_stochastic_bundle_children_are_fuzzer_nodes() -> None:
     """STOCHASTIC bundle produces the correct fuzzer-class nodes."""
     tree = create_assign_vul_id_tree(
         case_id=CASE_ID, call_out=ASSIGN_VUL_ID_STOCHASTIC
@@ -79,10 +80,10 @@ def test_stochastic_bundle_children_are_fuzzer_nodes():
     assert isinstance(unwrap_call_out(tree.children[1]), IdAssignable)
 
 
-def test_id_assignable_factory_used():
+def test_id_assignable_factory_used() -> None:
     sentinel = {"called": False}
 
-    def custom_factory(name):
+    def custom_factory(name: str) -> CallOutBackend:
         sentinel["called"] = True
 
         class _Marker(CallOutBackend):
@@ -92,17 +93,17 @@ def test_id_assignable_factory_used():
         return _Marker(name="CustomIdAssignable")
 
     bundle = AssignVulIdCallOutBundle(
-        id_assignable_factory=custom_factory,  # type: ignore[arg-type]
+        id_assignable_factory=custom_factory,
     )
     tree = create_assign_vul_id_tree(case_id=CASE_ID, call_out=bundle)
     assert sentinel["called"]
     assert "CustomIdAssignable" in py_trees.display.ascii_tree(tree)
 
 
-def test_in_scope_factory_used():
+def test_in_scope_factory_used() -> None:
     sentinel = {"called": False}
 
-    def custom_factory(name):
+    def custom_factory(name: str) -> CallOutBackend:
         sentinel["called"] = True
 
         class _Marker(CallOutBackend):
@@ -112,17 +113,17 @@ def test_in_scope_factory_used():
         return _Marker(name="CustomInScope")
 
     bundle = AssignVulIdCallOutBundle(
-        in_scope_factory=custom_factory,  # type: ignore[arg-type]
+        in_scope_factory=custom_factory,
     )
     tree = create_assign_vul_id_tree(case_id=CASE_ID, call_out=bundle)
     assert sentinel["called"]
     assert "CustomInScope" in py_trees.display.ascii_tree(tree)
 
 
-def test_both_factories_replaceable():
+def test_both_factories_replaceable() -> None:
     bundle = AssignVulIdCallOutBundle(
-        id_assignable_factory=_marker_factory("IA"),  # type: ignore[arg-type]
-        in_scope_factory=_marker_factory("IS"),  # type: ignore[arg-type]
+        id_assignable_factory=_marker_factory("IA"),
+        in_scope_factory=_marker_factory("IS"),
     )
     tree = create_assign_vul_id_tree(case_id=CASE_ID, call_out=bundle)
     tree_str = py_trees.display.ascii_tree(tree)
@@ -130,7 +131,7 @@ def test_both_factories_replaceable():
     assert "IS" in tree_str
 
 
-def test_deterministic_singleton_accepted():
+def test_deterministic_singleton_accepted() -> None:
     tree = create_assign_vul_id_tree(
         case_id=CASE_ID, call_out=ASSIGN_VUL_ID_DETERMINISTIC
     )

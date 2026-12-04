@@ -59,7 +59,9 @@ from .conftest import (
 _WITHDRAW = MessageSemantics.WITHDRAW_FROM_EMBARGO_ON_CASE.value
 
 
-def _withdraw(dl: SqliteDataLayer, actor_id: str, case_id: str):
+def _withdraw(
+    dl: SqliteDataLayer, actor_id: str, case_id: str
+) -> ActivityResult:
     return run_in_act(
         SvcWithdrawEmbargoUseCase(
             dl,
@@ -285,7 +287,9 @@ def test_an_actor_with_no_participant_record_cannot_withdraw(
     assert dl.outbox_list() == []
 
 
-def _reject_no_name(dl: SqliteDataLayer, actor_id: str, case_id: str):
+def _reject_no_name(
+    dl: SqliteDataLayer, actor_id: str, case_id: str
+) -> ActivityResult:
     return run_in_act(
         SvcRejectEmbargoUseCase(
             dl,

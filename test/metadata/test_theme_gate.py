@@ -1175,7 +1175,8 @@ class TestCreationPath:
         )
         commands = _commands(text, "manage_github_issue.sh")
         assert len(commands) == 2
-        assert "--title" in commands[0] and "--planned" in commands[0]
+        assert "--title" in commands[0]
+        assert "--planned" in commands[0]
         assert "--issue-number" in commands[1]
 
     @pytest.mark.parametrize(

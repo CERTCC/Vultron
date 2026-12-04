@@ -32,7 +32,7 @@ from vultron.core.behaviors.helpers.ports_base import (
 )
 from vultron.core.behaviors.node_logger import port_wiring_logger
 from vultron.core.ports.datalayer import DataLayer, StorableRecord
-from vultron.errors import INTERNAL_FAULTS, VultronError
+from vultron.errors import VultronRefusalError
 
 
 class ReadObject(DataLayerConditionWithPorts):
@@ -43,7 +43,9 @@ class ReadObject(DataLayerConditionWithPorts):
     Stores retrieved object in blackboard with key "object_{last_path_segment}".
     """
 
-    def __init__(self, table: str, object_id: str, name: str | None = None):
+    def __init__(
+        self, table: str, object_id: str, name: str | None = None
+    ) -> None:
         """
         Initialize ReadObject node.
 
@@ -119,7 +121,7 @@ class UpdateObject(DataLayerActionWithPorts):
         object_id: str,
         updates: dict[str, Any],
         name: str | None = None,
-    ):
+    ) -> None:
         """
         Initialize UpdateObject node.
 
@@ -224,9 +226,7 @@ class UpdateObject(DataLayerActionWithPorts):
             self.logger.info("%s", self.feedback_message)
             return Status.SUCCESS
 
-        except INTERNAL_FAULTS:
-            raise  # our own fault, never a refusal (BTND-09-004)
-        except VultronError as e:
+        except VultronRefusalError as e:
             self.feedback_message = f"Error updating {self.object_id}: {e}"
             self.logger.error("%s", self.feedback_message)  # noqa: TRY400  # ruff-baseline #3353
             return Status.FAILURE
@@ -245,7 +245,7 @@ class CreateObject(DataLayerAction):
         table: str,
         object_data: dict,
         name: str | None = None,
-    ):
+    ) -> None:
         """
         Initialize CreateObject node.
 
@@ -297,9 +297,7 @@ class CreateObject(DataLayerAction):
             self.logger.info("%s", self.feedback_message)
             return Status.SUCCESS
 
-        except INTERNAL_FAULTS:
-            raise  # our own fault, never a refusal (BTND-09-004)
-        except VultronError as e:
+        except VultronRefusalError as e:
             self.feedback_message = (
                 f"Error creating object in {self.table}: {e}"
             )

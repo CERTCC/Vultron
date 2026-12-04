@@ -43,7 +43,7 @@ def _stochastic_suggest_participants(
 
 
 PARTICIPANT_SUGGESTION_STOCHASTIC = ParticipantSuggestionCallOutBundle(
-    suggest_participants_factory=_stochastic_suggest_participants,  # type: ignore[arg-type]
+    suggest_participants_factory=_stochastic_suggest_participants,
 )
 """Stochastic bundle: suggestion uses the probabilistic fuzzer class."""
 

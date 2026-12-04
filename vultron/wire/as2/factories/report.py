@@ -23,6 +23,7 @@ Spec: ``specs/activity-factories.yaml`` AF-01-001, AF-02-001, AF-03-001.
 """
 
 from datetime import datetime
+from typing import Any
 
 from pydantic import ValidationError
 
@@ -59,7 +60,7 @@ def rm_create_report_activity(
     report: as_VulnerabilityReport,
     *,
     at: datetime,
-    **kwargs,
+    **kwargs: Any,
 ) -> as_Create:
     """Build a Create(VulnerabilityReport) — the reporter creates a report.
 
@@ -88,7 +89,7 @@ def rm_submit_report_activity(
     proposed_embargo: as_EmbargoEvent | None = None,
     *,
     at: datetime,
-    **kwargs,
+    **kwargs: Any,
 ) -> as_Offer:
     """Build an Offer(VulnerabilityReport) — the RS message when no case exists.
 
@@ -152,7 +153,7 @@ def rm_read_report_activity(
     offer: as_Offer,
     *,
     at: datetime,
-    **kwargs,
+    **kwargs: Any,
 ) -> as_Read:
     """Build a Read(Offer(VulnerabilityReport)) — the RK message when no case exists.
 
@@ -186,7 +187,7 @@ def rm_validate_report_activity(
     offer: as_Offer,
     *,
     at: datetime,
-    **kwargs,
+    **kwargs: Any,
 ) -> as_Accept:
     """Build an Accept(Offer) — the RV message when no case exists.
 
@@ -220,7 +221,7 @@ def rm_invalidate_report_activity(
     offer: as_Offer,
     *,
     at: datetime,
-    **kwargs,
+    **kwargs: Any,
 ) -> as_TentativeReject:
     """Build a TentativeReject(Offer) — the RI message when no case exists.
 
@@ -254,7 +255,7 @@ def rm_close_report_activity(
     offer: as_Offer,
     *,
     at: datetime,
-    **kwargs,
+    **kwargs: Any,
 ) -> as_Reject:
     """Build a Reject(Offer) — the RC message when no case exists.
 

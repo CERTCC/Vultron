@@ -32,6 +32,11 @@ from vultron.wire.as2.factories.sync import (
     reject_log_entry_activity,
 )
 from vultron.wire.as2.vocab.base.objects.activities.base import as_Activity
+from vultron.wire.as2.vocab.base.objects.activities.transitive import (
+    as_Add,
+    as_Read,
+    as_Reject,
+)
 from vultron.wire.as2.vocab.examples._base import (
     _CASE_ACTOR,
     _VENDOR,
@@ -111,7 +116,7 @@ def _example_ledger_entry() -> as_CaseLedgerEntry:
     return _ENTRY_0.to_ledger_entry()
 
 
-def add_case_ledger_entry():
+def add_case_ledger_entry() -> as_Add:
     """Build ``Add(CaseLedgerEntry)`` — fan-out replication to participants.
 
     Sent by the CASE_MANAGER to each participant after a log entry has been
@@ -125,7 +130,7 @@ def add_case_ledger_entry():
     )
 
 
-def reject_case_ledger_entry():
+def reject_case_ledger_entry() -> as_Reject:
     """Build ``Reject(CaseLedgerEntry)`` — hash-chain mismatch from a participant.
 
     Sent by a participant to the CaseActor when the incoming
@@ -154,7 +159,7 @@ def reject_case_ledger_entry():
     )
 
 
-def read_case_ledger():
+def read_case_ledger() -> as_Read:
     """Build ``Read(<case>/ledger)`` — a participant states its position.
 
     Sent by a participant to the case's CASE_MANAGER to state how far it

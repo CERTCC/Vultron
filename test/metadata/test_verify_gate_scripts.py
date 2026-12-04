@@ -33,7 +33,7 @@ MERGE = "verify-merge-gate.sh"
 CI = "verify-ci-gate.sh"
 
 
-@pytest.fixture()
+@pytest.fixture
 def repo(tmp_path: Path) -> Path:
     """A PR branch one commit ahead of a main that has since moved on."""
     work = tmp_path / "work"

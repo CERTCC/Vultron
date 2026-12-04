@@ -119,7 +119,9 @@ _RULE_SECTIONS = [
         for spec_id, heading, phrases in _RULE_SECTIONS
     ],
 )
-def test_each_rule_is_stated_in_its_section(heading, phrases):
+def test_each_rule_is_stated_in_its_section(
+    heading: str, phrases: list[str]
+) -> None:
     section = _section(_text(DOC), heading)
     missing = [p for p in phrases if p not in section]
     assert not missing, f"§ {heading!r} no longer says: {missing}"
@@ -135,7 +137,9 @@ _HOLD_BEHAVIOUR = {
 
 @pytest.mark.spec("PAD-21-008")
 @pytest.mark.parametrize("skill", sorted(_HOLD_BEHAVIOUR), ids=lambda s: s)
-def test_the_skills_that_draft_and_undraft_a_pr_honour_the_hold(skill):
+def test_the_skills_that_draft_and_undraft_a_pr_honour_the_hold(
+    skill: str,
+) -> None:
     raw = _text(REPO_ROOT / ".agents" / "skills" / skill / "SKILL.md")
     text = " ".join(raw.split())
     assert "**Queued, holds this PR:**" in text
@@ -144,7 +148,7 @@ def test_the_skills_that_draft_and_undraft_a_pr_honour_the_hold(skill):
 
 
 @pytest.mark.spec("PAD-21-008")
-def test_one_check_counts_held_items():
+def test_one_check_counts_held_items() -> None:
     section = _section(_text(DOC), "7. What holds a PR")
     assert "grep -cE '^[-*] \\*\\*Queued, holds this PR:\\*\\*'" in section
     assert "re-run `pr-ship`" in section
@@ -167,7 +171,7 @@ class TestQueueTest:
             "spec, note or ADR",
         ],
     )
-    def test_each_kind_is_named(self, section, kind):
+    def test_each_kind_is_named(self, section: str, kind: str) -> None:
         assert kind in section
 
     @pytest.mark.parametrize(
@@ -180,19 +184,21 @@ class TestQueueTest:
             "Uncertainty alone does not queue",
         ],
     )
-    def test_each_exclusion_is_named(self, section, exclusion):
+    def test_each_exclusion_is_named(
+        self, section: str, exclusion: str
+    ) -> None:
         assert exclusion in section
 
 
 @pytest.mark.spec("PAD-21-009")
-def test_a_rule_mandated_ask_is_a_queued_item_that_holds_its_pr():
+def test_a_rule_mandated_ask_is_a_queued_item_that_holds_its_pr() -> None:
     section = _section(_text(DOC), "7. What holds a PR")
     assert "ADR-0120" in section
     assert "holds its PR" in section
 
 
 @pytest.mark.spec("PAD-21-010")
-def test_the_standing_answer_quotes_and_links_the_maintainer():
+def test_the_standing_answer_quotes_and_links_the_maintainer() -> None:
     section = _section(_text(DOC), "8. Past answers carry their reasons")
     assert '"update ADRs in place where appropriate is approved"' in section
     assert (
@@ -212,12 +218,14 @@ def test_the_standing_answer_quotes_and_links_the_maintainer():
     ],
     ids=lambda p: p.name,
 )
-def test_the_documents_that_held_parts_of_the_rule_point_to_it(path):
+def test_the_documents_that_held_parts_of_the_rule_point_to_it(
+    path: Path,
+) -> None:
     assert DOC_NAME in _text(path)
 
 
 @pytest.mark.spec("PAD-21-013")
-def test_agents_md_skill_interaction_rules_points_to_it():
+def test_agents_md_skill_interaction_rules_points_to_it() -> None:
     section = _section(
         _text(REPO_ROOT / "AGENTS.md"), "Skill Interaction Rules"
     )
@@ -225,7 +233,7 @@ def test_agents_md_skill_interaction_rules_points_to_it():
 
 
 @pytest.mark.spec("PAD-21-005")
-def test_gate_2_follows_the_contradicted_rule_handling():
+def test_gate_2_follows_the_contradicted_rule_handling() -> None:
     doctrine = _text(SHARED / "completeness-doctrine.md")
     match = re.search(r"^### Gate 2.*?(?=^## )", doctrine, re.M | re.S)
     assert match, "no Gate 2 section"
@@ -235,7 +243,7 @@ def test_gate_2_follows_the_contradicted_rule_handling():
 
 
 @pytest.mark.spec("PAD-21-011")
-def test_both_pr_templates_carry_the_decisions_section():
+def test_both_pr_templates_carry_the_decisions_section() -> None:
     guide = _text(SHARED / "pr-body-guide.md")
     assert guide.count("\n## Decisions I made\n") == 2
     assert "**Queued:**" in guide

@@ -23,8 +23,8 @@ from vultron.adapters.driving.fastapi import sender_sequence_holds as holds
 
 @pytest.mark.spec("CS-13-002")
 def test_the_sweep_judges_every_hold_at_one_instant_read_inside_the_lock(
-    monkeypatch,
-):
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     seen: list[tuple[datetime, bool]] = []
 
     def _end(dl: object, now: datetime, wait: timedelta) -> int:

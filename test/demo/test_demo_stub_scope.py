@@ -34,7 +34,7 @@ def _reply(invitee_client: object) -> None:
 
 
 @pytest.mark.spec("CM-11-010")
-def test_full_case_reply_runs_for_a_real_client():
+def test_full_case_reply_runs_for_a_real_client() -> None:
     """A non-mock client reaches the real reply, so its wait for the Invite runs."""
     with patch.object(
         invite_links, "find_full_case_invite_for_actor", side_effect=_ReplyRan
@@ -43,7 +43,7 @@ def test_full_case_reply_runs_for_a_real_client():
     find.assert_called_once()
 
 
-def test_full_case_reply_is_skipped_for_a_mock_client():
+def test_full_case_reply_is_skipped_for_a_mock_client() -> None:
     """A mock client has no container to poll, so the stub skips the reply."""
     with patch.object(
         invite_links, "find_full_case_invite_for_actor", side_effect=_ReplyRan

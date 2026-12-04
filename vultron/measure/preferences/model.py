@@ -71,7 +71,7 @@ class ParticipantPathCounts(BaseModel):
     timed_out: int = Field(default=0, ge=0)
     timed_out_by_close: int = Field(default=0, ge=0)
 
-    @computed_field  # type: ignore[prop-decorator]
+    @computed_field
     @property
     def answered_ratio(self) -> Fraction | None:
         """The Invites answered out of those answered or timed out at their
@@ -188,7 +188,8 @@ class EmbargoDuration(BaseModel):
                 f"a duration {_named(reason)} names no vendor without a fix"
             )
         if not problems and has["last fix"] and has["start"]:
-            assert self.last_fix is not None and self.start is not None
+            assert self.last_fix is not None
+            assert self.start is not None
             after = self.last_fix > self.start
             if reason is None and not after:
                 problems.append(
@@ -203,7 +204,7 @@ class EmbargoDuration(BaseModel):
             raise ValueError("; ".join(problems))
         return self
 
-    @computed_field  # type: ignore[prop-decorator]
+    @computed_field
     @property
     def ratio(self) -> Fraction | None:
         """The embargo duration over the time until the last fix; ``None``

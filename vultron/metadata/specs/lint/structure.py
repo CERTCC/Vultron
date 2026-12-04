@@ -39,12 +39,12 @@ def _check_spec_id_prefix_consistency(registry: SpecRegistry) -> list[str]:
     for spec_file in registry.files:
         for group in spec_file.groups:
             expected_prefix = group.id + "-"
-            for spec in group.specs:
-                if not spec.id.startswith(expected_prefix):
-                    errors.append(
-                        f"Spec '{spec.id}' does not belong in group "
-                        f"'{group.id}' (expected prefix '{expected_prefix}')"
-                    )
+            errors.extend(
+                f"Spec '{spec.id}' does not belong in group "
+                f"'{group.id}' (expected prefix '{expected_prefix}')"
+                for spec in group.specs
+                if not spec.id.startswith(expected_prefix)
+            )
     return errors
 
 

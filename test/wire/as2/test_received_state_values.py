@@ -52,7 +52,9 @@ _IDS = [enum.__name__ for _, enum in _COERCERS]
 
 @pytest.mark.spec("BTND-09-004")
 @pytest.mark.parametrize(("coerce", "enum"), _COERCERS, ids=_IDS)
-def test_an_unknown_state_name_is_a_parse_error(coerce, enum) -> None:
+def test_an_unknown_state_name_is_a_parse_error(
+    coerce: Callable[[object], object], enum: type[Enum]
+) -> None:
     with pytest.raises(
         VultronParseValidationError, match=rf"Unknown {enum.__name__} value"
     ):
@@ -60,7 +62,10 @@ def test_an_unknown_state_name_is_a_parse_error(coerce, enum) -> None:
 
 
 @pytest.mark.parametrize(("coerce", "enum"), _COERCERS, ids=_IDS)
-def test_a_known_state_name_is_coerced(coerce, enum) -> None:
+def test_a_known_state_name_is_coerced(
+    coerce: Callable[[object], object], enum: type[Enum]
+) -> None:
+
     member = next(iter(enum))
     assert coerce(member.name) is member
 

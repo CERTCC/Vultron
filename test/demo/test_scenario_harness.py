@@ -22,7 +22,8 @@ raises.
 
 import json
 from collections.abc import Iterator
-from typing import cast
+from pathlib import Path
+from typing import Any, cast
 from unittest.mock import MagicMock
 from urllib.parse import unquote
 
@@ -49,7 +50,7 @@ from vultron.errors import DemoFailureError, DemoScenarioStepError
 
 
 @pytest.fixture(autouse=True)
-def _devlogs(tmp_path, monkeypatch):
+def devlogs(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Path]:
     """Point the dump at a temporary devlogs root and isolate failure state."""
     monkeypatch.setenv("DEVLOGS_DIR", str(tmp_path))
     reset_demo_failures()
@@ -57,7 +58,7 @@ def _devlogs(tmp_path, monkeypatch):
     reset_demo_failures()
 
 
-def _manifest(devlogs, demo_name="unit"):
+def _manifest(devlogs: Path, demo_name: str = "unit") -> dict[str, Any]:
     return json.loads(
         (devlogs / demo_name / DUMP_MANIFEST_FILENAME).read_text(
             encoding="utf-8"
@@ -66,34 +67,37 @@ def _manifest(devlogs, demo_name="unit"):
 
 
 class TestDumpAlwaysRuns:
-    def test_dump_runs_on_the_happy_path(self, _devlogs) -> None:
+    def test_dump_runs_on_the_happy_path(self, devlogs: Path) -> None:
         dump = MagicMock()
         with scenario_harness("unit") as harness:
             harness.dump_with(dump)
         dump.assert_called_once_with()
 
-    def test_dump_runs_when_the_body_raises(self, _devlogs) -> None:
+    def test_dump_runs_when_the_body_raises(self, devlogs: Path) -> None:
         dump = MagicMock()
-        with pytest.raises(RuntimeError, match="phase blew up"):
+        # PT012: the body runs in the context manager under test.
+        with pytest.raises(RuntimeError, match="phase blew up"):  # noqa: PT012
             with scenario_harness("unit") as harness:
                 harness.dump_with(dump)
                 raise RuntimeError("phase blew up")
         dump.assert_called_once_with()
 
     def test_manifest_written_when_no_dump_was_registered(
-        self, _devlogs
+        self, devlogs: Path
     ) -> None:
         with pytest.raises(RuntimeError):
             with scenario_harness("unit"):
                 raise RuntimeError("died before the case existed")
 
-        payload = _manifest(_devlogs)
+        payload = _manifest(devlogs)
         assert payload["demoName"] == "unit"
         assert payload["ledgerFileCount"] == 0
         assert payload["actors"] == []
         assert "before a case existed" in payload["reason"]
 
-    def test_no_crash_manifest_when_the_dump_succeeds(self, _devlogs) -> None:
+    def test_no_crash_manifest_when_the_dump_succeeds(
+        self, devlogs: Path
+    ) -> None:
         """A dump that ran is never retroactively reported as having crashed.
 
         The real dump writes its own manifest, so the harness's backstop must
@@ -104,27 +108,29 @@ class TestDumpAlwaysRuns:
         with scenario_harness("unit") as harness:
             harness.dump_with(MagicMock())
 
-        assert not (_devlogs / "unit" / DUMP_MANIFEST_FILENAME).exists()
+        assert not (devlogs / "unit" / DUMP_MANIFEST_FILENAME).exists()
 
     def test_manifest_written_when_the_dump_itself_crashes(
-        self, _devlogs
+        self, devlogs: Path
     ) -> None:
         """A dump that dies before recording anything still leaves an artifact."""
-        with pytest.raises(RuntimeError, match="original cause"):
+        # PT012: the body runs in the context manager under test.
+        with pytest.raises(RuntimeError, match="original cause"):  # noqa: PT012
             with scenario_harness("unit") as harness:
                 harness.dump_with(MagicMock(side_effect=OSError("no disk")))
                 raise RuntimeError("original cause")
 
-        payload = _manifest(_devlogs)
+        payload = _manifest(devlogs)
         assert payload["ledgerFileCount"] == 0
         assert payload["reason"]
 
 
 class TestExceptionPropagation:
     def test_body_exception_is_not_masked_by_a_dump_failure(
-        self, _devlogs
+        self, devlogs: Path
     ) -> None:
-        with pytest.raises(RuntimeError, match="original cause") as exc_info:
+        # PT012: the body runs in the context manager under test.
+        with pytest.raises(RuntimeError, match="original cause") as exc_info:  # noqa: PT012
             with scenario_harness("unit") as harness:
                 harness.dump_with(MagicMock(side_effect=OSError("no disk")))
                 raise RuntimeError("original cause")
@@ -132,10 +138,11 @@ class TestExceptionPropagation:
         assert not isinstance(exc_info.value, DemoFailureError)
 
     def test_body_exception_carries_accumulated_failures_as_notes(
-        self, _devlogs
+        self, devlogs: Path
     ) -> None:
         """Soft failures are still reported, without replacing the real cause."""
-        with pytest.raises(RuntimeError, match="original cause") as exc_info:
+        # PT012: the body runs in the context manager under test.
+        with pytest.raises(RuntimeError, match="original cause") as exc_info:  # noqa: PT012
             with scenario_harness("unit") as harness:
                 harness.dump_with(MagicMock())
                 with demo_check("a soft precondition"):
@@ -146,9 +153,10 @@ class TestExceptionPropagation:
         assert any("a soft precondition" in note for note in notes)
 
     def test_accumulated_failures_raise_when_the_body_succeeds(
-        self, _devlogs
+        self, devlogs: Path
     ) -> None:
-        with pytest.raises(DemoFailureError) as exc_info:
+        # PT012: the body runs in the context manager under test.
+        with pytest.raises(DemoFailureError) as exc_info:  # noqa: PT012
             with scenario_harness("unit") as harness:
                 harness.dump_with(MagicMock())
                 with demo_check("a soft precondition"):
@@ -159,7 +167,9 @@ class TestExceptionPropagation:
             for failure in exc_info.value.failures
         )
 
-    def test_dump_failure_alone_fails_the_scenario(self, _devlogs) -> None:
+    def test_dump_failure_alone_fails_the_scenario(
+        self, devlogs: Path
+    ) -> None:
         """A successful run whose dump failed must not report success."""
         with pytest.raises(DemoFailureError) as exc_info:
             with scenario_harness("unit") as harness:
@@ -182,7 +192,9 @@ class TestUnwritableDevlogsRoot:
     """
 
     @pytest.fixture
-    def unwritable(self, tmp_path, monkeypatch):
+    def unwritable(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> Path:
         """Point DEVLOGS_DIR under a regular file, so every mkdir raises."""
         blocker = tmp_path / "not-a-directory"
         blocker.write_text("", encoding="utf-8")
@@ -190,7 +202,7 @@ class TestUnwritableDevlogsRoot:
         return blocker
 
     def test_manifest_failure_does_not_mask_the_body_exception(
-        self, unwritable
+        self, unwritable: Path
     ) -> None:
         """The no-dump-registered path writes its manifest bare — guard it."""
         with pytest.raises(RuntimeError, match="original cause"):
@@ -198,15 +210,16 @@ class TestUnwritableDevlogsRoot:
                 raise RuntimeError("original cause")
 
     def test_manifest_failure_does_not_mask_a_registered_dump_failure(
-        self, unwritable
+        self, unwritable: Path
     ) -> None:
-        with pytest.raises(RuntimeError, match="original cause"):
+        # PT012: the body runs in the context manager under test.
+        with pytest.raises(RuntimeError, match="original cause"):  # noqa: PT012
             with scenario_harness("unit") as harness:
                 harness.dump_with(MagicMock(side_effect=OSError("no disk")))
                 raise RuntimeError("original cause")
 
     def test_backstop_failure_does_not_replace_the_dump_error(
-        self, unwritable
+        self, unwritable: Path
     ) -> None:
         """The recorded failure is the dump's, not the backstop manifest's."""
         with pytest.raises(DemoFailureError) as exc_info:
@@ -217,7 +230,9 @@ class TestUnwritableDevlogsRoot:
             "no disk" in failure for failure in exc_info.value.failures
         ), exc_info.value.failures
 
-    def test_unwritable_root_is_reported_not_raised(self, unwritable) -> None:
+    def test_unwritable_root_is_reported_not_raised(
+        self, unwritable: Path
+    ) -> None:
         """A clean body with an unwritable root fails loudly, via the accumulator."""
         with pytest.raises(DemoFailureError) as exc_info:
             with scenario_harness("unit"):
@@ -228,7 +243,7 @@ class TestUnwritableDevlogsRoot:
 
 class TestFailureAccumulatorReset:
     def test_harness_clears_failures_from_a_previous_run(
-        self, _devlogs
+        self, devlogs: Path
     ) -> None:
         with demo_check("stale failure from an earlier run"):
             raise AssertionError("stale")
@@ -262,7 +277,9 @@ class _CaseActorStore(DataLayerClient):
 
 
 def _rv_store(
-    *, reports: list[object] | None = None, vendor_roles=("vendor",)
+    *,
+    reports: list[object] | None = None,
+    vendor_roles: tuple[str] | tuple[str, str] = ("vendor",),
 ) -> _CaseActorStore:
     """The ``rv`` case: the Reporter and the Vendor, each seated."""
     return _CaseActorStore(
@@ -294,12 +311,14 @@ class TestStepMarks:
     """
 
     @pytest.fixture(autouse=True)
-    def _registered(self):
+    def _registered(self) -> None:
         # The harness reads the declared path from the registry.
         discover_scenarios()
 
     @pytest.fixture
-    def tails(self, monkeypatch):
+    def tails(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> list[tuple[object, str]]:
         """The canonical ledger's length on each read, in order."""
         reads: Iterator[int] = iter([7, 9])
         calls: list[tuple[object, str]] = []
@@ -312,7 +331,7 @@ class TestStepMarks:
         return calls
 
     @staticmethod
-    def _marks(devlogs, demo_name="rv"):
+    def _marks(devlogs: Path, demo_name: str = "rv") -> list[dict[str, Any]]:
         return json.loads(
             (devlogs / demo_name / STEP_MARKS_FILENAME).read_text(
                 encoding="utf-8"
@@ -320,7 +339,7 @@ class TestStepMarks:
         )["steps"]
 
     def test_each_step_marks_the_ledger_tail_there(
-        self, _devlogs, tails
+        self, devlogs: Path, tails: list[tuple[object, str]]
     ) -> None:
         client = _rv_store()
         with scenario_harness("rv") as harness:
@@ -334,7 +353,7 @@ class TestStepMarks:
             StepMark("vendor-after-answer", "report-fix-ready", 7),
         ]
         assert tails == [(client, "urn:case")]
-        assert self._marks(_devlogs) == [
+        assert self._marks(devlogs) == [
             {
                 "branchPoint": "reporter-whom-to-tell",
                 "choice": "vendor",
@@ -348,15 +367,16 @@ class TestStepMarks:
         ]
 
     def test_the_marks_are_written_when_the_body_raises(
-        self, _devlogs
+        self, devlogs: Path
     ) -> None:
-        with pytest.raises(RuntimeError, match="later phase"):
+        # PT012: the body runs in the context manager under test.
+        with pytest.raises(RuntimeError, match="later phase"):  # noqa: PT012
             with scenario_harness("rv") as harness:
                 harness.reach_step(
                     "reporter-whom-to-tell", "vendor", by=REPORTER
                 )
                 raise RuntimeError("later phase")
-        assert [step["branchPoint"] for step in self._marks(_devlogs)] == [
+        assert [step["branchPoint"] for step in self._marks(devlogs)] == [
             "reporter-whom-to-tell"
         ]
 
@@ -368,16 +388,17 @@ class TestStepMarks:
         ],
     )
     def test_a_step_that_is_not_the_next_declared_one_is_refused(
-        self, _devlogs, step
+        self, devlogs: Path, step: tuple[str, str]
     ) -> None:
         with pytest.raises(DemoScenarioStepError, match="declared path"):
             with scenario_harness("rv") as harness:
                 harness.reach_step(*step, by=REPORTER)
 
     def test_a_step_past_the_end_of_the_path_is_refused(
-        self, _devlogs, tails
+        self, devlogs: Path, tails: list[tuple[object, str]]
     ) -> None:
-        with pytest.raises(DemoScenarioStepError, match="already reached"):
+        # PT012: the body runs in the context manager under test.
+        with pytest.raises(DemoScenarioStepError, match="already reached"):  # noqa: PT012
             with scenario_harness("rv") as harness:
                 harness.reach_step(
                     "reporter-whom-to-tell", "vendor", by=REPORTER
@@ -390,8 +411,9 @@ class TestStepMarks:
                     "vendor-after-answer", "report-fix-ready", by=VENDOR
                 )
 
-    def test_a_later_step_needs_a_followed_ledger(self, _devlogs) -> None:
-        with pytest.raises(DemoScenarioStepError, match="follow_ledger"):
+    def test_a_later_step_needs_a_followed_ledger(self, devlogs: Path) -> None:
+        # PT012: the body runs in the context manager under test.
+        with pytest.raises(DemoScenarioStepError, match="follow_ledger"):  # noqa: PT012
             with scenario_harness("rv") as harness:
                 harness.reach_step(
                     "reporter-whom-to-tell", "vendor", by=REPORTER
@@ -400,7 +422,7 @@ class TestStepMarks:
                     "vendor-after-answer", "report-fix-ready", by=VENDOR
                 )
 
-    def test_an_unregistered_scenario_has_no_path(self, _devlogs) -> None:
+    def test_an_unregistered_scenario_has_no_path(self, devlogs: Path) -> None:
         with pytest.raises(DemoScenarioStepError, match="no registered"):
             with scenario_harness("unit") as harness:
                 harness.reach_step(
@@ -417,12 +439,17 @@ class TestDecidingRole:
     """
 
     @pytest.fixture(autouse=True)
-    def _registered(self, monkeypatch):
+    def _registered(self, monkeypatch: pytest.MonkeyPatch) -> None:
         discover_scenarios()
         monkeypatch.setattr(harness_module, "case_ledger_length", lambda *_: 7)
 
     @staticmethod
-    def _run(client, *, root_by=REPORTER, step_by=VENDOR) -> None:
+    def _run(
+        client: _CaseActorStore,
+        *,
+        root_by: str = REPORTER,
+        step_by: str = VENDOR,
+    ) -> None:
         with scenario_harness("rv") as harness:
             harness.reach_step("reporter-whom-to-tell", "vendor", by=root_by)
             harness.follow_ledger(client, "urn:case")
@@ -431,14 +458,14 @@ class TestDecidingRole:
             )
 
     def test_a_participant_without_the_role_fails_the_step(
-        self, _devlogs
+        self, devlogs: Path
     ) -> None:
         with pytest.raises(
             DemoScenarioStepError, match="not the branch point's role 'vendor'"
         ):
             self._run(_rv_store(vendor_roles=("case_owner",)))
 
-    def test_another_participant_fails_the_step(self, _devlogs) -> None:
+    def test_another_participant_fails_the_step(self, devlogs: Path) -> None:
         # The Reporter is seated, but as the Reporter, not the Vendor.
         with pytest.raises(
             DemoScenarioStepError, match="holds \\['reporter'\\]"
@@ -446,33 +473,37 @@ class TestDecidingRole:
             self._run(_rv_store(), step_by=REPORTER)
 
     def test_an_actor_the_case_does_not_seat_fails_the_step(
-        self, _devlogs
+        self, devlogs: Path
     ) -> None:
         with pytest.raises(DemoScenarioStepError, match="not a participant"):
             self._run(_rv_store(), step_by=STRANGER)
 
     def test_an_owner_holding_the_role_beside_case_owner_passes(
-        self, _devlogs
+        self, devlogs: Path
     ) -> None:
         self._run(_rv_store(vendor_roles=("case_owner", "vendor")))
 
     def test_the_root_step_fails_when_its_actor_did_not_submit_the_report(
-        self, _devlogs
+        self, devlogs: Path
     ) -> None:
         with pytest.raises(
             DemoScenarioStepError, match="the actor that submits the report"
         ):
             self._run(_rv_store(), root_by=STRANGER)
 
-    def test_the_root_step_reads_a_report_named_by_id(self, _devlogs) -> None:
+    def test_the_root_step_reads_a_report_named_by_id(
+        self, devlogs: Path
+    ) -> None:
         self._run(_rv_store(reports=["urn:report"]))
 
-    def test_a_case_with_no_report_fails_the_root_step(self, _devlogs) -> None:
+    def test_a_case_with_no_report_fails_the_root_step(
+        self, devlogs: Path
+    ) -> None:
         with pytest.raises(DemoScenarioStepError, match="are by \\[\\]"):
             self._run(_rv_store(reports=[]))
 
     def test_only_the_reporter_decides_before_the_case(
-        self, _devlogs, monkeypatch
+        self, devlogs: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         monkeypatch.setattr(
             harness_module,
@@ -495,7 +526,7 @@ class TestDecidingRole:
         ],
     )
     def test_a_snake_case_key_is_not_read(
-        self, _devlogs, snake: str, match: str
+        self, devlogs: Path, snake: str, match: str
     ) -> None:
         """The store serves AS2 names only, so a snake_case key names no
         field and the step fails as for a missing one (#6046)."""
@@ -517,24 +548,24 @@ class TestDecidingRole:
             self._run(client)
 
     def test_an_inline_report_without_an_author_is_read_by_id(
-        self, _devlogs
+        self, devlogs: Path
     ) -> None:
         self._run(_rv_store(reports=[{"id": "urn:report"}]))
 
     @pytest.mark.parametrize("report", [42, {"attributedTo": 42}])
     def test_a_report_naming_no_author_fails_the_root_step(
-        self, _devlogs, report
+        self, devlogs: Path, report: dict[str, int] | int
     ) -> None:
         with pytest.raises(DemoScenarioStepError, match="are by \\[None\\]"):
             self._run(_rv_store(reports=[report]))
 
     def test_a_report_author_given_as_an_object_is_read(
-        self, _devlogs
+        self, devlogs: Path
     ) -> None:
         self._run(_rv_store(reports=[{"attributedTo": {"id": REPORTER}}]))
 
     def test_the_root_step_is_checked_when_no_ledger_is_followed(
-        self, _devlogs
+        self, devlogs: Path
     ) -> None:
         with pytest.raises(DemoScenarioStepError, match="without following"):
             with scenario_harness("rv") as harness:
@@ -543,10 +574,11 @@ class TestDecidingRole:
                 )
 
     def test_an_unchecked_root_keeps_the_failure_that_stopped_the_run(
-        self, _devlogs
+        self, devlogs: Path
     ) -> None:
         """A soft failure before the case is the cause; it is not lost."""
-        with pytest.raises(
+        # PT012: the body runs in the context manager under test.
+        with pytest.raises(  # noqa: PT012
             DemoScenarioStepError, match="without following"
         ) as exc_info:
             with scenario_harness("rv") as harness:
@@ -573,7 +605,11 @@ class TestDecidingRole:
         ],
     )
     def test_a_record_missing_the_field_fails_the_step(
-        self, _devlogs, key, value, match
+        self,
+        devlogs: Path,
+        key: str,
+        value: dict[str, list[dict]] | dict[str, str],
+        match: str,
     ) -> None:
         client = _rv_store()
         client.records[key] = value
@@ -581,7 +617,7 @@ class TestDecidingRole:
             self._run(client)
 
     def test_a_case_with_no_report_list_fails_the_root_step(
-        self, _devlogs
+        self, devlogs: Path
     ) -> None:
         client = _rv_store()
         client.records["urn:case"] = {"actorParticipantIndex": {}}
@@ -589,7 +625,7 @@ class TestDecidingRole:
             self._run(client)
 
     def test_a_store_that_returns_no_record_fails_the_step(
-        self, _devlogs
+        self, devlogs: Path
     ) -> None:
         client = _rv_store()
         client.records["urn:participant:vendor"] = []

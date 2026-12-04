@@ -44,7 +44,10 @@ from vultron.adapters.driven.trigger_activity_adapter import (
 )
 from vultron.adapters.outbox_sealed_body import read_sealed_body_dict
 from vultron.core.models.case_participant import CaseParticipant
-from vultron.core.models.use_case_result import HandlerDisposition
+from vultron.core.models.use_case_result import (
+    ActivityResult,
+    HandlerDisposition,
+)
 from vultron.core.participants.role_predicate import has_role
 from vultron.core.use_cases.triggers.case import (
     ReinstateParticipantTriggerRequest,
@@ -78,7 +81,9 @@ def _store(actor_id: str) -> SqliteDataLayer:
     return dl
 
 
-def _trigger(dl: SqliteDataLayer, verb: str, actor_id: str, **body: Any):
+def _trigger(
+    dl: SqliteDataLayer, verb: str, actor_id: str, **body: Any
+) -> ActivityResult:
     use_case, request, _, _ = _MOVES[verb]
     return run_in_act(
         use_case(

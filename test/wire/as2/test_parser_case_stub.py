@@ -93,7 +93,7 @@ def _enriched_stub() -> dict:
 
 
 @pytest.mark.spec("CM-11-038")
-def test_a_stub_is_recognised_by_its_type():
+def test_a_stub_is_recognised_by_its_type() -> None:
     assert (
         _inline_vocab_class({"type": "CasePreview", "summary": "A case"})
         is as_CasePreview
@@ -101,13 +101,13 @@ def test_a_stub_is_recognised_by_its_type():
 
 
 @pytest.mark.spec("CM-11-038")
-def test_an_enriched_stub_is_a_stub():
+def test_an_enriched_stub_is_a_stub() -> None:
     assert _inline_vocab_class(_enriched_stub()) is as_CasePreview
 
 
 @pytest.mark.spec("CM-11-038")
 @pytest.mark.spec("AKM-03-003")
-def test_an_id_and_type_case_is_a_case_reference_not_a_stub():
+def test_an_id_and_type_case_is_a_case_reference_not_a_stub() -> None:
     """Only ``id`` and ``type``: the typed reference an act names its case by
     (ADR-0165), never a stub, because the type says ``VulnerabilityCase``."""
     resolved = _inline_vocab_class(
@@ -131,14 +131,14 @@ _REFERENCE = {"type": "VulnerabilityCase", "id": _CASE_ID}
 
 @pytest.mark.spec("AKM-03-004")
 @pytest.mark.parametrize("type_", ["Join", "Ignore", "Leave", "Offer"])
-def test_an_act_naming_its_case_parses_the_reference(type_):
+def test_an_act_naming_its_case_parses_the_reference(type_: str) -> None:
     named = cast(Any, parse_activity(_body(type_, dict(_REFERENCE)))).object_
     assert is_case_reference(named)
     assert named.id_ == _CASE_ID
 
 
 @pytest.mark.spec("AKM-03-004")
-def test_an_answer_embedding_an_act_keeps_its_reference():
+def test_an_answer_embedding_an_act_keeps_its_reference() -> None:
     """An Accept embeds the Offer it answers, reference and all."""
     offer = {
         "type": "Offer",
@@ -155,7 +155,7 @@ def test_an_answer_embedding_an_act_keeps_its_reference():
 @pytest.mark.spec("AKM-03-004")
 @pytest.mark.spec("MV-04-003")
 @pytest.mark.parametrize("type_", ["Create", "Announce", "Update"])
-def test_a_case_reference_elsewhere_is_refused_at_parse(type_):
+def test_a_case_reference_elsewhere_is_refused_at_parse(type_: str) -> None:
     """Anywhere but an act that names its case, a case is carried whole, so
     a reference there is a malformed case, refused naming the activity."""
     with pytest.raises(
@@ -166,7 +166,7 @@ def test_a_case_reference_elsewhere_is_refused_at_parse(type_):
 
 @pytest.mark.spec("AKM-03-004")
 @pytest.mark.spec("MV-04-003")
-def test_a_case_reference_as_a_target_is_refused_at_parse():
+def test_a_case_reference_as_a_target_is_refused_at_parse() -> None:
     body = _body("Join", dict(_REFERENCE))
     body["target"] = dict(_REFERENCE)
     with pytest.raises(VultronParseValidationError, match="target"):
@@ -174,7 +174,7 @@ def test_a_case_reference_as_a_target_is_refused_at_parse():
 
 
 @pytest.mark.spec("AKM-03-004")
-def test_a_misplaced_case_reference_is_named_by_its_wire_key():
+def test_a_misplaced_case_reference_is_named_by_its_wire_key() -> None:
     """The refusal names the key the sender wrote, not the Python field."""
     body = _body("Join", dict(_REFERENCE))
     body["inReplyTo"] = dict(_REFERENCE)
@@ -185,7 +185,7 @@ def test_a_misplaced_case_reference_is_named_by_its_wire_key():
 
 
 @pytest.mark.spec("AKM-03-004")
-def test_a_case_reference_inside_an_inline_report_is_refused():
+def test_a_case_reference_inside_an_inline_report_is_refused() -> None:
     """The walk reaches into an inline core object, here a report."""
     body = json.loads((_EXAMPLES / "create_report.json").read_text())
     body.setdefault("published", "2026-01-01T00:00:00Z")
@@ -196,7 +196,7 @@ def test_a_case_reference_inside_an_inline_report_is_refused():
 
 
 @pytest.mark.spec("CM-11-038")
-def test_a_sparse_case_is_a_case_not_a_stub():
+def test_a_sparse_case_is_a_case_not_a_stub() -> None:
     """One key past ``id`` and ``type``: a case, because the type says so."""
     resolved = _inline_vocab_class(
         {
@@ -210,7 +210,7 @@ def test_a_sparse_case_is_a_case_not_a_stub():
 
 
 @pytest.mark.spec("CM-11-038")
-def test_a_sparse_case_validates_as_a_case():
+def test_a_sparse_case_validates_as_a_case() -> None:
     case = VulnerabilityCase.model_validate(
         with_times(
             VulnerabilityCase,
@@ -227,7 +227,7 @@ def test_a_sparse_case_validates_as_a_case():
 
 @pytest.mark.spec("CM-17-010")
 @pytest.mark.spec("CM-11-013")
-def test_the_preview_carries_exactly_its_id_type_and_summary():
+def test_the_preview_carries_exactly_its_id_type_and_summary() -> None:
     """The stub names no case of its own (ADR-0205).
 
     It carries no ``caseId``, and its ``id`` is minted like any object's,
@@ -263,7 +263,7 @@ def _previewed(preview: dict) -> dict:
     return {"type": "VulnerabilityCase", "id": _CASE_ID, "preview": preview}
 
 
-def test_an_invite_with_an_enriched_preview_parses():
+def test_an_invite_with_an_enriched_preview_parses() -> None:
     """The invitee receives the embargo terms it is asked to consent to."""
     activity = parse_activity(
         json.loads(json.dumps(_invite(_previewed(_enriched_stub()))))
@@ -279,7 +279,7 @@ def test_an_invite_with_an_enriched_preview_parses():
 
 
 @pytest.mark.spec("CM-11-038")
-def test_an_invite_whose_object_is_a_sparse_case_parses_it_as_a_case():
+def test_an_invite_whose_object_is_a_sparse_case_parses_it_as_a_case() -> None:
     activity = parse_activity(
         _invite(
             {
@@ -304,7 +304,9 @@ def _stub_with_untyped_status_without_published() -> dict:
 
 @pytest.mark.spec("MV-12-001")
 @pytest.mark.spec("CM-17-013")
-def test_an_untyped_stub_status_is_read_as_a_status_keeping_its_em_state():
+def test_an_untyped_stub_status_is_read_as_a_status_keeping_its_em_state() -> (
+    None
+):
     """An untyped status in a preview is read in the field's loose
     status form, never as a bare Link, so its EM state is kept (#5715).
 
@@ -321,7 +323,7 @@ def test_an_untyped_stub_status_is_read_as_a_status_keeping_its_em_state():
 
 
 @pytest.mark.spec("MV-12-001")
-def test_a_stub_built_here_reads_an_untyped_status_as_a_status():
+def test_a_stub_built_here_reads_an_untyped_status_as_a_status() -> None:
     """The same holds for a stub this process builds from a dict (#5715)."""
     stub = _stub_with_untyped_status_without_published()
     del stub["embargoRegister"]  # inbound-shaped: it carries no times

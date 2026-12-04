@@ -55,7 +55,7 @@ class _CheckReportPhaseRMStateBase(DataLayerConditionWithPorts):
         report_id: str,
         sender_actor_id: str | None = None,
         name: str | None = None,
-    ):
+    ) -> None:
         super().__init__(name=name or self.__class__.__name__)
         self.report_id = report_id
         self.sender_actor_id = sender_actor_id
@@ -289,7 +289,7 @@ class EnsureEmbargoExists(CaseIdInputPortMixin, DataLayerConditionWithPorts):
     Per BTND-03-009: typed port declarations replace register_key().
     """
 
-    def __init__(self, report_id: str, name: str | None = None):
+    def __init__(self, report_id: str, name: str | None = None) -> None:
         """Initialize EnsureEmbargoExists node.
 
         Args:
@@ -349,7 +349,7 @@ class EvaluateReportCredibility(DataLayerConditionWithPorts):
     This node implements the credibility check from the simulation BT.
     """
 
-    def __init__(self, report_id: str, name: str | None = None):
+    def __init__(self, report_id: str, name: str | None = None) -> None:
         """
         Initialize EvaluateReportCredibility node.
 
@@ -385,7 +385,7 @@ class EvaluateReportValidity(DataLayerConditionWithPorts):
     This node implements the validity check from the simulation BT.
     """
 
-    def __init__(self, report_id: str, name: str | None = None):
+    def __init__(self, report_id: str, name: str | None = None) -> None:
         """
         Initialize EvaluateReportValidity node.
 
@@ -426,7 +426,7 @@ class EvaluateCasePriority(DataLayerConditionWithPorts):
     See specs/prototype-shortcuts.yaml PROTO-05-001 for SSVC deferral policy.
     """
 
-    def __init__(self, case_id: str, name: str | None = None):
+    def __init__(self, case_id: str, name: str | None = None) -> None:
         """
         Initialize EvaluateCasePriority node.
 

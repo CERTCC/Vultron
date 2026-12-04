@@ -15,6 +15,7 @@
 import json
 import logging
 import sys
+from collections.abc import Callable
 from datetime import UTC, datetime
 from typing import Any
 
@@ -33,6 +34,7 @@ from vultron.core.models.report_claims import (
     ClaimedNote,
     ClaimedReference,
     ClaimedVulnerabilityId,
+    ClaimsReading,
     SchemaVerdict,
 )
 from vultron.core.models.vulnerability_item import NoteCategory
@@ -62,7 +64,7 @@ def _attachment(
     )
 
 
-def _read(*attachments: AttachedDocument):
+def _read(*attachments: AttachedDocument) -> list[ClaimsReading]:
     return read_report_attachments(
         list(attachments), activity_id=_ACTIVITY_ID, actor_id=_ACTOR_ID
     )
@@ -100,7 +102,9 @@ def test_a_csaf_21_document_is_recognized_by_its_schema_and_version() -> None:
         "document-not-object",
     ],
 )
-def test_a_document_that_does_not_say_csaf_21_is_not_recognized(edit) -> None:
+def test_a_document_that_does_not_say_csaf_21_is_not_recognized(
+    edit: Callable[..., Any],
+) -> None:
     data = minimal_csaf_document()
     edit(data)
 
@@ -424,7 +428,7 @@ def test_a_schema_invalid_document_is_read_field_by_field() -> None:
     ],
 )
 def test_each_unreadable_field_is_skipped_and_named(
-    edit, skipped_path
+    edit: Callable[..., Any], skipped_path: str
 ) -> None:
     data = vulnerability_report_document()
     edit(data)

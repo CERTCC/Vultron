@@ -57,7 +57,10 @@ from test.support.refusal_notice import (
 from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.core.models.case_participant import CaseParticipant
 from vultron.core.models.product_status import ProductStatus
-from vultron.core.models.use_case_result import HandlerDisposition
+from vultron.core.models.use_case_result import (
+    HandlerDisposition,
+    HandlerResult,
+)
 from vultron.core.use_cases.received.case import (
     AddProductStatusToParticipantReceivedUseCase,
 )
@@ -65,6 +68,7 @@ from vultron.enums.roles import CVDRole
 from vultron.wire.as2.factories import (
     add_product_status_to_participant_activity,
 )
+from vultron.wire.as2.vocab.base.objects.activities.transitive import as_Add
 
 _ADD = "add_product_status_to_participant"
 COORDINATOR_ID = "https://example.org/actors/coordinator-org"
@@ -100,7 +104,7 @@ def _add(
     status: ProductStatus,
     sender: str | None = None,
     record_id: str = VENDOR_RECORD,
-) -> Any:
+) -> as_Add:
     return add_product_status_to_participant_activity(
         status,
         record_id,
@@ -112,7 +116,7 @@ def _add(
     )
 
 
-def _deliver(dl: SqliteDataLayer, activity: Any) -> Any:
+def _deliver(dl: SqliteDataLayer, activity: as_Add) -> HandlerResult:
     event: Any = received_event(
         activity, receiving_actor_id=dl.actor_id, at=dl
     )
@@ -121,14 +125,18 @@ def _deliver(dl: SqliteDataLayer, activity: Any) -> Any:
     )
 
 
-def _record(dl: SqliteDataLayer, record_id: str = VENDOR_RECORD) -> Any:
+def _record(
+    dl: SqliteDataLayer, record_id: str = VENDOR_RECORD
+) -> CaseParticipant:
     record = dl.read(record_id)
     assert isinstance(record, CaseParticipant)
     return record
 
 
 @pytest.mark.spec("CM-37-003", "CM-37-002", "CLP-07-013", "RSH-09-001")
-def test_an_admitted_status_is_committed_and_appended_to_the_vendor_record():
+def test_an_admitted_status_is_committed_and_appended_to_the_vendor_record() -> (
+    None
+):
     dl = _store()
     status = _status(VENDOR_ID, "known_affected")
 
@@ -144,7 +152,7 @@ def test_an_admitted_status_is_committed_and_appended_to_the_vendor_record():
 
 
 @pytest.mark.spec("CM-37-002", "CM-37-003")
-def test_a_vendor_and_a_coordinator_disagree_and_both_are_kept():
+def test_a_vendor_and_a_coordinator_disagree_and_both_are_kept() -> None:
     dl = _store()
     vendors = _status(
         VENDOR_ID,
@@ -170,7 +178,7 @@ def test_a_vendor_and_a_coordinator_disagree_and_both_are_kept():
 
 
 @pytest.mark.spec("CM-37-002")
-def test_an_authors_later_status_supersedes_only_its_own():
+def test_an_authors_later_status_supersedes_only_its_own() -> None:
     dl = _store()
     first = _status(VENDOR_ID, "under_investigation")
     other = _status(COORDINATOR_ID, "known_affected")
@@ -196,7 +204,7 @@ def test_an_authors_later_status_supersedes_only_its_own():
 
 
 @pytest.mark.spec("CM-37-003")
-def test_the_case_owner_states_the_statuses_of_an_inert_vendor():
+def test_the_case_owner_states_the_statuses_of_an_inert_vendor() -> None:
     dl = _store()
     vendor = _record(dl)
     vendor.joined = False
@@ -212,7 +220,7 @@ def test_the_case_owner_states_the_statuses_of_an_inert_vendor():
 
 
 @pytest.mark.spec("CM-37-003", "RSH-09-002", "RSH-09-011")
-def test_a_refusal_names_every_failed_check_and_changes_nothing():
+def test_a_refusal_names_every_failed_check_and_changes_nothing() -> None:
     dl = _store()
     status = _status(
         COORDINATOR_ID,
@@ -244,7 +252,7 @@ def test_a_refusal_names_every_failed_check_and_changes_nothing():
 
 
 @pytest.mark.spec("CM-37-006", "CM-37-003")
-def test_a_status_on_a_record_that_is_not_a_vendors_is_refused():
+def test_a_status_on_a_record_that_is_not_a_vendors_is_refused() -> None:
     dl = _store()
     status = _status(VENDOR_ID, "known_affected")
 
@@ -256,7 +264,7 @@ def test_a_status_on_a_record_that_is_not_a_vendors_is_refused():
 
 
 @pytest.mark.spec("CM-37-003")
-def test_an_inert_participant_may_not_state_an_active_vendors_status():
+def test_an_inert_participant_may_not_state_an_active_vendors_status() -> None:
     dl = _store()
     coordinator = _record(dl, f"{CASE_ID}/participants/coordinator-org")
     coordinator.joined = False
@@ -270,7 +278,7 @@ def test_an_inert_participant_may_not_state_an_active_vendors_status():
 
 
 @pytest.mark.spec("CM-37-003", "HP-01-006")
-def test_a_status_from_a_stranger_is_refused_unanswered():
+def test_a_status_from_a_stranger_is_refused_unanswered() -> None:
     dl = _store()
     status = _status(STRANGER_ID, "known_affected")
     activity = _add(status)
@@ -285,7 +293,7 @@ def test_a_status_from_a_stranger_is_refused_unanswered():
 
 
 @pytest.mark.spec("CM-37-003")
-def test_no_check_judges_whether_the_status_is_true():
+def test_no_check_judges_whether_the_status_is_true() -> None:
     dl = _store()
     # The vendor says the product is fixed; nothing it holds says so.
     status = _status(VENDOR_ID, "fixed")
@@ -296,7 +304,7 @@ def test_no_check_judges_whether_the_status_is_true():
 
 
 @pytest.mark.spec("CM-37-003")
-def test_an_add_carrying_no_status_in_full_is_refused():
+def test_an_add_carrying_no_status_in_full_is_refused() -> None:
     dl = _store()
     event: Any = received_event(
         _add(_status(VENDOR_ID, "known_affected")),
@@ -314,7 +322,9 @@ def test_an_add_carrying_no_status_in_full_is_refused():
 
 
 @pytest.mark.spec("CLP-07-015", "CM-37-002")
-def test_an_append_that_fails_rolls_the_act_back(monkeypatch):
+def test_an_append_that_fails_rolls_the_act_back(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """Past a guard that passed, a record that cannot take the status
     fails the act: neither the entry nor the status is kept."""
     monkeypatch.setattr(

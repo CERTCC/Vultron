@@ -167,11 +167,9 @@ def scenario_set_statement_problems(
 
 def _backticked(text: str) -> list[str]:
     """Return every backtick-delimited span in *text*."""
-    spans: list[str] = []
     parts = text.split("`")
     # Odd indices are the delimited spans: "a `b` c" splits to ['a ', 'b', ' c'].
-    for index in range(1, len(parts), 2):
-        spans.append(parts[index])
+    spans: list[str] = [parts[index] for index in range(1, len(parts), 2)]
     return spans
 
 

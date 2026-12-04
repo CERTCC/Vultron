@@ -1,4 +1,6 @@
 import logging
+from collections.abc import Callable
+from typing import Any
 
 import pytest
 
@@ -23,7 +25,9 @@ _STATUS_REFUSED = "https://vultron.example/faults/status-refused"
 
 
 @pytest.mark.spec("ASK-07-004")
-def test_fault_event_carries_failed_activity_id(make_payload):
+def test_fault_event_carries_failed_activity_id(
+    make_payload: Callable[..., Any],
+) -> None:
     """The received event carries the fault's ``inReplyTo`` as ``failed_activity_id``.
 
     The parse edge extracts it from the fault object at the wire boundary
@@ -46,7 +50,9 @@ def test_fault_event_carries_failed_activity_id(make_payload):
 
 
 @pytest.mark.spec("CLP-04-008")
-def test_fault_without_in_reply_to_is_logged_as_unnamed(make_payload, caplog):
+def test_fault_without_in_reply_to_is_logged_as_unnamed(
+    make_payload: Callable[..., Any], caplog: pytest.LogCaptureFixture
+) -> None:
     """A fault that names no failed activity is still logged and skipped.
 
     ``inReplyTo`` is optional on the wire, so ``failed_activity_id`` stays
@@ -81,7 +87,9 @@ def test_fault_without_in_reply_to_is_logged_as_unnamed(make_payload, caplog):
 
 
 @pytest.mark.spec("ASK-07-005")
-def test_fault_event_carries_failure_class(make_payload):
+def test_fault_event_carries_failure_class(
+    make_payload: Callable[..., Any],
+) -> None:
     """The parse edge carries the fault's class, which picks the response."""
     activity = create_processing_fault_activity(
         actor=_EMITTER,
@@ -100,7 +108,9 @@ def test_fault_event_carries_failure_class(make_payload):
 @pytest.mark.spec("SYNC-16-003")
 @pytest.mark.spec("HP-01-003")
 @pytest.mark.spec("BT-25-010")
-def test_case_diverged_fault_naming_no_announce_is_refused(make_payload):
+def test_case_diverged_fault_naming_no_announce_is_refused(
+    make_payload: Callable[..., Any],
+) -> None:
     """A divergence fault with no ``inReplyTo`` names no case to re-seed.
 
     The tree's miss guard refuses it as a door, before intake, so nothing is
@@ -129,7 +139,9 @@ def test_case_diverged_fault_naming_no_announce_is_refused(make_payload):
 
 
 @pytest.mark.spec("HP-01-003")
-def test_received_fault_is_skipped_until_ask_register_exists(make_payload):
+def test_received_fault_is_skipped_until_ask_register_exists(
+    make_payload: Callable[..., Any],
+) -> None:
     """Nothing correlates a NACK to its ask yet (#2883), so it is a no-op.
 
     The Create that carried it is still recorded by intake (CLP-10-017).
@@ -150,7 +162,8 @@ def test_received_fault_is_skipped_until_ask_register_exists(make_payload):
     result = run_in_act(CreateProcessingFaultReceivedUseCase(dl, event))
 
     assert result.disposition == HandlerDisposition.SKIPPED
-    assert result.reason is not None and "#2883" in result.reason
+    assert result.reason is not None
+    assert "#2883" in result.reason
     assert isinstance(
         dl.read(ReceivedActivityRecord.build_id(activity.id_)),
         ReceivedActivityRecord,
@@ -159,8 +172,8 @@ def test_received_fault_is_skipped_until_ask_register_exists(make_payload):
 
 @pytest.mark.spec("CLP-04-008")
 def test_received_fault_is_logged_naming_its_sender_and_fault(
-    make_payload, caplog
-):
+    make_payload: Callable[..., Any], caplog: pytest.LogCaptureFixture
+) -> None:
     """A fault reporting a failure to apply an entry is surfaced in the log.
 
     The WARNING names the sender, the failed activity id (the fault's
@@ -197,7 +210,9 @@ def test_received_fault_is_logged_naming_its_sender_and_fault(
 
 
 @pytest.mark.spec("ASK-07-005")
-def test_a_create_without_a_parsed_fault_is_refused_at_the_parse_edge():
+def test_a_create_without_a_parsed_fault_is_refused_at_the_parse_edge() -> (
+    None
+):
     """Never read as a fault of no class: the class picks the response."""
     from vultron.core.models.events import MessageSemantics
     from vultron.core.models.events.fault import (
@@ -236,8 +251,8 @@ _UNKNOWN_REPORT_OFFER = (
     "failure_class", [_STATUS_REFUSED, _CASE_DIVERGED, _HASH_MISMATCH]
 )
 def test_a_fault_about_a_report_not_held_is_answered_with_nothing(
-    make_payload, failure_class
-):
+    make_payload: Callable[..., Any], failure_class: str
+) -> None:
     """A receiver in RM Start sends no fault back for a fault (RMB-07-002).
 
     The receiver's store holds no report, case or ask, so the fault names an

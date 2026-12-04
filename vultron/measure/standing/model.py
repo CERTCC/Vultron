@@ -162,7 +162,7 @@ class ParticipantStanding(BaseModel):
             raise ValueError("; ".join(problems))
         return self
 
-    @computed_field  # type: ignore[prop-decorator]
+    @computed_field
     @property
     def case_state(self) -> CSName | None:
         """The compound case state its scored sequence reaches; ``None``
@@ -171,7 +171,7 @@ class ParticipantStanding(BaseModel):
             return None
         return replay_cs_history(self.score.prefix)
 
-    @computed_field  # type: ignore[prop-decorator]
+    @computed_field
     @property
     def desiderata(self) -> tuple[DesideratumStanding, ...]:
         """Each desideratum of its scope met, broken, open, unknown or
@@ -182,7 +182,7 @@ class ParticipantStanding(BaseModel):
             self.score, self.extended, self.case.unobservable
         )
 
-    @computed_field  # type: ignore[prop-decorator]
+    @computed_field
     @property
     def rm_moves(self) -> tuple[RMMove, ...]:
         """The report-management moves allowed from :attr:`rm`."""
@@ -192,7 +192,7 @@ class ParticipantStanding(BaseModel):
         vf, d, _ = cs_dimensions(state)
         return rm_moves(self.participant, self.rm, vf, d)
 
-    @computed_field  # type: ignore[prop-decorator]
+    @computed_field
     @property
     def cs_moves(self) -> tuple[CSMove, ...]:
         """The case-state events allowed from :attr:`case_state`; none
@@ -202,7 +202,7 @@ class ParticipantStanding(BaseModel):
             return ()
         return cs_moves(self.participant, state, self.rm)
 
-    @computed_field  # type: ignore[prop-decorator]
+    @computed_field
     @property
     def em_moves(self) -> tuple[EMMove, ...]:
         """The EM moves its roles allow it to make from the case's EM
@@ -270,7 +270,7 @@ class ScoredMove(BaseModel):
     changes: tuple[DesideratumChange, ...] | None = None
     unscored: NonEmptyString | None = None
 
-    @computed_field  # type: ignore[prop-decorator]
+    @computed_field
     @property
     def advice(self) -> bool:
         """Whether the move keeps every state, so it is advice with no
@@ -448,7 +448,7 @@ class StandingRecord(BaseModel):
             raise ValueError("; ".join(problems))
         return self
 
-    @computed_field  # type: ignore[prop-decorator]
+    @computed_field
     @property
     def action_advice(self) -> tuple[ActionAdvice, ...]:
         """Each participant's possible CVD actions, in participant order,

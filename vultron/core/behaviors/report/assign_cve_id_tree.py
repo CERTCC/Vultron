@@ -96,11 +96,11 @@ class _IsIDAssignmentAuthorityNode(BehaviourWithPortHooks):
     ``docs/developer/reference/bt-fuzzer/rm-id-assignment.md``).
     """
 
-    logger: logging.Logger  # type: ignore[assignment]
+    logger: logging.Logger
 
     def __init__(self, name: str | None = None) -> None:
         super().__init__(name=name or self.__class__.__name__)
-        self.logger = node_logger(self)  # type: ignore[assignment]
+        self.logger = node_logger(self)
 
     INPUT_PORTS: dict[str, PortInformation] = {
         _ACTOR_ROLES_KEY: PortInformation(data_type=list, required=False),
@@ -116,7 +116,7 @@ class _IsIDAssignmentAuthorityNode(BehaviourWithPortHooks):
     def update(self) -> Status:
         try:
             roles = self.get_input(_ACTOR_ROLES_KEY)
-        except KeyError, NoDataAvailable, NotImplementedError:
+        except NoDataAvailable, NotImplementedError:
             self.logger.debug(
                 "%s: %s not on blackboard — treating as non-CNA",
                 self.name,
@@ -159,11 +159,11 @@ class _IsOrWillBePubliclyDisclosedNode(BehaviourWithPortHooks):
     CVE ID assignment step runs in the same tick sequence.
     """
 
-    logger: logging.Logger  # type: ignore[assignment]
+    logger: logging.Logger
 
     def __init__(self, name: str | None = None) -> None:
         super().__init__(name=name or self.__class__.__name__)
-        self.logger = node_logger(self)  # type: ignore[assignment]
+        self.logger = node_logger(self)
 
     INPUT_PORTS: dict[str, PortInformation] = {
         _PUBLICATION_INTENT_SET_KEY: PortInformation(
@@ -181,7 +181,7 @@ class _IsOrWillBePubliclyDisclosedNode(BehaviourWithPortHooks):
     def update(self) -> Status:
         try:
             intent_set = self.get_input(_PUBLICATION_INTENT_SET_KEY)
-        except KeyError, NoDataAvailable, NotImplementedError:
+        except NoDataAvailable, NotImplementedError:
             self.logger.debug(
                 "%s: no publication intent on blackboard — FAILURE", self.name
             )

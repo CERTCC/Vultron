@@ -46,7 +46,7 @@ _BEHAVIORS_ROOT = _corpus.REPO_ROOT / "vultron" / "core" / "behaviors"
 
 @pytest.mark.spec("SE-02-001")
 @pytest.mark.spec("CLP-02-014")
-def test_every_committed_semantic_type_has_a_registry_pattern():
+def test_every_committed_semantic_type_has_a_registry_pattern() -> None:
     labels = {m.value: m for m in MessageSemantics}
     committed = committed_semantic_types()
     assert committed, "the inventory found nothing: the check is vacuous"
@@ -122,7 +122,7 @@ def _string_literals(path: Path, tree: ast.AST) -> list[str]:
 
 
 @pytest.mark.spec("SE-02-001")
-def test_no_behavior_spells_a_semantic_type_as_a_string():
+def test_no_behavior_spells_a_semantic_type_as_a_string() -> None:
     """A semantic type is named through ``MessageSemantics`` (#4724 AC-4)."""
     trees = list(_corpus.all_trees(_BEHAVIORS_ROOT))
     assert trees, "no behavior module was scanned: vacuous"
@@ -147,13 +147,13 @@ def test_no_behavior_spells_a_semantic_type_as_a_string():
         "ok = entry.semantic_type == 'close_case'\n",
     ],
 )
-def test_the_literal_scan_finds_each_spelling(source):
+def test_the_literal_scan_finds_each_spelling(source: str) -> None:
     """Guard against a vacuous pass: every way of spelling one is found."""
     tree = _corpus.parse_inline(source)
     assert len(_string_literals(_BEHAVIORS_ROOT / "x.py", tree)) == 1
 
 
-def test_the_literal_scan_skips_prose_and_symbol_names():
+def test_the_literal_scan_skips_prose_and_symbol_names() -> None:
     tree = _corpus.parse_inline(
         '"""Commits close_case."""\n'
         "def f():\n"

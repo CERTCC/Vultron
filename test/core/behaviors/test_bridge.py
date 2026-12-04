@@ -16,7 +16,9 @@
 """Unit tests for BT bridge layer."""
 
 import logging
-from typing import Any, cast
+from collections.abc import Callable
+from logging import LogRecord
+from typing import Any, Never, cast
 
 import py_trees
 import pytest
@@ -36,9 +38,10 @@ from vultron.core.behaviors.helpers import (
 )
 from vultron.core.behaviors.node_logger import PORT_WIRING_LOGGER_NAME
 from vultron.core.behaviors.store_scope import same_authority
+from vultron.core.ports.case_persistence import CasePersistence
 from vultron.errors import (
     VultronBTInternalError,
-    VultronError,
+    VultronRefusalError,
     VultronUnhostedActorError,
 )
 from vultron.wire.as2.vocab.base.objects.object_types import as_Note
@@ -49,7 +52,7 @@ logger = logging.getLogger(__name__)
 
 
 @pytest.fixture(autouse=True)
-def enable_blackboard_activity_stream():
+def enable_blackboard_activity_stream() -> None:
     """Enable the blackboard activity stream before every test.
 
     setup_tree() writes /is_leader (and other keys) to Blackboard.storage.
@@ -60,7 +63,7 @@ def enable_blackboard_activity_stream():
     py_trees.blackboard.Blackboard.enable_activity_stream()
 
 
-def test_btbridge_composes_setup_and_execution_mixins():
+def test_btbridge_composes_setup_and_execution_mixins() -> None:
     """``BTBridge`` is ``_BridgeSetup`` then ``_BridgeExecution`` (CS-18-002).
 
     The bridge's setup and tick loop live in two mixin modules.  Importing them
@@ -78,7 +81,7 @@ def test_btbridge_composes_setup_and_execution_mixins():
 class AlwaysSucceed(py_trees.behaviour.Behaviour):
     """Test node that always succeeds immediately."""
 
-    def __init__(self, name: str = "AlwaysSucceed"):
+    def __init__(self, name: str = "AlwaysSucceed") -> None:
         super().__init__(name=name)
 
     def update(self) -> Status:
@@ -90,7 +93,7 @@ class AlwaysSucceed(py_trees.behaviour.Behaviour):
 class AlwaysFail(py_trees.behaviour.Behaviour):
     """Test node that always fails immediately."""
 
-    def __init__(self, name: str = "AlwaysFail"):
+    def __init__(self, name: str = "AlwaysFail") -> None:
         super().__init__(name=name)
 
     def update(self) -> Status:
@@ -102,7 +105,7 @@ class AlwaysFail(py_trees.behaviour.Behaviour):
 class RunNTimes(py_trees.behaviour.Behaviour):
     """Test node that runs N times before succeeding."""
 
-    def __init__(self, n: int, name: str = "RunNTimes"):
+    def __init__(self, n: int, name: str = "RunNTimes") -> None:
         super().__init__(name=name)
         self.target_ticks = n
         self.tick_count = 0
@@ -129,10 +132,10 @@ class RunNTimes(py_trees.behaviour.Behaviour):
 class CheckBlackboard(py_trees.behaviour.Behaviour):
     """Test node that verifies blackboard data is accessible."""
 
-    def __init__(self, name: str = "CheckBlackboard"):
+    def __init__(self, name: str = "CheckBlackboard") -> None:
         super().__init__(name=name)
 
-    def setup(self, **kwargs) -> None:
+    def setup(self, **kwargs: object) -> None:
         self.blackboard = self.attach_blackboard_client(name=self.name)
         self.blackboard.register_key(
             key="datalayer", access=py_trees.common.Access.READ
@@ -162,7 +165,7 @@ class CheckBlackboard(py_trees.behaviour.Behaviour):
 class ExceptionNode(py_trees.behaviour.Behaviour):
     """Test node that raises an exception during execution."""
 
-    def __init__(self, name: str = "ExceptionNode"):
+    def __init__(self, name: str = "ExceptionNode") -> None:
         super().__init__(name=name)
 
     def update(self) -> Status:
@@ -180,7 +183,7 @@ class StageRMAnomalyThenFail(py_trees.behaviour.Behaviour):
     machinery uses.
     """
 
-    def __init__(self, name: str = "StageRMAnomalyThenFail"):
+    def __init__(self, name: str = "StageRMAnomalyThenFail") -> None:
         super().__init__(name=name)
 
     def update(self) -> Status:
@@ -200,7 +203,9 @@ class PublishOutputPort(py_trees.behaviour.Behaviour):
     execution.  This stands in for the nodes that publish *key*.
     """
 
-    def __init__(self, key: str, value: str, name: str = "PublishOutputPort"):
+    def __init__(
+        self, key: str, value: str, name: str = "PublishOutputPort"
+    ) -> None:
         super().__init__(name=name)
         self._key = key
         self._value = value
@@ -219,7 +224,7 @@ class WriteRMAnomaly(py_trees.behaviour.Behaviour):
     *while* the tree is still running.
     """
 
-    def __init__(self, name: str = "WriteRMAnomaly"):
+    def __init__(self, name: str = "WriteRMAnomaly") -> None:
         super().__init__(name=name)
 
     def update(self) -> Status:
@@ -237,7 +242,7 @@ class WriteGenesisCreateId(py_trees.behaviour.Behaviour):
     and publishes its id for the genesis commit (CLP-07-011).
     """
 
-    def __init__(self, name: str = "WriteGenesisCreateId"):
+    def __init__(self, name: str = "WriteGenesisCreateId") -> None:
         super().__init__(name=name)
 
     def update(self) -> Status:
@@ -259,7 +264,7 @@ class RecordManagedKeyDuringTick(py_trees.behaviour.Behaviour):
     non-port sentinel that no port machinery would hand back.
     """
 
-    def __init__(self, key: str, observed: dict[str, Any]):
+    def __init__(self, key: str, observed: dict[str, Any]) -> None:
         super().__init__(name=f"RecordDuringTick-{key}")
         self._key = key
         self._observed = observed
@@ -275,7 +280,7 @@ class RecordManagedKeyDuringTick(py_trees.behaviour.Behaviour):
 
 
 @pytest.fixture
-def datalayer():
+def datalayer() -> SqliteDataLayer:
     """Provide in-memory TinyDB data layer."""
     return SqliteDataLayer(
         "sqlite:///:memory:",
@@ -284,13 +289,13 @@ def datalayer():
 
 
 @pytest.fixture
-def bridge(datalayer):
+def bridge(datalayer: SqliteDataLayer) -> BTBridge:
     """Provide BTBridge instance with data layer."""
     return BTBridge(datalayer=datalayer)
 
 
 @pytest.fixture
-def test_actor_id():
+def test_actor_id() -> str:
     """Provide test actor ID."""
     return "https://test.example/actors/test-actor"
 
@@ -298,7 +303,7 @@ def test_actor_id():
 # Tests for setup_tree
 
 
-def test_setup_tree_basic(bridge, test_actor_id):
+def test_setup_tree_basic(bridge: BTBridge, test_actor_id: str) -> None:
     """Test basic tree setup with actor ID."""
     tree = AlwaysSucceed()
     bt = bridge.setup_tree(tree=tree, actor_id=test_actor_id)
@@ -307,7 +312,7 @@ def test_setup_tree_basic(bridge, test_actor_id):
     assert bt.root == tree
 
 
-def _read_blackboard():
+def _read_blackboard() -> py_trees.blackboard.Client:
     """Return a client that can read the blackboard's datalayer and actor_id."""
     blackboard = py_trees.blackboard.Client(name="test")
     blackboard.register_key(
@@ -318,8 +323,8 @@ def _read_blackboard():
 
 
 def test_setup_tree_blackboard_datalayer_is_the_executing_actors_store(
-    bridge, datalayer
-):
+    bridge: BTBridge, datalayer: SqliteDataLayer
+) -> None:
     """BT-05-005: the blackboard datalayer is the store of the blackboard actor_id.
 
     This used to assert ``blackboard.datalayer == datalayer`` — that the store
@@ -351,7 +356,9 @@ def test_setup_tree_blackboard_datalayer_is_the_executing_actors_store(
 
 
 @pytest.mark.spec("BT-05-005")
-def test_setup_tree_raises_for_a_foreign_authority(bridge, datalayer):
+def test_setup_tree_raises_for_a_foreign_authority(
+    bridge: BTBridge, datalayer: SqliteDataLayer
+) -> None:
     """A tree never runs as an actor this node does not host (ADR-0109).
 
     ``_find_case_actor_id`` resolves a case's authority from the participant
@@ -374,8 +381,8 @@ def test_setup_tree_raises_for_a_foreign_authority(bridge, datalayer):
 
 @pytest.mark.spec("BT-05-005")
 def test_execute_with_setup_reports_a_foreign_authority_as_internal(
-    bridge, datalayer
-):
+    bridge: BTBridge, datalayer: SqliteDataLayer
+) -> None:
     """The raise is classified as an internal error and nothing ticks."""
     foreign_actor_id = "https://example.org/actors/test-actor"
     ticked: list[str] = []
@@ -396,7 +403,9 @@ def test_execute_with_setup_reports_a_foreign_authority_as_internal(
 
 
 @pytest.mark.spec("BT-05-005")
-def test_setup_tree_passes_an_unscoped_store_through(test_actor_id):
+def test_setup_tree_passes_an_unscoped_store_through(
+    test_actor_id: str,
+) -> None:
     """A store that names no actor has nothing to reconcile (the exception)."""
 
     class _Unscoped:
@@ -409,8 +418,8 @@ def test_setup_tree_passes_an_unscoped_store_through(test_actor_id):
 
 
 def test_setup_tree_keeps_the_injected_store_when_it_already_matches(
-    datalayer,
-):
+    datalayer: SqliteDataLayer,
+) -> None:
     """No needless cloning: an already-correct store is passed through as-is.
 
     The complement of the test above.  Without it, ``_store_for_actor`` could
@@ -426,7 +435,9 @@ def test_setup_tree_keeps_the_injected_store_when_it_already_matches(
     assert blackboard.datalayer is datalayer
 
 
-def test_setup_tree_with_activity(bridge, test_actor_id):
+def test_setup_tree_with_activity(
+    bridge: BTBridge, test_actor_id: str
+) -> None:
     """Test blackboard populated with activity."""
     tree = AlwaysSucceed()
     test_activity = {"type": "Create", "object": {"type": "Note"}}
@@ -442,7 +453,9 @@ def test_setup_tree_with_activity(bridge, test_actor_id):
     assert blackboard.activity == test_activity
 
 
-def test_setup_tree_with_context_data(bridge, test_actor_id):
+def test_setup_tree_with_context_data(
+    bridge: BTBridge, test_actor_id: str
+) -> None:
     """Test blackboard populated with additional context data."""
     tree = AlwaysSucceed()
     context = {"report_id": "report-123", "case_id": "case-456"}
@@ -463,7 +476,7 @@ def test_setup_tree_with_context_data(bridge, test_actor_id):
 # Tests for execute_tree
 
 
-def test_execute_tree_success(bridge, test_actor_id):
+def test_execute_tree_success(bridge: BTBridge, test_actor_id: str) -> None:
     """Test successful tree execution returns SUCCESS."""
     tree = AlwaysSucceed()
     bt = bridge.setup_tree(tree=tree, actor_id=test_actor_id)
@@ -476,7 +489,7 @@ def test_execute_tree_success(bridge, test_actor_id):
     assert result.errors is None
 
 
-def test_execute_tree_failure(bridge, test_actor_id):
+def test_execute_tree_failure(bridge: BTBridge, test_actor_id: str) -> None:
     """Test failed tree execution returns FAILURE."""
     tree = AlwaysFail()
     bt = bridge.setup_tree(tree=tree, actor_id=test_actor_id)
@@ -488,7 +501,9 @@ def test_execute_tree_failure(bridge, test_actor_id):
     assert result.errors is None
 
 
-def test_execute_tree_running_then_success(bridge, test_actor_id):
+def test_execute_tree_running_then_success(
+    bridge: BTBridge, test_actor_id: str
+) -> None:
     """Test tree that runs multiple ticks before succeeding."""
     tree = RunNTimes(n=5)
     bt = bridge.setup_tree(tree=tree, actor_id=test_actor_id)
@@ -500,7 +515,9 @@ def test_execute_tree_running_then_success(bridge, test_actor_id):
     assert result.errors is None
 
 
-def test_execute_tree_max_iterations(bridge, test_actor_id):
+def test_execute_tree_max_iterations(
+    bridge: BTBridge, test_actor_id: str
+) -> None:
     """Test tree execution stops at max iterations."""
     tree = RunNTimes(n=200)  # Will never complete within default limit
     bt = bridge.setup_tree(tree=tree, actor_id=test_actor_id)
@@ -513,7 +530,9 @@ def test_execute_tree_max_iterations(bridge, test_actor_id):
     assert len(result.errors) == 1
 
 
-def test_execute_tree_with_exception(bridge, test_actor_id):
+def test_execute_tree_with_exception(
+    bridge: BTBridge, test_actor_id: str
+) -> None:
     """Test tree execution handles exceptions gracefully."""
     tree = ExceptionNode()
     bt = bridge.setup_tree(tree=tree, actor_id=test_actor_id)
@@ -530,7 +549,9 @@ def test_execute_tree_with_exception(bridge, test_actor_id):
     assert len(result.errors) == 1
 
 
-def test_execute_tree_verifies_blackboard_access(bridge, test_actor_id):
+def test_execute_tree_verifies_blackboard_access(
+    bridge: BTBridge, test_actor_id: str
+) -> None:
     """Test tree can access blackboard data during execution."""
     tree = CheckBlackboard()
     bt = bridge.setup_tree(tree=tree, actor_id=test_actor_id)
@@ -544,7 +565,9 @@ def test_execute_tree_verifies_blackboard_access(bridge, test_actor_id):
 # Tests for execute_with_setup (convenience method)
 
 
-def test_execute_with_setup_success(bridge, test_actor_id):
+def test_execute_with_setup_success(
+    bridge: BTBridge, test_actor_id: str
+) -> None:
     """Test convenience method for setup + execution."""
     tree = AlwaysSucceed()
 
@@ -554,7 +577,9 @@ def test_execute_with_setup_success(bridge, test_actor_id):
     assert result.errors is None
 
 
-def test_execute_with_setup_with_activity(bridge, test_actor_id):
+def test_execute_with_setup_with_activity(
+    bridge: BTBridge, test_actor_id: str
+) -> None:
     """Test convenience method with activity parameter."""
     tree = AlwaysSucceed()
     test_activity = {"type": "Accept"}
@@ -566,7 +591,9 @@ def test_execute_with_setup_with_activity(bridge, test_actor_id):
     assert result.status == Status.SUCCESS
 
 
-def test_execute_with_setup_with_context(bridge, test_actor_id):
+def test_execute_with_setup_with_context(
+    bridge: BTBridge, test_actor_id: str
+) -> None:
     """Test convenience method with additional context."""
     tree = CheckBlackboard()
 
@@ -577,7 +604,9 @@ def test_execute_with_setup_with_context(bridge, test_actor_id):
     assert result.status == Status.SUCCESS
 
 
-def test_execute_with_setup_custom_max_iterations(bridge, test_actor_id):
+def test_execute_with_setup_custom_max_iterations(
+    bridge: BTBridge, test_actor_id: str
+) -> None:
     """Test convenience method respects max_iterations parameter."""
     tree = RunNTimes(n=50)
 
@@ -590,8 +619,8 @@ def test_execute_with_setup_custom_max_iterations(bridge, test_actor_id):
 
 
 def test_execute_with_setup_releases_bridge_context_keys(
-    bridge, test_actor_id
-):
+    bridge: BTBridge, test_actor_id: str
+) -> None:
     """Bridge releases the datalayer key after execution."""
     tree = AlwaysSucceed()
 
@@ -604,8 +633,8 @@ def test_execute_with_setup_releases_bridge_context_keys(
 
 
 def test_execute_with_setup_restores_preexisting_context(
-    bridge, test_actor_id
-):
+    bridge: BTBridge, test_actor_id: str
+) -> None:
     """Pre-existing blackboard values survive bridge execution."""
     storage = py_trees.blackboard.Blackboard.storage
     sentinel_dl = object()
@@ -619,7 +648,9 @@ def test_execute_with_setup_restores_preexisting_context(
     assert storage["/datalayer"] is sentinel_dl
 
 
-def test_execute_with_setup_clears_a_stale_rm_anomaly(bridge, test_actor_id):
+def test_execute_with_setup_clears_a_stale_rm_anomaly(
+    bridge: BTBridge, test_actor_id: str
+) -> None:
     """A FAILURE short-circuit leaves no stale RM anomaly (#3101).
 
     ``rm_transition_anomaly`` is a within-execution hand-off written by the RM
@@ -681,8 +712,8 @@ _SCOPED_OUTPUT_PORT_KEYS = [
 
 @pytest.mark.parametrize("key", _SCOPED_OUTPUT_PORT_KEYS)
 def test_execute_with_setup_does_not_leak_a_published_output_port_key(
-    bridge, test_actor_id, key
-):
+    bridge: BTBridge, test_actor_id: str, key: str
+) -> None:
     """A key an output port published dies with its execution.
 
     A use case's ``context_data`` is scoped already; an output port is not
@@ -711,8 +742,8 @@ def test_execute_with_setup_does_not_leak_a_published_output_port_key(
 
 @pytest.mark.parametrize("key", _SCOPED_OUTPUT_PORT_KEYS)
 def test_execute_with_setup_restores_a_preexisting_output_port_key(
-    bridge, test_actor_id, key
-):
+    bridge: BTBridge, test_actor_id: str, key: str
+) -> None:
     """A caller-set key survives an execution that republishes it.
 
     The bridge restores the key to its pre-execution state, so scoping it
@@ -734,8 +765,8 @@ def test_execute_with_setup_restores_a_preexisting_output_port_key(
 
 
 def test_execute_with_setup_restores_a_preexisting_rm_anomaly(
-    bridge, test_actor_id
-):
+    bridge: BTBridge, test_actor_id: str
+) -> None:
     """A caller-set RM anomaly is restored, not unconditionally deleted.
 
     The bridge resets the key to its *pre-execution* state (ADR-0087), so a
@@ -759,7 +790,9 @@ def test_execute_with_setup_restores_a_preexisting_rm_anomaly(
 # Integration tests
 
 
-def test_bridge_isolates_actor_executions(bridge, datalayer):
+def test_bridge_isolates_actor_executions(
+    bridge: BTBridge, datalayer: SqliteDataLayer
+) -> None:
     """Test multiple actors have isolated BT executions."""
     actor1 = "https://test.example/actor1"
     actor2 = "https://test.example/actor2"
@@ -780,7 +813,9 @@ def test_bridge_isolates_actor_executions(bridge, datalayer):
     assert actor2 in result2.feedback_message
 
 
-def test_bridge_sequential_executions(bridge, test_actor_id):
+def test_bridge_sequential_executions(
+    bridge: BTBridge, test_actor_id: str
+) -> None:
     """Test multiple sequential BT executions work correctly."""
     results = []
 
@@ -797,7 +832,7 @@ def test_bridge_sequential_executions(bridge, test_actor_id):
 # get_failure_reason tests
 
 
-def test_get_failure_reason_returns_empty_for_success():
+def test_get_failure_reason_returns_empty_for_success() -> None:
     """get_failure_reason returns '' when tree succeeds."""
     tree = AlwaysSucceed()
     tree.setup()
@@ -805,7 +840,7 @@ def test_get_failure_reason_returns_empty_for_success():
     assert BTBridge.get_failure_reason(tree) == ""
 
 
-def test_get_failure_reason_returns_message_for_leaf_failure():
+def test_get_failure_reason_returns_message_for_leaf_failure() -> None:
     """get_failure_reason returns feedback_message from failing leaf."""
     tree = AlwaysFail()
     tree.setup()
@@ -813,7 +848,7 @@ def test_get_failure_reason_returns_message_for_leaf_failure():
     assert BTBridge.get_failure_reason(tree) == "Failure"
 
 
-def test_get_failure_reason_returns_class_name_when_no_message():
+def test_get_failure_reason_returns_class_name_when_no_message() -> None:
     """get_failure_reason returns class name when feedback_message is empty."""
 
     class SilentFail(py_trees.behaviour.Behaviour):
@@ -827,7 +862,7 @@ def test_get_failure_reason_returns_class_name_when_no_message():
     assert result == "SilentFail"
 
 
-def test_get_failure_reason_finds_first_failing_child():
+def test_get_failure_reason_finds_first_failing_child() -> None:
     """get_failure_reason depth-first finds the first failing child."""
     root = py_trees.composites.Sequence(name="Root", memory=False)
     root.add_children([AlwaysFail(name="FailA"), AlwaysSucceed(name="OkB")])
@@ -847,7 +882,7 @@ class _FailWith(py_trees.behaviour.Behaviour):
         return Status.FAILURE
 
 
-def test_get_failure_reason_names_last_selector_attempt():
+def test_get_failure_reason_names_last_selector_attempt() -> None:
     """A failed Selector reports its final attempt, not its first guard.
 
     Receive trees put a cheap "already done?" check first and the real work
@@ -866,7 +901,7 @@ def test_get_failure_reason_names_last_selector_attempt():
     assert BTBridge.get_failure_reason(root) == "invalid RM transition"
 
 
-def test_get_failure_reason_skips_selector_that_succeeded():
+def test_get_failure_reason_skips_selector_that_succeeded() -> None:
     """A Selector that recovered is not where a failed Sequence failed."""
     fallback = py_trees.composites.Selector(name="Fallback", memory=False)
     fallback.add_children(
@@ -879,7 +914,9 @@ def test_get_failure_reason_skips_selector_that_succeeded():
     assert BTBridge.get_failure_reason(root) == "commit failed"
 
 
-def test_leader_skip_is_flagged_on_result(bridge, test_actor_id):
+def test_leader_skip_is_flagged_on_result(
+    bridge: BTBridge, test_actor_id: str
+) -> None:
     """A leadership skip is a typed fact, not a message to pattern-match."""
     bridge.is_leader = lambda: False
     result = bridge.execute_with_setup(
@@ -889,7 +926,9 @@ def test_leader_skip_is_flagged_on_result(bridge, test_actor_id):
     assert result.leader_skipped is True
 
 
-def test_ordinary_failure_is_not_flagged_leader_skipped(bridge, test_actor_id):
+def test_ordinary_failure_is_not_flagged_leader_skipped(
+    bridge: BTBridge, test_actor_id: str
+) -> None:
     result = bridge.execute_with_setup(
         tree=AlwaysFail(), actor_id=test_actor_id
     )
@@ -902,8 +941,11 @@ def test_ordinary_failure_is_not_flagged_leader_skipped(bridge, test_actor_id):
 
 @pytest.mark.parametrize("tree_factory", [AlwaysSucceed, AlwaysFail])
 def test_final_bt_state_logged_at_debug(
-    bridge, test_actor_id, caplog, tree_factory
-):
+    bridge: BTBridge,
+    test_actor_id: str,
+    caplog: pytest.LogCaptureFixture,
+    tree_factory: type[AlwaysFail | AlwaysSucceed],
+) -> None:
     """Final BT state tree dump is DEBUG-only scaffolding (SL-04-007)."""
     import logging
 
@@ -922,7 +964,9 @@ def test_final_bt_state_logged_at_debug(
     )
 
 
-def test_no_tree_dump_before_ticking(bridge, test_actor_id, caplog):
+def test_no_tree_dump_before_ticking(
+    bridge: BTBridge, test_actor_id: str, caplog: pytest.LogCaptureFixture
+) -> None:
     """Setup writes no tree dump, even at DEBUG (#4600).
 
     Before the first tick every node is unrun, so the dump restated the tree's
@@ -938,7 +982,7 @@ def test_no_tree_dump_before_ticking(bridge, test_actor_id, caplog):
     assert not [r for r in caplog.records if "BT structure" in r.message]
 
 
-def _completion_records(caplog):
+def _completion_records(caplog: pytest.LogCaptureFixture) -> list[LogRecord]:
     import logging
 
     return [
@@ -950,8 +994,8 @@ def _completion_records(caplog):
 
 
 def test_failure_reason_folded_into_completion_line(
-    bridge, test_actor_id, caplog
-):
+    bridge: BTBridge, test_actor_id: str, caplog: pytest.LogCaptureFixture
+) -> None:
     """AC-18: the FAILURE completion line carries a reason, not a bare status.
 
     ``AlwaysFail`` sets ``feedback_message``, so that is the reason reported.
@@ -970,8 +1014,8 @@ def test_failure_reason_folded_into_completion_line(
 
 
 def test_failure_reason_recovered_when_root_has_no_feedback(
-    bridge, test_actor_id, caplog
-):
+    bridge: BTBridge, test_actor_id: str, caplog: pytest.LogCaptureFixture
+) -> None:
     """A silent root reports the failing leaf's identity, not an empty tail.
 
     Without the ``get_failure_reason()`` fallback this line read
@@ -996,7 +1040,9 @@ def test_failure_reason_recovered_when_root_has_no_feedback(
     assert "Failure" in message
 
 
-def test_only_one_completion_record_per_failure(bridge, test_actor_id, caplog):
+def test_only_one_completion_record_per_failure(
+    bridge: BTBridge, test_actor_id: str, caplog: pytest.LogCaptureFixture
+) -> None:
     """The reason is folded in, not added as a second INFO record.
 
     Many callers treat FAILURE as an expected idempotent skip and log their
@@ -1019,14 +1065,14 @@ def test_only_one_completion_record_per_failure(bridge, test_actor_id, caplog):
 class _StubWireRenderPort:
     """Minimal stub that satisfies the WireRenderPort Protocol."""
 
-    def render(self, obj):
+    def render(self, obj: object) -> dict[str, str]:
         return {"type": "stub"}
 
 
 class CheckWireRenderPort(py_trees.behaviour.Behaviour):
     """BT node that verifies wire_render_port is on the blackboard."""
 
-    def setup(self, **kwargs) -> None:
+    def setup(self, **kwargs: object) -> None:
         self.blackboard = self.attach_blackboard_client(name=self.name)
         self.blackboard.register_key(
             key="wire_render_port", access=py_trees.common.Access.READ
@@ -1046,8 +1092,8 @@ class CheckWireRenderPort(py_trees.behaviour.Behaviour):
 
 
 def test_bridge_wire_render_port_published_to_blackboard(
-    datalayer, test_actor_id
-):
+    datalayer: SqliteDataLayer, test_actor_id: str
+) -> None:
     """AC-4: wire_render_port is placed on the blackboard when provided."""
     stub = _StubWireRenderPort()
     bridge = BTBridge(datalayer=datalayer, wire_render_port=stub)
@@ -1059,8 +1105,8 @@ def test_bridge_wire_render_port_published_to_blackboard(
 
 
 def test_bridge_wire_render_port_not_on_blackboard_when_absent(
-    bridge, test_actor_id
-):
+    bridge: BTBridge, test_actor_id: str
+) -> None:
     """AC-4: wire_render_port key is absent from the blackboard when not provided."""
     storage = py_trees.blackboard.Blackboard.storage
     # Run without wire_render_port
@@ -1068,7 +1114,9 @@ def test_bridge_wire_render_port_not_on_blackboard_when_absent(
     assert "/wire_render_port" not in storage
 
 
-def test_bridge_wire_render_port_is_correct_object(datalayer, test_actor_id):
+def test_bridge_wire_render_port_is_correct_object(
+    datalayer: SqliteDataLayer, test_actor_id: str
+) -> None:
     """The blackboard receives the exact port object passed to BTBridge."""
     stub = _StubWireRenderPort()
     bridge = BTBridge(datalayer=datalayer, wire_render_port=stub)
@@ -1089,8 +1137,8 @@ def test_bridge_wire_render_port_is_correct_object(datalayer, test_actor_id):
 
 
 def test_bridge_places_the_case_projection_port_for_the_run_only(
-    datalayer, test_actor_id
-):
+    datalayer: SqliteDataLayer, test_actor_id: str
+) -> None:
     """The port is on the blackboard while the tree runs, and the run's end
     restores the key, so it does not reach the next run."""
     stub = object()
@@ -1130,10 +1178,10 @@ class _StoreHoldingPort:
     reference in ``self._dl``; ``for_store`` is how they opt into being rebound.
     """
 
-    def __init__(self, dl):
+    def __init__(self, dl: CasePersistence) -> None:
         self._dl = dl
 
-    def for_store(self, dl):
+    def for_store(self, dl: CasePersistence) -> _StoreHoldingPort:
         if dl is self._dl:
             return self
         return type(self)(dl)
@@ -1154,7 +1202,7 @@ class EmitThroughPort(py_trees.behaviour.Behaviour):
     actor ...; skipping delivery".
     """
 
-    def setup(self, **kwargs) -> None:
+    def setup(self, **kwargs: object) -> None:
         self.blackboard = self.attach_blackboard_client(name=self.name)
         for key in ("datalayer", "trigger_activity_factory"):
             self.blackboard.register_key(
@@ -1185,7 +1233,7 @@ class EmitThroughPort(py_trees.behaviour.Behaviour):
 _CO_HOSTED_CASE_ACTOR = "https://test.example/api/v2/actors/case-actor-abc"
 
 
-def _ports_blackboard():
+def _ports_blackboard() -> py_trees.blackboard.Client:
     """Return a client that can read the three driven ports."""
     blackboard = py_trees.blackboard.Client(name="test-ports")
     for key in ("trigger_activity_factory", "sync_port", "wire_render_port"):
@@ -1195,8 +1243,8 @@ def _ports_blackboard():
 
 @pytest.mark.spec("DL-07-009")
 def test_a_delegated_emit_writes_activity_and_outbox_to_one_store(
-    datalayer,
-):
+    datalayer: SqliteDataLayer,
+) -> None:
     """ISSUE-2548: the emit must not split across two actors' stores.
 
     A case owner's ``invite-actor-to-case`` trigger emits from the CaseActor's
@@ -1219,7 +1267,9 @@ def test_a_delegated_emit_writes_activity_and_outbox_to_one_store(
 
 
 @pytest.mark.spec("DL-07-009")
-def test_ports_are_rebound_to_the_executing_actors_store(datalayer):
+def test_ports_are_rebound_to_the_executing_actors_store(
+    datalayer: SqliteDataLayer,
+) -> None:
     """DL-07-009: every store-holding port follows the executing actor."""
     trigger: Any = _StoreHoldingPort(datalayer)
     sync: Any = _StoreHoldingPort(datalayer)
@@ -1242,7 +1292,9 @@ def test_ports_are_rebound_to_the_executing_actors_store(datalayer):
 
 
 @pytest.mark.spec("DL-07-009")
-def test_ports_are_left_alone_when_the_store_already_matches(datalayer):
+def test_ports_are_left_alone_when_the_store_already_matches(
+    datalayer: SqliteDataLayer,
+) -> None:
     """The non-delegated path — every other trigger — must allocate nothing."""
     trigger: Any = _StoreHoldingPort(datalayer)
     sync: Any = _StoreHoldingPort(datalayer)
@@ -1260,8 +1312,8 @@ def test_ports_are_left_alone_when_the_store_already_matches(datalayer):
 
 @pytest.mark.spec("DL-07-009")
 def test_a_port_without_a_store_is_published_unchanged(
-    datalayer, test_actor_id
-):
+    datalayer: SqliteDataLayer, test_actor_id: str
+) -> None:
     """A stateless port has nothing to reconcile and must not be swapped out.
 
     ``wire_render_port`` is one: it renders objects handed to it and never reads
@@ -1286,7 +1338,7 @@ class _DomainErrorNode(py_trees.behaviour.Behaviour):
     """Node that raises a domain error the way ~28 production nodes do."""
 
     def update(self) -> Status:
-        raise VultronError("canonical entry rejected")
+        raise VultronRefusalError("canonical entry rejected")
 
 
 class _InvalidStatusNode(py_trees.behaviour.Behaviour):
@@ -1340,9 +1392,9 @@ class TestFailureClassification:
     """
 
     def test_domain_raise_is_not_an_internal_error(
-        self, bridge, test_actor_id
+        self, bridge: BTBridge, test_actor_id: str
     ) -> None:
-        """A deliberate ``VultronError`` stays a protocol outcome."""
+        """A deliberate ``VultronRefusalError`` stays a protocol outcome."""
         bt = bridge.setup_tree(
             tree=_DomainErrorNode(name="DomainError"), actor_id=test_actor_id
         )
@@ -1352,7 +1404,9 @@ class TestFailureClassification:
         assert result.internal_error is False
         assert "canonical entry rejected" in result.feedback_message
 
-    def test_programming_error_is_flagged(self, bridge, test_actor_id) -> None:
+    def test_programming_error_is_flagged(
+        self, bridge: BTBridge, test_actor_id: str
+    ) -> None:
         """A ``TypeError`` is caught but marked as not-a-protocol-outcome."""
         bt = bridge.setup_tree(
             tree=_BrokenNode(name="Broken"), actor_id=test_actor_id
@@ -1364,7 +1418,7 @@ class TestFailureClassification:
         assert "TypeError" in result.feedback_message
 
     def test_exception_type_is_named_in_the_message(
-        self, bridge, test_actor_id
+        self, bridge: BTBridge, test_actor_id: str
     ) -> None:
         """The type name is in the message; an empty ``str(e)`` is common."""
         bt = bridge.setup_tree(
@@ -1376,7 +1430,7 @@ class TestFailureClassification:
         assert "AttributeError" in result.feedback_message
 
     def test_max_iterations_is_an_internal_error(
-        self, bridge, test_actor_id
+        self, bridge: BTBridge, test_actor_id: str
     ) -> None:
         """A tree that will not settle will not settle on a retry either."""
         bt = bridge.setup_tree(tree=RunNTimes(n=200), actor_id=test_actor_id)
@@ -1390,7 +1444,7 @@ class TestFailureClassification:
         assert "exceeded max iterations (5)" in result.feedback_message
 
     def test_invalid_status_is_an_internal_error(
-        self, bridge, test_actor_id
+        self, bridge: BTBridge, test_actor_id: str
     ) -> None:
         """A root in INVALID mid-execution is malformed, not a protocol no."""
         bt = bridge.setup_tree(
@@ -1405,7 +1459,7 @@ class TestFailureClassification:
         assert "entered INVALID state" in result.feedback_message
 
     def test_ordinary_failure_is_not_an_internal_error(
-        self, bridge, test_actor_id
+        self, bridge: BTBridge, test_actor_id: str
     ) -> None:
         """A node returning FAILURE is the ordinary protocol path."""
         bt = bridge.setup_tree(tree=AlwaysFail(), actor_id=test_actor_id)
@@ -1415,7 +1469,7 @@ class TestFailureClassification:
         assert result.internal_error is False
 
     def test_success_is_not_an_internal_error(
-        self, bridge, test_actor_id
+        self, bridge: BTBridge, test_actor_id: str
     ) -> None:
         bt = bridge.setup_tree(tree=AlwaysSucceed(), actor_id=test_actor_id)
         result = bridge.execute_tree(bt)
@@ -1432,7 +1486,7 @@ class TestClassificationRobustness:
     """The classification must survive the tree lifecycle around the ticks."""
 
     def test_setup_time_crash_is_caught_and_flagged(
-        self, bridge, test_actor_id
+        self, bridge: BTBridge, test_actor_id: str
     ) -> None:
         """A crash in ``setup()`` used to escape ``execute_tree`` entirely."""
         bt = bridge.setup_tree(
@@ -1445,7 +1499,7 @@ class TestClassificationRobustness:
         assert "TypeError" in result.feedback_message
 
     def test_shutdown_crash_does_not_mask_the_result(
-        self, bridge, test_actor_id
+        self, bridge: BTBridge, test_actor_id: str
     ) -> None:
         """A raise in the ``finally`` block must not replace the return value."""
         bt = bridge.setup_tree(
@@ -1458,7 +1512,7 @@ class TestClassificationRobustness:
         assert "the failure that actually matters" in result.feedback_message
 
     def test_domain_error_message_names_its_type(
-        self, bridge, test_actor_id
+        self, bridge: BTBridge, test_actor_id: str
     ) -> None:
         """Both branches name the type, so triage does not need the traceback."""
         bt = bridge.setup_tree(
@@ -1467,10 +1521,10 @@ class TestClassificationRobustness:
         result = bridge.execute_tree(bt)
 
         assert result.internal_error is False
-        assert "VultronError" in result.feedback_message
+        assert "VultronRefusalError" in result.feedback_message
 
     def test_setup_tree_crash_is_classified_not_raised(
-        self, bridge, test_actor_id
+        self, bridge: BTBridge, test_actor_id: str
     ) -> None:
         """``setup_tree`` was the one fallible call outside the net.
 
@@ -1480,10 +1534,10 @@ class TestClassificationRobustness:
         ``BTExecutionResult`` at all (CONCERN-3019).
         """
 
-        def _explode(*args: Any, **kwargs: Any) -> Any:
+        def _explode(*args: object, **kwargs: object) -> Never:
             raise TypeError("store wired wrong")
 
-        bridge.setup_tree = _explode  # type: ignore[method-assign]
+        bridge.setup_tree = _explode
         result = bridge.execute_with_setup(
             tree=AlwaysSucceed(), actor_id=test_actor_id
         )
@@ -1494,21 +1548,21 @@ class TestClassificationRobustness:
         assert "store wired wrong" in result.feedback_message
 
     def test_setup_tree_domain_error_is_not_an_internal_error(
-        self, bridge, test_actor_id
+        self, bridge: BTBridge, test_actor_id: str
     ) -> None:
         """A ``VultronError`` from setup keeps the protocol classification."""
 
-        def _reject(*args: Any, **kwargs: Any) -> Any:
-            raise VultronError("actor store is not readable")
+        def _reject(*args: object, **kwargs: object) -> Never:
+            raise VultronRefusalError("actor store is not readable")
 
-        bridge.setup_tree = _reject  # type: ignore[method-assign]
+        bridge.setup_tree = _reject
         result = bridge.execute_with_setup(
             tree=AlwaysSucceed(), actor_id=test_actor_id
         )
 
         assert result.status == Status.FAILURE
         assert result.internal_error is False
-        assert "VultronError" in result.feedback_message
+        assert "VultronRefusalError" in result.feedback_message
 
 
 # ---------------------------------------------------------------------------
@@ -1528,12 +1582,12 @@ class TestPhaseLabelling:
     """
 
     def test_a_setup_crash_is_labelled_setup(
-        self, bridge, test_actor_id
+        self, bridge: BTBridge, test_actor_id: str
     ) -> None:
-        def _explode(*args: Any, **kwargs: Any) -> Any:
+        def _explode(*args: object, **kwargs: object) -> Never:
             raise TypeError("store wired wrong")
 
-        bridge.setup_tree = _explode  # type: ignore[method-assign]
+        bridge.setup_tree = _explode
         result = bridge.execute_with_setup(
             tree=AlwaysSucceed(), actor_id=test_actor_id
         )
@@ -1544,14 +1598,14 @@ class TestPhaseLabelling:
         assert "BT execution failed" not in result.feedback_message
 
     def test_an_execution_crash_is_not_labelled_setup(
-        self, bridge, test_actor_id
+        self, bridge: BTBridge, test_actor_id: str
     ) -> None:
         """The mislabelling #3085 names, reproduced at its own boundary."""
 
-        def _explode(*args: Any, **kwargs: Any) -> Any:
+        def _explode(*args: object, **kwargs: object) -> Never:
             raise TypeError("tick machinery wired wrong")
 
-        bridge.execute_tree = _explode  # type: ignore[method-assign]
+        bridge.execute_tree = _explode
         result = bridge.execute_with_setup(
             tree=AlwaysSucceed(), actor_id=test_actor_id
         )
@@ -1563,34 +1617,38 @@ class TestPhaseLabelling:
         assert "tick machinery wired wrong" in result.feedback_message
 
     def test_an_execution_domain_error_keeps_its_classification(
-        self, bridge, test_actor_id
+        self, bridge: BTBridge, test_actor_id: str
     ) -> None:
-        """A ``VultronError`` escaping the ticks is still a protocol outcome."""
+        """A ``VultronRefusalError`` escaping the ticks is still a protocol
+        outcome."""
 
-        def _reject(*args: Any, **kwargs: Any) -> Any:
-            raise VultronError("peer message rejected")
+        def _reject(*args: object, **kwargs: object) -> Never:
+            raise VultronRefusalError("peer message rejected")
 
-        bridge.execute_tree = _reject  # type: ignore[method-assign]
+        bridge.execute_tree = _reject
         result = bridge.execute_with_setup(
             tree=AlwaysSucceed(), actor_id=test_actor_id
         )
 
         assert result.status == Status.FAILURE
         assert result.internal_error is False
-        assert "BT execution failed: VultronError" in result.feedback_message
+        assert (
+            "BT execution failed: VultronRefusalError"
+            in result.feedback_message
+        )
 
     def test_the_teardown_still_runs_when_execution_raises(
-        self, bridge, test_actor_id
+        self, bridge: BTBridge, test_actor_id: str
     ) -> None:
         """Splitting the ``try`` must not move either phase out of ``finally``."""
         storage = py_trees.blackboard.Blackboard.storage
         sentinel = object()
         storage["/datalayer"] = sentinel
 
-        def _explode(*args: Any, **kwargs: Any) -> Any:
+        def _explode(*args: object, **kwargs: object) -> Never:
             raise TypeError("tick machinery wired wrong")
 
-        bridge.execute_tree = _explode  # type: ignore[method-assign]
+        bridge.execute_tree = _explode
         result = bridge.execute_with_setup(
             tree=AlwaysSucceed(), actor_id=test_actor_id
         )
@@ -1609,12 +1667,15 @@ class TestExceptionResultConsistency:
     """
 
     def test_a_protocol_outcome_logs_at_warning_without_a_traceback(
-        self, bridge, test_actor_id, caplog
+        self,
+        bridge: BTBridge,
+        test_actor_id: str,
+        caplog: pytest.LogCaptureFixture,
     ) -> None:
-        def _reject(*args: Any, **kwargs: Any) -> Any:
-            raise VultronError("actor store is not readable")
+        def _reject(*args: object, **kwargs: object) -> Never:
+            raise VultronRefusalError("actor store is not readable")
 
-        bridge.setup_tree = _reject  # type: ignore[method-assign]
+        bridge.setup_tree = _reject
         with caplog.at_level(logging.DEBUG):
             bridge.execute_with_setup(
                 tree=AlwaysSucceed(), actor_id=test_actor_id
@@ -1627,12 +1688,15 @@ class TestExceptionResultConsistency:
         assert records[0].exc_info is None
 
     def test_an_internal_error_logs_at_error_with_a_traceback(
-        self, bridge, test_actor_id, caplog
+        self,
+        bridge: BTBridge,
+        test_actor_id: str,
+        caplog: pytest.LogCaptureFixture,
     ) -> None:
-        def _explode(*args: Any, **kwargs: Any) -> Any:
+        def _explode(*args: object, **kwargs: object) -> Never:
             raise TypeError("store wired wrong")
 
-        bridge.setup_tree = _explode  # type: ignore[method-assign]
+        bridge.setup_tree = _explode
         with caplog.at_level(logging.DEBUG):
             bridge.execute_with_setup(
                 tree=AlwaysSucceed(), actor_id=test_actor_id
@@ -1645,13 +1709,18 @@ class TestExceptionResultConsistency:
         assert records[0].exc_info is not None
 
     @pytest.mark.parametrize(
-        "patched,raised,expected_prefix,expected_flag",
+        ("patched", "raised", "expected_prefix", "expected_flag"),
         [
-            ("setup_tree", VultronError("boom"), "BT setup failed", False),
+            (
+                "setup_tree",
+                VultronRefusalError("boom"),
+                "BT setup failed",
+                False,
+            ),
             ("setup_tree", TypeError("boom"), "BT setup failed", True),
             (
                 "execute_tree",
-                VultronError("boom"),
+                VultronRefusalError("boom"),
                 "BT execution failed",
                 False,
             ),
@@ -1660,8 +1729,8 @@ class TestExceptionResultConsistency:
     )
     def test_every_handler_reports_one_consistent_message(
         self,
-        bridge,
-        test_actor_id,
+        bridge: BTBridge,
+        test_actor_id: str,
         patched: str,
         raised: Exception,
         expected_prefix: str,
@@ -1669,7 +1738,7 @@ class TestExceptionResultConsistency:
     ) -> None:
         """All four boundaries agree across phase, flag, and both channels."""
 
-        def _raise(*args: Any, **kwargs: Any) -> Any:
+        def _raise(*args: object, **kwargs: object) -> Never:
             raise raised
 
         local_bridge = BTBridge(datalayer=bridge.datalayer)
@@ -1689,14 +1758,18 @@ class TestExceptionResultConsistency:
         assert "boom" in result.feedback_message
 
     @pytest.mark.parametrize(
-        "node,expected_flag",
+        ("node", "expected_flag"),
         [
             (_DomainErrorNode(name="DomainErrorInTick"), False),
             (_BrokenNode(name="BrokenInTick"), True),
         ],
     )
     def test_the_tick_handlers_report_the_message_in_both_channels(
-        self, bridge, test_actor_id, node, expected_flag: bool
+        self,
+        bridge: BTBridge,
+        test_actor_id: str,
+        node: _BrokenNode | _DomainErrorNode,
+        expected_flag: bool,
     ) -> None:
         """The two handlers a real node reaches, exercised through a real tick.
 
@@ -1737,7 +1810,7 @@ class _NestedExecution(py_trees.behaviour.Behaviour):
         observed: dict[str, Any],
         inner_tree: py_trees.behaviour.Behaviour | None = None,
         name: str = "NestedExecution",
-    ):
+    ) -> None:
         super().__init__(name=name)
         self._bridge = bridge
         self._actor_id = actor_id
@@ -1768,7 +1841,7 @@ class _RecordResolvedActor(DataLayerAction):
     module-level definition possible.
     """
 
-    def __init__(self, seen: list[str | None], name: str):
+    def __init__(self, seen: list[str | None], name: str) -> None:
         super().__init__(name=name)
         self._seen = seen
 
@@ -1787,7 +1860,7 @@ class TestNestedExecutionKeyIsolation:
     """
 
     def test_an_inner_activity_does_not_clobber_the_outer_one(
-        self, bridge, test_actor_id
+        self, bridge: BTBridge, test_actor_id: str
     ) -> None:
         observed: dict[str, Any] = {}
         outer_activity = {"type": "Create", "id": "outer"}
@@ -1812,7 +1885,7 @@ class TestNestedExecutionKeyIsolation:
         assert observed["after"]["/activity"] is outer_activity
 
     def test_an_inner_context_key_does_not_clobber_the_outer_one(
-        self, bridge, test_actor_id
+        self, bridge: BTBridge, test_actor_id: str
     ) -> None:
         observed: dict[str, Any] = {}
 
@@ -1829,7 +1902,7 @@ class TestNestedExecutionKeyIsolation:
         assert observed["after"]["/case_id"] == "outer-case"
 
     def test_a_key_the_outer_execution_never_set_is_removed_again(
-        self, bridge, test_actor_id
+        self, bridge: BTBridge, test_actor_id: str
     ) -> None:
         """Absence is a state to restore, not a reason to skip the restore."""
         observed: dict[str, Any] = {}
@@ -1863,7 +1936,7 @@ class TestNestedExecutionKeyIsolation:
         ],
     )
     def test_every_fixed_managed_key_is_restored(
-        self, datalayer, test_actor_id, key: str
+        self, datalayer: SqliteDataLayer, test_actor_id: str, key: str
     ) -> None:
         """BT-17-007 says "every managed key", so cover the whole fixed list.
 
@@ -1934,7 +2007,7 @@ class TestNestedExecutionKeyIsolation:
         assert storage[f"/{key}"] is sentinel
 
     def test_the_outer_execution_leaves_no_context_key_behind(
-        self, bridge, test_actor_id
+        self, bridge: BTBridge, test_actor_id: str
     ) -> None:
         """The same rule at the outermost boundary: nothing leaks to the next run."""
         storage = py_trees.blackboard.Blackboard.storage
@@ -1951,7 +2024,7 @@ class TestNestedExecutionKeyIsolation:
         assert "/case_id" not in storage
 
     def test_an_inner_actor_id_does_not_clobber_the_outer_one(
-        self, bridge, test_actor_id
+        self, bridge: BTBridge, test_actor_id: str
     ) -> None:
         """A nested execution's actor must not outlive it on the blackboard.
 
@@ -1988,7 +2061,7 @@ class TestNestedExecutionKeyIsolation:
         assert observed["after"]["/actor_id"] == test_actor_id
 
     def test_a_later_sibling_reads_its_own_trees_actor(
-        self, bridge, test_actor_id
+        self, bridge: BTBridge, test_actor_id: str
     ) -> None:
         """The reachable consequence, at the layer that actually suffered it.
 
@@ -2042,7 +2115,7 @@ class TestNestedExecutionKeyIsolation:
     # restores anything.
 
     @pytest.mark.parametrize(
-        "inner_tree_factory, expected_inner_status",
+        ("inner_tree_factory", "expected_inner_status"),
         [
             (AlwaysFail, Status.FAILURE),
             (ExceptionNode, Status.FAILURE),
@@ -2051,10 +2124,10 @@ class TestNestedExecutionKeyIsolation:
     )
     def test_the_dynamic_keys_are_restored_on_a_failing_inner_tree(
         self,
-        bridge,
-        test_actor_id,
-        inner_tree_factory,
-        expected_inner_status,
+        bridge: BTBridge,
+        test_actor_id: str,
+        inner_tree_factory: type[AlwaysFail | ExceptionNode],
+        expected_inner_status: Status,
     ) -> None:
         """A nested call that fails still hands the outer values back."""
         observed: dict[str, Any] = {}
@@ -2087,7 +2160,10 @@ class TestNestedExecutionKeyIsolation:
         assert after["/actor_id"] == test_actor_id
 
     def test_the_dynamic_keys_are_restored_when_setup_raises(
-        self, bridge, test_actor_id, monkeypatch
+        self,
+        bridge: BTBridge,
+        test_actor_id: str,
+        monkeypatch: pytest.MonkeyPatch,
     ) -> None:
         """The setup-phase early return must still pass through the teardown.
 
@@ -2101,7 +2177,13 @@ class TestNestedExecutionKeyIsolation:
         real_setup_tree = BTBridge.setup_tree
         during: dict[str, Any] = {}
 
-        def _setup_then_explode(self, tree, actor_id, activity=None, **kw):
+        def _setup_then_explode(
+            self: BTBridge,
+            tree: py_trees.behaviour.Behaviour,
+            actor_id: str,
+            activity: object = None,
+            **kw: Any,
+        ) -> Never:
             # Called for its blackboard writes; the tree it returns is
             # deliberately discarded, since this setup never completes.
             real_setup_tree(self, tree, actor_id, activity, **kw)
@@ -2164,7 +2246,7 @@ class _RaiseWiring(py_trees.behaviour.Behaviour):
         raise VultronWiringError("sync_port must be injected")
 
 
-def test_wiring_error_is_flagged_internal():
+def test_wiring_error_is_flagged_internal() -> None:
     """A missing port is our fault, not the peer's (#2255)."""
     bridge = BTBridge(
         datalayer=SqliteDataLayer("sqlite:///:memory:", actor_id="a")
@@ -2183,8 +2265,8 @@ class _PortedNode(DataLayerActionWithPorts):
 
 
 def test_port_wiring_is_logged_on_the_port_wiring_logger(
-    bridge, test_actor_id, caplog
-):
+    bridge: BTBridge, test_actor_id: str, caplog: pytest.LogCaptureFixture
+) -> None:
     """py_trees' per-port registration lines leave the node's own logger.
 
     They restate a node class's declared ports on every tree build — over half
@@ -2246,8 +2328,10 @@ def _tree_registering_clients() -> py_trees.behaviour.Behaviour:
 )
 @pytest.mark.spec("BT-25-004")
 def test_execute_with_setup_leaves_no_blackboard_client_registered(
-    bridge, test_actor_id, outcome_tree
-):
+    bridge: BTBridge,
+    test_actor_id: str,
+    outcome_tree: Callable[..., Any] | type[AlwaysFail],
+) -> None:
     """The registry holds nothing of the run's once it returns (#6727).
 
     py_trees keeps every ``Client`` in process-global maps until something
@@ -2265,8 +2349,8 @@ def test_execute_with_setup_leaves_no_blackboard_client_registered(
 
 @pytest.mark.spec("BT-25-004")
 def test_a_failed_setup_leaves_no_blackboard_client_registered(
-    bridge, datalayer
-):
+    bridge: BTBridge, datalayer: SqliteDataLayer
+) -> None:
     """The bridge's own client is released when the store lookup refuses."""
     foreign_actor_id = "https://example.org/actors/test-actor"
     before = registry_snapshot()
@@ -2282,8 +2366,8 @@ def test_a_failed_setup_leaves_no_blackboard_client_registered(
 
 @pytest.mark.spec("BT-25-004")
 def test_releasing_the_run_keeps_the_storage_it_does_not_manage(
-    bridge, test_actor_id
-):
+    bridge: BTBridge, test_actor_id: str
+) -> None:
     """Release unregisters clients only; storage is BT-17-007's to restore."""
     storage = py_trees.blackboard.Blackboard.storage
     storage["/actor_id"] = "an outer run's actor"
@@ -2297,8 +2381,8 @@ def test_releasing_the_run_keeps_the_storage_it_does_not_manage(
 
 @pytest.mark.spec("BT-25-004")
 def test_a_nested_run_leaves_the_outer_runs_clients_registered(
-    bridge, test_actor_id
-):
+    bridge: BTBridge, test_actor_id: str
+) -> None:
     """An inner run releases only its own tree's clients."""
     outer_node = _RegistersAtBuild("Outer")
     seen: list[bool] = []
@@ -2330,8 +2414,8 @@ def test_a_nested_run_leaves_the_outer_runs_clients_registered(
 
 @pytest.mark.spec("BT-25-004")
 def test_a_leader_skip_releases_the_clients_the_tree_registered_at_build(
-    bridge, test_actor_id
-):
+    bridge: BTBridge, test_actor_id: str
+) -> None:
     """Nothing ticks, but a client registered at build ends with the tree."""
     bridge.is_leader = lambda: False
     tree = _tree_registering_clients()
@@ -2346,8 +2430,8 @@ def test_a_leader_skip_releases_the_clients_the_tree_registered_at_build(
 
 @pytest.mark.spec("BT-25-004")
 def test_a_tree_run_again_by_its_owner_registers_its_clients_afresh(
-    bridge, test_actor_id
-):
+    bridge: BTBridge, test_actor_id: str
+) -> None:
     """A held writer re-run through the bridge still reads its keys.
 
     Some nodes still hold a writer subtree and run it more than once
@@ -2372,7 +2456,7 @@ def test_a_tree_run_again_by_its_owner_registers_its_clients_afresh(
 
 
 @pytest.mark.spec("BTND-09-004")
-def test_raise_if_internal_raises_for_an_internal_error():
+def test_raise_if_internal_raises_for_an_internal_error() -> None:
     """A nested result's internal error is raised, naming the nested run."""
     result = BTExecutionResult(
         status=Status.FAILURE,
@@ -2389,6 +2473,8 @@ def test_raise_if_internal_raises_for_an_internal_error():
 @pytest.mark.parametrize(
     "status", [Status.SUCCESS, Status.FAILURE], ids=["success", "failure"]
 )
-def test_raise_if_internal_passes_a_result_with_no_internal_error(status):
+def test_raise_if_internal_passes_a_result_with_no_internal_error(
+    status: Status,
+) -> None:
     """A success, or a failure the tree reported, is returned to the caller."""
     BTExecutionResult(status=status).raise_if_internal("nested write")

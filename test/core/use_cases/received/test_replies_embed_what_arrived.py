@@ -70,7 +70,7 @@ def _relayed_invite_with_extras(net: LedgerNetwork) -> dict[str, Any]:
 
 @pytest.mark.spec("DL-06-004")
 @pytest.mark.spec("CLP-10-017")
-def test_the_participants_accept_embeds_the_invite_as_received():
+def test_the_participants_accept_embeds_the_invite_as_received() -> None:
     net = LedgerNetwork("https://example.org/cases/verbatim-accept")
     body = _relayed_invite_with_extras(net)
 
@@ -100,7 +100,7 @@ def test_the_participants_accept_embeds_the_invite_as_received():
 
 @pytest.mark.spec("DL-06-004")
 @pytest.mark.spec("DL-06-001")
-def test_the_accept_trigger_embeds_the_invite_as_received():
+def test_the_accept_trigger_embeds_the_invite_as_received() -> None:
     """End to end: the Invite is delivered, the participant runs its accept
     trigger, and the Accept its outbox delivers embeds the Invite verbatim."""
     net = LedgerNetwork("https://example.org/cases/verbatim-trigger")

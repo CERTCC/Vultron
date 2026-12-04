@@ -145,10 +145,12 @@ def discover_port_declarations(
     inputs: list[PortDecl] = []
     outputs: list[PortDecl] = []
     for node_cls in iter_port_node_classes(package):
-        for port in wanted & set(node_cls.input_ports()):  # type: ignore[attr-defined]
-            inputs.append((node_cls, port))
-        for port in wanted & set(node_cls.output_ports()):  # type: ignore[attr-defined]
-            outputs.append((node_cls, port))
+        inputs.extend(
+            (node_cls, port) for port in wanted & set(node_cls.input_ports())
+        )
+        outputs.extend(
+            (node_cls, port) for port in wanted & set(node_cls.output_ports())
+        )
     key = lambda decl: (decl[0].__name__, decl[1])  # noqa: E731
     return sorted(inputs, key=key), sorted(outputs, key=key)
 

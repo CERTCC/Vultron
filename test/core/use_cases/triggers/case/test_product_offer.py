@@ -19,8 +19,6 @@ Each queues one ``Offer`` to the case's CASE_MANAGER, with the case as its
 would decline (CM-36-002, CM-36-006, RSH-09).
 """
 
-from typing import Any
-
 import pytest
 
 from test.support.act_runner import run_in_act
@@ -64,12 +62,14 @@ def _branch(category: str, name: str) -> BranchesTItem:
     return BranchesTItem.model_validate({"category": category, "name": name})
 
 
-def _trigger(dl: SqliteDataLayer, use_case: type, request: Any) -> Any:
+def _trigger(dl: SqliteDataLayer, use_case: type, request: object) -> object:
     return run_in_act(use_case(dl, request, **ports(dl), clock=SystemClock()))
 
 
 @pytest.mark.spec("CM-36-005")
-def test_the_product_offer_trigger_queues_one_offer_to_the_case_manager():
+def test_the_product_offer_trigger_queues_one_offer_to_the_case_manager() -> (
+    None
+):
     dl = product_store(OFFERER_ID)
 
     _trigger(
@@ -94,7 +94,7 @@ def test_the_product_offer_trigger_queues_one_offer_to_the_case_manager():
 
 
 @pytest.mark.spec("CM-36-005")
-def test_the_product_update_trigger_queues_one_update_offer():
+def test_the_product_update_trigger_queues_one_update_offer() -> None:
     dl = product_store(OFFERER_ID)
     hold_product(dl, VENDOR_RECORD, product())
 
@@ -121,7 +121,9 @@ def test_the_product_update_trigger_queues_one_update_offer():
     )
 
 
-def test_the_product_offer_trigger_refuses_a_record_that_is_not_a_vendors():
+def test_the_product_offer_trigger_refuses_a_record_that_is_not_a_vendors() -> (
+    None
+):
     dl = product_store(OFFERER_ID)
 
     with pytest.raises(VultronValidationError, match="CM-36-002"):
@@ -138,7 +140,7 @@ def test_the_product_offer_trigger_refuses_a_record_that_is_not_a_vendors():
     assert answers(dl) == []
 
 
-def test_the_product_update_trigger_refuses_an_unheld_product():
+def test_the_product_update_trigger_refuses_an_unheld_product() -> None:
     dl = product_store(OFFERER_ID)
 
     with pytest.raises(VultronValidationError, match="CM-36-006"):
@@ -154,7 +156,7 @@ def test_the_product_update_trigger_refuses_an_unheld_product():
         )
 
 
-def test_the_product_offer_trigger_refuses_a_vendor_branch():
+def test_the_product_offer_trigger_refuses_a_vendor_branch() -> None:
     dl = product_store(OFFERER_ID)
 
     with pytest.raises(VultronValidationError, match="branch path"):
@@ -171,7 +173,7 @@ def test_the_product_offer_trigger_refuses_a_vendor_branch():
         )
 
 
-def test_the_update_trigger_restates_a_combinations_beginning():
+def test_the_update_trigger_restates_a_combinations_beginning() -> None:
     """Only the steps change, so the held beginning product is restated."""
     dl = product_store(OFFERER_ID)
     hold_product(dl, VENDOR_RECORD, product())
@@ -213,7 +215,7 @@ def test_the_update_trigger_restates_a_combinations_beginning():
 )
 def test_the_offer_trigger_refuses_a_combination_it_would_see_declined(
     record_id: str, match: str
-):
+) -> None:
     dl = product_store(OFFERER_ID)
     hold_product(dl, VENDOR_RECORD, product())
     if match == "beginning":
@@ -266,7 +268,7 @@ def _hold_combination(dl: SqliteDataLayer) -> None:
 )
 def test_the_update_trigger_refuses_a_revision_it_would_see_declined(
     next_product: str, match: str
-):
+) -> None:
     """The update is judged as the held product it would make (RSH-09)."""
     dl = product_store(OFFERER_ID)
     _hold_combination(dl)

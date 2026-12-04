@@ -30,12 +30,12 @@ Spec: ``specs/case-proposal.yaml`` CP-05-006, CP-05-008.
 """
 
 from collections.abc import Iterator
-from typing import Any
 
 from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.case_proposal_admission import (
     CaseProposalAdmissionRecord,
 )
+from vultron.core.models.protocols import PersistableModel
 from vultron.core.ports.case_persistence import CasePersistence
 from vultron.core.predicates.addressing import same_actor_id
 
@@ -76,7 +76,7 @@ def _report_ids(case: VulnerabilityCase) -> set[str]:
     }
 
 
-def activity_names_proposal(activity: Any, proposal_id: str) -> bool:
+def activity_names_proposal(activity: object, proposal_id: str) -> bool:
     """Return True if *activity*'s top-level object is *proposal_id*.
 
     The object round-trips as the rehydrated ``CaseProposal``, as the bare URI
@@ -95,7 +95,7 @@ def activity_names_proposal(activity: Any, proposal_id: str) -> bool:
 
 def find_activity_for_proposal(
     datalayer: CasePersistence, proposal_id: str, activity_type: str
-) -> Any | None:
+) -> PersistableModel | None:
     """Return a stored *activity_type* activity whose object is *proposal_id*."""
     for activity in datalayer.list_objects(activity_type) or []:
         if str(getattr(activity, "type_", "")) != activity_type:

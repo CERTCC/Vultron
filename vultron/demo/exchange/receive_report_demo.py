@@ -121,7 +121,7 @@ def demo_validate_report(
     reporter: as_Actor,
     vendor: as_Actor,
     coordinator: as_Actor | None = None,
-):
+) -> None:
     """
     Demonstrates the workflow where a vendor validates a report and creates a case.
 
@@ -195,7 +195,7 @@ def demo_invalidate_report(
     reporter: as_Actor,
     vendor: as_Actor,
     coordinator: as_Actor | None = None,
-):
+) -> None:
     """
     Demonstrates the workflow where a vendor invalidates a report.
 
@@ -264,7 +264,7 @@ def demo_invalidate_and_close_report(
     reporter: as_Actor,
     vendor: as_Actor,
     coordinator: as_Actor | None = None,
-):
+) -> None:
     """
     Demonstrates the workflow where a vendor invalidates a report and closes it.
 
@@ -332,7 +332,7 @@ _ALL_DEMOS: Sequence[tuple[str, Callable[..., None]]] = [
 def main(
     skip_health_check: bool = False,
     demos: Sequence | None = None,
-):
+) -> None:
     """Main entry point for the receive_report demo script."""
     run_exchange_demos(
         _ALL_DEMOS, skip_health_check=skip_health_check, demos=demos

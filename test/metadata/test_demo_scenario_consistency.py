@@ -85,6 +85,7 @@ from vultron.metadata.markdown_tables import (
     split_row,
 )
 from vultron.metadata.specs.registry import SpecRegistry, load_registry
+from vultron.metadata.specs.schema import SpecFile
 
 _REPO_ROOT = Path(__file__).parents[2]
 
@@ -221,7 +222,8 @@ def test_iter_sections_ignores_a_hash_inside_a_code_fence() -> None:
     headings = [section.heading for section in iter_sections(text)]
     assert headings == ["", "Real"]
     body = "\n".join(line for _number, line in iter_sections(text)[1].lines)
-    assert "before" in body and "after" in body
+    assert "before" in body
+    assert "after" in body
 
 
 def test_iter_tables_skips_a_table_inside_a_code_fence() -> None:
@@ -984,7 +986,7 @@ def test_consistency_problems_loads_the_spec_corpus_once(
     loads: list[Path] = []
     load_spec_files = registry_module.load_spec_files
 
-    def _counting(spec_dir: Path):
+    def _counting(spec_dir: Path) -> list[tuple[Path, SpecFile]]:
         loads.append(spec_dir)
         return load_spec_files(spec_dir)
 

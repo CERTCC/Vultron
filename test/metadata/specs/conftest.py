@@ -1,9 +1,13 @@
 """Shared fixtures for test/metadata/specs/ tests (SR.1–SR.5)."""
 
+from collections.abc import Iterable, Mapping
+from pathlib import Path
+from typing import Any
+
 import pytest
 import yaml
 
-from vultron.metadata.specs.registry import load_registry
+from vultron.metadata.specs.registry import SpecRegistry, load_registry
 
 MINIMAL_YAML = {
     "id": "TST",
@@ -53,14 +57,14 @@ SECOND_YAML = {
 
 
 @pytest.fixture
-def spec_dir(tmp_path):
+def spec_dir(tmp_path: Path) -> Path:
     """Single-file spec directory with a minimal valid YAML spec."""
     (tmp_path / "test_specs.yaml").write_text(yaml.dump(MINIMAL_YAML))
     return tmp_path
 
 
 @pytest.fixture
-def multi_spec_dir(tmp_path):
+def multi_spec_dir(tmp_path: Path) -> Path:
     """Multi-file spec directory with two distinct valid YAML specs."""
     (tmp_path / "test_specs.yaml").write_text(yaml.dump(MINIMAL_YAML))
     (tmp_path / "more_specs.yaml").write_text(yaml.dump(SECOND_YAML))
@@ -68,12 +72,16 @@ def multi_spec_dir(tmp_path):
 
 
 @pytest.fixture
-def loaded_registry(spec_dir):
+def loaded_registry(spec_dir: Path) -> SpecRegistry:
     """Loaded SpecRegistry from the minimal single-file spec_dir."""
     return load_registry(spec_dir)
 
 
-def spec_file_data(items, file_id="TST", group_id="TST-01"):
+def spec_file_data(
+    items: Iterable[tuple[str, str, str, Mapping[str, object]]],
+    file_id: str = "TST",
+    group_id: str = "TST-01",
+) -> dict[str, Any]:
     """A loadable spec-file dict from ``(id, priority, kind, extra)`` rows.
 
     The one builder for tests that need a small corpus with mixed priorities
@@ -82,7 +90,7 @@ def spec_file_data(items, file_id="TST", group_id="TST-01"):
     """
     specs = []
     for spec_id, priority, kind, extra in items:
-        spec = {
+        spec: dict[str, object] = {
             "id": spec_id,
             "priority": priority,
             "kind": kind,

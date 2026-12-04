@@ -16,6 +16,8 @@ Vultron API v2 Routers
 #  Carnegie Mellon®, CERT® and CERT Coordination Center® are registered in the
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
 
+from typing import Any
+
 from fastapi import APIRouter, Request
 
 from vultron.adapters.driving.fastapi.routers import (
@@ -34,8 +36,15 @@ from vultron.adapters.driving.fastapi.routers import (
 router = APIRouter()
 
 
-@router.get("/version", tags=["Version"], operation_id="version_get")
-def get_version(request: Request):
+# response_model=None: the return annotation is for pyright only; FastAPI would
+# otherwise validate and document the response with it.
+@router.get(
+    "/version",
+    tags=["Version"],
+    operation_id="version_get",
+    response_model=None,
+)
+def get_version(request: Request) -> dict[str, Any]:
     """Returns the current version of the Vultron API."""
     return {"version": request.app.version}
 

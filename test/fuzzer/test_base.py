@@ -168,21 +168,21 @@ _RATE_CASES = [
 ]
 
 
-@pytest.mark.parametrize("cls,expected_rate", _RATE_CASES)
+@pytest.mark.parametrize(("cls", "expected_rate"), _RATE_CASES)
 def test_success_rate_attribute(
     cls: type[WeightedBehavior], expected_rate: float
 ) -> None:
     assert abs(cls.success_rate - expected_rate) < 1e-9
 
 
-@pytest.mark.parametrize("cls,expected_rate", _RATE_CASES)
+@pytest.mark.parametrize(("cls", "expected_rate"), _RATE_CASES)
 def test_is_weighted_behavior_subclass(
     cls: type[WeightedBehavior], expected_rate: float
 ) -> None:
     assert issubclass(cls, WeightedBehavior)
 
 
-@pytest.mark.parametrize("cls,expected_rate", _RATE_CASES)
+@pytest.mark.parametrize(("cls", "expected_rate"), _RATE_CASES)
 def test_update_returns_valid_status(
     cls: type[WeightedBehavior], expected_rate: float
 ) -> None:
@@ -197,7 +197,7 @@ def test_update_returns_valid_status(
 
 
 @pytest.mark.parametrize(
-    "cls,expected_rate",
+    ("cls", "expected_rate"),
     [
         (AlmostCertainlySucceed, 0.93),
         (AlmostAlwaysSucceed, 0.90),

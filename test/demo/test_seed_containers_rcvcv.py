@@ -13,6 +13,8 @@
 
 """Unit tests for seed_containers_rcvcv (DEMOMA-19-002)."""
 
+from collections.abc import Iterator
+
 import pytest
 from fastapi.testclient import TestClient
 
@@ -26,7 +28,7 @@ def base(client: TestClient) -> str:
 
 
 @pytest.fixture(scope="module", autouse=True)
-def patch_datalayer_call(client: TestClient, base: str):
+def patch_datalayer_call(client: TestClient, base: str) -> Iterator[None]:
     from _pytest.monkeypatch import MonkeyPatch
 
     from vultron.demo.utils import DataLayerClient
@@ -42,7 +44,7 @@ def patch_datalayer_call(client: TestClient, base: str):
 class TestSeedContainersRcvcv:
     """seed_containers_rcvcv creates five actors and 20 cross-registrations."""
 
-    def test_returns_five_actors(self, base: str):
+    def test_returns_five_actors(self, base: str) -> None:
         result = seed_containers_rcvcv(
             reporter_client=make_client(base),
             c1_client=make_client(base),
@@ -52,7 +54,7 @@ class TestSeedContainersRcvcv:
         )
         assert len(result) == 5
 
-    def test_actor_names_and_types(self, base: str):
+    def test_actor_names_and_types(self, base: str) -> None:
         reporter, c1, v1, c2, v2 = seed_containers_rcvcv(
             reporter_client=make_client(base),
             c1_client=make_client(base),
@@ -66,7 +68,7 @@ class TestSeedContainersRcvcv:
         assert c2.name == "Coordinator2"
         assert v2.name == "VendorDeployer"
 
-    def test_all_actors_have_ids(self, base: str):
+    def test_all_actors_have_ids(self, base: str) -> None:
         reporter, c1, v1, c2, v2 = seed_containers_rcvcv(
             reporter_client=make_client(base),
             c1_client=make_client(base),
@@ -77,7 +79,7 @@ class TestSeedContainersRcvcv:
         for actor in (reporter, c1, v1, c2, v2):
             assert actor.id_ is not None
 
-    def test_all_containers_know_all_peers(self, base: str):
+    def test_all_containers_know_all_peers(self, base: str) -> None:
         reporter_client = make_client(base)
         c1_client = make_client(base)
         v1_client = make_client(base)
@@ -110,7 +112,7 @@ class TestSeedContainersRcvcv:
                 f"{label} container missing peers: {expected_names - names}"
             )
 
-    def test_deterministic_ids_are_honored(self, base: str):
+    def test_deterministic_ids_are_honored(self, base: str) -> None:
         reporter_id = f"{base}/actors/reporter-rcvcv-det"
         c1_id = f"{base}/actors/c1-rcvcv-det"
         v1_id = f"{base}/actors/v1-rcvcv-det"
@@ -136,7 +138,7 @@ class TestSeedContainersRcvcv:
         assert c2.id_ == c2_id
         assert v2.id_ == v2_id
 
-    def test_idempotent_second_call_succeeds(self, base: str):
+    def test_idempotent_second_call_succeeds(self, base: str) -> None:
         reporter_id = f"{base}/actors/reporter-idem"
         c1_id = f"{base}/actors/c1-idem"
         v1_id = f"{base}/actors/v1-idem"

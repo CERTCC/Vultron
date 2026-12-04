@@ -685,7 +685,8 @@ def test_an_edited_sanitizer_file_is_refused(
 ) -> None:
     text = edit(_written())
     fault = verify_sanitized(sanitized_path(_VUID), text)
-    assert fault is not None and reason in fault
+    assert fault is not None
+    assert reason in fault
 
 
 @pytest.mark.spec("VSD-02-005")
@@ -701,10 +702,12 @@ def test_a_hand_made_file_with_the_sanitizer_marker_is_refused() -> None:
 @pytest.mark.spec("VSD-02-005")
 def test_a_sanitizer_file_at_another_path_is_refused() -> None:
     fault = verify_sanitized(f"{FIXTURE_DIR}/sanitized/other.json", _written())
-    assert fault is not None and "only to" in fault
+    assert fault is not None
+    assert "only to" in fault
 
 
 def test_a_file_naming_no_case_id_is_refused() -> None:
     text = json.dumps({**marker_for(SANITIZER), "reads": {}})
     fault = verify_sanitized(sanitized_path(_VUID), text)
-    assert fault is not None and "names no case id" in fault
+    assert fault is not None
+    assert "names no case id" in fault

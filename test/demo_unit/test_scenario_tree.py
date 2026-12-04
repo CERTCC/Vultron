@@ -235,7 +235,7 @@ def test_every_choice_is_taken_by_a_registered_scenario() -> None:
         ("reporter-whom-to-tell", "not a sequence"),
     ],
 )
-def test_a_malformed_path_is_refused(path: Any, match: str) -> None:
+def test_a_malformed_path_is_refused(path: object, match: str) -> None:
     with pytest.raises(DemoScenarioRegistryError, match=match):
         validate_path(path)
 
@@ -251,7 +251,7 @@ def test_spec_refuses_an_unknown_branch_point() -> None:
 def test_spec_refuses_a_mutable_path() -> None:
     spec = _specs_by_name()["rv"]
     with pytest.raises(DemoScenarioRegistryError, match="not a tuple"):
-        replace(spec, path=list(spec.path))  # type: ignore[arg-type]
+        replace(spec, path=list(spec.path))
 
 
 @pytest.mark.spec("DEMOCI-11-022")
@@ -345,9 +345,11 @@ def test_committed_registry_is_one_tree_with_every_scenario_one_ending() -> (
         # Every node is exactly one of an ending (no children) or an
         # interior node deciding one branch point.
         if node.scenario is not None:
-            assert not node.children and node.branch_point is None
+            assert not node.children
+            assert node.branch_point is None
         else:
-            assert node.children and node.branch_point in BRANCH_POINTS
+            assert node.children
+            assert node.branch_point in BRANCH_POINTS
     by_name = {spec.name: spec for spec in specs}
     for name, node in root.endings().items():
         assert node.prefix == by_name[name].path

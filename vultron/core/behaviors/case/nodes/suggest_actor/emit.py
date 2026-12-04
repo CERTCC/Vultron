@@ -209,7 +209,7 @@ class EmitOfferCaseParticipantToOwnerNode(_EmitSingleActivityBase):
         "suggested_roles": PortInformation(data_type=list, required=False),
     }
 
-    def setup(self, **kwargs) -> None:
+    def setup(self, **kwargs: object) -> None:
         self.setup_ports(
             port_remappings={
                 "datalayer": "/datalayer",
@@ -248,7 +248,8 @@ class EmitOfferCaseParticipantToOwnerNode(_EmitSingleActivityBase):
         Case Owner but this actor; the base ``update()`` reports it as
         ``FAILURE`` with nothing queued.
         """
-        assert self.datalayer is not None and self.actor_id is not None
+        assert self.datalayer is not None
+        assert self.actor_id is not None
         assert self.trigger_activity_factory is not None
         roles = self._read_suggested_roles()
         if not roles:

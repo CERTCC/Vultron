@@ -97,11 +97,11 @@ class _NeedsRevisionGate(BehaviourWithPortHooks):
     no-op when the Evaluator approves without requesting changes (BTND-08-001).
     """
 
-    logger: logging.Logger  # type: ignore[assignment]
+    logger: logging.Logger
 
     def __init__(self, name: str | None = None) -> None:
         super().__init__(name=name or self.__class__.__name__)
-        self.logger = node_logger(self)  # type: ignore[assignment]
+        self.logger = node_logger(self)
 
     # data_type=object: accept any value; isinstance check in update()
     # handles the type contract (avoid TypeError from get_input).
@@ -126,7 +126,7 @@ class _NeedsRevisionGate(BehaviourWithPortHooks):
         """
         try:
             decision = self.get_input(REVIEW_DECISION_KEY)
-        except KeyError, NoDataAvailable, NotImplementedError:
+        except NoDataAvailable, NotImplementedError:
             self.logger.debug(
                 "%s: no %s on blackboard — skipping revision",
                 self.name,

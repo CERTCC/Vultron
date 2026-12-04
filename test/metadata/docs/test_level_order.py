@@ -9,6 +9,7 @@ target set fails); findings are attributed per MS-17-001. The scanner, the
 from __future__ import annotations
 
 import re
+from pathlib import Path
 
 import pytest
 import yaml
@@ -33,7 +34,7 @@ from vultron.metadata.file_loading import MetadataLoadError
 
 @pytest.mark.spec("DF-11-002")
 class TestRule:
-    def test_compliant_page_passes(self, tmp_path):
+    def test_compliant_page_passes(self, tmp_path: Path) -> None:
         """A page using no higher-level concept depends on nothing above it."""
         root = make_repo(
             tmp_path, {"howto/a.md": leveled_page(300, "# A\n\nPlain.\n")}
@@ -45,7 +46,9 @@ class TestRule:
         assert result.introductions == 1
         assert result.baselined == []
 
-    def test_unlinked_upward_dependency_fails_at_its_first_use(self, tmp_path):
+    def test_unlinked_upward_dependency_fails_at_its_first_use(
+        self, tmp_path: Path
+    ) -> None:
         body = "# A\n\nFirst line.\nEach case ledger entry is signed.\n"
         root = make_repo(tmp_path, {"howto/a.md": leveled_page(300, body)})
 
@@ -56,7 +59,9 @@ class TestRule:
         assert "docs/topics/ledger.md introduces at level 400" in str(failure)
         assert "this page is at 300" in str(failure)
 
-    def test_link_at_first_use_satisfies_the_rule(self, tmp_path):
+    def test_link_at_first_use_satisfies_the_rule(
+        self, tmp_path: Path
+    ) -> None:
         """SG-11: the cross-page concept edge is a hyperlink (AC-2)."""
         body = (
             "# A\n\nEach [case ledger entry](../topics/ledger.md) is signed.\n"
@@ -65,7 +70,7 @@ class TestRule:
 
         assert_passes(root)
 
-    def test_earlier_link_satisfies_the_rule(self, tmp_path):
+    def test_earlier_link_satisfies_the_rule(self, tmp_path: Path) -> None:
         body = (
             "# A\n\nRead [the ledger](../topics/ledger.md#entries) first.\n\n"
             "Each case ledger entry is signed.\n"
@@ -74,7 +79,7 @@ class TestRule:
 
         assert_passes(root)
 
-    def test_link_after_first_use_does_not(self, tmp_path):
+    def test_link_after_first_use_does_not(self, tmp_path: Path) -> None:
         """A link below the first use leaves that use a forward reference."""
         body = (
             "# A\n\nEach case ledger entry is signed.\n\n"
@@ -85,7 +90,9 @@ class TestRule:
         (failure,) = failures(root)
         assert failure.line == 7
 
-    def test_link_later_on_the_same_line_does_not(self, tmp_path):
+    def test_link_later_on_the_same_line_does_not(
+        self, tmp_path: Path
+    ) -> None:
         """One sentence per line (SG-38) must not let a sentence link late."""
         body = (
             "# A\n\nEach case ledger entry is signed; see "
@@ -96,7 +103,9 @@ class TestRule:
         (failure,) = failures(root)
         assert failure.location == "docs/howto/a.md:7:6"
 
-    def test_link_to_another_page_does_not_satisfy(self, tmp_path):
+    def test_link_to_another_page_does_not_satisfy(
+        self, tmp_path: Path
+    ) -> None:
         body = "# A\n\nEach [case ledger entry](b.md).\n"
         root = make_repo(
             tmp_path,
@@ -108,7 +117,9 @@ class TestRule:
 
         assert len(failures(root)) == 1
 
-    def test_glossary_link_at_first_use_satisfies_the_rule(self, tmp_path):
+    def test_glossary_link_at_first_use_satisfies_the_rule(
+        self, tmp_path: Path
+    ) -> None:
         """SG-11 names the glossary entry as a canonical introduction too."""
         body = (
             "# A\n\nEach [case ledger entry](../reference/glossary.md#l) "
@@ -118,7 +129,7 @@ class TestRule:
 
         assert_passes(root)
 
-    def test_glossary_link_elsewhere_does_not(self, tmp_path):
+    def test_glossary_link_elsewhere_does_not(self, tmp_path: Path) -> None:
         """Only the introducer's link reaches forward; a glossary link names
         the one term it wraps."""
         body = (
@@ -141,14 +152,18 @@ class TestRule:
         ],
         ids=["reference", "collapsed-reference", "wrapped-text", "anchor"],
     )
-    def test_every_link_form_satisfies_the_rule(self, tmp_path, body):
+    def test_every_link_form_satisfies_the_rule(
+        self, tmp_path: Path, body: str
+    ) -> None:
         root = make_repo(
             tmp_path, {"howto/a.md": leveled_page(300, "# A\n\n" + body)}
         )
 
         assert_passes(root)
 
-    def test_reference_definition_alone_is_not_a_link(self, tmp_path):
+    def test_reference_definition_alone_is_not_a_link(
+        self, tmp_path: Path
+    ) -> None:
         """An unused definition links nothing, however early it appears."""
         body = (
             "# A\n\n[cle]: ../topics/ledger.md\n\n"
@@ -158,7 +173,9 @@ class TestRule:
 
         assert len(failures(root)) == 1
 
-    def test_hyphenated_and_wrapped_uses_are_found(self, tmp_path):
+    def test_hyphenated_and_wrapped_uses_are_found(
+        self, tmp_path: Path
+    ) -> None:
         body = "# A\n\nEach case-ledger\nentry is signed.\n"
         root = make_repo(tmp_path, {"howto/a.md": leveled_page(300, body)})
 
@@ -168,13 +185,17 @@ class TestRule:
         assert 'uses "case-ledger entry"' in failure.detail
 
     @pytest.mark.parametrize("level", [400, 500])
-    def test_same_or_higher_level_page_is_compliant(self, tmp_path, level):
+    def test_same_or_higher_level_page_is_compliant(
+        self, tmp_path: Path, level: int
+    ) -> None:
         body = "# A\n\nEach case ledger entry is signed.\n"
         root = make_repo(tmp_path, {"howto/a.md": leveled_page(level, body)})
 
         assert_passes(root)
 
-    def test_comparison_is_site_wide_not_per_audience(self, tmp_path):
+    def test_comparison_is_site_wide_not_per_audience(
+        self, tmp_path: Path
+    ) -> None:
         """One ladder: a cross-audience dependency is still ordered (AC-6a)."""
         body = "# A\n\nEach case ledger entry is signed.\n"
         root = make_repo(
@@ -188,7 +209,7 @@ class TestRule:
 
         assert len(failures(root)) == 1
 
-    def test_every_violation_is_reported(self, tmp_path):
+    def test_every_violation_is_reported(self, tmp_path: Path) -> None:
         body = "# A\n\nEach case ledger entry is signed.\n"
         root = make_repo(
             tmp_path,
@@ -203,7 +224,9 @@ class TestRule:
             "docs/howto/b.md",
         }
 
-    def test_glossary_defines_its_terms_and_is_not_scanned(self, tmp_path):
+    def test_glossary_defines_its_terms_and_is_not_scanned(
+        self, tmp_path: Path
+    ) -> None:
         """The registry at 300 lists a 400-level term without depending on it."""
         root = make_repo(tmp_path, {})
 
@@ -217,7 +240,9 @@ class TestRule:
 
 @pytest.mark.spec("DF-11-002")
 class TestTargetSet:
-    def test_working_record_page_is_skipped_not_level_zero(self, tmp_path):
+    def test_working_record_page_is_skipped_not_level_zero(
+        self, tmp_path: Path
+    ) -> None:
         """A level-0 reading would flag this page; it carries no level."""
         body = "# ADR\n\nEach case ledger entry is signed.\n"
         root = make_repo(
@@ -234,15 +259,15 @@ class TestTargetSet:
         assert result.unleveled_pages == 1
         assert result.leveled_pages == 2
 
-    def test_undeclared_page_is_skipped(self, tmp_path):
+    def test_undeclared_page_is_skipped(self, tmp_path: Path) -> None:
         body = "---\ntitle: T\n---\nEach case ledger entry is signed.\n"
         root = make_repo(tmp_path, {"howto/a.md": body})
 
         assert check_level_order(root, baseline={}).unleveled_pages == 1
 
     def test_fragment_included_by_a_fragment_takes_the_outer_hosts_level(
-        self, tmp_path
-    ):
+        self, tmp_path: Path
+    ) -> None:
         root = make_repo(
             tmp_path,
             {
@@ -260,7 +285,9 @@ class TestTargetSet:
         assert failure.location == "docs/howto/_inner.md:1:6"
         assert "lowest host (howto/low.md) is at 200" in str(failure)
 
-    def test_link_in_an_included_fragment_counts_for_its_host(self, tmp_path):
+    def test_link_in_an_included_fragment_counts_for_its_host(
+        self, tmp_path: Path
+    ) -> None:
         """The rendered page links out where the fragment is included."""
         host = (
             '# H\n\n{% include-markdown "./_see.md" %}\n\n'
@@ -277,7 +304,9 @@ class TestTargetSet:
 
         assert_passes(root)
 
-    def test_link_cut_by_an_end_option_does_not_count(self, tmp_path):
+    def test_link_cut_by_an_end_option_does_not_count(
+        self, tmp_path: Path
+    ) -> None:
         """An ``end=`` include renders only what precedes the marker."""
         host = (
             '# H\n\n{% include-markdown "./_see.md" end="<!--e-->" %}\n\n'
@@ -298,8 +327,8 @@ class TestTargetSet:
         assert failure.location == "docs/howto/low.md:9:6"
 
     def test_link_in_a_fragment_included_below_the_use_does_not(
-        self, tmp_path
-    ):
+        self, tmp_path: Path
+    ) -> None:
         host = (
             "# H\n\nEach case ledger entry is signed.\n\n"
             '{% include-markdown "./_see.md" %}\n'
@@ -316,7 +345,9 @@ class TestTargetSet:
         (failure,) = failures(root)
         assert failure.location == "docs/howto/low.md:7:6"
 
-    def test_auto_appended_abbreviations_are_not_scanned(self, tmp_path):
+    def test_auto_appended_abbreviations_are_not_scanned(
+        self, tmp_path: Path
+    ) -> None:
         """No leveled page hosts it: its entries become tooltips, not prose."""
         root = make_repo(tmp_path, {"_abbr.md": "*[CLE]: Case Ledger Entry\n"})
         config = root / "mkdocs.yml"
@@ -337,7 +368,9 @@ class TestTargetSet:
 
         assert_passes(root)
 
-    def test_fragment_is_checked_at_its_lowest_hosts_level(self, tmp_path):
+    def test_fragment_is_checked_at_its_lowest_hosts_level(
+        self, tmp_path: Path
+    ) -> None:
         host = '# H\n\n{% include-markdown "./_frag.md" %}\n'
         root = make_repo(
             tmp_path,
@@ -377,14 +410,14 @@ class TestTargetSet:
             "admonition-fence",
         ],
     )
-    def test_non_prose_is_not_a_use(self, tmp_path, body):
+    def test_non_prose_is_not_a_use(self, tmp_path: Path, body: str) -> None:
         root = make_repo(
             tmp_path, {"howto/a.md": leveled_page(300, "# A\n\n" + body)}
         )
 
         assert_passes(root)
 
-    def test_empty_target_set_fails(self, tmp_path):
+    def test_empty_target_set_fails(self, tmp_path: Path) -> None:
         """DF-09-009: resolving no leveled page is a failure (AC-5)."""
         (tmp_path / "mkdocs.yml").write_text("nav: []\n")
         glossary = tmp_path / "docs" / "reference" / "glossary.md"
@@ -394,14 +427,14 @@ class TestTargetSet:
         with pytest.raises(MetadataLoadError, match="no leveled page"):
             check_level_order(tmp_path, baseline={})
 
-    def test_no_introduced_concept_fails(self, tmp_path):
+    def test_no_introduced_concept_fails(self, tmp_path: Path) -> None:
         """A tree declaring no concept would pass vacuously (DF-09-009)."""
         root = make_repo(tmp_path, {"topics/ledger.md": leveled_page(400)})
 
         with pytest.raises(MetadataLoadError, match="no page declares"):
             check_level_order(root, baseline={})
 
-    def test_missing_glossary_fails(self, tmp_path):
+    def test_missing_glossary_fails(self, tmp_path: Path) -> None:
         root = make_repo(tmp_path, {})
         (root / "docs" / "reference" / "glossary.md").unlink()
 
@@ -415,8 +448,10 @@ class TestTargetSet:
 
 
 def test_cli_reports_failures_without_a_traceback(
-    tmp_path, monkeypatch, capsys
-):
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
     root = make_repo(tmp_path, {"howto/a.md": VIOLATING})
     monkeypatch.setattr(level_order, "_find_repo_root", lambda: root)
     monkeypatch.setattr(level_order, "BASELINE_PATH", tmp_path / "none.txt")
@@ -449,7 +484,7 @@ def test_cli_reports_failures_without_a_traceback(
         "vultron/metadata/file_loading.py",
     ],
 )
-def test_pre_commit_hook_runs_on_every_input(changed):
+def test_pre_commit_hook_runs_on_every_input(changed: str) -> None:
     config = yaml.safe_load(
         (repo_root() / ".pre-commit-config.yaml").read_text(encoding="utf-8")
     )
@@ -466,7 +501,7 @@ def test_pre_commit_hook_runs_on_every_input(changed):
 
 
 @pytest.mark.spec("DF-11-002")
-def test_the_committed_docs_tree_passes():
+def test_the_committed_docs_tree_passes() -> None:
     """The gate CI enforces, independent of whether the hook ran locally."""
     result = check_level_order()
 

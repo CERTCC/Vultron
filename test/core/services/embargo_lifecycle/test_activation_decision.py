@@ -30,12 +30,14 @@ from test.support.embargo_register import (
 from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.core.behaviors.embargo_case_file import read_embargo_case_file
 from vultron.core.models.case import VulnerabilityCase
+from vultron.core.models.case_participant import CaseParticipant
 from vultron.core.models.embargo_apply import (
     EmbargoCaseFile,
     RegisterStepKind,
 )
 from vultron.core.services.embargo_lifecycle import EmbargoLifecycle
 from vultron.core.services.embargo_lifecycle.activation_decision import (
+    ActivationDecision,
     carry_over_changes,
 )
 from vultron.core.states.cs import CS_pxa
@@ -66,7 +68,9 @@ def _store() -> SqliteDataLayer:
     )
 
 
-def _revising_case(dl: SqliteDataLayer, *, revision_days: int):
+def _revising_case(
+    dl: SqliteDataLayer, *, revision_days: int
+) -> tuple[VulnerabilityCase, list[CaseParticipant], str, str]:
     """An active embargo every participant agreed to, and one revision."""
     owner = _make_actor(dl, "Owner")
     signatory = _make_actor(dl, "Signatory")
@@ -82,7 +86,9 @@ def _revising_case(dl: SqliteDataLayer, *, revision_days: int):
     return case, participants, active.id_, revision.id_
 
 
-def _decide(dl: SqliteDataLayer, case_id: str, embargo_id: str):
+def _decide(
+    dl: SqliteDataLayer, case_id: str, embargo_id: str
+) -> ActivationDecision:
     return EmbargoLifecycle(persistence=dl).decide_activation(
         read_embargo_case_file(dl, case_id), embargo_id
     )
@@ -90,7 +96,9 @@ def _decide(dl: SqliteDataLayer, case_id: str, embargo_id: str):
 
 @pytest.mark.spec("EP-05-001")
 @pytest.mark.spec("MSM-07-008")
-def test_a_shorter_revision_names_the_step_the_owner_and_each_carry_over():
+def test_a_shorter_revision_names_the_step_the_owner_and_each_carry_over() -> (
+    None
+):
     dl = _store()
     case, participants, _active, revision = _revising_case(
         dl, revision_days=30
@@ -111,7 +119,7 @@ def test_a_shorter_revision_names_the_step_the_owner_and_each_carry_over():
 
 
 @pytest.mark.spec("EP-05-001")
-def test_a_longer_revision_carries_nobody_over():
+def test_a_longer_revision_carries_nobody_over() -> None:
     dl = _store()
     case, _participants, _active, revision = _revising_case(
         dl, revision_days=90
@@ -125,7 +133,7 @@ def test_a_longer_revision_carries_nobody_over():
 
 @pytest.mark.spec("CM-18-001")
 @pytest.mark.spec("CM-18-021")
-def test_a_missing_row_for_the_replaced_embargo_raises():
+def test_a_missing_row_for_the_replaced_embargo_raises() -> None:
     """Every register entry has a row on every participant (ADR-0122)."""
     dl = _store()
     case, participants, active, revision = _revising_case(dl, revision_days=30)
@@ -153,7 +161,7 @@ def test_a_missing_row_for_the_replaced_embargo_raises():
         )
 
 
-def test_the_decision_writes_nothing():
+def test_the_decision_writes_nothing() -> None:
     dl = _store()
     case, participants, _active, revision = _revising_case(
         dl, revision_days=30
@@ -170,7 +178,7 @@ def test_the_decision_writes_nothing():
 
 
 @pytest.mark.spec("MSM-07-008")
-def test_an_embargo_that_is_not_an_open_proposal_is_refused():
+def test_an_embargo_that_is_not_an_open_proposal_is_refused() -> None:
     dl = _store()
     case, _participants, active, _revision = _revising_case(
         dl, revision_days=30
@@ -181,7 +189,7 @@ def test_an_embargo_that_is_not_an_open_proposal_is_refused():
 
 
 @pytest.mark.spec("EMB-02-002")
-def test_pxa_set_is_refused():
+def test_pxa_set_is_refused() -> None:
     dl = _store()
     case, _participants, _active, revision = _revising_case(
         dl, revision_days=30
@@ -195,7 +203,7 @@ def test_pxa_set_is_refused():
 
 
 @pytest.mark.spec("MSM-07-037")
-def test_an_owner_that_declined_the_revision_is_refused():
+def test_an_owner_that_declined_the_revision_is_refused() -> None:
     """The CASE_MANAGER's decision refuses it, on every path that decides."""
     dl = _store()
     case, participants, _active, revision = _revising_case(
@@ -208,7 +216,7 @@ def test_an_owner_that_declined_the_revision_is_refused():
 
 
 @pytest.mark.spec("EMB-18-003")
-def test_an_unreadable_activated_embargo_is_refused():
+def test_an_unreadable_activated_embargo_is_refused() -> None:
     dl = _store()
     owner = _make_actor(dl, "Owner")
     case, _participants = _make_case(dl, owner.id_)

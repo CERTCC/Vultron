@@ -19,12 +19,12 @@ import random
 from vultron.bt.messaging.states import MessageTypes
 
 
-def random_message():
+def random_message() -> MessageTypes:
     """Return a random message type."""
     return random.choice(list(MessageTypes))
 
 
-def main():
+def main() -> None:
     pass
 
 

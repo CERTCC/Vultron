@@ -42,7 +42,7 @@ def _case() -> VulnerabilityCase:
 
 
 @pytest.mark.spec("DL-07-004", "TB-06-003")
-def test_a_row_saved_through_one_call_is_unreadable_through_the_next():
+def test_a_row_saved_through_one_call_is_unreadable_through_the_next() -> None:
     with SqliteDataLayer(
         fresh_memory_url("scenario"), actor_id=_ACTOR_ID
     ) as first:
@@ -57,7 +57,7 @@ def test_a_row_saved_through_one_call_is_unreadable_through_the_next():
 
 @pytest.mark.spec("DL-07-013")
 @pytest.mark.parametrize("purpose", ["suggest", "suggest-copy"])
-def test_no_other_deployment_lists_a_fresh_store(purpose: str):
+def test_no_other_deployment_lists_a_fresh_store(purpose: str) -> None:
     # A real deployment whose base is the helper's leading word, so the
     # listing is shown to work and the fresh store is shown absent from it.
     deployment = _memory_template("fresh")
@@ -82,20 +82,20 @@ def test_no_other_deployment_lists_a_fresh_store(purpose: str):
         assert open_memory_store_slugs("sqlite:///:memory:") == set()
 
 
-def test_each_call_names_a_different_in_memory_store():
+def test_each_call_names_a_different_in_memory_store() -> None:
     urls = {fresh_memory_url("scenario") for _ in range(3)}
 
     assert len(urls) == 3
     assert all("mode=memory" in url for url in urls)
 
 
-def test_the_purpose_is_carried_in_the_name():
+def test_the_purpose_is_carried_in_the_name() -> None:
     assert "~my-purpose?" in fresh_memory_url("my-purpose")
 
 
 @pytest.mark.parametrize(
     "purpose", ["", "with/slash", "with space", "at@sign", "tilde~"]
 )
-def test_a_purpose_that_is_not_a_slug_is_refused(purpose: str):
+def test_a_purpose_that_is_not_a_slug_is_refused(purpose: str) -> None:
     with pytest.raises(ValueError, match="purpose must be a non-empty slug"):
         fresh_memory_url(purpose)

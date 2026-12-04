@@ -186,7 +186,7 @@ def test_building_a_tree_reads_no_clock(
     assert clock_reads == []
 
 
-def _manager_store(end_time: datetime):
+def _manager_store(end_time: datetime) -> SqliteDataLayer:
     """The CASE_MANAGER's store with an embargo in force ending *end_time*."""
     dl, _, case, embargo = make_embargo_case_with_actor(
         _CASE, _OWNER, case_manager_actor_id=_OWNER
@@ -201,7 +201,7 @@ def _manager_store(end_time: datetime):
     return dl
 
 
-def _run_decisions(dl, at: datetime) -> Status:
+def _run_decisions(dl: SqliteDataLayer, at: datetime) -> Status:
     gate = create_clock_decision_gate(
         _CASE, [*case_clock_decisions(_CASE), *embargo_clock_decisions(_CASE)]
     )
