@@ -142,6 +142,9 @@ KNOWN_TRIGGER_STORE_REACHES: Mapping[str, int] = MappingProxyType(
         "vultron/core/use_cases/triggers/actor/recommendation.py::SvcInviteActorToCaseUseCase._refuse_unaskable_invite::has_role(invitee_id, case_id, CVDRole.CASE_MANAGER, self._dl)": 6701,
         "vultron/core/use_cases/triggers/actor/recommendation.py::SvcInviteActorToCaseUseCase._refuse_unaskable_invite::removed_participant_refusal(self._dl, self._case, invitee_id, case_id)": 6701,
         "vultron/core/use_cases/triggers/actor/recommendation.py::SvcInviteActorToCaseUseCase._refuse_unaskable_invite::not_invitable_refusal(self._dl, self._case, invitee_id)": 6701,
+        "vultron/core/use_cases/triggers/actor/recommendation.py::SvcInviteActorToCaseUseCase._invitee_report_statements::listed_item(self._dl, case, _as_id(ref) or '')": 6701,
+        "vultron/core/use_cases/triggers/actor/recommendation.py::SvcInviteActorToCaseUseCase._invitee_report_statements::original_report(self._dl, case)": 6701,
+        "vultron/core/use_cases/triggers/actor/recommendation.py::SvcInviteActorToCaseUseCase._invitee_report_statements::report_statement_refusals(self._dl, case, statements, invitee_roles=request.roles or [])": 6701,
         "vultron/core/use_cases/triggers/actor/recommendation.py::_SvcActorRecommendationAnswerBase._prepare::resolve_actor(request.actor_id, self._dl)": 6701,
         # #6939: the content-offer, product and participant-move triggers.
         "vultron/core/use_cases/triggers/case/content_offer.py::_SvcOfferCaseContentBase._prepare::resolve_actor(request.actor_id, self._dl)": 6939,
