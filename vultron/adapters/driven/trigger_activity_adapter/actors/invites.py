@@ -24,6 +24,7 @@ from typing import Any
 from vultron.core.models._helpers import _as_id
 from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.ledger_position import LedgerPosition
+from vultron.core.models.report_statements import ReportStatements
 from vultron.core.ports.case_outbox import CaseOutboxPersistence
 from vultron.errors import (
     VultronAlreadyExistsError,
@@ -92,6 +93,7 @@ class _InvitesMixin:
         case: VulnerabilityCase | None = None,
         rsvp_deadline: datetime | None = None,
         in_reply_to: str | None = None,
+        report_statements: ReportStatements | None = None,
         *,
         at: datetime,
     ) -> tuple[str, str]:
@@ -101,7 +103,9 @@ class _InvitesMixin:
         MAY carry the case owner's ID for attribution.  The Invite carries no
         ``cc`` (CM-17-015, ADR-0109).
 
-        ``roles`` carries the intended CVD roles for the invitee (CM-17-003).
+        ``roles`` carries the intended CVD roles for the invitee (CM-17-003),
+        and ``report_statements`` what the case's original report states
+        about the invitee, on the Case Owner's Invite (ADR-0220).
         ``case`` is the case the factory builds the Invite's preview from,
         with any active embargo entity for CM-17-002 enrichment; when
         ``None`` it is read from the DataLayer by ``case_id``.
@@ -116,6 +120,8 @@ class _InvitesMixin:
         extra.update(_delegation(attributed_to, in_reply_to))
         if rsvp_deadline is not None:
             extra["end_time"] = rsvp_deadline
+        if report_statements is not None:
+            extra["report_statements"] = report_statements
 
         # Read case and embargo from DataLayer; factory handles projection.
         resolved = case if case is not None else self._dl.read(case_id)

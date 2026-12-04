@@ -2841,26 +2841,49 @@ class TestAdoptedThreatTeardown:
         assert case.current_status.em.state == EM.ACTIVE
         assert case.notes == []
 
-    @pytest.mark.spec("CSB-18-002")
-    @pytest.mark.spec("CSB-18-003")
-    @pytest.mark.spec("CSB-18-004")
     @pytest.mark.spec("VAM-01-015")
+    @pytest.mark.parametrize(
+        ("reported", "adopted"),
+        [
+            pytest.param(
+                CS_pxa.Pxa,
+                CS_pxa.Pxa,
+                id="P",
+                marks=pytest.mark.spec("CSB-18-002"),
+            ),
+            # X implies P (CSB-17-003), so the adopted status sets both.
+            pytest.param(
+                CS_pxa.pXa,
+                CS_pxa.PXa,
+                id="X",
+                marks=pytest.mark.spec("CSB-18-003"),
+            ),
+            pytest.param(
+                CS_pxa.pxA,
+                CS_pxa.pxA,
+                id="A",
+                marks=pytest.mark.spec("CSB-18-004"),
+            ),
+        ],
+    )
     def test_a_failed_teardown_is_reported_in_a_note(
         self,
         make_payload: Callable[..., Any],
         monkeypatch: pytest.MonkeyPatch,
         caplog: pytest.LogCaptureFixture,
+        reported: CS_pxa,
+        adopted: CS_pxa,
     ) -> None:
         """A teardown that fails for a reason of its own leaves EM ACTIVE
-        beside the adopted P → the CASE_MANAGER still keeps the act, logs the
-        absorbed failure at WARNING, and commits a CSB-18 note (ADR-0166
-        safety net, #4829)."""
+        beside the adopted P, X or A → the CASE_MANAGER still keeps the act,
+        logs the absorbed failure at WARNING, and commits a CSB-18 note
+        (ADR-0166 safety net, #4829)."""
         fail_pxa_teardown(monkeypatch)
         populated_dl = _cm_store_with_active_embargo()
 
         with caplog.at_level(logging.WARNING):
             result = _run_at_case_manager(
-                populated_dl, make_payload(_pxa_report(CS_pxa.Pxa))
+                populated_dl, make_payload(_pxa_report(reported))
             )
 
         assert any(
@@ -2873,7 +2896,7 @@ class TestAdoptedThreatTeardown:
         assert result.status == Status.SUCCESS, result.feedback_message
         case = populated_dl.read(CASE_ID)
         assert isinstance(case, VulnerabilityCase)
-        assert case.current_status.pxa.state == CS_pxa.Pxa
+        assert case.current_status.pxa.state == adopted
         assert case.current_status.em.state == EM.ACTIVE
         note = assert_case_manager_note_recorded(populated_dl, CASE_ID)
         assert "Cross-machine entailment violated" in note["content"]

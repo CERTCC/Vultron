@@ -294,6 +294,10 @@ def test_every_core_request_adds_actor_id_to_a_body_model(
         # The edge's reading of the body's JSON object, so core judges the
         # CSAF document without importing wire (CSAF-04-009, ARCH-01-001).
         "SubmitReportTriggerRequest": {"csaf_document"},
+        # The edge's reading of the case's original report, so core builds
+        # the invitee's report statements without importing wire
+        # (CSAF-02-008, ARCH-01-001).
+        "InviteActorToCaseTriggerRequest": {"claims_readings"},
     }
     assert own <= allowed_extras.get(request_cls.__name__, set()), (
         f"{request_cls.__name__} declares fields its body model does not:"

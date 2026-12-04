@@ -208,44 +208,48 @@ work undone.
 You discovered that the work *inverts a premise* (per the inversion test
 above). Because a premise is usually *shared* — other issues, specs, and ADRs
 likely rested on it too — inverting it has blast radius the current PR cannot
-contain, and acting on it unreviewed is exactly the kind of silent
-foundation-change that bites later.
+contain, and a silent foundation-change is exactly the kind that bites later.
 
-**Explain the overturned premise to the human in plain language, and ask if and
-what to file.** You do not autonomously file an inversion (unlike an "also"
-excursion) and you do not autonomously act on the new premise. The human decides
-whether it is real and what the record should say.
+An inverted premise is a rule the case contradicts, so it follows
+`deciding-and-queuing.md` § 4: rewrite the premise where it is written (the
+spec, note or ADR) so that it states its purpose and the case fits, build on
+the rewrite, and queue it, explaining the overturned premise in plain
+language. You do not file the inversion autonomously (unlike an "also"
+excursion); the maintainer decides whether it is real and what the record
+says. Stop and wait instead of building only when a "no" would throw away most
+of the work (§ 6 there).
 
-**On silence (no human response): HALT the PR and block on a human.** Mark it
-draft/blocked and stop. An inversion is a circuit breaker. This is safe *and*
-self-correcting: a mistaken halt lands in front of a human immediately and
-visibly ("that's not an inversion, proceed"), whereas a silent
-act-on-new-premise would ship an unreviewed foundation-change that surfaces only
-when it breaks something.
+**The PR holds in draft until the maintainer answers**, on silence too
+(§ 7 there): the rewrite changes shared text, and a merged rule spreads. This
+is safe *and* self-correcting: a mistaken inversion lands in front of a human
+immediately and visibly ("that's not an inversion, proceed"), whereas a
+silently merged new premise would surface only when it breaks something.
 
 ## Ask, Then Finish
 
-When the work reaches a decision you cannot make yourself (which of two
-plausible behaviors is right, which of two conflicting specs wins, what a
-requirement means), **ask the question now and finish the work with the
-answer.** You hold the most context the question will ever get. Filing it as a
-Concern buys a planning session that reloads all of it: from 2026-10-08 to
-2026-11-03, 60 of 85 closed Concerns were closed by a planning PR, at a median
-of under a day, about as fast as asking would have been.
+`deciding-and-queuing.md` decides which decisions are yours and which are
+queued for the maintainer. For a queued one, **ask it now and finish the work
+with your choice built** (§ 6 there). You hold the most context the question
+will ever get. Filing it as a Concern buys a planning session that reloads all
+of it: from 2026-10-08 to 2026-11-03, 60 of 85 closed Concerns were closed by a
+planning PR, at a median of under a day, about as fast as asking would have
+been.
 
 How you ask depends on who can hear you:
 
 - **The user is present:** ask per `asking-the-user.md`, with your
-  recommendation. Keep working on anything that does not depend on the
-  answer, then use the answer in this PR.
+  recommendation. Keep working on everything else, then use the answer in
+  this PR.
 - **You are a sub-agent:** the user cannot hear you, but the session that
-  launched you can. Park only the work that depends on the answer, and end
+  launched you can. Park only the work that a "no" would throw away, and end
   your result with a `Question:` block: the problem, each option, your
-  recommendation, and what you will do under each answer. The orchestrator
-  asks the user and resumes you with the answer (`work-epic-tasks` § 5).
+  recommendation, and what you will do under each answer. The session that
+  launched you filters it first (`deciding-and-queuing.md` § 9), and asks the
+  user only what it cannot answer (`work-epic-tasks` § 5).
 - **Nobody answers** (a scheduled or background run, or the ask went
-  unanswered): hold the work with the question stated on the issue or the
-  draft PR, as Gate 2 holds on silence. Never pick an answer to keep going.
+  unanswered): the item stays queued in the PR body with your choice built.
+  It holds the draft PR only when `deciding-and-queuing.md` § 7 says so. Never
+  present your choice as the maintainer's answer.
 
 File the question only when its answer would not serve this PR: it is about
 code the PR does not touch, the user says "not now", or it needs

@@ -1266,7 +1266,8 @@ class TestAddCaseStatusToCaseReceivedUseCase:
 
 
 class TestThreatTerminationBranchNode:
-    """RSH-03-001: fires teardown on P/X/A; RSH-03-002: no sender-role gate."""
+    """RSH-03-001: fires teardown on P/X; RSH-03-007: on A, this codebase's rule;
+    RSH-03-002: no sender-role gate."""
 
     def _make_status_with_pxa(self, pxa_state: CS_pxa) -> as_CaseStatus:
         return make(
@@ -1385,11 +1386,11 @@ class TestThreatTerminationBranchNode:
         [
             CS_pxa.Pxa,
             CS_pxa.pXa,
-            CS_pxa.pxA,
+            pytest.param(CS_pxa.pxA, marks=pytest.mark.spec("RSH-03-007")),
             CS_pxa.PXa,
-            CS_pxa.PxA,
-            CS_pxa.pXA,
-            CS_pxa.PXA,
+            pytest.param(CS_pxa.PxA, marks=pytest.mark.spec("RSH-03-007")),
+            pytest.param(CS_pxa.pXA, marks=pytest.mark.spec("RSH-03-007")),
+            pytest.param(CS_pxa.PXA, marks=pytest.mark.spec("RSH-03-007")),
         ],
     )
     def test_triggers_teardown_on_threat_pxa_states(

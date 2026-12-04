@@ -85,6 +85,7 @@ A type with a "Subtype of" entry refines that ActivityStreams type: it is transm
 | `identifier` | plain | The identifier a system gives a vulnerability, as opaque text in the namespace of that system |
 | `ids` | set | The identifiers other systems give a vulnerability, each an object with a systemName and an identifier |
 | `intendedAudience` | plain | Free text that says who a vulnerability note is intended for, such as executives or system administrators |
+| `inviteeProducts` | list | The products a case's original report names for the actor an Invite invites, for its participant record |
 | `joined` | plain | Whether a participant has joined its case: it was seated when the case was created, or it accepted its case invitation |
 | `kind` | plain | The kind of an embargo's termination cause: END_TIME_REACHED, THREAT_SIGNAL, FIX_READY, FIX_DEPLOYED or OTHER |
 | `ledgerEntries` | list | The case ledger entries a case preview cut for a projection keeps, in log order, each cut by the same profile; a preview may hold an incomplete ledger |
@@ -94,6 +95,7 @@ A type with a "Subtype of" entry refines that ActivityStreams type: it is transm
 | `maximumDuration` | plain | The longest embargo duration an actor accepts, as an ISO 8601 duration |
 | `minimumDuration` | plain | The shortest embargo duration an actor accepts, as an ISO 8601 duration |
 | `notes` | list of iri | The ids of the Notes attached to a case, in the order added |
+| `ownerProducts` | list | The products a case proposer states for the Case Owner's participant record, each with no id of its own |
 | `parentCases` | set of iri | The ids of a case's parent cases |
 | `participantStatuses` | list | A participant's statuses in a case, oldest first; the last is its current status |
 | `payloadSnapshot` | json | The activity a case ledger entry records, kept verbatim as its sender sent it |
@@ -102,6 +104,7 @@ A type with a "Subtype of" entry refines that ActivityStreams type: it is transm
 | `prevLogHash` | plain | The SHA-256 hash, in hex, of the case ledger entry before this one, or the case's genesis hash for the first entry |
 | `product` | iri | The id of the product a product status is about |
 | `productIdentificationHelper` | json | The CSAF product identification helpers of a product, such as a CPE or package URLs |
+| `productKey` | plain | The name a case proposer gives a product it proposes, which its proposed product statuses name it by |
 | `productStatus` | set | The CSAF product status lists a product status puts its product in, each by its CSAF field name |
 | `productStatuses` | list | Every author's statuses of a vendor participant's products, oldest first; an author's last for a product and vulnerability item is its current one |
 | `products` | list | The products of a vendor participant, in the order they were admitted |
@@ -115,6 +118,8 @@ A type with a "Subtype of" entry refines that ActivityStreams type: it is transm
 | `remediations` | json | The CSAF remediations a product status states for its product, with no product or group ids of their own |
 | `removalActivity` | iri | The id of the Remove activity that took a participant out of active participation in its case; absent while it is not removed |
 | `replaces` | iri | The id of the embargo that an activated revision replaced |
+| `reportStatements` | plain | What a case's original report states about the actor an Invite invites: its products and the reporter's statuses of them |
+| `reporterStatuses` | list | The statuses a case's original report states of a vendor's products, each authored by that report's sender |
 | `rmState` | plain | A participant's Report Management (RM) state in a case |
 | `role` | plain | The CVD role offered to an actor in a case |
 | `roles` | set | The CVD roles an Offer or Invite proposes for the actor it names, to hold in the case |

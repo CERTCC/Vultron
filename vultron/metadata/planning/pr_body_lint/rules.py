@@ -121,6 +121,13 @@ RULES: tuple[Rule, ...] = (
         "branch is not #N's claim branch `<prefix>/<N>-<slug>`, and the open "
         "PR's `closingIssuesReferences` does not hold N.",
     ),
+    Rule(
+        "PRB-15",
+        "decisions-section",
+        "Every PR has a `## Decisions I made` section with at least one "
+        "non-blank line (`None.` when the work met no decision); at the final "
+        "stage, not `create-pr`'s placeholder line.",
+    ),
 )
 
 
@@ -128,6 +135,11 @@ RULES_BY_ID: dict[str, Rule] = {rule.rule_id: rule for rule in RULES}
 
 
 DOCS_PLACEHOLDER = "Docs: pending check-docs-sync"
+
+
+#: The start of the line ``create-pr`` writes into ``## Decisions I made``
+#: when it infers a body; a final body replaces it (PRB-15).
+DECISIONS_PLACEHOLDER = "<one plain line per decision"
 
 
 #: GitHub refuses a pull request body longer than this many characters.

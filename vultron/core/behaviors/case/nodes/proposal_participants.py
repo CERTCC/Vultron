@@ -36,16 +36,28 @@ from vultron.core.behaviors.case.nodes.participant.common import (
 from vultron.core.behaviors.case.nodes.participant.status import (
     CreateParticipantStatusNode,
 )
+from vultron.core.behaviors.case.nodes.proposal_case_inputs import (
+    REPORT_CASE_INPUTS_KEY,
+)
+from vultron.core.behaviors.case.report_author import report_author_id
 from vultron.core.behaviors.helpers import DataLayerActionWithPorts
 from vultron.core.behaviors.state_write_capable import StateWriteCapable
-from vultron.core.models._helpers import authored_times
+from vultron.core.models._helpers import _as_id, authored_times
+from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.case_participant import CaseParticipant
+from vultron.core.models.product import Product
+from vultron.core.models.product_status import ProductStatus
 from vultron.core.predicates.addressing import (
     participant_id_for_actor,
     same_actor_id,
 )
+from vultron.core.services.report_case_inputs import ReportCaseInputs
+from vultron.core.services.report_statements import (
+    statements_from_proposed,
+)
 from vultron.core.states.rm import RM
 from vultron.enums.roles import CVDRole
+from vultron.errors import BtNodePreconditionError, VultronNotFoundError
 from vultron.primitives import normalise_actor_id
 
 logger = logging.getLogger(__name__)
@@ -254,11 +266,17 @@ class AddOwnerParticipantNode(DataLayerActionWithPorts, StateWriteCapable):
     INPUT_PORTS: dict[str, PortInformation] = {
         **DataLayerActionWithPorts.INPUT_PORTS,
         "case_id": PortInformation(data_type=str, required=False),
+        REPORT_CASE_INPUTS_KEY: PortInformation(
+            data_type=ReportCaseInputs, required=False
+        ),
     }
 
     @classmethod
     def _domain_port_remappings(cls) -> dict[str, str]:
-        return {"case_id": "/case_id"}
+        return {
+            "case_id": "/case_id",
+            REPORT_CASE_INPUTS_KEY: f"/{REPORT_CASE_INPUTS_KEY}",
+        }
 
     def initialise(self) -> None:
         super().initialise()
@@ -267,6 +285,82 @@ class AddOwnerParticipantNode(DataLayerActionWithPorts, StateWriteCapable):
             self._case_id_bb = self.get_input("case_id")
         except NoDataAvailable, NotImplementedError:
             pass
+
+    def _report_statements(
+        self,
+        case: VulnerabilityCase,
+        roles: Sequence[CVDRole],
+        reporter_id: str | None,
+    ) -> tuple[list[Product], list[ProductStatus]]:
+        """The Case Owner's products and the reporter's statuses of them.
+
+        From the new case's inputs, which ``ResolveReportCaseInputsNode``
+        wrote this run, since a record is seated only for a case created
+        now: the products named under the Case Owner's vendor name, and
+        each item's statuses of them, authored by the report's sender
+        (ADR-0220, CM-37-001).  The case lists its items in the inputs'
+        order (``CreateCaseFromProposalNode``), which pairs each status with
+        its item's id.  Nothing for a Case Owner that is no vendor, whose
+        record holds no product (CM-36-002); no status with no
+        *reporter_id*, whose statuses they are.
+
+        Raises:
+            BtNodePreconditionError: The case lists a different number of
+                items than the inputs it was built from this run.
+        """
+        inputs = self._try_get_input(REPORT_CASE_INPUTS_KEY)
+        if (
+            not isinstance(inputs, ReportCaseInputs)
+            or not inputs.owner_products
+        ):
+            return [], []
+        if CVDRole.VENDOR not in roles:
+            self.logger.warning(
+                "%s: the proposal states %d product(s) for Case Owner '%s',"
+                " which holds no VENDOR role, so its record holds none"
+                " (CM-36-002)",
+                self.name,
+                len(inputs.owner_products),
+                self._owner_uri,
+            )
+            return [], []
+        item_ids = [_as_id(ref) or "" for ref in case.vulnerability_items]
+        if len(item_ids) != len(inputs.proposed_items):
+            raise BtNodePreconditionError(
+                f"case '{case.id_}' lists {len(item_ids)} item(s) but was"
+                f" built from {len(inputs.proposed_items)}"
+            )
+        statuses = (
+            [
+                (item_id, item.reporter_statuses)
+                for item_id, item in zip(
+                    item_ids, inputs.proposed_items, strict=True
+                )
+            ]
+            if reporter_id is not None
+            else []
+        )
+        return statements_from_proposed(
+            inputs.owner_products,
+            statuses,
+            reporter_id=reporter_id or "",
+            case_id=case.id_,
+            at=self._require_act_instant(),
+        )
+
+    def _reporter_id(self) -> str | None:
+        """The report's sender, whose statuses these are.
+
+        ``None`` when the case comes from no report.
+
+        Raises:
+            VultronNotFoundError: The report is not stored.
+            BtNodePreconditionError: The report names no sender.
+        """
+        assert self.datalayer is not None
+        if self._report_id is None:
+            return None
+        return report_author_id(self.datalayer, self._report_id)
 
     def update(self) -> Status:
         if (f := self._require_datalayer()) is not None:
@@ -323,11 +417,36 @@ class AddOwnerParticipantNode(DataLayerActionWithPorts, StateWriteCapable):
         # Roles come from the proposal (CP-09-007, ADR-0133) so role guards
         # (e.g. CheckVendorRoleNode) work for a VENDOR-role owner without
         # mislabelling a coordinator owner as a VENDOR.
+        roles = _effective_case_roles(self._case_roles)
+        products: list[Product] = []
+        product_statuses: list[ProductStatus] = []
+        if stored_case is not None:
+            try:
+                reporter_id = self._reporter_id()
+            except (VultronNotFoundError, BtNodePreconditionError) as exc:
+                # The statuses are the reporter's; with no reporter to name,
+                # the record is seated without them (ADR-0220).
+                self.logger.warning(
+                    "%s: no reporter for the Case Owner's report statuses"
+                    " in case '%s', which are not added: %s",
+                    self.name,
+                    case_id,
+                    exc,
+                )
+                reporter_id = None
+            products, product_statuses = self._report_statements(
+                stored_case, roles, reporter_id
+            )
         participant = CaseParticipant(
             attributed_to=self._owner_uri,
             context=case_id,
-            case_roles=_effective_case_roles(self._case_roles),
+            case_roles=roles,
             participant_statuses=[],
+            # ADR-0220: the record is born with the products the report
+            # names for it and the reporter's statuses of them, so the entry
+            # that carries the record carries them (CLP-07-021).
+            products=products,
+            product_statuses=product_statuses,
             **authored_times(self._require_act_instant()),
         )
 
@@ -358,10 +477,13 @@ class AddOwnerParticipantNode(DataLayerActionWithPorts, StateWriteCapable):
 
         logger.info(
             "%s: Added report receiver '%s' with roles %s at RM.RECEIVED"
-            " in case '%s' (ADR-0041 AC-1)",
+            " in case '%s', with %d product(s) and %d reporter status(es)"
+            " from its report (ADR-0041 AC-1, ADR-0220)",
             self.name,
             self._owner_uri,
             [r.value for r in participant.case_roles],
             case_id,
+            len(products),
+            len(product_statuses),
         )
         return Status.SUCCESS

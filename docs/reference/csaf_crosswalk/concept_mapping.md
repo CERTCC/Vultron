@@ -599,6 +599,22 @@ A CSAF document holds its vulnerabilities in `vulnerabilities[]`, each with iden
 <td markdown="span">Each CSAF note becomes one entry of the item's `vulNotes`, in order (CM-05-018). The note keeps CSAF's `category`. It holds CSAF's `text` as `content` and CSAF's `title` as `name`, the AS2 properties that mean the same. It holds CSAF's `audience` as `intendedAudience`, because AS2 `audience` names an object or a link, and CSAF's `audience` is free text. A note's `product_ids` and `group_ids` are per-vulnerability state, so the item refuses them (CM-05-020).</td>
 </tr>
 <tr markdown="1">
+<td markdown="span">`Product` on a vendor's `CaseParticipant` record</td>
+<td markdown="span">A full product name in `product_tree`, below a `vendor` branch</td>
+<td markdown="span">One to one</td>
+<td markdown="span">Mechanical</td>
+<td markdown="span">Mechanical</td>
+<td markdown="span">Built for CSAF → Vultron ([ADR-0220](../../adr/0220-affected-products-live-on-the-vendors-participant-record-as-authored-status-claims-and-fix-readiness-stays-binary.md)). A vendor's record holds its products, each with the CSAF `name`, the branch path below the `vendor` branch, and the `product_identification_helper` (CM-36-003). A product has no CSAF `product_id` of its own, because that token names a product inside one document. A case created from a CSAF report gives the Case Owner, when it is a vendor, the products below the `vendor` branch whose name is its own `name` (CSAF-02-009). Another vendor's products stay in the report until the Case Owner invites that vendor and names its vendor branches (CSAF-02-010). The projection that renders products back into `product_tree` is planned ([#6785](https://github.com/CERTCC/Vultron/issues/6785){:target="_blank"}).</td>
+</tr>
+<tr markdown="1">
+<td markdown="span">`ProductStatus` on a vendor's `CaseParticipant` record, with an author</td>
+<td markdown="span">`vulnerabilities[].product_status`, and the `remediations[]` and `flags[]` that name a product</td>
+<td markdown="span">Many to one</td>
+<td markdown="span">Interpretive</td>
+<td markdown="span">Mechanical</td>
+<td markdown="span">Built for CSAF → Vultron ([ADR-0220](../../adr/0220-affected-products-live-on-the-vendors-participant-record-as-authored-status-claims-and-fix-readiness-stays-binary.md)). One status holds what one author states about one product for one vulnerability item: the CSAF status lists the product is in, and the remediations and flags that name it by `product_ids`, without their `product_ids` and `group_ids` (CM-37-004, CM-37-005). A remediation or flag that names only `group_ids` is not read. Each status from a report is authored by the report's sender, so it stays the reporter's statement when it reaches a vendor's record (CSAF-02-008). The Case Owner reads the original report again when it invites a vendor, and the CASE_MANAGER checks the statuses its Invite carries before it puts them on the new record (CSAF-02-011). The CASE_MANAGER reads no CSAF document for an Invite: an Invite that carries no statuses gives the invitee none (CSAF-02-012).</td>
+</tr>
+<tr markdown="1">
 <td markdown="span">`CaseReference`, whose `url` Link carries CVE reference tags as `rel` values</td>
 <td markdown="span">`vulnerabilities[].references[]` and `document.references[]`, with `category` `external` or `self`</td>
 <td markdown="span">Many to one</td>

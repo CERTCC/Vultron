@@ -3,14 +3,15 @@ status: proposed
 date: 2026-12-03
 created: 2026-12-03
 updated: 2026-12-03
-revision: 2
+revision: 3
 deciders: Allen D. Householder
 consulted: >-
-  Claude Opus 5.5; the planning interview of Issue #6709; ADR-0122; ADR-0182;
+  Claude Opus 5.5; the planning interview of Issue #6709; ADR-0122; ADR-0182; ADR-0210;
   ADR-0200; ADR-0216; specs/em-behavior.yaml EMB-13; specs/received-status-handling.yaml
   RSH-03, RSH-07, RSH-09; specs/case-management.yaml CM-34;
   specs/vultron-protocol-spec.yaml VP-09
 informed: []
+partially_supersedes: 0210-how-the-case-manager-accepts-a-reported-p-x-or-a-value.md
 stakeholder_type: [project-contributor]
 ---
 
@@ -75,7 +76,7 @@ How do the measures tell a planned disclosure from a leak, a participant's breac
 
 Chosen option: "A planned disclosure follows a normal end, and a public-state claim states its basis", because it is the only option that tells all four bad endings apart without rewarding a participant that breaks the embargo, and it lets the measures read a log from any implementation.
 
-The decision has six parts.
+The decision has seven parts.
 
 1. **A planned disclosure follows a normal end.**
    A publication counts as planned only when the embargo has already ended on its own terms: at its end time, or early because fixes are ready or deployed.
@@ -100,14 +101,21 @@ The decision has six parts.
    A P or X that a participant made public while an embargo was active is an embargo breach.
    The measures record breaches as a path preference: for each participant, the breaches it made; for the case, its breaches, outside leaks and unknown causes.
    They are not ordering desiderata, so the chance models do not change.
-   Move advice already counts a publication during an embargo as a bad move, because it fails the own-terms goal.
+   Case advice already counts a publication during an embargo as a bad option, because it fails the own-terms goal.
 6. **The embargo does not outlive public awareness, a public exploit or observed attacks.**
    This goal is read from the ledger as it happened, not through the folded step, so it measures the lag between the signal and the embargo's end in a log from any implementation.
    It is met when the embargo ends within an allowance after the signal, measured on the CASE_MANAGER's commit stamps from the entry that records the first status reporting the signal, which is ledgered on receipt, to the embargo's exit.
    The allowance is a protocol default of 24 hours, documented as a parameter.
-   The goal is a path preference, because the chance models hold no time, so move advice does not band it.
+   The goal is a path preference, because the chance models hold no time, so case advice does not band it.
    The authored action rules that end the embargo once P, X or A is seen name this goal as their reason.
-   The goal is not one of move advice's desiderata, so the comparison of authored rules with generated rules still shows these rules as unscored.
+   The goal is not one of case advice's desiderata, so the comparison of authored rules with generated rules still shows these rules as unscored.
+7. **Observed attacks should end the embargo, but a case may declare them and keep it.**
+   A public vul leaves an embargo nothing to protect, and a public exploit implies public awareness, so a case that declares P or X has no active embargo.
+   Attacks can be observed while the vul is not public, so A does not imply P and does not make the embargo moot.
+   So the protocol lets a case declare A and keep its embargo, and says only that the embargo should end (VP-09-003).
+   Adopting A no longer ends the embargo for every implementation, which replaces that part of [ADR-0210](0210-how-the-case-manager-accepts-a-reported-p-x-or-a-value.md).
+   The reference implementation ends it in the act that adopts A, as best practice stricter than the protocol.
+   How long the embargo has left when attacks are seen matters: keeping it three months after attacks is worse than keeping it a few days, and how to measure that is still open.
 
 ### Consequences
 

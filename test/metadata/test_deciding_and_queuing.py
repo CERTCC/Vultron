@@ -1,0 +1,253 @@
+#  Copyright (c) 2026 Carnegie Mellon University and Contributors.
+#  - see Contributors.md for a full list of Contributors
+#  - see ContributionInstructions.md for information on how you can Contribute to this project
+#  Vultron Multiparty Coordinated Vulnerability Disclosure Protocol Prototype is
+#  licensed under a MIT (SEI)-style license, please see LICENSE.md distributed
+#  with this Software or contact permission@sei.cmu.edu for full terms.
+#  Created, in part, with funding and support from the United States Government
+#  (see Acknowledgments file). This program may include and/or can make use of
+#  certain third party source code, object code, documentation and other files
+#  ("Third Party Software"). See LICENSE.md for more details.
+#  Carnegie Mellon®, CERT® and CERT Coordination Center® are registered in the
+#  U.S. Patent and Trademark Office by Carnegie Mellon University
+"""Pins ``deciding-and-queuing.md``, the one rule for what agents queue (PAD-21).
+
+Each requirement of PAD-21 is written in one shared document; these tests check
+that the document carries each rule, and that the documents which used to hold
+parts of it point to it instead.
+"""
+
+from __future__ import annotations
+
+import re
+from pathlib import Path
+
+import pytest
+
+REPO_ROOT = Path(__file__).parents[2]
+SHARED = REPO_ROOT / ".agents" / "skills" / "shared"
+DOC = SHARED / "deciding-and-queuing.md"
+DOC_NAME = DOC.name
+
+
+def _text(path: Path) -> str:
+    return path.read_text(encoding="utf-8")
+
+
+def _section(text: str, heading: str) -> str:
+    """The body of the ``##`` section whose heading starts with *heading*.
+
+    Whitespace is collapsed, so a phrase matches across a line wrap.
+    """
+    match = re.search(
+        rf"^## {re.escape(heading)}.*?$(.*?)(?=^## |\Z)", text, re.M | re.S
+    )
+    assert match, f"no `## {heading}` section"
+    return " ".join(match.group(1).split())
+
+
+#: Per rule: its section of the shared document, and the phrases that state
+#: the rule there, so a rewrite that drops or inverts the rule fails.
+_RULE_SECTIONS = [
+    (
+        "PAD-21-001",
+        "1. Intent belongs to the maintainer",
+        ["Decide means yourself", 'under "Decisions I made"'],
+    ),
+    (
+        "PAD-21-004",
+        "3. Ask one level up",
+        ["climb to the intent question underneath it and queue that one"],
+    ),
+    (
+        "PAD-21-005",
+        "4. A rule the case contradicts",
+        [
+            "do not write a one-off exception",
+            "build on the rewrite, and queue the rewrite",
+            "An inverted premise is the same event",
+        ],
+    ),
+    (
+        "PAD-21-006",
+        "5. An emerging rule",
+        ["The work depends on it:", "record it as a learning for `learn`"],
+    ),
+    (
+        "PAD-21-007",
+        "6. Keep working",
+        [
+            'Stop and wait for an answer only when a "no" would throw away '
+            "most of your work",
+            "build your choice, queue the item, and keep going",
+        ],
+    ),
+    (
+        "PAD-21-008",
+        "7. What holds a PR",
+        [
+            "hold their PR in draft until the maintainer answers",
+            "a change to a spec, note or ADR",
+            "a choice between two rules that disagree",
+            "Every other queued item merges normally",
+            "`**Queued, holds this PR:**`",
+        ],
+    ),
+    (
+        "PAD-21-010",
+        "8. Past answers carry their reasons",
+        [
+            "quotes their words or links to them",
+            "A paraphrase does not count",
+            "applied your reason",
+        ],
+    ),
+    (
+        "PAD-21-012",
+        "9. Relays filter first",
+        ["answer it yourself", "rewrite it one level up (§ 3) and queue it"],
+    ),
+]
+
+
+@pytest.mark.parametrize(
+    ("heading", "phrases"),
+    [
+        pytest.param(
+            heading, phrases, marks=pytest.mark.spec(spec_id), id=spec_id
+        )
+        for spec_id, heading, phrases in _RULE_SECTIONS
+    ],
+)
+def test_each_rule_is_stated_in_its_section(
+    heading: str, phrases: list[str]
+) -> None:
+    section = _section(_text(DOC), heading)
+    missing = [p for p in phrases if p not in section]
+    assert not missing, f"§ {heading!r} no longer says: {missing}"
+
+
+#: Per skill, the phrase that states how it honours the hold.
+_HOLD_BEHAVIOUR = {
+    "create-pr": "never for a body that carries",
+    "pr-execute": "and leave the draft",
+    "pr-ship": "carries no `**Queued, holds this PR:**` item",
+}
+
+
+@pytest.mark.spec("PAD-21-008")
+@pytest.mark.parametrize("skill", sorted(_HOLD_BEHAVIOUR), ids=lambda s: s)
+def test_the_skills_that_draft_and_undraft_a_pr_honour_the_hold(
+    skill: str,
+) -> None:
+    raw = _text(REPO_ROOT / ".agents" / "skills" / skill / "SKILL.md")
+    text = " ".join(raw.split())
+    assert "**Queued, holds this PR:**" in text
+    assert _HOLD_BEHAVIOUR[skill] in text
+    assert "deciding-and-queuing.md` § 7" in text
+
+
+@pytest.mark.spec("PAD-21-008")
+def test_one_check_counts_held_items() -> None:
+    section = _section(_text(DOC), "7. What holds a PR")
+    assert "grep -cE '^[-*] \\*\\*Queued, holds this PR:\\*\\*'" in section
+    assert "re-run `pr-ship`" in section
+
+
+@pytest.mark.spec("PAD-21-002", "PAD-21-003")
+class TestQueueTest:
+    """§ 2 names both halves, the four kinds and the exclusions."""
+
+    @pytest.fixture
+    def section(self) -> str:
+        return _section(_text(DOC), "2. The queue test")
+
+    @pytest.mark.parametrize(
+        "kind",
+        [
+            "acceptance criteria",
+            "two rules that disagree",
+            "ambiguous rule wording",
+            "spec, note or ADR",
+        ],
+    )
+    def test_each_kind_is_named(self, section: str, kind: str) -> None:
+        assert kind in section
+
+    @pytest.mark.parametrize(
+        "exclusion",
+        [
+            "exactly what the issue asked",
+            "following a rule that fits",
+            "a step a rule requires",
+            "easy to undo",
+            "Uncertainty alone does not queue",
+        ],
+    )
+    def test_each_exclusion_is_named(
+        self, section: str, exclusion: str
+    ) -> None:
+        assert exclusion in section
+
+
+@pytest.mark.spec("PAD-21-009")
+def test_a_rule_mandated_ask_is_a_queued_item_that_holds_its_pr() -> None:
+    section = _section(_text(DOC), "7. What holds a PR")
+    assert "ADR-0120" in section
+    assert "holds its PR" in section
+
+
+@pytest.mark.spec("PAD-21-010")
+def test_the_standing_answer_quotes_and_links_the_maintainer() -> None:
+    section = _section(_text(DOC), "8. Past answers carry their reasons")
+    assert '"update ADRs in place where appropriate is approved"' in section
+    assert (
+        "https://github.com/CERTCC/Vultron/issues/6832#issuecomment-"
+        in section
+    )
+
+
+@pytest.mark.spec("PAD-21-013")
+@pytest.mark.parametrize(
+    "path",
+    [
+        SHARED / "asking-the-user.md",
+        SHARED / "completeness-doctrine.md",
+        SHARED / "pr-body-guide.md",
+        REPO_ROOT / "notes" / "agentic-workflow.md",
+    ],
+    ids=lambda p: p.name,
+)
+def test_the_documents_that_held_parts_of_the_rule_point_to_it(
+    path: Path,
+) -> None:
+    assert DOC_NAME in _text(path)
+
+
+@pytest.mark.spec("PAD-21-013")
+def test_agents_md_skill_interaction_rules_points_to_it() -> None:
+    section = _section(
+        _text(REPO_ROOT / "AGENTS.md"), "Skill Interaction Rules"
+    )
+    assert DOC_NAME in section
+
+
+@pytest.mark.spec("PAD-21-005")
+def test_gate_2_follows_the_contradicted_rule_handling() -> None:
+    doctrine = _text(SHARED / "completeness-doctrine.md")
+    match = re.search(r"^### Gate 2.*?(?=^## )", doctrine, re.M | re.S)
+    assert match, "no Gate 2 section"
+    gate2 = match.group(0)
+    assert f"`{DOC_NAME}` § 4" in gate2
+    assert "holds in draft" in gate2
+
+
+@pytest.mark.spec("PAD-21-011")
+def test_both_pr_templates_carry_the_decisions_section() -> None:
+    guide = _text(SHARED / "pr-body-guide.md")
+    assert guide.count("\n## Decisions I made\n") == 2
+    assert "**Queued:**" in guide
+    create_pr = _text(
+        REPO_ROOT / ".agents" / "skills" / "create-pr" / "SKILL.md"
+    )
+    assert create_pr.count("\n## Decisions I made\n") == 2

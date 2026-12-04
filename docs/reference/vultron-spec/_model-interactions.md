@@ -101,7 +101,8 @@ from vultron.metadata.specs.docs_render import requirement_callout; print(requir
 The register rejects the revision's entry.
 EM returns to `Active` once no other revision is open.
 No consent row changes, the owner's included, and the prior terms stand.
-One case differs: when the rejected revision is the last open one and the case is already public, exploited or attacked, the same act also terminates the embargo.
+One case differs: when the rejected revision is the last open one and the case is already public or its exploit is public, the same act also terminates the embargo.
+With only attacks observed, the general rule applies: the embargo is recommended to end (VP-09-003).
 
 ```python exec="true" idprefix=""
 from vultron.metadata.specs.docs_render import requirement_callout; print(requirement_callout("MSM-07-009", "MSM-07-030", "MSM-07-033", "MSM-07-031", "MSM-07-032", "EMB-04-002"))
@@ -215,20 +216,22 @@ from vultron.metadata.specs.docs_render import requirement_callout; print(requir
 #### Side-effects
 
 After the canonical write, the CASE_MANAGER evaluates what the new canonical state requires.
-When the adopted status sets Public Aware, Exploit Public, or Attacks Observed ([§8.2 PXA — Public Aware, Exploit Public, Attacks Observed](tracking-models.md#82-pxa-public-aware-exploit-public-attacks-observed)), the CASE_MANAGER ends an active embargo in the same act.
+When the adopted status sets Public Aware or Exploit Public ([§8.2 PXA — Public Aware, Exploit Public, Attacks Observed](tracking-models.md#82-pxa-public-aware-exploit-public-attacks-observed)), the CASE_MANAGER ends an active embargo in the same act.
+When it sets Attacks Observed, the CASE_MANAGER is recommended, not required, to end an active embargo in the same act.
 
 **The check follows the canonical write, never precedes it.**
 What is written is the `CaseStatus` record that holds the case's shared EM and PXA values.
 The check reads that written record, so the side-effect always follows from canonical state, not from an unadopted claim.
 
 ```python exec="true" idprefix=""
-from vultron.metadata.specs.docs_render import requirement_callout; print(requirement_callout("RSH-03-001"))
+from vultron.metadata.specs.docs_render import requirement_callout; print(requirement_callout("RSH-03-001", "VP-09-003"))
 ```
 
 !!! note "One authorization covers the teardown"
     The adoption gate is the only authorization point.
     The Case Owner's authorization of a non-owner's P, X or A value, or the Case Owner's own report of it, also authorizes the embargo teardown that the value calls for.
-    No second approval is asked, so the case never settles with public awareness, a public exploit or observed attacks beside an active embargo, which the cross-machine invariants of [§8.3 Case State as a Compound Tuple](tracking-models.md#83-case-state-as-a-compound-tuple) forbid.
+    No second approval is asked, so the case never settles with public awareness or a public exploit beside an active embargo, which the cross-machine invariants of [§8.3 Case State as a Compound Tuple](tracking-models.md#83-case-state-as-a-compound-tuple) forbid.
+    Observed attacks beside an active embargo are allowed, but the embargo is recommended to end (VP-09-003).
     The invariants are judged when each CASE_MANAGER act commits: inside the adopting act, the adopted status is recorded just before the termination.
     A policy that must delay a teardown decides at adoption, by not adopting yet.
     If the teardown fails for another reason, the reference implementation records the contradiction as a diagnostic note on the case rather than leaving it silent.

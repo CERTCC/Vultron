@@ -21,8 +21,9 @@ for "let it through, say nothing"). They are wired in ``.claude/settings.json``.
   The reply is already on screen when ``Stop`` fires, so the check cannot
   hide it: a blocked reply goes back to the agent as the ``reason``, and the
   agent posts a rewrite before the turn ends and the maintainer answers. After
-  :data:`MAX_STOP_BLOCKS` blocks in a row for one session the reply goes
-  through with a warning, so a question the agent cannot fix does not loop.
+  :data:`MAX_STOP_BLOCKS` blocks in a row for one session the next rewrite
+  goes through unchecked, with a warning, so a question the agent cannot fix
+  neither loops nor pays for a check whose verdict would be ignored.
 - ``PreToolUse`` on ``AskUserQuestion`` checks the rendered question and its
   options before the maintainer sees them; a blocked call is denied with the
   findings as the reason.
@@ -52,6 +53,20 @@ MAX_STOP_BLOCKS = 2
 
 _FENCE = re.compile(r"^\s*(```|~~~)")
 _QUESTION_LINE = re.compile(r"^\s*[*_]*Question:", re.MULTILINE)
+#: An inline code span: a run of backticks, the code, the same run again.
+#: A span may wrap onto the next line of its paragraph, as CommonMark allows.
+_INLINE_CODE = re.compile(r"(?<!`)(`+)(?!`)[\s\S]+?(?<!`)\1(?!`)")
+#: A bare URL, its scheme in either case. A balanced ``(...)`` is part of
+#: it, as in a Wikipedia path. It ends on a character that cannot close a
+#: sentence, so the ``?`` that ends "did you read https://example.org/a?"
+#: stays in the prose.
+_URL_CHAR = r"[^\s<>()\[\]`]"
+_URL_PARENS = r"\([^\s<>()\[\]`]*\)"
+_URL = re.compile(
+    rf"https?://(?:{_URL_PARENS}|{_URL_CHAR})*"
+    rf"(?:{_URL_PARENS}|[^\s<>()\[\]`.,;:!?'\"])",
+    re.IGNORECASE,
+)
 
 
 class _HookPayload(BaseModel):
@@ -128,18 +143,30 @@ def _prose_lines(text: str) -> list[str]:
     return lines
 
 
+def _without_code_and_urls(paragraph: str) -> str:
+    """``paragraph`` with its inline code spans and URLs removed."""
+    return _URL.sub("", _INLINE_CODE.sub("", paragraph))
+
+
 def ends_with_question(text: str) -> bool:
     """Whether a reply asks the maintainer something.
 
     True when the reply's last paragraph outside code blocks contains a
     question mark, or any line opens a ``Question:`` block (the form a
-    sub-agent hands a decision back in).
+    sub-agent hands a decision back in). A question mark inside inline code
+    (`` `a ? b : c` ``) or a URL's query string asks nothing, so it is not
+    counted. Only a URL with its ``http://`` or ``https://`` scheme is
+    recognized; a bare ``www.example.org/?q=1`` still counts as a question.
+    A backtick with no closing run opens no code span, so a ``?`` after it
+    still counts.
     """
     prose = _prose_lines(text)
     if _QUESTION_LINE.search("\n".join(prose)):
         return True
     paragraphs = "\n".join(prose).strip().split("\n\n")
-    return "?" in paragraphs[-1] if paragraphs else False
+    return (
+        "?" in _without_code_and_urls(paragraphs[-1]) if paragraphs else False
+    )
 
 
 def last_reply_from_transcript(transcript: Path) -> str:
@@ -179,27 +206,33 @@ def _with_warnings(
 def stop_hook(
     payload: StopPayload, check: Checker, state_dir: Path
 ) -> HookOutput | None:
-    """Check a reply that ends with a question; block it on any finding."""
+    """Check a reply that ends with a question; block it on any finding.
+
+    The block count is read before the check runs: a rewrite that would be
+    let through whatever the readers say costs no check. A reply that asks
+    nothing ends the run of blocks, so its count is cleared too.
+    """
     reply = last_reply(payload)
-    if not ends_with_question(reply):
-        return None
     counter = state_dir / f"{payload.session_id}.stop-blocks"
+    if not ends_with_question(reply):
+        counter.unlink(missing_ok=True)
+        return None
     blocks = 0
     if payload.stop_hook_active and counter.exists():
         blocks = int(counter.read_text(encoding="utf-8").strip() or 0)
-    report = check(reply, ItemKind.QUESTION)
-    if not report.blocked:
-        counter.unlink(missing_ok=True)
-        return _with_warnings({}, report)
     if blocks >= MAX_STOP_BLOCKS:
         counter.unlink(missing_ok=True)
         output: HookOutput = {
             "systemMessage": (
-                f"ask-check: this question still fails after {blocks} rewrites"
-                " and goes through unchanged:\n" + report.render_findings()
+                f"ask-check: this question was sent back {blocks} times;"
+                " the rewrite goes through unchecked."
             )
         }
         return output
+    report = check(reply, ItemKind.QUESTION)
+    if not report.blocked:
+        counter.unlink(missing_ok=True)
+        return _with_warnings({}, report)
     state_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
     counter.write_text(str(blocks + 1), encoding="utf-8")
     return _with_warnings(

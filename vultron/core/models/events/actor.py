@@ -16,6 +16,7 @@ from vultron.core.models.events.base import (
     MessageSemantics,
     VultronEvent,
 )
+from vultron.core.models.report_statements import ReportStatements
 from vultron.primitives import normalise_actor_id
 
 if TYPE_CHECKING:
@@ -288,6 +289,16 @@ class InviteActorToCaseReceivedEvent(LedgerPositionedEvent):
         (CM-11-050).
         """
         return self.activity.roles
+
+    @property
+    def report_statements(self) -> ReportStatements | None:
+        """What the case's original report states about the invitee.
+
+        Its products and the reporter's statuses of them, on the Case
+        Owner's Invite (``reportStatements``, ADR-0220); ``None`` when the
+        Invite carries none, and the invitee's record then starts with none.
+        """
+        return self.activity.report_statements
 
 
 class AcceptInviteActorToCaseReceivedEvent(VultronEvent):

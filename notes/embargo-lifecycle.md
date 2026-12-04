@@ -584,8 +584,8 @@ its persist (SYNC-12-004) and stalls every later entry (SYNC-14-001).
 **The owner's `Update(EmbargoEvent{status: REJECTED})` decides one proposal**; EM stays
 `PROPOSED`/`REVISE` while another is open (EP-08-003). Rejecting the last open
 revision after P/X/A rejects it and then, in the same act, runs the terminate
-path (ET), so the prior terms do not stand when the act ends (EMB-04-002,
-MSM-07-032).
+path (ET), so the prior terms do not stand when the act ends (EMB-04-002 for P
+and X, RSH-03-007 for A, MSM-07-032).
 
 **RSH-04-002 on the relay trees.** These received trees add no
 `EmitCaseStatusUpdateNode`: the guarded commit records the causing activity and
