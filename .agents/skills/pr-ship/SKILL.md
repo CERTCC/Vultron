@@ -16,9 +16,9 @@ description: >
 Single entry point for the full triage → execute → verify pipeline. Run this
 after pushing a branch with an open PR and let it complete. The only expected
 pauses are in execute: the two gates, a `defer-ask` (may I defer this?) and an
-`inversion-halt` (a premise was overturned), and a decision a fix needs
-(`completeness-doctrine.md` § "Ask, Then Finish"). All other steps run
-unattended.
+`inversion-halt` (a premise was overturned), and a decision a fix needs that
+`deciding-and-queuing.md` queues (`completeness-doctrine.md` § "Ask, Then
+Finish"); execute builds its choice meanwhile. All other steps run unattended.
 
 ## Quick Start
 
@@ -93,7 +93,7 @@ conflict sends nothing back: verify does not require the base tip (PAD-18-005).
 for user input between steps. When a sub-skill returns, proceed immediately to
 the next step without pausing. The only valid mid-pipeline stops are inside
 pr-execute: its two gate prompts, `defer-ask` and `inversion-halt`, and a
-decision a fix needs. Every other step transition is automatic.
+queued decision a fix needs. Every other step transition is automatic.
 
 ## Workflow
 
@@ -166,11 +166,13 @@ If resuming past execute: print `⏩ Skipping execute — artifact found at .cla
 
 Otherwise: invoke the `pr-execute` skill with the PR number.
 
-If execute pauses for a `defer-ask`, an `inversion-halt`, or a decision a fix
-needs: wait for the user's response, then continue. On silence, execute applies
-its own rule (fix-now for a defer-ask, or hold the PR if it cannot be finished;
-halt the PR for an inversion-halt or an unanswered decision, recorded as
-`outcome: halted` with the question stated on the PR). These are the only
+If execute pauses for a `defer-ask`, an `inversion-halt`, or a queued decision a
+fix needs: wait for the user's response, then continue. On silence, execute
+applies its own rule (fix-now for a defer-ask, or hold the PR if it cannot be
+finished; for an inversion-halt, or a queued decision that holds the PR
+(`deciding-and-queuing.md` § 7), keep the built choice and halt the PR,
+recorded as `outcome: halted` with the question stated on the PR; any other
+queued decision stays in the body and the PR proceeds). These are the only
 interactive pauses in the pipeline. An unsupervised `pr-ship` never files a
 deferral issue, or a Concern in place of the decision, as a way to proceed.
 
@@ -193,7 +195,9 @@ gh pr view <number> --json isDraft --jq .isDraft
 ```
 
 If it still reads `true`, the execute artifact recorded
-`final_ci_status: "passing"`, and no result is `outcome: halted`, the
+`final_ci_status: "passing"`, no result is `outcome: halted`, and the body
+carries no `**Queued, holds this PR:**` item (PAD-21-008, counted by the
+check in `shared/deciding-and-queuing.md` § 7), the
 transition execute owed was missed — make it now (PAD-18-029):
 
 ```bash

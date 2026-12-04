@@ -6,6 +6,10 @@ every session, including interview skills (`grill-me`, `plan-issue`, `learn`,
 § "Skill Interaction Rules" points here and names the core rules; this file
 holds the full rules, reasoning and examples.
 
+Whether a decision reaches the user at all, and whether the work waits for the
+answer, is `deciding-and-queuing.md`'s question; this file starts once that
+file says the item is queued.
+
 The goal: the user can answer without asking "what do you mean?" first. Every
 round trip spent decoding a question wastes time and tokens.
 
