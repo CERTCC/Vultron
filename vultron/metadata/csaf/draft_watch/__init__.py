@@ -10,7 +10,7 @@
 #  ("Third Party Software"). See LICENSE.md for more details.
 #  Carnegie Mellon®, CERT® and CERT Coordination Center® are registered in the
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
-"""Say whether the CSAF 2.1 draft upstream has a new stage or changes what the models depend on.
+"""Say whether upstream CSAF 2.1 has a new stage or changes what the models depend on.
 
 The scheduled ``CSAF Draft Watch`` workflow (CSAF-05-005) runs this script
 over two checkouts of ``oasis-tcs/csaf``: one at the pinned commit
