@@ -12,12 +12,10 @@ import pytest
 from vultron.metadata.planning.targeted_tests import (
     build_index,
     follow_reexports,
-    widen_index,
 )
 from vultron.metadata.planning.targeted_tests.index import (
     importers,
     module_exports,
-    module_reader,
 )
 from vultron.metadata.specs.backstop import FileChange, index_test_file
 
@@ -252,11 +250,10 @@ ROOT = Path(__file__).resolve().parents[2]
 def test_an_embargo_example_change_selects_its_examples_test() -> None:
     """The #6222 case: the test reaches ``embargo.py`` via ``vocab_examples``.
 
-    The real test file and the real ``vultron`` modules, followed as
-    :func:`build_index` follows them, but with that one file indexed: the
-    whole tree's index took 11.5 s alone, over the unit budget, to answer
-    for one file (#6855). The test imports no test-side module, so there is
-    nothing for :func:`widen_index` to fold in.
+    The real test file and the real ``vultron`` modules, indexed alone: the
+    whole tree's index took 11.5 s, over the unit budget, to answer for one
+    file (#6855). ``test_build_index_of_some_paths_matches_the_whole_index``
+    holds the two forms of :func:`build_index` to the same entries.
     """
     path = "vultron/wire/as2/vocab/examples/embargo.py"
     source = (ROOT / path).read_text(encoding="utf-8")
@@ -266,14 +263,8 @@ def test_an_embargo_example_change_selects_its_examples_test() -> None:
         if text.startswith("def activate_embargo(")
     )
     test = "test/wire/as2/vocab/test_vocab_embargo_examples.py"
-    indexed = index_test_file(test, (ROOT / test).read_text(encoding="utf-8"))
-    assert indexed is not None
-    assert not indexed.test_imports, "widen_index has helpers to fold in"
-    index = follow_reexports(
-        widen_index({test: indexed}, {}), module_reader(ROOT)
-    )
     change = FileChange(path, source, frozenset({line}))
-    assert importers(change, index) == [test]
+    assert importers(change, build_index(ROOT, [test])) == [test]
 
 
 # ---------------------------------------------------------------------------

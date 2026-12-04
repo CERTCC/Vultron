@@ -876,8 +876,14 @@ Fix the cost first: share an expensive setup (a module fixture plus an
 `xdist_group`, so `--dist loadgroup` builds it once, not on each worker), run a
 render the way the build does, or call in process instead of spawning a child.
 Mark a test `@pytest.mark.ci_only("<why it cannot fit>")` only when it still
-cannot fit; a mark without a reason is a usage error. Do not mark a heavy test
-`integration` to move it out of the unit run: the local gate runs that tier.
+cannot fit; a test whose mark gives no reason errors when it runs, which CI
+makes it do. Do not mark a heavy test `integration` to move it out of the unit
+run: the local gate runs that tier. A run whose every selected test is
+`ci_only` exits 0 and says so, as an empty selection does.
+
+The report is advisory, never a red build, because a time varies with load.
+An agent that meets an `OVER` line confirms it alone, then fixes the test or
+files an issue for it.
 
 ### A Single-File Re-Run of an `integration` or `ci_only` Test Needs `-m ""`
 

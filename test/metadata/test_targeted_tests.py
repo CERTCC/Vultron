@@ -463,6 +463,37 @@ def test_build_index_reads_helpers_from_disk(tmp_path: Path) -> None:
     assert selection.tests == ["test/test_uses_ledger.py"]
 
 
+def test_build_index_of_some_paths_matches_the_whole_index(
+    tmp_path: Path,
+) -> None:
+    """Indexing named files reads only the helpers they reach, and gives
+    each the entry the whole index gives it (#6855)."""
+    files = {
+        "test/support/__init__.py": "",
+        "test/support/outer.py": "from test.support.inner import g\n",
+        "test/support/inner.py": "from vultron.a.mod import changed_fn\n",
+        "test/support/unreached.py": "this does not parse (\n",
+        "test/pkg/__init__.py": "from vultron.b import h\n",
+        "test/x/test_via.py": (
+            "from test.support.outer import f\nimport test.pkg\n"
+        ),
+        "test/x/test_other.py": "from vultron.c import k\n",
+        "test/x/test_broken.py": "def (\n",
+    }
+    for rel, text in files.items():
+        (tmp_path / rel).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / rel).write_text(text)
+    whole = build_index(tmp_path)
+    some = build_index(
+        tmp_path, ["test/x/test_via.py", "test/x/test_broken.py"]
+    )
+    assert list(some) == ["test/x/test_via.py"]
+    assert some["test/x/test_via.py"] == whole["test/x/test_via.py"]
+    assert {"test.support.inner", "test.pkg"} <= some[
+        "test/x/test_via.py"
+    ].test_imports
+
+
 @pytest.mark.spec("PAD-18-002")
 def test_hub_threshold_does_not_demote_importers() -> None:
     """Selection needs every importer; spec-backstop's hub cut is precision."""

@@ -498,7 +498,7 @@ def test_a_red_part_does_not_cancel_its_siblings() -> None:
 #: The directories the local gate no longer selects whole (PAD-18-002,
 #: #6852): their whole-repo rules run on CI only, so CI must collect each in
 #: full.
-CI_ONLY_WHOLE_DIRS = ("test/architecture", "test/metadata")
+WHOLE_REPO_RULE_DIRS = ("test/architecture", "test/metadata")
 
 
 def whole_dir_owners(directory: str, parts: tuple[Part, ...]) -> list[str]:
@@ -564,7 +564,7 @@ def test_the_part_step_adds_no_selection_of_its_own() -> None:
     extra = run_line_selectors(_step_run(TEST_JOB, "pytest"))
     assert not extra, (
         f"the part's pytest step carries {extra}, which may cut "
-        f"{CI_ONLY_WHOLE_DIRS} from every part unseen"
+        f"{WHOLE_REPO_RULE_DIRS} from every part unseen"
     )
 
 
@@ -578,8 +578,10 @@ def test_an_option_on_the_part_step_is_reported() -> None:
 
 
 @pytest.mark.spec("PAD-18-002", "PAD-18-008")
-@pytest.mark.parametrize("directory", CI_ONLY_WHOLE_DIRS)
-def test_ci_collects_each_ci_only_directory_in_full(directory: str) -> None:
+@pytest.mark.parametrize("directory", WHOLE_REPO_RULE_DIRS)
+def test_ci_collects_each_whole_repo_rule_directory_in_full(
+    directory: str,
+) -> None:
     """The local gate leaves these directories to CI, so CI runs all of them.
 
     `targeted-tests` selects only a change's own tests (#6852). The
@@ -602,7 +604,9 @@ def test_ci_collects_each_ci_only_directory_in_full(directory: str) -> None:
     )
 
 
-def test_an_ignore_inside_a_ci_only_directory_leaves_it_unowned() -> None:
+def test_an_ignore_inside_a_whole_repo_rule_directory_leaves_it_unowned() -> (
+    None
+):
     """The control: a catch-all that drops a subdirectory owns nothing."""
     parts = (
         Part("core", ("test/core",), ()),
@@ -611,7 +615,7 @@ def test_an_ignore_inside_a_ci_only_directory_leaves_it_unowned() -> None:
     assert whole_dir_owners("test/metadata", parts) == []
 
 
-def test_a_ci_only_directory_the_catch_all_ignores_unclaimed_is_unowned() -> (
+def test_a_whole_repo_rule_directory_the_catch_all_ignores_unclaimed_is_unowned() -> (
     None
 ):
     """And a matrix that ignores it in the catch-all and claims it nowhere."""
@@ -622,7 +626,7 @@ def test_a_ci_only_directory_the_catch_all_ignores_unclaimed_is_unowned() -> (
     assert whole_dir_owners("test/metadata", parts) == []
 
 
-def test_a_catch_all_that_runs_a_ci_only_directory_owns_it() -> None:
+def test_a_catch_all_that_runs_a_whole_repo_rule_directory_owns_it() -> None:
     """A valid matrix with no named part for the directory is not a red."""
     parts = (
         Part("core", ("test/core",), ()),
@@ -631,7 +635,9 @@ def test_a_catch_all_that_runs_a_ci_only_directory_owns_it() -> None:
     assert whole_dir_owners("test/metadata", parts) == ["rest"]
 
 
-def test_two_parts_collecting_a_ci_only_directory_are_both_owners() -> None:
+def test_two_parts_collecting_a_whole_repo_rule_directory_are_both_owners() -> (
+    None
+):
     """Two owners run it twice, which the test reports as not exactly one."""
     parts = (
         Part("meta", ("test/metadata",), ()),

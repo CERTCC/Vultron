@@ -17,6 +17,7 @@ import json
 import shlex
 import tomllib
 from pathlib import Path
+from typing import Any, cast
 
 import pytest
 
@@ -28,6 +29,7 @@ from test.support.budgets import (
     MEMORY_BUDGET_MIB,
     UNIT_TIME_BUDGET_SECONDS,
     WORKER_BUDGET_MIB,
+    BudgetCollector,
     MeasuredCost,
     report_lines,
     write_records,
@@ -161,7 +163,7 @@ def test_a_ci_only_test_is_listed_apart_from_the_tests_over_budget() -> None:
 
 def test_an_empty_run_reports_no_peak() -> None:
     lines = report_lines([])
-    assert lines[1].startswith("0 tests measured, 0 over budget")
+    assert lines[1].startswith("0 tests measured, 0 over budget, 0 crashed")
     assert not any(line.startswith("highest") for line in lines)
 
 
@@ -176,18 +178,22 @@ def test_the_records_round_trip_as_json_lines(tmp_path: Path) -> None:
         "rss_peak_mib": 1000.0,
         "integration": True,
         "ci_only": False,
+        "crashed": False,
     }
 
 
 @pytest.mark.spec("TB-14-012")
+@pytest.mark.parametrize("workers", ["0", "2"], ids=["one process", "xdist"])
 def test_the_report_measures_each_test_of_a_run(
-    pytester: pytest.Pytester, monkeypatch: pytest.MonkeyPatch
+    pytester: pytest.Pytester, monkeypatch: pytest.MonkeyPatch, workers: str
 ) -> None:
-    """Each test's peak rise and tier are its own, read in a fresh process.
+    """Each test's peak rise and tier are its own, read in a fresh process,
+    and reach the report from an xdist worker too.
 
     The child holds 64 MiB, well under the budget, so this test does not
     itself cost what it checks for; that a figure over the budget is named
-    is :func:`test_the_report_names_each_test_over_budget_first`'s.
+    is :func:`test_the_report_names_each_test_over_budget_first`'s.  A
+    skipped test, whose setup the measuring hook never sees, still records.
     """
     pytester.makepyfile(
         test_heavy="""
@@ -200,8 +206,12 @@ def test_the_report_measures_each_test_of_a_run(
         def test_tiered() -> None:
             pass
 
-        @pytest.mark.ci_only("measured apart")
+        @pytest.mark.ci_only(reason="measured apart")
         def test_marked() -> None:
+            pass
+
+        @pytest.mark.skip(reason="never set up")
+        def test_skipped() -> None:
             pass
 
         def test_heavy() -> None:
@@ -218,12 +228,14 @@ def test_the_report_measures_each_test_of_a_run(
         f"--budget-json={json_path}",
         "-p",
         "no:cacheprovider",
+        "-n",
+        workers,
     )
-    result.assert_outcomes(passed=4)
+    result.assert_outcomes(passed=4, skipped=1)
     result.stdout.fnmatch_lines(
         [
             "*test budgets*",
-            "4 tests measured, 0 over budget*",
+            "5 tests measured, 0 over budget, 0 crashed*",
             "ci_only  *test_marked*",
         ]
     )
@@ -238,6 +250,7 @@ def test_the_report_measures_each_test_of_a_run(
     assert records["test_heavy"]["integration"] is False
     assert records["test_tiered"]["integration"] is True
     assert records["test_marked"]["ci_only"] is True
+    assert records["test_skipped"]["rss_growth_mib"] == 0
     assert records["test_light"]["ci_only"] is False
 
 
@@ -252,23 +265,141 @@ def test_without_the_option_nothing_is_reported(
 
 @pytest.mark.spec("TB-14-012")
 @pytest.mark.parametrize(
-    "mark",
+    ("mark", "workers"),
     [
-        "@pytest.mark.ci_only",
-        '@pytest.mark.ci_only("")',
-        "@pytest.mark.ci_only(3)",
+        ("@pytest.mark.ci_only", "0"),
+        ('@pytest.mark.ci_only("")', "0"),
+        ("@pytest.mark.ci_only(3)", "0"),
+        ('@pytest.mark.ci_only("why", reason="twice")', "0"),
+        ("@pytest.mark.ci_only", "2"),
     ],
-    ids=["bare", "empty", "not a string"],
+    ids=["bare", "empty", "not a string", "two reasons", "bare under xdist"],
 )
-def test_a_ci_only_mark_without_a_reason_is_a_usage_error(
-    pytester: pytest.Pytester, mark: str
+def test_a_ci_only_test_without_one_reason_fails_naming_it(
+    pytester: pytest.Pytester,
+    monkeypatch: pytest.MonkeyPatch,
+    mark: str,
+    workers: str,
 ) -> None:
+    """An error when it runs, under xdist too: a usage error raised while a
+    worker collects ends the run as an internal error, message unseen."""
     pytester.makepyfile(
         test_bare=f"import pytest\n\n{mark}\ndef test_x() -> None:\n    pass\n"
     )
+    monkeypatch.setenv("PYTHONPATH", child_env()["PYTHONPATH"])
+    result = pytester.runpytest_subprocess(
+        "-p", "test.support.budgets", "-m", "", "-n", workers
+    )
+    result.assert_outcomes(errors=1)
+    result.stdout.fnmatch_lines(["*ci_only takes one argument*test_x*"])
+
+
+def test_a_reason_given_by_keyword_is_accepted(
+    pytester: pytest.Pytester,
+) -> None:
+    pytester.makepyfile(
+        test_kw=(
+            "import pytest\n\n"
+            '@pytest.mark.ci_only(reason="too slow")\n'
+            "def test_x() -> None:\n    pass\n"
+        )
+    )
     result = pytester.runpytest("-p", "test.support.budgets", "-m", "")
+    result.assert_outcomes(passed=1)
+
+
+@pytest.mark.spec("TB-14-013")
+@pytest.mark.parametrize("workers", ["0", "2"], ids=["one process", "xdist"])
+def test_a_run_whose_every_selected_test_is_ci_only_passes(
+    pytester: pytest.Pytester, monkeypatch: pytest.MonkeyPatch, workers: str
+) -> None:
+    """A gate selecting only ``ci_only`` tests exits 0, not 5, and says why,
+    as an empty selection does (PAD-18-003)."""
+    pytester.makepyfile(
+        test_heavy=(
+            "import pytest\n\n"
+            '@pytest.mark.ci_only("heavy")\n'
+            "def test_x() -> None:\n    pass\n"
+        )
+    )
+    monkeypatch.setenv("PYTHONPATH", child_env()["PYTHONPATH"])
+    result = pytester.runpytest_subprocess(
+        "-p", "test.support.budgets", "-m", GATE_MARKERS, "-n", workers
+    )
+    assert result.ret == pytest.ExitCode.OK
+    result.stdout.fnmatch_lines(
+        ["every selected test is ci_only (1 deselected)*"]
+    )
+
+
+def test_a_run_that_selects_nothing_else_still_exits_5(
+    pytester: pytest.Pytester,
+) -> None:
+    """Only a CI-only deselection is excused: an empty run stays exit 5."""
+    pytester.makepyfile(
+        test_tiered=(
+            "import pytest\n\n"
+            "@pytest.mark.integration\n"
+            "def test_x() -> None:\n    pass\n"
+        )
+    )
+    result = pytester.runpytest(
+        "-p", "test.support.budgets", "-m", "not integration"
+    )
+    assert result.ret == pytest.ExitCode.NO_TESTS_COLLECTED
+
+
+def test_budget_json_alone_turns_the_report_on(
+    pytester: pytest.Pytester,
+) -> None:
+    pytester.makepyfile(test_one="def test_one() -> None:\n    pass\n")
+    path = pytester.path / "b.json"
+    result = pytester.runpytest(
+        "-p", "test.support.budgets", f"--budget-json={path}"
+    )
+    result.assert_outcomes(passed=1)
+    result.stdout.fnmatch_lines(["*test budgets*"])
+    assert path.read_text().count("\n") == 1
+
+
+def test_a_budget_json_path_in_no_directory_is_a_usage_error(
+    pytester: pytest.Pytester,
+) -> None:
+    pytester.makepyfile(test_one="def test_one() -> None:\n    pass\n")
+    missing = pytester.path / "no-such-dir" / "b.json"
+    result = pytester.runpytest(
+        "-p", "test.support.budgets", f"--budget-json={missing}"
+    )
     assert result.ret == pytest.ExitCode.USAGE_ERROR
-    result.stderr.fnmatch_lines(["*ci_only*takes one argument*test_x*"])
+    result.stderr.fnmatch_lines(["*--budget-json=*no directory*"])
+
+
+def test_a_crashed_test_is_recorded_and_named(
+    pytester: pytest.Pytester,
+) -> None:
+    """xdist reports a test whose worker died once, with ``when="???"``; the
+    report names it rather than dropping it."""
+    collector = BudgetCollector(pytester.parseconfig())
+    for when in ("setup", "???"):
+        collector.pytest_runtest_logreport(
+            pytest.TestReport(
+                "t.py::test_dies",
+                ("t.py", 0, "test_dies"),
+                {},
+                "failed",
+                None,
+                # xdist builds its crash report with "???", which is outside
+                # pytest's own type for ``when``.
+                cast(Any, when),
+                duration=2.0,
+            )
+        )
+    (cost,) = collector.costs
+    assert cost.crashed
+    assert cost.seconds == 4.0
+    lines = report_lines([cost])
+    assert lines[1].startswith("1 tests measured, 0 over budget, 1 crashed")
+    assert lines[2] == "CRASHED  t.py::test_dies: its process died after 4.0 s"
 
 
 def _addopts_markers() -> str:

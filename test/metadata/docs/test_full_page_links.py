@@ -318,24 +318,15 @@ def _hrefs(html: str) -> list[str]:
 
 
 # The `full_page` fixture assembles and renders the whole single-page
-# specification: 13.2s of setup measured on an idle 16-core host here, 16.2s
-# and 21.0s on others (#5657). That is 4x to 7x the slowest test the 30s unit
-# ceiling was sized from, so it had under 1.5x headroom and tripped under load
-# — in setup, where a trip aborts the whole run with INTERNALERROR rather than
-# failing one test, or leaves the class's tests reporting ERROR as if the pages
-# were wrong. The explicit ceiling is the integration tier's 120s
-# (`INTEGRATION_TIMEOUT_SECONDS`, sized from measured cost under load), which
-# an explicit mark gets without moving the class out of the default run; the
-# tier itself is unchanged, because the class exercises no HTTP stack. Lower it
-# if the fixture is ever made cheap. See `notes/testing-pitfalls.md`
-# § "Per-Test Timeout Guardrail".
-#
-# Made cheaper in #6855: the render now runs under a build id, as in a real
-# build, so its 143 callouts read `test/` once rather than once each (7.6 s
-# alone, from about 13 s), and the `xdist_group` keeps the class on one
-# worker, so a run renders the page once: `--dist loadgroup` had spread the
-# class over three workers, and each rendered it (26-28 s each under load).
-@pytest.mark.timeout(120)
+# specification. It took 13.2 s of setup on an idle 16-core host, and 16-21 s
+# on others (#5657), so it carried the integration tier's 120 s ceiling. It is
+# cheaper now (#6855): the render runs under a build id, as in a real build,
+# so its 143 callouts read `test/` once rather than once each, and it takes
+# 7.6 s alone and 10 s under a loaded `-n auto` run, within the unit tier's
+# 30 s ceiling and 15 s budget, so the explicit ceiling is gone. The
+# `xdist_group` keeps the class on one worker, so a run renders the page once:
+# `--dist loadgroup` had spread the class over three workers, and each
+# rendered it. See `notes/testing-pitfalls.md` § "Per-Test Timeout Guardrail".
 @pytest.mark.xdist_group("full_page_render")
 class TestAssembledFullPage:
     def test_the_hook_rewrites_cross_references(

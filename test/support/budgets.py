@@ -105,9 +105,10 @@ MEMORY_BUDGET_MIB: Final = 512.0
 #: The memory each xdist worker is budgeted, in MiB.
 WORKER_BUDGET_MIB: Final = WORKER_MEMORY_BYTES / (1024 * 1024)
 
-#: Marks a test that cannot fit its budget: local gates deselect it, and
-#: CI's test parts, which run with ``-m ""``, run it.  It takes one
-#: argument, the reason, and a mark without one is a usage error.
+#: Marks a test that cannot fit its budget: the default run and the local
+#: gate deselect it, and CI's test parts, which run with ``-m ""``, run it.
+#: It takes the reason, as its one argument or as ``reason=``; a test whose
+#: mark has none fails when it runs, which every CI run makes it do.
 CI_ONLY_MARKER: Final = "ci_only"
 
 #: How many tests under budget the report lists, by time and by memory.
@@ -120,6 +121,8 @@ _RSS_KEY = "budget_rss_growth_mib"
 _PEAK_KEY = "budget_rss_peak_mib"
 _TIER_KEY = "budget_integration"
 _CI_ONLY_KEY = "budget_ci_only"
+_DESELECTED = pytest.StashKey[int]()
+_DESELECTED_OUTPUT = "budget_ci_only_deselected"
 
 
 @dataclass(frozen=True)
@@ -135,6 +138,8 @@ class MeasuredCost:
     #: Marked :data:`CI_ONLY_MARKER`: over budget by its own account, so
     #: reported apart from the tests over budget unannounced.
     ci_only: bool = False
+    #: Its process died before the test ended, so its figures are partial.
+    crashed: bool = False
 
     @property
     def time_budget(self) -> float:
@@ -179,53 +184,130 @@ def pytest_addoption(parser: pytest.Parser) -> None:
         dest=_JSON_OPTION,
         default=None,
         metavar="PATH",
-        help="with --budget-report, also write one JSON record per test",
+        help="write one JSON record per test to PATH (implies --budget-report)",
     )
 
 
 def pytest_configure(config: pytest.Config) -> None:
-    """Register the CI-only marker, and the collector when reporting."""
+    """Register the CI-only marker, and the collector when reporting.
+
+    Raises:
+        pytest.UsageError: when ``--budget-json`` names a file in a
+            directory that does not exist, which would otherwise fail only
+            after the whole run.
+    """
     config.addinivalue_line(
         "markers",
         f"{CI_ONLY_MARKER}(reason): the test cannot fit its time or memory "
         "budget; local gates deselect it and CI runs it "
         "(test/support/budgets.py)",
     )
-    if config.getoption(_OPTION):
+    config.stash[_DESELECTED] = 0
+    path = config.getoption(_JSON_OPTION)
+    if path and not Path(path).parent.is_dir():
+        raise pytest.UsageError(
+            f"--budget-json={path}: no directory {Path(path).parent}"
+        )
+    if config.getoption(_OPTION) or path:
         config.pluginmanager.register(BudgetCollector(config), "budget-report")
 
 
-def require_ci_only_reasons(items: list[pytest.Item]) -> None:
-    """Refuse a :data:`CI_ONLY_MARKER` mark that does not say why.
+def ci_only_reason(item: pytest.Item) -> str | None:
+    """The reason on *item*'s :data:`CI_ONLY_MARKER` mark, ``None`` without.
 
     Raises:
-        pytest.UsageError: naming every test whose mark has no reason.
+        ValueError: when the mark names no reason, or a blank one.
     """
-    bare = [
-        item.nodeid
-        for item in items
-        for mark in item.iter_markers(CI_ONLY_MARKER)
-        if not (
-            len(mark.args) == 1
-            and isinstance(mark.args[0], str)
-            and mark.args[0].strip()
-        )
-    ]
-    if bare:
-        raise pytest.UsageError(
+    mark = item.get_closest_marker(CI_ONLY_MARKER)
+    if mark is None:
+        return None
+    reason = mark.kwargs.get("reason", mark.args[0] if mark.args else None)
+    extra = len(mark.args) + len(mark.kwargs) != 1
+    if extra or not isinstance(reason, str) or not reason.strip():
+        raise ValueError(
             f"@pytest.mark.{CI_ONLY_MARKER} takes one argument, the reason "
-            "the test cannot fit its budget (test/support/budgets.py); "
-            "missing on: " + ", ".join(bare)
+            "the test cannot fit its budget (test/support/budgets.py), as "
+            f"ci_only('why') or ci_only(reason='why'); {item.nodeid} has "
+            f"{mark.args!r} {mark.kwargs!r}"
+        )
+    return reason
+
+
+@pytest.hookimpl(tryfirst=True)
+def pytest_runtest_setup(item: pytest.Item) -> None:
+    """Fail a test whose CI-only mark gives no reason (:func:`ci_only_reason`).
+
+    Checked when the test runs rather than at collection: a usage error
+    raised while an xdist worker collects ends the run with an internal
+    error that hides the message. Every CI run runs every ``ci_only`` test,
+    so none goes unchecked.
+    """
+    try:
+        ci_only_reason(item)
+    except ValueError as exc:
+        pytest.fail(str(exc), pytrace=False)
+
+
+def pytest_deselected(items: list[pytest.Item]) -> None:
+    """Count the CI-only tests ``-m`` left out of this process's run."""
+    for item in items:
+        if item.get_closest_marker(CI_ONLY_MARKER) is not None:
+            item.config.stash[_DESELECTED] += 1
+
+
+def pytest_collection_finish(session: pytest.Session) -> None:
+    """Hand an xdist worker's deselected CI-only count to the controller."""
+    output = getattr(session.config, "workeroutput", None)
+    if output is not None:
+        output[_DESELECTED_OUTPUT] = session.config.stash[_DESELECTED]
+
+
+@pytest.hookimpl(optionalhook=True)
+def pytest_testnodedown(node: object, error: object) -> None:
+    """Take a finished xdist worker's deselected CI-only count as the run's.
+
+    Every worker collects the whole selection, so each reports the same
+    count: the largest is the run's, and a sum would count it once a worker.
+    """
+    output = getattr(node, "workeroutput", {})
+    config: pytest.Config = node.config  # type: ignore[attr-defined]
+    config.stash[_DESELECTED] = max(
+        config.stash[_DESELECTED], int(output.get(_DESELECTED_OUTPUT, 0))
+    )
+
+
+def _only_ci_only_left_out(config: pytest.Config, exitstatus: int) -> bool:
+    """Nothing ran because every test the run selected was CI-only."""
+    return (
+        exitstatus == pytest.ExitCode.NO_TESTS_COLLECTED
+        and config.stash[_DESELECTED] > 0
+    )
+
+
+def pytest_terminal_summary(
+    terminalreporter: pytest.TerminalReporter,
+    exitstatus: int,
+    config: pytest.Config,
+) -> None:
+    """Say why a run of only CI-only tests ran nothing."""
+    if _only_ci_only_left_out(config, exitstatus):
+        terminalreporter.write_line(
+            f"every selected test is {CI_ONLY_MARKER} "
+            f"({config.stash[_DESELECTED]} deselected): CI runs them, and "
+            '-m "" runs them here'
         )
 
 
-def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:
-    """Refuse a reasonless CI-only mark (:func:`require_ci_only_reasons`).
+@pytest.hookimpl(trylast=True)
+def pytest_sessionfinish(session: pytest.Session, exitstatus: int) -> None:
+    """A run whose every selected test is CI-only passes, as one with none.
 
-    It runs before ``-m`` deselects, so a mark is checked in every run,
-    including the local ones that skip the test.
+    Without this a gate whose selected files hold only ``ci_only`` tests
+    would exit 5 and read red, where an empty selection exits 0
+    (PAD-18-003).
     """
-    require_ci_only_reasons(items)
+    if _only_ci_only_left_out(session.config, exitstatus):
+        session.exitstatus = pytest.ExitCode.OK
 
 
 class BudgetCollector:
@@ -235,6 +317,11 @@ class BudgetCollector:
         self._config = config
         self._seconds: dict[str, float] = {}
         self._costs: list[MeasuredCost] = []
+
+    @property
+    def costs(self) -> list[MeasuredCost]:
+        """The costs recorded so far, in report order."""
+        return list(self._costs)
 
     @pytest.hookimpl(tryfirst=True)
     def pytest_runtest_setup(self, item: pytest.Item) -> None:
@@ -272,9 +359,15 @@ class BudgetCollector:
         return report
 
     def pytest_runtest_logreport(self, report: pytest.TestReport) -> None:
-        """Sum each test's phase durations and record it at teardown."""
+        """Sum each test's phase durations and record it at teardown.
+
+        A test whose xdist worker died has no teardown report: xdist sends
+        one report of its own for it (``when`` is ``"???"``), and the test
+        is recorded there as crashed, since it is the test a memory budget
+        most needs to name.
+        """
         seconds = self._seconds.pop(report.nodeid, 0.0) + report.duration
-        if report.when != "teardown":
+        if report.when in ("setup", "call"):
             self._seconds[report.nodeid] = seconds
             return
         props = dict(report.user_properties)
@@ -286,6 +379,7 @@ class BudgetCollector:
                 rss_peak_mib=_number(props.get(_PEAK_KEY)),
                 integration=props.get(_TIER_KEY) is True,
                 ci_only=props.get(_CI_ONLY_KEY) is True,
+                crashed=report.when != "teardown",
             )
         )
 
@@ -313,22 +407,36 @@ def report_lines(costs: list[MeasuredCost]) -> list[str]:
     by its own account, which is no defect for the run to report.
     """
     over = sorted(
-        (c for c in costs if c.over_budget and not c.ci_only),
+        (
+            c
+            for c in costs
+            if c.over_budget and not c.ci_only and not c.crashed
+        ),
         key=lambda c: c.seconds,
         reverse=True,
     )
     marked = sorted(
         (c for c in costs if c.ci_only), key=lambda c: c.seconds, reverse=True
     )
-    under = [c for c in costs if not c.over_budget and not c.ci_only]
+    under = [
+        c
+        for c in costs
+        if not c.over_budget and not c.ci_only and not c.crashed
+    ]
     peak = max(costs, key=lambda c: c.rss_peak_mib, default=None)
     lines = [
         f"==== test budgets: {UNIT_TIME_BUDGET_SECONDS:g} s unit, "
         f"{INTEGRATION_TIME_BUDGET_SECONDS:g} s integration, "
         f"+{MEMORY_BUDGET_MIB:g} MiB (test/support/budgets.py) ====",
-        f"{len(costs)} tests measured, {len(over)} over budget"
+        f"{len(costs)} tests measured, {len(over)} over budget, "
+        f"{sum(c.crashed for c in costs)} crashed"
         " (times stretch under load: confirm one alone with -n 0)",
     ]
+    lines.extend(
+        f"CRASHED  {c.nodeid}: its process died after {c.seconds:.1f} s"
+        for c in costs
+        if c.crashed
+    )
     lines.extend(f"OVER  {c.nodeid}: {'; '.join(c.over_budget)}" for c in over)
     lines.extend(
         f"{CI_ONLY_MARKER}  {c.nodeid}: {c.seconds:.1f} s, "

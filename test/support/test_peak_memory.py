@@ -19,6 +19,7 @@ test the worker's history, not the guard.
 """
 
 from collections.abc import Iterator
+from pathlib import Path
 
 import pytest
 
@@ -70,3 +71,22 @@ def test_without_proc_the_peak_since_exec_is_ru_maxrss(
     monkeypatch.setattr(peak_memory, "_PROC_STATUS", "/nonexistent/status")
     monkeypatch.setattr(peak_memory, "peak_rss_mib", lambda: 123.0)
     assert peak_memory.peak_rss_since_exec_mib() == 123.0
+
+
+def test_a_status_without_vmhwm_falls_back_to_ru_maxrss(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    status = tmp_path / "status"
+    status.write_text("Name:\tpython\nVmRSS:\t  1024 kB\n", encoding="ascii")
+    monkeypatch.setattr(peak_memory, "_PROC_STATUS", str(status))
+    monkeypatch.setattr(peak_memory, "peak_rss_mib", lambda: 321.0)
+    assert peak_memory.peak_rss_since_exec_mib() == 321.0
+
+
+def test_vmhwm_is_read_in_mib(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    status = tmp_path / "status"
+    status.write_text("VmHWM:\t  2048 kB\nVmRSS:\t1024 kB\n", encoding="ascii")
+    monkeypatch.setattr(peak_memory, "_PROC_STATUS", str(status))
+    assert peak_memory.peak_rss_since_exec_mib() == 2.0

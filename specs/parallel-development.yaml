@@ -2700,7 +2700,7 @@ groups:
           `test/metadata/test_targeted_tests.py::test_no_directory_is_selected_whole`
           and `::test_a_changed_test_file_under_a_whole_repo_rule_dir_is_selected`
           pin the set, and
-          `test/ci/test_python_app_test_parts.py::test_ci_collects_each_ci_only_directory_in_full`
+          `test/ci/test_python_app_test_parts.py::test_ci_collects_each_whole_repo_rule_directory_in_full`
           checks that CI still collects both directories in full.
         see_also:
         - spec_id: PAD-18-015
@@ -2724,8 +2724,8 @@ groups:
           marker unspecified for the other two.
         verification: >-
           Inspection: the gate command in `create-pr` Phase 3, in `pr-execute`
-          Phase 5 Step 3, and after a conflict merge overrides the
-          `not integration` default. Test: `test/metadata/test_targeted_tests.py`
+          Phase 5 Step 3, and after a conflict merge overrides the `addopts`
+          default, which deselects `integration`. Test: `test/metadata/test_targeted_tests.py`
           checks that the command `pytest_argv` prints carries
           `-m 'not ci_only'` (`GATE_MARKERS`) for every selection, whatever the
           diff, and `test/support/test_budgets.py` checks that this expression
