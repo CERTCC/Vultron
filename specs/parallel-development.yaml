@@ -3369,6 +3369,33 @@ groups:
           spec_id: PAD-18-031
         - rel_type: extends
           spec_id: PAD-18-005
+      - id: PAD-18-033
+        adr:
+        - ADR-0221
+        priority: MUST
+        kind: process
+        statement: >-
+          Every written copy of the targeted gate command in a skill, an
+          `AGENTS.md` file, `.github/copilot-instructions.md` or a docs page
+          MUST be the one canonical command, apart from layout and the name
+          of the base. A skill step that fetched the base once MAY derive the
+          gate again in a later block of that step with no fetch of its own,
+          and only a step declared beside the canonical command may do so.
+        rationale: >-
+          The command was written out in about ten places, and nothing tied
+          them together. The fetch guard fell behind in a copy twice, and only
+          review found it (#6104). Shell state does not persist between an
+          agent's tool calls, but a fetched ref does, so a step that fetched
+          once has no reason to fetch again (#6105).
+        verification: >-
+          Test: `test/metadata/test_gate_command_copies.py` holds the
+          canonical command and the declared steps, finds every code block
+          that derives or runs the gate, and fails naming each copy that
+          differs. It refuses an empty set of copies, and changing any one
+          copy fails it.
+        relationships:
+        - rel_type: uses_definition
+          spec_id: PAD-18-002
 
   - id: PAD-19
     title: Epic Claim for an Epic Run

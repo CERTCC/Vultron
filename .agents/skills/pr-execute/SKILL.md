@@ -420,10 +420,16 @@ Then derive the set. `<scope>` is `--base origin/<base_ref>` for the
 branch-diff set, or `--paths <conflicted files>` after a conflict merge alone:
 
 ```bash
-git fetch origin <base_ref> || { echo "fetch failed — stop and report"; exit 1; }
+git fetch -q origin <base_ref> || { echo "fetch failed — stop and report"; exit 1; }
 logs="/tmp/vultron-$(basename "$(git rev-parse --show-toplevel)")"  # one set per worktree
 PYTHONPATH= uv run targeted-tests <scope> > "$logs-targeted.txt"; rc=$?; cat "$logs-targeted.txt"; echo "exit: $rc"; (exit $rc)
 ```
+
+This block is the step's one fetch. The two gate blocks below set `logs` and
+`gate` again, because shell state does not persist between tool calls, but
+they do not fetch again: the fetched `origin/<base_ref>` persists. That
+re-derivation is the one declared exception to the canonical gate command
+(PAD-18-033), and `test/metadata/test_gate_command_copies.py` states why.
 
 `"$logs-targeted.txt"` holds the gate's file list, one path per line: the
 change's own tests only, with no directory selected whole (PAD-18-002). CI

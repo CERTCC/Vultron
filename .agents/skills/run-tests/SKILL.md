@@ -98,7 +98,7 @@ directory in full. A changed test file inside either one is still selected.
 
 ```bash
 logs="/tmp/vultron-$(basename "$(git rev-parse --show-toplevel)")"  # one set per worktree
-git fetch origin <base> || { echo "fetch failed — stop and report"; exit 1; }
+git fetch -q origin <base> || { echo "fetch failed — stop and report"; exit 1; }
 gate=$(PYTHONPATH= uv run targeted-tests --base origin/<base> --pytest); rc=$?
 [ "$rc" -eq 0 ] && { eval "$gate" > "$logs-gate.log" 2>&1; rc=$?; tail -20 "$logs-gate.log"; }; echo "exit: $rc"; (exit $rc)
 ```
@@ -107,6 +107,14 @@ gate=$(PYTHONPATH= uv run targeted-tests --base origin/<base> --pytest); rc=$?
 `false` would let the next line derive the gate against a stale `origin/<base>`
 and the block's final `(exit $rc)` would report the gate's status — a passing
 `exit:` line over a fetch that did not happen.
+
+This is the one canonical gate command (PAD-18-033). Every skill, `AGENTS.md`
+and docs page that writes it out copies it exactly, apart from layout and the
+base's name. `test/metadata/test_gate_command_copies.py` holds the canonical
+form and fails naming each copy that differs, so change the command there
+first, then each copy it names. A step that fetched the base once may derive
+the gate again without the fetch only where that file declares the step, as
+`pr-execute` Phase 5 Step 3 does.
 
 The printed command starts with `run-heavy.py`, so the gate takes one of the
 host's heavy-check slots, and then runs under the wall-clock ceiling. It
