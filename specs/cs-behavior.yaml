@@ -1850,15 +1850,16 @@ groups:
     priority: SHOULD
     kind: protocol
     statement: >-
-      This rule covers the CASE_MANAGER when it learns of an A value
+      This rule covers the CASE_MANAGER once it has adopted an A value
       (q^cs → ·····A) while an embargo is active (q^em ∈ {A, R}).
-      Acting for the Case Owner, it SHOULD end the embargo by adopting the
-      value, in an act that emits ET.
+      Acting for the Case Owner, it SHOULD end the embargo, in an act that
+      emits ET.
     rationale: >-
       VP-09-003 recommends ending the embargo when attacks are observed. It is
-      SHOULD, not SHALL, to leave room for judgment. Under ADR-0166 that
-      judgment is whether to adopt A: an adopted A ends the embargo in the
-      same act (CSB-06-008, RSH-03-001). The Case Owner may delegate that
+      SHOULD, to leave room for judgment, such as narrowly scoped attacks or an
+      embargo near its end: whether to end the embargo once A is adopted, not
+      whether to adopt A (ADR-0226). This codebase ends it in the adopting act
+      (CSB-06-008, RSH-03-007). The Case Owner may delegate that
       decision in advance (RSH-07-003) and keeps the authority (VP-11-006).
       A non-manager Participant reports A instead (CSB-14-006).
     adr:
