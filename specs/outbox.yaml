@@ -529,8 +529,8 @@ groups:
     - story_2022_023
     - story_2022_026
     statement: >-
-      Every activity an actor sends MUST leave `cc`, `bto`, `bcc` and `audience`
-      empty.
+      Every activity an actor sends MUST address its recipient only in `to`, with
+      `cc`, `bto`, `bcc` and `audience` empty.
     rationale: >-
       Only `to` addresses a Vultron recipient (HP-01-005, ADR-0109). An entry in
       another addressing field reaches an actor that has no standing to act on the
@@ -573,9 +573,9 @@ groups:
     rationale: >-
       Every outbound body is sealed before it is queued (VM-08-003), whoever built
       it, so the seal is the one place that catches every sender. A raise names the
-      sender's defect, and nothing badly addressed reaches an outbox. An empty `to`
-      is not refused here: a CASE_MANAGER decision is sealed and committed but sent
-      to nobody, and the outbox refuses to deliver an activity with no recipient
+      sender's defect, and only correctly addressed bodies reach an outbox. The seal
+      accepts an empty `to`: a CASE_MANAGER decision is sealed and committed but
+      stays unsent, and the outbox refuses to deliver an activity with no recipient
       (OX-08-001). See ADR-0232.
     adr:
     - ADR-0232

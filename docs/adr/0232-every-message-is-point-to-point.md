@@ -17,22 +17,25 @@ stakeholder_type: [project-contributor]
 ## Context and Problem Statement
 
 A Vultron case has one hub, the CASE_MANAGER.
-Participants address their case messages to it (ADR-0109, PCR-08-001), and it tells each participant what the case admitted.
-But no rule said that one activity names one recipient.
+Participants send their case messages to the CASE_MANAGER (ADR-0109, PCR-08-001), and the CASE_MANAGER tells each participant what the case admitted.
+But no rule said that one activity has one recipient.
 Some senders put several actors in `to`.
-The end-of-embargo `Announce` of #6483 went to every recipient at once, so a removed signatory saw who else was told, including participants who joined after it left.
+The end-of-embargo `Announce` of #6483 went to all its recipients in one activity.
+Thus a removed signatory saw all the other recipients, including participants who joined after it left.
 
 The maintainer's rule (2026-12-04): "all messages in vultron should be point-to-point. the case manager acts as a hub and each participant message is a DM. Multiple 'to' addressees on an outgoing message is a code smell that we've missed a requirement somewhere."
 
-How is an outbound activity addressed, where is that enforced, and what does a receiver do with an inbound activity that names several addressees?
+How does a sender address an outbound activity?
+Where does the code enforce that rule?
+What does a receiver do with an inbound activity that names several addressees?
 
 ## Decision Drivers
 
-- No recipient learns from a message who else received it.
+- A recipient learns from a message only that it received the message.
 - Each send has one recipient, so each delivery, retry and refusal has one actor to answer for.
-- A redelivered act rebuilds the same activities, so the receiver's dedup still holds (ID-04-004, OX-06-002).
-- One rule, kept in one place, catches every sender, including one not written yet.
-- A receiver stays liberal in what it accepts from other implementations (Postel).
+- A redelivered act builds the same activities again, so the receiver's dedup stays correct (ID-04-004, OX-06-002).
+- One rule, in one location, applies to all senders, including senders that do not exist yet.
+- A receiver accepts liberally what other implementations send (Postel).
 
 ## Considered Options
 
@@ -42,63 +45,70 @@ How is an outbound activity addressed, where is that enforced, and what does a r
 
 ## Decision Outcome
 
-Chosen option: "One activity per recipient, refused at the seal of the outbound body", because the seal is the one step every outbound activity passes before it is queued, whoever built it.
+Chosen option: "One activity per recipient, refused at the seal of the outbound body", because each outbound activity goes through the seal before the outbox queues it, whoever built it.
 
 1. **One addressee.**
-   Every activity an actor sends names exactly one actor in `to`.
-   It names nothing in `cc`, `bto`, `bcc` or `audience`, and it does not address a collection such as a case's participants.
-   An activity addressed to nobody is not sent: a CASE_MANAGER decision is committed, and each replica learns it from the ledger fan-out, one `Add(CaseLedgerEntry)` to each.
+   Each activity that an actor sends names exactly one actor in `to`.
+   `to` is the only addressing field that a Vultron activity uses: `cc`, `bto`, `bcc` and `audience` stay empty.
+   An activity that names no addressee stays unsent.
+   A CASE_MANAGER decision is an example: the CASE_MANAGER commits it, and each replica gets it from the ledger fan-out, one `Add(CaseLedgerEntry)` to each replica.
 2. **A message to several actors is several activities.**
-   A sender with several recipients builds one activity for each, and each activity's id is derived from the act and its recipient.
-   One shared emit, `_EmitToEachRecipientBase`, is that mechanism: a node lists its recipients, and the emit builds, queues and records one activity for each.
-3. **Refused where the body is sealed.**
-   Every outbound body is sealed before it is queued (VM-08-003).
-   The seal refuses a body addressed to more than one actor, to a collection, or to anyone outside `to`, so nothing badly addressed reaches an outbox.
-   It does not refuse a body addressed to nobody, which the outbox refuses to deliver (OX-08-001).
-   The refusal is a defect of the sender and is raised, not repaired.
-4. **The receiver stays liberal.**
-   An inbound activity that names the receiver in `to` is addressed to it, whatever else `to` names (HP-01-005).
-   The receiver processes it, and sends any answer to the sender alone.
-   `cc`, `bto`, `bcc` and `audience` still address no Vultron recipient, so a receiver named only there holds a misaddressed copy and refuses it (HP-01-005, HP-10-001).
-   No existing rule asks a receiver to refuse a message only because its sender broke rule 1, and this ADR adds none: strict in what it sends, liberal in what it accepts, as RSH-09 and IE-11-002 already are.
+   A sender with several recipients builds one activity for each recipient.
+   Each activity gets an id derived from the act and its recipient.
+   One shared emit, `_EmitToEachRecipientBase`, does this: a node lists its recipients, and the emit builds, queues and records one activity for each.
+3. **The seal refuses a bad address.**
+   The seal operates on each outbound body before the outbox queues it (VM-08-003).
+   The seal refuses a body that names more than one entry in `to`, an entry that is not an actor, or any entry in another addressing field.
+   Thus only correctly addressed bodies get to an outbox.
+   The seal accepts a body that names no addressee, and the outbox refuses to deliver it (OX-08-001).
+   A refusal is a defect of the sender, so the seal raises an error and does not repair the body.
+4. **The receiver accepts liberally.**
+   An inbound activity that names the receiver in `to` is addressed to the receiver, whatever else `to` names (HP-01-005).
+   The receiver processes the activity and sends each answer to the sender only.
+   `cc`, `bto`, `bcc` and `audience` address no Vultron recipient.
+   Thus a receiver named only in these fields has a misaddressed copy, and it refuses that copy (HP-01-005, HP-10-001).
+   This ADR adds no receiver rule for a sender that breaks rule 1.
+   A receiver is strict in what it sends and liberal in what it accepts, as RSH-09 and IE-11-002 already state.
 5. **A genesis act names one addressee.**
-   The create-case trigger's `Create(VulnerabilityCase)` is the case's genesis act and its first ledger entry, so it is one activity.
-   Its request names at most one actor in `to`, and a request that names more is refused at the edge.
+   The `Create(VulnerabilityCase)` of the create-case trigger is the case's genesis act and its first ledger entry, so it is one activity.
+   Its request names at most one actor in `to`, and the edge refuses a request that names more.
 
 ### Consequences
 
-- Good, because no recipient learns from a message who else received it.
+- Good, because a recipient learns from a message only that it received the message.
 - Good, because each outbox row has one recipient, so a delivery failure names one actor.
-- Good, because a new multi-recipient sender fails its first test rather than leaking a roster.
+- Good, because a new multi-recipient sender fails its first test, before it can show a roster to a recipient.
 - Bad, because a broadcast is N activities with N ids and N proofs, not one.
 - Bad, because the create-case trigger now refuses a request that names several recipients, which it used to send one `Create` to.
 
 ## Validation
 
 - `test/adapters/test_outbox_point_to_point.py` asserts that the seal refuses more than one `to`, any `cc`, `bto`, `bcc` or `audience`, and a participants collection.
-- `test/adapters/driven/trigger_activity_adapter/test_sealed_body_audit.py` asserts that every trigger-port method seals a body with one `to` and no secondary addressing.
-- The unit, integration and demo suites run with the refusal in place, so every sender they reach is checked.
+- `test/adapters/driven/trigger_activity_adapter/test_sealed_body_audit.py` asserts that each trigger-port method seals a body with one `to` and no other addressing field.
+- The unit, integration and demo suites run with the refusal in place, so the seal checks each sender that they reach.
 
 ## Pros and Cons of the Options
 
 ### One activity per recipient, refused at the seal of the outbound body
 
-- Good, because the trigger adapter, the sync adapter and the outbox route all seal, so no sender can skip the check.
-- Bad, because the refusal comes after the activity is built, not where its recipient list was chosen.
+- Good, because the trigger adapter, the sync adapter and the outbox route all seal, so the check applies to each sender.
+- Bad, because the refusal occurs after the sender builds the activity, not where the sender chose the recipient list.
 
 ### One activity per recipient, refused in each factory
 
 - Good, because the refusal names the factory that built the activity.
-- Bad, because some outbound activities are not built by a factory, so the check has gaps.
+- Bad, because a factory does not build each outbound activity, so the check has gaps.
 
 ### Keep several actors in `to`
 
-- Good, because one activity reaches many recipients.
-- Bad, because every recipient learns the others, which is what #6483 found.
+- Good, because one activity gets to many recipients.
+- Bad, because each recipient learns the other recipients, which is what #6483 found.
 
 ## More Information
 
-ADR-0109 retired `cc` as an addressing mechanism; this ADR makes `to` name one actor.
-ADR-0196 gives a refusal notice one recipient; this ADR makes that true of every activity.
+ADR-0109 removed `cc` as an addressing mechanism.
+This ADR makes `to` name one actor.
+ADR-0196 gives a refusal notice one recipient.
+This ADR makes that true of each activity.
 
 Generated spec requirements: `outbox.yaml` OX-08-005 through OX-08-008.
