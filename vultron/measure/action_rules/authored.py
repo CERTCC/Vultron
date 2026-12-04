@@ -229,7 +229,7 @@ def _embargo_moves(em: EM) -> list[AuthoredRule]:
             action="em.reject",
             roles=_OWNER,
             em=at,
-            reason=f"{_REJECT_REASON}; {_UNSCORED_ANSWER}",
+            reason=_REJECT_REASON,
         ),
         _carry(
             source,
@@ -499,7 +499,7 @@ def authored_rules() -> tuple[AuthoredRule, ...]:
             action="cs.exploit_made_public",
             cs="VfdPxA",
             reason=(
-                "Defense, Detection; usually a move of negative value: it"
+                "Defense, Detection; usually a step of negative value: it"
                 " costs F≺X and D≺X"
             ),
         ),

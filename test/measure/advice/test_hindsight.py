@@ -419,6 +419,7 @@ def test_only_rm_and_fix_path_moves_move_the_participant_they_name() -> None:
     [
         {"mark": HindsightMark.BEST},
         {"mark": HindsightMark.NEUTRAL},
+        {"mark": HindsightMark.NEUTRAL, "note": DID_AS_WELL},
         {
             "mark": HindsightMark.NEUTRAL,
             "band": Band.UNHELPFUL,
@@ -463,6 +464,7 @@ def test_only_rm_and_fix_path_moves_move_the_participant_they_name() -> None:
     ids=[
         "a best mark with no option",
         "a neutral mark with no option that does not say why",
+        "a neutral mark with no option for another reason",
         "a band with no option",
         "a good mark with no layer",
         "a chance mark that does not say why",

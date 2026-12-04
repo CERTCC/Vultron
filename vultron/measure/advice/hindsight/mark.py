@@ -186,6 +186,10 @@ class NarrativeMark(BaseModel):
             problems.append(f"a {self.mark} mark grades an option")
         if self.note is None:
             problems.append("a line with no option says why")
+        elif (
+            self.mark is HindsightMark.NEUTRAL and self.note != NO_STATE_CHANGE
+        ):
+            problems.append("a neutral line with no option changes no state")
         if self.band is not None:
             problems.append("a band comes with its option")
         return problems

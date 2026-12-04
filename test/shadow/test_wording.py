@@ -117,11 +117,12 @@ def test_no_reason_the_advice_shows_names_a_move_or_an_issue(
     assert not ISSUE_NUMBER.search(reason)
 
 
-def test_no_authored_rule_reason_names_an_issue() -> None:
-    """The action-rule table on the page shows each rule's reason."""
+def test_no_authored_rule_reason_names_a_move_or_an_issue() -> None:
+    """The action-rule tables on the page show each rule's reason."""
     reasons = [rule.reason for rule in authored_rules()]
     assert reasons
     assert [r for r in reasons if ISSUE_NUMBER.search(r)] == []
+    assert [r for r in reasons if MOVE_WORD.search(r)] == []
     assert not MOVE_WORD.search(NO_STATE_CHANGE)
 
 

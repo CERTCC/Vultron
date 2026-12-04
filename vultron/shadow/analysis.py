@@ -288,9 +288,9 @@ def narrative_marks(
     :func:`prefix_advice` gives), worked out only for an entry that changes
     a state the advice weighs: most entries, such as notes, invitations and
     consent rows, change none, and are neutral or not graded whatever the
-    advice (#6888).  A case's first entries are the same in every longer reading of it, so a
-    caller whose *advice_of* keeps its results, as the page's does, works
-    out a followed case's new entries alone.
+    advice (#6888).  A case's first entries are the same in every longer
+    reading of it, so a caller whose *advice_of* keeps its results, as the
+    page's does, works out a followed case's new entries alone.
     """
     ledger = reading_ledger(reading)
     if ledger is None:
