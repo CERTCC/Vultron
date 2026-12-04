@@ -225,7 +225,7 @@ def test_a_lookup_declaring_its_own_ports_is_refused() -> None:
 
     with pytest.raises(TypeError, match="INPUT_PORTS"):
 
-        class _OwnPorts(TriggerLookupNode):  # pyright: ignore[reportUnusedClass]
+        class _OwnPorts(TriggerLookupNode):
             INPUT_PORTS = dict(DataLayerConditionWithPorts.INPUT_PORTS)
 
 
@@ -236,7 +236,7 @@ def test_a_lookup_seeding_a_key_it_does_not_read_is_refused() -> None:
 
     with pytest.raises(TypeError, match="does not read"):
 
-        class _SeedsUnread(TriggerLookupNode):  # pyright: ignore[reportUnusedClass]
+        class _SeedsUnread(TriggerLookupNode):
             SEEDED = (OBJECT_ID,)
 
 
