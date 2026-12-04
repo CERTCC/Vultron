@@ -139,7 +139,7 @@ A case that achieves $\evF \prec \evP$ without an embargo is not a worse case.
 |---|---|---|
 | $\evE \prec \evP$, $\evE \prec \evX$, $\evE \prec \evA$ | An embargo is active before the vul is public, exploited, or attacked | A case starts in EM Active at creation, under a published default or the protocol default ([Default Embargoes](../process_models/em/defaults.md)) |
 | $\evExOwn \prec \evP$, $\evExOwn \prec \evX$, $\evExOwn \prec \evA$ | The embargo ends on its own terms, not because a threat signal ended it | An embargo ends early at $\evP$, $\evX$, or $\evA$ ([CVD Case State Interactions with the RM and EM Process Models](../process_models/model_interactions/rm_em_cs.md)) |
-| $\evF_i \prec \evExOwn$ for every vendor $i$ | Every vendor's fix is ready before the embargo ends on its own terms | VP-14-009 asks participants to extend for trailing vendors; VP-09-007 permits ending at a quorum |
+| $\evF_i \prec \evExOwn$ for every vendor $i$ | Every vendor's fix is ready before the embargo ends on its own terms | VP-14-009 asks participants to extend for a vendor whose fix is not ready yet; VP-09-007 permits ending at a quorum |
 
 ### An embargo before public awareness
 
@@ -177,10 +177,10 @@ Thus the case fails $\evExOwn \prec \evP$ or $\evExOwn \prec \evX$.
 
 The desideratum $\evF_i \prec \evExOwn$ for every vendor is stronger than the protocol requires.
 VP-09-007 lets an embargo end when a quorum of vendors has a fix ready, even if some vendors do not.
-A vendor without a fix ready at that time is a trailing vendor.
+Some vendors may not have a fix ready at that time.
 
 The desideratum gives the higher goal: a fix ready from every vendor before the embargo ends.
-A case that ends its embargo at a quorum fails the desideratum once for each trailing vendor.
+A case that ends its embargo at a quorum fails the desideratum once for each vendor whose fix is not ready yet.
 The measure should count each of these failures.
 
 A lesser outcome is also worth observing.
@@ -255,7 +255,7 @@ Thus a history of one vendor cannot express these desiderata.
 
 | Ordering preference | Meaning | Source |
 |---|---|---|
-| $\evV_i \prec \evF_j$ for every vendor $i$ whose report reaches Valid and every vendor $j$ | Every vendor whose report reaches Valid learns of the vul before any vendor's fix is ready | Keeps the trailing vendor's time to fix from starting late |
+| $\evV_i \prec \evF_j$ for every vendor $i$ whose report reaches Valid and every vendor $j$ | Every vendor whose report reaches Valid learns of the vul before any vendor's fix is ready | Keeps a later vendor's time to fix from starting late |
 | $\evF_i \prec \evP$ for every vendor $i$ | Every vendor's fix is ready before the vul is public | $\evF \prec \evP$ from $\mathbb{D}$, quantified over vendors |
 
 The desideratum $\evF_i \prec \evP$ for every vendor states one choice for how to combine the results of the vendors.
@@ -268,8 +268,8 @@ The desideratum $\evV_i \prec \evF_j$ for every vendor $i$ whose report reaches 
 The planning interview for issue [#6450](https://github.com/CERTCC/Vultron/issues/6450) found three objections:
 
 - It is a proxy for an interest the per-vendor desiderata already measure.
-  The trailing vendor's own $\evF_i \prec \evP$ and $\evD_i \prec \evP$ measure what matters to that vendor.
-  A fix that is ready but not released costs the trailing vendor nothing in itself.
+  The later vendor's own $\evF_i \prec \evP$ and $\evD_i \prec \evP$ measure what matters to that vendor.
+  A fix that is ready but not released costs the later vendor nothing in itself.
 - It is backwards in supply-chain cases.
   A downstream vendor often cannot fix until the upstream fix exists.
   The downstream vendor often learns of the vul because of the upstream fix.

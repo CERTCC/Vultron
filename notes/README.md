@@ -82,9 +82,10 @@ These describe unbuilt work. Each one ends when the issues it tracks close.
   **Load when**: building the status basis, the teardown's caused-by link, the
   embargo-ending measures, or a demo's publish step.
 - **`embargo-terms.md`** · `plan`
-  Judging the Case Owner's decision on an embargo proposal by its terms when it
-  is made: the verdict table, `VF` as "every fix ready", the one-year limit
-  (ADR-0230). Not a participant's consent answer.
+  Marking the Case Owner's decision on an embargo proposal, and each proposal,
+  by its terms when it is made: the marks table, `VF` as "every fix ready", the
+  one-year limit and the 30-day extension threshold (ADR-0230). Not a
+  participant's consent answer.
   **Load when**: building the terms check, the proposal events it reads, or the
   Case Owner's reject rules' reason.
 - **`encryption.md`** · `plan`

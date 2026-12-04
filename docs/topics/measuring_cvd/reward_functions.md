@@ -111,14 +111,14 @@ Then the first negotiated embargo is itself a revision, because it replaces the 
 That replacement is the normal path, not churn, so the measure reports it separately and counts the revisions after it.
 
 A low count is the preference.
-A count of zero does not mean the case did well, because a case can need a revision to give a trailing vendor more time (VP-14-009).
+A count of zero does not mean the case did well, because a case can need a revision to give a vendor whose fix is not ready yet more time (VP-14-009).
 Thus a reader compares the count with the embargo-duration ratio below.
 
 ### Embargo duration against the time until the last fix
 
 An embargo exists to give vendors time to make their fixes ready.
 An embargo that lasts much longer than the fixes need delays public awareness for no gain.
-An embargo that ends before every vendor's fix is ready leaves a trailing vendor without a fix.
+An embargo that ends before every vendor's fix is ready leaves some vendor without a fix.
 
 For the case, the measure is:
 
@@ -133,7 +133,7 @@ The denominator uses every vendor with a fix ready, including a vendor that firs
 A ratio near 1 is the preference.
 A ratio above 1 shows an embargo that lasted longer than the last fix needed.
 A ratio below 1 shows an embargo that ended before the last fix was ready.
-When the embargo ended on its own terms ($\evExOwn$), the embargo desideratum $\evF_i \prec \evExOwn$ counts each trailing vendor in that case ([Desiderata from the Process Models](./process_model_desiderata.md#every-vendors-fix-before-the-embargo-ends-on-its-own-terms)).
+When the embargo ended on its own terms ($\evExOwn$), the embargo desideratum $\evF_i \prec \evExOwn$ counts each vendor whose fix was not ready yet in that case ([Desiderata from the Process Models](./process_model_desiderata.md#every-vendors-fix-before-the-embargo-ends-on-its-own-terms)).
 
 Each time comes from the commit stamp of the ledger entry for the event, with one exception.
 For an embargo that ended because its end time was reached (`END_TIME_REACHED`), the end time on the embargo is the actual end, and the commit stamp is only the latest possible end ([What a Case Records](./what_a_case_records.md#clock-decisions-are-stamped-when-the-case_manager-next-acts)).

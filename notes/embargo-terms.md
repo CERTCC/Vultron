@@ -1,11 +1,11 @@
 ---
-title: "Embargo Terms: Judging an Answer to an Embargo Proposal"
+title: "Embargo Terms: Marking a Decision on an Embargo Proposal"
 status: draft
 kind: plan
 tracks:
   - "#6715"   # idea: a desideratum judges an embargo's terms
   - "#6925"   # the history records rejections, cancellations and end times
-  - "#6926"   # the terms check and its verdicts
+  - "#6926"   # the terms check and its marks
   - "#6927"   # the Case Owner's reject rules name the terms goal
   - "#6677"   # move advice scores a participant's consent answers
   - "#6928"   # idea: weigh an extension by size and consent
@@ -13,14 +13,15 @@ tracks:
   - "#5637"   # an embargo carries a justification
   - "#6721"   # epic: desiderata beyond event order
 description: >
-  The plan for ADR-0230: a terms check judges each Case Owner decision on an embargo
-  proposal, and each counter-proposal, when it is made, from the end times the ledger
-  records, as a path preference beside move advice. Every fix is ready when every
-  vendor is at VF; a choice that needs judgement gets no verdict while a vendor is
-  trailing; terms past one year are egregious. It judges the Case Owner's decision and
-  counter-proposals, not a participant's consent answer. The Case Owner's reject rules
-  name the terms goal. Holds each ruling with its reason, the verdict table, the order
-  of the work and the requirement text each Task adds.
+  The plan for ADR-0230: a terms check marks each Case Owner decision on an
+  embargo proposal, and each proposal, good, bad or no mark when it is made,
+  from the end times the ledger records, as a path preference beside move
+  advice. Every fix is ready when every vendor is at VF. A decision that turns
+  on why or how long gets no mark; terms past one year are bad; once every fix
+  is ready, an extension longer than a parameter (30 days here) is bad. It
+  never marks a participant's consent answer. Holds each ruling with its
+  reason, the marks table, the order of the work and the requirement text each
+  Task adds.
 related_specs:
   - specs/case-event-history.yaml
   - specs/case-shadow.yaml
@@ -40,24 +41,25 @@ relevant_packages:
   - vultron.shadow
 ---
 
-# Embargo Terms: Judging an Answer to an Embargo Proposal
+# Embargo Terms: Marking a Decision on an Embargo Proposal
 
-The measures judge each Case Owner decision on an embargo proposal, and each
-counter-proposal, by the proposal's terms when the answer is made (ADR-0230).
+The measures mark each Case Owner decision on an embargo proposal, and each
+proposal, by its terms when it is made (ADR-0230).
 A participant's consent answer is not judged here. None of this is built yet.
 
 ## Rulings and Their Reasons
 
-- **The check judges the Case Owner's decision, not a participant's consent.**
-  It judges `em.accept`, `em.reject` and a counter-proposal (`em.propose`), and
-  never `pec.agree` or `pec.decline`. Reason: the Case Owner decides whether the
-  embargo enters the case at all (ADR-0180), for everyone. A participant's answer
-  to its own Invite decides only whether that participant is bound, so the
-  reasons below do not hold for it; move advice is to score it as a consent move
-  (#6677). The CASE_MANAGER relays and records, and decides neither.
-- **The check judges the answer when it is made.** Reason: the Case Owner's
-  reject rules name a decision, and the after-the-case duration ratio judges the
-  whole embargo, so no single answer gets a verdict from it.
+- **The check marks the Case Owner's decision and proposals, not a
+  participant's consent.** It marks `em.accept`, `em.reject` and `em.propose`,
+  and never `pec.agree` or `pec.decline`. Reason: the Case Owner decides whether
+  the embargo enters the case at all (ADR-0180), for everyone. A participant's
+  answer to its own Invite decides only whether that participant is bound, so
+  the reasons below do not hold for it; move advice is to score it as a consent
+  move (#6677). The CASE_MANAGER relays and records, and decides neither.
+- **The check marks a decision when it is made: good, bad or no mark.** Reason:
+  the after-the-case duration ratio judges the whole embargo, so no single
+  decision gets a mark from it. The check does not recommend anything ahead of
+  time.
 - **It is a path preference, not a move-advice desideratum.** Reason: the chance
   models hold event order and no time (ADR-0182), so every proposal looks the
   same to move advice. Adding time to them is a research job, and they stay as
@@ -67,66 +69,89 @@ A participant's consent answer is not judged here. None of this is built yet.
   or stored. The deriver already reads end times; only the projection's events
   must carry them.
 - **"Every fix is ready" means every vendor is at `VF`.** Reason: `VF` already
-  means every planned fix for the vendor's affected products is ready (ADR-0220),
-  so a partly fixed vendor is trailing, and it still needs the embargo.
-- **While a vendor is trailing, rejecting the only proposal counts against the
-  answerer.** Reason: when no fix is available, any embargo is better than none;
-  a Receiver that finds the proposal too short accepts it and proposes a longer
-  revision (`docs/topics/process_models/em/defaults.md`).
-- **Once every vendor is at `VF`, rejecting a proposal or an extension counts
-  for the answerer and accepting is not penalized.** Reason: at Fix Ready a
-  participant should reject a pending proposal (VP-14-007), but a short embargo
-  can still let a downstream vendor sync its fix or deployers deploy
+  means every planned fix for the vendor's affected products is ready (ADR-0220).
+  A partly fixed vendor's fix is not ready yet, and it still needs the embargo.
+- **A decision that turns on why, or on how long, gets no mark.** Reason: the
+  case does not record why an extension or a shortening was asked for. A vendor
+  may need time to fix, a deployer time to deploy, or the request may be
+  padding. The check marks only what the docs and specs settle from the facts
+  the case holds, and anything the table below does not name gets no mark.
+- **Proposing and accepting take the same mark.** Reason: when proposing a
+  change is bad, accepting it is bad too, and the same holds for good.
+- **While some vendor's fix is not ready yet, rejecting the only proposal is
+  bad and accepting it is good.** Reason: when no fix is available, any embargo
+  is better than none; a Receiver that finds the proposal too short accepts it
+  and proposes a longer revision (`docs/topics/process_models/em/defaults.md`).
+- **Once every vendor's fix is ready, rejecting the only proposal is good and
+  accepting it gets no mark.** Reason: at Fix Ready a participant should reject
+  a pending proposal (VP-14-007), but a short embargo can still let a downstream
+  vendor sync its fix or deployers deploy
   (`docs/topics/process_models/em/negotiating.md`, "Counterexamples").
-- **Once every vendor is at `VF`, rejecting a shortening counts against the
-  answerer.** Reason: an embargo in force at Fix Ready should prepare to end
-  soon (VP-14-008), and a shortening does that.
+- **An extension gets no mark while some vendor's fix is not ready yet.**
+  Proposing, accepting and rejecting one all depend on why it was asked for.
+  Reason: participants should accept a *reasonable* extension so a vendor can
+  finish its fix (VP-14-009) and may propose one (VP-14-014); whether it is
+  reasonable is context the case does not hold.
+- **Once every vendor's fix is ready, an extension is marked by how much time it
+  adds.** Proposing or accepting one that adds more than the extension threshold
+  is bad, and rejecting it is good; below the threshold, each gets no mark.
+  Reason: an embargo in force at Fix Ready should prepare to end soon
+  (VP-14-008), so an extension then should be short: days may be fine, weeks are
+  doubtful, and months need a reason the case does not hold.
+- **The extension threshold is a parameter, and having one is the requirement.**
+  This codebase sets it to 30 days. Reason: the right value depends on the
+  community; a slower-moving sector may allow more. Whether 30 days becomes a
+  protocol default is a later decision. Open question: once every fix is ready,
+  30 days may be too long, so a short range below it where rejecting is good
+  may exist; that is a question of the value, not of the rule.
+- **A shortening is good once every vendor's fix is ready, and gets no mark
+  before.** Proposing or accepting it is good then, and rejecting it is bad.
+  Reason: it does what VP-14-008 asks. Before every fix is ready, an earlier end
+  could cut a vendor's time, or the vendor may be nearly done.
 - **While several proposals are open, the shortest one should be accepted.**
-  So rejecting the shorter one while a vendor is trailing counts against the
-  answerer, and rejecting the longer one gets no verdict. Reason: participants
-  should accept the shortest open proposal and propose the rest as revisions
+  So rejecting the shorter one while some vendor's fix is not ready yet is bad,
+  and rejecting the longer one gets no mark. Reason: participants should accept
+  the shortest open proposal and propose the rest as revisions
   (`docs/topics/process_models/em/defaults.md`, "Resolving Proposals and
-  Revisions"); once every vendor is at `VF`, either rejection counts for the
-  answerer (VP-14-007).
-- **A choice that needs judgement gets no verdict while a vendor is trailing.**
-  Rejecting an extension or a shortening are such choices. Reason: participants
-  should accept a *reasonable* extension for a trailing vendor (VP-14-009) and
-  may propose one (VP-14-014); whether the trailing vendor needs the extra time,
-  or would lose time it needs, is a judgement the case cannot check.
-- **Terms that end more than one year after the answer are egregious at any
-  time.** Reason: VP-05-002 states the limit, so the verdict needs no judgement.
-  The year counts from the answer's commit stamp, the time the terms would have
-  been accepted.
+  Revisions"); once every vendor's fix is ready, either rejection is good
+  (VP-14-007).
+- **Terms that end more than one year after the decision are bad at any time.**
+  Proposing or accepting them is bad, and rejecting them is good. Reason:
+  VP-05-002 states the limit, so the mark needs no context. The year counts from
+  the decision's commit stamp, the time the terms would have been accepted.
 - **The 90-day justification rule is not read.** Reason: VP-05-021 asks for a
   justification past 90 days, but no record holds one until #5637 adds it.
 
-## The Verdict for Each Situation
+## The Marks for Each Decision
 
-Each row is the Case Owner's decision, except the counter-proposal row, which
-any participant can make. "Trailing" means some vendor of the case is not at
-`VF` at the answer. "One year" means the terms end more than one year after the
-answer.
+Each row is the Case Owner's decision, except where it says "propose", which
+any participant can do. "Not ready" means some vendor of the case is not at
+`VF` at the decision; "ready" means every vendor is. "Past one year" means the
+terms end more than one year after the decision. "The threshold" is the
+extension threshold, 30 days in this codebase.
 
-| Situation | While a vendor is trailing | Once every vendor is at `VF` |
+| Decision | Not ready | Ready |
 |---|---|---|
-| Reject the only proposal, no embargo in force | against | for |
-| Accept a proposal or revision | for | no verdict |
-| Reject an extension | no verdict | for |
-| Reject a shortening | no verdict | against |
-| Reject a proposal while a shorter one stays open | no verdict | for |
-| Reject the shorter proposal while a longer one stays open | against | for |
-| Counter-propose shorter terms against terms past one year | for | for |
-| Reject terms past one year | for | for |
-| Accept terms past one year | against | against |
+| Reject the only proposal, no embargo in force | bad | good |
+| Accept a first proposal | good | no mark |
+| Propose or accept an extension | no mark | bad if it adds more than the threshold |
+| Reject an extension | no mark | good if it adds more than the threshold |
+| Propose or accept a shortening | no mark | good |
+| Reject a shortening | no mark | bad |
+| Reject a proposal while a shorter one stays open | no mark | good |
+| Reject the shorter proposal while a longer one stays open | bad | good |
+| Propose or accept terms past one year | bad | bad |
+| Reject terms past one year | good | good |
+| Anything not listed | no mark | no mark |
 
-A row about terms past one year takes precedence over the rows above it.
+The rows about terms past one year take precedence over every other row.
 
 ## Means Decided Without a Ruling
 
-- **The check reads commit stamps.** The answer's time is its entry's commit
+- **The check reads commit stamps.** The decision's time is its entry's commit
   stamp, on the CASE_MANAGER's clock (CLP-14-003), as the sibling measures do.
-- **Fix readiness is read at the answer's log index.** A `VF` that comes later
-  does not change the verdict.
+- **Fix readiness is read at the decision's log index.** A `VF` that comes later
+  does not change the mark.
 - **The generated action-rules page shows a terms-goal rule as undecided.** A
   position holds no dates, as it holds no consent state for a PEC part
   (SHD-06-007). The case shadow tool scores the rule from a real case's dates.
@@ -156,12 +181,14 @@ IDs are proposals; each Task takes the next free ID in the named group.
 ### The terms check (case-event-history, a new path-preference group)
 
 - The measures MUST give each Case Owner decision on an embargo proposal, and
-  each counter-proposal, one terms verdict: for the answerer, against it, or
-  none, as § "The Verdict for Each Situation" gives it.
-- The terms check MUST treat a vendor as trailing when it is not at `VF` at the
-  answer's log index.
-- The terms check MUST treat terms as egregious when they end more than one year
-  after the answer's commit stamp (VP-05-002).
+  each proposal, one terms mark: good, bad or no mark, as § "The Marks for Each
+  Decision" gives it.
+- The terms check MUST treat a vendor's fix as not ready when the vendor is not
+  at `VF` at the decision's log index.
+- The terms check MUST treat terms as past one year when they end more than one
+  year after the decision's commit stamp (VP-05-002).
+- The terms check MUST read the extension threshold from a parameter, and this
+  codebase MUST set it to 30 days.
 - The terms check MUST NOT read a justification for terms past 90 days.
 - The terms check MUST NOT judge a participant's answer to its own Invite.
 
@@ -170,8 +197,9 @@ IDs are proposals; each Task takes the next free ID in the named group.
 - An authored action rule MAY name a path preference as its reason, in place of
   a desideratum from the move-advice list.
 - The comparison MUST judge a rule that names the terms goal on the terms
-  verdict of the answer the rule names, read from the case's own dates.
+  mark of the decision the rule names, read from the case's own dates.
 - The generated page MUST show a rule that names the terms goal as undecided.
 - The carried-over Case Owner reject rules MUST name the terms goal.
+- The carried-over "propose shorter terms" rule MUST name the terms goal.
 - The vendor's `pec.decline` rule MUST NOT reuse the Case Owner's reject reason;
   it stays unscored until move advice scores consent moves (#6677).
