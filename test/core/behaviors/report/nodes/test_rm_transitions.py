@@ -25,9 +25,7 @@ from test.core.behaviors.bt_harness import BTTestScenario
 from test.support.objects import make
 from test.support.participant_status import advance_participant_rm
 from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
-from vultron.core.behaviors.helpers import UpdateActorOutbox
 from vultron.core.behaviors.report.nodes.case_creation import (
-    CreateCaseActivity,
     CreateCaseNode,
 )
 from vultron.core.behaviors.report.nodes.conditions import (
@@ -161,8 +159,6 @@ def test_full_validation_workflow(
         memory=True,
         children=[
             CreateCaseNode(report_id=report.id_),
-            CreateCaseActivity(report_id=report.id_, offer_id=offer.id_),
-            UpdateActorOutbox(),
         ],
     )
     bt_scenario.assert_success(bt_scenario.run(actions, actor_id=actor.id_))

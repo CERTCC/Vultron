@@ -49,7 +49,7 @@ Chosen option: "One activity per recipient, refused at the seal of the outbound 
    It names nothing in `cc`, `bto`, `bcc` or `audience`, and it does not address a collection such as a case's participants.
 2. **A message to several actors is several activities.**
    A sender with several recipients builds one activity for each, and each activity's id is derived from the act and its recipient.
-   The shared emit's `_build_all` hook is that one mechanism: a node lists its recipients, and the emit builds, queues and records one activity for each.
+   One shared emit, `_EmitToEachRecipientBase`, is that mechanism: a node lists its recipients, and the emit builds, queues and records one activity for each.
 3. **Refused where the body is sealed.**
    Every outbound body is sealed before it is queued (VM-08-003).
    The seal refuses a body addressed any other way, so nothing badly addressed reaches an outbox.
@@ -59,6 +59,9 @@ Chosen option: "One activity per recipient, refused at the seal of the outbound 
    The receiver processes it, and sends any answer to the sender alone.
    `cc`, `bto`, `bcc` and `audience` still address no Vultron recipient, so a receiver named only there holds a misaddressed copy and refuses it (HP-01-005, HP-10-001).
    No existing rule asks a receiver to refuse a message only because its sender broke rule 1, and this ADR adds none: strict in what it sends, liberal in what it accepts, as RSH-09 and IE-11-002 already are.
+5. **A genesis act names one addressee.**
+   The create-case trigger's `Create(VulnerabilityCase)` is the case's genesis act and its first ledger entry, so it is one activity.
+   Its request names at most one actor in `to`, and a request that names more is refused at the edge.
 
 ### Consequences
 
@@ -66,7 +69,7 @@ Chosen option: "One activity per recipient, refused at the seal of the outbound 
 - Good, because each outbox row has one recipient, so a delivery failure names one actor.
 - Good, because a new multi-recipient sender fails its first test rather than leaking a roster.
 - Bad, because a broadcast is N activities with N ids and N proofs, not one.
-- Neutral, because the HTTP trigger API keeps its `to` list: a trigger that names several recipients sends one activity to each.
+- Bad, because the create-case trigger now refuses a request that names several recipients, which it used to send one `Create` to.
 
 ## Validation
 

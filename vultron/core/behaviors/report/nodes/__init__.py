@@ -35,7 +35,6 @@ Submodules:
 
 from vultron.core.behaviors.helpers import UpdateActorOutbox
 from vultron.core.behaviors.report.nodes.case_creation import (
-    CreateCaseActivity,
     CreateCaseNode,
 )
 from vultron.core.behaviors.report.nodes.close_conditions import (
@@ -106,7 +105,6 @@ __all__ = [
     "TransitionRMtoClosed",
     # case_creation
     "CreateCaseNode",
-    "CreateCaseActivity",
     # develop_fix_conditions
     "CheckIsVendorRoleNode",
     "CheckCSFixNotYetReady",

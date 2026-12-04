@@ -535,8 +535,6 @@ KNOWN_PER_ACT_PARAMETERS: Mapping[str, int] = MappingProxyType(
         "vultron/core/behaviors/status/nodes/threat_termination.py::_ThreatTerminationSkipConditionNode::status_obj": 6580,
         # #6581: The report nodes read every per-act value from vocabulary
         #   keys
-        "vultron/core/behaviors/report/nodes/case_creation.py::CreateCaseActivity::offer_id": 6581,
-        "vultron/core/behaviors/report/nodes/case_creation.py::CreateCaseActivity::report_id": 6581,
         "vultron/core/behaviors/report/nodes/case_creation.py::CreateCaseNode::report_id": 6581,
         "vultron/core/behaviors/report/nodes/close_conditions.py::CheckReportClosable::report_id": 6581,
         "vultron/core/behaviors/report/nodes/close_conditions.py::CheckReportHasNoCase::report_id": 6581,
@@ -1309,7 +1307,6 @@ KNOWN_PER_ACT_PARAMETERS: Mapping[str, int] = MappingProxyType(
         "vultron/core/behaviors/report/deploy_tree.py::create_deploy_tree::case_id": 6589,
         "vultron/core/behaviors/report/develop_fix_tree.py::create_develop_fix_tree::actor_id": 6589,
         "vultron/core/behaviors/report/develop_fix_tree.py::create_develop_fix_tree::case_id": 6589,
-        "vultron/core/behaviors/report/nodes/case_creation.py::_collect_create_case_addressees::actor_id": 6589,
         "vultron/core/behaviors/report/nodes/deploy_fix.py::_resolve_d_state::actor_id": 6589,
         "vultron/core/behaviors/report/nodes/emit.py::_compute_report_addressees::actor_id": 6589,
         "vultron/core/behaviors/report/nodes/emit.py::_compute_report_addressees::report_id": 6589,

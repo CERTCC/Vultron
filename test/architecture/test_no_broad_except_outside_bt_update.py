@@ -548,7 +548,7 @@ _DECLARED_DOMAIN_CATCHES: dict[str, tuple[int, str]] = {
         f"the note build refuses the request: {_FAIL}",
     ),
     "vultron/core/behaviors/report/nodes/case_creation.py": (
-        2,
+        1,
         f"the report or case is refused: {_FAIL}",
     ),
     "vultron/core/behaviors/report/nodes/develop_fix.py": (
