@@ -32,6 +32,7 @@ from py_trees.common import Status
 from test.support.act_runner import run_tree
 from test.support.objects import make
 from test.support.rm_declaration import RMAnomalyProbe
+from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.core.behaviors.bridge import BTBridge
 from vultron.core.behaviors.status.nodes.append import (
     CheckStatusNotAlreadyAppendedNode,
@@ -42,9 +43,11 @@ from vultron.core.behaviors.status.nodes.append import (
 from vultron.core.behaviors.status.nodes.rm_validation import (
     ValidateRMTransitionNode,
 )
+from vultron.core.models.case_participant import CaseParticipant
 from vultron.core.models.dimensions import (
     RmDimension,
 )
+from vultron.core.models.participant_status import ParticipantStatus
 from vultron.core.states.rm import RM
 from vultron.wire.as2.vocab.objects.case_status import as_ParticipantStatus
 
@@ -56,7 +59,7 @@ from .conftest import ACTOR_ID, CASE_ID, PARTICIPANT_ID, STATUS_ID
 
 
 class TestSkipIfIdempotentNode:
-    def test_not_appended_fails(self, populated_bridge):
+    def test_not_appended_fails(self, populated_bridge: BTBridge) -> None:
         """Status not yet on participant → FAILURE (proceed to append)."""
         load = LoadParticipantNode(participant_id=PARTICIPANT_ID)
         skip = SkipIfIdempotentNode(
@@ -68,10 +71,14 @@ class TestSkipIfIdempotentNode:
         result = run_tree(populated_bridge, tree=seq, actor_id=ACTOR_ID)
         assert result.status == Status.FAILURE
 
-    def test_already_appended_succeeds(self, populated_dl):
+    def test_already_appended_succeeds(
+        self, populated_dl: SqliteDataLayer
+    ) -> None:
         """Status already on participant → SUCCESS (skip append)."""
         p = populated_dl.read(PARTICIPANT_ID)
+        assert isinstance(p, CaseParticipant)
         s = populated_dl.read(STATUS_ID)
+        assert isinstance(s, ParticipantStatus)
         p.participant_statuses.append(s)
         populated_dl.save(p)
 
@@ -93,7 +100,7 @@ class TestSkipIfIdempotentNode:
 
 
 class TestCheckStatusNotAlreadyAppendedNode:
-    def test_not_appended_succeeds(self, populated_bridge):
+    def test_not_appended_succeeds(self, populated_bridge: BTBridge) -> None:
         load = LoadParticipantNode(participant_id=PARTICIPANT_ID)
         check = CheckStatusNotAlreadyAppendedNode(
             status_id=STATUS_ID, participant_id=PARTICIPANT_ID
@@ -104,9 +111,13 @@ class TestCheckStatusNotAlreadyAppendedNode:
         result = run_tree(populated_bridge, tree=seq, actor_id=ACTOR_ID)
         assert result.status == Status.SUCCESS
 
-    def test_already_appended_fails(self, populated_dl):
+    def test_already_appended_fails(
+        self, populated_dl: SqliteDataLayer
+    ) -> None:
         p = populated_dl.read(PARTICIPANT_ID)
+        assert isinstance(p, CaseParticipant)
         s = populated_dl.read(STATUS_ID)
+        assert isinstance(s, ParticipantStatus)
         p.participant_statuses.append(s)
         populated_dl.save(p)
 
@@ -128,7 +139,9 @@ class TestCheckStatusNotAlreadyAppendedNode:
 
 
 class TestValidateRMTransitionNode:
-    def test_valid_forward_transition_succeeds(self, populated_bridge):
+    def test_valid_forward_transition_succeeds(
+        self, populated_bridge: BTBridge
+    ) -> None:
         load = LoadParticipantNode(participant_id=PARTICIPANT_ID)
         resolve = ResolveAndPersistStatusObjectNode(
             status_id=STATUS_ID, status_obj_fallback=None
@@ -140,7 +153,9 @@ class TestValidateRMTransitionNode:
         result = run_tree(populated_bridge, tree=seq, actor_id=ACTOR_ID)
         assert result.status == Status.SUCCESS
 
-    def test_no_current_status_succeeds(self, populated_bridge):
+    def test_no_current_status_succeeds(
+        self, populated_bridge: BTBridge
+    ) -> None:
         """Participant with no prior status passes transition validation."""
         resolve = ResolveAndPersistStatusObjectNode(
             status_id=STATUS_ID, status_obj_fallback=None
@@ -155,7 +170,9 @@ class TestValidateRMTransitionNode:
         result = run_tree(populated_bridge, tree=seq, actor_id=ACTOR_ID)
         assert result.status == Status.SUCCESS
 
-    def test_backwards_transition_fails(self, populated_dl):
+    def test_backwards_transition_fails(
+        self, populated_dl: SqliteDataLayer
+    ) -> None:
         """A status with CLOSED RM on a participant already CLOSED → FAILURE."""
         # Build a status with RM.CLOSED and append it to the participant.
         from vultron.wire.as2.vocab.objects.case_status import (
@@ -174,6 +191,7 @@ class TestValidateRMTransitionNode:
         # Put participant in CLOSED — append CLOSED last so participant_status
         # (= participant_statuses[-1]) reflects RM.CLOSED.
         p = populated_dl.read(PARTICIPANT_ID)
+        assert isinstance(p, CaseParticipant)
         p.participant_statuses.append(closed_status)
         populated_dl.save(p)
 
@@ -196,8 +214,8 @@ class TestValidateRMTransitionNode:
     @pytest.mark.spec("RSH-06-001")
     @pytest.mark.spec("RSH-06-003")
     def test_forward_gap_succeeds_with_warning_and_anomaly(
-        self, populated_dl, caplog
-    ):
+        self, populated_dl: SqliteDataLayer, caplog: pytest.LogCaptureFixture
+    ) -> None:
         """Non-adjacent forward RM jump: SUCCESS + WARNING log + anomaly flag (RSH-06-001, RSH-06-003)."""
         received_status = make(
             as_ParticipantStatus,
@@ -207,6 +225,7 @@ class TestValidateRMTransitionNode:
         )
         populated_dl.create(received_status)
         p = populated_dl.read(PARTICIPANT_ID)
+        assert isinstance(p, CaseParticipant)
         p.participant_statuses.append(received_status)
         populated_dl.save(p)
 
@@ -253,7 +272,9 @@ class TestValidateRMTransitionNode:
 
     @pytest.mark.spec("RSH-06-002")
     @pytest.mark.spec("RSH-06-003")
-    def test_backward_regression_sets_anomaly(self, populated_dl):
+    def test_backward_regression_sets_anomaly(
+        self, populated_dl: SqliteDataLayer
+    ) -> None:
         """Backward RM regression: FAILURE + anomaly flag set (RSH-06-002, RSH-06-003)."""
         accepted_status = make(
             as_ParticipantStatus,
@@ -263,6 +284,7 @@ class TestValidateRMTransitionNode:
         )
         populated_dl.create(accepted_status)
         p = populated_dl.read(PARTICIPANT_ID)
+        assert isinstance(p, CaseParticipant)
         p.participant_statuses.append(accepted_status)
         populated_dl.save(p)
 
@@ -300,7 +322,9 @@ class TestValidateRMTransitionNode:
         assert anomaly["from_rm"] == RM.ACCEPTED
         assert anomaly["to_rm"] == RM.RECEIVED
 
-    def test_adjacent_transition_clears_anomaly_flag(self, populated_dl):
+    def test_adjacent_transition_clears_anomaly_flag(
+        self, populated_dl: SqliteDataLayer
+    ) -> None:
         """Valid adjacent RM transition: no anomaly flag set (happy path)."""
         received_status = make(
             as_ParticipantStatus,
@@ -310,6 +334,7 @@ class TestValidateRMTransitionNode:
         )
         populated_dl.create(received_status)
         p = populated_dl.read(PARTICIPANT_ID)
+        assert isinstance(p, CaseParticipant)
         p.participant_statuses.append(received_status)
         populated_dl.save(p)
 

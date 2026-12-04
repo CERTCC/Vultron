@@ -60,7 +60,7 @@ def offer_case_ownership_transfer_activity(
     target: as_ActorRef | CoreActor | None = None,
     *,
     at: datetime,
-    **kwargs,
+    **kwargs: Any,
 ) -> as_Offer:
     """Build an Offer(VulnerabilityCase) of case ownership, ``target`` the transferee.
 
@@ -139,7 +139,7 @@ def accept_case_ownership_transfer_activity(
     offer: as_Offer,
     *,
     at: datetime,
-    **kwargs,
+    **kwargs: Any,
 ) -> as_Accept:
     """Build an Accept(_OfferCaseOwnershipTransferActivity).
 
@@ -173,7 +173,7 @@ def reject_case_ownership_transfer_activity(
     offer: as_Offer,
     *,
     at: datetime,
-    **kwargs,
+    **kwargs: Any,
 ) -> as_Reject:
     """Build a Reject(_OfferCaseOwnershipTransferActivity).
 
@@ -207,7 +207,7 @@ def undo_case_ownership_transfer_activity(
     offer: as_Offer,
     *,
     at: datetime,
-    **kwargs,
+    **kwargs: Any,
 ) -> as_Undo:
     """Build an Undo(_OfferCaseOwnershipTransferActivity): a withdrawal.
 

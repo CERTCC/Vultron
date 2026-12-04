@@ -232,7 +232,7 @@ class CreateParticipantStatusNode(
     def _build_participant_roles(self, participant_obj: object) -> list:
         """Return the status roles derived from the participant object."""
         participant_roles = (
-            participant_obj.roles  # type: ignore[union-attr]
+            participant_obj.roles
             if isinstance(participant_obj, CaseParticipant)
             else []
         )

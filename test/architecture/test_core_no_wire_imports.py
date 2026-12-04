@@ -101,7 +101,7 @@ def _collect_violations() -> frozenset[str]:
 KNOWN_VIOLATIONS: frozenset[str] = frozenset()
 
 
-def test_core_does_not_import_wire():
+def test_core_does_not_import_wire() -> None:
     """vultron/core/ must not import from vultron/wire/ at any code path.
 
     Spec: ARCH-01-001
@@ -155,7 +155,7 @@ def _member_types(hint: object) -> frozenset[object]:
     return frozenset({hint})
 
 
-def test_vultron_event_activity_is_the_core_activity_type():
+def test_vultron_event_activity_is_the_core_activity_type() -> None:
     """HP-04-001: ``VultronEvent.activity`` resolves to the core ``VultronActivity``.
 
     Optional on the base (subclasses that always carry one narrow it to
@@ -170,7 +170,7 @@ def test_vultron_event_activity_is_the_core_activity_type():
     assert not VultronActivity.__name__.startswith("as_")
 
 
-def test_every_event_subclass_carries_a_core_activity():
+def test_every_event_subclass_carries_a_core_activity() -> None:
     """HP-04-001: no subclass re-types ``activity`` as a wire class.
 
     A subclass may drop the ``None`` branch (an activity it always carries)

@@ -18,14 +18,18 @@ from typing import Any
 
 from test.support.received import received_event
 from vultron.adapters.outbox_sealed_body import dump_outbound_body
+from vultron.core.models.events import AnyReceivedEvent
 from vultron.core.models.use_case_result import HandlerDisposition
 from vultron.wire.as2.parser import parse_activity
+from vultron.wire.as2.vocab.base.objects.activities.base import as_Activity
 
 from .._ledger_network import MANAGER, LedgerNetwork
 from . import Scenario
 
 
-def event_for(net: LedgerNetwork, activity: Any, *, to: str = MANAGER) -> Any:
+def event_for(
+    net: LedgerNetwork, activity: as_Activity, *, to: str = MANAGER
+) -> AnyReceivedEvent:
     """*activity* as *to*'s inbox extracts it, as its sender sends it.
 
     Stamped and signed by its author (SIG-01-001) through
@@ -40,14 +44,18 @@ def event_for(net: LedgerNetwork, activity: Any, *, to: str = MANAGER) -> Any:
     )
 
 
-def send_applied(net: LedgerNetwork, activity: Any) -> None:
+def send_applied(net: LedgerNetwork, activity: as_Activity) -> None:
     """Deliver *activity* to the CASE_MANAGER as set-up; require it applied."""
     verdict = net.receive_event(MANAGER, deliver(net, activity).event)
     assert verdict.disposition is HandlerDisposition.APPLIED, verdict.reason
 
 
 def deliver(
-    net: LedgerNetwork, activity: Any, *, to: str = MANAGER, **kwargs: Any
+    net: LedgerNetwork,
+    activity: as_Activity,
+    *,
+    to: str = MANAGER,
+    **kwargs: Any,
 ) -> Scenario:
     """A scenario delivering *activity* from its sender's outbox to *to*."""
     return Scenario(

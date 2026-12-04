@@ -58,7 +58,7 @@ def rm_invite_to_case_activity(
     roles: list[str] | None = None,
     *,
     at: datetime,
-    **kwargs,
+    **kwargs: Any,
 ) -> as_Invite:
     """Build an Invite(<case>)[target=<invitee>] — the stub Invite.
 
@@ -163,7 +163,7 @@ def rm_accept_invite_to_case_activity(
     invite: as_Invite,
     *,
     at: datetime,
-    **kwargs,
+    **kwargs: Any,
 ) -> as_Accept:
     """Build an Accept(_RmInviteToCaseActivity) — join the case.
 
@@ -199,7 +199,7 @@ def rm_reject_invite_to_case_activity(
     invite: as_Invite,
     *,
     at: datetime,
-    **kwargs,
+    **kwargs: Any,
 ) -> as_Reject:
     """Build a Reject(_RmInviteToCaseActivity) — a hard no to joining (RC).
 

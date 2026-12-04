@@ -236,7 +236,8 @@ class FakeCaseReader:
             if refusal is not None:
                 untranslated.append(refusal)
                 continue
-            assert rule is not None and at is not None
+            assert rule is not None
+            assert at is not None
             if record.kind == "case_opened":
                 opened_at = at
             if record.kind == "vendor_listed":

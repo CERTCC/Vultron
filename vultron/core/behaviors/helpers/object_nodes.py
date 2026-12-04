@@ -43,7 +43,9 @@ class ReadObject(DataLayerConditionWithPorts):
     Stores retrieved object in blackboard with key "object_{last_path_segment}".
     """
 
-    def __init__(self, table: str, object_id: str, name: str | None = None):
+    def __init__(
+        self, table: str, object_id: str, name: str | None = None
+    ) -> None:
         """
         Initialize ReadObject node.
 
@@ -119,7 +121,7 @@ class UpdateObject(DataLayerActionWithPorts):
         object_id: str,
         updates: dict[str, Any],
         name: str | None = None,
-    ):
+    ) -> None:
         """
         Initialize UpdateObject node.
 
@@ -243,7 +245,7 @@ class CreateObject(DataLayerAction):
         table: str,
         object_data: dict,
         name: str | None = None,
-    ):
+    ) -> None:
         """
         Initialize CreateObject node.
 

@@ -2,12 +2,14 @@
 
 import json
 import sys
+from pathlib import Path
+from typing import Any
 
 import pytest
 import yaml
 
 from vultron.metadata.specs.llm_export import to_llm_json
-from vultron.metadata.specs.registry import load_registry
+from vultron.metadata.specs.registry import SpecRegistry, load_registry
 
 # ---------------------------------------------------------------------------
 # Fixtures with relationships for graph testing
@@ -100,7 +102,7 @@ GRAPH_YAML_B = {
 
 
 @pytest.fixture
-def graph_spec_dir(tmp_path):
+def graph_spec_dir(tmp_path: Path) -> Path:
     """Spec dir with two files and cross-file relationships."""
     (tmp_path / "ga.yaml").write_text(yaml.dump(GRAPH_YAML_A))
     (tmp_path / "gb.yaml").write_text(yaml.dump(GRAPH_YAML_B))
@@ -108,7 +110,7 @@ def graph_spec_dir(tmp_path):
 
 
 @pytest.fixture
-def graph_registry(graph_spec_dir):
+def graph_registry(graph_spec_dir: Path) -> SpecRegistry:
     return load_registry(graph_spec_dir)
 
 
@@ -118,7 +120,7 @@ def graph_registry(graph_spec_dir):
 
 
 class TestRegistryGraph:
-    def test_graph_has_all_nodes(self, graph_registry):
+    def test_graph_has_all_nodes(self, graph_registry: SpecRegistry) -> None:
         g = graph_registry.graph
         assert set(g.nodes) == {
             "GA-01-001",
@@ -127,14 +129,14 @@ class TestRegistryGraph:
             "GB-01-001",
         }
 
-    def test_graph_has_edges(self, graph_registry):
+    def test_graph_has_edges(self, graph_registry: SpecRegistry) -> None:
         g = graph_registry.graph
         assert g.has_edge("GA-01-002", "GA-01-001")
         assert g.has_edge("GA-02-001", "GA-01-002")
         assert g.has_edge("GB-01-001", "GA-01-001")
         assert not g.has_edge("GA-01-001", "GA-01-002")
 
-    def test_graph_node_attrs(self, graph_registry):
+    def test_graph_node_attrs(self, graph_registry: SpecRegistry) -> None:
         g = graph_registry.graph
         attrs = g.nodes["GA-01-001"]
         assert attrs["priority"] == "MUST"
@@ -147,48 +149,60 @@ class TestRegistryGraph:
         assert attrs["type"] in ("statement", "behavioral")
         assert "foundational" in attrs["statement"]
 
-    def test_graph_node_inherits_kind_from_group(self, graph_registry):
+    def test_graph_node_inherits_kind_from_group(
+        self, graph_registry: SpecRegistry
+    ) -> None:
         attrs = graph_registry.graph.nodes["GA-02-001"]
         assert attrs["kind"] == "project"
 
-    def test_graph_node_overrides_scope(self, graph_registry):
+    def test_graph_node_overrides_scope(
+        self, graph_registry: SpecRegistry
+    ) -> None:
         attrs = graph_registry.graph.nodes["GA-02-001"]
         assert attrs["scope"] == ["production"]
 
-    def test_graph_edge_attrs(self, graph_registry):
+    def test_graph_edge_attrs(self, graph_registry: SpecRegistry) -> None:
         g = graph_registry.graph
         data = g.edges["GA-01-002", "GA-01-001"]
         assert data["rel_type"] == "depends_on"
         assert data["note"] == "foundational dep"
 
-    def test_graph_edge_no_note(self, graph_registry):
+    def test_graph_edge_no_note(self, graph_registry: SpecRegistry) -> None:
         g = graph_registry.graph
         data = g.edges["GA-02-001", "GA-01-002"]
         assert data["rel_type"] == "extends"
         assert data["note"] is None
 
-    def test_subgraph_for_topic(self, graph_registry):
+    def test_subgraph_for_topic(self, graph_registry: SpecRegistry) -> None:
         sub = graph_registry.subgraph_for_topic("GA")
         assert set(sub.nodes) == {"GA-01-001", "GA-01-002", "GA-02-001"}
         assert sub.has_edge("GA-01-002", "GA-01-001")
 
-    def test_subgraph_for_unknown_topic(self, graph_registry):
+    def test_subgraph_for_unknown_topic(
+        self, graph_registry: SpecRegistry
+    ) -> None:
         sub = graph_registry.subgraph_for_topic("ZZ")
         assert len(sub.nodes) == 0
 
-    def test_transitive_deps(self, graph_registry):
+    def test_transitive_deps(self, graph_registry: SpecRegistry) -> None:
         deps = graph_registry.transitive_deps("GA-02-001")
         assert deps == {"GA-01-001", "GA-01-002"}
 
-    def test_transitive_deps_leaf_node(self, graph_registry):
+    def test_transitive_deps_leaf_node(
+        self, graph_registry: SpecRegistry
+    ) -> None:
         deps = graph_registry.transitive_deps("GA-01-001")
         assert deps == set()
 
-    def test_transitive_deps_unknown_id(self, graph_registry):
+    def test_transitive_deps_unknown_id(
+        self, graph_registry: SpecRegistry
+    ) -> None:
         deps = graph_registry.transitive_deps("ZZ-99-999")
         assert deps == set()
 
-    def test_transitive_deps_cross_file(self, graph_registry):
+    def test_transitive_deps_cross_file(
+        self, graph_registry: SpecRegistry
+    ) -> None:
         deps = graph_registry.transitive_deps("GB-01-001")
         assert "GA-01-001" in deps
 
@@ -199,26 +213,26 @@ class TestRegistryGraph:
 
 
 class TestLlmExport:
-    def test_all_specs(self, graph_registry):
+    def test_all_specs(self, graph_registry: SpecRegistry) -> None:
         raw = to_llm_json(graph_registry)
         data = json.loads(raw)
         assert len(data["topics"]) == 2
         assert len(data["requirements"]) == 4
         assert len(data["edges"]) == 3
 
-    def test_topic_filter(self, graph_registry):
+    def test_topic_filter(self, graph_registry: SpecRegistry) -> None:
         data = json.loads(to_llm_json(graph_registry, topic="GA"))
         assert len(data["topics"]) == 1
         assert data["topics"][0]["id"] == "GA"
         assert len(data["requirements"]) == 3
         assert all(r["topic"] == "GA" for r in data["requirements"])
 
-    def test_spec_ids_filter(self, graph_registry):
+    def test_spec_ids_filter(self, graph_registry: SpecRegistry) -> None:
         data = json.loads(to_llm_json(graph_registry, spec_ids=["GA-01-001"]))
         assert len(data["requirements"]) == 1
         assert data["requirements"][0]["id"] == "GA-01-001"
 
-    def test_spec_ids_with_deps(self, graph_registry):
+    def test_spec_ids_with_deps(self, graph_registry: SpecRegistry) -> None:
         data = json.loads(
             to_llm_json(
                 graph_registry,
@@ -229,31 +243,33 @@ class TestLlmExport:
         ids = {r["id"] for r in data["requirements"]}
         assert ids == {"GA-01-001", "GA-01-002", "GA-02-001"}
 
-    def test_priority_filter(self, graph_registry):
+    def test_priority_filter(self, graph_registry: SpecRegistry) -> None:
         data = json.loads(to_llm_json(graph_registry, priority="MUST"))
         assert all(r["priority"] == "MUST" for r in data["requirements"])
         ids = {r["id"] for r in data["requirements"]}
         assert "GA-01-001" in ids
         assert "GA-01-002" not in ids
 
-    def test_kind_filter(self, graph_registry):
+    def test_kind_filter(self, graph_registry: SpecRegistry) -> None:
         data = json.loads(to_llm_json(graph_registry, kinds=["project"]))
         assert len(data["requirements"]) == 1
         assert data["requirements"][0]["id"] == "GA-02-001"
 
-    def test_kinds_multi_filter(self, graph_registry):
+    def test_kinds_multi_filter(self, graph_registry: SpecRegistry) -> None:
         data = json.loads(
             to_llm_json(graph_registry, kinds=["protocol", "project"])
         )
         ids = {r["id"] for r in data["requirements"]}
         assert ids == {"GA-01-001", "GA-01-002", "GA-02-001", "GB-01-001"}
 
-    def test_kinds_none_returns_all(self, graph_registry):
+    def test_kinds_none_returns_all(
+        self, graph_registry: SpecRegistry
+    ) -> None:
         data_all = json.loads(to_llm_json(graph_registry))
         data_none = json.loads(to_llm_json(graph_registry, kinds=None))
         assert data_all["requirements"] == data_none["requirements"]
 
-    def test_scope_filter(self, graph_registry):
+    def test_scope_filter(self, graph_registry: SpecRegistry) -> None:
         data = json.loads(to_llm_json(graph_registry, scope="prototype"))
         ids = {r["id"] for r in data["requirements"]}
         # GA-02-001 has scope=[production], should be excluded
@@ -261,17 +277,19 @@ class TestLlmExport:
         # GA-01-001 inherits [prototype, production], should be included
         assert "GA-01-001" in ids
 
-    def test_tags_filter(self, graph_registry):
+    def test_tags_filter(self, graph_registry: SpecRegistry) -> None:
         data = json.loads(to_llm_json(graph_registry, tags=["protocol"]))
         assert len(data["requirements"]) == 1
         assert data["requirements"][0]["id"] == "GA-01-001"
 
-    def test_compact_json_no_indentation(self, graph_registry):
+    def test_compact_json_no_indentation(
+        self, graph_registry: SpecRegistry
+    ) -> None:
         raw = to_llm_json(graph_registry)
         # Compact JSON has no newlines (single line)
         assert "\n" not in raw
 
-    def test_spec_record_shape(self, graph_registry):
+    def test_spec_record_shape(self, graph_registry: SpecRegistry) -> None:
         data = json.loads(to_llm_json(graph_registry, topic="GA"))
         spec = next(r for r in data["requirements"] if r["id"] == "GA-01-002")
         assert spec["topic"] == "GA"
@@ -284,38 +302,44 @@ class TestLlmExport:
         assert "relationships" in spec
         assert spec["relationships"][0]["rel_type"] == "depends_on"
 
-    def test_edges_centralized(self, graph_registry):
+    def test_edges_centralized(self, graph_registry: SpecRegistry) -> None:
         data = json.loads(to_llm_json(graph_registry))
         edge_set = {(e["from"], e["to"]) for e in data["edges"]}
         assert ("GA-01-002", "GA-01-001") in edge_set
         assert ("GA-02-001", "GA-01-002") in edge_set
         assert ("GB-01-001", "GA-01-001") in edge_set
 
-    def test_omits_default_testable(self, graph_registry):
+    def test_omits_default_testable(
+        self, graph_registry: SpecRegistry
+    ) -> None:
         data = json.loads(to_llm_json(graph_registry))
         for req in data["requirements"]:
             # testable=True is the default, should be omitted
             assert "testable" not in req
 
-    def test_always_exports_rationale(self, graph_registry):
+    def test_always_exports_rationale(
+        self, graph_registry: SpecRegistry
+    ) -> None:
         data = json.loads(to_llm_json(graph_registry))
         for req in data["requirements"]:
             assert req["rationale"] == "Because testing."
 
-    def test_empty_result(self, graph_registry):
+    def test_empty_result(self, graph_registry: SpecRegistry) -> None:
         data = json.loads(to_llm_json(graph_registry, topic="NONEXISTENT"))
         assert data["topics"] == []
         assert data["requirements"] == []
         assert data["edges"] == []
 
-    def test_verification_always_present_when_null(self, graph_registry):
+    def test_verification_always_present_when_null(
+        self, graph_registry: SpecRegistry
+    ) -> None:
         """verification is always in the output, even when not authored (null)."""
         data = json.loads(to_llm_json(graph_registry))
         for req in data["requirements"]:
             assert "verification" in req
             assert req["verification"] is None
 
-    def test_verification_value_emitted_when_set(self, tmp_path):
+    def test_verification_value_emitted_when_set(self, tmp_path: Path) -> None:
         """When verification is authored, its value appears in spec-dump output."""
         import yaml as _yaml
 
@@ -357,7 +381,7 @@ class TestMainLlmJsonKindFlag:
     """Tests for the --kind flag in the main_llm_json CLI entry point."""
 
     @pytest.fixture
-    def kind_spec_dir(self, tmp_path):
+    def kind_spec_dir(self, tmp_path: Path) -> Path:
         """Spec dir with both protocol and project kind specs."""
         spec_data = {
             "id": "KF",
@@ -396,7 +420,12 @@ class TestMainLlmJsonKindFlag:
         (tmp_path / "kf.yaml").write_text(yaml.dump(spec_data))
         return tmp_path
 
-    def test_kind_flag_single(self, kind_spec_dir, monkeypatch, capsys):
+    def test_kind_flag_single(
+        self,
+        kind_spec_dir: Path,
+        monkeypatch: pytest.MonkeyPatch,
+        capsys: pytest.CaptureFixture[str],
+    ) -> None:
         from vultron.metadata.specs.render import main_llm_json
 
         monkeypatch.setattr(
@@ -411,7 +440,12 @@ class TestMainLlmJsonKindFlag:
         assert ids == {"KF-01-001"}
         assert "KF-02-001" not in ids
 
-    def test_kind_flag_multi(self, kind_spec_dir, monkeypatch, capsys):
+    def test_kind_flag_multi(
+        self,
+        kind_spec_dir: Path,
+        monkeypatch: pytest.MonkeyPatch,
+        capsys: pytest.CaptureFixture[str],
+    ) -> None:
         from vultron.metadata.specs.render import main_llm_json
 
         monkeypatch.setattr(
@@ -426,8 +460,11 @@ class TestMainLlmJsonKindFlag:
         assert ids == {"KF-01-001", "KF-02-001"}
 
     def test_no_kind_flag_returns_all(
-        self, kind_spec_dir, monkeypatch, capsys
-    ):
+        self,
+        kind_spec_dir: Path,
+        monkeypatch: pytest.MonkeyPatch,
+        capsys: pytest.CaptureFixture[str],
+    ) -> None:
         from vultron.metadata.specs.render import main_llm_json
 
         monkeypatch.setattr(sys, "argv", ["spec-dump", str(kind_spec_dir)])
@@ -438,8 +475,11 @@ class TestMainLlmJsonKindFlag:
         assert ids == {"KF-01-001", "KF-02-001"}
 
     def test_invalid_kind_exits_with_error(
-        self, kind_spec_dir, monkeypatch, capsys
-    ):
+        self,
+        kind_spec_dir: Path,
+        monkeypatch: pytest.MonkeyPatch,
+        capsys: pytest.CaptureFixture[str],
+    ) -> None:
         from vultron.metadata.specs.render import main_llm_json
 
         monkeypatch.setattr(
@@ -456,8 +496,11 @@ class TestMainLlmJsonKindFlag:
         assert "protocol" in err
 
     def test_kind_with_spaces_stripped(
-        self, kind_spec_dir, monkeypatch, capsys
-    ):
+        self,
+        kind_spec_dir: Path,
+        monkeypatch: pytest.MonkeyPatch,
+        capsys: pytest.CaptureFixture[str],
+    ) -> None:
         from vultron.metadata.specs.render import main_llm_json
 
         monkeypatch.setattr(
@@ -472,8 +515,11 @@ class TestMainLlmJsonKindFlag:
         assert ids == {"KF-01-001", "KF-02-001"}
 
     def test_kind_flag_missing_value_exits_with_error(
-        self, kind_spec_dir, monkeypatch, capsys
-    ):
+        self,
+        kind_spec_dir: Path,
+        monkeypatch: pytest.MonkeyPatch,
+        capsys: pytest.CaptureFixture[str],
+    ) -> None:
         from vultron.metadata.specs.render import main_llm_json
 
         monkeypatch.setattr(sys, "argv", ["spec-dump", "--kind"])
@@ -531,25 +577,31 @@ class TestNoteIsExported:
     """
 
     @pytest.fixture
-    def note_registry(self, tmp_path):
+    def note_registry(self, tmp_path: Path) -> SpecRegistry:
         (tmp_path / "nt.yaml").write_text(yaml.dump(NOTE_YAML))
         return load_registry(tmp_path)
 
-    def _by_id(self, note_registry):
+    def _by_id(self, note_registry: SpecRegistry) -> dict[Any, Any]:
         payload = json.loads(to_llm_json(note_registry))
         return {r["id"]: r for r in payload["requirements"]}
 
-    def test_note_is_present_when_set(self, note_registry):
+    def test_note_is_present_when_set(
+        self, note_registry: SpecRegistry
+    ) -> None:
         recs = self._by_id(note_registry)
         assert recs["NT-01-001"]["note"] == (
             "This binds the sender only; a receiver MUST NOT enforce it."
         )
 
-    def test_note_is_absent_when_unset(self, note_registry):
+    def test_note_is_absent_when_unset(
+        self, note_registry: SpecRegistry
+    ) -> None:
         """Omitted rather than exported as null."""
         assert "note" not in self._by_id(note_registry)["NT-01-002"]
 
-    def test_every_schema_field_is_exported_or_deliberately_dropped(self):
+    def test_every_schema_field_is_exported_or_deliberately_dropped(
+        self,
+    ) -> None:
         """Catch the next unmapped field at authoring time, not years later.
 
         ``note`` went unexported because nothing compared the schema's fields
@@ -633,7 +685,9 @@ SEE_ALSO_YAML = {
 
 
 @pytest.mark.spec("SR-13-022")
-def test_see_also_is_exported_with_its_reason_and_absent_when_empty(tmp_path):
+def test_see_also_is_exported_with_its_reason_and_absent_when_empty(
+    tmp_path: Path,
+) -> None:
     (tmp_path / "sa.yaml").write_text(yaml.dump(SEE_ALSO_YAML))
     payload = json.loads(to_llm_json(load_registry(tmp_path)))
     recs = {r["id"]: r for r in payload["requirements"]}

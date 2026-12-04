@@ -155,7 +155,7 @@ def candidate_dicts(snapshot: dict[str, Any]) -> list[dict[str, Any]]:
     """
     seen: list[dict[str, Any]] = []
 
-    def _add(node: Any) -> None:
+    def _add(node: object) -> None:
         if not isinstance(node, dict) or any(node is s for s in seen):
             return
         seen.append(node)

@@ -55,7 +55,9 @@ def _store_holding_the_note() -> SqliteDataLayer:
 
 @pytest.mark.spec("SE-01-006")
 @pytest.mark.spec("CLP-07-006")
-def test_a_bare_object_is_labelled_after_rehydrating_against_the_store():
+def test_a_bare_object_is_labelled_after_rehydrating_against_the_store() -> (
+    None
+):
     snapshot = _add_note_snapshot()
 
     assert (
@@ -69,7 +71,7 @@ def test_a_bare_object_is_labelled_after_rehydrating_against_the_store():
 
 
 @pytest.mark.spec("CLP-02-014")
-def test_label_mismatch_passes_the_store_through():
+def test_label_mismatch_passes_the_store_through() -> None:
     label = MessageSemantics.ADD_NOTE_TO_CASE.value
     snapshot = _add_note_snapshot()
 
@@ -77,7 +79,9 @@ def test_label_mismatch_passes_the_store_through():
     assert label_mismatch(label, snapshot) is not None
 
 
-def test_a_payload_rehydrated_to_a_non_activity_is_refused(monkeypatch):
+def test_a_payload_rehydrated_to_a_non_activity_is_refused(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     monkeypatch.setattr(
         ledger_labels,
         "rehydrate",

@@ -27,6 +27,7 @@ import pytest
 
 from test.support.act_clock import ACT_AT
 from test.support.objects import authored_at, make
+from vultron.core.models.case_ledger_entry import CaseLedgerEntry
 from vultron.core.models.ledger_position import LedgerPosition
 from vultron.wire.as2.factories import (
     VultronActivityConstructionError,
@@ -72,7 +73,7 @@ def sample_log_entry() -> as_CaseLedgerEntry:
 
 @pytest.mark.spec("AF-01-002")
 @pytest.mark.spec("SYNC-02-001")
-def test_add_log_entry_returns_add(sample_log_entry):
+def test_add_log_entry_returns_add(sample_log_entry: CaseLedgerEntry) -> None:
     result = add_log_entry_activity(
         entry=sample_log_entry, actor=_ACTOR_URI, at=authored_at()
     )
@@ -84,8 +85,8 @@ def test_add_log_entry_returns_add(sample_log_entry):
 @pytest.mark.spec("SYNC-02-007")
 @pytest.mark.spec("MSM-05-009")
 def test_add_log_entry_names_the_ledger_the_case_and_the_act(
-    sample_log_entry,
-):
+    sample_log_entry: CaseLedgerEntry,
+) -> None:
     result = add_log_entry_activity(
         entry=sample_log_entry, actor=_ACTOR_URI, at=authored_at()
     )
@@ -98,7 +99,9 @@ def test_add_log_entry_names_the_ledger_the_case_and_the_act(
 
 
 @pytest.mark.spec("SYNC-02-007")
-def test_add_log_entry_refuses_an_entry_naming_no_act(sample_log_entry):
+def test_add_log_entry_refuses_an_entry_naming_no_act(
+    sample_log_entry: CaseLedgerEntry,
+) -> None:
     entry = sample_log_entry.model_copy(update={"payload_snapshot": {}})
     with pytest.raises(VultronActivityConstructionError) as exc_info:
         add_log_entry_activity(entry=entry, actor=_ACTOR_URI, at=authored_at())
@@ -131,8 +134,8 @@ def test_add_log_entry_refuses_an_entry_naming_no_act(sample_log_entry):
     ids=["other-ledger", "other-case", "other-act", "a-result"],
 )
 def test_add_log_entry_refuses_a_misnamed_slot(
-    sample_log_entry, override, rule
-):
+    sample_log_entry: CaseLedgerEntry, override: dict[str, str], rule: str
+) -> None:
     with pytest.raises(VultronActivityConstructionError) as exc_info:
         add_log_entry_activity(
             entry=sample_log_entry,
@@ -144,7 +147,9 @@ def test_add_log_entry_refuses_a_misnamed_slot(
 
 
 @pytest.mark.spec("SYNC-02-006")
-def test_add_log_entry_reads_an_inline_case_as_its_context(sample_log_entry):
+def test_add_log_entry_reads_an_inline_case_as_its_context(
+    sample_log_entry: CaseLedgerEntry,
+) -> None:
     """The case may be carried inline: its id is what the rule compares."""
     case = make(
         as_VulnerabilityCase,
@@ -161,7 +166,9 @@ def test_add_log_entry_reads_an_inline_case_as_its_context(sample_log_entry):
 
 
 @pytest.mark.spec("SYNC-02-004")
-def test_add_log_entry_object_is_entry(sample_log_entry):
+def test_add_log_entry_object_is_entry(
+    sample_log_entry: CaseLedgerEntry,
+) -> None:
     result = add_log_entry_activity(
         entry=sample_log_entry, actor=_ACTOR_URI, at=authored_at()
     )
@@ -169,7 +176,9 @@ def test_add_log_entry_object_is_entry(sample_log_entry):
 
 
 @pytest.mark.spec("SYNC-02-002")
-def test_add_log_entry_kwargs_forwarded(sample_log_entry):
+def test_add_log_entry_kwargs_forwarded(
+    sample_log_entry: CaseLedgerEntry,
+) -> None:
     result = add_log_entry_activity(
         entry=sample_log_entry, actor=_ACTOR_URI, at=authored_at()
     )
@@ -177,7 +186,7 @@ def test_add_log_entry_kwargs_forwarded(sample_log_entry):
 
 
 @pytest.mark.spec("AF-04-001")
-def test_add_log_entry_invalid_raises():
+def test_add_log_entry_invalid_raises() -> None:
     with pytest.raises(VultronActivityConstructionError) as exc_info:
         add_log_entry_activity(
             entry="not-a-log-entry",  # type: ignore[arg-type]
@@ -192,7 +201,9 @@ def test_add_log_entry_invalid_raises():
 
 
 @pytest.mark.spec("AF-01-002")
-def test_reject_log_entry_returns_reject(sample_log_entry):
+def test_reject_log_entry_returns_reject(
+    sample_log_entry: CaseLedgerEntry,
+) -> None:
     result = reject_log_entry_activity(
         entry=sample_log_entry,
         actor=_ACTOR_URI,
@@ -207,7 +218,9 @@ def test_reject_log_entry_returns_reject(sample_log_entry):
 
 
 @pytest.mark.spec("SYNC-03-001")
-def test_reject_log_entry_object_is_entry(sample_log_entry):
+def test_reject_log_entry_object_is_entry(
+    sample_log_entry: CaseLedgerEntry,
+) -> None:
     result = reject_log_entry_activity(
         entry=sample_log_entry,
         actor=_ACTOR_URI,
@@ -219,7 +232,9 @@ def test_reject_log_entry_object_is_entry(sample_log_entry):
 
 @pytest.mark.spec("SYNC-03-002")
 @pytest.mark.spec("SYNC-18-001")
-def test_reject_log_entry_states_the_tail_as_its_position(sample_log_entry):
+def test_reject_log_entry_states_the_tail_as_its_position(
+    sample_log_entry: CaseLedgerEntry,
+) -> None:
     """The last accepted entry is the Reject's ``ledgerPosition``; ``context``
     names the case (SYNC-18-001)."""
     tail = LedgerPosition(log_index=0, entry_hash=_LAST_HASH)
@@ -235,7 +250,7 @@ def test_reject_log_entry_states_the_tail_as_its_position(sample_log_entry):
 
 
 @pytest.mark.spec("AF-04-001")
-def test_reject_log_entry_invalid_raises():
+def test_reject_log_entry_invalid_raises() -> None:
     with pytest.raises(VultronActivityConstructionError) as exc_info:
         reject_log_entry_activity(
             entry="not-a-log-entry",  # type: ignore[arg-type]
@@ -251,7 +266,7 @@ def test_reject_log_entry_invalid_raises():
 
 
 @pytest.mark.spec("AF-02-003")
-def test_all_sync_factories_importable_from_package():
+def test_all_sync_factories_importable_from_package() -> None:
     from vultron.wire.as2.factories import (  # noqa: F401
         add_log_entry_activity,
         reject_log_entry_activity,
@@ -267,7 +282,7 @@ _POSITION = LedgerPosition(log_index=4, entry_hash="ab" * 32)
 
 
 @pytest.mark.spec("SYNC-17-001", "SYNC-17-008")
-def test_read_ledger_position_reads_the_cases_ledger():
+def test_read_ledger_position_reads_the_cases_ledger() -> None:
     """The Read's object is the case's ledger; it states the position."""
     read = read_ledger_position_activity(
         _CASE_URI, _POSITION, actor=_ACTOR_URI, at=authored_at()
@@ -283,7 +298,7 @@ def test_read_ledger_position_reads_the_cases_ledger():
 
 @pytest.mark.spec("SYNC-17-001")
 @pytest.mark.spec("SYNC-16-027")
-def test_read_ledger_position_states_the_empty_ledger():
+def test_read_ledger_position_states_the_empty_ledger() -> None:
     """The empty ledger's position is a statement too: it asks for every
     entry (ADR-0204)."""
     empty = LedgerPosition(log_index=-1, entry_hash="cd" * 32)
@@ -298,7 +313,7 @@ def test_read_ledger_position_states_the_empty_ledger():
 
 
 @pytest.mark.spec("SYNC-17-001")
-def test_read_ledger_entry_is_the_read_of_its_position():
+def test_read_ledger_entry_is_the_read_of_its_position() -> None:
     """Naming an entry and naming its position build the same statement."""
     sample_log_entry = make(
         as_CaseLedgerEntry,
@@ -332,7 +347,9 @@ def test_read_ledger_entry_is_the_read_of_its_position():
 
 
 @pytest.mark.spec("AF-04-001")
-def test_read_ledger_entry_without_a_hash_raises(sample_log_entry):
+def test_read_ledger_entry_without_a_hash_raises(
+    sample_log_entry: CaseLedgerEntry,
+) -> None:
     """An entry whose position cannot be stated is a construction error."""
     with pytest.raises(VultronActivityConstructionError):
         read_ledger_at_entry_activity(

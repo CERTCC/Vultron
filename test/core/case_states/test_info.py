@@ -20,20 +20,20 @@ from vultron.core.case_states.patterns import info
 
 
 class MyTestCase(unittest.TestCase):
-    def setUp(self):
+    def setUp(self) -> None:
         self.model = CVDmodel()
 
-    def tearDown(self):
+    def tearDown(self) -> None:
         pass
 
-    def test_info(self):
+    def test_info(self) -> None:
         for state in self.model.states:
             result = info.info(state)
             # result should always be a list of non-zero length of strings of non-zero length
-            self.assertIsInstance(result, list)
-            self.assertGreater(len(result), 0)
+            assert isinstance(result, list)
+            assert len(result) > 0
             for item in result:
-                self.assertIsInstance(item, Enum)
+                assert isinstance(item, Enum)
 
 
 if __name__ == "__main__":

@@ -415,8 +415,10 @@ def compare_point(
         move = rule_move(rule, point.position)
         if move is not None:
             claimed.add(move)
-        for proposal in match.proposals or (None,):
-            results.append(_rule_result(rule, point, proposal))
+        results.extend(
+            _rule_result(rule, point, proposal)
+            for proposal in match.proposals or (None,)
+        )
     results.extend(_unclaimed(point, claimed))
     return PointComparison(
         position=point.position,

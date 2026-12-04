@@ -61,7 +61,7 @@ class DeployFixCallOutBundle(DeploymentMonitoringBundle):
     """
 
     deploy_fix_factory: CallOutBackendFactory = field(
-        default=always_fail_as(DeployFixCapability)  # type: ignore[assignment]
+        default=always_fail_as(DeployFixCapability)
     )
 
 

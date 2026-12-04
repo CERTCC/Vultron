@@ -6,11 +6,12 @@ fidelity.
 """
 
 import json
+from pathlib import Path
 
 import pytest
 import yaml
 
-from vultron.metadata.specs.registry import load_registry
+from vultron.metadata.specs.registry import SpecRegistry, load_registry
 from vultron.metadata.specs.render import (
     export_json,
     export_yaml,
@@ -59,14 +60,14 @@ BEHAVIORAL_YAML = {
 
 
 @pytest.fixture
-def behavioral_spec_dir(tmp_path):
+def behavioral_spec_dir(tmp_path: Path) -> Path:
     """Spec directory with a BehavioralSpec that has typed precondition fields."""
     (tmp_path / "beh_specs.yaml").write_text(yaml.dump(BEHAVIORAL_YAML))
     return tmp_path
 
 
 @pytest.fixture
-def behavioral_registry(behavioral_spec_dir):
+def behavioral_registry(behavioral_spec_dir: Path) -> SpecRegistry:
     return load_registry(behavioral_spec_dir)
 
 
@@ -75,33 +76,43 @@ def behavioral_registry(behavioral_spec_dir):
 # ---------------------------------------------------------------------------
 
 
-def test_render_markdown_includes_title(loaded_registry):
+def test_render_markdown_includes_title(loaded_registry: SpecRegistry) -> None:
     md = render_markdown(loaded_registry.files[0])
     assert "Test Spec File" in md
 
 
-def test_render_markdown_includes_spec_id(loaded_registry):
+def test_render_markdown_includes_spec_id(
+    loaded_registry: SpecRegistry,
+) -> None:
     md = render_markdown(loaded_registry.files[0])
     assert "TST-01-001" in md
 
 
-def test_render_markdown_includes_group_title(loaded_registry):
+def test_render_markdown_includes_group_title(
+    loaded_registry: SpecRegistry,
+) -> None:
     md = render_markdown(loaded_registry.files[0])
     assert "Test Group One" in md
 
 
-def test_render_markdown_includes_statement(loaded_registry):
+def test_render_markdown_includes_statement(
+    loaded_registry: SpecRegistry,
+) -> None:
     md = render_markdown(loaded_registry.files[0])
     assert "MUST satisfy the test" in md
 
 
 @pytest.mark.spec("SR-01-003")
-def test_render_markdown_prints_no_file_version(loaded_registry):
+def test_render_markdown_prints_no_file_version(
+    loaded_registry: SpecRegistry,
+) -> None:
     md = render_markdown(loaded_registry.files[0])
     assert "Version" not in md
 
 
-def test_render_markdown_includes_rationale(loaded_registry):
+def test_render_markdown_includes_rationale(
+    loaded_registry: SpecRegistry,
+) -> None:
     md = render_markdown(loaded_registry.files[0])
     assert "Required for test coverage" in md
 
@@ -111,49 +122,57 @@ def test_render_markdown_includes_rationale(loaded_registry):
 # ---------------------------------------------------------------------------
 
 
-def test_export_json_valid(loaded_registry):
+def test_export_json_valid(loaded_registry: SpecRegistry) -> None:
     json_str = export_json(loaded_registry)
     data = json.loads(json_str)
     assert "TST-01-001" in data
 
 
-def test_export_json_filter_by_priority_match(loaded_registry):
+def test_export_json_filter_by_priority_match(
+    loaded_registry: SpecRegistry,
+) -> None:
     json_str = export_json(loaded_registry, priority="MUST")
     data = json.loads(json_str)
     assert "TST-01-001" in data
 
 
-def test_export_json_filter_by_priority_no_match(loaded_registry):
+def test_export_json_filter_by_priority_no_match(
+    loaded_registry: SpecRegistry,
+) -> None:
     json_str = export_json(loaded_registry, priority="MAY")
     data = json.loads(json_str)
     assert data == {}
 
 
-def test_export_json_filter_by_kind(loaded_registry):
+def test_export_json_filter_by_kind(loaded_registry: SpecRegistry) -> None:
     json_str = export_json(loaded_registry, kind="protocol")
     data = json.loads(json_str)
     assert "TST-01-001" in data
 
 
-def test_export_json_filter_by_scope(loaded_registry):
+def test_export_json_filter_by_scope(loaded_registry: SpecRegistry) -> None:
     json_str = export_json(loaded_registry, scope="production")
     data = json.loads(json_str)
     assert "TST-01-001" in data
 
 
-def test_export_json_filter_by_tags_match(loaded_registry):
+def test_export_json_filter_by_tags_match(
+    loaded_registry: SpecRegistry,
+) -> None:
     json_str = export_json(loaded_registry, tags=["testing"])
     data = json.loads(json_str)
     assert "TST-01-001" in data
 
 
-def test_export_json_filter_by_tags_no_match(loaded_registry):
+def test_export_json_filter_by_tags_no_match(
+    loaded_registry: SpecRegistry,
+) -> None:
     json_str = export_json(loaded_registry, tags=["security"])
     data = json.loads(json_str)
     assert data == {}
 
 
-def test_export_json_inherited_tags_present_in_output(tmp_path):
+def test_export_json_inherited_tags_present_in_output(tmp_path: Path) -> None:
     """export_json output must include inherited file-level tags in the record."""
     data = {
         "id": "TST",
@@ -190,7 +209,7 @@ def test_export_json_inherited_tags_present_in_output(tmp_path):
 # ---------------------------------------------------------------------------
 
 
-def test_render_registry_markdown_multi_file(multi_spec_dir):
+def test_render_registry_markdown_multi_file(multi_spec_dir: Path) -> None:
     registry = load_registry(multi_spec_dir)
     md = render_registry_markdown(registry)
     assert "Test Spec File" in md
@@ -205,7 +224,9 @@ def test_render_registry_markdown_multi_file(multi_spec_dir):
 # ---------------------------------------------------------------------------
 
 
-def test_export_yaml_precondition_typed_fields_preserved(behavioral_registry):
+def test_export_yaml_precondition_typed_fields_preserved(
+    behavioral_registry: SpecRegistry,
+) -> None:
     """export_yaml must not drop typed Precondition fields (fix for #1469)."""
     yaml_str = export_yaml(behavioral_registry.files[0])
     data = yaml.safe_load(yaml_str)
@@ -217,7 +238,9 @@ def test_export_yaml_precondition_typed_fields_preserved(behavioral_registry):
     assert "description" in pc
 
 
-def test_export_yaml_group_trigger_preserved(behavioral_registry):
+def test_export_yaml_group_trigger_preserved(
+    behavioral_registry: SpecRegistry,
+) -> None:
     """export_yaml must not drop SpecGroup.trigger (fix for #1469)."""
     yaml_str = export_yaml(behavioral_registry.files[0])
     data = yaml.safe_load(yaml_str)
@@ -227,7 +250,9 @@ def test_export_yaml_group_trigger_preserved(behavioral_registry):
     assert trigger["value"] == "EP"
 
 
-def test_export_yaml_round_trips_through_schema(behavioral_registry):
+def test_export_yaml_round_trips_through_schema(
+    behavioral_registry: SpecRegistry,
+) -> None:
     """YAML produced by export_yaml must reload without validation errors."""
     from pathlib import Path
 
@@ -291,21 +316,23 @@ SEE_ALSO_YAML = {
 
 
 @pytest.fixture
-def see_also_registry(tmp_path):
+def see_also_registry(tmp_path: Path) -> SpecRegistry:
     (tmp_path / "sa.yaml").write_text(yaml.dump(SEE_ALSO_YAML))
     return load_registry(tmp_path)
 
 
 @pytest.mark.spec("SR-13-022")
-def test_render_markdown_lists_see_also_with_reason(see_also_registry):
+def test_render_markdown_lists_see_also_with_reason(
+    see_also_registry: SpecRegistry,
+) -> None:
     md = render_markdown(see_also_registry.files[0])
     assert "  - SA-01-001 see also SA-01-002 (an example)" in md
 
 
 @pytest.mark.spec("SR-13-022")
 def test_export_yaml_keeps_see_also_and_omits_it_when_empty(
-    see_also_registry,
-):
+    see_also_registry: SpecRegistry,
+) -> None:
     data = yaml.safe_load(export_yaml(see_also_registry.files[0]))
     first, second = data["groups"][0]["specs"]
     assert first["see_also"] == [

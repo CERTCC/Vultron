@@ -17,6 +17,8 @@ property every case activity states (SYNC-18-001), not in ``content``.
 """
 
 import json
+from collections.abc import Callable
+from typing import Any
 
 import pytest
 
@@ -29,6 +31,7 @@ from vultron.wire.as2.factories import (
     rm_tentative_reject_full_case_invite_activity,
 )
 from vultron.wire.as2.factories.errors import VultronActivityConstructionError
+from vultron.wire.as2.vocab.base.objects.activities.transitive import as_Invite
 from vultron.wire.as2.vocab.base.objects.actors import as_Organization
 from vultron.wire.as2.vocab.objects.vulnerability_case import (
     as_VulnerabilityCase,
@@ -51,7 +54,7 @@ def _case() -> as_VulnerabilityCase:
     )
 
 
-def _invite():
+def _invite() -> as_Invite:
     return rm_invite_to_full_case_activity(
         make(as_Organization, id_=_INVITEE),
         _case(),
@@ -64,7 +67,7 @@ def _invite():
 
 @pytest.mark.spec("VAM-04-011")
 @pytest.mark.spec("SYNC-18-001")
-def test_invite_carries_the_whole_case_and_the_floor_as_position():
+def test_invite_carries_the_whole_case_and_the_floor_as_position() -> None:
     invite = _invite()
 
     dumped = json.loads(
@@ -94,7 +97,9 @@ def test_invite_carries_the_whole_case_and_the_floor_as_position():
         (rm_reject_full_case_invite_activity, "Reject"),
     ],
 )
-def test_replies_carry_the_repliers_position_as_position(build, kind):
+def test_replies_carry_the_repliers_position_as_position(
+    build: Callable[..., Any], kind: str
+) -> None:
     invite = _invite()
 
     reply = build(invite, _OWN, actor=_INVITEE, at=authored_at())
@@ -111,7 +116,7 @@ def test_replies_carry_the_repliers_position_as_position(build, kind):
 
 @pytest.mark.spec("VAM-04-011")
 @pytest.mark.spec("AF-04-001")
-def test_the_full_case_invite_refuses_a_bare_case_uri():
+def test_the_full_case_invite_refuses_a_bare_case_uri() -> None:
     """The Invite carries the case whole, so a URI is refused (ADR-0205)."""
     with pytest.raises(VultronActivityConstructionError, match="ADR-0205"):
         rm_invite_to_full_case_activity(
@@ -124,7 +129,7 @@ def test_the_full_case_invite_refuses_a_bare_case_uri():
 
 
 @pytest.mark.spec("VAM-04-011")
-def test_a_non_full_case_invite_cannot_be_answered():
+def test_a_non_full_case_invite_cannot_be_answered() -> None:
     from vultron.wire.as2.factories import rm_invite_to_case_activity
 
     stub_invite = rm_invite_to_case_activity(

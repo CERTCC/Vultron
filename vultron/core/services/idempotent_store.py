@@ -22,8 +22,8 @@ and the handlers that have not yet moved onto a tree share it, and the
 """
 
 import logging
-from typing import Any
 
+from vultron.core.models.protocols import PersistableModel
 from vultron.core.models.use_case_result import HandlerResult
 from vultron.core.ports.case_persistence import CasePersistence
 from vultron.errors import VultronAlreadyExistsError
@@ -35,7 +35,7 @@ def idempotent_store(
     dl: CasePersistence,
     type_key: str | None,
     id_key: str | None,
-    obj: Any,
+    obj: PersistableModel | None,
     label: str,
     activity_id: str | None = None,
 ) -> HandlerResult:

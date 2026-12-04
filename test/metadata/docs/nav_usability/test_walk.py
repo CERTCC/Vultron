@@ -32,20 +32,21 @@ from vultron.metadata.file_loading import MetadataLoadError
 
 class TestWalk:
     def test_page_view_drops_search_external_and_merges_repeats(
-        self, tmp_path
-    ):
+        self, tmp_path: Path
+    ) -> None:
         view = nu.read_page(_site(tmp_path), "index.html")
         assert view.title == "Front"
         assert view.links == [
             ("Embargo / Embargo again", "topics/em/index.html")
         ]
-        assert "Body & text." in view.text and "var x" not in view.text
+        assert "Body & text." in view.text
+        assert "var x" not in view.text
 
-    def test_missing_page_fails(self, tmp_path):
+    def test_missing_page_fails(self, tmp_path: Path) -> None:
         with pytest.raises(FileNotFoundError):
             nu.read_page(_site(tmp_path), "nope.html")
 
-    def test_budget_ends_the_walk(self, tmp_path):
+    def test_budget_ends_the_walk(self, tmp_path: Path) -> None:
         walk = nu.Walk(tmp_path / "s.json")
         walk.start(_site(tmp_path), budget=1)
         assert "clicks used: 1/1" in walk.go(1)
@@ -54,7 +55,9 @@ class TestWalk:
         assert walk.state().finished == "out-of-clicks"
         assert "over" in walk.go(1)
 
-    def test_found_scores_against_the_built_destination(self, tmp_path):
+    def test_found_scores_against_the_built_destination(
+        self, tmp_path: Path
+    ) -> None:
         walk = nu.Walk(tmp_path / "s.json")
         walk.start(_site(tmp_path))
         walk.go(1)
@@ -81,8 +84,8 @@ class TestWalk:
         )
 
     def test_found_elsewhere_fails_and_giving_up_at_home_stalls(
-        self, tmp_path
-    ):
+        self, tmp_path: Path
+    ) -> None:
         suite = _suite(tmp_path)
         site = _site(tmp_path)
         walk = nu.Walk(tmp_path / "s.json")
@@ -94,7 +97,8 @@ class TestWalk:
         walk.start(site)
         walk.finish("gave-up")
         result = nu.score_walk(suite, "T2", walk.state())
-        assert result.outcome is nu.Outcome.GAVE_UP and result.stalled_at_home
+        assert result.outcome is nu.Outcome.GAVE_UP
+        assert result.stalled_at_home
 
     @pytest.mark.parametrize(
         ("docs_path", "built"),
@@ -104,29 +108,32 @@ class TestWalk:
             ("topics/em.md", "topics/em/index.html"),
         ],
     )
-    def test_site_page(self, docs_path, built):
+    def test_site_page(self, docs_path: str, built: str) -> None:
         assert nu.site_page(docs_path) == built
 
 
 class TestWalkPrompt:
-    def test_names_each_tasks_own_session_and_the_rules(self, tmp_path):
+    def test_names_each_tasks_own_session_and_the_rules(
+        self, tmp_path: Path
+    ) -> None:
         prompt = nu.walk_prompt(
             _suite(tmp_path), "p1", Path("/site"), Path("/s"), ["T2"]
         )
         assert "--session /s/T2.json" in prompt
-        assert "There is no search" in prompt and "8 clicks" in prompt
+        assert "There is no search" in prompt
+        assert "8 clicks" in prompt
         assert "T2: Find the embargo page." in prompt
         assert "T1:" not in prompt
 
-    def test_unknown_task_fails(self, tmp_path):
+    def test_unknown_task_fails(self, tmp_path: Path) -> None:
         with pytest.raises(KeyError, match="no task"):
             nu.walk_prompt(
                 _suite(tmp_path), "p1", Path("/s"), Path("/s"), ["T9"]
             )
 
     def test_score_walks_records_stage_2_and_refuses_unfinished(
-        self, tmp_path, capsys
-    ):
+        self, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    ) -> None:
         suite = _suite_file(tmp_path)
         results = tmp_path / "r.yaml"
         nu.save_results(results, _results("b", {"T2": [F]}))
@@ -168,17 +175,19 @@ class TestWalkPrompt:
         ("index.html", "?q=1", None),
     ],
 )
-def test_resolve_href(current, href, target):
+def test_resolve_href(current: str, href: str, target: str | None) -> None:
     assert _resolve_href(current, href) == target
 
 
-def test_score_walk_refuses_an_unknown_task(tmp_path):
+def test_score_walk_refuses_an_unknown_task(tmp_path: Path) -> None:
     state = nu.WalkState(site="site", history=["index.html"], finished="found")
     with pytest.raises(MetadataLoadError, match="does not have"):
         nu.score_walk(_suite(tmp_path), "T9", state)
 
 
-def test_score_walks_names_the_session_file_of_an_unknown_task(tmp_path):
+def test_score_walks_names_the_session_file_of_an_unknown_task(
+    tmp_path: Path,
+) -> None:
     results = tmp_path / "r.yaml"
     nu.save_results(results, _results("b", {"T2": [F]}))
     sessions = tmp_path / "walks"

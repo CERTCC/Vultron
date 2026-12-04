@@ -11,6 +11,7 @@ activity, read only from the receiver's archive record (DL-06-006).
 """
 
 import json
+from typing import Any
 from unittest.mock import MagicMock
 
 import pytest
@@ -43,7 +44,9 @@ def _client(
         f"{actor_id}|{key}"
     )
 
-    def _get(path: str, params: dict | None = None):
+    def _get(
+        path: str, params: dict | None = None
+    ) -> dict[Any, Any] | dict[str, dict[str, str]] | dict[str, str] | None:
         _, key = path.split("|")
         if key == "":
             assert params == {"type": ["ReceivedActivityRecord"]}
@@ -67,7 +70,7 @@ def _client(
     return client
 
 
-def test_returns_once_both_are_stored_and_names_the_receiver():
+def test_returns_once_both_are_stored_and_names_the_receiver() -> None:
     client = _client({_OFFER: 2})
     wait_for_report_submission_stored(
         client,
@@ -81,7 +84,7 @@ def test_returns_once_both_are_stored_and_names_the_receiver():
     client.dl_path.assert_any_call(_REPORT, actor_id=_RECEIVER)
 
 
-def test_times_out_when_the_offer_never_lands():
+def test_times_out_when_the_offer_never_lands() -> None:
     client = _client({_OFFER: 10**6})
     with pytest.raises(AssertionError, match="Timed out"):
         wait_for_report_submission_stored(
@@ -95,7 +98,7 @@ def test_times_out_when_the_offer_never_lands():
 
 
 @pytest.mark.spec("DL-06-006")
-def test_an_offer_held_only_under_the_senders_id_is_not_received():
+def test_an_offer_held_only_under_the_senders_id_is_not_received() -> None:
     client = _client({}, offer_archived=False)
     with pytest.raises(AssertionError, match="Timed out"):
         wait_for_report_submission_stored(

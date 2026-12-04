@@ -74,7 +74,7 @@ EMinStateNoneOrProposeOrRevise = fallback_node(
 )
 
 
-def main():
+def main() -> None:
     for cls in [
         EMinStateNone,
         EMinStateProposed,

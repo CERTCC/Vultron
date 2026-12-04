@@ -351,19 +351,25 @@ class TestComposeMatchesTheCast:
         assert services == expected
 
     @pytest.mark.parametrize("slot", ALL_SLOTS, ids=lambda s: s.name)
-    def test_the_service_serves_its_slots_url(self, slot: ContainerSlot):
+    def test_the_service_serves_its_slots_url(
+        self, slot: ContainerSlot
+    ) -> None:
         env = _env(slot.name)
         assert env["VULTRON_SERVER__BASE_URL"].rstrip("/") == slot.compose_url
 
     @pytest.mark.parametrize("slot", ALL_SLOTS, ids=lambda s: s.name)
-    def test_the_service_hosts_its_slots_actor(self, slot: ContainerSlot):
+    def test_the_service_hosts_its_slots_actor(
+        self, slot: ContainerSlot
+    ) -> None:
         """One actor id per container, the same in every scenario."""
         assert _env(slot.name)["VULTRON_ACTOR_ID"] == slot.actor_id(
             slot.compose_url
         )
 
     @pytest.mark.parametrize("slot", ALL_SLOTS, ids=lambda s: s.name)
-    def test_the_service_names_its_own_seed_config(self, slot: ContainerSlot):
+    def test_the_service_names_its_own_seed_config(
+        self, slot: ContainerSlot
+    ) -> None:
         """And that file seeds the actor the container hosts."""
         configured = _env(slot.name)["VULTRON_SEED_CONFIG"]
         assert configured.endswith(f"seed-{slot.name}.yaml")
@@ -377,7 +383,9 @@ class TestComposeMatchesTheCast:
         assert on_disk == {f"seed-{slot.name}.yaml" for slot in ALL_SLOTS}
 
     @pytest.mark.parametrize("slot", ALL_SLOTS, ids=lambda s: s.name)
-    def test_no_character_actor_id_names_a_role(self, slot: ContainerSlot):
+    def test_no_character_actor_id_names_a_role(
+        self, slot: ContainerSlot
+    ) -> None:
         """A role-named actor id would make a neutral container role-bound.
 
         Checked over every slot, not only the character actors: the whole cast
@@ -449,7 +457,9 @@ class TestScenariosSeatTheCast:
     """Every registered scenario runs on the cast and nothing else."""
 
     @pytest.mark.parametrize("spec", _SCENARIOS, ids=_SCENARIO_IDS)
-    def test_every_actor_runs_in_a_cast_container(self, spec: ScenarioSpec):
+    def test_every_actor_runs_in_a_cast_container(
+        self, spec: ScenarioSpec
+    ) -> None:
         """No scenario declares a container of its own (DEMOCI-11-020)."""
         for role in _roles_of(spec):
             assert role.slot in ALL_SLOTS, (
@@ -458,12 +468,16 @@ class TestScenariosSeatTheCast:
             )
 
     @pytest.mark.parametrize("spec", _SCENARIOS, ids=_SCENARIO_IDS)
-    def test_every_scenario_seats_the_case_actor(self, spec: ScenarioSpec):
+    def test_every_scenario_seats_the_case_actor(
+        self, spec: ScenarioSpec
+    ) -> None:
         slots = [role.slot for role in _roles_of(spec)]
         assert CASE_ACTOR in slots
 
     @pytest.mark.parametrize("spec", _SCENARIOS, ids=_SCENARIO_IDS)
-    def test_the_name_letters_seat_the_cast_in_order(self, spec: ScenarioSpec):
+    def test_the_name_letters_seat_the_cast_in_order(
+        self, spec: ScenarioSpec
+    ) -> None:
         """Each letter of the name seats one actor, in order (DEMOCI-11-021).
 
         The *first* actor of each fixed role takes its slot and every later one
@@ -507,7 +521,7 @@ class TestScenariosSeatTheCast:
     @pytest.mark.parametrize("spec", _SCENARIOS, ids=_SCENARIO_IDS)
     def test_a_role_the_name_omits_leaves_its_slot_idle(
         self, spec: ScenarioSpec
-    ):
+    ) -> None:
         """``rv`` has no Coordinator, so nothing runs in slot 2."""
         letters = set(_joining_roles(spec.name))
         for role, slot in FIRST_OF_ROLE.items():
@@ -529,7 +543,7 @@ class TestRolesAreSharedBetweenScenarios:
     @pytest.mark.parametrize("expected", _ADDRESSES, ids=lambda e: e.slot.name)
     def test_one_slot_port_and_actor_id_per_part_across_the_tree(
         self, expected: _Address
-    ):
+    ) -> None:
         """``rcv``'s ``coordinator`` and ``rcvcv``'s ``c1`` are one actor.
 
         Differently-named actors of different scenarios resolve to the same

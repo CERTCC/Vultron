@@ -54,7 +54,9 @@ def _refuse_to_sign(*_args: object, **_kwargs: object) -> str:
 
 
 @pytest.mark.spec("SIG-01-001")
-def test_a_body_that_cannot_be_signed_leaves_nothing_behind(monkeypatch):
+def test_a_body_that_cannot_be_signed_leaves_nothing_behind(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     dl = SqliteDataLayer("sqlite:///:memory:", actor_id=OWNER)
     monkeypatch.setattr(
         sync_activity_adapter, "seal_outbound_body", _refuse_to_sign
@@ -69,7 +71,7 @@ def test_a_body_that_cannot_be_signed_leaves_nothing_behind(monkeypatch):
     assert dl.list_objects("Add") == []
 
 
-def test_a_signed_add_is_stored_sealed_and_queued():
+def test_a_signed_add_is_stored_sealed_and_queued() -> None:
     dl = SqliteDataLayer("sqlite:///:memory:", actor_id=OWNER)
 
     assert SyncActivityAdapter(dl).send_add_log_entry(
@@ -79,13 +81,14 @@ def test_a_signed_add_is_stored_sealed_and_queued():
     [queued] = dl.outbox_list()
     assert dl.read(queued) is not None
     body = sync_activity_adapter.read_sealed_body_dict(dl, queued)
-    assert body is not None and "proof" in body
+    assert body is not None
+    assert "proof" in body
 
 
 @pytest.mark.spec("SYNC-02-001")
 @pytest.mark.spec("SYNC-02-006")
 @pytest.mark.spec("SYNC-02-007")
-def test_the_sealed_commit_is_an_add_to_the_ledger_answering_the_act():
+def test_the_sealed_commit_is_an_add_to_the_ledger_answering_the_act() -> None:
     """What the outbox delivers names the ledger, the case and the act."""
     dl = SqliteDataLayer("sqlite:///:memory:", actor_id=OWNER)
 

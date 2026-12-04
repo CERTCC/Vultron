@@ -91,6 +91,7 @@ from vultron.core.behaviors.sender_entitlement import (
 from vultron.core.behaviors.state_write_capable import StateWriteCapable
 from vultron.core.models.activity import VultronActivity
 from vultron.core.models.events import MessageSemantics
+from vultron.core.models.events.base import VultronEvent
 from vultron.core.models.events.report import (
     CloseReportReceivedEvent,
     InvalidateReportReceivedEvent,
@@ -325,7 +326,9 @@ def _activity(type_: str) -> VultronActivity:
     return make(VultronActivity, id_=ACTIVITY_ID, type_=type_, actor=ACTOR_ID)
 
 
-def _event(kind: type, semantic: MessageSemantics, type_: str) -> Any:
+def _event[E: VultronEvent](
+    kind: type[E], semantic: MessageSemantics, type_: str
+) -> E:
     return with_evidence(
         kind(
             semantic_type=semantic,

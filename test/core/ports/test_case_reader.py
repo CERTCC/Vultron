@@ -36,6 +36,7 @@ from test.support.case_reader import (
     fake_case_records,
     projected_history,
 )
+from vultron.core.models.case_ledger_entry import CaseLedgerEntry
 from vultron.core.models.case_reading import CaseReading, UntranslatedReason
 from vultron.core.ports.case_reader import CaseReader
 from vultron.core.states.cs_invariants import CSEvent
@@ -48,7 +49,7 @@ READ_METHODS = {"read_case"}
 DECLARATIONS = {"unobservable"}
 
 
-def _entry_of(reading: CaseReading, record_id: str):
+def _entry_of(reading: CaseReading, record_id: str) -> CaseLedgerEntry:
     by_record = {c.source_record: c.entry_id for c in reading.citations}
     return next(e for e in reading.ledger if e.id_ == by_record[record_id])
 
@@ -61,13 +62,13 @@ def reading() -> CaseReading:
 
 
 @pytest.mark.spec("CRD-01-001")
-def test_case_reader_is_declared_under_core_ports():
+def test_case_reader_is_declared_under_core_ports() -> None:
     assert CaseReader.__module__ == "vultron.core.ports.case_reader"
     assert isinstance(FakeCaseReader({}), CaseReader)
 
 
 @pytest.mark.spec("CRD-01-002")
-def test_case_reader_declares_no_write_method():
+def test_case_reader_declares_no_write_method() -> None:
     """The port's members equal the read members written out here."""
     assert get_protocol_members(CaseReader) == READ_METHODS | DECLARATIONS
     for method in READ_METHODS:
@@ -76,7 +77,9 @@ def test_case_reader_declares_no_write_method():
 
 @pytest.mark.spec("CRD-01-001")
 @pytest.mark.spec("CRD-01-003")
-def test_the_fake_readers_ledger_is_one_the_projection_accepts(reading):
+def test_the_fake_readers_ledger_is_one_the_projection_accepts(
+    reading: CaseReading,
+) -> None:
     history = projected_history(reading)
     assert history.unreadable_entries == []
     assert history.missing_log_indices == []
@@ -86,12 +89,14 @@ def test_the_fake_readers_ledger_is_one_the_projection_accepts(reading):
 
 
 @pytest.mark.spec("CRD-01-006")
-def test_an_entry_names_the_participant_who_acted_as_its_actor(reading):
+def test_an_entry_names_the_participant_who_acted_as_its_actor(
+    reading: CaseReading,
+) -> None:
     assert _entry_of(reading, "rec-status").payload_snapshot["actor"] == VENDOR
 
 
 @pytest.mark.spec("CRD-02-001")
-def test_a_reading_carries_all_five_parts(reading):
+def test_a_reading_carries_all_five_parts(reading: CaseReading) -> None:
     assert set(CaseReading.model_fields) == {
         "ledger",
         "citations",
@@ -107,7 +112,9 @@ def test_a_reading_carries_all_five_parts(reading):
 
 
 @pytest.mark.spec("CRD-01-004")
-def test_every_entry_cites_a_source_record_present_in_the_input(reading):
+def test_every_entry_cites_a_source_record_present_in_the_input(
+    reading: CaseReading,
+) -> None:
     source_ids = {record.record_id for record in fake_case_records()}
     cited = {c.entry_id: c.source_record for c in reading.citations}
     assert set(cited) == {entry.id_ for entry in reading.ledger}
@@ -115,7 +122,9 @@ def test_every_entry_cites_a_source_record_present_in_the_input(reading):
 
 
 @pytest.mark.spec("CRD-02-002")
-def test_an_inference_names_its_entry_rule_and_caveat(reading):
+def test_an_inference_names_its_entry_rule_and_caveat(
+    reading: CaseReading,
+) -> None:
     entry_ids = {entry.id_ for entry in reading.ledger}
     named = {(i.entry_id, i.rule_id) for i in reading.inferences}
     assert named == {
@@ -130,7 +139,9 @@ def test_an_inference_names_its_entry_rule_and_caveat(reading):
 
 @pytest.mark.spec("CRD-01-005")
 @pytest.mark.spec("CRD-02-003")
-def test_each_untranslated_fact_carries_its_reason(reading):
+def test_each_untranslated_fact_carries_its_reason(
+    reading: CaseReading,
+) -> None:
     reasons = {f.source_record: f.reason for f in reading.untranslated}
     assert reasons == {
         "rec-odd": UntranslatedReason.UNKNOWN_VALUE,
@@ -141,14 +152,18 @@ def test_each_untranslated_fact_carries_its_reason(reading):
 
 
 @pytest.mark.spec("CRD-02-004")
-def test_a_reading_copies_the_readers_unobservable_declaration(reading):
+def test_a_reading_copies_the_readers_unobservable_declaration(
+    reading: CaseReading,
+) -> None:
     reader = FakeCaseReader({FAKE_CASE: fake_case_records()})
     assert reader.unobservable == FAKE_UNOBSERVABLE
     assert reading.unobservable == reader.unobservable
 
 
 @pytest.mark.spec("CRD-02-006")
-def test_an_entrys_times_are_its_source_records_time(reading):
+def test_an_entrys_times_are_its_source_records_time(
+    reading: CaseReading,
+) -> None:
     """A dated record keeps its time; an undated one takes the time its
     rule names, the case's opening, and is listed as an inference."""
     times = {r.record_id: r.at for r in fake_case_records()}
@@ -163,6 +178,6 @@ def test_an_entrys_times_are_its_source_records_time(reading):
     }
 
 
-def test_a_case_the_source_does_not_hold_raises_a_domain_error():
+def test_a_case_the_source_does_not_hold_raises_a_domain_error() -> None:
     with pytest.raises(VultronNotFoundError, match="urn:uuid:missing"):
         FakeCaseReader({}).read_case("urn:uuid:missing")

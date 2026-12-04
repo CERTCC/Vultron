@@ -104,10 +104,10 @@ def _render_relationships_cell(spec: Spec, href: RequirementHref) -> str:
         label = _REL_LABEL.get(rel.rel_type, rel.rel_type.value)
         note = f" — {rel.note}" if rel.note else ""
         parts.append(f"*{label}*: {_linked_id(rel.spec_id, href)}{note}")
-    for entry in spec.see_also:
-        parts.append(
-            f"*See also*: {_linked_id(entry.spec_id, href)} — {entry.reason}"
-        )
+    parts.extend(
+        f"*See also*: {_linked_id(entry.spec_id, href)} — {entry.reason}"
+        for entry in spec.see_also
+    )
     return "<br>".join(parts)
 
 
@@ -155,8 +155,7 @@ def _render_postconditions_lines(
         return
     lines.append("**Postconditions**")
     lines.append("")
-    for pc in spec.postconditions:
-        lines.append(f"- {pc.description}")
+    lines.extend(f"- {pc.description}" for pc in spec.postconditions)
     lines.append("")
 
 

@@ -34,7 +34,7 @@ finds a recommendation recorded for another.
 """
 
 import urllib.parse
-from typing import Any, Literal
+from typing import Literal
 
 from pydantic import Field, model_validator
 
@@ -51,7 +51,7 @@ class ActorRecommendationRecord(CoreRecord):
             the actor the owner's decision is reported back to.
     """
 
-    type_: Literal["ActorRecommendationRecord"] = Field(  # type: ignore[assignment]
+    type_: Literal["ActorRecommendationRecord"] = Field(
         default="ActorRecommendationRecord",
         validation_alias="type",
         serialization_alias="type",
@@ -76,7 +76,7 @@ class ActorRecommendationRecord(CoreRecord):
 
     @model_validator(mode="before")
     @classmethod
-    def _set_id(cls, data: Any) -> Any:
+    def _set_id(cls, data: object) -> object:
         """Compute ``id_`` deterministically from the case and recommendation."""
         if isinstance(data, dict):
             case_id = data.get("case_id")

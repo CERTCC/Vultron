@@ -81,13 +81,13 @@ class ActTransaction(py_trees.composites.Sequence):
 
     # py_trees types ``Behaviour.logger`` as its own logger class; nodes
     # rebind it to a stdlib logger (``node_logger``).
-    logger: logging.Logger  # type: ignore[assignment]
+    logger: logging.Logger
 
     def __init__(
         self, name: str, children: list[py_trees.behaviour.Behaviour]
     ) -> None:
         super().__init__(name=name, memory=False, children=children)
-        self.logger = node_logger(self)  # type: ignore[assignment]
+        self.logger = node_logger(self)
 
     def setup(self, **kwargs: Any) -> None:
         """Register read access to the BTBridge ``datalayer`` key."""

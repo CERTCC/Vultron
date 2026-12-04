@@ -20,33 +20,43 @@ then raises ``DemoFailureError`` once every demo has run.
 """
 
 import logging
+from collections.abc import Iterator
 from contextlib import contextmanager
+from typing import Never
 from unittest.mock import MagicMock, patch
 
 import pytest
 
 from vultron.demo.helpers.runner import run_exchange_demos
-from vultron.demo.utils import demo_check
+from vultron.demo.utils import DataLayerClient, demo_check
 from vultron.errors import DemoFailureError
+from vultron.wire.as2.vocab.base.objects.actors import as_Actor
 
 #: Clear the process-global failure accumulator around every test.
 pytestmark = pytest.mark.usefixtures("fresh_demo_failures")
 
 
 @contextmanager
-def _fake_demo_environment(client):
+def _fake_demo_environment(
+    client: DataLayerClient,
+) -> Iterator[tuple[MagicMock, MagicMock, MagicMock]]:
     """Yield stub actors without requiring a live server."""
     yield MagicMock(), MagicMock(), MagicMock()
 
 
 class TestRunnerSoftFailuresOnException:
     def test_soft_failures_attached_as_notes_when_hard_exception_occurs(
-        self, caplog
+        self, caplog: pytest.LogCaptureFixture
     ) -> None:
         """Soft failures accumulated before a hard exception ride along as notes."""
         soft_msg = "a soft precondition"
 
-        def demo_fn(client, reporter, vendor, coordinator):
+        def demo_fn(
+            client: DataLayerClient,
+            reporter: as_Actor,
+            vendor: as_Actor,
+            coordinator: as_Actor | None,
+        ) -> Never:
             with demo_check(soft_msg):
                 raise AssertionError("precondition not met")
             raise RuntimeError("hard failure")
@@ -68,16 +78,25 @@ class TestRunnerSoftFailuresOnException:
         ]
         assert hard_exc_records, "Expected an ERROR record with a RuntimeError"
 
-        exc_value = hard_exc_records[0].exc_info[1]
+        exc_info = hard_exc_records[0].exc_info
+        assert exc_info is not None
+        exc_value = exc_info[1]
         notes = getattr(exc_value, "__notes__", [])
         assert any(soft_msg in note for note in notes), (
             f"Expected '{soft_msg}' in exception notes {notes!r}"
         )
 
-    def test_no_notes_when_no_soft_failures_occurred(self, caplog) -> None:
+    def test_no_notes_when_no_soft_failures_occurred(
+        self, caplog: pytest.LogCaptureFixture
+    ) -> None:
         """A hard exception without prior soft failures has no extra notes."""
 
-        def demo_fn(client, reporter, vendor, coordinator):
+        def demo_fn(
+            client: DataLayerClient,
+            reporter: as_Actor,
+            vendor: as_Actor,
+            coordinator: as_Actor | None,
+        ) -> Never:
             raise RuntimeError("hard failure only")
 
         with patch(
@@ -96,7 +115,9 @@ class TestRunnerSoftFailuresOnException:
             if r.exc_info and isinstance(r.exc_info[1], RuntimeError)
         ]
         assert hard_exc_records
-        exc_value = hard_exc_records[0].exc_info[1]
+        exc_info = hard_exc_records[0].exc_info
+        assert exc_info is not None
+        exc_value = exc_info[1]
         notes = getattr(exc_value, "__notes__", [])
         assert not notes, (
             f"Expected no notes on a clean hard exception, got {notes!r}"
@@ -106,12 +127,22 @@ class TestRunnerSoftFailuresOnException:
         """A failed demo does not prevent subsequent demos from running."""
         calls: list[str] = []
 
-        def demo_fails(client, reporter, vendor, coordinator):
+        def demo_fails(
+            client: DataLayerClient,
+            reporter: as_Actor,
+            vendor: as_Actor,
+            coordinator: as_Actor | None,
+        ) -> Never:
             with demo_check("soft check in failing demo"):
                 raise AssertionError("soft")
             raise RuntimeError("hard failure")
 
-        def demo_succeeds(client, reporter, vendor, coordinator):
+        def demo_succeeds(
+            client: DataLayerClient,
+            reporter: as_Actor,
+            vendor: as_Actor,
+            coordinator: as_Actor | None,
+        ) -> None:
             calls.append("ran")
 
         with patch(

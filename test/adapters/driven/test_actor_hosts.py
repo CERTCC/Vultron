@@ -51,30 +51,32 @@ def _memory_template(name: str) -> str:
 
 
 class TestCanonicalActorUri:
-    def test_builds_the_uri_from_a_bare_segment(self):
+    def test_builds_the_uri_from_a_bare_segment(self) -> None:
         assert (
             canonical_actor_uri("vendor", _BASE)
             == f"{_BASE}/{ACTORS_SEGMENT}/vendor"
         )
 
-    def test_normalises_a_trailing_slash_on_the_base_url(self):
+    def test_normalises_a_trailing_slash_on_the_base_url(self) -> None:
         assert (
             canonical_actor_uri("vendor", _BASE + "/")
             == f"{_BASE}/{ACTORS_SEGMENT}/vendor"
         )
 
-    def test_strips_slashes_from_the_segment(self):
+    def test_strips_slashes_from_the_segment(self) -> None:
         assert (
             canonical_actor_uri("/vendor/", _BASE)
             == f"{_BASE}/{ACTORS_SEGMENT}/vendor"
         )
 
-    def test_is_idempotent_on_an_already_canonical_uri(self):
+    def test_is_idempotent_on_an_already_canonical_uri(self) -> None:
         """Double-prefixing would name an endpoint the node does not serve."""
         canonical = f"{_BASE}/{ACTORS_SEGMENT}/vendor"
         assert canonical_actor_uri(canonical, _BASE) == canonical
 
-    def test_returns_a_foreign_authority_uri_with_authority_intact(self):
+    def test_returns_a_foreign_authority_uri_with_authority_intact(
+        self,
+    ) -> None:
         """ADR-0073#peer-records-in-knowers-store: a peer's id is the URL delivery posts to.
 
         The *authority* (netloc) of a foreign id is preserved so that outbound
@@ -86,12 +88,12 @@ class TestCanonicalActorUri:
         foreign = "http://vendor:7999/api/v2/actors/vendor"
         assert canonical_actor_uri(foreign, _BASE) == foreign
 
-    def test_strips_trailing_slash_from_an_absolute_local_uri(self):
+    def test_strips_trailing_slash_from_an_absolute_local_uri(self) -> None:
         """An absolute id ending in '/' is normalised (OID-01-005, AC-1 of #4795)."""
         canonical = f"{_BASE}/{ACTORS_SEGMENT}/vendor"
         assert canonical_actor_uri(canonical + "/", _BASE) == canonical
 
-    def test_strips_trailing_slash_from_a_foreign_authority_uri(self):
+    def test_strips_trailing_slash_from_a_foreign_authority_uri(self) -> None:
         """Slash-normalisation applies to foreign ids too (OID-01-005)."""
         foreign = "http://vendor:7999/api/v2/actors/vendor/"
         assert (
@@ -99,12 +101,12 @@ class TestCanonicalActorUri:
             == "http://vendor:7999/api/v2/actors/vendor"
         )
 
-    def test_rejects_an_empty_segment(self):
+    def test_rejects_an_empty_segment(self) -> None:
         with pytest.raises(ValueError, match="must not be empty"):
             canonical_actor_uri("", _BASE)
 
     @pytest.mark.parametrize("bad", ["/", "//", "///"])
-    def test_rejects_a_segment_that_strips_to_nothing(self, bad):
+    def test_rejects_a_segment_that_strips_to_nothing(self, bad: str) -> None:
         """``"/"`` is not empty but names nothing.
 
         Unchecked it produced ``{base}/actors/``, whose final path segment is
@@ -124,7 +126,9 @@ class TestCanonicalActorUri:
             f"{_BASE}/{ACTORS_SEGMENT}//",
         ],
     )
-    def test_rejects_an_absolute_id_that_names_no_actor(self, bad):
+    def test_rejects_an_absolute_id_that_names_no_actor(
+        self, bad: str
+    ) -> None:
         """An authority alone, or this node's actors collection, names no
         actor once its trailing slash is stripped (#4795).
 
@@ -134,21 +138,21 @@ class TestCanonicalActorUri:
         with pytest.raises(ValueError, match="names no actor"):
             canonical_actor_uri(bad, _BASE)
 
-    def test_keeps_an_actor_whose_slug_is_actors(self):
+    def test_keeps_an_actor_whose_slug_is_actors(self) -> None:
         """Only the collection itself is refused, not an actor named
         ``actors`` under it."""
         actor = f"{_BASE}/{ACTORS_SEGMENT}/{ACTORS_SEGMENT}"
         assert canonical_actor_uri(actor + "/", _BASE) == actor
 
     @pytest.mark.spec("OID-01-003")
-    def test_falls_back_to_configured_base_url(self):
+    def test_falls_back_to_configured_base_url(self) -> None:
         with patch.object(actor_hosts, "get_config") as get_config:
             get_config.return_value.server.base_url = "https://cfg.test/api/v2"
             assert canonical_actor_uri("vendor") == (
                 f"https://cfg.test/api/v2/{ACTORS_SEGMENT}/vendor"
             )
 
-    def test_round_trips_with_actor_slug(self):
+    def test_round_trips_with_actor_slug(self) -> None:
         """The reversibility that lets the node enumerate hosts without a registry."""
         from vultron.adapters.driven.datalayer_sqlite.engine import actor_slug
 
@@ -161,7 +165,7 @@ class TestHostedActorSlugs:
     def _template(self, directory: Path) -> str:
         return f"sqlite:///{directory / 'mydb.sqlite'}"
 
-    def test_finds_every_per_actor_store(self, tmp_path):
+    def test_finds_every_per_actor_store(self, tmp_path: Path) -> None:
         for name in ("mydb-vendor.sqlite", "mydb-finder.sqlite"):
             (tmp_path / name).touch()
         assert hosted_actor_slugs(self._template(tmp_path)) == {
@@ -169,40 +173,46 @@ class TestHostedActorSlugs:
             "finder",
         }
 
-    def test_includes_a_runtime_created_case_actor(self, tmp_path):
+    def test_includes_a_runtime_created_case_actor(
+        self, tmp_path: Path
+    ) -> None:
         """CP-08-003 CaseActors appear in no configuration file."""
         (tmp_path / "mydb-case-actor-9f3a.sqlite").touch()
         assert hosted_actor_slugs(self._template(tmp_path)) == {
             "case-actor-9f3a"
         }
 
-    def test_ignores_the_bare_template_file(self, tmp_path):
+    def test_ignores_the_bare_template_file(self, tmp_path: Path) -> None:
         """``mydb.sqlite`` itself is not an actor; nor is an empty slug."""
         (tmp_path / "mydb.sqlite").touch()
         (tmp_path / "mydb-.sqlite").touch()
         assert hosted_actor_slugs(self._template(tmp_path)) == set()
 
-    def test_ignores_files_with_another_suffix(self, tmp_path):
+    def test_ignores_files_with_another_suffix(self, tmp_path: Path) -> None:
         (tmp_path / "mydb-vendor.sqlite-wal").touch()
         (tmp_path / "mydb-vendor.log").touch()
         assert hosted_actor_slugs(self._template(tmp_path)) == set()
 
-    def test_an_absent_directory_hosts_nothing(self, tmp_path):
+    def test_an_absent_directory_hosts_nothing(self, tmp_path: Path) -> None:
         """Not an error: a node that never wrote a store hosts nothing."""
         missing = tmp_path / "never-created"
         assert hosted_actor_slugs(f"sqlite:///{missing / 'mydb.sqlite'}") == (
             set()
         )
 
-    def test_an_in_memory_deployment_with_no_open_store_hosts_nothing(self):
+    def test_an_in_memory_deployment_with_no_open_store_hosts_nothing(
+        self,
+    ) -> None:
         assert hosted_actor_slugs(_memory_template("never-opened")) == set()
 
-    def test_a_url_with_no_location_yields_nothing(self):
+    def test_a_url_with_no_location_yields_nothing(self) -> None:
         assert hosted_actor_slugs("sqlite://") == set()
 
 
 class TestHostedActorIds:
-    def test_maps_each_slug_back_to_a_canonical_uri(self, tmp_path):
+    def test_maps_each_slug_back_to_a_canonical_uri(
+        self, tmp_path: Path
+    ) -> None:
         (tmp_path / "mydb-vendor.sqlite").touch()
         (tmp_path / "mydb-finder.sqlite").touch()
         assert hosted_actor_ids(
@@ -212,7 +222,7 @@ class TestHostedActorIds:
             f"{_BASE}/{ACTORS_SEGMENT}/vendor",
         ]
 
-    def test_lists_the_open_stores_of_an_in_memory_deployment(self):
+    def test_lists_the_open_stores_of_an_in_memory_deployment(self) -> None:
         """An in-memory store exists only while it is open (DL-07-011)."""
         template = _memory_template("hosts-solo")
         for slug in ("vendor", "finder"):
@@ -222,7 +232,7 @@ class TestHostedActorIds:
             f"{_BASE}/{ACTORS_SEGMENT}/vendor",
         ]
 
-    def test_two_in_memory_deployments_each_list_only_their_own(self):
+    def test_two_in_memory_deployments_each_list_only_their_own(self) -> None:
         """Two nodes in one process do not see each other's actors (DL-07-013).
 
         Both host a ``case-actor``, so the slug alone is not what separates
@@ -249,14 +259,14 @@ class TestHostedActorIds:
             f"{base_b}/{ACTORS_SEGMENT}/finder",
         ]
 
-    def test_a_closed_in_memory_store_is_no_longer_hosted(self):
+    def test_a_closed_in_memory_store_is_no_longer_hosted(self) -> None:
         """Disposing a deployment drops its stores, so it hosts nothing."""
         template = _memory_template("hosts-closed")
         get_datalayer(canonical_actor_uri("vendor", _BASE), db_url=template)
         dispose_actor_engines(template)
         assert hosted_actor_ids(template, _BASE) == []
 
-    def test_output_is_sorted(self, tmp_path):
+    def test_output_is_sorted(self, tmp_path: Path) -> None:
         for name in ("mydb-c.sqlite", "mydb-a.sqlite", "mydb-b.sqlite"):
             (tmp_path / name).touch()
         ids = hosted_actor_ids(f"sqlite:///{tmp_path / 'mydb.sqlite'}", _BASE)
@@ -264,21 +274,21 @@ class TestHostedActorIds:
 
 
 class TestStorageReady:
-    def test_in_memory_storage_is_always_ready(self):
+    def test_in_memory_storage_is_always_ready(self) -> None:
         assert storage_ready("sqlite:///:memory:") is True
 
-    def test_a_writable_directory_is_ready(self, tmp_path):
+    def test_a_writable_directory_is_ready(self, tmp_path: Path) -> None:
         assert storage_ready(f"sqlite:///{tmp_path / 'mydb.sqlite'}") is True
 
-    def test_creates_a_missing_directory(self, tmp_path):
+    def test_creates_a_missing_directory(self, tmp_path: Path) -> None:
         target = tmp_path / "nested" / "deeper"
         assert storage_ready(f"sqlite:///{target / 'mydb.sqlite'}") is True
         assert target.is_dir()
 
-    def test_an_uninterpretable_url_is_not_ready(self):
+    def test_an_uninterpretable_url_is_not_ready(self) -> None:
         assert storage_ready("sqlite://") is False
 
-    def test_a_read_only_directory_is_not_ready(self, tmp_path):
+    def test_a_read_only_directory_is_not_ready(self, tmp_path: Path) -> None:
         if os.geteuid() == 0:
             pytest.skip("root bypasses the write-permission check")
         locked = tmp_path / "locked"
@@ -292,7 +302,7 @@ class TestStorageReady:
         finally:
             locked.chmod(0o700)
 
-    def test_never_creates_a_probe_store(self, tmp_path):
+    def test_never_creates_a_probe_store(self, tmp_path: Path) -> None:
         """Readiness is a property of the *location*, not of any one actor.
 
         A probe actor's store would then be reported by
@@ -303,15 +313,21 @@ class TestStorageReady:
 
 
 class TestLocalActorId:
-    def test_returns_none_when_unconfigured(self, monkeypatch):
+    def test_returns_none_when_unconfigured(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         monkeypatch.delenv("VULTRON_ACTOR_ID", raising=False)
         assert local_actor_id(_BASE) is None
 
-    def test_canonicalises_a_bare_configured_name(self, monkeypatch):
+    def test_canonicalises_a_bare_configured_name(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         monkeypatch.setenv("VULTRON_ACTOR_ID", "vendor")
         assert local_actor_id(_BASE) == f"{_BASE}/{ACTORS_SEGMENT}/vendor"
 
-    def test_passes_an_absolute_configured_id_through(self, monkeypatch):
+    def test_passes_an_absolute_configured_id_through(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         monkeypatch.setenv(
             "VULTRON_ACTOR_ID", "http://vendor:7999/api/v2/actors/vendor"
         )
@@ -320,8 +336,8 @@ class TestLocalActorId:
         )
 
     def test_strips_trailing_slash_from_an_absolute_configured_id(
-        self, monkeypatch
-    ):
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         """A configured id with a trailing slash is normalised (OID-01-005)."""
         monkeypatch.setenv(
             "VULTRON_ACTOR_ID", "http://vendor:7999/api/v2/actors/vendor/"
@@ -330,7 +346,9 @@ class TestLocalActorId:
             local_actor_id(_BASE) == "http://vendor:7999/api/v2/actors/vendor"
         )
 
-    def test_reads_the_single_underscore_env_var(self, monkeypatch):
+    def test_reads_the_single_underscore_env_var(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         """Every compose file sets ``VULTRON_ACTOR_ID``, not ``VULTRON_ACTOR__*``.
 
         Moving this onto ``AppConfig.actor`` (CFG-07-005..007, issue #2550) has
@@ -343,21 +361,28 @@ class TestLocalActorId:
 
 
 class TestAssertHostedSlug:
-    def test_validates_an_inbound_segment(self):
+    def test_validates_an_inbound_segment(self) -> None:
         assert assert_hosted_slug("vendor") == "vendor"
 
-    def test_accepts_an_absolute_uri(self):
+    def test_accepts_an_absolute_uri(self) -> None:
         assert (
             assert_hosted_slug("http://vendor:7999/api/v2/actors/v2") == "v2"
         )
 
     @pytest.mark.parametrize("bad", ["", "/", ".."])
-    def test_rejects_a_segment_that_cannot_become_a_filename(self, bad):
+    def test_rejects_a_segment_that_cannot_become_a_filename(
+        self, bad: str
+    ) -> None:
         """Inbound URL segments reach the storage layer as path components."""
-        with pytest.raises(ValueError):
+        with pytest.raises(
+            ValueError,
+            match=r"must not be empty|names no actor|yields no usable storage slug",
+        ):
             assert_hosted_slug(bad)
 
-    def test_neutralises_a_traversal_attempt(self, monkeypatch):
+    def test_neutralises_a_traversal_attempt(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         monkeypatch.setattr(
             actor_hosts, "get_config", lambda: _CONFIG_STUB(_BASE)
         )

@@ -33,6 +33,7 @@ from vultron.adapters.driven.trigger_activity_adapter import (
     TriggerActivityAdapter,
 )
 from vultron.core.models.offer_record import VultronOfferRecord
+from vultron.core.models.use_case_result import ActivityResult
 from vultron.core.use_cases.triggers.report import SvcAckReportUseCase
 from vultron.core.use_cases.triggers.requests import AckReportTriggerRequest
 from vultron.errors import (
@@ -88,7 +89,7 @@ class _Fixture:
         actor_id: str | None = None,
         offer_id: str | None = None,
         note: str | None = None,
-    ):
+    ) -> ActivityResult:
         return run_in_act(
             SvcAckReportUseCase(
                 self.dl,
@@ -126,7 +127,7 @@ def env() -> Iterator[_Fixture]:
 @pytest.mark.spec("TRIG-02-001")
 @pytest.mark.spec("VP-03-009")
 @pytest.mark.spec("RMB-08-005")
-def test_ack_is_sent_to_the_reporter_alone(env: _Fixture):
+def test_ack_is_sent_to_the_reporter_alone(env: _Fixture) -> None:
     before = set(env.dl.outbox_list())
 
     result = env.run()
@@ -146,7 +147,7 @@ def test_ack_is_sent_to_the_reporter_alone(env: _Fixture):
 @pytest.mark.spec("RMB-08-005")
 def test_ack_still_goes_to_the_reporter_alone_once_a_case_exists(
     env: _Fixture,
-):
+) -> None:
     """RK answers the reporter's Offer outside the case (PCR-08-001 exception)."""
     env.add_case()
     before = set(env.dl.outbox_list())
@@ -164,7 +165,7 @@ def test_ack_still_goes_to_the_reporter_alone_once_a_case_exists(
 
 
 @pytest.mark.spec("TRIG-03-003")
-def test_note_is_carried_as_the_ack_content(env: _Fixture):
+def test_note_is_carried_as_the_ack_content(env: _Fixture) -> None:
     before = set(env.dl.outbox_list())
 
     env.run(note="We have received your report.")
@@ -175,7 +176,7 @@ def test_note_is_carried_as_the_ack_content(env: _Fixture):
     assert read.content == "We have received your report."
 
 
-def test_ack_without_a_note_has_no_content(env: _Fixture):
+def test_ack_without_a_note_has_no_content(env: _Fixture) -> None:
     before = set(env.dl.outbox_list())
 
     env.run()
@@ -187,7 +188,7 @@ def test_ack_without_a_note_has_no_content(env: _Fixture):
 
 def test_offer_recipient_spelled_with_a_trailing_slash_may_ack(
     env: _Fixture,
-):
+) -> None:
     """Recipient membership tolerates a trailing slash (HP-09-001)."""
     record = env.dl.read(VultronOfferRecord.build_id(env.offer.id_))
     assert isinstance(record, VultronOfferRecord)
@@ -200,7 +201,7 @@ def test_offer_recipient_spelled_with_a_trailing_slash_may_ack(
 
 
 @pytest.mark.spec("RMB-08-003")
-def test_actor_the_offer_was_not_sent_to_is_refused(env: _Fixture):
+def test_actor_the_offer_was_not_sent_to_is_refused(env: _Fixture) -> None:
     other = make(as_Service, name="Other Co")
     env.dl.create(other)
     before = set(env.dl.outbox_list())
@@ -211,11 +212,11 @@ def test_actor_the_offer_was_not_sent_to_is_refused(env: _Fixture):
     assert set(env.dl.outbox_list()) == before
 
 
-def test_unknown_offer_raises_not_found(env: _Fixture):
+def test_unknown_offer_raises_not_found(env: _Fixture) -> None:
     with pytest.raises(VultronNotFoundError):
         env.run(offer_id="urn:uuid:no-such-offer")
 
 
-def test_unknown_actor_raises_not_found(env: _Fixture):
+def test_unknown_actor_raises_not_found(env: _Fixture) -> None:
     with pytest.raises(VultronNotFoundError):
         env.run(actor_id="urn:uuid:no-such-actor")

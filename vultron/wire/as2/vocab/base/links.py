@@ -46,7 +46,7 @@ class as_Link(as_Base):
     #: process builds still takes a minted id; a received one that omits it
     #: keeps none (OID-01-013).
     _inbound_requires_id: ClassVar[bool] = False
-    id_: NonEmptyString | None = Field(  # type: ignore[assignment]  # pyright: ignore[reportIncompatibleVariableOverride]
+    id_: NonEmptyString | None = Field(
         default_factory=generate_new_id,
         validation_alias="id",
         serialization_alias="id",
@@ -73,7 +73,7 @@ class as_Mention(as_Link):
     <https://www.w3.org/TR/activitystreams-vocabulary/#dfn-mention>
     """
 
-    type_: Literal["Mention"] = Field(  # type: ignore[assignment]  # pyright: ignore[reportIncompatibleVariableOverride]
+    type_: Literal["Mention"] = Field(
         default="Mention",
         validation_alias="type",
         serialization_alias="type",
@@ -98,7 +98,7 @@ ActivityStreamRequiredRef: TypeAlias = T_co | as_Link | NonEmptyString
 ActivityStreamRef: TypeAlias = T_co | as_Link | NonEmptyString | None
 
 
-def main():
+def main() -> None:
     x = as_Link(href="https://example.org/")
     print(x.to_dict())
     print(x.to_json(indent=2))

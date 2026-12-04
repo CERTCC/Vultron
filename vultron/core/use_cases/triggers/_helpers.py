@@ -34,6 +34,7 @@ from vultron.core.behaviors.sender_entitlement import is_case_owner
 from vultron.core.models._helpers import _as_id
 from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.case_participant import CaseParticipant
+from vultron.core.models.protocols import PersistableModel
 from vultron.core.ports.case_outbox import CaseOutboxPersistence
 from vultron.core.ports.case_persistence import CasePersistence
 from vultron.core.ports.received_activity_loader import ReceivedActivityLoader
@@ -67,7 +68,7 @@ from vultron.errors import (
 logger = logging.getLogger(__name__)
 
 
-def resolve_actor(actor_id: str, dl: CasePersistence):
+def resolve_actor(actor_id: str, dl: CasePersistence) -> PersistableModel:
     """Resolve actor by full ID or short ID; raise VultronNotFoundError if absent."""
     actor = dl.read(actor_id)
     if actor is None:

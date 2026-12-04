@@ -76,7 +76,7 @@ def _record_review(repo: Path, base: str, head: str) -> None:
     (repo / _ARTIFACT).write_text(json.dumps(artifact))
 
 
-@pytest.fixture()
+@pytest.fixture
 def repo(tmp_path: Path) -> Path:
     """A branch that changed one line of a 50-line file, reviewed pre-push."""
     _git(tmp_path, "init", "-q", "-b", "main")

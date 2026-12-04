@@ -29,12 +29,11 @@ Both delegate to the neutral helpers in ``vultron/core/services/``, which the
 announce seed shares (BT-22-005), so there is one implementation of each.
 """
 
-from typing import Any
-
 from py_trees.common import Status
 
 from vultron.core.behaviors.helpers import DataLayerActionWithPorts
 from vultron.core.behaviors.state_write_capable import StateWriteCapable
+from vultron.core.models.case import VulnerabilityCase
 from vultron.core.ports.case_persistence import CasePersistence
 from vultron.core.services.carried_embargo import store_carried_embargo
 from vultron.core.services.case_replica_seeding import (
@@ -53,7 +52,10 @@ class _CarriedEmbargoNode(DataLayerActionWithPorts):
     """
 
     def __init__(
-        self, case_obj: Any, case_id: str, name: str | None = None
+        self,
+        case_obj: VulnerabilityCase,
+        case_id: str,
+        name: str | None = None,
     ) -> None:
         super().__init__(name=name or self.__class__.__name__)
         self.case_obj = case_obj
@@ -105,7 +107,10 @@ class StoreEmbeddedParticipantsNode(
     """
 
     def __init__(
-        self, case_obj: Any, case_id: str, name: str | None = None
+        self,
+        case_obj: VulnerabilityCase,
+        case_id: str,
+        name: str | None = None,
     ) -> None:
         super().__init__(name=name or self.__class__.__name__)
         self.case_obj = case_obj

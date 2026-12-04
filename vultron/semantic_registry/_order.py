@@ -48,7 +48,7 @@ def _strip_description(d: dict[str, Any]) -> dict[str, Any]:
     return result
 
 
-def _elem_matches(a: Any, b: Any) -> bool:
+def _elem_matches(a: object, b: object) -> bool:
     """Return True if element *a* can be covered by element *b*.
 
     Dicts: every key/value in *a* must appear in *b* (recursive).

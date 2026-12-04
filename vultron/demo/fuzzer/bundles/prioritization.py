@@ -65,11 +65,11 @@ def _stochastic_gather_info(name: str) -> py_trees.behaviour.Behaviour:
 
 
 PRIORITIZATION_STOCHASTIC = PrioritizationCallOutBundle(
-    evaluate_priority_factory=_stochastic_evaluate_priority,  # type: ignore[arg-type]
-    on_accept_factory=_stochastic_on_accept,  # type: ignore[arg-type]
-    on_defer_factory=_stochastic_on_defer,  # type: ignore[arg-type]
-    enough_info_factory=_stochastic_enough_info,  # type: ignore[arg-type]
-    gather_info_factory=_stochastic_gather_info,  # type: ignore[arg-type]
+    evaluate_priority_factory=_stochastic_evaluate_priority,
+    on_accept_factory=_stochastic_on_accept,
+    on_defer_factory=_stochastic_on_defer,
+    enough_info_factory=_stochastic_enough_info,
+    gather_info_factory=_stochastic_gather_info,
 )
 """Stochastic bundle: all nodes use probabilistic fuzzer classes."""
 

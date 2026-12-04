@@ -24,13 +24,15 @@ from __future__ import annotations
 
 import os
 import re
+from collections.abc import Iterator
 from datetime import timedelta
 from pathlib import Path
 from typing import Literal
 
 import pytest
 import yaml
-from pydantic import BaseModel, Field, SecretStr
+from pydantic import BaseModel, Field, SecretStr, ValidationError
+from pydantic_settings import SettingsError
 
 from vultron.config.app import AppConfig, config_override
 from vultron.metadata.base import repo_root
@@ -45,7 +47,9 @@ from vultron.metadata.docs.config_reference import (
 )
 
 
-def _leaf_paths(model: type[BaseModel], prefix: tuple[str, ...] = ()):
+def _leaf_paths(
+    model: type[BaseModel], prefix: tuple[str, ...] = ()
+) -> Iterator[tuple[str, ...]]:
     for name, field in model.model_fields.items():
         annotation = field.annotation
         if isinstance(annotation, type) and issubclass(annotation, BaseModel):
@@ -291,7 +295,8 @@ def test_default_block_is_the_example_file(
     settings: list[ConfigSetting],
 ) -> None:
     block = render_default_config_block(settings)
-    assert block.startswith("```yaml\n") and block.endswith("```\n")
+    assert block.startswith("```yaml\n")
+    assert block.endswith("```\n")
     body = block.removeprefix("```yaml\n").removesuffix("```\n")
     assert yaml.safe_load(body) == yaml.safe_load(
         default_config_yaml(settings)
@@ -470,7 +475,7 @@ class _BareList(BaseModel):
         items: Anything.
     """
 
-    items: list = Field(default_factory=list)  # type: ignore[type-arg]
+    items: list = Field(default_factory=list)
 
 
 @pytest.mark.parametrize("model", [_MixedLiteral, _BareList])
@@ -673,15 +678,17 @@ def test_section_default_overriding_leaf_defaults_fails() -> None:
 
 
 @pytest.mark.parametrize(
-    ("variable", "raw"),
+    ("variable", "raw", "error"),
     [
-        ("VULTRON_ACTOR__MIN_RSVP_WINDOW", "259200"),
-        ("VULTRON_ACTOR__DEFAULT_CASE_ROLES", "vendor"),
+        ("VULTRON_ACTOR__MIN_RSVP_WINDOW", "259200", ValidationError),
+        ("VULTRON_ACTOR__DEFAULT_CASE_ROLES", "vendor", SettingsError),
     ],
 )
-def test_env_value_formats_the_page_refuses(variable: str, raw: str) -> None:
+def test_env_value_formats_the_page_refuses(
+    variable: str, raw: str, error: type[Exception]
+) -> None:
     """A bare number for a duration, and a non-JSON list, are refused."""
-    with pytest.raises(ValueError):
+    with pytest.raises(error):
         with config_override(**{variable: raw}):
             pass
 

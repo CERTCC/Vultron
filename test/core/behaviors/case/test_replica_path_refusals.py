@@ -60,7 +60,9 @@ NOT_MANAGER = f"not the CASE_MANAGER of case '{CASE_ID}'"
 NO_MANAGER = f"case '{CASE_ID}' has no CASE_MANAGER"
 
 
-def _participant(suffix: str, actor_id: str, *roles: CVDRole):
+def _participant(
+    suffix: str, actor_id: str, *roles: CVDRole
+) -> CaseParticipant:
     return make(
         CaseParticipant,
         id_=f"{CASE_ID}/participants/{suffix}",
@@ -87,10 +89,7 @@ def _replica(*, with_manager: bool) -> BTTestScenario:
             name="REPLICA-REFUSALS",
             attributed_to=OWNER_ID,
             case_participants=[m.id_ for m in members],
-            actor_participant_index={
-                m.attributed_to: m.id_
-                for m in members  # type: ignore[misc]
-            },
+            actor_participant_index={m.attributed_to: m.id_ for m in members},
         ),
     )
     return scenario

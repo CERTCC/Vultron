@@ -325,13 +325,13 @@ class CaseIdInputPortMixin:
         """
         if self._case_id:
             return self._case_id
-        self.feedback_message = (  # type: ignore[attr-defined]
+        self.feedback_message = (
             "no case_id on the blackboard — the case for this report is not in"
             " this actor's store yet; RequireCaseForReport must run first"
         )
         self.logger.warning(  # type: ignore[attr-defined]
             "%s: %s",
             self.name,  # type: ignore[attr-defined]
-            self.feedback_message,  # type: ignore[attr-defined]
+            self.feedback_message,
         )
         return None

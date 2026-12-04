@@ -14,12 +14,14 @@
 
 import json
 import logging
-from typing import cast
+from collections.abc import Callable
+from typing import Any, cast
 
 import pytest
 
 from test.conftest import TEST_ACTOR_ID
 from test.core.use_cases.received.conftest import (
+    SeedCaseManager,
     seed_case_owner_participant,
     seed_case_participant,
 )
@@ -36,6 +38,8 @@ from test.support.embargo_register import (
     write_consent_rows,
 )
 from test.support.objects import authored_at, make
+from test.support.received import MakePayload
+from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.adapters.driven.sync_activity_adapter import SyncActivityAdapter
 from vultron.adapters.driven.trigger_activity_adapter import (
     TriggerActivityAdapter,
@@ -45,7 +49,15 @@ from vultron.core.models.actor_recommendation_record import (
     ActorRecommendationRecord,
 )
 from vultron.core.models.case import VulnerabilityCase
-from vultron.core.models.use_case_result import HandlerDisposition
+from vultron.core.models.case_participant import CaseParticipant
+from vultron.core.models.events.actor import (
+    InviteActorToCaseReceivedEvent,
+    OfferActorToCaseReceivedEvent,
+)
+from vultron.core.models.use_case_result import (
+    HandlerDisposition,
+    HandlerResult,
+)
 from vultron.core.use_cases.received.actor.invite import (
     InviteActorToCaseReceivedUseCase,
 )
@@ -56,6 +68,7 @@ from vultron.wire.as2.factories import (
     recommend_actor_activity,
     rm_invite_to_case_activity,
 )
+from vultron.wire.as2.vocab.base.objects.activities.transitive import as_Offer
 from vultron.wire.as2.vocab.base.objects.actors import as_Actor
 from vultron.wire.as2.vocab.objects.vulnerability_case import (
     as_VulnerabilityCase,
@@ -83,11 +96,11 @@ class TestOfferActorToCaseReceivedUseCase:
 
     def _setup_dl(
         self,
-        seed_case_manager,
+        seed_case_manager: SeedCaseManager,
         owner_is_local: bool = True,
         manager_id: str = TEST_ACTOR_ID,
         recommender_roles: list | None = None,
-    ):
+    ) -> tuple[SqliteDataLayer, str, str]:
         """Return DataLayer seeded with a Service actor and a case.
 
         The receiving actor (``TEST_ACTOR_ID``, the store's owner) holds
@@ -123,8 +136,12 @@ class TestOfferActorToCaseReceivedUseCase:
         return dl, local_actor_id, case_id
 
     def test_offer_actor_to_case_emits_offer_case_participant(
-        self, make_payload, seed_case_manager
-    ):
+        self,
+        make_payload: Callable[..., Any],
+        seed_case_manager: Callable[
+            [SqliteDataLayer, VulnerabilityCase, str], CaseParticipant
+        ],
+    ) -> None:
         """CaseActor receives Offer(Actor)[target=VulnerabilityCase] and emits
         Offer(CaseParticipant) to owner."""
         from vultron.core.models.events.actor import (
@@ -178,8 +195,12 @@ class TestOfferActorToCaseReceivedUseCase:
 
     @pytest.mark.spec("CM-20-007")
     def test_a_coordinators_suggestion_is_left_to_the_case_owner(
-        self, make_payload, seed_case_manager
-    ):
+        self,
+        make_payload: Callable[..., Any],
+        seed_case_manager: Callable[
+            [SqliteDataLayer, VulnerabilityCase, str], CaseParticipant
+        ],
+    ) -> None:
         """A Coordinator's suggestion goes to the Case Owner to decide.
 
         The CASE_MANAGER forwards it as ``Offer(CaseParticipant)`` to the
@@ -234,8 +255,14 @@ class TestOfferActorToCaseReceivedUseCase:
         ],
     )
     def test_a_suggestion_naming_an_authority_role_is_refused(
-        self, make_payload, seed_case_manager, authority_role, already_seated
-    ):
+        self,
+        make_payload: Callable[..., Any],
+        seed_case_manager: Callable[
+            [SqliteDataLayer, VulnerabilityCase, str], CaseParticipant
+        ],
+        authority_role: str,
+        already_seated: bool,
+    ) -> None:
         """A Coordinator suggesting CASE_MANAGER or CASE_OWNER is refused.
 
         The CASE_MANAGER refuses the Offer before its commit (CM-20-008): it
@@ -292,7 +319,13 @@ class TestOfferActorToCaseReceivedUseCase:
         )
         assert len(dl.outbox_list()) == 1, dl.outbox_list()
 
-    def _seated_recommendation(self, seed_case_manager, make_payload):
+    def _seated_recommendation(
+        self,
+        seed_case_manager: Callable[
+            [SqliteDataLayer, VulnerabilityCase, str], CaseParticipant
+        ],
+        make_payload: Callable[..., Any],
+    ) -> tuple[SqliteDataLayer, as_Offer, Any]:
         """A store whose case seats the recommended actor, and the
         recommender's ``Offer(Actor)`` for it as received."""
         dl, _, case_id = self._setup_dl(seed_case_manager)
@@ -313,7 +346,9 @@ class TestOfferActorToCaseReceivedUseCase:
         return dl, activity, event
 
     @staticmethod
-    def _run(dl, event):
+    def _run(
+        dl: SqliteDataLayer, event: OfferActorToCaseReceivedEvent
+    ) -> HandlerResult:
         return run_in_act(
             OfferActorToCaseReceivedUseCase(
                 dl,
@@ -327,8 +362,12 @@ class TestOfferActorToCaseReceivedUseCase:
     @pytest.mark.spec("CM-16-009")
     @pytest.mark.spec("DL-06-004")
     def test_an_already_seated_actor_is_accepted_embedding_the_offer_as_received(
-        self, make_payload, seed_case_manager
-    ):
+        self,
+        make_payload: Callable[..., Any],
+        seed_case_manager: Callable[
+            [SqliteDataLayer, VulnerabilityCase, str], CaseParticipant
+        ],
+    ) -> None:
         """An actor already seated is answered at once with an Accept to the
         recommender (CM-16-009), which embeds the recommender's Offer exactly
         as it arrived, never a rebuild of it (DL-06-004)."""
@@ -362,8 +401,13 @@ class TestOfferActorToCaseReceivedUseCase:
     @pytest.mark.spec("CM-16-009")
     @pytest.mark.spec("BT-14-001")
     def test_an_unheld_recommendation_escapes_rather_than_trying_another_arm(
-        self, make_payload, seed_case_manager, monkeypatch
-    ):
+        self,
+        make_payload: Callable[..., Any],
+        seed_case_manager: Callable[
+            [SqliteDataLayer, VulnerabilityCase, str], CaseParticipant
+        ],
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
         """With the recommendation not held, the already-seated answer has
         nothing to embed.  That escapes as an internal error, so the selector
         does not fall through to an arm that forwards the recommendation to
@@ -415,8 +459,14 @@ class TestOfferActorToCaseReceivedUseCase:
         ],
     )
     def test_offer_actor_to_case_forwards_the_recommenders_reason(
-        self, make_payload, seed_case_manager, reason_fields, expected
-    ):
+        self,
+        make_payload: Callable[..., Any],
+        seed_case_manager: Callable[
+            [SqliteDataLayer, VulnerabilityCase, str], CaseParticipant
+        ],
+        reason_fields: dict[str, str],
+        expected: str,
+    ) -> None:
         """The recommender's reason reaches the Case Owner as ``content``.
 
         The reason is the Offer(Actor)'s ``content``, or its ``summary`` when
@@ -455,8 +505,12 @@ class TestOfferActorToCaseReceivedUseCase:
 
     @pytest.mark.spec("CM-23-018")
     def test_offer_actor_to_case_from_a_closed_recommender_is_refused(
-        self, make_payload, seed_case_manager
-    ):
+        self,
+        make_payload: Callable[..., Any],
+        seed_case_manager: Callable[
+            [SqliteDataLayer, VulnerabilityCase, str], CaseParticipant
+        ],
+    ) -> None:
         """A recommender at RM CLOSED has left: nothing is committed or sent."""
         from vultron.core.models.case_participant import CaseParticipant
         from vultron.core.models.dimensions import RmDimension
@@ -503,8 +557,10 @@ class TestOfferActorToCaseReceivedUseCase:
         assert dl.outbox_list() == []
 
     def test_offer_actor_to_case_runs_as_the_store_owner_without_a_request_actor(
-        self, make_payload, caplog
-    ):
+        self,
+        make_payload: Callable[..., Any],
+        caplog: pytest.LogCaptureFixture,
+    ) -> None:
         """With no receiving_actor_id on the request, the store's actor is used.
 
         Replaces a test that asserted a "no local actor" skip. That condition is
@@ -563,8 +619,12 @@ class TestOfferActorToCaseReceivedUseCase:
 
     @pytest.mark.spec("CLP-07-014")
     def test_offer_actor_records_the_recommender_beside_the_case(
-        self, make_payload, seed_case_manager
-    ):
+        self,
+        make_payload: Callable[..., Any],
+        seed_case_manager: Callable[
+            [SqliteDataLayer, VulnerabilityCase, str], CaseParticipant
+        ],
+    ) -> None:
         """execute() records activity_id→recommender_id as case bookkeeping.
 
         Verifies that OfferActorToCaseReceivedUseCase stores an
@@ -623,8 +683,12 @@ class TestOfferActorToCaseReceivedUseCase:
 
     @pytest.mark.spec("CLP-07-014")
     def test_a_redelivered_offer_keeps_one_recommendation_record(
-        self, make_payload, seed_case_manager
-    ):
+        self,
+        make_payload: Callable[..., Any],
+        seed_case_manager: Callable[
+            [SqliteDataLayer, VulnerabilityCase, str], CaseParticipant
+        ],
+    ) -> None:
         """A second delivery of the same Offer rewrites the same record.
 
         The record id comes from the case and the recommendation, so running
@@ -680,12 +744,17 @@ class TestOfferActorToCaseAtNonCaseManager:
     _RECOMMENDER_ID = "https://example.org/actors/finder"
     _RECOMMENDED_ID = "https://example.org/actors/vendor-new"
 
-    def _vendor_store(self, seed_case_manager):
+    def _vendor_store(
+        self,
+        seed_case_manager: Callable[
+            [SqliteDataLayer, VulnerabilityCase, str], CaseParticipant
+        ],
+    ) -> SqliteDataLayer:
         """The receiving vendor's own store; somebody else is CASE_MANAGER."""
         from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 
         dl = SqliteDataLayer("sqlite:///:memory:", actor_id=TEST_ACTOR_ID)
-        dl.create(make(as_Actor, id_=TEST_ACTOR_ID))  # type: ignore[arg-type]
+        dl.create(make(as_Actor, id_=TEST_ACTOR_ID))
         case = make(
             as_VulnerabilityCase,
             id_=self._CASE_ID,
@@ -697,7 +766,9 @@ class TestOfferActorToCaseAtNonCaseManager:
         dl.create(case)
         return dl
 
-    def _event(self, make_payload):
+    def _event(
+        self, make_payload: MakePayload
+    ) -> OfferActorToCaseReceivedEvent:
         activity = recommend_actor_activity(
             make(as_Actor, id_=self._RECOMMENDED_ID),
             target=_case_ref(self._CASE_ID),
@@ -713,8 +784,12 @@ class TestOfferActorToCaseAtNonCaseManager:
     @pytest.mark.spec("BT-17-001")
     @pytest.mark.spec("HP-01-005")
     def test_offer_actor_to_case_refused_when_receiver_is_not_case_manager(
-        self, make_payload, seed_case_manager
-    ):
+        self,
+        make_payload: Callable[..., Any],
+        seed_case_manager: Callable[
+            [SqliteDataLayer, VulnerabilityCase, str], CaseParticipant
+        ],
+    ) -> None:
         dl = self._vendor_store(seed_case_manager)
         event = self._event(make_payload)
 
@@ -739,8 +814,12 @@ class TestOfferActorToCaseAtNonCaseManager:
 
     @pytest.mark.spec("BT-17-001")
     def test_non_case_manager_does_not_record_the_recommender(
-        self, make_payload, seed_case_manager
-    ):
+        self,
+        make_payload: Callable[..., Any],
+        seed_case_manager: Callable[
+            [SqliteDataLayer, VulnerabilityCase, str], CaseParticipant
+        ],
+    ) -> None:
         dl = self._vendor_store(seed_case_manager)
         event = self._event(make_payload)
 
@@ -774,7 +853,11 @@ class TestOwnersInviteAtCaseManager:
     _INVITEE_ID = "https://example.org/actors/invitee"
     _CASE_ID = "https://example.org/cases/owner-invite-case"
 
-    def _setup_dl(self, seed_case_manager, with_active_embargo=False):
+    def _setup_dl(
+        self,
+        seed_case_manager: SeedCaseManager,
+        with_active_embargo: bool = False,
+    ) -> SqliteDataLayer:
         from test.support.future_dates import FAR_FUTURE
         from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
         from vultron.core.models.case_participant import CaseParticipant
@@ -820,7 +903,13 @@ class TestOwnersInviteAtCaseManager:
             agree_to_active_embargo(dl, case, self._OWNER_ID)
         return dl
 
-    def _event(self, dl, make_payload, roles=None, invitee_id=None):
+    def _event(
+        self,
+        dl: SqliteDataLayer,
+        make_payload: MakePayload,
+        roles: list[str] | None = None,
+        invitee_id: str | None = None,
+    ) -> InviteActorToCaseReceivedEvent:
         """The Owner's Invite, as its own store would build it."""
         case = dl.read_case(self._CASE_ID)
         assert case is not None
@@ -839,7 +928,13 @@ class TestOwnersInviteAtCaseManager:
         )
         return make_payload(activity, receiving_actor_id=TEST_ACTOR_ID, at=dl)
 
-    def _deliver(self, dl, make_payload, roles=None, event=None):
+    def _deliver(
+        self,
+        dl: SqliteDataLayer,
+        make_payload: MakePayload,
+        roles: list[str] | None = None,
+        event: InviteActorToCaseReceivedEvent | None = None,
+    ) -> HandlerResult:
         event = event or self._event(dl, make_payload, roles=roles)
         return run_in_act(
             InviteActorToCaseReceivedUseCase(
@@ -851,7 +946,7 @@ class TestOwnersInviteAtCaseManager:
             )
         )
 
-    def _sealed_bodies(self, dl) -> list[dict]:
+    def _sealed_bodies(self, dl: SqliteDataLayer) -> list[dict]:
         """Sealed outbox bodies, minus the ledger fan-out.
 
         The CASE_MANAGER announces each entry it commits to every active
@@ -875,7 +970,7 @@ class TestOwnersInviteAtCaseManager:
             bodies.append(body)
         return bodies
 
-    def _sealed_invite(self, dl) -> dict:
+    def _sealed_invite(self, dl: SqliteDataLayer) -> dict:
         bodies = self._sealed_bodies(dl)
         invites = [b for b in bodies if b.get("type") == "Invite"]
         assert len(invites) == 1, f"expected one Invite, got {bodies!r}"
@@ -885,8 +980,12 @@ class TestOwnersInviteAtCaseManager:
     @pytest.mark.spec("CM-17-007")
     @pytest.mark.spec("CM-24-020")
     def test_case_manager_emits_the_invite_itself(
-        self, make_payload, seed_case_manager
-    ):
+        self,
+        make_payload: Callable[..., Any],
+        seed_case_manager: Callable[
+            [SqliteDataLayer, VulnerabilityCase, str], CaseParticipant
+        ],
+    ) -> None:
         dl = self._setup_dl(seed_case_manager)
 
         # CM-11-050: roles must be explicit; no default to VENDOR.
@@ -907,8 +1006,12 @@ class TestOwnersInviteAtCaseManager:
     @pytest.mark.spec("CM-17-019")
     @pytest.mark.spec("CM-17-003")
     def test_requested_roles_are_carried(
-        self, make_payload, seed_case_manager
-    ):
+        self,
+        make_payload: Callable[..., Any],
+        seed_case_manager: Callable[
+            [SqliteDataLayer, VulnerabilityCase, str], CaseParticipant
+        ],
+    ) -> None:
         dl = self._setup_dl(seed_case_manager)
 
         self._deliver(dl, make_payload, roles=["coordinator"])
@@ -918,8 +1021,13 @@ class TestOwnersInviteAtCaseManager:
     @pytest.mark.spec("CM-20-008")
     @pytest.mark.parametrize("authority_role", ["case_manager", "case_owner"])
     def test_an_owner_invite_naming_an_authority_role_is_refused(
-        self, make_payload, seed_case_manager, authority_role
-    ):
+        self,
+        make_payload: Callable[..., Any],
+        seed_case_manager: Callable[
+            [SqliteDataLayer, VulnerabilityCase, str], CaseParticipant
+        ],
+        authority_role: str,
+    ) -> None:
         """The owner's own Invite gets no authority role for the invitee.
 
         Ownership moves by transfer and the CASE_MANAGER role by delegation,
@@ -954,8 +1062,12 @@ class TestOwnersInviteAtCaseManager:
 
     @pytest.mark.spec("CM-17-006")
     def test_invite_is_committed_to_the_case_managers_ledger(
-        self, make_payload, seed_case_manager
-    ):
+        self,
+        make_payload: Callable[..., Any],
+        seed_case_manager: Callable[
+            [SqliteDataLayer, VulnerabilityCase, str], CaseParticipant
+        ],
+    ) -> None:
         dl = self._setup_dl(seed_case_manager)
 
         self._deliver(dl, make_payload, roles=["vendor"])
@@ -969,8 +1081,12 @@ class TestOwnersInviteAtCaseManager:
 
     @pytest.mark.spec("CM-17-002")
     def test_active_embargo_enriches_the_case_stub(
-        self, make_payload, seed_case_manager
-    ):
+        self,
+        make_payload: Callable[..., Any],
+        seed_case_manager: Callable[
+            [SqliteDataLayer, VulnerabilityCase, str], CaseParticipant
+        ],
+    ) -> None:
         dl = self._setup_dl(seed_case_manager, with_active_embargo=True)
 
         self._deliver(dl, make_payload, roles=["vendor"])
@@ -983,8 +1099,12 @@ class TestOwnersInviteAtCaseManager:
 
     @pytest.mark.spec("CM-17-027")
     def test_the_owners_offer_actor_is_refused(
-        self, make_payload, seed_case_manager
-    ):
+        self,
+        make_payload: Callable[..., Any],
+        seed_case_manager: Callable[
+            [SqliteDataLayer, VulnerabilityCase, str], CaseParticipant
+        ],
+    ) -> None:
         """The Owner's recommendation is refused with the refusal notice."""
         from test.support.refusal_notice import assert_refusal_notice
 
@@ -1023,8 +1143,12 @@ class TestOwnersInviteAtCaseManager:
 
     @pytest.mark.spec("CM-17-018")
     def test_owner_is_not_asked_to_decide(
-        self, make_payload, seed_case_manager
-    ):
+        self,
+        make_payload: Callable[..., Any],
+        seed_case_manager: Callable[
+            [SqliteDataLayer, VulnerabilityCase, str], CaseParticipant
+        ],
+    ) -> None:
         """The fresh path's Offer(CaseParticipant) to the owner is not sent."""
         dl = self._setup_dl(seed_case_manager)
 
@@ -1039,8 +1163,12 @@ class TestOwnersInviteAtCaseManager:
 
     @pytest.mark.spec("OID-01-006")
     def test_a_slash_spelled_invitee_is_invited_and_stored_canonically(
-        self, make_payload, seed_case_manager
-    ):
+        self,
+        make_payload: Callable[..., Any],
+        seed_case_manager: Callable[
+            [SqliteDataLayer, VulnerabilityCase, str], CaseParticipant
+        ],
+    ) -> None:
         """The invitee's id is extracted without its trailing slash: the
         stub Invite and the invitee's participant name one spelling."""
         dl = self._setup_dl(seed_case_manager)
@@ -1075,7 +1203,12 @@ class TestSuggestionFromNonParticipant:
     _STRANGER_ID = "https://example.org/actors/stranger"
     _RECOMMENDED_ID = "https://example.org/actors/vendor-new"
 
-    def _store(self, seed_case_manager):
+    def _store(
+        self,
+        seed_case_manager: Callable[
+            [SqliteDataLayer, VulnerabilityCase, str], CaseParticipant
+        ],
+    ) -> SqliteDataLayer:
         """The CASE_MANAGER's store; the stranger is not on the roster."""
         from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 
@@ -1091,7 +1224,9 @@ class TestSuggestionFromNonParticipant:
         dl.create(case)
         return dl
 
-    def _deliver(self, dl, make_payload, sender_id: str):
+    def _deliver(
+        self, dl: SqliteDataLayer, make_payload: MakePayload, sender_id: str
+    ) -> tuple[HandlerResult, as_Offer]:
         activity = recommend_actor_activity(
             make(as_Actor, id_=self._RECOMMENDED_ID),
             target=_case_ref(self._CASE_ID),
@@ -1113,8 +1248,12 @@ class TestSuggestionFromNonParticipant:
     @pytest.mark.spec("CM-16-001")
     @pytest.mark.spec("HP-01-006")
     def test_suggestion_from_non_participant_is_refused(
-        self, make_payload, seed_case_manager
-    ):
+        self,
+        make_payload: Callable[..., Any],
+        seed_case_manager: Callable[
+            [SqliteDataLayer, VulnerabilityCase, str], CaseParticipant
+        ],
+    ) -> None:
         """The stranger's Offer is refused by name, with no protocol effect."""
         dl = self._store(seed_case_manager)
 
@@ -1134,8 +1273,12 @@ class TestSuggestionFromNonParticipant:
 
     @pytest.mark.spec("CM-16-001")
     def test_suggestion_from_participant_is_forwarded(
-        self, make_payload, seed_case_manager
-    ):
+        self,
+        make_payload: Callable[..., Any],
+        seed_case_manager: Callable[
+            [SqliteDataLayer, VulnerabilityCase, str], CaseParticipant
+        ],
+    ) -> None:
         """Control: the same Offer from a listed participant is applied."""
         dl = self._store(seed_case_manager)
         case = cast(VulnerabilityCase, dl.read(self._CASE_ID))

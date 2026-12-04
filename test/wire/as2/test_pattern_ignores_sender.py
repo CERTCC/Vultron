@@ -56,7 +56,7 @@ def _pattern_classes() -> list[type[ActivityPattern]]:
 
 
 @pytest.mark.spec("SE-03-004")
-def test_the_base_pattern_matches_only_the_activitys_shape():
+def test_the_base_pattern_matches_only_the_activitys_shape() -> None:
     assert set(ActivityPattern.model_fields) == _BASE_FIELDS
 
 
@@ -66,7 +66,7 @@ def test_the_base_pattern_matches_only_the_activitys_shape():
 )
 def test_no_pattern_class_has_a_field_for_the_sender(
     pattern_class: type[ActivityPattern],
-):
+) -> None:
     sender_fields = [
         name
         for name in pattern_class.model_fields
@@ -91,7 +91,7 @@ _EXAMPLES = sorted({o.example for e in SEMANTIC_REGISTRY for o in e.occasions})
 @pytest.mark.spec("SE-03-004")
 @pytest.mark.parametrize("example", _EXAMPLES)
 @pytest.mark.spec("SE-03-005")
-def test_changing_only_the_sender_changes_no_match(example: str):
+def test_changing_only_the_sender_changes_no_match(example: str) -> None:
     """Every pattern gives the same answer whoever sent the activity.
 
     A field-name check cannot see a ``match()`` that reads ``actor`` or

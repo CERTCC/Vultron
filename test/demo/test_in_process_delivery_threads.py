@@ -39,7 +39,7 @@ from test.support.child_env import REPO_ROOT, child_env
 _CHILD_CEILING_SECONDS = 100
 
 
-def test_a_delivery_chain_deeper_than_the_thread_pool_finishes():
+def test_a_delivery_chain_deeper_than_the_thread_pool_finishes() -> None:
     try:
         result = subprocess.run(
             [sys.executable, "-m", "test.demo._nested_delivery_probe"],

@@ -198,7 +198,7 @@ def test_the_case_managers_own_proposal_names_it_in_target(
 
 @pytest.mark.spec("CS-13-002")
 @pytest.mark.parametrize(
-    "offset, refused",
+    ("offset", "refused"),
     [
         (-timedelta(days=1), True),
         (timedelta(0), True),

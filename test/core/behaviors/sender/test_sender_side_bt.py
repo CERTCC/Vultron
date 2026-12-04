@@ -54,7 +54,7 @@ ACTIVITY_ID = "https://example.org/activities/act-01"
 
 
 @pytest.fixture
-def dl():
+def dl() -> tuple[SqliteDataLayer, as_Service]:
     actor = make(as_Service, name="finder")
     reset_datalayer(actor.id_)
     store = SqliteDataLayer("sqlite:///:memory:", actor_id=actor.id_)
@@ -64,7 +64,7 @@ def dl():
 
 
 @pytest.fixture
-def bridge(dl):
+def bridge(dl: tuple[SqliteDataLayer, as_Service]) -> BTBridge:
     store, _ = dl
     return BTBridge(datalayer=store)
 
@@ -132,7 +132,7 @@ def _make_case_without_case_manager(
 
 
 class TestSenderSideBT:
-    def test_tree_structure_has_three_expected_nodes(self):
+    def test_tree_structure_has_three_expected_nodes(self) -> None:
         tree = sender_side_bt(
             case_id=CASE_ID,
             activity_builder=lambda _: [],
@@ -146,7 +146,9 @@ class TestSenderSideBT:
         assert isinstance(children[2], QueueToOutboxNode)
 
     @pytest.mark.spec("CM-24-001")
-    def test_bt_success_routes_to_case_manager(self, dl, bridge):
+    def test_bt_success_routes_to_case_manager(
+        self, dl: tuple[SqliteDataLayer, as_Service], bridge: BTBridge
+    ) -> None:
         store, actor = dl
         case = _make_case_with_case_manager(store, actor.id_)
         addressed_to: list[str] = []
@@ -164,7 +166,9 @@ class TestSenderSideBT:
         assert addressed_to == [CASE_ACTOR_ID]
 
     @pytest.mark.spec("CM-24-014")
-    def test_bt_failure_when_case_manager_absent(self, dl, bridge):
+    def test_bt_failure_when_case_manager_absent(
+        self, dl: tuple[SqliteDataLayer, as_Service], bridge: BTBridge
+    ) -> None:
         store, actor = dl
         case = make(
             as_VulnerabilityCase,
@@ -197,8 +201,8 @@ class TestSenderSideStaleKeyRegression:
     """Back-to-back runs on the same blackboard must not observe stale keys."""
 
     def test_stale_case_manager_id_not_present_after_execution(
-        self, dl, bridge
-    ):
+        self, dl: tuple[SqliteDataLayer, as_Service], bridge: BTBridge
+    ) -> None:
         """``/case_actor_id`` is absent after a successful and a failed
         run alike: the bridge scopes it to its execution (#5803).
         """
@@ -229,8 +233,11 @@ class TestSenderSideStaleKeyRegression:
 
     @pytest.mark.parametrize("case_kind", ["missing", "no_case_manager"])
     def test_resolve_failure_overwrites_a_stale_case_manager_id_with_none(
-        self, dl, bridge, case_kind
-    ):
+        self,
+        dl: tuple[SqliteDataLayer, as_Service],
+        bridge: BTBridge,
+        case_kind: str,
+    ) -> None:
         """Each failure arm of ``ResolveCaseManagerNode`` writes ``None``.
 
         The bridge's restore removes a value only once the execution ends,
@@ -263,7 +270,9 @@ class TestSenderSideStaleKeyRegression:
         assert probe.ran
         assert probe.value is None
 
-    def test_stale_activity_ids_cleared_on_construct_failure(self, dl, bridge):
+    def test_stale_activity_ids_cleared_on_construct_failure(
+        self, dl: tuple[SqliteDataLayer, as_Service], bridge: BTBridge
+    ) -> None:
         store, actor = dl
         storage = py_trees.blackboard.Blackboard.storage
 
@@ -295,8 +304,11 @@ class TestSenderSideStaleKeyRegression:
 
     @pytest.mark.spec("BTND-09-004")
     def test_an_outbox_fault_queuing_is_internal(
-        self, dl, bridge, monkeypatch
-    ):
+        self,
+        dl: tuple[SqliteDataLayer, as_Service],
+        bridge: BTBridge,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
         """A failed outbox write is a store fault: internal, never a refusal."""
         store, actor = dl
         case = _make_case_with_case_manager(store, actor.id_)
@@ -318,8 +330,8 @@ class TestSenderSideStaleKeyRegression:
 
     @pytest.mark.spec("BTND-09-004")
     def test_a_builder_fault_is_internal_and_clears_stale_ids(
-        self, dl, bridge
-    ):
+        self, dl: tuple[SqliteDataLayer, as_Service], bridge: BTBridge
+    ) -> None:
         """A builder's own fault leaves the tree, and no stale ids stay behind."""
         store, actor = dl
         storage = py_trees.blackboard.Blackboard.storage

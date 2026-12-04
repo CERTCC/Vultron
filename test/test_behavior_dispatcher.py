@@ -10,11 +10,13 @@ from vultron.core.models.events import (
     CreateReportReceivedEvent,
     MessageSemantics,
 )
+from vultron.core.models.events.base import VultronEvent
 from vultron.core.models.report import VulnerabilityReport
 from vultron.core.models.use_case_result import (
     HandlerDisposition,
     HandlerResult,
 )
+from vultron.core.ports.datalayer import DataLayer
 
 
 def _use_case_returning(
@@ -31,13 +33,16 @@ def _use_case_returning(
     return instance, MagicMock(return_value=instance)
 
 
-def test_get_dispatcher_returns_local_dispatcher():
+def test_get_dispatcher_returns_local_dispatcher() -> None:
     """get_dispatcher should return an object implementing dispatch()."""
     dispatcher = get_dispatcher(use_case_map={})
-    assert hasattr(dispatcher, "dispatch") and callable(dispatcher.dispatch)
+    assert hasattr(dispatcher, "dispatch")
+    assert callable(dispatcher.dispatch)
 
 
-def test_local_dispatcher_dispatch_logs_payload(caplog):
+def test_local_dispatcher_dispatch_logs_payload(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
     """DirectActivityDispatcher.dispatch should log info + debug messages."""
     caplog.set_level(logging.DEBUG)
     mock_dl = MagicMock()
@@ -92,7 +97,7 @@ def _create_report_event() -> CreateReportReceivedEvent:
         HandlerResult.refused("not a participant"),
     ],
 )
-def test_dispatch_returns_the_use_case_verdict(verdict):
+def test_dispatch_returns_the_use_case_verdict(verdict: HandlerResult) -> None:
     """The dispatcher carries the handler's result instead of dropping it."""
     _, use_case_class = _use_case_returning(verdict)
     dispatcher = DirectActivityDispatcher(
@@ -106,8 +111,8 @@ def test_dispatch_returns_the_use_case_verdict(verdict):
 @pytest.mark.spec("HP-05-001")
 @pytest.mark.parametrize("not_a_verdict", [None, {"ok": True}, "applied"])
 def test_dispatch_rejects_a_use_case_that_returns_no_handler_result(
-    not_a_verdict,
-):
+    not_a_verdict: dict[str, bool] | str | None,
+) -> None:
     """A non-HandlerResult return is a contract breach and fails fast."""
     _, use_case_class = _use_case_returning(not_a_verdict)
     dispatcher = DirectActivityDispatcher(
@@ -119,7 +124,7 @@ def test_dispatch_rejects_a_use_case_that_returns_no_handler_result(
 
 
 @pytest.mark.spec("DR-03-002")
-def test_dispatch_lets_a_handler_exception_propagate():
+def test_dispatch_lets_a_handler_exception_propagate() -> None:
     """An exception raised inside ``execute()`` escapes ``dispatch()`` unchanged.
 
     The dispatcher converts no handler failure into a verdict; every one
@@ -130,7 +135,7 @@ def test_dispatch_lets_a_handler_exception_propagate():
         pass
 
     class RaisingUseCase:
-        def __init__(self, dl, request) -> None:
+        def __init__(self, dl: DataLayer, request: VultronEvent) -> None:
             pass
 
         def execute(self) -> HandlerResult:
@@ -149,7 +154,7 @@ def test_dispatch_lets_a_handler_exception_propagate():
 @pytest.mark.spec("SE-05-002")
 @pytest.mark.spec("UCORG-05-012")
 @pytest.mark.spec("SE-05-005", "SE-05-006")
-def test_dispatch_refuses_a_semantics_with_no_registered_use_case():
+def test_dispatch_refuses_a_semantics_with_no_registered_use_case() -> None:
     """The handler is resolved from ``event.semantic_type`` before any runs.
 
     A semantics with no use case in the routing table is recognized but not
@@ -168,7 +173,9 @@ def test_dispatch_refuses_a_semantics_with_no_registered_use_case():
 @pytest.mark.spec("SE-05-002")
 @pytest.mark.spec("SL-03-001")
 @pytest.mark.spec("SE-05-005")
-def test_dispatch_logs_no_use_case_found_at_info_with_context(caplog):
+def test_dispatch_logs_no_use_case_found_at_info_with_context(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
     """No use case found is one INFO record with semantic, activity_id, actor_id.
 
     A recognized semantic type with no handler is a valid message the receiver
@@ -196,14 +203,16 @@ def test_dispatch_logs_no_use_case_found_at_info_with_context(caplog):
 
 
 @pytest.mark.spec("HP-06-001")
-def test_dispatch_logs_handler_entry_at_debug_with_handler_name(caplog):
+def test_dispatch_logs_handler_entry_at_debug_with_handler_name(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
     """Handler entry is one DEBUG record naming the handler class and activity."""
     caplog.set_level(logging.DEBUG, logger="vultron.core.dispatcher")
 
     class NamedStubUseCase:
         """A real class, so the asserted name is the handler's, not a mock's."""
 
-        def __init__(self, dl, request) -> None:
+        def __init__(self, dl: DataLayer, request: VultronEvent) -> None:
             pass
 
         def execute(self) -> HandlerResult:

@@ -53,7 +53,7 @@ class As2WireRenderAdapter:
     Stateless — instantiate once and reuse freely.
     """
 
-    def render(self, obj: Any) -> dict[str, Any]:
+    def render(self, obj: object) -> dict[str, Any]:
         """Render a core domain object as wire-shaped JSON.
 
         Args:

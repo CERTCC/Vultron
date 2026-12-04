@@ -48,6 +48,7 @@ from vultron.adapters.driven.clock import SystemClock
 from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.core.models.actor import VultronOrganization
 from vultron.core.models.case_participant import CaseParticipant
+from vultron.core.models.use_case_result import ActivityResult
 from vultron.core.use_cases.triggers.case import SvcAddProductStatusUseCase
 from vultron.core.use_cases.triggers.requests import (
     AddProductStatusTriggerRequest,
@@ -79,7 +80,9 @@ def _request(**fields: Any) -> AddProductStatusTriggerRequest:
     return AddProductStatusTriggerRequest.model_validate(content)
 
 
-def _trigger(dl: SqliteDataLayer, request: Any) -> Any:
+def _trigger(
+    dl: SqliteDataLayer, request: AddProductStatusTriggerRequest
+) -> ActivityResult:
     return run_in_act(
         SvcAddProductStatusUseCase(
             dl, request, **ports(dl), clock=SystemClock()
@@ -88,7 +91,7 @@ def _trigger(dl: SqliteDataLayer, request: Any) -> Any:
 
 
 @pytest.mark.spec("CM-37-007", "CM-37-001")
-def test_the_trigger_queues_one_add_to_the_case_manager():
+def test_the_trigger_queues_one_add_to_the_case_manager() -> None:
     dl = _store()
 
     _trigger(dl, _request())
@@ -110,7 +113,7 @@ def test_the_trigger_queues_one_add_to_the_case_manager():
 
 
 @pytest.mark.spec("CM-37-005")
-def test_the_trigger_refuses_contradicting_lists():
+def test_the_trigger_refuses_contradicting_lists() -> None:
     dl = _store()
 
     with pytest.raises(VultronValidationError, match=r"6\.1\.6"):
@@ -119,7 +122,7 @@ def test_the_trigger_refuses_contradicting_lists():
 
 
 @pytest.mark.spec("CM-37-003", "CM-37-006")
-def test_the_trigger_refuses_what_the_case_manager_would_refuse():
+def test_the_trigger_refuses_what_the_case_manager_would_refuse() -> None:
     dl = _store()
 
     with pytest.raises(VultronValidationError) as refused:
@@ -136,7 +139,7 @@ def test_the_trigger_refuses_what_the_case_manager_would_refuse():
 
 
 @pytest.mark.spec("CM-37-003", "CM-10-004")
-def test_the_trigger_refuses_an_inert_author():
+def test_the_trigger_refuses_an_inert_author() -> None:
     dl = _store(OFFERER_ID)
     record = dl.read(OFFERER_RECORD)
     assert isinstance(record, CaseParticipant)

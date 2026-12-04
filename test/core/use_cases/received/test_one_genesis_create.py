@@ -20,12 +20,14 @@ and the one every replica's ledger records are one.
 """
 
 import json
+from collections.abc import Callable
 from typing import Any, cast
 
 import pytest
 
 from test.support.ledger import ledger_entries
 from test.support.ledger_rebuild import receive_into
+from test.support.received import MakePayload
 from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.adapters.outbox_sealed_body import read_sealed_body_dict
 from vultron.core.models.case import VulnerabilityCase
@@ -43,7 +45,9 @@ from .test_case_proposal import (
 )
 
 
-def _created(make_payload: Any) -> tuple[SqliteDataLayer, VulnerabilityCase]:
+def _created(
+    make_payload: MakePayload,
+) -> tuple[SqliteDataLayer, VulnerabilityCase]:
     """The CASE_MANAGER's store after it created a case from a proposal."""
     dl = SqliteDataLayer("sqlite:///:memory:", actor_id=_CASE_ACTOR_URI)
     verdict = _run_create_proposal(dl, _make_proposal(), make_payload)
@@ -74,7 +78,9 @@ def _sent_create(dl: SqliteDataLayer, case_id: str) -> dict[str, Any]:
 
 @pytest.mark.spec("CLP-07-011")
 @pytest.mark.spec("CLP-02-013")
-def test_the_delivered_create_is_the_genesis_entry(make_payload):
+def test_the_delivered_create_is_the_genesis_entry(
+    make_payload: Callable[..., Any],
+) -> None:
     dl, case = _created(make_payload)
 
     genesis = ledger_entries(dl, case.id_)[0]
@@ -90,7 +96,9 @@ def test_the_delivered_create_is_the_genesis_entry(make_payload):
 
 @pytest.mark.spec("CLP-07-011")
 @pytest.mark.spec("CBT-01-007")
-def test_the_proposer_seeds_its_replica_from_the_genesis_entry(make_payload):
+def test_the_proposer_seeds_its_replica_from_the_genesis_entry(
+    make_payload: Callable[..., Any],
+) -> None:
     """The proposer, given the genesis entry's body as its bootstrap, holds
     the case with its records and embargo as the CASE_MANAGER does."""
     manager, case = _created(make_payload)

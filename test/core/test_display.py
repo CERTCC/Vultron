@@ -28,7 +28,7 @@ class _NamedObj(CoreRecord):
 # ---------------------------------------------------------------------------
 
 
-def test_friendly_name_none_returns_dash():
+def test_friendly_name_none_returns_dash() -> None:
     assert friendly_name(None) == "—"
 
 
@@ -37,12 +37,12 @@ def test_friendly_name_none_returns_dash():
 # ---------------------------------------------------------------------------
 
 
-def test_friendly_name_object_with_name_returns_name():
+def test_friendly_name_object_with_name_returns_name() -> None:
     obj = _NamedObj.model_validate({"name": "Vendor"})
     assert friendly_name(obj) == "Vendor"
 
 
-def test_friendly_name_object_with_name_ignores_id():
+def test_friendly_name_object_with_name_ignores_id() -> None:
     obj = _NamedObj.model_validate(
         {"id": "http://vendor:7999/api/v2/actors/finder", "name": "Vendor"}
     )
@@ -54,28 +54,28 @@ def test_friendly_name_object_with_name_ignores_id():
 # ---------------------------------------------------------------------------
 
 
-def test_friendly_name_string_extracts_last_segment():
+def test_friendly_name_string_extracts_last_segment() -> None:
     assert friendly_name("http://vendor:7999/api/v2/actors/vendor") == "Vendor"
 
 
-def test_friendly_name_string_drops_uuid_tokens():
+def test_friendly_name_string_drops_uuid_tokens() -> None:
     assert (
         friendly_name("http://actor:7999/actors/case-actor-a1b2c3d4e5f6")
         == "Case Actor"
     )
 
 
-def test_friendly_name_string_handles_trailing_slash():
+def test_friendly_name_string_handles_trailing_slash() -> None:
     assert (
         friendly_name("http://vendor:7999/api/v2/actors/finder/") == "Finder"
     )
 
 
-def test_friendly_name_string_multi_word_segment():
+def test_friendly_name_string_multi_word_segment() -> None:
     assert friendly_name("http://host/actors/case-manager") == "Case Manager"
 
 
-def test_friendly_name_empty_string_returns_dash():
+def test_friendly_name_empty_string_returns_dash() -> None:
     assert friendly_name("") == "—"
 
 
@@ -84,7 +84,7 @@ def test_friendly_name_empty_string_returns_dash():
 # ---------------------------------------------------------------------------
 
 
-def test_friendly_name_object_without_name_uses_id_segment():
+def test_friendly_name_object_without_name_uses_id_segment() -> None:
     obj = _NamedObj.model_validate(
         {"id": "http://vendor:7999/api/v2/actors/coordinator"}
     )
@@ -96,7 +96,7 @@ def test_friendly_name_object_without_name_uses_id_segment():
 # ---------------------------------------------------------------------------
 
 
-def test_friendly_name_wire_object_returns_name():
+def test_friendly_name_wire_object_returns_name() -> None:
     obj = as_Note.model_validate(
         with_times(
             as_Note,
@@ -106,7 +106,7 @@ def test_friendly_name_wire_object_returns_name():
     assert friendly_name(obj) == "Vendor Note"
 
 
-def test_friendly_name_wire_object_without_name_uses_id_segment():
+def test_friendly_name_wire_object_without_name_uses_id_segment() -> None:
     obj = as_Note.model_validate(
         with_times(as_Note, {"id": "https://example.org/notes/vendor-note"})
     )

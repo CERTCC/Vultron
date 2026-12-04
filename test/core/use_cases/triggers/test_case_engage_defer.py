@@ -26,6 +26,8 @@ Failure semantics (documented by design):
   RM update always ran before the BT.
 """
 
+from collections.abc import Iterator
+
 import pytest
 
 from test.support.act_runner import run_in_act
@@ -163,7 +165,7 @@ class TestEngageCaseRMTransitionViaBT:
     """RM state transition for engage-case happens inside the BT (AC-1 + AC-3)."""
 
     @pytest.fixture(autouse=True)
-    def setup(self):
+    def setup(self) -> Iterator[None]:
         self.vendor, self.dl = _make_actor_dl("Vendor Co")
         self.finder, _ = _make_actor_dl("Finder Co")
         self.case_actor, _ = _make_actor_dl("Case Actor")
@@ -179,7 +181,9 @@ class TestEngageCaseRMTransitionViaBT:
         reset_datalayer(self.finder.id_)
         reset_datalayer(self.case_actor.id_)
 
-    def test_engage_case_validates_in_the_bt_and_writes_no_status(self):
+    def test_engage_case_validates_in_the_bt_and_writes_no_status(
+        self,
+    ) -> None:
         """The RM move is checked inside the BT, and nothing is written.
 
         This verifies AC-1 + AC-3 (#712): the check runs inside the BT
@@ -205,7 +209,7 @@ class TestEngageCaseRMTransitionViaBT:
         assert isinstance(updated, CaseParticipant)
         assert updated.participant_statuses[-1].rm.state == RM.VALID
 
-    def test_engage_case_rm_not_updated_when_no_participant(self):
+    def test_engage_case_rm_not_updated_when_no_participant(self) -> None:
         """When participant is NOT in case_participants, the BT transitions
         RM FAIL path and VultronValidationError is raised.
 
@@ -246,7 +250,7 @@ class TestDeferCaseRMTransitionViaBT:
     """RM state transition for defer-case happens inside the BT (AC-1 + AC-3)."""
 
     @pytest.fixture(autouse=True)
-    def setup(self):
+    def setup(self) -> Iterator[None]:
         self.vendor, self.dl = _make_actor_dl("Vendor Co")
         self.finder, _ = _make_actor_dl("Finder Co")
         self.case_actor, _ = _make_actor_dl("Case Actor")
@@ -262,7 +266,7 @@ class TestDeferCaseRMTransitionViaBT:
         reset_datalayer(self.finder.id_)
         reset_datalayer(self.case_actor.id_)
 
-    def test_defer_case_validates_in_the_bt_and_writes_no_status(self):
+    def test_defer_case_validates_in_the_bt_and_writes_no_status(self) -> None:
         """The RM move is checked inside the BT, and nothing is written.
 
         This verifies AC-1 + AC-3 (#712): the check runs inside the BT
@@ -298,7 +302,7 @@ class TestAddNoteToCaseViaBT:
     """Note creation and attachment happen inside the BT (AC-2 + AC-3)."""
 
     @pytest.fixture(autouse=True)
-    def setup(self):
+    def setup(self) -> Iterator[None]:
         self.vendor, self.dl = _make_actor_dl("Vendor Co")
         self.finder, _ = _make_actor_dl("Finder Co")
         self.case_actor, _ = _make_actor_dl("Case Actor")
@@ -314,7 +318,7 @@ class TestAddNoteToCaseViaBT:
         reset_datalayer(self.finder.id_)
         reset_datalayer(self.case_actor.id_)
 
-    def test_add_note_creates_note_via_bt(self):
+    def test_add_note_creates_note_via_bt(self) -> None:
         """SvcAddNoteToCaseUseCase returns a note object and the note_id is in
         the case's notes list.
 
@@ -350,7 +354,7 @@ class TestAddNoteToCaseViaBT:
             "Expected case.notes to contain the new note after BT-driven attachment"
         )
 
-    def test_add_note_returns_activity_via_bt(self):
+    def test_add_note_returns_activity_via_bt(self) -> None:
         """SvcAddNoteToCaseUseCase returns an activity dict built inside the BT."""
         request = AddNoteToCaseTriggerRequest(
             actor_id=self.vendor.id_,

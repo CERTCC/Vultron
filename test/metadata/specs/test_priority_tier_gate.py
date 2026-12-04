@@ -194,7 +194,7 @@ def _scan() -> dict[tuple[str, str], list[int]]:
 
 
 @pytest.mark.spec("MS-02-004")
-def test_no_priority_selection_compares_against_individual_members():
+def test_no_priority_selection_compares_against_individual_members() -> None:
     offending = _scan()
     assert not offending, (
         "Select by tier — `priority.is_must_tier` or `.tier` — not by "
@@ -249,7 +249,7 @@ def test_no_priority_selection_compares_against_individual_members():
         'ok = x == "MAY"',
     ],
 )
-def test_detector_flags_member_and_string_comparisons(snippet):
+def test_detector_flags_member_and_string_comparisons(snippet: str) -> None:
     assert find_priority_comparisons(snippet, "<inline>") != []
 
 
@@ -271,5 +271,7 @@ def test_detector_flags_member_and_string_comparisons(snippet):
         "match spec.kind:\n    case 'protocol':\n        ok = True",
     ],
 )
-def test_detector_ignores_tier_selection_display_maps_and_variables(snippet):
+def test_detector_ignores_tier_selection_display_maps_and_variables(
+    snippet: str,
+) -> None:
     assert find_priority_comparisons(snippet, "<inline>") == []

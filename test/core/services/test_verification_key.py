@@ -100,7 +100,7 @@ def _resolve(
 
 
 @pytest.mark.spec("SIG-02-003")
-def test_only_the_fetched_key_is_returned():
+def test_only_the_fetched_key_is_returned() -> None:
     """A key in a stored copy came from somewhere other than the author.
 
     The resolver takes no store, so the planted key cannot reach it; the
@@ -125,7 +125,7 @@ def test_only_the_fetched_key_is_returned():
 
 
 @pytest.mark.spec("SIG-02-001")
-def test_the_profile_is_fetched_from_the_author_and_not_stored():
+def test_the_profile_is_fetched_from_the_author_and_not_stored() -> None:
     fetcher = _FakeProfileFetch(_profile([AUTHOR_KEY]))
 
     key = _resolve(fetcher)
@@ -135,14 +135,14 @@ def test_the_profile_is_fetched_from_the_author_and_not_stored():
 
 
 @pytest.mark.spec("SIG-02-003")
-def test_the_resolver_takes_no_store():
+def test_the_resolver_takes_no_store() -> None:
     """No parameter could carry a stored copy to the lookup."""
     assert "dl" not in signature_of(vk.resolve_verification_key).parameters
 
 
 @pytest.mark.spec("SIG-02-001")
 @pytest.mark.spec("SIG-03-002")
-def test_a_fetched_profile_without_the_key_refuses_the_proof():
+def test_a_fetched_profile_without_the_key_refuses_the_proof() -> None:
     fetcher = _FakeProfileFetch(_profile())
 
     with pytest.raises(VultronVerificationKeyError) as caught:
@@ -156,7 +156,7 @@ def test_a_fetched_profile_without_the_key_refuses_the_proof():
 @pytest.mark.spec("SIG-03-002")
 def test_a_failed_fetch_refuses_the_proof_and_logs_why(
     caplog: pytest.LogCaptureFixture,
-):
+) -> None:
     failure = "GET https://10.0.0.7:8080/profile: connection refused"
     fetcher = _FakeProfileFetch(failure=failure)
 
@@ -172,7 +172,7 @@ def test_a_failed_fetch_refuses_the_proof_and_logs_why(
     assert failure in caplog.text
 
 
-def test_a_refusal_says_nothing_of_what_the_fetch_met():
+def test_a_refusal_says_nothing_of_what_the_fetch_met() -> None:
     """The sender chose the URL, so the refusal it gets back is no probe."""
     failure = "GET https://10.0.0.7:8080/profile: connection refused"
 
@@ -184,7 +184,7 @@ def test_a_refusal_says_nothing_of_what_the_fetch_met():
 
 
 @pytest.mark.spec("OID-01-006")
-def test_a_key_id_with_a_trailing_slash_fetches_the_normalised_actor():
+def test_a_key_id_with_a_trailing_slash_fetches_the_normalised_actor() -> None:
     fetcher = _FakeProfileFetch(_profile([AUTHOR_KEY]))
 
     _resolve(fetcher, f"{AUTHOR}/#{signing.KEY_FRAGMENT}")
@@ -193,7 +193,7 @@ def test_a_key_id_with_a_trailing_slash_fetches_the_normalised_actor():
 
 
 @pytest.mark.spec("OID-01-006")
-def test_an_author_spelled_with_a_trailing_slash_owns_its_key():
+def test_an_author_spelled_with_a_trailing_slash_owns_its_key() -> None:
     fetcher = _FakeProfileFetch(_profile([AUTHOR_KEY]))
 
     key = _resolve(fetcher, author_id=f"{AUTHOR}/")
@@ -202,7 +202,7 @@ def test_an_author_spelled_with_a_trailing_slash_owns_its_key():
 
 
 @pytest.mark.spec("SIG-02-001")
-def test_a_key_of_another_actor_is_refused_without_a_fetch():
+def test_a_key_of_another_actor_is_refused_without_a_fetch() -> None:
     """A bystander's valid key says nothing about who wrote the document."""
     bystander = "https://bystander.example/api/v2/actors/bystander"
     method = signing.key_id_for(bystander)
@@ -220,7 +220,9 @@ def test_a_key_of_another_actor_is_refused_without_a_fetch():
 
 
 @pytest.mark.spec("OID-01-006")
-def test_a_controller_spelled_with_a_trailing_slash_names_the_same_actor():
+def test_a_controller_spelled_with_a_trailing_slash_names_the_same_actor() -> (
+    None
+):
     """A profile stored under ``…/author/`` lists the key ``…/author#…`` names."""
     slashed = f"{AUTHOR}/"
     key = Multikey(
@@ -234,7 +236,7 @@ def test_a_controller_spelled_with_a_trailing_slash_names_the_same_actor():
 
 
 @pytest.mark.spec("SIG-02-001")
-def test_a_profile_of_another_actor_lists_no_key_for_the_author():
+def test_a_profile_of_another_actor_lists_no_key_for_the_author() -> None:
     other_id = "https://other.example/api/v2/actors/other"
     other_key = signing.published_multikey(
         signing.seeded_signing_key(other_id), other_id
@@ -244,7 +246,9 @@ def test_a_profile_of_another_actor_lists_no_key_for_the_author():
 
 
 @pytest.mark.spec("SIG-02-001")
-def test_a_key_appended_past_validation_for_another_controller_is_not_used():
+def test_a_key_appended_past_validation_for_another_controller_is_not_used() -> (
+    None
+):
     """``append`` skips the profile's validators (CM-27-001)."""
     profile = _profile()
     other_id = "https://other.example/api/v2/actors/other"
@@ -261,7 +265,9 @@ def test_a_key_appended_past_validation_for_another_controller_is_not_used():
 
 
 @pytest.mark.spec("SIG-02-001")
-def test_a_key_appended_past_validation_with_a_foreign_id_is_not_used():
+def test_a_key_appended_past_validation_with_a_foreign_id_is_not_used() -> (
+    None
+):
     profile = _profile()
     profile.assertion_method.append(
         Multikey.model_construct(
@@ -275,7 +281,7 @@ def test_a_key_appended_past_validation_with_a_foreign_id_is_not_used():
     assert vk.published_key(profile, METHOD) is None
 
 
-def test_a_fault_in_the_fetcher_is_not_a_proof_refusal():
+def test_a_fault_in_the_fetcher_is_not_a_proof_refusal() -> None:
     """A fetcher bug propagates; only a failed fetch refuses the proof."""
 
     class _Raises(_FakeProfileFetch):
@@ -288,7 +294,7 @@ def test_a_fault_in_the_fetcher_is_not_a_proof_refusal():
         _resolve(_Raises())
 
 
-def test_an_object_that_is_not_an_actor_lists_no_key():
+def test_an_object_that_is_not_an_actor_lists_no_key() -> None:
     assert vk.published_key(None, METHOD) is None
     assert vk.published_key(make(CoreObject, id_=AUTHOR), METHOD) is None
 
@@ -301,7 +307,7 @@ def test_an_object_that_is_not_an_actor_lists_no_key():
 )
 def test_a_method_naming_no_profile_key_is_refused_without_a_fetch(
     method: str,
-):
+) -> None:
     fetcher = _FakeProfileFetch(_profile([AUTHOR_KEY]))
 
     with pytest.raises(VultronVerificationKeyError):
@@ -310,7 +316,7 @@ def test_a_method_naming_no_profile_key_is_refused_without_a_fetch(
     assert fetcher.asked == []
 
 
-def test_the_key_owner_is_the_normalised_actor_id():
+def test_the_key_owner_is_the_normalised_actor_id() -> None:
     assert vk.key_owner_id(f"{AUTHOR}/#main-key") == AUTHOR
     assert vk.key_owner_id(METHOD) == AUTHOR
 
@@ -330,7 +336,7 @@ def test_the_key_owner_is_the_normalised_actor_id():
     ],
     ids=["resolver", "fetch-adapter", "verification-stage", "fetch-wiring"],
 )
-def test_the_key_lookup_names_no_seed_function(module: object):
+def test_the_key_lookup_names_no_seed_function(module: object) -> None:
     """No seed function is named, however it might be imported or called."""
     tree = ast.parse(inspect.getsource(module))  # type: ignore[arg-type]
     names = (
@@ -354,7 +360,7 @@ def test_the_key_lookup_names_no_seed_function(module: object):
 @pytest.mark.spec("SIG-05-002")
 def test_resolving_and_verifying_derives_no_key_from_a_seed(
     monkeypatch: pytest.MonkeyPatch,
-):
+) -> None:
     """The resolved key verifies the author's proof with no seed in sight."""
     signed = signing.sign(
         {"id": f"{AUTHOR}/activities/1", "type": "Create"},

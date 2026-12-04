@@ -117,14 +117,14 @@ _PARTS: list[tuple[RulePattern, Position, Position]] = [
     ids=["rm", "cs", "em", "pec-in-force", "pec-proposal"],
 )
 def test_each_part_matches_only_a_position_holding_a_named_state(
-    pattern, holds, lacks
-):
+    pattern: RulePattern, holds: Position, lacks: Position
+) -> None:
     assert pattern.match(holds).status is MatchStatus.MATCHED
     assert pattern.match(lacks).status is MatchStatus.UNMATCHED
 
 
 @pytest.mark.spec("SHD-05-001")
-def test_a_part_that_matches_any_state_matches_every_position():
+def test_a_part_that_matches_any_state_matches_every_position() -> None:
     any_pattern = RulePattern()
     positions = [holds for _, holds, _ in _PARTS] + [
         lacks for _, _, lacks in _PARTS
@@ -134,17 +134,17 @@ def test_a_part_that_matches_any_state_matches_every_position():
     )
 
 
-def test_an_empty_part_is_refused():
+def test_an_empty_part_is_refused() -> None:
     with pytest.raises(ValidationError, match="names at least one state"):
         RulePattern(em=frozenset())
 
 
-def test_a_malformed_cs_pattern_is_refused():
+def test_a_malformed_cs_pattern_is_refused() -> None:
     with pytest.raises(ValidationError, match="action-rule pattern"):
         RulePattern(cs="vfdpx")
 
 
-def test_no_embargo_in_force_matches_no_in_force_set():
+def test_no_embargo_in_force_matches_no_in_force_set() -> None:
     pattern = RulePattern(in_force=frozenset(_C))
     position = _position(consent=ConsentReading(in_force=None))
     assert pattern.match(position).status is MatchStatus.UNMATCHED
@@ -162,13 +162,15 @@ def test_no_embargo_in_force_matches_no_in_force_set():
     ],
     ids=["in-force", "proposal"],
 )
-def test_a_pec_part_over_a_reading_with_no_consent_is_undecided(pattern):
+def test_a_pec_part_over_a_reading_with_no_consent_is_undecided(
+    pattern: RulePattern,
+) -> None:
     match = pattern.match(_position(consent=None))
     assert match.status is MatchStatus.UNDECIDED
     assert match.proposals == ()
 
 
-def test_a_part_that_fails_unmatches_even_beside_an_unknown_part():
+def test_a_part_that_fails_unmatches_even_beside_an_unknown_part() -> None:
     pattern = RulePattern(
         em=frozenset({EM.NONE}), proposal=frozenset({_C.INVITED})
     )
@@ -180,7 +182,7 @@ def test_a_part_that_fails_unmatches_even_beside_an_unknown_part():
 
 
 @pytest.mark.spec("SHD-05-020")
-def test_a_proposal_part_matches_once_for_each_matching_proposal():
+def test_a_proposal_part_matches_once_for_each_matching_proposal() -> None:
     consent = ConsentReading(
         proposals=(
             ProposalConsent(proposal="p1", state=_C.AGREED),
@@ -227,8 +229,8 @@ def test_a_proposal_part_matches_once_for_each_matching_proposal():
     ],
 )
 def test_a_rule_without_roles_one_action_and_listed_desiderata_is_refused(
-    fields, dropped, message
-):
+    fields: dict, dropped: str | None, message: str
+) -> None:
     base = rule_fields(**fields)
     if dropped is not None:
         del base[dropped]
@@ -236,14 +238,14 @@ def test_a_rule_without_roles_one_action_and_listed_desiderata_is_refused(
         AuthoredRule(**base)
 
 
-def test_a_rule_names_a_role_set_or_any_role():
+def test_a_rule_names_a_role_set_or_any_role() -> None:
     assert _rule(roles=ANY_ROLE).roles_label == "any"
     named = _rule(roles=frozenset({CVDRole.COORDINATOR, CVDRole.REPORTER}))
     assert named.roles_label == "REPORTER, COORDINATOR"
 
 
 @pytest.mark.spec("SHD-05-004")
-def test_a_rule_with_a_reason_and_no_desideratum_is_accepted():
+def test_a_rule_with_a_reason_and_no_desideratum_is_accepted() -> None:
     rule = _rule(reason="Housekeeping: no action required", desiderata=())
     assert rule.desiderata == ()
     assert not rule.measured
@@ -251,7 +253,7 @@ def test_a_rule_with_a_reason_and_no_desideratum_is_accepted():
 
 
 @pytest.mark.spec("SHD-05-004")
-def test_every_authored_rule_has_a_reason_and_listed_desiderata():
+def test_every_authored_rule_has_a_reason_and_listed_desiderata() -> None:
     listed = move_advice_desiderata()
     assert listed, "the move-advice list is not empty"
     for rule in authored_rules():
@@ -282,14 +284,16 @@ def _sourced(action: Actions) -> list[AuthoredRule]:
     ],
     ids=lambda a: a.name,
 )
-def test_a_rule_whose_reason_orders_no_events_names_no_desideratum(action):
+def test_a_rule_whose_reason_orders_no_events_names_no_desideratum(
+    action: Actions,
+) -> None:
     """The user's review of #6676 (D8, D10 to D13, D16)."""
     rules = _sourced(action)
     assert rules
     assert all(not r.measured for r in rules)
 
 
-def test_every_publication_rule_names_its_actions_member():
+def test_every_publication_rule_names_its_actions_member() -> None:
     """A public exploit makes the public aware, but that is not a
     publication (#6676, D10), so no publication rule names the P move."""
     publications = {
@@ -303,13 +307,13 @@ def test_every_publication_rule_names_its_actions_member():
 # --- SHD-05-005, SHD-05-018, SHD-05-019: moves and actions ---
 
 
-def test_a_rule_naming_no_move_is_refused():
+def test_a_rule_naming_no_move_is_refused() -> None:
     with pytest.raises(ValidationError, match="names no move"):
         _rule(action="cs.publish")
 
 
 @pytest.mark.spec("SHD-05-018")
-def test_each_authored_action_is_a_move_name_or_an_actions_member():
+def test_each_authored_action_is_a_move_name_or_an_actions_member() -> None:
     for rule in authored_rules():
         if isinstance(rule.action, str):
             assert machine_of(rule.action) in Machine
@@ -318,7 +322,7 @@ def test_each_authored_action_is_a_move_name_or_an_actions_member():
 
 
 @pytest.mark.spec("SHD-05-019")
-def test_each_mapped_name_is_a_move_and_the_publications_map_to_p():
+def test_each_mapped_name_is_a_move_and_the_publications_map_to_p() -> None:
     for move in ACTION_MOVES.values():
         assert machine_of(move) in (Machine.RM, Machine.CS, Machine.EM)
     publications = [
@@ -339,7 +343,7 @@ def test_each_mapped_name_is_a_move_and_the_publications_map_to_p():
 
 
 @pytest.mark.spec("SHD-05-019")
-def test_every_carried_action_is_mapped_or_changes_no_state():
+def test_every_carried_action_is_mapped_or_changes_no_state() -> None:
     assert not set(ACTION_MOVES) & NO_STATE_ACTIONS
     for rule in authored_rules():
         if isinstance(rule.action, Actions):
@@ -352,7 +356,7 @@ def test_every_carried_action_is_mapped_or_changes_no_state():
 
 
 @pytest.mark.spec("SHD-05-006")
-def test_the_source_pairs_are_the_cs_action_rules_less_the_vep_pair():
+def test_the_source_pairs_are_the_cs_action_rules_less_the_vep_pair() -> None:
     expected = {
         (rule.pattern, action)
         for rule in CS_ACTION_RULES
@@ -367,7 +371,9 @@ def test_the_source_pairs_are_the_cs_action_rules_less_the_vep_pair():
 
 
 @pytest.mark.spec("SHD-05-006")
-def test_no_two_authored_rules_hold_the_same_source_pattern_roles_and_action():
+def test_no_two_authored_rules_hold_the_same_source_pattern_roles_and_action() -> (
+    None
+):
     keys = [
         (rule.source, rule.pattern, rule.roles, rule.action)
         for rule in authored_rules()
@@ -376,7 +382,7 @@ def test_no_two_authored_rules_hold_the_same_source_pattern_roles_and_action():
 
 
 @pytest.mark.spec("SHD-05-022")
-def test_each_authored_rule_records_a_held_source_pair_or_is_new():
+def test_each_authored_rule_records_a_held_source_pair_or_is_new() -> None:
     pairs = cs_action_pairs()
     for rule in authored_rules():
         if rule.source is not None:
@@ -384,7 +390,7 @@ def test_each_authored_rule_records_a_held_source_pair_or_is_new():
 
 
 @pytest.mark.spec("SHD-05-022")
-def test_a_source_pair_the_cs_rules_do_not_hold_is_refused():
+def test_a_source_pair_the_cs_rules_do_not_hold_is_refused() -> None:
     with pytest.raises(ValidationError, match="holds no pair"):
         SourcePair(pattern="......", action=Actions.CLOSE_CASE)
 
@@ -394,7 +400,9 @@ def test_a_source_pair_the_cs_rules_do_not_hold_is_refused():
 
 @pytest.mark.spec("SHD-05-023")
 @pytest.mark.parametrize("state", list(CS), ids=lambda s: s.name)
-def test_a_carried_rule_matches_a_cs_state_only_where_its_source_does(state):
+def test_a_carried_rule_matches_a_cs_state_only_where_its_source_does(
+    state: CS,
+) -> None:
     for rule in authored_rules():
         if rule.source is None or not rule.pattern.matches_cs(state):
             continue
@@ -402,7 +410,7 @@ def test_a_carried_rule_matches_a_cs_state_only_where_its_source_does(state):
 
 
 @pytest.mark.spec("SHD-05-023")
-def test_a_carried_rule_wider_than_its_source_is_refused():
+def test_a_carried_rule_wider_than_its_source_is_refused() -> None:
     with pytest.raises(ValidationError, match="never widened"):
         _rule(
             pattern=RulePattern(cs="......"),
@@ -416,7 +424,7 @@ def test_a_carried_rule_wider_than_its_source_is_refused():
 
 
 @pytest.mark.spec("SHD-05-026")
-def test_each_em_move_rule_matches_only_its_moves_source_states():
+def test_each_em_move_rule_matches_only_its_moves_source_states() -> None:
     found = 0
     for rule in authored_rules():
         move = rule.move
@@ -435,13 +443,17 @@ def test_each_em_move_rule_matches_only_its_moves_source_states():
 @pytest.mark.parametrize(
     "em", [None, frozenset({EM.NONE})], ids=["any", "outside"]
 )
-def test_an_em_move_rule_outside_the_moves_sources_is_refused(em):
+def test_an_em_move_rule_outside_the_moves_sources_is_refused(
+    em: frozenset[EM] | None,
+) -> None:
     with pytest.raises(ValidationError, match=r"em\.terminate"):
         _rule(action="em.terminate", pattern=RulePattern(em=em))
 
 
 @pytest.mark.spec("SHD-05-027")
-def test_each_close_case_rule_names_rm_close_and_skips_a_closed_report():
+def test_each_close_case_rule_names_rm_close_and_skips_a_closed_report() -> (
+    None
+):
     closes = [
         r
         for r in authored_rules()
@@ -459,7 +471,7 @@ def test_each_close_case_rule_names_rm_close_and_skips_a_closed_report():
 
 
 @pytest.mark.spec("SHD-05-027")
-def test_an_rm_close_rule_that_matches_a_closed_report_is_refused():
+def test_an_rm_close_rule_that_matches_a_closed_report_is_refused() -> None:
     with pytest.raises(ValidationError, match="CLOSED"):
         _rule(
             action="rm.close",
@@ -467,7 +479,7 @@ def test_an_rm_close_rule_that_matches_a_closed_report_is_refused():
         )
 
 
-def test_a_pec_move_rule_needs_a_pec_part_its_move_exists_from():
+def test_a_pec_move_rule_needs_a_pec_part_its_move_exists_from() -> None:
     with pytest.raises(ValidationError, match="needs a PEC part"):
         _rule(action="pec.agree")
     with pytest.raises(ValidationError, match="AGREED"):
@@ -482,7 +494,9 @@ def test_a_pec_move_rule_needs_a_pec_part_its_move_exists_from():
     assert rule.move == "pec.agree"
 
 
-def test_a_pec_move_rule_whose_in_force_part_it_cannot_leave_is_refused():
+def test_a_pec_move_rule_whose_in_force_part_it_cannot_leave_is_refused() -> (
+    None
+):
     with pytest.raises(ValidationError, match="from in-force PEC AGREED"):
         _rule(
             action="pec.agree",
@@ -495,7 +509,7 @@ def test_a_pec_move_rule_whose_in_force_part_it_cannot_leave_is_refused():
     assert rule.move == "pec.agree"
 
 
-def test_the_r27_split_reads_em_and_drops_exited():
+def test_the_r27_split_reads_em_and_drops_exited() -> None:
     negotiate = Actions.NEGOTIATE_OR_ESTABLISH_DISCLOSURE_EMBARGO
     split = [
         r
@@ -519,7 +533,7 @@ def test_the_r27_split_reads_em_and_drops_exited():
     assert by_em[EM.EXITED] == []
 
 
-def test_the_embargo_rules_carry_the_terms_advice():
+def test_the_embargo_rules_carry_the_terms_advice() -> None:
     """Accept the shorter proposal, extend by revision, propose shorter
     terms, and reject rarely (#6676, D14)."""
     negotiate = _sourced(Actions.NEGOTIATE_OR_ESTABLISH_DISCLOSURE_EMBARGO)
@@ -540,7 +554,7 @@ def test_the_embargo_rules_carry_the_terms_advice():
     }
 
 
-def test_a_move_name_splits_into_its_machine_and_trigger():
+def test_a_move_name_splits_into_its_machine_and_trigger() -> None:
     assert machine_of("em.propose") is Machine.EM
     assert trigger_of("em.propose") == "propose"
     assert trigger_of("cs.fix_is_ready") == "fix_is_ready"
@@ -551,7 +565,7 @@ def test_a_move_name_splits_into_its_machine_and_trigger():
 # --- labels the docs and the page share ---
 
 
-def test_a_pattern_label_names_each_part_that_names_states():
+def test_a_pattern_label_names_each_part_that_names_states() -> None:
     pattern = RulePattern(
         cs="VFdp..",
         rm=frozenset({RM.DEFERRED, RM.ACCEPTED}),
@@ -590,21 +604,27 @@ def test_a_pattern_label_names_each_part_that_names_states():
     ],
     ids=["action", "carried-move", "new-move"],
 )
-def test_an_action_label_names_the_action_and_any_move(fields, carried, label):
+def test_an_action_label_names_the_action_and_any_move(
+    fields: dict[str, Actions]
+    | dict[str, RulePattern | SourcePair | frozenset[CVDRole] | str]
+    | dict[str, str],
+    carried: Actions | None,
+    label: str,
+) -> None:
     rule = make_rule(**fields)
     assert rule.carried_action == carried
     assert rule.action_label == label
 
 
-def test_a_rule_is_numbered_by_its_place_in_the_table():
+def test_a_rule_is_numbered_by_its_place_in_the_table() -> None:
     rules = authored_rules()
     assert rule_number(rules[0], rules) == 1
     assert rule_label(rule_number(rules[-1], rules)) == f"Rule {len(rules)}"
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="not in list"):
         rule_number(make_rule(), rules[:1])
 
 
-def test_a_numbered_table_numbers_each_rule_object_once():
+def test_a_numbered_table_numbers_each_rule_object_once() -> None:
     rules = authored_rules()
     number = RuleNumbers(rules)
     assert [number(r) for r in rules] == list(range(1, len(rules) + 1))
@@ -613,5 +633,7 @@ def test_a_numbered_table_numbers_each_rule_object_once():
     assert twin == same
     numbered = RuleNumbers([twin, same])
     assert (numbered(twin), numbered(same)) == (1, 2)
-    with pytest.raises(ValueError):
+    with pytest.raises(
+        ValueError, match="the rule is not one of the numbered table's rules"
+    ):
         numbered(make_rule())

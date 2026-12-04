@@ -62,7 +62,7 @@ def _status(
 @pytest.mark.spec("RSH-08-014")
 @pytest.mark.spec("PRM-06-008")
 @pytest.mark.spec("CSB-17-001")
-def test_both_moves_in_one_status_are_refused_as_impossible():
+def test_both_moves_in_one_status_are_refused_as_impossible() -> None:
     """The two on-behalf moves cannot be asserted in one status.
 
     The shape rule asks only what the status asserts, so a status carrying
@@ -91,7 +91,7 @@ def test_both_moves_in_one_status_are_refused_as_impossible():
 
 
 @pytest.mark.spec("RSH-08-007")
-def test_a_status_asserting_neither_move_has_no_roles_and_is_refused():
+def test_a_status_asserting_neither_move_has_no_roles_and_is_refused() -> None:
     status = _status(vf=CS_vf.vf)
 
     assert on_behalf_status_roles(status) is None
@@ -103,7 +103,7 @@ def test_a_status_asserting_neither_move_has_no_roles_and_is_refused():
 
 
 @pytest.mark.spec("RSH-08-007")
-def test_every_overreach_is_reported():
+def test_every_overreach_is_reported() -> None:
     """RM, PXA, VF and D overreach are each named (EH-07-001)."""
     status = _status(
         rm=RM.DEFERRED,
@@ -122,7 +122,7 @@ def test_every_overreach_is_reported():
 
 
 @pytest.mark.spec("RSH-08-007")
-def test_v_to_V_from_fix_ready_is_not_an_on_behalf_move():
+def test_v_to_V_from_fix_ready_is_not_an_on_behalf_move() -> None:
     status = _status(vf=CS_vf.Vf)
 
     violations = on_behalf_status_violations(

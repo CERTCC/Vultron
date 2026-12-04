@@ -46,12 +46,12 @@ groups:
 
 @pytest.mark.spec("SR-03-008")
 class TestLoadRegistry:
-    def test_valid_corpus_loads(self, tmp_path):
+    def test_valid_corpus_loads(self, tmp_path: Path) -> None:
         _write(tmp_path / "specs" / "ts.yaml", _SPEC_FILE)
 
         assert load_registry(tmp_path / "specs").get("TS-01-001")
 
-    def test_yaml_fault_names_the_file(self, tmp_path):
+    def test_yaml_fault_names_the_file(self, tmp_path: Path) -> None:
         _write(
             tmp_path / "specs" / "ts.yaml",
             _SPEC_FILE.replace(
@@ -60,32 +60,32 @@ class TestLoadRegistry:
             ),
         )
 
-        with pytest.raises(ValueError) as info:
+        with pytest.raises(MetadataLoadErrors) as info:
             load_registry(tmp_path / "specs")
 
         assert "specs/ts.yaml:12:" in str(info.value)
         assert "<unicode string>" not in str(info.value)
 
     @pytest.mark.spec("SR-01-003")
-    def test_file_version_key_is_rejected(self, tmp_path):
+    def test_file_version_key_is_rejected(self, tmp_path: Path) -> None:
         _write(
             tmp_path / "specs" / "ts.yaml",
             _SPEC_FILE.replace("scope:", 'version: "1.0.0"\nscope:'),
         )
 
-        with pytest.raises(ValueError) as info:
+        with pytest.raises(MetadataLoadErrors) as info:
             load_registry(tmp_path / "specs")
 
         assert "specs/ts.yaml — " in str(info.value)
         assert "version" in str(info.value)
 
-    def test_invalid_enum_names_the_file(self, tmp_path):
+    def test_invalid_enum_names_the_file(self, tmp_path: Path) -> None:
         _write(
             tmp_path / "specs" / "ts.yaml",
             _SPEC_FILE.replace("priority: MUST", "priority: OUGHT"),
         )
 
-        with pytest.raises(ValueError) as info:
+        with pytest.raises(MetadataLoadErrors) as info:
             load_registry(tmp_path / "specs")
 
         assert "specs/ts.yaml — " in str(info.value)
@@ -93,7 +93,9 @@ class TestLoadRegistry:
 
     @pytest.mark.spec("SR-03-011")
     @pytest.mark.spec("SR-03-009")
-    def test_every_failing_file_is_reported_structurally(self, tmp_path):
+    def test_every_failing_file_is_reported_structurally(
+        self, tmp_path: Path
+    ) -> None:
         _write(tmp_path / "specs" / "a.yaml", "a: 1\n" + _UNQUOTED_COLON)
         _write(
             tmp_path / "specs" / "b.yaml",
@@ -113,7 +115,9 @@ class TestLoadRegistry:
 
 @pytest.mark.spec("SR-04-002")
 @pytest.mark.spec("MS-17-002")
-def test_spec_lint_reports_a_syntax_fault_without_a_traceback(tmp_path):
+def test_spec_lint_reports_a_syntax_fault_without_a_traceback(
+    tmp_path: Path,
+) -> None:
     spec_dir = tmp_path / "specs"
     _write(spec_dir / "a.yaml", "a: 1\n" + _UNQUOTED_COLON)
 

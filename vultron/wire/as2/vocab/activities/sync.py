@@ -171,19 +171,19 @@ class _ReadLedgerActivity(as_Read):
     Spec: SYNC-17-001, SYNC-16-027.
     """
 
-    object_: as_OrderedCollection = Field(  # type: ignore[assignment]
+    object_: as_OrderedCollection = Field(
         default=...,
         validation_alias="object",
         serialization_alias="object",
     )
-    context: NonEmptyString = Field(  # type: ignore[assignment]
+    context: NonEmptyString = Field(
         default=...,
     )
     #: The ledger is identity only and has no record of its own, so storage
     #: keeps it inline: collapsed to its id, it could not be read back
     #: (DL-08-001, ADR-0204).
     inline_required_refs: ClassVar[frozenset[str]] = frozenset({"object_"})
-    ledger_position: LedgerPosition = Field(  # type: ignore[assignment]
+    ledger_position: LedgerPosition = Field(
         default=...,
         validation_alias="ledgerPosition",
         serialization_alias="ledgerPosition",

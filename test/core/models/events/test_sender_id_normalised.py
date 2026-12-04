@@ -22,7 +22,9 @@ ACTIVITY_ID = "https://example.org/activities/a1"
 @pytest.mark.parametrize(
     "event_class", [VultronEvent, AddNoteToCaseReceivedEvent]
 )
-def test_received_event_refuses_slash_spelled_sender_id(event_class):
+def test_received_event_refuses_slash_spelled_sender_id(
+    event_class: type[VultronEvent],
+) -> None:
     with pytest.raises(ValidationError, match="trailing slash"):
         event_class(
             semantic_type=MessageSemantics.ADD_NOTE_TO_CASE,
@@ -32,7 +34,7 @@ def test_received_event_refuses_slash_spelled_sender_id(event_class):
 
 
 @pytest.mark.spec("OID-01-007")
-def test_received_event_accepts_normalised_sender_id():
+def test_received_event_accepts_normalised_sender_id() -> None:
     event = VultronEvent(
         semantic_type=MessageSemantics.ADD_NOTE_TO_CASE,
         activity_id=ACTIVITY_ID,
@@ -42,7 +44,9 @@ def test_received_event_accepts_normalised_sender_id():
 
 
 @pytest.mark.spec("OID-01-009")
-def test_received_event_refuses_slash_spelled_sender_id_on_assignment():
+def test_received_event_refuses_slash_spelled_sender_id_on_assignment() -> (
+    None
+):
     event = VultronEvent(
         semantic_type=MessageSemantics.ADD_NOTE_TO_CASE,
         activity_id=ACTIVITY_ID,
@@ -53,7 +57,7 @@ def test_received_event_refuses_slash_spelled_sender_id_on_assignment():
 
 
 @pytest.mark.spec("OID-01-007")
-def test_received_event_still_refuses_blank_sender_id():
+def test_received_event_still_refuses_blank_sender_id() -> None:
     with pytest.raises(ValidationError):
         VultronEvent(
             semantic_type=MessageSemantics.ADD_NOTE_TO_CASE,
@@ -64,7 +68,7 @@ def test_received_event_still_refuses_blank_sender_id():
 
 @pytest.mark.spec("OID-01-007")
 @pytest.mark.spec("ARCH-22-001")
-def test_addressing_re_exports_the_primitive_normaliser():
+def test_addressing_re_exports_the_primitive_normaliser() -> None:
     """``core/predicates/addressing`` re-exports the one definition."""
     from vultron.core.predicates import addressing
 
@@ -74,7 +78,7 @@ def test_addressing_re_exports_the_primitive_normaliser():
 
 @pytest.mark.spec("OID-01-006")
 @pytest.mark.spec("ARCH-10-001")
-def test_received_event_refuses_slash_spelled_receiving_actor_id():
+def test_received_event_refuses_slash_spelled_receiving_actor_id() -> None:
     """The receiving actor id is canonical like the sender id (#5919)."""
     with pytest.raises(ValidationError, match="trailing slash"):
         VultronEvent(

@@ -90,7 +90,7 @@ def serialize_with_top_level_context(
     serialize: Callable[[], Any],
     info: SerializationInfo,
     explicit_context: JsonLdContext | None,
-) -> Any:
+) -> object:
     """Run *serialize* and place ``@context`` on the top-level document only.
 
     The top-level document of an AS2 dump carries *explicit_context*, or the

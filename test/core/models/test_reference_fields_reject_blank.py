@@ -258,7 +258,8 @@ def test_protocol_pair_reply_object_id_stays_optional() -> None:
     pair = ProtocolPair(
         case_id=CASE, request_semantic_type="offer", object_id=URI
     )
-    assert pair.reply_object_id is None and pair.is_open()
+    assert pair.reply_object_id is None
+    assert pair.is_open()
 
 
 @pytest.mark.spec("CS-08-001")

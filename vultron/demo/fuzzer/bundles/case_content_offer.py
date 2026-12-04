@@ -44,7 +44,7 @@ def _stochastic_admit_offer(name: str) -> py_trees.behaviour.Behaviour:
 
 
 CASE_CONTENT_OFFER_STOCHASTIC = CaseContentOfferCallOutBundle(
-    admit_offer_factory=_stochastic_admit_offer,  # type: ignore[arg-type]
+    admit_offer_factory=_stochastic_admit_offer,
 )
 """Stochastic bundle: an offer is admitted at once one time in ten."""
 

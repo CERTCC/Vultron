@@ -18,7 +18,7 @@ See: specs/multi-actor-demo.yaml DEMOMA-07-003 step 3,
 
 import uuid
 from datetime import UTC, datetime
-from typing import cast
+from typing import Any, cast
 from unittest.mock import MagicMock
 
 import pytest
@@ -34,14 +34,19 @@ from test.core.behaviors.sync.nodes.conftest import (
 from test.support.act_clock import ACT_AT
 from test.support.act_runner import run_tree
 from test.support.objects import make
+from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
+from vultron.core.behaviors.bridge import BTBridge
 from vultron.core.behaviors.sync.nodes.participant_status_effect import (
     ApplyParticipantStatusFromLedgerNode,
     EmitImpossibleStateFaultNode,
 )
+from vultron.core.models.actor import VultronService
 from vultron.core.models.case_ledger import (
     HashChainLedgerRecord,
     compute_genesis_hash,
 )
+from vultron.core.models.case_ledger_entry import CaseLedgerEntry
+from vultron.core.models.case_participant import CaseParticipant
 from vultron.core.models.participant_status import ParticipantStatus
 from vultron.core.states.cs import CS_vf
 from vultron.core.states.rm import RM
@@ -99,7 +104,7 @@ def _make_status_entry(
     vf_state: str = "VF",
     rm_state: str = "ACCEPTED",
     d_state: str | None = None,
-):
+) -> CaseLedgerEntry:
     snapshot = _make_participant_status_snapshot(
         status_id=status_id,
         participant_id=participant_id,
@@ -124,7 +129,7 @@ def _make_status_entry(
 
 
 @pytest.fixture
-def participant(datalayer):
+def participant(datalayer: SqliteDataLayer) -> CaseParticipant:
     p = _make_participant()
     datalayer.save(p)
     return p
@@ -133,8 +138,11 @@ def participant(datalayer):
 @pytest.mark.spec("SYNC-12-001")
 @pytest.mark.spec("SYNC-12-002")
 def test_apply_participant_status_roundtrip_preserves_vf_state(
-    bridge, datalayer, case_actor, participant
-):
+    bridge: BTBridge,
+    datalayer: SqliteDataLayer,
+    case_actor: VultronService,
+    participant: CaseParticipant,
+) -> None:
     """vf_state must round-trip correctly through DataLayer save/read.
 
     Regression: CORE ParticipantStatus appended to list[WireParticipantStatus]
@@ -174,7 +182,12 @@ def test_apply_participant_status_roundtrip_preserves_vf_state(
     assert new_status.rm.state == RM.ACCEPTED
 
 
-def _apply_status_entry(bridge, case_actor, participant, **extra) -> str:
+def _apply_status_entry(
+    bridge: BTBridge,
+    case_actor: VultronService,
+    participant: CaseParticipant,
+    **extra: Any,
+) -> str:
     """Apply one ``ParticipantStatus`` entry carrying *extra* keys; return
     the status id."""
     status_id = f"urn:uuid:{uuid.uuid4()}"
@@ -196,11 +209,16 @@ def _apply_status_entry(bridge, case_actor, participant, **extra) -> str:
 
 @pytest.mark.spec("SYNC-12-001", "RMB-14-005")
 @pytest.mark.parametrize(
-    "key,value", [("forceRmState", True), ("previousRmState", "VALID")]
+    ("key", "value"), [("forceRmState", True), ("previousRmState", "VALID")]
 )
 def test_a_peers_rm_check_key_in_a_snapshot_is_any_unknown_key(
-    bridge, datalayer, case_actor, participant, key, value
-):
+    bridge: BTBridge,
+    datalayer: SqliteDataLayer,
+    case_actor: VultronService,
+    participant: CaseParticipant,
+    key: str,
+    value: bool | str,
+) -> None:
     """A replica takes nothing from a peer's RM-check key (#6566).
 
     The CASE_MANAGER ledgers the received body verbatim, so a key its parse
@@ -231,8 +249,11 @@ def test_a_peers_rm_check_key_in_a_snapshot_is_any_unknown_key(
 
 @pytest.mark.spec("SYNC-12-001")
 def test_an_entry_targeting_no_status_history_is_skipped(
-    bridge, datalayer, case_actor, participant
-):
+    bridge: BTBridge,
+    datalayer: SqliteDataLayer,
+    case_actor: VultronService,
+    participant: CaseParticipant,
+) -> None:
     """ADR-0204: the participant is the owner of the target history, so an
     entry whose target is the record itself names no participant; the node
     skips it without error and appends nothing."""
@@ -260,8 +281,11 @@ def test_an_entry_targeting_no_status_history_is_skipped(
 
 @pytest.mark.spec("SYNC-12-003")
 def test_apply_participant_status_idempotent(
-    bridge, datalayer, case_actor, participant
-):
+    bridge: BTBridge,
+    datalayer: SqliteDataLayer,
+    case_actor: VultronService,
+    participant: CaseParticipant,
+) -> None:
     """Applying the same status twice must not duplicate entries."""
     status_id = f"urn:uuid:{uuid.uuid4()}"
     initial_count = len(participant.participant_statuses)
@@ -289,8 +313,8 @@ def test_apply_participant_status_idempotent(
 
 @pytest.mark.spec("SYNC-12-001")
 def test_apply_participant_status_skips_missing_participant(
-    bridge, case_actor
-):
+    bridge: BTBridge, case_actor: VultronService
+) -> None:
     """Node returns SUCCESS without error when participant not found locally."""
     status_id = f"urn:uuid:{uuid.uuid4()}"
     nonexistent_participant_id = f"urn:uuid:{uuid.uuid4()}"
@@ -327,8 +351,12 @@ class TestApplyParticipantStatusCompositeStateViolation:
 
     @pytest.mark.spec("RSH-09-006")
     def test_valid_composite_state_succeeds(
-        self, bridge, datalayer, case_actor, participant
-    ):
+        self,
+        bridge: BTBridge,
+        datalayer: SqliteDataLayer,
+        case_actor: VultronService,
+        participant: CaseParticipant,
+    ) -> None:
         """A well-formed entry (rm=ACCEPTED, vf=VF) is applied successfully."""
         status_id = f"urn:uuid:{uuid.uuid4()}"
         initial_count = len(participant.participant_statuses)
@@ -355,8 +383,12 @@ class TestApplyParticipantStatusCompositeStateViolation:
 
     @pytest.mark.spec("RSH-09-006")
     def test_impossible_state_rm_valid_vf_ready_fails(
-        self, bridge, datalayer, case_actor, participant
-    ):
+        self,
+        bridge: BTBridge,
+        datalayer: SqliteDataLayer,
+        case_actor: VultronService,
+        participant: CaseParticipant,
+    ) -> None:
         """rm=VALID + vf=VF violates RM↔VF entailment — FAILURE, no DataLayer write."""
         initial_count = len(participant.participant_statuses)
         status_id = f"urn:uuid:{uuid.uuid4()}"
@@ -385,8 +417,12 @@ class TestApplyParticipantStatusCompositeStateViolation:
 
     @pytest.mark.spec("RSH-09-006")
     def test_impossible_state_vf_not_ready_d_deployed_fails(
-        self, bridge, datalayer, case_actor, participant
-    ):
+        self,
+        bridge: BTBridge,
+        datalayer: SqliteDataLayer,
+        case_actor: VultronService,
+        participant: CaseParticipant,
+    ) -> None:
         """vf=Vf + d=D violates VF↔D entailment — FAILURE, no DataLayer write."""
         initial_count = len(participant.participant_statuses)
         status_id = f"urn:uuid:{uuid.uuid4()}"
@@ -417,8 +453,12 @@ class TestApplyParticipantStatusCompositeStateViolation:
     @pytest.mark.spec("RSH-09-006")
     @pytest.mark.spec("CM-23-016")
     def test_composite_state_check_reads_the_entry_as_carried(
-        self, bridge, datalayer, case_actor, participant
-    ):
+        self,
+        bridge: BTBridge,
+        datalayer: SqliteDataLayer,
+        case_actor: VultronService,
+        participant: CaseParticipant,
+    ) -> None:
         """The entailment check judges the entry's status, not a blend.
 
         Apply a valid entry first to establish rm=ACCEPTED on the replica.
@@ -467,8 +507,8 @@ class TestEmitImpossibleStateFaultNode:
 
     @pytest.mark.spec("RSH-09-013")
     def test_emits_fault_with_impossible_state_class(
-        self, datalayer, case_actor
-    ):
+        self, datalayer: SqliteDataLayer, case_actor: VultronService
+    ) -> None:
         """Node emits ProcessingFault with ImpossibleState class and returns FAILURE.
 
         The fault goes to the case's CASE_MANAGER, so the replica's case
@@ -536,8 +576,8 @@ class TestEmitImpossibleStateFaultNode:
 
     @pytest.mark.spec("RSH-09-006")
     def test_returns_failure_without_trigger_activity(
-        self, bridge, case_actor
-    ):
+        self, bridge: BTBridge, case_actor: VultronService
+    ) -> None:
         """Node still returns FAILURE gracefully when no TriggerActivityPort is wired."""
         status_id = f"urn:uuid:{uuid.uuid4()}"
         entry = _make_status_entry(
@@ -561,8 +601,11 @@ class TestEmitImpossibleStateFaultNode:
 @pytest.mark.spec("CLP-15-007")
 @pytest.mark.spec("CLP-15-011")
 def test_a_replicated_status_without_a_time_is_never_given_the_replica_clock(
-    bridge, datalayer, case_actor, participant
-):
+    bridge: BTBridge,
+    datalayer: SqliteDataLayer,
+    case_actor: VultronService,
+    participant: CaseParticipant,
+) -> None:
     """A snapshot status with no ``published`` is not applied (ISSUE-3257).
 
     A payload snapshot is the body as received, and a received status carries

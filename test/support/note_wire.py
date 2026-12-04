@@ -78,7 +78,8 @@ def assert_case_manager_note_recorded(
     assert body["target"] == case_id
     assert not body.get("to"), body.get("to")
     note = body["object"]
-    assert isinstance(note, dict) and note["type"] == "Note", note
+    assert isinstance(note, dict), note
+    assert note["type"] == "Note", note
     assert note.get("content")
     case = cast(VulnerabilityCase, dl.read(case_id))
     assert note["id"] in [_as_id(n) for n in case.notes]

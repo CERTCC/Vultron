@@ -13,6 +13,8 @@
 
 """``value_if_set`` reads only absence as ``None`` (BTND-09-004)."""
 
+from collections.abc import Iterator
+
 import py_trees
 import pytest
 
@@ -22,7 +24,7 @@ _KEY = "blackboard_read_test_key"
 
 
 @pytest.fixture
-def client():
+def client() -> Iterator[py_trees.blackboard.Client]:
     py_trees.blackboard.Blackboard.unset(_KEY)
     reader = py_trees.blackboard.Client(name="blackboard-read-test")
     reader.register_key(_KEY, access=py_trees.common.Access.READ)
@@ -31,18 +33,26 @@ def client():
     py_trees.blackboard.Blackboard.unset(_KEY)
 
 
-def test_an_unset_key_reads_as_none(client):
+def test_an_unset_key_reads_as_none(
+    client: py_trees.blackboard.Client,
+) -> None:
+
     assert value_if_set(client, _KEY) is None
 
 
-def test_a_set_key_reads_its_value(client):
+def test_a_set_key_reads_its_value(
+    client: py_trees.blackboard.Client,
+) -> None:
+
     py_trees.blackboard.Blackboard.set(_KEY, "here")
 
     assert value_if_set(client, _KEY) == "here"
 
 
 @pytest.mark.spec("BTND-09-004")
-def test_a_key_the_client_never_registered_raises(client):
+def test_a_key_the_client_never_registered_raises(
+    client: py_trees.blackboard.Client,
+) -> None:
     """Not registering a key is a wiring bug, never an absent value."""
     with pytest.raises(AttributeError):
         value_if_set(client, "a_key_never_registered")

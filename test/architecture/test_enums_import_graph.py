@@ -53,12 +53,12 @@ def _assert_no_forbidden_imports(
                         f"imports from {module}"
                     )
                 if isinstance(node, ast.Import):
-                    for alias in node.names:
-                        if alias.name.startswith(forbidden_prefix):
-                            violations.append(
-                                f"{py_file.relative_to(source_dir.parent)}: "
-                                f"imports {alias.name}"
-                            )
+                    violations.extend(
+                        f"{py_file.relative_to(source_dir.parent)}: "
+                        f"imports {alias.name}"
+                        for alias in node.names
+                        if alias.name.startswith(forbidden_prefix)
+                    )
     assert not violations, (
         f"{layer} MUST NOT import from {forbidden_prefix}:\n"
         + "\n".join(violations)

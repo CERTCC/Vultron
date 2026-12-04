@@ -87,7 +87,7 @@ def decode_inbox_body(raw: bytes) -> dict[str, Any]:
     return body
 
 
-def _json_kind(value: Any) -> str:
+def _json_kind(value: object) -> str:
     if isinstance(value, list):
         return "array"
     if isinstance(value, str):
@@ -192,8 +192,14 @@ class ProfileKeyProofVerifier:
         # several times is fetched once (SIG-02-003 allows a fetch's copy).
         keys: _KeyMemo = {}
         verified = [await self._verify_as(document, author, keys)]
-        for embedded in to_check:
-            verified.append(await self._verify_embedded(embedded, keys))
+        # A list, not a generator: an await inside a generator expression
+        # makes it an async generator, which extend() cannot consume.
+        verified.extend(
+            [
+                await self._verify_embedded(embedded, keys)
+                for embedded in to_check
+            ]
+        )
         return tuple(verified)
 
     async def _verify_embedded(

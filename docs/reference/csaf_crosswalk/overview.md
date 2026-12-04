@@ -1,6 +1,6 @@
 ---
 description: >
-  How the Common Security Advisory Framework (CSAF) 2.1 draft relates to a
+  How the Common Security Advisory Framework (CSAF) 2.1 relates to a
   Vultron case, and a summary of where the two models are the same, close,
   or different.
 stakeholder_type: [cvd-practitioner, platform-developer]
@@ -13,7 +13,7 @@ subject: neutral
 
 {% include-markdown "../../includes/not_normative.md" %}
 
-This page explains how the Common Security Advisory Framework (CSAF) 2.1 draft and the Vultron Protocol relate to each other.
+This page explains how the Common Security Advisory Framework (CSAF) 2.1 and the Vultron Protocol relate to each other.
 It is for readers who know one of the two models and want to know how the other one fits with it.
 These readers include members of the CSAF Technical Committee (TC) of the Organization for the Advancement of Structured Information Standards (OASIS).
 It describes three relations between a CSAF document and a Vultron [case](../glossary.md#core-cvd-concepts), and it gives a summary of each area where the two models meet.
@@ -32,7 +32,7 @@ CSAF 2.1 replaces that list with one `document.involvement` object: a list of en
 
 The TC started this change from Vultron.
 The issue that opened the work, [oasis-tcs/csaf#1486](https://github.com/oasis-tcs/csaf/issues/1486){:target="_blank"}, says: "As a starting point, we can use Vultron".
-The [TC meeting of 29 July 2026](https://github.com/oasis-tcs/csaf/blob/29b1e27aa126b820cbd6eee1830ca27ef02793d1/meeting_minutes/2026/2026-07-29.md){:target="_blank"} recorded the approach: study the Vultron project and its states, then design the involvement model from the start.
+The [TC meeting of 29 July 2026](https://github.com/oasis-tcs/csaf/blob/c74c79aeae3bb847a1ef394ba456bd597dd49a0d/meeting_minutes/2026/2026-07-29.md){:target="_blank"} recorded the approach: study the Vultron project and its states, then design the involvement model from the start.
 Because the TC used Vultron as an input, many concepts on the two sides are close, and a crosswalk can show where they agree and where they do not.
 
 ---
@@ -76,7 +76,7 @@ The reasons come from the CSAF design.
 
 | CSAF property | Consequence for a case of record |
 |---|---|
-| The action `status` has no state machine. The design proposal calls it "descriptive and observational", and the draft gives only an informative common order for a `notification`. | CSAF cannot hold the rules that decide which change is permitted. |
+| The action `status` has no state machine. The design proposal calls it "descriptive and observational", and CS01 gives only an informative common order for a `notification`. | CSAF cannot hold the rules that decide which change is permitted. |
 | The involvement timeline holds selected events. | A case of record holds all events. |
 | One issuing party publishes each document. | A case has many participants, and each one writes to it through the [CASE_MANAGER](../glossary.md#cvd-roles-and-participants). |
 | Entity identifiers, action identifiers, and the `dl_vuln_id` of a vulnerability are local to one document. | A case needs identifiers that stay the same in all messages. |
@@ -91,7 +91,7 @@ Vultron becomes necessary when more parties, an embargo, or a disagreement make 
 A participant can send a CSAF document as an attachment of a Vultron report.
 The document is a `Document` in the `attachment` of the `VulnerabilityReport` in `Offer(VulnerabilityReport)`, with the media type `application/json`.
 The report keeps its own text in `content`, and it can carry other files beside the CSAF document.
-The CSAF 2.1 [Vulnerability Report profile](https://github.com/oasis-tcs/csaf/blob/29b1e27aa126b820cbd6eee1830ca27ef02793d1/csaf_2.1/prose/edit/src/profiles.md){:target="_blank"} is made for this use.
+The CSAF 2.1 [Vulnerability Report profile](https://github.com/oasis-tcs/csaf/blob/c74c79aeae3bb847a1ef394ba456bd597dd49a0d/csaf_2.1/prose/edit/src/profiles.md){:target="_blank"} is made for this use.
 That profile "SHALL be used to exchange a vulnerability report during the Coordinated Vulnerability Disclosure (CVD) process", and its Traffic Light Protocol (TLP) label SHOULD be `TLP:AMBER`.
 
 Some fields of such a document describe the process, for example `disclosure_date` and the Stakeholder-Specific Vulnerability Categorization (SSVC) exploitation value.

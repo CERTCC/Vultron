@@ -17,10 +17,11 @@ from __future__ import annotations
 
 import functools
 from collections.abc import Iterator
-from typing import cast
+from typing import Any, cast
 
 import anyio
 import pytest
+from fastapi.testclient import TestClient
 
 from test.demo.conftest import node_config
 from test.support.act_clock import ACT_AT
@@ -47,7 +48,9 @@ from vultron.core.models.case_ledger import (
 from vultron.core.models.case_ledger_entry import CaseLedgerEntry
 from vultron.core.models.events.sync import RejectLogEntryReceivedEvent
 from vultron.core.models.ledger_position import LedgerPosition
+from vultron.core.models.protocols import PersistableModel
 from vultron.core.models.replication_state import VultronReplicationState
+from vultron.core.ports.datalayer import DataLayer
 from vultron.core.use_cases.received.sync import (
     RejectLedgerEntryReceivedUseCase,
 )
@@ -56,6 +59,7 @@ from vultron.core.use_cases.triggers.sync import (
 )
 from vultron.demo.in_process import (
     InProcessRouter,
+    IsolatedActorApp,
     create_isolated_actor_app,
 )
 from vultron.enums.roles import CVDRole
@@ -83,7 +87,9 @@ def _actor_slug(actor_id: str) -> str:
     return actor_id.rstrip("/").rsplit("/", 1)[-1]
 
 
-def _create_actor(client, base_api: str, slug: str, actor_type: str) -> str:
+def _create_actor(
+    client: TestClient, base_api: str, slug: str, actor_type: str
+) -> str:
     actor_id = f"{base_api}/actors/{slug}"
     response = client.post(
         "/api/v2/actors/",
@@ -97,7 +103,7 @@ def _create_actor(client, base_api: str, slug: str, actor_type: str) -> str:
 
 
 def _register_peer(
-    client,
+    client: TestClient,
     host_slug: str,
     peer_id: str,
     name: str,
@@ -169,21 +175,23 @@ def two_app_setup() -> Iterator[tuple]:
     )
 
     previous_emitter = get_default_emitter()
-    configure_default_emitter(router)  # type: ignore[arg-type]
+    configure_default_emitter(router)
 
     with app_config_scope(case_actor_config):
         with case_actor_iso.client as case_actor_tc:
             with peer_iso.client as peer_tc:
                 yield case_actor_iso, peer_iso, case_actor_tc, peer_tc
 
-    configure_default_emitter(previous_emitter)  # type: ignore[arg-type]
+    configure_default_emitter(previous_emitter)
     case_actor_iso.close()
     peer_iso.close()
 
 
 @pytest.mark.spec("SYNC-07-002")
 @pytest.mark.spec("SYNC-02-003")
-def test_sync_single_peer_happy_path_replication(two_app_setup) -> None:
+def test_sync_single_peer_happy_path_replication(
+    two_app_setup: tuple[Any, ...],
+) -> None:
     """The CaseActor commit should replicate one as_CaseLedgerEntry to a peer replica."""
     case_actor_iso, peer_iso, case_actor_tc, peer_tc = two_app_setup
 
@@ -278,7 +286,9 @@ def test_sync_single_peer_happy_path_replication(two_app_setup) -> None:
 @pytest.mark.spec("SYNC-03-002")
 @pytest.mark.spec("SYNC-04-001")
 @pytest.mark.spec("SYNC-04-002")
-def test_sync_predecessor_mismatch_reject_and_replay(two_app_setup) -> None:
+def test_sync_predecessor_mismatch_reject_and_replay(
+    two_app_setup: tuple[Any, ...],
+) -> None:
     """Reject mismatch entry, then replay from last accepted hash."""
     case_actor_iso, peer_iso, case_actor_tc, peer_tc = two_app_setup
 
@@ -450,7 +460,7 @@ def test_sync_predecessor_mismatch_reject_and_replay(two_app_setup) -> None:
 @pytest.mark.spec("SYNC-03-003")
 @pytest.mark.spec("SYNC-07-003")
 def test_sync_duplicate_delivery_idempotency(
-    two_app_setup, monkeypatch
+    two_app_setup: tuple[Any, ...], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Duplicate delivery of Add(CaseLedgerEntry) must produce one replica.
 
@@ -511,7 +521,7 @@ def test_sync_duplicate_delivery_idempotency(
     saved_case_ledger_entry_ids: list[str] = []
     original_save = peer_dl.save
 
-    def save_spy(obj, *args, **kwargs):
+    def save_spy(obj: PersistableModel, *args: Any, **kwargs: Any) -> None:
         if getattr(obj, "type_", None) == "CaseLedgerEntry":
             saved_case_ledger_entry_ids.append(getattr(obj, "id_", ""))
         return original_save(obj, *args, **kwargs)
@@ -562,7 +572,7 @@ def test_sync_duplicate_delivery_idempotency(
 @pytest.mark.spec("SYNC-17-003")
 @pytest.mark.spec("SYNC-00-008")
 def test_lost_last_entry_is_recovered_by_a_position_statement(
-    two_app_setup,
+    two_app_setup: tuple[Any, ...],
 ) -> None:
     """A dropped last Add is recovered by the participant's own Read.
 
@@ -682,7 +692,7 @@ def test_lost_last_entry_is_recovered_by_a_position_statement(
     assert peer_tail.entry_hash == entry2.entry_hash
 
 
-def _drain_outbox(iso, actor_id: str, dl) -> None:
+def _drain_outbox(iso: IsolatedActorApp, actor_id: str, dl: DataLayer) -> None:
     """Deliver everything *actor_id* has queued, through the shared router."""
     anyio.run(
         functools.partial(
@@ -699,7 +709,7 @@ def _drain_outbox(iso, actor_id: str, dl) -> None:
 @pytest.mark.spec("SYNC-16-007", "SYNC-16-023")
 @pytest.mark.parametrize("divergence", ["register_entry", "consent_row"])
 def test_a_diverged_replica_converges_after_the_case_managers_reseed(
-    two_app_setup, divergence: str
+    two_app_setup: tuple[Any, ...], divergence: str
 ) -> None:
     """A replica whose embargo state diverged is repaired by a re-seed.
 
@@ -879,7 +889,8 @@ def test_a_diverged_replica_converges_after_the_case_managers_reseed(
             ).id_
         ),
     )
-    assert state is not None and state.last_reseeded_at is not None
+    assert state is not None
+    assert state.last_reseeded_at is not None
     assert held_depth(peer_dl, case.id_) == 0
     manager_case = cast(VulnerabilityCase, case_actor_dl.read(case.id_))
     peer_case = cast(VulnerabilityCase, peer_dl.read(case.id_))

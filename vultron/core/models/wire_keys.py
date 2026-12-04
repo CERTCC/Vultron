@@ -44,7 +44,6 @@ CLP-07-011; ARCH-25-002, ARCH-25-005 (ADR-0099).
 """
 
 from collections.abc import Iterable, Mapping
-from typing import Any
 
 from pydantic import AliasChoices, BaseModel
 from pydantic.alias_generators import to_camel
@@ -126,9 +125,9 @@ def input_keys(model: type[BaseModel], field_name: str) -> tuple[str, ...]:
     return tuple(keys)
 
 
-def first_input(
-    data: Mapping[str, Any], model: type[BaseModel], field_name: str
-) -> Any:
+def first_input[V](
+    data: Mapping[str, V], model: type[BaseModel], field_name: str
+) -> V | None:
     """Return the first non-``None`` value *data* holds for *field_name*.
 
     *data* is raw ``mode="before"`` input, so the field may arrive under any

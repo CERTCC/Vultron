@@ -362,13 +362,16 @@ def test_every_vultron_error_declares_its_side() -> None:
         for name, refusal in actual.items()
         if name in _SIDES and refusal != (_SIDES[name][0] == "refusal")
     )
-    assert not (unrecorded or gone or wrong), (
+    message = (
         "Every VultronError subclass declares whether it is the sender's"
         " fault (BTND-09-004): inherit VultronRefusalError for a refusal, and"
         " record the class in _SIDES with its side and why.\n"
         f"  unrecorded: {unrecorded}\n  no longer defined: {gone}\n"
         f"  side disagrees: {wrong}"
     )
+    assert not unrecorded, message
+    assert not gone, message
+    assert not wrong, message
 
 
 def test_every_side_has_a_reason() -> None:

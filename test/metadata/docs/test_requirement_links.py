@@ -170,17 +170,21 @@ def _relink(linker: RequirementLinker, text: str, path: str = _PAGE) -> str:
 
 
 @pytest.mark.spec("DF-12-010")
-def test_retired_page_link_moves_to_the_catalog_row(linker) -> None:
+def test_retired_page_link_moves_to_the_catalog_row(
+    linker: RequirementLinker,
+) -> None:
     text = f"[{T}-01-003](../reference/specs/protocol.md#tst-01-003)"
     assert _relink(linker, text) == f"[{T}-01-003]({_ONE}#tst-01-003)"
 
 
-def test_foundation_link_moves_to_the_inherited_page(linker) -> None:
+def test_foundation_link_moves_to_the_inherited_page(
+    linker: RequirementLinker,
+) -> None:
     text = f"[{T}-02-002](../reference/specs/foundation.md#tst-02-002)"
     assert _relink(linker, text) == f"[{T}-02-002]({_FOUNDATION}#tst-02-002)"
 
 
-def test_group_link_keeps_the_tier_it_named(linker) -> None:
+def test_group_link_keeps_the_tier_it_named(linker: RequirementLinker) -> None:
     protocol = "[TST-02](../reference/specs/protocol.md#tst-02)"
     foundation = "[TST-02](../reference/specs/foundation.md#tst-02)"
     assert _relink(linker, protocol) == f"[TST-02]({_ONE}#protocol-tst-02)"
@@ -189,24 +193,28 @@ def test_group_link_keeps_the_tier_it_named(linker) -> None:
     )
 
 
-def test_relabeled_requirement_leaves_the_catalog(linker) -> None:
+def test_relabeled_requirement_leaves_the_catalog(
+    linker: RequirementLinker,
+) -> None:
     text = f"[{T}-01-001]({_ONE}#tst-01-001)"
     assert _relink(linker, text) == f"[{T}-01-001]({_PROJECT}#tst-01-001)"
 
 
 def test_group_without_items_of_the_named_tier_goes_to_the_majority(
-    linker,
+    linker: RequirementLinker,
 ) -> None:
     text = "[TST-03](../reference/specs/protocol.md#tst-03)"
     assert _relink(linker, text) == f"[TST-03]({_PROJECT}#tst-03)"
 
 
-def test_file_link_named_on_a_catalog_page_stays_there(linker) -> None:
+def test_file_link_named_on_a_catalog_page_stays_there(
+    linker: RequirementLinker,
+) -> None:
     text = "[TST](../reference/specs/protocol.md#tst)"
     assert _relink(linker, text) == f"[TST]({_ONE}#protocol-tst)"
 
 
-def test_link_already_right_is_unchanged(linker) -> None:
+def test_link_already_right_is_unchanged(linker: RequirementLinker) -> None:
     text = (
         f"[{T}-01-003]({_ONE}#tst-01-003) [TST-01]({_PROJECT}#tst-01) "
         f"[TST-01]({_ONE}#protocol-tst-01)"
@@ -214,21 +222,23 @@ def test_link_already_right_is_unchanged(linker) -> None:
     assert _relink(linker, text) == text
 
 
-def test_requirement_cited_by_its_group_is_repointed(linker) -> None:
+def test_requirement_cited_by_its_group_is_repointed(
+    linker: RequirementLinker,
+) -> None:
     text = f"[{T}-01-003](../reference/specs/protocol.md#tst-01)"
     out, stats = linker.relink(text, _PAGE)
     assert out == f"[{T}-01-003]({_ONE}#tst-01-003)"
     assert stats.repointed == 1
 
 
-def test_id_list_is_split_one_link_per_page(linker) -> None:
+def test_id_list_is_split_one_link_per_page(linker: RequirementLinker) -> None:
     text = f"[{T}-01-001, {T}-01-003](../reference/specs/protocol.md#tst-01)"
     assert _relink(linker, text) == (
         f"[{T}-01-001]({_PROJECT}#tst-01-001), [{T}-01-003]({_ONE}#tst-01-003)"
     )
 
 
-def test_suffixed_id_is_a_requirement_id(linker) -> None:
+def test_suffixed_id_is_a_requirement_id(linker: RequirementLinker) -> None:
     text = f"[{T}-04-001, {T}-04-001b](../reference/specs/protocol.md#tst-04)"
     assert _relink(linker, text) == (
         f"[{T}-04-001]({_ONE}#tst-04-001), "
@@ -236,12 +246,14 @@ def test_suffixed_id_is_a_requirement_id(linker) -> None:
     )
 
 
-def test_list_naming_another_group_is_not_split(linker) -> None:
+def test_list_naming_another_group_is_not_split(
+    linker: RequirementLinker,
+) -> None:
     text = f"[{T}-01-003, {T}-02-001]({_ONE}#protocol-tst-01)"
     assert _relink(linker, text) == text
 
 
-def test_unknown_ids_are_reported_and_left(linker) -> None:
+def test_unknown_ids_are_reported_and_left(linker: RequirementLinker) -> None:
     text = f"[{T}-01-001, {T}-01-008, {T}-01-009](../reference/specs/protocol.md#tst-01)"
     out, stats = linker.relink(text, _PAGE)
     # the group anchor still moves; the list is not split
@@ -252,7 +264,9 @@ def test_unknown_ids_are_reported_and_left(linker) -> None:
     assert not stats.unknown_anchors
 
 
-def test_unknown_anchor_is_reported_and_left(linker) -> None:
+def test_unknown_anchor_is_reported_and_left(
+    linker: RequirementLinker,
+) -> None:
     text = "[Overview](../reference/specs/project.md#overview)"
     out, stats = linker.relink(text, _PAGE)
     assert out == text
@@ -260,7 +274,9 @@ def test_unknown_anchor_is_reported_and_left(linker) -> None:
     assert not stats.unknown_ids
 
 
-def test_links_resolve_against_the_file_holding_them(linker) -> None:
+def test_links_resolve_against_the_file_holding_them(
+    linker: RequirementLinker,
+) -> None:
     """A fragment's links stay relative to the fragment's own directory."""
     text = f"[{T}-01-003](../../specs/protocol.md#tst-01-003)"
     path = "reference/vultron-spec/_conformance/_x.md"
@@ -269,7 +285,9 @@ def test_links_resolve_against_the_file_holding_them(linker) -> None:
     )
 
 
-def test_other_pages_and_fenced_code_are_left_alone(linker) -> None:
+def test_other_pages_and_fenced_code_are_left_alone(
+    linker: RequirementLinker,
+) -> None:
     text = "\n".join(
         [
             f"[{T}-01-003](../topics/other.md#tst-01-003)",
@@ -327,13 +345,17 @@ def _sound_catalog() -> dict[str, str]:
     return files
 
 
-def test_sound_catalog_has_no_anchor_faults(tmp_path, registry) -> None:
+def test_sound_catalog_has_no_anchor_faults(
+    tmp_path: Path, registry: SpecRegistry
+) -> None:
     root = _tree(tmp_path, _sound_catalog())
     assert anchor_definition_faults(root, registry, _PAGES) == []
 
 
 @pytest.mark.spec("DF-12-002")
-def test_catalog_render_outside_its_fragment_fails(tmp_path, registry) -> None:
+def test_catalog_render_outside_its_fragment_fails(
+    tmp_path: Path, registry: SpecRegistry
+) -> None:
     files = _sound_catalog()
     files["topics/x.md"] = _EXEC.format(
         code='print(render_catalog_page("one"))'
@@ -345,7 +367,9 @@ def test_catalog_render_outside_its_fragment_fails(tmp_path, registry) -> None:
     ]
 
 
-def test_catalog_render_of_an_unknown_key_fails(tmp_path, registry) -> None:
+def test_catalog_render_of_an_unknown_key_fails(
+    tmp_path: Path, registry: SpecRegistry
+) -> None:
     files = _sound_catalog()
     files["topics/x.md"] = _EXEC.format(
         code='print(render_catalog_page("nope"))'
@@ -367,7 +391,7 @@ def test_catalog_render_of_an_unknown_key_fails(tmp_path, registry) -> None:
     ids=["multi-line", "keyword", "attribute"],
 )
 def test_catalog_render_is_read_by_parsing_the_block(
-    tmp_path, registry, code, line
+    tmp_path: Path, registry: SpecRegistry, code: str, line: int
 ) -> None:
     files = _sound_catalog()
     files["topics/x.md"] = _EXEC.format(code=code)
@@ -379,7 +403,7 @@ def test_catalog_render_is_read_by_parsing_the_block(
 
 
 def test_catalog_render_in_a_plain_fence_is_an_example(
-    tmp_path, registry
+    tmp_path: Path, registry: SpecRegistry
 ) -> None:
     files = _sound_catalog()
     files["topics/x.md"] = (
@@ -389,7 +413,9 @@ def test_catalog_render_in_a_plain_fence_is_an_example(
     assert anchor_definition_faults(root, registry, _PAGES) == []
 
 
-def test_render_without_a_literal_argument_fails(tmp_path, registry) -> None:
+def test_render_without_a_literal_argument_fails(
+    tmp_path: Path, registry: SpecRegistry
+) -> None:
     files = _sound_catalog()
     files["topics/x.md"] = _EXEC.format(code="print(render_catalog_page(k))")
     faults = anchor_definition_faults(_tree(tmp_path, files), registry, _PAGES)
@@ -399,7 +425,9 @@ def test_render_without_a_literal_argument_fails(tmp_path, registry) -> None:
     ]
 
 
-def test_exec_block_that_does_not_parse_fails(tmp_path, registry) -> None:
+def test_exec_block_that_does_not_parse_fails(
+    tmp_path: Path, registry: SpecRegistry
+) -> None:
     files = _sound_catalog()
     files["topics/x.md"] = _EXEC.format(code="print(")
     faults = anchor_definition_faults(_tree(tmp_path, files), registry, _PAGES)
@@ -410,7 +438,7 @@ def test_exec_block_that_does_not_parse_fails(tmp_path, registry) -> None:
 
 
 def test_per_kind_render_of_another_kind_is_allowed(
-    tmp_path, registry
+    tmp_path: Path, registry: SpecRegistry
 ) -> None:
     files = _sound_catalog()
     files["reference/specs/project.md"] = _EXEC.format(
@@ -421,7 +449,9 @@ def test_per_kind_render_of_another_kind_is_allowed(
 
 
 @pytest.mark.spec("SR-09-004")
-def test_per_kind_render_of_a_catalog_tier_fails(tmp_path, registry) -> None:
+def test_per_kind_render_of_a_catalog_tier_fails(
+    tmp_path: Path, registry: SpecRegistry
+) -> None:
     files = _sound_catalog()
     files["reference/specs/protocol.md"] = _EXEC.format(
         code='print(render_for_kind("protocol", registry))'
@@ -443,7 +473,7 @@ def test_per_kind_render_of_a_catalog_tier_fails(tmp_path, registry) -> None:
     ],
 )
 def test_hand_written_catalog_anchor_fails(
-    tmp_path, registry, definition
+    tmp_path: Path, registry: SpecRegistry, definition: str
 ) -> None:
     files = _sound_catalog()
     files["topics/x.md"] = f"{definition}\n"
@@ -453,7 +483,7 @@ def test_hand_written_catalog_anchor_fails(
 
 
 def test_hand_written_anchor_of_another_kind_is_allowed(
-    tmp_path, registry
+    tmp_path: Path, registry: SpecRegistry
 ) -> None:
     files = _sound_catalog()
     files["topics/x.md"] = '<a id="tst-01-001"></a>\n'
@@ -461,7 +491,9 @@ def test_hand_written_anchor_of_another_kind_is_allowed(
     assert anchor_definition_faults(root, registry, _PAGES) == []
 
 
-def test_catalog_fragment_on_another_page_fails(tmp_path, registry) -> None:
+def test_catalog_fragment_on_another_page_fails(
+    tmp_path: Path, registry: SpecRegistry
+) -> None:
     files = _sound_catalog()
     files["topics/x.md"] = (
         '{% include-markdown "../reference/vultron-spec/_catalog/_one.md" %}\n'
@@ -472,7 +504,9 @@ def test_catalog_fragment_on_another_page_fails(tmp_path, registry) -> None:
     assert "topics/x.md" in faults[0]
 
 
-def test_missing_catalog_fragment_fails(tmp_path, registry) -> None:
+def test_missing_catalog_fragment_fails(
+    tmp_path: Path, registry: SpecRegistry
+) -> None:
     files = _sound_catalog()
     del files[_PAGES[0].fragment]
     faults = anchor_definition_faults(_tree(tmp_path, files), registry, _PAGES)

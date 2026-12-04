@@ -35,7 +35,7 @@ class as_IntransitiveActivity(Activity):
     See definition in ActivityStreams Vocabulary <https://www.w3.org/TR/activitystreams-vocabulary/#intransitiveactivity>
     """
 
-    def description(self):
+    def description(self) -> str:
         return f"{self.actor} {self.type_} to {self.target} with {self.result}"
 
 
@@ -115,7 +115,7 @@ class as_Question(as_IntransitiveActivity):
         return self
 
 
-def main():
+def main() -> None:
     print_activity_examples()
 
 

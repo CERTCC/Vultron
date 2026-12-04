@@ -730,16 +730,16 @@ def _state_actions(
         current = history[-1][0] if history else None
         left = _has_left(participant, current)
         left_date = _act_date(_closed_at(history), None) or position_date
-        for embargo in _unanswered_invitations(participant, answerable):
-            actions.append(
-                _StateAction(
-                    actor=actor,
-                    category="confirmation",
-                    status="discontinued" if left else "outstanding",
-                    date=left_date if left else position_date,
-                    embargo=embargo,
-                )
+        actions.extend(
+            _StateAction(
+                actor=actor,
+                category="confirmation",
+                status="discontinued" if left else "outstanding",
+                date=left_date if left else position_date,
+                embargo=embargo,
             )
+            for embargo in _unanswered_invitations(participant, answerable)
+        )
         deferral = _deferral(history)
         if deferral is not None:
             category, began = deferral

@@ -41,7 +41,7 @@ from test.support.case_projection import (
     projected_ledger,
 )
 from test.support.objects import make
-from vultron.core.models.case_preview import CasePreview
+from vultron.core.models.case_preview import CasePreview, LedgerPositionPreview
 from vultron.core.models.case_projection import (
     Acknowledgment,
     ProjectingActor,
@@ -58,7 +58,7 @@ from vultron.core.models.case_projection_profile import (
 from vultron.core.models.case_reference import CaseReference, CaseReferenceLink
 from vultron.core.models.events.base import MessageSemantics
 from vultron.core.models.ledger_position import LedgerPosition
-from vultron.core.models.redacted import Redacted
+from vultron.core.models.redacted import Redactable, Redacted
 from vultron.core.models.vulnerability_item import (
     VulnerabilityItem,
     VulnerabilityItemId,
@@ -81,7 +81,9 @@ _STATUS = {
 }
 
 
-def _position(log_index: object, entry_hash: str) -> Any:
+def _position(
+    log_index: object, entry_hash: str
+) -> Redactable[LedgerPositionPreview] | None:
     """A preview's ledger position, as a received preview shows it."""
     return CasePreview.model_validate(
         {"ledgerPosition": {"logIndex": log_index, "entryHash": entry_hash}}

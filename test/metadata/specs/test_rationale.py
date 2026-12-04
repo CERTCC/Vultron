@@ -6,6 +6,7 @@ rationale fails to load (MS-10-012) is in ``test_schema.py``.
 """
 
 from pathlib import Path
+from typing import Any
 
 import pytest
 import yaml
@@ -22,7 +23,9 @@ from vultron.metadata.specs.rationale import (
 from vultron.metadata.specs.schema import cited_spec_ids
 
 
-def _spec(spec_id: str, rationale: str = "It prevents a gap.", **extra):
+def _spec(
+    spec_id: str, rationale: str = "It prevents a gap.", **extra: Any
+) -> dict[str, Any]:
     return {
         "id": spec_id,
         "priority": "SHOULD",
@@ -92,7 +95,7 @@ def repo(tmp_path: Path) -> Path:
     return tmp_path
 
 
-def test_load_with_files_names_each_requirement_file(repo):
+def test_load_with_files_names_each_requirement_file(repo: Path) -> None:
     registry, owner = load_with_files(repo / "specs")
     assert owner["AAA-01-004"] == "specs/aaa.yaml"
     assert owner["BBB-01-002"] == "specs/bbb.yaml"
@@ -119,7 +122,7 @@ def test_load_with_files_names_each_requirement_file(repo):
         ("Agents used to skip the check.", "prior state"),
     ],
 )
-def test_history_labels_flag_narration(text, label):
+def test_history_labels_flag_narration(text: str, label: str) -> None:
     assert label in history_labels(text)
 
 
@@ -141,12 +144,14 @@ def test_history_labels_flag_narration(text, label):
         "The marker is\n    used to find the owner.",
     ],
 )
-def test_history_labels_pass_a_reason(text):
+def test_history_labels_pass_a_reason(text: str) -> None:
     assert history_labels(text) == ()
 
 
 @pytest.mark.spec("MS-10-015")
-def test_history_hits_name_each_flagged_requirement_and_file(repo):
+def test_history_hits_name_each_flagged_requirement_and_file(
+    repo: Path,
+) -> None:
     hits = history_narration_hits(*load_with_files(repo / "specs"))
     assert [(h.spec_id, h.spec_file, h.labels) for h in hits] == [
         ("AAA-01-003", "specs/aaa.yaml", ("issue reference",)),
@@ -158,14 +163,14 @@ def test_history_hits_name_each_flagged_requirement_and_file(repo):
 
 
 @pytest.mark.spec("MS-10-015")
-def test_live_adr_bodies_skip_retired_and_archived_records(repo):
+def test_live_adr_bodies_skip_retired_and_archived_records(repo: Path) -> None:
     bodies = live_adr_bodies(repo)
     assert set(bodies) == {"ADR-0001"}
     assert "AAA-01-001" in bodies["ADR-0001"]
 
 
 @pytest.mark.spec("MS-10-015")
-def test_adr_link_candidates_omit_cited_and_unknown_ids(repo):
+def test_adr_link_candidates_omit_cited_and_unknown_ids(repo: Path) -> None:
     """A cited record and an ID naming no requirement are not candidates."""
     candidates = adr_link_candidates(
         *load_with_files(repo / "specs"), live_adr_bodies(repo)
@@ -232,7 +237,9 @@ def _named_ids(spec_dir: Path, body: str) -> list[str]:
         "Covers CCC-01-001 through\n  CCC-01-004.",
     ],
 )
-def test_adr_link_candidates_expand_id_ranges(ranged_specs, body):
+def test_adr_link_candidates_expand_id_ranges(
+    ranged_specs: Path, body: str
+) -> None:
     """A range names every real ID between its ends; the gap yields nothing."""
     assert _named_ids(ranged_specs, body) == [
         "CCC-01-001",
@@ -245,7 +252,9 @@ def test_adr_link_candidates_expand_id_ranges(ranged_specs, body):
 @pytest.mark.parametrize(
     "body", ["CCC-01-004 through CCC-02-001.", "CCC-01-004–02-001."]
 )
-def test_adr_link_candidates_expand_cross_group_ranges(ranged_specs, body):
+def test_adr_link_candidates_expand_cross_group_ranges(
+    ranged_specs: Path, body: str
+) -> None:
     assert _named_ids(ranged_specs, body) == [
         "CCC-01-004",
         "CCC-01-005",
@@ -254,7 +263,7 @@ def test_adr_link_candidates_expand_cross_group_ranges(ranged_specs, body):
 
 
 @pytest.mark.spec("MS-10-015")
-def test_adr_link_candidates_expand_slash_lists(ranged_specs):
+def test_adr_link_candidates_expand_slash_lists(ranged_specs: Path) -> None:
     assert _named_ids(ranged_specs, "See DDD-01-001/003 and CCC-02-002.") == [
         "CCC-02-002",
         "DDD-01-001",
@@ -267,8 +276,8 @@ def test_adr_link_candidates_expand_slash_lists(ranged_specs):
     "body", ["CCC-01-001 through DDD-01-003.", "CCC-01-001–DDD-01-003."]
 )
 def test_adr_link_candidates_keep_only_ends_of_a_mixed_prefix_range(
-    ranged_specs, body
-):
+    ranged_specs: Path, body: str
+) -> None:
     assert _named_ids(ranged_specs, body) == [
         "CCC-01-001",
         "DDD-01-003",
@@ -280,21 +289,23 @@ def test_adr_link_candidates_keep_only_ends_of_a_mixed_prefix_range(
     "body", ["CCC-01-001 to 005 more.", "CCC-01-001 through 01-005."]
 )
 def test_adr_link_candidates_do_not_read_a_word_and_number_as_a_range(
-    ranged_specs, body
-):
+    ranged_specs: Path, body: str
+) -> None:
     """After a range word only a full ID ends a range; a bare number is prose."""
     assert _named_ids(ranged_specs, body) == ["CCC-01-001"]
 
 
 @pytest.mark.spec("MS-10-015")
-def test_adr_link_candidates_ignore_a_backward_range(ranged_specs):
+def test_adr_link_candidates_ignore_a_backward_range(
+    ranged_specs: Path,
+) -> None:
     assert _named_ids(ranged_specs, "CCC-01-005–002.") == ["CCC-01-005"]
 
 
 @pytest.mark.spec("MS-10-015")
 def test_adr_link_candidates_do_not_read_a_plain_hyphen_as_a_range(
-    ranged_specs,
-):
+    ranged_specs: Path,
+) -> None:
     assert _named_ids(ranged_specs, "CCC-01-001-004.") == ["CCC-01-001"]
 
 
@@ -311,20 +322,26 @@ def test_adr_link_candidates_do_not_read_a_plain_hyphen_as_a_range(
         ("DDD-01-001/002b.", ["DDD-01-001", "DDD-01-002b"]),
     ],
 )
-def test_adr_link_candidates_name_sub_item_ids(ranged_specs, body, expected):
+def test_adr_link_candidates_name_sub_item_ids(
+    ranged_specs: Path, body: str, expected: list[str]
+) -> None:
     """A sub-item letter is part of the ID, literal or inside a range or list."""
     assert _named_ids(ranged_specs, body) == expected
 
 
 @pytest.mark.spec("MS-10-015")
-def test_cited_spec_ids_keep_an_unknown_literal_and_expand_only_known_ids():
+def test_cited_spec_ids_keep_an_unknown_literal_and_expand_only_known_ids() -> (
+    None
+):
     assert cited_spec_ids(
         "ZZZ-01-001, and CCC-01-001 to CCC-01-009.",
         ["CCC-01-001", "CCC-01-002", "CCC-02-001"],
     ) == {"ZZZ-01-001", "CCC-01-001", "CCC-01-002", "CCC-01-009"}
 
 
-def test_cited_spec_ids_keep_a_written_short_end_and_skip_spaced_prose():
+def test_cited_spec_ids_keep_a_written_short_end_and_skip_spaced_prose() -> (
+    None
+):
     known = ["CCC-01-001", "CCC-01-002", "CCC-01-050"]
 
     assert cited_spec_ids("CCC-01-001–009.", known) == {
@@ -358,11 +375,13 @@ def test_cited_spec_ids_keep_a_written_short_end_and_skip_spaced_prose():
         ),
     ],
 )
-def test_report_lines_filter_by_spec_file(repo, report, expected):
+def test_report_lines_filter_by_spec_file(
+    repo: Path, report: str, expected: list[str]
+) -> None:
     assert report_lines(report, repo, ["specs/bbb.yaml"]) == expected
 
 
-def test_report_lines_without_filter_keep_every_file(repo):
+def test_report_lines_without_filter_keep_every_file(repo: Path) -> None:
     assert report_lines("history", repo) == [
         "specs/aaa.yaml: AAA-01-003: rationale may narrate history "
         "(issue reference)",
@@ -371,17 +390,21 @@ def test_report_lines_without_filter_keep_every_file(repo):
     ]
 
 
-def test_report_lines_refuse_an_unknown_spec_file(repo):
+def test_report_lines_refuse_an_unknown_spec_file(repo: Path) -> None:
     with pytest.raises(ValueError, match="not a spec file"):
         report_lines("history", repo, ["specs/nope.yaml"])
 
 
-def test_report_lines_refuse_an_unknown_report(repo):
+def test_report_lines_refuse_an_unknown_report(repo: Path) -> None:
     with pytest.raises(ValueError, match="unknown report"):
         report_lines("everything", repo)
 
 
-def test_cli_prints_the_report_and_exits_zero(repo, monkeypatch, capsys):
+def test_cli_prints_the_report_and_exits_zero(
+    repo: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
     (repo / "pyproject.toml").write_text("")
     monkeypatch.chdir(repo)
     main(["history", "--file", "aaa.yaml"])
@@ -394,7 +417,12 @@ def test_cli_prints_the_report_and_exits_zero(repo, monkeypatch, capsys):
 
 
 @pytest.mark.parametrize("name", ["specs/bbb.yaml", "bbb.yaml"])
-def test_cli_file_narrows_to_one_spec_file(repo, monkeypatch, capsys, name):
+def test_cli_file_narrows_to_one_spec_file(
+    repo: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    name: str,
+) -> None:
     (repo / "pyproject.toml").write_text("")
     monkeypatch.chdir(repo)
     main(["history", "--file", name])
@@ -404,7 +432,11 @@ def test_cli_file_narrows_to_one_spec_file(repo, monkeypatch, capsys, name):
     assert not any("AAA-01-003" in line for line in lines)
 
 
-def test_cli_rejects_an_unknown_spec_file(repo, monkeypatch, capsys):
+def test_cli_rejects_an_unknown_spec_file(
+    repo: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
     (repo / "pyproject.toml").write_text("")
     monkeypatch.chdir(repo)
     with pytest.raises(SystemExit) as exc:

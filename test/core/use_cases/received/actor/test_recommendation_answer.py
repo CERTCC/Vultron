@@ -160,7 +160,7 @@ def _store(receiver_id: str = RECOMMENDER_ID) -> SqliteDataLayer:
     )
     seed_case_manager_participant(dl, case, CASE_ACTOR_ID)
     seed_case_participant(dl, case, receiver_id, [CVDRole.REPORTER])
-    dl.create(make(as_Actor, id_=receiver_id))  # type: ignore[arg-type]
+    dl.create(make(as_Actor, id_=receiver_id))
     dl.create(case)
     return dl
 
@@ -185,7 +185,9 @@ def _run(
 @pytest.mark.spec("VAM-04-016")
 @pytest.mark.spec("VAM-04-017")
 @pytest.mark.parametrize("verb", ["accept", "reject"])
-def test_answer_routes_to_its_own_semantics_with_in_reply_to(verb: Verb):
+def test_answer_routes_to_its_own_semantics_with_in_reply_to(
+    verb: Verb,
+) -> None:
     """The sent answer dispatches, and ``inReplyTo`` names the recommendation."""
     event = _event(verb)
     assert event.in_reply_to == RECOMMENDATION_ID
@@ -195,7 +197,9 @@ def test_answer_routes_to_its_own_semantics_with_in_reply_to(verb: Verb):
 @pytest.mark.spec("CLP-02-013")
 @pytest.mark.spec("HP-01-040")
 @pytest.mark.parametrize("verb", ["accept", "reject"])
-def test_recommender_archives_the_answer_and_commits_nothing(verb: Verb):
+def test_recommender_archives_the_answer_and_commits_nothing(
+    verb: Verb,
+) -> None:
     """A participant never commits; the CASE_MANAGER ledgered the answer.
 
     Also the admitted arm of the tree's path stage: the tree names no commit
@@ -215,7 +219,7 @@ def test_recommender_archives_the_answer_and_commits_nothing(verb: Verb):
 
 
 @pytest.mark.parametrize("verb", ["accept", "reject"])
-def test_redelivered_answer_is_skipped(verb: Verb):
+def test_redelivered_answer_is_skipped(verb: Verb) -> None:
     dl = _store()
     event = _event(verb)
     first = _run(dl, verb, event)
@@ -229,7 +233,9 @@ def test_redelivered_answer_is_skipped(verb: Verb):
 
 @pytest.mark.spec("PCR-03-001")
 @pytest.mark.parametrize("verb", ["accept", "reject"])
-def test_answer_from_anyone_but_the_case_manager_is_refused(verb: Verb):
+def test_answer_from_anyone_but_the_case_manager_is_refused(
+    verb: Verb,
+) -> None:
     """The Case Owner decides, but only the CASE_MANAGER answers (CM-16-019)."""
     dl = _store()
 
@@ -243,7 +249,7 @@ def test_answer_from_anyone_but_the_case_manager_is_refused(verb: Verb):
 
 @pytest.mark.spec("HP-01-005")
 @pytest.mark.parametrize("verb", ["accept", "reject"])
-def test_bystander_copy_is_refused(verb: Verb):
+def test_bystander_copy_is_refused(verb: Verb) -> None:
     """A copy addressed to the recommender, held by someone else."""
     dl = _store(receiver_id=BYSTANDER_ID)
 
@@ -256,7 +262,7 @@ def test_bystander_copy_is_refused(verb: Verb):
 
 @pytest.mark.spec("CLP-10-018")
 @pytest.mark.parametrize("verb", ["accept", "reject"])
-def test_answer_naming_no_case_is_archived_and_refused(verb: Verb):
+def test_answer_naming_no_case_is_archived_and_refused(verb: Verb) -> None:
     """With no case to check the sender against, the tree refuses it."""
     dl = _store()
     event = _event(verb).model_copy(update={"target": None})
@@ -272,7 +278,9 @@ def test_answer_naming_no_case_is_archived_and_refused(verb: Verb):
 @pytest.mark.spec("HP-01-038")
 @pytest.mark.spec("HP-01-039")
 @pytest.mark.parametrize("verb", ["accept", "reject"])
-def test_case_manager_refuses_an_answer_addressed_to_itself(verb: Verb):
+def test_case_manager_refuses_an_answer_addressed_to_itself(
+    verb: Verb,
+) -> None:
     """The type declares the replica path alone, so the manager is refused.
 
     The CASE_MANAGER ledgered the answer when it sent it and never receives
@@ -292,7 +300,7 @@ def test_case_manager_refuses_an_answer_addressed_to_itself(verb: Verb):
         attributed_to=CASE_OWNER_ID,
     )
     seed_case_manager_participant(dl, case, CASE_ACTOR_ID)
-    dl.create(make(as_Actor, id_=CASE_ACTOR_ID))  # type: ignore[arg-type]
+    dl.create(make(as_Actor, id_=CASE_ACTOR_ID))
     dl.create(case)
 
     result = _run(dl, verb, _event(verb, to=[CASE_ACTOR_ID]))
@@ -310,7 +318,9 @@ def test_case_manager_refuses_an_answer_addressed_to_itself(verb: Verb):
 @pytest.mark.spec("HP-01-038")
 @pytest.mark.spec("HP-01-039")
 @pytest.mark.parametrize("verb", ["accept", "reject"])
-def test_a_store_holding_no_replica_is_refused_for_holding_none(verb: Verb):
+def test_a_store_holding_no_replica_is_refused_for_holding_none(
+    verb: Verb,
+) -> None:
     """The third path, with the reason the composer gives it.
 
     The declaration names neither the manager nor the no-case path, so a
@@ -318,7 +328,7 @@ def test_a_store_holding_no_replica_is_refused_for_holding_none(verb: Verb):
     replica, not the role (HP-01-039).
     """
     dl = SqliteDataLayer("sqlite:///:memory:", actor_id=RECOMMENDER_ID)
-    dl.create(make(as_Actor, id_=RECOMMENDER_ID))  # type: ignore[arg-type]
+    dl.create(make(as_Actor, id_=RECOMMENDER_ID))
 
     result = _run(dl, verb)
 

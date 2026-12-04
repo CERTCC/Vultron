@@ -207,8 +207,10 @@ def targets(
             p.relative_to(root)
         except ValueError:
             raise ValueError(f"not inside the repository: {arg}") from None
-        for f in sorted(p.rglob("*.md")) if p.is_dir() else [p]:
-            out.append((f.relative_to(root).as_posix(), f))
+        out.extend(
+            (f.relative_to(root).as_posix(), f)
+            for f in (sorted(p.rglob("*.md")) if p.is_dir() else [p])
+        )
     return out
 
 

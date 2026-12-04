@@ -47,6 +47,7 @@ save_many()" in ``vultron/core/AGENTS.md``.
 """
 
 import ast
+from collections.abc import Iterator
 from pathlib import Path
 
 from test.architecture import _corpus
@@ -54,7 +55,7 @@ from test.architecture import _corpus
 _BEHAVIORS_ROOT = _corpus.REPO_ROOT / "vultron" / "core" / "behaviors"
 
 
-def _walk_own_scope(node: ast.AST):
+def _walk_own_scope(node: ast.AST) -> Iterator[ast.AST]:
     """Yield all descendants of *node* without crossing nested function scopes.
 
     Unlike ``ast.walk``, this generator stops descending when it encounters a
@@ -196,7 +197,7 @@ def _collect_violations() -> frozenset[str]:
 KNOWN_VIOLATIONS: frozenset[str] = frozenset()
 
 
-def test_attributed_to_mutations_use_save_many():
+def test_attributed_to_mutations_use_save_many() -> None:
     """BT update() methods assigning attributed_to MUST call save_many(), not save().
 
     Specs: CM-21-004, BTND-06-008.

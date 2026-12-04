@@ -97,6 +97,8 @@ def test_committed_artifact_has_the_shape_the_ui_declares() -> None:
     assert set(payload) == {"_README", "entries"}
     for row in payload["entries"]:
         assert set(row) == {"semanticType", "wire", "phrase"}
-        assert isinstance(row["semanticType"], str) and row["semanticType"]
-        assert isinstance(row["phrase"], str) and row["phrase"]
+        assert isinstance(row["semanticType"], str)
+        assert row["semanticType"]
+        assert isinstance(row["phrase"], str)
+        assert row["phrase"]
         assert row["wire"] is None or isinstance(row["wire"], str)

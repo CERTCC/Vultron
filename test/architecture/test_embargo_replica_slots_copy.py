@@ -41,7 +41,6 @@ import functools
 import importlib
 import inspect
 import pkgutil
-from typing import Any
 
 import pytest
 
@@ -85,6 +84,7 @@ from vultron.core.behaviors.sync.nodes.stub_reply_effect import (
     ApplyInviteAcceptFromLedgerNode,
     ApplyInviteRejectFromLedgerNode,
 )
+from vultron.core.models.case_participant import CaseParticipant
 
 #: Names a copying slot must never reach for (CM-23-016, CM-18-025).
 #: ``TransitionMode`` catches a slot that passes a lifecycle mode on; a
@@ -209,7 +209,7 @@ def test_the_walk_follows_a_model_method() -> None:
     """A PEC transition behind a model method is caught where it runs."""
 
     class _SignsOnReplica:
-        def update(self, record: Any) -> None:
+        def update(self, record: CaseParticipant) -> None:
             record.sign_embargo("https://example.org/embargoes/1")
 
     offenders = {

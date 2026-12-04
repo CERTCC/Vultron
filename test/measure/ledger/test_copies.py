@@ -59,13 +59,13 @@ def _write(path: Path, entries: list[dict], *raw_lines: str) -> Path:
     return path
 
 
-def _indices(rows) -> list[int]:
+def _indices(rows: list[PlacedRow]) -> list[int]:
     return [placed.log_index for placed in rows]
 
 
 @pytest.mark.spec("CEH-02-003")
 @pytest.mark.spec("CEH-02-010")
-def test_both_naming_shapes_build_the_same_history(tmp_path):
+def test_both_naming_shapes_build_the_same_history(tmp_path: Path) -> None:
     entries = [_entry(i) for i in range(4)]
     recording = _write(tmp_path / "rcv" / "case-actor.jsonl", entries)
     dump = _write(
@@ -83,7 +83,7 @@ def test_both_naming_shapes_build_the_same_history(tmp_path):
 
 
 @pytest.mark.spec("CEH-02-010")
-def test_the_layer_reads_only_the_files_it_is_named(tmp_path):
+def test_the_layer_reads_only_the_files_it_is_named(tmp_path: Path) -> None:
     named = _write(tmp_path / "a.jsonl", [_entry(0)])
     _write(tmp_path / "b-case-ledger.jsonl", [_entry(0, _OTHER_CASE)])
 
@@ -94,7 +94,9 @@ def test_the_layer_reads_only_the_files_it_is_named(tmp_path):
 
 @pytest.mark.spec("CEH-02-009")
 @pytest.mark.spec("CEH-02-004")
-def test_a_renamed_and_moved_recording_is_still_the_complete_copy(tmp_path):
+def test_a_renamed_and_moved_recording_is_still_the_complete_copy(
+    tmp_path: Path,
+) -> None:
     original = read_ledger_file(_RECORDING).entries
     moved = tmp_path / "somewhere-else" / "not-a-ledger-name.txt"
     moved.parent.mkdir()
@@ -111,7 +113,9 @@ def test_a_renamed_and_moved_recording_is_still_the_complete_copy(tmp_path):
 
 
 @pytest.mark.spec("CEH-02-004")
-def test_the_complete_copy_wins_over_a_truncated_replica(tmp_path):
+def test_the_complete_copy_wins_over_a_truncated_replica(
+    tmp_path: Path,
+) -> None:
     complete = [_entry(i) for i in range(6)]
     truncated = _write(tmp_path / "vendor.jsonl", complete[:3])
     manager = _write(tmp_path / "manager.jsonl", complete)
@@ -126,7 +130,7 @@ def test_the_complete_copy_wins_over_a_truncated_replica(tmp_path):
 
 
 @pytest.mark.spec("CEH-02-004")
-def test_a_copy_with_a_gap_is_never_complete(tmp_path):
+def test_a_copy_with_a_gap_is_never_complete(tmp_path: Path) -> None:
     # A replica that missed a lapsed-consent window (CM-10-005) holds a gap.
     gapped = _write(
         tmp_path / "vendor.jsonl", [_entry(0), _entry(1), _entry(3)]
@@ -139,7 +143,7 @@ def test_a_copy_with_a_gap_is_never_complete(tmp_path):
 
 
 @pytest.mark.spec("CEH-02-005")
-def test_overlapping_replicas_merge_each_entry_once(tmp_path):
+def test_overlapping_replicas_merge_each_entry_once(tmp_path: Path) -> None:
     reporter = _write(tmp_path / "r.jsonl", [_entry(i) for i in (0, 1, 2)])
     vendor = _write(tmp_path / "v.jsonl", [_entry(i) for i in (2, 3)])
     # Each holds an entry the other lacks, so neither is the whole ledger.
@@ -156,7 +160,9 @@ def test_overlapping_replicas_merge_each_entry_once(tmp_path):
 
 @pytest.mark.spec("CEH-02-006")
 @pytest.mark.spec("CEH-06-003")
-def test_a_merge_reports_the_indices_no_replica_supplied(tmp_path):
+def test_a_merge_reports_the_indices_no_replica_supplied(
+    tmp_path: Path,
+) -> None:
     # Each replica is partial, and together they still miss 2 and 5.
     first = _write(tmp_path / "a.jsonl", [_entry(i) for i in (0, 1, 3)])
     second = _write(tmp_path / "b.jsonl", [_entry(i) for i in (3, 4, 6)])
@@ -168,7 +174,9 @@ def test_a_merge_reports_the_indices_no_replica_supplied(tmp_path):
     assert _indices(case.rows) == [0, 1, 3, 4, 6]
 
 
-def test_a_copy_with_an_unplaceable_row_is_not_complete(tmp_path):
+def test_a_copy_with_an_unplaceable_row_is_not_complete(
+    tmp_path: Path,
+) -> None:
     bad_index = _entry(2, logIndex="2")
     path = _write(tmp_path / "a.jsonl", [_entry(0), _entry(1), bad_index])
 
@@ -181,7 +189,9 @@ def test_a_copy_with_an_unplaceable_row_is_not_complete(tmp_path):
     assert read.unusable_rows == case.unusable_rows
 
 
-def test_an_unparseable_row_keeps_its_file_from_being_complete(tmp_path):
+def test_an_unparseable_row_keeps_its_file_from_being_complete(
+    tmp_path: Path,
+) -> None:
     path = _write(tmp_path / "a.jsonl", [_entry(0), _entry(1)], "{cut off")
 
     read = read_case_ledgers([path])
@@ -191,7 +201,9 @@ def test_an_unparseable_row_keeps_its_file_from_being_complete(tmp_path):
     assert [r.line for r in read.unusable_rows] == [3]
 
 
-def test_a_complete_copy_beside_a_damaged_replica_is_selected(tmp_path):
+def test_a_complete_copy_beside_a_damaged_replica_is_selected(
+    tmp_path: Path,
+) -> None:
     manager = _write(tmp_path / "m.jsonl", [_entry(i) for i in range(3)])
     replica = _write(tmp_path / "r.jsonl", [_entry(0)], "{cut off")
 
@@ -201,7 +213,9 @@ def test_a_complete_copy_beside_a_damaged_replica_is_selected(tmp_path):
     assert case.complete_copy_path == manager
 
 
-def test_a_merge_reports_two_copies_disagreeing_at_one_index(tmp_path):
+def test_a_merge_reports_two_copies_disagreeing_at_one_index(
+    tmp_path: Path,
+) -> None:
     first = _write(tmp_path / "a.jsonl", [_entry(0), _entry(1)])
     forked = _entry(1, entryHash="forked")
     second = _write(tmp_path / "b.jsonl", [_entry(0), forked])
@@ -213,7 +227,9 @@ def test_a_merge_reports_two_copies_disagreeing_at_one_index(tmp_path):
     assert _indices(case.rows) == [0, 1, 1]
 
 
-def test_a_replica_contradicting_a_complete_copy_blocks_selection(tmp_path):
+def test_a_replica_contradicting_a_complete_copy_blocks_selection(
+    tmp_path: Path,
+) -> None:
     complete = _write(tmp_path / "a.jsonl", [_entry(i) for i in range(3)])
     corrupt = _write(tmp_path / "b.jsonl", [_entry(0), _entry(2, logIndex=1)])
 
@@ -224,7 +240,9 @@ def test_a_replica_contradicting_a_complete_copy_blocks_selection(tmp_path):
 
 
 @pytest.mark.parametrize("reverse", [False, True])
-def test_one_hash_at_two_indices_is_a_conflict_in_any_order(tmp_path, reverse):
+def test_one_hash_at_two_indices_is_a_conflict_in_any_order(
+    tmp_path: Path, reverse: bool
+) -> None:
     first = _write(tmp_path / "p.jsonl", [_entry(0), _entry(2, entryHash="h")])
     second = _write(tmp_path / "q.jsonl", [_entry(1, entryHash="h")])
     paths = [second, first] if reverse else [first, second]
@@ -237,7 +255,9 @@ def test_one_hash_at_two_indices_is_a_conflict_in_any_order(tmp_path, reverse):
     assert _indices(case.rows) == [0, 1, 2]
 
 
-def test_a_bad_row_naming_another_case_leaves_a_complete_copy(tmp_path):
+def test_a_bad_row_naming_another_case_leaves_a_complete_copy(
+    tmp_path: Path,
+) -> None:
     other_bad = _entry(0, case_id=_OTHER_CASE, logIndex=None)
     path = _write(tmp_path / "a.jsonl", [_entry(0), _entry(1), other_bad])
 
@@ -250,8 +270,8 @@ def test_a_bad_row_naming_another_case_leaves_a_complete_copy(tmp_path):
 
 @pytest.mark.parametrize("reverse", [False, True])
 def test_one_entry_with_two_payloads_is_a_conflict_in_any_order(
-    tmp_path, reverse
-):
+    tmp_path: Path, reverse: bool
+) -> None:
     first = _write(tmp_path / "a.jsonl", [_entry(0), _entry(1)])
     altered = _entry(1, payloadSnapshot={"rmState": "CLOSED"})
     second = _write(tmp_path / "b.jsonl", [_entry(0), altered])
@@ -271,7 +291,9 @@ def _placed(path: Path, line: int, index: int) -> PlacedRow:
     )
 
 
-def test_select_merges_a_path_listed_twice_into_one_copy(tmp_path):
+def test_select_merges_a_path_listed_twice_into_one_copy(
+    tmp_path: Path,
+) -> None:
     path = tmp_path / "a.jsonl"
     bad = UnusableRow(path=path, line=9, reason="no usable log index")
     copies = [
@@ -287,7 +309,9 @@ def test_select_merges_a_path_listed_twice_into_one_copy(tmp_path):
     assert case.merged
 
 
-def test_select_reads_a_path_listed_twice_as_one_complete_copy(tmp_path):
+def test_select_reads_a_path_listed_twice_as_one_complete_copy(
+    tmp_path: Path,
+) -> None:
     path = tmp_path / "a.jsonl"
     copies = [
         LedgerCopy(path=path, rows=[_placed(path, 1, 0)]),
@@ -301,7 +325,9 @@ def test_select_reads_a_path_listed_twice_as_one_complete_copy(tmp_path):
     assert _indices(case.rows) == [0, 1]
 
 
-def test_a_single_copy_repeating_one_hash_is_not_complete(tmp_path):
+def test_a_single_copy_repeating_one_hash_is_not_complete(
+    tmp_path: Path,
+) -> None:
     path = _write(
         tmp_path / "a.jsonl", [_entry(0), _entry(1, entryHash=f"{_CASE}#0")]
     )
@@ -312,7 +338,7 @@ def test_a_single_copy_repeating_one_hash_is_not_complete(tmp_path):
     assert case.conflicting_log_indices == [0, 1]
 
 
-def test_a_file_named_twice_is_one_copy(tmp_path):
+def test_a_file_named_twice_is_one_copy(tmp_path: Path) -> None:
     path = _write(tmp_path / "a.jsonl", [_entry(0), _entry(1)])
 
     case = read_case_ledgers([path, path]).cases[_CASE]
@@ -322,7 +348,7 @@ def test_a_file_named_twice_is_one_copy(tmp_path):
     assert _indices(case.rows) == [0, 1]
 
 
-def test_a_file_named_twice_reports_its_bad_rows_once(tmp_path):
+def test_a_file_named_twice_reports_its_bad_rows_once(tmp_path: Path) -> None:
     path = _write(tmp_path / "a.jsonl", [_entry(0)], "{bad")
     same_file = tmp_path / "." / "a.jsonl"
 
@@ -338,7 +364,7 @@ def test_a_file_named_twice_reports_its_bad_rows_once(tmp_path):
 
 
 @pytest.mark.spec("CEH-02-007")
-def test_two_cases_are_two_histories_never_interleaved(tmp_path):
+def test_two_cases_are_two_histories_never_interleaved(tmp_path: Path) -> None:
     mixed = _write(
         tmp_path / "mixed.jsonl",
         [_entry(0), _entry(0, _OTHER_CASE), _entry(1), _entry(1, _OTHER_CASE)],
@@ -356,7 +382,9 @@ def test_two_cases_are_two_histories_never_interleaved(tmp_path):
 
 
 @pytest.mark.spec("CEH-02-008")
-def test_a_malformed_row_is_reported_and_the_rest_is_read(tmp_path):
+def test_a_malformed_row_is_reported_and_the_rest_is_read(
+    tmp_path: Path,
+) -> None:
     no_index = {k: v for k, v in _entry(9).items() if k != "logIndex"}
     path = _write(
         tmp_path / "a.jsonl",
@@ -379,7 +407,7 @@ def test_a_malformed_row_is_reported_and_the_rest_is_read(tmp_path):
     ]
 
 
-def test_an_entry_missing_every_key_names_all_three(tmp_path):
+def test_an_entry_missing_every_key_names_all_three(tmp_path: Path) -> None:
     path = _write(tmp_path / "a.jsonl", [{"semanticType": "x"}])
 
     read = read_case_ledgers([path])
@@ -389,7 +417,7 @@ def test_an_entry_missing_every_key_names_all_three(tmp_path):
     assert row.reason.startswith("no usable context, logIndex, entryHash")
 
 
-def test_no_files_is_an_empty_read():
+def test_no_files_is_an_empty_read() -> None:
     read = case_ledgers_from_files([])
     assert read.cases == {}
     assert read.unusable_rows == []

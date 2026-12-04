@@ -35,7 +35,7 @@ from vultron.demo.helpers.notes import participant_adds_note_to_case
 from vultron.demo.utils import reset_demo_failures
 
 
-def _make_note_fixtures():
+def _make_note_fixtures() -> tuple[MagicMock, MagicMock, MagicMock]:
     mock_client = MagicMock()
     mock_actor = MagicMock()
     mock_actor.id_ = "http://example.test/actors/reporter"
@@ -47,10 +47,10 @@ def _make_note_fixtures():
 class TestParticipantAddsNoteNoNoteId:
     """ISSUE-2390: AssertionError must not escape when trigger returns no note ID."""
 
-    def setup_method(self):
+    def setup_method(self) -> None:
         reset_demo_failures()
 
-    def test_empty_trigger_response_returns_none(self):
+    def test_empty_trigger_response_returns_none(self) -> None:
         """Trigger returns {} — no note ID — function must return None, not raise."""
         mock_client, mock_actor, mock_case = _make_note_fixtures()
         with patch(
@@ -67,7 +67,7 @@ class TestParticipantAddsNoteNoNoteId:
             )
         assert result is None
 
-    def test_trigger_http_error_returns_none(self):
+    def test_trigger_http_error_returns_none(self) -> None:
         """Trigger raises HTTPStatusError — demo_step swallows it — function must return None, not raise."""
         mock_client, mock_actor, mock_case = _make_note_fixtures()
         mock_request = MagicMock()
@@ -91,7 +91,7 @@ class TestParticipantAddsNoteNoNoteId:
             )
         assert result is None
 
-    def test_delivery_timeout_returns_none(self):
+    def test_delivery_timeout_returns_none(self) -> None:
         """demo_gate swallows wait_for_note_in_case timeout — function must return None, not raise."""
         mock_client, mock_actor, mock_case = _make_note_fixtures()
         with (
@@ -128,7 +128,7 @@ class TestRcvRejectDumpTargetsTheCaseActorContainer:
     this scenario's own module, which no longer imports it.
     """
 
-    def test_case_actor_target_uses_case_actor_client(self):
+    def test_case_actor_target_uses_case_actor_client(self) -> None:
         """And the rejecting Vendor is named in the manifest under its own key.
 
         The container actors are bound as seeding binds them, so the real

@@ -35,6 +35,8 @@ from test.support.act_clock import ACT_AT
 from test.support.act_runner import run_tree
 from test.support.embargo_register import activate
 from test.support.objects import make
+from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
+from vultron.core.behaviors.bridge import BTBridge, BTExecutionResult
 from vultron.core.behaviors.embargo.nodes import (
     ApplyCreatedEmbargoFromLedgerNode,
 )
@@ -87,7 +89,7 @@ def _entry(embargo: dict[str, Any]) -> CaseLedgerEntry:
 
 
 @pytest.fixture
-def created_case(datalayer) -> VulnerabilityCase:
+def created_case(datalayer: SqliteDataLayer) -> VulnerabilityCase:
     """A replica seeded from a genesis entry naming its embargo by id."""
     case = make(VulnerabilityCase, id_=CASE_ID, attributed_to=OWNER_ACTOR_ID)
     activate(case, EMBARGO_ID)
@@ -95,7 +97,7 @@ def created_case(datalayer) -> VulnerabilityCase:
     return case
 
 
-def _run(bridge, entry: CaseLedgerEntry):
+def _run(bridge: BTBridge, entry: CaseLedgerEntry) -> BTExecutionResult:
     return run_tree(
         bridge,
         tree=ApplyCreatedEmbargoFromLedgerNode(name="CreatedEmbargo"),
@@ -107,8 +109,10 @@ def _run(bridge, entry: CaseLedgerEntry):
 @pytest.mark.spec("CM-23-016")
 @pytest.mark.spec("VAM-05-016")
 def test_the_carried_embargo_is_stored_and_nothing_else_moves(
-    datalayer, bridge, created_case
-):
+    datalayer: SqliteDataLayer,
+    bridge: BTBridge,
+    created_case: VulnerabilityCase,
+) -> None:
     register = list(created_case.embargo_register)
 
     result = _run(bridge, _entry(_embargo_snapshot()))
@@ -122,7 +126,11 @@ def test_the_carried_embargo_is_stored_and_nothing_else_moves(
 
 
 @pytest.mark.spec("CM-23-016")
-def test_a_held_embargo_is_a_no_op(datalayer, bridge, created_case):
+def test_a_held_embargo_is_a_no_op(
+    datalayer: SqliteDataLayer,
+    bridge: BTBridge,
+    created_case: VulnerabilityCase,
+) -> None:
     _run(bridge, _entry(_embargo_snapshot()))
     first = datalayer.read(EMBARGO_ID)
 
@@ -134,8 +142,10 @@ def test_a_held_embargo_is_a_no_op(datalayer, bridge, created_case):
 
 @pytest.mark.spec("EMB-18-004")
 def test_an_embargo_of_another_case_is_refused(
-    datalayer, bridge, created_case
-):
+    datalayer: SqliteDataLayer,
+    bridge: BTBridge,
+    created_case: VulnerabilityCase,
+) -> None:
     result = _run(
         bridge, _entry(_embargo_snapshot("https://example.org/cases/other"))
     )
@@ -144,7 +154,9 @@ def test_an_embargo_of_another_case_is_refused(
     assert datalayer.read(EMBARGO_ID) is None
 
 
-def test_a_replica_without_the_case_skips(datalayer, bridge):
+def test_a_replica_without_the_case_skips(
+    datalayer: SqliteDataLayer, bridge: BTBridge
+) -> None:
     """Regime 2 (ADR-0087): a partial replica has nothing to store into."""
     result = _run(bridge, _entry(_embargo_snapshot()))
 
@@ -153,7 +165,7 @@ def test_a_replica_without_the_case_skips(datalayer, bridge):
 
 
 @pytest.mark.spec("RSH-08-004")
-def test_the_add_log_entry_tree_carries_the_slot():
+def test_the_add_log_entry_tree_carries_the_slot() -> None:
     names = {
         node.name
         for node in create_add_log_entry_tree(

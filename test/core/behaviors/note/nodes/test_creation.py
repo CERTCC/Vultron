@@ -80,7 +80,7 @@ class _RaisingTriggerFactory:
 
 
 @pytest.fixture
-def dl():
+def dl() -> SqliteDataLayer:
     return SqliteDataLayer(
         "sqlite:///:memory:",
         actor_id=ACTOR_ID,
@@ -88,12 +88,12 @@ def dl():
 
 
 @pytest.fixture
-def bridge(dl):
+def bridge(dl: SqliteDataLayer) -> BTBridge:
     return BTBridge(datalayer=dl)
 
 
 class TestCreateNoteNode:
-    def test_writes_note_result_payload(self, bridge):
+    def test_writes_note_result_payload(self, bridge: BTBridge) -> None:
         result_out: dict[str, object] = {}
         node = CreateNoteNode(
             note_name="Test note",
@@ -111,7 +111,7 @@ class TestCreateNoteNode:
         assert result_out["note_id"] == NOTE_ID
         assert isinstance(result_out["note_dict"], dict)
 
-    def test_fails_without_trigger_factory(self, bridge):
+    def test_fails_without_trigger_factory(self, bridge: BTBridge) -> None:
         result_out: dict[str, object] = {}
         node = CreateNoteNode(
             note_name="Test note",
@@ -123,7 +123,9 @@ class TestCreateNoteNode:
         assert result.status == Status.FAILURE
 
     @pytest.mark.spec("BTND-09-004")
-    def test_a_refused_note_build_fails_as_a_protocol_outcome(self, bridge):
+    def test_a_refused_note_build_fails_as_a_protocol_outcome(
+        self, bridge: BTBridge
+    ) -> None:
         """A domain error building the note fails the node, not as internal."""
         result_out: dict[str, object] = {}
         result = run_tree(
@@ -144,7 +146,9 @@ class TestCreateNoteNode:
         assert "note_id" not in result_out
 
     @pytest.mark.spec("BTND-09-004")
-    def test_an_unexpected_error_building_the_note_is_internal(self, bridge):
+    def test_an_unexpected_error_building_the_note_is_internal(
+        self, bridge: BTBridge
+    ) -> None:
         """Any other error leaves the tree, and the bridge marks it internal."""
         result = run_tree(
             bridge,
@@ -168,8 +172,8 @@ class TestCreateNoteNode:
         "fault", NON_REFUSAL_VULTRON_ERRORS, ids=lambda t: t.__name__
     )
     def test_our_own_fault_building_the_note_is_internal(
-        self, bridge, fault: type[VultronError]
-    ):
+        self, bridge: BTBridge, fault: type[VultronError]
+    ) -> None:
         """A ``VultronError`` that is not a refusal still escapes.
 
         The node catches only refusals, so the sender never reads our wiring
@@ -197,7 +201,9 @@ class TestCreateNoteNode:
 
 class TestAttachNoteFromResultNode:
     @pytest.mark.spec("CM-02-007")
-    def test_attaches_note_id_from_result_out(self, bridge, dl):
+    def test_attaches_note_id_from_result_out(
+        self, bridge: BTBridge, dl: SqliteDataLayer
+    ) -> None:
         dl.create(
             make(
                 as_VulnerabilityCase,
@@ -211,10 +217,10 @@ class TestAttachNoteFromResultNode:
         result = run_tree(bridge, tree=node, actor_id=ACTOR_ID)
         assert result.status == Status.SUCCESS
         refreshed = dl.read(CASE_ID)
-        assert refreshed is not None
+        assert isinstance(refreshed, as_VulnerabilityCase)
         assert NOTE_ID in refreshed.notes
 
-    def test_fails_without_note_id(self, bridge):
+    def test_fails_without_note_id(self, bridge: BTBridge) -> None:
         node = AttachNoteFromResultNode(case_id=CASE_ID, result_out={})
         result = run_tree(bridge, tree=node, actor_id=ACTOR_ID)
         assert result.status == Status.FAILURE

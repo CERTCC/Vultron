@@ -109,7 +109,7 @@ class _ProbeChild(_Probe):
 class _Computed(BaseModel):
     """A model whose only wire key is computed."""
 
-    @computed_field  # type: ignore[prop-decorator]
+    @computed_field
     @property
     def derived_ids(self) -> list[str]:
         return []

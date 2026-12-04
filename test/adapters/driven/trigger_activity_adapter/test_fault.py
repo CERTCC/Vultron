@@ -18,9 +18,14 @@ from datetime import UTC, datetime
 from typing import Any
 
 import pytest
+from pydantic import BaseModel
 
 from test.support.objects import authored_at
 from test.support.signing import resigned, signed_body
+from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
+from vultron.adapters.driven.trigger_activity_adapter import (
+    TriggerActivityAdapter,
+)
 from vultron.adapters.outbox_sealed_body import (
     dump_outbound_body,
     is_sealed,
@@ -46,13 +51,16 @@ _FAILED_ACTIVITY = "https://example.org/activities/act-001"
 class TestEmitProcessingFault:
     @pytest.mark.spec("SIG-01-001")
     def test_a_fault_that_cannot_be_signed_leaves_nothing_behind(
-        self, adapter, dl, monkeypatch
-    ):
+        self,
+        adapter: TriggerActivityAdapter,
+        dl: SqliteDataLayer,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
         """Store, seal and queue are one transaction, so all roll back."""
         from vultron.adapters import outbox_sealed_body
         from vultron.wire.as2.errors import VultronUnsignableJsonError
 
-        def _refuse(_activity: Any, _owner_id: str) -> str:
+        def _refuse(_activity: BaseModel, _owner_id: str) -> str:
             raise VultronUnsignableJsonError("value cannot be canonicalized")
 
         monkeypatch.setattr(
@@ -80,8 +88,8 @@ class TestEmitProcessingFault:
 
     @pytest.mark.spec("CS-13-002")
     def test_the_fault_and_its_create_are_authored_at_the_acts_instant(
-        self, adapter, dl
-    ):
+        self, adapter: TriggerActivityAdapter, dl: SqliteDataLayer
+    ) -> None:
         at = datetime(2026, 3, 1, 12, 0, tzinfo=UTC)
         activity_id = adapter.emit_processing_fault(
             actor=_ACTOR,
@@ -95,7 +103,9 @@ class TestEmitProcessingFault:
         assert datetime.fromisoformat(body["published"]) == at
         assert datetime.fromisoformat(body["object"]["published"]) == at
 
-    def test_returns_activity_id(self, adapter, dl):
+    def test_returns_activity_id(
+        self, adapter: TriggerActivityAdapter, dl: SqliteDataLayer
+    ) -> None:
         activity_id = adapter.emit_processing_fault(
             actor=_ACTOR,
             failed_activity_id=_FAILED_ACTIVITY,
@@ -107,7 +117,9 @@ class TestEmitProcessingFault:
         assert activity_id
         assert isinstance(activity_id, str)
 
-    def test_persists_activity(self, adapter, dl):
+    def test_persists_activity(
+        self, adapter: TriggerActivityAdapter, dl: SqliteDataLayer
+    ) -> None:
         activity_id = adapter.emit_processing_fault(
             actor=_ACTOR,
             failed_activity_id=_FAILED_ACTIVITY,
@@ -118,7 +130,9 @@ class TestEmitProcessingFault:
 
         assert dl.read(activity_id) is not None
 
-    def test_queues_activity_in_outbox(self, adapter, dl):
+    def test_queues_activity_in_outbox(
+        self, adapter: TriggerActivityAdapter, dl: SqliteDataLayer
+    ) -> None:
         activity_id = adapter.emit_processing_fault(
             actor=_ACTOR,
             failed_activity_id=_FAILED_ACTIVITY,
@@ -129,7 +143,9 @@ class TestEmitProcessingFault:
 
         assert activity_id in dl.outbox_list()
 
-    def test_case_id_is_optional(self, adapter, dl):
+    def test_case_id_is_optional(
+        self, adapter: TriggerActivityAdapter, dl: SqliteDataLayer
+    ) -> None:
         activity_id = adapter.emit_processing_fault(
             actor=_ACTOR,
             failed_activity_id=_FAILED_ACTIVITY,
@@ -142,8 +158,10 @@ class TestEmitProcessingFault:
         assert activity_id in dl.outbox_list()
 
     @pytest.mark.spec("ID-04-004")
-    def test_same_failed_activity_is_faulted_once(self, adapter, dl):
-        kwargs = dict(
+    def test_same_failed_activity_is_faulted_once(
+        self, adapter: TriggerActivityAdapter, dl: SqliteDataLayer
+    ) -> None:
+        kwargs: dict[str, Any] = dict(
             actor=_ACTOR,
             failed_activity_id=_FAILED_ACTIVITY,
             failure_class=VULTRON_FAILURE_STATUS_ASSERTION_REFUSED,
@@ -157,9 +175,9 @@ class TestEmitProcessingFault:
 
     @pytest.mark.spec("ID-04-004")
     def test_a_delivered_fault_is_requeued_under_the_same_id(
-        self, adapter, dl
-    ):
-        kwargs = dict(
+        self, adapter: TriggerActivityAdapter, dl: SqliteDataLayer
+    ) -> None:
+        kwargs: dict[str, Any] = dict(
             actor=_ACTOR,
             failed_activity_id=_FAILED_ACTIVITY,
             failure_class=VULTRON_FAILURE_STATUS_ASSERTION_REFUSED,
@@ -177,9 +195,9 @@ class TestEmitProcessingFault:
 
     @pytest.mark.spec("ID-04-005")
     def test_a_fault_stored_but_not_sealed_is_sealed_and_queued(
-        self, adapter, dl
-    ):
-        kwargs = dict(
+        self, adapter: TriggerActivityAdapter, dl: SqliteDataLayer
+    ) -> None:
+        kwargs: dict[str, Any] = dict(
             actor=_ACTOR,
             failed_activity_id=_FAILED_ACTIVITY,
             failure_class=VULTRON_FAILURE_STATUS_ASSERTION_REFUSED,
@@ -198,8 +216,8 @@ class TestEmitProcessingFault:
         assert dl.outbox_list() == [first]
 
     def test_different_failed_activities_get_different_faults(
-        self, adapter, dl
-    ):
+        self, adapter: TriggerActivityAdapter, dl: SqliteDataLayer
+    ) -> None:
         ids = {
             adapter.emit_processing_fault(
                 actor=_ACTOR,
@@ -229,10 +247,10 @@ class TestRefusalNotice:
     @pytest.mark.spec("CLP-05-001")
     @pytest.mark.spec("ID-04-004")
     def test_id_is_derived_from_the_case_manager_and_the_refused_activity(
-        self, adapter, dl
-    ):
+        self, adapter: TriggerActivityAdapter, dl: SqliteDataLayer
+    ) -> None:
         refused = self._refused()
-        kwargs = dict(
+        kwargs: dict[str, Any] = dict(
             case_id="https://example.org/cases/case-001",
             actor=_ACTOR,
             refused_activity=refused,
@@ -250,7 +268,9 @@ class TestRefusalNotice:
         )
         assert is_sealed(dl, first)
 
-    def test_a_refused_activity_with_no_id_is_refused(self, adapter):
+    def test_a_refused_activity_with_no_id_is_refused(
+        self, adapter: TriggerActivityAdapter
+    ) -> None:
         refused = resigned(self._refused(), alter=lambda b: b.pop("id"))
 
         with pytest.raises(VultronActivityConstructionError):
