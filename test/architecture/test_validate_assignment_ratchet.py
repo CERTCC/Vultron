@@ -56,6 +56,7 @@ against), ADR-0062 (normalisation at ingress and persistence).
 from __future__ import annotations
 
 import ast
+import functools
 import importlib
 import pkgutil
 import re
@@ -260,14 +261,18 @@ def _lacks_validate_assignment(cls: type[BaseModel]) -> bool:
 
 
 # ---------------------------------------------------------------------------
-# Module-level caches — populated at import time, outside pytest-timeout budget.
+# Per-process caches — each scan runs on the first test that reads it, not at
+# import, so collecting this module reads no corpus text (TB-13-010).  Each
+# scan takes under a second (ARCH-21-009).
 # ---------------------------------------------------------------------------
-_ACTUAL_SELF_ASSIGNING: frozenset[str] = frozenset(
-    _find_self_assigning_after_validators()
-)
-_ACTUAL_COLLECTION_MUTATIONS: frozenset[str] = frozenset(
-    _find_collection_mutation_modules()
-)
+@functools.cache
+def _actual_self_assigning() -> frozenset[str]:
+    return frozenset(_find_self_assigning_after_validators())
+
+
+@functools.cache
+def _actual_collection_mutations() -> frozenset[str]:
+    return frozenset(_find_collection_mutation_modules())
 
 
 # ---------------------------------------------------------------------------
@@ -314,7 +319,7 @@ def test_each_source_scan_completes_within_one_second(
 # ---------------------------------------------------------------------------
 def test_self_assigning_after_validator_backlog_is_exact() -> None:
     """The enumerated set must match reality, in both directions."""
-    found = _ACTUAL_SELF_ASSIGNING
+    found = _actual_self_assigning()
     assert found == set(_SELF_ASSIGNING_AFTER_VALIDATORS), (
         'the set of core `mode="after"` validators that assign to `self` changed.\n'
         f"  newly violating: {sorted(found - _SELF_ASSIGNING_AFTER_VALIDATORS)}\n"
@@ -326,7 +331,7 @@ def test_self_assigning_after_validator_backlog_is_exact() -> None:
 
 
 def test_no_core_after_validator_assigns_to_self() -> None:
-    found = _ACTUAL_SELF_ASSIGNING
+    found = _actual_self_assigning()
     assert not found, (
         f'{len(found)} core `mode="after"` validators still assign to `self`:'
         f" {sorted(found)}"
@@ -409,7 +414,7 @@ def test_every_core_model_has_validate_assignment() -> None:
 # ---------------------------------------------------------------------------
 def test_collection_mutation_backlog_is_exact() -> None:
     """The enumerated set must match reality, in both directions."""
-    found = _ACTUAL_COLLECTION_MUTATIONS
+    found = _actual_collection_mutations()
     assert found == set(_COLLECTION_MUTATION_BACKLOG), (
         "the set of core modules mutating a shape-dual collection changed.\n"
         f"  newly violating: {sorted(found - _COLLECTION_MUTATION_BACKLOG)}\n"
@@ -421,7 +426,7 @@ def test_collection_mutation_backlog_is_exact() -> None:
 
 
 def test_no_direct_shape_dual_collection_mutation_in_core() -> None:
-    found = _ACTUAL_COLLECTION_MUTATIONS
+    found = _actual_collection_mutations()
     assert not found, (
         f"{len(found)} core modules mutate a shape-dual collection directly:"
         f" {sorted(found)}"

@@ -47,6 +47,7 @@ from collections.abc import Iterable
 import py_trees
 import pytest
 
+from test.support import run_directory
 from test.support.malloc_arenas import (
     ARENAS_AT_CAP,
     cap_malloc_arenas,
@@ -121,6 +122,10 @@ def pytest_configure(config: pytest.Config) -> None:
     kept the pages a test freed, and an in-process demo worker grew by tens of
     MiB per test until a loaded gate's memory killer took it (#6727).  The
     arenas held at that moment are stashed, since the cap cannot shrink them.
+
+    It also names this run's shared directory, which every xdist worker
+    resolves to the same path, for what is built once per run (#6959,
+    ``test/support/run_directory.py``).
     """
     config.addinivalue_line(
         "markers",
@@ -129,6 +134,12 @@ def pytest_configure(config: pytest.Config) -> None:
     _require_agent_count()
     if cap_malloc_arenas():
         config.stash[ARENAS_AT_CAP] = malloc_arena_count()
+    run_directory.use(config)
+
+
+def pytest_unconfigure(config: pytest.Config) -> None:
+    """Forget the run directory :func:`pytest_configure` named."""
+    run_directory.clear(config)
 
 
 def _require_agent_count() -> int:
@@ -270,8 +281,8 @@ def release_corpus_trees() -> None:
     ``test/architecture/_corpus.py`` parses a file on first demand.  Held
     for the session, its trees grew one xdist worker past its memory budget
     (#6944), so their scope is one test module.  The corpus is looked up in
-    ``sys.modules``, not imported, so a run that never reads it does not pay
-    for its import-time reads.
+    ``sys.modules``, not imported, so a run that never loads it loads
+    nothing here.
     """
     corpus = sys.modules.get(_CORPUS_MODULE)
     if corpus is not None:

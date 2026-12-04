@@ -95,10 +95,9 @@ def test_the_release_imports_no_corpus_that_is_not_loaded(
     root_release: Callable[[], Iterator[None]],
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """A run that never read the corpus ends a module without importing it.
+    """A run that never loaded the corpus ends a module without importing it.
 
-    The corpus reads every source, docs and prose file when imported, so
-    the release looks the module up and does nothing when it is absent.
+    The release looks the module up and does nothing when it is absent.
     """
     held = _corpus.tree_of(_FILE)
     monkeypatch.delitem(sys.modules, "test.architecture._corpus")
