@@ -511,10 +511,23 @@ class TestPlansAreQueuedNotApproved:
         assert "post the final plan and proceed" in epic
 
 
-@pytest.mark.spec("PAD-19-002")
+_CONCERN_OR_IDEA = re.compile(r"\b(Concern|Idea)s?\b")
+_QUEUES_INTO_PLAN = re.compile(
+    r"queued|scope change|added to the(?: run's)? plan"
+)
+
+
+def _concern_idea_bullet() -> str:
+    """The § 5 "New Concern/Idea/Bug from a sub-agent" bullet, whitespace-collapsed."""
+    step = _epic_run_steps()["5"]
+    start = step.index("**New Concern/Idea/Bug from a sub-agent:**")
+    end = step.find("- **", start + 1)
+    return step[start : end if end != -1 else len(step)]
+
+
 class TestEpicRunNeverQueuesAConcernOrIdea:
     """A Concern or Idea a sub-agent files goes to `plan-issue`, never the
-    run's plan (#6957).
+    run's plan; a Bug keeps the scope-change handling (#6957).
 
     The maintainer, 2026-12-04: "an agent can't work a concern on its own,
     because it requires human design. if the agent knows what needs to be done,
@@ -523,69 +536,43 @@ class TestEpicRunNeverQueuesAConcernOrIdea:
     apply".
     """
 
-    def test_a_concern_or_idea_is_never_added_to_the_runs_plan(self) -> None:
-        step = _epic_run_steps()["5"]
-        assert "A Concern or Idea is never added to the run's plan" in step, (
-            "§ 5 should say a Concern or Idea is never added to the plan"
+    @pytest.mark.spec("PAD-15-002")
+    def test_a_concern_or_idea_goes_to_plan_issue_never_the_plan(self) -> None:
+        bullet = _concern_idea_bullet()
+        assert "A Concern or Idea is never added to the run's plan" in bullet
+        assert "it goes to `plan-issue` with the maintainer" in bullet
+
+    @pytest.mark.spec("PAD-21-007")
+    def test_a_task_a_concern_or_idea_blocks_parks_alone(self) -> None:
+        bullet = _concern_idea_bullet()
+        assert (
+            "If a Concern or Idea blocks a task, park only that task, and name "
+            "the parked task and what blocks it in the report" in bullet
         )
 
-    def test_a_concern_or_idea_goes_to_plan_issue(self) -> None:
-        step = _epic_run_steps()["5"]
-        assert "it goes to `plan-issue` with the maintainer" in step, (
-            "§ 5 should say a Concern or Idea goes to plan-issue"
+    @pytest.mark.spec("PAD-15-002")
+    def test_no_sentence_queues_a_concern_or_idea_into_the_plan(self) -> None:
+        """Every sentence that queues work into the plan is about a Bug."""
+        sentences = re.split(r"(?<=\.)\s+", _concern_idea_bullet())
+        offending = [
+            sentence
+            for sentence in sentences
+            if _QUEUES_INTO_PLAN.search(sentence)
+            and "is never added to the run's plan" not in sentence
+            and (_CONCERN_OR_IDEA.search(sentence) or "Bug" not in sentence)
+        ]
+        assert offending == [], (
+            f"a sentence could queue a Concern or Idea into the plan: {offending}"
         )
 
-    def test_if_a_concern_or_idea_blocks_a_task_only_that_task_parks(
-        self,
-    ) -> None:
-        step = _epic_run_steps()["5"]
+    @pytest.mark.spec("PAD-21-007")
+    def test_a_bug_keeps_the_scope_change_handling(self) -> None:
+        bullet = _concern_idea_bullet()
         assert (
-            "If a Concern or Idea blocks a task, park only that task and name "
-            "it in the report" in step
-        ), "§ 5 should say that only the blocked task parks"
-
-    def test_a_bug_a_sub_agent_files_is_queued(self) -> None:
-        step = _epic_run_steps()["5"]
-        assert (
-            "A Bug a sub-agent files: adding it to the plan is a scope "
-            "change, queued as in step 3" in step
-        ), "§ 5 should say a Bug is queued as a scope change"
-
-    def test_skill_md_states_bugs_are_queued_and_concerns_ideas_go_to_plan_issue(
-        self,
-    ) -> None:
-        """SKILL.md states the correct handling for Bugs vs Concerns/Ideas."""
-        text = " ".join(_text(SKILLS / "work-epic-tasks" / "SKILL.md").split())
-        # The scope-change phrase now only applies to Bugs
-        assert (
-            "A Bug a sub-agent files: adding it to the plan is a scope "
-            "change, queued as in step 3" in text
-        ), "SKILL.md should say a Bug is a scope change that is queued"
-        # Concerns and Ideas go to plan-issue, never queued
-        assert "A Concern or Idea is never added to the run's plan" in text, (
-            "SKILL.md should say Concerns and Ideas are never added to the plan"
+            "A Bug is not worked in this run: adding it to the plan is a scope "
+            "change, queued as in step 3" in bullet
         )
-
-    @pytest.mark.parametrize(
-        "path",
-        [
-            "work-epic-tasks/SKILL.md",
-            "work-epic-tasks/REFERENCE.md",
-        ],
-    )
-    def test_no_text_implies_a_concern_or_idea_can_be_queued_into_the_plan(
-        self, path: str
-    ) -> None:
-        """No text implies a Concern or Idea can be queued into the run's
-        plan.
-
-        The old wording "Do not work it in this run: adding it to the plan is a
-        scope change, queued as in step 3" applied to Concerns and Ideas too.
-        That's removed; the scope-change phrase now appears only for Bugs.
-        """
-        text = " ".join(_text(SKILLS / path).split())
-        # The old problematic wording that applied to Concerns/Ideas is gone
         assert (
-            "New Concern/Idea/Bug from a sub-agent" not in text
-            or "A Concern or Idea is never added to the run's plan" in text
-        ), f"{path} must not imply Concerns/Ideas can be queued into the plan"
+            "If a Bug blocks an original task, say so plainly in the queued "
+            "item and park only that task" in bullet
+        )
