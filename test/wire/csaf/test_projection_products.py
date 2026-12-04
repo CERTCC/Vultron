@@ -20,8 +20,9 @@ most specific profile the document meets (CSAF-06-004).
 """
 
 import json
+from collections.abc import Mapping
 from datetime import timedelta
-from typing import Any
+from typing import Any, Protocol, cast
 
 import pytest
 
@@ -55,6 +56,7 @@ from vultron.core.models.case_projection_profile import (
     PUBLIC_PROFILE,
     ProjectionProfile,
 )
+from vultron.core.models.preview_object import PreviewObject
 from vultron.core.models.product import Product
 from vultron.core.models.product_status import ProductStatus
 from vultron.core.models.redacted import Redacted
@@ -734,14 +736,45 @@ def test_the_bumped_profile_name_changes_the_tracking_id(
 # --- what the renderer leaves out ------------------------------------------
 
 
-def _vendor_record(cut: ProjectionCut) -> Any:
+class _LooseRemediation(Protocol):
+    details: object
+
+
+class _LooseProduct(Protocol):
+    branches: object
+    subpaths: object
+    beginning_product_reference: object
+
+
+class _LooseProductStatus(Protocol):
+    attributed_to: object
+    published: object
+    product_status: object
+    remediations: list[_LooseRemediation]
+
+
+class _LooseVendorRecord(Protocol):
+    """The fields these tests read or withhold on a vendor record's loose
+    form, which a type checker sees only as a ``PreviewObject``."""
+
+    name: object
+    attributed_to: object
+    products: list[_LooseProduct]
+    product_statuses: list[_LooseProductStatus]
+
+    def model_copy(
+        self, *, update: Mapping[str, object] | None = None, deep: bool = False
+    ) -> PreviewObject: ...
+
+
+def _vendor_record(cut: ProjectionCut) -> _LooseVendorRecord:
     """The vendor record *cut*'s preview shows, its loose form."""
     (record,) = [
         r
         for r in cut.preview.case_participants or []
         if getattr(r, "products", None)
     ]
-    return record
+    return cast(_LooseVendorRecord, record)
 
 
 def _render_cut(cut: ProjectionCut) -> dict[str, Any]:
@@ -883,7 +916,9 @@ def test_a_repeated_product_family_is_a_conformant_path() -> None:
     ],
     ids=["subpaths", "a-subpath", "the-combination"],
 )
-def test_a_withheld_combination_is_left_out(withheld: str, value: Any) -> None:
+def test_a_withheld_combination_is_left_out(
+    withheld: str, value: Redacted | list[Redacted]
+) -> None:
     combo = product(
         COMBO,
         "Widget 1.2 on Gadget",

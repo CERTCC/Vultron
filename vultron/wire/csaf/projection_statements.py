@@ -237,13 +237,17 @@ class ProductRendering:
             fields["product_status"] = {
                 name: status[name] for name in sorted(status)
             }
-        for key, value in (
-            ("remediations", remediations),
-            ("flags", flags),
-            ("notes", notes),
-        ):
-            if value:
-                fields[key] = value
+        fields.update(
+            {
+                key: value
+                for key, value in (
+                    ("remediations", remediations),
+                    ("flags", flags),
+                    ("notes", notes),
+                )
+                if value
+            }
+        )
         return fields
 
     def _chosen(self, statements: Sequence[Statement]) -> Statement | None:

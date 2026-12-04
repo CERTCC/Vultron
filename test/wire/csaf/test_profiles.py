@@ -14,6 +14,7 @@
 checked on its own over CSAF JSON (CSAF-06-004)."""
 
 import copy
+from collections.abc import Callable
 from typing import Any
 
 import pytest
@@ -118,7 +119,7 @@ def test_csaf_base_has_no_requirement_to_check() -> None:
     ids=["product-tree", "vulnerabilities", "vul-id", "known-affected"],
 )
 def test_each_shared_requirement_fails_both_profiles(
-    change: Any, test_id: str
+    change: Callable[[dict[str, Any]], object], test_id: str
 ) -> None:
     content = copy.deepcopy(_content())
     change(content)

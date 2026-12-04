@@ -350,9 +350,11 @@ def contradicting_product_ids(document: Mapping[str, Any]) -> list[str]:
         seen: dict[str, str] = {}
         for group, lists in CONTRADICTING_STATUS_GROUPS.items():
             for name in lists:
-                for token in status.get(name, []):
-                    if seen.setdefault(token, group) != group:
-                        found.append(token)
+                found.extend(
+                    token
+                    for token in status.get(name, [])
+                    if seen.setdefault(token, group) != group
+                )
     return found
 
 
