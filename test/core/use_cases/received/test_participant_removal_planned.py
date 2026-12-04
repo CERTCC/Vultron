@@ -129,7 +129,7 @@ _TRACKED_BY = {
 
 def _planned(spec_id: str) -> str:
     return (
-        f"{spec_id}: ADR-0116 participant removal."
+        f"{spec_id}: ADR-0213 participant removal."
         f" Tracked by #{_TRACKED_BY[spec_id]}."
     )
 

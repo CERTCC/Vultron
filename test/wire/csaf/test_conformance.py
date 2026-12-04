@@ -101,10 +101,11 @@ def test_an_allowed_or_discouraged_statement_has_no_fault(
         ("product_version", "<=4.2", "6.1.31"),
         ("product_version", "All Versions", "6.1.31"),
         ("product_version_range", "all versions < 4.2.0", "6.1.50"),
-        ("product_version_range", "vers:npm/*", "6.1.50"),
         ("product_version_range", "*", "6.1.50"),
         ("product_version_range", "vers:intdot/4.2.0", "6.1.59"),
         ("product_version_range", "vers:intdot/=4.2.0", "6.1.59"),
+        # A version the vls syntax cannot read is still one version.
+        ("product_version_range", "vers:pypi/1!2.0", "6.1.59"),
         ("product_version_range", "4.2.0", "6.1.59"),
     ],
 )
@@ -133,6 +134,17 @@ def test_a_conformant_branch_name_has_no_fault(
     category: str, name: str
 ) -> None:
     assert branch_name_faults(category, name) == []
+
+
+def test_a_vers_strings_form_is_the_models_to_check() -> None:
+    """6.1.13 and the VERS part of 6.1.50 live in the product's validated
+    types (``vultron/core/models/package_identifiers.py``), so a projection
+    never receives a VERS the model refuses, and its tests read a VERS only
+    for 6.1.59."""
+    assert (
+        branch_name_faults("product_version_range", "vers:npm/<5.0.0|>=2.0.0")
+        == []
+    )
 
 
 _SHA256 = "0" * 64

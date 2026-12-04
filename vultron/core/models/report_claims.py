@@ -59,12 +59,12 @@ from vultron.core.models.base import (
     NonEmptyString,
     ValidatedAssignmentMixin,
 )
-from vultron.core.models.csaf import (
-    Flag,
-    ProductIdentificationHelper,
-    Remediation,
+from vultron.core.models.csaf import Flag, Remediation
+from vultron.core.models.product import (
+    ProductHelper,
+    ProductPathStep,
+    require_branch_path,
 )
-from vultron.core.models.product import ProductBranch, require_branch_path
 from vultron.core.models.product_status import (
     ProductStatusList,
     require_one_statement,
@@ -209,8 +209,8 @@ class ClaimedProduct(_ClaimsModel):
     product_id: NonEmptyString
     vendor: NonEmptyString
     name: NonEmptyString
-    branches: list[ProductBranch] = Field(default_factory=list)
-    product_identification_helper: ProductIdentificationHelper | None = None
+    branches: list[ProductPathStep] = Field(default_factory=list)
+    product_identification_helper: ProductHelper | None = None
 
     @model_validator(mode="after")
     def _a_branch_path(self) -> ClaimedProduct:

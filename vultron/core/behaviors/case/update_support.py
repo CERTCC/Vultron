@@ -41,7 +41,7 @@ def find_excluded_actor_ids(
     excluded = inert_participants(case, dl)
     if excluded:
         # One line per broadcast, not per participant: an inert participant
-        # is routine under ADR-0114, but whom an update skipped is worth
+        # is routine under ADR-0213, but whom an update skipped is worth
         # one operator-visible line.
         logger.info(
             "case_update_broadcast: %d participant(s) not sent content on case '%s'"
