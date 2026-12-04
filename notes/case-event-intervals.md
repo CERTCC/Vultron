@@ -4,14 +4,17 @@ status: draft
 kind: plan
 tracks:
   - "#6717"   # idea: when B comes before A, A follows within a bounded time
+  - "#6966"   # the interval query over the case event history
+  - "#6891"   # the shadow tool's Margin column reads the query
+  - "#6967"   # idea: a service-level expectation judges an interval
   - "#6721"   # epic: desiderata beyond event order
 description: >
   The plan for timing a case: one query gives the interval between any two
   event kinds of the case event history, read from the event times it already
   records, as done, open at an as-of time, or cut off by the close that stopped
-  the second event from being recorded. The case shadow tool shows each
-  desideratum's interval beside its mark. Judging an interval good or bad (a
-  service-level expectation) is left for later. Holds each ruling with its
+  the second event from being recorded. The case shadow tool's Margin column
+  (#6891) reads its margins and bounds from the query. Judging an interval good
+  or bad (a service-level expectation) is left for later. Holds each ruling with its
   reason, the order of the work and the requirement text each Task adds.
 related_specs:
   - specs/case-event-history.yaml
@@ -61,12 +64,14 @@ of it is built yet.
   Reason: both are the same computation, and a later expectation may limit
   either (#6717).
 - **No limit, level or colour yet.** Judging an interval acceptable is a
-  service-level expectation, deferred to its own Idea. Reason: the user does not
-  yet declare expectation values; shipped values would become the numbers cases
-  are judged by (#6717).
+  service-level expectation, deferred to its own Idea (#6967). Reason: the user
+  does not yet declare expectation values; shipped values would become the
+  numbers cases are judged by (#6717).
 
 ## Means Decided Without a Ruling
 
+- **Margin is the glossary's word for a desideratum's interval** (`CONTEXT.md`);
+  avoid "delta-t" and "gap" in code and docs.
 - **The caller passes the as-of time; the query never reads a clock.** Reason: a
   recorded case gives the same intervals on every run, as act times never come
   from a clock read elsewhere (ADR-0176).
@@ -83,14 +88,17 @@ of it is built yet.
 - **An end the source cannot observe makes the interval unknown**, never a
   number. Reason: a VINCE export cannot show some events, and the shadow tool
   already marks their desiderata unknown, not met or broken.
-- **The shadow tool's as-of time** is the current time for a case read from a
-  running Vultron node, and the commit stamp of the last shown entry for a
-  recorded file or a past step. Reason: a recorded case is read as it stood.
+- **The shadow tool's as-of time is the commit stamp of the last entry the
+  reading holds**, for a followed node, a recorded file and a past step alike,
+  never the wall clock (#6891, `CONTEXT.md` § Margin). Reason: a followed case's
+  bound then moves only when an entry arrives.
 
 ## Order
 
 - **The query first.** It reads only the case event history.
-- **The shadow tool's display follows it.**
+- **The shadow tool's Margin column (#6891) reads the query.** A desideratum's
+  margin is the query's interval, signed by which event came first; a cut-off
+  interval adds a form to that column's bounds, naming the close.
 - **The embargo-outlive goal (#6899) reuses the query** if it lands second: its
   measure is the interval from the first P, X or A to the embargo's exit on commit
   stamps, with the 24-hour allowance as the first limit on an interval
@@ -120,13 +128,11 @@ IDs are proposals; each Task takes the next free ID in the named group.
 - An interval with an end the source cannot observe MUST be unknown.
 - The layer MUST NOT judge an interval against a limit.
 
-### The display (case-shadow, beside the Desiderata table's marks)
+### The display (case-shadow)
 
-- Each met, broken or open cell of the Desiderata table MUST show its
-  desideratum's interval for that vendor, and whether it is done, open or cut
-  off by a report close or the case close; an unknown or unscored cell MUST
-  show none.
-- The tool MUST time a case read from a running Vultron node against the current
-  time, and a recorded case or a past step against the commit stamp of its last
-  shown entry.
-- The display MUST NOT colour or mark an interval as good or bad.
+The Margin column's requirement text is #6891's. This plan adds one item to
+it:
+
+- A bound whose interval a close cut off MUST show the close that cut it off,
+  a report close or the case close, measured to that close, not to the last
+  entry.
