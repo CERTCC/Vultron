@@ -56,6 +56,7 @@ from vultron.adapters.outbox_sealed_body import (
     read_sealed_body_dict,
 )
 from vultron.core.models.case_participant import CaseParticipant
+from vultron.core.models.embargo_termination import EmbargoTermination
 from vultron.core.models.use_case_result import (
     HandlerDisposition,
     HandlerResult,
@@ -78,8 +79,8 @@ from vultron.wire.as2.factories import (
     add_note_to_case_activity,
     announce_embargo_activity,
     em_propose_embargo_activity,
-    remove_embargo_from_case_activity,
     rm_close_case_activity,
+    terminate_embargo_activity,
     withdraw_from_embargo_activity,
 )
 from vultron.wire.as2.vocab.base.objects.activities.base import as_Activity
@@ -282,8 +283,8 @@ def test_owner_answer_to_first_proposal_does_not_depend_on_its_entry(
         # One in-memory store per actor id: close it before the next order.
         dl.close()
 
-    # The owner's acceptance is its activation for the case (ADR-0180).
-    assert answers[False] == ["Add"]
+    # The owner's acceptance is its activation for the case (ADR-0199).
+    assert answers[False] == ["Update"]
     assert answers[True] == answers[False]
 
 
@@ -502,9 +503,9 @@ def test_paused_signatory_ending_notices_converge_in_either_order() -> None:
             to=[replica.actor_id],
             at=authored_at(),
         )
-        remove = remove_embargo_from_case_activity(
+        remove = terminate_embargo_activity(
             revision,
-            origin=notices.CASE_ID,
+            EmbargoTermination.other(),
             context=notices.CASE_ID,
             actor=notices.MANAGER,
             to=[replica.actor_id],

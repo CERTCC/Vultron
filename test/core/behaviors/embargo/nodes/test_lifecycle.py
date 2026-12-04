@@ -27,6 +27,7 @@ from test.core.behaviors.embargo.nodes.conftest import (
     make_case_with_manager,
 )
 from test.support.act_runner import run_tree
+from test.support.error_sides import NON_REFUSAL_VULTRON_ERRORS
 from test.support.future_dates import days_from_now
 from test.support.ledger import committed_semantic_types
 from test.support.objects import authored_at, make
@@ -51,11 +52,12 @@ from vultron.core.models.case_participant import CaseParticipant
 from vultron.core.models.embargo_termination import EmbargoTermination
 from vultron.core.models.pending_assertion import ASSERTED_ACTIVITY_KEY
 from vultron.core.states.em import EM
+from vultron.core.states.embargo_register import EmbargoRegisterStatus
 from vultron.core.states.participant_embargo_consent import (
     EmbargoConsentState,
 )
 from vultron.enums.roles import CVDRole
-from vultron.errors import INTERNAL_FAULTS, VultronError
+from vultron.errors import VultronError
 from vultron.wire.as2.vocab.objects.case_participant import as_CaseParticipant
 from vultron.wire.as2.vocab.objects.embargo_event import as_EmbargoEvent
 
@@ -120,6 +122,15 @@ def _make_factory() -> MagicMock:
 # ---------------------------------------------------------------------------
 
 
+def _is_termination(activity: VultronActivity) -> bool:
+    """Whether *activity* is a termination ``Update(EmbargoEvent)``."""
+    return (
+        activity.type_ == "Update"
+        and getattr(activity.object_, "status", None)
+        == EmbargoRegisterStatus.TERMINATED
+    )
+
+
 class TestTerminateEmbargoBT:
     """Tests for the shared terminate_embargo_bt factory (BT-19-001).
 
@@ -145,6 +156,7 @@ class TestTerminateEmbargoBT:
                 tuple[str, str],
                 factory.terminate_embargo(
                     embargo_id=_embargo_id(case),
+                    termination=EmbargoTermination.other(),
                     case_id=case.id_,
                     actor=CASE_MANAGER_ACTOR,
                     to=to,
@@ -196,7 +208,7 @@ class TestTerminateEmbargoBT:
     def test_manager_teardown_is_addressed_to_the_others_only(
         self, use_builder: bool
     ):
-        """The manager's ``Remove`` reaches every other participant and never
+        """The manager's termination ``Update`` reaches every other participant and never
         the manager itself (CLP-10-032, #4112) — trigger and cascade alike."""
         _case, dl, _factory = self._run_as_manager(
             f"teb9{int(use_builder)}", use_builder=use_builder
@@ -205,7 +217,7 @@ class TestTerminateEmbargoBT:
         removes = [
             cast(VultronActivity, dl.read(i))
             for i in dl.outbox_list()
-            if cast(VultronActivity, dl.read(i)).type_ == "Remove"
+            if _is_termination(cast(VultronActivity, dl.read(i)))
         ]
         assert [r.to for r in removes] == [[OTHER_PARTICIPANT_ACTOR]]
         assert not any(
@@ -219,9 +231,9 @@ class TestTerminateEmbargoBT:
     def test_a_teardown_whose_commit_fails_leaves_nothing_in_the_outbox(
         self, monkeypatch: pytest.MonkeyPatch, use_builder: bool
     ):
-        """No ``Remove`` reaches a participant without the entry recording it.
+        """No termination ``Update`` reaches a participant unrecorded.
 
-        The ``Remove`` is queued before it is committed (ADR-0119), in the
+        The ``Update`` is queued before it is committed (ADR-0119), in the
         same act, so a failed commit rolls it back out of the outbox —
         trigger and cascade alike (OX-03-002, ADR-0146).
         """
@@ -245,15 +257,15 @@ class TestTerminateEmbargoBT:
         assert not [
             i
             for i in dl.outbox_list()
-            if cast(VultronActivity, dl.read(i)).type_ == "Remove"
-        ], "an unrecorded Remove was left in the outbox"
+            if _is_termination(cast(VultronActivity, dl.read(i)))
+        ], "an unrecorded termination Update was left in the outbox"
         assert EMBARGO_TEARDOWN_SEMANTIC_TYPE not in committed_semantic_types(
             dl, case.id_
         )
 
     @pytest.mark.spec("EP-09-008")
     def test_non_manager_asks_and_writes_nothing(self):
-        """A non-manager's terminate queues the ``Remove`` to the CASE_MANAGER
+        """A non-manager's terminate queues its ``Update`` to the CASE_MANAGER
         and leaves the embargo in force (PCR-08-001, #4112)."""
         case, _cm, manager_dl = make_case_with_manager("teb10")
         # A BT's store follows its executing actor (BT-05-005): the
@@ -274,6 +286,7 @@ class TestTerminateEmbargoBT:
                 tuple[str, str],
                 factory.terminate_embargo(
                     embargo_id=_embargo_id(case),
+                    termination=EmbargoTermination.other(),
                     case_id=case.id_,
                     actor=OTHER_PARTICIPANT_ACTOR,
                     to=to,
@@ -302,7 +315,7 @@ class TestTerminateEmbargoBT:
         assert updated.active_embargo is not None
         queued = [cast(VultronActivity, dl.read(i)) for i in dl.outbox_list()]
         assert [(a.type_, a.to) for a in queued] == [
-            ("Remove", [CASE_MANAGER_ACTOR])
+            ("Update", [CASE_MANAGER_ACTOR])
         ]
         assert result_out[ASSERTED_ACTIVITY_KEY] == queued[0].id_
         assert committed_semantic_types(dl, case.id_) == []
@@ -324,6 +337,7 @@ class TestTerminateEmbargoBT:
                 tuple[str, str],
                 factory.terminate_embargo(
                     embargo_id=embargo.id_,
+                    termination=EmbargoTermination.other(),
                     case_id=case.id_,
                     actor=ACTOR_ID,
                     to=to,
@@ -616,21 +630,25 @@ class TestValidateEmbargoRevisionStateNode:
         assert node.status == py_trees.common.Status.SUCCESS
         assert result_out.get("em_before") == EM.ACTIVE
 
-    def test_returns_failure_when_em_state_raises_value_error(self):
-        """FAILURE when ``case.em_state`` raises ValueError (no derivable EM).
+    def test_returns_failure_when_em_state_is_not_derivable(self):
+        """FAILURE when ``case.em_state`` cannot be derived (ADR-0122).
 
-        AC-3 guard: the try/except ValueError around the ``case.em_state``
-        read must map to FAILURE so that callers do not attempt a revision
-        proposal when the case's EM state cannot be derived (ADR-0122).
+        AC-3 guard: a register that breaks its invariants, which
+        ``derive_em`` refuses with ``VultronInvalidStateTransitionError``,
+        maps to FAILURE so that callers do not attempt a revision proposal.
+        Any other error is a bug and leaves the tree (BTND-09-004).
         """
         from unittest.mock import MagicMock, PropertyMock
 
         from vultron.core.models.case import VulnerabilityCase
+        from vultron.errors import VultronInvalidStateTransitionError
 
         mock_case = MagicMock(spec=VulnerabilityCase)
         object.__setattr__(mock_case, "case_participants", [])
         type(mock_case).em_state = PropertyMock(
-            side_effect=ValueError("no derivable EM state")
+            side_effect=VultronInvalidStateTransitionError(
+                "no derivable EM state"
+            )
         )
 
         mock_dl = MagicMock()
@@ -802,7 +820,7 @@ class TestLifecycleNodeInternalFaults:
         "deciding", [False, True], ids=["write", "decide"]
     )
     @pytest.mark.parametrize(
-        "fault", INTERNAL_FAULTS, ids=lambda f: f.__name__
+        "fault", NON_REFUSAL_VULTRON_ERRORS, ids=lambda f: f.__name__
     )
     def test_an_internal_fault_is_raised_not_refused(
         self,

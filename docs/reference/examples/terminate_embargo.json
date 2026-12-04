@@ -4,14 +4,16 @@
     "https://certcc.github.io/Vultron/ns/context.jsonld",
     "https://w3id.org/security/data-integrity/v2"
   ],
-  "type": "Remove",
-  "id": "urn:uuid:7eff95a9-44a6-4079-8313-aa90e5526cdd",
-  "name": "https://vultron.example/organizations/vendorco Remove Embargo for VendorCo Case #20260601 from urn:uuid:e54656f1-e9c8-4ec5-9a69-6cbf725e510a",
+  "type": "Update",
+  "id": "urn:uuid:4a6c1e39-2a7a-493c-8d53-3330b3ae1c1e",
+  "name": "https://vultron.example/organizations/vendorco Update Embargo for VendorCo Case #20260601",
+  "context": "urn:uuid:e54656f1-e9c8-4ec5-9a69-6cbf725e510a",
   "published": "2026-06-01T19:12:00.000000+00:00",
   "updated": "2026-06-01T19:12:00.000000+00:00",
-  "summary": "The embargo ended early: the fix is deployed.",
+  "to": [
+    "https://vultron.example/case-actors/vendorco-case-actor"
+  ],
   "actor": "https://vultron.example/organizations/vendorco",
-  "origin": "urn:uuid:e54656f1-e9c8-4ec5-9a69-6cbf725e510a",
   "object": {
     "id": "urn:uuid:e54656f1-e9c8-4ec5-9a69-6cbf725e510a/embargo_events/2026-08-30T00:00:00+00:00",
     "type": [
@@ -25,24 +27,14 @@
     "published": "2026-06-01T19:12:00.000000+00:00",
     "updated": "2026-06-01T19:12:00.000000+00:00",
     "content": "We propose to embargo VendorCo Case #20260601 for 90 days.",
-    "status": "PROPOSED",
-    "@context": [
-      "https://w3id.org/security/data-integrity/v2"
-    ],
-    "proof": {
-      "@context": [
-        "https://w3id.org/security/data-integrity/v2"
-      ],
-      "type": "DataIntegrityProof",
-      "cryptosuite": "eddsa-jcs-2022",
-      "verificationMethod": "https://vultron.example/organizations/vendorco#main-key",
-      "proofPurpose": "assertionMethod",
-      "created": "2026-06-01T19:12:00.000000+00:00",
-      "proofValue": "z2YLJT5VLnxg4bLmwGxefuf5huZA8K3VYGma3dWQ4w7NUYg2HiUvsApCAYroiCxA2DwigWd7am1Vfo7wNPHmpmUNe"
+    "status": "TERMINATED",
+    "termination": {
+      "cause": {
+        "kind": "FIX_DEPLOYED"
+      },
+      "causedBy": "urn:uuid:4a6c1e39-2a7a-493c-8d53-3330b3ae1c1e",
+      "summary": "The embargo ended early: the fix is deployed."
     }
-  },
-  "terminationCause": {
-    "kind": "FIX_DEPLOYED"
   },
   "proof": {
     "@context": [
@@ -55,6 +47,6 @@
     "verificationMethod": "https://vultron.example/organizations/vendorco#main-key",
     "proofPurpose": "assertionMethod",
     "created": "2026-06-01T19:12:00.000000+00:00",
-    "proofValue": "zqEsSr1Ab8stai8kCM7tSH5LxdrKyCq1SiGVsiCtDrs5xCctFfsRtfGutZmFxuuuDv7Mka6pbEZ8dAGWQLygRLc5"
+    "proofValue": "z3tQ3rTKxd4S5VnUc2h2XwPDA7GgJRbdz5MURvjnfESQRNbr6MPv3RJpZwQqJBE5psHTgs8L6P77hXyLECPXb48S4"
   }
 }

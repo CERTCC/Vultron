@@ -150,10 +150,7 @@ class _ThreatTerminationSkipConditionNode(DataLayerConditionWithPorts):
         case_obj = self.datalayer.read_case(self.case_id)
         if case_obj is None:
             return None
-        try:
-            return case_obj.current_status
-        except ValueError, IndexError:
-            return None
+        return case_obj.current_status_or_none
 
     def _threat_present(self) -> bool:
         """Return True if pxa state has at least one of P, X, or A set."""

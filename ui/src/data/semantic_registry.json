@@ -282,9 +282,9 @@
       "phrase": "{actor} announced the case"
     },
     {
-      "semanticType": "remove_embargo_event_from_case",
-      "wire": "Remove(EmbargoEvent)",
-      "phrase": "{actor} removed an embargo from the case"
+      "semanticType": "terminate_embargo_on_case",
+      "wire": "Update(EmbargoEvent{status: TERMINATED})[context=VulnerabilityCase]",
+      "phrase": "{actor} ended the embargo"
     },
     {
       "semanticType": "announce_embargo_event_to_case",
@@ -313,12 +313,12 @@
     },
     {
       "semanticType": "activate_embargo_on_case",
-      "wire": "Add(EmbargoEvent)[target=VulnerabilityCase]",
+      "wire": "Update(EmbargoEvent{status: ACTIVE})[context=VulnerabilityCase]",
       "phrase": "{actor} activated the embargo"
     },
     {
       "semanticType": "reject_embargo_proposal_on_case",
-      "wire": "Reject(EmbargoEvent)[target=VulnerabilityCase]",
+      "wire": "Update(EmbargoEvent{status: REJECTED})[context=VulnerabilityCase]",
       "phrase": "{actor} rejected the proposed embargo"
     },
     {

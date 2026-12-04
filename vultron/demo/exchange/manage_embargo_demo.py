@@ -19,7 +19,7 @@ Demonstrates the workflow for managing an embargo via the Vultron API.
 This demo script showcases two embargo management paths:
 
 1. Activate-and-terminate path: coordinator proposes embargo → vendor accepts
-   → embargo is activated → vendor terminates (removes) the embargo
+   → embargo is activated → vendor terminates the embargo
 2. Reject-and-repropose path: coordinator proposes embargo → vendor rejects
    → coordinator proposes a revised embargo → vendor accepts → activated
 
@@ -45,7 +45,10 @@ inboxes.
 import logging
 from collections.abc import Callable, Sequence
 
-from vultron.core.models.embargo_termination import OtherCause
+from vultron.core.models.embargo_termination import (
+    EmbargoTermination,
+    OtherCause,
+)
 from vultron.core.states.em import is_em_embargo_active
 from vultron.demo import wall_clock
 from vultron.demo.helpers.embargo import case_minted_at, make_embargo_event
@@ -68,7 +71,7 @@ from vultron.demo.utils import (  # noqa: F401 — BASE_URL needed for test monk
 from vultron.wire.as2.factories import (
     announce_embargo_activity,
     em_propose_embargo_activity,
-    remove_embargo_from_case_activity,
+    terminate_embargo_activity,
 )
 from vultron.wire.as2.vocab.base.objects.actors import as_Actor
 
@@ -88,10 +91,10 @@ def demo_activate_then_terminate(
     1. Setup: initialize case with two participants (vendor + coordinator)
     2. Coordinator proposes embargo (EmProposeEmbargoActivity → vendor inbox)
     3. Vendor, the case owner and CASE_MANAGER, activates the embargo:
-       Add(EmbargoEvent)[target=VulnerabilityCase] → vendor inbox (ADR-0180)
+       Update(EmbargoEvent{status: ACTIVE}) → vendor inbox (ADR-0199)
     4. Vendor announces embargo to participants
     5. Verify case has active embargo
-    6. Vendor terminates (removes) the embargo (RemoveEmbargoFromCaseActivity)
+    6. Vendor terminates the embargo (an Update of its status, ADR-0203)
     7. Verify case has no active embargo
 
     This follows the activate → terminate branch in
@@ -159,23 +162,23 @@ def demo_activate_then_terminate(
                         " embargo, but active_embargo is None."
                     )
 
-        with demo_step(
-            "Step 6: Vendor terminates (removes) the active embargo"
-        ):
-            remove = remove_embargo_from_case_activity(
+        with demo_step("Step 6: Vendor terminates the active embargo"):
+            terminate = terminate_embargo_activity(
                 embargo,
-                actor=vendor.id_,
-                origin=case.id_,
                 # The summary gives the account of an OTHER cause.
-                cause=OtherCause(),
+                EmbargoTermination(
+                    cause=OtherCause(),
+                    summary=f"Terminating embargo for {case.name}.",
+                ),
+                actor=vendor.id_,
+                context=case.id_,
                 # The vendor is addressed too: its own outbox delivers to the
                 # recipients named, and this demo's receiver is the vendor.
                 to=[f"{case.id_}/participants", vendor.id_],
-                summary=f"Terminating embargo for {case.name}.",
                 at=wall_clock.now(),
             )
-            logger.info("Removing embargo from case: %s", logfmt(remove))
-            post_to_inbox_and_wait(client, vendor.id_, remove)
+            logger.info("Ending embargo on case: %s", logfmt(terminate))
+            post_to_inbox_and_wait(client, vendor.id_, terminate)
 
         with demo_step(
             "Step 7: Verify case has no active embargo after termination"
@@ -214,11 +217,11 @@ def demo_reject_then_repropose(
     1. Setup: initialize case with two participants (vendor + coordinator)
     2. Coordinator proposes first embargo (45-day)
     3. Vendor, the case owner, rejects the proposal:
-       Reject(EmbargoEvent)[target=VulnerabilityCase] → vendor inbox (ADR-0122)
+       Update(EmbargoEvent{status: REJECTED}) → vendor inbox (ADR-0199)
     4. Verify case has no active embargo after rejection
     5. Coordinator proposes a revised embargo (90-day)
     6. Vendor, the case owner, activates the revised proposal:
-       Add(EmbargoEvent)[target=VulnerabilityCase] → vendor inbox
+       Update(EmbargoEvent{status: ACTIVE}) → vendor inbox
     7. Verify case has active embargo
 
     This follows the reject → re-propose → accept branch in

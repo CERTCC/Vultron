@@ -39,18 +39,19 @@ from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.adapters.driven.sync_activity_adapter import SyncActivityAdapter
 from vultron.adapters.driven.wire_render.as2 import As2WireRenderAdapter
 from vultron.core.models.case import VulnerabilityCase
+from vultron.core.models.embargo_termination import EmbargoTermination
 from vultron.core.models.use_case_result import HandlerDisposition
 from vultron.core.use_cases.received.embargo import (
     AcceptInviteToEmbargoOnCaseReceivedUseCase,
     ActivateEmbargoOnCaseReceivedUseCase,
     RejectEmbargoProposalOnCaseReceivedUseCase,
-    RemoveEmbargoEventFromCaseReceivedUseCase,
+    TerminateEmbargoOnCaseReceivedUseCase,
 )
 from vultron.errors import VultronValidationError
 from vultron.wire.as2.factories import (
     em_accept_embargo_activity,
     em_propose_embargo_activity,
-    remove_embargo_from_case_activity,
+    terminate_embargo_activity,
 )
 from vultron.wire.as2.vocab.objects.embargo_event import as_EmbargoEvent
 from vultron.wire.as2.vocab.objects.vulnerability_case import (
@@ -116,7 +117,7 @@ class TestEmbargoMessagesForUnknownCaseAreRefused:
         )
         activity = factory(
             embargo,
-            target=make(
+            context=make(
                 as_VulnerabilityCase,
                 attributed_to=CASE_OWNER_ID,
                 id_="https://example.org/cases/nope",
@@ -242,7 +243,7 @@ class TestEmbargoMessagesForUnknownCaseAreRefused:
 
 class TestFailedTeardownIsRefused:
     @pytest.mark.spec("HP-01-003")
-    def test_remove_active_embargo_with_failing_step(
+    def test_terminate_active_embargo_with_failing_step(
         self, make_payload, monkeypatch
     ):
         """A teardown step that fails is reported, not absorbed (#2255)."""
@@ -273,9 +274,10 @@ class TestFailedTeardownIsRefused:
         dl.create(case)
         dl.create(embargo)
 
-        activity = remove_embargo_from_case_activity(
+        activity = terminate_embargo_activity(
             embargo,
-            origin=make(
+            EmbargoTermination.other(),
+            context=make(
                 as_VulnerabilityCase, attributed_to=CASE_OWNER_ID, id_=case.id_
             ),
             actor=_VENDOR,
@@ -285,7 +287,7 @@ class TestFailedTeardownIsRefused:
         event = make_payload(activity, receiving_actor_id=_COORD, at=dl)
 
         result = run_in_act(
-            RemoveEmbargoEventFromCaseReceivedUseCase(
+            TerminateEmbargoOnCaseReceivedUseCase(
                 dl,
                 event,
                 sync_port=SyncActivityAdapter(dl),

@@ -108,7 +108,7 @@ upstream of Vultron, which starts at `Offer(VulnerabilityReport)`.
 | `>_ProcessEMMessagesBt_78` + `>__HandleEv_161` | EV (embargo revise) | `InviteToEmbargoOnCaseReceivedUseCase` (revision Invite) |
 | `>_ProcessEMMessagesBt_78` + `>__HandleEa_148` / `>__HandleEc_191` | EA / EC (accept) | `ActivateEmbargoOnCaseReceivedUseCase` (the Case Owner's decision, MSM-02-002/005) |
 | `>_ProcessEMMessagesBt_78` + `>__HandleEr_113` / `>__HandleEj_183` | ER / EJ (reject) | `RejectEmbargoProposalOnCaseReceivedUseCase`; ER also the CASE_MANAGER's abandonment via `RejectInviteToEmbargoOnCaseReceivedUseCase` (MSM-02-004/006) |
-| `>_ProcessEMMessagesBt_78` + `>__HandleEt_98` | ET (embargo terminate) | `RemoveEmbargoEventFromCaseReceivedUseCase` |
+| `>_ProcessEMMessagesBt_78` + `>__HandleEt_98` | ET (embargo terminate) | `TerminateEmbargoOnCaseReceivedUseCase` |
 | `>_ProcessCSMessagesBt_277` | CV/CF/CD/CP/CX messages | CS-state use cases |
 
 A Participant's `Accept`/`Reject(Invite(EmbargoEvent))` is its own consent (PEC),

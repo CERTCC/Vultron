@@ -844,32 +844,34 @@ groups:
   occasions:
   - anchor: embargo-termination
     heading: Embargo Termination (ET)
-    when: the Case Owner terminates the active embargo
-    send: Remove(EmbargoEvent)
+    when: the Case Owner ends the active embargo early
+    send: 'Update(EmbargoEvent{status: TERMINATED})[context=VulnerabilityCase]'
     send_to: the CASE_MANAGER
     sent_by: the CASE_MANAGER or the Case Owner
-    semantics: remove_embargo_event_from_case
+    semantics: terminate_embargo_on_case
     shorthand: ET
     status: direct
-    description: Terminates the embargo with immediate effect.
+    description: Ends the embargo with immediate effect, with the cause the Case Owner names.
+      The CASE_MANAGER admits it as the ledger entry, or refuses it with a refusal notice.
     seen_in:
     - path: howto/activitypub/activities/manage_embargo.md
       title: How to Revise or Terminate an Embargo
-    example: remove_embargo
+    example: terminate_embargo
   - anchor: embargo-termination-notice
     heading: Tell a participant the embargo has ended
-    when: the CASE_MANAGER ends the active embargo, on its own decision or on the Case Owner's
-    send: Remove(EmbargoEvent)
+    when: the CASE_MANAGER tells a signatory the ledger no longer reaches that the active
+      embargo has ended
+    send: 'Update(EmbargoEvent{status: TERMINATED})[context=VulnerabilityCase]'
     send_to: a participant
     sent_by: the CASE_MANAGER
-    semantics: remove_embargo_event_from_case
+    semantics: terminate_embargo_on_case
     status: direct
     description: Tells one participant that the embargo has ended, with immediate effect.
-      The CASE_MANAGER sends one to each participant other than itself, naming the Case Owner
-      in `attributedTo` and the Case Owner's request in `inReplyTo` when the Case Owner asked
-      for the termination.
+      It carries the termination the CASE_MANAGER recorded, whose `causedBy` names the act
+      that ended the embargo, and names that act in `inReplyTo`.
     notes: The wire form is the Embargo Termination (ET) a Case Owner sends; only its sender
-      and addressee differ.
+      and addressee differ. The CASE_MANAGER's own end at the end time or on a threat signal
+      has the same form, sent to every other participant.
     seen_in:
     - path: howto/activitypub/activities/manage_embargo.md
       title: How to Revise or Terminate an Embargo
@@ -1054,7 +1056,7 @@ groups:
     heading: Embargo Proposal Acceptance (EA)
     when: the Case Owner decides to activate a proposed embargo for a case with no active
       embargo
-    send: Add(EmbargoEvent)[target=VulnerabilityCase]
+    send: 'Update(EmbargoEvent{status: ACTIVE})[context=VulnerabilityCase]'
     send_to: the CASE_MANAGER
     sent_by: the Case Owner
     distinguished_by: EM state `PROPOSED`
@@ -1070,7 +1072,7 @@ groups:
   - anchor: embargo-revision-acceptance
     heading: Embargo Revision Acceptance (EC)
     when: the Case Owner decides to replace the active embargo with a proposed revision
-    send: Add(EmbargoEvent)[target=VulnerabilityCase]
+    send: 'Update(EmbargoEvent{status: ACTIVE})[context=VulnerabilityCase]'
     send_to: the CASE_MANAGER
     sent_by: the Case Owner
     distinguished_by: EM state `REVISE`
@@ -1086,7 +1088,7 @@ groups:
   - anchor: reject-embargo-proposal
     heading: Reject embargo proposal
     when: the Case Owner decides to reject a proposed embargo for a case with no active embargo
-    send: Reject(EmbargoEvent)[target=VulnerabilityCase]
+    send: 'Update(EmbargoEvent{status: REJECTED})[context=VulnerabilityCase]'
     send_to: the CASE_MANAGER
     sent_by: the Case Owner
     distinguished_by: EM state `PROPOSED`
@@ -1102,7 +1104,7 @@ groups:
   - anchor: embargo-revision-rejection
     heading: Embargo Revision Rejection (EJ)
     when: the Case Owner decides to reject a proposed revision
-    send: Reject(EmbargoEvent)[target=VulnerabilityCase]
+    send: 'Update(EmbargoEvent{status: REJECTED})[context=VulnerabilityCase]'
     send_to: the CASE_MANAGER
     sent_by: the Case Owner
     distinguished_by: EM state `REVISE`

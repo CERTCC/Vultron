@@ -278,15 +278,6 @@ class SendEmbargoInviteAnswerNode(_SendEmbargoActivityBase):
             at=self._require_act_instant(),
         )
 
-    def _on_outbox_write_failure(
-        self, activity_id: str, exc: Exception
-    ) -> Status:
-        self.feedback_message = (
-            f"outbox write failed for {self._verb}(Invite) '{activity_id}':"
-            f" {exc}"
-        )
-        return Status.FAILURE
-
     def update(self) -> Status:
         status = super().update()
         if status is not Status.SUCCESS:

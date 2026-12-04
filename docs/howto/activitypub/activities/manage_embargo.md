@@ -9,7 +9,7 @@ subject: protocol
 
 Use this guide once a case already has an active embargo.
 A revision runs the same propose, accept, or reject cycle that established the embargo.
-A termination removes the embargo outright.
+A termination ends the embargo outright.
 You finish with the case at Embargo Management (EM) state `EM.ACTIVE` under new terms, or at `EM.EXITED`.
 A participant that no longer wants to be bound by the embargo can also withdraw from it.
 A withdrawal does not change the EM state of the case.
@@ -51,11 +51,11 @@ flowchart TB
         EmRejectEmbargo["Refuse the revision<br/>Reject(Invite(EmbargoEvent))"]
     end
     subgraph Case Owner decides
-        ActivateEmbargo["Embargo Revision Acceptance (EC)<br/>Add(EmbargoEvent)[target=VulnerabilityCase]"]
-        RejectEmbargoProposal["Embargo Revision Rejection (EJ)<br/>Reject(EmbargoEvent)[target=VulnerabilityCase]"]
+        ActivateEmbargo["Embargo Revision Acceptance (EC)<br/>Update(EmbargoEvent{status: ACTIVE})"]
+        RejectEmbargoProposal["Embargo Revision Rejection (EJ)<br/>Update(EmbargoEvent{status: REJECTED})"]
     end
-    subgraph as:Remove
-        RemoveEmbargoFromCase["Embargo Termination (ET)<br/>Remove(EmbargoEvent)"]
+    subgraph as:Update
+        TerminateEmbargoOnCase["Embargo Termination (ET)<br/>Update(EmbargoEvent{status: TERMINATED})"]
     end
     subgraph as:Announce
         AnnounceEmbargo["Announce the embargo terms<br/>Announce(EmbargoEvent)"]
@@ -72,8 +72,8 @@ flowchart TB
     d -->|n| RejectEmbargoProposal
     ActivateEmbargo --> t
     RejectEmbargoProposal --> t
-    t -->|y| RemoveEmbargoFromCase
-    RemoveEmbargoFromCase --> AnnounceEmbargo
+    t -->|y| TerminateEmbargoOnCase
+    TerminateEmbargoOnCase --> AnnounceEmbargo
     AnnounceEmbargo --> exited([EM.EXITED])
 ```
 
@@ -98,8 +98,9 @@ An initial proposal, Embargo Proposal (EP), uses the same activity.
 
     {% include-markdown "../../../reference/messages/_occasions/embeds/refuse-embargo-revision.md" %}
 
-3. When you judge that the revision has carried, send Embargo Revision Acceptance (EC), `Add(EmbargoEvent)`, as Case Owner, with the revised `EmbargoEvent` as its `object` and the case as its `target`.
-   Name the revision's `Invite(EmbargoEvent)` in `inReplyTo`.
+3. When you judge that the revision has carried, send Embargo Revision Acceptance (EC), `Update(EmbargoEvent{status: ACTIVE})`, as Case Owner, with the revised `EmbargoEvent` as its `object`, its `status` set to `ACTIVE`, and the case as its `context`.
+   Keep the terms of the revision as proposed, because the CASE_MANAGER refuses an `Update` that changes a term.
+   Name the proposer's own `Invite(EmbargoEvent)` for the revision in `inReplyTo`.
    Then send `Announce(EmbargoEvent)`.
    The revision replaces the active embargo.
    Your own consent to the revision is recorded too.
@@ -113,7 +114,7 @@ A revision uses the same activities as an initial proposal.
 The receiver uses the EM state of the case to distinguish a revision from an initial proposal.
 A proposal that arrives while the embargo is active is a revision (MSM-02).
 
-To keep the current terms, send Embargo Revision Rejection (EJ), `Reject(EmbargoEvent)`, with the same `object`, `target` and `inReplyTo` as Case Owner instead.
+To keep the current terms, send Embargo Revision Rejection (EJ), `Update(EmbargoEvent{status: REJECTED})`, with the same `context` and `inReplyTo` as Case Owner instead.
 The case returns to `EM.ACTIVE` under the original terms.
 The consent of every participant stays the same.
 The embargo does not lapse because a revision failed.
@@ -125,13 +126,15 @@ One exception applies: if the case is public, an exploit is public, or attacks a
 
 ## Terminate the embargo
 
-Embargo Termination (ET) is implemented in ActivityStreams as `Remove(EmbargoEvent)`.
+Embargo Termination (ET) is implemented in ActivityStreams as `Update(EmbargoEvent{status: TERMINATED, termination})[context=VulnerabilityCase]`.
 
-Send `Remove(EmbargoEvent)`.
+Send an `Update` whose `object` is the embargo in force, inline, with its terms unchanged and its `status` set to `TERMINATED`.
+Name the case in `context`.
 The case moves to `EM.EXITED`, with immediate effect.
 
-Use `terminationCause` to say why the embargo ends.
-Set its `kind` to one of these:
+Set the embargo's `termination` to say why the embargo ends.
+The `termination` must have a `cause`.
+Set the `cause`'s `kind` to one of these:
 
 - `END_TIME_REACHED`, with no detail, after its end time has passed.
   A receiver refuses an `END_TIME_REACHED` that is sent before the end time.
@@ -141,28 +144,32 @@ Set its `kind` to one of these:
   Give the account in `summary`.
 
 Every cause except `END_TIME_REACHED` ends the embargo before its end time.
-A `Remove(EmbargoEvent)` with no `terminationCause` also ends the embargo early.
-Do not put a reason in `content`: the protocol does not read it.
-If you want a human-readable account, put it in `summary`.
-The protocol does not read `summary`.
+A receiver refuses an `Update` whose `termination` has no `cause`.
+Do not put a reason in the activity's `content` or `summary`: the protocol does not read them.
+If you want a human-readable account, put it in the `termination`'s `summary`.
+The protocol does not read that `summary` either.
+The `termination`'s `causedBy` names the act that ended the embargo.
+If you leave it out, the CASE_MANAGER records the id of your `Update`.
 
 The CASE_MANAGER records the cause as you give it.
 If you end the embargo with the `terminate-embargo` trigger, give the cause as `cause` in the request body.
 Use the same `kind` and detail.
 A request with no `cause` is sent with an `OTHER` cause.
 The trigger refuses a `THREAT_SIGNAL` cause.
-A receiver refuses a `Remove(EmbargoEvent)` with an unknown `kind` or a missing or malformed detail.
+A receiver refuses an `Update` with an unknown `kind` or a missing or malformed detail.
 
 Do not use `THREAT_SIGNAL`.
-The CASE_MANAGER refuses `THREAT_SIGNAL` on every `Remove(EmbargoEvent)` except its own.
+The CASE_MANAGER refuses `THREAT_SIGNAL` on every termination `Update` except its own.
 To end the embargo because the vulnerability is public, an exploit is public or attacks are observed, send a case status update setting `P`, `X` or `A` instead.
 The CASE_MANAGER then ends the embargo itself, with a `THREAT_SIGNAL` cause naming the signals the case carries.
 
 {% include-markdown "../../../reference/messages/_occasions/embeds/embargo-termination.md" %}
 
 Only the CASE_MANAGER changes the case's EM state (EP-09-008).
-If you are not the CASE_MANAGER, address `Remove(EmbargoEvent)` to the CASE_MANAGER.
-If you are the CASE_MANAGER, address `Remove(EmbargoEvent)` to every other participant and never to yourself (EMB-19-001).
+If you are the Case Owner and not the CASE_MANAGER, address the `Update` to the CASE_MANAGER.
+The CASE_MANAGER admits your `Update` as the ledger entry, or refuses it with a refusal notice.
+It sends no `Accept` and no `Update` of its own (ADR-0199).
+If you are the CASE_MANAGER, address the `Update` to every other participant and never to yourself (EMB-19-001).
 
 {% include-markdown "../../../reference/messages/_occasions/embeds/embargo-termination-notice.md" %}
 
@@ -170,17 +177,17 @@ The CASE_MANAGER commits the termination to the case ledger and sends the entry 
 Your own copy of the case moves to `EM.EXITED` when the CASE_MANAGER's ledger entry for the termination reaches you.
 Your copy does not move when you send.
 
-When the CASE_MANAGER applies a Case Owner's termination that arrives before the end time, it then sends `Announce(EmbargoEvent)` naming the terminated embargo.
+When the CASE_MANAGER admits a Case Owner's termination that arrives before the end time, it then sends `Announce(EmbargoEvent)` naming the terminated embargo.
 It sends this announcement to every other active participant except a Closed Participant, the Case Owner included (EMB-19-001, CM-23-004).
 A termination the CASE_MANAGER starts itself sends no `Announce(EmbargoEvent)`.
 The CASE_MANAGER also sends no `Announce(EmbargoEvent)` for a Case Owner's termination that arrives after the end time.
-In that case, the CASE_MANAGER's own end-time check has already ended the embargo when the `Remove(EmbargoEvent)` arrives.
+In that case, the CASE_MANAGER's own end-time check has already ended the embargo when the Case Owner's `Update` arrives.
 
 {% include-markdown "../../../reference/messages/_occasions/embeds/announce-embargo-termination.md" %}
 
 !!! warning "Termination is not a revision"
 
-    `Remove(EmbargoEvent)` ends the embargo now.
+    `Update(EmbargoEvent{status: TERMINATED})` ends the embargo now.
     It does not propose a shorter embargo.
     If you want the embargo to end sooner but still exist, propose a revision with an earlier end time.
 
@@ -241,10 +248,10 @@ The trigger refuses the withdrawal in three cases:
 | What you sent | What to confirm |
 |---|---|
 | `Invite(EmbargoEvent)` on an active embargo | The case `em_state` is `REVISE`. |
-| `Add(EmbargoEvent)` with the case as `target`, as Case Owner | The case `em_state` is `ACTIVE` and the active embargo carries the new terms. |
-| `Reject(EmbargoEvent)` with the case as `target`, as Case Owner | The case `em_state` is `ACTIVE` and the terms are unchanged. |
+| `Update(EmbargoEvent{status: ACTIVE})`, as Case Owner | The case `em_state` is `ACTIVE` and the active embargo carries the new terms. |
+| `Update(EmbargoEvent{status: REJECTED})`, as Case Owner | The case `em_state` is `ACTIVE` and the terms are unchanged. |
 | `Reject(Invite(EmbargoEvent))` on a revision | Your consent row for the revision is `DECLINED`. The case `em_state` is still `REVISE`. |
-| `Remove(EmbargoEvent)` | Once the CASE_MANAGER's ledger entry arrives, the case `em_state` is `EXITED` and no embargo is active. |
+| `Update(EmbargoEvent{status: TERMINATED})` | Once the CASE_MANAGER's ledger entry arrives, the case `em_state` is `EXITED` and no embargo is active. |
 | `Leave(EmbargoEvent)` | Once the CASE_MANAGER's ledger entry arrives, your consent row for the embargo in force is `DECLINED`. The case `em_state` does not change. |
 
 ---

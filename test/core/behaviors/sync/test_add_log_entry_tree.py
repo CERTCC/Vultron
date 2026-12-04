@@ -588,7 +588,7 @@ def test_replica_does_not_buffer_forward_gap_entry_with_bad_hash(
 ACTIVE_EMBARGO_ID = f"{CASE_ID}/embargo_events/active"
 
 
-def _make_remove_embargo_entry(
+def _make_termination_entry(
     log_index: int, prev_hash: str = _ZERO_HASH
 ) -> CaseLedgerEntry:
     return _to_persistable_entry(
@@ -596,11 +596,17 @@ def _make_remove_embargo_entry(
             case_id=CASE_ID,
             log_index=log_index,
             object_id=f"https://example.org/activities/log-{log_index}",
-            semantic_type="remove_embargo_event_from_case",
+            semantic_type="terminate_embargo_on_case",
             payload_snapshot={
                 "id": f"https://example.org/activities/log-{log_index}",
+                "type": "Update",
                 "log_index": log_index,
-                "object": {"id": ACTIVE_EMBARGO_ID, "type": "EmbargoEvent"},
+                "object": {
+                    "id": ACTIVE_EMBARGO_ID,
+                    "type": "EmbargoEvent",
+                    "status": "TERMINATED",
+                    "termination": {"cause": {"kind": "OTHER"}},
+                },
             },
             prev_log_hash=prev_hash,
             received_at=ACT_AT,
@@ -623,16 +629,16 @@ def _make_case_with_em_active(
 
 
 class TestAddLogEntryAppliesEmbargoTeardown:
-    """Participant receiving remove_embargo log entry must reach EM.EXITED."""
+    """Participant receiving a termination entry must reach EM.EXITED."""
 
     @pytest.mark.spec("SYNC-12-001")
     @pytest.mark.spec("SYNC-12-002")
-    def test_participant_reaches_em_exited_on_remove_embargo_entry(
+    def test_participant_reaches_em_exited_on_termination_entry(
         self, bridge, datalayer, case_actor
     ):
-        """BT applies EM.EXITED when entry has remove_embargo_event_from_case."""
+        """BT applies EM.EXITED when entry has terminate_embargo_on_case."""
         case = _make_case_with_em_active(datalayer)
-        entry = _make_remove_embargo_entry(0, case.genesis_hash)
+        entry = _make_termination_entry(0, case.genesis_hash)
         event = _make_event(entry, actor_id=case_actor.id_)
 
         result = run_tree(
@@ -665,7 +671,7 @@ class TestAddLogEntryAppliesEmbargoTeardown:
         activate(case, ACTIVE_EMBARGO_ID)
         terminate(case)
         datalayer.create(case)
-        entry = _make_remove_embargo_entry(0)
+        entry = _make_termination_entry(0)
         datalayer.save(
             entry
         )  # pre-store to trigger CheckLogEntryAlreadyStored
@@ -711,7 +717,7 @@ class TestAddLogEntryAppliesEmbargoTeardown:
         activate(case, ACTIVE_EMBARGO_ID)
         terminate(case)
         datalayer.create(case)
-        entry = _make_remove_embargo_entry(0, case.genesis_hash)
+        entry = _make_termination_entry(0, case.genesis_hash)
         event = _make_event(entry, actor_id=case_actor.id_)
 
         result = run_tree(
@@ -1735,7 +1741,7 @@ class TestEffectsFailureBlocksPersist:
     ):
         """PersistReceivedLogEntry must NOT run when ApplyEmbargoTeardown returns FAILURE."""
         case = _make_case_with_em_active(datalayer)
-        entry = _make_remove_embargo_entry(0, case.genesis_hash)
+        entry = _make_termination_entry(0, case.genesis_hash)
         event = _make_event(entry, actor_id=case_actor.id_)
 
         tree = create_add_log_entry_tree(

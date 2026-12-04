@@ -87,9 +87,7 @@ _RCV_EMBARGO_EXPECTED_SEMANTIC_TYPES = [
         id="accept_invite_to_embargo_on_case",
     ),
     pytest.param("activate_embargo_on_case", id="activate_embargo_on_case"),
-    pytest.param(
-        "remove_embargo_event_from_case", id="remove_embargo_event_from_case"
-    ),
+    pytest.param("terminate_embargo_on_case", id="terminate_embargo_on_case"),
 ]
 
 #: Actors with per-actor chain / contiguity / completeness checks.
@@ -138,7 +136,7 @@ def test_rcv_embargo_events_recorded_in_order(
     The earliest entry of each type must precede the latest entry of the next:
     the proposal and its relayed invitations share one type, so the check is
     on the first and last of each rather than on a single entry.  The owner's
-    activation is its own type, ``Add(EmbargoEvent)[target=VulnerabilityCase]``
+    activation is its own type, ``Update(EmbargoEvent{status: ACTIVE})``
     (ADR-0122), so this proves the owner decided after the Vendor consented
     (EP-09-006) and before the embargo ended; the participants' consent rows
     are asserted by the scenario (DEMOMA-20-009, signatories on the

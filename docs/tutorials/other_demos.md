@@ -263,7 +263,7 @@ A coordinator proposes embargo terms with an Embargo Proposal (EP), `Invite(Emba
 The vendor then does one of two things:
 
 - The vendor **accepts** with `Accept(Invite(EmbargoEvent))`, its own consent to the terms.
-  Then, as Case Owner, it activates the embargo on the case with an Embargo Proposal Acceptance (EA), `Add(EmbargoEvent)[target=VulnerabilityCase]`, and announces it with `Announce(EmbargoEvent)`.
+  Then, as Case Owner, it activates the embargo on the case with an Embargo Proposal Acceptance (EA), `Update(EmbargoEvent{status: ACTIVE})`, and announces it with `Announce(EmbargoEvent)`.
   The Embargo Management (EM) state becomes `ACTIVE`.
 - The vendor **rejects** with `Reject(Invite(EmbargoEvent))`, its own refusal of the terms.
   The EM state does not change.
@@ -279,7 +279,7 @@ sequenceDiagram
     C->>V: Embargo Proposal (EP)<br/>Invite(EmbargoEvent)
     alt Vendor accepts
         V-->>C: Agree to the terms<br/>Accept(Invite(EmbargoEvent))
-        V->>V: Embargo Proposal Acceptance (EA)<br/>Add(EmbargoEvent)[target=VulnerabilityCase]
+        V->>V: Embargo Proposal Acceptance (EA)<br/>Update(EmbargoEvent{status: ACTIVE})
         V->>C: Announce(EmbargoEvent)
         Note over C,V: EM state = ACTIVE
     else Vendor rejects
@@ -377,7 +377,7 @@ This demo continues from an active embargo.
 Two paths are shown:
 
 1. **Activate and terminate**: the coordinator proposes, and the vendor accepts and activates.
-   Then the vendor ends the embargo with an Embargo Termination (ET), `Remove(EmbargoEvent)`.
+   Then the vendor ends the embargo with an Embargo Termination (ET), `Update(EmbargoEvent{status: TERMINATED})`.
    This moves the EM state to `EXITED`.
 2. **Reject and repropose**: the coordinator proposes 45-day terms, and the vendor rejects them.
    The coordinator proposes 90-day terms as a new proposal, and the vendor accepts and activates.
@@ -393,9 +393,9 @@ sequenceDiagram
     alt Path 1 — Activate then terminate
         C->>V: Embargo Proposal (EP)<br/>Invite(EmbargoEvent)
         V-->>C: Agree to the terms<br/>Accept(Invite(EmbargoEvent))
-        V->>V: Embargo Proposal Acceptance (EA)<br/>Add(EmbargoEvent)[target=VulnerabilityCase],<br/>then Announce(EmbargoEvent)
+        V->>V: Embargo Proposal Acceptance (EA)<br/>Update(EmbargoEvent{status: ACTIVE}),<br/>then Announce(EmbargoEvent)
         Note over C,V: EM state = ACTIVE
-        V->>C: Embargo Termination (ET)<br/>Remove(EmbargoEvent)
+        V->>C: Embargo Termination (ET)<br/>Update(EmbargoEvent{status: TERMINATED})
         Note over C,V: EM state = EXITED
     end
 
@@ -404,7 +404,7 @@ sequenceDiagram
         V-->>C: Refuse the terms<br/>Reject(Invite(EmbargoEvent))
         C->>V: Embargo Proposal (EP), 90 days<br/>Invite(EmbargoEvent)
         V-->>C: Agree to the terms<br/>Accept(Invite(EmbargoEvent))
-        V->>V: Embargo Proposal Acceptance (EA)<br/>Add(EmbargoEvent)[target=VulnerabilityCase]
+        V->>V: Embargo Proposal Acceptance (EA)<br/>Update(EmbargoEvent{status: ACTIVE})
         Note over C,V: EM state = ACTIVE
     end
 ```

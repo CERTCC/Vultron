@@ -30,6 +30,7 @@ from typing import Any, cast
 
 import pytest
 
+from test.support.error_sides import NON_REFUSAL_VULTRON_ERRORS
 from test.support.future_dates import days_from_now
 from test.support.objects import authored_at, make
 from test.support.owner_decision import (
@@ -53,6 +54,7 @@ from vultron.core.behaviors.embargo.nodes.teardown_guards import (
 )
 from vultron.core.models._helpers import now_utc
 from vultron.core.models.embargo_termination import (
+    EmbargoTermination,
     EndTimeReachedCause,
     OtherCause,
     TerminationCause,
@@ -67,13 +69,12 @@ from vultron.core.models.pending_assertion import (
 from vultron.core.models.use_case_result import HandlerDisposition
 from vultron.core.states.em import EM
 from vultron.errors import (
-    INTERNAL_FAULTS,
     VultronBTInternalError,
     VultronError,
 )
 from vultron.wire.as2.factories import (
     em_propose_embargo_activity,
-    remove_embargo_from_case_activity,
+    terminate_embargo_activity,
 )
 from vultron.wire.as2.vocab.objects.embargo_event import as_EmbargoEvent
 
@@ -255,7 +256,7 @@ def test_an_accept_answered_with_a_reject_gets_no_notice():
 
 
 # ---------------------------------------------------------------------------
-# The case owner's decision: Accept / Reject(EmbargoEvent)[target=VulnerabilityCase]
+# The case owner's decision: Accept / Update(EmbargoEvent{status: REJECTED})
 # ---------------------------------------------------------------------------
 
 
@@ -346,7 +347,7 @@ def test_an_owner_activation_with_pxa_set_gets_the_notice():
 
 
 # ---------------------------------------------------------------------------
-# Invite(EmbargoEvent) and Remove(EmbargoEvent)
+# Invite(EmbargoEvent) and the termination Update(EmbargoEvent)
 # ---------------------------------------------------------------------------
 
 
@@ -359,14 +360,13 @@ def _owner_remove(
     """OWNER asks the CASE_MANAGER to end the embargo in force."""
     embargo = net.stores[MANAGER].read(net.initial_embargo_id)
     assert isinstance(embargo, as_EmbargoEvent)
-    activity = remove_embargo_from_case_activity(
+    activity = terminate_embargo_activity(
         embargo,
-        origin=net.case_id,
+        EmbargoTermination(cause=cause or OtherCause()),
         context=net.case_id,
         actor=OWNER,
         to=[MANAGER],
-        cause=cause,
-        id_=f"{OWNER}/removes/{tag}",
+        id_=f"{OWNER}/terminations/{tag}",
         at=authored_at(),
     )
     body = activity.model_dump(mode="json", by_alias=True, exclude_none=True)
@@ -375,7 +375,7 @@ def _owner_remove(
 
 @pytest.mark.spec("CLP-05-001")
 @pytest.mark.spec("EMB-13-003")
-def test_an_untimely_end_time_remove_gets_the_notice():
+def test_an_untimely_end_time_termination_gets_the_notice():
     """An END_TIME_REACHED claimed before the end time is refused."""
     net = _net("remove-untimely")
     before = _entries(net)
@@ -397,7 +397,7 @@ def test_an_untimely_end_time_remove_gets_the_notice():
 
 @pytest.mark.spec("CLP-05-001")
 @pytest.mark.spec("EMB-13-005")
-def test_an_owners_threat_signal_remove_gets_the_notice():
+def test_an_owners_threat_signal_termination_gets_the_notice():
     """A threat signal comes as a case status update (EMB-13-005)."""
     net = _net("remove-threat")
     before = _entries(net)
@@ -568,13 +568,13 @@ def _raising(fault: type[VultronError]) -> Any:
 
 
 _FAULTS = pytest.mark.parametrize(
-    "fault", INTERNAL_FAULTS, ids=lambda f: f.__name__
+    "fault", NON_REFUSAL_VULTRON_ERRORS, ids=lambda f: f.__name__
 )
 
 
 @pytest.mark.spec("CLP-05-001")
 @_FAULTS
-def test_an_internal_failure_in_a_remove_guard_gets_no_notice(
+def test_an_internal_failure_in_a_termination_guard_gets_no_notice(
     monkeypatch, fault: type[VultronError]
 ):
     net = _net(f"internal-remove-{fault.__name__}")

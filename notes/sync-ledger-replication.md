@@ -297,9 +297,10 @@ Admission is caught at two points:
 - **After an admitting received effect.** A received activity commits and fans out
   *before* its effect admits anyone (CLP-10-006), so
   `BackfillAdmittedParticipantsNode` (`embargo_admission_backfill_nodes()`) runs
-  after the effect: accepted Invite, `Remove(EmbargoEvent)` teardown, an honored
-  late Accept (EMB-17-001), and the owner's `Add(EmbargoEvent)[target=VulnerabilityCase]`
-  activating a revision a paused participant already accepted.
+  after the effect: accepted Invite, termination `Update(EmbargoEvent)` teardown,
+  an honored late Accept (EMB-17-001), and the owner's
+  `Update(EmbargoEvent{status: ACTIVE})` activating a revision a paused participant
+  already accepted.
 
 An admitted peer's own Reject clears the pause too: its replay resends everything
 past its contiguous prefix (SYNC-10-004), and duplicates are idempotent

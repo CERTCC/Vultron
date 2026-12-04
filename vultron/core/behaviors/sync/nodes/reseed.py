@@ -81,6 +81,7 @@ from vultron.core.sync_helpers import sorted_case_ledger_entries
 from vultron.errors import (
     VultronBTInternalError,
     VultronError,
+    VultronRefusalError,
 )
 
 __all__ = [
@@ -245,7 +246,7 @@ class ReseedPeerNode(
             self.withheld = peer_is_withheld(
                 datalayer, case_id=self.case_id, peer_id=self.peer_id
             )
-        except VultronError as exc:
+        except VultronRefusalError as exc:
             self.feedback_message = str(exc)
             self.logger.exception("%s: embargo gate undecidable", self.name)
             return Status.FAILURE

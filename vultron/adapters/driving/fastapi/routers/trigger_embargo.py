@@ -101,13 +101,13 @@ def trigger_propose_embargo(
         "A participant accepts the current (or specified) embargo proposal "
         "with Accept(Invite(EmbargoEvent)), which records its own consent and "
         "moves no EM state. The case owner's accept is its decision for the "
-        "case, Add(EmbargoEvent)[target=VulnerabilityCase], which activates the "
+        "case, Update(EmbargoEvent{status: ACTIVE}), which activates the "
         "embargo (EM state → ACTIVE). "
         "A case owner whose consent to the proposal reads DECLINED sends "
         "Accept(Invite(EmbargoEvent)) instead, because the CASE_MANAGER "
         "refuses its activation until it accepts (MSM-07-037); once the "
         "owner's store holds that Accept, its next accept-embargo sends the "
-        "Add. "
+        "activating Update. "
         "Returns the resulting activity in the response body (TRIG-04-001)."
     ),
     operation_id="actors_trigger_accept_embargo",
@@ -151,14 +151,14 @@ def trigger_accept_embargo(
         "own refusal as its Update(EmbargoConsent) of its row instead, and "
         "sends no Reject: the CASE_MANAGER's Reject of a proposal is its "
         "abandonment of it (MSM-07-017). The case owner's reject is its "
-        "decision for the case, Reject(EmbargoEvent)[target=VulnerabilityCase], which "
+        "decision for the case, Update(EmbargoEvent{status: REJECTED}), which "
         "rejects the proposal "
         "(EM state PROPOSED → NONE or REVISE → ACTIVE, or unchanged while "
         "another proposal is open). "
         "When the owner is also the CASE_MANAGER and rejects the last open "
         "revision while CS is public, exploited, or attacked, the rejection "
         "also terminates the embargo in the same act (EM → EXITED), committed "
-        "as the Reject entry followed by the owner's ET Remove(EmbargoEvent) "
+        "as the rejecting Update entry followed by the owner's ET Update(EmbargoEvent) "
         "entry; a refused termination commits neither (MSM-07-032, EMB-04-002). "
         "Returns the resulting activity in the response body (TRIG-04-001)."
     ),
@@ -240,7 +240,8 @@ def trigger_propose_embargo_revision(
     summary="Trigger embargo termination.",
     description=(
         "Triggers the terminate-embargo behavior for the given actor. "
-        "Ends the active embargo with a Remove(EmbargoEvent) activity. "
+        "Ends the active embargo with an Update(EmbargoEvent) activity "
+        "setting its status to TERMINATED and carrying its termination. "
         "Updates the case EM state to EXITED and clears the active embargo. "
         "The request may name its cause: END_TIME_REACHED to end it at its "
         "end time, or an early cause (FIX_READY with its vendors, "

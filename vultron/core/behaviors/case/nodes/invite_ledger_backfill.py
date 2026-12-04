@@ -39,7 +39,10 @@ from vultron.core.behaviors.sync.nodes.embargo_pause import (
 from vultron.core.ports.case_persistence import CasePersistence
 from vultron.core.ports.sync_activity import SyncActivityPort
 from vultron.core.sync_helpers import sorted_case_ledger_entries
-from vultron.errors import VultronWiringError
+from vultron.errors import (
+    VultronRefusalError,
+    VultronWiringError,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -139,8 +142,10 @@ class EmitAnnounceCaseToInviteeNode(
     embargo consent has been resolved (auto-signed above when an embargo is
     in force).  The ``Announce`` names the invitee's received ``Accept`` in
     ``inReplyTo`` (ADR-0204, CM-24-023).
-    Failures to enqueue Announce are logged but treated as non-fatal so the
-    join-time canonical ledger backfill can still run.
+    An Announce the factory refuses (a ``VultronRefusalError``) is logged but
+    treated as non-fatal so the join-time canonical ledger backfill can still
+    run.  A store fault while queuing it is not caught: it fails the act
+    (BTND-09-004).
     """
 
     def __init__(
@@ -189,7 +194,10 @@ class EmitAnnounceCaseToInviteeNode(
                 self.case_id,
             )
             return Status.SUCCESS
-        except Exception as exc:  # noqa: BLE001  # ruff-baseline #3768
+        except VultronRefusalError as exc:
+            # The factory refused the Announce: the backfill still runs.  A
+            # store fault queuing it is not caught and fails the act, which
+            # a redelivery runs again (BTND-09-004, ADR-0223).
             self.logger.error(  # noqa: TRY400  # ruff-baseline #3353
                 "%s: failed to emit AnnounceVulnerabilityCase for case '%s'"
                 " to '%s': %s",

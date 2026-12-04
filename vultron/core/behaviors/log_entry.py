@@ -23,14 +23,15 @@ from __future__ import annotations
 from typing import Any
 
 from vultron.core.models.case_ledger_entry import CaseLedgerEntry
-from vultron.errors import VultronError
+from vultron.errors import VultronValidationError
 
 
 def require_log_entry(activity: Any, node_name: str) -> CaseLedgerEntry:
     """Return the ``CaseLedgerEntry`` from *activity*, or raise.
 
     Checks ``activity.log_entry`` first, then ``activity.object_``.
-    Raises :class:`~vultron.errors.VultronError`, naming *node_name*, when
+    Raises :class:`~vultron.errors.VultronValidationError`, naming
+    *node_name*, when
     neither carries a
     :class:`~vultron.core.models.case_ledger_entry.CaseLedgerEntry`.
     """
@@ -39,6 +40,6 @@ def require_log_entry(activity: Any, node_name: str) -> CaseLedgerEntry:
         entry = getattr(activity, "object_", None)
     if isinstance(entry, CaseLedgerEntry):
         return entry
-    raise VultronError(
+    raise VultronValidationError(
         f"{node_name}: activity did not carry a CaseLedgerEntry"
     )

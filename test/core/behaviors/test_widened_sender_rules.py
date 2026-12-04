@@ -85,8 +85,8 @@ from vultron.core.use_cases.received.embargo.announce import (
 from vultron.core.use_cases.received.embargo.invite import (
     InviteToEmbargoOnCaseReceivedUseCase,
 )
-from vultron.core.use_cases.received.embargo.remove import (
-    RemoveEmbargoEventFromCaseReceivedUseCase,
+from vultron.core.use_cases.received.embargo.terminate import (
+    TerminateEmbargoOnCaseReceivedUseCase,
 )
 from vultron.core.use_cases.received.note import (
     RemoveNoteFromCaseReceivedUseCase,
@@ -327,7 +327,7 @@ CASES = [
     # The Case Owner decides the embargo; the CASE_MANAGER acts on its own
     # Remove too, and a participant takes the change from it alone.
     *_cases(
-        RemoveEmbargoEventFromCaseReceivedUseCase.sender_entitlement,
+        TerminateEmbargoOnCaseReceivedUseCase.sender_entitlement,
         _embargo,
         at_manager=(OWNER, VENDOR),
         at_participant=(MANAGER, OWNER),
@@ -335,7 +335,7 @@ CASES = [
         label="embargo-remove",
     ),
     *_cases(
-        RemoveEmbargoEventFromCaseReceivedUseCase.sender_entitlement,
+        TerminateEmbargoOnCaseReceivedUseCase.sender_entitlement,
         _embargo,
         at_manager=(MANAGER, STRANGER),
         at_participant=(MANAGER, VENDOR),
@@ -513,7 +513,7 @@ def test_relabelled_tree_guard_checks_the_declared_kind(label: str) -> None:
     "rule",
     [
         InviteToEmbargoOnCaseReceivedUseCase.sender_entitlement,
-        RemoveEmbargoEventFromCaseReceivedUseCase.sender_entitlement,
+        TerminateEmbargoOnCaseReceivedUseCase.sender_entitlement,
         AnnounceEmbargoEventToCaseReceivedUseCase.sender_entitlement,
     ],
     ids=["invite", "remove", "announce"],
@@ -572,7 +572,7 @@ def test_the_receivers_side_does_not_turn_on_the_id_spelling(
     process collides.  Both directions of the comparison itself are pinned
     in ``test/core/participants/test_role_predicate.py``.
     """
-    rule = RemoveEmbargoEventFromCaseReceivedUseCase.sender_entitlement
+    rule = TerminateEmbargoOnCaseReceivedUseCase.sender_entitlement
     assert _admits(rule, _embargo, f"{MANAGER}/", sender) is True
     assert _admits(rule, _embargo, REPLICA, sender) is (sender == MANAGER)
 
@@ -582,7 +582,7 @@ _EMBARGO_RULES = [
         InviteToEmbargoOnCaseReceivedUseCase.sender_entitlement, id="invite"
     ),
     pytest.param(
-        RemoveEmbargoEventFromCaseReceivedUseCase.sender_entitlement,
+        TerminateEmbargoOnCaseReceivedUseCase.sender_entitlement,
         id="remove",
     ),
     pytest.param(

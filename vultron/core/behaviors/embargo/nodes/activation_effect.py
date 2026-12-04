@@ -15,22 +15,22 @@
 
 """Ledger replay of the case owner's embargo decisions (RSH-08-004).
 
-The CASE_MANAGER commits the owner's ``Add(EmbargoEvent)[target=VulnerabilityCase]``
-and ``Reject(EmbargoEvent)[target=VulnerabilityCase]`` (ADR-0122, EP-09-005) and applies
+The CASE_MANAGER commits the owner's ``Update(EmbargoEvent{status: ACTIVE})``
+and ``Update(EmbargoEvent{status: REJECTED})`` (ADR-0199, EP-09-005) and applies
 them to the canonical case.  :class:`ApplyEmbargoActivationFromLedgerNode`
 and :class:`ApplyEmbargoProposalRejectionFromLedgerNode` apply the same
 decision on a participant replica from the committed entry, so the replica's
 embargo register follows the CASE_MANAGER's without the activity reaching the
 replica directly (PCR-03-001).
 
-The activation copies (ADR-0124, CM-23-016): the ``Add`` entry is the
+The activation copies (ADR-0124, CM-23-016): the activation entry is the
 whole ``ACTIVATE`` register step, the ``SUPERSEDE`` of the embargo in force
 included, and the owner's agreement it states, applied through the one apply
 function the CASE_MANAGER uses.  Each ``CARRY_OVER`` row is its own
 CASE_MANAGER ``Update(EmbargoConsent)`` entry, which the consent slot copies.
-The rejection copies the same way: the ``Reject`` entry is the whole
+The rejection copies the same way: the rejection entry is the whole
 ``REJECT`` step.  When the owner rejects the last revision after disclosure,
-the CASE_MANAGER's own ``Remove`` entry follows it with the ``TERMINATE``
+the CASE_MANAGER's own ``Update`` entry follows it with the ``TERMINATE``
 step (EMB-04-002, MSM-07-032), and the teardown slot copies that one.
 """
 
@@ -56,7 +56,10 @@ from vultron.core.models.embargo_consent_move import owner_agreement
 from vultron.core.models.embargo_event import EmbargoEvent
 from vultron.core.models.events.base import MessageSemantics
 from vultron.core.services.carried_embargo import carried_entry_embargo
-from vultron.errors import VultronError
+from vultron.errors import (
+    VultronRefusalError,
+    VultronValidationError,
+)
 
 #: Ledger ``semantic_type`` of the case owner's committed activation.
 EMBARGO_ACTIVATION_SEMANTIC_TYPE = (
@@ -97,7 +100,7 @@ class ApplyEmbargoActivationFromLedgerNode(ApplyEmbargoChangeFromLedgerNode):
 
     The entry's ``object`` names the embargo.  The change is the
     ``ACTIVATE`` step (with the ``SUPERSEDE`` of the embargo in force), then
-    the owner's ``AGREED`` row the ``Add`` states, decided from the case
+    the owner's ``AGREED`` row the activation states, decided from the case
     file as the step leaves it, exactly as the CASE_MANAGER decided it
     (:func:`~vultron.core.models.embargo_consent_move.owner_agreement`).  No
     carry-over is computed here: each is its own entry (EP-05-003).
@@ -129,13 +132,16 @@ class ApplyEmbargoActivationFromLedgerNode(ApplyEmbargoChangeFromLedgerNode):
                     entry.context,
                     entry.payload_snapshot.get("object"),
                 )
-            except VultronError as exc:
+            except VultronRefusalError as exc:
                 self.feedback_message = f"{self.name}: {exc}"
                 self.logger.warning("%s", self.feedback_message)
                 return Status.FAILURE
         status = super().update()
         if status == Status.SUCCESS and pending is not None:
-            self.datalayer.save(pending)
+            # The Update carries the embargo with its status set; the held
+            # record keeps its terms alone (ADR-0202).  A save, so a record
+            # stored meanwhile is written over with the same terms.
+            self.datalayer.save(pending.with_register_state())
         return status
 
     def _change(self, entry: CaseLedgerEntry) -> EmbargoChange:
@@ -143,7 +149,9 @@ class ApplyEmbargoActivationFromLedgerNode(ApplyEmbargoChangeFromLedgerNode):
             entry.payload_snapshot.get("object")
         )
         if not embargo_id:
-            raise TypeError("the Add names no EmbargoEvent")
+            raise VultronValidationError(
+                "the activation names no EmbargoEvent"
+            )
         return RegisterStep(kind=RegisterStepKind.ACTIVATE, embargo=embargo_id)
 
     def _stated_changes(
@@ -168,7 +176,7 @@ class ApplyEmbargoProposalRejectionFromLedgerNode(
 
     The owner's rejection of the last revision after disclosure is copied
     the same way: the revision ends ``REJECTED`` and the prior terms stand
-    until the CASE_MANAGER's ``Remove`` entry that follows it carries the
+    until the CASE_MANAGER's ``Update`` entry that follows it carries the
     ``TERMINATE`` step (EMB-04-002, MSM-07-032), which the teardown slot
     copies.  A seeded replica already past both holds the revision
     ``REJECTED``, so the entry is in place and replay moves forward only
@@ -185,5 +193,5 @@ class ApplyEmbargoProposalRejectionFromLedgerNode(
             entry.payload_snapshot.get("object")
         )
         if not embargo_id:
-            raise TypeError("the Reject names no EmbargoEvent")
+            raise VultronValidationError("the rejection names no EmbargoEvent")
         return RegisterStep(kind=RegisterStepKind.REJECT, embargo=embargo_id)

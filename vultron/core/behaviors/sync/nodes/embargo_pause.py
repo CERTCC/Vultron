@@ -32,7 +32,8 @@ cleared (CM-10-006). Admission is caught at two points:
   cascades) ends the embargo, then ``EmitCaseStatusUpdateNode`` commits the
   new case status;
 - **after an admitting effect** — ``BackfillAdmittedParticipantsNode`` runs
-  behind the received Accept, Remove or ``Add(EmbargoEvent)`` effect, because
+  behind the received Accept, terminating or activating ``Update(EmbargoEvent)``
+  effect, because
   a received activity is committed (and fanned out) *before* its effect admits
   anyone (CLP-10-006).
 
@@ -79,7 +80,10 @@ from vultron.core.ports.sync_activity import SyncActivityPort
 
 # Re-exported: replay, post-close and the pending-request reader import it here.
 from vultron.core.sync_helpers import sorted_case_ledger_entries
-from vultron.errors import VultronError, VultronUnverifiedLedgerEntryError
+from vultron.errors import (
+    VultronNotFoundError,
+    VultronUnverifiedLedgerEntryError,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -222,10 +226,9 @@ def _require_case(
 ) -> VulnerabilityCase:
     case = datalayer.read(case_id)
     if not isinstance(case, VulnerabilityCase):
-        raise VultronError(
-            f"embargo gate: case '{case_id}' not found; cannot decide whether"
-            f" '{peer_id}' may receive its content"
-        )
+        # The act names the case, so one this store lacks is a refusal; the
+        # gate's callers log it as undecidable for *peer_id*.
+        raise VultronNotFoundError("VulnerabilityCase", case_id)
     return case
 
 
@@ -238,7 +241,8 @@ def peer_is_withheld(
     (:func:`is_case_content_recipient`), whatever the reason.
 
     Raises:
-        VultronError: *case_id* does not resolve to a case in *datalayer*. A
+        VultronNotFoundError: *case_id* does not resolve to a case in
+            *datalayer*. A
             send that is about to answer for this case's content cannot decide
             the gate without it.
     """
@@ -261,7 +265,8 @@ def closed_peer_cutoff(
     .closed_participant_ledger_cutoff`).
 
     Raises:
-        VultronError: *case_id* does not resolve to a case in *datalayer*.
+        VultronNotFoundError: *case_id* does not resolve to a case in
+            *datalayer*.
     """
     case = _require_case(datalayer, case_id, peer_id)
     return closed_participant_ledger_cutoff(case, datalayer, peer_id, entries)
@@ -277,7 +282,8 @@ def peer_is_inactive_joined(
     (``inactive_joined_participants``); a peer that has not joined is not.
 
     Raises:
-        VultronError: *case_id* does not resolve to a case in *datalayer*.
+        VultronNotFoundError: *case_id* does not resolve to a case in
+            *datalayer*.
     """
     case = _require_case(datalayer, case_id, peer_id)
     return peer_id in inactive_joined_participants(case, datalayer)
@@ -331,7 +337,7 @@ def backfill_admitted_peers(
         The peers backfilled and the peers held back, each in index order.
 
     Raises:
-        VultronError: *case* cannot be resolved to decide the gate.
+        VultronNotFoundError: *case* cannot be resolved to decide the gate.
     """
     # Admission is decided over the whole case, never from a caller's
     # withheld list: a fan-out collector filters (e.g. RM.CLOSED peers)

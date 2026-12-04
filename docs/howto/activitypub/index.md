@@ -83,7 +83,7 @@ Read it field by field.
 | `actor` | The actor performing the activity | Case-management handshakes are sent by the CASE_MANAGER, with the requesting participant in `attributedTo` and the request in `inReplyTo` |
 | `object` | The thing acted on: a Vultron object, or an earlier activity being answered | `Accept`, `Reject`, `TentativeReject`, and `Read` carry the activity they answer, not the object inside it |
 | `target` | Where the object goes | `Add` names the case here; `Offer(CaseParticipantRole)` names the actor being offered the role |
-| `origin` | Where the object comes from | `Remove(Note)` and `Remove(EmbargoEvent)`, which terminates an embargo, name the case here rather than in `target` |
+| `origin` | Where the object comes from | `Remove(Note)` names the case here rather than in `target` |
 | `context` | The case an activity belongs to | `Invite(EmbargoEvent)` names the case here, and so does the `Note` an `Add(Note)` carries |
 | `inReplyTo` | The earlier activity this one answers, when the verb alone does not say so | `Accept(Offer(Actor)[target=VulnerabilityCase])` names, in `inReplyTo`, the actor recommendation it accepts, and so does the CASE_MANAGER's forward of that recommendation, `Offer(CaseParticipant)` |
 | `to` | The recipient inboxes | A report is offered to each recipient separately; case traffic goes to the CASE_MANAGER |
@@ -104,7 +104,7 @@ An embargo is a Vultron `EmbargoEvent`, a subtype of `as:Event`: it is sent as `
 A receiver does not accept a plain `as:Event` as an embargo.
 
 The same verb carries different protocol messages depending on its object.
-`Accept(Offer(VulnerabilityReport))` is Report Valid (RV); `Accept(Invite(EmbargoEvent))` is a participant's consent to embargo terms, while `Add(EmbargoEvent)` is Embargo Proposal Acceptance (EA); `Accept(Invite(VulnerabilityCase preview))` is an actor joining a case.
+`Accept(Offer(VulnerabilityReport))` is Report Valid (RV); `Accept(Invite(EmbargoEvent))` is a participant's consent to embargo terms, while `Update(EmbargoEvent)` setting `status` to `ACTIVE` is Embargo Proposal Acceptance (EA); `Accept(Invite(VulnerabilityCase preview))` is an actor joining a case.
 Read the object before the verb.
 
 <div class="grid cards" markdown>

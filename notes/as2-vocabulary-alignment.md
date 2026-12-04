@@ -267,8 +267,8 @@ Ex 28 uses origin, Ex 27 and ActivityPub use target (issues #534, #664 open; the
 editor's interim advice is to read origin first). VOC `inReplyTo`: "entities for
 which this object is considered a response".
 
-**Today.** `Remove(Note)` and `Remove(EmbargoEvent)` name the case in `origin`,
-and `ActivityPattern.origin_` matches it as `target_` matches `target` (#6463);
+**Today.** `Remove(Note)` names the case in `origin`, and
+`ActivityPattern.origin_` matches it as `target_` matches `target` (#6463);
 `Offer(CaseParticipant)` names the recommender's Offer in `inReplyTo`;
 `Add(VulnerabilityReport)` and `CaseProposal` name the report Offer in `inReplyTo`
 (#6419).
@@ -333,9 +333,10 @@ embargo (#6480).
 
 **Built (embargo state).** `EmbargoEvent` stores `status`, `replaces` and, once
 terminated, `termination` (cause required, `causedBy`, `summary`); the case's
-`embargoRegister` is a list of whole embargoes, with no entry type (#6481). A
-`Remove` naming no cause stores `OTHER`. The `Update`, `Announce` and the
-termination's `causedBy` and `summary` are still to build (#6625, #6482, #6483).
+`embargoRegister` is a list of whole embargoes, with no entry type (#6481). The
+Owner's decisions are `Update`s (#6625). The end's `Update` and the termination's
+`causedBy` and `summary` are built (#6482); the `Announce(<the Update>)` is still
+to build (#6483).
 
 **Decision.**
 
@@ -375,27 +376,25 @@ schema.org; it has no "concluded" status or structured cause. VOC Announce can c
 an activity ("Sally announced that she had arrived at work"). VOC `summary`: "a
 natural language summarization of the object".
 
-**Today.** `Remove(EmbargoEvent)[origin=case]` with the cause, `END_TIME_REACHED`
-included, in the Vultron `terminationCause`
-(`vultron/wire/as2/vocab/activities/embargo.py`,
-`vultron/core/models/embargo_termination.py`); `content` carries no what. The status,
-`replaces` and termination are on the embargo
-(`vultron/core/models/embargo_event.py`, ADR-0202). The Owner's
-`Remove` is ledgered as received (EMB-13-003, EMB-13-013). Teardown:
-`vultron/core/behaviors/embargo/nodes/teardown.py`; EMB-19.
+**Built (#6482).** The end is
+`Update(EmbargoEvent{status: TERMINATED, termination})[context=VulnerabilityCase]`,
+semantic type `TERMINATE_EMBARGO_ON_CASE` (`TerminateEmbargoOnCasePattern`, the
+`object_status` discriminator of #6625), built by `terminate_embargo_activity`
+(`vultron/wire/as2/factories/embargo/lifecycle.py`) and received by
+`terminate_embargo_on_case_tree`. The termination's cause is required, so an
+`Update` with none is refused at the parse edge (EMB-13-011, EMB-13-012). The
+CASE_MANAGER's own ends store `causedBy` as that `Update`'s id; the Owner's early
+end is admitted as the ledger entry, or refused for a `THREAT_SIGNAL` cause or a
+non-Owner sender (EMB-13-013, EMB-13-014). A replica stores the termination the
+ledgered `Update` carries (EMB-13-016).
 
-**Touches.** EMB-07, EMB-13 (003, 004, 005, 009 to 014), EMB-19, CM-31-009,
-CM-31-030, CM-31-031, CM-31-042, EP-08-004, ADR-0116 and ADR-0122 (partially
-superseded by ADR-0203), every reader of a register entry
-(`vultron/core/models/embargo_register/`), the `terminationCause` JSON-LD term
-(`docs/ns/`), `REMOVE_EMBARGO_EVENT_FROM_CASE`, and every note and docs page that
-names `Remove(EmbargoEvent)` or `terminationCause`: among them
-`notes/embargo-lifecycle.md`, `notes/received-status-authorization.md`,
-`notes/case-joining.md`, `notes/case-event-history.md`,
-`notes/message-occasion-table.md`, `notes/sync-ledger-replication.md`,
-`docs/reference/messages/em.md` and its `_occasions/` embargo-termination
-fragments, `docs/howto/activitypub/activities/manage_embargo.md`, and the
-`docs/reference/vultron-spec/` partials.
+**Touches (#6483).** The CM-31-009 direct notice to an unreached signatory is
+still the CASE_MANAGER's own `Update(EmbargoEvent{status: TERMINATED})`, with
+`inReplyTo` naming the ledgered act
+(`vultron/core/behaviors/embargo/nodes/ending_notice.py`), and the teardown
+`Announce(EmbargoEvent)` to active participants (EMB-19) is unchanged; both
+become `Announce(<the Update>)`. Also CM-31-030, CM-31-031, CM-31-042, and the
+embargo-termination-notice fragments of `docs/reference/messages/em.md`.
 
 ---
 
@@ -439,23 +438,15 @@ Issues: #6487, #6625. Record: ADR-0199 revision 2 (partially superseding ADR-018
 (§ "Update Versus a New Object"). FEP-8a8e sends an event's status change as
 `Update(Event)`.
 
-**Today.** `Add(EmbargoEvent)[target=VulnerabilityCase]` and
-`Reject(EmbargoEvent)[target=VulnerabilityCase]`, registered in
-`vultron/semantic_registry/embargo/decision.py`; the activation effect is
-`vultron/core/behaviors/embargo/nodes/activation_effect.py`. Patterns match types
-only (`vultron/wire/as2/extractor/_pattern.py`). Depends on the embargo carrying its
-own `status` (#6481); the `EmbargoEvent` wire type is built (#6480).
-
-**Touches.** VAM-05-008, VAM-05-009, VAM-05-010, MSM-02-002, MSM-02-005 and the ER/EJ
-shorthands, MSM-07-005, MSM-07-008, MSM-07-009, MSM-07-023, MSM-07-032, EMB-02-002,
-EP-09-005, CM-28-015, the patterns and factories in `vultron/wire/as2/`, the
-`activate_embargo`, `activate_embargo_revision`, `reject_embargo_proposal` and
-`reject_embargo_revision_proposal` examples, `vultron/measure/history/derive.py`, the
-VINCE connector (`vultron/adapters/connectors/vince/case_rows.py`),
-`docs/reference/messages/em.md` and its `_occasions/` embargo-acceptance and
-rejection fragments, `docs/reference/vultron-spec/_oq-delegated-embargo-activation.md`
-(its premise goes: activation is the Owner's act, and delegation is no longer the
-question), and `notes/participant-embargo-consent.md`.
+**Built (#6625).** Both decisions are `Update(EmbargoEvent)[context=VulnerabilityCase]`,
+registered in `vultron/semantic_registry/embargo/decision.py`. `ActivityPattern`'s
+`object_status` requires the status the inline embargo states itself, so the end's
+`TERMINATED` pattern (#6482) adds a pattern and no new field. The CASE_MANAGER's
+`OwnerUpdateKeepsEmbargoTermsNode` refuses an `Update` that changes a term, using
+`EmbargoEvent.changed_terms`, which sets the register state aside and so already
+admits a `TERMINATED` Update's `termination`; EMB-18-015's proposal guard uses the
+same comparison. The termination that follows a rejection at P/X/A is the
+CASE_MANAGER's own terminating `Update` (#6482).
 
 ---
 

@@ -321,7 +321,8 @@ class _Deriver:
             self.register.propose(embargo_id)
 
     def _on_proposal_rejected(self, context: _Entry, obj: object) -> None:
-        """The Case Owner's ``Reject(EmbargoEvent)`` of a proposal."""
+        """The Case Owner's ``Update(EmbargoEvent{status: REJECTED})`` of a
+        proposal (ADR-0199)."""
         embargo_id = actor_uri(obj)
         if embargo_id is not None:
             self.register.reject(embargo_id)
@@ -503,11 +504,13 @@ class _Deriver:
             )
 
     def _exit(self, context: _Entry, embargo: object) -> None:
-        """A termination ``Remove(EmbargoEvent)`` (CEH-04-006, CEH-04-007).
+        """A termination ``Update(EmbargoEvent)`` (CEH-04-006, CEH-04-007).
 
-        The cause is the ``terminationCause``, carried as recorded; its kind
-        ``END_TIME_REACHED`` says the embargo reached its end time, and any
-        other kind, or none, that it ended early (EMB-13-005, ADR-0203).
+        The cause is the one the terminated embargo's ``termination``
+        carries, as recorded; its kind ``END_TIME_REACHED`` says the embargo
+        reached its end time, and any other kind that it ended early
+        (EMB-13-010, ADR-0203).  An exit whose termination names no cause
+        kind is unreadable.
         An exit at the end time
         carries the end time as its bounding deadline (CEH-03-015), and,
         when the CASE_MANAGER committed it, the stamped-when-next-handled
@@ -523,22 +526,24 @@ class _Deriver:
             return
         if embargo_id in self.exited:
             return
-        cause = first_present(
-            context.payload, "terminationCause", "termination_cause"
+        termination = (
+            embargo.get("termination") if isinstance(embargo, dict) else None
         )
-        if cause is not None and not (
+        cause = (
+            termination.get("cause") if isinstance(termination, dict) else None
+        )
+        if not (
             isinstance(cause, dict) and isinstance(cause.get("kind"), str)
         ):
             self._unreadable(
                 context.log_index,
-                "embargo exit carries a termination cause with no kind",
+                "embargo exit carries no termination cause with a kind",
             )
             return
         self.exited.add(embargo_id)
         self.register.terminate(embargo_id)
         at_end_time = (
-            cause is not None
-            and cause["kind"] == TerminationCauseKind.END_TIME_REACHED.value
+            cause["kind"] == TerminationCauseKind.END_TIME_REACHED.value
         )
         lazy = at_end_time and context.actor in self.case_managers
         self.events.append(
@@ -894,7 +899,7 @@ _ACT_HANDLERS: dict[MessageSemantics, _Handler] = {
     MessageSemantics.REJECT_EMBARGO_PROPOSAL_ON_CASE: _Deriver._on_proposal_rejected,
     MessageSemantics.UNDO_INVITE_TO_EMBARGO_ON_CASE: _Deriver._on_invite_undone,
     MessageSemantics.ACTIVATE_EMBARGO_ON_CASE: _Deriver._on_activation,
-    MessageSemantics.REMOVE_EMBARGO_EVENT_FROM_CASE: _Deriver._on_termination,
+    MessageSemantics.TERMINATE_EMBARGO_ON_CASE: _Deriver._on_termination,
     MessageSemantics.ACCEPT_INVITE_ACTOR_TO_CASE: _Deriver._on_stub_accept,
     MessageSemantics.REJECT_INVITE_ACTOR_TO_CASE: _Deriver._on_stub_reject,
     MessageSemantics.ACCEPT_INVITE_TO_EMBARGO_ON_CASE: _Deriver._on_embargo_reply,

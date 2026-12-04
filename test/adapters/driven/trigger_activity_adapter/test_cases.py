@@ -1128,19 +1128,18 @@ class TestRejectCaseProposal:
         adapter needs no separate "no recipient" guard: a proposal that could not
         be addressed never validates.
 
-        The refusal surfaces as a ``VultronError``, not a raw
-        ``ValidationError``. The proposal is peer-supplied, so a malformed one is
-        a protocol outcome; ``BTBridge`` classifies any non-``VultronError``
+        The refusal surfaces as a ``VultronValidationError``, not a raw
+        ``ValidationError`` or a construction error. The proposal is
+        peer-supplied, so a malformed one refuses the sender's message;
+        ``BTBridge`` classifies any error but a ``VultronRefusalError``
         escaping a node as ``internal_error=True``, which would report another
-        actor's bad message as a fault in this service.
+        actor's bad message as a fault in this service (BTND-09-004).
         """
         proposal = self._proposal_dict()
         proposal.pop("attributedTo", None)
         proposal.pop("attributed_to", None)
 
-        with pytest.raises(
-            VultronActivityConstructionError, match="as_CaseProposal"
-        ):
+        with pytest.raises(VultronValidationError, match="as_CaseProposal"):
             adapter.reject_case_proposal(
                 actor=_ACTOR, proposal=proposal, at=authored_at()
             )

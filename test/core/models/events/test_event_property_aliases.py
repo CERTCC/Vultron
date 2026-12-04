@@ -33,6 +33,7 @@ from vultron.core.models.case_preview import (
 from vultron.core.models.case_status import CaseStatus
 from vultron.core.models.dimensions import EmDimension
 from vultron.core.models.embargo_event import EmbargoEvent
+from vultron.core.models.embargo_termination import EmbargoTermination
 from vultron.core.models.events.actor import (
     AcceptCaseOwnershipTransferReceivedEvent,
     AcceptInviteActorToCaseReceivedEvent,
@@ -64,7 +65,7 @@ from vultron.core.models.events.embargo import (
     AnnounceEmbargoEventToCaseReceivedEvent,
     RejectEmbargoProposalOnCaseReceivedEvent,
     RejectInviteToEmbargoOnCaseReceivedEvent,
-    RemoveEmbargoEventFromCaseReceivedEvent,
+    TerminateEmbargoOnCaseReceivedEvent,
 )
 from vultron.core.models.events.note import (
     AddNoteToCaseReceivedEvent,
@@ -87,6 +88,7 @@ from vultron.core.models.participant_status import ParticipantStatus
 from vultron.core.models.preview_object import is_loose_form_of
 from vultron.core.models.report import VulnerabilityReport
 from vultron.core.states.em import EM
+from vultron.core.states.embargo_register import EmbargoRegisterStatus
 from vultron.wire.as2.factories import rm_invite_to_case_activity
 from vultron.wire.as2.vocab.base.objects.actors import as_Organization
 
@@ -128,6 +130,12 @@ _embargo = make(
     id_="https://example.org/embargoes/e1",
     context=_CASE_URI,
     end_time=days_from_now(45),
+)
+#: The embargo an ending ``Update`` carries: terminated, with its
+#: termination (ADR-0203).
+_terminated_embargo = _embargo.with_register_state(
+    EmbargoRegisterStatus.TERMINATED,
+    termination=EmbargoTermination.other(),
 )
 _activity = make(
     VultronActivity,
@@ -377,37 +385,34 @@ _CASES = [
     (
         ActivateEmbargoOnCaseReceivedEvent,
         MessageSemantics.ACTIVATE_EMBARGO_ON_CASE,
-        {"object_": _embargo, "target": _case},
+        {"object_": _embargo, "context": _case},
         [
             ("embargo_id", "object_id"),
             ("embargo", "object_"),
-            ("case_id", "target_id"),
-            ("case", "target"),
+            ("case_id", "context_id"),
+            ("case", "context"),
         ],
     ),
     (
         RejectEmbargoProposalOnCaseReceivedEvent,
         MessageSemantics.REJECT_EMBARGO_PROPOSAL_ON_CASE,
-        {"object_": _embargo, "target": _case},
+        {"object_": _embargo, "context": _case},
         [
             ("embargo_id", "object_id"),
             ("embargo", "object_"),
-            ("case_id", "target_id"),
-            ("case", "target"),
+            ("case_id", "context_id"),
+            ("case", "context"),
         ],
     ),
     (
-        RemoveEmbargoEventFromCaseReceivedEvent,
-        MessageSemantics.REMOVE_EMBARGO_EVENT_FROM_CASE,
-        {
-            "object_": _embargo,
-            "origin": _case,
-        },
+        TerminateEmbargoOnCaseReceivedEvent,
+        MessageSemantics.TERMINATE_EMBARGO_ON_CASE,
+        {"object_": _terminated_embargo, "context": _case},
         [
             ("embargo_id", "object_id"),
             ("embargo", "object_"),
-            ("case_id", "origin_id"),
-            ("case", "origin"),
+            ("case_id", "context_id"),
+            ("case", "context"),
         ],
     ),
     (

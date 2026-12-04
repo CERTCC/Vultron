@@ -591,7 +591,8 @@ def test_a_decline_whose_reject_fails_does_not_hold_the_offer(
     monkeypatch: pytest.MonkeyPatch,
 ):
     """The decline arm is a refusal arm: its failure fails the tree, so the
-    offer is neither held unanswered nor admitted."""
+    offer is neither held unanswered nor admitted.  The Reject's own fault
+    leaves the tree as it is (BTND-09-004)."""
     dl = store(CASE_MANAGER_ID)
     monkeypatch.setattr(
         TriggerActivityAdapter, "emit_reject_case_content_offer", _fail
@@ -601,7 +602,7 @@ def test_a_decline_whose_reject_fails_does_not_hold_the_offer(
         item_update(f"{CASE_ID}/items/unknown", ids=[CVE_ID])
     )
 
-    with pytest.raises(VultronBTInternalError, match="refusal failed"):
+    with pytest.raises(VultronBTInternalError, match="the change step failed"):
         deliver(dl, _K, offer)
 
     assert answers(dl) == []

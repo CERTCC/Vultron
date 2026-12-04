@@ -51,7 +51,10 @@ from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.embargo_event import EmbargoEvent
 from vultron.core.services.embargo_ordering import read_embargo_event
 from vultron.core.states.embargo_register import EmbargoRegisterStatus
-from vultron.errors import VultronError, VultronInvalidStateTransitionError
+from vultron.errors import (
+    VultronInvalidStateTransitionError,
+    VultronRefusalError,
+)
 
 
 class EmbargoTermsNotHeldNode(
@@ -151,7 +154,7 @@ class EmbargoTermsNotHeldNode(
             return Status.SUCCESS
         try:
             end_time = self._proposed_end_time()
-        except VultronError as exc:
+        except VultronRefusalError as exc:
             self.logger.debug(
                 "%s: proposed terms '%s' not readable (%s) — nothing to"
                 " compare",

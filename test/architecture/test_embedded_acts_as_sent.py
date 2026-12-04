@@ -583,7 +583,7 @@ _OWN_VERSION_FACTORIES = frozenset(
         "announce_embargo_activity",
         "create_embargo_event_activity",
         "reject_embargo_proposal_activity",
-        "remove_embargo_from_case_activity",
+        "terminate_embargo_activity",
         "update_product_activity",
         "update_vulnerability_item_activity",
         "withdraw_from_embargo_activity",
@@ -591,9 +591,9 @@ _OWN_VERSION_FACTORIES = frozenset(
 )
 
 #: Factories that carry a case, the CASE_MANAGER's own object.  Each report
-#: in it is embedded as its reporter signed it by the adapter that builds the
-#: case (``_base.as_signed``, SIG-01-006), which the trigger adapter's sealed
-#: body audit checks in every body it seals
+#: in it is embedded as its reporter signed it when the outbox seals the body
+#: (``factories.embed_carried_objects``, SIG-01-006), which the trigger
+#: adapter's sealed body audit checks in every body it seals
 #: (``test_an_embedded_act_is_sealed_as_its_author_sent_it``).
 _CASE_SNAPSHOT_FACTORIES = frozenset(
     {

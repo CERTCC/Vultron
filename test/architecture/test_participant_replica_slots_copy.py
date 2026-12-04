@@ -92,6 +92,7 @@ _FORBIDDEN = frozenset(
         "read_rm_states",
         "resolve_participant_state_from_dl",
         "current_status",
+        "current_status_or_none",
         "participant_status",
     }
 )
@@ -102,7 +103,7 @@ _DIAGNOSTIC_READS: dict[str, frozenset[str]] = {
     # CM-29-008: an out-of-order case status is applied and warned, which
     # compares its time with the replica's current status.
     f"{warn_if_out_of_order.__module__}.{warn_if_out_of_order.__qualname__}": (
-        frozenset({"current_status"})
+        frozenset({"current_status_or_none"})
     ),
 }
 

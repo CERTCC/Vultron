@@ -1391,7 +1391,7 @@ groups:
       Finding it before the first write keeps the act whole, so a failed embargo act
       leaves nothing behind (ADR-0146).
     verification: >-
-      `test_timely_guard_trial_applies_the_step_the_remove_names` in
+      `test_timely_guard_trial_applies_the_step_the_update_names` in
       `test/core/behaviors/embargo/test_end_time_nodes.py` asserts that a step that will
       not apply refuses the act before any commit.
     relationships:
@@ -1452,7 +1452,7 @@ groups:
       A trial apply before the first commit finds an embargo entry that will not apply
       while nothing is written yet.
     verification: >-
-      `test_timely_guard_trial_applies_the_step_the_remove_names` in
+      `test_timely_guard_trial_applies_the_step_the_update_names` in
       `test/core/behaviors/embargo/test_end_time_nodes.py` asserts the trial apply runs
       before any commit.
     relationships:
@@ -3278,8 +3278,8 @@ groups:
       A clock decision MUST commit only CASE_MANAGER-authored entries, one for each AS2
       activity needed to express what it decided. It also commits the case-file changes
       those entries record, and nothing about the received activity. An expiry is one
-      entry. An end-time termination is the `Remove(EmbargoEvent)` and each status
-      update and re-issued stub Invite it needs.
+      entry. An end-time termination is the termination `Update(EmbargoEvent)` and each
+      status update and re-issued stub Invite it needs.
     rationale: >-
       The decision runs before the guards. If it committed the activity's own effects, a
       refused activity would leave a change in the ledger (ADR-0214).
@@ -3301,16 +3301,18 @@ groups:
     statement: >-
       A clock decision MUST order its entries so that no prefix of them leaves an
       embargo register entry `TERMINATED` while another is `PROPOSED` (EP-08-004,
-      ADR-0122). The `Remove` carries the whole register step, the cancellation of every
+      ADR-0122). The termination `Update` carries the whole register step, the
+      cancellation of every
       open proposal included.
     rationale: >-
       A replica that applies only the first entries of the decision must still hold a
-      register that obeys EP-08-004. The `Remove` cancels every proposal in the same
+      register that obeys EP-08-004. The termination `Update` cancels every proposal in
+      the same
       step, so no prefix breaks it.
     verification: >-
       `test_the_termination_commits_one_entry_per_as2_activity_in_order` in
       `test/core/use_cases/triggers/embargo/test_end_time_termination.py` asserts the
-      termination's entries are the `Remove` then the status update, with no proposal
+      termination's entries are the `Update` then the status update, with no proposal
       left `PROPOSED`; `test/core/use_cases/triggers/test_stub_invite_lifetime.py`
       asserts the re-issued stub `Invite` is committed after them.
     relationships:

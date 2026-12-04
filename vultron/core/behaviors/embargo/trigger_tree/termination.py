@@ -124,21 +124,20 @@ def terminate_embargo_bt(
     result_out: dict[str, object],
     termination: TerminationRequest | ChosenTermination,
     activity_builder: EmbargoActivityBuilder | None = None,
-    requested_by: str | None = None,
     actor_config: ActorConfig | None = None,
 ) -> py_trees.behaviour.Behaviour:
     """Shared BT for terminating the active embargo (BT-19-001, EP-09-008).
 
-    *termination* is how the embargo ends (ADR-0122, ADR-0203): an early
-    cause the requester names, or none, for a participant's own decision;
+    *termination* is how the embargo ends (ADR-0122, ADR-0203): the early
+    cause the requester names, for a participant's own decision;
     :class:`ThreatSignalTermination` for the CS ``P``/``X``/``A`` cascades
     (caused by the signals the case carries at the write);
     :class:`ChosenTermination` for an actor's voluntary termination, whose
     reason call-out chose the cause earlier in the same run (EMB-14-001); and
     the ``END_TIME_REACHED`` cause for the end-time paths, claimed at the
     act's instant (ADR-0176) and refused before the embargo's end time.  The
-    CASE_MANAGER's ``Remove`` carries the cause its ``TERMINATED`` entry
-    records as ``terminationCause`` (EMB-13-005).  A participant's ask
+    CASE_MANAGER's ``Update`` carries the termination its ``TERMINATED``
+    embargo records (EMB-13-005, ADR-0203).  A participant's ask
     carries any cause it may name (``participant_cause``): only the
     CASE_MANAGER may name a ``THREAT_SIGNAL`` cause, and it learns the
     signals from the case status update instead.
@@ -149,16 +148,17 @@ def terminate_embargo_bt(
        from the case; FAILURE if absent.
     2. ``ResolveCaseManagerNode`` — routing guard; FAILURE = no state change.
     3. As the CASE_MANAGER: ``CommitAndApplyEmbargoTerminationNode`` decides
-       the ``TERMINATE`` step, commits the ``Remove(EmbargoEvent)`` that
+       the ``TERMINATE`` step, commits the termination ``Update(EmbargoEvent)`` that
        carries it as the canonical entry the ``EmbargoTeardown`` slot copies,
        addressed to every other participant and never to the manager
        (EMB-19-001, CLP-10-001, #4112), and only then applies the step
        through the one apply function (ADR-0124), so a failed commit writes
        nothing; then the ``Add(CaseStatus)`` declaration, then a direct
-       ``Remove(EmbargoEvent)`` to each bound signatory the ledger no longer
-       reaches (CM-31-009), crediting *requested_by* when another actor
-       asked for the end.
-    4. As any other participant: no EM write; the ``Remove`` is queued to the
+       termination ``Update(EmbargoEvent)`` to each bound signatory the ledger no longer
+       reaches (CM-31-009), carrying the stored termination, which names
+       the act that ended the embargo; it credits no other actor
+       (EMB-13-010).
+    4. As any other participant: no EM write; the ``Update`` is queued to the
        CASE_MANAGER as a request (PCR-08-001) and recorded as a pending
        assertion keyed by the ended embargo (EP-09-008, SYNC-11-002) — by
        the use case on the trigger path, by the ask subtree on the cascades.
@@ -186,13 +186,11 @@ def terminate_embargo_bt(
         )
     else:
         # The ask carries any cause a participant may name.  A threat-signal
-        # termination's ask names no cause, so it ends the embargo early: a
+        # termination's ask names OTHER, so it ends the embargo early: a
         # THREAT_SIGNAL cause from anyone but the CASE_MANAGER is refused
-        # (EMB-13-005).
+        # (EMB-13-005, EMB-13-014).
         ask = ask_case_manager_to_terminate_once(case_id, termination)
-    capture, notices = embargo_ending_notice_nodes(
-        case_id, requested_by=requested_by
-    )
+    capture, notices = embargo_ending_notice_nodes(case_id)
 
     return py_trees.composites.Sequence(
         name="TerminateEmbargoBT",
@@ -206,7 +204,7 @@ def terminate_embargo_bt(
                 case_id,
                 as_case_manager=[
                     capture,
-                    # Decide, commit the Remove, then apply it (ADR-0124).
+                    # Decide, commit the termination Update, then apply it (ADR-0124).
                     with_act_keys(
                         CommitAndApplyEmbargoTerminationNode(
                             result_out=result_out,
@@ -242,7 +240,6 @@ def end_embargo_outliving_disclosure_bt(
     *,
     case_id: str,
     otherwise: list[py_trees.behaviour.Behaviour],
-    requested_by: str | None = None,
     actor_config: ActorConfig | None = None,
 ) -> py_trees.behaviour.Behaviour:
     """After the owner's ``REJECT``, end an embargo that outlived disclosure.
@@ -252,7 +249,7 @@ def end_embargo_outliving_disclosure_bt(
     may end in (EMB-04-002).  The CASE_MANAGER records the ``REJECT`` step
     as decided and then, in the same act, terminates the embargo through
     the shared :func:`terminate_embargo_bt` (BT-19-002), with the threat
-    signals the case carries as the cause its ``Remove`` carries
+    signals the case carries as the cause its ``Update`` carries
     (EMB-13-005), so the revision ends ``REJECTED`` and the embargo
     ``TERMINATED`` as two entries a replica copies in order (MSM-07-032).
     Any other rejection runs *otherwise*.
@@ -261,8 +258,9 @@ def end_embargo_outliving_disclosure_bt(
     failed termination is never answered by *otherwise*: it fails this node,
     and the enclosing act keeps none of its writes (ADR-0146, ADR-0151).
     The tree runs behind the CASE_MANAGER gate, so the ask arm inside
-    ``terminate_embargo_bt`` never runs here.  *requested_by* is credited
-    on the ending notices (CM-31-009).
+    ``terminate_embargo_bt`` never runs here.  Its ending notices credit no
+    other actor: each carries the termination, whose ``causedBy`` names the
+    CASE_MANAGER's own ``Update`` (CM-31-009, EMB-13-010).
     """
     return py_trees.composites.Selector(
         name="EndEmbargoOutlivingDisclosure",
@@ -276,7 +274,6 @@ def end_embargo_outliving_disclosure_bt(
                     terminate_embargo_bt(
                         case_id=case_id,
                         result_out={},
-                        requested_by=requested_by,
                         termination=ThreatSignalTermination(),
                         actor_config=actor_config,
                     ),

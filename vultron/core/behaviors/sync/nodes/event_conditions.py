@@ -46,7 +46,7 @@ from vultron.core.models.participant_semantic_types import (
     UPDATE_CASE_OWNER_SEMANTIC_TYPE,
 )
 
-_REMOVE_EMBARGO_EVENT = MessageSemantics.REMOVE_EMBARGO_EVENT_FROM_CASE.value
+_TERMINATE_EMBARGO_EVENT = MessageSemantics.TERMINATE_EMBARGO_ON_CASE.value
 _CREATE_EMBARGO_EVENT = MessageSemantics.CREATE_EMBARGO_EVENT.value
 _ADD_PARTICIPANT_STATUS_EVENT = (
     MessageSemantics.ADD_PARTICIPANT_STATUS_TO_PARTICIPANT.value
@@ -62,17 +62,17 @@ _REMOVE_NOTE_FROM_CASE_EVENT = MessageSemantics.REMOVE_NOTE_FROM_CASE.value
 _ADD_REPORT_TO_CASE_EVENT = MessageSemantics.ADD_REPORT_TO_CASE.value
 
 
-class IsRemoveEmbargoEventNode(_SingleSemanticTypeNode):
-    """Precondition: return SUCCESS when this log entry IS a remove-embargo event.
+class IsTerminateEmbargoEventNode(_SingleSemanticTypeNode):
+    """Precondition: return SUCCESS when this log entry IS an embargo-termination event.
 
     Used as the precondition in the ``EmbargoTeardownEffects`` slot of
     ``AddLogEntryReceivedBT`` (built by ``_event_effect_slot``)::
 
         Selector(EmbargoTeardownEffects)
           Sequence
-            IsRemoveEmbargoEventNode   ← SUCCESS iff semantic_type matches
+            IsTerminateEmbargoEventNode   ← SUCCESS iff semantic_type matches
             ApplyEmbargoTeardownNode
-          Inverter(IsRemoveEmbargoEventNode)  ← SUCCESS iff wrong semantic type
+          Inverter(IsTerminateEmbargoEventNode)  ← SUCCESS iff wrong semantic type
 
     The relay slots beside it (proposal, relayed Invite, Accept and Reject
     of an Invite, and the abandonment of a proposal) follow the same shape.
@@ -85,7 +85,7 @@ class IsRemoveEmbargoEventNode(_SingleSemanticTypeNode):
     Per BTND-08-001, BTND-08-002, BT-06-001, SYNC-12-001.
     """
 
-    matched_semantic_type = _REMOVE_EMBARGO_EVENT
+    matched_semantic_type = _TERMINATE_EMBARGO_EVENT
 
 
 class IsParticipantStatusEventNode(_SingleSemanticTypeNode):
@@ -285,7 +285,7 @@ __all__ = [
     "IsOwnershipTransferEventNode",
     "IsParticipantStatusEventNode",
     "IsRejectEmbargoInviteEventNode",
-    "IsRemoveEmbargoEventNode",
+    "IsTerminateEmbargoEventNode",
     "IsRemoveNoteEventNode",
     "IsSubmitReportEventNode",
     "IsUndoEmbargoInviteEventNode",

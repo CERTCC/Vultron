@@ -99,6 +99,9 @@ class SuggestParticipantsRetriever(SuggestParticipantsCapability):
             suggestions = suggest_participants_for_case_id(
                 case_id, self._port, self._dl
             )
+        # Any domain error is the call-out's *error* answer, which leaves
+        # the tree as internal and the message in holding (ADR-0183), so this
+        # catch reads no fault as a refusal.
         except VultronError as exc:
             return CallOutAnswer.error(
                 f"participant suggestion for case '{case_id}' failed: {exc}"

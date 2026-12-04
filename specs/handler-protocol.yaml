@@ -1308,8 +1308,10 @@ groups:
       shows a contract breach raising `TypeError` rather than returning;
       `test/architecture/test_no_broad_except_outside_bt_update.py` (CS-23-001,
       BTND-09-004) fails on any broad `except` under `vultron/core/behaviors/` that is
-      neither a declared boundary nor a node site its ratchet still lists, so no new
-      catch in a handler's tree can swallow an unexpected error.
+      not a declared boundary, on a catch of the whole `VultronError` family there,
+      and on an undeclared catch of every `VultronRefusalError`, so neither a
+      blanket catch nor a domain catch in a handler's tree can swallow our own
+      fault.
   - id: HP-05-002
     priority: MUST
     kind: architecture
@@ -1322,9 +1324,9 @@ groups:
       `test/core/ports/test_use_case.py::TestUnknownUseCase::test_execute_logs_warning`,
       `test/core/use_cases/received/test_submit_report_received.py::TestOfferAddressingSemantics::test_receiving_actor_in_cc_logs_warning_no_case`,
       and
-      `test/adapters/driving/fastapi/test_inbox_outcome_chain.py::test_remove_embargo_naming_no_case_is_refused_at_extraction`
+      `test/adapters/driving/fastapi/test_inbox_outcome_chain.py::test_a_termination_naming_no_case_is_refused_before_dispatch`
       each drive an expected condition (unrecognised activity, `cc`-only addressing,
-      an activity that names no case, which extraction refuses before dispatch), assert
+      an activity that names no case, which is refused before dispatch), assert
       the log record or refusal it produces, and complete with no exception escaping the
       handler, `dispatch()` or the inbox pipeline.
 - id: HP-06

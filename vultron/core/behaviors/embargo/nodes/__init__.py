@@ -66,7 +66,7 @@ from vultron.core.behaviors.embargo.nodes.ending_notice import (
     embargo_ending_notice_nodes,
 )
 from vultron.core.behaviors.embargo.nodes.ending_notice_replica import (
-    AdoptRemovedEmbargoRevisionNode,
+    AdoptEndedEmbargoRevisionNode,
     ApplyAnnouncedEmbargoRevisionNode,
     AwaitsEmbargoEndingNoticeNode,
 )
@@ -106,6 +106,7 @@ from vultron.core.behaviors.embargo.nodes.manager_consent import (
 from vultron.core.behaviors.embargo.nodes.owner_decision import (
     IsOpenEmbargoProposalNode,
     OwnerMayActivateEmbargoNode,
+    OwnerUpdateKeepsEmbargoTermsNode,
     RejectEmbargoProposalLifecycleNode,
     SendOwnerEmbargoDecisionNode,
 )
@@ -199,10 +200,11 @@ __all__ = [
     "CommitAndApplyEmbargoActivationNode",
     "IsOpenEmbargoProposalNode",
     "OwnerMayActivateEmbargoNode",
+    "OwnerUpdateKeepsEmbargoTermsNode",
     "RejectEmbargoProposalLifecycleNode",
     "SendOwnerEmbargoDecisionNode",
     # Embargo-ending notices to unreached signatories (CM-31-009, CM-31-010)
-    "AdoptRemovedEmbargoRevisionNode",
+    "AdoptEndedEmbargoRevisionNode",
     "ApplyAnnouncedEmbargoRevisionNode",
     "CaptureActiveEmbargoNode",
     "AwaitsEmbargoEndingNoticeNode",

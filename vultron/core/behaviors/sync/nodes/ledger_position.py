@@ -67,7 +67,7 @@ from vultron.core.sync_helpers import (
     holds_ledger_position,
     ledger_tail_position,
 )
-from vultron.errors import VultronError
+from vultron.errors import VultronRefusalError
 from vultron.primitives import NonEmptyString, same_actor_id
 
 __all__ = [
@@ -388,7 +388,7 @@ class PeerActiveParticipantNode(
                 case_id=self.case_id,
                 peer_id=self.sender_id,
             )
-        except VultronError as exc:
+        except VultronRefusalError as exc:
             self.feedback_message = str(exc)
             return self._fail_standing()
         if withheld is self.active:

@@ -1,4 +1,4 @@
-"""Registry entries attaching an embargo event to, or removing it from, a case."""
+"""Registry entries ending a case's embargo and announcing an embargo change."""
 
 #  Copyright (c) 2026 Carnegie Mellon University and Contributors.
 #  - see Contributors.md for a full list of Contributors
@@ -17,12 +17,12 @@ from vultron.core.behaviors.sender_entitlement import AddresseeSide
 from vultron.core.models.events.base import MessageSemantics
 from vultron.core.models.events.embargo import (
     AnnounceEmbargoEventToCaseReceivedEvent,
-    RemoveEmbargoEventFromCaseReceivedEvent,
+    TerminateEmbargoOnCaseReceivedEvent,
 )
 from vultron.core.states.embargo_register import EmbargoRegisterStatus
 from vultron.core.use_cases.received.embargo import (
     AnnounceEmbargoEventToCaseReceivedUseCase,
-    RemoveEmbargoEventFromCaseReceivedUseCase,
+    TerminateEmbargoOnCaseReceivedUseCase,
 )
 from vultron.semantic_registry._entry import SemanticEntry
 from vultron.semantic_registry._occasion import (
@@ -34,53 +34,64 @@ from vultron.semantic_registry._occasion import (
 )
 from vultron.wire.as2.extractor import (
     AnnounceEmbargoEventToCasePattern,
-    RemoveEmbargoEventFromCasePattern,
+    TerminateEmbargoOnCasePattern,
 )
 from vultron.wire.as2.vocab.activities.embargo import (
     _AnnounceEmbargoActivity,
-    _RemoveEmbargoFromCaseActivity,
+    _TerminateEmbargoActivity,
 )
 
 ENTRIES: list[SemanticEntry] = [
     SemanticEntry(
-        semantics=MessageSemantics.REMOVE_EMBARGO_EVENT_FROM_CASE,
-        pattern=RemoveEmbargoEventFromCasePattern,
-        event_class=RemoveEmbargoEventFromCaseReceivedEvent,
-        use_case_class=RemoveEmbargoEventFromCaseReceivedUseCase,
-        phrase="{actor} removed an embargo from the case",
-        wire_activity_class=_RemoveEmbargoFromCaseActivity,
+        semantics=MessageSemantics.TERMINATE_EMBARGO_ON_CASE,
+        pattern=TerminateEmbargoOnCasePattern,
+        event_class=TerminateEmbargoOnCaseReceivedEvent,
+        use_case_class=TerminateEmbargoOnCaseReceivedUseCase,
+        phrase="{actor} ended the embargo",
+        wire_activity_class=_TerminateEmbargoActivity,
+        # The use case reads the act's published time and door fields
+        # (HP-01-005, EMB-13-008).
         include_activity=True,
         occasions=(
+            # The end is an Update of the embargo setting its status and
+            # termination (ADR-0203); the Case Owner's early end is its own
+            # act, which the CASE_MANAGER admits or refuses (ADR-0199).
             Occasion(
-                when="the Case Owner terminates the active embargo",
+                when="the Case Owner ends the active embargo early",
                 anchor="embargo-termination",
                 addressee=AddresseeSide.CASE_MANAGER,
-                description="Terminates the embargo with immediate effect.",
-                example="remove_embargo",
+                description=(
+                    "Ends the embargo with immediate effect, with the cause "
+                    "the Case Owner names. The CASE_MANAGER admits it as the "
+                    "ledger entry, or refuses it with a refusal notice."
+                ),
+                example="terminate_embargo",
                 howto=HowToGuide.MANAGE_EMBARGO,
                 shorthand=ProtocolShorthand.ET,
             ),
             Occasion(
                 when=(
-                    "the CASE_MANAGER ends the active embargo, on its own "
-                    "decision or on the Case Owner's"
+                    "the CASE_MANAGER tells a signatory the ledger no longer "
+                    "reaches that the active embargo has ended"
                 ),
                 anchor="embargo-termination-notice",
                 addressee=AddresseeSide.PARTICIPANT,
                 heading="Tell a participant the embargo has ended",
                 description=(
                     "Tells one participant that the embargo has ended, with "
-                    "immediate effect. The CASE_MANAGER sends one to each "
-                    "participant other than itself, naming the Case Owner in "
-                    "`attributedTo` and the Case Owner's request in "
-                    "`inReplyTo` when the Case Owner asked for the "
-                    "termination."
+                    "immediate effect. It carries the termination the "
+                    "CASE_MANAGER recorded, whose `causedBy` names the act "
+                    "that ended the embargo, and names that act in "
+                    "`inReplyTo`."
                 ),
                 example="notify_embargo_termination",
                 howto=HowToGuide.MANAGE_EMBARGO,
                 notes=(
                     "The wire form is the Embargo Termination (ET) a Case "
-                    "Owner sends; only its sender and addressee differ."
+                    "Owner sends; only its sender and addressee differ. The "
+                    "CASE_MANAGER's own end at the end time or on a threat "
+                    "signal has the same form, sent to every other "
+                    "participant."
                 ),
             ),
         ),

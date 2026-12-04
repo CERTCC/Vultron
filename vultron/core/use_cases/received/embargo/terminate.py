@@ -1,11 +1,11 @@
-"""Received Remove of an ``EmbargoEvent``.
+"""Received end of an embargo: ``Update(EmbargoEvent{status: TERMINATED})``.
 
-This implementation does not support a received ``Create(EmbargoEvent)``:
-the proposal's ``Invite`` carries the event inline.
-
-The case owner's activation of an embargo is
-``Add(EmbargoEvent)[target=VulnerabilityCase]``, the pair of this ``Remove``
-(:mod:`.owner_decision`, ADR-0180).
+The embargo's end is an ``Update`` of the embargo carrying its termination
+(ADR-0203), like the case owner's activation and rejection
+(:mod:`.owner_decision`, ADR-0199).  At the CASE_MANAGER it is the Case
+Owner's early end, which the CASE_MANAGER refuses with a refusal notice or
+admits as the ledger entry, with no act of its own; at a participant it is
+the CASE_MANAGER's own end, which a paused replica applies (CM-31-010).
 """
 
 from typing import TYPE_CHECKING, ClassVar
@@ -15,11 +15,10 @@ if TYPE_CHECKING:
 
 from vultron.core.behaviors.case.received_run import run_received_tree
 from vultron.core.behaviors.embargo.announce_teardown_tree import (
-    remove_embargo_from_case_tree,
+    terminate_embargo_on_case_tree,
 )
-from vultron.core.models.embargo_event import EmbargoEvent
 from vultron.core.models.events.embargo import (
-    RemoveEmbargoEventFromCaseReceivedEvent,
+    TerminateEmbargoOnCaseReceivedEvent,
 )
 from vultron.core.models.use_case_result import HandlerResult
 from vultron.core.ports.case_outbox import CaseOutboxPersistence
@@ -35,11 +34,10 @@ from vultron.core.behaviors.sender_entitlement import (
 )
 
 
-class RemoveEmbargoEventFromCaseReceivedUseCase:
-    # The Case Owner decides the embargo (EP-09-005) and asks the
-    # CASE_MANAGER, which also acts on its own Remove (a delegated
-    # termination); a participant takes the change from the CASE_MANAGER
-    # alone (PCR-03-001).
+class TerminateEmbargoOnCaseReceivedUseCase:
+    # The Case Owner decides its early end (EP-09-005, ADR-0199) and sends
+    # it to the CASE_MANAGER; a participant takes the end from the
+    # CASE_MANAGER alone (PCR-03-001).
     sender_entitlement: ClassVar[SenderRule] = SenderRule.to_case_manager(
         SenderEntitlementKind.CASE_MANAGER, SenderEntitlementKind.CASE_OWNER
     )
@@ -47,7 +45,7 @@ class RemoveEmbargoEventFromCaseReceivedUseCase:
     def __init__(
         self,
         dl: CaseOutboxPersistence,
-        request: RemoveEmbargoEventFromCaseReceivedEvent,
+        request: TerminateEmbargoOnCaseReceivedEvent,
         sync_port: SyncActivityPort | None = None,
         wire_render_port: WireRenderPort | None = None,
         trigger_activity: TriggerActivityPort | None = None,
@@ -55,7 +53,7 @@ class RemoveEmbargoEventFromCaseReceivedUseCase:
     ) -> None:
         self._dl = dl
         self._wire_render_port = wire_render_port
-        self._request: RemoveEmbargoEventFromCaseReceivedEvent = request
+        self._request: TerminateEmbargoOnCaseReceivedEvent = request
         self._sync_port = sync_port
         # The CASE_MANAGER re-issues outstanding stub Invites when the active
         # embargo changes (CM-11-016) and sends the embargo-ending notices to
@@ -74,11 +72,11 @@ class RemoveEmbargoEventFromCaseReceivedUseCase:
         # CLP-09-001, CLP-10-003).  The runner runs it as the receiving actor,
         # so CheckIsCaseManagerNode naturally fires only when the receiving
         # actor holds the CASE_MANAGER role — no identity comparison in Python.
-        tree = remove_embargo_from_case_tree(
+        tree = terminate_embargo_on_case_tree(
             case_id=case_id,
             embargo_id=embargo_id,
             sender_actor_id=request.actor_id,
-            termination_cause=request.termination_cause,
+            termination=request.stated_termination,
             terminated_at=(
                 request.activity.published
                 if request.activity is not None
@@ -86,17 +84,13 @@ class RemoveEmbargoEventFromCaseReceivedUseCase:
             ),
             actor_config=self._actor_config,
             sender_rule=self.sender_entitlement,
-            embargo=(
-                request.embargo
-                if isinstance(request.embargo, EmbargoEvent)
-                else None
-            ),
+            embargo=request.embargo,
         )
         return run_received_tree(
             tree,
             dl=self._dl,
             request=request,
-            label="RemoveEmbargoFromCaseBT",
+            label="TerminateEmbargoOnCaseBT",
             trigger_activity=self._trigger_activity,
             wire_render_port=self._wire_render_port,
             sync_port=self._sync_port,

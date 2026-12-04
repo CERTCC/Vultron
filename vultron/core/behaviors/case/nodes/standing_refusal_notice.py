@@ -39,7 +39,10 @@ from vultron.core.participants.recipients import (
     closure_recorded,
     listed_participant_record,
 )
-from vultron.errors import VultronError, VultronWiringError
+from vultron.errors import (
+    VultronRefusalError,
+    VultronWiringError,
+)
 
 __all__ = ["EmitStandingRefusalNoticeNode", "standing_refusal_notice"]
 
@@ -76,7 +79,7 @@ class EmitStandingRefusalNoticeNode(EmitRefusalNoticeNode):
             return super().update()
         try:
             owed = self._owed_notice(event.actor_id)
-        except VultronError as exc:
+        except VultronRefusalError as exc:
             # The guard's refusal stands; a notice that cannot be decided is
             # a failed refusal effect, which the stage logs at WARNING and
             # never lets replace the refusal (CLP-10-022).

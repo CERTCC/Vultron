@@ -29,6 +29,7 @@ from test.support.act_runner import run_in_act
 from test.support.objects import authored_at
 from test.support.owner_decision import SEEDED_PROPOSAL_ID
 from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
+from vultron.core.models.embargo_termination import EmbargoTermination
 from vultron.core.models.received_activity_record import (
     ReceivedActivityRecord,
 )
@@ -40,7 +41,7 @@ from vultron.core.use_cases.received.embargo import (
     InviteToEmbargoOnCaseReceivedUseCase,
     RejectEmbargoProposalOnCaseReceivedUseCase,
     RejectInviteToEmbargoOnCaseReceivedUseCase,
-    RemoveEmbargoEventFromCaseReceivedUseCase,
+    TerminateEmbargoOnCaseReceivedUseCase,
     WithdrawFromEmbargoOnCaseReceivedUseCase,
 )
 from vultron.wire.as2.factories import (
@@ -50,7 +51,7 @@ from vultron.wire.as2.factories import (
     em_propose_embargo_activity,
     em_reject_embargo_activity,
     reject_embargo_proposal_activity,
-    remove_embargo_from_case_activity,
+    terminate_embargo_activity,
     withdraw_from_embargo_activity,
 )
 
@@ -85,7 +86,6 @@ _ACTIVITIES: dict[type, Callable[[Any], Any]] = {
     ActivateEmbargoOnCaseReceivedUseCase: lambda e: activate_embargo_activity(
         e,
         in_reply_to=SEEDED_PROPOSAL_ID,
-        target=_CASE,
         context=_CASE,
         **_ADDRESSING,
         at=authored_at(),
@@ -94,16 +94,15 @@ _ACTIVITIES: dict[type, Callable[[Any], Any]] = {
         lambda e: reject_embargo_proposal_activity(
             e,
             in_reply_to=SEEDED_PROPOSAL_ID,
-            target=_CASE,
             context=_CASE,
             **_ADDRESSING,
             at=authored_at(),
         )
     ),
-    RemoveEmbargoEventFromCaseReceivedUseCase: (
-        lambda e: remove_embargo_from_case_activity(
+    TerminateEmbargoOnCaseReceivedUseCase: (
+        lambda e: terminate_embargo_activity(
             e,
-            origin=_CASE,
+            EmbargoTermination.other(),
             context=_CASE,
             **_ADDRESSING,
             at=authored_at(),

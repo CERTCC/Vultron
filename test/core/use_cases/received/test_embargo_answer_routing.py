@@ -55,8 +55,8 @@ from vultron.core.models.case_ledger_entry import CaseLedgerEntry
 from vultron.core.models.case_participant import CaseParticipant
 from vultron.core.models.embargo_consent import EmbargoConsent
 from vultron.core.models.embargo_termination import (
-    EmbargoTermination,
     ThreatSignal,
+    ThreatSignalCause,
 )
 from vultron.core.models.use_case_result import (
     HandlerDisposition,
@@ -234,7 +234,7 @@ def test_the_owner_rejecting_one_of_two_revisions_keeps_the_other_open():
 def test_the_owner_rejecting_a_revision_after_disclosure_ends_the_embargo():
     """EJ with P/X/A set ends EXITED in every store, not ACTIVE again.
 
-    The owner's ``Reject(EmbargoEvent)[target=VulnerabilityCase]`` of the last open
+    The owner's ``Update(EmbargoEvent{status: REJECTED})`` of the last open
     revision (ADR-0122, EMB-04-002): the revision ends ``REJECTED`` and the
     embargo ``TERMINATED`` with the threat signal as its cause, as two
     entries every replica copies (MSM-07-032, EMB-13-005).
@@ -278,9 +278,11 @@ def test_the_owner_rejecting_a_revision_after_disclosure_ends_the_embargo():
         assert case.embargo_register_status(net.initial_embargo_id) is (
             EmbargoRegisterStatus.TERMINATED
         ), actor_id
-        assert case.embargo_termination == EmbargoTermination.threat(
-            [ThreatSignal.P]
-        ), actor_id
+        recorded = case.embargo_termination
+        assert recorded is not None, actor_id
+        assert recorded.cause == ThreatSignalCause(signals=[ThreatSignal.P]), (
+            actor_id
+        )
     entries = sorted(
         (
             obj

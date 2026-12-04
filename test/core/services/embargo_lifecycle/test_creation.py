@@ -401,7 +401,7 @@ def test_a_different_object_at_the_embargo_id_is_refused_before_any_write(
         as_EmbargoEvent, id_=held.id_, context=case.id_, end_time=held.end_time
     )
 
-    with pytest.raises(VultronError, match="already held"):
+    with pytest.raises(VultronValidationError, match="already held"):
         EmbargoLifecycle(persistence=dl).initialize_creation_embargo(
             case_id=case.id_, embargo=clash, actor_id=owner.id_
         )
@@ -578,7 +578,7 @@ def test_a_revision_id_held_by_other_terms_is_refused_unchanged(
         end_time=days_from_now(90),
     )
 
-    with pytest.raises(VultronError, match="already held"):
+    with pytest.raises(VultronValidationError, match="already held"):
         EmbargoLifecycle(persistence=dl).initialize_creation_embargo(
             case_id=case.id_,
             embargo=embargo,

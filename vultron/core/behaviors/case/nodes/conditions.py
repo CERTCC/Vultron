@@ -121,43 +121,35 @@ class CheckCaseExistsForReport(DataLayerConditionWithPorts):
         if (f := self._require_datalayer()) is not None:
             return f
         assert self.datalayer is not None
-        try:
-            existing = self.datalayer.find_case_by_report_id(self.report_id)
-            if existing is None:
-                self.logger.debug(
-                    "%s: No case found for report %s",
-                    self.name,
-                    self.report_id,
-                )
-                return Status.FAILURE
-
-            # A case record that exists but has no participants is a
-            # dehydrated reference, not an initialised case.  It still needs
-            # full initialisation, so return FAILURE.
-            participants = getattr(existing, "case_participants", None) or []
-            if not participants:
-                self.logger.debug(
-                    "%s: Case for report %s exists"
-                    " but has no participants — proceeding with initialisation",
-                    self.name,
-                    self.report_id,
-                )
-                return Status.FAILURE
-
-            self.logger.info(
-                "%s: Case %s already exists for report %s"
-                " — skipping (idempotent)",
+        existing = self.datalayer.find_case_by_report_id(self.report_id)
+        if existing is None:
+            self.logger.debug(
+                "%s: No case found for report %s",
                 self.name,
-                existing.id_,
                 self.report_id,
             )
-            return Status.SUCCESS
+            return Status.FAILURE
 
-        except Exception as e:  # noqa: BLE001  # ruff-baseline #3768
-            self.logger.error(  # noqa: TRY400  # ruff-baseline #3353
-                "%s: Error checking case existence: %s", self.name, e
+        # A case record that exists but has no participants is a
+        # dehydrated reference, not an initialised case.  It still needs
+        # full initialisation, so return FAILURE.
+        participants = getattr(existing, "case_participants", None) or []
+        if not participants:
+            self.logger.debug(
+                "%s: Case for report %s exists"
+                " but has no participants — proceeding with initialisation",
+                self.name,
+                self.report_id,
             )
             return Status.FAILURE
+
+        self.logger.info(
+            "%s: Case %s already exists for report %s — skipping (idempotent)",
+            self.name,
+            existing.id_,
+            self.report_id,
+        )
+        return Status.SUCCESS
 
 
 def activity_case_id(activity: object | None) -> str | None:
@@ -368,41 +360,32 @@ class CheckProposalAlreadySentForReport(DataLayerConditionWithPorts):
         if (f := self._require_datalayer()) is not None:
             return f
         assert self.datalayer is not None
-        try:
-            link_id = VultronReportCaseLink.build_id(self.report_id)
-            link = self.datalayer.read(link_id)
-            if not isinstance(link, VultronReportCaseLink):
-                self.logger.debug(
-                    "%s: no ReportCaseLink found for report '%s'",
-                    self.name,
-                    self.report_id,
-                )
-                return Status.FAILURE
-            if not link.proposal_rejected:
-                self.logger.info(
-                    "%s: a proposal for report '%s' was already sent"
-                    " (case_id=%r) — skipping (idempotent)",
-                    self.name,
-                    self.report_id,
-                    link.case_id,
-                )
-                return Status.SUCCESS
+        link_id = VultronReportCaseLink.build_id(self.report_id)
+        link = self.datalayer.read(link_id)
+        if not isinstance(link, VultronReportCaseLink):
             self.logger.debug(
-                "%s: the proposal for report '%s' was rejected"
-                " (case_id=%r); proposing again",
+                "%s: no ReportCaseLink found for report '%s'",
+                self.name,
+                self.report_id,
+            )
+            return Status.FAILURE
+        if not link.proposal_rejected:
+            self.logger.info(
+                "%s: a proposal for report '%s' was already sent"
+                " (case_id=%r) — skipping (idempotent)",
                 self.name,
                 self.report_id,
                 link.case_id,
             )
-            return Status.FAILURE
-        except Exception as e:  # noqa: BLE001  # ruff-baseline #3768
-            self.logger.error(  # noqa: TRY400  # ruff-baseline #3353
-                "%s: error checking whether a proposal was sent for report '%s': %s",
-                self.name,
-                self.report_id,
-                e,
-            )
-            return Status.FAILURE
+            return Status.SUCCESS
+        self.logger.debug(
+            "%s: the proposal for report '%s' was rejected"
+            " (case_id=%r); proposing again",
+            self.name,
+            self.report_id,
+            link.case_id,
+        )
+        return Status.FAILURE
 
 
 class WritePendingReportCaseLinkNode(DataLayerActionWithPorts):

@@ -39,7 +39,7 @@ from vultron.core.behaviors.helpers import DataLayerConditionWithPorts
 from vultron.core.models.embargo_apply import ConsentRowChange
 from vultron.core.ports.case_persistence import CasePersistence
 from vultron.core.services.embargo_lifecycle import EmbargoLifecycle
-from vultron.errors import INTERNAL_FAULTS, VultronError
+from vultron.errors import VultronRefusalError
 
 
 def decide_answer(
@@ -86,7 +86,7 @@ class EmbargoDecisionAppliesNode(DataLayerConditionWithPorts):
     decision the lifecycle refuses, or whose entries would not apply, is
     refused before it is committed (ADR-0124, SYNC-12-001).  A subclass
     names the decision (:meth:`_decide`) and the act (:meth:`_act`).  A
-    decision fault or a composition fault (``INTERNAL_FAULTS``) raises: it
+    decision fault or a composition fault (any error but a refusal) raises: it
     is no refusal, so it is never answered with the refusal notice.
     """
 
@@ -108,9 +108,7 @@ class EmbargoDecisionAppliesNode(DataLayerConditionWithPorts):
         assert self.datalayer is not None
         try:
             self._decide(self.datalayer)
-        except INTERNAL_FAULTS:
-            raise  # never a refusal, so never answered (ADR-0095)
-        except VultronError as exc:
+        except VultronRefusalError as exc:
             self.feedback_message = (
                 f"{self._act()} records nothing on case '{self.case_id}':"
                 f" {exc}"

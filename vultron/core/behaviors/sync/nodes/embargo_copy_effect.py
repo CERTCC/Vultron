@@ -54,6 +54,7 @@ itself: each row it declines is a consent entry this module's slot copies
 from __future__ import annotations
 
 from py_trees.common import Status
+from pydantic import ValidationError
 
 from vultron.core.behaviors.embargo_case_file import (
     read_embargo_case_file,
@@ -86,7 +87,7 @@ from vultron.core.models.embargo_consent_semantic_types import (
 from vultron.core.models.fault_classes import (
     VULTRON_FAILURE_LEDGER_ENTRY_REFUSED_CASE_DIVERGED,
 )
-from vultron.errors import VultronEntryRefusedError
+from vultron.errors import VultronEntryRefusedError, VultronValidationError
 
 
 class ApplyEmbargoChangeFromLedgerNode(_LedgerEffectNode):
@@ -113,8 +114,13 @@ class ApplyEmbargoChangeFromLedgerNode(_LedgerEffectNode):
         """The change *entry* carries.
 
         Raises:
-            TypeError: the snapshot carries no object of the expected shape.
-            ValueError: the carried object is not a valid change.
+            VultronValidationError: the snapshot carries no object of the
+                expected shape.
+            pydantic.ValidationError: the carried object is not a valid
+                change.
+
+        Only these two say the entry is malformed; ``update()`` lets any
+        other error leave the tree (BTND-09-004).
         """
         raise NotImplementedError
 
@@ -125,7 +131,7 @@ class ApplyEmbargoChangeFromLedgerNode(_LedgerEffectNode):
 
         *after* is the case file as :meth:`_change` leaves it.  An act's own
         activity can state more than one change (CLP-07-013): the owner's
-        ``Add(EmbargoEvent)[target=VulnerabilityCase]`` is the ``ACTIVATE`` step and
+        ``Update(EmbargoEvent{status: ACTIVE})`` is the ``ACTIVATE`` step and
         the owner's agreement.  None by default.
         """
         return []
@@ -139,7 +145,7 @@ class ApplyEmbargoChangeFromLedgerNode(_LedgerEffectNode):
             return Status.SUCCESS  # Regime 2 (ADR-0087): partial replica
         try:
             change = self._change(entry)
-        except (TypeError, ValueError) as exc:
+        except (VultronValidationError, ValidationError) as exc:
             self.feedback_message = (
                 f"{self.name}: '{entry.semantic_type}' entry '{entry.id_}' does"
                 f" not carry a valid change: {exc}"
@@ -246,7 +252,9 @@ class ApplyEmbargoConsentFromLedgerNode(ApplyEmbargoChangeFromLedgerNode):
     def _change(self, entry: CaseLedgerEntry) -> EmbargoChange:
         data = entry.payload_snapshot.get("object")
         if not isinstance(data, dict):
-            raise TypeError("the entry carries no EmbargoConsent object")
+            raise VultronValidationError(
+                "the entry carries no EmbargoConsent object"
+            )
         row = EmbargoConsent.model_validate(
             project_wire_snapshot_to_core(EmbargoConsent, data)
         )

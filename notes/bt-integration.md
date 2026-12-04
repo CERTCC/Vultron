@@ -56,6 +56,7 @@ related_notes:
   - notes/domain-validation.md
   - notes/protocol-asks.md
   - notes/structured-logging.md
+  - notes/embargo-ending-basis.md
 relevant_packages:
   - py_trees
   - vultron/bt
@@ -698,10 +699,9 @@ nothing is written before the last one admits the message (ADR-0214).
    record (CLP-10-044): the first run may have answered. The RSH-06-004 note's
    id is derived from the CASE_MANAGER, the received activity and the note's
    kind, so a re-run that reached the effects would record nothing twice. A
-   guard that turns a
-   `VultronError` into a refusal re-raises `INTERNAL_FAULTS` first
-   (`vultron/errors.py`): an internal failure is never answered with a
-   notice. The stage then fails with the guard's reason, so nothing
+   guard turns only a `VultronRefusalError` into a refusal
+   (`vultron/errors.py`): any other error is internal and is never answered
+   with a notice. The stage then fails with the guard's reason, so nothing
    of the assertion commits and the handler reads `REFUSED`. A refusal effect
    must be `EmitCapable` and hold no `StateWriteCapable` node, except the
    CASE_MANAGER's own note (`_CommitCaseManagerNoteBase`, RSH-06-004), which

@@ -113,18 +113,16 @@ _CANONICAL_PAYLOAD_SIGNATURES: tuple[tuple[str, str], ...] = (
     # An author's product status of a vendor's product, committed as
     # received (add_product_status_to_participant, CM-37-003).
     ("Add", "ProductStatus"),
-    # The Case Owner's activation of a proposed embargo (ADR-0180), the pair
-    # of the Remove that ends one.
-    ("Add", "EmbargoEvent"),
-    ("Remove", "EmbargoEvent"),
+    # An Update of an embargo's status: the Case Owner's decision on a
+    # proposal, setting it to ACTIVE or REJECTED (ADR-0199), and an
+    # embargo's end, setting it to TERMINATED with its termination: the
+    # CASE_MANAGER's own, or the Case Owner's early end (ADR-0203).
+    ("Update", "EmbargoEvent"),
     # CASE_MANAGER-authored record of an embargo the case's creation wrote,
     # carried in full after the genesis entry (create_embargo_event,
     # CLP-07-013).
     ("Create", "EmbargoEvent"),
-    ("Offer", "EmbargoEvent"),
     ("Invite", "EmbargoEvent"),
-    # The Case Owner's rejection of a proposed embargo (ADR-0122).
-    ("Reject", "EmbargoEvent"),
     # A signatory's withdrawal from the embargo in force (MSM-07-010).
     # Participant-authored.
     ("Leave", "EmbargoEvent"),

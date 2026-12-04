@@ -47,8 +47,9 @@ from vultron.core.sync_helpers import at_stored_position
 from vultron.enums.roles import CVDRole
 from vultron.errors import (
     VultronBTInternalError,
-    VultronError,
+    VultronLedgerCommitRefusedError,
     VultronNotFoundError,
+    VultronRefusalError,
 )
 from vultron.primitives import normalise_actor_id
 
@@ -285,7 +286,7 @@ class _TransferCaseOwnershipNode(
                 [p for p in (old_participant, new_participant) if p],
                 case,
             )
-        except (RuntimeError, VultronError) as exc:
+        except (VultronLedgerCommitRefusedError, VultronRefusalError) as exc:
             self.feedback_message = f"{self.name}: {exc}"
             self.logger.exception("%s", self.feedback_message)
             return Status.FAILURE
@@ -324,7 +325,7 @@ class _TransferCaseOwnershipNode(
         """Commit each changed participant record, then the changed *case*.
 
         Raises:
-            RuntimeError: an entry did not commit (see
+            VultronLedgerCommitRefusedError: an entry did not commit (see
                 :func:`~vultron.core.behaviors.sync.commit_tree.commit_emitted_activity`).
             VultronError: an entry could not be built.
         """

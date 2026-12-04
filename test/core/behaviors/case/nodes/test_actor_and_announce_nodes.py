@@ -60,6 +60,11 @@ from vultron.core.states.participant_embargo_consent import (
     EmbargoConsentState,
 )
 from vultron.enums.roles import CVDRole
+from vultron.errors import (
+    VultronBTInternalError,
+    VultronValidationError,
+    VultronWiringError,
+)
 from vultron.semantic_registry import extract_event
 from vultron.wire.as2.factories import announce_vulnerability_case_activity
 from vultron.wire.as2.vocab.objects.case_participant import as_CaseParticipant
@@ -222,6 +227,63 @@ class TestAcceptCaseOwnershipTransferNode:
 
         assert result.status == Status.SUCCESS, result.feedback_message
         assert cast(Any, dl.read(CASE_ID)).attributed_to == NEW_OWNER_ID
+
+    @pytest.mark.spec("BTND-09-004")
+    @pytest.mark.parametrize(
+        ("fault", "internal"),
+        [
+            (VultronWiringError("no act instant"), True),
+            (VultronBTInternalError("nested commit crashed"), True),
+            (VultronValidationError("the ledger refused the entry"), False),
+        ],
+        ids=["wiring-fault", "nested-internal-error", "refusal"],
+    )
+    def test_a_fault_recording_the_transfer_is_internal_not_a_refusal(
+        self, bridge, dl, fault: Exception, internal: bool
+    ) -> None:
+        """Our own fault recording the transfer leaves the tree (BTND-09-004).
+
+        A missing act instant or a crash inside the nested commit is ours, so
+        the bridge flags it as internal; a refused entry is still a plain
+        ``FAILURE``.  Either way the case keeps its old owner.
+        """
+        from unittest.mock import patch
+
+        from vultron.core.behaviors.case.nodes.ownership_transfer import (
+            _TransferCaseOwnershipNode,
+        )
+
+        participant = make(
+            CaseParticipant,
+            id_="https://example.org/participants/p-new-owner",
+            attributed_to=NEW_OWNER_ID,
+            context=CASE_ID,
+            case_roles=[CVDRole.COORDINATOR],
+        )
+        dl.create(participant)
+        dl.create(
+            make(
+                as_VulnerabilityCase,
+                id_=CASE_ID,
+                name="OT Node Fault",
+                attributed_to=ACTOR_ID,
+                actor_participant_index={NEW_OWNER_ID: participant.id_},
+            )
+        )
+        tree = AcceptCaseOwnershipTransferNode(
+            case_id=CASE_ID, new_owner_id=NEW_OWNER_ID, cause_id=CAUSE_ID
+        )
+
+        with patch.object(
+            _TransferCaseOwnershipNode,
+            "_record_consequences",
+            side_effect=fault,
+        ):
+            result = run_tree(bridge, tree=tree, actor_id=NEW_OWNER_ID)
+
+        assert result.status == Status.FAILURE
+        assert result.internal_error is internal
+        assert cast(Any, dl.read(CASE_ID)).attributed_to == ACTOR_ID
 
     def test_idempotent_when_already_owned(self, bridge, dl) -> None:
         """SUCCESS without mutation when case already has the new owner."""
@@ -638,17 +700,14 @@ class TestTransferRecordsEachChange:
         assert cast(Any, dl.read(old.id_)).has_role(CVDRole.CASE_OWNER)
         assert not cast(Any, dl.read(new.id_)).has_role(CVDRole.CASE_OWNER)
 
-    @pytest.mark.spec("CLP-07-013")
-    def test_an_entry_that_does_not_commit_fails_the_transfer(
-        self, dl
-    ) -> None:
+    def _transfer_with_commit(self, dl, side_effect):
+        """Run the transfer with each entry's commit raising *side_effect*."""
         from unittest.mock import MagicMock, patch
 
         from vultron.adapters.driven.trigger_activity_adapter import (
             TriggerActivityAdapter,
         )
 
-        old, new = _owned_case(dl)
         port = MagicMock(spec=TriggerActivityAdapter)
         port.record_case_participant_updated.return_value = ("urn:x", "{}")
         bridge = BTBridge(datalayer=dl, trigger_activity=port)
@@ -656,9 +715,9 @@ class TestTransferRecordsEachChange:
         with patch(
             "vultron.core.behaviors.case.nodes.ownership_transfer_apply"
             ".commit_emitted_activity",
-            side_effect=RuntimeError("ledger commit failed"),
+            side_effect=side_effect,
         ):
-            result = run_tree(
+            return run_tree(
                 bridge,
                 tree=AcceptCaseOwnershipTransferNode(
                     case_id=CASE_ID,
@@ -668,6 +727,18 @@ class TestTransferRecordsEachChange:
                 actor_id=NEW_OWNER_ID,
             )
 
+    @pytest.mark.spec("CLP-07-013")
+    def test_an_entry_that_does_not_commit_fails_the_transfer(
+        self, dl
+    ) -> None:
+        from vultron.errors import VultronLedgerCommitRefusedError
+
+        old, new = _owned_case(dl)
+
+        result = self._transfer_with_commit(
+            dl, VultronLedgerCommitRefusedError("ledger commit failed")
+        )
+
         assert result.status == Status.FAILURE
         assert result.internal_error is False
         # The entries commit before the change is saved: no change without
@@ -676,11 +747,33 @@ class TestTransferRecordsEachChange:
         assert cast(Any, dl.read(old.id_)).has_role(CVDRole.CASE_OWNER)
         assert not cast(Any, dl.read(new.id_)).has_role(CVDRole.CASE_OWNER)
 
-    @pytest.mark.spec("CLP-07-013")
-    def test_an_entry_that_cannot_be_built_fails_the_transfer(
+    @pytest.mark.spec("BTND-09-004")
+    def test_a_store_fault_committing_an_entry_is_internal_not_a_refusal(
         self, dl
     ) -> None:
-        """A port error is a FAILURE with nothing changed, not a crash."""
+        """A plain ``RuntimeError`` from the store is not the ledger's refusal."""
+        old, new = _owned_case(dl)
+
+        result = self._transfer_with_commit(
+            dl, RuntimeError("database is locked")
+        )
+
+        assert result.status == Status.FAILURE
+        assert result.internal_error is True
+        assert _as_id(cast(Any, dl.read(CASE_ID)).attributed_to) == ACTOR_ID
+        assert cast(Any, dl.read(old.id_)).has_role(CVDRole.CASE_OWNER)
+        assert not cast(Any, dl.read(new.id_)).has_role(CVDRole.CASE_OWNER)
+
+    @pytest.mark.spec("CLP-07-013")
+    @pytest.mark.spec("BTND-09-004")
+    def test_an_entry_that_cannot_be_built_is_internal_and_changes_nothing(
+        self, dl
+    ) -> None:
+        """A build error is our own misuse, never a refusal; nothing changes.
+
+        ``VultronActivityConstructionError`` is not a ``VultronRefusalError``,
+        so it leaves the tree as internal, and the act keeps nothing.
+        """
         from unittest.mock import MagicMock
 
         from vultron.adapters.driven.trigger_activity_adapter import (
@@ -704,7 +797,7 @@ class TestTransferRecordsEachChange:
         )
 
         assert result.status == Status.FAILURE
-        assert result.internal_error is False
+        assert result.internal_error is True
         assert _as_id(cast(Any, dl.read(CASE_ID)).attributed_to) == ACTOR_ID
         assert cast(Any, dl.read(old.id_)).has_role(CVDRole.CASE_OWNER)
         assert not cast(Any, dl.read(new.id_)).has_role(CVDRole.CASE_OWNER)

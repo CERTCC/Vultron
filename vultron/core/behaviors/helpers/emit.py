@@ -22,7 +22,7 @@ legacy direct queue for a case-creation notification.
 
 import json
 from contextlib import AbstractContextManager
-from typing import cast
+from typing import ClassVar, cast
 
 from py_trees.common import Status
 from py_trees.ports import NoDataAvailable, PortInformation
@@ -30,6 +30,7 @@ from py_trees.ports import NoDataAvailable, PortInformation
 from vultron.core.behaviors.emit_capable import EmitCapable
 from vultron.core.behaviors.helpers.ports_base import DataLayerActionWithPorts
 from vultron.core.ports.case_outbox import CaseOutboxPersistence
+from vultron.errors import VultronRefusalError
 
 
 class _EmitSingleActivityBase(DataLayerActionWithPorts, EmitCapable):
@@ -52,8 +53,17 @@ class _EmitSingleActivityBase(DataLayerActionWithPorts, EmitCapable):
     serialised activity dict on success, avoiding a follow-up ``dl.read()``
     (AC-1, AC-2, DL-06-001).
 
+    A refusal of the build (a ``VultronRefusalError``) fails the node;
+    any other error leaves the tree.  A subclass whose build may fail for a
+    reason that is not ours names that type in :attr:`_EXPECTED_BUILD_ERRORS`
+    (BTND-09-004).
+
     Implements BTND-07-005, BTND-07-009, BTND-07-010.
     """
+
+    #: Error types besides a refusal that fail this node's build rather than
+    #: leave the tree.  Empty by default; each subclass that adds one says why.
+    _EXPECTED_BUILD_ERRORS: ClassVar[tuple[type[Exception], ...]] = ()
 
     def __init__(
         self,
@@ -154,7 +164,7 @@ class _EmitSingleActivityBase(DataLayerActionWithPorts, EmitCapable):
             try:
                 activity_id, activity_blob = self._call_factory()
                 self._emit_through_seam(activity_id, activity_blob)
-            except Exception as e:  # noqa: BLE001  # ruff-baseline #3768
+            except (VultronRefusalError, *self._EXPECTED_BUILD_ERRORS) as e:
                 # Nothing was queued, so no answer is out.  The act keeps
                 # what the build stored, for a redelivery to queue
                 # (CBT-01-001).
@@ -227,39 +237,32 @@ class UpdateActorOutbox(DataLayerActionWithPorts, EmitCapable):
         Update actor's outbox with activity ID.
 
         Returns:
-            SUCCESS if outbox updated, FAILURE on error
+            SUCCESS if outbox updated, FAILURE with no activity_id (a store fault raises)
         """
         if (f := self._require_datalayer_and_actor()) is not None:
             return f
         assert self.datalayer is not None
         assert self.actor_id is not None
 
-        try:
-            activity_id = self.activity_id
-            if activity_id is None:
-                self.logger.error(
-                    "%s: activity_id not found in blackboard", self.name
-                )
-                return Status.FAILURE
-
-            case_id = self.case_id
-
-            queued = cast(CaseOutboxPersistence, self.datalayer).outbox_append(
-                activity_id
-            )
-            self.logger.info(
-                "%s Create(VulnerabilityCase '%s') activity '%s' in actor '%s'"
-                " outbox (case creation notification)",
-                "Queued" if queued else "Left already-pending (OX-06-002)",
-                case_id,
-                activity_id,
-                self.actor_id,
-            )
-
-            return Status.SUCCESS
-
-        except Exception as e:  # noqa: BLE001  # ruff-baseline #3768
-            self.logger.error(  # noqa: TRY400  # ruff-baseline #3353
-                "%s: Error updating actor outbox: %s", self.name, e
+        activity_id = self.activity_id
+        if activity_id is None:
+            self.logger.error(
+                "%s: activity_id not found in blackboard", self.name
             )
             return Status.FAILURE
+
+        case_id = self.case_id
+
+        queued = cast(CaseOutboxPersistence, self.datalayer).outbox_append(
+            activity_id
+        )
+        self.logger.info(
+            "%s Create(VulnerabilityCase '%s') activity '%s' in actor '%s'"
+            " outbox (case creation notification)",
+            "Queued" if queued else "Left already-pending (OX-06-002)",
+            case_id,
+            activity_id,
+            self.actor_id,
+        )
+
+        return Status.SUCCESS
