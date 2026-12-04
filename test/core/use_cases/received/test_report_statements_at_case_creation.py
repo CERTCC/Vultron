@@ -44,6 +44,7 @@ from vultron.core.models.case_participant import CaseParticipant
 from vultron.core.models.product import Product
 from vultron.core.models.product_status import ProductStatus
 from vultron.core.models.report_claims import ClaimOutcome
+from vultron.core.models.reported_version_range import RewrittenVersionRange
 from vultron.core.models.use_case_result import HandlerDisposition
 from vultron.enums.roles import CVDRole
 
@@ -172,6 +173,50 @@ def test_the_case_owner_record_holds_its_products_and_reporter_statuses() -> (
         record = manager.dl.read(participant_id)
         assert isinstance(record, CaseParticipant)
         assert all(p.name != "Other Co Other Gadget" for p in record.products)
+
+
+@pytest.mark.usefixtures("vendor_roles")
+@pytest.mark.spec("CSAF-02-014", "CSAF-02-015")
+def test_an_invalid_report_identifier_is_left_out_of_the_owner_product() -> (
+    None
+):
+    """A reporter's invalid PURL and non-canonical VERS refuse neither the
+    report nor the case (CLP-15-007): the owner's product is built without
+    the PURL, with its range rewritten into canonical form beside what the
+    reporter wrote, and with the reporter's status."""
+    data = two_vendor_document()
+    widget_branch = data["product_tree"]["branches"][0]["branches"][0]
+    product = widget_branch.pop("product")
+    product["product_identification_helper"] = {
+        "purls": ["pkg:maven/@1.3.4", "pkg:pypi/example-widget@1.0"]
+    }
+    widget_branch["branches"] = [
+        {
+            "category": "product_version_range",
+            "name": "vers:pypi/<2.0|>=1.0",
+            "product": product,
+        }
+    ]
+    receipt = Receipt(csaf(data), receiver_name=OWNER_NAME)
+    receipt.handle()
+    manager = CaseManager()
+    result = manager.receive(receipt.proposal_body())
+
+    assert result.disposition is HandlerDisposition.APPLIED, result.reason
+    record = owner_record(manager.case(), manager)
+    [held] = record.products
+    product_name, version_range = held.branches
+    assert product_name.name == "Example Widget"
+    assert version_range == RewrittenVersionRange(
+        name="vers:pypi/>=1.0|<2.0", as_written="vers:pypi/<2.0|>=1.0"
+    )
+    helper = held.product_identification_helper
+    assert helper is not None
+    assert [str(p.root) for p in helper.purls or []] == [
+        "pkg:pypi/example-widget@1.0"
+    ]
+    [status] = record.product_statuses
+    assert status.product == held.id_
 
 
 @pytest.mark.usefixtures("vendor_roles")

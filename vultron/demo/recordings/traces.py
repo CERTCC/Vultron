@@ -225,6 +225,11 @@ VERDICT_FIELDS: frozenset[str] = frozenset(
         "x_generic_uris",
         "namespace",
         "uri",
+        # The marks on a version range read from a report (CSAF-02-015,
+        # CSAF-02-016): snake case inside a path, camel case in a preview.
+        "as_written",
+        "asWritten",
+        "parsed",
         # Every author's product statuses (CM-37-002), and the CSAF lists,
         # remediations and flags each states, in CSAF's own spelling inside
         # the remediations and flags (CM-37-004).

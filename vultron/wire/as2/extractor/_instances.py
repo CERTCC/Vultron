@@ -589,7 +589,7 @@ AddCaseParticipantToCasePattern = ActivityPattern(
     description=(
         "The CASE_MANAGER adds a new participant record to the case: an ADD "
         "of the CaseParticipant, carrying the record in full, whose target "
-        "is the case (VAM-06-004, ADR-0114, CLP-07-021).  The object type "
+        "is the case (VAM-06-004, ADR-0213, CLP-07-021).  The object type "
         "tells it apart from the Case Owner's Add(<Actor>) reinstatement."
     ),
     activity_=TAtype.ADD,

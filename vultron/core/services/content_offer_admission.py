@@ -37,7 +37,7 @@ from vultron.core.models.case_content_offer import (
     CaseContentOfferKind,
     OfferedContent,
 )
-from vultron.core.models.product import Product
+from vultron.core.models.product import Product, holds_reported_range
 from vultron.core.models.vulnerability_item import VulnerabilityItem
 from vultron.core.ports.case_persistence import CasePersistence
 from vultron.core.services.case_content import case_lists, listed_item
@@ -189,6 +189,28 @@ def _product_is_held(
     record: OfferedContent,
 ) -> bool:
     return held_product(dl, case, offer.record_id) is not None
+
+
+def _states_a_reported_range(
+    dl: CasePersistence,
+    case: VulnerabilityCase,
+    offer: RecordedContentOffer,
+    record: OfferedContent,
+) -> bool:
+    return holds_reported_range(cast(Product, record).branches)
+
+
+#: A product offer states its path in CSAF branches; a range marked as
+#: read from a reporter's document is the CSAF reader's (CM-36-009).
+_REPORTED_RANGE_CHECK = OfferCheck(
+    name="StatesAReportedRange",
+    reason=(
+        "an offered product's branch path holds CSAF branches only; a"
+        " version range marked as read from a report is not a vendor's"
+        " statement (CM-36-009)"
+    ),
+    refuses=_states_a_reported_range,
+)
 
 
 def _revision(
@@ -400,6 +422,7 @@ OFFER_CHECKS: dict[str, tuple[OfferCheck, ...]] = {
             reason="the case already holds this product (CM-34-004)",
             refuses=_product_is_held,
         ),
+        _REPORTED_RANGE_CHECK,
         *_combination_checks(_offered_combination),
     ),
     PRODUCT_UPDATE_OFFER.offer.value: (
@@ -408,6 +431,7 @@ OFFER_CHECKS: dict[str, tuple[OfferCheck, ...]] = {
             reason="the case does not hold this product (CM-36-006)",
             refuses=_not_held,
         ),
+        _REPORTED_RANGE_CHECK,
         OfferCheck(
             name="ChangesNothing",
             reason=(

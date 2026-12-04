@@ -14,8 +14,10 @@
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
 """A product is a CSAF full product name on its vendor's record (CM-36)."""
 
+from collections.abc import Callable
+
 import pytest
-from pydantic import ValidationError
+from pydantic import BaseModel, ValidationError
 
 from test.support.objects import make
 from test.support.products import (
@@ -30,9 +32,16 @@ from vultron.core.models.case_participant import (
     CaseParticipant,
     CoordinatorParticipant,
 )
+from vultron.core.models.case_proposal import ProposedProduct
 from vultron.core.models.csaf import BranchesTItem, FullProductNameT
 from vultron.core.models.preview_object import loose_form
-from vultron.core.models.product import Product
+from vultron.core.models.product import Product, holds_reported_range
+from vultron.core.models.report_claims import ClaimedProduct
+from vultron.core.models.reported_version_range import (
+    RewrittenVersionRange,
+    UnparsedVersionRange,
+    reported_version_range,
+)
 
 _VENDOR = "https://vendor.example/actor"
 
@@ -200,3 +209,192 @@ def test_a_preview_reads_a_marker_inside_a_products_csaf_content() -> None:
     assert product_out["productIdentificationHelper"] == {
         "model_numbers": [{"type": "Redacted"}]
     }
+
+
+# ---------------------------------------------------------------------------
+# Identifiers: a valid PURL and a canonical VERS (CM-36-008)
+# ---------------------------------------------------------------------------
+
+_INVALID_PURL = "pkg:maven/@1.3.4"
+_UNSORTED_VERS = "vers:npm/<2.0.0|>=1.0.0"
+
+
+def _proposed(**fields: object) -> ProposedProduct:
+    return ProposedProduct.model_validate(
+        {"product_key": "W", "name": "Widget", **fields}
+    )
+
+
+def _claimed(**fields: object) -> ClaimedProduct:
+    return ClaimedProduct.model_validate(
+        {"product_id": "W", "vendor": "Vendor", "name": "Widget", **fields}
+    )
+
+
+_HOLDERS = pytest.mark.parametrize(
+    "build",
+    [product, _proposed, _claimed],
+    ids=["product", "proposed-product", "claimed-product"],
+)
+
+
+@pytest.mark.spec("CM-36-008")
+@_HOLDERS
+def test_a_product_refuses_an_invalid_purl_naming_the_field(
+    build: Callable[..., BaseModel],
+) -> None:
+    """Every model that holds a product's content shares one definition of
+    a valid PURL (CSAF 2.1 test 6.1.13)."""
+    with pytest.raises(ValidationError) as raised:
+        build(
+            product_identification_helper={
+                "purls": ["pkg:pypi/widget@2.1", _INVALID_PURL]
+            }
+        )
+
+    [error] = raised.value.errors()
+    assert error["loc"] == ("product_identification_helper",)
+    assert "purls[1]" in error["msg"]
+    assert "6.1.13" in error["msg"]
+
+
+@pytest.mark.spec("CM-36-008")
+@_HOLDERS
+@pytest.mark.parametrize(
+    "vers",
+    # nuget's unreadable version raises an error that is not a ValueError.
+    [_UNSORTED_VERS, "vers:nuget/abc"],
+    ids=["unsorted", "unreadable-nuget-version"],
+)
+def test_a_product_refuses_a_non_canonical_vers_naming_the_field(
+    build: Callable[..., BaseModel], vers: str
+) -> None:
+    """Every model that holds a product's content shares one definition of
+    a canonical VERS (CSAF 2.1 test 6.1.50)."""
+    with pytest.raises(ValidationError) as raised:
+        build(
+            branches=[
+                {"category": "product_name", "name": "Widget"},
+                {"category": "product_version_range", "name": vers},
+            ]
+        )
+
+    [error] = raised.value.errors()
+    assert error["loc"][:2] == ("branches", 1)
+    assert "6.1.50" in error["msg"]
+
+
+@pytest.mark.spec("CM-36-008")
+@pytest.mark.parametrize(
+    ("category", "name"),
+    [
+        ("product_version_range", "vers:npm/>=1.0.0|<2.0.0"),
+        ("product_version_range", "vers:all/*"),
+        # A vls is no VERS; the projection's branch name tests check it.
+        ("product_version_range", ">=1.0|<2.0"),
+        # Only a version range step names a VERS.
+        ("product_name", _UNSORTED_VERS),
+    ],
+)
+def test_a_product_holds_a_canonical_vers_a_vls_and_other_names(
+    category: str, name: str
+) -> None:
+    held = product(branches=[{"category": category, "name": name}])
+
+    assert [b.name for b in held.branches] == [name]
+
+
+@pytest.mark.spec("CM-36-008")
+def test_a_product_holds_valid_purls_as_written() -> None:
+    purls = ["pkg:pypi/widget@2.1", "pkg:pypi/widget@2.1?arch=x86_64"]
+
+    held = product(product_identification_helper=helpers(purls=purls))
+
+    helper = held.product_identification_helper
+    assert helper is not None
+    assert [str(p.root) for p in helper.purls or []] == purls
+
+
+# ---------------------------------------------------------------------------
+# A reporter's version range that was not canonical (CSAF-02-015, -016)
+# ---------------------------------------------------------------------------
+
+_REWRITTEN = RewrittenVersionRange(
+    name="vers:npm/>=1.0.0|<2.0.0", as_written="vers:npm/<2.0.0|>=1.0.0"
+)
+_UNPARSED = UnparsedVersionRange(name="vers:npm/>=1.0.0|<=1.0.0")
+
+
+@pytest.mark.spec("CSAF-02-015", "CSAF-02-016")
+@_HOLDERS
+def test_every_product_model_holds_a_reported_range_through_its_wire_form(
+    build: Callable[..., Product | ProposedProduct | ClaimedProduct],
+) -> None:
+    """The ``parsed`` mark tells a reported range from a CSAF branch, so
+    each kind comes back as itself."""
+    held = build(
+        branches=[
+            {"category": "product_name", "name": "Widget"},
+            _REWRITTEN,
+            _UNPARSED,
+        ]
+    )
+
+    again = type(held).model_validate(held.model_dump(mode="json"))
+
+    branches = again.branches
+    assert isinstance(branches[0], BranchesTItem)
+    assert branches[1:] == [_REWRITTEN, _UNPARSED]
+    assert holds_reported_range(branches)
+    assert not holds_reported_range(branches[:1])
+
+
+@pytest.mark.spec("CSAF-02-015")
+def test_a_rewritten_range_keeps_what_the_reporter_wrote() -> None:
+    assert reported_version_range("vers:npm/<2.0.0|>=1.0.0") == _REWRITTEN
+    assert reported_version_range("VERS:npm/=2.0.0") == RewrittenVersionRange(
+        name="vers:npm/2.0.0", as_written="VERS:npm/=2.0.0"
+    )
+
+
+@pytest.mark.spec("CSAF-02-015")
+@pytest.mark.parametrize(
+    ("name", "as_written"),
+    [
+        # Not the canonical form of what was written.
+        ("vers:npm/>=1.0.0|<3.0.0", "vers:npm/<2.0.0|>=1.0.0"),
+        # What was written is already canonical: no rewrite to record.
+        ("vers:npm/>=1.0.0|<2.0.0", "vers:npm/>=1.0.0|<2.0.0"),
+        # What was written cannot be read.
+        ("vers:npm/>=1.0.0", "vers:npm/>=one"),
+    ],
+    ids=["not-its-canonical-form", "nothing-rewritten", "unreadable"],
+)
+def test_a_rewritten_range_is_the_canonical_form_of_what_was_written(
+    name: str, as_written: str
+) -> None:
+    with pytest.raises(ValidationError, match="rewritten version range"):
+        RewrittenVersionRange(name=name, as_written=as_written)
+
+
+@pytest.mark.spec("CSAF-02-016")
+def test_an_unreadable_range_is_kept_unparsed() -> None:
+    assert reported_version_range("vers:npm/>=one") == UnparsedVersionRange(
+        name="vers:npm/>=one"
+    )
+
+
+@pytest.mark.spec("CSAF-02-016")
+@pytest.mark.parametrize(
+    "name",
+    ["vers:npm/>=1.0.0|<2.0.0", ">=1.0|<2.0", "   "],
+    ids=["canonical-vers", "vls", "blank"],
+)
+def test_an_unparsed_range_is_a_vers_not_in_canonical_form(name: str) -> None:
+    with pytest.raises(ValidationError):
+        UnparsedVersionRange(name=name)
+
+
+def test_a_canonical_range_has_no_reported_form() -> None:
+    with pytest.raises(ValueError, match="rewritten version range"):
+        reported_version_range("vers:npm/>=1.0.0|<2.0.0")

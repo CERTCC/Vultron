@@ -21,14 +21,29 @@ their CSAF ``product_id``.
 import json
 from typing import Any
 
+import pytest
+
 from test.support.objects import make
 from test.wire.csaf._documents import vulnerability_report_document
 from vultron.core.models.attached_document import AttachedDocument
-from vultron.core.models.report_claims import ReportClaims
+from vultron.core.models.csaf import BranchesTItem
+from vultron.core.models.report_claims import (
+    ClaimedProduct,
+    ClaimsReading,
+    ReportClaims,
+)
+from vultron.core.models.reported_version_range import (
+    RewrittenVersionRange,
+    UnparsedVersionRange,
+)
 from vultron.wire.csaf.reader import read_report_attachments
 
 
 def _claims(data: dict[str, Any]) -> ReportClaims:
+    return _reading(data).claims
+
+
+def _reading(data: dict[str, Any]) -> ClaimsReading:
     [reading] = read_report_attachments(
         [
             make(
@@ -41,7 +56,7 @@ def _claims(data: dict[str, Any]) -> ReportClaims:
         activity_id="https://reporter.example.org/activities/offer-1",
         actor_id="https://reporter.example.org/actors/reporter",
     )
-    return reading.claims
+    return reading
 
 
 def _nested() -> dict[str, Any]:
@@ -216,3 +231,168 @@ def test_a_remediation_the_model_refuses_is_skipped() -> None:
     )
     assert widget.remediations == []
     assert [str(s) for s in widget.product_status] == ["known_affected"]
+
+
+#: The reporter's valid PURL and one CSAF 2.1 test 6.1.13 refuses.
+_VALID_PURL = "pkg:pypi/example-widget@1.0"
+_INVALID_PURL = "pkg:maven/@1.3.4"
+_WIDGET = "$.product_tree.branches[0].branches[0]"
+
+
+def _widget(data: dict[str, Any]) -> dict[str, Any]:
+    return data["product_tree"]["branches"][0]["branches"][0]
+
+
+def _skipped(reading: ClaimsReading) -> dict[str, str]:
+    return {s.path: s.reason for s in reading.skipped}
+
+
+@pytest.mark.spec("CSAF-02-014")
+def test_an_invalid_purl_is_left_out_and_its_product_kept() -> None:
+    """The product keeps its name, path and valid PURL; the invalid one is
+    named as skipped, with the test it fails."""
+    data = _nested()
+    _widget(data)["product"]["product_identification_helper"] = {
+        "cpe": "cpe:2.3:a:example:widget:1.0:*:*:*:*:*:*:*",
+        "purls": [_INVALID_PURL, _VALID_PURL],
+    }
+
+    reading = _reading(data)
+
+    [widget] = [
+        p for p in reading.claims.products if p.product_id == "WIDGET-1"
+    ]
+    helper = widget.product_identification_helper
+    assert helper is not None
+    assert [str(p.root) for p in helper.purls or []] == [_VALID_PURL]
+    assert helper.cpe == "cpe:2.3:a:example:widget:1.0:*:*:*:*:*:*:*"
+    reason = _skipped(reading)[
+        f"{_WIDGET}.product.product_identification_helper.purls[0]"
+    ]
+    assert "6.1.13" in reason
+    assert _INVALID_PURL in reason
+
+
+@pytest.mark.spec("CSAF-02-014")
+def test_a_helper_of_only_invalid_purls_is_left_out() -> None:
+    """A helper with nothing left names no product, so the product is held
+    without one (CSAF requires a helper to state something)."""
+    data = _nested()
+    _widget(data)["product"]["product_identification_helper"] = {
+        "purls": [_INVALID_PURL]
+    }
+
+    reading = _reading(data)
+
+    [widget] = [
+        p for p in reading.claims.products if p.product_id == "WIDGET-1"
+    ]
+    assert widget.product_identification_helper is None
+    assert widget.name == "Example Vendor Example Widget"
+    assert (
+        f"{_WIDGET}.product.product_identification_helper.purls[0]"
+        in _skipped(reading)
+    )
+
+
+def test_valid_purls_are_held_as_written() -> None:
+    data = _nested()
+    _widget(data)["product"]["product_identification_helper"] = {
+        "purls": [_VALID_PURL]
+    }
+
+    reading = _reading(data)
+
+    [widget] = [
+        p for p in reading.claims.products if p.product_id == "WIDGET-1"
+    ]
+    helper = widget.product_identification_helper
+    assert helper is not None
+    assert [str(p.root) for p in helper.purls or []] == [_VALID_PURL]
+    assert reading.skipped == []
+
+
+def _ranged(name: str) -> dict[str, Any]:
+    """Gadget's version branch made a ``product_version_range`` *name*."""
+    data = _nested()
+    gadget = data["product_tree"]["branches"][1]["branches"][0]["branches"][0]
+    gadget["category"] = "product_version_range"
+    gadget["name"] = name
+    return data
+
+
+_RANGE_PATH = "$.product_tree.branches[1].branches[0].branches[0].name"
+
+
+def _gadget(reading: ClaimsReading) -> ClaimedProduct:
+    [gadget] = [
+        p for p in reading.claims.products if p.product_id == "GADGET-1.0"
+    ]
+    return gadget
+
+
+@pytest.mark.spec("CSAF-02-015")
+def test_a_non_canonical_vers_is_held_rewritten_with_what_was_written() -> (
+    None
+):
+    """The product keeps its range, in canonical form, so nothing is
+    broadened; the reporter's text is kept beside it, and the range is
+    still named as skipped, with the test it failed."""
+    written = "vers:npm/<2.0.0|>=1.0.0"
+
+    reading = _reading(_ranged(written))
+
+    product_name, step = _gadget(reading).branches
+    assert isinstance(product_name, BranchesTItem)
+    assert step == RewrittenVersionRange(
+        name="vers:npm/>=1.0.0|<2.0.0", as_written=written
+    )
+    reason = _skipped(reading)[_RANGE_PATH]
+    assert "6.1.50" in reason
+    assert "held in canonical form 'vers:npm/>=1.0.0|<2.0.0'" in reason
+
+
+@pytest.mark.spec("CSAF-02-016")
+@pytest.mark.parametrize(
+    "written",
+    [
+        "vers:npm/>=1.0.0|<=1.0.0",
+        "vers:npm/>=one",
+        "vers:npm/<<2.0.0",
+        "vers:NUGET/abc",
+    ],
+    ids=[
+        "contradictory",
+        "unreadable-version",
+        "unknown-comparator",
+        "unreadable-nuget-version",
+    ],
+)
+def test_an_unreadable_vers_is_held_as_written_and_marked_unparsed(
+    written: str,
+) -> None:
+    """A range the reader cannot read is neither dropped nor guessed at:
+    the product keeps the reporter's text in its place, marked unparsed,
+    so a person can read it."""
+    reading = _reading(_ranged(written))
+
+    _, step = _gadget(reading).branches
+    assert isinstance(step, UnparsedVersionRange)
+    assert step == UnparsedVersionRange(name=written)
+    assert step.parsed is False
+    assert "marked unparsed" in _skipped(reading)[_RANGE_PATH]
+
+
+@pytest.mark.parametrize(
+    "name", ["vers:npm/>=1.0.0|<2.0.0", ">=1.0|<2.0"], ids=["vers", "vls"]
+)
+def test_a_canonical_vers_or_a_vls_branch_is_held(name: str) -> None:
+    """A canonical VERS passes the model, and a vls is not a VERS: its
+    rules are the projection's (``vultron/wire/csaf/conformance.py``)."""
+    reading = _reading(_ranged(name))
+
+    assert [(b.category.value, b.name) for b in _gadget(reading).branches] == [
+        ("product_name", "Gadget"),
+        ("product_version_range", name),
+    ]
+    assert reading.skipped == []

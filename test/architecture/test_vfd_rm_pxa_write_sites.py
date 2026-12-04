@@ -90,7 +90,7 @@ AUDITED_SITES: list[tuple[str, str]] = sorted(
         # BOOTSTRAP — a new case's first CaseStatus, with the P/X/A its report
         # states (CSAF-03-003 to CSAF-03-005); no prior state to transition from.
         ("case/nodes/proposal_case_resolution.py", "PxaDimension"),
-        # BOOTSTRAP — ADR-0114 birth write: invitee's first ParticipantStatus
+        # BOOTSTRAP — ADR-0213 birth write: invitee's first ParticipantStatus
         # at RM.RECEIVED (no prior state; embed directly in CaseParticipant,
         # not via CreateParticipantStatusNode). CM-11-006 / #4048.
         ("case/nodes/invite_inert_participant.py", "RmDimension"),

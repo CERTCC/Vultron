@@ -22,6 +22,7 @@ product check refuses it (CM-36-006), admits it at once when the deployment
 says so, or holds it for its own decision (CM-34-010).
 """
 
+import json
 from typing import Any
 
 import pytest
@@ -61,6 +62,10 @@ from vultron.core.behaviors.call_out.bundles.case_content_offer import (
 )
 from vultron.core.models.case_participant import CaseParticipant
 from vultron.core.models.product import Product
+from vultron.core.models.reported_version_range import (
+    RewrittenVersionRange,
+    UnparsedVersionRange,
+)
 from vultron.core.models.use_case_result import (
     HandlerDisposition,
     HandlerResult,
@@ -70,10 +75,12 @@ from vultron.core.use_cases.received.case import (
     OfferProductToParticipantReceivedUseCase,
     OfferProductUpdateReceivedUseCase,
 )
+from vultron.wire.as2.errors import VultronParseValidationError
 from vultron.wire.as2.factories import (
     offer_product_to_participant_activity,
     offer_product_update_activity,
 )
+from vultron.wire.as2.parser import parse_activity
 from vultron.wire.as2.vocab.base.objects.activities.transitive import as_Offer
 
 _ADD = "offer_product_to_participant"
@@ -201,6 +208,83 @@ def test_a_product_for_a_record_that_is_not_a_vendors_is_declined(
     assert _answer_types(dl) == ["Reject"]
     assert "VENDOR" in answers(dl)[0]["summary"]
     assert _record(dl, OFFERER_RECORD).products == []
+
+
+_RANGED = "vers:npm/>=2.0.0|<3.0.0"
+
+
+@pytest.mark.spec("CM-36-008")
+@pytest.mark.parametrize(
+    ("valid", "invalid", "field"),
+    [
+        (HELD_PURL, "pkg:maven/@1.3.4", "purls[0]"),
+        (_RANGED, "vers:npm/<3.0.0|>=2.0.0", "branches"),
+    ],
+    ids=["invalid-purl", "non-canonical-vers"],
+)
+def test_a_received_product_offer_with_an_invalid_identifier_is_refused(
+    valid: str, invalid: str, field: str
+) -> None:
+    """The CASE_MANAGER's inbox parse refuses the offer, naming the field
+    and the CSAF test, as it refuses a product with a vendor branch: no
+    product with the identifier is ever built (ADR-0032)."""
+    offered = product(
+        branches=[
+            {"category": "product_name", "name": "Widget"},
+            {"category": "product_version_range", "name": _RANGED},
+        ]
+    )
+    wire = json.dumps(
+        _add_offer(offered).model_dump(
+            mode="json", by_alias=True, exclude_none=True
+        )
+    )
+    parse_activity(json.loads(wire))  # the valid offer parses
+
+    with pytest.raises(VultronParseValidationError) as raised:
+        parse_activity(json.loads(wire.replace(valid, invalid)))
+
+    assert field in str(raised.value)
+    assert invalid in str(raised.value)
+
+
+@pytest.mark.spec("CM-36-009")
+def test_a_product_offer_stating_a_reported_range_is_declined() -> None:
+    """A range marked as read from a report is the CSAF reader's, never a
+    vendor's own statement, so the CASE_MANAGER declines the offer."""
+    dl = product_store()
+    offered = product(
+        branches=[
+            {"category": "product_name", "name": "Widget"},
+            UnparsedVersionRange(name="vers:npm/>=one"),
+        ]
+    )
+
+    _deliver(dl, _add_offer(offered))
+
+    assert semantic_types(dl) == [_ADD, "reject_product_offer"]
+    assert "CM-36-009" in answers(dl)[0]["summary"]
+    assert _record(dl, VENDOR_RECORD).products == []
+
+
+@pytest.mark.spec("CM-36-009")
+def test_a_product_update_stating_a_reported_range_is_declined() -> None:
+    dl = product_store()
+    hold_product(dl, VENDOR_RECORD, product())
+    update = product(
+        name="Widget 2.1",
+        branches=[
+            RewrittenVersionRange(
+                name="vers:npm/>=1.0.0|<2.0.0",
+                as_written="vers:npm/<2.0.0|>=1.0.0",
+            )
+        ],
+    )
+
+    _deliver(dl, _update_offer(update))
+
+    assert semantic_types(dl) == [_UPDATE, "reject_product_update_offer"]
+    assert "CM-36-009" in answers(dl)[0]["summary"]
 
 
 @pytest.mark.spec("CM-34-009", "CM-36-005")
