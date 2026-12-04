@@ -50,10 +50,15 @@ _NOT_A_SNAPSHOT_EXEMPTIONS: dict[tuple[str, str], str] = {
     ): "validates a profile from the attributes of a model already in hand;"
     " no snapshot is read",
     (
-        "vultron/core/use_cases/triggers/case/product_offer.py",
+        "vultron/core/behaviors/case/nodes/product_offer_lookups.py",
         "_product",
     ): "builds a product from a trigger request's validated fields;"
     " no snapshot is read",
+    (
+        "vultron/core/behaviors/case/nodes/content_offer_lookups.py",
+        "_validated",
+    ): "builds an item or a reference from a trigger request's validated"
+    " fields; no snapshot is read",
     (
         "vultron/core/models/embargo_event.py",
         "with_subject",

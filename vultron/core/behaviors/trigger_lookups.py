@@ -36,7 +36,7 @@ value.
 """
 
 from collections.abc import Sequence
-from typing import Any, ClassVar
+from typing import Any, ClassVar, cast
 
 import py_trees
 from py_trees.common import Status
@@ -60,22 +60,28 @@ from vultron.core.behaviors.node_logger import (
     fail_with_fault,
     fail_with_reason,
 )
+from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.report import VulnerabilityReport
 from vultron.core.participants.authority import resolve_case_manager_id
+from vultron.core.participants.role_predicate import has_role
+from vultron.core.ports.trigger_activity import TriggerActivityPort
 from vultron.core.services.participant_rm_state import (
     current_participant_rm_state,
 )
 from vultron.core.services.received_activity import holds_received_activity
+from vultron.enums.roles import CVDRole
 from vultron.errors import (
     VultronError,
     VultronNotFoundError,
     VultronValidationError,
+    VultronWiringError,
 )
 
 __all__ = [
     "RecordExecutingActorRMStateNode",
     "RequireCaseManagerNode",
     "RequireExecutingActorNode",
+    "RequireExecutingActorRoleNode",
     "RequireHeldCaseInviteNode",
     "RequireStoredObjectNode",
     "RequireStoredReportNode",
@@ -83,6 +89,10 @@ __all__ = [
     "TriggerLookupNode",
     "with_trigger_lookups",
 ]
+
+
+#: The port a lookup that reads through the trigger port binds.
+_TRIGGER_PORT = "trigger_activity_factory"
 
 
 class TriggerLookupNode(DataLayerConditionWithPorts):
@@ -95,7 +105,9 @@ class TriggerLookupNode(DataLayerConditionWithPorts):
     constructor declares the seeded and published keys on the node
     (BT-25-006), so a tree that holds the lookup is seeded and checked for
     them (BT-25-007, BT-25-011).  A miss goes through :meth:`_refuse`, which
-    records the error for the trigger to re-raise.
+    records the error for the trigger to re-raise.  A lookup that reads
+    through the trigger port, such as an offer as it was received, sets
+    :attr:`READS_TRIGGER_PORT` and gets the port with :meth:`_trigger_port`.
 
     Args:
         result_out: The trigger's output dict; a refusal sets its
@@ -109,6 +121,8 @@ class TriggerLookupNode(DataLayerConditionWithPorts):
     SEEDED: ClassVar[tuple[ActKey, ...]] = ()
     #: The per-act keys this lookup publishes for the rest of the tree.
     PUBLISHED: ClassVar[tuple[ActKey, ...]] = ()
+    #: Whether this lookup reads through the trigger port.
+    READS_TRIGGER_PORT: ClassVar[bool] = False
 
     def __init_subclass__(cls, **kwargs: Any) -> None:
         super().__init_subclass__(**kwargs)
@@ -127,6 +141,15 @@ class TriggerLookupNode(DataLayerConditionWithPorts):
         cls.INPUT_PORTS = {
             **DataLayerConditionWithPorts.INPUT_PORTS,
             **act_key_ports(*cls.READS),
+            **(
+                {
+                    _TRIGGER_PORT: PortInformation(
+                        data_type=object, required=False
+                    )
+                }
+                if cls.READS_TRIGGER_PORT
+                else {}
+            ),
         }
         cls.OUTPUT_PORTS = {
             key.name: PortInformation(
@@ -149,7 +172,39 @@ class TriggerLookupNode(DataLayerConditionWithPorts):
 
     @classmethod
     def _domain_port_remappings(cls) -> dict[str, str]:
-        return act_key_remappings(*cls.READS, *cls.PUBLISHED)
+        remappings = act_key_remappings(*cls.READS, *cls.PUBLISHED)
+        if cls.READS_TRIGGER_PORT:
+            remappings[_TRIGGER_PORT] = f"/{_TRIGGER_PORT}"
+        return remappings
+
+    def _trigger_port(self) -> TriggerActivityPort:
+        """The trigger port the run carries.
+
+        Raises:
+            VultronWiringError: The run carries none, or the lookup does not
+                set :attr:`READS_TRIGGER_PORT`; a composition fault, which
+                ``BTBridge`` reports as an internal error.
+        """
+        port = (
+            self._try_get_input(_TRIGGER_PORT)
+            if self.READS_TRIGGER_PORT
+            else None
+        )
+        if port is None:
+            raise VultronWiringError(
+                f"{self.name}: this run carries no TriggerActivityPort to"
+                " read through"
+            )
+        return cast(TriggerActivityPort, port)
+
+    def _found_case(self) -> tuple[VulnerabilityCase, Status | None]:
+        """The case ``/case_id`` names, or the failure to return.
+
+        For a lookup behind :class:`RequireTriggerCaseNode`, which found the
+        case: one gone since is a Regime 1 anomaly (ADR-0087), not the
+        trigger's refusal.
+        """
+        return self._require_case(act_value(self, CASE_ID, str))
 
     @staticmethod
     def _stored_as[T](
@@ -254,17 +309,61 @@ class RequireCaseManagerNode(TriggerLookupNode):
         if (f := self._require_datalayer()) is not None:
             return f
         assert self.datalayer is not None
-        case_id = act_value(self, CASE_ID, str)
-        # The case lookup ahead of this node found the case; one gone since
-        # is a Regime 1 anomaly (ADR-0087), not the trigger's refusal.
-        case, failure = self._require_case(case_id)
+        case, failure = self._found_case()
         if failure is not None:
             return failure
         if resolve_case_manager_id(case, self.datalayer) is None:
             return self._refuse(
-                VultronNotFoundError("CASE_MANAGER", f"(for case '{case_id}')")
+                VultronNotFoundError(
+                    "CASE_MANAGER", f"(for case '{case.id_}')"
+                )
             )
         return Status.SUCCESS
+
+
+class RequireExecutingActorRoleNode(TriggerLookupNode):
+    """Refuse a trigger whose executing actor does not hold *role* in the case.
+
+    Reads ``/case_id``, seeded as :class:`RequireTriggerCaseNode`'s is, and
+    the ``actor_id`` run key, and asks :func:`has_role` once (ARCH-24-009).
+    An actor without the role is refused with ``VultronValidationError``
+    (HTTP 422), whose message names the actor, the role and the case,
+    followed by *reason*.
+
+    Args:
+        role: The role the executing actor must hold.
+        reason: Why the act needs it, with the requirement it cites.
+        result_out: As :class:`TriggerLookupNode`.
+        name: As :class:`TriggerLookupNode`.
+    """
+
+    READS = (CASE_ID,)
+
+    def __init__(
+        self,
+        role: CVDRole,
+        reason: str,
+        result_out: dict[str, object],
+        name: str | None = None,
+    ) -> None:
+        super().__init__(result_out, name=name)
+        self._role = role
+        self._reason = reason
+
+    def update(self) -> Status:
+        if (f := self._require_datalayer_and_actor()) is not None:
+            return f
+        assert self.datalayer is not None
+        assert self.actor_id is not None
+        case_id = act_value(self, CASE_ID, str)
+        if has_role(self.actor_id, case_id, self._role, self.datalayer):
+            return Status.SUCCESS
+        return self._refuse(
+            VultronValidationError(
+                f"'{self.actor_id}' is not the {self._role.name} of case"
+                f" '{case_id}': {self._reason}"
+            )
+        )
 
 
 class _RequireStoredNode(TriggerLookupNode):
@@ -370,9 +469,7 @@ class RecordExecutingActorRMStateNode(TriggerLookupNode):
             return f
         assert self.datalayer is not None
         assert self.actor_id is not None
-        # The case lookup ahead of this node found the case; one gone since
-        # is a Regime 1 anomaly (ADR-0087), not the trigger's refusal.
-        case, failure = self._require_case(act_value(self, CASE_ID, str))
+        case, failure = self._found_case()
         if failure is not None:
             return failure
         try:

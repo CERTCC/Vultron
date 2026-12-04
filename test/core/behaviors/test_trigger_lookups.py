@@ -47,6 +47,7 @@ from vultron.core.behaviors.trigger_lookups import (
     RecordExecutingActorRMStateNode,
     RequireCaseManagerNode,
     RequireExecutingActorNode,
+    RequireExecutingActorRoleNode,
     RequireHeldCaseInviteNode,
     RequireStoredObjectNode,
     RequireStoredReportNode,
@@ -61,7 +62,12 @@ from vultron.core.models.offer_record import VultronOfferRecord
 from vultron.core.models.participant_status import ParticipantStatus
 from vultron.core.models.report import VulnerabilityReport
 from vultron.core.states.rm import RM
-from vultron.errors import VultronNotFoundError, VultronValidationError
+from vultron.enums.roles import CVDRole
+from vultron.errors import (
+    VultronNotFoundError,
+    VultronValidationError,
+    VultronWiringError,
+)
 from vultron.wire.as2.factories import rm_invite_to_case_activity
 
 ACTOR_ID = "https://example.org/actors/vendor"
@@ -186,6 +192,48 @@ def test_a_case_gone_since_the_case_lookup_is_a_failure_not_a_refusal(
         result, reason=f"case '{gone}' not found in DataLayer"
     )
     assert "error" not in out
+
+
+@pytest.mark.spec("BT-25-009")
+@pytest.mark.executes_as(CASE_MANAGER_ID)
+def test_an_actor_holding_the_role_passes(
+    bt_scenario: BTTestScenario,
+) -> None:
+    managed = make_case_with_case_manager(bt_scenario.dl, CASE_MANAGER_ID)
+    out: dict[str, object] = {}
+    node = RequireExecutingActorRoleNode(CVDRole.CASE_MANAGER, "why", out)
+
+    result = bt_scenario.run(node, case_id=managed.id_)
+
+    bt_scenario.assert_success(result)
+    assert "error" not in out
+
+
+@pytest.mark.spec("BT-25-009")
+def test_an_actor_without_the_role_is_refused_with_the_reason(
+    bt_scenario: BTTestScenario,
+) -> None:
+    managed = make_case_with_case_manager(bt_scenario.dl, CASE_MANAGER_ID)
+    out: dict[str, object] = {}
+    node = RequireExecutingActorRoleNode(
+        CVDRole.CASE_MANAGER, "only it decides (CM-34-004)", out
+    )
+
+    result = bt_scenario.run(node, case_id=managed.id_)
+
+    bt_scenario.assert_failure(result)
+    error = out["error"]
+    assert isinstance(error, VultronValidationError)
+    assert str(error) == (
+        f"'{ACTOR_ID}' is not the CASE_MANAGER of case '{managed.id_}':"
+        " only it decides (CM-34-004)"
+    )
+
+
+def test_a_lookup_that_reads_no_trigger_port_has_none() -> None:
+    """Only a lookup declaring the port reads through it."""
+    with pytest.raises(VultronWiringError, match="TriggerActivityPort"):
+        RequireExecutingActorNode({})._trigger_port()
 
 
 def test_case_lookup_declares_no_seeded_case_key() -> None:

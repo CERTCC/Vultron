@@ -445,8 +445,8 @@ def test_the_admit_step_itself_refuses_a_record_that_is_not_new(
     held_list = listed(dl, kind)
     monkeypatch.setattr(
         SvcAcceptCaseContentOfferUseCase,
-        "_check_decidable",
-        lambda self, case: None,
+        "_decision_checks",
+        lambda self: [],
     )
 
     with pytest.raises(VultronError):
@@ -496,8 +496,8 @@ def test_a_held_record_unlike_its_ledger_entry_is_not_admitted(
     if not trigger_checks:
         monkeypatch.setattr(
             SvcAcceptCaseContentOfferUseCase,
-            "_check_decidable",
-            lambda self, case: None,
+            "_decision_checks",
+            lambda self: [],
         )
 
     with pytest.raises(VultronError) as raised:
