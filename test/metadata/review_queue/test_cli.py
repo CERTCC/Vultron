@@ -259,3 +259,56 @@ def test_the_default_store_is_the_environment_s(
     capsys.readouterr()
     assert code == 0
     assert (tmp_path / "store" / "queue.jsonl").exists()
+
+
+def test_a_second_answer_shows_it_replaces_the_first(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    store = ReviewQueueStore(tmp_path)
+    item_id = _enqueue(capsys, monkeypatch, store)[1].strip()
+    _run(
+        capsys,
+        store,
+        ["answer", item_id, "--answer", "no", "--outcome", "changed"],
+    )
+    _, out, _ = _run(
+        capsys,
+        store,
+        ["answer", item_id, "--answer", "yes", "--outcome", "kept"],
+    )
+    assert "Answer (2026-12-04, kept): yes" in out
+    assert "(replaces 1 earlier answer(s))" in out
+
+
+def test_the_slot_defaults_to_the_host_name(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(
+        "vultron.metadata.planning.review_queue.cli.socket.gethostname",
+        lambda: "vultron_pinky",
+    )
+    store = ReviewQueueStore(tmp_path)
+    argv = [a for a in ENQUEUE if a not in ("--slot", "vultron_inky")]
+    monkeypatch.setattr("sys.stdin", io.StringIO("Which store?"))
+    _, out, _ = _run(capsys, store, argv)
+    assert store.item(out.strip()).item.slot == "vultron_pinky"
+    _, out, _ = _run(
+        capsys, store, ["miss", "--topic", "t", "--description", "d"]
+    )
+    assert store.misses()[0].slot == "vultron_pinky"
+
+
+@pytest.mark.parametrize(
+    "argv",
+    [[*ENQUEUE, "/nonexistent/item.md"], ["search", " "]],
+)
+def test_a_missing_file_or_blank_search_exits_2(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], argv: list[str]
+) -> None:
+    code, _, err = _run(capsys, ReviewQueueStore(tmp_path), argv)
+    assert code == 2
+    assert err.startswith("review-queue:")

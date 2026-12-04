@@ -112,6 +112,8 @@ class _Check:
             False,
         ),
         ("Done.\n\nSee [the list](https://example.org/a?b=1).", False),
+        # A code span may wrap onto the paragraph's next line.
+        ("Done.\n\nSee https://x.org/a?b=1\nand `c?\nd` there.", False),
         # A real question beside one of them still counts.
         ("Done.\n\nKeep `x ? y : z`, or drop it?", True),
         ("Did you read https://example.org/a?", True),

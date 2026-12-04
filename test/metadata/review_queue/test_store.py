@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import multiprocessing
+import os
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
@@ -108,14 +109,62 @@ def test_an_unknown_item_is_reported(tmp_path: Path) -> None:
         ReviewQueueStore(tmp_path).item("q-missing")
 
 
-def test_a_repeated_id_is_refused(tmp_path: Path) -> None:
+def test_a_repeated_id_gets_a_fresh_one(tmp_path: Path) -> None:
+    # A checked item is never lost to a clash of ids.
     store = ReviewQueueStore(tmp_path)
     store.enqueue(item())
-    with pytest.raises(StoreError, match="already queued"):
-        store.enqueue(item())
+    again = store.enqueue(item())
+    assert again.id != "q-1"
+    assert again.id.startswith("q-20261204-")
+    assert [v.item.id for v in store.items()] == ["q-1", again.id]
     store.log_miss(miss())
-    with pytest.raises(StoreError, match="already logged"):
-        store.log_miss(miss())
+    logged = store.log_miss(miss())
+    assert logged.id.startswith("m-20261204-")
+    assert len(store.misses()) == 2
+
+
+def test_a_half_written_tail_is_no_record_and_is_cut_off(
+    tmp_path: Path,
+) -> None:
+    # A writer that died mid-line leaves a tail with no newline.
+    store = ReviewQueueStore(tmp_path)
+    store.enqueue(item())
+    with store.log.open("a", encoding="utf-8") as log:
+        log.write('{"record": "queued", "id": "q-torn"')
+    assert [v.item.id for v in store.items()] == ["q-1"]
+    store.enqueue(item("q-2"))
+    assert [v.item.id for v in store.items()] == ["q-1", "q-2"]
+    assert "q-torn" not in store.log.read_text(encoding="utf-8")
+
+
+def test_a_failed_write_leaves_the_log_as_it_was(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    store = ReviewQueueStore(tmp_path)
+    store.enqueue(item())
+    before = store.log.read_bytes()
+    real_write = os.write
+
+    def half_then_fail(fd: int, data: memoryview) -> int:
+        real_write(fd, bytes(data[: len(data) // 2]))
+        raise OSError(28, "No space left on device")
+
+    monkeypatch.setattr(
+        "vultron.metadata.planning.review_queue.store.os.write", half_then_fail
+    )
+    with pytest.raises(OSError, match="No space"):
+        store.enqueue(item("q-2"))
+    monkeypatch.undo()
+    assert store.log.read_bytes() == before
+    store.enqueue(item("q-3"))
+    assert [v.item.id for v in store.items()] == ["q-1", "q-3"]
+
+
+def test_an_unreadable_log_is_reported(tmp_path: Path) -> None:
+    store = ReviewQueueStore(tmp_path)
+    store.log.mkdir(parents=True)
+    with pytest.raises(StoreError, match="cannot read the log"):
+        store.items()
 
 
 def test_a_damaged_line_names_the_file_and_line(tmp_path: Path) -> None:
@@ -146,6 +195,34 @@ def test_search_finds_answered_items_by_their_reasons(tmp_path: Path) -> None:
     assert [v.item.id for v in store.search(["volume"])] == ["q-2"]
     # An open question is not a past answer.
     assert store.search(["unanswered"]) == []
+
+
+def test_search_reads_only_the_answer_in_force(tmp_path: Path) -> None:
+    store = ReviewQueueStore(tmp_path)
+    store.enqueue(item())
+    store.answer(answer(reason="a misclick reason"))
+    store.answer(answer(reason="the reason that stands"))
+    assert store.search(["misclick"]) == []
+    assert [v.item.id for v in store.search(["stands"])] == ["q-1"]
+
+
+@pytest.mark.parametrize("terms", [[], [""], ["  "]])
+def test_search_needs_a_term(tmp_path: Path, terms: list[str]) -> None:
+    with pytest.raises(StoreError, match="non-blank term"):
+        ReviewQueueStore(tmp_path).search(terms)
+
+
+def test_snapshot_reads_items_and_misses_together(tmp_path: Path) -> None:
+    store = ReviewQueueStore(tmp_path)
+    store.enqueue(item())
+    store.log_miss(miss())
+    views, misses = store.snapshot()
+    assert [v.item.id for v in views] == ["q-1"]
+    assert [m.id for m in misses] == ["m-1"]
+
+
+def test_stakes_rank_orders_low_to_high() -> None:
+    assert Stakes.LOW.rank < Stakes.MEDIUM.rank < Stakes.HIGH.rank
 
 
 def test_records_need_a_zoned_time() -> None:

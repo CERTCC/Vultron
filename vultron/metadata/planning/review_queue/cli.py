@@ -65,6 +65,8 @@ from vultron.metadata.planning.review_queue.models import (
 )
 from vultron.metadata.planning.review_queue.report import queue_report
 from vultron.metadata.planning.review_queue.store import (
+    ITEM_PREFIX,
+    MISS_PREFIX,
     ReviewQueueStore,
     StoreError,
     new_id,
@@ -190,7 +192,7 @@ def _enqueue(
     now: datetime,
 ) -> int:
     item = QueuedItem(
-        id=new_id("q", now),
+        id=new_id(ITEM_PREFIX, now),
         queued_at=now,
         slot=args.slot or socket.gethostname(),
         skill=args.skill,
@@ -245,7 +247,7 @@ def _run(
     elif args.command == "miss":
         miss = store.log_miss(
             Miss(
-                id=new_id("m", now),
+                id=new_id(MISS_PREFIX, now),
                 logged_at=now,
                 slot=args.slot or socket.gethostname(),
                 topic=args.topic,
@@ -256,7 +258,8 @@ def _run(
         print(miss.id)
     else:
         period = DateRange(since=args.since, until=args.until)
-        print(queue_report(store.items(), store.misses(), period).render())
+        items, misses = store.snapshot()
+        print(queue_report(items, misses, period).render())
     return 0
 
 

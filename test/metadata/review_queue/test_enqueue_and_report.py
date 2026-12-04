@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import date, timedelta
+from datetime import UTC, date, datetime, timedelta, timezone
 from pathlib import Path
 
 import pytest
@@ -157,3 +157,49 @@ def test_a_report_with_nothing_answered_says_so() -> None:
 def test_a_range_that_ends_before_it_starts_is_refused() -> None:
     with pytest.raises(ValidationError, match="ends before it starts"):
         DateRange(since=date(2026, 12, 14), until=date(2026, 12, 1))
+
+
+_DEC_1_TO_14 = DateRange(since=date(2026, 12, 1), until=date(2026, 12, 14))
+
+
+@pytest.mark.parametrize(
+    ("when", "inside"),
+    [
+        (datetime(2026, 11, 30, 23, 59, tzinfo=UTC), False),
+        (datetime(2026, 12, 1, 0, 0, tzinfo=UTC), True),
+        (datetime(2026, 12, 14, 23, 59, tzinfo=UTC), True),
+        (datetime(2026, 12, 15, 0, 0, tzinfo=UTC), False),
+        # 19:30 at -05:00 on the 14th is already the 15th in UTC.
+        (
+            datetime(
+                2026, 12, 14, 19, 30, tzinfo=timezone(timedelta(hours=-5))
+            ),
+            False,
+        ),
+        # 06:00 at +05:00 on the 1st is 01:00 on the 1st in UTC.
+        (
+            datetime(2026, 12, 1, 6, 0, tzinfo=timezone(timedelta(hours=5))),
+            True,
+        ),
+    ],
+)
+def test_a_range_holds_both_end_days_in_utc(
+    when: datetime, inside: bool
+) -> None:
+    assert _DEC_1_TO_14.holds(when) is inside
+
+
+def test_the_report_leaves_out_what_falls_after_the_range(
+    tmp_path: Path,
+) -> None:
+    store = ReviewQueueStore(tmp_path)
+    later = NOW + timedelta(days=11)
+    store.enqueue(item("q-in"))
+    store.enqueue(item("q-late", queued_at=later))
+    store.answer(answer("q-late"))
+    store.log_miss(miss("m-late", logged_at=later))
+    items, misses = store.snapshot()
+    result = queue_report(items, misses, _DEC_1_TO_14)
+    assert result.queued == 1
+    assert result.answered == 0
+    assert result.misses == ()

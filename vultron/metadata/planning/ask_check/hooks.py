@@ -54,7 +54,8 @@ MAX_STOP_BLOCKS = 2
 _FENCE = re.compile(r"^\s*(```|~~~)")
 _QUESTION_LINE = re.compile(r"^\s*[*_]*Question:", re.MULTILINE)
 #: An inline code span: a run of backticks, the code, the same run again.
-_INLINE_CODE = re.compile(r"(`+)(?!`).+?(?<!`)\1")
+#: A span may wrap onto the next line of its paragraph, as CommonMark allows.
+_INLINE_CODE = re.compile(r"(?<!`)(`+)(?!`)[\s\S]+?(?<!`)\1(?!`)")
 #: A bare URL. It ends on a character that cannot close a sentence, so the
 #: ``?`` that ends "did you read https://example.org/a?" stays in the prose.
 _URL = re.compile(r"https?://[^\s<>()\[\]`]*[^\s<>()\[\]`.,;:!?'\"]")
@@ -146,7 +147,8 @@ def ends_with_question(text: str) -> bool:
     question mark, or any line opens a ``Question:`` block (the form a
     sub-agent hands a decision back in). A question mark inside inline code
     (`` `a ? b : c` ``) or a URL's query string asks nothing, so it is not
-    counted.
+    counted. Only a URL with its ``http://`` or ``https://`` scheme is
+    recognized; a bare ``www.example.org/?q=1`` still counts as a question.
     """
     prose = _prose_lines(text)
     if _QUESTION_LINE.search("\n".join(prose)):
