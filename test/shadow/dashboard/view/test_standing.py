@@ -158,7 +158,9 @@ def test_a_vince_participant_never_reads_as_its_opaque_id() -> None:
     assert rows
     assert {row["Participant"] for row in rows} == {UNNAMED_ACTOR}
     assert all(str(row["Actor"]).startswith("urn:uuid:") for row in rows)
-    columns = view.desiderata_rows(participants, analysis.actor_names)
+    columns = view.desiderata_rows(
+        participants, analysis.actor_names, analysis.margins
+    )
     assert len(columns) == len(scope_desiderata())
     for row in columns:
         vendor_columns = [c for c in row if c not in ("Desideratum", "Events")]

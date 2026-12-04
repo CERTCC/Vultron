@@ -1016,3 +1016,128 @@ groups:
       A test builds the page with an authored rule that has a PEC part and
       asserts the page shows that rule as undecided at each position its other
       parts match.
+- id: SHD-07
+  title: Desiderata Margins
+  specs:
+  - id: SHD-07-001
+    priority: MUST
+    kind: project
+    statement: >-
+      The case shadow tool's Desiderata table MUST show, for each scored vendor,
+      the signed margin of each ordering desideratum both of whose events the
+      reading holds, by the CASE_MANAGER's commit stamps.
+    rationale: >-
+      The status says whether a desideratum was met or broken; the margin says by
+      how long. Commit stamps come from one clock for every entry, while the two
+      events of most desiderata are sent by different participants
+      (`timing_metrics.md` § "Which clock to use").
+    relationships:
+    - rel_type: depends_on
+      spec_id: CEH-03-006
+    verification: >-
+      `test/shadow/dashboard/view/test_desiderata.py::test_each_margin_reads_as_its_own_cell`
+      asserts a met, a broken and a tied margin, and
+      `test/shadow/dashboard/page/test_scoreboard.py::test_a_recorded_case_shows_its_states_desiderata_and_moves`
+      asserts the page shows each vendor's margin column.
+  - id: SHD-07-002
+    priority: MUST
+    kind: project
+    adr:
+    - ADR-0176
+    statement: >-
+      A desideratum with only one of its events seen MUST show a bound, at least or
+      at most minus the time from that event to the commit stamp of the last entry
+      the reading holds, never to the wall clock.
+    rationale: >-
+      An interval to an event that has not happened is censored, not missing. A
+      bound to the last entry moves only when an entry arrives, so a recorded case
+      reads the same on every run.
+    relationships:
+    - rel_type: depends_on
+      spec_id: CEH-07-002
+    verification: >-
+      `test/shadow/dashboard/view/test_desiderata.py::test_each_margin_reads_as_its_own_cell`
+      asserts both bounds, and
+      `test/shadow/dashboard/view/test_desiderata.py::test_a_bound_runs_to_the_last_entrys_commit_stamp_not_the_clock`
+      asserts a bound of a recorded case runs to its last entry's commit stamp.
+  - id: SHD-07-003
+    priority: MUST
+    kind: project
+    statement: >-
+      A bound whose interval a close cut off MUST show the close that cut it off, a
+      report close or the case close, measured to that close, not to the last
+      entry.
+    rationale: >-
+      Once a close has stopped the other event from being recorded, the bound no
+      longer grows, and naming the close says which close ended the wait.
+    relationships:
+    - rel_type: depends_on
+      spec_id: CEH-07-011
+    verification: >-
+      `test/shadow/dashboard/view/test_desiderata.py::test_a_bound_a_close_cut_off_names_that_close`
+      asserts a bound cut off by a report close and one cut off by the case close.
+  - id: SHD-07-004
+    priority: MUST
+    kind: project
+    statement: >-
+      A desideratum with neither event seen MUST show no length, and one that
+      orders an event the source cannot observe MUST show its margin as unknown.
+    rationale: >-
+      With neither event seen there is no time to measure from, and a number for an
+      event the source cannot observe would read as a measurement.
+    relationships:
+    - rel_type: depends_on
+      spec_id: CRD-02-005
+    verification: >-
+      `test/shadow/dashboard/view/test_desiderata.py::test_each_margin_reads_as_its_own_cell`
+      asserts the not-seen cell, and
+      `test/shadow/dashboard/view/test_desiderata.py::test_an_unobservable_event_reads_as_unknown`
+      asserts the unknown cell, seen or not.
+  - id: SHD-07-005
+    priority: MUST
+    kind: project
+    statement: >-
+      The case shadow tool MUST read each margin and bound from the case event
+      interval query.
+    rationale: >-
+      One query finds the events, measures the time and names a close, so the
+      table and any later timing metric cannot disagree about an interval.
+    relationships:
+    - rel_type: depends_on
+      spec_id: CEH-07-001
+    verification: >-
+      `test/measure/standing/test_margins.py::test_both_events_seen_give_the_signed_margin`
+      asserts a margin carries the query's interval, and
+      `test/shadow/dashboard/view/test_desiderata.py::test_a_bound_runs_to_the_last_entrys_commit_stamp_not_the_clock`
+      that each bound on the page is its interval's length to the as-of time.
+  - id: SHD-07-006
+    priority: MUST_NOT
+    kind: project
+    statement: >-
+      A margin cell MUST NOT judge its margin good or bad, and the Desiderata
+      table's caption MUST state the clock the margins are read on.
+    rationale: >-
+      No service-level expectation is declared yet, so a judgment would ship
+      numbers cases are judged by. Commit stamps can differ from subtracting the
+      claimed times the narrative shows, so the caption says which clock it is.
+    relationships:
+    - rel_type: depends_on
+      spec_id: CEH-07-010
+    verification: >-
+      `test/shadow/dashboard/view/test_desiderata.py::test_no_margin_cell_judges_the_margin`
+      asserts no margin cell holds a status or a judgment and the caption names
+      commit stamps.
+  - id: SHD-07-007
+    priority: MUST
+    kind: project
+    statement: >-
+      At a picked narrative line, the Desiderata table MUST show the margins and
+      bounds as they stood just after that line's entry.
+    rationale: >-
+      The rest of the scoreboard shows the case at the picked point, and a margin
+      read to a later entry would disagree with the status beside it.
+    verification: >-
+      `test/shadow/dashboard/view/test_desiderata.py::test_an_earlier_point_shows_its_own_margins`
+      asserts a point's margins differ from the end's, and
+      `test/shadow/dashboard/page/test_points.py::test_the_full_desiderata_table_follows_the_picked_point`
+      that the page shows the point's margins.

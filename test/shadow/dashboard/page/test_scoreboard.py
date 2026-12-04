@@ -28,7 +28,9 @@ from vultron.shadow.dashboard.view import (
     BAND_EMPTY,
     DESIDERATA_NOTE,
     EM_BADGES,
+    MARGIN_NOTE,
     RM_BADGES,
+    desiderata_rows,
 )
 
 _EMPTY_PAGE = """
@@ -71,6 +73,15 @@ def test_a_recorded_case_shows_its_states_desiderata_and_moves(
     assert {"Vendor", "Vendor2"} <= set(desiderata.columns)
     # The pair desideratum move advice leaves out is named, not just absent.
     assert DESIDERATA_NOTE in texts(at.caption)
+    # #6891: each vendor's margins, under the caption that names the clock.
+    analysis = recording_analysis()
+    assert analysis.standing is not None
+    expected = desiderata_rows(
+        analysis.standing.participants, analysis.actor_names, analysis.margins
+    )
+    for column in ("Vendor margin", "Vendor2 margin"):
+        assert desiderata[column].tolist() == [r[column] for r in expected]
+    assert MARGIN_NOTE in texts(at.caption)
     moves = page_table(at, "Harm-free")
     assert len(moves) > 0
     assert set(moves["Machine"]) <= {"RM", "CS", "EM"}
@@ -101,6 +112,7 @@ def test_a_case_with_no_scored_vendor_names_no_left_out_desideratum(
     captions = texts(at.caption)
     assert "No vendor has a case-state history to score yet." in captions
     assert DESIDERATA_NOTE not in captions
+    assert MARGIN_NOTE not in captions
 
 
 def test_each_state_is_shown_on_its_machines_map(

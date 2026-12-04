@@ -30,6 +30,9 @@ ledger through the layers below it and adds no rule of its own.
   with a hole yields in its place.
 * :mod:`~vultron.measure.standing.joint` — the standing as a point of the
   case's joint walk, and the joint step each move takes there.
+* :mod:`~vultron.measure.standing.margins` — each desideratum's margin,
+  read from the interval query (CEH-07): how long, never whether that was
+  good.
 * :mod:`~vultron.measure.standing.read` — :func:`case_standing`, each
   allowed move with each vendor's change in expected outcome (#6449).
 """
@@ -45,6 +48,12 @@ from vultron.measure.standing.joint import (
     embargo_end,
     joint_step,
     vendor_numbers,
+)
+from vultron.measure.standing.margins import (
+    DesideratumMargin,
+    MarginForm,
+    desiderata_margins,
+    desideratum_margin,
 )
 from vultron.measure.standing.model import (
     ActionAdvice,
@@ -71,9 +80,11 @@ __all__ = [
     "CSMove",
     "CaseStanding",
     "DesideratumChange",
+    "DesideratumMargin",
     "DesideratumStanding",
     "DesideratumStatus",
     "EMMove",
+    "MarginForm",
     "NoJointStep",
     "ParticipantStanding",
     "RMMove",
@@ -85,7 +96,9 @@ __all__ = [
     "embargo_end",
     "case_standing",
     "cs_moves",
+    "desiderata_margins",
     "desiderata_standing",
+    "desideratum_margin",
     "em_moves",
     "joint_step",
     "rm_moves",

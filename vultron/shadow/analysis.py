@@ -23,7 +23,10 @@ turns the one into the other, and :func:`analyse` reads the standing record
 shows the reader's own result beside the analysis (SHD-01-004).  It reads
 the case narrative from the same ledger
 (:func:`~vultron.measure.history.case_narrative`): one line per entry,
-naming who did what, when, and which states the entry changed.
+naming who did what, when, and which states the entry changed.  Each
+scored vendor's desiderata margins come from the same walk's event history
+(:func:`~vultron.measure.standing.desiderata_margins`), measured to the last
+entry's commit stamp (:func:`margin_as_of`).
 
 The case as it stood at an earlier point is the same computation over a
 prefix of the reading: :func:`reading_prefix` keeps the reading's first
@@ -44,6 +47,7 @@ Nothing here is written anywhere: the rows live only for the request
 from __future__ import annotations
 
 from collections.abc import Callable, Sequence
+from datetime import datetime
 from functools import partial
 from pathlib import Path
 
@@ -60,6 +64,7 @@ from vultron.measure.advice.hindsight import (
     hindsight_mark,
 )
 from vultron.measure.history import (
+    CaseEventHistory,
     NarrativeLine,
     ReachedState,
     case_narrative,
@@ -74,7 +79,12 @@ from vultron.measure.ledger import (
     collect_actor_names,
     payload_of,
 )
-from vultron.measure.standing import StandingRecord, case_standing
+from vultron.measure.standing import (
+    DesideratumMargin,
+    StandingRecord,
+    case_standing,
+    desiderata_margins,
+)
 
 #: The name a reading's rows carry as their source.  No file is opened: the
 #: measure layer names every row's source, and a reading has none on disk.
@@ -121,6 +131,9 @@ class CaseAnalysis(BaseModel):
             actor id, for labels that read better than a URI.
         narrative: The case narrative: one line per ledger entry of the
             reading, in log-index order; empty when the reading holds none.
+        margins: Each scored vendor's margin for each desideratum of its
+            scope, by actor id, in the order of its desiderata standing;
+            empty when there is no standing or it has a gap.
     """
 
     model_config = ConfigDict(frozen=True, extra="forbid")
@@ -129,6 +142,49 @@ class CaseAnalysis(BaseModel):
     standing: StandingRecord | None
     actor_names: dict[str, str] = Field(default_factory=dict)
     narrative: tuple[NarrativeLine, ...] = ()
+    margins: dict[str, tuple[DesideratumMargin, ...]] = Field(
+        default_factory=dict
+    )
+
+
+def margin_as_of(narrative: Sequence[NarrativeLine]) -> datetime:
+    """The time an open margin is measured to: the commit stamp of the last
+    entry the reading holds, never the wall clock (ADR-0176).
+
+    A followed case's bound so moves only when an entry arrives.  The
+    latest stamp is taken, which is the last entry's on a ledger whose
+    stamps never go back, so no event's stamp is after it.
+
+    Raises:
+        ValueError: No entry of *narrative* has a commit stamp.
+    """
+    stamps = [line.committed_at for line in narrative if line.committed_at]
+    if not stamps:
+        raise ValueError("no entry of the reading has a commit stamp")
+    return max(stamps)
+
+
+def _margins(
+    history: CaseEventHistory,
+    standing: StandingRecord,
+    narrative: Sequence[NarrativeLine],
+    unobservable: frozenset[CSEvent],
+) -> dict[str, tuple[DesideratumMargin, ...]]:
+    """Each scored vendor's desiderata margins, read from the interval
+    query over the events the reading holds (CEH-07)."""
+    scored = [p.participant for p in standing.participants if p.desiderata]
+    if not scored:
+        return {}
+    as_of = margin_as_of(narrative)
+    return {
+        participant: desiderata_margins(
+            history.events,
+            participant,
+            as_of=as_of,
+            unobservable=unobservable,
+        )
+        for participant in scored
+    }
 
 
 def analyse(reading: CaseReading) -> CaseAnalysis:
@@ -136,21 +192,26 @@ def analyse(reading: CaseReading) -> CaseAnalysis:
 
     Each case-state event the reading declares unobservable is read as
     unknown, never as not happened (CRD-02-005): a desideratum that orders
-    one is unknown, and a move whose change rests on one carries a reason
-    instead of a number.
+    one is unknown, its margin too, and a move whose change rests on one
+    carries a reason instead of a number.
     """
     ledger = reading_ledger(reading)
     if ledger is None:
         return CaseAnalysis(reading=reading, standing=None)
-    # One walk of the ledger serves both the standing and the narrative.
+    # One walk of the ledger serves the standing, the narrative and the
+    # margins.
     history, steps = derive_case_steps(ledger)
+    unobservable = reading.unobservable_events
+    standing = case_standing(
+        ledger, unobservable, derived=(history, steps[-1])
+    )
+    narrative = case_narrative(ledger, derived=(history, steps))
     return CaseAnalysis(
         reading=reading,
-        standing=case_standing(
-            ledger, reading.unobservable_events, derived=(history, steps[-1])
-        ),
+        standing=standing,
         actor_names=collect_actor_names({ledger.case_id: ledger.entries}),
-        narrative=case_narrative(ledger, derived=(history, steps)),
+        narrative=narrative,
+        margins=_margins(history, standing, narrative, unobservable),
     )
 
 
@@ -322,6 +383,7 @@ __all__ = [
     "analyse",
     "analyse_prefix",
     "count_through",
+    "margin_as_of",
     "ledger_advice",
     "narrative_marks",
     "point_analysis",
