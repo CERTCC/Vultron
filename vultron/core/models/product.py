@@ -25,12 +25,19 @@ CSAF's ``product_id`` is a token that names a product inside one document,
 so it is not part of the product: a CSAF projection gives each product the
 token its document uses.  For the same reason a combined product's parts are
 named by their Vultron ids, in CSAF's own product path fields.
+
+A product's identifier fields are of the types :data:`ProductBranch` and
+:data:`ProductHelper`, which refuse a VERS range that is not in canonical
+form and a PURL that is not valid (CSAF 2.1 tests 6.1.50 and 6.1.13,
+:mod:`vultron.core.models.package_identifiers`).  Every model that holds a
+product's content uses them, so each edge that builds one decides what an
+invalid identifier does (ADR-0032).
 """
 
 from datetime import datetime
-from typing import Literal, Self
+from typing import Annotated, Literal, Self
 
-from pydantic import Field, model_validator
+from pydantic import AfterValidator, Field, model_validator
 
 from vultron.core.models.base import (
     CoreObject,
@@ -44,10 +51,58 @@ from vultron.core.models.csaf import (
     ProductIdentificationHelper,
     SubpathT,
 )
+from vultron.core.models.package_identifiers import (
+    is_vers,
+    require_purl,
+    require_vers_range,
+)
+
+
+def require_canonical_vers(branch: BranchesTItem) -> BranchesTItem:
+    """Return *branch* unless it is a ``product_version_range`` whose VERS
+    is not in normalised canonical form (CSAF 2.1 test 6.1.50).
+
+    A range with no ``vers:`` scheme is a vls, which the CSAF projection's
+    branch name tests check (:mod:`vultron.wire.csaf.conformance`).
+
+    Raises:
+        ValueError: naming the VERS and why it is not canonical.
+    """
+    if branch.category is Category6.product_version_range and is_vers(
+        branch.name
+    ):
+        require_vers_range(branch.name)
+    return branch
+
+
+def require_valid_purls(
+    helper: ProductIdentificationHelper,
+) -> ProductIdentificationHelper:
+    """Return *helper* when each of its PURLs is valid (CSAF 2.1 test 6.1.13).
+
+    Raises:
+        ValueError: naming the first invalid PURL, by its index in
+            ``purls``, and why it is not valid.
+    """
+    for index, purl in enumerate(helper.purls or []):
+        try:
+            require_purl(str(purl.root))
+        except ValueError as exc:
+            raise ValueError(f"purls[{index}]: {exc}") from exc
+    return helper
+
 
 #: A step of a product's branch path below its vendor: a CSAF branch
-#: (``branches_t`` item), with its ``category`` and ``name``.
-type ProductBranch = BranchesTItem
+#: (``branches_t`` item), with its ``category`` and ``name``, whose VERS
+#: range, if it names one, is in canonical form.
+type ProductBranch = Annotated[
+    BranchesTItem, AfterValidator(require_canonical_vers)
+]
+
+#: A product's CSAF identification helpers, every PURL of them valid.
+type ProductHelper = Annotated[
+    ProductIdentificationHelper, AfterValidator(require_valid_purls)
+]
 
 #: A step of a combined product's path: a CSAF relationship category and the
 #: next product (``product_paths`` ``subpaths``).
@@ -107,11 +162,12 @@ class Product(CoreObject):
     - ``branches`` is the product's path in its vendor's product hierarchy,
       the CSAF branches from below the vendor down to the product, each
       with its ``category`` (such as ``product_name`` or
-      ``product_version``) and ``name``.  The vendor branch is the record's
+      ``product_version``) and ``name``, a VERS range in canonical form
+      (6.1.50).  The vendor branch is the record's
       own vendor, so the path does not repeat it, and a step is one branch,
       never a tree of them.
     - ``product_identification_helper`` holds CSAF's helpers, such as a
-      ``cpe`` and ``purls``.
+      ``cpe`` and ``purls``, each PURL valid (6.1.13).
     - A combined product is a CSAF product path (CM-36-004): its
       ``beginning_product_reference`` and each of its ``subpaths``' next
       product name held products by their ids, joined by CSAF's
@@ -138,7 +194,7 @@ class Product(CoreObject):
         default_factory=list,
         json_schema_extra=PRODUCT_BRANCHES_PROPERTY,
     )
-    product_identification_helper: ProductIdentificationHelper | None = Field(
+    product_identification_helper: ProductHelper | None = Field(
         default=None,
         json_schema_extra=PRODUCT_HELPER_PROPERTY,
     )
@@ -206,6 +262,9 @@ __all__ = [
     "PRODUCT_HELPER_PROPERTY",
     "Product",
     "ProductBranch",
+    "ProductHelper",
     "ProductSubpath",
     "require_branch_path",
+    "require_canonical_vers",
+    "require_valid_purls",
 ]

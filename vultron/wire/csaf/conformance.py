@@ -18,13 +18,16 @@ pass that the schema does not check.
 
 A product and a product status hold CSAF's own record format (ADR-0220),
 and their models refuse only some of what a CSAF document may not hold:
-a contradicting product status (6.1.6, CM-37-005) and a ``vendor`` step in
-a product's path (CM-36-003).  A projection renders a product, statement
-or helper field only when it also passes the tests below, each named by its
-number in the pinned draft.  Two tests are checked only in part: 6.1.13
-(a PURL valid by ECMA-427) is left to the schema's pattern, and 6.1.50 checks
-the VERS and vls syntax but not that a VERS string is normalised, since
-both need a parser of each package type's versions.
+a contradicting product status (6.1.6, CM-37-005), a ``vendor`` step in
+a product's path (CM-36-003), and an invalid identifier (CM-36-008).  The
+PURL test (6.1.13) and the VERS part of the version range test (6.1.50)
+live in the product's shared validated types, at the edge, not here
+(:mod:`vultron.core.models.package_identifiers`): every model that holds a
+product refuses a PURL that is not valid by ECMA-427 and its package type's
+rules and a VERS that is not in normalised canonical form, so a projection
+never receives one.  A projection renders a product, statement or helper
+field only when it also passes the tests below, each named by its number in
+the pinned CSAF 2.1 CS01.
 
 - A **branch path** (the ``vendor`` branch and the product's own steps):
   no category twice but ``product_family`` (6.1.57), not both
@@ -32,8 +35,8 @@ both need a parser of each package type's versions.
   30 levels of ``branches`` (6.1.34).
 - A **branch name**: a ``product_version`` names no range (6.1.31, by the
   draft's "deemed sufficient" operators and keywords), and a
-  ``product_version_range`` is a VERS or vls string by its syntax (6.1.50)
-  that names more than one version (6.1.59).
+  ``product_version_range`` that is a vls, not a VERS string, is a vls by
+  its syntax (6.1.50), and names more than one version (6.1.59).
 - A **product identification helper**: no hash algorithm twice in one item
   of file hashes (6.1.25), PURLs that differ only in their qualifiers
   (6.1.42), at most one unescaped ``*`` in a model number, serial number or
@@ -52,6 +55,7 @@ from itertools import combinations
 from pydantic import JsonValue
 
 from vultron.core.models.csaf import Label1
+from vultron.core.models.package_identifiers import VERS_ALL, is_vers
 from vultron.core.models.product_status import CONTRADICTING_STATUS_GROUPS
 
 #: The branch category a path may repeat (6.1.57).
@@ -136,9 +140,6 @@ VERSION_RANGE_OPERATORS = ("<", ">")
 VERSION_RANGE_KEYWORDS = frozenset(
     {"after", "all", "before", "earlier", "later", "prior", "versions"}
 )
-#: The VERS string that conveys "all versions" (6.1.50).
-VERS_ALL = "vers:all/*"
-_VERS = re.compile(r"vers:(?P<type>[a-z0-9.+-]+)/(?P<constraints>[^\s]+)")
 _CONSTRAINT = re.compile(
     r"(?P<comparator><=|>=|!=|<|>|=)?(?P<version>[^\s|<>=!*]+)"
 )
@@ -184,14 +185,18 @@ STARRED_HELPER_FIELDS = {
 
 
 def _version_range_faults(name: str) -> list[str]:
-    """Each test the ``product_version_range`` *name* fails."""
+    """Each test the ``product_version_range`` *name* fails.
+
+    A VERS string's form is the product model's to check (6.1.50, CM-36-008),
+    so it is read here only for 6.1.59; a vls is checked by its syntax too.
+    """
     if name == VERS_ALL:
         return []
-    vers = _VERS.fullmatch(name)
-    constraints = (vers.group("constraints") if vers else name).split("|")
+    vers = is_vers(name)
+    constraints = (name.partition("/")[2] if vers else name).split("|")
     parsed = [_CONSTRAINT.fullmatch(c) for c in constraints]
-    if not all(parsed):
-        return [f"{name!r} is no VERS or vls string (6.1.50)"]
+    if not vers and not all(parsed):
+        return [f"{name!r} is no vls string (6.1.50)"]
     if (
         len(parsed) == 1
         and parsed[0]

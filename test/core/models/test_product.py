@@ -14,8 +14,10 @@
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
 """A product is a CSAF full product name on its vendor's record (CM-36)."""
 
+from collections.abc import Callable
+
 import pytest
-from pydantic import ValidationError
+from pydantic import BaseModel, ValidationError
 
 from test.support.objects import make
 from test.support.products import (
@@ -30,9 +32,11 @@ from vultron.core.models.case_participant import (
     CaseParticipant,
     CoordinatorParticipant,
 )
+from vultron.core.models.case_proposal import ProposedProduct
 from vultron.core.models.csaf import BranchesTItem, FullProductNameT
 from vultron.core.models.preview_object import loose_form
 from vultron.core.models.product import Product
+from vultron.core.models.report_claims import ClaimedProduct
 
 _VENDOR = "https://vendor.example/actor"
 
@@ -200,3 +204,101 @@ def test_a_preview_reads_a_marker_inside_a_products_csaf_content() -> None:
     assert product_out["productIdentificationHelper"] == {
         "model_numbers": [{"type": "Redacted"}]
     }
+
+
+# ---------------------------------------------------------------------------
+# Identifiers: a valid PURL and a canonical VERS (CM-36-008)
+# ---------------------------------------------------------------------------
+
+_INVALID_PURL = "pkg:maven/@1.3.4"
+_UNSORTED_VERS = "vers:npm/<2.0.0|>=1.0.0"
+
+
+def _proposed(**fields: object) -> ProposedProduct:
+    return ProposedProduct.model_validate(
+        {"product_key": "W", "name": "Widget", **fields}
+    )
+
+
+def _claimed(**fields: object) -> ClaimedProduct:
+    return ClaimedProduct.model_validate(
+        {"product_id": "W", "vendor": "Vendor", "name": "Widget", **fields}
+    )
+
+
+_HOLDERS = pytest.mark.parametrize(
+    "build",
+    [product, _proposed, _claimed],
+    ids=["product", "proposed-product", "claimed-product"],
+)
+
+
+@pytest.mark.spec("CM-36-008")
+@_HOLDERS
+def test_a_product_refuses_an_invalid_purl_naming_the_field(
+    build: Callable[..., BaseModel],
+) -> None:
+    """Every model that holds a product's content shares one definition of
+    a valid PURL (CSAF 2.1 test 6.1.13)."""
+    with pytest.raises(ValidationError) as raised:
+        build(
+            product_identification_helper={
+                "purls": ["pkg:pypi/widget@2.1", _INVALID_PURL]
+            }
+        )
+
+    [error] = raised.value.errors()
+    assert error["loc"] == ("product_identification_helper",)
+    assert "purls[1]" in error["msg"]
+    assert "6.1.13" in error["msg"]
+
+
+@pytest.mark.spec("CM-36-008")
+@_HOLDERS
+def test_a_product_refuses_a_non_canonical_vers_naming_the_field(
+    build: Callable[..., BaseModel],
+) -> None:
+    """Every model that holds a product's content shares one definition of
+    a canonical VERS (CSAF 2.1 test 6.1.50)."""
+    with pytest.raises(ValidationError) as raised:
+        build(
+            branches=[
+                {"category": "product_name", "name": "Widget"},
+                {"category": "product_version_range", "name": _UNSORTED_VERS},
+            ]
+        )
+
+    [error] = raised.value.errors()
+    assert error["loc"] == ("branches", 1)
+    assert "6.1.50" in error["msg"]
+
+
+@pytest.mark.spec("CM-36-008")
+@pytest.mark.parametrize(
+    ("category", "name"),
+    [
+        ("product_version_range", "vers:npm/>=1.0.0|<2.0.0"),
+        ("product_version_range", "vers:all/*"),
+        # A vls is no VERS; the projection's branch name tests check it.
+        ("product_version_range", ">=1.0|<2.0"),
+        # Only a version range step names a VERS.
+        ("product_name", _UNSORTED_VERS),
+    ],
+)
+def test_a_product_holds_a_canonical_vers_a_vls_and_other_names(
+    category: str, name: str
+) -> None:
+    held = product(branches=[{"category": category, "name": name}])
+
+    assert [b.name for b in held.branches] == [name]
+
+
+@pytest.mark.spec("CM-36-008")
+def test_a_product_holds_valid_purls_as_written() -> None:
+    purls = ["pkg:pypi/widget@2.1", "pkg:pypi/widget@2.1?arch=x86_64"]
+
+    held = product(product_identification_helper=helpers(purls=purls))
+
+    helper = held.product_identification_helper
+    assert helper is not None
+    assert [str(p.root) for p in helper.purls or []] == purls

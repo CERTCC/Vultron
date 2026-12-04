@@ -175,6 +175,42 @@ def test_the_case_owner_record_holds_its_products_and_reporter_statuses() -> (
 
 
 @pytest.mark.usefixtures("vendor_roles")
+@pytest.mark.spec("CSAF-02-014")
+def test_an_invalid_report_identifier_is_left_out_of_the_owner_product() -> (
+    None
+):
+    """A reporter's invalid PURL and non-canonical VERS refuse neither the
+    report nor the case: the owner's product is built without them, with
+    its valid PURL and the reporter's status (CLP-15-007)."""
+    data = two_vendor_document()
+    widget_branch = data["product_tree"]["branches"][0]["branches"][0]
+    product = widget_branch.pop("product")
+    product["product_identification_helper"] = {
+        "purls": ["pkg:maven/@1.3.4", "pkg:pypi/example-widget@1.0"]
+    }
+    widget_branch["branches"] = [
+        {
+            "category": "product_version_range",
+            "name": "vers:pypi/<2.0|>=1.0",
+            "product": product,
+        }
+    ]
+    receipt = Receipt(csaf(data), receiver_name=OWNER_NAME)
+    receipt.handle()
+    manager = CaseManager()
+    result = manager.receive(receipt.proposal_body())
+
+    assert result.disposition is HandlerDisposition.APPLIED, result.reason
+    assert_owner_holds_widget(manager)
+    [held] = owner_record(manager.case(), manager).products
+    helper = held.product_identification_helper
+    assert helper is not None
+    assert [str(p.root) for p in helper.purls or []] == [
+        "pkg:pypi/example-widget@1.0"
+    ]
+
+
+@pytest.mark.usefixtures("vendor_roles")
 @pytest.mark.spec("CSAF-02-009")
 def test_the_owner_products_ride_on_its_participant_ledger_entry() -> None:
     """The record is born with its products, so the entry that adds it

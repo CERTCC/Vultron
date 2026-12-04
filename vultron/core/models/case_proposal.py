@@ -55,15 +55,12 @@ from vultron.core.models.base import (
 )
 from vultron.core.models.base.core_object import CoreObjectOrIri
 from vultron.core.models.case_reference import CaseReferenceLink
-from vultron.core.models.csaf import (
-    Flag,
-    ProductIdentificationHelper,
-    Remediation,
-)
+from vultron.core.models.csaf import Flag, Remediation
 from vultron.core.models.product import (
     PRODUCT_BRANCHES_PROPERTY,
     PRODUCT_HELPER_PROPERTY,
     ProductBranch,
+    ProductHelper,
     require_branch_path,
 )
 from vultron.core.models.product_status import (
@@ -133,7 +130,7 @@ class ProposedProduct(_ProposalValue):
     branches: list[ProductBranch] = Field(
         default_factory=list, json_schema_extra=PRODUCT_BRANCHES_PROPERTY
     )
-    product_identification_helper: ProductIdentificationHelper | None = Field(
+    product_identification_helper: ProductHelper | None = Field(
         default=None, json_schema_extra=PRODUCT_HELPER_PROPERTY
     )
 

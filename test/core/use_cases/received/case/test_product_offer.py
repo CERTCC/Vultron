@@ -22,6 +22,7 @@ product check refuses it (CM-36-006), admits it at once when the deployment
 says so, or holds it for its own decision (CM-34-010).
 """
 
+import json
 from typing import Any
 
 import pytest
@@ -70,10 +71,12 @@ from vultron.core.use_cases.received.case import (
     OfferProductToParticipantReceivedUseCase,
     OfferProductUpdateReceivedUseCase,
 )
+from vultron.wire.as2.errors import VultronParseValidationError
 from vultron.wire.as2.factories import (
     offer_product_to_participant_activity,
     offer_product_update_activity,
 )
+from vultron.wire.as2.parser import parse_activity
 from vultron.wire.as2.vocab.base.objects.activities.transitive import as_Offer
 
 _ADD = "offer_product_to_participant"
@@ -201,6 +204,44 @@ def test_a_product_for_a_record_that_is_not_a_vendors_is_declined(
     assert _answer_types(dl) == ["Reject"]
     assert "VENDOR" in answers(dl)[0]["summary"]
     assert _record(dl, OFFERER_RECORD).products == []
+
+
+_RANGED = "vers:npm/>=2.0.0|<3.0.0"
+
+
+@pytest.mark.spec("CM-36-008")
+@pytest.mark.parametrize(
+    ("valid", "invalid", "field"),
+    [
+        (HELD_PURL, "pkg:maven/@1.3.4", "purls[0]"),
+        (_RANGED, "vers:npm/<3.0.0|>=2.0.0", "branches"),
+    ],
+    ids=["invalid-purl", "non-canonical-vers"],
+)
+def test_a_received_product_offer_with_an_invalid_identifier_is_refused(
+    valid: str, invalid: str, field: str
+) -> None:
+    """The CASE_MANAGER's inbox parse refuses the offer, naming the field
+    and the CSAF test, as it refuses a product with a vendor branch: no
+    product with the identifier is ever built (ADR-0032)."""
+    offered = product(
+        branches=[
+            {"category": "product_name", "name": "Widget"},
+            {"category": "product_version_range", "name": _RANGED},
+        ]
+    )
+    wire = json.dumps(
+        _add_offer(offered).model_dump(
+            mode="json", by_alias=True, exclude_none=True
+        )
+    )
+    parse_activity(json.loads(wire))  # the valid offer parses
+
+    with pytest.raises(VultronParseValidationError) as raised:
+        parse_activity(json.loads(wire.replace(valid, invalid)))
+
+    assert field in str(raised.value)
+    assert invalid in str(raised.value)
 
 
 @pytest.mark.spec("CM-34-009", "CM-36-005")

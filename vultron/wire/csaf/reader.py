@@ -31,6 +31,10 @@ The two-stage parse of ``notes/csaf-report-content.md``:
 
 Nothing here refuses a report: a document that cannot be read is not CSAF to
 this reader, and a schema-invalid one still yields what it can (CSAF-02-006).
+A product keeps its place when one of its identifiers is invalid: a PURL
+that is not valid (CSAF 2.1 test 6.1.13) and a VERS range branch that is not
+in canonical form (6.1.50) are left out and named as skipped, and the
+product is read without them (CSAF-04-003, CLP-15-007).
 The result is a format-neutral core
 :class:`~vultron.core.models.report_claims.ClaimsReading`; this module imports
 only core models (ARCH-22-001).
@@ -53,6 +57,11 @@ from vultron.core.models.csaf import (
     ProductIdentificationHelper,
     ProductStatus,
     Remediation,
+)
+from vultron.core.models.package_identifiers import (
+    is_vers,
+    require_purl,
+    require_vers_range,
 )
 from vultron.core.models.report import ReportAttachment
 from vultron.core.models.report_claims import (
@@ -771,7 +780,10 @@ class _FieldReader:
         raw = self._object(product, "product_identification_helper", path)
         if raw is not None:
             try:
-                helper = ProductIdentificationHelper.model_validate(raw)
+                helper = self._valid_purls(
+                    ProductIdentificationHelper.model_validate(raw),
+                    f"{path}.product_identification_helper",
+                )
             except ValidationError as exc:
                 self._skip(
                     f"{path}.product_identification_helper", _first_error(exc)
@@ -787,6 +799,30 @@ class _FieldReader:
         except ValueError as exc:
             self._skip(path, _first_error(exc))
             return None
+
+    def _valid_purls(
+        self, helper: ProductIdentificationHelper, path: str
+    ) -> ProductIdentificationHelper | None:
+        """*helper* without the PURLs that are not valid (6.1.13), each
+        named as skipped; ``None`` when no helper is left."""
+        held = helper.purls or []
+        kept = []
+        for index, purl in enumerate(held):
+            try:
+                require_purl(str(purl.root))
+            except ValueError as exc:
+                self._skip(f"{path}.purls[{index}]", str(exc))
+                continue
+            kept.append(purl)
+        if len(kept) == len(held):
+            return helper
+        data = helper.model_dump(mode="json", exclude_unset=True)
+        data.pop("purls")
+        if kept:
+            data["purls"] = [str(purl.root) for purl in kept]
+        return (
+            ProductIdentificationHelper.model_validate(data) if data else None
+        )
 
     def _walk_branches(
         self, tree: dict[str, JsonValue], path: str
@@ -837,7 +873,28 @@ class _FieldReader:
                 for key in ("category", "name")
                 if key in branch
             }
+            if self._non_canonical_vers(step, here):
+                yield here, branch, vendor, steps
+                continue
             yield here, branch, vendor, [*steps, step]
+
+    def _non_canonical_vers(
+        self, step: dict[str, JsonValue], path: str
+    ) -> bool:
+        """Whether *step*, the branch at *path*, is a VERS range that is not
+        in canonical form (6.1.50); one is named as skipped, and the
+        products below it are read without the step."""
+        name = step.get("name")
+        if step.get("category") != "product_version_range" or not (
+            isinstance(name, str) and is_vers(name)
+        ):
+            return False
+        try:
+            require_vers_range(name)
+        except ValueError as exc:
+            self._skip(f"{path}.name", str(exc))
+            return True
+        return False
 
 
 def _first_error(exc: ValueError) -> str:

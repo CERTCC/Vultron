@@ -12973,6 +12973,36 @@ groups:
     stories:
     - story_2022_107
     - story_2022_111
+  - id: CM-36-008
+    priority: MUST
+    kind: protocol
+    statement: >-
+      A product MUST be refused at construction when it holds an invalid identifier.
+      It is a PURL failing ECMA-427 or its package type's rules (CSAF 2.1 test
+      6.1.13), or a VERS range not in normalised canonical form (6.1.50).
+    rationale: >-
+      A CSAF document whose PURL or VERS fails those mandatory tests is not
+      conformant, so the product's own field types hold the one definition of a valid
+      identifier and every model that holds a product's content uses them. Each edge
+      then decides what an invalid identifier does: a vendor's own product offer is
+      refused, naming the field, and a product read from a report's CSAF document is
+      kept without the identifier (CSAF-02-014). A projection never receives an
+      invalid one. A range that is not a VERS is a vls, which the projection tests.
+    verification: >-
+      `test/core/models/test_package_identifiers.py` checks each PURL and VERS rule
+      with passing and failing values, and that an unsupported VERS type is logged as
+      a warning naming it. Tests marked `CM-36-008` in
+      `test/core/models/test_product.py` assert a product, a proposed product and a
+      claimed product refuse an invalid PURL and a non-canonical VERS, naming the
+      field; `test/core/use_cases/received/case/test_product_offer.py` asserts the
+      CASE_MANAGER's parse refuses a received offer of one, and
+      `test/core/use_cases/triggers/case/test_product_offer.py` that the trigger
+      request refuses it.
+    adr:
+    - ADR-0220
+    - ADR-0032
+    stories:
+    - story_2022_107
 - id: CM-37
   title: Product Statuses on a Vendor's Participant Record
   description: >-

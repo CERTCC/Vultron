@@ -433,6 +433,33 @@ groups:
       spec_id: CSAF-02-011
     - rel_type: uses_definition
       spec_id: CM-11-006
+  - id: CSAF-02-014
+    priority: MUST
+    kind: protocol
+    statement: >-
+      A CSAF reader MUST keep a product that holds an invalid identifier
+      (CM-36-008) and leave out only that PURL or VERS range branch.
+    rationale: >-
+      A report is taken as received (CLP-15-007): a reporter's malformed identifier
+      says nothing about the rest of what it states of the product, so dropping the
+      product, or refusing the report, the case or the Invite, would lose the
+      reporter's statements. The product model refuses the invalid identifier, so
+      the reader leaves it out before it holds the product, and names it as a
+      skipped field.
+    verification: >-
+      `test/wire/csaf/test_reader_products.py::test_an_invalid_purl_is_left_out_and_its_product_kept`,
+      `::test_a_helper_of_only_invalid_purls_is_left_out` and
+      `::test_a_non_canonical_vers_branch_is_left_out_and_its_product_kept` check the
+      reader, and
+      `test/core/use_cases/received/test_report_statements_at_case_creation.py::test_an_invalid_report_identifier_is_left_out_of_the_owner_product`
+      checks a case is created with the product, without the invalid identifiers.
+    adr:
+    - ADR-0220
+    stories:
+    - story_2022_111
+    relationships:
+    - rel_type: uses_definition
+      spec_id: CM-36-008
   - id: CSAF-02-012
     priority: MAY
     kind: protocol
@@ -1470,7 +1497,7 @@ groups:
       paths, and `::test_a_product_identification_helper_renders_on_its_full_product_name`
       a product's helpers. `::test_a_path_that_fails_a_branch_test_leaves_its_product_out`
       checks that a path failing mandatory test 6.1.57, 6.1.58, 6.1.34, 6.1.31,
-      6.1.50 or 6.1.59 leaves its product out,
+      6.1.50 (of a vls) or 6.1.59 leaves its product out,
       `::test_a_helper_field_a_mandatory_test_refuses_is_left_out` that a helper
       field failing one is left out, `::test_a_withheld_combination_is_left_out` and
       `::test_a_wholly_withheld_path_leaves_its_product_out` the same of a
