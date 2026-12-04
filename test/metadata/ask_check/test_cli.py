@@ -142,11 +142,12 @@ def test_check_unexpected_failure_lets_text_through(
 ) -> None:
     code = main(
         ["check", str(item)], model_call=_Crashing(), root=Path("/repo")
-    )  # type: ignore[arg-type]
+    )
     out, err = capsys.readouterr()
     assert code == 0
     assert out == ""
-    assert "let the text through" in err and "boom" in err
+    assert "let the text through" in err
+    assert "boom" in err
 
 
 def _stop_payload(session_id: str = "s") -> str:
@@ -169,7 +170,8 @@ def test_hook_corrupt_counter_lets_text_through(
     )
     check = partial(_fake_check, blocked=True)
     out = run_hook("stop", payload, check, tmp_path)
-    assert out is not None and "decision" not in out
+    assert out is not None
+    assert "decision" not in out
     assert "let the text through" in str(out["systemMessage"])
 
 
@@ -182,7 +184,8 @@ def test_hook_counter_write_failure_lets_text_through(
     out = run_hook(
         "stop", _stop_payload(), partial(_fake_check, blocked=True), state
     )
-    assert out is not None and "decision" not in out
+    assert out is not None
+    assert "decision" not in out
     assert "let the text through" in str(out["systemMessage"])
 
 
@@ -196,9 +199,8 @@ def test_hook_bad_session_id_lets_text_through(
         partial(_fake_check, blocked=True),
         tmp_path,
     )
-    assert out is not None and "let the text through" in str(
-        out["systemMessage"]
-    )
+    assert out is not None
+    assert "let the text through" in str(out["systemMessage"])
     assert list(tmp_path.iterdir()) == []
 
 

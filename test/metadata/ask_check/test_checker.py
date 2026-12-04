@@ -16,6 +16,7 @@ from test.metadata.ask_check._fakes import (
     cold_finding,
 )
 from vultron.metadata.planning.ask_check import (
+    CheckReport,
     EmptyTextError,
     FindingReason,
     ItemKind,
@@ -31,7 +32,7 @@ TEXT = "Should we keep the refusal notice for a participant who left?"
 
 def _check(
     fake: FakeModelCall, kind: ItemKind = ItemKind.QUESTION, text: str = TEXT
-):
+) -> CheckReport:
     return check_text(text, kind, model_call=fake, repo_root=Path("/repo"))
 
 
@@ -176,7 +177,8 @@ def test_brief_sets_aside_a_decision_reason_but_keeps_valid_findings() -> None:
     (finding,) = report.outcomes[0].findings
     assert finding.reason is FindingReason.JARGON
     (warning,) = report.warnings
-    assert "set aside" in warning and "no-decision" in warning
+    assert "set aside" in warning
+    assert "no-decision" in warning
 
 
 def test_brief_with_only_a_stray_reason_passes_with_warning() -> None:

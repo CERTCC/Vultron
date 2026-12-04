@@ -202,11 +202,13 @@ def test_stop_lets_question_through_after_max_rewrites(tmp_path: Path) -> None:
         "block"
     ] * MAX_STOP_BLOCKS
     last = outputs[-1]
-    assert last is not None and "decision" not in last
+    assert last is not None
+    assert "decision" not in last
     assert "still fails" in str(last["systemMessage"])
     # A fresh stop (not a rewrite) starts the count again.
     restart = _stop(first, check, tmp_path)
-    assert restart is not None and restart["decision"] == "block"
+    assert restart is not None
+    assert restart["decision"] == "block"
 
 
 def test_stop_pass_resets_the_count(tmp_path: Path) -> None:
@@ -296,7 +298,8 @@ def test_stop_payload_requires_a_session_id() -> None:
 def test_stop_rewrite_with_no_counter_starts_at_one(tmp_path: Path) -> None:
     payload = {"last_assistant_message": QUESTION, "stop_hook_active": True}
     out = _stop(payload, _Check(_report(blocked=True)), tmp_path)
-    assert out is not None and out["decision"] == "block"
+    assert out is not None
+    assert out["decision"] == "block"
     assert (tmp_path / "s.stop-blocks").read_text() == "1"
 
 

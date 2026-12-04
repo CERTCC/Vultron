@@ -105,7 +105,8 @@ def test_call_runs_in_empty_dir_without_hooks(
     assert seen["input"] == "the text"
     assert seen["listing"] == []
     env = seen["env"]
-    assert isinstance(env, dict) and env[SKIP_ENV] == "1"
+    assert isinstance(env, dict)
+    assert env[SKIP_ENV] == "1"
 
 
 def test_call_uses_the_given_cwd(
