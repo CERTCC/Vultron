@@ -23,6 +23,8 @@ Covers:
 - No outbox activity is queued (_requires_trigger_activity = False).
 """
 
+from collections.abc import Iterator
+
 import pytest
 from pydantic import ValidationError
 
@@ -64,7 +66,7 @@ def _make_actor_dl(name: str) -> tuple[as_Service, SqliteDataLayer]:
 class TestSetStubSummaryRequest:
     """Request-model validation tests (Pydantic layer, no use-case needed)."""
 
-    def test_valid_request_accepted(self):
+    def test_valid_request_accepted(self) -> None:
         req = SetStubSummaryTriggerRequest(
             actor_id="urn:test:actor",
             case_id="urn:test:case",
@@ -72,7 +74,7 @@ class TestSetStubSummaryRequest:
         )
         assert req.stub_summary == "A meaningful description"
 
-    def test_blank_summary_refused(self):
+    def test_blank_summary_refused(self) -> None:
         """Empty string violates NonEmptyString — refused at construction."""
         with pytest.raises(ValidationError):
             SetStubSummaryTriggerRequest(
@@ -81,7 +83,7 @@ class TestSetStubSummaryRequest:
                 stub_summary="",
             )
 
-    def test_whitespace_only_summary_refused(self):
+    def test_whitespace_only_summary_refused(self) -> None:
         """Whitespace-only string violates NonEmptyString — refused at construction."""
         with pytest.raises(ValidationError):
             SetStubSummaryTriggerRequest(
@@ -95,7 +97,7 @@ class TestSvcSetStubSummaryUseCase:
     """Use-case execution tests (DataLayer + BT path)."""
 
     @pytest.fixture(autouse=True)
-    def setup(self):
+    def setup(self) -> Iterator[None]:
         self.actor, self.dl = _make_actor_dl("Reporter")
         self.case = make(
             as_VulnerabilityCase, attributed_to=CASE_OWNER_ID, name="Test Case"
@@ -105,7 +107,7 @@ class TestSvcSetStubSummaryUseCase:
         self.dl.clear_all()
         reset_datalayer(self.actor.id_)
 
-    def test_execute_persists_stub_summary_to_datalayer(self):
+    def test_execute_persists_stub_summary_to_datalayer(self) -> None:
         """execute() writes stub_summary to the actor's DataLayer case copy."""
         request = SetStubSummaryTriggerRequest(
             actor_id=self.actor.id_,
@@ -120,7 +122,7 @@ class TestSvcSetStubSummaryUseCase:
         assert updated is not None
         assert updated.stub_summary == "This is the summary"
 
-    def test_execute_queues_no_outbox_activity(self):
+    def test_execute_queues_no_outbox_activity(self) -> None:
         """No protocol activity is emitted (_requires_trigger_activity=False)."""
         before = set(self.dl.outbox_list())
         request = SetStubSummaryTriggerRequest(
@@ -137,7 +139,7 @@ class TestSvcSetStubSummaryUseCase:
             "set-stub-summary must not queue any outbox activity"
         )
 
-    def test_unknown_actor_raises_not_found(self):
+    def test_unknown_actor_raises_not_found(self) -> None:
         """VultronNotFoundError when the actor is absent from the DataLayer."""
         request = SetStubSummaryTriggerRequest(
             actor_id="urn:uuid:no-such-actor",
@@ -149,7 +151,7 @@ class TestSvcSetStubSummaryUseCase:
                 SvcSetStubSummaryUseCase(self.dl, request, clock=SystemClock())
             )
 
-    def test_unknown_case_raises_not_found(self):
+    def test_unknown_case_raises_not_found(self) -> None:
         """VultronNotFoundError when the case is absent from the DataLayer."""
         request = SetStubSummaryTriggerRequest(
             actor_id=self.actor.id_,
@@ -161,7 +163,7 @@ class TestSvcSetStubSummaryUseCase:
                 SvcSetStubSummaryUseCase(self.dl, request, clock=SystemClock())
             )
 
-    def test_execute_overwrites_existing_stub_summary(self):
+    def test_execute_overwrites_existing_stub_summary(self) -> None:
         """A second call overwrites the previous stub_summary value."""
         for summary in ("first summary", "second summary"):
             request = SetStubSummaryTriggerRequest(

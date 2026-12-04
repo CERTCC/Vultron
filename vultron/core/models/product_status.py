@@ -129,7 +129,7 @@ class ProductStatus(CoreObject):
         serialization_alias="type",
     )
     # A product status always names its author and its case (CM-37-001).
-    attributed_to: NonEmptyString  # pyright: ignore[reportIncompatibleVariableOverride, reportGeneralTypeIssues]
+    attributed_to: NonEmptyString  # pyright: ignore[reportGeneralTypeIssues]
     context: NonEmptyString  # pyright: ignore[reportGeneralTypeIssues]
     product: NonEmptyString = Field(
         json_schema_extra=vultron_property(

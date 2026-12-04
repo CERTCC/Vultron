@@ -38,6 +38,8 @@ from test.support.act_clock import ACT_AT
 from test.support.act_runner import run_tree
 from test.support.objects import make
 from test.support.products import PRODUCT_ID, vendor_record
+from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
+from vultron.core.behaviors.bridge import BTBridge, BTExecutionResult
 from vultron.core.behaviors.sync.nodes import (
     ApplyProductFromLedgerNode,
     ApplyProductUpdateFromLedgerNode,
@@ -65,7 +67,10 @@ def _product(**fields: Any) -> dict[str, Any]:
 
 
 def _entry(
-    semantic_type: str, activity_type: str, record: Any, target: str | None
+    semantic_type: str,
+    activity_type: str,
+    record: dict[str, Any] | str,
+    target: str | None,
 ) -> CaseLedgerEntry:
     snapshot: dict[str, Any] = {
         "type": activity_type,
@@ -90,7 +95,7 @@ def _entry(
 
 
 @pytest.fixture
-def vendor(datalayer) -> CaseParticipant:
+def vendor(datalayer: SqliteDataLayer) -> CaseParticipant:
     case = make(VulnerabilityCase, id_=CASE_ID, attributed_to=OWNER_ACTOR_ID)
     record = vendor_record(VENDOR_ACTOR_ID)
     case.add_participant(record)
@@ -99,7 +104,13 @@ def vendor(datalayer) -> CaseParticipant:
     return record
 
 
-def _run(bridge, node_class, entry: CaseLedgerEntry):
+def _run(
+    bridge: BTBridge,
+    node_class: type[
+        ApplyProductFromLedgerNode | ApplyProductUpdateFromLedgerNode
+    ],
+    entry: CaseLedgerEntry,
+) -> BTExecutionResult:
     return run_tree(
         bridge,
         tree=node_class(name="Product"),
@@ -108,20 +119,26 @@ def _run(bridge, node_class, entry: CaseLedgerEntry):
     )
 
 
-def _products(datalayer, record: CaseParticipant) -> list[Any]:
+def _products(
+    datalayer: SqliteDataLayer, record: CaseParticipant
+) -> list[Any]:
     stored = datalayer.read(record.id_)
     assert isinstance(stored, CaseParticipant)
     return stored.products
 
 
-def _add(record: CaseParticipant, product: Any = None) -> CaseLedgerEntry:
+def _add(
+    record: CaseParticipant, product: dict[str, Any] | str | None = None
+) -> CaseLedgerEntry:
     return _entry(
         "add_product_to_participant", "Add", product or _product(), record.id_
     )
 
 
 @pytest.mark.spec("CM-36-001", "CLP-07-021", "CM-23-016")
-def test_the_product_is_listed_on_the_vendor_record(datalayer, bridge, vendor):
+def test_the_product_is_listed_on_the_vendor_record(
+    datalayer: SqliteDataLayer, bridge: BTBridge, vendor: CaseParticipant
+) -> None:
     result = _run(bridge, ApplyProductFromLedgerNode, _add(vendor))
 
     assert result.status == Status.SUCCESS, result.feedback_message
@@ -130,8 +147,11 @@ def test_the_product_is_listed_on_the_vendor_record(datalayer, bridge, vendor):
 
 @pytest.mark.spec("CLP-07-021")
 def test_a_replayed_add_lists_the_product_once(
-    datalayer, bridge, vendor, caplog
-):
+    datalayer: SqliteDataLayer,
+    bridge: BTBridge,
+    vendor: CaseParticipant,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
     """A replay is an idempotent no-op, so it warns of nothing."""
     _run(bridge, ApplyProductFromLedgerNode, _add(vendor))
 
@@ -145,8 +165,8 @@ def test_a_replayed_add_lists_the_product_once(
 
 
 def test_an_add_targeting_no_held_record_writes_nothing(
-    datalayer, bridge, vendor
-):
+    datalayer: SqliteDataLayer, bridge: BTBridge, vendor: CaseParticipant
+) -> None:
     entry = _entry(
         "add_product_to_participant",
         "Add",
@@ -161,7 +181,9 @@ def test_an_add_targeting_no_held_record_writes_nothing(
 
 
 @pytest.mark.spec("SYNC-12-004")
-def test_an_add_naming_its_product_by_id_only_fails(datalayer, bridge, vendor):
+def test_an_add_naming_its_product_by_id_only_fails(
+    datalayer: SqliteDataLayer, bridge: BTBridge, vendor: CaseParticipant
+) -> None:
     result = _run(bridge, ApplyProductFromLedgerNode, _add(vendor, PRODUCT_ID))
 
     assert result.status == Status.FAILURE
@@ -169,7 +191,9 @@ def test_an_add_naming_its_product_by_id_only_fails(datalayer, bridge, vendor):
 
 
 @pytest.mark.spec("CM-36-007", "CM-23-016")
-def test_the_revised_product_replaces_the_held_one(datalayer, bridge, vendor):
+def test_the_revised_product_replaces_the_held_one(
+    datalayer: SqliteDataLayer, bridge: BTBridge, vendor: CaseParticipant
+) -> None:
     _run(bridge, ApplyProductFromLedgerNode, _add(vendor))
     revised = _product(name="Widget 2.1.0")
 
@@ -184,8 +208,8 @@ def test_the_revised_product_replaces_the_held_one(datalayer, bridge, vendor):
 
 
 def test_an_update_of_an_unheld_product_writes_nothing(
-    datalayer, bridge, vendor
-):
+    datalayer: SqliteDataLayer, bridge: BTBridge, vendor: CaseParticipant
+) -> None:
     result = _run(
         bridge,
         ApplyProductUpdateFromLedgerNode,
@@ -197,8 +221,8 @@ def test_an_update_of_an_unheld_product_writes_nothing(
 
 
 def test_an_add_on_a_record_without_the_vendor_role_writes_nothing(
-    datalayer, bridge
-):
+    datalayer: SqliteDataLayer, bridge: BTBridge
+) -> None:
     """A replica whose copy of the record is behind keeps it as it is."""
     case = make(VulnerabilityCase, id_=CASE_ID, attributed_to=OWNER_ACTOR_ID)
     record = make(

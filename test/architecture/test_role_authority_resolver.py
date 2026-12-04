@@ -164,7 +164,7 @@ def _collect_defining_modules() -> set[str]:
     return found
 
 
-def test_exactly_one_resolver_module():
+def test_exactly_one_resolver_module() -> None:
     """Only ``vultron/core/participants/authority.py`` may define resolve_case_manager_id.
 
     Spec: ARCH-24-001
@@ -177,7 +177,7 @@ def test_exactly_one_resolver_module():
     )
 
 
-def test_behaviors_does_not_define_resolver():
+def test_behaviors_does_not_define_resolver() -> None:
     """vultron/core/behaviors/ must not define its own resolve_case_manager_id twin.
 
     Spec: ARCH-24-002, BTND-04-003
@@ -196,7 +196,7 @@ def test_behaviors_does_not_define_resolver():
     )
 
 
-def test_use_cases_does_not_define_resolver():
+def test_use_cases_does_not_define_resolver() -> None:
     """vultron/core/use_cases/ must not define its own _resolve_case_manager_id twin.
 
     Spec: ARCH-24-001
@@ -215,7 +215,7 @@ def test_use_cases_does_not_define_resolver():
     )
 
 
-def test_removed_authority_nodes_are_not_defined():
+def test_removed_authority_nodes_are_not_defined() -> None:
     """ARCH-24-003: CheckIsOwnCaseActorNode and CheckIsNotOwnCaseActorNode must not be defined.
 
     These Service-scan nodes were retired by ADR-0088 in favour of the single
@@ -256,7 +256,7 @@ def _authority_node_modules() -> list[str]:
     ]
 
 
-def test_exactly_one_authority_condition_node():
+def test_exactly_one_authority_condition_node() -> None:
     """ARCH-24-003: CheckIsCaseManagerNode is defined in exactly one module.
 
     Spec: ARCH-24-003
@@ -294,7 +294,7 @@ def _ingredient_sites() -> frozenset[_authority_question.IngredientSite]:
     return _authority_question.ingredient_sites(*_PROTOCOL_ROOTS)
 
 
-def test_the_authority_boolean_has_one_source():
+def test_the_authority_boolean_has_one_source() -> None:
     """No site derives the boolean without the predicate.
 
     The inverted arm of the ratchet that emptied with #5924: the scan still
@@ -319,7 +319,7 @@ def test_the_authority_boolean_has_one_source():
     )
 
 
-def test_the_ingredient_scan_opens_modules():
+def test_the_ingredient_scan_opens_modules() -> None:
     """The subject set is non-empty, so the ratchet cannot pass vacuously.
 
     An empty scan means the prefilter, the corpus or the roots stopped
@@ -336,7 +336,7 @@ def test_the_ingredient_scan_opens_modules():
     )
 
 
-def test_the_authority_question_is_asked_through_the_predicate():
+def test_the_authority_question_is_asked_through_the_predicate() -> None:
     """The compliant askers are permanently non-empty.
 
     This is the control that outlives the ratchet.  The codebase does ask
@@ -367,7 +367,7 @@ def test_the_authority_question_is_asked_through_the_predicate():
     )
 
 
-def test_the_detector_reports_a_planted_id_comparison():
+def test_the_detector_reports_a_planted_id_comparison() -> None:
     """A comparison of the resolved manager with another id is reported.
 
     The mutation control for :data:`_authority_question.COMPARISON`, in the
@@ -387,7 +387,7 @@ def test_the_detector_reports_a_planted_id_comparison():
     )
 
 
-def test_the_detector_reports_a_planted_id_comparison_by_call():
+def test_the_detector_reports_a_planted_id_comparison_by_call() -> None:
     """The same act spelled as a tolerant-id call is reported too.
 
     Spec: ARCH-24-009
@@ -404,7 +404,7 @@ def test_the_detector_reports_a_planted_id_comparison_by_call():
     )
 
 
-def test_the_detector_reports_a_planted_role_list_test():
+def test_the_detector_reports_a_planted_role_list_test() -> None:
     """A role list tested for the authority role is reported.
 
     The mutation control for :data:`_authority_question.ROLE_LIST`, in the
@@ -436,7 +436,7 @@ def test_the_detector_reports_a_planted_role_list_test():
     )
 
 
-def test_the_detector_reports_the_per_record_predicate():
+def test_the_detector_reports_the_per_record_predicate() -> None:
     """``participant.has_role(CASE_MANAGER)`` is the role-list shape.
 
     The record method answers about one record, which is the divergence
@@ -456,7 +456,7 @@ def test_the_detector_reports_the_per_record_predicate():
     )
 
 
-def test_the_detector_tells_the_predicate_from_the_record_method():
+def test_the_detector_tells_the_predicate_from_the_record_method() -> None:
     """A qualified call of the shared predicate is not the role-list shape.
 
     The two share a name, so only arity separates them. Without that a
@@ -482,7 +482,7 @@ def test_the_detector_tells_the_predicate_from_the_record_method():
     ), "a qualified predicate call must still read as a compliant asker"
 
 
-def test_the_detector_passes_a_compliant_predicate_call():
+def test_the_detector_passes_a_compliant_predicate_call() -> None:
     """Asking the shared predicate is not a violation.
 
     The other direction of the mutation control: a detector that reported the
@@ -506,7 +506,7 @@ def test_the_detector_passes_a_compliant_predicate_call():
     ), "the compliant call must still read as an asker"
 
 
-def test_the_detector_ignores_a_resolver_none_test():
+def test_the_detector_ignores_a_resolver_none_test() -> None:
     """ "Does the case name an authority at all" stays legal.
 
     A fact about the case, not a boolean about an actor, and the spelling
@@ -525,7 +525,7 @@ def test_the_detector_ignores_a_resolver_none_test():
     assert _authority_question.ingredient_shapes_in(tree) == frozenset()
 
 
-def test_the_detector_ignores_a_permission_role_question():
+def test_the_detector_ignores_a_permission_role_question() -> None:
     """``has_role`` about another role is not the authority question.
 
     A path branch checks the receiver\'s Vendor or Deployer role with the same
@@ -548,7 +548,7 @@ def test_the_detector_ignores_a_permission_role_question():
     assert _authority_question.ingredient_shapes_in(tree) == frozenset()
 
 
-def test_the_detector_ignores_a_path_enum_of_the_same_member_name():
+def test_the_detector_ignores_a_path_enum_of_the_same_member_name() -> None:
     """``ReceivedPath.CASE_MANAGER`` names a path, not a role.
 
     The path stage reads it to pick a branch (HP-01-038), so a detector keyed
@@ -565,7 +565,9 @@ def test_the_detector_ignores_a_path_enum_of_the_same_member_name():
     assert _authority_question.ingredient_shapes_in(tree) == frozenset()
 
 
-def test_a_validator_refusing_a_claimed_role_list_is_not_the_question():
+def test_a_validator_refusing_a_claimed_role_list_is_not_the_question() -> (
+    None
+):
     """Refusing a claimed ``CASE_MANAGER`` at the parse edge is validation.
 
     A ``CaseProposal`` whose ``proposerCaseRoles`` names the authority role is
@@ -597,7 +599,7 @@ def test_a_validator_refusing_a_claimed_role_list_is_not_the_question():
     )
 
 
-def test_the_exemption_is_scoped_to_the_function_not_the_file():
+def test_the_exemption_is_scoped_to_the_function_not_the_file() -> None:
     """An ingredient beside an exempt function is still reported.
 
     A whole-file exemption would let a renamed copy of the deleted role-list
@@ -642,7 +644,7 @@ def test_the_exemption_is_scoped_to_the_function_not_the_file():
 # ---------------------------------------------------------------------------
 
 
-def test_shape_predicate_is_not_defined_anywhere():
+def test_shape_predicate_is_not_defined_anywhere() -> None:
     """ARCH-24-004: ``is_case_actor_identity`` must not exist.
 
     ADR-0088 deleted it.  Authority derives from the ``CVDRole.CASE_MANAGER``
@@ -679,7 +681,7 @@ def _references_name(tree: ast.AST, name: str) -> bool:
     return False
 
 
-def test_shape_predicate_has_no_callers():
+def test_shape_predicate_has_no_callers() -> None:
     """ARCH-24-004: nothing under ``vultron/`` may import or call the shape predicate.
 
     Catches a re-introduction that lands the definition outside ``vultron/``
@@ -951,7 +953,7 @@ def _shape_branches(
     return found
 
 
-def test_no_protocol_logic_branches_on_the_case_actor_url():
+def test_no_protocol_logic_branches_on_the_case_actor_url() -> None:
     """ARCH-24-004: no protocol-logic module may branch on the ``case-actor`` URL.
 
     The string is a provisioning convenience with no protocol meaning
@@ -1048,7 +1050,7 @@ def _service_hosting_scans(tree: ast.AST) -> list[str]:
     ]
 
 
-def test_no_protocol_logic_resolves_authority_by_service_hosting():
+def test_no_protocol_logic_resolves_authority_by_service_hosting() -> None:
     """ARCH-24-004: hosting location is not evidence of authority either.
 
     ARCH-24-004 forbids branching on the ``case-actor`` name/URL shape **or on
@@ -1077,7 +1079,7 @@ def test_no_protocol_logic_resolves_authority_by_service_hosting():
     )
 
 
-def test_service_hosting_ratchet_detects_the_deleted_resolver():
+def test_service_hosting_ratchet_detects_the_deleted_resolver() -> None:
     """The Service-hosting scanner fires on the helper ADR-0088 deleted.
 
     The body below is ``_find_case_actor`` as it stood on ``main``, reduced to
@@ -1112,7 +1114,7 @@ def test_service_hosting_ratchet_detects_the_deleted_resolver():
     )
 
 
-def test_ratchet_detects_a_shape_branch():
+def test_ratchet_detects_a_shape_branch() -> None:
     """The ARCH-24-004 scanner must actually fire on a violating pattern.
 
     Without this, a scanner bug would read as a clean repo.  Spec: ARCH-24-004
@@ -1147,7 +1149,7 @@ def test_ratchet_detects_a_shape_branch():
     )
 
 
-def test_ratchet_is_not_evaded_by_binding_the_literal_to_a_name():
+def test_ratchet_is_not_evaded_by_binding_the_literal_to_a_name() -> None:
     """Indirection must not launder the branch. Spec: ARCH-24-004
 
     A literal-only matcher is defeated two ways, and both reconstruct the body
@@ -1186,7 +1188,7 @@ def test_ratchet_is_not_evaded_by_binding_the_literal_to_a_name():
     )
 
 
-def test_ratchet_is_not_evaded_by_the_annotated_or_tuple_binding():
+def test_ratchet_is_not_evaded_by_the_annotated_or_tuple_binding() -> None:
     """A type annotation must not launder the branch. Spec: ARCH-24-004
 
     ``_binds_the_segment`` originally walked ``ast.Assign`` only, so adding
@@ -1213,7 +1215,9 @@ def test_ratchet_is_not_evaded_by_the_annotated_or_tuple_binding():
     )
 
 
-def test_ratchet_is_not_evaded_by_comparing_against_the_built_identity():
+def test_ratchet_is_not_evaded_by_comparing_against_the_built_identity() -> (
+    None
+):
     """The likeliest re-introduction names no literal at all. Spec: ARCH-24-004
 
     ``case_actor_identity()`` survives ADR-0088 as a provisioning helper, so
@@ -1235,7 +1239,7 @@ def test_ratchet_is_not_evaded_by_comparing_against_the_built_identity():
     )
 
 
-def test_ratchet_is_not_evaded_by_a_helper_or_a_match_statement():
+def test_ratchet_is_not_evaded_by_a_helper_or_a_match_statement() -> None:
     """Splitters, helper returns and ``match`` are all shape tests. Spec: ARCH-24-004"""
     via_helper = _corpus.parse_inline(
         'def _suffix():\n    return "/actors/case-actor"\n'
@@ -1268,7 +1272,9 @@ def test_ratchet_is_not_evaded_by_a_helper_or_a_match_statement():
     )
 
 
-def test_provisioning_exemption_is_scoped_to_the_function_not_the_file():
+def test_provisioning_exemption_is_scoped_to_the_function_not_the_file() -> (
+    None
+):
     """A renamed copy of the predicate must not ride the exemption. Spec: ARCH-24-004
 
     The exemption exists so ``case_actor_identity`` can *build* the provisioned

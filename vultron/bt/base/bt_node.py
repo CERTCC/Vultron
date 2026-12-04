@@ -21,7 +21,8 @@ import logging
 import re
 from collections.abc import Iterable
 from copy import deepcopy
-from typing import Any, ClassVar
+from types import TracebackType
+from typing import Any, ClassVar, Self
 
 import networkx as nx
 
@@ -60,7 +61,7 @@ class BtNode:
         "?": "? ",
     }
 
-    def __init__(self):
+    def __init__(self) -> None:
         BtNode._objcount += 1
 
         pfx = ""
@@ -82,11 +83,16 @@ class BtNode:
 
         self.add_children()
 
-    def __enter__(self):
+    def __enter__(self) -> Self:
         self.setup()
         return self
 
-    def __exit__(self, exc_type, exc_val, exc_tb):
+    def __exit__(
+        self,
+        exc_type: type[BaseException] | None,
+        exc_val: BaseException | None,
+        exc_tb: TracebackType | None,
+    ) -> None:
         pass
 
     def setup(self) -> None:
@@ -218,11 +224,11 @@ class BtNode:
             return True
         return len(list(self._children)) == 0
 
-    def _namestr(self, depth=0) -> str:
+    def _namestr(self, depth: int = 0) -> str:
         """Returns a string representation of the node's name."""
         return _indent(depth) + f"{self._pfx} {self.name}"
 
-    def to_str(self, depth=0) -> str:
+    def to_str(self, depth: int = 0) -> str:
         """Returns a string representation of the tree rooted at this node."""
 
         namestring = self._namestr(depth) + "\n"
@@ -235,8 +241,7 @@ class BtNode:
         parts = [
             namestring,
         ]
-        for child in self.children:
-            parts.append(child.to_str(depth + 1))
+        parts.extend(child.to_str(depth + 1) for child in self.children)
         return "".join(parts)
 
     def to_graph(self) -> nx.DiGraph:
@@ -256,7 +261,7 @@ class BtNode:
 
         return G
 
-    def to_mermaid(self, depth=0, topdown=True) -> str:
+    def to_mermaid(self, depth: int = 0, topdown: bool = True) -> str:
         """Returns a string representation of the tree rooted at this node in mermaid format."""
 
         if self._is_leaf_node:
@@ -309,7 +314,7 @@ class LeafNode(BtNode):
 
     Exc = LeafNodeError
 
-    def __init__(self):
+    def __init__(self) -> None:
         """
         Raises a LeafNodeError if the node has children.
         """
@@ -372,7 +377,7 @@ class CountTicks(BtNode):
 
     start = 0
 
-    def __init__(self):
+    def __init__(self) -> None:
         super().__init__()
         self.counter = self.start
 

@@ -14,6 +14,7 @@
 """Reading an activity as this actor holds it (CLP-10-017, DL-06-006, ADR-0149)."""
 
 import json
+from collections.abc import Callable
 from typing import Any
 
 import pytest
@@ -25,6 +26,7 @@ from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.adapters.driven.trigger_activity_adapter import (
     TriggerActivityAdapter,
 )
+from vultron.core.models.protocols import PersistableModel
 from vultron.core.models.received_activity_record import (
     ReceivedActivityRecord,
     ReceivedStage,
@@ -49,6 +51,10 @@ from vultron.wire.as2.factories import (
     add_note_to_case_activity,
     rm_invite_to_case_activity,
 )
+from vultron.wire.as2.vocab.base.objects.activities.transitive import (
+    as_Add,
+    as_Invite,
+)
 from vultron.wire.as2.vocab.base.objects.object_types import as_Note
 
 _ME = "https://example.org/actors/me"
@@ -66,7 +72,7 @@ def loader(dl: SqliteDataLayer) -> TriggerActivityAdapter:
     return TriggerActivityAdapter(dl)
 
 
-def _invite(actor: str, invitee: str):
+def _invite(actor: str, invitee: str) -> as_Invite:
     return rm_invite_to_case_activity(
         invitee,
         case=case_stub(_CASE),
@@ -76,7 +82,12 @@ def _invite(actor: str, invitee: str):
     )
 
 
-def _read(reader: Any, loader: Any, dl: Any, *args: str) -> Any:
+def _read(
+    reader: Callable[..., ReceivedActivityView | PersistableModel],
+    loader: TriggerActivityAdapter,
+    dl: SqliteDataLayer,
+    *args: str,
+) -> ReceivedActivityView | PersistableModel:
     """Call *reader* with the arguments it takes."""
     if reader is read_held_activity:
         return reader(loader, dl, *args)
@@ -89,7 +100,9 @@ def _read(reader: Any, loader: Any, dl: Any, *args: str) -> Any:
     "reader", [read_held_activity, read_received_activity]
 )
 def test_a_received_activity_is_loaded_from_its_archived_body(
-    dl, loader, reader
+    dl: SqliteDataLayer,
+    loader: TriggerActivityAdapter,
+    reader: Callable[..., Any],
 ) -> None:
     invite = _invite(_PEER, _ME)
     archive_received(dl, invite)
@@ -105,7 +118,7 @@ def test_a_received_activity_is_loaded_from_its_archived_body(
 
 @pytest.mark.spec("DL-06-006")
 def test_an_activity_this_actor_sent_is_read_under_its_own_id(
-    dl, loader
+    dl: SqliteDataLayer, loader: TriggerActivityAdapter
 ) -> None:
     invite = _invite(_ME, _PEER)
     dl.create(invite)
@@ -119,13 +132,15 @@ def test_an_activity_this_actor_sent_is_read_under_its_own_id(
     "reader", [read_held_activity, read_received_activity]
 )
 def test_an_activity_this_store_does_not_hold_is_not_found(
-    dl, loader, reader
+    dl: SqliteDataLayer,
+    loader: TriggerActivityAdapter,
+    reader: Callable[..., Any],
 ) -> None:
     with pytest.raises(VultronNotFoundError, match="Invite"):
         _read(reader, loader, dl, "urn:uuid:never-held", "Invite")
 
 
-def _deferred_add(dl: SqliteDataLayer):
+def _deferred_add(dl: SqliteDataLayer) -> as_Add:
     add = add_note_to_case_activity(
         make(as_Note, content="waiting on its case", context=_CASE),
         target=_CASE,
@@ -143,7 +158,9 @@ def _deferred_add(dl: SqliteDataLayer):
     "reader", [read_held_activity, read_received_activity]
 )
 def test_a_deferred_activity_is_loaded_from_the_body_held_for_it(
-    dl, loader, reader
+    dl: SqliteDataLayer,
+    loader: TriggerActivityAdapter,
+    reader: Callable[..., Any],
 ) -> None:
     """Before intake archives it, the inbox's deferred record's body is
     parsed again: no summary of it is held beside the body (ADR-0149)."""
@@ -159,7 +176,7 @@ def test_a_deferred_activity_is_loaded_from_the_body_held_for_it(
 
 @pytest.mark.spec("DL-06-006")
 def test_a_received_read_never_falls_back_to_the_senders_id(
-    dl, loader
+    dl: SqliteDataLayer, loader: TriggerActivityAdapter
 ) -> None:
     """A row under the activity's own id is not a received activity."""
     invite = _invite(_PEER, _ME)
@@ -170,7 +187,7 @@ def test_a_received_read_never_falls_back_to_the_senders_id(
 
 
 @pytest.mark.spec("DL-06-006")
-def test_holding_is_read_from_the_records_alone(dl) -> None:
+def test_holding_is_read_from_the_records_alone(dl: SqliteDataLayer) -> None:
     """``holds_*`` answers from the receiver's keys, and the sender's id
     counts only for an activity this actor sent."""
     received = _invite(_PEER, _ME)
@@ -188,7 +205,7 @@ def test_holding_is_read_from_the_records_alone(dl) -> None:
 
 @pytest.mark.spec("DL-06-001")
 def test_the_loaded_view_is_read_only_and_the_next_load_is_unchanged(
-    dl, loader
+    dl: SqliteDataLayer, loader: TriggerActivityAdapter
 ) -> None:
     """Assigning to the view, or to an object nested in it, raises, and
     the next load is parsed afresh from the body (ADR-0149, AC-3)."""
@@ -214,7 +231,7 @@ def test_the_loaded_view_is_read_only_and_the_next_load_is_unchanged(
 
 @pytest.mark.spec("CLP-10-017")
 @pytest.mark.spec("DL-06-004")
-def test_the_archived_body_is_handed_out_decoded(dl) -> None:
+def test_the_archived_body_is_handed_out_decoded(dl: SqliteDataLayer) -> None:
     invite = _invite(_PEER, _ME)
     record = archive_received(dl, invite)
 
@@ -224,7 +241,9 @@ def test_the_archived_body_is_handed_out_decoded(dl) -> None:
 
 
 @pytest.mark.spec("CLP-10-017")
-def test_a_body_still_held_for_a_replay_is_handed_out_too(dl) -> None:
+def test_a_body_still_held_for_a_replay_is_handed_out_too(
+    dl: SqliteDataLayer,
+) -> None:
     """A reader in the run reads the holding record, whatever stage it is in.
 
     The message is the same message whether intake archived it or a wait
@@ -241,7 +260,9 @@ def test_a_body_still_held_for_a_replay_is_handed_out_too(dl) -> None:
 
 
 @pytest.mark.spec("ARCH-15-001")
-def test_a_body_this_receiver_does_not_hold_is_a_wiring_fault(dl) -> None:
+def test_a_body_this_receiver_does_not_hold_is_a_wiring_fault(
+    dl: SqliteDataLayer,
+) -> None:
     """The refusal notice runs inside the run, so a body it cannot find
     means the tree is miswired."""
     with pytest.raises(VultronWiringError, match="not held by this receiver"):
@@ -249,7 +270,7 @@ def test_a_body_this_receiver_does_not_hold_is_a_wiring_fault(dl) -> None:
 
 
 @pytest.mark.spec("CLP-10-018")
-def test_a_receipt_stub_has_no_body_to_hand_out(dl) -> None:
+def test_a_receipt_stub_has_no_body_to_hand_out(dl: SqliteDataLayer) -> None:
     """All a refusal left is the receipt; there is no message to embed."""
     dl.create(
         ReceivedActivityRecord(
@@ -268,7 +289,9 @@ def test_a_receipt_stub_has_no_body_to_hand_out(dl) -> None:
 
 @pytest.mark.spec("DL-06-004")
 @pytest.mark.spec("CLP-10-018")
-def test_only_a_record_with_a_body_holds_one_to_embed(dl) -> None:
+def test_only_a_record_with_a_body_holds_one_to_embed(
+    dl: SqliteDataLayer,
+) -> None:
     """An archived or deferred body is there to embed; a stub's is gone."""
     received = _invite(_PEER, _ME)
     archive_received(dl, received)

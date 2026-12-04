@@ -64,7 +64,7 @@ class CheckCaseStatusIdempotencyNode(
         case_id: str | None,
         status_id: str,
         name: str | None = None,
-    ):
+    ) -> None:
         super().__init__(name=name or self.__class__.__name__)
         self.case_id = case_id
         self.status_id = status_id

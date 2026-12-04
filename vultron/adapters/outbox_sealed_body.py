@@ -104,7 +104,7 @@ class SealedOutboundBody(CoreRecord):
             what core records as ``payloadSnapshot``.
     """
 
-    type_: Literal["SealedOutboundBody"] = Field(  # type: ignore[assignment]
+    type_: Literal["SealedOutboundBody"] = Field(
         default="SealedOutboundBody",
         validation_alias="type",
         serialization_alias="type",
@@ -189,9 +189,10 @@ def signed_outbound_body(activity: BaseModel, owner_id: str) -> str:
         VultronForeignAuthorError: the activity's ``actor`` is not
             *owner_id*.
     """
-    signed = signing.sign_as_author(
-        signing.load_json(dump_outbound_body(activity)), owner_id=owner_id
-    )
+    body = signing.load_json(dump_outbound_body(activity))
+    # A model dump is always a JSON object.
+    assert isinstance(body, dict)
+    signed = signing.sign_as_author(body, owner_id=owner_id)
     return json.dumps(signed, ensure_ascii=False, separators=(",", ":"))
 
 

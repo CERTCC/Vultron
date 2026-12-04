@@ -83,7 +83,7 @@ class VultronActivity(CoreObject):
     # one without it (CLP-15-011).
     published: datetime
 
-    type_: NonEmptyString = Field(  # pyright: ignore[reportGeneralTypeIssues]
+    type_: NonEmptyString = Field(
         validation_alias="type", serialization_alias="type"
     )
     #: Core activity classes share their ``type`` values (``"Create"``), so a

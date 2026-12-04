@@ -37,6 +37,7 @@ import io
 import logging
 from collections.abc import Callable, Generator
 from contextlib import contextmanager
+from io import StringIO
 from pathlib import PurePosixPath
 
 import pytest
@@ -52,6 +53,7 @@ from test.support.case_reader import (
     FakeCaseReader,
     marked_case_records,
 )
+from vultron.core.models.case_reading import CaseReading
 from vultron.errors import VultronError
 from vultron.logging_correlation import correlation_context
 from vultron.shadow.dashboard import cli
@@ -197,7 +199,7 @@ def debug_logs(caplog: pytest.LogCaptureFixture) -> None:
 
 @pytest.mark.spec("VSD-01-003")
 @pytest.mark.usefixtures("debug_logs")
-def test_a_shadow_run_logs_the_case_and_never_its_content():
+def test_a_shadow_run_logs_the_case_and_never_its_content() -> None:
     """AC-1: no record, at any level, carries the marker."""
     records = _run(_PAGE)
     _assert_marker_nowhere(records)
@@ -215,7 +217,7 @@ def test_a_shadow_run_logs_the_case_and_never_its_content():
 
 @pytest.mark.spec("VSD-01-003")
 @pytest.mark.usefixtures("debug_logs")
-def test_a_followed_case_logs_each_reading_and_never_its_content():
+def test_a_followed_case_logs_each_reading_and_never_its_content() -> None:
     records = _run(_FOLLOWED_PAGE)
     _assert_marker_nowhere(records)
     texts = [_text(record) for record in records]
@@ -226,7 +228,7 @@ def test_a_followed_case_logs_each_reading_and_never_its_content():
 @pytest.mark.spec("VSD-01-003")
 @pytest.mark.spec("SL-02-003")
 @pytest.mark.usefixtures("debug_logs")
-def test_a_shadow_run_names_the_activity_and_the_tracker_reference():
+def test_a_shadow_run_names_the_activity_and_the_tracker_reference() -> None:
     """AC-2: entry records carry their activity id, and every record that
     names the case names its tracker reference."""
     records = _run(_PAGE)
@@ -246,7 +248,7 @@ def test_a_shadow_run_names_the_activity_and_the_tracker_reference():
 
 @pytest.mark.spec("VSD-01-003")
 @pytest.mark.usefixtures("debug_logs")
-def test_an_exception_while_a_case_is_handled_logs_no_content():
+def test_an_exception_while_a_case_is_handled_logs_no_content() -> None:
     """AC-3: the traceback is logged; the marker is not."""
     records = _run(_FAILING_PAGE)
     _assert_marker_nowhere(records)
@@ -266,7 +268,7 @@ def test_an_exception_while_a_case_is_handled_logs_no_content():
 
 @pytest.mark.spec("VSD-01-003")
 @pytest.mark.usefixtures("debug_logs")
-def test_a_reader_failure_logs_no_input_it_refused():
+def test_a_reader_failure_logs_no_input_it_refused() -> None:
     """AC-3: a validation error is logged by field and kind, no input."""
     records = _run(_FAILING_READER_PAGE)
     _assert_marker_nowhere(records)
@@ -279,7 +281,7 @@ def test_a_reader_failure_logs_no_input_it_refused():
 
 @pytest.mark.spec("EH-06-001")
 @pytest.mark.usefixtures("debug_logs")
-def test_a_refused_read_is_logged_at_warning():
+def test_a_refused_read_is_logged_at_warning() -> None:
     records = _run(_PAGE, case_id="urn:uuid:no-such-case")
     warnings = [
         record
@@ -291,14 +293,14 @@ def test_a_refused_read_is_logged_at_warning():
     assert "Could not read case urn:uuid:no-such-case" in _text(warnings[0])
 
 
-def _reading():
+def _reading() -> CaseReading:
     reader = FakeCaseReader(
         {FAKE_CASE: marked_case_records(MARKER, REFERENCE)}
     )
     return reader.read_case(FAKE_CASE)
 
 
-def test_reading_content_holds_the_content_and_none_of_the_ids():
+def test_reading_content_holds_the_content_and_none_of_the_ids() -> None:
     reading = _reading()
     content = reading_content(reading)
     assert f"Title {MARKER}" in content
@@ -313,7 +315,7 @@ def test_reading_content_holds_the_content_and_none_of_the_ids():
     assert list(content) == sorted(content, key=lambda p: (-len(p), p))
 
 
-def test_tracker_references_are_the_issue_tracking_links():
+def test_tracker_references_are_the_issue_tracking_links() -> None:
     assert tracker_references(_reading()) == (REFERENCE,)
 
 
@@ -351,14 +353,18 @@ def shadow_log() -> Generator[io.StringIO]:
         ((1, "two"), "(1, 'two')"),
     ],
 )
-def test_an_argument_is_logged_without_its_content(shadow_log, arg, rendered):
+def test_an_argument_is_logged_without_its_content(
+    shadow_log: StringIO, arg: object, rendered: str
+) -> None:
     logging.getLogger("vultron.test").info("value %s", arg)
     line = shadow_log.getvalue()
     assert rendered in line
     assert MARKER not in line
 
 
-def test_the_shadow_log_names_case_and_ids_and_withholds_content(shadow_log):
+def test_the_shadow_log_names_case_and_ids_and_withholds_content(
+    shadow_log: StringIO,
+) -> None:
     log = logging.getLogger("vultron.test")
     with case_log_context(FAKE_CASE) as case_log:
         log.info("before the read: %s", MARKER)
@@ -379,7 +385,7 @@ def test_the_shadow_log_names_case_and_ids_and_withholds_content(shadow_log):
     assert "case_id" not in lines[2]
 
 
-def test_shadow_logging_puts_logging_back_on_exit():
+def test_shadow_logging_puts_logging_back_on_exit() -> None:
     root = logging.getLogger()
     factory, level, handlers = (
         logging.getLogRecordFactory(),
@@ -432,7 +438,9 @@ def _logged_exception(
     return shadow_log.getvalue()
 
 
-def test_an_exception_raised_while_handling_another_names_both(shadow_log):
+def test_an_exception_raised_while_handling_another_names_both(
+    shadow_log: StringIO,
+) -> None:
     def lookup() -> None:
         raise KeyError(MARKER)
 
@@ -449,7 +457,7 @@ def test_an_exception_raised_while_handling_another_names_both(shadow_log):
     assert MARKER not in text
 
 
-def test_an_exception_group_names_each_member(shadow_log):
+def test_an_exception_group_names_each_member(shadow_log: StringIO) -> None:
     def raise_it() -> None:
         raise ExceptionGroup(
             "several", [ValueError(MARKER), VultronError("case refused")]
@@ -462,7 +470,7 @@ def test_an_exception_group_names_each_member(shadow_log):
     assert MARKER not in text
 
 
-def test_named_arguments_and_paths_are_made_safe(shadow_log):
+def test_named_arguments_and_paths_are_made_safe(shadow_log: StringIO) -> None:
     log = logging.getLogger("vultron.test")
     with case_log_context(FAKE_CASE) as case_log:
         case_log.withhold(_reading())
@@ -478,7 +486,9 @@ def test_named_arguments_and_paths_are_made_safe(shadow_log):
     assert MARKER not in shadow_log.getvalue()
 
 
-def test_an_inner_case_context_names_its_own_case_on_the_exception(shadow_log):
+def test_an_inner_case_context_names_its_own_case_on_the_exception(
+    shadow_log: StringIO,
+) -> None:
     def raise_it() -> None:
         with case_log_context("urn:uuid:outer"):
             with case_log_context(FAKE_CASE) as case_log:
@@ -494,12 +504,16 @@ class _Entry:
     id_ = "urn:uuid:entry-1"
 
 
-def test_an_object_with_an_id_is_named_by_it_and_none_is_kept(shadow_log):
+def test_an_object_with_an_id_is_named_by_it_and_none_is_kept(
+    shadow_log: StringIO,
+) -> None:
     logging.getLogger("vultron.test").info("got %s and %s", _Entry(), None)
     assert "got <_Entry urn:uuid:entry-1> and None" in shadow_log.getvalue()
 
 
-def test_a_stack_and_an_empty_exc_info_are_cleaned(shadow_log):
+def test_a_stack_and_an_empty_exc_info_are_cleaned(
+    shadow_log: StringIO,
+) -> None:
     log = logging.getLogger("vultron.test")
     with case_log_context(FAKE_CASE) as case_log:
         case_log.withhold(_reading())
@@ -525,14 +539,16 @@ def test_a_stack_and_an_empty_exc_info_are_cleaned(shadow_log):
     assert "Traceback" not in text
 
 
-def test_a_reference_that_is_not_issue_tracking_is_not_named():
+def test_a_reference_that_is_not_issue_tracking_is_not_named() -> None:
     reading = _reading()
     payload = reading.ledger[0].payload_snapshot["object"]
     payload["caseReferences"][0]["url"]["rel"] = ["related"]
     assert tracker_references(reading) == ()
 
 
-def test_a_very_long_chain_does_not_break_the_log_call(shadow_log):
+def test_a_very_long_chain_does_not_break_the_log_call(
+    shadow_log: StringIO,
+) -> None:
     def raise_it() -> None:
         error: Exception = ValueError(MARKER)
         for _ in range(1200):
@@ -548,8 +564,8 @@ def test_a_very_long_chain_does_not_break_the_log_call(shadow_log):
 
 
 def test_a_record_the_cleaning_fails_on_is_still_written(
-    shadow_log, monkeypatch
-):
+    shadow_log: StringIO, monkeypatch: pytest.MonkeyPatch
+) -> None:
     def fail(*_args: object) -> object:
         raise TypeError("broken")
 
@@ -560,7 +576,9 @@ def test_a_record_the_cleaning_fails_on_is_still_written(
     assert MARKER not in text
 
 
-def test_content_carried_by_an_exception_joins_the_current_case(shadow_log):
+def test_content_carried_by_an_exception_joins_the_current_case(
+    shadow_log: StringIO,
+) -> None:
     def raise_it() -> None:
         with case_log_context(FAKE_CASE) as case_log:
             case_log.withhold(_reading())
@@ -578,7 +596,7 @@ def test_content_carried_by_an_exception_joins_the_current_case(shadow_log):
 
 @pytest.mark.spec("VSD-01-003")
 @pytest.mark.usefixtures("debug_logs")
-def test_a_vince_case_read_through_the_reader_logs_no_content():
+def test_a_vince_case_read_through_the_reader_logs_no_content() -> None:
     """A synthetic VINCE case, read through the VINCE case reader, whose
     content holds the marker: no record carries it, and the run logged the
     case, its source records and its VINCE case URL."""
@@ -606,7 +624,9 @@ def test_a_vince_case_read_through_the_reader_logs_no_content():
     )
 
 
-def test_a_lone_mapping_argument_formats_as_the_message_asks(shadow_log):
+def test_a_lone_mapping_argument_formats_as_the_message_asks(
+    shadow_log: StringIO,
+) -> None:
     log = logging.getLogger("vultron.test")
     # Third-party code makes such calls; the stdlib formats them silently.
     log.info("no conversion", {"title": MARKER})  # noqa: PLE1205
@@ -620,7 +640,7 @@ def test_a_lone_mapping_argument_formats_as_the_message_asks(shadow_log):
     assert "Logging error" not in shadow_log.getvalue()
 
 
-def test_a_link_that_is_not_a_tracker_reference_is_content():
+def test_a_link_that_is_not_a_tracker_reference_is_content() -> None:
     reading = _reading()
     url = reading.ledger[0].payload_snapshot["object"]["caseReferences"][0][
         "url"
@@ -631,11 +651,11 @@ def test_a_link_that_is_not_a_tracker_reference_is_content():
     assert tracker_references(reading) == ()
 
 
-def test_the_tracker_reference_is_named_not_withheld():
+def test_the_tracker_reference_is_named_not_withheld() -> None:
     assert REFERENCE not in reading_content(_reading())
 
 
-def test_withhold_after_the_context_has_ended_is_refused():
+def test_withhold_after_the_context_has_ended_is_refused() -> None:
     with case_log_context(FAKE_CASE) as case_log:
         pass
     with pytest.raises(VultronError, match="has ended"):
@@ -643,7 +663,7 @@ def test_withhold_after_the_context_has_ended_is_refused():
     assert current_case() is None
 
 
-def test_a_deeply_nested_exception_group_is_cut(shadow_log):
+def test_a_deeply_nested_exception_group_is_cut(shadow_log: StringIO) -> None:
     def raise_it() -> None:
         error: Exception = ValueError(MARKER)
         for _ in range(MAX_GROUP_DEPTH + 2):
@@ -655,7 +675,9 @@ def test_a_deeply_nested_exception_group_is_cut(shadow_log):
     assert MARKER not in text
 
 
-def test_an_exception_argument_carries_its_case_out(shadow_log):
+def test_an_exception_argument_carries_its_case_out(
+    shadow_log: StringIO,
+) -> None:
     def raise_it() -> None:
         with case_log_context(FAKE_CASE) as case_log:
             case_log.withhold(_reading())
@@ -672,7 +694,9 @@ def test_an_exception_argument_carries_its_case_out(shadow_log):
     assert MARKER not in text
 
 
-def test_an_exception_never_raised_is_logged_without_a_traceback(shadow_log):
+def test_an_exception_never_raised_is_logged_without_a_traceback(
+    shadow_log: StringIO,
+) -> None:
     logging.getLogger("vultron.test").error("bad", exc_info=ValueError(MARKER))
     text = shadow_log.getvalue()
     assert f"ValueError: {WITHHELD_MESSAGE}" in text

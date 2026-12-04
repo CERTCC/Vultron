@@ -13,9 +13,11 @@
 
 
 import unittest
+from typing import Any
 
 import vultron.bt.base.fuzzer as btz
 from vultron.bt.base import composites
+from vultron.bt.base.bt_node import BtNode
 from vultron.bt.base.node_status import NodeStatus
 
 fail = btz.AlwaysFail
@@ -24,13 +26,17 @@ running = btz.AlwaysRunning
 
 
 class TestComposites(unittest.TestCase):
-    def setUp(self):
+    def setUp(self) -> None:
         pass
 
-    def tearDown(self):
+    def tearDown(self) -> None:
         pass
 
-    def _children_match_expected(self, expect, klass):
+    def _children_match_expected(
+        self,
+        expect: dict[Any, NodeStatus],
+        klass: type[BtNode],
+    ) -> None:
         # Test that the children of the given class match the expected results
         # for the given expect dictionary of (children, result) pairs where the children are tuples of nodes
         for children, result in expect.items():
@@ -39,9 +45,9 @@ class TestComposites(unittest.TestCase):
                 _children = children
 
             instance = Cls()
-            self.assertEqual(result, instance.tick())
+            assert result == instance.tick()
 
-    def test_sequence(self):
+    def test_sequence(self) -> None:
         # SequenceNode should return the first failure, or success if all succeed
         expect = {
             (fail, fail): NodeStatus.FAILURE,
@@ -57,7 +63,7 @@ class TestComposites(unittest.TestCase):
 
         self._children_match_expected(expect, composites.SequenceNode)
 
-    def test_fallback(self):
+    def test_fallback(self) -> None:
         # FallbackNode should return the first success, or failure if all fail
         expect = {
             (fail, fail): NodeStatus.FAILURE,
@@ -73,7 +79,7 @@ class TestComposites(unittest.TestCase):
 
         self._children_match_expected(expect, composites.FallbackNode)
 
-    def test_parallel(self):
+    def test_parallel(self) -> None:
         # todo: test parallel node
         pass
 

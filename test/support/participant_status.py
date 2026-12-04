@@ -332,7 +332,7 @@ def _guarded_write(
     method: Callable[..., Any], name: str
 ) -> Callable[..., Any]:
     @functools.wraps(method)
-    def _wrapper(self: Any, *args: Any, **kwargs: Any) -> Any:
+    def _wrapper(self: object, *args: Any, **kwargs: Any) -> object:
         for value in (*args, *kwargs.values()):
             for candidate in _participant_records(value):
                 record_id = _record_id(candidate)

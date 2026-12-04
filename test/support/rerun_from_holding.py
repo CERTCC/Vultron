@@ -29,12 +29,16 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
 
+from pydantic import BaseModel
+
 from test.support.ledger_rebuild import run_use_case
 from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.adapters.outbox_sealed_body import read_sealed_body
 from vultron.core.models._helpers import now_utc
 from vultron.core.models.case_ledger_entry import CaseLedgerEntry
+from vultron.core.models.events.base import VultronEvent
 from vultron.core.models.received_activity_record import HOLDING_STAGES
+from vultron.core.models.use_case_result import HandlerResult
 from vultron.core.services.received_activity import (
     held_received_record,
     sealed_body_of,
@@ -60,7 +64,7 @@ class Effects:
     outbox: tuple[tuple[str, str], ...]
 
 
-def _dump(obj: Any) -> str:
+def _dump(obj: BaseModel) -> str:
     return json.dumps(obj.model_dump(mode="json"), sort_keys=True)
 
 
@@ -74,7 +78,9 @@ def _queued_body(dl: SqliteDataLayer, activity_id: str) -> str:
     sealed = read_sealed_body(dl, activity_id)
     if sealed is not None:
         return sealed.body
-    return _dump(dl.read(activity_id))
+    stored = dl.read(activity_id)
+    assert isinstance(stored, BaseModel), f"{activity_id!r} is not stored"
+    return _dump(stored)
 
 
 def effects(dl: SqliteDataLayer) -> Effects:
@@ -119,9 +125,11 @@ class Rerun:
 
 def rerun_from_holding(
     dl: SqliteDataLayer,
-    event: Any,
+    event: VultronEvent,
     *,
-    run: Callable[[SqliteDataLayer, Any], Any] = run_use_case,
+    run: Callable[
+        [SqliteDataLayer, VultronEvent], HandlerResult
+    ] = run_use_case,
 ) -> Rerun:
     """Run *event* on *dl*, then again with its record left in holding.
 
@@ -161,9 +169,11 @@ class ReplayAfterRerun:
 
 def rerun_then_replay(
     dl: SqliteDataLayer,
-    event: Any,
+    event: VultronEvent,
     *,
-    run: Callable[[SqliteDataLayer, Any], Any] = run_use_case,
+    run: Callable[
+        [SqliteDataLayer, VultronEvent], HandlerResult
+    ] = run_use_case,
 ) -> ReplayAfterRerun:
     """Run *event*, re-run it from holding, hold it for a replay, replay it.
 
@@ -176,7 +186,8 @@ def rerun_then_replay(
     """
     rerun = rerun_from_holding(dl, event, run=run)
     record = held_received_record(dl, event.activity_id)
-    assert record is not None and record.stage in HOLDING_STAGES, record
+    assert record is not None, record
+    assert record.stage in HOLDING_STAGES, record
     assert hold_for_replay(
         dl, event.activity_id, sealed_body_of(record), received_at=now_utc()
     )
@@ -291,10 +302,12 @@ def _kind(body: str) -> str:
 
 def drained_rerun(
     dl: SqliteDataLayer,
-    event: Any,
+    event: VultronEvent,
     *,
     replay: bool,
-    run: Callable[[SqliteDataLayer, Any], Any] = run_use_case,
+    run: Callable[
+        [SqliteDataLayer, VultronEvent], HandlerResult
+    ] = run_use_case,
 ) -> DrainedRerun:
     """Run *event*, deliver the outbox, then run it again from holding.
 
@@ -316,7 +329,8 @@ def drained_rerun(
         rerun_queued = effects(dl).outbox
         deliver_outbox(dl)
         record = held_received_record(dl, event.activity_id)
-        assert record is not None and record.stage in HOLDING_STAGES, record
+        assert record is not None, record
+        assert record.stage in HOLDING_STAGES, record
         assert hold_for_replay(
             dl,
             event.activity_id,

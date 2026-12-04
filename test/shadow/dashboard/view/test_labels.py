@@ -12,7 +12,7 @@ from vultron.measure.standing import DesideratumStatus
 from vultron.shadow.dashboard import view
 
 
-def test_every_state_and_status_has_a_badge():
+def test_every_state_and_status_has_a_badge() -> None:
     assert set(view.RM_BADGES) == set(RM)
     assert set(view.EM_BADGES) == set(EM)
     assert set(view.DESIDERATUM_BADGES) == set(DesideratumStatus)
@@ -20,7 +20,7 @@ def test_every_state_and_status_has_a_badge():
     assert set(view.DESIDERATUM_EVENT_LABELS) == set(EventKind)
 
 
-def test_an_actor_with_no_name_reads_by_its_uri_or_as_unnamed():
+def test_an_actor_with_no_name_reads_by_its_uri_or_as_unnamed() -> None:
     assert view.actor_label(VENDOR, NAMES) == "Vendor"
     assert view.actor_label("https://example.org/actors/reporter", {}) == (
         "Reporter"

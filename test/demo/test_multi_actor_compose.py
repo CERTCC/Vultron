@@ -39,6 +39,7 @@ from vultron.demo.helpers.cast import (
     COORDINATOR_SLOT,
     REPORTER_SLOT,
     VENDOR_SLOT,
+    ContainerSlot,
 )
 
 _REPO_ROOT = Path(__file__).parents[2]
@@ -81,12 +82,12 @@ def _host_port_expr(data: dict[str, Any], service_name: str) -> str:
 class TestMultiActorComposeHostPorts:
     """Host port bindings must be configurable via environment variables."""
 
-    def test_compose_file_exists(self):
+    def test_compose_file_exists(self) -> None:
         assert _COMPOSE_FILE.exists(), (
             f"Compose file not found: {_COMPOSE_FILE}"
         )
 
-    def test_all_actor_services_have_port_mappings(self):
+    def test_all_actor_services_have_port_mappings(self) -> None:
         """Every actor service must expose exactly one port mapping."""
         data = _load_compose()
         for service_name in _EXPECTED_SERVICE_DEFAULTS:
@@ -97,7 +98,7 @@ class TestMultiActorComposeHostPorts:
                 f"got {ports!r}"
             )
 
-    def test_host_ports_use_env_var_substitution(self):
+    def test_host_ports_use_env_var_substitution(self) -> None:
         """Host port side of each mapping must use ${VAR:-default} syntax.
 
         This is the regression test for BUG-2026040104: hardcoded host ports
@@ -115,7 +116,7 @@ class TestMultiActorComposeHostPorts:
                 f"runs and cause 'port is already allocated' errors."
             )
 
-    def test_host_port_defaults_match_expected_values(self):
+    def test_host_port_defaults_match_expected_values(self) -> None:
         """Default port values inside the env-var expressions must be correct."""
         data = _load_compose()
         for service_name, expected_port in _EXPECTED_SERVICE_DEFAULTS.items():
@@ -132,7 +133,7 @@ class TestMultiActorComposeHostPorts:
                 f"{expected_port}, got {actual_default}."
             )
 
-    def test_each_service_publishes_its_own_slots_variable(self):
+    def test_each_service_publishes_its_own_slots_variable(self) -> None:
         """A copy-paste leaving actor3 on ${ACTOR2_HOST_PORT} must fail.
 
         Derived from the slot name, which is the same half-edited-copy mistake
@@ -147,7 +148,7 @@ class TestMultiActorComposeHostPorts:
                 f"${{{expected}:-0}}"
             )
 
-    def test_env_var_names_follow_convention(self):
+    def test_env_var_names_follow_convention(self) -> None:
         """Env var names must follow UPPER_SNAKE_CASE and end with _HOST_PORT."""
         data = _load_compose()
         for service_name in _EXPECTED_SERVICE_DEFAULTS:
@@ -163,7 +164,7 @@ class TestMultiActorComposeHostPorts:
                 f"with '_HOST_PORT' (e.g. ACTOR0_HOST_PORT)."
             )
 
-    def test_container_port_is_always_7999(self):
+    def test_container_port_is_always_7999(self) -> None:
         """The container-side port must remain 7999 for every actor service."""
         data = _load_compose()
         for service_name in _EXPECTED_SERVICE_DEFAULTS:
@@ -202,7 +203,7 @@ class TestDedicatedCaseActorTopology:
     restores the co-located shortcut this topology retires.
     """
 
-    def test_every_api_service_names_the_dedicated_case_actor(self):
+    def test_every_api_service_names_the_dedicated_case_actor(self) -> None:
         services = _load_compose()["services"]
         for name in _API_SERVICES:
             value = _env(services[name]).get(
@@ -214,7 +215,7 @@ class TestDedicatedCaseActorTopology:
                 f" {_DEDICATED_CASE_ACTOR_URL!r} (CP-08-008)."
             )
 
-    def test_case_actor_service_hosts_that_url(self):
+    def test_case_actor_service_hosts_that_url(self) -> None:
         """The URL every container names is the case-actor container's own."""
         env = _env(_load_compose()["services"]["case-actor"])
         assert env["VULTRON_SERVER__BASE_URL"].rstrip("/") == (
@@ -224,7 +225,7 @@ class TestDedicatedCaseActorTopology:
             f"{_DEDICATED_CASE_ACTOR_URL}/actors/case-actor"
         )
 
-    def test_demo_runner_waits_for_the_case_actor(self):
+    def test_demo_runner_waits_for_the_case_actor(self) -> None:
         runner = _load_compose()["services"]["demo-runner"]
         assert runner["depends_on"]["case-actor"] == {
             "condition": "service_healthy"
@@ -247,11 +248,11 @@ class TestDefaultCaseRolesFollowTheCast:
     in every scenario.
     """
 
-    def test_the_vendor_slot_states_the_vendor_role(self):
+    def test_the_vendor_slot_states_the_vendor_role(self) -> None:
         env = _env(_load_compose()["services"][VENDOR_SLOT.name])
         assert env.get("VULTRON_ACTOR__DEFAULT_CASE_ROLES") == '["vendor"]'
 
-    def test_the_coordinator_slot_states_the_coordinator_role(self):
+    def test_the_coordinator_slot_states_the_coordinator_role(self) -> None:
         env = _env(_load_compose()["services"][COORDINATOR_SLOT.name])
         assert env.get("VULTRON_ACTOR__DEFAULT_CASE_ROLES") == (
             '["coordinator"]'
@@ -262,7 +263,9 @@ class TestDefaultCaseRolesFollowTheCast:
         [REPORTER_SLOT, *CHARACTER_SLOTS, CASE_ACTOR],
         ids=lambda s: s.name,
     )
-    def test_no_other_slot_states_a_case_role(self, slot):
+    def test_no_other_slot_states_a_case_role(
+        self, slot: ContainerSlot
+    ) -> None:
         """The Reporter slot, every character actor and the CaseActor declare
         none.
 
@@ -330,7 +333,7 @@ class TestActorHealthcheckStartupBudget:
 
     def test_start_period_covers_a_slow_cold_start_with_margin(
         self, compose_file: str, service: str
-    ):
+    ) -> None:
         check = _healthcheck(compose_file, service)
         start_period = _seconds(check["start_period"])
         assert start_period >= 2 * _SLOWEST_OBSERVED_COLD_START_SECONDS, (
@@ -342,7 +345,7 @@ class TestActorHealthcheckStartupBudget:
     @pytest.mark.parametrize("field", ["start_interval", "interval"])
     def test_probes_stay_frequent_so_a_fast_start_is_not_delayed(
         self, compose_file: str, service: str, field: str
-    ):
+    ) -> None:
         check = _healthcheck(compose_file, service)
         assert field in check, f"{compose_file}: {service}: no {field}"
         assert _seconds(check[field]) <= 2, (

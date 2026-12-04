@@ -55,12 +55,11 @@ def _names_inbox_outcome(node: ast.AST) -> bool:
 
 def _inbox_outcome_sites(tree: ast.AST) -> list[str]:
     """Return one ``"line N: <reason>"`` string per offending node in *tree*."""
-    sites: list[str] = []
-    for node in ast.walk(tree):
-        if _names_inbox_outcome(node):
-            sites.append(
-                f"line {_corpus.node_line(node)}: names InboxOutcome vocabulary"
-            )
+    sites: list[str] = [
+        f"line {_corpus.node_line(node)}: names InboxOutcome vocabulary"
+        for node in ast.walk(tree)
+        if _names_inbox_outcome(node)
+    ]
     return sites
 
 

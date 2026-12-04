@@ -138,7 +138,7 @@ def _matching_pattern_names(activity: as_Activity) -> list[str]:
     return sorted(name for name, p in _entry_patterns() if p.match(activity))
 
 
-def test_pattern_registry_is_not_empty():
+def test_pattern_registry_is_not_empty() -> None:
     """A gate that resolves no patterns would pass vacuously (DF-09-009)."""
     assert len(_entry_patterns()) > 40, (
         f"Only {len(_entry_patterns())} SEMANTIC_REGISTRY entries carry a "
@@ -152,7 +152,7 @@ def test_pattern_registry_is_not_empty():
     )
 
 
-def test_every_pattern_instance_is_used_by_an_entry():
+def test_every_pattern_instance_is_used_by_an_entry() -> None:
     """A pattern no registry entry uses routes nothing.
 
     An activity matching only an orphan pattern dispatches to ``UNKNOWN``, so
@@ -175,7 +175,7 @@ def test_every_pattern_instance_is_used_by_an_entry():
     )
 
 
-def test_activity_examples_were_collected():
+def test_activity_examples_were_collected() -> None:
     """The collector must find examples, or a passing run proves nothing."""
     assert len(_ACTIVITY_EXAMPLES) > 50, (
         f"Only {len(_ACTIVITY_EXAMPLES)} activity examples collected from "
@@ -186,7 +186,7 @@ def test_activity_examples_were_collected():
     )
 
 
-def test_known_undispatchable_names_are_collected():
+def test_known_undispatchable_names_are_collected() -> None:
     """An exemption for an example nobody collects is a permanently green lie.
 
     An exempted name is excluded from the exactly-one-pattern test by name, so
@@ -212,7 +212,9 @@ def test_known_undispatchable_names_are_collected():
         if name not in _KNOWN_UNDISPATCHABLE
     ),
 )
-def test_example_activity_dispatches_to_one_registry_entry(example_name: str):
+def test_example_activity_dispatches_to_one_registry_entry(
+    example_name: str,
+) -> None:
     """A rendered wire example must be dispatchable, and unambiguously so."""
     activity = _ACTIVITY_EXAMPLES[example_name]
     matches = _matching_pattern_names(activity)
@@ -242,7 +244,7 @@ def test_example_activity_dispatches_to_one_registry_entry(example_name: str):
         for name, reason in sorted(_KNOWN_UNDISPATCHABLE.items())
     ],
 )
-def test_known_undispatchable_examples_still_fail(example_name: str):
+def test_known_undispatchable_examples_still_fail(example_name: str) -> None:
     """Strict xfail: an exempted example that becomes dispatchable must leave."""
     activity = _ACTIVITY_EXAMPLES[example_name]
     assert len(_matching_pattern_names(activity)) == 1, _KNOWN_UNDISPATCHABLE[

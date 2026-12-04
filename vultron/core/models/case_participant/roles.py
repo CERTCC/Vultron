@@ -38,7 +38,9 @@ from vultron.core.states.rm import RM
 from vultron.enums.roles import CVDRole
 
 
-def _seed_accepted_status(data: Any) -> Any:
+# Raw validator input: its values reach typed calls before any field
+# validates them, and ``object`` would need checks that change the refusal.
+def _seed_accepted_status(data: Any) -> object:  # noqa: ANN401
     """Seed ``participant_statuses`` with a single ``RM.ACCEPTED`` rung.
 
     A reporter has, by definition, accepted the report, so its first ladder
@@ -72,7 +74,7 @@ class ReporterParticipant(CaseParticipant):
 
     @model_validator(mode="before")
     @classmethod
-    def _set_role(cls, data: Any) -> Any:
+    def _set_role(cls, data: object) -> object:
         if not isinstance(data, dict):
             return data
         data = dict(data)
@@ -87,7 +89,7 @@ class ReporterParticipant(CaseParticipant):
 
     @model_validator(mode="before")
     @classmethod
-    def _set_accepted_status(cls, data: Any) -> Any:
+    def _set_accepted_status(cls, data: object) -> object:
         return _seed_accepted_status(data)
 
 
@@ -96,7 +98,7 @@ class VendorParticipant(CaseParticipant):
 
     @model_validator(mode="before")
     @classmethod
-    def _set_role(cls, data: Any) -> Any:
+    def _set_role(cls, data: object) -> object:
         if not isinstance(data, dict):
             return data
         data = dict(data)
@@ -115,7 +117,7 @@ class DeployerParticipant(CaseParticipant):
 
     @model_validator(mode="before")
     @classmethod
-    def _set_role(cls, data: Any) -> Any:
+    def _set_role(cls, data: object) -> object:
         if not isinstance(data, dict):
             return data
         data = dict(data)
@@ -134,7 +136,7 @@ class CoordinatorParticipant(CaseParticipant):
 
     @model_validator(mode="before")
     @classmethod
-    def _set_role(cls, data: Any) -> Any:
+    def _set_role(cls, data: object) -> object:
         if not isinstance(data, dict):
             return data
         data = dict(data)
@@ -153,7 +155,7 @@ class ObserverParticipant(CaseParticipant):
 
     @model_validator(mode="before")
     @classmethod
-    def _set_role(cls, data: Any) -> Any:
+    def _set_role(cls, data: object) -> object:
         if not isinstance(data, dict):
             return data
         data = dict(data)
@@ -180,7 +182,7 @@ class CaseActorParticipant(CaseParticipant):
 
     @model_validator(mode="before")
     @classmethod
-    def _set_role(cls, data: Any) -> Any:
+    def _set_role(cls, data: object) -> object:
         if not isinstance(data, dict):
             return data
         data = dict(data)

@@ -38,7 +38,7 @@ class CreateNoteNode(DataLayerActionWithPorts):
         result_out: dict,
         in_reply_to: str | None = None,
         name: str | None = None,
-    ):
+    ) -> None:
         super().__init__(name=name or self.__class__.__name__)
         self.note_name = note_name
         self.note_content = note_content
@@ -84,7 +84,7 @@ class AttachNoteFromResultNode(DataLayerActionWithPorts, StateWriteCapable):
         case_id: str,
         result_out: dict,
         name: str | None = None,
-    ):
+    ) -> None:
         super().__init__(name=name or self.__class__.__name__)
         self.case_id = case_id
         self.result_out = result_out

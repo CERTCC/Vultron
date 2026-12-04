@@ -26,8 +26,9 @@ resolution fails the test with its own message instead of raising the
 expected error.
 """
 
+from collections.abc import Callable
 from types import SimpleNamespace
-from typing import Any
+from typing import Any, Never
 
 import pytest
 
@@ -62,7 +63,7 @@ class _UnreadableOwnerlessStore:
 
     actor_id = None
 
-    def __getattr__(self, name: str) -> Any:
+    def __getattr__(self, name: str) -> Never:
         raise AssertionError(
             f"store accessed ('{name}') before the receiver was resolved"
         )
@@ -139,7 +140,7 @@ _CASES = [
 @pytest.mark.spec("ARCH-15-001")
 @pytest.mark.parametrize(("use_case", "request_"), _CASES)
 def test_no_resolvable_receiver_raises_before_any_store_read(
-    use_case: Any, request_: SimpleNamespace
+    use_case: Callable[..., Any], request_: SimpleNamespace
 ) -> None:
     with pytest.raises(VultronValidationError, match="receiving actor"):
         run_in_act(use_case(_UnreadableOwnerlessStore(), request_))

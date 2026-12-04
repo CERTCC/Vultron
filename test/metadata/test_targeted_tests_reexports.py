@@ -126,7 +126,9 @@ def _selected(
         pytest.param("import vultron.pkg.chain\n", id="chain-module"),
     ],
 )
-def test_star_reexport_selects_the_importer(tmp_path, test_source):
+def test_star_reexport_selects_the_importer(
+    tmp_path: Path, test_source: str
+) -> None:
     assert _selected(tmp_path, test_source)
 
 
@@ -157,7 +159,9 @@ def test_star_reexport_selects_the_importer(tmp_path, test_source):
         ),
     ],
 )
-def test_named_reexport_selects_the_importer(tmp_path, test_source):
+def test_named_reexport_selects_the_importer(
+    tmp_path: Path, test_source: str
+) -> None:
     assert _selected(tmp_path, test_source)
 
 
@@ -190,7 +194,9 @@ def test_named_reexport_selects_the_importer(tmp_path, test_source):
         ),
     ],
 )
-def test_unrelated_reexport_importer_is_not_selected(tmp_path, test_source):
+def test_unrelated_reexport_importer_is_not_selected(
+    tmp_path: Path, test_source: str
+) -> None:
     assert not _selected(tmp_path, test_source)
 
 
@@ -204,12 +210,14 @@ def test_unrelated_reexport_importer_is_not_selected(tmp_path, test_source):
         ),
     ],
 )
-def test_a_reexport_cycle_terminates(tmp_path, test_source):
+def test_a_reexport_cycle_terminates(tmp_path: Path, test_source: str) -> None:
     assert not _selected(tmp_path, test_source)
 
 
 @pytest.mark.spec("PAD-18-002")
-def test_a_module_level_change_reaches_a_star_reexport_importer(tmp_path):
+def test_a_module_level_change_reaches_a_star_reexport_importer(
+    tmp_path: Path,
+) -> None:
     """An import line in the source changes what the star import binds."""
     source = "import os\n" + SOURCE
     _write(
@@ -224,7 +232,7 @@ def test_a_module_level_change_reaches_a_star_reexport_importer(tmp_path):
 
 
 @pytest.mark.spec("PAD-18-002")
-def test_an_unreadable_module_adds_nothing():
+def test_an_unreadable_module_adds_nothing() -> None:
     """A module the reader cannot resolve (missing, unparseable) is skipped."""
     test = index_test_file(
         "test/test_probe.py", "from vultron.missing import thing\n"
@@ -239,7 +247,7 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 @pytest.mark.spec("PAD-18-002")
-def test_an_embargo_example_change_selects_its_examples_test():
+def test_an_embargo_example_change_selects_its_examples_test() -> None:
     """The #6222 case: the test reaches ``embargo.py`` via ``vocab_examples``."""
     path = "vultron/wire/as2/vocab/examples/embargo.py"
     source = (ROOT / path).read_text(encoding="utf-8")
@@ -258,7 +266,7 @@ def test_an_embargo_example_change_selects_its_examples_test():
 # ---------------------------------------------------------------------------
 
 
-def test_a_package_resolves_a_relative_import_from_itself():
+def test_a_package_resolves_a_relative_import_from_itself() -> None:
     found = module_exports(
         "vultron.pkg",
         "from .source import *\nfrom . import sub\nfrom .. import up\n",
@@ -271,13 +279,13 @@ def test_a_package_resolves_a_relative_import_from_itself():
     assert found.named["up"] == ("vultron", "up")
 
 
-def test_a_relative_import_above_the_root_is_ignored():
+def test_a_relative_import_above_the_root_is_ignored() -> None:
     found = module_exports("vultron.mod", "from ... import far\n")
     assert found is not None
     assert found.named == {}
 
 
-def test_non_vultron_imports_are_ignored():
+def test_non_vultron_imports_are_ignored() -> None:
     found = module_exports(
         "vultron.mod",
         "import os.path as p\nfrom pydantic import *\nfrom os import sep\n",
@@ -286,7 +294,7 @@ def test_non_vultron_imports_are_ignored():
     assert (found.named, found.stars) == ({}, ())
 
 
-def test_every_form_of_all_is_read():
+def test_every_form_of_all_is_read() -> None:
     found = module_exports(
         "vultron.mod",
         "__all__ = ['a']\n__all__ += ('b', 1)\n__all__: list[str] = ['c']\n"
@@ -296,7 +304,7 @@ def test_every_form_of_all_is_read():
     assert found.all_names == frozenset({"a", "b", "c"})
 
 
-def test_without_all_a_star_import_skips_private_names():
+def test_without_all_a_star_import_skips_private_names() -> None:
     found = module_exports("vultron.mod", "def _private():\n    pass\n")
     assert found is not None
     assert found.all_names is None
@@ -304,12 +312,14 @@ def test_without_all_a_star_import_skips_private_names():
     assert found.star_binds("public")
 
 
-def test_an_unparseable_module_has_no_exports():
+def test_an_unparseable_module_has_no_exports() -> None:
     assert module_exports("vultron.mod", "def broken(:\n") is None
 
 
 @pytest.mark.spec("PAD-18-002")
-def test_a_star_import_of_a_missing_module_adds_nothing(tmp_path):
+def test_a_star_import_of_a_missing_module_adds_nothing(
+    tmp_path: Path,
+) -> None:
     _write(
         tmp_path,
         {
@@ -332,7 +342,9 @@ def test_a_star_import_of_a_missing_module_adds_nothing(tmp_path):
         pytest.param("import vultron.top as top  # noqa: F401\n", id="alias"),
     ],
 )
-def test_a_reexport_from_the_root_package_is_followed(tmp_path, reexport):
+def test_a_reexport_from_the_root_package_is_followed(
+    tmp_path: Path, reexport: str
+) -> None:
     """A module re-exporting a top-level ``vultron`` module (#6222)."""
     _write(
         tmp_path,

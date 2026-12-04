@@ -20,7 +20,7 @@ profile publishes it; a verifier never does (SIG-05-002).
 """
 
 import json
-from typing import Any
+from collections.abc import Callable
 
 import pytest
 
@@ -32,9 +32,16 @@ from test.support.received import (
 )
 from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.core.models.activity import VultronActivity
+from vultron.core.models.base import CoreObject
+from vultron.core.models.received_activity_record import (
+    ReceivedActivityRecord,
+)
+from vultron.core.ports.datalayer import DataLayer
 from vultron.core.services.received_activity import sealed_body_of
 from vultron.wire.as2 import signing
 from vultron.wire.as2.factories import rm_create_report_activity
+from vultron.wire.as2.vocab.base.objects.activities.base import as_Activity
+from vultron.wire.as2.vocab.base.objects.activities.transitive import as_Create
 from vultron.wire.as2.vocab.objects.vulnerability_report import (
     as_VulnerabilityReport,
 )
@@ -48,7 +55,7 @@ def dl() -> SqliteDataLayer:
     return SqliteDataLayer(db_url="sqlite:///:memory:", actor_id=RECEIVER)
 
 
-def _wire_activity() -> Any:
+def _wire_activity() -> as_Create:
     report = make(
         as_VulnerabilityReport,
         id_="https://example.org/reports/signed-seed",
@@ -87,15 +94,19 @@ def _assert_signed_by_sender(text: str) -> None:
     "seed", [archive_received, intake_received], ids=["archive", "intake"]
 )
 def test_an_archived_or_intake_record_holds_a_signed_body(
-    dl: SqliteDataLayer, build: Any, seed: Any
-):
+    dl: SqliteDataLayer,
+    build: Callable[[], as_Activity | CoreObject],
+    seed: Callable[
+        [DataLayer, as_Activity | CoreObject], ReceivedActivityRecord
+    ],
+) -> None:
     record = seed(dl, build())
 
     _assert_signed_by_sender(sealed_body_of(record))
 
 
 @pytest.mark.spec("SIG-01-001")
-def test_a_held_record_holds_a_signed_body(dl: SqliteDataLayer):
+def test_a_held_record_holds_a_signed_body(dl: SqliteDataLayer) -> None:
     record = hold_deferred(dl, _wire_activity())
 
     _assert_signed_by_sender(sealed_body_of(record))

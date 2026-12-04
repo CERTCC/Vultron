@@ -324,13 +324,13 @@ class CaseAdvice(BaseModel):
     bands: tuple[BandAdvice, ...] = ()
     unbanded: tuple[UnbandedMove, ...] = ()
 
-    @computed_field  # type: ignore[prop-decorator]
+    @computed_field
     @property
     def help_text(self) -> str:
         """The page's advice on reading the bands."""
         return HELP_TEXT
 
-    @computed_field  # type: ignore[prop-decorator]
+    @computed_field
     @property
     def harm_note(self) -> str:
         """What a negative shift means, for the page to say."""

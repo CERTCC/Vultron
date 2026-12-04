@@ -43,12 +43,13 @@ def _update(**fields: object) -> Product:
 
 def _purls(p: Product) -> list[str]:
     helper = p.product_identification_helper
-    assert helper is not None and helper.purls is not None
+    assert helper is not None
+    assert helper.purls is not None
     return [str(purl.root) for purl in helper.purls]
 
 
 @pytest.mark.spec("CM-36-007")
-def test_a_name_and_a_package_url_are_replaced_and_merged():
+def test_a_name_and_a_package_url_are_replaced_and_merged() -> None:
     held = product()
     update = _update(
         name="Widget 2.1.0",
@@ -63,7 +64,7 @@ def test_a_name_and_a_package_url_are_replaced_and_merged():
 
 
 @pytest.mark.spec("CM-36-007")
-def test_a_supplied_cpe_replaces_and_the_held_lists_stay():
+def test_a_supplied_cpe_replaces_and_the_held_lists_stay() -> None:
     cpe = "cpe:2.3:a:vendor:widget:2.1:*:*:*:*:*:*:*"
     revised = revised_product(
         product(),
@@ -71,12 +72,13 @@ def test_a_supplied_cpe_replaces_and_the_held_lists_stay():
     )
 
     helper = revised.product_identification_helper
-    assert helper is not None and helper.cpe == cpe
+    assert helper is not None
+    assert helper.cpe == cpe
     assert _purls(revised) == [HELD_PURL]
 
 
 @pytest.mark.spec("CM-36-007")
-def test_a_held_package_url_is_not_added_twice():
+def test_a_held_package_url_is_not_added_twice() -> None:
     update = _update(
         product_identification_helper=helpers(purls=[HELD_PURL, NEW_PURL])
     )
@@ -88,7 +90,7 @@ def test_a_held_package_url_is_not_added_twice():
 
 
 @pytest.mark.spec("CM-36-007")
-def test_a_branch_path_is_replaced_whole():
+def test_a_branch_path_is_replaced_whole() -> None:
     revised = revised_product(
         product(),
         _update(branches=[{"category": "product_name", "name": "Widget"}]),
@@ -97,13 +99,13 @@ def test_a_branch_path_is_replaced_whole():
     assert [b.name for b in revised.branches] == ["Widget"]
 
 
-def test_an_update_the_product_reflects_changes_nothing():
+def test_an_update_the_product_reflects_changes_nothing() -> None:
     update = _update(product_identification_helper=helpers(purls=[HELD_PURL]))
 
     assert product_update_changes(product(), update) == {}
 
 
-def test_a_product_with_no_helpers_takes_the_supplied_ones():
+def test_a_product_with_no_helpers_takes_the_supplied_ones() -> None:
     held = product(product_identification_helper=None)
     update = _update(product_identification_helper=helpers(purls=[NEW_PURL]))
 

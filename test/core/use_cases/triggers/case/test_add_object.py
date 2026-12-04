@@ -22,6 +22,8 @@ Spec: specs/triggerable-behaviors.yaml TRIG-10-001; the Add goes to the
 CASE_MANAGER alone (PCR-08-005) and refused types queue nothing (TRIG-10-001).
 """
 
+from collections.abc import Callable, Iterator
+from typing import Any
 from unittest.mock import patch
 
 import pytest
@@ -50,6 +52,8 @@ from vultron.core.models.pending_assertion import (
     get_pending_assertion_store,
     reset_pending_assertion_stores,
 )
+from vultron.core.models.protocols import PersistableModel
+from vultron.core.models.use_case_result import ActivityResult
 from vultron.core.use_cases.triggers.case import SvcAddObjectToCaseUseCase
 from vultron.core.use_cases.triggers.requests import (
     AddObjectToCaseTriggerRequest,
@@ -77,7 +81,7 @@ from vultron.wire.as2.vocab.objects.vulnerability_report import (
 # ---------------------------------------------------------------------------
 
 
-def _make_actor_dl(actor_name: str):
+def _make_actor_dl(actor_name: str) -> tuple[as_Service, SqliteDataLayer]:
     """Create an as_Service actor and a matching per-actor SqliteDataLayer."""
     actor = make(as_Service, name=actor_name)
     actor_id = actor.id_
@@ -88,12 +92,14 @@ def _make_actor_dl(actor_name: str):
     return actor, dl
 
 
-def _activity_in_outbox(actor, dl: SqliteDataLayer) -> bool:
+def _activity_in_outbox(actor: as_Service, dl: SqliteDataLayer) -> bool:
     """Check if actor's outbox has any items queued."""
     return len(dl.outbox_list()) > 0
 
 
-def _get_outbox_activity_id(actor, dl: SqliteDataLayer) -> str | None:
+def _get_outbox_activity_id(
+    actor: as_Service, dl: SqliteDataLayer
+) -> str | None:
     """Return the first activity ID in actor's outbox."""
     items = dl.outbox_list()
     return items[0] if items else None
@@ -108,7 +114,7 @@ class TestSvcAddObjectToCaseUseCase:
     """SvcAddObjectToCaseUseCase adds an object to a case and queues activity."""
 
     @pytest.fixture(autouse=True)
-    def setup(self):
+    def setup(self) -> Iterator[None]:
         """Set up actor and in-memory DataLayer."""
         self.actor, self.dl = _make_actor_dl("Vendor Co")
         self.case = make_case_with_case_manager(self.dl)
@@ -117,7 +123,9 @@ class TestSvcAddObjectToCaseUseCase:
         reset_datalayer(self.actor.id_)
         reset_pending_assertion_stores()
 
-    def _execute(self, object_id: str, case_id: str | None = None):
+    def _execute(
+        self, object_id: str, case_id: str | None = None
+    ) -> ActivityResult:
         request = AddObjectToCaseTriggerRequest(
             actor_id=self.actor.id_,
             case_id=case_id or self.case.id_,
@@ -132,7 +140,7 @@ class TestSvcAddObjectToCaseUseCase:
             )
         )
 
-    def test_add_object_to_case_happy_path(self):
+    def test_add_object_to_case_happy_path(self) -> None:
         """SvcAddObjectToCaseUseCase adds an existing object to a case."""
         # Create a report to add
         report = make(
@@ -166,7 +174,7 @@ class TestSvcAddObjectToCaseUseCase:
         assert activity_dict.get("type") == "Add"
 
     @pytest.mark.spec("PCR-08-005", "PCR-08-018")
-    def test_add_object_to_case_addresses_case_manager_alone(self):
+    def test_add_object_to_case_addresses_case_manager_alone(self) -> None:
         """The queued Add goes to the CASE_MANAGER and no one else."""
         report = make(
             as_VulnerabilityReport, name="To Report", content="content"
@@ -180,7 +188,9 @@ class TestSvcAddObjectToCaseUseCase:
         assert getattr(activity, "to", None) == [CASE_MANAGER_ID]
 
     @pytest.mark.spec("PCR-08-016")
-    def test_add_object_to_case_without_case_manager_queues_nothing(self):
+    def test_add_object_to_case_without_case_manager_queues_nothing(
+        self,
+    ) -> None:
         """A case with no CASE_MANAGER fails fast with nothing queued."""
         case = make(
             as_VulnerabilityCase,
@@ -213,8 +223,8 @@ class TestSvcAddObjectToCaseUseCase:
         ],
     )
     def test_add_object_to_case_records_pending_assertion(
-        self, make_object, semantics
-    ):
+        self, make_object: Callable[..., Any], semantics: MessageSemantics
+    ) -> None:
         """The Add is pending under the semantic type the CASE_MANAGER commits."""
         obj = make_object()
         self.dl.create(obj)
@@ -230,7 +240,7 @@ class TestSvcAddObjectToCaseUseCase:
         )
 
     @pytest.mark.spec("SYNC-11-002")
-    def test_repeat_while_pending_is_suppressed(self):
+    def test_repeat_while_pending_is_suppressed(self) -> None:
         """Adding the same object again while the first Add is pending queues
         nothing and reports no activity."""
         report = make(as_VulnerabilityReport, name="Twice", content="c")
@@ -244,7 +254,7 @@ class TestSvcAddObjectToCaseUseCase:
         assert len(self.dl.outbox_list()) == queued
 
     @pytest.mark.spec("SYNC-11-003")
-    def test_repeat_after_commit_is_sent(self):
+    def test_repeat_after_commit_is_sent(self) -> None:
         """Once the announced commit clears the assertion, the same object
         may be added again."""
         report = make(as_VulnerabilityReport, name="Again", content="c")
@@ -262,7 +272,7 @@ class TestSvcAddObjectToCaseUseCase:
         assert len(self.dl.outbox_list()) == 2
 
     @pytest.mark.spec("SYNC-11-002")
-    def test_pending_add_does_not_suppress_another_object(self):
+    def test_pending_add_does_not_suppress_another_object(self) -> None:
         """A pending Add of one object does not hold back another's."""
         first = make(as_VulnerabilityReport, name="One", content="c")
         second = make(as_VulnerabilityReport, name="Two", content="c")
@@ -307,8 +317,8 @@ class TestSvcAddObjectToCaseUseCase:
         ],
     )
     def test_add_object_to_case_refuses_type_and_queues_nothing(
-        self, make_object
-    ):
+        self, make_object: Callable[..., Any]
+    ) -> None:
         """A type no receiver routes as Add-to-case, or one with its own
         flow, is refused before anything is built or queued."""
         obj = make_object(self.case.id_)
@@ -321,7 +331,9 @@ class TestSvcAddObjectToCaseUseCase:
         assert len(self.dl.outbox_list()) == stored_before
 
     @pytest.mark.spec("TRIG-10-001")
-    def test_object_with_no_wire_form_is_refused_and_queues_nothing(self):
+    def test_object_with_no_wire_form_is_refused_and_queues_nothing(
+        self,
+    ) -> None:
         """A stored object with no AS2 form (a ``CoreRecord`` bookkeeping
         type) is the caller's bad request: refused with 422, never a 500."""
         record = VultronOfferRecord(
@@ -332,7 +344,9 @@ class TestSvcAddObjectToCaseUseCase:
         )
         real_read = self.dl.read
 
-        def _read(object_id, *args, **kwargs):
+        def _read(
+            object_id: str, *args: Any, **kwargs: Any
+        ) -> VultronOfferRecord | PersistableModel | None:
             if object_id == record.id_:
                 return record
             return real_read(object_id, *args, **kwargs)
@@ -346,7 +360,7 @@ class TestSvcAddObjectToCaseUseCase:
         assert self.dl.outbox_list() == []
 
     @pytest.mark.spec("SYNC-11-004")
-    def test_case_manager_records_no_pending_assertion(self):
+    def test_case_manager_records_no_pending_assertion(self) -> None:
         """The CASE_MANAGER adding an object to its own case keeps no pending
         assertion, so a repeat is not suppressed (SYNC-11-004)."""
         case = make_case_with_case_manager(
@@ -362,7 +376,7 @@ class TestSvcAddObjectToCaseUseCase:
         assert len(get_pending_assertion_store(self.actor.id_)) == 0
         assert repeat.activity is not None
 
-    def test_add_object_to_case_raises_when_actor_not_found(self):
+    def test_add_object_to_case_raises_when_actor_not_found(self) -> None:
         """SvcAddObjectToCaseUseCase raises VultronNotFoundError when actor
         not found."""
         report = make(
@@ -387,7 +401,7 @@ class TestSvcAddObjectToCaseUseCase:
                 )
             )
 
-    def test_add_object_to_case_raises_when_case_not_found(self):
+    def test_add_object_to_case_raises_when_case_not_found(self) -> None:
         """SvcAddObjectToCaseUseCase raises VultronNotFoundError when case
         not found."""
         report = make(
@@ -412,7 +426,7 @@ class TestSvcAddObjectToCaseUseCase:
                 )
             )
 
-    def test_add_object_to_case_raises_when_object_not_found(self):
+    def test_add_object_to_case_raises_when_object_not_found(self) -> None:
         """SvcAddObjectToCaseUseCase raises VultronNotFoundError when object_id
         not found."""
         request = AddObjectToCaseTriggerRequest(
@@ -430,7 +444,9 @@ class TestSvcAddObjectToCaseUseCase:
                 )
             )
 
-    def test_add_object_to_case_activity_queued_in_delivery_queue(self):
+    def test_add_object_to_case_activity_queued_in_delivery_queue(
+        self,
+    ) -> None:
         """SvcAddObjectToCaseUseCase queues activity in delivery queue for
         outbox_handler."""
         report = make(
@@ -465,7 +481,7 @@ class TestSvcAddObjectToCaseUseCase:
             "Activity ID in outbox should match returned activity ID"
         )
 
-    def test_add_multiple_objects_to_case(self):
+    def test_add_multiple_objects_to_case(self) -> None:
         """SvcAddObjectToCaseUseCase can add multiple objects (called multiple times)."""
         report1 = make(
             as_VulnerabilityReport,

@@ -24,6 +24,7 @@ from sqlalchemy.exc import OperationalError
 from test.core.behaviors.bt_harness import BTTestScenario
 from test.support.objects import make
 from test.support.participant_status import advance_participant_rm
+from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.core.behaviors.helpers import UpdateActorOutbox
 from vultron.core.behaviors.report.nodes.case_creation import (
     CreateCaseActivity,
@@ -47,6 +48,7 @@ from vultron.core.models.activity import VultronOffer
 from vultron.core.models.actor import VultronService
 from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.case_participant import CaseParticipant
+from vultron.core.models.protocols import PersistableModel
 from vultron.core.models.report import VulnerabilityReport
 from vultron.core.models.report_case_link import VultronReportCaseLink
 from vultron.core.states.rm import RM
@@ -495,7 +497,8 @@ def test_two_participants_one_report_both_reach_valid_in_shared_store(
 
     pa = bt_scenario.dl.read(case.actor_participant_index[actor_a])
     pb = bt_scenario.dl.read(case.actor_participant_index[actor_b])
-    assert isinstance(pa, CaseParticipant) and isinstance(pb, CaseParticipant)
+    assert isinstance(pa, CaseParticipant)
+    assert isinstance(pb, CaseParticipant)
     assert participant_status_rm_state(pa.participant_status) == RM.VALID
     assert participant_status_rm_state(pb.participant_status) == RM.VALID
 
@@ -516,7 +519,12 @@ def _fail_link_saves(
     store_cls = type(bt_scenario.dl)
     real_save = store_cls.save
 
-    def save(self_dl: Any, obj: Any, *args: Any, **kwargs: Any) -> Any:
+    def save(
+        self_dl: SqliteDataLayer,
+        obj: PersistableModel,
+        *args: Any,
+        **kwargs: Any,
+    ) -> None:
         if isinstance(obj, VultronReportCaseLink):
             raise OperationalError(
                 "UPDATE", {}, Exception("database is locked")

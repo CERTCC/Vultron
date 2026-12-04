@@ -83,9 +83,11 @@ def _violations(path: Path, tree: ast.AST) -> list[str]:
             names = [alias.name for alias in node.names]
         elif isinstance(node, ast.ImportFrom) and node.module:
             names = [node.module]
-        for name in names:
-            if name.split(".")[0] in _BLOCKING_MODULES:
-                found.append(f"{rel}:{_corpus.node_line(node)} imports {name}")
+        found.extend(
+            f"{rel}:{_corpus.node_line(node)} imports {name}"
+            for name in names
+            if name.split(".")[0] in _BLOCKING_MODULES
+        )
         if isinstance(node, ast.Call):
             callee = _corpus.callee_name(node.func)
             if callee in _BLOCKING_CALLS:

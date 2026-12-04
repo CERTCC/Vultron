@@ -24,7 +24,7 @@ _EXPECTED_ACTOR = "github-actions[bot]"
 
 
 def _load() -> dict[str, Any]:
-    return yaml.safe_load(GUARD_WORKFLOW.read_text())  # type: ignore[no-any-return]
+    return yaml.safe_load(GUARD_WORKFLOW.read_text())
 
 
 def test_guard_workflow_exists() -> None:

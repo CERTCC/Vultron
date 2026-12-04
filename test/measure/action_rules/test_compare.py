@@ -15,6 +15,8 @@
 """The comparison of authored rules with move advice (ADR-0216, SHD-05-010)."""
 
 import copy
+from collections.abc import Callable
+from typing import Any
 
 import pytest
 
@@ -127,13 +129,15 @@ def _no_state() -> AuthoredRule:
     ],
     ids=["agreement", "disagreement", "not-allowed", "wrong-role", "unscored"],
 )
-def test_each_matching_rule_gets_one_result(make, kind):
+def test_each_matching_rule_gets_one_result(
+    make: Callable[..., Any], kind: ResultKind
+) -> None:
     rule = make()
     comparison = compare_point(_point(*_EXTENSION), [rule])
     assert _only(comparison, rule).kind is kind
 
 
-def test_a_misplaced_rule_says_why():
+def test_a_misplaced_rule_says_why() -> None:
     comparison = compare_point(
         _point(*_EXTENSION), [_not_allowed(), _wrong_role()]
     )
@@ -152,7 +156,9 @@ def test_a_misplaced_rule_says_why():
     ],
     ids=["coordinator", "vendor", "any-role"],
 )
-def test_only_the_vendor_moves_its_own_report(roles, misplaced):
+def test_only_the_vendor_moves_its_own_report(
+    roles: frozenset[CVDRole] | str, misplaced: bool
+) -> None:
     rule = _rule(
         action="rm.close",
         roles=roles,
@@ -164,7 +170,7 @@ def test_only_the_vendor_moves_its_own_report(roles, misplaced):
         assert "VENDOR" in (result.reason or "")
 
 
-def test_whoever_sends_the_report_causes_its_receipt():
+def test_whoever_sends_the_report_causes_its_receipt() -> None:
     rule = _rule(
         action="rm.receive",
         roles=frozenset({CVDRole.REPORTER}),
@@ -175,7 +181,7 @@ def test_whoever_sends_the_report_causes_its_receipt():
     assert result.kind is not _K.MISPLACED_RULE
 
 
-def test_a_rule_joined_to_a_move_with_no_band_is_unscored_with_why():
+def test_a_rule_joined_to_a_move_with_no_band_is_unscored_with_why() -> None:
     """No participant chooses a public exploit, so move advice gives it no
     band; the rule that names it is unscored with move advice's reason."""
     rule = _rule(action="cs.exploit_made_public", desiderata=("X≺A",))
@@ -189,7 +195,7 @@ def test_a_rule_joined_to_a_move_with_no_band_is_unscored_with_why():
     assert result.reason == verdict.unscored
 
 
-def test_an_unclaimed_move_is_listed_once_by_its_name():
+def test_an_unclaimed_move_is_listed_once_by_its_name() -> None:
     point = _point(*_EXTENSION)
     (harm_free,) = [
         v
@@ -209,7 +215,7 @@ def test_an_unclaimed_move_is_listed_once_by_its_name():
     assert unclaimed.count("cs.fix_is_deployed") == 1
 
 
-def test_a_pec_move_rule_is_unscored():
+def test_a_pec_move_rule_is_unscored() -> None:
     rule = _rule(
         action="pec.agree",
         pattern=RulePattern(proposal=frozenset({_INVITED})),
@@ -229,7 +235,7 @@ def test_a_pec_move_rule_is_unscored():
 
 
 @pytest.mark.spec("SHD-05-003")
-def test_a_rule_undecided_at_a_point_gives_no_result_and_is_listed():
+def test_a_rule_undecided_at_a_point_gives_no_result_and_is_listed() -> None:
     rule = _rule(pattern=RulePattern(proposal=frozenset({_INVITED})))
     comparison = compare_point(_point(*_EXTENSION), [rule])
     assert comparison.undecided == (rule,)
@@ -243,7 +249,9 @@ def test_a_rule_undecided_at_a_point_gives_no_result_and_is_listed():
 @pytest.mark.parametrize(
     "make", [_agrees, _disagrees], ids=["agree", "disagree"]
 )
-def test_a_banded_result_carries_its_deciding_part_and_named_changes(make):
+def test_a_banded_result_carries_its_deciding_part_and_named_changes(
+    make: Callable[..., Any],
+) -> None:
     rule = make()
     result = _only(compare_point(_point(*_EXTENSION), [rule]), rule)
     assert result.deciding_part is not None
@@ -252,7 +260,7 @@ def test_a_banded_result_carries_its_deciding_part_and_named_changes(make):
 
 
 @pytest.mark.spec("SHD-05-014")
-def test_the_extension_disagreement_of_6492_carries_its_issue():
+def test_the_extension_disagreement_of_6492_carries_its_issue() -> None:
     """An authored rule that serves ``D ≺ P`` by an embargo extension,
     against the unhelpful band move advice gives it (#6492)."""
     (extension,) = [
@@ -271,7 +279,7 @@ def test_the_extension_disagreement_of_6492_carries_its_issue():
     assert result.blind_spot == 6492
 
 
-def test_the_6492_example_deploys_the_fix_in_agreement():
+def test_the_6492_example_deploys_the_fix_in_agreement() -> None:
     comparison = compare_point(_point(*_EXTENSION), authored_rules())
     deploy = [
         r
@@ -283,7 +291,7 @@ def test_the_6492_example_deploys_the_fix_in_agreement():
     assert [r.kind for r in deploy] == [_K.AGREEMENT]
 
 
-def test_an_agreement_carries_no_blind_spot():
+def test_an_agreement_carries_no_blind_spot() -> None:
     rule = _agrees().model_copy(update={"blind_spot": 6492})
     result = _only(compare_point(_point(*_EXTENSION), [rule]), rule)
     assert result.kind is _K.AGREEMENT
@@ -294,7 +302,9 @@ def test_an_agreement_carries_no_blind_spot():
 
 
 @pytest.mark.spec("SHD-05-021")
-def test_a_harm_free_move_no_rule_names_is_unclaimed_and_an_unhelpful_one_is_not():
+def test_a_harm_free_move_no_rule_names_is_unclaimed_and_an_unhelpful_one_is_not() -> (
+    None
+):
     point = _point(*_EXTENSION)
     bands = {
         v.move.name: v.score.band
@@ -311,7 +321,7 @@ def test_a_harm_free_move_no_rule_names_is_unclaimed_and_an_unhelpful_one_is_not
     )
 
 
-def test_a_move_a_matching_rule_names_is_not_unclaimed():
+def test_a_move_a_matching_rule_names_is_not_unclaimed() -> None:
     comparison = compare_point(_point(*_EXTENSION), [_agrees()])
     assert "cs.fix_is_deployed" not in {
         r.move for r in comparison.results if r.kind is _K.UNCLAIMED_MOVE
@@ -322,7 +332,9 @@ def test_a_move_a_matching_rule_names_is_not_unclaimed():
 
 
 @pytest.mark.spec("SHD-05-024")
-def test_a_publication_after_p_is_unscored_and_before_p_joins_the_p_move():
+def test_a_publication_after_p_is_unscored_and_before_p_joins_the_p_move() -> (
+    None
+):
     rule = _rule(action=Actions.PUBLISH_VULNERABILITY, desiderata=("P≺X",))
     after = _only(
         compare_point(_point(RM.ACCEPTED, CS.VFdPxa, EM.NONE), [rule]), rule
@@ -339,7 +351,7 @@ def test_a_publication_after_p_is_unscored_and_before_p_joins_the_p_move():
 
 
 @pytest.mark.spec("SHD-05-028")
-def test_a_rule_naming_no_desideratum_is_unscored_with_its_reason():
+def test_a_rule_naming_no_desideratum_is_unscored_with_its_reason() -> None:
     rule = _disagrees().model_copy(
         update={"desiderata": (), "reason": "Coordination: a test reason"}
     )
@@ -351,7 +363,9 @@ def test_a_rule_naming_no_desideratum_is_unscored_with_its_reason():
 
 
 @pytest.mark.spec("SHD-05-028")
-def test_an_unmeasured_rule_whose_action_changes_no_state_keeps_its_reason():
+def test_an_unmeasured_rule_whose_action_changes_no_state_keeps_its_reason() -> (
+    None
+):
     """The authored rule to monitor for more attacks once attacks are seen
     names no desideratum (D11): its result says both why it has no band and
     the rule's own reason (D9)."""
@@ -369,14 +383,14 @@ def test_an_unmeasured_rule_whose_action_changes_no_state_keeps_its_reason():
     assert f"its reason: {monitor.reason}" in (result.reason or "")
 
 
-def test_a_measured_rule_whose_action_changes_no_state_says_only_why():
+def test_a_measured_rule_whose_action_changes_no_state_says_only_why() -> None:
     result = _only(
         compare_point(_point(*_EXTENSION), [_no_state()]), _no_state()
     )
     assert result.reason == NO_STATE_CHANGE
 
 
-def test_a_misplaced_rule_is_misplaced_even_with_no_desideratum():
+def test_a_misplaced_rule_is_misplaced_even_with_no_desideratum() -> None:
     rule = _not_allowed().model_copy(update={"desiderata": ()})
     result = _only(compare_point(_point(*_EXTENSION), [rule]), rule)
     assert result.kind is _K.MISPLACED_RULE
@@ -386,7 +400,9 @@ def test_a_misplaced_rule_is_misplaced_even_with_no_desideratum():
 
 
 @pytest.mark.spec("SHD-05-030")
-def test_a_publication_where_an_exploit_forces_awareness_is_not_joined():
+def test_a_publication_where_an_exploit_forces_awareness_is_not_joined() -> (
+    None
+):
     rule = _rule(action=Actions.PUBLISH_VULNERABILITY, desiderata=("P≺A",))
     point = _point(RM.ACCEPTED, CS.VFdpXa, EM.NONE)
     forced = [v for v in point.verdicts if v.forced]
@@ -398,7 +414,9 @@ def test_a_publication_where_an_exploit_forces_awareness_is_not_joined():
 
 
 @pytest.mark.spec("SHD-05-028", "SHD-05-030")
-def test_a_forced_step_rule_with_no_desideratum_says_not_measured_once():
+def test_a_forced_step_rule_with_no_desideratum_says_not_measured_once() -> (
+    None
+):
     rule = _rule(
         action=Actions.PUBLISH_VULNERABILITY, reason="Defense", desiderata=()
     )
@@ -428,7 +446,11 @@ _PUBLIC_FIRST = (RM.START, CS.vfdPxa, EM.NONE)
     ],
     ids=["named-move", "notify-vendor", "pay-attention"],
 )
-def test_a_rule_joined_to_a_step_the_model_forces_is_not_measured(fields):
+def test_a_rule_joined_to_a_step_the_model_forces_is_not_measured(
+    fields: dict[str, Actions | frozenset[CVDRole]]
+    | dict[str, Actions]
+    | dict[str, frozenset[CVDRole] | str],
+) -> None:
     """At ``vfdP..`` the vendor becomes aware next whatever anyone does, so
     a rule for that step is not measured, never a rule disagreement."""
     rule = _rule(desiderata=("V≺X",), **fields)
@@ -443,7 +465,7 @@ def test_a_rule_joined_to_a_step_the_model_forces_is_not_measured(fields):
 
 
 @pytest.mark.spec("SHD-05-030")
-def test_no_authored_rule_is_scored_on_a_forced_step():
+def test_no_authored_rule_is_scored_on_a_forced_step() -> None:
     """D19 across the table: no authored rule gets a band on a step its
     position forces, and the ones joined to such a step say why."""
     rules = authored_rules()
@@ -462,7 +484,7 @@ def test_no_authored_rule_is_scored_on_a_forced_step():
 
 
 @pytest.mark.spec("SHD-05-013")
-def test_the_comparison_changes_neither_table():
+def test_the_comparison_changes_neither_table() -> None:
     authored = authored_rules()
     generated = generated_rules()
     before = (copy.deepcopy(authored), copy.deepcopy(generated))
@@ -481,8 +503,8 @@ def two_vendors() -> tuple[VendorPoint, ...]:
 
 @pytest.mark.spec("SHD-05-002")
 def test_a_coordinator_rule_matches_once_naming_the_matching_vendor(
-    two_vendors,
-):
+    two_vendors: tuple[VendorPoint, ...],
+) -> None:
     rule = _rule(
         roles=frozenset({CVDRole.COORDINATOR}),
         pattern=RulePattern(cs="VF...."),
@@ -498,7 +520,9 @@ def test_a_coordinator_rule_matches_once_naming_the_matching_vendor(
 
 
 @pytest.mark.spec("SHD-05-011")
-def test_a_rule_joins_the_band_of_its_own_vendor(two_vendors):
+def test_a_rule_joins_the_band_of_its_own_vendor(
+    two_vendors: tuple[VendorPoint, ...],
+) -> None:
     rule = _rule(action="cs.public_becomes_aware", desiderata=("P≺X",))
     by_vendor = {
         r.vendor: r
@@ -513,7 +537,9 @@ def test_a_rule_joins_the_band_of_its_own_vendor(two_vendors):
 
 
 @pytest.mark.spec("SHD-05-011")
-def test_an_em_move_rule_joins_the_participant_in_its_role(two_vendors):
+def test_an_em_move_rule_joins_the_participant_in_its_role(
+    two_vendors: tuple[VendorPoint, ...],
+) -> None:
     owner_rule = _rule(
         action="em.propose",
         roles=frozenset({CVDRole.CASE_OWNER}),
@@ -529,7 +555,9 @@ def test_an_em_move_rule_joins_the_participant_in_its_role(two_vendors):
 
 
 @pytest.mark.spec("SHD-05-018")
-def test_every_position_of_one_vendor_compares_with_no_misplaced_rule():
+def test_every_position_of_one_vendor_compares_with_no_misplaced_rule() -> (
+    None
+):
     """Each authored rule that names a move matches only positions where
     move advice lists that move for the rule's roles."""
     comparisons = compare_points(vendor_points(), authored_rules())
@@ -594,7 +622,9 @@ _BANDED = {
         "misplaced-without-reason",
     ],
 )
-def test_a_result_whose_fields_do_not_fit_its_kind_is_refused(fields, message):
+def test_a_result_whose_fields_do_not_fit_its_kind_is_refused(
+    fields: dict, message: str
+) -> None:
     fields = dict(fields)
     if fields.pop("with_rule", False):
         fields["rule"] = _no_state()

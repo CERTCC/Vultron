@@ -75,7 +75,7 @@ def test_no_route_is_declared_for_a_ledger() -> None:
 @pytest.mark.spec("SYNC-02-006")
 @pytest.mark.spec("IE-02-003")
 def test_the_case_object_fetch_does_not_serve_the_ledger(
-    client_actors: TestClient, host
+    client_actors: TestClient, host: tuple[SqliteDataLayer, VulnerabilityCase]
 ) -> None:
     _, case = host
 

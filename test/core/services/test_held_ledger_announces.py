@@ -18,6 +18,8 @@ The use-case tests in ``test/core/use_cases/received/test_sync.py`` reach
 these through the announce tree; these pin each operation on its own.
 """
 
+from collections.abc import Iterator
+
 import pytest
 
 from test.support.act_clock import ACT_AT
@@ -31,6 +33,8 @@ from test.support.received import received_record
 from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.core.models.case_ledger import HashChainLedgerRecord
 from vultron.core.models.case_ledger_entry import CaseLedgerEntry
+from vultron.core.models.events.sync import AddLogEntryReceivedEvent
+from vultron.core.models.protocols import PersistableModel
 from vultron.core.models.received_activity_record import ReceivedStage
 from vultron.core.services.held_ledger_announces import (
     discard_held,
@@ -49,7 +53,7 @@ _RECEIVER = "https://example.org/actors/receiver"
 
 
 @pytest.fixture
-def dl():
+def dl() -> Iterator[SqliteDataLayer]:
     db = SqliteDataLayer("sqlite:///:memory:", actor_id=_RECEIVER)
     yield db
     db.close()
@@ -73,11 +77,11 @@ def _entry(
     ).to_ledger_entry()
 
 
-def _event(entry: CaseLedgerEntry):
+def _event(entry: CaseLedgerEntry) -> AddLogEntryReceivedEvent:
     return ledger_announce_event(entry, actor=_MANAGER, to=_RECEIVER)
 
 
-def _replay_is_owed(dl, activity_id: str) -> bool:
+def _replay_is_owed(dl: SqliteDataLayer, activity_id: str) -> bool:
     """Whether the one record for *activity_id* still owes a replay.
 
     Read off the record rather than through the service, so the assertion
@@ -89,12 +93,15 @@ def _replay_is_owed(dl, activity_id: str) -> bool:
 
 
 @pytest.mark.spec("SYNC-14-001")
-def test_holds_the_received_body_and_finds_it_by_predecessor(dl):
+def test_holds_the_received_body_and_finds_it_by_predecessor(
+    dl: SqliteDataLayer,
+) -> None:
     event = _event(_entry(2, "a" * 64))
     hold_received(dl, event)
 
     held = held_successor(dl, _CASE, "a" * 64)
-    assert held is not None and held.activity_id == event.activity_id
+    assert held is not None
+    assert held.activity_id == event.activity_id
     # A buffered Announce stays in holding, owing a replay: it has not been
     # applied, so it is not archived (ADR-0154).
     record = received_record(dl, event.activity_id)
@@ -106,7 +113,9 @@ def test_holds_the_received_body_and_finds_it_by_predecessor(dl):
     assert held_successor(dl, _CASE, "b" * 64) is None
 
 
-def test_held_announces_are_per_case_and_in_index_order(dl):
+def test_held_announces_are_per_case_and_in_index_order(
+    dl: SqliteDataLayer,
+) -> None:
     for index, prev in ((5, "5" * 64), (2, "2" * 64)):
         hold_received(dl, _event(_entry(index, prev)))
     hold_received(dl, _event(_entry(3, "3" * 64, case_id=_OTHER_CASE)))
@@ -116,7 +125,9 @@ def test_held_announces_are_per_case_and_in_index_order(dl):
 
 
 @pytest.mark.spec("SYNC-14-009")
-def test_release_drops_the_index_row_and_keeps_the_body(dl):
+def test_release_drops_the_index_row_and_keeps_the_body(
+    dl: SqliteDataLayer,
+) -> None:
     event = _event(_entry(2, "a" * 64))
     hold_received(dl, event)
     held = held_successor(dl, _CASE, "a" * 64)
@@ -130,7 +141,9 @@ def test_release_drops_the_index_row_and_keeps_the_body(dl):
 
 @pytest.mark.spec("SYNC-14-006")
 @pytest.mark.spec("SYNC-14-013")
-def test_discard_drops_the_index_row_and_the_held_announce(dl):
+def test_discard_drops_the_index_row_and_the_held_announce(
+    dl: SqliteDataLayer,
+) -> None:
     """Discarding drops the never-applied Announce, body and all
     (SYNC-14-013); it leaves no archive, because it was not applied."""
     event = _event(_entry(2, "a" * 64))
@@ -145,7 +158,9 @@ def test_discard_drops_the_index_row_and_the_held_announce(dl):
 
 
 @pytest.mark.spec("SYNC-14-001")
-def test_a_failed_fork_replacement_keeps_the_old_hold(dl, monkeypatch):
+def test_a_failed_fork_replacement_keeps_the_old_hold(
+    dl: SqliteDataLayer, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """The fork's removal of the old hold and the new hold commit together:
     a failure claiming the new body's replay leaves the old Announce held."""
     old = _event(_entry(4, "4" * 64, marker="old"))
@@ -154,7 +169,7 @@ def test_a_failed_fork_replacement_keeps_the_old_hold(dl, monkeypatch):
     archive_event(dl, fork)
     real_save = dl.save
 
-    def failing_save(obj):
+    def failing_save(obj: PersistableModel) -> None:
         if getattr(obj, "type_", None) == "ReceivedActivityRecord":
             raise RuntimeError("store unavailable")
         real_save(obj)
@@ -167,20 +182,23 @@ def test_a_failed_fork_replacement_keeps_the_old_hold(dl, monkeypatch):
         hold_ledger_announce(dl, entry, fork.activity_id)
 
     held = held_successor(dl, _CASE, "4" * 64)
-    assert held is not None and held.activity_id == old.activity_id
+    assert held is not None
+    assert held.activity_id == old.activity_id
     assert _replay_is_owed(dl, old.activity_id)
     assert _replay_is_owed(dl, fork.activity_id) is False
 
 
 @pytest.mark.spec("SYNC-14-006")
-def test_a_failed_eviction_keeps_the_farthest_hold(dl, monkeypatch):
+def test_a_failed_eviction_keeps_the_farthest_hold(
+    dl: SqliteDataLayer, monkeypatch: pytest.MonkeyPatch
+) -> None:
     far = _event(_entry(9, "9" * 64))
     hold_received(dl, far)
     near = _event(_entry(3, "3" * 64))
     archive_event(dl, near)
     real_save = dl.save
 
-    def failing_save(obj):
+    def failing_save(obj: PersistableModel) -> None:
         if getattr(obj, "type_", None) == "HeldLedgerAnnounce":
             raise RuntimeError("store unavailable")
         real_save(obj)
@@ -199,7 +217,9 @@ def test_a_failed_eviction_keeps_the_farthest_hold(dl, monkeypatch):
 
 
 @pytest.mark.spec("SYNC-14-001")
-def test_a_redelivery_reholds_a_held_entry_that_owes_no_replay(dl):
+def test_a_redelivery_reholds_a_held_entry_that_owes_no_replay(
+    dl: SqliteDataLayer,
+) -> None:
     """A held row whose body was dropped can never replay; another Announce
     of the same entry takes its place, replay claim and all."""
     entry = _entry(4, "4" * 64)
@@ -211,5 +231,6 @@ def test_a_redelivery_reholds_a_held_entry_that_owes_no_replay(dl):
     hold_received(dl, second)
 
     held = held_successor(dl, _CASE, "4" * 64)
-    assert held is not None and held.activity_id == second.activity_id
+    assert held is not None
+    assert held.activity_id == second.activity_id
     assert holds_held_body(dl, held)

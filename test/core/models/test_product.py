@@ -38,7 +38,7 @@ _VENDOR = "https://vendor.example/actor"
 
 
 @pytest.mark.spec("CM-36-001")
-def test_a_vendor_record_holds_its_products_through_its_wire_form():
+def test_a_vendor_record_holds_its_products_through_its_wire_form() -> None:
     record = vendor_record(_VENDOR, [product()])
 
     restored = CaseParticipant.model_validate(
@@ -50,12 +50,12 @@ def test_a_vendor_record_holds_its_products_through_its_wire_form():
 
 
 @pytest.mark.spec("CM-36-001")
-def test_a_record_holds_no_products_by_default():
+def test_a_record_holds_no_products_by_default() -> None:
     assert vendor_record(_VENDOR).products == []
 
 
 @pytest.mark.spec("CM-36-002")
-def test_a_record_without_the_vendor_role_refuses_a_product():
+def test_a_record_without_the_vendor_role_refuses_a_product() -> None:
     with pytest.raises(ValidationError, match="CM-36-002"):
         make(
             CoordinatorParticipant,
@@ -65,13 +65,15 @@ def test_a_record_without_the_vendor_role_refuses_a_product():
         )
 
 
-def test_a_record_refuses_one_product_id_twice():
+def test_a_record_refuses_one_product_id_twice() -> None:
     with pytest.raises(ValidationError, match="twice"):
         vendor_record(_VENDOR, [product(), product(name="Widget")])
 
 
 @pytest.mark.spec("CM-36-003")
-def test_a_product_is_a_csaf_full_product_name_in_the_generated_models():
+def test_a_product_is_a_csaf_full_product_name_in_the_generated_models() -> (
+    None
+):
     held = product()
     content = held.model_dump(mode="json", exclude_none=True)
 
@@ -91,7 +93,7 @@ def test_a_product_is_a_csaf_full_product_name_in_the_generated_models():
 
 
 @pytest.mark.spec("CM-36-003")
-def test_a_product_has_no_field_of_its_own_beside_csafs():
+def test_a_product_has_no_field_of_its_own_beside_csafs() -> None:
     own = set(Product.model_fields) - set(
         Product.__mro__[1].model_fields  # CoreObject's AS2 fields
     )
@@ -117,18 +119,20 @@ def test_a_product_has_no_field_of_its_own_beside_csafs():
     ],
     ids=["vendor-branch", "branch-tree"],
 )
-def test_a_branch_path_refuses_a_vendor_branch_and_a_tree(branch):
+def test_a_branch_path_refuses_a_vendor_branch_and_a_tree(
+    branch: dict[str, list[dict] | str] | dict[str, str],
+) -> None:
     with pytest.raises(ValidationError, match="branch path"):
         product(branches=[branch])
 
 
-def test_a_product_needs_its_name():
+def test_a_product_needs_its_name() -> None:
     with pytest.raises(ValidationError):
         make(Product, id_=PRODUCT_ID)
 
 
 @pytest.mark.spec("CM-36-004")
-def test_a_combined_product_names_its_parts_in_order():
+def test_a_combined_product_names_its_parts_in_order() -> None:
     combined = combined_product()
 
     assert combined.is_combined
@@ -136,7 +140,7 @@ def test_a_combined_product_names_its_parts_in_order():
 
 
 @pytest.mark.spec("CM-36-004")
-def test_a_combined_product_needs_a_step_after_its_beginning():
+def test_a_combined_product_needs_a_step_after_its_beginning() -> None:
     with pytest.raises(ValidationError, match="subpath"):
         make(
             Product,
@@ -147,7 +151,7 @@ def test_a_combined_product_needs_a_step_after_its_beginning():
 
 @pytest.mark.spec("CM-36-004")
 @pytest.mark.parametrize("names_itself", ["beginning", "step"])
-def test_a_combined_product_never_names_itself(names_itself):
+def test_a_combined_product_never_names_itself(names_itself: str) -> None:
     own_id = "https://vendor.example/products/widget-on-os"
     with pytest.raises(ValidationError, match="never itself"):
         combined_product(
@@ -159,7 +163,7 @@ def test_a_combined_product_never_names_itself(names_itself):
         )
 
 
-def test_a_combined_product_has_no_branch_path():
+def test_a_combined_product_has_no_branch_path() -> None:
     with pytest.raises(ValidationError, match="branch path"):
         combined_product().model_validate(
             {
@@ -170,7 +174,7 @@ def test_a_combined_product_has_no_branch_path():
 
 
 @pytest.mark.spec("MV-12-001", "MV-12-006")
-def test_a_preview_reads_a_marker_inside_a_products_csaf_content():
+def test_a_preview_reads_a_marker_inside_a_products_csaf_content() -> None:
     """A marker in a branch or a helper list is read as withheld, and the
     CSAF fields keep CSAF's spelling in the preview (ADR-0225)."""
     record = vendor_record(

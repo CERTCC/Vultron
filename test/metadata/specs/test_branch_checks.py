@@ -25,6 +25,7 @@ from pathlib import Path
 
 import pytest
 import yaml
+from _pytest.monkeypatch import MonkeyPatch
 
 from test.metadata._git_repo import commit_base, git
 from test.metadata.specs.conftest import spec_file_data
@@ -73,10 +74,12 @@ def _errors(root: Path) -> list[str]:
 
 @pytest.mark.spec("MS-10-027")
 class TestChangedMarkers:
-    def test_an_untouched_requirement_is_not_reported(self, repo):
+    def test_an_untouched_requirement_is_not_reported(
+        self, repo: Path
+    ) -> None:
         assert _errors(repo) == []
 
-    def test_a_changed_requirement_is_reported(self, repo):
+    def test_a_changed_requirement_is_reported(self, repo: Path) -> None:
         _write_specs(
             repo,
             [
@@ -88,7 +91,7 @@ class TestChangedMarkers:
         assert error.startswith("TST-01-001: no test file")
         assert changed_since(repo, "base") == {"TST-01-001"}
 
-    def test_a_new_requirement_is_reported(self, repo):
+    def test_a_new_requirement_is_reported(self, repo: Path) -> None:
         _write_specs(
             repo,
             [
@@ -100,7 +103,7 @@ class TestChangedMarkers:
         (error,) = _errors(repo)
         assert error.startswith("TST-01-003:")
 
-    def test_marking_the_named_test_clears_it(self, repo):
+    def test_marking_the_named_test_clears_it(self, repo: Path) -> None:
         (repo / "test" / "test_unmarked.py").write_text(
             "import pytest\n\n\n"
             '@pytest.mark.spec("TST-01-001")\n'
@@ -116,7 +119,9 @@ class TestChangedMarkers:
         )
         assert _errors(repo) == []
 
-    def test_a_changed_requirement_of_another_kind_is_not_reported(self, repo):
+    def test_a_changed_requirement_of_another_kind_is_not_reported(
+        self, repo: Path
+    ) -> None:
         _write_specs(
             repo,
             [
@@ -129,7 +134,7 @@ class TestChangedMarkers:
 
 @pytest.mark.spec("PD-10-005")
 class TestAddedYamlLines:
-    def test_an_added_long_line_is_reported(self, repo):
+    def test_an_added_long_line_is_reported(self, repo: Path) -> None:
         _write_specs(
             repo,
             [
@@ -141,7 +146,9 @@ class TestAddedYamlLines:
         assert error.startswith("PD-10-002: line over 88 characters added")
         assert "specs/specs.yaml: verification:" in error
 
-    def test_a_long_line_already_on_the_base_is_not_reported(self, tmp_path):
+    def test_a_long_line_already_on_the_base_is_not_reported(
+        self, tmp_path: Path
+    ) -> None:
         (tmp_path / "specs").mkdir()
         long_line = "description: " + _LONG
         (tmp_path / "specs" / "a.yaml").write_text(f"{long_line}\n")
@@ -152,7 +159,7 @@ class TestAddedYamlLines:
 
 @pytest.mark.spec("PAD-20-003")
 class TestCli:
-    def _run(self, monkeypatch, root: Path, *args: str) -> int:
+    def _run(self, monkeypatch: MonkeyPatch, root: Path, *args: str) -> int:
         monkeypatch.chdir(root)
         monkeypatch.setattr(
             sys, "argv", ["spec-lint", "specs", "--changed-since", *args]
@@ -162,11 +169,21 @@ class TestCli:
         assert isinstance(exc.value.code, int)
         return exc.value.code
 
-    def test_an_unresolvable_base_exits_2(self, repo, monkeypatch, capsys):
+    def test_an_unresolvable_base_exits_2(
+        self,
+        repo: Path,
+        monkeypatch: pytest.MonkeyPatch,
+        capsys: pytest.CaptureFixture[str],
+    ) -> None:
         assert self._run(monkeypatch, repo, "no-such-ref") == 2
         assert "--changed-since" in capsys.readouterr().err
 
-    def test_the_branch_errors_fail_the_lint(self, repo, monkeypatch, capsys):
+    def test_the_branch_errors_fail_the_lint(
+        self,
+        repo: Path,
+        monkeypatch: pytest.MonkeyPatch,
+        capsys: pytest.CaptureFixture[str],
+    ) -> None:
         _write_specs(
             repo,
             [
@@ -177,6 +194,6 @@ class TestCli:
         assert self._run(monkeypatch, repo, "base") == 1
         assert "TST-01-001: no test file" in capsys.readouterr().err
 
-    def test_check_branch_raises_without_a_base(self, repo):
+    def test_check_branch_raises_without_a_base(self, repo: Path) -> None:
         with pytest.raises(BaseUnavailableError):
             check_branch(load_registry(repo / "specs"), repo, "no-such-ref")

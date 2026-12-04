@@ -221,8 +221,10 @@ def reset_datalayer(actor_id: str | None = None) -> None:
             # Every ``db_url`` this actor was cached under, not just the
             # configured one: a reset that left one behind would hand the
             # stale store back.
-            for key in [k for k in _actor_instances if k[0] == actor_id]:
-                instances_to_close.append(_actor_instances.pop(key))
+            instances_to_close.extend(
+                _actor_instances.pop(key)
+                for key in [k for k in _actor_instances if k[0] == actor_id]
+            )
 
     for inst in instances_to_close:
         inst.close()

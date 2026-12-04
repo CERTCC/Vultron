@@ -134,7 +134,7 @@ class _ThreatTerminationSkipConditionNode(DataLayerConditionWithPorts):
         case_id: str | None,
         name: str | None = None,
         use_datalayer_fallback: bool = False,
-    ):
+    ) -> None:
         super().__init__(name=name or self.__class__.__name__)
         self.status_obj = status_obj
         self.case_id = case_id
@@ -226,7 +226,7 @@ class ThreatTerminationBranchNode(py_trees.composites.Selector):
         case_id: str | None,
         name: str | None = None,
         use_datalayer_fallback: bool = False,
-    ):
+    ) -> None:
         super().__init__(name=name or self.__class__.__name__, memory=False)
         result_out: dict[str, object] = {}
         # The signals of the triggering status when it names them; else the

@@ -84,37 +84,39 @@ class TestIsMonotonicVfForward:
     ALL = list(CS_vf)
 
     @pytest.mark.parametrize(
-        "source,dest",
+        ("source", "dest"),
         list(itertools.product(list(CS_vf), repeat=2)),
         ids=lambda m: m.name,
     )
-    def test_every_ordered_pair(self, source, dest):
+    def test_every_ordered_pair(self, source: CS_vf, dest: CS_vf) -> None:
         assert is_monotonic_vf_forward(
             source, dest
         ) is _expected_monotonic_forward(source, dest)
 
     @pytest.mark.parametrize("state", ALL, ids=lambda m: m.name)
-    def test_equality_is_not_forward(self, state):
+    def test_equality_is_not_forward(self, state: CS_vf) -> None:
         """A status confirmation advances nothing; callers test equality."""
         assert is_monotonic_vf_forward(state, state) is False
 
     @pytest.mark.parametrize(
-        "source,dest",
+        ("source", "dest"),
         [
             (CS_vf.vf, CS_vf.Vf),
             (CS_vf.Vf, CS_vf.VF),
         ],
         ids=["vf->Vf", "Vf->VF"],
     )
-    def test_adjacent_steps_are_forward(self, source, dest):
+    def test_adjacent_steps_are_forward(
+        self, source: CS_vf, dest: CS_vf
+    ) -> None:
         assert is_monotonic_vf_forward(source, dest) is True
 
-    def test_multi_step_jump_is_forward(self):
+    def test_multi_step_jump_is_forward(self) -> None:
         """The whole point: adjacency is too strict for a peer's snapshot."""
         assert is_monotonic_vf_forward(CS_vf.vf, CS_vf.VF) is True
 
     @pytest.mark.parametrize(
-        "source,dest",
+        ("source", "dest"),
         [
             (CS_vf.VF, CS_vf.Vf),
             (CS_vf.Vf, CS_vf.vf),
@@ -122,10 +124,10 @@ class TestIsMonotonicVfForward:
         ],
         ids=["VF->Vf", "Vf->vf", "VF->vf"],
     )
-    def test_regressions_are_refused(self, source, dest):
+    def test_regressions_are_refused(self, source: CS_vf, dest: CS_vf) -> None:
         assert is_monotonic_vf_forward(source, dest) is False
 
-    def test_forward_pair_count(self):
+    def test_forward_pair_count(self) -> None:
         """3 states on a single chain → 3 strictly-forward ordered pairs."""
         forward = [
             (s, d)
@@ -134,7 +136,7 @@ class TestIsMonotonicVfForward:
         ]
         assert len(forward) == 3
 
-    def test_relation_is_antisymmetric(self):
+    def test_relation_is_antisymmetric(self) -> None:
         for s, d in itertools.product(self.ALL, repeat=2):
             if is_monotonic_vf_forward(s, d):
                 assert not is_monotonic_vf_forward(d, s)
@@ -149,27 +151,27 @@ class TestIsMonotonicDForward:
     ALL = list(CS_d)
 
     @pytest.mark.parametrize(
-        "source,dest",
+        ("source", "dest"),
         list(itertools.product(list(CS_d), repeat=2)),
         ids=lambda m: m.name,
     )
-    def test_every_ordered_pair(self, source, dest):
+    def test_every_ordered_pair(self, source: CS_d, dest: CS_d) -> None:
         assert is_monotonic_d_forward(
             source, dest
         ) is _expected_monotonic_forward(source, dest)
 
     @pytest.mark.parametrize("state", ALL, ids=lambda m: m.name)
-    def test_equality_is_not_forward(self, state):
+    def test_equality_is_not_forward(self, state: CS_d) -> None:
         """A status confirmation advances nothing; callers test equality."""
         assert is_monotonic_d_forward(state, state) is False
 
-    def test_adjacent_step_is_forward(self):
+    def test_adjacent_step_is_forward(self) -> None:
         assert is_monotonic_d_forward(CS_d.d, CS_d.D) is True
 
-    def test_regression_is_refused(self):
+    def test_regression_is_refused(self) -> None:
         assert is_monotonic_d_forward(CS_d.D, CS_d.d) is False
 
-    def test_forward_pair_count(self):
+    def test_forward_pair_count(self) -> None:
         """2 states → exactly 1 strictly-forward ordered pair."""
         forward = [
             (s, d)
@@ -178,7 +180,7 @@ class TestIsMonotonicDForward:
         ]
         assert len(forward) == 1
 
-    def test_relation_is_antisymmetric(self):
+    def test_relation_is_antisymmetric(self) -> None:
         for s, d in itertools.product(self.ALL, repeat=2):
             if is_monotonic_d_forward(s, d):
                 assert not is_monotonic_d_forward(d, s)
@@ -193,21 +195,21 @@ class TestIsMonotonicPxaForward:
     ALL = list(CS_pxa)
 
     @pytest.mark.parametrize(
-        "source,dest",
+        ("source", "dest"),
         list(itertools.product(list(CS_pxa), repeat=2)),
         ids=lambda m: m.name,
     )
-    def test_every_ordered_pair(self, source, dest):
+    def test_every_ordered_pair(self, source: CS_pxa, dest: CS_pxa) -> None:
         assert is_monotonic_pxa_forward(
             source, dest
         ) is _expected_monotonic_forward(source, dest)
 
     @pytest.mark.parametrize("state", ALL, ids=lambda m: m.name)
-    def test_equality_is_not_forward(self, state):
+    def test_equality_is_not_forward(self, state: CS_pxa) -> None:
         assert is_monotonic_pxa_forward(state, state) is False
 
     @pytest.mark.parametrize(
-        "source,dest",
+        ("source", "dest"),
         [
             (CS_pxa.pxa, CS_pxa.Pxa),
             (CS_pxa.pxa, CS_pxa.pXa),
@@ -226,13 +228,13 @@ class TestIsMonotonicPxaForward:
         ],
     )
     def test_independent_latches_may_set_in_any_combination(
-        self, source, dest
-    ):
+        self, source: CS_pxa, dest: CS_pxa
+    ) -> None:
         """P/X/A are mutually independent, so any newly-set subset is forward."""
         assert is_monotonic_pxa_forward(source, dest) is True
 
     @pytest.mark.parametrize(
-        "source,dest",
+        ("source", "dest"),
         [
             (CS_pxa.Pxa, CS_pxa.pxa),
             (CS_pxa.PxA, CS_pxa.PXa),
@@ -242,12 +244,12 @@ class TestIsMonotonicPxaForward:
         ids=["Pxa->pxa", "PxA->PXa", "PXA->pxa", "PXa->pXA"],
     )
     def test_any_component_regression_refuses_the_whole_move(
-        self, source, dest
-    ):
+        self, source: CS_pxa, dest: CS_pxa
+    ) -> None:
         """``PXa → pXA`` sets A but un-sets P — one latch reopening is enough."""
         assert is_monotonic_pxa_forward(source, dest) is False
 
-    def test_forward_pair_count(self):
+    def test_forward_pair_count(self) -> None:
         """3 independent latches → 3**3 subset pairs, minus the 2**3 equal."""
         forward = [
             (s, d)
@@ -256,12 +258,12 @@ class TestIsMonotonicPxaForward:
         ]
         assert len(forward) == 3**3 - 2**3
 
-    def test_relation_is_antisymmetric(self):
+    def test_relation_is_antisymmetric(self) -> None:
         for s, d in itertools.product(self.ALL, repeat=2):
             if is_monotonic_pxa_forward(s, d):
                 assert not is_monotonic_pxa_forward(d, s)
 
-    def test_relation_is_transitive(self):
+    def test_relation_is_transitive(self) -> None:
         for a, b, c in itertools.product(self.ALL, repeat=3):
             if is_monotonic_pxa_forward(a, b) and is_monotonic_pxa_forward(
                 b, c

@@ -9,6 +9,7 @@ thread check), DF-09-009 (an empty target set fails).
 from __future__ import annotations
 
 import re
+from pathlib import Path
 
 import pytest
 import yaml
@@ -85,7 +86,7 @@ def _paths(members: tuple[ThreadMember, ...]) -> list[str]:
 
 @pytest.mark.spec("DF-11-013")
 class TestThreadSchema:
-    def test_a_staged_thread_validates(self):
+    def test_a_staged_thread_validates(self) -> None:
         declared = validate(
             ThreadDeclaration,
             {
@@ -102,9 +103,11 @@ class TestThreadSchema:
             },
         )
         first, second = declared.thread
-        assert first.kind is StageKind.CHAIN and first.stopping_point
+        assert first.kind is StageKind.CHAIN
+        assert first.stopping_point
         assert first.members[1].path == "b/c.md"
-        assert second.kind is StageKind.SET and second.framing == "Prose."
+        assert second.kind is StageKind.SET
+        assert second.framing == "Prose."
 
     @pytest.mark.parametrize(
         ("stage", "fault"),
@@ -154,7 +157,9 @@ class TestThreadSchema:
             "non-bool-stop",
         ],
     )
-    def test_a_malformed_stage_is_a_finding(self, stage, fault):
+    def test_a_malformed_stage_is_a_finding(
+        self, stage: object, fault: str
+    ) -> None:
         with pytest.raises(MetadataLoadError, match=fault):
             validate(ThreadDeclaration, {"thread": [stage]})
 
@@ -169,12 +174,12 @@ class TestThreadSchema:
             "a.md#",
         ],
     )
-    def test_a_non_page_member_is_a_finding(self, target):
+    def test_a_non_page_member_is_a_finding(self, target: str) -> None:
         stage = {"title": "T", "kind": "set", "members": [member(target)]}
         with pytest.raises(MetadataLoadError, match="page"):
             validate(ThreadDeclaration, {"thread": [stage]})
 
-    def test_an_empty_thread_is_a_finding(self):
+    def test_an_empty_thread_is_a_finding(self) -> None:
         with pytest.raises(MetadataLoadError, match="thread"):
             validate(ThreadDeclaration, {"thread": []})
 
@@ -187,7 +192,7 @@ class TestThreadSchema:
             ("topics/x.md", False),
         ],
     )
-    def test_start_pages(self, path, expected):
+    def test_start_pages(self, path: str, expected: bool) -> None:
         assert is_start_page(path) is expected
 
 
@@ -198,14 +203,14 @@ class TestThreadSchema:
 
 @pytest.mark.spec("DF-11-015")
 class TestPosition:
-    def test_inside_a_chain_the_neighbours_are_its_members(self):
+    def test_inside_a_chain_the_neighbours_are_its_members(self) -> None:
         thread = _thread(_chain("a.md", "b.md", "c.md"))
         where = position(thread, "b.md")
         assert where is not None
         assert _paths(where.before) == ["a.md"]
         assert _paths(where.after) == ["c.md"]
 
-    def test_a_set_member_sees_the_neighbouring_stages(self):
+    def test_a_set_member_sees_the_neighbouring_stages(self) -> None:
         thread = _thread(
             _chain("a.md", "b.md"),
             _set("x.md", "y.md"),
@@ -216,32 +221,35 @@ class TestPosition:
         assert _paths(where.before) == ["b.md"]
         assert _paths(where.after) == ["c.md"]
 
-    def test_a_chain_end_sees_every_page_of_a_neighbouring_set(self):
+    def test_a_chain_end_sees_every_page_of_a_neighbouring_set(self) -> None:
         thread = _thread(
             _set("x.md", "y.md"), _chain("a.md", "b.md"), _set("p.md", "q.md")
         )
         first = position(thread, "a.md")
         last = position(thread, "b.md")
-        assert first is not None and last is not None
+        assert first is not None
+        assert last is not None
         assert _paths(first.before) == ["x.md", "y.md"]
         assert _paths(first.after) == ["b.md"]
         assert _paths(last.before) == ["a.md"]
         assert _paths(last.after) == ["p.md", "q.md"]
 
-    def test_the_ends_of_the_thread_have_one_side_empty(self):
+    def test_the_ends_of_the_thread_have_one_side_empty(self) -> None:
         thread = _thread(_chain("a.md", "b.md"))
         first = position(thread, "a.md")
         last = position(thread, "b.md")
-        assert first is not None and last is not None
-        assert first.before == () and last.after == ()
+        assert first is not None
+        assert last is not None
+        assert first.before == ()
+        assert last.after == ()
 
-    def test_a_fragment_does_not_hide_the_page(self):
+    def test_a_fragment_does_not_hide_the_page(self) -> None:
         thread = _thread(_chain("a.md", "g.md#part", "c.md"))
         where = position(thread, "g.md")
         assert where is not None
         assert _paths(where.after) == ["c.md"]
 
-    def test_a_page_off_the_thread_has_no_position(self):
+    def test_a_page_off_the_thread_has_no_position(self) -> None:
         assert position(_thread(_chain("a.md")), "z.md") is None
 
 
@@ -279,7 +287,9 @@ class TestListing:
             ),
         )
 
-    def test_renders_stages_as_sections_chains_numbered_sets_bulleted(self):
+    def test_renders_stages_as_sections_chains_numbered_sets_bulleted(
+        self,
+    ) -> None:
         titles = {
             "topics/a.md": "A",
             "ref/g.md": "Glossary",
@@ -295,18 +305,19 @@ class TestListing:
             "- [H](../howto/h.md) — any."
         )
 
-    def test_framing_outside_the_markers_survives(self):
+    def test_framing_outside_the_markers_survives(self) -> None:
         titles = {"topics/a.md": "A", "ref/g.md": "G", "howto/h.md": "H"}
         current = (
             f"# T\n\nHand-written.\n\n{LISTING_BEGIN}\nstale\n{LISTING_END}\n"
         )
         spliced = splice_thread_listing(current, self._thread(), titles)
         assert spliced.startswith("# T\n\nHand-written.\n\n")
-        assert "stale" not in spliced and "[A](../topics/a.md)" in spliced
+        assert "stale" not in spliced
+        assert "[A](../topics/a.md)" in spliced
         again = splice_thread_listing(spliced, self._thread(), titles)
         assert again == spliced
 
-    def test_missing_markers_fail_rather_than_append(self):
+    def test_missing_markers_fail_rather_than_append(self) -> None:
         with pytest.raises(ValueError, match="markers"):
             splice_thread_listing(
                 "# T\n",
@@ -314,7 +325,9 @@ class TestListing:
                 {"topics/a.md": "A", "ref/g.md": "G", "howto/h.md": "H"},
             )
 
-    def test_the_label_defaults_to_the_page_title(self, tmp_path):
+    def test_the_label_defaults_to_the_page_title(
+        self, tmp_path: Path
+    ) -> None:
         root = tree(
             tmp_path,
             {
@@ -326,7 +339,9 @@ class TestListing:
         )
         assert page_titles(root, load_threads(root)) == {"a.md": "Front Title"}
 
-    def test_a_hand_edit_is_stale_and_write_repairs_it(self, tmp_path):
+    def test_a_hand_edit_is_stale_and_write_repairs_it(
+        self, tmp_path: Path
+    ) -> None:
         root = tree(
             tmp_path,
             {
@@ -360,7 +375,7 @@ class TestListing:
 
 @pytest.mark.spec("DF-11-016")
 class TestThreadCheck:
-    def test_a_valid_tree_passes(self, tmp_path):
+    def test_a_valid_tree_passes(self, tmp_path: Path) -> None:
         root = tree(
             tmp_path,
             {
@@ -370,9 +385,10 @@ class TestThreadCheck:
             },
         )
         (thread,) = check_threads(root)
-        assert thread.path == "start/s.md" and thread.title == "S"
+        assert thread.path == "start/s.md"
+        assert thread.title == "S"
 
-    def test_a_missing_page_fails(self, tmp_path):
+    def test_a_missing_page_fails(self, tmp_path: Path) -> None:
         root = tree(
             tmp_path,
             {"start/s.md": start_page("S", [stage("S", "set", "gone.md")])},
@@ -382,7 +398,7 @@ class TestThreadCheck:
         ):
             check_threads(root)
 
-    def test_a_working_record_page_fails(self, tmp_path):
+    def test_a_working_record_page_fails(self, tmp_path: Path) -> None:
         root = tree(
             tmp_path,
             {
@@ -395,7 +411,7 @@ class TestThreadCheck:
         with pytest.raises(MetadataLoadErrors, match="working record"):
             check_threads(root)
 
-    def test_an_include_fragment_fails(self, tmp_path):
+    def test_an_include_fragment_fails(self, tmp_path: Path) -> None:
         root = tree(
             tmp_path,
             {
@@ -407,7 +423,9 @@ class TestThreadCheck:
         with pytest.raises(MetadataLoadErrors, match="not a page"):
             check_threads(root)
 
-    def test_a_page_listed_twice_in_one_thread_fails(self, tmp_path):
+    def test_a_page_listed_twice_in_one_thread_fails(
+        self, tmp_path: Path
+    ) -> None:
         root = tree(
             tmp_path,
             {
@@ -425,7 +443,7 @@ class TestThreadCheck:
         with pytest.raises(MetadataLoadErrors, match=r"a\.md more than once"):
             check_threads(root)
 
-    def test_a_page_on_two_threads_passes(self, tmp_path):
+    def test_a_page_on_two_threads_passes(self, tmp_path: Path) -> None:
         root = tree(
             tmp_path,
             {
@@ -436,19 +454,19 @@ class TestThreadCheck:
         )
         assert len(check_threads(root)) == 2
 
-    def test_no_threads_fails(self, tmp_path):
+    def test_no_threads_fails(self, tmp_path: Path) -> None:
         root = tree(
             tmp_path, {"start/index.md": page("Start"), "a.md": page("A")}
         )
         with pytest.raises(MetadataLoadError, match="DF-09-009"):
             check_threads(root)
 
-    def test_a_start_page_without_a_thread_fails(self, tmp_path):
+    def test_a_start_page_without_a_thread_fails(self, tmp_path: Path) -> None:
         root = tree(tmp_path, {"start/s.md": page("S")})
         with pytest.raises(MetadataLoadErrors, match="declares no `thread:`"):
             load_threads(root)
 
-    def test_every_fault_is_reported(self, tmp_path):
+    def test_every_fault_is_reported(self, tmp_path: Path) -> None:
         root = tree(
             tmp_path,
             {
@@ -466,7 +484,12 @@ class TestThreadCheck:
             check_threads(root)
         assert len(second.value.failures) == 2
 
-    def test_cli_exits_nonzero_on_a_fault(self, tmp_path, monkeypatch, capsys):
+    def test_cli_exits_nonzero_on_a_fault(
+        self,
+        tmp_path: Path,
+        monkeypatch: pytest.MonkeyPatch,
+        capsys: pytest.CaptureFixture[str],
+    ) -> None:
         root = tree(tmp_path, {"start/s.md": page("S")})
         monkeypatch.setattr(threads_check, "_find_repo_root", lambda: root)
         with pytest.raises(SystemExit) as exc:
@@ -474,7 +497,7 @@ class TestThreadCheck:
         assert exc.value.code == 1
         assert "thread" in capsys.readouterr().err
 
-    def test_the_committed_threads_pass(self):
+    def test_the_committed_threads_pass(self) -> None:
         """The CI check for the ``docs-threads`` hook on a ``vultron/`` change.
 
         On a ``docs/`` change, ``docs-build-check.yml`` runs the hook (DOCBW-03-013).
@@ -501,7 +524,7 @@ class TestThreadCheck:
         "vultron/metadata/file_loading.py",
     ],
 )
-def test_pre_commit_hook_runs_on_every_input(changed):
+def test_pre_commit_hook_runs_on_every_input(changed: str) -> None:
     config = yaml.safe_load(
         (repo_root() / ".pre-commit-config.yaml").read_text(encoding="utf-8")
     )
@@ -521,14 +544,16 @@ def test_pre_commit_hook_runs_on_every_input(changed):
 class TestRenderingEdges:
     @pytest.mark.parametrize("brk", ["\n", "\r"])
     @pytest.mark.parametrize("field", ["title", "label"])
-    def test_a_multi_line_title_or_label_is_a_finding(self, field, brk):
+    def test_a_multi_line_title_or_label_is_a_finding(
+        self, field: str, brk: str
+    ) -> None:
         stage_ = {"title": "T", "kind": "set", "members": [member("a.md")]}
         target = stage_ if field == "title" else stage_["members"][0]
         target[field] = f"one{brk}two"
         with pytest.raises(MetadataLoadError, match="single line"):
             validate(ThreadDeclaration, {"thread": [stage_]})
 
-    def test_brackets_in_a_label_are_escaped(self):
+    def test_brackets_in_a_label_are_escaped(self) -> None:
         thread = _thread(
             ThreadStage(
                 title="S",
@@ -538,7 +563,7 @@ class TestRenderingEdges:
         )
         assert r"[A \[x\]](../a.md)" in render_listing(thread, {"a.md": "A"})
 
-    def test_a_backslash_in_a_label_is_escaped(self):
+    def test_a_backslash_in_a_label_is_escaped(self) -> None:
         thread = _thread(
             ThreadStage(
                 title="S",
@@ -548,7 +573,7 @@ class TestRenderingEdges:
         )
         assert r"[C:\\](../a.md)" in render_listing(thread, {"a.md": "A"})
 
-    def test_framing_keeps_line_breaks_and_indentation(self):
+    def test_framing_keeps_line_breaks_and_indentation(self) -> None:
         thread = _thread(
             ThreadStage(
                 title="S",
@@ -560,7 +585,9 @@ class TestRenderingEdges:
         listing = render_listing(thread, {"a.md": "A"})
         assert "Intro:\n\n- one\n    - nested\n\n- [A]" in listing
 
-    def test_every_missing_member_title_is_reported(self, tmp_path):
+    def test_every_missing_member_title_is_reported(
+        self, tmp_path: Path
+    ) -> None:
         root = tree(
             tmp_path,
             {

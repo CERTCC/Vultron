@@ -26,6 +26,7 @@ from collections.abc import Iterator
 from unittest.mock import AsyncMock
 
 import pytest
+from pydantic import BaseModel
 
 from test.support.objects import authored_at, make
 from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
@@ -63,7 +64,7 @@ def _readable(body: str) -> bool:
     return _CLEARTEXT in body
 
 
-def test_a_readable_body_is_recognized():
+def test_a_readable_body_is_recognized() -> None:
     """The check finds the cleartext, so a failing run is not vacuous."""
     assert _readable(f'{{"type": "Invite", "summary": "{_CLEARTEXT}"}}')
     assert not _readable('{"type": "Note", "content": "eyJhbGciOi..."}')
@@ -76,7 +77,9 @@ def test_a_readable_body_is_recognized():
     reason="ENC-02-002: nothing in vultron/ encrypts a message, so the"
     " CASE_MANAGER delivers each one in cleartext. Tracked by #5388.",
 )
-def test_the_case_manager_encrypts_each_message_to_its_recipient(dl):
+def test_the_case_manager_encrypts_each_message_to_its_recipient(
+    dl: SqliteDataLayer,
+) -> None:
     """The CASE_MANAGER's Invite reaches the emitter encrypted, not readable."""
     manager = make(
         CaseParticipant,
@@ -103,7 +106,9 @@ def test_the_case_manager_encrypts_each_message_to_its_recipient(dl):
         at=authored_at(),
     )
     stored = dl.read(activity_id)
-    if stored is None or _CLEARTEXT not in stored.model_dump_json():
+    if not isinstance(stored, BaseModel) or (
+        _CLEARTEXT not in stored.model_dump_json()
+    ):
         pytest.fail("the stored Invite does not carry the case stub's text")
     emitter = AsyncMock()
 

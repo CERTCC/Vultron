@@ -20,6 +20,8 @@ files, a running node through the live Vultron case reader, and an outside
 system through its own reader.
 """
 
+from pathlib import Path
+
 import pytest
 
 from test.support.case_reader import FakeCaseReader
@@ -36,33 +38,39 @@ from vultron.shadow.readers import (
 _NODE = VultronNode("http://case-actor:7999/api/v2", "case-actor")
 
 
-def test_the_recordings_are_the_default_source_read_from_ledger_files():
+def test_the_recordings_are_the_default_source_read_from_ledger_files() -> (
+    None
+):
     assert isinstance(select_case_reader(), VultronCaseReader)
     assert isinstance(
         select_case_reader(CaseSource.RECORDINGS), VultronCaseReader
     )
 
 
-def test_the_outside_source_is_read_through_its_reader():
+def test_the_outside_source_is_read_through_its_reader() -> None:
     outside = FakeCaseReader({})
     reader = select_case_reader(CaseSource.OUTSIDE, outside=outside)
     assert reader is outside
     assert isinstance(reader, CaseReader)
 
 
-def test_the_recordings_reader_keeps_to_the_ledger_root(tmp_path):
+def test_the_recordings_reader_keeps_to_the_ledger_root(
+    tmp_path: Path,
+) -> None:
     reader = select_case_reader(ledger_root=tmp_path)
     with pytest.raises(CaseLedgerFileError, match="outside the ledger"):
         reader.read_case(str(tmp_path.parent / "other.jsonl"))
 
 
-def test_the_node_source_is_read_through_the_live_reader():
+def test_the_node_source_is_read_through_the_live_reader() -> None:
     reader = select_case_reader(CaseSource.NODE, node=_NODE)
     assert isinstance(reader, VultronNodeCaseReader)
     assert reader.node_url == _NODE.url
 
 
-def test_each_source_reads_through_its_own_reader_whatever_else_is_given():
+def test_each_source_reads_through_its_own_reader_whatever_else_is_given() -> (
+    None
+):
     outside = FakeCaseReader({})
     assert isinstance(
         select_case_reader(CaseSource.RECORDINGS, outside=outside, node=_NODE),
@@ -79,6 +87,6 @@ def test_each_source_reads_through_its_own_reader_whatever_else_is_given():
 
 
 @pytest.mark.parametrize("source", [CaseSource.OUTSIDE, CaseSource.NODE])
-def test_a_source_without_what_it_reads_is_refused(source):
+def test_a_source_without_what_it_reads_is_refused(source: CaseSource) -> None:
     with pytest.raises(ValueError, match="needs"):
         select_case_reader(source)

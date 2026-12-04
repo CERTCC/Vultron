@@ -106,7 +106,7 @@ ReceiveMessagesBt = repeat_until_fail(
 )
 
 
-def main():
+def main() -> None:
     show_graph(ReceiveMessagesBt)
 
 

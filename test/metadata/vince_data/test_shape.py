@@ -51,7 +51,8 @@ def test_a_report_with_its_contact_withheld_is_still_vince_shaped() -> None:
     report = SYNTHETIC_CASES["999902-inactive-published"]["report"]
     assert "contact_email" not in report
     match = find_vince_shape(report)
-    assert match is not None and match.kind == "report"
+    assert match is not None
+    assert match.kind == "report"
 
 
 def test_a_response_nested_deep_in_other_json_is_found() -> None:

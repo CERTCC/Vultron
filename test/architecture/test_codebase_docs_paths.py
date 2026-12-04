@@ -68,7 +68,7 @@ def _extract_paths(text: str) -> list[str]:
     return results
 
 
-def test_codebase_docs_cited_paths_exist():
+def test_codebase_docs_cited_paths_exist() -> None:
     """Every file path cited in docs/reference/codebase/*.md must resolve to an existing path.
 
     Source: ISSUE-2552.
@@ -76,9 +76,11 @@ def test_codebase_docs_cited_paths_exist():
     missing: list[str] = []
     for doc_file in sorted(_DOCS_ROOT.glob("*.md")):
         text = doc_file.read_text(encoding="utf-8")
-        for path_str in _extract_paths(text):
-            if not (_REPO_ROOT / path_str).exists():
-                missing.append(f"{doc_file.name}: {path_str!r}")
+        missing.extend(
+            f"{doc_file.name}: {path_str!r}"
+            for path_str in _extract_paths(text)
+            if not (_REPO_ROOT / path_str).exists()
+        )
 
     assert missing == [], (
         "The following paths cited in docs/reference/codebase/ do not exist.\n"

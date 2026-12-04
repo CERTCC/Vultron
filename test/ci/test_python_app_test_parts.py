@@ -163,22 +163,25 @@ def _matrix_include() -> list[dict[str, Any]]:
     include = matrix.get("include")
     # An empty matrix expands to no jobs at all, and a workflow that ran no
     # tests reports green (DEMOCI-06 § vacuous success).
-    assert isinstance(include, list) and include, (
+    failure = (
         f"the `{TEST_JOB}` matrix has no non-empty `include:`, so it would "
         "expand to no jobs and the workflow would report green having run "
         "no tests"
     )
+    assert isinstance(include, list), failure
+    assert include, failure
     return [entry for entry in include if isinstance(entry, dict)]
 
 
 def _part(entry: dict[str, Any]) -> Part:
     name, select = entry.get("part"), entry.get("select")
-    assert isinstance(name, str) and name, (
-        f"a matrix entry has no `part`: {entry}"
-    )
-    assert isinstance(select, str) and select.strip(), (
+    assert isinstance(name, str), f"a matrix entry has no `part`: {entry}"
+    assert name, f"a matrix entry has no `part`: {entry}"
+    failure = (
         f"matrix part {name!r} has no `select` string of pytest arguments"
     )
+    assert isinstance(select, str), failure
+    assert select.strip(), failure
     # A trailing slash would defeat every comparison below: `test/core/`
     # neither equals `test/core` nor prefixes `test/core/models` as
     # `test/core//`, so an overlap would read as clean.
@@ -306,11 +309,13 @@ def test_the_catch_all_ignores_exactly_what_the_other_parts_claim() -> None:
     """The partition: nothing is run twice, and nothing is left unrun."""
     claimed = {path for claims in _named_claims().values() for path in claims}
     twice, never = unpartitioned(claimed, set(_catch_all().ignores))
-    assert not twice and not never, (
+    failure = (
         "the catch-all part's ignores and the named parts' claims disagree. "
         f"Claimed but not ignored (would run twice): {sorted(twice)}. "
         f"Ignored but not claimed (would never run): {sorted(never)}."
     )
+    assert not twice, failure
+    assert not never, failure
 
 
 def test_a_claim_without_its_ignore_reads_as_running_twice() -> None:

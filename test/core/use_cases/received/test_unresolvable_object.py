@@ -54,7 +54,7 @@ class TestUnresolvableObjectUseCase:
     """Tests for the UnresolvableObjectUseCase dead-letter handler."""
 
     @pytest.mark.spec("SE-04-007")
-    def test_execute_stores_dead_letter_record(self):
+    def test_execute_stores_dead_letter_record(self) -> None:
         """execute() stores a DeadLetterRecord in the DataLayer."""
         dl = SqliteDataLayer(
             "sqlite:///:memory:",
@@ -73,14 +73,15 @@ class TestUnresolvableObjectUseCase:
             dl.read(ReceivedActivityRecord.build_id(event.activity_id)),
             ReceivedActivityRecord,
         )
-        assert result.reason is not None and "dead-lettered" in result.reason
+        assert result.reason is not None
+        assert "dead-lettered" in result.reason
 
         # by_type("DeadLetterRecord") returns only records of that type;
         # a non-empty result confirms the record was stored correctly.
         stored = dl.by_type("DeadLetterRecord")
         assert len(stored) == 1
 
-    def test_execute_stores_unresolvable_uri(self):
+    def test_execute_stores_unresolvable_uri(self) -> None:
         """Dead-letter record preserves the unresolvable URI."""
         dl = SqliteDataLayer(
             "sqlite:///:memory:",
@@ -94,7 +95,7 @@ class TestUnresolvableObjectUseCase:
         record_data = next(iter(stored.values()))
         assert record_data["unresolvable_uri"] == UNRESOLVABLE_URI
 
-    def test_execute_stores_actor_id(self):
+    def test_execute_stores_actor_id(self) -> None:
         """Dead-letter record includes the actor ID."""
         dl = SqliteDataLayer(
             "sqlite:///:memory:",
@@ -108,7 +109,7 @@ class TestUnresolvableObjectUseCase:
         record_data = next(iter(stored.values()))
         assert record_data["actor_id"] == ACTOR_URI
 
-    def test_execute_stores_activity_id(self):
+    def test_execute_stores_activity_id(self) -> None:
         """Dead-letter record includes the activity ID."""
         dl = SqliteDataLayer(
             "sqlite:///:memory:",
@@ -122,7 +123,7 @@ class TestUnresolvableObjectUseCase:
         record_data = next(iter(stored.values()))
         assert record_data["activity_id"] == event.activity_id
 
-    def test_execute_includes_activity_summary(self):
+    def test_execute_includes_activity_summary(self) -> None:
         """Dead-letter record includes an activity_summary snapshot."""
         dl = SqliteDataLayer(
             "sqlite:///:memory:",
@@ -137,7 +138,7 @@ class TestUnresolvableObjectUseCase:
         assert record_data.get("activity_summary") is not None
 
     @pytest.mark.spec("ARCH-20-001")
-    def test_activity_summary_is_stored_in_the_persistence_shape(self):
+    def test_activity_summary_is_stored_in_the_persistence_shape(self) -> None:
         """The summary is a local record, so it is not rendered as AS2.
 
         Core must not render the core-branch activity itself (ARCH-20-001), and a
@@ -158,7 +159,7 @@ class TestUnresolvableObjectUseCase:
         assert "object" not in summary
         assert "@context" not in summary
 
-    def test_execute_is_idempotent(self):
+    def test_execute_is_idempotent(self) -> None:
         """Calling execute() twice stores two records (no deduplication at this layer)."""
         dl = SqliteDataLayer(
             "sqlite:///:memory:",
@@ -175,7 +176,9 @@ class TestUnresolvableObjectUseCase:
         assert len(stored) >= 1
 
     @pytest.mark.spec("SE-04-007")
-    def test_execute_logs_warning(self, caplog):
+    def test_execute_logs_warning(
+        self, caplog: pytest.LogCaptureFixture
+    ) -> None:
         """execute() logs a WARNING identifying the unresolvable URI."""
         import logging
 

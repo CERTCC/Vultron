@@ -82,7 +82,7 @@ def test_decide_refuses_malformed_inputs(
     assert "verdict" not in out
 
 
-@pytest.fixture()
+@pytest.fixture
 def clone(tmp_path: Path) -> Path:
     """A PR branch whose origin/main moved on its own line of `shared.txt`."""
     origin = tmp_path / "origin.git"

@@ -31,7 +31,7 @@ from vultron.core.behaviors.act_transaction import (
     ActTransaction,
     RefusalActTransaction,
 )
-from vultron.core.behaviors.bridge import BTBridge
+from vultron.core.behaviors.bridge import BTBridge, BTExecutionResult
 from vultron.core.behaviors.case.nodes.role_gates import (
     create_case_manager_gated_tree,
 )
@@ -75,7 +75,9 @@ class _Do(py_trees.behaviour.Behaviour):
         return self._status
 
 
-def _save(dl: SqliteDataLayer, name: str, status=Status.SUCCESS) -> _Do:
+def _save(
+    dl: SqliteDataLayer, name: str, status: Status = Status.SUCCESS
+) -> _Do:
     return _Do(f"Save{name}", lambda: dl.save(_note(name)), status)
 
 
@@ -83,7 +85,9 @@ def _raise() -> None:
     raise _Boom("consequence failed")
 
 
-def _run(dl: SqliteDataLayer, tree: py_trees.behaviour.Behaviour):
+def _run(
+    dl: SqliteDataLayer, tree: py_trees.behaviour.Behaviour
+) -> BTExecutionResult:
     return run_tree(BTBridge(datalayer=dl), tree=tree, actor_id=_ACTOR)
 
 
@@ -91,7 +95,7 @@ def _held(dl: SqliteDataLayer, name: str) -> bool:
     return dl.read(_note(name).id_) is not None
 
 
-def test_children_that_succeed_commit_every_write(dl: SqliteDataLayer):
+def test_children_that_succeed_commit_every_write(dl: SqliteDataLayer) -> None:
     tree = ActTransaction(
         name="Act", children=[_save(dl, "act"), _save(dl, "consequence")]
     )
@@ -103,7 +107,7 @@ def test_children_that_succeed_commit_every_write(dl: SqliteDataLayer):
     assert _held(dl, "consequence")
 
 
-def test_a_later_child_that_fails_keeps_nothing(dl: SqliteDataLayer):
+def test_a_later_child_that_fails_keeps_nothing(dl: SqliteDataLayer) -> None:
     tree = ActTransaction(
         name="Act",
         children=[
@@ -122,7 +126,7 @@ def test_a_later_child_that_fails_keeps_nothing(dl: SqliteDataLayer):
 
 def test_a_later_child_that_raises_keeps_nothing_and_is_internal(
     dl: SqliteDataLayer,
-):
+) -> None:
     tree = ActTransaction(
         name="Act",
         children=[
@@ -140,7 +144,7 @@ def test_a_later_child_that_raises_keeps_nothing_and_is_internal(
 
 def test_a_running_child_is_a_wiring_fault_that_keeps_nothing(
     dl: SqliteDataLayer,
-):
+) -> None:
     tree = ActTransaction(
         name="Act",
         children=[
@@ -160,7 +164,7 @@ def test_a_running_child_is_a_wiring_fault_that_keeps_nothing(
     assert all(child.status is not Status.RUNNING for child in tree.children)
 
 
-def test_an_act_inside_another_rolls_back_with_it(dl: SqliteDataLayer):
+def test_an_act_inside_another_rolls_back_with_it(dl: SqliteDataLayer) -> None:
     tree = ActTransaction(
         name="Outer",
         children=[
@@ -177,7 +181,7 @@ def test_an_act_inside_another_rolls_back_with_it(dl: SqliteDataLayer):
 
 def test_the_status_is_settled_before_the_parent_reads_it(
     dl: SqliteDataLayer,
-):
+) -> None:
     """A committed act is committed before its parent reads SUCCESS.
 
     A Selector stops at a child that succeeds and never resumes that
@@ -203,7 +207,7 @@ def test_the_status_is_settled_before_the_parent_reads_it(
 
 def test_a_failed_act_keeps_nothing_and_a_fallback_after_it_does(
     dl: SqliteDataLayer,
-):
+) -> None:
     """A Selector parent that sees FAILURE runs its fallback outside the act."""
     tree = py_trees.composites.Selector(
         name="Parent",
@@ -226,7 +230,7 @@ def test_a_failed_act_keeps_nothing_and_a_fallback_after_it_does(
 
 def test_an_inner_act_that_rolls_back_inside_an_outer_one_that_commits(
     dl: SqliteDataLayer,
-):
+) -> None:
     """Only the inner act's writes are undone; the outer act keeps its own."""
     tree = ActTransaction(
         name="Outer",
@@ -258,7 +262,7 @@ def test_an_inner_act_that_rolls_back_inside_an_outer_one_that_commits(
     assert not _held(dl, "fails")
 
 
-def test_a_case_manager_gate_body_can_be_one_act():
+def test_a_case_manager_gate_body_can_be_one_act() -> None:
     gate = create_case_manager_gated_tree(
         name="Arm",
         case_id="https://example.org/cases/c",
@@ -272,7 +276,7 @@ def test_a_case_manager_gate_body_can_be_one_act():
 
 
 @pytest.mark.spec("BTND-09-004")
-def test_a_missing_datalayer_raises_without_running_the_children():
+def test_a_missing_datalayer_raises_without_running_the_children() -> None:
     """An act with no store is a composition fault, never a refusal."""
     ran: list[str] = []
     tree = ActTransaction(
@@ -289,7 +293,7 @@ def test_a_missing_datalayer_raises_without_running_the_children():
 
 def test_a_received_act_block_at_a_replica_keeps_no_replica_write(
     dl: SqliteDataLayer,
-):
+) -> None:
     """At a participant replica the commit gate skips, and the act block
     still holds the replica effects: when a later one fails, none of their
     writes is kept, so the received act fails as a whole there too
@@ -321,7 +325,7 @@ def test_a_received_act_block_at_a_replica_keeps_no_replica_write(
 
 def test_a_received_act_block_at_a_replica_keeps_its_replica_writes(
     dl: SqliteDataLayer,
-):
+) -> None:
     """The control for the test above: when every replica effect succeeds,
     the commit gate skips and both writes are kept, so the replica effects
     do run inside the act block (ADR-0151)."""
@@ -371,7 +375,7 @@ def _refusal_then_admit(
 
 def test_a_refusal_act_that_succeeds_commits_and_stops_the_selector(
     dl: SqliteDataLayer,
-):
+) -> None:
     result = _run(dl, _refusal_then_admit(dl, Status.SUCCESS))
 
     assert result.status is Status.SUCCESS
@@ -383,7 +387,7 @@ def test_a_refusal_act_that_succeeds_commits_and_stops_the_selector(
 @pytest.mark.spec("CP-05-002")
 def test_a_failed_refusal_act_rolls_back_and_fails_the_tree_not_admitting(
     dl: SqliteDataLayer,
-):
+) -> None:
     """A Selector would try the admit arm after a FAILURE; the refusal's act
     raises instead, so nothing is kept and nothing is admitted."""
     result = _run(dl, _refusal_then_admit(dl, Status.FAILURE))
@@ -395,7 +399,7 @@ def test_a_failed_refusal_act_rolls_back_and_fails_the_tree_not_admitting(
     assert not _held(dl, "admit")
 
 
-def test_a_refusal_act_with_no_datalayer_raises_naming_why():
+def test_a_refusal_act_with_no_datalayer_raises_naming_why() -> None:
     """With no DataLayer the act cannot open its transaction; the refusal
     still fails the tree, as the composition fault it is, and says why."""
     act = RefusalActTransaction(

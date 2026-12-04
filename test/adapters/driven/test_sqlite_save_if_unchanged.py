@@ -23,7 +23,9 @@ import pytest
 
 from test.support.objects import make
 from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
+from vultron.adapters.driven.datalayer_sqlite.schema import StoredRow
 from vultron.core.models.actor import CoreActor, VultronOrganization
+from vultron.core.models.protocols import PersistableModel
 
 _ACTOR_ID = "https://test.example/api/v2/actors/test-actor"
 
@@ -48,29 +50,35 @@ def seeded(dl: SqliteDataLayer) -> CoreActor:
 class TestSaveIfUnchanged:
     @pytest.mark.spec("DL-02-003")
     @pytest.mark.spec("EP-02-004")
-    def test_writes_when_the_stored_record_is_the_one_read(self, dl, seeded):
+    def test_writes_when_the_stored_record_is_the_one_read(
+        self, dl: SqliteDataLayer, seeded: CoreActor
+    ) -> None:
         assert dl.save_if_unchanged(_renamed(seeded, "Mine"), seeded) is True
         assert _stored(dl).name == "Mine"
 
     @pytest.mark.spec("DL-02-003")
     @pytest.mark.spec("EP-02-004")
     def test_refuses_and_keeps_a_write_that_landed_after_the_read(
-        self, dl, seeded
-    ):
+        self, dl: SqliteDataLayer, seeded: CoreActor
+    ) -> None:
         dl.save(_renamed(seeded, "Theirs"))
 
         assert dl.save_if_unchanged(_renamed(seeded, "Mine"), seeded) is False
         assert _stored(dl).name == "Theirs"
 
     @pytest.mark.spec("DL-02-003")
-    def test_refuses_a_record_that_is_not_stored(self, dl):
+    def test_refuses_a_record_that_is_not_stored(
+        self, dl: SqliteDataLayer
+    ) -> None:
         absent = make(VultronOrganization, id_=_ACTOR_ID, name="Original")
 
         assert dl.save_if_unchanged(_renamed(absent, "Mine"), absent) is False
         assert dl.read(_ACTOR_ID) is None
 
     @pytest.mark.spec("DL-02-003")
-    def test_rejects_a_replacement_for_a_different_record(self, dl, seeded):
+    def test_rejects_a_replacement_for_a_different_record(
+        self, dl: SqliteDataLayer, seeded: CoreActor
+    ) -> None:
         other = make(
             VultronOrganization,
             id_="https://test.example/api/v2/actors/other",
@@ -85,8 +93,8 @@ class TestSaveIfUnchanged:
 @pytest.mark.spec("DL-02-003")
 @pytest.mark.spec("EP-02-004")
 def test_refuses_a_write_committed_between_its_own_read_and_write(
-    file_dl: SqliteDataLayer, monkeypatch
-):
+    file_dl: SqliteDataLayer, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """A file-backed store opens one connection per ``Session``.
 
     So another writer can commit after the compare-and-set has read and
@@ -100,7 +108,9 @@ def test_refuses_a_write_committed_between_its_own_read_and_write(
     real_from_row = file_dl._from_row
     interleaved: list[bool] = []
 
-    def from_row_then_concurrent_write(row):
+    def from_row_then_concurrent_write(
+        row: StoredRow,
+    ) -> PersistableModel | None:
         current = real_from_row(row)
         if not interleaved:
             interleaved.append(True)

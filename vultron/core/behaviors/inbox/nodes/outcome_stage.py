@@ -117,7 +117,7 @@ class SettleReceivedOutcome(py_trees.decorators.Decorator):
     verdict would answer the sender for the wrong reason (MV-01-007).
     """
 
-    logger: logging.Logger  # type: ignore[assignment]
+    logger: logging.Logger
 
     def __init__(
         self,
@@ -125,7 +125,7 @@ class SettleReceivedOutcome(py_trees.decorators.Decorator):
         name: str = "SettleReceivedOutcome",
     ) -> None:
         super().__init__(name=name, child=child)
-        self.logger = node_logger(self)  # type: ignore[assignment]
+        self.logger = node_logger(self)
         # Attached, so the run that ends the tree releases it (#6727).
         self._blackboard = self.attach_blackboard_client(name=name)
         for key in (
@@ -138,7 +138,9 @@ class SettleReceivedOutcome(py_trees.decorators.Decorator):
                 key, access=py_trees.common.Access.READ
             )
 
-    def _read(self, key: str) -> Any | None:
+    # The blackboard holds each key's value untyped; the caller knows its key's
+    # type, so only ``Any`` lets it use the value as that type.
+    def _read(self, key: str) -> Any:  # noqa: ANN401
         """*key*'s value, or ``None`` when no node has written it."""
         return value_if_set(self._blackboard, key)
 

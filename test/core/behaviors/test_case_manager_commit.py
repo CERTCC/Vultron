@@ -80,7 +80,9 @@ NODES: dict[str, Callable[[], py_trees.behaviour.Behaviour]] = {
 
 @pytest.mark.spec("ARCH-15-001")
 @pytest.mark.parametrize("node", sorted(NODES))
-def test_a_missing_trigger_activity_port_is_an_internal_error(node):
+def test_a_missing_trigger_activity_port_is_an_internal_error(
+    node: str,
+) -> None:
     dl = SqliteDataLayer("sqlite:///:memory:", actor_id=_ACTOR)
     dl.create(make(VulnerabilityCase, id_=_CASE, attributed_to=_ACTOR))
 

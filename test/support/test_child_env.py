@@ -14,13 +14,16 @@
 """``child_env()`` puts this checkout first on a child's ``PYTHONPATH`` (#5456)."""
 
 import os
+from pathlib import Path
+
+import pytest
 
 from test.support.child_env import REPO_ROOT, child_env
 
 
 def test_child_env_orders_repo_root_then_extras_then_inherited(
-    tmp_path, monkeypatch
-):
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     monkeypatch.setenv("PYTHONPATH", "/other/checkout")
 
     env = child_env(tmp_path)
@@ -32,13 +35,17 @@ def test_child_env_orders_repo_root_then_extras_then_inherited(
     ]
 
 
-def test_child_env_drops_an_empty_inherited_pythonpath(monkeypatch):
+def test_child_env_drops_an_empty_inherited_pythonpath(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     monkeypatch.setenv("PYTHONPATH", "")
 
     assert child_env()["PYTHONPATH"] == str(REPO_ROOT)
 
 
-def test_child_env_keeps_the_rest_of_the_environment(monkeypatch):
+def test_child_env_keeps_the_rest_of_the_environment(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     monkeypatch.setenv("CHILD_ENV_PROBE", "kept")
 
     assert child_env()["CHILD_ENV_PROBE"] == "kept"

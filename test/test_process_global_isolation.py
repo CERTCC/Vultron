@@ -80,7 +80,7 @@ def _require_writer(name: str) -> None:
 
 
 class TestBlackboardIsClearedBetweenTests:
-    def test_1_bt_execution_leaves_an_unmanaged_key_behind(self):
+    def test_1_bt_execution_leaves_an_unmanaged_key_behind(self) -> None:
         bridge = BTBridge(
             datalayer=SqliteDataLayer(
                 "sqlite:///:memory:", actor_id=TEST_ACTOR_ID
@@ -99,13 +99,13 @@ class TestBlackboardIsClearedBetweenTests:
         assert f"/{_LEAKED_KEY}" in storage
         _RAN["blackboard"] = True
 
-    def test_2_next_test_starts_without_the_stale_key(self):
+    def test_2_next_test_starts_without_the_stale_key(self) -> None:
         _require_writer("blackboard")
         assert f"/{_LEAKED_KEY}" not in py_trees.blackboard.Blackboard.storage
 
 
 class TestThirdPartyLogSuppressionIsUndoneBetweenTests:
-    def test_1_entry_point_suppresses_without_restoring(self):
+    def test_1_entry_point_suppresses_without_restoring(self) -> None:
         logging.getLogger("transitions").setLevel(logging.NOTSET)
 
         # As the demo CLI does: suppress, and never restore.
@@ -114,7 +114,7 @@ class TestThirdPartyLogSuppressionIsUndoneBetweenTests:
         assert logging.getLogger("transitions").level == logging.WARNING
         _RAN["log_levels"] = True
 
-    def test_2_next_tests_restore_keeps_the_level_it_set(self):
+    def test_2_next_tests_restore_keeps_the_level_it_set(self) -> None:
         _require_writer("log_levels")
         transitions_logger = logging.getLogger("transitions")
         transitions_logger.setLevel(logging.ERROR)

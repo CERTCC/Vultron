@@ -1,5 +1,7 @@
 #!/usr/bin/env python
 
+from collections.abc import Iterator
+
 import pytest
 
 from test.support.act_runner import run_in_act
@@ -18,6 +20,7 @@ from vultron.core.models.dimensions import (
     RmDimension,
 )
 from vultron.core.models.participant_status import ParticipantStatus
+from vultron.core.models.protocols import PersistableModel
 from vultron.core.states.rm import RM
 from vultron.core.use_cases.triggers.case import (
     DeferCaseTriggerRequest,
@@ -38,7 +41,7 @@ from vultron.wire.as2.vocab.objects.vulnerability_case import (
 )
 
 
-def _to_ids(activity) -> list[str]:
+def _to_ids(activity: PersistableModel) -> list[str]:
     """Extract the ``to`` field from an activity as a flat list of ID strings."""
     to = getattr(activity, "to", None)
     if isinstance(to, list):
@@ -125,7 +128,7 @@ def _make_case_with_case_manager(
 
 class TestDeferCaseRMTransitionViaBT:
     @pytest.fixture(autouse=True)
-    def setup(self):
+    def setup(self) -> Iterator[None]:
         self.vendor, self.dl = _make_actor_dl("Vendor Co")
         self.finder, _ = _make_actor_dl("Finder Co")
         self.case_actor, _ = _make_actor_dl("Case Actor")
@@ -142,7 +145,7 @@ class TestDeferCaseRMTransitionViaBT:
         reset_datalayer(self.case_actor.id_)
 
     @pytest.mark.spec("RSH-08-006")
-    def test_defer_case_sends_and_leaves_rm_to_the_case_manager(self):
+    def test_defer_case_sends_and_leaves_rm_to_the_case_manager(self) -> None:
         """The decision is sent; the actor writes no status (RSH-08-003).
 
         The CASE_MANAGER records RM DEFERRED and the replica copies the status
@@ -185,7 +188,7 @@ class TestDeferCaseRMTransitionViaBT:
     @pytest.mark.spec("RSH-08-006")
     @pytest.mark.spec("BTND-10-002")
     @pytest.mark.spec("RSH-08-012")
-    def test_defer_refused_move_sends_nothing(self):
+    def test_defer_refused_move_sends_nothing(self) -> None:
         """A closed participant's defer is refused before anything is sent.
 
         The trigger writes no status (RSH-08-006) but checks the move (RSH-08-012) the
@@ -222,7 +225,7 @@ class TestDeferCaseRMTransitionViaBT:
         assert isinstance(after, CaseParticipant)
         assert after.participant_statuses == statuses_before
 
-    def test_defer_by_an_actor_with_no_participant_sends_nothing(self):
+    def test_defer_by_an_actor_with_no_participant_sends_nothing(self) -> None:
         """An actor the case does not index is refused and sends nothing."""
         case_solo = make(
             as_VulnerabilityCase,
@@ -246,7 +249,7 @@ class TestDeferCaseRMTransitionViaBT:
 
         assert set(self.dl.outbox_list()) == before
 
-    def test_defer_case_actor_not_found_raises_error(self):
+    def test_defer_case_actor_not_found_raises_error(self) -> None:
         request = DeferCaseTriggerRequest(
             actor_id="urn:uuid:no-such-actor",
             case_id=self.case.id_,
@@ -261,7 +264,7 @@ class TestDeferCaseRMTransitionViaBT:
                 )
             )
 
-    def test_defer_case_not_found_raises_error(self):
+    def test_defer_case_not_found_raises_error(self) -> None:
         request = DeferCaseTriggerRequest(
             actor_id=self.vendor.id_,
             case_id="urn:uuid:no-such-case",
@@ -276,7 +279,7 @@ class TestDeferCaseRMTransitionViaBT:
                 )
             )
 
-    def test_defer_case_rm_not_updated_when_no_participant(self):
+    def test_defer_case_rm_not_updated_when_no_participant(self) -> None:
         # Build a case with a valid vendor participant (so RM transition
         # succeeds) but no CASE_MANAGER, so ResolveCaseManagerNode fails.
         case_solo = make(

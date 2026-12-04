@@ -16,7 +16,8 @@ SCRIPT = (
 )
 
 _spec = importlib.util.spec_from_file_location("readability_audit", SCRIPT)
-assert _spec is not None and _spec.loader is not None
+assert _spec is not None
+assert _spec.loader is not None
 ra = importlib.util.module_from_spec(_spec)
 sys.modules["readability_audit"] = ra  # dataclasses resolve the module by name
 _spec.loader.exec_module(ra)

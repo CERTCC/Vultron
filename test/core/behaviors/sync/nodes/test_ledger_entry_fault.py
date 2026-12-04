@@ -87,7 +87,9 @@ def _node(
 
 @pytest.mark.spec("SYNC-03-007")
 @pytest.mark.spec("ASK-07-004")
-def test_the_fault_names_the_announce_and_goes_to_the_case_manager(managed):
+def test_the_fault_names_the_announce_and_goes_to_the_case_manager(
+    managed: SqliteDataLayer,
+) -> None:
     """The node emits once, to the CASE_MANAGER, and still fails."""
     trigger = MagicMock(spec=TriggerActivityPort)
     event = _make_event(_make_entry(0), actor_id=_CASE_MANAGER)
@@ -114,8 +116,11 @@ def test_the_fault_names_the_announce_and_goes_to_the_case_manager(managed):
 @pytest.mark.spec("ASK-07-002")
 @pytest.mark.parametrize("seeded", [True, False], ids=["stranger", "no-case"])
 def test_a_sender_that_is_not_the_case_manager_is_not_answered(
-    datalayer, managed, seeded, caplog
-):
+    datalayer: SqliteDataLayer,
+    managed: SqliteDataLayer,
+    seeded: bool,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
     """Nothing goes to a sender this store cannot verify as the CASE_MANAGER.
 
     Either the case names another CASE_MANAGER, or this store holds no case
@@ -148,7 +153,9 @@ def test_a_sender_that_is_not_the_case_manager_is_not_answered(
 @pytest.mark.parametrize(
     "missing", ["datalayer", "actor_id", "trigger_activity_factory"]
 )
-def test_a_missing_injection_is_a_wiring_fault(managed, missing):
+def test_a_missing_injection_is_a_wiring_fault(
+    managed: SqliteDataLayer, missing: str
+) -> None:
     trigger = MagicMock(spec=TriggerActivityPort)
     node = _node(managed, trigger)
     setattr(node, missing, None)
@@ -161,7 +168,9 @@ def test_a_missing_injection_is_a_wiring_fault(managed, missing):
 
 
 @pytest.mark.spec("SYNC-03-007")
-def test_the_node_without_a_trigger_port_is_an_internal_error(managed):
+def test_the_node_without_a_trigger_port_is_an_internal_error(
+    managed: SqliteDataLayer,
+) -> None:
     """The bridge reports the wiring fault as internal, not a refusal."""
     event = _make_event(_make_entry(0), actor_id=_CASE_MANAGER)
 
@@ -176,7 +185,9 @@ def test_the_node_without_a_trigger_port_is_an_internal_error(managed):
 
 
 @pytest.mark.spec("SYNC-03-007")
-def test_an_event_naming_no_activity_is_a_wiring_fault(managed):
+def test_an_event_naming_no_activity_is_a_wiring_fault(
+    managed: SqliteDataLayer,
+) -> None:
     trigger = MagicMock(spec=TriggerActivityPort)
     event = _make_event(_make_entry(0), actor_id=_CASE_MANAGER).model_copy(
         update={"activity_id": ""}
@@ -191,7 +202,9 @@ def test_an_event_naming_no_activity_is_a_wiring_fault(managed):
 
 
 @pytest.mark.spec("SYNC-03-007")
-def test_a_port_that_fails_to_queue_the_fault_is_an_internal_error(managed):
+def test_a_port_that_fails_to_queue_the_fault_is_an_internal_error(
+    managed: SqliteDataLayer,
+) -> None:
     """A lost fault is not reported as a handled refusal."""
     trigger = MagicMock(spec=TriggerActivityPort)
     trigger.emit_processing_fault.side_effect = VultronValidationError("boom")

@@ -50,6 +50,7 @@ from vultron.wire.as2.factories import (
     offer_product_update_activity,
     reject_case_content_offer_activity,
 )
+from vultron.wire.as2.vocab.base.objects.activities.transitive import as_Offer
 
 from . import Scenario, applied, refused
 from .actor import _receipt_recorded
@@ -140,7 +141,7 @@ def reject_vulnerability_item_update_offer() -> Scenario:
     return _answer_received(ITEM_UPDATE, accept=False)
 
 
-def _product_offer(update: bool) -> Any:
+def _product_offer(update: bool) -> as_Offer:
     """A finder's offer of a new product, or of a change to the held one."""
     if update:
         return offer_product_update_activity(

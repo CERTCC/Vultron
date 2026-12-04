@@ -102,7 +102,7 @@ class BTBridge(_BridgeSetup, _BridgeExecution):
         sync_port: SyncActivityPort | None = None,
         wire_render_port: WireRenderPort | None = None,
         case_projection_port: CaseProjectionPort | None = None,
-    ):
+    ) -> None:
         """
         Initialize BT bridge with DataLayer access and optional leadership guard.
 
@@ -178,7 +178,7 @@ class BTBridge(_BridgeSetup, _BridgeExecution):
         self,
         tree: py_trees.behaviour.Behaviour,
         actor_id: str,
-        activity: Any = None,
+        activity: object = None,
         max_iterations: int = 100,
         *,
         at: datetime | None = None,

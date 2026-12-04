@@ -70,7 +70,9 @@ def _clean(reading: CaseReading) -> None:
 
 
 @pytest.mark.parametrize("missing", ["case", "vuid", "pk", "created"])
-def test_a_case_no_row_can_place_is_refused_naming_the_problem(missing):
+def test_a_case_no_row_can_place_is_refused_naming_the_problem(
+    missing: str,
+) -> None:
     raw = reads(ACTIVE)
     if missing == "case":
         del raw["case"]
@@ -82,7 +84,7 @@ def test_a_case_no_row_can_place_is_refused_naming_the_problem(missing):
     assert missing in str(caught.value)
 
 
-def test_a_refusal_quotes_no_vince_value():
+def test_a_refusal_quotes_no_vince_value() -> None:
     raw = reads(ACTIVE)
     raw["case"]["created"] = "SECRET-not-a-time"
     with pytest.raises(VinceCaseRecordsError) as caught:
@@ -91,7 +93,7 @@ def test_a_refusal_quotes_no_vince_value():
     assert caught.value.vuid == "999901"
 
 
-def test_a_case_with_no_report_seats_no_reporter():
+def test_a_case_with_no_report_seats_no_reporter() -> None:
     raw = reads(ACTIVE)
     raw["report"] = None
     reading = _translate(raw)
@@ -108,7 +110,7 @@ def test_a_case_with_no_report_seats_no_reporter():
     assert len(opening) == 3
 
 
-def test_a_report_with_no_date_is_untranslated_with_no_time():
+def test_a_report_with_no_date_is_untranslated_with_no_time() -> None:
     raw = reads(ACTIVE)
     raw["report"]["date_submitted"] = None
     reading = _translate(raw)
@@ -120,7 +122,7 @@ def test_a_report_with_no_date_is_untranslated_with_no_time():
     _clean(reading)
 
 
-def test_a_report_submitted_after_the_case_opened_is_a_rule_conflict():
+def test_a_report_submitted_after_the_case_opened_is_a_rule_conflict() -> None:
     raw = reads(ACTIVE)
     raw["report"]["date_submitted"] = "2026-01-06T00:00:00Z"
     reading = _translate(raw)
@@ -140,7 +142,9 @@ def test_a_report_submitted_after_the_case_opened_is_a_rule_conflict():
         ("posts", "created", "post with no created"),
     ],
 )
-def test_an_undated_item_is_untranslated_with_no_time(read, field, fact):
+def test_an_undated_item_is_untranslated_with_no_time(
+    read: str, field: str, fact: str
+) -> None:
     raw = reads(ACTIVE)
     raw[read][0][field] = None
     reading = _translate(raw)
@@ -148,7 +152,7 @@ def test_an_undated_item_is_untranslated_with_no_time(read, field, fact):
     _clean(reading)
 
 
-def test_statuses_of_an_unseated_vendor_have_no_counterpart():
+def test_statuses_of_an_unseated_vendor_have_no_counterpart() -> None:
     raw = reads(ACTIVE)
     raw["vendors"][0]["date_added"] = None
     facts = _facts(_translate(raw))
@@ -160,7 +164,9 @@ def test_statuses_of_an_unseated_vendor_have_no_counterpart():
         ) in facts
 
 
-def test_an_affected_status_with_no_date_is_untranslated_with_no_time():
+def test_an_affected_status_with_no_date_is_untranslated_with_no_time() -> (
+    None
+):
     raw = reads(ACTIVE)
     raw["vendors/vuls"][0]["statement_date"] = None
     reading = _translate(raw)
@@ -174,7 +180,7 @@ def test_an_affected_status_with_no_date_is_untranslated_with_no_time():
     assert "VINCE-RM-05" not in rules
 
 
-def test_a_vendor_listed_twice_is_a_rule_conflict():
+def test_a_vendor_listed_twice_is_a_rule_conflict() -> None:
     raw = reads(ACTIVE)
     raw["vendors"].append(dict(raw["vendors"][0]))
     reading = _translate(raw)
@@ -186,7 +192,7 @@ def test_a_vendor_listed_twice_is_a_rule_conflict():
     _clean(reading)
 
 
-def test_an_item_that_does_not_parse_is_an_unknown_value():
+def test_an_item_that_does_not_parse_is_an_unknown_value() -> None:
     raw = reads(ACTIVE)
     raw["vendors"][1]["vendor"] = 42
     raw["vuls"] = {"not": "a list"}
@@ -198,7 +204,7 @@ def test_an_item_that_does_not_parse_is_an_unknown_value():
     _clean(reading)
 
 
-def test_a_malformed_cve_is_untranslated_and_the_vul_kept():
+def test_a_malformed_cve_is_untranslated_and_the_vul_kept() -> None:
     raw = reads(ACTIVE)
     raw["vuls"][0]["cve"] = "CVE-nope"
     reading = _translate(raw)
@@ -215,7 +221,7 @@ def test_a_malformed_cve_is_untranslated_and_the_vul_kept():
     ]
 
 
-def test_an_inactive_case_with_no_modified_time_is_untranslated():
+def test_an_inactive_case_with_no_modified_time_is_untranslated() -> None:
     raw = reads(INACTIVE)
     raw["case"]["modified"] = None
     reading = _translate(raw)
@@ -227,7 +233,7 @@ def test_an_inactive_case_with_no_modified_time_is_untranslated():
     assert "VINCE-CA-03" not in {i.rule_id for i in reading.inferences}
 
 
-def test_a_closure_before_cert_cc_s_last_step_is_a_rule_conflict():
+def test_a_closure_before_cert_cc_s_last_step_is_a_rule_conflict() -> None:
     raw = reads(INACTIVE)
     raw["case"]["modified"] = "2026-01-04T00:00:00Z"
     reading = _translate(raw)
@@ -239,7 +245,7 @@ def test_a_closure_before_cert_cc_s_last_step_is_a_rule_conflict():
     _clean(reading)
 
 
-def test_a_published_note_with_no_date_is_untranslated():
+def test_a_published_note_with_no_date_is_untranslated() -> None:
     raw = reads(INACTIVE)
     raw["note"]["datefirstpublished"] = None
     reading = _translate(raw)
@@ -252,7 +258,7 @@ def test_a_published_note_with_no_date_is_untranslated():
     assert reached.pxa.name == "pxa"
 
 
-def test_a_published_note_on_an_embargoed_case_translates():
+def test_a_published_note_on_an_embargoed_case_translates() -> None:
     raw = reads(INACTIVE)
     raw["case"]["due_date"] = "2026-06-01T00:00:00Z"
     reading = _translate(raw)
@@ -261,7 +267,9 @@ def test_a_published_note_on_an_embargoed_case_translates():
     assert reached.pxa.name == "Pxa"
 
 
-def test_the_translation_logs_no_case_content(caplog):
+def test_the_translation_logs_no_case_content(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
     caplog.set_level(logging.DEBUG)
     raw = reads(ACTIVE)
     _translate(raw)
@@ -291,8 +299,11 @@ def test_the_translation_logs_no_case_content(caplog):
     ],
 )
 def test_a_read_that_does_not_parse_is_an_unknown_value(
-    stem, read, value, source
-):
+    stem: str,
+    read: str,
+    value: dict[str, str] | list[dict[str, str]] | str,
+    source: str,
+) -> None:
     raw = reads(stem)
     raw[read] = value
     reading = _translate(raw)
@@ -302,7 +313,7 @@ def test_a_read_that_does_not_parse_is_an_unknown_value(
     _clean(reading)
 
 
-def test_a_post_with_no_content_has_no_counterpart():
+def test_a_post_with_no_content_has_no_counterpart() -> None:
     raw = reads(ACTIVE)
     raw["posts"][0]["content"] = ""
     assert (
@@ -312,7 +323,7 @@ def test_a_post_with_no_content_has_no_counterpart():
     ) in _facts(_translate(raw))
 
 
-def test_a_case_with_no_status_adds_nothing():
+def test_a_case_with_no_status_adds_nothing() -> None:
     raw = reads(UNKNOWN)
     raw["case"]["status"] = None
     reading = _translate(raw)
@@ -331,7 +342,7 @@ def _two_of_each(raw: dict[str, Any]) -> dict[str, Any]:
     return raw
 
 
-def test_every_entry_and_status_has_its_own_id():
+def test_every_entry_and_status_has_its_own_id() -> None:
     reading = _translate(_two_of_each(reads(ACTIVE)))
     rules = [i.rule_id for i in reading.inferences]
     assert rules.count("VINCE-RM-05") == 4  # Valid and Accepted, twice
@@ -350,7 +361,7 @@ def test_every_entry_and_status_has_its_own_id():
 
 
 @pytest.mark.parametrize("absent", ["null", "missing"])
-def test_a_list_read_vince_answered_404_holds_nothing(absent):
+def test_a_list_read_vince_answered_404_holds_nothing(absent: str) -> None:
     raw = reads(ACTIVE)
     if absent == "null":
         raw["posts"] = None
@@ -361,7 +372,7 @@ def test_a_list_read_vince_answered_404_holds_nothing(absent):
     assert all("posts" not in u.source_record for u in reading.untranslated)
 
 
-def test_an_unpublished_note_states_no_public_awareness():
+def test_an_unpublished_note_states_no_public_awareness() -> None:
     raw = reads(INACTIVE)
     raw["note"]["published"] = False
     reading = _translate(raw)
@@ -382,7 +393,9 @@ def test_an_unpublished_note_states_no_public_awareness():
         (("contact_org", "contact_name", "contact_email"), "reporter"),
     ],
 )
-def test_a_shared_reporter_is_named_by_its_contact(cleared, name):
+def test_a_shared_reporter_is_named_by_its_contact(
+    cleared: tuple, name: str
+) -> None:
     raw = reads(ACTIVE)
     for key in cleared:
         raw["report"][key] = ""
@@ -391,7 +404,7 @@ def test_a_shared_reporter_is_named_by_its_contact(cleared, name):
     assert "VINCE-PA-04" not in {i.rule_id for i in reading.inferences}
 
 
-def test_the_reporter_s_id_carries_no_contact_detail():
+def test_the_reporter_s_id_carries_no_contact_detail() -> None:
     shared = reads(ACTIVE)
     other = reads(ACTIVE)
     other["report"]["contact_email"] = "someone.else@example.org"
@@ -416,7 +429,7 @@ def test_the_reporter_s_id_carries_no_contact_detail():
     assert reporter(shared) != reporter(withheld)
 
 
-def test_a_vuls_description_is_its_items_description_note():
+def test_a_vuls_description_is_its_items_description_note() -> None:
     """VINCE-CT-01: the vul's description travels as one ``vulNotes``
     entry of category ``description``, its body in ``content`` (CM-05-018)."""
     raw = reads(ACTIVE)
@@ -430,7 +443,7 @@ def test_a_vuls_description_is_its_items_description_note():
     ]
 
 
-def test_a_vul_with_no_description_has_no_notes():
+def test_a_vul_with_no_description_has_no_notes() -> None:
     raw = reads(ACTIVE)
     raw["vuls"][0]["description"] = None
     items = records(_translate(raw), "VulnerabilityItem")
@@ -438,7 +451,7 @@ def test_a_vul_with_no_description_has_no_notes():
     assert items[0].get("vulNotes", []) == []
 
 
-def test_a_vul_listed_twice_is_a_rule_conflict():
+def test_a_vul_listed_twice_is_a_rule_conflict() -> None:
     raw = reads(ACTIVE)
     raw["vuls"].append(dict(raw["vuls"][0]))
     reading = _translate(raw)
@@ -450,7 +463,7 @@ def test_a_vul_listed_twice_is_a_rule_conflict():
     assert len(records(reading, "VulnerabilityItem")) == 2
 
 
-def test_a_blank_vendor_name_does_not_parse():
+def test_a_blank_vendor_name_does_not_parse() -> None:
     raw = reads(ACTIVE)
     raw["vendors"][2]["vendor"] = "   "
     facts = {(s, reason) for s, _, reason in _facts(_translate(raw))}
@@ -474,8 +487,8 @@ def _agreed(reading: CaseReading) -> set[str]:
     [("2026-04-06T00:00:00Z", True), ("2026-04-07T00:00:00Z", False)],
 )
 def test_a_vendor_added_after_the_embargo_ended_agrees_to_nothing(
-    added, agrees
-):
+    added: str, agrees: bool
+) -> None:
     raw = reads(ACTIVE)
     raw["vendors"].append(dict(raw["vendors"][0], vendor="Late Vendor"))
     raw["vendors"][-1]["date_added"] = added
@@ -496,7 +509,9 @@ def test_a_vendor_added_after_the_embargo_ended_agrees_to_nothing(
     ("as_of", "em"),
     [(AT_DUE_DATE - timedelta(days=1), "ACTIVE"), (AT_DUE_DATE, "EXITED")],
 )
-def test_a_case_status_after_the_embargo_ended_states_it_exited(as_of, em):
+def test_a_case_status_after_the_embargo_ended_states_it_exited(
+    as_of: datetime, em: str
+) -> None:
     raw = reads(ACTIVE)
     raw["note"] = dict(reads(INACTIVE)["note"], dateupdated=None)
     raw["note"]["datefirstpublished"] = "2026-04-06T00:00:00Z"
@@ -538,7 +553,7 @@ def _beta_rows(raw: dict[str, Any]) -> list[dict[str, Any]]:
     ]
 
 
-def test_a_vendor_not_affected_by_every_vul_is_invalid():
+def test_a_vendor_not_affected_by_every_vul_is_invalid() -> None:
     rm, rules = _vendor_outcome(
         _translate(reads(ACTIVE)), "Synthetic Vendor Beta"
     )
@@ -546,7 +561,7 @@ def test_a_vendor_not_affected_by_every_vul_is_invalid():
     assert rules == {"VINCE-RM-04", "VINCE-RM-06"}
 
 
-def test_a_vendor_silent_on_a_vul_stays_received():
+def test_a_vendor_silent_on_a_vul_stays_received() -> None:
     raw = reads(ACTIVE)
     raw["vendors/vuls"].remove(_beta_rows(raw)[1])
     reading = _translate(raw)
@@ -556,7 +571,7 @@ def test_a_vendor_silent_on_a_vul_stays_received():
     assert rules == {"VINCE-RM-04", "VINCE-RM-07"}
 
 
-def test_a_vendor_with_a_dropped_status_stays_received():
+def test_a_vendor_with_a_dropped_status_stays_received() -> None:
     raw = reads(ACTIVE)
     _beta_rows(raw)[1]["status"] = "Fixed"
     reading = _translate(raw)
@@ -571,7 +586,7 @@ def test_a_vendor_with_a_dropped_status_stays_received():
     assert rules == {"VINCE-RM-04", "VINCE-RM-07"}
 
 
-def test_a_vendor_with_no_status_is_any_other_mix():
+def test_a_vendor_with_no_status_is_any_other_mix() -> None:
     raw = reads(ACTIVE)
     for row in _beta_rows(raw):
         raw["vendors/vuls"].remove(row)
@@ -583,7 +598,7 @@ def test_a_vendor_with_no_status_is_any_other_mix():
 # -- a post credits one participant -----------------------------------------
 
 
-def test_a_post_whose_org_two_participants_claim_is_a_rule_conflict():
+def test_a_post_whose_org_two_participants_claim_is_a_rule_conflict() -> None:
     raw = reads(ACTIVE)
     raw["report"]["contact_org"] = "Synthetic Vendor Alpha"
     reading = _translate(raw)
@@ -610,8 +625,8 @@ def test_a_post_whose_org_two_participants_claim_is_a_rule_conflict():
     ],
 )
 def test_a_record_dated_before_the_case_opened_is_a_rule_conflict(
-    read, index, field, source
-):
+    read: str, index: int | None, field: str, source: str
+) -> None:
     raw = reads(ACTIVE)
     raw["note"] = dict(
         reads(INACTIVE)["note"], dateupdated=None, revision=None
@@ -639,7 +654,9 @@ def test_a_record_dated_before_the_case_opened_is_a_rule_conflict(
 
 
 @pytest.mark.parametrize("case", [["999901"], "999901", 7])
-def test_a_case_read_that_is_not_a_record_is_refused_unnamed(case):
+def test_a_case_read_that_is_not_a_record_is_refused_unnamed(
+    case: int | list[str] | str,
+) -> None:
     raw = reads(ACTIVE)
     raw["case"] = case
     with pytest.raises(VinceCaseRecordsError) as caught:
@@ -648,7 +665,7 @@ def test_a_case_read_that_is_not_a_record_is_refused_unnamed(case):
     assert caught.value.violations
 
 
-def test_a_blank_vuid_names_no_case():
+def test_a_blank_vuid_names_no_case() -> None:
     raw = reads(ACTIVE)
     raw["case"]["vuid"] = "  "
     with pytest.raises(VinceCaseRecordsError) as caught:

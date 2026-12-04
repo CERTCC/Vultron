@@ -6,6 +6,9 @@ token set MS-12-006 names, the domain-English shapes it must leave alone, and
 the carrier sets the MS-12-007 guard and the MS-12-008 assertion read.
 """
 
+from pathlib import Path
+from typing import Any
+
 import pytest
 
 from test.metadata.specs._helpers import write_yaml
@@ -15,11 +18,11 @@ from vultron.metadata.specs.kind_classification import (
     suppression_carriers,
     suppression_status_lines,
 )
-from vultron.metadata.specs.registry import load_registry
+from vultron.metadata.specs.registry import SpecRegistry, load_registry
 from vultron.metadata.specs.schema import LintWarningCode, StatementSpec
 
 
-def _spec(**fields) -> StatementSpec:
+def _spec(**fields: Any) -> StatementSpec:
     base = {
         "id": "TST-01-001",
         "priority": "MUST",
@@ -46,7 +49,9 @@ def _spec(**fields) -> StatementSpec:
         ("Composed from py_trees Selectors", "py_trees"),
     ],
 )
-def test_each_ms12_token_is_detected_and_named_whole(text, token):
+def test_each_ms12_token_is_detected_and_named_whole(
+    text: str, token: str
+) -> None:
     """Every member of MS-12-006's closed set matches, widened to its path."""
     assert code_reference_in(_spec(statement=text)) == ("statement", token)
 
@@ -65,13 +70,13 @@ def test_each_ms12_token_is_detected_and_named_whole(text, token):
         "Reader pages under `docs/test/` are excluded",
     ],
 )
-def test_domain_english_and_lookalikes_do_not_match(text):
+def test_domain_english_and_lookalikes_do_not_match(text: str) -> None:
     """Backticked wire field names, bare `module`/`class`/`function`, and
     tokens that merely contain a code word are not codebase references."""
     assert code_reference_in(_spec(statement=text)) is None
 
 
-def test_token_is_not_widened_across_a_line_break():
+def test_token_is_not_widened_across_a_line_break() -> None:
     """The reported token stops at a newline before the match, not just at the start of the text."""
     hit = code_reference_in(
         _spec(statement="Pinned by the ratchet.\ntest/architecture/test_x.py")
@@ -79,7 +84,7 @@ def test_token_is_not_widened_across_a_line_break():
     assert hit == ("statement", "test/architecture/test_x.py")
 
 
-def test_verification_is_not_scanned():
+def test_verification_is_not_scanned() -> None:
     """A verification clause naming its test is not a code reference (#3943).
 
     MS-10-003 and MS-15-001 oblige the path; it says nothing about whether the
@@ -89,7 +94,7 @@ def test_verification_is_not_scanned():
     assert code_reference_in(spec) is None
 
 
-def test_statement_hit_is_reported_whatever_verification_names():
+def test_statement_hit_is_reported_whatever_verification_names() -> None:
     spec = _spec(
         statement="Nodes MUST be py_trees behaviours",
         verification="Covered by `test/demo/test_flow.py`",
@@ -97,8 +102,10 @@ def test_statement_hit_is_reported_whatever_verification_names():
     assert code_reference_in(spec) == ("statement", "py_trees")
 
 
-def _registry_with_carriers(tmp_path):
-    def item(spec_id, kind, priority, **extra):
+def _registry_with_carriers(tmp_path: Path) -> SpecRegistry:
+    def item(
+        spec_id: str, kind: str, priority: str, **extra: Any
+    ) -> dict[str, Any]:
         return {
             "id": spec_id,
             "priority": priority,
@@ -167,7 +174,7 @@ def _registry_with_carriers(tmp_path):
     return load_registry(tmp_path)
 
 
-def test_missing_story_carriers_include_every_carrier(tmp_path):
+def test_missing_story_carriers_include_every_carrier(tmp_path: Path) -> None:
     """MS-12-007 collects carriers whether or not SR-11-003 would fire."""
     specs = tmp_path / "specs"
     specs.mkdir()
@@ -192,15 +199,15 @@ def test_missing_story_carriers_include_every_carrier(tmp_path):
     ],
 )
 def test_suppression_carriers_match_only_the_named_code(
-    tmp_path, code, expected
-):
+    tmp_path: Path, code: LintWarningCode, expected: set[str]
+) -> None:
     """MS-12-007 and MS-12-008 each collect their own code's carriers."""
     assert suppression_carriers(_registry_with_carriers(tmp_path), code) == (
         expected
     )
 
 
-def test_suppression_status_lines_report_live_totals(tmp_path):
+def test_suppression_status_lines_report_live_totals(tmp_path: Path) -> None:
     """spec-lint prints each MS-12 suppression total, computed (AC-5, #4315)."""
     assert suppression_status_lines(_registry_with_carriers(tmp_path)) == [
         "[INFO] lint_suppress missing_story_reference: 4 spec(s) carry it",

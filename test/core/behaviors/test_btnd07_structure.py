@@ -213,7 +213,7 @@ def test_tree_files_not_inside_nodes(area: Path) -> None:
 # ---------------------------------------------------------------------------
 
 
-@pytest.mark.parametrize("area,module", _LEAF_PARAMS)
+@pytest.mark.parametrize(("area", "module"), _LEAF_PARAMS)
 def test_leaf_module_line_count(area: Path, module: Path) -> None:
     """BTND-07-004: nodes/ leaf modules MUST NOT exceed 500 lines.
 

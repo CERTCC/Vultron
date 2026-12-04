@@ -189,7 +189,8 @@ class TestVultronCaseIdContract:
 
     def test_auto_generated_id_is_nonempty(self) -> None:
         case = make(VulnerabilityCase, attributed_to=CASE_OWNER_ID)
-        assert case.id_ and case.id_.strip()
+        assert case.id_
+        assert case.id_.strip()
 
 
 class TestCheckAutoCaseCreationEnabledNode:

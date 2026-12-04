@@ -89,7 +89,7 @@ def _collect_violations() -> frozenset[str]:
 KNOWN_VIOLATIONS: frozenset[str] = frozenset()
 
 
-def test_core_does_not_import_adapters():
+def test_core_does_not_import_adapters() -> None:
     """vultron/core/ must not import from vultron/adapters/ at any code path.
 
     Spec: ARCH-01-001

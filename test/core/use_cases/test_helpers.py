@@ -68,7 +68,7 @@ _PARTICIPANT_ID = f"{_CASE_ID}/participants/vendor-001"
 _ALT_PARTICIPANT_ID = f"{_CASE_ID}/participants/vendor-alt"
 
 
-@pytest.fixture()
+@pytest.fixture
 def dl() -> SqliteDataLayer:
     return SqliteDataLayer(
         "sqlite:///:memory:",
@@ -76,7 +76,7 @@ def dl() -> SqliteDataLayer:
     )
 
 
-@pytest.fixture()
+@pytest.fixture
 def participant() -> CaseParticipant:
     return make(
         CaseParticipant,
@@ -87,7 +87,7 @@ def participant() -> CaseParticipant:
     )
 
 
-@pytest.fixture()
+@pytest.fixture
 def seeded_case(
     dl: SqliteDataLayer, participant: CaseParticipant
 ) -> VulnerabilityCase:
@@ -156,7 +156,7 @@ class TestResolveCaseParticipantIdForActor:
         )
         # Store participant inline (not as a string ID) — simulates wire-layer
         # round-trips where objects arrive embedded rather than referenced.
-        case.case_participants.append(participant)  # type: ignore[arg-type]
+        case.case_participants.append(participant)
         case.actor_participant_index[_ACTOR_ID] = _PARTICIPANT_ID
         dl.create(participant)
         dl.create(case)
@@ -283,7 +283,7 @@ _VENDOR_ACTOR_ID = "https://example.org/actors/vendor-002"
 _VENDOR_PARTICIPANT_ID = f"{_CM_CASE_ID}/participants/vendor-002"
 
 
-@pytest.fixture()
+@pytest.fixture
 def cm_dl() -> SqliteDataLayer:
     return SqliteDataLayer(
         "sqlite:///:memory:",
@@ -291,7 +291,7 @@ def cm_dl() -> SqliteDataLayer:
     )
 
 
-@pytest.fixture()
+@pytest.fixture
 def cm_participant() -> CaseParticipant:
     return make(
         CaseParticipant,
@@ -302,7 +302,7 @@ def cm_participant() -> CaseParticipant:
     )
 
 
-@pytest.fixture()
+@pytest.fixture
 def vendor_participant() -> CaseParticipant:
     return make(
         CaseParticipant,
@@ -355,7 +355,7 @@ class TestResolveCaseManagerId:
             id_=_CM_CASE_ID,
             name="CM Inline Test",
         )
-        case.case_participants.append(cm_participant)  # type: ignore[arg-type]
+        case.case_participants.append(cm_participant)
         result = resolve_case_manager_id(cast(VulnerabilityCase, case), cm_dl)
         assert result == _CM_ACTOR_ID
 
@@ -820,7 +820,8 @@ class TestIdempotentCreateReportsWhatItDid:
             dl, participant.type_, participant.id_, participant, "Participant"
         )
         assert result.disposition is HandlerDisposition.SKIPPED
-        assert result.reason is not None and "already stored" in result.reason
+        assert result.reason is not None
+        assert "already stored" in result.reason
 
     @pytest.mark.parametrize(
         ("type_key", "id_key"), [(None, "urn:x:1"), ("Note", None), ("", "")]
@@ -857,7 +858,8 @@ class TestIdempotentCreateReportsWhatItDid:
             "Participant",
         )
         assert result.disposition is HandlerDisposition.SKIPPED
-        assert result.reason is not None and "already stored" in result.reason
+        assert result.reason is not None
+        assert "already stored" in result.reason
 
     def test_missing_object_reports_skipped(self, dl: SqliteDataLayer) -> None:
         result = idempotent_store(dl, "Note", "urn:x:absent", None, "Note")
@@ -868,5 +870,6 @@ class TestIdempotentCreateReportsWhatItDid:
         ref = make(CoreObject, id_="urn:x:bare", type_=None)
         result = idempotent_store(dl, "Note", ref.id_, ref, "Note")
         assert result.disposition is HandlerDisposition.SKIPPED
-        assert result.reason is not None and "bare reference" in result.reason
+        assert result.reason is not None
+        assert "bare reference" in result.reason
         assert dl.read("urn:x:bare") is None

@@ -24,8 +24,10 @@ An Offer whose deadline has already passed when it is delivered stands in
 for one that expired while it waited, so no test sleeps.
 """
 
-from datetime import timedelta
+from collections.abc import Callable
+from datetime import datetime, timedelta
 from typing import Any
+from unittest.mock import MagicMock
 
 import pytest
 
@@ -46,6 +48,7 @@ from test.core.use_cases.received.actor.test_ownership import (
 from test.support.act_runner import run_tree
 from test.support.ledger import commit_case_manager_closure
 from test.support.objects import authored_at
+from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.core.models._helpers import now_utc
 from vultron.core.models.use_case_result import HandlerDisposition
 from vultron.wire.as2.factories import (
@@ -53,16 +56,23 @@ from vultron.wire.as2.factories import (
 )
 
 
-def _past() -> Any:
+def _past() -> datetime:
     """A deadline that has already passed, at the clock's precision."""
     return now_utc() - timedelta(seconds=5)
 
 
-def _future() -> Any:
+def _future() -> datetime:
     return now_utc() + timedelta(hours=1)
 
 
-def _expired_offer(make_payload, case_id: str):
+def _expired_offer(
+    make_payload: Callable[..., Any], case_id: str
+) -> tuple[
+    SqliteDataLayer,
+    Callable[..., tuple[HandlerDisposition, Any]],
+    MagicMock,
+    Any,
+]:
     """A CASE_MANAGER store holding one open Offer whose deadline passed."""
     dl, deliver, trigger_activity = _ownership_offer_harness(
         make_payload, case_id
@@ -74,7 +84,7 @@ def _expired_offer(make_payload, case_id: str):
     return dl, deliver, trigger_activity, offer
 
 
-def _trace(dl) -> tuple[list[str], list[str]]:
+def _trace(dl: SqliteDataLayer) -> tuple[list[str], list[str]]:
     """The CASE_MANAGER's ledger and outbox, to show a reply added neither."""
     return _semantic_types(dl), list(dl.outbox_list())
 
@@ -85,7 +95,9 @@ class TestLateAnswerIsRefused:
 
     @pytest.mark.spec("CM-21-016")
     @pytest.mark.spec("CM-21-017")
-    def test_late_accept_moves_no_role_and_ledgers_nothing(self, make_payload):
+    def test_late_accept_moves_no_role_and_ledgers_nothing(
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         case_id = "https://example.org/cases/case_dl_accept"
         dl, _, _, offer = _expired_offer(make_payload, case_id)
         roles_before = _owner_roles(dl, case_id)
@@ -94,7 +106,8 @@ class TestLateAnswerIsRefused:
         result = _accept(dl, make_payload, offer)
 
         assert result.disposition is HandlerDisposition.REFUSED
-        assert result.reason is not None and "CM-21-016" in result.reason
+        assert result.reason is not None
+        assert "CM-21-016" in result.reason
         assert "expired" in result.reason
         assert _owner(dl, case_id) == _VENDOR_ID
         assert _owner_roles(dl, case_id) == roles_before
@@ -103,7 +116,9 @@ class TestLateAnswerIsRefused:
         assert _ledger_adds(dl, before[1]) == []
 
     @pytest.mark.spec("CM-21-016")
-    def test_late_reject_is_refused_and_not_ledgered(self, make_payload):
+    def test_late_reject_is_refused_and_not_ledgered(
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         case_id = "https://example.org/cases/case_dl_reject"
         dl, _, _, offer = _expired_offer(make_payload, case_id)
         before = _trace(dl)
@@ -111,15 +126,16 @@ class TestLateAnswerIsRefused:
         result = _reject(dl, make_payload, offer)
 
         assert result.disposition is HandlerDisposition.REFUSED
-        assert result.reason is not None and "CM-21-016" in result.reason
+        assert result.reason is not None
+        assert "CM-21-016" in result.reason
         assert _semantic_types(dl) == before[0]
         assert _ledger_adds(dl, before[1]) == []
 
     @pytest.mark.spec("CM-21-016")
     @pytest.mark.spec("CM-21-017")
     def test_every_late_answer_is_refused_from_the_offers_end_time(
-        self, make_payload
-    ):
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """A second late answer is refused the same way: the deadline is read
         from the Offer each time, never from an entry an earlier one left."""
         case_id = "https://example.org/cases/case_dl_twice"
@@ -131,11 +147,14 @@ class TestLateAnswerIsRefused:
 
         assert first.disposition is HandlerDisposition.REFUSED
         assert second.disposition is HandlerDisposition.REFUSED
-        assert second.reason is not None and "expired" in second.reason
+        assert second.reason is not None
+        assert "expired" in second.reason
         assert _semantic_types(dl) == before
 
     @pytest.mark.spec("CM-21-016")
-    def test_answer_before_the_deadline_is_admitted(self, make_payload):
+    def test_answer_before_the_deadline_is_admitted(
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """A deadline that has not passed changes nothing about the Accept."""
         case_id = "https://example.org/cases/case_dl_in_time"
         dl, deliver, _ = _ownership_offer_harness(make_payload, case_id)
@@ -155,7 +174,9 @@ class TestAnExpiredOfferIsClosed:
     @pytest.mark.spec("CM-21-017")
     @pytest.mark.spec("CM-21-015")
     @pytest.mark.spec("CM-21-039")
-    def test_withdrawal_of_an_expired_offer_is_refused(self, make_payload):
+    def test_withdrawal_of_an_expired_offer_is_refused(
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """An expired Offer is closed, and a closed Offer cannot be withdrawn."""
         case_id = "https://example.org/cases/case_dl_undo"
         dl, _, _, offer = _expired_offer(make_payload, case_id)
@@ -164,7 +185,8 @@ class TestAnExpiredOfferIsClosed:
         result = _undo(dl, make_payload, offer)
 
         assert result.disposition is HandlerDisposition.REFUSED
-        assert result.reason is not None and "CM-21-017" in result.reason
+        assert result.reason is not None
+        assert "CM-21-017" in result.reason
         assert _semantic_types(dl) == before[0]
         assert _ledger_adds(dl, before[1]) == []
 
@@ -172,8 +194,8 @@ class TestAnExpiredOfferIsClosed:
     @pytest.mark.spec("CM-21-014")
     @pytest.mark.spec("CM-21-035")
     def test_new_proposal_after_an_expired_offer_is_admitted(
-        self, make_payload
-    ):
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """The expired Offer does not block the next one, and nothing but the
         new proposal and its Offer is ledgered."""
         case_id = "https://example.org/cases/case_dl_reoffer"
@@ -194,8 +216,8 @@ class TestAnExpiredOfferIsClosed:
 
     @pytest.mark.spec("CM-21-014")
     def test_new_proposal_while_an_offer_is_still_open_is_refused(
-        self, make_payload
-    ):
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """The deadline reading closes only an Offer that is past it."""
         case_id = "https://example.org/cases/case_dl_still_open"
         dl, deliver, _ = _ownership_offer_harness(make_payload, case_id)
@@ -208,7 +230,9 @@ class TestAnExpiredOfferIsClosed:
         assert _semantic_types(dl) == before
 
     @pytest.mark.spec("CM-21-017")
-    def test_an_offer_without_a_deadline_never_expires(self, make_payload):
+    def test_an_offer_without_a_deadline_never_expires(
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         case_id = "https://example.org/cases/case_dl_none"
         dl, deliver, _ = _ownership_offer_harness(make_payload, case_id)
         _, offer = deliver(_COORDINATOR_ID, f"{case_id}/offer")
@@ -231,13 +255,17 @@ class TestTheActivityIsNotTheEvidence:
         ids=["claims-before-deadline", "claims-after-deadline"],
     )
     @pytest.mark.parametrize(
-        "deadline_seconds, expired",
+        ("deadline_seconds", "expired"),
         [(-5, True), (120, False)],
         ids=["deadline-passed", "deadline-ahead"],
     )
     def test_claimed_published_time_does_not_change_the_verdict(
-        self, make_payload, claimed_minutes, deadline_seconds, expired
-    ):
+        self,
+        make_payload: Callable[..., Any],
+        claimed_minutes: int,
+        deadline_seconds: int,
+        expired: bool,
+    ) -> None:
         """Whatever the Accept claims about when it was sent, its fate is
         decided from the CASE_MANAGER's clock and the Offer's end_time."""
         case_id = "https://example.org/cases/case_dl_published"
@@ -267,7 +295,9 @@ class TestTheActivityIsNotTheEvidence:
 @pytest.mark.spec("CM-21-005")
 @pytest.mark.spec("CM-21-016")
 @pytest.mark.spec("CM-21-041")
-def test_the_offer_carries_the_proposals_deadline(make_payload):
+def test_the_offer_carries_the_proposals_deadline(
+    make_payload: Callable[..., Any],
+) -> None:
     """The proposal's inner Offer names the deadline, and the Offer the
     CASE_MANAGER makes, the one the transferee answers, carries it."""
     case_id = "https://example.org/cases/case_dl_forward"
@@ -287,7 +317,7 @@ def test_the_offer_carries_the_proposals_deadline(make_payload):
 @pytest.mark.spec("HP-01-006")
 @pytest.mark.spec("CM-21-016")
 @pytest.mark.parametrize(
-    "reply, sender",
+    ("reply", "sender"),
     [
         # Not the transferee: an outsider, and the offerer itself.
         (_accept, "https://example.org/users/mallory"),
@@ -297,8 +327,8 @@ def test_the_offer_carries_the_proposals_deadline(make_payload):
     ],
 )
 def test_late_reply_from_a_non_party_ledgers_nothing(
-    make_payload, reply, sender
-):
+    make_payload: Callable[..., Any], reply: Callable[..., Any], sender: str
+) -> None:
     case_id = "https://example.org/cases/case_dl_non_party"
     dl, _, _, offer = _expired_offer(make_payload, case_id)
     before = _trace(dl)
@@ -314,8 +344,8 @@ def test_late_reply_from_a_non_party_ledgers_nothing(
 @pytest.mark.spec("CM-23-013")
 @pytest.mark.spec("CM-23-039")
 def test_a_late_reply_changes_nothing_once_the_case_is_fully_closed(
-    make_payload,
-):
+    make_payload: Callable[..., Any],
+) -> None:
     """After the CASE_MANAGER's own RM.CLOSED entry the door guard ends the
     tree before any guard reads the Offer."""
     case_id = "https://example.org/cases/case_dl_closed"
@@ -326,13 +356,14 @@ def test_a_late_reply_changes_nothing_once_the_case_is_fully_closed(
     result = _accept(dl, make_payload, offer)
 
     assert result.disposition is HandlerDisposition.REFUSED
-    assert result.reason is not None and "CM-23-013" in result.reason
+    assert result.reason is not None
+    assert "CM-23-013" in result.reason
     assert _semantic_types(dl) == before
 
 
 @pytest.mark.spec("CM-21-017")
 @pytest.mark.spec("CM-21-036")
-def test_the_case_manager_authors_no_undo_of_an_offer():
+def test_the_case_manager_authors_no_undo_of_an_offer() -> None:
     """``Undo(Offer)`` is the Case Owner's withdrawal, never the CASE_MANAGER's.
 
     The declared sender rule admits ``Undo(Offer)`` only from the Case Owner,
@@ -354,7 +385,9 @@ def test_the_case_manager_authors_no_undo_of_an_offer():
 
 @pytest.mark.spec("CM-21-017")
 @pytest.mark.spec("BT-17-001")
-def test_a_replica_never_evaluates_the_offers_deadline(make_payload):
+def test_a_replica_never_evaluates_the_offers_deadline(
+    make_payload: Callable[..., Any],
+) -> None:
     """Run at the transferee's replica, the CASE_MANAGER's reply is refused
     at the path stage, which the reply tree declares for the manager alone:
     the deadline check never runs, so a replica never judges the expiry
@@ -417,7 +450,9 @@ def test_a_replica_never_evaluates_the_offers_deadline(make_payload):
     )
 
     check = find_node(tree, OwnershipOfferOpenNode)
-    assert check is not None and check.status is Status.INVALID
+    assert check is not None
+    assert check.status is Status.INVALID
     stage = find_node(tree, ReceivedPathNode)
-    assert stage is not None and stage.status is Status.FAILURE
+    assert stage is not None
+    assert stage.status is Status.FAILURE
     assert stage.resolved_path is ReceivedPath.PARTICIPANT_REPLICA

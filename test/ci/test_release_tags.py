@@ -66,7 +66,8 @@ def test_newest_publish_tag_ignores_a_hand_pushed_tag() -> None:
         _hand("publish-2026-11-03.1"),
     ]
     newest = _tags.newest_publish_tag(tags)
-    assert newest is not None and newest.name == "publish-2026-11-02.1"
+    assert newest is not None
+    assert newest.name == "publish-2026-11-02.1"
     assert _tags.newest_publish_tag([_hand("publish-2026-11-03.1")]) is None
     assert _tags.newest_publish_tag([]) is None
 
@@ -75,7 +76,8 @@ def test_newest_publish_tag_ignores_a_hand_pushed_tag() -> None:
 def test_the_counter_orders_publishes_numerically() -> None:
     tags = [_bot("publish-2026-11-02.9"), _bot("publish-2026-11-02.10")]
     newest = _tags.newest_publish_tag(tags)
-    assert newest is not None and newest.name == "publish-2026-11-02.10"
+    assert newest is not None
+    assert newest.name == "publish-2026-11-02.10"
 
 
 @pytest.mark.spec("DOCBW-07-006")
@@ -172,11 +174,13 @@ def test_read_tags_records_tagger_commit_and_date(repo: Path) -> None:
         "publish-2026-11-02.3",
     }
     bot = on_first["publish-2026-11-02.1"]
-    assert bot.is_publish and bot.commit == first
+    assert bot.is_publish
+    assert bot.commit == first
     assert bot.created == datetime(2026, 11, 2, 6, 30, tzinfo=UTC)
     assert not on_first["publish-2026-11-02.2"].is_publish
     lightweight = on_first["publish-2026-11-02.3"]
-    assert not lightweight.annotated and lightweight.commit == first
+    assert not lightweight.annotated
+    assert lightweight.commit == first
 
     assert [t.name for t in _tags.workflow_publish_tags_on(first)] == [
         "publish-2026-11-02.1"
@@ -184,7 +188,8 @@ def test_read_tags_records_tagger_commit_and_date(repo: Path) -> None:
     assert [t.name for t in _tags.release_tags_on(first)] == ["v2026.11.0"]
     assert _tags.release_tags_on(second) == []
     newest = _tags.newest_publish_tag(_tags.publish_tags())
-    assert newest is not None and newest.commit == second
+    assert newest is not None
+    assert newest.commit == second
     assert _tags.has_publish_tag(first, _tags.publish_tags())
 
 
@@ -200,7 +205,8 @@ def test_tag_object_and_message_read_the_tag_itself(repo: Path) -> None:
     tag_as_bot(repo, "publish-2026-10-30.1")
     git(repo, "tag", "publish-2026-10-30.2")
     annotated = _tags.tag_object("publish-2026-10-30.1")
-    assert annotated is not None and annotated != head(repo)
+    assert annotated is not None
+    assert annotated != head(repo)
     assert _tags.tag_object("publish-2026-10-30.2") == head(repo)
     assert _tags.tag_object("publish-2026-10-30.9") is None
     assert "scheduled publish." in _tags.read_tag_message(

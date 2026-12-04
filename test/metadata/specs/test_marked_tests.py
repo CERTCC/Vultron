@@ -2,6 +2,9 @@
 
 import ast
 import uuid
+from collections.abc import Iterator
+from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -18,7 +21,7 @@ pytestmark = pytest.mark.spec("SR-05-017")
 
 
 @pytest.fixture(autouse=True)
-def _parse_every_time(tmp_path, monkeypatch):
+def _parse_every_time(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """Start from empty caches, so each test runs the parser."""
     monkeypatch.setenv(CACHE_DIR_ENV, str(tmp_path / "text-cache"))
     marked_tests.read_marked_file.cache_clear()
@@ -35,19 +38,19 @@ def _view(
     return {(c.test, c.spec_ids, c.xfail_reasons) for c in _cases(source)}
 
 
-def test_a_file_without_a_spec_marker_has_no_cases():
+def test_a_file_without_a_spec_marker_has_no_cases() -> None:
     assert (
         _cases("@pytest.mark.xfail(strict=True)\ndef test_a(): pass\n") == []
     )
 
 
-def test_a_decorated_test_is_one_case():
+def test_a_decorated_test_is_one_case() -> None:
     assert _view(
         "@pytest.mark.spec('A', 'B', reason='kw')\ndef test_a(): pass\n"
     ) == {("t.py::test_a", frozenset({"A", "B"}), ())}
 
 
-def test_marks_from_module_class_and_function_combine():
+def test_marks_from_module_class_and_function_combine() -> None:
     view = _view(
         "pytestmark = [pytest.mark.spec('M')]\n"
         "@pytest.mark.xfail(strict=True, reason='class')\n"
@@ -68,13 +71,13 @@ def test_marks_from_module_class_and_function_combine():
     }
 
 
-def test_a_bare_xfail_counts_with_no_reason():
+def test_a_bare_xfail_counts_with_no_reason() -> None:
     assert _view(
         "@pytest.mark.spec('A')\n@pytest.mark.xfail\ndef test_a(): pass\n"
     ) == {("t.py::test_a", frozenset({"A"}), (None,))}
 
 
-def test_parameter_sets_are_separate_cases():
+def test_parameter_sets_are_separate_cases() -> None:
     view = _view(
         "@pytest.mark.spec('F')\n"
         "@pytest.mark.parametrize('x', [\n"
@@ -91,7 +94,7 @@ def test_parameter_sets_are_separate_cases():
     }
 
 
-def test_two_parametrize_decorators_make_their_cross_product():
+def test_two_parametrize_decorators_make_their_cross_product() -> None:
     view = _view(
         "@pytest.mark.parametrize('x', [\n"
         "    pytest.param(1, marks=pytest.mark.spec('A')),\n"
@@ -108,7 +111,7 @@ def test_two_parametrize_decorators_make_their_cross_product():
     }
 
 
-def test_a_comprehension_yields_both_branches_of_a_conditional():
+def test_a_comprehension_yields_both_branches_of_a_conditional() -> None:
     view = _view(
         "@pytest.mark.spec('A')\n"
         "@pytest.mark.parametrize('x', [\n"
@@ -124,7 +127,7 @@ def test_a_comprehension_yields_both_branches_of_a_conditional():
     }
 
 
-def test_a_comprehension_of_xfail_params_is_xfail_only():
+def test_a_comprehension_of_xfail_params_is_xfail_only() -> None:
     view = _view(
         "@pytest.mark.spec('A')\n"
         "@pytest.mark.parametrize('x', [\n"
@@ -136,7 +139,7 @@ def test_a_comprehension_of_xfail_params_is_xfail_only():
     assert view == {("t.py::test_a", frozenset({"A"}), (None,))}
 
 
-def test_an_unreadable_argument_list_counts_as_one_unmarked_set():
+def test_an_unreadable_argument_list_counts_as_one_unmarked_set() -> None:
     view = _view(
         "@pytest.mark.spec('A')\n"
         "@pytest.mark.parametrize('x', _params())\n"
@@ -145,7 +148,7 @@ def test_an_unreadable_argument_list_counts_as_one_unmarked_set():
     assert view == {("t.py::test_a", frozenset({"A"}), ())}
 
 
-def test_a_reason_is_resolved_from_module_string_constants():
+def test_a_reason_is_resolved_from_module_string_constants() -> None:
     view = _view(
         "_ISSUE = 'Tracked by #12.'\n"
         "_BOTH: str = 'A: ' + _ISSUE\n"
@@ -165,24 +168,24 @@ def test_a_reason_is_resolved_from_module_string_constants():
     }
 
 
-def test_a_marked_case_is_xfail_only_with_a_reason_entry():
+def test_a_marked_case_is_xfail_only_with_a_reason_entry() -> None:
     assert MarkedCase("t", frozenset({"A"}), (None,)).is_xfail
     assert not MarkedCase("t", frozenset({"A"}), ()).is_xfail
 
 
-def test_issue_refs_are_sorted_and_unique():
+def test_issue_refs_are_sorted_and_unique() -> None:
     assert issue_refs("Tracked by #42 (source #7, #42).") == (7, 42)
     assert issue_refs("no issue") == ()
     assert issue_refs(None) == ()
 
 
-def test_a_file_that_does_not_parse_raises_naming_it():
+def test_a_file_that_does_not_parse_raises_naming_it() -> None:
     with pytest.raises(SyntaxError) as raised:
         marked_cases_in("broken.py", "@pytest.mark.spec('A')\ndef (:\n")
     assert raised.value.filename == "broken.py"
 
 
-def test_a_conditional_xfail_counts_as_holding():
+def test_a_conditional_xfail_counts_as_holding() -> None:
     """The report errs toward listing a gap: a condition is not evaluated."""
     assert _view(
         "@pytest.mark.spec('A')\n"
@@ -191,7 +194,7 @@ def test_a_conditional_xfail_counts_as_holding():
     ) == {("t.py::test_a", frozenset({"A"}), ("w",))}
 
 
-def test_an_unconditional_skip_holds_like_an_xfail():
+def test_an_unconditional_skip_holds_like_an_xfail() -> None:
     view = _view(
         "@pytest.mark.spec('A')\n"
         "@pytest.mark.skip(reason='later')\n"
@@ -210,7 +213,7 @@ def test_an_unconditional_skip_holds_like_an_xfail():
     }
 
 
-def test_an_empty_parameter_list_holds_like_a_skip():
+def test_an_empty_parameter_list_holds_like_a_skip() -> None:
     assert _view(
         "@pytest.mark.spec('A')\n"
         "@pytest.mark.parametrize('x', [])\n"
@@ -220,7 +223,9 @@ def test_an_empty_parameter_list_holds_like_a_skip():
     }
 
 
-def test_only_the_last_pytestmark_counts_and_its_parametrize_is_an_axis():
+def test_only_the_last_pytestmark_counts_and_its_parametrize_is_an_axis() -> (
+    None
+):
     view = _view(
         "pytestmark = pytest.mark.xfail(strict=True, reason='overwritten')\n"
         "pytestmark = [pytest.mark.spec('M'), pytest.mark.parametrize('x', [\n"
@@ -235,7 +240,7 @@ def test_only_the_last_pytestmark_counts_and_its_parametrize_is_an_axis():
     }
 
 
-def test_literal_param_ids_name_the_case():
+def test_literal_param_ids_name_the_case() -> None:
     view = _view(
         "@pytest.mark.parametrize('x', [\n"
         "    pytest.param(1, id='one', marks=pytest.mark.spec('A')),\n"
@@ -252,7 +257,7 @@ def test_literal_param_ids_name_the_case():
     }
 
 
-def test_param_ids_join_from_the_closest_parametrize_outward():
+def test_param_ids_join_from_the_closest_parametrize_outward() -> None:
     view = _view(
         "pytestmark = pytest.mark.parametrize('m', [pytest.param(1, id='M')])\n"
         "class TestC:\n"
@@ -266,7 +271,9 @@ def test_param_ids_join_from_the_closest_parametrize_outward():
     assert view == {("t.py::TestC::test_f[B-A-C-M]", frozenset({"A"}), ())}
 
 
-def test_async_tests_set_marks_and_set_or_generator_arguments_are_read():
+def test_async_tests_set_marks_and_set_or_generator_arguments_are_read() -> (
+    None
+):
     view = _view(
         "@pytest.mark.spec('A')\n"
         "@pytest.mark.parametrize('x', {\n"
@@ -287,7 +294,7 @@ def test_async_tests_set_marks_and_set_or_generator_arguments_are_read():
     }
 
 
-def test_a_spec_call_the_reader_cannot_place_gets_an_unheld_case():
+def test_a_spec_call_the_reader_cannot_place_gets_an_unheld_case() -> None:
     view = _view(
         "@pytest.mark.spec('A')\n"
         "@pytest.mark.xfail(strict=True, reason='r')\n"
@@ -303,12 +310,14 @@ def test_a_spec_call_the_reader_cannot_place_gets_an_unheld_case():
     }
 
 
-def test_reading_a_file_walks_its_spec_calls_once(monkeypatch):
+def test_reading_a_file_walks_its_spec_calls_once(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """The file's IDs and its unplaced IDs come from one walk (#5880)."""
     walks: list[object] = []
     real_walk = marked_tests._spec_calls
 
-    def counting_walk(tree, source):
+    def counting_walk(tree: ast.AST, source: str) -> Iterator[ast.Call]:
         walks.append(tree)
         return real_walk(tree, source)
 
@@ -326,12 +335,14 @@ def test_reading_a_file_walks_its_spec_calls_once(monkeypatch):
     assert len(walks) == 1
 
 
-def test_rereading_an_unchanged_file_parses_it_once(monkeypatch):
+def test_rereading_an_unchanged_file_parses_it_once(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """Checks in one run that read the test tree share each parse (#5880)."""
     parses: list[str] = []
     real_parse = ast.parse
 
-    def counting_parse(source, *args, **kwargs):
+    def counting_parse(source: str, *args: Any, **kwargs: Any) -> ast.Module:
         parses.append(source)
         return real_parse(source, *args, **kwargs)
 

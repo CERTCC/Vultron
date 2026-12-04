@@ -17,7 +17,7 @@
 
 from __future__ import annotations
 
-from typing import Any, ClassVar, Literal, Self, TypeAlias, TypedDict
+from typing import ClassVar, Literal, Self, TypeAlias, TypedDict
 
 from pydantic import ConfigDict, Field, field_validator, model_validator
 
@@ -33,7 +33,7 @@ from vultron.core.models.enums import VultronActorType
 from vultron.core.models.multikey import Multikey
 
 
-def endpoint_uri(endpoint: Any) -> str | None:
+def endpoint_uri(endpoint: object) -> str | None:
     """The address an actor's ``inbox``/``outbox`` value names, or ``None``.
 
     Accepts every shape an endpoint arrives in: a URI string, a collection
@@ -98,7 +98,7 @@ class CoreActor(CoreObject):
 
     @field_validator("inbox", "outbox", mode="before")
     @classmethod
-    def _coerce_collection_to_uri(cls, v: Any) -> str | None:
+    def _coerce_collection_to_uri(cls, v: object) -> str | None:
         """Hold an endpoint as the address it names (:func:`endpoint_uri`).
 
         When reading back from storage, inbox/outbox may be stored as a full
@@ -142,7 +142,7 @@ class CoreActor(CoreObject):
 
     @field_validator("assertion_method", mode="before")
     @classmethod
-    def _one_key_as_a_list(cls, v: Any) -> Any:
+    def _one_key_as_a_list(cls, v: object) -> object:
         """Read a single key object as a one-key list.
 
         JSON-LD lets a profile state one ``assertionMethod`` entry without a
@@ -180,7 +180,7 @@ class CoreActor(CoreObject):
 
     @field_validator("embargo_policy", mode="before")
     @classmethod
-    def _refuse_policy_reference(cls, v: Any) -> Any:
+    def _refuse_policy_reference(cls, v: object) -> object:
         """Refuse a policy named by URL, the pre-#4027 stored shape (EP-01-001).
 
         The old embargo-policy PUT stored the policy as a free-standing

@@ -160,7 +160,8 @@ class LogReportClaimsNode(ReceivedRequestInputMixin, DataLayerActionWithPorts):
     def _receiver_name(self) -> str | None:
         """The receiving actor's ``name``, which a vendor name is compared
         with (CSAF-04-007); ``None`` when its record names none."""
-        assert self.datalayer is not None and self.actor_id is not None
+        assert self.datalayer is not None
+        assert self.actor_id is not None
         actor = self.datalayer.read(self.actor_id)
         return actor.name if isinstance(actor, CoreActor) else None
 
@@ -279,7 +280,8 @@ class CheckOfferNamesReceiverInToNode(DataLayerConditionWithPorts):
         self.not_named_in_to = False
         if (f := self._require_datalayer_and_actor()) is not None:
             return f
-        assert self.datalayer is not None and self.actor_id is not None
+        assert self.datalayer is not None
+        assert self.actor_id is not None
         if self._event is None:
             self.feedback_message = (
                 "no received event on the blackboard to read the Offer's to"

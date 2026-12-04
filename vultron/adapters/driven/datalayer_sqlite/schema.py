@@ -214,7 +214,7 @@ def matches_short_id(full_id: str, short_id: str) -> bool:
     return strip_id_prefix(full_id) == short_id
 
 
-def _dimension_state(status: dict[str, Any], dimension: str) -> Any:
+def _dimension_state(status: dict[str, Any], dimension: str) -> object:
     """Return a status dict's state for *dimension* in any persisted shape.
 
     Three shapes are live and all three must be read:
@@ -243,7 +243,7 @@ def _dimension_state(status: dict[str, Any], dimension: str) -> Any:
     return status.get(f"{dimension}_state") or status.get(f"{dimension}State")
 
 
-def participant_status_summary(data: Any) -> str:
+def participant_status_summary(data: object) -> str:
     """Return a short debug summary of a CaseParticipant row's status list.
 
     Used by adapter logging on read/save to make read-after-write

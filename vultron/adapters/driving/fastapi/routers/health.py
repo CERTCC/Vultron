@@ -26,14 +26,16 @@ from vultron.adapters.driven import actor_hosts
 router = APIRouter(prefix="/health", tags=["Health"])
 
 
-@router.get("/live", operation_id="health_live")
-async def liveness():
+# response_model=None: the return annotation is for pyright only; FastAPI would
+# otherwise validate and document the response with it.
+@router.get("/live", operation_id="health_live", response_model=None)
+async def liveness() -> dict[str, str]:
     """Returns 200 if the process is running (OB-05-001)."""
     return {"status": "ok"}
 
 
-@router.get("/ready", operation_id="health_ready")
-async def readiness():
+@router.get("/ready", operation_id="health_ready", response_model=None)
+async def readiness() -> dict[str, str]:
     """Returns 200 if the service is ready to accept requests (OB-05-002).
 
     Probes the configured storage *location* rather than any single actor's

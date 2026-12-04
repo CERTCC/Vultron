@@ -161,7 +161,9 @@ class _BridgeSetup:
         )
 
     @staticmethod
-    def _inherited_port(key: str) -> Any:
+    # The blackboard holds each key's value untyped; the caller knows its key's
+    # type, so only ``Any`` lets it use the value as that type.
+    def _inherited_port(key: str) -> Any:  # noqa: ANN401
         """Return the port currently on the blackboard under *key*, or ``None``.
 
         Read straight out of ``Blackboard.storage`` rather than through a
@@ -175,7 +177,7 @@ class _BridgeSetup:
         self,
         tree: py_trees.behaviour.Behaviour,
         actor_id: str,
-        activity: Any = None,
+        activity: object = None,
         **context_data: Any,
     ) -> py_trees.trees.BehaviourTree:
         """

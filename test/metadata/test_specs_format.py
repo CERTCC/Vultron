@@ -12,7 +12,7 @@ SPECS_DIR = Path(__file__).parents[2] / "specs"
 ALLOWED_MD_FILES = {"README.md", "AGENTS.md"}
 
 
-def test_no_markdown_in_specs_except_readme():
+def test_no_markdown_in_specs_except_readme() -> None:
     """specs/ MUST contain no .md files other than README.md and AGENTS.md."""
     md_files = sorted(SPECS_DIR.glob("*.md"))
     unexpected = [f for f in md_files if f.name not in ALLOWED_MD_FILES]

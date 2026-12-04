@@ -27,6 +27,7 @@ once, as they arrived, and nothing nobody sent.
 from __future__ import annotations
 
 import asyncio
+from collections.abc import Iterator
 from typing import Any
 from unittest.mock import AsyncMock
 
@@ -74,7 +75,7 @@ _CASE_ID = "https://example.org/cases/case-replay"
 
 
 @pytest.fixture(autouse=True)
-def clear_actor_locks():
+def clear_actor_locks() -> Iterator[None]:
     from vultron.adapters.driving.fastapi.inbox_orchestration import pipeline
 
     pipeline._actor_inbox_locks.clear()
@@ -83,7 +84,7 @@ def clear_actor_locks():
 
 
 @pytest.fixture
-def dl():
+def dl() -> Iterator[SqliteDataLayer]:
     """The receiving replica's own store (ADR-0073)."""
     db = SqliteDataLayer("sqlite:///:memory:", actor_id=_RECEIVER)
     yield db
@@ -187,7 +188,9 @@ def _assert_archive_is_what_was_delivered(
 @pytest.mark.spec("SYNC-14-008")
 @pytest.mark.spec("SYNC-14-009")
 @pytest.mark.spec("CLP-10-017")
-def test_out_of_order_pair_converges_through_the_replay(dl, dispatcher):
+def test_out_of_order_pair_converges_through_the_replay(
+    dl: SqliteDataLayer, dispatcher: ActivityDispatcher
+) -> None:
     case = _case()
     add_case_manager_participant(dl, case, _CASE_MANAGER)
     e0, e1 = _chain(case.genesis_hash, 2)
@@ -212,7 +215,9 @@ def test_out_of_order_pair_converges_through_the_replay(dl, dispatcher):
 @pytest.mark.spec("SYNC-15-005")
 @pytest.mark.spec("SYNC-14-009")
 @pytest.mark.spec("CLP-10-017")
-def test_pre_genesis_entries_converge_through_the_replay(dl, dispatcher):
+def test_pre_genesis_entries_converge_through_the_replay(
+    dl: SqliteDataLayer, dispatcher: ActivityDispatcher
+) -> None:
     # The CASE_MANAGER's case embeds its own participant record, as every
     # seeded replica does (CP-09-004); the entries chain from its genesis.
     manager = make(
@@ -273,8 +278,8 @@ _REPORT_ID = "https://example.org/reports/report-replay"
 @pytest.mark.spec("SYNC-14-009")
 @pytest.mark.spec("CBT-01-001")
 def test_pre_genesis_entries_converge_on_the_report_receivers_introduction(
-    dl, dispatcher
-):
+    dl: SqliteDataLayer, dispatcher: ActivityDispatcher
+) -> None:
     """The reporter's replica drains on the Create that introduces the case.
 
     The report receiver, not the CASE_MANAGER, introduces the case to the

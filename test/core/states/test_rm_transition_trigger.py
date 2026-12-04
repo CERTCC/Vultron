@@ -26,7 +26,7 @@ from vultron.errors import VultronInvalidStateTransitionError
 
 @pytest.mark.parametrize("source", list(RM))
 @pytest.mark.parametrize("dest", list(RM))
-def test_a_trigger_exactly_for_each_edge(source, dest):
+def test_a_trigger_exactly_for_each_edge(source: RM, dest: RM) -> None:
     if is_valid_rm_transition(source, dest):
         assert rm_transition_trigger(source, dest) in RM_Trigger
     else:
@@ -36,7 +36,7 @@ def test_a_trigger_exactly_for_each_edge(source, dest):
             rm_transition_trigger(source, dest)
 
 
-def test_each_edge_names_its_own_trigger():
+def test_each_edge_names_its_own_trigger() -> None:
     assert rm_transition_trigger(RM.START, RM.RECEIVED) is RM_Trigger.RECEIVE
     assert rm_transition_trigger(RM.INVALID, RM.VALID) is RM_Trigger.VALIDATE
     assert rm_transition_trigger(RM.ACCEPTED, RM.DEFERRED) is RM_Trigger.DEFER

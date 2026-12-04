@@ -75,7 +75,7 @@ class TestALaterVendorJoins:
     """The later vendor's invite chain, and the roster it must fill."""
 
     @pytest.mark.spec("DEMOMA-21-003")
-    def test_the_roster_gate_expects_the_earlier_vendor_too(self):
+    def test_the_roster_gate_expects_the_earlier_vendor_too(self) -> None:
         """Vendor2's join waits for a roster that still holds Vendor1.
 
         The roster check is the causal precondition of Vendor2's own RM
@@ -142,7 +142,9 @@ class TestALaterVendorCloses:
         return session_cls, gate_wait, recorded, own_closure
 
     @pytest.mark.spec("DEMOMA-21-008")
-    def test_the_second_vendor_closes_and_its_own_replica_is_checked(self):
+    def test_the_second_vendor_closes_and_its_own_replica_is_checked(
+        self,
+    ) -> None:
         """Vendor2 sends its own ``Leave`` and verifies its own closure.
 
         A participant at ``RM.CLOSED`` is sent nothing after the entries
@@ -163,7 +165,7 @@ class TestALaterVendorCloses:
         assert not demo_failures()
 
     @pytest.mark.spec("CM-23-015")
-    def test_the_case_owner_leaves_after_every_other_departure(self):
+    def test_the_case_owner_leaves_after_every_other_departure(self) -> None:
         """The Coordinator leaves last, the later vendor among the others.
 
         A ``Leave`` sent after the owner's is not recorded (CM-23-013), and a
@@ -190,7 +192,9 @@ class TestALaterVendorsLedgerIsDumped:
     """The later vendor's replica is exported like every other participant's."""
 
     @pytest.mark.spec("DEMOMA-21-008")
-    def test_the_second_vendor_is_dumped_under_its_own_devlogs_name(self):
+    def test_the_second_vendor_is_dumped_under_its_own_devlogs_name(
+        self,
+    ) -> None:
         """Vendor2 gets its own devlogs directory, read from its own client.
 
         The invariant harness identifies a replica by that directory name
@@ -220,7 +224,7 @@ class TestALaterVendorsLedgerIsDumped:
         assert by_name[VENDOR2].client is state.client(VENDOR2)
         assert by_name[VENDOR1].client is state.client(VENDOR1)
 
-    def test_dumping_a_vendor_the_run_never_seated_refuses(self):
+    def test_dumping_a_vendor_the_run_never_seated_refuses(self) -> None:
         """A run that failed before Vendor2 joined has no replica to dump.
 
         Vendor2's container is reset with the rest but seeded only by the

@@ -32,6 +32,7 @@ from test.support.products import (
     product,
     product_store,
 )
+from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.core.models.case_participant import CaseParticipant
 from vultron.core.models.product_status import ProductStatus
 from vultron.core.services.case_product_statuses import (
@@ -40,15 +41,15 @@ from vultron.core.services.case_product_statuses import (
 )
 
 
-def _store():
+def _store() -> SqliteDataLayer:
     dl = product_store()
     hold_product(dl, VENDOR_RECORD, product())
     seed_held_item(dl)
     return dl
 
 
-def _status(author: str = VENDOR_ID, **fields) -> ProductStatus:
-    content = {
+def _status(author: str = VENDOR_ID, **fields: object) -> ProductStatus:
+    content: dict[str, object] = {
         "attributed_to": author,
         "context": CASE_ID,
         "product": PRODUCT_ID,
@@ -59,14 +60,16 @@ def _status(author: str = VENDOR_ID, **fields) -> ProductStatus:
     return make(ProductStatus, **content)
 
 
-def _refusals(dl, status: ProductStatus, sender: str) -> list[str]:
+def _refusals(
+    dl: SqliteDataLayer, status: ProductStatus, sender: str
+) -> list[str]:
     case = dl.read_case(CASE_ID)
     assert case is not None
     return product_status_refusals(dl, case, status, VENDOR_RECORD, sender)
 
 
 @pytest.mark.spec("CM-37-003", "CM-37-001")
-def test_a_status_naming_another_case_is_refused():
+def test_a_status_naming_another_case_is_refused() -> None:
     dl = _store()
 
     refusals = _refusals(
@@ -83,7 +86,7 @@ _SENDER_RECORDS = {
 }
 
 
-def _make_inert(dl, record_id: str) -> None:
+def _make_inert(dl: SqliteDataLayer, record_id: str) -> None:
     record = dl.read(record_id)
     assert isinstance(record, CaseParticipant)
     record.joined = False
@@ -93,8 +96,8 @@ def _make_inert(dl, record_id: str) -> None:
 @pytest.mark.spec("CM-37-003", "PRM-06-001")
 @pytest.mark.parametrize("sender", [CASE_MANAGER_ID, OWNER_ID])
 def test_an_inert_case_manager_or_owner_may_state_an_inert_vendors_status(
-    sender,
-):
+    sender: str,
+) -> None:
     """The role clause alone admits it: the sender is not active itself."""
     dl = _store()
     _make_inert(dl, _SENDER_RECORDS[sender])
@@ -106,8 +109,8 @@ def test_an_inert_case_manager_or_owner_may_state_an_inert_vendors_status(
 @pytest.mark.spec("CM-37-003")
 @pytest.mark.parametrize("sender", [CASE_MANAGER_ID, OWNER_ID])
 def test_an_inert_case_manager_or_owner_may_not_state_an_active_vendors(
-    sender,
-):
+    sender: str,
+) -> None:
     dl = _store()
     _make_inert(dl, _SENDER_RECORDS[sender])
 
@@ -117,7 +120,7 @@ def test_an_inert_case_manager_or_owner_may_not_state_an_active_vendors(
 
 
 @pytest.mark.spec("CM-37-003", "CM-37-002")
-def test_a_status_reusing_a_held_id_is_refused():
+def test_a_status_reusing_a_held_id_is_refused() -> None:
     dl = _store()
     case = dl.read_case(CASE_ID)
     assert case is not None
@@ -131,7 +134,7 @@ def test_a_status_reusing_a_held_id_is_refused():
 
 
 @pytest.mark.spec("CM-37-002")
-def test_the_same_status_again_is_not_refused():
+def test_the_same_status_again_is_not_refused() -> None:
     """A re-run of the act meets the status it appended (CLP-10-074)."""
     dl = _store()
     case = dl.read_case(CASE_ID)
@@ -143,7 +146,7 @@ def test_the_same_status_again_is_not_refused():
 
 
 @pytest.mark.spec("CM-37-002")
-def test_the_write_appends_once_and_keeps_the_others():
+def test_the_write_appends_once_and_keeps_the_others() -> None:
     dl = _store()
     case = dl.read_case(CASE_ID)
     assert case is not None

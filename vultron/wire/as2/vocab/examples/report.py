@@ -48,7 +48,7 @@ def create_report() -> as_Create:
     return activity
 
 
-def submit_report(verbose=False) -> as_Offer:
+def submit_report(verbose: bool = False) -> as_Offer:
     if verbose:
         activity = rm_submit_report_activity(
             _REPORT, actor=_FINDER, to=_VENDOR, at=EXAMPLE_TIMESTAMP

@@ -32,7 +32,7 @@ This module owns that replay:
 
 import logging
 from datetime import datetime
-from typing import Any, cast
+from typing import cast
 
 from vultron.adapters.inbox_holding import InboxHolding
 from vultron.adapters.outbox_dead_letter import RetryStore
@@ -189,7 +189,7 @@ class StoredActivityIngressAdapter:
 
     def parse(
         self,
-        payload: dict[str, Any] | bytes | str | Any,
+        payload: object,
     ) -> as_Activity | None:
         """Re-parse the body of the held activity *payload* names.
 

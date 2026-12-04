@@ -28,15 +28,15 @@ def _cause(exc: ValidationError) -> object:
 
 @pytest.mark.spec("SM-05-003")
 @pytest.mark.spec("ARCH-10-001")
-def test_case_status_requires_published():
+def test_case_status_requires_published() -> None:
     """A status built without a time fails at construction, not at sorting."""
     with pytest.raises(ValidationError):
-        make(CaseStatus, context=CASE_ID, published=None)  # type: ignore[arg-type]
+        make(CaseStatus, context=CASE_ID, published=None)
 
 
 @pytest.mark.spec("SM-05-003")
 @pytest.mark.spec("CS-13-002")
-def test_an_authored_case_status_states_its_time():
+def test_an_authored_case_status_states_its_time() -> None:
     """A status's ``published`` is required: the model reads no clock.
 
     Building one without a time is refused, and no clock is read in the
@@ -51,7 +51,7 @@ def test_an_authored_case_status_states_its_time():
 
 
 @pytest.mark.spec("CM-29-006")
-def test_authored_case_status_updated_equals_published():
+def test_authored_case_status_updated_equals_published() -> None:
     """An authored status has one time: no ``updated`` besides ``published``.
 
     Covers a status built directly (the snapshot node's and the case seed's
@@ -70,7 +70,7 @@ def test_authored_case_status_updated_equals_published():
 
 
 @pytest.mark.spec("ARCH-21-001")
-def test_case_status_published_cannot_be_cleared_by_assignment():
+def test_case_status_published_cannot_be_cleared_by_assignment() -> None:
     status = make(CaseStatus, context=CASE_ID)
     with pytest.raises(ValidationError):
         status.published = None  # type: ignore[assignment]
@@ -80,7 +80,7 @@ def test_case_status_published_cannot_be_cleared_by_assignment():
 @pytest.mark.parametrize("published", [None, *BLANKS])
 def test_inbound_case_status_without_published_is_refused(
     published: str | None,
-):
+) -> None:
     """Absent and blank are one omission, refused with a named cause.
 
     ``None`` here leaves the key out of the payload altogether.
@@ -98,7 +98,7 @@ def test_inbound_case_status_without_published_is_refused(
 
 
 @pytest.mark.spec("CLP-15-010")
-def test_inbound_case_status_with_explicit_null_published_is_refused():
+def test_inbound_case_status_with_explicit_null_published_is_refused() -> None:
     with pytest.raises(ValidationError) as caught:
         CaseStatus.model_validate(
             {
@@ -113,7 +113,7 @@ def test_inbound_case_status_with_explicit_null_published_is_refused():
 
 
 @pytest.mark.spec("CLP-15-007")
-def test_inbound_case_status_keeps_the_senders_published():
+def test_inbound_case_status_keeps_the_senders_published() -> None:
     """The receiver carries the sender's time; it never reads its own clock."""
     sent = "2020-02-03T04:05:06+00:00"
     status = CaseStatus.model_validate(
@@ -129,7 +129,9 @@ def test_inbound_case_status_keeps_the_senders_published():
     assert status.updated is None
 
 
-def test_authored_case_status_outside_inbound_path_is_refused_as_required():
+def test_authored_case_status_outside_inbound_path_is_refused_as_required() -> (
+    None
+):
     """Outside the inbound path a missing time is a required field left out,
     not a sender's missing claim, and nothing supplies it (ADR-0176)."""
     with pytest.raises(ValidationError) as info:

@@ -106,7 +106,7 @@ def _short_names() -> dict[str, str]:
     return {**_split_names(), **legend}
 
 
-def test_split_table_agrees_with_the_legend_where_they_overlap():
+def test_split_table_agrees_with_the_legend_where_they_overlap() -> None:
     legend = _short_names()
     disagree = {
         name: (short, legend[name])
@@ -116,23 +116,23 @@ def test_split_table_agrees_with_the_legend_where_they_overlap():
     assert not disagree, disagree
 
 
-def test_every_macro_has_a_short_name_and_every_short_name_a_macro():
+def test_every_macro_has_a_short_name_and_every_short_name_a_macro() -> None:
     assert set(_macros()) == set(_short_names())
 
 
 @pytest.mark.parametrize("name", sorted(_short_names()))
-def test_tip_starts_with_the_events_short_name(name: str):
+def test_tip_starts_with_the_events_short_name(name: str) -> None:
     tip = _macros()[name]
     assert tip.startswith(f"{_short_names()[name]}: "), (name, tip)
 
 
 @pytest.mark.parametrize("name", sorted(_legend_rows()))
-def test_legend_event_tip_matches_the_legend_row(name: str):
+def test_legend_event_tip_matches_the_legend_row(name: str) -> None:
     short, meaning = _legend_rows()[name]
     assert _macros()[name] == f"{short}: {meaning}", name
 
 
-def test_every_macro_a_page_uses_is_defined():
+def test_every_macro_a_page_uses_is_defined() -> None:
     defined = set(_macros())
     undefined = {
         f"{path.relative_to(DOCS)}: \\{name}"
@@ -144,14 +144,16 @@ def test_every_macro_a_page_uses_is_defined():
 
 
 @pytest.mark.parametrize("path", ADOPTED, ids=lambda p: str(Path(p).name))
-def test_adopted_pages_use_the_macros_not_bare_event_letters(path: Path):
+def test_adopted_pages_use_the_macros_not_bare_event_letters(
+    path: Path,
+) -> None:
     hits = _RAW_EVENT.findall(path.read_text())
     assert not hits, (
         f"{path.relative_to(DOCS)} writes {hits}; use the \\ev… macros"
     )
 
 
-def test_config_loads_the_action_extension_at_startup():
+def test_config_loads_the_action_extension_at_startup() -> None:
     # Autoload does not define \texttip in time for macros expanded from the
     # config, so in a browser every event symbol rendered as a red error.
     config = MATHJAX.read_text()

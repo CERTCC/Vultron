@@ -18,6 +18,7 @@ import contextlib
 import logging
 from collections.abc import Callable, Iterator
 from pathlib import Path
+from typing import Any
 from unittest.mock import Mock, patch
 
 import pytest
@@ -64,8 +65,12 @@ from vultron.demo.recordings.runner import (
     scenario_nodes,
 )
 from vultron.demo.recordings.topology import load_topology
+from vultron.demo.utils import DataLayerClient
 from vultron.wire.as2.factories import parse_submit_report_offer
 from vultron.wire.as2.vocab.base.objects.activities.transitive import as_Offer
+from vultron.wire.as2.vocab.objects.vulnerability_case import (
+    as_VulnerabilityCase,
+)
 from vultron.wire.as2.vocab.objects.vulnerability_report import (
     as_VulnerabilityReport,
 )
@@ -157,7 +162,7 @@ UNSERVED_CASE_ACTOR_BASE = _CASE_ACTOR_SERVICE_URL.removesuffix("/api/v2")
 
 
 @pytest.fixture(scope="session", autouse=True)
-def configure_case_actor_url_for_demo():
+def configure_case_actor_url_for_demo() -> Iterator[None]:
     """Set VULTRON_ACTOR__CASE_ACTOR_SERVICE_URL for all demo tests.
 
     The BT nodes that need the CaseActor identity return FAILURE when
@@ -284,7 +289,9 @@ def restore_config_if_leaked(before: dict) -> bool:
 
 
 @pytest.fixture(autouse=True)
-def _no_outbox_row_is_dropped(caplog):
+def _no_outbox_row_is_dropped(
+    caplog: pytest.LogCaptureFixture,
+) -> Iterator[None]:
     """Fail any demo test during which the outbox dropped a row (VM-08-003).
 
     A queued id with no sealed body is logged at ERROR and dropped; the demo
@@ -303,7 +310,9 @@ def _no_outbox_row_is_dropped(caplog):
 
 
 @pytest.fixture(autouse=True)
-def _no_outbox_row_is_dead_lettered(caplog):
+def _no_outbox_row_is_dead_lettered(
+    caplog: pytest.LogCaptureFixture,
+) -> Iterator[None]:
     """Fail any demo test during which the outbox dead-lettered a row.
 
     A scenario that runs to completion can still have left an activity
@@ -329,7 +338,9 @@ def _no_outbox_row_is_dead_lettered(caplog):
 
 
 @pytest.fixture(autouse=True)
-def _devlogs_in_a_temp_dir(monkeypatch, tmp_path_factory):
+def _devlogs_in_a_temp_dir(
+    monkeypatch: pytest.MonkeyPatch, tmp_path_factory: pytest.TempPathFactory
+) -> None:
     """Point ``DEVLOGS_DIR`` at a fresh temp directory for every demo test.
 
     A test that runs a scenario under its harness with a mocked dump still
@@ -343,7 +354,7 @@ def _devlogs_in_a_temp_dir(monkeypatch, tmp_path_factory):
 
 
 @pytest.fixture(autouse=True)
-def restore_case_actor_url_after_each_test():
+def restore_case_actor_url_after_each_test() -> Iterator[None]:
     """Restore the session's CaseActor/server config after every demo test.
 
     Guards against config leakage between demo tests (#2086).  Several demo
@@ -376,7 +387,7 @@ def restore_case_actor_url_after_each_test():
 
 
 @pytest.fixture(scope="module", autouse=True)
-def reset_datalayer_between_modules():
+def reset_datalayer_between_modules() -> Iterator[None]:
     """Reset all cached DataLayer instances before each demo test module.
 
     Demo tests create actors, reports, and cases via the API.  Without a
@@ -395,7 +406,7 @@ def reset_datalayer_between_modules():
 
 
 @pytest.fixture(scope="module")
-def client():
+def client() -> Iterator[TestClient]:
     """Provides a shared TestClient instance for demo tests in this module.
 
     Uses the context-manager form so the FastAPI lifespan events (startup and
@@ -494,7 +505,7 @@ def client():
                 router.register(cfg_netloc_base, test_client)
 
         previous_emitter = get_default_emitter()
-        configure_default_emitter(router)  # type: ignore[arg-type]
+        configure_default_emitter(router)
 
         # Tell the serving app which node it is. These tests address actors as
         # `{TestClient base}/api/v2/actors/{slug}` — TestClient's base_url, not
@@ -520,7 +531,7 @@ def client():
         try:
             yield test_client
         finally:
-            configure_default_emitter(previous_emitter)  # type: ignore[arg-type]
+            configure_default_emitter(previous_emitter)
             app_v2.state.node_base_url = previous_node_base_url
             setattr(
                 app_v2.state, ACTOR_PROFILE_FETCHER_STATE, previous_fetcher
@@ -647,7 +658,7 @@ def no_blackboard_client_outlives_the_test(
 
 
 @pytest.fixture(autouse=True)
-def every_demo_case_rebuilds_from_its_ledger():
+def every_demo_case_rebuilds_from_its_ledger() -> Iterator[None]:
     """No exchange demo leaves a case its ledger cannot rebuild (#4294 AC-5).
 
     ``route_exchange_demo_at_testclient`` records each case that differs
@@ -675,7 +686,7 @@ def every_demo_case_rebuilds_from_its_ledger():
 # The recorder smoke test still lives outside test/demo/
 # (test/demo_recordings/, #3901), so no fixture here can touch its recording.
 @pytest.fixture(autouse=True)
-def stub_summary_seed():
+def stub_summary_seed() -> Iterator[None]:
     """Skip ``stub_summary`` seeding when the case manager's client is a mock.
 
     Seeding is infrastructure the mock-driven scenario tests do not exercise;
@@ -684,7 +695,11 @@ def stub_summary_seed():
     """
     real = invite_links._seed_stub_summary
 
-    def seed(client, case, inviter=None):
+    def seed(
+        client: DataLayerClient,
+        case: as_VulnerabilityCase,
+        inviter: invite_links.CaseInviter | None = None,
+    ) -> None:
         if not isinstance(client, Mock):
             real(client, case, inviter)
 
@@ -693,7 +708,7 @@ def stub_summary_seed():
 
 
 @pytest.fixture(autouse=True)
-def stub_full_case_reply():
+def stub_full_case_reply() -> Iterator[None]:
     """Skip the chain's full-case Invite wait and reply when the client is a mock.
 
     After the join the invite chain waits for the full-case Invite and answers
@@ -705,7 +720,7 @@ def stub_full_case_reply():
     """
     real = invite_links.reply_to_full_case_invite
 
-    def reply(**kwargs):
+    def reply(**kwargs: Any) -> None:
         if not isinstance(kwargs["invitee_client"], Mock):
             real(**kwargs)
 

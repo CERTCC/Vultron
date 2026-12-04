@@ -105,7 +105,7 @@ def _canonical_bytes(data: dict[str, Any]) -> bytes:
     ).encode("utf-8")
 
 
-def _canonical_default(value: Any) -> str:
+def _canonical_default(value: object) -> str:
     """Write a ``datetime`` in the fixed form; refuse anything else."""
     if isinstance(value, datetime):
         return format_timestamp(value)

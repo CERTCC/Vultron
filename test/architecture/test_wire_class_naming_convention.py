@@ -84,7 +84,9 @@ def _is_conventional(name: str) -> bool:
 
 
 @pytest.mark.spec("ARCH-14-001")
-def test_every_wire_class_is_named_as_or_private(wire_classes):
+def test_every_wire_class_is_named_as_or_private(
+    wire_classes: dict[str, type],
+) -> None:
     """A wire class must be identifiable as one from its name."""
     offenders = sorted(
         f"{cls.__module__}.{name}"
@@ -100,7 +102,9 @@ def test_every_wire_class_is_named_as_or_private(wire_classes):
 
 
 @pytest.mark.spec("ARCH-14-001")
-def test_the_generated_activity_shapes_are_private(wire_classes):
+def test_the_generated_activity_shapes_are_private(
+    wire_classes: dict[str, type],
+) -> None:
     """The generated per-message activity classes stay private, not ``as_``-prefixed.
 
     They are an implementation detail of the message set, reached through the
@@ -119,7 +123,9 @@ def test_the_generated_activity_shapes_are_private(wire_classes):
 
 
 @pytest.mark.spec("ARCH-14-001")
-def test_no_wire_class_name_is_also_a_core_name(wire_classes):
+def test_no_wire_class_name_is_also_a_core_name(
+    wire_classes: dict[str, type],
+) -> None:
     """No wire class name may also name something in ``vultron.core.models``.
 
     Compared against the core package's **runtime namespace**, not its ``class``

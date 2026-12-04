@@ -26,7 +26,7 @@ a canonical-id lookup finds both.
 from typing import Any
 
 import pytest
-from pydantic import ValidationError
+from pydantic import BaseModel, ValidationError
 
 from test.support.objects import authored_at, make
 from vultron.core.models._helpers import INBOUND_CONTEXT_KEY
@@ -42,7 +42,7 @@ VENDOR_ID = "https://example.org/actors/vendor"
 PARTICIPANT_ID = f"{CASE_ID}/participants/vendor"
 
 
-def _inbound(cls: type[Any], data: dict[str, Any]) -> Any:
+def _inbound[M: BaseModel](cls: type[M], data: dict[str, Any]) -> M:
     return cls.model_validate(data, context={INBOUND_CONTEXT_KEY: True})
 
 

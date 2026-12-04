@@ -11,6 +11,7 @@ from __future__ import annotations
 import importlib.util
 import sys
 from pathlib import Path
+from types import ModuleType
 
 import pytest
 import yaml
@@ -20,11 +21,12 @@ from vultron.metadata.specs.registry import load_registry
 _SCRIPTS = Path(__file__).parents[3] / "scripts"
 
 
-def _load(name: str):
+def _load(name: str) -> ModuleType:
     spec = importlib.util.spec_from_file_location(
         name, _SCRIPTS / f"{name}.py"
     )
-    assert spec is not None and spec.loader is not None
+    assert spec is not None
+    assert spec.loader is not None
     module = importlib.util.module_from_spec(spec)
     sys.modules[name] = module
     spec.loader.exec_module(module)
@@ -97,7 +99,9 @@ def _page(tree: Path) -> str:
     return (tree / "docs" / "topics" / "page.md").read_text(encoding="utf-8")
 
 
-def test_rewrites_and_reports(tree, capsys):
+def test_rewrites_and_reports(
+    tree: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
     assert relink.main([]) == 0
     assert _page(tree) == _EXPECTED
     out = capsys.readouterr().out
@@ -109,7 +113,9 @@ def test_rewrites_and_reports(tree, capsys):
     ) in out
 
 
-def test_check_reports_without_writing_then_passes_once_applied(tree):
+def test_check_reports_without_writing_then_passes_once_applied(
+    tree: Path,
+) -> None:
     assert relink.main(["--check"]) == 1
     assert _page(tree) == _DOC
     assert relink.main([]) == 0

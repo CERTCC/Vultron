@@ -27,6 +27,8 @@ two properties ADR-0086 turns on:
 Closes #3050 AC-1, AC-5, AC-10.
 """
 
+from typing import Any
+
 import pytest
 
 from vultron.core.states.cs import CS_d, CS_pxa, CS_vf
@@ -35,9 +37,10 @@ from vultron.core.states.participant_transitions import (
 )
 from vultron.core.states.rm import RM
 from vultron.enums.roles import CVDRole
+from vultron.errors import Violation
 
 
-def _violations(**overrides):
+def _violations(**overrides: Any) -> list[Violation]:
     """Evaluate a write against a fully-initial participant unless overridden."""
     kwargs = {
         "current_rm": RM.START,
@@ -52,16 +55,16 @@ def _violations(**overrides):
 class TestLegalWrites:
     """A legal write violates nothing."""
 
-    def test_legal_rm_step_is_accepted(self):
+    def test_legal_rm_step_is_accepted(self) -> None:
         assert _violations(requested_rm=RM.RECEIVED) == []
 
-    def test_same_state_write_is_a_confirmation_not_a_transition(self):
+    def test_same_state_write_is_a_confirmation_not_a_transition(self) -> None:
         """A snapshot records current state; re-asserting it is legitimate."""
         assert _violations(current_rm=RM.VALID, requested_rm=RM.VALID) == [], (
             "re-confirming the current RM state is not a transition"
         )
 
-    def test_absent_dimension_is_unconstrained(self):
+    def test_absent_dimension_is_unconstrained(self) -> None:
         """A None *current* vf is absence, not an initial state (ADR-0075).
 
         There is no baseline to measure a transition from, so no VF transition
@@ -78,7 +81,7 @@ class TestLegalWrites:
             == []
         )
 
-    def test_unrequested_dimension_asserts_nothing(self):
+    def test_unrequested_dimension_asserts_nothing(self) -> None:
         """None requested values are skipped rather than treated as initial."""
         assert _violations(current_rm=RM.CLOSED) == []
 
@@ -86,7 +89,7 @@ class TestLegalWrites:
 class TestReportsEveryViolation:
     """EH-07-001: rejecting as a unit does not license one reason."""
 
-    def test_two_invalid_dimensions_report_both(self):
+    def test_two_invalid_dimensions_report_both(self) -> None:
         """The gap ISSUE-2112 named: RM and PXA both illegal, both reported.
 
         Both are single-dimension rules over independent machines, so neither
@@ -104,7 +107,9 @@ class TestReportsEveryViolation:
         )
         assert all(v.classification == "root" for v in violations)
 
-    def test_role_gate_and_transition_on_one_dimension_both_report(self):
+    def test_role_gate_and_transition_on_one_dimension_both_report(
+        self,
+    ) -> None:
         """Two rules over the same dimension are still two violations."""
         violations = _violations(
             current_vf=CS_vf.vf,
@@ -123,7 +128,7 @@ class TestRootVsDerivedClassification:
 
     def test_multi_dimension_rule_is_root_when_each_dimension_moved_legally(
         self,
-    ):
+    ) -> None:
         """The informative case: both legal alone, the *pair* impossible.
 
         ``Vf → VF`` is a legal vendor-path step and RM is not being moved at
@@ -144,7 +149,9 @@ class TestRootVsDerivedClassification:
             f" root cause: {violation.message}"
         )
 
-    def test_same_rule_is_derived_when_a_dimension_independently_failed(self):
+    def test_same_rule_is_derived_when_a_dimension_independently_failed(
+        self,
+    ) -> None:
         """The identical entailment, now a consequence of the VF fault.
 
         ``vf → VF`` skips ``Vf``, so ``vf`` carries a single-dimension
@@ -168,7 +175,7 @@ class TestRootVsDerivedClassification:
             " violation, so it is a consequence rather than a new problem"
         )
 
-    def test_never_combination_is_root_for_a_role_holder(self):
+    def test_never_combination_is_root_for_a_role_holder(self) -> None:
         """A fix cannot be deployed before it exists — always a root finding.
 
         ``VfD`` is a never-combination, not a consequence of anything else: the
@@ -190,7 +197,7 @@ class TestRootVsDerivedClassification:
             f" the root finding: {[(v.classification, v.message) for v in violations]}"
         )
 
-    def test_role_gate_derives_its_entailments(self):
+    def test_role_gate_derives_its_entailments(self) -> None:
         """A refused claim's entailments are consequences of making the claim.
 
         A participant without DEPLOYER has no deployer path at all, so ``d`` is
@@ -222,7 +229,7 @@ class TestRootVsDerivedClassification:
             == []
         )
 
-    def test_single_dimension_rule_is_always_root(self):
+    def test_single_dimension_rule_is_always_root(self) -> None:
         """A one-dimension rule can never be derived, whatever else failed."""
         violations = _violations(
             requested_rm=RM.ACCEPTED,
@@ -234,7 +241,7 @@ class TestRootVsDerivedClassification:
             if len(v.dimensions) == 1
         )
 
-    def test_every_violation_names_the_dimensions_it_reads(self):
+    def test_every_violation_names_the_dimensions_it_reads(self) -> None:
         """AC-1: dimension naming is what makes the AC-5 test possible."""
         violations = _violations(
             current_rm=RM.VALID,
@@ -253,7 +260,7 @@ class TestRootVsDerivedClassification:
 class TestRoleGates:
     """CSB-15-001 / CSB-15-002 / ADR-0075 are part of the composed set."""
 
-    def test_vendor_aware_vf_requires_vendor_role(self):
+    def test_vendor_aware_vf_requires_vendor_role(self) -> None:
         (violation,) = _violations(
             requested_vf=CS_vf.Vf, actor_roles=[CVDRole.REPORTER]
         )
@@ -263,7 +270,7 @@ class TestRoleGates:
 
     @pytest.mark.spec("CSB-15-001")
     @pytest.mark.spec("CSB-15-007")
-    def test_fix_ready_vf_role_gate_cites_csb_15_001(self):
+    def test_fix_ready_vf_role_gate_cites_csb_15_001(self) -> None:
         violations = _violations(
             current_rm=RM.ACCEPTED,
             requested_vf=CS_vf.VF,
@@ -272,7 +279,7 @@ class TestRoleGates:
         assert any("CSB-15-001" in v.message for v in violations)
 
     @pytest.mark.spec("CSB-15-002")
-    def test_any_d_assertion_requires_deployer_role(self):
+    def test_any_d_assertion_requires_deployer_role(self) -> None:
         """#2963: the gate covers ``d`` too, not only ``D``.
 
         A non-DEPLOYER actor asserting the not-deployed state is still claiming
@@ -290,7 +297,7 @@ class TestRoleGates:
             ), f"d={requested_d!r} must be gated on DEPLOYER (CSB-15-002)"
 
     @pytest.mark.spec("PRM-06-002")
-    def test_vendor_cannot_disclaim_awareness(self):
+    def test_vendor_cannot_disclaim_awareness(self) -> None:
         """PRM-06-002: a VENDOR can never report vendor-unaware.
 
         The converse of the gate above.  That one refuses a non-vendor claiming
@@ -305,7 +312,7 @@ class TestRoleGates:
         assert violation.dimensions == ("vf",)
         assert "PRM-06-002" in violation.message
 
-    def test_non_vendor_may_not_assert_vendor_unaware(self):
+    def test_non_vendor_may_not_assert_vendor_unaware(self) -> None:
         """A non-VENDOR has no vendor path to assert anything on (#3135).
 
         The role gate covers *any* asserted VF value, not only the ones that
@@ -327,7 +334,7 @@ class TestRoleGates:
         assert "CVDRole.VENDOR required" in violation.message
         assert "PRM-06-002" not in violation.message
 
-    def test_vendor_role_satisfies_the_vf_gate(self):
+    def test_vendor_role_satisfies_the_vf_gate(self) -> None:
         assert (
             _violations(requested_vf=CS_vf.Vf, actor_roles=[CVDRole.VENDOR])
             == []
@@ -348,7 +355,7 @@ class TestNonVendorCannotOpenAVendorPath:
     merely unlikely.
     """
 
-    def test_non_vendor_cannot_open_the_path_at_vf(self):
+    def test_non_vendor_cannot_open_the_path_at_vf(self) -> None:
         """Step 1 of the repro: this used to return no violations."""
         (violation,) = _violations(
             current_vf=None,
@@ -358,7 +365,7 @@ class TestNonVendorCannotOpenAVendorPath:
         assert violation.dimensions == ("vf",)
         assert "CVDRole.VENDOR required" in violation.message
 
-    def test_every_vf_value_is_gated_for_a_non_vendor(self):
+    def test_every_vf_value_is_gated_for_a_non_vendor(self) -> None:
         """The gate covers the whole dimension, not an enumerated subset.
 
         An enumerated subset is what let the two dimensions drift: ``d`` gated
@@ -386,7 +393,7 @@ class TestNonVendorCannotOpenAVendorPath:
                 if other is not gates[0]:
                     assert other.derived is True, (value, other)
 
-    def test_a_vendor_is_gated_by_none_of_this(self):
+    def test_a_vendor_is_gated_by_none_of_this(self) -> None:
         """The gate refuses non-vendors, not vendors (ADR-0075)."""
         assert (
             _violations(
@@ -401,24 +408,26 @@ class TestNonVendorCannotOpenAVendorPath:
 class TestRmRuleQuarantine:
     """``validate_rm_transition=False`` suppresses one rule and nothing else."""
 
-    def test_rm_rule_applies_by_default(self):
+    def test_rm_rule_applies_by_default(self) -> None:
         (violation,) = _violations(requested_rm=RM.CLOSED)
         assert violation.dimensions == ("rm",)
         assert "Invalid RM transition" in violation.message
 
     @pytest.mark.spec("RMB-15-001")
     @pytest.mark.parametrize(
-        "current,requested",
+        ("current", "requested"),
         [(RM.RECEIVED, RM.START), (RM.CLOSED, RM.RECEIVED)],
     )
-    def test_a_backward_step_is_refused(self, current, requested):
+    def test_a_backward_step_is_refused(
+        self, current: RM, requested: RM
+    ) -> None:
         """The write node's check, the RM step's only home, refuses a step
         back as it refuses a skipped one forward (#6566)."""
         (violation,) = _violations(current_rm=current, requested_rm=requested)
         assert violation.dimensions == ("rm",)
         assert "Invalid RM transition" in violation.message
 
-    def test_quarantine_suppresses_the_rm_rule(self):
+    def test_quarantine_suppresses_the_rm_rule(self) -> None:
         """The case-closure exemption: RM.CLOSED from any rung.
 
         Sanctioned self-declared-Leave override (CM-23-038, resolving #3106) —
@@ -429,7 +438,7 @@ class TestRmRuleQuarantine:
             == []
         )
 
-    def test_quarantine_leaves_every_other_rule_in_force(self):
+    def test_quarantine_leaves_every_other_rule_in_force(self) -> None:
         """It is an RM-rule exemption, not a validation bypass."""
         violations = _violations(
             requested_rm=RM.CLOSED,
