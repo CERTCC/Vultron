@@ -33,7 +33,7 @@ to synchronize state transitions across CVD stakeholders.
     | Action         | A summary of the action to be taken                                                                                             |
     | Reason         | The rationale for taking the action                                                                                             |
     | Desiderata     | The desiderata the action serves, where the reason is one                                                                       |
-    | Move           | The state transition the action causes, if any                                                                                  |
+    | Option         | The option the action makes, if any                                                                                             |
 
 This rule structure follows a common user story pattern:
 
