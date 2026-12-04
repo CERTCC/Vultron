@@ -184,11 +184,11 @@ A claim cannot clear a field, so VM-07-001 and ARCH-20-002, which drop
 
 ### Later work
 
-- #6656: the Case Owner's activating and rejecting `Update(EmbargoEvent)`
-  (ADR-0212 detail 5): MSM-07-008, MSM-07-009, MSM-07-016, EMB-15-009, and
-  the register half of MSM-07-023 and MSM-07-028.
+- #6656: the Case Owner's activating and rejecting `Update(EmbargoEvent)`:
+  MSM-07-008, MSM-07-009, MSM-07-016, EMB-15-009, and the register half of
+  MSM-07-023 and MSM-07-028.
 - #6657: the `joined` and replica-apply parts of CM-11-001, CM-11-027,
-  CM-31-012, CM-31-037, CM-31-039, and CEH-04-010, PCR-08-012 (ADR-0213).
+  CM-31-012, CM-31-037, CM-31-039, and CEH-04-010, PCR-08-012.
 - No change: the `Announce` that tells each recipient an embargo ended or a
   shorter revision took effect (EMB-19, CM-31-030) carries the act and writes
   no consent, so it stays as it is.
