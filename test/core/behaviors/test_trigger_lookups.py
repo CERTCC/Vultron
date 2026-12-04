@@ -174,6 +174,20 @@ def test_a_case_naming_no_case_manager_is_not_found(
     assert case.id_ in str(error)
 
 
+def test_a_case_gone_since_the_case_lookup_is_a_failure_not_a_refusal(
+    bt_scenario: BTTestScenario,
+) -> None:
+    """A Regime 1 anomaly (ADR-0087): the node fails with no ``error``, so
+    the trigger reports its failure reason, never a not-found refusal."""
+    out: dict[str, object] = {}
+    result = bt_scenario.run(
+        RequireCaseManagerNode(out),
+        case_id="https://example.org/cases/gone",
+    )
+    bt_scenario.assert_failure(result)
+    assert "error" not in out
+
+
 def test_case_lookup_declares_no_seeded_case_key() -> None:
     """The case key is seeded per node, never by the runner (BT-25-011)."""
     assert tree_inputs(RequireTriggerCaseNode({})).sources == {}

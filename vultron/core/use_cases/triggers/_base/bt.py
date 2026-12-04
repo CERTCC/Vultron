@@ -33,7 +33,7 @@ from pydantic import ValidationError
 from vultron.core.behaviors.act_inputs import seed_act_inputs
 from vultron.core.behaviors.act_key_scope import with_act_keys
 from vultron.core.behaviors.act_keys import CASE_ID
-from vultron.core.behaviors.bridge import BTBridge
+from vultron.core.behaviors.bridge import BTBridge, BTExecutionResult
 from vultron.core.behaviors.bridge.act_instant import open_act
 from vultron.core.behaviors.case.case_clock_decisions import (
     case_clock_decisions,
@@ -63,6 +63,42 @@ from vultron.errors import (
     VultronValidationError,
     VultronWiringError,
 )
+
+
+def raise_for_failed_trigger_run(
+    name: str,
+    tree: py_trees.behaviour.Behaviour,
+    result: BTExecutionResult,
+    result_out: dict[str, Any],
+) -> None:
+    """Raise the exception a trigger tree's failed run stands for.
+
+    Nothing happens on ``SUCCESS``.  Otherwise, in order: the refusal a node
+    recorded under ``result_out["error"]`` (a lookup's not-found, say), an
+    internal error for a bug or a composition fault such as a missing port,
+    which is never reported as the client's error (ARCH-20-001), and else a
+    ``VultronValidationError`` naming the tree's failure reason (BT-13-001).
+    The received side classifies an internal error the same way
+    (``read_outcome`` in ``core/behaviors/case/received_run/``).
+
+    Args:
+        name: The use case, for the messages.
+        tree: The tree that ran, for its failure reason.
+        result: What the bridge returned.
+        result_out: The dict the tree's nodes record into.
+    """
+    if result.status == Status.SUCCESS:
+        return
+    error = result_out.get("error")
+    if isinstance(error, Exception):
+        raise error
+    if result.internal_error:
+        raise VultronBTInternalError(
+            f"{name} failed on an internal error: {result.feedback_message}"
+        )
+    raise VultronValidationError(
+        f"{name} failed: {BTBridge.get_failure_reason(tree)}"
+    )
 
 
 class SvcBTTriggerBase[TriggerResultT: TriggerResult](ABC):
@@ -206,23 +242,9 @@ class SvcBTTriggerBase[TriggerResultT: TriggerResult](ABC):
             **seeds,
         )
 
-        if result.status != Status.SUCCESS:
-            error = self._result_out.get("error")
-            if isinstance(error, Exception):
-                raise error
-            if result.internal_error:
-                # A bug or a composition fault (a missing port), not a refused
-                # request: never reported as the client's error (ARCH-20-001).
-                # The received side classifies it the same way
-                # (read_outcome in core/behaviors/case/received_run/).
-                raise VultronBTInternalError(
-                    f"{type(self).__name__} failed on an internal error:"
-                    f" {result.feedback_message}"
-                )
-            raise VultronValidationError(
-                f"{type(self).__name__} failed:"
-                f" {BTBridge.get_failure_reason(tree)}"
-            )
+        raise_for_failed_trigger_run(
+            type(self).__name__, tree, result, self._result_out
+        )
 
         self._handle_result()
 

@@ -98,7 +98,10 @@ def _record_named_peer(
     traceback, before this function's WARNING.
 
     Args:
-        dl: The acting actor's own DataLayer.
+        dl: The acting actor's own DataLayer, as every route passes.  The
+            tree reads the acting actor's store (ADR-0073) and the record is
+            written to *dl*, so the two must be one store until #6607 moves
+            the write into the tree, where the bridge reconciles it.
         actor_id: The peer's canonical URI, as named by the request.
         field: Name of the request field it came from, for the messages.
         acting_actor_id: The acting actor; the backend's tree runs as it.

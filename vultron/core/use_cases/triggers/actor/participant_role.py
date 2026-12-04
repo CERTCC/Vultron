@@ -23,8 +23,6 @@ import json
 import logging
 from datetime import datetime
 
-from py_trees.common import Status
-
 from vultron.core.behaviors.act_key_scope import with_act_keys
 from vultron.core.behaviors.act_keys import CASE_ID
 from vultron.core.behaviors.bridge import BTBridge
@@ -39,11 +37,11 @@ from vultron.core.models.use_case_result import RoleOfferResult
 from vultron.core.ports.case_outbox import CaseOutboxPersistence
 from vultron.core.ports.clock import ClockPort
 from vultron.core.ports.trigger_activity import TriggerActivityPort
+from vultron.core.use_cases.triggers._base.bt import (
+    raise_for_failed_trigger_run,
+)
 from vultron.core.use_cases.triggers.requests import (
     OfferCaseParticipantRoleTriggerRequest,
-)
-from vultron.errors import (
-    VultronValidationError,
 )
 
 logger = logging.getLogger(__name__)
@@ -135,14 +133,9 @@ class SvcOfferCaseParticipantRoleUseCase:
         result = BTBridge(
             datalayer=self._dl, trigger_activity=factory
         ).execute_with_setup(tree, actor_id=req.actor_id, at=at)
-        if result.status != Status.SUCCESS:
-            error = result_out.get("error")
-            if isinstance(error, Exception):
-                raise error
-            raise VultronValidationError(
-                "SvcOfferCaseParticipantRoleUseCase failed:"
-                f" {BTBridge.get_failure_reason(tree)}"
-            )
+        raise_for_failed_trigger_run(
+            "SvcOfferCaseParticipantRoleUseCase", tree, result, result_out
+        )
         activity_id, activity_dict = built["activity_id"], built["activity"]
         logger.info(
             "SvcOfferCaseParticipantRoleUseCase: queued Offer(CaseParticipantRole)"

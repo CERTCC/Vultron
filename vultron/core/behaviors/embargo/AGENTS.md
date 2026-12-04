@@ -83,9 +83,10 @@ cascade call sites use the shared factory directly (BT-19-002, PR #1263).
 Every embargo trigger tree in `trigger_tree/` ends in the two mutually exclusive
 arms of `by_case_manager_role()` (`behaviors/trigger_role_fork.py`). Add a new
 embargo write to the **CASE_MANAGER arm** only, and build it on the copy model
-(§ "Converting an Arm to the Copy Model" below): decide, commit, then apply, then `EmitCaseStatusUpdateNode`.
-For a lifecycle node that is `*EmbargoLifecycleNode(...).deciding()`
-(`STRICT`, on a staged store) → `CommitEmbargoDecisionNode(decision_from=result_out)`
+(§ "Converting an Arm to the Copy Model" below): decide, commit, then apply,
+then `EmitCaseStatusUpdateNode`. For a lifecycle node that is
+`*EmbargoLifecycleNode(...).deciding()` (`STRICT`, on a staged store) →
+`CommitEmbargoDecisionNode(decision_from=result_out)`
 (`nodes/manager_commit.py`; a decision it sends is queued before it is
 committed, SYNC-09-002, and applied only after its entries commit). The
 other arm writes no EM state:

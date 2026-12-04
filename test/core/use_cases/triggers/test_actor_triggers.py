@@ -3282,7 +3282,8 @@ class TestSvcOfferCaseParticipantRoleUseCase:
             self._execute(actor, target, dl, case)
 
     def test_a_factory_fault_raises_and_queues_nothing(self) -> None:
-        """A fault building the Offer fails the trigger before any send."""
+        """A fault building the Offer fails the trigger before any send, as
+        the internal error it is, never the client's (ARCH-20-001)."""
         actor, target, dl, case = self._setup()
         broken = MagicMock(wraps=TriggerActivityAdapter(dl))
         broken.offer_case_participant_role.side_effect = RuntimeError("down")
@@ -3293,7 +3294,7 @@ class TestSvcOfferCaseParticipantRoleUseCase:
             role=CVDRole.VENDOR,
         )
 
-        with pytest.raises(VultronValidationError):
+        with pytest.raises(VultronBTInternalError, match="down"):
             run_in_act(
                 SvcOfferCaseParticipantRoleUseCase(
                     dl, request, trigger_activity=broken, clock=SystemClock()

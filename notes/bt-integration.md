@@ -14,8 +14,9 @@ description: >
   spellings that are forbidden, why a tree's shape is fixed by its act and a
   node never runs a tree of its own, how a tree declares its per-act inputs and
   where each is seeded or looked up, how a trigger finds what its request names
-  with lookup nodes ahead of its clock decisions, and how to translate a
-  simulator tree.
+  with lookup nodes ahead of its clock decisions, forks on the CASE_MANAGER
+  role in its tree, and leaves an executing actor only the store names to the
+  edge, and how to translate a simulator tree.
 related_specs:
   - specs/behavior-tree-integration.yaml
   - specs/behavior-tree-node-design.yaml
@@ -303,7 +304,8 @@ leaves subtrees no walk can reach.
   `test_received_readers_return_no_refusal.py`.
 - **A trigger use case only sets up and starts its tree** (BT-25-009).
   `_prepare()` copies the request. Each value it names by id (the actor, the
-  case, a stored object, an Offer's report) is found by a `TriggerLookupNode`
+  case, its CASE_MANAGER, a stored object, an Offer's report, a held Invite)
+  is found by a `TriggerLookupNode`
   (`behaviors/trigger_lookups.py`) from `_input_lookups()`, run ahead of the
   clock decisions; a miss records the trigger's own error and logs at DEBUG.
   An arm that answers with nothing run, such as a pending repeat, goes in
@@ -312,6 +314,18 @@ leaves subtrees no walk can reach.
   the clock decisions lets them commit for a request that is then refused.
   Pinned by `test/architecture/test_trigger_use_cases_reach_no_store.py`;
   delete an entry when its trigger moves, never add one.
+- **A trigger whose act differs at the CASE_MANAGER forks in its tree**, with
+  `by_case_manager_role()` or `skip_at_case_manager()`
+  (`behaviors/trigger_role_fork.py`), never on a `has_role` read before the
+  run. Reason: the role is a store fact, so a pre-run fork is a store read in
+  the use case, and the in-tree fork asks it once (BT-25-009, ARCH-24-008).
+- **An executing actor that only the store can name is found by the driving
+  adapter** and carried on the request, as the sync-log-entry committer is
+  (`routers/demo_triggers/case_authority.py`, `committing_actor_id`). Reason:
+  the runner needs the executing actor before the tree exists, since the
+  tree's store follows it (BT-05-005), so no lookup node can find it; the edge
+  already promotes references to full ids (ADR-0032), and the core use case
+  still reads no store (BT-25-009).
 - **Declare a key only once the composed tree has one source for it**
   (BT-25-011). The check counts every publisher in the tree, scopes included.
   So a case trigger cannot declare `/case_id` seeded while the clock-decision
