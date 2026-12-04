@@ -35,6 +35,20 @@
       },
       "causedBy": "urn:uuid:6c3be136-e8db-4a8f-91e6-c8a97aa0b7b7",
       "summary": "The embargo ended early: the fix is deployed."
+    },
+    "@context": [
+      "https://w3id.org/security/data-integrity/v2"
+    ],
+    "proof": {
+      "@context": [
+        "https://w3id.org/security/data-integrity/v2"
+      ],
+      "type": "DataIntegrityProof",
+      "cryptosuite": "eddsa-jcs-2022",
+      "verificationMethod": "https://vultron.example/case-actors/vendorco-case-actor#main-key",
+      "proofPurpose": "assertionMethod",
+      "created": "2026-06-01T19:12:00.000000+00:00",
+      "proofValue": "z5mxb1YVr8KAA2aD1pApJRXg3qV7g9xs3EsWhnGkQXiu5UBZeetcmQqqtBtf9hoTyTrkg1G4bAGJen3v3Nkcxpgxn"
     }
   },
   "proof": {
@@ -48,6 +62,6 @@
     "verificationMethod": "https://vultron.example/case-actors/vendorco-case-actor#main-key",
     "proofPurpose": "assertionMethod",
     "created": "2026-06-01T19:12:00.000000+00:00",
-    "proofValue": "z3kHPTa5yXhdj61ez6TZUSgcgB3Ew9fz6nokf5cSz74BMLfAPRmLHQk3ww4AUWnBvCGxMA5RL1y24qz4998u8kuQQ"
+    "proofValue": "zUMHnx6iVcrEfoXLBL3NBwX33CajxXDEEvkJHiZ5TDjj9iFMGETcdHbuC6QMNRLsFBfkQymkfCpbkoiPaQJCJWfb"
   }
 }

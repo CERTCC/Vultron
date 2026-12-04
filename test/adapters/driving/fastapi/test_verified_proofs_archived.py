@@ -138,7 +138,8 @@ def test_an_archived_delivery_names_the_proof_and_key_it_verified(
     record = _record(net.stores[MANAGER], body["id"])
     assert record is not None
     assert record.stage is ReceivedStage.ARCHIVED
-    assert record.verified_proofs == [_proof()]
+    # The activity's proof, then its note's own (SIG-01-005).
+    assert record.verified_proofs == [_proof(), _proof()]
 
 
 @pytest.mark.integration
@@ -172,7 +173,8 @@ def test_a_reused_id_from_another_sender_leaves_the_first_senders_key(
     assert response.status_code == 202, response.text
     record = _record(net.stores[MANAGER], body["id"])
     assert record is not None
-    assert record.verified_proofs == [_proof()]
+    # The activity's proof, then its note's own (SIG-01-005).
+    assert record.verified_proofs == [_proof(), _proof()]
 
 
 def _parsed(
@@ -374,7 +376,13 @@ def test_a_relayed_entry_archives_the_managers_proof_then_the_authors():
     assert response.status_code == 202, response.text
     record = _record(net.stores[BYSTANDER], relayed["id"])
     assert record is not None
-    assert record.verified_proofs == [_proof(MANAGER), _proof(OWNER)]
+    # The Add's and its entry's, then the snapshot's and its note's.
+    assert record.verified_proofs == [
+        _proof(MANAGER),
+        _proof(MANAGER),
+        _proof(OWNER),
+        _proof(OWNER),
+    ]
 
 
 def test_proofs_for_a_body_that_names_no_id_are_refused():
