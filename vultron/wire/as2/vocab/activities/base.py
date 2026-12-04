@@ -37,8 +37,10 @@ class DeferredBuild:
     validated, constructed or serialized.
 
     Every concrete class in ``vultron/wire/as2/vocab/activities/`` lists this
-    mixin, or inherits it, first among its bases.  Its subclasses inherit the
-    setting through ``model_config``.
+    mixin among its bases, or inherits it, and its subclasses inherit the
+    setting through ``model_config``.  Pydantic merges the bases' configs
+    with later bases winning, so the setting holds only while no other base
+    sets ``defer_build``.
     """
 
     model_config: ClassVar[ConfigDict] = ConfigDict(defer_build=True)

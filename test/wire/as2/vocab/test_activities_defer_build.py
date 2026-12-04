@@ -62,7 +62,7 @@ def test_every_activity_class_defers_its_build() -> None:
         if cls.model_config.get("defer_build") is not True
     )
     assert eager == [], (
-        f"list DeferredBuild first among the bases of each class: {eager}"
+        f"list DeferredBuild among the bases of each class: {eager}"
     )
 
 
