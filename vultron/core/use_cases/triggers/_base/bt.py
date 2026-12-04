@@ -391,8 +391,9 @@ class SvcBTTriggerBase[TriggerResultT: TriggerResult](ABC):
         (EMB-13-003, ADR-0135).  So a request that names a case runs the
         same CASE_MANAGER-gated clock-decision stage the received trees run
         after their door guards, in its one tree, after its input lookups and
-        ahead of its own tree (BT-15-001, BT-15-003, CLP-10-005).  A decision whose commit is refused is
-        logged and the trigger's own tree still runs, and judges the case
+        ahead of its own tree (BT-15-001, BT-15-003, CLP-10-005).  A decision
+        whose commit is refused is logged and the trigger's own tree still
+        runs, and judges the case
         as it stands (CLP-10-025).  What :meth:`_prepare` read before the
         decision may be stale by then, so a trigger's tree re-reads the case
         state it acts on in its nodes: the register and the lifecycle refuse
