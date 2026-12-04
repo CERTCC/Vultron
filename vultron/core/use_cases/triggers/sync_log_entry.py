@@ -36,14 +36,12 @@ import py_trees.behaviour
 
 from vultron.core.behaviors.act_key_scope import with_act_keys
 from vultron.core.behaviors.act_keys import CASE_ID, OBJECT_ID
-from vultron.core.behaviors.store_scope import hosts_actor
 from vultron.core.behaviors.sync.demo_log_entry import (
     DEMO_LOG_ENTRY_SEMANTIC_TYPE,
     CommitDemoLogEntryNode,
 )
 from vultron.core.models.case_ledger_entry import CaseLedgerEntry
 from vultron.core.models.use_case_result import SyncLogEntryResult
-from vultron.core.use_cases._helpers import _find_case_actor_id
 from vultron.core.use_cases.triggers._base import SvcBTTriggerBase
 from vultron.core.use_cases.triggers.requests import (
     SyncLogEntryTriggerRequest,
@@ -69,23 +67,10 @@ class SvcSyncLogEntryUseCase(SvcBTTriggerBase[SyncLogEntryResult]):
         request = cast(SyncLogEntryTriggerRequest, self._request)
         self._case_id: str = request.case_id
         self._object_id: str = request.object_id
-        # The tree runs as the case's authority (CLP-09); a case whose
-        # authority cannot be resolved is committed by the requester itself,
-        # which is the demo's single-actor shape.  The driving adapter
-        # promoted the requester's reference to its full id (ADR-0032).
-        self._actor_id = (
-            _find_case_actor_id(self._dl, self._case_id) or request.actor_id
-        )
-        # Only the store holding the canonical log mints in it, and a tree
-        # never runs as an actor this container does not host (CLP-10-035,
-        # BT-05-005, ADR-0109): refuse before any tree runs.
-        if not hosts_actor(self._dl, self._actor_id):
-            raise VultronCanonicalEntryError(
-                "sync-log-entry: no canonical entry can be recorded for case"
-                f" '{self._case_id}' (object_id={self._object_id!r}) here;"
-                f" its CASE_MANAGER '{self._actor_id}' is not hosted on this"
-                " container, so this store does not hold its canonical log"
-            )
+        # The tree runs as the case's authority (CLP-09), which the driving
+        # adapter resolved and found hosted here (ADR-0032): the runner needs
+        # it before the tree runs, so no lookup node can find it.
+        self._actor_id = request.committing_actor_id
 
     def _build_tree(self) -> py_trees.behaviour.Behaviour:
         self._node = CommitDemoLogEntryNode()
@@ -100,8 +85,9 @@ class SvcSyncLogEntryUseCase(SvcBTTriggerBase[SyncLogEntryResult]):
         if entry is None:
             # The tree reported SUCCESS without the entry its commit wrote.
             # The node matches the activity it committed, so this is a node
-            # fault: an unhosted CASE_MANAGER was refused in ``_prepare`` and
-            # the ledger-store guard raises rather than declining (CLP-10-035).
+            # fault: an unhosted CASE_MANAGER was refused at the driving
+            # adapter and the ledger-store guard raises rather than declining
+            # (CLP-10-035).
             # Raising here means the router queues no flush, so the fan-out
             # would wait in the CASE_MANAGER's outbox for its next drain.
             raise VultronCanonicalEntryError(

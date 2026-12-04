@@ -802,8 +802,8 @@ class TestDemoSyncLogEntry:
     def test_store_without_the_canonical_log_answers_500(
         self, client_demo: TestClient, dl: SqliteDataLayer, actor: as_Service
     ) -> None:
-        """The case's CASE_MANAGER is elsewhere, so the ledger-authority guard
-        declines the mint and the route keeps its historical 500."""
+        """The case's CASE_MANAGER is elsewhere, so the edge refuses before
+        any tree runs and the route keeps its historical 500."""
         foreign_cm = "https://elsewhere.example/actors/other-cm"
         case = make(
             as_VulnerabilityCase, name="Foreign Case", attributed_to=foreign_cm

@@ -21,9 +21,11 @@ Covers, against a real in-memory store (``notes/triggers-test-coverage.md``):
   id, hash and index;
 - the outbox effect: the entry is fanned out to the case's other participant
   through the injected ``sync_port`` (SYNC-02-003);
-- the failure modes: an unknown requester is ``VultronNotFoundError``, and a
-  store that does not hold the canonical log declines the mint and reports
-  ``VultronCanonicalEntryError`` instead of pretending it committed.
+- the single-container shape: the tree runs as the hosted CASE_MANAGER the
+  request names, and writes nothing to the requester's store.
+
+The driving adapter finds that CASE_MANAGER and refuses an unhosted one
+before any tree runs; ``test_case_authority.py`` covers it.
 """
 
 import json
@@ -55,7 +57,6 @@ from vultron.core.use_cases.triggers.sync_log_entry import (
     SvcSyncLogEntryUseCase,
 )
 from vultron.enums.roles import CVDRole
-from vultron.errors import VultronCanonicalEntryError
 from vultron.wire.as2.vocab.base.objects.actors import as_Service
 from vultron.wire.as2.vocab.objects.case_participant import as_CaseParticipant
 from vultron.wire.as2.vocab.objects.vulnerability_case import (
@@ -63,7 +64,6 @@ from vultron.wire.as2.vocab.objects.vulnerability_case import (
 )
 
 _PEER_ID = "https://example.org/actors/reporter"
-_FOREIGN_CM_ID = "https://elsewhere.example/actors/other-cm"
 
 
 @pytest.fixture
@@ -141,6 +141,7 @@ def test_commits_a_canonical_entry_and_returns_its_identity(
             actor_id=actor.id_,
             case_id=case.id_,
             object_id=case.id_,
+            committing_actor_id=actor.id_,
         ),
     )
 
@@ -171,6 +172,7 @@ def test_fans_the_entry_out_to_the_peer_participant(
             actor_id=actor.id_,
             case_id=case.id_,
             object_id=case.id_,
+            committing_actor_id=actor.id_,
         ),
     )
 
@@ -204,6 +206,7 @@ def test_the_entry_is_the_case_managers_factory_built_announce(
             actor_id=actor.id_,
             case_id=case.id_,
             object_id=case.id_,
+            committing_actor_id=actor.id_,
         ),
     )
 
@@ -228,6 +231,7 @@ def test_a_repeated_request_commits_one_entry(
         actor_id=actor.id_,
         case_id=case.id_,
         object_id=case.id_,
+        committing_actor_id=actor.id_,
     )
 
     first = _run(dl, request)
@@ -273,6 +277,7 @@ def test_single_container_commit_lands_in_the_case_managers_store(
                 actor_id=requester.id_,
                 case_id=case.id_,
                 object_id=case.id_,
+                committing_actor_id=cm_actor.id_,
             ),
         )
 
@@ -286,28 +291,3 @@ def test_single_container_commit_lands_in_the_case_managers_store(
     finally:
         cm_dl.clear_all()
         reset_datalayer(cm_actor.id_)
-
-
-@pytest.mark.spec("CLP-10-014")
-def test_store_without_the_canonical_log_refuses_before_any_tree(
-    actor_and_dl: tuple[as_Service, SqliteDataLayer],
-) -> None:
-    """The case's CASE_MANAGER is on another container: the trigger refuses
-    before running a tree as it (BT-05-005, ADR-0109), rather than returning
-    an entry it did not record."""
-    actor, dl = actor_and_dl
-    case = _seed_case(dl, _FOREIGN_CM_ID)
-
-    with pytest.raises(VultronCanonicalEntryError, match="not hosted on this"):
-        _run(
-            dl,
-            SyncLogEntryTriggerRequest(
-                actor_id=actor.id_,
-                case_id=case.id_,
-                object_id=case.id_,
-            ),
-        )
-    assert not any(
-        isinstance(obj, CaseLedgerEntry)
-        for obj in dl.list_objects("CaseLedgerEntry")
-    )
