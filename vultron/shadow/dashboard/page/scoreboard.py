@@ -55,8 +55,9 @@ def _show_standing(analysis: CaseAnalysis, past_point: bool) -> None:
         return
     if standing.gap is not None:
         st.error(
-            "The ledger has a hole, so it gives no standing: a measure over"
-            " a history with a hole is wrong, not imprecise."
+            "The ledger lacks an entry or cannot be read in full, so it"
+            " gives no standing: a measure over a history with a gap is"
+            " wrong, not imprecise."
         )
         for line in view.gap_lines(standing.gap):
             st.markdown(f"- {line}")

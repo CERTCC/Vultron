@@ -30,7 +30,7 @@ prefix of the reading: :func:`reading_prefix` keeps the reading's first
 entries, and :func:`analyse_prefix` analyses that, so the standing at a
 point is the standing of a reading that holds only those entries (#6671).
 :func:`point_analysis` is that analysis as the dashboard shows it at a
-picked entry.  :func:`prefix_advice` is the move advice for a prefix
+picked entry.  :func:`prefix_advice` is the case advice for a prefix
 (:func:`ledger_advice` of its entries), and :func:`narrative_marks` grades each
 narrative line's step by the advice open before its entry: its hindsight
 mark (#6672).
@@ -231,7 +231,7 @@ def ledger_advice(
     entries: Sequence[CaseLedgerEntry],
     unobservable: frozenset[CSEvent] = frozenset(),
 ) -> CaseAdvice | None:
-    """The move advice open at the last of *entries* (ADR-0200).
+    """The case advice open at the last of *entries* (ADR-0200).
 
     *entries* are a reading's ledger, or its first entries, and
     *unobservable* the case-state events the reading declares its source
@@ -251,7 +251,7 @@ def ledger_advice(
 
 
 def prefix_advice(reading: CaseReading, count: int) -> CaseAdvice | None:
-    """The move advice open just after *reading*'s *count*-th entry.
+    """The case advice open just after *reading*'s *count*-th entry.
 
     The advice of :func:`analyse_prefix`'s standing (ADR-0200), so the moves
     open before an entry are ``prefix_advice(reading, i)`` for the entry at
@@ -269,7 +269,7 @@ def prefix_advice(reading: CaseReading, count: int) -> CaseAdvice | None:
     return ledger_advice(prefix.ledger, prefix.unobservable_events)
 
 
-#: Gives the move advice open at the last of a reading's first entries, as
+#: Gives the case advice open at the last of a reading's first entries, as
 #: :func:`ledger_advice` does; a caller may pass one that keeps what it
 #: worked out.
 type AdviceOf = Callable[
@@ -288,8 +288,7 @@ def narrative_marks(
     :func:`prefix_advice` gives), worked out only for an entry that changes
     a state the advice weighs: most entries, such as notes, invitations and
     consent rows, change none, and are neutral or not graded whatever the
-    advice (#6888).  A
-    case's first entries are the same in every longer reading of it, so a
+    advice (#6888).  A case's first entries are the same in every longer reading of it, so a
     caller whose *advice_of* keeps its results, as the page's does, works
     out a followed case's new entries alone.
     """

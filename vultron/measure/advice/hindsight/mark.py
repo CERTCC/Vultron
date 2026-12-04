@@ -74,8 +74,8 @@ CONSENT_ONLY = (
     "The entry changes only a participant's embargo consent, which the case"
     " advice does not weigh."
 )
-"""Why an embargo invitation, a consent answer or a timed-out invitation that
-changes no other state is not graded."""
+"""Why an entry that records a participant's consent to an embargo, such as
+its answer to an invitation, and changes no other state is not graded."""
 
 NO_ADVICE = "No case advice is open before the case's first entry."
 """Why the first entry is not graded."""
@@ -112,7 +112,11 @@ REGISTER_PROBLEM = (
 
 
 def _at(indices: list[int]) -> str:
-    return f"log index {', '.join(str(i) for i in indices)}"
+    """``the entry at log index 2`` or ``the entries at log index 2, 3``,
+    each index once, in order."""
+    unique = sorted(set(indices))
+    entries = "the entry" if len(unique) == 1 else "the entries"
+    return f"{entries} at log index {', '.join(str(i) for i in unique)}"
 
 
 def advice_gap(gap: StandingGap) -> str:
@@ -120,10 +124,10 @@ def advice_gap(gap: StandingGap) -> str:
     is missing or unreadable there, so no case advice is open."""
     missing: list[str] = []
     if gap.missing_log_indices:
-        missing.append(f"it lacks the entry at {_at(gap.missing_log_indices)}")
+        missing.append(f"it lacks {_at(gap.missing_log_indices)}")
     if gap.conflicting_log_indices:
         missing.append(
-            f"its copies disagree at {_at(gap.conflicting_log_indices)}"
+            f"its copies disagree on {_at(gap.conflicting_log_indices)}"
         )
     if gap.unusable_rows:
         count = len(gap.unusable_rows)
@@ -131,7 +135,7 @@ def advice_gap(gap: StandingGap) -> str:
         missing.append(f"{rows} naming the case could not be placed")
     if gap.unreadable_entries:
         unreadable = [e.log_index for e in gap.unreadable_entries]
-        missing.append(f"the entry at {_at(unreadable)} could not be read")
+        missing.append(f"{_at(unreadable)} could not be read")
     if gap.register_problem is not None:
         missing.append("its embargo register gives no EM state")
     return (
@@ -173,15 +177,23 @@ class NarrativeMark(BaseModel):
     deepest_layer: int | None = Field(default=None, ge=1)
     note: NonEmptyString | None = None
 
+    def _option_problems(self) -> list[str]:
+        """What is wrong with the line's option, or with its lack of one."""
+        if self.move is not None:
+            return []
+        problems: list[str] = []
+        if self.mark in GRADED and self.mark is not HindsightMark.NEUTRAL:
+            problems.append(f"a {self.mark} mark grades an option")
+        if self.note is None:
+            problems.append("a line with no option says why")
+        if self.band is not None:
+            problems.append("a band comes with its option")
+        return problems
+
     @model_validator(mode="after")
     def _fits_its_mark(self) -> NarrativeMark:
-        problems: list[str] = []
+        problems = self._option_problems()
         shaded = self.mark in SHADED
-        if self.mark in GRADED and self.move is None:
-            if self.mark is not HindsightMark.NEUTRAL:
-                problems.append(f"a {self.mark} mark grades an option")
-            elif self.note is None:
-                problems.append("a neutral line with no option says why")
         if shaded != (self.layer is not None):
             problems.append(
                 "only a best, good or sub-optimal mark has a layer"
@@ -199,7 +211,11 @@ class NarrativeMark(BaseModel):
                 "a best, good or sub-optimal mark is in the harm-free or"
                 " trade-off band"
             )
-        if self.mark not in GRADED and self.note is None:
+        if (
+            self.mark not in GRADED
+            and self.move is not None
+            and self.note is None
+        ):
             problems.append("a line that grades nothing says why")
         if problems:
             raise ValueError("; ".join(problems))

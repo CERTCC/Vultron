@@ -106,6 +106,12 @@ _REJECT_REASON = (
     f"Coordination; rejection is rarely the advised answer: {_TERMS_ADVICE}"
 )
 
+#: What a participant's consent-answer rule adds: case advice weighs no
+#: consent state, so the rule is unscored.
+_UNSCORED_ANSWER = (
+    "unscored, since case advice does not score a consent answer"
+)
+
 
 def _carry(
     source: str,
@@ -223,7 +229,7 @@ def _embargo_moves(em: EM) -> list[AuthoredRule]:
             action="em.reject",
             roles=_OWNER,
             em=at,
-            reason=_REJECT_REASON,
+            reason=f"{_REJECT_REASON}; {_UNSCORED_ANSWER}",
         ),
         _carry(
             source,
@@ -242,9 +248,7 @@ def _embargo_moves(em: EM) -> list[AuthoredRule]:
             roles=_VENDOR,
             em=at,
             proposal=_INVITED,
-            reason=(
-                f"Coordination: agree to the {what}; unscored until #6677"
-            ),
+            reason=f"Coordination: agree to the {what}; {_UNSCORED_ANSWER}",
             desiderata=served,
         ),
         _carry(
@@ -254,7 +258,7 @@ def _embargo_moves(em: EM) -> list[AuthoredRule]:
             roles=_VENDOR,
             em=at,
             proposal=_INVITED,
-            reason=f"{_REJECT_REASON}; unscored until #6677",
+            reason=f"{_REJECT_REASON}; {_UNSCORED_ANSWER}",
         ),
     ]
 

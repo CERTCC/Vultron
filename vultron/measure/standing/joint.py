@@ -364,6 +364,6 @@ def joint_step(
     if len(matches) > 1:
         raise LookupError(
             f"{move.name} by {move.participant} names {len(matches)} joint"
-            " steps; a move names at most one"
+            " steps; an option names at most one"
         )
     return matches[0]

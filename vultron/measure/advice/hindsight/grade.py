@@ -142,7 +142,7 @@ def hindsight_mark(
         log_index: The entry's log index.
         before: The states the case had reached just before the entry.
         after: The states it reached with the entry.
-        advice_before: Gives the move advice open just before the entry
+        advice_before: Gives the case advice open just before the entry
             (:func:`~vultron.shadow.analysis.prefix_advice`), or ``None``
             before the case's first entry.  It is called only for an entry
             that changes a state the advice weighs, since working out the

@@ -18,6 +18,7 @@ from typing import Any
 import pytest
 
 from test.shadow.dashboard.view._support import NAMES, VENDOR, narrative_line
+from test.shadow.wording import MARK_ICONS
 from vultron.core.states.cs import CS
 from vultron.core.states.cs_invariants import CSEvent
 from vultron.core.states.rm import RM
@@ -74,9 +75,7 @@ def test_every_hindsight_mark_has_an_icon_of_its_own_shape() -> None:
 def test_every_mark_label_is_one_of_the_seven_and_none_is_empty() -> None:
     """#6888 AC-1: every line's mark is one of ⭐ 👍 ⚠️ ➖ 👎 🎲 🔘, and no
     label says "not a move"."""
-    assert set(marks.HINDSIGHT_ICONS.values()) == set(
-        ["⭐", "👍", "⚠️", "➖", "👎", "🎲", "🔘"]
-    )
+    assert set(marks.HINDSIGHT_ICONS.values()) == MARK_ICONS
     assert all(
         mark.value and "move" not in mark.value for mark in HindsightMark
     )

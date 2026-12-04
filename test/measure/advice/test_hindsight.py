@@ -269,10 +269,21 @@ def test_the_gap_reason_names_every_hole() -> None:
     )
     assert advice_gap(gap) == (
         "No case advice is open: in the ledger before this entry, it lacks"
-        " the entry at log index 2, 3; its copies disagree at log index 5;"
-        " a row naming the case could not be placed; the entry at log index"
-        " 6 could not be read; its embargo register gives no EM state."
+        " the entries at log index 2, 3; its copies disagree on the entry at"
+        " log index 5; a row naming the case could not be placed; the entry"
+        " at log index 6 could not be read; its embargo register gives no EM"
+        " state."
     )
+
+
+def test_the_gap_reason_names_each_entry_once_in_order() -> None:
+    unreadable = [
+        UnreadableEntry(log_index=6, reason="no stamp"),
+        UnreadableEntry(log_index=4, reason="no actor"),
+        UnreadableEntry(log_index=6, reason="no object"),
+    ]
+    gap = StandingGap(unreadable_entries=unreadable)
+    assert "the entries at log index 4, 6 could not be read" in advice_gap(gap)
 
 
 def test_the_gap_reason_counts_several_unplaced_rows() -> None:
@@ -408,8 +419,14 @@ def test_only_rm_and_fix_path_moves_move_the_participant_they_name() -> None:
     [
         {"mark": HindsightMark.BEST},
         {"mark": HindsightMark.NEUTRAL},
+        {
+            "mark": HindsightMark.NEUTRAL,
+            "band": Band.UNHELPFUL,
+            "note": NO_STATE_CHANGE,
+        },
         {"mark": HindsightMark.GOOD, "move": _ACCEPT},
         {"mark": HindsightMark.CHANCE},
+        {"mark": HindsightMark.NOT_GRADED, "move": _ACCEPT},
         {
             "mark": HindsightMark.NEUTRAL,
             "move": _ACCEPT,
@@ -446,8 +463,10 @@ def test_only_rm_and_fix_path_moves_move_the_participant_they_name() -> None:
     ids=[
         "a best mark with no option",
         "a neutral mark with no option that does not say why",
+        "a band with no option",
         "a good mark with no layer",
         "a chance mark that does not say why",
+        "a not-graded option that does not say why",
         "a neutral mark with a layer",
         "a layer deeper than its advice's deepest",
         "a layer without its advice's deepest layer",

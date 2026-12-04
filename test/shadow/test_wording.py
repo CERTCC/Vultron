@@ -10,12 +10,15 @@ renaming task: a word joined to another by ``_`` is not a word on its own.
 from __future__ import annotations
 
 import ast
-import re
 from pathlib import Path
 
 import pytest
 
+from test.shadow.wording import ISSUE_NUMBER, MOVE_WORD
 from vultron import shadow
+from vultron.measure import standing
+from vultron.measure.action_rules import authored_rules
+from vultron.measure.action_rules.compare import NO_STATE_CHANGE
 from vultron.measure.advice import (
     CHANCE_EVENT,
     DOMINATED_BY_HARM_FREE,
@@ -24,13 +27,6 @@ from vultron.measure.advice import (
     KEEPS_EVERY_STATE,
     hindsight,
 )
-
-#: A word naming a move.
-_MOVE_WORD = re.compile(r"\bmov(e|es|ed|ing)\b", re.IGNORECASE)
-
-#: An issue number, such as ``#6732``; a colour such as ``#440154`` has
-#: more digits and is none.
-_ISSUE_NUMBER = re.compile(r"(?<![\w#])#\d{3,5}\b")
 
 
 def _package_dir(module: object) -> Path:
@@ -49,10 +45,11 @@ def _bare_strings(tree: ast.AST) -> set[int]:
 
 
 def _strings(root: Path) -> list[tuple[str, str]]:
-    """Each string literal under *root* that is not a docstring, with where
-    it is."""
+    """Each string literal in *root*, a package directory or one module,
+    that is not a docstring, with where it is."""
     found: list[tuple[str, str]] = []
-    for path in sorted(root.rglob("*.py")):
+    paths = sorted(root.rglob("*.py")) if root.is_dir() else [root]
+    for path in paths:
         tree = ast.parse(path.read_text(encoding="utf-8"))
         bare = _bare_strings(tree)
         found.extend(
@@ -65,10 +62,25 @@ def _strings(root: Path) -> list[tuple[str, str]]:
     return found
 
 
+#: The standing model's modules, whose reasons a move with no band carries
+#: onto the page and into a hindsight note.
+_STANDING = _package_dir(standing)
+
+
 @pytest.mark.parametrize(
     "root",
-    [_package_dir(shadow), _package_dir(hindsight)],
-    ids=["vultron/shadow", "the hindsight package"],
+    [
+        _package_dir(shadow),
+        _package_dir(hindsight),
+        _STANDING / "read.py",
+        _STANDING / "joint.py",
+    ],
+    ids=[
+        "vultron/shadow",
+        "the hindsight package",
+        "standing reasons",
+        "joint-step reasons",
+    ],
 )
 def test_no_string_the_tool_shows_names_a_move_or_an_issue(root: Path) -> None:
     strings = _strings(root)
@@ -76,7 +88,7 @@ def test_no_string_the_tool_shows_names_a_move_or_an_issue(root: Path) -> None:
     offending = [
         (where, text)
         for where, text in strings
-        if _MOVE_WORD.search(text) or _ISSUE_NUMBER.search(text)
+        if MOVE_WORD.search(text) or ISSUE_NUMBER.search(text)
     ]
     assert offending == []
 
@@ -101,16 +113,24 @@ def test_no_string_the_tool_shows_names_a_move_or_an_issue(root: Path) -> None:
 def test_no_reason_the_advice_shows_names_a_move_or_an_issue(
     reason: str,
 ) -> None:
-    assert not _MOVE_WORD.search(reason)
-    assert not _ISSUE_NUMBER.search(reason)
+    assert not MOVE_WORD.search(reason)
+    assert not ISSUE_NUMBER.search(reason)
+
+
+def test_no_authored_rule_reason_names_an_issue() -> None:
+    """The action-rule table on the page shows each rule's reason."""
+    reasons = [rule.reason for rule in authored_rules()]
+    assert reasons
+    assert [r for r in reasons if ISSUE_NUMBER.search(r)] == []
+    assert not MOVE_WORD.search(NO_STATE_CHANGE)
 
 
 def test_the_guards_catch_a_move_and_an_issue_number() -> None:
     """The patterns are not vacuous: they catch what they look for, and
     leave an identifier and a colour alone."""
-    assert _MOVE_WORD.search("💬 not a move")
-    assert _MOVE_WORD.search("Moves with no band")
-    assert _ISSUE_NUMBER.search("a publication from a leak (#6732).")
-    assert not _MOVE_WORD.search("move_label")
-    assert not _MOVE_WORD.search("Could not remove it")
-    assert not _ISSUE_NUMBER.search("#440154")
+    assert MOVE_WORD.search("💬 not a move")
+    assert MOVE_WORD.search("Moves with no band")
+    assert ISSUE_NUMBER.search("a publication from a leak (#6732).")
+    assert not MOVE_WORD.search("move_label")
+    assert not MOVE_WORD.search("Could not remove it")
+    assert not ISSUE_NUMBER.search("#440154")

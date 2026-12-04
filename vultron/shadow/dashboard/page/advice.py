@@ -14,7 +14,7 @@
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
 
 
-"""The move advice on the page: the open moves in their bands (ADR-0200),
+"""The case advice on the page: the open moves in their bands (ADR-0200),
 each shaded band with its legend strip (SHD-03-003), and the moves with no
 band.
 """

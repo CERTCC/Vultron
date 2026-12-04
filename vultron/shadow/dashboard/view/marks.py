@@ -18,7 +18,7 @@
 Each narrative row
 (:func:`~vultron.shadow.dashboard.view.narrative.narrative_rows`)
 gains its line's hindsight mark beside its log index, as an icon whose shape
-reads without colour, and a note naming the move the mark graded and what it
+reads without colour, and a note naming the option the mark graded and what it
 adds.  A best, good or sub-optimal mark also takes the shade its layer has on
 its band's legend in the advice it was graded by (:func:`mark_shades`).  No
 Streamlit call is made here; the page lays the rows out.
@@ -56,7 +56,7 @@ HINDSIGHT_ICONS: Mapping[HindsightMark, str] = {
 #: The narrative column holding each line's hindsight mark.
 HINDSIGHT_COLUMN = "Hindsight"
 
-#: The narrative column saying which move a mark graded, and what it adds.
+#: The narrative column saying which option a mark graded, and what it adds.
 HINDSIGHT_NOTE_COLUMN = "Hindsight note"
 
 
@@ -66,11 +66,11 @@ def mark_label(mark: NarrativeMark) -> str:
 
 
 def mark_note(mark: NarrativeMark, names: Mapping[str, str]) -> str:
-    """The move *mark* graded, by machine and move, with the participant
-    whose state it moves, then what the mark adds, such as that a harm-free
-    move did as well.
+    """The option *mark* graded, by machine and trigger, with the participant
+    whose state it changes, then what the mark adds, such as that a harm-free
+    option did as well, or why the line grades nothing.
 
-    A public-state or embargo move names no participant: it moves the
+    A public-state or embargo option names no participant: it changes the
     case's state, the same step whoever made it.
     """
     parts: list[str] = []

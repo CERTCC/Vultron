@@ -168,7 +168,7 @@ The tool reads each line from the ledger; nobody writes it by hand.
   A sub-optimal option that a harm-free option beats says that a harm-free option did as well.
 - **Time** is the time the actor's activity claims, and **Committed** shows the Case Manager's commit stamp only where it differs.
 - **Actor**, **Activity** and **Object** name who acted, the phrase for the entry's semantic type, and what the activity names.
-- **State changes** lists each state the entry moved: a participant's report state (RM) and its fix path and deployment (VFD), and the case's embargo state (EM) and public state (PXA).
+- **State changes** lists each state the entry changed: a participant's report state (RM) and its fix path and deployment (VFD), and the case's embargo state (EM) and public state (PXA).
   A `?` in a VFD or PXA state is an event the source never records, which the page reads as unknown.
 - **Notes**, when shown, says what the tool could not read in an entry.
 
@@ -180,7 +180,7 @@ The tool reads each line from the ledger; nobody writes it by hand.
 | ➖ neutral | An unhelpful option that changes no Vendor's values, an option that keeps every state, such as a second embargo proposal, or an entry that changes no state, such as a note. |
 | 👎 bad | An unhelpful option that leaves a Vendor below the chance value. |
 | 🎲 chance | An event no participant chooses: an exploit made public, attacks observed, or the public becoming aware of the vul, unless an embargo ended on its own terms before that. |
-| 🔘 not graded | A state change the case advice does not grade: an embargo invitation to a participant, the participant's answer, or the invitation timing out; a change no single listed option makes; an option with no band; or a change with no case advice open before it, at the case's first entry or after a missing ledger entry. |
+| 🔘 not graded | A state change the case advice does not grade: a change to a participant's consent to an embargo alone, such as its answer to an embargo invitation; a change no single listed option makes; an option with no band; or a change with no case advice open before it, at the case's first entry or after a missing ledger entry. |
 
 The icons differ in shape, so you can read them without color.
 A best, good or sub-optimal mark also takes the shade its layer has on its band's legend.

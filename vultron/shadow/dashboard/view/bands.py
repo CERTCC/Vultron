@@ -14,7 +14,7 @@
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
 
 
-"""The move advice's bands as the page lays them out (ADR-0200): each band
+"""The case advice's bands as the page lays them out (ADR-0200): each band
 in its order, each move shaded by its layer and marked as the advice marks
 it, each vendor's harm on its own, and the allowed moves with no band.
 
@@ -96,7 +96,7 @@ def harm_text(move: AdvisedMove, names: Mapping[str, str]) -> str:
 
 
 class BandView(BaseModel):
-    """One band of the move advice, as the page lays it out.
+    """One band of the case advice, as the page lays it out.
 
     Fields:
         band: The band.

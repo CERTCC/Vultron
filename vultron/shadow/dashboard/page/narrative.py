@@ -16,7 +16,7 @@
 
 """The case narrative on the page: one line per ledger entry, naming who
 did what, when, and which states it changed, each with its hindsight mark:
-the step it took, graded against the move advice open just before it
+the step it took, graded against the case advice open just before it
 (#6672).
 """
 
@@ -57,7 +57,7 @@ HINDSIGHT_NOTE = (
 #: What the page says while it grades the narrative's steps.
 GRADING_NOTE = "Grading each step against the case advice open before it…"
 
-#: How many ledger prefixes' move advice the page keeps across draws.
+#: How many ledger prefixes' case advice the page keeps across draws.
 _ADVICE_CACHE_ENTRIES = 1024
 
 
@@ -72,7 +72,7 @@ _ADVICE_CACHE_ENTRIES = 1024
 def _advice_of(
     entries: tuple[CaseLedgerEntry, ...], unobservable: frozenset[CSEvent]
 ) -> CaseAdvice | None:
-    """The move advice at the last of *entries*, kept for the next draw."""
+    """The case advice at the last of *entries*, kept for the next draw."""
     return ledger_advice(entries, unobservable)
 
 
