@@ -137,7 +137,7 @@ _CONTENT_OFFER = (
 _STUB_REPLY = (
     "the stub Invite is a message to the invitee; the record it leads to has"
     " its own entry (add_case_participant_to_case), and the invitee's Accept and"
-    " Reject are the entries for their own effects (ADR-0114)"
+    " Reject are the entries for their own effects (ADR-0213)"
 )
 
 #: Committed semantic types that change no state a replica holds.  A pinned

@@ -15,7 +15,7 @@
 
 """Invite-time inert-participant creation and reply-effect nodes (AC-1, AC-2, AC-3).
 
-Nodes in this module handle the three lifecycle steps that ADR-0114 adds to
+Nodes in this module handle the three lifecycle steps that ADR-0213 gives
 the stub-Invite workflow:
 
 - :class:`_SeatInertInviteeBase` — at invite-send time, records
@@ -103,7 +103,7 @@ class _SeatInertInviteeBase(
 ):
     """Create the invitee's inert participant record at invite-send time.
 
-    ADR-0114 / CM-11-006: the CASE_MANAGER records the invitee the moment it
+    ADR-0213 / CM-11-006: the CASE_MANAGER records the invitee the moment it
     sends the stub Invite, before the invitee has had a chance to reply.  The
     record is *inert* (``joined=False``) so it does not receive case content
     through the active-participant filter (CM-10-004).
