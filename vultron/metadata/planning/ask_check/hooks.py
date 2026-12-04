@@ -56,9 +56,17 @@ _QUESTION_LINE = re.compile(r"^\s*[*_]*Question:", re.MULTILINE)
 #: An inline code span: a run of backticks, the code, the same run again.
 #: A span may wrap onto the next line of its paragraph, as CommonMark allows.
 _INLINE_CODE = re.compile(r"(?<!`)(`+)(?!`)[\s\S]+?(?<!`)\1(?!`)")
-#: A bare URL. It ends on a character that cannot close a sentence, so the
-#: ``?`` that ends "did you read https://example.org/a?" stays in the prose.
-_URL = re.compile(r"https?://[^\s<>()\[\]`]*[^\s<>()\[\]`.,;:!?'\"]")
+#: A bare URL, its scheme in either case. A balanced ``(...)`` is part of
+#: it, as in a Wikipedia path. It ends on a character that cannot close a
+#: sentence, so the ``?`` that ends "did you read https://example.org/a?"
+#: stays in the prose.
+_URL_CHAR = r"[^\s<>()\[\]`]"
+_URL_PARENS = r"\([^\s<>()\[\]`]*\)"
+_URL = re.compile(
+    rf"https?://(?:{_URL_PARENS}|{_URL_CHAR})*"
+    rf"(?:{_URL_PARENS}|[^\s<>()\[\]`.,;:!?'\"])",
+    re.IGNORECASE,
+)
 
 
 class _HookPayload(BaseModel):
@@ -149,6 +157,8 @@ def ends_with_question(text: str) -> bool:
     (`` `a ? b : c` ``) or a URL's query string asks nothing, so it is not
     counted. Only a URL with its ``http://`` or ``https://`` scheme is
     recognized; a bare ``www.example.org/?q=1`` still counts as a question.
+    A backtick with no closing run opens no code span, so a ``?`` after it
+    still counts.
     """
     prose = _prose_lines(text)
     if _QUESTION_LINE.search("\n".join(prose)):
@@ -199,12 +209,14 @@ def stop_hook(
     """Check a reply that ends with a question; block it on any finding.
 
     The block count is read before the check runs: a rewrite that would be
-    let through whatever the readers say costs no third check.
+    let through whatever the readers say costs no check. A reply that asks
+    nothing ends the run of blocks, so its count is cleared too.
     """
     reply = last_reply(payload)
-    if not ends_with_question(reply):
-        return None
     counter = state_dir / f"{payload.session_id}.stop-blocks"
+    if not ends_with_question(reply):
+        counter.unlink(missing_ok=True)
+        return None
     blocks = 0
     if payload.stop_hook_active and counter.exists():
         blocks = int(counter.read_text(encoding="utf-8").strip() or 0)

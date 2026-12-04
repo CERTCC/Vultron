@@ -118,6 +118,15 @@ class _Check:
         ("Done.\n\nKeep `x ? y : z`, or drop it?", True),
         ("Did you read https://example.org/a?", True),
         ("Did you read https://example.org/a?b=1?", True),
+        # The scheme may be in capitals, and a URL may hold a balanced (...).
+        ("Done.\n\nSee HTTPS://x.org/a?b=1 now.", False),
+        ("Done.\n\nSee https://en.wikipedia.org/wiki/F_(b)?x=1 now.", False),
+        ("Did you read https://en.wikipedia.org/wiki/F_(b)?", True),
+        ("Did you read (https://x.org/a)?", True),
+        # A URL with no scheme is not recognized, and an unclosed backtick
+        # opens no code span, so the ``?`` still counts.
+        ("Done.\n\nSee www.example.org/?q=1 now.", True),
+        ("Is `this ok?", True),
     ],
 )
 def test_ends_with_question(text: str, expected: bool) -> None:
@@ -229,7 +238,7 @@ def test_stop_lets_the_last_rewrite_through_without_a_check(
     tmp_path: Path,
 ) -> None:
     # The count is read first, so the rewrite after the last block costs no
-    # check: the check runs once per block and never a third time.
+    # check: the check runs once per block and never once more.
     check = _Check(_report(blocked=True))
     first = {"last_assistant_message": QUESTION, "session_id": "s"}
     again = {**first, "stop_hook_active": True}
@@ -241,6 +250,19 @@ def test_stop_lets_the_last_rewrite_through_without_a_check(
     assert out is not None
     assert "decision" not in out
     assert len(check.seen) == MAX_STOP_BLOCKS
+    assert not (tmp_path / "s.stop-blocks").exists()
+
+
+def test_stop_reply_with_no_question_clears_the_count(tmp_path: Path) -> None:
+    # A stale count would otherwise let a later question through unchecked
+    # whenever another Stop hook sets ``stop_hook_active``.
+    payload = {"last_assistant_message": QUESTION, "session_id": "s"}
+    _stop(payload, _Check(_report(blocked=True)), tmp_path)
+    assert (tmp_path / "s.stop-blocks").exists()
+    done = {"last_assistant_message": "Done.", "session_id": "s"}
+    check = _Check(_report())
+    assert _stop({**done, "stop_hook_active": True}, check, tmp_path) is None
+    assert check.seen == []
     assert not (tmp_path / "s.stop-blocks").exists()
 
 
