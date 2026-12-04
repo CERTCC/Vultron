@@ -564,9 +564,8 @@ green run as a pass (#3902).
 2. **Mark the PR ready for review** (PAD-18-029), unless a result is
    `halted` (§ "A halted run"). A body item marked `**Queued, holds this
    PR:**` is a held result too (PAD-21-008): record it as `outcome: halted`
-   with the item named, and leave the draft. Check with
-   `gh pr view <number> --json body --jq .body | grep -cF '**Queued, holds this PR:**'`
-   (a count above 0 holds). `wait-for-ci.sh` exited 0,
+   with the item named, and leave the draft. Count held items with the one
+   check in `shared/deciding-and-queuing.md` § 7. `wait-for-ci.sh` exited 0,
    which means every check on this exact head commit finished and passed, so
    the condition PAD-18-029 sets is met — and once it is met the transition
    is owed, not optional: a green draft may not be left a draft.

@@ -125,13 +125,29 @@ def test_each_rule_is_stated_in_its_section(heading, phrases):
     assert not missing, f"§ {heading!r} no longer says: {missing}"
 
 
+#: Per skill, the phrase that states how it honours the hold.
+_HOLD_BEHAVIOUR = {
+    "create-pr": "never for a body that carries",
+    "pr-execute": "and leave the draft",
+    "pr-ship": "carries no `**Queued, holds this PR:**` item",
+}
+
+
 @pytest.mark.spec("PAD-21-008")
-@pytest.mark.parametrize(
-    "skill", ["create-pr", "pr-execute", "pr-ship"], ids=lambda s: s
-)
+@pytest.mark.parametrize("skill", sorted(_HOLD_BEHAVIOUR), ids=lambda s: s)
 def test_the_skills_that_draft_and_undraft_a_pr_honour_the_hold(skill):
-    text = _text(REPO_ROOT / ".agents" / "skills" / skill / "SKILL.md")
+    raw = _text(REPO_ROOT / ".agents" / "skills" / skill / "SKILL.md")
+    text = " ".join(raw.split())
     assert "**Queued, holds this PR:**" in text
+    assert _HOLD_BEHAVIOUR[skill] in text
+    assert "deciding-and-queuing.md` § 7" in text
+
+
+@pytest.mark.spec("PAD-21-008")
+def test_one_check_counts_held_items():
+    section = _section(_text(DOC), "7. What holds a PR")
+    assert "grep -cE '^[-*] \\*\\*Queued, holds this PR:\\*\\*'" in section
+    assert "re-run `pr-ship`" in section
 
 
 @pytest.mark.spec("PAD-21-002", "PAD-21-003")

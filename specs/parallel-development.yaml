@@ -3900,7 +3900,7 @@ groups:
         verification: >-
           `test_a_rule_mandated_ask_is_a_queued_item_that_holds_its_pr` in
           `test/metadata/test_deciding_and_queuing.py` pins the ADR-0120 case
-          in § 7 of the shared document.
+          in the shared document's section on what holds a Pull Request.
         relationships:
           - rel_type: refines
             spec_id: PAD-21-008

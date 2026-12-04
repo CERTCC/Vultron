@@ -253,9 +253,22 @@ class TestDecisionsSection:
         placeholder = f"- {DECISIONS_PLACEHOLDER}; or write None.>"
         assert _ids(_body(decisions=placeholder), FINAL) == ["PRB-15"]
 
-    def test_create_pr_writes_the_placeholder_the_rule_knows(self):
-        create_pr = (SKILLS / "create-pr" / "SKILL.md").read_text()
-        assert create_pr.count(f"- {DECISIONS_PLACEHOLDER}") == 2
+    def test_a_decision_quoting_the_placeholder_passes_at_the_final_stage(
+        self,
+    ):
+        quoted = f"- Made PRB-15 refuse `{DECISIONS_PLACEHOLDER}` at final."
+        assert _ids(_body(decisions=quoted), FINAL) == []
+
+    def test_a_fenced_placeholder_passes_at_the_final_stage(self):
+        fenced = f"- Example below.\n\n```text\n- {DECISIONS_PLACEHOLDER}\n```"
+        assert _ids(_body(decisions=fenced), FINAL) == []
+
+    @pytest.mark.parametrize(
+        "path", [("create-pr", "SKILL.md"), ("shared", "pr-body-guide.md")]
+    )
+    def test_each_template_writes_the_placeholder_the_rule_knows(self, path):
+        template = SKILLS.joinpath(*path).read_text()
+        assert template.count(f"- {DECISIONS_PLACEHOLDER}") == 2
 
     def test_listed_and_queued_decisions_pass(self):
         decisions = (

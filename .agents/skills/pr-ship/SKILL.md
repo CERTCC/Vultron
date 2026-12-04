@@ -196,7 +196,8 @@ gh pr view <number> --json isDraft --jq .isDraft
 
 If it still reads `true`, the execute artifact recorded
 `final_ci_status: "passing"`, no result is `outcome: halted`, and the body
-carries no `**Queued, holds this PR:**` item (PAD-21-008), the
+carries no `**Queued, holds this PR:**` item (PAD-21-008, counted by the
+check in `shared/deciding-and-queuing.md` § 7), the
 transition execute owed was missed — make it now (PAD-18-029):
 
 ```bash

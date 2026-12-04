@@ -264,6 +264,23 @@ def _check_sections(body: _Body, facts: BodyFacts) -> Iterator[Finding]:
 DECISIONS_SECTION = "Decisions I made"
 
 
+def _holds_decisions_placeholder(
+    section: list[str], fenced: list[bool]
+) -> bool:
+    """Whether a list item, outside fences, is ``create-pr``'s placeholder.
+
+    A decision that quotes the placeholder in a code span is not one.
+    """
+    return any(
+        _CODE_SPAN_RE.sub("", line)
+        .strip()
+        .lstrip("-*+ ")
+        .startswith(DECISIONS_PLACEHOLDER)
+        for line, in_fence in zip(section, fenced, strict=True)
+        if not in_fence
+    )
+
+
 def _check_decisions(body: _Body, facts: BodyFacts) -> Iterator[Finding]:
     """PRB-15: every PR lists its decisions, or says ``None.``."""
     section = body.section(DECISIONS_SECTION)
@@ -279,8 +296,8 @@ def _check_decisions(body: _Body, facts: BodyFacts) -> Iterator[Finding]:
             f"`## {DECISIONS_SECTION}` is empty; list each decision the work "
             f"made, or write `None.`",
         )
-    elif facts.stage is Stage.FINAL and any(
-        DECISIONS_PLACEHOLDER in line for line in section
+    elif facts.stage is Stage.FINAL and _holds_decisions_placeholder(
+        section, body.section_fenced[DECISIONS_SECTION]
     ):
         yield Finding(
             "PRB-15",

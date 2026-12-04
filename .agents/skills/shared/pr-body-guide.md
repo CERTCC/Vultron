@@ -163,7 +163,9 @@ Docs: pending check-docs-sync   <!-- create-pr writes this; check-docs-sync's re
     marker as a draft, whatever the PR's type, and `pr-execute` leaves it a
     draft on green CI while the marker remains.
   - When the maintainer answers, replace the marker with **Answered:** and add
-    their words or a link to them. That lifts the hold.
+    their words or a link to them, then re-run `pr-ship`, which marks the PR
+    ready once no held item remains and CI is green (`deciding-and-queuing.md`
+    § 7).
   - A PR that met no such decision writes `None.`
 - **Changes**: required; use backtick-wrapped file paths and concrete
   descriptions. Do not just echo the commit message.

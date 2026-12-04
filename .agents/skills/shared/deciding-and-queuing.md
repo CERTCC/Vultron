@@ -109,7 +109,18 @@ follow-up issue.
 The PR body marks each such item `**Queued, holds this PR:**`, and that marker
 is what keeps the PR a draft: `create-pr` opens a PR carrying one as a draft,
 and `pr-execute` does not mark it ready on green CI while one remains
-(`pr-body-guide.md` § "Decisions I made").
+(`pr-body-guide.md` § "Decisions I made"). A held item is a list item that
+starts with the marker; the marker quoted in prose or in backticks holds
+nothing. Every skill counts held items with this one check (a count above 0
+holds):
+
+```bash
+gh pr view <number> --json body --jq .body | grep -cE '^[-*] \*\*Queued, holds this PR:\*\*'
+```
+
+When the maintainer answers, re-mark the item `**Answered:**` with their words
+or a link, then re-run `pr-ship`: with no held item left and CI green, it marks
+the PR ready.
 
 A rule that requires asking the maintainer makes that ask a queued item that
 holds its PR. The one in force: ADR-0120 asks the maintainer before an

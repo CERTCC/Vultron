@@ -131,8 +131,10 @@ Invoke the `orient-agent` skill.
      line and has no comment from the user confirming or overriding it: ask
      that decision now, with the recommended answer as the recommended option
      (`issue-creation-requirements.md`). Record the answer as an issue
-     comment and proceed with it. Unattended, or on silence: stop, with the
-     decision stated.
+     comment and proceed with it. Unattended, or on silence: when the
+     behavior is outside what agents may build, or a "no" would throw away
+     most of the work, stop with the decision stated; otherwise build the
+     recommended answer and queue it (`shared/deciding-and-queuing.md` § 6).
 
 6. **Pre-claim AC verification gate** — fetch the issue body and verify
    each acceptance criterion against `origin/main` HEAD before claiming:
