@@ -1,0 +1,350 @@
+#  Copyright (c) 2026 Carnegie Mellon University and Contributors.
+#  - see Contributors.md for a full list of Contributors
+#  - see ContributionInstructions.md for information on how you can Contribute to this project
+#  Vultron Multiparty Coordinated Vulnerability Disclosure Protocol Prototype is
+#  licensed under a MIT (SEI)-style license, please see LICENSE.md distributed
+#  with this Software or contact permission@sei.cmu.edu for full terms.
+#  Created, in part, with funding and support from the United States Government
+#  (see Acknowledgments file). This program may include and/or can make use of
+#  certain third party source code, object code, documentation and other files
+#  ("Third Party Software"). See LICENSE.md for more details.
+#  Carnegie Mellon®, CERT® and CERT Coordination Center® are registered in the
+#  U.S. Patent and Trademark Office by Carnegie Mellon University
+
+"""The corpus reads no text at import, and its fact record is built once per run.
+
+``_corpus`` is imported by every ratchet module and by the root
+``conftest.py``, so text read at import was paid by every worker of every
+run (TB-13-010).  The fact record (``_fact_record.py``) is built by one
+process per run in the run's shared directory, written atomically, and read
+by every worker (TB-13-011, TB-13-012, TB-13-013).
+
+Spec: ``specs/testability.yaml`` TB-13-010 through TB-13-013.
+"""
+
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+from test.architecture import _corpus, _fact_record
+from test.architecture._fact_record import ClassFacts, DecoratedFacts
+from test.support import run_directory
+
+pytest_plugins = ["pytester"]
+
+#: Two corpus files, a root small enough to build a record from in a test.
+_SMALL_ROOTS = (
+    _corpus.REPO_ROOT / "test" / "architecture" / "_fact_record.py",
+    _corpus.REPO_ROOT / "test" / "support" / "run_directory.py",
+)
+
+_SOURCE = '''
+"""Module docstring."""
+import os.path
+from . import sibling
+from .pkg import name as alias
+import_module("vultron.enums")
+
+
+@pytest.mark.spec("TB-13-011")
+class Child(base.Parent, Mixin):
+    """Class docstring."""
+
+    label = "a label"
+
+    @property
+    def size(self):
+        """Function docstring."""
+        return compute(self.label, "an argument")
+
+
+async def plain():
+    await other.method()
+'''
+
+
+def test_facts_of_a_module_hold_what_the_ratchets_ask() -> None:
+    """Each field holds its facts, and a docstring is not a string fact."""
+    facts = _fact_record.facts_of_tree(
+        _corpus.parse_inline(_SOURCE), "vultron.core"
+    )
+    # A call with a string first argument is an import by name, as
+    # ``_corpus.import_sites`` reads it, so the marker ID counts too.
+    assert facts.imports == (
+        "TB-13-011",
+        "os.path",
+        "vultron.core",
+        "vultron.core.pkg",
+        "vultron.core.pkg.name",
+        "vultron.core.sibling",
+        "vultron.enums",
+    )
+    assert facts.calls == (
+        "compute",
+        "import_module",
+        "method",
+        "spec",
+    )
+    assert facts.classes == (
+        ClassFacts("Child", 10, ("Mixin", "Parent", "base"), ("spec",)),
+    )
+    assert facts.decorated == (DecoratedFacts("size", 16, ("property",)),)
+    assert facts.strings == (
+        "TB-13-011",
+        "a label",
+        "an argument",
+        "vultron.enums",
+    )
+
+
+def test_recorded_imports_are_the_names_imported_modules_finds() -> None:
+    """The record and the tree helper read imports the same way, on real
+    corpus files."""
+    found = {}
+    for path in _SMALL_ROOTS:
+        tree = _corpus.tree_of(path, keep=False)
+        facts = _fact_record.facts_of_tree(tree, _corpus.package_of(path))
+        assert set(facts.imports) == _corpus.imported_modules(
+            tree, _corpus.package_of(path)
+        )
+        found[path] = facts.imports
+    assert "test.architecture._corpus" in found[_SMALL_ROOTS[0]]
+
+
+def test_the_record_reads_back_as_it_was_built(tmp_path: Path) -> None:
+    """A record written and read again equals the record built in memory."""
+    in_memory = _fact_record.load_record(None, _SMALL_ROOTS)
+    assert set(in_memory) == set(_SMALL_ROOTS)
+    assert _fact_record.load_record(tmp_path, _SMALL_ROOTS) == in_memory
+
+
+@pytest.mark.spec("TB-13-013")
+def test_a_record_is_built_once_and_is_its_directory_s_one_file(
+    tmp_path: Path,
+) -> None:
+    """The first call builds, the next reads, and nothing else is left."""
+    assert _fact_record.ensure_record(tmp_path, _SMALL_ROOTS) is True
+    assert _fact_record.ensure_record(tmp_path, _SMALL_ROOTS) is False
+    assert [path.name for path in tmp_path.iterdir()] == [
+        _fact_record.RECORD_NAME
+    ]
+
+
+@pytest.mark.spec("TB-13-012")
+def test_a_failed_build_leaves_nothing_and_releases_the_lock(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A build that raises writes no record, no partial file, and holds no
+    lock: the next call builds."""
+
+    def broken(roots: object) -> dict[Path, _fact_record.FileFacts]:
+        raise RuntimeError("build failed")
+
+    with monkeypatch.context() as patched:
+        patched.setattr(_fact_record, "build", broken)
+        with pytest.raises(RuntimeError, match="build failed"):
+            _fact_record.ensure_record(tmp_path, _SMALL_ROOTS)
+    assert list(tmp_path.iterdir()) == []
+    assert _fact_record.ensure_record(tmp_path, _SMALL_ROOTS) is True
+
+
+def test_an_xdist_worker_shares_its_base_temp_directory_s_parent(
+    tmp_path: Path,
+) -> None:
+    """A worker's base temp is ``<run>/popen-gwN``; a lone process's is the
+    run's own, whose parent outlives the run."""
+    base = tmp_path / "pytest-7"
+    worker = base / "popen-gw3"
+    assert run_directory.run_directory(worker, xdist_worker=True) == base
+    assert run_directory.run_directory(base, xdist_worker=False) == base
+
+
+def test_this_session_names_its_shared_run_directory(
+    tmp_path_factory: pytest.TempPathFactory, request: pytest.FixtureRequest
+) -> None:
+    """The root ``conftest.py`` names the directory this very run shares."""
+    basetemp = tmp_path_factory.getbasetemp()
+    worker = hasattr(request.config, "workerinput")
+    assert run_directory.shared_run_directory() == (
+        basetemp.parent if worker else basetemp
+    )
+
+
+_PROBE = """
+import json
+import sys
+from pathlib import Path
+
+root = Path(sys.argv[1]).resolve()
+sys.path.insert(0, str(root))
+opened = []
+
+
+def hook(event, args):
+    if event == "open" and isinstance(args[0], str):
+        opened.append(args[0])
+
+
+sys.addaudithook(hook)
+
+from test.architecture import _corpus, _fact_record  # noqa: E402
+from test.support import run_directory  # noqa: E402
+
+loaded = {
+    Path(module.__file__).resolve()
+    for module in list(sys.modules.values())
+    if getattr(module, "__file__", None)
+}
+suffixes = {".py", ".md", ".yaml", ".yml", ".txt"}
+
+
+def texts():
+    found = set()
+    for name in opened:
+        path = Path(name).resolve()
+        if (
+            path.is_relative_to(root)
+            and path.suffix in suffixes
+            and path not in loaded
+            and "__pycache__" not in path.parts
+        ):
+            found.add(str(path))
+    return sorted(found)
+
+
+at_import = texts()
+unimported = next(
+    path
+    for path in _corpus.paths_under(root / "vultron")
+    if path.resolve() not in loaded
+)
+_corpus.source_of(unimported)
+list(_corpus.all_docs())
+list(_corpus.all_prose())
+print(json.dumps({"at_import": at_import, "after_queries": texts()}))
+"""
+
+
+@pytest.mark.spec("TB-13-010")
+def test_importing_the_corpus_reads_no_text() -> None:
+    """A fresh interpreter importing the corpus and its record opens no
+    source, docs or prose file beyond the modules it imports (TB-13-010).
+
+    The counter-case is in the same process: its first queries open text,
+    so an audit hook that saw nothing cannot pass the first assertion.
+    """
+    result = subprocess.run(
+        [sys.executable, "-I", "-c", _PROBE, str(_corpus.REPO_ROOT)],
+        capture_output=True,
+        text=True,
+        timeout=60,
+        check=False,
+    )
+    assert result.returncode == 0, result.stderr
+    reads = json.loads(result.stdout)
+    assert reads["at_import"] == []
+    after = reads["after_queries"]
+    for root in ("vultron", "docs", "specs", "notes"):
+        assert any(
+            Path(path).is_relative_to(_corpus.REPO_ROOT.resolve() / root)
+            for path in after
+        ), f"no {root}/ read seen: the audit hook sees nothing"
+
+
+#: Workers in the session below; each one asks for the record at once.
+_WORKERS = 3
+
+_SESSION_CEILING_SECONDS = 120
+
+_CONFTEST = """
+from test.support import run_directory
+
+
+def pytest_configure(config):
+    run_directory.use(config)
+
+
+def pytest_unconfigure(config):
+    run_directory.clear()
+"""
+
+_ASKING_TEST = f"""
+import json
+import os
+import time
+from pathlib import Path
+
+from test.architecture import _fact_record
+from test.support import run_directory
+
+ROOTS = tuple(Path(root) for root in json.loads(os.environ["RECORD_ROOTS"]))
+
+
+def test_ask_for_the_record():
+    barrier = Path(os.environ["RECORD_BARRIER"])
+    (barrier / os.environ["PYTEST_XDIST_WORKER"]).touch()
+    deadline = time.monotonic() + 60
+    while len(list(barrier.iterdir())) < {_WORKERS}:
+        assert time.monotonic() < deadline, "the workers never all started"
+        time.sleep(0.01)
+    directory = run_directory.shared_run_directory()
+    built = _fact_record.ensure_record(directory, ROOTS)
+    record = _fact_record.load_record(directory, ROOTS)
+    with open(os.environ["RECORD_LOG"], "a", encoding="utf-8") as log:
+        line = [str(directory), built, sorted(map(str, record))]
+        log.write(json.dumps(line) + "\\n")
+"""
+
+
+@pytest.mark.spec("TB-13-011", "TB-13-012", "TB-13-013")
+def test_one_process_builds_the_record_for_every_xdist_worker(
+    pytester: pytest.Pytester, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Workers asking at the same moment get one build, in the run's own
+    directory, and every worker reads that one file (TB-13-011 through
+    TB-13-013).
+
+    ``--dist each`` runs the one test on every worker, and a file barrier
+    makes them ask together, so a missing lock builds more than once.
+    """
+    log = pytester.path / "record.log"
+    barrier = pytester.path / "barrier"
+    barrier.mkdir()
+    monkeypatch.setenv("RECORD_LOG", str(log))
+    monkeypatch.setenv("RECORD_BARRIER", str(barrier))
+    monkeypatch.setenv(
+        "RECORD_ROOTS", json.dumps([str(root) for root in _SMALL_ROOTS])
+    )
+    monkeypatch.setenv("PYTHONPATH", str(_corpus.REPO_ROOT))
+    pytester.makeconftest(_CONFTEST)
+    pytester.makepyfile(test_asking=_ASKING_TEST)
+
+    result = pytester.runpytest_subprocess(
+        "-n",
+        str(_WORKERS),
+        "--dist",
+        "each",
+        "-p",
+        "no:cacheprovider",
+        timeout=_SESSION_CEILING_SECONDS,
+    )
+
+    assert result.ret == pytest.ExitCode.OK, result.stdout.str()
+    asks = [
+        json.loads(line)
+        for line in log.read_text(encoding="utf-8").splitlines()
+    ]
+    assert len(asks) == _WORKERS
+    assert sum(built for _, built, _ in asks) == 1, asks
+    directories = {Path(directory) for directory, _, _ in asks}
+    assert len(directories) == 1, directories
+    (directory,) = directories
+    assert directory.parent == pytester.path
+    assert directory.name.startswith("runpytest-")
+    files = [path.name for path in directory.iterdir() if path.is_file()]
+    assert files == [_fact_record.RECORD_NAME]
+    expected = sorted(str(root) for root in _SMALL_ROOTS)
+    assert all(paths == expected for _, _, paths in asks)

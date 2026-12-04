@@ -12,10 +12,10 @@
 #  ("Third Party Software"). See LICENSE.md for more details.
 #  Carnegie Mellon®, CERT® and CERT Coordination Center® are registered in the
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
-"""The corpus's import-time reads skip a file they cannot decode.
+"""The corpus's reads skip a file they cannot decode.
 
-Every cache in ``_corpus`` fills at import time, so an exception escaping one
-read would fail every architecture ratchet at collection.  A non-UTF-8 file
+Every cache in ``_corpus`` fills on a ratchet's first query, so an exception
+escaping one read would fail every ratchet that asks.  A non-UTF-8 file
 raises ``UnicodeDecodeError``, which is not an ``OSError``, so the read must
 catch both.
 
@@ -65,9 +65,9 @@ def test_a_readable_file_is_cached(tmp_path: Path) -> None:
 def test_every_corpus_read_goes_through_the_shared_helper() -> None:
     """``_corpus`` reads file text only inside ``_read_into``.
 
-    The tests above pin the helper; this pins that the import-time loops use
-    it, so a loop that went back to its own ``try``/``except OSError`` would
-    fail here rather than at the next non-UTF-8 file.
+    The tests above pin the helper; this pins that every read uses it, so
+    a read that went back to its own ``try``/``except OSError`` would fail
+    here rather than at the next non-UTF-8 file.
     """
     corpus_path = Path(_corpus.__file__)
     tree = _corpus.parse_inline(

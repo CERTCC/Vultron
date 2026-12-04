@@ -559,9 +559,9 @@ groups:
     rationale: >-
       Each architecture test scans the source tree. If each test reads and parses the
       files itself, the suite pays that cost once per test, and the cost grows with
-      each new test. `test/architecture/_corpus.py` reads the files once, when the
-      module is imported, and every test uses that copy. Module import happens at
-      collection, outside the per-test timeout (TB-14-001).
+      each new test. `test/architecture/_corpus.py` reads each file once per
+      process, on the first query that needs it, and every test uses that copy
+      (TB-13-010).
   - id: TB-13-002
     priority: MUST
     kind: project
@@ -658,6 +658,83 @@ groups:
     relationships:
     - rel_type: refines
       spec_id: TB-13-002
+  - id: TB-13-010
+    priority: MUST_NOT
+    kind: project
+    statement: >-
+      Importing `test/architecture/_corpus.py` MUST NOT read the text of any
+      Python source, docs or prose file.
+    rationale: >-
+      The root `conftest.py` and every ratchet module import the corpus, so text read
+      at import is paid by every xdist worker of every run, whether or not it runs a
+      ratchet: about 100 MiB per worker. Each text tier reads on the first query that
+      needs it instead, and the whole Python corpus reads in well under a second,
+      which fits the ratchet that asks.
+    verification: >-
+      `test_importing_the_corpus_reads_no_text` in
+      `test/architecture/test_fact_record.py` imports the corpus in a fresh
+      interpreter under an audit hook and fails on any text file opened that is not
+      an imported module. Its counter-case, in the same process, sees the reads that
+      the first queries make.
+    relationships:
+    - rel_type: refines
+      spec_id: TB-13-001
+  - id: TB-13-011
+    priority: MUST
+    kind: project
+    statement: >-
+      The corpus's per-file fact record (`test/architecture/_fact_record.py`) MUST
+      be built at most once per test run, by one process, and read by every other
+      process of the run.
+    rationale: >-
+      A parsed syntax tree is large, and every xdist worker parsed the corpus for
+      itself, so the parse and its memory were paid once per worker. The record keeps
+      only the facts the ratchets ask about, and one build serves the whole run.
+    verification: >-
+      `test_one_process_builds_the_record_for_every_xdist_worker` in
+      `test/architecture/test_fact_record.py` runs a three-worker session whose
+      workers ask for the record at the same moment, and fails unless exactly one
+      builds it and every worker reads the same record.
+    relationships:
+    - rel_type: extends
+      spec_id: TB-13-001
+  - id: TB-13-012
+    priority: MUST
+    kind: project
+    statement: >-
+      The fact record MUST be written into the test run's shared temporary
+      directory through an atomic rename.
+    rationale: >-
+      A worker that reads while another writes must see the whole record or none
+      of it, and the rename gives that. The run's shared directory is
+      `tmp_path_factory.getbasetemp().parent` under xdist. Pytest prunes it, so the
+      record needs no cleanup, version stamp or staleness check.
+    verification: >-
+      `test_one_process_builds_the_record_for_every_xdist_worker` in
+      `test/architecture/test_fact_record.py` fails unless the record is in the
+      session's own base temp directory, and
+      `test_a_failed_build_leaves_nothing_and_releases_the_lock` fails on a partial
+      file left by a build that raises.
+    relationships:
+    - rel_type: refines
+      spec_id: TB-13-011
+  - id: TB-13-013
+    priority: MUST_NOT
+    kind: project
+    statement: >-
+      Building the fact record MUST NOT leave any file other than the record.
+    rationale: >-
+      Anything else written would outlive the build in the run directory, or
+      outside it, where no pruning removes it. The lock is taken on the directory
+      itself, so it needs no lock file.
+    verification: >-
+      `test_a_record_is_built_once_and_is_its_directory_s_one_file` and
+      `test_one_process_builds_the_record_for_every_xdist_worker` in
+      `test/architecture/test_fact_record.py` fail unless the record is the
+      directory's one file.
+    relationships:
+    - rel_type: refines
+      spec_id: TB-13-011
 - id: TB-14
   title: Test Run Timeouts
   specs:
