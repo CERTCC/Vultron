@@ -80,7 +80,7 @@ built yet.
   outside the case, or unknown. A carries evidence only, because attacks are
   observed, not published. Reason: the measures split bad endings by who, so a
   participant's breach is told apart from an outside leak.
-- **A breach is a path preference, not a desideratum.** Reason: move advice
+- **A breach is a path preference, not a desideratum.** Reason: case advice
   already penalizes publishing during an embargo through "the embargo ends on its
   own terms before P", so the new fact adds attribution, which needs no chance
   model.
@@ -95,6 +95,13 @@ built yet.
 - **The rule centers on P.** Reason: X implies P, so it ends the embargo the same
   way, while A does not imply P (attacks can be seen without the vul being
   public), so A SHOULD end the embargo but is not required to (VP-09-003).
+- **The SHOULD for A applies after adoption** (VP-09-003, ADR-0226). A case may
+  declare A and keep its embargo; this codebase ends it in the adopting act as
+  best practice (CSB-18-004, RSH-03-007, both `project`). Reason: A does not
+  make the embargo moot, so declaring it does not contradict an active embargo.
+- **Open: how much embargo is left at A matters.** Keeping an embargo three months
+  after attacks is worse than keeping it a few days; how to measure that is not
+  decided (#6899).
 - **The goal is met within an allowance**, a documented **protocol default of 24
   hours**, made configurable later. Reason: a small gap between the signal and
   the end is close enough.
@@ -188,7 +195,7 @@ IDs are proposals; each Task takes the next free ID in the named group.
 ### The action rules (case-shadow, SHD-05)
 
 - The authored rules that end the embargo once P, X or A is seen MUST name the
-  outlive goal as their reason. It is not a move-advice desideratum, so the
+  outlive goal as their reason. It is not a case-advice desideratum, so the
   comparison still gives them an unscored-rule result (SHD-05-004, SHD-05-028).
 
 ## Where the Folded Step Stays

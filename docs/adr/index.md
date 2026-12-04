@@ -293,7 +293,7 @@ General information about architectural decision records is available at <https:
 - [ADR-0205 Invites Use AS2's Slots, and the Stub Is the Case's Preview](0205-invites-use-as2s-slots-and-the-stub-is-the-cases-preview.md) *(provisional)* — partially supersedes 0114-joining-a-case-stub-invite-inert-participant.md
 - [ADR-0206 Each App Resolves Its Own Configuration](0206-each-app-resolves-its-own-configuration.md) *(provisional)*
 - [ADR-0207 A Tree Has a Fixed Shape, and Every Act Runs One](0207-a-tree-has-a-fixed-shape-and-every-act-runs-one.md) *(revision 2)* *(provisional)*
-- [ADR-0210 How the Case Manager Accepts a Reported P, X or A Value](0210-how-the-case-manager-accepts-a-reported-p-x-or-a-value.md) *(provisional)* — supersedes 0046-received-status-authorization.md, 0166-adopting-p-x-or-a-and-ending-the-embargo-are-one-authorized-step.md
+- [ADR-0210 How the Case Manager Accepts a Reported P, X or A Value](0210-how-the-case-manager-accepts-a-reported-p-x-or-a-value.md) *(provisional)* — partially superseded by 0226-how-an-embargo-ends-is-judged-by-what-made-it-end-and-a-public-state-claim-states-its-basis.md; supersedes 0046-received-status-authorization.md, 0166-adopting-p-x-or-a-and-ending-the-embargo-are-one-authorized-step.md
 - [ADR-0211 One Set of Classes for the Domain Model, with AS2 as Its Wire Format](0211-one-set-of-classes-for-the-domain-model-with-as2-as-its-wire-format.md) *(provisional)* — supersedes 0099-one-object-model-as2-is-a-serialization.md; partially supersedes 0063-wire-rendering-port-for-core-objects.md, 0074-wire-activity-artifact-immutability.md
 - [ADR-0214 How a Received Message Is Checked, Applied and Kept](0214-how-a-received-message-is-checked-applied-and-kept.md) *(revision 2)* *(provisional)* — supersedes 0111-intake-is-the-first-received-side-stage.md, 0135-compose-received-trees-never-chain-them.md, 0151-a-received-act-commits-its-own-entry-with-its-consequences.md, 0154-a-received-message-is-one-staged-record-archived-only-when-applied.md
 - [ADR-0217 A Case Preview Is Cut From the Case Field by Field, Inside an Envelope the Protocol Sets](0217-a-case-preview-is-cut-from-the-case-field-by-field-inside-an-envelope-the-protocol-sets.md) *(provisional)*
@@ -314,10 +314,11 @@ General information about architectural decision records is available at <https:
 - [ADR-0208 Core Owns the AS2 Base Vocabulary](0208-core-owns-the-as2-base-vocabulary.md) — partially supersedes 0099-one-object-model-as2-is-a-serialization.md
 - [ADR-0216 Action Rules Span CS, RM, EM and PEC, and Authored Rules Are Compared With Rules Generated From Move Advice](0216-action-rules-span-cs-rm-em-and-pec-and-authored-rules-are-compared-with-rules-generated-from-move-advice.md) *(revision 2)*
 - [ADR-0225 Core Owns the Generated CSAF Models](0225-core-owns-the-generated-csaf-models.md)
-- [ADR-0226 How an Embargo Ends Is Judged by What Made It End, and a Public-State Claim States Its Basis](0226-how-an-embargo-ends-is-judged-by-what-made-it-end-and-a-public-state-claim-states-its-basis.md) *(revision 2)*
+- [ADR-0226 How an Embargo Ends Is Judged by What Made It End, and a Public-State Claim States Its Basis](0226-how-an-embargo-ends-is-judged-by-what-made-it-end-and-a-public-state-claim-states-its-basis.md) *(revision 3)* — partially supersedes 0210-how-the-case-manager-accepts-a-reported-p-x-or-a-value.md
 - [ADR-0227 A Desideratum "A Before B" Holds Unless B Comes First](0227-a-desideratum-a-before-b-holds-unless-b-comes-first.md)
 - [ADR-0228 Mitigations, Detections and Published Fixes Are Case Facts Read From Tagged Case References](0228-mitigations-detections-and-published-fixes-are-case-facts-read-from-tagged-case-references.md)
 - [ADR-0229 A Close Is Judged Against the Closer's Completion Events](0229-a-close-is-judged-against-the-closers-completion-events.md)
+- [ADR-0230 An Embargo Proposal and Its Answer Are Judged by Their Terms](0230-an-embargo-proposal-and-its-answer-are-judged-by-their-terms.md)
 - [ADR-0231 Agents Queue Only the Decisions They Filled In](0231-agents-queue-only-the-decisions-they-filled-in.md)
 
 ## Rejected ADRs

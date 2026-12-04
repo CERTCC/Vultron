@@ -13,6 +13,8 @@ informed: []
 supersedes:
   - 0046-received-status-authorization.md
   - 0166-adopting-p-x-or-a-and-ending-the-embargo-are-one-authorized-step.md
+partially_superseded_by:
+  - 0226-how-an-embargo-ends-is-judged-by-what-made-it-end-and-a-public-state-claim-states-its-basis.md
 stakeholder_type: [project-contributor]
 ---
 
