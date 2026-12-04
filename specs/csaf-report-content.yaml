@@ -438,21 +438,18 @@ groups:
     kind: protocol
     statement: >-
       A CSAF reader MUST keep a product that holds an invalid identifier
-      (CM-36-008) and leave out only that PURL or VERS range branch.
+      (CM-36-008), leaving out an invalid PURL and naming each one as skipped.
     rationale: >-
       A report is taken as received (CLP-15-007): a malformed identifier says
       nothing about the rest of the product, so refusing the report, the case or
-      the Invite would lose the reporter's statements. The reader leaves the
-      identifier out, as the model refuses it, and names it as skipped. A range
-      branch left out makes the path broader than the reporter's: the products
-      below it are read with the steps above it.
+      the Invite would lose the reporter's statements. A PURL left out narrows
+      nothing; a version range is kept instead (CSAF-02-015, CSAF-02-016), as
+      leaving it out would read the product as every version.
     verification: >-
-      `test/wire/csaf/test_reader_products.py::test_an_invalid_purl_is_left_out_and_its_product_kept`,
-      `::test_a_helper_of_only_invalid_purls_is_left_out` and
-      `::test_a_non_canonical_vers_branch_is_left_out_and_its_product_kept` check the
-      reader, and
+      `test/wire/csaf/test_reader_products.py::test_an_invalid_purl_is_left_out_and_its_product_kept`
+      and `::test_a_helper_of_only_invalid_purls_is_left_out` check the reader, and
       `test/core/use_cases/received/test_report_statements_at_case_creation.py::test_an_invalid_report_identifier_is_left_out_of_the_owner_product`
-      checks a case is created with the product, without the invalid identifiers.
+      checks a case is created with the product, without the invalid PURL.
     adr:
     - ADR-0220
     stories:
@@ -460,6 +457,51 @@ groups:
     relationships:
     - rel_type: uses_definition
       spec_id: CM-36-008
+  - id: CSAF-02-015
+    priority: MUST
+    kind: protocol
+    statement: >-
+      A CSAF reader MUST hold a readable VERS range that is not canonical
+      rewritten into canonical form, with the reporter's text beside it.
+    rationale: >-
+      Sorting the constraints, lowercasing the scheme or dropping a written `=`
+      or a redundant constraint keeps what the range means, so the product keeps
+      the reporter's range and a projection can render it (6.1.50). The
+      reporter's text stays, so a person can check the rewrite.
+    verification: >-
+      `test/wire/csaf/test_reader_products.py::test_a_non_canonical_vers_is_held_rewritten_with_what_was_written`
+      checks the reader,
+      `test/core/models/test_package_identifiers.py::test_a_readable_vers_is_rewritten_into_canonical_form`
+      each rewrite, tests marked `CSAF-02-015` in `test/core/models/test_product.py`
+      the held range, and
+      `test/wire/csaf/test_projection_products.py::test_a_rewritten_reporter_range_renders_its_canonical_form`
+      that a projection renders the canonical form alone.
+    adr:
+    - ADR-0220
+    stories:
+    - story_2022_111
+  - id: CSAF-02-016
+    priority: MUST
+    kind: protocol
+    statement: >-
+      A CSAF reader MUST hold a VERS range it cannot read as written, marked
+      unparsed, in its place in the product's path.
+    rationale: >-
+      Leaving the range out would read the product, and the reporter's statuses
+      of it, as every version; guessing would state a range the reporter did not.
+      A person can read the text and state the range in an update (CM-36-009). A
+      projection leaves the product out (CSAF-06-019), as no CSAF branch can name
+      the range.
+    verification: >-
+      `test/wire/csaf/test_reader_products.py::test_an_unreadable_vers_is_held_as_written_and_marked_unparsed`
+      checks the reader,
+      `test/core/models/test_package_identifiers.py::test_an_unreadable_vers_has_no_canonical_form`
+      which ranges cannot be read, and tests marked `CSAF-02-016` in
+      `test/core/models/test_product.py` the held range.
+    adr:
+    - ADR-0220
+    stories:
+    - story_2022_111
   - id: CSAF-02-012
     priority: MAY
     kind: protocol
@@ -1578,3 +1620,21 @@ groups:
       checks each list, remediation and flag of the chosen statements, and
       `::test_a_statement_note_names_its_remediations_and_flags` the note an
       unchosen statement with no list becomes.
+  - id: CSAF-06-019
+    priority: MUST
+    kind: project
+    statement: >-
+      A CSAF projection MUST leave out a product whose branch path holds a
+      version range marked unparsed (CSAF-02-016), and its statuses with it.
+    rationale: >-
+      No CSAF branch can name the range (6.1.50), and rendering the product
+      without it would state the reporter's statuses of every version. A range
+      rewritten into canonical form renders as its canonical name.
+    adr:
+    - ADR-0220
+    verification: >-
+      `test/wire/csaf/test_projection_products.py::test_an_unparsed_reporter_range_leaves_its_product_out`
+      checks the product and its status are left out and the other product stays.
+    relationships:
+    - rel_type: uses_definition
+      spec_id: CSAF-02-016

@@ -61,8 +61,8 @@ from vultron.core.models.base import (
 )
 from vultron.core.models.csaf import Flag, Remediation
 from vultron.core.models.product import (
-    ProductBranch,
     ProductHelper,
+    ProductPathStep,
     require_branch_path,
 )
 from vultron.core.models.product_status import (
@@ -209,7 +209,7 @@ class ClaimedProduct(_ClaimsModel):
     product_id: NonEmptyString
     vendor: NonEmptyString
     name: NonEmptyString
-    branches: list[ProductBranch] = Field(default_factory=list)
+    branches: list[ProductPathStep] = Field(default_factory=list)
     product_identification_helper: ProductHelper | None = None
 
     @model_validator(mode="after")

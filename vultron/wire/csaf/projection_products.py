@@ -30,8 +30,8 @@ reads the vendor records the preview shows and gives a projection its
   names it inside this document only (CM-36-003): ``CSAFPID-1``, ``-2``, …
   in the order the preview shows the records and their products.
 - **A product the document cannot define conformantly is left out**: one
-  whose path is withheld, or fails a mandatory test on branch paths or
-  names (:func:`~vultron.wire.csaf.conformance.path_faults`,
+  whose path is withheld, holds a reporter's version range kept unparsed
+  (CSAF-02-016), or fails a mandatory test on branch paths or names (:func:`~vultron.wire.csaf.conformance.path_faults`,
   :func:`~vultron.wire.csaf.conformance.branch_name_faults`).  A helper
   field that fails a mandatory test
   (:func:`~vultron.wire.csaf.conformance.helper_faults`) is left out of
@@ -176,7 +176,7 @@ def _path(product: object) -> list[dict[str, JsonValue]] | None:
         return None  # the whole path is withheld
     steps: list[dict[str, JsonValue]] = []
     for step in held:
-        rendered = csaf_value(step, BranchesTItem)
+        rendered = _branch(step)
         if rendered is None:
             return None
         steps.append(rendered)
@@ -188,6 +188,25 @@ def _path(product: object) -> list[dict[str, JsonValue]] | None:
     ):
         return None
     return steps
+
+
+def _branch(step: object) -> dict[str, JsonValue] | None:
+    """The CSAF branch of a path *step*; ``None`` when it is withheld, or
+    is a reporter's range kept unparsed, which no CSAF branch can name
+    (CSAF-02-016).  A reporter's range rewritten into canonical form is
+    the branch of its canonical ``name`` (CSAF-02-015)."""
+    parsed = getattr(step, "parsed", None)
+    if parsed is False:
+        return None
+    if parsed is True:
+        name = shown_text(getattr(step, "name", None))
+        if name is None:
+            return None  # the name is withheld
+        return {
+            "category": Category6.product_version_range.value,
+            "name": name,
+        }
+    return csaf_value(step, BranchesTItem)
 
 
 def _is_combined(product: object) -> bool:

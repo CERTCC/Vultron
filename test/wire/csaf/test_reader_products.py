@@ -26,7 +26,16 @@ import pytest
 from test.support.objects import make
 from test.wire.csaf._documents import vulnerability_report_document
 from vultron.core.models.attached_document import AttachedDocument
-from vultron.core.models.report_claims import ClaimsReading, ReportClaims
+from vultron.core.models.csaf import BranchesTItem
+from vultron.core.models.report_claims import (
+    ClaimedProduct,
+    ClaimsReading,
+    ReportClaims,
+)
+from vultron.core.models.reported_version_range import (
+    RewrittenVersionRange,
+    UnparsedVersionRange,
+)
 from vultron.wire.csaf.reader import read_report_attachments
 
 
@@ -312,25 +321,56 @@ def _ranged(name: str) -> dict[str, Any]:
     return data
 
 
-@pytest.mark.spec("CSAF-02-014")
-def test_a_non_canonical_vers_branch_is_left_out_and_its_product_kept() -> (
-    None
-):
-    """The product is read below the branches above the range, and the
-    range is named as skipped, with the test it fails."""
-    reading = _reading(_ranged("vers:npm/<2.0.0|>=1.0.0"))
+_RANGE_PATH = "$.product_tree.branches[1].branches[0].branches[0].name"
 
+
+def _gadget(reading: ClaimsReading) -> ClaimedProduct:
     [gadget] = [
         p for p in reading.claims.products if p.product_id == "GADGET-1.0"
     ]
-    assert [(b.category.value, b.name) for b in gadget.branches] == [
-        ("product_name", "Gadget")
-    ]
-    reason = _skipped(reading)[
-        "$.product_tree.branches[1].branches[0].branches[0].name"
-    ]
+    return gadget
+
+
+@pytest.mark.spec("CSAF-02-015")
+def test_a_non_canonical_vers_is_held_rewritten_with_what_was_written() -> (
+    None
+):
+    """The product keeps its range, in canonical form, so nothing is
+    broadened; the reporter's text is kept beside it, and the range is
+    still named as skipped, with the test it failed."""
+    written = "vers:npm/<2.0.0|>=1.0.0"
+
+    reading = _reading(_ranged(written))
+
+    product_name, step = _gadget(reading).branches
+    assert isinstance(product_name, BranchesTItem)
+    assert step == RewrittenVersionRange(
+        name="vers:npm/>=1.0.0|<2.0.0", as_written=written
+    )
+    reason = _skipped(reading)[_RANGE_PATH]
     assert "6.1.50" in reason
-    assert "'>=1.0.0|<2.0.0'" in reason
+    assert "held in canonical form 'vers:npm/>=1.0.0|<2.0.0'" in reason
+
+
+@pytest.mark.spec("CSAF-02-016")
+@pytest.mark.parametrize(
+    "written",
+    ["vers:npm/>=1.0.0|<=1.0.0", "vers:npm/>=one", "vers:npm/<<2.0.0"],
+    ids=["contradictory", "unreadable-version", "unknown-comparator"],
+)
+def test_an_unreadable_vers_is_held_as_written_and_marked_unparsed(
+    written: str,
+) -> None:
+    """A range the reader cannot read is neither dropped nor guessed at:
+    the product keeps the reporter's text in its place, marked unparsed,
+    so a person can read it."""
+    reading = _reading(_ranged(written))
+
+    _, step = _gadget(reading).branches
+    assert isinstance(step, UnparsedVersionRange)
+    assert step == UnparsedVersionRange(name=written)
+    assert step.parsed is False
+    assert "marked unparsed" in _skipped(reading)[_RANGE_PATH]
 
 
 @pytest.mark.parametrize(
@@ -341,10 +381,7 @@ def test_a_canonical_vers_or_a_vls_branch_is_held(name: str) -> None:
     rules are the projection's (``vultron/wire/csaf/conformance.py``)."""
     reading = _reading(_ranged(name))
 
-    [gadget] = [
-        p for p in reading.claims.products if p.product_id == "GADGET-1.0"
-    ]
-    assert [(b.category.value, b.name) for b in gadget.branches] == [
+    assert [(b.category.value, b.name) for b in _gadget(reading).branches] == [
         ("product_name", "Gadget"),
         ("product_version_range", name),
     ]

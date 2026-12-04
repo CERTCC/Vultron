@@ -174,7 +174,7 @@ def test_the_product_offer_trigger_refuses_a_vendor_branch() -> None:
         )
 
 
-@pytest.mark.spec("CM-36-008")
+@pytest.mark.spec("CM-36-008", "CM-36-009")
 @pytest.mark.parametrize(
     ("request_class", "fields", "field"),
     [
@@ -199,8 +199,24 @@ def test_the_product_offer_trigger_refuses_a_vendor_branch() -> None:
             },
             "branches",
         ),
+        # A range marked as read from a report is never a vendor's own
+        # statement (CM-36-009).
+        (
+            OfferProductUpdateTriggerRequest,
+            {
+                "product_id": PRODUCT_ID,
+                "branches": [
+                    {
+                        "category": "product_version_range",
+                        "name": "vers:npm/>=one",
+                        "parsed": False,
+                    }
+                ],
+            },
+            "branches",
+        ),
     ],
-    ids=["offer-invalid-purl", "update-non-canonical-vers"],
+    ids=["offer-invalid-purl", "update-non-canonical-vers", "reported-range"],
 )
 def test_a_product_offer_request_refuses_an_invalid_identifier(
     request_class: type[BaseModel], fields: dict[str, object], field: str

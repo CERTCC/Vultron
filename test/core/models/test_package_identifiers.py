@@ -26,6 +26,7 @@ import pytest
 
 from vultron.core.models.package_identifiers import (
     VERS_ALL,
+    canonical_vers,
     is_vers,
     purl_refusal,
     require_purl,
@@ -172,3 +173,47 @@ def test_a_range_is_a_vers_by_its_scheme_in_any_case(
     name: str, expected: bool
 ) -> None:
     assert is_vers(name) is expected
+
+
+@pytest.mark.spec("CSAF-02-015")
+@pytest.mark.parametrize(
+    ("written", "canonical"),
+    [
+        ("vers:npm/<5.0.0|>=2.0.0", "vers:npm/>=2.0.0|<5.0.0"),
+        ("VERS:NPM/ >=2.0.0 | <5.0.0", "vers:npm/>=2.0.0|<5.0.0"),
+        ("vers:npm/=1.0.0", "vers:npm/1.0.0"),
+        ("vers:npm/*", VERS_ALL),
+        ("vers:npm/1.0.0|1.0.0", "vers:npm/1.0.0"),
+        ("vers:npm/>=1.0.0|>=2.0.0|<3.0.0", "vers:npm/>=1.0.0|<3.0.0"),
+        ("vers:npm/>=1.0.0|", "vers:npm/>=1.0.0"),
+        # Each version stays as written, never as the parser renders it.
+        ("vers:pypi/2.0pre1|1.0", "vers:pypi/1.0|2.0pre1"),
+        # An unsupported type keeps its order.
+        ("vers:tomee/=8.0.1", "vers:tomee/8.0.1"),
+        # Already canonical: unchanged.
+        ("vers:gem/>=2.2.0|!=2.2.1|<2.3.0", "vers:gem/>=2.2.0|!=2.2.1|<2.3.0"),
+    ],
+)
+def test_a_readable_vers_is_rewritten_into_canonical_form(
+    written: str, canonical: str
+) -> None:
+    assert canonical_vers(written) == canonical
+    assert vers_refusal(canonical) is None
+
+
+@pytest.mark.spec("CSAF-02-016")
+@pytest.mark.parametrize(
+    "written",
+    [
+        "vers:npm/>=abc",
+        "vers:npm/>=1.0.0|<=1.0.0",
+        "vers:npm/<<2.0.0",
+        "vers:npm/a<b",
+        "vers:npm/",
+        "all versions < 2",
+    ],
+)
+def test_an_unreadable_vers_has_no_canonical_form(written: str) -> None:
+    with pytest.raises(ValueError, match=r".") as raised:
+        canonical_vers(written)
+    assert "VersionConstraint" not in str(raised.value)

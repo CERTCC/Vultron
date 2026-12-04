@@ -62,6 +62,10 @@ from vultron.core.behaviors.call_out.bundles.case_content_offer import (
 )
 from vultron.core.models.case_participant import CaseParticipant
 from vultron.core.models.product import Product
+from vultron.core.models.reported_version_range import (
+    RewrittenVersionRange,
+    UnparsedVersionRange,
+)
 from vultron.core.models.use_case_result import (
     HandlerDisposition,
     HandlerResult,
@@ -242,6 +246,45 @@ def test_a_received_product_offer_with_an_invalid_identifier_is_refused(
 
     assert field in str(raised.value)
     assert invalid in str(raised.value)
+
+
+@pytest.mark.spec("CM-36-009")
+def test_a_product_offer_stating_a_reported_range_is_declined() -> None:
+    """A range marked as read from a report is the CSAF reader's, never a
+    vendor's own statement, so the CASE_MANAGER declines the offer."""
+    dl = product_store()
+    offered = product(
+        branches=[
+            {"category": "product_name", "name": "Widget"},
+            UnparsedVersionRange(name="vers:npm/>=one"),
+        ]
+    )
+
+    _deliver(dl, _add_offer(offered))
+
+    assert semantic_types(dl) == [_ADD, "reject_product_offer"]
+    assert "CM-36-009" in answers(dl)[0]["summary"]
+    assert _record(dl, VENDOR_RECORD).products == []
+
+
+@pytest.mark.spec("CM-36-009")
+def test_a_product_update_stating_a_reported_range_is_declined() -> None:
+    dl = product_store()
+    hold_product(dl, VENDOR_RECORD, product())
+    update = product(
+        name="Widget 2.1",
+        branches=[
+            RewrittenVersionRange(
+                name="vers:npm/>=1.0.0|<2.0.0",
+                as_written="vers:npm/<2.0.0|>=1.0.0",
+            )
+        ],
+    )
+
+    _deliver(dl, _update_offer(update))
+
+    assert semantic_types(dl) == [_UPDATE, "reject_product_update_offer"]
+    assert "CM-36-009" in answers(dl)[0]["summary"]
 
 
 @pytest.mark.spec("CM-34-009", "CM-36-005")

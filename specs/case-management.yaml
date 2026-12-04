@@ -12845,7 +12845,8 @@ groups:
       A product MUST be a CSAF 2.1 full product name in the structure of the pinned
       schema, with CSAF's field names and values: its `name`, its `branches` below its
       vendor, each with a branch `category` and `name`, and its
-      `product_identification_helper`. Vultron adds only the product's id.
+      `product_identification_helper`. Vultron adds only the product's id, and the
+      marks on a version range read from a report (CSAF-02-015, CSAF-02-016).
     rationale: >-
       CSAF already has a record format for products, and a parallel Vultron format would
       need a translation table kept in step with it (ADR-0220). CSAF's `product_id`
@@ -12858,6 +12859,11 @@ groups:
       product name and branches models generated from the pinned schema; and asserts a
       branch path holding a `vendor` branch, or a branch with branches of its own, is
       refused.
+    relationships:
+    - rel_type: uses_definition
+      spec_id: CSAF-02-015
+    - rel_type: uses_definition
+      spec_id: CSAF-02-016
     adr:
     - ADR-0220
     - ADR-0225
@@ -12979,14 +12985,15 @@ groups:
     statement: >-
       A product MUST be refused at construction when it holds an invalid identifier.
       It is a PURL failing ECMA-427 or its package type's rules (CSAF 2.1 test
-      6.1.13), or a VERS range not in normalised canonical form (6.1.50).
+      6.1.13), or an unmarked VERS range not in canonical form (6.1.50).
     rationale: >-
       A CSAF document holding such an identifier fails a mandatory test, so the
       product's field types hold the one definition of valid, and every model that
       holds a product uses them. Each edge decides what an invalid one does: a
-      vendor's offer is refused, naming the field, and a report's product is kept
-      without it (CSAF-02-014). A projection never receives one. A range that is not
-      a VERS is a vls, which the projection tests.
+      vendor's offer is refused, naming the field, and a report's product is kept,
+      its range rewritten or marked unparsed (CSAF-02-014 to CSAF-02-016). A
+      projection never renders one. A range that is not a VERS is a vls, which the
+      projection tests.
     verification: >-
       `test/core/models/test_package_identifiers.py` checks each PURL and VERS rule
       with passing and failing values, and that an unsupported VERS type is logged as
@@ -13000,6 +13007,32 @@ groups:
     adr:
     - ADR-0220
     - ADR-0032
+    stories:
+    - story_2022_107
+  - id: CM-36-009
+    priority: MUST
+    kind: protocol
+    statement: >-
+      The CASE_MANAGER MUST decline a product offer or update whose branch path holds
+      a version range marked as read from a report (CSAF-02-015, CSAF-02-016).
+    rationale: >-
+      The marks record what a CSAF reader made of a reporter's text, so they are
+      never a vendor's own statement. A vendor states its range as a CSAF branch,
+      and an update stating one replaces a marked range, so a person who reads an
+      unparsed range can state what it meant. The sender is answered (CM-34-004).
+    verification: >-
+      Tests marked `CM-36-009` in
+      `test/core/use_cases/received/case/test_product_offer.py` deliver an offer and
+      an update stating a marked range and assert a `Reject` citing it, and in
+      `test/core/use_cases/triggers/case/test_product_offer.py` that the trigger
+      request refuses one.
+    relationships:
+    - rel_type: uses_definition
+      spec_id: CSAF-02-015
+    - rel_type: uses_definition
+      spec_id: CSAF-02-016
+    adr:
+    - ADR-0220
     stories:
     - story_2022_107
 - id: CM-37

@@ -240,6 +240,56 @@ def _ordered_refusal(
     return None
 
 
+def canonical_vers(value: str) -> str:
+    """*value* rewritten into normalised canonical form (6.1.50).
+
+    The rewrite keeps what the range means and each version as written: it
+    removes spaces, lowercases the scheme and the versioning type, writes
+    ``vers:all/*`` for a range of every version, drops a written ``=``, an
+    empty constraint and a repeated one, orders the constraints by version
+    and leaves out the redundant ones, as the VERS specification's
+    simplification does.  A versioning type ``univers`` does not support
+    keeps its order.  A *value* already canonical is returned unchanged.
+
+    Raises:
+        ValueError: *value* cannot be read as a VERS, so it has no
+            canonical form; the message says why.
+    """
+    if vers_refusal(value) is None:
+        return value
+    text = "".join(value.split())
+    scheme, _, rest = text.partition(":")
+    vers_type, slash, constraints = rest.partition("/")
+    vers_type = vers_type.lower()
+    if scheme.lower() != "vers" or not slash:
+        raise ValueError("it does not start 'vers:<type>/'")
+    if constraints == "*":
+        return VERS_ALL
+    written = [c.removeprefix("=") for c in constraints.split("|") if c]
+    candidate = f"vers:{vers_type}/{'|'.join(dict.fromkeys(written))}"
+    range_class = RANGE_CLASS_BY_SCHEMES.get(vers_type)
+    if range_class is not None and _form_refusal(candidate) is None:
+        candidate = _simplified(candidate, range_class.version_class)
+    if (reason := vers_refusal(candidate)) is not None:
+        raise ValueError(reason)
+    return candidate
+
+
+def _simplified(value: str, version_class: type) -> str:
+    """The VERS *value* with its constraints in version order and none
+    redundant, each kept as written; *value* when one cannot be read."""
+    try:
+        held = [
+            (VersionConstraint.from_string(c, version_class), c)
+            for c in value.partition("/")[2].split("|")
+        ]
+        kept = VersionConstraint.simplify(sorted(c for c, _ in held))
+    except ValueError:
+        return value
+    texts = [next(t for c, t in held if c == k) for k in kept]
+    return f"{value.partition('/')[0]}/{'|'.join(texts)}"
+
+
 def require_vers_range(value: str) -> str:
     """Return *value* when it is a VERS in normalised canonical form (6.1.50).
 
@@ -258,6 +308,7 @@ def require_vers_range(value: str) -> str:
 __all__ = [
     "PRODUCT_VERSION_RANGE",
     "VERS_ALL",
+    "canonical_vers",
     "is_vers",
     "is_vers_range",
     "purl_refusal",

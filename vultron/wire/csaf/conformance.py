@@ -25,7 +25,9 @@ live in the product's shared validated types, at the edge, not here
 (:mod:`vultron.core.models.package_identifiers`): every model that holds a
 product refuses a PURL that is not valid by ECMA-427 and its package type's
 rules and a VERS that is not in normalised canonical form, so a projection
-never receives one.  A projection renders a product, statement or helper
+never receives one.  A reporter's range a CSAF reader could not make
+canonical is held marked unparsed, and the projection leaves its product out
+(CSAF-02-016, CSAF-06-019).  A projection renders a product, statement or helper
 field only when it also passes the tests below, each named by its number in
 the pinned CSAF 2.1 CS01.
 

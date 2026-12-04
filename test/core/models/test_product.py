@@ -35,8 +35,13 @@ from vultron.core.models.case_participant import (
 from vultron.core.models.case_proposal import ProposedProduct
 from vultron.core.models.csaf import BranchesTItem, FullProductNameT
 from vultron.core.models.preview_object import loose_form
-from vultron.core.models.product import Product
+from vultron.core.models.product import Product, holds_reported_range
 from vultron.core.models.report_claims import ClaimedProduct
+from vultron.core.models.reported_version_range import (
+    RewrittenVersionRange,
+    UnparsedVersionRange,
+    reported_version_range,
+)
 
 _VENDOR = "https://vendor.example/actor"
 
@@ -269,7 +274,7 @@ def test_a_product_refuses_a_non_canonical_vers_naming_the_field(
         )
 
     [error] = raised.value.errors()
-    assert error["loc"] == ("branches", 1)
+    assert error["loc"][:2] == ("branches", 1)
     assert "6.1.50" in error["msg"]
 
 
@@ -302,3 +307,88 @@ def test_a_product_holds_valid_purls_as_written() -> None:
     helper = held.product_identification_helper
     assert helper is not None
     assert [str(p.root) for p in helper.purls or []] == purls
+
+
+# ---------------------------------------------------------------------------
+# A reporter's version range that was not canonical (CSAF-02-015, -016)
+# ---------------------------------------------------------------------------
+
+_REWRITTEN = RewrittenVersionRange(
+    name="vers:npm/>=1.0.0|<2.0.0", as_written="vers:npm/<2.0.0|>=1.0.0"
+)
+_UNPARSED = UnparsedVersionRange(name="vers:npm/>=1.0.0|<=1.0.0")
+
+
+@pytest.mark.spec("CSAF-02-015", "CSAF-02-016")
+@_HOLDERS
+def test_every_product_model_holds_a_reported_range_through_its_wire_form(
+    build: Callable[..., Product | ProposedProduct | ClaimedProduct],
+) -> None:
+    """The ``parsed`` mark tells a reported range from a CSAF branch, so
+    each kind comes back as itself."""
+    held = build(
+        branches=[
+            {"category": "product_name", "name": "Widget"},
+            _REWRITTEN,
+            _UNPARSED,
+        ]
+    )
+
+    again = type(held).model_validate(held.model_dump(mode="json"))
+
+    branches = again.branches
+    assert isinstance(branches[0], BranchesTItem)
+    assert branches[1:] == [_REWRITTEN, _UNPARSED]
+    assert holds_reported_range(branches)
+    assert not holds_reported_range(branches[:1])
+
+
+@pytest.mark.spec("CSAF-02-015")
+def test_a_rewritten_range_keeps_what_the_reporter_wrote() -> None:
+    assert reported_version_range("vers:npm/<2.0.0|>=1.0.0") == _REWRITTEN
+    assert reported_version_range("VERS:npm/=2.0.0") == RewrittenVersionRange(
+        name="vers:npm/2.0.0", as_written="VERS:npm/=2.0.0"
+    )
+
+
+@pytest.mark.spec("CSAF-02-015")
+@pytest.mark.parametrize(
+    ("name", "as_written"),
+    [
+        # Not the canonical form of what was written.
+        ("vers:npm/>=1.0.0|<3.0.0", "vers:npm/<2.0.0|>=1.0.0"),
+        # What was written is already canonical: no rewrite to record.
+        ("vers:npm/>=1.0.0|<2.0.0", "vers:npm/>=1.0.0|<2.0.0"),
+        # What was written cannot be read.
+        ("vers:npm/>=1.0.0", "vers:npm/>=one"),
+    ],
+    ids=["not-its-canonical-form", "nothing-rewritten", "unreadable"],
+)
+def test_a_rewritten_range_is_the_canonical_form_of_what_was_written(
+    name: str, as_written: str
+) -> None:
+    with pytest.raises(ValidationError, match="rewritten version range"):
+        RewrittenVersionRange(name=name, as_written=as_written)
+
+
+@pytest.mark.spec("CSAF-02-016")
+def test_an_unreadable_range_is_kept_unparsed() -> None:
+    assert reported_version_range("vers:npm/>=one") == UnparsedVersionRange(
+        name="vers:npm/>=one"
+    )
+
+
+@pytest.mark.spec("CSAF-02-016")
+@pytest.mark.parametrize(
+    "name",
+    ["vers:npm/>=1.0.0|<2.0.0", ">=1.0|<2.0", "   "],
+    ids=["canonical-vers", "vls", "blank"],
+)
+def test_an_unparsed_range_is_a_vers_not_in_canonical_form(name: str) -> None:
+    with pytest.raises(ValidationError):
+        UnparsedVersionRange(name=name)
+
+
+def test_a_canonical_range_has_no_reported_form() -> None:
+    with pytest.raises(ValueError, match="rewritten version range"):
+        reported_version_range("vers:npm/>=1.0.0|<2.0.0")

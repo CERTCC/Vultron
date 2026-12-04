@@ -59,8 +59,8 @@ from vultron.core.models.csaf import Flag, Remediation
 from vultron.core.models.product import (
     PRODUCT_BRANCHES_PROPERTY,
     PRODUCT_HELPER_PROPERTY,
-    ProductBranch,
     ProductHelper,
+    ProductPathStep,
     require_branch_path,
 )
 from vultron.core.models.product_status import (
@@ -127,7 +127,7 @@ class ProposedProduct(_ProposalValue):
         json_schema_extra=_PRODUCT_KEY_PROPERTY
     )
     name: NonEmptyString
-    branches: list[ProductBranch] = Field(
+    branches: list[ProductPathStep] = Field(
         default_factory=list, json_schema_extra=PRODUCT_BRANCHES_PROPERTY
     )
     product_identification_helper: ProductHelper | None = Field(

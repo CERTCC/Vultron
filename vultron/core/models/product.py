@@ -31,13 +31,17 @@ A product's identifier fields are of the types :data:`ProductBranch` and
 form and a PURL that is not valid (CSAF 2.1 tests 6.1.50 and 6.1.13,
 :mod:`vultron.core.models.package_identifiers`).  Every model that holds a
 product's content uses them, so each edge that builds one decides what an
-invalid identifier does (ADR-0032).
+invalid identifier does (ADR-0032).  A held product's path
+(:data:`ProductPathStep`) may also hold a reporter's range that was not
+canonical, rewritten or marked unparsed by a CSAF reader
+(:mod:`vultron.core.models.reported_version_range`); a vendor's own offer
+never states one (CM-36-009).
 """
 
 from datetime import datetime
 from typing import Annotated, Literal, Self
 
-from pydantic import AfterValidator, Field, model_validator
+from pydantic import AfterValidator, Discriminator, Field, Tag, model_validator
 
 from vultron.core.models.base import (
     CoreObject,
@@ -55,6 +59,10 @@ from vultron.core.models.package_identifiers import (
     is_vers_range,
     require_purl,
     require_vers_range,
+)
+from vultron.core.models.reported_version_range import (
+    RewrittenVersionRange,
+    UnparsedVersionRange,
 )
 
 
@@ -97,6 +105,43 @@ type ProductBranch = Annotated[
     BranchesTItem, AfterValidator(require_canonical_vers)
 ]
 
+
+def _step_kind(step: object) -> str:
+    """Which kind of path step *step* is: a reported range by its
+    ``parsed`` mark, else a CSAF branch."""
+    parsed = (
+        step.get("parsed")
+        if isinstance(step, dict)
+        else getattr(step, "parsed", None)
+    )
+    if parsed is True:
+        return "rewritten"
+    if parsed is False:
+        return "unparsed"
+    return "csaf"
+
+
+#: A step of a held product's path: a CSAF branch, or a reporter's version
+#: range that was not canonical, rewritten or kept unparsed (CSAF-02-015,
+#: CSAF-02-016).  A vendor's own offer states only CSAF branches
+#: (:data:`ProductBranch`); the marked ranges are a CSAF reader's.
+type ProductPathStep = Annotated[
+    Annotated[ProductBranch, Tag("csaf")]
+    | Annotated[RewrittenVersionRange, Tag("rewritten")]
+    | Annotated[UnparsedVersionRange, Tag("unparsed")],
+    Discriminator(_step_kind),
+]
+
+
+def holds_reported_range(branches: list[ProductPathStep]) -> bool:
+    """Whether *branches* hold a range marked as read from a reporter's
+    document, which a vendor's own offer never states (CM-36-009)."""
+    return any(
+        isinstance(step, RewrittenVersionRange | UnparsedVersionRange)
+        for step in branches
+    )
+
+
 #: A product's CSAF identification helpers, every PURL of them valid.
 type ProductHelper = Annotated[
     ProductIdentificationHelper, AfterValidator(require_valid_purls)
@@ -125,7 +170,7 @@ PRODUCT_HELPER_PROPERTY = vultron_property(
 )
 
 
-def require_branch_path(branches: list[ProductBranch]) -> None:
+def require_branch_path(branches: list[ProductPathStep]) -> None:
     """Refuse a branch path that is a tree, or that names its vendor.
 
     A step of a product's branch path is one CSAF branch, so it nests no
@@ -137,6 +182,8 @@ def require_branch_path(branches: list[ProductBranch]) -> None:
         ValueError: a step breaks one of those rules.
     """
     for step in branches:
+        if not isinstance(step, BranchesTItem):
+            continue  # a reported range, a product_version_range step
         if step.branches is not None or step.product is not None:
             raise ValueError(
                 "a product's branch path is a list of branches, each"
@@ -161,7 +208,8 @@ class Product(CoreObject):
       the CSAF branches from below the vendor down to the product, each
       with its ``category`` (such as ``product_name`` or
       ``product_version``) and ``name``, a VERS range in canonical form
-      (6.1.50).  The vendor branch is the record's
+      (6.1.50), or a reporter's range marked as a CSAF reader read it
+      (CSAF-02-015, CSAF-02-016).  The vendor branch is the record's
       own vendor, so the path does not repeat it, and a step is one branch,
       never a tree of them.
     - ``product_identification_helper`` holds CSAF's helpers, such as a
@@ -188,7 +236,7 @@ class Product(CoreObject):
     # CSAF's full product name requires its name (CM-36-003).
     name: NonEmptyString  # pyright: ignore[reportGeneralTypeIssues]
 
-    branches: list[ProductBranch] = Field(
+    branches: list[ProductPathStep] = Field(
         default_factory=list,
         json_schema_extra=PRODUCT_BRANCHES_PROPERTY,
     )
@@ -261,7 +309,9 @@ __all__ = [
     "Product",
     "ProductBranch",
     "ProductHelper",
+    "ProductPathStep",
     "ProductSubpath",
+    "holds_reported_range",
     "require_branch_path",
     "require_canonical_vers",
     "require_valid_purls",

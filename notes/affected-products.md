@@ -87,8 +87,14 @@ What the later work needs from them:
   `vultron/core/models/package_identifiers.py`. Every model that holds a
   product's content uses them, so a new one does too; each edge decides what an
   invalid identifier does (CM-36-008, ADR-0032). A vendor's offer is refused
-  naming the field, and the CSAF reader keeps the product without it
-  (CSAF-02-014).
+  naming the field. The CSAF reader keeps the product: it leaves out an invalid
+  PURL (CSAF-02-014), and holds a non-canonical VERS range rewritten into
+  canonical form beside the reporter's text, or as written and marked
+  `parsed: false` when it cannot be read (CSAF-02-015, CSAF-02-016;
+  `vultron/core/models/reported_version_range.py`). A range is never dropped,
+  because the path would then claim every version. The marks are the reader's
+  alone: the CASE_MANAGER declines an offer stating one (CM-36-009), and an
+  update stating a plain range replaces one.
 - **An `Update(Product)` restates the name.** CSAF requires a full product name's
   `name`, so the product class does too; an update carries the held name when it
   changes none, and an equal name changes nothing (CM-36-007).
@@ -210,8 +216,11 @@ from it:
   renderer leaves such a product or helper field out and makes such a statement
   a note. The PURL (6.1.13) and VERS (6.1.50) checks are not among them: they
   live in the product's shared validated types, at the edge, not in the
-  renderer, which never receives an invalid value (CM-36-008). Moving a test
-  into the model is a CM-36 or CM-37 change.
+  renderer, which never receives an invalid value (CM-36-008). A reporter's
+  range rewritten into canonical form renders as its canonical name, and a
+  product whose path holds one marked unparsed is left out with its statuses,
+  so no invalid VERS is rendered and no status is widened (CSAF-06-019).
+  Moving a test into the model is a CM-36 or CM-37 change.
 - **The category is chosen over the rendered content.** `csaf_category` asks
   `vultron/wire/csaf/profiles.py` which profile the content meets, and the renderer
   refuses a category the content does not meet. A requirement the check cannot show,
