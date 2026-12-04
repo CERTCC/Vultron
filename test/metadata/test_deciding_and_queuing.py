@@ -24,6 +24,8 @@ from pathlib import Path
 
 import pytest
 
+from test.metadata._agent_docs import skill_steps
+
 REPO_ROOT = Path(__file__).parents[2]
 SHARED = REPO_ROOT / ".agents" / "skills" / "shared"
 DOC = SHARED / "deciding-and-queuing.md"
@@ -251,3 +253,131 @@ def test_both_pr_templates_carry_the_decisions_section() -> None:
         REPO_ROOT / ".agents" / "skills" / "create-pr" / "SKILL.md"
     )
     assert create_pr.count("\n## Decisions I made\n") == 2
+
+
+@pytest.mark.spec("PAD-21-012", "PAD-21-010")
+@pytest.mark.parametrize(
+    "phrase",
+    [
+        # any relaying agent, whatever form the question takes
+        "whatever its form",
+        'a reviewer\'s "decision for you"',
+        "a finding that asks you to pick",
+        # an answer sent down keeps its source; the relay's own choice is
+        # never the maintainer's
+        "a means answer as your choice, a recorded answer with the "
+        "maintainer's quote or link",
+        "Your own choice is never written as the maintainer's",
+        # the brief sets the sub-agent up to filter too
+        "queue test (§ 2)",
+        "is queued, not decided",
+        "marks each of the maintainer's decisions `Maintainer:` with a quote "
+        "or link",
+    ],
+)
+def test_the_relay_rule_covers_every_relay_and_its_brief(phrase: str) -> None:
+    assert phrase in _section(_text(DOC), "9. Relays filter first")
+
+
+EPIC_RUN = REPO_ROOT / ".agents" / "skills" / "work-epic-tasks"
+
+
+def _epic_run_steps() -> dict[str, str]:
+    """``work-epic-tasks`` SKILL.md split into its ``### N.`` workflow steps.
+
+    Whitespace is collapsed, so a phrase matches across a line wrap.
+    """
+    steps = skill_steps(_text(EPIC_RUN / "SKILL.md"))
+    return {n: " ".join(body.split()) for n, body in steps.items()}
+
+
+class TestEpicRunRelaysFilterFirst:
+    """``work-epic-tasks`` answers what it can and queues the rest (#6834)."""
+
+    @pytest.mark.spec("PAD-21-012", "PAD-21-010")
+    def test_a_means_or_settled_question_is_answered_with_its_source(
+        self,
+    ) -> None:
+        step = _epic_run_steps()["5"]
+        assert "`deciding-and-queuing.md` § 9" in step
+        assert (
+            "Means, or settled by a recorded answer to the same question (§ 8):"
+            in step
+        )
+        assert "your answer and its source" in step
+        assert (
+            '"my choice" for means, the maintainer\'s quote or link for a '
+            "recorded answer" in step
+        )
+
+    @pytest.mark.spec("PAD-21-012", "PAD-21-010")
+    def test_a_reason_carried_to_a_new_case_is_still_queued(self) -> None:
+        step = _epic_run_steps()["5"]
+        assert (
+            "A recorded reason carried to a new case is answered the same way, "
+            "but the item is still listed as queued" in step
+        )
+
+    @pytest.mark.spec("PAD-21-012")
+    def test_a_question_in_any_form_is_filtered(self) -> None:
+        step = _epic_run_steps()["5"]
+        assert (
+            "a sub-agent that hands up a question in any form (a `Question:` "
+            'block, a reviewer\'s "decision for you", a finding that asks you '
+            "to pick) is not finished" in step
+        )
+
+    @pytest.mark.spec("PAD-21-012", "PAD-21-007")
+    def test_an_unsettled_question_is_queued_and_the_wave_keeps_going(
+        self,
+    ) -> None:
+        step = _epic_run_steps()["5"]
+        assert "rewrite it one level up" in step
+        assert "list the item as queued" in step
+        assert (
+            'park it instead only when a "no" would discard most of its work'
+            in step
+        )
+        assert "while the wave keeps going" in step
+
+    @pytest.mark.spec("PAD-21-008")
+    def test_an_answer_after_the_sub_agent_finished_lands_on_the_pr(
+        self,
+    ) -> None:
+        step = _epic_run_steps()["5"]
+        assert "re-mark the item **Answered:** in its PR body yourself" in step
+        assert "re-run `pr-ship` on a PR the item held" in step
+        assert "already merged becomes a follow-up issue" in step
+
+    @pytest.mark.spec("PAD-21-002", "PAD-21-010")
+    @pytest.mark.parametrize(
+        "phrase",
+        [
+            "Apply the queue test in .agents/skills/shared/"
+            "deciding-and-queuing.md § 2",
+            "A reading of ambiguous rule wording that changes what actors "
+            "receive is queued, not decided",
+            'only items marked "Maintainer:" with a quote or link are the '
+            "maintainer's decisions",
+            "you never write it as theirs",
+            # the orchestrator applies the marker it tells builders to read
+            "mark each maintainer decision it passes on `Maintainer:`",
+        ],
+    )
+    def test_every_sub_agent_prompt_states_the_queue_test_and_sources(
+        self, phrase: str
+    ) -> None:
+        step = _epic_run_steps()["4"]
+        assert "Every build, bugfix, and `pr-ship` prompt" in step
+        assert phrase in step
+
+    @pytest.mark.spec("PAD-21-012")
+    def test_the_report_lists_queued_items_and_answered_questions(
+        self,
+    ) -> None:
+        report = _epic_run_steps()["6"]
+        assert "parked, queued, excluded" in report
+        assert "answered by you (step 5)" in report
+        reference = " ".join(_text(EPIC_RUN / "REFERENCE.md").split())
+        assert "parked and queued questions" in reference
+        assert "Queued (each item with its PR, answered or not)" in reference

@@ -3965,9 +3965,11 @@ groups:
           holds the context to filter and to climb a level. A recorded reason
           carried to a new case is still queued (PAD-21-010).
         verification: >-
-          `test_each_rule_is_stated_in_its_section` in
-          `test/metadata/test_deciding_and_queuing.py` pins § 9 of the shared
-          document.
+          `test_each_rule_is_stated_in_its_section` and
+          `test_the_relay_rule_covers_every_relay_and_its_brief` in
+          `test/metadata/test_deciding_and_queuing.py` pin § 9 of the shared
+          document; `TestEpicRunRelaysFilterFirst` there pins how
+          `work-epic-tasks` answers, queues and briefs.
         relationships:
           - rel_type: uses_definition
             spec_id: PAD-21-010
