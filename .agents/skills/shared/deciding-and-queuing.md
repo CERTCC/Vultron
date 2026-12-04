@@ -133,7 +133,7 @@ quote or link, and everything else as the orchestrator's choice.
 
 | Asked | Answer, in the maintainer's words | Reason given | Source |
 |---|---|---|---|
-| May an `accepted-provisional` ADR be edited in place (ADR-0120)? | "update ADRs in place where appropriate is approved" | none recorded with the answer | [Epic #6832 audit, item 4](https://github.com/CERTCC/Vultron/issues/6832#issuecomment-7356267287) |
+| May an `accepted-provisional` ADR be edited in place (ADR-0120)? | "update ADRs in place where appropriate is approved" | An ADR should describe a decision as it stands today. If the decision hasn't changed and only its wording, details or references are out of date, fix the ADR in place so there is one current version. If the decision itself changes, write a new ADR that replaces the old one. (The maintainer chose this reason on 2026-12-03; the wording is the orchestrator's, at their request, not their words.) | Answer: [Epic #6832 audit, item 4](https://github.com/CERTCC/Vultron/issues/6832#issuecomment-7356267287); reason: maintainer chose this reason (2026-12-03); wording by the orchestrator at their request |
 
 Applying a standing answer is itself queued ("applied your answer '…' to
 ADR-NNNN"). It changes an ADR, so it holds the PR (§ 7).
