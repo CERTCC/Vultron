@@ -134,10 +134,11 @@ class CheckCaseStatusAcceptableNode(_CsStatusGuardBase):
             )
             return Status.FAILURE
 
-        try:
-            current_pxa: CS_pxa | None = case.current_status.pxa.state
-        except ValueError:
-            current_pxa = None  # first CaseStatus ever: no P/X/A baseline
+        # The first CaseStatus ever has no P/X/A baseline.
+        current = case.current_status_or_none
+        current_pxa: CS_pxa | None = (
+            current.pxa.state if current is not None else None
+        )
 
         reasons = case_status_refusals(case.em_state, current_pxa, asserted)
         if not reasons:

@@ -28,7 +28,7 @@ from vultron.core.participants.authority import (
 )
 from vultron.core.ports.case_outbox import CaseOutboxPersistence
 from vultron.core.predicates.addressing import same_actor_id
-from vultron.errors import INTERNAL_FAULTS, VultronError
+from vultron.errors import VultronRefusalError
 
 
 class _EmitCaseActorReportActivityBase(_EmitSingleActivityBase):
@@ -142,9 +142,7 @@ class _EmitCaseActorReportActivityBase(_EmitSingleActivityBase):
                 self.offer_id,
             )
             return Status.SUCCESS
-        except INTERNAL_FAULTS:
-            raise  # our own fault, never a refusal (BTND-09-004)
-        except VultronError as e:
+        except VultronRefusalError as e:
             self.logger.error("%s: Error emitting activity: %s", self.name, e)  # noqa: TRY400  # ruff-baseline #3353
             return Status.FAILURE
 

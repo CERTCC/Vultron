@@ -74,6 +74,10 @@ from vultron.core.states.cs import CS_vf
 from vultron.core.states.participant_embargo_consent import PEC_Trigger
 from vultron.core.states.rm import RM
 from vultron.enums.roles import CVDRole, validate_roles
+from vultron.errors import (
+    VultronLedgerCommitRefusedError,
+    VultronValidationError,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -89,7 +93,7 @@ def validated_invitee_roles(raw: list | tuple | None) -> list[CVDRole]:
         return list(raw)
     try:
         return validate_roles(list(raw))
-    except TypeError, ValueError, KeyError:
+    except VultronValidationError:
         return []
 
 
@@ -292,7 +296,7 @@ class _SeatInertInviteeBase(
                 in_reply_to=self._followed_act_id(),
                 at=self._require_act_instant(),
             )
-        except RuntimeError as exc:
+        except VultronLedgerCommitRefusedError as exc:
             self.feedback_message = f"{self.name}: {exc}"
             self.logger.exception("%s", self.feedback_message)
             return Status.FAILURE

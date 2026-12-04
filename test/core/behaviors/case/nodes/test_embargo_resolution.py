@@ -35,6 +35,7 @@ from test.support.embargo_register import activate, propose, terminate
 from test.support.future_dates import from_now
 from test.support.objects import make
 from vultron.config.actor import ActorConfig
+from vultron.core.behaviors.bridge.result import BTExecutionResult
 from vultron.core.behaviors.case.embargo_tree import (
     InitializeDefaultEmbargoNode,
 )
@@ -160,6 +161,14 @@ def _accepted_ids(participant: CaseParticipant) -> list[str]:
 
 
 def _run(
+    bt_scenario: BTTestScenario, **kwargs: Any
+) -> tuple[Status, datetime, datetime]:
+    """Run ``InitializeDefaultEmbargoNode`` (:func:`_execute`); its status."""
+    result, before, after = _execute(bt_scenario, **kwargs)
+    return result.status, before, after
+
+
+def _execute(
     bt_scenario: BTTestScenario,
     *,
     sender_proposal: timedelta | None = None,
@@ -168,7 +177,7 @@ def _run(
     with_sender_event: bool = True,
     report_id: str | None = REPORT_ID,
     **context: Any,
-) -> tuple[Status, datetime, datetime]:
+) -> tuple[BTExecutionResult, datetime, datetime]:
     """Run ``InitializeDefaultEmbargoNode`` on the fixture case.
 
     A *sender_proposal* is handed over the way the received use case hands it
@@ -199,7 +208,17 @@ def _run(
         report_id=report_id,
     )
     result = bt_scenario.run(node, actor_id=ACTOR_ID, case_id=CASE_ID, **extra)
-    return result.status, before, datetime.now(tz=UTC)
+    return result, before, datetime.now(tz=UTC)
+
+
+def _assert_refused(result: BTExecutionResult) -> None:
+    """The run failed as a refusal, not as an internal error.
+
+    A colliding embargo id is the sender's (EP-04-004): the message is
+    refused once, not held for a retry that meets the same collision.
+    """
+    assert result.status == Status.FAILURE
+    assert result.internal_error is False, result.feedback_message
 
 
 def _active_embargo(bt_scenario: BTTestScenario) -> EmbargoEvent | None:
@@ -738,13 +757,13 @@ def test_a_sender_id_already_held_by_another_embargo_is_refused(
     )
     stated_end = datetime.now(tz=UTC) + timedelta(days=5)
 
-    status, _, _ = _run(
+    result, _, _ = _execute(
         bt_scenario,
         sender_proposal=timedelta(days=5),
         sender_proposed_embargo=_sender_event(stated_end, event_id=foreign_id),
     )
 
-    assert status == Status.FAILURE
+    _assert_refused(result)
     assert _active_embargo(bt_scenario) is None
     stored = bt_scenario.dl.read(foreign_id)
     assert isinstance(stored, EmbargoEvent)
@@ -1107,7 +1126,7 @@ class TestCaseEmbargoAlreadyInitializedNode:
             )
         )
 
-        status, _, _ = _run(
+        result, _, _ = _execute(
             bt_scenario,
             sender_proposal=SENDER_PROPOSAL,
             sender_proposed_embargo=_sender_event(
@@ -1115,7 +1134,7 @@ class TestCaseEmbargoAlreadyInitializedNode:
             ),
         )
 
-        assert status == Status.FAILURE
+        _assert_refused(result)
         assert _em_state(bt_scenario) == EM.NONE
         assert _active_embargo(bt_scenario) is None
         stored = bt_scenario.dl.read(event_id)
@@ -1138,9 +1157,9 @@ class TestCaseEmbargoAlreadyInitializedNode:
             )
         )
 
-        status, _, _ = _run(bt_scenario)
+        result, _, _ = _execute(bt_scenario)
 
-        assert status == Status.FAILURE
+        _assert_refused(result)
         assert _em_state(bt_scenario) == EM.NONE
         assert _active_embargo(bt_scenario) is None
         stored = bt_scenario.dl.read(embargo_id)

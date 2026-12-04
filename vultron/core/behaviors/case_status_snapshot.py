@@ -346,9 +346,8 @@ class EmitCaseStatusUpdateNode(
                 )
                 return Status.SUCCESS
 
-        try:
-            current = case.current_status
-        except ValueError, IndexError:
+        current = case.current_status_or_none
+        if current is None:
             self.feedback_message = (
                 f"Case '{self.case_id}' has no materialized CaseStatus"
             )

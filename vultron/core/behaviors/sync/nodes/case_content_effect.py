@@ -58,6 +58,7 @@ from vultron.core.services.case_products import (
     product_holder,
     replace_held_product,
 )
+from vultron.errors import VultronValidationError
 
 
 class IsAddVulnerabilityItemEventNode(_SingleSemanticTypeNode):
@@ -129,11 +130,11 @@ def _carried_record[R: _CarriedRecord](
     """The *record_class* record *data*, an entry's ``object``, states inline.
 
     Raises:
-        TypeError: *data* is not an inline object.
+        VultronValidationError: *data* is not an inline object.
         ValidationError: *data* is not a valid record.
     """
     if not isinstance(data, dict):
-        raise TypeError("the entry's object is not inline")
+        raise VultronValidationError("the entry's object is not inline")
     return record_class.model_validate(
         project_wire_snapshot_to_core(record_class, data)
     )
@@ -169,7 +170,7 @@ class _ApplyCaseContentFromLedgerNode(_LedgerEffectNode):
             record = _carried_record(
                 self.RECORD, entry.payload_snapshot.get("object")
             )
-        except (TypeError, ValidationError) as exc:
+        except (VultronValidationError, ValidationError) as exc:
             self.feedback_message = (
                 f"'{entry.semantic_type}' entry '{entry.id_}' carries no"
                 f" valid {self.RECORD.__name__} inline: {exc}"
