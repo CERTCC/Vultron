@@ -177,14 +177,14 @@ def test_a_case_naming_no_case_manager_is_not_found(
 def test_a_case_gone_since_the_case_lookup_is_a_failure_not_a_refusal(
     bt_scenario: BTTestScenario,
 ) -> None:
-    """A Regime 1 anomaly (ADR-0087): the node fails with no ``error``, so
-    the trigger reports its failure reason, never a not-found refusal."""
+    """A Regime 1 anomaly (ADR-0087): the node fails on the missing case and
+    records no ``error``, so it is never a not-found refusal."""
+    gone = "https://example.org/cases/gone"
     out: dict[str, object] = {}
-    result = bt_scenario.run(
-        RequireCaseManagerNode(out),
-        case_id="https://example.org/cases/gone",
+    result = bt_scenario.run(RequireCaseManagerNode(out), case_id=gone)
+    bt_scenario.assert_failure(
+        result, reason=f"case '{gone}' not found in DataLayer"
     )
-    bt_scenario.assert_failure(result)
     assert "error" not in out
 
 
