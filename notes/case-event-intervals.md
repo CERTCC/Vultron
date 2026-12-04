@@ -41,8 +41,9 @@ relevant_packages:
 # Case Event Intervals: The Time Between Two Events, Computed on Demand
 
 The measures keep only the sign of a desideratum's margin
-(`docs/topics/measuring_cvd/timing_metrics.md`); this plan adds its size. None
-of it is built yet.
+(`docs/topics/measuring_cvd/timing_metrics.md`); this plan adds its size. The
+query is built (`case_event_interval` in `vultron.measure.history`, CEH-07);
+the display (#6891) is not.
 
 ## Rulings and Their Reasons
 

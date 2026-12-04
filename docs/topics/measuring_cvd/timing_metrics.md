@@ -17,7 +17,8 @@ The measures in this section so far are about ordering: whether one event preced
 The case ledger records the time at which the CASE_MANAGER committed each event.
 These times make intervals, durations, and margins measurable within a single case.
 The page is a draft research proposal for people who study the CVD process.
-No part of the page is normative, and no code calculates these metrics today.
+No part of the page is normative.
+One query of the case event history computes the interval between any two events, and [Computing an interval](#computing-an-interval) describes it.
 
 A desideratum is an order of two events that a case should achieve.
 For example, the fix should be ready before the vul is public.
@@ -305,6 +306,36 @@ This result is only as good as the reports: a public exploit that no participant
 
 This page does not choose a method for censored data.
 Survival-analysis methods, such as a Kaplan–Meier estimate of time to fix, are one idea, as are medians rather than means.
+
+---
+
+## Computing an interval
+
+The `case_event_interval` query in `vultron.measure.history` computes the interval between any two event kinds of the case event history (CEH-07).
+Each end of the interval is the first event of its kind.
+For an event that belongs to a participant, the end is the first such event of one participant that the caller names.
+The caller passes the event history, the as-of time, and the clock.
+The clock is the commit stamp by default, or the claimed time on request, and the two ends always use the same clock.
+The query reads no clock, stores no interval, and does not compare an interval with a limit.
+
+The interval starts at the event that came first by log index, and the result states which event came first.
+When one ledger entry records both events, the interval is a tie with a length of zero.
+The interval has one of four forms:
+
+| Form | When | Length |
+|---|---|---|
+| Done | The ledger records both events | The time of the later event minus the time of the first event |
+| Open | The ledger records one event, and no close stopped the other event | The as-of time minus the time of the first event |
+| Cut off | The ledger records one event, and a close stopped the other event | The time of the close minus the time of the first event, and the result names the close |
+| Unknown | An end has no claimed time on the claimed-time clock, or the source cannot observe the kind of an end | No length |
+
+When the ledger records neither event, the query returns no interval.
+
+A close stops an event of a participant when the close is the report close of that participant or the case close, whichever came first.
+A close stops an event of the case, such as $\evX$ or $\evA$, only when the close is the case close.
+When the close came before the first event, the cut-off interval has a length of zero.
+Another sender can report an event for a participant after that participant closed its report, and the interval is then done.
+An interval carries every data gap of its two ends.
 
 ---
 
