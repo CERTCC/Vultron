@@ -397,7 +397,7 @@ def _terminations(dl: SqliteDataLayer) -> list[VultronActivity]:
             and getattr(getattr(act, "object_", None), "status", None)
             is EmbargoRegisterStatus.TERMINATED
         ):
-            carried.setdefault(cast(str, act.id_), a)
+            carried.setdefault(cast(str, getattr(act, "id_", None)), a)
     return list(carried.values())
 
 
