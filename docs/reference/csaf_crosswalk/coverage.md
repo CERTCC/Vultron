@@ -1,7 +1,7 @@
 ---
 description: >
   Concepts that Vultron has and the Common Security Advisory Framework (CSAF)
-  2.1 draft does not, and concepts that CSAF has and Vultron does not.
+  2.1 does not, and concepts that CSAF has and Vultron does not.
 stakeholder_type: [cvd-practitioner, platform-developer]
 level: 400
 page_type: reference
@@ -12,7 +12,7 @@ subject: neutral
 
 {% include-markdown "../../includes/not_normative.md" %}
 
-This page lists the concepts that only one of two models has: the Vultron Protocol, or the Common Security Advisory Framework (CSAF) 2.1 draft.
+This page lists the concepts that only one of two models has: the Vultron Protocol, or the Common Security Advisory Framework (CSAF) 2.1.
 It is for readers who need to know what a conversion between the two models cannot carry.
 The [concept mapping](concept_mapping.md) gives the concepts that both models have, and the [overview](overview.md) explains why the two models differ.
 
@@ -82,7 +82,7 @@ Some areas of the Vultron object model are not yet defined in detail, and an ite
 <tr markdown="1">
 <td markdown="span">Transitions and guards of the Report Management (RM), Embargo Management (EM), and Case State (CS) state machines ([§6 Report Management (RM) State Machine](../vultron-spec/tracking-models.md#6-report-management-rm-state-machine-n), [§7 Embargo Management (EM) State Machine](../vultron-spec/tracking-models.md#7-embargo-management-em-state-machine-n), [§8 Case State (CS) Dimensions](../vultron-spec/tracking-models.md#8-case-state-cs-dimensions-n))</td>
 <td markdown="span">The state machines say which change is permitted from each state.</td>
-<td markdown="span">CSAF enforces no order between action status values. The draft gives only an informative common order for a `notification`, and the design proposal calls the status "descriptive and observational".</td>
+<td markdown="span">CSAF enforces no order between action status values. CS01 gives only an informative common order for a `notification`, and the design proposal calls the status "descriptive and observational".</td>
 </tr>
 <tr markdown="1">
 <td markdown="span">[Model interactions and cascade rules](../vultron-spec/interactions.md#11-model-interactions-and-cascade-rules-n)</td>
@@ -280,7 +280,7 @@ Some areas of the Vultron object model are not yet defined in detail, and an ite
 </tr>
 <tr markdown="1">
 <td markdown="span">Action status `planned` and `attempted`</td>
-<td markdown="span">`attempted` records an action that did not reach its recipient. The draft gives `planned` the same definition as `outstanding`: a party waits for the action.</td>
+<td markdown="span">`attempted` records an action that did not reach its recipient. CS01 gives `planned` the same definition as `outstanding`: a party waits for the action.</td>
 <td markdown="span">Vultron records completed acts only. A failed delivery is a fact about the outbox, not about the case.</td>
 </tr>
 </tbody>

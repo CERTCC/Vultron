@@ -1,7 +1,7 @@
 {
   "repository": "https://github.com/oasis-tcs/csaf",
-  "commit": "29b1e27aa126b820cbd6eee1830ca27ef02793d1",
-  "draft_stage": "CSD04",
+  "commit": "c74c79aeae3bb847a1ef394ba456bd597dd49a0d",
+  "draft_stage": "CS01",
   "root": "csaf_2.1/json_schema/csaf.json",
   "sources": {
     "https://docs.oasis-open.org/csaf/csaf/v2.1/schema/csaf.json": "csaf_2.1/json_schema/csaf.json",

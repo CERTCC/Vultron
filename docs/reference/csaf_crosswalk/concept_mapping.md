@@ -1,7 +1,7 @@
 ---
 description: >
   Each Vultron concept with its counterpart in the Common Security Advisory
-  Framework (CSAF) 2.1 draft, the granularity of the match, and the type of
+  Framework (CSAF) 2.1, the granularity of the match, and the type of
   mapping in each direction.
 stakeholder_type: [cvd-practitioner, platform-developer]
 level: 400
@@ -13,7 +13,7 @@ subject: neutral
 
 {% include-markdown "../../includes/not_normative.md" %}
 
-This page maps each Vultron concept to its counterpart in the Common Security Advisory Framework (CSAF) 2.1 draft.
+This page maps each Vultron concept to its counterpart in the Common Security Advisory Framework (CSAF) 2.1.
 It is for readers who convert between the two models, or who need to know how much meaning a conversion keeps.
 A Vultron concept can map to any part of a CSAF document, not only to `document.involvement`.
 The [overview](overview.md) explains how a CSAF document relates to a Vultron case, and the [coverage differences](coverage.md) page lists the concepts with no counterpart.
