@@ -14,9 +14,10 @@
 
 The CSAF Technical Committee keeps test documents for its mandatory,
 recommended and informative tests in its repository. They are governed by the
-OASIS IPR policy and change with the draft, so the test suite never reads
-them. This optional script does, when the pin moves: point it at a clone of
-``oasis-tcs/csaf`` checked out at the pinned commit (or at a candidate one).
+OASIS IPR policy and change from one revision of CSAF 2.1 to the next, so the
+test suite never reads them. This optional script does, when the pin moves:
+point it at a clone of ``oasis-tcs/csaf`` checked out at the pinned commit (or
+at a candidate one).
 
 For each test group it counts the documents listed as valid and as failing a
 test, and how many of each the models accept. The models check the schema
