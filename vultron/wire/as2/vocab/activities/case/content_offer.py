@@ -29,7 +29,10 @@ to a held product as ``Offer(Update(Product), target=<case>)``
 
 from pydantic import Field
 
-from vultron.wire.as2.vocab.activities.base import RepliesToObject
+from vultron.wire.as2.vocab.activities.base import (
+    DeferredBuild,
+    RepliesToObject,
+)
 from vultron.wire.as2.vocab.activities.case.content import (
     _AddCaseReferenceToCaseActivity,
     _AddProductToParticipantActivity,
@@ -47,7 +50,7 @@ from vultron.wire.as2.vocab.objects.vulnerability_case import (
 )
 
 
-class _OfferVulnerabilityItemToCaseActivity(as_Offer):
+class _OfferVulnerabilityItemToCaseActivity(DeferredBuild, as_Offer):
     """A participant offers a new vulnerability item for a case (CM-34-001).
 
     object_: the ``Add(VulnerabilityItem)[target=VulnerabilityCase]`` the
@@ -59,7 +62,7 @@ class _OfferVulnerabilityItemToCaseActivity(as_Offer):
     )
 
 
-class _OfferCaseReferenceToCaseActivity(as_Offer):
+class _OfferCaseReferenceToCaseActivity(DeferredBuild, as_Offer):
     """A participant offers a new case reference for a case (CM-34-003).
 
     object_: the ``Add(CaseReference)[target=VulnerabilityCase]`` the
@@ -72,7 +75,7 @@ class _OfferCaseReferenceToCaseActivity(as_Offer):
     )
 
 
-class _OfferVulnerabilityItemUpdateActivity(as_Offer):
+class _OfferVulnerabilityItemUpdateActivity(DeferredBuild, as_Offer):
     """A participant offers a change to one of a case's items (CM-34-002).
 
     object_: the ``Update(VulnerabilityItem)`` the participant proposes,
@@ -86,7 +89,9 @@ class _OfferVulnerabilityItemUpdateActivity(as_Offer):
     target: as_VulnerabilityCaseRef = None
 
 
-class _AcceptVulnerabilityItemOfferActivity(RepliesToObject, as_Accept):
+class _AcceptVulnerabilityItemOfferActivity(
+    DeferredBuild, RepliesToObject, as_Accept
+):
     """The CASE_MANAGER admits a participant's item offer (CM-34-004)."""
 
     object_: _OfferVulnerabilityItemToCaseActivity = Field(
@@ -94,7 +99,9 @@ class _AcceptVulnerabilityItemOfferActivity(RepliesToObject, as_Accept):
     )
 
 
-class _RejectVulnerabilityItemOfferActivity(RepliesToObject, as_Reject):
+class _RejectVulnerabilityItemOfferActivity(
+    DeferredBuild, RepliesToObject, as_Reject
+):
     """The CASE_MANAGER declines a participant's item offer (CM-34-004)."""
 
     object_: _OfferVulnerabilityItemToCaseActivity = Field(
@@ -102,7 +109,9 @@ class _RejectVulnerabilityItemOfferActivity(RepliesToObject, as_Reject):
     )
 
 
-class _AcceptCaseReferenceOfferActivity(RepliesToObject, as_Accept):
+class _AcceptCaseReferenceOfferActivity(
+    DeferredBuild, RepliesToObject, as_Accept
+):
     """The CASE_MANAGER admits a participant's reference offer (CM-34-004)."""
 
     object_: _OfferCaseReferenceToCaseActivity = Field(
@@ -110,7 +119,9 @@ class _AcceptCaseReferenceOfferActivity(RepliesToObject, as_Accept):
     )
 
 
-class _RejectCaseReferenceOfferActivity(RepliesToObject, as_Reject):
+class _RejectCaseReferenceOfferActivity(
+    DeferredBuild, RepliesToObject, as_Reject
+):
     """The CASE_MANAGER declines a participant's reference offer (CM-34-004)."""
 
     object_: _OfferCaseReferenceToCaseActivity = Field(
@@ -118,7 +129,9 @@ class _RejectCaseReferenceOfferActivity(RepliesToObject, as_Reject):
     )
 
 
-class _AcceptVulnerabilityItemUpdateOfferActivity(RepliesToObject, as_Accept):
+class _AcceptVulnerabilityItemUpdateOfferActivity(
+    DeferredBuild, RepliesToObject, as_Accept
+):
     """The CASE_MANAGER admits a participant's item update (CM-34-004)."""
 
     object_: _OfferVulnerabilityItemUpdateActivity = Field(
@@ -126,7 +139,9 @@ class _AcceptVulnerabilityItemUpdateOfferActivity(RepliesToObject, as_Accept):
     )
 
 
-class _RejectVulnerabilityItemUpdateOfferActivity(RepliesToObject, as_Reject):
+class _RejectVulnerabilityItemUpdateOfferActivity(
+    DeferredBuild, RepliesToObject, as_Reject
+):
     """The CASE_MANAGER declines a participant's item update (CM-34-004)."""
 
     object_: _OfferVulnerabilityItemUpdateActivity = Field(
@@ -134,7 +149,7 @@ class _RejectVulnerabilityItemUpdateOfferActivity(RepliesToObject, as_Reject):
     )
 
 
-class _OfferProductToParticipantActivity(as_Offer):
+class _OfferProductToParticipantActivity(DeferredBuild, as_Offer):
     """A participant offers a new product for a vendor (CM-36-005).
 
     object_: the ``Add(Product)`` the participant proposes, carrying the
@@ -149,7 +164,7 @@ class _OfferProductToParticipantActivity(as_Offer):
     target: as_VulnerabilityCaseRef = None
 
 
-class _OfferProductUpdateActivity(as_Offer):
+class _OfferProductUpdateActivity(DeferredBuild, as_Offer):
     """A participant offers a change to a held product (CM-36-005).
 
     object_: the ``Update(Product)`` the participant proposes, carrying the
@@ -163,7 +178,7 @@ class _OfferProductUpdateActivity(as_Offer):
     target: as_VulnerabilityCaseRef = None
 
 
-class _AcceptProductOfferActivity(RepliesToObject, as_Accept):
+class _AcceptProductOfferActivity(DeferredBuild, RepliesToObject, as_Accept):
     """The CASE_MANAGER admits a participant's product offer (CM-34-004)."""
 
     object_: _OfferProductToParticipantActivity = Field(
@@ -171,7 +186,7 @@ class _AcceptProductOfferActivity(RepliesToObject, as_Accept):
     )
 
 
-class _RejectProductOfferActivity(RepliesToObject, as_Reject):
+class _RejectProductOfferActivity(DeferredBuild, RepliesToObject, as_Reject):
     """The CASE_MANAGER declines a participant's product offer (CM-34-004)."""
 
     object_: _OfferProductToParticipantActivity = Field(
@@ -179,7 +194,9 @@ class _RejectProductOfferActivity(RepliesToObject, as_Reject):
     )
 
 
-class _AcceptProductUpdateOfferActivity(RepliesToObject, as_Accept):
+class _AcceptProductUpdateOfferActivity(
+    DeferredBuild, RepliesToObject, as_Accept
+):
     """The CASE_MANAGER admits a participant's product update (CM-34-004)."""
 
     object_: _OfferProductUpdateActivity = Field(
@@ -187,7 +204,9 @@ class _AcceptProductUpdateOfferActivity(RepliesToObject, as_Accept):
     )
 
 
-class _RejectProductUpdateOfferActivity(RepliesToObject, as_Reject):
+class _RejectProductUpdateOfferActivity(
+    DeferredBuild, RepliesToObject, as_Reject
+):
     """The CASE_MANAGER declines a participant's product update (CM-34-004)."""
 
     object_: _OfferProductUpdateActivity = Field(
