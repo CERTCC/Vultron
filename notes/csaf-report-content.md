@@ -140,7 +140,10 @@ second path to any of them.
   (`vultron/metadata/csaf/draft_watch/`) over checkouts of the pinned commit and
   the upstream head. It generates models from both schema sets with
   `description`, `$comment` and `examples` dropped, so a reworded description
-  opens nothing, and diffs the profile text and the mandatory-test IDs. A `$ref`
+  opens nothing, and diffs the profile text and the mandatory-test IDs. It maps
+  the `##` stage heading of upstream's `frontmatter.md` to an abbreviation and
+  compares it with `draft_stage`, because a new stage can leave every schema
+  byte-identical; a heading it cannot map is reported, never guessed. A `$ref`
   the pin does not map is reported, never raised. It opens one Task, found again
   by the `csaf-draft-watch` label, and writes nothing while that issue is open
   (CSAF-05-005, CSAF-05-006).

@@ -4,12 +4,16 @@
 # checks out `oasis-tcs/csaf` at the pinned commit and at the head of its
 # default branch, and `uv run csaf-draft-watch` compares what Vultron's CSAF
 # models depend on: the models generated from the schemas, the profile text
-# and the list of mandatory tests. Descriptions, meeting minutes and other
-# prose change none of them, so they open nothing.
+# and the list of mandatory tests. It also reads the OASIS stage from the
+# head's `frontmatter.md` and compares it with the pin's `draft_stage`, so a
+# move such as CSD04 to CS01 opens the issue even with identical schemas.
+# Descriptions, meeting minutes and other prose change none of them, so they
+# open nothing.
 #
-# On a change it opens one `csaf-draft-watch` Task naming the CSAF fields
-# Vultron reads that the change touches, and stays silent while that issue is
-# open (CSAF-05-006). The job never moves the pin. When the issue opens:
+# On a change it opens one `csaf-draft-watch` Task naming any new stage and
+# the CSAF fields Vultron reads that the change touches, and stays silent
+# while that issue is open (CSAF-05-006). The job never moves the pin. When
+# the issue opens:
 #
 #   1. Bump the pin: copy the pinned schemas from the new upstream commit into
 #      `third_party/csaf/schemas/` and update `third_party/csaf/pin.json`
@@ -79,6 +83,7 @@ jobs:
           sparse-checkout: |
             csaf_2.1/json_schema/**
             csaf_2.1/referenced_schema/**
+            csaf_2.1/prose/edit/src/frontmatter.md
             csaf_2.1/prose/edit/src/profiles.md
             csaf_2.1/test/validator/data/testcases.json
       - name: Compare upstream with the pin
