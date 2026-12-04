@@ -287,9 +287,14 @@
       "phrase": "{actor} ended the embargo"
     },
     {
-      "semanticType": "announce_embargo_event_to_case",
-      "wire": "Announce(EmbargoEvent)[context=VulnerabilityCase]",
-      "phrase": "{actor} announced an embargo change"
+      "semanticType": "announce_embargo_termination",
+      "wire": "Announce(Update(EmbargoEvent{status: TERMINATED})[context=VulnerabilityCase])[context=VulnerabilityCase]",
+      "phrase": "{actor} announced that the embargo ended"
+    },
+    {
+      "semanticType": "announce_embargo_activation",
+      "wire": "Announce(Update(EmbargoEvent{status: ACTIVE})[context=VulnerabilityCase])[context=VulnerabilityCase]",
+      "phrase": "{actor} announced a shorter embargo"
     },
     {
       "semanticType": "invite_to_embargo_on_case",

@@ -38,16 +38,6 @@ TerminateEmbargoOnCasePattern = ActivityPattern(
     object_status=EmbargoRegisterStatus.TERMINATED,
     context_=VOtype.VULNERABILITY_CASE,
 )
-AnnounceEmbargoEventToCasePattern = ActivityPattern(
-    description=(
-        "Announce an embargo event to a vulnerability case. This is "
-        "typically observed as an ANNOUNCE activity where the object is an "
-        "EmbargoEvent and the context is a VULNERABILITY_CASE."
-    ),
-    activity_=TAtype.ANNOUNCE,
-    object_=VOtype.EMBARGO_EVENT,
-    context_=VOtype.VULNERABILITY_CASE,
-)
 InviteToEmbargoOnCasePattern = ActivityPattern(
     description=(
         "Propose an embargo on a vulnerability case. "
@@ -121,6 +111,29 @@ ActivateEmbargoOnCasePattern = ActivityPattern(
     # The status tells the owner's activation, its rejection and an
     # embargo's end apart: all three are Update(EmbargoEvent) (ADR-0199).
     object_status=EmbargoRegisterStatus.ACTIVE,
+    context_=VOtype.VULNERABILITY_CASE,
+)
+AnnounceEmbargoTerminationPattern = ActivityPattern(
+    description=(
+        "The CASE_MANAGER announces the end of an embargo: an ANNOUNCE whose "
+        "object is the ledgered termination UPDATE of the EmbargoEvent, "
+        "inline, and whose context is the VulnerabilityCase, sent to every "
+        "participant the embargo may have bound (ADR-0203)."
+    ),
+    activity_=TAtype.ANNOUNCE,
+    object_=TerminateEmbargoOnCasePattern,
+    context_=VOtype.VULNERABILITY_CASE,
+)
+AnnounceEmbargoActivationPattern = ActivityPattern(
+    description=(
+        "The CASE_MANAGER announces a shorter revision now in force: an "
+        "ANNOUNCE whose object is the ledgered activating UPDATE of the "
+        "EmbargoEvent, inline, and whose context is the VulnerabilityCase, "
+        "sent to each signatory the ledger fan-out no longer reaches "
+        "(CM-31-030, ADR-0203)."
+    ),
+    activity_=TAtype.ANNOUNCE,
+    object_=ActivateEmbargoOnCasePattern,
     context_=VOtype.VULNERABILITY_CASE,
 )
 RejectEmbargoProposalOnCasePattern = ActivityPattern(
@@ -565,6 +578,12 @@ AnnounceAdmittedActPattern = InlineActivityObjectPattern(
     ),
     activity_=TAtype.ANNOUNCE,
     context_=VOtype.VULNERABILITY_CASE,
+    # The CASE_MANAGER's Announce of an embargo's end or activation is the
+    # embargo announcement's alone (ADR-0203, SE-08-001).
+    excluded_objects=(
+        TerminateEmbargoOnCasePattern,
+        ActivateEmbargoOnCasePattern,
+    ),
 )
 AddCaseParticipantToCasePattern = ActivityPattern(
     description=(

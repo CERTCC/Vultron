@@ -209,21 +209,20 @@ class TestTerminateEmbargoBT:
     def test_manager_teardown_is_addressed_to_the_others_only(
         self, use_builder: bool
     ) -> None:
-        """The manager's termination ``Update`` reaches every other participant and never
-        the manager itself (CLP-10-032, #4112) — trigger and cascade alike."""
+        """The manager's termination is announced to every other participant and
+        never to the manager itself (CLP-10-032, #4112) — trigger and cascade
+        alike.  The ``Update`` itself is addressed to nobody (EP-09-007)."""
         _case, dl, _factory = self._run_as_manager(
             f"teb9{int(use_builder)}", use_builder=use_builder
         )
 
-        removes = [
-            cast(VultronActivity, dl.read(i))
-            for i in dl.outbox_list()
-            if _is_termination(cast(VultronActivity, dl.read(i)))
-        ]
-        assert [r.to for r in removes] == [[OTHER_PARTICIPANT_ACTOR]]
+        queued = [cast(VultronActivity, dl.read(i)) for i in dl.outbox_list()]
+        assert not [a for a in queued if _is_termination(a)]
+        announces = [a for a in queued if a.type_ == "Announce"]
+        assert [a.to for a in announces] == [[OTHER_PARTICIPANT_ACTOR]]
         assert not any(
-            CASE_MANAGER_ACTOR in [*(r.to or []), *cast(list[str], r.cc or [])]
-            for r in removes
+            CASE_MANAGER_ACTOR in [*(a.to or []), *cast(list[str], a.cc or [])]
+            for a in announces
         )
 
     @pytest.mark.spec("SYNC-09-002")

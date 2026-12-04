@@ -73,7 +73,12 @@ EMBARGO_EXAMPLES: dict[Callable[[], Any], MessageSemantics] = {
     examples.withdraw_from_embargo: (
         MessageSemantics.WITHDRAW_FROM_EMBARGO_ON_CASE
     ),
-    examples.announce_embargo: MessageSemantics.ANNOUNCE_EMBARGO_EVENT_TO_CASE,
+    examples.announce_embargo_termination: (
+        MessageSemantics.ANNOUNCE_EMBARGO_TERMINATION
+    ),
+    examples.announce_embargo_revision: (
+        MessageSemantics.ANNOUNCE_EMBARGO_ACTIVATION
+    ),
     examples.terminate_embargo: MessageSemantics.TERMINATE_EMBARGO_ON_CASE,
 }
 
@@ -81,7 +86,9 @@ EMBARGO_EXAMPLES: dict[Callable[[], Any], MessageSemantics] = {
 def _wire(obj: BaseModel) -> dict[str, Any]:
     """The JSON a sender writes for *obj*."""
     wire: dict[str, Any] = json.loads(
-        obj.model_dump_json(by_alias=True, exclude_none=True)
+        obj.model_dump_json(
+            by_alias=True, exclude_none=True, serialize_as_any=True
+        )
     )
     return wire
 
@@ -259,10 +266,14 @@ def test_a_plain_event_is_not_read_as_an_embargo(
     body, replaced = _retyped(_wire(build()), "Event")
     assert replaced, "the example carries no embargo"
 
-    assert (
-        find_matching_semantics(parse_activity(body))
-        == MessageSemantics.UNKNOWN
+    # An Announce of an act that changes no embargo is still the general
+    # Announce of an admitted act (ADR-0199), never an embargo announcement.
+    expected = (
+        MessageSemantics.ANNOUNCE_ADMITTED_ACT
+        if body["type"] == "Announce"
+        else MessageSemantics.UNKNOWN
     )
+    assert find_matching_semantics(parse_activity(body)) == expected
 
 
 def test_an_invite_of_a_plain_event_is_no_embargo_proposal() -> None:

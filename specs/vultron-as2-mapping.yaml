@@ -1170,20 +1170,26 @@ groups:
   - id: VAM-05-004
     priority: MUST
     kind: protocol
-    statement: '`ANNOUNCE_EMBARGO_EVENT_TO_CASE` MUST be represented as `Announce(EmbargoEvent)[context=VulnerabilityCase]`'
+    statement: >-
+      `ANNOUNCE_EMBARGO_TERMINATION` MUST be represented as
+      `Announce(Update(EmbargoEvent{status: TERMINATED}))[context=VulnerabilityCase]`, and
+      `ANNOUNCE_EMBARGO_ACTIVATION` as
+      `Announce(Update(EmbargoEvent{status: ACTIVE}))[context=VulnerabilityCase]`, each
+      carrying the ledgered `Update` inline and naming it in `inReplyTo`.
     rationale: >-
-      An announcement tells participants about an embargo event and asks for no answer,
-      which is what AS2 `Announce` means. The case in `context` names the case that the
-      embargo belongs to.
+      An announcement tells participants about an embargo change and asks for no answer,
+      which is what AS2 `Announce` means. It carries the act that made the change, so a
+      receiver matches it to the ledger entry by the act's id (ADR-0203). The case in
+      `context` names the case that the embargo belongs to.
     verification: >-
-      Inspection of `vultron/wire/as2/extractor/_instances.py` confirms that
-      `AnnounceEmbargoEventToCasePattern` uses `TAtype.ANNOUNCE`,
-      `VOtype.EMBARGO_EVENT`, and
-      `context_=VULNERABILITY_CASE`; integration tests in
-      `test/demo/test_manage_embargo_demo.py` exercise this flow.
-      `test_wire_form_examples_map_to_their_semantics` in
-      `test/test_semantic_activity_patterns.py` confirms that the `announce_embargo`
-      vocabulary example maps to `ANNOUNCE_EMBARGO_EVENT_TO_CASE`.
+      `AnnounceEmbargoTerminationPattern` and `AnnounceEmbargoActivationPattern` in
+      `vultron/wire/as2/extractor/_instances.py` nest the termination and activation
+      `Update` patterns. `test_wire_form_examples_map_to_their_semantics` in
+      `test/test_semantic_activity_patterns.py` confirms that the
+      `announce_embargo_termination` and `announce_embargo_revision` vocabulary examples
+      map to `ANNOUNCE_EMBARGO_TERMINATION` and `ANNOUNCE_EMBARGO_ACTIVATION`.
+    adr:
+    - ADR-0203
     stories:
     - story_2022_010
     - story_2022_081

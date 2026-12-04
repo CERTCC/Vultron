@@ -15,6 +15,7 @@ from typing import Any, cast
 
 from pydantic import BaseModel
 
+from vultron.core.models.embargo_event import EmbargoEvent
 from vultron.core.models.events import (
     AnyReceivedEvent,
     MessageSemantics,
@@ -271,7 +272,14 @@ def extract_intent(
             target=_to_domain_obj(target),
             context=_to_domain_obj(context),
             origin=_to_domain_obj(origin),
-            inner_object=_to_domain_obj(inner_obj),
+            # An embargo nested in the act the activity carries is kept
+            # whole, as a top-level one is: an Announce of an Update carries
+            # the terms and the termination the receiver applies (ADR-0203).
+            inner_object=(
+                inner_obj.model_copy(deep=True)
+                if isinstance(inner_obj, EmbargoEvent)
+                else _to_domain_obj(inner_obj)
+            ),
             inner_target=_to_domain_obj(inner_target),
             inner_context=_to_domain_obj(inner_context),
             in_reply_to=_get_id(getattr(activity, "in_reply_to", None)),

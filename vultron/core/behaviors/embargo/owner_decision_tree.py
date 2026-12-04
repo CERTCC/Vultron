@@ -102,7 +102,7 @@ def activate_embargo_on_case_tree(
            └─ ActivateEmbargoOnCaseBTIfCaseManager (CASE_MANAGER gate)
               ├─ CaptureActiveEmbargoNode       # snapshot signatories before
               ├─ CommitAndApplyEmbargoActivationNode  # CARRY_OVER entries, apply
-              ├─ SendEmbargoEndingNoticesNode   # tell dropped signatories (CM-31-009)
+              ├─ AnnounceEmbargoChangeNode      # Announce(<the Update>) (CM-31-030)
               ├─ BackfillAdmittedParticipantsNode  # CM-10-006
               └─ ReissueStubInvitesNode         # CM-11-016
 
@@ -135,12 +135,10 @@ def activate_embargo_on_case_tree(
     Returns:
         Root node of the ``ActivateEmbargoOnCaseBT`` Sequence.
     """
-    # The owner's activation of a shorter revision drops bound signatories the
-    # ledger no longer reaches; capture them before the write, tell them after
-    # (CM-31-030).
-    capture, notices = embargo_ending_notice_nodes(
-        case_id, requested_by=sender_actor_id
-    )
+    # The owner's activation of a shorter revision binds signatories the
+    # ledger no longer reaches; capture the embargo in force before the
+    # write, then announce the owner's Update to them (CM-31-030, ADR-0203).
+    capture, notices = embargo_ending_notice_nodes(case_id)
     root = create_receive_activity_tree(
         name="ActivateEmbargoOnCaseBT",
         case_id=case_id,

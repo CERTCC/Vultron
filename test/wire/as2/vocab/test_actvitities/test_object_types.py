@@ -476,30 +476,6 @@ class TestRejectEmbargoProposalActivity:
         )
 
 
-class TestAnnounceEmbargoActivity:
-    from vultron.wire.as2.vocab.activities.embargo import (
-        _AnnounceEmbargoActivity,
-    )
-
-    cls = _AnnounceEmbargoActivity
-
-    def test_rejects_string(self) -> None:
-        _assert_rejects_string(self.cls)
-
-    def test_rejects_link(self) -> None:
-        _assert_rejects_link(self.cls)
-
-    def test_accepts_inline_embargo_event(self) -> None:
-        _assert_accepts_inline(
-            self.cls,
-            make(
-                as_EmbargoEvent,
-                context="urn:uuid:case-123",
-                end_time=days_from_now(45),
-            ),
-        )
-
-
 class TestTerminateEmbargoActivity:
     from vultron.wire.as2.vocab.activities.embargo import (
         _TerminateEmbargoActivity,

@@ -372,7 +372,7 @@ groups:
       for redelivery. A replica's receipt of `Announce(VulnerabilityCase)` is not one,
       which CLP-10-034 leaves unledgered (ADR-0214). An activity only the CASE_MANAGER
       sends is not a case event where a participant receives it. Examples are the
-      bootstrap `Create(VulnerabilityCase)`, its `Announce(EmbargoEvent)` notice, and
+      bootstrap `Create(VulnerabilityCase)`, its `Announce` of an act it admitted, and
       its `Accept` or `Reject` of a recommender's `Offer(Actor)`. A participant never
       commits (CLP-01-003), so such an activity is ledgered, if it is a case event,
       where the CASE_MANAGER sends it. The bootstrap `Create(VulnerabilityCase)` is the

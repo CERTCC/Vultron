@@ -21,17 +21,20 @@ act concerns that the fan-out does not reach receives
 reinstated participant (CM-31-044).  :class:`EmitAnnounceAdmittedActNode` is
 the one emit every such notice uses; a use names its recipients by overriding
 :meth:`~EmitAnnounceAdmittedActNode._recipients`.  The ADR-0203 notice of an
-embargo's end to every signatory it may have bound is planned to reuse it
-(#6483).
+embargo's end to every signatory it may have bound reuses it
+(``AnnounceEmbargoChangeNode``).
 
 The ``Announce`` informs and asks nothing.  Its ``actor`` is the CASE_MANAGER,
 so the receiver's trust check reads the CASE_MANAGER, and the announced act
 travels inline as it was received, keeping its own author and id.  It names
 the act in ``inReplyTo`` too, because the act's commit caused it (ADR-0204).
-Its id is derived from the act, so a re-run of the act rebuilds the same
-``Announce`` and the outbox sends it once (ID-04-004, OX-06-002).  It is
-delivery, not a record: it is queued in the act's transaction and never
-committed to the ledger (CLP-07-015, CM-31-026).
+Every message is point to point, with the CASE_MANAGER as the hub: each
+recipient gets its own ``Announce``, addressed to it alone in ``to``, so no
+recipient learns who else was told.  Each id is derived from the act and its
+recipient, so a re-run of the act rebuilds the same ``Announce`` for each and
+the outbox sends each once (ID-04-004, OX-06-002, HP-01-014).  It is
+delivery, not a record: every ``Announce`` is queued in the act's
+transaction and never committed to the ledger (CLP-07-015, CM-31-026).
 """
 
 from py_trees.ports import PortInformation
@@ -83,13 +86,16 @@ class EmitAnnounceAdmittedActNode(
         }
 
     @staticmethod
-    def announce_id(act_id: str) -> str:
-        """The id of the CASE_MANAGER's ``Announce`` of the act *act_id*.
+    def announce_id(act_id: str, recipient: str) -> str:
+        """The id of the CASE_MANAGER's ``Announce`` of *act_id* to *recipient*.
 
-        One ``Announce`` per admitted act, to all its recipients, so the id
-        is derived from the act alone (ID-04-004).
+        One ``Announce`` per admitted act and recipient, so the id is derived
+        from both (ID-04-004): a redelivery of the act names the same
+        ``Announce`` for each recipient, and two recipients never share one.
         """
-        return derived_activity_id(ANNOUNCE_ADMITTED_ACT_KIND, act_id)
+        return derived_activity_id(
+            ANNOUNCE_ADMITTED_ACT_KIND, act_id, recipient
+        )
 
     def _recipients(self) -> list[str]:
         """The actors the announcement goes to; subclasses implement it."""
@@ -109,25 +115,33 @@ class EmitAnnounceAdmittedActNode(
             )
         return act_id
 
-    def _call_factory(self) -> tuple[str, str]:
+    def _announce_to(self, act_id: str, recipient: str) -> tuple[str, str]:
+        """Build and store the ``Announce`` of *act_id* to *recipient* alone."""
         assert self.actor_id is not None
         assert self.trigger_activity_factory is not None
-        case_id = act_value(self, CASE_ID, str)
+        return self.trigger_activity_factory.announce_admitted_act(
+            admitted_act_id=act_id,
+            case_id=act_value(self, CASE_ID, str),
+            actor=self.actor_id,
+            to=[recipient],
+            id_=self.announce_id(act_id, recipient),
+            at=self._require_act_instant(),
+        )
+
+    def _build_all(self) -> list[tuple[str, str]]:
+        """One ``Announce`` to each recipient, a recipient named twice once.
+
+        Raises:
+            VultronValidationError: No recipient is named.
+        """
         act_id = self._admitted_act_id()
-        to = self._recipients()
-        if not to:
+        recipients = list(dict.fromkeys(self._recipients()))
+        if not recipients:
             raise VultronValidationError(
                 f"{self.name}: the announcement of '{act_id}' names no"
                 " recipient"
             )
-        return self.trigger_activity_factory.announce_admitted_act(
-            admitted_act_id=act_id,
-            case_id=case_id,
-            actor=self.actor_id,
-            to=to,
-            id_=self.announce_id(act_id),
-            at=self._require_act_instant(),
-        )
+        return [self._announce_to(act_id, r) for r in recipients]
 
     def _on_success(self, activity_id: str, activity_blob: str) -> None:
         self.logger.info(

@@ -404,10 +404,9 @@ Embargo messages route through the CASE_MANAGER like every other case-scoped mes
 A Participant does not announce its Embargo Consent to the other Participants itself.
 
 Teardown is the exception worth naming, because its addressing is prescribed.
-The `Announce(EmbargoEvent)` that follows a teardown the Case Owner asked for must be authored by the actor holding `CVDRole.CASE_MANAGER`.
-It must be addressed to every active Participant *except* the announcing actor, and never to the CASE_MANAGER itself (EMB-19-001).
-A Closed Participant is left out, as it is from all case content (CM-23-004).
-A teardown the CASE_MANAGER starts itself, including one at the embargo's end time, sends no announcement.
+After every teardown, the actor holding `CVDRole.CASE_MANAGER` sends `Announce(<the termination Update>)`, with the ledgered `Update` inline (EMB-19-001, ADR-0203).
+It is addressed to every active Participant and to every signatory the ledger no longer reaches, such as a removed or a Closed Participant, and never to the CASE_MANAGER itself (EMB-19-003, EMB-19-004, CM-31-009).
+It is sent whether the Case Owner or the CASE_MANAGER ended the embargo, the end time included.
 When the CASE_MANAGER is the only Participant, the announcement is skipped rather than sent with an empty recipient list (EMB-19-002).
 
 On entering `EM.EXITED`, no Participant is bound by an embargo any more, and no later invitation can bind one (EMB-13-001, MSM-07-025).

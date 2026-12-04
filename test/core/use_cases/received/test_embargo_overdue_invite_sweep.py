@@ -746,7 +746,8 @@ def test_every_received_embargo_tree_with_a_case_takes_the_sweep() -> None:
         "EmbargoInviteFaultBT": "a malformed Invite has no case",
         # Only the CASE_MANAGER sends it, so the CASE_MANAGER, the only
         # store that sweeps, never receives it.
-        "AnnounceEmbargoEventToCaseReceivedBT": "sent by the CASE_MANAGER",
+        "AnnounceEmbargoActivationReceivedBT": "sent by the CASE_MANAGER",
+        "AnnounceEmbargoTerminationReceivedBT": "sent by the CASE_MANAGER",
     }
     unexpected = sorted(unstaged - no_stage_reasons.keys())
     assert unexpected == [], f"embargo trees with no sweep stage: {unexpected}"

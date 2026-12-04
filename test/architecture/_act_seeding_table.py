@@ -64,7 +64,8 @@ SEEDING_TABLE: dict[str, str] = {
     "AddReportToCaseTriggerRequest": "case_id report_id",
     "AddVulnerabilityItemToCaseReceivedEvent": "case_id object_id sender_id<-actor_id",
     "AnnounceAdmittedActReceivedEvent": "case_id object_id sender_id<-actor_id",
-    "AnnounceEmbargoEventToCaseReceivedEvent": "case_id embargo embargo_id object_id sender_id<-actor_id",
+    "AnnounceEmbargoActivationReceivedEvent": "case_id embargo embargo_id object_id sender_id<-actor_id",
+    "AnnounceEmbargoTerminationReceivedEvent": "case_id embargo embargo_id object_id sender_id<-actor_id terminated_at termination",
     "AnnounceVulnerabilityCaseReceivedEvent": "object_id sender_id<-actor_id",
     "CloseCaseReceivedEvent": "case_id object_id sender_id<-actor_id",
     "CloseReportReceivedEvent": "object_id offer_id report_id sender_id<-actor_id",
@@ -166,4 +167,5 @@ SEEDING_TABLE: dict[str, str] = {
     "_CaseContentOfferReceivedEvent": "case_id object_id sender_id<-actor_id",
     "_FullCaseInviteReplyEvent": "case_id invite_id invitee_id object_id sender_id<-actor_id",
     "_EmbargoStatusUpdateEvent": "case_id embargo embargo_id object_id sender_id<-actor_id",
+    "_AnnouncedEmbargoUpdateEvent": "case_id embargo embargo_id object_id sender_id<-actor_id",
 }

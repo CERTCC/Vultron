@@ -61,8 +61,8 @@ from vultron.core.behaviors.embargo.nodes.chosen_cause import (
 )
 from vultron.core.behaviors.embargo.nodes.emit import _SendEmbargoActivityBase
 from vultron.core.behaviors.embargo.nodes.ending_notice import (
+    AnnounceEmbargoChangeNode,
     CaptureActiveEmbargoNode,
-    SendEmbargoEndingNoticesNode,
 )
 from vultron.core.behaviors.embargo.nodes.ending_notice_replica import (
     AdoptEndedEmbargoRevisionNode,
@@ -80,7 +80,6 @@ from vultron.core.behaviors.embargo.nodes.invitation_expiry import (
 )
 from vultron.core.behaviors.embargo.nodes.teardown import (
     ClearActiveEmbargoNode,
-    SendAnnounceEmbargoEventNode,
 )
 from vultron.core.behaviors.embargo.nodes.teardown_guards import (
     HasEmbargoActiveNode,
@@ -116,9 +115,7 @@ _NODES: list[tuple[NodeBuild, tuple[ActKey, ...]]] = [
     ),
     (CaptureActiveEmbargoNode, (CASE_ID,)),
     (
-        lambda: SendEmbargoEndingNoticesNode(
-            capture=CaptureActiveEmbargoNode()
-        ),
+        lambda: AnnounceEmbargoChangeNode(capture=CaptureActiveEmbargoNode()),
         (CASE_ID,),
     ),
     (AwaitsEmbargoEndingNoticeNode, (CASE_ID,)),
@@ -139,7 +136,6 @@ _NODES: list[tuple[NodeBuild, tuple[ActKey, ...]]] = [
         (CASE_ID, EMBARGO_ID, TERMINATION),
     ),
     (HasEmbargoActiveNode, (CASE_ID,)),
-    (SendAnnounceEmbargoEventNode, (CASE_ID, EMBARGO_ID)),
     (
         TerminationIsTimelyNode,
         (CASE_ID, TERMINATION),

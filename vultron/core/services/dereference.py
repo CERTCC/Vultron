@@ -42,7 +42,7 @@ from vultron.core.models.events.case_proposal import (
     CreateCaseProposalReceivedEvent,
 )
 from vultron.core.models.events.embargo import (
-    AnnounceEmbargoEventToCaseReceivedEvent,
+    AnnounceEmbargoActivationReceivedEvent,
 )
 from vultron.core.models.events.unknown import UnresolvableObjectReceivedEvent
 from vultron.core.models.object_fetch import (
@@ -167,7 +167,7 @@ def _proposer_profile_references(
 
 
 def _replaced_embargo_references(
-    event: AnnounceEmbargoEventToCaseReceivedEvent,
+    event: AnnounceEmbargoActivationReceivedEvent,
     dl: CasePersistence,
     receiving_actor_id: str,
 ) -> list[ObjectReference]:
@@ -211,7 +211,7 @@ def references_to_fetch(
     """
     if isinstance(event, CreateCaseProposalReceivedEvent):
         return _proposer_profile_references(event)
-    if isinstance(event, AnnounceEmbargoEventToCaseReceivedEvent):
+    if isinstance(event, AnnounceEmbargoActivationReceivedEvent):
         return _replaced_embargo_references(event, dl, receiving_actor_id)
     if isinstance(event, UnresolvableObjectReceivedEvent):
         return _unresolvable_object_references(

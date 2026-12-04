@@ -470,10 +470,10 @@ inbound `end_time` to UTC before comparing (CM-28-006).
 
 ## Embargo Messages Reach Non-Signatories
 
-Embargo meta-protocol messages — proposals, Invites, `Announce(EmbargoEvent)`
-and the responses to them — MUST reach `DECLINED` and lapsed participants, or a
-non-signatory could never accept terms it never sees. Only case content is gated
-on being a signatory (CM-10-004).
+Embargo meta-protocol messages — proposals, Invites, the announcement of an
+embargo's end, and the responses to them — MUST reach `DECLINED` and lapsed
+participants, or a non-signatory could never accept terms it never sees. Only case
+content is gated on being a signatory (CM-10-004).
 
 **Ledger fan-out is case content** (CM-10-005, CM-10-006), gated per participant
 **stream**, not per entry: a payload is hashed into the chain, so it cannot be

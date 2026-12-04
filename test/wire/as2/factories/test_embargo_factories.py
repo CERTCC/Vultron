@@ -51,7 +51,6 @@ from vultron.core.states.embargo_register import EmbargoRegisterStatus
 from vultron.wire.as2.factories import (
     VultronActivityConstructionError,
     activate_embargo_activity,
-    announce_embargo_activity,
     em_accept_embargo_activity,
     em_propose_embargo_activity,
     em_reject_embargo_activity,
@@ -63,7 +62,6 @@ from vultron.wire.as2.factories import (
 from vultron.wire.as2.parser import parse_activity
 from vultron.wire.as2.vocab.base.objects.activities.transitive import (
     as_Accept,
-    as_Announce,
     as_Invite,
     as_Leave,
     as_Reject,
@@ -789,51 +787,6 @@ def test_withdraw_from_embargo_invalid_raises() -> None:
 
 
 # ---------------------------------------------------------------------------
-# announce_embargo_activity
-# ---------------------------------------------------------------------------
-
-
-@pytest.mark.spec("AF-01-002")
-@pytest.mark.spec("VAM-05-004")
-def test_announce_embargo_returns_announce(
-    sample_embargo: EmbargoEvent,
-) -> None:
-    result = announce_embargo_activity(
-        embargo=sample_embargo, actor=_ACTOR_URI, at=authored_at()
-    )
-    assert isinstance(result, as_Announce)
-
-
-def test_announce_embargo_object_is_embargo(
-    sample_embargo: EmbargoEvent,
-) -> None:
-    result = announce_embargo_activity(
-        embargo=sample_embargo, actor=_ACTOR_URI, at=authored_at()
-    )
-    assert result.object_ == sample_embargo
-
-
-def test_announce_embargo_context_is_set(sample_embargo: EmbargoEvent) -> None:
-    result = announce_embargo_activity(
-        embargo=sample_embargo,
-        context=_CASE_URI,
-        actor=_ACTOR_URI,
-        at=authored_at(),
-    )
-    assert result.context == _CASE_URI
-
-
-@pytest.mark.spec("AF-04-001")
-def test_announce_embargo_invalid_raises() -> None:
-    with pytest.raises(VultronActivityConstructionError) as exc_info:
-        announce_embargo_activity(
-            embargo="not-an-embargo",  # type: ignore[arg-type]
-            at=authored_at(),
-        )
-    assert exc_info.value.__cause__ is not None
-
-
-# ---------------------------------------------------------------------------
 # terminate_embargo_activity
 # ---------------------------------------------------------------------------
 
@@ -984,7 +937,6 @@ def test_terminate_embargo_invalid_raises() -> None:
 def test_all_embargo_factories_importable_from_package() -> None:
     from vultron.wire.as2.factories import (  # noqa: F401
         activate_embargo_activity,
-        announce_embargo_activity,
         em_accept_embargo_activity,
         em_propose_embargo_activity,
         em_reject_embargo_activity,

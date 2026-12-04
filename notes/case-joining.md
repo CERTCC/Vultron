@@ -216,7 +216,7 @@ Removal withdraws entitlement; it does not delete the record (ADR-0116, CM-31).
 | 1 | Case Owner sends its own `Remove(<Actor>, origin=<case>)` to the CASE_MANAGER (`remove-participant` trigger) | the received `Remove` is the one entry | removal fact set; participant leaves `activeParticipants` |
 | 2 | CASE_MANAGER sends the removed actor `Announce(<the Owner's Remove>)` | not ledgered | notice only; the replica records it and writes nothing |
 | 3 | Removal entry fans out, the removed party included | — | each replica applies the fact by replay; it is the removed party's last entry |
-| 4 | Embargo terminated or shortened while it is removed | not sent to it | direct termination `Update(EmbargoEvent)` or `Announce(EmbargoEvent)`; its paused replica applies it |
+| 4 | Embargo terminated or shortened while it is removed | not sent to it | `Announce(<the termination or activating Update>)`; its paused replica applies it (ADR-0203) |
 | 5 | Case Owner sends its own `Add(<Actor>, target=<case>)` (`reinstate-participant` trigger, CM-31-011) | the received `Add` is the one entry | fact cleared; backfill from the removal entry on (CM-10-006); `Announce(<the Owner's Add>)` to the actor |
 
 - **Only the Case Owner decides, and names the actor.** The act names the actor as a
@@ -259,13 +259,15 @@ Removal withdraws entitlement; it does not delete the record (ADR-0116, CM-31).
   re-invite and reinstatement Invites check their recipient; both suggest-actor trees
   refuse it before the commit; a replayed `Accept(Invite)` from it is a silent skip
   (CM-17-012).
-- **Embargo-ending notices.** Recipients are `embargo_ending_notice_recipients`; the
-  decision is `embargo_ending_notice` (termination before the agreed end owes ET; a
-  revision ending no later owes `Announce(EmbargoEvent)`; a longer revision or expiry
-  owes nothing). Every CASE_MANAGER path that ends or replaces the embargo brackets its
+- **Embargo-ending notices.** The decision is `embargo_ending_notice`: every
+  termination, the end time included, owes `Announce(<the Update>)` to
+  `embargo_end_recipients`; a revision ending no later owes `Announce(<the activating
+  Update>)` to `embargo_ending_notice_recipients`; a longer revision owes nothing
+  (ADR-0203). Every CASE_MANAGER path that ends or replaces the embargo brackets its
   EM write with the `embargo_ending_notice_nodes` pair, under the manager gate. One
-  activity per recipient, never ledgered. A withheld replica bound by no embargo
-  archives the teardown `Announce`, never applies it.
+  `Announce` per act and recipient, addressed to that recipient alone (every message
+  is point to point), its id derived from both, never ledgered. A withheld replica
+  bound by no embargo records the `Announce` and applies nothing.
 
 ### Entries on the stub Invite path
 

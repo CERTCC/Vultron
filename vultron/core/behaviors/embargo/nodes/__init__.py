@@ -61,8 +61,8 @@ from vultron.core.behaviors.embargo.nodes.em_state import (
     read_case_em_state,
 )
 from vultron.core.behaviors.embargo.nodes.ending_notice import (
+    AnnounceEmbargoChangeNode,
     CaptureActiveEmbargoNode,
-    SendEmbargoEndingNoticesNode,
     embargo_ending_notice_nodes,
 )
 from vultron.core.behaviors.embargo.nodes.ending_notice_replica import (
@@ -146,7 +146,6 @@ from vultron.core.behaviors.embargo.nodes.relay_guards import (
 from vultron.core.behaviors.embargo.nodes.teardown import (
     ApplyEmbargoTeardownNode,
     ClearActiveEmbargoNode,
-    SendAnnounceEmbargoEventNode,
 )
 from vultron.core.behaviors.embargo.nodes.teardown_guards import (
     HasEmbargoActiveNode,
@@ -171,6 +170,7 @@ from vultron.core.behaviors.embargo.nodes.withdrawal import (
 )
 
 __all__ = [
+    "AnnounceEmbargoChangeNode",
     # Invite answer (EP-09-003)
     "CanAnswerEmbargoInviteNode",
     "OwnerMayAutoAcceptEmbargoNode",
@@ -194,7 +194,6 @@ __all__ = [
     "TerminationIsTimelyNode",
     "TerminationCauseIsAdmissibleNode",
     "ApplyEmbargoTeardownNode",
-    "SendAnnounceEmbargoEventNode",
     # The case owner's decision on a proposal (ADR-0122) and its replay
     "ActivationAppliesNode",
     "CommitAndApplyEmbargoActivationNode",
@@ -208,7 +207,6 @@ __all__ = [
     "ApplyAnnouncedEmbargoRevisionNode",
     "CaptureActiveEmbargoNode",
     "AwaitsEmbargoEndingNoticeNode",
-    "SendEmbargoEndingNoticesNode",
     "embargo_ending_notice_nodes",
     # The case owner's decision replayed from the ledger (RSH-08-004)
     "EMBARGO_ACTIVATION_SEMANTIC_TYPE",

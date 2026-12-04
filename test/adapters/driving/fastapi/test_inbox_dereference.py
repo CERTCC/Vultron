@@ -129,14 +129,28 @@ def _embargo(case_id: str) -> EmbargoEvent:
 def _revision(
     case_id: str, revision: EmbargoEvent, n: int = 1
 ) -> dict[str, Any]:
-    """The CASE_MANAGER's ``Announce`` of a revision, carried inline."""
+    """The CASE_MANAGER's ``Announce`` of the ``Update`` activating a revision.
+
+    The ``Update`` is the CASE_MANAGER's own, so the ``Announce``'s proof
+    covers it (SIG-03-006); the revision is carried inline (ADR-0203).
+    """
+    activation_id = f"https://example.org/activities/activation-{n}"
     return signed_body(
         {
             "type": "Announce",
             "id": f"https://example.org/activities/announce-{n}",
             "published": _PUBLISHED,
             "actor": CASE_MANAGER_ID,
-            "object": _body(revision),
+            "object": {
+                "type": "Update",
+                "id": activation_id,
+                "published": _PUBLISHED,
+                "actor": CASE_MANAGER_ID,
+                "object": {**_body(revision), "status": "ACTIVE"},
+                "context": case_id,
+                "inReplyTo": f"{revision.id_}/proposal",
+            },
+            "inReplyTo": activation_id,
             "context": case_id,
             "to": [_REPLICA],
             "ledgerPosition": _POSITION,
@@ -261,9 +275,7 @@ def test_a_replaced_embargo_the_replica_lacks_is_fetched_kept_and_replayed() -> 
         )
     ]
     (event,) = seen
-    assert (
-        event.semantic_type is MessageSemantics.ANNOUNCE_EMBARGO_EVENT_TO_CASE
-    )
+    assert event.semantic_type is MessageSemantics.ANNOUNCE_EMBARGO_ACTIVATION
     assert _fetches(dl) == []
     assert not _held(dl, payload["id"])
     assert dl.inbox_list() == []

@@ -71,7 +71,8 @@ EXEMPT: dict[str, NotACaseEvent | str] = {
     "unknown_unresolvable_object": NotACaseEvent.UNMATCHED,
     # Received only by a participant, which never commits (CLP-09-001).
     "create_case": NotACaseEvent.SENT_BY_CASE_MANAGER,
-    "announce_embargo_event_to_case": NotACaseEvent.SENT_BY_CASE_MANAGER,
+    "announce_embargo_activation": NotACaseEvent.SENT_BY_CASE_MANAGER,
+    "announce_embargo_termination": NotACaseEvent.SENT_BY_CASE_MANAGER,
     # The CASE_MANAGER's Announce of an act it admitted and ledgered; the
     # receiver records it and takes the change from the entry (ADR-0199).
     "announce_admitted_act": NotACaseEvent.SENT_BY_CASE_MANAGER,

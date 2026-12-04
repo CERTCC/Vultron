@@ -40,7 +40,6 @@ from vultron.wire.as2.vocab.base.objects.activities.transitive import (
         examples.propose_embargo,
         examples.activate_embargo,
         examples.reject_embargo_proposal,
-        examples.announce_embargo,
     ],
     ids=lambda f: f.__name__,
 )

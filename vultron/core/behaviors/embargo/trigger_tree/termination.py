@@ -150,14 +150,12 @@ def terminate_embargo_bt(
     3. As the CASE_MANAGER: ``CommitAndApplyEmbargoTerminationNode`` decides
        the ``TERMINATE`` step, commits the termination ``Update(EmbargoEvent)`` that
        carries it as the canonical entry the ``EmbargoTeardown`` slot copies,
-       addressed to every other participant and never to the manager
-       (EMB-19-001, CLP-10-001, #4112), and only then applies the step
+       addressed to nobody (EP-09-007), and only then applies the step
        through the one apply function (ADR-0124), so a failed commit writes
-       nothing; then the ``Add(CaseStatus)`` declaration, then a direct
-       termination ``Update(EmbargoEvent)`` to each bound signatory the ledger no longer
-       reaches (CM-31-009), carrying the stored termination, which names
-       the act that ended the embargo; it credits no other actor
-       (EMB-13-010).
+       nothing; then the ``Add(CaseStatus)`` declaration, then
+       ``Announce(<the Update>)`` to every active participant and every
+       bound signatory the ledger no longer reaches, never the manager
+       (EMB-19-001, CM-31-009, ADR-0203).
     4. As any other participant: no EM write; the ``Update`` is queued to the
        CASE_MANAGER as a request (PCR-08-001) and recorded as a pending
        assertion keyed by the ended embargo (EP-09-008, SYNC-11-002) — by
@@ -190,7 +188,12 @@ def terminate_embargo_bt(
         # THREAT_SIGNAL cause from anyone but the CASE_MANAGER is refused
         # (EMB-13-005, EMB-13-014).
         ask = ask_case_manager_to_terminate_once(case_id, termination)
-    capture, notices = embargo_ending_notice_nodes(case_id)
+    commit = CommitAndApplyEmbargoTerminationNode(
+        result_out=result_out,
+        builder=activity_builder,
+    )
+    # The end's Announce carries the Update this commit ledgers (ADR-0203).
+    capture, notices = embargo_ending_notice_nodes(case_id, act_of=commit)
 
     return py_trees.composites.Sequence(
         name="TerminateEmbargoBT",
@@ -206,11 +209,7 @@ def terminate_embargo_bt(
                     capture,
                     # Decide, commit the termination Update, then apply it (ADR-0124).
                     with_act_keys(
-                        CommitAndApplyEmbargoTerminationNode(
-                            result_out=result_out,
-                            builder=activity_builder,
-                        ),
-                        {CASE_ID: case_id, TERMINATION: termination},
+                        commit, {CASE_ID: case_id, TERMINATION: termination}
                     ),
                     _make_emit_node(case_id),
                     notices,
@@ -258,9 +257,8 @@ def end_embargo_outliving_disclosure_bt(
     failed termination is never answered by *otherwise*: it fails this node,
     and the enclosing act keeps none of its writes (ADR-0146, ADR-0151).
     The tree runs behind the CASE_MANAGER gate, so the ask arm inside
-    ``terminate_embargo_bt`` never runs here.  Its ending notices credit no
-    other actor: each carries the termination, whose ``causedBy`` names the
-    CASE_MANAGER's own ``Update`` (CM-31-009, EMB-13-010).
+    ``terminate_embargo_bt`` never runs here.  Its ``Announce`` carries the
+    CASE_MANAGER's own ``Update`` (CM-31-009, ADR-0203).
     """
     return py_trees.composites.Selector(
         name="EndEmbargoOutlivingDisclosure",

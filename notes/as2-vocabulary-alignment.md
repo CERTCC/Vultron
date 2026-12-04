@@ -318,8 +318,9 @@ the manager path alone and read the actor from `/participant_actor_id`. The one
 `announce_admitted_act_activity` and the received `ANNOUNCE_ADMITTED_ACT`
 (VAM-06-008), which a replica records and applies nothing from; the ADR-0203 end of
 an embargo (#6483) reuses it by overriding its recipients and, for an act it did
-not receive, `_admitted_act_id`. `Add(CaseParticipant)` is the CASE_MANAGER's
-seating entry (§ "The CASE_MANAGER Adds a New Participant Record to the Case").
+not receive, `_admitted_act_id` (`AnnounceEmbargoChangeNode`).
+`Add(CaseParticipant)` is the CASE_MANAGER's seating entry (§ "The CASE_MANAGER Adds
+a New Participant Record to the Case").
 
 ---
 
@@ -335,8 +336,8 @@ embargo (#6480).
 terminated, `termination` (cause required, `causedBy`, `summary`); the case's
 `embargoRegister` is a list of whole embargoes, with no entry type (#6481). The
 Owner's decisions are `Update`s (#6625). The end's `Update` and the termination's
-`causedBy` and `summary` are built (#6482); the `Announce(<the Update>)` is still
-to build (#6483).
+`causedBy` and `summary` are built (#6482), and so is the `Announce(<the Update>)`
+(#6483).
 
 **Decision.**
 
@@ -388,13 +389,13 @@ end is admitted as the ledger entry, or refused for a `THREAT_SIGNAL` cause or a
 non-Owner sender (EMB-13-013, EMB-13-014). A replica stores the termination the
 ledgered `Update` carries (EMB-13-016).
 
-**Touches (#6483).** The CM-31-009 direct notice to an unreached signatory is
-still the CASE_MANAGER's own `Update(EmbargoEvent{status: TERMINATED})`, with
-`inReplyTo` naming the ledgered act
-(`vultron/core/behaviors/embargo/nodes/ending_notice.py`), and the teardown
-`Announce(EmbargoEvent)` to active participants (EMB-19) is unchanged; both
-become `Announce(<the Update>)`. Also CM-31-030, CM-31-031, CM-31-042, and the
-embargo-termination-notice fragments of `docs/reference/messages/em.md`.
+**Built (#6483).** After a termination commits, `AnnounceEmbargoChangeNode`
+(`vultron/core/behaviors/embargo/nodes/ending_notice.py`, a subclass of the shared
+`EmitAnnounceAdmittedActNode`) sends one `Announce(<the Update>)` to
+`embargo_end_recipients`; the CASE_MANAGER's own `Update` is addressed to nobody. A
+shorter revision is `Announce(<the activating Update>)` to the unreached signatories.
+The receivers are `ANNOUNCE_EMBARGO_TERMINATION` and `ANNOUNCE_EMBARGO_ACTIVATION`
+(replica path alone); `Announce(EmbargoEvent)` is retired.
 
 ---
 

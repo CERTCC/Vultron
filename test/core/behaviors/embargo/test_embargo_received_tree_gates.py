@@ -34,11 +34,11 @@ from vultron.core.behaviors.embargo.announce_teardown_tree import (
     invite_to_embargo_on_case_tree,
 )
 from vultron.core.behaviors.embargo.nodes import (
+    AnnounceEmbargoChangeNode,
     CaptureActiveEmbargoNode,
     CommitAndApplyEmbargoActivationNode,
     IndexReceivedEmbargoProposalNode,
     ProposedEmbargoIsTheCasesNode,
-    SendEmbargoEndingNoticesNode,
 )
 from vultron.core.behaviors.embargo.owner_decision_tree import (
     activate_embargo_on_case_tree,
@@ -121,13 +121,13 @@ def test_activate_embargo_backfill_is_the_factory_gate() -> None:
     assert gate.name == "ActivateEmbargoOnCaseBTIfCaseManager"
     # The owner's activation is gated to the CASE_MANAGER (RSH-08-003): capture
     # the signatories bound before the write, run the ACTIVATE through the
-    # lifecycle, send the CM-31-009 notices, backfill what the activation
+    # lifecycle, announce a shorter revision (CM-31-030), backfill what the activation
     # admitted, then re-issue stale stub Invites (CM-11-016).
     # A seeded node sits one level below its seeding scope.
     assert [type(unscoped(n)) for n in gate.gated_branch.children] == [
         CaptureActiveEmbargoNode,
         CommitAndApplyEmbargoActivationNode,
-        SendEmbargoEndingNoticesNode,
+        AnnounceEmbargoChangeNode,
         BackfillAdmittedParticipantsNode,
         ReissueStubInvitesNode,
     ]

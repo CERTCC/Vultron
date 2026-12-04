@@ -43,6 +43,8 @@ from vultron.core.models.events.base import VultronEvent
 from vultron.core.models.events.case import CreateCaseReceivedEvent
 from vultron.core.models.events.embargo import (
     ActivateEmbargoOnCaseReceivedEvent,
+    AnnounceEmbargoActivationReceivedEvent,
+    AnnounceEmbargoTerminationReceivedEvent,
     RejectEmbargoProposalOnCaseReceivedEvent,
     TerminateEmbargoOnCaseReceivedEvent,
 )
@@ -129,6 +131,20 @@ NO_ROW: dict[tuple[type[VultronEvent], str], str] = {
             RejectEmbargoProposalOnCaseReceivedEvent,
             TerminateEmbargoOnCaseReceivedEvent,
         )
+    },
+    **{
+        (event_class, slot): (
+            "a slot of the announced Update, which the pattern nests whole:"
+            " an Announce whose object is no inline Update of an embargo with"
+            " that status, or that names no case in context, matches no"
+            " embargo announcement pattern, so no message reaches the event"
+            " without it (ADR-0203)"
+        )
+        for event_class in (
+            AnnounceEmbargoActivationReceivedEvent,
+            AnnounceEmbargoTerminationReceivedEvent,
+        )
+        for slot in event_class.required_slots
     },
     (TerminateEmbargoOnCaseReceivedEvent, "stated_termination"): (
         "the termination the TERMINATED embargo carries: the embargo refuses"

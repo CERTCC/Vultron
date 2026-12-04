@@ -66,7 +66,8 @@ from vultron.wire.as2.vocab.activities.case_participant import (
 )
 from vultron.wire.as2.vocab.activities.embargo import (
     _ActivateEmbargoActivity,
-    _AnnounceEmbargoActivity,
+    _AnnounceEmbargoActivationActivity,
+    _AnnounceEmbargoTerminationActivity,
     _EmAcceptEmbargoActivity,
     _EmProposeEmbargoActivity,
     _EmRejectEmbargoActivity,
@@ -623,11 +624,19 @@ class TestNoneObjectRejected(unittest.TestCase):
             _RejectEmbargoProposalActivity, **_OWNER_DECISION_FIELDS
         )
 
-    def test_announce_embargo_rejects_none(self) -> None:
-        self._assert_none_rejected(_AnnounceEmbargoActivity)
+    def test_announce_embargo_termination_rejects_none(self) -> None:
+        self._assert_none_rejected(
+            _AnnounceEmbargoTerminationActivity,
+            context=_MOVE_CASE,
+            in_reply_to="https://example.org/activities/act",
+        )
 
-    def test_announce_embargo_rejects_missing(self) -> None:
-        self._assert_missing_rejected(_AnnounceEmbargoActivity)
+    def test_announce_embargo_activation_rejects_none(self) -> None:
+        self._assert_none_rejected(
+            _AnnounceEmbargoActivationActivity,
+            context=_MOVE_CASE,
+            in_reply_to="https://example.org/activities/act",
+        )
 
     def test_terminate_embargo_rejects_none(self) -> None:
         self._assert_none_rejected(_TerminateEmbargoActivity)

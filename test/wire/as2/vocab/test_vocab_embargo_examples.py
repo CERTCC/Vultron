@@ -131,34 +131,31 @@ class TestVocabEmbargoExamples(unittest.TestCase):
                 assert activity.in_reply_to == revision.id_
                 assert activity.in_reply_to != examples.propose_embargo().id_
 
-    def test_announce_embargo(self) -> None:
-        activity = examples.announce_embargo()
-        assert isinstance(activity, as_Activity)
-        vendor = examples.vendor()
-        case = examples.case()
-        embargo = examples.embargo_event(days=90)
-
-        assert isinstance(activity, as_Announce)
-        assert activity.type_ == "Announce"
-
-        assert activity.actor == vendor.id_
-        assert activity.context == case.id_
-        assert activity.object_ == embargo
-        assert activity.to is not None
-
     def test_announce_embargo_termination(self) -> None:
-        """The CASE_MANAGER's announcement after it applies a termination."""
+        """The CASE_MANAGER's Announce of the owner's ledgered termination."""
         activity = examples.announce_embargo_termination()
         assert isinstance(activity, as_Announce)
 
         assert activity.actor == examples.case_actor().id_
-        assert activity.to == [
-            examples.vendor().id_,
-            examples.coordinator().id_,
-            examples.finder().id_,
-        ]
+        # Point to point: one Announce to each recipient, this one the
+        # finder's (EMB-19-003).
+        assert activity.to == [examples.finder().id_]
         assert activity.context == examples.case().id_
-        assert activity.object_ == examples.embargo_event(90)
+        act = activity.object_
+        assert isinstance(act, as_Update)
+        assert act.actor == examples.vendor().id_
+        assert activity.in_reply_to == act.id_
+
+    def test_announce_embargo_revision(self) -> None:
+        """The CASE_MANAGER's Announce of the owner's activating Update."""
+        activity = examples.announce_embargo_revision()
+        assert isinstance(activity, as_Announce)
+        assert activity.actor == examples.case_actor().id_
+        assert activity.to == [examples.coordinator().id_]
+        act = activity.object_
+        assert isinstance(act, as_Update)
+        assert act.actor == examples.vendor().id_
+        assert activity.in_reply_to == act.id_
 
     def test_terminate_embargo(self) -> None:
         """The Case Owner's own Update ending the embargo (ADR-0203)."""
@@ -204,25 +201,6 @@ class TestVocabEmbargoExamples(unittest.TestCase):
         assert activity.published is not None
         assert activity.end_time > activity.published
         assert activity.end_time <= embargo.end_time
-
-    def test_notify_embargo_termination(self) -> None:
-        """The CASE_MANAGER's termination notice to one participant."""
-        activity = examples.notify_embargo_termination()
-        assert isinstance(activity, as_Update)
-        case = examples.case()
-
-        assert activity.actor == examples.case_actor().id_
-        # It credits no other actor, and follows the act that ended the
-        # embargo, which its termination names (EMB-13-010).
-        assert activity.attributed_to is None
-        assert activity.in_reply_to is not None
-        assert activity.in_reply_to != activity.id_
-        assert activity.to == [examples.coordinator().id_]
-        assert activity.context == case.id_
-        assert isinstance(activity.object_, EmbargoEvent)
-        termination = cast(EmbargoEvent, activity.object_).termination
-        assert termination is not None
-        assert termination.caused_by == activity.in_reply_to
 
 
 if __name__ == "__main__":

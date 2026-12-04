@@ -65,12 +65,15 @@ from vultron.core.behaviors.case.receive_activity_tree import (
     ReceivedActivityTree,
 )
 from vultron.core.behaviors.case_id_scope import seeded_case_id
-from vultron.core.behaviors.embargo.announce_received_tree import (
-    announce_embargo_received_tree,
+from vultron.core.behaviors.embargo.announce_activation_tree import (
+    announce_embargo_activation_received_tree,
 )
 from vultron.core.behaviors.embargo.announce_teardown_tree import (
     invite_to_embargo_on_case_tree,
     terminate_embargo_on_case_tree,
+)
+from vultron.core.behaviors.embargo.announce_termination_tree import (
+    announce_embargo_termination_received_tree,
 )
 from vultron.core.behaviors.embargo.answer_trees import (
     accept_invite_to_embargo_tree,
@@ -94,7 +97,8 @@ from vultron.core.use_cases.received.embargo.accept import (
     AcceptInviteToEmbargoOnCaseReceivedUseCase,
 )
 from vultron.core.use_cases.received.embargo.announce import (
-    AnnounceEmbargoEventToCaseReceivedUseCase,
+    AnnounceEmbargoActivationReceivedUseCase,
+    AnnounceEmbargoTerminationReceivedUseCase,
 )
 from vultron.core.use_cases.received.embargo.invite import (
     InviteToEmbargoOnCaseReceivedUseCase,
@@ -117,11 +121,11 @@ _STRANGER = "https://example.org/actors/stranger"
 _INVITE = "https://example.org/activities/invite1"
 _LEAVE = "https://example.org/activities/leave1"
 
-#: The two declarations the embargo trees make.  No embargo type declares the
-#: participant-replica path alone: an announcement reaches the manager too when
-#: the manager is a participant of its own case, which is what the exchange
-#: demos showed (HP-01-038).
+#: The three declarations the embargo trees make.  The CASE_MANAGER's two
+#: announcements declare the participant-replica path alone: the CASE_MANAGER
+#: never addresses its own announcement to itself (EMB-19-004, HP-01-038).
 _MANAGER_ONLY = frozenset({ReceivedPath.CASE_MANAGER})
+_REPLICA_ONLY = frozenset({ReceivedPath.PARTICIPANT_REPLICA})
 _BOTH = frozenset(
     {ReceivedPath.CASE_MANAGER, ReceivedPath.PARTICIPANT_REPLICA}
 )
@@ -182,12 +186,32 @@ def _withdraw(case_id: str, embargo_id: str) -> py_trees.behaviour.Behaviour:
     )
 
 
-def _announce(case_id: str, embargo_id: str) -> py_trees.behaviour.Behaviour:
-    return announce_embargo_received_tree(
+def _announce_activation(
+    case_id: str, embargo_id: str
+) -> py_trees.behaviour.Behaviour:
+    return announce_embargo_activation_received_tree(
         case_id=case_id,
         embargo_id=embargo_id,
+        embargo=make(
+            EmbargoEvent,
+            id_=embargo_id,
+            context=case_id,
+            end_time=days_from_now(30),
+        ),
         sender_id=CASE_MANAGER_ACTOR,
-        sender_rule=AnnounceEmbargoEventToCaseReceivedUseCase.sender_entitlement,
+        sender_rule=AnnounceEmbargoActivationReceivedUseCase.sender_entitlement,
+    )
+
+
+def _announce_termination(
+    case_id: str, embargo_id: str
+) -> py_trees.behaviour.Behaviour:
+    # The announced Update's values are seeded from the act (BT-25-007).
+    del embargo_id
+    return announce_embargo_termination_received_tree(
+        case_id=case_id,
+        sender_id=CASE_MANAGER_ACTOR,
+        sender_rule=AnnounceEmbargoTerminationReceivedUseCase.sender_entitlement,
     )
 
 
@@ -260,9 +284,14 @@ TREES: tuple[tuple[str, _Builder, frozenset[ReceivedPath]], ...] = (
         _MANAGER_ONLY,
     ),
     (
-        "announce-embargo",
-        _announce,
-        _BOTH,
+        "announce-embargo-activation",
+        _announce_activation,
+        _REPLICA_ONLY,
+    ),
+    (
+        "announce-embargo-termination",
+        _announce_termination,
+        _REPLICA_ONLY,
     ),
     (
         "invite",
@@ -272,16 +301,16 @@ TREES: tuple[tuple[str, _Builder, frozenset[ReceivedPath]], ...] = (
     (
         "terminate",
         _terminate,
-        _BOTH,
+        _MANAGER_ONLY,
     ),
 )
 
 #: Who each declaration turns away, and the path the stage resolves there.
-#: The manager-only trees refuse a replica, and the two-path trees refuse a
-#: store holding no replica.  No embargo type declares the participant-replica
-#: path alone, so no row turns away the case's own CASE_MANAGER.
+#: The manager-only trees refuse a replica, the replica-only announcements the
+#: case's own CASE_MANAGER, and the two-path trees a store holding no replica.
 _REFUSED: dict[frozenset[ReceivedPath], tuple[str, ReceivedPath]] = {
     _MANAGER_ONLY: ("replica", ReceivedPath.PARTICIPANT_REPLICA),
+    _REPLICA_ONLY: ("manager", ReceivedPath.CASE_MANAGER),
     _BOTH: ("stranger", ReceivedPath.NO_CASE),
 }
 

@@ -317,12 +317,12 @@ POST /api/v2/actors/{reporter_id}/demo/notify-published
 | Activity | Occasion | Direction |
 |:---------|:---------|:----------|
 | `Add(ParticipantStatus, target=<participant>/statuses)`, `caseStatus.pxaState` = `Pxa` | [Public awareness in a participant status](messages/cs.md#participant-public-awareness) | Vendor → Case Actor; Reporter → Case Actor |
-| `Update(EmbargoEvent{status: TERMINATED})` | [Tell a participant the embargo has ended](messages/em.md#embargo-termination-notice) | Case Actor → Vendor, Reporter |
+| `Announce(Update(EmbargoEvent{status: TERMINATED}))` | [Announce embargo termination](messages/em.md#announce-embargo-termination) | Case Actor → Vendor, Reporter |
 
 ### What happens
 
 1. The Vendor's trigger sends `Add(ParticipantStatus)` with the public-path state `Pxa`.
-2. The Case Actor records the status and, because the report of public awareness comes from the Case Owner, terminates the embargo: it sends its own `Update(EmbargoEvent{status: TERMINATED})`, carrying the termination, to every participant and commits an `add_case_status_to_case` entry carrying `EM.EXITED`.
+2. The Case Actor records the status and, because the report of public awareness comes from the Case Owner, terminates the embargo: it commits its own `Update(EmbargoEvent{status: TERMINATED})`, carrying the termination, announces that `Update` to every other participant, and commits an `add_case_status_to_case` entry carrying `EM.EXITED`.
 3. The Reporter's trigger sends its own `Add(ParticipantStatus)` with `Pxa`.
 
 ### Milestone M6

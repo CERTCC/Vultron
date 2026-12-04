@@ -155,8 +155,11 @@ IN_FORCE: frozenset[str] = frozenset(
 
 #: Embargo semantic types outside the revision relay, and who owns them.
 OUTSIDE_THE_RELAY: dict[str, str] = {
-    MessageSemantics.ANNOUNCE_EMBARGO_EVENT_TO_CASE.value: (
-        "no receiver-side state change; commits nothing"
+    MessageSemantics.ANNOUNCE_EMBARGO_TERMINATION.value: (
+        "the CASE_MANAGER's notice of a ledgered act; commits nothing"
+    ),
+    MessageSemantics.ANNOUNCE_EMBARGO_ACTIVATION.value: (
+        "the CASE_MANAGER's notice of a ledgered act; commits nothing"
     ),
     MessageSemantics.CREATE_EMBARGO_EVENT.value: (
         "an embargo the case's creation wrote, stored by the CreatedEmbargo"

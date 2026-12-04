@@ -134,7 +134,7 @@ def test_the_removed_actor_is_announced_the_owners_act(
     assert [_as_id(t) for t in announce.to] == [VENDOR]
     assert _as_id(announce.context) == CASE_ID
     assert announce.id_ == EmitAnnounceAdmittedActNode.announce_id(
-        _REMOVE_ACTIVITY_ID
+        _REMOVE_ACTIVITY_ID, VENDOR
     )
     ledgered = {entry.log_object_id for entry in removal.ledger()}
     assert ledgered == {_REMOVE_ACTIVITY_ID}

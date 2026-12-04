@@ -61,6 +61,7 @@ from test.core.use_cases.received.test_reject_sync import (
 from test.support.act_clock import ACT_AT
 from test.support.act_runner import run_in_act
 from test.support.case_owner import CASE_OWNER_ID
+from test.support.embargo_announce import announced_activation
 from test.support.embargo_register import (
     activate,
     propose,
@@ -124,7 +125,7 @@ from vultron.core.use_cases.received.case_proposal import (
 from vultron.core.use_cases.received.embargo import (
     AcceptInviteToEmbargoOnCaseReceivedUseCase,
     ActivateEmbargoOnCaseReceivedUseCase,
-    AnnounceEmbargoEventToCaseReceivedUseCase,
+    AnnounceEmbargoActivationReceivedUseCase,
     InviteToEmbargoOnCaseReceivedUseCase,
     RejectEmbargoProposalOnCaseReceivedUseCase,
     RejectInviteToEmbargoOnCaseReceivedUseCase,
@@ -141,7 +142,6 @@ from vultron.wire.as2.factories import (
     accept_case_ownership_transfer_activity,
     accept_case_participant_offer_activity,
     add_report_to_case_activity,
-    announce_embargo_activity,
     em_accept_embargo_activity,
     em_propose_embargo_activity,
     em_reject_embargo_activity,
@@ -1609,7 +1609,9 @@ def test_embargo_termination_from_a_non_owner_is_refused(
 
     result = run_in_act(
         TerminateEmbargoOnCaseReceivedUseCase(
-            cm_store, event, **_embargo_ports(cm_store)
+            cm_store,
+            event,
+            **_embargo_ports(cm_store),
         )
     )
 
@@ -1655,7 +1657,11 @@ def test_embargo_termination_from_the_owner_is_applied(
 
     result = run_in_act(
         TerminateEmbargoOnCaseReceivedUseCase(
-            cm_store, event, **_embargo_ports(cm_store)
+            cm_store,
+            event,
+            # The CASE_MANAGER announces the end (ADR-0203), so it can emit.
+            trigger_activity=TriggerActivityAdapter(cm_store),
+            **_embargo_ports(cm_store),
         )
     )
 
@@ -1678,7 +1684,7 @@ def test_embargo_announce_from_a_non_manager_is_refused(
         cm_store, owned_case, em_state=EM.ACTIVE, active=True
     )
     event = make_payload(
-        announce_embargo_activity(
+        announced_activation(
             embargo=embargo,
             context=owned_case.id_,
             actor=_OWNER_ID,
@@ -1690,7 +1696,7 @@ def test_embargo_announce_from_a_non_manager_is_refused(
     )
 
     result = run_in_act(
-        AnnounceEmbargoEventToCaseReceivedUseCase(
+        AnnounceEmbargoActivationReceivedUseCase(
             cm_store, event, sync_port=SyncActivityAdapter(cm_store)
         )
     )
@@ -1724,7 +1730,11 @@ def test_embargo_termination_from_the_owner_with_trailing_slash_is_applied(
 
     result = run_in_act(
         TerminateEmbargoOnCaseReceivedUseCase(
-            cm_store, event, **_embargo_ports(cm_store)
+            cm_store,
+            event,
+            # The CASE_MANAGER announces the end (ADR-0203), so it can emit.
+            trigger_activity=TriggerActivityAdapter(cm_store),
+            **_embargo_ports(cm_store),
         )
     )
 
@@ -1757,7 +1767,7 @@ def test_embargo_announce_at_a_participant_from_a_peer_is_refused(
     )
     replica.create(embargo)
     event = make_payload(
-        announce_embargo_activity(
+        announced_activation(
             embargo=embargo,
             context=case.id_,
             actor=_BYSTANDER_ID,
@@ -1768,7 +1778,7 @@ def test_embargo_announce_at_a_participant_from_a_peer_is_refused(
     )
 
     result = run_in_act(
-        AnnounceEmbargoEventToCaseReceivedUseCase(
+        AnnounceEmbargoActivationReceivedUseCase(
             replica, event, sync_port=SyncActivityAdapter(replica)
         )
     )
@@ -1918,7 +1928,11 @@ def test_embargo_termination_from_a_closed_owner_is_refused(
 
     result = run_in_act(
         TerminateEmbargoOnCaseReceivedUseCase(
-            cm_store, event, **_embargo_ports(cm_store)
+            cm_store,
+            event,
+            # The CASE_MANAGER announces the end (ADR-0203), so it can emit.
+            trigger_activity=TriggerActivityAdapter(cm_store),
+            **_embargo_ports(cm_store),
         )
     )
 
