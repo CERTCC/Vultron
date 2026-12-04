@@ -39,7 +39,7 @@ def _stochastic_create_fix(name: str) -> py_trees.behaviour.Behaviour:
 
 
 DEVELOP_FIX_STOCHASTIC = DevelopFixCallOutBundle(
-    create_fix_factory=_stochastic_create_fix,  # type: ignore[arg-type]
+    create_fix_factory=_stochastic_create_fix,
 )
 """Stochastic bundle: CreateFix uses the probabilistic fuzzer class (p=0.90)."""
 

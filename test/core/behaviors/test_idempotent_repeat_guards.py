@@ -97,7 +97,7 @@ def _bare(cls: type, **attrs: object) -> object:
 )
 def test_a_flagged_guard_reports_a_repeat_only_when_it_failed_as_one(
     cls: type, flag: str, flagged: bool, status: Status, expected: bool
-):
+) -> None:
     node = _bare(cls, **{flag: flagged, "status": status})
 
     assert isinstance(node, ReportsIdempotentRepeat)
@@ -105,7 +105,7 @@ def test_a_flagged_guard_reports_a_repeat_only_when_it_failed_as_one(
 
 
 @pytest.mark.spec("CLP-10-022")
-def test_a_silent_idempotency_guard_reports_its_repeat():
+def test_a_silent_idempotency_guard_reports_its_repeat() -> None:
     assert issubclass(
         CheckInviteeNotAlreadyParticipantNode, SilentIdempotencyGuardMixin
     )
@@ -139,7 +139,7 @@ def _behavior_classes() -> list[type]:
 
 
 @pytest.mark.spec("CLP-10-022")
-def test_every_guard_that_flags_a_repeat_reports_it():
+def test_every_guard_that_flags_a_repeat_reports_it() -> None:
     """Ratchet: a guard a handler reads as ``SKIPPED`` tells the refusal stage.
 
     A guard that sets a repeat flag but does not implement
@@ -168,7 +168,7 @@ def test_every_guard_that_flags_a_repeat_reports_it():
 
 
 @pytest.mark.spec("CLP-10-022")
-def test_every_flagged_repeat_guard_names_the_flag_it_sets():
+def test_every_flagged_repeat_guard_names_the_flag_it_sets() -> None:
     """Ratchet: ``FlaggedRepeatGuardMixin`` reads the flag ``_REPEAT_FLAG`` names.
 
     A subclass that omits it inherits ``failed_as_repeat`` and so passes the

@@ -5,6 +5,7 @@ SpecFile, SpecRegistry round-trip, and load_registry helpers.
 """
 
 import uuid
+from pathlib import Path
 
 import pytest
 import yaml
@@ -14,7 +15,8 @@ from test.support.objects import with_times
 from vultron.core.states.em import EM
 from vultron.core.states.rm import RM
 from vultron.enums.roles import CVDRole
-from vultron.metadata.specs.registry import load_registry
+from vultron.metadata.file_loading import YamlLoader
+from vultron.metadata.specs.registry import SpecRegistry, load_registry
 from vultron.metadata.specs.schema import (
     FOUNDATION_STANDARD_TAGS,
     RELATION_DEFINITIONS,
@@ -57,7 +59,7 @@ from vultron.metadata.specs.schema import (
         "AB-01-001b",  # lowercase suffix introduced in SpecIdStr regex update
     ],
 )
-def test_spec_id_str_valid(spec_id):
+def test_spec_id_str_valid(spec_id: str) -> None:
     spec = StatementSpec(
         id=spec_id,
         priority=RFC2119Priority.MUST,
@@ -81,7 +83,7 @@ def test_spec_id_str_valid(spec_id):
         "AB-01-001B",  # uppercase suffix — only lowercase [a-z] is permitted
     ],
 )
-def test_spec_id_str_invalid(spec_id):
+def test_spec_id_str_invalid(spec_id: str) -> None:
     with pytest.raises(ValidationError):
         StatementSpec(
             id=spec_id,
@@ -97,7 +99,7 @@ def test_spec_id_str_invalid(spec_id):
 # ---------------------------------------------------------------------------
 
 
-def test_statement_spec_absent_fields():
+def test_statement_spec_absent_fields() -> None:
     """Optional fields default to None when not provided."""
     spec = StatementSpec(
         id="AB-01-001",
@@ -113,7 +115,7 @@ def test_statement_spec_absent_fields():
     assert spec.lint_suppress is None
 
 
-def test_statement_spec_full():
+def test_statement_spec_full() -> None:
     spec = StatementSpec(
         id="AB-01-001",
         priority=RFC2119Priority.SHOULD,
@@ -135,12 +137,15 @@ def test_statement_spec_full():
     assert spec.testable is False
     assert spec.kind == SpecKind.PROJECT
     assert spec.scope == [Scope.PROTOTYPE]
-    assert spec.tags is not None and len(spec.tags) == 1
-    assert spec.relationships is not None and len(spec.relationships) == 1
-    assert spec.lint_suppress is not None and len(spec.lint_suppress) == 1
+    assert spec.tags is not None
+    assert len(spec.tags) == 1
+    assert spec.relationships is not None
+    assert len(spec.relationships) == 1
+    assert spec.lint_suppress is not None
+    assert len(spec.lint_suppress) == 1
 
 
-def test_statement_spec_extra_field_rejected():
+def test_statement_spec_extra_field_rejected() -> None:
     """ConfigDict(extra='forbid') rejects unknown fields (SR-02-022)."""
     with pytest.raises(ValidationError):
         StatementSpec(
@@ -155,7 +160,9 @@ def test_statement_spec_extra_field_rejected():
 
 @pytest.mark.spec("SR-02-021")
 @pytest.mark.parametrize("model", [StatementSpec, BehavioralSpec])
-def test_statement_spec_optional_field_set(model):
+def test_statement_spec_optional_field_set(
+    model: type[BehavioralSpec | StatementSpec],
+) -> None:
     """The SR-02-021 annotations are optional fields; no lifecycle field exists.
 
     A superseded requirement is removed and archived, so no field marks one
@@ -187,7 +194,7 @@ _SPEC_ITEM = {
 
 
 @pytest.mark.spec("SR-02-021")
-def test_see_also_defaults_to_empty_and_loads_entries():
+def test_see_also_defaults_to_empty_and_loads_entries() -> None:
     bare = StatementSpec.model_validate(_SPEC_ITEM)
     listed = StatementSpec.model_validate(
         {
@@ -213,7 +220,9 @@ def test_see_also_defaults_to_empty_and_loads_entries():
     ],
     ids=["no-reason", "empty-reason", "bad-id", "extra-key"],
 )
-def test_see_also_entry_refuses_a_malformed_entry(entry):
+def test_see_also_entry_refuses_a_malformed_entry(
+    entry: dict[str, str],
+) -> None:
     with pytest.raises(ValidationError):
         SeeAlso.model_validate(entry)
 
@@ -230,7 +239,9 @@ def test_see_also_entry_refuses_a_malformed_entry(entry):
         },
     ],
 )
-def test_lifecycle_key_refused_once_with_retirement_pointer(extra):
+def test_lifecycle_key_refused_once_with_retirement_pointer(
+    extra: dict[str, bool | list[dict]] | dict[str, bool] | dict[str, str],
+) -> None:
     """The refusal names the rule and the archive command, exactly once.
 
     Statement and behavioral items alike; the check runs before the ``Spec``
@@ -248,7 +259,9 @@ def test_lifecycle_key_refused_once_with_retirement_pointer(extra):
 
 
 @pytest.mark.parametrize("model", [StatementSpec, BehavioralSpec])
-def test_lifecycle_key_rejected_on_direct_model_construction(model):
+def test_lifecycle_key_rejected_on_direct_model_construction(
+    model: type[BehavioralSpec | StatementSpec],
+) -> None:
     """Outside a group, ``extra="forbid"`` still refuses the key (SR-02-022)."""
     with pytest.raises(ValidationError):
         model.model_validate(
@@ -257,14 +270,16 @@ def test_lifecycle_key_rejected_on_direct_model_construction(model):
 
 
 @pytest.mark.parametrize("specs", [["AB-01-001"], "AB-01-001"])
-def test_non_mapping_spec_input_gets_the_model_type_error(specs):
+def test_non_mapping_spec_input_gets_the_model_type_error(
+    specs: list[str] | str,
+) -> None:
     """A bare-string item or list fails as a type error, not as a refusal."""
     with pytest.raises(ValidationError) as exc_info:
         SpecGroup.model_validate({"id": "AB-01", "title": "T", "specs": specs})
     assert "spec-retire" not in str(exc_info.value)
 
 
-def test_statement_spec_empty_statement_rejected():
+def test_statement_spec_empty_statement_rejected() -> None:
     with pytest.raises(ValidationError):
         StatementSpec(
             id="AB-01-001",
@@ -275,7 +290,7 @@ def test_statement_spec_empty_statement_rejected():
         )
 
 
-def test_statement_spec_empty_rationale_rejected():
+def test_statement_spec_empty_rationale_rejected() -> None:
     with pytest.raises(ValidationError):
         StatementSpec(
             id="AB-01-001",
@@ -286,7 +301,7 @@ def test_statement_spec_empty_rationale_rejected():
         )
 
 
-def test_statement_spec_kind_omitted_rejected():
+def test_statement_spec_kind_omitted_rejected() -> None:
     """``kind`` is required on every requirement (SR-02-009)."""
     with pytest.raises(ValidationError, match="kind"):
         StatementSpec(  # type: ignore[call-arg]
@@ -298,7 +313,7 @@ def test_statement_spec_kind_omitted_rejected():
 
 
 @pytest.mark.spec("MS-10-012")
-def test_statement_spec_rationale_omitted_rejected():
+def test_statement_spec_rationale_omitted_rejected() -> None:
     """A requirement with no rationale fails validation (SR-02-009)."""
     with pytest.raises(ValidationError, match="rationale"):
         StatementSpec(  # type: ignore[call-arg]
@@ -310,7 +325,7 @@ def test_statement_spec_rationale_omitted_rejected():
 
 
 @pytest.mark.spec("MS-10-012")
-def test_statement_spec_rationale_none_rejected():
+def test_statement_spec_rationale_none_rejected() -> None:
     with pytest.raises(ValidationError, match="rationale"):
         StatementSpec(
             id="AB-01-001",
@@ -349,7 +364,7 @@ def test_empty_list_rejected(field: str) -> None:
         field: [],
     }
     with pytest.raises(ValidationError, match="non-empty"):
-        StatementSpec(**kwargs)  # type: ignore[arg-type]
+        StatementSpec(**kwargs)
 
 
 # ---------------------------------------------------------------------------
@@ -357,7 +372,7 @@ def test_empty_list_rejected(field: str) -> None:
 # ---------------------------------------------------------------------------
 
 
-def test_behavioral_spec_with_steps():
+def test_behavioral_spec_with_steps() -> None:
     spec = BehavioralSpec(
         id="AB-01-001",
         priority=RFC2119Priority.MUST,
@@ -375,13 +390,16 @@ def test_behavioral_spec_with_steps():
         ],
         postconditions=[Postcondition(description="State updated")],
     )
-    assert spec.steps is not None and len(spec.steps) == 1
+    assert spec.steps is not None
+    assert len(spec.steps) == 1
     assert spec.steps[0].order == 1
-    assert spec.preconditions is not None and len(spec.preconditions) == 1
-    assert spec.postconditions is not None and len(spec.postconditions) == 1
+    assert spec.preconditions is not None
+    assert len(spec.preconditions) == 1
+    assert spec.postconditions is not None
+    assert len(spec.postconditions) == 1
 
 
-def test_behavioral_spec_absent_steps_valid():
+def test_behavioral_spec_absent_steps_valid() -> None:
     spec = BehavioralSpec(
         id="AB-01-001",
         priority=RFC2119Priority.MUST,
@@ -403,7 +421,7 @@ def test_behavioral_spec_empty_list_rejected(field: str) -> None:
         field: [],
     }
     with pytest.raises(ValidationError, match="non-empty"):
-        BehavioralSpec(**kwargs)  # type: ignore[arg-type]
+        BehavioralSpec(**kwargs)
 
 
 # ---------------------------------------------------------------------------
@@ -411,7 +429,7 @@ def test_behavioral_spec_empty_list_rejected(field: str) -> None:
 # ---------------------------------------------------------------------------
 
 
-def test_spec_group_valid():
+def test_spec_group_valid() -> None:
     group = SpecGroup(
         id="AB-01",
         title="Test Group",
@@ -429,7 +447,7 @@ def test_spec_group_valid():
     assert len(group.specs) == 1
 
 
-def test_spec_group_empty_title_rejected():
+def test_spec_group_empty_title_rejected() -> None:
     with pytest.raises(ValidationError):
         SpecGroup(
             id="AB-01",
@@ -446,12 +464,12 @@ def test_spec_group_empty_title_rejected():
         )
 
 
-def test_spec_group_empty_specs_rejected():
+def test_spec_group_empty_specs_rejected() -> None:
     with pytest.raises(ValidationError, match="must not be empty"):
         SpecGroup(id="AB-01", title="Empty Group", specs=[])
 
 
-def test_spec_group_description_nonempty_if_present():
+def test_spec_group_description_nonempty_if_present() -> None:
     with pytest.raises(ValidationError):
         SpecGroup(
             id="AB-01",
@@ -469,7 +487,7 @@ def test_spec_group_description_nonempty_if_present():
         )
 
 
-def test_spec_group_description_none_allowed():
+def test_spec_group_description_none_allowed() -> None:
     group = SpecGroup(
         id="AB-01",
         title="Group",
@@ -486,7 +504,7 @@ def test_spec_group_description_none_allowed():
     assert group.description is None
 
 
-def test_spec_group_empty_scope_rejected():
+def test_spec_group_empty_scope_rejected() -> None:
     with pytest.raises(ValidationError, match="non-empty"):
         SpecGroup(
             id="AB-01",
@@ -509,7 +527,7 @@ def test_spec_group_empty_scope_rejected():
 # ---------------------------------------------------------------------------
 
 
-def test_spec_file_valid():
+def test_spec_file_valid() -> None:
     sf = SpecFile(
         id="AB",
         title="Test File",
@@ -535,7 +553,7 @@ def test_spec_file_valid():
     assert len(sf.groups) == 1
 
 
-def test_spec_file_no_file_level_kind():
+def test_spec_file_no_file_level_kind() -> None:
     """SpecFile no longer has a kind field; file-level kind is removed."""
     # SpecFile without kind= at file level is valid (kind lives on spec items)
     sf = SpecFile(
@@ -564,7 +582,7 @@ def test_spec_file_no_file_level_kind():
 
 
 @pytest.mark.spec("SR-02-025")
-def test_spec_file_rejects_version_field():
+def test_spec_file_rejects_version_field() -> None:
     with pytest.raises(ValidationError, match="version"):
         SpecFile.model_validate(
             {
@@ -592,7 +610,7 @@ def test_spec_file_rejects_version_field():
         )
 
 
-def test_spec_file_requires_scope():
+def test_spec_file_requires_scope() -> None:
     with pytest.raises(ValidationError):
         SpecFile(  # type: ignore[call-arg]
             id="AB",
@@ -645,12 +663,12 @@ def _spec_file_kwargs() -> dict[str, object]:
     }
 
 
-def test_spec_file_empty_scope_rejected():
+def test_spec_file_empty_scope_rejected() -> None:
     with pytest.raises(ValidationError, match="must not be empty"):
         SpecFile.model_validate({**_spec_file_kwargs(), "scope": []})
 
 
-def test_spec_file_empty_groups_rejected():
+def test_spec_file_empty_groups_rejected() -> None:
     with pytest.raises(ValidationError, match="must not be empty"):
         SpecFile.model_validate({**_spec_file_kwargs(), "groups": []})
 
@@ -692,7 +710,7 @@ def test_an_empty_list_rejection_names_the_field(
 # ---------------------------------------------------------------------------
 
 
-def test_registry_duplicate_spec_id_raises(tmp_path):
+def test_registry_duplicate_spec_id_raises(tmp_path: Path) -> None:
     dup_data = {
         "id": "DUP",
         "title": "Dup File",
@@ -726,49 +744,51 @@ def test_registry_duplicate_spec_id_raises(tmp_path):
         load_registry(tmp_path)
 
 
-def test_load_registry_round_trip(spec_dir):
+def test_load_registry_round_trip(spec_dir: Path) -> None:
     registry = load_registry(spec_dir)
     assert len(registry.files) == 1
     spec = registry.get("TST-01-001")
     assert spec.priority == RFC2119Priority.MUST
 
 
-def test_load_registry_empty_dir(tmp_path):
+def test_load_registry_empty_dir(tmp_path: Path) -> None:
     registry = load_registry(tmp_path)
     assert registry.files == []
 
 
-def test_registry_get_unknown_raises(spec_dir):
+def test_registry_get_unknown_raises(spec_dir: Path) -> None:
     registry = load_registry(spec_dir)
     with pytest.raises(KeyError):
         registry.get("XX-99-999")
 
 
-def test_registry_all_specs(spec_dir):
+def test_registry_all_specs(spec_dir: Path) -> None:
     registry = load_registry(spec_dir)
     assert "TST-01-001" in registry.all_specs
 
 
-def test_registry_get_file_id_names_the_holding_file(multi_spec_dir):
+def test_registry_get_file_id_names_the_holding_file(
+    multi_spec_dir: Path,
+) -> None:
     registry = load_registry(multi_spec_dir)
     assert registry.get_file_id("TST-01-001") == "TST"
     assert registry.get_file_id("MOR-01-001") == "MOR"
 
 
-def test_registry_get_file_id_raises_for_unknown_id(spec_dir):
+def test_registry_get_file_id_raises_for_unknown_id(spec_dir: Path) -> None:
     with pytest.raises(KeyError):
         load_registry(spec_dir).get_file_id("XX-99-999")
 
 
 def test_reloading_an_unchanged_spec_dir_parses_each_file_once(
-    multi_spec_dir, monkeypatch
-):
+    multi_spec_dir: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """A growth guard loads the tree twice; the second load re-parses
     nothing, yet the registries share no model (#5880)."""
     parsed: list[str] = []
     real_load = yaml.load
 
-    def counting_load(stream, Loader):
+    def counting_load(stream: str, Loader: YamlLoader) -> object:
         parsed.append(stream)
         return real_load(stream, Loader=Loader)
 
@@ -786,7 +806,7 @@ def test_reloading_an_unchanged_spec_dir_parses_each_file_once(
     assert load_registry(multi_spec_dir).get("TST-01-001").tags
 
 
-def test_reloading_an_edited_spec_file_sees_the_edit(spec_dir):
+def test_reloading_an_edited_spec_file_sees_the_edit(spec_dir: Path) -> None:
     """The cache is keyed by text, so a drift check sees an edit."""
     load_registry(spec_dir)
     path = next(spec_dir.glob("*.yaml"))
@@ -796,7 +816,7 @@ def test_reloading_an_edited_spec_file_sees_the_edit(spec_dir):
     )
 
 
-def test_registry_validate_cross_references_clean(spec_dir):
+def test_registry_validate_cross_references_clean(spec_dir: Path) -> None:
     registry = load_registry(spec_dir)
     assert registry.validate_cross_references() == []
 
@@ -806,17 +826,17 @@ def test_registry_validate_cross_references_clean(spec_dir):
 # ---------------------------------------------------------------------------
 
 
-def test_effective_kind_inherits_from_file(spec_dir):
+def test_effective_kind_inherits_from_file(spec_dir: Path) -> None:
     registry = load_registry(spec_dir)
     assert registry.get_effective_kind("TST-01-001") == SpecKind.PROTOCOL
 
 
-def test_effective_scope_inherits_from_file(spec_dir):
+def test_effective_scope_inherits_from_file(spec_dir: Path) -> None:
     registry = load_registry(spec_dir)
     assert registry.get_effective_scope("TST-01-001") == [Scope.PRODUCTION]
 
 
-def test_effective_tags_file_level_inherited(tmp_path):
+def test_effective_tags_file_level_inherited(tmp_path: Path) -> None:
     data = {
         "id": "TST",
         "title": "Test",
@@ -844,7 +864,7 @@ def test_effective_tags_file_level_inherited(tmp_path):
     assert registry.get_effective_tags("TST-01-001") == [SpecTag.PROTOCOL]
 
 
-def test_effective_tags_spec_overrides_file(tmp_path):
+def test_effective_tags_spec_overrides_file(tmp_path: Path) -> None:
     data = {
         "id": "TST",
         "title": "Test",
@@ -873,7 +893,9 @@ def test_effective_tags_spec_overrides_file(tmp_path):
     assert registry.get_effective_tags("TST-01-001") == [SpecTag.TESTING]
 
 
-def test_effective_tags_empty_when_neither_spec_nor_file(tmp_path):
+def test_effective_tags_empty_when_neither_spec_nor_file(
+    tmp_path: Path,
+) -> None:
     data = {
         "id": "TST",
         "title": "Test",
@@ -900,7 +922,7 @@ def test_effective_tags_empty_when_neither_spec_nor_file(tmp_path):
     assert registry.get_effective_tags("TST-01-001") == []
 
 
-def test_effective_tags_graph_node_populated(tmp_path):
+def test_effective_tags_graph_node_populated(tmp_path: Path) -> None:
     data = {
         "id": "TST",
         "title": "Test",
@@ -929,7 +951,7 @@ def test_effective_tags_graph_node_populated(tmp_path):
     assert node_tags == ["protocol"]
 
 
-def test_effective_kind_spec_override(tmp_path):
+def test_effective_kind_spec_override(tmp_path: Path) -> None:
     data = {
         "id": "TST",
         "title": "Test",
@@ -961,11 +983,11 @@ def test_effective_kind_spec_override(tmp_path):
 # ---------------------------------------------------------------------------
 
 
-def test_relation_type_satisfies_exists():
+def test_relation_type_satisfies_exists() -> None:
     assert RelationType.SATISFIES == "satisfies"
 
 
-def test_relationship_with_satisfies():
+def test_relationship_with_satisfies() -> None:
     rel = Relationship(rel_type=RelationType.SATISFIES, spec_id="VP-02-001")
     assert rel.rel_type == RelationType.SATISFIES
     assert rel.spec_id == "VP-02-001"
@@ -976,7 +998,7 @@ def test_relationship_with_satisfies():
 # ---------------------------------------------------------------------------
 
 
-def _sr_13_definitions(registry) -> dict[str, str]:
+def _sr_13_definitions(registry: SpecRegistry) -> dict[str, str]:
     """SR-13 definition statements keyed by the type each one defines.
 
     A definition is the SR-13 statement that opens by naming one type in
@@ -992,7 +1014,7 @@ def _sr_13_definitions(registry) -> dict[str, str]:
     }
 
 
-def test_every_relation_type_has_a_definition():
+def test_every_relation_type_has_a_definition() -> None:
     assert set(RELATION_DEFINITIONS) == set(RelationType)
     for member in RelationType:
         assert member.definition.startswith(
@@ -1013,27 +1035,29 @@ def _end_named_by(statement: str) -> RelationEnd:
 
 @pytest.mark.spec("SR-13-021")
 @pytest.mark.spec_corpus
-def test_upstream_end_matches_the_end_sr_13_names(real_registry):
+def test_upstream_end_matches_the_end_sr_13_names(
+    real_registry: SpecRegistry,
+) -> None:
     for value, statement in _sr_13_definitions(real_registry).items():
         assert RelationType(value).upstream_end is _end_named_by(statement)
 
 
 @pytest.mark.spec("SR-13-021")
 @pytest.mark.spec_corpus
-def test_relation_definitions_match_sr_13(real_registry):
+def test_relation_definitions_match_sr_13(real_registry: SpecRegistry) -> None:
     assert _sr_13_definitions(real_registry) == {
         member.value: member.definition for member in RelationType
     }
 
 
 @pytest.mark.spec("SR-13-016")
-def test_relation_type_docstring_lists_every_definition():
+def test_relation_type_docstring_lists_every_definition() -> None:
     doc = " ".join((RelationType.__doc__ or "").split())
     for member in RelationType:
         assert f"``{member.value}``: {member.definition}" in doc
 
 
-def test_only_constrains_and_conflicts_leave_the_target_upstream_end():
+def test_only_constrains_and_conflicts_leave_the_target_upstream_end() -> None:
     assert {
         m for m in RelationType if m.upstream_end is not RelationEnd.TARGET
     } == {RelationType.CONSTRAINS, RelationType.CONFLICTS}
@@ -1044,25 +1068,25 @@ def test_only_constrains_and_conflicts_leave_the_target_upstream_end():
 # ---------------------------------------------------------------------------
 
 
-def test_trigger_type_values():
+def test_trigger_type_values() -> None:
     assert TriggerType.MESSAGE_RECEIVED == "message_received"
     assert TriggerType.STATE_ENTERED == "state_entered"
     assert TriggerType.SCENARIO_START == "scenario_start"
 
 
-def test_trigger_message_received():
+def test_trigger_message_received() -> None:
     t = Trigger(type=TriggerType.MESSAGE_RECEIVED, value="EP")
     assert t.type == TriggerType.MESSAGE_RECEIVED
     assert t.value == "EP"
 
 
-def test_trigger_state_entered():
+def test_trigger_state_entered() -> None:
     t = Trigger(type=TriggerType.STATE_ENTERED, value="RM.VALID")
     assert t.type == TriggerType.STATE_ENTERED
     assert t.value == "RM.VALID"
 
 
-def test_trigger_scenario_start():
+def test_trigger_scenario_start() -> None:
     t = Trigger(type=TriggerType.SCENARIO_START, value="rv")
     assert t.type == TriggerType.SCENARIO_START
     assert t.value == "rv"
@@ -1073,7 +1097,7 @@ def test_trigger_scenario_start():
 # ---------------------------------------------------------------------------
 
 
-def test_precondition_all_typed_fields():
+def test_precondition_all_typed_fields() -> None:
     p = Precondition(
         rm_state=[RM.VALID, RM.ACCEPTED],
         em_state=[EM.NONE],
@@ -1088,13 +1112,13 @@ def test_precondition_all_typed_fields():
     assert p.description == "Vendor in RM Valid/Accepted, no embargo"
 
 
-def test_precondition_description_required():
+def test_precondition_description_required() -> None:
     """Precondition requires description; omitting it raises ValidationError."""
     with pytest.raises(ValidationError):
         Precondition()  # pyright: ignore[reportCallIssue]
 
 
-def test_precondition_description_only_typed_fields_optional():
+def test_precondition_description_only_typed_fields_optional() -> None:
     """All typed fields are optional; only description is required."""
     p = Precondition(description="No additional constraints")
     assert p.rm_state is None
@@ -1104,7 +1128,7 @@ def test_precondition_description_only_typed_fields_optional():
     assert p.description == "No additional constraints"
 
 
-def test_precondition_description_only():
+def test_precondition_description_only() -> None:
     p = Precondition(description="CS pattern matches ...pxa")
     assert p.description == "CS pattern matches ...pxa"
     assert p.rm_state is None
@@ -1115,7 +1139,7 @@ def test_precondition_description_only():
 # ---------------------------------------------------------------------------
 
 
-def test_spec_group_with_trigger():
+def test_spec_group_with_trigger() -> None:
     group = SpecGroup(
         id="AB-01",
         title="Receive EP",
@@ -1135,7 +1159,7 @@ def test_spec_group_with_trigger():
     assert group.trigger.value == "EP"
 
 
-def test_spec_group_without_trigger():
+def test_spec_group_without_trigger() -> None:
     group = SpecGroup(
         id="AB-01",
         title="Some Group",
@@ -1157,7 +1181,7 @@ def test_spec_group_without_trigger():
 # ---------------------------------------------------------------------------
 
 
-def test_behavioral_spec_full_new_fields():
+def test_behavioral_spec_full_new_fields() -> None:
     spec = BehavioralSpec(
         id="AB-01-001",
         priority=RFC2119Priority.MUST,
@@ -1198,13 +1222,14 @@ def test_behavioral_spec_full_new_fields():
     )
     assert spec.preconditions is not None
     assert spec.preconditions[0].em_state == [EM.NONE]
-    assert spec.steps is not None and len(spec.steps) == 2
+    assert spec.steps is not None
+    assert len(spec.steps) == 2
     assert spec.postconditions is not None
     assert spec.relationships is not None
     assert spec.relationships[0].rel_type == RelationType.SATISFIES
 
 
-def test_behavioral_spec_round_trips_through_yaml(tmp_path):
+def test_behavioral_spec_round_trips_through_yaml(tmp_path: Path) -> None:
     data = {
         "id": "BTB",
         "title": "Behavioral Test Spec",
@@ -1260,7 +1285,8 @@ def test_behavioral_spec_round_trips_through_yaml(tmp_path):
     assert isinstance(spec, BehavioralSpec)
     assert spec.preconditions is not None
     assert spec.preconditions[0].cs_pattern == "...pxa"
-    assert spec.steps is not None and spec.steps[0].order == 1
+    assert spec.steps is not None
+    assert spec.steps[0].order == 1
     assert spec.relationships is not None
     assert spec.relationships[0].rel_type == RelationType.SATISFIES
     group = registry.all_groups["BTB-01"]
@@ -1274,7 +1300,7 @@ def test_behavioral_spec_round_trips_through_yaml(tmp_path):
 # ---------------------------------------------------------------------------
 
 
-def test_spec_kind_contains_exactly_five_tiers():
+def test_spec_kind_contains_exactly_five_tiers() -> None:
     # SR-02-005 canary: catches silent removal or misspelling of any tier.
     expected = {
         "protocol",
@@ -1292,7 +1318,7 @@ def test_spec_kind_contains_exactly_five_tiers():
 
 
 @pytest.mark.parametrize(
-    "model_cls,kwargs",
+    ("model_cls", "kwargs"),
     [
         (
             StatementSpec,
@@ -1307,13 +1333,16 @@ def test_spec_kind_contains_exactly_five_tiers():
     ],
     ids=["StatementSpec"],
 )
-def test_process_kind_round_trip(model_cls, kwargs):
+def test_process_kind_round_trip(
+    model_cls: type[StatementSpec],
+    kwargs: dict[str, object],
+) -> None:
     """kind: process round-trips through StatementSpec (AC-1).
 
     SpecGroup and SpecFile no longer carry a kind field; kind lives on
     individual spec items only.
     """
-    obj = model_cls(**kwargs)
+    obj = model_cls.model_validate(kwargs)
     assert obj.kind == SpecKind.PROCESS
     assert obj.kind == "process"
 
@@ -1323,7 +1352,7 @@ def test_process_kind_round_trip(model_cls, kwargs):
 # ---------------------------------------------------------------------------
 
 
-def test_load_registry_process_kind(tmp_path):
+def test_load_registry_process_kind(tmp_path: Path) -> None:
     """kind: process round-trips through load_registry; effective kind and priority are correct (AC-3)."""
     data = {
         "id": "DP",
@@ -1353,7 +1382,9 @@ def test_load_registry_process_kind(tmp_path):
     assert spec.priority == RFC2119Priority.MUST
 
 
-def test_load_registry_foundation_kind_with_standard_tag(tmp_path):
+def test_load_registry_foundation_kind_with_standard_tag(
+    tmp_path: Path,
+) -> None:
     """kind: foundation and its standard tag load through load_registry (ADR-0134)."""
     data = {
         "id": "FD",
@@ -1383,7 +1414,7 @@ def test_load_registry_foundation_kind_with_standard_tag(tmp_path):
     assert registry.get_effective_tags("FD-01-001") == [SpecTag.AS2]
 
 
-def test_foundation_standard_tags_name_the_three_standards():
+def test_foundation_standard_tags_name_the_three_standards() -> None:
     """MS-12-009: the source-standard tags are exactly as2, activitypub, http."""
     assert {tag.value for tag in FOUNDATION_STANDARD_TAGS} == {
         "as2",
@@ -1398,7 +1429,7 @@ def test_foundation_standard_tags_name_the_three_standards():
 # ---------------------------------------------------------------------------
 
 
-def test_adr_status_values():
+def test_adr_status_values() -> None:
     """AdrStatus enumerates exactly the valid ADR status vocabulary."""
     assert {s.value for s in AdrStatus} == {
         "proposed",
@@ -1410,15 +1441,17 @@ def test_adr_status_values():
     }
 
 
-def test_adr_status_lookup_by_value():
+def test_adr_status_lookup_by_value() -> None:
     """String values round-trip to enum members (used by the linter)."""
     assert AdrStatus("accepted-provisional") is AdrStatus.ACCEPTED_PROVISIONAL
     assert AdrStatus("superseded") is AdrStatus.SUPERSEDED
 
 
-def test_adr_status_rejects_unknown():
+def test_adr_status_rejects_unknown() -> None:
     """An unknown status value is not a member (linter raises MS-14-001)."""
-    with pytest.raises(ValueError):
+    with pytest.raises(
+        ValueError, match="'kinda-accepted' is not a valid AdrStatus"
+    ):
         AdrStatus("kinda-accepted")
 
 
@@ -1428,7 +1461,7 @@ def test_adr_status_rejects_unknown():
 
 
 @pytest.mark.parametrize("adr_id", ["ADR-0001", "ADR-0043", "ADR-9999"])
-def test_statement_spec_adr_field_valid(adr_id):
+def test_statement_spec_adr_field_valid(adr_id: str) -> None:
     spec = StatementSpec(
         id="TST-01-001",
         priority=RFC2119Priority.MUST,
@@ -1441,7 +1474,7 @@ def test_statement_spec_adr_field_valid(adr_id):
 
 
 @pytest.mark.parametrize("adr_id", ["ADR-1", "ADR-00001", "0043", "adr-0043"])
-def test_statement_spec_adr_field_invalid_pattern(adr_id):
+def test_statement_spec_adr_field_invalid_pattern(adr_id: str) -> None:
     with pytest.raises(ValidationError):
         StatementSpec(
             id="TST-01-001",
@@ -1453,7 +1486,7 @@ def test_statement_spec_adr_field_invalid_pattern(adr_id):
         )
 
 
-def test_statement_spec_adr_field_empty_list_rejected():
+def test_statement_spec_adr_field_empty_list_rejected() -> None:
     with pytest.raises(ValidationError):
         StatementSpec(
             id="TST-01-001",
@@ -1474,7 +1507,7 @@ def test_statement_spec_adr_field_empty_list_rejected():
     "story_id",
     ["story_2022_001", "story_2022_042", "story_2022_999", "story_9999_000"],
 )
-def test_story_id_str_valid(story_id):
+def test_story_id_str_valid(story_id: str) -> None:
     spec = StatementSpec(
         id="TST-01-001",
         priority=RFC2119Priority.MUST,
@@ -1498,7 +1531,7 @@ def test_story_id_str_valid(story_id):
         "",  # empty
     ],
 )
-def test_story_id_str_invalid(story_id):
+def test_story_id_str_invalid(story_id: str) -> None:
     with pytest.raises(ValidationError):
         StatementSpec(
             id="TST-01-001",
@@ -1515,7 +1548,7 @@ def test_story_id_str_invalid(story_id):
 # ---------------------------------------------------------------------------
 
 
-def test_statement_spec_stories_defaults_to_none():
+def test_statement_spec_stories_defaults_to_none() -> None:
     spec = StatementSpec(
         id="TST-01-001",
         priority=RFC2119Priority.MUST,
@@ -1526,7 +1559,7 @@ def test_statement_spec_stories_defaults_to_none():
     assert spec.stories is None
 
 
-def test_statement_spec_stories_round_trip():
+def test_statement_spec_stories_round_trip() -> None:
     spec = StatementSpec(
         id="TST-01-001",
         priority=RFC2119Priority.MUST,
@@ -1538,7 +1571,7 @@ def test_statement_spec_stories_round_trip():
     assert spec.stories == ["story_2022_001", "story_2022_042"]
 
 
-def test_statement_spec_stories_empty_list_rejected():
+def test_statement_spec_stories_empty_list_rejected() -> None:
     with pytest.raises(ValidationError, match="non-empty"):
         StatementSpec(
             id="TST-01-001",
@@ -1550,7 +1583,7 @@ def test_statement_spec_stories_empty_list_rejected():
         )
 
 
-def test_statement_spec_stories_none_allowed():
+def test_statement_spec_stories_none_allowed() -> None:
     spec = StatementSpec(
         id="TST-01-001",
         priority=RFC2119Priority.MUST,
@@ -1562,7 +1595,7 @@ def test_statement_spec_stories_none_allowed():
     assert spec.stories is None
 
 
-def test_statement_spec_stories_yaml_round_trip(tmp_path):
+def test_statement_spec_stories_yaml_round_trip(tmp_path: Path) -> None:
     """stories: field round-trips through YAML load_registry."""
     data = {
         "id": "TST",
@@ -1592,7 +1625,7 @@ def test_statement_spec_stories_yaml_round_trip(tmp_path):
     assert spec.stories == ["story_2022_001", "story_2022_042"]
 
 
-def test_story_id_str_type_is_exported():
+def test_story_id_str_type_is_exported() -> None:
     """StoryIdStr is importable from schema (SR-11-002)."""
     assert StoryIdStr is not None
 
@@ -1614,15 +1647,15 @@ def test_story_id_str_type_is_exported():
 )
 @pytest.mark.spec("MS-02-004")
 def test_priority_tier_pairs_each_negation_with_its_positive(
-    priority, tier, is_must
-):
+    priority: RFC2119Priority, tier: RFC2119Tier, is_must: bool
+) -> None:
     """A negative keyword is the same tier as its positive (MS-02-003)."""
     assert priority.tier is tier
     assert priority.is_must_tier is is_must
 
 
 @pytest.mark.spec("MS-02-004")
-def test_priority_tier_mapping_is_total():
+def test_priority_tier_mapping_is_total() -> None:
     """Every member has a tier (a missing one raises KeyError here, not at the
     first spec that carries it) and every tier has a member."""
     assert {p.tier for p in RFC2119Priority} == set(RFC2119Tier)

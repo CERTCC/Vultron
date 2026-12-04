@@ -14,6 +14,8 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import pytest
 
 from test.metadata.docs.nav_usability._fixtures import (
@@ -29,49 +31,51 @@ from vultron.metadata.file_loading import MetadataLoadError, MetadataLoadErrors
 
 
 class TestSuite:
-    def test_committed_suite_loads_and_every_destination_exists(self):
+    def test_committed_suite_loads_and_every_destination_exists(self) -> None:
         root = repo_root()
         suite = nu.load_suite(root / nu.SUITE_PATH)
         for task in suite.tasks:
             for page in suite.destinations(task):
                 assert (root / "docs" / page).is_file(), (task.id, page)
 
-    def test_thread_destination_is_the_personas_start_page(self, tmp_path):
+    def test_thread_destination_is_the_personas_start_page(
+        self, tmp_path: Path
+    ) -> None:
         suite = _suite(tmp_path)
         assert suite.destinations(suite.tasks[0]) == ["start/a.md"]
 
-    def test_unknown_persona_fails(self, tmp_path):
+    def test_unknown_persona_fails(self, tmp_path: Path) -> None:
         bad = {**_LOOKUP, "persona": "nobody"}
         with pytest.raises(MetadataLoadErrors, match="unknown persona"):
             nu.load_suite(_suite_file(tmp_path, tasks=[_THREAD, bad]))
 
-    def test_lookup_without_destination_fails(self, tmp_path):
+    def test_lookup_without_destination_fails(self, tmp_path: Path) -> None:
         bad = {**_LOOKUP, "destinations": []}
         with pytest.raises(MetadataLoadErrors, match="names no destination"):
             nu.load_suite(_suite_file(tmp_path, tasks=[_THREAD, bad]))
 
-    def test_thread_with_own_destination_fails(self, tmp_path):
+    def test_thread_with_own_destination_fails(self, tmp_path: Path) -> None:
         bad = {**_THREAD, "destinations": ["x.md"]}
         with pytest.raises(MetadataLoadErrors, match="declares destinations"):
             nu.load_suite(_suite_file(tmp_path, tasks=[bad, _LOOKUP]))
 
-    def test_persona_without_thread_task_fails(self, tmp_path):
+    def test_persona_without_thread_task_fails(self, tmp_path: Path) -> None:
         with pytest.raises(MetadataLoadErrors, match="follow your thread"):
             nu.load_suite(_suite_file(tmp_path, tasks=[_LOOKUP]))
 
-    def test_repeated_task_id_fails(self, tmp_path):
+    def test_repeated_task_id_fails(self, tmp_path: Path) -> None:
         with pytest.raises(MetadataLoadErrors, match="repeats task"):
             nu.load_suite(
                 _suite_file(tmp_path, tasks=[_THREAD, _LOOKUP, _LOOKUP])
             )
 
-    def test_every_fault_is_reported_at_once(self, tmp_path):
+    def test_every_fault_is_reported_at_once(self, tmp_path: Path) -> None:
         bad = {**_LOOKUP, "persona": "nobody", "destinations": []}
         with pytest.raises(MetadataLoadErrors) as caught:
             nu.load_suite(_suite_file(tmp_path, tasks=[bad]))
         assert len(caught.value.failures) == 3
 
-    def test_schema_fault_names_the_file(self, tmp_path):
+    def test_schema_fault_names_the_file(self, tmp_path: Path) -> None:
         path = _suite_file(tmp_path, personas=[{**_PERSONA, "extra": 1}])
         with pytest.raises(MetadataLoadError, match=r"suite\.yaml"):
             nu.load_suite(path)

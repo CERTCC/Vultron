@@ -10,7 +10,11 @@
 #  ("Third Party Software"). See LICENSE.md for more details.
 #  Carnegie Mellon®, CERT® and CERT Coordination Center® are registered in the
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
+from collections.abc import Callable, Iterator
+from typing import Any
+
 import pytest
+from fastapi.testclient import TestClient
 
 from test.demo._helpers import (
     expect_no_inbox_refusals,
@@ -22,7 +26,7 @@ from vultron.demo.exchange import acknowledge_demo as demo
 
 
 @pytest.fixture(scope="module")
-def demo_env(client):
+def demo_env(client: TestClient) -> Iterator[None]:
     """Routes the demo at the TestClient (DEMOMA-26-008)."""
     with route_exchange_demo_at_testclient(client, demo):
         yield
@@ -41,7 +45,11 @@ def demo_env(client):
         "acknowledge_then_invalidate",
     ],
 )
-def test_demo(demo_env, demo_fn, caplog):
+def test_demo(
+    demo_env: None,
+    demo_fn: Callable[..., Any],
+    caplog: pytest.LogCaptureFixture,
+) -> None:
     """
     Tests that each acknowledge demo workflow completes successfully with no errors.
 

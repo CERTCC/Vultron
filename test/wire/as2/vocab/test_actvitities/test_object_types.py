@@ -23,6 +23,7 @@ Spec: specs/actor-knowledge-model.yaml AKM-03-001, AKM-03-003
 """
 
 import asyncio
+from typing import Any
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
@@ -41,6 +42,9 @@ from vultron.core.states.embargo_register import EmbargoRegisterStatus
 from vultron.errors import VultronOutboxObjectIntegrityError
 from vultron.wire.as2.typed_reference import as_TypedReference
 from vultron.wire.as2.vocab.base.links import as_Link
+from vultron.wire.as2.vocab.base.objects.activities.transitive import (
+    as_TransitiveActivity,
+)
 from vultron.wire.as2.vocab.base.objects.actors import as_Actor
 from vultron.wire.as2.vocab.base.objects.object_types import as_Note
 from vultron.wire.as2.vocab.objects.case_participant import as_CaseParticipant
@@ -67,7 +71,9 @@ _LINK = as_Link(href="https://example.org/objects/123")
 ACTOR_ID = "https://example.org/actors/alice"
 
 
-def _make_activity(cls, object_, **fields):
+def _make_activity[A: as_TransitiveActivity](
+    cls: type[A], object_: object, **fields: Any
+) -> A:
     """Attempt to construct *cls* with the given object_, return the instance.
 
     *fields* carries any other field the class requires (for example the
@@ -76,17 +82,23 @@ def _make_activity(cls, object_, **fields):
     return make(cls, actor=ACTOR_ID, object_=object_, **fields)
 
 
-def _assert_rejects_string(cls, **fields):
+def _assert_rejects_string(
+    cls: type[as_TransitiveActivity], **fields: Any
+) -> None:
     with pytest.raises(ValidationError):
         _make_activity(cls, _STR_URI, **fields)
 
 
-def _assert_rejects_link(cls, **fields):
+def _assert_rejects_link(
+    cls: type[as_TransitiveActivity], **fields: Any
+) -> None:
     with pytest.raises(ValidationError):
         _make_activity(cls, _LINK, **fields)
 
 
-def _assert_accepts_inline(cls, obj, **fields):
+def _assert_accepts_inline(
+    cls: type[as_TransitiveActivity], obj: object, **fields: Any
+) -> None:
     instance = _make_activity(cls, obj, **fields)
     assert instance.object_ is obj or instance.object_ == obj
 
@@ -107,13 +119,13 @@ class TestRmCreateReportActivity:
 
     cls = _RmCreateReportActivity
 
-    def test_rejects_string(self):
+    def test_rejects_string(self) -> None:
         _assert_rejects_string(self.cls)
 
-    def test_rejects_link(self):
+    def test_rejects_link(self) -> None:
         _assert_rejects_link(self.cls)
 
-    def test_accepts_inline_report(self):
+    def test_accepts_inline_report(self) -> None:
         _assert_accepts_inline(self.cls, make(as_VulnerabilityReport))
 
 
@@ -124,13 +136,13 @@ class TestRmSubmitReportActivity:
 
     cls = _RmSubmitReportActivity
 
-    def test_rejects_string(self):
+    def test_rejects_string(self) -> None:
         _assert_rejects_string(self.cls)
 
-    def test_rejects_link(self):
+    def test_rejects_link(self) -> None:
         _assert_rejects_link(self.cls)
 
-    def test_accepts_inline_report(self):
+    def test_accepts_inline_report(self) -> None:
         _assert_accepts_inline(self.cls, make(as_VulnerabilityReport))
 
 
@@ -142,13 +154,13 @@ class TestRmReadReportActivity:
 
     cls = _RmReadReportActivity
 
-    def test_rejects_string(self):
+    def test_rejects_string(self) -> None:
         _assert_rejects_string(self.cls)
 
-    def test_rejects_link(self):
+    def test_rejects_link(self) -> None:
         _assert_rejects_link(self.cls)
 
-    def test_accepts_inline_offer(self):
+    def test_accepts_inline_offer(self) -> None:
         offer = make(
             self._RmSubmitReportActivity,
             actor=ACTOR_ID,
@@ -156,7 +168,7 @@ class TestRmReadReportActivity:
         )
         _assert_accepts_inline(self.cls, offer)
 
-    def test_rejects_inline_bare_report(self):
+    def test_rejects_inline_bare_report(self) -> None:
         with pytest.raises(ValidationError):
             _make_activity(self.cls, make(as_VulnerabilityReport))
 
@@ -173,13 +185,13 @@ class TestAddReportToCaseActivity:
 
     cls = _AddReportToCaseActivity
 
-    def test_rejects_string(self):
+    def test_rejects_string(self) -> None:
         _assert_rejects_string(self.cls)
 
-    def test_rejects_link(self):
+    def test_rejects_link(self) -> None:
         _assert_rejects_link(self.cls)
 
-    def test_accepts_inline_report(self):
+    def test_accepts_inline_report(self) -> None:
         _assert_accepts_inline(self.cls, make(as_VulnerabilityReport))
 
 
@@ -193,13 +205,13 @@ class TestAddStatusToCaseActivity:
     # about ``object_`` alone.
     fields = {"target": f"{_STR_URI}/statuses", "context": _STR_URI}
 
-    def test_rejects_string(self):
+    def test_rejects_string(self) -> None:
         _assert_rejects_string(self.cls, **self.fields)
 
-    def test_rejects_link(self):
+    def test_rejects_link(self) -> None:
         _assert_rejects_link(self.cls, **self.fields)
 
-    def test_accepts_inline_case_status(self):
+    def test_accepts_inline_case_status(self) -> None:
         _assert_accepts_inline(
             self.cls, make(as_CaseStatus, context=_STR_URI), **self.fields
         )
@@ -212,13 +224,13 @@ class TestCreateCaseActivity:
 
     cls = _CreateCaseActivity
 
-    def test_rejects_string(self):
+    def test_rejects_string(self) -> None:
         _assert_rejects_string(self.cls)
 
-    def test_rejects_link(self):
+    def test_rejects_link(self) -> None:
         _assert_rejects_link(self.cls)
 
-    def test_accepts_inline_case(self):
+    def test_accepts_inline_case(self) -> None:
         _assert_accepts_inline(
             self.cls, make(as_VulnerabilityCase, attributed_to=CASE_OWNER_ID)
         )
@@ -231,13 +243,13 @@ class TestAddNoteToCaseActivity:
 
     cls = _AddNoteToCaseActivity
 
-    def test_rejects_string(self):
+    def test_rejects_string(self) -> None:
         _assert_rejects_string(self.cls)
 
-    def test_rejects_link(self):
+    def test_rejects_link(self) -> None:
         _assert_rejects_link(self.cls)
 
-    def test_accepts_inline_note(self):
+    def test_accepts_inline_note(self) -> None:
         _assert_accepts_inline(self.cls, make(as_Note, content="hello"))
 
 
@@ -248,13 +260,13 @@ class TestUpdateCaseActivity:
 
     cls = _UpdateCaseActivity
 
-    def test_rejects_string(self):
+    def test_rejects_string(self) -> None:
         _assert_rejects_string(self.cls)
 
-    def test_rejects_link(self):
+    def test_rejects_link(self) -> None:
         _assert_rejects_link(self.cls)
 
-    def test_accepts_inline_case(self):
+    def test_accepts_inline_case(self) -> None:
         _assert_accepts_inline(
             self.cls, make(as_VulnerabilityCase, attributed_to=CASE_OWNER_ID)
         )
@@ -265,13 +277,13 @@ class TestRmEngageCaseActivity:
 
     cls = _RmEngageCaseActivity
 
-    def test_rejects_string(self):
+    def test_rejects_string(self) -> None:
         _assert_rejects_string(self.cls)
 
-    def test_rejects_link(self):
+    def test_rejects_link(self) -> None:
         _assert_rejects_link(self.cls)
 
-    def test_accepts_inline_case(self):
+    def test_accepts_inline_case(self) -> None:
         _assert_accepts_inline(
             self.cls, make(as_VulnerabilityCase, attributed_to=CASE_OWNER_ID)
         )
@@ -282,13 +294,13 @@ class TestRmDeferCaseActivity:
 
     cls = _RmDeferCaseActivity
 
-    def test_rejects_string(self):
+    def test_rejects_string(self) -> None:
         _assert_rejects_string(self.cls)
 
-    def test_rejects_link(self):
+    def test_rejects_link(self) -> None:
         _assert_rejects_link(self.cls)
 
-    def test_accepts_inline_case(self):
+    def test_accepts_inline_case(self) -> None:
         _assert_accepts_inline(
             self.cls, make(as_VulnerabilityCase, attributed_to=CASE_OWNER_ID)
         )
@@ -299,13 +311,13 @@ class TestRmCloseCaseActivity:
 
     cls = _RmCloseCaseActivity
 
-    def test_rejects_string(self):
+    def test_rejects_string(self) -> None:
         _assert_rejects_string(self.cls)
 
-    def test_rejects_link(self):
+    def test_rejects_link(self) -> None:
         _assert_rejects_link(self.cls)
 
-    def test_accepts_inline_case(self):
+    def test_accepts_inline_case(self) -> None:
         _assert_accepts_inline(
             self.cls, make(as_VulnerabilityCase, attributed_to=CASE_OWNER_ID)
         )
@@ -327,14 +339,14 @@ class TestRmInviteToCaseActivity:
             preview=as_CasePreview(summary="A case to join"),
         )
 
-    def test_rejects_string(self):
+    def test_rejects_string(self) -> None:
         _assert_rejects_string(self.cls, **self.invitee)
 
-    def test_rejects_link(self):
+    def test_rejects_link(self) -> None:
         _assert_rejects_link(self.cls, **self.invitee)
 
     @pytest.mark.spec("VAM-04-004")
-    def test_accepts_a_previewed_case_reference(self):
+    def test_accepts_a_previewed_case_reference(self) -> None:
         _assert_accepts_inline(
             self.cls, self._previewed_case(), **self.invitee
         )
@@ -350,7 +362,9 @@ class TestRmInviteToCaseActivity:
         ],
         ids=["case-reference", "whole-case"],
     )
-    def test_requires_the_previewed_case_reference(self, case_object):
+    def test_requires_the_previewed_case_reference(
+        self, case_object: as_TypedReference | as_VulnerabilityCase
+    ) -> None:
         """The preview is what makes the Invite a stub Invite (ADR-0205)."""
         with pytest.raises(ValidationError):
             _make_activity(self.cls, case_object, **self.invitee)
@@ -361,7 +375,7 @@ class TestRmInviteToCaseActivity:
         [None, "urn:uuid:case-1"],
         ids=["no-target", "uri-target"],
     )
-    def test_requires_an_invitee_target(self, target):
+    def test_requires_an_invitee_target(self, target: str | None) -> None:
         """The invitee is the Invite's ``target``, an inline actor."""
         fields = {} if target is None else {"target": target}
         with pytest.raises(ValidationError):
@@ -380,21 +394,21 @@ class TestEmProposeEmbargoActivity:
 
     cls = _EmProposeEmbargoActivity
 
-    def test_accepts_the_terms_by_uri(self):
+    def test_accepts_the_terms_by_uri(self) -> None:
         """An Invite may name its terms by URI, and is still answerable (ADR-0123)."""
         assert _make_activity(self.cls, _STR_URI).object_ == _STR_URI
 
-    def test_the_uri_form_survives_serialize_and_parse(self):
+    def test_the_uri_form_survives_serialize_and_parse(self) -> None:
         sent = _make_activity(self.cls, _STR_URI)
         received = self.cls.model_validate_json(
             sent.model_dump_json(by_alias=True)
         )
         assert received.object_ == _STR_URI
 
-    def test_rejects_link(self):
+    def test_rejects_link(self) -> None:
         _assert_rejects_link(self.cls)
 
-    def test_accepts_inline_embargo_event(self):
+    def test_accepts_inline_embargo_event(self) -> None:
         _assert_accepts_inline(
             self.cls,
             make(
@@ -419,13 +433,13 @@ class TestActivateEmbargoActivity:
 
     cls = _ActivateEmbargoActivity
 
-    def test_rejects_string(self):
+    def test_rejects_string(self) -> None:
         _assert_rejects_string(self.cls, **_OWNER_DECISION_FIELDS)
 
-    def test_rejects_link(self):
+    def test_rejects_link(self) -> None:
         _assert_rejects_link(self.cls, **_OWNER_DECISION_FIELDS)
 
-    def test_accepts_inline_embargo_event(self):
+    def test_accepts_inline_embargo_event(self) -> None:
         _assert_accepts_inline(
             self.cls,
             make(
@@ -444,13 +458,13 @@ class TestRejectEmbargoProposalActivity:
 
     cls = _RejectEmbargoProposalActivity
 
-    def test_rejects_string(self):
+    def test_rejects_string(self) -> None:
         _assert_rejects_string(self.cls, **_OWNER_DECISION_FIELDS)
 
-    def test_rejects_link(self):
+    def test_rejects_link(self) -> None:
         _assert_rejects_link(self.cls, **_OWNER_DECISION_FIELDS)
 
-    def test_accepts_inline_embargo_event(self):
+    def test_accepts_inline_embargo_event(self) -> None:
         _assert_accepts_inline(
             self.cls,
             make(
@@ -469,13 +483,13 @@ class TestAnnounceEmbargoActivity:
 
     cls = _AnnounceEmbargoActivity
 
-    def test_rejects_string(self):
+    def test_rejects_string(self) -> None:
         _assert_rejects_string(self.cls)
 
-    def test_rejects_link(self):
+    def test_rejects_link(self) -> None:
         _assert_rejects_link(self.cls)
 
-    def test_accepts_inline_embargo_event(self):
+    def test_accepts_inline_embargo_event(self) -> None:
         _assert_accepts_inline(
             self.cls,
             make(
@@ -493,13 +507,13 @@ class TestTerminateEmbargoActivity:
 
     cls = _TerminateEmbargoActivity
 
-    def test_rejects_string(self):
+    def test_rejects_string(self) -> None:
         _assert_rejects_string(self.cls)
 
-    def test_rejects_link(self):
+    def test_rejects_link(self) -> None:
         _assert_rejects_link(self.cls)
 
-    def test_accepts_inline_embargo_event(self):
+    def test_accepts_inline_embargo_event(self) -> None:
         _assert_accepts_inline(
             self.cls,
             make(
@@ -519,8 +533,8 @@ class TestTerminateEmbargoActivity:
         ids=["end-time", "fix-deployed", "other"],
     )
     def test_carries_the_termination_on_the_terminated_embargo(
-        self, termination
-    ):
+        self, termination: EmbargoTermination
+    ) -> None:
         """ADR-0203: the termination, its cause included, travels on the
         ``TERMINATED`` embargo the ``Update`` carries (EMB-13-005)."""
         embargo = make(
@@ -534,7 +548,9 @@ class TestTerminateEmbargoActivity:
         assert activity.object_.status == EmbargoRegisterStatus.TERMINATED
         assert activity.object_.termination == termination
 
-    def test_a_terminated_embargo_without_a_termination_is_refused(self):
+    def test_a_terminated_embargo_without_a_termination_is_refused(
+        self,
+    ) -> None:
         """A ``TERMINATED`` embargo must hold its termination (EMB-13-012)."""
         with pytest.raises(ValidationError, match="termination is required"):
             make(
@@ -555,13 +571,13 @@ class TestRecommendActorActivity:
 
     cls = _RecommendActorActivity
 
-    def test_rejects_string(self):
+    def test_rejects_string(self) -> None:
         _assert_rejects_string(self.cls)
 
-    def test_rejects_link(self):
+    def test_rejects_link(self) -> None:
         _assert_rejects_link(self.cls)
 
-    def test_accepts_inline_actor(self):
+    def test_accepts_inline_actor(self) -> None:
         _assert_accepts_inline(self.cls, make(as_Actor))
 
 
@@ -583,27 +599,27 @@ class TestAddParticipantToCaseActivity:
         "context": "https://example.org/cases/c1",
     }
 
-    def test_rejects_string(self):
+    def test_rejects_string(self) -> None:
         _assert_rejects_string(self.cls, **self.fields)
 
-    def test_rejects_link(self):
+    def test_rejects_link(self) -> None:
         _assert_rejects_link(self.cls, **self.fields)
 
-    def test_accepts_inline_participant(self):
+    def test_accepts_inline_participant(self) -> None:
         _assert_accepts_inline(
             self.cls, make(as_CaseParticipant), **self.fields
         )
 
     @pytest.mark.spec("VAM-06-004")
     @pytest.mark.parametrize("missing", ["target", "context"])
-    def test_requires_the_case(self, missing):
+    def test_requires_the_case(self, missing: str) -> None:
         fields = {k: v for k, v in self.fields.items() if k != missing}
         with pytest.raises(ValidationError):
             _make_activity(self.cls, make(as_CaseParticipant), **fields)
 
     @pytest.mark.spec("VAM-06-004")
     @pytest.mark.parametrize("slot", ["target", "context"])
-    def test_refuses_an_explicit_none_case(self, slot):
+    def test_refuses_an_explicit_none_case(self, slot: str) -> None:
         fields = {**self.fields, slot: None}
         with pytest.raises(ValidationError, match=f"names its case in {slot}"):
             _make_activity(self.cls, make(as_CaseParticipant), **fields)
@@ -622,13 +638,13 @@ class TestAddStatusToParticipantActivity:
         "context": "https://example.org/cases/c1",
     }
 
-    def test_rejects_string(self):
+    def test_rejects_string(self) -> None:
         _assert_rejects_string(self.cls, **self.fields)
 
-    def test_rejects_link(self):
+    def test_rejects_link(self) -> None:
         _assert_rejects_link(self.cls, **self.fields)
 
-    def test_accepts_inline_participant_status(self):
+    def test_accepts_inline_participant_status(self) -> None:
         _assert_accepts_inline(self.cls, _participant_status(), **self.fields)
 
 
@@ -645,13 +661,13 @@ class TestReinstateParticipantActivity:
     cls = _ReinstateParticipantActivity
     fields = {"target": _MOVE_CASE}
 
-    def test_rejects_string(self):
+    def test_rejects_string(self) -> None:
         _assert_rejects_string(self.cls, **self.fields)
 
-    def test_rejects_link(self):
+    def test_rejects_link(self) -> None:
         _assert_rejects_link(self.cls, **self.fields)
 
-    def test_accepts_an_actor_reference(self):
+    def test_accepts_an_actor_reference(self) -> None:
         _assert_accepts_inline(self.cls, make(as_Actor), **self.fields)
 
 
@@ -665,13 +681,13 @@ class TestRemoveParticipantActivity:
     cls = _RemoveParticipantActivity
     fields = {"origin": _MOVE_CASE}
 
-    def test_rejects_string(self):
+    def test_rejects_string(self) -> None:
         _assert_rejects_string(self.cls, **self.fields)
 
-    def test_rejects_link(self):
+    def test_rejects_link(self) -> None:
         _assert_rejects_link(self.cls, **self.fields)
 
-    def test_accepts_an_actor_reference(self):
+    def test_accepts_an_actor_reference(self) -> None:
         _assert_accepts_inline(self.cls, make(as_Actor), **self.fields)
 
 
@@ -690,13 +706,13 @@ class TestAddLogEntryActivity:
 
     cls = _AddLogEntryActivity
 
-    def test_rejects_string(self):
+    def test_rejects_string(self) -> None:
         _assert_rejects_string(self.cls)
 
-    def test_rejects_link(self):
+    def test_rejects_link(self) -> None:
         _assert_rejects_link(self.cls)
 
-    def test_accepts_inline_log_entry(self):
+    def test_accepts_inline_log_entry(self) -> None:
         from vultron.wire.as2.vocab.objects.case_ledger_entry import (
             as_CaseLedgerEntry,
         )
@@ -723,14 +739,16 @@ class TestAddLogEntryActivity:
 # ---------------------------------------------------------------------------
 
 
-def _make_outbox_dl(activity) -> MagicMock:
+def _make_outbox_dl(activity: object) -> MagicMock:
     """Return a MagicMock DataLayer that returns *activity* for any read."""
     dl = MagicMock()
     dl.read.return_value = activity
     return dl
 
 
-def test_handle_outbox_item_raises_on_bare_string_object(caplog):
+def test_handle_outbox_item_raises_on_bare_string_object(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
     """handle_outbox_item MUST raise VultronOutboxObjectIntegrityError when the
     sealed body's ``object`` is a bare string.  Nothing is expanded from the
     DataLayer: the handler relays the sealed body or refuses it (VM-08-003).

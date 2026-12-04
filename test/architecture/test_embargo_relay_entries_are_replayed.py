@@ -174,7 +174,7 @@ OUTSIDE_THE_RELAY: dict[str, str] = {
 
 
 @pytest.mark.spec("RSH-08-004")
-def test_every_embargo_semantic_is_classified():
+def test_every_embargo_semantic_is_classified() -> None:
     replayed = {semantic_type for semantic_type, _ in REPLAYED.values()}
     embargo_semantics = {
         member.value for member in MessageSemantics if "EMBARGO" in member.name
@@ -189,7 +189,7 @@ def test_every_embargo_semantic_is_classified():
 @pytest.mark.spec("RSH-08-004")
 @pytest.mark.spec("EP-09-007")
 @pytest.mark.parametrize("shape", sorted(REPLAYED))
-def test_each_relay_entry_has_exactly_one_replay_slot(shape):
+def test_each_relay_entry_has_exactly_one_replay_slot(shape: str) -> None:
     semantic_type, snapshot = REPLAYED[shape]
     matched = matching_slots(
         semantic_type,
@@ -201,7 +201,7 @@ def test_each_relay_entry_has_exactly_one_replay_slot(shape):
 
 @pytest.mark.spec("EMB-17-003")
 @pytest.mark.parametrize("shape", sorted(IN_FORCE))
-def test_a_reinvite_is_applied_by_the_relay_slot(shape):
+def test_a_reinvite_is_applied_by_the_relay_slot(shape: str) -> None:
     """It proposes nothing, so it never reaches the proposal slot."""
     semantic_type, snapshot = REPLAYED[shape]
     assert matching_slots(
@@ -222,7 +222,7 @@ def test_a_reinvite_is_applied_by_the_relay_slot(shape):
     ],
 )
 def test_the_managers_reject_and_a_participants_take_different_slots(
-    shape, slot
-):
+    shape: str, slot: str
+) -> None:
     """One semantic type, told apart after routing by ``actor`` (ADR-0152)."""
     assert matching_slots(*REPLAYED[shape]) == [slot]

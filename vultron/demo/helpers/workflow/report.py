@@ -70,7 +70,7 @@ _DEMO_REPORT_CONTENT = (
 )
 
 
-def _provision_case_actor(receiver_client) -> None:
+def _provision_case_actor(receiver_client: DataLayerClient) -> None:
     """Provision the CaseActor the receiver's report proposal is addressed to.
 
     ``ProposeReportCaseToActorNode`` sends its proposal to the container's

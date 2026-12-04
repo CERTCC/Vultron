@@ -18,6 +18,7 @@ Spec: ``specs/activity-factories.yaml`` AF-01-001 through AF-04-003.
 """
 
 from datetime import datetime
+from typing import Any
 
 from vultron.wire.as2.factories._construct import build_activity
 from vultron.wire.as2.factories.case._named import _named_case
@@ -40,7 +41,7 @@ def rm_engage_case_activity(
     case: as_VulnerabilityCase | str,
     *,
     at: datetime,
-    **kwargs,
+    **kwargs: Any,
 ) -> as_Join:
     """Build a Join(VulnerabilityCase) — the RA message.
 
@@ -71,7 +72,7 @@ def rm_defer_case_activity(
     case: as_VulnerabilityCase | str,
     *,
     at: datetime,
-    **kwargs,
+    **kwargs: Any,
 ) -> as_Ignore:
     """Build an Ignore(VulnerabilityCase) — the RD message.
 
@@ -102,7 +103,7 @@ def rm_close_case_activity(
     case: as_VulnerabilityCase | str,
     *,
     at: datetime,
-    **kwargs,
+    **kwargs: Any,
 ) -> as_Leave:
     """Build a Leave(VulnerabilityCase) — the RC message.
 

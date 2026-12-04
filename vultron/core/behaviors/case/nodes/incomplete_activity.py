@@ -49,12 +49,12 @@ class ActivityIncompleteNode(py_trees.behaviour.Behaviour):
     that composes it has already found the activity incomplete.
     """
 
-    logger: logging.Logger  # type: ignore[assignment]
+    logger: logging.Logger
 
     def __init__(self, reason: str, name: str | None = None) -> None:
         super().__init__(name=name or self.__class__.__name__)
         self.reason = reason
-        self.logger = node_logger(self)  # type: ignore[assignment]
+        self.logger = node_logger(self)
 
     def update(self) -> Status:
         self.feedback_message = self.reason

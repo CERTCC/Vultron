@@ -50,7 +50,7 @@ class _CsStatusGuardBase(DataLayerConditionWithPorts):
         status_id: str,
         status_obj_fallback: PersistableModel | None = None,
         name: str | None = None,
-    ):
+    ) -> None:
         super().__init__(name=name or self.__class__.__name__)
         self.case_id = case_id
         self.status_id = status_id

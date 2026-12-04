@@ -35,7 +35,7 @@ _BASE = "http://harness-node.test"
 
 
 @pytest.mark.spec("DL-07-013")
-def test_building_a_node_opens_no_store():
+def test_building_a_node_opens_no_store() -> None:
     """No ``primary`` actor is hosted on a node that never created one."""
     iso = create_isolated_actor_app(_BASE, InProcessRouter())
 
@@ -50,7 +50,7 @@ def test_building_a_node_opens_no_store():
     assert open_memory_store_slugs(iso.db_url) == set()
 
 
-def test_dl_opens_the_nodes_own_actor_store_on_first_use():
+def test_dl_opens_the_nodes_own_actor_store_on_first_use() -> None:
     """Reading ``dl`` opens that store, the same instance the routes get."""
     iso = create_isolated_actor_app(
         _BASE, InProcessRouter(), actor_slug="vendor"
@@ -65,7 +65,7 @@ def test_dl_opens_the_nodes_own_actor_store_on_first_use():
         assert client.get("/api/v2/info").json()["actors"] == [iso.actor_id]
 
 
-def test_close_disposes_every_store_the_node_opened():
+def test_close_disposes_every_store_the_node_opened() -> None:
     """``close`` stops the node's whole deployment, not one store."""
     iso = create_isolated_actor_app(
         _BASE, InProcessRouter(), actor_slug="vendor"
@@ -93,7 +93,7 @@ def _probed_node(config: AppConfig | None) -> IsolatedActorApp:
     return iso
 
 
-def test_node_given_a_config_reads_it_in_its_requests():
+def test_node_given_a_config_reads_it_in_its_requests() -> None:
     """AC-4 of #6537: the harness passes a node's config to ``create_app``."""
     own = own_app_config(max_inbox_retry_attempts=2)
     iso = _probed_node(own)
@@ -105,7 +105,7 @@ def test_node_given_a_config_reads_it_in_its_requests():
         iso.close()
 
 
-def test_node_without_a_config_reads_the_process_wide_config():
+def test_node_without_a_config_reads_the_process_wide_config() -> None:
     with config_override(VULTRON_MAX_INBOX_RETRY_ATTEMPTS="13"):
         iso = _probed_node(None)
         assert iso.config is None

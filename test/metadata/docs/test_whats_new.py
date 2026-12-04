@@ -10,6 +10,10 @@ directory-style *relative* URLs (``../../reference/quick_reference/``), which
 resolve correctly both on the deployed sub-path and under ``mkdocs serve``.
 """
 
+from pathlib import Path
+
+import pytest
+
 from vultron.metadata.docs.whats_new import (
     NO_PAGES_MESSAGE,
     keep_existing_pages,
@@ -17,7 +21,9 @@ from vultron.metadata.docs.whats_new import (
 )
 
 
-def test_render_recent_pages_emits_relative_dir_url_not_root_absolute():
+def test_render_recent_pages_emits_relative_dir_url_not_root_absolute() -> (
+    None
+):
     """Links must be page-relative directory URLs, never root-absolute (#3144)."""
     out = render_recent_pages(["docs/reference/quick_reference.md"])
     # The regression: no leading-slash / root-absolute href.
@@ -29,23 +35,23 @@ def test_render_recent_pages_emits_relative_dir_url_not_root_absolute():
     assert ".md)" not in out
 
 
-def test_render_recent_pages_links_to_adr_page():
+def test_render_recent_pages_links_to_adr_page() -> None:
     out = render_recent_pages(["docs/adr/0019-case-log.md"])
     assert "](../../adr/0019-case-log/)" in out
 
 
-def test_render_recent_pages_index_page_collapses_to_directory():
+def test_render_recent_pages_index_page_collapses_to_directory() -> None:
     out = render_recent_pages(["docs/reference/index.md"])
     assert "](../../reference/)" in out
 
 
-def test_render_recent_pages_readme_collapses_to_directory():
+def test_render_recent_pages_readme_collapses_to_directory() -> None:
     """MkDocs serves README.md as the directory index, like index.md."""
     out = render_recent_pages(["docs/adr/archived/README.md"])
     assert "](../../adr/archived/)" in out
 
 
-def test_render_recent_pages_excludes_draft_pages():
+def test_render_recent_pages_excludes_draft_pages() -> None:
     """draft-*.md are dropped by mkdocs draft_docs and would 404 (#3144)."""
     out = render_recent_pages(
         [
@@ -57,7 +63,7 @@ def test_render_recent_pages_excludes_draft_pages():
     assert "quick_reference" in out
 
 
-def test_render_recent_pages_excludes_all_draft_prefixed():
+def test_render_recent_pages_excludes_all_draft_prefixed() -> None:
     """No draft_docs negations remain, so every ``draft-*`` page is excluded.
 
     ``reference/draft-vultron-spec.md`` used to be negated in mkdocs.yml
@@ -74,7 +80,7 @@ def test_render_recent_pages_excludes_all_draft_prefixed():
     assert "quick_reference" in out
 
 
-def test_render_recent_pages_excludes_developer_tree():
+def test_render_recent_pages_excludes_developer_tree() -> None:
     """developer/ pages are draft_docs (DOCBW-03-004) — excluded from prod build."""
     out = render_recent_pages(
         [
@@ -86,7 +92,7 @@ def test_render_recent_pages_excludes_developer_tree():
     assert "quick_reference" in out
 
 
-def test_render_recent_pages_excludes_the_withheld_namespace():
+def test_render_recent_pages_excludes_the_withheld_namespace() -> None:
     """`ns/` is draft_docs since #3549, so linking to it 404s.
 
     This is the regression that shipped: `ns/` was added to `draft_docs` while
@@ -105,7 +111,7 @@ def test_render_recent_pages_excludes_the_withheld_namespace():
     assert "quick_reference" in out
 
 
-def test_render_recent_pages_includes_a_not_in_nav_page():
+def test_render_recent_pages_includes_a_not_in_nav_page() -> None:
     """`not_in_nav` is not `draft_docs`: those pages are built and linkable.
 
     The ontology tombstone is the case that matters — #3551 keeps it answering a
@@ -116,7 +122,9 @@ def test_render_recent_pages_includes_a_not_in_nav_page():
     assert "](../../reference/ontology/)" in out
 
 
-def test_publication_filter_is_derived_from_mkdocs_yml(monkeypatch):
+def test_publication_filter_is_derived_from_mkdocs_yml(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """The exclusion set is read from mkdocs.yml, not mirrored in this module.
 
     Pins the mechanism rather than today's values: a page excluded only because
@@ -140,7 +148,7 @@ def test_publication_filter_is_derived_from_mkdocs_yml(monkeypatch):
         whats_new._unpublished_spec.cache_clear()
 
 
-def test_render_recent_pages_docs_root_index_does_not_crash():
+def test_render_recent_pages_docs_root_index_does_not_crash() -> None:
     """docs/index.md collapses to "" — relpath must not raise (#3144)."""
     out = render_recent_pages(["docs/index.md"])
     # From docs/about/whats_new.md up to the docs root is ../../ (two levels).
@@ -148,7 +156,7 @@ def test_render_recent_pages_docs_root_index_does_not_crash():
     assert "[Home]" in out
 
 
-def test_render_recent_pages_index_title_uses_directory_name():
+def test_render_recent_pages_index_title_uses_directory_name() -> None:
     """Index/README pages are titled after their directory, not "Index"/"Readme"."""
     out = render_recent_pages(
         ["docs/reference/index.md", "docs/adr/archived/README.md"]
@@ -159,21 +167,21 @@ def test_render_recent_pages_index_title_uses_directory_name():
     assert "[Readme]" not in out
 
 
-def test_render_recent_pages_self_link_is_relative():
+def test_render_recent_pages_self_link_is_relative() -> None:
     out = render_recent_pages(["docs/about/whats_new.md"])
     assert "](./)" in out
 
 
-def test_render_recent_pages_humanizes_title():
+def test_render_recent_pages_humanizes_title() -> None:
     out = render_recent_pages(["docs/reference/quick_reference.md"])
     assert "[Quick Reference]" in out
 
 
-def test_render_recent_pages_empty_returns_placeholder():
+def test_render_recent_pages_empty_returns_placeholder() -> None:
     assert render_recent_pages([]) == NO_PAGES_MESSAGE
 
 
-def test_render_recent_pages_filters_non_navigable():
+def test_render_recent_pages_filters_non_navigable() -> None:
     """Underscore-prefixed and includes/ paths are excluded from nav."""
     out = render_recent_pages(
         [
@@ -187,7 +195,7 @@ def test_render_recent_pages_filters_non_navigable():
     assert "quick_reference" in out
 
 
-def test_keep_existing_pages_drops_renamed_or_deleted(tmp_path):
+def test_keep_existing_pages_drops_renamed_or_deleted(tmp_path: Path) -> None:
     """git reports the pre-rename path; if the file is gone its link 404s (#3144)."""
     (tmp_path / "docs" / "adr").mkdir(parents=True)
     (tmp_path / "docs" / "adr" / "0019-new-name.md").write_text("x")
@@ -204,7 +212,7 @@ def test_keep_existing_pages_drops_renamed_or_deleted(tmp_path):
     assert kept == ["docs/adr/0019-new-name.md"]
 
 
-def test_render_recent_pages_sorts_and_dedups():
+def test_render_recent_pages_sorts_and_dedups() -> None:
     out = render_recent_pages(
         [
             "docs/reference/b.md",

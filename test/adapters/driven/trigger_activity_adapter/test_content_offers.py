@@ -19,6 +19,7 @@ its product, and its answers take the product offer's kind.
 """
 
 import json
+from collections.abc import Callable
 from typing import Any
 
 import pytest
@@ -54,7 +55,7 @@ _VENDOR_RECORD = f"{_CASE}/participants/vendor"
 
 
 def _adapter_holding(
-    monkeypatch: pytest.MonkeyPatch, held: Any
+    monkeypatch: pytest.MonkeyPatch, held: as_Activity
 ) -> TriggerActivityAdapter:
     """An adapter whose store holds *held* as the received *_OFFER_ID*."""
     monkeypatch.setattr(
@@ -69,7 +70,7 @@ def _adapter_holding(
 
 def test_an_id_held_as_another_activity_is_no_offer_to_answer(
     monkeypatch: pytest.MonkeyPatch,
-):
+) -> None:
     held = make(
         as_Add,
         actor=_OFFERER,
@@ -84,7 +85,7 @@ def test_an_id_held_as_another_activity_is_no_offer_to_answer(
 
 def test_an_offer_of_no_item_or_reference_has_no_offered_content(
     monkeypatch: pytest.MonkeyPatch,
-):
+) -> None:
     held = recommend_actor_activity(
         _MANAGER, target=_CASE, actor=_OFFERER, to=[_MANAGER], at=authored_at()
     )
@@ -145,7 +146,9 @@ def _hold(adapter: TriggerActivityAdapter, offer: as_Activity) -> None:
 
 @pytest.mark.spec("CM-36-005")
 @pytest.mark.parametrize("make_offer", [_offer_product, _offer_product_update])
-def test_a_held_product_offer_offers_its_product(make_offer):
+def test_a_held_product_offer_offers_its_product(
+    make_offer: Callable[..., Any],
+) -> None:
     adapter = _held_manager()
     offer = make_offer()
     _hold(adapter, offer)
@@ -174,8 +177,11 @@ def test_a_held_product_offer_offers_its_product(make_offer):
     ],
 )
 def test_the_answers_to_a_product_offer_take_its_kind(
-    monkeypatch: pytest.MonkeyPatch, make_offer, accept_type, reject_type
-):
+    monkeypatch: pytest.MonkeyPatch,
+    make_offer: Callable[..., Any],
+    accept_type: str,
+    reject_type: str,
+) -> None:
     """The Accept and the Reject embed the held offer, in its own kind."""
     adapter = _held_manager()
     offer = make_offer()
@@ -214,7 +220,7 @@ def test_the_answers_to_a_product_offer_take_its_kind(
 
 
 @pytest.mark.spec("CM-36-005")
-def test_a_product_answer_embeds_the_offer_with_its_vendor_record():
+def test_a_product_answer_embeds_the_offer_with_its_vendor_record() -> None:
     adapter = _held_manager()
     offer = _offer_product()
     _hold(adapter, offer)

@@ -1,6 +1,7 @@
 """Tests for vultron.wire.as2.parser."""
 
 from datetime import UTC
+from typing import Never
 
 import pytest
 
@@ -30,20 +31,20 @@ PUBLISHED = "2026-03-04T05:06:07+00:00"
 
 
 @pytest.mark.spec("MV-01-001")
-def test_parse_activity_raises_missing_type_when_type_absent():
+def test_parse_activity_raises_missing_type_when_type_absent() -> None:
     with pytest.raises(VultronParseMissingTypeError):
         parse_activity({})
 
 
 @pytest.mark.spec("MV-01-001")
 @pytest.mark.spec("MV-04-001")
-def test_parse_activity_raises_unknown_type_for_unrecognized_type():
+def test_parse_activity_raises_unknown_type_for_unrecognized_type() -> None:
     with pytest.raises(VultronParseUnknownTypeError):
         parse_activity({"type": "NoSuchActivityType"})
 
 
 @pytest.mark.spec("MV-04-001")
-def test_parse_activity_refuses_a_known_type_that_is_not_an_activity():
+def test_parse_activity_refuses_a_known_type_that_is_not_an_activity() -> None:
     """A vocabulary type that is not an activity cannot be one at top level."""
     with pytest.raises(VultronParseUnknownTypeError, match="not an activity"):
         parse_activity(
@@ -58,7 +59,7 @@ def test_parse_activity_refuses_a_known_type_that_is_not_an_activity():
 @pytest.mark.spec("MV-04-001")
 @pytest.mark.spec("MV-04-004")
 @pytest.mark.spec("VAM-01-007")
-def test_parse_activity_keeps_an_inline_object_of_unknown_type():
+def test_parse_activity_keeps_an_inline_object_of_unknown_type() -> None:
     """Only the activity's own ``type`` is refused at parse (MV-04-001).
 
     An inline object whose ``type`` names no wire class is left to its parent
@@ -94,7 +95,9 @@ def test_parse_activity_keeps_an_inline_object_of_unknown_type():
 @pytest.mark.spec("MV-03-002")
 @pytest.mark.spec("CS-08-001")
 @pytest.mark.parametrize("blank", BLANKS)
-def test_parse_activity_reads_blank_type_as_missing_not_unknown(blank: str):
+def test_parse_activity_reads_blank_type_as_missing_not_unknown(
+    blank: str,
+) -> None:
     """A blank ``type`` names no type, so it is absence, not an unknown type.
 
     The distinction is observable: the inbox adapter maps
@@ -117,7 +120,7 @@ def test_parse_activity_reads_blank_type_as_missing_not_unknown(blank: str):
 @pytest.mark.spec("MV-01-001")
 @pytest.mark.spec("CLP-15-004")
 @pytest.mark.spec("CLP-15-008")
-def test_parse_activity_raises_missing_published_when_absent():
+def test_parse_activity_raises_missing_published_when_absent() -> None:
     """An inbound activity without ``published`` is malformed, not correctable.
 
     ``as_Base`` declares ``published`` with ``default_factory=now_utc`` so the
@@ -139,7 +142,7 @@ def test_parse_activity_raises_missing_published_when_absent():
 
 @pytest.mark.spec("CLP-15-004")
 @pytest.mark.spec("CLP-15-008")
-def test_parse_activity_rejects_explicit_null_published():
+def test_parse_activity_rejects_explicit_null_published() -> None:
     """``"published": null`` is absence spelled out, and refused the same way."""
     with pytest.raises(VultronParseMissingPublishedError):
         parse_activity(
@@ -156,7 +159,7 @@ def test_parse_activity_rejects_explicit_null_published():
 @pytest.mark.spec("CS-08-001")
 @pytest.mark.parametrize("blank", BLANKS)
 @pytest.mark.spec("CLP-15-008")
-def test_parse_activity_rejects_blank_published(blank: str):
+def test_parse_activity_rejects_blank_published(blank: str) -> None:
     """A blank ``published`` carries no claimed time, so it is absence.
 
     CLP-15-008 refuses an inbound activity that "carries no ``published``", and
@@ -178,7 +181,7 @@ def test_parse_activity_rejects_blank_published(blank: str):
 
 @pytest.mark.spec("MV-03-002")
 @pytest.mark.spec("CLP-15-008")
-def test_parse_activity_reports_unparseable_published_as_malformed():
+def test_parse_activity_reports_unparseable_published_as_malformed() -> None:
     """Blank is absence; garbage is malformed, and the two stay distinct.
 
     Pins the boundary the blank guard must not cross.  A bare falsy check would
@@ -199,7 +202,7 @@ def test_parse_activity_reports_unparseable_published_as_malformed():
 
 @pytest.mark.spec("CLP-15-004")
 @pytest.mark.spec("CLP-15-008")
-def test_parse_activity_raises_missing_published_for_empty_string():
+def test_parse_activity_raises_missing_published_for_empty_string() -> None:
     """``"published": ""`` is absence-by-empty-value and refused the same way.
 
     ``body.get("published") is None`` evaluates to False for ``""``, so an
@@ -220,7 +223,7 @@ def test_parse_activity_raises_missing_published_for_empty_string():
 
 @pytest.mark.spec("CLP-15-004")
 @pytest.mark.spec("CLP-15-008")
-def test_parse_activity_preserves_the_senders_published_verbatim():
+def test_parse_activity_preserves_the_senders_published_verbatim() -> None:
     """The guard is non-vacuous only if the sender's value survives parsing.
 
     Pins the value against the receiver's clock: a regression that reinstated
@@ -243,13 +246,17 @@ def test_parse_activity_preserves_the_senders_published_verbatim():
 
 
 @pytest.mark.spec("MV-01-001")
-def test_parse_activity_raises_validation_error_for_invalid_data(monkeypatch):
+def test_parse_activity_raises_validation_error_for_invalid_data(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     from vultron.wire.as2 import parser as p
     from vultron.wire.as2.vocab.base.objects.activities.base import as_Activity
 
     class _FailingModel(as_Activity):
         @classmethod
-        def model_validate(cls, data, **kwargs):  # type: ignore[override]
+        def model_validate(
+            cls, data: dict[str, str], **kwargs: object
+        ) -> Never:
             raise ValueError("bad data")
 
     monkeypatch.setattr(p, "resolve_wire_type", lambda _: _FailingModel)
@@ -258,7 +265,7 @@ def test_parse_activity_raises_validation_error_for_invalid_data(monkeypatch):
 
 
 @pytest.mark.spec("MV-01-001")
-def test_parse_activity_returns_typed_activity_for_valid_create():
+def test_parse_activity_returns_typed_activity_for_valid_create() -> None:
     from vultron.wire.as2.vocab.base.objects.activities.transitive import (
         as_Create,
     )
@@ -318,7 +325,7 @@ def _invite_response_body(activity_type: str) -> dict[str, object]:
 )
 def test_parse_activity_extracts_invite_response_semantics_from_nested_stub_case(
     activity_type: str, expected_semantics: MessageSemantics
-):
+) -> None:
     parsed = parse_activity(_invite_response_body(activity_type))
 
     event = extract_event(parsed)
@@ -341,7 +348,9 @@ def test_parse_activity_extracts_invite_response_semantics_from_nested_stub_case
 @pytest.mark.spec("CS-08-001")
 @pytest.mark.spec("MV-04-003")
 @pytest.mark.spec("CLP-15-011")
-def test_parse_activity_refuses_a_nested_object_whose_published_is_blank():
+def test_parse_activity_refuses_a_nested_object_whose_published_is_blank() -> (
+    None
+):
     """A blank nested ``published`` is refused, never degraded to a ``Link``.
 
     ``_expand_inline_value`` types nested dicts so pattern matching can see the
@@ -362,7 +371,9 @@ def test_parse_activity_refuses_a_nested_object_whose_published_is_blank():
 
 @pytest.mark.spec("MV-04-003")
 @pytest.mark.spec("MV-10-009")
-def test_parse_activity_refuses_malformed_nested_object_of_known_type():
+def test_parse_activity_refuses_malformed_nested_object_of_known_type() -> (
+    None
+):
     """A nested object we recognised but cannot validate is refused, not degraded.
 
     Substituting the raw dict is silent data loss: the parent accepts it as a
@@ -381,7 +392,9 @@ def test_parse_activity_refuses_malformed_nested_object_of_known_type():
 @pytest.mark.spec("ARCH-22-001")
 @pytest.mark.spec("MV-04-003")
 @pytest.mark.spec("MV-04-004")
-def test_parse_activity_keeps_inline_actor_subtype_with_inline_collections():
+def test_parse_activity_keeps_inline_actor_subtype_with_inline_collections() -> (
+    None
+):
     """An inline actor's subtype must survive its ``inbox``/``outbox``.
 
     ``OrderedCollection`` was once registered only in ``CORE_TYPE_MAP``, so
@@ -429,7 +442,9 @@ def test_parse_activity_keeps_inline_actor_subtype_with_inline_collections():
         )
 
 
-def test_parsing_activity_line_is_debug_not_info(caplog):
+def test_parsing_activity_line_is_debug_not_info(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
     """ "Parsing activity from body" is HTTP handler internals (SL-04-007)."""
     import logging
 
@@ -470,7 +485,9 @@ NON_STRING_TYPES: tuple[object, ...] = (
 @pytest.mark.spec("MV-04-001")
 @pytest.mark.spec("MV-03-002")
 @pytest.mark.parametrize("bad_type", NON_STRING_TYPES)
-def test_parse_activity_reports_non_string_type_as_unknown(bad_type: object):
+def test_parse_activity_reports_non_string_type_as_unknown(
+    bad_type: object,
+) -> None:
     """A non-string ``type`` is an unknown type, never an escaping exception.
 
     ``find_in_vocabulary`` resolves by dict membership, so an unhashable
@@ -492,7 +509,7 @@ def test_parse_activity_reports_non_string_type_as_unknown(bad_type: object):
 
 
 @pytest.mark.spec("MV-04-003")
-def test_refusal_of_malformed_inline_object_names_the_field_path():
+def test_refusal_of_malformed_inline_object_names_the_field_path() -> None:
     """A refusal must say *where* the fault is, not only which type failed.
 
     ``_expand_inline_value`` recurses before it raises, so naming just the
@@ -522,7 +539,7 @@ def test_refusal_of_malformed_inline_object_names_the_field_path():
 @pytest.mark.spec("MV-04-003")
 @pytest.mark.spec("ARCH-22-001")
 @pytest.mark.spec("MV-04-004")
-def test_inline_ordered_collection_resolves_to_the_wire_class():
+def test_inline_ordered_collection_resolves_to_the_wire_class() -> None:
     """An inline ``OrderedCollection`` must resolve to the wire class.
 
     ``find_in_vocabulary`` falls back to the core map (ARCH-12-014), where
@@ -554,7 +571,9 @@ def test_inline_ordered_collection_resolves_to_the_wire_class():
 @pytest.mark.spec("CS-08-001")
 @pytest.mark.parametrize("field", ["target", "origin", "object", "actor"])
 @pytest.mark.parametrize("blank", BLANKS)
-def test_parse_activity_rejects_blank_reference(field: str, blank: str):
+def test_parse_activity_rejects_blank_reference(
+    field: str, blank: str
+) -> None:
     """A blank reference names no resource, so the activity is refused.
 
     Before #3876 the wire reference aliases carried bare ``str``, so an inbound
@@ -577,7 +596,7 @@ def test_parse_activity_rejects_blank_reference(field: str, blank: str):
 
 
 @pytest.mark.spec("CS-08-001")
-def test_parse_activity_keeps_a_non_blank_target():
+def test_parse_activity_keeps_a_non_blank_target() -> None:
     """The control for the blank-reference refusal: a real IRI still parses."""
     activity = parse_activity(
         {
@@ -593,7 +612,9 @@ def test_parse_activity_keeps_a_non_blank_target():
 
 
 @pytest.mark.parametrize("owner", [None, *BLANKS, "absent"])
-def test_parse_activity_refuses_inbound_case_without_owner(owner: object):
+def test_parse_activity_refuses_inbound_case_without_owner(
+    owner: object,
+) -> None:
     """An inbound case naming no owner is refused at the parse edge.
 
     Every case has an owner: its genesis hash, and so its whole ledger chain,
@@ -621,7 +642,9 @@ def test_parse_activity_refuses_inbound_case_without_owner(owner: object):
 
 
 @pytest.mark.spec("CLP-15-011")
-def test_missing_claimed_time_refusal_reads_the_object_alone_without_a_position():
+def test_missing_claimed_time_refusal_reads_the_object_alone_without_a_position() -> (
+    None
+):
     """A refusal raised for the object itself names no position, only the rule."""
     from pydantic import ValidationError
 
@@ -644,7 +667,7 @@ def test_missing_claimed_time_refusal_reads_the_object_alone_without_a_position(
     assert str(refused.value).startswith("Missing 'published': ")
 
 
-def test_missing_claimed_time_refusal_ignores_other_faults():
+def test_missing_claimed_time_refusal_ignores_other_faults() -> None:
     """Any other validation fault is left to the caller's schema-fault refusal."""
     from vultron.wire.as2.parser import refuse_missing_claimed_time
 
@@ -667,7 +690,9 @@ def network_blocked(monkeypatch: pytest.MonkeyPatch) -> None:
 
 @pytest.mark.spec("VM-10-003")
 @pytest.mark.usefixtures("network_blocked")
-def test_parse_activity_processes_the_vultron_context_without_fetching_it():
+def test_parse_activity_processes_the_vultron_context_without_fetching_it() -> (
+    None
+):
     """A receiver processes a message without dereferencing its ``@context``.
 
     The Vultron context URI (VM-10-001) does not resolve yet, so a receiver
@@ -694,7 +719,9 @@ def test_parse_activity_processes_the_vultron_context_without_fetching_it():
 
 @pytest.mark.spec("AKM-02-006")
 @pytest.mark.spec("MV-10-011")
-def test_a_partial_inline_case_participant_is_a_reference_not_filled_in():
+def test_a_partial_inline_case_participant_is_a_reference_not_filled_in() -> (
+    None
+):
     """A receiver records no participant state the sender did not send.
 
     A ``Remove`` whose ``object`` is only ``{id, type: CaseParticipant}``

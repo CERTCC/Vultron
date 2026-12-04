@@ -21,14 +21,19 @@ Provides API v2 tests
 
 from datetime import timedelta
 
+import pytest
+from _pytest.monkeypatch import MonkeyPatch
+from fastapi.testclient import TestClient
+
 from test.support.objects import make, with_times
+from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.adapters.driven.db_record import object_to_record
 from vultron.core.models._helpers import clock as helpers_clock, now_utc
 from vultron.demo.determinism import SteppingClock
-from vultron.wire.as2.vocab.base.objects.actors import as_Person
+from vultron.wire.as2.vocab.base.objects.actors import as_Person, as_Service
 
 
-def _pin_clock_past_a_second_boundary(monkeypatch) -> None:
+def _pin_clock_past_a_second_boundary(monkeypatch: MonkeyPatch) -> None:
     """Move ``now_utc()`` an hour ahead of the instant the actor was created.
 
     A stored actor must read back equal to itself however much wall-clock
@@ -45,7 +50,7 @@ def _pin_clock_past_a_second_boundary(monkeypatch) -> None:
     )
 
 
-def test_version(client):
+def test_version(client: TestClient) -> None:
     """Test the /version endpoint"""
     response = client.get("/version")
     assert response.status_code == 200
@@ -54,7 +59,7 @@ def test_version(client):
     assert isinstance(data["version"], str)
 
 
-def test_datalayer_empty(client):
+def test_datalayer_empty(client: TestClient) -> None:
     """Test the /actors endpoint when no actors exist"""
     response = client.get("/actors")
     assert response.status_code == 200
@@ -63,7 +68,9 @@ def test_datalayer_empty(client):
     assert len(data) == 0
 
 
-def test_datalayer_get_nonexistent_actor(client, dl_route_key):
+def test_datalayer_get_nonexistent_actor(
+    client: TestClient, dl_route_key: str
+) -> None:
     """Test retrieving an actor that does not exist.
 
     The segment names the type an actor would be stored as, so the 404
@@ -76,8 +83,12 @@ def test_datalayer_get_nonexistent_actor(client, dl_route_key):
 
 
 def test_datalayer_get_existing_actor(
-    client, datalayer, dl_route_key, hosted_actor, monkeypatch
-):
+    client: TestClient,
+    datalayer: SqliteDataLayer,
+    dl_route_key: str,
+    hosted_actor: as_Service,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """Test retrieving an existing actor by its type and ID.
 
     The read lands in a later wall-clock second than the create, so the
@@ -103,8 +114,12 @@ def test_datalayer_get_existing_actor(
 
 
 def test_datalayer_get_existing_actor_by_id(
-    client, datalayer, dl_route_key, hosted_actor, monkeypatch
-):
+    client: TestClient,
+    datalayer: SqliteDataLayer,
+    dl_route_key: str,
+    hosted_actor: as_Service,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """Test retrieving an existing actor directly by ID.
 
     Same clock pin as ``test_datalayer_get_existing_actor``: the read is in a

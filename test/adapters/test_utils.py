@@ -20,7 +20,7 @@ _UUID_PATTERN = re.compile(
 )
 
 
-def test_parse_id_extracts_components_correctly():
+def test_parse_id_extracts_components_correctly() -> None:
     base_url = "https://test.vultron.local/"
     for object_type in ["Actor", "Activity", "Collection"]:
         object_id = new_object_id(prefix=f"{base_url}{object_type}")
@@ -30,7 +30,7 @@ def test_parse_id_extracts_components_correctly():
         assert _UUID_PATTERN.fullmatch(parsed["object_id"]) is not None
 
 
-def test_parse_id_splits_a_urn_uuid_id():
+def test_parse_id_splits_a_urn_uuid_id() -> None:
     object_id = new_object_id()
     parsed = utils.parse_id(object_id)
     assert parsed["base_url"] == URN_UUID_PREFIX

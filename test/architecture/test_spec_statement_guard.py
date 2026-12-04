@@ -34,7 +34,7 @@ from vultron.metadata.specs.statement_style import (
 
 @pytest.mark.spec_corpus
 @pytest.mark.spec("MS-03-007")
-def test_no_pr_adds_a_compound_statement():
+def test_no_pr_adds_a_compound_statement() -> None:
     """No compound statement in HEAD that the merge base lacks."""
     check = added_since_base(
         unexcused_compound_statements,

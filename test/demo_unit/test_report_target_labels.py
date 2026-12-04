@@ -46,13 +46,13 @@ def _timeline(scenario: str) -> list[CaseTimelineEvent]:
     return build_timeline({"case-actor": ledger.entries})
 
 
-def test_every_scenario_has_a_recording():
+def test_every_scenario_has_a_recording() -> None:
     assert _SCENARIOS
 
 
 @pytest.mark.spec("DRPT-03-009")
 @pytest.mark.parametrize("scenario", _SCENARIOS)
-def test_no_target_cell_shows_an_opaque_id(scenario):
+def test_no_target_cell_shows_an_opaque_id(scenario: str) -> None:
     opaque = [
         (event.log_index, event.target_label)
         for event in _timeline(scenario)
@@ -63,7 +63,7 @@ def test_no_target_cell_shows_an_opaque_id(scenario):
 
 @pytest.mark.spec("DRPT-03-009")
 @pytest.mark.parametrize("scenario", _SCENARIOS)
-def test_no_summary_shows_an_opaque_id(scenario):
+def test_no_summary_shows_an_opaque_id(scenario: str) -> None:
     opaque = [
         (event.log_index, event.summary)
         for event in _timeline(scenario)
@@ -105,7 +105,7 @@ def _seat() -> dict:
 
 
 @pytest.mark.spec("DRPT-03-001")
-def test_a_case_destination_reads_case():
+def test_a_case_destination_reads_case() -> None:
     note = _entry(
         {
             "type": "Add",
@@ -119,7 +119,7 @@ def test_a_case_destination_reads_case():
 
 
 @pytest.mark.spec("DRPT-03-001")
-def test_a_participant_destination_reads_the_actor_it_stands_for():
+def test_a_participant_destination_reads_the_actor_it_stands_for() -> None:
     named = _entry(
         {
             "type": "Create",

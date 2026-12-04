@@ -50,7 +50,7 @@ def _fields(**overrides: Any) -> dict[str, Any]:
 @pytest.mark.parametrize(
     "missing", ["kind", "semantic_type", "log_index", "committed_at"]
 )
-def test_a_record_missing_a_required_field_is_refused(missing):
+def test_a_record_missing_a_required_field_is_refused(missing: str) -> None:
     fields = _fields()
     del fields[missing]
     with pytest.raises(ValidationError):
@@ -58,7 +58,7 @@ def test_a_record_missing_a_required_field_is_refused(missing):
 
 
 @pytest.mark.spec("CEH-03-002")
-def test_the_kind_comes_from_a_closed_enumeration():
+def test_the_kind_comes_from_a_closed_enumeration() -> None:
     with pytest.raises(ValidationError):
         CaseEvent(**_fields(kind="report_reopened"))
     assert CaseEvent(**_fields(kind=CSEvent.V)).kind is CSEvent.V
@@ -66,13 +66,13 @@ def test_the_kind_comes_from_a_closed_enumeration():
 
 @pytest.mark.spec("CEH-03-002")
 @pytest.mark.spec("CEH-04-002")
-def test_every_report_management_state_entered_has_a_kind():
+def test_every_report_management_state_entered_has_a_kind() -> None:
     assert set(RM_EVENT_KINDS) == set(RM) - {RM.START}
     assert len(set(RM_EVENT_KINDS.values())) == len(RM_EVENT_KINDS)
 
 
 @pytest.mark.spec("CEH-03-003")
-def test_a_participant_event_names_its_participant():
+def test_a_participant_event_names_its_participant() -> None:
     with pytest.raises(ValidationError, match="name its participant"):
         CaseEvent(**_fields(participant=None))
     event = CaseEvent(**_fields())
@@ -81,7 +81,7 @@ def test_a_participant_event_names_its_participant():
 
 
 @pytest.mark.spec("CEH-03-004")
-def test_a_case_event_records_the_case_rather_than_a_participant():
+def test_a_case_event_records_the_case_rather_than_a_participant() -> None:
     with pytest.raises(ValidationError, match="must not name a participant"):
         CaseEvent(**_fields(kind=CSEvent.P))
     event = CaseEvent(**_fields(kind=CSEvent.P, participant=None))
@@ -92,7 +92,7 @@ def test_a_case_event_records_the_case_rather_than_a_participant():
 @pytest.mark.spec("CEH-03-005")
 @pytest.mark.spec("CEH-03-006")
 @pytest.mark.spec("CEH-03-009")
-def test_the_record_carries_index_stamp_and_semantic_type():
+def test_the_record_carries_index_stamp_and_semantic_type() -> None:
     event = CaseEvent(**_fields())
     assert event.log_index == 3
     assert event.committed_at == _AT
@@ -108,14 +108,14 @@ def test_the_record_carries_index_stamp_and_semantic_type():
 
 @pytest.mark.spec("CEH-03-007")
 @pytest.mark.spec("CEH-03-008")
-def test_the_claimed_time_is_its_own_field_and_may_be_absent():
+def test_the_claimed_time_is_its_own_field_and_may_be_absent() -> None:
     claimed = datetime(2025, 12, 31, tzinfo=UTC)
     assert CaseEvent(**_fields(claimed_at=claimed)).claimed_at == claimed
     assert CaseEvent(**_fields()).claimed_at is None
 
 
 @pytest.mark.spec("CEH-03-010")
-def test_gap_labels_come_from_a_closed_enumeration_once_each():
+def test_gap_labels_come_from_a_closed_enumeration_once_each() -> None:
     event = CaseEvent(**_fields(gaps=[GapLabel.SEATED_AT_CREATION]))
     assert event.gaps == [GapLabel.SEATED_AT_CREATION]
     with pytest.raises(ValidationError):
@@ -129,7 +129,7 @@ def test_gap_labels_come_from_a_closed_enumeration_once_each():
 
 
 @pytest.mark.spec("CEH-04-009")
-def test_a_consent_event_must_name_its_embargo():
+def test_a_consent_event_must_name_its_embargo() -> None:
     with pytest.raises(ValidationError, match="name its embargo"):
         CaseEvent(**_fields(kind=EventKind.CONSENT_AGREED))
     with pytest.raises(ValidationError, match="names no embargo"):
@@ -137,7 +137,7 @@ def test_a_consent_event_must_name_its_embargo():
 
 
 @pytest.mark.spec("CEH-04-006")
-def test_an_embargo_exit_says_whether_it_reached_its_end_time():
+def test_an_embargo_exit_says_whether_it_reached_its_end_time() -> None:
     exit_fields = _fields(
         kind=EventKind.EMBARGO_EXIT,
         participant=None,
@@ -153,18 +153,18 @@ def test_an_embargo_exit_says_whether_it_reached_its_end_time():
 
 
 @pytest.mark.spec("CEH-04-007")
-def test_only_an_embargo_exit_carries_a_cause():
+def test_only_an_embargo_exit_carries_a_cause() -> None:
     with pytest.raises(ValidationError, match="only an embargo exit"):
         CaseEvent(**_fields(exit_cause={"kind": "OTHER"}))
 
 
-def test_only_an_embargo_start_replaces_an_embargo():
+def test_only_an_embargo_start_replaces_an_embargo() -> None:
     with pytest.raises(ValidationError, match="only an embargo start"):
         CaseEvent(**_fields(replaces_embargo_id="urn:uuid:embargo-0"))
 
 
 @pytest.mark.spec("CEH-04-017")
-def test_an_invitation_carries_its_rsvp_deadline_and_only_it_may():
+def test_an_invitation_carries_its_rsvp_deadline_and_only_it_may() -> None:
     invited = _fields(
         kind=EventKind.CONSENT_INVITED, embargo_id="urn:uuid:embargo-1"
     )
@@ -177,7 +177,7 @@ def test_an_invitation_carries_its_rsvp_deadline_and_only_it_may():
 
 
 @pytest.mark.spec("CEH-04-018")
-def test_the_case_close_belongs_to_the_case():
+def test_the_case_close_belongs_to_the_case() -> None:
     event = CaseEvent(
         **_fields(
             kind=EventKind.CASE_CLOSED,

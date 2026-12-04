@@ -11,7 +11,7 @@ from vultron.metadata.adr.decision_audit_inventory import (
 
 
 @pytest.fixture(scope="module")
-def inventory():
+def inventory() -> list[Candidate]:
     """Full real-repo inventory, built once and shared.
 
     The build loads the full spec registry (~3s); the tests that use this
@@ -23,12 +23,12 @@ def inventory():
 
 
 class TestScoring:
-    def test_no_signals_scores_zero(self):
+    def test_no_signals_scores_zero(self) -> None:
         c = Candidate(id="X-01", kind="spec-group", blast_radius=99)
         assert c.deficit == 0
         assert c.score == 0
 
-    def test_high_value_signal_outranks_weak_mention(self):
+    def test_high_value_signal_outranks_weak_mention(self) -> None:
         """A moved-premise signal on a low-blast group beats a bare mention
         on a high-blast group — the weighting is the whole point."""
         strong = Candidate(
@@ -45,7 +45,7 @@ class TestScoring:
         )
         assert strong.score > weak.score  # (2+1)*3=9 > (6+1)*1=7
 
-    def test_blast_radius_floor(self):
+    def test_blast_radius_floor(self) -> None:
         """A strong signal with zero dependents still scores above zero."""
         c = Candidate(
             id="A-01",
@@ -55,7 +55,7 @@ class TestScoring:
         )
         assert c.score == 3  # (0+1)*3
 
-    def test_deficit_is_weighted_sum_not_count(self):
+    def test_deficit_is_weighted_sum_not_count(self) -> None:
         c = Candidate(
             id="A-01",
             kind="adr",
@@ -64,7 +64,7 @@ class TestScoring:
         )
         assert c.deficit == 3  # 2 + 1, not 2
 
-    def test_signal_weight_prefix_matching(self):
+    def test_signal_weight_prefix_matching(self) -> None:
         assert _signal_weight("derives-from-non-accepted-adr:ADR-0015=x") == 3
         assert _signal_weight("status=proposed") == 2
         assert _signal_weight("cites-superseded:ADR-0015") == 2
@@ -73,20 +73,20 @@ class TestScoring:
 
 
 class TestProblemWordScan:
-    def test_captures_four_digit_adr_id(self):
+    def test_captures_four_digit_adr_id(self) -> None:
         """A 4-digit ADR id near a problem word must be flagged. A 2-digit-only
         id pattern would never match ADR-NNNN, leaving the ADR
         named-in-learnings signal permanently dead (the fix's whole point)."""
         text = "ADR-0033 is stale and should be reworked."
         assert "ADR-0033" in _ids_near_problem_words(text)
 
-    def test_captures_spec_id_and_group_prefix(self):
+    def test_captures_spec_id_and_group_prefix(self) -> None:
         text = "CM-15-001 contradicts the codebase."
         hits = _ids_near_problem_words(text)
         assert "CM-15-001" in hits
         assert "CM-15" in hits  # two-segment group prefix also recorded
 
-    def test_no_problem_word_flags_nothing(self):
+    def test_no_problem_word_flags_nothing(self) -> None:
         assert (
             _ids_near_problem_words("ADR-0033 is fine; CM-15 works.") == set()
         )
@@ -94,7 +94,9 @@ class TestProblemWordScan:
 
 @pytest.mark.integration
 class TestBuildInventory:
-    def test_real_repo_produces_ranked_candidates(self, inventory):
+    def test_real_repo_produces_ranked_candidates(
+        self, inventory: list[Candidate]
+    ) -> None:
         assert inventory, "inventory should not be empty on the real repo"
         # sorted by score descending
         scores = [c.score for c in inventory]
@@ -102,19 +104,21 @@ class TestBuildInventory:
         # every listed candidate has at least one signal
         assert all(c.signals for c in inventory)
 
-    def test_both_artifact_types_present(self, inventory):
+    def test_both_artifact_types_present(
+        self, inventory: list[Candidate]
+    ) -> None:
         kinds = {c.kind for c in inventory}
         assert "adr" in kinds
         assert "spec-group" in kinds
 
-    def test_kind_filter(self, inventory):
+    def test_kind_filter(self, inventory: list[Candidate]) -> None:
         # Derive per-kind views from the shared full inventory rather than
         # rebuilding (each rebuild is ~5s).
         assert {c.kind for c in inventory if c.kind == "adr"} == {"adr"}
         spec_only = build_inventory(kinds=("spec",))
         assert all(c.kind == "spec-group" for c in spec_only)
 
-    def test_known_landmine_surfaces(self, inventory):
+    def test_known_landmine_surfaces(self, inventory: list[Candidate]) -> None:
         """EMB-04's derivation reaches an ADR that is not accepted.
 
         The moved-premise signal has to fire for it — the ISSUE-1272 class of
@@ -141,7 +145,9 @@ class TestBuildInventory:
             for s in emb04.signals
         )
 
-    def test_derives_from_non_accepted_adr_signal_fires(self, inventory):
+    def test_derives_from_non_accepted_adr_signal_fires(
+        self, inventory: list[Candidate]
+    ) -> None:
         """The moved-premise signal is emitted by some candidate.
 
         The sibling above pins it on one group, which rests on one ADR's
@@ -164,7 +170,9 @@ class TestBuildInventory:
             " of defect is no longer detectable at all)"
         )
 
-    def test_cites_superseded_signal_fires(self, inventory):
+    def test_cites_superseded_signal_fires(
+        self, inventory: list[Candidate]
+    ) -> None:
         """The cites-superseded signal must actually be emitted by some
         candidate — it is a declared, weighted signal, not dead config. At
         least one group cites superseded ADR-0015 in its rationale prose."""

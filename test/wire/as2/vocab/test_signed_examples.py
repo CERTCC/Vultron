@@ -31,6 +31,7 @@ from vultron.wire.as2.embedded_acts import acts_needing_a_proof
 from vultron.wire.as2.errors import (
     VultronUnsignableJsonError,
 )
+from vultron.wire.as2.vocab.base.objects.activities.transitive import as_Create
 from vultron.wire.as2.vocab.examples._base import (
     EXAMPLE_TIMESTAMP,
     _example_json,
@@ -60,32 +61,32 @@ def _committed() -> list[tuple[str, dict]]:
     ]
 
 
-def test_the_examples_directory_is_not_empty():
+def test_the_examples_directory_is_not_empty() -> None:
     assert _committed(), f"no examples under {_EXAMPLES_DIR}"
 
 
 @pytest.mark.spec("SIG-01-001")
 @pytest.mark.parametrize(
-    "name,document",
+    ("name", "document"),
     [item for item in _committed() if "actor" in item[1]],
     ids=lambda value: value if isinstance(value, str) else "",
 )
 def test_every_committed_activity_example_verifies_as_its_actor(
     name: str, document: dict
-):
+) -> None:
     proof = document["proof"]
     actor = signing.author_of(document)
     assert proof["verificationMethod"] == signing.key_id_for(actor), name
     signing.verify(document, _published_key(actor))
 
 
-def test_an_example_naming_no_actor_is_shown_unsigned():
+def test_an_example_naming_no_actor_is_shown_unsigned() -> None:
     for name, document in _committed():
         if "actor" not in document:
             assert "proof" not in document, name
 
 
-def test_example_json_signs_as_the_actor_at_its_published_time():
+def test_example_json_signs_as_the_actor_at_its_published_time() -> None:
     document = json.loads(_example_json(_scoped_create_report()))
 
     assert document["published"] == format_timestamp(EXAMPLE_TIMESTAMP)
@@ -96,13 +97,13 @@ def test_example_json_signs_as_the_actor_at_its_published_time():
     signing.verify(document, _published_key(document["actor"]))
 
 
-def _scoped_create_report():
+def _scoped_create_report() -> as_Create:
     """The ``create_report`` example as the generator builds it."""
     with _example_scope("create_report"):
         return create_report()
 
 
-def test_example_json_is_byte_stable():
+def test_example_json_is_byte_stable() -> None:
     """Two builds of one example render the same bytes, proof included."""
     first = _example_json(_scoped_create_report())
 
@@ -112,12 +113,12 @@ def test_example_json_is_byte_stable():
     )
 
 
-def test_a_profile_or_report_is_shown_unsigned():
+def test_a_profile_or_report_is_shown_unsigned() -> None:
     for obj in (finder(), gen_report()):
         assert "proof" not in json.loads(_example_json(obj))
 
 
-def test_json2md_shows_the_signed_example():
+def test_json2md_shows_the_signed_example() -> None:
     report = _scoped_create_report()
     block = json2md(report)
     inner = block.split("\n", 1)[1].rsplit("\n```", 1)[0]
@@ -125,7 +126,7 @@ def test_json2md_shows_the_signed_example():
     assert inner == _example_json(report)
 
 
-def test_sign_docs_example_refuses_a_document_naming_no_actor():
+def test_sign_docs_example_refuses_a_document_naming_no_actor() -> None:
     with pytest.raises(VultronUnsignableJsonError):
         signing.sign_docs_example(
             {
@@ -136,7 +137,9 @@ def test_sign_docs_example_refuses_a_document_naming_no_actor():
         )
 
 
-def test_sign_docs_example_refuses_an_activity_with_no_published_time():
+def test_sign_docs_example_refuses_an_activity_with_no_published_time() -> (
+    None
+):
     """The docs signer reads no fixed time of its own (``authored_time``)."""
     document = json.loads(_example_json(_scoped_create_report()))
     del document["proof"]
@@ -147,7 +150,7 @@ def test_sign_docs_example_refuses_an_activity_with_no_published_time():
 
 
 @pytest.mark.spec("SIG-01-004")
-def test_an_embedded_act_of_another_actor_shows_its_authors_proof():
+def test_an_embedded_act_of_another_actor_shows_its_authors_proof() -> None:
     """A committed example embedding another actor's act shows that act as
     its author sent it, with the author's own proof (ADR-0222)."""
     shown = [
@@ -179,7 +182,7 @@ def _act(actor: str, name: str, **fields: object) -> dict:
 
 
 @pytest.mark.spec("SIG-04-002")
-def test_an_example_signs_a_snapshot_of_its_own_actor():
+def test_an_example_signs_a_snapshot_of_its_own_actor() -> None:
     """A ledger snapshot needs its own proof whoever wrote it, so the docs
     signer applies the receiver's rule, not a rule of its own."""
     snapshot = _act(_MANAGER, "native")
@@ -197,7 +200,7 @@ def test_an_example_signs_a_snapshot_of_its_own_actor():
 
 
 @pytest.mark.spec("SIG-01-004")
-def test_an_example_leaves_an_act_already_signed_as_it_is():
+def test_an_example_leaves_an_act_already_signed_as_it_is() -> None:
     """An embedded act that carries its author's proof is shown exactly as
     sent: its author's own act under it is judged against its proof, not
     the reply's, so nothing is signed again and the proof still verifies."""

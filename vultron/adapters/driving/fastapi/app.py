@@ -336,7 +336,9 @@ def _make_lifespan(
     configure_globals: bool = True,
     config: AppConfig | None = None,
     background_work: bool = True,
-):
+) -> Callable[
+    [FastAPI], AbstractAsyncContextManager[dict[str, Any], bool | None]
+]:
     """Return a lifespan context manager for a FastAPI Vultron application.
 
     Args:

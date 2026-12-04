@@ -184,12 +184,11 @@ class SpecRegistry(BaseModel):
         errors = []
         for spec_id, spec in self._index.items():
             rels = spec.relationships or []
-            for rel in rels:
-                if rel.spec_id not in self._index:
-                    errors.append(
-                        f"{spec_id}: relationship target "
-                        f"'{rel.spec_id}' not found"
-                    )
+            errors.extend(
+                f"{spec_id}: relationship target '{rel.spec_id}' not found"
+                for rel in rels
+                if rel.spec_id not in self._index
+            )
         return errors
 
     @property

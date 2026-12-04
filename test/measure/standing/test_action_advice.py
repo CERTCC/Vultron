@@ -53,7 +53,7 @@ def _actions_of(record: StandingRecord, participant: str) -> list[Actions]:
     ]
 
 
-def test_a_vendor_before_attacks_is_advised_to_monitor_for_them():
+def test_a_vendor_before_attacks_is_advised_to_monitor_for_them() -> None:
     record = case_standing(_vendor_case().case_ledger())
     actions = _actions_of(record, VENDOR)
     assert Actions.MONITOR_FOR_ATTACKS in actions
@@ -61,7 +61,7 @@ def test_a_vendor_before_attacks_is_advised_to_monitor_for_them():
     assert actions == list(cs_actions(CS.Vfdpxa))
 
 
-def test_once_attacks_are_observed_the_advice_moves_on():
+def test_once_attacks_are_observed_the_advice_moves_on() -> None:
     ledger = _vendor_case()
     publish(ledger, "pxA")
     record = case_standing(ledger.case_ledger())
@@ -71,14 +71,15 @@ def test_once_attacks_are_observed_the_advice_moves_on():
     assert actions == list(cs_actions(CS.VfdpxA))
 
 
-def test_a_participant_with_no_case_state_gets_no_action_advice():
+def test_a_participant_with_no_case_state_gets_no_action_advice() -> None:
     record = case_standing(_vendor_case().case_ledger())
     owner = record.for_participant(OWNER)
-    assert owner is not None and owner.case_state is None
+    assert owner is not None
+    assert owner.case_state is None
     assert _actions_of(record, OWNER) == []
 
 
-def test_action_advice_follows_participant_order():
+def test_action_advice_follows_participant_order() -> None:
     ledger = _vendor_case()
     seat_vendor(ledger, VENDOR_2, "Vf")
     record = case_standing(ledger.case_ledger())
@@ -88,7 +89,7 @@ def test_action_advice_follows_participant_order():
     assert named == sorted(named, key=order.index)
 
 
-def test_action_advice_carries_no_number_and_serializes_by_name():
+def test_action_advice_carries_no_number_and_serializes_by_name() -> None:
     record = case_standing(_vendor_case().case_ledger())
     data = json.loads(record.model_dump_json())
     entries = [e for e in data["action_advice"] if e["participant"] == VENDOR]
@@ -97,7 +98,7 @@ def test_action_advice_carries_no_number_and_serializes_by_name():
     assert set(ActionAdvice.model_fields) == {"participant", "action"}
 
 
-def test_a_record_with_a_gap_has_no_action_advice():
+def test_a_record_with_a_gap_has_no_action_advice() -> None:
     gap = StandingGap(missing_log_indices=[3])
     record = StandingRecord(case_id="c", end_confirmed=False, gap=gap)
     assert record.action_advice == ()

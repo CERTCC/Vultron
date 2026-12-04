@@ -113,7 +113,7 @@ class VultronNotFoundError(VultronRefusalError):
     raises an internal error instead.
     """
 
-    def __init__(self, resource_type: str, resource_id: str):
+    def __init__(self, resource_type: str, resource_id: str) -> None:
         self.resource_type = resource_type
         self.resource_id = resource_id
         super().__init__(f"{resource_type} '{resource_id}' not found.")
@@ -128,7 +128,7 @@ class VultronNotACaseParticipantError(VultronRefusalError):
     does not authenticate it (HTTP-level request authentication is #509).
     """
 
-    def __init__(self, case_id: str, actor_id: str):
+    def __init__(self, case_id: str, actor_id: str) -> None:
         self.case_id = case_id
         self.actor_id = actor_id
         super().__init__(
@@ -164,7 +164,7 @@ class VultronAlreadyExistsError(VultronRefusalError, ValueError):
 class VultronInvalidStateTransitionError(VultronRefusalError):
     """Raised when an operation requests an invalid state machine transition."""
 
-    def __init__(self, message: str, activity_id: str | None = None):
+    def __init__(self, message: str, activity_id: str | None = None) -> None:
         self.activity_id = activity_id
         super().__init__(message)
 
@@ -221,7 +221,7 @@ class VultronValidationError(
         message: str,
         activity_id: str | None = None,
         violations: Iterable[Violation] | None = None,
-    ):
+    ) -> None:
         self.activity_id = activity_id
         self.violations = tuple(violations or ())
         super().__init__(message)
@@ -237,7 +237,7 @@ class VultronNotAnEmbargoError(VultronValidationError):
     the message.
     """
 
-    def __init__(self, embargo_id: str, record_type: str):
+    def __init__(self, embargo_id: str, record_type: str) -> None:
         self.embargo_id = embargo_id
         self.record_type = record_type
         super().__init__(
@@ -349,7 +349,7 @@ class VultronOutboxToFieldMissingError(VultronError):
         message: str,
         activity_id: str | None = None,
         activity_type: str | None = None,
-    ):
+    ) -> None:
         self.activity_id = activity_id
         self.activity_type = activity_type
         super().__init__(message)
@@ -373,7 +373,7 @@ class VultronOutboxObjectIntegrityError(VultronError):
         message: str,
         activity_id: str | None = None,
         activity_type: str | None = None,
-    ):
+    ) -> None:
         self.activity_id = activity_id
         self.activity_type = activity_type
         super().__init__(message)
@@ -410,7 +410,7 @@ class VultronProtocolViolationError(
         self,
         message: str,
         violations: Iterable[Violation] | None = None,
-    ):
+    ) -> None:
         self.violations = tuple(violations or ())
         super().__init__(message)
 
@@ -432,7 +432,7 @@ class VultronReusedActivityIdError(VultronProtocolViolationError):
         actor_id: The sending actor the delivery names, if any.
     """
 
-    def __init__(self, activity_id: str, actor_id: str | None):
+    def __init__(self, activity_id: str, actor_id: str | None) -> None:
         self.activity_id = activity_id
         self.actor_id = actor_id
         super().__init__(
@@ -463,7 +463,7 @@ class VultronEmbeddedActMisattributedError(VultronProtocolViolationError):
         act_id: str,
         carried_actor: str,
         held_actor: str,
-    ):
+    ) -> None:
         self.activity_id = activity_id
         self.act_id = act_id
         self.carried_actor = carried_actor

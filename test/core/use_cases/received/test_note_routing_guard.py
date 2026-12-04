@@ -21,6 +21,9 @@ falls back to ``_find_case_actor_id`` and incorrectly commits.
 
 from __future__ import annotations
 
+from collections.abc import Callable
+from typing import Any
+
 from test.support.act_runner import run_in_act
 from test.support.case_owner import CASE_OWNER_ID
 from test.support.objects import authored_at, make
@@ -118,8 +121,8 @@ class TestAddNoteToCaseLedgerRouting:
     """CaseActor-guarded commit tests for AddNoteToCaseReceivedUseCase."""
 
     def test_caseactor_commits_add_note_to_case_ledger_entry(
-        self, make_payload
-    ):
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """Guarded commit fires when receiving_actor_id == case_actor_id.
 
         Per CLP-09-001: the CaseActor MUST commit a canonical ledger entry
@@ -158,7 +161,9 @@ class TestAddNoteToCaseLedgerRouting:
             f" found: {semantic_types}"
         )
 
-    def test_non_caseactor_does_not_commit_ledger_entry(self, make_payload):
+    def test_non_caseactor_does_not_commit_ledger_entry(
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """Guarded commit does NOT fire when receiving_actor_id != case_actor_id.
 
         Per CLP-10-003: non-CaseActor receiving actors must skip the commit.
@@ -199,8 +204,8 @@ class TestAddNoteToCaseLedgerRouting:
         )
 
     def test_no_receiving_actor_id_uses_store_owner_for_commit(
-        self, make_payload
-    ):
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """When receiving_actor_id is absent, the store owner processes the Add(Note).
 
         The store owner here is the CaseActor, so the guarded commit fires and

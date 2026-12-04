@@ -87,10 +87,10 @@ def _embargoed_case_data() -> VulnerabilityCase:
 class TestIncomingReport:
     """Tests for IncomingReport staged type (LST-02-001)."""
 
-    def test_is_subclass_of_vulnerability_case(self):
+    def test_is_subclass_of_vulnerability_case(self) -> None:
         assert issubclass(IncomingReport, VulnerabilityCase)
 
-    def test_type_literal_unchanged(self):
+    def test_type_literal_unchanged(self) -> None:
         """IncomingReport shares type_='VulnerabilityCase' (LST-05-003)."""
         ir = make(
             IncomingReport,
@@ -99,11 +99,11 @@ class TestIncomingReport:
         )
         assert ir.type_ == "VulnerabilityCase"
 
-    def test_not_registered_separately_in_core_vocabulary(self):
+    def test_not_registered_separately_in_core_vocabulary(self) -> None:
         """Staged subtypes must not add extra CORE_VOCABULARY entries."""
         assert "IncomingReport" not in CORE_VOCABULARY
 
-    def test_valid_with_one_report_no_participants(self):
+    def test_valid_with_one_report_no_participants(self) -> None:
         ir = make(
             IncomingReport,
             attributed_to=CASE_OWNER_ID,
@@ -112,11 +112,11 @@ class TestIncomingReport:
         assert ir.vulnerability_reports == [_REPORT_ID]
         assert ir.case_participants == []
 
-    def test_raises_when_no_reports(self):
+    def test_raises_when_no_reports(self) -> None:
         with pytest.raises(ValidationError, match="IncomingReport"):
             make(IncomingReport, attributed_to=CASE_OWNER_ID)
 
-    def test_raises_when_participants_present(self):
+    def test_raises_when_participants_present(self) -> None:
         p = make(CaseParticipant, id_="urn:uuid:p1")
         with pytest.raises(ValidationError, match="participants"):
             make(
@@ -126,7 +126,7 @@ class TestIncomingReport:
                 case_participants=[p.id_],
             )
 
-    def test_model_validate_from_vulnerability_case(self):
+    def test_model_validate_from_vulnerability_case(self) -> None:
         """model_validate promotes a plain VulnerabilityCase (LST-05-001)."""
         vc = make(VulnerabilityCase, attributed_to=CASE_OWNER_ID)
         vc.vulnerability_reports.append(_REPORT_ID)
@@ -134,12 +134,12 @@ class TestIncomingReport:
         ir = IncomingReport.model_validate(with_times(IncomingReport, vc))
         assert isinstance(ir, IncomingReport)
 
-    def test_model_validate_raises_on_missing_report(self):
+    def test_model_validate_raises_on_missing_report(self) -> None:
         vc = make(VulnerabilityCase, attributed_to=CASE_OWNER_ID)
         with pytest.raises(ValidationError):
             IncomingReport.model_validate(with_times(IncomingReport, vc))
 
-    def test_model_validate_raises_when_participants_present(self):
+    def test_model_validate_raises_when_participants_present(self) -> None:
         vc = make(VulnerabilityCase, attributed_to=CASE_OWNER_ID)
         vc.vulnerability_reports.append(_REPORT_ID)
         object.__setattr__(
@@ -157,24 +157,24 @@ class TestIncomingReport:
 class TestCase:
     """Tests for Case staged type (LST-02-001, LST-02-002)."""
 
-    def test_is_subclass_of_vulnerability_case(self):
+    def test_is_subclass_of_vulnerability_case(self) -> None:
         assert issubclass(Case, VulnerabilityCase)
 
-    def test_type_literal_unchanged(self):
+    def test_type_literal_unchanged(self) -> None:
         """Case shares type_='VulnerabilityCase' (LST-05-003)."""
         c = Case.model_validate(with_times(Case, _minimal_case()))
         assert c.type_ == "VulnerabilityCase"
 
-    def test_not_registered_separately_in_core_vocabulary(self):
+    def test_not_registered_separately_in_core_vocabulary(self) -> None:
         assert "Case" not in CORE_VOCABULARY
 
-    def test_valid_with_minimum_participants(self):
+    def test_valid_with_minimum_participants(self) -> None:
         c = Case.model_validate(with_times(Case, _minimal_case()))
         assert len(c.case_participants) >= 2
         assert c.vulnerability_reports
         assert c.case_statuses
 
-    def test_raises_when_no_reports(self):
+    def test_raises_when_no_reports(self) -> None:
         vc = make(VulnerabilityCase, attributed_to=_ACTOR)
         object.__setattr__(
             vc, "case_participants", _minimal_case_participants()
@@ -182,7 +182,7 @@ class TestCase:
         with pytest.raises(ValidationError, match="report"):
             Case.model_validate(with_times(Case, vc))
 
-    def test_raises_when_fewer_than_two_participants(self):
+    def test_raises_when_fewer_than_two_participants(self) -> None:
         vc = make(VulnerabilityCase, attributed_to=_ACTOR)
         vc.vulnerability_reports.append(_REPORT_ID)
         one: list[str | CaseParticipant] = ["urn:uuid:p1"]
@@ -190,7 +190,7 @@ class TestCase:
         with pytest.raises(ValidationError, match="reporter and receiver"):
             Case.model_validate(with_times(Case, vc))
 
-    def test_raises_when_no_participants(self):
+    def test_raises_when_no_participants(self) -> None:
         vc = make(VulnerabilityCase, attributed_to=_ACTOR)
         vc.vulnerability_reports.append(_REPORT_ID)
         none: list[str | CaseParticipant] = []
@@ -198,7 +198,7 @@ class TestCase:
         with pytest.raises(ValidationError):
             Case.model_validate(with_times(Case, vc))
 
-    def test_raises_when_no_case_statuses(self):
+    def test_raises_when_no_case_statuses(self) -> None:
         vc = make(VulnerabilityCase, attributed_to=CASE_OWNER_ID)
         vc.vulnerability_reports.append(_REPORT_ID)
         object.__setattr__(
@@ -209,7 +209,7 @@ class TestCase:
         with pytest.raises(ValidationError, match="materialized CaseStatus"):
             Case.model_validate(with_times(Case, vc))
 
-    def test_raises_when_case_statuses_contains_only_string_ids(self):
+    def test_raises_when_case_statuses_contains_only_string_ids(self) -> None:
         """String-only case_statuses must not pass the Case invariant (LST-02-002)."""
         vc = make(VulnerabilityCase, attributed_to=CASE_OWNER_ID)
         vc.vulnerability_reports.append(_REPORT_ID)
@@ -220,13 +220,13 @@ class TestCase:
         with pytest.raises(ValidationError, match="materialized CaseStatus"):
             Case.model_validate(with_times(Case, vc))
 
-    def test_model_validate_promotes_vulnerability_case(self):
+    def test_model_validate_promotes_vulnerability_case(self) -> None:
         """model_validate promotes a qualifying VulnerabilityCase (LST-05-001)."""
         vc = _minimal_case()
         c = Case.model_validate(with_times(Case, vc))
         assert isinstance(c, Case)
 
-    def test_pre_embargo_case_is_valid_case(self):
+    def test_pre_embargo_case_is_valid_case(self) -> None:
         """A Case without an active embargo is still a valid Case."""
         vc = _minimal_case()
         assert vc.active_embargo is None
@@ -242,49 +242,49 @@ class TestCase:
 class TestEmbargoedCase:
     """Tests for EmbargoedCase staged type (LST-02-001, LST-02-003)."""
 
-    def test_is_subclass_of_case(self):
+    def test_is_subclass_of_case(self) -> None:
         assert issubclass(EmbargoedCase, Case)
 
-    def test_is_subclass_of_vulnerability_case(self):
+    def test_is_subclass_of_vulnerability_case(self) -> None:
         assert issubclass(EmbargoedCase, VulnerabilityCase)
 
-    def test_type_literal_unchanged(self):
+    def test_type_literal_unchanged(self) -> None:
         """EmbargoedCase shares type_='VulnerabilityCase' (LST-05-003)."""
         ec = EmbargoedCase.model_validate(
             with_times(EmbargoedCase, _embargoed_case_data())
         )
         assert ec.type_ == "VulnerabilityCase"
 
-    def test_not_registered_separately_in_core_vocabulary(self):
+    def test_not_registered_separately_in_core_vocabulary(self) -> None:
         assert "EmbargoedCase" not in CORE_VOCABULARY
 
-    def test_valid_with_active_embargo_and_active_em_state(self):
+    def test_valid_with_active_embargo_and_active_em_state(self) -> None:
         ec = EmbargoedCase.model_validate(
             with_times(EmbargoedCase, _embargoed_case_data())
         )
         assert ec.active_embargo_id == _EMBARGO_ID
         assert ec.current_status.em.state == EM.ACTIVE
 
-    def test_valid_with_revise_em_state(self):
+    def test_valid_with_revise_em_state(self) -> None:
         vc = _embargoed_case_data()
         propose(vc, _REVISION_ID)
         ec = EmbargoedCase.model_validate(with_times(EmbargoedCase, vc))
         assert ec.em_state == EM.REVISE
         assert ec.current_status.em.state == EM.REVISE
 
-    def test_raises_when_active_embargo_is_none(self):
+    def test_raises_when_active_embargo_is_none(self) -> None:
         vc = _minimal_case()
         assert vc.active_embargo is None
         with pytest.raises(ValidationError, match="active_embargo"):
             EmbargoedCase.model_validate(with_times(EmbargoedCase, vc))
 
-    def test_raises_when_em_state_is_no_embargo(self):
+    def test_raises_when_em_state_is_no_embargo(self) -> None:
         vc = _minimal_case()
         assert vc.em_state == EM.NONE
         with pytest.raises(ValidationError, match="active_embargo"):
             EmbargoedCase.model_validate(with_times(EmbargoedCase, vc))
 
-    def test_raises_when_em_state_is_proposed(self):
+    def test_raises_when_em_state_is_proposed(self) -> None:
         """An open proposal alone is not an embargo in force."""
         vc = _minimal_case()
         propose(vc, _EMBARGO_ID)
@@ -292,14 +292,14 @@ class TestEmbargoedCase:
         with pytest.raises(ValidationError, match="active_embargo"):
             EmbargoedCase.model_validate(with_times(EmbargoedCase, vc))
 
-    def test_raises_when_em_state_is_exited(self):
+    def test_raises_when_em_state_is_exited(self) -> None:
         vc = _embargoed_case_data()
         terminate(vc)
         assert vc.em_state == EM.EXITED
         with pytest.raises(ValidationError, match="active_embargo"):
             EmbargoedCase.model_validate(with_times(EmbargoedCase, vc))
 
-    def test_a_status_em_copy_does_not_make_a_case_embargoed(self):
+    def test_a_status_em_copy_does_not_make_a_case_embargoed(self) -> None:
         """EM is the register's; a status claiming ACTIVE is overruled."""
         vc = _minimal_case()
         claimed = VulnerabilityCase.model_validate(
@@ -323,7 +323,7 @@ class TestEmbargoedCase:
         with pytest.raises(ValidationError, match="active_embargo"):
             EmbargoedCase.model_validate(with_times(EmbargoedCase, claimed))
 
-    def test_inherits_case_invariants(self):
+    def test_inherits_case_invariants(self) -> None:
         """EmbargoedCase is a Case: it also enforces Case invariants."""
         vc = make(VulnerabilityCase, attributed_to=_ACTOR)
         activate(vc, _EMBARGO_ID)
@@ -331,13 +331,15 @@ class TestEmbargoedCase:
         with pytest.raises(ValidationError):
             EmbargoedCase.model_validate(with_times(EmbargoedCase, vc))
 
-    def test_model_validate_promotes_qualified_vulnerability_case(self):
+    def test_model_validate_promotes_qualified_vulnerability_case(
+        self,
+    ) -> None:
         """model_validate promotes a qualifying VulnerabilityCase (LST-05-001)."""
         vc = _embargoed_case_data()
         ec = EmbargoedCase.model_validate(with_times(EmbargoedCase, vc))
         assert isinstance(ec, EmbargoedCase)
 
-    def test_pre_embargo_case_fails_embargoed_validate(self):
+    def test_pre_embargo_case_fails_embargoed_validate(self) -> None:
         """A pre-embargo Case fails EmbargoedCase.model_validate (LST-05-003)."""
         vc = _minimal_case()
         with pytest.raises(ValidationError):
@@ -352,7 +354,7 @@ class TestEmbargoedCase:
 class TestDataLayerRoundTrip:
     """Persisted staged objects rehydrate to base type and re-validate."""
 
-    def test_embargoed_case_round_trips_via_model_dump(self):
+    def test_embargoed_case_round_trips_via_model_dump(self) -> None:
         """Dump EmbargoedCase → reload as VulnerabilityCase → re-validate (LST-05-003)."""
         ec = EmbargoedCase.model_validate(
             with_times(EmbargoedCase, _embargoed_case_data())
@@ -371,7 +373,7 @@ class TestDataLayerRoundTrip:
         ec2 = EmbargoedCase.model_validate(with_times(EmbargoedCase, vc))
         assert isinstance(ec2, EmbargoedCase)
 
-    def test_case_round_trips_via_model_dump(self):
+    def test_case_round_trips_via_model_dump(self) -> None:
         """Dump Case → reload as VulnerabilityCase → re-validate (LST-05-003)."""
         c = Case.model_validate(with_times(Case, _minimal_case()))
         dumped = c.model_dump(by_alias=True)
@@ -384,7 +386,7 @@ class TestDataLayerRoundTrip:
         c2 = Case.model_validate(with_times(Case, vc))
         assert isinstance(c2, Case)
 
-    def test_pre_embargo_case_fails_embargoed_revalidation(self):
+    def test_pre_embargo_case_fails_embargoed_revalidation(self) -> None:
         """A persisted pre-embargo Case fails EmbargoedCase re-validation (AC-4)."""
         c = Case.model_validate(with_times(Case, _minimal_case()))
         dumped = c.model_dump(by_alias=True)
@@ -394,7 +396,7 @@ class TestDataLayerRoundTrip:
         with pytest.raises(ValidationError):
             EmbargoedCase.model_validate(with_times(EmbargoedCase, vc))
 
-    def test_promotion_works_on_a_real_datalayer_read(self):
+    def test_promotion_works_on_a_real_datalayer_read(self) -> None:
         """``dl.read()`` output narrows via ``model_validate`` (LST-05-001).
 
         The sibling tests above round-trip through ``model_dump`` in-process,
@@ -436,7 +438,7 @@ class TestDataLayerRoundTrip:
 class TestNoRMStagedTypes:
     """Per-participant RM state MUST NOT be a VulnerabilityCase staged type (AC-5)."""
 
-    def test_no_valid_case_type_exists(self):
+    def test_no_valid_case_type_exists(self) -> None:
         """There must be no 'ValidCase' or 'TriagedCase' in staged_case __all__."""
         from vultron.core.models.staged_case import __all__ as exports
 
@@ -448,7 +450,7 @@ class TestNoRMStagedTypes:
                 f"Found unexpected RM-typed class {name!r} in staged_case.__all__"
             )
 
-    def test_staged_case_exports(self):
+    def test_staged_case_exports(self) -> None:
         from vultron.core.models.staged_case import __all__
 
         assert set(__all__) == {"IncomingReport", "Case", "EmbargoedCase"}

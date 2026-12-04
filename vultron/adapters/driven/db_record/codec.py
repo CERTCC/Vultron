@@ -192,7 +192,9 @@ def _dehydrate_data(
     return result
 
 
-def _retype_inline_ref(obj: BaseModel, field_name: str, raw: object) -> Any:
+def _retype_inline_ref(
+    obj: BaseModel, field_name: str, raw: object
+) -> BaseModel | None:
     """Return a specific-typed instance for one inline ref field, or ``None``.
 
     Returns ``None`` when *raw* is not an inline typed dict, the type is a base

@@ -47,12 +47,14 @@ def _all_wire_object_classes() -> set[type]:
     return all_subclasses(as_Object)
 
 
-def test_derived_activity_properties_equal_previous_constant():
+def test_derived_activity_properties_equal_previous_constant() -> None:
     """AC-3: the derived Activity ref-property set equals the old constant."""
     assert _activity_object_ref_properties() == PREVIOUSLY_HARD_CODED
 
 
-def test_object_ref_fields_equal_previous_behaviour_for_every_wire_class():
+def test_object_ref_fields_equal_previous_behaviour_for_every_wire_class() -> (
+    None
+):
     """AC-3: for every wire class, the derived set equals ``old ∩ fields``.
 
     This is the behaviour-preservation proof: the old flat constant was applied
@@ -67,7 +69,7 @@ def test_object_ref_fields_equal_previous_behaviour_for_every_wire_class():
         )
 
 
-def test_object_ref_fields_is_cached_per_class():
+def test_object_ref_fields_is_cached_per_class() -> None:
     """AC-1: the per-class derivation is memoised (identical object returned)."""
     from vultron.wire.as2.vocab.base.objects.activities.transitive import (
         as_Create,
@@ -76,7 +78,7 @@ def test_object_ref_fields_is_cached_per_class():
     assert object_ref_fields(as_Create) is object_ref_fields(as_Create)
 
 
-def test_narrowed_ref_is_still_named_but_guarded_at_runtime():
+def test_narrowed_ref_is_still_named_but_guarded_at_runtime() -> None:
     """A model narrowing ``target`` to a URI still lists it (name-keyed)."""
     from vultron.wire.as2.vocab.objects.case_proposal import as_CaseProposal
 
@@ -85,7 +87,7 @@ def test_narrowed_ref_is_still_named_but_guarded_at_runtime():
     assert "target" in object_ref_fields(as_CaseProposal)
 
 
-def test_as_object_ref_fields_constant_is_not_reintroduced():
+def test_as_object_ref_fields_constant_is_not_reintroduced() -> None:
     """AC-4: the retired ``_AS_OBJECT_REF_FIELDS`` restatement cannot come back.
 
     Scans the shipped source tree. The one legitimate occurrence is the literal

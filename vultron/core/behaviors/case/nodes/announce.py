@@ -31,8 +31,6 @@ The composite tree factory is in ``announce_case_received_tree.py`` at
 the process-area root per BTND-07-003.
 """
 
-from typing import Any
-
 from py_trees.common import Status
 
 from vultron.core.behaviors.helpers import DataLayerActionWithPorts
@@ -41,6 +39,7 @@ from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.events.actor import (
     AnnounceVulnerabilityCaseReceivedEvent,
 )
+from vultron.core.ports.case_persistence import CasePersistence
 from vultron.core.services.carried_embargo import store_carried_embargo
 from vultron.core.services.case_replica_seeding import (
     link_report_case_links,
@@ -56,7 +55,7 @@ from vultron.errors import (
 
 
 def announced_case_id(
-    request: AnnounceVulnerabilityCaseReceivedEvent, case_obj: Any
+    request: AnnounceVulnerabilityCaseReceivedEvent, case_obj: object
 ) -> str:
     """The id of the case *request* announces as *case_obj*.
 
@@ -82,7 +81,9 @@ def announced_case_id(
     return case_id
 
 
-def _store_embedded_reports(case_obj, datalayer) -> None:
+def _store_embedded_reports(
+    case_obj: VulnerabilityCase, datalayer: CasePersistence
+) -> None:
     """Persist full VulnerabilityReport objects embedded in *case_obj*.
 
     Per AKM-02-004: receiving handlers store domain objects by iterating

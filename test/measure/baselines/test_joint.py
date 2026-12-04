@@ -64,34 +64,38 @@ def _reachable(model: JointModel) -> set[JointState]:
 
 
 @pytest.mark.parametrize("rm", [RM.RECEIVED, RM.INVALID, RM.VALID])
-def test_fix_readiness_before_acceptance_is_refused(rm):
+def test_fix_readiness_before_acceptance_is_refused(rm: RM) -> None:
     with pytest.raises(VultronInvalidStateTransitionError):
         ONE_VENDOR_MODEL.apply(_state(rm, CS_vf.Vf), Event(K.F, 1))
 
 
 @pytest.mark.parametrize("rm", [RM.ACCEPTED, RM.DEFERRED, RM.CLOSED])
-def test_fix_readiness_after_acceptance_is_allowed(rm):
+def test_fix_readiness_after_acceptance_is_allowed(rm: RM) -> None:
     after = ONE_VENDOR_MODEL.apply(_state(rm, CS_vf.Vf), Event(K.F, 1))
     assert after.vendors[0].vf is CS_vf.VF
 
 
-def test_vendor_awareness_is_report_receipt():
+def test_vendor_awareness_is_report_receipt() -> None:
     after = ONE_VENDOR_MODEL.apply(ONE_VENDOR_MODEL.initial, Event(K.V, 1))
     assert after.vendors[0] == VendorPath(RM.RECEIVED, CS_vf.Vf, CS_d.d)
 
 
-def test_a_report_is_never_closed_from_valid():
+def test_a_report_is_never_closed_from_valid() -> None:
     with pytest.raises(VultronInvalidStateTransitionError):
         ONE_VENDOR_MODEL.apply(_state(RM.VALID, CS_vf.Vf), Event(K.CLOSED, 1))
 
 
-def test_public_awareness_with_the_vendor_unaware_forces_awareness_next():
+def test_public_awareness_with_the_vendor_unaware_forces_awareness_next() -> (
+    None
+):
     after = ONE_VENDOR_MODEL.apply(ONE_VENDOR_MODEL.initial, Event(K.P))
     assert [s.event for s in ONE_VENDOR_MODEL.steps(after)] == [Event(K.V, 1)]
 
 
 @pytest.mark.parametrize("signal", [K.P, K.A])
-def test_a_threat_signal_ends_an_active_embargo_in_the_same_step(signal):
+def test_a_threat_signal_ends_an_active_embargo_in_the_same_step(
+    signal: EventKind,
+) -> None:
     before = _state(RM.RECEIVED, CS_vf.Vf, em=EM.ACTIVE)
     (step,) = [
         s for s in ONE_VENDOR_MODEL.steps(before) if s.event == Event(signal)
@@ -102,7 +106,7 @@ def test_a_threat_signal_ends_an_active_embargo_in_the_same_step(signal):
 
 
 @pytest.mark.parametrize("signal", [K.P, K.A])
-def test_a_threat_signal_cancels_a_pending_proposal(signal):
+def test_a_threat_signal_cancels_a_pending_proposal(signal: EventKind) -> None:
     pending = _state(RM.RECEIVED, CS_vf.Vf, em=EM.PROPOSED)
     (step,) = [
         s for s in ONE_VENDOR_MODEL.steps(pending) if s.event == Event(signal)
@@ -112,7 +116,7 @@ def test_a_threat_signal_cancels_a_pending_proposal(signal):
     assert Event(K.EMBARGO_CANCELLED) in step.events
 
 
-def test_no_embargo_starts_after_public_awareness():
+def test_no_embargo_starts_after_public_awareness() -> None:
     pending = _state(RM.RECEIVED, CS_vf.Vf, pxa=CS_pxa.Pxa, em=EM.PROPOSED)
     with pytest.raises(
         VultronInvalidStateTransitionError, match="not allowed"
@@ -130,7 +134,9 @@ def test_no_embargo_starts_after_public_awareness():
     )
 
 
-def test_an_embargo_exits_on_its_own_terms_or_otherwise_or_by_a_signal():
+def test_an_embargo_exits_on_its_own_terms_or_otherwise_or_by_a_signal() -> (
+    None
+):
     active = _state(RM.RECEIVED, CS_vf.Vf, em=EM.ACTIVE)
     ends = {
         s.event: s.state.embargo_end
@@ -149,7 +155,9 @@ def test_an_embargo_exits_on_its_own_terms_or_otherwise_or_by_a_signal():
 @pytest.mark.parametrize(
     "model", [ONE_VENDOR_MODEL, TWO_VENDOR_MODEL], ids=["one", "two"]
 )
-def test_every_reachable_state_satisfies_the_composite_invariants(model):
+def test_every_reachable_state_satisfies_the_composite_invariants(
+    model: JointModel,
+) -> None:
     for state in _reachable(model):
         for vendor in state.vendors:
             assert not composite_state_violations(
@@ -164,7 +172,7 @@ def test_every_reachable_state_satisfies_the_composite_invariants(model):
 @pytest.mark.parametrize(
     "model", [ONE_VENDOR_MODEL, TWO_VENDOR_MODEL], ids=["one", "two"]
 )
-def test_every_walk_ends_with_every_event_done(model):
+def test_every_walk_ends_with_every_event_done(model: JointModel) -> None:
     ends = [s for s in _reachable(model) if not model.steps(s)]
     assert ends
     for state in ends:
@@ -175,7 +183,9 @@ def test_every_walk_ends_with_every_event_done(model):
         )
 
 
-def test_two_unaware_vendors_learn_of_publication_one_after_the_other():
+def test_two_unaware_vendors_learn_of_publication_one_after_the_other() -> (
+    None
+):
     after = TWO_VENDOR_MODEL.apply(TWO_VENDOR_MODEL.initial, Event(K.P))
     assert {s.event for s in TWO_VENDOR_MODEL.steps(after)} == {
         Event(K.V, 1),
@@ -185,7 +195,7 @@ def test_two_unaware_vendors_learn_of_publication_one_after_the_other():
     assert [s.event for s in TWO_VENDOR_MODEL.steps(first)] == [Event(K.V, 2)]
 
 
-def test_one_vendors_fix_does_not_need_the_others_acceptance():
+def test_one_vendors_fix_does_not_need_the_others_acceptance() -> None:
     state = JointState(
         (
             VendorPath(RM.ACCEPTED, CS_vf.Vf, CS_d.d),
@@ -201,12 +211,12 @@ def test_one_vendors_fix_does_not_need_the_others_acceptance():
         TWO_VENDOR_MODEL.apply(state, Event(K.F, 2))
 
 
-def test_a_model_needs_a_vendor():
+def test_a_model_needs_a_vendor() -> None:
     with pytest.raises(ValueError, match="at least one vendor"):
         JointModel(0)
 
 
-def test_an_event_names_its_vendor():
+def test_an_event_names_its_vendor() -> None:
     assert str(Event(K.ACCEPTED, 2)) == "Ac_2"
     assert str(Event(K.EXIT_OWN_TERMS)) == "ExOwn"
 
@@ -214,7 +224,7 @@ def test_an_event_names_its_vendor():
 class _ConflictingModel(JointModel):
     """A model whose P step reaches a state another step reaches as another event."""
 
-    def _pxa_steps(self, state):
+    def _pxa_steps(self, state: JointState) -> list[Step[JointState, Event]]:
         found = super()._pxa_steps(state)
         if state == self.initial:
             target = _state(RM.RECEIVED, CS_vf.Vf)
@@ -222,7 +232,7 @@ class _ConflictingModel(JointModel):
         return found
 
 
-def test_two_steps_to_one_state_as_different_events_are_refused():
+def test_two_steps_to_one_state_as_different_events_are_refused() -> None:
     model = _ConflictingModel(1)
     with pytest.raises(VultronInvalidStateTransitionError, match="different"):
         model.steps(model.initial)
@@ -237,12 +247,14 @@ def test_two_steps_to_one_state_as_different_events_are_refused():
         (EM.REVISE, K.REVISION_SETTLED, EM.ACTIVE),
     ],
 )
-def test_each_embargo_move_is_its_named_event(em, event, after):
+def test_each_embargo_move_is_its_named_event(
+    em: EM, event: EventKind, after: EM
+) -> None:
     before = _state(RM.RECEIVED, CS_vf.Vf, em=em)
     assert ONE_VENDOR_MODEL.apply(before, Event(event)).em is after
 
 
-def test_accepting_one_of_several_proposals_starts_the_embargo():
+def test_accepting_one_of_several_proposals_starts_the_embargo() -> None:
     # EM_TRANSITIONS lets ACCEPT move PROPOSED to REVISE: one proposal is
     # accepted while another stays pending, so the embargo starts.
     before = _state(RM.RECEIVED, CS_vf.Vf, em=EM.PROPOSED)
@@ -273,7 +285,7 @@ while queue:
 """
 
 
-def test_the_step_order_does_not_follow_the_string_hash_seed():
+def test_the_step_order_does_not_follow_the_string_hash_seed() -> None:
     """The walk order is the same whatever ``PYTHONHASHSEED`` is: the
     generated action rule docs are compared byte for byte with a fresh
     build (SHD-05-009), so a set's iteration order must not reach them."""

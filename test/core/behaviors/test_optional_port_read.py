@@ -18,6 +18,8 @@ both ports bases.  It turns absence into ``None``.  A value of the wrong
 rather than letting the node go on as if nothing was supplied (BTND-03-021).
 """
 
+from collections.abc import Iterator
+
 import py_trees
 import pytest
 from py_trees.common import Status
@@ -77,7 +79,7 @@ _IDS = ["condition", "action"]
 
 
 @pytest.fixture(autouse=True)
-def _clean_blackboard():
+def _clean_blackboard() -> Iterator[None]:
     py_trees.blackboard.Blackboard.storage.clear()
     yield
     py_trees.blackboard.Blackboard.storage.clear()

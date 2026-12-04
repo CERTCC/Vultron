@@ -4,6 +4,8 @@ state's badges, a row per participant, and a gap as lines.
 Spec: CRD-02-005, DRPT-03-009.
 """
 
+from pathlib import Path
+
 import pytest
 
 from test.adapters.connectors.vince._support import ACTIVE, translate
@@ -36,7 +38,9 @@ from vultron.shadow.dashboard.case_state import VFD_BADGES
 
 
 @pytest.mark.spec("CRD-02-005")
-def test_an_unobservable_public_event_reads_as_unknown_never_as_false():
+def test_an_unobservable_public_event_reads_as_unknown_never_as_false() -> (
+    None
+):
     assert view.public_badges(CS_pxa.pxa, {CSEvent.A}) == (
         "🤫 Not public",
         "🛡️ No public exploit",
@@ -45,7 +49,9 @@ def test_an_unobservable_public_event_reads_as_unknown_never_as_false():
 
 
 @pytest.mark.spec("CRD-02-005")
-def test_an_unobservable_public_event_the_reading_says_happened_stays_happened():
+def test_an_unobservable_public_event_the_reading_says_happened_stays_happened() -> (
+    None
+):
     assert view.public_badges(CS_pxa.PXa, {CSEvent.P}) == (
         "📢 Public aware",
         "💥 Exploit public",
@@ -53,7 +59,7 @@ def test_an_unobservable_public_event_the_reading_says_happened_stays_happened()
     )
 
 
-def test_the_public_state_reads_as_three_badges():
+def test_the_public_state_reads_as_three_badges() -> None:
     assert view.public_badges(CS_pxa.pxa) == (
         "🤫 Not public",
         "🛡️ No public exploit",
@@ -66,7 +72,7 @@ def test_the_public_state_reads_as_three_badges():
     )
 
 
-def test_participant_rows_show_report_state_fix_path_and_tally():
+def test_participant_rows_show_report_state_fix_path_and_tally() -> None:
     analysis = recording_analysis()
     assert analysis.standing is not None
     rows = view.participant_rows(
@@ -82,7 +88,7 @@ def test_participant_rows_show_report_state_fix_path_and_tally():
     assert manager["Not scored because"]
 
 
-def test_an_invitee_with_no_roles_reads_as_invited_with_none():
+def test_an_invitee_with_no_roles_reads_as_invited_with_none() -> None:
     invitee = ParticipantStanding(
         participant=VENDOR,
         joined=False,
@@ -102,7 +108,7 @@ def test_an_invitee_with_no_roles_reads_as_invited_with_none():
     assert row["Not scored because"] == "it has no event of its own"
 
 
-def test_a_tally_with_no_unknown_desideratum_shows_no_unknown_count():
+def test_a_tally_with_no_unknown_desideratum_shows_no_unknown_count() -> None:
     analysis = recording_analysis()
     assert analysis.standing is not None
     rows = view.participant_rows(
@@ -121,7 +127,7 @@ def _register_problem() -> str:
     return str(raised.value)
 
 
-def test_every_kind_of_hole_reads_as_a_line(tmp_path):
+def test_every_kind_of_hole_reads_as_a_line(tmp_path: Path) -> None:
     """The register problem reads once, in derive_em's own words, never
     behind a second "Embargo register:"."""
     problem = _register_problem()
@@ -143,7 +149,7 @@ def test_every_kind_of_hole_reads_as_a_line(tmp_path):
 
 
 @pytest.mark.spec("DRPT-03-009")
-def test_a_vince_participant_never_reads_as_its_opaque_id():
+def test_a_vince_participant_never_reads_as_its_opaque_id() -> None:
     """#6685: a reading whose payloads name no actor shows no ``urn:uuid``."""
     analysis = analyse(translate(ACTIVE))
     assert analysis.standing is not None

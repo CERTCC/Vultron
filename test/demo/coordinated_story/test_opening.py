@@ -22,7 +22,7 @@ between them.
 
 import contextlib
 from types import SimpleNamespace
-from typing import cast
+from typing import Any, cast
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -52,6 +52,7 @@ from vultron.demo.helpers.invite_chain import (
     chain as invite_runs,
     links as invite_links,
 )
+from vultron.demo.helpers.story import StoryState
 from vultron.errors import DemoStoryError
 
 #: Clear the process-global failure accumulator around every test.
@@ -67,7 +68,7 @@ class TestCoordinatedMilestones:
 
     @pytest.mark.spec("CM-12-001")
     @pytest.mark.spec("VP-02-015")
-    def test_reporter_tells_coordinator_calls_verify_case_active(self):
+    def test_reporter_tells_coordinator_calls_verify_case_active(self) -> None:
         """M1 runs when the Coordinator engages the case, on one budget.
 
         The fragment's own triage budget is pinned here because this is the
@@ -149,7 +150,12 @@ class TestInviteChainSkipsDependents:
     rather than posting ``invite_id: None`` (EDF-06-005, #3038).
     """
 
-    def _invite(self, *, invite_trigger, invite_lookup):
+    def _invite(
+        self,
+        *,
+        invite_trigger: dict[str, Any],
+        invite_lookup: dict[str, Any],
+    ) -> tuple[StoryState, Any]:
         state = story_state(*CAST, case=mock_case())
         # The roster the opening confirmed is this invite's precondition
         # (ENGAGED_CASE); the tests below are about what happens *after* it
@@ -170,7 +176,9 @@ class TestInviteChainSkipsDependents:
             coordinator_invites_vendor(state)
         return state, find_invite
 
-    def test_invite_trigger_failure_skips_the_lookup_and_the_answer(self):
+    def test_invite_trigger_failure_skips_the_lookup_and_the_answer(
+        self,
+    ) -> None:
         state, find_invite = self._invite(
             invite_trigger={
                 "side_effect": RuntimeError("invite trigger failed")
@@ -192,7 +200,9 @@ class TestInviteChainSkipsDependents:
         accept.assert_not_called()
 
     @pytest.mark.spec("DEMOCI-01-011")
-    def test_a_roster_the_opening_never_confirmed_skips_the_invite(self):
+    def test_a_roster_the_opening_never_confirmed_skips_the_invite(
+        self,
+    ) -> None:
         """The roster is this invite's causal precondition, so it gates it.
 
         A flat story cannot nest the invite inside the roster wait's gate, so
@@ -213,7 +223,7 @@ class TestInviteChainSkipsDependents:
         invite.assert_not_called()
         find.assert_not_called()
 
-    def test_invite_lookup_failure_skips_the_answer(self):
+    def test_invite_lookup_failure_skips_the_answer(self) -> None:
         state, _ = self._invite(
             invite_trigger={
                 "return_value": SimpleNamespace(
@@ -237,7 +247,7 @@ class TestInviteChainSkipsDependents:
             vendor_rejects_invite(state)
         reject.assert_not_called()
 
-    def test_a_delivered_invite_is_recorded_for_the_answer(self):
+    def test_a_delivered_invite_is_recorded_for_the_answer(self) -> None:
         state, _ = self._invite(
             invite_trigger={
                 "return_value": SimpleNamespace(
@@ -248,7 +258,9 @@ class TestInviteChainSkipsDependents:
         )
         assert state.delivered_invite(VENDOR) == "urn:test:invite"
 
-    def test_the_invite_names_the_case_manager_so_the_stub_is_seeded(self):
+    def test_the_invite_names_the_case_manager_so_the_stub_is_seeded(
+        self,
+    ) -> None:
         """#4285: the family's first chain seeds ``stub_summary``."""
         state = story_state(*CAST, case=mock_case())
         state.keep(ENGAGED_CASE, str(state.case.id_))

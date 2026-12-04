@@ -14,6 +14,7 @@
 """Scoring a case-state sequence through its valid completions (#6068, ADR-0182)."""
 
 from fractions import Fraction
+from pathlib import Path
 
 import pytest
 from pydantic import ValidationError
@@ -61,7 +62,7 @@ _PREFIXES = sorted(
 )
 
 
-def _label(events) -> str:
+def _label(events: tuple[CSEvent, ...]) -> str:
     return "".join(events) or "empty"
 
 
@@ -78,7 +79,9 @@ def legacy_model() -> CVDmodel:
 @pytest.mark.spec("CSB-17-011")
 @pytest.mark.spec("CSB-17-004")
 @pytest.mark.parametrize("prefix", _PREFIXES, ids=_label)
-def test_a_prefix_is_scored_through_exactly_its_valid_completions(prefix):
+def test_a_prefix_is_scored_through_exactly_its_valid_completions(
+    prefix: tuple,
+) -> None:
     scored = score_prefix(prefix)
     expected = sorted(h for h in _HISTORIES if h[: len(prefix)] == prefix)
     assert expected, "every accepted prefix has a valid completion"
@@ -87,11 +90,11 @@ def test_a_prefix_is_scored_through_exactly_its_valid_completions(prefix):
 
 
 @pytest.mark.spec("CSB-17-010")
-def test_the_empty_prefix_is_completed_by_all_70_histories():
+def test_the_empty_prefix_is_completed_by_all_70_histories() -> None:
     assert len(score_prefix(()).completions) == len(_HISTORIES) == 70
 
 
-def test_a_prefix_may_be_given_as_a_string():
+def test_a_prefix_may_be_given_as_a_string() -> None:
     assert score_prefix("VF") == score_prefix((CSEvent.V, CSEvent.F))
 
 
@@ -101,7 +104,9 @@ def test_a_prefix_may_be_given_as_a_string():
 
 
 @pytest.mark.parametrize("prefix", _PREFIXES, ids=_label)
-def test_each_completion_is_weighted_by_the_walk_from_the_prefix(prefix):
+def test_each_completion_is_weighted_by_the_walk_from_the_prefix(
+    prefix: tuple,
+) -> None:
     scored = score_prefix(prefix)
     for completion in scored.completions:
         assert completion.probability == history_probability(
@@ -110,7 +115,7 @@ def test_each_completion_is_weighted_by_the_walk_from_the_prefix(prefix):
     assert sum(c.probability for c in scored.completions) == 1
 
 
-def test_weights_differ_where_the_walk_is_not_uniform():
+def test_weights_differ_where_the_walk_is_not_uniform() -> None:
     """The walk weights completions, not the count of them: ``V`` leaves
     some completions likelier than others."""
     weights = {c.probability for c in score_prefix("V").completions}
@@ -124,8 +129,9 @@ def test_weights_differ_where_the_walk_is_not_uniform():
 
 @pytest.mark.parametrize("history", _HISTORIES, ids=_label)
 def test_a_complete_history_scores_its_existing_score_three_times(
-    history, legacy_model
-):
+    history: tuple[CSEvent, CSEvent, CSEvent, CSEvent, CSEvent, CSEvent],
+    legacy_model: CVDmodel,
+) -> None:
     scored = score_prefix(history)
     assert scored.is_complete
     assert [c.history for c in scored.completions] == [history]
@@ -136,7 +142,9 @@ def test_a_complete_history_scores_its_existing_score_three_times(
     )
 
 
-def test_the_complete_score_sums_one_minus_the_baseline_of_each_met_desideratum():
+def test_the_complete_score_sums_one_minus_the_baseline_of_each_met_desideratum() -> (
+    None
+):
     history = (
         CSEvent.V,
         CSEvent.F,
@@ -149,7 +157,7 @@ def test_the_complete_score_sums_one_minus_the_baseline_of_each_met_desideratum(
     assert history_score(history) == sum(1 - baseline(d) for d in ORIGINAL)
 
 
-def test_a_history_meeting_no_desideratum_scores_zero():
+def test_a_history_meeting_no_desideratum_scores_zero() -> None:
     """Attacks, then the exploit, then public awareness, and the vendor
     last: every original desideratum fails."""
     history = "AXPVFD"
@@ -158,7 +166,7 @@ def test_a_history_meeting_no_desideratum_scores_zero():
 
 
 @pytest.mark.parametrize("bad", ["VF", "FVDPXA", "VFDPXX"])
-def test_only_a_complete_history_has_a_complete_score(bad):
+def test_only_a_complete_history_has_a_complete_score(bad: str) -> None:
     with pytest.raises(
         (VultronValidationError, VultronInvalidStateTransitionError)
     ):
@@ -166,7 +174,9 @@ def test_only_a_complete_history_has_a_complete_score(bad):
 
 
 @pytest.mark.parametrize("prefix", _PREFIXES, ids=_label)
-def test_expected_is_the_weighted_mean_between_worst_and_best(prefix):
+def test_expected_is_the_weighted_mean_between_worst_and_best(
+    prefix: tuple,
+) -> None:
     scored = score_prefix(prefix)
     scores = [history_score(c.history) for c in scored.completions]
     assert scored.best == max(scores)
@@ -178,13 +188,13 @@ def test_expected_is_the_weighted_mean_between_worst_and_best(prefix):
     assert scored.worst <= scored.expected <= scored.best
 
 
-def test_an_open_case_reports_a_range():
+def test_an_open_case_reports_a_range() -> None:
     scored = score_prefix("VF")
     assert not scored.is_complete
     assert scored.worst < scored.expected < scored.best
 
 
-def test_the_scores_serialize_exactly():
+def test_the_scores_serialize_exactly() -> None:
     dumped = score_prefix("VFDPX").model_dump(mode="json")
     assert set(dumped) == {
         "prefix",
@@ -213,20 +223,21 @@ def test_the_scores_serialize_exactly():
     ],
 )
 def test_a_sequence_that_is_not_a_prefix_is_refused_with_its_reason(
-    events, why
-):
+    events: str | tuple[CSEvent, int], why: str
+) -> None:
     with pytest.raises(NotAHistoryPrefixError) as caught:
-        score_prefix(events)
+        # One case passes an int to see it refused.
+        score_prefix(events)  # pyright: ignore[reportArgumentType]
     assert why in caught.value.reason
     assert caught.value.events == tuple(events)
     assert caught.value.reason in str(caught.value)
 
 
-def test_a_one_shot_iterable_is_read_once():
+def test_a_one_shot_iterable_is_read_once() -> None:
     assert score_prefix(iter("VF")) == score_prefix("VF")
 
 
-def test_a_sequence_score_names_every_problem_at_once():
+def test_a_sequence_score_names_every_problem_at_once() -> None:
     """EH-07-001: a missing completion and a short total both reported."""
     with pytest.raises(ValidationError) as caught:
         SequenceScore(
@@ -255,14 +266,22 @@ _VFDPXA = tuple(CS_EVENTS)
     ],
 )
 def test_a_completion_must_be_a_valid_history_with_a_probability(
-    history, probability
-):
+    history: tuple[CSEvent, CSEvent, CSEvent, CSEvent, CSEvent, CSEvent]
+    | tuple[str, str],
+    probability: Fraction,
+) -> None:
     with pytest.raises(ValidationError):
-        Completion(history=history, probability=probability)
+        Completion.model_validate(
+            {"history": history, "probability": probability}
+        )
 
 
-def _completion(history, probability=Fraction(1)) -> Completion:
-    return Completion(history=tuple(history), probability=probability)
+def _completion(
+    history: str, probability: Fraction = Fraction(1)
+) -> Completion:
+    return Completion(
+        history=tuple(CSEvent(e) for e in history), probability=probability
+    )
 
 
 @pytest.mark.parametrize(
@@ -300,8 +319,8 @@ def _completion(history, probability=Fraction(1)) -> Completion:
     ],
 )
 def test_a_sequence_score_refuses_inconsistent_completions(
-    prefix, completions, problem
-):
+    prefix: str, completions: list[Completion], problem: str
+) -> None:
     with pytest.raises(ValidationError, match=problem):
         SequenceScore(
             prefix=tuple(CSEvent(e) for e in prefix),
@@ -316,7 +335,7 @@ def test_a_sequence_score_refuses_inconsistent_completions(
 
 @pytest.mark.spec("CEH-05-005")
 @pytest.mark.spec("CEH-05-009")
-def test_a_vendor_sequence_is_scored_with_its_implied_events():
+def test_a_vendor_sequence_is_scored_with_its_implied_events() -> None:
     """Recorded ``V, X, A``: ``pX`` forces ``P``, so the projection implies
     it and the score is that of ``VXPA``."""
     ledger = Ledger()
@@ -337,7 +356,9 @@ _RECORDINGS = sorted(RECORDINGS_DIR.glob("*/case-actor.jsonl"))
 
 @pytest.mark.spec("CEH-05-005")
 @pytest.mark.parametrize("path", _RECORDINGS, ids=lambda p: p.parent.name)
-def test_every_vendor_of_a_recording_gets_a_score_and_a_range(path):
+def test_every_vendor_of_a_recording_gets_a_score_and_a_range(
+    path: Path,
+) -> None:
     (history,) = read_case_event_histories([path]).histories.values()
     sequences = case_state_sequences(history).sequences
     vendors = score_case(history).vendors
@@ -349,7 +370,7 @@ def test_every_vendor_of_a_recording_gets_a_score_and_a_range(path):
         assert scored.score.worst <= scored.score.expected <= scored.score.best
 
 
-def test_some_recording_has_a_vendor_to_score():
+def test_some_recording_has_a_vendor_to_score() -> None:
     assert any(
         case_state_sequences(h).sequences
         for path in _RECORDINGS
@@ -362,7 +383,7 @@ def test_some_recording_has_a_vendor_to_score():
 # ---------------------------------------------------------------------------
 
 
-def test_the_scorer_loads_no_legacy_case_state_module():
+def test_the_scorer_loads_no_legacy_case_state_module() -> None:
     """``notes/case-state-model.md``: new code validates through
     ``vultron.core.states.cs_invariants``, never ``vultron.core.case_states``.
 
@@ -381,7 +402,7 @@ def test_the_scorer_loads_no_legacy_case_state_module():
 )
 def test_the_docs_worked_example_holds(
     prefix: str, count: int, worst: float, expected: float, best: float
-):
+) -> None:
     """Pins the figures in reasoning_over_histories.md's worked example."""
     result = score_prefix(prefix)
     assert len(result.completions) == count

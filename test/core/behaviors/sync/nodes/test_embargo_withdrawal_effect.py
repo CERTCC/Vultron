@@ -26,6 +26,8 @@ from test.support.act_clock import ACT_AT
 from test.support.act_runner import run_tree
 from test.support.embargo_register import activate, propose
 from test.support.objects import make
+from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
+from vultron.core.behaviors.bridge import BTBridge, BTExecutionResult
 from vultron.core.behaviors.embargo.nodes import (
     ApplyEmbargoWithdrawalFromLedgerNode,
 )
@@ -89,7 +91,10 @@ def _leave_entry(
 
 
 def _seat(
-    datalayer, case: VulnerabilityCase, actor_id: str, rows: dict[str, ECS]
+    datalayer: SqliteDataLayer,
+    case: VulnerabilityCase,
+    actor_id: str,
+    rows: dict[str, ECS],
 ) -> str:
     participant = make(
         CaseParticipant,
@@ -108,7 +113,7 @@ def _seat(
 
 
 @pytest.fixture
-def revising_replica(datalayer) -> VulnerabilityCase:
+def revising_replica(datalayer: SqliteDataLayer) -> VulnerabilityCase:
     """The participant is AGREED on the embargo in force and the revision."""
     datalayer.create(_embargo(ACTIVE_EMBARGO_ID, 30))
     datalayer.create(_embargo(REVISION_ID, 20))
@@ -122,7 +127,9 @@ def revising_replica(datalayer) -> VulnerabilityCase:
     return case
 
 
-def _run(bridge, entry: CaseLedgerEntry):
+def _run(
+    bridge: BTBridge, entry: CaseLedgerEntry
+) -> tuple[BTExecutionResult, ApplyEmbargoWithdrawalFromLedgerNode]:
     node = ApplyEmbargoWithdrawalFromLedgerNode(name="ApplyWithdrawal")
     result = run_tree(
         bridge,
@@ -133,7 +140,7 @@ def _run(bridge, entry: CaseLedgerEntry):
     return result, node
 
 
-def _rows(datalayer, actor_id: str) -> dict[str, str]:
+def _rows(datalayer: SqliteDataLayer, actor_id: str) -> dict[str, str]:
     case = cast(VulnerabilityCase, datalayer.read(CASE_ID))
     participant = cast(
         CaseParticipant, datalayer.read(case.actor_participant_index[actor_id])
@@ -141,7 +148,7 @@ def _rows(datalayer, actor_id: str) -> dict[str, str]:
     return {r.embargo_id: r.state.value for r in participant.embargo_consents}
 
 
-def _register(datalayer) -> list[tuple[str, str]]:
+def _register(datalayer: SqliteDataLayer) -> list[tuple[str, str]]:
     case = cast(VulnerabilityCase, datalayer.read(CASE_ID))
     return [(e.id_, e.status.value) for e in case.embargo_register]
 
@@ -150,7 +157,9 @@ def _register(datalayer) -> list[tuple[str, str]]:
 @pytest.mark.spec("EP-09-007")
 @pytest.mark.spec("CM-23-016")
 def test_the_leave_writes_no_row_on_the_withdrawers_replica(
-    datalayer, bridge, revising_replica
+    datalayer: SqliteDataLayer,
+    bridge: BTBridge,
+    revising_replica: VulnerabilityCase,
 ) -> None:
     """The declined rows follow as their own entries; the Leave moves none."""
     rows_before = {
@@ -172,7 +181,9 @@ def test_the_leave_writes_no_row_on_the_withdrawers_replica(
 @pytest.mark.spec("MSM-07-010")
 @pytest.mark.spec("SYNC-12-001")
 def test_a_repeat_of_the_leave_is_a_no_op(
-    datalayer, bridge, revising_replica
+    datalayer: SqliteDataLayer,
+    bridge: BTBridge,
+    revising_replica: VulnerabilityCase,
 ) -> None:
     _run(bridge, _leave_entry())
 
@@ -186,7 +197,9 @@ def test_a_repeat_of_the_leave_is_a_no_op(
 
 @pytest.mark.spec("EMB-18-003")
 def test_a_replica_missing_the_embargo_stores_it_from_the_leave(
-    datalayer, bridge, revising_replica
+    datalayer: SqliteDataLayer,
+    bridge: BTBridge,
+    revising_replica: VulnerabilityCase,
 ) -> None:
     """The entry carries the embargo inline, so the replica stores it."""
     assert datalayer.delete("EmbargoEvent", ACTIVE_EMBARGO_ID)
@@ -201,7 +214,9 @@ def test_a_replica_missing_the_embargo_stores_it_from_the_leave(
 
 @pytest.mark.spec("EP-09-007")
 def test_a_leave_naming_no_embargo_fails(
-    datalayer, bridge, revising_replica
+    datalayer: SqliteDataLayer,
+    bridge: BTBridge,
+    revising_replica: VulnerabilityCase,
 ) -> None:
     entry = _leave_entry()
     entry.payload_snapshot.pop("object")
@@ -213,7 +228,9 @@ def test_a_leave_naming_no_embargo_fails(
 
 
 @pytest.mark.spec("MSM-07-010")
-def test_a_replica_without_the_case_skips_the_entry(datalayer, bridge) -> None:
+def test_a_replica_without_the_case_skips_the_entry(
+    datalayer: SqliteDataLayer, bridge: BTBridge
+) -> None:
     """Regime 2 (ADR-0087): a replica with no copy of the case skips it."""
     result, _ = _run(bridge, _leave_entry())
 

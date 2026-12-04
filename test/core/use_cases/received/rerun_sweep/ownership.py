@@ -30,6 +30,7 @@ from vultron.wire.as2.factories import (
     reject_case_ownership_transfer_activity,
     undo_case_ownership_transfer_activity,
 )
+from vultron.wire.as2.vocab.base.objects.activities.transitive import as_Offer
 from vultron.wire.as2.vocab.base.objects.actors import as_Service
 from vultron.wire.as2.vocab.objects.vulnerability_case import (
     as_VulnerabilityCase,
@@ -46,7 +47,7 @@ def _network(name: str) -> LedgerNetwork:
     return LedgerNetwork(f"{_BASE}/{name}")
 
 
-def _proposal(net: LedgerNetwork) -> Any:
+def _proposal(net: LedgerNetwork) -> as_Offer:
     """OWNER's own Offer to transfer the case to BYSTANDER."""
     case = make(
         as_VulnerabilityCase,

@@ -22,6 +22,7 @@ passes the check.
 import copy
 import itertools
 import json
+from collections.abc import Callable
 from typing import Any
 
 import pytest
@@ -47,6 +48,9 @@ from vultron.wire.as2.factories import (
 )
 from vultron.wire.as2.parser import parse_activity
 from vultron.wire.as2.typed_reference import as_TypedReference
+from vultron.wire.as2.vocab.base.objects.activities.transitive import (
+    as_TransitiveActivity,
+)
 
 CASE_ID = "https://example.org/cases/envelope"
 OWNER = "https://example.org/actors/vendor"
@@ -81,8 +85,10 @@ def _in_force_invite() -> dict[str, Any]:
     return _invite_json(_case(embargo_register=register(active=_embargo())))
 
 
-def _parse(body: dict[str, Any]) -> Any:
-    return parse_activity(signed_body(body))
+def _parse(body: dict[str, Any]) -> as_TransitiveActivity:
+    activity = parse_activity(signed_body(body))
+    assert isinstance(activity, as_TransitiveActivity)
+    return activity
 
 
 # --- AC-5: the receiver's refusals --------------------------------------
@@ -206,7 +212,7 @@ def _open_proposal_added(preview: dict[str, Any]) -> None:
     ],
 )
 def test_a_preview_hiding_the_embargo_in_force_is_refused(
-    change: Any, fault: str
+    change: Callable[[dict[str, Any]], object], fault: str
 ) -> None:
     body = _in_force_invite()
     change(body["object"]["preview"])
@@ -257,7 +263,8 @@ def test_every_fault_of_a_preview_is_named_in_one_refusal() -> None:
         _parse(body)
 
     message = str(exc.value)
-    assert "Case Owner" in message and "in-force entry" in message
+    assert "Case Owner" in message
+    assert "in-force entry" in message
 
 
 @pytest.mark.spec("MV-12-006")
@@ -346,6 +353,7 @@ def test_the_cut_of_every_valid_case_is_a_valid_preview(
     sent = copy.deepcopy(body["object"]["preview"])
     activity = _parse(body)
 
+    assert not isinstance(activity.object_, str)
     preview = activity.object_.preview
     assert isinstance(preview, CasePreview)
     assert invitation_preview_faults(preview) == []

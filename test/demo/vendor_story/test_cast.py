@@ -40,10 +40,11 @@ from vultron.demo.helpers.coordinated_story import (
     REPORTER,
     REPORTER_LABEL,
 )
+from vultron.demo.helpers.ledger_dump import LedgerDumpTarget
 from vultron.demo.helpers.owner_decision_story import Part
 from vultron.demo.helpers.polling import LATE_JOINER_TIMEOUT
 from vultron.demo.helpers.seeding import reset as seeding_reset
-from vultron.demo.helpers.story import UnseatedContainer
+from vultron.demo.helpers.story import StoryState, UnseatedContainer
 from vultron.demo.helpers.vendor_story import (
     cast as vendor_cast,
 )
@@ -65,7 +66,7 @@ _JOINER = family.VENDOR2
 class TestTheFamilyCastNames:
     """One copy of each fragment serves both halves of the tree."""
 
-    def test_the_reporter_is_seated_under_the_rcv_familys_name(self):
+    def test_the_reporter_is_seated_under_the_rcv_familys_name(self) -> None:
         """So the continuations both halves share can read it (#5536).
 
         The vendor-first family does not define a Reporter name of its own: it
@@ -76,12 +77,12 @@ class TestTheFamilyCastNames:
         assert family.REPORTER is REPORTER
         assert family.REPORTER_LABEL is REPORTER_LABEL
 
-    def test_each_part_pairs_a_cast_name_with_this_familys_label(self):
+    def test_each_part_pairs_a_cast_name_with_this_familys_label(self) -> None:
         """A ``Part`` is the ``(name, label)`` a shared continuation needs."""
         assert Part(family.VENDOR, "Vendor1") == family.VENDOR_PART
         assert Part(family.VENDOR2, "Vendor2") == family.VENDOR2_PART
 
-    def test_both_vendors_are_labelled_apart_even_in_rv(self):
+    def test_both_vendors_are_labelled_apart_even_in_rv(self) -> None:
         """One authored opening means one label (DEMOMA-17-001).
 
         ``rv`` has a single Vendor, but three of the four siblings have a
@@ -94,7 +95,9 @@ class TestTheFamilyCastNames:
             "Vendor2",
         )
 
-    def test_every_join_of_the_family_takes_the_late_joiner_budget(self):
+    def test_every_join_of_the_family_takes_the_late_joiner_budget(
+        self,
+    ) -> None:
         """Each join reaches its actor through the CaseActor's outbox.
 
         A budget only bounds how long a wait may take, so taking the widest
@@ -112,7 +115,9 @@ class TestTheFamilyCastNames:
 class TestVendorSeats:
     """Two seats, whatever else a scenario runs."""
 
-    def test_the_seats_are_the_two_the_opening_seeds_in_seeder_order(self):
+    def test_the_seats_are_the_two_the_opening_seeds_in_seeder_order(
+        self,
+    ) -> None:
         """The order is ``seed_containers``' return order.
 
         That is what binds each session to its own container
@@ -141,7 +146,7 @@ class TestVendorSeats:
         ]
 
     @pytest.mark.spec("DEMOCI-11-018")
-    def test_only_the_cast_opening_seeds_this_familys_containers(self):
+    def test_only_the_cast_opening_seeds_this_familys_containers(self) -> None:
         """Nothing a fragment reaches may seed before the case exists.
 
         Every actor and peer record written then is one more read of the
@@ -170,7 +175,9 @@ class TestVendorSeats:
 
 
 @contextlib.contextmanager
-def _cast_stubs(seeded, *, seed_error=None) -> Iterator[SimpleNamespace]:
+def _cast_stubs(
+    seeded: list[MagicMock], *, seed_error: RuntimeError | None = None
+) -> Iterator[SimpleNamespace]:
     """Stub the container reset, the seeding and the actor read-back.
 
     ``open_vendor_cast`` delegates to
@@ -204,7 +211,9 @@ class TestOpenVendorCast:
     """One reset and one seeding for every scenario of the family."""
 
     @pytest.mark.spec("DEMOMA-01-003")
-    def test_the_reset_covers_every_container_and_reseeds_the_case_actor(self):
+    def test_the_reset_covers_every_container_and_reseeds_the_case_actor(
+        self,
+    ) -> None:
         """A run starts clean on every container it will touch.
 
         The unseated ones included: they are reset here and seeded later
@@ -241,7 +250,7 @@ class TestOpenVendorCast:
         stubs.reseed.assert_called_once_with(case_actor_client)
 
     @pytest.mark.spec("DEMOCI-11-018")
-    def test_only_the_two_seats_are_seeded_and_the_rest_wait(self):
+    def test_only_the_two_seats_are_seeded_and_the_rest_wait(self) -> None:
         """The opening seeds the containers *every* sibling uses.
 
         A further actor's container is left as an
@@ -293,7 +302,9 @@ class TestOpenVendorCast:
         assert state.container(_JOINER).client is joiner_client
         assert state.container(_JOINER).actor_id == "urn:test:vendor2"
 
-    def test_a_failed_seeding_leaves_no_cast_to_tell_the_story_with(self):
+    def test_a_failed_seeding_leaves_no_cast_to_tell_the_story_with(
+        self,
+    ) -> None:
         """The failure is recorded by ``demo_step``; the story stops here."""
         seeded = [mock_actor(f"urn:test:{name}") for name in SEATED]
 
@@ -309,7 +320,7 @@ class TestOpenVendorCast:
                 dump=lambda _state: None,
             )
 
-    def test_the_open_cast_closure_opens_the_same_cast(self):
+    def test_the_open_cast_closure_opens_the_same_cast(self) -> None:
         """``run_story`` takes a closure, so the harness is bound late.
 
         Every scenario of the family hands ``run_story`` the same one, which
@@ -348,7 +359,11 @@ class TestOpenVendorCast:
 class TestDumpVendorLedgers:
     """Each replica is dumped under the cast name the harness loads."""
 
-    def _dump(self, state, replicas):
+    def _dump(
+        self,
+        state: StoryState,
+        replicas: tuple[str, str, str] | tuple[str, str, str, str],
+    ) -> list[LedgerDumpTarget]:
         for name in state.cast:
             state.client(name).actor_id = f"http://{name}:7999/actors/{name}"
         state.case_actor_client.actor_id = (
@@ -358,7 +373,9 @@ class TestDumpVendorLedgers:
             family.dump_vendor_ledgers(state, replicas)
         return dump.call_args.kwargs["targets"]
 
-    def test_every_seated_replica_is_dumped_plus_the_canonical_ledger(self):
+    def test_every_seated_replica_is_dumped_plus_the_canonical_ledger(
+        self,
+    ) -> None:
         """One cast name serves all four: each names its actors the same.
 
         The canonical ledger is read on the dedicated case-actor container,
@@ -376,7 +393,7 @@ class TestDumpVendorLedgers:
         assert targets[-1].client is state.case_actor_client
 
     @pytest.mark.spec("DEMOMA-23-003")
-    def test_a_cast_name_the_run_never_seated_is_left_out(self):
+    def test_a_cast_name_the_run_never_seated_is_left_out(self) -> None:
         """A failure before the seeding must not 404 the dump.
 
         The dump runs on the way out whether or not an earlier step failed,

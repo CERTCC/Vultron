@@ -11,8 +11,9 @@ kinds are covered in ``test_termination_cause.py`` (EMB-13-005).
 """
 
 import json
-from datetime import timedelta
-from typing import cast
+from collections.abc import Callable
+from datetime import datetime, timedelta
+from typing import Any, cast
 
 import pytest
 from py_trees.common import Status
@@ -22,6 +23,7 @@ from test.support.act_runner import run_in_act
 from test.support.clock_decisions import run_end_time_check
 from test.support.embargo_register import activate
 from test.support.objects import authored_at, make
+from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.adapters.driven.sync_activity_adapter import SyncActivityAdapter
 from vultron.adapters.driven.trigger_activity_adapter import (
     TriggerActivityAdapter,
@@ -33,6 +35,7 @@ from vultron.core.models._helpers import now_utc
 from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.case_ledger import HashChainLedgerRecord
 from vultron.core.models.case_ledger_entry import CaseLedgerEntry
+from vultron.core.models.embargo_event import EmbargoEvent
 from vultron.core.models.embargo_termination import (
     EmbargoTermination,
     EndTimeReachedCause,
@@ -40,7 +43,13 @@ from vultron.core.models.embargo_termination import (
     ThreatSignal,
 )
 from vultron.core.models.events.base import MessageSemantics
-from vultron.core.models.use_case_result import HandlerDisposition
+from vultron.core.models.events.embargo import (
+    TerminateEmbargoOnCaseReceivedEvent,
+)
+from vultron.core.models.use_case_result import (
+    HandlerDisposition,
+    HandlerResult,
+)
 from vultron.core.states.em import EM
 from vultron.core.use_cases.received.embargo import (
     TerminateEmbargoOnCaseReceivedUseCase,
@@ -55,7 +64,9 @@ from .conftest import make_embargo_case_with_actor
 OWNER = "https://example.org/users/owner"
 
 
-def _case_with_embargo(case_id: str, *, ended: bool):
+def _case_with_embargo(
+    case_id: str, *, ended: bool
+) -> tuple[SqliteDataLayer, VulnerabilityCase, EmbargoEvent]:
     """The CASE_MANAGER's store, its embargo in force; *ended* puts the end
     time an hour in the past."""
     dl, _, case, embargo = make_embargo_case_with_actor(
@@ -75,7 +86,9 @@ def _case_with_embargo(case_id: str, *, ended: bool):
     return dl, stored, embargo
 
 
-def _receive(dl, event):
+def _receive(
+    dl: SqliteDataLayer, event: TerminateEmbargoOnCaseReceivedEvent
+) -> HandlerResult:
     return run_in_act(
         TerminateEmbargoOnCaseReceivedUseCase(
             dl,
@@ -87,7 +100,7 @@ def _receive(dl, event):
     )
 
 
-def _ledger(dl, case_id: str) -> list[CaseLedgerEntry]:
+def _ledger(dl: SqliteDataLayer, case_id: str) -> list[CaseLedgerEntry]:
     return [
         cast(CaseLedgerEntry, obj)
         for obj in dl.list_objects("CaseLedgerEntry")
@@ -104,7 +117,7 @@ def _ledger(dl, case_id: str) -> list[CaseLedgerEntry]:
 @pytest.mark.parametrize("content", ["END_TIME_REACHED", "EARLY", "early"])
 @pytest.mark.spec("EMB-13-009")
 def test_parse_edge_reads_no_termination_reason_from_content(
-    make_payload, content
+    make_payload: Callable[..., Any], content: str
 ) -> None:
     """``content`` carries no what: an ``Update`` naming ``OTHER`` ends the
     embargo early, whatever its ``content`` says (ADR-0203)."""
@@ -160,7 +173,7 @@ def test_parse_edge_refuses_a_termination_with_a_blank_content() -> None:
     ids=["end-time", "other"],
 )
 def test_parse_edge_promotes_the_end_time_cause_onto_the_event(
-    make_payload, cause
+    make_payload: Callable[..., Any], cause: EndTimeReachedCause | OtherCause
 ) -> None:
     _dl, case, embargo = _case_with_embargo(
         "https://example.org/cases/tr-promote", ended=False
@@ -189,7 +202,7 @@ def test_parse_edge_promotes_the_end_time_cause_onto_the_event(
 @pytest.mark.spec("EMB-13-004")
 @pytest.mark.spec("EMB-13-010")
 def test_case_manager_records_an_early_termination_as_early(
-    make_payload,
+    make_payload: Callable[..., Any],
 ) -> None:
     dl, case, embargo = _case_with_embargo(
         "https://example.org/cases/tr-early", ended=False
@@ -217,7 +230,7 @@ def test_case_manager_records_an_early_termination_as_early(
 
 @pytest.mark.spec("EMB-13-003")
 def test_case_manager_records_an_end_time_termination_after_the_end_time(
-    make_payload,
+    make_payload: Callable[..., Any],
 ) -> None:
     dl, case, embargo = _case_with_embargo(
         "https://example.org/cases/tr-end", ended=True
@@ -255,7 +268,7 @@ def test_case_manager_records_an_end_time_termination_after_the_end_time(
 @pytest.mark.spec("EMB-13-003")
 @pytest.mark.spec("EMB-13-008")
 def test_case_manager_refuses_an_end_time_termination_before_the_end_time(
-    make_payload,
+    make_payload: Callable[..., Any],
 ) -> None:
     dl, case, embargo = _case_with_embargo(
         "https://example.org/cases/tr-too-early", ended=False
@@ -283,7 +296,7 @@ def test_case_manager_refuses_an_end_time_termination_before_the_end_time(
 @pytest.mark.spec("EMB-13-008")
 @pytest.mark.spec("CM-31-042")
 def test_case_manager_judges_an_end_time_termination_by_the_embargo_in_force(
-    make_payload,
+    make_payload: Callable[..., Any],
 ) -> None:
     """At the CASE_MANAGER, an expired embargo that is not in force does not
     make an ``END_TIME_REACHED`` timely: only a paused replica adopts the
@@ -329,7 +342,7 @@ def _update_id(case_id: str) -> str:
     return f"{case_id}/activities/terminate"
 
 
-def _teardown_entry(case_id: str, cause: object, published) -> dict:
+def _teardown_entry(case_id: str, cause: object, published: datetime) -> dict:
     """A termination ``Update`` entry; *cause* ``None`` carries none."""
     embargo: dict = {
         "id": f"{case_id}/embargo_events/e1",
@@ -347,7 +360,7 @@ def _teardown_entry(case_id: str, cause: object, published) -> dict:
     }
 
 
-def _replay(dl, case_id: str, snapshot: dict) -> Status:
+def _replay(dl: SqliteDataLayer, case_id: str, snapshot: dict) -> Status:
     entry = _to_persistable_entry(
         HashChainLedgerRecord(
             case_id=case_id,
@@ -476,7 +489,7 @@ def test_replica_replay_refuses_an_entry_with_a_bad_cause(
 @pytest.mark.spec("CLP-02-013")
 @pytest.mark.spec("EMB-07-003")
 def test_an_owner_update_after_the_end_time_termination_changes_nothing(
-    make_payload,
+    make_payload: Callable[..., Any],
 ) -> None:
     """The lazy check ended the embargo first; the case owner's later
     ``Update`` is admitted and ledgered, and leaves the recorded

@@ -19,6 +19,7 @@ import argparse
 import logging
 import random
 import sys
+from types import SimpleNamespace
 
 import vultron.bt.base.composites as bt
 import vultron.bt.base.fuzzer as btz
@@ -33,6 +34,7 @@ from vultron.bt.base.factory import (
     invert,
     sequence_node,
 )
+from vultron.bt.base.node_status import NodeStatus
 from vultron.bt.common import show_graph
 
 logger = logging.getLogger(__name__)
@@ -195,7 +197,7 @@ MaybeEatPills = sequence_node(
 )
 
 
-def do_tick(bot, ticks):
+def do_tick(bot: BehaviorTree, ticks: int) -> NodeStatus | None:
     bb = bot.bb
 
     logger.info("=== Tick %s ===", ticks)
@@ -223,7 +225,7 @@ def do_tick(bot, ticks):
     return bot.status
 
 
-def main(args):
+def main(args: argparse.Namespace | SimpleNamespace) -> None:
     logger = logging.getLogger()
     logger.setLevel(logging.DEBUG)
     handler = logging.StreamHandler()
@@ -257,7 +259,7 @@ def main(args):
     logger.info("Ghosts Remaining: %s %s", nghosts, ghosts)
 
 
-def _parse_args():
+def _parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Pacman Bot Demo")
     parser.add_argument(
         "--print-tree",

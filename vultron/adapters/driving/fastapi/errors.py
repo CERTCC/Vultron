@@ -157,7 +157,7 @@ class VultronApiDispatchError(VultronApiError, RuntimeError):
 class VultronApiHandlerSemanticMismatchError(VultronApiError, ValueError):
     """Raised when the semantics of an activity do not match the expected semantics for its handler."""
 
-    def __init__(self, expected: str, actual: str):
+    def __init__(self, expected: str, actual: str) -> None:
         self.expected = expected
         self.actual = actual
         super().__init__(

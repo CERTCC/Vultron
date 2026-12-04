@@ -25,6 +25,7 @@ SYNC-03-001, SYNC-03-002, SYNC-17-001, SYNC-18-001.
 """
 
 from datetime import datetime
+from typing import Any
 
 from vultron.core.models.case_ledger_entry import case_ledger_id
 from vultron.core.models.ledger_position import LedgerPosition
@@ -53,7 +54,7 @@ def add_log_entry_activity(
     entry: as_CaseLedgerEntry,
     *,
     at: datetime,
-    **kwargs,
+    **kwargs: Any,
 ) -> as_Add:
     """Build an Add(CaseLedgerEntry): a commit, fanned out to participants.
 
@@ -110,7 +111,7 @@ def reject_log_entry_activity(
     in_reply_to: str,
     *,
     at: datetime,
-    **kwargs,
+    **kwargs: Any,
 ) -> as_Reject:
     """Build a Reject(CaseLedgerEntry) — hash-chain mismatch report.
 
@@ -150,7 +151,7 @@ def read_ledger_at_entry_activity(
     entry: as_CaseLedgerEntry,
     *,
     at: datetime,
-    **kwargs,
+    **kwargs: Any,
 ) -> as_Read:
     """Build ``Read(<case>/ledger)`` stating the position of *entry*.
 
@@ -185,7 +186,7 @@ def read_ledger_position_activity(
     ledger_position: LedgerPosition,
     *,
     at: datetime,
-    **kwargs,
+    **kwargs: Any,
 ) -> as_Read:
     """Build ``Read(<case>/ledger)``: a participant's ledger position statement.
 

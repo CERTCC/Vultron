@@ -130,9 +130,11 @@ class MachineMap(BaseModel):
         if twice:
             problems.append(f"states listed twice: {twice}")
         for edge in self.edges:
-            for end in (edge.source, edge.dest):
-                if end not in ids:
-                    problems.append(f"arrow end {end!r} is not a state")
+            problems.extend(
+                f"arrow end {end!r} is not a state"
+                for end in (edge.source, edge.dest)
+                if end not in ids
+            )
         if problems:
             raise ValueError("; ".join(problems))
         return self

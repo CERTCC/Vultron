@@ -171,14 +171,14 @@ def _machine_to_dict(machine: Machine) -> dict[str, Any]:
 
     transitions: list[dict[str, str]] = []
     for trigger_name in machine.events:
-        for trans in machine.get_transitions(trigger=trigger_name):
-            transitions.append(
-                {
-                    "trigger": str(trigger_name),
-                    "source": _state_name(trans.source),
-                    "dest": _state_name(trans.dest),
-                }
-            )
+        transitions.extend(
+            {
+                "trigger": str(trigger_name),
+                "source": _state_name(trans.source),
+                "dest": _state_name(trans.dest),
+            }
+            for trans in machine.get_transitions(trigger=trigger_name)
+        )
 
     return {
         "initial": _state_name(machine.initial),

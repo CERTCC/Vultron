@@ -33,7 +33,7 @@ from vultron.core.predicates.addressing import snapshot_actor_id
 _VOLATILE_SNAPSHOT_KEYS = frozenset({"published", "updated"})
 
 
-def _semantic_payload(value: Any) -> Any:
+def _semantic_payload(value: object) -> object:
     """Return *value* without its top-level build-time timestamps.
 
     Top level only.  The objects a snapshot embeds carry their own time — the

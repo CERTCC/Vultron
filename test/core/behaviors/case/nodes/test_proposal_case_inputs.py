@@ -174,7 +174,8 @@ def test_case_creation_logs_each_applied_and_overridden_value(
     )
     for message in (overridden, applied):
         assert f"for case '{_CASE}'" in message
-        assert _ACTIVITY in message and _SENDER in message
+        assert _ACTIVITY in message
+        assert _SENDER in message
         assert message.endswith("(CSAF-04-012)")
 
 

@@ -80,9 +80,14 @@ from vultron.core.models.embargo_apply import (
     EmbargoCaseFile,
 )
 from vultron.core.models.embargo_consent import EmbargoConsent
+from vultron.core.models.events.base import VultronEvent
 from vultron.core.models.participant_status import ParticipantStatus
+from vultron.core.models.protocols import PersistableModel
 from vultron.core.models.sender_sequence import SenderSequenceCounter
-from vultron.core.models.use_case_result import HandlerDisposition
+from vultron.core.models.use_case_result import (
+    HandlerDisposition,
+    HandlerResult,
+)
 from vultron.core.services.sender_sequence_order import sender_sequence_order
 from vultron.core.states.cs import CS_pxa
 from vultron.core.states.em import EM
@@ -92,6 +97,7 @@ from vultron.core.states.participant_embargo_consent import (
 from vultron.enums.roles import CVDRole
 from vultron.wire.as2.factories import add_status_to_participant_activity
 from vultron.wire.as2.parser import parse_activity
+from vultron.wire.as2.vocab.base.objects.activities.transitive import as_Add
 from vultron.wire.as2.vocab.objects.case_participant import (
     as_CaseParticipant,
 )
@@ -230,12 +236,12 @@ class LedgerNetwork:
         """
         save = manager_dl.save
 
-        def _save(obj: Any, *args: Any, **kwargs: Any) -> Any:
+        def _save(obj: PersistableModel, *args: Any, **kwargs: Any) -> None:
             if self._seed is None and isinstance(obj, CaseLedgerEntry):
                 self._seed = self._case_file_records(manager_dl)
             return save(obj, *args, **kwargs)
 
-        manager_dl.save = _save  # type: ignore[method-assign]
+        manager_dl.save = _save
 
     def reopen(self, actor: str) -> SqliteDataLayer:
         """Replace *actor*'s DataLayer with a fresh instance on the same store.
@@ -284,7 +290,7 @@ class LedgerNetwork:
         *,
         without: frozenset[str] = frozenset(),
         as_sent: bool = False,
-    ):
+    ) -> HandlerResult:
         """Route *body* into *receiver*'s store as the inbox routes it.
 
         *without* names ports the receiver is composed without.  A body that
@@ -431,10 +437,10 @@ class LedgerNetwork:
     def receive_event(
         self,
         receiver: str,
-        event: Any,
+        event: VultronEvent,
         *,
         without: frozenset[str] = frozenset(),
-    ):
+    ) -> HandlerResult:
         """Run the use case for an already-extracted *event* at *receiver*.
 
         The record is then settled as the inbox's outcome stage settles it,
@@ -445,7 +451,9 @@ class LedgerNetwork:
         settle_as_the_inbox(self.stores[receiver], event, result)
         return result
 
-    def queued(self, sender: str, *, to: str, type_: ActivityTypes = None):
+    def queued(
+        self, sender: str, *, to: str, type_: ActivityTypes = None
+    ) -> list[Any]:
         """*sender*'s outbox items addressed to *to*, oldest first.
 
         *type_* is one activity type or several, such as :data:`BROADCAST`.
@@ -476,7 +484,9 @@ class LedgerNetwork:
         for activity_id in kept:
             dl.outbox_append(activity_id)
 
-    def deliver(self, sender: str, *, to: str, type_: ActivityTypes = None):
+    def deliver(
+        self, sender: str, *, to: str, type_: ActivityTypes = None
+    ) -> list[Any]:
         """Deliver every not-yet-delivered item *sender* queued for *to*."""
         verdicts = []
         for activity in self.queued(sender, to=to, type_=type_):
@@ -510,7 +520,7 @@ class LedgerNetwork:
             semantic_types.append(entry["semanticType"])
         return semantic_types
 
-    def pxa_report(self, member: str, pxa: CS_pxa) -> Any:
+    def pxa_report(self, member: str, pxa: CS_pxa) -> as_Add:
         """*member*'s own ``Add(ParticipantStatus)`` reporting the case at *pxa*.
 
         A participant reports P, X or A only in the case status its

@@ -76,7 +76,7 @@ class PxaEmInvariantDiagnosticNode(_CommitCaseManagerNoteBase):
     _BEST_EFFORT = True
     _NOTE_KIND = "pxa-em-invariant"
 
-    def __init__(self, name: str | None = None):
+    def __init__(self, name: str | None = None) -> None:
         super().__init__(name=name or self.__class__.__name__)
 
     def _compose(self) -> CaseManagerNote | None:

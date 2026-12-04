@@ -19,9 +19,11 @@ so intake records nothing; the outcome stage leaves its receipt stub
 (CLP-10-018).
 """
 
+from collections.abc import Callable
 from typing import Any
 
 import pytest
+from py_trees.behaviour import Behaviour
 
 from test.conftest import TEST_ACTOR_ID
 from test.support.act_clock import ACT_AT
@@ -29,6 +31,9 @@ from test.support.act_runner import run_in_act
 from test.support.case_owner import CASE_OWNER_ID
 from test.support.objects import authored_at, make
 from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
+from vultron.core.models.events.actor import (
+    AnnounceVulnerabilityCaseReceivedEvent,
+)
 from vultron.core.models.pending_case_inbox import VultronPendingCaseInbox
 from vultron.core.models.received_activity_record import (
     ReceivedActivityRecord,
@@ -49,13 +54,15 @@ _CASE_ACTOR_ID = "https://example.org/actors/case-actor"
 _CASE_ID = "https://example.org/cases/case-one-tree"
 
 
-@pytest.fixture()
+@pytest.fixture
 def dl() -> SqliteDataLayer:
     return SqliteDataLayer("sqlite:///:memory:", actor_id=TEST_ACTOR_ID)
 
 
-@pytest.fixture()
-def event(make_payload) -> Any:
+@pytest.fixture
+def event(
+    make_payload: Callable[..., Any],
+) -> AnnounceVulnerabilityCaseReceivedEvent:
     case = make(
         as_VulnerabilityCase,
         attributed_to=CASE_OWNER_ID,
@@ -88,7 +95,7 @@ def _anchor(dl: SqliteDataLayer) -> None:
 @pytest.mark.spec("CLP-10-005")
 @pytest.mark.spec("CLP-10-018")
 @pytest.mark.parametrize(
-    "activity_update, reason",
+    ("activity_update", "reason"),
     [
         # An event with no activity names no recipient, so the addressee
         # door guard refuses it before the incomplete-activity guard
@@ -112,8 +119,12 @@ def _anchor(dl: SqliteDataLayer) -> None:
     ids=["no-activity", "no-object", "not-a-case", "no-case-id"],
 )
 def test_incomplete_announce_is_refused_in_one_tree(
-    dl, event, tree_runs, activity_update, reason
-):
+    dl: SqliteDataLayer,
+    event: AnnounceVulnerabilityCaseReceivedEvent,
+    tree_runs: list[Behaviour],
+    activity_update: dict[str, object] | None,
+    reason: str,
+) -> None:
     _anchor(dl)
     activity = (
         None
@@ -137,7 +148,11 @@ def test_incomplete_announce_is_refused_in_one_tree(
 
 @pytest.mark.spec("CLP-10-005")
 @pytest.mark.spec("PCR-03-004")
-def test_untrusted_sender_is_refused_by_the_tree_guard(dl, event, tree_runs):
+def test_untrusted_sender_is_refused_by_the_tree_guard(
+    dl: SqliteDataLayer,
+    event: AnnounceVulnerabilityCaseReceivedEvent,
+    tree_runs: list[Behaviour],
+) -> None:
     result = run_in_act(AnnounceVulnerabilityCaseReceivedUseCase(dl, event))
 
     assert result.disposition == HandlerDisposition.REFUSED
@@ -152,7 +167,11 @@ def test_untrusted_sender_is_refused_by_the_tree_guard(dl, event, tree_runs):
 
 
 @pytest.mark.spec("CLP-10-005")
-def test_admitted_announce_runs_one_tree(dl, event, tree_runs):
+def test_admitted_announce_runs_one_tree(
+    dl: SqliteDataLayer,
+    event: AnnounceVulnerabilityCaseReceivedEvent,
+    tree_runs: list[Behaviour],
+) -> None:
     _anchor(dl)
 
     result = run_in_act(AnnounceVulnerabilityCaseReceivedUseCase(dl, event))

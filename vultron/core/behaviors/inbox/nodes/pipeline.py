@@ -120,11 +120,11 @@ class _InboxNodeWithPorts(BehaviourWithPortHooks):
     Per specs/behavior-tree-node-design.yaml BTND-03-012.
     """
 
-    logger: logging.Logger  # type: ignore[assignment]
+    logger: logging.Logger
 
     def __init__(self, name: str) -> None:
         super().__init__(name=name)
-        self.logger = node_logger(self)  # type: ignore[assignment]
+        self.logger = node_logger(self)
 
     INPUT_PORTS: dict[str, PortInformation] = {}
 

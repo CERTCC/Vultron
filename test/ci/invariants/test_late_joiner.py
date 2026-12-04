@@ -40,7 +40,7 @@ def _chain(tag: str, length: int) -> list[dict]:
 class TestGapBeforeJoinPoint:
     """Late actor joined mid-chain; entries before join are absent."""
 
-    def test_missing_pre_join_entries_detected(self):
+    def test_missing_pre_join_entries_detected(self) -> None:
         early = _chain("early", 6)
         late = early[3:]  # only indices 3-5
         replicas = {"early": early, "late": late}
@@ -50,7 +50,7 @@ class TestGapBeforeJoinPoint:
         assert violations
         assert "3" in violations[0] or "missing" in violations[0].lower()
 
-    def test_partial_gap_includes_missing_count(self):
+    def test_partial_gap_includes_missing_count(self) -> None:
         early = _chain("early", 10)
         late = early[5:]  # missing indices 0-4
         replicas = {"early": early, "late": late}
@@ -66,7 +66,9 @@ class TestGapBeforeJoinPoint:
 class TestOutOfOrderDelivery:
     """Entries present but delivered in a different order."""
 
-    def test_out_of_order_late_entries_still_detected_if_some_missing(self):
+    def test_out_of_order_late_entries_still_detected_if_some_missing(
+        self,
+    ) -> None:
         early = _chain("ooo", 5)
         # late has entries [4, 2, 3] — missing 0 and 1
         late = [early[4], early[2], early[3]]
@@ -76,7 +78,7 @@ class TestOutOfOrderDelivery:
         )
         assert violations
 
-    def test_out_of_order_but_complete_has_no_violations(self):
+    def test_out_of_order_but_complete_has_no_violations(self) -> None:
         early = _chain("ooo2", 4)
         late_shuffled = [early[3], early[0], early[2], early[1]]
         replicas = {"early": early, "late": late_shuffled}
@@ -89,7 +91,9 @@ class TestOutOfOrderDelivery:
 class TestEmptyReplica:
     """Empty replica edge cases."""
 
-    def test_late_actor_absent_from_replicas_returns_no_violations(self):
+    def test_late_actor_absent_from_replicas_returns_no_violations(
+        self,
+    ) -> None:
         early = _chain("empty-test", 5)
         replicas = {"early": early}
         # late_actor not in replicas at all
@@ -98,7 +102,7 @@ class TestEmptyReplica:
         )
         assert not violations
 
-    def test_early_actor_absent_returns_no_violations(self):
+    def test_early_actor_absent_returns_no_violations(self) -> None:
         late = _chain("empty-test2", 5)
         replicas = {"late": late}
         violations = check_late_joiner_has_full_history(
@@ -106,14 +110,14 @@ class TestEmptyReplica:
         )
         assert not violations
 
-    def test_both_empty_returns_no_violations(self):
+    def test_both_empty_returns_no_violations(self) -> None:
         replicas = {"early": [], "late": []}
         violations = check_late_joiner_has_full_history(
             replicas, early_actor="early", late_actor="late"
         )
         assert not violations
 
-    def test_late_has_empty_list_returns_no_violations(self):
+    def test_late_has_empty_list_returns_no_violations(self) -> None:
         early = _chain("empty-test3", 3)
         replicas = {"early": early, "late": []}
         violations = check_late_joiner_has_full_history(
@@ -125,7 +129,7 @@ class TestEmptyReplica:
 class TestFullHistoryNoViolation:
     """Late actor has complete history → no violations."""
 
-    def test_late_actor_has_all_entries(self):
+    def test_late_actor_has_all_entries(self) -> None:
         chain = _chain("full", 5)
         replicas = {"early": chain, "late": list(chain)}
         violations = check_late_joiner_has_full_history(
@@ -133,7 +137,7 @@ class TestFullHistoryNoViolation:
         )
         assert not violations
 
-    def test_late_actor_has_superset_of_early(self):
+    def test_late_actor_has_superset_of_early(self) -> None:
         early = _chain("super", 3)
         extra_entry = _entry(3, _SHA256("super:3"), early[-1]["entryHash"])
         late = [*list(early), extra_entry]
@@ -152,7 +156,7 @@ class TestLateJoinerThatLeftFirst:
     missing from it.
     """
 
-    def test_entries_after_the_late_actors_tail_are_not_missing(self):
+    def test_entries_after_the_late_actors_tail_are_not_missing(self) -> None:
         early = _chain("early", 10)
         late = early[:6]
         replicas = {"early": early, "late": late}
@@ -160,7 +164,7 @@ class TestLateJoinerThatLeftFirst:
             replicas, early_actor="early", late_actor="late"
         )
 
-    def test_a_gap_before_the_late_actors_tail_is_still_missing(self):
+    def test_a_gap_before_the_late_actors_tail_is_still_missing(self) -> None:
         early = _chain("early", 10)
         late = early[:3] + early[4:6]
         replicas = {"early": early, "late": late}

@@ -144,7 +144,7 @@ def _domain_values() -> dict[type, Any]:
     }
 
 
-def _members(annotation: Any) -> tuple[Any, ...]:
+def _members(annotation: object) -> tuple[Any, ...]:
     """The non-``None`` members of a union annotation, or the annotation."""
     if get_origin(annotation) in (Union, UnionType):
         return tuple(a for a in get_args(annotation) if a is not type(None))
@@ -186,7 +186,7 @@ def _caller_supplied_nodes(name: str) -> list[py_trees.behaviour.Behaviour]:
 _NO_RULE = object()
 
 
-def _required_scalar(annotation: Any) -> Any:
+def _required_scalar(annotation: object) -> object:
     """A value for a required flag, enum or optional parameter.
 
     A required flag gets ``True``, which adds the node it guards, so the walk
@@ -217,7 +217,7 @@ def _empty_collection(members: tuple[Any, ...]) -> list | dict | None:
     return None
 
 
-def _argument_for(param: inspect.Parameter, domain: dict[type, Any]) -> Any:
+def _argument_for(param: inspect.Parameter, domain: dict[type, Any]) -> object:
     """A value for *param* that builds the factory's fullest tree.
 
     Raises:

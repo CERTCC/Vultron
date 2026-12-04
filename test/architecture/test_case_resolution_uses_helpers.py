@@ -285,7 +285,7 @@ KNOWN_ALLOWLIST: frozenset[tuple[str, str]] = frozenset(
 )
 
 
-def test_case_resolution_routes_through_helpers():
+def test_case_resolution_routes_through_helpers() -> None:
     """Direct read_case sites in behaviors/ must be helper-based or allowlisted.
 
     See the module docstring for the ADR-0087 regime policy and the four

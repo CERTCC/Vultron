@@ -185,11 +185,13 @@ def test_non_as2_wire_types_are_annotated_vultron() -> None:
     annotated_terms = len(vultron_context_terms()) - len(
         _core_registered_vultron_terms()
     )
-    assert annotated_terms > 0 and reached >= annotated_terms, (
+    failure = (
         f"only {reached} Vultron-typed classes reached the annotation check, "
         f"fewer than the {annotated_terms} annotation-sourced terms — the "
         "AS2 term set is over-broad and the guard is silently vacuous"
     )
+    assert annotated_terms > 0, failure
+    assert reached >= annotated_terms, failure
 
 
 def _core_registered_vultron_terms() -> set[str]:
@@ -599,7 +601,7 @@ class _ProbePaddedDefinition(BaseModel):
 
 
 @pytest.mark.parametrize(
-    "probe, field",
+    ("probe", "field"),
     [
         (_ProbeUnknownKind, "counted"),
         (_ProbePaddedDefinition, "padded"),

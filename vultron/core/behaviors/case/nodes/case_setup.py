@@ -69,7 +69,7 @@ class EnsureCaseActorHostedNode(DataLayerActionWithPorts):
     a CaseActor hosted elsewhere is a normal topology, not a failure.
     """
 
-    def __init__(self, name: str | None = None):
+    def __init__(self, name: str | None = None) -> None:
         super().__init__(name=name or self.__class__.__name__)
 
     def update(self) -> Status:

@@ -74,7 +74,9 @@ def _listed(root: Path) -> list[tuple[str, list[str | None]]]:
 
 
 class TestListing:
-    def test_groups_by_top_level_section_in_nav_order(self, tmp_path):
+    def test_groups_by_top_level_section_in_nav_order(
+        self, tmp_path: Path
+    ) -> None:
         root = _repo(
             tmp_path,
             {
@@ -89,7 +91,9 @@ class TestListing:
             ("First", ["a.md", "c.md"]),
         ]
 
-    def test_entry_links_the_page_and_shows_its_description(self, tmp_path):
+    def test_entry_links_the_page_and_shows_its_description(
+        self, tmp_path: Path
+    ) -> None:
         root = _repo(
             tmp_path,
             {"ref/a.md": _page("A", description="Every message type.")},
@@ -100,7 +104,7 @@ class TestListing:
             "## Tab\n\n- [Alpha](ref/a.md) — Every message type."
         )
 
-    def test_only_reference_pages_are_listed(self, tmp_path):
+    def test_only_reference_pages_are_listed(self, tmp_path: Path) -> None:
         root = _repo(
             tmp_path,
             {
@@ -113,8 +117,8 @@ class TestListing:
         assert _listed(root) == [("Tab", ["a.md"])]
 
     def test_page_directly_under_the_top_level_is_listed_on_its_own(
-        self, tmp_path
-    ):
+        self, tmp_path: Path
+    ) -> None:
         root = _repo(
             tmp_path,
             {"a.md": _page("A")},
@@ -122,11 +126,13 @@ class TestListing:
         )
         assert _listed(root) == [("Tab", ["a.md"])]
 
-    def test_top_level_page_is_its_own_section(self, tmp_path):
+    def test_top_level_page_is_its_own_section(self, tmp_path: Path) -> None:
         root = _repo(tmp_path, {"a.md": _page("A")}, [{"Alpha": "a.md"}])
         assert _listed(root) == [("Alpha", ["a.md"])]
 
-    def test_unlabelled_top_level_page_takes_its_title(self, tmp_path):
+    def test_unlabelled_top_level_page_takes_its_title(
+        self, tmp_path: Path
+    ) -> None:
         root = _repo(tmp_path, {"a.md": _page("Alpha")}, ["a.md"])
         (section,) = lookup_sections(root)
         assert (section.label, section.entries[0].target) == ("Alpha", "a.md")
@@ -140,12 +146,16 @@ class TestListing:
             [{"Tab": [["a.md"]]}],
         ],
     )
-    def test_unreadable_nav_item_fails_rather_than_drops(self, tmp_path, nav):
+    def test_unreadable_nav_item_fails_rather_than_drops(
+        self,
+        tmp_path: Path,
+        nav: list[object],
+    ) -> None:
         root = _repo(tmp_path, {"a.md": _page("A")}, nav)
         with pytest.raises(MetadataLoadError, match="cannot read"):
             lookup_sections(root)
 
-    def test_external_links_are_not_sections(self, tmp_path):
+    def test_external_links_are_not_sections(self, tmp_path: Path) -> None:
         root = _repo(
             tmp_path,
             {"a.md": _page("A")},
@@ -153,7 +163,9 @@ class TestListing:
         )
         assert _listed(root) == [("Tab", ["a.md"])]
 
-    def test_working_record_and_unbuilt_pages_are_not_listed(self, tmp_path):
+    def test_working_record_and_unbuilt_pages_are_not_listed(
+        self, tmp_path: Path
+    ) -> None:
         root = _repo(
             tmp_path,
             {
@@ -170,8 +182,8 @@ class TestListing:
 @pytest.mark.spec("DF-11-040")
 class TestSubgroups:
     def test_nested_group_is_one_entry_through_the_outermost_index(
-        self, tmp_path
-    ):
+        self, tmp_path: Path
+    ) -> None:
         """A reference page two groups down is listed once, through the
         index of the outer group, not the inner one or the page itself."""
         root = _repo(
@@ -209,8 +221,8 @@ class TestSubgroups:
         )
 
     def test_group_without_an_index_lists_its_pages_on_their_own(
-        self, tmp_path
-    ):
+        self, tmp_path: Path
+    ) -> None:
         root = _repo(
             tmp_path,
             {"x.md": _page("X"), "y.md": _page("Y")},
@@ -219,8 +231,8 @@ class TestSubgroups:
         assert _listed(root) == [("Tab", ["x.md", "y.md"])]
 
     def test_indexed_group_inside_an_unindexed_one_is_one_entry(
-        self, tmp_path
-    ):
+        self, tmp_path: Path
+    ) -> None:
         root = _repo(
             tmp_path,
             {
@@ -250,7 +262,9 @@ class TestSubgroups:
         )
         assert _listed(root) == [("Tab", ["x.md", "m/index.md"])]
 
-    def test_group_holding_no_reference_page_is_not_listed(self, tmp_path):
+    def test_group_holding_no_reference_page_is_not_listed(
+        self, tmp_path: Path
+    ) -> None:
         root = _repo(
             tmp_path,
             {
@@ -262,7 +276,9 @@ class TestSubgroups:
         )
         assert _listed(root) == [("Tab", ["a.md"])]
 
-    def test_group_entry_shows_the_index_description(self, tmp_path):
+    def test_group_entry_shows_the_index_description(
+        self, tmp_path: Path
+    ) -> None:
         root = _repo(
             tmp_path,
             {
@@ -280,7 +296,9 @@ class TestSubgroups:
 
 @pytest.mark.spec("DF-11-041")
 class TestOmittedPages:
-    def test_page_is_placed_in_the_group_its_index_opens(self, tmp_path):
+    def test_page_is_placed_in_the_group_its_index_opens(
+        self, tmp_path: Path
+    ) -> None:
         root = _repo(
             tmp_path,
             {
@@ -294,7 +312,9 @@ class TestOmittedPages:
         )
         assert _listed(root) == [("Tab", ["g/index.md"])]
 
-    def test_page_beside_a_leaf_index_is_listed_on_its_own(self, tmp_path):
+    def test_page_beside_a_leaf_index_is_listed_on_its_own(
+        self, tmp_path: Path
+    ) -> None:
         """A leaf index directly under the top level opens no group, so the
         page it places is directly under the top level too."""
         root = _repo(
@@ -309,8 +329,8 @@ class TestOmittedPages:
         assert _listed(root) == [("Tab", ["s/one.md", "z.md"])]
 
     def test_page_placed_by_a_top_level_index_stays_in_its_section(
-        self, tmp_path
-    ):
+        self, tmp_path: Path
+    ) -> None:
         root = _repo(
             tmp_path,
             {
@@ -323,8 +343,8 @@ class TestOmittedPages:
         assert _listed(root) == [("Stories", ["s/one.md"]), ("Tab", ["z.md"])]
 
     def test_page_whose_directory_index_is_not_in_the_nav_fails(
-        self, tmp_path
-    ):
+        self, tmp_path: Path
+    ) -> None:
         root = _repo(
             tmp_path,
             {
@@ -340,7 +360,9 @@ class TestOmittedPages:
         assert fault.path == "docs/old/notation.md"
         assert "old/index.md" in str(fault)
 
-    def test_omitted_index_is_not_its_own_placement(self, tmp_path):
+    def test_omitted_index_is_not_its_own_placement(
+        self, tmp_path: Path
+    ) -> None:
         root = _repo(
             tmp_path,
             {"a.md": _page("A"), "ns/index.md": _page("Namespace")},
@@ -350,7 +372,7 @@ class TestOmittedPages:
             lookup_sections(root)
         assert [f.path for f in exc.value.failures] == ["docs/ns/index.md"]
 
-    def test_every_unplaceable_page_is_reported(self, tmp_path):
+    def test_every_unplaceable_page_is_reported(self, tmp_path: Path) -> None:
         root = _repo(
             tmp_path,
             {
@@ -369,7 +391,7 @@ class TestOmittedPages:
 
 
 class TestFaults:
-    def test_entry_without_a_description_fails(self, tmp_path):
+    def test_entry_without_a_description_fails(self, tmp_path: Path) -> None:
         root = _repo(
             tmp_path,
             {"a.md": _page("A", description=None)},
@@ -381,7 +403,9 @@ class TestFaults:
         assert fault.path == "docs/a.md"
         assert "description" in str(fault)
 
-    def test_group_entry_checks_the_index_description(self, tmp_path):
+    def test_group_entry_checks_the_index_description(
+        self, tmp_path: Path
+    ) -> None:
         root = _repo(
             tmp_path,
             {
@@ -396,7 +420,7 @@ class TestFaults:
             lookup_sections(root)
         assert [f.path for f in exc.value.failures] == ["docs/g/index.md"]
 
-    def test_no_reference_page_fails(self, tmp_path):
+    def test_no_reference_page_fails(self, tmp_path: Path) -> None:
         root = _repo(
             tmp_path,
             {"a.md": _page("A", page_type="explanation")},
@@ -419,13 +443,15 @@ class TestLinks:
             [HOME_PATH],
         )
 
-    def test_linking_pages_have_no_fault(self, tmp_path):
+    def test_linking_pages_have_no_fault(self, tmp_path: Path) -> None:
         root = self._hosts(
             tmp_path, "[Look](lookup.md)\n", "[Look](../lookup.md)\n"
         )
         assert lookup_link_faults(root, [HOME_PATH, "start/go.md"]) == []
 
-    def test_each_page_missing_the_link_is_reported(self, tmp_path):
+    def test_each_page_missing_the_link_is_reported(
+        self, tmp_path: Path
+    ) -> None:
         root = self._hosts(tmp_path, "# Home\n", "# Go\n")
         faults = lookup_link_faults(root, [HOME_PATH, "start/go.md"])
         assert [f.path for f in faults] == [
@@ -433,7 +459,9 @@ class TestLinks:
             "docs/start/go.md",
         ]
 
-    def test_link_in_a_whole_included_fragment_counts(self, tmp_path):
+    def test_link_in_a_whole_included_fragment_counts(
+        self, tmp_path: Path
+    ) -> None:
         root = self._hosts(
             tmp_path,
             '{% include-markdown "./_cards.md" %}\n',
@@ -492,26 +520,28 @@ def site(tmp_path: Path) -> Path:
 
 @pytest.mark.spec("DF-11-042", "DF-11-047")
 class TestLookupArtifact:
-    def test_write_fills_the_listing_and_keeps_the_framing(self, site):
+    def test_write_fills_the_listing_and_keeps_the_framing(
+        self, site: Path
+    ) -> None:
         text = (site / "docs" / LOOKUP_PATH).read_text()
         assert "Hand-written framing." in text
         assert "- [Ref](guides/ref.md) — First wording." in text
 
-    def test_hand_edit_is_stale_and_write_repairs_it(self, site):
+    def test_hand_edit_is_stale_and_write_repairs_it(self, site: Path) -> None:
         lookup = site / "docs" / LOOKUP_PATH
         lookup.write_text(lookup.read_text().replace("First", "Hand"))
         assert site_sync.stale_artifacts(site) == [f"docs/{LOOKUP_PATH}"]
         assert site_sync.write_artifacts(site) == [f"docs/{LOOKUP_PATH}"]
         assert site_sync.stale_artifacts(site) == []
 
-    def test_changed_description_is_stale(self, site):
+    def test_changed_description_is_stale(self, site: Path) -> None:
         ref = site / "docs/guides/ref.md"
         ref.write_text(ref.read_text().replace("First", "Second"))
         assert f"docs/{LOOKUP_PATH}" in site_sync.stale_artifacts(site)
         site_sync.write_artifacts(site)
         assert "— Second wording." in (site / "docs" / LOOKUP_PATH).read_text()
 
-    def test_new_reference_page_is_stale(self, site):
+    def test_new_reference_page_is_stale(self, site: Path) -> None:
         (site / "docs/guides/new.md").write_text(_page("New"))
         nav = yaml.safe_load((site / "mkdocs.yml").read_text())
         nav["nav"][2]["Guides"].append("guides/new.md")
@@ -523,7 +553,12 @@ class TestLookupArtifact:
             in (site / "docs" / LOOKUP_PATH).read_text()
         )
 
-    def test_check_exits_nonzero_when_stale(self, site, monkeypatch, capsys):
+    def test_check_exits_nonzero_when_stale(
+        self,
+        site: Path,
+        monkeypatch: pytest.MonkeyPatch,
+        capsys: pytest.CaptureFixture[str],
+    ) -> None:
         lookup = site / "docs" / LOOKUP_PATH
         lookup.write_text(lookup.read_text().replace("First", "Hand"))
         monkeypatch.setattr(site_sync, "repo_root", lambda: site)
@@ -533,15 +568,20 @@ class TestLookupArtifact:
         assert f"docs/{LOOKUP_PATH} is stale" in capsys.readouterr().err
 
     @pytest.mark.parametrize(
-        "host, text",
+        ("host", "text"),
         [
             ("docs/index.md", "[Look](lookup.md)\n"),
             ("docs/start/go.md", LOOKUP_LINK),
         ],
     )
     def test_check_fails_when_a_host_drops_the_link(
-        self, site, monkeypatch, capsys, host, text
-    ):
+        self,
+        site: Path,
+        monkeypatch: pytest.MonkeyPatch,
+        capsys: pytest.CaptureFixture[str],
+        host: str,
+        text: str,
+    ) -> None:
         page = site / host
         page.write_text(page.read_text().replace(text, ""))
         monkeypatch.setattr(site_sync, "repo_root", lambda: site)
@@ -549,7 +589,8 @@ class TestLookupArtifact:
             site_sync.main(["--check"])
         assert exc.value.code == 1
         err = capsys.readouterr().err
-        assert host in err and "lookup.md" in err
+        assert host in err
+        assert "lookup.md" in err
         with pytest.raises(MetadataLoadErrors):
             site_sync.write_artifacts(site)
 
@@ -575,7 +616,9 @@ def _nav_group(root: Path, index: str) -> list[object]:
 
 
 class TestOneRunReportsEveryFault:
-    def test_placement_and_link_faults_are_reported_together(self, site):
+    def test_placement_and_link_faults_are_reported_together(
+        self, site: Path
+    ) -> None:
         """An author fixing by hand sees every finding in one run
         (EH-07-001), not one batch per check."""
         (site / "docs/orphan").mkdir()
@@ -590,8 +633,8 @@ class TestOneRunReportsEveryFault:
         }
 
     def test_empty_target_set_and_link_faults_are_reported_together(
-        self, site
-    ):
+        self, site: Path
+    ) -> None:
         """A single lookup fault (DF-09-009) does not hide the link faults
         already collected (EH-07-001)."""
         ref = site / "docs/guides/ref.md"
@@ -605,7 +648,9 @@ class TestOneRunReportsEveryFault:
             "docs/start/go.md",
         }
 
-    def test_home_page_routing_to_the_lookup_page_is_reported_once(self, site):
+    def test_home_page_routing_to_the_lookup_page_is_reported_once(
+        self, site: Path
+    ) -> None:
         home = site / "docs/index.md"
         home.write_text(home.read_text().replace("[Look](lookup.md)\n", ""))
         with pytest.raises(MetadataLoadErrors) as exc:
@@ -615,7 +660,7 @@ class TestOneRunReportsEveryFault:
 
 class TestCommittedLookupPage:
     @pytest.mark.spec("DF-11-040")
-    def test_subgroups_are_one_entry_each(self):
+    def test_subgroups_are_one_entry_each(self) -> None:
         """The specification parts, the message pages, Formal Protocol, the
         scenario narratives and the crosswalks are one entry each (AC-3):
         each group's index is listed once and none of its members is."""
@@ -637,7 +682,7 @@ class TestCommittedLookupPage:
             assert targets.count(index) == 1
             assert not members & set(targets), index
 
-    def test_home_and_every_start_page_link_the_lookup_page(self):
+    def test_home_and_every_start_page_link_the_lookup_page(self) -> None:
         root = repo_root()
         starts = sorted(
             rel

@@ -55,6 +55,7 @@ from collections.abc import Iterator
 
 import py_trees
 import pytest
+from py_trees.behaviour import Behaviour
 
 from test.architecture._received_tree_builds import built_received_trees
 from vultron.core.behaviors.act_key_scope import ActKeyScope
@@ -234,7 +235,9 @@ def set_up_trees() -> dict[tuple[str, str], py_trees.behaviour.Behaviour]:
 @pytest.mark.spec("CLP-10-082")
 @pytest.mark.spec("CLP-10-073")
 @pytest.mark.spec("CLP-10-074")
-def test_no_handling_node_holds_a_door_node(set_up_trees) -> None:
+def test_no_handling_node_holds_a_door_node(
+    set_up_trees: dict[tuple[str, str], Behaviour],
+) -> None:
     found = {
         finding: site
         for site, root in set_up_trees.items()
@@ -252,7 +255,9 @@ def test_no_handling_node_holds_a_door_node(set_up_trees) -> None:
 @pytest.mark.spec("CLP-10-082")
 @pytest.mark.spec("CLP-10-073")
 @pytest.mark.spec("CLP-10-074")
-def test_no_handling_node_reads_a_key_a_door_wrote(set_up_trees) -> None:
+def test_no_handling_node_reads_a_key_a_door_wrote(
+    set_up_trees: dict[tuple[str, str], Behaviour],
+) -> None:
     keys_seen = {
         key
         for root in set_up_trees.values()
@@ -260,7 +265,8 @@ def test_no_handling_node_reads_a_key_a_door_wrote(set_up_trees) -> None:
         for key in _keys(node, written=False)
     }
     # Non-vacuous: the trees were set up, so their nodes' keys are known.
-    assert "/case_id" in keys_seen and "/activity" in keys_seen
+    assert "/case_id" in keys_seen
+    assert "/activity" in keys_seen
     found = {
         (site, finding)
         for site, root in set_up_trees.items()

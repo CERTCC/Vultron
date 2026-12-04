@@ -39,6 +39,7 @@ test; the duplicate test uses the production dispatcher end to end.
 
 import json
 import logging
+from collections.abc import Iterator
 from datetime import datetime
 from typing import Any, cast
 
@@ -61,7 +62,7 @@ from vultron.core.behaviors.inbox import (
 )
 from vultron.core.dispatcher import DirectActivityDispatcher
 from vultron.core.models._helpers import now_utc
-from vultron.core.models.events.base import MessageSemantics
+from vultron.core.models.events.base import MessageSemantics, VultronEvent
 from vultron.core.models.received_activity_record import (
     ReceivedActivityRecord,
     ReceivedStage,
@@ -76,6 +77,7 @@ from vultron.core.services.received_activity import (
 )
 from vultron.core.services.received_holding import hold_for_replay
 from vultron.wire.as2.factories import rm_create_report_activity
+from vultron.wire.as2.vocab.base.objects.activities.transitive import as_Create
 from vultron.wire.as2.vocab.objects.vulnerability_report import (
     as_VulnerabilityReport,
 )
@@ -86,14 +88,14 @@ _REASON = "sender is not a participant of the case (HP-01-006)"
 
 
 @pytest.fixture
-def dl():
+def dl() -> Iterator[SqliteDataLayer]:
     """The receiving actor's own store (ADR-0073)."""
     store = SqliteDataLayer("sqlite:///:memory:", actor_id=_RECEIVER_ID)
     yield store
     store.close()
 
 
-def _report_activity(tag: str = "1"):
+def _report_activity(tag: str = "1") -> as_Create:
     return rm_create_report_activity(
         report=make(
             as_VulnerabilityReport,
@@ -107,12 +109,12 @@ def _report_activity(tag: str = "1"):
 
 
 @pytest.fixture
-def activity():
+def activity() -> as_Create:
     return _report_activity()
 
 
 @pytest.fixture
-def body(activity) -> dict[str, Any]:
+def body(activity: as_Create) -> dict[str, Any]:
     """The body the sender delivers, signed, as intake's record holds it."""
     return delivered_body(activity)
 
@@ -129,15 +131,13 @@ class _ReadsTheBodyThenAnswers:
     verdict: HandlerResult = HandlerResult.applied()
     bodies_read: list[dict[str, Any]] = []
 
-    def __init__(self, dl: Any, request: Any) -> None:
+    def __init__(self, dl: CasePersistence, request: VultronEvent) -> None:
         self._dl = dl
         self._request = request
 
     def execute(self) -> HandlerResult:
         type(self).bodies_read.append(
-            held_received_body(
-                cast(CasePersistence, self._dl), self._request.activity_id
-            )
+            held_received_body(self._dl, self._request.activity_id)
         )
         return type(self).verdict
 
@@ -150,14 +150,15 @@ class _DefersAndHolds:
     record is in holding *and* owes a replay when the outcome stage runs.
     """
 
-    def __init__(self, dl: Any, request: Any) -> None:
+    def __init__(self, dl: CasePersistence, request: VultronEvent) -> None:
         self._dl = dl
         self._request = request
 
     def execute(self) -> HandlerResult:
-        persistence = cast(CasePersistence, self._dl)
+        persistence = self._dl
         record = held_received_record(persistence, self._request.activity_id)
-        assert record is not None and record.received_body is not None
+        assert record is not None
+        assert record.received_body is not None
         hold_for_replay(
             persistence,
             self._request.activity_id,
@@ -213,7 +214,7 @@ class _SpyOutcomePort(FastAPIReceivedOutcomePort):
 class _RefusesUnread:
     """A handler that refuses without reading anything, as a door does."""
 
-    def __init__(self, dl: Any, request: Any) -> None:
+    def __init__(self, dl: CasePersistence, request: VultronEvent) -> None:
         pass
 
     def execute(self) -> HandlerResult:
@@ -223,7 +224,7 @@ class _RefusesUnread:
 class _AppliesUnread:
     """A handler that applies without running intake: no tree at all."""
 
-    def __init__(self, dl: Any, request: Any) -> None:
+    def __init__(self, dl: CasePersistence, request: VultronEvent) -> None:
         pass
 
     def execute(self) -> HandlerResult:
@@ -233,7 +234,7 @@ class _AppliesUnread:
 class _Raises:
     """A handler whose dispatch raises: an internal error, not a verdict."""
 
-    def __init__(self, dl: Any, request: Any) -> None:
+    def __init__(self, dl: CasePersistence, request: VultronEvent) -> None:
         pass
 
     def execute(self) -> HandlerResult:
@@ -297,8 +298,11 @@ def _records(dl: SqliteDataLayer) -> list[ReceivedActivityRecord]:
     ids=["applied", "skipped"],
 )
 def test_an_applied_or_skipped_message_keeps_its_sealed_body(
-    dl, activity, body, verdict
-):
+    dl: SqliteDataLayer,
+    activity: as_Create,
+    body: dict[str, Any],
+    verdict: HandlerResult,
+) -> None:
     intake_received(dl, activity)
     sealed = json.dumps(body, sort_keys=False)
 
@@ -325,8 +329,8 @@ def test_an_applied_or_skipped_message_keeps_its_sealed_body(
 @pytest.mark.spec("CLP-10-018")
 @pytest.mark.spec("CLP-10-073")
 def test_a_refused_message_leaves_a_receipt_stub_with_no_body(
-    dl, activity, body
-):
+    dl: SqliteDataLayer, activity: as_Create, body: dict[str, Any]
+) -> None:
     stored = intake_received(dl, activity)
     sealed = stored.received_body
     assert sealed is not None
@@ -351,8 +355,8 @@ def test_a_refused_message_leaves_a_receipt_stub_with_no_body(
 
 @pytest.mark.spec("CLP-05-001")
 def test_the_run_reads_the_body_before_the_stub_replaces_it(
-    dl, activity, body
-):
+    dl: SqliteDataLayer, activity: as_Create, body: dict[str, Any]
+) -> None:
     """The refusal notice embeds the body, so the stub comes after the run.
 
     The handler here reads it through the same function the notice reads it
@@ -369,7 +373,8 @@ def test_the_run_reads_the_body_before_the_stub_replaces_it(
     assert _REASON in outcome.failure_reason
     assert [read["id"] for read in use_case.bodies_read] == [activity.id_]
     record = held_received_record(dl, activity.id_)
-    assert record is not None and record.is_receipt_stub
+    assert record is not None
+    assert record.is_receipt_stub
 
 
 # ---------------------------------------------------------------------------
@@ -379,7 +384,9 @@ def test_the_run_reads_the_body_before_the_stub_replaces_it(
 
 @pytest.mark.spec("IO-03-009")
 @pytest.mark.spec("CLP-10-073")
-def test_a_deferred_message_stays_in_holding_with_its_body(dl, activity, body):
+def test_a_deferred_message_stays_in_holding_with_its_body(
+    dl: SqliteDataLayer, activity: as_Create, body: dict[str, Any]
+) -> None:
     stored = intake_received(dl, activity)
     sealed = stored.received_body
     assert sealed is not None
@@ -401,8 +408,11 @@ def test_a_deferred_message_stays_in_holding_with_its_body(dl, activity, body):
 
 @pytest.mark.spec("CLP-10-076")
 def test_a_refusal_of_a_body_still_owed_to_a_replay_leaves_it_held(
-    dl, activity, body, caplog
-):
+    dl: SqliteDataLayer,
+    activity: as_Create,
+    body: dict[str, Any],
+    caplog: pytest.LogCaptureFixture,
+) -> None:
     """The replay routes that body, so the refusal gives nothing up.
 
     Not a fault either: nothing is logged at ERROR (the held message
@@ -432,8 +442,8 @@ def test_a_refusal_of_a_body_still_owed_to_a_replay_leaves_it_held(
 
 @pytest.mark.spec("CLP-10-074")
 def test_a_dispatch_that_raised_leaves_the_body_for_the_re_run(
-    dl, activity, body
-):
+    dl: SqliteDataLayer, activity: as_Create, body: dict[str, Any]
+) -> None:
     """An internal error is not an outcome, so nothing is given up."""
     stored = intake_received(dl, activity)
 
@@ -449,7 +459,9 @@ def test_a_dispatch_that_raised_leaves_the_body_for_the_re_run(
 @pytest.mark.spec("CLP-10-074")
 @pytest.mark.spec("CLP-10-018")
 @pytest.mark.spec("IO-01-005")
-def test_an_unhandled_semantic_type_leaves_a_stub(dl, activity, body):
+def test_an_unhandled_semantic_type_leaves_a_stub(
+    dl: SqliteDataLayer, activity: as_Create, body: dict[str, Any]
+) -> None:
     """No use case applies it, so the receiver keeps no copy of it.
 
     A sender cannot make a receiver keep an arbitrary body by choosing a
@@ -476,8 +488,8 @@ def test_an_unhandled_semantic_type_leaves_a_stub(dl, activity, body):
 
 @pytest.mark.spec("CLP-10-018")
 def test_a_refusal_before_any_intake_leaves_a_stub_of_the_delivered_body(
-    dl, activity, body
-):
+    dl: SqliteDataLayer, activity: as_Create, body: dict[str, Any]
+) -> None:
     """A door refuses before intake writes anything (ADR-0154).
 
     The handler here records nothing, as a tree whose door refused records
@@ -493,15 +505,16 @@ def test_a_refusal_before_any_intake_leaves_a_stub_of_the_delivered_body(
 
     assert outcome.status is InboxOutcomeStatus.REJECTED
     record = held_received_record(dl, activity.id_)
-    assert record is not None and record.is_receipt_stub
+    assert record is not None
+    assert record.is_receipt_stub
     assert record.body_hash == received_body_digest(sealed)
     assert record.sender_id == _SENDER_ID
 
 
 @pytest.mark.spec("CLP-10-073")
 def test_an_applied_message_with_no_intake_record_leaves_nothing(
-    dl, activity, body
-):
+    dl: SqliteDataLayer, activity: as_Create, body: dict[str, Any]
+) -> None:
     """A tree-less handler wrote no record, so there is nothing to archive."""
     outcome = _deliver(dl, body, _dispatcher_for(_AppliesUnread))
 
@@ -516,7 +529,9 @@ def test_an_applied_message_with_no_intake_record_leaves_nothing(
 
 @pytest.mark.spec("HP-01-003")
 @pytest.mark.spec("IE-10-001")
-def test_a_duplicate_of_an_applied_message_stores_nothing_new(dl, body):
+def test_a_duplicate_of_an_applied_message_stores_nothing_new(
+    dl: SqliteDataLayer, body: dict[str, Any]
+) -> None:
     """Driven end to end through the production dispatcher."""
     first = _deliver(dl, body, make_dispatcher())
     assert first.status is InboxOutcomeStatus.PROCESSED, first.failure_reason

@@ -25,9 +25,11 @@ test_issue_2134_invite_path_report.py and test_add_log_entry_tree.py.  NO Docker
 """
 
 import uuid
+from collections.abc import Iterator
 from unittest.mock import MagicMock
 
 import pytest
+from py_trees.behaviour import Behaviour
 from py_trees.common import Status
 
 from test.core.behaviors.sync.nodes.conftest import (
@@ -43,6 +45,7 @@ from vultron.core.behaviors.sync.add_log_entry_tree import (
     create_add_log_entry_tree,
 )
 from vultron.core.models.actor import VultronService
+from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.case_ledger import HashChainLedgerRecord
 from vultron.core.models.participant_semantic_types import (
     UPDATE_CASE_OWNER_SEMANTIC_TYPE,
@@ -68,7 +71,7 @@ OFFER_ID = f"urn:uuid:{uuid.uuid4()}"
 
 
 @pytest.fixture
-def datalayer():
+def datalayer() -> Iterator[SqliteDataLayer]:
     dl = SqliteDataLayer(
         "sqlite:///:memory:",
         actor_id=PARTICIPANT_ACTOR_ID,
@@ -78,12 +81,12 @@ def datalayer():
 
 
 @pytest.fixture
-def bridge(datalayer):
+def bridge(datalayer: SqliteDataLayer) -> BTBridge:
     return BTBridge(datalayer=datalayer)
 
 
 @pytest.fixture
-def case_actor(datalayer):
+def case_actor(datalayer: SqliteDataLayer) -> VultronService:
     """The CaseActor that signs the replicated Add(CaseLedgerEntry)s."""
     actor = make(
         VultronService,
@@ -96,7 +99,7 @@ def case_actor(datalayer):
 
 
 @pytest.fixture
-def case_replica(datalayer):
+def case_replica(datalayer: SqliteDataLayer) -> VulnerabilityCase:
     """Seed a case replica on the post-transfer participant (genesis anchor).
 
     Models the freshly-seeded case state the participant holds *before* it
@@ -172,8 +175,11 @@ def _add_report_record(prev_hash: str) -> HashChainLedgerRecord:
 # ~lines 114-143).  This now stands as a plain passing regression test guarding
 # that fix; re-add the strict xfail only if the backfill is ever removed.
 def test_report_replicated_to_post_transfer_participant(
-    bridge, datalayer, case_actor, case_replica
-):
+    bridge: BTBridge,
+    datalayer: SqliteDataLayer,
+    case_actor: VultronService,
+    case_replica: VulnerabilityCase,
+) -> None:
     """Report IS present on the replica after processing the replicated stream.
 
     The post-transfer participant replays the canonical ledger stream:
@@ -183,7 +189,7 @@ def test_report_replicated_to_post_transfer_participant(
     DataLayer, otherwise validate-report 404s (#2193).
     """
 
-    def tree():
+    def tree() -> Behaviour:
         return create_add_log_entry_tree(
             sender_rule=AddLedgerEntryReceivedUseCase.sender_entitlement
         )
@@ -204,7 +210,7 @@ def test_report_replicated_to_post_transfer_participant(
     )
     assert transfer_result.status == Status.SUCCESS
     updated_case = datalayer.read(CASE_ID)
-    assert updated_case is not None
+    assert isinstance(updated_case, VulnerabilityCase)
     # Sanity: the ownership transfer applied on the replica.
     assert updated_case.attributed_to == NEW_OWNER_ACTOR_ID
 

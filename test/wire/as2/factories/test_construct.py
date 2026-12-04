@@ -184,7 +184,9 @@ _REPORT_FACTORY_CALLS: tuple[tuple[Callable[..., object], _Call], ...] = (
 )
 
 
-def _assert_logged(factory: Callable[..., object], caplog: Any) -> None:
+def _assert_logged(
+    factory: Callable[..., object], caplog: pytest.LogCaptureFixture
+) -> None:
     assert any(
         f"{factory.__name__}: invalid arguments:" in r.getMessage()
         for r in caplog.records

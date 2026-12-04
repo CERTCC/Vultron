@@ -14,12 +14,22 @@
 """Unit tests for TriggerActivityAdapter report-domain methods."""
 
 import json
+from collections.abc import Callable
+from typing import Any, Never
 
 import pytest
 
 from test.support.objects import authored_at, make
 from test.support.received import archive_received
+from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
+from vultron.adapters.driven.trigger_activity_adapter import (
+    TriggerActivityAdapter,
+)
+from vultron.core.models.embargo_event import EmbargoEvent
 from vultron.core.models.offer_record import VultronOfferRecord
+from vultron.core.models.protocols import PersistableModel
+from vultron.core.models.report import VulnerabilityReport
+from vultron.core.ports.datalayer import StorableRecord
 from vultron.core.services.received_activity import held_received_body
 from vultron.errors import VultronAlreadyExistsError, VultronNotFoundError
 from vultron.wire.as2.factories import rm_submit_report_activity
@@ -34,7 +44,7 @@ _COORDINATOR = "https://example.org/actors/coordinator"
 _CASE_ID = "https://example.org/cases/case-001"
 
 
-def _make_report(dl) -> as_VulnerabilityReport:
+def _make_report(dl: SqliteDataLayer) -> as_VulnerabilityReport:
     report = make(
         as_VulnerabilityReport, name="CVE-2025-001", content="PoC details"
     )
@@ -42,7 +52,7 @@ def _make_report(dl) -> as_VulnerabilityReport:
     return report
 
 
-def _make_offer(adapter, dl):
+def _make_offer(adapter: TriggerActivityAdapter, dl: SqliteDataLayer) -> str:
     report = _make_report(dl)
     offer_id, _ = adapter.submit_report(
         report_id=report.id_,
@@ -55,7 +65,9 @@ def _make_offer(adapter, dl):
 
 
 class TestSubmitReport:
-    def test_returns_id_and_dict(self, adapter, dl):
+    def test_returns_id_and_dict(
+        self, adapter: TriggerActivityAdapter, dl: SqliteDataLayer
+    ) -> None:
         report = _make_report(dl)
 
         offer_id, offer_dict = adapter.submit_report(
@@ -70,7 +82,9 @@ class TestSubmitReport:
         assert isinstance(offer_dict, str)
         assert "id" in json.loads(offer_dict)
 
-    def test_persists_offer_activity(self, adapter, dl):
+    def test_persists_offer_activity(
+        self, adapter: TriggerActivityAdapter, dl: SqliteDataLayer
+    ) -> None:
         report = _make_report(dl)
 
         offer_id, _ = adapter.submit_report(
@@ -83,7 +97,9 @@ class TestSubmitReport:
 
         assert dl.read(offer_id) is not None
 
-    def test_persists_offer_record(self, adapter, dl):
+    def test_persists_offer_record(
+        self, adapter: TriggerActivityAdapter, dl: SqliteDataLayer
+    ) -> None:
         report = _make_report(dl)
 
         offer_id, _ = adapter.submit_report(
@@ -103,16 +119,18 @@ class TestSubmitReport:
         assert record.offer_actor_id == _ACTOR
         assert _COORDINATOR in record.offer_to
 
-    def test_compensating_delete_on_offer_record_failure(self, adapter, dl):
+    def test_compensating_delete_on_offer_record_failure(
+        self, adapter: TriggerActivityAdapter, dl: SqliteDataLayer
+    ) -> None:
         """Offer activity is rolled back when VultronOfferRecord creation fails."""
         report = _make_report(dl)
 
         original_create = dl.create
 
-        def failing_create(obj):
-            if isinstance(obj, VultronOfferRecord):
+        def failing_create(record: StorableRecord | PersistableModel) -> None:
+            if isinstance(record, VultronOfferRecord):
                 raise RuntimeError("simulated DB failure")  # noqa: TRY004  # ruff-baseline #3353
-            return original_create(obj)
+            return original_create(record)
 
         dl.create = failing_create
 
@@ -133,8 +151,8 @@ class TestSubmitReport:
         )
 
     def test_no_compensating_delete_on_duplicate_offer_record(
-        self, adapter, dl
-    ):
+        self, adapter: TriggerActivityAdapter, dl: SqliteDataLayer
+    ) -> None:
         """A duplicate offer record does not trigger a compensating delete.
 
         The double raises the exception ``crud.create`` actually raises for a
@@ -149,10 +167,12 @@ class TestSubmitReport:
 
         original_create = dl.create
 
-        def offer_record_already_exists(obj):
-            if isinstance(obj, VultronOfferRecord):
+        def offer_record_already_exists(
+            record: StorableRecord | PersistableModel,
+        ) -> None:
+            if isinstance(record, VultronOfferRecord):
                 raise VultronAlreadyExistsError("already exists")
-            return original_create(obj)
+            return original_create(record)
 
         dl.create = offer_record_already_exists
 
@@ -169,20 +189,20 @@ class TestSubmitReport:
         assert dl.read(offer_id) is not None
 
     def test_original_error_raised_when_compensating_delete_also_fails(
-        self, adapter, dl
-    ):
+        self, adapter: TriggerActivityAdapter, dl: SqliteDataLayer
+    ) -> None:
         """Original RuntimeError propagates even when compensating delete raises."""
         report = _make_report(dl)
 
         original_create = dl.create
         original_delete = dl.delete
 
-        def failing_create(obj):
-            if isinstance(obj, VultronOfferRecord):
+        def failing_create(record: StorableRecord | PersistableModel) -> None:
+            if isinstance(record, VultronOfferRecord):
                 raise RuntimeError("simulated DB failure")  # noqa: TRY004  # ruff-baseline #3353
-            return original_create(obj)
+            return original_create(record)
 
-        def failing_delete(table, id_):
+        def failing_delete(table: str, id_: str) -> Never:
             raise OSError("delete also broken")
 
         dl.create = failing_create
@@ -202,7 +222,9 @@ class TestSubmitReport:
 
 @pytest.mark.parametrize("store_owner", [_COORDINATOR])
 class TestCloseReport:
-    def test_returns_id_and_dict(self, adapter, dl):
+    def test_returns_id_and_dict(
+        self, adapter: TriggerActivityAdapter, dl: SqliteDataLayer
+    ) -> None:
         offer_id, _ = _received_offer(dl)
 
         reject_id, reject_dict = adapter.close_report(
@@ -216,7 +238,9 @@ class TestCloseReport:
         assert reject_id
         assert isinstance(reject_dict, str)
 
-    def test_persists_reject_activity(self, adapter, dl):
+    def test_persists_reject_activity(
+        self, adapter: TriggerActivityAdapter, dl: SqliteDataLayer
+    ) -> None:
         offer_id, _ = _received_offer(dl)
 
         reject_id, _ = adapter.close_report(
@@ -231,7 +255,9 @@ class TestCloseReport:
 
 @pytest.mark.parametrize("store_owner", [_COORDINATOR])
 class TestInvalidateReport:
-    def test_returns_id_and_dict(self, adapter, dl):
+    def test_returns_id_and_dict(
+        self, adapter: TriggerActivityAdapter, dl: SqliteDataLayer
+    ) -> None:
         offer_id, _ = _received_offer(dl)
 
         activity_id, activity_dict = adapter.invalidate_report(
@@ -244,7 +270,9 @@ class TestInvalidateReport:
         assert activity_id
         assert isinstance(activity_dict, str)
 
-    def test_persists_tentative_reject_activity(self, adapter, dl):
+    def test_persists_tentative_reject_activity(
+        self, adapter: TriggerActivityAdapter, dl: SqliteDataLayer
+    ) -> None:
         offer_id, _ = _received_offer(dl)
 
         activity_id, _ = adapter.invalidate_report(
@@ -259,7 +287,9 @@ class TestInvalidateReport:
 class TestSubmitReportProposedEmbargo:
     """``proposed_embargo_id`` names the Reporter's stored terms (EP-04-004)."""
 
-    def _terms(self, dl, report):
+    def _terms(
+        self, dl: SqliteDataLayer, report: VulnerabilityReport
+    ) -> EmbargoEvent:
         from test.support.future_dates import days_from_now
         from vultron.core.models.embargo_event import EmbargoEvent
 
@@ -269,7 +299,9 @@ class TestSubmitReportProposedEmbargo:
         dl.create(terms)
         return terms
 
-    def test_the_offer_carries_the_stored_terms(self, adapter, dl):
+    def test_the_offer_carries_the_stored_terms(
+        self, adapter: TriggerActivityAdapter, dl: SqliteDataLayer
+    ) -> None:
         report = _make_report(dl)
         terms = self._terms(dl, report)
 
@@ -286,7 +318,9 @@ class TestSubmitReportProposedEmbargo:
         assert proposed["id"] == terms.id_
         assert proposed["context"] == report.id_
 
-    def test_no_id_means_no_terms(self, adapter, dl):
+    def test_no_id_means_no_terms(
+        self, adapter: TriggerActivityAdapter, dl: SqliteDataLayer
+    ) -> None:
         report = _make_report(dl)
 
         _, offer_json = adapter.submit_report(
@@ -300,8 +334,8 @@ class TestSubmitReportProposedEmbargo:
         assert "proposedEmbargo" not in json.loads(offer_json)
 
     def test_an_unknown_id_is_a_fault_not_a_dropped_proposal(
-        self, adapter, dl
-    ):
+        self, adapter: TriggerActivityAdapter, dl: SqliteDataLayer
+    ) -> None:
         from vultron.errors import VultronNotFoundError
 
         report = _make_report(dl)
@@ -317,7 +351,9 @@ class TestSubmitReportProposedEmbargo:
             )
         assert list(dl.list_objects("Offer")) == []
 
-    def test_terms_about_another_subject_are_refused(self, adapter, dl):
+    def test_terms_about_another_subject_are_refused(
+        self, adapter: TriggerActivityAdapter, dl: SqliteDataLayer
+    ) -> None:
         """The factory's EP-04-009 rule holds through the adapter."""
         from test.support.future_dates import days_from_now
         from vultron.core.models.embargo_event import EmbargoEvent
@@ -342,7 +378,7 @@ class TestSubmitReportProposedEmbargo:
             )
 
 
-def _received_offer(dl) -> tuple[str, str]:
+def _received_offer(dl: SqliteDataLayer) -> tuple[str, str]:
     """Archive a finder's ``Offer(VulnerabilityReport)`` as the receiver's intake
     keeps it.
 
@@ -358,7 +394,9 @@ def _received_offer(dl) -> tuple[str, str]:
     return offer.id_, report.id_
 
 
-def _validate(adapter, offer_id, report_id):
+def _validate(
+    adapter: TriggerActivityAdapter, offer_id: str, report_id: str
+) -> tuple[str, str]:
     return adapter.validate_report(
         offer_id=offer_id,
         report_id=report_id,
@@ -367,7 +405,9 @@ def _validate(adapter, offer_id, report_id):
     )
 
 
-def _close(adapter, offer_id, report_id):
+def _close(
+    adapter: TriggerActivityAdapter, offer_id: str, report_id: str
+) -> tuple[str, str]:
     return adapter.close_report(
         offer_id=offer_id,
         report_id=report_id,
@@ -376,13 +416,17 @@ def _close(adapter, offer_id, report_id):
     )
 
 
-def _invalidate(adapter, offer_id, report_id):
+def _invalidate(
+    adapter: TriggerActivityAdapter, offer_id: str, report_id: str
+) -> tuple[str, str]:
     return adapter.invalidate_report(
         offer_id=offer_id, actor=_COORDINATOR, at=authored_at()
     )
 
 
-def _ack(adapter, offer_id, report_id):
+def _ack(
+    adapter: TriggerActivityAdapter, offer_id: str, report_id: str
+) -> tuple[str, str]:
     return adapter.ack_report(
         offer_id=offer_id, actor=_COORDINATOR, at=authored_at()
     )
@@ -404,8 +448,12 @@ class TestReplyToReceivedOffer:
     @pytest.mark.spec("DL-06-004")
     @pytest.mark.parametrize(("reply", "verb"), _REPLIES)
     def test_an_offer_held_only_as_received_is_answered(
-        self, adapter, dl, reply, verb
-    ):
+        self,
+        adapter: TriggerActivityAdapter,
+        dl: SqliteDataLayer,
+        reply: Callable[..., Any],
+        verb: str,
+    ) -> None:
         offer_id, report_id = _received_offer(dl)
 
         _, blob = reply(adapter, offer_id, report_id)
@@ -419,8 +467,12 @@ class TestReplyToReceivedOffer:
     @pytest.mark.spec("DL-06-004")
     @pytest.mark.parametrize(("reply", "verb"), _REPLIES)
     def test_the_reply_embeds_the_received_offer_as_received(
-        self, adapter, dl, reply, verb
-    ):
+        self,
+        adapter: TriggerActivityAdapter,
+        dl: SqliteDataLayer,
+        reply: Callable[..., Any],
+        verb: str,
+    ) -> None:
         """The embedded Offer is the archived body, ``published`` included."""
         offer_id, report_id = _received_offer(dl)
         archived = held_received_body(dl, offer_id)
@@ -434,8 +486,12 @@ class TestReplyToReceivedOffer:
     @pytest.mark.spec("AKM-02-006")
     @pytest.mark.parametrize(("reply", "verb"), _REPLIES)
     def test_an_offer_not_held_is_refused_not_rebuilt(
-        self, adapter, dl, reply, verb
-    ):
+        self,
+        adapter: TriggerActivityAdapter,
+        dl: SqliteDataLayer,
+        reply: Callable[..., Any],
+        verb: str,
+    ) -> None:
         """Only a record of the Offer is held: nothing is rebuilt from it."""
         report = _make_report(dl)
         offer_id = "https://example.org/activities/offer-known-by-record"
@@ -450,5 +506,23 @@ class TestReplyToReceivedOffer:
 
         with pytest.raises(VultronNotFoundError):
             reply(adapter, offer_id, report.id_)
+
+        assert list(dl.list_objects(verb)) == []
+
+    @pytest.mark.parametrize(("reply", "verb"), _REPLIES)
+    def test_a_held_object_that_is_not_an_offer_is_no_offer(
+        self,
+        adapter: TriggerActivityAdapter,
+        dl: SqliteDataLayer,
+        reply: Callable[..., Any],
+        verb: str,
+    ) -> None:
+        """An id that names a held report, not an Offer, is not found."""
+        report = _make_report(dl)
+
+        with pytest.raises(
+            VultronNotFoundError, match=r"Offer\(VulnerabilityReport\)"
+        ):
+            reply(adapter, report.id_, report.id_)
 
         assert list(dl.list_objects(verb)) == []

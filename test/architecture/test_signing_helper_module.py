@@ -59,7 +59,7 @@ def _modules_calling_primitives() -> list[str]:
     )
 
 
-def test_the_scan_sees_a_primitive_import():
+def test_the_scan_sees_a_primitive_import() -> None:
     """The scan finds both import forms, so an empty result is not vacuous."""
     assert _imports_a_primitive(_corpus.parse_inline("import rfc8785\n"))
     assert _imports_a_primitive(
@@ -71,7 +71,7 @@ def test_the_scan_sees_a_primitive_import():
 
 
 @pytest.mark.spec("SIG-05-003")
-def test_one_module_calls_the_signing_primitives():
+def test_one_module_calls_the_signing_primitives() -> None:
     modules = _modules_calling_primitives()
 
     assert modules == ["vultron/wire/as2/signing.py"]

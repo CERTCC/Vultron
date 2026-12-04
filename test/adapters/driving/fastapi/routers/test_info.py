@@ -19,6 +19,8 @@ hosts.  The per-node case, several apps in one process, is covered in
 ``test/adapters/driving/fastapi/test_app_isolation.py``.
 """
 
+from collections.abc import Iterator
+
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
@@ -33,7 +35,7 @@ from vultron.wire.as2.vocab.base.objects.actors import (
 
 
 @pytest.fixture
-def client_info():
+def client_info() -> Iterator[TestClient]:
     """GET /info takes no DataLayer.
 
     It reports the actors this node *hosts*, enumerated from the per-actor stores
@@ -50,13 +52,13 @@ def client_info():
     reset_datalayer()
 
 
-def test_info_returns_200(client_info):
+def test_info_returns_200(client_info: TestClient) -> None:
     """D5-1-G1: GET /info MUST return 200."""
     resp = client_info.get("/info")
     assert resp.status_code == 200
 
 
-def test_info_response_has_base_url(client_info):
+def test_info_response_has_base_url(client_info: TestClient) -> None:
     """D5-1-G1: GET /info response MUST include base_url field."""
     resp = client_info.get("/info")
     data = resp.json()
@@ -65,7 +67,7 @@ def test_info_response_has_base_url(client_info):
     assert len(data["base_url"]) > 0
 
 
-def test_info_response_has_actors_list(client_info):
+def test_info_response_has_actors_list(client_info: TestClient) -> None:
     """D5-1-G1: GET /info response MUST include actors list."""
     resp = client_info.get("/info")
     data = resp.json()
@@ -73,14 +75,14 @@ def test_info_response_has_actors_list(client_info):
     assert isinstance(data["actors"], list)
 
 
-def test_info_actors_empty_when_no_actors(client_info):
+def test_info_actors_empty_when_no_actors(client_info: TestClient) -> None:
     """D5-1-G1: actors list is empty when this node hosts no actors."""
     resp = client_info.get("/info")
     data = resp.json()
     assert data["actors"] == []
 
 
-def test_info_actors_lists_hosted_actors_only(client_info):
+def test_info_actors_lists_hosted_actors_only(client_info: TestClient) -> None:
     """D5-1-G1: the actors list is the set of actors this node hosts.
 
     Hosting an actor means holding its store, so each actor here gets its own —
@@ -108,8 +110,8 @@ def test_info_actors_lists_hosted_actors_only(client_info):
 
 
 def test_info_reports_the_configured_base_url_when_the_app_declares_none(
-    client_info,
-):
+    client_info: TestClient,
+) -> None:
     """D5-1-G1: an app with no ``node_base_url`` is on configuration."""
     from vultron.config import get_config
 

@@ -131,7 +131,7 @@ _REFUSED = {
 @pytest.mark.spec("HP-08-015")
 @pytest.mark.spec("HP-08-016")
 @pytest.mark.parametrize(
-    "body, named", list(_REFUSED.values()), ids=list(_REFUSED)
+    ("body", "named"), list(_REFUSED.values()), ids=list(_REFUSED)
 )
 def test_parts_naming_different_cases_are_refused_naming_each(
     body: dict[str, Any], named: list[tuple[str, str | tuple[str, ...]]]
@@ -202,7 +202,7 @@ def test_object_chain_follows_nested_activities_and_stops_at_objects() -> None:
 
 
 @pytest.mark.parametrize(
-    "object_, kind",
+    ("object_", "kind"),
     [
         ("https://example.org/notes/1", str),
         (_link("https://example.org/notes/1"), as_Link),

@@ -40,23 +40,25 @@ from vultron.core.states.cs_actions import (
 from vultron.core.states.cs_invariants import CSEvent, cs_happened_events
 
 
-def test_the_oracle_and_the_enum_name_the_same_valid_states():
+def test_the_oracle_and_the_enum_name_the_same_valid_states() -> None:
     assert sorted(valid_states()) == sorted(CS.__members__)
 
 
 @pytest.mark.spec("CSB-17-001")
 @pytest.mark.parametrize("state", list(CS), ids=lambda s: s.name)
-def test_the_table_gives_the_legacy_actions_in_every_valid_state(state):
+def test_the_table_gives_the_legacy_actions_in_every_valid_state(
+    state: CS,
+) -> None:
     assert list(cs_actions(state)) == action(state.name)
 
 
-def test_the_invalid_state_vfDpxa_has_no_member_to_ask_about():
+def test_the_invalid_state_vfDpxa_has_no_member_to_ask_about() -> None:
     """The legacy oracle answers ``vfDpxa`` (#3355); the table here cannot
     be asked, because no `CS` member names it."""
     assert "vfDpxa" not in CS.__members__
 
 
-def test_the_table_keeps_the_legacy_patterns_in_order():
+def test_the_table_keeps_the_legacy_patterns_in_order() -> None:
     from vultron.core.case_states.patterns.potential_actions import _ACTIONS
 
     assert [(r.pattern, r.actions) for r in CS_ACTION_RULES] == [
@@ -64,7 +66,7 @@ def test_the_table_keeps_the_legacy_patterns_in_order():
     ]
 
 
-def test_a_rule_matches_by_the_events_its_pattern_names():
+def test_a_rule_matches_by_the_events_its_pattern_names() -> None:
     rule = _rule("V..p.a", Actions.PUBLISH_VULNERABILITY)
     assert rule.occurred == {CSEvent.V}
     assert rule.pending == {CSEvent.P, CSEvent.A}
@@ -75,7 +77,7 @@ def test_a_rule_matches_by_the_events_its_pattern_names():
     assert not rule.matches(CS.VfdpxA)
 
 
-def test_an_all_wildcard_rule_matches_every_state():
+def test_an_all_wildcard_rule_matches_every_state() -> None:
     rule = CSActionRule("......", (Actions.CLOSE_CASE,))
     assert all(rule.matches(state) for state in CS)
 
@@ -83,23 +85,25 @@ def test_an_all_wildcard_rule_matches_every_state():
 @pytest.mark.parametrize(
     "pattern", ["", "vfdpx", "vfdpxaa", "fvdpxa", "vfdpq.", "VFDPX?"]
 )
-def test_a_malformed_pattern_is_refused(pattern):
+def test_a_malformed_pattern_is_refused(pattern: str) -> None:
     with pytest.raises(ValueError, match="action-rule pattern"):
         _rule(pattern, Actions.CLOSE_CASE)
 
 
 @pytest.mark.parametrize("pattern", ["vfdpx", "vfdpq."])
-def test_a_rule_built_directly_refuses_a_malformed_pattern(pattern):
+def test_a_rule_built_directly_refuses_a_malformed_pattern(
+    pattern: str,
+) -> None:
     with pytest.raises(ValueError, match="action-rule pattern"):
         CSActionRule(pattern, (Actions.CLOSE_CASE,))
 
 
-def test_a_rule_with_no_action_is_refused():
+def test_a_rule_with_no_action_is_refused() -> None:
     with pytest.raises(ValueError, match="names no action"):
         _rule("......")
 
 
-def test_an_action_two_rules_share_is_listed_once():
+def test_an_action_two_rules_share_is_listed_once() -> None:
     actions = cs_actions(CS.VfdPXA)
     assert len(actions) == len(set(actions))
     assert Actions.PUBLISH_VULNERABILITY in actions
@@ -113,5 +117,5 @@ def test_an_action_two_rules_share_is_listed_once():
         (CS.VFDPXA, set(CSEvent)),
     ],
 )
-def test_the_events_a_state_has_had(state, happened):
+def test_the_events_a_state_has_had(state: CS, happened: set[CSEvent]) -> None:
     assert cs_happened_events(state) == happened

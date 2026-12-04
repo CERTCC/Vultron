@@ -26,7 +26,10 @@ from typing import Any
 import py_trees
 
 
-def value_if_set(client: py_trees.blackboard.Client, key: str) -> Any:
+# The blackboard holds each key's value untyped (py_trees' ``Client.get``
+# returns ``Any``); the caller knows its key's type, so only ``Any`` lets it
+# use the value as that type.
+def value_if_set(client: py_trees.blackboard.Client, key: str) -> Any:  # noqa: ANN401
     """The value *client* reads at *key*, or ``None`` when it is unset.
 
     Raises:

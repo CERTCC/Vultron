@@ -21,9 +21,11 @@ import base64
 import logging
 import pickle
 from collections.abc import Iterator
+from pathlib import Path
 
 import base58
 import pytest
+from fastapi.testclient import TestClient
 
 from test.adapters.driving.fastapi._redelivery import served_store
 from test.support.signing import TEST_PROOF_CREATED
@@ -52,7 +54,7 @@ def _assert_discloses_nothing(text: str, actor_id: str) -> None:
         assert encoding not in text, "a private key encoding was disclosed"
 
 
-def test_the_search_finds_a_disclosed_key():
+def test_the_search_finds_a_disclosed_key() -> None:
     """Each encoding is findable, so a clean result is not vacuous."""
     actor_id = canonical_actor_uri(_SEGMENT)
     for encoding in _secret_encodings(actor_id):
@@ -61,7 +63,7 @@ def test_the_search_finds_a_disclosed_key():
 
 
 @pytest.mark.spec("ENC-01-007")
-def test_a_signing_key_shows_only_its_public_half():
+def test_a_signing_key_shows_only_its_public_half() -> None:
     actor_id = canonical_actor_uri(_SEGMENT)
     key = signing.seeded_signing_key(actor_id)
 
@@ -78,7 +80,7 @@ def _fail_with(key: signing.SigningKey) -> None:
 
 
 @pytest.fixture
-def served_actor(tmp_path) -> Iterator[tuple[str, object]]:
+def served_actor(tmp_path: Path) -> Iterator[tuple[str, TestClient]]:
     actor_id = canonical_actor_uri(_SEGMENT)
     dl = SqliteDataLayer(
         f"sqlite:///{tmp_path / 'vendor.db'}", actor_id=actor_id
@@ -89,8 +91,8 @@ def served_actor(tmp_path) -> Iterator[tuple[str, object]]:
 
 @pytest.mark.spec("ENC-01-007")
 def test_a_seeded_private_key_reaches_no_log_and_no_api_response(
-    served_actor, caplog: pytest.LogCaptureFixture
-):
+    served_actor: tuple[str, TestClient], caplog: pytest.LogCaptureFixture
+) -> None:
     actor_id, client = served_actor
     caplog.set_level(logging.DEBUG)
     key = signing.seeded_signing_key(actor_id)

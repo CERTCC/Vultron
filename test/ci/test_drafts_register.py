@@ -13,8 +13,9 @@ import re
 from datetime import UTC, datetime
 from pathlib import Path
 from types import SimpleNamespace
+from typing import Any
 
-import markdown  # type: ignore[import-untyped]  # Python-Markdown ships no stubs
+import markdown  # Python-Markdown ships no stubs
 import pytest
 import yaml
 
@@ -76,7 +77,7 @@ def _faults(text: str) -> list[MetadataLoadError]:
 
 
 @pytest.mark.spec("DOCBW-08-001")
-def test_the_committed_register_holds_every_draft_with_its_fields():
+def test_the_committed_register_holds_every_draft_with_its_fields() -> None:
     register = dr.load_register(repo_root())
     assert register.drafts, "the register holds no draft"
     numbers = [entry.number for entry in register.drafts]
@@ -131,10 +132,11 @@ def test_the_committed_register_holds_every_draft_with_its_fields():
 )
 def test_an_entry_missing_or_breaking_a_field_is_refused_at_its_entry(
     text: str, expected: str
-):
+) -> None:
     (fault,) = _faults(text)
     assert fault.path == SHOWN
-    assert fault.line == 2 and fault.column is not None, fault
+    assert fault.line == 2, fault
+    assert fault.column is not None, fault
     assert expected in fault.detail
 
 
@@ -144,29 +146,30 @@ def test_an_entry_missing_or_breaking_a_field_is_refused_at_its_entry(
     ["drafts: []\n", "drafts:\n", "- version: draft-1\n", "{}\n"],
     ids=["empty-list", "null", "top-level-list", "no-drafts-key"],
 )
-def test_a_register_with_no_entries_is_refused(text: str):
+def test_a_register_with_no_entries_is_refused(text: str) -> None:
     (fault,) = _faults(text)
     assert fault.path == SHOWN
 
 
 @pytest.mark.spec("DOCBW-08-001")
-def test_a_yaml_fault_is_named_at_its_position():
+def test_a_yaml_fault_is_named_at_its_position() -> None:
     (fault,) = _faults("drafts:\n  - version: draft-1\n   status: [\n")
     assert fault.path == SHOWN
-    assert fault.line is not None and fault.column is not None
+    assert fault.line is not None
+    assert fault.column is not None
     assert "YAML parse error" in fault.detail
 
 
 @pytest.mark.spec("DOCBW-08-001")
 @pytest.mark.parametrize("value", ["2026-13-45", "'2026-13-45'"])
-def test_an_impossible_date_is_refused_at_the_register(value: str):
+def test_an_impossible_date_is_refused_at_the_register(value: str) -> None:
     (fault,) = _faults(_register(_entry("draft-1", "unreleased", date=value)))
     assert fault.path == SHOWN
     assert "month" in fault.detail
 
 
 @pytest.mark.spec("DOCBW-08-001")
-def test_a_quoted_date_is_admitted():
+def test_a_quoted_date_is_admitted() -> None:
     register = dr.parse_register(
         _register(_entry("draft-1", "unreleased", date="'2026-11-06'")), SHOWN
     )
@@ -196,7 +199,7 @@ def test_a_quoted_date_is_admitted():
 )
 def test_a_conflict_between_entries_is_named_at_the_failing_entry(
     text: str, line: int, words: str
-):
+) -> None:
     faults = _faults(text)
     matching = [f for f in faults if words in f.detail]
     assert matching, [f.detail for f in faults]
@@ -207,13 +210,13 @@ def test_a_conflict_between_entries_is_named_at_the_failing_entry(
 
 
 @pytest.mark.spec("DOCBW-08-002")
-def test_two_unreleased_entries_are_refused():
+def test_two_unreleased_entries_are_refused() -> None:
     faults = _faults(_register(_released(1), _open(2), _open(2)))
     assert any("at most one draft is unreleased" in f.detail for f in faults)
 
 
 @pytest.mark.spec("DOCBW-08-002")
-def test_every_conflict_is_reported_not_only_the_first():
+def test_every_conflict_is_reported_not_only_the_first() -> None:
     faults = _faults(
         _register(_released(1), _released(1, "v2026.1.0"), _open(2), _open(4))
     )
@@ -228,7 +231,7 @@ def test_every_conflict_is_reported_not_only_the_first():
 
 
 @pytest.mark.spec("DOCBW-08-002")
-def test_entries_in_any_order_load_ordered_by_number():
+def test_entries_in_any_order_load_ordered_by_number() -> None:
     register = dr.parse_register(
         _register(_open(3), _released(1), _released(2)), SHOWN
     )
@@ -243,7 +246,7 @@ def test_entries_in_any_order_load_ordered_by_number():
 
 
 @pytest.mark.spec("DOCBW-08-001")
-def test_the_register_names_the_current_draft_and_each_release():
+def test_the_register_names_the_current_draft_and_each_release() -> None:
     register = dr.parse_register(
         _register(
             _released(1, "v2026.11.0"), _released(2, "v2027.2.0"), _open(3)
@@ -279,14 +282,16 @@ def test_the_register_names_the_current_draft_and_each_release():
 
 
 @pytest.mark.spec("DOCBW-08-001")
-def test_an_all_released_register_has_no_current_draft():
+def test_an_all_released_register_has_no_current_draft() -> None:
     register = dr.parse_register(_register(_released(1)), SHOWN)
     assert register.current is None
     assert register.as_json()["current"] is None
 
 
 @pytest.mark.spec("DOCBW-08-001")
-def test_show_prints_the_committed_register_as_json(capsys):
+def test_show_prints_the_committed_register_as_json(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
     dr.main(["show"])
     printed = json.loads(capsys.readouterr().out)
     assert printed == dr.load_register(repo_root()).as_json()
@@ -296,7 +301,7 @@ def test_show_prints_the_committed_register_as_json(capsys):
 
 
 @pytest.mark.spec("DOCBW-08-004")
-def test_the_fragments_carry_each_entry_of_the_register():
+def test_the_fragments_carry_each_entry_of_the_register() -> None:
     register = dr.parse_register(
         _register(
             _released(1, "v2026.11.0"),
@@ -324,7 +329,9 @@ def test_the_fragments_carry_each_entry_of_the_register():
 
 
 @pytest.mark.spec("DOCBW-08-040")
-def test_the_current_draft_is_dated_by_the_publish_that_builds_the_page():
+def test_the_current_draft_is_dated_by_the_publish_that_builds_the_page() -> (
+    None
+):
     """Its last-updated date is a slot the build fills, in table and citation."""
     register = dr.parse_register(
         _register(
@@ -345,7 +352,9 @@ def test_the_current_draft_is_dated_by_the_publish_that_builds_the_page():
 
 
 @pytest.mark.spec("DOCBW-08-001", "DOCBW-08-040")
-def test_a_released_draft_keeps_the_date_of_the_publish_that_froze_it():
+def test_a_released_draft_keeps_the_date_of_the_publish_that_froze_it() -> (
+    None
+):
     register = dr.parse_register(
         _register(_released(1, "v2026.11.0"), _released(2, "v2027.2.0")), SHOWN
     )
@@ -360,7 +369,7 @@ def test_a_released_draft_keeps_the_date_of_the_publish_that_froze_it():
 
 
 @pytest.mark.spec("DOCBW-08-040")
-def test_the_slot_reaches_the_rendered_status_box_as_written():
+def test_the_slot_reaches_the_rendered_status_box_as_written() -> None:
     """Markdown passes the raw-HTML slot through, inside the admonition table."""
     box = dr.render_status_box(dr.parse_register(_register(_open(1)), SHOWN))
     html = markdown.markdown(box, extensions=["admonition", "tables"])
@@ -369,14 +378,14 @@ def test_the_slot_reaches_the_rendered_status_box_as_written():
 
 
 @pytest.mark.spec("DOCBW-08-006")
-def test_an_open_draft_labels_the_specification_current_draft():
+def test_an_open_draft_labels_the_specification_current_draft() -> None:
     box = dr.render_status_box(dr.parse_register(_register(_open(1)), SHOWN))
     assert '!!! note "Current draft (work in progress): Draft 1"' in box
     assert dr.CURRENT_DRAFT_LABEL in box
 
 
 @pytest.mark.spec("DOCBW-08-007")
-def test_an_all_released_register_names_the_newest_draft_and_its_tag():
+def test_an_all_released_register_names_the_newest_draft_and_its_tag() -> None:
     box = dr.render_status_box(
         dr.parse_register(
             _register(_released(1, "v2026.11.0"), _released(2, "v2027.2.0")),
@@ -393,7 +402,7 @@ def test_an_all_released_register_names_the_newest_draft_and_its_tag():
 
 
 @pytest.mark.spec("DOCBW-08-008")
-def test_each_released_drafts_table_links_its_frozen_copy():
+def test_each_released_drafts_table_links_its_frozen_copy() -> None:
     register = dr.parse_register(
         _register(
             _released(1, "v2026.11.0"), _released(2, "v2027.2.0"), _open(3)
@@ -410,7 +419,9 @@ def test_each_released_drafts_table_links_its_frozen_copy():
 
 
 @pytest.mark.spec("DOCBW-08-008")
-def test_the_frozen_copy_link_resolves_to_spec_draft_n_from_the_revision_log():
+def test_the_frozen_copy_link_resolves_to_spec_draft_n_from_the_revision_log() -> (
+    None
+):
     """The built Revision Log is ``reference/vultron-spec/revision-log/``."""
     page = "reference/vultron-spec/revision-log/"
     resolved = Path("/site", page, dr.frozen_copy_url("draft-7")).resolve()
@@ -431,8 +442,8 @@ def _write_fragments(root: Path, text: str) -> dr.DraftsRegister:
 
 @pytest.mark.spec("DOCBW-08-005")
 def test_a_register_edit_without_regeneration_leaves_the_fragments_stale(
-    tmp_path,
-):
+    tmp_path: Path,
+) -> None:
     _write_fragments(tmp_path, _register(_open(1)))
     edited = _register(_released(1, "v2026.11.0"))
     (tmp_path / dr.REGISTER_PATH).write_text(edited, encoding="utf-8")
@@ -443,13 +454,13 @@ def test_a_register_edit_without_regeneration_leaves_the_fragments_stale(
 
 
 @pytest.mark.spec("DOCBW-08-005")
-def test_a_regenerated_tree_is_not_stale(tmp_path):
+def test_a_regenerated_tree_is_not_stale(tmp_path: Path) -> None:
     register = _write_fragments(tmp_path, _register(_released(1), _open(2)))
     assert list(stale_paths(tmp_path, dr.desired_fragments(register))) == []
 
 
 @pytest.mark.spec("DOCBW-08-005")
-def test_docs_site_generates_the_fragments_and_the_hook_watches_them():
+def test_docs_site_generates_the_fragments_and_the_hook_watches_them() -> None:
     """``docs-site --check`` compares the fragments; its hook fires on each input."""
     config = yaml.safe_load(
         (repo_root() / ".pre-commit-config.yaml").read_text(encoding="utf-8")
@@ -474,8 +485,8 @@ def test_docs_site_generates_the_fragments_and_the_hook_watches_them():
 
 @pytest.mark.spec("DOCBW-08-005")
 def test_a_table_of_a_draft_the_register_lacks_is_a_committed_fragment(
-    tmp_path,
-):
+    tmp_path: Path,
+) -> None:
     """``docs-site --write`` deletes it: it is listed beside the boxes."""
     stray = tmp_path / dr.fragment_path("draft-9")
     write_generated(stray, "old\n")
@@ -485,7 +496,7 @@ def test_a_table_of_a_draft_the_register_lacks_is_a_committed_fragment(
 
 
 @pytest.mark.spec("DOCBW-08-004")
-def test_the_committed_fragments_match_the_committed_register():
+def test_the_committed_fragments_match_the_committed_register() -> None:
     root = repo_root()
     desired = dr.desired_fragments(dr.load_register(root))
     assert list(stale_paths(root, desired)) == [], (
@@ -509,7 +520,9 @@ _TWO = _register(_released(1), _open(2))
 
 
 @pytest.mark.spec("DOCBW-08-008")
-def test_a_revision_log_including_each_table_newest_first_passes(tmp_path):
+def test_a_revision_log_including_each_table_newest_first_passes(
+    tmp_path: Path,
+) -> None:
     register = dr.parse_register(_TWO, SHOWN)
     _revision_log(tmp_path, "draft-2", "draft-1")
     assert dr.revision_log_faults(tmp_path, register) == []
@@ -537,7 +550,12 @@ def test_a_revision_log_including_each_table_newest_first_passes(tmp_path):
         "url-rewriting-include",
     ],
 )
-def test_a_revision_log_fault_is_named(tmp_path, versions, raw, words):
+def test_a_revision_log_fault_is_named(
+    tmp_path: Path,
+    versions: tuple[str, str, str] | tuple[str, str] | tuple[str],
+    raw: str,
+    words: str,
+) -> None:
     register = dr.parse_register(_TWO, SHOWN)
     _revision_log(tmp_path, *versions, raw=raw)
     faults = dr.revision_log_faults(tmp_path, register)
@@ -572,22 +590,23 @@ def _released_at_tag(repo: Path) -> None:
 
 
 @pytest.mark.spec("DOCBW-08-003")
-def test_an_unchanged_released_entry_passes(repo):
+def test_an_unchanged_released_entry_passes(repo: Path) -> None:
     _released_at_tag(repo)
     _commit_register(repo, _register(_released(1, "v2026.11.0"), _open(2)))
     assert dr.check_releases(repo) == []
 
 
 @pytest.mark.spec("DOCBW-08-003")
-def test_a_removed_released_entry_fails(repo):
+def test_a_removed_released_entry_fails(repo: Path) -> None:
     _released_at_tag(repo)
     _commit_register(repo, _register(_open(1)))
     (fault,) = dr.check_releases(repo)
-    assert "draft-1" in fault and "v2026.11.0" in fault
+    assert "draft-1" in fault
+    assert "v2026.11.0" in fault
 
 
 @pytest.mark.spec("DOCBW-08-003")
-def test_a_changed_released_entry_fails(repo):
+def test_a_changed_released_entry_fails(repo: Path) -> None:
     _released_at_tag(repo)
     changed = _register(
         _entry("draft-1", "released", date="2026-11-07", release="v2026.11.0")
@@ -598,16 +617,21 @@ def test_a_changed_released_entry_fails(repo):
 
 
 @pytest.mark.spec("DOCBW-08-003")
-def test_a_new_entry_naming_an_existing_tag_that_never_carried_it_fails(repo):
+def test_a_new_entry_naming_an_existing_tag_that_never_carried_it_fails(
+    repo: Path,
+) -> None:
     _commit_register(repo, _register(_open(1)))
     git(repo, "tag", "-a", "v2026.10.0", "-m", "earlier release")
     _commit_register(repo, _register(_released(1, "v2026.10.0")))
     (fault,) = dr.check_releases(repo)
-    assert "v2026.10.0" in fault and "does not hold the same entry" in fault
+    assert "v2026.10.0" in fault
+    assert "does not hold the same entry" in fault
 
 
 @pytest.mark.spec("DOCBW-08-003")
-def test_an_entry_naming_a_tag_older_than_the_register_fails(repo):
+def test_an_entry_naming_a_tag_older_than_the_register_fails(
+    repo: Path,
+) -> None:
     git(repo, "commit", "--allow-empty", "-q", "-m", "before the register")
     git(repo, "tag", "-a", "v2025.1.0", "-m", "old release")
     _commit_register(repo, _register(_released(1, "v2025.1.0")))
@@ -616,14 +640,18 @@ def test_an_entry_naming_a_tag_older_than_the_register_fails(repo):
 
 
 @pytest.mark.spec("DOCBW-08-003")
-def test_an_entry_whose_tag_is_not_made_yet_is_not_judged(repo):
+def test_an_entry_whose_tag_is_not_made_yet_is_not_judged(repo: Path) -> None:
     """Marked released before the promote: the tag does not exist yet."""
     _commit_register(repo, _register(_released(1, "v2026.11.0")))
     assert dr.check_releases(repo) == []
 
 
 @pytest.mark.spec("DOCBW-08-003")
-def test_the_cli_exits_nonzero_on_a_fault(repo, monkeypatch, capsys):
+def test_the_cli_exits_nonzero_on_a_fault(
+    repo: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
     _released_at_tag(repo)
     _commit_register(repo, _register(_open(1)))
     monkeypatch.setattr(dr, "repo_root", lambda: repo)
@@ -634,14 +662,16 @@ def test_the_cli_exits_nonzero_on_a_fault(repo, monkeypatch, capsys):
 
 
 @pytest.mark.spec("DOCBW-08-001")
-def test_a_ref_without_a_register_reads_as_none(repo):
+def test_a_ref_without_a_register_reads_as_none(repo: Path) -> None:
     git(repo, "commit", "--allow-empty", "-q", "-m", "before the register")
     git(repo, "tag", "-a", "v2025.1.0", "-m", "old release")
     assert dr.load_register_at("v2025.1.0", repo) is None
 
 
 @pytest.mark.spec("DOCBW-08-002")
-def test_a_malformed_register_at_a_ref_is_named_at_ref_path_line(repo):
+def test_a_malformed_register_at_a_ref_is_named_at_ref_path_line(
+    repo: Path,
+) -> None:
     _commit_register(repo, _register(_open(1), _open(2)))
     git(repo, "tag", "-a", "v2026.11.0", "-m", "release")
     with pytest.raises(MetadataLoadErrors) as caught:
@@ -652,7 +682,7 @@ def test_a_malformed_register_at_a_ref_is_named_at_ref_path_line(repo):
 
 
 @pytest.mark.spec("DOCBW-08-003")
-def test_the_review_workflow_runs_the_check_after_the_build():
+def test_the_review_workflow_runs_the_check_after_the_build() -> None:
     wf_steps = steps(load_workflow(WORKFLOWS_DIR / "docs-build-check.yml"))
     build = index_of(wf_steps, BUILD_SITE_ACTION, "uses")
     check = next(
@@ -660,12 +690,17 @@ def test_the_review_workflow_runs_the_check_after_the_build():
         for i, step in enumerate(wf_steps)
         if "uv run drafts-register check-releases" in live_text(step)
     )
-    assert build is not None and build < check, "the build fetches the tags"
+    assert build is not None, "the build fetches the tags"
+    assert build < check, "the build fetches the tags"
     assert neutering(wf_steps[check]) == []
 
 
 @pytest.mark.spec("DOCBW-08-001")
-def test_show_reads_the_register_at_a_ref(repo, monkeypatch, capsys):
+def test_show_reads_the_register_at_a_ref(
+    repo: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
     _released_at_tag(repo)
     _commit_register(repo, _register(_released(1, "v2026.11.0"), _open(2)))
     monkeypatch.setattr(dr, "repo_root", lambda: repo)
@@ -680,8 +715,12 @@ def test_show_reads_the_register_at_a_ref(repo, monkeypatch, capsys):
     ("ref", "words"), [("v2025.1.0", "holds no"), ("no-such-ref", "git")]
 )
 def test_show_fails_on_a_ref_with_no_register(
-    repo, monkeypatch, capsys, ref, words
-):
+    repo: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    ref: str,
+    words: str,
+) -> None:
     git(repo, "commit", "--allow-empty", "-q", "-m", "before the register")
     git(repo, "tag", "-a", "v2025.1.0", "-m", "old release")
     monkeypatch.setattr(dr, "repo_root", lambda: repo)
@@ -693,8 +732,10 @@ def test_show_fails_on_a_ref_with_no_register(
 
 @pytest.mark.spec("DOCBW-08-001")
 def test_show_prints_null_for_a_ref_with_no_register_when_asked(
-    repo, monkeypatch, capsys
-):
+    repo: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
     """The promote reads a release older than the register as carrying no draft."""
     git(repo, "commit", "--allow-empty", "-q", "-m", "before the register")
     git(repo, "tag", "-a", "v2025.1.0", "-m", "old release")
@@ -708,7 +749,11 @@ def test_show_prints_null_for_a_ref_with_no_register_when_asked(
 
 
 @pytest.mark.spec("DOCBW-08-003")
-def test_the_cli_passes_an_agreeing_register(repo, monkeypatch, capsys):
+def test_the_cli_passes_an_agreeing_register(
+    repo: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
     _released_at_tag(repo)
     monkeypatch.setattr(dr, "repo_root", lambda: repo)
     dr.main(["check-releases"])
@@ -727,7 +772,9 @@ def test_the_cli_passes_an_agreeing_register(repo, monkeypatch, capsys):
     ],
     ids=["wrong-heading", "no-heading"],
 )
-def test_a_table_under_another_drafts_heading_is_named(tmp_path, text, words):
+def test_a_table_under_another_drafts_heading_is_named(
+    tmp_path: Path, text: str, words: str
+) -> None:
     register = dr.parse_register(_register(_open(1)), SHOWN)
     write_generated(tmp_path / dr.REVISION_LOG_PATH, text)
     (fault,) = dr.revision_log_faults(tmp_path, register)
@@ -736,7 +783,9 @@ def test_a_table_under_another_drafts_heading_is_named(tmp_path, text, words):
 
 
 @pytest.mark.spec("DOCBW-08-004")
-def test_a_draft_section_with_no_table_is_named_at_its_heading(tmp_path):
+def test_a_draft_section_with_no_table_is_named_at_its_heading(
+    tmp_path: Path,
+) -> None:
     register = dr.parse_register(_register(_open(1)), SHOWN)
     text = (
         "# Log\n\n## Draft 2\n\nA hand-written section.\n\n"
@@ -749,7 +798,9 @@ def test_a_draft_section_with_no_table_is_named_at_its_heading(tmp_path):
 
 
 @pytest.mark.spec("DOCBW-08-004")
-def test_the_order_fault_is_named_where_the_order_breaks(tmp_path):
+def test_the_order_fault_is_named_where_the_order_breaks(
+    tmp_path: Path,
+) -> None:
     register = dr.parse_register(
         _register(_released(1), _released(2), _open(3)), SHOWN
     )
@@ -796,7 +847,9 @@ def _tracked(repo: Path) -> dict[str, str]:
 
 
 @pytest.mark.spec("DOCBW-08-043")
-def test_release_marks_the_open_draft_released_and_regenerates(clone):
+def test_release_marks_the_open_draft_released_and_regenerates(
+    clone: Path,
+) -> None:
     _freeze_repo(clone, _register(_released(1, "v2026.11.0"), _open(2)))
     git(clone, "tag", "-a", "v2026.11.0", "-m", "release")
     asked: list[Path] = []
@@ -825,16 +878,19 @@ def test_release_marks_the_open_draft_released_and_regenerates(clone):
 
 
 @pytest.mark.spec("DOCBW-08-043")
-def test_release_with_a_given_freeze_does_not_predict(clone):
+def test_release_with_a_given_freeze_does_not_predict(clone: Path) -> None:
     _freeze_repo(clone, _register(_open(1)))
     entry, freeze = dr.release_open_draft(
         clone, FREEZE, predict=_never_predicted
     )
-    assert freeze == FREEZE and entry.release == "v2026.11.1"
+    assert freeze == FREEZE
+    assert entry.release == "v2026.11.1"
 
 
 @pytest.mark.spec("DOCBW-08-041", "DOCBW-08-043", "DOCBW-08-045")
-def test_release_dates_again_a_draft_whose_release_is_not_made(clone):
+def test_release_dates_again_a_draft_whose_release_is_not_made(
+    clone: Path,
+) -> None:
     """The publish it was dated for never ran: run the command again."""
     _freeze_repo(
         clone,
@@ -846,7 +902,9 @@ def test_release_dates_again_a_draft_whose_release_is_not_made(clone):
 
 @pytest.mark.spec("DOCBW-08-003", "DOCBW-08-043", "DOCBW-08-045")
 @pytest.mark.parametrize("where", ["local", "origin-only"])
-def test_release_refuses_when_every_drafts_release_is_made(clone, where):
+def test_release_refuses_when_every_drafts_release_is_made(
+    clone: Path, where: str
+) -> None:
     """A tag only ``origin`` holds counts too: the command fetches it first."""
     _freeze_repo(clone, _register(_released(1, "v2026.11.0")))
     git(clone, "tag", "-a", "v2026.11.0", "-m", "release")
@@ -862,7 +920,9 @@ def test_release_refuses_when_every_drafts_release_is_made(clone, where):
 
 
 @pytest.mark.spec("DOCBW-08-043")
-def test_release_refuses_a_register_it_would_write_malformed(clone):
+def test_release_refuses_a_register_it_would_write_malformed(
+    clone: Path,
+) -> None:
     """A given tag that another entry already names is refused before any write."""
     _freeze_repo(clone, _register(_released(1, "v2026.11.0"), _open(2)))
     before = _tracked(clone)
@@ -872,7 +932,7 @@ def test_release_refuses_a_register_it_would_write_malformed(clone):
 
 
 @pytest.mark.spec("DOCBW-08-043")
-def test_release_refuses_a_flow_style_list(clone):
+def test_release_refuses_a_flow_style_list(clone: Path) -> None:
     """With no ``drafts:`` block line, the header cannot be told apart."""
     _commit_register(
         clone,
@@ -891,7 +951,9 @@ def test_release_refuses_a_flow_style_list(clone):
     ],
     ids=["own-line", "trailing"],
 )
-def test_release_refuses_a_comment_inside_the_list(clone, text):
+def test_release_refuses_a_comment_inside_the_list(
+    clone: Path, text: str
+) -> None:
     """Writing the list again would drop the comment, so nothing is written."""
     _freeze_repo(clone, text)
     before = _tracked(clone)
@@ -901,7 +963,9 @@ def test_release_refuses_a_comment_inside_the_list(clone, text):
 
 
 @pytest.mark.spec("DOCBW-08-003", "DOCBW-08-043", "DOCBW-08-045")
-def test_release_fails_before_any_write_when_the_tags_cannot_be_fetched(clone):
+def test_release_fails_before_any_write_when_the_tags_cannot_be_fetched(
+    clone: Path,
+) -> None:
     _freeze_repo(clone, _register(_open(1)))
     git(clone, "remote", "remove", "origin")
     before = _tracked(clone)
@@ -911,7 +975,11 @@ def test_release_fails_before_any_write_when_the_tags_cannot_be_fetched(clone):
 
 
 @pytest.mark.spec("DOCBW-08-043")
-def test_release_cli_takes_a_given_tag_and_date(clone, monkeypatch, capsys):
+def test_release_cli_takes_a_given_tag_and_date(
+    clone: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
     _freeze_repo(clone, _register(_open(1)))
     monkeypatch.setattr(dr, "repo_root", lambda: clone)
     monkeypatch.setattr(dr, "predict_freeze", _never_predicted)
@@ -929,8 +997,10 @@ def test_release_cli_takes_a_given_tag_and_date(clone, monkeypatch, capsys):
 
 @pytest.mark.spec("DOCBW-08-043")
 def test_release_cli_names_the_predicted_publish_start(
-    clone, monkeypatch, capsys
-):
+    clone: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
     _freeze_repo(clone, _register(_open(1)))
     monkeypatch.setattr(dr, "repo_root", lambda: clone)
     starts = dr.datetime.fromisoformat("2026-11-16T06:07:00+00:00")
@@ -944,7 +1014,11 @@ def test_release_cli_names_the_predicted_publish_start(
 
 
 @pytest.mark.spec("DOCBW-08-043")
-def test_release_cli_refuses_a_tag_without_a_date(clone, monkeypatch, capsys):
+def test_release_cli_refuses_a_tag_without_a_date(
+    clone: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
     _freeze_repo(clone, _register(_open(1)))
     monkeypatch.setattr(dr, "repo_root", lambda: clone)
     with pytest.raises(SystemExit) as exited:
@@ -954,7 +1028,9 @@ def test_release_cli_refuses_a_tag_without_a_date(clone, monkeypatch, capsys):
 
 
 @pytest.mark.spec("DOCBW-08-043")
-def test_predict_freeze_reads_next_freeze(tmp_path, monkeypatch):
+def test_predict_freeze_reads_next_freeze(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     calls: list[list[str]] = []
 
     class _Proc:
@@ -965,7 +1041,7 @@ def test_predict_freeze_reads_next_freeze(tmp_path, monkeypatch):
         )
         stderr = ""
 
-    def fake_run(argv, **kwargs):
+    def fake_run(argv: list[str], **kwargs: Any) -> _Proc:
         calls.append(list(argv))
         assert kwargs["cwd"] == tmp_path
         return _Proc()
@@ -999,15 +1075,19 @@ def test_predict_freeze_reads_next_freeze(tmp_path, monkeypatch):
     ids=["failed", "not-json", "no-start"],
 )
 def test_predict_freeze_refuses_a_failed_prediction(
-    tmp_path, monkeypatch, code, stdout, words
-):
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    code: int,
+    stdout: str,
+    words: str,
+) -> None:
     proc = SimpleNamespace(returncode=code, stdout=stdout, stderr="boom")
     monkeypatch.setattr(dr.subprocess, "run", lambda argv, **kw: proc)
     with pytest.raises(dr.ReleaseCommandError, match=words):
         dr.predict_freeze(tmp_path)
 
 
-def test_predict_freeze_runs_the_real_script():
+def test_predict_freeze_runs_the_real_script() -> None:
     """The isolated (``-I``) run of ``next-freeze`` imports and predicts."""
     before = datetime.now(UTC)
     freeze = dr.predict_freeze(repo_root())
@@ -1020,7 +1100,7 @@ def test_predict_freeze_runs_the_real_script():
     assert (starts.hour, starts.minute) == (6, 7)
 
 
-def test_release_script_is_the_promotes_script():
+def test_release_script_is_the_promotes_script() -> None:
     """The command runs the script the promote runs, which has next-freeze."""
     script = repo_root() / dr.RELEASE_SCRIPT
     assert '"next-freeze"' in script.read_text(encoding="utf-8")

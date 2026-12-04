@@ -20,6 +20,7 @@ Fixtures (dl) come from conftest.
 
 from test.support.case_owner import CASE_OWNER_ID
 from test.support.objects import make
+from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.core.models.case import VulnerabilityCase
 
 # ---------------------------------------------------------------------------
@@ -27,7 +28,9 @@ from vultron.core.models.case import VulnerabilityCase
 # ---------------------------------------------------------------------------
 
 
-def test_find_case_by_short_id_with_http_url_case_id(dl):
+def test_find_case_by_short_id_with_http_url_case_id(
+    dl: SqliteDataLayer,
+) -> None:
     from vultron.wire.as2.vocab.objects.vulnerability_case import (
         as_VulnerabilityCase,
     )
@@ -45,7 +48,7 @@ def test_find_case_by_short_id_with_http_url_case_id(dl):
     assert result.id_ == case.id_
 
 
-def test_find_case_by_short_id_with_urn_case_id(dl):
+def test_find_case_by_short_id_with_urn_case_id(dl: SqliteDataLayer) -> None:
     from vultron.wire.as2.vocab.objects.vulnerability_case import (
         as_VulnerabilityCase,
     )
@@ -63,7 +66,9 @@ def test_find_case_by_short_id_with_urn_case_id(dl):
     assert result.id_ == case.id_
 
 
-def test_find_case_by_short_id_returns_none_when_ambiguous(dl):
+def test_find_case_by_short_id_returns_none_when_ambiguous(
+    dl: SqliteDataLayer,
+) -> None:
     from vultron.wire.as2.vocab.objects.vulnerability_case import (
         as_VulnerabilityCase,
     )
@@ -89,7 +94,9 @@ def test_find_case_by_short_id_returns_none_when_ambiguous(dl):
 # ---------------------------------------------------------------------------
 
 
-def test_find_case_by_report_id_returns_case_when_report_stored_as_string(dl):
+def test_find_case_by_report_id_returns_case_when_report_stored_as_string(
+    dl: SqliteDataLayer,
+) -> None:
     from vultron.wire.as2.vocab.objects.vulnerability_case import (
         as_VulnerabilityCase,
     )
@@ -115,7 +122,9 @@ def test_find_case_by_report_id_returns_case_when_report_stored_as_string(dl):
     assert result.id_ == case.id_
 
 
-def test_find_case_by_report_id_returns_case_when_report_id_in_list(dl):
+def test_find_case_by_report_id_returns_case_when_report_id_in_list(
+    dl: SqliteDataLayer,
+) -> None:
     """find_case_by_report_id finds the case when the report ID is in vulnerability_reports.
 
     After ARCH-25-003 (ADR-0099), vulnerability_reports holds string IDs only.
@@ -147,7 +156,9 @@ def test_find_case_by_report_id_returns_case_when_report_id_in_list(dl):
     assert result.id_ == case.id_
 
 
-def test_find_case_by_report_id_returns_none_when_not_found(dl):
+def test_find_case_by_report_id_returns_none_when_not_found(
+    dl: SqliteDataLayer,
+) -> None:
     from vultron.wire.as2.vocab.objects.vulnerability_case import (
         as_VulnerabilityCase,
     )
@@ -170,12 +181,16 @@ def test_find_case_by_report_id_returns_none_when_not_found(dl):
     assert result is None
 
 
-def test_find_case_by_report_id_returns_none_when_no_cases(dl):
+def test_find_case_by_report_id_returns_none_when_no_cases(
+    dl: SqliteDataLayer,
+) -> None:
     result = dl.find_case_by_report_id("urn:uuid:nonexistent-report")
     assert result is None
 
 
-def test_find_case_by_report_id_returns_none_for_unknown_id(dl):
+def test_find_case_by_report_id_returns_none_for_unknown_id(
+    dl: SqliteDataLayer,
+) -> None:
     from vultron.wire.as2.vocab.objects.vulnerability_case import (
         as_VulnerabilityCase,
     )
@@ -206,7 +221,9 @@ def test_find_case_by_report_id_returns_none_for_unknown_id(dl):
     assert result is None
 
 
-def test_find_case_by_report_id_returns_case_via_report_case_link(dl):
+def test_find_case_by_report_id_returns_case_via_report_case_link(
+    dl: SqliteDataLayer,
+) -> None:
     from vultron.core.models.report_case_link import VultronReportCaseLink
     from vultron.wire.as2.vocab.objects.vulnerability_case import (
         as_VulnerabilityCase,
@@ -234,7 +251,9 @@ def test_find_case_by_report_id_returns_case_via_report_case_link(dl):
     assert result.id_ == case.id_
 
 
-def test_find_case_by_report_id_matches_an_inline_report_stored_under_id(dl):
+def test_find_case_by_report_id_matches_an_inline_report_stored_under_id(
+    dl: SqliteDataLayer,
+) -> None:
     """A case seeded from a sealed Announce holds its reports inline.
 
     ``announce_vulnerability_case`` embeds every report as a full object, and

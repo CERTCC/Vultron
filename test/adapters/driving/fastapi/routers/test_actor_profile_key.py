@@ -61,7 +61,9 @@ def _profile(store: Path, segment: str) -> dict[str, Any]:
 
 @pytest.mark.spec("ENC-01-002")
 @pytest.mark.spec("SIG-02-002")
-def test_an_unsigned_get_returns_the_profile_with_its_key(tmp_path: Path):
+def test_an_unsigned_get_returns_the_profile_with_its_key(
+    tmp_path: Path,
+) -> None:
     actor_id = canonical_actor_uri("profile-key-vendor")
 
     profile = _profile(tmp_path / "vendor.db", "profile-key-vendor")
@@ -77,7 +79,7 @@ def test_an_unsigned_get_returns_the_profile_with_its_key(tmp_path: Path):
 @pytest.mark.spec("ENC-01-002")
 def test_the_profile_context_cites_the_key_contexts_after_its_own(
     tmp_path: Path,
-):
+) -> None:
     """Multikey v1, then Controlled Identifiers v1, follow the profile's own.
 
     The profile's own default context stays first, and each key context is
@@ -122,7 +124,7 @@ def _defined_terms(
 @pytest.mark.spec("VM-10-007")
 def test_the_served_profile_key_terms_are_defined_by_its_contexts(
     tmp_path: Path,
-):
+) -> None:
     """A JSON-LD reader resolves ``assertionMethod`` and the ``Multikey``.
 
     The terms are read from the pinned copies of the contexts the served
@@ -143,7 +145,7 @@ def test_the_served_profile_key_terms_are_defined_by_its_contexts(
 
 
 @pytest.mark.spec("ENC-01-002")
-def test_without_controlled_identifiers_assertion_method_has_no_term():
+def test_without_controlled_identifiers_assertion_method_has_no_term() -> None:
     """Multikey v1 alone leaves ``assertionMethod`` undefined at top level.
 
     So the Controlled Identifiers context is the one that resolves it, and
@@ -163,7 +165,7 @@ def test_without_controlled_identifiers_assertion_method_has_no_term():
 
 
 @pytest.mark.spec("ENC-01-002")
-def test_a_record_context_citing_a_key_context_is_not_repeated():
+def test_a_record_context_citing_a_key_context_is_not_repeated() -> None:
     """A record whose context already cites a key context lists it once.
 
     The record's own entries keep their order, and only the missing key
@@ -185,7 +187,7 @@ def test_a_record_context_citing_a_key_context_is_not_repeated():
 
 
 @pytest.mark.spec("SIG-05-001")
-def test_an_actors_key_is_the_same_in_every_store(tmp_path: Path):
+def test_an_actors_key_is_the_same_in_every_store(tmp_path: Path) -> None:
     first = published_multikeys(
         _profile(tmp_path / "first.db", "profile-key-finder")
     )
@@ -196,13 +198,14 @@ def test_an_actors_key_is_the_same_in_every_store(tmp_path: Path):
         _profile(tmp_path / "other.db", "profile-key-coordinator")
     )
 
-    assert first and other
+    assert first
+    assert other
     assert first == again
     assert first[0]["publicKeyMultibase"] != other[0]["publicKeyMultibase"]
 
 
 @pytest.mark.spec("ENC-01-002")
-def test_the_published_key_verifies_the_actors_proofs(tmp_path: Path):
+def test_the_published_key_verifies_the_actors_proofs(tmp_path: Path) -> None:
     """The key a profile lists is the one the actor's proofs name and verify by."""
     actor_id = canonical_actor_uri("profile-key-signer")
     owner_key = signing.seeded_signing_key(actor_id)
@@ -223,7 +226,7 @@ def test_the_published_key_verifies_the_actors_proofs(tmp_path: Path):
 @pytest.mark.spec("SIG-02-001")
 def test_the_actor_id_dereferences_to_the_profile_with_its_key(
     tmp_path: Path,
-):
+) -> None:
     """A GET of the document a key id names finds the key there."""
     segment = "profile-key-deref"
     store = tmp_path / "deref.db"
@@ -240,7 +243,7 @@ def test_the_actor_id_dereferences_to_the_profile_with_its_key(
 @pytest.mark.spec("SIG-02-001")
 def test_the_actor_id_serves_the_whole_profile_with_its_endpoints(
     tmp_path: Path,
-):
+) -> None:
     """``/actors/{id}`` serves what ``/profile`` does, endpoints filled in.
 
     The stored record states no endpoints, so both routes publish the ones
@@ -267,7 +270,9 @@ def test_the_actor_id_serves_the_whole_profile_with_its_endpoints(
 
 
 @pytest.mark.spec("ENC-01-002")
-def test_the_hosted_actors_list_publishes_each_actors_key(tmp_path: Path):
+def test_the_hosted_actors_list_publishes_each_actors_key(
+    tmp_path: Path,
+) -> None:
     """``GET /actors/`` lists each hosted actor as the profile it publishes."""
     segment = "profile-key-listed"
     actor_id = canonical_actor_uri(segment)
@@ -299,7 +304,7 @@ def test_the_hosted_actors_list_publishes_each_actors_key(tmp_path: Path):
 
 def test_a_stored_key_is_replaced_by_the_key_the_actor_signs_with(
     tmp_path: Path,
-):
+) -> None:
     """A hosted actor publishes the key its proofs verify by, not a stored one."""
     segment = "profile-key-stale"
     actor_id = canonical_actor_uri(segment)
@@ -332,7 +337,9 @@ def test_a_stored_key_is_replaced_by_the_key_the_actor_signs_with(
     ] == [(own.key_id, own.public_key_multibase)]
 
 
-def test_a_held_peer_profile_keeps_its_key_through_the_store(tmp_path: Path):
+def test_a_held_peer_profile_keeps_its_key_through_the_store(
+    tmp_path: Path,
+) -> None:
     """A peer's profile copy is read back with the key it published."""
     holder_id = canonical_actor_uri("profile-key-holder")
     peer_id = "https://peer.example/actors/vendorco"

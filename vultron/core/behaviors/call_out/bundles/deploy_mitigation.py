@@ -66,7 +66,7 @@ class DeployMitigationCallOutBundle(DeploymentMonitoringBundle):
     """
 
     mitigation_deployed_factory: CallOutBackendFactory = field(
-        default=always_fail_as(MitigationDeployedCapability)  # type: ignore[assignment]
+        default=always_fail_as(MitigationDeployedCapability)
     )
     """MitigationDeployed (Retriever): p=0.25 → AlwaysFail.
 
@@ -78,7 +78,7 @@ class DeployMitigationCallOutBundle(DeploymentMonitoringBundle):
     """
 
     mitigation_available_factory: CallOutBackendFactory = field(
-        default=always_succeed_as(MitigationAvailableCapability)  # type: ignore[assignment]
+        default=always_succeed_as(MitigationAvailableCapability)
     )
     """MitigationAvailable (Retriever): p=0.70 → AlwaysSucceed.
 
@@ -89,7 +89,7 @@ class DeployMitigationCallOutBundle(DeploymentMonitoringBundle):
     """
 
     deploy_mitigation_factory: CallOutBackendFactory = field(
-        default=always_succeed_as(DeployMitigationCapability)  # type: ignore[assignment]
+        default=always_succeed_as(DeployMitigationCapability)
     )
     """DeployMitigation (Evaluator): p=0.75 → AlwaysSucceed."""
 

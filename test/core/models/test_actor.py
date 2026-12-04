@@ -16,11 +16,11 @@ from vultron.core.models.enums import VultronActorType
 from vultron.core.models.registry import CORE_VOCABULARY
 
 
-def test_core_actor_inherits_core_object():
+def test_core_actor_inherits_core_object() -> None:
     assert issubclass(CoreActor, CoreObject)
 
 
-def test_retired_vultron_actor_mixin_alias_is_gone():
+def test_retired_vultron_actor_mixin_alias_is_gone() -> None:
     """``VultronActorMixin = CoreActor`` is removed (#3484 AC-2).
 
     It was a backward-compatibility alias with no production consumer, and it
@@ -37,14 +37,14 @@ def test_retired_vultron_actor_mixin_alias_is_gone():
     assert not hasattr(models_package, "VultronActorMixin")
 
 
-def test_core_actor_has_embargo_policy_field():
+def test_core_actor_has_embargo_policy_field() -> None:
     actor = make(CoreActor)
     assert actor.embargo_policy is None
 
 
 def test_person_org_service_application_and_group_register(
-    isolated_core_registries,
-):
+    isolated_core_registries: None,
+) -> None:
     assert make(VultronPerson).type_ == "Person"
     assert make(VultronOrganization).type_ == "Organization"
     assert make(VultronService).type_ == "Service"
@@ -62,7 +62,7 @@ def test_person_org_service_application_and_group_register(
         assert CORE_VOCABULARY[cls.__name__] is cls
 
 
-def test_concrete_actor_type_annotations_are_literal():
+def test_concrete_actor_type_annotations_are_literal() -> None:
     assert (
         VultronPerson.model_fields["type_"].annotation
         == Literal[VultronActorType.PERSON]

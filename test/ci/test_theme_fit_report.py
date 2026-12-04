@@ -12,9 +12,9 @@ from __future__ import annotations
 import importlib.util
 import json
 import sys
+from collections.abc import Callable
 from pathlib import Path
 from types import ModuleType
-from typing import Any
 
 import pytest
 
@@ -40,7 +40,8 @@ def _load_script() -> ModuleType:
     spec = importlib.util.spec_from_file_location(
         "publish_theme_fit_report", _SCRIPT
     )
-    assert spec is not None and spec.loader is not None
+    assert spec is not None
+    assert spec.loader is not None
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
@@ -224,15 +225,19 @@ class _Gh:
         return [(c[0], c[1]) for c in self.calls]
 
 
+#: What the ``run_publish`` fixture's runner returns: the theme-fit calls and
+#: the triaged issues.
+type _Published = tuple[list[tuple[str, int]], list[tuple[int, str]]]
+type _RunPublish = Callable[..., _Published]
+
+
 @pytest.fixture
 def run_publish(
     monkeypatch: pytest.MonkeyPatch,
-) -> Any:
+) -> _RunPublish:
     """Run ``publish`` with a fake ``gh``, theme-fit and triage helper."""
 
-    def go(
-        gh: _Gh, dry_run: bool = False
-    ) -> tuple[list[tuple[str, int]], list[tuple[int, str]]]:
+    def go(gh: _Gh, dry_run: bool = False) -> _Published:
         theme_fit_calls: list[tuple[str, int]] = []
         triaged: list[tuple[int, str]] = []
 
@@ -254,13 +259,16 @@ def run_publish(
 
 
 @pytest.mark.spec("PAD-14-004")
-def test_an_open_report_is_rewritten_in_place(run_publish: Any) -> None:
+def test_an_open_report_is_rewritten_in_place(
+    run_publish: _RunPublish,
+) -> None:
     gh = _Gh([_item(12, "open", body="Theme: theme:dev-workflow — x\n")])
     theme_fit_calls, triaged = run_publish(gh)
     # The body comes with the list record: no second read of the Issue.
     assert gh.verbs() == [("api", "--paginate"), ("issue", "edit")]
     assert gh.calls[-1][:5] == ("issue", "edit", "12", "--repo", "OWNER/REPO")
-    assert gh.written is not None and gh.written.endswith(_REPORT)
+    assert gh.written is not None
+    assert gh.written.endswith(_REPORT)
     assert triaged == [(12, _script.DEFAULT_THEME)]
     # The report is cut to what is left of the body after the prefix.
     ((_, max_chars),) = theme_fit_calls
@@ -268,7 +276,9 @@ def test_an_open_report_is_rewritten_in_place(run_publish: Any) -> None:
 
 
 @pytest.mark.spec("PAD-14-005")
-def test_a_closed_report_is_reopened_not_replaced(run_publish: Any) -> None:
+def test_a_closed_report_is_reopened_not_replaced(
+    run_publish: _RunPublish,
+) -> None:
     gh = _Gh([_item(5, "closed")])
     _, triaged = run_publish(gh)
     # Rewritten before it is reopened, so a failed rewrite leaves it closed.
@@ -282,7 +292,7 @@ def test_a_closed_report_is_reopened_not_replaced(run_publish: Any) -> None:
 
 
 def test_a_re_themed_report_is_triaged_on_its_own_theme(
-    run_publish: Any,
+    run_publish: _RunPublish,
 ) -> None:
     """No second, default Theme: line for a person who re-themed the body."""
     gh = _Gh([_item(5, "open", body="Theme: theme:test-and-ci — mine.\n")])
@@ -294,7 +304,7 @@ def test_a_re_themed_report_is_triaged_on_its_own_theme(
 
 @pytest.mark.spec("PAD-14-005")
 def test_the_report_is_created_only_when_none_exists(
-    run_publish: Any,
+    run_publish: _RunPublish,
 ) -> None:
     gh = _Gh([])
     _, triaged = run_publish(gh)
@@ -315,7 +325,9 @@ def test_the_report_is_created_only_when_none_exists(
 
 
 @pytest.mark.spec("PAD-14-005")
-def test_the_lookup_uses_the_list_endpoint_any_state(run_publish: Any) -> None:
+def test_the_lookup_uses_the_list_endpoint_any_state(
+    run_publish: _RunPublish,
+) -> None:
     """Not the lagging search index, which once let a duplicate in (#5105)."""
     gh = _Gh([_item(12, "open")])
     run_publish(gh)
@@ -330,7 +342,7 @@ def test_the_lookup_uses_the_list_endpoint_any_state(run_publish: Any) -> None:
 
 
 def test_dry_run_writes_nothing(
-    run_publish: Any, capsys: pytest.CaptureFixture[str]
+    run_publish: _RunPublish, capsys: pytest.CaptureFixture[str]
 ) -> None:
     gh = _Gh([_item(12, "closed")])
     _, triaged = run_publish(gh, dry_run=True)
@@ -361,7 +373,8 @@ def test_a_failed_theme_fit_run_fails_the_script(
         _script.run_theme_fit("OWNER/REPO", 1000)
     ((*cmd,),) = calls
     # The workflow's GITHUB_TOKEN cannot read Project #24.
-    assert cmd[0] == "theme-fit" and "--no-schedule" in cmd
+    assert cmd[0] == "theme-fit"
+    assert "--no-schedule" in cmd
 
 
 _WRITES = {("issue", "edit"), ("issue", "reopen"), ("issue", "close")}
@@ -377,7 +390,7 @@ _WRITES = {("issue", "edit"), ("issue", "reopen"), ("issue", "close")}
 )
 @pytest.mark.spec("PAD-14-007")
 def test_it_writes_to_no_issue_but_the_report(
-    run_publish: Any, candidates: list[dict[str, object]], report: int
+    run_publish: _RunPublish, candidates: list[dict[str, object]], report: int
 ) -> None:
     """It labels, moves or edits no Issue it reports, nor a second report."""
     gh = _Gh(candidates)
@@ -450,7 +463,7 @@ class _Flaky:
         self.failures = failures
         self.calls = 0
 
-    def __call__(self, argv: list[str], **_: object) -> Any:
+    def __call__(self, argv: list[str], **_: object) -> object:
         self.calls += 1
         if self.calls <= self.failures:
             raise _script.subprocess.CalledProcessError(
@@ -554,7 +567,8 @@ def test_findings_publish_and_the_run_ends_green(
     monkeypatch.setattr(_script.subprocess, "run", lambda *_a, **_k: _Done())
     monkeypatch.setattr(_script, "_triage", lambda *_a: None)
     assert _script.main(["--repo", "OWNER/REPO"]) == 0
-    assert gh.written is not None and gh.written.endswith(_REPORT)
+    assert gh.written is not None
+    assert gh.written.endswith(_REPORT)
 
 
 @pytest.mark.parametrize("returncode", [0, 1])
@@ -577,7 +591,7 @@ def test_a_crashed_theme_fit_run_fails_the_script(
 
 
 def test_a_report_issue_with_no_body_gets_the_default_theme(
-    run_publish: Any,
+    run_publish: _RunPublish,
 ) -> None:
     gh = _Gh([_item(12, "open", body=None)])
     run_publish(gh)
@@ -603,7 +617,9 @@ def test_workflow_runs_daily_and_on_dispatch() -> None:
     assert set(on) == {"schedule", "workflow_dispatch"}
     (cron,) = [entry["cron"] for entry in on["schedule"]]
     minute, hour, *rest = cron.split()
-    assert minute.isdigit() and hour.isdigit() and rest == ["*", "*", "*"]
+    assert minute.isdigit()
+    assert hour.isdigit()
+    assert rest == ["*", "*", "*"]
 
 
 def test_workflow_token_is_least_privilege() -> None:

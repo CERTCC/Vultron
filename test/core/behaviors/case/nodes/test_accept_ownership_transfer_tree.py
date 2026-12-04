@@ -24,10 +24,12 @@ allowed the transferee to write a second entry at the same ``log_index`` as the
 CaseActor's guarded commit, producing a hash-chain fork (AC-3, CLP-09-001).
 """
 
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from unittest.mock import patch
 
 import pytest
+from py_trees.behaviour import Behaviour
 from py_trees.common import Status
 
 from test.core.behaviors.bt_harness import BTTestScenario
@@ -131,7 +133,7 @@ def _accept_event() -> AcceptCaseOwnershipTransferReceivedEvent:
     )
 
 
-def _accept_tree():
+def _accept_tree() -> Behaviour:
     return create_accept_ownership_transfer_tree(
         case_id=CASE_ID,
         offer_id=OFFER_ID,
@@ -142,7 +144,7 @@ def _accept_tree():
 
 
 @contextmanager
-def _sender_admitted():
+def _sender_admitted() -> Iterator[None]:
     """Admit the sender and name the transferee as the recorded Offer would.
 
     These tests are about the commit gate, not the Offer lookup; the sender
@@ -180,7 +182,7 @@ def _sender_admitted():
 
 
 @pytest.mark.parametrize(
-    "actor_id,expect_commit",
+    ("actor_id", "expect_commit"),
     [
         (CASE_ACTOR_ID, True),
         (TRANSFEREE_ID, False),
@@ -188,7 +190,7 @@ def _sender_admitted():
 )
 @pytest.mark.spec("CM-21-007")
 def test_accept_ownership_transfer_commit_is_role_gated(
-    bt_scenario_factory,
+    bt_scenario_factory: Callable[..., BTTestScenario],
     actor_id: str,
     expect_commit: bool,
 ) -> None:

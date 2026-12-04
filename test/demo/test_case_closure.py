@@ -22,7 +22,8 @@ CM-23-004 checks: every participant ``RM.CLOSED`` in the CASE_MANAGER's store,
 and each leaver's own replica ending at its own closure.
 """
 
-from unittest.mock import MagicMock, patch
+from contextlib import AbstractContextManager
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
@@ -80,13 +81,19 @@ def _case() -> MagicMock:
 class TestCloseCaseOwnerLast:
     def _run(
         self,
-        others,
-        owner,
-        wait_side_effect=None,
-        ledger_side_effect=None,
-        own_side_effect=None,
-        em_side_effect=None,
-    ):
+        others: list[CaseLeaver],
+        owner: CaseLeaver,
+        wait_side_effect: AssertionError | None = None,
+        ledger_side_effect: AssertionError | None = None,
+        own_side_effect: list[AssertionError | None] | None = None,
+        em_side_effect: AssertionError | None = None,
+    ) -> tuple[
+        list[str],
+        list[str],
+        MagicMock | AsyncMock,
+        MagicMock | AsyncMock,
+        MagicMock,
+    ]:
         sent: list[str] = []
         session_cls = MagicMock(
             side_effect=lambda client, actor: (
@@ -138,7 +145,7 @@ class TestCloseCaseOwnerLast:
         return sent, departed, wait, resolve, authority
 
     @pytest.mark.spec("CM-23-015")
-    def test_owner_leaves_after_every_other_participant(self):
+    def test_owner_leaves_after_every_other_participant(self) -> None:
         sent, departed, _, _, _ = self._run(
             [_leaver(_REPORTER), _leaver(_VENDOR)], _leaver(_OWNER)
         )
@@ -147,7 +154,9 @@ class TestCloseCaseOwnerLast:
         assert not _demo_failures
 
     @pytest.mark.spec("CM-23-015")
-    def test_owner_leave_gated_on_each_departure_in_manager_store(self):
+    def test_owner_leave_gated_on_each_departure_in_manager_store(
+        self,
+    ) -> None:
         """The gate reads RM.CLOSED for each leaver where it commits (EDF-06-002)."""
         _, _, wait, resolve, authority = self._run(
             [_leaver(_REPORTER), _leaver(_VENDOR)], _leaver(_OWNER)
@@ -164,7 +173,9 @@ class TestCloseCaseOwnerLast:
         ]
 
     @pytest.mark.spec("CM-23-013")
-    def test_unrecorded_departure_fails_gate_once_and_owner_stays(self):
+    def test_unrecorded_departure_fails_gate_once_and_owner_stays(
+        self,
+    ) -> None:
         """An owner Leave over an unrecorded departure would lose it (CM-23-013)."""
         sent, departed, _, _, _ = self._run(
             [_leaver(_REPORTER)],
@@ -181,14 +192,16 @@ class TestCloseCaseOwnerLast:
         assert "CM-23-015" in failure
 
     @pytest.mark.spec("CM-23-015")
-    def test_ledger_check_runs_after_the_owner_leaves(self):
+    def test_ledger_check_runs_after_the_owner_leaves(self) -> None:
         _, departed, _, _, _ = self._run([_leaver(_REPORTER)], _leaver(_OWNER))
         self.recorded.assert_called_once_with(
             client=self.manager, case_id=_CASE, departed_actor_ids=departed
         )
 
     @pytest.mark.spec("CM-23-004")
-    def test_every_closure_is_verified_in_the_case_managers_store(self):
+    def test_every_closure_is_verified_in_the_case_managers_store(
+        self,
+    ) -> None:
         """All participants RM.CLOSED is read where the CASE_MANAGER lives."""
         self._run([_leaver(_REPORTER)], _leaver(_OWNER))
         self.closed.assert_called_once_with(
@@ -196,7 +209,7 @@ class TestCloseCaseOwnerLast:
         )
 
     @pytest.mark.spec("CM-23-004")
-    def test_each_leaver_checks_its_own_replica_owner_included(self):
+    def test_each_leaver_checks_its_own_replica_owner_included(self) -> None:
         """No replica is checked for anyone else's closure (CM-23-004)."""
         reporter, vendor, owner = (
             _leaver(_REPORTER),
@@ -213,7 +226,7 @@ class TestCloseCaseOwnerLast:
             c.args[2] == ["ledger"] for c in self.own_closure.call_args_list
         )
 
-    def test_a_leaver_whose_replica_lags_is_one_check_failure(self):
+    def test_a_leaver_whose_replica_lags_is_one_check_failure(self) -> None:
         """An own-closure check failure is recorded and the next one runs."""
         self._run(
             [_leaver(_REPORTER)],
@@ -226,7 +239,9 @@ class TestCloseCaseOwnerLast:
         assert "replica holds its own closure" in failure
         assert "reporter lags" in failure
 
-    def test_ledger_check_failure_is_recorded_under_the_milestone(self):
+    def test_ledger_check_failure_is_recorded_under_the_milestone(
+        self,
+    ) -> None:
         """A ledger-order failure is a check, not a gate: it is recorded once."""
         sent, _, _, _, _ = self._run(
             [_leaver(_REPORTER)],
@@ -242,7 +257,9 @@ class TestCloseCaseOwnerLast:
         )
 
     @pytest.mark.spec("TRIG-13-003")
-    def test_owner_leave_gated_on_its_replica_reading_the_canonical_em(self):
+    def test_owner_leave_gated_on_its_replica_reading_the_canonical_em(
+        self,
+    ) -> None:
         """The owner's replica must catch up before leave-case reads it."""
         owner = _leaver(_OWNER)
         sent, _, _, _, _ = self._run([_leaver(_REPORTER)], owner)
@@ -250,7 +267,9 @@ class TestCloseCaseOwnerLast:
         assert sent == [_REPORTER, "em-gate", _OWNER]
 
     @pytest.mark.spec("TRIG-13-003")
-    def test_lagging_owner_replica_fails_the_gate_and_owner_stays(self):
+    def test_lagging_owner_replica_fails_the_gate_and_owner_stays(
+        self,
+    ) -> None:
         """An owner replica still embargoed would get leave-case's 409."""
         sent, departed, _, _, _ = self._run(
             [_leaver(_REPORTER)],
@@ -262,7 +281,7 @@ class TestCloseCaseOwnerLast:
         (failure,) = _demo_failures
         assert failure.startswith("GATE FAILED")
 
-    def test_owner_listed_among_others_is_refused(self):
+    def test_owner_listed_among_others_is_refused(self) -> None:
         with pytest.raises(ValueError, match="Case Owner"):
             self._run([_leaver(_REPORTER), _leaver(_OWNER)], _leaver(_OWNER))
 
@@ -315,7 +334,7 @@ def _owner_last_ledger() -> list[dict]:
 
 class TestCaseClosureViolations:
     @pytest.mark.spec("CM-23-015")
-    def test_owner_last_ledger_records_the_closure(self):
+    def test_owner_last_ledger_records_the_closure(self) -> None:
         assert (
             case_closure_violations(
                 _owner_last_ledger(), [_REPORTER, _OWNER], _MANAGER
@@ -323,7 +342,7 @@ class TestCaseClosureViolations:
             == []
         )
 
-    def test_entry_order_is_read_from_log_index(self):
+    def test_entry_order_is_read_from_log_index(self) -> None:
         assert (
             case_closure_violations(
                 list(reversed(_owner_last_ledger())),
@@ -334,7 +353,7 @@ class TestCaseClosureViolations:
         )
 
     @pytest.mark.spec("CM-23-013")
-    def test_departure_after_the_boundary_is_reported(self):
+    def test_departure_after_the_boundary_is_reported(self) -> None:
         """The owner-first order every demo used to run (#4163)."""
         ledger = [
             _status(0, _REPORTER, "ACCEPTED"),
@@ -350,7 +369,7 @@ class TestCaseClosureViolations:
         assert f"no 'close_case' entry for {_REPORTER!r}" in violations[0]
         assert "logIndex=4 'close_case'" in violations[1]
 
-    def test_manager_housekeeping_after_boundary_is_allowed(self):
+    def test_manager_housekeeping_after_boundary_is_allowed(self) -> None:
         """The boundary need not be the last entry (CM-23-002)."""
         ledger = [
             *_owner_last_ledger(),
@@ -362,7 +381,7 @@ class TestCaseClosureViolations:
         )
 
     @pytest.mark.spec("CM-23-001")
-    def test_close_case_alone_does_not_record_the_closure(self):
+    def test_close_case_alone_does_not_record_the_closure(self) -> None:
         """A Leave with no status entry after it leaves the leaver open.
 
         ``close_case`` records the Leave, not an RM state; the CASE_MANAGER's
@@ -380,7 +399,7 @@ class TestCaseClosureViolations:
         )
         assert f"{_REPORTER!r} is at RM 'ACCEPTED'" in violation
 
-    def test_status_reopening_a_departed_actor_is_reported(self):
+    def test_status_reopening_a_departed_actor_is_reported(self) -> None:
         ledger = [
             _entry(0, "close_case", _REPORTER),
             _status(1, _REPORTER, "ACCEPTED"),
@@ -391,7 +410,7 @@ class TestCaseClosureViolations:
         assert "RM 'ACCEPTED'" in violation
 
     @pytest.mark.parametrize("count", [0, 2])
-    def test_boundary_must_appear_exactly_once(self, count):
+    def test_boundary_must_appear_exactly_once(self, count: int) -> None:
         ledger = [e for e in _owner_last_ledger() if e["log_index"] < 7]
         ledger += [_status(7 + i, _MANAGER, "CLOSED") for i in range(count)]
         assert case_closure_violations(ledger, [_REPORTER], _MANAGER) == [
@@ -400,7 +419,7 @@ class TestCaseClosureViolations:
         ]
 
     @pytest.mark.spec("CM-23-013")
-    def test_the_owners_closure_status_is_not_the_boundary(self):
+    def test_the_owners_closure_status_is_not_the_boundary(self) -> None:
         """The owner's RM.CLOSED, written by the CASE_MANAGER, is not it."""
         ledger = [e for e in _owner_last_ledger() if e["log_index"] < 7]
         assert case_closure_violations(ledger, [_REPORTER], _MANAGER) == [
@@ -409,7 +428,9 @@ class TestCaseClosureViolations:
         ]
 
     @pytest.mark.spec("CM-23-013")
-    def test_a_status_the_case_manager_did_not_send_is_not_the_boundary(self):
+    def test_a_status_the_case_manager_did_not_send_is_not_the_boundary(
+        self,
+    ) -> None:
         ledger = [e for e in _owner_last_ledger() if e["log_index"] < 7]
         forged = _status(7, _MANAGER, "CLOSED")
         forged["payload_snapshot"]["actor"] = _OWNER
@@ -420,7 +441,7 @@ class TestCaseClosureViolations:
             " entry, found 0"
         ]
 
-    def test_unknown_case_manager_is_reported(self):
+    def test_unknown_case_manager_is_reported(self) -> None:
         violations = case_closure_violations(
             _owner_last_ledger(), [_REPORTER, _OWNER], None
         )
@@ -430,7 +451,7 @@ class TestCaseClosureViolations:
             " entries from a participant's"
         ]
 
-    def test_actor_reference_object_is_read_by_id(self):
+    def test_actor_reference_object_is_read_by_id(self) -> None:
         ledger = _owner_last_ledger()
         ledger[2]["payload_snapshot"]["actor"] = {"id": _REPORTER}
         assert (
@@ -447,7 +468,12 @@ class TestVerifyCaseClosureRecorded:
         }
         return client
 
-    def _patches(self):
+    def _patches(
+        self,
+    ) -> tuple[
+        AbstractContextManager[MagicMock | AsyncMock],
+        AbstractContextManager[MagicMock | AsyncMock],
+    ]:
         return (
             patch.object(milestones_closure, "wait_for_case_fully_closed"),
             patch.object(
@@ -458,7 +484,7 @@ class TestVerifyCaseClosureRecorded:
         )
 
     @pytest.mark.spec("CM-23-015")
-    def test_reads_the_case_managers_store_after_the_boundary(self):
+    def test_reads_the_case_managers_store_after_the_boundary(self) -> None:
         client = self._client(_owner_last_ledger())
         waited, found = self._patches()
         with waited as wait, found:
@@ -468,7 +494,7 @@ class TestVerifyCaseClosureRecorded:
         # given, with no second store lookup.
         client.dl_path.assert_called_once_with("CaseLedgerEntrys/")
 
-    def test_raises_with_every_violation(self):
+    def test_raises_with_every_violation(self) -> None:
         ledger = [
             *_owner_last_ledger(),
             _entry(8, "add_note_to_case", _VENDOR),
@@ -491,14 +517,14 @@ class TestVerifyCaseClosureRecorded:
 
 class TestOwnClosureTailIndex:
     @pytest.mark.spec("CM-23-004")
-    def test_tail_is_the_leavers_last_closure_step(self):
+    def test_tail_is_the_leavers_last_closure_step(self) -> None:
         ledger = _owner_last_ledger()
         assert own_closure_tail_index(ledger, _REPORTER) == 3
         # The owner stops at its own step; the CASE_MANAGER's closure
         # steps come after it.
         assert own_closure_tail_index(ledger, _OWNER) == 5
 
-    def test_status_entries_before_the_leave_do_not_count(self):
+    def test_status_entries_before_the_leave_do_not_count(self) -> None:
         """An earlier status entry is not part of the closure."""
         ledger = [
             _status(0, _REPORTER, "ACCEPTED"),
@@ -507,14 +533,14 @@ class TestOwnClosureTailIndex:
         assert own_closure_tail_index(ledger, _REPORTER) is None
         assert own_closure_tail_index(ledger, _OWNER) == 1
 
-    def test_order_is_read_from_log_index(self):
+    def test_order_is_read_from_log_index(self) -> None:
         assert (
             own_closure_tail_index(_owner_last_ledger()[::-1], _REPORTER) == 3
         )
 
 
 class TestVerifyOwnClosure:
-    def test_waits_for_the_prefix_then_its_own_rm_closed(self):
+    def test_waits_for_the_prefix_then_its_own_rm_closed(self) -> None:
         leaver = _leaver(_REPORTER)
         with (
             patch.object(closure, "wait_for_replica_ledger_ending_at") as ends,
@@ -529,7 +555,7 @@ class TestVerifyOwnClosure:
             expected_states={RM.CLOSED},
         )
 
-    def test_a_leave_the_ledger_lacks_is_reported(self):
+    def test_a_leave_the_ledger_lacks_is_reported(self) -> None:
         with pytest.raises(AssertionError, match="no close_case entry"):
             closure._verify_own_closure(
                 _leaver(_VENDOR), _case(), _owner_last_ledger()
@@ -546,17 +572,17 @@ class TestWaitForReplicaLedgerEndingAt:
         return client
 
     @pytest.mark.spec("CM-23-004")
-    def test_passes_when_the_replica_ends_at_its_closure(self):
+    def test_passes_when_the_replica_ends_at_its_closure(self) -> None:
         wait_for_replica_ledger_ending_at(self._client([0, 1, 2, 3]), _CASE, 3)
 
     @pytest.mark.spec("CM-23-004")
-    def test_an_entry_after_the_closure_is_reported(self):
+    def test_an_entry_after_the_closure_is_reported(self) -> None:
         with pytest.raises(AssertionError, match=r"holds entries \[4\]"):
             wait_for_replica_ledger_ending_at(
                 self._client([0, 1, 2, 3, 4]), _CASE, 3
             )
 
-    def test_a_gap_times_out(self):
+    def test_a_gap_times_out(self) -> None:
         with pytest.raises(AssertionError):
             wait_for_replica_ledger_ending_at(
                 self._client([0, 2, 3]), _CASE, 3, timeout_seconds=0.05
@@ -566,7 +592,9 @@ class TestWaitForReplicaLedgerEndingAt:
 class TestCaseManagerReader:
     """The closure checks read through the authority, bound to the CaseActor."""
 
-    def test_binds_the_case_actor_store_onto_the_authority_client(self):
+    def test_binds_the_case_actor_store_onto_the_authority_client(
+        self,
+    ) -> None:
         authority = DataLayerClient(
             base_url="http://case-actor:7999/api/v2", actor_id=_REPORTER
         )
@@ -584,7 +612,7 @@ class TestCaseManagerReader:
         )  # the caller's client is unchanged
 
     @pytest.mark.spec("CM-23-004", "DEMOMA-06-004")
-    def test_a_client_bound_to_the_case_actor_is_read_as_is(self):
+    def test_a_client_bound_to_the_case_actor_is_read_as_is(self) -> None:
         dedicated = DataLayerClient(
             base_url="http://case-actor:7999/api/v2", actor_id=_MANAGER
         )
@@ -642,11 +670,11 @@ class TestVerifyCaseClosed:
             )
 
     @pytest.mark.spec("CM-23-004")
-    def test_passes_when_every_record_is_closed(self):
+    def test_passes_when_every_record_is_closed(self) -> None:
         self._run({_OWNER: "CLOSED", _REPORTER: "CLOSED", _MANAGER: "CLOSED"})
 
     @pytest.mark.spec("CM-23-004")
-    def test_names_every_open_participant(self):
+    def test_names_every_open_participant(self) -> None:
         with pytest.raises(AssertionError) as exc:
             self._run(
                 {_OWNER: "CLOSED", _REPORTER: "ACCEPTED", _MANAGER: "ACCEPTED"}
@@ -664,7 +692,9 @@ class TestVerifyCaseClosed:
 class TestWaitForOwnerReplicaEmbargoState:
     @pytest.mark.spec("TRIG-13-003")
     @pytest.mark.parametrize("canonical", [EM.EXITED, EM.NONE])
-    def test_waits_on_the_owner_store_for_the_canonical_em(self, canonical):
+    def test_waits_on_the_owner_store_for_the_canonical_em(
+        self, canonical: EM
+    ) -> None:
         """The owner's own store is polled for the CASE_MANAGER's EM state."""
         case = make(
             as_VulnerabilityCase,

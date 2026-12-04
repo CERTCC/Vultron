@@ -31,6 +31,7 @@ from typing import Any
 
 import py_trees
 from jsonschema import Draft202012Validator, FormatChecker
+from pydantic import JsonValue
 from referencing import Registry
 from referencing.jsonschema import DRAFT202012
 
@@ -42,7 +43,11 @@ from vultron.core.models.actor import VultronOrganization
 from vultron.core.models.case.vulnerability_case import VulnerabilityCase
 from vultron.core.models.case_ledger_entry import CaseLedgerEntry
 from vultron.core.models.case_participant import CaseParticipant
-from vultron.core.models.case_projection import ProjectingActor
+from vultron.core.models.case_projection import (
+    ProjectingActor,
+    ProjectionCut,
+    ProjectionInputs,
+)
 from vultron.core.models.case_reference import CaseReference, CaseReferenceLink
 from vultron.core.models.embargo_event import EmbargoEvent
 from vultron.core.models.events.base import MessageSemantics
@@ -54,6 +59,7 @@ from vultron.core.models.vulnerability_item import (
     VulnerabilityItemId,
     VulnerabilityItemNote,
 )
+from vultron.core.ports.datalayer import DataLayer
 from vultron.enums.roles import CVDRole
 from vultron.metadata.csaf.pin import PINNED_COPY_DIR, load_pin
 
@@ -285,7 +291,9 @@ def position_of(ledger: list[CaseLedgerEntry]) -> LedgerPosition:
     return LedgerPosition(log_index=tail.log_index, entry_hash=tail.entry_hash)
 
 
-def store_projected_replica(dl: Any, **case_fields: Any) -> VulnerabilityCase:
+def store_projected_replica(
+    dl: DataLayer, **case_fields: Any
+) -> VulnerabilityCase:
     """Store :func:`projected_case` in *dl* as a replica does: its
     participants as records the case names by id, its ledger as entries,
     the case at the ledger's last position, and the projecting actor's
@@ -311,7 +319,9 @@ def store_projected_replica(dl: Any, **case_fields: Any) -> VulnerabilityCase:
 class StubProjectionPort:
     """A projection port that renders every cut as one fixed document."""
 
-    def render(self, cut: Any, inputs: Any) -> dict[str, Any]:
+    def render(
+        self, cut: ProjectionCut, inputs: ProjectionInputs
+    ) -> dict[str, JsonValue]:
         return {"profile": cut.profile_name, "status": inputs.status.value}
 
 

@@ -31,6 +31,7 @@ See also:
 """
 
 from collections.abc import Callable
+from typing import Any
 
 import pytest
 
@@ -40,7 +41,9 @@ from test.support.case_owner import (
     CONSTRUCTED_CASE_OWNERSHIP,
 )
 from test.support.objects import authored_at, make
+from test.support.received import MakePayload
 from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
+from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.events import CreateCaseReceivedEvent, VultronEvent
 from vultron.core.models.report_case_link import VultronReportCaseLink
 from vultron.core.models.use_case_result import HandlerDisposition
@@ -58,6 +61,10 @@ from vultron.wire.as2.factories import (
     create_case_activity,
 )
 from vultron.wire.as2.vocab.base.objects.activities.base import as_Activity
+from vultron.wire.as2.vocab.base.objects.activities.transitive import (
+    as_Announce,
+    as_Create,
+)
 from vultron.wire.as2.vocab.objects.case_participant import (
     as_CaseParticipant,
 )
@@ -129,30 +136,32 @@ def _build_link(
 # ---------------------------------------------------------------------------
 
 
-@pytest.fixture()
-def dl():
+@pytest.fixture
+def dl() -> SqliteDataLayer:
     return SqliteDataLayer(
         "sqlite:///:memory:",
         actor_id=_REPORTER_ID,  # the *receiving* actor: this is its own store
     )
 
 
-@pytest.fixture()
-def case_with_participant():
+@pytest.fixture
+def case_with_participant() -> tuple[Any, ...]:
     """Return (as_VulnerabilityCase, CaseParticipant) with CASE_MANAGER role."""
     return _case_with_case_actor_participant()
 
 
-@pytest.fixture()
-def create_activity(case_with_participant):
+@pytest.fixture
+def create_activity(case_with_participant: tuple[Any, ...]) -> as_Create:
     case, _ = case_with_participant
     return create_case_activity(
         case, actor=_CREATOR_ID, to=[_REPORTER_ID], at=authored_at()
     )
 
 
-@pytest.fixture()
-def create_event(make_payload, create_activity):
+@pytest.fixture
+def create_event(
+    make_payload: MakePayload, create_activity: as_Create
+) -> CreateCaseReceivedEvent:
     return make_payload(create_activity)
 
 
@@ -165,8 +174,11 @@ class TestBootstrapCreateAccepted:
     """CBT-05-001 — reporter accepts bootstrap Create from trusted creator."""
 
     def test_case_seeded_in_datalayer(
-        self, dl, create_event, case_with_participant
-    ):
+        self,
+        dl: SqliteDataLayer,
+        create_event: CreateCaseReceivedEvent,
+        case_with_participant: tuple[Any, ...],
+    ) -> None:
         """After a valid bootstrap, the case replica exists in the DataLayer."""
         link = _build_link()
         dl.save(link)
@@ -181,8 +193,11 @@ class TestBootstrapCreateAccepted:
 
     @pytest.mark.spec("HP-01-003")
     def test_redelivered_bootstrap_is_skipped(
-        self, dl, create_event, case_with_participant
-    ):
+        self,
+        dl: SqliteDataLayer,
+        create_event: CreateCaseReceivedEvent,
+        case_with_participant: tuple[Any, ...],
+    ) -> None:
         """A second bootstrap for a replica already seeded is a no-op."""
         dl.save(_build_link())
         run_in_act(CreateCaseReceivedUseCase(dl, create_event))
@@ -192,8 +207,11 @@ class TestBootstrapCreateAccepted:
         assert again.disposition == HandlerDisposition.SKIPPED
 
     def test_report_case_link_updated_with_case_id(
-        self, dl, create_event, case_with_participant
-    ):
+        self,
+        dl: SqliteDataLayer,
+        create_event: CreateCaseReceivedEvent,
+        case_with_participant: tuple[Any, ...],
+    ) -> None:
         """Bootstrap updates ReportCaseLink.case_id (CBT-01-006)."""
         link = _build_link()
         dl.save(link)
@@ -205,8 +223,11 @@ class TestBootstrapCreateAccepted:
         assert updated.case_id == _CASE_ID
 
     def test_report_case_link_updated_with_case_manager_id(
-        self, dl, create_event, case_with_participant
-    ):
+        self,
+        dl: SqliteDataLayer,
+        create_event: CreateCaseReceivedEvent,
+        case_with_participant: tuple[Any, ...],
+    ) -> None:
         """Bootstrap extracts case_manager_id from CASE_MANAGER participant
         (CBT-01-003, CBT-01-006)."""
         link = _build_link()
@@ -229,18 +250,27 @@ class TestBootstrapCreateAccepted:
 class TestBootstrapCreateRejectedBadSender:
     """CBT-05-002 — imposter sender is rejected; case is NOT seeded."""
 
-    @pytest.fixture()
-    def imposter_activity(self, case_with_participant):
+    @pytest.fixture
+    def imposter_activity(
+        self, case_with_participant: tuple[Any, ...]
+    ) -> as_Create:
         case, _ = case_with_participant
         return create_case_activity(
             case, actor=_IMPOSTER_ID, to=[_REPORTER_ID], at=authored_at()
         )
 
-    @pytest.fixture()
-    def imposter_event(self, make_payload, imposter_activity):
+    @pytest.fixture
+    def imposter_event(
+        self, make_payload: MakePayload, imposter_activity: as_Create
+    ) -> CreateCaseReceivedEvent:
         return make_payload(imposter_activity)
 
-    def test_case_not_created(self, dl, imposter_event, case_with_participant):
+    def test_case_not_created(
+        self,
+        dl: SqliteDataLayer,
+        imposter_event: CreateCaseReceivedEvent,
+        case_with_participant: tuple[Any, ...],
+    ) -> None:
         """Case must NOT be seeded when sender ≠ case_creator_id."""
         link = _build_link(case_creator_id=_CREATOR_ID)
         dl.save(link)
@@ -253,9 +283,15 @@ class TestBootstrapCreateRejectedBadSender:
         )
         # HP-01-003: an untrusted sender is refused, not "processed".
         assert result.disposition == HandlerDisposition.REFUSED
-        assert result.reason is not None and _IMPOSTER_ID in result.reason
+        assert result.reason is not None
+        assert _IMPOSTER_ID in result.reason
 
-    def test_link_not_updated(self, dl, imposter_event, case_with_participant):
+    def test_link_not_updated(
+        self,
+        dl: SqliteDataLayer,
+        imposter_event: CreateCaseReceivedEvent,
+        case_with_participant: tuple[Any, ...],
+    ) -> None:
         """ReportCaseLink must NOT be updated when bootstrap is rejected."""
         link = _build_link(case_creator_id=_CREATOR_ID)
         dl.save(link)
@@ -277,8 +313,11 @@ class TestBootstrapCreateNoLink:
     """CBT-05-003 — no matching ReportCaseLink → case is not a known reporter."""
 
     def test_case_not_created_without_link(
-        self, dl, create_event, case_with_participant
-    ):
+        self,
+        dl: SqliteDataLayer,
+        create_event: CreateCaseReceivedEvent,
+        case_with_participant: tuple[Any, ...],
+    ) -> None:
         """Without a ReportCaseLink, CreateCaseReceivedUseCase is a no-op."""
         # Do NOT create a VultronReportCaseLink
 
@@ -301,8 +340,8 @@ class TestBootstrapCreateNoLink:
 class TestAnnounceValidatedByTrustedCaseActorId:
     """CBT-05-004 — only the bootstrapped CaseActor may push Announce updates."""
 
-    @pytest.fixture()
-    def case_obj(self):
+    @pytest.fixture
+    def case_obj(self) -> VulnerabilityCase:
         return make(
             as_VulnerabilityCase,
             attributed_to=CASE_OWNER_ID,
@@ -310,21 +349,29 @@ class TestAnnounceValidatedByTrustedCaseActorId:
             name="CBT announce gate case",
         )
 
-    @pytest.fixture()
-    def announce_from_trusted(self, case_obj):
+    @pytest.fixture
+    def announce_from_trusted(
+        self, case_obj: VulnerabilityCase
+    ) -> as_Announce:
         return announce_vulnerability_case_activity(
             case_obj, actor=_CASE_ACTOR_ID, to=[_REPORTER_ID], at=authored_at()
         )
 
-    @pytest.fixture()
-    def announce_from_imposter(self, case_obj):
+    @pytest.fixture
+    def announce_from_imposter(
+        self, case_obj: VulnerabilityCase
+    ) -> as_Announce:
         return announce_vulnerability_case_activity(
             case_obj, actor=_IMPOSTER_ID, to=[_REPORTER_ID], at=authored_at()
         )
 
     def test_trusted_actor_announce_accepted(
-        self, dl, make_payload, case_obj, announce_from_trusted
-    ):
+        self,
+        dl: SqliteDataLayer,
+        make_payload: Callable[..., Any],
+        case_obj: VulnerabilityCase,
+        announce_from_trusted: as_Announce,
+    ) -> None:
         """Announce from case_manager_id is accepted (CBT-05-004)."""
         link = _build_link(case_id=_CASE_ID, case_manager_id=_CASE_ACTOR_ID)
         dl.save(link)
@@ -338,8 +385,12 @@ class TestAnnounceValidatedByTrustedCaseActorId:
         )
 
     def test_imposter_announce_rejected(
-        self, dl, make_payload, case_obj, announce_from_imposter
-    ):
+        self,
+        dl: SqliteDataLayer,
+        make_payload: Callable[..., Any],
+        case_obj: VulnerabilityCase,
+        announce_from_imposter: as_Announce,
+    ) -> None:
         """Announce from actor other than case_manager_id is rejected."""
         link = _build_link(case_id=_CASE_ID, case_manager_id=_CASE_ACTOR_ID)
         dl.save(link)
@@ -353,7 +404,9 @@ class TestAnnounceValidatedByTrustedCaseActorId:
             "is set (CBT-05-004, PCR-03-001)"
         )
 
-    def test_find_case_actor_id_prefers_link_over_service(self, dl, case_obj):
+    def test_find_case_actor_id_prefers_link_over_service(
+        self, dl: SqliteDataLayer, case_obj: VulnerabilityCase
+    ) -> None:
         """_find_case_actor_id returns case_manager_id from link first."""
         link = _build_link(case_id=_CASE_ID, case_manager_id=_CASE_ACTOR_ID)
         dl.save(link)

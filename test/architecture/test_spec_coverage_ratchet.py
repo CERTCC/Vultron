@@ -75,7 +75,7 @@ _TEST_ROOT = _corpus.REPO_ROOT / "test"
 
 @pytest.mark.spec_corpus
 @pytest.mark.spec("SR-05-005")
-def test_no_pr_adds_an_uncovered_implementer_spec():
+def test_no_pr_adds_an_uncovered_implementer_spec() -> None:
     """HEAD has no uncovered implementer-kind ID covered or absent at base."""
     # The head side reads test sources from the shared corpus (TB-13-001)
     # through the same extractor the base side runs on its materialized tree.
@@ -103,7 +103,7 @@ def test_no_pr_adds_an_uncovered_implementer_spec():
 
 @pytest.mark.spec_corpus
 @pytest.mark.spec("MS-12-011")
-def test_no_pr_drops_a_marker_while_changing_a_kind():
+def test_no_pr_drops_a_marker_while_changing_a_kind() -> None:
     """No ID that changed kind since the base lost the marker it had there."""
     head = kinds_and_markers(
         _corpus.REPO_ROOT,
@@ -133,7 +133,7 @@ def test_no_pr_drops_a_marker_while_changing_a_kind():
 
 @pytest.mark.spec_corpus
 @pytest.mark.spec("MS-10-028")
-def test_no_pr_adds_a_named_test_without_its_marker():
+def test_no_pr_adds_a_named_test_without_its_marker() -> None:
     """No implementer-kind ID names unmarked test files new since the base."""
     roots = tuple(r for r in TEST_ROOTS if (_corpus.REPO_ROOT / r).is_dir())
     check = added_since_base(

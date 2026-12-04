@@ -50,70 +50,70 @@ class _MappedWireObj(as_VultronObject):
 
 
 class TestAsVultronObjectFieldMap:
-    def test_default_field_map_is_empty(self):
+    def test_default_field_map_is_empty(self) -> None:
         assert as_VultronObject._field_map == {}
 
-    def test_subclass_can_override_field_map(self):
+    def test_subclass_can_override_field_map(self) -> None:
         assert _MappedWireObj._field_map == {"domain_label": "name"}
 
 
 class TestAsVultronObjectFromCore:
-    def test_from_core_returns_wire_instance(self):
+    def test_from_core_returns_wire_instance(self) -> None:
         core = _SimpleCoreObj()
         wire = as_VultronObject.from_core(core)
         assert isinstance(wire, as_VultronObject)
 
-    def test_from_core_preserves_id(self):
+    def test_from_core_preserves_id(self) -> None:
         core = _SimpleCoreObj(id_="urn:uuid:abc-123")
         wire = as_VultronObject.from_core(core)
         assert wire.id_ == "urn:uuid:abc-123"
 
-    def test_from_core_preserves_name(self):
+    def test_from_core_preserves_name(self) -> None:
         core = _SimpleCoreObj(name="Test Object")
         wire = as_VultronObject.from_core(core)
         assert wire.name == "Test Object"
 
-    def test_from_core_preserves_content(self):
+    def test_from_core_preserves_content(self) -> None:
         core = _SimpleCoreObj(content="some content")
         wire = as_VultronObject.from_core(core)
         assert wire.content == "some content"
 
-    def test_from_core_with_field_map_renames_field(self):
+    def test_from_core_with_field_map_renames_field(self) -> None:
         core = _RenamedCoreObj(domain_label="my-label")
         wire = _MappedWireObj.from_core(core)
         assert isinstance(wire, _MappedWireObj)
         assert wire.name == "my-label"
 
-    def test_from_core_with_field_map_absent_key_is_ignored(self):
+    def test_from_core_with_field_map_absent_key_is_ignored(self) -> None:
         """_field_map entry for a missing domain field is silently skipped."""
         core = _RenamedCoreObj(domain_label=None)
         wire = _MappedWireObj.from_core(core)
         # domain_label=None → name=None (not present → not renamed)
         assert wire.name is None
 
-    def test_from_core_subclass_returns_subclass_instance(self):
+    def test_from_core_subclass_returns_subclass_instance(self) -> None:
         core = _SimpleCoreObj()
         wire = _MappedWireObj.from_core(core)
         assert type(wire) is _MappedWireObj
 
-    def test_from_core_does_not_mutate_original_object(self):
+    def test_from_core_does_not_mutate_original_object(self) -> None:
         core = _RenamedCoreObj(domain_label="original")
         _MappedWireObj.from_core(core)
         assert core.domain_label == "original"
 
 
 class TestAsVultronObjectToCore:
-    def test_to_core_raises_not_implemented(self):
+    def test_to_core_raises_not_implemented(self) -> None:
         wire = make(as_VultronObject)
         with pytest.raises(NotImplementedError):
             wire.to_core()
 
-    def test_to_core_raises_on_subclass_without_override(self):
+    def test_to_core_raises_on_subclass_without_override(self) -> None:
         wire = make(_MappedWireObj)
         with pytest.raises(NotImplementedError):
             wire.to_core()
 
-    def test_to_core_error_mentions_class_name(self):
+    def test_to_core_error_mentions_class_name(self) -> None:
         wire = make(_MappedWireObj)
         with pytest.raises(NotImplementedError, match="_MappedWireObj"):
             wire.to_core()
@@ -122,7 +122,7 @@ class TestAsVultronObjectToCore:
 class TestAsVultronObjectNoShim:
     """Ensure the backward-compatibility alias was removed (WIRE-TRANS-01)."""
 
-    def test_VultronObject_not_exported_from_wire_base(self):
+    def test_VultronObject_not_exported_from_wire_base(self) -> None:
         import vultron.wire.as2.vocab.objects.base as wire_base
 
         assert not hasattr(wire_base, "VultronObject"), (

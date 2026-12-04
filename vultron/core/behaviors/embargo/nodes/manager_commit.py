@@ -271,7 +271,7 @@ class CommitOwnConsentDecisionNode(
         time, since the own row's id is known only once it commits.
         """
 
-        def _commit() -> Any:
+        def _commit() -> object:
             cause = committed[0].get("id") if committed else answers
             planned = consent_row_entry(
                 datalayer=cast(CaseOutboxPersistence, self.datalayer),

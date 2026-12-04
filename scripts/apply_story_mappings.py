@@ -142,9 +142,11 @@ def main() -> None:
         spec_mappings = fm.get("spec_mappings", [])
 
         # Collect no_match IDs for reporting
-        for m in spec_mappings:
-            if m.get("no_match") or not m.get("story_ids"):
-                no_match_ids.append(m["spec_id"])
+        no_match_ids.extend(
+            m["spec_id"]
+            for m in spec_mappings
+            if m.get("no_match") or not m.get("story_ids")
+        )
 
         if not file_path.exists():
             print(f"  [SKIP] {fm['file']}: file not found", file=sys.stderr)

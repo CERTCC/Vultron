@@ -4,9 +4,12 @@ SR-05-018)."""
 import copy
 import json
 import sys
+from pathlib import Path
+from typing import Any
 
 import pytest
 import yaml
+from _pytest.monkeypatch import MonkeyPatch
 
 from vultron.metadata.specs.coverage import (
     CoverageState,
@@ -17,7 +20,7 @@ from vultron.metadata.specs.coverage import (
     main,
     uncovered_implementer_ids,
 )
-from vultron.metadata.specs.registry import load_registry
+from vultron.metadata.specs.registry import SpecRegistry, load_registry
 from vultron.metadata.specs.schema import SpecKind
 
 # ---------------------------------------------------------------------------
@@ -62,14 +65,14 @@ _PROTOCOL_YAML = {
 
 
 @pytest.fixture
-def spec_dir_with_protocol(tmp_path):
+def spec_dir_with_protocol(tmp_path: Path) -> Path:
     """Spec directory containing two protocol-kind and one project-kind spec."""
     (tmp_path / "cvg_specs.yaml").write_text(yaml.dump(_PROTOCOL_YAML))
     return tmp_path
 
 
 @pytest.fixture
-def test_dir_with_markers(tmp_path):
+def test_dir_with_markers(tmp_path: Path) -> Path:
     """Test directory with one marker for CVG-01-001 (one covered, one not)."""
     test_file = tmp_path / "test_sample.py"
     test_file.write_text(
@@ -83,14 +86,14 @@ def test_dir_with_markers(tmp_path):
 
 
 @pytest.fixture
-def test_dir_no_markers(tmp_path):
+def test_dir_no_markers(tmp_path: Path) -> Path:
     """Test directory with no @pytest.mark.spec markers."""
     (tmp_path / "test_plain.py").write_text("def test_plain(): pass\n")
     return tmp_path
 
 
 @pytest.fixture
-def test_dir_full_coverage(tmp_path):
+def test_dir_full_coverage(tmp_path: Path) -> Path:
     """Test directory with markers for both protocol-kind specs."""
     test_file = tmp_path / "test_full.py"
     test_file.write_text(
@@ -132,25 +135,25 @@ _V, _P, _X, _U = (
 )
 
 
-def test_coverage_pct_zero_when_none_verified():
+def test_coverage_pct_zero_when_none_verified() -> None:
     assert _report(_U, _U).verified_pct == 0.0
 
 
-def test_coverage_pct_100_when_all_verified():
+def test_coverage_pct_100_when_all_verified() -> None:
     assert _report(_V, _V, _V, _V).verified_pct == 100.0
 
 
-def test_coverage_pct_50_when_half_verified():
+def test_coverage_pct_50_when_half_verified() -> None:
     assert _report(_V, _V, _U, _U).verified_pct == 50.0
 
 
-def test_coverage_pct_zero_total():
+def test_coverage_pct_zero_total() -> None:
     """Zero total produces 0.0 to avoid division by zero."""
     assert _report().verified_pct == 0.0
 
 
 @pytest.mark.spec("SR-05-017")
-def test_coverage_pct_leaves_out_xfail_only_and_partly_met():
+def test_coverage_pct_leaves_out_xfail_only_and_partly_met() -> None:
     """A held requirement counts in the total, never in the figure."""
     report = _report(_V, _P, _X, _X, _U)
     assert report.verified_pct == 20.0
@@ -170,17 +173,21 @@ def test_coverage_pct_leaves_out_xfail_only_and_partly_met():
 # ---------------------------------------------------------------------------
 
 
-def test_collect_marked_ids_finds_single_marker(test_dir_with_markers):
+def test_collect_marked_ids_finds_single_marker(
+    test_dir_with_markers: Path,
+) -> None:
     ids = collect_marked_ids(test_dir_with_markers)
     assert "CVG-01-001" in ids
 
 
-def test_collect_marked_ids_empty_when_no_markers(test_dir_no_markers):
+def test_collect_marked_ids_empty_when_no_markers(
+    test_dir_no_markers: Path,
+) -> None:
     ids = collect_marked_ids(test_dir_no_markers)
     assert ids == frozenset()
 
 
-def test_collect_marked_ids_skips_pycache(tmp_path):
+def test_collect_marked_ids_skips_pycache(tmp_path: Path) -> None:
     """Files under __pycache__ are ignored."""
     cache_dir = tmp_path / "__pycache__"
     cache_dir.mkdir()
@@ -191,17 +198,23 @@ def test_collect_marked_ids_skips_pycache(tmp_path):
     assert "SHOULD-NOT-APPEAR" not in ids
 
 
-def test_collect_marked_ids_returns_frozenset(test_dir_with_markers):
+def test_collect_marked_ids_returns_frozenset(
+    test_dir_with_markers: Path,
+) -> None:
     result = collect_marked_ids(test_dir_with_markers)
     assert isinstance(result, frozenset)
 
 
-def test_collect_marked_ids_multiple_markers(test_dir_full_coverage):
+def test_collect_marked_ids_multiple_markers(
+    test_dir_full_coverage: Path,
+) -> None:
     ids = collect_marked_ids(test_dir_full_coverage)
     assert {"CVG-01-001", "CVG-01-002"} <= ids
 
 
-def test_collect_marked_ids_reads_every_id_of_a_multi_id_marker(tmp_path):
+def test_collect_marked_ids_reads_every_id_of_a_multi_id_marker(
+    tmp_path: Path,
+) -> None:
     """A marker naming several IDs covers each of them, not only the first."""
     (tmp_path / "test_multi.py").write_text(
         "@pytest.mark.spec(\"CVG-01-001\", 'CVG-01-002')\n"
@@ -215,7 +228,9 @@ def test_collect_marked_ids_reads_every_id_of_a_multi_id_marker(tmp_path):
     assert {"CVG-01-001", "CVG-01-002", "CVG-01-003", "CVG-01-004"} <= ids
 
 
-def test_collect_marked_ids_reads_pytestmark_assignments(tmp_path):
+def test_collect_marked_ids_reads_pytestmark_assignments(
+    tmp_path: Path,
+) -> None:
     """Module- and class-level ``pytestmark`` markers count like decorators."""
     (tmp_path / "test_pytestmark.py").write_text(
         'pytestmark = [pytest.mark.spec("CVG-01-001"), '
@@ -227,7 +242,9 @@ def test_collect_marked_ids_reads_pytestmark_assignments(tmp_path):
     assert {"CVG-01-001", "CVG-01-002", "CVG-01-003"} <= ids
 
 
-def test_collect_marked_ids_ignores_keyword_argument_values(tmp_path):
+def test_collect_marked_ids_ignores_keyword_argument_values(
+    tmp_path: Path,
+) -> None:
     """A keyword argument's string value is not a spec ID."""
     (tmp_path / "test_kwarg.py").write_text(
         '@pytest.mark.spec("CVG-01-001", reason="not-an-id")\n'
@@ -268,15 +285,15 @@ def test_collect_marked_ids_ignores_keyword_argument_values(tmp_path):
     ],
 )
 def test_collect_marked_ids_ignores_a_marker_inside_a_string_literal(
-    tmp_path, source
-):
+    tmp_path: Path, source: str
+) -> None:
     """Marker text in a string or a comment is not a marker (#6062)."""
     (tmp_path / "test_fixture_writer.py").write_text(source)
     assert collect_marked_ids(tmp_path) == frozenset()
 
 
 @pytest.mark.spec("SR-05-017")
-def test_collect_marked_ids_reads_pytest_param_marks(tmp_path):
+def test_collect_marked_ids_reads_pytest_param_marks(tmp_path: Path) -> None:
     """A ``pytest.param(marks=...)`` spec marker counts like a decorator."""
     (tmp_path / "test_param.py").write_text(
         "import pytest\n"
@@ -290,7 +307,9 @@ def test_collect_marked_ids_reads_pytest_param_marks(tmp_path):
 
 
 @pytest.mark.spec("SR-05-017")
-def test_collect_marked_ids_reads_a_marker_built_in_a_factory(tmp_path):
+def test_collect_marked_ids_reads_a_marker_built_in_a_factory(
+    tmp_path: Path,
+) -> None:
     """A marker the case reader cannot place in a test still counts."""
     (tmp_path / "test_factory.py").write_text(
         "import pytest\n"
@@ -303,7 +322,9 @@ def test_collect_marked_ids_reads_a_marker_built_in_a_factory(tmp_path):
 
 
 @pytest.mark.spec("SR-05-017")
-def test_collect_marked_ids_reads_markers_far_from_their_definition(tmp_path):
+def test_collect_marked_ids_reads_markers_far_from_their_definition(
+    tmp_path: Path,
+) -> None:
     """The reader walks only lines with marker text, and still finds every one.
 
     A decorator sits above its ``def`` line, a class decorator above a long
@@ -329,7 +350,7 @@ def test_collect_marked_ids_reads_markers_far_from_their_definition(tmp_path):
 
 
 @pytest.mark.spec("SR-05-017")
-def test_collect_marked_ids_reads_a_bare_mark_import(tmp_path):
+def test_collect_marked_ids_reads_a_bare_mark_import(tmp_path: Path) -> None:
     """``from pytest import mark`` then ``@mark.spec(...)`` is a marker."""
     (tmp_path / "test_bare.py").write_text(
         "from pytest import mark\n"
@@ -339,7 +360,9 @@ def test_collect_marked_ids_reads_a_bare_mark_import(tmp_path):
     assert collect_marked_ids(tmp_path) == {"CVG-01-001"}
 
 
-def test_collect_marked_ids_names_a_file_that_does_not_parse(tmp_path):
+def test_collect_marked_ids_names_a_file_that_does_not_parse(
+    tmp_path: Path,
+) -> None:
     """A marked file that does not parse raises, naming the file."""
     broken = tmp_path / "test_broken.py"
     broken.write_text("@pytest.mark.spec('CVG-01-001')\ndef (:\n")
@@ -354,7 +377,9 @@ def test_collect_marked_ids_names_a_file_that_does_not_parse(tmp_path):
 
 
 @pytest.mark.spec("SR-05-004")
-def test_compute_returns_report(spec_dir_with_protocol, test_dir_with_markers):
+def test_compute_returns_report(
+    spec_dir_with_protocol: Path, test_dir_with_markers: Path
+) -> None:
     registry = load_registry(spec_dir_with_protocol)
     report = compute_implementer_coverage(registry, test_dir_with_markers)
     assert isinstance(report, ImplementerCoverageReport)
@@ -362,8 +387,8 @@ def test_compute_returns_report(spec_dir_with_protocol, test_dir_with_markers):
 
 @pytest.mark.spec("SR-05-004")
 def test_compute_counts_protocol_specs_only(
-    spec_dir_with_protocol, test_dir_no_markers
-):
+    spec_dir_with_protocol: Path, test_dir_no_markers: Path
+) -> None:
     """project-kind specs are not counted in the protocol coverage total."""
     registry = load_registry(spec_dir_with_protocol)
     report = compute_implementer_coverage(registry, test_dir_no_markers)
@@ -371,7 +396,9 @@ def test_compute_counts_protocol_specs_only(
 
 
 @pytest.mark.spec("SR-05-004")
-def test_compute_counts_foundation_specs(tmp_path, test_dir_no_markers):
+def test_compute_counts_foundation_specs(
+    tmp_path: Path, test_dir_no_markers: Path
+) -> None:
     """foundation specs are guarded with protocol ones (ADR-0134)."""
     data = copy.deepcopy(_PROTOCOL_YAML)
     data["groups"][0]["specs"][2]["kind"] = "foundation"
@@ -387,8 +414,8 @@ def test_compute_counts_foundation_specs(tmp_path, test_dir_no_markers):
 
 
 def test_compute_zero_coverage_when_no_markers(
-    spec_dir_with_protocol, test_dir_no_markers
-):
+    spec_dir_with_protocol: Path, test_dir_no_markers: Path
+) -> None:
     registry = load_registry(spec_dir_with_protocol)
     report = compute_implementer_coverage(registry, test_dir_no_markers)
     assert report.verified == []
@@ -396,8 +423,8 @@ def test_compute_zero_coverage_when_no_markers(
 
 
 def test_compute_partial_coverage(
-    spec_dir_with_protocol, test_dir_with_markers
-):
+    spec_dir_with_protocol: Path, test_dir_with_markers: Path
+) -> None:
     """One of two protocol specs is covered — 50% coverage."""
     registry = load_registry(spec_dir_with_protocol)
     report = compute_implementer_coverage(registry, test_dir_with_markers)
@@ -406,7 +433,9 @@ def test_compute_partial_coverage(
     assert report.verified_pct == 50.0
 
 
-def test_compute_full_coverage(spec_dir_with_protocol, test_dir_full_coverage):
+def test_compute_full_coverage(
+    spec_dir_with_protocol: Path, test_dir_full_coverage: Path
+) -> None:
     registry = load_registry(spec_dir_with_protocol)
     report = compute_implementer_coverage(registry, test_dir_full_coverage)
     assert report.verified == ["CVG-01-001", "CVG-01-002"]
@@ -415,8 +444,8 @@ def test_compute_full_coverage(spec_dir_with_protocol, test_dir_full_coverage):
 
 
 def test_compute_untested_lists_missing_ids(
-    spec_dir_with_protocol, test_dir_with_markers
-):
+    spec_dir_with_protocol: Path, test_dir_with_markers: Path
+) -> None:
     """Untested list contains IDs with no markers."""
     registry = load_registry(spec_dir_with_protocol)
     report = compute_implementer_coverage(registry, test_dir_with_markers)
@@ -424,8 +453,8 @@ def test_compute_untested_lists_missing_ids(
 
 
 def test_compute_untested_is_sorted(
-    spec_dir_with_protocol, test_dir_no_markers
-):
+    spec_dir_with_protocol: Path, test_dir_no_markers: Path
+) -> None:
     registry = load_registry(spec_dir_with_protocol)
     report = compute_implementer_coverage(registry, test_dir_no_markers)
     assert report.untested == ["CVG-01-001", "CVG-01-002"]
@@ -433,7 +462,9 @@ def test_compute_untested_is_sorted(
 
 @pytest.mark.spec_corpus
 @pytest.mark.spec("SR-05-005")
-def test_compute_real_registry_has_nonzero_coverage(real_registry):
+def test_compute_real_registry_has_nonzero_coverage(
+    real_registry: SpecRegistry,
+) -> None:
     """Smoke test: real registry + real test suite have at least one covered spec."""
     from vultron.metadata.specs.registry import find_repo_root
 
@@ -451,8 +482,11 @@ def test_compute_real_registry_has_nonzero_coverage(real_registry):
 
 
 def test_main_prints_coverage_summary(
-    spec_dir_with_protocol, test_dir_with_markers, monkeypatch, capsys
-):
+    spec_dir_with_protocol: Path,
+    test_dir_with_markers: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
     """main() prints the coverage summary line for explicit spec_dir + test_dir."""
     monkeypatch.setattr(
         sys,
@@ -470,8 +504,11 @@ def test_main_prints_coverage_summary(
 
 
 def test_main_lists_untested_ids(
-    spec_dir_with_protocol, test_dir_with_markers, monkeypatch, capsys
-):
+    spec_dir_with_protocol: Path,
+    test_dir_with_markers: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
     """main() lists untested IDs when coverage is partial."""
     monkeypatch.setattr(
         sys,
@@ -491,8 +528,11 @@ def test_main_lists_untested_ids(
 
 
 def test_main_no_untested_section_when_fully_covered(
-    spec_dir_with_protocol, test_dir_full_coverage, monkeypatch, capsys
-):
+    spec_dir_with_protocol: Path,
+    test_dir_full_coverage: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
     """main() omits every held and untested section when all are verified."""
     monkeypatch.setattr(
         sys,
@@ -518,7 +558,7 @@ def test_main_no_untested_section_when_fully_covered(
 # ---------------------------------------------------------------------------
 
 
-def _protocol_specs(tmp_path, count):
+def _protocol_specs(tmp_path: Path, count: int) -> Path:
     """A spec directory holding protocol requirements CVG-01-001 to -<count>."""
     data = {
         "id": "CVG",
@@ -548,7 +588,9 @@ def _protocol_specs(tmp_path, count):
     return spec_dir
 
 
-def _states(tmp_path, count, **files):
+def _states(
+    tmp_path: Path, count: int, **files: Any
+) -> dict[str, CoverageState]:
     """Each requirement's state for test files *files* (name -> source)."""
     test_dir = tmp_path / "test"
     test_dir.mkdir()
@@ -562,7 +604,9 @@ def _states(tmp_path, count, **files):
 
 @pytest.mark.spec("SR-05-017")
 class TestCoverageStates:
-    def test_a_direct_strict_xfail_alone_is_xfail_only(self, tmp_path):
+    def test_a_direct_strict_xfail_alone_is_xfail_only(
+        self, tmp_path: Path
+    ) -> None:
         states = _states(
             tmp_path,
             1,
@@ -576,8 +620,8 @@ class TestCoverageStates:
         assert states == {"CVG-01-001": _X}
 
     def test_a_skip_or_an_empty_parameter_list_alone_is_xfail_only(
-        self, tmp_path
-    ):
+        self, tmp_path: Path
+    ) -> None:
         states = _states(
             tmp_path,
             2,
@@ -593,7 +637,9 @@ class TestCoverageStates:
         )
         assert states == {"CVG-01-001": _X, "CVG-01-002": _X}
 
-    def test_a_module_pytestmark_xfail_holds_its_tests(self, tmp_path):
+    def test_a_module_pytestmark_xfail_holds_its_tests(
+        self, tmp_path: Path
+    ) -> None:
         states = _states(
             tmp_path,
             1,
@@ -607,8 +653,8 @@ class TestCoverageStates:
         assert states == {"CVG-01-001": _X}
 
     def test_a_class_pytestmark_or_decorator_xfail_holds_its_tests(
-        self, tmp_path
-    ):
+        self, tmp_path: Path
+    ) -> None:
         states = _states(
             tmp_path,
             2,
@@ -627,8 +673,8 @@ class TestCoverageStates:
         assert states == {"CVG-01-001": _X, "CVG-01-002": _X}
 
     def test_a_parametrize_mark_xfail_holds_only_its_parameter_set(
-        self, tmp_path
-    ):
+        self, tmp_path: Path
+    ) -> None:
         states = _states(
             tmp_path,
             3,
@@ -649,7 +695,9 @@ class TestCoverageStates:
         )
         assert states == {"CVG-01-001": _X, "CVG-01-002": _V, "CVG-01-003": _X}
 
-    def test_a_passing_test_beside_an_xfail_one_is_partly_met(self, tmp_path):
+    def test_a_passing_test_beside_an_xfail_one_is_partly_met(
+        self, tmp_path: Path
+    ) -> None:
         """A running test and a held one, wherever the xfail sits (#6075)."""
         states = _states(
             tmp_path,
@@ -674,7 +722,9 @@ class TestCoverageStates:
         )
         assert states == {"CVG-01-001": _P, "CVG-01-002": _P}
 
-    def test_a_passing_test_beside_a_skipped_one_is_partly_met(self, tmp_path):
+    def test_a_passing_test_beside_a_skipped_one_is_partly_met(
+        self, tmp_path: Path
+    ) -> None:
         """A skip holds its test as a strict ``xfail`` does."""
         states = _states(
             tmp_path,
@@ -690,7 +740,9 @@ class TestCoverageStates:
         )
         assert states == {"CVG-01-001": _P, "CVG-01-002": _V}
 
-    def test_a_marker_the_reader_cannot_place_stays_verified(self, tmp_path):
+    def test_a_marker_the_reader_cannot_place_stays_verified(
+        self, tmp_path: Path
+    ) -> None:
         """A marker outside a module- or class-level test keeps its old count."""
         states = _states(
             tmp_path,
@@ -706,8 +758,8 @@ class TestCoverageStates:
         assert states == {"CVG-01-001": _V}
 
     def test_an_unplaced_marker_beside_a_placed_xfail_is_partly_met(
-        self, tmp_path
-    ):
+        self, tmp_path: Path
+    ) -> None:
         """A test the reader cannot place still runs, beside the held one."""
         states = _states(
             tmp_path,
@@ -726,7 +778,9 @@ class TestCoverageStates:
         assert states == {"CVG-01-001": _P}
 
     @pytest.mark.spec("SR-05-005")
-    def test_a_marker_in_a_string_does_not_cover_a_requirement(self, tmp_path):
+    def test_a_marker_in_a_string_does_not_cover_a_requirement(
+        self, tmp_path: Path
+    ) -> None:
         """A fixture writing marker text leaves its requirement untested."""
         source = (
             "def test_writes(tmp_path):\n"
@@ -740,7 +794,9 @@ class TestCoverageStates:
         }
 
     @pytest.mark.spec("SR-05-005")
-    def test_the_growth_guard_set_is_the_untested_set(self, tmp_path):
+    def test_the_growth_guard_set_is_the_untested_set(
+        self, tmp_path: Path
+    ) -> None:
         """An xfail-only requirement has a marker, so the guard ignores it."""
         source = (
             "import pytest\n"
@@ -781,7 +837,7 @@ _JSON_TESTS = (
 
 @pytest.mark.spec("SR-05-018")
 class TestJsonOutput:
-    def _run(self, tmp_path, monkeypatch, out):
+    def _run(self, tmp_path: Path, monkeypatch: MonkeyPatch, out: Path) -> str:
         spec_dir = _protocol_specs(tmp_path, 4)
         test_dir = tmp_path / "test"
         test_dir.mkdir(exist_ok=True)
@@ -801,8 +857,11 @@ class TestJsonOutput:
         return out.read_text(encoding="utf-8")
 
     def test_each_requirement_has_its_state_and_xfail_reasons(
-        self, tmp_path, monkeypatch, capsys
-    ):
+        self,
+        tmp_path: Path,
+        monkeypatch: pytest.MonkeyPatch,
+        capsys: pytest.CaptureFixture[str],
+    ) -> None:
         doc = json.loads(
             self._run(tmp_path, monkeypatch, tmp_path / "coverage.json")
         )
@@ -862,13 +921,18 @@ class TestJsonOutput:
             "      CVG-01-001: not built. Tracked by #4242 (source #4241).\n"
         ) in out
 
-    def test_the_same_tree_writes_the_same_bytes(self, tmp_path, monkeypatch):
+    def test_the_same_tree_writes_the_same_bytes(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         first = self._run(tmp_path, monkeypatch, tmp_path / "a.json")
         assert first == self._run(tmp_path, monkeypatch, tmp_path / "b.json")
 
     def test_xfails_sort_by_test_then_reason_with_none_first(
-        self, tmp_path, monkeypatch, capsys
-    ):
+        self,
+        tmp_path: Path,
+        monkeypatch: pytest.MonkeyPatch,
+        capsys: pytest.CaptureFixture[str],
+    ) -> None:
         spec_dir = _protocol_specs(tmp_path, 1)
         test_dir = tmp_path / "test"
         test_dir.mkdir()
@@ -898,7 +962,9 @@ class TestJsonOutput:
         assert reasons == [None, "", "b"]
         assert "      (no reason)\n" in capsys.readouterr().out
 
-    def test_without_json_no_file_is_written(self, tmp_path, monkeypatch):
+    def test_without_json_no_file_is_written(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         spec_dir = _protocol_specs(tmp_path, 1)
         monkeypatch.setattr(
             sys, "argv", ["spec-coverage", str(spec_dir), str(tmp_path)]

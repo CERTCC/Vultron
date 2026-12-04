@@ -93,7 +93,9 @@ def _unbound_case_actor_clients(tree: ast.AST) -> list[str]:
 @pytest.mark.parametrize(
     "scenario", sorted(_SCENARIO_TREES), ids=lambda p: p.name
 )
-def test_case_actor_client_is_constructed_with_an_actor_id(scenario: Path):
+def test_case_actor_client_is_constructed_with_an_actor_id(
+    scenario: Path,
+) -> None:
     """Every CaseActor ``DataLayerClient`` must be given an ``actor_id``."""
     unbound = _unbound_case_actor_clients(_SCENARIO_TREES[scenario])
     assert not unbound, (
@@ -105,7 +107,7 @@ def test_case_actor_client_is_constructed_with_an_actor_id(scenario: Path):
     )
 
 
-def test_the_check_can_actually_fail():
+def test_the_check_can_actually_fail() -> None:
     """Guard the guard: the detector must flag a genuinely unbound construction.
 
     A source-reading ratchet that silently matches nothing is worse than no
@@ -118,7 +120,7 @@ def test_the_check_can_actually_fail():
     assert _unbound_case_actor_clients(sample) == ["case_actor_client"]
 
 
-def test_dl_path_raises_when_the_client_is_unbound():
+def test_dl_path_raises_when_the_client_is_unbound() -> None:
     """The failure mode the ratchet above prevents, asserted directly."""
     from vultron.demo.utils import DataLayerClient
 

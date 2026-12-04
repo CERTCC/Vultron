@@ -229,7 +229,7 @@ def test_an_inbound_object_with_a_blank_text_field_is_refused(
         parse_activity(_inbound_create(**{key: blank}))
 
 
-def _empty_string_paths(value: Any, path: str = "$") -> list[str]:
+def _empty_string_paths(value: object, path: str = "$") -> list[str]:
     if isinstance(value, str):
         return [path] if not value.strip() else []
     if isinstance(value, dict):

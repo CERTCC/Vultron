@@ -13,6 +13,8 @@ import subprocess
 from collections.abc import Sequence
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
+from subprocess import CompletedProcess
+from typing import Any
 
 import pytest
 
@@ -105,20 +107,22 @@ class TestIsBugFix:
             ("", False),
         ],
     )
-    def test_the_head_branch_prefix_decides(self, head, expected):
+    def test_the_head_branch_prefix_decides(
+        self, head: str, expected: bool
+    ) -> None:
         assert pr(1, head=head).is_bug_fix is expected
 
 
 class TestCountTriageFindings:
-    def test_no_triage_record_is_none_not_zero(self):
+    def test_no_triage_record_is_none_not_zero(self) -> None:
         bodies = ["## PR Verify: #1\n\nphase8-x-0 verified", "LGTM"]
         assert measures.count_triage_findings(bodies) is None
 
-    def test_a_triage_that_found_nothing_is_zero(self):
+    def test_a_triage_that_found_nothing_is_zero(self) -> None:
         body = "## PR Triage: #1 — t\n\n**Total**: 0 FAIL · 0 IMPROVE · 0 NEW-ISSUE"
         assert measures.count_triage_findings([body]) == 0
 
-    def test_finding_ids_count_once_across_records(self):
+    def test_finding_ids_count_once_across_records(self) -> None:
         prepush = (
             "## Pre-push review (fresh agent)\n"
             "1. **`phase8-untested-branch-0`** fixed\n"
@@ -164,10 +168,12 @@ class TestCountTriageFindings:
             ("## PR Triage: #1\n**Total**: 3 findings\n1 FAIL", 3),
         ],
     )
-    def test_a_record_without_ids_counts_what_it_states(self, body, expected):
+    def test_a_record_without_ids_counts_what_it_states(
+        self, body: str, expected: int
+    ) -> None:
         assert measures.count_triage_findings([body]) == expected
 
-    def test_records_without_ids_add_to_the_pooled_ids(self):
+    def test_records_without_ids_add_to_the_pooled_ids(self) -> None:
         with_ids = "## PR Triage: #1\n| phase8-a-0 |\n| phase8-b-0 |"
         stated = "## Pre-push review\n**Total**: 2 FAIL · 3 IMPROVE"
         assert measures.count_triage_findings([with_ids, stated]) == 7
@@ -185,7 +191,9 @@ class TestCountTriageFindings:
             "### Post-push review (fresh agent, full mode)",
         ],
     )
-    def test_triage_and_review_headings_are_records(self, heading):
+    def test_triage_and_review_headings_are_records(
+        self, heading: str
+    ) -> None:
         assert measures.is_triage_record(f"\n{heading}\n| phase8-a-0 |")
 
     @pytest.mark.parametrize(
@@ -202,64 +210,69 @@ class TestCountTriageFindings:
             "",
         ],
     )
-    def test_other_comments_are_not_records(self, body):
+    def test_other_comments_are_not_records(self, body: str) -> None:
         assert not measures.is_triage_record(body)
 
-    def test_the_heading_must_open_the_body(self):
+    def test_the_heading_must_open_the_body(self) -> None:
         quoted = "> ## PR Triage: #1\n| phase8-a-0 |"
         assert measures.count_triage_findings([quoted]) is None
 
 
 class TestCommitOwners:
-    def test_each_commit_and_the_merge_commit_map_to_their_pr(self):
+    def test_each_commit_and_the_merge_commit_map_to_their_pr(self) -> None:
         owners = measures.commit_owners([pr(10, commits=("a", "b"))])
         assert owners == {"a": 10, "b": 10, "m10": 10}
 
-    def test_a_shared_commit_belongs_to_the_pr_that_merged_first(self):
+    def test_a_shared_commit_belongs_to_the_pr_that_merged_first(self) -> None:
         stacked = pr(20, merged=OLD, commits=("a", "b"))
         base = pr(30, merged=OLD - timedelta(hours=1), commits=("a",))
         owners = measures.commit_owners([stacked, base])
-        assert owners["a"] == 30 and owners["b"] == 20
+        assert owners["a"] == 30
+        assert owners["b"] == 20
 
 
 class TestLaterFixes:
-    def test_a_fix_within_the_follow_up_counts_against_the_blamed_pr(self):
+    def test_a_fix_within_the_follow_up_counts_against_the_blamed_pr(
+        self,
+    ) -> None:
         later = fix(11, OLD + timedelta(days=3))
         data = window([pr(10), later], [trace(11, "c10")])
         assert measures.later_fixes(data) == {10: frozenset({11})}
 
-    def test_a_fix_through_the_merge_commit_counts(self):
+    def test_a_fix_through_the_merge_commit_counts(self) -> None:
         data = window(
             [pr(10), fix(11, OLD + timedelta(days=1))], [trace(11, "m10")]
         )
         assert measures.later_fixes(data) == {10: frozenset({11})}
 
-    def test_a_fix_exactly_at_the_follow_up_edge_counts(self):
+    def test_a_fix_exactly_at_the_follow_up_edge_counts(self) -> None:
         data = window([pr(10), fix(11, OLD + FOLLOW_UP)], [trace(11, "c10")])
         assert measures.later_fixes(data) == {10: frozenset({11})}
 
-    def test_a_fix_past_the_follow_up_does_not_count(self):
+    def test_a_fix_past_the_follow_up_does_not_count(self) -> None:
         late = fix(11, OLD + FOLLOW_UP + timedelta(seconds=1))
         data = window([pr(10), late], [trace(11, "c10")])
         assert measures.later_fixes(data) == {}
 
-    def test_a_fix_merged_first_does_not_count(self):
+    def test_a_fix_merged_first_does_not_count(self) -> None:
         early = fix(11, OLD - timedelta(hours=1))
         data = window([pr(10), early], [trace(11, "c10")])
         assert measures.later_fixes(data) == {}
 
-    def test_a_fix_blaming_its_own_or_unknown_commits_counts_nothing(self):
+    def test_a_fix_blaming_its_own_or_unknown_commits_counts_nothing(
+        self,
+    ) -> None:
         data = window(
             [pr(10), fix(11, OLD + timedelta(days=1))],
             [trace(11, "c11", "m11", "from-before-the-window")],
         )
         assert measures.later_fixes(data) == {}
 
-    def test_a_trace_of_a_pr_outside_the_window_is_ignored(self):
+    def test_a_trace_of_a_pr_outside_the_window_is_ignored(self) -> None:
         data = window([pr(10)], [trace(99, "c10")])
         assert measures.later_fixes(data) == {}
 
-    def test_one_fix_counts_once_per_pr_and_against_each_pr(self):
+    def test_one_fix_counts_once_per_pr_and_against_each_pr(self) -> None:
         prs = [
             pr(10, commits=("a", "b")),
             pr(12),
@@ -273,7 +286,7 @@ class TestLaterFixes:
 
 
 class TestFollowedUp:
-    def test_only_prs_with_a_full_follow_up_are_kept(self):
+    def test_only_prs_with_a_full_follow_up_are_kept(self) -> None:
         edge = NOW - FOLLOW_UP
         prs = [
             pr(1, merged=edge),
@@ -283,7 +296,7 @@ class TestFollowedUp:
 
 
 class TestFixRates:
-    def test_per_pr_and_per_thousand_lines_by_band(self):
+    def test_per_pr_and_per_thousand_lines_by_band(self) -> None:
         prs = [
             pr(10, 50),
             pr(11, 50),
@@ -304,7 +317,7 @@ class TestFixRates:
         assert large.per_pr == 2.0
         assert large.per_kloc == pytest.approx(2 * 1000 / LARGE)
 
-    def test_prs_without_a_full_follow_up_are_left_out(self):
+    def test_prs_without_a_full_follow_up_are_left_out(self) -> None:
         recent = pr(10, merged=NOW - timedelta(days=5))
         fixer = fix(11, NOW - timedelta(days=4))
         rates = measures.fix_rates(
@@ -312,7 +325,7 @@ class TestFixRates:
         )
         assert all(r.prs == 0 and r.fixes == 0 for r in rates)
 
-    def test_every_band_appears_and_an_empty_one_has_no_rate(self):
+    def test_every_band_appears_and_an_empty_one_has_no_rate(self) -> None:
         rates = measures.fix_rates(window([]), SCHEME)
         assert [r.label for r in rates] == list(SCHEME.labels)
         assert all(r.per_pr is None and r.per_kloc is None for r in rates)
@@ -334,7 +347,11 @@ class TestHeavyReview:
             ({"open_for": timedelta(days=1)}, (False, False, True)),
         ],
     )
-    def test_each_threshold_is_inclusive(self, fields, expected):
+    def test_each_threshold_is_inclusive(
+        self,
+        fields: dict[str, None] | dict[str, int] | dict[str, timedelta],
+        expected: tuple[bool, bool, bool],
+    ) -> None:
         verdict = measures.heavy_review(
             replace(MergedPr(1, OLD, 50), **fields)
         )
@@ -345,7 +362,9 @@ class TestHeavyReview:
         ) == expected
         assert verdict.heavy is any(expected)
 
-    def test_review_loads_count_each_test_and_the_heavy_ones_once(self):
+    def test_review_loads_count_each_test_and_the_heavy_ones_once(
+        self,
+    ) -> None:
         prs = [
             MergedPr(1, OLD, 50, triage_findings=9, commit_count=8),
             MergedPr(2, OLD, 60, open_for=timedelta(days=2)),
@@ -365,13 +384,13 @@ class TestHeavyReview:
 
 
 class TestReportSections:
-    def test_both_quality_sections_follow_the_survey(self):
+    def test_both_quality_sections_follow_the_survey(self) -> None:
         assert report.SECTIONS[-2:] == (
             report.later_fix_section,
             report.heavy_review_section,
         )
 
-    def test_the_later_fix_section_reports_each_band(self):
+    def test_the_later_fix_section_reports_each_band(self) -> None:
         prs = [pr(10, 50), fix(30, OLD + timedelta(days=1))]
         text = report.render_report(window(prs, [trace(30, "c10")]), SCHEME)
         assert (
@@ -381,12 +400,12 @@ class TestReportSections:
         assert "size:S       2      70      1    0.50           14.29" in text
         assert "size:M       0       0      0       —               —" in text
 
-    def test_without_a_full_follow_up_it_says_so(self):
+    def test_without_a_full_follow_up_it_says_so(self) -> None:
         recent = pr(10, merged=NOW - timedelta(days=1))
         text = report.later_fix_section(window([recent]), SCHEME).render()
         assert "no PR in the window has a full 30-day follow-up" in text
 
-    def test_the_heavy_review_section_reports_share_and_coverage(self):
+    def test_the_heavy_review_section_reports_share_and_coverage(self) -> None:
         prs = [
             MergedPr(1, OLD, 50, triage_findings=8),
             MergedPr(2, OLD, 50, triage_findings=0),
@@ -401,7 +420,7 @@ class TestReportSections:
         assert "size:S       4      1   25.0%         1        0     0" in text
         assert "size:M       0      0       —" in text
 
-    def test_an_empty_window_says_so(self):
+    def test_an_empty_window_says_so(self) -> None:
         text = report.heavy_review_section(window([]), SCHEME).render()
         assert "no PRs merged in the window" in text
 
@@ -460,16 +479,16 @@ filename vultron/a.py
 
 
 class TestOldRanges:
-    def test_deleted_and_rewritten_lines_are_read_by_old_path(self):
+    def test_deleted_and_rewritten_lines_are_read_by_old_path(self) -> None:
         assert blame.old_ranges(DIFF) == {
             "vultron/a.py": ((3, 2), (10, 1)),
             "vultron/old.py": ((7, 3),),
         }
 
-    def test_an_empty_diff_has_no_ranges(self):
+    def test_an_empty_diff_has_no_ranges(self) -> None:
         assert blame.old_ranges("") == {}
 
-    def test_a_deleted_line_that_looks_like_a_header_is_not_one(self):
+    def test_a_deleted_line_that_looks_like_a_header_is_not_one(self) -> None:
         diff = (
             "diff --git a/vultron/a.py b/vultron/a.py\n"
             "--- a/vultron/a.py\n+++ b/vultron/a.py\n"
@@ -480,7 +499,7 @@ class TestOldRanges:
         )
         assert blame.old_ranges(diff) == {"vultron/a.py": ((3, 2), (9, 1))}
 
-    def test_a_trailing_tab_after_the_path_is_dropped(self):
+    def test_a_trailing_tab_after_the_path_is_dropped(self) -> None:
         diff = (
             "diff --git a/vultron/a b.py b/vultron/a b.py\n"
             "--- a/vultron/a b.py\t\n+++ b/vultron/a b.py\t\n"
@@ -488,7 +507,7 @@ class TestOldRanges:
         )
         assert blame.old_ranges(diff) == {"vultron/a b.py": ((1, 1),)}
 
-    def test_a_header_path_without_the_a_prefix_is_not_traced(self):
+    def test_a_header_path_without_the_a_prefix_is_not_traced(self) -> None:
         diff = (
             "diff --git vultron/a.py vultron/a.py\n"
             "--- vultron/a.py\n+++ vultron/a.py\n"
@@ -496,24 +515,24 @@ class TestOldRanges:
         )
         assert blame.old_ranges(diff) == {}
 
-    def test_a_quoted_path_is_refused(self):
+    def test_a_quoted_path_is_refused(self) -> None:
         quoted = 'diff --git "a/vultron/\\tx" "b/vultron/\\tx"\n--- "a/vultron/\\tx"\n'
         with pytest.raises(GitError, match="quoted path"):
             blame.old_ranges(quoted)
 
 
 class TestBlamedCommits:
-    def test_every_header_commit_and_no_content_line(self):
+    def test_every_header_commit_and_no_content_line(self) -> None:
         assert blame.blamed_commits(PORCELAIN) == {SHA_A, SHA_B}
 
-    def test_empty_output_names_nothing(self):
+    def test_empty_output_names_nothing(self) -> None:
         assert blame.blamed_commits("") == frozenset()
 
 
 class TestTraceFixes:
     def test_a_bug_fix_is_diffed_then_blamed_per_file_at_the_first_parent(
         self,
-    ):
+    ) -> None:
         git = FakeRunner("", DIFF, f"{SHA_A} 3 3 2\n\tx\n", f"{SHA_B} 7 7 3\n")
         traces = blame.trace_fixes([pr(1), fix(2, OLD)], git)
         assert traces == (FixTrace(2, frozenset({SHA_A, SHA_B})),)
@@ -535,19 +554,19 @@ class TestTraceFixes:
         ]
         assert second[-3:] == ["m2^1", "--", "vultron/old.py"]
 
-    def test_a_fix_with_no_old_lines_blames_nothing(self):
+    def test_a_fix_with_no_old_lines_blames_nothing(self) -> None:
         git = FakeRunner("", "")
         assert blame.trace_fixes([fix(2, OLD)], git) == (
             FixTrace(2, frozenset()),
         )
         assert len(git.calls) == 2
 
-    def test_a_window_without_bug_fixes_calls_no_git(self):
+    def test_a_window_without_bug_fixes_calls_no_git(self) -> None:
         git = FakeRunner("unused")
         assert blame.trace_fixes([pr(1)], git) == ()
         assert git.calls == []
 
-    def test_a_merge_commit_missing_from_the_clone_names_the_fix(self):
+    def test_a_merge_commit_missing_from_the_clone_names_the_fix(self) -> None:
         git = FakeRunner(GitError("fatal: Not a valid object name"))
         with pytest.raises(
             GitError,
@@ -555,14 +574,14 @@ class TestTraceFixes:
         ):
             blame.trace_fixes([fix(2, OLD)], git)
 
-    def test_a_fix_without_a_merge_commit_is_refused(self):
+    def test_a_fix_without_a_merge_commit_is_refused(self) -> None:
         bare = MergedPr(2, OLD, 10, head_ref="fix/x")
         with pytest.raises(GitError, match="PR #2 has no merge commit"):
             blame.trace_fixes([bare], FakeRunner("unused"))
 
 
 class TestCompleteCommits:
-    def test_a_short_commit_list_is_read_from_the_clone(self):
+    def test_a_short_commit_list_is_read_from_the_clone(self) -> None:
         short = MergedPr(
             5, OLD, 10, commit_count=3, commits=("a",), merge_commit="m5"
         )
@@ -571,7 +590,7 @@ class TestCompleteCommits:
         assert done.commits == ("m5", "b", "a")
         assert git.calls[-1] == ["rev-list", "m5^1..m5"]
 
-    def test_complete_lists_pass_through_without_git(self):
+    def test_complete_lists_pass_through_without_git(self) -> None:
         git = FakeRunner("unused")
         prs = (pr(1), pr(2))
         assert blame.complete_commits(prs, git) == prs
@@ -581,10 +600,12 @@ class TestCompleteCommits:
 class TestRunGit:
     """The trace's default runner, with ``subprocess.run`` replaced."""
 
-    def test_it_runs_in_the_repository_root(self, monkeypatch):
+    def test_it_runs_in_the_repository_root(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         seen: dict[str, object] = {}
 
-        def ran(args, **kwargs):
+        def ran(args: list[str], **kwargs: Any) -> CompletedProcess[bytes]:
             seen.update(kwargs, args=args)
             return subprocess.CompletedProcess(args, 0, b"out\n", b"")
 
@@ -593,8 +614,12 @@ class TestRunGit:
         assert seen["args"] == ["git", "status"]
         assert seen["cwd"] == repo_root()
 
-    def test_a_failure_is_a_git_error(self, monkeypatch):
-        def failed(args, **kwargs):
+    def test_a_failure_is_a_git_error(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        def failed(
+            args: list[str], **kwargs: object
+        ) -> CompletedProcess[bytes]:
             return subprocess.CompletedProcess(args, 128, b"", b"fatal: bad\n")
 
         monkeypatch.setattr(git_runner.subprocess, "run", failed)

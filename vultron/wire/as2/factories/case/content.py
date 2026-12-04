@@ -18,6 +18,7 @@ Spec: ``specs/activity-factories.yaml`` AF-01-001 through AF-04-003.
 """
 
 from datetime import datetime
+from typing import Any
 
 from vultron.core.models.status_history import status_history_id
 from vultron.wire.as2.context_agreement import case_uri_of
@@ -71,7 +72,7 @@ def add_report_to_case_activity(
     target: as_VulnerabilityCaseRef | None = None,
     *,
     at: datetime,
-    **kwargs,
+    **kwargs: Any,
 ) -> as_Add:
     """Build an Add(VulnerabilityReport)[target=VulnerabilityCase].
 
@@ -106,7 +107,7 @@ def add_status_to_case_activity(
     case: as_VulnerabilityCaseRef,
     *,
     at: datetime,
-    **kwargs,
+    **kwargs: Any,
 ) -> as_Add:
     """Build an Add(CaseStatus, target=<case>/statuses).
 
@@ -146,7 +147,7 @@ def create_case_activity(
     case: as_VulnerabilityCase,
     *,
     at: datetime,
-    **kwargs,
+    **kwargs: Any,
 ) -> as_Create:
     """Build a Create(VulnerabilityCase).
 
@@ -174,7 +175,7 @@ def add_note_to_case_activity(
     target: as_VulnerabilityCaseRef | None = None,
     *,
     at: datetime,
-    **kwargs,
+    **kwargs: Any,
 ) -> as_Add:
     """Build an Add(Note)[target=VulnerabilityCase].
 
@@ -215,7 +216,7 @@ def add_vulnerability_item_to_case_activity(
     target: as_VulnerabilityCaseRef | None = None,
     *,
     at: datetime,
-    **kwargs,
+    **kwargs: Any,
 ) -> as_Add:
     """Build an Add(VulnerabilityItem)[target=VulnerabilityCase].
 
@@ -250,7 +251,7 @@ def add_case_reference_to_case_activity(
     target: as_VulnerabilityCaseRef | None = None,
     *,
     at: datetime,
-    **kwargs,
+    **kwargs: Any,
 ) -> as_Add:
     """Build an Add(CaseReference)[target=VulnerabilityCase].
 
@@ -284,7 +285,7 @@ def update_vulnerability_item_activity(
     case: as_VulnerabilityCaseRef,
     *,
     at: datetime,
-    **kwargs,
+    **kwargs: Any,
 ) -> as_Update:
     """Build an Update(VulnerabilityItem) with the case as its ``context``.
 
@@ -320,7 +321,7 @@ def add_product_to_participant_activity(
     case: as_VulnerabilityCaseRef,
     *,
     at: datetime,
-    **kwargs,
+    **kwargs: Any,
 ) -> as_Add:
     """Build an Add(Product)[target=CaseParticipant] with the case as ``context``.
 
@@ -359,7 +360,7 @@ def add_product_status_to_participant_activity(
     case: as_VulnerabilityCaseRef,
     *,
     at: datetime,
-    **kwargs,
+    **kwargs: Any,
 ) -> as_Add:
     """Build an Add(ProductStatus)[target=CaseParticipant], ``context`` the case.
 
@@ -395,7 +396,7 @@ def update_product_activity(
     case: as_VulnerabilityCaseRef,
     *,
     at: datetime,
-    **kwargs,
+    **kwargs: Any,
 ) -> as_Update:
     """Build an Update(Product) with the case as its ``context``.
 
@@ -427,7 +428,7 @@ def update_case_activity(
     case: as_VulnerabilityCase,
     *,
     at: datetime,
-    **kwargs,
+    **kwargs: Any,
 ) -> as_Update:
     """Build an Update(VulnerabilityCase).
 
@@ -458,7 +459,7 @@ def announce_vulnerability_case_activity(
     case: as_VulnerabilityCase,
     *,
     at: datetime,
-    **kwargs,
+    **kwargs: Any,
 ) -> as_Announce:
     """Build an Announce(VulnerabilityCase) — sent by the case owner.
 

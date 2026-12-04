@@ -15,7 +15,7 @@ from vultron.metadata.history.backfill_implementation import (
 )
 
 
-@pytest.fixture()
+@pytest.fixture
 def fake_repo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     """Create a minimal fake repo root with pyproject.toml and plan/history/."""
     (tmp_path / "pyproject.toml").write_text("[project]\nname = 'test'\n")
