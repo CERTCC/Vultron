@@ -159,8 +159,8 @@ A default embargo is a mechanism that makes the case achieve the desideratum mor
 The desideratum of an embargo exit on its own terms before public awareness, a public exploit, and observed attacks is the most useful of these.
 Public awareness and a public exploit each end an active embargo (VP-09-001).
 Thus any $\evEx$ after $\evP$ or $\evX$ is $\evExThreat$.
-Observed attacks SHOULD also end an active embargo (VP-09-003), and the CASE_MANAGER does not commit an active embargo beside observed attacks (CSB-18-004).
-Thus $\evEx$ after $\evA$ is also $\evExThreat$.
+Observed attacks SHOULD also end an active embargo (VP-09-003), and in this codebase the CASE_MANAGER does not commit an active embargo beside observed attacks (CSB-18-004).
+Thus, in this codebase, $\evEx$ after $\evA$ is also $\evExThreat$.
 
 The desideratum $\evExOwn \prec \evP$ shows that the embargo ended as planned.
 Disclosure did not force the end of the embargo.
@@ -278,7 +278,7 @@ The planning interview for issue [#6450](https://github.com/CERTCC/Vultron/issue
 
 The desideratum remains in the baseline table because the research may still use it.
 Issue [#6501](https://github.com/CERTCC/Vultron/issues/6501) proposes an optional dependency graph between participants, which could replace it.
-Move advice does not use $\evV_i \prec \evF_j$ ([ADR-0200](../../adr/0200-move-advice-puts-moves-in-bands-by-outcome-shift-not-by-one-case-score.md)).
+Case advice does not use $\evV_i \prec \evF_j$ ([ADR-0200](../../adr/0200-move-advice-puts-moves-in-bands-by-outcome-shift-not-by-one-case-score.md)).
 
 ### Deployers
 
@@ -374,7 +374,7 @@ The walk obeys every rule that the protocol enforces:
 - The RM, CS, and EM transition tables.
 - Vendor awareness and report receipt are one event ([Vendor Notification](../process_models/model_interactions/rm_em_cs.md#vendor-notification)).
 - A fix is ready only after the vendor's report is Accepted, Deferred, or Closed (CSB-18-001).
-- No embargo is active beside public awareness, a public exploit, or observed attacks (CSB-18-002, CSB-18-003, CSB-18-004).
+- No embargo is active beside public awareness or a public exploit (CSB-18-002, CSB-18-003), nor, by this codebase's stricter rule, beside observed attacks (CSB-18-004).
   Thus each of these events ends an active embargo in the same step, as $\evExThreat$.
 - Each of these events also cancels a pending embargo proposal (EMB-16-001), and after any of them no new embargo is proposed.
 

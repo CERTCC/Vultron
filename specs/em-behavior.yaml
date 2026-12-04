@@ -851,13 +851,14 @@ groups:
     priority: MUST
     kind: protocol
     statement: >-
-      The CASE_MANAGER in EM Revise (q^em ∈ R) with CS in a public/exploit/attack
-      state (q^cs ∉ ···pxa) that commits the Case Owner's EJ of the last open
-      revision MUST emit ET in the same act to terminate the embargo, rather than
-      reverting to Active.
+      This rule covers the CASE_MANAGER in EM Revise (q^em ∈ R) with CS public or
+      exploit-public (q^cs ∈ ···P·· or ····X·). When it commits the Case Owner's
+      EJ of the last open revision, it MUST emit ET in the same act, not revert to
+      Active.
     rationale: >-
       Reverting to Active is not viable once public disclosure has occurred.
-      VP-09-001 requires termination in these states. "Rather than reverting"
+      VP-09-001 requires termination in these states. With only A, the general
+      teardown rules apply (VP-09-003, RSH-03-007). "Not revert"
       describes where the act ends: EM ends EXITED, never back in Active. Inside
       the act, the CASE_MANAGER records the rejection as decided (the revision
       REJECTED) and then terminates the embargo, as two entries a replica copies
@@ -868,16 +869,16 @@ groups:
       Case Owner itself. A Participant that does not hold the CASE_MANAGER role
       emits no ET (EP-09-008, EMB-03-003, ADR-0118). While another revision is
       open, the rejection leaves EM in Revise and ends nothing (EP-08-001).
-      Adopting P, X or A ends the embargo and cancels its proposals in the same
+      Adopting P or X ends the embargo and cancels its proposals in the same
       act (ADR-0210, EP-08-004), so this rule's start state follows only a
-      failed teardown (CSB-18-004).
+      failed teardown (CSB-18-002, CSB-18-003).
     verification: >-
       `test/core/use_cases/received/test_embargo_ending_notices.py`
       (`test_owner_ej_after_disclosure_sends_et_crediting_nobody`) and
       `test/core/use_cases/triggers/embargo/test_reject.py`
       (`test_manager_reject_after_disclosure_rejects_then_terminates`) confirm
       that the CASE_MANAGER commits the Case Owner's EJ of the last revision
-      after P/X/A and then emits ET, so EM ends EXITED, not ACTIVE.
+      after P and then emits ET, so EM ends EXITED, not ACTIVE.
       `test/core/services/embargo_lifecycle/test_reject_with_other_proposals_open.py`
       confirms that while another revision is open the rejection leaves EM in
       REVISE, and
@@ -893,10 +894,6 @@ groups:
         - REVISE
       cs_pattern: "....X."
       description: EM state is Revise; CS matches pattern ....X.
-    - em_state:
-        - REVISE
-      cs_pattern: ".....A"
-      description: EM state is Revise; CS matches pattern .....A
     steps:
     - order: 1
       actor: CASE_MANAGER
@@ -1030,8 +1027,9 @@ groups:
       (VP-06-001). EC activates a revision, so it is refused as EA is
       (EMB-02-002), before the commit (CLP-10-009). A refusal is not an act,
       so it carries no ET. The P/X/A fact causes the termination, not the EC
-      (EMB-03-003): the act that adopts P, X or A ends the embargo (RSH-03-001,
-      ADR-0210). EJ differs (EMB-04-002): it is committed, so its act can end
+      (EMB-03-003): the act that adopts P or X ends the embargo (RSH-03-001,
+      ADR-0210), and in this codebase so does the act that adopts A (RSH-03-007).
+      EJ differs (EMB-04-002): it is committed, so its act can end
       the embargo.
     note: >-
       Restated to match the received EC tree, which refuses the activation in

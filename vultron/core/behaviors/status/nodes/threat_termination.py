@@ -23,7 +23,7 @@ after an adopted report (RSH-01-004), in the same act: the adoption also
 authorizes the teardown (ADR-0166).  A replica learns the teardown from the
 committed entries alone and asks nothing (RSH-03-004).
 
-Per RSH-03-001 to RSH-03-004, ADR-0046, ADR-0166.
+Per RSH-03-001 to RSH-03-004, RSH-03-007, ADR-0046, ADR-0166.
 """
 
 import logging
@@ -125,7 +125,7 @@ class _ThreatTerminationSkipConditionNode(DataLayerConditionWithPorts):
     least one of P=True, X=True, or A=True AND an active embargo or an open
     proposal exists (EMB-16-001).
 
-    Per RSH-03-001 to RSH-03-003.
+    Per RSH-03-001 to RSH-03-003, RSH-03-007.
     """
 
     def __init__(
@@ -217,7 +217,7 @@ class ThreatTerminationBranchNode(py_trees.composites.Selector):
     - Child 2 ``TeardownSelector``: SUCCESS on teardown; FAILURE on routing
       prerequisites absent or dispatch failure (BT-14-001).
 
-    Per RSH-03-001 to RSH-03-004, ADR-0046, ADR-0166.
+    Per RSH-03-001 to RSH-03-004, RSH-03-007, ADR-0046, ADR-0166.
     """
 
     def __init__(
