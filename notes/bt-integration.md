@@ -352,9 +352,14 @@ leaves subtrees no walk can reach.
 
 - **A node never runs a tree** (BT-25-001). Compose the subtree as a child, and
   turn the parent's "branch on the nested result" into a Selector or Sequence.
+  The ratchet `test/architecture/test_nodes_run_no_nested_tree.py` lists each
+  site left (`KNOWN_NESTED_TREE_RUN_SITES`, one `<path>::<qualname>` per line,
+  tagged with its Task): a converting PR deletes its lines, and a new site fails.
 - **A run-time count is a loop over a work list** (BT-25-002/003). An upstream
-  node writes the list; the loop puts each item on the blackboard and ticks one
-  fixed subtree per item. The ledger commit is such a subtree.
+  node writes the list; `WorkListLoop` (`core/behaviors/work_list_loop.py`)
+  writes each item to its item key and ticks one fixed subtree per item, which
+  reads the item from there. The ledger commit is such a subtree. Write `[]`
+  for nothing to do: a missing list is a wiring error, not an empty one.
 - **Build per act, release at the end of the run** (BT-25-004, BT-25-005). A reused
   tree carries node attributes across acts; py_trees releases no blackboard
   client, so the runner unregisters every client the tree registered with
