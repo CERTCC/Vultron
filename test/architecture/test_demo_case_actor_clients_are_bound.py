@@ -48,13 +48,15 @@ _SCENARIO_DIR = _corpus.REPO_ROOT / "vultron" / "demo" / "scenario"
 #: reads are about the ``case-actor`` actor a dedicated container hosts.
 _CASE_ACTOR_NAME_HINTS = ("case_actor_client", "caseactor_client")
 
-#: Scenario ASTs from the shared corpus, keyed by path (TB-13-003).  Built at
-#: import time so ``parametrize`` can enumerate the scenarios by name.
-_SCENARIO_TREES = {
-    path: tree
-    for path, tree in _corpus.all_trees(under=_SCENARIO_DIR)
+#: Scenario paths from the shared corpus (TB-13-003), listed at import time
+#: so ``parametrize`` can enumerate the scenarios by name.  Paths, not trees:
+#: a module global lives for the process, and the corpus holds a tree only
+#: for the test module that parsed it (#6944).
+_SCENARIOS = tuple(
+    path
+    for path in _corpus.paths_under(_SCENARIO_DIR)
     if path.name != "__init__.py"
-}
+)
 
 
 def _unbound_case_actor_clients(tree: ast.AST) -> list[str]:
@@ -90,14 +92,12 @@ def _unbound_case_actor_clients(tree: ast.AST) -> list[str]:
     return unbound
 
 
-@pytest.mark.parametrize(
-    "scenario", sorted(_SCENARIO_TREES), ids=lambda p: p.name
-)
+@pytest.mark.parametrize("scenario", sorted(_SCENARIOS), ids=lambda p: p.name)
 def test_case_actor_client_is_constructed_with_an_actor_id(
     scenario: Path,
 ) -> None:
     """Every CaseActor ``DataLayerClient`` must be given an ``actor_id``."""
-    unbound = _unbound_case_actor_clients(_SCENARIO_TREES[scenario])
+    unbound = _unbound_case_actor_clients(_corpus.tree_of(scenario))
     assert not unbound, (
         f"{scenario.relative_to(_corpus.REPO_ROOT)} constructs {unbound} without"
         " actor_id. A /datalayer/ read names an actor (ADR-0073), so"

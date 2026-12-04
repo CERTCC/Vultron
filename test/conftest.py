@@ -29,6 +29,7 @@ Guardrail".
 """
 
 import os
+import sys
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Protocol
@@ -257,6 +258,23 @@ def cleanup_test_datalayer() -> Iterator[None]:
     reset_datalayer()
     yield
     reset_datalayer()
+
+
+@pytest.fixture(scope="module", autouse=True)
+def _release_corpus_trees_after_each_module() -> Iterator[None]:
+    """Drop the ratchet corpus's parsed trees when each test module ends.
+
+    ``test/architecture/_corpus.py`` parses a file on first demand.  Held
+    for the session, its trees grew one xdist worker past its memory budget
+    (#6944), so their scope is one module: every test in the module shares a
+    parse, and the next module parses again.  The corpus is looked up, not
+    imported, so a run that never reads it does not pay for its import-time
+    reads.
+    """
+    yield
+    corpus = sys.modules.get("test.architecture._corpus")
+    if corpus is not None:
+        corpus.release_trees()
 
 
 @pytest.fixture(autouse=True)

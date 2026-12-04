@@ -3,7 +3,8 @@
 Reads all ``*.py`` source strings from ``vultron/`` and ``test/`` at import
 time (module-level — outside the per-test timeout window).  ASTs are
 cached lazily on first demand so only the files actually needed by each ratchet
-are ever parsed.
+are ever parsed, and released when each test module ends
+(:func:`release_trees`).
 
 Also caches ``docs/**/*.md`` text for ratchets that assert documentation prose
 against code (:func:`docs_mentioning`, :func:`all_docs`), and the Markdown, YAML
@@ -122,22 +123,51 @@ def _paths_under(under: Path) -> Iterator[Path]:
 
 
 # ---------------------------------------------------------------------------
-# Lazy AST cache — trees are parsed and stored on first demand.
+# Lazy AST cache — trees are parsed on first demand and held until
+# :func:`release_trees`.
+#
+# Scope: one test module.  The root ``conftest.py`` releases the trees when
+# each test module finishes, because an xdist worker lives for the whole run
+# and ``--dist loadgroup`` hands it tests from nearly every module.  Held for
+# the session, the cache reached 2,214 trees in a one-process run of
+# ``test/architecture``, and the process peaked at 1,710 MiB, over the
+# worker's 1,536 MiB budget (#6944).  Each module still parses
+# a file once however many of its tests read it (TB-13-004); a later module
+# parses it again, which costs about a second per 7 MB of source.  Keep a
+# summary, not a tree, in any cache that outlives the module.
 # ---------------------------------------------------------------------------
 _ast_cache: dict[Path, ast.AST] = {}
 
 
-def _get_tree(path: Path) -> ast.AST | None:
-    """Return the cached AST for *path*, parsing on first access."""
-    if path not in _ast_cache:
-        source = _source_cache.get(path)
-        if source is None:
-            return None
-        try:
-            _ast_cache[path] = ast.parse(source, filename=str(path))
-        except SyntaxError:
-            return None
-    return _ast_cache[path]
+def release_trees() -> None:
+    """Drop every cached tree and the definition index built from them.
+
+    The source, docs and prose text stay: they are read once, at import.
+    The next query parses again.
+    """
+    _ast_cache.clear()
+    _definitions.clear()
+
+
+def _get_tree(path: Path, *, keep: bool = True) -> ast.AST | None:
+    """Return the cached AST for *path*, parsing on first access.
+
+    With ``keep=False`` a tree not yet cached is parsed and returned without
+    being cached, for a one-pass scan (see :func:`all_trees`).
+    """
+    tree = _ast_cache.get(path)
+    if tree is not None:
+        return tree
+    source = _source_cache.get(path)
+    if source is None:
+        return None
+    try:
+        tree = ast.parse(source, filename=str(path))
+    except SyntaxError:
+        return None
+    if keep:
+        _ast_cache[path] = tree
+    return tree
 
 
 # ---------------------------------------------------------------------------
@@ -166,42 +196,51 @@ def in_repo(paths: Iterable[Path]) -> tuple[Path, ...]:
     return found
 
 
-def tree_of(path: Path) -> ast.AST:
+def tree_of(path: Path, *, keep: bool = True) -> ast.AST:
     """The cached parse of corpus file *path*, for a ratchet that has already
-    chosen it by its text (``KeyError`` if absent, ``SyntaxError`` if it does
-    not parse)."""
-    tree = _get_tree(path)
+    chosen it by its text (``SyntaxError`` if it is absent or does not
+    parse).  *keep* is as for :func:`all_trees`."""
+    tree = _get_tree(path, keep=keep)
     if tree is None:
         raise SyntaxError(f"{path} does not parse")
     return tree
 
 
 def files_mentioning(
-    *fragments: str, under: Path
+    *fragments: str, under: Path, keep: bool = True
 ) -> Iterator[tuple[Path, ast.AST]]:
     """Yield ``(path, tree)`` for cached files under *under* containing any fragment.
 
     Applies a plain substring prefilter before parsing — O(n) over source
     bytes, keeping per-ratchet cost proportional to match count rather than
-    total file count (TB-13-001, TB-13-002, TB-13-008).
+    total file count (TB-13-001, TB-13-002, TB-13-008).  *keep* is as for
+    :func:`all_trees`.
     """
     for path in _paths_under(under):
         source = _source_cache[path]
         if not any(fragment in source for fragment in fragments):
             continue
-        tree = _get_tree(path)
+        tree = _get_tree(path, keep=keep)
         if tree is not None:
             yield path, tree
 
 
-def all_trees(under: Path) -> Iterator[tuple[Path, ast.AST]]:
+def all_trees(
+    under: Path, *, keep: bool = True
+) -> Iterator[tuple[Path, ast.AST]]:
     """Yield ``(path, tree)`` for every cached ``.py`` file under *under*.
 
     Escape hatch for ratchets that have no useful prefilter fragment.
     TB-13-002.
+
+    ``keep=False`` is for a one-pass scan over more files than a module
+    should hold at once, such as a ``functools.cache`` derivation that keeps
+    only a summary: each tree not already cached is parsed, yielded and
+    dropped, so the scan holds one tree at a time, not hundreds (#6944).
+    Take each tree's summary before asking for the next.
     """
     for path in _paths_under(under):
-        tree = _get_tree(path)
+        tree = _get_tree(path, keep=keep)
         if tree is not None:
             yield path, tree
 

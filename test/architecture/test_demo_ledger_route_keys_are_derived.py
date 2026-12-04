@@ -56,13 +56,15 @@ _SCENARIO_DIR = _corpus.REPO_ROOT / "vultron" / "demo" / "scenario"
 #: fixed by the deployment rather than by what this run happened to seed.
 _ALLOWED_LITERAL_KEYS = frozenset({"case-actor"})
 
-#: Scenario ASTs from the shared corpus, keyed by path (TB-13-003).  Built at
-#: import time so ``parametrize`` can enumerate the scenarios by name.
-_SCENARIO_TREES = {
-    path: tree
-    for path, tree in _corpus.all_trees(under=_SCENARIO_DIR)
+#: Scenario paths from the shared corpus (TB-13-003), listed at import time
+#: so ``parametrize`` can enumerate the scenarios by name.  Paths, not trees:
+#: a module global lives for the process, and the corpus holds a tree only
+#: for the test module that parsed it (#6944).
+_SCENARIOS = tuple(
+    path
+    for path in _corpus.paths_under(_SCENARIO_DIR)
     if path.name != "__init__.py"
-}
+)
 
 
 def _route_key_arg(call: ast.Call) -> ast.expr | None:
@@ -99,12 +101,10 @@ def _literal_route_keys(tree: ast.AST) -> list[tuple[int, str]]:
     return offenders
 
 
-@pytest.mark.parametrize(
-    "scenario", sorted(_SCENARIO_TREES), ids=lambda p: p.name
-)
+@pytest.mark.parametrize("scenario", sorted(_SCENARIOS), ids=lambda p: p.name)
 def test_ledger_route_keys_are_not_literals(scenario: Path) -> None:
     """Every ``LedgerDumpTarget`` route key must be derived, not hard-coded."""
-    offenders = _literal_route_keys(_SCENARIO_TREES[scenario])
+    offenders = _literal_route_keys(_corpus.tree_of(scenario))
     assert not offenders, (
         f"{scenario.relative_to(_corpus.REPO_ROOT)} passes literal route key(s)"
         f" {offenders} to LedgerDumpTarget. The route key selects the store"

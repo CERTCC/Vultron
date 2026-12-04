@@ -38,13 +38,16 @@ from test.architecture import _corpus
 
 _SCENARIO_DIR = _corpus.REPO_ROOT / "vultron" / "demo" / "scenario"
 
-_SCENARIO_TREES = {
-    path: tree
-    for path, tree in _corpus.files_mentioning(
+#: The scenarios that mention the call, unparsed.  Paths, not trees: a
+#: module global lives for the process, and the corpus holds a tree only for
+#: the test module that parsed it (#6944).
+_SCENARIOS = tuple(
+    path
+    for path, _source in _corpus.sources_mentioning(
         "wait_for_case_participants", under=_SCENARIO_DIR
     )
     if path.name != "__init__.py"
-}
+)
 
 
 def _hardcoded_actor_id_violations(
@@ -89,9 +92,7 @@ def _hardcoded_actor_id_violations(
     return violations
 
 
-@pytest.mark.parametrize(
-    "scenario", sorted(_SCENARIO_TREES), ids=lambda p: p.name
-)
+@pytest.mark.parametrize("scenario", sorted(_SCENARIOS), ids=lambda p: p.name)
 def test_wait_for_case_participants_uses_dynamic_actor_ids(
     scenario: Path,
 ) -> None:
@@ -101,7 +102,7 @@ def test_wait_for_case_participants_uses_dynamic_actor_ids(
     and cause a 15-second timeout in the Demo Integration CI tier (issue #2628).
     Use ``{seeded_actor.id_, other_actor.id_}`` instead.
     """
-    violations = _hardcoded_actor_id_violations(_SCENARIO_TREES[scenario])
+    violations = _hardcoded_actor_id_violations(_corpus.tree_of(scenario))
     assert not violations, (
         f"{scenario.relative_to(_corpus.REPO_ROOT)} passes hardcoded"
         f" constants to wait_for_case_participants expected_actor_ids:"

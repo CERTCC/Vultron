@@ -9,8 +9,9 @@ description: >
   tiers, for stating whether each loose reading can miss a violation or
   invent one (and trading an inventing reading for a missing one), for the
   two meta-ratchets that police the gates themselves — one corpus, and every
-  `xfail` strict — and for baselines: owner markers, the closing-PR guard and the
-  ratchet-versus-pinned-exemption-set split.
+  `xfail` strict — for baselines: owner markers, the closing-PR guard and the
+  ratchet-versus-pinned-exemption-set split — and for holding a parsed tree
+  for one test module only.
 related_specs:
   - specs/architecture.yaml
   - specs/testability.yaml
@@ -44,6 +45,25 @@ Every import-time read, Python or prose, catches `UnicodeDecodeError` as well as
 `OSError` (the former is not an `OSError`): an escaped error fails collection of
 every ratchet module instead of skipping one file. `_corpus._read_into` is the
 one read all three caches share.
+
+## A Parsed Tree Lives for One Test Module
+
+The text caches live for the process; the parsed trees do not. The root
+`conftest.py` calls `_corpus.release_trees()` when each test module ends, so the
+tests of one module share a parse and the next module parses again. The reason
+is memory: an xdist worker lives for the whole run and gets tests from nearly
+every module, and trees held for the session took one worker past its memory
+budget (#6944; [testing-pitfalls](testing-pitfalls.md) § "A Worker Over Its
+Budget Releases What Tests Cache").
+
+- **A cache that outlives the module holds a summary or a path, never a tree**
+  or a node from one. This covers a `functools.cache` derivation, a module
+  global and a `parametrize` value, which pytest keeps for the whole session.
+  Parametrize on `_corpus.paths_under(...)` or on `sources_mentioning` paths,
+  and read the tree in the test with `_corpus.tree_of(path)`.
+- **The cost is one parse per module that reads a file**, about a second for
+  each 7 MB of source. A shared derivation still pays it once per process,
+  because its result is a summary.
 
 ## Meta-Ratchets
 

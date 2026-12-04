@@ -23,6 +23,8 @@ makes no network call. Whether a cited owner is still open is a scheduled CI
 check (ARCH-18-004), which never fails the build (ARCH-18-009).
 """
 
+import functools
+
 import pytest
 
 from test.architecture import _corpus
@@ -35,12 +37,20 @@ _TEST_ROOT = _corpus.REPO_ROOT / "test"
 _FRAGMENTS = ("KNOWN_", "_BASELINE", "MAX_", "_EXEMPTIONS")
 
 
-def _baselines() -> list[Baseline]:
+@functools.cache
+def _baselines() -> tuple[Baseline, ...]:
+    """Every ratchet baseline under ``test/``, found once per process.
+
+    The baselines are a summary, so the scan holds one tree at a time
+    (``keep=False``) rather than hundreds of test files' parses (#6944).
+    """
     found: list[Baseline] = []
-    for path, tree in _corpus.files_mentioning(*_FRAGMENTS, under=_TEST_ROOT):
+    for path, tree in _corpus.files_mentioning(
+        *_FRAGMENTS, under=_TEST_ROOT, keep=False
+    ):
         rel = path.relative_to(_corpus.REPO_ROOT)
         found += baselines_in(tree, _corpus.source_of(path), rel)
-    return found
+    return tuple(found)
 
 
 @pytest.mark.spec("ARCH-18-003")

@@ -70,25 +70,27 @@ def _forged_activity_calls(tree: ast.AST) -> list[tuple[int, str]]:
     return sorted(found)
 
 
-def _demo_trees() -> list[tuple[Path, ast.AST]]:
-    return list(_corpus.all_trees(_DEMO_DIR))
+def _demo_paths() -> list[Path]:
+    """The demo modules, unparsed.
+
+    A parameter holds paths, not trees: pytest keeps every parameter for the
+    whole session, so a tree parameter would outlive the corpus's
+    per-module tree scope (#6944).
+    """
+    return list(_corpus.paths_under(_DEMO_DIR))
 
 
 def test_demo_corpus_is_non_empty() -> None:
     """A zero-target gate proves nothing."""
-    assert _demo_trees(), f"no demo modules under {_DEMO_DIR}"
+    assert _demo_paths(), f"no demo modules under {_DEMO_DIR}"
 
 
 @pytest.mark.spec("DEMOMA-05-001")
 @pytest.mark.parametrize(
-    ("path", "tree"),
-    _demo_trees(),
-    ids=lambda v: str(v.relative_to(_DEMO_DIR)) if isinstance(v, Path) else "",
+    "path", _demo_paths(), ids=lambda v: str(v.relative_to(_DEMO_DIR))
 )
-def test_demo_does_not_forge_a_submission_or_introduction(
-    path: Path, tree: ast.AST
-) -> None:
-    offenders = _forged_activity_calls(tree)
+def test_demo_does_not_forge_a_submission_or_introduction(path: Path) -> None:
+    offenders = _forged_activity_calls(_corpus.tree_of(path))
     assert not offenders, (
         f"{path.relative_to(_DEMO_DIR)} builds an activity only a trigger may"
         " send, at "
