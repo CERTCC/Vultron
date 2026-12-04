@@ -47,7 +47,7 @@ class as_Refuse(as_Reject):
     _vocab_ns: ClassVar[VocabNamespace] = VocabNamespace.VULTRON
     _as2_core_supertype = as_Reject
 
-    type_: Literal[TA_type.REFUSE] = Field(  # type: ignore[assignment]  # pyright: ignore[reportIncompatibleVariableOverride]
+    type_: Literal[TA_type.REFUSE] = Field(
         default=TA_type.REFUSE,
         validation_alias="type",
         serialization_alias="type",

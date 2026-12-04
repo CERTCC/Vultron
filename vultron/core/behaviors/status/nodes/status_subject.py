@@ -122,14 +122,13 @@ def on_behalf_status_roles(status: ParticipantStatus) -> list[CVDRole] | None:
     :func:`on_behalf_required_roles` derives them.  ``None`` when it asserts
     neither, so it cannot be an on-behalf assertion at all.
     """
-    vf = _asserted_vf(status)
-    d = _asserted_d(status)
-    try:
-        return on_behalf_required_roles(
-            vf if vf is CS_vf.Vf else None, d if d is CS_d.D else None
-        )
-    except ValueError:
+    vf = _asserted_vf(status) is CS_vf.Vf
+    d = _asserted_d(status) is CS_d.D
+    if not (vf or d):
         return None
+    return on_behalf_required_roles(
+        CS_vf.Vf if vf else None, CS_d.D if d else None
+    )
 
 
 def _move_violation(
@@ -185,24 +184,26 @@ def on_behalf_status_violations(
             "PXA: carries a case status; P, X and A are only the"
             " participant's own to assert"
         )
-    for violation in (
-        _move_violation(
-            "VF",
-            current_vf,
-            _asserted_vf(asserted),
-            (CS_vf.vf, CS_vf.Vf),
-            "PRM-06-003, PRM-06-005",
-        ),
-        _move_violation(
-            "D",
-            current_d,
-            _asserted_d(asserted),
-            (CS_d.d, CS_d.D),
-            "PRM-06-004",
-        ),
-    ):
-        if violation is not None:
-            violations.append(violation)
+    violations.extend(
+        violation
+        for violation in (
+            _move_violation(
+                "VF",
+                current_vf,
+                _asserted_vf(asserted),
+                (CS_vf.vf, CS_vf.Vf),
+                "PRM-06-003, PRM-06-005",
+            ),
+            _move_violation(
+                "D",
+                current_d,
+                _asserted_d(asserted),
+                (CS_d.d, CS_d.D),
+                "PRM-06-004",
+            ),
+        )
+        if violation is not None
+    )
     if on_behalf_status_roles(asserted) is None:
         violations.append(
             "asserts neither v→V nor d→D, the only moves a CASE_MANAGER or"

@@ -136,6 +136,7 @@ def completion_probabilities(
             found[history] = probability
             continue
         share = probability / len(steps)
-        for step in steps:
-            pending.append((step.state, (*history, step.event), share))
+        pending.extend(
+            (step.state, (*history, step.event), share) for step in steps
+        )
     return found

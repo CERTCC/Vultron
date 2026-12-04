@@ -82,7 +82,7 @@ class ActorState(BaseModel):
     name: str = "ActorName"
 
 
-def main():
+def main() -> None:
     a = ActorState()
     pprint(a.model_dump())
 

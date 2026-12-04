@@ -57,7 +57,7 @@ def _embargo() -> EmbargoEvent:
     )
 
 
-@pytest.fixture()
+@pytest.fixture
 def dl() -> Generator[SqliteDataLayer]:
     reset_datalayer(_ACTOR)
     store = SqliteDataLayer("sqlite:///:memory:", actor_id=_ACTOR)
@@ -112,7 +112,8 @@ def test_the_held_record_is_the_embargos_terms_without_register_state(
         embargo_register=register(active=embargo),
     )
     active = case.active_embargo
-    assert active is not None and active.status is EmbargoRegisterStatus.ACTIVE
+    assert active is not None
+    assert active.status is EmbargoRegisterStatus.ACTIVE
 
     store_carried_embargo(case, dl)
 
@@ -553,7 +554,8 @@ def test_an_entrys_inline_embargo_about_the_cases_report_is_accepted(
     data = _snapshot(context=_REPORT)
 
     carried = carried_entry_embargo(dl, _CASE, data)
-    assert carried is not None and carried.context == _REPORT
+    assert carried is not None
+    assert carried.context == _REPORT
     assert entry_embargo(dl, _CASE, data).context == _REPORT
 
 

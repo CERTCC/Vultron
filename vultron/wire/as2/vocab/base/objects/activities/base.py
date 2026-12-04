@@ -72,7 +72,7 @@ class as_Activity(as_Object):
     # never seed the case replica (ADR-0041, PCR-01-003).
     #
     # The type errors this produced on the subclass overrides were suppressed with
-    # ``# type: ignore[assignment]`` rather than fixed, which is why the type
+    # ```` rather than fixed, which is why the type
     # checkers stayed green while the wire protocol did not work. Widening here is
     # what lets those suppressions be deleted: a subclass narrowing
     # ``target`` to ``VulnerabilityCase | as_Link | NonEmptyString | None`` is
@@ -253,7 +253,7 @@ class as_Activity(as_Object):
         self,
         handler: SerializerFunctionWrapHandler,
         info: SerializationInfo,
-    ) -> Any:
+    ) -> object:
         """The received body on the AS2 path of an inlined-as-received copy.
 
         Any other dump places ``@context`` as ``as_Base`` does (VM-10-001); this
@@ -263,11 +263,11 @@ class as_Activity(as_Object):
             return self.received_evidence
         return self._as2_document(handler, info)
 
-    def description(self):
+    def description(self) -> str:
         raise NotImplementedError
 
 
-def main():
+def main() -> None:
     x = as_Activity(
         actor="https://example.org/actor", published=None, updated=None
     )

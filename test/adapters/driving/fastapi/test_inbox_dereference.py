@@ -20,6 +20,7 @@ replay are exercised as one delivery would exercise them.
 import asyncio
 import json
 import logging
+from collections.abc import Callable, Iterator
 from datetime import timedelta
 from typing import Any
 from unittest.mock import Mock
@@ -68,6 +69,8 @@ from vultron.core.models.received_activity_record import (
     ReceivedStage,
 )
 from vultron.core.models.use_case_result import HandlerResult
+from vultron.core.ports.datalayer import DataLayer
+from vultron.core.ports.dispatcher import ActivityDispatcher
 from vultron.core.services.received_holding import owes_replay
 from vultron.errors import VultronValidationError
 
@@ -91,7 +94,7 @@ class _FakeFetcher:
 
 
 @pytest.fixture(autouse=True)
-def clear_actor_locks():
+def clear_actor_locks() -> Iterator[None]:
     """An asyncio.Lock binds to its first loop, and these tests run several."""
     io._actor_inbox_locks.clear()
     yield
@@ -177,7 +180,7 @@ def _run(
     actor_id: str,
     payload: dict[str, Any],
     fetcher: _FakeFetcher,
-    dispatcher: Any = None,
+    dispatcher: ActivityDispatcher | None = None,
 ) -> None:
     asyncio.run(
         io.run_inbox_pipeline(
@@ -223,7 +226,9 @@ def _hold(dl: SqliteDataLayer, activity_id: str) -> None:
 @pytest.mark.spec("AKM-05-003")
 @pytest.mark.spec("AKM-05-007")
 @pytest.mark.spec("EMB-18-003")
-def test_a_replaced_embargo_the_replica_lacks_is_fetched_kept_and_replayed():
+def test_a_replaced_embargo_the_replica_lacks_is_fetched_kept_and_replayed() -> (
+    None
+):
     """The revision waits on the fetch of the embargo it replaces, the
     fetched embargo is stored, and the replay dispatches the revision."""
     dl, case, replaced = _replica_missing_its_active_embargo()
@@ -233,7 +238,7 @@ def test_a_replaced_embargo_the_replica_lacks_is_fetched_kept_and_replayed():
     )
     seen: list[VultronEvent] = []
 
-    def _record(event: VultronEvent, _dl: Any) -> HandlerResult:
+    def _record(event: VultronEvent, _dl: DataLayer) -> HandlerResult:
         seen.append(event)
         assert isinstance(_dl.read(replaced.id_), EmbargoEvent)
         return HandlerResult.applied()
@@ -265,7 +270,9 @@ def test_a_replaced_embargo_the_replica_lacks_is_fetched_kept_and_replayed():
 
 
 @pytest.mark.spec("AKM-05-007")
-def test_an_unclassifiable_activity_is_replayed_with_its_object_resolved():
+def test_an_unclassifiable_activity_is_replayed_with_its_object_resolved() -> (
+    None
+):
     """An activity no pattern could match for want of its object is replayed
     once the fetched object is held, and rehydrates it."""
     dl, case = _replica()
@@ -276,7 +283,7 @@ def test_an_unclassifiable_activity_is_replayed_with_its_object_resolved():
     )
     seen: list[VultronEvent] = []
 
-    def _record(event: VultronEvent, _dl: Any) -> HandlerResult:
+    def _record(event: VultronEvent, _dl: DataLayer) -> HandlerResult:
         seen.append(event)
         return HandlerResult.applied()
 
@@ -293,7 +300,9 @@ def test_an_unclassifiable_activity_is_replayed_with_its_object_resolved():
 
 @pytest.mark.spec("AKM-05-010")
 @pytest.mark.spec("AKM-05-007")
-def test_the_activity_is_deferred_not_dropped_while_the_fetch_is_open():
+def test_the_activity_is_deferred_not_dropped_while_the_fetch_is_open() -> (
+    None
+):
     """Before any fetch is made the activity is held whole and waits."""
     dl, case, _ = _replica_missing_its_active_embargo()
     payload = _revision(case.id_, _embargo(case.id_))
@@ -320,7 +329,7 @@ def test_the_activity_is_deferred_not_dropped_while_the_fetch_is_open():
 @pytest.mark.spec("AKM-05-008")
 def test_a_failed_fetch_is_a_warning_and_the_activity_goes_on_without_it(
     caplog: pytest.LogCaptureFixture,
-):
+) -> None:
     """The waiting activity is replayed with its reference unresolved, so it
     is handled as it was before dereference existed."""
     dl, case = _replica()
@@ -331,7 +340,7 @@ def test_a_failed_fetch_is_a_warning_and_the_activity_goes_on_without_it(
     )
     seen: list[VultronEvent] = []
 
-    def _record(event: VultronEvent, _dl: Any) -> HandlerResult:
+    def _record(event: VultronEvent, _dl: DataLayer) -> HandlerResult:
         seen.append(event)
         return HandlerResult.applied()
 
@@ -354,7 +363,7 @@ def test_a_failed_fetch_is_a_warning_and_the_activity_goes_on_without_it(
 
 
 @pytest.mark.spec("AKM-05-007")
-def test_two_activities_naming_one_object_wait_on_one_fetch():
+def test_two_activities_naming_one_object_wait_on_one_fetch() -> None:
     dl, case, replaced = _replica_missing_its_active_embargo()
     run = io._InboxRun(dl, _REPLICA, None)
     for n in (1, 2):
@@ -385,7 +394,7 @@ def test_two_activities_naming_one_object_wait_on_one_fetch():
 
 
 @pytest.mark.spec("AKM-05-007")
-def test_an_activity_waiting_on_two_fetches_replays_once_both_settle():
+def test_an_activity_waiting_on_two_fetches_replays_once_both_settle() -> None:
     dl, case = _replica()
     port = FastAPIDereferencePort(dl, _REPLICA, InboxHolding(dl))
     first, second = (
@@ -420,7 +429,9 @@ def test_an_activity_waiting_on_two_fetches_replays_once_both_settle():
 @pytest.mark.spec("CP-01-017")
 @pytest.mark.spec("CP-01-009")
 @pytest.mark.spec("CP-01-010")
-def test_a_proposers_profile_is_handed_to_the_proposal_and_never_stored():
+def test_a_proposers_profile_is_handed_to_the_proposal_and_never_stored() -> (
+    None
+):
     """The CASE_MANAGER fetches the profile from the proposer, the event it
     dispatches carries it, and its store keeps no copy (CP-01-010)."""
     dl = SqliteDataLayer("sqlite:///:memory:", actor_id=_CASE_ACTOR)
@@ -471,7 +482,7 @@ def test_a_proposers_profile_is_handed_to_the_proposal_and_never_stored():
     )
     seen: list[VultronEvent] = []
 
-    def _record(event: VultronEvent, _dl: Any) -> HandlerResult:
+    def _record(event: VultronEvent, _dl: DataLayer) -> HandlerResult:
         seen.append(event)
         return HandlerResult.applied()
 
@@ -494,7 +505,9 @@ def test_a_proposers_profile_is_handed_to_the_proposal_and_never_stored():
 
 @pytest.mark.spec("AKM-05-014")
 @pytest.mark.spec("AKM-05-008")
-def test_a_fetched_body_that_is_not_the_object_asked_for_fails_the_fetch():
+def test_a_fetched_body_that_is_not_the_object_asked_for_fails_the_fetch() -> (
+    None
+):
     dl, case = _replica()
     asked = _embargo(case.id_)
     other = _embargo(case.id_)
@@ -520,7 +533,7 @@ def test_a_fetched_body_that_is_not_the_object_asked_for_fails_the_fetch():
 
 @pytest.mark.spec("AKM-05-012")
 @pytest.mark.spec("AKM-05-007")
-def test_a_fetched_object_never_replaces_one_already_held():
+def test_a_fetched_object_never_replaces_one_already_held() -> None:
     """A copy held meanwhile is kept, never overwritten (MV-10-003)."""
     dl, case = _replica()
     held = _embargo(case.id_)
@@ -547,7 +560,7 @@ def test_a_fetched_object_never_replaces_one_already_held():
 
 @pytest.mark.spec("DL-06-006")
 @pytest.mark.spec("AKM-05-008")
-def test_a_fetched_activity_is_never_kept_under_its_own_id():
+def test_a_fetched_activity_is_never_kept_under_its_own_id() -> None:
     """A replica keeps no activity under the id its sender chose."""
     dl, case = _replica()
     activity_id = "https://example.org/activities/manager-note"
@@ -596,7 +609,7 @@ def _store_reference(case_id: str, object_id: str) -> ObjectReference:
 
 @pytest.mark.spec("AKM-05-007")
 @pytest.mark.spec("IE-06-006")
-def test_the_startup_replay_makes_a_fetch_an_earlier_run_left_open():
+def test_the_startup_replay_makes_a_fetch_an_earlier_run_left_open() -> None:
     """A fetch recorded before a restart is made by the startup replay."""
     dl, case, replaced = _replica_missing_its_active_embargo()
     run = io._InboxRun(dl, _REPLICA, None)
@@ -625,7 +638,7 @@ def test_the_startup_replay_makes_a_fetch_an_earlier_run_left_open():
     assert _fetches(dl) == []
 
 
-def test_settling_a_fetch_that_is_not_open_changes_nothing():
+def test_settling_a_fetch_that_is_not_open_changes_nothing() -> None:
     dl, _ = _replica()
 
     assert (
@@ -642,7 +655,7 @@ def test_settling_a_fetch_that_is_not_open_changes_nothing():
 
 def test_a_waiter_not_held_for_replay_is_logged_and_skipped(
     caplog: pytest.LogCaptureFixture,
-):
+) -> None:
     dl, case = _replica()
     reference = _store_reference(case.id_, "urn:uuid:obj")
     dl.save(
@@ -674,7 +687,7 @@ def _await(
     )
 
 
-def test_an_unheld_waiter_on_two_fetches_is_kept_by_no_settled_fetch():
+def test_an_unheld_waiter_on_two_fetches_is_kept_by_no_settled_fetch() -> None:
     """An unheld waiter is dropped even while another fetch is still open."""
     dl, case = _replica()
     unheld = "https://example.org/a/lost"
@@ -705,7 +718,7 @@ def test_an_unheld_waiter_on_two_fetches_is_kept_by_no_settled_fetch():
     ), "no settled fetch keeps the unheld waiter"
 
 
-def test_a_settled_fetch_keeps_only_its_held_waiter_and_replays_it():
+def test_a_settled_fetch_keeps_only_its_held_waiter_and_replays_it() -> None:
     dl, case = _replica()
     held = "https://example.org/a/held"
     unheld = "https://example.org/a/lost"
@@ -725,7 +738,7 @@ def test_a_settled_fetch_keeps_only_its_held_waiter_and_replays_it():
     assert fetch.waiting_activity_ids == [held]
 
 
-def test_release_keeps_a_settled_fetch_others_still_wait_on():
+def test_release_keeps_a_settled_fetch_others_still_wait_on() -> None:
     dl, case = _replica()
     port = FastAPIDereferencePort(dl, _REPLICA, InboxHolding(dl))
     reference = _store_reference(case.id_, "urn:uuid:obj")
@@ -750,7 +763,7 @@ def test_release_keeps_a_settled_fetch_others_still_wait_on():
     assert _fetches(dl) == []
 
 
-def test_a_hand_off_record_without_its_body_is_unreadable():
+def test_a_hand_off_record_without_its_body_is_unreadable() -> None:
     dl, case = _replica()
     port = FastAPIDereferencePort(dl, _REPLICA, InboxHolding(dl))
     record = PendingObjectFetch.for_reference(
@@ -775,14 +788,14 @@ def _open_fetch_and_held_waiter(
     return activity_id
 
 
-async def _no_lock(work: Any) -> None:
+async def _no_lock(work: Callable[[], None]) -> None:
     work()
 
 
 @pytest.mark.spec("AKM-05-008")
 def test_the_default_fetcher_is_built_only_when_something_is_open(
     monkeypatch: pytest.MonkeyPatch,
-):
+) -> None:
     dl, case = _replica()
     _open_fetch_and_held_waiter(dl, case, "urn:uuid:obj-1")
     fake = _FakeFetcher(
@@ -810,7 +823,7 @@ def test_the_default_fetcher_is_built_only_when_something_is_open(
 @pytest.mark.spec("AKM-05-008")
 def test_a_fetch_still_open_after_the_round_cap_waits_for_the_next_run(
     monkeypatch: pytest.MonkeyPatch,
-):
+) -> None:
     """A settlement that leaves the fetch open bounds the run, not loops it."""
     dl, case = _replica()
     _open_fetch_and_held_waiter(dl, case, "urn:uuid:obj-1")
@@ -831,7 +844,7 @@ def test_a_fetch_still_open_after_the_round_cap_waits_for_the_next_run(
 @pytest.mark.spec("AKM-05-008")
 def test_a_fetcher_that_raises_fails_the_fetch_and_the_run_goes_on(
     caplog: pytest.LogCaptureFixture,
-):
+) -> None:
     dl, case = _replica()
     first = _open_fetch_and_held_waiter(dl, case, "urn:uuid:obj-1")
     second = _open_fetch_and_held_waiter(dl, case, "urn:uuid:obj-2")
@@ -862,7 +875,7 @@ def test_a_fetcher_that_raises_fails_the_fetch_and_the_run_goes_on(
 
 @pytest.mark.spec("AKM-05-007")
 @pytest.mark.spec("IE-10-001")
-def test_a_redelivery_of_a_waiting_activity_waits_once():
+def test_a_redelivery_of_a_waiting_activity_waits_once() -> None:
     """The same activity delivered again is held once and waits once."""
     dl, case, replaced = _replica_missing_its_active_embargo()
     payload = _revision(case.id_, _embargo(case.id_))
@@ -889,7 +902,7 @@ def test_a_redelivery_of_a_waiting_activity_waits_once():
     assert [r.activity_id for r in held] == [payload["id"]]
 
 
-def test_release_with_no_record_changes_nothing():
+def test_release_with_no_record_changes_nothing() -> None:
     dl, _ = _replica()
     port = FastAPIDereferencePort(dl, _REPLICA, InboxHolding(dl))
 
@@ -898,7 +911,7 @@ def test_release_with_no_record_changes_nothing():
     assert _fetches(dl) == []
 
 
-def test_a_handed_off_body_that_is_not_a_core_object_is_unreadable():
+def test_a_handed_off_body_that_is_not_a_core_object_is_unreadable() -> None:
     dl, _ = _replica()
     port = FastAPIDereferencePort(dl, _REPLICA, InboxHolding(dl))
     record = PendingObjectFetch.for_reference(
@@ -930,7 +943,7 @@ def test_a_handed_off_body_that_is_not_a_core_object_is_unreadable():
 @pytest.mark.spec("MV-11-003")
 def test_a_handed_off_bodys_set_aside_key_is_reported_once(
     caplog: pytest.LogCaptureFixture,
-):
+) -> None:
     """The record keeps the body its settling parse kept, so the hand-off's
     parse of it sets nothing aside again (MV-11-003)."""
     dl = SqliteDataLayer("sqlite:///:memory:", actor_id=_CASE_ACTOR)

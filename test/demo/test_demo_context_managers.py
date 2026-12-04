@@ -36,7 +36,9 @@ pytestmark = pytest.mark.usefixtures("fresh_demo_failures")
 
 
 class TestDemoStep:
-    def test_step_logs_start_with_traffic_light(self, caplog):
+    def test_step_logs_start_with_traffic_light(
+        self, caplog: pytest.LogCaptureFixture
+    ) -> None:
         with caplog.at_level(logging.INFO):
             with demo_step("Step description"):
                 pass
@@ -45,7 +47,9 @@ class TestDemoStep:
             for r in caplog.records
         )
 
-    def test_step_logs_success_on_clean_exit(self, caplog):
+    def test_step_logs_success_on_clean_exit(
+        self, caplog: pytest.LogCaptureFixture
+    ) -> None:
         with caplog.at_level(logging.INFO):
             with demo_step("Step description"):
                 pass
@@ -54,7 +58,9 @@ class TestDemoStep:
             for r in caplog.records
         )
 
-    def test_step_logs_failure_on_exception(self, caplog):
+    def test_step_logs_failure_on_exception(
+        self, caplog: pytest.LogCaptureFixture
+    ) -> None:
         with caplog.at_level(logging.ERROR):
             with demo_step("Failing step"):
                 raise ValueError("boom")
@@ -63,20 +69,22 @@ class TestDemoStep:
             for r in caplog.records
         )
 
-    def test_step_does_not_reraise_exception(self):
+    def test_step_does_not_reraise_exception(self) -> None:
         """demo_step accumulates the failure and does not re-raise (DEMOCI-01-003)."""
         with demo_step("Step that fails"):
             raise RuntimeError("expected")
         # execution reaches here — no re-raise
 
-    def test_step_failure_added_to_accumulator(self):
+    def test_step_failure_added_to_accumulator(self) -> None:
         with demo_step("Failing step"):
             raise ValueError("oops")
         assert len(_demo_failures) == 1
         assert "STEP FAILED" in _demo_failures[0]
         assert "Failing step" in _demo_failures[0]
 
-    def test_step_start_is_info_level(self, caplog):
+    def test_step_start_is_info_level(
+        self, caplog: pytest.LogCaptureFixture
+    ) -> None:
         with caplog.at_level(logging.INFO):
             with demo_step("Info step"):
                 pass
@@ -84,7 +92,9 @@ class TestDemoStep:
         assert start_records
         assert all(r.levelno == logging.INFO for r in start_records)
 
-    def test_step_success_is_info_level(self, caplog):
+    def test_step_success_is_info_level(
+        self, caplog: pytest.LogCaptureFixture
+    ) -> None:
         with caplog.at_level(logging.INFO):
             with demo_step("Info step"):
                 pass
@@ -92,7 +102,9 @@ class TestDemoStep:
         assert success_records
         assert all(r.levelno == logging.INFO for r in success_records)
 
-    def test_step_failure_is_error_level(self, caplog):
+    def test_step_failure_is_error_level(
+        self, caplog: pytest.LogCaptureFixture
+    ) -> None:
         with caplog.at_level(logging.ERROR):
             with demo_step("Error step"):
                 raise ValueError()
@@ -100,26 +112,32 @@ class TestDemoStep:
         assert failure_records
         assert all(r.levelno == logging.ERROR for r in failure_records)
 
-    def test_no_failure_log_on_success(self, caplog):
+    def test_no_failure_log_on_success(
+        self, caplog: pytest.LogCaptureFixture
+    ) -> None:
         with caplog.at_level(logging.DEBUG):
             with demo_step("Clean step"):
                 pass
         assert not any("🔴" in r.message for r in caplog.records)
 
-    def test_no_success_log_on_failure(self, caplog):
+    def test_no_success_log_on_failure(
+        self, caplog: pytest.LogCaptureFixture
+    ) -> None:
         with caplog.at_level(logging.DEBUG):
             with demo_step("Bad step"):
                 raise ValueError()
         assert not any("🟢" in r.message for r in caplog.records)
 
-    def test_no_failure_added_on_success(self):
+    def test_no_failure_added_on_success(self) -> None:
         with demo_step("Clean step"):
             pass
         assert _demo_failures == []
 
 
 class TestDemoCheck:
-    def test_check_logs_start_with_clipboard(self, caplog):
+    def test_check_logs_start_with_clipboard(
+        self, caplog: pytest.LogCaptureFixture
+    ) -> None:
         with caplog.at_level(logging.INFO):
             with demo_check("Check description"):
                 pass
@@ -128,7 +146,9 @@ class TestDemoCheck:
             for r in caplog.records
         )
 
-    def test_check_logs_success_with_checkmark(self, caplog):
+    def test_check_logs_success_with_checkmark(
+        self, caplog: pytest.LogCaptureFixture
+    ) -> None:
         with caplog.at_level(logging.INFO):
             with demo_check("Check description"):
                 pass
@@ -137,7 +157,9 @@ class TestDemoCheck:
             for r in caplog.records
         )
 
-    def test_check_logs_failure_with_x(self, caplog):
+    def test_check_logs_failure_with_x(
+        self, caplog: pytest.LogCaptureFixture
+    ) -> None:
         with caplog.at_level(logging.ERROR):
             with demo_check("Failing check"):
                 raise AssertionError("not found")
@@ -146,20 +168,22 @@ class TestDemoCheck:
             for r in caplog.records
         )
 
-    def test_check_does_not_reraise_exception(self):
+    def test_check_does_not_reraise_exception(self) -> None:
         """demo_check accumulates the failure and does not re-raise (DEMOCI-01-003)."""
         with demo_check("Check that fails"):
             raise AssertionError("missing")
         # execution reaches here — no re-raise
 
-    def test_check_failure_added_to_accumulator(self):
+    def test_check_failure_added_to_accumulator(self) -> None:
         with demo_check("Failing check"):
             raise AssertionError("bad state")
         assert len(_demo_failures) == 1
         assert "CHECK FAILED" in _demo_failures[0]
         assert "Failing check" in _demo_failures[0]
 
-    def test_check_start_is_info_level(self, caplog):
+    def test_check_start_is_info_level(
+        self, caplog: pytest.LogCaptureFixture
+    ) -> None:
         with caplog.at_level(logging.INFO):
             with demo_check("Info check"):
                 pass
@@ -167,7 +191,9 @@ class TestDemoCheck:
         assert start_records
         assert all(r.levelno == logging.INFO for r in start_records)
 
-    def test_check_success_is_info_level(self, caplog):
+    def test_check_success_is_info_level(
+        self, caplog: pytest.LogCaptureFixture
+    ) -> None:
         with caplog.at_level(logging.INFO):
             with demo_check("Info check"):
                 pass
@@ -175,7 +201,9 @@ class TestDemoCheck:
         assert success_records
         assert all(r.levelno == logging.INFO for r in success_records)
 
-    def test_check_failure_is_error_level(self, caplog):
+    def test_check_failure_is_error_level(
+        self, caplog: pytest.LogCaptureFixture
+    ) -> None:
         with caplog.at_level(logging.ERROR):
             with demo_check("Error check"):
                 raise AssertionError()
@@ -183,47 +211,51 @@ class TestDemoCheck:
         assert failure_records
         assert all(r.levelno == logging.ERROR for r in failure_records)
 
-    def test_no_failure_log_on_success(self, caplog):
+    def test_no_failure_log_on_success(
+        self, caplog: pytest.LogCaptureFixture
+    ) -> None:
         with caplog.at_level(logging.DEBUG):
             with demo_check("Clean check"):
                 pass
         assert not any("❌" in r.message for r in caplog.records)
 
-    def test_no_success_log_on_failure(self, caplog):
+    def test_no_success_log_on_failure(
+        self, caplog: pytest.LogCaptureFixture
+    ) -> None:
         with caplog.at_level(logging.DEBUG):
             with demo_check("Bad check"):
                 raise AssertionError()
         assert not any("✅" in r.message for r in caplog.records)
 
-    def test_no_failure_added_on_success(self):
+    def test_no_failure_added_on_success(self) -> None:
         with demo_check("Clean check"):
             pass
         assert _demo_failures == []
 
 
 class TestDemoAccumulator:
-    def test_reset_clears_failures(self):
+    def test_reset_clears_failures(self) -> None:
         _demo_failures.append("prior failure")
         reset_demo_failures()
         assert _demo_failures == []
 
-    def test_assert_success_raises_when_failures_present(self):
+    def test_assert_success_raises_when_failures_present(self) -> None:
         _demo_failures.append("STEP FAILED: foo — ValueError()")
         with pytest.raises(DemoFailureError):
             assert_demo_success()
 
-    def test_assert_success_does_not_raise_when_no_failures(self):
+    def test_assert_success_does_not_raise_when_no_failures(self) -> None:
         assert _demo_failures == []
         assert_demo_success()  # should not raise
 
-    def test_demo_failure_error_carries_failures_list(self):
+    def test_demo_failure_error_carries_failures_list(self) -> None:
         msg = "STEP FAILED: bar — RuntimeError(boom)"
         _demo_failures.append(msg)
         with pytest.raises(DemoFailureError) as exc_info:
             assert_demo_success()
         assert msg in exc_info.value.failures
 
-    def test_multiple_failures_accumulated(self):
+    def test_multiple_failures_accumulated(self) -> None:
         with demo_step("Step 1"):
             raise ValueError("v1")
         with demo_check("Check 1"):
@@ -232,17 +264,17 @@ class TestDemoAccumulator:
             raise RuntimeError("r1")
         assert len(_demo_failures) == 3
 
-    def test_assert_success_message_includes_count(self):
+    def test_assert_success_message_includes_count(self) -> None:
         _demo_failures.extend(["f1", "f2"])
         with pytest.raises(DemoFailureError, match="2 demo failure"):
             assert_demo_success()
 
-    def test_is_subclass_of_vultron_error(self):
+    def test_is_subclass_of_vultron_error(self) -> None:
         from vultron.errors import VultronError
 
         assert issubclass(DemoFailureError, VultronError)
 
-    def test_demo_failure_error_str_includes_each_failure(self):
+    def test_demo_failure_error_str_includes_each_failure(self) -> None:
         """str(DemoFailureError) must list every recorded failure (not just count)."""
         failures = [
             "STEP FAILED: step-a — ValueError(x)",
@@ -253,7 +285,7 @@ class TestDemoAccumulator:
         assert "STEP FAILED: step-a — ValueError(x)" in s
         assert "CHECK FAILED: check-b — AssertionError(y)" in s
 
-    def test_demo_failure_error_str_count_matches_listed_items(self):
+    def test_demo_failure_error_str_count_matches_listed_items(self) -> None:
         """str(DemoFailureError) count prefix must equal number of listed items."""
         failures = ["STEP FAILED: a — E()", "CHECK FAILED: b — E()"]
         err = DemoFailureError("2 demo failure(s)", failures=failures)
@@ -272,7 +304,7 @@ class TestDemoGate:
 
     @pytest.mark.spec("DEMOCI-01-007")
     @pytest.mark.spec("EDF-06-005")
-    def test_gate_passes_dependent_step_runs(self):
+    def test_gate_passes_dependent_step_runs(self) -> None:
         """When the gate check succeeds the full body executes (AC-4)."""
         ran = []
         with demo_gate("precondition"):
@@ -282,7 +314,7 @@ class TestDemoGate:
 
     @pytest.mark.spec("DEMOCI-01-007")
     @pytest.mark.spec("EDF-06-005")
-    def test_gate_fails_dependent_step_does_not_run(self):
+    def test_gate_fails_dependent_step_does_not_run(self) -> None:
         """When the gate check fails, code after the failure inside the body is skipped (AC-4).
 
         The failing assertion exits the ``with`` block immediately.  The
@@ -291,12 +323,14 @@ class TestDemoGate:
         """
         ran = []
         with demo_gate("precondition"):
-            assert False, "gate fails here"  # noqa: B011
+            # A demo precondition fails as an AssertionError; pytest.fail()
+            # raises a BaseException the gate does not catch.
+            raise AssertionError("gate fails here")
             ran.append("dependent step ran")  # unreachable
         assert ran == [], "dependent step must not have run when gate failed"
 
     @pytest.mark.spec("DEMOCI-01-007")
-    def test_gate_failure_recorded_in_accumulator(self):
+    def test_gate_failure_recorded_in_accumulator(self) -> None:
         """A failed gate records 'GATE FAILED' in the accumulator (AC-4)."""
         with demo_gate("failing gate"):
             raise ValueError("precondition not met")
@@ -305,14 +339,14 @@ class TestDemoGate:
         assert "failing gate" in _demo_failures[0]
 
     @pytest.mark.spec("DEMOCI-01-007")
-    def test_assert_demo_success_raises_for_gate_only_failure(self):
+    def test_assert_demo_success_raises_for_gate_only_failure(self) -> None:
         """assert_demo_success() raises DemoFailureError when only a gate failed (AC-4)."""
         with demo_gate("the only failure"):
             raise AssertionError("state not ready")
         with pytest.raises(DemoFailureError):
             assert_demo_success()
 
-    def test_gate_does_not_reraise_to_outer_scope(self):
+    def test_gate_does_not_reraise_to_outer_scope(self) -> None:
         """The gate suppresses its exception — outer code always continues (DEMOCI-01-003)."""
         outer_ran = []
         with demo_gate("gate"):
@@ -320,7 +354,9 @@ class TestDemoGate:
         outer_ran.append("outer code ran")
         assert outer_ran == ["outer code ran"]
 
-    def test_gate_logs_start_with_roadworks_on_entry(self, caplog):
+    def test_gate_logs_start_with_roadworks_on_entry(
+        self, caplog: pytest.LogCaptureFixture
+    ) -> None:
         with caplog.at_level(logging.INFO):
             with demo_gate("check description"):
                 pass
@@ -329,7 +365,9 @@ class TestDemoGate:
             for r in caplog.records
         )
 
-    def test_gate_logs_open_on_pass(self, caplog):
+    def test_gate_logs_open_on_pass(
+        self, caplog: pytest.LogCaptureFixture
+    ) -> None:
         with caplog.at_level(logging.INFO):
             with demo_gate("check description"):
                 pass
@@ -338,7 +376,9 @@ class TestDemoGate:
             for r in caplog.records
         )
 
-    def test_gate_logs_locked_on_failure(self, caplog):
+    def test_gate_logs_locked_on_failure(
+        self, caplog: pytest.LogCaptureFixture
+    ) -> None:
         with caplog.at_level(logging.ERROR):
             with demo_gate("failing gate"):
                 raise ValueError("nope")
@@ -347,7 +387,9 @@ class TestDemoGate:
             for r in caplog.records
         )
 
-    def test_gate_entry_log_is_info_level(self, caplog):
+    def test_gate_entry_log_is_info_level(
+        self, caplog: pytest.LogCaptureFixture
+    ) -> None:
         with caplog.at_level(logging.INFO):
             with demo_gate("level check"):
                 pass
@@ -355,7 +397,9 @@ class TestDemoGate:
         assert entry_records
         assert all(r.levelno == logging.INFO for r in entry_records)
 
-    def test_gate_pass_log_is_info_level(self, caplog):
+    def test_gate_pass_log_is_info_level(
+        self, caplog: pytest.LogCaptureFixture
+    ) -> None:
         with caplog.at_level(logging.INFO):
             with demo_gate("level check"):
                 pass
@@ -363,7 +407,9 @@ class TestDemoGate:
         assert pass_records
         assert all(r.levelno == logging.INFO for r in pass_records)
 
-    def test_gate_failure_log_is_error_level(self, caplog):
+    def test_gate_failure_log_is_error_level(
+        self, caplog: pytest.LogCaptureFixture
+    ) -> None:
         with caplog.at_level(logging.ERROR):
             with demo_gate("level check"):
                 raise ValueError()
@@ -371,18 +417,22 @@ class TestDemoGate:
         assert fail_records
         assert all(r.levelno == logging.ERROR for r in fail_records)
 
-    def test_no_failure_added_on_success(self):
+    def test_no_failure_added_on_success(self) -> None:
         with demo_gate("clean gate"):
             pass
         assert _demo_failures == []
 
-    def test_no_open_log_on_failure(self, caplog):
+    def test_no_open_log_on_failure(
+        self, caplog: pytest.LogCaptureFixture
+    ) -> None:
         with caplog.at_level(logging.DEBUG):
             with demo_gate("failing gate"):
                 raise ValueError()
         assert not any("🔓" in r.message for r in caplog.records)
 
-    def test_no_locked_log_on_success(self, caplog):
+    def test_no_locked_log_on_success(
+        self, caplog: pytest.LogCaptureFixture
+    ) -> None:
         with caplog.at_level(logging.DEBUG):
             with demo_gate("passing gate"):
                 pass
@@ -400,8 +450,8 @@ class TestUnboundLocalErrorRegression:
     """
 
     def test_receiver_validates_report_returns_none_on_trigger_failure(
-        self, monkeypatch
-    ):
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         """receiver_validates_report must return None (not raise UnboundLocalError)
         when post_to_trigger raises inside the demo_step block."""
         from unittest.mock import MagicMock
@@ -431,8 +481,8 @@ class TestUnboundLocalErrorRegression:
         assert _demo_failures[0].startswith("STEP FAILED")
 
     def test_receiver_engages_case_returns_none_on_trigger_failure(
-        self, monkeypatch
-    ):
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         """receiver_engages_case must return None (not raise UnboundLocalError)
         when post_to_trigger raises inside the demo_step block."""
         from unittest.mock import MagicMock
@@ -455,8 +505,8 @@ class TestUnboundLocalErrorRegression:
         assert result == {}
 
     def test_reporter_submits_report_no_unbound_error_on_trigger_failure(
-        self, monkeypatch
-    ):
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         """reporter_submits_report must not raise UnboundLocalError when
         post_to_trigger raises inside the demo_step block (regression for #2191).
 

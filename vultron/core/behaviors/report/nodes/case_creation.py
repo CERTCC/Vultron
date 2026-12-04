@@ -31,9 +31,8 @@ from vultron.core.predicates.addressing import (
     same_actor_id,
 )
 from vultron.errors import (
-    INTERNAL_FAULTS,
     VultronAlreadyExistsError,
-    VultronError,
+    VultronRefusalError,
 )
 
 
@@ -94,7 +93,7 @@ class CreateCaseNode(DataLayerActionWithPorts, StateWriteCapable):
     as_CreateCase activity class.
     """
 
-    def __init__(self, report_id: str, name: str | None = None):
+    def __init__(self, report_id: str, name: str | None = None) -> None:
         """
         Initialize CreateCaseNode.
 
@@ -161,9 +160,7 @@ class CreateCaseNode(DataLayerActionWithPorts, StateWriteCapable):
             self._set_output("case_id", case.id_)
             return Status.SUCCESS
 
-        except INTERNAL_FAULTS:
-            raise  # our own fault, never a refusal (BTND-09-004)
-        except VultronError as e:
+        except VultronRefusalError as e:
             self.logger.error("%s: Error creating case: %s", self.name, e)  # noqa: TRY400  # ruff-baseline #3353
             return Status.FAILURE
 
@@ -178,7 +175,9 @@ class CreateCaseActivity(DataLayerActionWithPorts):
     This node implements activity generation from the validate_report handler.
     """
 
-    def __init__(self, report_id: str, offer_id: str, name: str | None = None):
+    def __init__(
+        self, report_id: str, offer_id: str, name: str | None = None
+    ) -> None:
         """
         Initialize CreateCaseActivity node.
 
@@ -277,9 +276,7 @@ class CreateCaseActivity(DataLayerActionWithPorts):
             self._set_output("activity_id", create_case_activity.id_)
             return Status.SUCCESS
 
-        except INTERNAL_FAULTS:
-            raise  # our own fault, never a refusal (BTND-09-004)
-        except VultronError as e:
+        except VultronRefusalError as e:
             self.logger.error(  # noqa: TRY400  # ruff-baseline #3353
                 "%s: Error creating CreateCaseActivity activity: %s",
                 self.name,

@@ -26,6 +26,7 @@ Two regressions are covered:
    ``context`` is the Accept(CaseProposal) URI (CP-05-003), not the case URI.
 """
 
+from collections.abc import Iterator
 from datetime import datetime
 
 import py_trees
@@ -64,15 +65,20 @@ class _StubQueuePort:
         return False
 
     def queue(
-        self, activity_id: str, case_id: str, case_actor_id=None, *, at
+        self,
+        activity_id: str,
+        case_id: str,
+        case_actor_id: str | None = None,
+        *,
+        at: datetime,
     ) -> None:
         self.queued.append((activity_id, case_id, case_actor_id))
 
 
 def _make_event(
-    semantic_type=MessageSemantics.ADD_NOTE_TO_CASE,
+    semantic_type: MessageSemantics = MessageSemantics.ADD_NOTE_TO_CASE,
     activity: VultronActivity | None = None,
-):
+) -> VultronEvent:
     """Return a minimal VultronEvent stub for DeferCheckNode."""
     obj = make(CoreObject, id_=ACTIVITY_ID, type_=None)
     return VultronEvent(
@@ -86,7 +92,7 @@ def _make_event(
 
 
 @pytest.fixture(autouse=True)
-def _enable_activity_stream():
+def _enable_activity_stream() -> Iterator[None]:
     """Re-enable the blackboard activity stream after each test.
 
     The root ``clear_py_trees_blackboard`` fixture clears the storage.
@@ -123,7 +129,7 @@ def _run_node(
 
 
 class TestDeferCheckNodeNonUriContextId:
-    def test_genesis_hash_skips_deferral(self):
+    def test_genesis_hash_skips_deferral(self) -> None:
         """Non-URI context_id (a bare hash) must not be queued for deferral.
 
         Regression: Reject(CaseLedgerEntry) used to carry its tail hash, a
@@ -137,7 +143,7 @@ class TestDeferCheckNodeNonUriContextId:
         assert status == Status.SUCCESS
         assert len(queue.queued) == 0, "genesis hash must not be queued"
 
-    def test_uri_context_id_is_still_deferred(self):
+    def test_uri_context_id_is_still_deferred(self) -> None:
         """Normal URI context_id for unknown case is still deferred."""
         queue = _StubQueuePort(case_known=False)
         status = _run_node("https://example.org/cases/unknown-case", queue)
@@ -146,7 +152,7 @@ class TestDeferCheckNodeNonUriContextId:
         assert len(queue.queued) == 1
 
     @pytest.mark.spec("DL-06-006")
-    def test_the_deferral_queues_the_id_and_nothing_derived(self):
+    def test_the_deferral_queues_the_id_and_nothing_derived(self) -> None:
         """Only the id is queued: the adapter holds the received body, and no
         summary of it rides along for core readers (ADR-0149)."""
         summary = make(
@@ -161,7 +167,7 @@ class TestDeferCheckNodeNonUriContextId:
             (ACTIVITY_ID, "https://example.org/cases/unknown-case", ACTOR_ID)
         ]
 
-    def test_no_queue_port_skips_deferral(self):
+    def test_no_queue_port_skips_deferral(self) -> None:
         """Without a queue port, deferral is skipped regardless of context_id."""
         status = _run_node("https://example.org/cases/unknown-case", None)
 
@@ -173,8 +179,8 @@ class TestDeferCheckNodeBootstrapNeverDeferred:
 
     @pytest.mark.parametrize("semantic_type", sorted(CASE_BOOTSTRAP_SEMANTICS))
     def test_bootstrap_semantic_not_deferred_for_unknown_case(
-        self, semantic_type
-    ):
+        self, semantic_type: MessageSemantics
+    ) -> None:
         """A bootstrap activity for an unknown case dispatches, not defers.
 
         Deferring here would deadlock: the bootstrap activity is the only
@@ -191,7 +197,7 @@ class TestDeferCheckNodeBootstrapNeverDeferred:
         assert status == Status.SUCCESS
         assert queue.queued == [], f"{semantic_type} must not be deferred"
 
-    def test_create_case_is_a_bootstrap_semantic(self):
+    def test_create_case_is_a_bootstrap_semantic(self) -> None:
         """CREATE_CASE carries the case inline, so it bootstraps the replica.
 
         Guards against a regression where only ANNOUNCE_VULNERABILITY_CASE
@@ -201,7 +207,7 @@ class TestDeferCheckNodeBootstrapNeverDeferred:
         assert MessageSemantics.CREATE_CASE in CASE_BOOTSTRAP_SEMANTICS
 
     @pytest.mark.spec("PCR-06-002", "PCR-07-005")
-    def test_non_bootstrap_case_semantic_is_still_deferred(self):
+    def test_non_bootstrap_case_semantic_is_still_deferred(self) -> None:
         """Semantics that presuppose the case are still deferred.
 
         The whole queued tuple is pinned, so the entry is shown to be keyed on
@@ -229,7 +235,7 @@ class TestDeferCheckNodeStubInviteProcessedOnArrival:
     """
 
     @pytest.mark.spec("PCR-06-005")
-    def test_stub_invite_for_unknown_case_is_not_deferred(self):
+    def test_stub_invite_for_unknown_case_is_not_deferred(self) -> None:
         queue = _StubQueuePort(case_known=False)
         status = _run_node(
             "https://example.org/cases/not-yet-known",
@@ -241,7 +247,7 @@ class TestDeferCheckNodeStubInviteProcessedOnArrival:
         assert queue.queued == [], "the stub Invite must not be deferred"
 
     @pytest.mark.spec("SYNC-15-004")
-    def test_a_ledger_add_for_an_unknown_case_is_not_deferred(self):
+    def test_a_ledger_add_for_an_unknown_case_is_not_deferred(self) -> None:
         """The replica holds a pre-seed ledger ``Add`` itself (SYNC-15-004).
 
         The ``Add`` names its case in ``context`` (ADR-0204); deferring it here
@@ -267,8 +273,8 @@ class TestDeferCheckNodeStubInviteProcessedOnArrival:
         ],
     )
     def test_non_stub_activity_for_unknown_case_is_still_deferred(
-        self, semantic_type
-    ):
+        self, semantic_type: MessageSemantics
+    ) -> None:
         unknown_case = "https://example.org/cases/not-yet-known"
         queue = _StubQueuePort(case_known=False)
         status = _run_node(

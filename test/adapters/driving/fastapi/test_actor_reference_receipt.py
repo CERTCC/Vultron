@@ -109,7 +109,9 @@ def _recommendation_with_reference() -> dict[str, Any]:
 
 @pytest.mark.spec("AKM-05-018")
 @pytest.mark.spec("AKM-05-019")
-def test_a_received_actor_reference_keeps_the_held_profile(case_actor_dl):
+def test_a_received_actor_reference_keeps_the_held_profile(
+    case_actor_dl: SqliteDataLayer,
+) -> None:
     outcome = process_payload(
         _recommendation_with_reference(),
         FastAPIIngressAdapter(dl=case_actor_dl),

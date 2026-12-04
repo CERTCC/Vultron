@@ -16,6 +16,7 @@
 fails when the committed ones are stale (#6676 AC-5)."""
 
 import re
+from pathlib import Path
 
 import pytest
 
@@ -62,7 +63,9 @@ def _rows(text: str, heading: str | None = None) -> list[list[str]]:
 
 
 @pytest.mark.spec("SHD-05-008")
-def test_the_command_writes_every_fragment(tmp_path, capsys):
+def test_the_command_writes_every_fragment(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
     assert main(["--write", "--root", str(tmp_path)]) == 0
     out = capsys.readouterr().out
     for path in (GENERATED_RULES, COMPARISON, AUTHORED_TABLE):
@@ -74,7 +77,9 @@ def test_the_command_writes_every_fragment(tmp_path, capsys):
 
 
 @pytest.mark.spec("SHD-05-009")
-def test_the_check_names_a_stale_or_missing_fragment(tmp_path, capsys):
+def test_the_check_names_a_stale_or_missing_fragment(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
     main(["--write", "--root", str(tmp_path)])
     capsys.readouterr()
     (tmp_path / COMPARISON).write_text("edited by hand\n", encoding="utf-8")
@@ -87,14 +92,14 @@ def test_the_check_names_a_stale_or_missing_fragment(tmp_path, capsys):
 
 
 @pytest.mark.spec("SHD-05-009")
-def test_the_committed_fragments_are_current():
+def test_the_committed_fragments_are_current() -> None:
     """The committed fragments equal what the command builds from the
     current move advice and authored rules; run the command if not."""
     assert stale_fragments() == [], f"run {WRITE_COMMAND}"
 
 
 @pytest.mark.spec("SHD-06-004")
-def test_the_page_lists_every_generated_rule_and_conditional_verdict():
+def test_the_page_lists_every_generated_rule_and_conditional_verdict() -> None:
     text = built_fragments()[GENERATED_RULES]
     rules = _rows(text, "Generated rules")
     assert len(rules) == len(generated_rules())
@@ -109,7 +114,7 @@ def test_the_page_lists_every_generated_rule_and_conditional_verdict():
 
 
 @pytest.mark.spec("SHD-06-004")
-def test_the_page_states_each_rules_results_and_flags_disagreements():
+def test_the_page_states_each_rules_results_and_flags_disagreements() -> None:
     text = built_fragments()[COMPARISON]
     report = comparison_report()
     every = _rows(text, "Every result, rule by rule")
@@ -126,7 +131,7 @@ def test_the_page_states_each_rules_results_and_flags_disagreements():
 
 
 @pytest.mark.spec("SHD-06-007")
-def test_the_page_shows_each_rule_with_a_pec_part_as_undecided():
+def test_the_page_shows_each_rule_with_a_pec_part_as_undecided() -> None:
     rows = _rows(built_fragments()[COMPARISON], "Every result, rule by rule")
     numbers = [
         n
@@ -140,7 +145,7 @@ def test_the_page_shows_each_rule_with_a_pec_part_as_undecided():
 
 
 @pytest.mark.spec("SHD-06-004")
-def test_the_page_is_in_the_nav_and_includes_its_fragments():
+def test_the_page_is_in_the_nav_and_includes_its_fragments() -> None:
     nav = (ROOT / "mkdocs.yml").read_text(encoding="utf-8")
     assert "'topics/measuring_cvd/action_rule_comparison.md'" in nav
     page = _PAGE.read_text(encoding="utf-8")
@@ -151,7 +156,7 @@ def test_the_page_is_in_the_nav_and_includes_its_fragments():
 
 
 @pytest.mark.spec("SHD-06-005")
-def test_the_authored_table_holds_one_row_for_each_carried_over_rule():
+def test_the_authored_table_holds_one_row_for_each_carried_over_rule() -> None:
     rows = _rows(built_fragments()[AUTHORED_TABLE])
     carried = [
         (n, r) for n, r in enumerate(authored_rules(), start=1) if r.source
@@ -178,7 +183,8 @@ def test_the_authored_table_holds_one_row_for_each_carried_over_rule():
             assert row[7] == f"`{rule.move}`"
 
 
-def test_a_pattern_with_other_parts_shows_them_beside_its_cs_part():
+def test_a_pattern_with_other_parts_shows_them_beside_its_cs_part() -> None:
     rows = _rows(built_fragments()[AUTHORED_TABLE])
     (first, *_) = rows
-    assert first[1].startswith("$") and "<br/>EM ACTIVE, REVISE" in first[1]
+    assert first[1].startswith("$")
+    assert "<br/>EM ACTIVE, REVISE" in first[1]

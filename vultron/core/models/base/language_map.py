@@ -53,7 +53,9 @@ language and a blank value is no text, so either refuses the object.  A
 """
 
 
-def language_map_field() -> Any:
+# ``Field()`` is typed ``Any`` so it can be the default of a field of any type;
+# this wrapper keeps that, or no ``LanguageMap`` field could take it.
+def language_map_field() -> Any:  # noqa: ANN401
     """Declare a :data:`LanguageMap` field: empty by default, omitted when empty.
 
     An empty map is a key the sender never sent, so a dump omits it, as

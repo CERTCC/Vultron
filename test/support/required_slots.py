@@ -23,10 +23,13 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
 
+from pydantic import BaseModel
+
 from test.support.future_dates import days_from_now
 from test.support.objects import authored_at, make
 from test.support.received import stamped
 from vultron.core.models.case_ledger import HashChainLedgerRecord
+from vultron.core.models.case_ledger_entry import CaseLedgerEntry
 from vultron.core.models.case_reference import CaseReference, CaseReferenceLink
 from vultron.core.models.embargo_termination import EmbargoTermination
 from vultron.core.models.events import MessageSemantics
@@ -153,7 +156,7 @@ def _reference() -> CaseReference:
     )
 
 
-def _ledger_entry() -> Any:
+def _ledger_entry() -> CaseLedgerEntry:
     return HashChainLedgerRecord(
         case_id=CASE_ID,
         log_index=0,
@@ -635,7 +638,7 @@ def complete(message: str) -> as_Activity:
     return stamped(BUILDERS[message]())
 
 
-def _cut(activity: Any, path: tuple[str, ...]) -> Any:
+def _cut[M: BaseModel](activity: M, path: tuple[str, ...]) -> M:
     head, *rest = path
     value = None if not rest else _cut(getattr(activity, head), tuple(rest))
     return activity.model_copy(update={head: value})

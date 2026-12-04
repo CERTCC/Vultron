@@ -27,8 +27,6 @@ Per SYNC-02-001, ISSUE-2134.
 
 from __future__ import annotations
 
-from typing import Any
-
 from py_trees.common import Status
 from py_trees.ports import NoDataAvailable, PortInformation
 from pydantic import ValidationError
@@ -137,7 +135,7 @@ class ApplyOfferReportFromLedgerNode(
         )
 
     def _maybe_restore_report(
-        self, object_data: Any, report_id: str | None
+        self, object_data: object, report_id: str | None
     ) -> None:
         # The add_report_to_case snapshot embeds the full report inline (the
         # CASE_MANAGER's record_report_added_to_case activity).  An invited

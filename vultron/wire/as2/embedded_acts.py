@@ -262,7 +262,7 @@ class _Value:
 
     __slots__ = ("signer", "value", "where")
 
-    def __init__(self, value: Any, where: str, signer: str) -> None:
+    def __init__(self, value: object, where: str, signer: str) -> None:
         self.value = value
         self.where = where
         self.signer = signer

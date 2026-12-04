@@ -245,7 +245,8 @@ def test_flush_targets_the_emitting_actor_when_the_result_names_one(
     assert task.func is outbox_handler
     flush_id, flush_dl = task.args
     assert flush_id == _CASE_ACTOR
-    assert isinstance(flush_dl, SqliteDataLayer) and flush_dl is not dl
+    assert isinstance(flush_dl, SqliteDataLayer)
+    assert flush_dl is not dl
     assert flush_dl.actor_id == _CASE_ACTOR
 
 

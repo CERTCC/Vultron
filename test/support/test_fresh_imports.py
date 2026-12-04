@@ -23,11 +23,11 @@ import pytest
 from test.support.fresh_imports import loaded_under
 
 
-def test_reports_a_package_the_import_loads():
+def test_reports_a_package_the_import_loads() -> None:
     assert loaded_under(["csv"], ["csv"]) == ["csv"]
 
 
-def test_reports_an_indirect_load():
+def test_reports_an_indirect_load() -> None:
     """The legacy validations module imports ``vultron.errors`` in turn."""
     loaded = loaded_under(
         ["vultron.core.case_states.validations"], ["vultron.errors"]
@@ -35,13 +35,15 @@ def test_reports_an_indirect_load():
     assert loaded == ["vultron.errors"]
 
 
-def test_does_not_match_a_name_that_only_shares_a_prefix():
+def test_does_not_match_a_name_that_only_shares_a_prefix() -> None:
     assert loaded_under(["csv"], ["cs"]) == []
 
 
 @pytest.mark.parametrize(
     ("imports", "packages"), [([], ["json"]), (["json"], [])]
 )
-def test_refuses_an_empty_question(imports, packages):
+def test_refuses_an_empty_question(
+    imports: list[str], packages: list[str]
+) -> None:
     with pytest.raises(ValueError, match="at least one"):
         loaded_under(imports, packages)

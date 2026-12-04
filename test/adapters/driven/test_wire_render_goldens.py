@@ -69,7 +69,7 @@ _TIMESTAMP = re.compile(
 )
 
 
-def _normalise(value: Any) -> Any:
+def _normalise(value: object) -> object:
     if isinstance(value, dict):
         return {k: _normalise(v) for k, v in value.items()}
     if isinstance(value, list):

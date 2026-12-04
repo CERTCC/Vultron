@@ -10,11 +10,14 @@ raw Document instead of a deserialized domain object.
 
 import pytest
 
+from test.core.behaviors.bt_harness import BTTestScenario
 from test.support.objects import make
 from test.support.participant_status import advance_participant_rm
-from test.support.received import received_event
+from test.support.received import MakePayload, received_event
+from vultron.core.models.actor import VultronService
 from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.case_participant import CaseParticipant
+from vultron.core.models.report import VulnerabilityReport
 from vultron.core.states.rm import RM
 from vultron.enums.roles import CVDRole
 
@@ -25,7 +28,11 @@ from vultron.wire.as2.vocab.objects.vulnerability_case import (  # noqa: F401
 
 
 @pytest.fixture
-def case_with_participant(bt_scenario, report, actor) -> VulnerabilityCase:
+def case_with_participant(
+    bt_scenario: BTTestScenario,
+    report: VulnerabilityReport,
+    actor: VultronService,
+) -> VulnerabilityCase:
     """A VulnerabilityCase in which ``actor`` is a participant at RM.RECEIVED.
 
     This is the shape a real case replica has once ``Create(VulnerabilityCase)``
@@ -57,6 +64,6 @@ def case_with_participant(bt_scenario, report, actor) -> VulnerabilityCase:
 
 
 @pytest.fixture
-def make_payload():
+def make_payload() -> MakePayload:
     """Return a helper that extracts the received event for an AS2 activity."""
     return received_event

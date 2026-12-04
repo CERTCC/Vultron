@@ -14,18 +14,23 @@
 import unittest
 
 import vultron.bt.report_management.conditions as rmc
+from vultron.bt.base.bt_node import ConditionCheck
+from vultron.bt.base.composites import FallbackNode
+from vultron.bt.base.decorators import Invert
 from vultron.bt.base.node_status import NodeStatus
 from vultron.bt.states import ActorState
 from vultron.core.states.rm import RM
 
 
 class MyTestCase(unittest.TestCase):
-    def _test_generic_rm_in_state(self, cls, state):
+    def _test_generic_rm_in_state(
+        self, cls: type[ConditionCheck], state: RM
+    ) -> None:
         node = cls()
         node.bb = ActorState()
 
-        self.assertIn("q_rm", node.name)
-        self.assertIn(state.value, node.name)
+        assert "q_rm" in node.name
+        assert state.value in node.name
 
         for rm_state in RM:
             node.bb.q_rm = rm_state
@@ -34,12 +39,14 @@ class MyTestCase(unittest.TestCase):
 
             if rm_state == state:
                 # success when they agree
-                self.assertEqual(NodeStatus.SUCCESS, node.status)
+                assert node.status == NodeStatus.SUCCESS
             else:
                 # failure when they disagree
-                self.assertEqual(NodeStatus.FAILURE, node.status)
+                assert node.status == NodeStatus.FAILURE
 
-    def _test_generic_rm_not_in_state(self, cls, state):
+    def _test_generic_rm_not_in_state(
+        self, cls: type[Invert], state: RM
+    ) -> None:
         node = cls()
         node.bb = ActorState()
 
@@ -50,39 +57,41 @@ class MyTestCase(unittest.TestCase):
 
             if rm_state != state:
                 # success when they disagree
-                self.assertEqual(NodeStatus.SUCCESS, node.status)
+                assert node.status == NodeStatus.SUCCESS
             else:
                 # failure when they agree
-                self.assertEqual(NodeStatus.FAILURE, node.status)
+                assert node.status == NodeStatus.FAILURE
 
-    def test_rm_in_state_start(self):
+    def test_rm_in_state_start(self) -> None:
         self._test_generic_rm_in_state(rmc.RMinStateStart, RM.START)
 
-    def test_rm_in_state_closed(self):
+    def test_rm_in_state_closed(self) -> None:
         self._test_generic_rm_in_state(rmc.RMinStateClosed, RM.CLOSED)
 
-    def test_rm_in_state_received(self):
+    def test_rm_in_state_received(self) -> None:
         self._test_generic_rm_in_state(rmc.RMinStateReceived, RM.RECEIVED)
 
-    def test_rm_in_state_invalid(self):
+    def test_rm_in_state_invalid(self) -> None:
         self._test_generic_rm_in_state(rmc.RMinStateInvalid, RM.INVALID)
 
-    def test_rm_in_state_valid(self):
+    def test_rm_in_state_valid(self) -> None:
         self._test_generic_rm_in_state(rmc.RMinStateValid, RM.VALID)
 
-    def test_rm_in_state_deferred(self):
+    def test_rm_in_state_deferred(self) -> None:
         self._test_generic_rm_in_state(rmc.RMinStateDeferred, RM.DEFERRED)
 
-    def test_rm_in_state_accepted(self):
+    def test_rm_in_state_accepted(self) -> None:
         self._test_generic_rm_in_state(rmc.RMinStateAccepted, RM.ACCEPTED)
 
-    def test_rm_not_in_state_start(self):
+    def test_rm_not_in_state_start(self) -> None:
         self._test_generic_rm_not_in_state(rmc.RMnotInStateStart, RM.START)
 
-    def test_rm_not_in_state_closed(self):
+    def test_rm_not_in_state_closed(self) -> None:
         self._test_generic_rm_not_in_state(rmc.RMnotInStateClosed, RM.CLOSED)
 
-    def _test_generic_multi_state_check(self, cls, states):
+    def _test_generic_multi_state_check(
+        self, cls: type[FallbackNode], states: list[RM]
+    ) -> None:
         node = cls()
         node.bb = ActorState()
 
@@ -93,27 +102,27 @@ class MyTestCase(unittest.TestCase):
 
             if rm_state in states:
                 # success when they agree
-                self.assertEqual(NodeStatus.SUCCESS, node.status)
+                assert node.status == NodeStatus.SUCCESS
             else:
                 # failure when they disagree
-                self.assertEqual(NodeStatus.FAILURE, node.status)
+                assert node.status == NodeStatus.FAILURE
 
-    def test_rm_in_state_deferred_or_accepted(self):
+    def test_rm_in_state_deferred_or_accepted(self) -> None:
         self._test_generic_multi_state_check(
             rmc.RMinStateDeferredOrAccepted, [RM.DEFERRED, RM.ACCEPTED]
         )
 
-    def test_rm_in_state_received_or_invalid(self):
+    def test_rm_in_state_received_or_invalid(self) -> None:
         self._test_generic_multi_state_check(
             rmc.RMinStateReceivedOrInvalid, [RM.RECEIVED, RM.INVALID]
         )
 
-    def test_rm_in_state_start_or_closed(self):
+    def test_rm_in_state_start_or_closed(self) -> None:
         self._test_generic_multi_state_check(
             rmc.RMinStateStartOrClosed, [RM.START, RM.CLOSED]
         )
 
-    def test_rm_in_state_valid_or_deferred_or_accepted(self):
+    def test_rm_in_state_valid_or_deferred_or_accepted(self) -> None:
         self._test_generic_multi_state_check(
             rmc.RMinStateValidOrDeferredOrAccepted,
             [RM.VALID, RM.DEFERRED, RM.ACCEPTED],

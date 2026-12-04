@@ -15,6 +15,10 @@ entries before it, worked out only for a line whose entry changes a state
 Spec: CRD-01-003, CRD-02-005 (strict xfail, #6563).
 """
 
+from collections.abc import Sequence
+from pathlib import Path
+from typing import Never
+
 import pytest
 
 import vultron.measure.history.narrative as narrative_module
@@ -25,6 +29,7 @@ from test.support.case_reader import (
     FakeCaseReader,
     fake_case_records,
 )
+from vultron.core.models.case_ledger_entry import CaseLedgerEntry
 from vultron.core.models.case_reading import (
     CaseReading,
     UnobservableFact,
@@ -33,15 +38,16 @@ from vultron.core.models.case_reading import (
 )
 from vultron.core.states.cs_invariants import CSEvent
 from vultron.demo.recordings.layout import RECORDINGS_DIR
-from vultron.measure.advice import HindsightMark, case_advice
+from vultron.measure.advice import CaseAdvice, HindsightMark, case_advice
 from vultron.measure.advice.hindsight import (
     NO_ADVICE,
     NO_KNOWN_PUBLISHER,
     NO_STATE_CHANGE,
 )
 from vultron.measure.baselines import EventKind
-from vultron.measure.history import case_narrative
-from vultron.measure.ledger import read_case_ledgers
+from vultron.measure.history import CaseEventHistory, case_narrative
+from vultron.measure.history.reached import ReachedState
+from vultron.measure.ledger import CaseLedger, read_case_ledgers
 from vultron.measure.standing import DesideratumStatus, case_standing
 from vultron.shadow.analysis import (
     analyse,
@@ -60,13 +66,13 @@ _RECORDING = RECORDINGS_DIR / "rcvv-embargo" / "case-actor.jsonl"
 
 
 @pytest.mark.spec("CRD-01-003")
-def test_the_standing_is_the_one_the_file_itself_yields():
+def test_the_standing_is_the_one_the_file_itself_yields() -> None:
     reading = VultronCaseReader(root=RECORDINGS_DIR).read_case(str(_RECORDING))
     (from_file,) = read_case_ledgers([_RECORDING]).cases.values()
     assert analyse(reading).standing == case_standing(from_file)
 
 
-def test_the_bridged_ledger_is_one_complete_copy_in_log_index_order():
+def test_the_bridged_ledger_is_one_complete_copy_in_log_index_order() -> None:
     reading = FakeCaseReader({FAKE_CASE: fake_case_records()}).read_case(
         FAKE_CASE
     )
@@ -79,14 +85,14 @@ def test_the_bridged_ledger_is_one_complete_copy_in_log_index_order():
     ]
 
 
-def test_the_analysis_names_actors_by_their_payload_names():
+def test_the_analysis_names_actors_by_their_payload_names() -> None:
     analysis = analyse(
         VultronCaseReader(root=RECORDINGS_DIR).read_case(str(_RECORDING))
     )
     assert "Vendor" in analysis.actor_names.values()
 
 
-def test_the_narrative_is_the_one_the_bridged_ledger_reads():
+def test_the_narrative_is_the_one_the_bridged_ledger_reads() -> None:
     """#6670 AC-1: a line per entry of the reading, from its own ledger."""
     reading = FakeCaseReader({FAKE_CASE: fake_case_records()}).read_case(
         FAKE_CASE
@@ -100,16 +106,20 @@ def test_the_narrative_is_the_one_the_bridged_ledger_reads():
     ]
 
 
-def test_the_standing_and_the_narrative_share_one_walk(monkeypatch):
+def test_the_standing_and_the_narrative_share_one_walk(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """One walk, so an entry the walk cannot read is reported once."""
     walks: list[object] = []
     real = analysis_module.derive_case_steps
 
-    def counted(ledger):
+    def counted(
+        ledger: CaseLedger,
+    ) -> tuple[CaseEventHistory, list[ReachedState]]:
         walks.append(ledger)
         return real(ledger)
 
-    def refused(_ledger):
+    def refused(_ledger: CaseLedger) -> Never:
         raise AssertionError("the standing walked the ledger again")
 
     monkeypatch.setattr(analysis_module, "derive_case_steps", counted)
@@ -118,10 +128,13 @@ def test_the_standing_and_the_narrative_share_one_walk(monkeypatch):
     reading = VultronCaseReader(root=RECORDINGS_DIR).read_case(str(_RECORDING))
     analysis = analyse(reading)
     assert len(walks) == 1
-    assert analysis.standing is not None and analysis.narrative
+    assert analysis.standing is not None
+    assert analysis.narrative
 
 
-def test_a_reading_with_no_entry_has_no_standing_but_keeps_its_report():
+def test_a_reading_with_no_entry_has_no_standing_but_keeps_its_report() -> (
+    None
+):
     fact = UntranslatedFact(
         source_record="rec-1", fact="kind = mood", reason=Reason.UNKNOWN_VALUE
     )
@@ -153,7 +166,7 @@ _NO_FIX = UnobservableFact(
 
 
 @pytest.mark.spec("CRD-02-005")
-def test_a_desideratum_over_an_unobservable_event_is_not_scored():
+def test_a_desideratum_over_an_unobservable_event_is_not_scored() -> None:
     """A recorded case whose reader declares Fix Deployed unobservable: its
     ``D ≺ P`` reads unknown, never met or broken."""
     reading = _recorded_with(
@@ -179,7 +192,9 @@ def test_a_desideratum_over_an_unobservable_event_is_not_scored():
 
 
 @pytest.mark.spec("CRD-02-005")
-def test_no_desideratum_about_the_fix_is_broken_when_fix_readiness_is_unseen():
+def test_no_desideratum_about_the_fix_is_broken_when_fix_readiness_is_unseen() -> (
+    None
+):
     standing = analyse(_recorded_with(_NO_FIX)).standing
     assert standing is not None
     for p in standing.participants:
@@ -189,17 +204,20 @@ def test_no_desideratum_about_the_fix_is_broken_when_fix_readiness_is_unseen():
             assert unknown == bool(fix), d.notation
 
 
-def test_a_fact_that_names_no_event_leaves_the_standing_as_it_was():
+def test_a_fact_that_names_no_event_leaves_the_standing_as_it_was() -> None:
     plain = analyse(_recorded_with()).standing
     log_only = UnobservableFact(fact="The activity log", why="Not exposed.")
     assert analyse(_recorded_with(log_only)).standing == plain
 
 
 @pytest.mark.spec("CRD-02-005")
-def test_a_move_that_rests_on_an_unobservable_event_has_a_reason_not_a_number():
+def test_a_move_that_rests_on_an_unobservable_event_has_a_reason_not_a_number() -> (
+    None
+):
     plain = analyse(_recorded_with()).standing
     unseen = analyse(_recorded_with(_NO_FIX)).standing
-    assert plain is not None and unseen is not None
+    assert plain is not None
+    assert unseen is not None
     pairs = list(zip(plain.moves, unseen.moves, strict=True))
     newly = [
         u for p, u in pairs if p.changes is not None and u.changes is None
@@ -210,7 +228,7 @@ def test_a_move_that_rests_on_an_unobservable_event_has_a_reason_not_a_number():
         assert "cannot observe" in move.unscored
 
 
-def _cut_reading(tmp_path, count: int) -> CaseReading:
+def _cut_reading(tmp_path: Path, count: int) -> CaseReading:
     """The recorded case read from a copy of its file cut after *count*
     entries: a reading that holds only those entries."""
     lines = _RECORDING.read_text().splitlines()[:count]
@@ -220,8 +238,8 @@ def _cut_reading(tmp_path, count: int) -> CaseReading:
 
 @pytest.mark.parametrize("count", [1, 4, 20, 45])
 def test_the_standing_at_a_prefix_is_that_of_a_reading_of_only_it(
-    tmp_path, count
-):
+    tmp_path: Path, count: int
+) -> None:
     """#6671 AC-2: the case just after its *count*-th entry, read from the
     whole reading, is the case a reading of only those entries gives."""
     whole = VultronCaseReader(root=RECORDINGS_DIR).read_case(str(_RECORDING))
@@ -234,25 +252,27 @@ def test_the_standing_at_a_prefix_is_that_of_a_reading_of_only_it(
     assert at_prefix.standing != analyse(whole).standing
 
 
-def test_the_whole_prefix_is_the_whole_reading():
+def test_the_whole_prefix_is_the_whole_reading() -> None:
     whole = VultronCaseReader(root=RECORDINGS_DIR).read_case(str(_RECORDING))
     assert analyse_prefix(whole, len(whole.ledger)) == analyse(whole)
 
 
-def test_the_advice_at_a_prefix_is_the_advice_of_its_standing(tmp_path):
+def test_the_advice_at_a_prefix_is_the_advice_of_its_standing(
+    tmp_path: Path,
+) -> None:
     whole = VultronCaseReader(root=RECORDINGS_DIR).read_case(str(_RECORDING))
     standing = analyse(_cut_reading(tmp_path, 4)).standing
     assert standing is not None
     assert prefix_advice(whole, 4) == case_advice(standing)
 
 
-def test_before_the_first_entry_there_is_no_advice():
+def test_before_the_first_entry_there_is_no_advice() -> None:
     whole = VultronCaseReader(root=RECORDINGS_DIR).read_case(str(_RECORDING))
     assert analyse_prefix(whole, 0).standing is None
     assert prefix_advice(whole, 0) is None
 
 
-def test_a_prefix_keeps_what_its_entries_carry_and_the_reader_report():
+def test_a_prefix_keeps_what_its_entries_carry_and_the_reader_report() -> None:
     """Each kept entry keeps its citation and inferences; the untranslated
     facts and the unobservable declaration stay whole (CRD-02-005)."""
     reading = FakeCaseReader({FAKE_CASE: fake_case_records()}).read_case(
@@ -272,7 +292,7 @@ def test_a_prefix_keeps_what_its_entries_carry_and_the_reader_report():
 
 
 @pytest.mark.spec("CRD-02-005")
-def test_an_unobservable_event_reads_as_unknown_at_every_point():
+def test_an_unobservable_event_reads_as_unknown_at_every_point() -> None:
     whole = _recorded_with(_NO_FIX)
     for count in (20, len(whole.ledger) // 2):
         standing = analyse_prefix(whole, count).standing
@@ -288,8 +308,8 @@ def test_an_unobservable_event_reads_as_unknown_at_every_point():
 
 
 def test_a_prefix_before_a_hole_has_a_standing_and_one_past_it_has_none(
-    tmp_path,
-):
+    tmp_path: Path,
+) -> None:
     rows = _RECORDING.read_text().splitlines()
     (tmp_path / "holed.jsonl").write_text(
         "\n".join(rows[:2] + rows[3:]) + "\n"
@@ -297,13 +317,17 @@ def test_a_prefix_before_a_hole_has_a_standing_and_one_past_it_has_none(
     holed = VultronCaseReader(root=tmp_path).read_case("holed.jsonl")
     before = analyse_prefix(holed, 2).standing
     past = analyse_prefix(holed, 3).standing
-    assert before is not None and before.gap is None
-    assert past is not None and past.gap is not None
+    assert before is not None
+    assert before.gap is None
+    assert past is not None
+    assert past.gap is not None
     assert past.gap.missing_log_indices == [2]
 
 
 @pytest.mark.parametrize("count", [-1, 99])
-def test_a_prefix_longer_than_the_reading_or_negative_is_refused(count):
+def test_a_prefix_longer_than_the_reading_or_negative_is_refused(
+    count: int,
+) -> None:
     reading = FakeCaseReader({FAKE_CASE: fake_case_records()}).read_case(
         FAKE_CASE
     )
@@ -313,7 +337,7 @@ def test_a_prefix_longer_than_the_reading_or_negative_is_refused(count):
         prefix_advice(reading, count)
 
 
-def test_the_prefix_through_an_entry_ends_with_it():
+def test_the_prefix_through_an_entry_ends_with_it() -> None:
     whole = VultronCaseReader(root=RECORDINGS_DIR).read_case(str(_RECORDING))
     third = whole.ledger[2].log_index
     assert count_through(whole, third) == 3
@@ -325,7 +349,7 @@ def test_the_prefix_through_an_entry_ends_with_it():
         count_through(whole, 9999)
 
 
-def test_a_point_reads_its_prefix_and_keeps_the_whole_readings_names():
+def test_a_point_reads_its_prefix_and_keeps_the_whole_readings_names() -> None:
     """The dashboard's point: the prefix's standing, with the names the
     whole reading gives its actors, which its first entries do not."""
     whole = analyse(
@@ -351,14 +375,16 @@ def _rv() -> CaseReading:
     return VultronCaseReader(root=RECORDINGS_DIR).read_case(str(_RV))
 
 
-def test_each_line_is_graded_by_the_advice_for_the_entries_before_it():
+def test_each_line_is_graded_by_the_advice_for_the_entries_before_it() -> None:
     """#6672 AC-1: one mark per narrative line, each read from the advice
     for the ledger prefix before its entry, asked only where the entry
     changes a state."""
     reading = _rv()
     asked: list[int] = []
 
-    def advice_of(entries, unobservable):
+    def advice_of(
+        entries: Sequence[CaseLedgerEntry], unobservable: frozenset[CSEvent]
+    ) -> CaseAdvice | None:
         assert entries == reading.ledger[: len(entries)]
         assert unobservable == reading.unobservable_events
         asked.append(len(entries))
@@ -381,13 +407,13 @@ def test_each_line_is_graded_by_the_advice_for_the_entries_before_it():
     assert marks == narrative_marks(reading)
 
 
-def test_the_advice_for_a_prefix_reads_its_entries_alone():
+def test_the_advice_for_a_prefix_reads_its_entries_alone() -> None:
     reading = _rv()
     assert ledger_advice(reading.ledger[:12]) == prefix_advice(reading, 12)
     assert ledger_advice(()) is None
 
 
-def test_the_case_made_public_before_its_embargo_ended_is_chance():
+def test_the_case_made_public_before_its_embargo_ended_is_chance() -> None:
     """The user's rulings for #6672: P means the public is aware, not that
     anyone published, and the ledger cannot tell a publication from a leak
     (#6732).  This case goes public while its embargo is still in force, so
@@ -408,7 +434,7 @@ def test_the_case_made_public_before_its_embargo_ended_is_chance():
     )
 
 
-def test_a_consent_answer_is_not_a_move():
+def test_a_consent_answer_is_not_a_move() -> None:
     """PEC moves are not in the move advice yet (#6677), so an embargo
     consent answer changes no state the advice weighs."""
     reading = VultronCaseReader(root=RECORDINGS_DIR).read_case(str(_RECORDING))
@@ -426,6 +452,6 @@ def test_a_consent_answer_is_not_a_move():
     )
 
 
-def test_a_reading_with_no_entry_has_no_marks():
+def test_a_reading_with_no_entry_has_no_marks() -> None:
     reading = CaseReading(ledger=(), citations=())
     assert narrative_marks(reading) == ()

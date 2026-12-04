@@ -54,7 +54,8 @@ def test_a_pass_is_recorded_and_the_next_run_skips(
     first = _run(tmp_path, key)
     second = _run(tmp_path, key)
 
-    assert first.returncode == 0 and first.stderr == ""
+    assert first.returncode == 0
+    assert first.stderr == ""
     assert second.returncode == 0
     assert "skipping" in second.stdout
 

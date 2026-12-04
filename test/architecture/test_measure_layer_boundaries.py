@@ -96,7 +96,7 @@ _SAMPLE_PACKAGE = "vultron.core.sample"
         "from ...measure.ledger import read_case_ledgers",
     ],
 )
-def test_the_import_detector_catches_each_shape(source):
+def test_the_import_detector_catches_each_shape(source: str) -> None:
     assert _measure_imports(_corpus.parse_inline(source), _SAMPLE_PACKAGE)
 
 
@@ -111,11 +111,11 @@ def test_the_import_detector_catches_each_shape(source):
         "import importlib\nimportlib.import_module('vultron.measurement')",
     ],
 )
-def test_the_import_detector_ignores_near_misses(source):
+def test_the_import_detector_ignores_near_misses(source: str) -> None:
     assert not _measure_imports(_corpus.parse_inline(source), _SAMPLE_PACKAGE)
 
 
-def test_a_module_package_is_its_directory():
+def test_a_module_package_is_its_directory() -> None:
     root = _corpus.REPO_ROOT
     assert _corpus.package_of(root / "vultron/core/a/b.py") == "vultron.core.a"
     assert (
@@ -125,7 +125,7 @@ def test_a_module_package_is_its_directory():
 
 
 @pytest.mark.spec("CEH-01-001")
-def test_no_protocol_path_module_imports_the_measure_layer():
+def test_no_protocol_path_module_imports_the_measure_layer() -> None:
     violations = sorted(
         f"{path.relative_to(_corpus.REPO_ROOT).as_posix()}:{line}"
         for root in _PROTOCOL_ROOTS
@@ -360,7 +360,7 @@ def _writes(tree: ast.AST) -> list[tuple[str, int]]:
         "io.open(p, mode='a')",
     ],
 )
-def test_the_write_detector_catches_each_shape(source):
+def test_the_write_detector_catches_each_shape(source: str) -> None:
     assert _writes(_corpus.parse_inline(source))
 
 
@@ -381,7 +381,7 @@ def test_the_write_detector_catches_each_shape(source):
         "import json",
     ],
 )
-def test_the_write_detector_ignores_reads(source):
+def test_the_write_detector_ignores_reads(source: str) -> None:
     assert not _writes(_corpus.parse_inline(source))
 
 
@@ -392,7 +392,7 @@ def _measure_files() -> list[tuple[Path, ast.AST]]:
 
 
 @pytest.mark.spec("CEH-01-002")
-def test_the_measure_layer_writes_nothing():
+def test_the_measure_layer_writes_nothing() -> None:
     violations = sorted(
         f"{rel}::{function} (line {line})"
         for path, tree in _measure_files()
@@ -407,7 +407,7 @@ def test_the_measure_layer_writes_nothing():
     )
 
 
-def test_every_admitted_output_writer_still_writes():
+def test_every_admitted_output_writer_still_writes() -> None:
     """An admitted writer that no longer writes is a stale entry; remove it."""
     actual = {
         f"{path.relative_to(_corpus.REPO_ROOT).as_posix()}::{function}"

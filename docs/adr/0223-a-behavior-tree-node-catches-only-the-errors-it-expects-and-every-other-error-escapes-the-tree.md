@@ -101,3 +101,17 @@ Ruff's `BLE001` rule reports each blind catch that carries no marker.
 Generated spec requirements: `code-style.yaml` CS-23-001, CS-23-002; `behavior-tree-node-design.yaml` BTND-03-006, BTND-09-003, BTND-09-004.
 Issue #3768 applies the rule across the node catch sites.
 The second gap in `BTExecutionResult`, nested tree runs that drop the inner internal error, is tracked by #3019.
+
+## Amendment — 2026-12-03
+
+The decision outcome said a node catches "a `VultronError`, after it lets our own fault types (`INTERNAL_FAULTS`) through, or a narrower type", and the first Bad consequence said "a `VultronError` that leaves a node is still read as a protocol outcome".
+That detail is replaced, closing the gap the consequence named.
+
+A `VultronRefusalError`, a subclass of `VultronError`, is the sender's fault: a malformed message, a reference this receiver does not hold, a move the case's state does not allow, or a sender without standing.
+`BTBridge` reports an escaping `VultronRefusalError` as a refusal, and every other exception, a `VultronError` or not, as an internal error.
+`INTERNAL_FAULTS` and the re-raise it required are gone.
+A node catches only the specific error types it expects; a catch of the whole `VultronError` or `VultronRefusalError` family needs a declared reason.
+Every `VultronError` subclass declares its side by inheriting `VultronRefusalError` or not, and `test/architecture/test_error_sides.py` records each choice.
+
+The chosen option is unchanged: an unexpected error still escapes the tree.
+Decided by Allen D. Householder on #3768, 2026-12-03.

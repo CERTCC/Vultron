@@ -47,7 +47,7 @@ def _stochastic_status_adoption_gate(
 
 
 STATUS_AUTHORIZATION_STOCHASTIC = StatusAuthorizationCallOutBundle(
-    status_adoption_gate_factory=_stochastic_status_adoption_gate,  # type: ignore[arg-type]
+    status_adoption_gate_factory=_stochastic_status_adoption_gate,
 )
 """Stochastic bundle: the adoption gate uses AlmostAlwaysSucceed (p=0.90)."""
 

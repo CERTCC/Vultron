@@ -25,7 +25,7 @@ from vultron.wire.as2.vocab.objects.vulnerability_report import (
 )
 
 
-def test_find_case_by_report_with_vulnerability_reports_field():
+def test_find_case_by_report_with_vulnerability_reports_field() -> None:
     """
     Test that find_case_by_report correctly finds a case by checking the
     vulnerability_reports field (not content field).

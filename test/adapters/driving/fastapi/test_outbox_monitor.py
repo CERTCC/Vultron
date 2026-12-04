@@ -23,12 +23,15 @@ Module under test: ``vultron/adapters/driving/fastapi/outbox_monitor.py``
 """
 
 import asyncio
+from typing import Never
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
 from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.adapters.driving.fastapi.outbox_monitor import OutboxMonitor
+from vultron.core.ports.datalayer import DataLayer
+from vultron.core.ports.emitter import ActivityEmitter
 
 # ---------------------------------------------------------------------------
 # Helpers
@@ -60,7 +63,7 @@ def _make_monitor(
 # ---------------------------------------------------------------------------
 
 
-def test_drain_all_skips_empty_outbox():
+def test_drain_all_skips_empty_outbox() -> None:
     """drain_all does nothing when all actor outboxes are empty."""
     dl = _mock_dl(has_items=False)
     monitor = _make_monitor(actor_dls={"alice": dl})
@@ -74,7 +77,7 @@ def test_drain_all_skips_empty_outbox():
     mock_handler.assert_not_called()
 
 
-def test_drain_all_calls_outbox_handler_for_actor_with_items():
+def test_drain_all_calls_outbox_handler_for_actor_with_items() -> None:
     """drain_all calls outbox_handler for actors whose outbox is non-empty."""
     dl = _mock_dl(has_items=True)
     monitor = _make_monitor(actor_dls={"alice": dl})
@@ -88,7 +91,7 @@ def test_drain_all_calls_outbox_handler_for_actor_with_items():
     mock_handler.assert_called_once_with("alice", dl, emitter=None)
 
 
-def test_drain_all_skips_empty_and_processes_non_empty():
+def test_drain_all_skips_empty_and_processes_non_empty() -> None:
     """drain_all processes only actors with pending items."""
     alice_dl = _mock_dl(has_items=False)
     bob_dl = _mock_dl(has_items=True)
@@ -103,7 +106,7 @@ def test_drain_all_skips_empty_and_processes_non_empty():
     mock_handler.assert_called_once_with("bob", bob_dl, emitter=None)
 
 
-def test_drain_all_calls_handler_for_multiple_actors():
+def test_drain_all_calls_handler_for_multiple_actors() -> None:
     """drain_all calls outbox_handler once per actor that has pending items."""
     dls = {f"actor-{i}": _mock_dl(has_items=True) for i in range(3)}
     monitor = _make_monitor(actor_dls=dls)
@@ -122,7 +125,9 @@ def test_drain_all_calls_handler_for_multiple_actors():
 # ---------------------------------------------------------------------------
 
 
-def test_drain_all_continues_after_error_for_one_actor(caplog):
+def test_drain_all_continues_after_error_for_one_actor(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
     """drain_all logs errors and continues processing remaining actors."""
     alice_dl = _mock_dl(has_items=True)
     bob_dl = _mock_dl(has_items=True)
@@ -130,7 +135,9 @@ def test_drain_all_continues_after_error_for_one_actor(caplog):
 
     call_count = [0]
 
-    async def sometimes_raises(actor_id, dl, emitter):
+    async def sometimes_raises(
+        actor_id: str, dl: DataLayer, emitter: ActivityEmitter | None
+    ) -> None:
         call_count[0] += 1
         if actor_id == "alice":
             raise RuntimeError("delivery failed")
@@ -146,12 +153,16 @@ def test_drain_all_continues_after_error_for_one_actor(caplog):
     assert "alice" in caplog.text
 
 
-def test_drain_all_logs_error_on_exception(caplog):
+def test_drain_all_logs_error_on_exception(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
     """drain_all logs at ERROR level when outbox_handler raises."""
     dl = _mock_dl(has_items=True)
     monitor = _make_monitor(actor_dls={"bad-actor": dl})
 
-    async def always_raises(actor_id, dl, emitter):
+    async def always_raises(
+        actor_id: str, dl: DataLayer, emitter: ActivityEmitter | None
+    ) -> Never:
         raise RuntimeError("boom")
 
     with patch(
@@ -165,7 +176,7 @@ def test_drain_all_logs_error_on_exception(caplog):
     assert "ERROR" in caplog.text
 
 
-def test_drain_all_empty_actor_dict_does_nothing():
+def test_drain_all_empty_actor_dict_does_nothing() -> None:
     """drain_all with no registered actors is a silent no-op."""
     monitor = _make_monitor(actor_dls={})
 
@@ -183,10 +194,10 @@ def test_drain_all_empty_actor_dict_does_nothing():
 # ---------------------------------------------------------------------------
 
 
-def test_start_creates_asyncio_task():
+def test_start_creates_asyncio_task() -> None:
     """start() creates an asyncio.Task that is accessible via _task."""
 
-    async def _run():
+    async def _run() -> None:
         monitor = _make_monitor()
         monitor.start()
         assert monitor._task is not None
@@ -198,10 +209,10 @@ def test_start_creates_asyncio_task():
     asyncio.run(_run())
 
 
-def test_stop_cancels_task():
+def test_stop_cancels_task() -> None:
     """stop() cancels the background task and sets _task to None."""
 
-    async def _run():
+    async def _run() -> None:
         monitor = _make_monitor()
         monitor.start()
         task = monitor._task
@@ -215,10 +226,10 @@ def test_stop_cancels_task():
     asyncio.run(_run())
 
 
-def test_start_twice_is_noop(caplog):
+def test_start_twice_is_noop(caplog: pytest.LogCaptureFixture) -> None:
     """Calling start() a second time while running logs a warning and is safe."""
 
-    async def _run():
+    async def _run() -> None:
         monitor = _make_monitor()
         monitor.start()
         first_task = monitor._task
@@ -232,16 +243,16 @@ def test_start_twice_is_noop(caplog):
     assert "already running" in caplog.text
 
 
-def test_stop_without_start_is_safe():
+def test_stop_without_start_is_safe() -> None:
     """stop() before start() does not raise."""
     monitor = _make_monitor()
     monitor.stop()  # should not raise
 
 
-def test_start_after_stop_creates_new_task():
+def test_start_after_stop_creates_new_task() -> None:
     """start() can be called again after stop() to restart the monitor."""
 
-    async def _run():
+    async def _run() -> None:
         monitor = _make_monitor()
         monitor.start()
         monitor.stop()
@@ -268,7 +279,7 @@ def test_start_after_stop_creates_new_task():
 # ---------------------------------------------------------------------------
 
 
-def test_drain_all_uses_get_all_actor_datalayers_by_default():
+def test_drain_all_uses_get_all_actor_datalayers_by_default() -> None:
     """OutboxMonitor uses get_all_actor_datalayers() by default."""
     dl = _mock_dl(has_items=True)
     monitor = OutboxMonitor(
@@ -296,10 +307,12 @@ def test_drain_all_uses_get_all_actor_datalayers_by_default():
 # ---------------------------------------------------------------------------
 
 
-def test_run_loop_logs_started_and_stopped(caplog):
+def test_run_loop_logs_started_and_stopped(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
     """OutboxMonitor logs start and stop messages during its run loop."""
 
-    async def _run():
+    async def _run() -> None:
         monitor = _make_monitor()
         with caplog.at_level("INFO"):
             monitor.start()
@@ -316,7 +329,9 @@ def test_run_loop_logs_started_and_stopped(caplog):
     "poll_interval",
     [0.1, 0.5, 1.0, 2.0],
 )
-def test_outbox_monitor_accepts_various_poll_intervals(poll_interval):
+def test_outbox_monitor_accepts_various_poll_intervals(
+    poll_interval: float,
+) -> None:
     """OutboxMonitor can be constructed with various poll intervals."""
     monitor = OutboxMonitor(poll_interval=poll_interval)
     assert monitor._poll_interval == poll_interval
@@ -327,10 +342,10 @@ def test_outbox_monitor_accepts_various_poll_intervals(poll_interval):
 # ---------------------------------------------------------------------------
 
 
-def test_notify_sets_wakeup_event():
+def test_notify_sets_wakeup_event() -> None:
     """_notify() sets the wakeup event so the run loop wakes immediately."""
 
-    async def _run():
+    async def _run() -> None:
         monitor = _make_monitor()
         monitor.start()
         assert monitor._wakeup_event is not None
@@ -345,18 +360,18 @@ def test_notify_sets_wakeup_event():
     asyncio.run(_run())
 
 
-def test_notify_is_safe_before_start():
+def test_notify_is_safe_before_start() -> None:
     """_notify() before start() does not raise (event is None)."""
     monitor = _make_monitor()
     monitor._notify("https://example.org/alice")  # should not raise
 
 
-def test_register_new_actors_sets_callback_on_sqlite_dl():
+def test_register_new_actors_sets_callback_on_sqlite_dl() -> None:
     """_register_new_actors() calls set_enqueue_callback on SqliteDataLayer DLs."""
     sqlite_dl = MagicMock(spec=SqliteDataLayer)
     monitor = _make_monitor(actor_dls={"alice": sqlite_dl})
 
-    async def _run():
+    async def _run() -> None:
         monitor.start()
         await asyncio.sleep(
             0
@@ -368,12 +383,12 @@ def test_register_new_actors_sets_callback_on_sqlite_dl():
     sqlite_dl.set_enqueue_callback.assert_called_once_with(monitor._notify)
 
 
-def test_register_new_actors_skips_non_sqlite_dl():
+def test_register_new_actors_skips_non_sqlite_dl() -> None:
     """_register_new_actors() skips DLs that are not SqliteDataLayer."""
     plain_dl = MagicMock()  # generic mock, not spec=SqliteDataLayer
     monitor = _make_monitor(actor_dls={"actor": plain_dl})
 
-    async def _run():
+    async def _run() -> None:
         monitor.start()
         await asyncio.sleep(0)
         monitor.stop()
@@ -383,12 +398,12 @@ def test_register_new_actors_skips_non_sqlite_dl():
     plain_dl.set_enqueue_callback.assert_not_called()
 
 
-def test_register_new_actors_idempotent():
+def test_register_new_actors_idempotent() -> None:
     """_register_new_actors() only registers each actor once."""
     sqlite_dl = MagicMock(spec=SqliteDataLayer)
     monitor = _make_monitor(actor_dls={"alice": sqlite_dl})
 
-    async def _run():
+    async def _run() -> None:
         monitor.start()
         # Allow multiple drain cycles
         await asyncio.sleep(0.05)
@@ -404,7 +419,7 @@ def test_register_new_actors_idempotent():
 # ---------------------------------------------------------------------------
 
 
-def test_monitor_wakes_on_enqueue_not_on_poll_timeout():
+def test_monitor_wakes_on_enqueue_not_on_poll_timeout() -> None:
     """Monitor drains immediately after enqueue, well before poll timeout.
 
     AC-4(a): monitor wakes within one event-loop tick after the callback fires.
@@ -414,7 +429,7 @@ def test_monitor_wakes_on_enqueue_not_on_poll_timeout():
 
     drain_times: list[float] = []
 
-    async def _run():
+    async def _run() -> None:
         # Use a long poll interval so drain only happens due to callback
         monitor = OutboxMonitor(
             poll_interval=5.0,
@@ -440,7 +455,8 @@ def test_monitor_wakes_on_enqueue_not_on_poll_timeout():
 
     asyncio.run(_run())
     # Drain should happen well before the 5s poll interval
-    assert drain_times and drain_times[0] < 1.0
+    assert drain_times
+    assert drain_times[0] < 1.0
 
 
 # ---------------------------------------------------------------------------
@@ -449,17 +465,17 @@ def test_monitor_wakes_on_enqueue_not_on_poll_timeout():
 
 
 @pytest.mark.timeout(5)  # exercises a real asyncio.wait_for timeout
-def test_safety_net_poll_fires_without_enqueue():
+def test_safety_net_poll_fires_without_enqueue() -> None:
     """Monitor drains via safety-net timeout when no enqueue notification fires.
 
     AC-4(b): asyncio.wait_for timeout triggers a drain even with no callback.
     """
     drain_count = [0]
 
-    async def counting_drain(*args, **kwargs):
+    async def counting_drain(*args: object, **kwargs: object) -> None:
         drain_count[0] += 1
 
-    async def _run():
+    async def _run() -> None:
         monitor = OutboxMonitor(
             poll_interval=0.05,
             actor_datalayers_factory=lambda: {},
@@ -485,7 +501,7 @@ def test_safety_net_poll_fires_without_enqueue():
 # ---------------------------------------------------------------------------
 
 
-def test_callback_injection_and_clearing_roundtrip():
+def test_callback_injection_and_clearing_roundtrip() -> None:
     """set_enqueue_callback wires and unwires the wakeup notification.
 
     AC-4(c): After injection the DL notifies the monitor; after clearing
@@ -514,10 +530,10 @@ def test_callback_injection_and_clearing_roundtrip():
     dl.close()
 
 
-def test_stop_clears_registered_actors():
+def test_stop_clears_registered_actors() -> None:
     """stop() resets _registered_actors so restart begins fresh."""
 
-    async def _run():
+    async def _run() -> None:
         monitor = _make_monitor()
         monitor.start()
         await asyncio.sleep(0)
@@ -528,10 +544,10 @@ def test_stop_clears_registered_actors():
     asyncio.run(_run())
 
 
-def test_stop_clears_loop_reference():
+def test_stop_clears_loop_reference() -> None:
     """stop() clears the stored event-loop reference."""
 
-    async def _run():
+    async def _run() -> None:
         monitor = _make_monitor()
         monitor.start()
         assert monitor._loop is not None
@@ -553,7 +569,9 @@ def _mock_dl_with_depth(depth: int) -> MagicMock:
     return dl
 
 
-def test_drain_all_logs_debug_summary_with_no_items(caplog):
+def test_drain_all_logs_debug_summary_with_no_items(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
     """drain_all emits a DEBUG log with total=0 when all outboxes are empty."""
     monitor = _make_monitor(actor_dls={"alice": _mock_dl_with_depth(0)})
     with patch(
@@ -569,7 +587,9 @@ def test_drain_all_logs_debug_summary_with_no_items(caplog):
     )
 
 
-def test_drain_all_logs_debug_summary_with_items(caplog):
+def test_drain_all_logs_debug_summary_with_items(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
     """drain_all emits a DEBUG log showing total pending count across actors."""
     monitor = _make_monitor(
         actor_dls={
@@ -588,7 +608,9 @@ def test_drain_all_logs_debug_summary_with_items(caplog):
     assert any("total pending: 5" in m and "2 actors" in m for m in debug_msgs)
 
 
-def test_drain_all_no_warning_when_threshold_not_set(caplog):
+def test_drain_all_no_warning_when_threshold_not_set(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
     """drain_all emits no WARNING when depth_warn_threshold is None (default)."""
     monitor = _make_monitor(actor_dls={"alice": _mock_dl_with_depth(100)})
     with patch(
@@ -602,7 +624,9 @@ def test_drain_all_no_warning_when_threshold_not_set(caplog):
     assert not any("exceeds threshold" in m for m in warn_msgs)
 
 
-def test_drain_all_warns_when_depth_exceeds_threshold(caplog):
+def test_drain_all_warns_when_depth_exceeds_threshold(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
     """drain_all emits a WARNING identifying the actor when depth > threshold."""
     monitor = OutboxMonitor(
         poll_interval=0.01,
@@ -620,7 +644,9 @@ def test_drain_all_warns_when_depth_exceeds_threshold(caplog):
     assert any("alice" in m and "exceeds threshold" in m for m in warn_msgs)
 
 
-def test_drain_all_no_warning_when_depth_equals_threshold(caplog):
+def test_drain_all_no_warning_when_depth_equals_threshold(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
     """drain_all does NOT warn when depth equals (not exceeds) the threshold."""
     monitor = OutboxMonitor(
         poll_interval=0.01,
@@ -638,7 +664,9 @@ def test_drain_all_no_warning_when_depth_equals_threshold(caplog):
     assert not any("exceeds threshold" in m for m in warn_msgs)
 
 
-def test_drain_all_warns_only_for_actors_exceeding_threshold(caplog):
+def test_drain_all_warns_only_for_actors_exceeding_threshold(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
     """drain_all warns only for actors whose depth exceeds the threshold."""
     monitor = OutboxMonitor(
         poll_interval=0.01,
@@ -660,13 +688,13 @@ def test_drain_all_warns_only_for_actors_exceeding_threshold(caplog):
     assert not any("bob" in m and "exceeds threshold" in m for m in warn_msgs)
 
 
-def test_depth_warn_threshold_negative_raises():
+def test_depth_warn_threshold_negative_raises() -> None:
     """Passing a negative depth_warn_threshold raises ValueError at construction."""
     with pytest.raises(ValueError, match="non-negative"):
         OutboxMonitor(depth_warn_threshold=-1)
 
 
-def test_drain_all_calls_outbox_list_exactly_once_per_actor():
+def test_drain_all_calls_outbox_list_exactly_once_per_actor() -> None:
     """drain_all calls outbox_list() exactly once per actor, not twice."""
     dl = _mock_dl_with_depth(2)
     monitor = _make_monitor(actor_dls={"alice": dl})

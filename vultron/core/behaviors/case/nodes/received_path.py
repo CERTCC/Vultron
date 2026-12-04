@@ -291,7 +291,8 @@ class ReceivedPathNode(DataLayerConditionWithPorts):
 
     def _path(self, case_id: str | None) -> ReceivedPath:
         """The receiver's path in *case_id*, from one role read."""
-        assert self.datalayer is not None and self.actor_id is not None
+        assert self.datalayer is not None
+        assert self.actor_id is not None
         if not case_id:
             return ReceivedPath.NO_CASE
         if has_role(

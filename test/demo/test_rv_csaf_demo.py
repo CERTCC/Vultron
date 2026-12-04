@@ -47,7 +47,7 @@ from vultron.demo.helpers.csaf_report import (
     VENDOR_DEFAULT_EMBARGO,
     csaf_disclosure_date,
 )
-from vultron.demo.helpers.story import Choose
+from vultron.demo.helpers.story import Choose, StoryState
 from vultron.demo.helpers.vendor_story import (
     THE_VENDORS_CASE,
     VENDOR,
@@ -93,7 +93,7 @@ def _labelled(outcomes: dict[str, CheckOutcome], prefix: str) -> CheckOutcome:
     return matches[0]
 
 
-def _state():
+def _state() -> StoryState:
     """The Reporter and the Vendor, on an open case whose roster is confirmed."""
     state = story_state(REPORTER, VENDOR, case=mock_case())
     state.keep(THE_VENDORS_CASE, str(state.case.id_))

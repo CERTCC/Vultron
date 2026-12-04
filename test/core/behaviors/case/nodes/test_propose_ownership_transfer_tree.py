@@ -21,9 +21,11 @@ from it under an id it derives, queues it in its own outbox and ledgers it
 (CM-21-028, CM-21-029).  A receiver that is not the CASE_MANAGER makes nothing.
 """
 
+from collections.abc import Callable
 from unittest.mock import patch
 
 import pytest
+from py_trees.behaviour import Behaviour
 from py_trees.common import Status
 
 from test.core.behaviors.bt_harness import BTTestScenario
@@ -144,7 +146,9 @@ def _proposal_event() -> OfferCaseOwnershipTransferReceivedEvent:
     )
 
 
-def _tree(transferee_id: str | None = TRANSFEREE_ID, sender=VENDOR_ID):
+def _tree(
+    transferee_id: str | None = TRANSFEREE_ID, sender: str = VENDOR_ID
+) -> Behaviour:
     return create_propose_ownership_transfer_tree(
         case_id=CASE_ID,
         transferee_id=transferee_id,
@@ -154,7 +158,7 @@ def _tree(transferee_id: str | None = TRANSFEREE_ID, sender=VENDOR_ID):
     )
 
 
-def _make_nodes(node) -> list[MakeOwnershipTransferOfferNode]:
+def _make_nodes(node: Behaviour) -> list[MakeOwnershipTransferOfferNode]:
     """Every ``MakeOwnershipTransferOfferNode`` under *node*."""
     found = [node] if isinstance(node, MakeOwnershipTransferOfferNode) else []
     for child in getattr(node, "children", []):
@@ -238,7 +242,7 @@ def test_a_transferee_that_is_not_an_active_participant_is_refused(
 @pytest.mark.spec("CM-21-005")
 @pytest.mark.spec("BT-17-008")
 def test_a_receiver_that_is_not_the_case_manager_makes_nothing(
-    bt_scenario_factory,
+    bt_scenario_factory: Callable[..., BTTestScenario],
 ) -> None:
     """The effect sits behind the CASE_MANAGER gate the factory composes."""
     bt_scenario: BTTestScenario = bt_scenario_factory(VENDOR_ID)

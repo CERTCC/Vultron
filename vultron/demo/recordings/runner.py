@@ -90,7 +90,7 @@ class ScenarioNodes:
 
     def call(
         self, client: DataLayerClient, method: str, path: str, **kwargs: Any
-    ) -> Any:
+    ) -> object:
         """Stand in for :meth:`DataLayerClient.call`, routed by host.
 
         Every replica read of an in-process run passes through here, so this
@@ -130,7 +130,7 @@ def _routed_call(nodes: ScenarioNodes) -> Callable[..., Any]:
 
     def call(
         client: DataLayerClient, method: str, path: str, **kwargs: Any
-    ) -> Any:
+    ) -> object:
         return nodes.call(client, method, path, **kwargs)
 
     return call

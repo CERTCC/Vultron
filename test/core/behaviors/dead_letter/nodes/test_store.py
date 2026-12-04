@@ -37,7 +37,7 @@ UNRESOLVABLE_URI = "urn:uuid:does-not-exist-dead-letter-node-test"
 
 
 @pytest.fixture
-def dl():
+def dl() -> SqliteDataLayer:
     return SqliteDataLayer(
         "sqlite:///:memory:",
         actor_id=ACTOR_URI,
@@ -45,7 +45,7 @@ def dl():
 
 
 @pytest.fixture
-def bridge(dl):
+def bridge(dl: SqliteDataLayer) -> BTBridge:
     return BTBridge(datalayer=dl)
 
 
@@ -54,14 +54,17 @@ def unresolvable_event() -> UnresolvableObjectReceivedEvent:
     accept = make(as_Accept, actor=ACTOR_URI, object_=UNRESOLVABLE_URI)
     event = extract_event(accept)
     assert event.semantic_type == MessageSemantics.UNKNOWN_UNRESOLVABLE_OBJECT
-    return event  # type: ignore[return-value]
+    return event
 
 
 class TestStoreDeadLetterRecordNode:
     """Unit tests for StoreDeadLetterRecordNode via BTBridge."""
 
     def test_stores_dead_letter_record(
-        self, bridge, dl, unresolvable_event
+        self,
+        bridge: BTBridge,
+        dl: SqliteDataLayer,
+        unresolvable_event: UnresolvableObjectReceivedEvent,
     ) -> None:
         """Happy path: BT stores a DeadLetterRecord in the DataLayer."""
         tree = StoreDeadLetterRecordNode(request=unresolvable_event)
@@ -73,7 +76,10 @@ class TestStoreDeadLetterRecordNode:
         assert len(stored) == 1
 
     def test_stored_record_contains_unresolvable_uri(
-        self, bridge, dl, unresolvable_event
+        self,
+        bridge: BTBridge,
+        dl: SqliteDataLayer,
+        unresolvable_event: UnresolvableObjectReceivedEvent,
     ) -> None:
         """The stored DeadLetterRecord includes the unresolvable URI."""
         tree = StoreDeadLetterRecordNode(request=unresolvable_event)
@@ -85,7 +91,10 @@ class TestStoreDeadLetterRecordNode:
 
     @pytest.mark.spec("CS-13-002")
     def test_stored_record_is_stamped_with_the_acts_instant(
-        self, bridge, dl, unresolvable_event
+        self,
+        bridge: BTBridge,
+        dl: SqliteDataLayer,
+        unresolvable_event: UnresolvableObjectReceivedEvent,
     ) -> None:
         """``received_at`` is the act's instant, read from no clock (ADR-0176)."""
         tree = StoreDeadLetterRecordNode(request=unresolvable_event)
@@ -103,7 +112,10 @@ class TestStoreDeadLetterRecordNode:
         assert record.received_at == ACT_AT
 
     def test_stored_record_contains_actor_id(
-        self, bridge, dl, unresolvable_event
+        self,
+        bridge: BTBridge,
+        dl: SqliteDataLayer,
+        unresolvable_event: UnresolvableObjectReceivedEvent,
     ) -> None:
         """The stored DeadLetterRecord includes the actor ID."""
         tree = StoreDeadLetterRecordNode(request=unresolvable_event)
@@ -114,7 +126,10 @@ class TestStoreDeadLetterRecordNode:
         assert record_data["actor_id"] == ACTOR_URI
 
     def test_node_returns_success_on_second_call(
-        self, bridge, dl, unresolvable_event
+        self,
+        bridge: BTBridge,
+        dl: SqliteDataLayer,
+        unresolvable_event: UnresolvableObjectReceivedEvent,
     ) -> None:
         """StoreDeadLetterRecordNode can be called multiple times (no dedup)."""
         tree1 = StoreDeadLetterRecordNode(request=unresolvable_event)

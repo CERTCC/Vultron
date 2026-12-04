@@ -56,7 +56,7 @@ from vultron.core.behaviors.run_cause import (
 from vultron.core.ports.case_persistence import CasePersistence
 from vultron.errors import (
     VultronConflictingActInstantError,
-    VultronError,
+    VultronRefusalError,
 )
 
 if TYPE_CHECKING:
@@ -102,7 +102,7 @@ class BTBridge(_BridgeSetup, _BridgeExecution):
         sync_port: SyncActivityPort | None = None,
         wire_render_port: WireRenderPort | None = None,
         case_projection_port: CaseProjectionPort | None = None,
-    ):
+    ) -> None:
         """
         Initialize BT bridge with DataLayer access and optional leadership guard.
 
@@ -178,7 +178,7 @@ class BTBridge(_BridgeSetup, _BridgeExecution):
         self,
         tree: py_trees.behaviour.Behaviour,
         actor_id: str,
-        activity: Any = None,
+        activity: object = None,
         max_iterations: int = 100,
         *,
         at: datetime | None = None,
@@ -510,11 +510,11 @@ class BTBridge(_BridgeSetup, _BridgeExecution):
                     bt = self.setup_tree(
                         tree, actor_id, activity, **context_data
                     )
-                except VultronError as e:
+                except VultronRefusalError as e:
                     return self._exception_result(e, prefix="BT setup failed")
-                # BTBridge setup boundary (CS-23-001): any non-Vultron error
-                # setting the tree up is classified as internal, never raised
-                # into the caller's background task.
+                # BTBridge setup boundary (CS-23-001): any other error setting
+                # the tree up is classified as internal, never raised into the
+                # caller's background task.
                 except Exception as e:  # noqa: BLE001  # BTBridge setup boundary
                     return self._exception_result(
                         e, prefix="BT setup failed", internal_error=True
@@ -527,7 +527,7 @@ class BTBridge(_BridgeSetup, _BridgeExecution):
                 # something does escape it is labelled as execution, not setup.
                 try:
                     return self.execute_tree(bt, max_iterations)
-                except VultronError as e:
+                except VultronRefusalError as e:
                     return self._exception_result(
                         e, prefix="BT execution failed"
                     )

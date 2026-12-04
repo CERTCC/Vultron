@@ -88,7 +88,8 @@ class _AddressedCaseManagerNote(_CommitCaseManagerActivityBase):
 
     def _build(self, to: list[str] | None) -> tuple[str, str]:
         factory = self.trigger_activity_factory
-        assert factory is not None and self.actor_id is not None
+        assert factory is not None
+        assert self.actor_id is not None
         note_id, _ = factory.create_note(
             name="addressed note",
             content="sent to every other participant",

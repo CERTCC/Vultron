@@ -98,7 +98,7 @@ KNOWN_VIOLATIONS: frozenset[str] = frozenset(
 )
 
 
-def test_behaviors_does_not_import_use_cases():
+def test_behaviors_does_not_import_use_cases() -> None:
     """vultron/core/behaviors/ must not import from vultron/core/use_cases/.
 
     Spec: BTND-04-003

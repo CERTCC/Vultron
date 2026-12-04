@@ -25,8 +25,9 @@ submodule that looks the patched name up
 (``test/demo_unit/test_story_patch_targets.py``).
 """
 
-from typing import cast
-from unittest.mock import MagicMock, patch
+from collections.abc import Callable
+from typing import Any, cast
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
@@ -61,6 +62,7 @@ from vultron.demo.helpers.participant_suggestion import SuggestedActor
 from vultron.demo.helpers.polling import LATE_JOINER_TIMEOUT
 from vultron.demo.helpers.story import StoryState
 from vultron.demo.scenario.rcvcv_demo import fragments
+from vultron.demo.utils import DataLayerClient
 from vultron.demo.utils.failures import _demo_failures
 from vultron.enums.roles import CVDRole
 from vultron.errors import DemoStoryError
@@ -78,7 +80,14 @@ pytestmark = pytest.mark.usefixtures("fresh_demo_failures")
 class TestC1InvitesTheSecondCoordinator:
     """C2's join is one invite chain with no report triage after it."""
 
-    def _invite_c2(self, state, *, run_then: bool = False):
+    def _invite_c2(
+        self, state: StoryState, *, run_then: bool = False
+    ) -> tuple[
+        MagicMock | AsyncMock,
+        MagicMock | AsyncMock,
+        MagicMock | AsyncMock,
+        MagicMock,
+    ]:
         """Run the fragment with the shared invite chain stubbed out.
 
         With *run_then* the chain's ``then`` callback is run while the
@@ -114,7 +123,7 @@ class TestC1InvitesTheSecondCoordinator:
         return chain, triage, roster, replica_wait
 
     @pytest.mark.spec("DEMOMA-17-002")
-    def test_c2_runs_no_rm_triage(self):
+    def test_c2_runs_no_rm_triage(self) -> None:
         """C2 joins to help coordinate, so it engages no case of its own.
 
         Giving it one put an extra ``engage_case`` act in the ledger and
@@ -140,7 +149,7 @@ class TestC1InvitesTheSecondCoordinator:
 
     @pytest.mark.spec("DEMOCI-01-011")
     @pytest.mark.spec("DEMOMA-19-009")
-    def test_the_roster_keeps_the_join_c2s_suggestion_reads(self):
+    def test_the_roster_keeps_the_join_c2s_suggestion_reads(self) -> None:
         """Only a participant may suggest anyone (#5535).
 
         C2's join is the suggestion's causal precondition, and a flat story
@@ -155,7 +164,7 @@ class TestC1InvitesTheSecondCoordinator:
 
         assert state.kept(fragments.C2_JOINED) == str(state.case.id_)
 
-    def test_a_roster_that_never_arrives_keeps_no_join(self):
+    def test_a_roster_that_never_arrives_keeps_no_join(self) -> None:
         """The gate records the timeout, so the suggestion stops the story."""
         state = five_party_state(joined=False)
 
@@ -178,7 +187,7 @@ class TestC1InvitesTheSecondCoordinator:
         with pytest.raises(DemoStoryError, match="no case C2 joined"):
             state.kept(fragments.C2_JOINED)
 
-    def test_the_invite_offers_the_coordinator_role_from_c1(self):
+    def test_the_invite_offers_the_coordinator_role_from_c1(self) -> None:
         """C1, the Case Owner, invites C2 as ``CVDRole.COORDINATOR``."""
         state = five_party_state()
         chain, _, _, _ = self._invite_c2(state)
@@ -194,7 +203,7 @@ class TestC1InvitesTheSecondCoordinator:
         assert kwargs["case_manager_client"] is state.case_actor_client
 
     @pytest.mark.spec("CLP-08-005")
-    def test_the_reporter_holds_the_case_before_c2_answers(self):
+    def test_the_reporter_holds_the_case_before_c2_answers(self) -> None:
         """Bug #2135: the join broadcasts to every participant.
 
         C2's reply to the full-case Invite broadcasts
@@ -244,7 +253,7 @@ def _c2_reads_its_replica(state: StoryState) -> StoreClient:
 class TestC2AsksWhoElseBelongs:
     """C2's suggester names V2 from the scenario's table (#6152)."""
 
-    def test_the_table_names_v2_as_vendor_and_deployer(self):
+    def test_the_table_names_v2_as_vendor_and_deployer(self) -> None:
         """The declared table is the scenario's whole answer."""
         assert [
             (row.part.name, row.role) for row in fragments.C2_CANDIDATES
@@ -253,7 +262,7 @@ class TestC2AsksWhoElseBelongs:
             (fragments.V2, CVDRole.DEPLOYER),
         ]
 
-    def test_v2_is_suggested_from_the_declared_table(self):
+    def test_v2_is_suggested_from_the_declared_table(self) -> None:
         """The ask keeps what the static adapter answered from C2's replica."""
         state = five_party_state(suggested=False)
         client = _c2_reads_its_replica(state)
@@ -273,7 +282,7 @@ class TestC2AsksWhoElseBelongs:
         cast(MagicMock, state.case_actor_client.get).assert_not_called()
 
     @pytest.mark.spec("DEMOMA-19-009")
-    def test_c2_suggests_the_actor_the_adapter_answered(self):
+    def test_c2_suggests_the_actor_the_adapter_answered(self) -> None:
         """AC-2: the suggestion's actor and roles are the adapter's answer."""
         state = five_party_state(suggested=False)
         _c2_reads_its_replica(state)
@@ -311,7 +320,9 @@ class TestC2AsksWhoElseBelongs:
             suggest.call_args.args[0].actor is state.actor(fragments.C2).actor
         )
 
-    def test_an_empty_table_stops_the_story_before_any_suggestion(self):
+    def test_an_empty_table_stops_the_story_before_any_suggestion(
+        self,
+    ) -> None:
         """No one named: the gate records it and C2 suggests nobody."""
         state = five_party_state(suggested=False)
         _c2_reads_its_replica(state)
@@ -329,7 +340,7 @@ class TestC2AsksWhoElseBelongs:
             fragments.c2_suggests_the_vendor_deployer(state)
         suggest.assert_not_called()
 
-    def test_a_c2_that_never_joined_asks_nothing(self):
+    def test_a_c2_that_never_joined_asks_nothing(self) -> None:
         """C2 asks about a case it is in, so a missing join stops the story."""
         state = five_party_state(joined=False, suggested=False)
         client = _c2_reads_its_replica(state)
@@ -343,7 +354,9 @@ class TestC2AsksWhoElseBelongs:
 class TestC2SuggestsTheVendorDeployer:
     """C2 suggests, C1 approves, the CaseActor invites, V2 accepts."""
 
-    def test_the_chain_runs_suggest_then_approve_then_invite_and_triage(self):
+    def test_the_chain_runs_suggest_then_approve_then_invite_and_triage(
+        self,
+    ) -> None:
         """One ordered pass of the ADR-0026 flow, with its roles explicit."""
         state = five_party_state()
         order: list[str] = []
@@ -442,7 +455,7 @@ class TestC2SuggestsTheVendorDeployer:
 
     def test_the_approval_is_skipped_when_the_recommendation_never_arrives(
         self,
-    ):
+    ) -> None:
         """ADR-0058: the Offer is the approval's causal precondition.
 
         The real ``demo_gate`` runs: a lookup timeout must record one failure
@@ -489,7 +502,9 @@ class TestC2SuggestsTheVendorDeployer:
             f"the closed gate must record one failure: {_demo_failures!r}"
         )
 
-    def test_a_missing_case_actor_participant_is_reported_not_raised(self):
+    def test_a_missing_case_actor_participant_is_reported_not_raised(
+        self,
+    ) -> None:
         """The Accept has nowhere to route back to, so the gate records it."""
         state = five_party_state()
 
@@ -521,7 +536,7 @@ class TestC2SuggestsTheVendorDeployer:
             _demo_failures
         )
 
-    def test_v2_accepts_the_invite_the_case_actor_delivered(self):
+    def test_v2_accepts_the_invite_the_case_actor_delivered(self) -> None:
         """The last hop: V2 answers the Invite found in its own container.
 
         The real invite chain runs, so the Invite is located by polling V2's
@@ -574,7 +589,7 @@ class TestC2SuggestsTheVendorDeployer:
             if c.kwargs.get("client") is state.client(fragments.V2)
         ]
 
-    def test_v2_never_accepts_an_invite_that_was_not_delivered(self):
+    def test_v2_never_accepts_an_invite_that_was_not_delivered(self) -> None:
         """#3038: the answer nests inside the Invite's delivery gate."""
         state = five_party_state()
 
@@ -615,12 +630,14 @@ class TestC2SuggestsTheVendorDeployer:
         )
 
     @pytest.mark.spec("CLP-08-005")
-    def test_the_reporter_holds_the_case_before_v2s_triage(self):
+    def test_the_reporter_holds_the_case_before_v2s_triage(self) -> None:
         """Bug #2120: V2's triage broadcasts to the Reporter too."""
         state = five_party_state()
         order: list[str] = []
 
-        def _wait_for_case(client, case_id, **_kwargs):
+        def _wait_for_case(
+            client: DataLayerClient, case_id: str, **_kwargs: object
+        ) -> None:
             if client is state.client(REPORTER):
                 order.append("reporter_wait")
 
@@ -663,7 +680,7 @@ class TestC2SuggestsTheVendorDeployer:
             f" order was {order} — Bug #2120 (CLP-08-005)"
         )
 
-    def test_v2s_triage_reads_the_case_manager_on_the_case_actor(self):
+    def test_v2s_triage_reads_the_case_manager_on_the_case_actor(self) -> None:
         """The authority for the triage's waits is the canonical store."""
         state = five_party_state()
 
@@ -716,7 +733,9 @@ class TestReplicasDrainBeforeTheSecondCoordinator:
     silently.
     """
 
-    def test_the_drain_names_c1_as_authority_and_the_openings_replicas(self):
+    def test_the_drain_names_c1_as_authority_and_the_openings_replicas(
+        self,
+    ) -> None:
         """Only the Reporter and V1 hold a replica before C2 joins."""
         state = five_party_state()
 
@@ -741,7 +760,7 @@ class TestReplicasDrainBeforeTheSecondCoordinator:
 
     def test_an_empty_authority_ledger_is_one_failure_naming_the_authority(
         self,
-    ):
+    ) -> None:
         """The fault is the writer's, not the fan-out's (EDF-06-005).
 
         The real ``wait_for_replica_ledger_coverage`` and the real
@@ -776,7 +795,9 @@ class TestReplicasDrainBeforeTheSecondCoordinator:
 class TestEveryReplicaConverges:
     """All five replicas are verified against C1, V2 as the late joiner."""
 
-    def test_the_sync_phase_declares_every_replica_and_the_late_joiner(self):
+    def test_the_sync_phase_declares_every_replica_and_the_late_joiner(
+        self,
+    ) -> None:
         """The helper declares no scenario facts; the fragment supplies them."""
         state = five_party_state()
 
@@ -810,7 +831,7 @@ class TestRequiredParticipantsArePresent:
     """M1 is re-run once C2 has joined, from C1's replica."""
 
     @pytest.mark.spec("VP-02-015")
-    def test_the_milestone_reads_c1s_replica_and_the_reporters(self):
+    def test_the_milestone_reads_c1s_replica_and_the_reporters(self) -> None:
         """M1 is read from the Case Owner's replica, not the canonical case."""
         state = five_party_state()
 
@@ -844,7 +865,7 @@ class TestTheJoinersAddTheirNotes:
             content="Target disclosure in 30 days.",
         )
 
-    def test_the_joiners_reply_to_the_kept_timeline_answer(self):
+    def test_the_joiners_reply_to_the_kept_timeline_answer(self) -> None:
         """One thread, not two: the opening's thread is continued.
 
         The note comes off the state as the ``TIMELINE_ANSWER`` prop, so no
@@ -871,7 +892,9 @@ class TestTheJoinersAddTheirNotes:
             state.actor(fragments.V2).actor,
         ]
 
-    def test_an_unanswered_thread_stops_the_story_instead_of_posting(self):
+    def test_an_unanswered_thread_stops_the_story_instead_of_posting(
+        self,
+    ) -> None:
         """A fragment reads a prop through an accessor that raises.
 
         The opening keeps nothing when its own thread failed, so this
@@ -908,7 +931,13 @@ class TestBothVendorsRunTheFixLifecycle:
     guard and mask a weakened BT gate.
     """
 
-    def _run(self, state, *, order=None, rm_wait=None):
+    def _run(
+        self,
+        state: StoryState,
+        *,
+        order: list[str] | None = None,
+        rm_wait: Callable[..., None] | None = None,
+    ) -> dict[str, Any]:
         """Run the fragment, recording every verb and verification.
 
         The per-vendor half — the RM gate, the trigger and the vendor's own VF
@@ -964,7 +993,7 @@ class TestBothVendorsRunTheFixLifecycle:
             "stops_at_ready": stops_at_ready,
         }
 
-    def test_both_vendors_report_fix_ready_and_only_v2_deploys(self):
+    def test_both_vendors_report_fix_ready_and_only_v2_deploys(self) -> None:
         """Each vendor runs the lifecycle its role set allows."""
         state = five_party_state()
         ran = self._run(state)
@@ -978,7 +1007,7 @@ class TestBothVendorsRunTheFixLifecycle:
         ], "V1 holds no DEPLOYER role, so it must never deploy (CSB-15-002)"
 
     @pytest.mark.spec("CSB-15-002")
-    def test_m6_reads_the_deployment_v1_never_made(self):
+    def test_m6_reads_the_deployment_v1_never_made(self) -> None:
         """ "V1=VFd (no deploy)" is a claim about the d→D transition (#5602).
 
         M6's label says V1 did not deploy, which its VF read does not show.
@@ -1001,7 +1030,7 @@ class TestBothVendorsRunTheFixLifecycle:
             (state.client(fragments.C1), state.actor_id(fragments.V1)),
         ]
 
-    def test_the_deploy_report_follows_both_fix_ready_reports(self):
+    def test_the_deploy_report_follows_both_fix_ready_reports(self) -> None:
         """V2's d→D step comes after the VFd pair, not between them."""
         state = five_party_state()
         order = self._run(state)["order"]
@@ -1010,10 +1039,11 @@ class TestBothVendorsRunTheFixLifecycle:
         deployed = [
             i for i, step in enumerate(order) if step.startswith("deployed")
         ]
-        assert ready and deployed, order
+        assert ready, order
+        assert deployed, order
         assert max(ready) < min(deployed), order
 
-    def test_neither_verification_is_called_with_the_wrong_role(self):
+    def test_neither_verification_is_called_with_the_wrong_role(self) -> None:
         """DEMOMA-19-016 and DEMOMA-19-029, stated as the two sets of actor ids."""
         state = five_party_state()
         ran = self._run(state)
@@ -1035,13 +1065,13 @@ class TestBothVendorsRunTheFixLifecycle:
             "verify_fix_deployed must not be called with a VENDOR-only actor"
         )
 
-    def test_each_vendor_is_gated_on_its_own_rm_state(self):
+    def test_each_vendor_is_gated_on_its_own_rm_state(self) -> None:
         """CSB-18-001: notify-fix-ready needs RM out of triage first."""
         state = five_party_state()
         order: list[str] = []
         rm_calls: list[dict] = []
 
-        def _rm_wait(**kwargs):
+        def _rm_wait(**kwargs: Any) -> None:
             rm_calls.append(kwargs)
             order.append(f"rm_wait:{kwargs['actor_id']}")
 
@@ -1063,7 +1093,7 @@ class TestBothVendorsRunTheFixLifecycle:
                 f"ready:{actor_id}"
             ), order
 
-    def test_the_milestones_watch_both_coordinator_side_replicas(self):
+    def test_the_milestones_watch_both_coordinator_side_replicas(self) -> None:
         """M5/M6 are read on C1's and the Reporter's replicas.
 
         ``rcv``'s own fix-ready fragment checks the Coordinator's view twice
@@ -1141,7 +1171,9 @@ class TestV1PublishesThenTheOthers:
     change from run to run.
     """
 
-    def _run(self, state):
+    def _run(
+        self, state: StoryState
+    ) -> tuple[list[str], MagicMock | AsyncMock]:
         order: list[str] = []
 
         def name_of(client: object) -> str:
@@ -1171,7 +1203,9 @@ class TestV1PublishesThenTheOthers:
             fragments.v1_publishes_then_the_others(state)
         return order, disclosed
 
-    def test_v1_publishes_first_with_the_teardown_awaited_before_v2(self):
+    def test_v1_publishes_first_with_the_teardown_awaited_before_v2(
+        self,
+    ) -> None:
         """The whole publication order, so a reordering shows as a diff."""
         state = five_party_state()
         order, _ = self._run(state)
@@ -1187,7 +1221,7 @@ class TestV1PublishesThenTheOthers:
             "em_exited:reporter",
         ], order
 
-    def test_the_closing_milestone_reads_v1_at_vf_and_v2_at_d(self):
+    def test_the_closing_milestone_reads_v1_at_vf_and_v2_at_d(self) -> None:
         """M7 confirms the two vendors ended on their own paths."""
         state = five_party_state()
 
@@ -1230,7 +1264,7 @@ class TestAllFiveCloseTheCase:
 
     def test_c1_leaves_last_and_the_departures_are_read_on_the_case_actor(
         self,
-    ):
+    ) -> None:
         """The owner's ``Leave`` is gated on the CASE_MANAGER's store.
 
         That store lives on the dedicated case-actor container

@@ -72,7 +72,7 @@ def _call_sites() -> set[str]:
 
 
 @pytest.mark.spec("RSH-03-004")
-def test_only_the_participant_status_tree_builds_the_teardown_branch():
+def test_only_the_participant_status_tree_builds_the_teardown_branch() -> None:
     assert _call_sites() == _ALLOWED
 
 
@@ -84,7 +84,7 @@ def test_only_the_participant_status_tree_builds_the_teardown_branch():
         "from x import ThreatTerminationBranchNode as T\nT(case_id=None)",
     ],
 )
-def test_every_call_form_is_counted(source: str):
+def test_every_call_form_is_counted(source: str) -> None:
     tree = _corpus.parse_inline(source)
     names = {_NODE} | _aliases(tree)
     assert any(

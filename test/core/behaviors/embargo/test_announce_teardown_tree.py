@@ -24,6 +24,7 @@ from unittest.mock import ANY, MagicMock
 
 import py_trees
 import pytest
+from py_trees.common import Status
 
 from test.core.behaviors.embargo.nodes.conftest import (
     CASE_MANAGER_ACTOR,
@@ -34,6 +35,7 @@ from test.core.behaviors.embargo.nodes.conftest import (
 from test.support.act_runner import run_tree
 from test.support.objects import make
 from test.support.received import TEST_SENDER_POSITION, with_evidence
+from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.adapters.driven.sync_activity_adapter import SyncActivityAdapter
 from vultron.adapters.driven.wire_render.as2 import As2WireRenderAdapter
 from vultron.core.behaviors.bridge import BTBridge
@@ -96,8 +98,8 @@ def _make_factory(
 
 
 def _make_termination_event(
-    case,
-    embargo,
+    case: VulnerabilityCase,
+    embargo: EmbargoEvent,
     activity_id: str,
     *,
     sender: str = CASE_MANAGER_ACTOR,
@@ -150,7 +152,7 @@ class TestTerminateEmbargoOnCaseTreeAnnounce:
     @pytest.mark.spec("EMB-19-001")
     @pytest.mark.spec("EMB-19-003")
     @pytest.mark.spec("EMB-19-004")
-    def test_emits_announce_when_active_embargo_removed(self):
+    def test_emits_announce_when_active_embargo_removed(self) -> None:
         """ActiveTeardown path emits Announce(EmbargoEvent) to outbox."""
         case, _, dl = make_case_with_manager("atrt1", em_state=EM.ACTIVE)
         _, embargo = make_case_and_embargo("atrt1")
@@ -199,7 +201,7 @@ class TestTerminateEmbargoOnCaseTreeAnnounce:
         assert updated.current_status.em.state == EM.EXITED
 
     @pytest.mark.spec("EMB-13-001")
-    def test_teardown_leaves_consent_rows_and_nobody_a_signatory(self):
+    def test_teardown_leaves_consent_rows_and_nobody_a_signatory(self) -> None:
         """Teardown writes no consent; clearing the active embargo unbinds all."""
         case, _, dl = make_case_with_manager("atrt1c", em_state=EM.ACTIVE)
         embargo_id = cast(str, case.active_embargo_id)
@@ -220,7 +222,7 @@ class TestTerminateEmbargoOnCaseTreeAnnounce:
             sync_port=SyncActivityAdapter(dl),
         )
         embargo = dl.read(embargo_id)
-        assert embargo is not None
+        assert isinstance(embargo, EmbargoEvent)
         result = run_tree(
             bridge,
             tree=tree,
@@ -240,7 +242,7 @@ class TestTerminateEmbargoOnCaseTreeAnnounce:
             )
             assert not participant.is_signatory(updated.active_embargo_id)
 
-    def test_no_announce_when_embargo_not_active(self):
+    def test_no_announce_when_embargo_not_active(self) -> None:
         """EmbargoWasNotActive path does NOT emit Announce(EmbargoEvent)."""
         # Build a case whose register holds the embargo only as an open
         # proposal (EM PROPOSED, not ACTIVE), so the IsActiveEmbargoNode guard
@@ -286,7 +288,7 @@ class TestTerminateEmbargoOnCaseTreeAnnounce:
         assert updated.em_state == EM.PROPOSED
         assert updated.proposed_embargo_ids == [embargo.id_]
 
-    def test_announce_skipped_gracefully_when_no_factory(self):
+    def test_announce_skipped_gracefully_when_no_factory(self) -> None:
         """Tree succeeds when factory is absent (no announce emitted)."""
         case, _, dl = make_case_with_manager("atrt3", em_state=EM.ACTIVE)
         _, embargo = make_case_and_embargo("atrt3")
@@ -328,9 +330,9 @@ class TestEmbargoTerminationAnnouncedOnlyByTheCaseManager:
 
     def _run(
         self,
-        dl,
-        case,
-        embargo,
+        dl: SqliteDataLayer,
+        case: VulnerabilityCase,
+        embargo: EmbargoEvent,
         executing_actor: str,
         expected_em: EM = EM.EXITED,
     ) -> MagicMock:
@@ -368,7 +370,7 @@ class TestEmbargoTerminationAnnouncedOnlyByTheCaseManager:
     @pytest.mark.spec("BT-17-008")
     @pytest.mark.spec("RSH-08-003")
     @pytest.mark.spec("CM-31-010")
-    def test_active_replica_writes_nothing_and_sends_nothing(self):
+    def test_active_replica_writes_nothing_and_sends_nothing(self) -> None:
         """An active replica takes the teardown from the ledger (#3814).
 
         Its stream is not paused, so ``AwaitsEmbargoEndingNoticeNode`` refuses
@@ -414,11 +416,13 @@ class TestEmbargoTerminationTeardownFailuresSurface:
     """Only "nothing to tear down" falls back; a failed teardown fails (#2255)."""
 
     @pytest.mark.spec("HP-01-003")
-    def test_failed_teardown_step_fails_the_tree(self, monkeypatch):
+    def test_failed_teardown_step_fails_the_tree(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         """A teardown step that fails is not absorbed as "was not active"."""
         from vultron.core.behaviors.embargo.nodes import ClearActiveEmbargoNode
 
-        def _fail(self):
+        def _fail(self: ClearActiveEmbargoNode) -> Status:
             self.feedback_message = "could not clear active embargo"
             return py_trees.common.Status.FAILURE
 
@@ -457,7 +461,7 @@ class TestEmbargoTerminationTeardownFailuresSurface:
         )
         factory.announce_embargo.assert_not_called()
 
-    def test_already_exited_embargo_is_not_torn_down_again(self):
+    def test_already_exited_embargo_is_not_torn_down_again(self) -> None:
         """A Remove of an already-terminated embargo falls back to success."""
         case, _, dl = make_case_with_manager("atrt5", em_state=EM.EXITED)
         _, embargo = make_case_and_embargo("atrt5")

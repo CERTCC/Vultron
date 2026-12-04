@@ -37,6 +37,7 @@ from vultron.errors import (
     VultronActivityConstructionError,
     VultronAlreadyExistsError,
     VultronNotFoundError,
+    VultronValidationError,
 )
 from vultron.wire.as2.errors import VultronParseError
 from vultron.wire.as2.factories import (
@@ -75,9 +76,10 @@ def _proposal_as_received(proposal: dict, label: str) -> as_CaseProposal:
     form is the JSON itself (:func:`object_as_carried`).
 
     Raises:
-        VultronActivityConstructionError: *proposal*, or the Offer it
-            carries, is not valid.  The proposal is peer-supplied, so a
-            malformed one is a protocol outcome, never an internal error.
+        VultronValidationError: *proposal*, or the Offer it carries, is not
+            valid.  The proposal is peer-supplied, so a malformed one refuses
+            the sender's message (a ``VultronRefusalError``), never an
+            internal error (BTND-09-004).
     """
     try:
         # Validated as the parser validated it on arrival: a key no
@@ -97,7 +99,7 @@ def _proposal_as_received(proposal: dict, label: str) -> as_CaseProposal:
         VultronParseError,
         VultronActivityConstructionError,
     ) as exc:
-        raise VultronActivityConstructionError(
+        raise VultronValidationError(
             f"{label}: the proposal to embed is not a valid as_CaseProposal"
         ) from exc
     return object_as_carried(wire_proposal, proposal)
@@ -257,12 +259,12 @@ class _ProposalsMixin:
         # proposal with no proposer is refused here rather than needing a
         # downstream guard for a case that cannot reach one.
         #
-        # Wrapped as a VultronError, the way the sibling factory wraps its own
-        # construction failures: the proposal is peer-supplied, so a malformed
-        # one is a protocol outcome.  A bare ValidationError crosses the port
-        # boundary as a non-VultronError, which BTBridge classifies as
-        # internal_error=True — reporting someone else's bad message as a fault
-        # in this service.
+        # Wrapped as a VultronValidationError: the proposal is peer-supplied,
+        # so a malformed one refuses the sender's message.  Any other error
+        # crossing the port boundary, a bare ValidationError or a
+        # construction error included, is one BTBridge classifies as
+        # internal_error=True — reporting someone else's bad message as a
+        # fault in this service (BTND-09-004).
         wire_proposal = _proposal_as_received(proposal, "reject_case_proposal")
         try:
             self._dl.create(wire_proposal)

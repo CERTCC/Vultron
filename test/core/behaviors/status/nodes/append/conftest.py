@@ -22,6 +22,7 @@ from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.core.behaviors.bridge import BTBridge
 from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.case_participant import CaseParticipant
+from vultron.core.models.participant_status import ParticipantStatus
 from vultron.enums.roles import CVDRole
 from vultron.wire.as2.vocab.objects.case_status import as_ParticipantStatus
 from vultron.wire.as2.vocab.objects.vulnerability_case import (  # noqa: F401
@@ -37,19 +38,19 @@ STATUS_ID = "https://example.org/cases/case-01/statuses/s1"
 
 
 @pytest.fixture
-def dl():
+def dl() -> SqliteDataLayer:
     # ACTOR_ID's own store: every tree in this package executes as ACTOR_ID,
     # and a BT's store follows its executing actor (ADR-0073).
     return SqliteDataLayer("sqlite:///:memory:", actor_id=ACTOR_ID)
 
 
 @pytest.fixture
-def bridge(dl):
+def bridge(dl: SqliteDataLayer) -> BTBridge:
     return BTBridge(datalayer=dl)
 
 
 @pytest.fixture
-def participant():
+def participant() -> CaseParticipant:
     return make(
         CaseParticipant,
         id_=PARTICIPANT_ID,
@@ -60,12 +61,16 @@ def participant():
 
 
 @pytest.fixture
-def status_obj():
+def status_obj() -> ParticipantStatus:
     return make(as_ParticipantStatus, id_=STATUS_ID, context=CASE_ID)
 
 
 @pytest.fixture
-def populated_dl(dl, participant, status_obj):
+def populated_dl(
+    dl: SqliteDataLayer,
+    participant: CaseParticipant,
+    status_obj: ParticipantStatus,
+) -> SqliteDataLayer:
     case_manager_participant = make(
         CaseParticipant,
         id_=CM_PARTICIPANT_ID,
@@ -89,5 +94,5 @@ def populated_dl(dl, participant, status_obj):
 
 
 @pytest.fixture
-def populated_bridge(populated_dl):
+def populated_bridge(populated_dl: SqliteDataLayer) -> BTBridge:
     return BTBridge(datalayer=populated_dl)

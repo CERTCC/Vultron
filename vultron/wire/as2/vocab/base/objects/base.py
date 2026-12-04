@@ -16,9 +16,9 @@
 
 from collections.abc import Sequence
 from datetime import datetime, timedelta
-from typing import Any, TypeAlias, cast
+from typing import TypeAlias, cast
 
-import isodate  # type: ignore[import-untyped]
+import isodate
 from pydantic import ConfigDict, Field, field_serializer, field_validator
 
 from vultron.core.models._helpers import as_utc, format_timestamp
@@ -107,7 +107,7 @@ class as_Object(as_Base):
 
     @field_validator("duration", mode="before")
     @classmethod
-    def validate_duration(cls, value: Any) -> timedelta | None:
+    def validate_duration(cls, value: object) -> timedelta | None:
         if value is None:
             return value
         if isinstance(value, timedelta):
@@ -204,7 +204,7 @@ as_CollectionValue: TypeAlias = as_Object | CoreObject | NonEmptyString | None
 as_Object.model_rebuild()
 
 
-def main():
+def main() -> None:
     o = as_Object(published=None, updated=None)
     print(o.to_json(indent=2))
     print(o.model_dump(exclude_none=True))

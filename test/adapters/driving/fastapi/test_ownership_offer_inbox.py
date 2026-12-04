@@ -54,7 +54,11 @@ from vultron.adapters.driving.fastapi.inbox_orchestration import (
     FastAPIIngressAdapter,
 )
 from vultron.adapters.outbox_sealed_body import read_sealed_body_dict
-from vultron.core.behaviors.inbox import InboxOutcomeStatus, process_payload
+from vultron.core.behaviors.inbox import (
+    InboxOutcome,
+    InboxOutcomeStatus,
+    process_payload,
+)
 from vultron.core.models.case_ledger_entry import CaseLedgerEntry
 from vultron.core.models.events import MessageSemantics
 from vultron.wire.as2.factories import recommend_actor_activity
@@ -136,7 +140,7 @@ def _ownership_offer_body(vendor_dl: SqliteDataLayer) -> dict[str, Any]:
     return body
 
 
-def _deliver(dl: SqliteDataLayer, body: dict[str, Any]):
+def _deliver(dl: SqliteDataLayer, body: dict[str, Any]) -> InboxOutcome:
     return process_payload(
         body,
         FastAPIIngressAdapter(dl=dl),
@@ -178,8 +182,8 @@ def _assert_committed_with_inline_transferee(dl: SqliteDataLayer) -> None:
 @pytest.mark.spec("CLP-07-006")
 @pytest.mark.spec("DL-08-003")
 def test_ownership_offer_commits_when_the_case_manager_holds_no_transferee_profile(
-    case_actor_dl, vendor_dl
-):
+    case_actor_dl: SqliteDataLayer, vendor_dl: SqliteDataLayer
+) -> None:
     assert case_actor_dl.read(_COORDINATOR_ID) is None
 
     outcome = _deliver(case_actor_dl, _ownership_offer_body(vendor_dl))
@@ -193,8 +197,8 @@ def test_ownership_offer_commits_when_the_case_manager_holds_no_transferee_profi
 @pytest.mark.spec("CLP-07-006")
 @pytest.mark.spec("CM-21-005")
 def test_ownership_offer_after_a_recommendation_is_made_and_committed(
-    case_actor_dl, vendor_dl
-):
+    case_actor_dl: SqliteDataLayer, vendor_dl: SqliteDataLayer
+) -> None:
     """The rvcv-handoff order: an ``Offer(Actor)[target=VulnerabilityCase]`` comes first
     (#4843).
 

@@ -25,7 +25,9 @@ patching them out with ``nullcontext`` would let the assertion propagate and
 prove nothing (vultron/demo/AGENTS.md § causal gating, rule 8).
 """
 
+from collections.abc import Callable
 from contextlib import ExitStack
+from typing import Any
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -43,6 +45,7 @@ from vultron.demo.helpers.sync import (
     run_sync_verification_phase,
     wait_for_replica_ledger_coverage,
 )
+from vultron.demo.utils import DataLayerClient
 from vultron.demo.utils.failures import _demo_failures
 
 #: Clear the process-global failure accumulator around every test.
@@ -59,11 +62,18 @@ def _client(name: str) -> MagicMock:
     return client
 
 
-def _capture_coverage_timeouts():
+def _capture_coverage_timeouts() -> tuple[
+    dict[int, float], Callable[[Any, Any, Any, Any], None]
+]:
     """Return ``(timeouts_by_client_id, fake_wait)`` recording each call."""
     timeouts: dict[int, float] = {}
 
-    def _fake(client, case_id, expected_tail_index, timeout_seconds):
+    def _fake(
+        client: DataLayerClient,
+        case_id: str,
+        expected_tail_index: int,
+        timeout_seconds: float,
+    ) -> None:
         timeouts[id(client)] = timeout_seconds
 
     return timeouts, _fake
@@ -75,7 +85,9 @@ def _capture_coverage_timeouts():
 
 
 class TestWaitForReplicaLedgerCoverage:
-    def test_skips_every_replica_wait_when_authority_tail_is_empty(self):
+    def test_skips_every_replica_wait_when_authority_tail_is_empty(
+        self,
+    ) -> None:
         """No authority entries → nothing to cover → no per-replica poll.
 
         The one failure recorded names the *authority*: the writer is at
@@ -102,13 +114,21 @@ class TestWaitForReplicaLedgerCoverage:
         assert failure.startswith("GATE FAILED")
         assert auth.base_url in failure
         assert "holds no CaseLedgerEntry" in failure
-        assert "R1" not in failure and "R2" not in failure
+        assert "R1" not in failure
+        assert "R2" not in failure
 
-    def test_polls_every_replica_in_order_against_the_authority_tail(self):
+    def test_polls_every_replica_in_order_against_the_authority_tail(
+        self,
+    ) -> None:
         replicas = [(_client(f"r{i}"), f"R{i}") for i in range(3)]
         calls: list[tuple[int, int]] = []
 
-        def _fake(client, case_id, expected_tail_index, timeout_seconds):
+        def _fake(
+            client: DataLayerClient,
+            case_id: str,
+            expected_tail_index: int,
+            timeout_seconds: float,
+        ) -> None:
             assert case_id == _CASE_ID
             calls.append((id(client), expected_tail_index))
 
@@ -127,7 +147,9 @@ class TestWaitForReplicaLedgerCoverage:
             )
         assert calls == [(id(c), 5) for c, _ in replicas]
 
-    def test_budgets_never_fall_below_what_any_scenario_carried_before(self):
+    def test_budgets_never_fall_below_what_any_scenario_carried_before(
+        self,
+    ) -> None:
         """The shared defaults are the widest budgets the copies used (#1911, #2337).
 
         Before extraction the early-replica budget was the primitive's 30 s
@@ -143,7 +165,9 @@ class TestWaitForReplicaLedgerCoverage:
         assert LATE_JOINER_COVERAGE_TIMEOUT >= 45.0
         assert LATE_JOINER_COVERAGE_TIMEOUT > LEDGER_COVERAGE_TIMEOUT
 
-    def test_late_joiner_gets_late_joiner_budget_and_others_the_default(self):
+    def test_late_joiner_gets_late_joiner_budget_and_others_the_default(
+        self,
+    ) -> None:
         """Late joiners catch up from genesis and get the extended budget."""
         early, late = _client("early"), _client("late")
         timeouts, fake = _capture_coverage_timeouts()
@@ -164,7 +188,9 @@ class TestWaitForReplicaLedgerCoverage:
         assert timeouts[id(late)] == LATE_JOINER_COVERAGE_TIMEOUT
         assert timeouts[id(early)] == LEDGER_COVERAGE_TIMEOUT
 
-    def test_default_timeout_parameter_is_honoured_for_early_replicas(self):
+    def test_default_timeout_parameter_is_honoured_for_early_replicas(
+        self,
+    ) -> None:
         """A scenario may pass another named constant; late joiners keep theirs."""
         early, late = _client("early"), _client("late")
         timeouts, fake = _capture_coverage_timeouts()
@@ -186,12 +212,19 @@ class TestWaitForReplicaLedgerCoverage:
         assert timeouts[id(early)] == CROSS_CONTAINER_TIMEOUT
         assert timeouts[id(late)] == LATE_JOINER_COVERAGE_TIMEOUT
 
-    def test_replica_timeout_is_accumulated_and_the_loop_continues(self):
+    def test_replica_timeout_is_accumulated_and_the_loop_continues(
+        self,
+    ) -> None:
         """A raising per-replica wait is recorded, not propagated (DEMOCI-01-014)."""
         first, second = _client("first"), _client("second")
         polled: list[int] = []
 
-        def _fake(client, case_id, expected_tail_index, timeout_seconds):
+        def _fake(
+            client: DataLayerClient,
+            case_id: str,
+            expected_tail_index: int,
+            timeout_seconds: float,
+        ) -> None:
             polled.append(id(client))
             if client is first:
                 raise AssertionError("Timed out waiting for coverage")
@@ -214,11 +247,16 @@ class TestWaitForReplicaLedgerCoverage:
         assert len(failures) == 1
         assert "First ledger coverage" in failures[0]
 
-    def test_returns_only_the_replicas_whose_wait_passed(self):
+    def test_returns_only_the_replicas_whose_wait_passed(self) -> None:
         """The covered list lets a caller gate dependent steps (EDF-06-005)."""
         first, second = _client("first"), _client("second")
 
-        def _fake(client, case_id, expected_tail_index, timeout_seconds):
+        def _fake(
+            client: DataLayerClient,
+            case_id: str,
+            expected_tail_index: int,
+            timeout_seconds: float,
+        ) -> None:
             if client is first:
                 raise AssertionError("Timed out waiting for coverage")
 
@@ -237,7 +275,7 @@ class TestWaitForReplicaLedgerCoverage:
             )
         assert covered == [second]
 
-    def test_empty_authority_tail_covers_no_replica(self):
+    def test_empty_authority_tail_covers_no_replica(self) -> None:
         """Nothing to cover → nothing covered → dependent checks are skipped."""
         replicas = [(_client("r1"), "R1"), (_client("r2"), "R2")]
         with patch.object(
@@ -250,7 +288,7 @@ class TestWaitForReplicaLedgerCoverage:
             )
         assert covered == []
 
-    def test_causal_wait_records_gate_failure(self):
+    def test_causal_wait_records_gate_failure(self) -> None:
         """Pre-notes use: a coverage timeout is a GATE FAILED (EDF-06-005)."""
         with (
             patch.object(
@@ -287,7 +325,7 @@ _COLLABORATOR_MODULES = {
 }
 
 
-def _phase_patches(**overrides):
+def _phase_patches(**overrides: Any) -> dict[str, MagicMock]:
     """Patch every collaborator of the phase helper where it is looked up."""
     defaults = {
         "wait_for_case_on_container": MagicMock(),
@@ -300,7 +338,7 @@ def _phase_patches(**overrides):
     return defaults
 
 
-def _run_phase(mocks, **kwargs):
+def _run_phase(mocks: dict[str, MagicMock], **kwargs: Any) -> None:
     """Run the phase helper with every collaborator in *mocks* patched."""
     with ExitStack() as stack:
         for name, replacement in mocks.items():
@@ -311,7 +349,13 @@ def _run_phase(mocks, **kwargs):
 
 
 class TestRunSyncVerificationPhase:
-    def _kwargs(self, reporter, auth, replicas, **extra):
+    def _kwargs(
+        self,
+        reporter: MagicMock,
+        auth: MagicMock,
+        replicas: list[tuple[MagicMock, str]],
+        **extra: Any,
+    ) -> dict[str, Any]:
         base = dict(
             auth_client=auth,
             auth_label="Authority",
@@ -324,7 +368,7 @@ class TestRunSyncVerificationPhase:
         base.update(extra)
         return base
 
-    def test_skips_coverage_wait_when_reporter_case_not_seeded(self):
+    def test_skips_coverage_wait_when_reporter_case_not_seeded(self) -> None:
         """The SYNC-15 gate skips the coverage waits when the Reporter lacks the case.
 
         Collapses the eight identical per-scenario tests (AC-5, #3846).
@@ -352,7 +396,7 @@ class TestRunSyncVerificationPhase:
 
     def test_composes_gate_coverage_participants_and_state_checks_in_order(
         self,
-    ):
+    ) -> None:
         reporter, auth, late = (
             _client("reporter"),
             _client("auth"),
@@ -414,7 +458,9 @@ class TestRunSyncVerificationPhase:
         )
         assert _demo_failures == []
 
-    def test_declares_no_participant_wait_when_no_participants_expected(self):
+    def test_declares_no_participant_wait_when_no_participants_expected(
+        self,
+    ) -> None:
         """rcv-reject declares no participant set: no participant poll runs."""
         reporter, auth = _client("reporter"), _client("auth")
         mocks = _phase_patches()
@@ -425,7 +471,9 @@ class TestRunSyncVerificationPhase:
         mocks["verify_replica_state"].assert_not_called()
         mocks["wait_for_contiguous_ledger_coverage"].assert_called_once()
 
-    def test_late_joiners_and_coverage_budgets_reach_the_coverage_loop(self):
+    def test_late_joiners_and_coverage_budgets_reach_the_coverage_loop(
+        self,
+    ) -> None:
         reporter, auth, late = (
             _client("reporter"),
             _client("auth"),
@@ -447,7 +495,7 @@ class TestRunSyncVerificationPhase:
 
     def test_state_check_is_skipped_for_a_replica_whose_coverage_gate_failed(
         self,
-    ):
+    ) -> None:
         """One causal event → one recorded failure, not a cascade (#1911, #2361).
 
         Successor to rv's ``test_sync_verification_skips_replica_check_when_
@@ -461,7 +509,12 @@ class TestRunSyncVerificationPhase:
             _client("o"),
         )
 
-        def _coverage(client, case_id, expected_tail_index, timeout_seconds):
+        def _coverage(
+            client: DataLayerClient,
+            case_id: str,
+            expected_tail_index: int,
+            timeout_seconds: float,
+        ) -> None:
             if client is reporter:
                 raise AssertionError("Timed out waiting for coverage")
 
@@ -484,7 +537,9 @@ class TestRunSyncVerificationPhase:
         assert failure.startswith("GATE FAILED")
         assert "Reporter ledger coverage" in failure
 
-    def test_state_checks_are_skipped_when_the_reporter_gate_fails(self):
+    def test_state_checks_are_skipped_when_the_reporter_gate_fails(
+        self,
+    ) -> None:
         reporter, auth = _client("reporter"), _client("auth")
         mocks = _phase_patches(
             wait_for_case_on_container=MagicMock(
@@ -503,7 +558,9 @@ class TestRunSyncVerificationPhase:
         mocks["verify_replica_state"].assert_not_called()
         assert len(_demo_failures) == 1
 
-    def test_state_checks_are_skipped_when_the_authority_tail_is_empty(self):
+    def test_state_checks_are_skipped_when_the_authority_tail_is_empty(
+        self,
+    ) -> None:
         """An empty authority ledger is one GATE FAILED naming the authority.
 
         The replica-state comparison is not run: it could only add a second,
@@ -529,7 +586,9 @@ class TestRunSyncVerificationPhase:
         assert failure.startswith("GATE FAILED")
         assert auth.base_url in failure
 
-    def test_state_check_failure_is_accumulated_with_authority_label(self):
+    def test_state_check_failure_is_accumulated_with_authority_label(
+        self,
+    ) -> None:
         reporter, auth = _client("reporter"), _client("auth")
         mocks = _phase_patches(
             verify_replica_state=MagicMock(

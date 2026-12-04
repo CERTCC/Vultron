@@ -97,7 +97,7 @@ KNOWN_VIOLATIONS: frozenset[str] = frozenset(
 )
 
 
-def test_demo_does_not_import_bt():
+def test_demo_does_not_import_bt() -> None:
     """vultron/demo/ must not import from vultron/bt/ except the CLI aggregator.
 
     Spec: ARCH-01-006

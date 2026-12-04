@@ -86,7 +86,7 @@ def collapse_duplicate_spellings(
     return {k: v for k, v in data.items() if k not in drops}
 
 
-def strip_annotated(annotation: Any) -> Any:
+def strip_annotated(annotation: object) -> object:
     """Return the bare type under an ``Annotated[...]``, else *annotation*.
 
     The IRI branch of every reference union is ``NonEmptyString``, an
@@ -240,7 +240,9 @@ def absent_times_as_none(
     return data
 
 
-def project_wire_snapshot_to_core(cls: type[BaseModel], data: Any) -> Any:
+def project_wire_snapshot_to_core(
+    cls: type[BaseModel], data: object
+) -> object:
     """Rename a wire-rendered snapshot's camelCase keys to *cls*'s field names.
 
     A ledger ``payloadSnapshot`` embeds objects in AS2 wire shape (camelCase,

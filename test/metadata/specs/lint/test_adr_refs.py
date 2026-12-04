@@ -2,6 +2,7 @@
 checks (MS-14-001, MS-14-013, SR-02-020).
 """
 
+from pathlib import Path
 from typing import cast
 
 import pytest
@@ -18,7 +19,7 @@ from vultron.metadata.specs.lint import lint
 from vultron.metadata.specs.registry import SpecRegistry
 
 
-def _write_successor_stub(adr_dir, num, supersedes):
+def _write_successor_stub(adr_dir: Path, num: str, supersedes: str) -> None:
     """Write an accepted ADR that records the ADR it supersedes (MS-14-011).
 
     A supersession link must be recorded on both ADRs, so a fixture retiring
@@ -27,7 +28,9 @@ def _write_successor_stub(adr_dir, num, supersedes):
     write_adr_stub(adr_dir, f"{num}-stub.md", supersedes=supersedes)
 
 
-def test_lint_adr_ref_missing_emits_warn(tmp_path, capsys):
+def test_lint_adr_ref_missing_emits_warn(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
     """A rationale referencing ADR-0099 that has no file emits a [WARN]."""
     data = _minimal_spec(extra={"rationale": "Derived from ADR-0099."})
     write_yaml(tmp_path, data)
@@ -39,7 +42,9 @@ def test_lint_adr_ref_missing_emits_warn(tmp_path, capsys):
     assert "ADR-0099" in captured.out
 
 
-def test_lint_adr_ref_present_no_warn(tmp_path, capsys):
+def test_lint_adr_ref_present_no_warn(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
     """A rationale referencing ADR-0099 when the file exists emits no warning."""
     data = _minimal_spec(extra={"rationale": "Derived from ADR-0099."})
     write_yaml(tmp_path, data)
@@ -50,7 +55,9 @@ def test_lint_adr_ref_present_no_warn(tmp_path, capsys):
     assert "ADR-0099" not in captured.out
 
 
-def test_lint_adr_ref_no_adr_dir_skips_check(tmp_path, capsys):
+def test_lint_adr_ref_no_adr_dir_skips_check(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
     """When adr_dir does not exist the check is silently skipped."""
     data = _minimal_spec(extra={"rationale": "Derived from ADR-0099."})
     write_yaml(tmp_path, data)
@@ -61,7 +68,9 @@ def test_lint_adr_ref_no_adr_dir_skips_check(tmp_path, capsys):
     assert "ADR-0099" not in captured.out
 
 
-def test_lint_adr_ref_suppress(tmp_path, capsys):
+def test_lint_adr_ref_suppress(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
     """dangling_adr_ref can be suppressed via lint_suppress."""
     data = _minimal_spec(
         extra={
@@ -77,7 +86,9 @@ def test_lint_adr_ref_suppress(tmp_path, capsys):
     assert "ADR-0099" not in captured.out
 
 
-def test_lint_adr_ref_rationale_without_adr_no_warn(tmp_path, capsys):
+def test_lint_adr_ref_rationale_without_adr_no_warn(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
     """A rationale that names no ADR produces no ADR warning."""
     data = _minimal_spec()
     write_yaml(tmp_path, data)
@@ -93,7 +104,9 @@ def test_lint_adr_ref_rationale_without_adr_no_warn(tmp_path, capsys):
 # ---------------------------------------------------------------------------
 
 
-def _write_adr(adr_dir, num, status=None, body=""):
+def _write_adr(
+    adr_dir: Path, num: str, status: str | None = None, body: str = ""
+) -> None:
     """Write an ADR file; omit the status line entirely when status is None."""
     fm = (
         f"---\nstatus: {status}\ncreated: 2020-01-01\nupdated: 2020-01-01\nrevision: 1\nstatus_override: test fixture\n---\n"
@@ -103,7 +116,9 @@ def _write_adr(adr_dir, num, status=None, body=""):
     (adr_dir / f"{num}-stub.md").write_text(f"{fm}# ADR-{num}\n{body}\n")
 
 
-def test_lint_adr_missing_status_is_hard_error(tmp_path, capsys):
+def test_lint_adr_missing_status_is_hard_error(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
     """An ADR with no status frontmatter is a hard error (MS-14-001)."""
     write_yaml(tmp_path, _minimal_spec())
     adr_dir = _make_adr_dir(tmp_path)
@@ -115,7 +130,9 @@ def test_lint_adr_missing_status_is_hard_error(tmp_path, capsys):
     assert "0099" in captured.err
 
 
-def test_lint_adr_invalid_status_is_hard_error(tmp_path, capsys):
+def test_lint_adr_invalid_status_is_hard_error(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
     """An ADR with an unknown status value is a hard error (MS-14-001)."""
     write_yaml(tmp_path, _minimal_spec())
     adr_dir = _make_adr_dir(tmp_path)
@@ -126,7 +143,7 @@ def test_lint_adr_invalid_status_is_hard_error(tmp_path, capsys):
     assert "MS-14-001" in captured.err
 
 
-def test_lint_adr_superseded_status_ok(tmp_path):
+def test_lint_adr_superseded_status_ok(tmp_path: Path) -> None:
     """A superseded ADR with a resolvable superseded_by target is valid."""
     write_yaml(tmp_path, _minimal_spec())
     adr_dir = _make_adr_dir(tmp_path)
@@ -138,7 +155,7 @@ def test_lint_adr_superseded_status_ok(tmp_path):
     assert result == 0
 
 
-def test_lint_adr_superseded_inline_form_ok(tmp_path):
+def test_lint_adr_superseded_inline_form_ok(tmp_path: Path) -> None:
     """The inline 'superseded by <link>' MADR form is accepted and resolved."""
     write_yaml(tmp_path, _minimal_spec())
     adr_dir = _make_adr_dir(tmp_path)
@@ -150,7 +167,9 @@ def test_lint_adr_superseded_inline_form_ok(tmp_path):
     assert result == 0
 
 
-def test_lint_adr_superseded_without_target_is_hard_error(tmp_path, capsys):
+def test_lint_adr_superseded_without_target_is_hard_error(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
     """A retired ADR missing superseded_by is a hard error (MS-14-004)."""
     write_yaml(tmp_path, _minimal_spec())
     adr_dir = _make_adr_dir(tmp_path)
@@ -163,7 +182,9 @@ def test_lint_adr_superseded_without_target_is_hard_error(tmp_path, capsys):
     assert "superseded_by" in captured.err
 
 
-def test_lint_adr_accepted_with_provisional_prose_warns(tmp_path, capsys):
+def test_lint_adr_accepted_with_provisional_prose_warns(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
     """status: accepted + provisional prose is an advisory warning (MS-14-013)."""
     write_yaml(tmp_path, _minimal_spec())
     adr_dir = _make_adr_dir(tmp_path)
@@ -180,7 +201,9 @@ def test_lint_adr_accepted_with_provisional_prose_warns(tmp_path, capsys):
     assert "[WARN]" in captured.out
 
 
-def test_lint_adr_accepted_provisional_status_no_warn(tmp_path, capsys):
+def test_lint_adr_accepted_provisional_status_no_warn(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
     """accepted-provisional + provisional prose is consistent — no warning."""
     write_yaml(tmp_path, _minimal_spec())
     adr_dir = _make_adr_dir(tmp_path)
@@ -201,7 +224,9 @@ def test_lint_adr_accepted_provisional_status_no_warn(tmp_path, capsys):
 # ---------------------------------------------------------------------------
 
 
-def test_lint_structured_adr_ref_missing_is_hard_error(tmp_path, capsys):
+def test_lint_structured_adr_ref_missing_is_hard_error(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
     """A structured adr: target with no ADR file is a hard error."""
     data = _minimal_spec(extra={"adr": ["ADR-0099"]})
     write_yaml(tmp_path, data)
@@ -212,7 +237,9 @@ def test_lint_structured_adr_ref_missing_is_hard_error(tmp_path, capsys):
     assert "ADR-0099" in captured.err
 
 
-def test_lint_structured_adr_ref_present_ok(tmp_path, capsys):
+def test_lint_structured_adr_ref_present_ok(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
     """A structured adr: target that resolves to a file is clean."""
     data = _minimal_spec(extra={"adr": ["ADR-0099"]})
     write_yaml(tmp_path, data)
@@ -221,7 +248,7 @@ def test_lint_structured_adr_ref_present_ok(tmp_path, capsys):
     assert result == 0
 
 
-def test_lint_structured_adr_ref_resolves_to_archived(tmp_path):
+def test_lint_structured_adr_ref_resolves_to_archived(tmp_path: Path) -> None:
     """A structured adr: target in docs/adr/archived/ resolves (no error)."""
     data = _minimal_spec(extra={"adr": ["ADR-0099"]})
     write_yaml(tmp_path, data)
@@ -236,7 +263,9 @@ def test_lint_structured_adr_ref_resolves_to_archived(tmp_path):
     assert result == 0
 
 
-def test_lint_adr_status_prose_suppress(tmp_path, capsys):
+def test_lint_adr_status_prose_suppress(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
     """lint_suppress: [status_prose_contradiction] silences the MS-14-013 warn."""
     write_yaml(tmp_path, _minimal_spec())
     adr_dir = _make_adr_dir(tmp_path)
@@ -253,8 +282,8 @@ def test_lint_adr_status_prose_suppress(tmp_path, capsys):
 
 @pytest.mark.spec("MS-14-021")
 def test_lint_adr_status_disagreeing_with_epoch_is_not_a_lint_failure(
-    tmp_path, capsys
-):
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
     """The clock alone never fails the full lint: a stale status is the drift
     report's and the diff-based edit check's, not spec-lint's (#4340)."""
     write_yaml(tmp_path, _minimal_spec())
@@ -265,7 +294,9 @@ def test_lint_adr_status_disagreeing_with_epoch_is_not_a_lint_failure(
 
 
 @pytest.mark.spec("MS-14-010")
-def test_lint_warns_on_a_proposed_adr_with_tested_dependents(tmp_path):
+def test_lint_warns_on_a_proposed_adr_with_tested_dependents(
+    tmp_path: Path,
+) -> None:
     """A tested dependent ends epoch 1 with no clock, so spec-lint can say so;
     it warns, and never tells a human to promote with an override."""
     adr_dir = _make_adr_dir(tmp_path)

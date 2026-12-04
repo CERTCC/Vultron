@@ -55,6 +55,7 @@ from typing import cast
 import py_trees
 from py_trees.common import Access
 
+from vultron.core.behaviors.blackboard_read import value_if_set
 from vultron.core.behaviors.call_out.answer import CallOutAnswer
 from vultron.core.behaviors.call_out.bundles.base import CallOutBundle
 from vultron.core.behaviors.call_out.capabilities.report_management.publication.advisory import (
@@ -125,10 +126,7 @@ class DraftAdvisoryArtifactByProjection(DraftAdvisoryArtifactCapability):
             self._run.register_key(key, Access.READ)
 
     def _run_value(self, key: str) -> object | None:
-        try:
-            value: object = self._run.get(key)
-        except KeyError:
-            return None
+        value: object = value_if_set(self._run, key)
         return value
 
     def answer(self) -> CallOutAnswer:
@@ -178,28 +176,28 @@ class PublicationCallOutBundle(CallOutBundle):
     """
 
     prioritize_publication_intents_factory: CallOutBackendFactory = field(
-        default=always_succeed_as(PrioritizePublicationIntentsCapability)  # type: ignore[assignment]
+        default=always_succeed_as(PrioritizePublicationIntentsCapability)
     )
     prepare_exploit_factory: CallOutBackendFactory = field(
-        default=always_succeed_as(PrepareExploitCapability)  # type: ignore[assignment]
+        default=always_succeed_as(PrepareExploitCapability)
     )
     prepare_fix_factory: CallOutBackendFactory = field(
-        default=always_succeed_as(PrepareFixCapability)  # type: ignore[assignment]
+        default=always_succeed_as(PrepareFixCapability)
     )
     prepare_report_factory: CallOutBackendFactory = field(
-        default=always_succeed_as(PrepareReportCapability)  # type: ignore[assignment]
+        default=always_succeed_as(PrepareReportCapability)
     )
     draft_advisory_artifact_factory: CallOutBackendFactory = field(
-        default=_draft_by_projection  # type: ignore[assignment]
+        default=_draft_by_projection
     )
     review_advisory_draft_factory: CallOutBackendFactory = field(
-        default=always_succeed_as(ReviewAdvisoryDraftCapability)  # type: ignore[assignment]
+        default=always_succeed_as(ReviewAdvisoryDraftCapability)
     )
     revise_advisory_draft_factory: CallOutBackendFactory = field(
-        default=always_succeed_as(ReviseAdvisoryDraftCapability)  # type: ignore[assignment]
+        default=always_succeed_as(ReviseAdvisoryDraftCapability)
     )
     submit_advisory_artifact_factory: CallOutBackendFactory = field(
-        default=always_succeed_as(SubmitAdvisoryArtifactCapability)  # type: ignore[assignment]
+        default=always_succeed_as(SubmitAdvisoryArtifactCapability)
     )
 
 

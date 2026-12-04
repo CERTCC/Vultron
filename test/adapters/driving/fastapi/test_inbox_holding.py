@@ -58,6 +58,7 @@ from vultron.wire.as2.parser import parse_activity
 from vultron.wire.as2.typed_reference import is_case_reference
 from vultron.wire.as2.vocab.base.objects.activities.transitive import (
     as_Announce,
+    as_TransitiveActivity,
 )
 from vultron.wire.as2.vocab.base.objects.object_types import as_Note
 from vultron.wire.as2.vocab.objects.vulnerability_case import (
@@ -94,16 +95,23 @@ def _add_note_body(content: str = "carried") -> dict[str, Any]:
     )
 
 
-def _routed(dl: SqliteDataLayer, body: dict[str, Any], **kwargs: Any) -> Any:
+def _routed(
+    dl: SqliteDataLayer, body: dict[str, Any], **kwargs: Any
+) -> as_TransitiveActivity:
     ingress = FastAPIIngressAdapter(dl=dl, **kwargs)
     parsed = ingress.parse(body)
     assert parsed is not None
-    return ingress.rehydrate(parsed)
+    routed = ingress.rehydrate(parsed)
+    assert isinstance(routed, as_TransitiveActivity)
+    return routed
 
 
 @pytest.mark.spec("CLP-10-017", "IO-03-004", "DL-06-006")
-def test_rehydrate_routes_the_inline_object_without_storing_it(dl):
+def test_rehydrate_routes_the_inline_object_without_storing_it(
+    dl: SqliteDataLayer,
+) -> None:
     routed = _routed(dl, _add_note_body())
+    assert isinstance(routed, as_TransitiveActivity)
 
     assert getattr(routed.object_, "id_", None) == _NOTE_ID
     assert getattr(routed.object_, "content", None) == "carried"
@@ -115,8 +123,8 @@ def test_rehydrate_routes_the_inline_object_without_storing_it(dl):
 @pytest.mark.spec("VM-06-013", "SE-01-006")
 @pytest.mark.parametrize("type_", ["CoreActor", "VultronPerson", "NoSuchType"])
 def test_an_inline_object_of_a_type_the_wire_names_not_routes_as_no_object(
-    dl, type_: str
-):
+    dl: SqliteDataLayer, type_: str
+) -> None:
     """An inline object whose ``type`` names no wire class routes no pattern.
 
     ``CoreActor`` is a core class name, not an AS2 type.  Read as that core
@@ -146,11 +154,14 @@ def test_an_inline_object_of_a_type_the_wire_names_not_routes_as_no_object(
 
 @pytest.mark.spec("IO-03-004")
 @pytest.mark.spec("IO-03-008")
-def test_rehydrate_routes_the_inline_object_as_sent_over_a_held_copy(dl):
+def test_rehydrate_routes_the_inline_object_as_sent_over_a_held_copy(
+    dl: SqliteDataLayer,
+) -> None:
     """A held object under the inline object's id never takes its place."""
     dl.create(make(as_Note, id_=_NOTE_ID, content="held", context=_CASE_ID))
 
     routed = _routed(dl, _add_note_body(content="sender's"))
+    assert isinstance(routed, as_TransitiveActivity)
 
     assert getattr(routed.object_, "content", None) == "sender's"
     held = dl.read(_NOTE_ID)
@@ -158,7 +169,9 @@ def test_rehydrate_routes_the_inline_object_as_sent_over_a_held_copy(dl):
 
 
 @pytest.mark.spec("IO-03-008")
-def test_rehydrate_resolves_a_bare_reference_from_the_receivers_store(dl):
+def test_rehydrate_resolves_a_bare_reference_from_the_receivers_store(
+    dl: SqliteDataLayer,
+) -> None:
     """A bare id names an object and carries nothing, so the held one fills it."""
     dl.create(make(as_Note, id_=_NOTE_ID, content="held", context=_CASE_ID))
     bare = resigned(
@@ -174,7 +187,9 @@ def test_rehydrate_resolves_a_bare_reference_from_the_receivers_store(dl):
 
 @pytest.mark.spec("IO-03-004", "CBT-03-001", "DL-06-006", "VM-08-002")
 @pytest.mark.spec("IO-03-009")
-def test_deferred_activity_replays_with_its_inline_object(dl):
+def test_deferred_activity_replays_with_its_inline_object(
+    dl: SqliteDataLayer,
+) -> None:
     holding = InboxHolding(dl)
     queue = FastAPIQueuePort(dl=dl, actor_dl=dl, holding=holding)
     body = _add_note_body()
@@ -215,7 +230,9 @@ def test_deferred_activity_replays_with_its_inline_object(dl):
 
 
 @pytest.mark.spec("IO-03-009", "IO-03-008")
-def test_a_replay_routes_the_inline_object_as_sent_over_a_copy_held_since(dl):
+def test_a_replay_routes_the_inline_object_as_sent_over_a_copy_held_since(
+    dl: SqliteDataLayer,
+) -> None:
     """A copy stored between the hold and the replay never replaces the
     carried one: the replay re-parses the body and nothing else."""
     holding = InboxHolding(dl)
@@ -232,7 +249,9 @@ def test_a_replay_routes_the_inline_object_as_sent_over_a_copy_held_since(dl):
 
 @pytest.mark.spec("IO-03-004", "CBT-03-003")
 @pytest.mark.spec("IO-03-009")
-def test_expired_queue_drops_the_inline_objects_held_for_replay(dl):
+def test_expired_queue_drops_the_inline_objects_held_for_replay(
+    dl: SqliteDataLayer,
+) -> None:
     holding = InboxHolding(dl)
     queue = FastAPIQueuePort(dl=dl, actor_dl=dl, holding=holding)
     routed = _routed(dl, _add_note_body(), holding=holding)
@@ -254,7 +273,9 @@ def test_expired_queue_drops_the_inline_objects_held_for_replay(dl):
 
 
 @pytest.mark.spec("IO-03-004")
-def test_a_later_bare_reference_does_not_see_an_earlier_inline_object(dl):
+def test_a_later_bare_reference_does_not_see_an_earlier_inline_object(
+    dl: SqliteDataLayer,
+) -> None:
     """One sender's inline object never routes another delivery."""
     first = _add_note_body()
     _routed(dl, first)
@@ -263,14 +284,15 @@ def test_a_later_bare_reference_does_not_see_an_earlier_inline_object(dl):
     )
 
     routed = _routed(dl, bare)
+    assert isinstance(routed, as_TransitiveActivity)
 
     assert routed.object_ == _NOTE_ID
 
 
 @pytest.mark.spec("IO-03-004", "CBT-03-003")
 def test_the_held_record_is_released_when_the_replay_routing_raises(
-    dl, monkeypatch
-):
+    dl: SqliteDataLayer, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """The replay already left the queue, so its held record goes regardless."""
     holding = InboxHolding(dl)
     queue = FastAPIQueuePort(dl=dl, actor_dl=dl, holding=holding)
@@ -316,12 +338,18 @@ def _announce_body(inline: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def _routed_parsed(datalayer: Any, activity: as_Announce) -> Any:
-    return InboxHolding(datalayer).rehydrate_parsed(activity)
+def _routed_parsed(
+    datalayer: SqliteDataLayer, activity: as_Announce
+) -> as_TransitiveActivity:
+    routed = InboxHolding(datalayer).rehydrate_parsed(activity)
+    assert isinstance(routed, as_TransitiveActivity)
+    return routed
 
 
 @pytest.mark.spec("MV-11-005", "IO-03-004")
-def test_the_routed_case_is_the_parsed_inline_case(datalayer):
+def test_the_routed_case_is_the_parsed_inline_case(
+    datalayer: SqliteDataLayer,
+) -> None:
     """A full inline case is routed as the ``VulnerabilityCase`` parsed."""
     activity = _parsed_announce(
         {
@@ -341,7 +369,9 @@ def test_the_routed_case_is_the_parsed_inline_case(datalayer):
 
 
 @pytest.mark.spec("IO-03-004", "EMB-18-003")
-def test_an_inline_embargo_a_case_names_is_routed_and_not_stored(datalayer):
+def test_an_inline_embargo_a_case_names_is_routed_and_not_stored(
+    datalayer: SqliteDataLayer,
+) -> None:
     """The embargo a case carries is routed with it, and nothing is written.
 
     The handler that saves the case stores the embargo first (EMB-18-003);
@@ -372,7 +402,9 @@ def test_an_inline_embargo_a_case_names_is_routed_and_not_stored(datalayer):
 
     routed = _routed_parsed(datalayer, activity)
 
-    register = routed.object_.embargo_register
+    case = routed.object_
+    assert isinstance(case, as_VulnerabilityCase)
+    register = case.embargo_register
     assert [getattr(e, "id_", e) for e in register] == [embargo_id]
     assert isinstance(register[0], EmbargoEvent)
     assert datalayer.read(embargo_id) is None
@@ -380,7 +412,9 @@ def test_an_inline_embargo_a_case_names_is_routed_and_not_stored(datalayer):
 
 
 @pytest.mark.spec("AKM-03-004")
-def test_a_case_reference_is_routed_as_it_arrived(datalayer):
+def test_a_case_reference_is_routed_as_it_arrived(
+    datalayer: SqliteDataLayer,
+) -> None:
     """A Join's case reference names a case, and stays a reference (ADR-0165)."""
     case_id = "urn:uuid:case-reference-001"
     activity = parse_activity(
@@ -401,7 +435,7 @@ def test_a_case_reference_is_routed_as_it_arrived(datalayer):
 
 
 @pytest.mark.spec("MV-10-002")
-def test_a_case_stub_never_reaches_routing_as_an_object():
+def test_a_case_stub_never_reaches_routing_as_an_object() -> None:
     """A case stub as an activity's ``object`` is refused at the parse.
 
     A stub sits only as the preview of a stub Invite's case reference
@@ -421,8 +455,8 @@ def test_a_case_stub_never_reaches_routing_as_an_object():
 @pytest.mark.spec("MV-11-005")
 @pytest.mark.spec("MV-11-003")
 def test_the_routed_case_keeps_its_class_after_a_set_aside_key(
-    datalayer, caplog
-):
+    datalayer: SqliteDataLayer, caplog: pytest.LogCaptureFixture
+) -> None:
     """A set-aside foreign key does not demote the routed class (#3922).
 
     The parse edge sets the key aside; routing hands on the parsed case, which
@@ -449,13 +483,14 @@ def test_the_routed_case_keeps_its_class_after_a_set_aside_key(
     assert "fooBar" not in routed.object_.model_dump(by_alias=True)
     assert not [r for r in caplog.records if r.levelno >= logging.WARNING]
     evidence = activity.received_evidence
-    assert evidence is not None and evidence["object"]["fooBar"] == 1
+    assert evidence is not None
+    assert evidence["object"]["fooBar"] == 1
 
 
 @pytest.mark.spec("VM-06-008", "VM-06-013")
 def test_an_inline_object_of_a_core_only_name_is_routed_as_no_core_class(
-    datalayer,
-):
+    datalayer: SqliteDataLayer,
+) -> None:
     """Routing makes no core object of an inline ``{"type": "CoreActor"}``.
 
     ``CoreActor`` is registered only in the core map (ISSUE-3565).  The
@@ -469,13 +504,13 @@ def test_an_inline_object_of_a_core_only_name_is_routed_as_no_core_class(
     routed = _routed_parsed(datalayer, activity)
 
     assert type(routed.object_) is type(activity.object_)
-    assert routed.object_.type_ == "CoreActor"
+    assert getattr(routed.object_, "type_", None) == "CoreActor"
     assert datalayer.read("urn:uuid:core-only-store") is None
 
 
 def test_routing_leaves_the_parsed_activity_and_its_evidence_as_they_were(
-    datalayer,
-):
+    datalayer: SqliteDataLayer,
+) -> None:
     """The routed copy is a copy: the parse keeps its evidence, the copy none."""
     activity: Any = parse_activity(_add_note_body())
 
@@ -489,7 +524,9 @@ def test_routing_leaves_the_parsed_activity_and_its_evidence_as_they_were(
 
 
 @pytest.mark.spec("IO-03-004", "DL-06-006")
-def test_deferring_an_activity_with_no_inline_object_holds_it_alone(dl):
+def test_deferring_an_activity_with_no_inline_object_holds_it_alone(
+    dl: SqliteDataLayer,
+) -> None:
     holding = InboxHolding(dl)
     queue = FastAPIQueuePort(dl=dl, actor_dl=dl, holding=holding)
     note = make(
@@ -526,7 +563,9 @@ def test_deferring_an_activity_with_no_inline_object_holds_it_alone(dl):
 
 
 @pytest.mark.spec("DL-06-006")
-def test_replaying_an_activity_nothing_holds_finds_nothing(dl, caplog):
+def test_replaying_an_activity_nothing_holds_finds_nothing(
+    dl: SqliteDataLayer, caplog: pytest.LogCaptureFixture
+) -> None:
     """With no record, nothing under the sender's id is read in its place."""
     with caplog.at_level(logging.WARNING):
         assert (
@@ -536,7 +575,9 @@ def test_replaying_an_activity_nothing_holds_finds_nothing(dl, caplog):
 
 
 @pytest.mark.spec("IE-10-001", "DL-06-006")
-def test_a_redelivery_nothing_holds_routes_no_held_copy(dl):
+def test_a_redelivery_nothing_holds_routes_no_held_copy(
+    dl: SqliteDataLayer,
+) -> None:
     """With no record of the id, neither redelivery route has a held copy
     to route in the delivery's place."""
     holding = InboxHolding(dl)
@@ -546,7 +587,9 @@ def test_a_redelivery_nothing_holds_routes_no_held_copy(dl):
 
 
 @pytest.mark.spec("CLP-10-018", "IE-10-001")
-def test_a_receipt_stub_has_no_archived_copy_to_route(dl):
+def test_a_receipt_stub_has_no_archived_copy_to_route(
+    dl: SqliteDataLayer,
+) -> None:
     """A refusal gave the body up, so there is no archived copy to route."""
     from vultron.core.services.received_activity import (
         held_received_record,
@@ -573,7 +616,7 @@ def test_a_receipt_stub_has_no_archived_copy_to_route(dl):
 
 
 @pytest.mark.spec("VM-08-002", "VM-08-010")
-def test_a_routing_copy_given_no_evidence_carries_none():
+def test_a_routing_copy_given_no_evidence_carries_none() -> None:
     """With no evidence to carry, the routing copy is left with none and no
     proofs, so it is never taken for a delivery (VM-08-010)."""
     from vultron.adapters.inbox_holding import carry_received_evidence
@@ -588,7 +631,9 @@ def test_a_routing_copy_given_no_evidence_carries_none():
 
 
 @pytest.mark.spec("DL-06-006")
-def test_a_row_under_the_senders_id_is_not_replayed(dl):
+def test_a_row_under_the_senders_id_is_not_replayed(
+    dl: SqliteDataLayer,
+) -> None:
     """A row of the activity's type under its id is never the held copy."""
     parsed = parse_activity(_add_note_body())
     dl.create(parsed)
@@ -597,7 +642,9 @@ def test_a_row_under_the_senders_id_is_not_replayed(dl):
 
 
 @pytest.mark.spec("IO-03-004", "IE-10-001")
-def test_a_redelivery_of_a_deferred_activity_is_not_held_again(dl):
+def test_a_redelivery_of_a_deferred_activity_is_not_held_again(
+    dl: SqliteDataLayer,
+) -> None:
     """The held body is kept; the redelivered one is not held again.
 
     A redelivery is the same body (IE-10-002 refuses a different one), so
@@ -620,7 +667,9 @@ def test_a_redelivery_of_a_deferred_activity_is_not_held_again(dl):
 
 
 @pytest.mark.spec("IO-03-004", "CBT-03-003")
-def test_a_released_activity_queued_again_is_held_as_first_held(dl):
+def test_a_released_activity_queued_again_is_held_as_first_held(
+    dl: SqliteDataLayer,
+) -> None:
     """A replay deferred again keeps the body it was first held with."""
     holding = InboxHolding(dl)
     body = _add_note_body()
@@ -638,7 +687,9 @@ def test_a_released_activity_queued_again_is_held_as_first_held(dl):
 
 
 @pytest.mark.spec("VM-08-002", "DL-06-006", "ARCH-15-001")
-def test_an_activity_with_no_sealed_body_cannot_be_held(dl):
+def test_an_activity_with_no_sealed_body_cannot_be_held(
+    dl: SqliteDataLayer,
+) -> None:
     """A deferred record holds only a sealed body, and every delivery is
     sealed at its parse, so an unsealed one is a wiring fault (#5019)."""
     parsed = parse_activity(_add_note_body())
@@ -654,7 +705,9 @@ def test_an_activity_with_no_sealed_body_cannot_be_held(dl):
 
 
 @pytest.mark.spec("DL-06-006")
-def test_holding_what_was_never_routed_is_a_wiring_fault(dl):
+def test_holding_what_was_never_routed_is_a_wiring_fault(
+    dl: SqliteDataLayer,
+) -> None:
     """A queue port with its own holding would queue an id holding nothing."""
     holding = InboxHolding(dl)
 
@@ -665,7 +718,9 @@ def test_holding_what_was_never_routed_is_a_wiring_fault(dl):
 
 
 @pytest.mark.spec("DL-06-006")
-def test_hold_again_holds_only_what_this_holding_released(dl):
+def test_hold_again_holds_only_what_this_holding_released(
+    dl: SqliteDataLayer,
+) -> None:
     """A re-queue holds the released record again, and is a no-op for an id
     this holding never routed."""
     parsed = parse_activity(_add_note_body())
@@ -683,7 +738,7 @@ def test_hold_again_holds_only_what_this_holding_released(dl):
 
 
 @pytest.mark.spec("DL-06-006", "CBT-03-001")
-def test_a_failed_hold_queues_nothing(dl):
+def test_a_failed_hold_queues_nothing(dl: SqliteDataLayer) -> None:
     """The record is held before the id is queued, so a hold that raises
     leaves no queued id with nothing behind it."""
     queue = FastAPIQueuePort(

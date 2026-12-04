@@ -18,7 +18,8 @@ suggests, the owner approves, the CaseActor invites.
 """
 
 import contextlib
-from unittest.mock import patch
+from typing import Any
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
@@ -48,6 +49,8 @@ from vultron.demo.helpers.owner_decision_story import (
     keep as owner_decision_keep,
     parts as owner_decision_parts,
 )
+from vultron.demo.helpers.story import StoryState
+from vultron.demo.utils import DataLayerClient
 from vultron.demo.utils.failures import _demo_failures
 from vultron.enums.roles import CVDRole
 
@@ -65,7 +68,13 @@ pytestmark = pytest.mark.usefixtures("fresh_demo_failures")
 class TestTheOwnerApprovesASuggestedActor:
     """The joiner suggests, the owner approves, the CaseActor invites."""
 
-    def _approve(self, state, *, order=None, **overrides):
+    def _approve(
+        self,
+        state: StoryState,
+        *,
+        order: list[str] | None = None,
+        **overrides: Any,
+    ) -> dict[str, Any]:
         """Run the continuation with every collaborator stubbed out.
 
         *overrides* replaces a patch's keyword arguments, which is how a test
@@ -132,7 +141,7 @@ class TestTheOwnerApprovesASuggestedActor:
         mocks["order"] = order
         return mocks
 
-    def test_the_flow_runs_suggest_approve_invite_then_triage(self):
+    def test_the_flow_runs_suggest_approve_invite_then_triage(self) -> None:
         """One ordered pass of ADR-0026, each act from its own container."""
         state = neutral_state()
         with no_banners():
@@ -166,7 +175,7 @@ class TestTheOwnerApprovesASuggestedActor:
             "client"
         ] is state.client(OWNER.name)
 
-    def test_the_case_actor_invites_on_its_own_with_no_inviter(self):
+    def test_the_case_actor_invites_on_its_own_with_no_inviter(self) -> None:
         """ADR-0026: the Invite follows the approval, not a participant act."""
         state = neutral_state()
         with no_banners():
@@ -185,7 +194,7 @@ class TestTheOwnerApprovesASuggestedActor:
         assert kwargs["invitee"] is state.actor(NEWCOMER.name).actor
         assert kwargs["invitee_name"] == NEWCOMER.label
 
-    def test_the_newcomers_triage_reads_the_owners_roster(self):
+    def test_the_newcomers_triage_reads_the_owners_roster(self) -> None:
         """CM-11-002, from the Case Owner's replica, not the family default."""
         state = neutral_state()
         with no_banners():
@@ -199,12 +208,16 @@ class TestTheOwnerApprovesASuggestedActor:
         assert kwargs["owner_label"] == OWNER.label
 
     @pytest.mark.spec("CLP-08-005")
-    def test_the_reporter_holds_the_case_before_the_newcomers_triage(self):
+    def test_the_reporter_holds_the_case_before_the_newcomers_triage(
+        self,
+    ) -> None:
         """Bug #2120: the newcomer's triage broadcasts to the Reporter too."""
         state = neutral_state()
         order: list[str] = []
 
-        def _wait_for_case(client, case_id, **_kwargs):
+        def _wait_for_case(
+            client: DataLayerClient, case_id: str, **_kwargs: object
+        ) -> None:
             if client is state.client(REPORTER):
                 order.append("reporter_wait")
 
@@ -266,7 +279,7 @@ class TestTheOwnerApprovesASuggestedActor:
 
     def test_the_approval_is_skipped_when_the_recommendation_never_arrives(
         self,
-    ):
+    ) -> None:
         """ADR-0058: the forwarded Offer is the approval's precondition.
 
         The real ``demo_gate`` runs, so a lookup timeout must record one
@@ -289,7 +302,12 @@ class TestTheOwnerApprovesASuggestedActor:
         assert NEWCOMER.label in failures[0]
         assert OWNER.label in failures[0]
 
-    def _run_the_real_chain(self, state, *, invite_lookup):
+    def _run_the_real_chain(
+        self,
+        state: StoryState,
+        *,
+        invite_lookup: dict[str, Any],
+    ) -> tuple[Any, MagicMock | AsyncMock, MagicMock]:
         """Run the continuation with the **real** invite chain.
 
         Only the Invite lookup and the primitives the chain polls with are
@@ -332,7 +350,9 @@ class TestTheOwnerApprovesASuggestedActor:
             )
         return find_invite, accept, replica_wait
 
-    def test_the_newcomer_accepts_the_invite_the_case_actor_delivered(self):
+    def test_the_newcomer_accepts_the_invite_the_case_actor_delivered(
+        self,
+    ) -> None:
         """The last hop: the Invite is found in the newcomer's own container.
 
         Polling only — the continuation never carries the Invite into an
@@ -362,7 +382,7 @@ class TestTheOwnerApprovesASuggestedActor:
             if c.kwargs.get("client") is state.client(NEWCOMER.name)
         ]
 
-    def test_an_invite_that_never_arrived_is_never_answered(self):
+    def test_an_invite_that_never_arrived_is_never_answered(self) -> None:
         """#3038: the answer nests inside the Invite's delivery gate.
 
         The real ``demo_gate`` runs, so a delivery timeout must skip the
@@ -387,7 +407,9 @@ class TestTheOwnerApprovesASuggestedActor:
             f" gate must skip it: {replica_wait.call_args_list!r}"
         )
 
-    def test_a_missing_case_actor_participant_is_recorded_not_raised(self):
+    def test_a_missing_case_actor_participant_is_recorded_not_raised(
+        self,
+    ) -> None:
         """The Accept has nowhere to route to, so the gate records it."""
         state = neutral_state()
         ran = self._approve(

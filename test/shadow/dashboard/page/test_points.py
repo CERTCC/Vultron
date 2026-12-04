@@ -6,6 +6,7 @@ the scoreboard at a picked narrative line is the case just after it
 from __future__ import annotations
 
 from itertools import pairwise
+from pathlib import Path
 
 import pytest
 from streamlit.testing.v1 import AppTest
@@ -39,7 +40,7 @@ from vultron.shadow.dashboard.view import (
 )
 
 
-def _cut_page(tmp_path, recording, count: int) -> AppTest:
+def _cut_page(tmp_path: Path, recording: Path, count: int) -> AppTest:
     """The page over a copy of *recording* cut after *count* entries."""
     rows = recording.read_text().splitlines()[:count]
     (tmp_path / "cut.jsonl").write_text("\n".join(rows) + "\n")
@@ -50,8 +51,8 @@ def _cut_page(tmp_path, recording, count: int) -> AppTest:
 
 @pytest.mark.parametrize("log_index", [3, 30])
 def test_picking_a_narrative_line_shows_the_case_just_after_it(
-    recordings_app, tmp_path, log_index
-):
+    recordings_app: AppTest, tmp_path: Path, log_index: int
+) -> None:
     """#6671 AC-1: the states, desiderata and move bands at line N are the
     ones a reading of entries up to N alone shows; the narrative stays
     whole."""
@@ -82,7 +83,9 @@ def _vendor_status(board: dict[str, object], events: str) -> str:
     return str(table["Vendor"][table["Events"].index(events)])
 
 
-def test_the_full_desiderata_table_follows_the_picked_point(recordings_app):
+def test_the_full_desiderata_table_follows_the_picked_point(
+    recordings_app: AppTest,
+) -> None:
     """#6669 with #6671: at a picked point the desiderata table still holds
     every desideratum move advice sums, under its caption, and an embargo
     desideratum reads as it stood then: ExOwn ≺ P is open just after entry
@@ -119,8 +122,8 @@ def _legend_cells(at: AppTest) -> dict[str, list[str]]:
 
 
 def test_the_state_maps_and_band_legends_follow_the_picked_point(
-    recordings_app,
-):
+    recordings_app: AppTest,
+) -> None:
     """#6674: the EM and public-state maps, each participant's RM and fix
     path maps, and #6673's band legends are drawn from the picked point's
     standing, not from where the case stands now.
@@ -140,7 +143,8 @@ def test_the_state_maps_and_band_legends_follow_the_picked_point(
         log_index,
     )
     standing = analysis.standing
-    assert standing is not None and standing.case is not None
+    assert standing is not None
+    assert standing.case is not None
     participants = minimap.participant_minimaps(
         standing.participants, analysis.actor_names
     )
@@ -164,7 +168,9 @@ def test_the_state_maps_and_band_legends_follow_the_picked_point(
     assert _legend_cells(at) != legends
 
 
-def test_picking_now_shows_where_the_case_stands_again(recordings_app):
+def test_picking_now_shows_where_the_case_stands_again(
+    recordings_app: AppTest,
+) -> None:
     at = recordings_app.run()
     at.selectbox[0].select("rcvv-embargo/case-actor.jsonl").run()
     now = scoreboard(at)
@@ -177,7 +183,7 @@ def test_picking_now_shows_where_the_case_stands_again(recordings_app):
     assert not any("just after entry" in i for i in texts(at.info))
 
 
-def test_a_past_point_does_not_hedge_that_the_case_may_have_moved_on():
+def test_a_past_point_does_not_hedge_that_the_case_may_have_moved_on() -> None:
     """The fake case's end is unproven: its last entry hedges, and an
     earlier point, after which the case is known to move on, does not."""
     at = AppTest.from_string(FAKE_PAGE, default_timeout=TIMEOUT).run()
@@ -199,8 +205,8 @@ def test_a_past_point_does_not_hedge_that_the_case_may_have_moved_on():
     ids=["another case", "an entry the reading does not reach"],
 )
 def test_a_pick_this_reading_cannot_show_leaves_the_case_as_it_stands(
-    recordings_app, kept
-):
+    recordings_app: AppTest, kept: tuple[str, int]
+) -> None:
     """A pick of another case, or of an entry the reading does not hold
     yet, shows the case now; a pick of this case is kept for later."""
     at = recordings_app.run()

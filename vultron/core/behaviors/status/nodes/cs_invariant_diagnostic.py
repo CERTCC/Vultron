@@ -76,7 +76,7 @@ class PxaEmInvariantDiagnosticNode(_CommitCaseManagerNoteBase):
     _BEST_EFFORT = True
     _NOTE_KIND = "pxa-em-invariant"
 
-    def __init__(self, name: str | None = None):
+    def __init__(self, name: str | None = None) -> None:
         super().__init__(name=name or self.__class__.__name__)
 
     def _compose(self) -> CaseManagerNote | None:
@@ -97,9 +97,8 @@ class PxaEmInvariantDiagnosticNode(_CommitCaseManagerNoteBase):
         # The case's own status, never the sender's claim: the note is the
         # CASE_MANAGER's conclusion, and the adoption wrote that status in
         # the forced form (SM-09-003, #6080).
-        try:
-            current = case.current_status
-        except ValueError:
+        current = case.current_status_or_none
+        if current is None:
             return None  # no CaseStatus yet: no P, X or A to diagnose
         pxa = resolve_pxa_threat_state(current)
         if pxa is None:

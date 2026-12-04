@@ -23,7 +23,7 @@ from collections.abc import Callable
 from typing import Any
 
 import pytest
-from pydantic import ValidationError
+from pydantic import BaseModel, ValidationError
 
 import vultron.wire.as2.vocab.examples.embargo as examples
 from test.support.objects import make
@@ -78,7 +78,7 @@ EMBARGO_EXAMPLES: dict[Callable[[], Any], MessageSemantics] = {
 }
 
 
-def _wire(obj: Any) -> dict[str, Any]:
+def _wire(obj: BaseModel) -> dict[str, Any]:
     """The JSON a sender writes for *obj*."""
     wire: dict[str, Any] = json.loads(
         obj.model_dump_json(by_alias=True, exclude_none=True)
@@ -86,7 +86,7 @@ def _wire(obj: Any) -> dict[str, Any]:
     return wire
 
 
-def _retyped(value: Any, type_value: object) -> tuple[Any, int]:
+def _retyped(value: object, type_value: object) -> tuple[Any, int]:
     """*value* with each embargo's ``type`` replaced by *type_value*.
 
     An embargo is a dict whose ``type`` is the list a sender writes for one.

@@ -418,7 +418,8 @@ def test_compare_gathers_every_kind_of_change(
     )
 
     body = render_issue(change, pin)
-    assert change.problems and change.profiles_diff
+    assert change.problems
+    assert change.profiles_diff
     assert (change.tests_added, change.tests_removed) == (
         ("6.1.2",),
         ("6.1.1",),

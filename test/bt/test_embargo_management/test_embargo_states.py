@@ -19,26 +19,26 @@ from vultron.core.states.em import EM
 
 
 class TestEmbargoStates(unittest.TestCase):
-    def setUp(self):
+    def setUp(self) -> None:
         pass
 
-    def tearDown(self):
+    def tearDown(self) -> None:
         pass
 
-    def test_embargo_states(self):
-        self.assertIs(EM.NONE, EM.NONE)
-        self.assertIs(EM.NONE, EM.N)
-        self.assertIs(EM.PROPOSED, EM.P)
-        self.assertIs(EM.ACTIVE, EM.A)
-        self.assertIs(EM.REVISE, EM.R)
-        self.assertIs(EM.EXITED, EM.X)
+    def test_embargo_states(self) -> None:
+        assert EM.NONE is EM.NONE
+        assert EM.NONE is EM.N
+        assert EM.PROPOSED is EM.P
+        assert EM.ACTIVE is EM.A
+        assert EM.REVISE is EM.R
+        assert EM.EXITED is EM.X
 
-    def test_embargo_state_names(self):
-        self.assertEqual("NONE", EM.N.name)
-        self.assertEqual("PROPOSED", EM.P.name)
-        self.assertEqual("ACTIVE", EM.A.name)
-        self.assertEqual("REVISE", EM.R.name)
-        self.assertEqual("EXITED", EM.X.name)
+    def test_embargo_state_names(self) -> None:
+        assert EM.N.name == "NONE"
+        assert EM.P.name == "PROPOSED"
+        assert EM.A.name == "ACTIVE"
+        assert EM.R.name == "REVISE"
+        assert EM.X.name == "EXITED"
 
 
 if __name__ == "__main__":

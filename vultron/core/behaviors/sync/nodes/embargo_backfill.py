@@ -50,7 +50,10 @@ from vultron.core.behaviors.sync.nodes.embargo_pause import (
 )
 from vultron.core.ports.case_persistence import CasePersistence
 from vultron.core.ports.sync_activity import SyncActivityPort
-from vultron.errors import INTERNAL_FAULTS, VultronError, VultronWiringError
+from vultron.errors import (
+    VultronRefusalError,
+    VultronWiringError,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -117,9 +120,7 @@ class BackfillAdmittedParticipantsNode(DataLayerActionWithPorts):
                 actor_id=self.actor_id,
                 at=self._require_act_instant(),
             )
-        except INTERNAL_FAULTS:
-            raise  # our own fault, never a refusal (BTND-09-004)
-        except VultronError as exc:
+        except VultronRefusalError as exc:
             self.feedback_message = str(exc)
             self.logger.exception("%s: embargo gate undecidable", self.name)
             return Status.FAILURE

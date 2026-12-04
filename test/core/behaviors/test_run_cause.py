@@ -159,7 +159,8 @@ def test_an_own_record_is_fresh_and_puts_the_runs_back() -> None:
     outer.declare(_ACTOR, "urn:outer")
     storage[RUN_CAUSE_KEY] = storage[f"/{RUN_CAUSE_KEY}"] = outer
 
-    with pytest.raises(RuntimeError):
+    # PT012: the body runs in the context manager under test.
+    with pytest.raises(RuntimeError):  # noqa: PT012
         with own_run_cause():
             assert declared_cause(_ACTOR) is None
             declare_cause(_ACTOR, "urn:inner")

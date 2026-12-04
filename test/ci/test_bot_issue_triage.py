@@ -153,7 +153,8 @@ def test_helper_finishes_a_theme_a_failed_run_left_half_set(
     result = _run_helper(gh, *CALL)
     assert result.returncode == 0, result.stderr
     body = gh.written_body()
-    assert body is not None and body.startswith(f"Theme: {THEME} — ")
+    assert body is not None
+    assert body.startswith(f"Theme: {THEME} — ")
     assert not any("--add-label" in c for c in gh.calls())
     _assert_untriaged_and_clean(gh, {THEME})
 

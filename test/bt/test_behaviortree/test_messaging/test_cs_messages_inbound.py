@@ -11,6 +11,7 @@
 #  Carnegie Mellon®, CERT® and CERT Coordination Center® are registered in the
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
 
+import re
 import unittest
 from collections.abc import Callable
 from itertools import product
@@ -18,8 +19,10 @@ from typing import Any
 
 # noinspection PyProtectedMember
 import vultron.bt.messaging.inbound._behaviors.cs_messages as vmc
+from vultron.bt.base.bt_node import ConditionCheck
+from vultron.bt.base.composites import SequenceNode
 from vultron.bt.base.node_status import NodeStatus
-from vultron.bt.messaging.states import MessageTypes as Mt
+from vultron.bt.messaging.states import MessageTypes, MessageTypes as Mt
 from vultron.core.states.cs import CS
 
 
@@ -27,7 +30,7 @@ class MockMsg:
     msg_type: Mt | None = None
 
 
-def mock_emit(*args):
+def mock_emit(*args: object) -> None:
     pass
 
 
@@ -43,13 +46,13 @@ class MockState:
 
 
 class MyTestCase(unittest.TestCase):
-    def test_handle_cp(self):
+    def test_handle_cp(self) -> None:
         self._test_loop(vmc._HandleCp, Mt.CP, "...P..")
 
-    def test_handle_ca(self):
+    def test_handle_ca(self) -> None:
         self._test_loop(vmc._HandleCa, Mt.CA, ".....A")
 
-    def test_handle_cx(self):
+    def test_handle_cx(self) -> None:
         """
         Test that the _HandleCx node transitions to the correct state based on the current message type and the current
         case state.
@@ -60,7 +63,12 @@ class MyTestCase(unittest.TestCase):
 
         self._test_loop(cls, expect_success_on, pattern)
 
-    def _test_loop(self, cls, expect_success_on, pattern):
+    def _test_loop(
+        self,
+        cls: type[SequenceNode],
+        expect_success_on: MessageTypes,
+        pattern: str,
+    ) -> None:
         for msg_type, q_cs in product(Mt, CS):
             with self.subTest(
                 cls=cls,
@@ -73,28 +81,31 @@ class MyTestCase(unittest.TestCase):
                 node = self._build_and_tick(cls, msg_type, q_cs)
 
                 if node.bb.current_message.msg_type == expect_success_on:
-                    self.assertEqual(NodeStatus.SUCCESS, node.status)
-                    self.assertRegex(
-                        node.bb.q_cs.name,
-                        pattern,
-                        f"{cls} {msg_type} {q_cs} {expect_success_on} {pattern}",
+                    assert node.status == NodeStatus.SUCCESS
+                    assert re.search(pattern, node.bb.q_cs.name), (
+                        f"{cls} {msg_type} {q_cs} {expect_success_on} {pattern}"
                     )
                 else:
-                    self.assertEqual(NodeStatus.FAILURE, node.status)
-                    self.assertEqual(q_cs, node.bb.q_cs)
+                    assert node.status == NodeStatus.FAILURE
+                    assert q_cs == node.bb.q_cs
 
-    def _build_and_tick(self, cls, msg_type, q_cs):
+    def _build_and_tick(
+        self,
+        cls: type[SequenceNode | ConditionCheck],
+        msg_type: MessageTypes,
+        q_cs: CS,
+    ) -> ConditionCheck | SequenceNode:
         node = cls()
         node.bb = MockState()
         msg = MockMsg()
         msg.msg_type = msg_type
         node.bb.current_message = msg
         node.bb.q_cs = q_cs
-        self.assertIsNone(node.status)
+        assert node.status is None
         node.tick()
         return node
 
-    def test_handle_cv_cf_cd(self):
+    def test_handle_cv_cf_cd(self) -> None:
         """
         Test that the _HandleCv, _HandleCf, and HandleCd nodes do not transition states.
         """
@@ -114,12 +125,12 @@ class MyTestCase(unittest.TestCase):
                     node = self._build_and_tick(cls, msg_type, q_cs)
 
                     # CV doesn't change the case state
-                    self.assertEqual(q_cs, node.bb.q_cs)
+                    assert q_cs == node.bb.q_cs
 
                     if node.bb.current_message.msg_type == expect_success_on:
-                        self.assertEqual(NodeStatus.SUCCESS, node.status)
+                        assert node.status == NodeStatus.SUCCESS
                     else:
-                        self.assertEqual(NodeStatus.FAILURE, node.status)
+                        assert node.status == NodeStatus.FAILURE
 
 
 if __name__ == "__main__":

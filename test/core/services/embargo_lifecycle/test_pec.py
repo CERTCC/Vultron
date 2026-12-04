@@ -279,7 +279,8 @@ def test_accept_and_reject_after_the_embargo_exited_record_nothing(
     )
     accepted = lifecycle._record_actor_acceptance(case, owner.id_, other_id)
 
-    assert rejected == [] and accepted == []
+    assert rejected == []
+    assert accepted == []
     assert _consents_of(dl, owner_p.id_) == {
         embargo_id: "AGREED",
         other_id: "UNINVITED",

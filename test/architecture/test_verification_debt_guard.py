@@ -35,7 +35,7 @@ from vultron.metadata.specs.verification import debt_added_since_base
 
 @pytest.mark.spec_corpus
 @pytest.mark.spec("MS-10-016")
-def test_no_pr_adds_a_verification_debt_marker():
+def test_no_pr_adds_a_verification_debt_marker() -> None:
     """No marker in HEAD that the merge base lacks."""
     check = debt_added_since_base(_corpus.REPO_ROOT)
     if check.skipped:

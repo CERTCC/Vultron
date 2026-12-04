@@ -32,7 +32,7 @@ from vultron.demo.helpers.coordinated_story import (
 class TestRcvcvCast:
     """The cast names, the seats and the devlogs names."""
 
-    def test_c1_and_v1_are_seated_under_the_family_role_names(self):
+    def test_c1_and_v1_are_seated_under_the_family_role_names(self) -> None:
         """One copy of the opening serves ``rcv`` and ``rcvcv`` alike."""
         assert demo.C1 == COORDINATOR
         assert demo.V1 == VENDOR
@@ -44,7 +44,7 @@ class TestRcvcvCast:
         ]
 
     @pytest.mark.spec("DEMOMA-19-018")
-    def test_the_devlog_names_are_the_scenario_role_names(self):
+    def test_the_devlog_names_are_the_scenario_role_names(self) -> None:
         """``reporter``, ``c1``, ``v1``, ``c2``, ``v2`` — not cast names.
 
         C1 and V1 are seated under the family's role names, so the dump has

@@ -38,7 +38,7 @@ SectionHook = Callable[
 ]
 
 
-def annotation_members(annotation: Any) -> tuple[Any, ...]:
+def annotation_members(annotation: object) -> tuple[Any, ...]:
     """Return the members of a union annotation, or the annotation alone.
 
     ``Annotated[X, ...]`` is read as ``X``.
@@ -51,7 +51,7 @@ def annotation_members(annotation: Any) -> tuple[Any, ...]:
     return (annotation,)
 
 
-def section_model(annotation: Any) -> type[BaseModel] | None:
+def section_model(annotation: object) -> type[BaseModel] | None:
     """Return the model a section field holds, or ``None`` for a leaf."""
     if isinstance(annotation, type) and issubclass(annotation, BaseModel):
         return annotation

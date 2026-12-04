@@ -25,7 +25,7 @@ dispatcher, with only the use case replaced by one that records what it got.
 
 from __future__ import annotations
 
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from typing import Any
 
 import pytest
@@ -54,6 +54,11 @@ from vultron.wire.as2.factories import (
     em_accept_embargo_activity,
     em_propose_embargo_activity,
     reject_embargo_proposal_activity,
+)
+from vultron.wire.as2.vocab.base.objects.activities.base import as_Activity
+from vultron.wire.as2.vocab.base.objects.activities.transitive import (
+    as_Invite,
+    as_TransitiveActivity,
 )
 from vultron.wire.as2.vocab.base.objects.object_types import as_Note
 from vultron.wire.as2.vocab.objects.embargo_event import as_EmbargoEvent
@@ -90,7 +95,7 @@ class _Recorded:
 
 def _recording_dispatcher(recorded: _Recorded) -> DirectActivityDispatcher:
     class _Recording:
-        def __init__(self, dl: Any, request: Any) -> None:
+        def __init__(self, dl: object, request: object) -> None:
             recorded.requests.append(request)
 
         def execute(self) -> HandlerResult:
@@ -139,7 +144,9 @@ def _add_note_body(content: str) -> dict[str, Any]:
 
 
 @pytest.mark.spec("IO-03-004", "IO-03-008", "HP-08-006")
-def test_the_handler_gets_the_inline_object_as_sent_over_a_held_copy(dl):
+def test_the_handler_gets_the_inline_object_as_sent_over_a_held_copy(
+    dl: SqliteDataLayer,
+) -> None:
     """The receiver holds another copy under the id; the handler gets the
     sender's, and the held copy is left as it was."""
     dl.create(make(as_Note, id_=_NOTE_ID, content="held", context=_CASE_ID))
@@ -153,7 +160,9 @@ def test_the_handler_gets_the_inline_object_as_sent_over_a_held_copy(dl):
 
 
 @pytest.mark.spec("MV-10-011", "SE-01-006")
-def test_a_typed_reference_never_routes_as_a_held_object_of_another_type(dl):
+def test_a_typed_reference_never_routes_as_a_held_object_of_another_type(
+    dl: SqliteDataLayer,
+) -> None:
     """A reference naming an ``EmbargoEvent`` is not the held ``Note`` (#6632).
 
     The held object is of another type than the reference names, so it is
@@ -192,8 +201,8 @@ def _invite_body(target: dict[str, Any]) -> dict[str, Any]:
 
 @pytest.mark.spec("VM-06-013", "SE-08-001")
 def test_an_inline_target_of_a_type_the_wire_names_not_routes_no_actor_pattern(
-    dl,
-):
+    dl: SqliteDataLayer,
+) -> None:
     """An inline ``target`` typed ``CoreActor`` is not an actor (#6632).
 
     The same Invite naming an ``Organization`` routes as the embargo
@@ -233,7 +242,7 @@ _INVITE_ID = "https://example.org/activities/invite-as-sent"
 _HELD_EMBARGO_ID = f"{_CASE_ID}/embargo_events/e-held"
 
 
-def _receivers_invite() -> Any:
+def _receivers_invite() -> as_Invite:
     """The Invite the receiver sent the sender, as the receiver holds it."""
     embargo = make(
         as_EmbargoEvent,
@@ -251,7 +260,7 @@ def _receivers_invite() -> Any:
     )
 
 
-def _accept_body(invite: Any, **embedded: Any) -> dict[str, Any]:
+def _accept_body(invite: as_Invite, **embedded: Any) -> dict[str, Any]:
     """The sender's Accept of *invite*, its embedded Invite carrying
     *embedded* over what the receiver holds."""
     body = delivered_body(
@@ -268,32 +277,48 @@ def _accept_body(invite: Any, **embedded: Any) -> dict[str, Any]:
     return resigned(body, object={**body["object"], **embedded})
 
 
-def _routed(dl: SqliteDataLayer, body: dict[str, Any]) -> Any:
+def _routed(
+    dl: SqliteDataLayer, body: dict[str, Any]
+) -> as_TransitiveActivity:
     ingress = FastAPIIngressAdapter(dl=dl)
     parsed = ingress.parse(body)
     assert parsed is not None
-    return ingress.rehydrate(parsed)
+    routed = ingress.rehydrate(parsed)
+    assert isinstance(routed, as_TransitiveActivity)
+    return routed
+
+
+def _hold_invite(dl: SqliteDataLayer, invite: as_Invite) -> None:
+    """Hold *invite* and the embargo it proposes, as its sender does."""
+    embargo = invite.object_
+    assert isinstance(embargo, as_EmbargoEvent)
+    dl.create(embargo)
+    dl.create(invite)
 
 
 @pytest.mark.spec("IO-03-008", "SIG-03-006")
-def test_another_actors_embedded_act_is_read_as_sent_over_a_held_copy(dl):
+def test_another_actors_embedded_act_is_read_as_sent_over_a_held_copy(
+    dl: SqliteDataLayer,
+) -> None:
     """The embedded Invite is the receiver's own act, and the receiver holds
     it; the copy the Accept carries is still the one routed.  Its author's
     proof is verified at the inbox before parsing (SIG-03-006), so no held
     record stands in for it and no disagreement check runs."""
     invite = _receivers_invite()
-    dl.create(invite.object_)
-    dl.create(invite)
+    _hold_invite(dl, invite)
 
     routed = _routed(dl, _accept_body(invite, summary="as carried"))
 
+    assert isinstance(routed.object_, as_Invite)
     assert routed.object_.id_ == _INVITE_ID
     assert getattr(routed.object_, "summary", None) == "as carried"
     assert getattr(dl.read(_INVITE_ID), "summary", None) is None
 
 
 @pytest.mark.spec("IO-03-008", "SIG-03-006")
-def test_another_actors_embedded_act_the_receiver_does_not_hold_routes(dl):
+def test_another_actors_embedded_act_the_receiver_does_not_hold_routes(
+    dl: SqliteDataLayer,
+) -> None:
     """An embedded act the receiver holds no record of is routed as sent,
     never reduced to its id: the Accept routes as the embargo acceptance."""
     from vultron.semantic_registry import extract_event
@@ -302,6 +327,7 @@ def test_another_actors_embedded_act_the_receiver_does_not_hold_routes(dl):
 
     routed = _routed(dl, _accept_body(invite))
 
+    assert isinstance(routed.object_, as_Invite)
     assert routed.object_.id_ == _INVITE_ID
     event = extract_event(routed)
     assert (
@@ -318,7 +344,7 @@ def test_another_actors_embedded_act_the_receiver_does_not_hold_routes(dl):
 _THIRD_ID = "https://example.org/actors/third-as-sent"
 
 
-def _forged_accept(invite: Any, invite_actor: str) -> dict[str, Any]:
+def _forged_accept(invite: as_Invite, invite_actor: str) -> dict[str, Any]:
     """The sender's Accept of *invite*, its embedded Invite naming
     *invite_actor* and another embargo and case than the held Invite X."""
     other_case = "https://example.org/cases/c-forged"
@@ -340,14 +366,15 @@ def _forged_accept(invite: Any, invite_actor: str) -> dict[str, Any]:
 
 
 @pytest.mark.spec("IE-10-006")
-def test_an_accept_of_an_invite_forged_as_the_senders_own_never_runs(dl):
+def test_an_accept_of_an_invite_forged_as_the_senders_own_never_runs(
+    dl: SqliteDataLayer,
+) -> None:
     """``Accept(Invite{id: X, actor: sender, object: B, context: C2})``: the
     sender's own proof covers the embedded Invite, so SIG-03-006 admits it,
     but the receiver holds X as its own act, so the embedded act is not X:
     the delivery is refused, no handler runs and nothing is stored."""
     invite = _receivers_invite()
-    dl.create(invite.object_)
-    dl.create(invite)
+    _hold_invite(dl, invite)
     before = dl.count_all()
 
     recorded, outcome = _process_with_outcome(
@@ -361,13 +388,14 @@ def test_an_accept_of_an_invite_forged_as_the_senders_own_never_runs(dl):
 
 
 @pytest.mark.spec("IE-10-006")
-def test_an_embedded_act_under_another_actors_act_id_is_refused(dl):
+def test_an_embedded_act_under_another_actors_act_id_is_refused(
+    dl: SqliteDataLayer,
+) -> None:
     """The embedded Invite takes the id of the receiver's own Invite X but
     names a third actor: it is not X, so the delivery is refused before any
     handler runs, and nothing is stored (ID-01-001)."""
     invite = _receivers_invite()
-    dl.create(invite.object_)
-    dl.create(invite)
+    _hold_invite(dl, invite)
     before = dl.count_all()
 
     recorded, outcome = _process_with_outcome(
@@ -381,11 +409,12 @@ def test_an_embedded_act_under_another_actors_act_id_is_refused(dl):
 
 
 @pytest.mark.spec("IE-10-006")
-def test_an_embedded_act_naming_its_held_actor_routes(dl):
+def test_an_embedded_act_naming_its_held_actor_routes(
+    dl: SqliteDataLayer,
+) -> None:
     """The control: the Accept embedding X as its actor made it routes."""
     invite = _receivers_invite()
-    dl.create(invite.object_)
-    dl.create(invite)
+    _hold_invite(dl, invite)
 
     recorded = _process(dl, _accept_body(invite))
 
@@ -394,7 +423,7 @@ def test_an_embedded_act_naming_its_held_actor_routes(dl):
     ]
 
 
-def _third_actors_invite() -> Any:
+def _third_actors_invite() -> as_Invite:
     """An Invite a third actor sent the receiver, which the receiver holds
     only as a received record (DL-06-006), never under its id."""
     embargo = make(
@@ -414,7 +443,9 @@ def _third_actors_invite() -> Any:
 
 
 @pytest.mark.spec("IE-10-006")
-def test_an_embedded_act_misnaming_a_received_acts_actor_is_refused(dl):
+def test_an_embedded_act_misnaming_a_received_acts_actor_is_refused(
+    dl: SqliteDataLayer,
+) -> None:
     """The receiver holds X as a third actor's received act, by its record's
     sender: an Accept embedding X as the sender's own is not X, so it is
     refused before any handler runs, and nothing is stored."""
@@ -434,7 +465,9 @@ def test_an_embedded_act_misnaming_a_received_acts_actor_is_refused(dl):
 
 
 @pytest.mark.spec("IE-10-006")
-def test_an_embedded_act_naming_a_received_acts_sender_routes(dl):
+def test_an_embedded_act_naming_a_received_acts_sender_routes(
+    dl: SqliteDataLayer,
+) -> None:
     """The control: embedding X as the third actor that sent it routes."""
     invite = _third_actors_invite()
     archive_received(dl, invite)
@@ -444,7 +477,8 @@ def test_an_embedded_act_naming_a_received_acts_sender_routes(dl):
     assert len(recorded.requests) == 1
 
 
-def _sealed(document: dict[str, Any], actor: str | None = _SENDER_ID) -> Any:
+# A SimpleNamespace stand-in for a routed activity: no activity class fits it.
+def _sealed(document: dict[str, Any], actor: str | None = _SENDER_ID) -> Any:  # noqa: ANN401
     """A stand-in routed activity carrying *document* as its sealed body."""
     import json
     from types import SimpleNamespace
@@ -486,7 +520,9 @@ def _sealed(document: dict[str, Any], actor: str | None = _SENDER_ID) -> Any:
         ),
     ],
 )
-def test_the_id_rule_leaves_what_it_cannot_read_to_verification(dl, activity):
+def test_the_id_rule_leaves_what_it_cannot_read_to_verification(
+    dl: SqliteDataLayer, activity: as_Activity
+) -> None:
     """With no signer, no embedded act id, or an embedded act whose author
     cannot be read, the id rule compares nothing; the verification stage
     refuses an unreadable author (SIG-05-005)."""
@@ -495,14 +531,15 @@ def test_the_id_rule_leaves_what_it_cannot_read_to_verification(dl, activity):
     )
 
     invite = _receivers_invite()
-    dl.create(invite.object_)
-    dl.create(invite)
+    _hold_invite(dl, invite)
 
     _refuse_a_misattributed_embedded_act(activity, dl)
 
 
 @pytest.mark.spec("IE-10-006")
-def test_the_id_rule_reads_nothing_from_an_unsealed_activity(dl):
+def test_the_id_rule_reads_nothing_from_an_unsealed_activity(
+    dl: SqliteDataLayer,
+) -> None:
     from vultron.adapters.driving.fastapi.inbox_orchestration.ingress import (
         _refuse_a_misattributed_embedded_act,
     )
@@ -512,14 +549,15 @@ def test_the_id_rule_reads_nothing_from_an_unsealed_activity(dl):
     )
     assert parsed is not None
     invite = _receivers_invite()
-    dl.create(invite.object_)
-    dl.create(invite)
+    _hold_invite(dl, invite)
 
     _refuse_a_misattributed_embedded_act(parsed.unsealed_copy(), dl)
 
 
 @pytest.mark.spec("IE-10-006")
-def test_an_embedded_act_misnaming_a_refused_acts_sender_is_refused(dl):
+def test_an_embedded_act_misnaming_a_refused_acts_sender_is_refused(
+    dl: SqliteDataLayer,
+) -> None:
     """A receipt stub keeps no body, so the act's actor is the sender the
     stub recorded (CLP-10-018): an Accept embedding X as the sender's own,
     where X was a third actor's refused act, is refused."""
@@ -574,8 +612,11 @@ _DECIDED_EMBARGO_ID = f"{_CASE_ID}/embargo_events/e-decided"
     ],
 )
 def test_the_owners_update_routes_by_the_status_it_sets_over_a_held_copy(
-    dl, factory, semantics, status
-):
+    dl: SqliteDataLayer,
+    factory: Callable[..., as_Activity],
+    semantics: MessageSemantics,
+    status: str,
+) -> None:
     """The receiver holds the embargo as proposed, with no status of its own
     to give; the Owner's ``Update`` routes by the status it carries, and the
     held record is left as it was (ADR-0224)."""

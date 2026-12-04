@@ -278,7 +278,7 @@ def _assert_activation_wrote_nothing(
 # ---------------------------------------------------------------------------
 
 
-@pytest.fixture()
+@pytest.fixture
 def owner_and_dl() -> Generator[tuple[as_Service, SqliteDataLayer]]:
     owner = make(as_Service, name="Owner Org")
     reset_datalayer(owner.id_)

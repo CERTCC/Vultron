@@ -25,6 +25,7 @@ nothing is written under the Offer's id, an id its sender chose (DL-06-006).
 
 import importlib
 import uuid
+from collections.abc import Iterator
 from unittest.mock import MagicMock
 
 import pytest
@@ -43,6 +44,7 @@ from vultron.core.behaviors.sync.add_log_entry_tree import (
     create_add_log_entry_tree,
 )
 from vultron.core.models.actor import VultronService
+from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.case_ledger import HashChainLedgerRecord
 from vultron.core.models.protocol_pair import (
     OFFER_CASE_OWNERSHIP_TRANSFER_SEMANTIC_TYPE,
@@ -63,14 +65,14 @@ CASE_ID = "https://example.org/cases/ownership-offer-replay"
 
 
 @pytest.fixture
-def datalayer():
+def datalayer() -> Iterator[SqliteDataLayer]:
     dl = SqliteDataLayer("sqlite:///:memory:", actor_id=REPLICA_ID)
     yield dl
     dl.close()
 
 
 @pytest.fixture
-def case_actor(datalayer) -> VultronService:
+def case_actor(datalayer: SqliteDataLayer) -> VultronService:
     """The CaseActor that signs the replicated Add(CaseLedgerEntry)."""
     actor = make(
         VultronService,
@@ -83,7 +85,7 @@ def case_actor(datalayer) -> VultronService:
 
 
 @pytest.fixture
-def case_replica(datalayer) -> as_VulnerabilityCase:
+def case_replica(datalayer: SqliteDataLayer) -> as_VulnerabilityCase:
     case = make(as_VulnerabilityCase, id_=CASE_ID, attributed_to=OWNER_ID)
     datalayer.save(case)
     return case
@@ -125,8 +127,11 @@ def _offer_entry(
 @pytest.mark.spec("DL-06-006")
 @pytest.mark.parametrize("owners", [False, True], ids=["managers", "owners"])
 def test_offer_entry_persists_and_writes_nothing_else(
-    datalayer, case_actor, case_replica, owners
-):
+    datalayer: SqliteDataLayer,
+    case_actor: VultronService,
+    case_replica: VulnerabilityCase,
+    owners: bool,
+) -> None:
     """A bystander's replica holds no record of either Offer (#4911)."""
     offer_id = f"urn:uuid:{uuid.uuid4()}"
     entry = _to_persistable_entry(
@@ -167,7 +172,7 @@ def test_offer_entry_persists_and_writes_nothing_else(
     assert grown == {"CaseLedgerEntry": 1, "ReceivedActivityRecord": 1}
 
 
-def test_no_replica_record_of_the_offer_exists():
+def test_no_replica_record_of_the_offer_exists() -> None:
     """The ledger-replayed Offer record is gone (ADR-0148, #4911)."""
     assert "VultronOwnershipTransferOfferRecord" not in CORE_VOCABULARY
     assert "VultronOwnershipTransferOfferRecord" not in CORE_TYPE_MAP

@@ -58,7 +58,7 @@ class CaseProposalCallOutBundle(CallOutBundle):
     """
 
     evaluate_proposal_factory: CallOutBackendFactory = field(
-        default=always_succeed_as(EvaluateCaseProposalCapability)  # type: ignore[assignment]
+        default=always_succeed_as(EvaluateCaseProposalCapability)
     )
 
 

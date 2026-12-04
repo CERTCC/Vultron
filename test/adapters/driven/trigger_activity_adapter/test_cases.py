@@ -14,16 +14,22 @@
 """Unit tests for TriggerActivityAdapter case-domain methods."""
 
 import json
+from collections.abc import Callable
 from datetime import UTC, datetime
+from typing import Any, Never
 from unittest.mock import patch
 
 import pytest
-from pydantic import ValidationError
+from pydantic import BaseModel, ValidationError
 
 from test.support.case_owner import CASE_OWNER_ID
 from test.support.embargo_register import activate
 from test.support.future_dates import days_from_now
 from test.support.objects import authored_at, make
+from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
+from vultron.adapters.driven.trigger_activity_adapter import (
+    TriggerActivityAdapter,
+)
 from vultron.adapters.driven.trigger_activity_adapter._base import (
     _to_wire_object,
 )
@@ -37,6 +43,9 @@ from vultron.errors import (
     VultronActivityConstructionError,
     VultronNotFoundError,
     VultronValidationError,
+)
+from vultron.wire.as2.vocab.base.objects.activities.transitive import (
+    as_TransitiveActivity,
 )
 from vultron.wire.as2.vocab.base.objects.object_types import (
     as_Article,
@@ -64,7 +73,7 @@ _PEER = "https://example.org/actors/vendor"
 _CONTEXT_ID = "https://example.org/contexts/ctx-001"
 
 
-def _make_case(dl) -> as_VulnerabilityCase:
+def _make_case(dl: SqliteDataLayer) -> as_VulnerabilityCase:
     case = make(
         as_VulnerabilityCase, attributed_to=CASE_OWNER_ID, name="CVE-2025-001"
     )
@@ -73,7 +82,9 @@ def _make_case(dl) -> as_VulnerabilityCase:
 
 
 class TestCreateCase:
-    def test_returns_id_and_dict(self, adapter, dl):
+    def test_returns_id_and_dict(
+        self, adapter: TriggerActivityAdapter, dl: SqliteDataLayer
+    ) -> None:
         case = _make_case(dl)
 
         activity_id, activity_dict = adapter.create_case(
@@ -86,7 +97,9 @@ class TestCreateCase:
         assert isinstance(activity_dict, str)
         assert "id" in json.loads(activity_dict)
 
-    def test_persists_create_activity(self, adapter, dl):
+    def test_persists_create_activity(
+        self, adapter: TriggerActivityAdapter, dl: SqliteDataLayer
+    ) -> None:
         case = _make_case(dl)
 
         activity_id, _ = adapter.create_case(
@@ -100,7 +113,9 @@ class TestCreateCase:
 
 
 class TestEngageCase:
-    def test_returns_id_and_dict(self, adapter, dl):
+    def test_returns_id_and_dict(
+        self, adapter: TriggerActivityAdapter, dl: SqliteDataLayer
+    ) -> None:
         case = _make_case(dl)
 
         activity_id, activity_dict = adapter.engage_case(
@@ -112,7 +127,9 @@ class TestEngageCase:
         assert activity_id
         assert isinstance(activity_dict, str)
 
-    def test_persists_accept_activity(self, adapter, dl):
+    def test_persists_accept_activity(
+        self, adapter: TriggerActivityAdapter, dl: SqliteDataLayer
+    ) -> None:
         case = _make_case(dl)
 
         activity_id, _ = adapter.engage_case(
@@ -126,7 +143,9 @@ class TestEngageCase:
 
 
 class TestDeferCase:
-    def test_returns_id_and_dict(self, adapter, dl):
+    def test_returns_id_and_dict(
+        self, adapter: TriggerActivityAdapter, dl: SqliteDataLayer
+    ) -> None:
         case = _make_case(dl)
 
         activity_id, activity_dict = adapter.defer_case(
@@ -138,7 +157,9 @@ class TestDeferCase:
         assert activity_id
         assert isinstance(activity_dict, str)
 
-    def test_persists_tentative_reject_activity(self, adapter, dl):
+    def test_persists_tentative_reject_activity(
+        self, adapter: TriggerActivityAdapter, dl: SqliteDataLayer
+    ) -> None:
         case = _make_case(dl)
 
         activity_id, _ = adapter.defer_case(
@@ -153,7 +174,9 @@ class TestDeferCase:
 
 class TestAddObjectToCase:
     @pytest.mark.spec("CS-13-002")
-    def test_the_add_is_authored_at_the_acts_instant(self, adapter, dl):
+    def test_the_add_is_authored_at_the_acts_instant(
+        self, adapter: TriggerActivityAdapter, dl: SqliteDataLayer
+    ) -> None:
         case = _make_case(dl)
         note = make(as_Note, name="Finding", content="details")
         dl.create(note)
@@ -171,7 +194,9 @@ class TestAddObjectToCase:
         assert datetime.fromisoformat(body["published"]) == at
         assert datetime.fromisoformat(body["updated"]) == at
 
-    def test_returns_id_and_dict(self, adapter, dl):
+    def test_returns_id_and_dict(
+        self, adapter: TriggerActivityAdapter, dl: SqliteDataLayer
+    ) -> None:
         case = _make_case(dl)
         note = make(as_Note, name="Finding", content="details")
         dl.create(note)
@@ -187,7 +212,9 @@ class TestAddObjectToCase:
         assert activity_id
         assert isinstance(activity_dict, str)
 
-    def test_persists_add_activity(self, adapter, dl):
+    def test_persists_add_activity(
+        self, adapter: TriggerActivityAdapter, dl: SqliteDataLayer
+    ) -> None:
         case = _make_case(dl)
         note = make(as_Note, name="Finding", content="details")
         dl.create(note)
@@ -203,7 +230,9 @@ class TestAddObjectToCase:
         assert dl.read(activity_id) is not None
 
     @pytest.mark.spec("PCR-08-005")
-    def test_addresses_add_to_given_recipients(self, adapter, dl):
+    def test_addresses_add_to_given_recipients(
+        self, adapter: TriggerActivityAdapter, dl: SqliteDataLayer
+    ) -> None:
         case = _make_case(dl)
         note = make(as_Note, name="Finding", content="details")
         dl.create(note)
@@ -243,8 +272,12 @@ class TestAddObjectToCaseSemantics:
     )
     @pytest.mark.spec("TRIG-10-001")
     def test_routable_type_returns_its_semantics(
-        self, adapter, dl, make_object, semantics
-    ):
+        self,
+        adapter: TriggerActivityAdapter,
+        dl: SqliteDataLayer,
+        make_object: Callable[..., Any],
+        semantics: MessageSemantics,
+    ) -> None:
         case = _make_case(dl)
         obj = make_object(case.id_)
         dl.create(obj)
@@ -292,8 +325,11 @@ class TestAddObjectToCaseSemantics:
     )
     @pytest.mark.spec("TRIG-10-001", "VAM-01-020")
     def test_refused_type_raises_and_persists_nothing(
-        self, adapter, dl, make_object
-    ):
+        self,
+        adapter: TriggerActivityAdapter,
+        dl: SqliteDataLayer,
+        make_object: Callable[..., Any],
+    ) -> None:
         case = _make_case(dl)
         obj = make_object(case.id_)
         dl.create(obj)
@@ -306,7 +342,9 @@ class TestAddObjectToCaseSemantics:
 
         assert len(dl.outbox_list()) == before
 
-    def test_missing_case_raises_not_found(self, adapter, dl):
+    def test_missing_case_raises_not_found(
+        self, adapter: TriggerActivityAdapter, dl: SqliteDataLayer
+    ) -> None:
         note = make(as_Note, name="N", content="c")
         dl.create(note)
 
@@ -326,18 +364,22 @@ _TO_WIRE_OBJECT_PATH = (
 class TestAddObjectToCaseConversionBranch:
     """Tests for the core→wire conversion path in add_object_to_case."""
 
-    def _patched_read(self, dl, fake_id, fake_obj):
+    def _patched_read(
+        self, dl: SqliteDataLayer, fake_id: str, fake_obj: object
+    ) -> Callable[..., object]:
         """Return side_effect that serves fake_obj for fake_id, real dl otherwise."""
         original = dl.read
 
-        def _side_effect(id_, *args, **kwargs):
+        def _side_effect(id_: str, *args: Any, **kwargs: Any) -> object:
             if id_ == fake_id:
                 return fake_obj
             return original(id_, *args, **kwargs)
 
         return _side_effect
 
-    def test_core_object_converted_to_wire_type(self, adapter, dl):
+    def test_core_object_converted_to_wire_type(
+        self, adapter: TriggerActivityAdapter, dl: SqliteDataLayer
+    ) -> None:
         """Successful core→wire conversion: non-as_Object is looked up and from_core called."""
         from vultron.core.models.case import VulnerabilityCase
 
@@ -359,7 +401,9 @@ class TestAddObjectToCaseConversionBranch:
         assert activity_id
         assert isinstance(activity_dict, str)
 
-    def test_non_as2_object_raises_construction_error(self, adapter, dl):
+    def test_non_as2_object_raises_construction_error(
+        self, adapter: TriggerActivityAdapter, dl: SqliteDataLayer
+    ) -> None:
         """An object that is neither ``as_Object`` nor ``CoreObject`` is refused."""
         case = _make_case(dl)
         fake_id = "urn:test:unregistered-1"
@@ -384,7 +428,9 @@ class TestAddObjectToCaseConversionBranch:
                     at=authored_at(),
                 )
 
-    def test_core_record_raises_construction_error(self, adapter, dl):
+    def test_core_record_raises_construction_error(
+        self, adapter: TriggerActivityAdapter, dl: SqliteDataLayer
+    ) -> None:
         """A ``CoreRecord`` bookkeeping type has no AS2 form and is refused.
 
         ``VultronOfferRecord`` declares a ``type`` and is registered in
@@ -417,7 +463,9 @@ class TestAddObjectToCaseConversionBranch:
                     at=authored_at(),
                 )
 
-    def test_core_only_class_error_names_its_type(self, adapter, dl):
+    def test_core_only_class_error_names_its_type(
+        self, adapter: TriggerActivityAdapter, dl: SqliteDataLayer
+    ) -> None:
         """A core class registered as its own wire class, but with no wire
         ``type`` (the abstract ``CoreActor``), fails with its type named.
 
@@ -447,7 +495,9 @@ class TestAddObjectToCaseConversionBranch:
                     at=authored_at(),
                 )
 
-    def test_missing_object_raises_not_found(self, adapter, dl):
+    def test_missing_object_raises_not_found(
+        self, adapter: TriggerActivityAdapter, dl: SqliteDataLayer
+    ) -> None:
         """A dl.read miss is a not-found error, not a vocabulary error.
 
         Before #3437 the ``None`` fell through to the vocabulary lookup and
@@ -468,8 +518,8 @@ class TestAddObjectToCaseConversionBranch:
         assert "NoneType" not in str(exc_info.value)
 
     def test_add_construction_failure_raises_construction_error(
-        self, adapter, dl
-    ):
+        self, adapter: TriggerActivityAdapter, dl: SqliteDataLayer
+    ) -> None:
         """A ValidationError from as_Add crosses the port as a VultronError."""
         case = _make_case(dl)
         note = make(as_Note, name="Finding", content="details")
@@ -497,11 +547,11 @@ class TestAddObjectToCaseConversionBranch:
 class TestToWireObject:
     """Tests for the shared generic core→wire helper in ``_base``."""
 
-    def test_none_raises_not_found(self):
+    def test_none_raises_not_found(self) -> None:
         with pytest.raises(VultronNotFoundError, match="urn:test:absent-2"):
             _to_wire_object(None, "urn:test:absent-2")
 
-    def test_as_object_returned_unchanged(self):
+    def test_as_object_returned_unchanged(self) -> None:
         note = make(as_Note, name="Finding", content="details")
 
         assert _to_wire_object(note, note.id_) is note
@@ -523,7 +573,9 @@ class TestToWireObject:
             ),
         ],
     )
-    def test_core_object_is_carried_as_itself(self, core_obj):
+    def test_core_object_is_carried_as_itself(
+        self, core_obj: VulnerabilityCase | VultronNote | VultronPerson
+    ) -> None:
         """A ``CoreObject`` is its own wire form (ARCH-25-003, ADR-0099).
 
         No counterpart is resolved by class name: that lookup matched
@@ -535,7 +587,7 @@ class TestToWireObject:
         assert _to_wire_object(core_obj, core_obj.id_) is core_obj
 
     @pytest.mark.spec("ARCH-23-002")
-    def test_package_does_not_resolve_a_wire_counterpart(self):
+    def test_package_does_not_resolve_a_wire_counterpart(self) -> None:
         """No module in the package names a type registry or its lookups.
 
         A class-name counterpart lookup needs one of these to look the name up
@@ -561,7 +613,7 @@ class TestToWireObject:
         assert found == {}
 
 
-def _make_owned_case(dl) -> as_VulnerabilityCase:
+def _make_owned_case(dl: SqliteDataLayer) -> as_VulnerabilityCase:
     """A case with an owner, so it has a genesis hash to anchor its ledger."""
     case = make(
         as_VulnerabilityCase, name="CVE-2025-001", attributed_to=_ACTOR
@@ -573,13 +625,16 @@ def _make_owned_case(dl) -> as_VulnerabilityCase:
 class TestAnnounceVulnerabilityCase:
     @pytest.mark.spec("SIG-01-001")
     def test_a_body_that_cannot_be_signed_leaves_nothing_stored(
-        self, adapter, dl, monkeypatch
-    ):
+        self,
+        adapter: TriggerActivityAdapter,
+        dl: SqliteDataLayer,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
         """Sealing signs the body, so a refused signature stores no Announce."""
         from vultron.adapters import outbox_sealed_body
         from vultron.wire.as2.errors import VultronUnsignableJsonError
 
-        def _refuse(_activity, _owner_id):
+        def _refuse(_activity: BaseModel, _owner_id: str) -> Never:
             raise VultronUnsignableJsonError("value cannot be canonicalized")
 
         monkeypatch.setattr(
@@ -599,7 +654,9 @@ class TestAnnounceVulnerabilityCase:
 
         assert dl.list_objects("Announce") == []
 
-    def test_returns_activity_id(self, adapter, dl):
+    def test_returns_activity_id(
+        self, adapter: TriggerActivityAdapter, dl: SqliteDataLayer
+    ) -> None:
         case = _make_case(dl)
 
         activity_id = adapter.announce_vulnerability_case(
@@ -613,7 +670,9 @@ class TestAnnounceVulnerabilityCase:
 
         assert activity_id
 
-    def test_persists_announce_activity(self, adapter, dl):
+    def test_persists_announce_activity(
+        self, adapter: TriggerActivityAdapter, dl: SqliteDataLayer
+    ) -> None:
         case = _make_case(dl)
 
         activity_id = adapter.announce_vulnerability_case(
@@ -629,8 +688,8 @@ class TestAnnounceVulnerabilityCase:
 
     @pytest.mark.spec("SYNC-16-005")
     def test_an_empty_ledger_copy_names_the_genesis_position(
-        self, adapter, dl
-    ):
+        self, adapter: TriggerActivityAdapter, dl: SqliteDataLayer
+    ) -> None:
         """No entry yet: the copy is at index -1 and the case's genesis hash."""
         from vultron.adapters.outbox_sealed_body import read_sealed_body_dict
 
@@ -667,7 +726,9 @@ class TestCaseOnTheWireCarriesItsParticipants:
     """
 
     @staticmethod
-    def _case_with_participant_ids(dl):
+    def _case_with_participant_ids(
+        dl: SqliteDataLayer,
+    ) -> tuple[VulnerabilityCase, set[str], str]:
         from vultron.core.models.case_participant import CaseParticipant
         from vultron.enums.roles import CVDRole
         from vultron.wire.as2.vocab.objects.vulnerability_report import (
@@ -708,7 +769,7 @@ class TestCaseOnTheWireCarriesItsParticipants:
         return case, {str(manager.id_), str(vendor.id_)}, str(report.id_)
 
     @staticmethod
-    def _sealed_case(dl, activity_id):
+    def _sealed_case(dl: SqliteDataLayer, activity_id: str) -> dict[str, Any]:
         from vultron.adapters.outbox_sealed_body import read_sealed_body_dict
 
         body = read_sealed_body_dict(dl, activity_id)
@@ -718,7 +779,9 @@ class TestCaseOnTheWireCarriesItsParticipants:
     @pytest.mark.spec("CBT-05-005")
     @pytest.mark.spec("CBT-01-007")
     @pytest.mark.spec("AKM-02-004")
-    def test_create_case_carries_participants_and_reports(self, adapter, dl):
+    def test_create_case_carries_participants_and_reports(
+        self, adapter: TriggerActivityAdapter, dl: SqliteDataLayer
+    ) -> None:
         case, participant_ids, report_id = self._case_with_participant_ids(dl)
 
         activity_id, _ = adapter.create_case(
@@ -733,12 +796,15 @@ class TestCaseOnTheWireCarriesItsParticipants:
         ), carried
         assert {p["id"] for p in carried} == participant_ids
         [report] = wire_case["vulnerabilityReports"]
-        assert report["id"] == report_id and report["content"] == "PoC"
+        assert report["id"] == report_id
+        assert report["content"] == "PoC"
 
     @pytest.mark.spec("VM-10-005")
     @pytest.mark.spec("AKM-02-004")
     @pytest.mark.parametrize("verb", ["create", "announce"])
-    def test_the_carried_case_is_one_document(self, adapter, dl, verb):
+    def test_the_carried_case_is_one_document(
+        self, adapter: TriggerActivityAdapter, dl: SqliteDataLayer, verb: str
+    ) -> None:
         """The case and the objects it carries render inside the activity:
         no nested ``@context``, and the reports only under
         ``vulnerabilityReports`` (#6046)."""
@@ -771,8 +837,8 @@ class TestCaseOnTheWireCarriesItsParticipants:
 
     @pytest.mark.spec("CBT-01-007")
     def test_create_case_refuses_a_participant_the_sender_cannot_read(
-        self, adapter, dl
-    ):
+        self, adapter: TriggerActivityAdapter, dl: SqliteDataLayer
+    ) -> None:
         """The bootstrap carries each participant record inline, so a case
         naming one the sender's own store lacks is not sent with a bare id."""
         from vultron.errors import VultronValidationError
@@ -788,8 +854,11 @@ class TestCaseOnTheWireCarriesItsParticipants:
 
     @pytest.mark.spec("CBT-01-007")
     def test_create_case_names_a_report_the_sender_cannot_read_by_id(
-        self, adapter, dl, caplog
-    ):
+        self,
+        adapter: TriggerActivityAdapter,
+        dl: SqliteDataLayer,
+        caplog: pytest.LogCaptureFixture,
+    ) -> None:
         """The bootstrap requires its participant records inline, not its
         reports: the receiver offered the report, so it already holds it.  A
         case naming a report the sender's own store lacks is sent with the
@@ -815,8 +884,8 @@ class TestCaseOnTheWireCarriesItsParticipants:
     @pytest.mark.spec("SYNC-16-006")
     @pytest.mark.spec("PCR-02-004")
     def test_an_inline_participant_is_carried_as_the_store_holds_it(
-        self, adapter, dl
-    ):
+        self, adapter: TriggerActivityAdapter, dl: SqliteDataLayer
+    ) -> None:
         """A case that holds a participant inline carries the stored record,
         not the snapshot it took in: a replica that judges the copy current
         replaces its own participants with what the copy carries."""
@@ -860,7 +929,9 @@ class TestCaseOnTheWireCarriesItsParticipants:
         }
 
     @pytest.mark.spec("AKM-02-004")
-    def test_announce_carries_participants(self, adapter, dl):
+    def test_announce_carries_participants(
+        self, adapter: TriggerActivityAdapter, dl: SqliteDataLayer
+    ) -> None:
         case, participant_ids, _ = self._case_with_participant_ids(dl)
 
         activity_id = adapter.announce_vulnerability_case(
@@ -876,7 +947,9 @@ class TestCaseOnTheWireCarriesItsParticipants:
         assert {p["id"] for p in carried} == participant_ids
         assert all(p["type"] == "CaseParticipant" for p in carried)
 
-    def test_the_stored_case_still_holds_ids(self, adapter, dl):
+    def test_the_stored_case_still_holds_ids(
+        self, adapter: TriggerActivityAdapter, dl: SqliteDataLayer
+    ) -> None:
         """Carrying is done on a copy: the store keeps its reference shape."""
         case, participant_ids, _ = self._case_with_participant_ids(dl)
 
@@ -885,14 +958,18 @@ class TestCaseOnTheWireCarriesItsParticipants:
         )
 
         stored = dl.read(case.id_)
+        assert isinstance(stored, VulnerabilityCase)
         assert {
             p if isinstance(p, str) else p.id_
             for p in stored.case_participants
         } == participant_ids
 
     def test_a_participant_the_store_lacks_stays_an_id(
-        self, adapter, dl, caplog
-    ):
+        self,
+        adapter: TriggerActivityAdapter,
+        dl: SqliteDataLayer,
+        caplog: pytest.LogCaptureFixture,
+    ) -> None:
         """Outside the bootstrap a sender-side gap is carried as it stands,
         with a WARNING; the bootstrap ``Create`` refuses it instead
         (``test_create_case_refuses_a_participant_the_sender_cannot_read``)."""
@@ -922,7 +999,9 @@ class TestCaseOnTheWireCarriesItsParticipants:
         )
 
     @pytest.mark.spec("EMB-18-003")
-    def test_the_active_embargo_is_carried_inline(self, adapter, dl):
+    def test_the_active_embargo_is_carried_inline(
+        self, adapter: TriggerActivityAdapter, dl: SqliteDataLayer
+    ) -> None:
         case = make(
             as_VulnerabilityCase, name="CVE-2025-032", attributed_to=_ACTOR
         )
@@ -941,7 +1020,8 @@ class TestCaseOnTheWireCarriesItsParticipants:
         )
 
         (carried,) = self._sealed_case(dl, activity_id)["embargoRegister"]
-        assert isinstance(carried, dict) and carried["id"] == embargo.id_
+        assert isinstance(carried, dict)
+        assert carried["id"] == embargo.id_
 
 
 class TestAnnounceVulnerabilityCaseEmbedsEveryReport:
@@ -949,7 +1029,9 @@ class TestAnnounceVulnerabilityCaseEmbedsEveryReport:
     sent.  The sealed body is delivered as built, so a bare reference here
     would reach a recipient that cannot resolve it."""
 
-    def _case_naming(self, dl, report_ids):
+    def _case_naming(
+        self, dl: SqliteDataLayer, report_ids: list[str] | list[Any]
+    ) -> VulnerabilityCase:
         case = make(
             as_VulnerabilityCase,
             attributed_to=CASE_OWNER_ID,
@@ -960,7 +1042,9 @@ class TestAnnounceVulnerabilityCaseEmbedsEveryReport:
         return case
 
     @pytest.mark.spec("AKM-02-004")
-    def test_a_report_the_store_lacks_refuses_the_announce(self, adapter, dl):
+    def test_a_report_the_store_lacks_refuses_the_announce(
+        self, adapter: TriggerActivityAdapter, dl: SqliteDataLayer
+    ) -> None:
         case = self._case_naming(
             dl, ["https://example.org/reports/not-in-this-store"]
         )
@@ -978,7 +1062,9 @@ class TestAnnounceVulnerabilityCaseEmbedsEveryReport:
         assert dl.outbox_list() == []
 
     @pytest.mark.spec("AKM-02-004")
-    def test_a_held_report_is_embedded_inline(self, adapter, dl):
+    def test_a_held_report_is_embedded_inline(
+        self, adapter: TriggerActivityAdapter, dl: SqliteDataLayer
+    ) -> None:
         from vultron.wire.as2.vocab.objects.vulnerability_report import (
             as_VulnerabilityReport,
         )
@@ -1007,7 +1093,9 @@ class TestAnnounceVulnerabilityCaseEmbedsEveryReport:
         assert embedded["content"] == "PoC"
 
     @pytest.mark.spec("AKM-02-004", "CM-05-021")
-    def test_held_items_and_references_are_embedded_inline(self, adapter, dl):
+    def test_held_items_and_references_are_embedded_inline(
+        self, adapter: TriggerActivityAdapter, dl: SqliteDataLayer
+    ) -> None:
         """A participant seeded from the Announce cannot read the case's
         items and references unless they travel with it."""
         from vultron.adapters.outbox_sealed_body import read_sealed_body_dict
@@ -1067,7 +1155,9 @@ class TestRejectCaseProposal:
             mode="json", by_alias=True, serialize_as_any=True
         )
 
-    def test_returns_id_and_json(self, adapter):
+    def test_returns_id_and_json(
+        self, adapter: TriggerActivityAdapter
+    ) -> None:
         activity_id, activity_json = adapter.reject_case_proposal(
             actor=_ACTOR,
             proposal=self._proposal_dict(),
@@ -1080,7 +1170,9 @@ class TestRejectCaseProposal:
         assert payload["type"] == "Reject"
         assert payload["object"]["type"] == "CaseProposal"
 
-    def test_persists_the_activity_and_the_proposal(self, adapter, dl):
+    def test_persists_the_activity_and_the_proposal(
+        self, adapter: TriggerActivityAdapter, dl: SqliteDataLayer
+    ) -> None:
         proposal = self._proposal_dict()
 
         activity_id, _ = adapter.reject_case_proposal(
@@ -1092,7 +1184,9 @@ class TestRejectCaseProposal:
         assert dl.read(activity_id) is not None
         assert dl.read(proposal["id"]) is not None
 
-    def test_read_back_keeps_the_proposal_inline(self, adapter, dl):
+    def test_read_back_keeps_the_proposal_inline(
+        self, adapter: TriggerActivityAdapter, dl: SqliteDataLayer
+    ) -> None:
         proposal = self._proposal_dict()
 
         activity_id, _ = adapter.reject_case_proposal(
@@ -1100,12 +1194,15 @@ class TestRejectCaseProposal:
         )
 
         stored = dl.read(activity_id)
+        assert isinstance(stored, as_TransitiveActivity)
         assert not isinstance(stored.object_, str), (
             "a bare URI is unreadable to the vendor (AKM-03-003)"
         )
         assert stored.object_.id_ == proposal["id"]
 
-    def test_addresses_the_proposer_when_no_recipients_given(self, adapter):
+    def test_addresses_the_proposer_when_no_recipients_given(
+        self, adapter: TriggerActivityAdapter
+    ) -> None:
         """The proposing vendor is the only party owed the refusal."""
         _, activity_json = adapter.reject_case_proposal(
             actor=_ACTOR, proposal=self._proposal_dict(), at=authored_at()
@@ -1113,31 +1210,34 @@ class TestRejectCaseProposal:
 
         assert json.loads(activity_json)["to"] == [_PEER]
 
-    def test_refuses_a_proposal_that_names_no_proposer(self, adapter):
+    def test_refuses_a_proposal_that_names_no_proposer(
+        self, adapter: TriggerActivityAdapter
+    ) -> None:
         """attributed_to is required, so there is always a vendor to address.
 
         CP-01-003 makes the field mandatory on the wire model, which is why the
         adapter needs no separate "no recipient" guard: a proposal that could not
         be addressed never validates.
 
-        The refusal surfaces as a ``VultronError``, not a raw
-        ``ValidationError``. The proposal is peer-supplied, so a malformed one is
-        a protocol outcome; ``BTBridge`` classifies any non-``VultronError``
+        The refusal surfaces as a ``VultronValidationError``, not a raw
+        ``ValidationError`` or a construction error. The proposal is
+        peer-supplied, so a malformed one refuses the sender's message;
+        ``BTBridge`` classifies any error but a ``VultronRefusalError``
         escaping a node as ``internal_error=True``, which would report another
-        actor's bad message as a fault in this service.
+        actor's bad message as a fault in this service (BTND-09-004).
         """
         proposal = self._proposal_dict()
         proposal.pop("attributedTo", None)
         proposal.pop("attributed_to", None)
 
-        with pytest.raises(
-            VultronActivityConstructionError, match="as_CaseProposal"
-        ):
+        with pytest.raises(VultronValidationError, match="as_CaseProposal"):
             adapter.reject_case_proposal(
                 actor=_ACTOR, proposal=proposal, at=authored_at()
             )
 
-    def test_duplicate_proposal_does_not_abort_the_reject(self, adapter, dl):
+    def test_duplicate_proposal_does_not_abort_the_reject(
+        self, adapter: TriggerActivityAdapter, dl: SqliteDataLayer
+    ) -> None:
         """A proposal already in the store is reused, not treated as an error."""
         proposal = self._proposal_dict()
         adapter.reject_case_proposal(

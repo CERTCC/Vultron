@@ -30,6 +30,7 @@ from vultron.errors import (
 from vultron.measure.baselines import (
     CASE_STATE_MODEL,
     ORIGINAL,
+    Desideratum,
     baseline,
     completion_probabilities,
     frequency,
@@ -72,17 +73,19 @@ EXACT = {
 }
 
 
-def _key(desideratum) -> str:
+def _key(desideratum: Desideratum) -> str:
     (o,) = desideratum.query.orderings
     return f"{o.before.kind.value}{o.after.kind.value}"
 
 
-def test_the_catalog_holds_the_twelve_published_desiderata():
+def test_the_catalog_holds_the_twelve_published_desiderata() -> None:
     assert [_key(d) for d in ORIGINAL] == list(PUBLISHED)
 
 
 @pytest.mark.parametrize("desideratum", ORIGINAL, ids=_key)
-def test_the_walk_reproduces_each_published_baseline(desideratum):
+def test_the_walk_reproduces_each_published_baseline(
+    desideratum: Desideratum,
+) -> None:
     exact = baseline(desideratum)
     assert exact == EXACT[_key(desideratum)]
     # The published table rounds (0.1875 is printed 0.187), so it is matched
@@ -90,19 +93,19 @@ def test_the_walk_reproduces_each_published_baseline(desideratum):
     assert abs(float(exact) - PUBLISHED[_key(desideratum)]) <= 0.0005 + 1e-12
 
 
-def test_the_walk_has_exactly_the_seventy_valid_histories():
+def test_the_walk_has_exactly_the_seventy_valid_histories() -> None:
     completions = completion_probabilities()
     assert set(completions) == set(valid_cs_histories())
     assert sum(completions.values()) == 1
 
 
-def test_a_history_probability_is_the_product_of_its_steps():
+def test_a_history_probability_is_the_product_of_its_steps() -> None:
     # random_walk.md's table: vfdpxa, Vfdpxa and VFdpxa each allow four
     # events, VFDpxa three, VFDPxa two and VFDPXa one.
     assert history_probability("VFDPXA") == Fraction(1, 4 * 4 * 4 * 3 * 2)
 
 
-def test_completion_probabilities_are_conditional_on_the_prefix():
+def test_completion_probabilities_are_conditional_on_the_prefix() -> None:
     prefix = (CSEvent.V, CSEvent.P)
     completions = completion_probabilities(prefix)
     assert sum(completions.values()) == 1
@@ -113,20 +116,20 @@ def test_completion_probabilities_are_conditional_on_the_prefix():
         ) / prefix_probability(prefix)
 
 
-def test_an_ephemeral_prefix_has_one_forced_next_event():
+def test_an_ephemeral_prefix_has_one_forced_next_event() -> None:
     # X forces P next, and P with the vendor unaware forces V next.
     completions = completion_probabilities("X")
     assert completions
     assert all(h[:3] == ("X", "P", "V") for h in completions)
 
 
-def test_a_complete_prefix_is_its_own_only_completion():
+def test_a_complete_prefix_is_its_own_only_completion() -> None:
     assert completion_probabilities("VFDPXA") == {
         tuple(CSEvent(e) for e in "VFDPXA"): Fraction(1)
     }
 
 
-def test_the_frequency_equals_the_sum_over_histories():
+def test_the_frequency_equals_the_sum_over_histories() -> None:
     by_histories = sum(
         p
         for h, p in completion_probabilities().items()
@@ -138,24 +141,24 @@ def test_the_frequency_equals_the_sum_over_histories():
 
 
 @pytest.mark.parametrize("bad", ["F", "VV", "XA", "Q"])
-def test_an_invalid_prefix_is_refused(bad):
+def test_an_invalid_prefix_is_refused(bad: str) -> None:
     with pytest.raises(
         (VultronValidationError, VultronInvalidStateTransitionError)
     ):
         completion_probabilities(bad)
 
 
-def test_an_incomplete_history_has_no_history_probability():
+def test_an_incomplete_history_has_no_history_probability() -> None:
     with pytest.raises(
         (VultronValidationError, VultronInvalidStateTransitionError)
     ):
         history_probability("VF")
 
 
-def test_a_step_probability_is_one_over_the_events_allowed():
+def test_a_step_probability_is_one_over_the_events_allowed() -> None:
     assert step_probability(START, "V") == Fraction(1, 4)
 
 
-def test_a_step_the_state_does_not_allow_has_no_probability():
+def test_a_step_the_state_does_not_allow_has_no_probability() -> None:
     with pytest.raises(VultronInvalidStateTransitionError):
         step_probability(START, "F")

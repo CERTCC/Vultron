@@ -20,8 +20,9 @@ import json
 import logging
 import signal
 import threading
-from collections.abc import Iterator
+from collections.abc import Callable, Coroutine, Iterator
 from types import FrameType
+from typing import Any, Never
 
 import pytest
 
@@ -47,6 +48,7 @@ from vultron.adapters.driving.fastapi.ledger_stream import (
     resolve_resume_index,
     stream_case_ledger,
 )
+from vultron.core.models.case import VulnerabilityCase
 from vultron.shadow.readers.vultron_node import DEFAULT_READ_TIMEOUT
 from vultron.wire.as2.vocab.base.objects.actors import as_Service
 from vultron.wire.as2.vocab.objects.vulnerability_case import (
@@ -95,7 +97,9 @@ async def _collect(
     *,
     after_index: int | None = None,
     shutdown: threading.Event | None = None,
-    is_disconnected=_never_disconnected,
+    is_disconnected: Callable[
+        [], Coroutine[Any, Any, bool]
+    ] = _never_disconnected,
     limit: int = 50,
 ) -> list[str]:
     if shutdown is None:
@@ -117,48 +121,54 @@ async def _collect(
 
 
 class TestResolveResumeIndex:
-    def test_neither_means_replay_everything(self):
+    def test_neither_means_replay_everything(self) -> None:
         assert resolve_resume_index(None, None) is None
 
-    def test_since_alone(self):
+    def test_since_alone(self) -> None:
         assert resolve_resume_index(3, None) == 3
 
-    def test_last_event_id_alone(self):
+    def test_last_event_id_alone(self) -> None:
         assert resolve_resume_index(None, "4") == 4
 
-    def test_higher_of_both_wins(self):
+    def test_higher_of_both_wins(self) -> None:
         # A browser reconnect keeps the original ?since= and adds the header.
         assert resolve_resume_index(1, "5") == 5
         assert resolve_resume_index(7, "5") == 7
 
-    def test_surrounding_whitespace_is_tolerated(self):
+    def test_surrounding_whitespace_is_tolerated(self) -> None:
         assert resolve_resume_index(None, " 2 ") == 2
 
     @pytest.mark.parametrize("bad", ["", "abc", "-1", "1.5"])
-    def test_non_index_last_event_id_is_refused(self, bad: str):
+    def test_non_index_last_event_id_is_refused(self, bad: str) -> None:
         with pytest.raises(ValueError, match="Last-Event-ID"):
             resolve_resume_index(None, bad)
 
 
 class TestFraming:
-    def test_entry_event_carries_index_and_list_payload(self, dl, case):
+    def test_entry_event_carries_index_and_list_payload(
+        self, dl: SqliteDataLayer, case: VulnerabilityCase
+    ) -> None:
         entry = save_ledger_entry(dl, case.id_, 2)
         fields = _parse(format_entry_event(entry))
         assert fields["id"] == "2"
         assert json.loads(fields["data"]) == ledger_entry_payload(entry)
 
-    def test_payload_is_the_wire_form_without_nones(self, dl, case):
+    def test_payload_is_the_wire_form_without_nones(
+        self, dl: SqliteDataLayer, case: VulnerabilityCase
+    ) -> None:
         payload = ledger_entry_payload(save_ledger_entry(dl, case.id_, 0))
         assert payload["logIndex"] == 0
         assert "log_index" not in payload
         assert None not in payload.values()
 
-    def test_close_event(self):
+    def test_close_event(self) -> None:
         assert _parse(format_close_event()) == {"event": "close", "data": ""}
 
 
 class TestCaseLedgerEntries:
-    def test_sorted_and_scoped_to_the_case(self, dl, case):
+    def test_sorted_and_scoped_to_the_case(
+        self, dl: SqliteDataLayer, case: VulnerabilityCase
+    ) -> None:
         other = make(
             as_VulnerabilityCase, attributed_to=CASE_OWNER_ID, name="OTHER"
         )
@@ -172,23 +182,31 @@ class TestCaseLedgerEntries:
 
 
 class TestStreamCaseLedger:
-    def test_replays_stored_entries_then_closes_on_shutdown(self, dl, case):
+    def test_replays_stored_entries_then_closes_on_shutdown(
+        self, dl: SqliteDataLayer, case: VulnerabilityCase
+    ) -> None:
         for i in range(3):
             save_ledger_entry(dl, case.id_, i)
         frames = asyncio.run(_collect(dl, case.id_))
         assert [_parse(f).get("id") for f in frames[:-1]] == ["0", "1", "2"]
         assert frames[-1] == format_close_event()
 
-    def test_after_index_skips_entries_at_or_below_it(self, dl, case):
+    def test_after_index_skips_entries_at_or_below_it(
+        self, dl: SqliteDataLayer, case: VulnerabilityCase
+    ) -> None:
         for i in range(4):
             save_ledger_entry(dl, case.id_, i)
         frames = asyncio.run(_collect(dl, case.id_, after_index=1))
         assert [_parse(f).get("id") for f in frames[:-1]] == ["2", "3"]
 
-    def test_empty_ledger_sends_only_close(self, dl, case):
+    def test_empty_ledger_sends_only_close(
+        self, dl: SqliteDataLayer, case: VulnerabilityCase
+    ) -> None:
         assert asyncio.run(_collect(dl, case.id_)) == [format_close_event()]
 
-    def test_pushes_an_entry_committed_after_connect(self, dl, case):
+    def test_pushes_an_entry_committed_after_connect(
+        self, dl: SqliteDataLayer, case: VulnerabilityCase
+    ) -> None:
         save_ledger_entry(dl, case.id_, 0)
         shutdown = threading.Event()
 
@@ -214,7 +232,9 @@ class TestStreamCaseLedger:
         assert [_parse(f).get("id") for f in frames[:2]] == ["0", "1"]
         assert frames[2:] == [format_close_event()]
 
-    def test_a_quiet_stream_sends_a_keepalive_comment(self, dl, case):
+    def test_a_quiet_stream_sends_a_keepalive_comment(
+        self, dl: SqliteDataLayer, case: VulnerabilityCase
+    ) -> None:
         """A follower reading with a timeout sees a quiet case as live."""
         save_ledger_entry(dl, case.id_, 0)
         shutdown = threading.Event()
@@ -242,7 +262,7 @@ class TestStreamCaseLedger:
         assert frames[1].startswith(":")
         assert frames[-1] == format_close_event()
 
-    def test_the_test_readers_skip_a_keepalive_as_a_client_does(self):
+    def test_the_test_readers_skip_a_keepalive_as_a_client_does(self) -> None:
         """A keepalive between two events is read as no event at all."""
         body = format_keepalive_comment() + format_close_event()
         assert parse_sse_body(body) == [{"event": "close", "data": ""}]
@@ -250,8 +270,8 @@ class TestStreamCaseLedger:
         assert read_sse_event(lines) == {"event": "close", "data": ""}
 
     def test_the_keepalive_comes_after_its_quiet_polls_counted_from_an_entry(
-        self, dl, case
-    ):
+        self, dl: SqliteDataLayer, case: VulnerabilityCase
+    ) -> None:
         """Three quiet polls after the entry, never in the poll after it."""
         save_ledger_entry(dl, case.id_, 0)
         shutdown = threading.Event()
@@ -287,8 +307,11 @@ class TestStreamCaseLedger:
         assert at_keepalive - at_entry == 3
 
     def test_disconnect_ends_the_stream_without_a_close_event(
-        self, dl, case, caplog
-    ):
+        self,
+        dl: SqliteDataLayer,
+        case: VulnerabilityCase,
+        caplog: pytest.LogCaptureFixture,
+    ) -> None:
         save_ledger_entry(dl, case.id_, 0)
         calls: int = 0
 
@@ -311,9 +334,13 @@ class TestStreamCaseLedger:
         assert "client disconnected" in caplog.text
 
     def test_a_failing_read_is_logged_as_a_failure_not_a_disconnect(
-        self, dl, case, caplog, monkeypatch
-    ):
-        def broken(*_args, **_kwargs):
+        self,
+        dl: SqliteDataLayer,
+        case: VulnerabilityCase,
+        caplog: pytest.LogCaptureFixture,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        def broken(*_args: object, **_kwargs: object) -> Never:
             raise RuntimeError("store unavailable")
 
         monkeypatch.setattr(dl, "list_objects", broken)
@@ -323,7 +350,12 @@ class TestStreamCaseLedger:
         assert "stream failed" in caplog.text
         assert "client disconnected" not in caplog.text
 
-    def test_shutdown_is_logged_as_the_close_reason(self, dl, case, caplog):
+    def test_shutdown_is_logged_as_the_close_reason(
+        self,
+        dl: SqliteDataLayer,
+        case: VulnerabilityCase,
+        caplog: pytest.LogCaptureFixture,
+    ) -> None:
         with caplog.at_level(logging.INFO):
             asyncio.run(_collect(dl, case.id_))
         assert f"Ledger stream opened (actor_id={ACTOR}" in caplog.text
@@ -346,7 +378,7 @@ class TestInstallShutdownSignalHook:
             pytest.fail("signal hook tests must run on the main thread")
 
     @pytest.mark.usefixtures("saved_handlers", "on_main_thread")
-    def test_chains_onto_the_server_handler(self):
+    def test_chains_onto_the_server_handler(self) -> None:
         received: list[int] = []
 
         def server_exit(signum: int, frame: FrameType | None) -> None:
@@ -357,7 +389,8 @@ class TestInstallShutdownSignalHook:
         undo = install_shutdown_signal_hook(shutdown)
 
         hook = signal.getsignal(signal.SIGTERM)
-        assert callable(hook) and hook is not server_exit
+        assert callable(hook)
+        assert hook is not server_exit
         hook(signal.SIGTERM, None)
 
         assert shutdown.is_set()
@@ -366,7 +399,7 @@ class TestInstallShutdownSignalHook:
         assert signal.getsignal(signal.SIGTERM) is server_exit
 
     @pytest.mark.usefixtures("saved_handlers", "on_main_thread")
-    def test_default_disposition_is_left_alone(self):
+    def test_default_disposition_is_left_alone(self) -> None:
         signal.signal(signal.SIGTERM, signal.SIG_DFL)
         undo = install_shutdown_signal_hook(threading.Event())
         assert signal.getsignal(signal.SIGTERM) is signal.SIG_DFL
@@ -374,7 +407,7 @@ class TestInstallShutdownSignalHook:
         assert signal.getsignal(signal.SIGTERM) is signal.SIG_DFL
 
     @pytest.mark.usefixtures("saved_handlers", "on_main_thread")
-    def test_undo_does_not_clobber_a_later_handler(self):
+    def test_undo_does_not_clobber_a_later_handler(self) -> None:
         def server_exit(signum: int, frame: FrameType | None) -> None:
             pass
 
@@ -388,7 +421,7 @@ class TestInstallShutdownSignalHook:
         assert signal.getsignal(signal.SIGTERM) is later
 
     @pytest.mark.usefixtures("saved_handlers")
-    def test_off_the_main_thread_installs_nothing(self):
+    def test_off_the_main_thread_installs_nothing(self) -> None:
         before = signal.getsignal(signal.SIGINT)
         result: list[object] = []
 
@@ -403,6 +436,8 @@ class TestInstallShutdownSignalHook:
         assert result == [before]
 
 
-def test_the_keepalive_is_well_inside_the_shadow_readers_read_timeout():
+def test_the_keepalive_is_well_inside_the_shadow_readers_read_timeout() -> (
+    None
+):
     """A quiet followed case keeps its connection (#6531)."""
     assert 2 * KEEPALIVE_SECONDS <= DEFAULT_READ_TIMEOUT

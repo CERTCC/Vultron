@@ -93,7 +93,7 @@ def offer_vulnerability_item_to_case_activity(
     *,
     at: datetime,
     add_id: str | None = None,
-    **kwargs,
+    **kwargs: Any,
 ) -> as_Offer:
     """Build ``Offer(Add(VulnerabilityItem)[target=VulnerabilityCase])``.
 
@@ -128,7 +128,7 @@ def offer_case_reference_to_case_activity(
     *,
     at: datetime,
     add_id: str | None = None,
-    **kwargs,
+    **kwargs: Any,
 ) -> as_Offer:
     """Build ``Offer(Add(CaseReference)[target=VulnerabilityCase])``.
 
@@ -156,7 +156,7 @@ def offer_vulnerability_item_update_activity(
     *,
     at: datetime,
     update_id: str | None = None,
-    **kwargs,
+    **kwargs: Any,
 ) -> as_Offer:
     """Build ``Offer(Update(VulnerabilityItem))[target=VulnerabilityCase]``.
 
@@ -197,7 +197,7 @@ def offer_product_to_participant_activity(
     *,
     at: datetime,
     add_id: str | None = None,
-    **kwargs,
+    **kwargs: Any,
 ) -> as_Offer:
     """Build ``Offer(Add(Product)[target=CaseParticipant])[target=VulnerabilityCase]``.
 
@@ -240,7 +240,7 @@ def offer_product_update_activity(
     *,
     at: datetime,
     update_id: str | None = None,
-    **kwargs,
+    **kwargs: Any,
 ) -> as_Offer:
     """Build ``Offer(Update(Product))[target=VulnerabilityCase]``.
 
@@ -339,7 +339,7 @@ def accept_case_content_offer_activity(
     offer: as_Offer,
     *,
     at: datetime,
-    **kwargs,
+    **kwargs: Any,
 ) -> as_Accept:
     """Build the CASE_MANAGER's ``Accept`` of a content offer (CM-34-004).
 
@@ -374,7 +374,7 @@ def reject_case_content_offer_activity(
     offer: as_Offer,
     *,
     at: datetime,
-    **kwargs,
+    **kwargs: Any,
 ) -> as_Reject:
     """Build the CASE_MANAGER's ``Reject`` of a content offer (CM-34-004).
 

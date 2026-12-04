@@ -42,7 +42,10 @@ its own verdict -- not a deferral, and not a refusal at the parse edge or a
 door.
 """
 
+from collections.abc import Iterator
+
 import pytest
+from fastapi.testclient import TestClient
 
 from test.demo.conftest import (
     UNSERVED_CASE_ACTOR_BASE,
@@ -63,6 +66,7 @@ from vultron.core.models.report_case_link import VultronReportCaseLink
 from vultron.core.services.received_holding import records_awaiting_case
 from vultron.demo.in_process import (
     InProcessRouter,
+    IsolatedActorApp,
     create_isolated_actor_app,
 )
 from vultron.wire.as2.factories import (
@@ -94,7 +98,7 @@ _DIRECT_OWNER_ACTOR_ID = (
 
 
 @pytest.fixture
-def participant_setup():
+def participant_setup() -> Iterator[tuple[IsolatedActorApp, TestClient]]:
     """One isolated participant app for the AC-2 routing test.
 
     The test seeds the case replica directly in the participant's store
@@ -126,18 +130,20 @@ def participant_setup():
         participant_isolated.app, [_DIRECT_OWNER_ACTOR_ID]
     )
     previous_emitter = get_default_emitter()
-    configure_default_emitter(router)  # type: ignore[arg-type]
+    configure_default_emitter(router)
     with (
         app_config_scope(participant_config),
         participant_isolated.client as participant_tc,
     ):
         yield participant_isolated, participant_tc
-    configure_default_emitter(previous_emitter)  # type: ignore[arg-type]
+    configure_default_emitter(previous_emitter)
     participant_isolated.close()
 
 
 @pytest.fixture
-def two_app_setup():
+def two_app_setup() -> Iterator[
+    tuple[IsolatedActorApp, IsolatedActorApp, TestClient, TestClient]
+]:
     """Owner app + participant app wired for end-to-end bootstrap delivery.
 
     Uses two isolated FastAPI app instances each with their own in-memory
@@ -186,7 +192,7 @@ def two_app_setup():
     # trigger endpoints use the router instead of HttpDeliveryAdapter (real
     # HTTP with retry backoff).
     previous_emitter = get_default_emitter()
-    configure_default_emitter(router)  # type: ignore[arg-type]
+    configure_default_emitter(router)
 
     with app_config_scope(owner_config):
         with owner_iso.client as owner_tc:
@@ -194,7 +200,7 @@ def two_app_setup():
                 yield owner_iso, participant_iso, owner_tc, participant_tc
 
     # Restore previous emitter to avoid polluting other tests.
-    configure_default_emitter(previous_emitter)  # type: ignore[arg-type]
+    configure_default_emitter(previous_emitter)
     owner_iso.close()
     participant_iso.close()
 
@@ -204,7 +210,9 @@ def two_app_setup():
 # ---------------------------------------------------------------------------
 
 
-def _create_actor(client, base_api: str, slug: str, name: str) -> str:
+def _create_actor(
+    client: TestClient, base_api: str, slug: str, name: str
+) -> str:
     """Create an Organization actor and return its full ID."""
     actor_id = f"{base_api}/actors/{slug}"
     resp = client.post(
@@ -218,7 +226,9 @@ def _create_actor(client, base_api: str, slug: str, name: str) -> str:
     return actor_id
 
 
-def _register_peer(client, host_slug: str, peer_id: str, name: str) -> None:
+def _register_peer(
+    client: TestClient, host_slug: str, peer_id: str, name: str
+) -> None:
     """Register a peer in the hosted actor's address book (ADR-0081)."""
     resp = client.post(
         f"/api/v2/actors/{host_slug}/peers/",
@@ -236,10 +246,10 @@ def _actor_slug(actor_id: str) -> str:
 
 
 def _bootstrap_case_for_participant(
-    owner_iso,
-    participant_iso,
-    owner_tc,
-    participant_tc,
+    owner_iso: IsolatedActorApp,
+    participant_iso: IsolatedActorApp,
+    owner_tc: TestClient,
+    participant_tc: TestClient,
     owner_slug: str,
     participant_slug: str,
 ) -> tuple[str, str, str]:
@@ -365,7 +375,12 @@ class TestBootstrapSequence:
     """
 
     @pytest.mark.spec("PCR-03-005")
-    def test_create_seeds_case_replica(self, two_app_setup):
+    def test_create_seeds_case_replica(
+        self,
+        two_app_setup: tuple[
+            IsolatedActorApp, IsolatedActorApp, TestClient, TestClient
+        ],
+    ) -> None:
         """AC-1: the bootstrap Create(VulnerabilityCase) seeds a replica.
 
         Exercises the full bootstrap sequence: participant submits a report →
@@ -422,8 +437,11 @@ class TestBootstrapSequence:
 
     @pytest.mark.spec("CBT-01-005", "CBT-01-006")
     def test_participant_accepts_the_owners_create_on_the_trusted_route(
-        self, two_app_setup
-    ):
+        self,
+        two_app_setup: tuple[
+            IsolatedActorApp, IsolatedActorApp, TestClient, TestClient
+        ],
+    ) -> None:
         """The owner, acting as CASE_MANAGER, introduces the case (#4472).
 
         The participant's own link, written when it submitted the report,
@@ -453,7 +471,12 @@ class TestBootstrapSequence:
         assert link.case_id == case_id
         assert link.case_manager_id == owner_actor_id
 
-    def test_case_fields_preserved_in_replica(self, two_app_setup):
+    def test_case_fields_preserved_in_replica(
+        self,
+        two_app_setup: tuple[
+            IsolatedActorApp, IsolatedActorApp, TestClient, TestClient
+        ],
+    ) -> None:
         """AC-1 (fields): The seeded replica retains fields from the Create.
 
         After the full bootstrap sequence, the case replica in participant's
@@ -490,8 +513,8 @@ class TestBootstrapSequence:
 
     @pytest.mark.spec("PCR-07-004")
     def test_subsequent_case_scoped_activity_routes_without_deferral(
-        self, participant_setup
-    ):
+        self, participant_setup: tuple[IsolatedActorApp, TestClient]
+    ) -> None:
         """AC-2: Case-scoped activity routes directly after replica exists.
 
         After the case replica is seeded directly in the store, a
@@ -589,11 +612,13 @@ class TestBootstrapSequence:
             f"case '{_DIRECT_CASE_ID}' even though its replica already "
             f"exists. Activity was incorrectly deferred (PCR-07-006 AC-2)."
         )
-        assert not record.replay_owed and record.awaiting_case_id is None, (
+        failure = (
             f"Activity '{note_activity.id_}' is still owed a replay "
             f"(awaiting_case_id={record.awaiting_case_id!r}): it was held, "
             f"not routed (PCR-07-006 AC-2)."
         )
+        assert not record.replay_owed, failure
+        assert record.awaiting_case_id is None, failure
 
         # Assert 2: The Add(Note) handler ran on the case `context` names and
         # gave its own verdict.  Only the CASE_MANAGER attaches a note; a

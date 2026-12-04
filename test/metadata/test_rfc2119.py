@@ -34,9 +34,9 @@ from vultron.metadata.rfc2119 import keywords_in, strip_code_spans
         ("It MUST name ``a `MAY` b`` as a value.", ["MUST"]),
     ],
 )
-def test_keywords_in(text, expected):
+def test_keywords_in(text: str, expected: list[str]) -> None:
     assert keywords_in(text) == expected
 
 
-def test_strip_code_spans_replaces_each_span():
+def test_strip_code_spans_replaces_each_span() -> None:
     assert strip_code_spans("a `b` c `d e` f", "x") == "a x c x f"

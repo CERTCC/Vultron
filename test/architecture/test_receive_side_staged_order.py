@@ -287,10 +287,12 @@ def test_receive_side_factories_compose_through_shared_factory() -> None:
         " (CLP-10-010 — return the shared factory's result so its doors run"
         " first)",
     )
-    assert (
-        bypassing == KNOWN_FACTORIES_BYPASSING_THE_STAGES
-        and nesting == KNOWN_FACTORIES_NESTING_THE_STAGES
-    ), "\n\n" + "\n".join(lines)
+    assert bypassing == KNOWN_FACTORIES_BYPASSING_THE_STAGES, (
+        "\n\n" + "\n".join(lines)
+    )
+    assert nesting == KNOWN_FACTORIES_NESTING_THE_STAGES, "\n\n" + "\n".join(
+        lines
+    )
 
 
 @pytest.mark.spec("CLP-10-010")

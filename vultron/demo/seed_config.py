@@ -42,6 +42,7 @@ from typing import Any, Literal, cast
 
 import yaml
 from pydantic import BaseModel, Field
+from pydantic.fields import FieldInfo
 from pydantic_settings import BaseSettings, PydanticBaseSettingsSource
 
 #: Valid ActivityStreams actor type strings accepted by the seed command.
@@ -108,7 +109,7 @@ class _SeedYamlSource(PydanticBaseSettingsSource):
             return {}
 
     def get_field_value(
-        self, field: Any, field_name: str
+        self, field: FieldInfo, field_name: str
     ) -> tuple[Any, str, bool]:
         data = self()
         return data.get(field_name), field_name, False

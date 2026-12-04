@@ -48,6 +48,7 @@ from vultron.measure.action_rules import (
     MatchStatus,
     MoveVerdict,
     PositionKey,
+    RulePattern,
     VendorScore,
     case_points,
     conditional_verdicts,
@@ -62,6 +63,7 @@ from vultron.measure.action_rules import (
     trigger_of,
     vendor_points,
 )
+from vultron.measure.action_rules.verdicts import VendorPoint
 from vultron.measure.advice import Band, Part, advise, move_shifts, open_moves
 from vultron.measure.standing import StandingGap, StandingRecord, case_standing
 from vultron.measure.standing.joint import joint_step
@@ -69,7 +71,7 @@ from vultron.measure.standing.joint import joint_step
 pytestmark = ACTION_RULES_GROUP
 
 
-def _key(point) -> tuple[RM, CS, EM]:
+def _key(point: VendorPoint) -> tuple[RM, CS, EM]:
     p = point.position
     return (p.rm, p.cs, p.em)
 
@@ -88,7 +90,7 @@ def _bands_at(
     return found
 
 
-def test_each_position_and_open_set_of_one_vendor_is_read_once():
+def test_each_position_and_open_set_of_one_vendor_is_read_once() -> None:
     keys = [(*_key(p), p.open_desiderata) for p in vendor_points()]
     assert len(keys) == len(set(keys))
     assert keys[0][:3] == (RM.START, CS.vfdpxa, EM.NONE)
@@ -98,7 +100,7 @@ def test_each_position_and_open_set_of_one_vendor_is_read_once():
     assert (RM.DEFERRED, CS.Vfdpxa, EM.NONE) in positions
 
 
-def test_a_desideratum_is_open_until_either_of_its_events_happens():
+def test_a_desideratum_is_open_until_either_of_its_events_happens() -> None:
     deferred = [
         p.open_desiderata
         for p in vendor_points()
@@ -112,7 +114,7 @@ def test_a_desideratum_is_open_until_either_of_its_events_happens():
     assert set(accepted) < set(never)
 
 
-def test_a_six_event_desideratum_is_closed_once_either_event_happens():
+def test_a_six_event_desideratum_is_closed_once_either_event_happens() -> None:
     """``D ≺ P`` and ``V ≺ P`` read the walk's own events, as the one-vendor
     desiderata do: closed once the public is aware."""
     public = [
@@ -129,7 +131,8 @@ def test_a_six_event_desideratum_is_closed_once_either_event_happens():
         for p in vendor_points()
         if _key(p) == (RM.START, CS.vfdpxa, EM.NONE)
     ]
-    assert start is not None and {"D≺P", "V≺P", "X≺A"} <= set(start)
+    assert start is not None
+    assert {"D≺P", "V≺P", "X≺A"} <= set(start)
     done = {
         p.open_desiderata
         for p in vendor_points()
@@ -139,7 +142,9 @@ def test_a_six_event_desideratum_is_closed_once_either_event_happens():
 
 
 @pytest.mark.spec("SHD-05-007")
-def test_each_verdict_is_the_band_of_a_case_whose_only_scope_is_the_vendor():
+def test_each_verdict_is_the_band_of_a_case_whose_only_scope_is_the_vendor() -> (
+    None
+):
     checked = 0
     for point in vendor_points():
         prefix = point_prefix(point)
@@ -155,7 +160,7 @@ def test_each_verdict_is_the_band_of_a_case_whose_only_scope_is_the_vendor():
     assert checked > len(vendor_points())
 
 
-def test_one_vendors_band_is_never_a_trade_off():
+def test_one_vendors_band_is_never_a_trade_off() -> None:
     bands = {
         v.score.band
         for p in vendor_points()
@@ -165,7 +170,9 @@ def test_one_vendors_band_is_never_a_trade_off():
     assert bands == {Band.HARM_FREE, Band.UNHELPFUL}
 
 
-def test_a_score_whose_band_its_deciding_part_does_not_give_is_refused():
+def test_a_score_whose_band_its_deciding_part_does_not_give_is_refused() -> (
+    None
+):
     with pytest.raises(ValidationError, match="harm-free band"):
         VendorScore(
             band=Band.UNHELPFUL,
@@ -175,7 +182,9 @@ def test_a_score_whose_band_its_deciding_part_does_not_give_is_refused():
         )
 
 
-def test_a_live_vendor_not_yet_notified_stands_at_vfd_beside_the_case():
+def test_a_live_vendor_not_yet_notified_stands_at_vfd_beside_the_case() -> (
+    None
+):
     ledger = Ledger()
     ledger.genesis(
         [
@@ -201,7 +210,7 @@ def test_a_live_vendor_not_yet_notified_stands_at_vfd_beside_the_case():
     assert aware.move.participant == VENDOR_1
 
 
-def test_a_record_with_a_gap_has_no_points():
+def test_a_record_with_a_gap_has_no_points() -> None:
     record = StandingRecord(
         case_id="c",
         end_confirmed=False,
@@ -210,7 +219,7 @@ def test_a_record_with_a_gap_has_no_points():
     assert case_points(record) == ()
 
 
-def test_a_verdict_holds_a_band_or_why_not():
+def test_a_verdict_holds_a_band_or_why_not() -> None:
     verdict = point_at(RM.START, CS.vfdpxa, EM.NONE).verdicts[0]
     with pytest.raises(ValidationError, match="a band or the reason"):
         MoveVerdict(move=verdict.move, roles=verdict.roles)
@@ -220,7 +229,9 @@ def test_a_verdict_holds_a_band_or_why_not():
 
 
 @pytest.mark.spec("SHD-05-015")
-def test_each_generated_rules_patterns_hold_exactly_its_bands_positions():
+def test_each_generated_rules_patterns_hold_exactly_its_bands_positions() -> (
+    None
+):
     rules = generated_rules()
     assert rules
     for rule in rules:
@@ -242,7 +253,9 @@ def test_each_generated_rules_patterns_hold_exactly_its_bands_positions():
 
 
 @pytest.mark.spec("SHD-05-015")
-def test_one_generated_rule_for_each_scored_move_band_and_forced_mark():
+def test_one_generated_rule_for_each_scored_move_band_and_forced_mark() -> (
+    None
+):
     moves = {
         v.move.name
         for p in vendor_points()
@@ -262,7 +275,7 @@ def test_one_generated_rule_for_each_scored_move_band_and_forced_mark():
 
 
 @pytest.mark.spec("SHD-05-029")
-def test_a_position_whose_band_depends_on_its_history_is_conditional():
+def test_a_position_whose_band_depends_on_its_history_is_conditional() -> None:
     conditional = conditional_verdicts()
     assert conditional
     for verdict in conditional:
@@ -280,7 +293,9 @@ def test_a_position_whose_band_depends_on_its_history_is_conditional():
 
 
 @pytest.mark.spec("SHD-05-029")
-def test_accepting_a_deferred_report_is_good_only_if_it_was_never_accepted():
+def test_accepting_a_deferred_report_is_good_only_if_it_was_never_accepted() -> (
+    None
+):
     (verdict,) = [
         v
         for v in conditional_verdicts()
@@ -295,7 +310,7 @@ def test_accepting_a_deferred_report_is_good_only_if_it_was_never_accepted():
 
 
 @pytest.mark.spec("SHD-05-030")
-def test_a_verdict_on_a_forced_event_is_marked_forced():
+def test_a_verdict_on_a_forced_event_is_marked_forced() -> None:
     for point in vendor_points():
         required = required_next_cs_events(point.position.cs)
         for v in point.verdicts:
@@ -306,7 +321,9 @@ def test_a_verdict_on_a_forced_event_is_marked_forced():
 
 
 @pytest.mark.spec("SHD-05-016")
-def test_each_generated_rule_carries_the_role_move_advice_gives_its_move():
+def test_each_generated_rule_carries_the_role_move_advice_gives_its_move() -> (
+    None
+):
     for rule in generated_rules():
         machine = machine_of(rule.move)
         if machine is Machine.EM:
@@ -317,7 +334,7 @@ def test_each_generated_rule_carries_the_role_move_advice_gives_its_move():
 
 
 @pytest.mark.spec("SHD-05-017")
-def test_no_generated_rule_names_a_move_move_advice_does_not_band():
+def test_no_generated_rule_names_a_move_move_advice_does_not_band() -> None:
     banded = {
         v.move.name
         for p in vendor_points()
@@ -332,11 +349,11 @@ def test_no_generated_rule_names_a_move_move_advice_does_not_band():
     assert "cs.attacks_are_observed" not in names
 
 
-def test_generated_rules_are_the_same_on_every_build():
+def test_generated_rules_are_the_same_on_every_build() -> None:
     assert rules_from(vendor_points()) == generated_rules()
 
 
-def test_grouping_covers_the_targets_and_none_of_the_others():
+def test_grouping_covers_the_targets_and_none_of_the_others() -> None:
     targets = [
         PositionKey(RM.ACCEPTED, CS.VFdpxa, EM.ACTIVE),
         PositionKey(RM.ACCEPTED, CS.VFdPxa, EM.NONE),
@@ -353,7 +370,9 @@ def test_grouping_covers_the_targets_and_none_of_the_others():
         assert not any(_covers(p, key) for p in patterns)
 
 
-def test_a_part_that_does_not_reach_every_state_names_only_covered_ones():
+def test_a_part_that_does_not_reach_every_state_names_only_covered_ones() -> (
+    None
+):
     targets = [PositionKey(RM.ACCEPTED, CS.VFdpxa, EM.ACTIVE)]
     others = [PositionKey(RM.DEFERRED, CS.VFdpxa, EM.ACTIVE)]
     (pattern,) = group_positions(targets, others)
@@ -362,13 +381,13 @@ def test_a_part_that_does_not_reach_every_state_names_only_covered_ones():
     assert pattern.cs == "......"
 
 
-def test_a_position_both_target_and_other_is_refused():
+def test_a_position_both_target_and_other_is_refused() -> None:
     key = PositionKey(RM.ACCEPTED, CS.VFdpxa, EM.ACTIVE)
     with pytest.raises(ValueError, match="both targets and others"):
         group_positions([key], [key])
 
 
-def _covers(pattern, key: PositionKey) -> bool:
+def _covers(pattern: RulePattern, key: PositionKey) -> bool:
     return (
         pattern.matches_cs(key.cs)
         and (pattern.rm is None or key.rm in pattern.rm)
@@ -377,7 +396,7 @@ def _covers(pattern, key: PositionKey) -> bool:
 
 
 @pytest.mark.spec("SHD-05-005")
-def test_each_authored_move_is_a_move_move_advice_can_list():
+def test_each_authored_move_is_a_move_move_advice_can_list() -> None:
     from vultron.measure.action_rules import authored_rules
 
     listed = {v.move.name for p in vendor_points() for v in p.verdicts}
@@ -394,7 +413,7 @@ def test_each_authored_move_is_a_move_move_advice_can_list():
 # --- the generated tables refuse what they cannot state ---
 
 
-def test_a_generated_rule_with_no_pattern_is_refused():
+def test_a_generated_rule_with_no_pattern_is_refused() -> None:
     with pytest.raises(ValidationError, match="patterns"):
         GeneratedRule(
             move="cs.fix_is_ready",
@@ -404,7 +423,7 @@ def test_a_generated_rule_with_no_pattern_is_refused():
         )
 
 
-def test_a_conditional_branch_that_names_no_desideratum_is_refused():
+def test_a_conditional_branch_that_names_no_desideratum_is_refused() -> None:
     with pytest.raises(ValidationError, match="names the desiderata"):
         ConditionalBranch(band=Band.HARM_FREE)
 
@@ -419,7 +438,11 @@ _BAD = ConditionalBranch(band=Band.UNHELPFUL, settled=("Ac_i≺P",))
     [((_GOOD,), "at least 2"), ((_GOOD, _GOOD), "has its band")],
     ids=["one-branch", "repeated-band"],
 )
-def test_a_conditional_verdict_needs_two_distinct_bands(branches, message):
+def test_a_conditional_verdict_needs_two_distinct_bands(
+    branches: tuple[ConditionalBranch, ConditionalBranch]
+    | tuple[ConditionalBranch],
+    message: str,
+) -> None:
     with pytest.raises(ValidationError, match=message):
         ConditionalVerdict(
             move="rm.accept",
@@ -429,7 +452,7 @@ def test_a_conditional_verdict_needs_two_distinct_bands(branches, message):
         )
 
 
-def test_a_move_forced_on_one_history_and_not_another_is_refused():
+def test_a_move_forced_on_one_history_and_not_another_is_refused() -> None:
     point = point_at(RM.START, CS.vfdpxa, EM.NONE)
     first = point.model_copy(update={"open_desiderata": ("D≺P",)})
     flipped = tuple(
@@ -445,14 +468,14 @@ def test_a_move_forced_on_one_history_and_not_another_is_refused():
             build([first, second])
 
 
-def test_a_point_no_walk_reaches_is_refused():
+def test_a_point_no_walk_reaches_is_refused() -> None:
     with pytest.raises(KeyError, match="no walk reaches"):
         point_at(RM.START, CS.VFDPXA, EM.NONE)
     with pytest.raises(KeyError, match="no walk reaches"):
         point_at(RM.START, CS.vfdpxa, EM.NONE, opened=("not-a-set",))
 
 
-def test_a_live_points_walk_or_an_unknown_one_is_refused():
+def test_a_live_points_walk_or_an_unknown_one_is_refused() -> None:
     point = point_at(RM.START, CS.vfdpxa, EM.NONE)
     with pytest.raises(KeyError, match="no walk of its own"):
         point_prefix(point.model_copy(update={"open_desiderata": None}))

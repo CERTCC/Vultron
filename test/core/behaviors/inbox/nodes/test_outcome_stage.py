@@ -24,7 +24,6 @@ store is driven in
 """
 
 from datetime import datetime
-from typing import Any
 
 import py_trees
 import pytest
@@ -34,6 +33,7 @@ from test.support.received import stamped
 from vultron.adapters.driven.clock import SystemClock
 from vultron.core.behaviors.blackboard_scope import key_aliases
 from vultron.core.behaviors.inbox import (
+    InboxOutcome,
     InboxOutcomeStatus,
     process_payload,
 )
@@ -44,6 +44,8 @@ from vultron.core.models.use_case_result import (
     HandlerResult,
 )
 from vultron.wire.as2.factories import rm_create_report_activity
+from vultron.wire.as2.vocab.base.objects.activities.base import as_Activity
+from vultron.wire.as2.vocab.base.objects.activities.transitive import as_Create
 from vultron.wire.as2.vocab.objects.vulnerability_report import (
     as_VulnerabilityReport,
 )
@@ -56,13 +58,13 @@ _REASON = "sender is not a participant of the case"
 class _StubIngress:
     """Returns one already-stamped activity, parsing nothing."""
 
-    def __init__(self, activity: Any) -> None:
+    def __init__(self, activity: as_Activity) -> None:
         self._activity = stamped(activity)
 
-    def parse(self, payload: Any) -> Any:
+    def parse(self, payload: object) -> as_Activity:
         return self._activity
 
-    def rehydrate(self, activity: Any) -> Any:
+    def rehydrate(self, activity: as_Activity) -> as_Activity:
         return activity
 
 
@@ -115,7 +117,7 @@ class _RecordingOutcomePort:
 
 
 @pytest.fixture
-def activity():
+def activity() -> as_Create:
     return rm_create_report_activity(
         report=make(
             as_VulnerabilityReport,
@@ -128,7 +130,9 @@ def activity():
     )
 
 
-def _run(activity, dispatch, port):
+def _run(
+    activity: as_Create, dispatch: _StubDispatch, port: _RecordingOutcomePort
+) -> InboxOutcome:
     return process_payload(
         {},
         _StubIngress(activity),
@@ -139,7 +143,9 @@ def _run(activity, dispatch, port):
 
 
 @pytest.mark.spec("CLP-10-073")
-def test_a_refusal_reaches_the_port_with_the_sender_and_the_reason(activity):
+def test_a_refusal_reaches_the_port_with_the_sender_and_the_reason(
+    activity: as_Create,
+) -> None:
     port = _RecordingOutcomePort()
 
     outcome = _run(
@@ -156,7 +162,9 @@ def test_a_refusal_reaches_the_port_with_the_sender_and_the_reason(activity):
     [HandlerResult.applied(), HandlerResult.skipped("already applied")],
     ids=["applied", "skipped"],
 )
-def test_an_applied_or_skipped_message_is_archived(activity, result):
+def test_an_applied_or_skipped_message_is_archived(
+    activity: as_Create, result: HandlerResult
+) -> None:
     port = _RecordingOutcomePort()
 
     _run(activity, _StubDispatch(result), port)
@@ -166,7 +174,9 @@ def test_an_applied_or_skipped_message_is_archived(activity, result):
 
 
 @pytest.mark.spec("CLP-10-073")
-def test_a_deferred_message_reaches_the_port_with_nothing(activity):
+def test_a_deferred_message_reaches_the_port_with_nothing(
+    activity: as_Create,
+) -> None:
     """Still waiting: it has no outcome yet (IO-03-009)."""
     port = _RecordingOutcomePort()
 
@@ -177,7 +187,9 @@ def test_a_deferred_message_reaches_the_port_with_nothing(activity):
 
 
 @pytest.mark.spec("CLP-10-074")
-def test_a_dispatch_that_raised_reaches_the_port_with_nothing(activity):
+def test_a_dispatch_that_raised_reaches_the_port_with_nothing(
+    activity: as_Create,
+) -> None:
     """No verdict came back, so there is no outcome to record."""
     port = _RecordingOutcomePort()
 
@@ -189,7 +201,9 @@ def test_a_dispatch_that_raised_reaches_the_port_with_nothing(activity):
 
 
 @pytest.mark.spec("CLP-10-074")
-def test_a_nested_run_does_not_inherit_the_enclosing_runs_verdict(activity):
+def test_a_nested_run_does_not_inherit_the_enclosing_runs_verdict(
+    activity: as_Create,
+) -> None:
     """A run inside another starts with no verdict of its own.
 
     The replay a case bootstrap triggers runs inside the outer dispatch,
@@ -220,8 +234,8 @@ def test_a_nested_run_does_not_inherit_the_enclosing_runs_verdict(activity):
 
 @pytest.mark.spec("CLP-10-079")
 def test_a_port_that_raises_leaves_the_verdict_as_the_handler_gave_it(
-    activity, caplog
-):
+    activity: as_Create, caplog: pytest.LogCaptureFixture
+) -> None:
     """A bookkeeping failure is logged; the sender's answer does not change."""
     port = _RecordingOutcomePort(raises=True)
 
@@ -251,8 +265,8 @@ def test_a_port_that_raises_leaves_the_verdict_as_the_handler_gave_it(
     ids=["applied", "skipped", "deferred", "refused"],
 )
 def test_the_stage_passes_the_dispatchs_status_through(
-    activity, result, expected
-):
+    activity: as_Create, result: HandlerResult, expected: InboxOutcomeStatus
+) -> None:
     """The decorator returns the decorated node's status, every verdict."""
     outcome = _run(activity, _StubDispatch(result), _RecordingOutcomePort())
 
@@ -260,7 +274,9 @@ def test_the_stage_passes_the_dispatchs_status_through(
 
 
 @pytest.mark.spec("CLP-10-073")
-def test_a_run_with_no_outcome_port_still_answers_the_sender(activity):
+def test_a_run_with_no_outcome_port_still_answers_the_sender(
+    activity: as_Create,
+) -> None:
     """The port is the adapter's to supply; its absence changes no verdict."""
     outcome = process_payload(
         {},

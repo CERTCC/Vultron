@@ -11,20 +11,26 @@
 #  Carnegie Mellon®, CERT® and CERT Coordination Center® are registered in the
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
 
+from typing import Any
 from urllib.parse import quote
 
 import pytest
 from fastapi import status
+from fastapi.testclient import TestClient
+from starlette.routing import BaseRoute
 
 from test.support.objects import make
+from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.adapters.driven.db_record import object_to_record
 from vultron.core.models._helpers import URN_UUID_PREFIX
+from vultron.core.models.report import VulnerabilityReport
+from vultron.wire.as2.vocab.base.objects.activities.transitive import as_Offer
 from vultron.wire.as2.vocab.objects.case_participant import as_CaseParticipant
 
 
 def test_get_offers_returns_empty_dict_when_no_offers(
-    client_datalayer, dl_route_key
-):
+    client_datalayer: TestClient, dl_route_key: str
+) -> None:
     response = client_datalayer.get(
         f"/actors/{dl_route_key}/datalayer/Offers/"
     )
@@ -34,8 +40,11 @@ def test_get_offers_returns_empty_dict_when_no_offers(
 
 
 def test_get_offers_includes_created_offer(
-    client_datalayer, datalayer, offer, dl_route_key
-):
+    client_datalayer: TestClient,
+    datalayer: SqliteDataLayer,
+    offer: as_Offer,
+    dl_route_key: str,
+) -> None:
     datalayer.create(object_to_record(offer))
     response = client_datalayer.get(
         f"/actors/{dl_route_key}/datalayer/Offers/"
@@ -47,8 +56,11 @@ def test_get_offers_includes_created_offer(
 
 
 def test_get_offer_by_id_returns_offer_fields(
-    client_datalayer, datalayer, offer, dl_route_key
-):
+    client_datalayer: TestClient,
+    datalayer: SqliteDataLayer,
+    offer: as_Offer,
+    dl_route_key: str,
+) -> None:
     datalayer.create(object_to_record(offer))
     response = client_datalayer.get(
         f"/actors/{dl_route_key}/datalayer/Offer/",
@@ -62,8 +74,8 @@ def test_get_offer_by_id_returns_offer_fields(
 
 
 def test_get_vulnerability_reports_returns_empty_dict_when_no_reports(
-    client_datalayer, dl_route_key
-):
+    client_datalayer: TestClient, dl_route_key: str
+) -> None:
     response = client_datalayer.get(
         f"/actors/{dl_route_key}/datalayer/VulnerabilityReports/"
     )
@@ -73,8 +85,11 @@ def test_get_vulnerability_reports_returns_empty_dict_when_no_reports(
 
 
 def test_get_vulnerability_reports_includes_created_report(
-    client_datalayer, datalayer, report, dl_route_key
-):
+    client_datalayer: TestClient,
+    datalayer: SqliteDataLayer,
+    report: VulnerabilityReport,
+    dl_route_key: str,
+) -> None:
     datalayer.create(report)
     response = client_datalayer.get(
         f"/actors/{dl_route_key}/datalayer/VulnerabilityReports/"
@@ -86,8 +101,11 @@ def test_get_vulnerability_reports_includes_created_report(
 
 
 def test_reports_shortcut_endpoint_returns_same_results(
-    client_datalayer, datalayer, report, dl_route_key
-):
+    client_datalayer: TestClient,
+    datalayer: SqliteDataLayer,
+    report: VulnerabilityReport,
+    dl_route_key: str,
+) -> None:
     datalayer.create(report)
     response = client_datalayer.get(
         f"/actors/{dl_route_key}/datalayer/Reports/"
@@ -99,8 +117,11 @@ def test_reports_shortcut_endpoint_returns_same_results(
 
 
 def test_get_report_by_id_returns_report(
-    client_datalayer, datalayer, report, dl_route_key
-):
+    client_datalayer: TestClient,
+    datalayer: SqliteDataLayer,
+    report: VulnerabilityReport,
+    dl_route_key: str,
+) -> None:
     datalayer.create(report)
     response = client_datalayer.get(
         f"/actors/{dl_route_key}/datalayer/Report/", params={"id": report.id_}
@@ -110,8 +131,12 @@ def test_get_report_by_id_returns_report(
 
 
 def test_reset_endpoint_clears_all_data(
-    client_datalayer, datalayer, report, offer, dl_route_key
-):
+    client_datalayer: TestClient,
+    datalayer: SqliteDataLayer,
+    report: VulnerabilityReport,
+    offer: as_Offer,
+    dl_route_key: str,
+) -> None:
     datalayer.create(object_to_record(offer))
     datalayer.create(report)
 
@@ -145,8 +170,8 @@ _HTTP_PARTICIPANT_ID = (
 
 
 def test_get_by_http_url_key_returns_stored_record(
-    client_datalayer, datalayer, dl_route_key
-):
+    client_datalayer: TestClient, datalayer: SqliteDataLayer, dl_route_key: str
+) -> None:
     """GET /datalayer/{url-encoded-http-id} must return the stored record.
 
     Regression: Starlette decodes %2F to / before routing, so single-segment
@@ -164,8 +189,8 @@ def test_get_by_http_url_key_returns_stored_record(
 
 
 def test_get_by_http_url_key_not_found_returns_404(
-    client_datalayer, dl_route_key
-):
+    client_datalayer: TestClient, dl_route_key: str
+) -> None:
     """Non-existent HTTP URL key returns 404 (not a routing error)."""
     encoded = quote(
         "http://vendor:7999/api/v2/actors/missing/participant", safe=""
@@ -190,8 +215,11 @@ def _bare_uuid(object_id: str) -> str:
 
 @pytest.mark.spec("OID-02-004")
 def test_get_by_type_and_bare_uuid_serves_the_urn_object(
-    client_datalayer, datalayer, report, dl_route_key
-):
+    client_datalayer: TestClient,
+    datalayer: SqliteDataLayer,
+    report: VulnerabilityReport,
+    dl_route_key: str,
+) -> None:
     datalayer.create(report)
     response = client_datalayer.get(
         f"/actors/{dl_route_key}/datalayer/"
@@ -203,8 +231,11 @@ def test_get_by_type_and_bare_uuid_serves_the_urn_object(
 
 @pytest.mark.spec("OID-02-004")
 def test_get_by_bare_uuid_key_serves_the_urn_object(
-    client_datalayer, datalayer, report, dl_route_key
-):
+    client_datalayer: TestClient,
+    datalayer: SqliteDataLayer,
+    report: VulnerabilityReport,
+    dl_route_key: str,
+) -> None:
     datalayer.create(report)
     response = client_datalayer.get(
         f"/actors/{dl_route_key}/datalayer/{_bare_uuid(report.id_)}"
@@ -215,8 +246,11 @@ def test_get_by_bare_uuid_key_serves_the_urn_object(
 
 @pytest.mark.spec("OID-02-004")
 def test_get_report_by_bare_uuid_serves_the_urn_report(
-    client_datalayer, datalayer, report, dl_route_key
-):
+    client_datalayer: TestClient,
+    datalayer: SqliteDataLayer,
+    report: VulnerabilityReport,
+    dl_route_key: str,
+) -> None:
     datalayer.create(report)
     response = client_datalayer.get(
         f"/actors/{dl_route_key}/datalayer/Report/",
@@ -227,8 +261,11 @@ def test_get_report_by_bare_uuid_serves_the_urn_report(
 
 
 def test_specific_routes_not_shadowed_by_catch_all(
-    client_datalayer, datalayer, offer, dl_route_key
-):
+    client_datalayer: TestClient,
+    datalayer: SqliteDataLayer,
+    offer: as_Offer,
+    dl_route_key: str,
+) -> None:
     """Specific routes (e.g. /Offers/) still resolve correctly after fix."""
     datalayer.create(object_to_record(offer))
     response = client_datalayer.get(
@@ -246,8 +283,8 @@ def test_specific_routes_not_shadowed_by_catch_all(
 
 
 def test_get_actor_outbox_returns_404_for_unknown_actor(
-    client_datalayer, dl_route_key
-):
+    client_datalayer: TestClient, dl_route_key: str
+) -> None:
     """Non-existent actor returns 404."""
     response = client_datalayer.get(
         f"/actors/{dl_route_key}/datalayer/Actors/no-such-actor/outbox/"
@@ -256,8 +293,11 @@ def test_get_actor_outbox_returns_404_for_unknown_actor(
 
 
 def test_get_actor_outbox_returns_empty_items_when_queue_is_empty(
-    client_datalayer, datalayer, dl_actor_id, dl_route_key
-):
+    client_datalayer: TestClient,
+    datalayer: SqliteDataLayer,
+    dl_actor_id: str,
+    dl_route_key: str,
+) -> None:
     """Existing actor with no queued outbox items returns an empty items list.
 
     An outbox is addressed as the path actor's *own* — there is no
@@ -286,8 +326,12 @@ def test_get_actor_outbox_returns_empty_items_when_queue_is_empty(
 
 
 def test_get_actor_outbox_returns_queued_activity_ids(
-    client_datalayer, datalayer, offer, dl_actor_id, dl_route_key
-):
+    client_datalayer: TestClient,
+    datalayer: SqliteDataLayer,
+    offer: as_Offer,
+    dl_actor_id: str,
+    dl_route_key: str,
+) -> None:
     """After enqueuing an activity for an actor, the endpoint must return it.
 
     Regression for #1515: ADR-0034 changed dl.read() to return CoreActor
@@ -333,7 +377,9 @@ class TestResetFansOutOverEveryHostedActor:
     """
 
     @staticmethod
-    def _app_with(actor_dls):
+    def _app_with(
+        actor_dls: dict[str, SqliteDataLayer] | dict[Any, Any],
+    ) -> TestClient:
         from fastapi import FastAPI
         from fastapi.testclient import TestClient
 
@@ -348,7 +394,7 @@ class TestResetFansOutOverEveryHostedActor:
         return TestClient(app)
 
     @staticmethod
-    def _store(slug):
+    def _store(slug: str) -> tuple[str, SqliteDataLayer]:
         from vultron.adapters.driven.actor_hosts import canonical_actor_uri
         from vultron.adapters.driven.datalayer_sqlite import get_datalayer
 
@@ -357,7 +403,9 @@ class TestResetFansOutOverEveryHostedActor:
         dl.clear_all()
         return actor_id, dl
 
-    def test_clears_every_actors_store_not_just_the_first(self, offer, report):
+    def test_clears_every_actors_store_not_just_the_first(
+        self, offer: as_Offer, report: VulnerabilityReport
+    ) -> None:
         vendor_id, vendor_dl = self._store("reset-vendor")
         finder_id, finder_dl = self._store("reset-finder")
         vendor_dl.create(object_to_record(offer))
@@ -378,7 +426,7 @@ class TestResetFansOutOverEveryHostedActor:
             "finder's store was not cleared"
         )
 
-    def test_reports_one_entry_per_actor(self, offer):
+    def test_reports_one_entry_per_actor(self, offer: as_Offer) -> None:
         vendor_id, vendor_dl = self._store("reset-count-vendor")
         finder_id, finder_dl = self._store("reset-count-finder")
         vendor_dl.create(object_to_record(offer))
@@ -392,13 +440,13 @@ class TestResetFansOutOverEveryHostedActor:
         assert body["actors"] == 2
         assert set(body["n_items"]) == {vendor_id, finder_id}
 
-    def test_a_node_hosting_nothing_resets_successfully(self):
+    def test_a_node_hosting_nothing_resets_successfully(self) -> None:
         """A clean node is not an error — the demo harness resets before seeding."""
         resp = self._app_with({}).delete("/admin/datalayer/reset/")
         assert resp.status_code == status.HTTP_200_OK
         assert resp.json()["actors"] == 0
 
-    def test_it_honours_the_apps_own_stores(self, offer):
+    def test_it_honours_the_apps_own_stores(self, offer: as_Offer) -> None:
         """The reason the set arrives via a dependency rather than a loop.
 
         An app whose stores came from ``_auto_inject_isolated_datalayer`` keeps
@@ -421,7 +469,7 @@ class TestResetFansOutOverEveryHostedActor:
         )
         assert list(body["n_items"]) == [registered_id]
 
-    def test_it_is_not_mounted_on_the_actor_scoped_router(self):
+    def test_it_is_not_mounted_on_the_actor_scoped_router(self) -> None:
         """Kept off ``/actors/{id}/`` so it cannot read as one actor reaching
         into another's data — the shape ADR-0073 exists to prevent."""
         from vultron.adapters.driving.fastapi.routers import (
@@ -431,7 +479,7 @@ class TestResetFansOutOverEveryHostedActor:
         # ``path`` is on the concrete route classes, not on ``BaseRoute``.
         # Probed rather than narrowed so that a mount or websocket route named
         # "reset" still trips the negative assertion below.
-        def _paths(routes) -> list[str]:
+        def _paths(routes: list[BaseRoute]) -> list[str]:
             return [str(getattr(r, "path", "")) for r in routes]
 
         assert not any(

@@ -69,7 +69,7 @@ class _AddReportToCaseActivity(as_Add):
     # the Reporter's message to its receiver.  The Offer's sender is the
     # report's ``attributedTo``.  AS2's ``inReplyTo`` names it, as on
     # ``as_CaseProposal`` (#6419).
-    in_reply_to: NonEmptyString | None = Field(  # pyright: ignore[reportIncompatibleVariableOverride]
+    in_reply_to: NonEmptyString | None = Field(
         default=None,
         validation_alias="inReplyTo",
         serialization_alias="inReplyTo",
@@ -90,7 +90,7 @@ class _AddStatusToCaseActivity(as_Add):
     object_: as_CaseStatus = Field(
         ..., validation_alias="object", serialization_alias="object"
     )
-    target: NonEmptyString  # type: ignore[assignment]
+    target: NonEmptyString
 
     @model_validator(mode="after")
     def _names_its_case_status_history(self) -> Self:

@@ -23,6 +23,7 @@ named, the shapes AS2 allows, and the core mirror's handling of a wire object it
 cannot name.
 """
 
+from collections.abc import Callable
 from typing import Any
 
 import pytest
@@ -83,16 +84,20 @@ def _blank_probes(slots: tuple[str, ...]) -> list[tuple[str, Any]]:
 
 
 @pytest.mark.spec("CS-08-001")
-@pytest.mark.parametrize("key,value", _blank_probes(WIRE_SLOTS))
-def test_wire_object_refuses_a_blank_reference(key: str, value: Any) -> None:
+@pytest.mark.parametrize(("key", "value"), _blank_probes(WIRE_SLOTS))
+def test_wire_object_refuses_a_blank_reference(
+    key: str, value: object
+) -> None:
     """A blank IRI is refused in every AS2 reference slot, bare or listed."""
     with pytest.raises(ValidationError):
         as_Object.model_validate({key: value})
 
 
 @pytest.mark.spec("CS-08-001")
-@pytest.mark.parametrize("key,value", _blank_probes(CORE_SLOTS))
-def test_core_object_refuses_a_blank_reference(key: str, value: Any) -> None:
+@pytest.mark.parametrize(("key", "value"), _blank_probes(CORE_SLOTS))
+def test_core_object_refuses_a_blank_reference(
+    key: str, value: object
+) -> None:
     """The core mirror refuses the same blanks when the object is built."""
     with pytest.raises(ValidationError):
         CoreObject.model_validate({key: value})
@@ -100,7 +105,7 @@ def test_core_object_refuses_a_blank_reference(key: str, value: Any) -> None:
 
 @pytest.mark.spec("CS-08-001")
 @pytest.mark.parametrize(
-    "key,value",
+    ("key", "value"),
     [
         ("to", [""]),
         ("cc", " "),
@@ -110,7 +115,7 @@ def test_core_object_refuses_a_blank_reference(key: str, value: Any) -> None:
     ],
 )
 def test_parse_edge_refuses_a_blank_addressing_reference(
-    key: str, value: Any
+    key: str, value: object
 ) -> None:
     """The fields the inbox reads refuse a blank at the parse edge (#3855)."""
     body = {
@@ -274,9 +279,9 @@ def _id_less_probes() -> list[tuple[str, Any]]:
 
 
 @pytest.mark.spec("OID-01-013")
-@pytest.mark.parametrize("key,value", _id_less_probes())
+@pytest.mark.parametrize(("key", "value"), _id_less_probes())
 def test_parse_edge_refuses_an_id_less_object_in_a_reference_slot(
-    key: str, value: Any
+    key: str, value: object
 ) -> None:
     """An embedded Object with no id is refused, never given a minted one."""
     with pytest.raises(VultronParseValidationError):
@@ -421,7 +426,7 @@ def _recipient_readers() -> list[Any]:
 
 @pytest.mark.parametrize("reader", _recipient_readers())
 def test_recipient_readers_read_every_recipient_of_a_tuple(
-    reader: Any,
+    reader: Callable[..., list[str]],
 ) -> None:
     """A ``Sequence`` slot keeps a tuple as given; every recipient is read."""
     recipients = ("https://example.org/a", "https://example.org/b")

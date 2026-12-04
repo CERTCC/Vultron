@@ -25,6 +25,7 @@ from pathlib import Path
 
 import pytest
 import yaml
+from _pytest.monkeypatch import MonkeyPatch
 
 from test.metadata._git_repo import commit_base, git
 from test.metadata.specs.conftest import spec_file_data
@@ -50,54 +51,54 @@ def _words(n: int) -> str:
 
 
 class TestIsCompound:
-    def test_one_keyword_is_not_compound(self):
+    def test_one_keyword_is_not_compound(self) -> None:
         assert not is_compound(_ONE)
 
-    def test_two_keywords_are_compound(self):
+    def test_two_keywords_are_compound(self) -> None:
         assert is_compound(_TWO)
 
-    def test_a_negated_keyword_counts_once(self):
+    def test_a_negated_keyword_counts_once(self) -> None:
         assert not is_compound("A participant MUST NOT send it.")
 
-    def test_a_keyword_in_backticks_is_a_quoted_name(self):
+    def test_a_keyword_in_backticks_is_a_quoted_name(self) -> None:
         assert not is_compound(_QUOTED)
 
-    def test_a_lower_case_keyword_is_not_one(self):
+    def test_a_lower_case_keyword_is_not_one(self) -> None:
         assert not is_compound("It MUST send what it may.")
 
 
 class TestLongSentences:
-    def test_a_sentence_at_the_limit_passes(self):
+    def test_a_sentence_at_the_limit_passes(self) -> None:
         assert long_sentences(_words(SENTENCE_WORD_LIMIT)) == []
 
-    def test_a_sentence_over_the_limit_is_found(self):
+    def test_a_sentence_over_the_limit_is_found(self) -> None:
         (found,) = long_sentences(_words(SENTENCE_WORD_LIMIT + 1))
         assert (found.number, found.words) == (1, SENTENCE_WORD_LIMIT + 1)
         assert found.opening.startswith("The CASE_MANAGER MUST")
 
-    def test_each_sentence_is_counted_on_its_own(self):
+    def test_each_sentence_is_counted_on_its_own(self) -> None:
         text = _words(20) + " " + _words(20)
         assert long_sentences(text) == []
 
-    def test_the_second_sentence_is_numbered(self):
+    def test_the_second_sentence_is_numbered(self) -> None:
         text = _ONE + " " + _words(30)
         (found,) = long_sentences(text)
         assert found.number == 2
 
-    def test_a_code_span_is_one_word_and_its_dots_end_nothing(self):
+    def test_a_code_span_is_one_word_and_its_dots_end_nothing(self) -> None:
         span = "`spec-lint --changed-since origin/main. Then more words here`"
         text = f"The tool {span} " + " ".join(["runs"] * 23) + "."
         (found,) = long_sentences(text)
         assert found.words == 2 + 1 + 23
 
     @pytest.mark.parametrize("abbreviation", ["e.g.", "i.e.", "U.S.", "etc."])
-    def test_an_abbreviation_ends_no_sentence(self, abbreviation):
+    def test_an_abbreviation_ends_no_sentence(self, abbreviation: str) -> None:
         half = " ".join(["send"] * 12)
         text = f"It MUST {half}, {abbreviation} Then {half}."
         (found,) = long_sentences(text)
         assert found.words == 2 + 12 + 1 + 1 + 12
 
-    def test_punctuation_alone_is_not_a_word(self):
+    def test_punctuation_alone_is_not_a_word(self) -> None:
         text = _words(SENTENCE_WORD_LIMIT - 1)[:-1] + " — end."
         assert long_sentences(text) == []
 
@@ -137,7 +138,7 @@ def _report(root: Path) -> BranchReport:
 
 @pytest.mark.spec("MS-03-007")
 class TestChangedStatements:
-    def test_a_reworded_compound_statement_fails(self, repo):
+    def test_a_reworded_compound_statement_fails(self, repo: Path) -> None:
         _write_specs(
             repo,
             [_row("TST-01-001", _TWO), _row("TST-01-002", _TWO)],
@@ -146,7 +147,7 @@ class TestChangedStatements:
         assert error.startswith("TST-01-001: statement holds more than one")
         assert "MUST, MUST" in error
 
-    def test_a_new_compound_statement_fails(self, repo):
+    def test_a_new_compound_statement_fails(self, repo: Path) -> None:
         _write_specs(
             repo,
             [
@@ -158,14 +159,14 @@ class TestChangedStatements:
         (error,) = _report(repo).errors
         assert error.startswith("TST-01-003:")
 
-    def test_a_keyword_in_backticks_passes(self, repo):
+    def test_a_keyword_in_backticks_passes(self, repo: Path) -> None:
         _write_specs(
             repo,
             [_row("TST-01-001", _QUOTED), _row("TST-01-002", _TWO)],
         )
         assert _report(repo).errors == []
 
-    def test_a_suppression_with_a_reason_passes(self, repo):
+    def test_a_suppression_with_a_reason_passes(self, repo: Path) -> None:
         _write_specs(
             repo,
             [
@@ -175,7 +176,7 @@ class TestChangedStatements:
         )
         assert _report(repo).errors == []
 
-    def test_a_suppression_without_a_reason_fails(self, repo):
+    def test_a_suppression_without_a_reason_fails(self, repo: Path) -> None:
         _write_specs(
             repo,
             [
@@ -187,7 +188,7 @@ class TestChangedStatements:
         (error,) = _report(repo).errors
         assert "gives no reason" in error
 
-    def test_an_unchanged_compound_statement_passes(self, repo):
+    def test_an_unchanged_compound_statement_passes(self, repo: Path) -> None:
         assert _report(repo) == BranchReport([], [])
 
     @pytest.mark.parametrize(
@@ -202,7 +203,9 @@ class TestChangedStatements:
         ],
         ids=["rationale", "relationships"],
     )
-    def test_a_change_outside_the_statement_passes(self, repo, extra):
+    def test_a_change_outside_the_statement_passes(
+        self, repo: Path, extra: dict[str, list[dict]] | dict[str, str]
+    ) -> None:
         _write_specs(
             repo,
             [_row("TST-01-001", _ONE), _row("TST-01-002", _TWO, **extra)],
@@ -212,7 +215,7 @@ class TestChangedStatements:
 
 @pytest.mark.spec("MS-03-003")
 class TestLongSentenceWarning:
-    def test_a_changed_long_sentence_warns(self, repo):
+    def test_a_changed_long_sentence_warns(self, repo: Path) -> None:
         long = _words(SENTENCE_WORD_LIMIT + 1)
         _write_specs(
             repo,
@@ -224,7 +227,12 @@ class TestLongSentenceWarning:
         assert warning.startswith("[WARN] TST-01-001: statement sentence 1")
         assert "26 words" in warning
 
-    def test_the_cli_exits_0_on_a_warning(self, repo, monkeypatch, capsys):
+    def test_the_cli_exits_0_on_a_warning(
+        self,
+        repo: Path,
+        monkeypatch: pytest.MonkeyPatch,
+        capsys: pytest.CaptureFixture[str],
+    ) -> None:
         long = _words(SENTENCE_WORD_LIMIT + 1)
         _write_specs(
             repo,
@@ -235,7 +243,12 @@ class TestLongSentenceWarning:
             capsys.readouterr().out
         )
 
-    def test_the_cli_exits_1_on_a_compound(self, repo, monkeypatch, capsys):
+    def test_the_cli_exits_1_on_a_compound(
+        self,
+        repo: Path,
+        monkeypatch: pytest.MonkeyPatch,
+        capsys: pytest.CaptureFixture[str],
+    ) -> None:
         _write_specs(
             repo,
             [_row("TST-01-001", _TWO), _row("TST-01-002", _TWO)],
@@ -244,7 +257,7 @@ class TestLongSentenceWarning:
         assert "TST-01-001: statement holds" in capsys.readouterr().err
 
 
-def _run(monkeypatch, root: Path, *args: str) -> int:
+def _run(monkeypatch: MonkeyPatch, root: Path, *args: str) -> int:
     monkeypatch.chdir(root)
     monkeypatch.setattr(sys, "argv", ["spec-lint", "specs", *args])
     with pytest.raises(SystemExit) as exc:
@@ -256,7 +269,7 @@ def _run(monkeypatch, root: Path, *args: str) -> int:
 @pytest.mark.spec("MS-03-001")
 @pytest.mark.spec("MS-03-008")
 class TestListCompound:
-    def test_lists_compound_requirements_by_file(self, tmp_path):
+    def test_lists_compound_requirements_by_file(self, tmp_path: Path) -> None:
         _write_specs(
             tmp_path,
             [
@@ -274,7 +287,9 @@ class TestListCompound:
             "1 compound requirement(s) in 1 spec file(s) (MS-03-001)",
         ]
 
-    def test_a_suppression_without_a_reason_is_still_listed(self, tmp_path):
+    def test_a_suppression_without_a_reason_is_still_listed(
+        self, tmp_path: Path
+    ) -> None:
         _write_specs(
             tmp_path,
             [_row("TST-01-001", _TWO, lint_suppress=["compound_statement"])],
@@ -295,13 +310,22 @@ class TestListCompound:
         ],
     )
     def test_the_cli_refuses_another_check_beside_it(
-        self, tmp_path, monkeypatch, capsys, other
-    ):
+        self,
+        tmp_path: Path,
+        monkeypatch: pytest.MonkeyPatch,
+        capsys: pytest.CaptureFixture[str],
+        other: tuple[str, str] | tuple[str],
+    ) -> None:
         _write_specs(tmp_path, [_row("TST-01-001", _TWO)])
         assert _run(monkeypatch, tmp_path, "--list-compound", *other) == 2
         assert "--list-compound runs alone" in capsys.readouterr().err
 
-    def test_the_cli_exits_0(self, tmp_path, monkeypatch, capsys):
+    def test_the_cli_exits_0(
+        self,
+        tmp_path: Path,
+        monkeypatch: pytest.MonkeyPatch,
+        capsys: pytest.CaptureFixture[str],
+    ) -> None:
         _write_specs(tmp_path, [_row("TST-01-001", _TWO)])
         assert _run(monkeypatch, tmp_path, "--list-compound") == 0
         assert "  TST-01-001  2 keywords" in capsys.readouterr().out
@@ -311,13 +335,17 @@ class TestListCompound:
 class TestGuardItems:
     """The items the PR-only growth guard compares across the merge base."""
 
-    def test_a_reworded_compound_statement_is_a_new_item(self, tmp_path):
+    def test_a_reworded_compound_statement_is_a_new_item(
+        self, tmp_path: Path
+    ) -> None:
         _write_specs(tmp_path, [_row("TST-01-001", _TWO)])
         before = unexcused_compound_statements(tmp_path)
         _write_specs(tmp_path, [_row("TST-01-001", _TWO + " Then stop.")])
         assert unexcused_compound_statements(tmp_path) - before
 
-    def test_a_change_outside_the_statement_keeps_the_item(self, tmp_path):
+    def test_a_change_outside_the_statement_keeps_the_item(
+        self, tmp_path: Path
+    ) -> None:
         _write_specs(tmp_path, [_row("TST-01-001", _TWO)])
         before = unexcused_compound_statements(tmp_path)
         _write_specs(
@@ -326,7 +354,9 @@ class TestGuardItems:
         assert unexcused_compound_statements(tmp_path) == before
 
     @pytest.mark.parametrize("drop", ["reason", "suppression"])
-    def test_a_lost_excuse_is_a_new_item(self, tmp_path, drop):
+    def test_a_lost_excuse_is_a_new_item(
+        self, tmp_path: Path, drop: str
+    ) -> None:
         suppressed = _row(
             "TST-01-001", _TWO, lint_suppress=["compound_statement"]
         )
@@ -340,7 +370,9 @@ class TestGuardItems:
             f"TST-01-001: {_TWO}"
         }
 
-    def test_only_unexcused_compound_statements_are_items(self, tmp_path):
+    def test_only_unexcused_compound_statements_are_items(
+        self, tmp_path: Path
+    ) -> None:
         _write_specs(
             tmp_path,
             [

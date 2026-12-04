@@ -83,10 +83,12 @@ def _taxonomy_modules() -> list[ModuleType]:
     modules: list[ModuleType] = []
     for package in _TAXONOMY_PACKAGES:
         modules.append(package)
-        for info in pkgutil.walk_packages(
-            package.__path__, prefix=f"{package.__name__}."
-        ):
-            modules.append(importlib.import_module(info.name))
+        modules.extend(
+            importlib.import_module(info.name)
+            for info in pkgutil.walk_packages(
+                package.__path__, prefix=f"{package.__name__}."
+            )
+        )
     return modules
 
 

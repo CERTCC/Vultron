@@ -53,10 +53,10 @@ class CloseReportCallOutBundle(CallOutBundle):
     """
 
     other_close_criteria_factory: CallOutBackendFactory = field(
-        default=always_fail_as(OtherCloseCriteriaMetCapability)  # type: ignore[assignment]
+        default=always_fail_as(OtherCloseCriteriaMetCapability)
     )
     pre_close_action_factory: CallOutBackendFactory = field(
-        default=always_succeed_as(PreCloseActionCapability)  # type: ignore[assignment]
+        default=always_succeed_as(PreCloseActionCapability)
     )
 
 

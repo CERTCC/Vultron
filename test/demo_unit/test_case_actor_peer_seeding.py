@@ -46,7 +46,7 @@ def _ca_client() -> MagicMock:
 
 
 @pytest.mark.spec("AKM-05-005")
-def test_every_seeded_actor_is_registered_with_the_case_actor():
+def test_every_seeded_actor_is_registered_with_the_case_actor() -> None:
     actors = [
         make(
             as_Person,
@@ -76,13 +76,13 @@ def test_every_seeded_actor_is_registered_with_the_case_actor():
     ]
 
 
-def test_no_case_actor_client_registers_nothing():
+def test_no_case_actor_client_registers_nothing() -> None:
     with patch.object(seeding_actors, "seed_peer") as seed_peer:
         seeding.seed_case_actor_peers(None, [make(as_Actor, id_="http://x/a")])
     seed_peer.assert_not_called()
 
 
-def test_a_nameless_actor_is_refused():
+def test_a_nameless_actor_is_refused() -> None:
     with (
         patch.object(seeding_actors, "seed_peer"),
         pytest.raises(ValueError, match="no name"),
@@ -103,7 +103,7 @@ def _seed_calls(path: Path) -> list[ast.Call]:
     ]
 
 
-def test_the_ratchet_sees_scenario_seed_calls():
+def test_the_ratchet_sees_scenario_seed_calls() -> None:
     """A zero-target ratchet passes vacuously, so the scan must find calls."""
     assert sum(len(_seed_calls(p)) for p in _SCENARIOS.rglob("*.py")) > 0
 
@@ -114,7 +114,7 @@ def test_the_ratchet_sees_scenario_seed_calls():
     sorted(_SCENARIOS.rglob("*.py")),
     ids=lambda p: p.relative_to(_SCENARIOS).with_suffix("").as_posix(),
 )
-def test_every_scenario_seeds_the_case_actor_address_book(path: Path):
+def test_every_scenario_seeds_the_case_actor_address_book(path: Path) -> None:
     """Each ``seed_containers*`` call hands over the case-actor client."""
     for call in _seed_calls(path):
         keywords = {kw.arg for kw in call.keywords}
