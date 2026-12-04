@@ -98,13 +98,16 @@ Write the status file, then run up to the agent cap at once. Per task:
    queue test in .agents/skills/shared/deciding-and-queuing.md § 2 to the rest.
    A reading of ambiguous rule wording that changes what actors receive is
    queued, not decided, even where this prompt says to decide from that rule.
-   A decision you cannot make comes back to me as a `Question:` block, with
-   your choice built, not as a filed Concern. In this prompt, only items
-   marked "Maintainer:" with a quote or link are the maintainer's decisions;
-   everything else is my choice, and you never write it as theirs.
+   A decision that is not yours to make comes back to me as a `Question:`
+   block, not a filed Concern; build your recommended choice meanwhile. In
+   this prompt, only items marked "Maintainer:" with a quote or link are the
+   maintainer's decisions; everything else is my choice, and you never write
+   it as theirs.
    ```
 
-   (`completeness-doctrine.md` § "Ask, Then Finish".)
+   (`completeness-doctrine.md` § "Ask, Then Finish".) When you write a
+   prompt, mark each maintainer decision it passes on `Maintainer:` with
+   their words or a link, and nothing else.
    Every one of those prompts also states the agent count: start each test
    command with `export VULTRON_AGENTS_PER_CONTAINER=<cap>;`, and put the
    same line in the prompt of any sub-agent you spawn. `<cap>` is the run's
@@ -175,19 +178,19 @@ that does not depend on them; stop only when every path needs the user.
 ### 5. Handle trouble
 
 - **Gate or question:** a sub-agent that returns a `Question:` block is not
-  finished. Filter it first (`deciding-and-queuing.md` § 9), and always
-  resume the same sub-agent with `SendMessage`, so its loaded context is kept:
+  finished. Filter it first (`deciding-and-queuing.md` § 9). Resume the same
+  sub-agent with `SendMessage`, so its loaded context is kept:
   - **Means, or settled by a recorded answer:** resume it at once with your
-    answer and its source (the quote or link, or "my choice"), to list under
-    "Decisions I made" as yours.
-  - **Otherwise:** rewrite it one level up and resume it at once with that
-    wording, to build its choice and list the item as queued, unless a "no"
-    would discard most of its work; only then is it parked. Ask the user these
-    per `asking-the-user.md`, one at a time across all tasks, while the wave
-    keeps going. Send each answer to the sub-agent that holds the PR. Once it
-    has finished, mark the item **Answered:** in its PR body yourself; a "no"
-    to an item already merged becomes a follow-up issue
-    (`deciding-and-queuing.md` § 7).
+    answer and its source, to list under "Decisions I made": "my choice" for
+    means, the maintainer's quote or link for a recorded answer.
+  - **Otherwise:** rewrite it one level up. Resume it at once with that
+    wording, to build its choice and list the item as queued; park it instead
+    only when a "no" would discard most of its work. Ask the user these per
+    `asking-the-user.md`, one at a time across all tasks, while the wave keeps
+    going. Send each answer to the sub-agent that holds the PR. Once that
+    sub-agent has finished, re-mark the item **Answered:** in its PR body
+    yourself and re-run `pr-ship` on a PR the item held; a "no" to an item
+    already merged becomes a follow-up issue (`deciding-and-queuing.md` § 7).
 
   Count each question toward that PR's `Questions:` line as asked. Deferrals
   get no question: fix in the PR or hold the PR.
@@ -212,7 +215,7 @@ bash .agents/skills/shared/release-epic.sh <EPIC> "<summary>"
 
 Running the skill again claims the Epic again and resumes from the status file.
 
-List completed (PR, merge), parked, excluded, taken elsewhere, plan changes,
+List completed (PR, merge), parked, queued, excluded, taken elsewhere, plan changes,
 and new issues (type, producing task, blocking or not). Add the run's net issues per
 `completeness-doctrine.md` § "Net Issues: Close More Than You Open": closed,
 opened by reason (`excursion` excluded), dedup/`wontfix` closures on their own

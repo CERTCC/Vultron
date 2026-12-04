@@ -164,15 +164,16 @@ builder, or a main agent relaying a reviewer) is the first filter:
 A question is any choice a sub-agent hands up, whatever its form: a `Question:`
 block, a reviewer's "decision for you", or a finding that asks you to pick. When
 you do not own the PR body, send the answer back with its source, and the
-sub-agent writes it under "Decisions I made" as your choice, never as the
-maintainer's (§ 8).
+sub-agent writes it under "Decisions I made" with that source: a means answer
+as your choice, a recorded answer with the maintainer's quote or link. Your
+own choice is never written as the maintainer's (§ 8).
 
 The brief that launches a sub-agent sets it up to filter too. It points to
 this file's queue test (§ 2), and it names the kind that briefs have gone wrong
 on: a reading of ambiguous rule wording that changes what actors receive is
 queued, not decided, even when the brief says to "decide from" that rule. It
-marks the maintainer's decisions with a quote or link, and everything else as
-your own choice (§ 8).
+marks each of the maintainer's decisions `Maintainer:` with a quote or link,
+so everything unmarked reads as your own choice (§ 8).
 
 ## 10. Where a queued item goes
 
