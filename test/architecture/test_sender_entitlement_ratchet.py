@@ -347,12 +347,28 @@ _COMPOSE = frozenset(
 
 
 def _composer_builders() -> frozenset[str]:
-    """The composer's private builders, which no other module may call."""
+    """The composer's private builders, which no other module may call.
+
+    Read from the imported composer package, as :func:`_sender_node_names`
+    reads the node classes: each private function a composer module defines
+    at its top level.  Collection reads no corpus text for it (#6959); a
+    dunder, such as the ``__annotate__`` a module with annotations defines
+    (PEP 649), is no builder.
+    """
+    home = importlib.import_module("vultron.core.behaviors.sender_guard")
+    modules = [home] + [
+        importlib.import_module(info.name)
+        for info in pkgutil.walk_packages(
+            home.__path__, f"{home.__name__}.", onerror=_reraise_import_error
+        )
+    ]
     return frozenset(
-        node.name
-        for _path, tree in _corpus.all_trees(_corpus.REPO_ROOT / _COMPOSER)
-        for node in ast.iter_child_nodes(tree)
-        if isinstance(node, ast.FunctionDef) and node.name.startswith("_")
+        name
+        for module in modules
+        for name, obj in inspect.getmembers(module, inspect.isfunction)
+        if obj.__module__ == module.__name__
+        and name.startswith("_")
+        and not name.startswith("__")
     )
 
 
@@ -697,6 +713,21 @@ def test_the_scan_skips_annotations_and_the_sanctioned_callers() -> None:
     )
     for caller in COMPOSE_CALLERS:
         assert not _sender_references(composed, caller)
+
+
+def test_the_composer_builders_are_its_private_functions() -> None:
+    """The builder set holds the composer's private functions and nothing
+    else, so a call of one from outside the composer is a tracked site."""
+    assert {"_any_of", "_or_pass", "_receiver_of"} <= COMPOSER_BUILDERS
+    assert all(
+        name.startswith("_") and not name.startswith("__")
+        for name in COMPOSER_BUILDERS
+    )
+    reached = _corpus.parse_inline(
+        "from vultron.core.behaviors.sender_guard.compose import _any_of\n"
+        "def check(xs):\n    return _any_of(xs)\n"
+    )
+    assert _sender_references(reached, "vultron/x.py")
 
 
 def test_the_scan_ignores_a_local_helper_named_like_a_builder() -> None:

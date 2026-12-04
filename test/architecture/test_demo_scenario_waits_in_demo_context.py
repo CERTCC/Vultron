@@ -72,12 +72,15 @@ Spec: ``specs/demo-ci.yaml`` DEMOCI-01-011.
 """
 
 import ast
+import functools
 from collections import Counter
+from collections.abc import Iterable
 from pathlib import Path
 
 import pytest
 
-from test.architecture import _corpus
+from test.architecture import _corpus, _fact_record
+from test.architecture._fact_record import FileFacts
 
 _DEMO_DIR = _corpus.REPO_ROOT / "vultron" / "demo"
 _HELPERS_DIR = _DEMO_DIR / "helpers"
@@ -429,33 +432,68 @@ def _scenario_level_functions(
     return found
 
 
-def _scanned_modules() -> tuple[tuple[Path, ...], Counter[str]]:
-    """Return the modules holding scenario-level code and the shapes found.
+def _calls_a_wait(facts: FileFacts) -> bool:
+    """Whether a file's record shows a call of a ``wait_for_*`` or
+    ``find_*`` name, the only calls :func:`_bare_wait_violations` judges."""
+    return any(name.startswith(_WAIT_PREFIXES) for name in facts.calls)
 
-    Narrowing the parametrisation to the files that actually hold a subject
-    keeps the per-file test and its id meaningful, and makes the emptiness
-    assertion a real one: ``polling/`` mentions ``wait_for_`` on every line
-    and holds no scenario-level code at all.
 
-    Paths, not trees: the result is a module global, which lives for the
-    process, and the corpus holds a tree only for the test module that
-    parsed it (#6944).
+def _wait_callers(
+    files: Iterable[tuple[Path, FileFacts]] | None = None,
+) -> tuple[Path, ...]:
+    """The demo modules the fact record shows calling a wait helper.
+
+    Read from the record at collection, so a worker that collects this
+    module parses nothing for it (#6959).  Every raising wait is named with
+    a wait prefix, so a module calling none holds no violation, and the
+    per-file test below parses only these.  *files* replaces the record,
+    for the control below.
     """
-    paths: list[Path] = []
+    scanned = _fact_record.facts_under(_DEMO_DIR) if files is None else files
+    return tuple(
+        path
+        for path, facts in scanned
+        if path.name != "__init__.py" and _calls_a_wait(facts)
+    )
+
+
+_SCANNED_MODULES = _wait_callers()
+
+
+@functools.cache
+def _shapes_found() -> Counter[str]:
+    """The shapes of scenario-level code found under ``vultron/demo/``.
+
+    Over every module that mentions a wait prefix, not only the ones that
+    call a wait, so a ``_phase_*`` function is found wherever such a module
+    defines it.  A summary, parsed on first demand and kept for the
+    process; no tree is kept.
+    """
     shapes: Counter[str] = Counter()
     for path, tree in _corpus.files_mentioning(
         *_WAIT_PREFIXES, under=_DEMO_DIR
     ):
-        if path.name == "__init__.py":
-            continue
-        found = Counter(shape for shape, _ in _scenario_level_functions(tree))
-        if found:
-            paths.append(path)
-            shapes.update(found)
-    return tuple(paths), shapes
+        if path.name != "__init__.py":
+            shapes.update(
+                shape for shape, _ in _scenario_level_functions(tree)
+            )
+    return shapes
 
 
-_SCANNED_MODULES, _SHAPES_FOUND = _scanned_modules()
+def test_the_record_picks_a_module_that_calls_a_wait() -> None:
+    """Control for the parametrization: a module calling a raising wait,
+    bare or through its module, is scanned; one that only imports it is
+    not."""
+    calls = _fact_record.facts_of_source(
+        "def f(story: StoryState):\n    polling.wait_for_case_participants()\n",
+        "vultron.demo.scenario",
+    )
+    imports = _fact_record.facts_of_source(
+        "from vultron.demo.helpers.polling import wait_for_case_participants\n",
+        "vultron.demo.scenario",
+    )
+    files = [(_DEMO_DIR / "a.py", calls), (_DEMO_DIR / "b.py", imports)]
+    assert _wait_callers(files) == (_DEMO_DIR / "a.py",)
 
 
 def _bare_wait_violations(
@@ -518,21 +556,21 @@ def test_every_scenario_level_subject_is_a_story_fragment() -> None:
     samples below keep the arm itself honest.
     """
     assert _SCANNED_MODULES, (
-        "no module under vultron/demo/ holds scenario-level code, so"
-        " DEMOCI-01-011 is unchecked; the scan looks for _phase_* functions"
-        f" and for module-level functions taking a {_STORY_STATE}"
+        "no module under vultron/demo/ calls a wait helper, so"
+        " DEMOCI-01-011 is unchecked"
     )
-    assert _SHAPES_FOUND[_FRAGMENT], (
+    shapes = _shapes_found()
+    assert shapes[_FRAGMENT], (
         f"no {_FRAGMENT} was found under vultron/demo/, so the composed"
         " scenarios (#5533 through #5536) are unchecked; a fragment is a"
         f" module-level function taking a {_STORY_STATE}"
     )
-    assert not _SHAPES_FOUND[_PHASE], (
+    assert not shapes[_PHASE], (
         f"a {_PHASE} was found under vultron/demo/, and every scenario is"
         " written as composition (#5536): a step of a story is a fragment"
         f" taking a {_STORY_STATE}, so a {_PHASE_PREFIX}* function is either a"
         " scenario that regressed to phases or a helper that should not carry"
-        f" that name. Found {_SHAPES_FOUND[_PHASE]}"
+        f" that name. Found {shapes[_PHASE]}"
     )
 
 
