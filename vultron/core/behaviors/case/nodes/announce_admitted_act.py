@@ -37,7 +37,6 @@ delivery, not a record: every ``Announce`` is queued in the act's
 transaction and never committed to the ledger (CLP-07-015, CM-31-026).
 """
 
-from py_trees.common import Status
 from py_trees.ports import PortInformation
 
 from vultron.core.behaviors.act_key_ports import (
@@ -49,11 +48,7 @@ from vultron.core.behaviors.act_keys import CASE_ID
 from vultron.core.behaviors.helpers.emit import _EmitSingleActivityBase
 from vultron.core.behaviors.received_request import ReceivedRequestInputMixin
 from vultron.core.models.activity_ids import derived_activity_id
-from vultron.errors import (
-    VultronRefusalError,
-    VultronValidationError,
-    VultronWiringError,
-)
+from vultron.errors import VultronValidationError, VultronWiringError
 
 #: The kind label of the derived ``Announce`` id (ID-04-004).
 ANNOUNCE_ADMITTED_ACT_KIND = "announce-admitted-act"
@@ -133,46 +128,20 @@ class EmitAnnounceAdmittedActNode(
             at=self._require_act_instant(),
         )
 
-    def update(self) -> Status:
-        """Send one ``Announce`` to each recipient, in one act.
+    def _build_all(self) -> list[tuple[str, str]]:
+        """One ``Announce`` to each recipient, a recipient named twice once.
 
-        Every ``Announce`` is built before any is queued, so a build the
-        factory refuses queues none of them (FAILURE); any other error
-        leaves the tree (BTND-09-004).  A recipient named twice is told once.
+        Raises:
+            VultronValidationError: No recipient is named.
         """
-        if (f := self._require_datalayer_and_actor()) is not None:
-            return f
-        if (f := self._require_factory()) is not None:
-            self.logger.error("%s", self.feedback_message)
-            return f
         act_id = self._admitted_act_id()
         recipients = list(dict.fromkeys(self._recipients()))
-        built: list[tuple[str, str]] = []
-        failure: Exception | None = None
-        with self._one_act():
-            try:
-                if not recipients:
-                    raise VultronValidationError(
-                        f"{self.name}: the announcement of '{act_id}' names"
-                        " no recipient"
-                    )
-                built = [self._announce_to(act_id, r) for r in recipients]
-            except (VultronRefusalError, *self._EXPECTED_BUILD_ERRORS) as e:
-                # Nothing was queued; any other error leaves the tree
-                # (BTND-09-004).
-                failure = e
-            else:
-                for activity_id, blob in built:
-                    self._emit_through_seam(activity_id, blob)
-        if failure is not None:
-            self.feedback_message = (
-                f"{self.__class__.__name__} failed: {failure}"
+        if not recipients:
+            raise VultronValidationError(
+                f"{self.name}: the announcement of '{act_id}' names no"
+                " recipient"
             )
-            self.logger.error("%s", self.feedback_message)
-            return Status.FAILURE
-        for activity_id, blob in built:
-            self._on_success(activity_id, blob)
-        return Status.SUCCESS
+        return [self._announce_to(act_id, r) for r in recipients]
 
     def _on_success(self, activity_id: str, activity_blob: str) -> None:
         self.logger.info(
