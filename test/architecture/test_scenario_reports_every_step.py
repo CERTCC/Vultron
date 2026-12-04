@@ -73,11 +73,15 @@ def _reporting(paths: Iterable[Path]) -> list[Path]:
     Every call :func:`_steps_in` and :func:`_reporter_calls` count is a call
     of a :data:`_REPORTERS` name, by its trailing name as the record keeps
     it, so a file the record shows calling none holds nothing either can
-    find: only these are parsed.
+    find: only these are parsed.  A path the record does not hold (one
+    that does not parse, or is outside the corpus) fails the scan, as a
+    parse of it would, rather than leaving its steps unread.
     """
-    return list(
-        _fact_record.callers_of(_REPORTERS, _fact_record.facts_of_paths(paths))
-    )
+    wanted = list(paths)
+    known = list(_fact_record.facts_of_paths(wanted))
+    missing = sorted(set(wanted) - {path for path, _ in known})
+    assert not missing, f"the fact record holds no facts for {missing}"
+    return list(_fact_record.callers_of(_REPORTERS, known))
 
 
 def _scenario_trees(spec: ScenarioSpec) -> list[ast.AST]:
@@ -254,6 +258,14 @@ def test_the_record_picks_a_module_that_reports_a_step() -> None:
     assert _reporting([_HELPERS_DIR / _RUNNER_MODULE]) == [
         _HELPERS_DIR / _RUNNER_MODULE
     ]
+
+
+def test_a_source_file_the_record_lacks_fails_the_scan() -> None:
+    """A scenario file the record does not hold is an error, never a file
+    with no steps."""
+    absent = _HELPERS_DIR / "no_such_module.py"
+    with pytest.raises(AssertionError, match="no_such_module"):
+        _reporting([absent])
 
 
 def test_the_runner_is_the_one_module_held_out_of_the_scan() -> None:

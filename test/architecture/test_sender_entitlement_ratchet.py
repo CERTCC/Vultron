@@ -346,14 +346,37 @@ _COMPOSE = frozenset(
 )
 
 
+def _builders_of(module: ModuleType) -> frozenset[str]:
+    """The private functions *module* defines at its top level.
+
+    A decorated function counts as well: ``functools.cache`` and every
+    ``functools.wraps`` decorator leave the function on ``__wrapped__``
+    (:func:`inspect.unwrap`), so a cached builder is still a builder.  A
+    name bound to a function of another module is not.  A dunder, such as
+    the ``__annotate__`` a module with annotations defines (PEP 649), is no
+    builder.
+    """
+    found: set[str] = set()
+    for name, value in vars(module).items():
+        if not name.startswith("_") or name.startswith("__"):
+            continue
+        if inspect.isclass(value) or not callable(value):
+            continue
+        function = inspect.unwrap(value)
+        if (
+            inspect.isfunction(function)
+            and function.__module__ == module.__name__
+        ):
+            found.add(name)
+    return frozenset(found)
+
+
 def _composer_builders() -> frozenset[str]:
     """The composer's private builders, which no other module may call.
 
     Read from the imported composer package, as :func:`_sender_node_names`
-    reads the node classes: each private function a composer module defines
-    at its top level.  Collection reads no corpus text for it (#6959); a
-    dunder, such as the ``__annotate__`` a module with annotations defines
-    (PEP 649), is no builder.
+    reads the node classes (:func:`_builders_of` each module).  Collection
+    reads no corpus text for it (#6959).
     """
     home = importlib.import_module("vultron.core.behaviors.sender_guard")
     modules = [home] + [
@@ -363,12 +386,7 @@ def _composer_builders() -> frozenset[str]:
         )
     ]
     return frozenset(
-        name
-        for module in modules
-        for name, obj in inspect.getmembers(module, inspect.isfunction)
-        if obj.__module__ == module.__name__
-        and name.startswith("_")
-        and not name.startswith("__")
+        name for module in modules for name in _builders_of(module)
     )
 
 
@@ -728,6 +746,26 @@ def test_the_composer_builders_are_its_private_functions() -> None:
         "def check(xs):\n    return _any_of(xs)\n"
     )
     assert _sender_references(reached, "vultron/x.py")
+
+
+def test_a_decorated_builder_is_a_builder() -> None:
+    """Control: a private function stays a builder under a decorator that
+    wraps it, async or not; a public function, a dunder, a class and a
+    function imported from another module are not builders."""
+    module = ModuleType("vultron.core.behaviors.sender_guard.sample")
+    exec(  # noqa: S102 — a fixed sample module for the control
+        "import functools\n"
+        "from os.path import join as _join\n"
+        "@functools.cache\n"
+        "def _cached():\n    return None\n"
+        "async def _awaited():\n    return None\n"
+        "def _plain():\n    return None\n"
+        "def public():\n    return None\n"
+        "def __dunder__():\n    return None\n"
+        "class _Node:\n    pass\n",
+        vars(module),
+    )
+    assert _builders_of(module) == {"_cached", "_awaited", "_plain"}
 
 
 def test_the_scan_ignores_a_local_helper_named_like_a_builder() -> None:

@@ -689,6 +689,9 @@ groups:
       A parsed syntax tree is large, and every xdist worker parsed the corpus for
       itself, so the parse and its memory were paid once per worker. The record keeps
       only the facts the ratchets ask about, and one build serves the whole run.
+      The one process may deal the files out to child processes it starts
+      (TB-13-015): each file is still parsed once per run, and only the one
+      process writes the record.
     verification: >-
       `test_one_process_builds_the_record_for_every_xdist_worker` in
       `test/architecture/test_fact_record.py` runs a three-worker session whose
@@ -758,12 +761,16 @@ groups:
     priority: MUST
     kind: project
     statement: >-
-      A run that selects a test whose module uses the fact record MUST build the
-      record at collection, before its first test.
+      A run that selects a test whose module binds the fact record at module
+      level, directly or through another `test` module, MUST build the record at
+      collection, before its first test.
     rationale: >-
       A full build takes more than TB-13-004's 10 s tier for a shared analysis,
       so it must not run inside a test. At collection the run's other workers
-      wait on the build's lock while they would wait for collection anyway.
+      wait on the build's lock while they would wait for collection anyway. The
+      hook reads a module's bindings and parses nothing, so it cannot see a module
+      that imports the record only inside a function: that module's first ask
+      builds the record inside a test, slower but still correct.
     verification: >-
       `test_the_hook_builds_when_a_selected_test_uses_the_record` in
       `test/architecture/test_fact_record_collection.py` fails when the
@@ -776,7 +783,8 @@ groups:
     kind: project
     statement: >-
       A run that collects no module reading the fact record at import, and
-      selects no test whose module uses the record, MUST NOT build the record.
+      selects no test whose module binds the record at module level, MUST NOT
+      build the record.
     rationale: >-
       Such a run has no use for the record, and the build costs seconds of CPU
       at collection. A module that takes a `parametrize` value from the record
