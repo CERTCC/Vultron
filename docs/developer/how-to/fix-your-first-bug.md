@@ -8,7 +8,9 @@ Use this guide when you've encountered a bug in Vultron and want to fix it follo
 
 ## Overview
 
-Vultron provides a `bugfix` skill that gates implementation on **shared understanding**. You and the maintainers agree on what the bug is and why before any code changes happen. This guide walks you through the workflow.
+Vultron provides a `bugfix` skill that investigates a bug before it changes any code.
+It posts what it found and the fix it will make, then proceeds, so you can correct it while it works.
+This guide walks you through the workflow.
 
 **When to use the bugfix skill**: Whenever you encounter reproducible misbehavior in the running system (tests, demo, protocol handling).
 
@@ -17,7 +19,7 @@ Vultron provides a `bugfix` skill that gates implementation on **shared understa
 ## The workflow at a glance
 
 1. **Identify** — Find or create an issue, claim it
-2. **Clarify** — Answer mandatory questions until understanding is shared
+2. **Investigate and brief** — The skill investigates, posts its plan, and proceeds
 3. **Test-first** — Write a failing test that reproduces the bug
 4. **Implement** — Fix the bug with minimal scope
 5. **Validate** — Run linting, formatting, and full tests
@@ -64,7 +66,7 @@ It starts on the fix straight away.
 Read the briefing while it works, and interrupt if it is wrong.
 You can point it at a different area, or narrow the scope so that some places are filed as separate bugs.
 
-The skill stops to ask only about a gap in its plan that the issue does not settle.
+The skill asks you only about a gap in its plan that the issue does not settle.
 For example, a fix that does more than the issue asks, or that changes what other participants receive.
 It builds its recommended choice and lists the gap under "Decisions I made" in the pull request.
 It waits for your answer only when a "no" would throw away most of the fix.
@@ -196,7 +198,7 @@ Do **not** implement the fix before the test exists.
 
 ## Implement the fix
 
-Once the test fails and you've clarified scope with the skill:
+Once the test fails and the skill has posted its briefing:
 
 1. Modify **only** the code needed to make the test pass.
 2. Follow all Vultron conventions for naming and layer-specific rules. See [How to find your way around the codebase](find-your-way-around.md) for guidance on architecture layers and file organization.
