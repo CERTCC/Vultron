@@ -119,9 +119,10 @@ A participant's consent answer is not judged here. None of this is built yet.
   Revisions" (EP-08-001, EP-08-005), so the existing rows mark every step and no
   row is needed for several proposals. A Case Owner that accepts a longer
   proposal before the shortest is judged as accepting an extension of the
-  shortest. The docs stop at the first rejected revision, since the later,
-  longer ones would be rejected too; a later one that is still decided is marked
-  against the current candidate.
+  shortest. The docs stop at the first rejected revision: a participant that
+  will not wait until Tuesday will not wait until next month either, so the
+  later, longer ones are rejected by implication. Only the first rejection is
+  marked; the later ones are its consequence, not decisions of their own.
 - **Terms that end more than one year after the decision are bad at any time.**
   Proposing or accepting them is bad, and rejecting them is good. Reason:
   VP-05-002 states the limit, so the mark needs no context. The year counts from
