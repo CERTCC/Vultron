@@ -80,20 +80,20 @@ cascade call sites use the shared factory directly (BT-19-002, PR #1263).
 
 (EP-09-008, #3962, #4085, #4112)
 
-Every embargo trigger tree in `trigger_tree/` ends in `_by_role()`'s two
-mutually exclusive arms. Add a new embargo write to the **CASE_MANAGER arm**
-only, and build it on the copy model (§ "Converting an Arm to the Copy
-Model" below): decide, commit, then apply, then `EmitCaseStatusUpdateNode`.
-For a lifecycle node that is `*EmbargoLifecycleNode(...).deciding()`
-(`STRICT`, on a staged store) → `CommitEmbargoDecisionNode(decision_from=result_out)`
+Every embargo trigger tree in `trigger_tree/` ends in the two mutually exclusive
+arms of `by_case_manager_role()` (`behaviors/trigger_role_fork.py`). Add a new
+embargo write to the **CASE_MANAGER arm** only, and build it on the copy model
+(§ "Converting an Arm to the Copy Model" below): decide, commit, then apply,
+then `EmitCaseStatusUpdateNode`. For a lifecycle node that is
+`*EmbargoLifecycleNode(...).deciding()` (`STRICT`, on a staged store) →
+`CommitEmbargoDecisionNode(decision_from=result_out)`
 (`nodes/manager_commit.py`; a decision it sends is queued before it is
 committed, SYNC-09-002, and applied only after its entries commit). The
-other arm writes no EM state:
-it queues to the manager through `sender_side_bt` with `_asserting()`, which
-writes `result_out[ASSERTED_ACTIVITY_KEY]` for the pending-assertion record.
-The one exception is `reject_proposed_embargo_bt` (the P/X/A abandonment):
-its other arm sends nothing at all (EMB-16-002), so it passes
-`otherwise_suffix` and is not named `...AskCaseManager`.
+other arm writes no EM state: it queues to the manager through `sender_side_bt`
+with `_asserting()`, which writes `result_out[ASSERTED_ACTIVITY_KEY]` for the
+pending-assertion record. The one exception is `reject_proposed_embargo_bt`
+(the P/X/A abandonment): its other arm sends nothing at all (EMB-16-002), so it
+passes `otherwise_suffix` and is not named `...AskCaseManager`.
 
 - A decision every replica learns from the entry (`Accept`/`Reject`) is
   addressed to nobody; a teardown goes to every *other* participant

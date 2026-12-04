@@ -21,12 +21,13 @@ No HTTP framework imports permitted here.
 """
 
 import logging
-from urllib.parse import urlparse
 
 from py_trees.common import Status
 
 from vultron.core.behaviors.actor_resolution_tree import (
-    create_actor_resolution_tree,
+    PEER_KNOWN_KEY,
+    PEER_REFUSAL_KEY,
+    create_peer_record_tree,
 )
 from vultron.core.behaviors.bridge import BTBridge
 from vultron.core.behaviors.call_out.bundles.actor_resolution import (
@@ -38,33 +39,8 @@ from vultron.core.behaviors.call_out.capabilities.actor_resolution import (
 )
 from vultron.core.models.actor import CoreActor
 from vultron.core.ports.case_persistence import CasePersistence
-from vultron.errors import (
-    VultronValidationError,
-)
 
 logger = logging.getLogger(__name__)
-
-
-def _require_deliverable_actor_uri(actor_id: str, field: str) -> None:
-    """Raise ``VultronValidationError`` unless *actor_id* is a deliverable URI.
-
-    A peer actor id is not an opaque name — it is the URL outbound delivery
-    POSTs its inbox to.  Only an absolute ``http``/``https`` URI with a netloc
-    can be that, so anything else is rejected here rather than minted into a
-    participant that no delivery attempt can ever reach.
-
-    Args:
-        actor_id: The candidate peer actor URI.
-        field: Name of the request field it came from, for the message.
-    """
-    parsed = urlparse(actor_id)
-    if parsed.scheme in ("http", "https") and parsed.netloc:
-        return
-    raise VultronValidationError(
-        f"{field} '{actor_id}' is not a deliverable actor URI: a named peer"
-        " must be an absolute http(s) URI, because that URI is where the"
-        " message about it is delivered"
-    )
 
 
 def _record_named_peer(
@@ -90,8 +66,8 @@ def _record_named_peer(
     ADR-0025).
 
     The fact this function needs is whether this actor already knows the
-    peer, and the actor's own store holds that, so the store is read first: a
-    peer already recorded there is not looked up again (BT-18-039).  A
+    peer, and the actor's own store holds that, so the tree reads it first:
+    a peer already recorded there is not looked up again (BT-18-039).  A
     second lookup would spend call-out budget on a peer the actor already
     knows.  Whatever is recorded, the peer is then held, so a peer recorded
     after a failed lookup is not looked up again either.
@@ -112,8 +88,9 @@ def _record_named_peer(
       never stored under the peer's id, and the minimal record holds no
       value nobody asserted (AKM-02-006, ADR-0159).
 
-    The discovery backend runs in a one-tick ``BTBridge`` tree
-    (:func:`~vultron.core.behaviors.actor_resolution_tree.create_actor_resolution_tree`),
+    The checks and the discovery backend run in one one-tick ``BTBridge``
+    tree
+    (:func:`~vultron.core.behaviors.actor_resolution_tree.create_peer_record_tree`),
     acting as *acting_actor_id*, so its ports are wired before ``update()``
     (#2707).  A backend that fails, returns RUNNING, or raises still ends in
     a minimal peer: discovery never blocks the request.  A raise, RUNNING
@@ -121,7 +98,10 @@ def _record_named_peer(
     traceback, before this function's WARNING.
 
     Args:
-        dl: The acting actor's own DataLayer.
+        dl: The acting actor's own DataLayer, as every route passes.  The
+            tree reads the acting actor's store (ADR-0073) and the record is
+            written to *dl*, so the two must be one store until #6607 moves
+            the write into the tree, where the bridge reconciles it.
         actor_id: The peer's canonical URI, as named by the request.
         field: Name of the request field it came from, for the messages.
         acting_actor_id: The acting actor; the backend's tree runs as it.
@@ -132,11 +112,13 @@ def _record_named_peer(
             :func:`~vultron.core.behaviors.call_out.bundles.actor_resolution.actor_resolution_bundle`
             to resolve actor details.
     """
-    if dl.read(actor_id) is not None:
-        return
-    _require_deliverable_actor_uri(actor_id, field)
     kept: dict[str, CoreActor] = {}
-    tree = create_actor_resolution_tree(call_out.resolve_actor_factory, kept)
+    outcome: dict[str, object] = {}
+    # Whether the peer is known, and whether its id is deliverable, are
+    # asked in the tree, ahead of the lookup (BT-25-009).
+    tree = create_peer_record_tree(
+        call_out.resolve_actor_factory, field, kept, outcome
+    )
     # Run the tree through a BTBridge so py_trees setup() and initialise() run
     # and the backend's ports (datalayer, actor_id) are wired (#2707); the
     # bundle hands out a SynchronousCallOut guard wrapper (BT-18-011) that
@@ -161,6 +143,10 @@ def _record_named_peer(
         peer_actor_id=actor_id,
         resolved_actor=None,
     )
+    if outcome.get(PEER_KNOWN_KEY):
+        return
+    if isinstance(refusal := outcome.get(PEER_REFUSAL_KEY), Exception):
+        raise refusal
     status = result.status
     record = kept.get(RESOLVED_ACTOR_KEY)
     if status != Status.SUCCESS:

@@ -50,6 +50,7 @@ from vultron.core.behaviors.act_key_ports import (
 )
 from vultron.core.behaviors.act_keys import (
     CASE_ID,
+    INVITE_ID,
     OBJECT_ID,
     REPORT_ID,
     ActKey,
@@ -60,9 +61,11 @@ from vultron.core.behaviors.node_logger import (
     fail_with_reason,
 )
 from vultron.core.models.report import VulnerabilityReport
+from vultron.core.participants.authority import resolve_case_manager_id
 from vultron.core.services.participant_rm_state import (
     current_participant_rm_state,
 )
+from vultron.core.services.received_activity import holds_received_activity
 from vultron.errors import (
     VultronError,
     VultronNotFoundError,
@@ -71,7 +74,9 @@ from vultron.errors import (
 
 __all__ = [
     "RecordExecutingActorRMStateNode",
+    "RequireCaseManagerNode",
     "RequireExecutingActorNode",
+    "RequireHeldCaseInviteNode",
     "RequireStoredObjectNode",
     "RequireStoredReportNode",
     "RequireTriggerCaseNode",
@@ -124,7 +129,14 @@ class TriggerLookupNode(DataLayerConditionWithPorts):
             **act_key_ports(*cls.READS),
         }
         cls.OUTPUT_PORTS = {
-            key.name: PortInformation(data_type=str, required=True)
+            key.name: PortInformation(
+                data_type=(
+                    key.value_type
+                    if isinstance(key.value_type, type)
+                    else object
+                ),
+                required=True,
+            )
             for key in cls.PUBLISHED
         }
 
@@ -225,6 +237,36 @@ class RequireTriggerCaseNode(TriggerLookupNode):
         return Status.SUCCESS
 
 
+class RequireCaseManagerNode(TriggerLookupNode):
+    """Refuse a trigger whose case names no CASE_MANAGER to address.
+
+    A case always has a CASE_MANAGER (CM-02-014), so a trigger whose act
+    goes to it or nowhere (PCR-08-011) refuses a case that names none with
+    ``VultronNotFoundError("CASE_MANAGER", …)`` (HTTP 404), and never sends
+    the act to anyone else (CM-24-014).  Reads ``/case_id``, seeded as
+    :class:`RequireTriggerCaseNode`'s is; a missing case is that node's to
+    refuse, ahead of this one.
+    """
+
+    READS = (CASE_ID,)
+
+    def update(self) -> Status:
+        if (f := self._require_datalayer()) is not None:
+            return f
+        assert self.datalayer is not None
+        case_id = act_value(self, CASE_ID, str)
+        # The case lookup ahead of this node found the case; one gone since
+        # is a Regime 1 anomaly (ADR-0087), not the trigger's refusal.
+        case, failure = self._require_case(case_id)
+        if failure is not None:
+            return failure
+        if resolve_case_manager_id(case, self.datalayer) is None:
+            return self._refuse(
+                VultronNotFoundError("CASE_MANAGER", f"(for case '{case_id}')")
+            )
+        return Status.SUCCESS
+
+
 class _RequireStoredNode(TriggerLookupNode):
     """Refuse a trigger whose named object this store does not hold.
 
@@ -278,6 +320,30 @@ class RequireStoredReportNode(_RequireStoredNode):
     KEY = REPORT_ID
     RESOURCE = "VulnerabilityReport"
     KIND = VulnerabilityReport
+
+
+class RequireHeldCaseInviteNode(TriggerLookupNode):
+    """Refuse a trigger whose ``/invite_id`` names no Invite this actor holds.
+
+    The case Invite an invitee answers is held as the body intake recorded
+    (CLP-10-017): a stub Invite precedes its case, so the inbox processes it
+    on arrival (PCR-06-005).  Refuses with
+    ``VultronNotFoundError("RmInviteToCaseActivity", …)`` (HTTP 404) when
+    this actor received no activity under that id.
+    """
+
+    READS = SEEDED = (INVITE_ID,)
+
+    def update(self) -> Status:
+        if (f := self._require_datalayer()) is not None:
+            return f
+        assert self.datalayer is not None
+        invite_id = act_value(self, INVITE_ID, str)
+        if not holds_received_activity(self.datalayer, invite_id):
+            return self._refuse(
+                VultronNotFoundError("RmInviteToCaseActivity", invite_id)
+            )
+        return Status.SUCCESS
 
 
 class RecordExecutingActorRMStateNode(TriggerLookupNode):

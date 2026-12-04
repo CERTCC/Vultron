@@ -247,12 +247,48 @@ def test_reply_to_something_that_is_not_a_full_case_invite_is_refused(
 
 
 @pytest.mark.spec("SYNC-10-004")
+def test_reply_fails_closed_with_409_when_the_ledger_has_a_gap(
+    participant: tuple[as_Service, SqliteDataLayer, str, str],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A copy not contiguous from genesis has not caught up, whatever its
+    tail (SYNC-10-004): the reply is refused before anything is sent."""
+    from vultron.core.behaviors.case.nodes import (
+        reply_position_lookup as module,
+    )
+
+    actor, dl, case_id, genesis = participant
+    invite_id = _hold_invite(
+        dl, actor, case_id, LedgerPosition(log_index=-1, entry_hash=genesis)
+    )
+
+    def _gapped(*_args: object, **_kwargs: object) -> tuple[bool, str]:
+        return False, "not contiguous from genesis"
+
+    monkeypatch.setattr(module, "is_ledger_fresh_for_case", _gapped)
+
+    with pytest.raises(
+        VultronInvalidStateTransitionError, match="not contiguous"
+    ):
+        _run(
+            SvcAcceptFullCaseInviteUseCase,
+            AcceptFullCaseInviteTriggerRequest(
+                actor_id=actor.id_, invite_id=invite_id
+            ),
+            dl,
+        )
+    assert dl.outbox_list() == []
+
+
+@pytest.mark.spec("SYNC-10-004")
 def test_reply_fails_closed_with_409_when_the_tail_cannot_be_read(
     participant: tuple[as_Service, SqliteDataLayer, str, str],
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """An unreadable ledger tail is a retryable refusal, never a 422."""
-    from vultron.core.use_cases.triggers import full_case_invite as module
+    from vultron.core.behaviors.case.nodes import (
+        reply_position_lookup as module,
+    )
 
     actor, dl, case_id, genesis = participant
     invite_id = _hold_invite(

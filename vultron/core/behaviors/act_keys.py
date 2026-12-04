@@ -60,6 +60,7 @@ from vultron.core.models.embargo_termination import (
     EmbargoTermination,
     ThreatSignalTermination,
 )
+from vultron.core.models.ledger_position import LedgerPosition
 from vultron.core.models.report_statements import ReportStatements
 
 __all__ = [
@@ -74,6 +75,7 @@ __all__ = [
     "EXPECTED_SENDER_SEQUENCE",
     "FAULT_PUBLISHED",
     "INVITEE_ID",
+    "INVITE_FLOOR",
     "INVITE_ID",
     "NOTE_ID",
     "OBJECT_ID",
@@ -82,10 +84,12 @@ __all__ = [
     "PARTICIPANT_ACTOR_ID",
     "PARTICIPANT_ID",
     "PAYLOAD_SNAPSHOT",
+    "PEER_ACTOR_ID",
     "PROPOSAL_ID",
     "REFUSED_ACTIVITY_ID",
     "REFUSAL_REASON",
     "REFUSED_ENTRY",
+    "REPLIER_LEDGER_POSITION",
     "REPORT_ID",
     "REPORT_STATEMENTS",
     "REQUESTING_ACTOR_ID",
@@ -212,6 +216,27 @@ OBJECT_ID = _act_key(
     str,
     "The id of the object the act carries or names.  Every received event"
     " seeds it; a tree reads a narrower key above when one names the value.",
+)
+
+INVITE_FLOOR = _act_key(
+    "invite_floor",
+    LedgerPosition,
+    "The ledger position a full-case Invite names as the floor its reply"
+    " must reach: the replier's own copy of the ledger is caught up to it"
+    " before the reply is sent (SYNC-10-004, CM-11-012).",
+)
+REPLIER_LEDGER_POSITION = _act_key(
+    "replier_ledger_position",
+    LedgerPosition,
+    "The replier's own ledger position a reply to the full-case Invite"
+    " carries: the tail of its copy of the case's ledger (CM-11-034).",
+)
+
+PEER_ACTOR_ID = _act_key(
+    "peer_actor_id",
+    str,
+    "The URI of a peer actor a trigger names, which the executing actor"
+    " records as a peer it knows and may ask its details of (AKM-05-002).",
 )
 
 REFUSED_ACTIVITY_ID = _act_key(

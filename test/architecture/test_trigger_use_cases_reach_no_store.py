@@ -90,41 +90,19 @@ _RULE = StoreRule(
 )
 
 #: The Tasks that convert the remaining sites (Epic #6549).
-_OWNERS = frozenset({6606, 6701, 6939})
+_OWNERS = frozenset({6701, 6939, 6975})
 
 # Keyed ``<path>::<qualname>::<the expression that uses the store>``.  Delete
 # an entry in the commit that converts it; never add one.
-# owner: #6606, #6701, #6939
+# owner: #6701, #6939, #6975
 KNOWN_TRIGGER_STORE_REACHES: Mapping[str, int] = MappingProxyType(
     {
-        # #6606: the actor, embargo, sync and note triggers and the shared base.
-        "vultron/core/use_cases/triggers/_base/bt.py::SvcBTTriggerBase._with_case_clock_decisions::resolve_case(request.case_id, self._dl)": 6606,
-        "vultron/core/use_cases/triggers/actor/_peers.py::_record_named_peer::dl.read": 6606,
-        "vultron/core/use_cases/triggers/actor/invite_answer.py::SvcAcceptCaseInviteUseCase._prepare::resolve_actor(request.actor_id, self._dl)": 6606,
-        "vultron/core/use_cases/triggers/actor/invite_answer.py::SvcAcceptCaseInviteUseCase._prepare::holds_received_activity(self._dl, request.invite_id)": 6606,
-        "vultron/core/use_cases/triggers/actor/invite_answer.py::SvcRejectCaseInviteUseCase._prepare::resolve_actor(request.actor_id, self._dl)": 6606,
-        "vultron/core/use_cases/triggers/actor/invite_answer.py::SvcRejectCaseInviteUseCase._prepare::holds_received_activity(self._dl, request.invite_id)": 6606,
-        "vultron/core/use_cases/triggers/actor/participant_role.py::SvcOfferCaseParticipantRoleUseCase._execute_act::resolve_case(req.case_id, self._dl)": 6606,
-        "vultron/core/use_cases/triggers/actor/participant_role.py::SvcOfferCaseParticipantRoleUseCase._execute_act::resolve_case_manager_id(case, self._dl)": 6606,
-        "vultron/core/use_cases/triggers/actor/participant_role.py::SvcOfferCaseParticipantRoleUseCase._execute_act::dl=self._dl": 6606,
-        "vultron/core/use_cases/triggers/embargo/_terms.py::SvcOfferEmbargoTermsBase._prepare::resolve_actor(request.actor_id, self._dl)": 6606,
-        "vultron/core/use_cases/triggers/embargo/_terms.py::SvcOfferEmbargoTermsBase._prepare::resolve_case(request.case_id, self._dl)": 6606,
-        "vultron/core/use_cases/triggers/embargo/accept.py::SvcAcceptEmbargoUseCase._prepare::dl = self._dl": 6606,
-        "vultron/core/use_cases/triggers/embargo/reject.py::SvcRejectEmbargoUseCase._prepare::dl = self._dl": 6606,
-        "vultron/core/use_cases/triggers/embargo/terminate.py::SvcTerminateEmbargoUseCase._prepare::dl = self._dl": 6606,
-        "vultron/core/use_cases/triggers/embargo/withdraw.py::SvcWithdrawEmbargoUseCase._prepare::dl = self._dl": 6606,
-        "vultron/core/use_cases/triggers/full_case_invite.py::_SvcFullCaseInviteReplyBase._prepare::resolve_actor(request.actor_id, self._dl)": 6606,
-        "vultron/core/use_cases/triggers/full_case_invite.py::_SvcFullCaseInviteReplyBase._prepare::is_ledger_fresh_for_case(case_id, self._dl)": 6606,
-        "vultron/core/use_cases/triggers/full_case_invite.py::_SvcFullCaseInviteReplyBase._prepare::ledger_tail_position(case_id, self._dl)": 6606,
-        "vultron/core/use_cases/triggers/note.py::SvcAddNoteToCaseUseCase._prepare::resolve_actor(request.actor_id, self._dl)": 6606,
-        "vultron/core/use_cases/triggers/note.py::SvcAddNoteToCaseUseCase._prepare::resolve_case(request.case_id, self._dl)": 6606,
-        "vultron/core/use_cases/triggers/note.py::SvcAddNoteToCaseUseCase._prepare::has_role(self._actor_id, self._case_id, CVDRole.CASE_MANAGER, self._dl)": 6606,
-        "vultron/core/use_cases/triggers/sync_log_entry.py::SvcSyncLogEntryUseCase._prepare::resolve_actor(request.actor_id, self._dl)": 6606,
-        "vultron/core/use_cases/triggers/sync_log_entry.py::SvcSyncLogEntryUseCase._prepare::_find_case_actor_id(self._dl, self._case_id)": 6606,
-        "vultron/core/use_cases/triggers/sync_log_entry.py::SvcSyncLogEntryUseCase._prepare::hosts_actor(self._dl, self._actor_id)": 6606,
-        "vultron/core/use_cases/triggers/sync_log_entry.py::SvcSyncLogEntryUseCase._handle_result::commit_dl: CasePersistence = self._dl": 6606,
-        "vultron/core/use_cases/triggers/sync_log_entry.py::SvcSyncLogEntryUseCase._handle_result::self._dl.actor_id": 6606,
-        "vultron/core/use_cases/triggers/sync_log_entry.py::SvcSyncLogEntryUseCase._handle_result::self._dl.clone_for_actor": 6606,
+        # #6975: the embargo answer and terminate triggers, whose store reads
+        # pick their trees' shape (after #6578's node move).
+        "vultron/core/use_cases/triggers/embargo/accept.py::SvcAcceptEmbargoUseCase._prepare::dl = self._dl": 6975,
+        "vultron/core/use_cases/triggers/embargo/reject.py::SvcRejectEmbargoUseCase._prepare::dl = self._dl": 6975,
+        "vultron/core/use_cases/triggers/embargo/terminate.py::SvcTerminateEmbargoUseCase._prepare::dl = self._dl": 6975,
+        "vultron/core/use_cases/triggers/embargo/withdraw.py::SvcWithdrawEmbargoUseCase._prepare::dl = self._dl": 6975,
         # #6701: the ownership and recommendation triggers (rewritten by #6466, #6697).
         "vultron/core/use_cases/triggers/actor/ownership.py::SvcOfferCaseOwnershipTransferUseCase._prepare::resolve_actor(request.actor_id, self._dl)": 6701,
         "vultron/core/use_cases/triggers/actor/ownership.py::SvcOfferCaseOwnershipTransferUseCase._prepare::resolve_case(request.case_id, self._dl)": 6701,

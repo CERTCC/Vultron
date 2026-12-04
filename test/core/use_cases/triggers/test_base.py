@@ -77,7 +77,7 @@ class _EmbargoTrigger(SvcEmbargoTriggerBase):
         self.log_called = False
         self.tree_built = False
         self._subject: str | None = subject
-        self._case = MagicMock(id_=_CASE_ID)
+        self._case_id = _CASE_ID
 
     def _prepare(self) -> None:
         self._actor_id = _ACTOR_ID
@@ -687,20 +687,33 @@ def test_a_trigger_naming_no_case_runs_its_own_tree_alone() -> None:
     assert _built_tree(uc).name == "own-tree"
 
 
-def test_a_trigger_naming_an_unknown_case_runs_its_own_tree_alone() -> None:
-    """The trigger reports the missing case itself."""
+@pytest.mark.spec("BT-25-009")
+def test_the_clock_stage_is_keyed_on_the_request_with_no_store_read() -> None:
+    """The stage names the request's full case id and reads no store.
+
+    The driving adapter promoted the case reference (ADR-0032); the case
+    lookup ahead of the stage refuses a case this store does not hold, so
+    building the stage needs no read of its own.
+    """
+    from vultron.core.behaviors.case.nodes.clock_decision_stage import (
+        CLOCK_DECISION_GATE_NAME,
+    )
     from vultron.core.use_cases.triggers.request_bodies import (
         CaseTriggerRequest,
     )
 
+    store = MagicMock()
     uc = _MinimalTrigger(
-        dl=_store_with_case(),
+        dl=store,
         request=CaseTriggerRequest(case_id="https://example.org/cases/other"),
         trigger_activity=MagicMock(),
         clock=SystemClock(),
     )
 
-    assert _built_tree(uc).name == "own-tree"
+    tree = _built_tree(uc)
+
+    assert tree.children[0].name == CLOCK_DECISION_GATE_NAME
+    assert store.mock_calls == []
 
 
 #: Case-scoped trigger verbs that take no case-wide clock decision, and why.

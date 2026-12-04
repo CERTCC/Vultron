@@ -46,7 +46,10 @@ from vultron.core.behaviors.helpers.ports_base import (
 )
 from vultron.core.models.actor import CoreActor, VultronOrganization
 from vultron.core.use_cases.triggers.actor._peers import _record_named_peer
-from vultron.errors import VultronActorProfileFetchError
+from vultron.errors import (
+    VultronActorProfileFetchError,
+    VultronValidationError,
+)
 
 ACTING = "https://example.org/actors/acting"
 PEER = "https://example.org/actors/peer"
@@ -80,11 +83,11 @@ def _directory_backend(
     return _DirectoryBackend
 
 
-def _record(dl: SqliteDataLayer, factory: object) -> None:
+def _record(dl: SqliteDataLayer, factory: object, peer: str = PEER) -> None:
     bundle = ActorResolutionCallOutBundle(
         resolve_actor_factory=factory  # type: ignore[arg-type]
     )
-    _record_named_peer(dl, PEER, "peer_id", ACTING, bundle)
+    _record_named_peer(dl, peer, "peer_id", ACTING, bundle)
 
 
 @pytest.mark.spec("AKM-05-002")
@@ -126,6 +129,38 @@ def test_known_peer_is_not_resolved_again(dl: SqliteDataLayer) -> None:
     stored = dl.read(PEER)
     assert isinstance(stored, CoreActor)
     assert stored.name == "Held Peer"
+
+
+@pytest.mark.spec("BT-25-009")
+def test_an_undeliverable_unknown_peer_is_refused_unasked(
+    dl: SqliteDataLayer,
+) -> None:
+    """The tree refuses the id before the lookup, and nothing is recorded."""
+    calls: list[str] = []
+
+    with pytest.raises(VultronValidationError, match="deliverable actor URI"):
+        _record(dl, _counting_backend(calls), peer="urn:uuid:peer")
+
+    assert calls == []
+    assert dl.read("urn:uuid:peer") is None
+
+
+@pytest.mark.spec("BT-18-039")
+def test_a_known_peer_is_kept_whatever_its_id(dl: SqliteDataLayer) -> None:
+    """The deliverable-URI check is for a peer about to be minted only."""
+    held = make(
+        CoreActor,
+        id_="urn:uuid:held-peer",
+        name="Held Peer",
+        published=None,
+        updated=None,
+    )
+    dl.create(held)
+    calls: list[str] = []
+
+    _record(dl, _counting_backend(calls), peer=held.id_)
+
+    assert calls == []
 
 
 @pytest.mark.spec("BT-18-039")

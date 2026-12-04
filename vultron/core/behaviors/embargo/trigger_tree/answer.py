@@ -48,13 +48,13 @@ from vultron.core.behaviors.embargo.nodes.lifecycle import (
 )
 from vultron.core.behaviors.embargo.trigger_tree._arms import (
     _asserting,
-    _by_role,
     _make_emit_node,
 )
 from vultron.core.behaviors.embargo.trigger_tree.termination import (
     end_embargo_outliving_disclosure_bt,
 )
 from vultron.core.behaviors.sender.send_tree import sender_side_bt
+from vultron.core.behaviors.trigger_role_fork import by_case_manager_role
 from vultron.core.models.events.base import MessageSemantics
 
 _ACCEPT_SEMANTIC_TYPE = MessageSemantics.ACCEPT_INVITE_TO_EMBARGO_ON_CASE.value
@@ -155,7 +155,7 @@ def _decision_arms(
                 case_id=case_id, otherwise=tail, actor_config=actor_config
             )
         ]
-    return _by_role(
+    return by_case_manager_role(
         name,
         case_id,
         as_case_manager=[capture, *decide_and_commit, *tail],

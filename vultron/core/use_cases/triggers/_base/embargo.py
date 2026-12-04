@@ -29,7 +29,6 @@ from vultron.config.actor import ActorConfig
 from vultron.core.behaviors.embargo.embargo_clock_decisions import (
     embargo_clock_decisions,
 )
-from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.use_case_result import ActivityResult
 from vultron.core.ports.case_outbox import CaseOutboxPersistence
 from vultron.core.ports.clock import ClockPort
@@ -67,7 +66,8 @@ class SvcEmbargoTriggerBase(SvcActivityTriggerBase):
     #: pending assertion and the manager's commit share (SYNC-11-003).
     _assertion_semantic_type: ClassVar[str]
 
-    _case: VulnerabilityCase
+    #: The case the request names, by its full id (ADR-0032).
+    _case_id: str
 
     def __init__(
         self,
@@ -135,12 +135,12 @@ class SvcEmbargoTriggerBase(SvcActivityTriggerBase):
         if subject is None:
             return None
         return self._suppressed_repeat(
-            self._case.id_, self._asserted_semantic_type(), subject
+            self._case_id, self._asserted_semantic_type(), subject
         )
 
     def _handle_result(self) -> None:
         if self._record_asserted_activity(
-            self._case.id_,
+            self._case_id,
             self._asserted_semantic_type(),
             subject_id=self._assertion_subject(),
         ):

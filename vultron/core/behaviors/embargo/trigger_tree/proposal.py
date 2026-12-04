@@ -45,7 +45,6 @@ from vultron.core.behaviors.embargo.nodes.proposer_port import (
 )
 from vultron.core.behaviors.embargo.trigger_tree._arms import (
     _asserting,
-    _by_role,
     _make_emit_node,
 )
 from vultron.core.behaviors.sender.nodes import (
@@ -53,6 +52,7 @@ from vultron.core.behaviors.sender.nodes import (
     QueueToOutboxNode,
     ResolveCaseManagerNode,
 )
+from vultron.core.behaviors.trigger_role_fork import by_case_manager_role
 from vultron.core.models.embargo_event import EmbargoEvent
 
 
@@ -84,7 +84,7 @@ def _propose_arms(
     runs after the CASE_MANAGER is resolved.  Neither a refused or failed
     proposal nor a failed routing guard leaves an orphan record (BT-19-001).
     """
-    return _by_role(
+    return by_case_manager_role(
         name,
         case_id,
         as_case_manager=[

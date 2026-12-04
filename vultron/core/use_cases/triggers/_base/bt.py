@@ -33,7 +33,7 @@ from pydantic import ValidationError
 from vultron.core.behaviors.act_inputs import seed_act_inputs
 from vultron.core.behaviors.act_key_scope import with_act_keys
 from vultron.core.behaviors.act_keys import CASE_ID
-from vultron.core.behaviors.bridge import BTBridge
+from vultron.core.behaviors.bridge import BTBridge, BTExecutionResult
 from vultron.core.behaviors.bridge.act_instant import open_act
 from vultron.core.behaviors.case.case_clock_decisions import (
     case_clock_decisions,
@@ -57,14 +57,48 @@ from vultron.core.ports.received_activity_loader import ReceivedActivityLoader
 from vultron.core.ports.sync_activity import SyncActivityPort
 from vultron.core.ports.trigger_activity import TriggerActivityPort
 from vultron.core.ports.wire_render import WireRenderPort
-from vultron.core.use_cases.triggers._helpers import resolve_case
 from vultron.core.use_cases.triggers.request_bodies import CaseTriggerRequest
 from vultron.errors import (
     VultronBTInternalError,
-    VultronNotFoundError,
     VultronValidationError,
     VultronWiringError,
 )
+
+
+def raise_for_failed_trigger_run(
+    name: str,
+    tree: py_trees.behaviour.Behaviour,
+    result: BTExecutionResult,
+    result_out: dict[str, Any],
+) -> None:
+    """Raise the exception a trigger tree's failed run stands for.
+
+    Nothing happens on ``SUCCESS``.  Otherwise, in order: the refusal a node
+    recorded under ``result_out["error"]`` (a lookup's not-found, say), an
+    internal error for a bug or a composition fault such as a missing port,
+    which is never reported as the client's error (ARCH-20-001), and else a
+    ``VultronValidationError`` naming the tree's failure reason (BT-13-001).
+    The received side classifies an internal error the same way
+    (``read_outcome`` in ``core/behaviors/case/received_run/``).
+
+    Args:
+        name: The use case, for the messages.
+        tree: The tree that ran, for its failure reason.
+        result: What the bridge returned.
+        result_out: The dict the tree's nodes record into.
+    """
+    if result.status == Status.SUCCESS:
+        return
+    error = result_out.get("error")
+    if isinstance(error, Exception):
+        raise error
+    if result.internal_error:
+        raise VultronBTInternalError(
+            f"{name} failed on an internal error: {result.feedback_message}"
+        )
+    raise VultronValidationError(
+        f"{name} failed: {BTBridge.get_failure_reason(tree)}"
+    )
 
 
 class SvcBTTriggerBase[TriggerResultT: TriggerResult](ABC):
@@ -208,23 +242,9 @@ class SvcBTTriggerBase[TriggerResultT: TriggerResult](ABC):
             **seeds,
         )
 
-        if result.status != Status.SUCCESS:
-            error = self._result_out.get("error")
-            if isinstance(error, Exception):
-                raise error
-            if result.internal_error:
-                # A bug or a composition fault (a missing port), not a refused
-                # request: never reported as the client's error (ARCH-20-001).
-                # The received side classifies it the same way
-                # (read_outcome in core/behaviors/case/received_run/).
-                raise VultronBTInternalError(
-                    f"{type(self).__name__} failed on an internal error:"
-                    f" {result.feedback_message}"
-                )
-            raise VultronValidationError(
-                f"{type(self).__name__} failed:"
-                f" {BTBridge.get_failure_reason(tree)}"
-            )
+        raise_for_failed_trigger_run(
+            type(self).__name__, tree, result, self._result_out
+        )
 
         self._handle_result()
 
@@ -394,21 +414,22 @@ class SvcBTTriggerBase[TriggerResultT: TriggerResult](ABC):
         ahead of its own tree (BT-15-001, BT-15-003, CLP-10-005).  A decision
         whose commit is refused is logged and the trigger's own tree still
         runs, and judges the case
-        as it stands (CLP-10-025).  What :meth:`_prepare` read before the
-        decision may be stale by then, so a trigger's tree re-reads the case
-        state it acts on in its nodes: the register and the lifecycle refuse
-        a change the decision forbade, such as activating a revision the
-        termination cancelled.  Unchanged when the trigger takes no clock
-        decision (:meth:`_clock_decisions`), names no case, or names one
-        this store does not hold, which the trigger reports itself.
+        as it stands (CLP-10-025).  What a lookup found before the decision
+        may be stale by then, so a trigger's tree re-reads the case state it
+        acts on in its nodes: the register and the lifecycle refuse a change
+        the decision forbade, such as activating a revision the termination
+        cancelled.  Unchanged when the trigger takes no clock decision
+        (:meth:`_clock_decisions`) or names no case.
         """
         request = self._request
         if not isinstance(request, CaseTriggerRequest):
             return tree
-        try:
-            case_id = resolve_case(request.case_id, self._dl).id_
-        except VultronNotFoundError:
-            return tree
+        # The driving adapter promoted the case reference to the case's full
+        # id (ADR-0032), so the stage is keyed on it with nothing read here
+        # (BT-25-009): the case lookup ahead of the stage refuses a case this
+        # store does not hold, and on a case the CASE_MANAGER gate finds no
+        # role for, the stage is skipped.
+        case_id = request.case_id
         decisions = self._clock_decisions(case_id)
         if not decisions:
             return tree

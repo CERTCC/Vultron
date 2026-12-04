@@ -27,15 +27,27 @@ import pytest
 from py_trees.common import Status
 
 from test.core.behaviors.bt_harness import BlackboardKeyProbe, BTTestScenario
-from test.support.objects import make
+from test.support.case_manager import (
+    CASE_MANAGER_ID,
+    make_case_with_case_manager,
+)
+from test.support.objects import authored_at, make
+from test.support.received import archive_received, case_stub
 from vultron.core.behaviors.act_inputs import tree_inputs
-from vultron.core.behaviors.act_keys import OBJECT_ID, OFFER_ID, REPORT_ID
+from vultron.core.behaviors.act_keys import (
+    INVITE_ID,
+    OBJECT_ID,
+    OFFER_ID,
+    REPORT_ID,
+)
 from vultron.core.behaviors.report.nodes.offer_lookup import (
     FindOfferedReportNode,
 )
 from vultron.core.behaviors.trigger_lookups import (
     RecordExecutingActorRMStateNode,
+    RequireCaseManagerNode,
     RequireExecutingActorNode,
+    RequireHeldCaseInviteNode,
     RequireStoredObjectNode,
     RequireStoredReportNode,
     RequireTriggerCaseNode,
@@ -50,6 +62,7 @@ from vultron.core.models.participant_status import ParticipantStatus
 from vultron.core.models.report import VulnerabilityReport
 from vultron.core.states.rm import RM
 from vultron.errors import VultronNotFoundError, VultronValidationError
+from vultron.wire.as2.factories import rm_invite_to_case_activity
 
 ACTOR_ID = "https://example.org/actors/vendor"
 OTHER_ID = "https://example.org/actors/other"
@@ -137,6 +150,44 @@ def test_unknown_case_is_not_found(bt_scenario: BTTestScenario) -> None:
     assert missing in str(error)
 
 
+@pytest.mark.spec("PCR-08-011")
+def test_a_case_naming_its_case_manager_passes(
+    bt_scenario: BTTestScenario,
+) -> None:
+    managed = make_case_with_case_manager(bt_scenario.dl, CASE_MANAGER_ID)
+    out: dict[str, object] = {}
+    result = bt_scenario.run(RequireCaseManagerNode(out), case_id=managed.id_)
+    bt_scenario.assert_success(result)
+    assert "error" not in out
+
+
+@pytest.mark.spec("PCR-08-011")
+def test_a_case_naming_no_case_manager_is_not_found(
+    bt_scenario: BTTestScenario, case: VulnerabilityCase
+) -> None:
+    out: dict[str, object] = {}
+    result = bt_scenario.run(RequireCaseManagerNode(out), case_id=case.id_)
+    bt_scenario.assert_failure(result)
+    error = out["error"]
+    assert isinstance(error, VultronNotFoundError)
+    assert "CASE_MANAGER" in str(error)
+    assert case.id_ in str(error)
+
+
+def test_a_case_gone_since_the_case_lookup_is_a_failure_not_a_refusal(
+    bt_scenario: BTTestScenario,
+) -> None:
+    """A Regime 1 anomaly (ADR-0087): the node fails on the missing case and
+    records no ``error``, so it is never a not-found refusal."""
+    gone = "https://example.org/cases/gone"
+    out: dict[str, object] = {}
+    result = bt_scenario.run(RequireCaseManagerNode(out), case_id=gone)
+    bt_scenario.assert_failure(
+        result, reason=f"case '{gone}' not found in DataLayer"
+    )
+    assert "error" not in out
+
+
 def test_case_lookup_declares_no_seeded_case_key() -> None:
     """The case key is seeded per node, never by the runner (BT-25-011)."""
     assert tree_inputs(RequireTriggerCaseNode({})).sources == {}
@@ -215,6 +266,50 @@ def test_a_case_named_as_the_report_is_refused(
 # ---------------------------------------------------------------------------
 # TriggerLookupNode: ports come from the class keys alone
 # ---------------------------------------------------------------------------
+
+
+# ---------------------------------------------------------------------------
+# A received case Invite
+# ---------------------------------------------------------------------------
+
+
+def test_held_invite_lookup_declares_its_key_seeded() -> None:
+    assert RequireHeldCaseInviteNode.SEEDED == (INVITE_ID,)
+    assert INVITE_ID.name in RequireHeldCaseInviteNode.INPUT_PORTS
+
+
+@pytest.mark.spec("BT-25-009")
+def test_held_invite_found(
+    bt_scenario: BTTestScenario, actor: VultronService
+) -> None:
+    invite = rm_invite_to_case_activity(
+        actor,
+        case=case_stub("https://example.org/cases/c-1"),
+        actor=OTHER_ID,
+        to=[ACTOR_ID],
+        at=authored_at(),
+    )
+    archive_received(bt_scenario.dl, invite)
+    out: dict[str, object] = {}
+    result = bt_scenario.run(
+        RequireHeldCaseInviteNode(out), invite_id=invite.id_
+    )
+    bt_scenario.assert_success(result)
+    assert "error" not in out
+
+
+@pytest.mark.spec("BT-25-009")
+def test_an_invite_never_received_is_not_found(
+    bt_scenario: BTTestScenario,
+) -> None:
+    out: dict[str, object] = {}
+    missing = "https://example.org/activities/no-such-invite"
+    result = bt_scenario.run(RequireHeldCaseInviteNode(out), invite_id=missing)
+    bt_scenario.assert_failure(result)
+    error = out["error"]
+    assert isinstance(error, VultronNotFoundError)
+    assert "RmInviteToCaseActivity" in str(error)
+    assert missing in str(error)
 
 
 @pytest.mark.spec("BTND-03-010")

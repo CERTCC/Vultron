@@ -29,11 +29,13 @@ from typing import Final
 
 from py_trees.ports import PortInformation
 
+from vultron.core.behaviors.act_keys import PEER_ACTOR_ID
 from vultron.core.behaviors.call_out.capability import RetrieverCapability
 from vultron.core.models.actor import CoreActor
 
-#: Blackboard key of the peer URI the capability resolves.
-PEER_ACTOR_ID_KEY: Final[str] = "peer_actor_id"
+#: Blackboard key of the peer URI the capability resolves: the act key the
+#: peer record tree's nodes bind (one source per key, BT-25-011).
+PEER_ACTOR_ID_KEY: Final[str] = PEER_ACTOR_ID.name
 
 #: Blackboard key of the acting actor, on whose behalf it resolves.  BTBridge
 #: writes it for every tree it runs.

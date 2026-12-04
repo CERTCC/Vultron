@@ -23,6 +23,8 @@ from typing import cast
 
 import py_trees.behaviour
 
+from vultron.core.behaviors.act_key_scope import with_act_keys
+from vultron.core.behaviors.act_keys import CASE_ID, INVITE_FLOOR
 from vultron.core.behaviors.case.actor_trigger_trees import (
     full_case_invite_reply_trigger_bt,
 )
@@ -34,21 +36,17 @@ from vultron.core.behaviors.case.nodes.invite_response import (
     EmitRejectFullCaseInviteNode,
     EmitTentativeRejectFullCaseInviteNode,
 )
-from vultron.core.models._helpers import _as_id
-from vultron.core.sync_helpers import (
-    is_ledger_fresh_for_case,
-    ledger_tail_position,
+from vultron.core.behaviors.case.nodes.reply_position_lookup import (
+    FindReplyLedgerPositionNode,
 )
+from vultron.core.behaviors.trigger_lookups import RequireExecutingActorNode
+from vultron.core.models._helpers import _as_id
 from vultron.core.use_cases._helpers import read_received_activity
 from vultron.core.use_cases.triggers._base import SvcActivityTriggerBase
-from vultron.core.use_cases.triggers._helpers import resolve_actor
 from vultron.core.use_cases.triggers.requests import (
     AcceptFullCaseInviteTriggerRequest,
 )
-from vultron.errors import (
-    VultronInvalidStateTransitionError,
-    VultronValidationError,
-)
+from vultron.errors import VultronValidationError
 
 logger = logging.getLogger(__name__)
 
@@ -71,8 +69,9 @@ class _SvcFullCaseInviteReplyBase(SvcActivityTriggerBase):
 
     def _prepare(self) -> None:
         request = cast(AcceptFullCaseInviteTriggerRequest, self._request)
-        actor = resolve_actor(request.actor_id, self._dl)
-        self._actor_id = actor.id_
+        self._actor_id = request.actor_id
+        # The Invite as this actor holds it, loaded through the trigger port
+        # (ADR-0149): its case and its floor seed the position lookup.
         held = read_received_activity(
             self._received_activities, request.invite_id, "full-case Invite"
         )
@@ -83,36 +82,24 @@ class _SvcFullCaseInviteReplyBase(SvcActivityTriggerBase):
                 f"'{request.invite_id}' is not a full-case Invite: it names"
                 " no case or carries no ledger position (CM-11-031)"
             )
-        fresh, reason = is_ledger_fresh_for_case(case_id, self._dl)
-        if not fresh:
-            raise VultronInvalidStateTransitionError(
-                f"ledger of case '{case_id}' has not caught up to the"
-                f" Invite's position {floor.log_index} ({reason});"
-                " retry once replication catches up (SYNC-10-004)"
-            )
-        try:
-            position = ledger_tail_position(case_id, self._dl)
-        except VultronValidationError as exc:
-            raise VultronInvalidStateTransitionError(
-                f"ledger of case '{case_id}' has not caught up to the"
-                f" Invite's position {floor.log_index} ({exc});"
-                " retry once replication catches up (SYNC-10-004)"
-            ) from exc
-        if position.log_index < floor.log_index:
-            raise VultronInvalidStateTransitionError(
-                f"ledger of case '{case_id}' has not caught up to the"
-                f" Invite's position {floor.log_index} (holds"
-                f" {position.log_index}); retry once replication catches up"
-                " (SYNC-10-004)"
-            )
         self._invite_id = request.invite_id
-        self._position = position
+        self._case_id = case_id
+        self._floor = floor
+
+    def _input_lookups(self) -> list[py_trees.behaviour.Behaviour]:
+        """The replier, then its own position once caught up (BT-25-009)."""
+        return [
+            RequireExecutingActorNode(self._result_out),
+            with_act_keys(
+                FindReplyLedgerPositionNode(self._result_out),
+                {CASE_ID: self._case_id, INVITE_FLOOR: self._floor},
+            ),
+        ]
 
     def _build_tree(self) -> py_trees.behaviour.Behaviour:
         return full_case_invite_reply_trigger_bt(
             self.emit_node,
             invite_id=self._invite_id,
-            position=self._position,
             captured=self._captured,
         )
 
