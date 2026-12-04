@@ -49,6 +49,7 @@ from vultron.core.states.participant_embargo_consent import (
 from vultron.errors import (
     VultronBTInternalError,
     VultronEntryRefusedError,
+    VultronLedgerCommitRefusedError,
     VultronValidationError,
 )
 
@@ -153,7 +154,7 @@ class TestCaseManagerCommitsThenApplies:
             ),
         ]
 
-        with pytest.raises(RuntimeError):
+        with pytest.raises(VultronLedgerCommitRefusedError):
             commit_entries_in_act(dl, net.case_id, entries)
 
         assert len(failed) == 2, (
@@ -239,7 +240,7 @@ class TestCaseManagerCommitsThenApplies:
         held = _rows(net.record(MANAGER, BYSTANDER))
         fail_commits(monkeypatch, commit_tree)
 
-        with pytest.raises(RuntimeError):
+        with pytest.raises(VultronLedgerCommitRefusedError):
             commit_entries_in_act(
                 dl,
                 net.case_id,

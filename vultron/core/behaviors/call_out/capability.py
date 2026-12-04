@@ -46,7 +46,7 @@ A port's ``data_type`` is checked on both sides.  A value of the wrong type
 on an input port raises ``TypeError`` from :meth:`Capability.get_input`, and
 an answer carrying a wrong-typed output raises
 :class:`~vultron.core.behaviors.call_out.errors.CallOutContractError` at the
-seam.  Neither is a ``VultronError``, so ``BTBridge`` fails the whole tree
+seam.  Neither is a ``VultronRefusalError``, so ``BTBridge`` fails the whole tree
 run as an internal error instead of one node (BTND-03-021).  For that check
 to mean anything, a declared ``data_type`` is a concrete class: ``object``
 would let every value through, so a declaration naming it is refused.
@@ -93,6 +93,7 @@ import py_trees
 from py_trees.common import Access
 from py_trees.ports import NoDataAvailable, PortInformation
 
+from vultron.core.behaviors.blackboard_read import value_if_set
 from vultron.core.behaviors.call_out.actuator import (
     ActuatorBackend,
     ActuatorContract,
@@ -302,10 +303,7 @@ class Capability(CallOutBackend):
                 f"{self.name}: {port!r} is not an input port of "
                 f"{type(self).__name__}."
             )
-        try:
-            value: object = self._inputs.get(port)
-        except KeyError:
-            value = None
+        value: object = value_if_set(self._inputs, port)
         info = self.INPUT_PORTS[port]
         if value is None:
             if not info.required:

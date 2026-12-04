@@ -403,16 +403,16 @@ def test_a_sender_guard_refusal_of_a_participant_queues_one_notice():
 def test_a_notice_that_cannot_be_decided_leaves_the_refusal_standing(
     monkeypatch: pytest.MonkeyPatch,
 ):
-    """A store error while reading whom to answer fails the notice only: the
+    """A refusal while reading whom to answer fails the notice only: the
     delivery is still refused for the guard's reason, not reported as an
     internal error."""
     from vultron.core.behaviors.case.nodes.standing_refusal_notice import (
         EmitStandingRefusalNoticeNode,
     )
-    from vultron.errors import VultronError
+    from vultron.errors import VultronNotFoundError
 
     def _broken(self: Any, sender_id: str) -> bool:
-        raise VultronError("store unavailable")
+        raise VultronNotFoundError("CaseParticipant", sender_id)
 
     monkeypatch.setattr(EmitStandingRefusalNoticeNode, "_owed_notice", _broken)
     net, _, invite_id = _network("undecided-guard")

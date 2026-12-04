@@ -57,6 +57,7 @@ from vultron.core.participants.stub_reply import (
     parse_published,
 )
 from vultron.core.predicates.addressing import snapshot_actor_id
+from vultron.errors import VultronValidationError
 
 #: Apply a reply to the replying actor's record; the changed record to save,
 #: or ``None`` when nothing changed.
@@ -106,7 +107,7 @@ class _ApplyStubReplyFromLedgerNode(_LedgerEffectNode):
 
         try:
             published = parse_published(snapshot.get("published"))
-        except ValueError as exc:
+        except VultronValidationError as exc:
             self.feedback_message = (
                 f"{entry.semantic_type} entry {entry.log_index} for '{actor_id}':"
                 f" {exc} (CLP-15-008)"

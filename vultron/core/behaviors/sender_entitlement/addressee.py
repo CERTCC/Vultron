@@ -57,7 +57,7 @@ from vultron.core.predicates.addressing import (
     is_addressed_to,
 )
 from vultron.core.services.case_replica_seeding import expected_case_creators
-from vultron.errors import VultronError
+from vultron.errors import VultronRefusalError
 
 # ---------------------------------------------------------------------------
 # Condition nodes: NAMED_ACTOR (the addressee of a recorded request)
@@ -92,7 +92,7 @@ class NothingToProtect:
     reason: str
 
 
-class NoStandingError(VultronError):
+class NoStandingError(VultronRefusalError):
     """The sender's standing cannot be established; the message says why."""
 
 

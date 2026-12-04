@@ -1308,9 +1308,10 @@ groups:
       shows a contract breach raising `TypeError` rather than returning;
       `test/architecture/test_no_broad_except_outside_bt_update.py` (CS-23-001,
       BTND-09-004) fails on any broad `except` under `vultron/core/behaviors/` that is
-      not a declared boundary, and on a catch of `VultronError` there that does not
-      re-raise `INTERNAL_FAULTS` first, so neither a blanket catch nor a domain
-      catch in a handler's tree can swallow our own fault.
+      not a declared boundary, on a catch of the whole `VultronError` family there,
+      and on an undeclared catch of every `VultronRefusalError`, so neither a
+      blanket catch nor a domain catch in a handler's tree can swallow our own
+      fault.
   - id: HP-05-002
     priority: MUST
     kind: architecture

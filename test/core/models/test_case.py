@@ -185,6 +185,18 @@ class TestVulnerabilityCaseCurrentStatus:
         with pytest.raises(ValueError):
             _ = c.current_status
 
+    @pytest.mark.parametrize("statuses", [[], ["urn:uuid:some-id"]])
+    def test_current_status_or_none_is_none_before_the_first(self, statuses):
+        """No materialized status reads as ``None``, never a raise."""
+        c = make(VulnerabilityCase, attributed_to=CASE_OWNER_ID, id_=_CASE_ID)
+        c.case_statuses = statuses
+        assert c.current_status_or_none is None
+
+    def test_current_status_or_none_is_the_current_status(
+        self, case: VulnerabilityCase
+    ):
+        assert case.current_status_or_none is case.current_status
+
     @pytest.mark.spec("CM-29-001")
     def test_current_status_is_the_last_appended(self):
         """The last appended status is current even when an earlier one is later.

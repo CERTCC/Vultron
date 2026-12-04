@@ -37,6 +37,7 @@ RSH-08-004.
 from __future__ import annotations
 
 from py_trees.common import Status
+from pydantic import ValidationError
 
 from vultron.core.behaviors.sync.nodes._helpers import _LedgerEffectNode
 from vultron.core.behaviors.sync.nodes.effects import _extract_id_from_field
@@ -74,7 +75,7 @@ def _carried_participant(
         return CaseParticipant.model_validate(
             project_wire_snapshot_to_core(CaseParticipant, data)
         )
-    except ValueError as exc:
+    except ValidationError as exc:
         node.feedback_message = (
             f"{node.name}: the entry's CaseParticipant is not valid: {exc}"
         )

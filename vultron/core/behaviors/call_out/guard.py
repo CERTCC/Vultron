@@ -32,7 +32,7 @@ no-``RUNNING`` invariant from ADR-0080), or one that is not a
 :class:`~vultron.core.behaviors.call_out.backend.CallOutBackend`.
 
 Both errors are plain ``RuntimeError`` subclasses, **not**
-:class:`~vultron.errors.VultronError`: ``BTBridge`` classifies them via its
+:class:`~vultron.errors.VultronRefusalError`: ``BTBridge`` classifies them via its
 ``except Exception`` branch as ``internal_error=True``, never as a protocol
 ``FAILURE``.  A call-out backend is injected from *outside* the repository
 (BT-23-004), so only a runtime guard at the seam can police it.

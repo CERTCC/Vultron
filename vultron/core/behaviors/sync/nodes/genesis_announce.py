@@ -43,8 +43,8 @@ from vultron.core.behaviors.sync.nodes.reseed import announce_case_to_peer
 from vultron.core.ports.case_persistence import CasePersistence
 from vultron.core.ports.trigger_activity import TriggerActivityPort
 from vultron.errors import (
-    INTERNAL_FAULTS,
     VultronError,
+    VultronRefusalError,
     VultronValidationError,
 )
 
@@ -201,9 +201,7 @@ class AnnounceCaseOnGenesisRejectNode(_EmitSingleActivityBase):
                 case_id=case_id,
                 peer_id=peer_id,
             )
-        except INTERNAL_FAULTS:
-            raise  # our own fault, never a refusal (BTND-09-004)
-        except VultronError as exc:
+        except VultronRefusalError as exc:
             self.feedback_message = str(exc)
             self.logger.exception("%s: embargo gate undecidable", self.name)
             return Status.FAILURE
@@ -263,9 +261,7 @@ class AnnounceCaseOnGenesisRejectNode(_EmitSingleActivityBase):
                 activity_id,
                 peer_id,
             )
-        except INTERNAL_FAULTS:
-            raise  # our own fault, never a refusal (BTND-09-004)
-        except VultronError as exc:
+        except VultronRefusalError as exc:
             # The pre-seed is optional: the replay still runs, and the peer's
             # next genesis Reject asks again.  A store fault queuing it is not
             # caught and fails the act (BTND-09-004, ADR-0223).
