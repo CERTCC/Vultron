@@ -236,8 +236,9 @@ groups:
       The CASE_MANAGER does the teardown when it detects P, X or A itself; for A
       the protocol only recommends it (VP-09-003), and this codebase does it
       (RSH-03-007). It commits the teardown and records the new status, each as a
-      ledger entry that it announces to every participant. If a replica asks it to terminate an embargo that it
-      terminated already, the only result is a refusal and more messages. An open
+      ledger entry that it announces to every participant. If a replica asks it to
+      terminate an embargo that it terminated already, the only result is a refusal
+      and more messages. An open
       proposal raises no ask in either case (EMB-16-002). The CSB-18 diagnostic note
       raises no such false alarm, because `PxaEmInvariantDiagnosticNode` runs only at
       the CASE_MANAGER.

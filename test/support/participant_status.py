@@ -174,8 +174,9 @@ def impossible_state_reasons(status: object) -> list[str]:
     The PXA↔EM entailments (CSB-18-002..004) are deliberately out of scope: the
     P and X events *cause* embargo termination, and in this codebase the A
     event does too (RSH-03-007), so a snapshot pairing them with an active
-    embargo is a legitimate intermediate rather than an impossible state (``violation_pxa_em_entailment`` is not enforced on the
-    emit path for the same reason).
+    embargo is a legitimate intermediate rather than an impossible state
+    (``violation_pxa_em_entailment`` is not enforced on the emit path for the
+    same reason).
     """
     rm = participant_status_rm_state(status)
     return [
