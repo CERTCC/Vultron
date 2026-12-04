@@ -1234,8 +1234,8 @@ def test_paused_replica_ends_a_longer_revision_it_was_not_told_of() -> None:
 
 def _ended_revision(
     cause: TerminationCause, *, end_in_days: int, to: str = REMOVED
-) -> as_Update:
-    """The CASE_MANAGER's ``Update`` ending a revision ending in *end_in_days*."""
+) -> as_Announce:
+    """The ``Announce`` of the ``Update`` ending a revision ending in *end_in_days*."""
     revision = make(
         as_EmbargoEvent,
         id_=REVISION_ID,
