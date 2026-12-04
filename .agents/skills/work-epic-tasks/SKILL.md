@@ -177,12 +177,15 @@ that does not depend on them; stop only when every path needs the user.
 
 ### 5. Handle trouble
 
-- **Gate or question:** a sub-agent that returns a `Question:` block is not
-  finished. Filter it first (`deciding-and-queuing.md` § 9). Resume the same
-  sub-agent with `SendMessage`, so its loaded context is kept:
-  - **Means, or settled by a recorded answer:** resume it at once with your
-    answer and its source, to list under "Decisions I made": "my choice" for
-    means, the maintainer's quote or link for a recorded answer.
+- **Gate or question:** a sub-agent that hands up a question in any form (a
+  `Question:` block, a reviewer's "decision for you", a finding that asks you
+  to pick) is not finished. Filter it first (`deciding-and-queuing.md` § 9).
+  Resume the same sub-agent with `SendMessage`, so its loaded context is kept:
+  - **Means, or settled by a recorded answer to the same question (§ 8):**
+    resume it at once with your answer and its source, to list under
+    "Decisions I made": "my choice" for means, the maintainer's quote or link
+    for a recorded answer. A recorded reason carried to a new case is answered
+    the same way, but the item is still listed as queued.
   - **Otherwise:** rewrite it one level up. Resume it at once with that
     wording, to build its choice and list the item as queued; park it instead
     only when a "no" would discard most of its work. Ask the user these per

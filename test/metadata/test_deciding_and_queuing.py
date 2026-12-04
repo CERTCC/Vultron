@@ -300,11 +300,31 @@ class TestEpicRunRelaysFilterFirst:
     ) -> None:
         step = _epic_run_steps()["5"]
         assert "`deciding-and-queuing.md` § 9" in step
-        assert "Means, or settled by a recorded answer:" in step
+        assert (
+            "Means, or settled by a recorded answer to the same question (§ 8):"
+            in step
+        )
         assert "your answer and its source" in step
         assert (
             '"my choice" for means, the maintainer\'s quote or link for a '
             "recorded answer" in step
+        )
+
+    @pytest.mark.spec("PAD-21-012", "PAD-21-010")
+    def test_a_reason_carried_to_a_new_case_is_still_queued(self) -> None:
+        step = _epic_run_steps()["5"]
+        assert (
+            "A recorded reason carried to a new case is answered the same way, "
+            "but the item is still listed as queued" in step
+        )
+
+    @pytest.mark.spec("PAD-21-012")
+    def test_a_question_in_any_form_is_filtered(self) -> None:
+        step = _epic_run_steps()["5"]
+        assert (
+            "a sub-agent that hands up a question in any form (a `Question:` "
+            'block, a reviewer\'s "decision for you", a finding that asks you '
+            "to pick) is not finished" in step
         )
 
     @pytest.mark.spec("PAD-21-012", "PAD-21-007")
