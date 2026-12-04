@@ -248,7 +248,13 @@ ROOT = Path(__file__).resolve().parents[2]
 
 @pytest.mark.spec("PAD-18-002")
 def test_an_embargo_example_change_selects_its_examples_test() -> None:
-    """The #6222 case: the test reaches ``embargo.py`` via ``vocab_examples``."""
+    """The #6222 case: the test reaches ``embargo.py`` via ``vocab_examples``.
+
+    The real test file and the real ``vultron`` modules, indexed alone: the
+    whole tree's index took 11.5 s, over the unit budget, to answer for one
+    file (#6855). ``test_build_index_of_some_paths_matches_the_whole_index``
+    holds the two forms of :func:`build_index` to the same entries.
+    """
     path = "vultron/wire/as2/vocab/examples/embargo.py"
     source = (ROOT / path).read_text(encoding="utf-8")
     line = next(
@@ -256,9 +262,9 @@ def test_an_embargo_example_change_selects_its_examples_test() -> None:
         for n, text in enumerate(source.splitlines(), start=1)
         if text.startswith("def activate_embargo(")
     )
+    test = "test/wire/as2/vocab/test_vocab_embargo_examples.py"
     change = FileChange(path, source, frozenset({line}))
-    selected = importers(change, build_index(ROOT))
-    assert "test/wire/as2/vocab/test_vocab_embargo_examples.py" in selected
+    assert importers(change, build_index(ROOT, [test])) == [test]
 
 
 # ---------------------------------------------------------------------------

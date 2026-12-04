@@ -1,7 +1,7 @@
 ---
 description: >
   Concepts that Vultron has and the Common Security Advisory Framework (CSAF)
-  2.1 draft does not, and concepts that CSAF has and Vultron does not.
+  2.1 does not, and concepts that CSAF has and Vultron does not.
 stakeholder_type: [cvd-practitioner, platform-developer]
 level: 400
 page_type: reference
@@ -12,7 +12,7 @@ subject: neutral
 
 {% include-markdown "../../includes/not_normative.md" %}
 
-This page lists the concepts that only one of two models has: the Vultron Protocol, or the Common Security Advisory Framework (CSAF) 2.1 draft.
+This page lists the concepts that only one of two models has: the Vultron Protocol, or the Common Security Advisory Framework (CSAF) 2.1.
 It is for readers who need to know what a conversion between the two models cannot carry.
 The [concept mapping](concept_mapping.md) gives the concepts that both models have, and the [overview](overview.md) explains why the two models differ.
 
@@ -82,7 +82,7 @@ Some areas of the Vultron object model are not yet defined in detail, and an ite
 <tr markdown="1">
 <td markdown="span">Transitions and guards of the Report Management (RM), Embargo Management (EM), and Case State (CS) state machines ([§6 Report Management (RM) State Machine](../vultron-spec/tracking-models.md#6-report-management-rm-state-machine-n), [§7 Embargo Management (EM) State Machine](../vultron-spec/tracking-models.md#7-embargo-management-em-state-machine-n), [§8 Case State (CS) Dimensions](../vultron-spec/tracking-models.md#8-case-state-cs-dimensions-n))</td>
 <td markdown="span">The state machines say which change is permitted from each state.</td>
-<td markdown="span">CSAF enforces no order between action status values. The draft gives only an informative common order for a `notification`, and the design proposal calls the status "descriptive and observational".</td>
+<td markdown="span">CSAF enforces no order between action status values. CS01 gives only an informative common order for a `notification`, and the design proposal calls the status "descriptive and observational".</td>
 </tr>
 <tr markdown="1">
 <td markdown="span">[Model interactions and cascade rules](../vultron-spec/interactions.md#11-model-interactions-and-cascade-rules-n)</td>
@@ -188,12 +188,12 @@ Some areas of the Vultron object model are not yet defined in detail, and an ite
 <tr markdown="1">
 <td markdown="span">`product_tree`: branches, full product names, relationships, and product groups</td>
 <td markdown="span">Identifies each product and version that a document refers to.</td>
-<td markdown="span">Partly held. A vendor's participant record holds its products, each a CSAF full product name with the branches below the vendor and its identification helpers, and a combined product is a CSAF product path ([ADR-0220](../../adr/0220-affected-products-live-on-the-vendors-participant-record-as-authored-status-claims-and-fix-readiness-stays-binary.md)). The vendor branch is the record's own vendor, and CSAF's `product_id` is assigned by a projection, which does not render a `product_tree` yet ([#6785](https://github.com/CERTCC/Vultron/issues/6785){:target="_blank"}). Product groups have no Vultron counterpart.</td>
+<td markdown="span">Partly held. A vendor's participant record holds its products, each a CSAF full product name with the branches below the vendor and its identification helpers, and a combined product is a CSAF product path ([ADR-0220](../../adr/0220-affected-products-live-on-the-vendors-participant-record-as-authored-status-claims-and-fix-readiness-stays-binary.md)). The vendor branch is the record's own vendor, and CSAF's `product_id` is assigned by a projection. A projection renders a `product_tree` with one `vendor` branch for each vendor record, the products below it by their branch paths, and each combined product as a `product_paths` entry. The Case Owner's products come from the initial report when the case is created, and a vendor invited later gets its products from the Case Owner's Invite ([CSAF-02-009](../vultron-spec/requirements/messages.md#csaf-02-009), [CSAF-02-010](../vultron-spec/requirements/messages.md#csaf-02-010)). Product groups have no Vultron counterpart.</td>
 </tr>
 <tr markdown="1">
 <td markdown="span">`vulnerabilities[].product_status`, with lists such as `known_affected`, `known_not_affected`, `fixed`, `under_investigation`, `recommended`, and `unknown`</td>
 <td markdown="span">Gives the status of each product for each vulnerability.</td>
-<td markdown="span">Held per author. A product status on the vendor's participant record names one product and one vulnerability item, and its `product_status` names the CSAF status lists that product is in, by their CSAF field names ([ADR-0220](../../adr/0220-affected-products-live-on-the-vendors-participant-record-as-authored-status-claims-and-fix-readiness-stays-binary.md)). Each participant's statuses stay beside the others', so a projection chooses whose to render; the projection does not render them yet ([#6785](https://github.com/CERTCC/Vultron/issues/6785){:target="_blank"}). Fix readiness (F) and deployment (D) stay once for each participant.</td>
+<td markdown="span">Held per author. A product status on the vendor's participant record names one product and one vulnerability item, and its `product_status` names the CSAF status lists that product is in, by their CSAF field names ([ADR-0220](../../adr/0220-affected-products-live-on-the-vendors-participant-record-as-authored-status-claims-and-fix-readiness-stays-binary.md)). Each participant's statuses stay beside the others', so a projection chooses whose to render. The public projection renders only the vendor's and the publisher's own statuses, and the joined projection renders every author's. A CSAF document gives a product one status for each vulnerability, so a projection takes the vendor's own statement, else the publisher's, else the most recent one, and gives each other statement as a note that names its author. The reporter's statuses from the report reach the vendor's record with its products. Fix readiness (F) and deployment (D) stay once for each participant.</td>
 </tr>
 <tr markdown="1">
 <td markdown="span">`vulnerabilities[].remediations[]`, with categories such as `vendor_fix`, `workaround`, `mitigation`, `no_fix_planned`, and `optional_patch`</td>
@@ -280,7 +280,7 @@ Some areas of the Vultron object model are not yet defined in detail, and an ite
 </tr>
 <tr markdown="1">
 <td markdown="span">Action status `planned` and `attempted`</td>
-<td markdown="span">`attempted` records an action that did not reach its recipient. The draft gives `planned` the same definition as `outstanding`: a party waits for the action.</td>
+<td markdown="span">`attempted` records an action that did not reach its recipient. CS01 gives `planned` the same definition as `outstanding`: a party waits for the action.</td>
 <td markdown="span">Vultron records completed acts only. A failed delivery is a fact about the outbox, not about the case.</td>
 </tr>
 </tbody>
@@ -300,7 +300,7 @@ Some areas of the Vultron object model are not yet defined in detail, and an ite
 <tr markdown="1">
 <td markdown="span">Profiles: CSAF Base, Security Incident Response, Informational Advisory, Security Advisory, VEX, Deprecated Security Advisory, Withdrawn, Superseded, and Vulnerability Report</td>
 <td markdown="span">Each profile sets the required fields for one type of document.</td>
-<td markdown="span">Vultron has no document types. A projection selects a profile.</td>
+<td markdown="span">Vultron has no document types. A projection selects the most specific profile that it meets: Security Advisory, then Vulnerability Report, then CSAF Base. A projection does not use the other profiles.</td>
 </tr>
 <tr markdown="1">
 <td markdown="span">TLP labels on each document</td>

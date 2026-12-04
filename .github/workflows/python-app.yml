@@ -236,11 +236,16 @@ jobs:
       - name: Set up Python and uv
         uses: ./.github/actions/setup-python-uv
       - name: Run this part of the pytest suite
-        # -m "": unit and integration tiers both, so the parts together run
-        # every collected test (TB-11-002).
+        # -m "": the unit, integration and ci_only tiers all, so the parts
+        # together run every collected test (TB-11-002). Local gates deselect
+        # ci_only, the tests that cannot fit their time or memory budget, so
+        # they run here only (#6855).
         # -n auto: one xdist worker per runner CPU, sized by test/conftest.py
         # from the cgroup limits (test/support/xdist_workers.py).
-        run: uv run pytest -m "" -n auto --tb=short ${{ matrix.select }}
+        # --budget-report: the log ends with every test over the time or
+        # memory budget in test/support/budgets.py, and the costliest under
+        # it; it selects nothing.
+        run: uv run pytest -m "" -n auto --tb=short --budget-report ${{ matrix.select }}
 
   # ── Stage 1b: Linters (run in parallel with tests) ────────────────────────
 

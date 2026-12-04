@@ -164,8 +164,9 @@ sent or refuses all of it; `CheckCaseStatusAcceptableNode` does the same for
 ## Embargo teardown on P, X or A
 
 `ThreatTerminationBranchNode` fires `terminate_embargo_bt` when the canonical
-`CaseStatus` carries CS.P, CS.X or CS.A (RSH-03-001 to RSH-03-003). It does no
-sender check: authorization happened at adoption (ADR-0210).
+`CaseStatus` carries CS.P, CS.X or CS.A (RSH-03-001 to RSH-03-003; CS.A is this
+codebase's rule, RSH-03-007). It does no sender check: authorization happened
+at adoption (ADR-0210).
 
 - **Only the CASE_MANAGER runs the teardown.** The branch is built only by
   `add_participant_status_tree`, under its CASE_MANAGER gate

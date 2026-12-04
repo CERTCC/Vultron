@@ -43,7 +43,7 @@ that a split or a party may be needed; nothing here acts on one
 (CSAF-04-008).
 """
 
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from datetime import datetime
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -51,6 +51,8 @@ from pydantic import BaseModel, ConfigDict, Field
 from vultron.core.models._helpers import timestamp_serializer
 from vultron.core.models.case_proposal import (
     ProposedCaseInputs,
+    ProposedProduct,
+    ProposedProductStatus,
     ProposedVulnerabilityItem,
 )
 from vultron.core.models.case_reference import (
@@ -66,6 +68,7 @@ from vultron.core.models.report_claims import (
     ClaimsReading,
     ReportClaims,
     VulnerabilityClaims,
+    same_party_name,
 )
 from vultron.core.models.vulnerability_item import (
     VulnerabilityItem,
@@ -139,6 +142,9 @@ class ReportCaseInputs(BaseModel):
     (CSAF-03-008) and its document-level references (CSAF-03-009).  The
     case's creator builds the objects (:func:`vulnerability_item_from_proposed`,
     :func:`case_reference_from_link`), so this mapping mints no id.
+    ``owner_products`` are the products the document names under the Case
+    Owner's own vendor name, and each item's ``reporter_statuses`` the
+    reporter's statuses of them, for the Case Owner's record (ADR-0220).
     """
 
     model_config = ConfigDict(frozen=True)
@@ -153,6 +159,7 @@ class ReportCaseInputs(BaseModel):
         default_factory=list
     )
     reference_links: list[CaseReferenceLink] = Field(default_factory=list)
+    owner_products: list[ProposedProduct] = Field(default_factory=list)
     outcomes: dict[NonEmptyString, ClaimOutcome] = Field(default_factory=dict)
     filled_from_document: bool = False
 
@@ -321,8 +328,47 @@ def case_reference_from_claim(
     )
 
 
+def proposed_products(
+    claims: ReportClaims, vendor_names: Sequence[str]
+) -> list[ProposedProduct]:
+    """The products *claims* name under one of *vendor_names*, with no id.
+
+    Each keyed on its CSAF ``product_id``, which the reporter's statuses of
+    it name (:func:`proposed_statuses`).
+    """
+    return [
+        ProposedProduct(
+            product_key=product.product_id,
+            name=product.name,
+            branches=list(product.branches),
+            product_identification_helper=product.product_identification_helper,
+        )
+        for product in claims.products_of(vendor_names)
+    ]
+
+
+def proposed_statuses(
+    vul: VulnerabilityClaims, product_keys: Collection[str]
+) -> list[ProposedProductStatus]:
+    """What *vul* states of each product of *product_keys*, as stated.
+
+    The other products' statuses stay in the report: the case holds no
+    statement about a vendor that is not a participant (CM-37-006).
+    """
+    return [
+        ProposedProductStatus(
+            product_key=status.product_id,
+            product_status=list(status.product_status),
+            remediations=list(status.remediations),
+            flags=list(status.flags),
+        )
+        for status in vul.product_statuses
+        if status.product_id in product_keys
+    ]
+
+
 def proposed_item_from_claims(
-    vul: VulnerabilityClaims,
+    vul: VulnerabilityClaims, product_keys: Collection[str] = ()
 ) -> ProposedVulnerabilityItem:
     """The vulnerability item *vul* states, with no id yet (CSAF-03-008).
 
@@ -335,6 +381,8 @@ def proposed_item_from_claims(
     the item's ``vul_notes``, and a note's ``text``, ``title`` and
     ``audience`` are its ``content``, ``name`` and ``intended_audience``.
     Each of its references becomes a Link (:func:`reference_link_from_claim`).
+    Its ``reporter_statuses`` are what *vul* states of the products of
+    *product_keys* (:func:`proposed_statuses`).
 
     Raises:
         ValueError: when *vul* names no vulnerability
@@ -366,6 +414,7 @@ def proposed_item_from_claims(
             for note in vul.notes
         ],
         reference_links=[reference_link_from_claim(r) for r in vul.references],
+        reporter_statuses=proposed_statuses(vul, product_keys),
     )
 
 
@@ -409,17 +458,54 @@ def vulnerability_item_from_claims(
     )
 
 
-def _item_outcomes(
-    claims: ReportClaims, outcomes: dict[str, ClaimOutcome]
+def _owner_keys(claims: ReportClaims, owner_vendor: str | None) -> set[str]:
+    """The product ids of the products named under *owner_vendor*."""
+    if owner_vendor is None:
+        return set()
+    return {p.product_id for p in claims.products_of([owner_vendor])}
+
+
+def _owner_product_outcomes(
+    claims: ReportClaims,
+    outcomes: dict[str, ClaimOutcome],
+    owner_vendor: str | None,
 ) -> None:
-    """Mark the values the case's items and references take ``APPLIED``.
+    """Mark the Case Owner's products, and the statuses of them, ``APPLIED``.
+
+    Only a status on a vulnerability that becomes an item is taken: a
+    status names its item (CM-37-001).
+    """
+    keys = _owner_keys(claims, owner_vendor)
+    for index, product in enumerate(claims.products):
+        if product.product_id in keys:
+            outcomes[f"products[{index}]"] = ClaimOutcome.APPLIED
+    for index, vul in enumerate(claims.vulnerabilities):
+        if not makes_vulnerability_item(vul):
+            continue
+        for i, status in enumerate(vul.product_statuses):
+            if status.product_id in keys:
+                outcomes[f"vulnerabilities[{index}].product_statuses[{i}]"] = (
+                    ClaimOutcome.APPLIED
+                )
+
+
+def _item_outcomes(
+    claims: ReportClaims,
+    outcomes: dict[str, ClaimOutcome],
+    owner_vendor: str | None = None,
+) -> None:
+    """Mark the values the case's items, references and products take.
 
     The document-level references all become case references (CSAF-03-009);
     a vulnerability's identity fields become its item's only when it names
-    the vulnerability (CSAF-03-008), and otherwise stay display only.
+    the vulnerability (CSAF-03-008), and otherwise stay display only.  The
+    products named under *owner_vendor*, and an item's statuses of them,
+    become the Case Owner's (ADR-0220); every other product stays in the
+    report.
     """
     for index in range(len(claims.references)):
         outcomes[f"references[{index}]"] = ClaimOutcome.APPLIED
+    _owner_product_outcomes(claims, outcomes, owner_vendor)
     for index, vul in enumerate(claims.vulnerabilities):
         if not makes_vulnerability_item(vul):
             continue
@@ -453,7 +539,10 @@ def _prefer_stated(stated: str | None, claimed: str | None) -> str | None:
 
 
 def proposed_case_inputs_from_claims(
-    claims: ReportClaims, *, stated: StatedReportFields | None = None
+    claims: ReportClaims,
+    *,
+    stated: StatedReportFields | None = None,
+    owner_vendor: str | None = None,
 ) -> ProposedCaseInputs:
     """The case inputs *claims* state, with no date judged (CP-01-023).
 
@@ -468,10 +557,22 @@ def proposed_case_inputs_from_claims(
     (:func:`case_inputs_from_proposal`).  A document of any category but
     ``csaf_vulnerability_report`` states nothing (CSAF-02-002): only the
     stated name and summary are returned.
+
+    *owner_vendor* is the Case Owner's ``name`` when it holds VENDOR, else
+    ``None``: the products the document names under that vendor become
+    ``ownerProducts``, and each item's ``reporterStatuses`` the document's
+    statuses of them (ADR-0220).  Every other vendor's products stay in the
+    report, to be read again when that vendor is invited (CSAF-02-008).
     """
     stated = stated or StatedReportFields()
     if not fills_case_inputs(claims):
         return ProposedCaseInputs(name=stated.name, summary=stated.summary)
+    owner_products = (
+        proposed_products(claims, [owner_vendor])
+        if owner_vendor is not None
+        else []
+    )
+    keys = {product.product_key for product in owner_products}
     dates = [
         vul.disclosure_date
         for vul in claims.vulnerabilities
@@ -485,7 +586,7 @@ def proposed_case_inputs_from_claims(
             _attacks_observed(v) for v in claims.vulnerabilities
         ),
         proposed_items=[
-            proposed_item_from_claims(vul)
+            proposed_item_from_claims(vul, keys)
             for vul in claims.vulnerabilities
             if makes_vulnerability_item(vul)
         ],
@@ -493,6 +594,7 @@ def proposed_case_inputs_from_claims(
             reference_link_from_claim(ref) for ref in claims.references
         ],
         disclosure_date=min(dates) if dates else None,
+        owner_products=owner_products,
     )
 
 
@@ -533,6 +635,7 @@ def case_inputs_from_proposal(
         attacks_observed=proposed.attacks_observed,
         proposed_items=list(proposed.proposed_items),
         reference_links=list(proposed.reference_links),
+        owner_products=list(proposed.owner_products),
     )
     if not judged.embargo_eligible:
         return judged
@@ -541,7 +644,9 @@ def case_inputs_from_proposal(
 
 
 def _undated_outcomes(
-    claims: ReportClaims, stated: StatedReportFields
+    claims: ReportClaims,
+    stated: StatedReportFields,
+    owner_vendor: str | None = None,
 ) -> dict[str, ClaimOutcome]:
     """The outcomes of every value the mapping uses that is not a date.
 
@@ -562,12 +667,15 @@ def _undated_outcomes(
             outcomes[f"{prefix}first_known_exploitation_dates[{i}]"] = (
                 ClaimOutcome.APPLIED
             )
-    _item_outcomes(claims, outcomes)
+    _item_outcomes(claims, outcomes, owner_vendor)
     return outcomes
 
 
 def proposed_claim_outcomes(
-    claims: ReportClaims, *, stated: StatedReportFields | None = None
+    claims: ReportClaims,
+    *,
+    stated: StatedReportFields | None = None,
+    owner_vendor: str | None = None,
 ) -> dict[str, ClaimOutcome]:
     """Name each value :func:`proposed_case_inputs_from_claims` used.
 
@@ -587,7 +695,7 @@ def proposed_claim_outcomes(
     stated = stated or StatedReportFields()
     if not fills_case_inputs(claims):
         return {}
-    outcomes = _undated_outcomes(claims, stated)
+    outcomes = _undated_outcomes(claims, stated, owner_vendor)
     dates = [
         vul.disclosure_date
         for vul in claims.vulnerabilities
@@ -608,6 +716,7 @@ def _claim_outcomes(
     stated: StatedReportFields,
     reference_time: datetime,
     eligible: bool,
+    owner_vendor: str | None = None,
 ) -> dict[str, ClaimOutcome]:
     """Name each document value the mapping used or set aside (CSAF-04-012).
 
@@ -616,7 +725,7 @@ def _claim_outcomes(
     earliest and none is stated, and display only when the case starts with
     P, X or A, since the case then takes no embargo end (EP-04-020).
     """
-    outcomes = _undated_outcomes(claims, stated)
+    outcomes = _undated_outcomes(claims, stated, owner_vendor)
     states = [
         _vul_state(vul, reference_time) for vul in claims.vulnerabilities
     ]
@@ -643,6 +752,7 @@ def case_inputs_from_claims(
     *,
     reference_time: datetime,
     stated: StatedReportFields | None = None,
+    owner_vendor: str | None = None,
 ) -> ReportCaseInputs:
     """Fill the case inputs *stated* leaves unstated from *claims*.
 
@@ -678,6 +788,9 @@ def case_inputs_from_claims(
             or the submit-report trigger's "now".
         stated: What the Offer and its report state; ``None`` when they
             state none of these values.
+        owner_vendor: The Case Owner's ``name`` when it holds VENDOR, whose
+            products and the reporter's statuses of them the case starts
+            with (ADR-0220); ``None`` for none.
 
     Raises:
         ValueError: when *reference_time* has no time zone.
@@ -687,7 +800,9 @@ def case_inputs_from_claims(
     if not fills_case_inputs(claims):
         return ReportCaseInputs.from_stated(stated)
     inputs = case_inputs_from_proposal(
-        proposed_case_inputs_from_claims(claims, stated=stated),
+        proposed_case_inputs_from_claims(
+            claims, stated=stated, owner_vendor=owner_vendor
+        ),
         reference_time=reference_time,
         proposed_embargo_end=stated.proposed_embargo_end,
     )
@@ -698,6 +813,7 @@ def case_inputs_from_claims(
                 stated=stated,
                 reference_time=reference_time,
                 eligible=inputs.embargo_eligible,
+                owner_vendor=owner_vendor,
             ),
             "filled_from_document": True,
         }
@@ -728,17 +844,13 @@ def _case_split_signal(
     return CaseSplitSignal(differs_in=differs) if differs else None
 
 
-def _same_party_name(left: str, right: str) -> bool:
-    return left.strip().casefold() == right.strip().casefold()
-
-
 def _candidate_parties_signal(
     claims: ReportClaims, receiver_name: str | None
 ) -> CandidatePartiesSignal | None:
     others = [
         vendor
         for vendor in claims.known_affected_vendors
-        if receiver_name is None or not _same_party_name(vendor, receiver_name)
+        if receiver_name is None or not same_party_name(vendor, receiver_name)
     ]
     return CandidatePartiesSignal(vendors=others) if others else None
 
@@ -787,6 +899,8 @@ __all__ = [
     "proposed_case_inputs_from_claims",
     "proposed_claim_outcomes",
     "proposed_item_from_claims",
+    "proposed_products",
+    "proposed_statuses",
     "reference_link_from_claim",
     "vulnerability_item_from_claims",
     "vulnerability_item_from_proposed",

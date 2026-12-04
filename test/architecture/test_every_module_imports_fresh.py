@@ -510,17 +510,26 @@ def test_a_slow_child_does_not_hold_the_other_slots_idle(
     assert len(_overlapping(log, "probe.m0")) >= 2
 
 
-# Integration tier: one fork per member of every import cycle in vultron/
-# costs minutes on a small host, too much for the unit suite's ~1 minute
-# budget; the CI full suite (`-m ""`) runs it.  Measured in a 6-CPU slot on a
-# shared 16-core host (#5932): 125s alone, and 148s beside the rest of
-# `test/architecture/` and `test/metadata/` under `-n auto`.  Before #5932 it
-# took 245s alone, over half of that in brand-new interpreters for cycles the
-# walk had already loaded, and it hit this ceiling under load every time.  The
-# ceiling is explicit because the cost is child import time, which a loaded
-# or small CI runner stretches; the fan-out is bounded by
-# `child_process_budget` (#5184).
-@pytest.mark.integration
+# CI only (#6855): one fork per member of every import cycle in vultron/
+# is past either time budget, 15 s for a unit test and 60 s for an
+# integration one (`test/support/budgets.py`).  The `ci_only` mark replaces
+# the `integration` one it carried only to leave the unit run.
+# Measured in a 6-CPU slot on a shared 16-core host (#5932): 125s alone, and
+# 148s beside the rest of `test/architecture/` and `test/metadata/` under
+# `-n auto`; 83s at 3 workers on 2026-12-02, and 144s under `-n auto` in a
+# 6-CPU container on 2026-12-04.  The cost is a fresh interpreter per member,
+# each importing much of `vultron` (about 7s for `vultron.measure` alone),
+# so no shared setup makes it cheap: the question is what each module does
+# when it is the first of its cycle to load, which only a new interpreter
+# answers.  Before #5932 it took 245s alone, over half of that in brand-new
+# interpreters for cycles the walk had already loaded.  The ceiling is
+# explicit because the cost is child import time, which a loaded or small
+# CI runner stretches; the fan-out is bounded by `child_process_budget`
+# (#5184).
+@pytest.mark.ci_only(
+    "a fresh interpreter per import-cycle member: 83-144 s, past every "
+    "time budget, and no shared setup can stand in for a first import"
+)
 @pytest.mark.timeout(240)
 def test_every_vultron_module_imports_in_a_fresh_interpreter() -> None:
     """No module raises when it is the first of its import cycle to load."""

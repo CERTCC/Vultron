@@ -26,17 +26,24 @@ from pydantic import ValidationError
 
 from test.support.case_projection import (
     CASE_ID,
+    COORDINATOR,
     JOINED_ONLY_UNRENDERED,
     JOINED_ONLY_VALUES,
     PAYLOAD_ONLY_VALUE,
     POSITION,
+    PROJECTOR,
     REPORTER,
+    VENDOR,
     ledger_entry,
+    product,
+    product_case,
+    product_status,
     projected_case,
     projected_ledger,
 )
 from vultron.core.models.base import CoreObject
 from vultron.core.models.case.vulnerability_case import VulnerabilityCase
+from vultron.core.models.case_participant.participant import CaseParticipant
 from vultron.core.models.case_preview import (
     CasePreview,
     invitation_preview_faults,
@@ -56,10 +63,12 @@ from vultron.core.models.case_projection import (
 from vultron.core.models.case_projection_profile import (
     JOINED_LEDGER_ACTS,
     JOINED_PROFILE,
+    PRODUCT_RECORD_FIELDS,
     PUBLIC_PROFILE,
     SHOWN_PAYLOAD_KEYS,
     DistributionLabel,
     ProjectionProfile,
+    StatementAuthors,
 )
 from vultron.core.models.events.base import MessageSemantics
 from vultron.core.models.redacted import Redacted
@@ -133,6 +142,9 @@ def test_each_profile_chooses_as_the_table_lists(
     profile: ProjectionProfile, joined_only: PreviewOperation
 ) -> None:
     expected = {**_SHARED, **dict.fromkeys(_JOINED_ONLY, joined_only)}
+    if profile is PUBLIC_PROFILE:
+        # The vendor records that hold products, cut to them (ADR-0220).
+        expected["case_participants"] = _OP.SUBSTITUTE
     other = set(CoreObject.model_fields) - set(expected)
 
     assert {name: profile.fields[name].chosen for name in expected} == (
@@ -185,7 +197,10 @@ def _entries(preview: CasePreview) -> list[dict[str, Any]]:
 
 def test_the_public_cut_carries_no_ledger() -> None:
     public = CasePreview.for_projection(
-        projected_case(), projected_ledger(), PUBLIC_PROFILE
+        projected_case(),
+        projected_ledger(),
+        PUBLIC_PROFILE,
+        projector=PROJECTOR.id_,
     )
 
     assert PUBLIC_PROFILE.ledger_operation is _OP.OMIT
@@ -199,7 +214,7 @@ def test_the_joined_cut_keeps_only_the_acts_it_lists_in_order() -> None:
     ledger = projected_ledger()
 
     preview = CasePreview.for_projection(
-        projected_case(), ledger, JOINED_PROFILE
+        projected_case(), ledger, JOINED_PROFILE, projector=PROJECTOR.id_
     )
 
     kept = [entry["logIndex"] for entry in _entries(preview)]
@@ -215,7 +230,10 @@ def test_the_joined_cut_keeps_only_the_acts_it_lists_in_order() -> None:
 
 def test_the_joined_cut_keeps_only_each_activitys_envelope() -> None:
     preview = CasePreview.for_projection(
-        projected_case(), projected_ledger(), JOINED_PROFILE
+        projected_case(),
+        projected_ledger(),
+        JOINED_PROFILE,
+        projector=PROJECTOR.id_,
     )
 
     for entry in _entries(preview):
@@ -226,7 +244,9 @@ def test_the_joined_cut_keeps_only_each_activitys_envelope() -> None:
 
 
 def test_a_ledger_with_no_kept_act_is_left_out() -> None:
-    preview = CasePreview.for_projection(projected_case(), [], JOINED_PROFILE)
+    preview = CasePreview.for_projection(
+        projected_case(), [], JOINED_PROFILE, projector=PROJECTOR.id_
+    )
 
     assert preview.ledger_entries is None
 
@@ -234,10 +254,16 @@ def test_a_ledger_with_no_kept_act_is_left_out() -> None:
 @pytest.mark.spec("CSAF-06-002")
 def test_the_public_cut_shows_none_of_the_joined_only_values() -> None:
     public = CasePreview.for_projection(
-        projected_case(), projected_ledger(), PUBLIC_PROFILE
+        projected_case(),
+        projected_ledger(),
+        PUBLIC_PROFILE,
+        projector=PROJECTOR.id_,
     ).model_dump_json()
     joined = CasePreview.for_projection(
-        projected_case(), projected_ledger(), JOINED_PROFILE
+        projected_case(),
+        projected_ledger(),
+        JOINED_PROFILE,
+        projector=PROJECTOR.id_,
     ).model_dump_json()
 
     for value in [
@@ -246,6 +272,88 @@ def test_the_public_cut_shows_none_of_the_joined_only_values() -> None:
     ]:
         assert value in joined
         assert value not in public
+
+
+_PRODUCT = "https://vendor.example.org/products/widget"
+
+
+def _product_case() -> VulnerabilityCase:
+    """A vendor's product with a status by the vendor, the projecting
+    actor and the reporter."""
+    return product_case(
+        [product(_PRODUCT, "Widget", ("product_name", "Widget"))],
+        [
+            product_status(VENDOR, _PRODUCT, "known_affected"),
+            product_status(COORDINATOR, _PRODUCT, "known_affected"),
+            product_status(REPORTER, _PRODUCT, "known_not_affected"),
+        ],
+    )
+
+
+def _shown_authors(preview: CasePreview) -> list[object]:
+    records = preview.case_participants
+    assert isinstance(records, list)
+    return [
+        status.attributed_to
+        for record in records
+        for status in getattr(record, "product_statuses", None) or []
+    ]
+
+
+@pytest.mark.spec("CSAF-06-014")
+def test_the_public_cut_shows_only_the_vendors_and_projectors_statuses() -> (
+    None
+):
+    preview = CasePreview.for_projection(
+        _product_case(), [], PUBLIC_PROFILE, projector=COORDINATOR
+    )
+
+    assert PUBLIC_PROFILE.statement_authors is (
+        StatementAuthors.VENDOR_AND_PROJECTOR
+    )
+    assert _shown_authors(preview) == [VENDOR, COORDINATOR]
+    assert REPORTER not in preview.model_dump_json()
+
+
+@pytest.mark.spec("CSAF-06-014")
+def test_the_joined_cut_shows_every_authors_statuses() -> None:
+    preview = CasePreview.for_projection(
+        _product_case(), [], JOINED_PROFILE, projector=COORDINATOR
+    )
+
+    assert JOINED_PROFILE.statement_authors is StatementAuthors.EVERY_AUTHOR
+    assert _shown_authors(preview) == [VENDOR, COORDINATOR, REPORTER]
+
+
+@pytest.mark.spec("CSAF-06-014")
+def test_the_public_cut_shows_a_vendor_record_by_its_products_alone() -> None:
+    preview = CasePreview.for_projection(
+        _product_case(), [], PUBLIC_PROFILE, projector=COORDINATOR
+    )
+    dumped = preview.model_dump(mode="json", exclude_none=True)
+
+    (record,) = dumped["case_participants"]
+    assert set(record) <= {*PRODUCT_RECORD_FIELDS, "context_"}
+    assert record["attributed_to"] == VENDOR
+
+
+def test_the_cut_leaves_the_case_unchanged() -> None:
+    case = _product_case()
+    before = case.model_dump_json()
+
+    CasePreview.for_projection(case, [], PUBLIC_PROFILE, projector=COORDINATOR)
+
+    assert case.model_dump_json() == before
+
+
+def test_a_public_cut_of_a_case_with_no_products_shows_no_participant() -> (
+    None
+):
+    preview = CasePreview.for_projection(
+        projected_case(), [], PUBLIC_PROFILE, projector=COORDINATOR
+    )
+
+    assert preview.case_participants is None
 
 
 @pytest.mark.spec("CSAF-06-002")
@@ -264,7 +372,7 @@ def test_the_public_cut_shows_the_current_status_by_its_pxa_state_alone() -> (
 
 def _dumped_statuses(profile: ProjectionProfile) -> list[dict[str, Any]]:
     preview = CasePreview.for_projection(
-        projected_case(), projected_ledger(), profile
+        projected_case(), projected_ledger(), profile, projector=PROJECTOR.id_
     )
     dumped = preview.model_dump(mode="json", by_alias=True, exclude_none=True)
     statuses: list[dict[str, Any]] = dumped["caseStatuses"]
@@ -276,7 +384,7 @@ def test_a_projection_preview_names_the_case_and_its_position(
     profile: ProjectionProfile,
 ) -> None:
     preview = CasePreview.for_projection(
-        projected_case(), projected_ledger(), profile
+        projected_case(), projected_ledger(), profile, projector=PROJECTOR.id_
     )
 
     assert preview.id_ == CASE_ID
@@ -350,20 +458,25 @@ def test_a_cut_carries_the_name_and_label_of_its_profile(
     one that decided what it holds (ADR-0219)."""
     case, ledger = projected_case(), projected_ledger()
 
-    cut = ProjectionCut.of(case, ledger, profile)
+    cut = ProjectionCut.of(case, ledger, profile, projector=PROJECTOR.id_)
 
     assert (cut.profile_name, cut.distribution) == (
         profile.name,
         profile.distribution,
     )
-    assert cut.preview == CasePreview.for_projection(case, ledger, profile)
+    assert cut.preview == CasePreview.for_projection(
+        case, ledger, profile, projector=PROJECTOR.id_
+    )
 
 
 def test_a_cut_takes_no_name_or_label_apart_from_its_profile() -> None:
     """The name and label are read from the profile the cut holds, so a cut
     cannot state another profile's name or label beside it."""
     preview = CasePreview.for_projection(
-        projected_case(), projected_ledger(), JOINED_PROFILE
+        projected_case(),
+        projected_ledger(),
+        JOINED_PROFILE,
+        projector=PROJECTOR.id_,
     )
 
     with pytest.raises(ValidationError):
@@ -461,7 +574,9 @@ def test_the_joined_cut_keeps_only_the_ids_an_activity_names() -> None:
     }
 
     (cut,) = _entries(
-        CasePreview.for_projection(projected_case(), [entry], JOINED_PROFILE)
+        CasePreview.for_projection(
+            projected_case(), [entry], JOINED_PROFILE, projector=PROJECTOR.id_
+        )
     )
 
     assert cut["payloadSnapshot"]["actor"] == REPORTER
@@ -470,3 +585,37 @@ def test_the_joined_cut_keeps_only_the_ids_an_activity_names() -> None:
         "https://example.org/activities/x"
     )
     assert "Inline" not in str(cut)
+
+
+def test_shown_statements_leaves_a_record_held_by_id_as_it_is() -> None:
+    case = _product_case()
+    case.case_participants = [
+        *case.case_participants,
+        "https://example.org/p/1",
+    ]
+
+    shown = PUBLIC_PROFILE.shown_statements(case, COORDINATOR)
+
+    assert shown.case_participants[-1] == "https://example.org/p/1"
+
+
+@pytest.mark.spec("CSAF-06-014")
+def test_a_vendor_record_naming_no_actor_shows_only_the_projectors_statuses() -> (
+    None
+):
+    case = _product_case()
+    (record,) = [
+        r
+        for r in case.case_participants
+        if isinstance(r, CaseParticipant) and r.products
+    ]
+    record.attributed_to = None
+
+    shown = PUBLIC_PROFILE.shown_statements(case, COORDINATOR)
+
+    (vendor,) = [
+        r
+        for r in shown.case_participants
+        if isinstance(r, CaseParticipant) and r.products
+    ]
+    assert [s.attributed_to for s in vendor.product_statuses] == [COORDINATOR]

@@ -129,7 +129,8 @@ def test_the_endpoint_takes_its_category_from_the_shared_selection(
     store_projected_replica(host)
     asked: list[object] = []
 
-    def selection(preview: object) -> str:
+    def selection(preview: object, inputs: object) -> str:
+        del inputs
         asked.append(preview)
         return "csaf_base"
 

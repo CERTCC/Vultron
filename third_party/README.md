@@ -15,7 +15,8 @@ publish. They are not this project's code, so they sit outside `vultron/`.
 
 ## `csaf/`
 
-The CSAF 2.1 draft's JSON schemas and every schema they reference (CSAF-05-002).
+The pinned revision of the CSAF 2.1 JSON schemas and every schema they reference
+(CSAF-05-002).
 
 - `pin.json` is the pin record: the upstream repository, commit and draft
   stage, each referenced schema's URL mapped to its path under `schemas/`, and

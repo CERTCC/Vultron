@@ -431,7 +431,7 @@ which `pr-verify` would not read as `true` or `1234`.
 |---|---|
 | `fixed` | Applied inline; commit_ref recorded. `issue_number` is `null` for a plain `fix-now`, or set for a `fix-now-file` excursion the PR closes |
 | `deferred-ask` | Gate 1: the remainder has an issue (filed now, or an open one that already owns the work), and the user **explicitly approved** deferral. `issue_number` is required. Silence does not produce this outcome — silence produces `fixed` |
-| `halted` | PR held: a Gate 2 inversion the user did not resolve, a decision a fix needs that went unanswered, or a Gate 1 item that could not be finished and has no approval to defer. PR set to draft/blocked and not marked ready; the run finishes its other work and writes this artifact (SKILL.md § "A halted run") |
+| `halted` | PR held: a Gate 2 inversion the user did not resolve, a queued decision that holds its PR (`deciding-and-queuing.md` § 7), or a Gate 1 item that could not be finished and has no approval to defer. PR set to draft/blocked and not marked ready; the run finishes its other work and writes this artifact (SKILL.md § "A halted run") |
 | `skipped` | Could not address (e.g., unresolved conflict, pre-existing failure filed with evidence); skip_reason explains why |
 
 `fix_kind` is `"code"` (the default when absent) or `"pr-body"`. A
@@ -488,8 +488,9 @@ overlap (`merge_reason: "deferred"`, `sync_commit_ref: null`) is not a merge
 that never happened.
 
 `integration_tests_run` is `true` when a gate run in Phase 5 selected a test
-file carrying the `integration` marker. Every gate carries `-m ""`, so a
-selected integration test runs (PAD-18-011); no gate selects the whole suite.
+file carrying the `integration` marker. Every gate carries `-m 'not ci_only'`,
+so a selected integration test runs (PAD-18-011); no gate selects the whole
+suite.
 
 ### `suite_runs` Fields and the Suite runs count
 

@@ -2700,7 +2700,7 @@ groups:
           `test/metadata/test_targeted_tests.py::test_no_directory_is_selected_whole`
           and `::test_a_changed_test_file_under_a_whole_repo_rule_dir_is_selected`
           pin the set, and
-          `test/ci/test_python_app_test_parts.py::test_ci_collects_each_ci_only_directory_in_full`
+          `test/ci/test_python_app_test_parts.py::test_ci_collects_each_whole_repo_rule_directory_in_full`
           checks that CI still collects both directories in full.
         see_also:
         - spec_id: PAD-18-015
@@ -2716,7 +2716,7 @@ groups:
           Every local gate that selects test files MUST select them with the
           integration marker enabled.
         rationale: >-
-          `addopts` carries `-m 'not integration'`, which drops marker-bearing tests
+          `addopts` deselects `integration`, which drops marker-bearing tests
           from a file list. Enabling the marker keeps those tests in the gate.
           Stated over every gate, not the fix-commit gate alone: the first-push
           gate selects the same way (PAD-18-001), and so does the conflict-merge
@@ -2724,10 +2724,12 @@ groups:
           marker unspecified for the other two.
         verification: >-
           Inspection: the gate command in `create-pr` Phase 3, in `pr-execute`
-          Phase 5 Step 3, and after a conflict merge overrides the
-          `not integration` default. Test: `test/metadata/test_targeted_tests.py`
-          checks that the command `pytest_argv` prints carries `-m ""` for every
-          selection, whatever the diff.
+          Phase 5 Step 3, and after a conflict merge overrides the `addopts`
+          default, which deselects `integration`. Test: `test/metadata/test_targeted_tests.py`
+          checks that the command `pytest_argv` prints carries
+          `-m 'not ci_only'` (`GATE_MARKERS`) for every selection, whatever the
+          diff, and `test/support/test_budgets.py` checks that this expression
+          selects an integration-marked test.
         relationships:
         - rel_type: uses_definition
           spec_id: PAD-18-002
@@ -3716,5 +3718,283 @@ groups:
         relationships:
         - rel_type: extends
           spec_id: PD-03-013
+        tags:
+          - tooling
+  - id: PAD-21
+    title: What Agents Decide and What They Queue for the Maintainer
+    description: >-
+      A maintainer supervising several agents sees every decision an agent
+      filled in for itself, and nothing else. The rules live in one shared
+      document, `.agents/skills/shared/deciding-and-queuing.md`, which every
+      skill follows; `asking-the-user.md` covers how a queued item is worded.
+      ADR-0231 records why the rules take this shape (Epic #6832).
+    specs:
+      - id: PAD-21-001
+        priority: MUST
+        kind: process
+        statement: >-
+          An agent MUST decide means itself and list each such decision in the
+          Pull Request body. Means is how the work is built. Intent belongs to
+          the maintainer: what the protocol does for actors, what a
+          requirement is for, priority, scope, and whether a rule is wrong.
+        rationale: >-
+          Of 35 sampled questions agents put to the maintainer, 5 were already
+          settled by a repository rule and 6 only asked permission to proceed.
+          A means question costs the maintainer attention and returns nothing an
+          agent could not decide; listing the decision keeps it visible.
+        verification: >-
+          `test_each_rule_is_stated_in_its_section` in
+          `test/metadata/test_deciding_and_queuing.py` pins § 1 of the shared
+          document.
+        tags:
+          - tooling
+      - id: PAD-21-002
+        priority: MUST
+        kind: process
+        statement: >-
+          An agent MUST queue a decision that fills a gap nothing the
+          maintainer approved had settled, when the decision is one of four
+          kinds. It departs from or adds to the issue's acceptance criteria.
+          It picks between two rules that disagree, or follows a rule whose
+          stated reason does not fit the case. It picks one reading of
+          ambiguous rule wording that changes what actors receive. It writes,
+          or changes the status of, a spec, note or ADR that other work builds
+          on.
+        rationale: >-
+          Session audits found more consequential choices made without the
+          maintainer seeing them than needless questions: a participant who
+          left a case was quietly given no refusal notice, and a narrow reading
+          of one ADR word became a protocol ban in a spec rule. Each of the four
+          kinds is a choice whose effect outlives the Pull Request.
+        verification: >-
+          `TestQueueTest::test_each_kind_is_named` in
+          `test/metadata/test_deciding_and_queuing.py` pins the four kinds in
+          § 2 of the shared document.
+        tags:
+          - tooling
+      - id: PAD-21-003
+        priority: MUST_NOT
+        kind: process
+        statement: >-
+          An agent MUST NOT queue an excluded decision, however far its result
+          reaches. Excluded are building exactly what the issue asked,
+          following a rule that fits, a step a rule requires, and housekeeping
+          that is easy to undo.
+        rationale: >-
+          The first design's reach test turned required steps, such as opening
+          a Pull Request or filing a required Concern, into questions. Reach
+          alone does not make a decision the maintainer's; a gap does.
+          Uncertainty alone does not either.
+        verification: >-
+          `TestQueueTest::test_each_exclusion_is_named` in
+          `test/metadata/test_deciding_and_queuing.py` pins the exclusions in
+          § 2 of the shared document.
+        relationships:
+          - rel_type: constrains
+            spec_id: PAD-21-002
+        tags:
+          - tooling
+      - id: PAD-21-004
+        priority: MUST
+        kind: process
+        statement: >-
+          Before it queues a narrow question, an agent MUST find the intent
+          question underneath it and queue that one instead.
+        rationale: >-
+          In one epic run no agent climbed to the intent question unprompted;
+          the maintainer did it four times, and once the answer replaced a
+          per-message exception with a general fix. The higher question
+          usually settles the narrow one and others like it.
+        verification: >-
+          `test_each_rule_is_stated_in_its_section` in
+          `test/metadata/test_deciding_and_queuing.py` pins § 3 of the shared
+          document.
+        tags:
+          - tooling
+      - id: PAD-21-005
+        priority: MUST
+        kind: process
+        statement: >-
+          When the case at hand contradicts a rule, an agent MUST rewrite the
+          rule to capture its purpose instead of making a one-off exception.
+          It builds on the rewrite and queues it. An inverted premise counts
+          as a contradicted rule.
+        rationale: >-
+          An exception leaves the wrong rule in place for the next case, and
+          the next agent complies with it. A rewrite that states the rule's
+          purpose fixes the rule once and puts the change where the maintainer
+          reviews it.
+        verification: >-
+          `test_gate_2_follows_the_contradicted_rule_handling` in
+          `test/metadata/test_deciding_and_queuing.py` pins that
+          `completeness-doctrine.md` Gate 2 applies § 4 of the shared document,
+          and `test_each_rule_is_stated_in_its_section` pins § 4.
+        tags:
+          - tooling
+      - id: PAD-21-006
+        priority: MUST
+        kind: process
+        statement: >-
+          An agent MUST queue a missing rule that its work depends on. A
+          missing rule the work does not depend on is recorded as a learning
+          for `learn`.
+        rationale: >-
+          A rule the work depends on ships with the Pull Request, so the
+          maintainer sees it before it spreads. One the work does not depend on
+          can wait for the learnings pass without holding anything.
+        verification: >-
+          `test_each_rule_is_stated_in_its_section` in
+          `test/metadata/test_deciding_and_queuing.py` pins § 5 of the shared
+          document.
+        tags:
+          - tooling
+      - id: PAD-21-007
+        priority: MUST
+        kind: process
+        statement: >-
+          After it queues an item, an agent MUST keep working on its own
+          choice, unless a "no" would throw away most of its work.
+        rationale: >-
+          One pending question held an epic run for 9.5 days while unrelated
+          Pull Requests drifted into conflict. A queued item records the choice
+          that was built, so a later "no" is a follow-up, not lost work.
+        verification: >-
+          `test_each_rule_is_stated_in_its_section` in
+          `test/metadata/test_deciding_and_queuing.py` pins § 6 of the shared
+          document.
+        tags:
+          - tooling
+      - id: PAD-21-008
+        priority: MUST
+        kind: process
+        statement: >-
+          A Pull Request MUST stay in draft until the maintainer answers a
+          queued change to a spec, note or ADR that it carries. A queued
+          choice between two rules that disagree holds it the same way. Its
+          other queued items do not hold it.
+        rationale: >-
+          A merged rule spreads: the next agent complies with it and never
+          queues it. Every other queued item can merge, and a later "no" becomes
+          a follow-up issue.
+        verification: >-
+          `test_each_rule_is_stated_in_its_section` in
+          `test/metadata/test_deciding_and_queuing.py` pins § 7 of the shared
+          document, and
+          `test_the_skills_that_draft_and_undraft_a_pr_honour_the_hold` pins
+          that `create-pr`, `pr-execute` and `pr-ship` read the hold marker.
+        relationships:
+          - rel_type: constrains
+            spec_id: PAD-18-029
+        tags:
+          - tooling
+      - id: PAD-21-009
+        priority: MUST
+        kind: process
+        statement: >-
+          A question that a rule requires the agent to ask the maintainer MUST
+          be a queued item that holds its Pull Request.
+        rationale: >-
+          ADR-0120's ask before editing an `accepted-provisional` ADR in place
+          forced three asks, each of which stopped its run, and the maintainer
+          then gave a standing answer that nothing recorded. Queued, the ask
+          still reaches the maintainer before the edit merges, and the run keeps
+          working.
+        verification: >-
+          `test_a_rule_mandated_ask_is_a_queued_item_that_holds_its_pr` in
+          `test/metadata/test_deciding_and_queuing.py` pins the ADR-0120 case
+          in the shared document's section on what holds a Pull Request.
+        relationships:
+          - rel_type: refines
+            spec_id: PAD-21-008
+        tags:
+          - tooling
+      - id: PAD-21-010
+        priority: MUST
+        kind: process
+        statement: >-
+          A claim that the maintainer decided something MUST quote the
+          maintainer's words or link to them. An agent that applies a recorded
+          reason to a new case MUST queue that application.
+        rationale: >-
+          An orchestrator once labeled its own choice "the maintainer decided",
+          and a narrow verdict passed on without its reason had to be restated
+          13 days later. A quote or link lets a reader check the claim, and a
+          queued application shows the maintainer how far the reason reached.
+        lint_suppress:
+          # One obligation: what an agent does with a past answer. The second
+          # keyword covers the same answer applied to a new case.
+          - compound_statement
+        verification: >-
+          `test_the_standing_answer_quotes_and_links_the_maintainer` in
+          `test/metadata/test_deciding_and_queuing.py` pins the recorded
+          answer's quote and link, and `test_each_rule_is_stated_in_its_section`
+          pins § 8 of the shared document.
+        tags:
+          - tooling
+      - id: PAD-21-011
+        priority: MUST
+        kind: process
+        statement: >-
+          Every Pull Request body MUST carry a `## Decisions I made` section.
+          It lists each decision the work made in one plain line and marks
+          each queued item, or says `None.`.
+        rationale: >-
+          The section is where both the agent's own decisions and its queued
+          items are written down, so a reviewer sees every choice the agent
+          filled in. A required section is a rule a tool can check
+          (PAD-20-001).
+        verification: >-
+          `TestDecisionsSection` in `test/metadata/test_pr_body_lint.py` covers
+          rule PRB-15, and
+          `test_both_pr_templates_carry_the_decisions_section` in
+          `test/metadata/test_deciding_and_queuing.py` pins the templates.
+        relationships:
+          - rel_type: uses_definition
+            spec_id: PAD-20-001
+        tags:
+          - tooling
+      - id: PAD-21-012
+        priority: MUST
+        kind: process
+        statement: >-
+          An agent that relays another agent's question MUST answer it when it
+          is means or a recorded answer settles it. Otherwise it rewrites the
+          question one level up and queues it.
+        rationale: >-
+          In one epic run all seven sub-agent questions were escalated and none
+          was answered by the orchestrator, and a main agent relayed a
+          reviewer's "decision for you" almost word for word. The relaying agent
+          holds the context to filter and to climb a level. A recorded reason
+          carried to a new case is still queued (PAD-21-010).
+        verification: >-
+          `test_each_rule_is_stated_in_its_section` and
+          `test_the_relay_rule_covers_every_relay_and_its_brief` in
+          `test/metadata/test_deciding_and_queuing.py` pin § 9 of the shared
+          document; `TestEpicRunRelaysFilterFirst` there pins how
+          `work-epic-tasks` answers, queues and briefs.
+        relationships:
+          - rel_type: uses_definition
+            spec_id: PAD-21-010
+        tags:
+          - tooling
+      - id: PAD-21-013
+        priority: MUST
+        kind: process
+        statement: >-
+          The rules of PAD-21 MUST be written once, in
+          `.agents/skills/shared/deciding-and-queuing.md`, and every other
+          document that covers asking the maintainer MUST point to it.
+        rationale: >-
+          The rules on what to ask were scattered across `asking-the-user.md`,
+          `completeness-doctrine.md` and a note, and one rule written in two
+          places drifts.
+        lint_suppress:
+          # One obligation: a single home for the rules. The second keyword
+          # says how the other documents reach that home.
+          - compound_statement
+        verification: >-
+          `test_the_documents_that_held_parts_of_the_rule_point_to_it` and
+          `test_agents_md_skill_interaction_rules_points_to_it` in
+          `test/metadata/test_deciding_and_queuing.py`.
         tags:
           - tooling

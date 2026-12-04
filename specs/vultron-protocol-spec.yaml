@@ -2636,11 +2636,12 @@ groups:
     priority: SHOULD
     kind: protocol
     statement: >-
-      Participants SHOULD accept reasonable extension proposals to allow trailing Vendors
-      to catch up before publication when possible
+      Participants SHOULD accept reasonable extension proposals to allow Vendors whose
+      fixes are not ready yet to catch up before publication when possible
     rationale: >-
-      Publishing before all vendors are ready leaves the trailing vendors' users
-      exposed. A reasonable extension can let everyone release together.
+      Publishing before all vendors are ready leaves the users of vendors whose fixes
+      are not ready yet exposed. A reasonable extension can let everyone release
+      together.
     stories:
     - story_2022_104
   - id: VP-14-010
@@ -2697,12 +2698,12 @@ groups:
     priority: MAY
     kind: protocol
     statement: >-
-      In MPCVD cases where some Vendors reach Fix Ready before others, Participants MAY propose
-      an embargo extension to allow trailing Vendors to catch up before publication
+      When some Vendors reach Fix Ready before others, Participants MAY propose an embargo
+      extension so the others can catch up before publication
     rationale: >-
       When some vendors are ready earlier, publishing at once would leave the other
       vendors' users exposed. An extension proposal lets participants choose to give the
-      trailing vendors time.
+      other vendors time.
     stories:
     - story_2022_080
     - story_2022_105

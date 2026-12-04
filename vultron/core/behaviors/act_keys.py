@@ -60,6 +60,7 @@ from vultron.core.models.embargo_termination import (
     EmbargoTermination,
     ThreatSignalTermination,
 )
+from vultron.core.models.report_statements import ReportStatements
 
 __all__ = [
     "ACT_KEYS",
@@ -86,6 +87,7 @@ __all__ = [
     "REFUSAL_REASON",
     "REFUSED_ENTRY",
     "REPORT_ID",
+    "REPORT_STATEMENTS",
     "REQUESTING_ACTOR_ID",
     "RUN_KEYS",
     "SENDER_ID",
@@ -313,6 +315,15 @@ OWNER_PROFILE = _act_key(
 )
 
 # --- Terms the act carries ----------------------------------------------------
+
+REPORT_STATEMENTS = _act_key(
+    "report_statements",
+    ReportStatements,
+    "What a case's original report states about the actor a Case Owner's"
+    " Invite invites: its products and the reporter's statuses of them"
+    " (ADR-0220).  Unset when the Invite carries none, so the record the"
+    " CASE_MANAGER seats holds none.",
+)
 
 SENDER_PROPOSED_EMBARGO = _act_key(
     "sender_proposed_embargo",

@@ -21,6 +21,7 @@ from vultron.metadata.planning import targeted_tests
 from vultron.metadata.planning.heavy_lock import under_heavy_lock
 from vultron.metadata.planning.targeted_tests import (
     GATE_CEILING,
+    GATE_MARKERS,
     NO_TEST_GATE,
     build_index,
     gate_argv,
@@ -462,6 +463,37 @@ def test_build_index_reads_helpers_from_disk(tmp_path: Path) -> None:
     assert selection.tests == ["test/test_uses_ledger.py"]
 
 
+def test_build_index_of_some_paths_matches_the_whole_index(
+    tmp_path: Path,
+) -> None:
+    """Indexing named files reads only the helpers they reach, and gives
+    each the entry the whole index gives it (#6855)."""
+    files = {
+        "test/support/__init__.py": "",
+        "test/support/outer.py": "from test.support.inner import g\n",
+        "test/support/inner.py": "from vultron.a.mod import changed_fn\n",
+        "test/support/unreached.py": "this does not parse (\n",
+        "test/pkg/__init__.py": "from vultron.b import h\n",
+        "test/x/test_via.py": (
+            "from test.support.outer import f\nimport test.pkg\n"
+        ),
+        "test/x/test_other.py": "from vultron.c import k\n",
+        "test/x/test_broken.py": "def (\n",
+    }
+    for rel, text in files.items():
+        (tmp_path / rel).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / rel).write_text(text)
+    whole = build_index(tmp_path)
+    some = build_index(
+        tmp_path, ["test/x/test_via.py", "test/x/test_broken.py"]
+    )
+    assert list(some) == ["test/x/test_via.py"]
+    assert some["test/x/test_via.py"] == whole["test/x/test_via.py"]
+    assert {"test.support.inner", "test.pkg"} <= some[
+        "test/x/test_via.py"
+    ].test_imports
+
+
 @pytest.mark.spec("PAD-18-002")
 def test_hub_threshold_does_not_demote_importers() -> None:
     """Selection needs every importer; spec-backstop's hub cut is precision."""
@@ -592,7 +624,7 @@ def test_pytest_argv_enables_the_integration_marker(
     prefix = len(_GATE_PREFIX)
     assert argv[prefix : prefix + 3] == ["uv", "run", "pytest"]
     marker = argv.index("-m")
-    assert argv[marker + 1] == ""
+    assert argv[marker + 1] == GATE_MARKERS == "not ci_only"
     assert argv[-len(selection.tests) :] == selection.tests
 
 
@@ -681,11 +713,11 @@ def test_shared_infrastructure_still_gets_the_selectable_set(
 @pytest.mark.spec("PAD-18-003")
 @pytest.mark.parametrize("path", [p for p, _ in SHARED_INFRASTRUCTURE_PATHS])
 def test_no_path_makes_the_gate_command_run_the_whole_suite(path: str) -> None:
-    """The command always carries paths, so it never means `-m "" ` alone."""
+    """The command always carries paths, so it never ends at its `-m` value."""
     selection = _select(["vultron/a/mod.py", path], [_change()])
     argv = pytest_argv(selection)
     assert argv[-len(selection.tests) :] == selection.tests
-    assert argv[-1] != ""
+    assert argv[-1] != GATE_MARKERS
 
 
 @pytest.mark.spec("PAD-18-012")
@@ -898,7 +930,7 @@ def test_cli_add_turns_an_empty_selection_into_a_pytest_gate(
         _main(monkeypatch, "--base", "main", "--pytest", "--add", added) == 0
     )
     argv = shlex.split(capsys.readouterr().out)
-    assert argv[argv.index("-m") + 1 :] == ["", added]
+    assert argv[argv.index("-m") + 1 :] == [GATE_MARKERS, added]
     assert "pytest" in argv
     assert argv[: len(_GATE_PREFIX)] == list(_GATE_PREFIX), (
         "a gate made non-empty by --add runs under the ceiling (TB-14-005)"
@@ -1070,7 +1102,7 @@ def test_cli_pytest_line_is_runnable(
     _edit(git_repo / "vultron" / "a" / "mod.py", "return 1", "return 3")
     assert _main(monkeypatch, "--base", "main", "--pytest") == 0
     argv = shlex.split(capsys.readouterr().out)
-    assert argv[argv.index("-m") + 1] == ""
+    assert argv[argv.index("-m") + 1] == GATE_MARKERS
     assert argv[-1:] == ["test/a/test_mod.py"]
 
 

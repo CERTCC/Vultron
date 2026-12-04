@@ -152,7 +152,8 @@ project-wide: excluding hides future violations too. Baseline instead.
   fails only when the cycle is entered at one particular module, so test
   collection order proves nothing.
   `test/architecture/test_every_module_imports_fresh.py` imports every
-  `vultron/` module as the first of its cycle to load.
+  `vultron/` module as the first of its cycle to load. It is `ci_only`, so run
+  it by hand with `-m ""` (#6855).
 - **`G004` (`logging-f-string`)** and the whole `G` family run with no `ignore`
   entry and no marker: log calls take a literal template plus positional args
   (SL-01-005). See [notes/structured-logging.md](structured-logging.md).

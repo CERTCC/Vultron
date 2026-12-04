@@ -167,7 +167,7 @@ Embargo Management (EM) is per-case, and Participant Embargo Consent (PEC) is pe
     | RSVP deadline | The time by which an invited participant must answer an embargo Invite |
     | Pocket veto | An embargo Invite that reaches its RSVP deadline without an answer, so the consent row moves to `TIMED_OUT` |
     | Lapse | A participant lapses when it agreed to an earlier embargo, but has not agreed to the revision that is now active |
-    | Threat signal | Public awareness, a public exploit, or observed attacks, each of which ends an active embargo early |
+    | Threat signal | Public awareness, a public exploit, or observed attacks; the first two end an active embargo early, and observed attacks should (VP-09-003) |
 
     The [Glossary](../../reference/glossary.md#embargo-and-timing) defines each term.
 
@@ -199,7 +199,7 @@ The time left at exit of such an embargo is the cost of the threat.
 | Time to deploy | Fix readiness of the first vendor ($\evF$) to fix deployment by deployer $k$ ($\evD_k$), per deployer |
 | Notification spread | Awareness of the first vendor ($\evV$) to awareness of the last vendor ($\evV$) |
 | Fix spread | Fix readiness of the first vendor ($\evF$) to fix readiness of the last vendor ($\evF$) |
-| Trailing-vendor gap | Fix readiness of the last vendor ($\evF$) to $\evEx$; negative when the embargo ended before every fix was ready |
+| Last-fix gap | Fix readiness of the last vendor ($\evF$) to $\evEx$; negative when the embargo ended before every fix was ready |
 
 Time to deploy starts at the first $\evF$ of any vendor in the case.
 The reason is the protocol rule for deployment (CSB-15-004).
@@ -210,8 +210,8 @@ Thus the case cannot give a time to deploy for each vendor.
 The spreads are Multi-Party CVD (MPCVD) measures.
 The Foundations model has one vendor, so it has no spreads.
 [Benchmarking MPCVD](./benchmarking_mpcvd.md) combines the outcomes of all vendors into one score, but does not decide how to combine them.
-The fix spread and the trailing-vendor gap show the cost of the slowest vendor directly.
-The fix spread shows how long the slowest vendor holds the case, and the trailing-vendor gap shows whether the embargo waited for the slowest vendor.
+The fix spread and the last-fix gap show the cost of the slowest vendor directly.
+The fix spread shows how long the slowest vendor holds the case, and the last-fix gap shows whether the embargo waited for the slowest vendor.
 
 ---
 
@@ -330,7 +330,7 @@ The table below shows how each group of metrics changes in a two-party case.
 | Intake and triage for the vendor, all embargo metrics, time to fix, closure, process health | No change |
 | Disclosure margins without $\evD$ | No change |
 | Notification spread, fix spread | Always zero, because the case has one vendor |
-| Trailing-vendor gap | The interval from the $\evF$ of the one vendor to $\evEx$ |
+| Last-fix gap | The interval from the $\evF$ of the one vendor to $\evEx$ |
 | Time to deploy, margins with $\evD$, public exposure, exploit exposure | Not available, unless the vendor also has the Deployer role |
 
 The deployment metrics need a participant with a deployment state.
@@ -364,7 +364,7 @@ These metrics include the process-health metrics, the pocket-veto rate, the laps
 |---|---|
 | Intake and triage | Time to validate, accept, judge, join; report to case |
 | Embargo | Decision latency, revisions, planned and actual length, time left at exit, exit cause, response latency, pocket-veto rate |
-| Fix and deployment | Time to fix and deploy; notification spread, fix spread, trailing-vendor gap |
+| Fix and deployment | Time to fix and deploy; notification spread, fix spread, last-fix gap |
 | Disclosure margins | $m(\evF \prec \evP)$, $m(\evD \prec \evP)$, $m(\evP \prec \evX)$, and the margin of every other desideratum |
 | Exposure | Time with $\evP$ or $\evX$ and no $\evD$ |
 | Closure | Case duration, time open after disclosure, embargo Invites timed out at close, transfer latency |

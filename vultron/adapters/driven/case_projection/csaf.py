@@ -18,8 +18,8 @@
 Renders a cut case as a CSAF 2.1 document through
 :func:`~vultron.wire.csaf.projection.render_csaf`.  The category is the one
 :func:`~vultron.wire.csaf.projection.csaf_category` selects for the cut's
-preview, so every call site that renders CSAF takes it from that one
-function (``csaf_base`` while the case holds no products, CSAF-06-004).
+preview and inputs, so every call site that renders CSAF takes it from that
+one function (CSAF-06-004).
 
 See also:
     - ``vultron/core/ports/case_projection.py`` — port Protocol
@@ -41,13 +41,14 @@ class CsafProjectionAdapter:
     def render(
         self, cut: ProjectionCut, inputs: ProjectionInputs
     ) -> dict[str, JsonValue]:
-        """Render *cut* with *inputs*, of the category its preview takes.
+        """Render *cut* with *inputs*, of the category they meet.
 
         Raises:
             VultronValidationError: When the preview shows no ledger
                 position, or the projecting actor's id has no origin.
         """
-        return render_csaf(cut, inputs, category=csaf_category(cut.preview))
+        category = csaf_category(cut.preview, inputs)
+        return render_csaf(cut, inputs, category=category)
 
 
 __all__ = ["CsafProjectionAdapter"]

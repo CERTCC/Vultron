@@ -140,13 +140,17 @@ check the task needs (`completeness-doctrine.md` § "Depth").
 
 **`inversion-halt`** (Gate 2 — the work inverts an issue/spec/ADR premise):
 
-1. Do **not** file autonomously and do **not** act on the new premise.
-2. Post the inversion-ask (see below): explain the overturned premise in plain
-   language and ask if/what to file.
-3. **On response**: act as directed (file and/or fix per the human's call).
-4. **On silence**: record `outcome: halted`, mark the PR draft/blocked, and
-   stop work on that finding. An inversion is a circuit breaker. The run
-   still writes its artifact (§ "A halted run").
+1. Do **not** file the inversion autonomously.
+2. Rewrite the premise where it is written (spec, note or ADR) so it states its
+   purpose and the case fits, and build on the rewrite
+   (`shared/deciding-and-queuing.md` § 4). When a "no" would throw away most of
+   that work, stop the finding instead of building it (§ 6 there).
+3. Post the inversion-ask (see below): explain the overturned premise in plain
+   language and ask whether it is real and what to file.
+4. **On response**: act as directed (file and/or fix per the human's call).
+5. **Until answered, on silence too**: record `outcome: halted` and keep the
+   PR in draft; the rewrite changes shared text, so it holds the PR (§ 7
+   there). The run still writes its artifact (§ "A halted run").
 
 **Pre-existing findings are not exempt (BW-07-009, BW-07-010).** A finding in a
 file this PR did not touch still gets an issue here, before the session ends — `Bug`,
@@ -435,9 +439,10 @@ The list is empty when no test maps to the diff, and `--pytest` then prints an
   integration-bearing path is gated by its importers like any other
   (ADR-0221).
 
-Run the command `targeted-tests --pytest` prints. It carries `-m ""` so
-integration-marked tests among the selected files are not deselected by the
-`addopts` default (PAD-18-011), and it names paths. When no test maps to the
+Run the command `targeted-tests --pytest` prints. It carries
+`-m 'not ci_only'` so integration-marked tests among the selected files are not
+deselected by the `addopts` default (PAD-18-011), the `ci_only` tests stay CI's
+(TB-14-013), and it names paths. When no test maps to the
 diff it is an `echo` that runs no test and exits 0:
 
 ```bash
@@ -558,7 +563,10 @@ green run as a pass (#3902).
    merger's pre-merge check (PAD-18-009, PAD-18-018), which re-runs `pr-ship`.
 
 2. **Mark the PR ready for review** (PAD-18-029), unless a result is
-   `halted` (§ "A halted run"). `wait-for-ci.sh` exited 0,
+   `halted` (§ "A halted run"). A body item marked `**Queued, holds this
+   PR:**` is a held result too (PAD-21-008): record it as `outcome: halted`
+   with the item named, and leave the draft. Count held items with the one
+   check in `shared/deciding-and-queuing.md` § 7. `wait-for-ci.sh` exited 0,
    which means every check on this exact head commit finished and passed, so
    the condition PAD-18-029 sets is met — and once it is met the transition
    is owed, not optional: a green draft may not be left a draft.
@@ -646,30 +654,31 @@ record `outcome: fixed`. If it cannot be finished, hold the PR (`outcome: halted
 draft/blocked). Silence is never approval to defer, and an unsupervised run has
 no DEFER. Do not present an attempt count in place of a measured remainder.
 
-**Gate 2 — `inversion-halt`**: do not file or act autonomously. Post the
+**Gate 2 — `inversion-halt`**: do not file autonomously. Build on the
+rewritten premise as § "inversion-halt" above says, then post the
 inversion-ask:
 
 > "This work overturns an assumption the issue/spec/ADR rested on:
 > <the premise, in plain language>. That may invalidate other issues or docs
 > that shared it. Is this a real inversion, and if so what should I file?"
 
-Wait for a response. **On silence: halt** — record `outcome: halted`, set the PR
-to draft/blocked, and stop work on that finding (§ "A halted run"). Do not
-proceed on the new premise unreviewed.
+**Until answered, on silence too: halt** — record `outcome: halted` and keep
+the PR in draft (§ "A halted run"). Do not merge the new premise unreviewed.
 
-**A decision a fix needs**: when a FAIL or IMPROVE fix turns on a choice you
-cannot make (two plausible behaviors, two conflicting specs), ask it per
-`completeness-doctrine.md` § "Ask, Then Finish" and apply the answer; as a
-sub-agent, return the `Question:` block instead. **On silence: halt** as for
-Gate 2 (`outcome: halted`, PR draft/blocked), with the question stated on the
-PR. Update the PR body's `Questions:`
+**A decision a fix needs**: when a FAIL or IMPROVE fix turns on a choice,
+`shared/deciding-and-queuing.md` says whether it is yours or queued. Decide a
+means choice and list it under the body's `## Decisions I made`. Ask a queued
+one per `completeness-doctrine.md` § "Ask, Then Finish", with your choice
+built; as a sub-agent, return the `Question:` block instead. **On silence**,
+the item stays queued in the body, and holds the PR (`outcome: halted`, PR
+draft) only when § 7 there says it does. Update the PR body's `Questions:`
 line with each question asked, and each one filed in its place.
 
 ### A halted run
 
 A halt holds the PR, not the run. Whichever path records `outcome: halted`
-(Gate 1 unfinished, Gate 2, or an unanswered decision), execute stops work on
-that finding and does not act on its open question, but finishes the rest:
+(Gate 1 unfinished, Gate 2, or a queued decision that holds the PR), execute
+goes no further on that finding than its own rule allows, but finishes the rest:
 the other findings, Phase 3b, the CI loop and Phase 6. So the artifact carries
 `merge_state` and `docs_refresh` like any other, and `pr-verify` lists the
 held finding as blocking (its Phase 6 step 4). The one step a halted run

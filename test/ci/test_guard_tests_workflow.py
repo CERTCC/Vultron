@@ -137,7 +137,7 @@ def test_the_job_runs_both_test_tiers_in_parallel() -> None:
     run = str(_guard_step()["run"])
 
     assert "uv run pytest" in run
-    # -m "": the unit and integration tiers both, as the mirror ran them.
+    # -m "": every tier (unit, integration and ci_only).
     assert '-m ""' in run
     assert "-n auto" in run
 

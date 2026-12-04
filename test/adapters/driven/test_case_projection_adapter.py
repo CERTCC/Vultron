@@ -46,7 +46,9 @@ def test_the_adapter_is_a_projection_port() -> None:
 def test_the_adapter_renders_the_category_the_selection_gives(
     profile: ProjectionProfile,
 ) -> None:
-    cut = ProjectionCut.of(projected_case(), projected_ledger(), profile)
+    cut = ProjectionCut.of(
+        projected_case(), projected_ledger(), profile, projector=PROJECTOR.id_
+    )
     inputs = ProjectionInputs(
         status=PublicationStatus.INTERIM,
         projecting_actor=PROJECTOR,
@@ -56,5 +58,5 @@ def test_the_adapter_renders_the_category_the_selection_gives(
     rendered = CsafProjectionAdapter().render(cut, inputs)
 
     assert rendered == render_csaf(
-        cut, inputs, category=csaf_category(cut.preview)
+        cut, inputs, category=csaf_category(cut.preview, inputs)
     )
