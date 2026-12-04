@@ -17,6 +17,7 @@
 
 import logging
 import re
+from re import Pattern
 from typing import Any
 
 import networkx as nx
@@ -50,7 +51,7 @@ class CVDmodel(CVDmodelNavigationMixin, CVDmodelScoringMixin):
 
     _D = DESIDERATA
 
-    def __init__(self):
+    def __init__(self) -> None:
         # the graph of states
         self.G: Any = None
 
@@ -74,7 +75,7 @@ class CVDmodel(CVDmodelNavigationMixin, CVDmodelScoringMixin):
 
         self._setup()
 
-    def _setup(self):
+    def _setup(self) -> None:
         """
         Setup the model once it has been instantiated
         """
@@ -124,7 +125,7 @@ class CVDmodel(CVDmodelNavigationMixin, CVDmodelScoringMixin):
         # construct a dataframe for states
         self.S_df = self._init_sdf()
 
-    def _construct_good_patterns(self):
+    def _construct_good_patterns(self) -> dict[Any, Any]:
         # construct a state regex pattern to correspond to each desiderata
         idx = self.idx
 
@@ -152,13 +153,13 @@ class CVDmodel(CVDmodelNavigationMixin, CVDmodelScoringMixin):
 
         return g
 
-    def _construct_bad_patterns(self):
+    def _construct_bad_patterns(self) -> dict[tuple[Any, Any], Any]:
         g = self._construct_good_patterns()
 
         _b = {(b, a): v.swapcase() for (a, b), v in g.items()}
         return _b
 
-    def _build_good(self):
+    def _build_good(self) -> dict[Pattern[Any], Any]:
         g = self._construct_good_patterns()
         f_d = self.f_d
 
@@ -167,7 +168,7 @@ class CVDmodel(CVDmodelNavigationMixin, CVDmodelScoringMixin):
 
         return _g
 
-    def _build_bad(self):
+    def _build_bad(self) -> dict[Pattern[Any], Any]:
         g = self._construct_good_patterns()
         f_d = self.f_d
 
@@ -176,7 +177,7 @@ class CVDmodel(CVDmodelNavigationMixin, CVDmodelScoringMixin):
 
         return _b
 
-    def _construct_index(self):
+    def _construct_index(self) -> dict[Any, Any]:
         # build a simple index of which position vfdpxa appear in the string
         _idx = {c: i for i, c in enumerate("vfdpxa")}
         idx = {}
@@ -233,10 +234,7 @@ class CVDmodel(CVDmodelNavigationMixin, CVDmodelScoringMixin):
         except PatternValidationError as e:
             raise CVDmodelError(e)  # noqa: B904  # ruff-baseline #3353
 
-        matches = []
-        for state in self.states:
-            if re.match(pat, state):
-                matches.append(state)
+        matches = [state for state in self.states if re.match(pat, state)]
         return matches
 
     @ensure_valid_state
@@ -289,7 +287,7 @@ class CVDmodel(CVDmodelNavigationMixin, CVDmodelScoringMixin):
         return {str(node): float(score) for node, score in pr.items()}
 
 
-def main():
+def main() -> None:
     m = CVDmodel()
     print("## Histories")
     for h in m.histories:

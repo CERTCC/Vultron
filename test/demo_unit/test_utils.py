@@ -39,18 +39,18 @@ _CASE_ACTOR = "http://vendor:7999/api/v2/actors/case-actor-abc123"
 class TestDlPath:
     """``dl_path`` builds the actor-scoped inspection path."""
 
-    def test_builds_a_collection_path_for_the_clients_own_actor(self):
+    def test_builds_a_collection_path_for_the_clients_own_actor(self) -> None:
         client = DataLayerClient(base_url=_NODE, actor_id=_VENDOR)
         assert (
             client.dl_path("VulnerabilityCases/")
             == "/actors/vendorco/datalayer/VulnerabilityCases/"
         )
 
-    def test_an_empty_key_addresses_the_whole_store(self):
+    def test_an_empty_key_addresses_the_whole_store(self) -> None:
         client = DataLayerClient(base_url=_NODE, actor_id=_VENDOR)
         assert client.dl_path() == "/actors/vendorco/datalayer/"
 
-    def test_sends_the_short_segment_not_the_canonical_uri(self):
+    def test_sends_the_short_segment_not_the_canonical_uri(self) -> None:
         """The server recomputes the canonical URI from its own base URL.
 
         Sending the full URI would embed the *client's* idea of the authority in
@@ -61,7 +61,7 @@ class TestDlPath:
         assert "http" not in path
         assert path.startswith("/actors/vendorco/")
 
-    def test_an_explicit_actor_id_overrides_the_clients_own(self):
+    def test_an_explicit_actor_id_overrides_the_clients_own(self) -> None:
         """A container hosts its actor plus the CaseActors it self-hosts
         (CP-08-003), so a read about a non-primary one has to say so."""
         client = DataLayerClient(base_url=_NODE, actor_id=_VENDOR)
@@ -70,13 +70,13 @@ class TestDlPath:
             == "/actors/case-actor-abc123/datalayer/cases/"
         )
 
-    def test_the_override_does_not_rebind_the_client(self):
+    def test_the_override_does_not_rebind_the_client(self) -> None:
         """A one-off cross-actor read must not change later reads."""
         client = DataLayerClient(base_url=_NODE, actor_id=_VENDOR)
         client.dl_path(actor_id=_CASE_ACTOR)
         assert client.dl_path() == "/actors/vendorco/datalayer/"
 
-    def test_raises_when_no_actor_is_available(self):
+    def test_raises_when_no_actor_is_available(self) -> None:
         """The documented ValueError, and the reason it is not a default.
 
         Defaulting to *some* actor would silently report another replica's state.
@@ -88,7 +88,7 @@ class TestDlPath:
         with pytest.raises(ValueError, match="requires an actor_id"):
             client.dl_path("VulnerabilityCases/")
 
-    def test_an_empty_actor_id_is_refused_at_construction(self):
+    def test_an_empty_actor_id_is_refused_at_construction(self) -> None:
         """``NonEmptyString``, so ``actor_id=""`` never reaches ``dl_path``.
 
         Otherwise it would surface there as "no actor id", pointing the reader at
@@ -99,7 +99,7 @@ class TestDlPath:
         with pytest.raises(ValidationError):
             DataLayerClient(base_url=_NODE, actor_id="")
 
-    def test_an_explicit_actor_id_works_on_an_unbound_client(self):
+    def test_an_explicit_actor_id_works_on_an_unbound_client(self) -> None:
         """A client used only for inbox/health endpoints stays usable."""
         client = DataLayerClient(base_url=_NODE)
         assert (
@@ -110,14 +110,14 @@ class TestDlPath:
 class TestIsSameNode:
     """Whether a ``POST /actors/`` would reach the container hosting the actor."""
 
-    def test_the_same_scheme_host_and_port_is_the_same_node(self):
+    def test_the_same_scheme_host_and_port_is_the_same_node(self) -> None:
         assert _is_same_node(_NODE, _VENDOR) is True
 
-    def test_a_differing_path_prefix_does_not_change_the_node(self):
+    def test_a_differing_path_prefix_does_not_change_the_node(self) -> None:
         """``/api/v2`` varies without changing which process answers."""
         assert _is_same_node(f"{_NODE}/api/v2", _VENDOR) is True
 
-    def test_a_different_host_is_a_different_node(self):
+    def test_a_different_host_is_a_different_node(self) -> None:
         assert (
             _is_same_node(
                 _NODE, "http://reporter:7999/api/v2/actors/finndervul"
@@ -125,14 +125,14 @@ class TestIsSameNode:
             is False
         )
 
-    def test_a_different_port_is_a_different_node(self):
+    def test_a_different_port_is_a_different_node(self) -> None:
         """Two containers on one host are two nodes, each with its own stores."""
         assert _is_same_node("http://vendor:8000", _VENDOR) is False
 
-    def test_a_different_scheme_is_a_different_node(self):
+    def test_a_different_scheme_is_a_different_node(self) -> None:
         assert _is_same_node("https://vendor:7999", _VENDOR) is False
 
-    def test_a_bare_actor_name_is_not_matched_to_a_node(self):
+    def test_a_bare_actor_name_is_not_matched_to_a_node(self) -> None:
         """A seeding helper must not conclude a bare name is hosted here."""
         assert _is_same_node(_NODE, "vendorco") is False
 
@@ -145,7 +145,7 @@ class TestExchangeActorRoster:
     depends on: the roster is slugs, not absolute URIs.
     """
 
-    def test_the_roster_names_actors_by_slug(self):
+    def test_the_roster_names_actors_by_slug(self) -> None:
         """A slug is expanded against the serving node's base URL (ADR-0073).
 
         An absolute URI here would be a foreign-authority id, which ``POST
@@ -155,12 +155,13 @@ class TestExchangeActorRoster:
         from vultron.demo.utils.environment import _EXCHANGE_ACTORS
 
         for slug, name, actor_type in _EXCHANGE_ACTORS:
-            assert "/" not in slug and ":" not in slug, (
-                f"{slug!r} must be a bare slug for the node to expand"
-            )
-            assert name and actor_type
+            failure = f"{slug!r} must be a bare slug for the node to expand"
+            assert "/" not in slug, failure
+            assert ":" not in slug, failure
+            assert name
+            assert actor_type
 
-    def test_the_roster_covers_the_three_exchange_roles(self):
+    def test_the_roster_covers_the_three_exchange_roles(self) -> None:
         """``discover_actors`` matches on these names, so a node seeded this way
         stays introspectable by role."""
         from vultron.demo.utils.environment import _EXCHANGE_ACTORS

@@ -64,7 +64,7 @@ def _case_merge_exists() -> bool:
     strict=True,
     reason=f"CM-32-001: no Owner-only split proposal exists yet. {_SPLIT_BUILD}",
 )
-def test_only_the_parent_owner_may_request_a_split():
+def test_only_the_parent_owner_may_request_a_split() -> None:
     assert _split_proposal_exists()
 
 
@@ -73,7 +73,7 @@ def test_only_the_parent_owner_may_request_a_split():
     strict=True,
     reason=f"CM-32-002: no split proposal answer exists yet. {_SPLIT_BUILD}",
 )
-def test_a_split_proposal_is_answered_like_any_case_proposal():
+def test_a_split_proposal_is_answered_like_any_case_proposal() -> None:
     assert _split_proposal_exists()
 
 
@@ -82,7 +82,7 @@ def test_a_split_proposal_is_answered_like_any_case_proposal():
     strict=True,
     reason=f"CM-32-003: no child case is created yet. {_SPLIT_BUILD}",
 )
-def test_the_parent_case_manager_creates_and_manages_the_child():
+def test_the_parent_case_manager_creates_and_manages_the_child() -> None:
     assert _split_proposal_exists()
 
 
@@ -91,7 +91,7 @@ def test_the_parent_case_manager_creates_and_manages_the_child():
     strict=True,
     reason=f"CM-32-004: nothing writes parent_cases yet. {_SPLIT_BUILD}",
 )
-def test_the_child_names_its_parent_by_id():
+def test_the_child_names_its_parent_by_id() -> None:
     assert _split_proposal_exists()
 
 
@@ -100,7 +100,7 @@ def test_the_child_names_its_parent_by_id():
     strict=True,
     reason=f"CM-32-005: nothing writes child_cases yet. {_SPLIT_BUILD}",
 )
-def test_the_parent_ledger_records_the_child_after_it_exists():
+def test_the_parent_ledger_records_the_child_after_it_exists() -> None:
     assert _split_proposal_exists()
 
 
@@ -109,7 +109,7 @@ def test_the_parent_ledger_records_the_child_after_it_exists():
     strict=True,
     reason=f"CM-32-006: no split family is read yet. {_SPLIT_BUILD}",
 )
-def test_siblings_are_read_from_the_parent():
+def test_siblings_are_read_from_the_parent() -> None:
     assert _split_proposal_exists()
 
 
@@ -119,7 +119,9 @@ def test_siblings_are_read_from_the_parent():
     strict=True,
     reason=f"CM-32-007: no child inherits an embargo yet. {_SPLIT_BUILD}",
 )
-def test_the_child_inherits_the_active_embargo_terms_as_a_new_embargo():
+def test_the_child_inherits_the_active_embargo_terms_as_a_new_embargo() -> (
+    None
+):
     assert _split_proposal_exists()
 
 
@@ -128,7 +130,7 @@ def test_the_child_inherits_the_active_embargo_terms_as_a_new_embargo():
     strict=True,
     reason=f"CM-32-008: no child case is created yet. {_SPLIT_BUILD}",
 )
-def test_a_parent_without_an_active_embargo_gives_the_child_none():
+def test_a_parent_without_an_active_embargo_gives_the_child_none() -> None:
     assert _split_proposal_exists()
 
 
@@ -137,7 +139,7 @@ def test_a_parent_without_an_active_embargo_gives_the_child_none():
     strict=True,
     reason=f"CM-32-009: no child case is created yet. {_SPLIT_BUILD}",
 )
-def test_the_child_copies_nothing_else_from_the_parent():
+def test_the_child_copies_nothing_else_from_the_parent() -> None:
     assert _split_proposal_exists()
 
 
@@ -146,7 +148,7 @@ def test_the_child_copies_nothing_else_from_the_parent():
     strict=True,
     reason=f"CM-32-010: no split proposal exists yet. {_SPLIT_BUILD}",
 )
-def test_the_child_report_is_new_and_written_by_the_splitter():
+def test_the_child_report_is_new_and_written_by_the_splitter() -> None:
     assert _split_proposal_exists()
 
 
@@ -155,7 +157,7 @@ def test_the_child_report_is_new_and_written_by_the_splitter():
     strict=True,
     reason=f"CM-32-011: no child initialization exists yet. {_SPLIT_BUILD}",
 )
-def test_the_child_seats_only_its_case_manager_and_owner():
+def test_the_child_seats_only_its_case_manager_and_owner() -> None:
     assert _split_proposal_exists()
 
 
@@ -164,7 +166,7 @@ def test_the_child_seats_only_its_case_manager_and_owner():
     strict=True,
     reason=f"CM-32-012: no child case is created yet. {_SPLIT_BUILD}",
 )
-def test_a_child_participant_never_reaches_the_parent():
+def test_a_child_participant_never_reaches_the_parent() -> None:
     assert _split_proposal_exists()
 
 
@@ -174,7 +176,7 @@ def test_a_child_participant_never_reaches_the_parent():
     strict=True,
     reason=f"CM-32-013: no split-family embargo notice exists yet. {_SPLIT_BUILD}",
 )
-def test_an_earlier_child_end_time_is_announced_to_the_family_first():
+def test_an_earlier_child_end_time_is_announced_to_the_family_first() -> None:
     assert _family_notice_exists()
 
 
@@ -184,7 +186,7 @@ def test_an_earlier_child_end_time_is_announced_to_the_family_first():
     strict=True,
     reason=f"CM-32-014: no split-family embargo notice exists yet. {_SPLIT_BUILD}",
 )
-def test_an_agreed_embargo_change_is_announced_to_the_family():
+def test_an_agreed_embargo_change_is_announced_to_the_family() -> None:
     assert _family_notice_exists()
 
 
@@ -193,7 +195,7 @@ def test_an_agreed_embargo_change_is_announced_to_the_family():
     strict=True,
     reason=f"CM-32-015: no split-family embargo notice exists yet. {_SPLIT_BUILD}",
 )
-def test_a_family_notice_is_committed_and_changes_no_embargo():
+def test_a_family_notice_is_committed_and_changes_no_embargo() -> None:
     assert _family_notice_exists()
 
 
@@ -202,7 +204,7 @@ def test_a_family_notice_is_committed_and_changes_no_embargo():
     strict=True,
     reason=f"CM-32-016: no split family exists to hold at one CASE_MANAGER yet. {_SPLIT_BUILD}",
 )
-def test_a_family_member_case_manager_role_cannot_be_delegated_away():
+def test_a_family_member_case_manager_role_cannot_be_delegated_away() -> None:
     assert _split_proposal_exists()
 
 
@@ -213,7 +215,7 @@ def test_a_family_member_case_manager_role_cannot_be_delegated_away():
         f"CM-32-017: no Owner-only split proposal exists yet. {_SPLIT_BUILD}"
     ),
 )
-def test_a_split_proposal_from_a_non_owner_is_refused():
+def test_a_split_proposal_from_a_non_owner_is_refused() -> None:
     assert _split_proposal_exists()
 
 
@@ -222,7 +224,7 @@ def test_a_split_proposal_from_a_non_owner_is_refused():
     strict=True,
     reason=f"CM-32-018: no split proposal answer exists yet. {_SPLIT_BUILD}",
 )
-def test_a_redelivered_split_proposal_creates_no_second_child():
+def test_a_redelivered_split_proposal_creates_no_second_child() -> None:
     assert _split_proposal_exists()
 
 
@@ -231,7 +233,7 @@ def test_a_redelivered_split_proposal_creates_no_second_child():
     strict=True,
     reason=f"CM-32-019: no child case is created yet. {_SPLIT_BUILD}",
 )
-def test_the_parent_case_manager_manages_the_child():
+def test_the_parent_case_manager_manages_the_child() -> None:
     assert _split_proposal_exists()
 
 
@@ -240,7 +242,7 @@ def test_the_parent_case_manager_manages_the_child():
     strict=True,
     reason=f"CM-32-020: no child case is created yet. {_SPLIT_BUILD}",
 )
-def test_the_child_is_attributed_to_the_splitter():
+def test_the_child_is_attributed_to_the_splitter() -> None:
     assert _split_proposal_exists()
 
 
@@ -249,7 +251,7 @@ def test_the_child_is_attributed_to_the_splitter():
     strict=True,
     reason=f"CM-32-021: no child case is created yet. {_SPLIT_BUILD}",
 )
-def test_the_child_genesis_hash_is_its_own():
+def test_the_child_genesis_hash_is_its_own() -> None:
     assert _split_proposal_exists()
 
 
@@ -258,7 +260,7 @@ def test_the_child_genesis_hash_is_its_own():
     strict=True,
     reason=f"CM-32-022: nothing writes the split links yet. {_SPLIT_BUILD}",
 )
-def test_split_cross_references_are_case_ids():
+def test_split_cross_references_are_case_ids() -> None:
     assert _split_proposal_exists()
 
 
@@ -267,7 +269,7 @@ def test_split_cross_references_are_case_ids():
     strict=True,
     reason=f"CM-32-023: nothing writes child_cases yet. {_SPLIT_BUILD}",
 )
-def test_a_parent_replica_takes_the_child_link_from_the_ledger():
+def test_a_parent_replica_takes_the_child_link_from_the_ledger() -> None:
     assert _split_proposal_exists()
 
 
@@ -276,7 +278,7 @@ def test_a_parent_replica_takes_the_child_link_from_the_ledger():
     strict=True,
     reason=f"CM-32-024: no child case is created yet. {_SPLIT_BUILD}",
 )
-def test_a_split_writes_no_sibling_cases():
+def test_a_split_writes_no_sibling_cases() -> None:
     assert _split_proposal_exists()
 
 
@@ -285,7 +287,7 @@ def test_a_split_writes_no_sibling_cases():
     strict=True,
     reason="CM-32-025: no case merge exists yet. Tracked by #3702.",
 )
-def test_a_merge_records_no_merged_case_in_child_cases():
+def test_a_merge_records_no_merged_case_in_child_cases() -> None:
     assert _case_merge_exists()
 
 
@@ -294,7 +296,7 @@ def test_a_merge_records_no_merged_case_in_child_cases():
     strict=True,
     reason=f"CM-32-026: no child inherits an embargo yet. {_SPLIT_BUILD}",
 )
-def test_the_owner_agrees_to_the_child_embargo():
+def test_the_owner_agrees_to_the_child_embargo() -> None:
     assert _split_proposal_exists()
 
 
@@ -303,7 +305,7 @@ def test_the_owner_agrees_to_the_child_embargo():
     strict=True,
     reason=f"CM-32-027: no child inherits an embargo yet. {_SPLIT_BUILD}",
 )
-def test_no_parent_consent_row_carries_over():
+def test_no_parent_consent_row_carries_over() -> None:
     assert _split_proposal_exists()
 
 
@@ -312,7 +314,7 @@ def test_no_parent_consent_row_carries_over():
     strict=True,
     reason=f"CM-32-028: no child inherits an embargo yet. {_SPLIT_BUILD}",
 )
-def test_no_open_parent_proposal_is_inherited():
+def test_no_open_parent_proposal_is_inherited() -> None:
     assert _split_proposal_exists()
 
 
@@ -321,7 +323,7 @@ def test_no_open_parent_proposal_is_inherited():
     strict=True,
     reason=f"CM-32-029: no child case is created yet. {_SPLIT_BUILD}",
 )
-def test_no_default_embargo_runs_for_a_child():
+def test_no_default_embargo_runs_for_a_child() -> None:
     assert _split_proposal_exists()
 
 
@@ -330,7 +332,7 @@ def test_no_default_embargo_runs_for_a_child():
     strict=True,
     reason=f"CM-32-030: no child case is created yet. {_SPLIT_BUILD}",
 )
-def test_the_child_ledger_begins_at_its_own_genesis():
+def test_the_child_ledger_begins_at_its_own_genesis() -> None:
     assert _split_proposal_exists()
 
 
@@ -339,7 +341,7 @@ def test_the_child_ledger_begins_at_its_own_genesis():
     strict=True,
     reason=f"CM-32-031: no split proposal exists yet. {_SPLIT_BUILD}",
 )
-def test_the_split_report_is_the_child_only_report():
+def test_the_split_report_is_the_child_only_report() -> None:
     assert _split_proposal_exists()
 
 
@@ -348,7 +350,7 @@ def test_the_split_report_is_the_child_only_report():
     strict=True,
     reason=f"CM-32-032: no split proposal exists yet. {_SPLIT_BUILD}",
 )
-def test_child_stub_invites_carry_the_split_stub_summary():
+def test_child_stub_invites_carry_the_split_stub_summary() -> None:
     assert _split_proposal_exists()
 
 
@@ -357,7 +359,9 @@ def test_child_stub_invites_carry_the_split_stub_summary():
     strict=True,
     reason=f"CM-32-033: no split proposal exists yet. {_SPLIT_BUILD}",
 )
-def test_a_split_proposal_with_a_parent_report_or_no_summary_is_refused():
+def test_a_split_proposal_with_a_parent_report_or_no_summary_is_refused() -> (
+    None
+):
     assert _split_proposal_exists()
 
 
@@ -366,7 +370,7 @@ def test_a_split_proposal_with_a_parent_report_or_no_summary_is_refused():
     strict=True,
     reason=f"CM-32-034: no child initialization exists yet. {_SPLIT_BUILD}",
 )
-def test_child_initialization_skips_the_reporter_steps():
+def test_child_initialization_skips_the_reporter_steps() -> None:
     assert _split_proposal_exists()
 
 
@@ -375,7 +379,7 @@ def test_child_initialization_skips_the_reporter_steps():
     strict=True,
     reason=f"CM-32-035: no child initialization exists yet. {_SPLIT_BUILD}",
 )
-def test_child_initialization_seats_the_case_manager_and_owner():
+def test_child_initialization_seats_the_case_manager_and_owner() -> None:
     assert _split_proposal_exists()
 
 
@@ -384,7 +388,7 @@ def test_child_initialization_seats_the_case_manager_and_owner():
     strict=True,
     reason=f"CM-32-036: no child initialization exists yet. {_SPLIT_BUILD}",
 )
-def test_authoring_the_child_report_gives_no_reporter_role():
+def test_authoring_the_child_report_gives_no_reporter_role() -> None:
     assert _split_proposal_exists()
 
 
@@ -393,7 +397,7 @@ def test_authoring_the_child_report_gives_no_reporter_role():
     strict=True,
     reason=f"CM-32-037: no child initialization exists yet. {_SPLIT_BUILD}",
 )
-def test_no_child_invite_before_the_creation_entry():
+def test_no_child_invite_before_the_creation_entry() -> None:
     assert _split_proposal_exists()
 
 
@@ -402,7 +406,7 @@ def test_no_child_invite_before_the_creation_entry():
     strict=True,
     reason=f"CM-32-038: no child case is created yet. {_SPLIT_BUILD}",
 )
-def test_parent_recipients_exclude_a_child_only_participant():
+def test_parent_recipients_exclude_a_child_only_participant() -> None:
     assert _split_proposal_exists()
 
 
@@ -411,7 +415,7 @@ def test_parent_recipients_exclude_a_child_only_participant():
     strict=True,
     reason=f"CM-32-039: no child case is created yet. {_SPLIT_BUILD}",
 )
-def test_a_child_only_participant_gets_no_parent_entry():
+def test_a_child_only_participant_gets_no_parent_entry() -> None:
     assert _split_proposal_exists()
 
 
@@ -422,7 +426,7 @@ def test_a_child_only_participant_gets_no_parent_entry():
         f"CM-32-040: no split-family embargo notice exists yet. {_SPLIT_BUILD}"
     ),
 )
-def test_an_earlier_end_notice_carries_id_end_time_and_rationale():
+def test_an_earlier_end_notice_carries_id_end_time_and_rationale() -> None:
     assert _family_notice_exists()
 
 
@@ -433,7 +437,7 @@ def test_an_earlier_end_notice_carries_id_end_time_and_rationale():
         f"CM-32-041: no split-family embargo notice exists yet. {_SPLIT_BUILD}"
     ),
 )
-def test_the_earlier_end_rationale_is_on_the_child_ledger():
+def test_the_earlier_end_rationale_is_on_the_child_ledger() -> None:
     assert _family_notice_exists()
 
 
@@ -444,7 +448,7 @@ def test_the_earlier_end_rationale_is_on_the_child_ledger():
         f"CM-32-042: no split-family embargo notice exists yet. {_SPLIT_BUILD}"
     ),
 )
-def test_an_earlier_end_proposal_with_no_rationale_is_refused():
+def test_an_earlier_end_proposal_with_no_rationale_is_refused() -> None:
     assert _family_notice_exists()
 
 
@@ -455,7 +459,7 @@ def test_an_earlier_end_proposal_with_no_rationale_is_refused():
         f"CM-32-043: no split-family embargo notice exists yet. {_SPLIT_BUILD}"
     ),
 )
-def test_a_family_notice_changes_no_em_state_or_consent():
+def test_a_family_notice_changes_no_em_state_or_consent() -> None:
     assert _family_notice_exists()
 
 
@@ -466,7 +470,7 @@ def test_a_family_notice_changes_no_em_state_or_consent():
         f"CM-32-044: no split-family embargo notice exists yet. {_SPLIT_BUILD}"
     ),
 )
-def test_a_family_notice_carries_only_three_items():
+def test_a_family_notice_carries_only_three_items() -> None:
     assert _family_notice_exists()
 
 
@@ -478,5 +482,5 @@ def test_a_family_notice_carries_only_three_items():
         f"{_SPLIT_BUILD}"
     ),
 )
-def test_a_delegation_out_of_the_family_is_refused():
+def test_a_delegation_out_of_the_family_is_refused() -> None:
     assert _split_proposal_exists()

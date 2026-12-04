@@ -20,6 +20,7 @@ Tests for the report trigger endpoints
 Verifies TB-01 through TB-07 requirements from specs/triggerable-behaviors.yaml.
 """
 
+from collections.abc import Iterator
 from unittest.mock import AsyncMock, patch
 
 import pytest
@@ -30,6 +31,7 @@ from test.support.case_owner import CASE_OWNER_ID
 from test.support.embargo_register import register
 from test.support.future_dates import days_from_now
 from test.support.objects import make
+from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.adapters.driving.fastapi.deps import get_trigger_dl
 from vultron.adapters.driving.fastapi.routers import (
     trigger_report as trigger_report_router,
@@ -37,7 +39,9 @@ from vultron.adapters.driving.fastapi.routers import (
 from vultron.core.models.dimensions import (
     RmDimension,
 )
+from vultron.core.models.embargo_event import EmbargoEvent
 from vultron.core.models.offer_record import VultronOfferRecord
+from vultron.core.models.report import VulnerabilityReport
 from vultron.core.models.report_case_link import VultronReportCaseLink
 from vultron.core.states.rm import RM
 from vultron.enums.roles import CVDRole
@@ -62,7 +66,7 @@ _FLUSH = "vultron.adapters.driving.fastapi.trigger_runner.outbox_handler"
 
 
 @pytest.fixture(autouse=True)
-def _no_outbox_delivery():
+def _no_outbox_delivery() -> Iterator[None]:
     """Suppress real outbox delivery for every test in this module.
 
     ``outbox_handler`` uses HTTP with exponential-backoff retries.  When
@@ -76,7 +80,7 @@ def _no_outbox_delivery():
 
 
 @pytest.fixture
-def client_triggers(dl):
+def client_triggers(dl: SqliteDataLayer) -> Iterator[TestClient]:
     """The report router over the ``dl`` store: one override reaches both the
     dispatcher and the flush (TRIG-06-002)."""
     app = FastAPI()
@@ -88,7 +92,7 @@ def client_triggers(dl):
 
 
 @pytest.fixture
-def report(dl, actor):
+def report(dl: SqliteDataLayer, actor: as_Service) -> VulnerabilityReport:
     report_obj = make(
         as_VulnerabilityReport,
         name="Test Vulnerability",
@@ -99,14 +103,19 @@ def report(dl, actor):
 
 
 @pytest.fixture
-def reporter(dl):
+def reporter(dl: SqliteDataLayer) -> as_Service:
     reporter_obj = make(as_Service, name="Finder Co")
     dl.create(reporter_obj)
     return reporter_obj
 
 
 @pytest.fixture
-def offer(dl, report, actor, reporter):
+def offer(
+    dl: SqliteDataLayer,
+    report: VulnerabilityReport,
+    actor: as_Service,
+    reporter: as_Service,
+) -> as_Offer:
     offer_obj = make(
         as_Offer,
         actor=reporter.id_,
@@ -125,7 +134,9 @@ def offer(dl, report, actor, reporter):
 
 
 @pytest.fixture
-def received_report(dl, actor, report):
+def received_report(
+    dl: SqliteDataLayer, actor: as_Service, report: VulnerabilityReport
+) -> VulnerabilityReport:
     """Pre-create a VulnerabilityCase with embargo for the report at RM.RECEIVED.
 
     ADR-0041: vendor tree no longer creates VulnerabilityCase.  Create one
@@ -185,13 +196,17 @@ def received_report(dl, actor, report):
 
 
 @pytest.fixture
-def invalid_report(dl, report, actor):
+def invalid_report(
+    dl: SqliteDataLayer, report: VulnerabilityReport, actor: as_Service
+) -> VulnerabilityReport:
     """Pre-seed RM.INVALID for reject triggers (INVALID→CLOSED is valid per BTND-10-001)."""
     dl.create(VultronReportCaseLink(report_id=report.id_, rm_state=RM.INVALID))
     return report
 
 
-def _seed_owner_case(dl, actor_id, report_id):
+def _seed_owner_case(
+    dl: SqliteDataLayer, actor_id: str, report_id: str
+) -> None:
     """Seed a VulnerabilityCase where *actor_id* is CASE_OWNER with a CASE_MANAGER for routing."""
     from vultron.core.models.case import VulnerabilityCase
     from vultron.core.models.case_participant import CaseParticipant
@@ -222,7 +237,9 @@ def _seed_owner_case(dl, actor_id, report_id):
 
 
 @pytest.fixture
-def owner_case_report(dl, report, actor):
+def owner_case_report(
+    dl: SqliteDataLayer, report: VulnerabilityReport, actor: as_Service
+) -> VulnerabilityReport:
     """A report a case holds; actor is its CASE_OWNER at RM.ACCEPTED."""
     _seed_owner_case(dl, actor.id_, report.id_)
     dl.create(
@@ -232,7 +249,7 @@ def owner_case_report(dl, report, actor):
 
 
 @pytest.fixture
-def non_report_object(dl):
+def non_report_object(dl: SqliteDataLayer) -> EmbargoEvent:
     """An as_EmbargoEvent stored in the datalayer — not an Offer."""
     from vultron.wire.as2.vocab.objects.embargo_event import as_EmbargoEvent
 
@@ -251,8 +268,11 @@ def non_report_object(dl):
 
 
 def test_trigger_validate_report_returns_202(
-    client_triggers, actor, offer, received_report
-):
+    client_triggers: TestClient,
+    actor: as_Service,
+    offer: as_Offer,
+    received_report: VulnerabilityReport,
+) -> None:
     """TB-01-002: POST /actors/{id}/trigger/validate-report returns HTTP 202."""
     resp = client_triggers.post(
         f"/actors/{actor.id_}/trigger/validate-report",
@@ -262,8 +282,11 @@ def test_trigger_validate_report_returns_202(
 
 
 def test_trigger_validate_report_response_contains_activity_key(
-    client_triggers, actor, offer, received_report
-):
+    client_triggers: TestClient,
+    actor: as_Service,
+    offer: as_Offer,
+    received_report: VulnerabilityReport,
+) -> None:
     """TB-04-001: Successful trigger response body contains 'activity' key."""
     resp = client_triggers.post(
         f"/actors/{actor.id_}/trigger/validate-report",
@@ -275,8 +298,8 @@ def test_trigger_validate_report_response_contains_activity_key(
 
 
 def test_trigger_validate_report_missing_offer_id_returns_422(
-    client_triggers, actor
-):
+    client_triggers: TestClient, actor: as_Service
+) -> None:
     """TB-03-001: Request missing offer_id returns HTTP 422."""
     resp = client_triggers.post(
         f"/actors/{actor.id_}/trigger/validate-report",
@@ -286,8 +309,11 @@ def test_trigger_validate_report_missing_offer_id_returns_422(
 
 
 def test_trigger_validate_report_ignores_unknown_fields(
-    client_triggers, actor, offer, received_report
-):
+    client_triggers: TestClient,
+    actor: as_Service,
+    offer: as_Offer,
+    received_report: VulnerabilityReport,
+) -> None:
     """TB-03-002: Unknown fields in request body are silently ignored."""
     resp = client_triggers.post(
         f"/actors/{actor.id_}/trigger/validate-report",
@@ -300,7 +326,9 @@ def test_trigger_validate_report_ignores_unknown_fields(
     assert resp.status_code == status.HTTP_202_ACCEPTED
 
 
-def test_trigger_validate_report_unknown_actor_returns_404(client_triggers):
+def test_trigger_validate_report_unknown_actor_returns_404(
+    client_triggers: TestClient,
+) -> None:
     """HTTP-03-005: Unknown actor_id returns HTTP 404 with structured body."""
     resp = client_triggers.post(
         "/actors/nonexistent-actor/trigger/validate-report",
@@ -316,8 +344,8 @@ def test_trigger_validate_report_unknown_actor_returns_404(client_triggers):
 
 
 def test_trigger_validate_report_unknown_offer_returns_404(
-    client_triggers, actor
-):
+    client_triggers: TestClient, actor: as_Service
+) -> None:
     """HTTP-03-005: Unknown offer_id returns HTTP 404 with structured body."""
     resp = client_triggers.post(
         f"/actors/{actor.id_}/trigger/validate-report",
@@ -329,8 +357,11 @@ def test_trigger_validate_report_unknown_offer_returns_404(
 
 
 def test_trigger_validate_report_with_note_returns_202(
-    client_triggers, actor, offer, received_report
-):
+    client_triggers: TestClient,
+    actor: as_Service,
+    offer: as_Offer,
+    received_report: VulnerabilityReport,
+) -> None:
     """TB-03-003: Optional note field is accepted and does not cause errors."""
     resp = client_triggers.post(
         f"/actors/{actor.id_}/trigger/validate-report",
@@ -341,8 +372,12 @@ def test_trigger_validate_report_with_note_returns_202(
 
 @pytest.mark.spec("RSH-08-006")
 def test_trigger_validate_report_sends_to_case_manager_and_writes_nothing(
-    client_triggers, dl, actor, offer, received_report
-):
+    client_triggers: TestClient,
+    dl: SqliteDataLayer,
+    actor: as_Service,
+    offer: as_Offer,
+    received_report: VulnerabilityReport,
+) -> None:
     """TB-07-001: validate-report sends the move to the CASE_MANAGER.
 
     The trigger checks RM.RECEIVED → RM.VALID and sends; it writes nothing
@@ -352,7 +387,9 @@ def test_trigger_validate_report_sends_to_case_manager_and_writes_nothing(
     """
     from vultron.core.participants.authority import resolve_case_manager_id
 
-    case_obj = dl.find_case_by_report_id(offer.object_)
+    report_id = offer.object_
+    assert isinstance(report_id, str)
+    case_obj = dl.find_case_by_report_id(report_id)
     assert case_obj is not None
     case_manager_id = resolve_case_manager_id(case_obj, dl)
     assert case_manager_id is not None
@@ -370,17 +407,18 @@ def test_trigger_validate_report_sends_to_case_manager_and_writes_nothing(
     assert activity is not None
     assert getattr(activity, "to", None) == [case_manager_id]
 
-    link_id = VultronReportCaseLink.build_id(offer.object_)
+    link_id = VultronReportCaseLink.build_id(report_id)
     link = dl.read(link_id)
-    assert (
-        isinstance(link, VultronReportCaseLink)
-        and link.rm_state == RM.RECEIVED
-    ), "The validate-report trigger must not latch its own report link"
+    failure = "The validate-report trigger must not latch its own report link"
+    assert isinstance(link, VultronReportCaseLink), failure
+    assert link.rm_state == RM.RECEIVED, failure
 
 
 def test_trigger_validate_report_non_report_offer_returns_404(
-    client_triggers, actor, non_report_object
-):
+    client_triggers: TestClient,
+    actor: as_Service,
+    non_report_object: EmbargoEvent,
+) -> None:
     """validate-report returns 404 when no VultronOfferRecord exists for the offer_id.
 
     Per ADR-0035: _resolve_offer_and_report reads VultronOfferRecord; a non-offer
@@ -399,8 +437,11 @@ def test_trigger_validate_report_non_report_offer_returns_404(
 
 
 def test_trigger_invalidate_report_returns_202(
-    client_triggers, actor, offer, invalid_report
-):
+    client_triggers: TestClient,
+    actor: as_Service,
+    offer: as_Offer,
+    invalid_report: VulnerabilityReport,
+) -> None:
     """TB-01-002: POST /actors/{id}/trigger/invalidate-report returns HTTP 202."""
     resp = client_triggers.post(
         f"/actors/{actor.id_}/trigger/invalidate-report",
@@ -410,8 +451,11 @@ def test_trigger_invalidate_report_returns_202(
 
 
 def test_trigger_invalidate_report_response_contains_activity_key(
-    client_triggers, actor, offer, invalid_report
-):
+    client_triggers: TestClient,
+    actor: as_Service,
+    offer: as_Offer,
+    invalid_report: VulnerabilityReport,
+) -> None:
     """TB-04-001: Successful trigger response body contains 'activity' key."""
     resp = client_triggers.post(
         f"/actors/{actor.id_}/trigger/invalidate-report",
@@ -424,8 +468,8 @@ def test_trigger_invalidate_report_response_contains_activity_key(
 
 
 def test_trigger_invalidate_report_missing_offer_id_returns_422(
-    client_triggers, actor
-):
+    client_triggers: TestClient, actor: as_Service
+) -> None:
     """TB-03-001: Request missing offer_id returns HTTP 422."""
     resp = client_triggers.post(
         f"/actors/{actor.id_}/trigger/invalidate-report",
@@ -435,8 +479,11 @@ def test_trigger_invalidate_report_missing_offer_id_returns_422(
 
 
 def test_trigger_invalidate_report_ignores_unknown_fields(
-    client_triggers, actor, offer, invalid_report
-):
+    client_triggers: TestClient,
+    actor: as_Service,
+    offer: as_Offer,
+    invalid_report: VulnerabilityReport,
+) -> None:
     """TB-03-002: Unknown fields in request body are silently ignored."""
     resp = client_triggers.post(
         f"/actors/{actor.id_}/trigger/invalidate-report",
@@ -445,7 +492,9 @@ def test_trigger_invalidate_report_ignores_unknown_fields(
     assert resp.status_code == status.HTTP_202_ACCEPTED
 
 
-def test_trigger_invalidate_report_unknown_actor_returns_404(client_triggers):
+def test_trigger_invalidate_report_unknown_actor_returns_404(
+    client_triggers: TestClient,
+) -> None:
     """HTTP-03-005: Unknown actor_id returns HTTP 404 with structured body."""
     resp = client_triggers.post(
         "/actors/nonexistent/trigger/invalidate-report",
@@ -457,8 +506,8 @@ def test_trigger_invalidate_report_unknown_actor_returns_404(client_triggers):
 
 
 def test_trigger_invalidate_report_unknown_offer_returns_404(
-    client_triggers, actor
-):
+    client_triggers: TestClient, actor: as_Service
+) -> None:
     """HTTP-03-005: Unknown offer_id returns HTTP 404."""
     resp = client_triggers.post(
         f"/actors/{actor.id_}/trigger/invalidate-report",
@@ -468,8 +517,12 @@ def test_trigger_invalidate_report_unknown_offer_returns_404(
 
 
 def test_trigger_invalidate_report_adds_activity_to_outbox(
-    client_triggers, dl, actor, offer, invalid_report
-):
+    client_triggers: TestClient,
+    dl: SqliteDataLayer,
+    actor: as_Service,
+    offer: as_Offer,
+    invalid_report: VulnerabilityReport,
+) -> None:
     """TB-07-001: Successful trigger adds a new activity to actor's outbox."""
     outbox_before = set(dl.outbox_list())
 
@@ -484,8 +537,11 @@ def test_trigger_invalidate_report_adds_activity_to_outbox(
 
 
 def test_trigger_invalidate_report_with_note_returns_202(
-    client_triggers, actor, offer, invalid_report
-):
+    client_triggers: TestClient,
+    actor: as_Service,
+    offer: as_Offer,
+    invalid_report: VulnerabilityReport,
+) -> None:
     """TB-03-003: Optional note field is accepted."""
     resp = client_triggers.post(
         f"/actors/{actor.id_}/trigger/invalidate-report",
@@ -498,8 +554,10 @@ def test_trigger_invalidate_report_with_note_returns_202(
 
 
 def test_trigger_invalidate_report_non_report_offer_returns_404(
-    client_triggers, actor, non_report_object
-):
+    client_triggers: TestClient,
+    actor: as_Service,
+    non_report_object: EmbargoEvent,
+) -> None:
     """invalidate-report returns 404 when no VultronOfferRecord exists for the offer_id.
 
     Per ADR-0035: _resolve_offer_and_report reads VultronOfferRecord; a non-offer
@@ -518,8 +576,11 @@ def test_trigger_invalidate_report_non_report_offer_returns_404(
 
 
 def test_trigger_reject_report_returns_202(
-    client_triggers, actor, offer, invalid_report
-):
+    client_triggers: TestClient,
+    actor: as_Service,
+    offer: as_Offer,
+    invalid_report: VulnerabilityReport,
+) -> None:
     """TB-01-002: POST /actors/{id}/trigger/reject-report returns HTTP 202."""
     resp = client_triggers.post(
         f"/actors/{actor.id_}/trigger/reject-report",
@@ -529,8 +590,11 @@ def test_trigger_reject_report_returns_202(
 
 
 def test_trigger_reject_report_response_contains_activity_key(
-    client_triggers, actor, offer, invalid_report
-):
+    client_triggers: TestClient,
+    actor: as_Service,
+    offer: as_Offer,
+    invalid_report: VulnerabilityReport,
+) -> None:
     """TB-04-001: Successful trigger response body contains 'activity' key."""
     resp = client_triggers.post(
         f"/actors/{actor.id_}/trigger/reject-report",
@@ -543,8 +607,11 @@ def test_trigger_reject_report_response_contains_activity_key(
 
 
 def test_trigger_reject_report_missing_note_returns_422(
-    client_triggers, actor, offer, invalid_report
-):
+    client_triggers: TestClient,
+    actor: as_Service,
+    offer: as_Offer,
+    invalid_report: VulnerabilityReport,
+) -> None:
     """TRIG-03-004: reject-report without note field returns HTTP 422."""
     resp = client_triggers.post(
         f"/actors/{actor.id_}/trigger/reject-report",
@@ -554,8 +621,12 @@ def test_trigger_reject_report_missing_note_returns_422(
 
 
 def test_trigger_reject_report_empty_note_emits_warning(
-    client_triggers, actor, offer, invalid_report, caplog
-):
+    client_triggers: TestClient,
+    actor: as_Service,
+    offer: as_Offer,
+    invalid_report: VulnerabilityReport,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
     """TRIG-03-004: reject-report with empty note emits a WARNING."""
     import logging
 
@@ -569,8 +640,8 @@ def test_trigger_reject_report_empty_note_emits_warning(
 
 
 def test_trigger_reject_report_missing_offer_id_returns_422(
-    client_triggers, actor
-):
+    client_triggers: TestClient, actor: as_Service
+) -> None:
     """TB-03-001: Request missing offer_id returns HTTP 422."""
     resp = client_triggers.post(
         f"/actors/{actor.id_}/trigger/reject-report",
@@ -580,8 +651,11 @@ def test_trigger_reject_report_missing_offer_id_returns_422(
 
 
 def test_trigger_reject_report_ignores_unknown_fields(
-    client_triggers, actor, offer, invalid_report
-):
+    client_triggers: TestClient,
+    actor: as_Service,
+    offer: as_Offer,
+    invalid_report: VulnerabilityReport,
+) -> None:
     """TB-03-002: Unknown fields in request body are silently ignored."""
     resp = client_triggers.post(
         f"/actors/{actor.id_}/trigger/reject-report",
@@ -590,7 +664,9 @@ def test_trigger_reject_report_ignores_unknown_fields(
     assert resp.status_code == status.HTTP_202_ACCEPTED
 
 
-def test_trigger_reject_report_unknown_actor_returns_404(client_triggers):
+def test_trigger_reject_report_unknown_actor_returns_404(
+    client_triggers: TestClient,
+) -> None:
     """HTTP-03-005: Unknown actor_id returns HTTP 404 with structured body."""
     resp = client_triggers.post(
         "/actors/nonexistent/trigger/reject-report",
@@ -602,8 +678,8 @@ def test_trigger_reject_report_unknown_actor_returns_404(client_triggers):
 
 
 def test_trigger_reject_report_unknown_offer_returns_404(
-    client_triggers, actor
-):
+    client_triggers: TestClient, actor: as_Service
+) -> None:
     """HTTP-03-005: Unknown offer_id returns HTTP 404."""
     resp = client_triggers.post(
         f"/actors/{actor.id_}/trigger/reject-report",
@@ -613,8 +689,12 @@ def test_trigger_reject_report_unknown_offer_returns_404(
 
 
 def test_trigger_reject_report_adds_activity_to_outbox(
-    client_triggers, dl, actor, offer, invalid_report
-):
+    client_triggers: TestClient,
+    dl: SqliteDataLayer,
+    actor: as_Service,
+    offer: as_Offer,
+    invalid_report: VulnerabilityReport,
+) -> None:
     """TB-07-001: Successful trigger adds a new activity to actor's outbox."""
     outbox_before = set(dl.outbox_list())
 
@@ -629,8 +709,10 @@ def test_trigger_reject_report_adds_activity_to_outbox(
 
 
 def test_trigger_reject_report_non_report_offer_returns_404(
-    client_triggers, actor, non_report_object
-):
+    client_triggers: TestClient,
+    actor: as_Service,
+    non_report_object: EmbargoEvent,
+) -> None:
     """reject-report returns 404 when no VultronOfferRecord exists for the offer_id.
 
     Per ADR-0035: _resolve_offer_and_report reads VultronOfferRecord; a non-offer
@@ -645,8 +727,12 @@ def test_trigger_reject_report_non_report_offer_returns_404(
 
 @pytest.mark.spec("CM-23-053")
 def test_trigger_reject_report_on_an_owner_case_returns_409_and_queues_nothing(
-    client_triggers, dl, actor, offer, owner_case_report
-):
+    client_triggers: TestClient,
+    dl: SqliteDataLayer,
+    actor: as_Service,
+    offer: as_Offer,
+    owner_case_report: VulnerabilityReport,
+) -> None:
     """Once a case holds the report, even its Case Owner's reject-report is 409.
 
     The owner closes the case by ``Leave(VulnerabilityCase)`` through
@@ -671,7 +757,9 @@ def test_trigger_reject_report_on_an_owner_case_returns_409_and_queues_nothing(
 
 
 @pytest.mark.spec("TRIG-13-001")
-def test_trigger_close_report_route_is_gone(client_triggers, actor, offer):
+def test_trigger_close_report_route_is_gone(
+    client_triggers: TestClient, actor: as_Service, offer: as_Offer
+) -> None:
     """No close-report route: an actor leaves a case with leave-case."""
     resp = client_triggers.post(
         f"/actors/{actor.id_}/trigger/close-report",
@@ -685,7 +773,9 @@ def test_trigger_close_report_route_is_gone(client_triggers, actor, offer):
 # ===========================================================================
 
 
-def test_trigger_submit_report_returns_202(client_triggers, actor):
+def test_trigger_submit_report_returns_202(
+    client_triggers: TestClient, actor: as_Service
+) -> None:
     """TB-04-001: submit-report trigger returns 202 with offer payload."""
     resp = client_triggers.post(
         f"/actors/{actor.id_}/trigger/submit-report",
@@ -702,8 +792,8 @@ def test_trigger_submit_report_returns_202(client_triggers, actor):
 
 
 def test_trigger_submit_report_creates_report_in_datalayer(
-    client_triggers, actor, dl
-):
+    client_triggers: TestClient, actor: as_Service, dl: SqliteDataLayer
+) -> None:
     """submit-report trigger persists a as_VulnerabilityReport in the DataLayer."""
     resp = client_triggers.post(
         f"/actors/{actor.id_}/trigger/submit-report",
@@ -722,8 +812,8 @@ def test_trigger_submit_report_creates_report_in_datalayer(
 
 
 def test_trigger_submit_report_creates_offer_in_outbox(
-    client_triggers, actor, dl
-):
+    client_triggers: TestClient, actor: as_Service, dl: SqliteDataLayer
+) -> None:
     """TB-07-001: submit-report adds the offer to the actor's outbox."""
     outbox_before = set(dl.outbox_list())
 
@@ -742,8 +832,8 @@ def test_trigger_submit_report_creates_offer_in_outbox(
 
 
 def test_trigger_submit_report_missing_field_returns_422(
-    client_triggers, actor
-):
+    client_triggers: TestClient, actor: as_Service
+) -> None:
     """submit-report rejects a body missing required fields."""
     resp = client_triggers.post(
         f"/actors/{actor.id_}/trigger/submit-report",
@@ -756,8 +846,10 @@ def test_trigger_submit_report_missing_field_returns_422(
 
 
 def test_trigger_submit_report_logs_report_and_offer(
-    client_triggers, actor, caplog
-):
+    client_triggers: TestClient,
+    actor: as_Service,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
     """submit-report trigger emits INFO logs for report creation and offer."""
     import logging
 
@@ -791,8 +883,8 @@ class TestSubmitReportProposedEmbargo:
     @pytest.mark.spec("EP-04-004")
     @pytest.mark.spec("TRIG-04-001")
     def test_the_offer_in_the_response_carries_the_proposed_terms(
-        self, client_triggers, actor
-    ):
+        self, client_triggers: TestClient, actor: as_Service
+    ) -> None:
         end = days_from_now(10)
         resp = client_triggers.post(
             f"/actors/{actor.id_}/trigger/submit-report",
@@ -807,8 +899,8 @@ class TestSubmitReportProposedEmbargo:
         )
 
     def test_without_the_field_the_offer_carries_no_terms(
-        self, client_triggers, actor
-    ):
+        self, client_triggers: TestClient, actor: as_Service
+    ) -> None:
         resp = client_triggers.post(
             f"/actors/{actor.id_}/trigger/submit-report", json=self._BODY
         )
@@ -822,7 +914,9 @@ class TestSubmitReportProposedEmbargo:
         ["2030-01-01T00:00:00", "2020-01-01T00:00:00+00:00", "soon"],
         ids=["naive", "past", "not-a-datetime"],
     )
-    def test_a_bad_end_time_is_422(self, client_triggers, actor, bad):
+    def test_a_bad_end_time_is_422(
+        self, client_triggers: TestClient, actor: as_Service, bad: str
+    ) -> None:
         resp = client_triggers.post(
             f"/actors/{actor.id_}/trigger/submit-report",
             json={**self._BODY, "proposed_embargo_end_time": bad},

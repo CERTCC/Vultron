@@ -19,10 +19,13 @@ promotes base-vocab activities to subtypes).
 Fixtures (dl) come from conftest.
 """
 
+import pytest
+
 from test.support.act_clock import ACT_AT
 from test.support.case_owner import CASE_OWNER_ID, INBOUND_CASE_OWNERSHIP
 from test.support.future_dates import days_from_now
 from test.support.objects import authored_at, make
+from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.core.models.report import VulnerabilityReport
 from vultron.wire.as2.factories import (
     add_log_entry_activity,
@@ -47,7 +50,9 @@ _ZERO_HASH: str = "0" * 64  # arbitrary hash for test chains
 class TestRehydrateFields:
     """_rehydrate_fields expands dehydrated string IDs back to typed objects."""
 
-    def test_offer_object_field_expanded_to_vulnerability_report(self, dl):
+    def test_offer_object_field_expanded_to_vulnerability_report(
+        self, dl: SqliteDataLayer
+    ) -> None:
         """_RmSubmitReportActivity.object_ is a as_VulnerabilityReport after read."""
         from vultron.wire.as2.vocab.objects.vulnerability_report import (
             as_VulnerabilityReport,
@@ -68,10 +73,12 @@ class TestRehydrateFields:
         result = dl.read(offer.id_)
 
         assert isinstance(result, as_Offer)
-        assert isinstance(result.object_, as_VulnerabilityReport)  # type: ignore[union-attr]
-        assert result.object_.name == "CVE-TEST-001"  # type: ignore[union-attr]
+        assert isinstance(result.object_, as_VulnerabilityReport)
+        assert result.object_.name == "CVE-TEST-001"
 
-    def test_missing_nested_object_keeps_string(self, dl):
+    def test_missing_nested_object_keeps_string(
+        self, dl: SqliteDataLayer
+    ) -> None:
         """When a referenced object is not in the DB, the string ID is kept."""
         from vultron.wire.as2.vocab.objects.vulnerability_report import (
             as_VulnerabilityReport,
@@ -95,7 +102,9 @@ class TestRehydrateFields:
         assert result is not None
         assert isinstance(result.object_, str)  # type: ignore[union-attr]
 
-    def test_inline_activity_target_expanded_via_recursion(self, dl):
+    def test_inline_activity_target_expanded_via_recursion(
+        self, dl: SqliteDataLayer
+    ) -> None:
         """_rehydrate_fields recurses into inline BaseModel objects.
 
         When Accept.object_ is an inline Offer (kept inline by
@@ -143,13 +152,15 @@ class TestRehydrateFields:
         assert not isinstance(inline_offer, str), (
             "Accept.object_ should be the inline Offer, not a bare string"
         )
-        assert not isinstance(inline_offer.target, str), (  # type: ignore[union-attr]
+        assert not isinstance(inline_offer.target, str), (
             f"Offer.target should be the typed actor after recursion,"
-            f" not bare string {inline_offer.target!r}"  # type: ignore[union-attr]
+            f" not bare string {inline_offer.target!r}"
         )
-        assert isinstance(inline_offer.target, (as_Actor, CoreActor))  # type: ignore[union-attr]
+        assert isinstance(inline_offer.target, (as_Actor, CoreActor))
 
-    def test_minimal_peer_target_reads_back_as_its_actor_reference(self, dl):
+    def test_minimal_peer_target_reads_back_as_its_actor_reference(
+        self, dl: SqliteDataLayer
+    ) -> None:
         """A stored minimal peer fills a target as its actor reference.
 
         The abstract ``CoreActor`` record, kept when only the peer's URI is
@@ -184,7 +195,9 @@ class TestRehydrateFields:
         target = result.target  # type: ignore[union-attr]
         assert (target.id_, target.type_) == (invitee, "Actor")
 
-    def test_typed_actor_target_reads_back_as_held(self, dl):
+    def test_typed_actor_target_reads_back_as_held(
+        self, dl: SqliteDataLayer
+    ) -> None:
         """A stored actor of a concrete class fills a target as held."""
         from vultron.core.models.actor import VultronPerson
 
@@ -212,7 +225,9 @@ class TestRehydrateFields:
 class TestCoerceToSemanticClass:
     """_coerce_to_semantic_class promotes base-vocab activities to subtypes."""
 
-    def test_rm_submit_report_round_trip_returns_specific_class(self, dl):
+    def test_rm_submit_report_round_trip_returns_specific_class(
+        self, dl: SqliteDataLayer
+    ) -> None:
         """dl.read returns _RmSubmitReportActivity, not generic as_Offer."""
         from vultron.wire.as2.vocab.objects.vulnerability_report import (
             as_VulnerabilityReport,
@@ -234,7 +249,9 @@ class TestCoerceToSemanticClass:
 
         assert type(result).__name__ == "_RmSubmitReportActivity"
 
-    def test_em_propose_embargo_round_trip_returns_specific_class(self, dl):
+    def test_em_propose_embargo_round_trip_returns_specific_class(
+        self, dl: SqliteDataLayer
+    ) -> None:
         """dl.read returns _EmProposeEmbargoActivity with as_EmbargoEvent object_."""
         from vultron.wire.as2.vocab.objects.embargo_event import (
             as_EmbargoEvent,
@@ -264,8 +281,8 @@ class TestCoerceToSemanticClass:
         assert isinstance(result.object_, as_EmbargoEvent)  # type: ignore[union-attr]
 
     def test_accept_invite_round_trip_returns_specific_class_from_generic_parse(
-        self, dl
-    ):
+        self, dl: SqliteDataLayer
+    ) -> None:
         """Generic inbound Accept(Invite(...)) reads back as RmAcceptInviteToCaseActivity."""
         from typing import cast
 
@@ -305,7 +322,7 @@ class TestCoerceToSemanticClass:
         )
 
         nested_invite = parsed.object_
-        assert nested_invite is not None
+        assert isinstance(nested_invite, as_Invite)
         dl.save(
             make(
                 as_Organization,
@@ -323,7 +340,9 @@ class TestCoerceToSemanticClass:
         assert result.object_.id_ == "urn:uuid:invite-roundtrip-1"
         assert result.in_reply_to == "urn:uuid:invite-roundtrip-1"
 
-    def test_add_log_entry_round_trip_returns_specific_class(self, dl):
+    def test_add_log_entry_round_trip_returns_specific_class(
+        self, dl: SqliteDataLayer
+    ) -> None:
         """dl.read returns AddLogEntryActivity with as_CaseLedgerEntry object_."""
         from vultron.core.behaviors.sync.nodes.chain import (
             _to_persistable_entry,
@@ -359,11 +378,13 @@ class TestCoerceToSemanticClass:
         result = dl.read(announce.id_)
 
         assert isinstance(result, as_Add)
-        assert isinstance(result.object_, WireCaseLedgerEntry)  # type: ignore[union-attr]
-        assert result.object_.context == entry.context  # type: ignore[union-attr]
-        assert result.object_.log_object_id == entry.log_object_id  # type: ignore[union-attr]
+        assert isinstance(result.object_, WireCaseLedgerEntry)
+        assert result.object_.context == entry.context
+        assert result.object_.log_object_id == entry.log_object_id
 
-    def test_retype_inline_object_refs_recurses_into_sub_activities(self):
+    def test_retype_inline_object_refs_recurses_into_sub_activities(
+        self,
+    ) -> None:
         """_retype_inline_object_refs recurses into re-typed inline sub-activities.
 
         Accept(object_=Offer(object_=CaseLedgerEntry(context=...))) — both Offer
@@ -420,7 +441,9 @@ class TestCoerceToSemanticClass:
         )
         assert inner_entry.semantic_type == "log_entry_committed"
 
-    def test_bare_object_activity_is_kept_as_its_base_class(self, dl):
+    def test_bare_object_activity_is_kept_as_its_base_class(
+        self, dl: SqliteDataLayer
+    ) -> None:
         """A stored activity whose object cannot be rehydrated is not coerced.
 
         Its type is unknown (SE-01-006), so an ``Invite`` naming an object
@@ -439,11 +462,13 @@ class TestCoerceToSemanticClass:
         result = dl.read(invite.id_)
 
         assert type(result) is as_Invite
-        assert result.object_ == (  # type: ignore[union-attr]
+        assert result.object_ == (
             "https://example.org/cases/c1/embargo_events/unheld"
         )
 
-    def test_non_activity_object_not_coerced(self, dl):
+    def test_non_activity_object_not_coerced(
+        self, dl: SqliteDataLayer
+    ) -> None:
         """Non-activity objects (e.g. as_VulnerabilityReport) are returned as-is."""
         from vultron.wire.as2.vocab.objects.vulnerability_report import (
             as_VulnerabilityReport,
@@ -467,7 +492,9 @@ class TestCoerceByReferenceFields:
     object: a correct dispatch logs no WARNING (SL-01-005).
     """
 
-    def test_read_ledger_round_trips_without_warning(self, dl, caplog):
+    def test_read_ledger_round_trips_without_warning(
+        self, dl: SqliteDataLayer, caplog: pytest.LogCaptureFixture
+    ) -> None:
         """A stored Read(<case>/ledger) reads back as _ReadLedgerActivity."""
         import logging
 
@@ -510,7 +537,9 @@ class TestCoerceByReferenceFields:
         )
         assert not [r for r in caplog.records if r.levelno >= logging.WARNING]
 
-    def test_full_case_invite_round_trips_without_warning(self, dl, caplog):
+    def test_full_case_invite_round_trips_without_warning(
+        self, dl: SqliteDataLayer, caplog: pytest.LogCaptureFixture
+    ) -> None:
         """A stored full-case Invite reads back as _RmInviteToFullCaseActivity."""
         import logging
 
@@ -545,8 +574,8 @@ class TestCoerceByReferenceFields:
         assert not [r for r in caplog.records if r.levelno >= logging.WARNING]
 
     def test_full_case_invite_reply_round_trips_without_warning(
-        self, dl, caplog
-    ):
+        self, dl: SqliteDataLayer, caplog: pytest.LogCaptureFixture
+    ) -> None:
         """A stored Accept(full-case Invite) coerces its embedded Invite too.
 
         The Invite rides inline in the reply, carrying the case whole in its
@@ -627,7 +656,7 @@ class TestCollapseByReferenceFields:
             semantics_to_activity_class()[MessageSemantics[semantics]],
         )
 
-    def test_object_collapses_to_its_id(self):
+    def test_object_collapses_to_its_id(self) -> None:
         from vultron.wire.as2.vocab.base.objects.collections import (
             as_OrderedCollection,
         )
@@ -636,18 +665,18 @@ class TestCollapseByReferenceFields:
         result = self._collapse(self._add(history), "ADD_CASE_STATUS_TO_CASE")
         assert result.target == self._HISTORY  # type: ignore[attr-defined]
 
-    def test_bare_id_is_left_alone(self):
+    def test_bare_id_is_left_alone(self) -> None:
         add = self._add(self._HISTORY)
         assert self._collapse(add, "ADD_CASE_STATUS_TO_CASE") is add
 
-    def test_object_without_an_id_is_left_alone(self):
+    def test_object_without_an_id_is_left_alone(self) -> None:
         from vultron.wire.as2.vocab.base.objects.base import as_Object
 
         nameless = as_Object.model_construct(id_=None)
         add = self._add(nameless)
         assert self._collapse(add, "ADD_CASE_STATUS_TO_CASE") is add
 
-    def test_field_that_admits_an_object_keeps_it(self):
+    def test_field_that_admits_an_object_keeps_it(self) -> None:
         """The full-case Invite carries the case whole in ``object``
         (ADR-0205), so a case there is kept."""
         from vultron.wire.as2.vocab.base.objects.activities.transitive import (

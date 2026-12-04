@@ -59,7 +59,9 @@ _RUNNER = logging.getLogger(RECEIVED_RUNNER_LOGGER)
         "Sender 'a' is not the Case Owner of case 'c' — REFUSED (HP-01-006)",
     ],
 )
-def test_sender_matcher_catches_any_group_citing_hp_01_006(caplog, message):
+def test_sender_matcher_catches_any_group_citing_hp_01_006(
+    caplog: pytest.LogCaptureFixture, message: str
+) -> None:
     """A runner line whose ``REFUSED (...)`` group cites HP-01-006 fails the
     run."""
     with caplog.at_level(logging.WARNING):
@@ -70,7 +72,9 @@ def test_sender_matcher_catches_any_group_citing_hp_01_006(caplog, message):
                 )
 
 
-def test_sender_matcher_ignores_a_line_the_runner_did_not_write(caplog):
+def test_sender_matcher_ignores_a_line_the_runner_did_not_write(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
     """Only the runner knows the verdict, so a group citing HP-01-006 in any
     other logger's line — a node's, or the bridge's — is not a refusal
     (#6477)."""
@@ -92,7 +96,9 @@ def test_sender_matcher_ignores_a_line_the_runner_did_not_write(caplog):
         "No case in this store to check sender 'a' against",
     ],
 )
-def test_sender_matcher_ignores_groups_without_hp_01_006(caplog, message):
+def test_sender_matcher_ignores_groups_without_hp_01_006(
+    caplog: pytest.LogCaptureFixture, message: str
+) -> None:
     """A refusal that does not cite HP-01-006 is not a sender refusal."""
     with caplog.at_level(logging.WARNING), expect_no_sender_refusals(caplog):
         _RUNNER.warning(
@@ -100,7 +106,9 @@ def test_sender_matcher_ignores_groups_without_hp_01_006(caplog, message):
         )
 
 
-def test_inbox_matcher_catches_a_rejected_inbox_activity(caplog):
+def test_inbox_matcher_catches_a_rejected_inbox_activity(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
     """The queue drain's rejected-outcome line fails the run, any cause."""
     with caplog.at_level(logging.WARNING):
         with pytest.raises(AssertionError, match="inbox refused"):
@@ -112,7 +120,9 @@ def test_inbox_matcher_catches_a_rejected_inbox_activity(caplog):
                 )
 
 
-def test_inbox_matcher_ignores_an_unhandled_inbox_activity(caplog):
+def test_inbox_matcher_ignores_an_unhandled_inbox_activity(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
     """An unhandled activity is not a refusal (UCORG-05-013)."""
     with caplog.at_level(logging.WARNING), expect_no_inbox_refusals(caplog):
         _LOGGER.warning(

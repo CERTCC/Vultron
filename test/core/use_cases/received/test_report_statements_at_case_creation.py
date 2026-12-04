@@ -21,7 +21,7 @@ the proposal states none.  Another vendor's products stay in the report.
 
 import json
 import logging
-from collections.abc import Iterator
+from collections.abc import Iterator, Sequence
 from typing import Any
 
 import pytest
@@ -41,8 +41,11 @@ from test.support.signing import resigned
 from test.wire.csaf._documents import vulnerability_report_document
 from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.case_participant import CaseParticipant
+from vultron.core.models.product import Product
+from vultron.core.models.product_status import ProductStatus
 from vultron.core.models.report_claims import ClaimOutcome
 from vultron.core.models.use_case_result import HandlerDisposition
+from vultron.enums.roles import CVDRole
 
 OWNER_NAME = "Example Vendor"
 OTHER_NAME = "Other Co"
@@ -119,7 +122,9 @@ def two_vendor_document() -> dict[str, Any]:
     return data
 
 
-def owner_record(case: VulnerabilityCase, manager: CaseManager) -> Any:
+def owner_record(
+    case: VulnerabilityCase, manager: CaseManager
+) -> CaseParticipant:
     record = manager.dl.read(case.actor_participant_index[VENDOR])
     assert isinstance(record, CaseParticipant)
     return record
@@ -395,8 +400,11 @@ def test_a_case_whose_items_differ_from_its_inputs_raises(
     original = AddOwnerParticipantNode._report_statements
 
     def with_an_itemless_case(
-        self: AddOwnerParticipantNode, case: Any, roles: Any, reporter: Any
-    ) -> Any:
+        self: AddOwnerParticipantNode,
+        case: VulnerabilityCase,
+        roles: Sequence[CVDRole],
+        reporter: str | None,
+    ) -> tuple[list[Product], list[ProductStatus]]:
         itemless = case.model_copy(update={"vulnerability_items": []})
         return original(self, itemless, roles, reporter)
 

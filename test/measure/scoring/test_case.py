@@ -14,6 +14,8 @@
 """A multi-party case's per-vendor scores, median and spread (#6069, ADR-0182)."""
 
 from fractions import Fraction
+from pathlib import Path
+from typing import Any
 
 import pytest
 from pydantic import ValidationError
@@ -110,7 +112,7 @@ def _vendor(
     )
 
 
-def _summary(*vendors: VendorScore, **fields) -> CaseScoreSummary:
+def _summary(*vendors: VendorScore, **fields: Any) -> CaseScoreSummary:
     return CaseScoreSummary(
         case_id="urn:uuid:case-1",
         vendors=vendors,
@@ -125,7 +127,7 @@ def _summary(*vendors: VendorScore, **fields) -> CaseScoreSummary:
 
 @pytest.mark.spec("CEH-05-001")
 @pytest.mark.spec("CEH-05-006")
-def test_each_vendor_is_scored_alone_by_the_sequence_scorer():
+def test_each_vendor_is_scored_alone_by_the_sequence_scorer() -> None:
     history = _multi_party_ledger().history()
     sequences = case_state_sequences(history)
     summary = score_case(history)
@@ -141,7 +143,7 @@ def test_each_vendor_is_scored_alone_by_the_sequence_scorer():
 
 
 @pytest.mark.parametrize("which", _SCORES)
-def test_the_summary_reports_each_scores_median_and_spread(which):
+def test_the_summary_reports_each_scores_median_and_spread(which: str) -> None:
     summary = score_case(_multi_party_ledger().history())
     first, second = (getattr(v.total, which) for v in summary.vendors)
     across = getattr(summary, which)
@@ -153,7 +155,7 @@ def test_the_summary_reports_each_scores_median_and_spread(which):
     assert across.spread == abs(first - second)
 
 
-def test_a_vendors_score_has_an_end_part_and_an_embargo_part():
+def test_a_vendors_score_has_an_end_part_and_an_embargo_part() -> None:
     """The end part adds the original twelve to report handling; the
     total adds the end part to the embargo part (ADR-0200)."""
     for vendor in score_case(_multi_party_ledger().history()).vendors:
@@ -168,7 +170,7 @@ def test_a_vendors_score_has_an_end_part_and_an_embargo_part():
 
 
 @pytest.mark.spec("CEH-05-007")
-def test_every_unprojectable_participant_is_listed_with_its_reason():
+def test_every_unprojectable_participant_is_listed_with_its_reason() -> None:
     history = _multi_party_ledger().history()
     sequences = case_state_sequences(history)
     summary = score_case(history)
@@ -181,7 +183,7 @@ def test_every_unprojectable_participant_is_listed_with_its_reason():
     assert summary.for_participant(VENDOR) == summary.vendors[0]
 
 
-def test_the_summary_serializes_its_medians_and_spreads():
+def test_the_summary_serializes_its_medians_and_spreads() -> None:
     summary = score_case(_multi_party_ledger().history())
     dumped = summary.model_dump()
     for which in _SCORES:
@@ -198,7 +200,9 @@ def test_the_summary_serializes_its_medians_and_spreads():
 
 
 @pytest.mark.parametrize("which", _SCORES)
-def test_a_two_party_case_is_its_one_vendors_score_with_zero_spread(which):
+def test_a_two_party_case_is_its_one_vendors_score_with_zero_spread(
+    which: str,
+) -> None:
     history = _two_party_ledger().history()
     summary = score_case(history)
     (only,) = case_state_sequences(history).sequences
@@ -230,27 +234,29 @@ def test_a_two_party_case_is_its_one_vendors_score_with_zero_spread(which):
     ],
 )
 def test_the_median_is_unweighted_and_the_spread_is_the_range(
-    scores, median, spread
-):
+    scores: list[Fraction], median: Fraction, spread: Fraction
+) -> None:
     across = AcrossVendors.of(scores)
     assert across.median == median
     assert across.spread == spread
     assert isinstance(across.median, Fraction)
 
 
-def test_a_median_of_no_vendors_is_refused():
+def test_a_median_of_no_vendors_is_refused() -> None:
     with pytest.raises(ValueError, match="at least one vendor"):
         AcrossVendors.of([])
 
 
-def test_a_median_outside_the_range_is_refused():
+def test_a_median_outside_the_range_is_refused() -> None:
     with pytest.raises(ValidationError, match="not between"):
         AcrossVendors(
             median=Fraction(5), lowest=Fraction(1), highest=Fraction(2)
         )
 
 
-def test_a_case_with_no_vendor_lists_its_participants_and_has_no_median():
+def test_a_case_with_no_vendor_lists_its_participants_and_has_no_median() -> (
+    None
+):
     ledger = Ledger()
     ledger.standard_genesis()
     ledger.add_status(
@@ -267,7 +273,9 @@ def test_a_case_with_no_vendor_lists_its_participants_and_has_no_median():
     )
 
 
-def test_a_vendor_with_no_extended_score_leaves_the_case_with_no_median():
+def test_a_vendor_with_no_extended_score_leaves_the_case_with_no_median() -> (
+    None
+):
     """A median over the other vendors would read as one over all of them."""
     scored = score_case(_two_party_ledger().history()).vendors[0]
     unscored = _vendor(VENDOR_2, "V", _UNSCORED)
@@ -289,7 +297,7 @@ def test_a_vendor_with_no_extended_score_leaves_the_case_with_no_median():
 # ---------------------------------------------------------------------------
 
 
-def test_a_vendor_scored_twice_is_refused():
+def test_a_vendor_scored_twice_is_refused() -> None:
     with pytest.raises(ValidationError, match="scored twice"):
         _summary(
             _vendor(VENDOR, "V", _UNSCORED),
@@ -297,7 +305,7 @@ def test_a_vendor_scored_twice_is_refused():
         )
 
 
-def test_a_participant_both_scored_and_unprojectable_is_refused():
+def test_a_participant_both_scored_and_unprojectable_is_refused() -> None:
     with pytest.raises(
         ValidationError,
         match="both scored and reported unprojectable",
@@ -315,7 +323,7 @@ def test_a_participant_both_scored_and_unprojectable_is_refused():
 
 
 @pytest.mark.spec("CEH-05-006")
-def test_the_summary_holds_no_case_wide_sequence():
+def test_the_summary_holds_no_case_wide_sequence() -> None:
     """Several vendors' sequences are never combined (CEH-05-006)."""
     fields = set(CaseScoreSummary.model_fields) | set(
         CaseScoreSummary.model_computed_fields
@@ -336,7 +344,7 @@ def test_the_summary_holds_no_case_wide_sequence():
 
 
 @pytest.mark.parametrize("path", _RECORDINGS, ids=lambda p: p.parent.name)
-def test_every_recording_summarizes_each_vendor_once(path):
+def test_every_recording_summarizes_each_vendor_once(path: Path) -> None:
     (history,) = read_case_event_histories([path]).histories.values()
     sequences = case_state_sequences(history)
     summary = score_case(history)

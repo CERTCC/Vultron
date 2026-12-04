@@ -199,10 +199,12 @@ def test_every_handoff_is_a_shared_story_fragment() -> None:
         if not paths
         or not all(path.startswith(demo_path.rstrip("/")) for path in paths)
     }
-    assert files_of and not misspelled, (
+    failure = (
         "the scenario files are not spelled as repo-relative paths, so no "
         f"handoff could match one: {misspelled or 'no scenarios'}"
     )
+    assert files_of, failure
+    assert not misspelled, failure
     assert any(name not in scenario_files for name in modules), (
         "no shared helper performs a handoff, so the ratchet checks nothing."
         " Found: " + repr(sorted(modules))
@@ -217,7 +219,7 @@ def test_every_handoff_is_a_shared_story_fragment() -> None:
 
 @pytest.mark.spec("CM-21-007")
 @pytest.mark.parametrize(
-    "handoff_name, handoff",
+    ("handoff_name", "handoff"),
     _HANDOFF_FUNCTIONS,
     ids=lambda v: v if isinstance(v, str) else "",
 )

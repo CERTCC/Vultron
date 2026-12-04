@@ -270,8 +270,10 @@ def _out_of_date(root: Path) -> list[tuple[Path, str, str | None]]:
         target = root / path
         if _read(target) != desired:
             stale.append((target, path, desired))
-    for path in sorted(_committed_fragments(root) - desired_by_path.keys()):
-        stale.append((root / path, path, None))
+    stale.extend(
+        (root / path, path, None)
+        for path in sorted(_committed_fragments(root) - desired_by_path.keys())
+    )
     return stale
 
 

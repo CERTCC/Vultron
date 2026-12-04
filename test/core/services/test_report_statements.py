@@ -24,6 +24,7 @@ import pytest
 
 from test.support.objects import make
 from test.wire.csaf.test_reader_products import _claims, _nested
+from vultron.core.models.report_statements import ReportStatements
 from vultron.core.models.vulnerability_item import (
     VulnerabilityItem,
     VulnerabilityItemId,
@@ -56,7 +57,9 @@ def _three_vulnerabilities() -> dict:
     return data
 
 
-def _statements(items: list[VulnerabilityItem], names: list[str]):
+def _statements(
+    items: list[VulnerabilityItem], names: list[str]
+) -> ReportStatements | None:
     return invitee_report_statements(
         _claims(_three_vulnerabilities()),
         names,

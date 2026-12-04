@@ -21,6 +21,7 @@ are pinned in ``test_sender_entitlement.py``, ``test_embargo_door_check.py``
 and ``test_embargo_disposition.py``.
 """
 
+from collections.abc import Callable
 from typing import Any, cast
 
 import pytest
@@ -40,6 +41,7 @@ from test.support.owner_decision import (
     seeded_activation,
     seeded_proposal_rejection,
 )
+from test.support.received import MakePayload
 from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.adapters.driven.sync_activity_adapter import SyncActivityAdapter
 from vultron.adapters.driven.trigger_activity_adapter import (
@@ -49,7 +51,10 @@ from vultron.adapters.driven.wire_render.as2 import As2WireRenderAdapter
 from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.case_ledger_entry import CaseLedgerEntry
 from vultron.core.models.case_participant import CaseParticipant
-from vultron.core.models.use_case_result import HandlerDisposition
+from vultron.core.models.use_case_result import (
+    HandlerDisposition,
+    HandlerResult,
+)
 from vultron.core.states.cs import CS_pxa
 from vultron.core.states.em import EM
 from vultron.core.states.participant_embargo_consent import (
@@ -60,6 +65,7 @@ from vultron.core.use_cases.received.embargo import (
     ActivateEmbargoOnCaseReceivedUseCase,
     RejectEmbargoProposalOnCaseReceivedUseCase,
 )
+from vultron.wire.as2.vocab.base.objects.activities.base import as_Activity
 from vultron.wire.as2.vocab.objects.embargo_event import as_EmbargoEvent
 
 _CASE_ID = "https://example.org/cases/owner-decision"
@@ -120,13 +126,13 @@ def _store(
 
 def _receive(
     dl: SqliteDataLayer,
-    make_payload: Any,
-    factory: Any,
-    use_case: Any,
+    make_payload: MakePayload,
+    factory: Callable[..., as_Activity],
+    use_case: Callable[..., Any],
     embargo: as_EmbargoEvent,
     *,
     receiver: str = _MANAGER,
-):
+) -> HandlerResult:
     activity = factory(embargo, context=_CASE_ID, actor=_OWNER, to=[receiver])
     # Both trees emit: the refusal notice (CLP-05-001), and after the
     # commit a termination or a re-issued stub Invite.
@@ -161,8 +167,8 @@ def _ledger(dl: SqliteDataLayer) -> list[str]:
 @pytest.mark.spec("MSM-07-003")
 @pytest.mark.parametrize("active", [False, True], ids=["first", "revision"])
 def test_the_case_manager_applies_and_commits_the_owners_activation(
-    make_payload, active
-):
+    make_payload: Callable[..., Any], active: bool
+) -> None:
     dl, _case_obj, embargo = _store(active=active)
 
     result = _receive(
@@ -187,8 +193,10 @@ def test_the_case_manager_applies_and_commits_the_owners_activation(
 @pytest.mark.spec("MSM-07-009")
 @pytest.mark.parametrize(("factory", "use_case"), _DECISIONS)
 def test_the_owners_update_is_the_entry_and_the_manager_sends_no_act(
-    make_payload, factory, use_case
-):
+    make_payload: MakePayload,
+    factory: Callable[..., as_Activity],
+    use_case: Callable[..., Any],
+) -> None:
     """The CASE_MANAGER admits the Owner's Update as the entry (ADR-0199).
 
     The entry's payload is the Owner's own act, and the CASE_MANAGER queues
@@ -239,8 +247,12 @@ _CHANGED_TERMS = [
 @pytest.mark.parametrize(("factory", "use_case"), _DECISIONS)
 @pytest.mark.parametrize(("changes", "field"), _CHANGED_TERMS)
 def test_an_update_that_changes_a_term_is_refused_uncommitted(
-    make_payload, factory, use_case, changes, field
-):
+    make_payload: MakePayload,
+    factory: Callable[..., as_Activity],
+    use_case: Callable[..., Any],
+    changes: dict[str, Any],
+    field: str,
+) -> None:
     """An Update of an embargo sets only its status; terms change by revision.
 
     The CASE_MANAGER refuses it with a refusal notice naming the changed
@@ -276,7 +288,9 @@ def _participant_states(dl: SqliteDataLayer) -> dict[str, list[tuple]]:
 
 
 @pytest.mark.spec("CM-04-010")
-def test_an_embargo_activation_changes_no_participant_state(make_payload):
+def test_an_embargo_activation_changes_no_participant_state(
+    make_payload: Callable[..., Any],
+) -> None:
     """An EM transition is case-level: no participant's RM or VFD moves."""
     dl, _case_obj, embargo = _store()
     before = _participant_states(dl)
@@ -304,8 +318,8 @@ def test_an_embargo_activation_changes_no_participant_state(make_payload):
 )
 @pytest.mark.spec("MSM-07-031")
 def test_the_case_manager_applies_and_commits_the_owners_rejection(
-    make_payload, active, em_after
-):
+    make_payload: Callable[..., Any], active: bool, em_after: EM
+) -> None:
     dl, _case_obj, embargo = _store(active=active)
     before = _owner(dl).embargo_consents
 
@@ -332,8 +346,13 @@ def test_the_case_manager_applies_and_commits_the_owners_rejection(
 @pytest.mark.spec("MSM-07-029")
 @pytest.mark.spec("MSM-07-033")
 def test_a_decision_naming_no_open_proposal_is_refused_uncommitted(
-    make_payload, factory, use_case
-):
+    make_payload: Callable[..., Any],
+    factory: Callable[..., Any],
+    use_case: type[
+        ActivateEmbargoOnCaseReceivedUseCase
+        | RejectEmbargoProposalOnCaseReceivedUseCase
+    ],
+) -> None:
     """The embargo in force is not an open proposal: nothing to decide."""
     dl, _case_obj, _embargo = _store(proposed=False, active=True)
     in_force_id = _case(dl).active_embargo_id
@@ -351,7 +370,9 @@ def test_a_decision_naming_no_open_proposal_is_refused_uncommitted(
 @pytest.mark.spec("EMB-02-002")
 @pytest.mark.spec("CLP-10-009")
 @pytest.mark.spec("MSM-07-029")
-def test_an_activation_with_pxa_set_is_refused_uncommitted(make_payload):
+def test_an_activation_with_pxa_set_is_refused_uncommitted(
+    make_payload: Callable[..., Any],
+) -> None:
     dl, _case_obj, embargo = _store()
     case = _case(dl)
     case.current_status.pxa.state = CS_pxa.Pxa
@@ -377,8 +398,8 @@ def test_an_activation_with_pxa_set_is_refused_uncommitted(make_payload):
     "pxa", [CS_pxa.Pxa, CS_pxa.pXa, CS_pxa.pxA], ids=["P", "X", "A"]
 )
 def test_an_accepted_revision_with_pxa_set_is_refused_without_et(
-    make_payload, pxa
-):
+    make_payload: Callable[..., Any], pxa: CS_pxa
+) -> None:
     """The owner's EC of a revision after P/X/A changes nothing.
 
     The CASE_MANAGER refuses the activation before committing it and emits
@@ -431,8 +452,8 @@ def _seed_owner_row(
 @pytest.mark.spec("CLP-05-001")
 @pytest.mark.spec("CLP-10-009")
 def test_an_activation_the_owner_declined_is_refused_uncommitted(
-    make_payload,
-):
+    make_payload: Callable[..., Any],
+) -> None:
     """An owner that declined a proposal accepts its Invite before activating.
 
     The activation would otherwise be both the case's decision and a change
@@ -481,8 +502,8 @@ def test_an_activation_the_owner_declined_is_refused_uncommitted(
     ids=["uninvited", "invited", "timed-out", "agreed"],
 )
 def test_an_activation_from_an_owner_that_gave_no_decline_is_admitted(
-    make_payload, triggers
-):
+    make_payload: Callable[..., Any], triggers: list[PEC_Trigger]
+) -> None:
     """A row with no decline is admitted, and the owner's row ends AGREED.
 
     ``UNINVITED``, ``INVITED`` and ``TIMED_OUT`` hold no answer the owner
@@ -510,8 +531,13 @@ def test_an_activation_from_an_owner_that_gave_no_decline_is_admitted(
 @pytest.mark.spec("HP-01-005")
 @pytest.mark.parametrize(("factory", "use_case"), _DECISIONS)
 def test_a_non_manager_receiver_applies_nothing(
-    make_payload, factory, use_case
-):
+    make_payload: Callable[..., Any],
+    factory: Callable[..., Any],
+    use_case: type[
+        ActivateEmbargoOnCaseReceivedUseCase
+        | RejectEmbargoProposalOnCaseReceivedUseCase
+    ],
+) -> None:
     """Only the CASE_MANAGER applies the decision; a replica replays it."""
     bystander = "https://example.org/users/vendor-b"
     dl, _case_obj, embargo = _store(receiver=bystander)

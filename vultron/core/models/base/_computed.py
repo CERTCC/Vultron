@@ -34,12 +34,13 @@ if TYPE_CHECKING:
 
 
 @cache
-def _type_adapter(return_type: Any) -> TypeAdapter[Any]:
+# A type form, which no static type describes: only ``Any`` admits one here.
+def _type_adapter(return_type: Any) -> TypeAdapter[Any]:  # noqa: ANN401
     """One ``TypeAdapter`` per computed-field return type, built once."""
     return TypeAdapter(return_type)
 
 
-def _json_form(return_type: Any, value: Any) -> Any:
+def _json_form(return_type: object, value: object) -> object:
     """Return *value*'s ``mode="json"`` form under its declared *return_type*.
 
     Exact only while the computed field declares no ``@field_serializer``,
@@ -64,7 +65,7 @@ def computed_field_spellings(cls: type[BaseModel]) -> dict[str, str]:
 
 def check_computed_field_inputs(
     cls: type[CoreObject],
-    data: Any,
+    data: object,
     handler: ModelWrapValidatorHandler[CoreObject],
 ) -> CoreObject:
     """Strip or refuse the computed-field values supplied in *data*.

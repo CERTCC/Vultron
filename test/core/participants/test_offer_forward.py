@@ -20,6 +20,7 @@ from typing import Any, cast
 
 import pytest
 
+from vultron.core.models.case_ledger_entry import CaseLedgerEntry
 from vultron.core.participants.offer_forward import forwarded_offer_entry
 
 CASE_ID = "https://example.org/cases/c1"
@@ -39,10 +40,16 @@ class _Store:
         return self._forward if object_id == FORWARD_ID else None
 
 
-def _entry() -> Any:
-    """The ledgered Offer the forward names in ``inReplyTo``."""
-    return SimpleNamespace(
-        log_object_id=OFFER_ID, payload_snapshot={"target": TARGET_ID}
+def _entry() -> CaseLedgerEntry:
+    """The ledgered Offer the forward names in ``inReplyTo``.
+
+    A stand-in carrying only the two fields the reader reads.
+    """
+    return cast(
+        CaseLedgerEntry,
+        SimpleNamespace(
+            log_object_id=OFFER_ID, payload_snapshot={"target": TARGET_ID}
+        ),
     )
 
 

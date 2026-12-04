@@ -152,6 +152,17 @@ class CaseStatusHistoryMixin:
             )
         return current
 
+    @property
+    def current_status_or_none(self) -> CaseStatus | None:
+        """The :attr:`current_status`, or ``None`` before the first one.
+
+        For a caller to whom a case with no materialized status yet is an
+        expected state, such as a first status with no baseline to compare
+        against: it tests for ``None`` instead of catching the
+        ``ValueError``, so no other error is read as that state.
+        """
+        return self._last_materialized_status()
+
     def _last_materialized_status(self) -> CaseStatus | None:
         """The last :class:`CaseStatus` object in ``case_statuses``, if any.
 

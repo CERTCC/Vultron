@@ -37,6 +37,8 @@ Spec refs: ADR-0021, CLP-10-001, CLP-10-027, CLP-09-001, CLP-10-003.
 
 from __future__ import annotations
 
+from collections.abc import Callable, Iterator
+
 import pytest
 
 from test.support.act_clock import ACT_AT
@@ -246,7 +248,9 @@ _CASE_ACTOR_SERVICE_URL = "http://case-actor:7999/api/v2"
 
 
 @pytest.fixture(autouse=True)
-def _configure_case_actor_url(monkeypatch):
+def _configure_case_actor_url(
+    monkeypatch: pytest.MonkeyPatch,
+) -> Iterator[None]:
     """Set VULTRON_ACTOR__CASE_ACTOR_SERVICE_URL for case_actor_identity()."""
     monkeypatch.setenv(
         "VULTRON_ACTOR__CASE_ACTOR_SERVICE_URL", _CASE_ACTOR_SERVICE_URL
@@ -298,7 +302,7 @@ class TestTriggerEmitsToCaseActorOutbox:
         )
         return dl, case, offer, case_actor_id
 
-    def test_emit_addressed_to_case_actor_id(self):
+    def test_emit_addressed_to_case_actor_id(self) -> None:
         """Emitted RmValidateReportActivity has ``to=[case_actor_id]``.
 
         Per CLP-10-027: the trigger tree MUST emit to the CaseActor so the
@@ -340,7 +344,7 @@ class TestTriggerEmitsToCaseActorOutbox:
             f"got to={to_list!r}"
         )
 
-    def test_emit_not_addressed_back_to_sender(self):
+    def test_emit_not_addressed_back_to_sender(self) -> None:
         """The emitted activity MUST NOT be addressed to the sending vendor.
 
         ``_compute_report_addressees`` excludes the sending actor to prevent
@@ -528,8 +532,13 @@ class TestCaseActorReceivedWritesLedgerEntry:
         ids=["validate", "invalidate"],
     )
     def test_participant_that_is_not_the_case_manager_refuses(
-        self, use_case, make_event
-    ):
+        self,
+        # Called with the event its make_event builds; the parametrized
+        # class is the one that takes it.
+        use_case: Callable[..., InvalidateReportReceivedUseCase]
+        | Callable[..., ValidateReportReceivedUseCase],
+        make_event: str,
+    ) -> None:
         """A participant the Accept/TentativeReject reached refuses it.
 
         The RM write, the commit and every effect sit behind the CASE_MANAGER
@@ -564,7 +573,13 @@ class TestCaseActorReceivedWritesLedgerEntry:
         ],
         ids=["validate", "invalidate"],
     )
-    def test_case_manager_still_applies(self, use_case, make_event):
+    def test_case_manager_still_applies(
+        self,
+        use_case: type[
+            InvalidateReportReceivedUseCase | ValidateReportReceivedUseCase
+        ],
+        make_event: str,
+    ) -> None:
         """The control: the CASE_MANAGER itself applies the declaration."""
         dl = self._make_case_actor_dl()
 
@@ -625,7 +640,7 @@ class TestCaseActorReceivedWritesLedgerEntry:
             )
         )
 
-    def test_ledger_has_validate_report_entry(self):
+    def test_ledger_has_validate_report_entry(self) -> None:
         """CaseLedgerEntry with semantic_type='validate_report' is persisted.
 
         This is the invariant checked by the CI ratchet test
@@ -648,7 +663,7 @@ class TestCaseActorReceivedWritesLedgerEntry:
             f"found: {semantic_types}"
         )
 
-    def test_ledger_entry_links_to_correct_case(self):
+    def test_ledger_entry_links_to_correct_case(self) -> None:
         """The persisted ledger entry references the correct case_id."""
         dl = self._make_case_actor_dl()
         run_in_act(
@@ -672,7 +687,9 @@ class TestCaseActorReceivedWritesLedgerEntry:
             getattr(e, "context", None) == self.CASE_ID for e in vr_entries
         ), f"validate_report entry must reference case_id={self.CASE_ID!r}"
 
-    def test_no_ledger_entry_when_receiving_actor_is_not_case_actor(self):
+    def test_no_ledger_entry_when_receiving_actor_is_not_case_actor(
+        self,
+    ) -> None:
         """Non-CaseActor receiving actors do NOT write a ledger entry.
 
         Per CLP-10-003: the pre-flight guard skips the commit when
@@ -697,7 +714,7 @@ class TestCaseActorReceivedWritesLedgerEntry:
             f"ledger entry; found semantic_types={semantic_types}"
         )
 
-    def test_sender_rm_state_transitions_to_valid(self):
+    def test_sender_rm_state_transitions_to_valid(self) -> None:
         """Vendor (sender) RM state is set to VALID even when CaseActor is receiver.
 
         Verifies the sender_actor_id threading introduced in ADR-0022: nodes
@@ -725,14 +742,13 @@ class TestCaseActorReceivedWritesLedgerEntry:
         )
 
         link = dl.read(VultronReportCaseLink.build_id(self.REPORT_ID))
-        assert (
-            isinstance(link, VultronReportCaseLink)
-            and link.rm_state == RM.VALID
-        ), (
+        failure = (
             f"Vendor (sender) {self.VENDOR_ID!r} must have RM.VALID persisted "
             "after validate-report; sender_actor_id threading may be broken "
             "(ADR-0022 single-BT migration)"
         )
+        assert isinstance(link, VultronReportCaseLink), failure
+        assert link.rm_state == RM.VALID, failure
 
     def _validate(self, dl: SqliteDataLayer) -> HandlerResult:
         return run_in_act(
@@ -747,7 +763,7 @@ class TestCaseActorReceivedWritesLedgerEntry:
 
     @pytest.mark.spec("DUR-07-004")
     @pytest.mark.spec("EP-04-008")
-    def test_ineligible_case_reaches_valid_at_em_none(self):
+    def test_ineligible_case_reaches_valid_at_em_none(self) -> None:
         """A case created with P set is validated at ``EM.NONE``.
 
         EP-04-020 leaves such a case with no embargo, so DUR-07-004 does not
@@ -770,7 +786,7 @@ class TestCaseActorReceivedWritesLedgerEntry:
         assert "validate_report" in _ledger_semantic_types(dl)
 
     @pytest.mark.spec("DUR-07-004")
-    def test_eligible_case_without_embargo_is_not_validated(self):
+    def test_eligible_case_without_embargo_is_not_validated(self) -> None:
         """The control: an embargo-eligible case with no embargo is refused.
 
         None of P, X or A is set, so the case must have an embargo end time
@@ -808,7 +824,9 @@ class TestFullValidateReportLedgerChain:
     FINDER_ID = "https://example.org/actors/finder-chain"
     REPORT_ID = "https://example.org/reports/r-chain-test"
 
-    def test_case_actor_ledger_contains_validate_report_after_trigger(self):
+    def test_case_actor_ledger_contains_validate_report_after_trigger(
+        self,
+    ) -> None:
         """CaseActor ledger has 'validate_report' after vendor triggers validate."""
         from vultron.core.models.actor import VultronService
         from vultron.core.use_cases._helpers import outbox_ids

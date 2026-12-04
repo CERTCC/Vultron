@@ -347,7 +347,7 @@ class CaseProposal(CoreObject):
         validation_alias="type",
         serialization_alias="type",
     )
-    attributed_to: NonEmptyString = Field(  # pyright: ignore[reportIncompatibleVariableOverride]
+    attributed_to: NonEmptyString = Field(
         ...,
         description="URI of the report receiver that originated the proposal.",
     )
@@ -361,7 +361,7 @@ class CaseProposal(CoreObject):
         ...,
         description="URI of the prospective case-actor service.",
     )
-    in_reply_to: CoreObjectOrIri | None = Field(  # pyright: ignore[reportIncompatibleVariableOverride]
+    in_reply_to: CoreObjectOrIri | None = Field(
         default=None,
         description=(
             "The Offer(VulnerabilityReport) this proposal answers, inline"

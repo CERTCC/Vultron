@@ -20,7 +20,9 @@ row through the one apply function (ADR-0124), never by running a consent
 transition on their own copy.
 """
 
+from collections.abc import Callable
 from datetime import UTC, datetime
+from typing import Any
 
 import pytest
 
@@ -82,7 +84,9 @@ def _record(state: EmbargoConsentState) -> CaseParticipant:
 @pytest.mark.spec("CM-11-007")
 @pytest.mark.spec("CM-23-016")
 @pytest.mark.parametrize("held", [_S.UNINVITED, _S.INVITED])
-def test_a_reject_declines_the_embargo_in_force_on_a_copy(held):
+def test_a_reject_declines_the_embargo_in_force_on_a_copy(
+    held: EmbargoConsentState,
+) -> None:
     record = _record(held)
 
     declined = stub_reject_consent(_case(), record)
@@ -92,7 +96,7 @@ def test_a_reject_declines_the_embargo_in_force_on_a_copy(held):
     assert record.consent_for(EMBARGO) is held, "the input is not mutated"
 
 
-def test_a_replica_takes_the_rejects_published_time():
+def test_a_replica_takes_the_rejects_published_time() -> None:
     declined = apply_stub_reject(_case(), _record(_S.INVITED), PUBLISHED)
 
     assert declined is not None
@@ -100,11 +104,13 @@ def test_a_replica_takes_the_rejects_published_time():
 
 
 @pytest.mark.parametrize(
-    "case, held",
+    ("case", "held"),
     [(_case(in_force=False), _S.INVITED), (_case(), _S.DECLINED)],
     ids=["no-embargo-in-force", "already-declined"],
 )
-def test_a_reject_that_moves_no_row_changes_nothing(case, held):
+def test_a_reject_that_moves_no_row_changes_nothing(
+    case: VulnerabilityCase, held: EmbargoConsentState
+) -> None:
     record = _record(held)
 
     assert stub_reject_consent(case, record) is record
@@ -113,7 +119,9 @@ def test_a_reject_that_moves_no_row_changes_nothing(case, held):
 
 @pytest.mark.spec("CM-23-016")
 @pytest.mark.parametrize("joined", [False, True], ids=["inert", "seated"])
-def test_the_case_manager_writes_the_record_a_replica_writes(joined):
+def test_the_case_manager_writes_the_record_a_replica_writes(
+    joined: bool,
+) -> None:
     """The CASE_MANAGER's settle and a replica's apply leave one record.
 
     A seated record (already joined) keeps the signed row too (#5056).
@@ -132,7 +140,7 @@ def test_the_case_manager_writes_the_record_a_replica_writes(joined):
     assert record.updated == PUBLISHED
 
 
-def test_a_seated_accept_that_moves_nothing_is_not_saved():
+def test_a_seated_accept_that_moves_nothing_is_not_saved() -> None:
     stored = _record(_S.AGREED)
     stored.joined = True
     case = _case()
@@ -151,7 +159,9 @@ _STATED = pytest.mark.parametrize(
 
 
 @_STATED
-def test_a_reply_for_a_record_the_case_does_not_index_is_refused(stated):
+def test_a_reply_for_a_record_the_case_does_not_index_is_refused(
+    stated: Callable[..., Any],
+) -> None:
     case = _case()
     case.actor_participant_index[INVITEE] = f"{CASE_ID}/participants/other"
 
@@ -162,7 +172,9 @@ def test_a_reply_for_a_record_the_case_does_not_index_is_refused(stated):
 
 
 @_STATED
-def test_a_reply_for_a_record_attributed_to_no_actor_moves_no_row(stated):
+def test_a_reply_for_a_record_attributed_to_no_actor_moves_no_row(
+    stated: Callable[..., Any],
+) -> None:
     record = _record(_S.INVITED).model_copy(update={"attributed_to": None})
 
     assert stated(_case(), record) is record

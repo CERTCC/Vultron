@@ -29,7 +29,7 @@ from vultron.core.models.case import VulnerabilityCase
 
 
 @pytest.mark.spec("CLP-07-014")
-def test_case_bookkeeping_is_not_a_case_field():
+def test_case_bookkeeping_is_not_a_case_field() -> None:
     assert (
         "recommendation_recommender_index"
         not in VulnerabilityCase.model_fields
@@ -38,10 +38,10 @@ def test_case_bookkeeping_is_not_a_case_field():
 
 @pytest.mark.spec("CM-21-012")
 @pytest.mark.spec("CLP-02-016")
-def test_ownership_transfer_reject_commits_an_entry():
+def test_ownership_transfer_reject_commits_an_entry() -> None:
     assert "reject_case_ownership_transfer" in received_commit_semantics()
 
 
 @pytest.mark.spec("CM-21-015")
-def test_ownership_transfer_withdrawal_commits_an_entry():
+def test_ownership_transfer_withdrawal_commits_an_entry() -> None:
     assert "undo_case_ownership_transfer" in received_commit_semantics()

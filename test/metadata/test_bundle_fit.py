@@ -11,8 +11,10 @@ import io
 import json
 import re
 from pathlib import Path
+from typing import Any
 
 import pytest
+from _pytest.monkeypatch import MonkeyPatch
 
 from vultron.metadata.planning.bundle_fit import (
     DEFAULT_BUDGET,
@@ -38,7 +40,7 @@ from vultron.metadata.planning.bundle_fit import (
 from vultron.metadata.planning.gh import graphql_errors
 
 
-def task(number: int, size: str | None = "size:M", **kw) -> Candidate:
+def task(number: int, size: str | None = "size:M", **kw: Any) -> Candidate:
     """A minimal eligible Task candidate."""
     labels = list(kw.pop("labels", []))
     if size:
@@ -55,13 +57,13 @@ def task(number: int, size: str | None = "size:M", **kw) -> Candidate:
 class TestEligibility:
     """Stage 1 is unchanged behaviour — these lock it in place."""
 
-    def test_open_unassigned_unblocked_leaf_is_eligible(self):
+    def test_open_unassigned_unblocked_leaf_is_eligible(self) -> None:
         kept, rejected = eligibility([task(1)])
         assert [c.number for c in kept] == [1]
         assert rejected == []
 
     @pytest.mark.parametrize(
-        "kwargs,reason_fragment",
+        ("kwargs", "reason_fragment"),
         [
             ({"state": "CLOSED"}, "closed"),
             ({"assignees": ["someone"]}, "assigned"),
@@ -71,8 +73,8 @@ class TestEligibility:
         ],
     )
     def test_ineligible_candidates_are_rejected_with_a_reason(
-        self, kwargs, reason_fragment
-    ):
+        self, kwargs: dict, reason_fragment: str
+    ) -> None:
         kept, rejected = eligibility([task(1, **kwargs)])
         assert kept == []
         assert len(rejected) == 1
@@ -83,7 +85,7 @@ class TestEligibility:
 class TestWorkflowPartition:
     """A bundle is homogeneous by executing skill (work-issue's routing)."""
 
-    def test_idea_is_not_a_build_candidate(self):
+    def test_idea_is_not_a_build_candidate(self) -> None:
         """#3340 (Idea) passed eligibility and was proposed for /build."""
         bundle = select_bundle([task(1), task(2, issue_type="Idea")])
         assert bundle.workflow == "build"
@@ -92,7 +94,7 @@ class TestWorkflowPartition:
         assert rej.stage == "fit"
         assert "plan-issue" in rej.reason
 
-    def test_concern_is_not_a_build_candidate(self):
+    def test_concern_is_not_a_build_candidate(self) -> None:
         """#3446 (Concern) was proposed for /build."""
         bundle = select_bundle([task(1), task(2, issue_type="Concern")])
         assert [c.number for c in bundle.members] == [1]
@@ -100,7 +102,7 @@ class TestWorkflowPartition:
             r.reason for r in bundle.rejected if r.number == 2
         )
 
-    def test_bug_routes_to_bugfix_not_build(self):
+    def test_bug_routes_to_bugfix_not_build(self) -> None:
         """#3355 (Bug) was proposed for /build."""
         bundle = select_bundle([task(1), task(2, issue_type="Bug")])
         assert [c.number for c in bundle.members] == [1]
@@ -108,7 +110,7 @@ class TestWorkflowPartition:
             r.reason for r in bundle.rejected if r.number == 2
         )
 
-    def test_workflow_follows_the_top_ranked_candidate(self):
+    def test_workflow_follows_the_top_ranked_candidate(self) -> None:
         """With no workflow requested, the highest-priority candidate picks it."""
         bundle = select_bundle(
             [
@@ -119,7 +121,7 @@ class TestWorkflowPartition:
         assert bundle.workflow == "bugfix"
         assert [c.number for c in bundle.members] == [1]
 
-    def test_requested_workflow_overrides_ranking(self):
+    def test_requested_workflow_overrides_ranking(self) -> None:
         bundle = select_bundle(
             [
                 task(1, issue_type="Bug", schedule="Now"),
@@ -130,7 +132,7 @@ class TestWorkflowPartition:
         assert bundle.workflow == "build"
         assert [c.number for c in bundle.members] == [2]
 
-    def test_unknown_issue_type_is_rejected_not_silently_bundled(self):
+    def test_unknown_issue_type_is_rejected_not_silently_bundled(self) -> None:
         bundle = select_bundle([task(1), task(2, issue_type=None)])
         assert [c.number for c in bundle.members] == [1]
         assert (
@@ -142,7 +144,7 @@ class TestWorkflowPartition:
 class TestScheduleTier:
     """PAD-03-001: Schedule on Project #24 is authoritative, not list order."""
 
-    def test_now_outranks_next_outranks_later(self):
+    def test_now_outranks_next_outranks_later(self) -> None:
         bundle = select_bundle(
             [
                 task(1, size="size:S", schedule="Later"),
@@ -152,33 +154,35 @@ class TestScheduleTier:
         )
         assert [c.number for c in bundle.members] == [2, 3, 1]
 
-    def test_someday_is_excluded_below_tier(self):
+    def test_someday_is_excluded_below_tier(self) -> None:
         bundle = select_bundle([task(1), task(2, schedule="Someday")])
         assert [c.number for c in bundle.members] == [1]
         rej = next(r for r in bundle.rejected if r.number == 2)
         assert rej.stage == "fit"
         assert "tier" in rej.reason.lower()
 
-    def test_unset_leaf_inherits_the_epic_schedule(self):
+    def test_unset_leaf_inherits_the_epic_schedule(self) -> None:
         """Most leaves carry no Schedule of their own; PAD-03-001 allows the
         tier to sit on the Epic instead."""
         assert effective_schedule(task(1, schedule=None), "Next") == "Next"
         assert effective_schedule(task(1, schedule="Now"), "Next") == "Now"
 
-    def test_epic_schedule_does_not_override_an_explicit_leaf_tier(self):
+    def test_epic_schedule_does_not_override_an_explicit_leaf_tier(
+        self,
+    ) -> None:
         bundle = select_bundle(
             [task(1, size="size:S", schedule="Someday")], epic_schedule="Now"
         )
         assert bundle.members == []
 
-    def test_ties_break_on_list_order(self):
+    def test_ties_break_on_list_order(self) -> None:
         bundle = select_bundle(
             [task(7, size="size:S"), task(3, size="size:S")],
             epic_schedule="Now",
         )
         assert [c.number for c in bundle.members] == [7, 3]
 
-    def test_focus_is_the_best_tier_not_the_worst(self):
+    def test_focus_is_the_best_tier_not_the_worst(self) -> None:
         """`Focus` is the board's top tier, but was absent from SCHEDULE_ORDER,
         so it fell through to the unknown-tier rank and sorted below `Someday`.
         """
@@ -191,7 +195,7 @@ class TestScheduleTier:
         )
         assert [c.number for c in bundle.members] == [2, 1]
 
-    def test_every_board_tier_is_ranked_or_excluded(self):
+    def test_every_board_tier_is_ranked_or_excluded(self) -> None:
         """Ratchet: a tier in neither set ranks *last*, silently — which is how
         `Focus` came to sort below `Someday`.
 
@@ -213,7 +217,7 @@ class TestScheduleTier:
         # (`Someday` is in both sets: it has a rank and is never bundled.)
         assert documented - EXCLUDED_TIERS <= set(SCHEDULE_ORDER)
 
-    def test_a_focus_bug_is_not_evicted_by_a_later_task(self):
+    def test_a_focus_bug_is_not_evicted_by_a_later_task(self) -> None:
         """The workflow is chosen by the top-ranked candidate, so mis-ranking
         `Focus` handed the bundle to a `Later` item and rejected the `Focus` one.
         """
@@ -226,12 +230,12 @@ class TestScheduleTier:
         assert bundle.workflow == "bugfix"
         assert [c.number for c in bundle.members] == [2]
 
-    def test_completed_is_never_bundled(self):
+    def test_completed_is_never_bundled(self) -> None:
         bundle = select_bundle([task(1, schedule="Completed")])
         assert bundle.members == []
         assert "tier" in next(iter(bundle.rejected)).reason.lower()
 
-    def test_an_unrecognised_tier_is_reported_not_ranked(self):
+    def test_an_unrecognised_tier_is_reported_not_ranked(self) -> None:
         """Board options are server-generated and mutable, so a renamed or
         case-slipped tier must be loud rather than sorted as if unset."""
         bundle = select_bundle([task(1, size="size:S", schedule="someday")])
@@ -240,7 +244,7 @@ class TestScheduleTier:
         assert rej.stage == "fit"
         assert "unrecognised" in rej.reason.lower()
 
-    def test_inheritance_drives_ordering_inside_select_bundle(self):
+    def test_inheritance_drives_ordering_inside_select_bundle(self) -> None:
         """`effective_schedule` is unit-tested directly, but nothing asserted
         that inheritance reaches the *sort* — a worse explicit leaf tier must
         lose to a sibling that inherits a better Epic tier."""
@@ -253,7 +257,7 @@ class TestScheduleTier:
         )
         assert [c.number for c in bundle.members] == [2, 1]
 
-    def test_an_excluded_epic_tier_is_inherited_too(self):
+    def test_an_excluded_epic_tier_is_inherited_too(self) -> None:
         bundle = select_bundle(
             [task(1, size="size:S")], epic_schedule="Someday"
         )
@@ -264,18 +268,18 @@ class TestScheduleTier:
 class TestSizeBudget:
     """The headline defect: five size:L issues bundled as readily as five S."""
 
-    def test_weights_derive_from_the_band_table(self):
+    def test_weights_derive_from_the_band_table(self) -> None:
         """The values live in `size_bands`; restating them here would be the
         ninth copy of a table that was already wrong in eight places."""
         for label, weight in SIZE_WEIGHTS.items():
             assert task(1, size=label).weight == weight
 
-    def test_unsized_candidate_is_weighted_as_largest_bundlable(self):
+    def test_unsized_candidate_is_weighted_as_largest_bundlable(self) -> None:
         """#3340 carried no size: label and was bundled with no accounting."""
         assert task(1, size=None).weight == UNSIZED_WEIGHT
         assert max(SIZE_WEIGHTS.values()) == UNSIZED_WEIGHT
 
-    def test_the_largest_size_label_wins_and_is_the_one_reported(self):
+    def test_the_largest_size_label_wins_and_is_the_one_reported(self) -> None:
         """Two size labels resolved by `max` for the weight but by list order
         for the report, so a row could read `size:S ... weight=3`."""
         c = Candidate(number=1, issue_type="Task", labels=["size:S", "size:L"])
@@ -283,7 +287,7 @@ class TestSizeBudget:
         assert c.size_label == "size:L"
         assert Candidate(number=2).size_label == UNSIZED_LABEL
 
-    def test_a_weightless_band_is_still_a_measured_size(self):
+    def test_a_weightless_band_is_still_a_measured_size(self) -> None:
         """`sized` and `size_label` test against every band, not just the
         weighted ones — a size:XL issue is measured, so reporting it as
         `unsized` would be a second wrong answer on top of refusing it."""
@@ -293,13 +297,13 @@ class TestSizeBudget:
         assert c.size_label == xl
         assert c.unbundlable is True
 
-    def test_a_weightless_band_is_not_mistaken_for_a_topic_label(self):
+    def test_a_weightless_band_is_not_mistaken_for_a_topic_label(self) -> None:
         """It is a size signal, so it is never coherence evidence."""
         xl = sorted(UNBUNDLABLE_LABELS)[0]
         c = Candidate(number=1, issue_type="Task", labels=[xl, "wire"])
         assert c.topic_labels == ["wire"]
 
-    def test_budget_stops_the_bundle(self):
+    def test_budget_stops_the_bundle(self) -> None:
         bundle = select_bundle(
             [task(n, size="size:L") for n in (1, 2, 3)], epic_schedule="Now"
         )
@@ -309,7 +313,7 @@ class TestSizeBudget:
         assert rej.stage == "fit"
         assert "budget" in rej.reason.lower()
 
-    def test_small_issues_bundle_freely(self):
+    def test_small_issues_bundle_freely(self) -> None:
         bundle = select_bundle(
             [task(n, size="size:S") for n in range(1, 6)], epic_schedule="Now"
         )
@@ -317,7 +321,7 @@ class TestSizeBudget:
         assert bundle.weight == 5
 
     @pytest.mark.spec("PAD-15-015")
-    def test_member_ceiling_applies_under_budget(self):
+    def test_member_ceiling_applies_under_budget(self) -> None:
         cands = [task(n, size="size:S") for n in range(1, 8)]
         bundle = select_bundle(cands, epic_schedule="Now", budget=99)
         assert len(bundle.members) == 5
@@ -326,7 +330,7 @@ class TestSizeBudget:
             in next(r.reason for r in bundle.rejected if r.number == 6).lower()
         )
 
-    def test_an_oversized_candidate_does_not_block_a_smaller_one(self):
+    def test_an_oversized_candidate_does_not_block_a_smaller_one(self) -> None:
         """Budget refusal must not terminate the scan — a later small issue
         that still fits belongs in the bundle."""
         bundle = select_bundle(
@@ -349,7 +353,9 @@ class TestBundleSizeCeiling:
     must never carry a passenger that makes it bigger still.
     """
 
-    def test_an_unbundlable_candidate_is_refused_at_the_fit_stage(self):
+    def test_an_unbundlable_candidate_is_refused_at_the_fit_stage(
+        self,
+    ) -> None:
         xl = sorted(UNBUNDLABLE_LABELS)[0]
         bundle = select_bundle([task(1, size=xl)], epic_schedule="Now")
         assert bundle.members == []
@@ -358,7 +364,7 @@ class TestBundleSizeCeiling:
         assert "size ceiling" in rej.reason
         assert xl in rej.reason
 
-    def test_it_is_refused_even_when_the_budget_could_absorb_it(self):
+    def test_it_is_refused_even_when_the_budget_could_absorb_it(self) -> None:
         """Weighting it at 4 against a budget of 6 would let it bundle with an
         M. The refusal is categorical, so a raised budget cannot reopen it."""
         xl = sorted(UNBUNDLABLE_LABELS)[0]
@@ -369,14 +375,16 @@ class TestBundleSizeCeiling:
         )
         assert [c.number for c in bundle.members] == [2]
 
-    def test_refusing_it_does_not_end_the_scan(self):
+    def test_refusing_it_does_not_end_the_scan(self) -> None:
         xl = sorted(UNBUNDLABLE_LABELS)[0]
         bundle = select_bundle(
             [task(1, size=xl), task(2, size="size:S")], epic_schedule="Now"
         )
         assert [c.number for c in bundle.members] == [2]
 
-    def test_an_unbundlable_candidate_never_reaches_the_weight_check(self):
+    def test_an_unbundlable_candidate_never_reaches_the_weight_check(
+        self,
+    ) -> None:
         """Its reason names the band, not a weight — `weight` is meaningless
         for a band that has none, and no report may print one."""
         xl = sorted(UNBUNDLABLE_LABELS)[0]
@@ -390,16 +398,19 @@ class TestBundleSizeCeiling:
 class TestEpicClaim:
     """PAD-19-002/003: an assigned Epic holds its Tasks and Features."""
 
-    def test_an_unassigned_epic_holds_nothing(self):
+    def test_an_unassigned_epic_holds_nothing(self) -> None:
         assert epic_hold_reason(10, []) is None
 
-    def test_the_reason_names_the_epic_and_its_assignee(self):
+    def test_the_reason_names_the_epic_and_its_assignee(self) -> None:
         reason = epic_hold_reason(10, ["me"])
         assert reason is not None
-        assert "#10" in reason and "me" in reason
+        assert "#10" in reason
+        assert "me" in reason
 
     @pytest.mark.parametrize("issue_type", ["Task", "Feature"])
-    def test_the_build_lane_is_held_as_not_workable_yet(self, issue_type):
+    def test_the_build_lane_is_held_as_not_workable_yet(
+        self, issue_type: str
+    ) -> None:
         bundle = select_bundle(
             [task(1, issue_type=issue_type)], epic=10, epic_assignees=["me"]
         )
@@ -413,14 +424,14 @@ class TestEpicClaim:
 
     @pytest.mark.spec("PAD-19-009")
     @pytest.mark.parametrize("issue_type", ["Bug", "Idea", "Concern"])
-    def test_other_lanes_stay_open(self, issue_type):
+    def test_other_lanes_stay_open(self, issue_type: str) -> None:
         bundle = select_bundle(
             [task(1, issue_type=issue_type)], epic=10, epic_assignees=["me"]
         )
         assert [c.number for c in bundle.members] == [1]
 
     @pytest.mark.spec("PAD-19-009")
-    def test_a_held_epic_still_bundles_its_bugs(self):
+    def test_a_held_epic_still_bundles_its_bugs(self) -> None:
         """The build lane's hold must not pick /bugfix for it either."""
         bundle = select_bundle(
             [task(1), task(2, issue_type="Bug")],
@@ -434,7 +445,7 @@ class TestEpicClaim:
 class TestRejectionStages:
     """SKILL.md:54-58 reported only eligibility reasons, never fit reasons."""
 
-    def test_fit_and_eligibility_rejections_are_distinguishable(self):
+    def test_fit_and_eligibility_rejections_are_distinguishable(self) -> None:
         bundle = select_bundle(
             [
                 task(1, size="size:S"),
@@ -446,7 +457,7 @@ class TestRejectionStages:
         stages = {r.number: r.stage for r in bundle.rejected}
         assert stages == {2: "eligibility", 3: "fit"}
 
-    def test_every_non_member_is_accounted_for(self):
+    def test_every_non_member_is_accounted_for(self) -> None:
         cands = [
             task(1, size="size:S"),
             task(2, issue_type="Idea"),
@@ -463,21 +474,21 @@ class TestRejectionStages:
 class TestCoherenceHints:
     """Hints only — the grain call stays with the agent (calve-epics:290)."""
 
-    def test_shared_spec_id_is_surfaced(self):
+    def test_shared_spec_id_is_surfaced(self) -> None:
         members = [
             task(1, title="Eradicate broad except (CS-23-001) in adapters"),
             task(2, title="Fix the CS-23-001 rules eradication missed"),
         ]
         assert any("CS-23-001" in h for h in coherence_hints(members))
 
-    def test_unrelated_titles_produce_no_shared_signal(self):
+    def test_unrelated_titles_produce_no_shared_signal(self) -> None:
         members = [
             task(1, title="Fix inbox endpoint"),
             task(2, title="Add a demo"),
         ]
         assert coherence_hints(members) == []
 
-    def test_shared_label_is_surfaced_but_size_labels_are_not(self):
+    def test_shared_label_is_surfaced_but_size_labels_are_not(self) -> None:
         members = [
             task(1, size="size:L", labels=["concern"]),
             task(2, size="size:L", labels=["concern"]),
@@ -486,7 +497,7 @@ class TestCoherenceHints:
         assert any("concern" in h for h in hints)
         assert not any("size:" in h for h in hints)
 
-    def test_shared_file_path_is_surfaced(self):
+    def test_shared_file_path_is_surfaced(self) -> None:
         """Path overlap is advertised in the module docstring, `bundling.md` and
         PAD-15-016, but the `_PATH_RE` branch had no test at all."""
         members = [
@@ -498,7 +509,7 @@ class TestCoherenceHints:
             f"no path hint in {hints}"
         )
 
-    def test_process_labels_are_not_coherence_evidence(self):
+    def test_process_labels_are_not_coherence_evidence(self) -> None:
         """`needs-rebase` on two members says nothing about subject matter."""
         members = [
             task(1, labels=["needs-rebase", "needs-triage"]),
@@ -506,7 +517,7 @@ class TestCoherenceHints:
         ]
         assert coherence_hints(members) == []
 
-    def test_one_member_citing_a_token_twice_is_not_two_members(self):
+    def test_one_member_citing_a_token_twice_is_not_two_members(self) -> None:
         """Counts are per member, so a repeated citation must not forge a hint."""
         members = [
             task(1, title="CS-23-001 blocks CS-23-001 in adapters"),
@@ -514,12 +525,12 @@ class TestCoherenceHints:
         ]
         assert coherence_hints(members) == []
 
-    def test_a_single_member_has_no_hints(self):
+    def test_a_single_member_has_no_hints(self) -> None:
         assert coherence_hints([task(1, title="CS-23-001")]) == []
 
 
 class TestBundleRendering:
-    def test_closed_candidates_are_not_listed_as_not_workable(self):
+    def test_closed_candidates_are_not_listed_as_not_workable(self) -> None:
         """A long Epic has dozens of closed children; listing finished work
         buries the rows a human can act on."""
         bundle = select_bundle(
@@ -534,20 +545,20 @@ class TestBundleRendering:
         assert "#2" not in report
         assert "#3" in report
 
-    def test_report_names_the_budget_and_the_grain_question(self):
+    def test_report_names_the_budget_and_the_grain_question(self) -> None:
         bundle = select_bundle([task(1, size="size:S")], epic_schedule="Now")
         report = _render(bundle)
         assert "1/6" in report
         assert "one sentence" in report
 
-    def test_command_names_the_workflow_and_members(self):
+    def test_command_names_the_workflow_and_members(self) -> None:
         bundle = select_bundle(
             [task(1, size="size:S"), task(2, size="size:S")],
             epic_schedule="Now",
         )
         assert bundle.command == "/build 1 2"
 
-    def test_empty_bundle_has_no_command(self):
+    def test_empty_bundle_has_no_command(self) -> None:
         bundle = select_bundle([task(1, schedule="Someday")])
         assert bundle.members == []
         assert bundle.command is None
@@ -599,24 +610,24 @@ class TestSharedQueryContract:
         assert sep, "the query no longer requests the Epic's sub-issues"
         return epic, leaves
 
-    def test_query_requests_issue_type(self):
+    def test_query_requests_issue_type(self) -> None:
         assert "issueType { name }" in self._graphql()
 
-    def test_query_requests_the_schedule_field_for_the_epic(self):
+    def test_query_requests_the_schedule_field_for_the_epic(self) -> None:
         """Without this, `epic_schedule` is always None and no leaf inherits."""
         epic_scope, _ = self._epic_and_leaf_scopes()
         assert self.SCHEDULE_FIELD in epic_scope
 
-    def test_query_requests_the_schedule_field_for_every_leaf(self):
+    def test_query_requests_the_schedule_field_for_every_leaf(self) -> None:
         _, leaf_scope = self._epic_and_leaf_scopes()
         assert self.SCHEDULE_FIELD in leaf_scope
 
-    def test_query_requests_the_epics_assignees(self):
+    def test_query_requests_the_epics_assignees(self) -> None:
         """Without this, an epic run's claim is invisible and holds nothing."""
         epic_scope, _ = self._epic_and_leaf_scopes()
         assert "assignees(first:" in epic_scope
 
-    def test_the_guards_ignore_the_scripts_own_documentation(self):
+    def test_the_guards_ignore_the_scripts_own_documentation(self) -> None:
         """Ratchet on the ratchets above: prove they read the query, not prose.
 
         Both field names appear in the header comment. If ``_graphql()`` ever
@@ -636,8 +647,8 @@ class TestParseGraphQL:
     """The shared query must supply issueType and the leaf Schedule."""
 
     @staticmethod
-    def _payload():
-        def item(project_number, schedule):
+    def _payload() -> dict[str, dict[str, dict[str, dict[str, Any]]]]:
+        def item(project_number: int, schedule: str | None) -> dict[str, Any]:
             return {
                 "project": {"number": project_number},
                 "fieldValueByName": (
@@ -694,7 +705,7 @@ class TestParseGraphQL:
             }
         }
 
-    def test_epic_assignees_are_extracted(self):
+    def test_epic_assignees_are_extracted(self) -> None:
         payload = self._payload()
         assert epic_assignees(payload) == []
         payload["data"]["repository"]["issue"]["assignees"] = {
@@ -702,12 +713,12 @@ class TestParseGraphQL:
         }
         assert epic_assignees(payload) == ["orchestrator"]
 
-    def test_epic_number_and_schedule_are_extracted(self):
+    def test_epic_number_and_schedule_are_extracted(self) -> None:
         epic, schedule, _ = parse_graphql(self._payload())
         assert epic == 3329
         assert schedule == "Next"
 
-    def test_leaf_fields_are_extracted(self):
+    def test_leaf_fields_are_extracted(self) -> None:
         _, _, cands = parse_graphql(self._payload())
         by_number = {c.number: c for c in cands}
         assert by_number[3326].issue_type == "Task"
@@ -717,7 +728,7 @@ class TestParseGraphQL:
         assert by_number[3355].open_blockers == [9]
         assert by_number[3355].child_count == 2
 
-    def test_only_the_planning_board_supplies_the_schedule(self):
+    def test_only_the_planning_board_supplies_the_schedule(self) -> None:
         """A Schedule value from another project must not be read as tier."""
         _, _, cands = parse_graphql(self._payload(), project_number=24)
         by_number = {c.number: c for c in cands}
@@ -725,7 +736,7 @@ class TestParseGraphQL:
         assert by_number[3355].schedule == "Now"
 
     @pytest.mark.parametrize(
-        "blocker,expected",
+        ("blocker", "expected"),
         [
             ({"number": 7, "state": "CLOSED"}, []),
             ({"number": 7, "state": "OPEN"}, [7]),
@@ -734,7 +745,11 @@ class TestParseGraphQL:
             ({"number": 7, "state": None}, [7]),
         ],
     )
-    def test_only_a_closed_blocker_stops_blocking(self, blocker, expected):
+    def test_only_a_closed_blocker_stops_blocking(
+        self,
+        blocker: dict[str, int | None] | dict[str, int | str] | dict[str, int],
+        expected: list[int],
+    ) -> None:
         payload = {
             "data": {
                 "repository": {
@@ -757,7 +772,7 @@ class TestParseGraphQL:
         _, _, cands = parse_graphql(payload)
         assert cands[0].open_blockers == expected
 
-    def test_a_graphql_error_payload_is_surfaced_not_swallowed(self):
+    def test_a_graphql_error_payload_is_surfaced_not_swallowed(self) -> None:
         assert graphql_errors({"errors": [{"message": "boom"}]}) == ["boom"]
         assert graphql_errors({"data": {}}) == []
         assert graphql_errors({}) == []
@@ -769,7 +784,9 @@ class TestCLI:
     unverified."""
 
     @staticmethod
-    def _payload(*leaves, epic_schedule="Now"):
+    def _payload(
+        *leaves: Any, epic_schedule: str = "Now"
+    ) -> dict[str, dict[str, dict[str, dict[str, Any]]]]:
         return {
             "data": {
                 "repository": {
@@ -793,7 +810,13 @@ class TestCLI:
         }
 
     @staticmethod
-    def _leaf(number, *, size="size:S", issue_type="Task", title="t"):
+    def _leaf(
+        number: int,
+        *,
+        size: str = "size:S",
+        issue_type: str = "Task",
+        title: str = "t",
+    ) -> dict[str, Any]:
         return {
             "number": number,
             "title": title,
@@ -806,7 +829,15 @@ class TestCLI:
             "projectItems": {"nodes": []},
         }
 
-    def _run(self, monkeypatch, payload, argv=None):
+    def _run(
+        self,
+        monkeypatch: MonkeyPatch,
+        payload: dict[str, dict[str, dict[str, dict[str, Any]]]]
+        | str
+        | dict[str, list[dict[str, str]]]
+        | dict[str, dict[str, dict[Any, Any]]],
+        argv: list[str] | None = None,
+    ) -> int:
         monkeypatch.setattr(
             "sys.stdin",
             io.StringIO(
@@ -815,14 +846,22 @@ class TestCLI:
         )
         return main(argv or [])
 
-    def test_text_report_names_the_command(self, monkeypatch, capsys):
+    def test_text_report_names_the_command(
+        self,
+        monkeypatch: pytest.MonkeyPatch,
+        capsys: pytest.CaptureFixture[str],
+    ) -> None:
         rc = self._run(
             monkeypatch, self._payload(self._leaf(1), self._leaf(2))
         )
         assert rc == 0
         assert "Run: /build 1 2" in capsys.readouterr().out
 
-    def test_json_output_is_machine_readable(self, monkeypatch, capsys):
+    def test_json_output_is_machine_readable(
+        self,
+        monkeypatch: pytest.MonkeyPatch,
+        capsys: pytest.CaptureFixture[str],
+    ) -> None:
         rc = self._run(
             monkeypatch,
             self._payload(self._leaf(1), self._leaf(2, size="size:L")),
@@ -840,7 +879,11 @@ class TestCLI:
         assert [m["schedule"] for m in data["members"]] == ["Now", "Now"]
         assert data["rejected"] == []
 
-    def test_budget_and_workflow_flags_are_plumbed(self, monkeypatch, capsys):
+    def test_budget_and_workflow_flags_are_plumbed(
+        self,
+        monkeypatch: pytest.MonkeyPatch,
+        capsys: pytest.CaptureFixture[str],
+    ) -> None:
         rc = self._run(
             monkeypatch,
             self._payload(
@@ -853,7 +896,11 @@ class TestCLI:
         assert [m["number"] for m in data["members"]] == [1]
         assert "budget" in data["rejected"][0]["reason"]
 
-    def test_epic_assignees_are_plumbed(self, monkeypatch, capsys):
+    def test_epic_assignees_are_plumbed(
+        self,
+        monkeypatch: pytest.MonkeyPatch,
+        capsys: pytest.CaptureFixture[str],
+    ) -> None:
         payload = self._payload(self._leaf(1))
         payload["data"]["repository"]["issue"]["assignees"] = {
             "nodes": [{"login": "me"}]
@@ -863,7 +910,11 @@ class TestCLI:
         assert held["members"] == []
         assert held["rejected"][0]["stage"] == "eligibility"
 
-    def test_max_members_flag_is_plumbed(self, monkeypatch, capsys):
+    def test_max_members_flag_is_plumbed(
+        self,
+        monkeypatch: pytest.MonkeyPatch,
+        capsys: pytest.CaptureFixture[str],
+    ) -> None:
         rc = self._run(
             monkeypatch,
             self._payload(self._leaf(1), self._leaf(2)),
@@ -873,7 +924,11 @@ class TestCLI:
         data = json.loads(capsys.readouterr().out)
         assert [m["number"] for m in data["members"]] == [1]
 
-    def test_project_number_flag_is_plumbed(self, monkeypatch, capsys):
+    def test_project_number_flag_is_plumbed(
+        self,
+        monkeypatch: pytest.MonkeyPatch,
+        capsys: pytest.CaptureFixture[str],
+    ) -> None:
         """Pointing at another board must yield no tier, not board #24's."""
         rc = self._run(
             monkeypatch,
@@ -883,11 +938,19 @@ class TestCLI:
         assert rc == 0
         assert json.loads(capsys.readouterr().out)["epic_schedule"] is None
 
-    def test_invalid_json_on_stdin_exits_two(self, monkeypatch, capsys):
+    def test_invalid_json_on_stdin_exits_two(
+        self,
+        monkeypatch: pytest.MonkeyPatch,
+        capsys: pytest.CaptureFixture[str],
+    ) -> None:
         assert self._run(monkeypatch, "not json") == 2
         assert "not valid JSON" in capsys.readouterr().err
 
-    def test_a_graphql_error_names_the_real_cause(self, monkeypatch, capsys):
+    def test_a_graphql_error_names_the_real_cause(
+        self,
+        monkeypatch: pytest.MonkeyPatch,
+        capsys: pytest.CaptureFixture[str],
+    ) -> None:
         rc = self._run(
             monkeypatch,
             {"errors": [{"message": "Could not resolve to an Issue"}]},
@@ -900,8 +963,10 @@ class TestCLI:
         assert "read:project" in err
 
     def test_a_missing_issue_is_distinguished_from_an_empty_epic(
-        self, monkeypatch, capsys
-    ):
+        self,
+        monkeypatch: pytest.MonkeyPatch,
+        capsys: pytest.CaptureFixture[str],
+    ) -> None:
         assert self._run(monkeypatch, {"data": {"repository": {}}}) == 1
         assert "#None" not in capsys.readouterr().err
 

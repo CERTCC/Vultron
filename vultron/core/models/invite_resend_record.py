@@ -28,7 +28,7 @@ Spec: SYNC-20-005.
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Any, Literal
+from typing import Literal
 
 from pydantic import Field, model_validator
 
@@ -51,7 +51,7 @@ class InviteResendRecord(CoreRecord):
         last_resent_at: When the last resend was queued.
     """
 
-    type_: Literal["InviteResendRecord"] = Field(  # type: ignore[assignment]
+    type_: Literal["InviteResendRecord"] = Field(
         default="InviteResendRecord",
         validation_alias="type",
         serialization_alias="type",
@@ -69,7 +69,7 @@ class InviteResendRecord(CoreRecord):
 
     @model_validator(mode="before")
     @classmethod
-    def _set_id(cls, data: Any) -> Any:
+    def _set_id(cls, data: object) -> object:
         """Derive ``id_`` from ``invite_id`` and ``peer_id``."""
         if not isinstance(data, dict):
             return data

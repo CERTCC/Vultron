@@ -274,7 +274,7 @@ def _decode_base58btc(value: str) -> bytes | None:
     return base58.b58decode(value[1:])
 
 
-def load_json(text: str | bytes) -> Any:
+def load_json(text: str | bytes) -> object:
     """Parse JSON text that is to be verified or signed.
 
     Refuses what parsers disagree on, so the verifier canonicalizes the same
@@ -365,7 +365,7 @@ def _refuse_duplicate_keys(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
     return result
 
 
-def _refuse_constant(name: str) -> Any:
+def _refuse_constant(name: str) -> NoReturn:
     raise VultronJsonSyntaxError(f"JSON number {name} is not allowed")
 
 
@@ -378,7 +378,9 @@ def _finite_float(text: str) -> float:
     return value
 
 
-def canonicalize(value: Any) -> bytes:
+# ``rfc8785`` refuses a value JSON cannot carry, and this relies on that
+# refusal, so it takes any value: only ``Any`` passes one to ``rfc8785.dumps``.
+def canonicalize(value: Any) -> bytes:  # noqa: ANN401
     """The RFC 8785 (JCS) canonical form of *value*.
 
     This is not the ledger hash's canonical form, which is not JCS.
@@ -400,7 +402,7 @@ def canonicalize(value: Any) -> bytes:
         ) from error
 
 
-def with_context(context: Any, entry: str) -> list[Any]:
+def with_context(context: object, entry: str) -> list[Any]:
     """*context* as a list that ends with *entry* unless it already has it.
 
     A single context becomes a list, an absent one a list of *entry* alone,
@@ -413,7 +415,7 @@ def with_context(context: Any, entry: str) -> list[Any]:
     return entries
 
 
-def _hash_data(proof_config: Mapping[str, Any], document: Any) -> bytes:
+def _hash_data(proof_config: Mapping[str, Any], document: object) -> bytes:
     """The ``eddsa-jcs-2022`` signing input: both hashes, options first."""
     return (
         hashlib.sha256(canonicalize(proof_config)).digest()
@@ -643,13 +645,13 @@ def _single_proof(document: Mapping[str, Any]) -> Mapping[str, Any]:
     return proof
 
 
-def _context_entries(context: Any) -> list[Any]:
+def _context_entries(context: object) -> list[Any]:
     if context is None:
         return []
     return list(context) if isinstance(context, list) else [context]
 
 
-def _is_timestamp(value: Any) -> bool:
+def _is_timestamp(value: object) -> bool:
     """Whether *value* is a ``created`` time both sign and verify accept."""
     if not isinstance(value, str) or not _TIMESTAMP_TEXT.fullmatch(value):
         return False

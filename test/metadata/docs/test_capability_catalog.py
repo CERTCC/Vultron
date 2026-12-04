@@ -33,7 +33,7 @@ from pathlib import Path
 from typing import cast
 
 import pytest
-from markdown.extensions.toc import slugify  # type: ignore[import-untyped]
+from markdown.extensions.toc import slugify
 from py_trees.ports import PortInformation
 
 from test.support.fuzzer_nodes import FUZZER_PACKAGE, fuzzer_capability_classes
@@ -89,9 +89,9 @@ def _render_args(source: str) -> list[tuple[str, ...]]:
         ):
             args: list[str] = []
             for arg in node.args:
-                assert isinstance(arg, ast.Constant) and isinstance(
-                    arg.value, str
-                ), "name each declaration module as a string literal"
+                failure = "name each declaration module as a string literal"
+                assert isinstance(arg, ast.Constant), failure
+                assert isinstance(arg.value, str), failure
                 args.append(arg.value)
             calls.append(tuple(args))
     return calls

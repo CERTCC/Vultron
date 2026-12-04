@@ -109,7 +109,7 @@ class HashChainLedgerRecord(ValidatedAssignmentMixin, BaseModel):
 
     @model_validator(mode="before")
     @classmethod
-    def _compute_entry_hash(cls, data: Any) -> Any:
+    def _compute_entry_hash(cls, data: object) -> object:
         """Compute ``entry_hash`` from canonical content if not already set."""
         if not isinstance(data, dict):
             return data

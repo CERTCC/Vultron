@@ -12,7 +12,9 @@
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
 """The claims models hold what a document states and what became of each value."""
 
+from collections.abc import Callable
 from datetime import UTC, datetime
+from typing import Any
 
 import pytest
 from pydantic import ValidationError
@@ -52,7 +54,7 @@ def _claims() -> ReportClaims:
     )
 
 
-def _reading(**overrides) -> ClaimsReading:
+def _reading(**overrides: Any) -> ClaimsReading:
     fields = {
         "document_id": _DOCUMENT_ID,
         "document_digest": _DIGEST,
@@ -136,7 +138,9 @@ def test_a_schema_valid_verdict_carries_no_error() -> None:
     ],
     ids=["split", "parties"],
 )
-def test_a_signal_names_at_least_one_reason(signal) -> None:
+def test_a_signal_names_at_least_one_reason(
+    signal: Callable[..., Any],
+) -> None:
     with pytest.raises(ValidationError):
         signal()
 

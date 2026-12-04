@@ -124,36 +124,38 @@ def _legacy_valid_histories() -> set[str]:
     return valid
 
 
-def _as_string(history) -> str:
+def _as_string(history: tuple[CSEvent, ...]) -> str:
     return "".join(event.value for event in history)
 
 
 # --- CSEvent ---------------------------------------------------------------
 
 
-def test_cs_events_are_canonical_order():
+def test_cs_events_are_canonical_order() -> None:
     assert _as_string(CS_EVENTS) == "VFDPXA"
 
 
-def test_event_dimension_partition():
+def test_event_dimension_partition() -> None:
     assert set(CS_EVENTS) == VFD_EVENTS | PXA_EVENTS
     assert not VFD_EVENTS & PXA_EVENTS
 
 
-def test_event_trigger_maps_cover_their_dimensions():
+def test_event_trigger_maps_cover_their_dimensions() -> None:
     assert set(CS_EVENT_TO_PXA_TRIGGER) == PXA_EVENTS
     assert set(CS_EVENT_TO_PXA_TRIGGER.values()) == set(PXA_Trigger)
 
 
 @pytest.mark.parametrize(
-    "event,trigger",
+    ("event", "trigger"),
     [
         (CSEvent.P, PXA_Trigger.P),
         (CSEvent.X, PXA_Trigger.X),
         (CSEvent.A, PXA_Trigger.A),
     ],
 )
-def test_pxa_trigger_map_pairs_by_letter(event, trigger):
+def test_pxa_trigger_map_pairs_by_letter(
+    event: CSEvent, trigger: PXA_Trigger
+) -> None:
     assert CS_EVENT_TO_PXA_TRIGGER[event] is trigger
 
 
@@ -161,7 +163,7 @@ def test_pxa_trigger_map_pairs_by_letter(event, trigger):
 
 
 @pytest.mark.spec("CSB-17-001")
-def test_cs_enum_is_exactly_the_legacy_valid_state_set():
+def test_cs_enum_is_exactly_the_legacy_valid_state_set() -> None:
     """The 32 CS members are the legacy model's 32 valid states.
 
     This is the state-validity rule (`vF` and `fD` are impossible) expressed
@@ -172,13 +174,13 @@ def test_cs_enum_is_exactly_the_legacy_valid_state_set():
 
 
 @pytest.mark.spec("CSB-17-001")
-def test_cs_has_32_states():
+def test_cs_has_32_states() -> None:
     assert len(list(CS)) == 32
 
 
 @pytest.mark.spec("CSB-17-006")
 @pytest.mark.spec("CSB-17-007")
-def test_impossible_vfd_combinations_are_not_constructible():
+def test_impossible_vfd_combinations_are_not_constructible() -> None:
     """CS state names never have F without V, or D without F.
 
     The 32 valid CS states are encoded in the enum names: 'vf', 'Vf', 'VF'
@@ -194,13 +196,13 @@ def test_impossible_vfd_combinations_are_not_constructible():
         assert not (fix_deployed and not fix_ready)
 
 
-def test_dimension_round_trip():
+def test_dimension_round_trip() -> None:
     for state in CS:
         assert cs_from_dimensions(*cs_dimensions(state)) is state
 
 
 @pytest.mark.spec("CSB-17-001")
-def test_cs_from_dimensions_covers_the_full_cross_product():
+def test_cs_from_dimensions_covers_the_full_cross_product() -> None:
     states = {
         cs_from_dimensions(vf_state, d_state, pxa_state)
         for vf_state in CS_vf
@@ -214,15 +216,15 @@ def test_cs_from_dimensions_covers_the_full_cross_product():
 
 @pytest.mark.spec("CSB-17-001")
 @pytest.mark.parametrize(
-    "vf_state,d_state",
+    ("vf_state", "d_state"),
     [
         (CS_vf.vf, CS_d.D),
         (CS_vf.Vf, CS_d.D),
     ],
 )
 def test_cs_from_dimensions_raises_for_impossible_vfd_combos(
-    vf_state, d_state
-):
+    vf_state: CS_vf, d_state: CS_d
+) -> None:
     with pytest.raises(KeyError):
         cs_from_dimensions(vf_state, d_state, CS_pxa.pxa)
 
@@ -231,7 +233,7 @@ def test_cs_from_dimensions_raises_for_impossible_vfd_combos(
 
 
 @pytest.mark.spec("CSB-17-003")
-def test_ephemeral_states_are_the_twelve_vp_and_px_states():
+def test_ephemeral_states_are_the_twelve_vp_and_px_states() -> None:
     ephemeral = {state.name for state in CS if is_ephemeral_cs_state(state)}
     expected = {
         state.name
@@ -246,7 +248,7 @@ def test_ephemeral_states_are_the_twelve_vp_and_px_states():
 
 
 @pytest.mark.parametrize(
-    "state,expected",
+    ("state", "expected"),
     [
         (CS.vfdPxa, {CSEvent.V}),
         (CS.vfdPXA, {CSEvent.V}),
@@ -260,12 +262,12 @@ def test_ephemeral_states_are_the_twelve_vp_and_px_states():
 @pytest.mark.spec("CSB-17-003")
 @pytest.mark.spec("CSB-17-009")
 @pytest.mark.spec("CSB-17-012")
-def test_required_next_cs_events(state, expected):
+def test_required_next_cs_events(state: CS, expected: set[CSEvent]) -> None:
     assert required_next_cs_events(state) == frozenset(expected)
 
 
 @pytest.mark.spec("CSB-17-003")
-def test_the_two_ephemeral_rules_are_mutually_exclusive():
+def test_the_two_ephemeral_rules_are_mutually_exclusive() -> None:
     """vP requires P set; pX requires P unset — they cannot both apply."""
     for state in CS:
         required = required_next_cs_events(state)
@@ -273,7 +275,7 @@ def test_the_two_ephemeral_rules_are_mutually_exclusive():
 
 
 @pytest.mark.spec("CSB-17-003")
-def test_ephemeral_states_have_exactly_one_successor():
+def test_ephemeral_states_have_exactly_one_successor() -> None:
     for state in CS:
         if is_ephemeral_cs_state(state):
             assert len(next_cs_states(state)) == 1
@@ -283,7 +285,7 @@ def test_ephemeral_states_have_exactly_one_successor():
 
 
 @pytest.mark.spec("CSB-17-002")
-def test_transition_set_matches_legacy_exactly():
+def test_transition_set_matches_legacy_exactly() -> None:
     """The re-expressed transition rule admits the legacy model's 58 edges."""
     new_edges = {
         (src.name, dst.name)
@@ -295,7 +297,7 @@ def test_transition_set_matches_legacy_exactly():
 
 
 @pytest.mark.spec("CSB-17-002")
-def test_there_are_58_valid_transitions():
+def test_there_are_58_valid_transitions() -> None:
     count = sum(
         1 for src in CS for dst in CS if is_valid_cs_transition(src, dst)
     )
@@ -330,7 +332,7 @@ def _satisfies_structural_conditions(src: CS, dst: CS) -> bool:
 
 
 @pytest.mark.spec("CSB-17-002")
-def test_structural_conditions_alone_admit_72_transitions():
+def test_structural_conditions_alone_admit_72_transitions() -> None:
     """Pins CSB-17-002's attribution of the 72 -> 58 reduction.
 
     The 58 figure needs all four conditions. Conditions 1-3 alone admit 72;
@@ -361,7 +363,7 @@ def test_structural_conditions_alone_admit_72_transitions():
 
 
 @pytest.mark.spec("CSB-17-002")
-def test_every_transition_changes_exactly_one_dimension():
+def test_every_transition_changes_exactly_one_dimension() -> None:
     for src in CS:
         for dst in next_cs_states(src):
             assert cs_transition_event(src, dst) is not None
@@ -369,7 +371,7 @@ def test_every_transition_changes_exactly_one_dimension():
 
 @pytest.mark.spec("CSB-17-002")
 @pytest.mark.spec("CSB-17-014")
-def test_transitions_are_monotone():
+def test_transitions_are_monotone() -> None:
     """No transition ever un-sets a bit; CS events are irreversible."""
     for src in CS:
         for dst in next_cs_states(src):
@@ -377,18 +379,18 @@ def test_transitions_are_monotone():
                 assert not (before.isupper() and after.islower())
 
 
-def test_null_transition_rejected_by_default_and_allowed_when_asked():
+def test_null_transition_rejected_by_default_and_allowed_when_asked() -> None:
     assert not is_valid_cs_transition(CS.Vfdpxa, CS.Vfdpxa)
     assert is_valid_cs_transition(CS.Vfdpxa, CS.Vfdpxa, allow_null=True)
 
 
-def test_ensure_valid_cs_transition_allows_null_when_asked():
+def test_ensure_valid_cs_transition_allows_null_when_asked() -> None:
     ensure_valid_cs_transition(CS.Vfdpxa, CS.Vfdpxa, allow_null=True)
 
 
 @pytest.mark.spec("CSB-17-002")
 @pytest.mark.parametrize(
-    "src,dst",
+    ("src", "dst"),
     [
         (CS.vfdpxa, CS.Vfdpxa),  # V
         (CS.Vfdpxa, CS.VFdpxa),  # F
@@ -400,7 +402,7 @@ def test_ensure_valid_cs_transition_allows_null_when_asked():
         (CS.vfdpXa, CS.vfdPXa),  # ephemeral pX resolved by P
     ],
 )
-def test_valid_transitions(src, dst):
+def test_valid_transitions(src: CS, dst: CS) -> None:
     assert is_valid_cs_transition(src, dst)
     ensure_valid_cs_transition(src, dst)
 
@@ -409,7 +411,7 @@ def test_valid_transitions(src, dst):
 @pytest.mark.spec("CSB-17-008")
 @pytest.mark.spec("CSB-17-013")
 @pytest.mark.parametrize(
-    "src,dst,reason",
+    ("src", "dst", "reason"),
     [
         (CS.Vfdpxa, CS.vfdpxa, "not monotone"),
         (CS.vfdpxa, CS.VfdPxa, "two dimensions change"),
@@ -422,7 +424,7 @@ def test_valid_transitions(src, dst):
         (CS.VFDpXa, CS.VFDpXA, "pX requires P next"),
     ],
 )
-def test_invalid_transitions(src, dst, reason):
+def test_invalid_transitions(src: CS, dst: CS, reason: str) -> None:
     assert not is_valid_cs_transition(src, dst), (
         f"{src.name} -> {dst.name} should be rejected: {reason}"
     )
@@ -431,7 +433,7 @@ def test_invalid_transitions(src, dst, reason):
 
 
 @pytest.mark.spec("CSB-17-013")
-def test_ephemeral_rejection_message_names_the_required_event():
+def test_ephemeral_rejection_message_names_the_required_event() -> None:
     with pytest.raises(VultronInvalidStateTransitionError) as exc_info:
         ensure_valid_cs_transition(CS.vfdpXa, CS.vfdpXA)
     message = str(exc_info.value)
@@ -439,11 +441,11 @@ def test_ephemeral_rejection_message_names_the_required_event():
     assert "'P'" in message
 
 
-def test_terminal_state_has_no_successors():
+def test_terminal_state_has_no_successors() -> None:
     assert next_cs_states(CS.VFDPXA) == ()
 
 
-def test_initial_state_successors():
+def test_initial_state_successors() -> None:
     """From vfdpxa only V, P, X and A can fire — F and D need prerequisites."""
     events = {
         cs_transition_event(CS.vfdpxa, dst)
@@ -452,12 +454,12 @@ def test_initial_state_successors():
     assert events == {CSEvent.V, CSEvent.P, CSEvent.X, CSEvent.A}
 
 
-def test_cs_transition_event_returns_none_for_non_unit_diffs():
+def test_cs_transition_event_returns_none_for_non_unit_diffs() -> None:
     assert cs_transition_event(CS.vfdpxa, CS.vfdpxa) is None
     assert cs_transition_event(CS.vfdpxa, CS.VfdPxa) is None
 
 
-def test_cs_transition_event_identifies_the_changed_dimension():
+def test_cs_transition_event_identifies_the_changed_dimension() -> None:
     assert cs_transition_event(CS.vfdpxa, CS.Vfdpxa) is CSEvent.V
     assert cs_transition_event(CS.vfdpxa, CS.vfdpxA) is CSEvent.A
 
@@ -465,13 +467,13 @@ def test_cs_transition_event_identifies_the_changed_dimension():
 # --- apply_cs_event -------------------------------------------------------
 
 
-def test_apply_cs_event_advances_the_state():
+def test_apply_cs_event_advances_the_state() -> None:
     assert apply_cs_event(CS.vfdpxa, CSEvent.V) is CS.Vfdpxa
     assert apply_cs_event(CS.Vfdpxa, CSEvent.F) is CS.VFdpxa
     assert apply_cs_event(CS.vfdpXa, CSEvent.P) is CS.vfdPXa
 
 
-def test_apply_cs_event_agrees_with_the_transition_predicate():
+def test_apply_cs_event_agrees_with_the_transition_predicate() -> None:
     for state in CS:
         for event in CS_EVENTS:
             try:
@@ -488,14 +490,14 @@ def test_apply_cs_event_agrees_with_the_transition_predicate():
 
 @pytest.mark.spec("CSB-17-002")
 @pytest.mark.spec("CSB-17-014")
-def test_apply_cs_event_rejects_a_repeated_event():
+def test_apply_cs_event_rejects_a_repeated_event() -> None:
     with pytest.raises(VultronInvalidStateTransitionError, match="already"):
         apply_cs_event(CS.Vfdpxa, CSEvent.V)
 
 
 @pytest.mark.spec("CSB-17-002")
 @pytest.mark.spec("CSB-17-008")
-def test_apply_cs_event_rejects_an_unmet_prerequisite():
+def test_apply_cs_event_rejects_an_unmet_prerequisite() -> None:
     with pytest.raises(
         VultronInvalidStateTransitionError, match="prerequisite"
     ):
@@ -503,12 +505,14 @@ def test_apply_cs_event_rejects_an_unmet_prerequisite():
 
 
 @pytest.mark.spec("CSB-17-013")
-def test_apply_cs_event_rejects_a_violated_ephemeral_rule():
+def test_apply_cs_event_rejects_a_violated_ephemeral_rule() -> None:
     with pytest.raises(VultronInvalidStateTransitionError, match="ephemeral"):
         apply_cs_event(CS.vfdpXa, CSEvent.A)
 
 
-def test_apply_cs_event_reports_the_nearest_blocker_when_several_apply():
+def test_apply_cs_event_reports_the_nearest_blocker_when_several_apply() -> (
+    None
+):
     """F from vfdpXa is blocked twice over: pX is ephemeral *and* V is unmet.
 
     The message names the ephemeral rule, because that is the constraint the
@@ -529,7 +533,7 @@ def test_apply_cs_event_reports_the_nearest_blocker_when_several_apply():
 
 
 @pytest.mark.spec("CSB-17-004")
-def test_valid_histories_match_legacy_exactly():
+def test_valid_histories_match_legacy_exactly() -> None:
     """The causal replay admits exactly the legacy model's 70 histories.
 
     This is the equivalence proof for `is_valid_history`: the legacy
@@ -541,25 +545,25 @@ def test_valid_histories_match_legacy_exactly():
 
 
 @pytest.mark.spec("CSB-17-004")
-def test_there_are_70_valid_histories():
+def test_there_are_70_valid_histories() -> None:
     assert len(valid_cs_histories()) == 70
 
 
 @pytest.mark.spec("CSB-17-004")
-def test_valid_histories_are_distinct():
+def test_valid_histories_are_distinct() -> None:
     histories = valid_cs_histories()
     assert len(set(histories)) == len(histories)
 
 
 @pytest.mark.spec("CSB-17-004")
-def test_is_valid_cs_history_agrees_with_legacy_on_every_permutation():
+def test_is_valid_cs_history_agrees_with_legacy_on_every_permutation() -> None:
     legacy = _legacy_valid_histories()
     for perm in permutations(CS_EVENTS):
         assert is_valid_cs_history(list(perm)) == (_as_string(perm) in legacy)
 
 
 @pytest.mark.spec("CSB-17-004")
-def test_is_valid_cs_history_agrees_with_valid_cs_histories():
+def test_is_valid_cs_history_agrees_with_valid_cs_histories() -> None:
     enumerated = set(valid_cs_histories())
     for perm in permutations(CS_EVENTS):
         assert is_valid_cs_history(list(perm)) == (perm in enumerated)
@@ -576,7 +580,7 @@ def test_is_valid_cs_history_agrees_with_valid_cs_histories():
         "AVFDPX",
     ],
 )
-def test_accepted_histories(history):
+def test_accepted_histories(history: str) -> None:
     events = [CSEvent(char) for char in history]
     assert is_valid_cs_history(events)
     ensure_valid_cs_history(events)
@@ -584,7 +588,7 @@ def test_accepted_histories(history):
 
 @pytest.mark.spec("CSB-17-004")
 @pytest.mark.parametrize(
-    "history,reason",
+    ("history", "reason"),
     [
         ("FVDPXA", "V must precede F"),
         ("VDFPXA", "F must precede D"),
@@ -593,7 +597,7 @@ def test_accepted_histories(history):
         ("XAPVFD", "P must immediately follow X"),
     ],
 )
-def test_rejected_histories(history, reason):
+def test_rejected_histories(history: str, reason: str) -> None:
     events = [CSEvent(char) for char in history]
     assert not is_valid_cs_history(events), (
         f"{history} should be rejected: {reason}"
@@ -605,23 +609,25 @@ def test_rejected_histories(history, reason):
 
 
 @pytest.mark.spec("CSB-17-004")
-def test_every_valid_history_reaches_the_terminal_state():
+def test_every_valid_history_reaches_the_terminal_state() -> None:
     for history in valid_cs_histories():
         assert replay_cs_history(history) is CS.VFDPXA
 
 
 @pytest.mark.spec("CSB-17-005")
-def test_is_valid_cs_history_rejects_incomplete_and_repeated_sequences():
+def test_is_valid_cs_history_rejects_incomplete_and_repeated_sequences() -> (
+    None
+):
     assert not is_valid_cs_history([CSEvent.V, CSEvent.F])
     assert not is_valid_cs_history([CSEvent.V] * 6)
 
 
-def test_ensure_valid_cs_history_reports_missing_events():
+def test_ensure_valid_cs_history_reports_missing_events() -> None:
     with pytest.raises(VultronValidationError, match="missing"):
         ensure_valid_cs_history([CSEvent.V, CSEvent.F, CSEvent.D])
 
 
-def test_ensure_valid_cs_history_reports_repeated_events():
+def test_ensure_valid_cs_history_reports_repeated_events() -> None:
     with pytest.raises(VultronValidationError, match="more than once"):
         ensure_valid_cs_history([CSEvent.V, CSEvent.V])
 
@@ -631,19 +637,21 @@ def test_ensure_valid_cs_history_reports_repeated_events():
 
 @pytest.mark.spec("CSB-17-005")
 @pytest.mark.spec("CSB-17-010")
-def test_empty_prefix_is_valid():
+def test_empty_prefix_is_valid() -> None:
     assert is_valid_cs_history_prefix([])
 
 
 @pytest.mark.spec("CSB-17-005")
-def test_every_prefix_of_every_valid_history_is_valid():
+def test_every_prefix_of_every_valid_history_is_valid() -> None:
     for history in valid_cs_histories():
         for length in range(len(history) + 1):
             assert is_valid_cs_history_prefix(history[:length])
 
 
 @pytest.mark.spec("CSB-17-005")
-def test_accepted_prefixes_are_exactly_the_prefixes_of_valid_histories():
+def test_accepted_prefixes_are_exactly_the_prefixes_of_valid_histories() -> (
+    None
+):
     """The converse of the test above — the half that gives the API meaning.
 
     One direction alone would also be satisfied by a predicate that accepts
@@ -669,7 +677,7 @@ def test_accepted_prefixes_are_exactly_the_prefixes_of_valid_histories():
 
 @pytest.mark.spec("CSB-17-005")
 @pytest.mark.spec("CSB-17-011")
-def test_every_accepted_prefix_extends_to_a_complete_valid_history():
+def test_every_accepted_prefix_extends_to_a_complete_valid_history() -> None:
     """No accepted prefix is a dead end.
 
     Stated the way a caller cares about it: a case sitting on any prefix the
@@ -701,7 +709,7 @@ def test_every_accepted_prefix_extends_to_a_complete_valid_history():
     ],
 )
 @pytest.mark.spec("CSB-17-015")
-def test_accepted_prefixes(prefix):
+def test_accepted_prefixes(prefix: list[CSEvent]) -> None:
     assert is_valid_cs_history_prefix(prefix)
 
 
@@ -716,27 +724,27 @@ def test_accepted_prefixes(prefix):
         [CSEvent.V, CSEvent.V],  # repeated event
     ],
 )
-def test_rejected_prefixes(prefix):
+def test_rejected_prefixes(prefix: list[CSEvent]) -> None:
     assert not is_valid_cs_history_prefix(prefix)
 
 
 @pytest.mark.spec("CSB-17-005")
-def test_prefix_can_start_from_a_non_initial_state():
+def test_prefix_can_start_from_a_non_initial_state() -> None:
     assert is_valid_cs_history_prefix([CSEvent.F], start=CS.Vfdpxa)
     assert not is_valid_cs_history_prefix([CSEvent.V], start=CS.Vfdpxa)
 
 
 @pytest.mark.spec("CSB-17-004")
-def test_replay_from_a_non_initial_state():
+def test_replay_from_a_non_initial_state() -> None:
     assert replay_cs_history([CSEvent.F], start=CS.Vfdpxa) is CS.VFdpxa
 
 
-def test_replay_rejects_repeated_events():
+def test_replay_rejects_repeated_events() -> None:
     with pytest.raises(VultronValidationError, match="more than once"):
         replay_cs_history([CSEvent.V, CSEvent.P, CSEvent.V])
 
 
-def test_replay_of_empty_sequence_returns_the_start_state():
+def test_replay_of_empty_sequence_returns_the_start_state() -> None:
     assert replay_cs_history([]) is CS.vfdpxa
     assert replay_cs_history([], start=CS.VFdPxa) is CS.VFdPxa
 
@@ -751,7 +759,7 @@ def test_replay_of_empty_sequence_returns_the_start_state():
 
 @pytest.mark.spec("CSB-17-004")
 @pytest.mark.parametrize(
-    "history,expected",
+    ("history", "expected"),
     [
         ("VFDPXA", True),
         ("FVDPXA", False),  # F before V
@@ -760,19 +768,21 @@ def test_replay_of_empty_sequence_returns_the_start_state():
         ("PVFDXA", True),  # P then V — vP satisfied by the adjacent V
     ],
 )
-def test_string_histories_match_the_enum_form(history, expected):
+def test_string_histories_match_the_enum_form(
+    history: str, expected: bool
+) -> None:
     assert is_valid_cs_history(history) is expected
     assert is_valid_cs_history([CSEvent(c) for c in history]) is expected
 
 
 @pytest.mark.spec("CSB-17-005")
-def test_string_prefixes_are_accepted():
+def test_string_prefixes_are_accepted() -> None:
     assert is_valid_cs_history_prefix("VF")
     assert is_valid_cs_history_prefix(["V", "F"])
     assert not is_valid_cs_history_prefix("F")
 
 
-def test_apply_cs_event_accepts_the_string_form():
+def test_apply_cs_event_accepts_the_string_form() -> None:
     assert apply_cs_event(CS.vfdpxa, "V") is CS.Vfdpxa
 
 
@@ -786,17 +796,17 @@ def test_apply_cs_event_accepts_the_string_form():
         [["V"]],  # unhashable
     ],
 )
-def test_predicates_reject_non_events_without_raising(events):
+def test_predicates_reject_non_events_without_raising(events: list) -> None:
     """A predicate must answer, not explode, on bad input."""
     assert is_valid_cs_history_prefix(events) is False
     assert is_valid_cs_history(events) is False
 
 
-def test_ensure_valid_cs_history_names_the_offending_value():
+def test_ensure_valid_cs_history_names_the_offending_value() -> None:
     with pytest.raises(VultronValidationError, match="is not a CS event"):
         ensure_valid_cs_history(["Z", "F", "D", "P", "X", "A"])
 
 
-def test_replay_rejects_non_events():
+def test_replay_rejects_non_events() -> None:
     with pytest.raises(VultronValidationError, match="is not a CS event"):
         replay_cs_history(["V", "Z"])

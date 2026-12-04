@@ -73,7 +73,7 @@ class CaseStatus(CoreObject):
     # differ from ``published`` and claim a change that never happened
     # (CM-29-006).
     updated: datetime | None = None
-    attributed_to: NonEmptyString | None = None  # pyright: ignore[reportGeneralTypeIssues]
+    attributed_to: NonEmptyString | None = None
     # Each dimension serializes to its bare state value (ARCH-25-005, ADR-0099), so
     # the alias alone produces the flat wire shape the AS2 form has always used:
     # ``em`` -> ``{"emState": "NONE"}``.  Declared for the same reason

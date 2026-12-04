@@ -24,7 +24,7 @@ from vultron.bt.base.demo import cvd as vultrabot
 class MyTestCase(unittest.TestCase):
     # capture stdout
     @patch("sys.stdout", new_callable=StringIO)
-    def test_main(self, stdout):
+    def test_main(self, stdout: StringIO) -> None:
         any_closed = False
         for _ in range(10):
             # capture the output
@@ -33,7 +33,7 @@ class MyTestCase(unittest.TestCase):
             vultrabot._print_sim_result()
 
         # test the output
-        self.assertIsNotNone(stdout)
+        assert stdout is not None
         output = stdout.getvalue()
 
         # things that are consistently in the output
@@ -49,15 +49,15 @@ class MyTestCase(unittest.TestCase):
         ]
         for item in always_present:
             with self.subTest(item=item):
-                self.assertIn(item, output)
+                assert item in output
 
         # CLOSED only appears when at least one simulation reached closure
         if any_closed:
             with self.subTest(item="CLOSED"):
-                self.assertIn("CLOSED", output)
+                assert "CLOSED" in output
 
 
-def test_reset_statelog_empties_the_list_every_importer_holds():
+def test_reset_statelog_empties_the_list_every_importer_holds() -> None:
     """``reset_statelog`` clears in place, so ``cvd``'s import stays live (#3985)."""
     held = behaviors.STATELOG
     held.append({"q_rm": "sentinel"})
@@ -69,7 +69,7 @@ def test_reset_statelog_empties_the_list_every_importer_holds():
     assert held == []
 
 
-def test_setup_logger_routes_module_records_to_the_root_handler():
+def test_setup_logger_routes_module_records_to_the_root_handler() -> None:
     """The module logger is left alone; its records reach the root handler."""
     root = logging.getLogger()
     saved_level, saved_handlers = root.level, list(root.handlers)

@@ -46,7 +46,7 @@ def reset_statelog() -> None:
 class Snapshot(ActionNode):
     name = "Snapshot"
 
-    def _tick(self, depth=0):
+    def _tick(self, depth: int = 0) -> NodeStatus:
         attributes = [
             "msgs_received_this_tick",
             "q_rm",
@@ -76,7 +76,7 @@ class CvdProtocolRoot(SequenceNode):
 class CvdProtocolBt(bt.BehaviorTree):
     bbclass = ActorState
 
-    def __init__(self):
+    def __init__(self) -> None:
         super().__init__()
 
         self.history = []
@@ -89,7 +89,7 @@ class CvdProtocolBt(bt.BehaviorTree):
         self.bb.q_em_history.append(self.bb.q_em)
         self.bb.q_cs_history.append(self.bb.q_cs)
 
-    def _pre_tick(self):
+    def _pre_tick(self) -> None:
         # reset messages sent and received
         self.bb.msgs_received_this_tick = []
         self.bb.msgs_emitted_this_tick = []
@@ -109,7 +109,7 @@ class CvdProtocolBt(bt.BehaviorTree):
             self.preconditions[a] = deepcopy(getattr(self.bb, a))
         logger.debug("--------")
 
-    def _post_tick(self):
+    def _post_tick(self) -> None:
         changes = []
         for k, then in self.preconditions.items():
             now = getattr(self.bb, k)
@@ -122,5 +122,5 @@ class CvdProtocolBt(bt.BehaviorTree):
             logger.debug("%s", change)
 
     @property
-    def closed(self):
+    def closed(self) -> bool:
         return self.bb.q_rm == RM.CLOSED

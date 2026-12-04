@@ -340,11 +340,10 @@ def test_end_time_validator_is_declared_once() -> None:
 
 @pytest.mark.parametrize("model", _END_TIME_MODELS, ids=lambda m: m.__name__)
 def test_end_time_rejects_a_naive_datetime(model: type[BaseModel]) -> None:
+    naive = datetime(2099, 12, 1)  # noqa: DTZ001 — deliberately naive
+    payload = with_times(model, _end_time_payload(model, naive))
     with pytest.raises(ValidationError, match="timezone-aware"):
-        naive = datetime(2099, 12, 1)  # noqa: DTZ001 — deliberately naive
-        model.model_validate(
-            with_times(model, _end_time_payload(model, naive))
-        )
+        model.model_validate(payload)
 
 
 @pytest.mark.spec("CS-13-002")

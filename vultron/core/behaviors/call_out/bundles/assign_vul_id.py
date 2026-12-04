@@ -50,10 +50,10 @@ class AssignVulIdCallOutBundle(CallOutBundle):
     """
 
     id_assignable_factory: CallOutBackendFactory = field(
-        default=always_succeed_as(IdAssignableCapability)  # type: ignore[assignment]
+        default=always_succeed_as(IdAssignableCapability)
     )
     in_scope_factory: CallOutBackendFactory = field(
-        default=always_succeed_as(InScopeCapability)  # type: ignore[assignment]
+        default=always_succeed_as(InScopeCapability)
     )
 
 

@@ -31,13 +31,17 @@ def _peaks(monkeypatch: pytest.MonkeyPatch, *readings: float) -> None:
     monkeypatch.setattr(peak_memory, "peak_rss_mib", lambda: next(it))
 
 
-def test_growth_within_the_budget_passes(monkeypatch) -> None:
+def test_growth_within_the_budget_passes(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     _peaks(monkeypatch, 700.0, 900.0)
     with peak_rss_growth_within(200, "a module"):
         pass
 
 
-def test_growth_over_the_budget_fails_naming_the_block(monkeypatch) -> None:
+def test_growth_over_the_budget_fails_naming_the_block(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     _peaks(monkeypatch, 700.0, 901.0)
     with pytest.raises(
         AssertionError,

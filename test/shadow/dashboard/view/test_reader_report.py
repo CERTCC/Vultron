@@ -16,7 +16,7 @@ from vultron.shadow.dashboard import view
 
 
 @pytest.mark.spec("SHD-01-004")
-def test_the_readers_report_reads_as_rows():
+def test_the_readers_report_reads_as_rows() -> None:
     reading = CaseReading(
         ledger=(),
         citations=(),

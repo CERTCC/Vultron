@@ -19,30 +19,30 @@ from vultron.core.states.cs import parsing
 
 
 class MyTestCase(unittest.TestCase):
-    def test_last3(self):
-        self.assertEqual("abc", parsing._last3("wxyabc"))
-        self.assertEqual("abc", parsing._last3("abc"))
+    def test_last3(self) -> None:
+        assert parsing._last3("wxyabc") == "abc"
+        assert parsing._last3("abc") == "abc"
 
-    def test_pxa(self):
+    def test_pxa(self) -> None:
         for pfx in ("vfd", "Vfd", "VFd", "VFD"):
             for lst in product("pP", "xX", "aA"):
                 pxa = "".join(lst)
                 state = pfx + pxa
-                self.assertEqual(states.CS_pxa[pxa].value, states.pxa(state))
+                assert states.CS_pxa[pxa].value == states.pxa(state)
 
-    def test_cs_pxa(self):
+    def test_cs_pxa(self) -> None:
         for s in product("pP", "xX", "aA"):
             pxa = "".join(s)
             attrib = getattr(states.CS_pxa, pxa)
-            self.assertEqual(pxa, attrib.name)
+            assert pxa == attrib.name
 
             s1, s2, s3 = s
             p, x, a = attrib.value
 
             # check that the values are correct
-            self.assertEqual(getattr(states.PublicAwareness, s1), p)
-            self.assertEqual(getattr(states.ExploitPublication, s2), x)
-            self.assertEqual(getattr(states.AttackObservation, s3), a)
+            assert getattr(states.PublicAwareness, s1) == p
+            assert getattr(states.ExploitPublication, s2) == x
+            assert getattr(states.AttackObservation, s3) == a
 
 
 if __name__ == "__main__":

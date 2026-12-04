@@ -50,7 +50,7 @@ _REMEDY = (
 
 @pytest.mark.spec_corpus
 @pytest.mark.spec("PD-10-003")
-def test_no_pr_adds_an_overlong_spec_yaml_line():
+def test_no_pr_adds_an_overlong_spec_yaml_line() -> None:
     """No spec YAML line over the limit is new since the merge base."""
     check = added_overlong_lines(
         overlong_spec_yaml_lines,
@@ -65,7 +65,7 @@ def test_no_pr_adds_an_overlong_spec_yaml_line():
 
 
 @pytest.mark.spec("PD-10-003")
-def test_no_pr_adds_an_overlong_python_doc_line():
+def test_no_pr_adds_an_overlong_python_doc_line() -> None:
     """No comment or docstring line over the limit is new since the base."""
     roots = tuple(r for r in PYTHON_ROOTS if (_corpus.REPO_ROOT / r).is_dir())
     check = added_overlong_lines(

@@ -34,7 +34,7 @@ from vultron.shadow.analysis import analyse
 from vultron.shadow.dashboard import view
 
 
-def test_a_desideratum_reads_in_words_and_in_event_letters():
+def test_a_desideratum_reads_in_words_and_in_event_letters() -> None:
     standing = recording_analysis().standing
     assert standing is not None
     vendor = next(p for p in standing.participants if p.desiderata)
@@ -48,7 +48,7 @@ def test_a_desideratum_reads_in_words_and_in_event_letters():
     )
 
 
-def test_a_report_handling_desideratum_reads_in_its_own_events():
+def test_a_report_handling_desideratum_reads_in_its_own_events() -> None:
     standing = recording_analysis().standing
     assert standing is not None
     vendor = next(p for p in standing.participants if p.desiderata)
@@ -61,7 +61,7 @@ def test_a_report_handling_desideratum_reads_in_its_own_events():
     assert view.desideratum_code(accepted) == "Ac ≺ P"
 
 
-def test_desiderata_rows_give_each_scored_vendor_its_own_column():
+def test_desiderata_rows_give_each_scored_vendor_its_own_column() -> None:
     analysis = recording_analysis()
     assert analysis.standing is not None
     rows = view.desiderata_rows(
@@ -84,7 +84,7 @@ def _counted_by_move_advice() -> list[str]:
     return counted
 
 
-def test_the_table_shows_exactly_the_desiderata_move_advice_sums():
+def test_the_table_shows_exactly_the_desiderata_move_advice_sums() -> None:
     """#6669 AC-2: the table's rows and move advice's scope are one list, so
     a desideratum added to either and not the other fails here."""
     analysis = recording_analysis()
@@ -98,7 +98,7 @@ def test_the_table_shows_exactly_the_desiderata_move_advice_sums():
     assert [d.notation for d in vendor.desiderata] == _counted_by_move_advice()
 
 
-def test_each_group_of_equivalent_desiderata_shows_once():
+def test_each_group_of_equivalent_desiderata_shows_once() -> None:
     """#6669 AC-3: ``E ≺ P`` stands for ``E ≺ X`` and ``E ≺ A``, and
     ``ExOwn ≺ P`` for its two (ADR-0200)."""
     analysis = recording_analysis()
@@ -115,7 +115,9 @@ def test_each_group_of_equivalent_desiderata_shows_once():
     assert "V ≺ F" not in codes
 
 
-def test_an_unwalked_vendor_reads_not_scored_and_its_tally_counts_them():
+def test_an_unwalked_vendor_reads_not_scored_and_its_tally_counts_them() -> (
+    None
+):
     unwalked = ParticipantStanding(
         participant=VENDOR,
         rm=RM.RECEIVED,
@@ -139,7 +141,7 @@ def test_an_unwalked_vendor_reads_not_scored_and_its_tally_counts_them():
     )
 
 
-def test_vendors_that_share_a_label_keep_their_own_columns():
+def test_vendors_that_share_a_label_keep_their_own_columns() -> None:
     analysis = recording_analysis()
     assert analysis.standing is not None
     vendors = [p for p in analysis.standing.participants if p.desiderata]
@@ -154,7 +156,7 @@ def test_vendors_that_share_a_label_keep_their_own_columns():
 
 
 @pytest.mark.spec("CRD-02-005")
-def test_an_unknown_desideratum_shows_its_own_badge_and_count():
+def test_an_unknown_desideratum_shows_its_own_badge_and_count() -> None:
     analysis = analyse(reading_with_d_unobservable())
     unseen, names = analysis.standing, analysis.actor_names
     assert unseen is not None
@@ -173,5 +175,5 @@ def test_an_unknown_desideratum_shows_its_own_badge_and_count():
     assert vendor["Fix path"] == "❔ Fix ready or fix deployed"
 
 
-def test_no_scored_vendor_gives_no_desiderata_rows():
+def test_no_scored_vendor_gives_no_desiderata_rows() -> None:
     assert view.desiderata_rows([], {}) == []

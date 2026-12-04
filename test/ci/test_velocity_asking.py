@@ -67,7 +67,7 @@ def _concern(
         "**Questions**: asked 2, filed 1",
     ],
 )
-def test_parse_questions_line_present(body):
+def test_parse_questions_line_present(body: str) -> None:
     assert pr_pipeline.parse_questions_line(body) == (2, 1)
 
 
@@ -80,11 +80,11 @@ def test_parse_questions_line_present(body):
         "Questions: none",
     ],
 )
-def test_parse_questions_line_absent_or_malformed(body):
+def test_parse_questions_line_absent_or_malformed(body: str) -> None:
     assert pr_pipeline.parse_questions_line(body) is None
 
 
-def test_parse_questions_line_skips_a_quoted_example():
+def test_parse_questions_line_skips_a_quoted_example() -> None:
     body = (
         "## Summary\n\nDocuments the `Questions: asked 1, filed 1` line.\n\n"
         "Issues: closed 0, opened 0\nQuestions: asked 0, filed 0\n"
@@ -95,14 +95,14 @@ def test_parse_questions_line_skips_a_quoted_example():
 # ── per-PR record and weekly totals ────────────────────────────────────────
 
 
-def test_pr_record_reads_questions_from_body():
+def test_pr_record_reads_questions_from_body() -> None:
     rec = pr_pipeline.build_pr_pipeline_record(
         _pr("Questions: asked 3, filed 0"), ci_runs=1, failed_ci_runs=0
     )
     assert (rec["questions_asked"], rec["questions_filed"]) == (3, 0)
 
 
-def test_pr_record_without_questions_line_is_unknown_not_zero():
+def test_pr_record_without_questions_line_is_unknown_not_zero() -> None:
     rec = pr_pipeline.build_pr_pipeline_record(
         _pr("no line here"), ci_runs=1, failed_ci_runs=0
     )
@@ -110,7 +110,7 @@ def test_pr_record_without_questions_line_is_unknown_not_zero():
     assert rec["questions_filed"] is None
 
 
-def test_weekly_question_totals_skip_prs_without_the_line():
+def test_weekly_question_totals_skip_prs_without_the_line() -> None:
     records = [
         pr_pipeline.build_pr_pipeline_record(_pr(body), 1, 0)
         for body in (
@@ -124,7 +124,7 @@ def test_weekly_question_totals_skip_prs_without_the_line():
     assert row["total_questions_filed"] == 1
 
 
-def test_weekly_question_totals_none_when_no_pr_reports():
+def test_weekly_question_totals_none_when_no_pr_reports() -> None:
     records = [pr_pipeline.build_pr_pipeline_record(_pr(""), 1, 0)]
     row = pr_pipeline._pr_weekly_aggregates(records, [_W37])[0]
     assert row["total_questions_asked"] is None
@@ -134,12 +134,12 @@ def test_weekly_question_totals_none_when_no_pr_reports():
 # ── closer_branch ──────────────────────────────────────────────────────────
 
 
-def test_closer_branch_reads_closing_pr_branch():
+def test_closer_branch_reads_closing_pr_branch() -> None:
     issue = _concern("2026-09-07T00:00:00Z", "2026-09-08T00:00:00Z", "plan/x")
     assert issue_metrics.closer_branch(issue) == "plan/x"
 
 
-def test_closer_branch_none_when_closed_by_hand():
+def test_closer_branch_none_when_closed_by_hand() -> None:
     assert (
         issue_metrics.closer_branch(
             _concern("2026-09-07T00:00:00Z", "2026-09-08T00:00:00Z")
@@ -152,7 +152,7 @@ def test_closer_branch_none_when_closed_by_hand():
 # ── _concern_resolution ────────────────────────────────────────────────────
 
 
-def test_concern_resolution_counts_route_and_speed():
+def test_concern_resolution_counts_route_and_speed() -> None:
     issues = [
         # Planning PR, closed in 12 hours.
         _concern("2026-09-07T00:00:00Z", "2026-09-07T12:00:00Z", "plan/a"),
@@ -187,7 +187,7 @@ def test_concern_resolution_counts_route_and_speed():
     assert row["median_days_to_close"] == 1.0
 
 
-def test_concern_resolution_median_none_without_closes():
+def test_concern_resolution_median_none_without_closes() -> None:
     row = issue_metrics._concern_resolution(
         [_concern("2026-09-07T00:00:00Z")], [_W37], periods.week_key
     )[0]

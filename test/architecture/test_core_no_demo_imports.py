@@ -102,7 +102,7 @@ def _collect_violations() -> frozenset[str]:
 KNOWN_VIOLATIONS: frozenset[str] = frozenset()
 
 
-def test_core_does_not_import_demo():
+def test_core_does_not_import_demo() -> None:
     """vultron/core/ must not import from vultron/demo/ at any code path.
 
     Spec: ARCH-01-001, BT-16-001
@@ -148,7 +148,7 @@ def _demo_capability_classes() -> list[type]:
 
 @pytest.mark.spec("BT-18-020")
 @pytest.mark.spec("BT-18-021")
-def test_no_capability_declaration_lives_in_demo():
+def test_no_capability_declaration_lives_in_demo() -> None:
     """A demo capability class binds to a core declaration; none is one.
 
     So nothing core reads as a capability's contract can come from
@@ -166,7 +166,7 @@ def test_no_capability_declaration_lives_in_demo():
 
 
 @pytest.mark.spec("BT-18-020")
-def test_every_declaration_is_core_owned():
+def test_every_declaration_is_core_owned() -> None:
     from vultron.core.behaviors.call_out.capabilities import (
         capability_declarations,
     )

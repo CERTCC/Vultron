@@ -209,7 +209,8 @@ def action_rule_rows(
         vendor = comparison.position.vendor
         for result in comparison.results:
             if result.kind is ResultKind.UNSCORED_RULE:
-                assert result.rule is not None and result.reason is not None
+                assert result.rule is not None
+                assert result.reason is not None
                 unnumbered.append(
                     _unnumbered_row(
                         vendor,

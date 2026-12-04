@@ -21,6 +21,7 @@ reference the scan claims to catch and check that it is reported.
 import importlib
 import sys
 import textwrap
+from collections.abc import Callable, Iterator
 from pathlib import Path
 from types import ModuleType
 
@@ -32,7 +33,9 @@ _PACKAGE = "_source_names_fixture_pkg"
 
 
 @pytest.fixture
-def make_package(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+def make_package(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> Iterator[Callable[[dict[str, str]], ModuleType]]:
     """Write a throwaway package under *tmp_path* and return an importer.
 
     Each file maps a path relative to the package root to its source.
@@ -69,8 +72,10 @@ _REGISTRY = f"{_PACKAGE}.registry"
     ids=["name", "attribute", "from-import-alias", "dotted-import-alias"],
 )
 def test_referenced_names_reports_each_reference_form(
-    make_package, source, expected
-):
+    make_package: Callable[[dict[str, str]], ModuleType],
+    source: str,
+    expected: str,
+) -> None:
     module = make_package(
         {
             "__init__.py": "",
@@ -84,8 +89,8 @@ def test_referenced_names_reports_each_reference_form(
 
 
 def test_referenced_names_reports_the_imported_name_not_the_alias(
-    make_package,
-):
+    make_package: Callable[[dict[str, str]], ModuleType],
+) -> None:
     module = make_package(
         {"__init__.py": "from os import getcwd as lookup  # noqa\n"}
     )
@@ -95,7 +100,9 @@ def test_referenced_names_reports_the_imported_name_not_the_alias(
     assert "lookup" not in names
 
 
-def test_package_modules_recurses_into_subpackages(make_package):
+def test_package_modules_recurses_into_subpackages(
+    make_package: Callable[[dict[str, str]], ModuleType],
+) -> None:
     package = make_package(
         {
             "__init__.py": "",

@@ -60,9 +60,11 @@ def _calls(name: str) -> list[tuple[str, ast.Call]]:
     found = []
     for path, tree in _corpus.files_mentioning(name, under=_VULTRON):
         rel = path.relative_to(_corpus.REPO_ROOT).as_posix()
-        for node in ast.walk(tree):
-            if isinstance(node, ast.Call) and _called_name(node) == name:
-                found.append((rel, node))
+        found.extend(
+            (rel, node)
+            for node in ast.walk(tree)
+            if isinstance(node, ast.Call) and _called_name(node) == name
+        )
     return found
 
 

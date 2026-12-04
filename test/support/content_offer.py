@@ -46,10 +46,14 @@ from vultron.adapters.driven.trigger_activity_adapter import (
     TriggerActivityAdapter,
 )
 from vultron.adapters.driven.wire_render.as2 import As2WireRenderAdapter
+from vultron.core.behaviors.call_out.bundles.case_content_offer import (
+    CaseContentOfferCallOutBundle,
+)
 from vultron.core.models._helpers import _as_id
 from vultron.core.models.actor import VultronOrganization, VultronService
 from vultron.core.models.case_ledger_entry import CaseLedgerEntry
 from vultron.core.models.case_reference import CaseReference, CaseReferenceLink
+from vultron.core.models.use_case_result import ActivityResult, HandlerResult
 from vultron.core.models.vulnerability_item import (
     NoteCategory,
     VulnerabilityItem,
@@ -61,6 +65,9 @@ from vultron.core.use_cases.received.case import (
     OfferCaseReferenceToCaseReceivedUseCase,
     OfferVulnerabilityItemToCaseReceivedUseCase,
     OfferVulnerabilityItemUpdateReceivedUseCase,
+)
+from vultron.core.use_cases.triggers._base.activity import (
+    SvcActivityTriggerBase,
 )
 from vultron.core.use_cases.triggers.case import (
     SvcAcceptCaseContentOfferUseCase,
@@ -81,6 +88,7 @@ from vultron.wire.as2.factories import (
     offer_vulnerability_item_to_case_activity,
     offer_vulnerability_item_update_activity,
 )
+from vultron.wire.as2.vocab.base.objects.activities.transitive import as_Offer
 from vultron.wire.as2.vocab.objects.vulnerability_case import (
     as_VulnerabilityCase,
 )
@@ -99,7 +107,7 @@ class OfferKind:
 
     name: str
     record: Callable[[], VulnerabilityItem | CaseReference]
-    build_offer: Callable[..., Any]
+    build_offer: Callable[..., as_Offer]
     use_case: type
     list_field: str
     offer_type: str
@@ -252,7 +260,7 @@ def update_offer_of(
     *,
     sender: str = OFFERER_ID,
     offer_id: str = "",
-) -> Any:
+) -> as_Offer:
     """An offer of *update* (default: a new name and a CVE ID)."""
     return offer_vulnerability_item_update_activity(
         update if update is not None else _default_update(),
@@ -264,7 +272,9 @@ def update_offer_of(
     )
 
 
-def stored_item(dl: SqliteDataLayer, item_id: str = HELD_ITEM_ID) -> Any:
+def stored_item(
+    dl: SqliteDataLayer, item_id: str = HELD_ITEM_ID
+) -> VulnerabilityItem:
     """The item *dl* holds under *item_id*."""
     item = dl.read(item_id)
     assert isinstance(item, VulnerabilityItem)
@@ -302,7 +312,7 @@ def ports(dl: SqliteDataLayer) -> dict[str, Any]:
 
 def offer_of(
     kind: OfferKind, sender: str = OFFERER_ID, offer_id: str = ""
-) -> Any:
+) -> as_Offer:
     if kind is ITEM_UPDATE:
         return update_offer_of(sender=sender, offer_id=offer_id)
     return kind.build_offer(
@@ -318,11 +328,11 @@ def offer_of(
 def deliver(
     dl: SqliteDataLayer,
     kind: OfferKind,
-    offer: Any,
+    offer: as_Offer,
     *,
     alter_record: Callable[[dict[str, Any]], None] | None = None,
-    call_out: Any = None,
-) -> Any:
+    call_out: CaseContentOfferCallOutBundle | None = None,
+) -> HandlerResult:
     """Deliver *offer* to *dl*'s inbox; *alter_record* edits its record.
 
     The edit changes the body the offer arrived as, so its author signs it
@@ -386,7 +396,7 @@ def decide(
     *,
     admit: bool,
     reason: str | None = "Not about this case.",
-) -> Any:
+) -> ActivityResult:
     if admit:
         return run_in_act(
             SvcAcceptCaseContentOfferUseCase(
@@ -417,18 +427,20 @@ def decide(
 
 def run_offer_trigger(
     dl: SqliteDataLayer, kind: OfferKind, actor_id: str
-) -> Any:
+) -> ActivityResult:
     if kind is ITEM_UPDATE:
-        use_case: Any = SvcOfferVulnerabilityItemUpdateUseCase(
-            dl,
-            OfferVulnerabilityItemUpdateTriggerRequest(
-                actor_id=actor_id,
-                case_id=CASE_ID,
-                item_id=HELD_ITEM_ID,
-                ids=[CVE_ID],
-            ),
-            **ports(dl),
-            clock=SystemClock(),
+        use_case: SvcActivityTriggerBase = (
+            SvcOfferVulnerabilityItemUpdateUseCase(
+                dl,
+                OfferVulnerabilityItemUpdateTriggerRequest(
+                    actor_id=actor_id,
+                    case_id=CASE_ID,
+                    item_id=HELD_ITEM_ID,
+                    ids=[CVE_ID],
+                ),
+                **ports(dl),
+                clock=SystemClock(),
+            )
         )
     elif kind.name == "item":
         use_case = SvcOfferVulnerabilityItemToCaseUseCase(

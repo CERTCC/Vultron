@@ -46,10 +46,10 @@ from vultron.core.ports.case_outbox import CaseOutboxPersistence
 from vultron.core.sync_helpers import at_stored_position
 from vultron.enums.roles import CVDRole
 from vultron.errors import (
-    INTERNAL_FAULTS,
     VultronBTInternalError,
-    VultronError,
+    VultronLedgerCommitRefusedError,
     VultronNotFoundError,
+    VultronRefusalError,
 )
 from vultron.primitives import normalise_actor_id
 
@@ -145,7 +145,7 @@ class _TransferCaseOwnershipNode(
         """
         raise NotImplementedError
 
-    def _read_case(self) -> Any | None:
+    def _read_case(self) -> VulnerabilityCase | None:
         # Regime 1 (ADR-0087): canonical FAILURE feedback+log via the helper;
         # this method maps the failure to its None → caller-FAILURE contract.
         case, failure = self._require_case(self.case_id)
@@ -264,7 +264,7 @@ class _TransferCaseOwnershipNode(
 
         # CM-21-024: update attributed_to.
 
-        case.attributed_to = new_owner_id  # type: ignore[assignment]
+        case.attributed_to = new_owner_id
         to_save.append(case)
 
         # CM-21-002: grant CASE_OWNER to the new owner.
@@ -286,9 +286,7 @@ class _TransferCaseOwnershipNode(
                 [p for p in (old_participant, new_participant) if p],
                 case,
             )
-        except INTERNAL_FAULTS:
-            raise  # our own fault, never a refusal (BTND-09-004)
-        except (RuntimeError, VultronError) as exc:
+        except (VultronLedgerCommitRefusedError, VultronRefusalError) as exc:
             self.feedback_message = f"{self.name}: {exc}"
             self.logger.exception("%s", self.feedback_message)
             return Status.FAILURE
@@ -327,7 +325,7 @@ class _TransferCaseOwnershipNode(
         """Commit each changed participant record, then the changed *case*.
 
         Raises:
-            RuntimeError: an entry did not commit (see
+            VultronLedgerCommitRefusedError: an entry did not commit (see
                 :func:`~vultron.core.behaviors.sync.commit_tree.commit_emitted_activity`).
             VultronError: an entry could not be built.
         """

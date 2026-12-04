@@ -39,7 +39,7 @@ from vultron.core.services.receiving_actor import (  # noqa: E402,F401
 )
 
 
-def resolve_case(case_id: str, dl: CasePersistence):
+def resolve_case(case_id: str, dl: CasePersistence) -> VulnerabilityCase:
     """Resolve a VulnerabilityCase by ID; raise domain error if absent or wrong
     type.
 

@@ -165,7 +165,7 @@ class as_Place(as_Object):
 as_PlaceRef: TypeAlias = ActivityStreamRef[as_Place]
 
 
-def main():
+def main() -> None:
     print_object_examples()
 
 

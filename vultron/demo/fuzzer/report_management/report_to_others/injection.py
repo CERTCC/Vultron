@@ -15,6 +15,8 @@
 
 from __future__ import annotations
 
+from typing import Any
+
 from py_trees.common import Access
 
 from vultron.core.behaviors.call_out.actuator import ActuationRequest
@@ -53,7 +55,7 @@ class MoreVendors(UsuallyFail):
     automatable.
     """
 
-    def setup(self, **kwargs) -> None:
+    def setup(self, **kwargs: Any) -> None:
         super().setup(**kwargs)
         self._bb = self.attach_blackboard_client(
             name=f"{self.__class__.__name__}_reader"
@@ -92,7 +94,7 @@ class MoreCoordinators(AlmostAlwaysFail):
     automatable.
     """
 
-    def setup(self, **kwargs) -> None:
+    def setup(self, **kwargs: Any) -> None:
         super().setup(**kwargs)
         self._bb = self.attach_blackboard_client(
             name=f"{self.__class__.__name__}_reader"
@@ -157,7 +159,7 @@ class InjectParticipant(InjectParticipantCapability, AlwaysSucceed):
 
     source_key: str = ""
 
-    def setup(self, **kwargs) -> None:
+    def setup(self, **kwargs: Any) -> None:
         super().setup(**kwargs)
         if self.source_key:
             self._bb = self.attach_blackboard_client(

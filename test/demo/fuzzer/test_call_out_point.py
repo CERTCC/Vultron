@@ -28,7 +28,13 @@ from py_trees.common import Status
 from py_trees.ports import PortInformation
 
 from test.support.call_out import refused_class, tick_call_out
-from vultron.core.behaviors.call_out.capability import Capability
+from vultron.core.behaviors.call_out.capability import (
+    ActuatorCapability,
+    Capability,
+    ComposerCapability,
+    EvaluatorCapability,
+    RetrieverCapability,
+)
 from vultron.core.behaviors.call_out.guard import SynchronousCallOut
 from vultron.core.behaviors.call_out_point import CallOutBackendFactory
 from vultron.demo.fuzzer.base import AlwaysSucceed as _AlwaysSucceed
@@ -141,14 +147,14 @@ def _declared_doc(node_cls: type[Capability]) -> str:
 # ---------------------------------------------------------------------------
 
 
-def test_call_out_backend_factory_importable():
+def test_call_out_backend_factory_importable() -> None:
     assert CallOutBackendFactory is not None
 
 
-def test_call_out_backend_factory_is_callable_type():
+def test_call_out_backend_factory_is_callable_type() -> None:
     """A factory matching the signature satisfies the type alias."""
 
-    def factory(n):
+    def factory(n: str) -> EvaluateReportCredibility:
         return EvaluateReportCredibility(n)
 
     node = factory("TestNode")
@@ -161,23 +167,23 @@ def test_call_out_backend_factory_is_callable_type():
 # ---------------------------------------------------------------------------
 
 
-def test_evaluator_mixin_importable():
+def test_evaluator_mixin_importable() -> None:
     assert EvaluatorCallOutPoint is not None
 
 
-def test_retriever_mixin_importable():
+def test_retriever_mixin_importable() -> None:
     assert RetrieverCallOutPoint is not None
 
 
-def test_composer_mixin_importable():
+def test_composer_mixin_importable() -> None:
     assert ComposerCallOutPoint is not None
 
 
-def test_actuator_mixin_importable():
+def test_actuator_mixin_importable() -> None:
     assert ActuatorCallOutPoint is not None
 
 
-def test_no_sentinel_mixin_exported():
+def test_no_sentinel_mixin_exported() -> None:
     """Sentinel is a call-in pattern, not a shape, so it has no mixin (BT-18-013)."""
     from vultron.demo.fuzzer import call_out_point
 
@@ -189,27 +195,27 @@ def test_no_sentinel_mixin_exported():
 # ---------------------------------------------------------------------------
 
 
-def test_evaluate_report_credibility_is_evaluator():
+def test_evaluate_report_credibility_is_evaluator() -> None:
     assert issubclass(EvaluateReportCredibility, EvaluatorCallOutPoint)
 
 
-def test_evaluate_report_validity_is_evaluator():
+def test_evaluate_report_validity_is_evaluator() -> None:
     assert issubclass(EvaluateReportValidity, EvaluatorCallOutPoint)
 
 
-def test_gather_validation_info_is_retriever():
+def test_gather_validation_info_is_retriever() -> None:
     assert issubclass(GatherValidationInfo, RetrieverCallOutPoint)
 
 
-def test_on_accept_is_actuator():
+def test_on_accept_is_actuator() -> None:
     assert issubclass(OnAccept, ActuatorCallOutPoint)
 
 
-def test_on_defer_is_actuator():
+def test_on_defer_is_actuator() -> None:
     assert issubclass(OnDefer, ActuatorCallOutPoint)
 
 
-def test_prepare_report_is_composer():
+def test_prepare_report_is_composer() -> None:
     assert issubclass(PrepareReport, ComposerCallOutPoint)
 
 
@@ -229,13 +235,15 @@ _ALL_EXEMPLARS = [
 
 
 @pytest.mark.parametrize("node_cls", _ALL_EXEMPLARS)
-def test_exemplar_is_behaviour(node_cls):
+def test_exemplar_is_behaviour(node_cls: type[Capability]) -> None:
     node = node_cls()
     assert isinstance(node, py_trees.behaviour.Behaviour)
 
 
 @pytest.mark.parametrize("node_cls", _ALL_EXEMPLARS)
-def test_exemplar_has_blackboard_contract_docstring(node_cls):
+def test_exemplar_has_blackboard_contract_docstring(
+    node_cls: type[Capability],
+) -> None:
     """The declaration an exemplar binds to documents its contract (BT-18-001)."""
     assert "Blackboard contract" in _declared_doc(node_cls)
 
@@ -245,17 +253,17 @@ def test_exemplar_has_blackboard_contract_docstring(node_cls):
 # ---------------------------------------------------------------------------
 
 
-def test_on_accept_output_keys_empty():
+def test_on_accept_output_keys_empty() -> None:
     assert OnAccept.contract.outputs == {}
 
 
-def test_on_defer_output_keys_empty():
+def test_on_defer_output_keys_empty() -> None:
     assert OnDefer.contract.outputs == {}
 
 
 @pytest.mark.spec("BT-18-006")
 @pytest.mark.spec("BT-18-010")
-def test_binary_retriever_answers_by_verdict_alone():
+def test_binary_retriever_answers_by_verdict_alone() -> None:
     """A binary Retriever declares no outputs and answers yes or no only."""
     node = NoNewValidationInfo()
     assert issubclass(NoNewValidationInfo, RetrieverCallOutPoint)
@@ -268,14 +276,14 @@ def test_binary_retriever_answers_by_verdict_alone():
 # ---------------------------------------------------------------------------
 
 
-def test_evaluate_report_credibility_output_keys_declared():
+def test_evaluate_report_credibility_output_keys_declared() -> None:
     assert (
         "report_credibility_verdict"
         in EvaluateReportCredibility.contract.outputs
     )
 
 
-def test_evaluate_report_credibility_writes_blackboard_on_success():
+def test_evaluate_report_credibility_writes_blackboard_on_success() -> None:
     """EvaluateReportCredibility writes report_credibility_verdict on yes."""
     from vultron.demo.fuzzer.base import AlwaysSucceed
 
@@ -294,7 +302,7 @@ def test_evaluate_report_credibility_writes_blackboard_on_success():
     assert isinstance(val, str)
 
 
-def test_evaluate_report_validity_output_keys_declared():
+def test_evaluate_report_validity_output_keys_declared() -> None:
     assert "report_validity_verdict" in EvaluateReportValidity.contract.outputs
 
 
@@ -303,11 +311,11 @@ def test_evaluate_report_validity_output_keys_declared():
 # ---------------------------------------------------------------------------
 
 
-def test_gather_validation_info_output_keys_declared():
+def test_gather_validation_info_output_keys_declared() -> None:
     assert "validation_info_gathered" in GatherValidationInfo.contract.outputs
 
 
-def test_gather_validation_info_writes_blackboard_on_success():
+def test_gather_validation_info_writes_blackboard_on_success() -> None:
     """GatherValidationInfo writes validation_info_gathered on yes."""
     from vultron.demo.fuzzer.base import AlwaysSucceed
 
@@ -331,11 +339,11 @@ def test_gather_validation_info_writes_blackboard_on_success():
 # ---------------------------------------------------------------------------
 
 
-def test_prepare_report_output_keys_declared():
+def test_prepare_report_output_keys_declared() -> None:
     assert "prepared_report_artifact" in PrepareReport.contract.outputs
 
 
-def test_prepare_report_writes_blackboard_on_success():
+def test_prepare_report_writes_blackboard_on_success() -> None:
     """PrepareReport writes prepared_report_artifact on yes."""
     from vultron.demo.fuzzer.base import AlwaysSucceed
 
@@ -441,60 +449,81 @@ _EMBARGO_BINARY_RETRIEVER_NODES = [
 ]
 
 
-@pytest.mark.parametrize("node_cls, output_key", _EMBARGO_EVALUATOR_NODES)
-def test_embargo_node_subclasses_evaluator(node_cls, output_key):
+@pytest.mark.parametrize(("node_cls", "output_key"), _EMBARGO_EVALUATOR_NODES)
+def test_embargo_node_subclasses_evaluator(
+    node_cls: type[EvaluatorCapability], output_key: str
+) -> None:
     assert issubclass(node_cls, EvaluatorCallOutPoint)
 
 
-@pytest.mark.parametrize("node_cls, output_key", _EMBARGO_EVALUATOR_NODES)
-def test_embargo_node_output_key_declared(node_cls, output_key):
+@pytest.mark.parametrize(("node_cls", "output_key"), _EMBARGO_EVALUATOR_NODES)
+def test_embargo_node_output_key_declared(
+    node_cls: type[EvaluatorCapability], output_key: str
+) -> None:
     assert output_key in node_cls.contract.outputs
 
 
-@pytest.mark.parametrize("node_cls, output_key", _EMBARGO_EVALUATOR_NODES)
-def test_embargo_node_output_key_type_is_str(node_cls, output_key):
+@pytest.mark.parametrize(("node_cls", "output_key"), _EMBARGO_EVALUATOR_NODES)
+def test_embargo_node_output_key_type_is_str(
+    node_cls: type[EvaluatorCapability], output_key: str
+) -> None:
     assert node_cls.contract.outputs[output_key] is str
 
 
-@pytest.mark.parametrize("node_cls, output_key", _RM_EVALUATOR_NODES)
-def test_rm_evaluator_node_subclasses_evaluator(node_cls, output_key):
+@pytest.mark.parametrize(("node_cls", "output_key"), _RM_EVALUATOR_NODES)
+def test_rm_evaluator_node_subclasses_evaluator(
+    node_cls: type[EvaluatorCapability], output_key: str
+) -> None:
     assert issubclass(node_cls, EvaluatorCallOutPoint)
 
 
-@pytest.mark.parametrize("node_cls, output_key", _RM_EVALUATOR_NODES)
-def test_rm_evaluator_node_output_key_declared(node_cls, output_key):
+@pytest.mark.parametrize(("node_cls", "output_key"), _RM_EVALUATOR_NODES)
+def test_rm_evaluator_node_output_key_declared(
+    node_cls: type[EvaluatorCapability], output_key: str
+) -> None:
     assert output_key in node_cls.contract.outputs
 
 
-@pytest.mark.parametrize("node_cls, output_key", _RM_EVALUATOR_NODES)
-def test_rm_evaluator_node_output_key_type_is_str(node_cls, output_key):
+@pytest.mark.parametrize(("node_cls", "output_key"), _RM_EVALUATOR_NODES)
+def test_rm_evaluator_node_output_key_type_is_str(
+    node_cls: type[EvaluatorCapability], output_key: str
+) -> None:
     assert node_cls.contract.outputs[output_key] is str
 
 
-@pytest.mark.parametrize("node_cls, output_key", _RM_RETRIEVER_NODES)
-def test_rm_retriever_node_subclasses_retriever(node_cls, output_key):
+@pytest.mark.parametrize(("node_cls", "output_key"), _RM_RETRIEVER_NODES)
+def test_rm_retriever_node_subclasses_retriever(
+    node_cls: type[RetrieverCapability], output_key: str
+) -> None:
     assert issubclass(node_cls, RetrieverCallOutPoint)
 
 
-@pytest.mark.parametrize("node_cls, output_key", _RM_RETRIEVER_NODES)
-def test_rm_retriever_node_output_key_declared(node_cls, output_key):
+@pytest.mark.parametrize(("node_cls", "output_key"), _RM_RETRIEVER_NODES)
+def test_rm_retriever_node_output_key_declared(
+    node_cls: type[RetrieverCapability], output_key: str
+) -> None:
     assert output_key in node_cls.contract.outputs
 
 
-@pytest.mark.parametrize("node_cls, output_key", _RM_RETRIEVER_STR_NODES)
-def test_rm_retriever_node_output_key_type_is_str(node_cls, output_key):
+@pytest.mark.parametrize(("node_cls", "output_key"), _RM_RETRIEVER_STR_NODES)
+def test_rm_retriever_node_output_key_type_is_str(
+    node_cls: type[ChooseRecipient | GatherPrioritizationInfo | RequestId],
+    output_key: str,
+) -> None:
     assert node_cls.contract.outputs[output_key] is str
 
 
-@pytest.mark.parametrize("node_cls, output_key", _RM_RETRIEVER_LIST_NODES)
-def test_rm_retriever_node_output_key_type_is_list(node_cls, output_key):
+@pytest.mark.parametrize(("node_cls", "output_key"), _RM_RETRIEVER_LIST_NODES)
+def test_rm_retriever_node_output_key_type_is_list(
+    node_cls: type[IdentifyCoordinators | IdentifyVendors], output_key: str
+) -> None:
     assert node_cls.contract.outputs[output_key] is list
 
 
-@pytest.mark.parametrize("node_cls, output_key", _RM_RETRIEVER_NODES)
+@pytest.mark.parametrize(("node_cls", "output_key"), _RM_RETRIEVER_NODES)
 def test_rm_retriever_node_has_blackboard_contract_docstring(
-    node_cls, output_key
-):
+    node_cls: type[RetrieverCapability], output_key: str
+) -> None:
     assert "Blackboard contract" in _declared_doc(node_cls)
 
 
@@ -505,34 +534,44 @@ def test_rm_retriever_node_has_blackboard_contract_docstring(
 
 
 @pytest.mark.parametrize("node_cls", _RM_BINARY_RETRIEVER_NODES)
-def test_rm_binary_retriever_node_subclasses_retriever(node_cls):
+def test_rm_binary_retriever_node_subclasses_retriever(
+    node_cls: type[RetrieverCapability],
+) -> None:
     assert issubclass(node_cls, RetrieverCallOutPoint)
 
 
 @pytest.mark.parametrize("node_cls", _RM_BINARY_RETRIEVER_NODES)
-def test_rm_binary_retriever_node_output_keys_empty(node_cls):
+def test_rm_binary_retriever_node_output_keys_empty(
+    node_cls: type[RetrieverCapability],
+) -> None:
     assert node_cls.contract.outputs == {}
 
 
 @pytest.mark.parametrize("node_cls", _RM_BINARY_RETRIEVER_NODES)
-def test_rm_binary_retriever_node_has_blackboard_contract_docstring(node_cls):
+def test_rm_binary_retriever_node_has_blackboard_contract_docstring(
+    node_cls: type[RetrieverCapability],
+) -> None:
     assert "Blackboard contract" in _declared_doc(node_cls)
 
 
 @pytest.mark.parametrize("node_cls", _EMBARGO_BINARY_RETRIEVER_NODES)
-def test_embargo_binary_retriever_node_subclasses_retriever(node_cls):
+def test_embargo_binary_retriever_node_subclasses_retriever(
+    node_cls: type[EmbargoTimerExpired],
+) -> None:
     assert issubclass(node_cls, RetrieverCallOutPoint)
 
 
 @pytest.mark.parametrize("node_cls", _EMBARGO_BINARY_RETRIEVER_NODES)
-def test_embargo_binary_retriever_node_output_keys_empty(node_cls):
+def test_embargo_binary_retriever_node_output_keys_empty(
+    node_cls: type[EmbargoTimerExpired],
+) -> None:
     assert node_cls.contract.outputs == {}
 
 
 @pytest.mark.parametrize("node_cls", _EMBARGO_BINARY_RETRIEVER_NODES)
 def test_embargo_binary_retriever_node_has_blackboard_contract_docstring(
-    node_cls,
-):
+    node_cls: type[EmbargoTimerExpired],
+) -> None:
     assert "Blackboard contract" in _declared_doc(node_cls)
 
 
@@ -552,29 +591,35 @@ _RM_COMPOSER_NODES = [
 ]
 
 
-@pytest.mark.parametrize("node_cls, output_key", _RM_COMPOSER_NODES)
-def test_rm_composer_node_subclasses_composer(node_cls, output_key):
+@pytest.mark.parametrize(("node_cls", "output_key"), _RM_COMPOSER_NODES)
+def test_rm_composer_node_subclasses_composer(
+    node_cls: type[ComposerCapability], output_key: str
+) -> None:
     assert issubclass(node_cls, ComposerCallOutPoint)
 
 
-@pytest.mark.parametrize("node_cls, output_key", _RM_COMPOSER_NODES)
-def test_rm_composer_node_output_key_declared(node_cls, output_key):
+@pytest.mark.parametrize(("node_cls", "output_key"), _RM_COMPOSER_NODES)
+def test_rm_composer_node_output_key_declared(
+    node_cls: type[ComposerCapability], output_key: str
+) -> None:
     assert output_key in node_cls.contract.outputs
 
 
-@pytest.mark.parametrize("node_cls, output_key", _RM_COMPOSER_NODES)
-def test_rm_composer_node_output_key_type_is_str(node_cls, output_key):
+@pytest.mark.parametrize(("node_cls", "output_key"), _RM_COMPOSER_NODES)
+def test_rm_composer_node_output_key_type_is_str(
+    node_cls: type[ComposerCapability], output_key: str
+) -> None:
     assert node_cls.contract.outputs[output_key] is str
 
 
-@pytest.mark.parametrize("node_cls, output_key", _RM_COMPOSER_NODES)
+@pytest.mark.parametrize(("node_cls", "output_key"), _RM_COMPOSER_NODES)
 def test_rm_composer_node_has_blackboard_contract_docstring(
-    node_cls, output_key
-):
+    node_cls: type[ComposerCapability], output_key: str
+) -> None:
     assert "Blackboard contract" in _declared_doc(node_cls)
 
 
-def test_rm_composer_node_writes_blackboard_on_success():
+def test_rm_composer_node_writes_blackboard_on_success() -> None:
     """A Composer node writes its output key to the blackboard on yes."""
     from vultron.demo.fuzzer.base import AlwaysSucceed
 
@@ -620,27 +665,35 @@ _ALL_ACTUATOR_NODES = _EMBARGO_ACTUATOR_NODES + _RM_ACTUATOR_NODES
 
 
 @pytest.mark.parametrize("node_cls", _ALL_ACTUATOR_NODES)
-def test_actuator_node_subclasses_actuator(node_cls):
+def test_actuator_node_subclasses_actuator(
+    node_cls: type[ActuatorCapability],
+) -> None:
     assert issubclass(node_cls, ActuatorCallOutPoint)
 
 
 @pytest.mark.parametrize("node_cls", _ALL_ACTUATOR_NODES)
-def test_actuator_node_output_keys_empty(node_cls):
+def test_actuator_node_output_keys_empty(
+    node_cls: type[ActuatorCapability],
+) -> None:
     assert node_cls.contract.outputs == {}
 
 
 @pytest.mark.parametrize("node_cls", _ALL_ACTUATOR_NODES)
-def test_actuator_node_has_blackboard_contract_docstring(node_cls):
+def test_actuator_node_has_blackboard_contract_docstring(
+    node_cls: type[ActuatorCapability],
+) -> None:
     assert "Blackboard contract" in _declared_doc(node_cls)
 
 
 @pytest.mark.parametrize("node_cls", _ALL_ACTUATOR_NODES)
-def test_actuator_node_is_behaviour(node_cls):
+def test_actuator_node_is_behaviour(
+    node_cls: type[ActuatorCapability],
+) -> None:
     node = node_cls()
     assert isinstance(node, py_trees.behaviour.Behaviour)
 
 
-def test_actuator_node_does_not_write_blackboard_on_success():
+def test_actuator_node_does_not_write_blackboard_on_success() -> None:
     """An Actuator cannot declare output keys, so it writes none (BT-18-028).
 
     A class that declares one is refused when it is created.  Contrast with
@@ -679,7 +732,9 @@ class _DeterministicPurchaseExploit(PurchaseExploit, _AlwaysSucceed):
     """PurchaseExploit with AlwaysSucceed override for deterministic test ticks."""
 
 
-def _make_always_succeed_selector(node):
+def _make_always_succeed_selector(
+    node: SynchronousCallOut,
+) -> py_trees.composites.Selector:
     """Wrap *node* in a minimal Selector so setup_with_descendants() applies."""
     return py_trees.composites.Selector(
         name="TestSelector", memory=False, children=[node]
@@ -694,11 +749,18 @@ _ACQUIRE_EXPLOIT_CONTRACT_NODES = [
 
 
 @pytest.mark.parametrize(
-    "node_cls, output_key, expected_type", _ACQUIRE_EXPLOIT_CONTRACT_NODES
+    ("node_cls", "output_key", "expected_type"),
+    _ACQUIRE_EXPLOIT_CONTRACT_NODES,
 )
 def test_acquire_exploit_node_writes_blackboard_on_success(
-    node_cls, output_key, expected_type
-):
+    node_cls: type[
+        EvaluateExploitPriority
+        | _DeterministicDevelopExploit
+        | _DeterministicPurchaseExploit
+    ],
+    output_key: str,
+    expected_type: type[str],
+) -> None:
     """BT-18-001: ticking a call-out point to SUCCESS writes the declared type.
 
     Creates a real Selector tree, ticks it once to SUCCESS, and asserts that

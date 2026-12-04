@@ -19,6 +19,7 @@ raises when the entries could not carry the decision, and refuses an answer
 whose stated row the case cannot take.
 """
 
+from collections.abc import Callable
 from typing import cast
 
 import pytest
@@ -78,7 +79,9 @@ def _answer(embargo_id: str, *, accept: bool = True) -> ConsentRowChange:
     )
 
 
-def _accept_by_other(case_id: str, embargo_id: str):
+def _accept_by_other(
+    case_id: str, embargo_id: str
+) -> Callable[[CasePersistence], object]:
     def _decide(staged: CasePersistence) -> object:
         return EmbargoLifecycle(persistence=staged).accept_embargo_invite(
             case_id=case_id,
@@ -91,7 +94,7 @@ def _accept_by_other(case_id: str, embargo_id: str):
 
 class TestConsentRowChanges:
     @pytest.mark.spec("CLP-07-021")
-    def test_a_new_row_is_a_create_and_a_changed_row_an_update(self):
+    def test_a_new_row_is_a_create_and_a_changed_row_an_update(self) -> None:
         case, dl, embargo_id = _proposed("dec-rows")
         before = read_embargo_case_file(dl, case.id_)
         other = before.participants[OTHER_PARTICIPANT_ACTOR]
@@ -128,7 +131,7 @@ class TestConsentRowChanges:
             (ConsentRowVerb.UPDATE, OTHER_PARTICIPANT_ACTOR),
         ]
 
-    def test_a_participant_the_act_created_is_a_fault(self):
+    def test_a_participant_the_act_created_is_a_fault(self) -> None:
         case, dl, _ = _proposed("dec-new-participant")
         before = read_embargo_case_file(dl, case.id_)
         stranger = make(
@@ -158,7 +161,7 @@ class TestConsentRowChanges:
 
 class TestDecideOnStage:
     @pytest.mark.spec("CLP-07-013")
-    def test_an_answer_becomes_the_acts_own_change(self):
+    def test_an_answer_becomes_the_acts_own_change(self) -> None:
         case, dl, embargo_id = _proposed("dec-answer")
 
         decision = decide_embargo_act(
@@ -171,7 +174,7 @@ class TestDecideOnStage:
         assert decision.act == _answer(embargo_id)
         assert decision.rows == ()
 
-    def test_an_answer_already_in_place_has_no_change(self):
+    def test_an_answer_already_in_place_has_no_change(self) -> None:
         case, dl, embargo_id = _proposed("dec-in-place")
         decide = _accept_by_other(case.id_, embargo_id)
         staged = StagedCasePersistence(dl)
@@ -185,7 +188,7 @@ class TestDecideOnStage:
         assert decision.act is None
         assert decision.rows == ()
 
-    def test_an_answer_the_case_cannot_take_is_refused(self):
+    def test_an_answer_the_case_cannot_take_is_refused(self) -> None:
         case, dl, _ = _proposed("dec-unknown")
         stranger = f"{case.id_}/embargo_events/stranger"
 
@@ -197,7 +200,7 @@ class TestDecideOnStage:
                 answer=_answer(stranger),
             )
 
-    def test_an_answer_written_otherwise_than_stated_is_a_fault(self):
+    def test_an_answer_written_otherwise_than_stated_is_a_fault(self) -> None:
         case, dl, embargo_id = _proposed("dec-mismatch")
 
         with pytest.raises(VultronBTInternalError, match="not as"):
@@ -208,7 +211,7 @@ class TestDecideOnStage:
                 answer=_answer(embargo_id, accept=False),
             )
 
-    def test_a_step_and_an_answer_together_are_a_fault(self):
+    def test_a_step_and_an_answer_together_are_a_fault(self) -> None:
         case, dl, embargo_id = _proposed("dec-both")
 
         with pytest.raises(VultronBTInternalError, match="not both"):
@@ -220,7 +223,7 @@ class TestDecideOnStage:
                 _answer(embargo_id),
             )
 
-    def test_a_register_change_no_step_carries_is_a_fault(self):
+    def test_a_register_change_no_step_carries_is_a_fault(self) -> None:
         """The operation moved the register, but the caller named no step."""
         case, dl, embargo_id = _proposed("dec-no-step")
 
@@ -236,7 +239,7 @@ class TestDecideOnStage:
         with pytest.raises(VultronBTInternalError, match="do not carry"):
             decide_embargo_act(dl, case.id_, _reject)
 
-    def test_a_step_that_does_not_apply_is_a_fault(self):
+    def test_a_step_that_does_not_apply_is_a_fault(self) -> None:
         """The named step is not the one the operation took."""
         case, dl, embargo_id = _proposed("dec-wrong-step")
 
@@ -259,7 +262,7 @@ class TestDecideOnStage:
                 ),
             )
 
-    def test_a_write_no_entry_can_carry_is_a_fault(self):
+    def test_a_write_no_entry_can_carry_is_a_fault(self) -> None:
         case, dl, _ = _proposed("dec-stray")
 
         def _stray(staged: CasePersistence) -> object:
@@ -278,7 +281,7 @@ class TestDecideOnStage:
 
     def test_a_row_on_an_unindexed_record_is_dropped_and_logged(
         self, caplog: pytest.LogCaptureFixture
-    ):
+    ) -> None:
         """A record the case lists but does not index is outside the case
         file no entry can name; its row is dropped, with a WARNING."""
         case, dl, embargo_id = _proposed("dec-unindexed")

@@ -56,9 +56,8 @@ from vultron.core.predicates.addressing import same_actor_id
 from vultron.core.services.received_activity import holds_received_body
 from vultron.enums.roles import CVDRole
 from vultron.errors import (
-    INTERNAL_FAULTS,
     VultronBTInternalError,
-    VultronError,
+    VultronRefusalError,
 )
 
 logger = logging.getLogger(__name__)
@@ -331,9 +330,7 @@ class _AnswerCaseParticipantRoleOfferBase(_EmitSingleActivityBase):
         self._require_offer_held()
         try:
             activity_id, activity_blob = self._call_factory()
-        except INTERNAL_FAULTS:
-            raise  # our own fault, never a refusal (BTND-09-004)
-        except VultronError as exc:
+        except VultronRefusalError as exc:
             self.feedback_message = (
                 f"error creating {self._ANSWER} for offer"
                 f" '{self.offer_id}': {exc}"

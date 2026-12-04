@@ -237,7 +237,7 @@ def _cast_to_vocabulary_type(obj: as_Object, dl: DataLayer) -> as_Object:
             f"Rehydration of {obj.type_} produced unsupported type "
             f"{type(rehydrated).__name__}"
         )
-    return cast(as_Object, rehydrated)  # type: ignore[return-value]
+    return cast(as_Object, rehydrated)
 
 
 def rehydrate(

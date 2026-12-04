@@ -4,6 +4,9 @@ A tool that draws a machine reads its table through these accessors, never
 its private list; each holds every row of its table, in table order.
 """
 
+from collections.abc import Callable
+from typing import Any
+
 import pytest
 
 from vultron.core.states.cs import (
@@ -29,5 +32,7 @@ from vultron.core.states.rm import _transitions, rm_transition_rows
     ],
     ids=["rm", "vf", "d", "pxa"],
 )
-def test_the_rows_are_the_table_in_order(rows, table):
+def test_the_rows_are_the_table_in_order(
+    rows: Callable[..., Any], table: list
+) -> None:
     assert [row.model_dump() for row in rows()] == table

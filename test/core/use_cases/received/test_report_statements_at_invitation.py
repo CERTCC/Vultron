@@ -58,7 +58,10 @@ from vultron.core.models.events.case import CreateCaseReceivedEvent
 from vultron.core.models.product import Product
 from vultron.core.models.product_status import ProductStatus
 from vultron.core.models.report_statements import ReportStatements
-from vultron.core.models.use_case_result import HandlerDisposition
+from vultron.core.models.use_case_result import (
+    HandlerDisposition,
+    HandlerResult,
+)
 from vultron.core.services.case_content import listed_item
 from vultron.core.services.report_statements import invitee_report_statements
 from vultron.core.use_cases.received.actor.invite import (
@@ -171,7 +174,7 @@ class Invitation:
         )
         return activity_of(result)
 
-    def deliver(self, activity_id: str) -> Any:
+    def deliver(self, activity_id: str) -> HandlerResult:
         """Handle the owner's Invite *activity_id* on the CASE_MANAGER."""
         invite = self.receipt.dl.read(activity_id)
         assert isinstance(invite, as_Activity)

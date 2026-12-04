@@ -15,6 +15,9 @@
 
 """Tests for get_datalayer() factory and env var config support."""
 
+from collections.abc import Iterator
+from pathlib import Path
+
 import pytest
 
 from vultron.adapters.driven.datalayer_sqlite import (
@@ -25,7 +28,7 @@ from vultron.adapters.driven.datalayer_sqlite import (
 
 
 @pytest.fixture(autouse=True)
-def reset_singleton():
+def reset_singleton() -> Iterator[None]:
     """Ensure the datalayer singletons and config cache are reset each test."""
     import vultron.config.app as _cfg_module
 
@@ -38,7 +41,7 @@ def reset_singleton():
     _cfg_module.clear_config_cache()
 
 
-def test_get_datalayer_returns_sqlite_instance():
+def test_get_datalayer_returns_sqlite_instance() -> None:
     dl = get_datalayer(
         "https://test.example/api/v2/actors/test-actor",
         db_url="sqlite:///:memory:",
@@ -46,14 +49,14 @@ def test_get_datalayer_returns_sqlite_instance():
     assert isinstance(dl, SqliteDataLayer)
 
 
-def test_get_datalayer_in_memory_by_default():
+def test_get_datalayer_in_memory_by_default() -> None:
     """Default db_url should use in-memory SQLite during tests."""
     dl = get_datalayer("https://test.example/api/v2/actors/test-actor")
     assert dl.ping()
 
 
 @pytest.mark.integration
-def test_get_datalayer_file_backed_with_explicit_url(tmp_path):
+def test_get_datalayer_file_backed_with_explicit_url(tmp_path: Path) -> None:
     """Passing an explicit db_url must create a file-backed DataLayer.
 
     The actor is mandatory (DL-07-002), and the configured URL is a *template*:
@@ -72,21 +75,23 @@ def test_get_datalayer_file_backed_with_explicit_url(tmp_path):
     assert str(tmp_path) in str(dl._engine.url)
 
 
-def test_get_datalayer_returns_singleton_for_same_actor_id():
+def test_get_datalayer_returns_singleton_for_same_actor_id() -> None:
     dl_a = get_datalayer(actor_id="actor1")
     dl_b = get_datalayer(actor_id="actor1")
     assert dl_a is dl_b
 
 
-def test_get_datalayer_returns_different_instances_for_different_actors():
+def test_get_datalayer_returns_different_instances_for_different_actors() -> (
+    None
+):
     dl_a = get_datalayer(actor_id="actor1")
     dl_b = get_datalayer(actor_id="actor2")
     assert dl_a is not dl_b
 
 
 def test_default_db_url_uses_vultron_database_db_url_env_var(
-    monkeypatch, tmp_path
-):
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     """get_datalayer() must honour VULTRON_DATABASE__DB_URL when it is set."""
     from vultron.config import reload_config
 
@@ -111,7 +116,9 @@ def test_default_db_url_uses_vultron_database_db_url_env_var(
     assert str(tmp_path) in str(dl._engine.url)
 
 
-def test_default_db_url_falls_back_to_config_default(monkeypatch):
+def test_default_db_url_falls_back_to_config_default(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """When no DB URL env var is set, get_config().database.db_url falls back
     to the default 'sqlite:///vultron.db'."""
     from vultron.config import get_config, reload_config

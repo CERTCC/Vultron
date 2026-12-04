@@ -79,13 +79,13 @@ def _stochastic_request_id(name: str) -> py_trees.behaviour.Behaviour:
 
 
 ASSIGN_CVE_ID_STOCHASTIC = AssignCveIdCallOutBundle(
-    id_assigned_factory=_stochastic_id_assigned,  # type: ignore[arg-type]
-    in_scope_factory=_stochastic_in_scope,  # type: ignore[arg-type]
-    product_in_cna_scope_factory=_stochastic_product_in_cna_scope,  # type: ignore[arg-type]
-    is_most_appropriate_cna_factory=_stochastic_is_most_appropriate_cna,  # type: ignore[arg-type]
-    evaluate_cve_eligibility_factory=_stochastic_evaluate_cve_eligibility,  # type: ignore[arg-type]
-    assign_id_factory=_stochastic_assign_id,  # type: ignore[arg-type]
-    request_id_factory=_stochastic_request_id,  # type: ignore[arg-type]
+    id_assigned_factory=_stochastic_id_assigned,
+    in_scope_factory=_stochastic_in_scope,
+    product_in_cna_scope_factory=_stochastic_product_in_cna_scope,
+    is_most_appropriate_cna_factory=_stochastic_is_most_appropriate_cna,
+    evaluate_cve_eligibility_factory=_stochastic_evaluate_cve_eligibility,
+    assign_id_factory=_stochastic_assign_id,
+    request_id_factory=_stochastic_request_id,
 )
 """Stochastic bundle: all nodes use probabilistic fuzzer classes."""
 

@@ -18,7 +18,7 @@ The act's own row names the proposal it consents to; each row the consent
 changes after it is caused by that row, so names it.
 """
 
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from datetime import UTC, datetime
 from types import SimpleNamespace
 from typing import Any
@@ -48,7 +48,11 @@ def test_the_own_row_names_the_proposal_and_later_rows_name_it(
     named: list[tuple[object, str | None]] = []
 
     def _entry(
-        *, change: object, in_reply_to: str | None, on_commit: Any, **_: Any
+        *,
+        change: object,
+        in_reply_to: str | None,
+        on_commit: Callable[[dict[str, Any]], None],
+        **_: object,
     ) -> PlannedEmbargoEntry:
         def _commit() -> dict[str, Any]:
             named.append((change, in_reply_to))

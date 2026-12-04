@@ -327,7 +327,10 @@ WRITES_NO_CASE_STATE: dict[tuple[str, str], str] = {
         " its ordering bookkeeping releases them for their replay, never a"
         " record of the case (SYNC-21-025)"
     ),
-    (f"{_B}.case.nodes.refusal_notice", "ResumeOutboundSequenceNode"): (
+    (
+        f"{_B}.case.nodes.refusal_notice_participant",
+        "ResumeOutboundSequenceNode",
+    ): (
         "moves the receiver's own sender-sequence counter up to a refusal"
         " notice's expected number, its outbound bookkeeping, never a record"
         " of the case (SYNC-21-007, SYNC-21-020)"
@@ -456,7 +459,8 @@ def test_received_tree_state_writes_are_gated_or_known() -> None:
 @pytest.mark.parametrize("write", sorted(REPLICA_STATE_WRITES))
 def test_each_exempt_write_carries_a_one_line_reason(write: _Write) -> None:
     reason = REPLICA_STATE_WRITES[write]
-    assert reason.strip() and "\n" not in reason, write
+    assert reason.strip(), write
+    assert "\n" not in reason, write
 
 
 @functools.cache
@@ -639,7 +643,8 @@ def test_each_non_state_writer_carries_a_one_line_reason(
     site: tuple[str, str],
 ) -> None:
     reason = WRITES_NO_CASE_STATE[site]
-    assert reason.strip() and "\n" not in reason, site
+    assert reason.strip(), site
+    assert "\n" not in reason, site
 
 
 def test_the_marker_covers_the_named_write_families() -> None:

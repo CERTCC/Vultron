@@ -115,7 +115,9 @@ def _routed_request(
     """The trigger request the route builds for *names*."""
     captured: dict[str, InviteActorToCaseTriggerRequest] = {}
 
-    def run_trigger(request: InviteActorToCaseTriggerRequest, **_: object):
+    def run_trigger(
+        request: InviteActorToCaseTriggerRequest, **_: object
+    ) -> None:
         captured["request"] = request
 
     monkeypatch.setattr(invitations, "run_trigger", run_trigger)

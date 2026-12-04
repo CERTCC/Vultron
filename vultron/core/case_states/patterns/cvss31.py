@@ -17,7 +17,7 @@ Case State Patterns for CVSS 3.1
 
 import re
 from enum import Enum
-from typing import cast
+from typing import Any, cast
 
 from vultron.core.case_states.patterns.base import compile_patterns
 from vultron.core.case_states.type_hints import EnumTuple
@@ -48,7 +48,9 @@ CVSS_31_RL_ = compile_patterns(_CVSS_RL_patterns)
 
 
 @ensure_valid_state
-def find_matches(state: str, pattern_dict: dict[re.Pattern, EnumTuple]):
+def find_matches(
+    state: str, pattern_dict: dict[re.Pattern, EnumTuple]
+) -> list[tuple[Any, ...]]:
     information: list[EnumTuple] = []
     for pat, info in pattern_dict.items():
         if pat.match(state):

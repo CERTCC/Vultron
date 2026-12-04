@@ -26,6 +26,8 @@ adoption gate; adoption also authorizes the embargo teardown (ADR-0166):
 """
 
 import dataclasses
+from collections.abc import Callable
+from typing import Any
 
 import py_trees
 import pytest
@@ -47,7 +49,7 @@ from vultron.core.behaviors.call_out.bundles.status_authorization import (
 
 
 @pytest.mark.spec("RSH-01-002")
-def test_bundle_is_frozen_dataclass_with_only_the_adoption_gate():
+def test_bundle_is_frozen_dataclass_with_only_the_adoption_gate() -> None:
     """Bundle is a frozen dataclass exposing only the adoption gate factory.
 
     Adoption also authorizes the embargo teardown, so the bundle has no
@@ -63,13 +65,13 @@ def test_bundle_is_frozen_dataclass_with_only_the_adoption_gate():
         STATUS_AUTHORIZATION_DETERMINISTIC.status_adoption_gate_factory = None  # type: ignore[misc]
 
 
-def test_deterministic_is_instance_of_bundle():
+def test_deterministic_is_instance_of_bundle() -> None:
     assert isinstance(
         STATUS_AUTHORIZATION_DETERMINISTIC, StatusAuthorizationCallOutBundle
     )
 
 
-def test_deterministic_fields_satisfy_protocol():
+def test_deterministic_fields_satisfy_protocol() -> None:
     """Each DETERMINISTIC field default satisfies CallOutBackendFactory."""
     from vultron.core.behaviors.call_out.protocol import CallOutBackendFactory
 
@@ -79,7 +81,7 @@ def test_deterministic_fields_satisfy_protocol():
 
 
 @pytest.mark.spec("RSH-07-001")
-def test_deterministic_adoption_gate_requires_case_owner_approval():
+def test_deterministic_adoption_gate_requires_case_owner_approval() -> None:
     """DETERMINISTIC: the adoption gate builds a RequireCaseOwnerApprovalNode
     that ticks FAILURE."""
     from vultron.core.behaviors.call_out.nodes import (
@@ -95,7 +97,7 @@ def test_deterministic_adoption_gate_requires_case_owner_approval():
 
 
 @pytest.mark.spec("RSH-07-003")
-def test_permissive_adoption_gate_always_succeeds():
+def test_permissive_adoption_gate_always_succeeds() -> None:
     """PERMISSIVE: the adoption gate builds a node that ticks SUCCESS (explicit override)."""
     for f in dataclasses.fields(STATUS_AUTHORIZATION_PERMISSIVE):
         factory = getattr(STATUS_AUTHORIZATION_PERMISSIVE, f.name)
@@ -105,13 +107,13 @@ def test_permissive_adoption_gate_always_succeeds():
         assert node.status == Status.SUCCESS
 
 
-def test_permissive_is_instance_of_bundle():
+def test_permissive_is_instance_of_bundle() -> None:
     assert isinstance(
         STATUS_AUTHORIZATION_PERMISSIVE, StatusAuthorizationCallOutBundle
     )
 
 
-def test_require_case_owner_approval_node_returns_failure():
+def test_require_case_owner_approval_node_returns_failure() -> None:
     """RequireCaseOwnerApprovalNode always returns FAILURE (ADR-0076)."""
     from vultron.core.behaviors.call_out.nodes import (
         RequireCaseOwnerApprovalNode,
@@ -126,7 +128,7 @@ def test_require_case_owner_approval_node_returns_failure():
 # ---------------------------------------------------------------------------
 
 
-def test_core_bundles_init_re_exports():
+def test_core_bundles_init_re_exports() -> None:
     from vultron.core.behaviors.call_out import bundles
 
     assert hasattr(bundles, "StatusAuthorizationCallOutBundle")
@@ -134,7 +136,7 @@ def test_core_bundles_init_re_exports():
     assert hasattr(bundles, "STATUS_AUTHORIZATION_PERMISSIVE")
 
 
-def test_demo_bundles_init_re_exports():
+def test_demo_bundles_init_re_exports() -> None:
     from vultron.demo.fuzzer import bundles
 
     assert hasattr(bundles, "StatusAuthorizationCallOutBundle")
@@ -148,7 +150,7 @@ def test_demo_bundles_init_re_exports():
 # ---------------------------------------------------------------------------
 
 
-def test_stochastic_is_instance_of_bundle():
+def test_stochastic_is_instance_of_bundle() -> None:
     from vultron.demo.fuzzer.bundles.status_authorization import (
         STATUS_AUTHORIZATION_STOCHASTIC,
     )
@@ -158,7 +160,7 @@ def test_stochastic_is_instance_of_bundle():
     )
 
 
-def test_stochastic_adoption_gate_uses_probabilistic_backend():
+def test_stochastic_adoption_gate_uses_probabilistic_backend() -> None:
     """The STOCHASTIC adoption gate builds the p=0.90 AlmostAlwaysSucceed fuzzer node."""
     from vultron.demo.fuzzer.base import AlmostAlwaysSucceed
     from vultron.demo.fuzzer.bundles.status_authorization import (
@@ -179,7 +181,7 @@ def test_stochastic_adoption_gate_uses_probabilistic_backend():
 
 
 @pytest.mark.spec("RSH-01-002")
-def test_add_participant_status_tree_accepts_call_out_bundle():
+def test_add_participant_status_tree_accepts_call_out_bundle() -> None:
     from vultron.core.behaviors.status.add_participant_status_tree import (
         add_participant_status_tree,
     )
@@ -191,8 +193,8 @@ def test_add_participant_status_tree_accepts_call_out_bundle():
 
 @pytest.mark.spec("RSH-01-004")
 def test_teardown_follows_the_canonical_write_with_no_second_gate(
-    make_payload,
-):
+    make_payload: Callable[..., Any],
+) -> None:
     """ThreatTerminationBranchNode runs directly after the post-adoption
     CaseStatus write, with no teardown authorization call-out between them
     (RSH-01-004, ADR-0166)."""
@@ -245,7 +247,7 @@ def test_teardown_follows_the_canonical_write_with_no_second_gate(
 
 
 @pytest.mark.spec("RSH-04-005")
-def test_add_case_status_tree_takes_no_call_out_bundle():
+def test_add_case_status_tree_takes_no_call_out_bundle() -> None:
     """A received Add(CaseStatus) gates nothing, so its tree has no
     authorization seam (RSH-04-005)."""
     from vultron.core.behaviors.status.add_case_status_tree import (

@@ -12,6 +12,8 @@
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
 """Tests for CreateReportReceivedUseCase: creation, no-standalone-status, duplicate handling."""
 
+from collections.abc import Callable
+from typing import Any
 from unittest.mock import MagicMock
 
 import pytest
@@ -56,7 +58,9 @@ from vultron.wire.as2.vocab.objects.vulnerability_report import (
 class TestUseCaseExecution:
     """Test that use cases execute with valid semantics."""
 
-    def test_create_report_executes_with_valid_semantics(self, make_payload):
+    def test_create_report_executes_with_valid_semantics(
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """CreateReportReceivedUseCase executes when semantics match.
 
         The event carries a ``receiving_actor_id``, which is not incidental: a
@@ -87,7 +91,9 @@ class TestUseCaseExecution:
         result = run_in_act(CreateReportReceivedUseCase(mock_dl, event))
         assert result == HandlerResult.applied()
 
-    def test_create_case_executes_with_valid_semantics(self, make_payload):
+    def test_create_case_executes_with_valid_semantics(
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """CreateCaseReceivedUseCase executes when semantics match."""
         case = make(
             as_VulnerabilityCase,
@@ -112,7 +118,9 @@ class TestUseCaseExecution:
         # (HP-01-003, CBT-01-011).
         assert result.disposition == HandlerDisposition.REFUSED
 
-    def test_use_case_executes_with_real_datalayer(self, make_payload):
+    def test_use_case_executes_with_real_datalayer(
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """CreateReportReceivedUseCase executes without raising on real DataLayer."""
         dl = SqliteDataLayer(
             "sqlite:///:memory:",
@@ -178,7 +186,7 @@ class TestCreateReportNoStandaloneParticipantStatus:
     within case objects, not in standalone ParticipantStatus records.
     """
 
-    def test_create_report_does_not_persist_participant_status(self):
+    def test_create_report_does_not_persist_participant_status(self) -> None:
         """CreateReportReceivedUseCase stores the report and activity only."""
         _, dl = _run_create_report(
             "https://example.org/reports/r-persist-1",
@@ -191,7 +199,7 @@ class TestCreateReportNoStandaloneParticipantStatus:
             "ParticipantStatus records (IDEA-260408-01-6)"
         )
 
-    def test_create_report_still_stores_report_and_activity(self):
+    def test_create_report_still_stores_report_and_activity(self) -> None:
         """CreateReportReceivedUseCase still stores the report and activity."""
         _, dl = _run_create_report(
             "https://example.org/reports/r-store-1",
@@ -211,7 +219,7 @@ class TestCreateReportSenderEntitlement:
 
     @pytest.mark.spec("HP-01-010")
     @pytest.mark.spec("HP-01-030")
-    def test_sender_outside_the_receivers_case_is_applied(self):
+    def test_sender_outside_the_receivers_case_is_applied(self) -> None:
         """A sender in none of the receiver's cases still has its report kept."""
         dl = SqliteDataLayer("sqlite:///:memory:", actor_id=_RECEIVER_ID)
         case = make(
@@ -233,7 +241,7 @@ class TestCreateReportSenderEntitlement:
         assert dl.read("https://example.org/reports/r-stranger-1") is not None
 
     @pytest.mark.spec("HP-01-011")
-    def test_declares_any_actor(self):
+    def test_declares_any_actor(self) -> None:
         assert (
             CreateReportReceivedUseCase.sender_entitlement
             == SenderRule.before_case(SenderEntitlementKind.ANY_ACTOR)
@@ -256,7 +264,7 @@ class TestDuplicateReportHandling:
         report_id: str,
         activity_id: str,
         vendor_id: str = "https://example.org/actors/vendor",
-    ):
+    ) -> tuple[VulnerabilityReport, SubmitReportReceivedEvent]:
         report = make(VulnerabilityReport, id_=report_id)
         activity = make(
             VultronActivity,
@@ -277,7 +285,9 @@ class TestDuplicateReportHandling:
         )
         return (report, event)
 
-    def test_submit_report_no_warning_on_duplicate_report(self, caplog):
+    def test_submit_report_no_warning_on_duplicate_report(
+        self, caplog: pytest.LogCaptureFixture
+    ) -> None:
         """SubmitReportReceivedUseCase emits no WARNING when report already stored.
 
         A report already held from an earlier delivery is a duplicate; the
@@ -320,7 +330,9 @@ class TestDuplicateReportHandling:
             f"already stored; got: {[r.message for r in warning_records]}"
         )
 
-    def test_create_report_no_warning_on_duplicate_report(self, caplog):
+    def test_create_report_no_warning_on_duplicate_report(
+        self, caplog: pytest.LogCaptureFixture
+    ) -> None:
         """CreateReportReceivedUseCase emits no WARNING when report already stored.
 
         Per D5-6-DUP.
@@ -368,7 +380,9 @@ class TestDuplicateReportHandling:
 
 class TestCreateReportDisposition:
     @pytest.mark.spec("HP-01-003")
-    def test_store_failure_raises(self, make_payload, monkeypatch):
+    def test_store_failure_raises(
+        self, make_payload: Callable[..., Any], monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         """Every CreateReportReceivedBT failure is a local storage fault (#2255).
 
         The tree only stores the report and the activity, so its failure says

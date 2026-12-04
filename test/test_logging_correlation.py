@@ -26,6 +26,7 @@ import logging
 import sys
 import uuid
 from collections.abc import Iterator
+from logging import Logger
 
 import pytest
 
@@ -81,7 +82,9 @@ def _ids(record: logging.LogRecord) -> dict[str, object]:
 
 
 @pytest.mark.spec("SL-02-003", "SL-02-004")
-def test_filter_copies_both_ids_onto_the_record(handler, logger):
+def test_filter_copies_both_ids_onto_the_record(
+    handler: _ListHandler, logger: Logger
+) -> None:
     """Inside the boundary, a record carries both ids as attributes."""
     handler.addFilter(CorrelationFilter())
     with correlation_context(activity_id=ACTIVITY, actor_id=ACTOR):
@@ -91,7 +94,9 @@ def test_filter_copies_both_ids_onto_the_record(handler, logger):
 
 
 @pytest.mark.spec("SL-02-003")
-def test_unset_ids_are_absent_not_empty(handler, logger):
+def test_unset_ids_are_absent_not_empty(
+    handler: _ListHandler, logger: Logger
+) -> None:
     """Outside any context, neither attribute exists on the record."""
     handler.addFilter(CorrelationFilter())
     logger.info("no boundary")
@@ -101,7 +106,9 @@ def test_unset_ids_are_absent_not_empty(handler, logger):
 
 
 @pytest.mark.spec("SL-02-003")
-def test_only_the_id_that_is_set_is_copied(handler, logger):
+def test_only_the_id_that_is_set_is_copied(
+    handler: _ListHandler, logger: Logger
+) -> None:
     handler.addFilter(CorrelationFilter())
     with correlation_context(actor_id=ACTOR):
         logger.info("actor only")
@@ -110,7 +117,9 @@ def test_only_the_id_that_is_set_is_copied(handler, logger):
 
 
 @pytest.mark.spec("SL-02-003")
-def test_record_from_code_unaware_of_correlation_carries_the_ids(handler):
+def test_record_from_code_unaware_of_correlation_carries_the_ids(
+    handler: _ListHandler,
+) -> None:
     """A child logger's record, propagated to the handler, is filtered too."""
     parent = logging.getLogger(f"test.logging_correlation.{uuid.uuid4().hex}")
     parent.propagate = False
@@ -126,12 +135,12 @@ def test_record_from_code_unaware_of_correlation_carries_the_ids(handler):
     assert _ids(record) == {"activity_id": ACTIVITY}
 
 
-def test_filter_never_drops_a_record():
+def test_filter_never_drops_a_record() -> None:
     record = logging.LogRecord("n", logging.INFO, __file__, 1, "m", None, None)
     assert CorrelationFilter().filter(record) is True
 
 
-def test_context_restores_previous_values_on_exit():
+def test_context_restores_previous_values_on_exit() -> None:
     assert current_correlation() == {}
     with correlation_context(activity_id=ACTIVITY, actor_id=ACTOR):
         assert current_correlation() == {
@@ -141,7 +150,7 @@ def test_context_restores_previous_values_on_exit():
     assert current_correlation() == {}
 
 
-def test_nested_context_overrides_then_restores_the_outer_ids():
+def test_nested_context_overrides_then_restores_the_outer_ids() -> None:
     """An inner boundary keeps outer ids it does not name and restores both."""
     with correlation_context(activity_id=ACTIVITY, actor_id=ACTOR):
         with correlation_context(actor_id="https://example.org/actors/cm"):
@@ -156,7 +165,7 @@ def test_nested_context_overrides_then_restores_the_outer_ids():
     assert current_correlation() == {}
 
 
-def test_context_restores_when_the_block_raises():
+def test_context_restores_when_the_block_raises() -> None:
     with pytest.raises(RuntimeError):
         with correlation_context(activity_id=ACTIVITY):
             raise RuntimeError("boom")
@@ -165,7 +174,7 @@ def test_context_restores_when_the_block_raises():
 
 @pytest.mark.parametrize("blank", ["", "   "])
 @pytest.mark.parametrize("field", ["activity_id", "actor_id"])
-def test_blank_id_is_refused(field, blank):
+def test_blank_id_is_refused(field: str, blank: str) -> None:
     """A record never carries an empty correlation id."""
     with pytest.raises(ValueError, match=field):
         with correlation_context(**{field: blank}):
@@ -173,7 +182,7 @@ def test_blank_id_is_refused(field, blank):
     assert current_correlation() == {}
 
 
-def test_concurrent_tasks_keep_their_own_ids():
+def test_concurrent_tasks_keep_their_own_ids() -> None:
     """contextvars isolate two interleaved boundaries from each other."""
 
     async def boundary(actor: str) -> dict[str, str]:
@@ -191,7 +200,9 @@ def test_concurrent_tasks_keep_their_own_ids():
 
 
 @pytest.mark.spec("SL-02-003")
-def test_install_adds_filter_and_formatter(handler, logger):
+def test_install_adds_filter_and_formatter(
+    handler: _ListHandler, logger: Logger
+) -> None:
     install_correlation_logging([handler])
     assert isinstance(handler.formatter, CorrelationFormatter)
     with correlation_context(activity_id=ACTIVITY, actor_id=ACTOR):
@@ -200,13 +211,13 @@ def test_install_adds_filter_and_formatter(handler, logger):
     assert _ids(record) == {"activity_id": ACTIVITY, "actor_id": ACTOR}
 
 
-def test_install_twice_adds_one_filter(handler):
+def test_install_twice_adds_one_filter(handler: _ListHandler) -> None:
     install_correlation_logging([handler])
     install_correlation_logging([handler])
     assert sum(isinstance(f, CorrelationFilter) for f in handler.filters) == 1
 
 
-def test_install_covers_every_handler_given():
+def test_install_covers_every_handler_given() -> None:
     handlers = [_ListHandler(), _ListHandler()]
     install_correlation_logging(handlers)
     for h in handlers:
@@ -224,7 +235,7 @@ def _record(**ids: str) -> logging.LogRecord:
 
 
 @pytest.mark.spec("SL-01-003", "SL-02-003")
-def test_format_prints_both_ids_beside_the_message():
+def test_format_prints_both_ids_beside_the_message() -> None:
     formatter = CorrelationFormatter("%(name)s: %(message)s")
     text = formatter.format(_record(activity_id=ACTIVITY, actor_id=ACTOR))
     assert text == (
@@ -232,7 +243,7 @@ def test_format_prints_both_ids_beside_the_message():
     )
 
 
-def test_format_prints_only_the_id_present():
+def test_format_prints_only_the_id_present() -> None:
     formatter = CorrelationFormatter("%(message)s")
     assert (
         formatter.format(_record(actor_id=ACTOR))
@@ -240,7 +251,7 @@ def test_format_prints_only_the_id_present():
     )
 
 
-def test_format_without_ids_matches_the_base_format():
+def test_format_without_ids_matches_the_base_format() -> None:
     """With no ids the line renders exactly as a plain Formatter would."""
     record = _record()
     assert CorrelationFormatter(DEFAULT_LOG_FORMAT).format(
@@ -252,7 +263,7 @@ def _raise_bad() -> None:
     raise ValueError("bad")
 
 
-def test_ids_sit_on_the_message_line_before_a_traceback():
+def test_ids_sit_on_the_message_line_before_a_traceback() -> None:
     try:
         _raise_bad()
     except ValueError:
@@ -273,7 +284,9 @@ def test_ids_sit_on_the_message_line_before_a_traceback():
     assert rest[-1] == "ValueError: bad"
 
 
-def test_install_uses_the_given_format(handler, logger):
+def test_install_uses_the_given_format(
+    handler: _ListHandler, logger: Logger
+) -> None:
     install_correlation_logging([handler], fmt="%(levelname)s %(message)s")
     with correlation_context(actor_id=ACTOR):
         logger.warning("w")

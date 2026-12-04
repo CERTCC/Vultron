@@ -222,7 +222,7 @@ class as_TypedReference(as_Object):
 
     model_config = ConfigDict(extra="forbid", frozen=True)
 
-    type_: NonEmptyString = Field(  # type: ignore[assignment]
+    type_: NonEmptyString = Field(
         ..., validation_alias="type", serialization_alias="type"
     )
     id_: NonEmptyString = Field(
@@ -237,7 +237,7 @@ class as_TypedReference(as_Object):
     # The one defined preview (DEFINED_PREVIEWS, which a test holds to this
     # annotation); the parser refuses any other before this class reads it
     # (MV-10-012).
-    preview: as_CasePreview | None = None  # type: ignore[assignment]
+    preview: as_CasePreview | None = None
 
     @model_validator(mode="after")
     def _preview_is_its_types(self) -> as_TypedReference:

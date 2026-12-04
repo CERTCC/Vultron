@@ -11,6 +11,7 @@ import importlib.util
 import sys
 from pathlib import Path
 from types import ModuleType
+from typing import Any
 
 import pytest
 
@@ -28,7 +29,8 @@ def _load(name: str) -> ModuleType:
     spec = importlib.util.spec_from_file_location(
         name, _SCRIPTS / f"{name}.py"
     )
-    assert spec is not None and spec.loader is not None
+    assert spec is not None
+    assert spec.loader is not None
     module = importlib.util.module_from_spec(spec)
     sys.modules[name] = module
     spec.loader.exec_module(module)
@@ -122,33 +124,37 @@ groups:
 """
 
 
-def _run(tmp_path: Path, text: str, name: str = "tst.yaml", *flags: str):
+def _run(
+    tmp_path: Path, text: str, name: str = "tst.yaml", *flags: str
+) -> tuple[Any, str]:
     path = tmp_path / name
     path.write_text(text, encoding="utf-8")
     code = mark.main(["--specs-dir", str(tmp_path), *flags])
     return code, path.read_text(encoding="utf-8")
 
 
-def test_sync_adds_removes_and_strips_and_touches_nothing_else(tmp_path):
+def test_sync_adds_removes_and_strips_and_touches_nothing_else(
+    tmp_path: Path,
+) -> None:
     code, text = _run(tmp_path, _FIXTURE)
     assert code == 0
     assert text == _EXPECTED
 
 
-def test_rerun_is_a_no_op(tmp_path):
+def test_rerun_is_a_no_op(tmp_path: Path) -> None:
     _run(tmp_path, _FIXTURE)
     code, text = _run(tmp_path, _EXPECTED)
     assert code == 0
     assert text == _EXPECTED
 
 
-def test_dry_run_changes_nothing(tmp_path):
+def test_dry_run_changes_nothing(tmp_path: Path) -> None:
     code, text = _run(tmp_path, _FIXTURE, "tst.yaml", "--dry-run")
     assert code == 0
     assert text == _FIXTURE
 
 
-def test_result_passes_the_per_item_check(tmp_path):
+def test_result_passes_the_per_item_check(tmp_path: Path) -> None:
     _run(tmp_path, _FIXTURE)
     problems = verification_problems(
         load_registry(tmp_path), VERIFICATION_DEBT_OWNERS
@@ -166,7 +172,7 @@ def test_result_passes_the_per_item_check(tmp_path):
         ("datalayer", "#2575"),
     ],
 )
-def test_project_owner_follows_the_file_group(stem, owner):
+def test_project_owner_follows_the_file_group(stem: str, owner: str) -> None:
     assert mark.owner_for(SpecKind.PROJECT, stem) == owner
 
 
@@ -178,19 +184,21 @@ def test_project_owner_follows_the_file_group(stem, owner):
         if k is not SpecKind.PROJECT and k in VERIFICATION_DEBT_OWNERS
     ],
 )
-def test_other_kinds_take_their_single_owner(kind):
+def test_other_kinds_take_their_single_owner(kind: SpecKind) -> None:
     assert {mark.owner_for(kind, "anything")} == VERIFICATION_DEBT_OWNERS[kind]
 
 
 @pytest.mark.parametrize(
     "kind", [k for k in SpecKind if k not in VERIFICATION_DEBT_OWNERS]
 )
-def test_a_kind_with_no_owner_has_no_marker_to_add(kind):
+def test_a_kind_with_no_owner_has_no_marker_to_add(kind: SpecKind) -> None:
     """A kind with no owner entry admits no marker (MS-10-026)."""
     assert mark.owner_for(kind, "anything") is None
 
 
-def test_ownerless_kind_is_reported_not_marked(tmp_path, capsys):
+def test_ownerless_kind_is_reported_not_marked(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
     """An unverified MUST of a kind with no owner fails and stays unmarked.
 
     ``foundation`` starts with no owner entry (ADR-0134), so the script can
@@ -205,10 +213,11 @@ def test_ownerless_kind_is_reported_not_marked(tmp_path, capsys):
     assert code == 1
     assert "kind: foundation\n    statement: TST-01-001" in after
     err = capsys.readouterr().err
-    assert "MS-10-026" in err and "TST-01-001" in err
+    assert "MS-10-026" in err
+    assert "TST-01-001" in err
 
 
-def test_every_project_owner_is_in_the_owner_table():
+def test_every_project_owner_is_in_the_owner_table() -> None:
     owners = {
         *mark._PROJECT_FILE_OWNERS.values(),
         mark._PROJECT_DEFAULT_OWNER,
@@ -216,7 +225,9 @@ def test_every_project_owner_is_in_the_owner_table():
     assert owners == VERIFICATION_DEBT_OWNERS[SpecKind.PROJECT]
 
 
-def test_wrong_kind_marker_is_reported_not_rewritten(tmp_path, capsys):
+def test_wrong_kind_marker_is_reported_not_rewritten(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
     """A relabel that kept its old marker (MS-10-008) needs a verification:
     clause, which the script cannot write."""
     text = _FIXTURE.replace(
@@ -230,10 +241,12 @@ def test_wrong_kind_marker_is_reported_not_rewritten(tmp_path, capsys):
     assert "TST-01-001" in capsys.readouterr().err
 
 
-def test_specs_dir_without_a_value_is_a_usage_error(capsys):
+def test_specs_dir_without_a_value_is_a_usage_error(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
     assert mark.main(["--specs-dir"]) == 2
     assert "requires a directory" in capsys.readouterr().err
 
 
-def test_unknown_argument_is_a_usage_error():
+def test_unknown_argument_is_a_usage_error() -> None:
     assert mark.main(["--bogus"]) == 2

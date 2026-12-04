@@ -62,11 +62,11 @@ def _parsed(body: dict[str, Any]) -> CaseReference:
     return reference
 
 
-def test_wire_alias_is_the_core_class():
+def test_wire_alias_is_the_core_class() -> None:
     assert cr.as_CaseReference is CaseReference
 
 
-def test_reference_renders_its_url_as_a_link():
+def test_reference_renders_its_url_as_a_link() -> None:
     ref = make(
         cr.as_CaseReference,
         url={
@@ -90,7 +90,7 @@ def test_reference_renders_its_url_as_a_link():
     assert "tags" not in dumped
 
 
-def test_rendered_reference_parses_back_unchanged():
+def test_rendered_reference_parses_back_unchanged() -> None:
     ref = make(
         cr.as_CaseReference,
         url={"href": _HREF, "media_type": "text/html", "rel": [_PATCH]},
@@ -102,19 +102,19 @@ def test_rendered_reference_parses_back_unchanged():
     assert _parsed(body) == ref
 
 
-def test_a_single_rel_string_parses_as_a_list():
+def test_a_single_rel_string_parses_as_a_list() -> None:
     link = {"type": "Link", "href": _HREF, "rel": "related"}
     assert _parsed(_create(_reference(link))).url.rel == ["related"]
 
 
-def test_an_untyped_link_dict_parses():
+def test_an_untyped_link_dict_parses() -> None:
     reference = _parsed(_create(_reference({"href": _HREF})))
     assert reference.url.href == _HREF
     assert reference.url.type_ == "Link"
 
 
 @pytest.mark.parametrize(
-    "url, fault",
+    ("url", "fault"),
     [
         pytest.param(
             {"type": "Link", "href": _HREF, "rel": ["patch"]},
@@ -125,7 +125,9 @@ def test_an_untyped_link_dict_parses():
         pytest.param(_HREF, "url", id="bare-string-url"),
     ],
 )
-def test_a_malformed_link_refuses_the_activity(url: object, fault: str):
+def test_a_malformed_link_refuses_the_activity(
+    url: object, fault: str
+) -> None:
     with pytest.raises(VultronParseValidationError, match=r"(?s)" + fault):
         parse_activity(_create(_reference(url)))
 
@@ -140,7 +142,7 @@ def _set_aside_records(caplog: pytest.LogCaptureFixture) -> list[str]:
 
 
 @pytest.mark.parametrize(
-    "key, value",
+    ("key", "value"),
     [
         pytest.param("hreflang", "en", id="an-as2-link-property"),
         pytest.param("id", "urn:test:link:1", id="an-id-a-link-does-not-hold"),
@@ -148,7 +150,7 @@ def _set_aside_records(caplog: pytest.LogCaptureFixture) -> list[str]:
 )
 def test_a_link_key_a_reference_does_not_hold_is_set_aside_and_reported(
     caplog: pytest.LogCaptureFixture, key: str, value: str
-):
+) -> None:
     """The walk decides a typed Link's keys against ``CaseReferenceLink``,
     the slot's own class, so it reports them with the activity's ids and
     the key's location (MV-11-003, SL-02-001)."""
@@ -165,7 +167,7 @@ def test_a_link_key_a_reference_does_not_hold_is_set_aside_and_reported(
 
 def test_a_link_with_its_own_context_parses_with_nothing_set_aside(
     caplog: pytest.LogCaptureFixture,
-):
+) -> None:
     link = {
         "@context": "https://www.w3.org/ns/activitystreams",
         "type": "Link",
@@ -177,7 +179,7 @@ def test_a_link_with_its_own_context_parses_with_nothing_set_aside(
     assert _set_aside_records(caplog) == []
 
 
-def test_a_url_holding_another_object_type_is_refused():
+def test_a_url_holding_another_object_type_is_refused() -> None:
     with pytest.raises(
         VultronParseValidationError,
         match=r"(?s)url.*A case reference's Link holds only",
@@ -196,7 +198,7 @@ def test_a_url_holding_another_object_type_is_refused():
         )
 
 
-def test_a_tags_key_is_not_read(caplog: pytest.LogCaptureFixture):
+def test_a_tags_key_is_not_read(caplog: pytest.LogCaptureFixture) -> None:
     """``tags`` is gone with no alias: an arriving one is set aside and
     reported, and fills nothing (ADR-0175, MV-11-003)."""
     body = _create(_reference({"type": "Link", "href": _HREF}, tags=["patch"]))
@@ -210,7 +212,7 @@ def test_a_tags_key_is_not_read(caplog: pytest.LogCaptureFixture):
     assert "urn:test:create:1" in record
 
 
-def test_wire_link_rel_is_not_functional():
+def test_wire_link_rel_is_not_functional() -> None:
     """AS2 ``rel`` takes one value or several (VOC ``rel``)."""
     assert (
         as_Link.model_validate({"href": _HREF, "rel": "related"}).rel

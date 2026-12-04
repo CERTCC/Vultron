@@ -283,7 +283,7 @@ class TestSeedVendorParticipantRMState:
     Regression: issue #2273.
     """
 
-    def _call_seed_vendor(self):
+    def _call_seed_vendor(self) -> MagicMock:
         """Call _seed_vendor_participant with a minimal mock case and DL."""
         from unittest.mock import MagicMock
 
@@ -302,7 +302,7 @@ class TestSeedVendorParticipantRMState:
         _seed_vendor_participant(case_obj, vendor_actor_id, dl)
         return dl
 
-    def test_vendor_seeded_at_rm_received_not_beyond(self):
+    def test_vendor_seeded_at_rm_received_not_beyond(self) -> None:
         """Vendor must be seeded at RM.RECEIVED — no higher RM state.
 
         RM.RECEIVED is the minimum needed for validate-report to advance
@@ -329,7 +329,7 @@ class TestSeedVendorParticipantRMState:
             "from validate-report through the protocol (issue #2273)."
         )
 
-    def test_vendor_seeded_without_rm_valid(self):
+    def test_vendor_seeded_without_rm_valid(self) -> None:
         """RM.VALID must not be pre-seeded; it must come from validate-report."""
         from vultron.core.states.rm import RM
 

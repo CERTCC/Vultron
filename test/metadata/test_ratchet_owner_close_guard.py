@@ -182,10 +182,11 @@ def test_each_closed_owner_is_named_with_every_baseline(
     )
     assert code == 1
     first, second = [ln for ln in out.splitlines() if "this PR closes" in ln]
-    assert (
-        "#101" in first and "`KNOWN_GAPS`" in first and "`MAX_HOLES`" in first
-    )
-    assert "#102" in second and "`MAX_HOLES`" in second
+    assert "#101" in first
+    assert "`KNOWN_GAPS`" in first
+    assert "`MAX_HOLES`" in first
+    assert "#102" in second
+    assert "`MAX_HOLES`" in second
     assert "`KNOWN_OTHER`" in second
 
 

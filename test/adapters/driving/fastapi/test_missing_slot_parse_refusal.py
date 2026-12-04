@@ -27,6 +27,7 @@ earlier, by the wire parser, and leaves nothing either.
 """
 
 import logging
+from collections.abc import Iterator
 
 import pytest
 
@@ -56,7 +57,7 @@ PARSER_REFUSES = frozenset({"Accept(CaseProposal)", "Reject(CaseProposal)"})
 
 
 @pytest.fixture
-def dl():
+def dl() -> Iterator[SqliteDataLayer]:
     """The receiving actor's own store (ADR-0073)."""
     store = SqliteDataLayer("sqlite:///:memory:", actor_id=RECEIVER)
     yield store

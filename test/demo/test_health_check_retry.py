@@ -11,9 +11,11 @@ to be ready before proceeding.
 """
 
 import logging
+from typing import Never
 from unittest.mock import Mock, patch
 
 import httpx2 as httpx
+import pytest
 
 from vultron.demo.exchange.receive_report_demo import (
     DataLayerClient,
@@ -21,7 +23,7 @@ from vultron.demo.exchange.receive_report_demo import (
 )
 
 
-def test_check_server_availability_succeeds_immediately():
+def test_check_server_availability_succeeds_immediately() -> None:
     """Test that health check succeeds when server is ready."""
     client = DataLayerClient(base_url="http://test:7999/api/v2")
 
@@ -37,7 +39,7 @@ def test_check_server_availability_succeeds_immediately():
     assert result is True
 
 
-def test_check_server_availability_fails_permanently():
+def test_check_server_availability_fails_permanently() -> None:
     """Test that health check fails after max retries."""
     client = DataLayerClient(base_url="http://test:7999/api/v2")
 
@@ -52,7 +54,7 @@ def test_check_server_availability_fails_permanently():
     assert result is False
 
 
-def test_check_server_availability_succeeds_after_retry():
+def test_check_server_availability_succeeds_after_retry() -> None:
     """Test that health check succeeds after initial failures (simulating startup delay)."""
     client = DataLayerClient(base_url="http://test:7999/api/v2")
 
@@ -75,7 +77,9 @@ def test_check_server_availability_succeeds_after_retry():
     assert result is True
 
 
-def test_check_server_availability_logs_retry_attempts(caplog):
+def test_check_server_availability_logs_retry_attempts(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
     """Test that health check logs retry attempts."""
     client = DataLayerClient(base_url="http://test:7999/api/v2")
 
@@ -103,13 +107,13 @@ def test_check_server_availability_logs_retry_attempts(caplog):
     )
 
 
-def test_check_server_availability_respects_max_retries():
+def test_check_server_availability_respects_max_retries() -> None:
     """Test that health check stops after max_retries attempts."""
     client = DataLayerClient(base_url="http://test:7999/api/v2")
 
     call_count = 0
 
-    def side_effect(*args, **kwargs):
+    def side_effect(*args: object, **kwargs: object) -> Never:
         nonlocal call_count
         call_count += 1
         raise httpx.ConnectError("Connection refused")

@@ -15,6 +15,7 @@
 from __future__ import annotations
 
 import json
+from pathlib import Path
 
 import pytest
 import yaml
@@ -34,8 +35,8 @@ from vultron.metadata.docs import nav_usability as nu
 
 class TestCli:
     def test_score_writes_results_and_refuses_another_nav(
-        self, tmp_path, capsys
-    ):
+        self, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    ) -> None:
         docs = _docs(tmp_path)
         config = tmp_path / "mkdocs.yml"
         config.write_text(yaml.safe_dump(_NAV))
@@ -66,7 +67,9 @@ class TestCli:
         with pytest.raises(SystemExit, match="start a new results file"):
             nu.main(argv)
 
-    def test_tally_exits_nonzero_on_fail(self, tmp_path, capsys):
+    def test_tally_exits_nonzero_on_fail(
+        self, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    ) -> None:
         base, prop = tmp_path / "b.yaml", tmp_path / "p.yaml"
         nu.save_results(base, _results("b", {"T1": [S]}))
         nu.save_results(prop, _results("p", {"T1": [F]}))
@@ -78,18 +81,23 @@ class TestCli:
 
 
 class TestCliSubcommands:
-    def _config(self, tmp_path):
+    def _config(self, tmp_path: Path) -> list[str]:
         docs = _docs(tmp_path)
         config = tmp_path / "mkdocs.yml"
         config.write_text(yaml.safe_dump(_NAV))
         return ["--config", str(config), "--docs", str(docs)]
 
-    def test_tree_prints_hash_and_labels(self, tmp_path, capsys):
+    def test_tree_prints_hash_and_labels(
+        self, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    ) -> None:
         nu.main(["tree", *self._config(tmp_path)])
         out = capsys.readouterr().out
-        assert out.startswith("nav hash: ") and "- Titled By H1" in out
+        assert out.startswith("nav hash: ")
+        assert "- Titled By H1" in out
 
-    def test_prompt_prints_the_briefing(self, tmp_path, capsys):
+    def test_prompt_prints_the_briefing(
+        self, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    ) -> None:
         suite = str(_suite_file(tmp_path))
         nu.main(
             [
@@ -103,7 +111,9 @@ class TestCliSubcommands:
         )
         assert "## Your tasks" in capsys.readouterr().out
 
-    def test_walk_steps_and_needs_an_action(self, tmp_path, capsys):
+    def test_walk_steps_and_needs_an_action(
+        self, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    ) -> None:
         session = str(tmp_path / "s.json")
         site = str(_site(tmp_path))
         nu.main(["walk", "--session", session, "--start", site])
@@ -116,7 +126,9 @@ class TestCliSubcommands:
         with pytest.raises(SystemExit, match="needs one of"):
             nu.main(["walk", "--session", session])
 
-    def test_walk_prompt_and_bad_suite_exit_cleanly(self, tmp_path, capsys):
+    def test_walk_prompt_and_bad_suite_exit_cleanly(
+        self, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    ) -> None:
         suite = _suite_file(tmp_path)
         nu.main(
             [

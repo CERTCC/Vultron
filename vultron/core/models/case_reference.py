@@ -137,7 +137,7 @@ class CaseReferenceLink(ValidatedAssignmentMixin, BaseModel):
         validation_alias="type",
         serialization_alias="type",
     )
-    href: NonEmptyString = Field(  # pyright: ignore[reportGeneralTypeIssues]
+    href: NonEmptyString = Field(
         ...,
         description="URL of the referenced resource",
     )
@@ -241,7 +241,7 @@ class CaseReference(CoreObject):
     )
     # AS2 ranges ``url`` over a URI or a Link; ``CoreObject`` declares only
     # the URI branch, and a reference narrows it to the Link branch.
-    url: CaseReferenceLink = Field(  # type: ignore[assignment]  # pyright: ignore[reportIncompatibleVariableOverride]
+    url: CaseReferenceLink = Field(
         ...,
         description="Link to the external resource",
     )

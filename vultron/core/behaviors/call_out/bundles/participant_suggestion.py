@@ -65,7 +65,7 @@ from vultron.core.ports.participant_suggestion import (
 from vultron.core.services.participant_suggestion import (
     suggest_participants_for_case_id,
 )
-from vultron.errors import INTERNAL_FAULTS, VultronError
+from vultron.errors import VultronError
 
 
 class SuggestParticipantsRetriever(SuggestParticipantsCapability):
@@ -99,8 +99,9 @@ class SuggestParticipantsRetriever(SuggestParticipantsCapability):
             suggestions = suggest_participants_for_case_id(
                 case_id, self._port, self._dl
             )
-        except INTERNAL_FAULTS:
-            raise  # our own fault, never an *error* answer (BTND-09-004)
+        # Any domain error is the call-out's *error* answer, which leaves
+        # the tree as internal and the message in holding (ADR-0183), so this
+        # catch reads no fault as a refusal.
         except VultronError as exc:
             return CallOutAnswer.error(
                 f"participant suggestion for case '{case_id}' failed: {exc}"
@@ -141,7 +142,7 @@ class ParticipantSuggestionCallOutBundle(CallOutBundle):
     """
 
     suggest_participants_factory: CallOutBackendFactory = field(
-        default=always_succeed_as(SuggestParticipantsCapability)  # type: ignore[assignment]
+        default=always_succeed_as(SuggestParticipantsCapability)
     )
     """SuggestParticipants (Retriever): p=0.90 → AlwaysSucceed (no suggestions).
 

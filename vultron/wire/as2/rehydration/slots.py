@@ -42,7 +42,7 @@ logger = logging.getLogger(__name__)
 _M = TypeVar("_M", bound=BaseModel)
 
 
-def _annotation_branches(annotation: Any) -> list[Any]:
+def _annotation_branches(annotation: object) -> list[Any]:
     """Flatten an annotation into the leaf types a value may take.
 
     ``list[as_Activity]`` yields ``[as_Activity]``; ``as_Foo | as_Link | str``
@@ -64,7 +64,7 @@ def _annotation_branches(annotation: Any) -> list[Any]:
     return branches
 
 
-def _slot_requires_object(annotation: Any) -> bool:
+def _slot_requires_object(annotation: object) -> bool:
     """True when *annotation* can hold a model but cannot hold a bare URI.
 
     This is the test ARCH-25-009 (ADR-0099) turns on.  A slot declared
@@ -125,7 +125,7 @@ def _slot_requires_object(annotation: Any) -> bool:
     return not any(branch is str for branch in branches)
 
 
-def _is_list_slot(annotation: Any) -> bool:
+def _is_list_slot(annotation: object) -> bool:
     """True when *annotation* is a (possibly optional) list container."""
     if get_origin(annotation) is list:
         return True
@@ -138,7 +138,7 @@ def _is_list_slot(annotation: Any) -> bool:
 
 def _materialise_one(
     obj_id: str, dl: DataLayer, field_name: str, cls_name: str
-) -> Any:
+) -> as_Object | CoreObject:
     """Resolve a single bare URI held in an object-only slot, or refuse.
 
     Both failure modes refuse rather than degrade, which is the whole point of

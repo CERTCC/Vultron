@@ -14,6 +14,8 @@
 #  Carnegie Mellon®, CERT® and CERT Coordination Center® are registered in the
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
 
+from typing import Self
+
 from pydantic import Field, field_validator, model_validator
 
 from vultron.core.models.report_statements import (
@@ -49,7 +51,7 @@ class as_TransitiveActivity(Activity):
     )
 
     @model_validator(mode="after")
-    def set_name(self):
+    def set_name(self) -> Self:
         """Set a default name if none is provided"""
         if self.name is not None:
             return self
@@ -472,7 +474,7 @@ class as_Read(as_TransitiveActivity):
     )
 
 
-def main():
+def main() -> None:
     print_activity_examples()
 
 

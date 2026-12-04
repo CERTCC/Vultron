@@ -31,23 +31,23 @@ def _hand_built(name: str) -> str:
 
 
 @pytest.mark.spec("ID-04-004")
-def test_a_single_part_derives_the_uuid5_of_that_part():
+def test_a_single_part_derives_the_uuid5_of_that_part() -> None:
     assert derived_object_id("https://example.org/a") == _hand_built(
         "https://example.org/a"
     )
 
 
 @pytest.mark.spec("ID-04-004")
-def test_parts_are_joined_by_a_separator_no_iri_contains():
+def test_parts_are_joined_by_a_separator_no_iri_contains() -> None:
     assert derived_object_id("a", "b") == _hand_built("a\x1fb")
     assert derived_object_id("a", "b") != derived_object_id("ab")
 
 
-def test_derived_activity_id_is_the_shared_derivation():
+def test_derived_activity_id_is_the_shared_derivation() -> None:
     assert derived_activity_id("kind", "x") == derived_object_id("kind", "x")
 
 
-def test_callers_keep_their_ids():
+def test_callers_keep_their_ids() -> None:
     case_id = "https://example.org/cases/1"
     assert creation_time_embargo_id(case_id) == _hand_built(
         f"{case_id}#creation-time-embargo"

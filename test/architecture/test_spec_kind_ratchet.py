@@ -49,7 +49,9 @@ _SPEC_DIR = _corpus.REPO_ROOT / "specs"
 
 @pytest.mark.spec_corpus
 @pytest.mark.spec("MS-12-006")
-def test_live_corpus_has_no_unsuppressed_protocol_kind_code_references():
+def test_live_corpus_has_no_unsuppressed_protocol_kind_code_references() -> (
+    None
+):
     """No story-less ``kind: protocol`` spec names a codebase construct.
 
     The same detector ``spec-lint`` runs, applied to the real ``specs/``
@@ -68,7 +70,7 @@ def test_live_corpus_has_no_unsuppressed_protocol_kind_code_references():
 
 @pytest.mark.spec_corpus
 @pytest.mark.spec("MS-12-007")
-def test_no_pr_adds_a_missing_story_suppression():
+def test_no_pr_adds_a_missing_story_suppression() -> None:
     """No spec gains ``missing_story_reference`` it lacked at the merge base."""
     check = added_since_base(
         missing_story_suppression_carriers,
@@ -87,7 +89,7 @@ def test_no_pr_adds_a_missing_story_suppression():
 
 @pytest.mark.spec_corpus
 @pytest.mark.spec("MS-12-008")
-def test_no_spec_carries_protocol_kind_with_code_reference():
+def test_no_spec_carries_protocol_kind_with_code_reference() -> None:
     """MS-12-006's escape hatch has no carrier (its terminal value)."""
     carriers = suppression_carriers(
         load_registry(_SPEC_DIR),

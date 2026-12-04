@@ -28,8 +28,11 @@ Covers all acceptance criteria from issue #1825:
   early-exit short-circuit
 """
 
+from collections.abc import Callable
+
 import py_trees
 import pytest
+from py_trees.behaviour import Behaviour
 from py_trees.common import Status
 
 from test.core.behaviors.bt_harness import BTTestScenario
@@ -80,7 +83,7 @@ CASE_MANAGER_ACTOR_ID = "https://example.org/actors/case-manager-001"
 
 
 @pytest.fixture
-def bt_scenario():
+def bt_scenario() -> BTTestScenario:
     """Scenario scoped to DEPLOYER_ACTOR_ID — the deployer, who deploys the fix.
 
     Shadows the harness default so the store belongs to the actor these trees
@@ -192,7 +195,7 @@ def _seed_status(
 # ---------------------------------------------------------------------------
 
 
-def test_emit_cd_activity_subclasses_base():
+def test_emit_cd_activity_subclasses_base() -> None:
     assert issubclass(EmitCDActivity, _EmitParticipantStatusActivityBase)
 
 
@@ -201,22 +204,22 @@ def test_emit_cd_activity_subclasses_base():
 # ---------------------------------------------------------------------------
 
 
-def test_create_deploy_fix_tree_returns_behaviour():
+def test_create_deploy_fix_tree_returns_behaviour() -> None:
     tree = create_deploy_fix_tree(case_id=CASE_ID, actor_id=DEPLOYER_ACTOR_ID)
     assert isinstance(tree, py_trees.behaviour.Behaviour)
 
 
-def test_create_deploy_fix_tree_root_name():
+def test_create_deploy_fix_tree_root_name() -> None:
     tree = create_deploy_fix_tree(case_id=CASE_ID, actor_id=DEPLOYER_ACTOR_ID)
     assert tree.name == "DeployFixBT"
 
 
-def test_tree_root_is_fallback():
+def test_tree_root_is_fallback() -> None:
     tree = create_deploy_fix_tree(case_id=CASE_ID, actor_id=DEPLOYER_ACTOR_ID)
     assert isinstance(tree, py_trees.composites.Selector)
 
 
-def test_tree_has_four_arms():
+def test_tree_has_four_arms() -> None:
     """DeployFixBT Fallback has exactly 4 arms (AC-1)."""
     tree = create_deploy_fix_tree(case_id=CASE_ID, actor_id=DEPLOYER_ACTOR_ID)
     assert len(tree.children) == 4
@@ -226,7 +229,7 @@ def test_tree_has_four_arms():
     assert tree.children[3].name == "_MonitorDeploymentIfDesired"
 
 
-def test_should_stay_deferred_arm_composition():
+def test_should_stay_deferred_arm_composition() -> None:
     """_ShouldStayInRmDeferred = RMinStateDeferred + NoNewDeploymentInfo call-out."""
     tree = create_deploy_fix_tree(case_id=CASE_ID, actor_id=DEPLOYER_ACTOR_ID)
     arm = tree.children[1]
@@ -236,7 +239,7 @@ def test_should_stay_deferred_arm_composition():
     assert arm.children[1].name == "NoNewDeploymentInfo"
 
 
-def test_deploy_if_ready_arm_composition():
+def test_deploy_if_ready_arm_composition() -> None:
     """_DeployFixIfReady arm: role guard + 2 state guards + 2 call-outs + transition + emit."""
     tree = create_deploy_fix_tree(case_id=CASE_ID, actor_id=DEPLOYER_ACTOR_ID)
     arm = tree.children[2]
@@ -251,7 +254,7 @@ def test_deploy_if_ready_arm_composition():
     assert isinstance(arm.children[6], EmitCDActivity)
 
 
-def test_monitor_arm_composition():
+def test_monitor_arm_composition() -> None:
     """_MonitorDeploymentIfDesired arm: MonitoringRequirement + MonitorDeployment."""
     tree = create_deploy_fix_tree(case_id=CASE_ID, actor_id=DEPLOYER_ACTOR_ID)
     arm = tree.children[3]
@@ -266,7 +269,7 @@ def test_monitor_arm_composition():
 # ---------------------------------------------------------------------------
 
 
-def test_bundle_has_five_fields():
+def test_bundle_has_five_fields() -> None:
     """DeployFixCallOutBundle: 5 fields (deploy_mitigation removed)."""
     import dataclasses
 
@@ -281,7 +284,7 @@ def test_bundle_has_five_fields():
     assert "deploy_mitigation_factory" not in field_names
 
 
-def test_default_call_out_children_are_deterministic():
+def test_default_call_out_children_are_deterministic() -> None:
     """DETERMINISTIC: ceiling/floor of each node's stochastic p (BT-23-002)."""
     tree = create_deploy_fix_tree(case_id=CASE_ID, actor_id=DEPLOYER_ACTOR_ID)
     stay_arm = tree.children[1]
@@ -299,7 +302,7 @@ def test_default_call_out_children_are_deterministic():
     assert isinstance(unwrap_call_out(monitor_arm.children[1]), AlwaysSucceed)
 
 
-def test_bundle_parameter_accepted():
+def test_bundle_parameter_accepted() -> None:
     tree = create_deploy_fix_tree(
         case_id=CASE_ID,
         actor_id=DEPLOYER_ACTOR_ID,
@@ -308,7 +311,7 @@ def test_bundle_parameter_accepted():
     assert isinstance(tree, py_trees.behaviour.Behaviour)
 
 
-def test_deterministic_deploy_fix_is_instance_of_bundle():
+def test_deterministic_deploy_fix_is_instance_of_bundle() -> None:
     assert isinstance(DEPLOY_FIX_DETERMINISTIC, DeployFixCallOutBundle)
 
 
@@ -317,7 +320,7 @@ def test_deterministic_deploy_fix_is_instance_of_bundle():
 # ---------------------------------------------------------------------------
 
 
-def _marker_factory(label: str):
+def _marker_factory(label: str) -> Callable[[str], Behaviour]:
     def factory(name: str) -> py_trees.behaviour.Behaviour:
         class _Marker(CallOutBackend):
             def answer(self) -> CallOutAnswer:
@@ -338,8 +341,12 @@ _CALL_OUT_SEAMS = [
 ]
 
 
-@pytest.mark.parametrize("field,label,arm_idx,child_idx", _CALL_OUT_SEAMS)
-def test_each_factory_is_wired(field, label, arm_idx, child_idx):
+@pytest.mark.parametrize(
+    ("field", "label", "arm_idx", "child_idx"), _CALL_OUT_SEAMS
+)
+def test_each_factory_is_wired(
+    field: str, label: str, arm_idx: int, child_idx: int
+) -> None:
     """Each of the 5 factory fields is individually wired into the tree."""
     sentinel = {"called": False}
 
@@ -354,7 +361,7 @@ def test_each_factory_is_wired(field, label, arm_idx, child_idx):
 
         return _Marker(name=label)
 
-    bundle = DeployFixCallOutBundle(**{field: custom_factory})  # type: ignore[arg-type]
+    bundle = DeployFixCallOutBundle(**{field: custom_factory})
     tree = create_deploy_fix_tree(
         case_id=CASE_ID, actor_id=DEPLOYER_ACTOR_ID, call_out=bundle
     )
@@ -362,7 +369,7 @@ def test_each_factory_is_wired(field, label, arm_idx, child_idx):
     assert tree.children[arm_idx].children[child_idx].name == label
 
 
-def test_all_factories_replaceable():
+def test_all_factories_replaceable() -> None:
     bundle = DeployFixCallOutBundle(
         prioritize_deployment_factory=_marker_factory("PD"),  # type: ignore[arg-type]
         monitoring_requirement_factory=_marker_factory("MR"),  # type: ignore[arg-type]
@@ -378,7 +385,7 @@ def test_all_factories_replaceable():
         assert label in tree_str
 
 
-def test_stochastic_bundle_children_are_fuzzer_nodes():
+def test_stochastic_bundle_children_are_fuzzer_nodes() -> None:
     """STOCHASTIC bundle produces the correct fuzzer-class nodes."""
     from vultron.demo.fuzzer.bundles.deploy_fix import DEPLOY_FIX_STOCHASTIC
     from vultron.demo.fuzzer.report_management.deploy_fix import (
@@ -481,7 +488,7 @@ class TestCheckCSFixNotYetDeployed:
         )
         assert result.status == Status.SUCCESS
 
-    @pytest.mark.parametrize("vf,d", [(None, None), (CS_vf.Vf, None)])
+    @pytest.mark.parametrize(("vf", "d"), [(None, None), (CS_vf.Vf, None)])
     def test_failure_when_fix_not_ready(
         self,
         bt_scenario: BTTestScenario,
@@ -581,7 +588,7 @@ def test_new_deployment_info_ends_stay_deferred(
     """
     _seed_status(bt_scenario, CASE_ID, DEPLOYER_ACTOR_ID, rm=RM.DEFERRED)
     bundle = DeployFixCallOutBundle(
-        no_new_deployment_info_factory=AlwaysFail,  # type: ignore[arg-type]
+        no_new_deployment_info_factory=AlwaysFail,
     )
     tree = create_deploy_fix_tree(
         case_id=CASE_ID, actor_id=DEPLOYER_ACTOR_ID, call_out=bundle
@@ -668,7 +675,7 @@ class TestTransitionCStoFixDeployed:
         self,
         bt_scenario: BTTestScenario,
         case_with_deployer: VulnerabilityCase,
-        caplog,
+        caplog: pytest.LogCaptureFixture,
     ) -> None:
         """AC-13: the d→D transition reads as a CVD milestone at INFO.
 
@@ -866,7 +873,7 @@ def test_full_deploy_arm_completes_and_emits_cd(
     before = len(participant.participant_statuses)
 
     bundle = DeployFixCallOutBundle(
-        deploy_fix_factory=AlwaysSucceed,  # type: ignore[arg-type]
+        deploy_fix_factory=AlwaysSucceed,
     )
     tree = create_deploy_fix_tree(
         case_id=CASE_ID, actor_id=DEPLOYER_ACTOR_ID, call_out=bundle
@@ -894,10 +901,12 @@ def test_full_deploy_arm_completes_and_emits_cd(
     assert getattr(activity, "to", None) == [CASE_MANAGER_ACTOR_ID]
     announced = getattr(activity, "object_", None)
     assert isinstance(announced, ParticipantStatus)
-    assert announced.d is not None and announced.d.state == CS_d.D
+    assert announced.d is not None
+    assert announced.d.state == CS_d.D
     stored = bt_scenario.dl.read(announced.id_)
     assert isinstance(stored, ParticipantStatus)
-    assert stored.d is not None and stored.d.state == CS_d.D
+    assert stored.d is not None
+    assert stored.d.state == CS_d.D
 
 
 def test_deploy_arm_falls_through_to_monitor_when_deployfix_fails(

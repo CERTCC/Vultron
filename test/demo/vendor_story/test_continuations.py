@@ -69,7 +69,7 @@ class TestRequiredParticipantsArePresent:
     """The roster milestone, read from Vendor1's replica."""
 
     @pytest.mark.spec("DEMOCI-01-011")
-    def test_the_milestone_reads_the_roster_prop_first(self):
+    def test_the_milestone_reads_the_roster_prop_first(self) -> None:
         """Participants that were never seated are not worth checking.
 
         A roster that never arrived stops the story here, rather than failing
@@ -89,7 +89,9 @@ class TestRequiredParticipantsArePresent:
         milestone.assert_not_called()
 
     @pytest.mark.spec("VP-02-015")
-    def test_the_milestone_reads_vendor1s_replica_and_the_reporters(self):
+    def test_the_milestone_reads_vendor1s_replica_and_the_reporters(
+        self,
+    ) -> None:
         """Vendor1 holds the case from its own triage, owner or not.
 
         The reads are the same in all four scenarios; only the label differs,
@@ -143,7 +145,9 @@ class TestTheFixReadyMilestones:
     """The pair of milestones every scenario of this family tells."""
 
     @pytest.mark.spec("DEMOCI-01-003", "DEMOCI-01-010")
-    def test_a_failed_milestone_is_recorded_and_the_rest_still_run(self):
+    def test_a_failed_milestone_is_recorded_and_the_rest_still_run(
+        self,
+    ) -> None:
         """What the `nullcontext` stub hid (#6127).
 
         A `demo_check` records its failure and lets execution continue; under
@@ -179,7 +183,7 @@ class TestTheFixReadyMilestones:
         ]
 
     @pytest.mark.spec("DEMOMA-06-002")
-    def test_the_two_milestones_do_not_assert_the_same_thing(self):
+    def test_the_two_milestones_do_not_assert_the_same_thing(self) -> None:
         """The ratchet for #5602: neither half may become a copy of the other.
 
         Every vendor-first scenario reported two fix-ready milestones in a row
@@ -219,7 +223,9 @@ class TestTheFixReadyMilestones:
         )
 
     @pytest.mark.spec("DEMOMA-09-003", "DEMOMA-09-009")
-    def test_the_fix_ready_half_reads_every_vendor_its_label_names(self):
+    def test_the_fix_ready_half_reads_every_vendor_its_label_names(
+        self,
+    ) -> None:
         """A label naming both vendors reads both (#5602, AC-1).
 
         Each Vendor's fix path is its own (DEMOMA-09-009), so each gets its
@@ -254,7 +260,9 @@ class TestTheFixReadyMilestones:
         ], reads
 
     @pytest.mark.spec("CSB-15-002")
-    def test_the_ceiling_half_reads_every_vendors_missing_deployment(self):
+    def test_the_ceiling_half_reads_every_vendors_missing_deployment(
+        self,
+    ) -> None:
         """ "Stops at VFd" is a claim about the d→D transition (#5602, AC-2).
 
         The half carrying that label reads each named Vendor's absent
@@ -285,7 +293,7 @@ class TestTheFixReadyMilestones:
         ], reads
 
     @pytest.mark.spec("DEMOMA-06-002")
-    def test_one_vendor_is_the_default_both_halves_read(self):
+    def test_one_vendor_is_the_default_both_halves_read(self) -> None:
         """``rv`` has one Vendor, so neither half is told a cast."""
         state = family_state()
 
@@ -307,7 +315,9 @@ class TestBothVendorsReportTheFixReady:
     """Both vendors stop at VFd, each gated on its own RM state."""
 
     @pytest.mark.spec("CSB-15-002")
-    def test_vendor1_notifies_then_vendor2_then_the_milestones_run(self):
+    def test_vendor1_notifies_then_vendor2_then_the_milestones_run(
+        self,
+    ) -> None:
         """The order is the one every two-vendor sibling told.
 
         Each trigger is refused until that vendor's own participant record is
@@ -350,7 +360,7 @@ class TestTheJoinersAddTheirNotes:
     """The actors that joined after the opening answer its thread."""
 
     @pytest.mark.spec("DEMOCI-11-017")
-    def test_the_posts_thread_onto_the_vendors_answer(self):
+    def test_the_posts_thread_onto_the_vendors_answer(self) -> None:
         """The thread the opening shares with every sibling stays one thread.
 
         The joiners reply to the Vendor's answer rather than opening a thread
@@ -376,7 +386,7 @@ class TestTheJoinersAddTheirNotes:
         assert thread.call_args.kwargs["in_reply_to"] is answer
 
     @pytest.mark.spec("DEMOCI-01-011")
-    def test_an_answer_that_never_landed_stops_the_story(self):
+    def test_an_answer_that_never_landed_stops_the_story(self) -> None:
         """A thread whose answer never landed has nothing to reply to.
 
         Posting anyway would put an unthreaded note on the case that the
@@ -397,7 +407,7 @@ class TestTheEmbargoEndsFor:
     """The termination is read on the replica the next step depends on."""
 
     @pytest.mark.spec("DEMOMA-07-003")
-    def test_only_the_named_watchers_replica_is_read(self):
+    def test_only_the_named_watchers_replica_is_read(self) -> None:
         """The Case Owner's ``notify-published`` is what ends the embargo.
 
         Each scenario reads the termination on the replica its own next step
@@ -426,7 +436,7 @@ class TestTheEmbargoEndsFor:
 class TestTheDisclosureReachedEveryReplica:
     """The final publication milestone: EM.EXITED, VF and CS.VFdPxa."""
 
-    def test_the_embargo_watch_defaults_to_the_reporter_alone(self):
+    def test_the_embargo_watch_defaults_to_the_reporter_alone(self) -> None:
         """Three of the four scenarios publish as the owner first.
 
         Their Reporter is the last to be told, so its replica reading
@@ -452,7 +462,7 @@ class TestTheDisclosureReachedEveryReplica:
             state.client(REPORTER)
         ]
 
-    def test_every_named_watcher_is_read_in_the_handoff_order(self):
+    def test_every_named_watcher_is_read_in_the_handoff_order(self) -> None:
         """``rvcv-handoff``'s owner publishes last, so all four are read.
 
         The watchers are read in the order given and no other replica is
@@ -481,7 +491,7 @@ class TestTheDisclosureReachedEveryReplica:
         ]
 
     @pytest.mark.spec("DEMOMA-15-001")
-    def test_the_vf_and_disclosure_checks_name_vendor1(self):
+    def test_the_vf_and_disclosure_checks_name_vendor1(self) -> None:
         """Vendor1 is the participant with the fix path in all four.
 
         Its VF state is read on its own replica and on the Reporter's,

@@ -34,7 +34,7 @@ _REPO_ROOT = Path(__file__).parents[2]
 _SCAN_ARTIFACT = "docs/reference/codebase/.codebase-scan.txt"
 
 
-def test_codebase_scan_artifact_is_not_tracked():
+def test_codebase_scan_artifact_is_not_tracked() -> None:
     """``.codebase-scan.txt`` is a generated artifact and MUST stay untracked.
 
     Source: ISSUE-3443.

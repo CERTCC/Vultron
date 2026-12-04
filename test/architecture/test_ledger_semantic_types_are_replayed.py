@@ -245,7 +245,7 @@ NO_REPLICA_EFFECT: dict[str, str] = {
 AWAITING_COMMIT: dict[str, str] = {}
 
 
-def test_the_derivation_finds_both_commit_paths():
+def test_the_derivation_finds_both_commit_paths() -> None:
     """Guard against a vacuous pass: both scans find what they must."""
     received = received_commit_semantics()
     assert {
@@ -271,7 +271,7 @@ def test_the_derivation_finds_both_commit_paths():
 
 
 @pytest.mark.spec("RSH-08-004")
-def test_every_committed_semantic_type_is_classified_exactly_once():
+def test_every_committed_semantic_type_is_classified_exactly_once() -> None:
     """The classification equals the committed set (ARCH-18-001)."""
     tables = {
         "REPLAYED": set(REPLAYED) - set(AWAITING_COMMIT),
@@ -292,7 +292,7 @@ def test_every_committed_semantic_type_is_classified_exactly_once():
 
 
 @pytest.mark.spec("RSH-08-004")
-def test_types_replayed_ahead_of_their_commit_are_not_committed_yet():
+def test_types_replayed_ahead_of_their_commit_are_not_committed_yet() -> None:
     """When the commit lands, the row moves out of ``AWAITING_COMMIT``."""
     assert set(AWAITING_COMMIT) <= set(REPLAYED) | set(NO_REPLICA_EFFECT)
     assert not set(AWAITING_COMMIT) & committed_semantic_types()
@@ -300,20 +300,20 @@ def test_types_replayed_ahead_of_their_commit_are_not_committed_yet():
 
 @pytest.mark.spec("RSH-08-004")
 @pytest.mark.parametrize("semantic_type", sorted(REPLAYED))
-def test_each_replayed_type_has_exactly_one_slot(semantic_type):
+def test_each_replayed_type_has_exactly_one_slot(semantic_type: str) -> None:
     matched = matching_slots(semantic_type, REPLAYED[semantic_type])
     assert len(matched) == 1, f"{semantic_type}: {matched}"
 
 
 @pytest.mark.spec("RSH-08-004")
 @pytest.mark.parametrize("semantic_type", sorted(NO_REPLICA_EFFECT))
-def test_declared_types_have_no_slot(semantic_type):
+def test_declared_types_have_no_slot(semantic_type: str) -> None:
     """A slot here means the type is replayed: move it to ``REPLAYED``."""
     assert matching_slots(semantic_type, {"actor": MANAGER}) == []
 
 
 @pytest.mark.parametrize("semantic_type", sorted(AWAITING_COMMIT))
-def test_each_owned_gap_names_its_issue(semantic_type):
+def test_each_owned_gap_names_its_issue(semantic_type: str) -> None:
     reason = AWAITING_COMMIT[semantic_type]
     assert reason.startswith("#"), reason
 
@@ -329,7 +329,9 @@ def test_each_owned_gap_names_its_issue(semantic_type):
         for semantic_type in sorted(rows)
     ],
 )
-def test_each_declared_row_carries_a_one_line_reason(table, semantic_type):
+def test_each_declared_row_carries_a_one_line_reason(
+    table: str, semantic_type: str
+) -> None:
     """A row is a recorded decision: a reason, on one line (RSH-08-004)."""
     reason = {
         "NO_REPLICA_EFFECT": NO_REPLICA_EFFECT,

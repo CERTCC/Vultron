@@ -134,7 +134,7 @@ def _collect_violations() -> frozenset[str]:
 KNOWN_VIOLATIONS: frozenset[str] = frozenset()
 
 
-def test_no_dl_mutations_in_execute():
+def test_no_dl_mutations_in_execute() -> None:
     """execute() methods in use_cases/ must not reach DataLayer mutations.
 
     Spec: CLP-10-005, CLP-10-020, HP-08-002. BT specs: BT-06-001, BT-15-001.

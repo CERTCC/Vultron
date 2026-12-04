@@ -18,6 +18,7 @@ Spec: ``specs/activity-factories.yaml`` AF-01-001 through AF-04-003.
 """
 
 from datetime import datetime
+from typing import Any
 
 from vultron.core.models._helpers import authored_times
 from vultron.core.models.actor import CoreActor
@@ -54,7 +55,7 @@ def offer_case_participant_role_activity(
     case: as_VulnerabilityCase | str,
     *,
     at: datetime,
-    **kwargs,
+    **kwargs: Any,
 ) -> as_Offer:
     """Build Offer(CaseParticipantRole)[context=VulnerabilityCase].
 
@@ -105,7 +106,7 @@ def accept_case_participant_role_activity(
     offer: as_Offer,
     *,
     at: datetime,
-    **kwargs,
+    **kwargs: Any,
 ) -> as_Accept:
     """Build an Accept(_OfferCaseParticipantRoleActivity) (ADR-0039).
 
@@ -140,7 +141,7 @@ def reject_case_participant_role_activity(
     offer: as_Offer,
     *,
     at: datetime,
-    **kwargs,
+    **kwargs: Any,
 ) -> as_Reject:
     """Build a Reject(_OfferCaseParticipantRoleActivity) (ADR-0039).
 

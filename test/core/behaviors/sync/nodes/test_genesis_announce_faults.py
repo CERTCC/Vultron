@@ -23,7 +23,7 @@ ADR-0223).
 """
 
 import logging
-from typing import Any, cast
+from typing import cast
 from unittest.mock import MagicMock
 
 import py_trees
@@ -41,6 +41,7 @@ from test.support.act_runner import run_tree
 from test.support.objects import authored_at, with_times
 from test.support.received import received_event
 from test.support.store_faults import OUTBOX_DOWN, break_outbox
+from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.core.behaviors.bridge import BTBridge, BTExecutionResult
 from vultron.core.behaviors.sync.nodes import (
     AnnounceCaseOnGenesisRejectNode,
@@ -59,13 +60,13 @@ _ANNOUNCE_ID = "https://example.org/activities/genesis-announce"
 
 
 @pytest.fixture
-def datalayer():
+def datalayer() -> SqliteDataLayer:
     """The CASE_MANAGER's store."""
     return manager_datalayer()
 
 
 def _pre_seed(
-    datalayer: Any, trigger_activity: MagicMock
+    datalayer: SqliteDataLayer, trigger_activity: MagicMock
 ) -> BTExecutionResult:
     """Run the pre-seed for a signatory's genesis Reject.
 
@@ -111,7 +112,7 @@ def _pre_seed(
     )
 
 
-def test_the_pre_seed_is_queued(datalayer) -> None:
+def test_the_pre_seed_is_queued(datalayer: SqliteDataLayer) -> None:
     trigger_activity = MagicMock(spec=TriggerActivityPort)
     trigger_activity.announce_vulnerability_case.return_value = _ANNOUNCE_ID
 
@@ -133,7 +134,10 @@ def test_the_pre_seed_is_queued(datalayer) -> None:
     ids=["broken-invariant", "other-refusal"],
 )
 def test_a_refused_pre_seed_is_skipped(
-    datalayer, caplog, refusal: Exception, level: int
+    datalayer: SqliteDataLayer,
+    caplog: pytest.LogCaptureFixture,
+    refusal: Exception,
+    level: int,
 ) -> None:
     """The factory refusing the Announce does not stop the replay.
 
@@ -158,7 +162,7 @@ def test_a_refused_pre_seed_is_skipped(
 
 @pytest.mark.spec("BTND-09-004")
 def test_an_outbox_fault_queuing_the_pre_seed_is_internal(
-    datalayer, monkeypatch
+    datalayer: SqliteDataLayer, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """A store fault is not skipped as optional: it leaves the tree."""
     trigger_activity = MagicMock(spec=TriggerActivityPort)

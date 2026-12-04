@@ -12,7 +12,8 @@
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
 """Tests for CaseLedgerEntry cascade on embargo received-side handlers (AC-3)."""
 
-from typing import cast
+from collections.abc import Callable
+from typing import Any, cast
 
 import pytest
 
@@ -63,7 +64,7 @@ class TestEmbargoLogEntryCascade:
 
     @pytest.mark.spec("CLP-10-006", "EP-09-007")
     @pytest.mark.parametrize(
-        "factory, use_case, semantic_type",
+        ("factory", "use_case", "semantic_type"),
         [
             (
                 seeded_activation,
@@ -78,8 +79,15 @@ class TestEmbargoLogEntryCascade:
         ],
     )
     def test_owner_decision_commits_log_entry(
-        self, make_payload, factory, use_case, semantic_type
-    ):
+        self,
+        make_payload: Callable[..., Any],
+        factory: Callable[..., Any],
+        use_case: type[
+            ActivateEmbargoOnCaseReceivedUseCase
+            | RejectEmbargoProposalOnCaseReceivedUseCase
+        ],
+        semantic_type: str,
+    ) -> None:
         """The owner's Update(EmbargoEvent) commits one CaseLedgerEntry."""
         author_id = "https://example.org/users/coord"
         case_id = "https://example.org/cases/em_cas_decide"
@@ -117,7 +125,9 @@ class TestEmbargoLogEntryCascade:
         assert len(entries) == 1
         assert cast(CaseLedgerEntry, entries[0]).semantic_type == semantic_type
 
-    def test_embargo_termination_commits_log_entry(self, make_payload):
+    def test_embargo_termination_commits_log_entry(
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """TerminateEmbargoOnCaseReceivedUseCase commits a CaseLedgerEntry."""
         import py_trees
 
@@ -163,8 +173,8 @@ class TestEmbargoLogEntryCascade:
         )
 
     def test_embargo_termination_commits_log_entry_on_bt_failure(
-        self, make_payload
-    ):
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """TerminateEmbargoOnCaseReceivedUseCase cascades even when BT fails.
 
         BT FAILURE means "embargo already cleared" — it is not an error. The
@@ -213,8 +223,8 @@ class TestEmbargoLogEntryCascade:
         assert len(entries) == 1
 
     def test_invite_to_embargo_skips_commit_for_invitee_receiver(
-        self, make_payload
-    ):
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """InviteToEmbargoOnCaseReceivedUseCase does NOT commit a ledger entry.
 
         When the invitee receives the invite, the CASE_MANAGER gate inside the
@@ -268,7 +278,9 @@ class TestEmbargoLogEntryCascade:
             "only the CaseActor commits (on the trigger/send side)."
         )
 
-    def test_accept_invite_to_embargo_commits_log_entry(self, make_payload):
+    def test_accept_invite_to_embargo_commits_log_entry(
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """AcceptInviteToEmbargoOnCaseReceivedUseCase commits a CaseLedgerEntry."""
         coordinator_id = "https://example.org/users/coordinator"
         case_id = "https://example.org/cases/em_cas_accept"
@@ -334,7 +346,9 @@ class TestEmbargoLogEntryCascade:
             "accept_invite_to_embargo_on_case"
         ]
 
-    def test_reject_invite_to_embargo_commits_log_entry(self, make_payload):
+    def test_reject_invite_to_embargo_commits_log_entry(
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """RejectInviteToEmbargoOnCaseReceivedUseCase commits a CaseLedgerEntry."""
         coordinator_id = "https://example.org/users/coordinator"
         case_id = "https://example.org/cases/em_cas_reject"

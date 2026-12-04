@@ -38,7 +38,6 @@ import json
 from collections.abc import Mapping, Sequence
 from datetime import datetime
 from enum import StrEnum
-from typing import Any
 
 from pydantic import (
     AwareDatetime,
@@ -281,8 +280,8 @@ class VulnerabilityClaims(_ClaimsModel):
         "first_known_exploitation_dates", mode="wrap", when_used="json"
     )
     def _serialize_exploitation_dates(
-        self, value: Any, handler: SerializerFunctionWrapHandler
-    ) -> Any:
+        self, value: object, handler: SerializerFunctionWrapHandler
+    ) -> object:
         """Write each date in the one fixed form (CS-13-007)."""
         # A lone datetime reaches here only through ``model_construct``, as
         # the CS-13-007 ratchet builds one; validated data is always a list.

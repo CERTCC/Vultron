@@ -177,7 +177,7 @@ class CreateCaseProposalReceivedUseCase:
 
     @staticmethod
     def _core_inline_report(
-        activity_obj: Any, proposal_id: str | None
+        activity_obj: object, proposal_id: str | None
     ) -> VulnerabilityReport | None:
         """Return the proposal's inline report, if the proposal carries one.
 

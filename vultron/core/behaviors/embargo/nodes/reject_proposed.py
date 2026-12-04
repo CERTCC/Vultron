@@ -56,7 +56,7 @@ from vultron.core.services.embargo_lifecycle import (
     EmbargoLifecycle,
     decide_termination,
 )
-from vultron.errors import INTERNAL_FAULTS, VultronError
+from vultron.errors import VultronRefusalError
 
 
 class DecideRejectedEmbargoProposalNode(
@@ -118,9 +118,7 @@ class DecideRejectedEmbargoProposalNode(
                 embargo_id=self.embargo_id,
                 actor_id=self.actor_id,
             )
-        except INTERNAL_FAULTS:
-            raise  # our own fault, never a refusal (BTND-09-004)
-        except VultronError as exc:
+        except VultronRefusalError as exc:
             self.feedback_message = str(exc)
             self.logger.warning("%s: %s", self.name, self.feedback_message)
             return Status.FAILURE
@@ -179,9 +177,7 @@ class OwnerRejectionAppliesNode(DataLayerConditionWithPorts):
             trial_apply(
                 read_embargo_case_file(self.datalayer, self.case_id), changes
             )
-        except INTERNAL_FAULTS:
-            raise  # never a refusal, so never answered (ADR-0095)
-        except VultronError as exc:
+        except VultronRefusalError as exc:
             self.feedback_message = (
                 f"the owner's rejection of embargo '{self.embargo_id}'"
                 f" records nothing on case '{self.case_id}': {exc}"

@@ -168,9 +168,8 @@ def resolve_participant_pxa_state(
         )
         if isinstance(pxa_state, CS_pxa):
             return pxa_state
-    try:
-        current_status = case.current_status
-    except AttributeError, ValueError:
+    current_status = case.current_status_or_none
+    if current_status is None:
         return CS_pxa.pxa
     case_pxa = getattr(getattr(current_status, "pxa", None), "state", None)
     return case_pxa if isinstance(case_pxa, CS_pxa) else CS_pxa.pxa

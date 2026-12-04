@@ -93,6 +93,7 @@ from vultron.measure.standing import (
     case_standing,
     desiderata_standing,
 )
+from vultron.measure.standing.desiderata import DesideratumStanding
 
 _SCENARIOS = sorted(
     p.parent.name for p in RECORDINGS_DIR.glob("*/case-actor.jsonl")
@@ -106,7 +107,9 @@ _CASE = CaseStanding(em=EM.NONE, pxa=CS_pxa.pxa)
 _NOT_WALKED = UnscoredScope(reason="the test walks no joint model")
 
 
-def _originals(standings):
+def _originals(
+    standings: tuple[DesideratumStanding, ...],
+) -> list[DesideratumStanding]:
     """The twelve original desiderata among *standings*, in order."""
     return [s for s in standings if s.group is Group.ORIGINAL]
 
@@ -167,7 +170,9 @@ def _last_stated(
 
 
 @pytest.mark.parametrize("scenario", _SCENARIOS)
-def test_a_recording_stands_in_the_states_its_last_snapshots_state(scenario):
+def test_a_recording_stands_in_the_states_its_last_snapshots_state(
+    scenario: str,
+) -> None:
     """AC-1: each participant's RM, the case's EM and every vendor's CS."""
     record = case_standing(_ledger(recording_path(scenario)))
     participants, case = _last_stated(scenario)
@@ -188,7 +193,7 @@ def test_a_recording_stands_in_the_states_its_last_snapshots_state(scenario):
             assert pxa is record.case.pxa
 
 
-def test_a_refused_invitee_stands_closed_though_it_never_joined():
+def test_a_refused_invitee_stands_closed_though_it_never_joined() -> None:
     record = case_standing(_ledger(recording_path("rcv-reject")))
     invitee = record.for_participant(_actor("actor1"))
     assert invitee is not None
@@ -200,7 +205,9 @@ def test_a_refused_invitee_stands_closed_though_it_never_joined():
 
 
 @pytest.mark.parametrize("scenario", _SCENARIOS)
-def test_every_vendor_is_scored_as_vultron_measure_scores_it(scenario):
+def test_every_vendor_is_scored_as_vultron_measure_scores_it(
+    scenario: str,
+) -> None:
     """AC-2: the scores are ``score_case``'s, the statuses read from them."""
     record = case_standing(_ledger(recording_path(scenario)))
     (history,) = read_case_event_histories(
@@ -242,7 +249,7 @@ def test_every_vendor_is_scored_as_vultron_measure_scores_it(scenario):
         assert standing.score.best <= reachable
 
 
-def test_a_complete_history_meets_or_breaks_every_desideratum():
+def test_a_complete_history_meets_or_breaks_every_desideratum() -> None:
     history = "VFDPXA"
     statuses = _originals(
         desiderata_standing(score_prefix(history), _NOT_WALKED)
@@ -254,7 +261,7 @@ def test_a_complete_history_meets_or_breaks_every_desideratum():
     ]
 
 
-def test_an_empty_history_leaves_every_desideratum_open():
+def test_an_empty_history_leaves_every_desideratum_open() -> None:
     statuses = _originals(desiderata_standing(score_prefix(""), _NOT_WALKED))
     assert {s.status for s in statuses} == {DesideratumStatus.OPEN}
     assert [(s.before, s.after) for s in statuses][:2] == [
@@ -264,7 +271,7 @@ def test_an_empty_history_leaves_every_desideratum_open():
 
 
 @pytest.mark.spec("CRD-02-005")
-def test_a_desideratum_over_an_unobservable_event_is_unknown():
+def test_a_desideratum_over_an_unobservable_event_is_unknown() -> None:
     """``VFDPXA`` meets or breaks every desideratum; with D unobservable,
     each that orders D is unknown and the rest keep their status."""
     score = score_prefix("VFDPXA")
@@ -277,7 +284,9 @@ def test_a_desideratum_over_an_unobservable_event_is_unknown():
             assert after == before
 
 
-def test_no_unobservable_event_leaves_every_status_as_the_score_reads():
+def test_no_unobservable_event_leaves_every_status_as_the_score_reads() -> (
+    None
+):
     score = score_prefix("VP")
     assert desiderata_standing(
         score, _NOT_WALKED, frozenset()
@@ -285,7 +294,9 @@ def test_no_unobservable_event_leaves_every_status_as_the_score_reads():
 
 
 @pytest.mark.parametrize("scenario", _SCENARIOS)
-def test_each_vendor_stands_on_every_desideratum_its_scope_holds(scenario):
+def test_each_vendor_stands_on_every_desideratum_its_scope_holds(
+    scenario: str,
+) -> None:
     """#6669 AC-1: a vendor's desiderata are its scope's, in catalog order,
     and each extended one reads as its case-score term does."""
     record = case_standing(_ledger(recording_path(scenario)))
@@ -316,7 +327,7 @@ def test_each_vendor_stands_on_every_desideratum_its_scope_holds(scenario):
             ), s.notation
 
 
-def test_a_finished_case_settles_its_extended_desiderata():
+def test_a_finished_case_settles_its_extended_desiderata() -> None:
     """rv ends with the vendor's fix ready and the vul public, so the walk
     has nothing left to decide."""
     record = case_standing(_ledger(recording_path("rv")))
@@ -329,7 +340,7 @@ def test_a_finished_case_settles_its_extended_desiderata():
     }
 
 
-def test_an_unwalked_vendor_leaves_its_extended_desiderata_unscored():
+def test_an_unwalked_vendor_leaves_its_extended_desiderata_unscored() -> None:
     statuses = desiderata_standing(score_prefix("VFDPXA"), _NOT_WALKED)
     for s in statuses:
         if s.group is Group.ORIGINAL:
@@ -339,7 +350,9 @@ def test_an_unwalked_vendor_leaves_its_extended_desiderata_unscored():
 
 
 @pytest.mark.spec("CRD-02-005")
-def test_an_extended_desideratum_over_an_unobservable_event_is_unknown():
+def test_an_extended_desideratum_over_an_unobservable_event_is_unknown() -> (
+    None
+):
     """``F_i ≺ Ex_own`` and ``Ac_i ≺ F_i`` order Fix Ready, so with it
     unobservable neither has a status; ``Va_i ≺ P`` orders P alone."""
     record = case_standing(_ledger(recording_path("rv")))
@@ -358,7 +371,7 @@ def test_an_extended_desideratum_over_an_unobservable_event_is_unknown():
 
 
 @pytest.mark.spec("CRD-02-005")
-def test_an_unobservable_event_reads_unknown_even_with_no_walk():
+def test_an_unobservable_event_reads_unknown_even_with_no_walk() -> None:
     """Unknown says what the source cannot see, which holds whether or not
     a walk reads the vendor, so it wins over unscored."""
     statuses = {
@@ -372,7 +385,7 @@ def test_an_unobservable_event_reads_unknown_even_with_no_walk():
     assert statuses[r"$\evVa_i \prec \evP$"] is DesideratumStatus.UNSCORED
 
 
-def test_a_score_with_a_part_missing_is_refused():
+def test_a_score_with_a_part_missing_is_refused() -> None:
     """A vendor score with no report-handling terms was not scored from the
     scope's list, so its standing cannot be read from it."""
     record = case_standing(_ledger(recording_path("rv")))
@@ -386,7 +399,7 @@ def test_a_score_with_a_part_missing_is_refused():
         desiderata_standing(vendor.score, partial)
 
 
-def test_publication_before_the_fix_breaks_what_it_precedes():
+def test_publication_before_the_fix_breaks_what_it_precedes() -> None:
     by_order = {
         (s.before + s.after): s.status
         for s in desiderata_standing(score_prefix("VP"), _NOT_WALKED)
@@ -397,7 +410,9 @@ def test_publication_before_the_fix_breaks_what_it_precedes():
     assert by_order["XA"] is DesideratumStatus.OPEN
 
 
-def test_a_vendors_moves_are_the_state_machines_from_its_states(tmp_path):
+def test_a_vendors_moves_are_the_state_machines_from_its_states(
+    tmp_path: Path,
+) -> None:
     """AC-3: rcv-embargo cut before the vendor's fix is ready."""
     record = case_standing(_cut("rcv-embargo", 32, tmp_path))
     assert not record.end_confirmed
@@ -420,7 +435,7 @@ def test_a_vendors_moves_are_the_state_machines_from_its_states(tmp_path):
         assert score_prefix(move.extend(vendor.case_state_prefix))
 
 
-def test_a_case_cut_mid_revision_stands_in_revise(tmp_path):
+def test_a_case_cut_mid_revision_stands_in_revise(tmp_path: Path) -> None:
     """rcv-embargo proposes a second embargo at 23 and activates it at 33."""
     record = case_standing(_cut("rcv-embargo", 30, tmp_path))
     assert record.case is not None
@@ -436,13 +451,13 @@ def test_a_case_cut_mid_revision_stands_in_revise(tmp_path):
     assert after.case.em is EM.ACTIVE
 
 
-def test_a_finished_case_allows_no_move():
+def test_a_finished_case_allows_no_move() -> None:
     record = case_standing(_ledger(recording_path("rv")))
     assert all(p.em_moves == () for p in record.participants)
     assert all(p.rm_moves == () for p in record.participants)
 
 
-def test_a_hand_built_case_stands_as_its_entries_state():
+def test_a_hand_built_case_stands_as_its_entries_state() -> None:
     ledger = Ledger()
     ledger.standard_genesis()
     seat_vendor(ledger, VENDOR, "Vf")
@@ -475,7 +490,9 @@ def test_a_hand_built_case_stands_as_its_entries_state():
 
 
 @pytest.mark.spec("CEH-02-006")
-def test_a_ledger_with_a_hole_names_the_gap_and_scores_nothing(tmp_path):
+def test_a_ledger_with_a_hole_names_the_gap_and_scores_nothing(
+    tmp_path: Path,
+) -> None:
     """AC-4: a recording with entries 10 and 11 missing."""
     lines = recording_path("rv").read_text(encoding="utf-8").splitlines()
     path = tmp_path / "holed.jsonl"
@@ -490,7 +507,7 @@ def test_a_ledger_with_a_hole_names_the_gap_and_scores_nothing(tmp_path):
     assert record.path_preferences is None
 
 
-def test_a_broken_register_names_the_gap(tmp_path):
+def test_a_broken_register_names_the_gap(tmp_path: Path) -> None:
     """EMBARGO_2 terminated beside EMBARGO in force has no EM state."""
     ledger = Ledger()
     ledger.genesis([])
@@ -513,12 +530,12 @@ def test_a_broken_register_names_the_gap(tmp_path):
     assert record.case is None
 
 
-def test_a_gap_names_a_hole():
+def test_a_gap_names_a_hole() -> None:
     with pytest.raises(ValidationError, match="at least one hole"):
         StandingGap()
 
 
-def test_a_record_holds_a_reading_or_its_gap():
+def test_a_record_holds_a_reading_or_its_gap() -> None:
     gap = StandingGap(missing_log_indices=[3])
     case = CaseStanding(em=EM.NONE, pxa=CS_pxa.pxa)
     with pytest.raises(ValidationError, match="holds no reading"):
@@ -548,12 +565,12 @@ def test_a_record_holds_a_reading_or_its_gap():
     )
 
 
-def test_a_participant_is_scored_or_says_why_not():
+def test_a_participant_is_scored_or_says_why_not() -> None:
     with pytest.raises(ValidationError, match="either a score"):
         ParticipantStanding(participant=VENDOR, rm=RM.START, case=_CASE)
 
 
-def test_a_scored_vendor_has_its_extended_score_and_no_one_else_does():
+def test_a_scored_vendor_has_its_extended_score_and_no_one_else_does() -> None:
     reason = UnprojectableParticipant(
         participant=VENDOR,
         reason=UnprojectableReason.NO_CASE_STATE_EVENTS,
@@ -586,7 +603,7 @@ def test_a_scored_vendor_has_its_extended_score_and_no_one_else_does():
     }
 
 
-def test_a_record_serializes_as_json():
+def test_a_record_serializes_as_json() -> None:
     record = case_standing(_ledger(recording_path("rv")))
     data = json.loads(record.model_dump_json())
     vendor = next(
@@ -598,7 +615,7 @@ def test_a_record_serializes_as_json():
     assert data["path_preferences"]["case"]["duration"]["ratio"] is not None
 
 
-def test_a_record_shows_the_path_preferences_of_every_participant():
+def test_a_record_shows_the_path_preferences_of_every_participant() -> None:
     """ADR-0182: the counts sit beside the desiderata, for every
     participant the record holds, a reporter included."""
     ledger = _ledger(recording_path("rcv-embargo"))
@@ -619,7 +636,7 @@ def _write(path: Path, entries: list[dict[str, Any]]) -> Path:
     return path
 
 
-def test_copies_that_disagree_name_the_gap(tmp_path):
+def test_copies_that_disagree_name_the_gap(tmp_path: Path) -> None:
     ledger = Ledger()
     ledger.standard_genesis()
     seat_vendor(ledger, VENDOR, "Vf")
@@ -638,7 +655,7 @@ def test_copies_that_disagree_name_the_gap(tmp_path):
     assert record.participants == []
 
 
-def test_an_unplaceable_row_names_the_gap(tmp_path):
+def test_an_unplaceable_row_names_the_gap(tmp_path: Path) -> None:
     ledger = Ledger()
     ledger.standard_genesis()
     seat_vendor(ledger, VENDOR, "Vf")
@@ -649,7 +666,7 @@ def test_an_unplaceable_row_names_the_gap(tmp_path):
     assert len(record.gap.unusable_rows) == 1
 
 
-def test_an_unreadable_entry_names_the_gap():
+def test_an_unreadable_entry_names_the_gap() -> None:
     ledger = Ledger()
     ledger.standard_genesis()
     ledger.add("not_a_semantic_type", "Note", VENDOR)
@@ -660,7 +677,7 @@ def test_an_unreadable_entry_names_the_gap():
     assert record.case is None
 
 
-def test_an_unscored_participant_keeps_the_projections_reason():
+def test_an_unscored_participant_keeps_the_projections_reason() -> None:
     """A Deployer without the Vendor role has no case-state model state."""
     ledger = Ledger()
     ledger.standard_genesis()
@@ -684,7 +701,7 @@ def test_an_unscored_participant_keeps_the_projections_reason():
     assert deployer.case_state is None
 
 
-def test_a_participant_with_no_event_is_unscored_for_that_reason():
+def test_a_participant_with_no_event_is_unscored_for_that_reason() -> None:
     ledger = Ledger()
     ledger.standard_genesis()
     ledger.seat(participant(INVITEE, [], roles=("VENDOR",), joined=False))
@@ -697,7 +714,7 @@ def test_a_participant_with_no_event_is_unscored_for_that_reason():
     assert [m.destination for m in invitee.rm_moves] == [RM.RECEIVED]
 
 
-def test_the_reason_given_must_be_the_participants_own():
+def test_the_reason_given_must_be_the_participants_own() -> None:
     reason = UnprojectableParticipant(
         participant=INVITEE,
         reason=UnprojectableReason.NO_CASE_STATE_EVENTS,
@@ -709,7 +726,9 @@ def test_the_reason_given_must_be_the_participants_own():
         )
 
 
-def test_every_move_names_the_participant_whose_state_it_moves(tmp_path):
+def test_every_move_names_the_participant_whose_state_it_moves(
+    tmp_path: Path,
+) -> None:
     """AC-3 (#6368): every move is labelled with its participant."""
     record = case_standing(_cut("rcv-embargo", 32, tmp_path))
     for standing in record.participants:
@@ -720,7 +739,9 @@ def test_every_move_names_the_participant_whose_state_it_moves(tmp_path):
     assert any(p.cs_moves for p in record.participants)
 
 
-def test_after_a_handoff_only_the_new_owner_may_end_the_embargo(tmp_path):
+def test_after_a_handoff_only_the_new_owner_may_end_the_embargo(
+    tmp_path: Path,
+) -> None:
     """rccv-handoff hands ownership from actor2 to actor3 at entries 23-25."""
     record = case_standing(_cut("rccv-handoff", 26, tmp_path))
     assert record.case is not None
@@ -735,7 +756,7 @@ def test_after_a_handoff_only_the_new_owner_may_end_the_embargo(tmp_path):
     assert {m.trigger for m in old.em_moves} == {EM_Trigger.PROPOSE}
 
 
-def test_every_participant_stands_in_the_cases_own_state():
+def test_every_participant_stands_in_the_cases_own_state() -> None:
     with pytest.raises(ValidationError, match="another case state"):
         StandingRecord(
             case_id="c",
@@ -756,7 +777,7 @@ def test_every_participant_stands_in_the_cases_own_state():
         )
 
 
-def test_a_standing_read_from_a_walk_already_taken_is_the_same():
+def test_a_standing_read_from_a_walk_already_taken_is_the_same() -> None:
     """A caller that has walked the ledger hands the walk in (#6670)."""
     ledger = two_vendors_ledger().case_ledger()
     assert case_standing(ledger, derived=derive_case(ledger)) == case_standing(

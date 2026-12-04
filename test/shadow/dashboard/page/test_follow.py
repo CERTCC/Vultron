@@ -90,7 +90,7 @@ def _follow_page(answers: str) -> AppTest:
 
 
 @pytest.mark.spec("SHD-04-005")
-def test_a_followed_case_shows_its_new_standing_after_each_entry():
+def test_a_followed_case_shows_its_new_standing_after_each_entry() -> None:
     """AC-4: each accepted reading is taken and shown as it arrives."""
     at = _follow_page("(sse_rows(rows) + CLOSE,)")
     assert at.session_state["seen"] == [1, 2, 3]
@@ -103,7 +103,9 @@ def test_a_followed_case_shows_its_new_standing_after_each_entry():
 
 
 @pytest.mark.spec("SHD-04-003")
-def test_a_followed_case_adds_a_narrative_line_per_entry_and_keeps_the_rest():
+def test_a_followed_case_adds_a_narrative_line_per_entry_and_keeps_the_rest() -> (
+    None
+):
     """#6670 AC-3: each entry that arrives adds its line; none is lost."""
     first = page_table(
         _follow_page("(sse_rows(rows[:1]) + CLOSE,)"), "Case narrative"
@@ -116,7 +118,7 @@ def test_a_followed_case_adds_a_narrative_line_per_entry_and_keeps_the_rest():
     assert three.iloc[:1].equals(first)
 
 
-def test_a_new_entry_does_not_move_the_picked_point():
+def test_a_new_entry_does_not_move_the_picked_point() -> None:
     """#6671 AC-3: picked at #0 while following, the scoreboard stays at #0
     as the rerun's follow replays the case and new entries arrive.
 
@@ -141,7 +143,9 @@ def test_a_new_entry_does_not_move_the_picked_point():
     assert scoreboard(at) == one_entry
 
 
-def test_a_pick_at_the_latest_entry_stops_hedging_once_entries_follow():
+def test_a_pick_at_the_latest_entry_stops_hedging_once_entries_follow() -> (
+    None
+):
     """Picked at a followed case's last entry, the scoreboard hedges that
     the case may have moved on; once later entries arrive the pick is a
     past point, after which the case is known to move on, and the hedge
@@ -163,7 +167,7 @@ def test_a_pick_at_the_latest_entry_stops_hedging_once_entries_follow():
 
 
 @pytest.mark.spec("SHD-04-005")
-def test_a_refused_entry_then_close_keeps_the_last_reading_marked():
+def test_a_refused_entry_then_close_keeps_the_last_reading_marked() -> None:
     """The first reading stays, the error shows, then it is not live."""
     at = _follow_page("(sse_rows(rows[:1]) + bad + CLOSE,)")
     assert at.session_state["seen"] == [1, 1]
@@ -177,7 +181,7 @@ def test_a_refused_entry_then_close_keeps_the_last_reading_marked():
 
 
 @pytest.mark.spec("SHD-04-005")
-def test_a_dropped_stream_keeps_the_last_reading_marked_not_live():
+def test_a_dropped_stream_keeps_the_last_reading_marked_not_live() -> None:
     """No close event: the node is lost, and the reading is kept."""
     at = _follow_page("(Dropping(sse_rows(rows[:2])),)")
     assert at.session_state["seen"] == [1, 2, 2]
@@ -189,7 +193,7 @@ def test_a_dropped_stream_keeps_the_last_reading_marked_not_live():
     assert texts(at.warning) == [NOT_LIVE_NOTE]
 
 
-def test_a_follow_refused_before_any_reading_shows_only_why():
+def test_a_follow_refused_before_any_reading_shows_only_why() -> None:
     at = _follow_page('((404, json.dumps({"detail": "Case not found."})),)')
     (error,) = texts(at.error)
     assert "holds no such case" in error
@@ -200,14 +204,14 @@ def test_a_follow_refused_before_any_reading_shows_only_why():
     assert LAST_READING_KEY not in at.session_state
 
 
-def test_a_stream_that_closes_before_any_entry_says_so():
+def test_a_stream_that_closes_before_any_entry_says_so() -> None:
     at = _follow_page("(CLOSE,)")
     assert not at.error
     assert texts(at.warning) == [NO_ENTRY_NOTE]
     assert "Participants" not in texts(at.subheader)
 
 
-def test_a_quiet_case_beats_the_heartbeat_while_it_waits():
+def test_a_quiet_case_beats_the_heartbeat_while_it_waits() -> None:
     """The heartbeat runs at each keepalive and each quiet reconnect."""
     at = _follow_page(
         "(Quiet(sse_rows(rows[:1]) + ': keepalive\\n\\n'),"
@@ -219,7 +223,7 @@ def test_a_quiet_case_beats_the_heartbeat_while_it_waits():
 
 
 @pytest.mark.spec("SHD-04-005")
-def test_a_rerun_shows_the_kept_reading_when_the_node_is_gone():
+def test_a_rerun_shows_the_kept_reading_when_the_node_is_gone() -> None:
     """The kept reading is read back: the second run's node refuses."""
     at = _follow_page(
         "(sse_rows(rows) + CLOSE,),"
@@ -238,7 +242,9 @@ def test_a_rerun_shows_the_kept_reading_when_the_node_is_gone():
 
 
 @pytest.mark.spec("SHD-04-005")
-def test_a_rerun_keeps_its_standing_while_the_follow_replays_the_case():
+def test_a_rerun_keeps_its_standing_while_the_follow_replays_the_case() -> (
+    None
+):
     """The replay of entries already shown never steps the standing back."""
     at = _follow_page("(sse_rows(rows) + CLOSE,)")
     assert at.session_state["seen"] == [1, 2, 3]

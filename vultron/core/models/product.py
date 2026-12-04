@@ -132,7 +132,7 @@ class Product(CoreObject):
         serialization_alias="type",
     )
     # CSAF's full product name requires its name (CM-36-003).
-    name: NonEmptyString  # pyright: ignore[reportIncompatibleVariableOverride, reportGeneralTypeIssues]
+    name: NonEmptyString  # pyright: ignore[reportGeneralTypeIssues]
 
     branches: list[ProductBranch] = Field(
         default_factory=list,

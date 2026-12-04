@@ -124,7 +124,7 @@ def _gate_index(steps: list[Step], command: str) -> int | None:
     return None
 
 
-def test_gate_lookup_tells_the_two_legacy_url_gates_apart():
+def test_gate_lookup_tells_the_two_legacy_url_gates_apart() -> None:
     continuity = {"run": "PYTHONPATH='' uv run docs-legacy-urls"}
     recorded = {
         "run": "PYTHONPATH='' uv run docs-legacy-urls --require-recorded"
@@ -159,17 +159,19 @@ def test_gate_lookup_tells_the_two_legacy_url_gates_apart():
         "piped",
     ],
 )
-def test_gate_lookup_rejects_a_line_that_does_not_run_the_gate(run: str):
+def test_gate_lookup_rejects_a_line_that_does_not_run_the_gate(
+    run: str,
+) -> None:
     step = {"run": run}
     assert not _runs_gate(Step(step, step), "docs-links")
 
 
-def test_gate_lookup_accepts_a_trailing_comment():
+def test_gate_lookup_accepts_a_trailing_comment() -> None:
     step = {"run": "PYTHONPATH='' uv run docs-links  # DOCBW-03-007"}
     assert _runs_gate(Step(step, step), "docs-links")
 
 
-def test_some_workflow_builds_the_site():
+def test_some_workflow_builds_the_site() -> None:
     """Guard the discovery step: an empty target set must fail (DF-09-009)."""
     assert site_building_workflows(), (
         "No workflow runs 'mkdocs build'. Either the build moved, or this "
@@ -188,8 +190,10 @@ _CASES = [
 @pytest.mark.spec("DOCBW-03-012")
 @pytest.mark.spec("DOCBW-03-020")
 @pytest.mark.spec("DOCBW-03-026")
-@pytest.mark.parametrize("workflow,command", _CASES)
-def test_site_building_workflow_runs_the_gate(workflow: Path, command: str):
+@pytest.mark.parametrize(("workflow", "command"), _CASES)
+def test_site_building_workflow_runs_the_gate(
+    workflow: Path, command: str
+) -> None:
     """Every workflow that builds the site runs every built-site gate."""
     steps = _steps(load_workflow(workflow))
     assert _gate_index(steps, command) is not None, (
@@ -204,13 +208,14 @@ def test_site_building_workflow_runs_the_gate(workflow: Path, command: str):
 @pytest.mark.spec("DOCBW-03-017")
 @pytest.mark.spec("DOCBW-03-021")
 @pytest.mark.spec("DOCBW-06-002")
-@pytest.mark.parametrize("workflow,command", _CASES)
-def test_gate_runs_after_the_build(workflow: Path, command: str):
+@pytest.mark.parametrize(("workflow", "command"), _CASES)
+def test_gate_runs_after_the_build(workflow: Path, command: str) -> None:
     """The checks read ``site/``, so they are meaningless before the build."""
     steps = _steps(load_workflow(workflow))
     build = _index_of(steps, MKDOCS_BUILD, "run")
     gate = _gate_index(steps, command)
-    assert build is not None and gate is not None
+    assert build is not None
+    assert gate is not None
     assert gate > build, (
         f"In {workflow.name} the '{command}' step precedes 'mkdocs build', so "
         "it would fail on an absent site/ rather than checking the build's "
@@ -223,8 +228,8 @@ def test_gate_runs_after_the_build(workflow: Path, command: str):
 @pytest.mark.spec("DOCBW-03-008")
 @pytest.mark.spec("DOCBW-03-012")
 @pytest.mark.spec("DOCBW-03-017")
-@pytest.mark.parametrize("workflow,command", _CASES)
-def test_gate_is_not_neutered(workflow: Path, command: str):
+@pytest.mark.parametrize(("workflow", "command"), _CASES)
+def test_gate_is_not_neutered(workflow: Path, command: str) -> None:
     """The step must run on every trigger and be able to fail the workflow.
 
     A correctly ordered step that is skipped by an ``if:`` or whose failure is
@@ -243,7 +248,7 @@ def test_gate_is_not_neutered(workflow: Path, command: str):
 @pytest.mark.spec("DOCBW-03-006")
 @pytest.mark.spec("DOCBW-06-002")
 @pytest.mark.parametrize("command", GATE_COMMANDS)
-def test_gate_precedes_the_pages_upload(command: str):
+def test_gate_precedes_the_pages_upload(command: str) -> None:
     """In the publishing workflow each gate blocks the upload.
 
     Placed after the upload, a check would report the problem only once the
@@ -266,7 +271,7 @@ def test_gate_precedes_the_pages_upload(command: str):
     )
 
 
-def test_a_conditional_action_step_neuters_the_checks_it_runs():
+def test_a_conditional_action_step_neuters_the_checks_it_runs() -> None:
     """The expansion carries the caller's ``if:``, so the neuter check sees it.
 
     Without this, gating the ``uses:`` step on ``docs_changed`` would skip both
@@ -291,7 +296,7 @@ def test_a_conditional_action_step_neuters_the_checks_it_runs():
     assert _neutering(steps[gate]) == ["it is conditional (if: 'false')"]
 
 
-def test_every_publication_check_runs_even_if_an_earlier_one_failed():
+def test_every_publication_check_runs_even_if_an_earlier_one_failed() -> None:
     """A failing ``docs-withheld`` must not hide what ``docs-legacy-urls`` finds.
 
     Composite-action steps stop at the first failure, so without a
@@ -314,6 +319,6 @@ def test_every_publication_check_runs_even_if_an_earlier_one_failed():
         )
 
 
-def test_a_run_after_failure_condition_does_not_neuter_a_gate():
+def test_a_run_after_failure_condition_does_not_neuter_a_gate() -> None:
     step = {"if": "${{ !cancelled() }}", "run": "uv run docs-legacy-urls"}
     assert _neutering(Step(step, step)) == []

@@ -1,3 +1,4 @@
+from collections.abc import Callable, Mapping
 from datetime import UTC
 from types import SimpleNamespace
 from typing import Any, cast
@@ -23,17 +24,26 @@ from vultron.adapters.driving.fastapi import inbox_handler as ih
 from vultron.adapters.driving.fastapi.inbox_pending_queue import (
     _expire_pending_case_activities,
 )
+from vultron.config.actor import ActorConfig
 from vultron.core.models._helpers import now_utc
 from vultron.core.models.events import MessageSemantics, VultronEvent
 from vultron.core.models.pending_case_inbox import VultronPendingCaseInbox
+from vultron.core.ports.datalayer import DataLayer
 from vultron.core.services.received_holding import records_awaiting_case
 from vultron.wire.as2.vocab.base.objects.activities.base import as_Activity
 from vultron.wire.as2.vocab.objects.vulnerability_case import (
     as_VulnerabilityCase,
 )
 
+# The ``port_factories`` argument of ``get_dispatcher``.
+_PortFactories = Mapping[
+    MessageSemantics, Callable[[DataLayer], dict[str, Any]]
+]
 
-def test_prepare_for_dispatch_returns_vultron_event(monkeypatch):
+
+def test_prepare_for_dispatch_returns_vultron_event(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """prepare_for_dispatch should return a VultronEvent from extract_event."""
     import vultron.semantic_registry as registry_mod
     from vultron.wire.as2.vocab.base.objects.activities.transitive import (
@@ -56,12 +66,12 @@ def test_prepare_for_dispatch_returns_vultron_event(monkeypatch):
     assert event.activity_id == "act-123"
 
 
-def test_handle_inbox_item_dispatches(monkeypatch):
+def test_handle_inbox_item_dispatches(monkeypatch: pytest.MonkeyPatch) -> None:
     class FakeActivity:
         type_ = "TestActivity"
         name = "fake"
 
-        def model_dump_json(self, **kwargs):
+        def model_dump_json(self, **kwargs: object) -> str:
             return '{"name":"fake"}'
 
     fake_activity = FakeActivity()
@@ -98,7 +108,9 @@ def test_handle_inbox_item_dispatches(monkeypatch):
 
 
 @pytest.mark.spec("CS-13-002", "CS-13-010")
-def test_handle_inbox_item_dispatches_inside_one_act(monkeypatch):
+def test_handle_inbox_item_dispatches_inside_one_act(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """The CLI delivery path is an act: one arrival read before the lock,
     then ``/at`` in force under it (ADR-0176)."""
     from test.support.act_clock import ACT_AT, CountingClock, tree_lock_held
@@ -134,7 +146,9 @@ def test_handle_inbox_item_dispatches_inside_one_act(monkeypatch):
     assert seen == [(ACT_AT, True)]
 
 
-def test_dispatch_uses_explicit_dispatcher(monkeypatch):
+def test_dispatch_uses_explicit_dispatcher(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """dispatch() should use the provided dispatcher, not the global."""
     monkeypatch.setattr(ih._DISPATCHER_SLOT, "value", None)
     explicit_dispatcher = Mock()
@@ -148,7 +162,9 @@ def test_dispatch_uses_explicit_dispatcher(monkeypatch):
     explicit_dispatcher.dispatch.assert_called_once_with(fake_event, mock_dl)
 
 
-def test_make_dispatcher_add_participant_status_has_both_ports(monkeypatch):
+def test_make_dispatcher_add_participant_status_has_both_ports(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """make_dispatcher() must inject *both* sync_port and trigger_activity for
     ADD_PARTICIPANT_STATUS_TO_PARTICIPANT.
 
@@ -172,7 +188,10 @@ def test_make_dispatcher_add_participant_status_has_both_ports(monkeypatch):
     # Capture which port_factories map was supplied to get_dispatcher
     captured: dict = {}
 
-    def fake_get_dispatcher(use_case_map, port_factories=None):
+    def fake_get_dispatcher(
+        use_case_map: Mapping[MessageSemantics, type],
+        port_factories: _PortFactories | None = None,
+    ) -> Mock:
         captured["port_factories"] = port_factories
         return Mock()
 
@@ -212,8 +231,8 @@ def test_make_dispatcher_add_participant_status_has_both_ports(monkeypatch):
     ids=lambda sem: sem.value,
 )
 def test_make_dispatcher_gives_a_received_consent_act_the_trigger_port(
-    monkeypatch, sem
-):
+    monkeypatch: pytest.MonkeyPatch, sem: MessageSemantics
+) -> None:
     """A received consent act's effect commits each further row as the
     CASE_MANAGER's own factory-built ``Update(EmbargoConsent)`` entry after
     the guarded commit commits the act (ADR-0124), so the inbox must hand it
@@ -229,7 +248,11 @@ def test_make_dispatcher_gives_a_received_consent_act_the_trigger_port(
     )
     captured: dict = {}
 
-    def fake_get_dispatcher(use_case_map, port_factories=None, case_upkeep=()):
+    def fake_get_dispatcher(
+        use_case_map: Mapping[MessageSemantics, type],
+        port_factories: _PortFactories | None = None,
+        case_upkeep: object = (),
+    ) -> Mock:
         captured["port_factories"] = port_factories
         return Mock()
 
@@ -244,7 +267,9 @@ def test_make_dispatcher_gives_a_received_consent_act_the_trigger_port(
 
 @pytest.mark.spec("EMB-13-003")
 @pytest.mark.spec("CLP-10-025")
-def test_make_dispatcher_gives_every_semantic_a_trigger_port(monkeypatch):
+def test_make_dispatcher_gives_every_semantic_a_trigger_port(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """Every received use case is constructed with a ``TriggerActivityPort``.
 
     Every received tree with a case and a sender guard takes the CASE_MANAGER's
@@ -262,7 +287,10 @@ def test_make_dispatcher_gives_every_semantic_a_trigger_port(monkeypatch):
 
     captured: dict = {}
 
-    def fake_get_dispatcher(use_case_map, port_factories=None):
+    def fake_get_dispatcher(
+        use_case_map: Mapping[MessageSemantics, type],
+        port_factories: _PortFactories | None = None,
+    ) -> Mock:
         captured["port_factories"] = port_factories
         return Mock()
 
@@ -287,7 +315,9 @@ def test_make_dispatcher_gives_every_semantic_a_trigger_port(monkeypatch):
         )
 
 
-def test_make_dispatcher_overlapping_semantics_raises(monkeypatch):
+def test_make_dispatcher_overlapping_semantics_raises(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """make_dispatcher() must raise AssertionError when semantics sets overlap.
 
     This guards against a recurrence of issue #628, where a silent dict.update()
@@ -304,7 +334,9 @@ def test_make_dispatcher_overlapping_semantics_raises(monkeypatch):
         ih.make_dispatcher()
 
 
-def test_make_dispatcher_does_not_mutate_global(monkeypatch):
+def test_make_dispatcher_does_not_mutate_global(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """make_dispatcher() must not touch the module-level _DISPATCHER_SLOT."""
     sentinel = object()
     monkeypatch.setattr(ih._DISPATCHER_SLOT, "value", sentinel)
@@ -322,7 +354,9 @@ def test_make_dispatcher_does_not_mutate_global(monkeypatch):
         run_dispatch(ih, fake_event, mock_dl)
 
 
-def test_init_dispatcher_sets_dispatcher(monkeypatch):
+def test_init_dispatcher_sets_dispatcher(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     mock_dispatcher = Mock()
     monkeypatch.setattr(ih._DISPATCHER_SLOT, "value", None)
     monkeypatch.setattr(
@@ -336,8 +370,8 @@ def test_init_dispatcher_sets_dispatcher(monkeypatch):
 
 
 def test_init_dispatcher_returns_an_undo_that_restores_the_previous(
-    monkeypatch,
-):
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """The returned undo puts back the dispatcher held before (#5874)."""
     previous = Mock()
     monkeypatch.setattr(ih._DISPATCHER_SLOT, "value", previous)
@@ -376,7 +410,9 @@ def _add_note_activity(activity_id: str, case_id: str, to: str) -> as_Activity:
 
 @pytest.mark.spec("CBT-03-006")
 @pytest.mark.spec("PCR-07-005")
-def test_pending_case_queue_expires_drops_and_warns(monkeypatch, caplog):
+def test_pending_case_queue_expires_drops_and_warns(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
     """AC-6: Expired pre-bootstrap queue is dropped with a WARNING.
 
     Covers CBT-05-003 (second bullet): expire safely.
@@ -424,7 +460,7 @@ def test_pending_case_queue_expires_drops_and_warns(monkeypatch, caplog):
     assert any(activity_id in r.message for r in caplog.records)
 
 
-def test_inbox_port_factories_has_no_demo_import():
+def test_inbox_port_factories_has_no_demo_import() -> None:
     """inbox_port_factories.py must not import from vultron.demo (AC-2, CFG-07-005)."""
     import ast
     import pathlib
@@ -451,7 +487,9 @@ def test_inbox_port_factories_has_no_demo_import():
             )
 
 
-def test_resolve_actor_config_delegates_to_load_actor_config(monkeypatch):
+def test_resolve_actor_config_delegates_to_load_actor_config(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """_resolve_actor_config() must call load_actor_config() (AC-2, CFG-07-005).
 
     The production adapter must not import SeedConfig; instead it delegates
@@ -463,7 +501,7 @@ def test_resolve_actor_config_delegates_to_load_actor_config(monkeypatch):
 
     called = []
 
-    def fake_load_actor_config():
+    def fake_load_actor_config() -> ActorConfig:
         called.append(True)
         return ActorConfig(auto_create_case=False)
 
@@ -478,8 +516,8 @@ def test_resolve_actor_config_delegates_to_load_actor_config(monkeypatch):
 
 
 def test_trigger_activity_with_actor_config_port_factory_injects_actor_config(
-    monkeypatch,
-):
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """_trigger_activity_with_actor_config_port_factory returns actor_config from load_actor_config.
 
     When load_actor_config() is available, the factory must include an
@@ -508,8 +546,8 @@ def test_trigger_activity_with_actor_config_port_factory_injects_actor_config(
 
 
 def test_trigger_activity_with_actor_config_port_factory_omits_actor_config_when_unavailable(
-    monkeypatch,
-):
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """_trigger_activity_with_actor_config_port_factory omits actor_config when SeedConfig fails.
 
     When SeedConfig cannot be loaded (e.g. env vars absent), the factory
@@ -529,7 +567,9 @@ def test_trigger_activity_with_actor_config_port_factory_omits_actor_config_when
     assert set(kwargs) == {"trigger_activity"}
 
 
-def test_make_dispatcher_submit_report_uses_actor_config_factory(monkeypatch):
+def test_make_dispatcher_submit_report_uses_actor_config_factory(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """make_dispatcher() must register _trigger_activity_with_actor_config_port_factory for SUBMIT_REPORT.
 
     SUBMIT_REPORT has its own set, _SUBMIT_REPORT_SEMANTICS (issue #1319), so
@@ -547,7 +587,10 @@ def test_make_dispatcher_submit_report_uses_actor_config_factory(monkeypatch):
 
     captured: dict = {}
 
-    def fake_get_dispatcher(use_case_map, port_factories=None):
+    def fake_get_dispatcher(
+        use_case_map: Mapping[MessageSemantics, type],
+        port_factories: _PortFactories | None = None,
+    ) -> Mock:
         captured["port_factories"] = port_factories
         return Mock()
 
@@ -577,7 +620,9 @@ def test_make_dispatcher_submit_report_uses_actor_config_factory(monkeypatch):
     assert kwargs["actor_config"].auto_create_case is False
 
 
-def test_make_dispatcher_close_case_gets_wire_render_port(monkeypatch):
+def test_make_dispatcher_close_case_gets_wire_render_port(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """make_dispatcher() must give CLOSE_CASE all three ports.
 
     All three come from the received baseline every semantic gets (#4113).  Without
@@ -598,7 +643,10 @@ def test_make_dispatcher_close_case_gets_wire_render_port(monkeypatch):
 
     captured: dict = {}
 
-    def fake_get_dispatcher(use_case_map, port_factories=None):
+    def fake_get_dispatcher(
+        use_case_map: Mapping[MessageSemantics, type],
+        port_factories: _PortFactories | None = None,
+    ) -> Mock:
         captured["port_factories"] = port_factories
         return Mock()
 
@@ -630,8 +678,8 @@ def test_make_dispatcher_close_case_gets_wire_render_port(monkeypatch):
     ],
 )
 def test_make_dispatcher_gives_embargo_ending_paths_the_trigger_port(
-    monkeypatch, sem
-):
+    monkeypatch: pytest.MonkeyPatch, sem: MessageSemantics
+) -> None:
     """Every received path that ends or replaces an embargo can send notices.
 
     The CASE_MANAGER's direct notices to the bound signatories the ledger no
@@ -644,7 +692,10 @@ def test_make_dispatcher_gives_embargo_ending_paths_the_trigger_port(
 
     captured: dict = {}
 
-    def fake_get_dispatcher(use_case_map, port_factories=None):
+    def fake_get_dispatcher(
+        use_case_map: Mapping[MessageSemantics, type],
+        port_factories: _PortFactories | None = None,
+    ) -> Mock:
         captured["port_factories"] = port_factories
         return Mock()
 
@@ -662,7 +713,9 @@ def test_make_dispatcher_gives_embargo_ending_paths_the_trigger_port(
 
 @pytest.mark.spec("ARCH-20-001")
 @pytest.mark.spec("ARCH-20-004")
-def test_make_dispatcher_gives_every_semantic_a_wire_render_port(monkeypatch):
+def test_make_dispatcher_gives_every_semantic_a_wire_render_port(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """Every received use case is constructed with a ``WireRenderPort``.
 
     A received tree may write and commit records the CASE_MANAGER authors,
@@ -677,7 +730,10 @@ def test_make_dispatcher_gives_every_semantic_a_wire_render_port(monkeypatch):
 
     captured: dict = {}
 
-    def fake_get_dispatcher(use_case_map, port_factories=None):
+    def fake_get_dispatcher(
+        use_case_map: Mapping[MessageSemantics, type],
+        port_factories: _PortFactories | None = None,
+    ) -> Mock:
         captured["port_factories"] = port_factories
         return Mock()
 
@@ -703,7 +759,9 @@ def test_make_dispatcher_gives_every_semantic_a_wire_render_port(monkeypatch):
 
 
 @pytest.mark.spec("SYNC-02-003")
-def test_make_dispatcher_gives_every_semantic_a_sync_port(monkeypatch):
+def test_make_dispatcher_gives_every_semantic_a_sync_port(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """Every received use case is constructed with a ``SyncActivityPort``.
 
     Every received tree that names a case commits a ledger entry, and the
@@ -717,7 +775,10 @@ def test_make_dispatcher_gives_every_semantic_a_sync_port(monkeypatch):
 
     captured: dict = {}
 
-    def fake_get_dispatcher(use_case_map, port_factories=None):
+    def fake_get_dispatcher(
+        use_case_map: Mapping[MessageSemantics, type],
+        port_factories: _PortFactories | None = None,
+    ) -> Mock:
         captured["port_factories"] = port_factories
         return Mock()
 
@@ -741,7 +802,9 @@ def test_make_dispatcher_gives_every_semantic_a_sync_port(monkeypatch):
         ), f"{sem.name} is dispatched without a SyncActivityPort"
 
 
-def test_case_proposal_port_factory_injects_actor_config(monkeypatch):
+def test_case_proposal_port_factory_injects_actor_config(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """_case_proposal_port_factory returns actor_config, its port and call-out.
 
     ``CreateCaseProposalReceivedUseCase`` needs ``default_case_roles`` so the
@@ -779,8 +842,8 @@ def test_case_proposal_port_factory_injects_actor_config(monkeypatch):
 
 
 def test_case_proposal_port_factory_omits_actor_config_when_unavailable(
-    monkeypatch,
-):
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """The factory drops actor_config, keeping the port, when config load fails.
 
     The owner gets CASE_OWNER only (no inherited role guess), and the decline
@@ -809,7 +872,9 @@ def test_case_proposal_port_factory_omits_actor_config_when_unavailable(
     assert set(kwargs) == {"trigger_activity", "call_out"}
 
 
-def test_make_dispatcher_case_proposal_uses_actor_config_factory(monkeypatch):
+def test_make_dispatcher_case_proposal_uses_actor_config_factory(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """make_dispatcher() must wire _case_proposal_port_factory for
     CREATE_CASE_PROPOSAL so the CaseActor sees ``default_case_roles``."""
     import vultron.adapters.driving.fastapi.inbox_port_factories as pf
@@ -818,7 +883,10 @@ def test_make_dispatcher_case_proposal_uses_actor_config_factory(monkeypatch):
 
     captured: dict = {}
 
-    def fake_get_dispatcher(use_case_map, port_factories=None):
+    def fake_get_dispatcher(
+        use_case_map: Mapping[MessageSemantics, type],
+        port_factories: _PortFactories | None = None,
+    ) -> Mock:
         captured["port_factories"] = port_factories
         return Mock()
 
@@ -853,7 +921,9 @@ def test_make_dispatcher_case_proposal_uses_actor_config_factory(monkeypatch):
         MessageSemantics.ACCEPT_INVITE_TO_EMBARGO_ON_CASE,
     ],
 )
-def test_make_dispatcher_embargo_invite_gets_actor_config(monkeypatch, sem):
+def test_make_dispatcher_embargo_invite_gets_actor_config(
+    monkeypatch: pytest.MonkeyPatch, sem: MessageSemantics
+) -> None:
     """The two embargo-invite semantics get the trigger port and ActorConfig.
 
     The CASE_MANAGER stamps each relayed Invite, and the EMB-17-003 re-invite,
@@ -870,7 +940,10 @@ def test_make_dispatcher_embargo_invite_gets_actor_config(monkeypatch, sem):
 
     captured: dict = {}
 
-    def fake_get_dispatcher(use_case_map, port_factories=None):
+    def fake_get_dispatcher(
+        use_case_map: Mapping[MessageSemantics, type],
+        port_factories: _PortFactories | None = None,
+    ) -> Mock:
         captured["port_factories"] = port_factories
         return Mock()
 
@@ -891,8 +964,8 @@ def test_make_dispatcher_embargo_invite_gets_actor_config(monkeypatch, sem):
 
 
 def test_make_dispatcher_ac2_auto_create_false_no_case_via_dispatcher(
-    monkeypatch,
-):
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """AC-2: DirectActivityDispatcher honours auto_create_case=False end-to-end.
 
     With _resolve_actor_config returning auto_create_case=False,
@@ -965,7 +1038,7 @@ def test_make_dispatcher_ac2_auto_create_false_no_case_via_dispatcher(
 
 
 @pytest.mark.spec("CBT-03-003", "CBT-05-003", "PCR-07-005")
-def test_pending_case_queue_expiry_sends_nothing():
+def test_pending_case_queue_expiry_sends_nothing() -> None:
     """An expired queue is dropped without asking anyone for the case.
 
     The receiver's replay ``Question`` is gone: a dropped Invite is the
@@ -1007,7 +1080,7 @@ def test_pending_case_queue_expiry_sends_nothing():
 
 
 @pytest.mark.spec("PCR-07-005")
-def test_pending_case_queue_expiry_changes_no_local_state():
+def test_pending_case_queue_expiry_changes_no_local_state() -> None:
     """A dropped activity changed no local state (PCR-07-005, PCR-06-003).
 
     Expiry removes the queue and the record holding the activity for its
@@ -1085,7 +1158,9 @@ def test_pending_case_queue_expiry_changes_no_local_state():
 
 @pytest.mark.spec("EP-07-001")
 @pytest.mark.spec("CM-28-019")
-def test_prepare_for_dispatch_applies_configured_rsvp_window(monkeypatch):
+def test_prepare_for_dispatch_applies_configured_rsvp_window(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """The local actor's default RSVP window reaches extraction (#3737)."""
     from datetime import datetime, timedelta
 
@@ -1130,8 +1205,8 @@ def test_prepare_for_dispatch_applies_configured_rsvp_window(monkeypatch):
 
 @pytest.mark.spec("SYNC-14-009")
 def test_make_dispatcher_gives_ledger_replay_semantics_the_inbox_port(
-    monkeypatch,
-):
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """The received paths that can make a held Add appliable get an
     ``InboxReplayPort`` queueing to the receiving actor's own store, and no
     other semantic does: the port is not part of every use case's signature
@@ -1145,7 +1220,10 @@ def test_make_dispatcher_gives_ledger_replay_semantics_the_inbox_port(
 
     captured: dict = {}
 
-    def fake_get_dispatcher(use_case_map, port_factories=None):
+    def fake_get_dispatcher(
+        use_case_map: Mapping[MessageSemantics, type],
+        port_factories: _PortFactories | None = None,
+    ) -> Mock:
         captured["port_factories"] = port_factories
         return Mock()
 
@@ -1177,7 +1255,7 @@ def test_make_dispatcher_gives_ledger_replay_semantics_the_inbox_port(
 
 
 @pytest.mark.spec("CBT-03-003", "PCR-03-004")
-def test_expired_queue_keeps_a_stub_invite_trust_anchor():
+def test_expired_queue_keeps_a_stub_invite_trust_anchor() -> None:
     """Expiry drops what was queued but keeps the Invite's anchor (#4915)."""
     from datetime import datetime, timedelta
 
@@ -1221,7 +1299,7 @@ def test_expired_queue_keeps_a_stub_invite_trust_anchor():
 
 
 @pytest.mark.spec("CBT-03-001")
-def test_a_queue_holding_no_activity_does_not_expire():
+def test_a_queue_holding_no_activity_does_not_expire() -> None:
     """A stub Invite's anchor alone queues nothing, so nothing expires."""
     from datetime import datetime, timedelta
 
@@ -1247,7 +1325,7 @@ def test_a_queue_holding_no_activity_does_not_expire():
     assert queue_dl.read(VultronPendingCaseInbox.build_id(case_id)) is not None
 
 
-def test_resolve_actor_config_raises_when_the_app_scope_is_lost():
+def test_resolve_actor_config_raises_when_the_app_scope_is_lost() -> None:
     """A lost app config scope is a wiring fault, never the default (ADR-0206).
 
     The load-error fallback to ``None`` (auto-create default) must not

@@ -12,6 +12,8 @@
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
 """Tests for CaseParticipantRole received use cases (ADR-0039)."""
 
+from collections.abc import Callable
+from typing import Any
 from unittest.mock import MagicMock
 
 import pytest
@@ -19,7 +21,13 @@ import pytest
 from test.support.act_runner import run_in_act
 from test.support.objects import authored_at, make
 from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
-from vultron.core.models.use_case_result import HandlerDisposition
+from vultron.core.models.events.actor import (
+    OfferCaseParticipantRoleReceivedEvent,
+)
+from vultron.core.models.use_case_result import (
+    HandlerDisposition,
+    HandlerResult,
+)
 from vultron.core.use_cases.received.actor.case_participant_role import (
     OfferCaseParticipantRoleReceivedUseCase,
 )
@@ -28,9 +36,10 @@ from vultron.errors import VultronBTInternalError, VultronValidationError
 from vultron.wire.as2.factories import (
     offer_case_participant_role_activity,
 )
+from vultron.wire.as2.vocab.base.objects.activities.transitive import as_Offer
 
 
-def _archived_by_intake(dl, activity_id: str) -> bool:
+def _archived_by_intake(dl: SqliteDataLayer, activity_id: str) -> bool:
     """True when intake archived *activity_id* under the receiver's key."""
     from vultron.core.models.received_activity_record import (
         ReceivedActivityRecord,
@@ -56,7 +65,7 @@ class TestOfferCaseParticipantRoleReceivedUseCase:
     _TARGET_URI = "https://example.org/actors/coordinator"
     _CASE_URI = "https://example.org/cases/urn:uuid:test-case-role"
 
-    def _make_offer(self, role: CVDRole = CVDRole.COORDINATOR):
+    def _make_offer(self, role: CVDRole = CVDRole.COORDINATOR) -> as_Offer:
         """The Case Owner's Offer, addressed to the CASE_MANAGER."""
         from vultron.wire.as2.vocab.base.objects.actors import as_Actor
 
@@ -69,7 +78,7 @@ class TestOfferCaseParticipantRoleReceivedUseCase:
             at=authored_at(),
         )
 
-    def _make_forward(self):
+    def _make_forward(self) -> as_Offer:
         """The CASE_MANAGER's forward of the Offer to the target."""
         from vultron.wire.as2.vocab.base.objects.actors import as_Actor
 
@@ -108,7 +117,9 @@ class TestOfferCaseParticipantRoleReceivedUseCase:
         dl.create(case)
         return dl
 
-    def _execute_at_case_manager(self, dl, event):
+    def _execute_at_case_manager(
+        self, dl: SqliteDataLayer, event: OfferCaseParticipantRoleReceivedEvent
+    ) -> HandlerResult:
         """Run the handler wired as production wires the CASE_MANAGER."""
         from vultron.adapters.driven.trigger_activity_adapter import (
             TriggerActivityAdapter,
@@ -127,7 +138,9 @@ class TestOfferCaseParticipantRoleReceivedUseCase:
             )
         )
 
-    def test_offer_case_participant_role_persists_offer(self, make_payload):
+    def test_offer_case_participant_role_persists_offer(
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """Intake archives the Offer the CASE_MANAGER receives (CLP-10-017)."""
         dl = self._store(self._CASE_ACTOR_URI)
         offer = self._make_offer()
@@ -140,7 +153,9 @@ class TestOfferCaseParticipantRoleReceivedUseCase:
         assert _archived_by_intake(dl, offer.id_)
 
     @pytest.mark.spec("CLP-10-018")
-    def test_a_refused_offer_records_nothing(self, make_payload):
+    def test_a_refused_offer_records_nothing(
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """A store that does not hold the case refuses at a door, so intake
         records nothing; the outcome stage leaves the receipt stub."""
         dl = SqliteDataLayer(
@@ -164,8 +179,8 @@ class TestOfferCaseParticipantRoleReceivedUseCase:
     @pytest.mark.spec("CLP-10-018")
     @pytest.mark.spec("HP-01-003")
     def test_an_offer_naming_no_case_is_refused_by_its_guard(
-        self, make_payload
-    ):
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """Intake records an Offer that names no case, and the tree's
         incomplete-activity guard refuses it; no handler reading decides
         it (ADR-0195)."""
@@ -206,8 +221,8 @@ class TestOfferCaseParticipantRoleReceivedUseCase:
 
     @pytest.mark.spec("HP-01-003")
     def test_an_offer_naming_no_case_that_intake_cannot_record_is_refused(
-        self, make_payload
-    ):
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """The incomplete-activity tree judges its delivery like every other
         user of it: a copy intake cannot record is refused for intake's
         reason, never read as a local fault (ADR-0195)."""
@@ -236,8 +251,8 @@ class TestOfferCaseParticipantRoleReceivedUseCase:
 
     @pytest.mark.spec("HP-01-005")
     def test_an_unaddressed_offer_naming_no_case_is_refused_at_the_door(
-        self, make_payload
-    ):
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """The addressee door runs ahead of the incomplete-activity guard: a
         copy not addressed to the receiver is refused there, and intake
         records nothing (HP-01-005, CLP-10-010)."""
@@ -269,8 +284,8 @@ class TestOfferCaseParticipantRoleReceivedUseCase:
         assert not _archived_by_intake(dl, offer.id_)
 
     def test_offer_case_participant_role_uses_store_owner_when_no_receiving_actor(
-        self, make_payload
-    ):
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """When receiving_actor_id is absent the store owner processes the offer."""
         dl = self._store(self._CASE_ACTOR_URI)
         offer = self._make_offer()
@@ -283,7 +298,9 @@ class TestOfferCaseParticipantRoleReceivedUseCase:
         assert _archived_by_intake(dl, offer.id_)
 
     @pytest.mark.spec("CM-33-004")
-    def test_target_accepts_the_case_managers_forward(self, make_payload):
+    def test_target_accepts_the_case_managers_forward(
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """The target answers the forward it received, as its own answer."""
         from vultron.adapters.driven.trigger_activity_adapter import (
             TriggerActivityAdapter,
@@ -313,7 +330,9 @@ class TestOfferCaseParticipantRoleReceivedUseCase:
 
     @pytest.mark.spec("CLP-07-005")
     @pytest.mark.spec("CLP-10-006")
-    def test_offer_at_case_manager_is_ledgered_and_applied(self, make_payload):
+    def test_offer_at_case_manager_is_ledgered_and_applied(
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """A role offer the CASE_MANAGER admits is ledgered (#3764).
 
         Before ``("Offer", "CaseParticipantRole")`` was a canonical signature,
@@ -347,8 +366,8 @@ class TestOfferCaseParticipantRoleReceivedUseCase:
 
     @pytest.mark.spec("OID-01-006")
     def test_a_slash_spelled_target_is_forwarded_to_canonically(
-        self, make_payload
-    ):
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """The Offer's ``target`` is extracted without its trailing slash, so
         the CASE_MANAGER finds the stored participant and forwards the Offer
         to it in the canonical spelling."""
@@ -382,7 +401,9 @@ class TestOfferCaseParticipantRoleReceivedUseCase:
         ]
         assert recipients == [self._TARGET_URI]
 
-    def _answer_with(self, make_payload, error: Exception):
+    def _answer_with(
+        self, make_payload: Callable[..., Any], error: Exception
+    ) -> tuple[SqliteDataLayer, OfferCaseParticipantRoleReceivedUseCase]:
         """Run the offer with a port whose Accept and Reject both raise."""
         dl = self._store(self._TARGET_URI)
         event = make_payload(
@@ -399,8 +420,8 @@ class TestOfferCaseParticipantRoleReceivedUseCase:
 
     @pytest.mark.spec("HP-01-003")
     def test_offer_case_participant_role_refused_when_neither_reply_sent(
-        self, make_payload
-    ):
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """When the port refuses both Accept and Reject, the offer is refused."""
         dl, use_case = self._answer_with(
             make_payload, VultronValidationError("cannot answer")
@@ -414,7 +435,9 @@ class TestOfferCaseParticipantRoleReceivedUseCase:
 
     @pytest.mark.spec("HP-01-003")
     @pytest.mark.spec("BTND-09-004")
-    def test_a_port_fault_answering_the_offer_raises(self, make_payload):
+    def test_a_port_fault_answering_the_offer_raises(
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """A port that is down is the receiver's fault, never a refusal."""
         dl, use_case = self._answer_with(make_payload, RuntimeError("down"))
 

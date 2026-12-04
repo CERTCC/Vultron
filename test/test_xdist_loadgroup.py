@@ -93,8 +93,10 @@ _RECORDING_TESTS = (
 
 @pytest.mark.spec("TB-06-003")
 def test_loadgroup_keeps_an_xdist_group_on_one_worker_in_order(
-    pytester, pytestconfig, monkeypatch
-):
+    pytester: pytest.Pytester,
+    pytestconfig: pytest.Config,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     log = pytester.path / "loadgroup.log"
     monkeypatch.setenv("LOADGROUP_LOG", str(log))
     pytester.makeconftest(_CONFTEST)

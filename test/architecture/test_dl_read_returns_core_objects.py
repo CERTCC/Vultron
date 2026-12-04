@@ -138,7 +138,7 @@ def _collect_wire_escapes() -> frozenset[str]:
     for vocab_key, base_cls in CORE_VOCABULARY.items():
         if not issubclass(base_cls, CoreObject):
             continue
-        cls: type[CoreObject] = base_cls  # type: ignore[assignment]
+        cls: type[CoreObject] = base_cls
         kwargs = minimal_kwargs(cls)
         kwargs["id_"] = f"urn:test:{vocab_key.lower()}:ratchet"
         try:
@@ -197,7 +197,7 @@ def _collect_wire_shaped_row_escapes() -> tuple[frozenset[str], int]:
             # Keyed on the ``type`` value rather than an ``as_{name}`` class:
             # under ARCH-25-003 (ADR-0099) those classes are aliases, not entries.
             continue
-        cls: type[CoreObject] = base_cls  # type: ignore[assignment]
+        cls: type[CoreObject] = base_cls
         row_id = f"urn:test:{vocab_key.lower()}:wire-row-ratchet"
         kwargs = minimal_kwargs(cls)
         kwargs["id_"] = row_id

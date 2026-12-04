@@ -67,8 +67,10 @@ def _collect_modules(*package_names: str) -> list[str]:
     result: list[str] = []
     for pkg_name in package_names:
         pkg = importlib.import_module(pkg_name)
-        for mod_info in pkgutil.walk_packages(pkg.__path__, f"{pkg_name}."):
-            result.append(mod_info.name)
+        result.extend(
+            mod_info.name
+            for mod_info in pkgutil.walk_packages(pkg.__path__, f"{pkg_name}.")
+        )
     return result
 
 
@@ -83,7 +85,7 @@ _ACTIVITY_MODULES = _collect_modules("vultron.wire.as2.vocab.activities")
 
 
 @pytest.mark.parametrize("module_name", _OBJECT_MODULES)
-def test_object_module_imported_by_dynamic_discovery(module_name):
+def test_object_module_imported_by_dynamic_discovery(module_name: str) -> None:
     """Dynamic discovery imports every vocab/objects/ module."""
     assert module_name in sys.modules, (
         f"Module '{module_name}' was NOT imported by dynamic discovery. "
@@ -92,7 +94,9 @@ def test_object_module_imported_by_dynamic_discovery(module_name):
 
 
 @pytest.mark.parametrize("module_name", _ACTIVITY_MODULES)
-def test_activity_module_imported_by_dynamic_discovery(module_name):
+def test_activity_module_imported_by_dynamic_discovery(
+    module_name: str,
+) -> None:
     """Dynamic discovery imports every vocab/activities/ module."""
     assert module_name in sys.modules, (
         f"Module '{module_name}' was NOT imported by dynamic discovery. "
@@ -144,7 +148,7 @@ _EXPECTED_TYPES = [
 
 
 @pytest.mark.parametrize("type_name", _EXPECTED_TYPES)
-def test_expected_type_is_registered(type_name):
+def test_expected_type_is_registered(type_name: str) -> None:
     """Each expected type name is findable via the vocabulary."""
     try:
         cls = find_in_vocabulary(type_name)
