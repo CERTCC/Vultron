@@ -509,3 +509,70 @@ class TestPlansAreQueuedNotApproved:
         epic = " ".join(_text(SKILLS / "plan-issue" / "epic.md").split())
         assert "Phases A and B are the interview" in epic
         assert "post the final plan and proceed" in epic
+
+
+_CONCERN_OR_IDEA = re.compile(r"\b(Concern|Idea)s?\b")
+_QUEUES_INTO_PLAN = re.compile(
+    r"queued|scope change|added to the(?: run's)? plan"
+)
+
+
+def _concern_idea_bullet() -> str:
+    """The § 5 "New Concern/Idea/Bug from a sub-agent" bullet, whitespace-collapsed."""
+    step = _epic_run_steps()["5"]
+    start = step.index("**New Concern/Idea/Bug from a sub-agent:**")
+    end = step.find("- **", start + 1)
+    return step[start : end if end != -1 else len(step)]
+
+
+class TestEpicRunNeverQueuesAConcernOrIdea:
+    """A Concern or Idea a sub-agent files goes to `plan-issue`, never the
+    run's plan; a Bug keeps the scope-change handling (#6957).
+
+    The maintainer, 2026-12-04: "an agent can't work a concern on its own,
+    because it requires human design. if the agent knows what needs to be done,
+    it's not a concern, its either a task or a bug" and "concerns and ideas get
+    the same treatment in this case (they both require planning), so same rules
+    apply".
+    """
+
+    @pytest.mark.spec("PAD-15-002")
+    def test_a_concern_or_idea_goes_to_plan_issue_never_the_plan(self) -> None:
+        bullet = _concern_idea_bullet()
+        assert "A Concern or Idea is never added to the run's plan" in bullet
+        assert "it goes to `plan-issue` with the maintainer" in bullet
+
+    @pytest.mark.spec("PAD-21-007")
+    def test_a_task_a_concern_or_idea_blocks_parks_alone(self) -> None:
+        bullet = _concern_idea_bullet()
+        assert (
+            "If a Concern or Idea blocks a task, park only that task, and name "
+            "the parked task and what blocks it in the report" in bullet
+        )
+
+    @pytest.mark.spec("PAD-15-002")
+    def test_no_sentence_queues_a_concern_or_idea_into_the_plan(self) -> None:
+        """Every sentence that queues work into the plan is about a Bug."""
+        sentences = re.split(r"(?<=\.)\s+", _concern_idea_bullet())
+        offending = [
+            sentence
+            for sentence in sentences
+            if _QUEUES_INTO_PLAN.search(sentence)
+            and "is never added to the run's plan" not in sentence
+            and (_CONCERN_OR_IDEA.search(sentence) or "Bug" not in sentence)
+        ]
+        assert offending == [], (
+            f"a sentence could queue a Concern or Idea into the plan: {offending}"
+        )
+
+    @pytest.mark.spec("PAD-21-007")
+    def test_a_bug_keeps_the_scope_change_handling(self) -> None:
+        bullet = _concern_idea_bullet()
+        assert (
+            "A Bug is not worked in this run: adding it to the plan is a scope "
+            "change, queued as in step 3" in bullet
+        )
+        assert (
+            "If a Bug blocks an original task, say so plainly in the queued "
+            "item and park only that task" in bullet
+        )

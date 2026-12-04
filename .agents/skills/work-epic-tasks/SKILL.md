@@ -222,11 +222,14 @@ that does not depend on them; stop only when every path needs the user.
   is means) and log it. Dropping a task or adding an issue that is not a child
   is a departure from scope: queue it as in step 3 and keep going.
 - **New Concern/Idea/Bug from a sub-agent:** it is filed under the Epic by the
-  normal rules. A Concern that is one question this run could have asked
-  instead goes in the report as a filed question. Do not work it in this run:
-  adding it to the plan is a scope change, queued as in step 3. If it blocks
-  an original task, say so plainly in the queued item and park only that
-  task.
+  normal rules. A Concern or Idea is never added to the run's plan: it needs
+  planning, so it goes to `plan-issue` with the maintainer. A Concern that is
+  one question this run could have asked instead goes in the report as a
+  filed question. If a Concern or Idea blocks a task, park only that task, and
+  name the parked task and what blocks it in the report. A Bug is not worked in
+  this run: adding it to the plan is a scope change, queued as in step 3. If a
+  Bug blocks an original task, say so plainly in the queued item and park only
+  that task.
 
 ### 6. Report
 
