@@ -483,7 +483,7 @@ ignore-words-list = "cna,ot,dialogues"
 #   National Cyber Security Centre proper noun (UK NCSC)
 #   ../../Acknowledgements.md      include-markdown target (repo-root file)
 #   about/acknowledgements.md      link target (the page keeps its URL)
-#   `CANCELLED`                    embargo register status value (ADR-0122), inline code
+#   `CANCELLED`                    embargo register status value (ADR-0212), inline code
 ignore-regex = "py_trees\\.behaviour\\.Behaviour|Analysing an Email Corpus|6\\.2\\.5 Report Acknowledgement|National Cyber Security Centre|[Aa]cknowledgements\\.md|`CANCELLED`"
 # Paths as codespell sees them — no `./` prefix. Each directory pattern ends in
 # `*` because codespell matches skip globs with fnmatch against the full path,

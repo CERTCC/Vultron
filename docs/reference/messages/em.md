@@ -19,7 +19,7 @@ A participant's `Accept` or `Reject` of an embargo Invite is that participant's 
 An embargo is a Vultron `EmbargoEvent`, a subtype of AS2 `Event`, and is sent as `"type": ["EmbargoEvent", "Event"]` ([ADR-0201](../../adr/0201-an-embargoevent-is-a-vultron-extension-type-and-a-subtype-of-event.md), VM-03-005).
 A receiver reads that list, in either order, or `"EmbargoEvent"` alone, as an embargo, and does not read a plain `Event` as one (VM-03-006).
 
-An embargo stores its own state beside its terms ([ADR-0202](../../adr/0202-an-embargo-stores-its-own-status-and-the-register-is-the-cases-ordered-list-of-embargoes.md)).
+An embargo stores its own state beside its terms ([ADR-0212](../../adr/0212-how-embargo-status-and-participant-consent-are-recorded.md)).
 Its `status` is one of `PROPOSED`, `ACTIVE`, `REJECTED`, `SUPERSEDED`, `CANCELLED` and `TERMINATED`, and every embargo starts `PROPOSED`.
 An activated revision names the embargo it replaced in `replaces`.
 A `TERMINATED` embargo holds its `termination`: the `cause`, the `causedBy` act when known, and a `summary` when one is given (EMB-13-010).
@@ -62,7 +62,7 @@ The inbox of this implementation recognizes a `Create(EmbargoEvent)`, reports "n
 
 - **Recipient:** every active participant other than the CASE_MANAGER, and every signatory of the ended embargo that no longer receives ledger entries (removed, or at Report Management (RM) `CLOSED`) (EMB-19-003, CM-31-009).
   Each recipient gets its own `Announce`, addressed to it alone, so no recipient learns who else was told.
-- **When:** after the termination `Update(EmbargoEvent{status: TERMINATED})` commits, on every termination: the Case Owner's early end, the end time, and a threat signal ([ADR-0203](../../adr/0203-an-embargos-end-is-an-update-of-the-embargo-announced-to-every-signatory.md)).
+- **When:** after the termination `Update(EmbargoEvent{status: TERMINATED})` commits, on every termination: the Case Owner's early end, the end time, and a threat signal ([ADR-0212](../../adr/0212-how-embargo-status-and-participant-consent-are-recorded.md)).
 - **Object:** the ledgered `Update`, inline exactly as it was ledgered, its author's proof included.
   The `Announce` names that `Update` in `inReplyTo`, and its id is derived from the `Update` and the recipient.
 - **Receiver:** a participant that the ledger still reaches takes the end from the ledger entry and changes nothing.
@@ -229,7 +229,7 @@ If the CASE_MANAGER refuses the termination, it commits neither entry.
 
 - **Triggering transition:** Active or Revise → eXited ({A,R} → X).
   The same register step cancels every open proposal and writes no participant's consent (EP-08-004, MSM-07-025).
-- **What it carries:** the embargo inline, with its terms unchanged, its `status` set to `TERMINATED`, and its `termination` (VAM-05-003, ADR-0203).
+- **What it carries:** the embargo inline, with its terms unchanged, its `status` set to `TERMINATED`, and its `termination` (VAM-05-003, ADR-0212).
   The terminated embargo stores that `termination` (EMB-13-010, EMB-13-005).
 - **Why it ended:** the `termination`'s `cause` gives the cause, and every termination `Update` names one.
   Its `kind` is `END_TIME_REACHED`, `THREAT_SIGNAL` (with the `signals` `P`, `X` or `A`), `FIX_READY` (with the `vendors` whose readiness made the quorum), `FIX_DEPLOYED`, or `OTHER` (whose account is the `summary`).

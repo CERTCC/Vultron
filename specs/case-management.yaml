@@ -657,7 +657,7 @@ groups:
       register, so the derived EM state advances.
     adr:
     - ADR-0108
-    - ADR-0122
+    - ADR-0212
     stories:
     - story_2026_087
     - story_2022_023
@@ -1413,7 +1413,7 @@ groups:
       spec_id: CM-18-001
     adr:
     - ADR-0093
-    - ADR-0122
+    - ADR-0212
     stories:
     - story_2026_001
     - story_2022_023
@@ -1479,7 +1479,7 @@ groups:
     adr:
     - ADR-0114
     - ADR-0116
-    - ADR-0122
+    - ADR-0212
     stories:
     - story_2022_023
     - story_2022_025
@@ -4479,7 +4479,7 @@ groups:
       `test/adapters/driven/trigger_activity_adapter/test_actors.py` confirms the
       stub embeds the registered embargo with no read of the inviter's store.
     adr:
-    - ADR-0202
+    - ADR-0212
     relationships:
     - rel_type: derives_from
       spec_id: CM-17-011
@@ -4600,8 +4600,7 @@ groups:
     - ADR-0091
     - ADR-0093
     - ADR-0118
-    - ADR-0122
-    - ADR-0202
+    - ADR-0212
     stories:
     - story_2022_023
     - story_2026_001
@@ -4623,7 +4622,7 @@ groups:
     - rel_type: implements
       spec_id: CM-18-001
     adr:
-    - ADR-0122
+    - ADR-0212
     stories:
     - story_2022_023
     - story_2026_001
@@ -4646,7 +4645,7 @@ groups:
     - rel_type: implements
       spec_id: CM-18-001
     adr:
-    - ADR-0122
+    - ADR-0212
     stories:
     - story_2022_023
     - story_2026_001
@@ -4669,7 +4668,7 @@ groups:
     - rel_type: extends
       spec_id: CM-18-001
     adr:
-    - ADR-0122
+    - ADR-0212
     stories:
     - story_2022_023
     - story_2026_001
@@ -4699,7 +4698,7 @@ groups:
       CM-18-016). A lapsed participant's deadline is the one on its re-invitation to the
       embargo in force (CM-28-013).
     rationale: >-
-      Per ADR-0093, ADR-0122 and `notes/participant-embargo-consent.md`, a participant
+      Per ADR-0093, ADR-0212 and `notes/participant-embargo-consent.md`, a participant
       has lapsed when the active embargo was replaced by longer terms it has not
       accepted. While a revision is only proposed, the prior embargo is still in force
       and binds every signatory, so nothing about their consent has changed. Per
@@ -4737,7 +4736,7 @@ groups:
     adr:
     - ADR-0093
     - ADR-0118
-    - ADR-0122
+    - ADR-0212
     - ADR-0065
     stories:
     - story_2022_027
@@ -4845,7 +4844,7 @@ groups:
     - ADR-0048
     - ADR-0093
     - ADR-0118
-    - ADR-0122
+    - ADR-0212
     stories:
     - story_2026_001
   - id: CM-18-004
@@ -4869,7 +4868,7 @@ groups:
     adr:
     - ADR-0093
     - ADR-0118
-    - ADR-0122
+    - ADR-0212
     stories:
     - story_2026_001
   - id: CM-18-005
@@ -4888,7 +4887,7 @@ groups:
       transition or a frozen row. Thus consent writes fail closed, whatever the upstream
       BT guard coverage. A soft-fail write path would let a site skip an illegal
       transition and nobody would see it. Thus `apply_pec_transition_if_legal()` is the
-      only place where an illegal trigger is a recorded no-op. Per ADR-0048, ADR-0122,
+      only place where an illegal trigger is a recorded no-op. Per ADR-0048, ADR-0212,
       ADR-0124.
     verification: >-
       Inspection of `vultron/core/` confirms that all consent-write sites call
@@ -4901,9 +4900,8 @@ groups:
       spec_id: CM-18-003
     adr:
     - ADR-0048
-    - ADR-0122
+    - ADR-0212
     - ADR-0124
-    - ADR-0202
   - id: CM-18-024
     priority: MUST
     kind: project
@@ -4922,7 +4920,7 @@ groups:
       spec_id: CM-18-005
     adr:
     - ADR-0048
-    - ADR-0122
+    - ADR-0212
   - id: CM-18-025
     priority: MUST
     kind: project
@@ -4970,7 +4968,7 @@ groups:
       spec_id: CM-18-005
     adr:
     - ADR-0048
-    - ADR-0122
+    - ADR-0212
   - id: CM-18-006
     priority: MUST
     kind: project
@@ -4983,13 +4981,13 @@ groups:
     rationale: 'Consent lives on the `CaseParticipant` rows, not on `ParticipantStatus`, so an
       `Add(ParticipantStatus)` entry carries no consent. The ledger entry of the causing activity is
       the record, and replaying it through the lifecycle operation gives every store the same rows.
-      Per ADR-0048, ADR-0122.'
+      Per ADR-0048, ADR-0212.'
     verification: Integration tests in `test/demo/` confirm that, after an embargo Invite, Accept,
       Reject and expiry, the participant's consent rows on a replica equal those on the
       CASE_MANAGER.
     adr:
     - ADR-0048
-    - ADR-0122
+    - ADR-0212
   - id: CM-18-007
     priority: MUST
     kind: project
@@ -5011,7 +5009,7 @@ groups:
       each initial participant record carries the correct rows.
     adr:
     - ADR-0048
-    - ADR-0122
+    - ADR-0212
   - id: CM-18-009
     priority: MUST
     kind: project
@@ -5061,10 +5059,10 @@ groups:
     rationale: >-
       A reader gets a lapse or an exit from the rows and the register (CM-18-001). A row
       written to record a lapse or an exit would be a second record of consent next to
-      the rows. That record could disagree with the rows, and ADR-0122 does not allow
-      this. Reconciliation writes at activation or termination would have nothing to
-      keep in step. One row for each embargo already gives all the information that
-      those writes would give.
+      the rows. That record could disagree with the rows, so consent is recorded in
+      the rows alone (ADR-0212). Reconciliation writes at activation or termination
+      would have nothing to keep in step. One row for each embargo already gives all
+      the information that those writes would give.
     verification: >-
       Unit tests in `test/core/services/embargo_lifecycle/` assert that activating a longer revision
       changes no row but the owner's, that terminating the embargo reports no participant consent
@@ -5074,7 +5072,7 @@ groups:
     - rel_type: refines
       spec_id: CM-18-001
     adr:
-    - ADR-0122
+    - ADR-0212
     see_also:
     - spec_id: EP-05-003
       reason: 'context for the reader'
@@ -9456,7 +9454,7 @@ groups:
     adr:
     - ADR-0118
     - ADR-0214
-    - ADR-0180
+    - ADR-0212
     stories:
     - story_2026_092
     - story_2022_027
@@ -10513,7 +10511,7 @@ groups:
     adr:
     - ADR-0116
     - ADR-0093
-    - ADR-0203
+    - ADR-0212
     stories:
     - story_2026_096
   - id: CM-31-030
@@ -10546,7 +10544,7 @@ groups:
     adr:
     - ADR-0116
     - ADR-0093
-    - ADR-0203
+    - ADR-0212
     stories:
     - story_2026_096
   - id: CM-31-031
@@ -10604,7 +10602,7 @@ groups:
       spec_id: CM-31-030
     adr:
     - ADR-0116
-    - ADR-0203
+    - ADR-0212
     stories:
     - story_2026_096
   - id: CM-31-032
@@ -10694,7 +10692,7 @@ groups:
     adr:
     - ADR-0116
     - ADR-0161
-    - ADR-0203
+    - ADR-0212
     stories:
     - story_2026_096
     see_also:
@@ -11379,7 +11377,7 @@ groups:
       spec_id: CM-32-011
     adr:
     - ADR-0125
-    - ADR-0122
+    - ADR-0212
   - id: CM-32-026
     priority: MUST
     kind: protocol
@@ -11399,7 +11397,7 @@ groups:
       spec_id: CM-32-007
     adr:
     - ADR-0125
-    - ADR-0122
+    - ADR-0212
   - id: CM-32-027
     priority: MUST_NOT
     kind: protocol
@@ -11419,7 +11417,7 @@ groups:
       spec_id: CM-32-007
     adr:
     - ADR-0125
-    - ADR-0122
+    - ADR-0212
   - id: CM-32-028
     priority: MUST_NOT
     kind: protocol

@@ -35,7 +35,7 @@ A case routinely holds both at once: an active embargo with one Participant who 
 The case keeps every embargo ever proposed on it in its embargo register, and each embargo stores its own status.
 The EM state is a read of those statuses ([§7.1.1 The Embargo Register in the specification](../../../reference/vultron-spec/tracking-models.md#711-the-embargo-register)).
 A Participant is a [signatory](../../../reference/glossary.md#embargo-and-timing) when its consent row for the register's `ACTIVE` embargo is `AGREED`.
-Signatory status is a lookup, not a second record, so the embargo and the Participant's position can never drift apart ([ADR-0122](../../../adr/0122-per-embargo-participant-consent.md)).
+Signatory status is a lookup, not a second record, so the embargo and the Participant's position can never drift apart ([ADR-0212](../../../adr/0212-how-embargo-status-and-participant-consent-are-recorded.md)).
 A Participant has lapsed when it agreed to an embargo that has since been replaced by one it has not agreed to.
 Lapsed status is also read from the rows and the register, and it needs three conditions (CM-18-001):
 
@@ -404,7 +404,7 @@ Embargo messages route through the CASE_MANAGER like every other case-scoped mes
 A Participant does not announce its Embargo Consent to the other Participants itself.
 
 Teardown is the exception worth naming, because its addressing is prescribed.
-After every teardown, the actor holding `CVDRole.CASE_MANAGER` sends `Announce(<the termination Update>)`, with the ledgered `Update` inline (EMB-19-001, ADR-0203).
+After every teardown, the actor holding `CVDRole.CASE_MANAGER` sends `Announce(<the termination Update>)`, with the ledgered `Update` inline (EMB-19-001, ADR-0212).
 It goes to every active Participant and to every signatory the ledger no longer reaches, such as a removed or a Closed Participant, and never to the CASE_MANAGER itself (EMB-19-003, EMB-19-004, CM-31-009).
 Each recipient gets its own `Announce`, addressed to it alone, because every message is point to point ([ADR-0232](../../../adr/0232-every-message-is-point-to-point.md)).
 It is sent whether the Case Owner or the CASE_MANAGER ended the embargo, the end time included.

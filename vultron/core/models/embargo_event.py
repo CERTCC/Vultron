@@ -44,8 +44,9 @@ class EmbargoEvent(CoreObject):
     and to auto-register this class in :data:`CORE_VOCABULARY`.
 
     Beyond its terms, an embargo stores its own state (ADR-0202): its
-    ``status`` in its case's register (ADR-0122's statuses; every embargo
-    starts ``PROPOSED``), the embargo an activated revision ``replaces``, and
+    ``status`` in its case's register (an
+    :class:`~vultron.core.states.embargo_register.EmbargoRegisterStatus`;
+    every embargo starts ``PROPOSED``), the embargo an activated revision ``replaces``, and
     how it ended once ``TERMINATED`` (``termination``).  A case's
     ``embargo_register`` is its ordered list of embargoes, and only a
     register step (:func:`~vultron.core.models.embargo_register.apply_register_step`)
