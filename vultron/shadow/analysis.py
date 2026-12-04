@@ -55,6 +55,7 @@ from vultron.core.states.cs_invariants import CSEvent
 from vultron.measure.advice import CaseAdvice, case_advice
 from vultron.measure.advice.hindsight import (
     NarrativeMark,
+    consent_entries,
     embargo_ended_on_own_terms,
     hindsight_mark,
 )
@@ -286,7 +287,8 @@ def narrative_marks(
     as *advice_of* reads it (:func:`ledger_advice` by default, the advice
     :func:`prefix_advice` gives), worked out only for an entry that changes
     a state the advice weighs: most entries, such as notes, invitations and
-    consent rows, change none, and grade nothing whatever the advice.  A
+    consent rows, change none, and are neutral or not graded whatever the
+    advice (#6888).  A
     case's first entries are the same in every longer reading of it, so a
     caller whose *advice_of* keeps its results, as the page's does, works
     out a followed case's new entries alone.
@@ -297,6 +299,7 @@ def narrative_marks(
     history, steps = derive_case_steps(ledger)
     reached = [ReachedState(), *steps]
     unobservable = reading.unobservable_events
+    consent = consent_entries(history)
     return tuple(
         hindsight_mark(
             row.log_index,
@@ -307,6 +310,7 @@ def narrative_marks(
             ended_on_own_terms=embargo_ended_on_own_terms(
                 history, row.log_index
             ),
+            changes_consent=row.log_index in consent,
         )
         for count, row in enumerate(ledger.rows)
     )

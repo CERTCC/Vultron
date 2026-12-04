@@ -74,7 +74,7 @@ def test_a_recorded_case_shows_its_states_desiderata_and_moves(
     moves = page_table(at, "Harm-free")
     assert len(moves) > 0
     assert set(moves["Machine"]) <= {"RM", "CS", "EM"}
-    assert set(page_table(at, "Moves with no band")["Machine"]) <= {
+    assert set(page_table(at, "Options with no band")["Machine"]) <= {
         "RM",
         "CS",
         "EM",

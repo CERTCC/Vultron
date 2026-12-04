@@ -200,7 +200,7 @@ def test_a_trade_off_move_a_harm_free_move_dominates_says_so(
     publication = _move(two_vendors, VENDOR, "cs.public_becomes_aware")
     assert publication.dominated_by_harm_free == DOMINATED_BY_HARM_FREE
     assert DOMINATED_BY_HARM_FREE == (
-        "A harm-free move does at least as well on every vendor's end"
+        "A harm-free option does at least as well on every vendor's end"
         " desiderata."
     )
     for move in two_vendors.moves:
@@ -272,8 +272,8 @@ def test_the_record_says_how_to_show_each_band(
     assert unhelpful.colour_map is None
     assert two_vendors.help_text == HELP_TEXT
     assert HELP_TEXT == (
-        "Prefer the harm-free band; inside a band, moves at the 'better' end"
-        " are dominated by no other move."
+        "Prefer the harm-free band; inside a band, options at the 'better'"
+        " end are dominated by no other option."
     )
 
 
@@ -297,7 +297,7 @@ def test_moves_that_are_not_steps_are_listed_with_why(
     attacks = reasons[(VENDOR_2, "cs.attacks_are_observed")]
     assert attacks.reason == CHANCE_EVENT
     owner = reasons[(OWNER, "rm.validate")]
-    assert "moves no vendor's state" in owner.reason
+    assert "changes no vendor's state" in owner.reason
     banded = {(m.move.participant, m.move.name) for m in two_vendors.moves}
     assert not banded & set(reasons)
 

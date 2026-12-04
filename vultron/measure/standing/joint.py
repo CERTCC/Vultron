@@ -345,7 +345,7 @@ def joint_step(
         vendor = numbers.get(move.participant)
         if vendor is None:
             raise NoJointStep(
-                f"{move.name} by {move.participant} moves no vendor's state"
+                f"{move.name} by {move.participant} changes no vendor's state"
                 " in the case's joint model"
             )
         if isinstance(move, RMMove):

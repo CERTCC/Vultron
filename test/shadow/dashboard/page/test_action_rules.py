@@ -33,8 +33,8 @@ _CHECKED = [
     "Rule",
     "Roles",
     "Action",
-    "Move",
-    "Who moves",
+    "Option",
+    "Who",
     "Deciding part",
     "Named desiderata",
     "Note",
@@ -104,7 +104,7 @@ def test_the_rules_follow_the_picked_point_and_flag_the_extension(
     (extension,) = [
         r
         for r in at_point["checked"]
-        if r["Result"] == _DISAGREEMENT and r["Move"] == "em.propose"
+        if r["Result"] == _DISAGREEMENT and r["Option"] == "em.propose"
     ]
     assert "cites blind spot #6492" in str(extension["Note"])
     assert any(

@@ -68,7 +68,7 @@ def _show_advice(advice: CaseAdvice, names: Mapping[str, str]) -> None:
     The page lays out what :func:`case_advice` returns and computes nothing
     of its own: no combined score orders any move (SHD-03-002).
     """
-    st.subheader("Move advice")
+    st.subheader("Case advice")
     st.caption(advice.help_text)
     st.caption(advice.harm_note)
     for band in view.band_views(advice, names):
@@ -78,8 +78,8 @@ def _show_advice(advice: CaseAdvice, names: Mapping[str, str]) -> None:
         else:
             st.markdown(f"**{band.title}**")
             _show_band(band)
-    st.subheader("Moves with no band")
+    st.subheader("Options with no band")
     _table(
         view.unbanded_rows(advice, names),
-        "None: every allowed move is in a band.",
+        "None: every option has a band.",
     )

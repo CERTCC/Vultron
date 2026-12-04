@@ -36,7 +36,7 @@ from vultron.shadow.dashboard.page.common import _table
 #: What the scoreboard says when the ledger does not prove its end.
 END_UNCONFIRMED_NOTE = (
     "The ledger does not prove its last entry is the case's last: the case"
-    " may have moved on since."
+    " may have gone on since."
 )
 
 

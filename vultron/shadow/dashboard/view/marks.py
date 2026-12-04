@@ -42,7 +42,7 @@ from vultron.shadow.dashboard.view.narrative import narrative_rows
 from vultron.shadow.dashboard.view.shades import Shade, band_legend_shades
 
 #: Each hindsight mark's icon.  No two share a shape, so a mark reads
-#: without its shade.
+#: without its shade, and every line has one (#6888).
 HINDSIGHT_ICONS: Mapping[HindsightMark, str] = {
     HindsightMark.BEST: "⭐",
     HindsightMark.GOOD: "👍",
@@ -50,7 +50,7 @@ HINDSIGHT_ICONS: Mapping[HindsightMark, str] = {
     HindsightMark.NEUTRAL: "➖",
     HindsightMark.BAD: "👎",
     HindsightMark.CHANCE: "🎲",
-    HindsightMark.NOT_A_MOVE: "💬",
+    HindsightMark.NOT_GRADED: "🔘",
 }
 
 #: The narrative column holding each line's hindsight mark.

@@ -2,7 +2,7 @@
 description: >
   Start the case shadow tool with one command, open its dashboard, and read
   where one case stands: each participant's states, the desiderata met or
-  broken, and the moves open from here.
+  broken, and the options open from here.
 stakeholder_type: [cvd-practitioner, platform-developer]
 level: 200
 page_type: how-to
@@ -121,40 +121,40 @@ The page shows the case as it stands at its last ledger entry, unless you pick a
   Below the table, one tab for each participant marks its report state and its vendor fix path on the maps of their state machines.
   Hover over a state or an arrow on a map to read it in words.
   When the source cannot observe an event, such as a fix being ready, the page reads it as unknown (❔) and marks every state the case could be in with a dashed border.
-- **Desiderata** lists in words each desideratum that move advice weighs, with one column for each Vendor.
+- **Desiderata** lists in words each desideratum that case advice weighs, with one column for each Vendor.
   These are the twelve original desiderata, the report-handling desiderata, and the embargo desiderata of [Desiderata from the Process Models](../topics/measuring_cvd/process_model_desiderata.md).
   Each group of equivalent desiderata shows once, under its first: Embargo Start before Public Awareness also stands for Embargo Start before Exploit Public and before Attacks Observed.
   A desideratum that applies only on some paths shows as met when the case can no longer take such a path, as the case score counts it.
   For example, Report Acceptance before Public Awareness applies only to a report that reaches Valid, so it shows as met for a report that the Vendor closes before it reaches Valid.
   Of the multi-party desiderata, every Vendor's fix before public awareness is each Vendor's Fix Ready before Public Awareness row.
-  The table leaves out the other one, that every Vendor is aware before any fix is ready, because move advice does not use it.
-- **Move advice** puts each open move in one of three bands, by the method that [Move Bands Against Pathology Cases](../topics/measuring_cvd/move_bands.md) tests.
-  A move's band is set by its end desiderata, or by its embargo desiderata when it changes no end desideratum.
-  A **Harm-free** move raises at least one Vendor above the chance value and lowers none.
-  A **Trade-off** move raises one Vendor at another's cost.
-  An **Unhelpful** move raises no Vendor; its band is closed until you open it.
-- In the harm-free and trade-off bands, each move's row is shaded by its layer.
+  The table leaves out the other one, that every Vendor is aware before any fix is ready, because case advice does not use it.
+- **Case advice** puts each open option in one of three option bands, by the method that [Move Bands Against Pathology Cases](../topics/measuring_cvd/move_bands.md) tests.
+  An option's band is set by its end desiderata, or by its embargo desiderata when it changes no end desideratum.
+  A **Harm-free** option raises at least one Vendor above the chance value and lowers none.
+  A **Trade-off** option raises one Vendor at another's cost.
+  An **Unhelpful** option raises no Vendor; its band is closed until you open it.
+- In the harm-free and trade-off bands, each option's row is shaded by its layer.
   Above its rows, each band shows a color legend labeled from better (layer 1) to dominated (deeper layers).
   The legend has one numbered cell per layer, in the shade that layer's rows take.
   The two bands use different color maps, so compare a row only with its own band's legend.
-  Layer 1 holds the moves that no other open move beats, and each move in a deeper layer is beaten by a move in layer 1.
-  A ⭐ marks a top move: a harm-free or trade-off move in layer 1.
-  A 👉 marks a coordinator's move that none of the coordinator's other moves beats.
-  Prefer the harm-free band; inside a band, moves at the 'better' end are dominated by no other move.
-- **Harms by vendor** lists each Vendor that a move leaves below the chance value, in its end or its embargo desiderata, with how far below.
-  A harm-free move can still harm a Vendor's embargo desiderata when its end desiderata decide its band.
+  Layer 1 holds the options that no other open option beats, and each option in a deeper layer is beaten by an option in layer 1.
+  A ⭐ marks a top option: a harm-free or trade-off option in layer 1.
+  A 👉 marks a coordinator's option that none of the coordinator's other options beats.
+  Prefer the harm-free band; inside a band, options at the 'better' end are dominated by no other option.
+- **Harms by vendor** lists each Vendor that an option leaves below the chance value, in its end or its embargo desiderata, with how far below.
+  A harm-free option can still harm a Vendor's embargo desiderata when its end desiderata decide its band.
   A negative value means worse than the chance value, not a broken desideratum.
-  A trade-off move that a harm-free move beats says so under **Dominated by**.
-- **Moves with no band** lists each other move a participant can make, with the reason it has no band.
-  The tool never adds the Vendors' values into one score, and never ranks the moves by one.
+  A trade-off option that a harm-free option beats says so under **Dominated by**.
+- **Options with no band** lists each other step a participant can take, with the reason it has no band.
+  The tool never adds the Vendors' values into one score, and never ranks the options by one.
 - **Action rules** lists, for each Vendor, the authored action rules that match the Vendor's position, as [Recommended Action Rules for CVD](../topics/other_uses/action_rules.md) numbers them.
-  Each rule is compared with its move's band for that Vendor: an agreement (✅) when the move is harm-free for it, a rule disagreement (⚠️) when the move is unhelpful for it.
-  A misplaced rule (⚠️) names a move that the state machines do not allow there, or one that the rule's roles may not make.
-  An unclaimed move (💡) is harm-free for the Vendor, and no matching rule names it.
+  Each rule is compared with the band its option has for that Vendor, under **Option** and **Who**: an agreement (✅) when the option is harm-free for it, a rule disagreement (⚠️) when the option is unhelpful for it.
+  A misplaced rule (⚠️) names an action whose option the state machines do not allow there, or that the rule's roles may not take.
+  An unclaimed option (💡) is harm-free for the Vendor, and no matching rule names an action that makes it.
   A warning above the table counts the flagged rows; neither the rule nor the band is ground truth, so you judge which one is wrong.
 - **Rules with no number**, a closed group below the action rules, lists the rules that no band can check, with the reason: an action that changes no state, a step that happens anyway, or a rule that names no desideratum.
   A rule that reads a Vendor's consent to an embargo, which the reading does not hold, shows as undecided (❔).
-  A rule never removes a move from the bands.
+  A rule never removes an option from the bands.
   [Action Rules Against Move Advice](../topics/measuring_cvd/action_rule_comparison.md) gives the same comparison at every position of one Vendor.
 
 A ledger with a missing entry shows the missing entry instead of a standing, because a measure over a history with a gap is wrong.
@@ -163,9 +163,9 @@ Below the scoreboard, **Case narrative** tells who did what, when, and which sta
 The tool reads each line from the ledger; nobody writes it by hand.
 
 - **#** is the entry's log index.
-- **Hindsight** grades the step the entry took against the move advice that was open just before it, as the table after this list shows.
-- **Hindsight note** names the move the mark graded, and says why a line is not graded.
-  A sub-optimal move that a harm-free move beats says that a harm-free move did as well.
+- **Hindsight** marks every line: it grades the step the entry took against the case advice that was open just before it, as the table after this list shows.
+- **Hindsight note** names the option the mark graded, and says why a line is neutral with no option, chance, or not graded.
+  A sub-optimal option that a harm-free option beats says that a harm-free option did as well.
 - **Time** is the time the actor's activity claims, and **Committed** shows the Case Manager's commit stamp only where it differs.
 - **Actor**, **Activity** and **Object** name who acted, the phrase for the entry's semantic type, and what the activity names.
 - **State changes** lists each state the entry moved: a participant's report state (RM) and its fix path and deployment (VFD), and the case's embargo state (EM) and public state (PXA).
@@ -174,13 +174,13 @@ The tool reads each line from the ledger; nobody writes it by hand.
 
 | Mark | The step the entry took |
 |---|---|
-| ⭐ best | A layer-1 move of the first band, harm-free then trade-off, that holds any move, so a trade-off move is best when no harm-free move was open. |
-| 👍 good | Any other harm-free move. |
-| ⚠️ sub-optimal | Any other trade-off move. |
-| ➖ neutral | An unhelpful move that changes no Vendor's values, or a move that keeps every state, such as a second embargo proposal. |
-| 👎 bad | An unhelpful move that leaves a Vendor below the chance value. |
-| 🎲 not graded | An event no participant chooses: an exploit made public, attacks observed, or the public becoming aware of the vul, unless an embargo ended on its own terms before that. |
-| 💬 not graded | An act that is not a move, such as a note, or a participant's answer to an embargo invitation. |
+| ⭐ best | A layer-1 option of the first band, harm-free then trade-off, that holds any option, so a trade-off option is best when no harm-free option was open. |
+| 👍 good | Any other harm-free option. |
+| ⚠️ sub-optimal | Any other trade-off option. |
+| ➖ neutral | An unhelpful option that changes no Vendor's values, an option that keeps every state, such as a second embargo proposal, or an entry that changes no state, such as a note. |
+| 👎 bad | An unhelpful option that leaves a Vendor below the chance value. |
+| 🎲 chance | An event no participant chooses: an exploit made public, attacks observed, or the public becoming aware of the vul, unless an embargo ended on its own terms before that. |
+| 🔘 not graded | A state change the case advice does not grade: an embargo invitation to a participant, the participant's answer, or the invitation timing out; a change no single listed option makes; an option with no band; or a change with no case advice open before it, at the case's first entry or after a missing ledger entry. |
 
 The icons differ in shape, so you can read them without color.
 A best, good or sub-optimal mark also takes the shade its layer has on its band's legend.
@@ -188,10 +188,10 @@ The ledger records that the public became aware of the vul, but not whether a pa
 So the entry that makes the case public is 🎲, except after an embargo that ended on its own terms, at its end time or because a fix was ready or deployed.
 That entry is graded as a participant's publication.
 A public exploit always makes the public aware, so the entry where the public becomes aware after a public exploit, or together with one, is 🎲.
-A later publication changes no state, so it is 💬.
+A later publication changes no state, so it is ➖.
 
-To see whether a better move was open earlier, pick a narrative line in **Show the case as it stood just after**, above the scoreboard.
-The scoreboard then shows the case as it stood just after that entry: its states and their maps, its participants and their tabs, its desiderata, its move bands with their color legends, and its action rules, worked out from the entries up to that line only.
+To see whether a better option was open earlier, pick a narrative line in **Show the case as it stood just after**, above the scoreboard.
+The scoreboard then shows the case as it stood just after that entry: its states and their maps, its participants and their tabs, its desiderata, its option bands with their color legends, and its action rules, worked out from the entries up to that line only.
 A note above the scoreboard names the entry, and the case narrative still lists every entry.
 A point before a missing entry has a standing, even when the whole ledger shows the missing entry instead.
 Pick **Now** to see where the case stands at its last entry again.
@@ -226,7 +226,7 @@ The **Not translated** panel lists each fact the connector read and could not tr
 The **Not observable** panel lists what the outside system never records; read each one as unknown, not as false.
 Its **Reads as unknown** column names the case-state events each fact covers.
 Each desideratum that orders one of those events shows as unknown (❔), never as met or broken.
-Each move whose change in outcome rests on one of those events goes under **Moves with no band**, with that reason.
+Each option whose change in outcome rests on one of those events goes under **Options with no band**, with that reason.
 
 ---
 

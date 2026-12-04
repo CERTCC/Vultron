@@ -30,7 +30,9 @@ from vultron.measure.history import NarrativeLine
 LATEST_POINT = -1
 
 #: What the point picker says of :data:`LATEST_POINT`.
-LATEST_POINT_LABEL = "Now: the latest entry, moving on as entries arrive"
+LATEST_POINT_LABEL = (
+    "Now: the latest entry, following the case as entries arrive"
+)
 
 
 def point_options(lines: Sequence[NarrativeLine]) -> list[int]:
@@ -58,7 +60,7 @@ def point_note(log_index: int, lines: Sequence[NarrativeLine]) -> str:
     shown = sum(1 for line in lines if line.log_index <= log_index)
     return (
         f"Showing the case as it stood just after entry #{log_index}: its"
-        f" states, desiderata and move advice read from its first {shown}"
+        f" states, desiderata and case advice read from its first {shown}"
         f" of {len(lines)} entries only. New entries add narrative lines,"
         " and the point stays put; pick Now to see where the case stands."
     )

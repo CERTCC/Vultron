@@ -11,8 +11,8 @@
 #  Carnegie Mellon®, CERT® and CERT Coordination Center® are registered in the
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
 
-"""Grading the move an entry took by its band and layer: the entry's
-hindsight mark (#6672).
+"""Grading the step an entry took by its option's band and layer: the
+entry's hindsight mark (#6672, #6888).
 """
 
 from __future__ import annotations
@@ -32,7 +32,7 @@ from vultron.measure.advice.hindsight.chance import (
     unchosen_publicity,
 )
 from vultron.measure.advice.hindsight.mark import (
-    ADVICE_GAP,
+    CONSENT_ONLY,
     DID_AS_WELL,
     NO_ADVICE,
     NO_ADVISED_MOVE,
@@ -41,6 +41,7 @@ from vultron.measure.advice.hindsight.mark import (
     UNLISTED_CHANCE,
     HindsightMark,
     NarrativeMark,
+    advice_gap,
     no_band,
 )
 from vultron.measure.advice.hindsight.taken import (
@@ -49,7 +50,8 @@ from vultron.measure.advice.hindsight.taken import (
     reached_em,
     taken_move,
 )
-from vultron.measure.history import ReachedState
+from vultron.measure.history import CaseEventHistory, ReachedState
+from vultron.measure.history.model import CONSENT_KINDS
 
 
 def _best_band(advice: CaseAdvice) -> Band | None:
@@ -93,9 +95,31 @@ def _unbanded(log_index: int, unbanded: UnbandedMove) -> NarrativeMark:
     elif unbanded.reason == CHANCE_EVENT:
         mark, note = HindsightMark.CHANCE, CHANCE_EVENT
     else:
-        mark, note = HindsightMark.NOT_A_MOVE, no_band(unbanded.reason)
+        mark, note = HindsightMark.NOT_GRADED, no_band(unbanded.reason)
     return NarrativeMark(
         log_index=log_index, mark=mark, move=unbanded.move, note=note
+    )
+
+
+def _weighed_unchanged(log_index: int, changes_consent: bool) -> NarrativeMark:
+    """The mark of an entry that changes no state the advice weighs: not
+    graded when it changes a consent, which the advice does not weigh, and
+    otherwise neutral, since it changes no state and shifts no outcome."""
+    if changes_consent:
+        mark, note = HindsightMark.NOT_GRADED, CONSENT_ONLY
+    else:
+        mark, note = HindsightMark.NEUTRAL, NO_STATE_CHANGE
+    return NarrativeMark(log_index=log_index, mark=mark, note=note)
+
+
+def consent_entries(history: CaseEventHistory) -> frozenset[int]:
+    """The log indices of the entries that change a participant's embargo
+    consent: each caused an embargo invitation, a consent answer or a
+    timed-out invitation in *history* (CEH-04-008, CEH-04-017)."""
+    return frozenset(
+        event.log_index
+        for event in history.events
+        if event.kind in CONSENT_KINDS
     )
 
 
@@ -107,8 +131,12 @@ def hindsight_mark(
     actor: str | None = None,
     *,
     ended_on_own_terms: bool = False,
+    changes_consent: bool = False,
 ) -> NarrativeMark:
-    """The hindsight mark of the entry at *log_index* (#6672).
+    """The hindsight mark of the entry at *log_index* (#6672, #6888).
+
+    Every entry gets a mark: one that changes no state is neutral, and one
+    whose change the case advice does not grade is not graded, with why.
 
     Args:
         log_index: The entry's log index.
@@ -126,14 +154,18 @@ def hindsight_mark(
             terms at or before the entry (:func:`~.chance.embargo_ended_on_own_terms`):
             the one case in which the vul becoming public, with no public
             exploit before it, is graded as a participant's publication.
+        changes_consent: Whether the entry changes a participant's embargo
+            consent (:func:`consent_entries`).  An entry that changes no
+            other state is then not graded, since the case advice weighs
+            no consent, rather than neutral.
     """
 
-    def not_graded(mark: HindsightMark, note: str) -> NarrativeMark:
+    def with_no_option(mark: HindsightMark, note: str) -> NarrativeMark:
         return NarrativeMark(log_index=log_index, mark=mark, note=note)
 
     machine = first_changed(before, after)
     if machine is None:
-        return not_graded(HindsightMark.NOT_A_MOVE, NO_STATE_CHANGE)
+        return _weighed_unchanged(log_index, changes_consent)
     public = machine is Machine.PUBLIC
     unchosen = (
         unchosen_publicity(before, after, ended_on_own_terms)
@@ -141,29 +173,31 @@ def hindsight_mark(
         else None
     )
     if unchosen is not None:
-        return not_graded(HindsightMark.CHANCE, unchosen)
+        return with_no_option(HindsightMark.CHANCE, unchosen)
     # X or A is chance whatever the advice; the advice only names its move.
     chance = public and made_chance(before, after)
     advice = advice_before()
-    if advice is None or advice.gap is not None:
+    gap = None if advice is None else advice.gap
+    if advice is None or gap is not None:
         if chance:
-            return not_graded(HindsightMark.CHANCE, UNLISTED_CHANCE)
-        return not_graded(
-            HindsightMark.NOT_A_MOVE,
-            NO_ADVICE if advice is None else ADVICE_GAP,
+            return with_no_option(HindsightMark.CHANCE, UNLISTED_CHANCE)
+        return with_no_option(
+            HindsightMark.NOT_GRADED,
+            NO_ADVICE if gap is None else advice_gap(gap),
         )
     if machine is Machine.EMBARGO and reached_em(after) is None:
-        return not_graded(HindsightMark.NOT_A_MOVE, REGISTER_PROBLEM)
+        return with_no_option(HindsightMark.NOT_GRADED, REGISTER_PROBLEM)
     taken = taken_move(advice, before, after, actor)
     if isinstance(taken, AdvisedMove):
         return _graded(log_index, taken, advice)
     if isinstance(taken, UnbandedMove):
         return _unbanded(log_index, taken)
     if chance:
-        return not_graded(HindsightMark.CHANCE, UNLISTED_CHANCE)
-    return not_graded(HindsightMark.NOT_A_MOVE, NO_ADVISED_MOVE)
+        return with_no_option(HindsightMark.CHANCE, UNLISTED_CHANCE)
+    return with_no_option(HindsightMark.NOT_GRADED, NO_ADVISED_MOVE)
 
 
 __all__ = [
+    "consent_entries",
     "hindsight_mark",
 ]
