@@ -32,7 +32,10 @@ import ast
 from collections import Counter
 from collections.abc import Iterator
 
-from test.architecture import _corpus
+import pytest
+
+from test.architecture import _corpus, _fact_record
+from test.architecture._fact_record import FileFacts
 
 _CORE = _corpus.REPO_ROOT / "vultron" / "core"
 
@@ -75,9 +78,16 @@ def _activity_literals(
         yield from _activity_literals(child, scope)
 
 
+def _may_build_one(facts: FileFacts) -> bool:
+    """Whether a file can hold an activity-shaped literal: a ``{...}`` one
+    spells both keys as string constants, which the fact record keeps, and
+    a ``dict(...)`` one calls ``dict``.  Only these files are parsed."""
+    return _ACTIVITY_KEYS.issubset(facts.strings) or "dict" in facts.calls
+
+
 def _sites() -> Counter[tuple[str, str]]:
     found: Counter[tuple[str, str]] = Counter()
-    for path, tree in _corpus.all_trees(_CORE):
+    for path, tree in _fact_record.trees_where(_may_build_one, under=_CORE):
         rel = path.relative_to(_corpus.REPO_ROOT).as_posix()
         for qualname, _ in _activity_literals(tree):
             found[(rel, qualname)] += 1
@@ -85,8 +95,27 @@ def _sites() -> Counter[tuple[str, str]]:
 
 
 def test_the_scan_reads_core() -> None:
-    """Guard against a vacuous pass: the scan parses the core tree."""
-    assert any(True for _ in _corpus.all_trees(_CORE))
+    """Guard against a vacuous pass: the record holds the core tree, and
+    picks a file of it to parse."""
+    assert any(True for _ in _fact_record.facts_under(_CORE))
+    assert any(True for _ in _fact_record.chosen(_may_build_one, under=_CORE))
+
+
+@pytest.mark.parametrize(
+    "source",
+    [
+        "x = {'type': 'Leave', 'actor': 'urn:a'}\n",
+        "x = dict(type='Leave', actor='urn:a')\n",
+    ],
+    ids=["literal", "dict-call"],
+)
+def test_the_record_picks_a_file_with_either_shape(source: str) -> None:
+    """Control for the narrowing: both shapes the walk flags are in a file
+    the record picks, and a file with neither is not."""
+    assert _may_build_one(_fact_record.facts_of_source(source, "vultron.core"))
+    assert not _may_build_one(
+        _fact_record.facts_of_source("x = {'type': 'Leave'}\n", "vultron.core")
+    )
 
 
 def test_the_scan_sees_a_literal_inside_a_method() -> None:

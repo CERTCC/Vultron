@@ -25,6 +25,9 @@ Read through :mod:`vultron.measure.ledger`, never beside it:
   :func:`derive_case` for that history with the states reached,
   :func:`derive_case_steps` for it with the states reached at each entry, and
   :func:`read_case_event_histories` for the files a caller names.
+* :mod:`~vultron.measure.history.intervals` — the interval between two
+  case events, done, open, cut off by a close or unknown
+  (:func:`case_event_interval`, CEH-07).
 * :mod:`~vultron.measure.history.render` — the history as JSON or as a
   friendly-named Markdown table (:func:`case_history_report`, CEH-01-005).
 * :mod:`~vultron.measure.history.narrative` — the case narrative: one line
@@ -39,6 +42,15 @@ from vultron.measure.history.derive import (
     derive_case,
     derive_case_steps,
     read_case_event_histories,
+)
+from vultron.measure.history.intervals import (
+    CaseEventInterval,
+    IntervalClock,
+    IntervalEnd,
+    IntervalForm,
+    IntervalOrder,
+    UnknownReason,
+    case_event_interval,
 )
 from vultron.measure.history.model import (
     CASE_KINDS,
@@ -80,20 +92,27 @@ __all__ = [
     "CaseEvent",
     "CaseEventHistories",
     "CaseEventHistory",
+    "CaseEventInterval",
     "CaseEventKind",
     "EventKind",
     "EventScope",
     "ExcludedState",
     "GapLabel",
     "HistoryFormat",
+    "IntervalClock",
+    "IntervalEnd",
+    "IntervalForm",
+    "IntervalOrder",
     "NarrativeLine",
     "PxaName",
     "ReachedParticipant",
     "ReachedState",
     "StateChange",
     "StateMachine",
+    "UnknownReason",
     "UnreadableEntry",
     "case_event_history",
+    "case_event_interval",
     "case_history_report",
     "case_narrative",
     "derive_case",

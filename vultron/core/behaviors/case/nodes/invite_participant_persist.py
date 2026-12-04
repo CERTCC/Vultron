@@ -127,7 +127,7 @@ class ActivateInviteeParticipantNode(
             self.datalayer.save(participant)
             self.logger.info(
                 "%s: saved participant '%s' as the Accept left it"
-                " (joined=True; ADR-0114, CM-11-006)",
+                " (joined=True; ADR-0213, CM-11-006)",
                 self.name,
                 participant.id_,
             )

@@ -106,7 +106,7 @@ def test_recorded_imports_are_the_names_imported_modules_finds() -> None:
     corpus files."""
     found = {}
     for path in _SMALL_ROOTS:
-        tree = _corpus.tree_of(path, keep=False)
+        tree = _corpus.tree_of(path)
         facts = _fact_record.facts_of_tree(tree, _corpus.package_of(path))
         assert set(facts.imports) == _corpus.imported_modules(
             tree, _corpus.package_of(path)
@@ -179,7 +179,7 @@ def test_a_failed_build_leaves_nothing_and_releases_the_lock(
     leaves no record and no partial file, and holds no lock: the next call
     builds."""
 
-    def broken(*args: object) -> None:
+    def broken(*args: object, **kwargs: object) -> None:
         raise RuntimeError("build failed")
 
     with monkeypatch.context() as patched:
@@ -430,10 +430,10 @@ from test.support import run_directory
 _real_build = _fact_record.build
 
 
-def _slow_build(roots):
+def _slow_build(roots, **options):
     # Long enough that the workers' builds overlap without the lock.
     time.sleep(0.5)
-    return _real_build(roots)
+    return _real_build(roots, **options)
 
 
 _fact_record.build = _slow_build

@@ -32,14 +32,18 @@ variable, or a key that only a ``**spread`` brings in, is not seen.
 """
 
 import ast
+from collections.abc import Callable, Iterable, Iterator
+from pathlib import Path
 
-from test.architecture import _corpus
+from test.architecture import _corpus, _fact_record
+from test.architecture._fact_record import FileFacts
 from test.architecture._log_calls import is_log_call
 from vultron.logging_correlation import CORRELATION_FIELDS
 from vultron.shadow.log_content import CASE_FIELDS
 
 #: The record attributes that come from ambient context, never ``extra=``.
 _CONTEXT_FIELDS = (*CORRELATION_FIELDS, *CASE_FIELDS)
+_FIELDS = frozenset(_CONTEXT_FIELDS)
 
 _PACKAGE_ROOT = _corpus.REPO_ROOT / "vultron"
 
@@ -81,12 +85,79 @@ def _violations_in(path_label: str, tree: ast.AST) -> list[str]:
     ]
 
 
+def _may_pass_a_field(facts: FileFacts) -> bool:
+    """Whether a file can pass a context field through ``extra=``.
+
+    A ``{...}`` literal spells the field as a string constant, which the
+    fact record keeps; a ``dict(...)`` one spells it as a keyword, so the
+    file calls ``dict``.  The record half of the pick (:func:`_files_to_parse`).
+    """
+    return bool(_FIELDS.intersection(facts.strings)) or "dict" in facts.calls
+
+
+def _names_a_field(source: str | None) -> bool:
+    """Whether *source* holds a context field's name as plain text.
+
+    Both spellings hold it: a ``{...}`` key as a string, a ``dict(...)``
+    keyword as a name.  A file the record picks only because it calls
+    ``dict`` passes this test only when it names a field somewhere, so
+    no file without the fragment is parsed (TB-13-008).
+    """
+    return source is not None and any(field in source for field in _FIELDS)
+
+
+def _files_to_parse(
+    files: Iterable[tuple[Path, FileFacts]] | None = None,
+    read: Callable[[Path], str | None] = _corpus.read_once,
+) -> Iterator[Path]:
+    """The files under ``vultron/`` the walk must parse: the record's picks
+    (:func:`_may_pass_a_field`) whose text names a field.  *files* and
+    *read* replace the record and the corpus, for the control below."""
+    for path in _fact_record.chosen(
+        _may_pass_a_field, under=_PACKAGE_ROOT, files=files
+    ):
+        if _names_a_field(read(path)):
+            yield path
+
+
+def test_the_record_picks_a_file_with_either_spelling() -> None:
+    """Control for the narrowing: both spellings are in a file the record
+    picks, and a log call with other keys is not."""
+    for source in (
+        'logger.info("x", extra={"activity_id": a})\n',
+        'logger.info("x", extra=dict(actor_id=b))\n',
+    ):
+        assert _may_pass_a_field(
+            _fact_record.facts_of_source(source, "vultron")
+        )
+    assert not _may_pass_a_field(
+        _fact_record.facts_of_source(
+            'logger.info("x", extra={"request_id": c})\n', "vultron"
+        )
+    )
+
+
+def test_a_dict_call_without_a_field_name_is_not_parsed() -> None:
+    """Control for the text check: of two files that call ``dict``, only
+    the one naming a field is parsed."""
+    sources = {
+        _PACKAGE_ROOT
+        / "names.py": 'logger.info("x", extra=dict(actor_id=b))\n',
+        _PACKAGE_ROOT / "other.py": "x = dict(request_id=c)\n",
+    }
+    files = [
+        (path, _fact_record.facts_of_source(source, "vultron"))
+        for path, source in sources.items()
+    ]
+    assert list(_files_to_parse(files, read=sources.get)) == [
+        _PACKAGE_ROOT / "names.py"
+    ]
+
+
 def test_no_log_call_passes_correlation_ids_through_extra() -> None:
     """No log call in vultron/ sets a context field via extra= (SL-02-003)."""
     violations: list[str] = []
-    for path, tree in _corpus.files_mentioning(
-        *_CONTEXT_FIELDS, under=_PACKAGE_ROOT
-    ):
+    for path, tree in _corpus.trees_of(_files_to_parse()):
         rel = str(path.relative_to(_corpus.REPO_ROOT))
         violations.extend(_violations_in(rel, tree))
     assert not violations, (

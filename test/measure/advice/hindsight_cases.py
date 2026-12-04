@@ -164,6 +164,7 @@ def _mark(
     actor: str | None = _VENDOR,
     *,
     ended_on_own_terms: bool = False,
+    changes_consent: bool = False,
 ) -> NarrativeMark:
     return hindsight_mark(
         7,
@@ -172,6 +173,7 @@ def _mark(
         lambda: advice,
         actor,
         ended_on_own_terms=ended_on_own_terms,
+        changes_consent=changes_consent,
     )
 
 

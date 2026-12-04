@@ -231,7 +231,7 @@ def test_a_pec_move_rule_is_unscored() -> None:
     result = _only(compare_point(live, [rule]), rule)
     assert result.kind is _K.UNSCORED_RULE
     assert result.proposal == "p"
-    assert "#6677" in (result.reason or "")
+    assert "case advice does not score pec.agree" in (result.reason or "")
 
 
 @pytest.mark.spec("SHD-05-003")

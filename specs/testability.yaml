@@ -689,6 +689,9 @@ groups:
       A parsed syntax tree is large, and every xdist worker parsed the corpus for
       itself, so the parse and its memory were paid once per worker. The record keeps
       only the facts the ratchets ask about, and one build serves the whole run.
+      The one process may deal the files out to child processes it starts
+      (TB-13-015): each file is still parsed once per run, and only the one
+      process writes the record.
     verification: >-
       `test_one_process_builds_the_record_for_every_xdist_worker` in
       `test/architecture/test_fact_record.py` runs a three-worker session whose
@@ -735,6 +738,63 @@ groups:
       `test/architecture/test_fact_record.py` fail unless the record is the
       directory's one file. `test_a_builder_killed_mid_build_leaves_only_the_next_record`
       fails unless the next build removes the partial file a killed builder left.
+    relationships:
+    - rel_type: refines
+      spec_id: TB-13-011
+  - id: TB-13-014
+    priority: MUST_NOT
+    kind: project
+    statement: >-
+      The ratchet corpus (`test/architecture/_corpus.py`) MUST NOT keep a parsed
+      syntax tree past the call that parsed it.
+    rationale: >-
+      An xdist worker lives for the whole run and gets tests from nearly every
+      module, so a kept tree adds to every worker's peak memory. A tree cache held
+      even for one test module was most of a busy worker's peak (#6944). What
+      outlives a call is a summary, such as the fact record, or a path.
+    verification: >-
+      `test_a_tree_query_keeps_no_tree` in
+      `test/architecture/test_corpus_tree_scope.py` fails when any tree query
+      keeps the tree it gave, and `test_no_corpus_global_holds_a_tree` fails when
+      a corpus global holds a tree or a node.
+  - id: TB-13-015
+    priority: MUST
+    kind: project
+    statement: >-
+      A run that selects a test whose module binds the fact record at module
+      level, directly or through another `test` module, MUST build the record at
+      collection, before its first test.
+    rationale: >-
+      A full build takes more than TB-13-004's 10 s tier for a shared analysis,
+      so it must not run inside a test. At collection the run's other workers
+      wait on the build's lock while they would wait for collection anyway. The
+      hook reads a module's bindings and parses nothing, so it cannot see a module
+      that imports the record only inside a function: that module's first ask
+      builds the record inside a test, slower but still correct.
+    verification: >-
+      `test_the_hook_builds_when_a_selected_test_uses_the_record` in
+      `test/architecture/test_fact_record_collection.py` fails when the
+      collection hook does not build for a selection that uses the record.
+    relationships:
+    - rel_type: refines
+      spec_id: TB-13-011
+  - id: TB-13-016
+    priority: MUST_NOT
+    kind: project
+    statement: >-
+      A run that collects no module reading the fact record at import, and
+      selects no test whose module binds the record at module level, MUST NOT
+      build the record.
+    rationale: >-
+      Such a run has no use for the record, and the build costs seconds of CPU
+      at collection. A module that takes a `parametrize` value from the record
+      reads it while being collected, before any deselection, so collecting one
+      builds the record whatever the run then selects.
+    verification: >-
+      `test_the_hook_builds_nothing_when_no_selected_test_uses_it` and
+      `test_the_hook_builds_nothing_when_collection_never_loaded_the_record` in
+      `test/architecture/test_fact_record_collection.py` fail when the hook
+      builds for such a run.
     relationships:
     - rel_type: refines
       spec_id: TB-13-011

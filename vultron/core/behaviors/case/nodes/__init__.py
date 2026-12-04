@@ -34,7 +34,7 @@ Submodules:
 - ``proposal_admission_conditions``: case-actor-side admission guards (CP-05-002)
 - ``proposal_admission_actions``: case-actor-side admission writes and the
   ``Reject`` emit (CP-05-002, CP-05-004)
-- ``invite_inert_participant``: Inert-participant lifecycle nodes (ADR-0114):
+- ``invite_inert_participant``: Inert-participant lifecycle nodes (ADR-0213):
   create at invite-send time, advance VF on reply, close on Reject
 - ``suggest_actor``: Suggest-actor workflow emit and duplicate-detection nodes
 
@@ -274,7 +274,7 @@ __all__ = [
     # proposal_emits (leaf nodes)
     "EmitAcceptCaseProposalNode",
     "EmitCreateVulnerabilityCaseNode",
-    # invite_inert_participant (leaf nodes — ADR-0114)
+    # invite_inert_participant (leaf nodes — ADR-0213)
     "AdvanceInviteeVFToVendorAwareNode",
     "ApplyInviteRejectToParticipantNode",
     # invite_participant (leaf nodes)

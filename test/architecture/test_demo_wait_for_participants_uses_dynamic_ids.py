@@ -36,7 +36,7 @@ from pathlib import Path
 
 import pytest
 
-from test.architecture import _corpus
+from test.architecture import _corpus, _fact_record
 
 _DEMO_DIR = _corpus.REPO_ROOT / "vultron" / "demo"
 
@@ -46,15 +46,15 @@ _WAIT_HELPERS = (
     "wait_for_participants_on_replicas",
 )
 
-#: The demo modules that mention either helper, unparsed.  The whole demo
-#: tree, not only ``scenario/``: the calls live in ``exchange/`` and
-#: ``helpers/`` (#6954).  Paths, not trees: a module global lives for the
-#: process, and the corpus holds a tree only for the test module that parsed
-#: it (#6944).
+#: The demo modules the fact record shows calling either helper, unparsed.
+#: The whole demo tree, not only ``scenario/``: the calls live in
+#: ``exchange/`` and ``helpers/`` (#6954).  Read from the record at
+#: collection, which reads no source text in this process (#6959); paths,
+#: not trees, because a module global lives for the process.
 _CALLERS = tuple(
     path
-    for path, _source in _corpus.sources_mentioning(
-        *_WAIT_HELPERS, under=_DEMO_DIR
+    for path in _fact_record.callers_of(
+        _WAIT_HELPERS, _fact_record.facts_under(_DEMO_DIR)
     )
     if path.name != "__init__.py"
 )
@@ -138,6 +138,23 @@ def test_participant_waits_use_dynamic_actor_ids(caller: Path) -> None:
         f" {violations}. Replace with actor_obj.id_ attributes from the"
         " seeded actor objects (issue #2628)."
     )
+
+
+def test_the_record_names_a_caller_in_either_spelling() -> None:
+    """Control for the parametrization: a module calling a helper bare or
+    through its module is a caller, and one only importing it is not."""
+    calls = _fact_record.facts_of_source(
+        "helpers.wait_for_participants_on_replicas(expected_actor_ids=x)\n",
+        "vultron.demo",
+    )
+    imports = _fact_record.facts_of_source(
+        "from vultron.demo.helpers import wait_for_case_participants\n",
+        "vultron.demo",
+    )
+    files = [(_DEMO_DIR / "a.py", calls), (_DEMO_DIR / "b.py", imports)]
+    assert list(_fact_record.callers_of(_WAIT_HELPERS, files)) == [
+        _DEMO_DIR / "a.py"
+    ]
 
 
 def test_the_check_can_actually_fail() -> None:

@@ -27,7 +27,7 @@ first line:
 
 This module is the one parser of those markers. The offline architecture test
 (``test/architecture/test_ratchet_baselines_name_an_owner.py``) feeds it the
-shared corpus's cached trees; the scheduled closed-owner report
+trees it parses through the shared corpus; the scheduled closed-owner report
 (:mod:`vultron.metadata.ratchet_owners`, ARCH-18-004) reads
 :attr:`Baseline.owners` through :func:`baselines_in_source`. Neither makes a
 network call here: whether a cited owner is still open is the caller's
@@ -376,8 +376,8 @@ def baselines_in(tree: ast.AST, source: str, path: Path) -> list[Baseline]:
 
     *source* is the text *tree* was parsed from (markers are comments, which
     the tree drops); *path* is carried into each :class:`Baseline` for
-    reporting. Callers that already hold a cached parse -- the architecture
-    corpus -- pass it here rather than parsing again. A baseline grown in
+    reporting. Callers that already hold a parse -- an architecture ratchet
+    reading the corpus -- pass it here rather than parsing again. A baseline grown in
     place at module level (``|=``, ``.add()``, item assignment) is never
     terminal, whatever its literal.
     """

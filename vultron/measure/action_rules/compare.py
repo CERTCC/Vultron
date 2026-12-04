@@ -330,7 +330,7 @@ def _rule_result(
     if refusal is not None:
         return result(ResultKind.MISPLACED_RULE, reason=refusal)
     if machine_of(move) not in SCORED_MACHINES:
-        return unscored(f"move advice does not score {move} (#6677)")
+        return unscored(f"case advice does not score {move}")
     joined = [v for v in point.verdicts if _joins(rule, v, move)]
     if not joined:
         return result(

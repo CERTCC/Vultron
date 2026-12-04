@@ -2,9 +2,8 @@
 
 Lists the ``*.py`` files under ``vultron/`` and ``test/`` and reads each one's
 text on first demand, never at import: a run that selects no ratchet reads
-none of it (#6959).  ASTs are parsed lazily on first demand too, so only the
-files actually needed by each ratchet are ever parsed, and released when each
-test module ends (:func:`release_trees`).
+none of it (#6959).  A tree is parsed on demand for the call that asks and
+kept by nothing here, so it lives only while its caller holds it.
 
 Also reads ``docs/**/*.md`` text for ratchets that assert documentation prose
 against code (:func:`docs_mentioning`, :func:`all_docs`), and the Markdown, YAML
@@ -13,7 +12,9 @@ ratchets (:func:`all_prose`), each tier in one pass on its first query.  Text
 has no parse tier because these ratchets match on text.
 
 ``_fact_record.py`` holds the compact per-file summary of the same Python
-files, built once per run.
+files, built once per run: a ratchet that needs only imports, calls,
+classes, decorators or strings asks it and parses nothing, and one that
+needs a body narrows the files it parses through it.
 
 See ``notes/architecture-ratchet-corpus.md`` for the full design rationale and
 performance measurements.
@@ -189,62 +190,35 @@ def _prose() -> dict[Path, str]:
 
 
 # ---------------------------------------------------------------------------
-# Lazy AST cache — trees are parsed on first demand and held until
-# :func:`release_trees`.
+# Trees -- parsed on demand, never kept (#6959).
 #
-# Scope: one test module.  The root ``conftest.py`` releases the trees when
-# each test module finishes, because an xdist worker lives for the whole run
-# and ``--dist loadgroup`` hands it tests from nearly every module.  Held for
-# the session, the cache reached 2,214 trees in a one-process run of
-# ``test/architecture``, and the process peaked at 1,710 MiB, over the
-# worker's 1,536 MiB budget (#6944).  Each module still parses
-# a file once however many of its tests read it (TB-13-004); a later module
-# parses it again, which costs about a second per 7 MB of source.  Keep a
-# summary, not a tree, in any cache that outlives the module.
+# The corpus holds no tree.  Each tree query parses the file and hands the
+# tree to its caller, which drops it when the call that asked is done.  A
+# tree cache, even one held for a single test module, was most of a busy
+# xdist worker's peak (#6944): 2,214 trees in a one-process run of
+# ``test/architecture``, the process at 1,710 MiB.  What outlives a call is a
+# summary: the per-run fact record (``_fact_record.py``), or a path.  A
+# ratchet narrows the files it parses through the record or a substring
+# prefilter first (TB-13-002, TB-13-008); a parse costs about a second per
+# 7 MB of source.
 # ---------------------------------------------------------------------------
-_ast_cache: dict[Path, ast.AST] = {}
-
-
-def release_trees() -> None:
-    """Drop every cached tree and the definition index built from them.
-
-    The source, docs and prose text stay: each file is read once per
-    process, on first demand.  The next query parses again.
-    """
-    _ast_cache.clear()
-    _definitions.clear()
-
-
-def _parse(
-    path: Path, read: Callable[[Path], str | None], *, keep: bool
-) -> ast.AST | None:
-    """The tree of *path*: the cached one, or a parse of what *read* gives.
+def _parse(path: Path, read: Callable[[Path], str | None]) -> ast.AST | None:
+    """A fresh parse of what *read* gives for *path*.
 
     ``None`` for a file *read* gives no text for, or that does not parse.
-    With *keep* a new tree is cached until :func:`release_trees`.
     """
-    tree = _ast_cache.get(path)
-    if tree is not None:
-        return tree
     source = read(path)
     if source is None:
         return None
     try:
-        tree = ast.parse(source, filename=str(path))
+        return ast.parse(source, filename=str(path))
     except SyntaxError:
         return None
-    if keep:
-        _ast_cache[path] = tree
-    return tree
 
 
-def _get_tree(path: Path, *, keep: bool = True) -> ast.AST | None:
-    """Return the cached AST for *path*, parsing on first access.
-
-    With ``keep=False`` a tree not yet cached is parsed and returned without
-    being cached, for a one-pass scan (see :func:`all_trees`).
-    """
-    return _parse(path, _source, keep=keep)
+def _get_tree(path: Path) -> ast.AST | None:
+    """A fresh parse of listed file *path*, its text kept for the process."""
+    return _parse(path, _source)
 
 
 def _read_listed_once(path: Path) -> str | None:
@@ -255,13 +229,13 @@ def _read_listed_once(path: Path) -> str | None:
 def parse_once(path: Path) -> ast.AST | None:
     """Parse listed file *path* holding neither its text nor its tree.
 
-    A tree or text the process already holds is reused.  For a one-pass
-    scan over every file that keeps only a summary, such as the fact-record
-    build (``_fact_record.py``): it leaves no corpus behind in its process.
+    Text the process already holds is reused.  For a one-pass scan over
+    every file that keeps only a summary, such as the fact-record build
+    (``_fact_record.py``): it leaves no corpus behind in its process.
     ``None`` for a file that is not listed, cannot be read, or does not
     parse.
     """
-    return _parse(path, _read_listed_once, keep=False)
+    return _parse(path, _read_listed_once)
 
 
 # ---------------------------------------------------------------------------
@@ -305,53 +279,64 @@ def in_repo(paths: Iterable[Path]) -> tuple[Path, ...]:
     return found
 
 
-def tree_of(path: Path, *, keep: bool = True) -> ast.AST:
-    """The cached parse of corpus file *path*, for a ratchet that has already
-    chosen it by its text (``SyntaxError`` if it is absent or does not
-    parse).  *keep* is as for :func:`all_trees`."""
-    tree = _get_tree(path, keep=keep)
+def tree_of(path: Path) -> ast.AST:
+    """A fresh parse of corpus file *path*, for a ratchet that has already
+    chosen it, by the record or by its text (``SyntaxError`` if it is absent
+    or does not parse).  Nothing keeps the tree: a test that reads one file
+    twice parses it twice, so read it once and pass the tree on."""
+    tree = _get_tree(path)
     if tree is None:
         raise SyntaxError(f"{path} does not parse")
     return tree
 
 
 def files_mentioning(
-    *fragments: str, under: Path, keep: bool = True
+    *fragments: str, under: Path
 ) -> Iterator[tuple[Path, ast.AST]]:
     """Yield ``(path, tree)`` for each readable listed file under *under*
     containing any fragment.
 
     Applies a plain substring prefilter before parsing — O(n) over source
     bytes, keeping per-ratchet cost proportional to match count rather than
-    total file count (TB-13-001, TB-13-002, TB-13-008).  *keep* is as for
-    :func:`all_trees`.
+    total file count (TB-13-001, TB-13-002, TB-13-008).  Each tree is parsed
+    as it is yielded and kept by nothing here, so a scan that takes each
+    tree's answer before asking for the next holds one tree at a time.
     """
     for path, source in _readable_under(under):
         if not any(fragment in source for fragment in fragments):
             continue
-        tree = _get_tree(path, keep=keep)
+        tree = _get_tree(path)
         if tree is not None:
             yield path, tree
 
 
-def all_trees(
-    under: Path, *, keep: bool = True
-) -> Iterator[tuple[Path, ast.AST]]:
-    """Yield ``(path, tree)`` for every cached ``.py`` file under *under*.
+def trees_of(paths: Iterable[Path]) -> Iterator[tuple[Path, ast.AST]]:
+    """Yield ``(path, tree)`` for each of *paths* that parses, parsed as
+    yielded.
+
+    For a ratchet that chose its files from the fact record
+    (``_fact_record.py``), which answers without a parse: only the files
+    the record names are parsed, so the record's selection is the
+    prefilter (TB-13-002).  A file chosen by a call or a string literal
+    holds that name or literal as plain text.  One chosen by an import may
+    not hold the module's dotted path: the record resolves a relative
+    import, so ``from ..adapters import x`` names ``vultron.core.adapters``.
+    """
+    for path in paths:
+        tree = _get_tree(path)
+        if tree is not None:
+            yield path, tree
+
+
+def all_trees(under: Path) -> Iterator[tuple[Path, ast.AST]]:
+    """Yield ``(path, tree)`` for every listed ``.py`` file under *under*
+    that parses, each parsed as it is yielded.
 
     Escape hatch for ratchets that have no useful prefilter fragment.
-    TB-13-002.
-
-    ``keep=False`` is for a one-pass scan over more files than a module
-    should hold at once, such as a ``functools.cache`` derivation that keeps
-    only a summary: each tree not already cached is parsed, yielded and
-    dropped, so the scan holds one tree at a time, not hundreds (#6944).
-    Take each tree's summary before asking for the next.
+    TB-13-002.  As with :func:`files_mentioning`, take each tree's answer
+    before asking for the next, so the scan holds one tree at a time.
     """
-    for path in _paths_under(under):
-        tree = _get_tree(path, keep=keep)
-        if tree is not None:
-            yield path, tree
+    return trees_of(_paths_under(under))
 
 
 def sources_mentioning(
@@ -707,13 +692,8 @@ def defaulted_parameters(
 
 
 # ---------------------------------------------------------------------------
-# Definition lookup — the cached AST node for a live function object.
+# Definition lookup — the AST node for a live function object.
 # ---------------------------------------------------------------------------
-_definitions: dict[
-    Path, dict[int, ast.FunctionDef | ast.AsyncFunctionDef]
-] = {}
-
-
 @functools.cache
 def _cached_path(source_file: str) -> Path | None:
     """The corpus key for *source_file*, resolving symlinks only on a miss.
@@ -733,29 +713,29 @@ def _cached_path(source_file: str) -> Path | None:
 def _definitions_in(
     path: Path,
 ) -> dict[int, ast.FunctionDef | ast.AsyncFunctionDef]:
-    """Every function definition in *path*, keyed by each line it starts on.
+    """Every function definition in a fresh parse of *path*, keyed by each
+    line it starts on.
 
     A decorated function's code object starts on its first decorator, an
     undecorated one on ``def``; both lines index the node.  Only statement
     bodies are searched — a definition is always a statement — so no
-    expression subtree is visited.
+    expression subtree is visited.  The index is not kept: the node a caller
+    takes holds its own subtree, and the rest of the tree is freed.
     """
-    if path not in _definitions:
-        index: dict[int, ast.FunctionDef | ast.AsyncFunctionDef] = {}
-        tree = _get_tree(path)
-        pending: list[ast.AST] = [tree] if tree is not None else []
-        while pending:
-            node = pending.pop()
-            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
-                index[node.lineno] = node
-                if node.decorator_list:
-                    index[node.decorator_list[0].lineno] = node
-            for field in ("body", "orelse", "finalbody", "handlers", "cases"):
-                children = getattr(node, field, None)
-                if isinstance(children, list):
-                    pending.extend(children)
-        _definitions[path] = index
-    return _definitions[path]
+    index: dict[int, ast.FunctionDef | ast.AsyncFunctionDef] = {}
+    tree = _get_tree(path)
+    pending: list[ast.AST] = [tree] if tree is not None else []
+    while pending:
+        node = pending.pop()
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            index[node.lineno] = node
+            if node.decorator_list:
+                index[node.decorator_list[0].lineno] = node
+        for field in ("body", "orelse", "finalbody", "handlers", "cases"):
+            children = getattr(node, field, None)
+            if isinstance(children, list):
+                pending.extend(children)
+    return index
 
 
 def definition_at(
@@ -771,18 +751,19 @@ def definition_at(
     return _definitions_in(path)[line]
 
 
-def function_definition(
+def function_place(
     fn: object, mentioning: tuple[str, ...] = ()
-) -> ast.FunctionDef | ast.AsyncFunctionDef | None:
-    """The cached AST definition of the live function *fn*, if in the corpus.
+) -> tuple[Path, int] | None:
+    """``(path, line)`` of the live function *fn*'s definition, parsing
+    nothing: the corpus file it is in and the line its code starts on (the
+    ``def`` line, or the first decorator's).
 
-    For ratchets that start from a live object (a routed use case, a factory)
-    rather than from a file scan: the definition comes from the shared parse,
-    so no source is re-read through ``inspect`` and nothing is parsed twice
-    (TB-13-001, TB-13-003).  With *mentioning*, a file containing none of the
-    fragments is skipped unparsed, as :func:`files_mentioning` does
-    (TB-13-002, TB-13-008).  ``None`` for a function outside ``vultron/`` and
-    ``test/``, without a code object, or in a file the prefilter skips.
+    With *mentioning*, a file containing none of the fragments gives
+    ``None``, as :func:`files_mentioning` skips it (TB-13-002, TB-13-008).
+    ``None`` too for a function outside ``vultron/`` and ``test/``, without
+    a code object, or in a file that cannot be read.  For a ratchet that
+    asks about many functions of one file: group them by path, parse the
+    file once (:func:`definitions_by_line`), and keep a summary.
     """
     try:
         fn = inspect.unwrap(fn)  # type: ignore[arg-type]
@@ -799,7 +780,34 @@ def function_definition(
         return None
     if mentioning and not any(f in source for f in mentioning):
         return None
-    return _definitions_in(path).get(code.co_firstlineno)
+    return path, code.co_firstlineno
+
+
+def definitions_by_line(
+    path: Path,
+) -> dict[int, ast.FunctionDef | ast.AsyncFunctionDef]:
+    """Every function definition in a fresh parse of corpus file *path*,
+    keyed by each line it starts on (:func:`function_place`'s line)."""
+    return _definitions_in(path)
+
+
+def function_definition(
+    fn: object, mentioning: tuple[str, ...] = ()
+) -> ast.FunctionDef | ast.AsyncFunctionDef | None:
+    """The AST definition of the live function *fn*, if in the corpus.
+
+    For ratchets that start from a live object (a routed use case, a factory)
+    rather than from a file scan: the definition comes from a parse of the
+    corpus's text, so no source is re-read through ``inspect`` (TB-13-001,
+    TB-13-003).  Each call parses the file afresh: a ratchet asking about
+    many functions groups them with :func:`function_place` instead.
+    *mentioning* and ``None`` are as for :func:`function_place`.
+    """
+    place = function_place(fn, mentioning)
+    if place is None:
+        return None
+    path, line = place
+    return _definitions_in(path).get(line)
 
 
 # ---------------------------------------------------------------------------

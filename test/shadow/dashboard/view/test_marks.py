@@ -18,6 +18,7 @@ from typing import Any
 import pytest
 
 from test.shadow.dashboard.view._support import NAMES, VENDOR, narrative_line
+from test.shadow.wording import MARK_ICONS
 from vultron.core.states.cs import CS
 from vultron.core.states.cs_invariants import CSEvent
 from vultron.core.states.rm import RM
@@ -27,7 +28,11 @@ from vultron.measure.advice import (
     HindsightMark,
     NarrativeMark,
 )
-from vultron.measure.advice.hindsight import DID_AS_WELL, NO_STATE_CHANGE
+from vultron.measure.advice.hindsight import (
+    CONSENT_ONLY,
+    DID_AS_WELL,
+    NO_STATE_CHANGE,
+)
 from vultron.measure.standing import CSMove, RMMove
 from vultron.shadow.dashboard import view
 from vultron.shadow.dashboard.view import marks
@@ -63,7 +68,17 @@ def test_every_hindsight_mark_has_an_icon_of_its_own_shape() -> None:
     assert len(set(marks.HINDSIGHT_ICONS.values())) == len(HindsightMark)
     assert marks.HINDSIGHT_ICONS[HindsightMark.BEST] == "⭐"
     assert marks.HINDSIGHT_ICONS[HindsightMark.CHANCE] == "🎲"
-    assert marks.HINDSIGHT_ICONS[HindsightMark.NOT_A_MOVE] == "💬"
+    assert marks.HINDSIGHT_ICONS[HindsightMark.NEUTRAL] == "➖"
+    assert marks.HINDSIGHT_ICONS[HindsightMark.NOT_GRADED] == "🔘"
+
+
+def test_every_mark_label_is_one_of_the_seven_and_none_is_empty() -> None:
+    """#6888 AC-1: every line's mark is one of ⭐ 👍 ⚠️ ➖ 👎 🎲 🔘, and no
+    label says "not a move"."""
+    assert set(marks.HINDSIGHT_ICONS.values()) == MARK_ICONS
+    assert all(
+        mark.value and "move" not in mark.value for mark in HindsightMark
+    )
 
 
 def test_a_marked_row_carries_its_mark_beside_its_log_index() -> None:
@@ -96,14 +111,21 @@ def test_a_case_wide_move_names_no_participant_in_its_note() -> None:
 
 
 def test_a_line_that_is_not_graded_says_why() -> None:
-    mark = _marked(mark=HindsightMark.NOT_A_MOVE, note=NO_STATE_CHANGE)
+    mark = _marked(mark=HindsightMark.NOT_GRADED, note=CONSENT_ONLY)
     (row,) = marks.marked_narrative_rows([narrative_line()], NAMES, [mark])
-    assert row[marks.HINDSIGHT_COLUMN] == "💬 not a move"
+    assert row[marks.HINDSIGHT_COLUMN] == "🔘 not graded"
+    assert row[marks.HINDSIGHT_NOTE_COLUMN] == CONSENT_ONLY
+
+
+def test_a_line_that_changes_no_state_is_neutral_and_says_why() -> None:
+    mark = _marked(mark=HindsightMark.NEUTRAL, note=NO_STATE_CHANGE)
+    (row,) = marks.marked_narrative_rows([narrative_line()], NAMES, [mark])
+    assert row[marks.HINDSIGHT_COLUMN] == "➖ neutral"
     assert row[marks.HINDSIGHT_NOTE_COLUMN] == NO_STATE_CHANGE
 
 
 def test_a_marked_row_keeps_every_narrative_column_in_order() -> None:
-    mark = _marked(mark=HindsightMark.NOT_A_MOVE, note=NO_STATE_CHANGE)
+    mark = _marked(mark=HindsightMark.NEUTRAL, note=NO_STATE_CHANGE)
     (plain,) = view.narrative_rows([narrative_line()], NAMES)
     (row,) = marks.marked_narrative_rows([narrative_line()], NAMES, [mark])
     assert [c for c in row if not c.startswith("Hindsight")] == list(plain)

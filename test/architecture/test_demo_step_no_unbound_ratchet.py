@@ -1060,7 +1060,7 @@ def _demo_module_paths() -> tuple[pathlib.Path, ...]:
     The one subject set both checks scan, so the non-empty guard below covers
     both and neither can narrow without the other noticing (TB-13-002).
     Paths, not trees: this cache lives for the process, and the corpus
-    holds a tree only for the module that parsed it (#6944).
+    keeps no tree past the call that parsed it (#6959).
     """
     return tuple(
         path

@@ -71,7 +71,7 @@ def test_each_band_keeps_the_advices_order_and_no_score_column(
         advice.bands, view.band_views(advice, {}), strict=True
     ):
         assert band.moves
-        assert [r["Move"] for r in band_view.rows] == [
+        assert [r["Option"] for r in band_view.rows] == [
             m.move.name.partition(".")[2].replace("_", " ").capitalize()
             for m in band.moves
         ]
@@ -202,7 +202,7 @@ def test_an_unbanded_move_reads_its_own_reason_whatever_it_is(
     )
     (row,) = view.unbanded_rows(with_reason, NAMES)
     assert row["Why no band"] == "it waits on an unseen event"
-    assert set(row) == {"Who", "Machine", "Move", "From → to", "Why no band"}
+    assert set(row) == {"Who", "Machine", "Option", "From → to", "Why no band"}
 
 
 @pytest.mark.spec("SHD-03-003")
@@ -281,7 +281,7 @@ def test_a_band_view_refuses_shades_that_miss_its_rows(
             band=band,
             title="x",
             collapsed=band is Band.UNHELPFUL,
-            rows=({"Move": "x"},),
+            rows=({"Option": "x"},),
             shades=shades,
             empty="none",
         )

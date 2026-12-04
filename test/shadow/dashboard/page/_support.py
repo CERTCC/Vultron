@@ -55,7 +55,7 @@ COLUMNS = {
         "Mark",
         "Who",
         "Machine",
-        "Move",
+        "Option",
         "From → to",
         "Yours",
         "Harms by vendor",
@@ -65,17 +65,17 @@ COLUMNS = {
         "Mark",
         "Who",
         "Machine",
-        "Move",
+        "Option",
         "From → to",
         "Yours",
         "Harms by vendor",
         "Dominated by",
     ],
-    "Unhelpful": ["Who", "Machine", "Move", "From → to", "Harms by vendor"],
-    "Moves with no band": [
+    "Unhelpful": ["Who", "Machine", "Option", "From → to", "Harms by vendor"],
+    "Options with no band": [
         "Who",
         "Machine",
-        "Move",
+        "Option",
         "From → to",
         "Why no band",
     ],
@@ -99,7 +99,7 @@ COLUMNS = {
 BACKGROUND = re.compile(r"background-color: (#[0-9a-f]{6})")
 
 #: The tables a scoreboard draws, which follow the picked point.
-SCOREBOARD = ("Participants", "Harm-free", "Trade-off", "Moves with no band")
+SCOREBOARD = ("Participants", "Harm-free", "Trade-off", "Options with no band")
 
 
 def page_frame(at: AppTest, heading: str) -> Dataframe:

@@ -30,6 +30,7 @@ fails the check (ARCH-18-005).
 """
 
 import ast
+import functools
 from pathlib import Path
 
 import pytest
@@ -184,14 +185,17 @@ def _unprojected_calls(
     return found
 
 
-def _core_calls() -> list[tuple[str, str, int]]:
-    return [
+@functools.cache
+def _core_calls() -> tuple[tuple[str, str, int], ...]:
+    """Every unprojected rebuild under core, found once per process: a
+    summary both tests read, where the trees are not kept (#6959)."""
+    return tuple(
         call
         for path, tree in _corpus.files_mentioning(
             "validate_", "**", under=_CORE
         )
         for call in _unprojected_calls(path, tree)
-    ]
+    )
 
 
 @pytest.mark.spec("ARCH-20-012")
