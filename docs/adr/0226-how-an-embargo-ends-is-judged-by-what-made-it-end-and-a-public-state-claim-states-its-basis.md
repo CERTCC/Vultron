@@ -76,7 +76,7 @@ How do the measures tell a planned disclosure from a leak, a participant's breac
 
 Chosen option: "A planned disclosure follows a normal end, and a public-state claim states its basis", because it is the only option that tells all four bad endings apart without rewarding a participant that breaks the embargo, and it lets the measures read a log from any implementation.
 
-The decision has six parts.
+The decision has seven parts.
 
 1. **A planned disclosure follows a normal end.**
    A publication counts as planned only when the embargo has already ended on its own terms: at its end time, or early because fixes are ready or deployed.

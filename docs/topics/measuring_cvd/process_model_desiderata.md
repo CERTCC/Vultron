@@ -160,7 +160,7 @@ The desideratum of an embargo exit on its own terms before public awareness, a p
 Public awareness and a public exploit each end an active embargo (VP-09-001).
 Thus any $\evEx$ after $\evP$ or $\evX$ is $\evExThreat$.
 Observed attacks SHOULD also end an active embargo (VP-09-003), and in this codebase the CASE_MANAGER does not commit an active embargo beside observed attacks (CSB-18-004).
-Thus $\evEx$ after $\evA$ is also $\evExThreat$.
+Thus, in this codebase, $\evEx$ after $\evA$ is also $\evExThreat$.
 
 The desideratum $\evExOwn \prec \evP$ shows that the embargo ended as planned.
 Disclosure did not force the end of the embargo.
@@ -278,7 +278,7 @@ The planning interview for issue [#6450](https://github.com/CERTCC/Vultron/issue
 
 The desideratum remains in the baseline table because the research may still use it.
 Issue [#6501](https://github.com/CERTCC/Vultron/issues/6501) proposes an optional dependency graph between participants, which could replace it.
-Move advice does not use $\evV_i \prec \evF_j$ ([ADR-0200](../../adr/0200-move-advice-puts-moves-in-bands-by-outcome-shift-not-by-one-case-score.md)).
+Case advice does not use $\evV_i \prec \evF_j$ ([ADR-0200](../../adr/0200-move-advice-puts-moves-in-bands-by-outcome-shift-not-by-one-case-score.md)).
 
 ### Deployers
 

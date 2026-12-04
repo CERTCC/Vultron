@@ -167,7 +167,7 @@ Embargo Management (EM) is per-case, and Participant Embargo Consent (PEC) is pe
     | RSVP deadline | The time by which an invited participant must answer an embargo Invite |
     | Pocket veto | An embargo Invite that reaches its RSVP deadline without an answer, so the consent row moves to `TIMED_OUT` |
     | Lapse | A participant lapses when it agreed to an earlier embargo, but has not agreed to the revision that is now active |
-    | Threat signal | Public awareness, a public exploit, or observed attacks, each of which ends an active embargo early |
+    | Threat signal | Public awareness, a public exploit, or observed attacks; the first two end an active embargo early, and observed attacks should (VP-09-003) |
 
     The [Glossary](../../reference/glossary.md#embargo-and-timing) defines each term.
 

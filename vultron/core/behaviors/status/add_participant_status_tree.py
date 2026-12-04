@@ -258,9 +258,9 @@ def add_participant_status_tree(
     none, directly to the case ledger and fans it out to participants
     (RSH-01-003, RSH-04-006).  ``ThreatTerminationBranchNode`` then runs
     directly, in the same act, and ends the embargo when the case's
-    CaseStatus has P=True, X=True, or A=True (RSH-03-001 to RSH-03-003): the
-    adoption is also the authorization of that teardown, so no second gate
-    asks again (ADR-0166).  A ``FailureIsSuccess`` wrapper keeps the act when
+    CaseStatus has P=True, X=True, or A=True (RSH-03-001 to RSH-03-003,
+    RSH-03-007): the adoption is also the authorization of that teardown, so
+    no second gate asks again (ADR-0166).  A ``FailureIsSuccess`` wrapper keeps the act when
     the teardown itself fails, so ``PxaEmInvariantDiagnosticNode`` still
     reads the post-teardown EM and commits a CSB-18 note when an adopted P, X
     or A sits beside an embargo that is still in force (CSB-18-002..004,

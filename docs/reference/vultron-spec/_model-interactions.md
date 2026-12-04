@@ -229,7 +229,8 @@ from vultron.metadata.specs.docs_render import requirement_callout; print(requir
 !!! note "One authorization covers the teardown"
     The adoption gate is the only authorization point.
     The Case Owner's authorization of a non-owner's P, X or A value, or the Case Owner's own report of it, also authorizes the embargo teardown that the value calls for.
-    No second approval is asked, so the case never settles with public awareness, a public exploit or observed attacks beside an active embargo, which the cross-machine invariants of [§8.3 Case State as a Compound Tuple](tracking-models.md#83-case-state-as-a-compound-tuple) forbid.
+    No second approval is asked, so the case never settles with public awareness or a public exploit beside an active embargo, which the cross-machine invariants of [§8.3 Case State as a Compound Tuple](tracking-models.md#83-case-state-as-a-compound-tuple) forbid.
+    Observed attacks beside an active embargo are allowed, but the embargo is recommended to end (VP-09-003).
     The invariants are judged when each CASE_MANAGER act commits: inside the adopting act, the adopted status is recorded just before the termination.
     A policy that must delay a teardown decides at adoption, by not adopting yet.
     If the teardown fails for another reason, the reference implementation records the contradiction as a diagnostic note on the case rather than leaving it silent.

@@ -1030,8 +1030,9 @@ groups:
       (VP-06-001). EC activates a revision, so it is refused as EA is
       (EMB-02-002), before the commit (CLP-10-009). A refusal is not an act,
       so it carries no ET. The P/X/A fact causes the termination, not the EC
-      (EMB-03-003): the act that adopts P, X or A ends the embargo (RSH-03-001,
-      ADR-0210). EJ differs (EMB-04-002): it is committed, so its act can end
+      (EMB-03-003): the act that adopts P or X ends the embargo (RSH-03-001,
+      ADR-0210), and in this codebase so does the act that adopts A (RSH-03-007).
+      EJ differs (EMB-04-002): it is committed, so its act can end
       the embargo.
     note: >-
       Restated to match the received EC tree, which refuses the activation in
