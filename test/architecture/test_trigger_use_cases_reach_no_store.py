@@ -99,9 +99,6 @@ KNOWN_TRIGGER_STORE_REACHES: Mapping[str, int] = MappingProxyType(
     {
         # #6606: the actor, embargo, sync and note triggers and the shared base.
         "vultron/core/use_cases/triggers/actor/_peers.py::_record_named_peer::dl.read": 6606,
-        "vultron/core/use_cases/triggers/actor/participant_role.py::SvcOfferCaseParticipantRoleUseCase._execute_act::resolve_case(req.case_id, self._dl)": 6606,
-        "vultron/core/use_cases/triggers/actor/participant_role.py::SvcOfferCaseParticipantRoleUseCase._execute_act::resolve_case_manager_id(case, self._dl)": 6606,
-        "vultron/core/use_cases/triggers/actor/participant_role.py::SvcOfferCaseParticipantRoleUseCase._execute_act::dl=self._dl": 6606,
         "vultron/core/use_cases/triggers/embargo/accept.py::SvcAcceptEmbargoUseCase._prepare::dl = self._dl": 6606,
         "vultron/core/use_cases/triggers/embargo/reject.py::SvcRejectEmbargoUseCase._prepare::dl = self._dl": 6606,
         "vultron/core/use_cases/triggers/embargo/terminate.py::SvcTerminateEmbargoUseCase._prepare::dl = self._dl": 6606,

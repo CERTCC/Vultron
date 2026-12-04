@@ -23,21 +23,27 @@ import json
 import logging
 from datetime import datetime
 
+from py_trees.common import Status
+
+from vultron.core.behaviors.act_key_scope import with_act_keys
+from vultron.core.behaviors.act_keys import CASE_ID
+from vultron.core.behaviors.bridge import BTBridge
 from vultron.core.behaviors.bridge.act_instant import open_act
+from vultron.core.behaviors.sender.send_tree import sender_side_bt
+from vultron.core.behaviors.trigger_lookups import (
+    RequireCaseManagerNode,
+    RequireTriggerCaseNode,
+    with_trigger_lookups,
+)
 from vultron.core.models.use_case_result import RoleOfferResult
-from vultron.core.participants.authority import resolve_case_manager_id
 from vultron.core.ports.case_outbox import CaseOutboxPersistence
 from vultron.core.ports.clock import ClockPort
 from vultron.core.ports.trigger_activity import TriggerActivityPort
-from vultron.core.use_cases.triggers._helpers import (
-    resolve_case,
-    send_case_actor_activity,
-)
 from vultron.core.use_cases.triggers.requests import (
     OfferCaseParticipantRoleTriggerRequest,
 )
 from vultron.errors import (
-    VultronNotFoundError,
+    VultronValidationError,
 )
 
 logger = logging.getLogger(__name__)
@@ -59,7 +65,8 @@ class SvcOfferCaseParticipantRoleUseCase:
     Raises ``VultronNotFoundError`` before anything is built when the case is
     not held, or names no CASE_MANAGER (PCR-08-011): a case always has one
     (CM-02-014), so its absence is a fault, never a direct send to the target
-    (CM-24-014).
+    (CM-24-014).  Both are found by lookup nodes at the front of its one
+    tree, ahead of the send (BT-25-009).
 
     See SE-08-003, ADR-0039.
     """
@@ -91,18 +98,13 @@ class SvcOfferCaseParticipantRoleUseCase:
             )
         factory = self._trigger_activity
         req = self._request
-        case = resolve_case(req.case_id, self._dl)
-        # The Offer goes to the CASE_MANAGER or nowhere (CM-33-001,
-        # PCR-08-011).
-        if resolve_case_manager_id(case, self._dl) is None:
-            raise VultronNotFoundError(
-                "CASE_MANAGER", f"(for case '{case.id_}')"
-            )
+        case_id = req.case_id
         built: dict[str, str] = {}
+        result_out: dict[str, object] = {}
 
         def _build_offer(case_manager_id: str) -> list[str]:
             activity_id, activity_dict = factory.offer_case_participant_role(
-                case_id=case.id_,
+                case_id=case_id,
                 role=req.role,
                 target_actor_id=req.target_actor_id,
                 actor=req.actor_id,
@@ -116,22 +118,38 @@ class SvcOfferCaseParticipantRoleUseCase:
             )
             return [activity_id]
 
-        send_case_actor_activity(
-            dl=self._dl,
-            case_id=case.id_,
-            actor_id=req.actor_id,
-            trigger_activity=factory,
-            failure_label="SvcOfferCaseParticipantRoleUseCase",
-            activity_builder=_build_offer,
-            at=at,
+        # The case, then its CASE_MANAGER, found in the tree (BT-25-009):
+        # the Offer goes to the CASE_MANAGER or nowhere (CM-33-001,
+        # PCR-08-011).  The driving adapter promoted the case reference to
+        # the case's full id (ADR-0032).
+        tree = with_trigger_lookups(
+            sender_side_bt(case_id=case_id, activity_builder=_build_offer),
+            [
+                with_act_keys(lookup, {CASE_ID: case_id})
+                for lookup in (
+                    RequireTriggerCaseNode(result_out),
+                    RequireCaseManagerNode(result_out),
+                )
+            ],
         )
+        result = BTBridge(
+            datalayer=self._dl, trigger_activity=factory
+        ).execute_with_setup(tree, actor_id=req.actor_id, at=at)
+        if result.status != Status.SUCCESS:
+            error = result_out.get("error")
+            if isinstance(error, Exception):
+                raise error
+            raise VultronValidationError(
+                "SvcOfferCaseParticipantRoleUseCase failed:"
+                f" {BTBridge.get_failure_reason(tree)}"
+            )
         activity_id, activity_dict = built["activity_id"], built["activity"]
         logger.info(
             "SvcOfferCaseParticipantRoleUseCase: queued Offer(CaseParticipantRole)"
             " '%s' for case '%s' role '%s' → actor '%s', sent to the"
             " CASE_MANAGER '%s'",
             activity_id,
-            case.id_,
+            case_id,
             req.role,
             req.target_actor_id,
             built["case_manager_id"],

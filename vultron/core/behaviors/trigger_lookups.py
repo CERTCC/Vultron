@@ -61,6 +61,7 @@ from vultron.core.behaviors.node_logger import (
     fail_with_reason,
 )
 from vultron.core.models.report import VulnerabilityReport
+from vultron.core.participants.authority import resolve_case_manager_id
 from vultron.core.services.participant_rm_state import (
     current_participant_rm_state,
 )
@@ -73,6 +74,7 @@ from vultron.errors import (
 
 __all__ = [
     "RecordExecutingActorRMStateNode",
+    "RequireCaseManagerNode",
     "RequireExecutingActorNode",
     "RequireHeldCaseInviteNode",
     "RequireStoredObjectNode",
@@ -231,6 +233,36 @@ class RequireTriggerCaseNode(TriggerLookupNode):
         if self.datalayer.read_case(case_id) is None:
             return self._refuse(
                 VultronNotFoundError("VulnerabilityCase", case_id)
+            )
+        return Status.SUCCESS
+
+
+class RequireCaseManagerNode(TriggerLookupNode):
+    """Refuse a trigger whose case names no CASE_MANAGER to address.
+
+    A case always has a CASE_MANAGER (CM-02-014), so a trigger whose act
+    goes to it or nowhere (PCR-08-011) refuses a case that names none with
+    ``VultronNotFoundError("CASE_MANAGER", …)`` (HTTP 404), and never sends
+    the act to anyone else (CM-24-014).  Reads ``/case_id``, seeded as
+    :class:`RequireTriggerCaseNode`'s is; a missing case is that node's to
+    refuse, ahead of this one.
+    """
+
+    READS = (CASE_ID,)
+
+    def update(self) -> Status:
+        if (f := self._require_datalayer()) is not None:
+            return f
+        assert self.datalayer is not None
+        case_id = act_value(self, CASE_ID, str)
+        # The case lookup ahead of this node found the case; one gone since
+        # is a Regime 1 anomaly (ADR-0087), not the trigger's refusal.
+        case, failure = self._require_case(case_id)
+        if failure is not None:
+            return failure
+        if resolve_case_manager_id(case, self.datalayer) is None:
+            return self._refuse(
+                VultronNotFoundError("CASE_MANAGER", f"(for case '{case_id}')")
             )
         return Status.SUCCESS
 

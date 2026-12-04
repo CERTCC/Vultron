@@ -27,6 +27,10 @@ import pytest
 from py_trees.common import Status
 
 from test.core.behaviors.bt_harness import BlackboardKeyProbe, BTTestScenario
+from test.support.case_manager import (
+    CASE_MANAGER_ID,
+    make_case_with_case_manager,
+)
 from test.support.objects import authored_at, make
 from test.support.received import archive_received, case_stub
 from vultron.core.behaviors.act_inputs import tree_inputs
@@ -41,6 +45,7 @@ from vultron.core.behaviors.report.nodes.offer_lookup import (
 )
 from vultron.core.behaviors.trigger_lookups import (
     RecordExecutingActorRMStateNode,
+    RequireCaseManagerNode,
     RequireExecutingActorNode,
     RequireHeldCaseInviteNode,
     RequireStoredObjectNode,
@@ -143,6 +148,30 @@ def test_unknown_case_is_not_found(bt_scenario: BTTestScenario) -> None:
     assert isinstance(error, VultronNotFoundError)
     assert "VulnerabilityCase" in str(error)
     assert missing in str(error)
+
+
+@pytest.mark.spec("PCR-08-011")
+def test_a_case_naming_its_case_manager_passes(
+    bt_scenario: BTTestScenario,
+) -> None:
+    managed = make_case_with_case_manager(bt_scenario.dl, CASE_MANAGER_ID)
+    out: dict[str, object] = {}
+    result = bt_scenario.run(RequireCaseManagerNode(out), case_id=managed.id_)
+    bt_scenario.assert_success(result)
+    assert "error" not in out
+
+
+@pytest.mark.spec("PCR-08-011")
+def test_a_case_naming_no_case_manager_is_not_found(
+    bt_scenario: BTTestScenario, case: VulnerabilityCase
+) -> None:
+    out: dict[str, object] = {}
+    result = bt_scenario.run(RequireCaseManagerNode(out), case_id=case.id_)
+    bt_scenario.assert_failure(result)
+    error = out["error"]
+    assert isinstance(error, VultronNotFoundError)
+    assert "CASE_MANAGER" in str(error)
+    assert case.id_ in str(error)
 
 
 def test_case_lookup_declares_no_seeded_case_key() -> None:

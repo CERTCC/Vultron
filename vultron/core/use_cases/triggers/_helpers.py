@@ -22,23 +22,15 @@ framework imports allowed here.
 """
 
 import logging
-from collections.abc import Callable
-from datetime import datetime
 from typing import NamedTuple
 
-from py_trees.common import Status
-
-from vultron.core.behaviors.bridge import BTBridge
-from vultron.core.behaviors.sender.send_tree import sender_side_bt
 from vultron.core.behaviors.sender_entitlement import is_case_owner
 from vultron.core.models._helpers import _as_id
 from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.case_participant import CaseParticipant
 from vultron.core.models.protocols import PersistableModel
-from vultron.core.ports.case_outbox import CaseOutboxPersistence
 from vultron.core.ports.case_persistence import CasePersistence
 from vultron.core.ports.received_activity_loader import ReceivedActivityLoader
-from vultron.core.ports.trigger_activity import TriggerActivityPort
 from vultron.core.predicates.addressing import (
     distinct_recipients,
     normalise_actor_id,
@@ -349,27 +341,3 @@ def _resolve_embargo_id_from_proposal_id(
     raise VultronValidationError(
         f"No embargo found for proposal '{proposal_id}' in case '{case.id_}'."
     )
-
-
-def send_case_actor_activity(
-    *,
-    dl: CaseOutboxPersistence,
-    case_id: str,
-    actor_id: str,
-    trigger_activity: TriggerActivityPort | None,
-    failure_label: str,
-    activity_builder: Callable[[str], list[str]],
-    at: datetime,
-) -> None:
-    """Send an activity to the case manager via the sender-side BT.
-
-    *at* is the calling trigger's act instant, which the tree run carries
-    as ``/at`` (ADR-0176).
-    """
-    bridge = BTBridge(datalayer=dl, trigger_activity=trigger_activity)
-    tree = sender_side_bt(case_id=case_id, activity_builder=activity_builder)
-    result = bridge.execute_with_setup(tree, actor_id=actor_id, at=at)
-    if result.status != Status.SUCCESS:
-        raise VultronValidationError(
-            f"{failure_label} failed: {BTBridge.get_failure_reason(tree)}"
-        )
