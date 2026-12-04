@@ -57,11 +57,9 @@ from vultron.core.ports.received_activity_loader import ReceivedActivityLoader
 from vultron.core.ports.sync_activity import SyncActivityPort
 from vultron.core.ports.trigger_activity import TriggerActivityPort
 from vultron.core.ports.wire_render import WireRenderPort
-from vultron.core.use_cases.triggers._helpers import resolve_case
 from vultron.core.use_cases.triggers.request_bodies import CaseTriggerRequest
 from vultron.errors import (
     VultronBTInternalError,
-    VultronNotFoundError,
     VultronValidationError,
     VultronWiringError,
 )
@@ -394,21 +392,22 @@ class SvcBTTriggerBase[TriggerResultT: TriggerResult](ABC):
         ahead of its own tree (BT-15-001, BT-15-003, CLP-10-005).  A decision
         whose commit is refused is logged and the trigger's own tree still
         runs, and judges the case
-        as it stands (CLP-10-025).  What :meth:`_prepare` read before the
-        decision may be stale by then, so a trigger's tree re-reads the case
-        state it acts on in its nodes: the register and the lifecycle refuse
-        a change the decision forbade, such as activating a revision the
-        termination cancelled.  Unchanged when the trigger takes no clock
-        decision (:meth:`_clock_decisions`), names no case, or names one
-        this store does not hold, which the trigger reports itself.
+        as it stands (CLP-10-025).  What a lookup found before the decision
+        may be stale by then, so a trigger's tree re-reads the case state it
+        acts on in its nodes: the register and the lifecycle refuse a change
+        the decision forbade, such as activating a revision the termination
+        cancelled.  Unchanged when the trigger takes no clock decision
+        (:meth:`_clock_decisions`) or names no case.
         """
         request = self._request
         if not isinstance(request, CaseTriggerRequest):
             return tree
-        try:
-            case_id = resolve_case(request.case_id, self._dl).id_
-        except VultronNotFoundError:
-            return tree
+        # The driving adapter promoted the case reference to the case's full
+        # id (ADR-0032), so the stage is keyed on it with nothing read here
+        # (BT-25-009): the case lookup ahead of the stage refuses a case this
+        # store does not hold, and on a case the CASE_MANAGER gate finds no
+        # role for, the stage is skipped.
+        case_id = request.case_id
         decisions = self._clock_decisions(case_id)
         if not decisions:
             return tree

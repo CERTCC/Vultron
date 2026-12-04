@@ -37,7 +37,7 @@ class SvcProposeEmbargoUseCase(SvcOfferEmbargoTermsBase):
                 "Actor '%s' proposed embargo '%s' on case '%s' (EM %s → %s)",
                 self._actor_id,
                 self._embargo.id_,
-                self._case.id_,
+                self._case_id,
                 lr.em_before,
                 lr.em_after,
             )
@@ -47,6 +47,6 @@ class SvcProposeEmbargoUseCase(SvcOfferEmbargoTermsBase):
                 " (EM %s, no state change)",
                 self._actor_id,
                 self._embargo.id_,
-                self._case.id_,
+                self._case_id,
                 lr.em_before,
             )

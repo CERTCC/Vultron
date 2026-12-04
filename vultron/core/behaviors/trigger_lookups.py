@@ -50,6 +50,7 @@ from vultron.core.behaviors.act_key_ports import (
 )
 from vultron.core.behaviors.act_keys import (
     CASE_ID,
+    INVITE_ID,
     OBJECT_ID,
     REPORT_ID,
     ActKey,
@@ -63,6 +64,7 @@ from vultron.core.models.report import VulnerabilityReport
 from vultron.core.services.participant_rm_state import (
     current_participant_rm_state,
 )
+from vultron.core.services.received_activity import holds_received_activity
 from vultron.errors import (
     VultronError,
     VultronNotFoundError,
@@ -72,6 +74,7 @@ from vultron.errors import (
 __all__ = [
     "RecordExecutingActorRMStateNode",
     "RequireExecutingActorNode",
+    "RequireHeldCaseInviteNode",
     "RequireStoredObjectNode",
     "RequireStoredReportNode",
     "RequireTriggerCaseNode",
@@ -124,7 +127,14 @@ class TriggerLookupNode(DataLayerConditionWithPorts):
             **act_key_ports(*cls.READS),
         }
         cls.OUTPUT_PORTS = {
-            key.name: PortInformation(data_type=str, required=True)
+            key.name: PortInformation(
+                data_type=(
+                    key.value_type
+                    if isinstance(key.value_type, type)
+                    else object
+                ),
+                required=True,
+            )
             for key in cls.PUBLISHED
         }
 
@@ -278,6 +288,30 @@ class RequireStoredReportNode(_RequireStoredNode):
     KEY = REPORT_ID
     RESOURCE = "VulnerabilityReport"
     KIND = VulnerabilityReport
+
+
+class RequireHeldCaseInviteNode(TriggerLookupNode):
+    """Refuse a trigger whose ``/invite_id`` names no Invite this actor holds.
+
+    The case Invite an invitee answers is held as the body intake recorded
+    (CLP-10-017): a stub Invite precedes its case, so the inbox processes it
+    on arrival (PCR-06-005).  Refuses with
+    ``VultronNotFoundError("RmInviteToCaseActivity", …)`` (HTTP 404) when
+    this actor received no activity under that id.
+    """
+
+    READS = SEEDED = (INVITE_ID,)
+
+    def update(self) -> Status:
+        if (f := self._require_datalayer()) is not None:
+            return f
+        assert self.datalayer is not None
+        invite_id = act_value(self, INVITE_ID, str)
+        if not holds_received_activity(self.datalayer, invite_id):
+            return self._refuse(
+                VultronNotFoundError("RmInviteToCaseActivity", invite_id)
+            )
+        return Status.SUCCESS
 
 
 class RecordExecutingActorRMStateNode(TriggerLookupNode):

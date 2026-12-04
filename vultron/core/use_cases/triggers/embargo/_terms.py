@@ -36,10 +36,6 @@ from vultron.core.models._helpers import (
 )
 from vultron.core.models.embargo_event import EmbargoEvent
 from vultron.core.use_cases.triggers._base import SvcEmbargoTriggerBase
-from vultron.core.use_cases.triggers._helpers import (
-    resolve_actor,
-    resolve_case,
-)
 from vultron.core.use_cases.triggers.requests import (
     ProposeEmbargoRevisionTriggerRequest,
     ProposeEmbargoTriggerRequest,
@@ -63,15 +59,17 @@ class SvcOfferEmbargoTermsBase(SvcEmbargoTriggerBase):
             | ProposeEmbargoRevisionTriggerRequest,
             self._request,
         )
-        actor = resolve_actor(request.actor_id, self._dl)
-        self._actor_id = actor.id_
-        self._case = resolve_case(request.case_id, self._dl)
+        self._actor_id = request.actor_id
+        self._case_id = request.case_id
         end_time = require_future_aware(request.end_time, at=self._at)
         self._embargo = EmbargoEvent(
-            context=self._case.id_,
+            context=self._case_id,
             end_time=end_time,
             **embargo_authored_times(self._at),
         )
+
+    def _input_lookups(self) -> list[py_trees.behaviour.Behaviour]:
+        return self._case_trigger_lookups()
 
     def _assertion_subject(self) -> str:
         # A new EmbargoEvent id is minted per call, so the terms are what a
@@ -82,7 +80,7 @@ class SvcOfferEmbargoTermsBase(SvcEmbargoTriggerBase):
         def _build_activity(to: list[str] | None) -> tuple[str, str]:
             proposal_id, proposal_blob = self._factory.propose_embargo(
                 embargo_id=self._embargo.id_,
-                case_id=self._case.id_,
+                case_id=self._case_id,
                 actor=self._actor_id,
                 to=to,
                 at=self._at,
@@ -94,7 +92,7 @@ class SvcOfferEmbargoTermsBase(SvcEmbargoTriggerBase):
             return proposal_id, proposal_blob
 
         return type(self)._tree_factory(
-            case_id=self._case.id_,
+            case_id=self._case_id,
             actor_id=self._actor_id,
             embargo=self._embargo,
             result_out=self._result_out,

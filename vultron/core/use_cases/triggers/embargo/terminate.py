@@ -79,6 +79,7 @@ class SvcTerminateEmbargoUseCase(SvcEmbargoTriggerBase):
         actor = resolve_actor(request.actor_id, dl)
         self._actor_id = actor.id_
         self._case = resolve_case(request.case_id, dl)
+        self._case_id = self._case.id_
         # This act's instant, read once by ``execute()`` before anything
         # decides anything (#5591); the end-time claim and the clock
         # decisions judge against the same one.

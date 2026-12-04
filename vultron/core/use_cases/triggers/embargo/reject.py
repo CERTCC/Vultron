@@ -67,6 +67,7 @@ class SvcRejectEmbargoUseCase(SvcEmbargoTriggerBase):
         actor = resolve_actor(request.actor_id, dl)
         self._actor_id = actor.id_
         self._case = resolve_case(request.case_id, dl)
+        self._case_id = self._case.id_
         # An open proposal, or — when named — the actor's received Invite
         # for the embargo in force (EP-09-012).
         self._proposal_id, self._embargo_id = _resolve_embargo_proposal(

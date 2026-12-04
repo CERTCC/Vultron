@@ -47,7 +47,6 @@ from vultron.core.behaviors.embargo.nodes import (
 from vultron.core.behaviors.embargo.trigger_tree._arms import (
     ABANDONMENT_LEFT_TO_CASE_MANAGER,
     _asserting,
-    _by_role,
     _make_emit_node,
 )
 from vultron.core.behaviors.sender.nodes import (
@@ -55,6 +54,7 @@ from vultron.core.behaviors.sender.nodes import (
     QueueToOutboxNode,
     ResolveCaseManagerNode,
 )
+from vultron.core.behaviors.trigger_role_fork import by_case_manager_role
 from vultron.core.models.embargo_termination import (
     TerminationRequest,
     ThreatSignalTermination,
@@ -101,7 +101,7 @@ def reject_proposed_embargo_bt(
             ReadEmStateNode(case_id=case_id, result_out=result_out),
             IsProposedEmbargoNode(case_id=case_id, result_out=result_out),
             with_case_id(ResolveCaseManagerNode(), case_id),
-            *_by_role(
+            *by_case_manager_role(
                 "AbandonProposedEmbargo",
                 case_id,
                 as_case_manager=[
@@ -202,7 +202,7 @@ def terminate_embargo_bt(
             with_case_id(HasActiveEmbargoNode(result_out=result_out), case_id),
             with_case_id(ReadEmbargoIdNode(), case_id),
             with_case_id(ResolveCaseManagerNode(), case_id),
-            *_by_role(
+            *by_case_manager_role(
                 "TerminateEmbargo",
                 case_id,
                 as_case_manager=[

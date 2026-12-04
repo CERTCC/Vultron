@@ -57,6 +57,7 @@ class SvcWithdrawEmbargoUseCase(SvcEmbargoTriggerBase):
         actor = resolve_actor(request.actor_id, dl)
         self._actor_id = actor.id_
         self._case = resolve_case(request.case_id, dl)
+        self._case_id = self._case.id_
         # The case's active embargo, never an Invite (EP-09-013); refused
         # with the reason when there is none, the actor's row for it is not
         # AGREED, or the actor is the case owner.

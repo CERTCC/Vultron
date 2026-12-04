@@ -60,6 +60,7 @@ from vultron.core.models.embargo_termination import (
     EmbargoTermination,
     ThreatSignalTermination,
 )
+from vultron.core.models.ledger_position import LedgerPosition
 from vultron.core.models.report_statements import ReportStatements
 
 __all__ = [
@@ -74,7 +75,9 @@ __all__ = [
     "EXPECTED_SENDER_SEQUENCE",
     "FAULT_PUBLISHED",
     "INVITEE_ID",
+    "INVITE_FLOOR",
     "INVITE_ID",
+    "LEDGER_POSITION",
     "NOTE_ID",
     "OBJECT_ID",
     "OFFER_ID",
@@ -212,6 +215,20 @@ OBJECT_ID = _act_key(
     str,
     "The id of the object the act carries or names.  Every received event"
     " seeds it; a tree reads a narrower key above when one names the value.",
+)
+
+INVITE_FLOOR = _act_key(
+    "invite_floor",
+    LedgerPosition,
+    "The ledger position a full-case Invite names as the floor its reply"
+    " must reach: the replier's own copy of the ledger is caught up to it"
+    " before the reply is sent (SYNC-10-004, CM-11-012).",
+)
+LEDGER_POSITION = _act_key(
+    "ledger_position",
+    LedgerPosition,
+    "The replier's own ledger position a reply to the full-case Invite"
+    " carries: the tail of its copy of the case's ledger (CM-11-034).",
 )
 
 REFUSED_ACTIVITY_ID = _act_key(

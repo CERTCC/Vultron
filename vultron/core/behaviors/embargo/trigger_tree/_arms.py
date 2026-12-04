@@ -13,22 +13,19 @@
 #  Carnegie Mellon®, CERT® and CERT Coordination Center® are registered in the
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
 
-"""The role split every trigger-side embargo tree ends with.
+"""What every trigger-side embargo tree's two role arms share.
 
-``_by_role`` builds the two mutually exclusive arms (the CASE_MANAGER's act
-and the non-manager's ask), and ``_asserting`` adapts an activity builder to
-the ask arm's one-recipient shape (PCR-08-001, SYNC-11-002).
+The arms themselves are
+:func:`~vultron.core.behaviors.trigger_role_fork.by_case_manager_role`'s (the
+CASE_MANAGER's act and the non-manager's ask); ``_asserting`` adapts an
+activity builder to the ask arm's one-recipient shape (PCR-08-001,
+SYNC-11-002).
 """
 
 from collections.abc import Callable
 
 import py_trees
 
-from vultron.core.behaviors.case.nodes.conditions import CheckIsCaseManagerNode
-from vultron.core.behaviors.case.nodes.path_branch import wrap_children
-from vultron.core.behaviors.case.nodes.role_gates import (
-    create_case_manager_gated_tree,
-)
 from vultron.core.behaviors.case_id_scope import with_case_id
 from vultron.core.behaviors.case_status_snapshot import (
     EmitCaseStatusUpdateNode,
@@ -67,72 +64,3 @@ def _asserting(
 #: Name suffix of ``reject_proposed_embargo_bt``'s non-manager arm, which
 #: asks nothing (EMB-16-002).
 ABANDONMENT_LEFT_TO_CASE_MANAGER = "LeaveToCaseManager"
-
-
-def _skip_at_case_manager(
-    name: str,
-    case_id: str | None,
-    children: list[py_trees.behaviour.Behaviour],
-) -> py_trees.composites.Selector:
-    """Run *children* only when the executing actor is **not** the CASE_MANAGER.
-
-    The complement of
-    :func:`~vultron.core.behaviors.case.nodes.role_gates.create_case_manager_gated_tree`,
-    kept here because the trigger side is the only caller left: a trigger runs
-    on the actor's own initiative, so no received path chose it and there is no
-    path stage whose answer the arm could read (ADR-0153 governs the received
-    side alone).  A received tree asks for this with
-    :meth:`~vultron.core.behaviors.case.nodes.path_branch.OnPaths.off_case_manager`
-    instead, and the factory builds the branch (HP-01-038).
-
-    Structure::
-
-        <name> (Selector)
-        ├── SkipIfCaseManager (CheckIsCaseManagerNode)  # SUCCESS when it is
-        └── <children>                                  # only when it is not
-
-    No ``Inverter`` is needed and no failure is masked: the first arm is a
-    pure condition, so a Selector that falls through to *children* reports
-    their FAILURE as its own.
-    """
-    return py_trees.composites.Selector(
-        name=name,
-        memory=False,
-        children=[
-            with_case_id(
-                CheckIsCaseManagerNode(name="SkipIfCaseManager"), case_id
-            ),
-            wrap_children(name, children),
-        ],
-    )
-
-
-def _by_role(
-    name: str,
-    case_id: str | None,
-    as_case_manager: list[py_trees.behaviour.Behaviour],
-    otherwise: list[py_trees.behaviour.Behaviour],
-    otherwise_suffix: str = "AskCaseManager",
-) -> list[py_trees.behaviour.Behaviour]:
-    """The two mutually exclusive arms every embargo trigger tree ends with.
-
-    The CASE_MANAGER arm is one act: its commit and every consequence a
-    later node in the arm commits (the stub re-issue, a proposal's relay)
-    run in one ``ActTransaction``, so a failure anywhere in the arm keeps
-    nothing it wrote (CLP-07-015, ADR-0146).  *otherwise_suffix* names the
-    non-manager arm for what it does; the default fits every arm that asks
-    the CASE_MANAGER.
-    """
-    return [
-        create_case_manager_gated_tree(
-            name=f"{name}AsCaseManager",
-            case_id=case_id,
-            children=as_case_manager,
-            as_one_act=True,
-        ),
-        _skip_at_case_manager(
-            name=f"{name}{otherwise_suffix}",
-            case_id=case_id,
-            children=otherwise,
-        ),
-    ]

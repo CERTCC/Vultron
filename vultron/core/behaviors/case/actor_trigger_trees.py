@@ -66,7 +66,6 @@ from vultron.core.behaviors.case.nodes.suggest_actor.accept_offer import (
     EmitRejectCaseParticipantOfferNode,
 )
 from vultron.core.behaviors.sender.send_tree import sender_side_bt
-from vultron.core.models.ledger_position import LedgerPosition
 
 logger = logging.getLogger(__name__)
 
@@ -198,19 +197,19 @@ def full_case_invite_reply_trigger_bt(
         | EmitRejectFullCaseInviteNode
     ],
     invite_id: str,
-    position: LedgerPosition,
     captured: dict | None = None,
 ) -> py_trees.behaviour.Behaviour:
     """Return the trigger-side BT for a reply to the full-case Invite.
 
     Emits the reply (RV, RI or RC, by *emit_node*) from the participant's
-    identity, carrying its own ledger *position* (CM-11-034); the factory
-    derives the recipient from the persisted Invite.
+    identity, carrying its own ledger position (CM-11-034), which the
+    trigger's position lookup publishes on ``/ledger_position`` ahead of
+    this tree (BT-25-009); the factory derives the recipient from the
+    persisted Invite.
 
     Args:
         emit_node: The emit node class naming the reply.
         invite_id: ID of the full-case Invite being answered.
-        position: The participant's own ledger position.
         captured: Optional dict; ``captured["activity"]`` is set on success.
 
     Returns:
@@ -219,11 +218,7 @@ def full_case_invite_reply_trigger_bt(
     root = py_trees.composites.Sequence(
         name=f"{emit_node.__name__}TriggerBT",
         memory=False,
-        children=[
-            emit_node(
-                invite_id=invite_id, position=position, captured=captured
-            )
-        ],
+        children=[emit_node(invite_id=invite_id, captured=captured)],
     )
     logger.debug("Created %s for invite=%s", root.name, invite_id)
     return root

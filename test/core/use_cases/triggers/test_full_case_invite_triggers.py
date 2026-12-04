@@ -252,7 +252,9 @@ def test_reply_fails_closed_with_409_when_the_tail_cannot_be_read(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """An unreadable ledger tail is a retryable refusal, never a 422."""
-    from vultron.core.use_cases.triggers import full_case_invite as module
+    from vultron.core.behaviors.case.nodes import (
+        reply_position_lookup as module,
+    )
 
     actor, dl, case_id, genesis = participant
     invite_id = _hold_invite(

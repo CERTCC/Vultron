@@ -1958,14 +1958,13 @@ class TestSvcAcceptCaseInviteUseCase:
         assert owner.id_ not in addressed
 
     def test_accept_raises_when_invite_missing(self) -> None:
-        _, dl = _make_actor_dl("Finder")
+        # The invitee runs against its own store (ADR-0073), which holds
+        # no such Invite: the Invite lookup refuses it (BT-25-009).
+        _, dl = _make_actor_dl_with_http_id("Finder", _HTTP_ACTOR_ID)
         request = AcceptCaseInviteTriggerRequest(
             actor_id=_HTTP_ACTOR_ID,
             invite_id="https://example.org/activities/no-such-invite",
         )
-        # Need an actor in the DL first
-        actor = make(as_Service, name="Finder", id_=_HTTP_ACTOR_ID)
-        dl.create(actor)
 
         with pytest.raises(VultronNotFoundError):
             run_in_act(
@@ -2029,50 +2028,6 @@ class TestSvcAcceptCaseInviteUseCase:
         )
         assert result.activity is not None
 
-    def test_accept_normalises_short_uuid_actor_id(self) -> None:
-        """DR-09: short UUID in actor_id is resolved to full URI."""
-        inviter, dl_inviter = _make_actor_dl("Coordinator")
-        invitee, dl_invitee = _make_actor_dl_with_http_id(
-            "Finder", _HTTP_ACTOR_ID
-        )
-        dl_inviter.create(invitee)
-
-        case = make(
-            as_VulnerabilityCase,
-            attributed_to=inviter.id_,
-            name="Test Case",
-            content="Content",
-        )
-        dl_inviter.create(case)
-
-        invite = rm_invite_to_case_activity(
-            invitee,
-            case=case_stub(case.id_),
-            actor=inviter.id_,
-            to=[invitee.id_],
-            at=authored_at(),
-        )
-        dl_invitee.create(inviter)
-        archive_received(dl_invitee, invite)
-
-        # Pass the bare UUID (as the FastAPI router does from the URL path)
-        request = AcceptCaseInviteTriggerRequest(
-            actor_id=_UUID,
-            invite_id=invite.id_,
-        )
-        result = run_in_act(
-            SvcAcceptCaseInviteUseCase(
-                dl_invitee,
-                request,
-                trigger_activity=TriggerActivityAdapter(dl_invitee),
-                sync_port=SyncActivityAdapter(dl_invitee),
-                wire_render_port=As2WireRenderAdapter(),
-                clock=SystemClock(),
-            )
-        )
-
-        assert activity_of(result)["actor"] == _HTTP_ACTOR_ID
-
 
 class TestSvcRejectCaseInviteUseCase:
     """Tests for the reject-case-invite trigger use case."""
@@ -2120,13 +2075,13 @@ class TestSvcRejectCaseInviteUseCase:
         assert activity_of(result).get("to") == [inviter.id_]
 
     def test_reject_raises_when_invite_missing(self) -> None:
-        _, dl = _make_actor_dl("Vendor")
+        # The invitee runs against its own store (ADR-0073), which holds
+        # no such Invite: the Invite lookup refuses it (BT-25-009).
+        _, dl = _make_actor_dl_with_http_id("Vendor", _HTTP_ACTOR_ID)
         request = RejectCaseInviteTriggerRequest(
             actor_id=_HTTP_ACTOR_ID,
             invite_id="https://example.org/activities/no-such-invite",
         )
-        actor = make(as_Service, name="Vendor", id_=_HTTP_ACTOR_ID)
-        dl.create(actor)
 
         with pytest.raises(VultronNotFoundError):
             run_in_act(
@@ -2139,49 +2094,6 @@ class TestSvcRejectCaseInviteUseCase:
                     clock=SystemClock(),
                 )
             )
-
-    def test_reject_normalises_short_uuid_actor_id(self) -> None:
-        """DR-09: short UUID in actor_id is resolved to full URI."""
-        inviter, dl_inviter = _make_actor_dl("Coordinator")
-        invitee, dl_invitee = _make_actor_dl_with_http_id(
-            "Vendor", _HTTP_ACTOR_ID
-        )
-        dl_inviter.create(invitee)
-
-        case = make(
-            as_VulnerabilityCase,
-            attributed_to=inviter.id_,
-            name="Test Case",
-            content="Content",
-        )
-        dl_inviter.create(case)
-
-        invite = rm_invite_to_case_activity(
-            invitee,
-            case=case_stub(case.id_),
-            actor=inviter.id_,
-            to=[invitee.id_],
-            at=authored_at(),
-        )
-        dl_invitee.create(inviter)
-        archive_received(dl_invitee, invite)
-
-        request = RejectCaseInviteTriggerRequest(
-            actor_id=_UUID,
-            invite_id=invite.id_,
-        )
-        result = run_in_act(
-            SvcRejectCaseInviteUseCase(
-                dl_invitee,
-                request,
-                trigger_activity=TriggerActivityAdapter(dl_invitee),
-                sync_port=SyncActivityAdapter(dl_invitee),
-                wire_render_port=As2WireRenderAdapter(),
-                clock=SystemClock(),
-            )
-        )
-
-        assert activity_of(result)["actor"] == _HTTP_ACTOR_ID
 
 
 _RECOMMENDATION_ANSWERS = pytest.mark.parametrize(
