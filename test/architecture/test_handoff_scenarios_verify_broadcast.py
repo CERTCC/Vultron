@@ -99,8 +99,8 @@ def _handoff_functions() -> list[_Handoff]:
     Uses the shared corpus so the sources and ASTs are read once per process
     rather than per ratchet (TB-13-001 through TB-13-003).  The result names
     each handoff by place, not by node: it is a module global and a
-    ``parametrize`` value, which live for the process, and the corpus holds a
-    tree only for the test module that parsed it (#6944).  A handoff is a
+    ``parametrize`` value, which live for the process, and the corpus keeps
+    no tree past the call that parsed it (#6959).  A handoff is a
     function that calls the offer trigger: that is what the ADR-0053 criterion
     attaches to, and it holds whether the handoff is a scenario's phase or a
     story fragment shared by several (#5535).  Only the modules that drive a

@@ -321,7 +321,7 @@ the one marker parser `vultron/metadata/ratchet_markers.py`:
   (even on a terminal baseline); `# permanent:` whose line cites no `#N`,
   `ADR-NNNN` or spec ID; both markers on one constant (ARCH-18-005).
 
-Read the markers through `ratchet_markers` (`baselines_in` for a cached parse,
+Read the markers through `ratchet_markers` (`baselines_in` for a held parse,
 `baselines_in_source` or `scan_paths` without one). The marker check runs offline
 in the unit suite, so it gives the same answer every run.
 

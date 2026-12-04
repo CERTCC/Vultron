@@ -376,8 +376,8 @@ def baselines_in(tree: ast.AST, source: str, path: Path) -> list[Baseline]:
 
     *source* is the text *tree* was parsed from (markers are comments, which
     the tree drops); *path* is carried into each :class:`Baseline` for
-    reporting. Callers that already hold a cached parse -- the architecture
-    corpus -- pass it here rather than parsing again. A baseline grown in
+    reporting. Callers that already hold a parse -- an architecture ratchet
+    reading the corpus -- pass it here rather than parsing again. A baseline grown in
     place at module level (``|=``, ``.add()``, item assignment) is never
     terminal, whatever its literal.
     """

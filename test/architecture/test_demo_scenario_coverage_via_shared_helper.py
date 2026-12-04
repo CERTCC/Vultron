@@ -156,8 +156,8 @@ def _violations(path: Path, tree: ast.AST) -> list[tuple[int, str, str]]:
 
 
 #: Every module under ``vultron/demo/`` but ``sync/``, unparsed.  Paths, not
-#: trees: a module global lives for the process, and the corpus holds a tree
-#: only for the test module that parsed it (#6944).
+#: trees: a module global lives for the process, and the corpus keeps no
+#: tree past the call that parsed it (#6959).
 _DEMO_MODULES = tuple(
     path for path in _corpus.paths_under(_DEMO_DIR) if path.parent != _SYNC_DIR
 )
