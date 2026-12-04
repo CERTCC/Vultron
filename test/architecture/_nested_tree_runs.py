@@ -25,12 +25,14 @@ Two differences from that walk:
   function defines is walked as part of it, called or not, so a run inside
   a callback the function hands elsewhere is still its own.  Its calls are
   credited to the enclosing function, which is where the site is named.
-- **Three run shapes, not one.**  A call is a run when it is
-  ``execute_with_setup(...)`` (a method or a bare name), a construction of
-  ``BehaviourTree`` (bare or ``py_trees.trees.BehaviourTree``), or
-  ``.tick()``/``.tick_once()`` on anything but the node's own children
-  (:func:`_is_own_child`).  Resolution stops at a run: the bridge's own
-  methods are never entered.
+- **Three run shapes, not one.**  A call is a run when it is a call of the
+  bridge or the received-tree runner by name, whatever its receiver
+  (``execute_with_setup``, ``setup_tree``, ``execute_tree``,
+  ``run_received_tree``), a construction of ``BehaviourTree`` (bare,
+  ``py_trees.trees.BehaviourTree``, or an alias the module imports it as),
+  or ``.tick()``/``.tick_once()``/``.tick_tock()`` on anything but the
+  node's own children (:class:`_OwnChildren`).  Resolution stops at a run:
+  the bridge's own methods are never entered.
 
 A **site** is every function or method on a path from a root to a run: the
 root ``update()`` itself, each helper it reaches that reaches a run, and the
@@ -48,11 +50,15 @@ Loose readings, each with its direction:
   run, reached or not, and the ratchet counts an unreached one as a site
   unless it is a runner of the act's own tree, so a run behind such a call
   is listed rather than hidden.
-- *Misses*: ``tick`` on a name bound to own children is judged by the
-  binding in the same function only.
-- *Invents*: none known.  A ``.tick()`` whose receiver is a ``@property``
-  is own only when every ``return`` of the property is own, so a property
-  that returns anything else is reported, never assumed.
+- *Invents*: a tick receiver is own only when it is proven own: a name
+  counts only when every binding of it in the function is a plain
+  assignment or ``for`` over own children (a parameter, unpacking, ``:=``,
+  an annotated assignment or ``with``/``except ... as`` leaves it unproven),
+  and a ``@property`` only when every ``return`` of it is own.  An own child
+  reached any other way is reported, never assumed; none is reported today.
+- *Misses*: a runner called under another name (an alias of
+  ``execute_with_setup``, a ``functools.partial``) is not a run by name; the
+  call is still followed when it resolves to a definition in the index.
 
 No ``ast.parse`` or ``rglob`` here (TB-13-003).
 """
@@ -77,7 +83,13 @@ USE_CASES_ROOT = CORE_ROOT / "use_cases"
 ROOT_METHODS = ("update", "tick")
 
 #: The tick methods that run a behaviour.
-_TICK_METHODS = frozenset({"tick", "tick_once"})
+_TICK_METHODS = frozenset({"tick", "tick_once", "tick_tock"})
+
+#: Calls that run a tree whatever their receiver: the bridge's entry point
+#: and its two steps, and the received-tree runner.
+_RUNNER_CALLEES = frozenset(
+    {"execute_with_setup", "setup_tree", "execute_tree", "run_received_tree"}
+)
 
 #: The attributes of ``self`` that hold a behaviour's own children.
 _OWN_CHILD_ATTRS = frozenset({"children", "decorated"})
@@ -87,8 +99,14 @@ _OWN_CHILD_ATTRS = frozenset({"children", "decorated"})
 Sites = dict[str, set[str]]
 
 
-def _run_kind(call: ast.Call, owns: _OwnChildren) -> str | None:
-    """The run *call* is, or ``None``: see the module docstring."""
+def _run_kind(
+    call: ast.Call, owns: _OwnChildren, tree_names: frozenset[str]
+) -> str | None:
+    """The run *call* is, or ``None``: see the module docstring.
+
+    *tree_names* are the names the module binds ``BehaviourTree`` to,
+    aliases included.
+    """
     func = call.func
     name = (
         func.attr
@@ -97,9 +115,11 @@ def _run_kind(call: ast.Call, owns: _OwnChildren) -> str | None:
         if isinstance(func, ast.Name)
         else None
     )
-    if name == "execute_with_setup":
-        return "execute_with_setup()"
-    if name == "BehaviourTree":
+    if name in _RUNNER_CALLEES:
+        return f"{name}()"
+    if name == "BehaviourTree" or (
+        isinstance(func, ast.Name) and func.id in tree_names
+    ):
         return "BehaviourTree()"
     if (
         isinstance(func, ast.Attribute)
@@ -108,6 +128,17 @@ def _run_kind(call: ast.Call, owns: _OwnChildren) -> str | None:
     ):
         return f"{ast.unparse(func.value)}.{func.attr}()"
     return None
+
+
+#: A binding the walk does not trace to its value: never own.
+_UNTRACED: ast.expr = ast.Constant(value=None)
+
+
+def _bound_names(target: ast.expr) -> Iterator[str]:
+    """Every plain name a binding target binds (tuple unpacking included)."""
+    for node in ast.walk(target):
+        if isinstance(node, ast.Name):
+            yield node.id
 
 
 class _OwnChildren:
@@ -129,23 +160,49 @@ class _OwnChildren:
 
     @property
     def _bindings(self) -> dict[str, list[ast.expr]]:
-        """Names the function binds by assignment or ``for``, read once."""
+        """What each name the function binds is bound to, read once.
+
+        A plain assignment or a ``for`` target over a plain name binds its
+        value; every other binding (a parameter, an annotated assignment,
+        unpacking, ``:=``, ``with``/``except ... as``, an import) binds
+        :data:`_UNTRACED`, so the name is never proven own.
+        """
         if self._bound is None:
             self._bound = {}
-            for node in ast.walk(self._step[2]):
-                if isinstance(node, ast.Assign):
-                    for target in node.targets:
-                        if isinstance(target, ast.Name):
-                            self._bound.setdefault(target.id, []).append(
-                                node.value
-                            )
-                elif isinstance(
-                    node, (ast.For, ast.comprehension)
-                ) and isinstance(node.target, ast.Name):
-                    self._bound.setdefault(node.target.id, []).append(
-                        node.iter
-                    )
+            func = self._step[2]
+            for arg in ast.walk(func.args):
+                if isinstance(arg, ast.arg):
+                    self._bind(arg.arg, _UNTRACED)
+            for node in ast.walk(func):
+                self._bind_node(node)
         return self._bound
+
+    def _bind(self, name: str, value: ast.expr) -> None:
+        assert self._bound is not None
+        self._bound.setdefault(name, []).append(value)
+
+    def _bind_node(self, node: ast.AST) -> None:
+        if isinstance(node, ast.Assign):
+            for target in node.targets:
+                self._bind_target(target, node.value)
+        elif isinstance(node, (ast.For, ast.AsyncFor, ast.comprehension)):
+            self._bind_target(node.target, node.iter)
+        elif isinstance(node, (ast.AnnAssign, ast.AugAssign, ast.NamedExpr)):
+            self._bind_target(node.target, _UNTRACED)
+        elif isinstance(node, ast.withitem) and node.optional_vars:
+            self._bind_target(node.optional_vars, _UNTRACED)
+        elif isinstance(node, ast.ExceptHandler) and node.name:
+            self._bind(node.name, _UNTRACED)
+        elif isinstance(node, (ast.Import, ast.ImportFrom)):
+            for alias in node.names:
+                self._bind(alias.asname or alias.name, _UNTRACED)
+
+    def _bind_target(self, target: ast.expr, value: ast.expr) -> None:
+        if isinstance(target, ast.Name):
+            self._bind(target.id, value)
+        else:
+            for name in _bound_names(target):
+                self._bind(name, _UNTRACED)
 
     def __call__(
         self, expr: ast.expr, _seen: frozenset[str] = frozenset()
@@ -200,10 +257,17 @@ class NestedRunCorpus(_UseCaseCorpus):
         """Each call in *step*'s whole body: the run it is, or its callee."""
         module, self_type, func, _ = step
         owns = _OwnChildren(self, step)
+        tree_names = frozenset(
+            local
+            for local, (_, name) in self._modules[
+                module
+            ].imported_names.items()
+            if name == "BehaviourTree"
+        )
         for node in ast.walk(func):
             if not isinstance(node, ast.Call):
                 continue
-            kind = _run_kind(node, owns)
+            kind = _run_kind(node, owns, tree_names)
             if kind is not None:
                 yield node, kind, None
                 continue

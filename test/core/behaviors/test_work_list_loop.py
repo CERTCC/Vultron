@@ -16,8 +16,8 @@
 
 BT-25-002 (one tick per item, stop at the first failure, succeed on an
 empty list), BT-25-003 (the subtree reads its item from the blackboard) and
-BT-17-013 (the item key is restored on every outcome, as the bridge's
-managed keys are).
+BT-17-007 (the item key is restored on every outcome, as the bridge
+restores the keys it writes).
 """
 
 from collections.abc import Callable, Iterator, Sequence
@@ -195,7 +195,7 @@ def test_a_running_item_is_resumed_on_the_next_tick() -> None:
     assert child.seen == ["a", "b", "b", "c"]
 
 
-# --- BT-17-013: the item key is restored on every outcome --------------------
+# --- BT-17-007: the item key is restored on every outcome --------------------
 
 
 class _Raises(py_trees.behaviour.Behaviour):
@@ -245,7 +245,7 @@ def _run_to_parent_stop() -> WorkListLoop:
     return loop
 
 
-@pytest.mark.spec("BT-17-013")
+@pytest.mark.spec("BT-17-007")
 @pytest.mark.parametrize(
     "outcome",
     [
@@ -273,7 +273,7 @@ def test_the_item_key_is_restored_on_every_outcome(
     assert _item_now() == before
 
 
-@pytest.mark.spec("BT-17-013")
+@pytest.mark.spec("BT-17-007")
 def test_a_nested_loop_on_the_same_key_leaves_the_outer_item() -> None:
     """An inner loop's items never replace the item its parent is on."""
     inner_child = _Recorder()

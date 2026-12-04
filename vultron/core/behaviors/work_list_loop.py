@@ -24,8 +24,7 @@ count, so no node builds or runs a tree while a tree runs (BT-25-001).
 
 The item key is a handoff from the loop to its subtree.  The loop puts it
 back to the state it found it in when its tick ends, on every outcome, as
-``BTBridge.execute_with_setup`` does for its managed keys (BT-17-007,
-BT-17-013): a loop nested in another loop's subtree, or in a nested run,
+``BTBridge.execute_with_setup`` does for the keys it writes (BT-17-007): a loop nested in another loop's subtree, or in a nested run,
 leaves the outer item in place, and a run leaves no item behind for a later
 one to read.
 """

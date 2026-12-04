@@ -152,12 +152,13 @@ KNOWN_NESTED_TREE_RUN_SITES: Mapping[str, int] = MappingProxyType(
 )
 
 # A pinned exemption set, not a ratchet: the functions that run the act's one
-# tree (the bridge, the received-tree runner a use case calls, and the inbox
-# pipeline).  A node reaching one is a site, so each is exempt only while no
+# tree (the bridge's entry point and its setup and execute steps, the
+# received-tree runner a use case calls, and the inbox pipeline).  A node reaching one is a site, so each is exempt only while no
 # node reaches it.
 # permanent: ADR-0207
 TREE_RUNNER_EXEMPTIONS: frozenset[str] = frozenset(
     {
+        "vultron/core/behaviors/bridge/bt_bridge.py::BTBridge.execute_with_setup",
         "vultron/core/behaviors/bridge/tree_execution.py::_BridgeExecution.execute_tree",
         "vultron/core/behaviors/bridge/tree_setup.py::_BridgeSetup.setup_tree",
         "vultron/core/behaviors/case/received_run/runner.py::run_received_tree",
@@ -352,6 +353,63 @@ def _sites(source: str, others: Mapping[str, str] | None = None) -> Sites:
         pytest.param(
             "class N(Behaviour):\n"
             "    def update(self):\n"
+            "        return execute_with_setup(t)\n",
+            {"N.update"},
+            id="bare-execute-with-setup",
+        ),
+        pytest.param(
+            "from py_trees.trees import BehaviourTree\n"
+            "class N(Behaviour):\n"
+            "    def update(self):\n"
+            "        BehaviourTree(root=t)\n",
+            {"N.update"},
+            id="bare-behaviour-tree",
+        ),
+        pytest.param(
+            "from py_trees.trees import BehaviourTree as Tree\n"
+            "class N(Behaviour):\n"
+            "    def update(self):\n"
+            "        Tree(root=t)\n",
+            {"N.update"},
+            id="aliased-behaviour-tree",
+        ),
+        pytest.param(
+            "class N(Behaviour):\n"
+            "    def update(self):\n"
+            "        self._tree.tick_tock(period_ms=1)\n",
+            {"N.update"},
+            id="tick-tock",
+        ),
+        pytest.param(
+            "class N(Behaviour):\n"
+            "    def update(self):\n"
+            "        bt = self._bridge.setup_tree(t)\n"
+            "        return self._bridge.execute_tree(bt)\n",
+            {"N.update"},
+            id="bridge-steps-through-an-attribute",
+        ),
+        pytest.param(
+            "class N(Behaviour):\n"
+            "    def update(self):\n"
+            "        return self._runner.run_received_tree(t)\n",
+            {"N.update"},
+            id="received-runner-through-an-attribute",
+        ),
+        pytest.param(
+            "class Base(Behaviour):\n"
+            "    def _commit(self):\n"
+            "        self._b.execute_with_setup(tree=t)\n"
+            "class N(Base):\n"
+            "    def _commit(self):\n"
+            "        return super()._commit()\n"
+            "    def update(self):\n"
+            "        self._commit()\n",
+            {"N.update", "N._commit", "Base._commit"},
+            id="super-call",
+        ),
+        pytest.param(
+            "class N(Behaviour):\n"
+            "    def update(self):\n"
             "        return Status.SUCCESS\n",
             set(),
             id="no-run",
@@ -388,6 +446,10 @@ def test_the_walk_finds_each_run_shape(
             id="bound-child",
         ),
         pytest.param("yield from self.guards.tick()", id="child-property"),
+        pytest.param(
+            "yield from [n for c in self.children for n in c.tick()]",
+            id="comprehension-over-children",
+        ),
     ],
 )
 def test_ticking_own_children_is_no_run(body: str) -> None:
@@ -440,6 +502,38 @@ def test_a_property_returning_another_behaviour_is_not_own() -> None:
             "        first = first\n"
             "        yield from first.tick()\n",
             id="name-bound-to-itself",
+        ),
+        pytest.param(
+            "class C(Composite):\n"
+            "    @property\n"
+            "    def held(self):\n"
+            "        pass\n"
+            "    def tick(self):\n"
+            "        yield from self.held.tick()\n",
+            id="property-with-no-return",
+        ),
+        *(
+            pytest.param(
+                "class C(Composite):\n"
+                f"    def tick(self{param}):\n"
+                "        first = self.children[0]\n"
+                f"        {rebind}\n"
+                "        yield from first.tick()\n",
+                id=f"rebound-by-{label}",
+            )
+            for label, param, rebind in [
+                ("parameter", ", first=None", "pass"),
+                ("annotation", "", "first: object = other"),
+                ("unpacking", "", "first, second = pair"),
+                ("walrus", "", "(first := other)"),
+                ("with", "", "with ctx() as first:\n            pass"),
+                (
+                    "except",
+                    "",
+                    "try:\n            pass\n"
+                    "        except Exception as first:\n            pass",
+                ),
+            ]
         ),
         pytest.param(
             "class C(Composite):\n"
