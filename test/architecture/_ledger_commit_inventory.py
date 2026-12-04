@@ -40,13 +40,14 @@ paths commit an entry:
 
 No source is read or parsed outside ``_corpus`` (TB-13-001, TB-13-003): a
 function reached from a live object is placed by ``_corpus.function_place``,
-and its file is parsed once into a per-file summary (:func:`_named_calls_in`).  A text-only fixed point
-(:func:`_names_that_may_commit`) first names every top-level definition that
-could reach a commit, and the precise walk parses only modules mentioning one
-of those names (TB-13-002, TB-13-008); explicit commits are found only on the
-lines that mention ``semantic_type=`` or ``SEMANTIC_TYPE``.  Both derivations pause
-the garbage collector and the combined set is cached per process, so each
-ratchet test stays inside the TB-13-004 budget.
+and its file is parsed once into a per-file summary (:func:`_named_calls_in`).
+A text-only fixed point (:func:`_names_that_may_commit`) first names every
+top-level definition that could reach a commit, and the precise walk parses
+only modules mentioning one of those names (TB-13-002, TB-13-008); explicit
+commits are found only on the lines that mention ``semantic_type=`` or
+``SEMANTIC_TYPE``. Both derivations pause the garbage collector and the
+combined set is cached per process, so each ratchet test stays inside the
+TB-13-004 budget.
 """
 
 import ast

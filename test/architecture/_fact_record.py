@@ -46,10 +46,22 @@ partial record.  The record is the one file left in the directory.  It lives
 only for the run: pytest prunes old run directories.  Outside a pytest
 session the record is built in memory and nothing is written.
 
-Building parses every file once, one tree at a time, and holds no text; its
+**At collection, in parallel.**  A one-process build takes more than
+TB-13-004's 10 s tier, so the root ``conftest.py`` builds the record in
+``pytest_collection_finish`` when a selected test's module reaches this one
+(:func:`any_uses_record`, :func:`ensure_run_record`), while the run's other
+workers wait on the lock with nothing else to do.  The build deals its files
+out to spawned child processes (:func:`build_processes`); each child parses
+every file of its share once, one tree at a time, and holds no text.  The
 cost is stated in ``notes/architecture-ratchet-corpus.md``.
 
-Spec: ``specs/testability.yaml`` TB-13-011 through TB-13-013.
+**The questions** a ratchet asks of the record are the functions at the end
+of this module: who imports a module (:func:`relative_importers`,
+:func:`importers_where`), who calls a name (:func:`callers_of`), and which
+files meet a condition and so need a parse (:func:`chosen`,
+:func:`trees_where`).  :func:`facts_of_source` gives a control its sample.
+
+Spec: ``specs/testability.yaml`` TB-13-011 through TB-13-015.
 """
 
 import ast

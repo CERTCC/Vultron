@@ -738,6 +738,41 @@ groups:
     relationships:
     - rel_type: refines
       spec_id: TB-13-011
+  - id: TB-13-014
+    priority: MUST_NOT
+    kind: project
+    statement: >-
+      The ratchet corpus (`test/architecture/_corpus.py`) MUST NOT keep a parsed
+      syntax tree past the call that parsed it.
+    rationale: >-
+      An xdist worker lives for the whole run and gets tests from nearly every
+      module, so a kept tree adds to every worker's peak memory. A tree cache held
+      even for one test module was most of a busy worker's peak (#6944). What
+      outlives a call is a summary, such as the fact record, or a path.
+    verification: >-
+      `test_a_tree_query_keeps_no_tree` in
+      `test/architecture/test_corpus_tree_scope.py` fails when any tree query
+      keeps the tree it gave, and `test_no_corpus_global_holds_a_tree` fails when
+      a corpus global holds a tree or a node.
+  - id: TB-13-015
+    priority: MUST
+    kind: project
+    statement: >-
+      A run that selects a test whose module uses the fact record MUST build the
+      record at collection, before its first test, and a run that selects none
+      MUST NOT build it.
+    rationale: >-
+      A full build takes more than TB-13-004's 10 s tier for a shared analysis,
+      so it must not run inside a test. At collection the run's other workers
+      wait on the build's lock while they would wait for collection anyway. A run
+      that selects no such test has no use for the record.
+    verification: >-
+      `test/architecture/test_fact_record_collection.py` fails when the
+      collection hook builds for a selection that does not use the record, or does
+      not build for one that does.
+    relationships:
+    - rel_type: refines
+      spec_id: TB-13-011
 - id: TB-14
   title: Test Run Timeouts
   specs:

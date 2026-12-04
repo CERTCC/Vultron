@@ -20,7 +20,7 @@ Each tree query now parses on demand and keeps nothing, so a tree lives
 only as long as the caller holds it; what outlives a call is the fact
 record (``_fact_record.py``) or a path.
 
-Spec: TB-14-012 (``specs/testability.yaml``).
+Spec: TB-13-014, TB-14-012 (``specs/testability.yaml``).
 """
 
 import ast
@@ -75,7 +75,7 @@ def _held_trees() -> list[str]:
     return held
 
 
-@pytest.mark.spec("TB-14-012")
+@pytest.mark.spec("TB-13-014", "TB-14-012")
 @pytest.mark.parametrize("query", _QUERIES.values(), ids=_QUERIES)
 def test_a_tree_query_keeps_no_tree(query: Callable[[], ast.AST]) -> None:
     """The tree a query gives is freed once its caller drops it, and the
@@ -91,7 +91,7 @@ def test_a_tree_query_keeps_no_tree(query: Callable[[], ast.AST]) -> None:
     assert ast.dump(again) == dump
 
 
-@pytest.mark.spec("TB-14-012")
+@pytest.mark.spec("TB-13-014", "TB-14-012")
 def test_no_corpus_global_holds_a_tree() -> None:
     """After every query has run, no corpus global holds a tree or a node,
     so no other cache has taken the old one's place."""
@@ -147,6 +147,7 @@ def test_function_place_names_a_definition_without_a_parse() -> None:
     index holds its node there; a prefilter the file fails gives ``None``."""
     place = _corpus.function_place(_corpus.tree_of)
     assert place == (_FILE, _corpus.tree_of.__code__.co_firstlineno)
+    assert place is not None
     path, line = place
     assert _corpus.definitions_by_line(path)[line].name == "tree_of"
     assert (

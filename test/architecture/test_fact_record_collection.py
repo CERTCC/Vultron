@@ -20,7 +20,7 @@ builds it in ``pytest_collection_finish`` when a selected test's module
 reaches the record, and the build deals its files out to child processes
 while the run's other workers wait on its lock.
 
-Spec: ``specs/testability.yaml`` TB-13-004, TB-13-011.
+Spec: ``specs/testability.yaml`` TB-13-004, TB-13-011, TB-13-015.
 """
 
 import sys
@@ -107,6 +107,7 @@ def builds(monkeypatch: pytest.MonkeyPatch) -> list[str]:
     return asked
 
 
+@pytest.mark.spec("TB-13-015")
 def test_the_hook_builds_when_a_selected_test_uses_the_record(
     modules: dict[str, ModuleType], builds: list[str]
 ) -> None:
@@ -115,6 +116,7 @@ def test_the_hook_builds_when_a_selected_test_uses_the_record(
     assert builds == ["built"]
 
 
+@pytest.mark.spec("TB-13-015")
 def test_the_hook_builds_nothing_when_no_selected_test_uses_it(
     modules: dict[str, ModuleType], builds: list[str]
 ) -> None:
@@ -123,6 +125,7 @@ def test_the_hook_builds_nothing_when_no_selected_test_uses_it(
     assert builds == []
 
 
+@pytest.mark.spec("TB-13-015")
 def test_the_hook_builds_nothing_when_collection_never_loaded_the_record(
     modules: dict[str, ModuleType],
     builds: list[str],
