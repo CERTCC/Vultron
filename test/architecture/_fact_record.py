@@ -603,3 +603,29 @@ def facts_of_paths(paths: Iterable[Path]) -> Iterator[tuple[Path, FileFacts]]:
         facts = record.get(path)
         if facts is not None:
             yield path, facts
+
+
+def chosen(
+    keep: Callable[[FileFacts], bool],
+    *,
+    under: Path,
+    files: Iterable[tuple[Path, FileFacts]] | None = None,
+) -> Iterator[Path]:
+    """The recorded files under *under* whose facts *keep* holds for.
+
+    *keep* states a condition every file the ratchet's walk could flag
+    meets, so the files it leaves out need no parse.  *files* replaces the
+    record, for a control.
+    """
+    scanned = facts_under(under) if files is None else files
+    for path, facts in scanned:
+        if keep(facts):
+            yield path
+
+
+def trees_where(
+    keep: Callable[[FileFacts], bool], *, under: Path
+) -> Iterator[tuple[Path, ast.AST]]:
+    """``(path, tree)`` for each file :func:`chosen` picks, parsed as it is
+    yielded and kept by nothing here."""
+    return _corpus.trees_of(chosen(keep, under=under))
