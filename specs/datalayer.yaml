@@ -1034,7 +1034,8 @@ groups:
       activity each "did I send it" scan would match (a `Create` naming the case, one
       under the proposal-derived id, a `Create` and a stub `Invite` whose `actor` names
       the receiver), asserting `case_is_announced`, `announced_case_id`,
-      `find_case_create_sent_by` and `recorded_stub_invites` do not count it; all pass.
+      a scan of the stored `Create` activities by `actor`, and
+      `recorded_stub_invites` do not count it; all pass.
       `test/adapters/driving/fastapi/test_inbox_holding.py` asserts a deferred
       activity is held only in its own `ReceivedActivityRecord` and that no row under
       the sender's id is replayed. For the received-side trees, the

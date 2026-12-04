@@ -107,15 +107,17 @@ class BroadcastCaseUpdateNode(
         self.excluded_actor_ids: set = self.get_input("excluded_actor_ids")
 
     @staticmethod
-    def announce_id(followed_act_id: str, recipient: str) -> str:
-        """The id of the case copy that follows *followed_act_id* to *recipient*.
+    def announce_id(sender: str, cause: str, recipient: str) -> str:
+        """The id of *sender*'s case copy caused by *cause*, to *recipient*.
 
-        One ``Announce`` per act and participant, so a redelivery of the act
-        rebuilds the same copy for each and the outbox queues each once
-        (ID-04-004, OX-06-002).
+        One ``Announce`` per sender, cause and participant (ID-04-004): a
+        redelivery of the act rebuilds the same copy for each, so the outbox
+        queues each once (OX-06-002), and two CASE_MANAGERs announcing
+        after one act, across a handoff, never share an id.  *cause* is
+        the act the copy follows, or the act's instant when it follows none.
         """
         return derived_activity_id(
-            CASE_UPDATE_ANNOUNCE_KIND, followed_act_id, recipient
+            CASE_UPDATE_ANNOUNCE_KIND, sender, cause, recipient
         )
 
     def update(self) -> Status:
@@ -146,6 +148,8 @@ class BroadcastCaseUpdateNode(
         assert self.actor_id is not None
         assert self.trigger_activity_factory is not None
         followed = self._followed_act_id()
+        at = self._require_act_instant()
+        cause = followed if followed is not None else at.isoformat()
         activity_id = (
             self.trigger_activity_factory.announce_vulnerability_case(
                 case_id=self.case_id,
@@ -153,12 +157,8 @@ class BroadcastCaseUpdateNode(
                 context_id=self.case_id,
                 to=[recipient],
                 in_reply_to=followed,
-                at=self._require_act_instant(),
-                id_=(
-                    self.announce_id(followed, recipient)
-                    if followed is not None
-                    else None
-                ),
+                at=at,
+                id_=self.announce_id(self.actor_id, cause, recipient),
             )
         )
         # The port returns the id alone; no captured dict on this node, so

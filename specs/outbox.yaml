@@ -565,11 +565,15 @@ groups:
     kind: project
     statement: >-
       `seal_outbound_body` MUST raise `VultronOutboundAddressingError` for an
-      activity that breaks OX-08-005 or OX-08-006.
+      activity whose `to` holds more than one entry, an entry that names no actor or
+      a collection, or that names anyone in `cc`, `bto`, `bcc` or `audience`.
     rationale: >-
       Every outbound body is sealed before it is queued (VM-08-003), whoever built
       it, so the seal is the one place that catches every sender. A raise names the
-      sender's defect, and nothing badly addressed reaches an outbox. See ADR-0232.
+      sender's defect, and nothing badly addressed reaches an outbox. An empty `to`
+      is not refused here: a CASE_MANAGER decision is sealed and committed but sent
+      to nobody, and the outbox refuses to deliver an activity with no recipient
+      (OX-08-001). See ADR-0232.
     adr:
     - ADR-0232
     relationships:

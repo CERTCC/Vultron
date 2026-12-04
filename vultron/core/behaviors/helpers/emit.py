@@ -90,8 +90,8 @@ class _EmitSingleActivityBase(DataLayerActionWithPorts, EmitCapable):
 
         A node that sends to several recipients builds one activity to each,
         every message being point to point (ADR-0232):
-        :class:`_EmitToEachRecipientBase` is that override, and the only
-        one.  ``update()`` queues, records and reports each.
+        :class:`_EmitToEachRecipientBase` is that override, and no other
+        emit overrides it.  ``update()`` queues, records and reports each.
         """
         return [self._call_factory()]
 
@@ -211,8 +211,10 @@ class _EmitToEachRecipientBase(_EmitSingleActivityBase):
     Every message is point to point, with the CASE_MANAGER as the hub: a
     message that reaches several actors is several activities, each
     addressed to one recipient alone in ``to``, so no recipient learns who
-    else was told.  This is the one fan-out every multi-recipient emit
-    uses.  A subclass names its recipients in :meth:`_recipients` and builds
+    else was told.  An emit node with several recipients subclasses this,
+    never a loop of its own; the embargo relay and the ledger fan-out, which
+    commit or check each send as they go, keep their own per-recipient
+    loops.  A subclass names its recipients in :meth:`_recipients` and builds
     the activity to one of them in :meth:`_build_to`, with an id derived from
     the act and that recipient (ID-04-004), so a re-run of the act rebuilds
     the same activity for each and the outbox queues each once (OX-06-002,

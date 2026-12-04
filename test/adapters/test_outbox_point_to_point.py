@@ -20,6 +20,7 @@ Module under test: ``vultron/adapters/outbox_sealed_body.py``
 """
 
 from collections.abc import Iterator
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -29,6 +30,7 @@ from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.adapters.outbox_sealed_body import (
     SECONDARY_ADDRESSING_FIELDS,
     read_sealed_body,
+    require_point_to_point,
     seal_outbound_body,
 )
 from vultron.errors import VultronOutboundAddressingError
@@ -115,6 +117,39 @@ def test_any_secondary_addressee_is_refused(
         seal_outbound_body(dl, activity)
 
     assert read_sealed_body(dl, activity.id_) is None, "nothing was sealed"
+
+
+@pytest.mark.spec("OX-08-005")
+def test_a_single_to_value_naming_one_actor_is_sealed(
+    dl: SqliteDataLayer,
+) -> None:
+    """``to`` given as one value, not a list, names one actor."""
+    activity = _invite().model_copy(update={"to": _INVITEE})
+
+    seal_outbound_body(dl, activity)
+
+    assert read_sealed_body(dl, activity.id_) is not None
+
+
+@pytest.mark.spec("OX-08-005")
+def test_a_collection_named_by_an_object_entry_is_refused(
+    dl: SqliteDataLayer,
+) -> None:
+    """An entry that is an object is read by its id."""
+    collection = SimpleNamespace(id_=f"{_CASE_ID}/participants")
+    activity = _invite().model_copy(update={"to": [collection]})
+
+    with pytest.raises(VultronOutboundAddressingError, match="collection"):
+        require_point_to_point(activity, activity.id_)
+
+
+@pytest.mark.spec("OX-08-005")
+def test_an_entry_that_names_no_id_is_refused(dl: SqliteDataLayer) -> None:
+    """An entry the seal cannot read an actor from is not an actor."""
+    activity = _invite().model_copy(update={"to": [SimpleNamespace(id_=7)]})
+
+    with pytest.raises(VultronOutboundAddressingError, match="names no actor"):
+        require_point_to_point(activity, activity.id_)
 
 
 def test_the_secondary_fields_are_the_four_as2_names() -> None:

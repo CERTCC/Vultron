@@ -82,11 +82,19 @@ def scenario() -> BTTestScenario:
 
 
 def _run(
-    scenario: BTTestScenario, excluded: set[str] | None = None
+    scenario: BTTestScenario,
+    excluded: set[str] | None = None,
+    *,
+    caused: bool = True,
 ) -> BTExecutionResult:
+    activity = (
+        SimpleNamespace(activity_id=JOIN_ID, actor_id=VENDOR_ID)
+        if caused
+        else None
+    )
     return scenario.run(
         BroadcastCaseUpdateNode(case_id=CASE_ID),
-        activity=SimpleNamespace(activity_id=JOIN_ID, actor_id=VENDOR_ID),
+        activity=activity,
         excluded_actor_ids=excluded or set(),
     )
 
@@ -108,8 +116,8 @@ def test_each_participant_gets_its_own_announce(
     assert {c["in_reply_to"] for c in calls} == {JOIN_ID}
     ids = [c["id_"] for c in calls]
     assert ids == [
-        BroadcastCaseUpdateNode.announce_id(JOIN_ID, VENDOR_ID),
-        BroadcastCaseUpdateNode.announce_id(JOIN_ID, FINDER_ID),
+        BroadcastCaseUpdateNode.announce_id(MANAGER_ID, JOIN_ID, VENDOR_ID),
+        BroadcastCaseUpdateNode.announce_id(MANAGER_ID, JOIN_ID, FINDER_ID),
     ]
     assert len(set(ids)) == 2, "two recipients never share an id"
     assert sorted(scenario.dl.outbox_list()) == sorted(ids)
@@ -127,6 +135,37 @@ def test_a_rerun_queues_each_announce_once(
     scenario.assert_success(_run(scenario))
 
     assert len(scenario.dl.outbox_list()) == 2
+
+
+@pytest.mark.spec("OX-08-007")
+def test_an_uncaused_broadcast_still_derives_each_id(
+    scenario: BTTestScenario, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """With no act to follow, each id is derived from the act's instant.
+
+    Never a fresh random id: the copy to each participant is named by the
+    sender, the act's instant and the recipient (ID-04-004).
+    """
+    _stub_recipients(monkeypatch, [VENDOR_ID, FINDER_ID])
+    calls = _record_announces(monkeypatch)
+
+    scenario.assert_success(_run(scenario, caused=False))
+
+    assert [c["in_reply_to"] for c in calls] == [None, None]
+    assert [c["id_"] for c in calls] == [
+        BroadcastCaseUpdateNode.announce_id(
+            MANAGER_ID, c["at"].isoformat(), c["to"][0]
+        )
+        for c in calls
+    ]
+    assert len({c["id_"] for c in calls}) == 2
+
+
+def test_two_case_managers_never_share_a_copy_id() -> None:
+    """The sender is part of the id, so a handoff cannot collide (ID-04-004)."""
+    assert BroadcastCaseUpdateNode.announce_id(
+        MANAGER_ID, JOIN_ID, VENDOR_ID
+    ) != BroadcastCaseUpdateNode.announce_id(FINDER_ID, JOIN_ID, VENDOR_ID)
 
 
 @pytest.mark.spec("CM-10-004")

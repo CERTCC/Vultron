@@ -106,7 +106,8 @@ class CreateCaseTriggerRequest(TriggerRequest[CaseResult], CreateCaseRequest):
     """Trigger request to create a new VulnerabilityCase.
 
     The actor creates a local case and emits a CreateCaseActivity queued in
-    the outbox for delivery to the CaseActor (or other recipients).
+    the outbox for delivery to the one actor ``to`` names, if any
+    (OX-08-005, ADR-0232).
     """
 
 

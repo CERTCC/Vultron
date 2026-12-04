@@ -51,6 +51,7 @@ from vultron.core.behaviors.case.stub_invite_lifetime import (
     recorded_stub_invites,
 )
 from vultron.core.behaviors.inbox import InboxOutcome, process_payload
+from vultron.core.models._helpers import _as_id
 from vultron.core.models.received_activity_record import (
     ReceivedActivityRecord,
 )
@@ -213,6 +214,14 @@ def test_a_received_create_whose_actor_names_the_receiver_is_not_one_sent(
     _deliver(receiver_dl, activity)
 
     _assert_not_under_its_id(receiver_dl, activity.id_)
+    # The "did I send it" scan: no stored Create of the case names the
+    # receiver as its actor.
+    assert [
+        create
+        for create in receiver_dl.list_objects("Create")
+        if _as_id(getattr(create, "actor", None)) == _RECEIVER_URI
+        and _as_id(getattr(create, "object_", None)) == _CASE_ID
+    ] == []
 
 
 @pytest.mark.spec("DL-06-006", "CM-11-017")

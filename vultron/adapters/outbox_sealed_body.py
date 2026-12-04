@@ -235,8 +235,8 @@ def require_point_to_point(activity: BaseModel, activity_id: str) -> None:
 
     Raises:
         VultronOutboundAddressingError: *activity* names more than one entry in
-            ``to``, a collection in ``to``, or any entry in a secondary
-            addressing field.
+            ``to``, an entry that names no actor or names a collection, or any
+            entry in a secondary addressing field.
     """
     to = _entries(getattr(activity, "to", None))
     if len(to) > 1:
@@ -248,7 +248,13 @@ def require_point_to_point(activity: BaseModel, activity_id: str) -> None:
         )
     for entry in to:
         address = _address(entry)
-        if address is not None and participants_collection_case_id(address):
+        if address is None:
+            raise VultronOutboundAddressingError(
+                f"Outbound activity '{activity_id}' has a `to` entry that"
+                f" names no actor ({entry!r}) (OX-08-005, ADR-0232).",
+                activity_id=activity_id,
+            )
+        if participants_collection_case_id(address):
             raise VultronOutboundAddressingError(
                 f"Outbound activity '{activity_id}' is addressed to the"
                 f" collection '{address}', not to an actor. Send one"

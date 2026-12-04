@@ -47,12 +47,14 @@ Chosen option: "One activity per recipient, refused at the seal of the outbound 
 1. **One addressee.**
    Every activity an actor sends names exactly one actor in `to`.
    It names nothing in `cc`, `bto`, `bcc` or `audience`, and it does not address a collection such as a case's participants.
+   An activity addressed to nobody is not sent: a CASE_MANAGER decision is committed, and each replica learns it from the ledger fan-out, one `Add(CaseLedgerEntry)` to each.
 2. **A message to several actors is several activities.**
    A sender with several recipients builds one activity for each, and each activity's id is derived from the act and its recipient.
    One shared emit, `_EmitToEachRecipientBase`, is that mechanism: a node lists its recipients, and the emit builds, queues and records one activity for each.
 3. **Refused where the body is sealed.**
    Every outbound body is sealed before it is queued (VM-08-003).
-   The seal refuses a body addressed any other way, so nothing badly addressed reaches an outbox.
+   The seal refuses a body addressed to more than one actor, to a collection, or to anyone outside `to`, so nothing badly addressed reaches an outbox.
+   It does not refuse a body addressed to nobody, which the outbox refuses to deliver (OX-08-001).
    The refusal is a defect of the sender and is raised, not repaired.
 4. **The receiver stays liberal.**
    An inbound activity that names the receiver in `to` is addressed to it, whatever else `to` names (HP-01-005).
