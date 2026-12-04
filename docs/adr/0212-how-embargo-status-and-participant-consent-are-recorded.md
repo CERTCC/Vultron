@@ -2,8 +2,11 @@
 status: accepted-provisional
 date: 2026-11-18
 created: 2026-11-18
-updated: 2026-11-18
+updated: 2026-12-04
 revision: 1
+status_override: >-
+  The maintainer approved this consolidated record on 2026-12-04, in the #6510
+  epic run, after it was brought in line with the embargo redesign (#6663).
 deciders: Allen D. Householder
 consulted: >-
   Claude Opus 5.5; ADR-0122, ADR-0130, ADR-0180, ADR-0202, ADR-0203 (the records
