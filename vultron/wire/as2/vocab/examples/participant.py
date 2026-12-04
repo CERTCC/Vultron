@@ -337,7 +337,9 @@ def announce_participant_removal() -> as_Announce:
         case().id_,
         actor=case_actor().id_,
         to=[_COORDINATOR.id_],
-        id_=derived_activity_id("announce-admitted-act", removal.id_),
+        id_=derived_activity_id(
+            "announce-admitted-act", removal.id_, _COORDINATOR.id_
+        ),
         at=EXAMPLE_TIMESTAMP,
     )
 
@@ -350,7 +352,9 @@ def announce_participant_reinstatement() -> as_Announce:
         case().id_,
         actor=case_actor().id_,
         to=[_COORDINATOR.id_],
-        id_=derived_activity_id("announce-admitted-act", reinstatement.id_),
+        id_=derived_activity_id(
+            "announce-admitted-act", reinstatement.id_, _COORDINATOR.id_
+        ),
         at=EXAMPLE_TIMESTAMP,
     )
 

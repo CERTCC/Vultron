@@ -176,10 +176,10 @@ ground truth. Plan it as an Idea to be grilled before any build.
   carried participant is covered without answering. After the split the two
   embargoes evolve independently (the VP-10 family notice rules still apply).
 
-**Today.** CM-18 and ADR-0122 record consent as one row per (participant, register
+**Today.** CM-18 and ADR-0212 record consent as one row per (participant, register
 entry), starting `UNINVITED`, changed only by an answer to that entry.
 
-**Touches.** CM-18, ADR-0122, CM-13, the EM formal model
+**Touches.** CM-18, ADR-0212, CM-13, the EM formal model
 (`docs/topics/process_models/em/formal_model.md` § "Why the shortest proposal
 wins"), § "Split Carries Participants and Things".
 
@@ -316,16 +316,17 @@ the manager path alone and read the actor from `/participant_actor_id`. The one
 `Announce(<admitted act>)` emit is `EmitAnnounceAdmittedActNode`
 (`vultron/core/behaviors/case/nodes/announce_admitted_act.py`), with the factory
 `announce_admitted_act_activity` and the received `ANNOUNCE_ADMITTED_ACT`
-(VAM-06-008), which a replica records and applies nothing from; the ADR-0203 end of
+(VAM-06-008), which a replica records and applies nothing from; the ADR-0212 end of
 an embargo (#6483) reuses it by overriding its recipients and, for an act it did
-not receive, `_admitted_act_id`. `Add(CaseParticipant)` is the CASE_MANAGER's
-seating entry (§ "The CASE_MANAGER Adds a New Participant Record to the Case").
+not receive, `_admitted_act_id` (`AnnounceEmbargoChangeNode`).
+`Add(CaseParticipant)` is the CASE_MANAGER's seating entry (§ "The CASE_MANAGER Adds
+a New Participant Record to the Case").
 
 ---
 
 ## Embargo End Is an Update With a Termination Object
 
-Issue: #6246. Records: ADR-0201, ADR-0202, ADR-0203.
+Issue: #6246. Records: ADR-0201, ADR-0212.
 
 **Built (embargo wire type).** An embargo is sent as `["EmbargoEvent", "Event"]`
 and the embargo patterns match `EmbargoEvent` only, so a plain `Event` is no
@@ -335,20 +336,20 @@ embargo (#6480).
 terminated, `termination` (cause required, `causedBy`, `summary`); the case's
 `embargoRegister` is a list of whole embargoes, with no entry type (#6481). The
 Owner's decisions are `Update`s (#6625). The end's `Update` and the termination's
-`causedBy` and `summary` are built (#6482); the `Announce(<the Update>)` is still
-to build (#6483).
+`causedBy` and `summary` are built (#6482), and so is the `Announce(<the Update>)`
+(#6483).
 
 **Decision.**
 
 - **The embargo is its own wire type.** `"type": ["EmbargoEvent", "Event"]`, a
   Vultron subtype of AS2 `Event` read like ADR-0196's `Refuse`; every added field
   gets a JSON-LD term (ADR-0201).
-- **The embargo stores its own state.** `EmbargoEvent` gains `status` (ADR-0122's
+- **The embargo stores its own state.** `EmbargoEvent` gains `status` (ADR-0212's
   statuses), `replaces` and, once terminated, its termination: the cause kind
   (`END_TIME_REACHED`, `THREAT_SIGNAL` with its P/X/A signals, `FIX_READY`,
   `FIX_DEPLOYED`, `OTHER`), the causing act's id when known, and the human reason in
-  `summary`. The case's register becomes its ordered list of embargoes; ADR-0122's
-  statuses, triggers and invariants range over the embargoes' own fields (ADR-0202).
+  `summary`. The case's register becomes its ordered list of embargoes; ADR-0212's
+  statuses, triggers and invariants range over the embargoes' own fields (ADR-0212).
   The termination is a field of the embargo, with no id of its own: a later dispute
   names the `Update` act.
 - **The end is `Update(EmbargoEvent)`** setting `status` terminated and the
@@ -357,7 +358,7 @@ to build (#6483).
   Its own endings (end time, threat signal) are its own `Update`; the Case
   Owner's early ending is its own `Update(EmbargoEvent)`, which the CASE_MANAGER
   refuses (a `THREAT_SIGNAL` cause from the Owner) or admits as the ledger entry
-  (ADR-0199 revision 2, ADR-0203 revision 2).
+  (ADR-0199 revision 2, ADR-0212).
 - **Every signatory is told by `Announce(<the Update>)`**, sent to every active
   participant and every signatory the ledger fan-out skips. It keeps the teardown
   notice's purpose (everyone the embargo may have bound learns it ended) and replaces
@@ -388,19 +389,19 @@ end is admitted as the ledger entry, or refused for a `THREAT_SIGNAL` cause or a
 non-Owner sender (EMB-13-013, EMB-13-014). A replica stores the termination the
 ledgered `Update` carries (EMB-13-016).
 
-**Touches (#6483).** The CM-31-009 direct notice to an unreached signatory is
-still the CASE_MANAGER's own `Update(EmbargoEvent{status: TERMINATED})`, with
-`inReplyTo` naming the ledgered act
-(`vultron/core/behaviors/embargo/nodes/ending_notice.py`), and the teardown
-`Announce(EmbargoEvent)` to active participants (EMB-19) is unchanged; both
-become `Announce(<the Update>)`. Also CM-31-030, CM-31-031, CM-31-042, and the
-embargo-termination-notice fragments of `docs/reference/messages/em.md`.
+**Built (#6483).** After a termination commits, `AnnounceEmbargoChangeNode`
+(`vultron/core/behaviors/embargo/nodes/ending_notice.py`, a subclass of the shared
+`EmitAnnounceAdmittedActNode`) sends one `Announce(<the Update>)` to
+`embargo_end_recipients`; the CASE_MANAGER's own `Update` is addressed to nobody. A
+shorter revision is `Announce(<the activating Update>)` to the unreached signatories.
+The receivers are `ANNOUNCE_EMBARGO_TERMINATION` and `ANNOUNCE_EMBARGO_ACTIVATION`
+(replica path alone); `Announce(EmbargoEvent)` is retired.
 
 ---
 
 ## The Owner Decides an Embargo Proposal With an Update
 
-Issues: #6487, #6625. Record: ADR-0199 revision 2 (partially superseding ADR-0180).
+Issues: #6487, #6625. Records: ADR-0199 revision 2 and ADR-0212.
 
 **Decision.**
 
@@ -410,7 +411,7 @@ Issues: #6487, #6625. Record: ADR-0199 revision 2 (partially superseding ADR-018
 - **Activation is `Update(EmbargoEvent{id, status: ACTIVE})`**, for a first proposal
   (EA) and a revision (EC) alike, with `inReplyTo` naming the proposer's own
   `Invite(EmbargoEvent)`, not an Invite the CASE_MANAGER made from it (#6626).
-  The proposal already put the embargo on the register (ADR-0202), so `Add` to the
+  The proposal already put the embargo on the register (ADR-0212), so `Add` to the
   case is no longer true. It replaces `Add(EmbargoEvent)[target=VulnerabilityCase]`.
 - **Rejection is `Update(EmbargoEvent{id, status: REJECTED})`** (ER, EJ), with the
   same `inReplyTo`. It replaces `Reject(EmbargoEvent)[target=VulnerabilityCase]`,

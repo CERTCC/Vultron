@@ -99,7 +99,9 @@ INTEGRATION_TIME_BUDGET_SECONDS: Final = 60.0
 #: alone, parsing every test file) and 135 MiB under ``-n auto``; in
 #: ``test/demo`` 74 MiB.  The highest worker peak was 1,642 MiB, over the
 #: worker budget: that is many tests' caches, not one test, so the report
-#: names it on its own line.
+#: names it on its own line.  Holding each parsed corpus tree for one test
+#: module, not the session, brought it to 1,445-1,459 MiB in three runs
+#: (#6944).
 MEMORY_BUDGET_MIB: Final = 512.0
 
 #: The memory each xdist worker is budgeted, in MiB.

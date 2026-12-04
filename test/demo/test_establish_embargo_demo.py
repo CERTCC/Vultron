@@ -84,7 +84,6 @@ def test_demo(
     - Case initialized with vendor and coordinator participants
     - Coordinator proposes embargo → vendor inbox
     - Vendor accepts and activates embargo
-    - Vendor announces embargo
     - Case has ACTIVE embargo
     - The negotiated case rebuilds from its ledger, embargo and consent
       entries included

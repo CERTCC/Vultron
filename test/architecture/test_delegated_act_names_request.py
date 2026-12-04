@@ -311,7 +311,6 @@ _NOT_COMMIT_CAUSED_EXEMPTIONS: dict[str, str] = {
 #: Port methods outside the ledger port that build a commit-caused act.
 _OTHER_COMMIT_CAUSED = frozenset(
     {
-        "announce_embargo",
         "announce_vulnerability_case",
         "invite_actor_to_full_case",
         "terminate_embargo",

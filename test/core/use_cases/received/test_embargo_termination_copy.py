@@ -178,17 +178,23 @@ def _rows(net: LedgerNetwork, holder: str) -> dict[str, list[dict]]:
 
 
 def _queued_terminations(net: LedgerNetwork) -> list[str]:
-    """The termination ``Update`` activities the CASE_MANAGER queued."""
+    """The termination ``Update`` activities the CASE_MANAGER sent.
+
+    Its own ``Update`` is addressed to nobody and goes out inline in its
+    ``Announce`` (ADR-0203), so both the ``Update`` and an ``Announce`` of
+    one count.
+    """
     dl = net.stores[MANAGER]
     queued = []
     for activity_id in dl.outbox_list():
         activity = cast(VultronActivity, dl.read(activity_id))
-        if activity.type_ != "Update":
+        if activity.type_ not in ("Update", "Announce"):
             continue
-        embargo = activity.object_
-        if getattr(embargo, "status", None) == (
-            EmbargoRegisterStatus.TERMINATED
-        ):
+        update = activity.object_ if activity.type_ == "Announce" else activity
+        embargo = getattr(update, "object_", None)
+        if getattr(update, "type_", None) == "Update" and getattr(
+            embargo, "status", None
+        ) == (EmbargoRegisterStatus.TERMINATED):
             queued.append(activity_id)
     return queued
 
@@ -310,13 +316,14 @@ class TestCaseManagerCommitsFirst:
     ) -> None:
         """The trial apply runs before the commit: a step the apply function
         refuses stops the act with nothing committed or written."""
-        from vultron.core.behaviors.embargo.nodes import termination_commit
+        from vultron.core.behaviors.embargo import copy_commit
         from vultron.errors import VultronEntryRefusedError
 
         def _refuse(*_args: object, **_kwargs: object) -> Never:
             raise VultronEntryRefusedError("the step does not apply")
 
-        monkeypatch.setattr(termination_commit, "trial_apply", _refuse)
+        # The commit helper trial-applies the step before it commits.
+        monkeypatch.setattr(copy_commit, "trial_apply", _refuse)
         net = _net("tc-trial")
         before = committed_semantic_types(net.stores[MANAGER], net.case_id)
         register = net.register(MANAGER)

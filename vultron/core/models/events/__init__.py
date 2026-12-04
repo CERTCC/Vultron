@@ -95,7 +95,8 @@ from vultron.core.models.events.case_proposal import (
 from vultron.core.models.events.embargo import (
     AcceptInviteToEmbargoOnCaseReceivedEvent,
     ActivateEmbargoOnCaseReceivedEvent,
-    AnnounceEmbargoEventToCaseReceivedEvent,
+    AnnounceEmbargoActivationReceivedEvent,
+    AnnounceEmbargoTerminationReceivedEvent,
     CreateEmbargoConsentReceivedEvent,
     CreateEmbargoEventReceivedEvent,
     InviteToEmbargoOnCaseReceivedEvent,
@@ -214,7 +215,8 @@ AnyReceivedEvent = (
     | RejectEmbargoProposalOnCaseReceivedEvent
     | WithdrawFromEmbargoOnCaseReceivedEvent
     | TerminateEmbargoOnCaseReceivedEvent
-    | AnnounceEmbargoEventToCaseReceivedEvent
+    | AnnounceEmbargoActivationReceivedEvent
+    | AnnounceEmbargoTerminationReceivedEvent
     | InviteToEmbargoOnCaseReceivedEvent
     | AcceptInviteToEmbargoOnCaseReceivedEvent
     | RejectInviteToEmbargoOnCaseReceivedEvent
@@ -329,7 +331,8 @@ __all__ = [
     "RejectEmbargoProposalOnCaseReceivedEvent",
     "WithdrawFromEmbargoOnCaseReceivedEvent",
     "TerminateEmbargoOnCaseReceivedEvent",
-    "AnnounceEmbargoEventToCaseReceivedEvent",
+    "AnnounceEmbargoActivationReceivedEvent",
+    "AnnounceEmbargoTerminationReceivedEvent",
     "InviteToEmbargoOnCaseReceivedEvent",
     "AcceptInviteToEmbargoOnCaseReceivedEvent",
     "RejectInviteToEmbargoOnCaseReceivedEvent",

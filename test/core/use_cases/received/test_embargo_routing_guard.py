@@ -502,6 +502,8 @@ class TestTerminateEmbargoRoutingGuard:
                 event,
                 sync_port=SyncActivityAdapter(dl),
                 wire_render_port=As2WireRenderAdapter(),
+                # The CASE_MANAGER announces the end (ADR-0203).
+                trigger_activity=TriggerActivityAdapter(dl),
             )
         )
 
@@ -540,6 +542,8 @@ class TestTerminateEmbargoRoutingGuard:
                 event,
                 sync_port=SyncActivityAdapter(dl),
                 wire_render_port=As2WireRenderAdapter(),
+                # The CASE_MANAGER announces the end (ADR-0203).
+                trigger_activity=TriggerActivityAdapter(dl),
             )
         )
 
@@ -577,6 +581,8 @@ class TestTerminateEmbargoRoutingGuard:
                 event,
                 sync_port=SyncActivityAdapter(dl),
                 wire_render_port=As2WireRenderAdapter(),
+                # The CASE_MANAGER announces the end (ADR-0203).
+                trigger_activity=TriggerActivityAdapter(dl),
             )
         )
 

@@ -59,8 +59,6 @@ from vultron.core.behaviors.case_manager_commit import (
 from vultron.core.behaviors.embargo.copy_commit import (
     PlannedEmbargoEntry,
     commit_and_apply_embargo_entries,
-    read_embargo_case_file,
-    trial_apply,
 )
 from vultron.core.behaviors.embargo.nodes.chosen_cause import act_termination
 from vultron.core.behaviors.embargo.nodes.em_state import read_case_em_state
@@ -72,7 +70,6 @@ from vultron.core.behaviors.narrative_log import log_em_transition
 from vultron.core.behaviors.node_logger import fail_with_error
 from vultron.core.behaviors.received_request import ReceivedRequestInputMixin
 from vultron.core.behaviors.state_write_capable import StateWriteCapable
-from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.embargo_apply import EmbargoCaseFile, RegisterStep
 from vultron.core.models.embargo_termination import EmbargoTermination
 from vultron.core.ports.case_persistence import CasePersistence
@@ -105,8 +102,10 @@ class CommitAndApplyEmbargoTerminationNode(
     check and the threat cascades) builds it through the trigger-activity
     factory, carrying the termination the ``TERMINATED`` embargo records (a
     threat cascade's signals and an end time included) (EMB-13-005).  The
-    ``Update`` is addressed to every other participant and never to the
-    manager (EMB-19-001, #4112).
+    ``Update`` is addressed to nobody: every replica learns of it from the
+    committed entry (EP-09-007), and the ``Announce(<the Update>)`` that
+    follows tells everyone the embargo may have bound (EMB-19-001,
+    CM-31-009, ADR-0203).
 
     FAILURE, with the error in ``result_out["error"]`` and nothing committed
     or written, when the decision or the trial apply refuses the termination.
@@ -132,13 +131,11 @@ class CommitAndApplyEmbargoTerminationNode(
     ) -> None:
         super().__init__(
             semantic_type=EMBARGO_TEARDOWN_SEMANTIC_TYPE,
-            notify_participants=True,
             name=name,
         )
         self._result_out = result_out
         self._builder = builder
         self._step: RegisterStep | None = None
-        self._ended: VulnerabilityCase | None = None
         self._applied: EmbargoCaseFile | None = None
 
     @classmethod
@@ -166,15 +163,6 @@ class CommitAndApplyEmbargoTerminationNode(
             in_reply_to=self._followed_act_id(),
             at=self._require_act_instant(),
         )
-
-    def _audience_case(self, case: VulnerabilityCase) -> VulnerabilityCase:
-        """The case as the termination leaves it.
-
-        The ``Update`` is committed before the step is applied, but it is
-        addressed to the participants the case reaches once the embargo has
-        ended, as it was when the write came first.
-        """
-        return self._ended if self._ended is not None else case
 
     def _record(
         self, activity_id: str, send_and_commit: Callable[[], None]
@@ -245,13 +233,6 @@ class CommitAndApplyEmbargoTerminationNode(
         except VultronRefusalError as exc:
             return self._refuse(exc)
         self._step = step
-        try:
-            # The trial, run here as well so the Update's audience is the
-            # case the step leaves (``_audience_case``).
-            before = read_embargo_case_file(dl, case_id)
-            self._ended = trial_apply(before, [step])[-1].case
-        except VultronEntryRefusedError as exc:
-            return self._refuse(exc)
         try:
             applied = self._commit_update()
         except VultronEntryRefusedError as exc:

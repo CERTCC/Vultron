@@ -91,7 +91,7 @@ The decision has seven parts.
    The CASE_MANAGER records the status with its basis as it received it.
    When it adopts the state for the case, the basis it carries names the sender by its actor id, so the case's status does not read as the CASE_MANAGER's own publication.
 3. **The teardown names its cause.**
-   A threat-signal termination names the status update that started the cascade, in the termination's existing caused-by field ([ADR-0122](0122-per-embargo-participant-consent.md)).
+   A threat-signal termination names the status update that started the cascade, in the termination's existing caused-by field ([ADR-0122](archived/0122-per-embargo-participant-consent.md)).
 4. **Lifting evidence into the case is the Case Owner's choice.**
    Whether a basis's evidence links become references of the case is at the Case Owner's discretion.
    The Case Owner may delegate the choice to the CASE_MANAGER, and may set adding them automatically as a default policy.

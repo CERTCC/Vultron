@@ -404,12 +404,6 @@ def test_an_object_with_one_more_key_is_a_whole_object_not_a_reference() -> (
             MessageSemantics.UPDATE_CASE_PARTICIPANT,
         ),
         (
-            "Announce",
-            "EmbargoEvent",
-            {"context": CASE_ID},
-            MessageSemantics.ANNOUNCE_EMBARGO_EVENT_TO_CASE,
-        ),
-        (
             "Add",
             "Note",
             {"target": CASE_ID},
@@ -426,7 +420,6 @@ def test_an_object_with_one_more_key_is_a_whole_object_not_a_reference() -> (
         "Remove(Organization)",
         "Add(Person)",
         "Update(CaseParticipant)",
-        "Announce(EmbargoEvent)",
         "Add(Note)",
         "Offer(VulnerabilityReport)",
     ],

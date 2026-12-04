@@ -78,7 +78,6 @@ from vultron.core.use_cases.received.embargo import (
 from vultron.enums.roles import CVDRole
 from vultron.wire.as2.factories import (
     add_note_to_case_activity,
-    announce_embargo_activity,
     em_propose_embargo_activity,
     rm_close_case_activity,
     terminate_embargo_activity,
@@ -490,7 +489,7 @@ def test_an_invite_redelivered_after_its_pxa_refusal_is_refused_once(
 @pytest.mark.spec("SYNC-19-002")
 @pytest.mark.spec("CM-31-042")
 def test_paused_signatory_ending_notices_converge_in_either_order() -> None:
-    """``Announce(R1)`` then ``Remove(R1)`` ends the same in either order."""
+    """The activation and termination ``Announce`` of R1 end the same in either order."""
     outcomes = {}
     for announce_first in (True, False):
         replica = notices._Replica(notices.REMOVED)
@@ -500,20 +499,18 @@ def test_paused_signatory_ending_notices_converge_in_either_order() -> None:
             context=notices.CASE_ID,
             end_time=days_from_now(30),
         )
-        announce = announce_embargo_activity(
-            revision,
-            context=notices.CASE_ID,
-            actor=notices.MANAGER,
-            to=[replica.actor_id],
-            at=authored_at(),
+        announce = notices._announced_activation(
+            revision, notices.MANAGER, replica
         )
-        remove = terminate_embargo_activity(
-            revision,
-            EmbargoTermination.other(),
-            context=notices.CASE_ID,
-            actor=notices.MANAGER,
-            to=[replica.actor_id],
-            at=authored_at(),
+        remove = notices._announced(
+            terminate_embargo_activity(
+                revision,
+                EmbargoTermination.other(),
+                context=notices.CASE_ID,
+                actor=notices.MANAGER,
+                at=authored_at(),
+            ),
+            to=replica.actor_id,
         )
         for activity in (
             (announce, remove) if announce_first else (remove, announce)

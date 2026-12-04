@@ -187,18 +187,6 @@ class _WithdrawFromEmbargoActivity(as_Leave):
     context: as_VulnerabilityCaseRef = None
 
 
-class _AnnounceEmbargoActivity(as_Announce):
-    """The case owner is announcing an embargo on the case.
-    object_: the as_EmbargoEvent being announced
-    context: the VulnerabilityCase for which the as_EmbargoEvent is active
-    """
-
-    object_: as_EmbargoEvent = Field(
-        default=..., validation_alias="object", serialization_alias="object"
-    )
-    context: as_VulnerabilityCaseRef = None
-
-
 class _TerminateEmbargoActivity(as_Update):
     """The embargo in force on a case ends (ET; ADR-0203).
 
@@ -227,6 +215,54 @@ class _TerminateEmbargoActivity(as_Update):
 
     # The status and termination the embargo carries are the message; an id
     # alone would read back as the held record and match no pattern.
+    inline_required_refs: ClassVar[frozenset[str]] = frozenset({"object_"})
+
+
+class _AnnounceEmbargoTerminationActivity(as_Announce):
+    """The CASE_MANAGER announces the end of an embargo (ADR-0203).
+
+    ``Announce(<the termination Update>)``: sent after the ``Update``
+    commits, to every active participant and every signatory the ledger
+    fan-out no longer reaches (EMB-19-003, CM-31-009).  The ``Update``
+    travels inline exactly as it was ledgered, its author's proof included
+    (SIG-01-004), and ``inReplyTo`` names it, because its commit caused the
+    ``Announce`` (ADR-0204).  It is the shared ``Announce`` of an admitted act
+    (``announce_admitted_act_activity``), whose object is a termination.
+
+    object_: the termination ``Update(EmbargoEvent)``, inline
+    in_reply_to: that ``Update``'s id
+    context: the VulnerabilityCase the embargo is on
+    """
+
+    object_: _TerminateEmbargoActivity = Field(
+        ..., validation_alias="object", serialization_alias="object"
+    )
+    in_reply_to: NonEmptyString = Field(default=...)
+    context: as_VulnerabilityCaseRef = Field(...)
+
+    inline_required_refs: ClassVar[frozenset[str]] = frozenset({"object_"})
+
+
+class _AnnounceEmbargoActivationActivity(as_Announce):
+    """The CASE_MANAGER announces a shorter revision now in force (CM-31-030).
+
+    ``Announce(<the activating Update>)``: sent to each signatory the ledger
+    fan-out no longer reaches when a revision that ends no later than the
+    embargo it replaced goes into force (ADR-0203).  The ``Update`` travels
+    inline exactly as it was ledgered (SIG-01-004), and ``inReplyTo`` names
+    it (ADR-0204).
+
+    object_: the activating ``Update(EmbargoEvent)``, inline
+    in_reply_to: that ``Update``'s id
+    context: the VulnerabilityCase the embargo is on
+    """
+
+    object_: _ActivateEmbargoActivity = Field(
+        ..., validation_alias="object", serialization_alias="object"
+    )
+    in_reply_to: NonEmptyString = Field(default=...)
+    context: as_VulnerabilityCaseRef = Field(...)
+
     inline_required_refs: ClassVar[frozenset[str]] = frozenset({"object_"})
 
 

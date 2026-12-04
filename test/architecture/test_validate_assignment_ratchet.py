@@ -293,8 +293,13 @@ def test_each_source_scan_completes_within_one_second(
 ) -> None:
     """Each scan stays cheap enough to run in every test run (ARCH-21-009).
 
-    CPU time, not wall time, so a busy xdist worker does not trip it.
+    CPU time, not wall time, so a busy xdist worker does not trip it.  The
+    scan's own work is timed, not the corpus parse it shares with the rest
+    of the module (TB-13-004): the corpus holds a tree for one test module
+    only (#6944), so an untimed first call parses the files and the timed
+    second call reads them.
     """
+    scan()
     start = time.process_time()
     scan()
     elapsed = time.process_time() - start

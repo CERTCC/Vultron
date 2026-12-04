@@ -80,7 +80,7 @@ from vultron.core.use_cases.received.case_participant import (
     RemoveParticipantFromCaseReceivedUseCase,
 )
 from vultron.core.use_cases.received.embargo.announce import (
-    AnnounceEmbargoEventToCaseReceivedUseCase,
+    AnnounceEmbargoActivationReceivedUseCase,
 )
 from vultron.core.use_cases.received.embargo.invite import (
     InviteToEmbargoOnCaseReceivedUseCase,
@@ -343,7 +343,7 @@ CASES = [
         label="embargo-remove-delegated",
     ),
     *_cases(
-        AnnounceEmbargoEventToCaseReceivedUseCase.sender_entitlement,
+        AnnounceEmbargoActivationReceivedUseCase.sender_entitlement,
         _embargo,
         at_manager=(MANAGER, OWNER),
         at_participant=(MANAGER, OWNER),
@@ -514,7 +514,7 @@ def test_relabelled_tree_guard_checks_the_declared_kind(label: str) -> None:
     [
         InviteToEmbargoOnCaseReceivedUseCase.sender_entitlement,
         TerminateEmbargoOnCaseReceivedUseCase.sender_entitlement,
-        AnnounceEmbargoEventToCaseReceivedUseCase.sender_entitlement,
+        AnnounceEmbargoActivationReceivedUseCase.sender_entitlement,
     ],
     ids=["invite", "remove", "announce"],
 )
@@ -586,7 +586,7 @@ _EMBARGO_RULES = [
         id="remove",
     ),
     pytest.param(
-        AnnounceEmbargoEventToCaseReceivedUseCase.sender_entitlement,
+        AnnounceEmbargoActivationReceivedUseCase.sender_entitlement,
         id="announce",
     ),
 ]

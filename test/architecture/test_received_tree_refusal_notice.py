@@ -179,8 +179,12 @@ NO_COMMIT_TREES: dict[_Site, str] = {
         "create_store_dead_letter_tree",
     ): _NOT_UNDERSTOOD,
     (
-        f"{_E}/announce_received_tree.py",
-        "announce_embargo_received_tree",
+        f"{_E}/announce_activation_tree.py",
+        "announce_embargo_activation_received_tree",
+    ): _PARTICIPANT_SIDE,
+    (
+        f"{_E}/announce_termination_tree.py",
+        "announce_embargo_termination_received_tree",
     ): _PARTICIPANT_SIDE,
     (f"{_E}/invite_received_tree.py", "embargo_invite_fault_tree"): (
         _NOT_UNDERSTOOD

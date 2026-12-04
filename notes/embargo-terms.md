@@ -52,7 +52,7 @@ A participant's consent answer is not judged here. None of this is built yet.
 - **The check marks the Case Owner's decision and proposals, not a
   participant's consent.** It marks `em.accept`, `em.reject` and `em.propose`,
   and never `pec.agree` or `pec.decline`. Reason: the Case Owner decides whether
-  the embargo enters the case at all (ADR-0180), for everyone. A participant's
+  the embargo enters the case at all (ADR-0212), for everyone. A participant's
   answer to its own Invite decides only whether that participant is bound, so
   the reasons below do not hold for it; move advice is to score it as a consent
   move (#6677). The CASE_MANAGER relays and records, and decides neither.

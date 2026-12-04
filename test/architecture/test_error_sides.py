@@ -317,9 +317,15 @@ _SIDES: dict[str, tuple[Side, str]] = {
 
 
 def _classes() -> dict[str, tuple[str, list[str]]]:
-    """``{name: (path, base names)}`` for every class under ``vultron/``."""
+    """``{name: (path, base names)}`` for every class under ``vultron/``.
+
+    One pass that keeps only the names, so each tree is dropped once read
+    (``keep=False``, #6944).
+    """
     found: dict[str, tuple[str, list[str]]] = {}
-    for path, tree in _corpus.files_mentioning("class ", under=_VULTRON_ROOT):
+    for path, tree in _corpus.files_mentioning(
+        "class ", under=_VULTRON_ROOT, keep=False
+    ):
         rel = path.relative_to(_corpus.REPO_ROOT).as_posix()
         for node in ast.walk(tree):
             if isinstance(node, ast.ClassDef):

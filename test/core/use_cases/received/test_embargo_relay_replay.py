@@ -46,6 +46,7 @@ from vultron.adapters.outbox_sealed_body import (
     read_sealed_body_dict,
 )
 from vultron.core.behaviors.embargo.nodes import EMBARGO_TEARDOWN_SEMANTIC_TYPE
+from vultron.core.models._helpers import _as_id
 from vultron.core.models.activity import VultronActivity
 from vultron.core.models.case_ledger_entry import CaseLedgerEntry
 from vultron.core.models.case_participant import CaseParticipant
@@ -151,10 +152,15 @@ def _replay_to_bystander(net: _Network) -> None:
     delivered = net.deliver(MANAGER, to=BYSTANDER, type_=BROADCAST)
     assert delivered, "the CASE_MANAGER broadcast no ledger entry"
     for type_, verdict in delivered:
-        assert verdict.disposition is HandlerDisposition.APPLIED, (
-            type_,
-            verdict.reason,
+        # The CASE_MANAGER's Announce of an embargo's end changes nothing at
+        # a replica the ledger reaches (HP-01-014, ADR-0203).
+        expected = (
+            HandlerDisposition.SKIPPED
+            if type_ == "Announce"
+            and "no receiver-side state change" in (verdict.reason or "")
+            else HandlerDisposition.APPLIED
         )
+        assert verdict.disposition is expected, (type_, verdict.reason)
 
 
 @pytest.mark.spec("EP-09-007")
@@ -997,10 +1003,10 @@ def test_a_replica_follows_the_managing_owners_termination_by_trigger() -> (
     """ACTIVE → EXITED from the fan-out; the Update is sealed as committed.
 
     The manager commits its own termination ``Update(EmbargoEvent)``, so the
-    sealed body
-    names the case in ``context`` (VM-08-003), the committed snapshot is that
-    body unchanged (OX-07-001), and it is addressed to every other
-    participant, never to the manager itself (EMB-19-001, #4112).
+    sealed body names the case in ``context`` (VM-08-003) and the committed
+    snapshot is that body unchanged (OX-07-001).  The ``Update`` is
+    addressed to nobody; its ``Announce`` goes to every other participant,
+    never to the manager itself (EMB-19-001, #4112, ADR-0203).
     """
     net = _managing_owner_network(
         "https://example.org/cases/manager-owner-terminate"
@@ -1017,8 +1023,11 @@ def test_a_replica_follows_the_managing_owners_termination_by_trigger() -> (
         )
     )
     assert net.queued(MANAGER, to=MANAGER) == []
-    (terminate,) = net.queued(MANAGER, to=BYSTANDER, type_="Update")
-    sealed = read_sealed_body_dict(net.stores[MANAGER], terminate.id_)
+    assert net.queued(MANAGER, to=BYSTANDER, type_="Update") == []
+    (announce,) = net.queued(MANAGER, to=BYSTANDER, type_="Announce")
+    terminate_id = _as_id(announce.object_)
+    assert terminate_id is not None
+    sealed = read_sealed_body_dict(net.stores[MANAGER], terminate_id)
     assert sealed is not None
     assert sealed["context"] == net.case_id
     (entry,) = [

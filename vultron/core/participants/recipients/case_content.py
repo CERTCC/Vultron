@@ -78,8 +78,9 @@ def case_content_recipients(
     sent nothing further (CM-23-004).  The one exception is the ledger
     entries that record its own closure, which
     :func:`ledger_entry_recipients` adds for the fan-out of exactly those
-    entries.  A closed signatory is told of an embargo's early end directly
-    instead (:func:`embargo_ending_notice_recipients`, CM-31-009).
+    entries.  A closed signatory is still told of an embargo's end
+    (:func:`~vultron.core.participants.recipients.beyond_fan_out.embargo_end_recipients`,
+    CM-31-009).
     """
     return [
         actor_id

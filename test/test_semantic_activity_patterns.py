@@ -1795,8 +1795,14 @@ def test_case_manager_acts_map_to_their_semantics(
         ),
         pytest.param(
             "embargo",
-            "announce_embargo",
-            MessageSemantics.ANNOUNCE_EMBARGO_EVENT_TO_CASE,
+            "announce_embargo_termination",
+            MessageSemantics.ANNOUNCE_EMBARGO_TERMINATION,
+            marks=pytest.mark.spec("VAM-05-004"),
+        ),
+        pytest.param(
+            "embargo",
+            "announce_embargo_revision",
+            MessageSemantics.ANNOUNCE_EMBARGO_ACTIVATION,
             marks=pytest.mark.spec("VAM-05-004"),
         ),
         pytest.param(

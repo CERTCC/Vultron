@@ -4,7 +4,8 @@ One module per verb family (CS-18-001):
 
 - :mod:`.terminate` — the end of an embargo,
   ``Update(EmbargoEvent{status: TERMINATED})``;
-- :mod:`.announce` — ``Announce(EmbargoEvent)``;
+- :mod:`.announce` — the CASE_MANAGER's ``Announce`` of the act that ended
+  or shortened an embargo (ADR-0203);
 - :mod:`.invite` — ``Invite(EmbargoEvent)`` and the resolution of its
   invitee;
 - :mod:`.accept` — ``Accept(Invite(EmbargoEvent))``, answered by the
@@ -23,7 +24,8 @@ from vultron.core.use_cases.received.embargo.accept import (
     AcceptInviteToEmbargoOnCaseReceivedUseCase,
 )
 from vultron.core.use_cases.received.embargo.announce import (
-    AnnounceEmbargoEventToCaseReceivedUseCase,
+    AnnounceEmbargoActivationReceivedUseCase,
+    AnnounceEmbargoTerminationReceivedUseCase,
 )
 from vultron.core.use_cases.received.embargo.invite import (
     InviteToEmbargoOnCaseReceivedUseCase,
@@ -46,7 +48,8 @@ from vultron.core.use_cases.received.embargo.withdraw import (
 __all__ = [
     "AcceptInviteToEmbargoOnCaseReceivedUseCase",
     "ActivateEmbargoOnCaseReceivedUseCase",
-    "AnnounceEmbargoEventToCaseReceivedUseCase",
+    "AnnounceEmbargoActivationReceivedUseCase",
+    "AnnounceEmbargoTerminationReceivedUseCase",
     "InviteToEmbargoOnCaseReceivedUseCase",
     "RejectEmbargoProposalOnCaseReceivedUseCase",
     "RejectInviteToEmbargoOnCaseReceivedUseCase",

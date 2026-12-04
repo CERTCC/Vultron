@@ -398,13 +398,21 @@ def _outbox_of_type(dl: SqliteDataLayer, type_: str) -> list[VultronActivity]:
 
 
 def _terminations(dl: SqliteDataLayer) -> list[VultronActivity]:
-    """The termination ``Update`` activities queued (ADR-0203)."""
-    return [
-        a
-        for a in _outbox_of_type(dl, "Update")
-        if getattr(a.object_, "status", None)
-        is EmbargoRegisterStatus.TERMINATED
-    ]
+    """The termination ``Update`` activities sent (ADR-0203).
+
+    The CASE_MANAGER's own ``Update`` is addressed to nobody, so each one
+    counts as the ``Update`` the ``Announce`` to each recipient carries.
+    """
+    carried: dict[str, VultronActivity] = {}
+    for a in _outbox_of_type(dl, "Announce"):
+        act = a.object_
+        if (
+            getattr(act, "type_", None) == "Update"
+            and getattr(getattr(act, "object_", None), "status", None)
+            is EmbargoRegisterStatus.TERMINATED
+        ):
+            carried.setdefault(cast(str, getattr(act, "id_", None)), a)
+    return list(carried.values())
 
 
 def _relayed_invites(dl: SqliteDataLayer) -> list[VultronActivity]:

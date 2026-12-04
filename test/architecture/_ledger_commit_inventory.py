@@ -113,14 +113,22 @@ def _calls_in(node: ast.AST) -> Iterator[ast.Call]:
     return (n for n in ast.walk(node) if isinstance(n, ast.Call))
 
 
+#: A call by its callee's bare name, and whether it passes a ``case_id``
+#: (:func:`_passes_a_case_id`): all :func:`_call_commits` reads of a call.
+_NamedCall = tuple[str, bool]
+
+
 @functools.cache
-def _named_calls(fn: Callable[..., Any]) -> tuple[ast.Call, ...]:
+def _named_calls(fn: Callable[..., Any]) -> tuple[_NamedCall, ...]:
     """Every call in *fn*'s definition whose callee has a bare name.
 
     Empty, without parsing, unless *fn*'s module mentions a name that may
     commit (:func:`_names_that_may_commit`); the definition otherwise comes
     from the shared corpus parse (:func:`_corpus.function_definition`), so no
     source is re-read or parsed twice (TB-13-001, TB-13-003).
+
+    A summary, not the call nodes: the cache lives for the process, and the
+    corpus holds a tree only for the test module that parsed it (#6944).
     """
     fragments = (
         *_COMMIT_BUILDERS,
@@ -131,9 +139,9 @@ def _named_calls(fn: Callable[..., Any]) -> tuple[ast.Call, ...]:
     if definition is None:
         return ()
     return tuple(
-        node
+        (name, _passes_a_case_id(node))
         for node in _calls_in(definition)
-        if _callee_name(node) is not None
+        if (name := _callee_name(node)) is not None
     )
 
 
@@ -171,15 +179,14 @@ def _passes_a_case_id(call: ast.Call) -> bool:
 
 
 def _call_commits(
-    call: ast.Call, module: ModuleType, seen: set[Any], depth: int
+    call: _NamedCall, module: ModuleType, seen: set[Any], depth: int
 ) -> bool:
     """True when *call* commits, directly or through the function it names."""
-    name = _callee_name(call)
-    assert name is not None
+    name, passes_a_case_id = call
     if name in _COMMIT_BUILDERS:
         return True
     if name == _RECEIVE_FACTORY:
-        return _passes_a_case_id(call)
+        return passes_a_case_id
     # A call through an alias (``import f as g``, ``g = f``) is in the set
     # too: the fixed point summarises each alias as a call of its original.
     if name not in _names_that_may_commit():

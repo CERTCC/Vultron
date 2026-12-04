@@ -46,7 +46,9 @@ description: >
   fixture, a bash the construct needs — hides real failures.
   Also: why the local gate runs only a change's own tests and leaves the
   whole-repo rules to CI, each test's time and memory budget and the
-  `ci_only` marker for a test that cannot fit it, and why a single-file
+  `ci_only` marker for a test that cannot fit it, why a worker over its
+  memory budget is fixed by releasing what tests cache, never by raising the
+  budget, and why a single-file
   re-run of an `integration`- or `ci_only`-marked test needs `-m ""`.
   `test/AGENTS.md` keeps the short index and the rules you need on every run.
 related_specs:
@@ -111,10 +113,11 @@ timeout -k 30 1800 uv run pytest test/architecture/ --tb=short > /tmp/gate.log 2
 
 Read the `exit:` line first: it is authoritative. If the redirect cannot be
 opened, the command never runs and `tail` prints the *previous* run's summary.
-The canonical command is in
-[`.agents/skills/run-tests/SKILL.md`](../.agents/skills/run-tests/SKILL.md), and
-`test/metadata/test_instruction_command_hygiene.py` fails the suite if a masking
-form appears in an instruction file (#3518).
+The canonical gate command is in `test/metadata/test_gate_command_copies.py`,
+which fails naming each written copy that differs from it (PAD-18-033);
+[`.agents/skills/run-tests/SKILL.md`](../.agents/skills/run-tests/SKILL.md)
+explains it, and `test/metadata/test_instruction_command_hygiene.py` fails the
+suite if a masking form appears in an instruction file (#3518).
 
 ### A Dead xdist Worker Hung the Run
 
@@ -884,6 +887,27 @@ run: the local gate runs that tier. A run whose every selected test is
 The report is advisory, never a red build, because a time varies with load.
 An agent that meets an `OVER` line confirms it alone, then fixes the test or
 files an issue for it.
+
+### A Worker Over Its Budget Releases What Tests Cache
+
+When the report's highest process peak is over the worker budget
+(`WORKER_MEMORY_BYTES`, `test/support/xdist_workers.py`), release what the tests
+cache. Do not raise the budget. Worker counts are sized on that budget, so a
+larger one gives each agent fewer workers. A heavier worker is lost to the
+memory killer in a loaded container (#6944).
+
+No single test is the cause. An xdist worker lives for the whole run, and
+`--dist loadgroup` gives it tests from nearly every module. So each cache that a
+module or session keeps adds to every worker. To find the growth, run one
+process over the directory (`-n 0`) and read the resident set at the end of
+each module. Then give each cache that grows a scope that ends:
+
+- **A parsed tree lives for one test module.** The root `conftest.py` calls
+  `_corpus.release_trees()` when each module ends. A process-wide cache, a
+  module global or a `parametrize` value holds a path or a summary, never a
+  tree, because pytest keeps every parameter for the whole session.
+- **State the scope and the reason** in the cache's docstring or comment, so
+  that the next author does not widen it again.
 
 ### A Single-File Re-Run of an `integration` or `ci_only` Test Needs `-m ""`
 

@@ -28,6 +28,7 @@ The driver needs the import graph; this module builds it from ``_corpus``.
 """
 
 import ast
+import functools
 import json
 import os
 import subprocess
@@ -103,6 +104,7 @@ def _discovers_submodules(tree: ast.Module) -> bool:
     )
 
 
+@functools.cache
 def _import_graph() -> dict[str, list[str]]:
     """Map each ``vultron`` module to the ``vultron`` modules it imports.
 
@@ -114,13 +116,15 @@ def _import_graph() -> dict[str, list[str]]:
     before it reaches the cycle, and the driver checks every member of that
     cycle in a brand-new interpreter, tens of times the cost of a fork
     (#5932).
+
+    Cached for the process: the graph is a summary.  The scan holds one tree
+    at a time (``keep=False``), because the whole package's trees are about
+    260 MiB (#6944); callers read the graph and never change it.
     """
-    trees = {
-        _module_name(path): tree for path, tree in _corpus.all_trees(_VULTRON)
-    }
-    modules = {name for name, _ in trees}
+    modules = {_module_name(path)[0] for path in _corpus.paths_under(_VULTRON)}
     graph: dict[str, list[str]] = {}
-    for (name, is_package), tree in trees.items():
+    for path, tree in _corpus.all_trees(_VULTRON, keep=False):
+        name, is_package = _module_name(path)
         assert isinstance(tree, ast.Module)
         parent = name.rpartition(".")[0]
         package = name if is_package else parent

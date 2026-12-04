@@ -14,6 +14,8 @@ Ends the embargo with immediate effect, with the cause the Case Owner names. The
     - **Formal definition:** [Embargo Termination (ET)](../../../formal_protocol/messages.md#em-message-types)
     - **Mapping status:** [direct](../../index.md#mapping-status)
 
+    The CASE_MANAGER's own end, at the end time or on a threat signal, has the same form. It is addressed to nobody: the CASE_MANAGER commits it as the ledger entry and announces it to the participants.
+
 === "Example activity"
 
     ```python exec="true" idprefix=""

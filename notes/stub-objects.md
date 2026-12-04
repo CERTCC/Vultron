@@ -129,7 +129,7 @@ sender's cut runs too, so both sides judge one envelope.
   ID and `end_time` (CM-17-011). The protocol lets a stub name the embargo by ID for
   the invitee to fetch (CM-17-002), but an invitee is not yet an active
   participant, and the case host serves case objects only to those
-  (AKM-05-006). The register holds each embargo whole (ADR-0202, CM-17-024),
+  (AKM-05-006). The register holds each embargo whole (ADR-0212, CM-17-024),
   so the cut always has it to embed.
 - A stored case names its vul items by id, so the invite adapter carries the
   stored items on a copy before the cut; an item it cannot read is marked

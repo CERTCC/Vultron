@@ -17,7 +17,7 @@
 
 import logging
 from typing import Any, cast
-from unittest.mock import ANY, MagicMock, patch
+from unittest.mock import MagicMock, patch
 
 import py_trees
 import pytest
@@ -40,7 +40,6 @@ from vultron.core.behaviors.embargo.nodes import EMBARGO_TEARDOWN_SEMANTIC_TYPE
 from vultron.core.behaviors.embargo.nodes.teardown import (
     ApplyEmbargoTeardownNode,
     ClearActiveEmbargoNode,
-    SendAnnounceEmbargoEventNode,
 )
 from vultron.core.behaviors.embargo.nodes.teardown_guards import (
     HasEmbargoActiveNode,
@@ -70,7 +69,6 @@ from vultron.core.states.embargo_register import (
 from vultron.core.states.participant_embargo_consent import (
     EmbargoConsentState,
 )
-from vultron.errors import VultronValidationError
 from vultron.wire.as2.vocab.objects.case_participant import as_CaseParticipant
 
 ACTOR_ID = "https://example.org/actors/vendor"
@@ -1164,205 +1162,3 @@ class TestApplyEmbargoTeardownNode:
             pytest.raises(VultronWiringError, match="names no activity"),
         ):
             node.update()
-
-
-# ---------------------------------------------------------------------------
-# SendAnnounceEmbargoEventNode
-# ---------------------------------------------------------------------------
-
-
-class TestSendAnnounceEmbargoEventNode:
-    """Tests for SendAnnounceEmbargoEventNode."""
-
-    def _make_factory(self) -> MagicMock:
-        factory = MagicMock()
-        factory.announce_embargo.return_value = (
-            "https://example.org/activities/announce1",
-            {},
-        )
-        return factory
-
-    def test_emits_announce_activity_and_queues_to_outbox(self) -> None:
-        """Node calls announce_embargo and queues the activity to outbox."""
-        case, _, dl = make_case_with_manager("saee1", em_state=EM.ACTIVE)
-        _, embargo = make_case_and_embargo("saee1")
-        factory = self._make_factory()
-
-        _setup_blackboard_with_factory(dl, factory)
-        node = SendAnnounceEmbargoEventNode()
-        bt = py_trees.trees.BehaviourTree(
-            root=with_act_keys(
-                node,
-                {act_keys.CASE_ID: case.id_, act_keys.EMBARGO_ID: embargo.id_},
-            )
-        )
-        bt.setup()
-        with in_act():
-            bt.tick()
-
-        assert node.status == py_trees.common.Status.SUCCESS
-        factory.announce_embargo.assert_called_once_with(
-            embargo_id=embargo.id_,
-            case_id=case.id_,
-            actor=ACTOR_ID,
-            to=[CASE_MANAGER_ACTOR],
-            # Run with no received act: nothing to name (RF-08-005).
-            in_reply_to=None,
-            at=ANY,
-        )
-        outbox = dl.outbox_list()
-        assert "https://example.org/activities/announce1" in outbox
-
-    def test_returns_success_when_factory_unavailable(self) -> None:
-        """Node returns SUCCESS (skips gracefully) when no factory is set."""
-        case, _, dl = make_case_with_manager("saee2", em_state=EM.ACTIVE)
-        _, embargo = make_case_and_embargo("saee2")
-
-        setup_blackboard(dl, actor_id=ACTOR_ID)
-        node = SendAnnounceEmbargoEventNode()
-        bt = py_trees.trees.BehaviourTree(
-            root=with_act_keys(
-                node,
-                {act_keys.CASE_ID: case.id_, act_keys.EMBARGO_ID: embargo.id_},
-            )
-        )
-        bt.setup()
-        with in_act():
-            bt.tick()
-
-        assert node.status == py_trees.common.Status.SUCCESS
-
-    def test_returns_failure_when_case_not_found(self) -> None:
-        """Node returns FAILURE when the case cannot be read from the DataLayer."""
-        dl = SqliteDataLayer(
-            "sqlite:///:memory:",
-            actor_id="https://test.example/api/v2/actors/test-actor",
-        )
-        factory = self._make_factory()
-
-        _setup_blackboard_with_factory(dl, factory)
-        node = SendAnnounceEmbargoEventNode()
-        bt = py_trees.trees.BehaviourTree(
-            root=with_act_keys(
-                node,
-                {
-                    act_keys.CASE_ID: "https://example.org/cases/missing",
-                    act_keys.EMBARGO_ID: "https://example.org/cases/missing/embargo_events/e1",
-                },
-            )
-        )
-        bt.setup()
-        with in_act():
-            bt.tick()
-
-        assert node.status == py_trees.common.Status.FAILURE
-        factory.announce_embargo.assert_not_called()
-
-    def test_returns_success_when_no_case_manager(self) -> None:
-        """Node returns SUCCESS (skips gracefully) when no CASE_MANAGER is found."""
-        dl = SqliteDataLayer(
-            "sqlite:///:memory:",
-            actor_id="https://test.example/api/v2/actors/test-actor",
-        )
-        case, embargo = make_case_and_embargo("saee4", em_state=EM.ACTIVE)
-        dl.create(case)  # no CASE_MANAGER participant
-        factory = self._make_factory()
-
-        _setup_blackboard_with_factory(dl, factory)
-        node = SendAnnounceEmbargoEventNode()
-        bt = py_trees.trees.BehaviourTree(
-            root=with_act_keys(
-                node,
-                {act_keys.CASE_ID: case.id_, act_keys.EMBARGO_ID: embargo.id_},
-            )
-        )
-        bt.setup()
-        with in_act():
-            bt.tick()
-
-        assert node.status == py_trees.common.Status.SUCCESS
-        factory.announce_embargo.assert_not_called()
-
-    @pytest.mark.xfail(
-        strict=True,
-        reason=(
-            "CM-24-014: SendAnnounceEmbargoEventNode returns SUCCESS with a "
-            "warning when the roster names no CASE_MANAGER. Tracked by #3964 "
-            "(Concern #3918, ADR-0113)."
-        ),
-    )
-    @pytest.mark.spec("CM-24-014", "CM-24-008")
-    def test_fails_when_no_case_manager(self) -> None:
-        """A roster with no CASE_MANAGER is a fault: FAILURE, not a skip."""
-        dl = SqliteDataLayer(
-            "sqlite:///:memory:",
-            actor_id="https://test.example/api/v2/actors/test-actor",
-        )
-        case, embargo = make_case_and_embargo("saee4b", em_state=EM.ACTIVE)
-        dl.create(case)  # no CASE_MANAGER participant
-        factory = self._make_factory()
-
-        _setup_blackboard_with_factory(dl, factory)
-        node = SendAnnounceEmbargoEventNode()
-        bt = py_trees.trees.BehaviourTree(
-            root=with_act_keys(
-                node,
-                {act_keys.CASE_ID: case.id_, act_keys.EMBARGO_ID: embargo.id_},
-            )
-        )
-        bt.setup()
-        with in_act():
-            bt.tick()
-
-        assert node.status == py_trees.common.Status.FAILURE
-        factory.announce_embargo.assert_not_called()
-
-    def test_returns_failure_when_factory_refuses(self) -> None:
-        """Node returns FAILURE when the factory refuses the activity."""
-        case, _, dl = make_case_with_manager("saee5", em_state=EM.ACTIVE)
-        _, embargo = make_case_and_embargo("saee5")
-        factory = self._make_factory()
-        factory.announce_embargo.side_effect = VultronValidationError("boom")
-
-        _setup_blackboard_with_factory(dl, factory)
-        node = SendAnnounceEmbargoEventNode()
-        bt = py_trees.trees.BehaviourTree(
-            root=with_act_keys(
-                node,
-                {act_keys.CASE_ID: case.id_, act_keys.EMBARGO_ID: embargo.id_},
-            )
-        )
-        bt.setup()
-        with in_act():
-            bt.tick()
-
-        assert node.status == py_trees.common.Status.FAILURE
-
-    @pytest.mark.spec("BTND-09-004")
-    def test_outbox_write_failure_leaves_the_tree(self) -> None:
-        """A failed outbox write is a store fault: it escapes, never SUCCESS."""
-        case, _, dl = make_case_with_manager("saee6", em_state=EM.ACTIVE)
-        _, embargo = make_case_and_embargo("saee6")
-        factory = self._make_factory()
-
-        _setup_blackboard_with_factory(dl, factory)
-        node = SendAnnounceEmbargoEventNode()
-        bt = py_trees.trees.BehaviourTree(
-            root=with_act_keys(
-                node,
-                {act_keys.CASE_ID: case.id_, act_keys.EMBARGO_ID: embargo.id_},
-            )
-        )
-        bt.setup()
-
-        patch_target = (
-            "vultron.core.behaviors.embargo.nodes.emit.add_activity_to_outbox"
-        )
-        with (
-            patch(patch_target, side_effect=RuntimeError("outbox error")),
-            in_act(),
-            pytest.raises(RuntimeError, match="outbox error"),
-        ):
-            bt.tick()
-
-        factory.announce_embargo.assert_called_once()

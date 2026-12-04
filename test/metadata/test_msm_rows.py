@@ -165,9 +165,9 @@ def test_ep_maps_only_to_invite_embargo() -> None:
     ]
 
 
-def test_announce_embargo_event_has_no_shorthand() -> None:
-    """Announcing embargo terms proposes nothing, so carries no EP."""
-    row = SEMANTICS_TO_ROW[MessageSemantics.ANNOUNCE_EMBARGO_EVENT_TO_CASE]
+def test_announce_embargo_termination_has_no_shorthand() -> None:
+    """Announcing an embargo's end proposes nothing, so carries no ET or EP."""
+    row = SEMANTICS_TO_ROW[MessageSemantics.ANNOUNCE_EMBARGO_TERMINATION]
     assert row.shorthands == ()
     assert row.status == MappingStatus.NONE
 

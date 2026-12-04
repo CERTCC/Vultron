@@ -163,7 +163,7 @@ _INLINE_WIRE_FORM = re.compile(r"`([A-Z][A-Za-z]+\([^`]*\))`")
 #: present, a ``> 30`` floor tolerated 19 disappearing while every test stayed
 #: green.  Pin it at the real count so losing even one is loud, and raise it
 #: when nodes are added (MS-11 ratchet discipline, DF-09-009).
-_MIN_LABELLED_NODES = 48
+_MIN_LABELLED_NODES = 47
 
 #: Node ids whose wire form no registry entry carries on its own, mapped to the
 #: pattern that does carry it.  None today: ``ActivateEmbargo`` resolves through

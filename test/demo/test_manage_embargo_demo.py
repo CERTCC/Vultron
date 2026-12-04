@@ -54,7 +54,6 @@ def test_demo(
     - Coordinator proposes embargo → vendor inbox
     - Vendor accepts embargo → coordinator inbox
     - Vendor activates embargo on case
-    - Vendor announces embargo
     - Case has active embargo (mid-point check)
     - Vendor removes (terminates) embargo from case
     - Case has no active embargo (final check)

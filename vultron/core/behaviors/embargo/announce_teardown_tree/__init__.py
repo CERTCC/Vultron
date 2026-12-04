@@ -26,55 +26,34 @@ except the proposer (``RelayEmbargoInviteToEachNode``, ``nodes/relay.py``); the
 addressee's store answers the Invite to the CASE_MANAGER and writes no state
 (EP-09-003).  The tree's docstring draws it.
 
-``terminate_embargo_on_case_tree`` — handles receipt of a termination ``Update(EmbargoEvent)``
-activity (protocol ET message).  Two role-gated arms behind the shared intake
-and guarded commit; each tears its own copy down only when the embargo is in
-force, and only the CASE_MANAGER announces (BT-17-008):
+``terminate_embargo_on_case_tree`` — handles the CASE_MANAGER's receipt of
+the Case Owner's termination ``Update(EmbargoEvent)`` (protocol ET).  The type
+declares the manager path alone; the CASE_MANAGER tears its case down when the
+embargo is in force and announces the ``Update`` (ADR-0203):
 
     TerminateEmbargoOnCaseBT (Sequence)
     ├─ ClockDecisionsIfCaseManager        # end time, overdue invites (CM-28-015)
     ├─ ValidateCaseExistsNode             # case must exist as VulnerabilityCase
+    ├─ OwnerUpdateKeepsEmbargoTermsNode   # status and termination only (ADR-0199)
     ├─ TerminationCauseIsAdmissibleNode   # THREAT_SIGNAL: the CASE_MANAGER's only
     ├─ TerminationIsTimelyNode            # no END_TIME_REACHED before the end time
     └─ TerminateEmbargoOnCaseBTAct (ActTransaction)  # one act (ADR-0151)
        ├─ GuardedCommitCaseLedgerEntryBT     # record receipt before effects (CLP-10-006)
-       ├─ TeardownOnReplica (Selector)       # participant replica: paused only
-       │  ├─ SkipIfCaseManager
-       │  └─ ReplicaTeardownIfEndingNoticeAwaited (Selector)  # CM-31-010 only
-       │     ├─ SkipUnlessEndingNoticeAwaited (Inverter)      # active replica: skip
-       │     │  └─ AwaitsEmbargoEndingNoticeNode              # paused-stream check
-       │     └─ ReplicaApplyEndingNotice (Sequence)
-       │        ├─ AdoptEndedEmbargoRevisionNode  # overtaken Announce (SYNC-19-001)
-       │        └─ ReplicaTeardownIfActive (Selector)
-       │           ├─ EmbargoWasNotActive / EmbargoAlreadyExited  # nothing to do
-       │           └─ ReplicaActiveTeardown: ClearActiveEmbargoNode  # sends nothing
        └─ TeardownAndAnnounceIfCaseManager (CaseManagerGate, from the factory)
           └─ TeardownIfActive (Selector)
              ├─ EmbargoWasNotActive / EmbargoAlreadyExited   # nothing to tear down
              └─ ActiveTeardown (Sequence)    # its FAILURE is the tree's FAILURE
                 ├─ CaptureActiveEmbargoNode     # the embargo in force before the write
                 ├─ ClearActiveEmbargoNode       # TERMINATE + CANCEL every proposal → EXITED
-                ├─ SendAnnounceEmbargoEventNode # Announce(EmbargoEvent) to the others
-                ├─ SendEmbargoEndingNoticesNode # ET to unreached signatories (CM-31-009)
+                ├─ AnnounceEmbargoChangeNode    # Announce(<the Update>) (EMB-19, CM-31-009)
                 ├─ BackfillAdmittedParticipantsNode  # backfill paused peers (CM-10-006)
                 └─ ReissueStubInvitesNode       # re-issue stale stub Invites (CM-11-016)
 
-At a replica the teardown is the CASE_MANAGER's termination ``Update(EmbargoEvent)``,
-admitted by the sender guard only from the CASE_MANAGER (ADR-0115).  An active
-replica takes the teardown from the ledger (EmbargoTeardown slot) and writes
-nothing (RSH-08-003); the CM-31-009 ending notices are the CASE_MANAGER's, so
-they sit in the CASE_MANAGER arm.  The one replica that still writes its own
-copy is a signatory whose ledger stream is paused (removed, withheld, or at RM
-``CLOSED``): that direct notice is its only channel, and it applies the
-teardown through the one apply function (CM-31-010, ADR-0124) on the receive
-side, as the CASE_MANAGER's arm does.  The
-RSH-08-003 replica gate (#3814) gates that write on
-``AwaitsEmbargoEndingNoticeNode``, so only the paused signatory tears down
-directly.  An ``Update`` naming a revision that replica has not activated
-means that revision replaced its embargo: the revision's ``Announce`` notice
-(CM-31-030) is late, or none was owed for a longer revision.  The replica
-activates the revision first and then tears it down, ending as the in-order
-delivery does (SYNC-19-001, CM-31-042).
+A replica never receives the ``Update`` itself: an active one takes the end
+from the ledger entry (EmbargoTeardown slot, RSH-08-003), and a signatory whose
+ledger stream is paused (removed, or at RM ``CLOSED``) takes it from the
+CASE_MANAGER's ``Announce(<the Update>)``, its only channel (CM-31-010,
+:mod:`~vultron.core.behaviors.embargo.announce_termination_tree`).
 
 Per specs/behavior-tree-integration.yaml BT-06-001.
 """
