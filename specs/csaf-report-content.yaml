@@ -1020,18 +1020,27 @@ groups:
     statement: >-
       A scheduled job MUST open an issue when an upstream change to the CSAF 2.1
       draft would change the generated models, the profile text or the list of
-      mandatory tests.
+      mandatory tests, or when the upstream draft names an OASIS stage other than
+      the pinned stage.
     rationale: >-
       CSAF 2.1 is a draft that its Technical Committee can still change. Most
       upstream commits change neither the schema nor the profiles, so a filter on
-      what the models and profiles depend on keeps the job from reporting them.
+      what the models and profiles depend on keeps the job from reporting them. A
+      new stage can leave all of those unchanged, as the move from CSD04 to CS01
+      did, and the pin and every document that names the stage would then go
+      stale without an issue.
     verification: >-
       `test/metadata/test_csaf_draft_watch.py::test_a_description_only_revision_reports_no_change`
       and `test_a_revision_that_changes_a_property_reports_a_change` in the same
       module feed the comparison script, `uv run csaf-draft-watch`
       (`vultron/metadata/csaf/draft_watch/`), an upstream schema that differs
       from the pinned local copy only in a description and one that differs in a
-      property, and check that only the second reports a change. The workflow is
+      property, and check that only the second reports a change.
+      `test_main_exits_3_and_names_both_stages_on_a_stage_change` gives it a
+      stand-in front matter naming another stage and checks that it exits 3 with
+      both stages in the issue body, and
+      `test_main_exits_3_on_an_unknown_stage_heading` checks that a heading it
+      cannot map is reported as an input the pin cannot follow. The workflow is
       `.github/workflows/csaf-draft-watch.yml`.
   - id: CSAF-05-006
     priority: MUST_NOT

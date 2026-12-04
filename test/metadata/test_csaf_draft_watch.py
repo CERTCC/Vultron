@@ -13,8 +13,9 @@
 """The comparison script of the CSAF draft-watch job (CSAF-05-005, CSAF-05-007).
 
 Upstream is stood in for by a copy of the pinned local copy, edited, and the
-pinned checkout by hand-written profile text and a test-case index. The
-Technical Committee's own test documents are never read (CSAF-05-004).
+pinned checkout by hand-written profile text, front matter and a test-case
+index. The Technical Committee's own test documents are never read
+(CSAF-05-004).
 """
 
 from __future__ import annotations
@@ -30,6 +31,7 @@ import pytest
 from vultron.metadata.csaf import draft_watch
 from vultron.metadata.csaf.draft_watch import (
     EXIT_CHANGED,
+    FRONTMATTER_FILE,
     PROFILES_FILE,
     READ_FIELDS,
     TESTCASES_FILE,
@@ -38,8 +40,10 @@ from vultron.metadata.csaf.draft_watch import (
     compare,
     compare_profiles,
     compare_schemas,
+    compare_stage,
     compare_tests,
     render_issue,
+    stage_of,
     strip_annotations,
 )
 from vultron.metadata.csaf.pin import PINNED_COPY_DIR, CsafPin, load_pin
@@ -65,6 +69,26 @@ def _testcases(*tests: tuple[str, str]) -> str:
 _TESTS = _testcases(("6.1.1", "mandatory"), ("6.2.1", "recommended"))
 
 
+def _frontmatter(stage_heading: str) -> str:
+    """Return front matter laid out as upstream's, naming *stage_heading*."""
+    return (
+        "\n![](https://example.org/logo.png)\n\n"
+        "# Common Security Advisory Framework Version 2.1\n\n"
+        f"## {stage_heading}\n\n## 01 January 2026\n\n#### This stage\n"
+    )
+
+
+def _heading_of(stage: str) -> str:
+    """Return the stage heading that the abbreviation *stage* maps from."""
+    if stage.startswith("CSD"):
+        return f"Committee Specification Draft {stage[3:]}"
+    return f"Committee Specification {stage.removeprefix('CS')}"
+
+
+#: Front matter naming the stage the pin names.
+_PINNED_FRONTMATTER = _frontmatter(_heading_of(load_pin().draft_stage))
+
+
 def _write(root: Path, relative: object, text: str) -> None:
     path = root / str(relative)
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -72,10 +96,14 @@ def _write(root: Path, relative: object, text: str) -> None:
 
 
 def _checkout(
-    root: Path, profiles: str = _PROFILES, tests: str = _TESTS
+    root: Path,
+    profiles: str = _PROFILES,
+    tests: str = _TESTS,
+    frontmatter: str = _PINNED_FRONTMATTER,
 ) -> Path:
     _write(root, PROFILES_FILE, profiles)
     _write(root, TESTCASES_FILE, tests)
+    _write(root, FRONTMATTER_FILE, frontmatter)
     return root
 
 
@@ -86,7 +114,7 @@ def pin() -> CsafPin:
 
 @pytest.fixture
 def upstream(tmp_path: Path) -> Path:
-    """A stand-in upstream head: the pinned schemas, profiles and test list."""
+    """A stand-in upstream head: the pinned schemas, profiles, test list and stage."""
     root = tmp_path / "upstream"
     shutil.copytree(PINNED_COPY_DIR / "csaf_2.1", root / "csaf_2.1")
     return _checkout(root)
@@ -432,6 +460,7 @@ def test_compare_gathers_every_kind_of_change(
         assert f"## {heading}" in body
 
 
+@pytest.mark.spec("CSAF-05-005")
 def test_main_exits_0_and_writes_nothing_without_a_change(
     baseline: Path, upstream: Path, tmp_path: Path
 ) -> None:
@@ -598,3 +627,154 @@ def test_diffs_are_quoted_shorter_until_the_body_fits(pin: CsafPin) -> None:
     assert "cut short" not in body
     assert "more lines" in body
     assert "## What to do" in body
+
+
+def test_the_stand_in_front_matter_names_the_pinned_stage(
+    pin: CsafPin,
+) -> None:
+    assert stage_of(_PINNED_FRONTMATTER)[0] == pin.draft_stage
+
+
+@pytest.mark.parametrize(
+    ("heading", "stage"),
+    [
+        ("Committee Specification Draft 04", "CSD04"),
+        ("Committee Specification 01", "CS01"),
+        ("Committee Specification 12  ", "CS12"),
+    ],
+)
+def test_a_stage_heading_maps_to_its_abbreviation(
+    heading: str, stage: str
+) -> None:
+    assert stage_of(_frontmatter(heading)) == (stage, heading.strip())
+
+
+@pytest.mark.parametrize(
+    ("text", "reason"),
+    [
+        (_frontmatter("Committee Note 01"), "`## Committee Note 01`"),
+        (_frontmatter("Committee Specification 1"), "not one the watch"),
+        (
+            _frontmatter("Committee Specification Draft 04 Public Review"),
+            "not one",
+        ),
+        ("## Committee Specification 01\n", "no `#` title"),
+        ("# CSAF 2.1\n\nNo heading.\n", "no `##` stage heading"),
+        ("# CSAF 2.1\n\n### Committee Specification 01\n", "no `##` stage"),
+    ],
+)
+def test_a_front_matter_with_no_known_stage_raises(
+    text: str, reason: str
+) -> None:
+    with pytest.raises(draft_watch.UnknownStageError, match=reason):
+        stage_of(text)
+
+
+@pytest.mark.spec("CSAF-05-005")
+def test_a_different_stage_upstream_is_reported(
+    pin: CsafPin, tmp_path: Path
+) -> None:
+    head = _checkout(
+        tmp_path / "head",
+        frontmatter=_frontmatter("Committee Specification Draft 99"),
+    )
+
+    change, problem = compare_stage(pin.draft_stage, head)
+
+    assert problem == ""
+    assert change == draft_watch.StageChange(
+        pinned=pin.draft_stage,
+        upstream="CSD99",
+        heading="Committee Specification Draft 99",
+    )
+
+
+def test_the_pinned_stage_upstream_is_no_change(
+    pin: CsafPin, tmp_path: Path
+) -> None:
+    assert compare_stage(pin.draft_stage, _checkout(tmp_path / "head")) == (
+        None,
+        "",
+    )
+
+
+@pytest.mark.parametrize(
+    ("content", "problem"),
+    [
+        (None, "is gone upstream"),
+        (b"# CSAF\n\n## \xff\n", "is not UTF-8 upstream"),
+        (
+            _frontmatter("Committee Note 01").encode(),
+            "names no stage the pin can follow",
+        ),
+    ],
+)
+def test_an_unreadable_upstream_stage_is_reported(
+    pin: CsafPin, tmp_path: Path, content: bytes | None, problem: str
+) -> None:
+    head = _checkout(tmp_path / "head")
+    if content is None:
+        (head / FRONTMATTER_FILE).unlink()
+    else:
+        (head / FRONTMATTER_FILE).write_bytes(content)
+
+    change, found = compare_stage(pin.draft_stage, head)
+
+    assert change is None
+    assert problem in found
+
+
+@pytest.mark.spec("CSAF-05-005")
+def test_main_exits_3_and_names_both_stages_on_a_stage_change(
+    baseline: Path, upstream: Path, tmp_path: Path, pin: CsafPin
+) -> None:
+    _write(
+        upstream,
+        FRONTMATTER_FILE,
+        _frontmatter("Committee Specification Draft 99"),
+    )
+    report = tmp_path / "report.md"
+
+    status = draft_watch.main(
+        [
+            "--baseline",
+            str(baseline),
+            "--upstream",
+            str(upstream),
+            "--report",
+            str(report),
+        ]
+    )
+
+    assert status == EXIT_CHANGED
+    body = report.read_text(encoding="utf-8")
+    assert "## Draft stage" in body
+    assert f"The pin names `{pin.draft_stage}`" in body
+    assert "names `CSD99` (Committee Specification Draft 99)" in body
+    assert "None of them changed.\n" in body
+    assert "regenerating the models is enough" not in body
+
+
+@pytest.mark.spec("CSAF-05-005")
+def test_main_exits_3_on_an_unknown_stage_heading(
+    baseline: Path, upstream: Path, tmp_path: Path
+) -> None:
+    _write(upstream, FRONTMATTER_FILE, _frontmatter("OASIS Standard"))
+    report = tmp_path / "report.md"
+
+    status = draft_watch.main(
+        [
+            "--baseline",
+            str(baseline),
+            "--upstream",
+            str(upstream),
+            "--report",
+            str(report),
+        ]
+    )
+
+    assert status == EXIT_CHANGED
+    body = report.read_text(encoding="utf-8")
+    inputs = body.split("## Inputs the pin cannot follow", 1)[1]
+    assert "`## OASIS Standard` is not one the watch can map" in inputs
+    assert "## Draft stage" not in body

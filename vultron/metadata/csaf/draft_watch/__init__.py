@@ -15,7 +15,7 @@
 The scheduled ``CSAF Draft Watch`` workflow (CSAF-05-005) runs this script
 over two checkouts of ``oasis-tcs/csaf``: one at the pinned commit
 (``--baseline``) and one at the head of the default branch (``--upstream``).
-It compares three things:
+It compares four things:
 
 - **The generated models.** The schemas are read from the pinned local copy
   and from upstream, at the paths the pin record maps, and the models are
@@ -27,14 +27,19 @@ It compares three things:
   raised: models cannot be generated until the pin maps it.
 - **The profile text**, ``profiles.md``, line by line.
 - **The list of mandatory tests** in ``testcases.json``, by test ID.
+- **The draft stage**: the ``##`` stage heading after the title of upstream's
+  ``frontmatter.md``, such as ``Committee Specification 01``, mapped to an
+  abbreviation (``CS01``) and compared with the pin record's ``draft_stage``.
+  A heading the mapping does not know is reported, never guessed.
 
 It also says which of the CSAF fields this codebase reads (:data:`READ_FIELDS`)
 the change touches (CSAF-05-007): a change there needs its mapping reviewed,
 and a change elsewhere needs only a regeneration.
 
-The script never moves the pin. Exit status: 0 when nothing the models,
-profiles or test list depend on changed; 3 when something did, with the issue
-body written to ``--report``; anything else is a failed run.
+The script never moves the pin. Exit status: 0 when neither the stage nor
+anything the models, profiles or test list depend on changed; 3 when something
+did, with the issue body written to ``--report``; anything else is a failed
+run.
 
 Usage::
 
@@ -71,10 +76,18 @@ from vultron.metadata.csaf.draft_watch.schemas import (
     is_watched,
     strip_annotations,
 )
+from vultron.metadata.csaf.draft_watch.stage import (
+    FRONTMATTER_FILE,
+    StageChange,
+    UnknownStageError,
+    compare_stage,
+    stage_of,
+)
 
 __all__ = [
     "BODY_LIMIT",
     "EXIT_CHANGED",
+    "FRONTMATTER_FILE",
     "MANDATORY_GROUP",
     "PROFILES_FILE",
     "READ_FIELDS",
@@ -85,16 +98,20 @@ __all__ = [
     "ReadField",
     "Renderer",
     "SchemaSet",
+    "StageChange",
+    "UnknownStageError",
     "UnresolvedReferenceError",
     "affected_fields",
     "compare",
     "compare_profiles",
     "compare_schemas",
+    "compare_stage",
     "compare_tests",
     "is_watched",
     "main",
     "mandatory_tests",
     "model_diff",
     "render_issue",
+    "stage_of",
     "strip_annotations",
 ]
