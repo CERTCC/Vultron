@@ -11,7 +11,7 @@ tracks:
   - "#6928"   # idea: weigh an extension by size and consent
   - "#6559"   # the history records embargo proposals
   - "#5637"   # an embargo carries a justification
-  - "#6721"   # epic: desiderata beyond event order
+  - "#6970"   # epic: each Case Owner decision on a proposal marked by its terms
 description: >
   The plan for ADR-0230: a terms check marks each Case Owner decision on an
   embargo proposal, and each proposal, good, bad or no mark when it is made,
