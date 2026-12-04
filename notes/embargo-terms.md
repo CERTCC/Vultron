@@ -139,14 +139,16 @@ any participant can do. "Not ready" means some vendor of the case is not at
 `VF` at the decision; "ready" means every vendor is. "Past one year" means the
 terms end more than one year after the decision. "The threshold" is the
 extension threshold, 30 days in this codebase.
-While several proposals are open, each is marked against the current candidate,
-as § "Rulings and Their Reasons" describes: the shortest first, and each later
-one as an extension of the latest one accepted.
+While several proposals are open, they are worked through as § "Rulings and
+Their Reasons" describes. The shortest is the "only" or "first" proposal of
+these rows (or, with an embargo in force, an extension or shortening of it).
+After the shortest, each later one is an extension of the current candidate,
+the latest one accepted, or the shortest when none is accepted yet.
 
 | Decision | Not ready | Ready |
 |---|---|---|
 | Reject the only proposal, no embargo in force | bad | good |
-| Accept a first proposal | good | no mark |
+| Propose or accept a first proposal | good | no mark |
 | Propose or accept an extension | no mark | bad if it adds more than the threshold |
 | Reject an extension | no mark | good if it adds more than the threshold |
 | Propose or accept a shortening | no mark | good |
@@ -196,9 +198,17 @@ IDs are proposals; each Task takes the next free ID in the named group.
   Decision" gives it.
 - The terms check MUST treat a vendor's fix as not ready when the vendor is not
   at `VF` at the decision's log index.
-- The terms check MUST treat a revision as an extension when it ends later than
-  the embargo in force and as a shortening when it ends earlier, and MUST take
-  the time an extension adds as its end time minus that embargo's end time.
+- The terms check MUST compare a proposal with its baseline: the current
+  candidate while several proposals are open, else the embargo in force.
+- The terms check MUST treat a proposal as an extension when it ends later than
+  its baseline and as a shortening when it ends earlier, and MUST take the time
+  an extension adds as its end time minus the baseline's end time.
+- While several proposals are open, the terms check MUST judge them in
+  earliest-to-latest end-time order (EP-08-001, EP-08-005): the shortest as a
+  first proposal, or against the embargo in force, and each later one against
+  the current candidate, the latest one accepted, or the shortest when none is.
+- After the first rejection in that order, the terms check MUST give no mark to
+  a rejection of a later, longer proposal.
 - The terms check MUST treat terms as past one year when they end more than one
   year after the decision's commit stamp (VP-05-002).
 - The terms check MUST read the extension threshold from a parameter, and this

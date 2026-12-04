@@ -2,11 +2,11 @@
 status: proposed
 date: 2026-12-03
 created: 2026-12-03
-updated: 2026-12-03
+updated: 2026-12-04
 revision: 1
 deciders: Allen D. Householder
 consulted: >-
-  Claude Opus 5.5; the planning interview of Issue #6715; ADR-0182; ADR-0200;
+  Claude Opus 5.5; the planning interview of Issue #6715; ADR-0180; ADR-0182;
   ADR-0216; ADR-0220; specs/vultron-protocol-spec.yaml VP-05, VP-14
 informed: []
 stakeholder_type: [project-contributor]
@@ -67,7 +67,7 @@ The decision has five parts.
 2. **The decisions it marks are the Case Owner's decision on a proposal or a revision, and a proposal.**
    The Case Owner's decision is `em.accept` or `em.reject`; a proposal is any participant's `em.propose`.
    A participant's answer to its own Invite (`pec.agree` or `pec.decline`) is not marked by the terms check: it does not decide whether the case has an embargo, and move advice is to score it as a consent move (#6677).
-   An extension is a revision that ends later than the embargo in force; a shortening is one that ends earlier.
+   An extension is a proposal that ends later than its baseline, and a shortening is one that ends earlier; the baseline is the embargo in force, or, while several proposals are open, the current candidate of part 4.
 3. **"Every fix is ready" means every vendor of the case is at `VF`.**
    A vendor is at `VF` only when every planned fix for its affected products is ready ([ADR-0220](0220-affected-products-live-on-the-vendors-participant-record-as-authored-status-claims-and-fix-readiness-stays-binary.md)), so a partly fixed vendor's fix is not ready yet.
    The check reads each vendor's fix readiness as it stands at the decision.
@@ -77,7 +77,7 @@ The decision has five parts.
    While some vendor's fix is not ready yet, rejecting the only proposal is bad and accepting it is good, because any embargo is better than none.
    Once every vendor's fix is ready, rejecting the only proposal is good (VP-14-007), a shortening is good and rejecting one is bad (VP-14-008), and an extension that adds more than an extension threshold is bad.
    The extension threshold is a parameter, and having one is the requirement: its value depends on the community, and this codebase sets it.
-   Several open proposals are worked through in the docs' order (EP-08-001, EP-08-005): the shortest first, and each later one as an extension of the latest one accepted, so no mark is needed for several proposals as such.
+   Several open proposals are worked through in the docs' order (EP-08-001, EP-08-005): the shortest first, and each later one as an extension of the latest one accepted (or of the shortest, when none is accepted yet), so no mark is needed for several proposals as such.
    Terms that end more than one year after the decision are bad at any time (VP-05-002).
    VP-05-002 counts the year from acceptance, so for a proposal its own time stands in for the acceptance.
    The current marks, and the threshold's value, are in the specs and notes that cite this record.
@@ -101,6 +101,7 @@ The decision has five parts.
 The requirements that carry each part name their tests.
 A test marks one decision of each kind in the plan note's table, both while some vendor's fix is not ready yet and once every vendor's fix is ready: among them rejecting the only proposal (bad, then good), an extension below and above the threshold once every fix is ready (no mark, then bad), a shortening once every fix is ready (good), and terms past one year (bad).
 A test also asserts that a participant's `pec.decline` gets no terms mark, and that a decision the table does not name gets no mark.
+A test works through several open proposals: accepting a longer one before the shortest is marked as an extension of the shortest, and only the first rejection in end-time order is marked.
 
 ## Pros and Cons of the Options
 

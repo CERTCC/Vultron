@@ -2639,8 +2639,8 @@ groups:
       Participants SHOULD accept reasonable extension proposals to allow Vendors whose
       fixes are not ready yet to catch up before publication when possible
     rationale: >-
-      Publishing before all vendors are ready leaves exposed the users of the vendors
-      whose fixes are not ready yet. A reasonable extension can let everyone release
+      Publishing before all vendors are ready leaves the users of vendors whose fixes
+      are not ready yet exposed. A reasonable extension can let everyone release
       together.
     stories:
     - story_2022_104
