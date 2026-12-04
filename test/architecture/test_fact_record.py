@@ -133,6 +133,42 @@ def test_a_record_is_built_once_and_is_its_directory_s_one_file(
     ]
 
 
+def test_the_queries_read_the_record_by_path(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """``facts_of`` and ``facts_under`` answer from the record, in path
+    order, and a path the record lacks is a ``KeyError``."""
+    record = _fact_record.load_record(None, _SMALL_ROOTS)
+    monkeypatch.setattr(_fact_record, "fact_record", lambda: record)
+    first, second = _SMALL_ROOTS
+    assert _fact_record.facts_of(first) == record[first]
+    assert list(_fact_record.facts_under(_corpus.REPO_ROOT / "test")) == [
+        (first, record[first]),
+        (second, record[second]),
+    ]
+    assert list(_fact_record.facts_under(first.parent)) == [
+        (first, record[first])
+    ]
+    with pytest.raises(KeyError):
+        _fact_record.facts_of(_corpus.REPO_ROOT / "test" / "conftest.py")
+
+
+def test_a_run_s_record_is_loaded_once_per_process(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The record for one run directory is read once and then shared, and
+    it covers the corpus roots."""
+    monkeypatch.setattr(_corpus, "SCAN_ROOTS", _SMALL_ROOTS)
+    _fact_record._record_for.cache_clear()
+    try:
+        record = _fact_record._record_for(tmp_path)
+        assert _fact_record._record_for(tmp_path) is record
+        assert set(record) == set(_SMALL_ROOTS)
+        assert (tmp_path / _fact_record.RECORD_NAME).is_file()
+    finally:
+        _fact_record._record_for.cache_clear()
+
+
 @pytest.mark.spec("TB-13-012")
 def test_a_failed_build_leaves_nothing_and_releases_the_lock(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
@@ -160,6 +196,38 @@ def test_an_xdist_worker_shares_its_base_temp_directory_s_parent(
     worker = base / "popen-gw3"
     assert run_directory.run_directory(worker, xdist_worker=True) == base
     assert run_directory.run_directory(base, xdist_worker=False) == base
+
+
+class _ConfigWithoutFactory:
+    """A config pytest gave no ``TempPathFactory``."""
+
+
+def test_a_config_without_a_temp_path_factory_is_refused(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A pytest that moved its factory fails the first ask loudly, rather
+    than giving each process a directory of its own."""
+    monkeypatch.setattr(run_directory, "_resolvers", [])
+    run_directory.use(_ConfigWithoutFactory())  # type: ignore[arg-type]
+    with pytest.raises(TypeError, match="TempPathFactory"):
+        run_directory.shared_run_directory()
+
+
+def test_a_cleared_run_leaves_the_outer_run_s_directory(
+    monkeypatch: pytest.MonkeyPatch, request: pytest.FixtureRequest
+) -> None:
+    """An inner session's end restores the outer one, and with no session
+    there is no directory."""
+    monkeypatch.setattr(run_directory, "_resolvers", [])
+    assert run_directory.shared_run_directory() is None
+    run_directory.clear()
+    run_directory.use(request.config)
+    outer = run_directory.shared_run_directory()
+    run_directory.use(_ConfigWithoutFactory())  # type: ignore[arg-type]
+    run_directory.clear()
+    assert run_directory.shared_run_directory() == outer
+    run_directory.clear()
+    assert run_directory.shared_run_directory() is None
 
 
 def test_this_session_names_its_shared_run_directory(
