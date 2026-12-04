@@ -377,7 +377,8 @@ tree = create_validate_report_tree(
 )
 ```
 
-The tree's nodes read the report from the `/report_id` key, which the validate-report trigger's lookup node publishes from the Offer before the tree runs.
+The tree's nodes read the report from the `/report_id` key.
+The validate-report trigger runs a lookup node ahead of this tree that finds the report the Offer carried and publishes that key.
 The tree builder uses `my_bundle.credibility_factory("EvaluateReportCredibility")`
 to create your node at tree-build time. No further wiring is needed.
 
