@@ -40,8 +40,8 @@ class ParticipantEntitlementMixin:
     def is_active_participant(self, participant: CaseParticipant) -> bool:
         """True when *participant* is entitled to this case's content.
 
-        The one active-participant check (CM-10-004, ADR-0114 § "Inert and
-        active").  A participant is **active** when all hold:
+        The one active-participant check (CM-10-004, ADR-0213 detail
+        3).  A participant is **active** when all hold:
 
         1. it has joined the case — seated by the case initialization
            sequence or accepted its stub Invite (``participant.joined``);

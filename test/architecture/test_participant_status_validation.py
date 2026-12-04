@@ -152,7 +152,7 @@ _DECLARED_EXCLUSIONS: dict[str, str] = {
     # CaseParticipant record directly (not written through
     # CreateParticipantStatusNode, which is for transitions).
     "vultron/core/behaviors/case/nodes/invite_inert_participant.py": (
-        "ADR-0114 birth write — invitee's initial ParticipantStatus at"
+        "ADR-0213 birth write — invitee's initial ParticipantStatus at"
         " RM.RECEIVED; no prior state, so transition validator does not"
         " apply (BTND-10-001, CM-11-006)"
     ),

@@ -8,10 +8,12 @@ deciders: Allen D. Householder
 consulted: >-
   Claude Opus 5.5; ADR-0114, ADR-0116, ADR-0172 (the records this one
   consolidates); ADR-0199, ADR-0205 (live records whose parts on this lifecycle it
-  restates); ADR-0203, ADR-0212 (the embargo-end notice); ADR-0093, ADR-0121,
-  ADR-0124; specs/case-management.yaml
-  CM-10, CM-11, CM-17, CM-23, CM-31; specs/rm-behavior.yaml RMB-14;
-  CONCERN-4006, CONCERN-2257, CONCERN-5574; issues #6295, #6465, #6511
+  restates); ADR-0203, ADR-0212 (the embargo-end notice); ADR-0093, ADR-0109,
+  ADR-0121, ADR-0124; specs/case-management.yaml
+  CM-10, CM-11, CM-17, CM-23, CM-24, CM-31; specs/rm-behavior.yaml RMB-14;
+  specs/vultron-as2-mapping.yaml VAM-06;
+  CONCERN-4006, CONCERN-2257, CONCERN-5574; issues #5661, #6295, #6465, #6511,
+  #6697, #6934
 informed: []
 supersedes:
   - 0114-joining-a-case-stub-invite-inert-participant.md
@@ -28,7 +30,7 @@ An actor goes from "invited" to "participating" in a case, may stop receiving ca
 ADR-0114 decided how an actor joins: the stub Invite creates an inert participant record, entitlement to case content is an explicit check, and RM may close from *Received*.
 ADR-0116 decided that removing a participant withdraws its entitlement and keeps its record.
 ADR-0172 then narrowed "active" to exclude closed participants, replacing a statement in each of the two.
-ADR-0199 replaced ADR-0116's removal and reinstatement messages, ADR-0203 its embargo-change notices (now stated by ADR-0212), and ADR-0205 ADR-0114's stub type.
+ADR-0199 replaced ADR-0116's removal and reinstatement messages and made the Case Owner's invitation its own Invite, ADR-0203 replaced ADR-0116's embargo-change notices (now stated by ADR-0212), and ADR-0205 replaced ADR-0114's stub type.
 ADR-0114 and ADR-0116 also each carried a dated in-place correction about which ledger entries a replica learns a new participant from.
 
 So the lifecycle could be read only by laying six records over each other.
@@ -63,7 +65,12 @@ Chosen option: **option 1**, because it tracks every invitee from its Invite, ma
 
 ### Decision details
 
-1. **The stub Invite creates the participant record.**
+1. **The Case Owner decides whom to invite, and the CASE_MANAGER's stub Invite creates the participant record.**
+   The Case Owner sends the CASE_MANAGER its own `Invite(<case preview>)[target=<invitee>]`, naming the invitee's roles, and never a recommend-actor `Offer(Actor)` (CM-17-007, CM-17-027, ADR-0199).
+   The CASE_MANAGER refuses, with a refusal notice and nothing committed, an Invite from anyone but the Owner, one naming the CASE_MANAGER or the Owner, and one naming an invitee that joined, is at `CLOSED` or was removed (CM-17-026).
+   It commits an admitted Invite as one ledger entry, then sends the invitee its own stub Invite with the same `object`, `target` and roles, `attributedTo` the Owner and `inReplyTo` the Owner's Invite (CM-17-018, CM-17-019, CM-24-002, CM-24-020).
+   When the Owner accepts a participant's suggestion of an actor, its `Accept` of the suggestion is the decision the stub Invite is made from (CM-17-008, ADR-0199).
+   An Owner that holds the CASE_MANAGER role sends the stub Invite itself, as its own act, with neither field (CM-17-017, CM-24-021).
    When the CASE_MANAGER sends a stub Invite it creates the invitee's `CaseParticipant` in the same step (CM-11-006).
    The record holds the roles the Invite names, RM `RECEIVED`, VF `v` for the VENDOR role, and an `INVITED` consent row when an embargo is in force (CM-11-026).
    The Invite names at least one role, and the CASE_MANAGER substitutes no default (CM-11-019, CM-11-048 to CM-11-050).
@@ -71,7 +78,8 @@ Chosen option: **option 1**, because it tracks every invitee from its Invite, ma
 
 2. **Every change has a ledger message, and a replica copies it.**
    The ledger holds the wire messages exchanged, and one trigger can yield several entries.
-   The stub Invite is the `invite_actor_to_case` entry, from which a replica applies nothing.
+   The Owner's Invite is the entry for its decision (detail 1).
+   The stub Invite is the CASE_MANAGER's `invite_actor_to_case` entry, committed once the Invite is in its outbox, and a replica applies nothing from it (CM-17-006).
    Seating the record is the CASE_MANAGER's own `add_case_participant_to_case` entry, an `Add(CaseParticipant)` with the case as its `target`, carrying the whole record as stored; a replica stores it exactly so, in the list its `target` names (CM-11-023 to CM-11-025, CLP-07-021).
    The invitee's `Accept` and `Reject` are the entries for their own effects, and a vendor's VF change is its own status entry.
    A replica applies each entry through the functions the CASE_MANAGER uses, and moves a record only forward when it replays an older entry over a seed (CM-31-037 to CM-31-039).
@@ -84,6 +92,7 @@ Chosen option: **option 1**, because it tracks every invitee from its Invite, ma
    Being on the roster is not entitlement (CM-17-005).
    A participant becomes inert again when its consent lapses under a newly activated embargo, and active again when it consents (ADR-0093).
    Authority to act on a case requires being active; the CASE_MANAGER's authority comes from its role.
+   The closure condition is ADR-0172's, and #5661 builds it: until it lands, CM-10-004 and CM-31-002 state the check with three conditions, and each recipient selection and sender check applies the closure filter itself (CM-23-004, CM-23-018).
 
 4. **Invites reach an inert participant; case content does not.**
    An inert participant receives no ledger entries, case announcements, status broadcasts or embargo announcements.
@@ -141,20 +150,25 @@ Chosen option: **option 1**, because it tracks every invitee from its Invite, ma
     A participant that wants to stop taking part leaves the case instead (CM-23); that is not removal.
 
 14. **The Case Owner decides removal and reinstatement, and sends the act itself.**
-    The Owner sends the CASE_MANAGER `Remove(<Actor>, origin=<case>)` or `Add(<Actor>, target=<case>)`, naming the actor as a typed reference, not the participant record (ADR-0199).
+    The Owner sends the CASE_MANAGER `Remove(<Actor>, origin=<case>)` or `Add(<Actor>, target=<case>)`, naming the actor as a typed reference, not the participant record (CM-31-004, CM-31-011, VAM-06-006, VAM-06-007, ADR-0199).
+    An Owner that also holds the CASE_MANAGER role sends the act to itself: ordinary outbox delivery brings it to its own inbox, and the same received tree admits or refuses it (ADR-0199).
     Each actor has one participant record per case, so a reinstatement reuses it and keeps the participant's history and consent.
-    The CASE_MANAGER refuses, with a refusal notice and nothing committed, an act from anyone but the Owner, one naming the CASE_MANAGER, the Owner or a non-participant, and a reinstatement naming a participant that is not removed or never joined, so reinstatement is never a way around the stub Invite (CM-31-004, CM-31-036).
+    The CASE_MANAGER refuses an act from anyone but the Owner, one naming the CASE_MANAGER, the Owner or a non-participant, and a reinstatement naming a participant that is not removed or never joined, so reinstatement is never a way around the stub Invite (CM-31-004, CM-31-036, CM-31-043).
+    A refused reinstatement commits nothing and is answered with a refusal notice.
     A second removal of a removed participant is skipped, and the CASE_MANAGER removes no one on its own initiative (CM-31-022, CM-31-023).
-    The admitted act is the one ledger entry, with no second entry of the CASE_MANAGER's own (CM-31-005, CM-31-025).
-    The removal entry's fan-out includes the removed party and is the last entry it receives until it is reinstated, and the actor the act names receives the CASE_MANAGER's `Announce` of the act (CM-31-027, CM-31-028, ADR-0199).
-    A replica applies the change only from the entry (CM-31-007, CM-31-029).
+    The admitted act is the one ledger entry, with no second entry of the CASE_MANAGER's own, and a removal gets no `Accept` or `Remove` of its own either (CM-31-005, CM-31-024, CM-31-025, CM-31-044).
+    The removal entry's fan-out includes the removed party and is the last entry it receives until it is reinstated (CM-31-027, CM-31-028).
+    The actor the act names then receives the CASE_MANAGER's own `Announce` of the act, addressed to it alone, carrying the act inline and naming it in `inReplyTo`, under an id derived from the act; the `Announce` is not ledgered (CM-31-006, CM-31-026, CM-31-044, VAM-06-008, ADR-0199).
+    A replica applies the change only from the entry, never from the `Announce` or from a directly received act (CM-31-007, CM-31-029, CM-31-045).
     A reinstatement clears the removal fact and does not ask the participant to accept again (CM-31-034, CM-31-035).
 
 15. **Catch-up follows the active check, and a bound participant hears when its embargo ends.**
     Whenever the active check turns from false to true, for any reason, the CASE_MANAGER backfills every entry the participant was not sent, in log order (CM-10-006).
     A removed participant is sent no stub, full-case or embargo Invite (CM-31-013); one reinstated into a case whose embargo in force it has not accepted is sent that embargo's Invite (CM-31-040).
     Every signatory the ledger fan-out does not reach, removed or closed, is told when the embargo it is bound by ends or is shortened, by a notice that carries no other case content (CM-31-009, CM-31-030, CM-31-031); what the notice is, is ADR-0212's.
+    Every message is point to point: each such signatory receives its own notice, addressed to it alone (CM-31-009, CM-31-030).
     A participant whose stream is paused applies such a notice only from the CASE_MANAGER, and replaying the matching entry later changes nothing (CM-31-010, CM-31-032, CM-31-033).
+    When a termination notice carries a revision the paused replica holds but never activated, the replica activates the revision and then terminates it (CM-31-042).
     That is the one channel exception to taking case state from the ledger (RSH-08-003).
 
 ### Consequences
@@ -172,12 +186,13 @@ Chosen option: **option 1**, because it tracks every invitee from its Invite, ma
 
 ## Validation
 
+- `test/core/use_cases/triggers/test_actor_triggers.py` covers the Case Owner's Invite, its refusals, and the stub Invite the CASE_MANAGER makes from it.
 - `test/core/use_cases/received/test_stub_invite_replay.py` and `test/core/behaviors/case/test_accept_invite_tree.py` cover the record the stub Invite creates, its seating entry, and the replies.
 - `test/core/use_cases/received/test_invite_resend.py` covers re-invites and re-issue across an embargo change.
 - `test/architecture/test_active_participant_recipient_selection.py` and `test/core/behaviors/sync/nodes/test_active_participant_fanout.py` hold every case-content send to the shared active check.
 - `test/core/states/test_rm_close_from_received.py` covers `R → C` and the absence of `V → C`.
 - `test/core/use_cases/received/test_participant_removal.py`, `test/core/use_cases/received/test_participant_reinstatement.py` and `test/core/behaviors/sync/nodes/test_participant_removal_effect.py` cover removal, reinstatement and their replica effects.
-- CM-10, CM-11, CM-23, CM-31 and RMB-14 carry each rule with its verification.
+- CM-10, CM-11, CM-17, CM-23, CM-31, RMB-14 and VAM-06 carry each rule with its verification.
 
 ## Pros and Cons of the Options
 
@@ -227,13 +242,14 @@ Not carried forward, because each had been overtaken before this record:
 
 - ADR-0114's `create_case_participant` entry, `Create(CaseParticipant)`: the seating entry is `add_case_participant_to_case`, `Add(CaseParticipant)` with the case as `target` (CM-11-023, #6295).
 - ADR-0114's stub with its own type, id and `caseId`: the stub Invite's object is the case's previewed reference (ADR-0205).
-- ADR-0116's `Remove(CaseParticipant)`/`Add(CaseParticipant)` with the case as `target`, the CASE_MANAGER's separate unledgered notice, and the Owner posting to its own inbox when it is also the CASE_MANAGER: the Owner's act names the actor and is announced (ADR-0199).
+- ADR-0116's `Remove(CaseParticipant)`/`Add(CaseParticipant)` with the case as `target`, and the CASE_MANAGER's separate unledgered notice: the Owner's act names the actor and is announced (ADR-0199).
+  ADR-0116's rule that an Owner that is also the CASE_MANAGER posts to its own inbox stays, as ADR-0199 restates it (detail 14).
 - ADR-0116's notice table, `Remove(EmbargoEvent)` for a termination and `Announce(EmbargoEvent)` for a shorter revision, with no notice on expiry: the notice is an `Announce` of the act that made the change, sent on every end (ADR-0212).
 - ADR-0116 and ADR-0114's statement that RM `CLOSED` is not part of the active check (ADR-0172).
 
 These records stay live for their other decisions, and restate here only their parts on this lifecycle:
 
-- [ADR-0199](0199-an-actor-sends-the-decision-it-makes-and-offers-only-what-another-decides.md) decides who sends each decision on a case.
+- [ADR-0199](0199-an-actor-sends-the-decision-it-makes-and-offers-only-what-another-decides.md) decides who sends each decision on a case: the Owner's Invite and the stub Invite the CASE_MANAGER makes from it are detail 1, and the Owner's removal and reinstatement acts and their `Announce` detail 14.
 - [ADR-0205](0205-invites-use-as2s-slots-and-the-stub-is-the-cases-preview.md) decides how every Invite uses AS2's slots.
 
 Related:
@@ -246,4 +262,4 @@ Related:
 - [ADR-0085](0085-case-lifecycle-boundaries.md) decides the case's lifecycle boundaries.
 - `notes/case-joining.md` describes the join model for readers of the old one.
 
-Generated spec requirements: `case-management.yaml` CM-10, CM-11, CM-17, CM-23 and CM-31; `rm-behavior.yaml` RMB-14; `participant-case-replica.yaml` PCR-02 and PCR-08; `embargo-policy.yaml` EP-09.
+Generated spec requirements: `case-management.yaml` CM-06, CM-09, CM-10, CM-11, CM-16, CM-17, CM-21, CM-23, CM-25, CM-31 and CM-32; `participant-case-replica.yaml` PCR-02, PCR-06 and PCR-08; `rm-behavior.yaml` RMB-14; `vultron-as2-mapping.yaml` VAM-04 and VAM-06; `embargo-policy.yaml` EP-09; `em-behavior.yaml` EMB-19; `message-validation.yaml` MV-10; `participant-role-management.yaml` PRM-06; `received-status-handling.yaml` RSH-08; `sync-ledger-replication.yaml` SYNC-02 and SYNC-17; `case-bootstrap-trust.yaml` CBT-04; `actor-knowledge-model.yaml` AKM-02; `behavior-tree-integration.yaml` BT-10; `behavior-tree-node-design.yaml` BTND-05; `protocol-asks.yaml` ASK-03; `multi-actor-demo.yaml` DEMOMA-27.

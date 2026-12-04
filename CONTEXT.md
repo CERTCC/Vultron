@@ -80,14 +80,14 @@ Manager role
 A participant is *active* — entitled to case content — when it was seated by case
 initialization or has accepted its stub Invite, and, only while an embargo is active, is
 SIGNATORY to it. Every other participant record is *inert*: tracked, but sent no case
-content (ADR-0114).
+content (ADR-0213).
 *Avoid*: treating roster membership as entitlement to case content
 
 **Stub Invite / full-case Invite**:
 The stub Invite (`Invite(VulnerabilityCase preview)[target=Actor]`) asks an actor
 to join and creates its inert record; the full-case Invite
 (`Invite(whole VulnerabilityCase)[target=Actor]`) later asks a joined participant
-to judge the case (ADR-0114, ADR-0121, ADR-0205).
+to judge the case (ADR-0213, ADR-0121, ADR-0205).
 *Avoid*: "the case Invite" without saying which
 
 **Embargo**:

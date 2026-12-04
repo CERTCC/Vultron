@@ -1625,7 +1625,7 @@ groups:
     How an actor goes from invited to participating: the stub Invite creates an
     inert participant record, the participant's reply to it decides whether it
     joins, and a joined participant judges the case by replying to a full-case
-    Invite (ADR-0114, ADR-0121; notes/case-joining.md).
+    Invite (ADR-0213, ADR-0121; notes/case-joining.md).
   specs:
   - id: CM-11-001
     priority: MUST
@@ -9950,9 +9950,10 @@ groups:
 - id: CM-31
   title: Participant Removal and Reinstatement
   description: >-
-    Removing a participant withdraws its entitlement to case content and keeps its record. The Case
-    Owner requests removal and reinstatement; the CASE_MANAGER applies them, records each as one ledger
-    entry, and tells the affected participant directly (ADR-0116).
+    Removing a participant withdraws its entitlement to case content and keeps its
+    record. The Case Owner decides removal and reinstatement and sends each as its
+    own act; the CASE_MANAGER admits it, records it as one ledger entry, and
+    announces it to the actor it names (ADR-0213).
   specs:
   - id: CM-31-001
     priority: MUST
