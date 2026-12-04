@@ -30,12 +30,12 @@ import yaml
 
 from test.metadata._git_repo import commit_all, commit_base, git
 from test.metadata.specs.conftest import spec_file_data
+from vultron.metadata.specs import untested_edits
 from vultron.metadata.specs.growth_guard import BASE_REF_ENV, CI_ENV
 from vultron.metadata.specs.untested_edits import (
     UntestedEdits,
-    edited_untested_ids,
+    edited_ids,
     untested_edits_since,
-    untested_obligations,
 )
 
 _STRICT_XFAIL = (
@@ -190,6 +190,35 @@ class TestChangesThatPass:
         _edit(repo, "TST-01-001", tags=["tooling"])
         assert _edits(repo).ids == frozenset()
 
+    def test_a_whitespace_only_edit_passes(self, repo: Path) -> None:
+        """A rewrap, a doubled space or a kept final newline is no edit."""
+        _edit(
+            repo,
+            "TST-01-001",
+            statement="TST-01-001  states\nthe thing\n",
+            verification="Inspection.\n",
+        )
+        assert _edits(repo).ids == frozenset()
+
+    def test_a_step_edit_passes(self, tmp_path: Path) -> None:
+        """A behavioral requirement's steps are not one of the three fields."""
+        step = {"order": 1, "actor": "a", "action": "acts"}
+        _write_specs(tmp_path, [_row("TST-01-001", steps=[step])])
+        commit_base(tmp_path)
+        moved = {**step, "action": "acts anew"}
+        _write_specs(tmp_path, [_row("TST-01-001", steps=[moved])])
+        assert _edits(tmp_path).ids == frozenset()
+
+    def test_a_move_to_another_spec_file_passes(self, repo: Path) -> None:
+        _write_specs(repo, _BASE_ROWS[1:])
+        moved = spec_file_data(
+            [_BASE_ROWS[0]], file_id="TSU", group_id="TSU-01"
+        )
+        (repo / "specs" / "moved.yaml").write_text(
+            yaml.dump(moved, width=1000), encoding="utf-8"
+        )
+        assert _edits(repo).ids == frozenset()
+
     def test_a_retirement_passes(self, repo: Path) -> None:
         _write_specs(repo, _BASE_ROWS[1:])
         assert _edits(repo).ids == frozenset()
@@ -257,18 +286,69 @@ def test_a_committed_edit_is_compared_from_merge_base(repo: Path) -> None:
 
 
 @pytest.mark.spec("SR-05-019")
-def test_a_precomputed_head_is_used(repo: Path) -> None:
-    """The head map the caller read stands for the working tree."""
-    head = untested_obligations(repo)
+def test_test_sources_stand_for_the_working_tree(repo: Path) -> None:
+    """The caller's test texts are read instead of ``test/``."""
     _edit(repo, "TST-01-001", statement="TST-01-001 states it anew")
-    assert untested_edits_since(repo, base_ref="base", head=head).ids == set()
+    marked = (
+        'import pytest\n\n@pytest.mark.spec("TST-01-001")\n'
+        "def test_it():\n    pass\n"
+    )
+    edits = untested_edits_since(repo, base_ref="base", test_sources=[marked])
+    assert edits.ids == frozenset()
 
 
 @pytest.mark.spec("SR-05-019")
-def test_edited_untested_ids_compares_records_present_on_both_sides() -> None:
+def test_edited_ids_compares_records_present_on_both_sides() -> None:
     base = {"A": "a", "B": "b", "C": "c"}
     head = {"A": "a2", "B": "b", "D": "d"}
-    assert edited_untested_ids(base, head) == {"A"}
+    assert edited_ids(base, head) == {"A"}
+
+
+@pytest.mark.spec("SR-05-019")
+class TestBaseReads:
+    """The base's ``test/`` is read only when an edit could be reported."""
+
+    @pytest.fixture
+    def reads(self, monkeypatch: pytest.MonkeyPatch) -> list[Path]:
+        seen: list[Path] = []
+        real = untested_edits.base_marked_ids
+
+        def spy(root: Path) -> frozenset[str]:
+            seen.append(root)
+            return real(root)
+
+        monkeypatch.setattr(untested_edits, "base_marked_ids", spy)
+        return seen
+
+    def test_a_test_only_change_reads_no_base_tests(
+        self, repo: Path, reads: list[Path]
+    ) -> None:
+        _write_tests(repo, "TST-01-001", "TST-01-002")
+        assert _edits(repo).ids == frozenset()
+        assert reads == []
+
+    def test_an_edit_to_a_tested_requirement_reads_no_base_tests(
+        self, repo: Path, reads: list[Path]
+    ) -> None:
+        _edit(repo, "TST-01-002", statement="TST-01-002 states it anew")
+        assert _edits(repo).ids == frozenset()
+        assert reads == []
+
+    def test_an_untested_edit_reads_the_changed_base_tests(
+        self, repo: Path, reads: list[Path]
+    ) -> None:
+        _edit(repo, "TST-01-001", statement="TST-01-001 states it anew")
+        _write_tests(repo, "TST-01-002", "TST-01-003")
+        assert _edits(repo).ids == {"TST-01-001"}
+        assert len(reads) == 1
+
+    def test_an_untested_edit_with_tests_unchanged_reads_no_copy(
+        self, repo: Path, reads: list[Path]
+    ) -> None:
+        """Unchanged ``test/`` is the base's, so the head stands for it."""
+        _edit(repo, "TST-01-001", statement="TST-01-001 states it anew")
+        assert _edits(repo).ids == {"TST-01-001"}
+        assert reads == []
 
 
 @pytest.mark.spec("SR-05-020")

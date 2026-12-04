@@ -28,13 +28,13 @@ them corpus-wide. Scoped to the branch, they hold for everything it touches:
 - **SR-05-019** — each ``protocol`` or ``foundation`` requirement untested at
   the merge base whose ``statement``, ``priority`` or ``verification`` the
   branch changes has a marker at the head
-  (:mod:`~vultron.metadata.specs.untested_edits`). This reads ``test/`` at
-  the base too, so it runs only when the branch changed a requirement.
+  (:mod:`~vultron.metadata.specs.untested_edits`). It reads the base's
+  ``test/`` only when an edited requirement is untested at the head.
 
 ``create-pr`` runs this before a Pull Request's first push (PAD-20-003). The
 first two rules, MS-03-007's one-obligation rule and SR-05-019 also run as
-growth guards under ``test/architecture/``, so CI holds them too. The base is required: a ref that
-does not resolve is an error (exit 2), never a pass.
+growth guards under ``test/architecture/``, so CI holds them too. The base is
+required: a ref that does not resolve is an error (exit 2), never a pass.
 
 Requirements: specs/meta-specifications.yaml MS-10-011, MS-10-027, MS-03-007;
 specs/project-documentation.yaml PD-10-002;
@@ -167,7 +167,7 @@ def check_untested_edits(
     """SR-05-019 errors for the branch against *base_ref*.
 
     *changed* is the branch's changed requirements: when it is empty no
-    obligation changed, so the base's ``test/`` is not read.
+    obligation changed, so the base is not read again.
 
     Raises:
         BaseUnavailableError: *base_ref* does not resolve.

@@ -379,6 +379,13 @@ fetches full history so it always runs there. No count is committed;
 
 **Fix:** add `@pytest.mark.spec("<new-id>")` to a test in the same PR.
 
+The story gate (SR-11-003/004) still covers `protocol` only, because stories for
+inherited behavior are not written yet (#4513).
+
+`spec-coverage` reports `protocol` and `foundation` IDs only, so an AC reading
+"`spec-coverage` shows `<ID>` covered" cannot be met for any other kind. Write
+it as "a test carries `@pytest.mark.spec("<ID>")`" and check with `grep`.
+
 ### Editing an Untested Requirement Requires a Same-PR Marker Test
 
 A PR that changes the statement, priority or verification of a `protocol` or
@@ -387,16 +394,9 @@ same PR (SR-05-019), because its author has just read it closely and it is the
 cheapest one to test. The guard is
 `test_no_pr_edits_an_untested_implementer_spec`, beside the one above, and
 `spec-lint --changed-since` reports the same IDs (SR-05-021). A rationale-only
-edit, a retirement or a relabel out of both kinds needs no test; a new
+edit, a rewrap, a retirement or a relabel out of both kinds needs no test; a new
 requirement is the guard above's to judge. The marker can sit on a strict
 `xfail` that asserts the real behavior (next section), not on a placeholder.
-
-The story gate (SR-11-003/004) still covers `protocol` only, because stories for
-inherited behavior are not written yet (#4513).
-
-`spec-coverage` reports `protocol` and `foundation` IDs only, so an AC reading
-"`spec-coverage` shows `<ID>` covered" cannot be met for any other kind. Write
-it as "a test carries `@pytest.mark.spec("<ID>")`" and check with `grep`.
 
 ### Use a Strict `xfail` for Not-Yet-Implemented Specs
 

@@ -18,14 +18,19 @@ makes the set shrink as the corpus is worked on. A branch that changes the
 the merge base gives it a ``@pytest.mark.spec`` marker in the same branch: a
 passing test, or a strict ``xfail`` that asserts the real behavior.
 
-*Untested* is the set :func:`~vultron.metadata.specs.coverage.marked_ids_in`
-decides for the coverage report and the SR-05-005 guard: no marker names the
-ID. The reader, :func:`untested_obligations`, maps each untested
-implementer-kind ID to a dump of its three obligation fields, so one map per
-tree answers both questions. An ID is reported when it is in the map at the
-merge base and at the head, with a different dump. So a change to another
-field (the rationale, the tags), a marker added, a relabel out of both kinds
-and a retirement each pass, and a new requirement is SR-05-005's to judge.
+*Untested* is the reading the coverage report and the SR-05-005 guard share:
+no marker names the ID (:func:`~vultron.metadata.specs.coverage.marked_ids`).
+:func:`obligation_record` dumps the three fields with their whitespace
+collapsed, so a rewrap or a change of YAML chomping is not an edit, and the
+file a requirement sits in is not part of it. A change to another field (the
+rationale, the tags, a behavioral requirement's steps), a marker added, a
+relabel out of both kinds and a retirement each pass, and a new requirement is
+SR-05-005's to judge.
+
+The comparison reads as little of the base as it can. It first compares the
+records of ``specs/`` alone, which costs nothing when the branch left
+``specs/`` alone. Only when an edited requirement is untested at the head does
+it read the base's ``test/``, to drop one that was tested there.
 
 Two callers run the same comparison and report the same IDs (SR-05-021):
 ``test_no_pr_edits_an_untested_implementer_spec`` under ``test/architecture/``
@@ -43,66 +48,61 @@ from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
-from vultron.metadata.specs.coverage import collect_marked_ids, marked_ids_in
-from vultron.metadata.specs.growth_guard import compare_with_base
-from vultron.metadata.specs.registry import load_registry
-from vultron.metadata.specs.schema import IMPLEMENTER_KINDS, Spec
-
-#: The fields whose change makes an edit (SR-05-019). The rationale explains
-#: the obligation and does not change it, so a rationale edit is not one.
-OBLIGATION_FIELDS: frozenset[str] = frozenset(
-    {"statement", "priority", "verification"}
+from vultron.metadata.specs.coverage import implementer_specs, marked_ids
+from vultron.metadata.specs.growth_guard import (
+    BaseUnavailableError,
+    compare_with_base,
 )
+from vultron.metadata.specs.registry import load_registry
+from vultron.metadata.specs.schema import Spec
 
-#: The trees :func:`untested_obligations` reads.
-GUARDED_PATHS: tuple[str, ...] = ("specs", "test")
+
+def _collapsed(text: str | None) -> str | None:
+    return None if text is None else " ".join(text.split())
 
 
 def obligation_record(spec: Spec) -> str:
-    """A dump of *spec*'s :data:`OBLIGATION_FIELDS`; equal dumps, no edit."""
-    return spec.model_dump_json(include=set(OBLIGATION_FIELDS))
+    """*spec*'s statement, priority and verification, whitespace collapsed.
+
+    Two records are equal exactly when the branch did not edit the
+    obligation (SR-05-019).
+    """
+    return "\n".join(
+        (
+            _collapsed(spec.statement) or "",
+            spec.priority.value,
+            _collapsed(spec.verification) or "",
+        )
+    )
 
 
-def untested_obligations(
-    repo_root: Path, *, test_sources: Iterable[str] | None = None
-) -> dict[str, str]:
-    """Each untested implementer-kind ID under *repo_root*, with its record.
+def implementer_obligations(repo_root: Path) -> dict[str, str]:
+    """Each implementer-kind ID under *repo_root*, with its obligation record.
 
-    Runs on the working tree and on a materialized base tree alike: it reads
-    ``specs/`` and ``test/`` under *repo_root*.
-
-    Args:
-        repo_root: Tree holding ``specs/`` (and ``test/`` unless
-            *test_sources* is given).
-        test_sources: Test file texts already in memory, used instead of
-            reading ``test/``: the architecture suite passes its shared
-            corpus here.
-
-    Raises:
-        SyntaxError: A test file with ``mark.spec`` text does not parse.
+    Reads ``specs/`` alone, so it runs on the working tree and on a
+    materialized base tree alike.
     """
     registry = load_registry(repo_root / "specs")
-    marked = (
-        collect_marked_ids(repo_root / "test")
-        if test_sources is None
-        else marked_ids_in(test_sources)
-    )
     return {
         spec_id: obligation_record(spec)
-        for spec_id, spec in registry.all_specs.items()
-        if spec.kind in IMPLEMENTER_KINDS and spec_id not in marked
+        for spec_id, spec in implementer_specs(registry).items()
     }
 
 
-def edited_untested_ids(
+def edited_ids(
     base: Mapping[str, str], head: Mapping[str, str]
 ) -> frozenset[str]:
-    """IDs untested on both sides whose obligation record differs."""
+    """IDs on both sides whose obligation record differs."""
     return frozenset(
         spec_id
         for spec_id, record in base.items()
         if spec_id in head and head[spec_id] != record
     )
+
+
+def base_marked_ids(repo_root: Path) -> frozenset[str]:
+    """The marked IDs of ``test/`` under *repo_root*; the base-side reader."""
+    return marked_ids(repo_root)
 
 
 @dataclass(frozen=True)
@@ -145,7 +145,7 @@ def untested_edits_since(
     repo_root: Path,
     *,
     base_ref: str | None = None,
-    head: dict[str, str] | None = None,
+    test_sources: Iterable[str] | None = None,
     require_base: bool | None = None,
 ) -> UntestedEdits:
     """The requirements the branch edits and leaves untested (SR-05-019).
@@ -154,8 +154,8 @@ def untested_edits_since(
         repo_root: The working tree (the head side).
         base_ref: Base branch ref; defaults to the growth guard's
             :func:`~vultron.metadata.specs.growth_guard.base_ref_name`.
-        head: The working-tree map, when the caller already read it with
-            :func:`untested_obligations`.
+        test_sources: The working tree's test file texts, when the caller
+            already holds them; ``None`` reads ``test/`` under *repo_root*.
         require_base: Raise instead of skipping when the base cannot be
             resolved; defaults to whether this runs in CI.
 
@@ -164,19 +164,30 @@ def untested_edits_since(
             holds.
         BaseExtractionError: The merge-base tree could not be read.
     """
-    seen = compare_with_base(
-        untested_obligations,
+    specs = compare_with_base(
+        implementer_obligations,
         repo_root=repo_root,
-        paths=GUARDED_PATHS,
+        paths=("specs",),
         base_ref=base_ref,
-        head=head,
         require_base=require_base,
     )
-    if seen.base_value is None:
-        return UntestedEdits(None, frozenset(), skipped=seen.skipped)
-    return UntestedEdits(
-        seen.base, edited_untested_ids(seen.base_value, seen.head_value)
+    if specs.base_value is None:
+        return UntestedEdits(None, frozenset(), skipped=specs.skipped)
+    head_marked = marked_ids(repo_root, test_sources)
+    candidates = edited_ids(specs.base_value, specs.head_value) - head_marked
+    if not candidates:
+        return UntestedEdits(specs.base, frozenset())
+    tests = compare_with_base(
+        base_marked_ids,
+        repo_root=repo_root,
+        paths=("test",),
+        base_ref=base_ref,
+        head=head_marked,
+        require_base=True,
     )
+    if tests.base_value is None:  # require_base raises first; never a pass
+        raise BaseUnavailableError(tests.skipped or "base test/ not read")
+    return UntestedEdits(specs.base, candidates - tests.base_value)
 
 
 def untested_edit_problem(spec_id: str) -> str:
@@ -189,13 +200,12 @@ def untested_edit_problem(spec_id: str) -> str:
 
 
 __all__ = [
-    "GUARDED_PATHS",
-    "OBLIGATION_FIELDS",
     "REMEDY",
     "UntestedEdits",
-    "edited_untested_ids",
+    "base_marked_ids",
+    "edited_ids",
+    "implementer_obligations",
     "obligation_record",
     "untested_edit_problem",
     "untested_edits_since",
-    "untested_obligations",
 ]

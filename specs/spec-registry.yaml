@@ -987,9 +987,10 @@ groups:
       `test/architecture/test_spec_coverage_ratchet.py::test_no_pr_edits_an_untested_implementer_spec`
       fails on each such requirement and runs in CI with full history, and
       `test/metadata/specs/test_untested_edits.py` exercises the check on fixture
-      repositories for a changed statement, priority and verification, a rationale edit,
-      a retirement, a relabel out of both kinds, a new marker, a strict `xfail` marker, a
-      requirement that was already tested, and a new requirement.
+      repositories for a changed statement, priority and verification, a rationale, tag,
+      step or whitespace-only edit, a move to another spec file, a retirement, a relabel
+      out of both kinds, a new marker, a strict `xfail` marker, a requirement that was
+      already tested, and a new requirement.
     relationships:
     - rel_type: extends
       spec_id: SR-05-005
@@ -1010,6 +1011,8 @@ groups:
     relationships:
     - rel_type: extends
       spec_id: SR-05-019
+    adr:
+    - ADR-0134
   - id: SR-05-021
     priority: MUST
     kind: project
@@ -1027,6 +1030,8 @@ groups:
     relationships:
     - rel_type: extends
       spec_id: SR-05-019
+    adr:
+    - ADR-0134
   - id: SR-05-022
     priority: MUST_NOT
     kind: project
@@ -1043,6 +1048,8 @@ groups:
     relationships:
     - rel_type: extends
       spec_id: SR-05-019
+    adr:
+    - ADR-0134
   - id: SR-05-017
     priority: MUST
     kind: project

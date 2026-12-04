@@ -185,7 +185,7 @@ Enforced by: `test/architecture/test_core_no_adapter_imports.py`, `test/architec
 | `vultron/wire/as2/unknown_keys.py` | Inbound unknown-key disposition at the parse edge (MV-11) |
 | `vultron/wire/as2/context_agreement.py` | Parse-edge refusal of an activity whose parts' `context` name different cases (HP-08-015); `object_chain` walks an activity's `object` chain |
 | `vultron/metadata/specs/kind_classification.py`, `vultron/metadata/specs/yaml_items.py` | MS-12 kind-tree enforcement for `spec-lint`, and the spec-YAML item slicer shared by `scripts/` |
-| `vultron/metadata/specs/growth_guard/` | PR-only growth guard: runs a per-item extractor at the merge base and on the working tree and reports only the items the branch added; backs the protocol-coverage (SR-05-005), `missing_story_reference` (MS-12-007), compound-statement (MS-03-007) and `verification_debt` (MS-10-016) guards |
+| `vultron/metadata/specs/growth_guard/` | PR-only growth guard: runs a per-item extractor at the merge base and on the working tree and reports only the items the branch added; backs the protocol-coverage (SR-05-005), `missing_story_reference` (MS-12-007), compound-statement (MS-03-007), `verification_debt` (MS-10-016) and untested-edit (SR-05-019, `vultron/metadata/specs/untested_edits.py`) guards |
 | `vultron/metadata/specs/rationale.py` | `spec-rationale`: the advisory history-narration and candidate-`adr:`-link worklists (MS-10-015) |
 | `vultron/demo/exchange/report_with_embargo_demo.py` + `vultron/demo/helpers/embargo_outcome.py` | Exchange demo where the Reporter proposes embargo terms with the report, and its creation-time embargo checks |
 

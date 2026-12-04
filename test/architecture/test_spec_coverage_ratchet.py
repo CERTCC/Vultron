@@ -64,10 +64,7 @@ from vultron.metadata.specs.growth_guard import (
     added_since_base,
     compare_with_base,
 )
-from vultron.metadata.specs.untested_edits import (
-    untested_edits_since,
-    untested_obligations,
-)
+from vultron.metadata.specs.untested_edits import untested_edits_since
 from vultron.metadata.specs.verification_refs import (
     TEST_ROOTS,
     unmarked_named_test_ids,
@@ -165,13 +162,12 @@ def test_no_pr_adds_a_named_test_without_its_marker() -> None:
 @pytest.mark.spec("SR-05-019")
 def test_no_pr_edits_an_untested_implementer_spec() -> None:
     """No requirement untested at base has a changed obligation and no marker."""
-    head = untested_obligations(
+    edits = untested_edits_since(
         _corpus.REPO_ROOT,
         test_sources=(
             source for _, source in _corpus.all_sources(under=_TEST_ROOT)
         ),
     )
-    edits = untested_edits_since(_corpus.REPO_ROOT, head=head)
     if edits.skipped:
         pytest.skip(edits.skipped)
     assert not edits.ids, edits.failure_message()
