@@ -759,17 +759,32 @@ groups:
     kind: project
     statement: >-
       A run that selects a test whose module uses the fact record MUST build the
-      record at collection, before its first test, and a run that selects none
-      MUST NOT build it.
+      record at collection, before its first test.
     rationale: >-
       A full build takes more than TB-13-004's 10 s tier for a shared analysis,
       so it must not run inside a test. At collection the run's other workers
-      wait on the build's lock while they would wait for collection anyway. A run
-      that selects no such test has no use for the record.
+      wait on the build's lock while they would wait for collection anyway.
     verification: >-
+      `test_the_hook_builds_when_a_selected_test_uses_the_record` in
       `test/architecture/test_fact_record_collection.py` fails when the
-      collection hook builds for a selection that does not use the record, or does
-      not build for one that does.
+      collection hook does not build for a selection that uses the record.
+    relationships:
+    - rel_type: refines
+      spec_id: TB-13-011
+  - id: TB-13-016
+    priority: MUST_NOT
+    kind: project
+    statement: >-
+      A run that selects no test whose module uses the fact record MUST NOT build
+      the record.
+    rationale: >-
+      Such a run has no use for the record, and the build costs seconds of CPU
+      at collection.
+    verification: >-
+      `test_the_hook_builds_nothing_when_no_selected_test_uses_it` and
+      `test_the_hook_builds_nothing_when_collection_never_loaded_the_record` in
+      `test/architecture/test_fact_record_collection.py` fail when the hook
+      builds for such a run.
     relationships:
     - rel_type: refines
       spec_id: TB-13-011

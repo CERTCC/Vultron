@@ -61,7 +61,7 @@ of this module: who imports a module (:func:`relative_importers`,
 files meet a condition and so need a parse (:func:`chosen`,
 :func:`trees_where`).  :func:`facts_of_source` gives a control its sample.
 
-Spec: ``specs/testability.yaml`` TB-13-011 through TB-13-015.
+Spec: ``specs/testability.yaml`` TB-13-011 through TB-13-016.
 """
 
 import ast
