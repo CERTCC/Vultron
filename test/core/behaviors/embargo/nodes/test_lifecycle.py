@@ -27,6 +27,7 @@ from test.core.behaviors.embargo.nodes.conftest import (
     make_case_with_manager,
 )
 from test.support.act_runner import run_tree
+from test.support.error_sides import NON_REFUSAL_VULTRON_ERRORS
 from test.support.future_dates import days_from_now
 from test.support.ledger import committed_semantic_types
 from test.support.objects import authored_at, make
@@ -56,7 +57,7 @@ from vultron.core.states.participant_embargo_consent import (
     EmbargoConsentState,
 )
 from vultron.enums.roles import CVDRole
-from vultron.errors import INTERNAL_FAULTS, VultronError
+from vultron.errors import VultronError
 from vultron.wire.as2.vocab.objects.case_participant import as_CaseParticipant
 from vultron.wire.as2.vocab.objects.embargo_event import as_EmbargoEvent
 
@@ -819,7 +820,7 @@ class TestLifecycleNodeInternalFaults:
         "deciding", [False, True], ids=["write", "decide"]
     )
     @pytest.mark.parametrize(
-        "fault", INTERNAL_FAULTS, ids=lambda f: f.__name__
+        "fault", NON_REFUSAL_VULTRON_ERRORS, ids=lambda f: f.__name__
     )
     def test_an_internal_fault_is_raised_not_refused(
         self,

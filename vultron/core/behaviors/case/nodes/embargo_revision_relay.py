@@ -55,7 +55,6 @@ from vultron.core.behaviors.helpers import (
 from vultron.core.models.case import VulnerabilityCase
 from vultron.core.participants.recipients import invitation_recipients
 from vultron.errors import (
-    INTERNAL_FAULTS,
     BtNodePreconditionError,
     VultronError,
 )
@@ -185,15 +184,14 @@ class RelayCreationTimeRevisionNode(RelayEmbargoInviteToEachNode):
         try:
             self._embargo_id = self._open_revision(case, candidate)
             self._resolve_parties(case, candidate)
-        except INTERNAL_FAULTS:
-            raise  # our own fault, never a refusal (BTND-09-004)
         except VultronError as exc:
             # The proposal was already accepted and the case initialized, so
             # this is a fault in the manager's own records, never the
-            # sender's.  BTBridge reads a VultronError as a protocol outcome,
-            # so it is re-raised as the internal error it is, which the
-            # handler raises rather than refusing (ADR-0095), as the base
-            # relay does for its own store's anomalies.
+            # sender's.  BTBridge reads an escaping VultronRefusalError as a
+            # refusal, so every domain error here is re-raised as the internal
+            # error it is, which the handler raises rather than refusing
+            # (ADR-0095, BTND-09-004), as the base relay does for its own
+            # store's anomalies.
             raise RuntimeError(
                 f"{self.name}: cannot relay the creation-time revision on"
                 f" case '{self._case_id}': {exc}"

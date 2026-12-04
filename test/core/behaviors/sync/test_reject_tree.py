@@ -45,7 +45,7 @@ from vultron.core.use_cases.received.sync import (
     RejectLedgerEntryReceivedUseCase,
 )
 from vultron.demo.determinism import SteppingClock
-from vultron.errors import VultronError, VultronValidationError
+from vultron.errors import VultronRefusalError, VultronValidationError
 from vultron.wire.as2.factories import reject_log_entry_activity
 from vultron.wire.as2.vocab.objects.case_ledger_entry import (
     as_CaseLedgerEntry as WireCaseLedgerEntry,
@@ -1099,7 +1099,7 @@ def test_undecidable_embargo_gate_fails_the_tree_at_the_case_manager(
     from vultron.core.ports.trigger_activity import TriggerActivityPort
 
     def _undecidable(*_args, **_kwargs):
-        raise VultronError("embargo gate undecidable for the peer")
+        raise VultronRefusalError("embargo gate undecidable for the peer")
 
     monkeypatch.setattr(genesis_announce, "peer_is_withheld", _undecidable)
     entry = _make_entry(0)

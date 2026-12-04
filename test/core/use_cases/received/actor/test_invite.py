@@ -14,7 +14,7 @@
 
 import json
 from typing import Any, cast
-from unittest.mock import MagicMock
+from unittest.mock import MagicMock, patch
 
 import pytest
 
@@ -52,13 +52,25 @@ from vultron.core.use_cases.received.actor.invite import (
     InviteActorToCaseReceivedUseCase,
     RejectInviteActorToCaseReceivedUseCase,
 )
-from vultron.errors import VultronBTInternalError, VultronValidationError
+from vultron.errors import (
+    VultronBTInternalError,
+    VultronLedgerCommitRefusedError,
+    VultronValidationError,
+)
 from vultron.wire.as2.factories import (
     rm_accept_invite_to_case_activity,
     rm_invite_to_case_activity,
     rm_reject_invite_to_case_activity,
 )
 from vultron.wire.as2.vocab.base.objects.actors import as_Actor
+
+_REJECT_CASE_ID = "https://example.org/cases/d-rj2-with-record"
+
+#: Where the Reject's closing-status commit is looked up when it runs.
+_REJECT_STATUS_COMMIT = (
+    "vultron.core.behaviors.case.nodes.invite_reject_participant"
+    ".commit_participant_status_added"
+)
 
 
 def _addressed_to_inviter(invite, also_to: tuple[str, ...]) -> list[str]:
@@ -2536,15 +2548,13 @@ class TestInviteDispositions:
             f"Refusal reason should mention participant record, got: {result.reason!r}"
         )
 
-    @pytest.mark.spec("HP-01-003")
-    @pytest.mark.spec("RF-08-005")
-    def test_reject_invite_at_case_manager_is_applied_with_inert_record(
-        self, make_payload
-    ):
-        """With an inert record present, Reject(Invite) is APPLIED (CM-11-007).
+    def _reject_with_inert_record(
+        self, make_payload: Any
+    ) -> tuple[SqliteDataLayer, Any, RejectInviteActorToCaseReceivedUseCase]:
+        """A CASE_MANAGER holding the invitee's inert record, and its Reject.
 
         This is the normal path: invite was sent → inert record created →
-        invitee rejects → record closed to RM.CLOSED.
+        invitee rejects → the use case closes the record to RM.CLOSED.
         """
         from vultron.core.models.case_participant import CaseParticipant
         from vultron.core.models.dimensions import RmDimension
@@ -2552,15 +2562,16 @@ class TestInviteDispositions:
         from vultron.core.states.rm import RM
         from vultron.enums.roles import CVDRole
 
-        case_id = "https://example.org/cases/d-rj2-with-record"
         dl = self._dl(actor_id=self._OWNER)
-        self._seed_case(dl, case_id, manager_id=self._OWNER)
+        self._seed_case(dl, _REJECT_CASE_ID, manager_id=self._OWNER)
 
         # Seed the inert participant record the reject will close.
-        inert_id = f"{case_id}/participants/{self._INVITEE.split('/')[-1]}"
+        inert_id = (
+            f"{_REJECT_CASE_ID}/participants/{self._INVITEE.split('/')[-1]}"
+        )
         inert_status = make(
             ParticipantStatus,
-            context=case_id,
+            context=_REJECT_CASE_ID,
             attributed_to=self._INVITEE,
             rm=RmDimension(state=RM.RECEIVED),
             cvd_role=[CVDRole.VENDOR],
@@ -2569,12 +2580,12 @@ class TestInviteDispositions:
             CaseParticipant,
             id_=inert_id,
             attributed_to=self._INVITEE,
-            context=case_id,
+            context=_REJECT_CASE_ID,
             case_roles=[CVDRole.VENDOR],
             participant_statuses=[inert_status],
             joined=False,
         )
-        _case = dl.read(case_id)
+        _case = dl.read(_REJECT_CASE_ID)
         assert isinstance(_case, VulnerabilityCase)
         _case.case_participants.append(inert.id_)
         _case.actor_participant_index[self._INVITEE] = inert.id_
@@ -2583,30 +2594,75 @@ class TestInviteDispositions:
 
         event = make_payload(
             _reject_invite(
-                self._recorded_invite(dl, case_id), actor=self._INVITEE
+                self._recorded_invite(dl, _REJECT_CASE_ID),
+                actor=self._INVITEE,
             ),
             receiving_actor_id=self._OWNER,
             at=dl,
         )
-
-        result = run_in_act(
-            RejectInviteActorToCaseReceivedUseCase(
-                dl,
-                event,
-                wire_render_port=As2WireRenderAdapter(),
-                sync_port=SyncActivityAdapter(dl),
-                trigger_activity=TriggerActivityAdapter(dl),
-            )
+        use_case = RejectInviteActorToCaseReceivedUseCase(
+            dl,
+            event,
+            wire_render_port=As2WireRenderAdapter(),
+            sync_port=SyncActivityAdapter(dl),
+            trigger_activity=TriggerActivityAdapter(dl),
         )
+        return dl, event, use_case
+
+    @pytest.mark.spec("HP-01-003")
+    @pytest.mark.spec("RF-08-005")
+    def test_reject_invite_at_case_manager_is_applied_with_inert_record(
+        self, make_payload
+    ):
+        """With an inert record present, Reject(Invite) is APPLIED (CM-11-007)."""
+        dl, event, use_case = self._reject_with_inert_record(make_payload)
+
+        result = run_in_act(use_case)
 
         assert result.disposition == HandlerDisposition.APPLIED
         # The closing status names the Reject that caused it (RF-08-005).
         closing = [
             e.payload_snapshot
-            for e in ledger_entries(dl, case_id)
+            for e in ledger_entries(dl, _REJECT_CASE_ID)
             if e.semantic_type == "add_participant_status_to_participant"
         ]
         assert [c["inReplyTo"] for c in closing] == [event.activity_id]
+
+    @pytest.mark.spec("BTND-09-004")
+    def test_a_ledger_that_refuses_the_closing_status_refuses_the_reject(
+        self, make_payload
+    ):
+        """The ledger refusing the closing status's entry is a refusal."""
+        _dl, _event, use_case = self._reject_with_inert_record(make_payload)
+
+        with patch(
+            _REJECT_STATUS_COMMIT,
+            side_effect=VultronLedgerCommitRefusedError("ledger refused"),
+        ):
+            result = run_in_act(use_case)
+
+        assert result.disposition == HandlerDisposition.REFUSED
+
+    @pytest.mark.spec("BTND-09-004")
+    @pytest.mark.spec("HP-01-003")
+    def test_a_store_fault_committing_the_closing_status_raises(
+        self, make_payload
+    ):
+        """A store fault raising ``RuntimeError`` in the commit is internal.
+
+        It is our own fault, never the sender's, so the use case raises
+        instead of reporting the Reject as refused (ADR-0223).
+        """
+        _dl, _event, use_case = self._reject_with_inert_record(make_payload)
+
+        with (
+            patch(
+                _REJECT_STATUS_COMMIT,
+                side_effect=RuntimeError("database is locked"),
+            ),
+            pytest.raises(VultronBTInternalError, match="database is locked"),
+        ):
+            run_in_act(use_case)
 
     @pytest.mark.spec("HP-01-003")
     def test_accept_invite_without_invitee_is_refused(self):

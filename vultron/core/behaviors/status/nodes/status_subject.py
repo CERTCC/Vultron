@@ -122,14 +122,13 @@ def on_behalf_status_roles(status: ParticipantStatus) -> list[CVDRole] | None:
     :func:`on_behalf_required_roles` derives them.  ``None`` when it asserts
     neither, so it cannot be an on-behalf assertion at all.
     """
-    vf = _asserted_vf(status)
-    d = _asserted_d(status)
-    try:
-        return on_behalf_required_roles(
-            vf if vf is CS_vf.Vf else None, d if d is CS_d.D else None
-        )
-    except ValueError:
+    vf = _asserted_vf(status) is CS_vf.Vf
+    d = _asserted_d(status) is CS_d.D
+    if not (vf or d):
         return None
+    return on_behalf_required_roles(
+        CS_vf.Vf if vf else None, CS_d.D if d else None
+    )
 
 
 def _move_violation(

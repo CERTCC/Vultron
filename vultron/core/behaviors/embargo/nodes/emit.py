@@ -30,7 +30,7 @@ from vultron.core.behaviors.helpers import (
     PortInformation,
 )
 from vultron.core.use_cases._helpers import add_activity_to_outbox
-from vultron.errors import INTERNAL_FAULTS, VultronError
+from vultron.errors import VultronRefusalError
 
 
 class _SendEmbargoActivityBase(DataLayerActionWithPorts, EmitCapable):
@@ -120,9 +120,7 @@ class _SendEmbargoActivityBase(DataLayerActionWithPorts, EmitCapable):
             activity_id, _extra = self._call_factory(
                 self.actor_id, embargo_id, case_manager_id
             )
-        except INTERNAL_FAULTS:
-            raise  # our own fault, never a refusal (BTND-09-004)
-        except VultronError as exc:
+        except VultronRefusalError as exc:
             self.feedback_message = (
                 f"Factory call failed for case '{self._case_id}': {exc}"
             )

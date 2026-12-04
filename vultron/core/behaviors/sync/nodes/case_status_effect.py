@@ -79,9 +79,8 @@ def warn_if_out_of_order(
     only to compare two times for this log: it fills no field, so the
     copy-only rule (CM-23-044) exempts it by name.
     """
-    try:
-        previous = case.current_status
-    except ValueError:
+    previous = case.current_status_or_none
+    if previous is None:
         return  # nothing materialized to compare against
     if status.published > previous.published:
         return

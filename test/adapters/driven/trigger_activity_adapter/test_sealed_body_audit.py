@@ -80,7 +80,7 @@ from vultron.core.states.participant_embargo_consent import (
     EmbargoConsentState,
 )
 from vultron.enums.roles import CVDRole
-from vultron.errors import VultronActivityConstructionError
+from vultron.errors import VultronRefusalError
 from vultron.wire.as2 import signing
 from vultron.wire.as2.embedded_acts import acts_needing_a_proof
 from vultron.wire.as2.factories import rm_submit_report_activity
@@ -1512,15 +1512,15 @@ def test_a_proposal_naming_its_offer_by_id_keeps_the_id(world):
     "method", ["accept_case_proposal", "reject_case_proposal"]
 )
 def test_a_proposal_carrying_a_malformed_offer_is_refused(world, method):
-    """The proposal is peer-supplied, so an Offer that does not parse is a
-    protocol outcome, raised as a construction error, never an internal
-    one."""
+    """The proposal is peer-supplied, so an Offer that does not parse refuses
+    the sender's message: a ``VultronRefusalError``, never an internal error
+    (BTND-09-004)."""
     proposal = {
         **world.case_proposal(),
         "inReplyTo": {"type": "Offer", "id": "https://example.org/o/1"},
     }
 
-    with pytest.raises(VultronActivityConstructionError, match=method):
+    with pytest.raises(VultronRefusalError, match=method):
         getattr(world.adapter_as(_CASE_ACTOR), method)(
             actor=_CASE_ACTOR, proposal=proposal, to=[_PEER], at=authored_at()
         )

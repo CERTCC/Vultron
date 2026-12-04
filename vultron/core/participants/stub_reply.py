@@ -53,22 +53,28 @@ from vultron.core.models.embargo_consent_move import (
     joiner_agreement,
     joiner_decline,
 )
+from vultron.errors import VultronValidationError
 
 
 def parse_published(value: object) -> datetime:
     """The ``published`` a reply carries, as a UTC datetime.
 
-    Raises ``ValueError`` when it is absent or unreadable: a time the reply does
-    not carry is never replaced by the local clock (CLP-15-008).
+    Raises:
+        VultronValidationError: It is absent or unreadable, which is the
+            reply's own malformation: a time the reply does not carry is
+            never replaced by the local clock (CLP-15-008).
     """
-    stamp: datetime | None = None
     if isinstance(value, datetime):
-        stamp = as_utc(value)
-    elif isinstance(value, str) and value:
-        stamp = as_utc(datetime.fromisoformat(value.replace("Z", "+00:00")))
-    if stamp is None:
-        raise ValueError("the reply carries no readable 'published'")
-    return stamp
+        return as_utc(value)
+    if isinstance(value, str) and value:
+        try:
+            parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+        except ValueError as exc:
+            raise VultronValidationError(
+                f"the reply's 'published' is not a readable time: {value!r}"
+            ) from exc
+        return as_utc(parsed)
+    raise VultronValidationError("the reply carries no readable 'published'")
 
 
 def reply_published(activity: object) -> datetime:

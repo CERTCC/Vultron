@@ -82,6 +82,7 @@ from vultron.core.states.em import EM
 from vultron.core.use_cases.received.case.create import (
     CreateCaseReceivedUseCase,
 )
+from vultron.errors import VultronAlreadyExistsError, VultronBTInternalError
 from vultron.wire.as2.parser import parse_activity
 from vultron.wire.as2.vocab.base.objects.activities.transitive import (
     as_Create,
@@ -825,26 +826,58 @@ def test_the_owner_replica_holds_the_items_and_references_it_was_sent() -> (
     assert replica.case_references == _references(manager, case)
 
 
+class _FailingReferenceWrite:
+    """A CASE_MANAGER whose ``CaseReference`` write raises *error*."""
+
+    def __init__(self, error: Exception) -> None:
+        self.receipt = Receipt(csaf(_two_vulnerabilities()))
+        self.receipt.handle()
+        self.manager = CaseManager()
+        self._error = error
+
+    def receive(self) -> Any:
+        create = self.manager.dl.create
+
+        def refuse_references(obj: Any) -> None:
+            if obj.type_ == "CaseReference":
+                raise self._error
+            create(obj)
+
+        with patch.object(
+            self.manager.dl, "create", side_effect=refuse_references
+        ):
+            return self.manager.receive(self.receipt.proposal_body())
+
+    def assert_no_case_kept(self) -> None:
+        assert self.manager.cases() == []
+        assert self.manager.dl.list_objects("VulnerabilityItem") == []
+
+
 @pytest.mark.spec("CSAF-03-009")
 def test_a_failed_reference_write_creates_no_case() -> None:
     """The items and references are written in the creation act, so one
     that cannot be written leaves no case and no item behind (ADR-0146)."""
-    receipt = Receipt(csaf(_two_vulnerabilities()))
-    receipt.handle()
-    manager = CaseManager()
-    create = manager.dl.create
+    failing = _FailingReferenceWrite(
+        VultronAlreadyExistsError("refused for the test")
+    )
 
-    def refuse_references(obj: Any) -> None:
-        if obj.type_ == "CaseReference":
-            raise ValueError("refused for the test")
-        create(obj)
-
-    with patch.object(manager.dl, "create", side_effect=refuse_references):
-        result = manager.receive(receipt.proposal_body())
+    result = failing.receive()
 
     assert result.disposition is not HandlerDisposition.APPLIED
-    assert manager.cases() == []
-    assert manager.dl.list_objects("VulnerabilityItem") == []
+    failing.assert_no_case_kept()
+
+
+@pytest.mark.spec("BTND-09-004")
+def test_a_store_fault_writing_a_reference_raises_and_creates_no_case() -> (
+    None
+):
+    """A bare ``ValueError`` from the store is our fault, not a refusal."""
+    failing = _FailingReferenceWrite(ValueError("database is locked"))
+
+    with pytest.raises(VultronBTInternalError, match="database is locked"):
+        failing.receive()
+
+    failing.assert_no_case_kept()
 
 
 # ---------------------------------------------------------------------------

@@ -327,7 +327,10 @@ WRITES_NO_CASE_STATE: dict[tuple[str, str], str] = {
         " its ordering bookkeeping releases them for their replay, never a"
         " record of the case (SYNC-21-025)"
     ),
-    (f"{_B}.case.nodes.refusal_notice", "ResumeOutboundSequenceNode"): (
+    (
+        f"{_B}.case.nodes.refusal_notice_participant",
+        "ResumeOutboundSequenceNode",
+    ): (
         "moves the receiver's own sender-sequence counter up to a refusal"
         " notice's expected number, its outbound bookkeeping, never a record"
         " of the case (SYNC-21-007, SYNC-21-020)"

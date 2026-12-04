@@ -39,7 +39,10 @@ from vultron.core.behaviors.sync.nodes.embargo_pause import (
 from vultron.core.ports.case_persistence import CasePersistence
 from vultron.core.ports.sync_activity import SyncActivityPort
 from vultron.core.sync_helpers import sorted_case_ledger_entries
-from vultron.errors import INTERNAL_FAULTS, VultronError, VultronWiringError
+from vultron.errors import (
+    VultronRefusalError,
+    VultronWiringError,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -139,7 +142,7 @@ class EmitAnnounceCaseToInviteeNode(
     embargo consent has been resolved (auto-signed above when an embargo is
     in force).  The ``Announce`` names the invitee's received ``Accept`` in
     ``inReplyTo`` (ADR-0204, CM-24-023).
-    An Announce the factory refuses (a ``VultronError``) is logged but
+    An Announce the factory refuses (a ``VultronRefusalError``) is logged but
     treated as non-fatal so the join-time canonical ledger backfill can still
     run.  A store fault while queuing it is not caught: it fails the act
     (BTND-09-004).
@@ -191,9 +194,7 @@ class EmitAnnounceCaseToInviteeNode(
                 self.case_id,
             )
             return Status.SUCCESS
-        except INTERNAL_FAULTS:
-            raise  # our own fault, never a refusal (BTND-09-004)
-        except VultronError as exc:
+        except VultronRefusalError as exc:
             # The factory refused the Announce: the backfill still runs.  A
             # store fault queuing it is not caught and fails the act, which
             # a redelivery runs again (BTND-09-004, ADR-0223).

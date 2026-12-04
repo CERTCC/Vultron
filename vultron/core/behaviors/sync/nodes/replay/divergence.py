@@ -42,7 +42,7 @@ from vultron.core.models.case_ledger_entry import (
 from vultron.core.participants.authority import resolve_case_manager_id
 from vultron.core.ports.case_persistence import CasePersistence
 from vultron.errors import (
-    VultronError,
+    VultronValidationError,
 )
 
 logger = logging.getLogger(__name__)
@@ -170,7 +170,7 @@ class CollectAndSortCaseLedgerEntriesNode(CaseNamedReplayNode):
         case_id = self.replay_case(activity)
         peer_id = activity.actor_id
         if not peer_id:
-            raise VultronError(
+            raise VultronValidationError(
                 f"{self.name}: replay request missing peer actor_id"
             )
 
