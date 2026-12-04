@@ -24,7 +24,6 @@ from vultron.core.models.events.base import MessageSemantics
 from vultron.metadata.msm import MappingStatus
 from vultron.metadata.msm._mapping import ROW_SPECS, SEMANTICS_TO_ROW
 from vultron.metadata.msm.occasions import (
-    emitted_type,
     format_pattern,
     wire_summary,
 )
@@ -35,24 +34,27 @@ from vultron.semantic_registry import lookup_entry
 # ---------------------------------------------------------------------------
 
 
-def test_format_pattern_scalar_object():
+def test_format_pattern_scalar_object() -> None:
     """Scalar activity+object renders as Verb(ObjectType)."""
     entry = lookup_entry(MessageSemantics.SUBMIT_REPORT)
-    assert entry is not None and entry.pattern is not None
+    assert entry is not None
+    assert entry.pattern is not None
     assert format_pattern(entry.pattern) == "Offer(VulnerabilityReport)"
 
 
-def test_format_pattern_nested_object():
+def test_format_pattern_nested_object() -> None:
     """Nested ActivityPattern renders recursively, e.g. Read(Offer(X))."""
     entry = lookup_entry(MessageSemantics.ACK_REPORT)
-    assert entry is not None and entry.pattern is not None
+    assert entry is not None
+    assert entry.pattern is not None
     assert format_pattern(entry.pattern) == "Read(Offer(VulnerabilityReport))"
 
 
-def test_format_pattern_with_target_qualifier():
+def test_format_pattern_with_target_qualifier() -> None:
     """Patterns with a target include a [target=X] qualifier."""
     entry = lookup_entry(MessageSemantics.ADD_CASE_STATUS_TO_CASE)
-    assert entry is not None and entry.pattern is not None
+    assert entry is not None
+    assert entry.pattern is not None
     assert "target=" in format_pattern(entry.pattern)
 
 
@@ -68,20 +70,20 @@ def test_format_pattern_with_target_qualifier():
             "Accept(Invite(EmbargoEvent)[target=Actor, context=VulnerabilityCase])",
         ),
         (
-            MessageSemantics.REMOVE_EMBARGO_EVENT_FROM_CASE,
-            "Remove(EmbargoEvent)",
+            MessageSemantics.TERMINATE_EMBARGO_ON_CASE,
+            "Update(EmbargoEvent{status: TERMINATED})[context=VulnerabilityCase]",
         ),
         (MessageSemantics.CREATE_EMBARGO_EVENT, "Create(EmbargoEvent)"),
     ],
 )
 def test_format_pattern_writes_the_embargo_type_the_sender_emits(
     semantics: MessageSemantics, expected: str
-):
-    """An embargo pattern matches ``Event``, but the sender emits
-    ``EmbargoEvent``, which is what Wire Activity notation writes (Annex C,
-    #5155)."""
+) -> None:
+    """An embargo pattern matches ``EmbargoEvent``, the type the sender
+    emits, which is what Wire Activity notation writes (Annex C, ADR-0201)."""
     entry = lookup_entry(semantics)
-    assert entry is not None and entry.pattern is not None
+    assert entry is not None
+    assert entry.pattern is not None
     assert format_pattern(entry.pattern) == expected
 
 
@@ -109,23 +111,20 @@ def test_format_pattern_writes_the_embargo_type_the_sender_emits(
 )
 def test_format_pattern_writes_the_object_form(
     semantics: MessageSemantics, expected: str
-):
+) -> None:
     """Two Invite patterns that differ only in the form they require of
     their object render apart (SE-01-009, ADR-0205)."""
     entry = lookup_entry(semantics)
-    assert entry is not None and entry.pattern is not None
+    assert entry is not None
+    assert entry.pattern is not None
     assert format_pattern(entry.pattern) == expected
 
 
-def test_emitted_type_passes_other_types_through():
-    assert emitted_type("Event") == "EmbargoEvent"
-    assert emitted_type("VulnerabilityCase") == "VulnerabilityCase"
-
-
-def test_wire_summary_of_a_none_status_entry_is_its_pattern():
+def test_wire_summary_of_a_none_status_entry_is_its_pattern() -> None:
     """An entry with no formal shorthand still has a wire form."""
     entry = lookup_entry(MessageSemantics.CREATE_REPORT)
-    assert entry is not None and entry.pattern is not None
+    assert entry is not None
+    assert entry.pattern is not None
     assert wire_summary(entry) == format_pattern(entry.pattern)
 
 
@@ -134,7 +133,7 @@ def test_wire_summary_of_a_none_status_entry_is_its_pattern():
 # ---------------------------------------------------------------------------
 
 
-def test_collapse_row_carries_every_shorthand():
+def test_collapse_row_carries_every_shorthand() -> None:
     row = SEMANTICS_TO_ROW[MessageSemantics.ADD_CASE_STATUS_TO_CASE]
     assert row.status == MappingStatus.COLLAPSE
     assert set(row.shorthands) == {"CP", "CX", "CA"}
@@ -145,20 +144,20 @@ def test_collapse_row_carries_every_shorthand():
 # ---------------------------------------------------------------------------
 
 
-def test_expansion_row_add_note_to_case():
+def test_expansion_row_add_note_to_case() -> None:
     """GI expansion rows carry the GI shorthand and 'expansion' status."""
     row = SEMANTICS_TO_ROW[MessageSemantics.ADD_NOTE_TO_CASE]
     assert row.status == MappingStatus.EXPANSION
     assert "GI" in row.shorthands
 
 
-def test_expansion_gi_appears_in_multiple_rows():
+def test_expansion_gi_appears_in_multiple_rows() -> None:
     """GI is present in more than one row (expansion by definition)."""
     gi_rows = [row for row in ROW_SPECS if "GI" in row.shorthands]
     assert len(gi_rows) > 1, "GI should appear in multiple rows (expansion)"
 
 
-def test_ep_maps_only_to_invite_embargo():
+def test_ep_maps_only_to_invite_embargo() -> None:
     """EP is Invite(EmbargoEvent) only (MSM-02-001), not an expansion."""
     ep_rows = [row for row in ROW_SPECS if "EP" in row.shorthands]
     assert [row.semantics for row in ep_rows] == [
@@ -166,14 +165,14 @@ def test_ep_maps_only_to_invite_embargo():
     ]
 
 
-def test_announce_embargo_event_has_no_shorthand():
-    """Announcing embargo terms proposes nothing, so carries no EP."""
-    row = SEMANTICS_TO_ROW[MessageSemantics.ANNOUNCE_EMBARGO_EVENT_TO_CASE]
+def test_announce_embargo_termination_has_no_shorthand() -> None:
+    """Announcing an embargo's end proposes nothing, so carries no ET or EP."""
+    row = SEMANTICS_TO_ROW[MessageSemantics.ANNOUNCE_EMBARGO_TERMINATION]
     assert row.shorthands == ()
     assert row.status == MappingStatus.NONE
 
 
-def test_none_status_row_has_no_shorthand():
+def test_none_status_row_has_no_shorthand() -> None:
     row = SEMANTICS_TO_ROW[MessageSemantics.CREATE_REPORT]
     assert row.status == MappingStatus.NONE
     assert row.shorthands == ()

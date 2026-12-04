@@ -24,6 +24,7 @@ import json
 from collections.abc import Iterator
 from typing import Any, cast
 
+import httpx2 as httpx
 import pytest
 from fastapi.testclient import TestClient
 
@@ -40,6 +41,7 @@ from test.support.signing import (
     AcceptingProofVerifier,
     resigned,
     serve_published_profiles,
+    signed_body,
 )
 from vultron.adapters.driven.trigger_activity_adapter import (
     TriggerActivityAdapter,
@@ -97,7 +99,7 @@ def _owner_note(net: LedgerNetwork, note_id: str) -> dict[str, Any]:
     return cast(dict[str, Any], json.loads(body))
 
 
-def _assert_refused_for_its_proof(response: Any) -> None:
+def _assert_refused_for_its_proof(response: httpx.Response) -> None:
     assert response.status_code == 422, response.text
     assert response.json()["detail"]["error"] == "ProofVerificationError"
     assert "proof" in response.text.lower()
@@ -116,7 +118,7 @@ def _assert_nothing_stored(net: LedgerNetwork, activity_id: str) -> None:
 @pytest.mark.spec("SIG-01-001")
 def test_a_body_its_author_signed_is_accepted(
     served_manager: tuple[TestClient, LedgerNetwork],
-):
+) -> None:
     """The control for every refusal here: the sealed body passes."""
     client, net = served_manager
     body = _owner_note(net, "https://example.org/notes/accepted")
@@ -131,7 +133,7 @@ def test_a_body_its_author_signed_is_accepted(
 @pytest.mark.parametrize("proof", ["missing", "invalid"])
 def test_an_activity_without_a_valid_proof_is_refused_and_stores_nothing(
     served_manager: tuple[TestClient, LedgerNetwork], proof: str
-):
+) -> None:
     client, net = served_manager
     body = _owner_note(net, f"https://example.org/notes/refused-{proof}")
     if proof == "missing":
@@ -148,7 +150,7 @@ def test_an_activity_without_a_valid_proof_is_refused_and_stores_nothing(
 @pytest.mark.spec("SIG-01-003")
 def test_a_body_changed_after_signing_is_refused(
     served_manager: tuple[TestClient, LedgerNetwork],
-):
+) -> None:
     client, net = served_manager
     body = _owner_note(net, "https://example.org/notes/changed")
     body["object"]["content"] = "changed after signing"
@@ -162,7 +164,7 @@ def test_a_body_changed_after_signing_is_refused(
 @pytest.mark.spec("SIG-02-001")
 def test_a_proof_naming_a_key_outside_the_authors_profile_is_refused(
     served_manager: tuple[TestClient, LedgerNetwork],
-):
+) -> None:
     client, net = served_manager
     body = _owner_note(net, "https://example.org/notes/other-key")
     # Signed with the bystander's own key, so the signature verifies against
@@ -176,14 +178,15 @@ def test_a_proof_naming_a_key_outside_the_authors_profile_is_refused(
     response = client.post(_INBOX, json=body)
 
     _assert_refused_for_its_proof(response)
-    assert foreign_key in response.text and OWNER in response.text
+    assert foreign_key in response.text
+    assert OWNER in response.text
     _assert_nothing_stored(net, body["id"])
 
 
 @pytest.mark.spec("SIG-05-002")
 def test_an_author_whose_profile_cannot_be_read_is_refused(
     served_manager: tuple[TestClient, LedgerNetwork],
-):
+) -> None:
     client, net = served_manager
     body = _owner_note(net, "https://example.org/notes/no-profile")
     # The CASE_MANAGER holds no copy of the owner's profile, and no server
@@ -204,7 +207,7 @@ def test_an_author_whose_profile_cannot_be_read_is_refused(
 @pytest.mark.spec("SIG-03-003")
 def test_a_bad_proof_is_refused_before_the_schema_is_checked(
     served_manager: tuple[TestClient, LedgerNetwork],
-):
+) -> None:
     client, net = served_manager
     body = _owner_note(net, "https://example.org/notes/bad-proof-and-schema")
     body["proof"] = _INVALID_PROOF
@@ -220,7 +223,7 @@ def test_a_bad_proof_is_refused_before_the_schema_is_checked(
 @pytest.mark.spec("OID-01-006")
 def test_an_author_spelled_with_a_trailing_slash_verifies_by_its_key(
     served_manager: tuple[TestClient, LedgerNetwork],
-):
+) -> None:
     """The author's id is compared normalised, so its own key verifies."""
     client, net = served_manager
     body = _owner_note(net, "https://example.org/notes/slashed-author")
@@ -234,7 +237,7 @@ def test_an_author_spelled_with_a_trailing_slash_verifies_by_its_key(
 @pytest.mark.spec("SIG-03-002")
 def test_a_published_key_that_is_no_ed25519_multikey_is_a_proof_refusal(
     served_manager: tuple[TestClient, LedgerNetwork],
-):
+) -> None:
     """A key no proof can be checked against is a key that cannot be read."""
     client, net = served_manager
     body = _owner_note(net, "https://example.org/notes/bad-published-key")
@@ -272,7 +275,7 @@ def test_a_published_key_that_is_no_ed25519_multikey_is_a_proof_refusal(
 @pytest.mark.spec("IE-04-002")
 def test_an_integer_beyond_the_safe_range_is_refused_as_content(
     served_manager: tuple[TestClient, LedgerNetwork],
-):
+) -> None:
     """A body no proof can cover is refused up front, 422, not at a seal."""
     client, net = served_manager
     body = _owner_note(net, "https://example.org/notes/huge-number")
@@ -287,7 +290,7 @@ def test_an_integer_beyond_the_safe_range_is_refused_as_content(
 
 
 @pytest.mark.spec("SIG-02-001")
-def test_a_post_to_an_actor_this_node_does_not_host_fetches_no_key():
+def test_a_post_to_an_actor_this_node_does_not_host_fetches_no_key() -> None:
     """The addressed actor is found before any key is looked up."""
     net = LedgerNetwork(CASE_ID)
     app = create_app(docs_url=None, openapi_url=None)
@@ -304,7 +307,7 @@ def test_a_post_to_an_actor_this_node_does_not_host_fetches_no_key():
 @pytest.mark.spec("SIG-03-003")
 def test_the_stage_sees_the_body_as_received_before_the_parser(
     served_manager: tuple[TestClient, LedgerNetwork],
-):
+) -> None:
     """The verifier port gets the decoded body, proof included, first.
 
     With the stage replaced by the accepting stand-in, a schema fault is
@@ -329,7 +332,7 @@ def test_the_stage_sees_the_body_as_received_before_the_parser(
 @pytest.mark.spec("SIG-02-003")
 def test_a_stored_peer_key_is_ignored(
     served_manager: tuple[TestClient, LedgerNetwork],
-):
+) -> None:
     """The key comes only from the author's fetched profile.
 
     The CASE_MANAGER's store holds a copy of the owner's profile listing a
@@ -358,3 +361,75 @@ def test_a_stored_peer_key_is_ignored(
     response = client.post(_INBOX, json=body)
 
     assert response.status_code == 202, response.text
+
+
+@pytest.mark.spec("SIG-03-006")
+def test_a_forged_embedded_act_is_refused_and_stores_nothing(
+    served_manager: tuple[TestClient, LedgerNetwork],
+) -> None:
+    """The owner's genuine proof does not vouch for another actor's act it
+    embeds: one carrying no proof of its author's is refused at the inbox,
+    before anything is stored."""
+    client, net = served_manager
+    body = _owner_note(net, "https://example.org/notes/forged-embed")
+    unsigned = {key: value for key, value in body.items() if key != "proof"}
+    unsigned["object"]["inReplyTo"] = {
+        "type": "Offer",
+        "id": "https://example.org/activities/never-offered",
+        "published": "2026-01-01T00:00:00+00:00",
+        "actor": MANAGER,
+        "object": CASE_ID,
+    }
+    forged = signed_body(unsigned)
+
+    response = client.post(_INBOX, json=forged)
+
+    _assert_refused_for_its_proof(response)
+    assert "SIG-03-006" in response.text
+    _assert_nothing_stored(net, forged["id"])
+
+
+@pytest.mark.spec("SIG-03-006")
+@pytest.mark.spec("IO-03-008")
+def test_a_forged_embedded_invite_never_reaches_a_handler(
+    served_manager: tuple[TestClient, LedgerNetwork],
+) -> None:
+    """``Accept(Invite{id: X, object: B, context: C2})``: the owner signs its
+    ``Accept``, but the ``Invite`` it embeds names an embargo and a case the
+    CASE_MANAGER's ``Invite`` X never named, and carries no proof of the
+    CASE_MANAGER's.  The inbox refuses it before parsing, so no handler runs
+    and the routed copy is never asked to stand for X (ADR-0224)."""
+    client, net = served_manager
+    other_case = f"{CASE_ID}-c2"
+    accept_id = "https://example.org/activities/forged-accept"
+    unsigned = {
+        "@context": "https://www.w3.org/ns/activitystreams",
+        "type": "Accept",
+        "id": accept_id,
+        "published": "2026-01-01T00:00:00+00:00",
+        "actor": OWNER,
+        "to": [MANAGER],
+        "context": other_case,
+        "object": {
+            "type": "Invite",
+            "id": "https://example.org/activities/invite-x",
+            "published": "2026-01-01T00:00:00+00:00",
+            "actor": MANAGER,
+            "to": [OWNER],
+            "context": other_case,
+            "object": {
+                "type": "EmbargoEvent",
+                "id": f"{other_case}/embargo_events/b",
+                "context": other_case,
+            },
+        },
+    }
+    forged = signed_body(unsigned)
+    before = ledger_entries(net.stores[MANAGER], CASE_ID)
+
+    response = client.post(_INBOX, json=forged)
+
+    _assert_refused_for_its_proof(response)
+    assert "SIG-03-006" in response.text
+    assert net.stores[MANAGER].read(accept_id) is None
+    assert ledger_entries(net.stores[MANAGER], CASE_ID) == before

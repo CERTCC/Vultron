@@ -26,7 +26,7 @@ stakeholder_type: [project-contributor]
 
 ### 2) Formatting and Linting
 
-- **Formatter and linter**: ruff (ADR-0094), `line-length = 79`, `target-version = "py314"`.
+- **Formatter and linter**: ruff (ADR-0221), `line-length = 79`, `target-version = "py314"`.
   Config lives in `pyproject.toml` `[tool.ruff]`, which also declares the scope, so every caller runs it with no path arguments (IMPLTS-07-021).
   `ruff format` excludes `**/*.md`.
   Comments and docstrings are held to 88 characters (`max-doc-length`); a growth guard in `test/architecture/test_line_length_ratchet.py` fails each overlong line a change adds, and `W505` stays ignored because older lines predate the limit (PD-10-002).
@@ -35,7 +35,7 @@ stakeholder_type: [project-contributor]
   `[tool.ruff.per-file-target-version]` keeps a script run by another interpreter at that interpreter's syntax (`.github/scripts/**` at `py312`), so the `py314` formatter does not write PEP 758 `except A, B:` there.
   `PLC0415` (import outside top level) is ignored only per file, for `test/**` and `docs/_scripts/render_trigger_api.py`; `G004` is enforced.
 - **Baselined findings**: residual findings are suppressed inline as `# noqa: <RULE>  # ruff-baseline #<issue>`, citing the issue that removes them; `per-file-ignores` is reserved for permanent, justified exemptions (`notes/lint-tooling.md`).
-- **Type checkers**: mypy (`.mypy.ini`, packages `vultron` and `test`, `python_version = 3.14`) and pyright (`pyrightconfig.json`, `basic` mode, `pythonVersion` `3.14`, includes `vultron` and `test`), each pinned to the `requires-python` floor (IMPLTS-01-009); both run in CI and both must pass, and pyright runs only there (PAD-18-027). Both skip the generated CSAF models in `vultron/wire/csaf/models/` (a `[mypy-vultron.wire.csaf.models.*]` section and a pyright `exclude`), because a few schema defaults there do not match their declared types and a hand edit would break the byte-for-byte freshness check (CSAF-05-003); ruff still covers them.
+- **Type checker**: pyright is the only one (IMPLTS-07-002): `pyrightconfig.json`, `basic` mode, `pythonVersion` `3.14` pinned to the `requires-python` floor (IMPLTS-01-009), includes `vultron` and `test`. The local linter step runs `pyright-changed` on the branch's changed files (PAD-18-026), and CI runs it over the whole project (PAD-18-027). It skips the generated CSAF models in `vultron/core/models/csaf/` (a pyright `exclude`), because a few schema defaults there do not match their declared types and a hand edit would break the byte-for-byte freshness check (CSAF-05-003); ruff still covers them.
 - **Import ordering**: ruff's `I` rules (CS-02-001) with `combine-as-imports = true`, fixed by `ruff check --fix`
 - **Markdown**: markdownlint-cli2 via `mdlint.sh`, with `MD013` at 88 characters outside `docs/` and the archives (PD-10-001, PD-10-004); codespell on docs via pre-commit
 - **Most relevant enforced rules**: max cyclomatic complexity 10 (C901), unused imports allowed only in `__init__.py` (F401), unused `# noqa` directives are errors (RUF100), timezone-aware datetimes (DTZ, CS-13-001), no blind `except Exception` without a baseline marker (BLE, CS-23-001)
@@ -44,9 +44,8 @@ stakeholder_type: [project-contributor]
   ```bash
   uv run ruff format      # format
   uv run ruff check       # lint
-  uv run mypy             # type-check
-  # pyright is the second pass, and CI's `Lint (pyright)` job is where it
-  # runs: PAD-18-027 keeps it out of every local gate.
+  uv run pyright-changed  # type-check the branch's changed files
+  # The whole-project pyright run is CI's `Lint (pyright)` job (PAD-18-027).
   ./mdlint.sh             # markdown lint
   ```
 
@@ -97,9 +96,10 @@ stakeholder_type: [project-contributor]
 - **Spec marker**: `@pytest.mark.spec("SPEC-ID-NNN")` links tests to spec requirements; validated against `SpecRegistry` at collection time (warns on unknown IDs, SR-05-002)
 - **Integration marker**: `@pytest.mark.integration` for tests that exercise the full HTTP stack; excluded from default `pytest` run.
   Everything under `test/demo/` is marked by a `test/demo/conftest.py` collection hook, not by `pytestmark`.
+- **CI-only marker**: `@pytest.mark.ci_only("<reason>")` for a test that cannot fit its time or memory budget (`test/support/budgets.py`); excluded from the default run and the targeted gate, run by CI (TB-14-012, TB-14-013, TB-14-014).
 - **Other registered markers** (`pyproject.toml` `[tool.pytest.ini_options].markers`): `case_ledger_invariants` (require `devlogs/` JSONL artifacts; skip when absent), `executes_as(actor_id)` (actor identity the test's BT runs under; opens that actor's store per ADR-0073), `spec_corpus` (tests that load real `specs/` YAML; gated on `specs/**` changes via `spec-check.yml`)
 - **Warnings are errors**: `filterwarnings = ["error", ...]`, with the two spec-gate warnings exempted by `always::` entries placed after `"error"`
-- **Per-test timeout**: `pytest-timeout` unit tier is 30 s (raised from 5 s in #2270; `timeout_method = "signal"`, so a trip fails only that test), integration tier 120 s (`INTEGRATION_TIMEOUT_SECONDS` in `test/conftest.py`)
+- **Per-test timeout**: `pytest-timeout` unit tier is 30 s (raised from 5 s in #2270; `timeout_method = "signal"`, so a trip fails only that test), integration tier 120 s (`INTEGRATION_TIMEOUT_SECONDS` in `test/conftest.py`); each tier's time budget is half its timeout, and `--budget-report` measures every test against it
 - **Registry isolation**: tests that define a local `CoreObject`/`CoreRecord` subclass request the `isolated_core_registries` fixture (TB-06-003, TB-06-004)
 - **Mocking strategy**: real `sqlite:///:memory:` database (no DB mocking); `test/conftest.py` sets the env var before any `vultron` import
 - **Coverage expectation**: 80% line coverage, 100% on critical paths (TB-02-001, TB-02-002); no coverage tool is configured yet (#4014), and CI does not report a percentage
@@ -107,7 +107,6 @@ stakeholder_type: [project-contributor]
 ### 6) Evidence
 
 - `pyproject.toml` `[tool.ruff]`, `[tool.pytest.ini_options]`
-- `.mypy.ini`
 - `pyrightconfig.json`
 - `notes/lint-tooling.md`
 - `AGENTS.md` "Coding Rules" section

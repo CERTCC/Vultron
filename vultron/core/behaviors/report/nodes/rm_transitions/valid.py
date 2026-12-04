@@ -254,18 +254,10 @@ class TransitionRMtoValid(DataLayerActionWithPorts, StateWriteCapable):
                 self.report_id,
             )
             return Status.SUCCESS
-        try:
-            link.rm_state = RM.VALID
-            self.datalayer.save(link)
-            self.logger.info("RM → VALID for report '%s'", self.report_id)
-            return Status.SUCCESS
-        except Exception as e:  # noqa: BLE001 — transient save failure retries
-            self.logger.error(  # noqa: TRY400  # ruff-baseline #3353
-                "%s: Error latching RM.VALID on the report link: %s",
-                self.name,
-                e,
-            )
-            return Status.FAILURE
+        link.rm_state = RM.VALID
+        self.datalayer.save(link)
+        self.logger.info("RM → VALID for report '%s'", self.report_id)
+        return Status.SUCCESS
 
     def _check_participant(self) -> Status | None:
         """Check the sender may move to VALID; write nothing (RSH-08-006, RSH-08-012).

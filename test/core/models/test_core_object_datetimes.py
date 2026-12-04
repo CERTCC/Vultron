@@ -38,7 +38,9 @@ NAIVE_DT = datetime(2026, 1, 15, 12, 0, 0)  # noqa: DTZ001 — deliberately naiv
 
 @pytest.mark.spec("CS-13-001")
 @pytest.mark.parametrize("field", TIME_FIELDS)
-def test_core_object_naive_datetime_string_normalized_to_utc(field):
+def test_core_object_naive_datetime_string_normalized_to_utc(
+    field: str,
+) -> None:
     """Mirror of the wire-branch string test, per time field."""
     obj = CoreObject.model_validate(with_times(CoreObject, {field: NAIVE_ISO}))
     value = getattr(obj, field)
@@ -49,7 +51,9 @@ def test_core_object_naive_datetime_string_normalized_to_utc(field):
 
 @pytest.mark.spec("CS-13-001")
 @pytest.mark.parametrize("field", TIME_FIELDS)
-def test_core_object_naive_datetime_object_normalized_to_utc(field):
+def test_core_object_naive_datetime_object_normalized_to_utc(
+    field: str,
+) -> None:
     """Mirror of the wire-branch datetime-object test, per time field."""
     assert NAIVE_DT.tzinfo is None
     obj = CoreObject.model_validate(with_times(CoreObject, {field: NAIVE_DT}))
@@ -61,7 +65,7 @@ def test_core_object_naive_datetime_object_normalized_to_utc(field):
 
 @pytest.mark.spec("CS-13-001")
 @pytest.mark.parametrize("field", TIME_FIELDS)
-def test_core_object_aware_datetime_keeps_its_offset(field):
+def test_core_object_aware_datetime_keeps_its_offset(field: str) -> None:
     """An aware value is the sender's claim and is carried as received."""
     plus_five = timezone(timedelta(hours=5))
     aware = NAIVE_DT.replace(tzinfo=plus_five)
@@ -73,14 +77,14 @@ def test_core_object_aware_datetime_keeps_its_offset(field):
 
 @pytest.mark.spec("CLP-15-007")
 @pytest.mark.parametrize("field", TIME_FIELDS)
-def test_core_object_explicit_none_stays_none(field):
+def test_core_object_explicit_none_stays_none(field: str) -> None:
     """Normalisation never fabricates a time: ``None`` stays ``None``."""
     obj = CoreObject.model_validate(with_times(CoreObject, {field: None}))
     assert getattr(obj, field) is None
 
 
 @pytest.mark.spec("CLP-15-007")
-def test_core_object_absent_inbound_updated_stays_none():
+def test_core_object_absent_inbound_updated_stays_none() -> None:
     """An absent ``updated`` is carried as absent, never a clock read."""
     obj = CoreObject.model_validate(
         {"id": "urn:uuid:obj", "published": NAIVE_DT.isoformat()},
@@ -90,7 +94,7 @@ def test_core_object_absent_inbound_updated_stays_none():
 
 
 @pytest.mark.spec("CLP-15-011")
-def test_core_object_absent_inbound_published_is_refused():
+def test_core_object_absent_inbound_published_is_refused() -> None:
     """A received whole object without ``published`` is refused (ADR-0198)."""
     with pytest.raises(ValidationError, match="CLP-15-011"):
         CoreObject.model_validate(
@@ -99,7 +103,7 @@ def test_core_object_absent_inbound_published_is_refused():
 
 
 @pytest.mark.spec("CS-13-001")
-def test_subclass_inherits_normalisation():
+def test_subclass_inherits_normalisation() -> None:
     """A collapsed type (here ``CaseParticipant``) gets the same guarantee."""
     participant = make(
         CaseParticipant,

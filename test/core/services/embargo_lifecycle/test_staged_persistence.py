@@ -34,7 +34,7 @@ from vultron.wire.as2.vocab.objects.embargo_event import as_EmbargoEvent
 from .conftest import _make_case, _record_save_many
 
 
-@pytest.fixture()
+@pytest.fixture
 def dl(owner_and_dl: tuple[as_Service, SqliteDataLayer]) -> SqliteDataLayer:
     return owner_and_dl[1]
 
@@ -62,7 +62,8 @@ def test_a_staged_save_is_read_back_before_the_flush(
 
     assert cast(VulnerabilityCase, staged.read(case.id_)).name == "renamed"
     read_case = staged.read_case(case.id_)
-    assert read_case is not None and read_case.name == "renamed"
+    assert read_case is not None
+    assert read_case.name == "renamed"
     # The underlying store has not seen it.
     assert cast(VulnerabilityCase, dl.read(case.id_)).name != "renamed"
 

@@ -278,27 +278,28 @@ class TransitionCStoFixDeployed(DataLayerActionWithPorts, StateWriteCapable):
             return f
         assert self.datalayer is not None
 
-        try:
-            result = BTBridge(datalayer=self.datalayer).execute_with_setup(
-                tree=self._fix_deployed_node,
-                actor_id=self._actor_id,
-                case_id=self._case_id,
+        # No catch: the nested bridge returns every error as a result, and
+        # an internal one is passed on so the outer bridge flags it too
+        # (BTND-09-004, ADR-0223).
+        result = BTBridge(datalayer=self.datalayer).execute_with_setup(
+            tree=self._fix_deployed_node,
+            actor_id=self._actor_id,
+            case_id=self._case_id,
+        )
+        result.raise_if_internal(
+            f"{self.name}: nested d → D status write for actor"
+            f" '{self._actor_id}' in case '{self._case_id}'"
+        )
+        if result.status == Status.SUCCESS:
+            # The narrative INFO line (SL-04-006) is emitted by
+            # CreateParticipantStatusNode, which knows the before-state.
+            self.logger.debug(
+                "%s: d → D (fix deployed) for actor '%s' in case '%s'",
+                self.name,
+                self._actor_id,
+                self._case_id,
             )
-            if result.status == Status.SUCCESS:
-                # The narrative INFO line (SL-04-006) is emitted by
-                # CreateParticipantStatusNode, which knows the before-state.
-                self.logger.debug(
-                    "%s: d → D (fix deployed) for actor '%s' in case '%s'",
-                    self.name,
-                    self._actor_id,
-                    self._case_id,
-                )
-            return result.status
-        except Exception as e:  # noqa: BLE001  # ruff-baseline #3768
-            self.logger.error(  # noqa: TRY400  # ruff-baseline #3353
-                "%s: Error transitioning to VFD: %s", self.name, e
-            )
-            return Status.FAILURE
+        return result.status
 
 
 class EmitCDActivity(_EmitParticipantStatusActivityBase):

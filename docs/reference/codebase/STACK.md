@@ -22,7 +22,7 @@ stakeholder_type: [project-contributor]
 |------------|---------|----------------|----------|
 | FastAPI | >=0.141.1 | HTTP API server (driving adapter) | `pyproject.toml` |
 | Pydantic v2 | ==2.14.3 | Data validation; domain + wire models | `pyproject.toml` |
-| email-validator | via `pydantic[email]` (`uv.lock` resolves the version) | `EmailStr` fields of the CSAF 2.1 models generated from the pinned local copy of the schemas (CSAF-05-002) | `pyproject.toml`, `vultron/wire/csaf/models/` |
+| email-validator | via `pydantic[email]` (`uv.lock` resolves the version) | `EmailStr` fields of the CSAF 2.1 models generated from the pinned local copy of the schemas (CSAF-05-002) | `pyproject.toml`, `vultron/core/models/csaf/` |
 | pydantic-settings | >=2.15.0 | Layered settings (YAML, env, defaults) | `pyproject.toml`, `vultron/config/app.py` |
 | SQLModel | >=0.0.39 | SQLite-backed data layer (ORM/schema) | `pyproject.toml` |
 | uvicorn | >=0.52.3 | ASGI server for FastAPI | `pyproject.toml`, `docker/Dockerfile` |
@@ -53,9 +53,8 @@ It has no backend; it reads JSON and TypeScript exported from the Python side (`
 
 | Tool | Purpose | Evidence |
 |------|---------|----------|
-| ruff | Linter, formatter and import sorter (>=0.16.9; line-length 79, max complexity 10; ADR-0094). Replaced black, flake8 and isort; scope is declared in `[tool.ruff]`, so every caller runs it bare. `[tool.ruff.per-file-target-version]` holds the scripts that run on another `python3` to that interpreter's syntax (`.github/scripts/**` at `py312`, the codebase scan at `py38`, two host-side scripts at `py39`), so the `py314` formatter never writes PEP 758 `except A, B:` into them | `pyproject.toml` `[tool.ruff]`, `[dependency-groups].dev` |
-| mypy | Static type checking (>=2.3.0) over `vultron` and `test` | `.mypy.ini`, `[dependency-groups].dev` |
-| pyright | Static type checking (>=1.1.411, `basic` mode, second pass) over `vultron` and `test`, in CI only (PAD-18-027) | `pyrightconfig.json`, `[dependency-groups].dev` |
+| ruff | Linter, formatter and import sorter (>=0.16.9; line-length 79, max complexity 10; ADR-0221). Replaced black, flake8 and isort; scope is declared in `[tool.ruff]`, so every caller runs it bare. `[tool.ruff.per-file-target-version]` holds the scripts that run on another `python3` to that interpreter's syntax (`.github/scripts/**` at `py312`, the codebase scan at `py38`, two host-side scripts at `py39`), so the `py314` formatter never writes PEP 758 `except A, B:` into them | `pyproject.toml` `[tool.ruff]`, `[dependency-groups].dev` |
+| pyright | The only static type checker (>=1.1.411, `basic` mode) over `vultron` and `test`: on the branch's changed files locally through `pyright-changed` (PAD-18-026), on the whole project in CI (PAD-18-027) | `pyrightconfig.json`, `[dependency-groups].dev` |
 | pre-commit | Git hook runner (>=4.6.2); hooks include codespell, actionlint, markdownlint-cli2, frontmatter validators, generated-artifact sync checks, ruff and spec-lint | `.pre-commit-config.yaml`, `[dependency-groups].dev` |
 | codespell | Spelling floor for docs (en-GB to en-US only) | `pyproject.toml` `[tool.codespell]`, `.pre-commit-config.yaml` |
 | pytest | Test runner (>=9.1.1,<9.2; the cap keeps `xdist_group` marks working, #6181) | `pyproject.toml` `[dependency-groups].dev` |
@@ -63,7 +62,7 @@ It has no backend; it reads JSON and TypeScript exported from the Python side (`
 | pytest-xdist | Parallel test execution (>=3.8.0) | `[dependency-groups].dev` |
 | pandas-stubs / types-networkx / types-pyyaml | Type stubs for third-party deps | `[dependency-groups].dev` |
 | graphifyy | Codebase knowledge-graph tooling (>=0.9.43) | `[dependency-groups].dev` |
-| datamodel-code-generator | Generates the CSAF 2.1 models in `vultron/wire/csaf/models/` from the pinned local copy of the schemas (==0.90.0, exact, because a test compares the committed models with a fresh generation byte for byte, CSAF-05-003); run `uv run csaf-models` | `[dependency-groups].dev`, `vultron/metadata/csaf/regenerate.py` |
+| datamodel-code-generator | Generates the CSAF 2.1 models in `vultron/core/models/csaf/` from the pinned local copy of the schemas (==0.90.0, exact, because a test compares the committed models with a fresh generation byte for byte, CSAF-05-003); run `uv run csaf-models` | `[dependency-groups].dev`, `vultron/metadata/csaf/regenerate.py` |
 | markdownlint-cli2 | Markdown linting (not a Python dependency) | `mdlint.sh`, `.markdownlint-cli2.yaml`, `Makefile` |
 
 ### 4) Key Commands
@@ -72,10 +71,10 @@ It has no backend; it reads JSON and TypeScript exported from the Python side (`
 # Install all deps (including dev)
 uv sync --dev
 
-# Run unit tests (default — integration tests excluded)
+# Run unit tests (default — integration and ci_only tests excluded)
 uv run pytest --tb=short
 
-# Run ALL tests (unit + integration) on xdist workers. CI runs this command as
+# Run ALL tests (unit, integration and ci_only) on xdist workers. CI runs this command as
 # parallel parts, each over a disjoint slice of test/ (TB-11-002). Reference
 # only: no local gate runs it (PAD-18-003, PAD-18-008, PAD-18-015). The gate
 # an agent runs is `targeted-tests` — see docs/reference/codebase/TESTING.md.
@@ -85,8 +84,8 @@ uv run python .agents/skills/shared/run-heavy.py uv run pytest -m "" -n auto --t
 uv run ruff format
 uv run ruff check
 
-# Type-check (pyright is the second pass, and runs in CI only, PAD-18-027)
-uv run mypy
+# Type-check the branch's changed files (the whole project is CI's, PAD-18-027)
+uv run pyright-changed
 
 # Regenerate the CSAF 2.1 models from the pinned local copy (--check to compare)
 uv run csaf-models
@@ -122,17 +121,17 @@ PYTHONPATH= uv run spec-dump --topic CS --text
 - Secret settings are declared by type alone: any field typed `SecretStr`, `SecretBytes` or `Secret[...]` is found by `secret_setting_paths()` in `vultron/config/secrets.py`, and the YAML source refuses a file that names one (SHD-02-003).
   `vultron/config/env_names.py` derives each setting's `VULTRON_` variable name from its key path (CFG-03-001, CFG-03-002), and `vultron/config/model_walk.py` walks a settings model's sections and leaf fields for both.
 - `XDG_CACHE_HOME` (default `~/.cache`): the spec-marker reader caches its parse of each test file in `$XDG_CACHE_HOME/vultron/`, keyed by the text's SHA-256 and the reader's code version, so every pytest worker and `spec-lint` run shares one parse (`vultron/metadata/text_cache.py`, #5880).
+- `VULTRON_ASK_CHECK_SKIP`: when set, the `ask-check` hooks in `.claude/settings.json` do nothing; the check's own `claude -p` calls set it, so a check never checks itself (`vultron/metadata/planning/ask_check/`, #6836).
 - `.env.example` documents only `PROJECT_NAME` (default `vultron`), which the Docker Compose files use for image names.
 - Deployment/runtime constraints: Python 3.14+; runs via uvicorn as the ASGI app `vultron.adapters.driving.fastapi.main:app`.
 - Containerized multi-actor demo: `docker/docker-compose.yml` and `docker/docker-compose-multi-actor.yml` (single Dockerfile at `docker/Dockerfile`, entrypoint `docker/demo-entrypoint.sh`, seed configs under `docker/seed-configs/`), used by the `demo-integration.yml` CI workflow.
   The codebase scan's "No containerization configs detected" is a false negative, because it does not scan the `docker/` subdirectory.
-- Case shadow tool image: the `shadow` stage of `docker/Dockerfile` and the `shadow` service of `docker/docker-compose.yml`; the `shadow-image.yml` CI workflow builds it, searches every layer for a marker credential and starts the service.
+- Case shadow tool image: the `shadow` stage of `docker/Dockerfile` and the `shadow` service of `docker/docker-compose.yml`; the `shadow-image.yml` CI workflow builds it, searches every layer for a marker credential, starts the service, and checks that its live reader reads a case off the demo stack's `case-actor` node.
 
 ### 6) Evidence
 
 - `pyproject.toml`
 - `uv.lock`
-- `.mypy.ini`
 - `pyrightconfig.json`
 - `.pre-commit-config.yaml`
 - `.env.example`

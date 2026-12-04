@@ -46,7 +46,10 @@ from vultron.core.models.case_ledger_entry import CaseLedgerEntry
 from vultron.core.models.case_participant import CaseParticipant
 from vultron.core.models.case_status import CaseStatus
 from vultron.core.models.embargo_consent import EmbargoConsent
-from vultron.core.models.participant_status import ParticipantStatus
+from vultron.core.models.participant_status import (
+    ParticipantStatus,
+    ParticipantTrackingId,
+)
 from vultron.core.states.cs import CS_d, CS_pxa, CS_vf
 from vultron.core.states.em import EM
 from vultron.core.states.participant_embargo_consent import (
@@ -89,12 +92,12 @@ def _instances() -> dict[str, CoreObject]:
         context=CASE,
         attributed_to="http://actor1:7999/api/v2/actors/actor1",
         cvd_role=[CVDRole.VENDOR, CVDRole.DEPLOYER],
-        tracking_id="T-1",
+        tracking_ids=[{"value": "T-1", "tracker": "Tracker"}],
         case_status=case_status,
     )
     entry = make(
         CaseLedgerEntry,
-        case_id=CASE,
+        context=CASE,
         log_index=0,
         log_object_id=f"{CASE}/activity/0",
         semantic_type="create_case",
@@ -117,7 +120,6 @@ def _instances() -> dict[str, CoreObject]:
         participant_statuses=[status],
         embargo_consents=[consent],
         removal_activity=f"{CASE}/activity/9",
-        participant_case_name="Vendor",
     )
     return {
         "CaseLedgerEntry": entry,
@@ -255,7 +257,7 @@ def test_a_written_entry_requires_every_field_the_model_always_writes(
         "id",
         "type",
         "published",
-        "caseId",
+        "context",
         "logIndex",
         "logObjectId",
         "semanticType",
@@ -282,12 +284,16 @@ def test_a_received_status_requires_only_what_the_model_refuses_without(
 
 def test_the_json_ld_context_is_projected_and_unwritten_fields_are_not(
     fields: dict[str, dict[str, export_ledger_types.FieldDef]],
+    isolated_core_registries: None,
 ) -> None:
+    class _KeepsOneFieldLocal(CoreObject):
+        kept_here: bool = Field(default=False, exclude=True)
+
     assert "@context" in fields["CaseLedgerEntry"]
-    assert not set(fields["ParticipantStatus"]) & {
-        "previousRmState",
-        "forceRmState",
-    }
+    shapes, _ = project((LedgerType(_KeepsOneFieldLocal, "received"),))
+    keys = {field.key for field in shapes["_KeepsOneFieldLocal"]}
+    assert "@context" in keys
+    assert not keys & {"keptHere", "kept_here"}
 
 
 def test_the_rendered_file_types_shapes_against_its_own_vocabulary() -> None:
@@ -312,7 +318,7 @@ class _UnknownKind(CoreObject):
 class _Computed(CoreObject):
     """No ``type_``, so it is not registered in the core vocabulary."""
 
-    @computed_field  # type: ignore[prop-decorator]
+    @computed_field
     @property
     def derived(self) -> str:
         return "x"
@@ -389,7 +395,15 @@ def test_the_language_maps_are_optional_non_blank_string_maps(
     """An empty map is left out of the dump (#4471), so no line needs one;
     a ``null`` map is read as empty, so a line may carry one."""
     non_empty = {"kind": "string", "nonEmpty": True}
-    for model in fields.values():
+    # The AS2 objects carry the maps; a tracking-ID entry is none.
+    as2_objects = {
+        lt.model.__name__
+        for lt in LEDGER_TYPES
+        if issubclass(lt.model, CoreObject)
+    }
+    for name, model in fields.items():
+        if name not in as2_objects:
+            continue
         for key in ("contentMap", "nameMap", "summaryMap"):
             field = model[key]
             assert field.shape == {
@@ -434,7 +448,16 @@ def test_the_payload_snapshot_is_an_untyped_object(
     assert shape == {"kind": "object"}
 
 
-@pytest.mark.parametrize("key", ["to", "context", "inReplyTo"])
+def test_the_entry_names_its_case_as_a_non_empty_iri(
+    fields: dict[str, dict[str, export_ledger_types.FieldDef]],
+) -> None:
+    """An entry's ``context`` is its case's URI, required (CLP-14-012)."""
+    field = fields["CaseLedgerEntry"]["context"]
+    assert field.required
+    assert field.shape == {"kind": "string", "nonEmpty": True}
+
+
+@pytest.mark.parametrize("key", ["to", "inReplyTo"])
 def test_an_as2_reference_slot_is_an_object_or_non_empty_iri(
     fields: dict[str, dict[str, export_ledger_types.FieldDef]], key: str
 ) -> None:
@@ -493,10 +516,29 @@ def test_the_exported_models_are_the_ledger_line_and_what_it_carries() -> None:
     assert [(lt.model, lt.role) for lt in LEDGER_TYPES] == [
         (CaseLedgerEntry, "written"),
         (ParticipantStatus, "received"),
+        (ParticipantTrackingId, "received"),
         (CaseStatus, "received"),
         (CaseParticipant, "received"),
         (EmbargoConsent, "received"),
     ]
+
+
+@pytest.mark.spec("CM-35-003")
+def test_a_status_s_tracking_ids_are_a_set_keyed_on_value(
+    fields: dict[str, dict[str, export_ledger_types.FieldDef]],
+) -> None:
+    """The UI refuses what the model refuses: two entries with one value."""
+    tracking_ids = fields["ParticipantStatus"]["trackingIds"]
+    assert tracking_ids.shape == {
+        "kind": "array",
+        "items": {"kind": "ref", "type": "ParticipantTrackingId"},
+        "uniqueBy": "value",
+    }
+    entry = fields["ParticipantTrackingId"]
+    assert entry["value"].required
+    assert not entry["value"].nullable
+    assert not entry["tracker"].required
+    assert entry["tracker"].nullable
 
 
 def test_a_participant_record_refers_to_its_statuses_and_consent_rows(

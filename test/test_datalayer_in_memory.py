@@ -27,7 +27,7 @@ from vultron.adapters.driven.datalayer_sqlite import (
 from vultron.config import get_config
 
 
-def test_config_db_url_is_in_memory():
+def test_config_db_url_is_in_memory() -> None:
     """get_config().database.db_url must be 'sqlite:///:memory:' during tests.
 
     The test/conftest.py sets VULTRON_DATABASE__DB_URL=sqlite:///:memory:
@@ -43,7 +43,7 @@ def test_config_db_url_is_in_memory():
     )
 
 
-def test_sqlite_datalayer_default_is_in_memory():
+def test_sqlite_datalayer_default_is_in_memory() -> None:
     """SqliteDataLayer defaults to in-memory storage for its actor.
 
     ADR-0073: there is no default *actor*, so actor_id is required even when the
@@ -59,7 +59,7 @@ def test_sqlite_datalayer_default_is_in_memory():
         reset_datalayer()
 
 
-def test_get_datalayer_returns_sqlite_instance():
+def test_get_datalayer_returns_sqlite_instance() -> None:
     """get_datalayer() must return a SqliteDataLayer instance."""
     reset_datalayer()
     try:
@@ -69,7 +69,7 @@ def test_get_datalayer_returns_sqlite_instance():
         reset_datalayer()
 
 
-def test_get_datalayer_actor_scoped_returns_sqlite_instance():
+def test_get_datalayer_actor_scoped_returns_sqlite_instance() -> None:
     """get_datalayer(actor_id=...) must return a SqliteDataLayer instance."""
     reset_datalayer()
     try:

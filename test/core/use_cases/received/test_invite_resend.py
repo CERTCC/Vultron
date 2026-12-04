@@ -12,7 +12,7 @@
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
 """The CASE_MANAGER resends each Invite a participant owes an answer to (SYNC-20).
 
-When a participant states its ledger position, in ``Read(CaseLedgerEntry)``
+When a participant states its ledger position, in ``Read(<case>/ledger)``
 or as an activity's ``ledgerPosition``, the CASE_MANAGER resends each Invite
 it still owes an answer to, as first sent (ADR-0163).  These tests run the
 CASE_MANAGER's store alone: the joiner is admitted through the real accept
@@ -21,9 +21,10 @@ its position.  ``test_invite_resend_after_queue_expiry.py`` drives both
 stores through the inbox pipeline.
 """
 
+from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
-from typing import cast
+from typing import Any, cast
 
 import pytest
 from py_trees.common import Status
@@ -53,6 +54,8 @@ from vultron.adapters.driven.wire_render.as2 import As2WireRenderAdapter
 from vultron.adapters.outbox_sealed_body import read_sealed_body_dict
 from vultron.config import get_config
 from vultron.config.ledger import LedgerConfig
+from vultron.core.behaviors import act_keys
+from vultron.core.behaviors.act_key_scope import with_act_keys
 from vultron.core.behaviors.bridge import BTBridge
 from vultron.core.behaviors.case.nodes.full_case_invite import (
     FULL_CASE_INVITE_SEMANTIC_TYPE,
@@ -81,6 +84,7 @@ from vultron.core.models.use_case_result import (
     HandlerResult,
 )
 from vultron.core.ports.sync_activity import ResendOutcome
+from vultron.core.states.embargo_register import EmbargoRegisterStatus
 from vultron.core.states.participant_embargo_consent import (
     EmbargoConsentState,
 )
@@ -92,12 +96,12 @@ from vultron.core.use_cases.received.embargo import (
     AcceptInviteToEmbargoOnCaseReceivedUseCase,
 )
 from vultron.core.use_cases.received.sync import (
-    ReadLedgerEntryReceivedUseCase,
+    ReadLedgerReceivedUseCase,
 )
 from vultron.wire.as2.factories import (
     em_accept_embargo_activity,
     em_propose_embargo_activity,
-    read_ledger_entry_activity,
+    read_ledger_at_entry_activity,
     rm_accept_full_case_invite_activity,
 )
 from vultron.wire.as2.vocab.base.objects.activities.transitive import (
@@ -105,7 +109,9 @@ from vultron.wire.as2.vocab.base.objects.activities.transitive import (
 )
 
 
-def _first_proposal(case_id: str, make_payload) -> tuple[SqliteDataLayer, str]:
+def _first_proposal(
+    case_id: str, make_payload: Callable[..., Any]
+) -> tuple[SqliteDataLayer, str]:
     """A case with no embargo in force and one open proposal, relayed."""
     dl, proposal_event = _active_case_with_revision(
         case_id, store_actor=MANAGER, participants=[PROPOSER], active=False
@@ -122,7 +128,9 @@ def _first_proposal(case_id: str, make_payload) -> tuple[SqliteDataLayer, str]:
     return dl, proposal_event.id_
 
 
-def _open_revision(case_id: str, make_payload) -> tuple[SqliteDataLayer, str]:
+def _open_revision(
+    case_id: str, make_payload: Callable[..., Any]
+) -> tuple[SqliteDataLayer, str]:
     """A case under embargo A with a revision open (EP-09-002)."""
     dl, revision = _active_case_with_revision(
         case_id, store_actor=MANAGER, participants=[PROPOSER, OTHER_A]
@@ -150,7 +158,7 @@ def _tail(dl: SqliteDataLayer, case_id: str) -> CaseLedgerEntry:
         (
             e
             for e in dl.list_objects("CaseLedgerEntry")
-            if isinstance(e, CaseLedgerEntry) and e.case_id == case_id
+            if isinstance(e, CaseLedgerEntry) and e.context == case_id
         ),
         key=lambda e: e.log_index,
     )
@@ -165,16 +173,16 @@ def _state_position(
     dl: SqliteDataLayer,
     case_id: str,
     sender: str,
-    make_payload,
+    make_payload: Callable[..., Any],
     at: datetime | None = None,
 ) -> HandlerResult:
     """*sender* states its position at the CASE_MANAGER's tail, in an act at
     *at* (the runner's clock when ``None``)."""
-    read = read_ledger_entry_activity(
+    read = read_ledger_at_entry_activity(
         _tail(dl, case_id), actor=sender, to=[MANAGER], at=authored_at()
     )
     return run_in_act(
-        ReadLedgerEntryReceivedUseCase(
+        ReadLedgerReceivedUseCase(
             dl,
             make_payload(read, receiving_actor_id=MANAGER, at=dl),
             sync_port=SyncActivityAdapter(dl),
@@ -206,7 +214,10 @@ def _full_case_invite(dl: SqliteDataLayer, peer: str = JOINER) -> str:
 
 
 def _accept_embargo_invite(
-    dl: SqliteDataLayer, case_id: str, invite_id: str, make_payload
+    dl: SqliteDataLayer,
+    case_id: str,
+    invite_id: str,
+    make_payload: Callable[..., Any],
 ) -> HandlerResult:
     invite = cast(as_Invite, dl.read(invite_id))
     accept = em_accept_embargo_activity(
@@ -227,7 +238,9 @@ def _accept_embargo_invite(
     )
 
 
-def _joined(case_id: str, make_payload) -> tuple[SqliteDataLayer, str]:
+def _joined(
+    case_id: str, make_payload: Callable[..., Any]
+) -> tuple[SqliteDataLayer, str]:
     """The joiner is admitted during a revision; its Invites are delivered."""
     dl, revision_id = _open_revision(case_id, make_payload)
     assert _join(dl, case_id, make_payload).disposition is (
@@ -243,7 +256,9 @@ def _joined(case_id: str, make_payload) -> tuple[SqliteDataLayer, str]:
 
 
 @pytest.mark.spec("SYNC-20-001", "SYNC-20-003", "SYNC-18-002", "EP-09-011")
-def test_a_read_resends_the_relayed_invite_as_first_sent(make_payload):
+def test_a_read_resends_the_relayed_invite_as_first_sent(
+    make_payload: Callable[..., Any],
+) -> None:
     case_id = "https://example.org/cases/resend-relay"
     dl, _ = _joined(case_id, make_payload)
     invite_id = _embargo_invite(dl)
@@ -256,12 +271,15 @@ def test_a_read_resends_the_relayed_invite_as_first_sent(make_payload):
     # Queued under its first id, from the body sealed when first sent: the
     # same ledgerPosition and RSVP deadline (SYNC-18-009, OX-07-001).
     assert read_sealed_body_dict(dl, invite_id) == sealed
-    assert sealed is not None and "ledgerPosition" in sealed
+    assert sealed is not None
+    assert "ledgerPosition" in sealed
     assert "endTime" in sealed
 
 
 @pytest.mark.spec("SYNC-20-005", "CS-13-002")
-def test_a_resend_is_recorded_at_the_acts_instant(make_payload):
+def test_a_resend_is_recorded_at_the_acts_instant(
+    make_payload: Callable[..., Any],
+) -> None:
     """The resend record carries the act's instant, not a clock read: the
     act runs an hour ahead of the wall clock (ADR-0176)."""
     case_id = "https://example.org/cases/resend-act-instant"
@@ -278,7 +296,9 @@ def test_a_resend_is_recorded_at_the_acts_instant(make_payload):
 
 
 @pytest.mark.spec("SYNC-20-001", "SYNC-20-002", "CM-11-010")
-def test_a_read_resends_the_unanswered_full_case_invite(make_payload):
+def test_a_read_resends_the_unanswered_full_case_invite(
+    make_payload: Callable[..., Any],
+) -> None:
     case_id = "https://example.org/cases/resend-full-case"
     dl, _ = _joined(case_id, make_payload)
 
@@ -289,8 +309,8 @@ def test_a_read_resends_the_unanswered_full_case_invite(make_payload):
 
 @pytest.mark.spec("SYNC-20-001", "SYNC-17-002", "CM-10-004", "CM-10-009")
 def test_an_inert_joiner_is_resent_its_invites_and_still_refused(
-    make_payload,
-):
+    make_payload: Callable[..., Any],
+) -> None:
     """The reworded trigger: inert senders are resent their Invites too.
 
     The joiner joins while a first proposal is open, so it is active and
@@ -336,7 +356,9 @@ def test_an_inert_joiner_is_resent_its_invites_and_still_refused(
 
 
 @pytest.mark.spec("SYNC-20-008", "CM-31-013")
-def test_a_removed_participant_is_resent_nothing(make_payload):
+def test_a_removed_participant_is_resent_nothing(
+    make_payload: Callable[..., Any],
+) -> None:
     case_id = "https://example.org/cases/resend-removed"
     dl, _ = _joined(case_id, make_payload)
     case = cast(VulnerabilityCase, dl.read(case_id))
@@ -353,7 +375,9 @@ def test_a_removed_participant_is_resent_nothing(make_payload):
 
 
 @pytest.mark.spec("SYNC-20-008", "CM-23-018")
-def test_a_closed_or_off_roster_peer_is_owed_nothing(make_payload):
+def test_a_closed_or_off_roster_peer_is_owed_nothing(
+    make_payload: Callable[..., Any],
+) -> None:
     """The stamped-position path has no Read door, so ``owed_invites``
     itself must name nothing for a closed participant or an actor off the
     roster (SYNC-20-008)."""
@@ -395,8 +419,8 @@ def test_a_closed_or_off_roster_peer_is_owed_nothing(make_payload):
 
 @pytest.mark.spec("SYNC-20-001")
 def test_an_inert_participant_invited_to_a_revision_is_resent_it(
-    make_payload,
-):
+    make_payload: Callable[..., Any],
+) -> None:
     """A participant that never signed the embargo in force is inert, and
     still owes the revision it was relayed an answer (EP-09-002)."""
     case_id = "https://example.org/cases/resend-unsigned"
@@ -418,7 +442,9 @@ def test_an_inert_participant_invited_to_a_revision_is_resent_it(
 
 
 @pytest.mark.spec("SYNC-20-002")
-def test_an_answered_embargo_invite_is_not_resent(make_payload):
+def test_an_answered_embargo_invite_is_not_resent(
+    make_payload: Callable[..., Any],
+) -> None:
     case_id = "https://example.org/cases/resend-answered"
     dl, revision_id = _joined(case_id, make_payload)
     invite_id = _embargo_invite(dl)
@@ -439,7 +465,9 @@ def test_an_answered_embargo_invite_is_not_resent(make_payload):
 
 
 @pytest.mark.spec("SYNC-20-002")
-def test_an_invite_for_a_decided_proposal_is_not_resent(make_payload):
+def test_an_invite_for_a_decided_proposal_is_not_resent(
+    make_payload: Callable[..., Any],
+) -> None:
     case_id = "https://example.org/cases/resend-decided"
     dl, revision_id = _joined(case_id, make_payload)
     case = cast(VulnerabilityCase, dl.read(case_id))
@@ -454,15 +482,19 @@ def test_an_invite_for_a_decided_proposal_is_not_resent(make_payload):
 
 
 @pytest.mark.spec("SYNC-20-002")
-def test_an_invite_for_a_withdrawn_proposal_is_not_resent(make_payload):
+def test_an_invite_for_a_withdrawn_proposal_is_not_resent(
+    make_payload: Callable[..., Any],
+) -> None:
     """A withdrawn proposal leaves the register's open entries (EP-02)."""
     case_id = "https://example.org/cases/resend-withdrawn"
     dl, revision_id = _joined(case_id, make_payload)
     case = cast(VulnerabilityCase, dl.read(case_id))
     case.embargo_register = [
-        entry.model_copy(update={"status": "CANCELLED"})
-        if entry.embargo_id == revision_id
-        else entry
+        (
+            entry.with_register_state(EmbargoRegisterStatus.CANCELLED)
+            if entry.id_ == revision_id
+            else entry
+        )
         for entry in case.embargo_register
     ]
     dl.save(case)
@@ -475,7 +507,9 @@ def test_an_invite_for_a_withdrawn_proposal_is_not_resent(make_payload):
 
 
 @pytest.mark.spec("SYNC-20-002", "CM-28-001")
-def test_an_invite_past_its_rsvp_deadline_is_not_resent(make_payload):
+def test_an_invite_past_its_rsvp_deadline_is_not_resent(
+    make_payload: Callable[..., Any],
+) -> None:
     case_id = "https://example.org/cases/resend-expired"
     dl, revision_id = _joined(case_id, make_payload)
     case = cast(VulnerabilityCase, dl.read(case_id))
@@ -502,8 +536,8 @@ def test_an_invite_past_its_rsvp_deadline_is_not_resent(make_payload):
 @pytest.mark.spec("CM-11-035")
 @pytest.mark.spec("SYNC-20-002", "CM-11-012")
 def test_a_replied_full_case_invite_is_not_resent_and_a_reply_still_counts(
-    make_payload,
-):
+    make_payload: Callable[..., Any],
+) -> None:
     """A reply at the resent Invite's floor still passes CM-11-012."""
     case_id = "https://example.org/cases/resend-full-case-reply"
     dl, _ = _joined(case_id, make_payload)
@@ -557,7 +591,9 @@ def test_a_replied_full_case_invite_is_not_resent_and_a_reply_still_counts(
 
 
 @pytest.mark.spec("SYNC-20-004", "OX-06-002")
-def test_an_invite_still_pending_in_the_outbox_is_not_resent(make_payload):
+def test_an_invite_still_pending_in_the_outbox_is_not_resent(
+    make_payload: Callable[..., Any],
+) -> None:
     case_id = "https://example.org/cases/resend-pending"
     dl, _ = _open_revision(case_id, make_payload)
     _join(dl, case_id, make_payload)
@@ -581,7 +617,9 @@ def _age_resend(dl: SqliteDataLayer, invite_id: str, by: timedelta) -> None:
 
 
 @pytest.mark.spec("SYNC-20-005")
-def test_each_consecutive_resend_doubles_the_cooldown(make_payload):
+def test_each_consecutive_resend_doubles_the_cooldown(
+    make_payload: Callable[..., Any],
+) -> None:
     case_id = "https://example.org/cases/resend-cooldown"
     dl, _ = _joined(case_id, make_payload)
     invite_id = _embargo_invite(dl)
@@ -616,7 +654,7 @@ def test_each_consecutive_resend_doubles_the_cooldown(make_payload):
 
 
 @pytest.mark.spec("SYNC-20-005", "SYNC-15-013")
-def test_the_doubled_cooldown_stops_at_its_ceiling():
+def test_the_doubled_cooldown_stops_at_its_ceiling() -> None:
     assert doubling_cooldown_seconds(30.0, 600.0, sent=1) == 30.0
     assert doubling_cooldown_seconds(30.0, 600.0, sent=2) == 60.0
     assert doubling_cooldown_seconds(30.0, 600.0, sent=5) == 480.0
@@ -625,7 +663,7 @@ def test_the_doubled_cooldown_stops_at_its_ceiling():
 
 
 @pytest.mark.spec("SYNC-20-006", "SYNC-05-003")
-def test_the_resend_cooldown_defaults_are_the_replay_defaults():
+def test_the_resend_cooldown_defaults_are_the_replay_defaults() -> None:
     config = LedgerConfig()
     assert config.invite_resend_cooldown_seconds == 30.0
     assert config.invite_resend_max_cooldown_seconds == 600.0
@@ -636,7 +674,7 @@ def test_the_resend_cooldown_defaults_are_the_replay_defaults():
 
 
 @pytest.mark.spec("SYNC-20-006")
-def test_a_resend_ceiling_below_its_base_is_refused():
+def test_a_resend_ceiling_below_its_base_is_refused() -> None:
     with pytest.raises(ValueError, match="SYNC-20-005"):
         LedgerConfig(
             invite_resend_cooldown_seconds=60,
@@ -651,8 +689,8 @@ def test_a_resend_ceiling_below_its_base_is_refused():
 
 @pytest.mark.spec("SYNC-20-001", "SYNC-20-007", "SYNC-18-007")
 def test_a_stamped_position_resends_and_keeps_the_activitys_outcome(
-    make_payload,
-):
+    make_payload: Callable[..., Any],
+) -> None:
     """The joiner's Accept of the revision states its position too.
 
     The Accept answers the embargo Invite, so that one is not resent; the
@@ -686,7 +724,9 @@ def test_a_stamped_position_resends_and_keeps_the_activitys_outcome(
 
 
 @pytest.mark.spec("SYNC-20-007", "SYNC-17-006")
-def test_a_resend_commits_no_ledger_entry(make_payload):
+def test_a_resend_commits_no_ledger_entry(
+    make_payload: Callable[..., Any],
+) -> None:
     case_id = "https://example.org/cases/resend-no-entry"
     dl, _ = _joined(case_id, make_payload)
     ledger_before = _ledger_ids(dl)
@@ -699,8 +739,10 @@ def test_a_resend_commits_no_ledger_entry(make_payload):
 
 @pytest.mark.spec("SYNC-20-003")
 def test_an_invite_with_no_sealed_body_is_logged_and_skipped(
-    make_payload, monkeypatch, caplog
-):
+    make_payload: Callable[..., Any],
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
     """Nothing is rebuilt: an Invite this store did not seal is not sent."""
     case_id = "https://example.org/cases/resend-unsealed"
     dl, _ = _joined(case_id, make_payload)
@@ -755,7 +797,7 @@ _FULL_CASE = MessageSemantics.INVITE_ACTOR_TO_FULL_CASE.value
 
 
 @pytest.mark.spec("SYNC-20-002", "EMB-17-003")
-def test_only_the_last_invite_sent_for_an_embargo_is_owed():
+def test_only_the_last_invite_sent_for_an_embargo_is_owed() -> None:
     entries = [_entry(0, _INVITE), _entry(1, _INVITE)]
 
     latest = invite_resend._latest_embargo_invites(
@@ -766,7 +808,9 @@ def test_only_the_last_invite_sent_for_an_embargo_is_owed():
 
 
 @pytest.mark.spec("SYNC-20-002")
-def test_an_invite_to_another_participant_or_from_another_actor_is_not_owed():
+def test_an_invite_to_another_participant_or_from_another_actor_is_not_owed() -> (
+    None
+):
     """Only the CASE_MANAGER's own Invite to the stating participant counts:
     not its Invite to someone else, and not the proposer's Invite it
     received."""
@@ -788,7 +832,7 @@ def test_an_invite_to_another_participant_or_from_another_actor_is_not_owed():
 
 
 @pytest.mark.spec("SYNC-20-002", "CM-11-011")
-def test_a_full_case_invite_is_owed_until_its_invitee_replies():
+def test_a_full_case_invite_is_owed_until_its_invitee_replies() -> None:
     invite = _entry(0, _FULL_CASE, obj=_PEER)
     invite_id = invite.log_object_id
     other_reply = _entry(
@@ -818,7 +862,9 @@ def test_a_full_case_invite_is_owed_until_its_invitee_replies():
 
 
 @pytest.mark.spec("SYNC-20-005")
-def test_a_failed_cooldown_record_keeps_no_resend(make_payload, monkeypatch):
+def test_a_failed_cooldown_record_keeps_no_resend(
+    make_payload: Callable[..., Any], monkeypatch: pytest.MonkeyPatch
+) -> None:
     """The requeue and its cooldown record commit together (ADR-0146)."""
     case_id = "https://example.org/cases/resend-record-fails"
     dl, _ = _joined(case_id, make_payload)
@@ -836,8 +882,8 @@ def test_a_failed_cooldown_record_keeps_no_resend(make_payload, monkeypatch):
 
 @pytest.mark.spec("SYNC-20-002")
 def test_an_invite_for_an_embargo_the_register_lacks_is_not_owed(
-    make_payload,
-):
+    make_payload: Callable[..., Any],
+) -> None:
     case_id = "https://example.org/cases/resend-unknown-embargo"
     dl, revision_id = _joined(case_id, make_payload)
     case = cast(VulnerabilityCase, dl.read(case_id))
@@ -856,19 +902,22 @@ def test_an_invite_for_an_embargo_the_register_lacks_is_not_owed(
     )
 
 
-def test_an_owed_invite_with_no_sync_port_is_a_wiring_error(make_payload):
+def test_an_owed_invite_with_no_sync_port_is_a_wiring_error(
+    make_payload: Callable[..., Any],
+) -> None:
     """With an Invite owed, a missing sync port is a wiring fault, never a
     silent skip (VultronWiringError)."""
     case_id = "https://example.org/cases/resend-no-port"
     dl, _ = _joined(case_id, make_payload)
-    read = read_ledger_entry_activity(
+    read = read_ledger_at_entry_activity(
         _tail(dl, case_id), actor=JOINER, to=[MANAGER], at=authored_at()
     )
 
     result = run_tree(
         BTBridge(datalayer=dl),
-        tree=invite_resend.ResendOwedInvitesNode(
-            case_id=case_id, sender_id=JOINER
+        tree=with_act_keys(
+            invite_resend.ResendOwedInvitesNode(),
+            {act_keys.CASE_ID: case_id, act_keys.SENDER_ID: JOINER},
         ),
         actor_id=MANAGER,
         activity=read,

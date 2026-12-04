@@ -17,10 +17,12 @@ from __future__ import annotations
 
 import asyncio
 import threading
+from collections.abc import Callable, Iterator
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
+from _pytest.monkeypatch import MonkeyPatch
 
 from test.support.act_clock import ACT_AT
 from vultron.adapters.driving.fastapi.inbox_orchestration import (
@@ -32,7 +34,7 @@ _ACTOR_ID = "https://example.org/actors/offloop"
 
 
 @pytest.fixture(autouse=True)
-def clear_actor_locks():
+def clear_actor_locks() -> Iterator[None]:
     from vultron.adapters.driving.fastapi.inbox_orchestration import pipeline
 
     pipeline._actor_inbox_locks.clear()
@@ -41,7 +43,7 @@ def clear_actor_locks():
 
 
 @pytest.fixture
-def quiet_pipeline(monkeypatch):
+def quiet_pipeline(monkeypatch: pytest.MonkeyPatch) -> MagicMock:
     """Stub the pipeline's collaborators so only threading is under test."""
     monkeypatch.setattr(
         "vultron.adapters.driving.fastapi.inbox_orchestration.pipeline.outbox_handler",
@@ -57,7 +59,9 @@ def quiet_pipeline(monkeypatch):
     return dl
 
 
-def _install_process_payload(monkeypatch, fn) -> None:
+def _install_process_payload(
+    monkeypatch: MonkeyPatch, fn: Callable[..., InboxOutcome]
+) -> None:
     # run_inbox_pipeline calls the name its module imported at load time.
     monkeypatch.setattr(
         "vultron.adapters.driving.fastapi.inbox_orchestration.pipeline.process_payload",
@@ -68,7 +72,9 @@ def _install_process_payload(monkeypatch, fn) -> None:
 @pytest.mark.spec("IE-06-003")
 @pytest.mark.spec("IE-06-002")
 @pytest.mark.spec("IE-06-007")
-def test_process_payload_runs_off_the_event_loop(monkeypatch, quiet_pipeline):
+def test_process_payload_runs_off_the_event_loop(
+    monkeypatch: pytest.MonkeyPatch, quiet_pipeline: MagicMock
+) -> None:
     """The BT pipeline executes on a worker thread, not the loop thread."""
     seen: dict[str, Any] = {}
 
@@ -103,8 +109,8 @@ _RELEASE_WAIT_SECONDS = 10.0
 @pytest.mark.spec("IE-06-003")
 @pytest.mark.spec("BT-11-002")
 def test_event_loop_keeps_serving_while_a_payload_is_processed(
-    monkeypatch, quiet_pipeline
-):
+    monkeypatch: pytest.MonkeyPatch, quiet_pipeline: MagicMock
+) -> None:
     """The loop runs a coroutine while ``process_payload`` is parked.
 
     ``process_payload`` blocks until a coroutine on the loop releases it, so

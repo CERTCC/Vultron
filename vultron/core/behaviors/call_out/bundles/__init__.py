@@ -38,6 +38,11 @@ from vultron.core.behaviors.call_out.bundles.assign_vul_id import (
     ASSIGN_VUL_ID_DETERMINISTIC,
     AssignVulIdCallOutBundle,
 )
+from vultron.core.behaviors.call_out.bundles.case_content_offer import (
+    CASE_CONTENT_OFFER_AUTO_ADMIT,
+    CASE_CONTENT_OFFER_DETERMINISTIC,
+    CaseContentOfferCallOutBundle,
+)
 from vultron.core.behaviors.call_out.bundles.case_proposal import (
     CASE_PROPOSAL_DETERMINISTIC,
     CaseProposalCallOutBundle,
@@ -94,6 +99,7 @@ __all__ = [
     "AssignCveIdCallOutBundle",
     "DevelopFixCallOutBundle",
     "AssignVulIdCallOutBundle",
+    "CaseContentOfferCallOutBundle",
     "CaseProposalCallOutBundle",
     "CloseReportCallOutBundle",
     "DeployFixCallOutBundle",
@@ -111,6 +117,8 @@ __all__ = [
     "ASSIGN_CVE_ID_DETERMINISTIC",
     "DEVELOP_FIX_DETERMINISTIC",
     "ASSIGN_VUL_ID_DETERMINISTIC",
+    "CASE_CONTENT_OFFER_AUTO_ADMIT",
+    "CASE_CONTENT_OFFER_DETERMINISTIC",
     "CASE_PROPOSAL_DETERMINISTIC",
     "CLOSE_REPORT_DETERMINISTIC",
     "DEPLOY_FIX_DETERMINISTIC",

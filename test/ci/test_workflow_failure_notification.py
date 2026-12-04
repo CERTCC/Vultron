@@ -50,7 +50,7 @@ def _normalize_expr(expr: str) -> str:
 
 
 def _load_workflow(path: Path) -> dict[str, Any]:
-    return yaml.safe_load(path.read_text())  # type: ignore[no-any-return]
+    return yaml.safe_load(path.read_text())
 
 
 def _is_qualifying(wf_data: dict[str, Any]) -> bool:
@@ -76,11 +76,12 @@ def _notify_failure_steps(
     """Return all steps that reference the notify-failure composite action."""
     steps = []
     for job in wf_data.get("jobs", {}).values():
-        for step in job.get("steps", []):
-            if isinstance(step, dict) and step.get("uses", "").startswith(
-                NOTIFY_FAILURE_USES
-            ):
-                steps.append(step)
+        steps.extend(
+            step
+            for step in job.get("steps", [])
+            if isinstance(step, dict)
+            and step.get("uses", "").startswith(NOTIFY_FAILURE_USES)
+        )
     return steps
 
 
@@ -672,11 +673,13 @@ def test_notify_action_sets_bug_issue_type() -> None:
         "The notify-failure action must set the issue type through "
         f"{ENSURE_ISSUE_TYPE.relative_to(REPO_ROOT)} (CISEC-05-017)."
     )
-    assert '--label "bug"' not in script and "--label bug" not in script, (
+    failure = (
         "The notify-failure action must not rely on a `bug` label for the "
         "label-to-issue-type workflow: GITHUB_TOKEN events never trigger it "
         "(CISEC-05-020)."
     )
+    assert '--label "bug"' not in script, failure
+    assert "--label bug" not in script, failure
     calls = _type_setting_calls(script, "Bug")
     assert len(calls) == 2, (
         "The Bug type must be set once on the create arm and once on the "
@@ -818,10 +821,12 @@ def test_issue_type_helper_resolves_the_type_by_name() -> None:
         "The helper must resolve the issue type by name via the `issueTypes` "
         "GraphQL field (CISEC-05-017)."
     )
-    assert "updateIssue" in script and "issueTypeId" in script, (
+    failure = (
         "The helper must apply the type via the `updateIssue` mutation's "
         "`issueTypeId` (CISEC-05-017)."
     )
+    assert "updateIssue" in script, failure
+    assert "issueTypeId" in script, failure
 
 
 def test_issue_type_helper_fails_visibly_without_the_type() -> None:
@@ -842,11 +847,13 @@ def test_issue_type_helper_fails_visibly_without_the_type() -> None:
     )
     guard = script.index('if [ -z "$type_id" ]')
     guard_body = script[guard : script.index("fi", guard)]
-    assert "::error::" in guard_body and "exit 1" in guard_body, (
+    failure = (
         "A missing issue type must fail the step with an `::error::` "
         "annotation, not leave the filed issue silently untyped "
         "(CISEC-05-019)."
     )
+    assert "::error::" in guard_body, failure
+    assert "exit 1" in guard_body, failure
 
 
 def _notify_action_lookup_script() -> str:
@@ -945,9 +952,11 @@ def test_notify_action_closes_duplicate_trackers(tmp_path: Path) -> None:
         f"The notify action must comment on the oldest tracker. Calls: {calls}"
     )
     closes = [c for c in calls if c.startswith("issue close")]
-    assert len(closes) == 1 and closes[0].startswith("issue close 5105"), (
+    failure = (
         f"The notify action must close the newer tracker only. Calls: {calls}"
     )
+    assert len(closes) == 1, failure
+    assert closes[0].startswith("issue close 5105"), failure
     assert "#5087" in closes[0], (
         "A closed duplicate must point to the tracker that stays open. "
         f"Calls: {calls}"

@@ -14,6 +14,7 @@
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
 
 import sys
+from types import ModuleType
 
 import click
 
@@ -56,7 +57,7 @@ DEMOS = [
 ]
 
 
-def _make_sub_command(name: str, module) -> click.Command:
+def _make_sub_command(name: str, module: ModuleType) -> click.Command:
     """Return a click Command that calls ``module.main()``."""
 
     @click.command(name=name, help=module.__doc__ or f"Run {name} demo.")

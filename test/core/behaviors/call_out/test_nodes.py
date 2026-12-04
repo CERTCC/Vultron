@@ -30,11 +30,14 @@ These lock the contract that core tree builders rely on when they default
 ``call_out`` to a core DETERMINISTIC bundle.
 """
 
+from contextlib import nullcontext
+
 import py_trees
 import pytest
 from py_trees.common import Status
 
 from test.support.call_out import bind_test_target, tick_call_out
+from test.support.case_projection import CALL_OUT_RUN_CONTEXTS
 from vultron.core.behaviors.call_out import (
     AlwaysFail,
     AlwaysSucceed,
@@ -58,6 +61,10 @@ from vultron.core.behaviors.call_out.bundles import (
 from vultron.core.behaviors.call_out.bundles.assign_cve_id import (
     DeterministicEvaluateCveEligibility,
 )
+from vultron.core.behaviors.call_out.bundles.base import CallOutBundle
+from vultron.core.behaviors.call_out.bundles.publication import (
+    DraftAdvisoryArtifactByProjection,
+)
 from vultron.core.behaviors.call_out.nodes import (
     CASE_OWNER_APPROVAL_REQUIRED_REASON,
     DETERMINISTIC_REFUSAL_REASON,
@@ -80,7 +87,7 @@ _DETERMINISTIC_BUNDLES = [
 ]
 
 
-def _factory_fields(bundle) -> list:
+def _factory_fields(bundle: CallOutBundle) -> list:
     """Return every CallOutBackendFactory field value on a frozen bundle."""
     return [getattr(bundle, f) for f in vars(bundle)]
 
@@ -91,73 +98,73 @@ def _factory_fields(bundle) -> list:
 
 
 class TestAlwaysSucceed:
-    def test_update_returns_success(self):
+    def test_update_returns_success(self) -> None:
         node = AlwaysSucceed("EvaluateReportCredibility")
         assert all(tick_call_out(node) == Status.SUCCESS for _ in range(50))
 
-    def test_tick_sets_success_status(self):
+    def test_tick_sets_success_status(self) -> None:
         node = AlwaysSucceed("n")
         assert tick_call_out(node) == Status.SUCCESS
         assert node.status == Status.SUCCESS
 
-    def test_success_rate_attribute(self):
+    def test_success_rate_attribute(self) -> None:
         assert AlwaysSucceed.success_rate == 1.0
 
-    def test_is_py_trees_behaviour(self):
+    def test_is_py_trees_behaviour(self) -> None:
         assert isinstance(AlwaysSucceed("n"), py_trees.behaviour.Behaviour)
 
-    def test_name_passthrough(self):
+    def test_name_passthrough(self) -> None:
         assert AlwaysSucceed("MyNode").name == "MyNode"
 
-    def test_default_name_is_class_name(self):
+    def test_default_name_is_class_name(self) -> None:
         assert AlwaysSucceed().name == "AlwaysSucceed"
 
 
 class TestAlwaysFail:
-    def test_update_returns_failure(self):
+    def test_update_returns_failure(self) -> None:
         node = AlwaysFail("DeployFix")
         assert all(tick_call_out(node) == Status.FAILURE for _ in range(50))
 
-    def test_tick_sets_failure_status(self):
+    def test_tick_sets_failure_status(self) -> None:
         node = AlwaysFail("n")
         assert tick_call_out(node) == Status.FAILURE
         assert node.status == Status.FAILURE
 
-    def test_success_rate_attribute(self):
+    def test_success_rate_attribute(self) -> None:
         assert AlwaysFail.success_rate == 0.0
 
-    def test_is_py_trees_behaviour(self):
+    def test_is_py_trees_behaviour(self) -> None:
         assert isinstance(AlwaysFail("n"), py_trees.behaviour.Behaviour)
 
-    def test_name_passthrough(self):
+    def test_name_passthrough(self) -> None:
         assert AlwaysFail("MyNode").name == "MyNode"
 
-    def test_default_name_is_class_name(self):
+    def test_default_name_is_class_name(self) -> None:
         assert AlwaysFail().name == "AlwaysFail"
 
 
 class TestRequireCaseOwnerApprovalNode:
-    def test_update_returns_failure(self):
+    def test_update_returns_failure(self) -> None:
         node = RequireCaseOwnerApprovalNode("CaseOwnerApprovesStatusUpdate")
         assert all(tick_call_out(node) == Status.FAILURE for _ in range(50))
 
-    def test_tick_sets_failure_status(self):
+    def test_tick_sets_failure_status(self) -> None:
         node = RequireCaseOwnerApprovalNode("n")
         assert tick_call_out(node) == Status.FAILURE
         assert node.status == Status.FAILURE
 
-    def test_success_rate_attribute(self):
+    def test_success_rate_attribute(self) -> None:
         assert RequireCaseOwnerApprovalNode.success_rate == 0.0
 
-    def test_is_py_trees_behaviour(self):
+    def test_is_py_trees_behaviour(self) -> None:
         assert isinstance(
             RequireCaseOwnerApprovalNode("n"), py_trees.behaviour.Behaviour
         )
 
-    def test_name_passthrough(self):
+    def test_name_passthrough(self) -> None:
         assert RequireCaseOwnerApprovalNode("MyNode").name == "MyNode"
 
-    def test_default_name_is_class_name(self):
+    def test_default_name_is_class_name(self) -> None:
         assert (
             RequireCaseOwnerApprovalNode().name
             == "RequireCaseOwnerApprovalNode"
@@ -165,7 +172,7 @@ class TestRequireCaseOwnerApprovalNode:
 
 
 @pytest.mark.spec("BT-18-007")
-def test_deterministic_refusals_carry_a_reason():
+def test_deterministic_refusals_carry_a_reason() -> None:
     """AlwaysFail and the approval gate answer no, each with its reason."""
     assert AlwaysFail("n").answer() == CallOutAnswer.no(
         DETERMINISTIC_REFUSAL_REASON
@@ -175,11 +182,11 @@ def test_deterministic_refusals_carry_a_reason():
     )
 
 
-def test_always_succeed_answers_yes_with_no_outputs():
+def test_always_succeed_answers_yes_with_no_outputs() -> None:
     assert AlwaysSucceed("n").answer() == CallOutAnswer.yes()
 
 
-def test_core_nodes_do_not_subclass_weighted_behavior():
+def test_core_nodes_do_not_subclass_weighted_behavior() -> None:
     """Core nodes are deterministic — not the demo WeightedBehavior family.
 
     They are intentionally duplicated from (not cross-imported with) the demo
@@ -198,14 +205,14 @@ def test_core_nodes_do_not_subclass_weighted_behavior():
 # ---------------------------------------------------------------------------
 
 
-def test_core_nodes_satisfy_backend_factory_protocol():
+def test_core_nodes_satisfy_backend_factory_protocol() -> None:
     """All core node classes are valid CallOutBackendFactory callables."""
     assert isinstance(AlwaysSucceed, CallOutBackendFactory)
     assert isinstance(AlwaysFail, CallOutBackendFactory)
     assert isinstance(RequireCaseOwnerApprovalNode, CallOutBackendFactory)
 
 
-def test_demo_and_core_nodes_share_the_factory_contract():
+def test_demo_and_core_nodes_share_the_factory_contract() -> None:
     """The demo WeightedBehavior node also satisfies the same Protocol.
 
     This is the sole substitutability contract between the two duplicated
@@ -228,11 +235,14 @@ _CORE_DETERMINISTIC_NODE_TYPES = (
     AlwaysFail,
     RequireCaseOwnerApprovalNode,
     DeterministicEvaluateCveEligibility,
+    DraftAdvisoryArtifactByProjection,
 )
 
 
 @pytest.mark.parametrize("bundle", _DETERMINISTIC_BUNDLES)
-def test_bundle_factories_build_core_deterministic_nodes(bundle):
+def test_bundle_factories_build_core_deterministic_nodes(
+    bundle: CallOutBundle,
+) -> None:
     """Every field of each DETERMINISTIC bundle builds a core deterministic node
     that honours the CallOutBackendFactory contract.
 
@@ -254,15 +264,16 @@ def test_bundle_factories_build_core_deterministic_nodes(bundle):
 
 
 @pytest.mark.parametrize("bundle", _DETERMINISTIC_BUNDLES)
-def test_bundle_nodes_are_deterministic_on_tick(bundle):
+def test_bundle_nodes_are_deterministic_on_tick(bundle: CallOutBundle) -> None:
     """Each bundle node ticks to a fixed SUCCESS or FAILURE (never RUNNING)."""
-    for factory in _factory_fields(bundle):
-        node = bind_test_target(factory("probe"))
-        node.tick_once()
+    for field in vars(bundle):
+        with CALL_OUT_RUN_CONTEXTS.get(field, nullcontext)():
+            node = bind_test_target(getattr(bundle, field)("probe"))
+            node.tick_once()
         assert node.status in (Status.SUCCESS, Status.FAILURE)
 
 
-def test_bundles_are_frozen():
+def test_bundles_are_frozen() -> None:
     """Bundles are frozen dataclasses — fields cannot be reassigned."""
     from dataclasses import FrozenInstanceError
 
@@ -277,7 +288,7 @@ def test_bundles_are_frozen():
 # ---------------------------------------------------------------------------
 
 
-def test_yes_value_is_true_for_bool_and_the_empty_value_otherwise():
+def test_yes_value_is_true_for_bool_and_the_empty_value_otherwise() -> None:
     from vultron.core.behaviors.call_out.answer import yes_value
     from vultron.core.behaviors.report.publication_intent import (
         PublicationIntentDecision,
@@ -290,7 +301,7 @@ def test_yes_value_is_true_for_bool_and_the_empty_value_otherwise():
 
 
 @pytest.mark.spec("BT-23-013")
-def test_yes_value_states_a_required_nullable_field_absent():
+def test_yes_value_states_a_required_nullable_field_absent() -> None:
     """A required time is stated ``None``, never read from a clock."""
     from datetime import datetime
     from typing import Optional
@@ -321,7 +332,7 @@ def test_yes_value_states_a_required_nullable_field_absent():
 
 
 @pytest.mark.spec("BT-23-013")
-def test_yes_value_refuses_a_required_field_that_refuses_none():
+def test_yes_value_refuses_a_required_field_that_refuses_none() -> None:
     from pydantic import BaseModel
 
     from vultron.core.behaviors.call_out.answer import yes_value
@@ -334,7 +345,7 @@ def test_yes_value_refuses_a_required_field_that_refuses_none():
         yes_value(_Mixed)
 
 
-def test_yes_value_refuses_a_type_it_cannot_build():
+def test_yes_value_refuses_a_type_it_cannot_build() -> None:
     from pydantic import BaseModel
 
     from vultron.core.behaviors.call_out.answer import yes_value
@@ -347,7 +358,7 @@ def test_yes_value_refuses_a_type_it_cannot_build():
 
 
 @pytest.mark.spec("BT-23-013")
-def test_always_succeed_as_writes_every_declared_output():
+def test_always_succeed_as_writes_every_declared_output() -> None:
     from vultron.core.behaviors.call_out.capabilities.report_management.assign_vul_id.eligibility import (
         ProductInCNAScopeCapability,
     )
@@ -364,7 +375,7 @@ def test_always_succeed_as_writes_every_declared_output():
     py_trees.blackboard.Blackboard.storage.clear()
 
 
-def test_a_binding_is_built_once_per_capability():
+def test_a_binding_is_built_once_per_capability() -> None:
     from vultron.core.behaviors.call_out.capabilities.report_management.develop_fix import (
         CreateFixCapability,
     )
@@ -381,7 +392,7 @@ def test_a_binding_is_built_once_per_capability():
     )
 
 
-def test_an_actuator_binds_as_a_no_op_actuator():
+def test_an_actuator_binds_as_a_no_op_actuator() -> None:
     from vultron.core.behaviors.call_out.capabilities.report_management.publication.intents import (
         PublishCapability,
     )
@@ -396,7 +407,7 @@ def test_an_actuator_binds_as_a_no_op_actuator():
 
 
 @pytest.mark.spec("BT-18-002")
-def test_always_fail_as_answers_as_always_fail():
+def test_always_fail_as_answers_as_always_fail() -> None:
     from vultron.core.behaviors.call_out.capabilities.report_management.develop_fix import (
         CreateFixCapability,
     )
@@ -411,7 +422,7 @@ def test_always_fail_as_answers_as_always_fail():
     py_trees.blackboard.Blackboard.storage.clear()
 
 
-def test_a_binding_refuses_what_is_not_a_declaration():
+def test_a_binding_refuses_what_is_not_a_declaration() -> None:
     from vultron.core.behaviors.call_out.capability import EvaluatorCapability
     from vultron.core.behaviors.call_out.nodes import always_succeed_as
 
@@ -421,7 +432,7 @@ def test_a_binding_refuses_what_is_not_a_declaration():
         always_succeed_as(AlwaysSucceed)  # type: ignore[arg-type]
 
 
-def test_a_binding_refuses_an_output_no_constant_can_fill():
+def test_a_binding_refuses_an_output_no_constant_can_fill() -> None:
     from py_trees.ports import PortInformation
     from pydantic import BaseModel
 
@@ -438,7 +449,7 @@ def test_a_binding_refuses_an_output_no_constant_can_fill():
         always_succeed_as(_NeedsCapability)
 
 
-def test_a_floor_binding_accepts_an_output_no_constant_can_fill():
+def test_a_floor_binding_accepts_an_output_no_constant_can_fill() -> None:
     """A floor never answers *yes*, so it needs no output value."""
     from py_trees.ports import PortInformation
     from pydantic import BaseModel
@@ -463,7 +474,7 @@ def test_a_floor_binding_accepts_an_output_no_constant_can_fill():
 @pytest.mark.parametrize("attribute", ["answer", "success_rate"])
 def test_a_binding_refuses_a_declaration_that_shadows_the_constant(
     attribute: str,
-):
+) -> None:
     """The declaration is the first base, so it must not override the
     constant's answer or rate (BT-18-021)."""
     from vultron.core.behaviors.call_out.answer import CallOutAnswer
@@ -479,10 +490,10 @@ def test_a_binding_refuses_a_declaration_that_shadows_the_constant(
     shadowing = type("_ShadowingCapability", (EvaluatorCapability,), namespace)
 
     with pytest.raises(TypeError, match="would override AlwaysFail"):
-        always_fail_as(shadowing)  # type: ignore[arg-type]
+        always_fail_as(shadowing)
 
 
-def test_a_floor_binding_refuses_a_capability_with_refusal_ports():
+def test_a_floor_binding_refuses_a_capability_with_refusal_ports() -> None:
     from py_trees.ports import PortInformation
 
     from vultron.core.behaviors.call_out.capability import EvaluatorCapability
@@ -495,7 +506,7 @@ def test_a_floor_binding_refuses_a_capability_with_refusal_ports():
         always_fail_as(_RefusesCapability)
 
 
-def test_an_actuator_floor_binding_answers_no_once_bound():
+def test_an_actuator_floor_binding_answers_no_once_bound() -> None:
     from vultron.core.behaviors.call_out.capabilities.report_management.publication.intents import (
         PublishCapability,
     )

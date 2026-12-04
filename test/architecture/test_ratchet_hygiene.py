@@ -63,7 +63,7 @@ _FORBIDDEN = ("ast.parse(", ".rglob(")
 _EXEMPT = {"_corpus.py"}
 
 
-def test_no_raw_ast_parse_or_rglob_in_siblings():
+def test_no_raw_ast_parse_or_rglob_in_siblings() -> None:
     """No sibling file (except _corpus.py) may use ast.parse( or .rglob(.
 
     Spec: TB-13-003.
@@ -75,9 +75,11 @@ def test_no_raw_ast_parse_or_rglob_in_siblings():
         if py_file.name == Path(__file__).name:
             continue
         source = py_file.read_text(encoding="utf-8")
-        for fragment in _FORBIDDEN:
-            if fragment in source:
-                violations.append(f"{py_file.name}: contains {fragment!r}")
+        violations.extend(
+            f"{py_file.name}: contains {fragment!r}"
+            for fragment in _FORBIDDEN
+            if fragment in source
+        )
 
     assert violations == [], (
         "The following files bypass the shared corpus (TB-13-003).\n"
@@ -152,7 +154,7 @@ def _lax_xfail_lines(tree: ast.AST) -> list[int]:
 
 
 @pytest.mark.spec("TB-17-001")
-def test_every_xfail_is_strict():
+def test_every_xfail_is_strict() -> None:
     """No ``xfail`` under test/ omits or disables ``strict``.
 
     Spec: TB-17-001, which states the rule this check enforces.  ARCH-21-008
@@ -175,7 +177,7 @@ def test_every_xfail_is_strict():
     )
 
 
-def test_the_xfail_matcher_can_see_a_violation():
+def test_the_xfail_matcher_can_see_a_violation() -> None:
     """``_lax_xfail_lines`` recognises every lax spelling and passes strict.
 
     An empty violation list is the expected state above, which is the shape
@@ -214,7 +216,7 @@ def test_the_xfail_matcher_can_see_a_violation():
     ]
 
 
-def test_the_xfail_scan_reaches_the_test_tree():
+def test_the_xfail_scan_reaches_the_test_tree() -> None:
     """The corpus walk ``test_every_xfail_is_strict`` reads has subjects.
 
     That test passes on an empty violation list, which is also what a walk

@@ -5,16 +5,25 @@ from datetime import timedelta
 import pytest
 from pydantic import ValidationError
 
-from test.support.embargo_register import activate, propose, terminate
+from test.support.embargo_register import (
+    activate,
+    propose,
+    stand_in,
+    terminate,
+)
 from test.support.objects import make, with_times
 from vultron.core.models._helpers import now_utc
 from vultron.core.models.case import VulnerabilityCase
-from vultron.core.models.embargo_register import (
-    EmbargoRegisterEntry,
-    termination_changes,
-)
+from vultron.core.models.embargo_event import EmbargoEvent
+from vultron.core.models.embargo_register import termination_changes
 from vultron.core.models.embargo_termination import (
+    DEFAULT_TERMINATION_SUMMARY,
     EmbargoTermination,
+    EndTimeReachedCause,
+    FixDeployedCause,
+    FixReadyCause,
+    OtherCause,
+    TerminationCause,
     TerminationCauseKind,
     ThreatSignal,
     ThreatSignalCause,
@@ -23,11 +32,7 @@ from vultron.core.models.embargo_termination import (
     threat_signals_of,
 )
 from vultron.core.states.cs import CS_pxa
-from vultron.core.states.embargo_register import (
-    EmbargoRegisterStatus,
-    TerminationReason,
-    termination_reason_from_content,
-)
+from vultron.core.states.embargo_register import EmbargoRegisterStatus
 
 S = EmbargoRegisterStatus
 A = "https://example.org/embargoes/a"
@@ -39,25 +44,56 @@ B = "https://example.org/embargoes/b"
 # ---------------------------------------------------------------------------
 
 
-@pytest.mark.spec("EMB-13-004")
-def test_the_wire_what_has_exactly_two_values() -> None:
-    assert [r.value for r in TerminationReason] == [
+@pytest.mark.spec("EMB-13-010")
+def test_end_time_reached_is_a_cause_kind_like_the_others() -> None:
+    assert [k.value for k in TerminationCauseKind] == [
         "END_TIME_REACHED",
-        "EARLY",
+        "THREAT_SIGNAL",
+        "FIX_READY",
+        "FIX_DEPLOYED",
+        "OTHER",
     ]
+    termination = EmbargoTermination.end_time_reached()
+    assert termination.cause == EndTimeReachedCause()
+    assert termination.is_end_time_reached
 
 
-@pytest.mark.spec("EMB-13-004")
-@pytest.mark.parametrize("content", [None, "", "THREAT_SIGNAL", "early", 1])
-@pytest.mark.spec("EMB-13-009")
-def test_content_that_is_not_a_reason_is_refused(content) -> None:
-    with pytest.raises(ValueError, match="END_TIME_REACHED"):
-        termination_reason_from_content(content)
+@pytest.mark.spec("EMB-13-010")
+def test_a_termination_declares_no_separate_reason() -> None:
+    """The END_TIME_REACHED/EARLY what is folded into the cause (ADR-0203).
+
+    Beside the cause it holds only the causing act and the human reason
+    (ADR-0202).
+    """
+    assert set(EmbargoTermination.model_fields) == {
+        "cause",
+        "caused_by",
+        "summary",
+    }
+    with pytest.raises(ValidationError, match="reason"):
+        EmbargoTermination.model_validate(
+            {"reason": "EARLY", "cause": {"kind": "OTHER"}}
+        )
+
+
+@pytest.mark.parametrize(
+    "termination",
+    [
+        EmbargoTermination.other(),
+        EmbargoTermination(cause=FixDeployedCause()),
+        EmbargoTermination.threat([ThreatSignal.P]),
+    ],
+    ids=["no-cause", "fix-deployed", "threat"],
+)
+def test_every_other_termination_ends_the_embargo_early(
+    termination: EmbargoTermination,
+) -> None:
+    assert not termination.is_end_time_reached
 
 
 def test_a_threat_cause_names_its_signals_in_order() -> None:
     termination = EmbargoTermination.threat([ThreatSignal.P, ThreatSignal.A])
-    assert termination.reason is TerminationReason.EARLY
+    assert not termination.is_end_time_reached
     assert termination.cause == ThreatSignalCause(
         signals=[ThreatSignal.P, ThreatSignal.A]
     )
@@ -70,28 +106,157 @@ def test_a_threat_cause_names_its_signals_in_order() -> None:
     [[], [ThreatSignal.A, ThreatSignal.P], [ThreatSignal.P, ThreatSignal.P]],
 )
 def test_a_threat_cause_refuses_empty_repeated_or_unordered_signals(
-    signals,
+    signals: list[ThreatSignal],
 ) -> None:
     with pytest.raises(ValidationError):
         ThreatSignalCause(signals=signals)
 
 
-def test_a_threat_cause_cannot_end_an_embargo_at_its_end_time() -> None:
-    with pytest.raises(ValidationError, match="cannot have"):
-        EmbargoTermination(
-            reason=TerminationReason.END_TIME_REACHED,
-            cause=ThreatSignalCause(signals=[ThreatSignal.P]),
+@pytest.mark.parametrize(
+    ("termination", "dumped"),
+    [
+        (
+            EmbargoTermination.threat([ThreatSignal.X]),
+            {
+                "cause": {"kind": "THREAT_SIGNAL", "signals": ["X"]},
+                "causedBy": None,
+                "summary": None,
+            },
+        ),
+        (
+            EmbargoTermination.end_time_reached(),
+            {
+                "cause": {"kind": "END_TIME_REACHED"},
+                "causedBy": None,
+                "summary": None,
+            },
+        ),
+        (
+            EmbargoTermination(
+                cause=OtherCause(),
+                caused_by="https://example.org/acts/1",
+                summary="The vendor shipped early.",
+            ),
+            {
+                "cause": {"kind": "OTHER"},
+                "causedBy": "https://example.org/acts/1",
+                "summary": "The vendor shipped early.",
+            },
+        ),
+    ],
+    ids=["threat", "end-time", "other-with-act-and-reason"],
+)
+def test_the_termination_round_trips_through_its_wire_spelling(
+    termination: EmbargoTermination,
+    dumped: dict[str, dict[str, list | str] | None]
+    | dict[str, dict[str, str] | None]
+    | dict[str, dict[str, str] | str],
+) -> None:
+    assert termination.model_dump(mode="json", by_alias=True) == dumped
+    assert EmbargoTermination.model_validate(dumped) == termination
+
+
+@pytest.mark.spec("EMB-13-010")
+def test_a_stored_termination_requires_its_cause() -> None:
+    """The stored termination always names its cause kind (ADR-0202)."""
+    with pytest.raises(ValidationError, match="cause"):
+        EmbargoTermination.model_validate({})
+    with pytest.raises(ValidationError, match="cause"):
+        EmbargoTermination.model_validate({"cause": None})
+
+
+_ACT = "https://example.org/activities/ends"
+_OTHER_ACT = "https://example.org/activities/ended-before"
+
+
+@pytest.mark.spec("EMB-13-010")
+@pytest.mark.parametrize("kind", list(TerminationCauseKind))
+def test_stated_names_the_act_and_the_default_reason(
+    kind: TerminationCauseKind,
+) -> None:
+    """The sender states its Update as causedBy and the kind's reason."""
+    cause = {
+        TerminationCauseKind.END_TIME_REACHED: EndTimeReachedCause(),
+        TerminationCauseKind.THREAT_SIGNAL: ThreatSignalCause(
+            signals=[ThreatSignal.P]
+        ),
+        TerminationCauseKind.FIX_READY: FixReadyCause(
+            vendors=["https://example.org/users/vendor"]
+        ),
+        TerminationCauseKind.FIX_DEPLOYED: FixDeployedCause(),
+        TerminationCauseKind.OTHER: OtherCause(),
+    }[kind]
+
+    stated = EmbargoTermination(cause=cause).stated(_ACT)
+
+    assert stated.cause == cause
+    assert stated.caused_by == _ACT
+    assert stated.summary == DEFAULT_TERMINATION_SUMMARY[kind]
+
+
+@pytest.mark.spec("EMB-13-010")
+def test_stated_keeps_a_given_act_and_reason() -> None:
+    given = EmbargoTermination(
+        cause=OtherCause(), caused_by=_OTHER_ACT, summary="The vendor left."
+    )
+
+    assert given.stated(_ACT) == given
+
+
+@pytest.mark.spec("EMB-13-010")
+def test_ledgered_names_the_update_and_the_default_reason() -> None:
+    """The ledgered Update is causedBy, and a missing reason is defaulted."""
+    filled = EmbargoTermination.other().ledgered(_ACT)
+
+    assert filled == EmbargoTermination(
+        cause=OtherCause(),
+        caused_by=_ACT,
+        summary=DEFAULT_TERMINATION_SUMMARY[TerminationCauseKind.OTHER],
+    )
+
+
+@pytest.mark.spec("EMB-13-010")
+def test_ledgered_overrides_a_named_act_and_keeps_a_given_reason() -> None:
+    """``causedBy`` is the ledgered Update whatever act the sender named."""
+    given = EmbargoTermination(
+        cause=FixDeployedCause(), caused_by=_OTHER_ACT, summary="Out."
+    )
+
+    assert given.ledgered(_ACT) == EmbargoTermination(
+        cause=FixDeployedCause(), caused_by=_ACT, summary="Out."
+    )
+
+
+@pytest.mark.spec("EMB-13-014")
+def test_a_participant_asks_other_for_a_threat_signal() -> None:
+    """Every termination Update names a cause, and only the CASE_MANAGER
+    names THREAT_SIGNAL, so a participant's ask names OTHER (ADR-0203)."""
+    assert (
+        EmbargoTermination.threat([ThreatSignal.X]).participant_cause
+        == OtherCause()
+    )
+    assert ThreatSignalTermination().participant_cause == OtherCause()
+    cause = FixDeployedCause()
+    assert EmbargoTermination(cause=cause).participant_cause == cause
+
+
+@pytest.mark.parametrize("field", ["causedBy", "summary"])
+def test_a_termination_refuses_a_blank_act_or_reason(field: str) -> None:
+    with pytest.raises(ValidationError):
+        EmbargoTermination.model_validate(
+            {"cause": {"kind": "OTHER"}, field: ""}
         )
 
 
-def test_the_termination_round_trips_through_its_wire_spelling() -> None:
-    termination = EmbargoTermination.threat([ThreatSignal.X])
-    dumped = termination.model_dump(mode="json", by_alias=True)
-    assert dumped == {
-        "reason": "EARLY",
-        "cause": {"kind": "THREAT_SIGNAL", "signals": ["X"]},
+def test_an_end_time_cause_carries_no_detail() -> None:
+    cause: TerminationCause = EndTimeReachedCause()
+    assert cause.model_dump(mode="json", by_alias=True) == {
+        "kind": "END_TIME_REACHED"
     }
-    assert EmbargoTermination.model_validate(dumped) == termination
+    with pytest.raises(ValidationError):
+        EndTimeReachedCause.model_validate(
+            {"kind": "END_TIME_REACHED", "signals": ["P"]}
+        )
 
 
 @pytest.mark.parametrize(
@@ -103,7 +268,9 @@ def test_the_termination_round_trips_through_its_wire_spelling() -> None:
         (CS_pxa.PXA, [ThreatSignal.P, ThreatSignal.X, ThreatSignal.A]),
     ],
 )
-def test_threat_signals_are_read_off_the_pxa_state(pxa, signals) -> None:
+def test_threat_signals_are_read_off_the_pxa_state(
+    pxa: CS_pxa, signals: list[ThreatSignal]
+) -> None:
     assert threat_signals_of(pxa) == signals
 
 
@@ -132,12 +299,14 @@ def test_a_threat_request_with_no_signal_anywhere_is_refused() -> None:
 @pytest.mark.parametrize(
     "termination",
     [
-        EmbargoTermination.early(),
+        EmbargoTermination.other(),
         EmbargoTermination.end_time_reached(),
         EmbargoTermination.threat([ThreatSignal.P]),
     ],
 )
-def test_the_terminated_entry_records_the_termination(termination) -> None:
+def test_the_terminated_entry_records_the_termination(
+    termination: EmbargoTermination,
+) -> None:
     case = make(
         VulnerabilityCase, name="c", attributed_to="https://example.org/o"
     )
@@ -146,8 +315,9 @@ def test_the_terminated_entry_records_the_termination(termination) -> None:
 
     terminate(case, termination)
 
-    entry = case.embargo_register_entry(A)
-    assert entry is not None and entry.status is S.TERMINATED
+    entry = case.registered_embargo(A)
+    assert entry is not None
+    assert entry.status is S.TERMINATED
     assert entry.termination == termination
     assert case.embargo_termination == termination
     assert case.embargo_register_status(B) is S.CANCELLED
@@ -159,14 +329,17 @@ def test_the_terminated_entry_records_the_termination(termination) -> None:
     assert restored.embargo_termination == termination
 
 
-def test_only_a_terminated_entry_carries_a_termination() -> None:
+def test_only_a_terminated_embargo_carries_a_termination() -> None:
+    embargo = stand_in(A).model_dump()
     with pytest.raises(ValidationError, match="termination is required"):
-        EmbargoRegisterEntry(embargo=A, status=S.TERMINATED)
+        EmbargoEvent.model_validate({**embargo, "status": S.TERMINATED})
     with pytest.raises(ValidationError, match="refused otherwise"):
-        EmbargoRegisterEntry(
-            embargo=A,
-            status=S.ACTIVE,
-            termination=EmbargoTermination.early(),
+        EmbargoEvent.model_validate(
+            {
+                **embargo,
+                "status": S.ACTIVE,
+                "termination": EmbargoTermination.other(),
+            }
         )
 
 
@@ -202,7 +375,8 @@ def test_end_time_reached_is_refused_before_the_end_time() -> None:
         end_time=end,
         at=end - timedelta(seconds=1),
     )
-    assert violations and "before" in violations[0]
+    assert violations
+    assert "before" in violations[0]
 
 
 @pytest.mark.spec("EMB-13-003")
@@ -227,7 +401,7 @@ def test_end_time_reached_needs_the_time_it_was_claimed_at() -> None:
 def test_an_early_termination_has_no_time_rule() -> None:
     assert (
         end_time_violations(
-            EmbargoTermination.early(), end_time=now_utc(), at=None
+            EmbargoTermination.other(), end_time=now_utc(), at=None
         )
         == []
     )
@@ -236,10 +410,13 @@ def test_an_early_termination_has_no_time_rule() -> None:
 @pytest.mark.parametrize(
     "signals", [[], [ThreatSignal.X, ThreatSignal.P], [ThreatSignal.A] * 2]
 )
-def test_given_threat_signals_are_checked_when_built(signals) -> None:
+def test_given_threat_signals_are_checked_when_built(
+    signals: list[ThreatSignal],
+) -> None:
     with pytest.raises(ValidationError):
         ThreatSignalTermination(signals=signals)
 
 
-def test_a_threat_request_is_an_early_termination_on_the_wire() -> None:
-    assert ThreatSignalTermination().reason is TerminationReason.EARLY
+def test_a_resolved_threat_termination_ends_the_embargo_early() -> None:
+    resolved = ThreatSignalTermination().resolve(CS_pxa.Pxa)
+    assert not resolved.is_end_time_reached

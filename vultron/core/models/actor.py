@@ -17,7 +17,7 @@
 
 from __future__ import annotations
 
-from typing import Any, ClassVar, Literal, Self, TypeAlias, TypedDict
+from typing import ClassVar, Literal, Self, TypeAlias, TypedDict
 
 from pydantic import ConfigDict, Field, field_validator, model_validator
 
@@ -33,7 +33,7 @@ from vultron.core.models.enums import VultronActorType
 from vultron.core.models.multikey import Multikey
 
 
-def endpoint_uri(endpoint: Any) -> str | None:
+def endpoint_uri(endpoint: object) -> str | None:
     """The address an actor's ``inbox``/``outbox`` value names, or ``None``.
 
     Accepts every shape an endpoint arrives in: a URI string, a collection
@@ -98,7 +98,7 @@ class CoreActor(CoreObject):
 
     @field_validator("inbox", "outbox", mode="before")
     @classmethod
-    def _coerce_collection_to_uri(cls, v: Any) -> str | None:
+    def _coerce_collection_to_uri(cls, v: object) -> str | None:
         """Hold an endpoint as the address it names (:func:`endpoint_uri`).
 
         When reading back from storage, inbox/outbox may be stored as a full
@@ -142,7 +142,7 @@ class CoreActor(CoreObject):
 
     @field_validator("assertion_method", mode="before")
     @classmethod
-    def _one_key_as_a_list(cls, v: Any) -> Any:
+    def _one_key_as_a_list(cls, v: object) -> object:
         """Read a single key object as a one-key list.
 
         JSON-LD lets a profile state one ``assertionMethod`` entry without a
@@ -180,7 +180,7 @@ class CoreActor(CoreObject):
 
     @field_validator("embargo_policy", mode="before")
     @classmethod
-    def _refuse_policy_reference(cls, v: Any) -> Any:
+    def _refuse_policy_reference(cls, v: object) -> object:
         """Refuse a policy named by URL, the pre-#4027 stored shape (EP-01-001).
 
         The old embargo-policy PUT stored the policy as a free-standing
@@ -203,16 +203,16 @@ class CoreActor(CoreObject):
         """Refuse a profile carrying another actor's policy (EP-01-001).
 
         The policy is a field of the profile, so the actor it applies to is
-        the profile's own.  A profile whose ``embargoPolicy.actorId`` names
+        the profile's own.  A profile whose ``embargoPolicy.attributedTo`` names
         someone else would hand that actor's terms to whoever reads this
         profile as its owner's actor default (CP-01-010).
         """
         policy = self.embargo_policy
-        if policy is not None and policy.actor_id != self.id_:
+        if policy is not None and policy.attributed_to != self.id_:
             raise ValueError(
-                f"embargoPolicy.actorId {policy.actor_id!r} differs from the"
-                f" profile id {self.id_!r}: an actor profile carries only its"
-                " own embargo policy (EP-01-001, CP-01-010)"
+                f"embargoPolicy.attributedTo {policy.attributed_to!r} differs"
+                f" from the profile id {self.id_!r}: an actor profile carries"
+                " only its own embargo policy (EP-01-001, CP-01-010)"
             )
         return self
 

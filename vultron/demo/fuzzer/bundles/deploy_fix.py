@@ -71,11 +71,11 @@ def _stochastic_no_new_deployment_info(
 
 
 DEPLOY_FIX_STOCHASTIC = DeployFixCallOutBundle(
-    prioritize_deployment_factory=_stochastic_prioritize_deployment,  # type: ignore[arg-type]
-    monitoring_requirement_factory=_stochastic_monitoring_requirement,  # type: ignore[arg-type]
-    deploy_fix_factory=_stochastic_deploy_fix,  # type: ignore[arg-type]
-    monitor_deployment_factory=_stochastic_monitor_deployment,  # type: ignore[arg-type]
-    no_new_deployment_info_factory=_stochastic_no_new_deployment_info,  # type: ignore[arg-type]
+    prioritize_deployment_factory=_stochastic_prioritize_deployment,
+    monitoring_requirement_factory=_stochastic_monitoring_requirement,
+    deploy_fix_factory=_stochastic_deploy_fix,
+    monitor_deployment_factory=_stochastic_monitor_deployment,
+    no_new_deployment_info_factory=_stochastic_no_new_deployment_info,
 )
 """Stochastic bundle: all nodes use probabilistic fuzzer classes."""
 

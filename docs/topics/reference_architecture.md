@@ -85,7 +85,7 @@ A driving adapter receives the request.
 The HTTP inbox lives in `vultron/adapters/driving/fastapi/`, returns `202 Accepted` immediately, and runs the pipeline as a background task so the sender is never blocked.
 
 The wire layer turns bytes into meaning.
-The AS2 parser checks structural validity, `rehydrate()` resolves referenced objects into full inline objects, and the semantic extractor (`vultron/wire/as2/extractor/`) matches the activity against an ordered pattern registry to produce a domain-level `MessageSemantics` value.
+The AS2 parser checks structural validity, a resolve step replaces each bare reference with the object the receiver holds and keeps every inline object as its sender sent it ([ADR-0224](../adr/0224-a-received-activity-is-routed-and-handled-as-its-sender-sent-it.md)), and the semantic extractor (`vultron/wire/as2/extractor/`) matches the activity against an ordered pattern registry to produce a domain-level `MessageSemantics` value.
 The parser also decides what happens to every unrecognized key, at every depth (MV-11, [ADR-0211](../adr/0211-one-set-of-classes-for-the-domain-model-with-as2-as-its-wire-format.md)).
 A misspelling of a field the receiver reads refuses the whole activity, and any other unknown key is set aside and logged.
 The semantic extractor is the single place where AS2 structure becomes domain intent (ARCH-03-001), so the rest of the core never inspects wire shapes.
@@ -110,7 +110,7 @@ This keeps the transport uniform: the same JSON payload is deliverable whether t
 
 Delivery is treated as unreliable and bounded.
 The outbox retries with backoff, classifies `4xx` responses as terminal, and moves an activity to a dead-letter store once its per-activity attempt budget is exhausted rather than retrying forever ([ADR-0066](../adr/0066-outbox-terminal-state.md)).
-When the exhausted activity is an `Announce(CaseLedgerEntry)`, the dead-letter record also carries the URI of the canonical ledger entry being replicated, so replica divergence is observable without log access (OX-14-001, OX-14-003).
+When the exhausted activity is an `Add(CaseLedgerEntry)`, the dead-letter record also carries the URI of the canonical ledger entry being replicated, so replica divergence is observable without log access (OX-14-001, OX-14-003).
 Delivery is also ordered per recipient: one drain runs per actor outbox at a time, rows addressed to the same recipient are delivered in the order they were enqueued with at most one in flight, and a row that fails is re-queued ahead of the rows behind it for that recipient, while rows for other recipients proceed ([ADR-0112](../adr/0112-per-recipient-ordered-outbox-delivery.md)).
 This is what keeps a ledger fan-out from reaching a replica out of order and turning the receiver's gap recovery into the normal path.
 An outbox holds at most one pending row per activity id, so queuing an id that is already waiting adds nothing (OX-06-002).

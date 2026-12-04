@@ -51,7 +51,7 @@ from vultron.adapters.driving.fastapi.verified_proofs import (
     VerifiedProofs,
     payload_activity_id,
 )
-from vultron.adapters.inbox_staging import InlineObjectStaging
+from vultron.adapters.inbox_holding import InboxHolding
 from vultron.adapters.outbox_sealed_body import read_sealed_body_dict
 from vultron.core.models._helpers import now_utc
 from vultron.core.models.received_activity_record import (
@@ -59,6 +59,7 @@ from vultron.core.models.received_activity_record import (
     ReceivedStage,
 )
 from vultron.core.models.verified_proof import VerifiedProof
+from vultron.core.ports.datalayer import DataLayer
 from vultron.core.services.received_holding import (
     hold_for_replay,
     hold_unjudged_for_replay,
@@ -70,6 +71,7 @@ from vultron.core.services.received_outcome import (
 from vultron.errors import VultronWiringError
 from vultron.semantic_registry import extract_event
 from vultron.wire.as2 import signing
+from vultron.wire.as2.vocab.base.objects.activities.base import as_Activity
 from vultron.wire.as2.vocab.base.objects.object_types import as_Note
 
 CASE_ID = "https://example.org/cases/verified-proofs-archived"
@@ -112,7 +114,7 @@ def _owner_note(net: LedgerNetwork, note_id: str) -> dict[str, Any]:
     return cast(dict[str, Any], json.loads(body))
 
 
-def _record(dl: Any, activity_id: str) -> ReceivedActivityRecord | None:
+def _record(dl: DataLayer, activity_id: str) -> ReceivedActivityRecord | None:
     stored = dl.read(ReceivedActivityRecord.build_id(activity_id))
     return stored if isinstance(stored, ReceivedActivityRecord) else None
 
@@ -128,7 +130,7 @@ def dl() -> Iterator[SqliteDataLayer]:
 @pytest.mark.spec("SIG-03-004")
 def test_an_archived_delivery_names_the_proof_and_key_it_verified(
     served_manager: tuple[TestClient, LedgerNetwork],
-):
+) -> None:
     client, net = served_manager
     body = _owner_note(net, "https://example.org/notes/archived")
 
@@ -145,7 +147,7 @@ def test_an_archived_delivery_names_the_proof_and_key_it_verified(
 @pytest.mark.spec("SIG-03-004")
 def test_a_refused_body_stores_no_record(
     served_manager: tuple[TestClient, LedgerNetwork],
-):
+) -> None:
     client, net = served_manager
     body = _owner_note(net, "https://example.org/notes/refused")
     body.pop("proof")
@@ -160,7 +162,7 @@ def test_a_refused_body_stores_no_record(
 @pytest.mark.spec("SIG-03-004")
 def test_a_reused_id_from_another_sender_leaves_the_first_senders_key(
     served_manager: tuple[TestClient, LedgerNetwork],
-):
+) -> None:
     """A different body under a held id is refused, so its key is never kept."""
     client, net = served_manager
     body = _owner_note(net, "https://example.org/notes/first")
@@ -177,7 +179,7 @@ def test_a_reused_id_from_another_sender_leaves_the_first_senders_key(
 
 def _parsed(
     net: LedgerNetwork, note_id: str, proofs: tuple[VerifiedProof, ...]
-) -> Any:
+) -> as_Activity:
     """The owner's note as the inbox parses it, carrying *proofs*."""
     body = _owner_note(net, note_id)
     verified = VerifiedProofs()
@@ -191,7 +193,7 @@ def _parsed(
 
 
 @pytest.mark.spec("SIG-03-004")
-def test_the_parsed_activity_and_its_event_carry_the_verified_proofs():
+def test_the_parsed_activity_and_its_event_carry_the_verified_proofs() -> None:
     net = LedgerNetwork(CASE_ID)
     activity = _parsed(net, "https://example.org/notes/parsed", (_proof(),))
 
@@ -200,36 +202,40 @@ def test_the_parsed_activity_and_its_event_carry_the_verified_proofs():
 
 
 @pytest.mark.spec("SIG-03-004")
-def test_a_deferred_delivery_keeps_its_proofs_through_its_replay():
-    """Held from the staged rebuild, then replayed from the held record."""
+def test_a_deferred_delivery_keeps_its_proofs_through_its_replay() -> None:
+    """Held from the routed delivery, then replayed from the held record."""
     net = LedgerNetwork(CASE_ID)
     dl = net.stores[MANAGER]
     activity = _parsed(net, "https://example.org/notes/deferred", (_proof(),))
-    staging = InlineObjectStaging(dl)
-    assert staging.rehydrate_parsed(activity) is not None
+    holding = InboxHolding(dl)
+    routed = holding.rehydrate_parsed(activity)
+    assert routed.id_ == activity.id_
+    assert routed.verified_proofs == (), "the caller seals them on the copy"
 
-    assert staging.hold_for_replay(activity.id_, received_at=now_utc())
+    assert holding.hold_for_replay(activity.id_, received_at=now_utc())
 
     held = _record(dl, activity.id_)
     assert held is not None
     assert held.replay_owed
     assert held.verified_proofs == [_proof()]
-    replay = InlineObjectStaging(dl).rehydrate_deferred(activity.id_)
+    replay = InboxHolding(dl).rehydrate_deferred(activity.id_)
     assert replay is not None
     assert replay.verified_proofs == (_proof(),)
     assert extract_event(replay).verified_proofs == [_proof()]
 
 
 @pytest.mark.spec("SIG-03-004")
-def test_a_replay_deferred_again_is_held_again_with_its_proofs():
+def test_a_replay_deferred_again_is_held_again_with_its_proofs() -> None:
     """The released record's proofs go into the hold that replaces it."""
     net = LedgerNetwork(CASE_ID)
     dl = net.stores[MANAGER]
     activity = _parsed(net, "https://example.org/notes/again", (_proof(),))
-    staging = InlineObjectStaging(dl)
-    assert staging.rehydrate_parsed(activity) is not None
-    assert staging.hold_for_replay(activity.id_, received_at=now_utc())
-    replaying = InlineObjectStaging(dl)
+    holding = InboxHolding(dl)
+    routed = holding.rehydrate_parsed(activity)
+    assert routed.id_ == activity.id_
+    assert routed.verified_proofs == (), "the caller seals them on the copy"
+    assert holding.hold_for_replay(activity.id_, received_at=now_utc())
+    replaying = InboxHolding(dl)
     assert replaying.rehydrate_deferred(activity.id_) is not None
     assert _record(dl, activity.id_) is None, "the replay released it"
 
@@ -242,7 +248,7 @@ def test_a_replay_deferred_again_is_held_again_with_its_proofs():
 
 
 @pytest.mark.spec("SIG-03-004")
-def test_a_new_hold_records_the_proofs_given(dl: SqliteDataLayer):
+def test_a_new_hold_records_the_proofs_given(dl: SqliteDataLayer) -> None:
     hold_for_replay(
         dl,
         _ACTIVITY,
@@ -256,7 +262,9 @@ def test_a_new_hold_records_the_proofs_given(dl: SqliteDataLayer):
     assert held.verified_proofs == [_proof()]
 
 
-def test_the_archive_keeps_the_proofs_the_record_holds(dl: SqliteDataLayer):
+def test_the_archive_keeps_the_proofs_the_record_holds(
+    dl: SqliteDataLayer,
+) -> None:
     hold_for_replay(
         dl,
         _ACTIVITY,
@@ -276,7 +284,7 @@ def test_the_archive_keeps_the_proofs_the_record_holds(dl: SqliteDataLayer):
     assert archived.verified_proofs == [_proof()]
 
 
-def test_sealing_other_proofs_on_an_activity_is_refused():
+def test_sealing_other_proofs_on_an_activity_is_refused() -> None:
     net = LedgerNetwork(CASE_ID)
     activity = _parsed(net, "https://example.org/notes/sealed", (_proof(),))
 
@@ -287,7 +295,7 @@ def test_sealing_other_proofs_on_an_activity_is_refused():
 
 
 @pytest.mark.spec("SIG-03-005")
-def test_a_receipt_stub_keeps_no_proofs(dl: SqliteDataLayer):
+def test_a_receipt_stub_keeps_no_proofs(dl: SqliteDataLayer) -> None:
     hold_for_replay(
         dl,
         _ACTIVITY,
@@ -312,7 +320,7 @@ def test_a_receipt_stub_keeps_no_proofs(dl: SqliteDataLayer):
 
 
 @pytest.mark.spec("SIG-03-005")
-def test_a_stub_carrying_proofs_is_refused_at_construction():
+def test_a_stub_carrying_proofs_is_refused_at_construction() -> None:
     with pytest.raises(ValueError, match="verified proofs"):
         ReceivedActivityRecord(
             activity_id=_ACTIVITY,
@@ -325,7 +333,7 @@ def test_a_stub_carrying_proofs_is_refused_at_construction():
         )
 
 
-def test_an_unjudged_hold_keeps_the_proofs(dl: SqliteDataLayer):
+def test_an_unjudged_hold_keeps_the_proofs(dl: SqliteDataLayer) -> None:
     hold_for_replay(
         dl,
         _ACTIVITY,
@@ -344,7 +352,7 @@ def test_an_unjudged_hold_keeps_the_proofs(dl: SqliteDataLayer):
     assert rehold.verified_proofs == [_proof()]
 
 
-def test_payload_activity_id_reads_only_a_named_id():
+def test_payload_activity_id_reads_only_a_named_id() -> None:
     assert payload_activity_id({"id": _ACTIVITY}) == _ACTIVITY
     assert payload_activity_id({"id": ""}) is None
     assert payload_activity_id({}) is None
@@ -353,11 +361,13 @@ def test_payload_activity_id_reads_only_a_named_id():
 
 @pytest.mark.integration
 @pytest.mark.spec("SIG-03-004")
-def test_a_relayed_entry_archives_the_managers_proof_then_the_authors():
+def test_a_relayed_entry_archives_the_managers_proof_then_the_authors() -> (
+    None
+):
     """A replica's record of a relayed entry names both proofs it verified."""
     net = LedgerNetwork(CASE_ID)
     net.receive(MANAGER, _owner_note(net, "https://example.org/notes/relayed"))
-    [announce] = net.queued(MANAGER, to=BYSTANDER, type_="Announce")[-1:]
+    [announce] = net.queued(MANAGER, to=BYSTANDER, type_="Add")[-1:]
     relayed = read_sealed_body_dict(net.stores[MANAGER], announce.id_)
     assert relayed is not None
 
@@ -373,7 +383,7 @@ def test_a_relayed_entry_archives_the_managers_proof_then_the_authors():
     assert record.verified_proofs == [_proof(MANAGER), _proof(OWNER)]
 
 
-def test_proofs_for_a_body_that_names_no_id_are_refused():
+def test_proofs_for_a_body_that_names_no_id_are_refused() -> None:
     """They could reach no record, so noting them raises, never drops them."""
     with pytest.raises(VultronWiringError, match="names no id"):
         VerifiedProofs().note(
@@ -381,7 +391,7 @@ def test_proofs_for_a_body_that_names_no_id_are_refused():
         )
 
 
-def test_no_proofs_for_a_body_that_names_no_id_note_nothing():
+def test_no_proofs_for_a_body_that_names_no_id_note_nothing() -> None:
     verified = VerifiedProofs()
     verified.note(None, ())
     assert verified.of(_ACTIVITY) == ()

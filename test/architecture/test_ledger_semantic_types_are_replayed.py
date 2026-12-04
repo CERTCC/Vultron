@@ -17,7 +17,7 @@
 
 A participant replica takes case state from the CASE_MANAGER's ledger
 (PCR-03-001, ADR-0108).  A ``semantic_type`` the CASE_MANAGER commits with no
-effect slot in ``AnnounceLogEntryReceivedBT`` is stored and ignored, so the
+effect slot in ``AddLogEntryReceivedBT`` is stored and ignored, so the
 replica silently stops following the case — and gating a received-side effect
 behind the CASE_MANAGER role (RSH-08-003) before the slot exists blinds every
 replica.
@@ -26,7 +26,7 @@ The committed set is derived from code (``_ledger_commit_inventory``), and each
 member is classified here exactly once:
 
 * :data:`REPLAYED` — matched by exactly one effect-slot condition of the
-  announce tree, evaluated against a real entry rather than by slot name;
+  add-log-entry tree, evaluated against a real entry rather than by slot name;
 * :data:`NO_REPLICA_EFFECT` — the entry changes no state a replica holds, with
   the reason;
 
@@ -52,7 +52,7 @@ from typing import Any
 
 import pytest
 
-from test.architecture._announce_slots import (
+from test.architecture._add_log_entry_slots import (
     MANAGER,
     PROPOSER,
     matching_slots,
@@ -64,7 +64,7 @@ from test.architecture._ledger_commit_inventory import (
 )
 from vultron.core.models.events.base import MessageSemantics as MS
 from vultron.core.models.participant_semantic_types import (
-    CREATE_CASE_PARTICIPANT_SEMANTIC_TYPE,
+    ADD_CASE_PARTICIPANT_TO_CASE_SEMANTIC_TYPE,
     UPDATE_CASE_OWNER_SEMANTIC_TYPE,
     UPDATE_CASE_PARTICIPANT_SEMANTIC_TYPE,
 )
@@ -78,22 +78,28 @@ REPLAYED: dict[str, dict[str, Any]] = {
     semantic_type: {"actor": MANAGER, "object": _EMBARGO}
     for semantic_type in (
         "accept_case_participant_role",
-        CREATE_CASE_PARTICIPANT_SEMANTIC_TYPE,
+        ADD_CASE_PARTICIPANT_TO_CASE_SEMANTIC_TYPE,
         UPDATE_CASE_OWNER_SEMANTIC_TYPE,
         UPDATE_CASE_PARTICIPANT_SEMANTIC_TYPE,
         MS.ACCEPT_INVITE_ACTOR_TO_CASE.value,
         MS.REJECT_INVITE_ACTOR_TO_CASE.value,
         MS.ACCEPT_INVITE_TO_EMBARGO_ON_CASE.value,
         MS.ACTIVATE_EMBARGO_ON_CASE.value,
-        MS.ADD_CASE_PARTICIPANT_TO_CASE.value,
+        MS.REINSTATE_PARTICIPANT_IN_CASE.value,
         MS.ADD_CASE_STATUS_TO_CASE.value,
         MS.ADD_NOTE_TO_CASE.value,
         MS.ADD_PARTICIPANT_STATUS_TO_PARTICIPANT.value,
         MS.ADD_REPORT_TO_CASE.value,
+        MS.ADD_VULNERABILITY_ITEM_TO_CASE.value,
+        MS.ADD_CASE_REFERENCE_TO_CASE.value,
+        MS.UPDATE_VULNERABILITY_ITEM.value,
+        MS.ADD_PRODUCT_TO_PARTICIPANT.value,
+        MS.UPDATE_PRODUCT.value,
+        MS.ADD_PRODUCT_STATUS_TO_PARTICIPANT.value,
         MS.REJECT_EMBARGO_PROPOSAL_ON_CASE.value,
         MS.REJECT_INVITE_TO_EMBARGO_ON_CASE.value,
-        MS.REMOVE_EMBARGO_EVENT_FROM_CASE.value,
-        MS.REMOVE_CASE_PARTICIPANT_FROM_CASE.value,
+        MS.TERMINATE_EMBARGO_ON_CASE.value,
+        MS.REMOVE_PARTICIPANT_FROM_CASE.value,
         MS.REMOVE_NOTE_FROM_CASE.value,
         MS.WITHDRAW_FROM_EMBARGO_ON_CASE.value,
         MS.UNDO_INVITE_TO_EMBARGO_ON_CASE.value,
@@ -120,9 +126,17 @@ _RECOMMENDATION = (
     " lead to arrives with accept_invite_actor_to_case"
 )
 
+_CONTENT_OFFER = (
+    "a participant's offer of case content and the CASE_MANAGER's answer to"
+    " it (CM-34-004): no case state moves, and an admitted offer's change"
+    " arrives as its own add_vulnerability_item_to_case,"
+    " add_case_reference_to_case, update_vulnerability_item,"
+    " add_product_to_participant or update_product entry (CM-34-005)"
+)
+
 _STUB_REPLY = (
     "the stub Invite is a message to the invitee; the record it leads to has"
-    " its own entry (create_case_participant), and the invitee's Accept and"
+    " its own entry (add_case_participant_to_case), and the invitee's Accept and"
     " Reject are the entries for their own effects (ADR-0114)"
 )
 
@@ -133,7 +147,7 @@ NO_REPLICA_EFFECT: dict[str, str] = {
     MS.ANNOUNCE_VULNERABILITY_CASE.value: (
         "the demo-only sync-log-entry checkpoint (TRIG-10-004): it carries"
         " the case as the CASE_MANAGER holds it and changes nothing a replica"
-        " holds; a replica is seeded by the Announce it receives, never by"
+        " holds; a replica is seeded by the Add it receives, never by"
         " the entry (SYNC-15-002)"
     ),
     "create_case": (
@@ -176,17 +190,28 @@ NO_REPLICA_EFFECT: dict[str, str] = {
     MS.REJECT_OFFER_CASE_PARTICIPANT.value: _RECOMMENDATION,
     "accept_actor_recommendation": _RECOMMENDATION,
     "reject_actor_recommendation": _RECOMMENDATION,
-    MS.PROPOSE_CASE_OWNERSHIP_TRANSFER.value: (
-        "records the Case Owner's proposal; the Offer the CASE_MANAGER makes"
-        " from it follows as its own offer_case_ownership_transfer entry, and"
-        " no owner or role moves until that Offer is accepted (ADR-0148,"
-        " CM-21-005)"
-    ),
+    MS.OFFER_VULNERABILITY_ITEM_TO_CASE.value: _CONTENT_OFFER,
+    MS.ACCEPT_VULNERABILITY_ITEM_OFFER.value: _CONTENT_OFFER,
+    MS.REJECT_VULNERABILITY_ITEM_OFFER.value: _CONTENT_OFFER,
+    MS.OFFER_CASE_REFERENCE_TO_CASE.value: _CONTENT_OFFER,
+    MS.ACCEPT_CASE_REFERENCE_OFFER.value: _CONTENT_OFFER,
+    MS.REJECT_CASE_REFERENCE_OFFER.value: _CONTENT_OFFER,
+    MS.OFFER_VULNERABILITY_ITEM_UPDATE.value: _CONTENT_OFFER,
+    MS.ACCEPT_VULNERABILITY_ITEM_UPDATE_OFFER.value: _CONTENT_OFFER,
+    MS.REJECT_VULNERABILITY_ITEM_UPDATE_OFFER.value: _CONTENT_OFFER,
+    MS.OFFER_PRODUCT_TO_PARTICIPANT.value: _CONTENT_OFFER,
+    MS.ACCEPT_PRODUCT_OFFER.value: _CONTENT_OFFER,
+    MS.REJECT_PRODUCT_OFFER.value: _CONTENT_OFFER,
+    MS.OFFER_PRODUCT_UPDATE.value: _CONTENT_OFFER,
+    MS.ACCEPT_PRODUCT_UPDATE_OFFER.value: _CONTENT_OFFER,
+    MS.REJECT_PRODUCT_UPDATE_OFFER.value: _CONTENT_OFFER,
     MS.OFFER_CASE_OWNERSHIP_TRANSFER.value: (
-        "records the Offer the CASE_MANAGER made; the transferee answers it"
-        " from its intake archive, the owner holds its own proposal and a"
-        " bystander never answers, so no replica keeps a record of it, and no"
-        " owner or role moves until it is accepted (ADR-0148, CM-21-005)"
+        "records the Case Owner's own Offer, then the Offer the CASE_MANAGER"
+        " made from it; the transferee answers the CASE_MANAGER's from its"
+        " intake archive, the owner holds its own and a bystander never"
+        " answers, so no replica keeps a record of either, and no owner or"
+        " role moves until the CASE_MANAGER's Offer is accepted (ADR-0199,"
+        " CM-21-005, CM-21-028)"
     ),
     MS.ACCEPT_CASE_OWNERSHIP_TRANSFER.value: (
         "records the received Accept and closes the ownership-transfer Offer;"
@@ -220,7 +245,7 @@ NO_REPLICA_EFFECT: dict[str, str] = {
 AWAITING_COMMIT: dict[str, str] = {}
 
 
-def test_the_derivation_finds_both_commit_paths():
+def test_the_derivation_finds_both_commit_paths() -> None:
     """Guard against a vacuous pass: both scans find what they must."""
     received = received_commit_semantics()
     assert {
@@ -246,7 +271,7 @@ def test_the_derivation_finds_both_commit_paths():
 
 
 @pytest.mark.spec("RSH-08-004")
-def test_every_committed_semantic_type_is_classified_exactly_once():
+def test_every_committed_semantic_type_is_classified_exactly_once() -> None:
     """The classification equals the committed set (ARCH-18-001)."""
     tables = {
         "REPLAYED": set(REPLAYED) - set(AWAITING_COMMIT),
@@ -267,7 +292,7 @@ def test_every_committed_semantic_type_is_classified_exactly_once():
 
 
 @pytest.mark.spec("RSH-08-004")
-def test_types_replayed_ahead_of_their_commit_are_not_committed_yet():
+def test_types_replayed_ahead_of_their_commit_are_not_committed_yet() -> None:
     """When the commit lands, the row moves out of ``AWAITING_COMMIT``."""
     assert set(AWAITING_COMMIT) <= set(REPLAYED) | set(NO_REPLICA_EFFECT)
     assert not set(AWAITING_COMMIT) & committed_semantic_types()
@@ -275,20 +300,20 @@ def test_types_replayed_ahead_of_their_commit_are_not_committed_yet():
 
 @pytest.mark.spec("RSH-08-004")
 @pytest.mark.parametrize("semantic_type", sorted(REPLAYED))
-def test_each_replayed_type_has_exactly_one_slot(semantic_type):
+def test_each_replayed_type_has_exactly_one_slot(semantic_type: str) -> None:
     matched = matching_slots(semantic_type, REPLAYED[semantic_type])
     assert len(matched) == 1, f"{semantic_type}: {matched}"
 
 
 @pytest.mark.spec("RSH-08-004")
 @pytest.mark.parametrize("semantic_type", sorted(NO_REPLICA_EFFECT))
-def test_declared_types_have_no_slot(semantic_type):
+def test_declared_types_have_no_slot(semantic_type: str) -> None:
     """A slot here means the type is replayed: move it to ``REPLAYED``."""
     assert matching_slots(semantic_type, {"actor": MANAGER}) == []
 
 
 @pytest.mark.parametrize("semantic_type", sorted(AWAITING_COMMIT))
-def test_each_owned_gap_names_its_issue(semantic_type):
+def test_each_owned_gap_names_its_issue(semantic_type: str) -> None:
     reason = AWAITING_COMMIT[semantic_type]
     assert reason.startswith("#"), reason
 
@@ -304,7 +329,9 @@ def test_each_owned_gap_names_its_issue(semantic_type):
         for semantic_type in sorted(rows)
     ],
 )
-def test_each_declared_row_carries_a_one_line_reason(table, semantic_type):
+def test_each_declared_row_carries_a_one_line_reason(
+    table: str, semantic_type: str
+) -> None:
     """A row is a recorded decision: a reason, on one line (RSH-08-004)."""
     reason = {
         "NO_REPLICA_EFFECT": NO_REPLICA_EFFECT,

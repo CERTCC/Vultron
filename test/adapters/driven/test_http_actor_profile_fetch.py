@@ -31,7 +31,7 @@ from vultron.adapters.driven.http_object_fetch import (
     ObjectFetchResult,
     fetch_url,
 )
-from vultron.core.models.actor import VultronOrganization
+from vultron.core.models.actor import CoreActor, VultronOrganization
 from vultron.core.models.object_fetch import (
     ObjectFetchSource,
     ObjectReference,
@@ -78,12 +78,12 @@ def _fetched(body: dict[str, Any]) -> ObjectFetchResult:
     return ObjectFetchResult(body, None, 1)
 
 
-def _fetch(fetcher: _TableFetcher, actor_id: str = AUTHOR) -> Any:
+def _fetch(fetcher: _TableFetcher, actor_id: str = AUTHOR) -> CoreActor:
     adapter = apf.HttpActorProfileFetchAdapter(fetcher)
     return asyncio.run(adapter.fetch_profile(actor_id, RECEIVER))
 
 
-def test_the_adapter_implements_the_port():
+def test_the_adapter_implements_the_port() -> None:
     assert isinstance(
         apf.HttpActorProfileFetchAdapter(), ActorProfileFetchPort
     )
@@ -93,7 +93,7 @@ def test_the_adapter_implements_the_port():
 @pytest.mark.spec("SIG-02-002")
 def test_a_served_profile_yields_the_key_that_verifies_the_actors_proof(
     tmp_path: Path,
-):
+) -> None:
     """End to end: the profile route's key, fetched, verifies a proof."""
     segment = "resolver-author"
     author = canonical_actor_uri(segment)
@@ -122,7 +122,7 @@ def test_a_served_profile_yields_the_key_that_verifies_the_actors_proof(
 
 
 @pytest.mark.spec("SIG-02-002")
-def test_the_fetch_is_a_profile_fetch_of_the_actor():
+def test_the_fetch_is_a_profile_fetch_of_the_actor() -> None:
     profile = make(VultronOrganization, id_=AUTHOR, name="Author")
     fetcher = _TableFetcher(
         _fetched(profile.model_dump(mode="json", by_alias=True))
@@ -137,7 +137,7 @@ def test_the_fetch_is_a_profile_fetch_of_the_actor():
     assert requester == RECEIVER
 
 
-def test_a_failed_fetch_raises_with_the_failure():
+def test_a_failed_fetch_raises_with_the_failure() -> None:
     fetcher = _TableFetcher(
         ObjectFetchResult(None, "GET answered HTTP 503", 3)
     )
@@ -149,7 +149,7 @@ def test_a_failed_fetch_raises_with_the_failure():
     assert "3 attempt" in str(caught.value)
 
 
-def test_an_actor_id_that_is_no_uri_is_refused_without_a_fetch():
+def test_an_actor_id_that_is_no_uri_is_refused_without_a_fetch() -> None:
     fetcher = _TableFetcher(_fetched({}))
 
     with pytest.raises(VultronActorProfileFetchError) as caught:
@@ -164,7 +164,7 @@ def test_an_actor_id_that_is_no_uri_is_refused_without_a_fetch():
 )
 def test_a_profile_typed_actor_is_refused_by_its_generic_type(
     actor_type: object,
-):
+) -> None:
     """The generic type drops ``assertionMethod`` at parse, so name it.
 
     A type list that resolves to it is the same type (VM-03-006).
@@ -185,7 +185,7 @@ def test_a_profile_typed_actor_is_refused_by_its_generic_type(
     assert "concrete actor type" in str(caught.value)
 
 
-def test_a_profile_of_another_actor_is_refused():
+def test_a_profile_of_another_actor_is_refused() -> None:
     other = make(
         VultronOrganization,
         id_="https://other.example/api/v2/actors/other",
@@ -201,7 +201,7 @@ def test_a_profile_of_another_actor_is_refused():
     assert "is not the" in str(caught.value)
 
 
-def test_a_body_that_is_not_an_actor_is_refused():
+def test_a_body_that_is_not_an_actor_is_refused() -> None:
     body = {
         "type": "Note",
         "id": AUTHOR,
@@ -216,7 +216,7 @@ def test_a_body_that_is_not_an_actor_is_refused():
 
 
 @pytest.mark.spec("CLP-15-011")
-def test_a_profile_carrying_an_untimed_whole_object_is_refused():
+def test_a_profile_carrying_an_untimed_whole_object_is_refused() -> None:
     """A profile needs no ``published``, but a whole object inside it does,
     and the fetch reports that refusal as its own (CLP-15-011)."""
     body = {
@@ -226,8 +226,7 @@ def test_a_profile_carrying_an_untimed_whole_object_is_refused():
         "embargoPolicy": {
             "type": "EmbargoPolicy",
             "id": f"{AUTHOR}/embargo-policy",
-            "actorId": AUTHOR,
-            "inbox": f"{AUTHOR}/inbox",
+            "attributedTo": AUTHOR,
             "preferredDuration": "P90D",
         },
     }
@@ -236,7 +235,7 @@ def test_a_profile_carrying_an_untimed_whole_object_is_refused():
         _fetch(_TableFetcher(_fetched(body)))
 
 
-def test_a_body_of_no_known_type_is_refused():
+def test_a_body_of_no_known_type_is_refused() -> None:
     body = {"type": "NoSuchType", "id": AUTHOR}
 
     with pytest.raises(VultronActorProfileFetchError):
@@ -245,7 +244,7 @@ def test_a_body_of_no_known_type_is_refused():
 
 def test_the_configured_fetcher_is_built_on_first_use(
     monkeypatch: pytest.MonkeyPatch,
-):
+) -> None:
     profile = make(VultronOrganization, id_=AUTHOR, name="Author")
     fetcher = _TableFetcher(
         _fetched(profile.model_dump(mode="json", by_alias=True))
@@ -324,7 +323,7 @@ def test_the_configured_fetcher_is_built_on_first_use(
 )
 def test_a_profile_url_outside_the_fetch_rules_is_refused_without_a_fetch(
     actor_id: str, rule: str
-):
+) -> None:
     """The URL is the unverified sender's choice, so it is checked first."""
     fetcher = _TableFetcher(_fetched({}))
 
@@ -346,12 +345,12 @@ def test_a_profile_url_outside_the_fetch_rules_is_refused_without_a_fetch(
 )
 def test_a_profile_url_by_host_name_or_public_address_is_admitted(
     actor_id: str,
-):
+) -> None:
     apf.check_profile_fetch_target(actor_id)
 
 
 @pytest.mark.spec("SIG-02-001")
-def test_the_verification_fetch_makes_one_short_attempt():
+def test_the_verification_fetch_makes_one_short_attempt() -> None:
     """A lookup before the sender is verified buys no retries."""
     from vultron.config.app import config_override
 

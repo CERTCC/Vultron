@@ -12,6 +12,7 @@ VultronOfferRecord and answers no Offer (CM-11-020).
 """
 
 import uuid
+from collections.abc import Iterator
 from datetime import UTC, datetime
 from typing import cast
 
@@ -33,6 +34,7 @@ from vultron.core.models.case_ledger import (
     HashChainLedgerRecord,
     compute_genesis_hash,
 )
+from vultron.core.models.case_ledger_entry import CaseLedgerEntry
 from vultron.core.models.events import MessageSemantics
 from vultron.core.models.events.actor import (
     AnnounceVulnerabilityCaseReceivedEvent,
@@ -63,7 +65,7 @@ CASE_GENESIS_HASH = compute_genesis_hash(
 
 
 @pytest.fixture
-def invited_dl():
+def invited_dl() -> Iterator[SqliteDataLayer]:
     dl = SqliteDataLayer(
         "sqlite:///:memory:",
         actor_id=INVITED_ACTOR_ID,
@@ -73,7 +75,7 @@ def invited_dl():
 
 
 @pytest.fixture
-def invited_bridge(invited_dl):
+def invited_bridge(invited_dl: SqliteDataLayer) -> BTBridge:
     return BTBridge(datalayer=invited_dl)
 
 
@@ -112,17 +114,16 @@ def _make_announce_event(
 def _make_offer_report_snapshot() -> dict:
     """Build a payload_snapshot for an add_report_to_case ledger entry.
 
-    Mirrors what build_add_report_to_case_snapshot produces when offer_id is
+    Mirrors what ``record_report_added_to_case`` seals when the Offer is
     known: type=Add, object={id=REPORT_ID, type=VulnerabilityReport},
-    actor=case-owner, offerId=OFFER_ID, offerActorId=REPORTER_ACTOR_ID.
+    actor=case-owner, inReplyTo=OFFER_ID (#6419).
     """
     return {
         "type": "Add",
         "published": "2026-01-01T00:00:00+00:00",
         "actor": CASE_OWNER_ACTOR_ID,
         "context": CASE_ID,
-        "offerId": OFFER_ID,
-        "offerActorId": REPORTER_ACTOR_ID,
+        "inReplyTo": OFFER_ID,
         "object": {
             "id": REPORT_ID,
             "type": "VulnerabilityReport",
@@ -137,7 +138,7 @@ def _make_offer_report_snapshot() -> dict:
     }
 
 
-def _make_offer_report_ledger_entry():
+def _make_offer_report_ledger_entry() -> CaseLedgerEntry:
     """Build a CaseLedgerEntry for an add_report_to_case canonical event."""
     snapshot = _make_offer_report_snapshot()
     return _to_persistable_entry(
@@ -146,7 +147,7 @@ def _make_offer_report_ledger_entry():
             log_index=1,
             object_id=REPORT_ID,
             semantic_type="add_report_to_case",
-            payload_snapshot=snapshot,
+            payload_snapshot={"id": REPORT_ID, **snapshot},
             prev_log_hash=CASE_GENESIS_HASH,
             received_at=ACT_AT,
         )
@@ -170,7 +171,7 @@ class TestSeedAnnouncedCaseNodeStoresEmbeddedReports:
     """
 
     def test_stores_embedded_vulnerability_report(
-        self, invited_bridge, invited_dl
+        self, invited_bridge: BTBridge, invited_dl: SqliteDataLayer
     ) -> None:
         """Embedded VulnerabilityReport is saved to DataLayer during case seeding."""
         assert invited_dl.read(REPORT_ID) is None
@@ -209,7 +210,7 @@ class TestSeedAnnouncedCaseNodeStoresEmbeddedReports:
         )
 
     def test_idempotent_when_report_already_present(
-        self, invited_bridge, invited_dl
+        self, invited_bridge: BTBridge, invited_dl: SqliteDataLayer
     ) -> None:
         """SUCCESS without error when embedded report is already in DataLayer."""
         existing_report = make(
@@ -254,7 +255,7 @@ class TestApplyOfferReportFromLedgerNode:
     """
 
     @pytest.fixture
-    def datalayer(self):
+    def datalayer(self) -> Iterator[SqliteDataLayer]:
         dl = SqliteDataLayer(
             "sqlite:///:memory:",
             actor_id=INVITED_ACTOR_ID,
@@ -263,11 +264,11 @@ class TestApplyOfferReportFromLedgerNode:
         dl.close()
 
     @pytest.fixture
-    def bridge(self, datalayer):
+    def bridge(self, datalayer: SqliteDataLayer) -> BTBridge:
         return BTBridge(datalayer=datalayer)
 
     @pytest.fixture
-    def case_actor(self, datalayer):
+    def case_actor(self, datalayer: SqliteDataLayer) -> VultronService:
         actor = make(
             VultronService,
             name="Case Actor",
@@ -278,7 +279,10 @@ class TestApplyOfferReportFromLedgerNode:
         return actor
 
     def test_creates_no_offer_record_from_ledger_entry(
-        self, bridge, datalayer, case_actor
+        self,
+        bridge: BTBridge,
+        datalayer: SqliteDataLayer,
+        case_actor: VultronService,
     ) -> None:
         """No VultronOfferRecord is created: the invitee was not sent the Offer."""
         from vultron.core.behaviors.sync.nodes.offer_report_effect import (
@@ -304,7 +308,10 @@ class TestApplyOfferReportFromLedgerNode:
         )
 
     def test_stores_report_object_from_ledger_snapshot_when_absent(
-        self, bridge, datalayer, case_actor
+        self,
+        bridge: BTBridge,
+        datalayer: SqliteDataLayer,
+        case_actor: VultronService,
     ) -> None:
         """The full report object is reconstructed from the ledger snapshot.
 
@@ -313,8 +320,8 @@ class TestApplyOfferReportFromLedgerNode:
         carried no embedded report (AKM-02-004 path is empty), so the report
         object only ever reaches the participant inside the add_report_to_case
         ledger snapshot.  ApplyOfferReportFromLedgerNode must therefore store the
-        report object too — otherwise _reconstitute_offer 404s on the report
-        lookup even though the offer record exists.
+        report object too, or the participant holds no copy of the report
+        the case names.
         """
         from vultron.core.behaviors.sync.nodes.offer_report_effect import (
             ApplyOfferReportFromLedgerNode,
@@ -347,7 +354,10 @@ class TestApplyOfferReportFromLedgerNode:
         assert stored_report.id_ == REPORT_ID
 
     def test_skips_non_offer_report_entries(
-        self, bridge, datalayer, case_actor
+        self,
+        bridge: BTBridge,
+        datalayer: SqliteDataLayer,
+        case_actor: VultronService,
     ) -> None:
         """Node returns SUCCESS without creating any record for non-offer entries."""
         from vultron.core.behaviors.sync.nodes.offer_report_effect import (
@@ -418,7 +428,7 @@ class TestInvitePathReportAvailableWithoutSpoof:
     """
 
     @pytest.fixture
-    def datalayer(self):
+    def datalayer(self) -> Iterator[SqliteDataLayer]:
         dl = SqliteDataLayer(
             "sqlite:///:memory:",
             actor_id=INVITED_ACTOR_ID,
@@ -427,11 +437,11 @@ class TestInvitePathReportAvailableWithoutSpoof:
         dl.close()
 
     @pytest.fixture
-    def bridge(self, datalayer):
+    def bridge(self, datalayer: SqliteDataLayer) -> BTBridge:
         return BTBridge(datalayer=datalayer)
 
     @pytest.fixture
-    def case_actor(self, datalayer):
+    def case_actor(self, datalayer: SqliteDataLayer) -> VultronService:
         actor = make(
             VultronService,
             name="Case Actor",
@@ -442,7 +452,10 @@ class TestInvitePathReportAvailableWithoutSpoof:
         return actor
 
     def test_report_available_and_no_offer_record_after_announce_and_backfill(
-        self, bridge, datalayer, case_actor
+        self,
+        bridge: BTBridge,
+        datalayer: SqliteDataLayer,
+        case_actor: VultronService,
     ) -> None:
         """Both VulnerabilityReport and VultronOfferRecord available without spoofing."""
         from vultron.core.behaviors.sync.nodes.offer_report_effect import (
@@ -491,6 +504,7 @@ class TestInvitePathReportAvailableWithoutSpoof:
 
         assert datalayer.read(VultronOfferRecord.build_id(OFFER_ID)) is None
         case = datalayer.read(CASE_ID)
+        assert isinstance(case, as_VulnerabilityCase)
         assert REPORT_ID in [
             getattr(r, "id_", r) for r in case.vulnerability_reports
         ]

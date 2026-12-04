@@ -14,13 +14,14 @@
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
 
 """Tests for AcceptCaseOwnershipTransferNode, SeedAnnouncedCaseNode,
-and EmitInviteActorToCaseNode._read_suggested_roles."""
+and the CASE_MANAGER's stub Invite emit."""
 
-import json
+from collections.abc import Callable, Iterator
+from types import SimpleNamespace
 from typing import Any, cast
 
-import py_trees
 import pytest
+from py_trees.behaviour import Behaviour
 from py_trees.common import Status
 
 from test.support.act_runner import run_tree
@@ -31,11 +32,17 @@ from test.support.objects import authored_at, make
 from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.adapters.driven.sync_activity_adapter import SyncActivityAdapter
 from vultron.adapters.driven.wire_render.as2 import As2WireRenderAdapter
-from vultron.core.behaviors.bridge import BTBridge
-from vultron.core.behaviors.case.nodes.actor import (
-    EmitInviteActorToCaseNode,
+from vultron.core.behaviors.act_key_scope import with_act_keys
+from vultron.core.behaviors.act_keys import (
+    CASE_ID as CASE_ID_KEY,
+    INVITEE_ID as INVITEE_ID_KEY,
+    SENDER_ID as SENDER_ID_KEY,
 )
+from vultron.core.behaviors.bridge import BTBridge, BTExecutionResult
 from vultron.core.behaviors.case.nodes.announce import SeedAnnouncedCaseNode
+from vultron.core.behaviors.case.nodes.owner_invite import (
+    EmitOwnerDecidedStubInviteNode,
+)
 from vultron.core.behaviors.case.nodes.ownership_transfer import (
     AcceptCaseOwnershipTransferNode,
     AcceptRecordedOwnershipOfferNode,
@@ -43,7 +50,8 @@ from vultron.core.behaviors.case.nodes.ownership_transfer import (
 from vultron.core.behaviors.embargo.proposal_index import (
     record_embargo_proposal_index,
 )
-from vultron.core.models._helpers import _as_id, now_utc
+from vultron.core.models._helpers import _as_id
+from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.case_participant import CaseParticipant
 from vultron.core.models.embargo_consent import EmbargoConsent
 from vultron.core.models.embargo_event import EmbargoEvent
@@ -55,6 +63,11 @@ from vultron.core.states.participant_embargo_consent import (
     EmbargoConsentState,
 )
 from vultron.enums.roles import CVDRole
+from vultron.errors import (
+    VultronBTInternalError,
+    VultronValidationError,
+    VultronWiringError,
+)
 from vultron.semantic_registry import extract_event
 from vultron.wire.as2.factories import announce_vulnerability_case_activity
 from vultron.wire.as2.vocab.objects.case_participant import as_CaseParticipant
@@ -69,7 +82,7 @@ CASE_ID2 = "https://example.org/cases/case-announce-01"
 
 
 @pytest.fixture
-def store_for():
+def store_for() -> Iterator[Callable[[str], SqliteDataLayer]]:
     """Factory: the store belonging to a given actor.
 
     Each test class here executes as a different actor, and a BT's store follows
@@ -93,13 +106,13 @@ def store_for():
 
 
 @pytest.fixture
-def dl(store_for):
+def dl(store_for: Callable[[str], SqliteDataLayer]) -> SqliteDataLayer:
     """Default store: the new owner, whom most trees in this file execute as."""
     return store_for(NEW_OWNER_ID)
 
 
 @pytest.fixture
-def bridge(dl):
+def bridge(dl: SqliteDataLayer) -> BTBridge:
     return BTBridge(
         datalayer=dl,
         wire_render_port=As2WireRenderAdapter(),
@@ -125,7 +138,7 @@ class TestAcceptCaseOwnershipTransferNode:
     """
 
     @pytest.fixture
-    def bridge(self, dl):
+    def bridge(self, dl: SqliteDataLayer) -> BTBridge:
         from unittest.mock import MagicMock
 
         from vultron.adapters.driven.trigger_activity_adapter import (
@@ -140,7 +153,7 @@ class TestAcceptCaseOwnershipTransferNode:
         )
 
     @pytest.fixture(autouse=True)
-    def _entries_stubbed(self):
+    def _entries_stubbed(self) -> Iterator[None]:
         from unittest.mock import patch
 
         from vultron.core.behaviors.case.nodes.ownership_transfer import (
@@ -151,7 +164,9 @@ class TestAcceptCaseOwnershipTransferNode:
             yield
 
     @pytest.mark.spec("CM-21-002")
-    def test_transfers_ownership(self, bridge, dl) -> None:
+    def test_transfers_ownership(
+        self, bridge: BTBridge, dl: SqliteDataLayer
+    ) -> None:
         """Happy path: case.attributed_to updated to new_owner_id."""
         # The new owner is a participant: the Accept's guards admit only an
         # active transferee (CM-21-022), and the node refuses any other.
@@ -188,7 +203,7 @@ class TestAcceptCaseOwnershipTransferNode:
 
     @pytest.mark.spec("OID-01-006", "CM-21-024")
     def test_a_slash_spelled_new_owner_is_recorded_canonical(
-        self, bridge, dl
+        self, bridge: BTBridge, dl: SqliteDataLayer
     ) -> None:
         """The case's owner field takes the canonical spelling (#5919)."""
         participant = make(
@@ -218,7 +233,70 @@ class TestAcceptCaseOwnershipTransferNode:
         assert result.status == Status.SUCCESS, result.feedback_message
         assert cast(Any, dl.read(CASE_ID)).attributed_to == NEW_OWNER_ID
 
-    def test_idempotent_when_already_owned(self, bridge, dl) -> None:
+    @pytest.mark.spec("BTND-09-004")
+    @pytest.mark.parametrize(
+        ("fault", "internal"),
+        [
+            (VultronWiringError("no act instant"), True),
+            (VultronBTInternalError("nested commit crashed"), True),
+            (VultronValidationError("the ledger refused the entry"), False),
+        ],
+        ids=["wiring-fault", "nested-internal-error", "refusal"],
+    )
+    def test_a_fault_recording_the_transfer_is_internal_not_a_refusal(
+        self,
+        bridge: BTBridge,
+        dl: SqliteDataLayer,
+        fault: Exception,
+        internal: bool,
+    ) -> None:
+        """Our own fault recording the transfer leaves the tree (BTND-09-004).
+
+        A missing act instant or a crash inside the nested commit is ours, so
+        the bridge flags it as internal; a refused entry is still a plain
+        ``FAILURE``.  Either way the case keeps its old owner.
+        """
+        from unittest.mock import patch
+
+        from vultron.core.behaviors.case.nodes.ownership_transfer import (
+            _TransferCaseOwnershipNode,
+        )
+
+        participant = make(
+            CaseParticipant,
+            id_="https://example.org/participants/p-new-owner",
+            attributed_to=NEW_OWNER_ID,
+            context=CASE_ID,
+            case_roles=[CVDRole.COORDINATOR],
+        )
+        dl.create(participant)
+        dl.create(
+            make(
+                as_VulnerabilityCase,
+                id_=CASE_ID,
+                name="OT Node Fault",
+                attributed_to=ACTOR_ID,
+                actor_participant_index={NEW_OWNER_ID: participant.id_},
+            )
+        )
+        tree = AcceptCaseOwnershipTransferNode(
+            case_id=CASE_ID, new_owner_id=NEW_OWNER_ID, cause_id=CAUSE_ID
+        )
+
+        with patch.object(
+            _TransferCaseOwnershipNode,
+            "_record_consequences",
+            side_effect=fault,
+        ):
+            result = run_tree(bridge, tree=tree, actor_id=NEW_OWNER_ID)
+
+        assert result.status == Status.FAILURE
+        assert result.internal_error is internal
+        assert cast(Any, dl.read(CASE_ID)).attributed_to == ACTOR_ID
+
+    def test_idempotent_when_already_owned(
+        self, bridge: BTBridge, dl: SqliteDataLayer
+    ) -> None:
         """SUCCESS without mutation when case already has the new owner."""
         case = make(
             as_VulnerabilityCase,
@@ -233,7 +311,9 @@ class TestAcceptCaseOwnershipTransferNode:
         result = run_tree(bridge, tree=tree, actor_id=NEW_OWNER_ID)
         assert result.status == Status.SUCCESS
 
-    def test_fails_when_case_not_found(self, bridge, dl) -> None:
+    def test_fails_when_case_not_found(
+        self, bridge: BTBridge, dl: SqliteDataLayer
+    ) -> None:
         """FAILURE when case is absent from DataLayer."""
         tree = AcceptCaseOwnershipTransferNode(
             case_id="https://example.org/cases/missing",
@@ -247,7 +327,7 @@ class TestAcceptCaseOwnershipTransferNode:
     @pytest.mark.spec("CM-21-004")
     @pytest.mark.spec("CM-21-022")
     def test_raises_when_the_new_owner_has_no_participant_record(
-        self, bridge, dl
+        self, bridge: BTBridge, dl: SqliteDataLayer
     ) -> None:
         """A new owner the case holds no record for is a fault, not a skip.
 
@@ -288,7 +368,7 @@ class TestAcceptCaseOwnershipTransferNode:
     @pytest.mark.spec("CM-21-002")
     @pytest.mark.spec("CM-21-022")
     def test_grants_the_role_to_a_new_owner_held_only_inline(
-        self, bridge, dl
+        self, bridge: BTBridge, dl: SqliteDataLayer
     ) -> None:
         """The node reads the new owner's record as the Accept's guard does.
 
@@ -331,7 +411,7 @@ class TestAcceptCaseOwnershipTransferNode:
     @pytest.mark.spec("CM-21-004")
     @pytest.mark.spec("CM-21-023")
     def test_strips_the_role_from_an_old_owner_held_only_inline(
-        self, bridge, dl
+        self, bridge: BTBridge, dl: SqliteDataLayer
     ) -> None:
         """The outgoing owner's record is read through the same lookup.
 
@@ -385,7 +465,7 @@ class TestAcceptCaseOwnershipTransferNode:
 
     @pytest.mark.spec("CM-21-011")
     def test_recorded_offer_node_fails_without_a_recorded_offer(
-        self, bridge, dl
+        self, bridge: BTBridge, dl: SqliteDataLayer
     ) -> None:
         """The recorded-Offer variant names no owner it cannot read, so it
         fails and leaves ownership unchanged rather than guessing one."""
@@ -405,7 +485,9 @@ class TestAcceptCaseOwnershipTransferNode:
         assert _as_id(refreshed.attributed_to) == ACTOR_ID
 
     @pytest.mark.spec("CM-21-002")
-    def test_grants_case_owner_role_to_participant(self, bridge, dl) -> None:
+    def test_grants_case_owner_role_to_participant(
+        self, bridge: BTBridge, dl: SqliteDataLayer
+    ) -> None:
         """New owner's participant record gains CVDRole.CASE_OWNER on transfer."""
         participant = make(
             CaseParticipant,
@@ -437,7 +519,7 @@ class TestAcceptCaseOwnershipTransferNode:
     @pytest.mark.spec("CM-21-003")
     @pytest.mark.spec("CM-21-008")
     def test_strips_case_owner_role_from_previous_owner(
-        self, bridge, dl
+        self, bridge: BTBridge, dl: SqliteDataLayer
     ) -> None:
         """Previous owner's participant loses CVDRole.CASE_OWNER on transfer (CM-21-003)."""
         old_owner_participant = make(
@@ -480,7 +562,9 @@ class TestAcceptCaseOwnershipTransferNode:
 
     @pytest.mark.spec("CM-21-001")
     @pytest.mark.spec("CM-21-023")
-    def test_at_most_one_case_owner_after_transfer(self, bridge, dl) -> None:
+    def test_at_most_one_case_owner_after_transfer(
+        self, bridge: BTBridge, dl: SqliteDataLayer
+    ) -> None:
         """Exactly one participant holds CVDRole.CASE_OWNER after transfer (CM-21-001)."""
         old_owner_participant = make(
             CaseParticipant,
@@ -524,7 +608,9 @@ class TestAcceptCaseOwnershipTransferNode:
         assert len(owners) == 1
         assert owners[0].id_ == new_owner_participant.id_
 
-    def test_atomic_rollback_on_save_failure(self, bridge, dl) -> None:
+    def test_atomic_rollback_on_save_failure(
+        self, bridge: BTBridge, dl: SqliteDataLayer
+    ) -> None:
         """Failed save_many leaves both participants unchanged (CM-21-004)."""
         from unittest.mock import patch
 
@@ -579,7 +665,9 @@ class TestAcceptCaseOwnershipTransferNode:
         )
 
 
-def _owned_case(dl) -> tuple[CaseParticipant, CaseParticipant]:
+def _owned_case(
+    dl: SqliteDataLayer,
+) -> tuple[CaseParticipant, CaseParticipant]:
     """A case ACTOR_ID owns, with NEW_OWNER_ID as a plain participant."""
     old = make(
         CaseParticipant,
@@ -614,7 +702,7 @@ class TestTransferRecordsEachChange:
 
     @pytest.mark.spec("CLP-07-013")
     def test_without_the_trigger_port_nothing_is_written(
-        self, bridge, dl
+        self, bridge: BTBridge, dl: SqliteDataLayer
     ) -> None:
         """No entry can be built, so the transfer writes nothing (ARCH-15-001)."""
         old, new = _owned_case(dl)
@@ -633,17 +721,16 @@ class TestTransferRecordsEachChange:
         assert cast(Any, dl.read(old.id_)).has_role(CVDRole.CASE_OWNER)
         assert not cast(Any, dl.read(new.id_)).has_role(CVDRole.CASE_OWNER)
 
-    @pytest.mark.spec("CLP-07-013")
-    def test_an_entry_that_does_not_commit_fails_the_transfer(
-        self, dl
-    ) -> None:
+    def _transfer_with_commit(
+        self, dl: SqliteDataLayer, side_effect: Exception
+    ) -> BTExecutionResult:
+        """Run the transfer with each entry's commit raising *side_effect*."""
         from unittest.mock import MagicMock, patch
 
         from vultron.adapters.driven.trigger_activity_adapter import (
             TriggerActivityAdapter,
         )
 
-        old, new = _owned_case(dl)
         port = MagicMock(spec=TriggerActivityAdapter)
         port.record_case_participant_updated.return_value = ("urn:x", "{}")
         bridge = BTBridge(datalayer=dl, trigger_activity=port)
@@ -651,9 +738,9 @@ class TestTransferRecordsEachChange:
         with patch(
             "vultron.core.behaviors.case.nodes.ownership_transfer_apply"
             ".commit_emitted_activity",
-            side_effect=RuntimeError("ledger commit failed"),
+            side_effect=side_effect,
         ):
-            result = run_tree(
+            return run_tree(
                 bridge,
                 tree=AcceptCaseOwnershipTransferNode(
                     case_id=CASE_ID,
@@ -663,6 +750,19 @@ class TestTransferRecordsEachChange:
                 actor_id=NEW_OWNER_ID,
             )
 
+    @pytest.mark.spec("CLP-07-013")
+    def test_an_entry_that_does_not_commit_fails_the_transfer(
+        self, dl: SqliteDataLayer
+    ) -> None:
+
+        from vultron.errors import VultronLedgerCommitRefusedError
+
+        old, new = _owned_case(dl)
+
+        result = self._transfer_with_commit(
+            dl, VultronLedgerCommitRefusedError("ledger commit failed")
+        )
+
         assert result.status == Status.FAILURE
         assert result.internal_error is False
         # The entries commit before the change is saved: no change without
@@ -671,11 +771,33 @@ class TestTransferRecordsEachChange:
         assert cast(Any, dl.read(old.id_)).has_role(CVDRole.CASE_OWNER)
         assert not cast(Any, dl.read(new.id_)).has_role(CVDRole.CASE_OWNER)
 
-    @pytest.mark.spec("CLP-07-013")
-    def test_an_entry_that_cannot_be_built_fails_the_transfer(
-        self, dl
+    @pytest.mark.spec("BTND-09-004")
+    def test_a_store_fault_committing_an_entry_is_internal_not_a_refusal(
+        self, dl: SqliteDataLayer
     ) -> None:
-        """A port error is a FAILURE with nothing changed, not a crash."""
+        """A plain ``RuntimeError`` from the store is not the ledger's refusal."""
+        old, new = _owned_case(dl)
+
+        result = self._transfer_with_commit(
+            dl, RuntimeError("database is locked")
+        )
+
+        assert result.status == Status.FAILURE
+        assert result.internal_error is True
+        assert _as_id(cast(Any, dl.read(CASE_ID)).attributed_to) == ACTOR_ID
+        assert cast(Any, dl.read(old.id_)).has_role(CVDRole.CASE_OWNER)
+        assert not cast(Any, dl.read(new.id_)).has_role(CVDRole.CASE_OWNER)
+
+    @pytest.mark.spec("CLP-07-013")
+    @pytest.mark.spec("BTND-09-004")
+    def test_an_entry_that_cannot_be_built_is_internal_and_changes_nothing(
+        self, dl: SqliteDataLayer
+    ) -> None:
+        """A build error is our own misuse, never a refusal; nothing changes.
+
+        ``VultronActivityConstructionError`` is not a ``VultronRefusalError``,
+        so it leaves the tree as internal, and the act keeps nothing.
+        """
         from unittest.mock import MagicMock
 
         from vultron.adapters.driven.trigger_activity_adapter import (
@@ -699,7 +821,7 @@ class TestTransferRecordsEachChange:
         )
 
         assert result.status == Status.FAILURE
-        assert result.internal_error is False
+        assert result.internal_error is True
         assert _as_id(cast(Any, dl.read(CASE_ID)).attributed_to) == ACTOR_ID
         assert cast(Any, dl.read(old.id_)).has_role(CVDRole.CASE_OWNER)
         assert not cast(Any, dl.read(new.id_)).has_role(CVDRole.CASE_OWNER)
@@ -711,7 +833,7 @@ class TestTransferRecordsEachChange:
 
 
 @pytest.fixture
-def case():
+def case() -> VulnerabilityCase:
     return make(
         as_VulnerabilityCase,
         attributed_to=CASE_OWNER_ID,
@@ -742,7 +864,9 @@ def _announce_event_for(
 
 
 @pytest.fixture
-def announce_event(case) -> AnnounceVulnerabilityCaseReceivedEvent:
+def announce_event(
+    case: VulnerabilityCase,
+) -> AnnounceVulnerabilityCaseReceivedEvent:
     return _announce_event_for(case)
 
 
@@ -750,13 +874,19 @@ class TestSeedAnnouncedCaseNode:
     """Unit tests for SeedAnnouncedCaseNode."""
 
     @pytest.fixture
-    def dl(self, store_for):
+    def dl(
+        self, store_for: Callable[[str], SqliteDataLayer]
+    ) -> SqliteDataLayer:
         """This class executes as ACTOR_ID, so that is its store."""
         return store_for(ACTOR_ID)
 
     @pytest.mark.spec("CM-06-002")
     def test_saves_case_when_absent(
-        self, bridge, dl, case, announce_event
+        self,
+        bridge: BTBridge,
+        dl: SqliteDataLayer,
+        case: VulnerabilityCase,
+        announce_event: AnnounceVulnerabilityCaseReceivedEvent,
     ) -> None:
         """MV-10-003: case is persisted when not yet in DataLayer."""
         assert dl.read(CASE_ID2) is None
@@ -772,7 +902,11 @@ class TestSeedAnnouncedCaseNode:
     @pytest.mark.spec("PCR-02-004")
     @pytest.mark.spec("PCR-07-002")
     def test_replaces_a_case_already_present(
-        self, bridge, dl, case, announce_event
+        self,
+        bridge: BTBridge,
+        dl: SqliteDataLayer,
+        case: VulnerabilityCase,
+        announce_event: AnnounceVulnerabilityCaseReceivedEvent,
     ) -> None:
         """PCR-02-004: a copy the guard admitted replaces the held case."""
         copy = _owned(case)
@@ -791,7 +925,12 @@ class TestSeedAnnouncedCaseNode:
         )
 
     def test_replacing_a_held_case_logs_at_info(
-        self, bridge, dl, case, announce_event, caplog
+        self,
+        bridge: BTBridge,
+        dl: SqliteDataLayer,
+        case: VulnerabilityCase,
+        announce_event: AnnounceVulnerabilityCaseReceivedEvent,
+        caplog: pytest.LogCaptureFixture,
     ) -> None:
         """Replacing a held case is a state change, so INFO (SL-04-007).
 
@@ -820,7 +959,10 @@ class TestSeedAnnouncedCaseNode:
         assert all(r.levelno == logging.INFO for r in replace_records)
 
     def test_persisted_case_has_no_inline_participants(
-        self, bridge, dl, announce_event
+        self,
+        bridge: BTBridge,
+        dl: SqliteDataLayer,
+        announce_event: AnnounceVulnerabilityCaseReceivedEvent,
     ) -> None:
         """Persisted VulnerabilityCase must not carry inline CaseParticipant objects.
 
@@ -849,7 +991,7 @@ class TestSeedAnnouncedCaseNode:
             name="Inline Participant Write-Path Test",
         )
         case_with_inline.actor_participant_index[actor_id] = participant_id
-        case_with_inline.case_participants.append(inline_participant)  # type: ignore[arg-type]
+        case_with_inline.case_participants.append(inline_participant)
 
         tree = SeedAnnouncedCaseNode(
             case_id=CASE_ID2,
@@ -862,7 +1004,7 @@ class TestSeedAnnouncedCaseNode:
         assert result.status == Status.SUCCESS
 
         stored = dl.read(CASE_ID2)
-        assert stored is not None
+        assert isinstance(stored, VulnerabilityCase)
         for ref in stored.case_participants:
             assert isinstance(ref, str), (
                 "Persisted case_participants must contain only string IDs; "
@@ -873,7 +1015,9 @@ class TestSeedAnnouncedCaseNode:
             "Standalone CaseParticipant record must be stored alongside the case"
         )
 
-    def _replace_with(self, bridge, copy: as_VulnerabilityCase) -> None:
+    def _replace_with(
+        self, bridge: BTBridge, copy: as_VulnerabilityCase
+    ) -> None:
         event = _announce_event_for(copy)
         tree = SeedAnnouncedCaseNode(
             case_id=CASE_ID2, case_obj=copy, request=event
@@ -885,7 +1029,11 @@ class TestSeedAnnouncedCaseNode:
     @pytest.mark.spec("EP-09-007")
     @pytest.mark.parametrize("copy_first", [True, False])
     def test_a_copy_keeps_the_invite_this_replica_indexed(
-        self, bridge, dl, case, copy_first: bool
+        self,
+        bridge: BTBridge,
+        dl: SqliteDataLayer,
+        case: VulnerabilityCase,
+        copy_first: bool,
     ) -> None:
         """The index ends the same whether the copy or the Invite came first.
 
@@ -922,7 +1070,7 @@ class TestSeedAnnouncedCaseNode:
     @pytest.mark.spec("EP-08-003")
     @pytest.mark.spec("EP-09-007")
     def test_a_copy_keeps_the_union_of_both_indexes_less_the_decided(
-        self, bridge, dl, case
+        self, bridge: BTBridge, dl: SqliteDataLayer, case: VulnerabilityCase
     ) -> None:
         """The held and copied entries merge; a decided proposal leaves.
 
@@ -974,7 +1122,7 @@ class TestSeedAnnouncedCaseNode:
     @pytest.mark.spec("EP-08-003")
     @pytest.mark.spec("EP-08-004")
     def test_a_copy_whose_embargo_terminated_drops_every_index_entry(
-        self, bridge, dl, case
+        self, bridge: BTBridge, dl: SqliteDataLayer, case: VulnerabilityCase
     ) -> None:
         """Nothing is proposed once an embargo terminated, recorded or not."""
         ended = make(
@@ -1005,7 +1153,7 @@ class TestSeedAnnouncedCaseNode:
         assert stored.pending_embargo_proposal_index == {}
 
     def test_a_record_under_the_case_id_that_is_no_case_is_not_replaced(
-        self, bridge, dl, case
+        self, bridge: BTBridge, dl: SqliteDataLayer, case: VulnerabilityCase
     ) -> None:
         """The replacement raises rather than keep an empty index."""
         copy = _owned(case)
@@ -1029,7 +1177,7 @@ class TestSeedAnnouncedCaseNode:
 
     @pytest.mark.spec("EMB-18-003")
     def test_stores_the_inline_embargo_the_case_names(
-        self, bridge, dl
+        self, bridge: BTBridge, dl: SqliteDataLayer
     ) -> None:
         """An inline active embargo becomes a record this store can read."""
         embargo = make(
@@ -1055,7 +1203,9 @@ class TestSeedAnnouncedCaseNode:
         assert dl.read(CASE_ID2) is not None
 
     @pytest.mark.spec("EMB-18-003")
-    def test_refuses_a_case_naming_an_unheld_embargo(self, bridge, dl) -> None:
+    def test_refuses_a_case_naming_an_unheld_embargo(
+        self, bridge: BTBridge, dl: SqliteDataLayer
+    ) -> None:
         """A bare embargo id this store cannot read is refused, not seeded."""
         case = make(
             as_VulnerabilityCase,
@@ -1076,7 +1226,7 @@ class TestSeedAnnouncedCaseNode:
 
     @pytest.mark.spec("EMB-18-003")
     def test_refuses_a_reannounce_naming_an_unheld_embargo(
-        self, bridge, dl, case
+        self, bridge: BTBridge, dl: SqliteDataLayer, case: VulnerabilityCase
     ) -> None:
         """An already-held case is left as stored, participants included."""
         dl.create(case)
@@ -1111,43 +1261,36 @@ class TestSeedAnnouncedCaseNode:
         result = run_tree(bridge, tree=tree, actor_id=ACTOR_ID, activity=event)
         assert result.status == Status.FAILURE
         stored = dl.read(CASE_ID2)
-        assert stored is not None
+        assert isinstance(stored, VulnerabilityCase)
         assert stored.active_embargo is None
         assert dl.read(participant_id) is None
 
 
 # ---------------------------------------------------------------------------
-# EmitInviteActorToCaseNode._read_suggested_roles (AC-3, Issue-1405)
+# The CASE_MANAGER's stub Invite for the Case Owner's Invite (ADR-0199)
 # ---------------------------------------------------------------------------
 
 INVITEE_ID = "https://example.org/actors/invitee-ac3"
 AC3_CASE_ID = "https://example.org/cases/ac3-case"
 
 
-class TestEmitInviteActorToCaseNodeReadSuggestedRoles:
-    """AC-3: _read_suggested_roles() returns None when suggested_roles absent."""
-
-    def setup_method(self):
-        py_trees.blackboard.Blackboard.enable_activity_stream()
-        self.node = EmitInviteActorToCaseNode(
-            invitee_id=INVITEE_ID,
-            case_id=AC3_CASE_ID,
-        )
-        self.node.setup()
-
-    def teardown_method(self):
-        py_trees.blackboard.Blackboard.disable_activity_stream()
-        py_trees.blackboard.Blackboard.clear()
-
-    def test_returns_none_when_key_absent(self):
-        """AC-3: _read_suggested_roles() returns None on KeyError (key not set)."""
-        result = self.node._read_suggested_roles()
-        assert result is None, (
-            f"AC-3: expected None when suggested_roles absent, got {result!r}"
-        )
+#: The owner's Invite the stub Invite under test carries out.
+_OWNER_INVITE_ID = "https://example.org/activities/owner-invite"
 
 
-class TestEmitInviteActorToCaseNodeQueuesBeforeCommitting:
+def _stub_emit(roles: list[str], *, credits_sender: bool) -> Behaviour:
+    """The stub Invite emit, with the act's keys seeded (BTND-01-008)."""
+    return with_act_keys(
+        EmitOwnerDecidedStubInviteNode(roles, credits_sender=credits_sender),
+        {
+            CASE_ID_KEY: AC3_CASE_ID,
+            INVITEE_ID_KEY: INVITEE_ID,
+            SENDER_ID_KEY: NEW_OWNER_ID,
+        },
+    )
+
+
+class TestStubInviteQueuesBeforeCommitting:
     """AC-3 (#3821): the emitting tree's commit is the Invite's only commit.
 
     The CASE_MANAGER builds the Invite, appends it to its outbox, then
@@ -1156,14 +1299,16 @@ class TestEmitInviteActorToCaseNodeQueuesBeforeCommitting:
     """
 
     @pytest.fixture
-    def dl(self, store_for):
+    def dl(
+        self, store_for: Callable[[str], SqliteDataLayer]
+    ) -> SqliteDataLayer:
         return store_for(ACTOR_ID)
 
     @pytest.mark.spec("CM-17-015")
     @pytest.mark.spec("CM-17-006")
     def test_invite_has_no_cc_and_is_appended_to_the_outbox_before_the_commit(
-        self, dl, monkeypatch
-    ):
+        self, dl: SqliteDataLayer, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         from vultron.adapters.driven.trigger_activity_adapter import (
             TriggerActivityAdapter,
         )
@@ -1189,7 +1334,7 @@ class TestEmitInviteActorToCaseNodeQueuesBeforeCommitting:
         ledger_at_append: list[list[str | None]] = []
         original_append = SqliteDataLayer.outbox_append
 
-        def _spy(self_dl, activity_id):
+        def _spy(self_dl: SqliteDataLayer, activity_id: str) -> bool:
             ledger_at_append.append(
                 [e.payload_snapshot.get("id") for e in _invite_entries()]
             )
@@ -1197,11 +1342,10 @@ class TestEmitInviteActorToCaseNodeQueuesBeforeCommitting:
 
         monkeypatch.setattr(SqliteDataLayer, "outbox_append", _spy)
 
-        node = EmitInviteActorToCaseNode(
-            invitee_id=INVITEE_ID,
-            case_id=AC3_CASE_ID,
-            attributed_to=NEW_OWNER_ID,
-            roles=["vendor"],
+        # The Owner's Invite the stub carries out (CM-24-012), as the
+        # received run places it.
+        received = SimpleNamespace(
+            activity_id=_OWNER_INVITE_ID, actor_id=NEW_OWNER_ID
         )
         result = run_tree(
             BTBridge(
@@ -1210,8 +1354,9 @@ class TestEmitInviteActorToCaseNodeQueuesBeforeCommitting:
                 wire_render_port=As2WireRenderAdapter(),
                 sync_port=SyncActivityAdapter(dl),
             ),
-            tree=node,
+            tree=_stub_emit(["vendor"], credits_sender=True),
             actor_id=ACTOR_ID,
+            activity=received,
         )
         assert result.status == Status.SUCCESS
 
@@ -1222,6 +1367,7 @@ class TestEmitInviteActorToCaseNodeQueuesBeforeCommitting:
         assert getattr(invite, "cc", None) in (None, [])
         assert getattr(invite, "actor", None) == ACTOR_ID
         assert getattr(invite, "attributed_to", None) == NEW_OWNER_ID
+        assert getattr(invite, "in_reply_to", None) == _OWNER_INVITE_ID
 
         entries = _invite_entries()
         assert [e.payload_snapshot.get("id") for e in entries] == [invite_id]
@@ -1230,16 +1376,20 @@ class TestEmitInviteActorToCaseNodeQueuesBeforeCommitting:
         assert ledger_at_append == [[]]
 
 
-class TestEmitInviteActorToCaseNodeRefusesAnUnheldCase:
+class TestStubInviteRefusesAnUnheldCase:
     """The stub Invite's preview is built from the case, so the node builds
     none for a case this actor does not hold (CM-17-010, ADR-0205)."""
 
     @pytest.fixture
-    def dl(self, store_for):
+    def dl(
+        self, store_for: Callable[[str], SqliteDataLayer]
+    ) -> SqliteDataLayer:
         return store_for(ACTOR_ID)
 
     @pytest.mark.spec("CM-17-010")
-    def test_fails_and_sends_nothing_without_the_case(self, dl):
+    def test_fails_and_sends_nothing_without_the_case(
+        self, dl: SqliteDataLayer
+    ) -> None:
         from unittest.mock import MagicMock
 
         from vultron.adapters.driven.trigger_activity_adapter import (
@@ -1253,96 +1403,16 @@ class TestEmitInviteActorToCaseNodeRefusesAnUnheldCase:
             wire_render_port=As2WireRenderAdapter(),
             sync_port=SyncActivityAdapter(dl),
         )
-        node = EmitInviteActorToCaseNode(
-            invitee_id=INVITEE_ID, case_id=AC3_CASE_ID, roles=["vendor"]
+        result = run_tree(
+            bridge,
+            tree=_stub_emit(["vendor"], credits_sender=False),
+            actor_id=ACTOR_ID,
         )
-
-        result = run_tree(bridge, tree=node, actor_id=ACTOR_ID)
 
         assert result.status == Status.FAILURE
+        assert AC3_CASE_ID in result.feedback_message, result.feedback_message
         factory.invite_actor_to_case.assert_not_called()
         assert dl.outbox_list() == []
-
-
-class TestEmitInviteActorToCaseNodePassesRolesNoneToFactory:
-    """AC-2 (ISSUE-1406): factory.invite_actor_to_case() called with roles=None.
-
-    When ``suggested_roles`` is absent from the blackboard (as in the
-    ``create_accept_actor_recommendation_received_tree`` path), the node
-    must pass ``roles=None`` to the factory — no silent default substitution
-    (ADR-0032, BT-HELPER-01).
-    """
-
-    @pytest.fixture
-    def dl(self, store_for):
-        """This class executes as ACTOR_ID, so that is its store."""
-        return store_for(ACTOR_ID)
-
-    def test_invite_actor_to_case_called_with_roles_none(self, dl):
-        """AC-2: roles=None passed to factory when suggested_roles absent."""
-        from unittest.mock import MagicMock
-
-        from vultron.adapters.driven.trigger_activity_adapter import (
-            TriggerActivityAdapter,
-        )
-        from vultron.wire.as2.vocab.objects.vulnerability_case import (
-            as_VulnerabilityCase,
-        )
-
-        # attributed_to triggers genesis_hash computation so the internal
-        # commit_log_entry_tree inside EmitInviteActorToCaseNode can bootstrap.
-        case = make(
-            as_VulnerabilityCase,
-            id_=AC3_CASE_ID,
-            name="AC2 test case",
-            attributed_to=ACTOR_ID,
-        )
-        dl.create(case)
-
-        mock_factory = MagicMock(spec=TriggerActivityAdapter)
-        mock_factory.invite_actor_to_case.return_value = (
-            "urn:uuid:ac2-invite-001",
-            json.dumps(
-                {
-                    "id_": "urn:uuid:ac2-invite-001",
-                    "type": "Invite",
-                    "actor": ACTOR_ID,
-                    # The real factory always emits ``published``; the commit
-                    # boundary requires it (CLP-07-011).
-                    "published": now_utc().isoformat(),
-                    "object_": {
-                        "type": "VulnerabilityCase",
-                        "id_": AC3_CASE_ID,
-                    },
-                    "target": {"type": "CoreActor", "id_": INVITEE_ID},
-                    "context": AC3_CASE_ID,
-                }
-            ),
-        )
-
-        bridge = BTBridge(
-            datalayer=dl,
-            trigger_activity=mock_factory,
-            wire_render_port=As2WireRenderAdapter(),
-            sync_port=SyncActivityAdapter(dl),
-        )
-        node = EmitInviteActorToCaseNode(
-            invitee_id=INVITEE_ID,
-            case_id=AC3_CASE_ID,
-        )
-        result = run_tree(bridge, tree=node, actor_id=ACTOR_ID)
-
-        assert result.status == Status.SUCCESS
-        mock_factory.invite_actor_to_case.assert_called_once()
-        call_kwargs = mock_factory.invite_actor_to_case.call_args
-        actual_roles = call_kwargs.kwargs.get(
-            "roles",
-            call_kwargs.args[3] if len(call_kwargs.args) > 3 else "MISSING",
-        )
-        assert actual_roles is None, (
-            f"AC-2: invite_actor_to_case must be called with roles=None "
-            f"when suggested_roles is absent, got {actual_roles!r}"
-        )
 
 
 # ---------------------------------------------------------------------------
@@ -1404,7 +1474,9 @@ class TestEmitOwnershipTransferNodes:
     """
 
     @pytest.mark.spec("CM-21-005", "DL-08-003")
-    def test_emit_offer_to_is_case_actor_id(self, store_for):
+    def test_emit_offer_to_is_case_actor_id(
+        self, store_for: Callable[[str], SqliteDataLayer]
+    ) -> None:
         """AC-5a: EmitProposeCaseOwnershipTransferNode sets to=[case_actor_id]."""
         dl = store_for(_OT_OWNER_ID)
         from vultron.adapters.driven.trigger_activity_adapter import (
@@ -1447,21 +1519,56 @@ class TestEmitOwnershipTransferNodes:
         assert "attributedTo" not in activity
         # Queued in the owner's own outbox, not the CASE_MANAGER's.
         assert activity["id"] in dl.outbox_list()
-        # The inner Offer names the transferee as its target, carried inline
-        # as an Actor, never a bare id (DL-08-003).
-        inner = activity.get("object")
-        assert isinstance(inner, dict) and inner.get("type") == "Offer"
-        target = inner.get("target")
+        # The Owner's own Offer of the case names the transferee as its
+        # target, carried inline as an Actor, never a bare id (DL-08-003,
+        # ADR-0199).
+        assert activity.get("type") == "Offer"
+        assert activity.get("object", {}).get("type") == "VulnerabilityCase"
+        assert activity.get("to") == [_OT_CASE_ACTOR_ID]
+        target = activity.get("target")
         assert isinstance(target, dict), (
-            f"the inner Offer must carry the transferee inline; got {target!r}"
+            f"the Owner's Offer must carry the transferee inline; got {target!r}"
         )
         assert target.get("id") == _OT_TRANSFEREE_ID, (
-            f"the inner Offer must name the transferee ({_OT_TRANSFEREE_ID}); "
-            f"got target={target!r}"
+            f"the Owner's Offer must name the transferee ({_OT_TRANSFEREE_ID});"
+            f" got target={target!r}"
         )
 
+    @pytest.mark.spec("CM-21-005")
+    @pytest.mark.spec("PCR-08-011")
+    def test_emit_offer_with_no_case_manager_sends_nothing(
+        self, store_for: Callable[[str], SqliteDataLayer]
+    ) -> None:
+        """The Owner's Offer has the transferee's shape, so a case with no
+        CASE_MANAGER to address fails the emit rather than reach the
+        transferee directly (CM-24-014)."""
+        dl = store_for(_OT_OWNER_ID)
+        from vultron.adapters.driven.trigger_activity_adapter import (
+            TriggerActivityAdapter,
+        )
+        from vultron.core.behaviors.case.nodes.ownership_transfer import (
+            EmitProposeCaseOwnershipTransferNode,
+        )
+
+        node = EmitProposeCaseOwnershipTransferNode(
+            case_id=_OT_CASE_ID, transferee_id=_OT_TRANSFEREE_ID
+        )
+        bridge = BTBridge(
+            datalayer=dl,
+            trigger_activity=TriggerActivityAdapter(dl),
+            wire_render_port=As2WireRenderAdapter(),
+            sync_port=SyncActivityAdapter(dl),
+        )
+        result = run_tree(bridge, tree=node, actor_id=_OT_OWNER_ID)
+
+        assert result.status == Status.FAILURE
+        assert "CASE_MANAGER" in node.feedback_message
+        assert dl.outbox_list() == []
+
     @pytest.mark.spec("CM-21-006")
-    def test_emit_accept_to_is_case_actor_id(self, store_for):
+    def test_emit_accept_to_is_case_actor_id(
+        self, store_for: Callable[[str], SqliteDataLayer]
+    ) -> None:
         """AC-5b: EmitAcceptCaseOwnershipTransferNode sets to=[case_actor_id].
 
         Uses a mock TriggerActivityAdapter to capture the ``to`` kwarg that

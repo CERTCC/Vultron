@@ -8,10 +8,14 @@ import io
 import json
 import sys
 import textwrap
+from pathlib import Path
+from typing import Any
 
 import pytest
 import yaml
+from _pytest.monkeypatch import MonkeyPatch
 
+from test.metadata._git_repo import commit_all, commit_base
 from test.support.git_repo import git, init_git_repo
 from vultron.metadata.specs import backstop
 from vultron.metadata.specs.backstop import (
@@ -66,7 +70,7 @@ DIFF = textwrap.dedent("""\
 
 
 @pytest.mark.spec("SR-12-001")
-def test_parse_diff_hunks_collects_new_side_lines():
+def test_parse_diff_hunks_collects_new_side_lines() -> None:
     changed, deleted = parse_diff_hunks(DIFF)
     assert changed == {"vultron/a/mod.py": {4, 5, 12, 22}}
     assert deleted == {"vultron/a/old.py"}
@@ -106,12 +110,12 @@ SOURCE = textwrap.dedent("""\
         (None, {"CONSTANT", "top_function", "SomeClass"}),
     ],
 )
-def test_changed_symbols(lines, expected):
+def test_changed_symbols(lines: set[int] | None, expected: set[str]) -> None:
     assert changed_symbols(ast.parse(SOURCE), lines) == expected
 
 
 @pytest.mark.spec("SR-12-002")
-def test_changed_symbols_skip_dunders():
+def test_changed_symbols_skip_dunders() -> None:
     tree = ast.parse("__all__ = ['x']\n")
     assert changed_symbols(tree, None) == set()
 
@@ -149,7 +153,7 @@ TEST_SOURCE = textwrap.dedent("""\
 
 
 @pytest.mark.spec("SR-12-003")
-def test_index_test_file_collects_imports_and_markers():
+def test_index_test_file_collects_imports_and_markers() -> None:
     info = index_test_file("test/test_x.py", TEST_SOURCE)
     assert info is not None
     assert {"vultron.a.mod", "vultron.b.other", "vultron.c"} <= info.modules
@@ -166,12 +170,12 @@ def test_index_test_file_collects_imports_and_markers():
     }
 
 
-def test_index_test_file_ignores_syntax_errors():
+def test_index_test_file_ignores_syntax_errors() -> None:
     assert index_test_file("test/test_bad.py", "def (:\n") is None
 
 
 @pytest.mark.spec("SR-12-003")
-def test_mirror_tests():
+def test_mirror_tests() -> None:
     tests = [
         "test/a/test_mod.py",
         "test/a/mod/test_one.py",
@@ -193,7 +197,7 @@ def test_mirror_tests():
 # ---------------------------------------------------------------------------
 
 
-def _req(statement, rid="AA-01-001"):
+def _req(statement: str, rid: str = "AA-01-001") -> Requirement:
     return Requirement(rid, rid[:5], rid[:2], statement)
 
 
@@ -217,7 +221,7 @@ def _req(statement, rid="AA-01-001"):
         ("A `Manifest` MUST hold.", {"Manifest"}),
     ],
 )
-def test_mentions(statement, expected):
+def test_mentions(statement: str, expected: set[str]) -> None:
     symbols = {"SomeClass", "top_function", "run", "registry", "Manifest"}
     assert mentions(_req(statement), "vultron/a/mod.py", symbols) == expected
 
@@ -235,7 +239,7 @@ REQS = [
 ]
 
 
-def _tests():
+def _tests() -> dict[str, TestFile]:
     sources = {
         "test/x/test_symbol.py": (
             "import pytest\nfrom vultron.a.mod import SomeClass\n"
@@ -254,14 +258,14 @@ def _tests():
     return {p: info for p, info in index.items() if info is not None}
 
 
-def _change(lines=None):
+def _change(lines: set[int] | None = None) -> FileChange:
     return FileChange("vultron/a/mod.py", SOURCE, lines)
 
 
 @pytest.mark.spec("SR-12-017")
 @pytest.mark.spec("SR-12-003")
 @pytest.mark.spec("SR-12-004")
-def test_analyze_tiers():
+def test_analyze_tiers() -> None:
     report = analyze([_change({13})], _tests(), REQS)
     assert set(report.must) == {"AA-01", "AA-02", "BB-01"}
     assert set(report.info) == {"CC-01"}
@@ -273,7 +277,7 @@ def test_analyze_tiers():
 
 @pytest.mark.spec("SR-12-020")
 @pytest.mark.spec("SR-12-009")
-def test_hub_symbol_import_hits_demoted_to_info():
+def test_hub_symbol_import_hits_demoted_to_info() -> None:
     report = analyze([_change({13})], _tests(), REQS, hub_threshold=0)
     assert report.hubs == {"SomeClass": 1}
     assert set(report.must) == {"AA-02", "BB-01"}  # mirror and mention stay
@@ -282,14 +286,14 @@ def test_hub_symbol_import_hits_demoted_to_info():
 
 
 @pytest.mark.spec("SR-12-009")
-def test_hub_threshold_not_exceeded_keeps_must():
+def test_hub_threshold_not_exceeded_keeps_must() -> None:
     report = analyze([_change({13})], _tests(), REQS, hub_threshold=1)
     assert report.hubs == {}
     assert "AA-01" in report.must
 
 
 @pytest.mark.spec("SR-12-021")
-def test_render_text_names_hubs():
+def test_render_text_names_hubs() -> None:
     report = analyze([_change({13})], _tests(), REQS, hub_threshold=0)
     assert (
         "hub symbols (imported by >0 test files; hits shown as "
@@ -300,7 +304,7 @@ def test_render_text_names_hubs():
 
 
 @pytest.mark.spec("SR-12-003")
-def test_analyze_changed_test_markers_only_in_changed_nodes():
+def test_analyze_changed_test_markers_only_in_changed_nodes() -> None:
     source = (
         "import pytest\n"
         '@pytest.mark.spec("DD-01-001")\ndef test_a(): pass\n'
@@ -312,22 +316,23 @@ def test_analyze_changed_test_markers_only_in_changed_nodes():
 
 
 @pytest.mark.spec("SR-12-007")
-def test_analyze_reports_files_without_signal():
+def test_analyze_reports_files_without_signal() -> None:
     change = FileChange("vultron/z/lonely.py", "def lonely_fn(): pass\n")
     report = analyze([change, _change()], _tests(), REQS)
     assert report.no_signal == ["vultron/z/lonely.py"]
 
 
-def test_changed_nodes_whole_file():
+def test_changed_nodes_whole_file() -> None:
     assert len(changed_nodes(ast.parse(SOURCE), None)) == 3
 
 
 @pytest.mark.spec("SR-12-005")
-def test_render_text_sections():
+def test_render_text_sections() -> None:
     report = analyze([_change({13})], _tests(), REQS)
     text = render_text(report)
     assert "MUST (3 groups)" in text
-    assert "AA-01" in text and "AA-01-001" in text
+    assert "AA-01" in text
+    assert "AA-01-001" in text
     assert "INFO (1 groups): CC-01(1)" in text
 
 
@@ -347,18 +352,18 @@ MANIFEST = textwrap.dedent("""\
 
 
 @pytest.mark.spec("SR-12-006")
-def test_parse_manifest():
+def test_parse_manifest() -> None:
     manifest = parse_manifest(MANIFEST, {"ARCH", "CS", "BB", "AA"})
     assert manifest.loaded == {"AA-01-001", "ARCH", "CS", "BB", "ZZ-09"}
     assert manifest.dismissed == {"DD-01", "EE-01"}
 
 
-def _hit(group, *reqs):
+def _hit(group: str, *reqs: Any) -> GroupHit:
     return GroupHit(group, group[:2], set(reqs), set())
 
 
 @pytest.mark.spec("SR-12-019")
-def test_unresolved_groups():
+def test_unresolved_groups() -> None:
     manifest = parse_manifest(MANIFEST, {"ARCH", "CS", "BB", "AA"})
     must = {
         "AA-01": _hit("AA-01", "AA-01-001"),
@@ -415,7 +420,7 @@ SPEC_YAML = {
 
 
 @pytest.fixture
-def repo(tmp_path, monkeypatch):
+def repo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     (tmp_path / "pyproject.toml").write_text("[project]\nname='x'\n")
     (tmp_path / "specs").mkdir()
     (tmp_path / "specs" / "aa.yaml").write_text(yaml.safe_dump(SPEC_YAML))
@@ -430,7 +435,9 @@ def repo(tmp_path, monkeypatch):
     return tmp_path
 
 
-def _main(monkeypatch, *argv, stdin=None):
+def _main(
+    monkeypatch: MonkeyPatch, *argv: Any, stdin: str | None = None
+) -> int:
     monkeypatch.setattr(sys, "argv", ["spec-backstop", *argv])
     if stdin is not None:
         monkeypatch.setattr(sys, "stdin", io.StringIO(stdin))
@@ -441,7 +448,11 @@ def _main(monkeypatch, *argv, stdin=None):
 @pytest.mark.spec("SR-12-018")
 @pytest.mark.spec("SR-12-001")
 @pytest.mark.spec("SR-12-005")
-def test_cli_paths_json(repo, monkeypatch, capsys):
+def test_cli_paths_json(
+    repo: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
     assert _main(monkeypatch, "--paths", "vultron/a/mod.py", "--json") == 0
     data = json.loads(capsys.readouterr().out)
     assert [g["group"] for g in data["must"]] == ["AA-01", "AA-02"]
@@ -450,7 +461,11 @@ def test_cli_paths_json(repo, monkeypatch, capsys):
 
 @pytest.mark.spec("SR-12-021")
 @pytest.mark.spec("SR-12-009")
-def test_cli_hub_threshold_flag(repo, monkeypatch, capsys):
+def test_cli_hub_threshold_flag(
+    repo: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
     (repo / "test" / "a" / "test_mod.py").write_text(
         "import pytest\nfrom vultron.a.mod import SomeClass\n"
         '@pytest.mark.spec("AA-02-001")\ndef test_c(): pass\n'
@@ -463,7 +478,11 @@ def test_cli_hub_threshold_flag(repo, monkeypatch, capsys):
 
 
 @pytest.mark.spec("SR-12-019")
-def test_cli_manifest_exit_codes(repo, monkeypatch, capsys):
+def test_cli_manifest_exit_codes(
+    repo: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
     manifest = "Loaded (selected): AA-01\n"
     code = _main(
         monkeypatch,
@@ -488,20 +507,32 @@ def test_cli_manifest_exit_codes(repo, monkeypatch, capsys):
 
 
 @pytest.mark.spec("SR-12-007")
-def test_cli_no_signal_note(repo, monkeypatch, capsys):
+def test_cli_no_signal_note(
+    repo: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
     assert _main(monkeypatch, "--paths", "vultron/z.py") == 0
     err = capsys.readouterr().err
     assert "no deterministic signal for: vultron/z.py" in err
 
 
 @pytest.mark.spec("SR-12-007")
-def test_cli_no_note_when_signal(repo, monkeypatch, capsys):
+def test_cli_no_note_when_signal(
+    repo: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
     assert _main(monkeypatch, "--paths", "vultron/a/mod.py") == 0
     assert "no deterministic signal" not in capsys.readouterr().err
 
 
 @pytest.mark.spec("SR-12-008")
-def test_cli_missing_manifest_exits_2(repo, monkeypatch, capsys):
+def test_cli_missing_manifest_exits_2(
+    repo: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
     code = _main(
         monkeypatch, "--paths", "vultron/a/mod.py", "--manifest", "nope.txt"
     )
@@ -510,18 +541,26 @@ def test_cli_missing_manifest_exits_2(repo, monkeypatch, capsys):
 
 
 @pytest.fixture
-def git_repo(repo, monkeypatch):
+def git_repo(repo: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     return init_git_repo(repo, monkeypatch)
 
 
 @pytest.mark.spec("SR-12-008")
-def test_cli_bad_base_exits_2(git_repo, monkeypatch, capsys):
+def test_cli_bad_base_exits_2(
+    git_repo: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
     assert _main(monkeypatch, "--base", "no-such-ref") == 2
     assert "no-such-ref" in capsys.readouterr().err
 
 
 @pytest.mark.spec("SR-12-001")
-def test_cli_git_mode_collects_all_change_kinds(git_repo, monkeypatch, capsys):
+def test_cli_git_mode_collects_all_change_kinds(
+    git_repo: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
     git(git_repo, "checkout", "-q", "-b", "feature")
     mod = git_repo / "vultron" / "a" / "mod.py"
     mod.write_text(mod.read_text().replace("return 2", "return 3"))
@@ -544,7 +583,9 @@ def test_cli_git_mode_collects_all_change_kinds(git_repo, monkeypatch, capsys):
 # ---------------------------------------------------------------------------
 
 
-def _pri(rid, priority, statement="names `vultron/a/mod.py`"):
+def _pri(
+    rid: str, priority: str, statement: str = "names `vultron/a/mod.py`"
+) -> Requirement:
     return Requirement(
         rid, rid[:5], rid[:2], statement, RFC2119Priority(priority)
     )
@@ -559,7 +600,7 @@ def _indexed(path: str, source: str) -> dict[str, TestFile]:
 
 @pytest.mark.spec("SR-12-010")
 @pytest.mark.parametrize("priority", ["SHOULD", "SHOULD_NOT", "MAY"])
-def test_should_only_group_is_advisory(priority):
+def test_should_only_group_is_advisory(priority: str) -> None:
     """A SHOULD cannot block: TRIG-05 forced a load with no obligation.
 
     Below the MUST tier means SHOULD, SHOULD_NOT and MAY alike (MS-02-003).
@@ -572,13 +613,13 @@ def test_should_only_group_is_advisory(priority):
 
 @pytest.mark.spec("SR-12-010")
 @pytest.mark.parametrize("priority", ["MUST", "MUST_NOT"])
-def test_mandatory_priorities_still_block(priority):
+def test_mandatory_priorities_still_block(priority: str) -> None:
     report = analyze([_change()], {}, [_pri("EE-01-001", priority)])
     assert "EE-01" in report.must
 
 
 @pytest.mark.spec("SR-12-010")
-def test_one_must_among_shoulds_keeps_the_group_blocking():
+def test_one_must_among_shoulds_keeps_the_group_blocking() -> None:
     """Only the mandatory ID blocks, and the group is not listed twice."""
     report = analyze(
         [_change()],
@@ -590,14 +631,14 @@ def test_one_must_among_shoulds_keeps_the_group_blocking():
 
 
 @pytest.mark.spec("SR-12-022")
-def test_logger_is_not_a_changed_symbol():
+def test_logger_is_not_a_changed_symbol() -> None:
     """`logger` is module boilerplate, and matched every `logger.info` spec."""
     tree = ast.parse("import logging\nlogger = logging.getLogger(__name__)\n")
     assert changed_symbols(tree, None) == set()
 
 
 @pytest.mark.spec("SR-12-011")
-def test_catch_all_suite_markers_are_advisory():
+def test_catch_all_suite_markers_are_advisory() -> None:
     """One import from a 17-group suite put 13 unrelated groups in MUST."""
     span = backstop.MONOLITH_GROUP_SPAN + 1
     ids = [f"G{i:02d}-01-001" for i in range(span)]
@@ -616,7 +657,7 @@ def test_catch_all_suite_markers_are_advisory():
 
 
 @pytest.mark.spec("SR-12-011")
-def test_suite_at_the_span_still_promotes():
+def test_suite_at_the_span_still_promotes() -> None:
     span = backstop.MONOLITH_GROUP_SPAN
     ids = [f"G{i:02d}-01-001" for i in range(span)]
     marks = ", ".join(f'"{i}"' for i in ids)
@@ -632,7 +673,7 @@ def test_suite_at_the_span_still_promotes():
 
 
 @pytest.mark.spec("SR-12-023")
-def test_no_python_source_says_exit_zero_is_not_coverage():
+def test_no_python_source_says_exit_zero_is_not_coverage() -> None:
     """A docs-only diff has no signal, and silence read as a pass."""
     report = analyze([], {}, REQS)
     text = render_text(report)
@@ -650,8 +691,11 @@ def test_no_python_source_says_exit_zero_is_not_coverage():
     "config", ["diff.mnemonicPrefix=true", "diff.noprefix=true"]
 )
 def test_git_config_cannot_rename_the_diff_prefixes(
-    git_repo, monkeypatch, capsys, config
-):
+    git_repo: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    config: str,
+) -> None:
     """Renamed prefixes parsed as no changes at all: exit 0 on any manifest."""
     git(git_repo, "config", *config.split("="))
     git(git_repo, "checkout", "-q", "-b", "feature")
@@ -666,8 +710,10 @@ def test_git_config_cannot_rename_the_diff_prefixes(
 
 @pytest.mark.spec("SR-12-024")
 def test_paths_accepts_a_file_that_does_not_exist_yet(
-    repo, monkeypatch, capsys
-):
+    repo: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
     """deepen-context runs --paths at planning time, before the file exists."""
     assert _main(monkeypatch, "--paths", "vultron/a/planned.py", "--json") == 0
     data = json.loads(capsys.readouterr().out)
@@ -675,13 +721,21 @@ def test_paths_accepts_a_file_that_does_not_exist_yet(
 
 
 @pytest.mark.spec("SR-12-012")
-def test_paths_outside_the_repo_is_still_an_error(repo, monkeypatch, capsys):
+def test_paths_outside_the_repo_is_still_an_error(
+    repo: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
     assert _main(monkeypatch, "--paths", "/etc/hostname") == 2
     assert "outside" in capsys.readouterr().err
 
 
 @pytest.mark.spec("SR-12-025")
-def test_unanalysed_path_is_reported(repo, monkeypatch, capsys):
+def test_unanalysed_path_is_reported(
+    repo: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
     """A docs path reported 0 files and exit 0 with nothing read and no note."""
     (repo / "docs").mkdir()
     (repo / "docs" / "x.md").write_text("# x\n")
@@ -693,7 +747,7 @@ def test_unanalysed_path_is_reported(repo, monkeypatch, capsys):
 
 
 @pytest.mark.spec("SR-12-026")
-def test_comma_in_a_reason_does_not_dismiss_the_next_id():
+def test_comma_in_a_reason_does_not_dismiss_the_next_id() -> None:
     """`BT-01 — irrelevant, CM-02 covers it` dismissed CM-02 and passed it."""
     manifest = parse_manifest(
         "Considered, skipped: BT-01 — irrelevant, CM-02 covers it\n",
@@ -703,7 +757,7 @@ def test_comma_in_a_reason_does_not_dismiss_the_next_id():
 
 
 @pytest.mark.spec("SR-12-013")
-def test_entries_after_a_reason_are_still_read():
+def test_entries_after_a_reason_are_still_read() -> None:
     """A reason ends at `;` or a sentence break, so later entries survive."""
     manifest = parse_manifest(
         "Loaded (selected): SR-07 — the tool; SR-12 — tiering, which matters\n"
@@ -713,3 +767,28 @@ def test_entries_after_a_reason_are_still_read():
     )
     assert manifest.loaded == {"SR-07", "SR-12"}
     assert manifest.dismissed == {"BW-01", "BW-03", "MS-13"}
+
+
+def test_the_diff_listings_name_a_non_ascii_path_by_its_real_name(
+    tmp_path: Path,
+) -> None:
+    """git C-quotes such a path by default, which names no file (#6869).
+
+    Covers each listing: the branch diff, an untracked file, and the base's
+    own changes since the merge base.
+    """
+    (tmp_path / "seed.py").write_text("", encoding="utf-8")
+    commit_base(tmp_path)
+    run = backstop.run_git(tmp_path)
+    run(["checkout", "-q", "-b", "work"])
+    (tmp_path / "café.py").write_text("", encoding="utf-8")
+    commit_all(tmp_path)
+    run(["checkout", "-q", "base"])
+    (tmp_path / "señor.py").write_text("", encoding="utf-8")
+    commit_all(tmp_path, "base side")
+    run(["checkout", "-q", "work"])
+    (tmp_path / "naïve.py").write_text("", encoding="utf-8")
+    start = backstop.merge_base(run, "base")
+
+    assert backstop.changed_paths(run, start) == ["café.py", "naïve.py"]
+    assert backstop.base_changed_paths(run, start, "base") == ["señor.py"]

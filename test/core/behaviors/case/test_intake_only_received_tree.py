@@ -9,6 +9,7 @@ from py_trees.common import Status
 
 from test.core.behaviors.case.note_delivery import add_note_delivery
 from test.support.act_runner import run_tree
+from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.core.behaviors.bridge import BTBridge
 from vultron.core.behaviors.case.intake_only_received_tree import (
     create_incomplete_activity_received_tree,
@@ -24,7 +25,9 @@ from vultron.core.models.received_activity_record import (
 
 @pytest.mark.spec("CLP-10-018")
 @pytest.mark.spec("CLP-07-013")
-def test_archives_the_activity_and_stores_nothing_else(datalayer, actor_id):
+def test_archives_the_activity_and_stores_nothing_else(
+    datalayer: SqliteDataLayer, actor_id: str
+) -> None:
     """Intake archives the delivery; the object it carries is not stored.
 
     Storing a case record is a change to the case file, which needs its own
@@ -52,7 +55,9 @@ def test_archives_the_activity_and_stores_nothing_else(datalayer, actor_id):
 
 @pytest.mark.spec("CLP-10-005")
 @pytest.mark.spec("CLP-10-018")
-def test_incomplete_activity_tree_archives_then_refuses(datalayer, actor_id):
+def test_incomplete_activity_tree_archives_then_refuses(
+    datalayer: SqliteDataLayer, actor_id: str
+) -> None:
     """The refusal of an incomplete activity is a guard after intake (#4643).
 
     The tree fails on ``ActivityIncompleteNode`` with its reason, after intake

@@ -53,7 +53,6 @@ class MessageSemantics(StrEnum):
     ACCEPT_CASE_PARTICIPANT_ROLE = auto()
     REJECT_CASE_PARTICIPANT_ROLE = auto()
 
-    PROPOSE_CASE_OWNERSHIP_TRANSFER = auto()
     OFFER_CASE_OWNERSHIP_TRANSFER = auto()
     ACCEPT_CASE_OWNERSHIP_TRANSFER = auto()
     REJECT_CASE_OWNERSHIP_TRANSFER = auto()
@@ -68,8 +67,9 @@ class MessageSemantics(StrEnum):
     REJECT_INVITE_ACTOR_TO_FULL_CASE = auto()
     ANNOUNCE_VULNERABILITY_CASE = auto()
 
-    REMOVE_EMBARGO_EVENT_FROM_CASE = auto()
-    ANNOUNCE_EMBARGO_EVENT_TO_CASE = auto()
+    TERMINATE_EMBARGO_ON_CASE = auto()
+    ANNOUNCE_EMBARGO_TERMINATION = auto()
+    ANNOUNCE_EMBARGO_ACTIVATION = auto()
     INVITE_TO_EMBARGO_ON_CASE = auto()
     ACCEPT_INVITE_TO_EMBARGO_ON_CASE = auto()
     REJECT_INVITE_TO_EMBARGO_ON_CASE = auto()
@@ -83,13 +83,14 @@ class MessageSemantics(StrEnum):
 
     CLOSE_CASE = auto()
 
-    ANNOUNCE_CASE_LEDGER_ENTRY = auto()
+    ADD_CASE_LEDGER_ENTRY_TO_LEDGER = auto()
     REJECT_CASE_LEDGER_ENTRY = auto()
-    READ_CASE_LEDGER_ENTRY = auto()
+    READ_CASE_LEDGER = auto()
 
+    REMOVE_PARTICIPANT_FROM_CASE = auto()
+    REINSTATE_PARTICIPANT_IN_CASE = auto()
+    ANNOUNCE_ADMITTED_ACT = auto()
     ADD_CASE_PARTICIPANT_TO_CASE = auto()
-    REMOVE_CASE_PARTICIPANT_FROM_CASE = auto()
-    CREATE_CASE_PARTICIPANT = auto()
     UPDATE_CASE_PARTICIPANT = auto()
 
     ADD_NOTE_TO_CASE = auto()
@@ -99,6 +100,27 @@ class MessageSemantics(StrEnum):
 
     ADD_VULNERABILITY_ITEM_TO_CASE = auto()
     ADD_CASE_REFERENCE_TO_CASE = auto()
+    UPDATE_VULNERABILITY_ITEM = auto()
+
+    OFFER_VULNERABILITY_ITEM_TO_CASE = auto()
+    ACCEPT_VULNERABILITY_ITEM_OFFER = auto()
+    REJECT_VULNERABILITY_ITEM_OFFER = auto()
+    OFFER_CASE_REFERENCE_TO_CASE = auto()
+    ACCEPT_CASE_REFERENCE_OFFER = auto()
+    REJECT_CASE_REFERENCE_OFFER = auto()
+    OFFER_VULNERABILITY_ITEM_UPDATE = auto()
+    ACCEPT_VULNERABILITY_ITEM_UPDATE_OFFER = auto()
+    REJECT_VULNERABILITY_ITEM_UPDATE_OFFER = auto()
+
+    ADD_PRODUCT_TO_PARTICIPANT = auto()
+    ADD_PRODUCT_STATUS_TO_PARTICIPANT = auto()
+    UPDATE_PRODUCT = auto()
+    OFFER_PRODUCT_TO_PARTICIPANT = auto()
+    ACCEPT_PRODUCT_OFFER = auto()
+    REJECT_PRODUCT_OFFER = auto()
+    OFFER_PRODUCT_UPDATE = auto()
+    ACCEPT_PRODUCT_UPDATE_OFFER = auto()
+    REJECT_PRODUCT_UPDATE_OFFER = auto()
 
     ADD_PARTICIPANT_STATUS_TO_PARTICIPANT = auto()
 
@@ -339,7 +361,7 @@ class LedgerPositionedEvent(VultronEvent):
     SYNC-18-001's scope; a class outside it (SYNC-18-017) is a semantic
     whose sender holds no ledger when it sends (a report, a case proposal, a
     stub-Invite reply), whose object states its own position
-    (``Announce(CaseLedgerEntry)``, a case copy), or that any receiver may
+    (``Add(CaseLedgerEntry)``, a case copy), or that any receiver may
     send about any activity (``Create(ProcessingFault)``).
     """
 

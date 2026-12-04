@@ -23,9 +23,11 @@ no CASE_MANAGER is told the case has none (CM-02-014).
 """
 
 from collections.abc import Callable
+from typing import Any
 
 import py_trees
 import pytest
+from py_trees.behaviour import Behaviour
 
 from test.core.use_cases.received.conftest import (
     seed_case_manager_participant,
@@ -78,7 +80,7 @@ def _replica_store(
     store and the vendor's participant record.
     """
     dl = SqliteDataLayer("sqlite:///:memory:", actor_id=REPLICA_ID)
-    dl.create(make(as_Actor, id_=REPLICA_ID))  # type: ignore[arg-type]
+    dl.create(make(as_Actor, id_=REPLICA_ID))
     case = make(
         as_VulnerabilityCase,
         id_=CASE_ID,
@@ -133,7 +135,7 @@ def _deliver_participant_status(
     dl.create(status)
     activity = add_status_to_participant_activity(
         status,
-        target=vendor,
+        participant=vendor,
         actor=sender_id,
         context=make(
             as_VulnerabilityCase,
@@ -165,7 +167,10 @@ DELIVERIES = [
 @pytest.mark.parametrize("deliver", DELIVERIES)
 @pytest.mark.parametrize("sender_id", [VENDOR_ID, MANAGER_ID])
 def test_replica_refuses_every_copy_at_the_path_stage(
-    deliver, sender_id: str, make_payload, tree_runs
+    deliver: Callable[..., Any],
+    sender_id: str,
+    make_payload: Callable[..., Any],
+    tree_runs: list[Behaviour],
 ) -> None:
     """A replica takes the change from the ledger, never from the message,
     so the path stage refuses it whoever sent it, and the sender guard never
@@ -191,7 +196,9 @@ def test_replica_refuses_every_copy_at_the_path_stage(
 @pytest.mark.spec("CM-02-014", "HP-01-039")
 @pytest.mark.parametrize("deliver", DELIVERIES)
 def test_replica_with_no_case_manager_says_the_case_has_none(
-    deliver, make_payload, tree_runs
+    deliver: Callable[..., Any],
+    make_payload: Callable[..., Any],
+    tree_runs: list[Behaviour],
 ) -> None:
     """A replica whose case names no CASE_MANAGER is on the replica path,
     and the path stage's reason says the case has none (CM-02-014)."""

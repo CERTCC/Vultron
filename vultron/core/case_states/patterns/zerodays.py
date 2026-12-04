@@ -14,6 +14,8 @@
 #  Carnegie Mellon®, CERT® and CERT Coordination Center® are registered in the
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
 
+from typing import Any
+
 from vultron.core.case_states.patterns.base import compile_patterns
 from vultron.core.case_states.validations import ensure_valid_state
 from vultron.core.scoring.utils import enum2title, unique_enum_list
@@ -35,7 +37,7 @@ ZERODAYS = compile_patterns(_ZERODAYS)
 
 
 @ensure_valid_state
-def zeroday_type(state):
+def zeroday_type(state: str) -> list[Any]:
     """Determine the type(s) of Zero Day from the state
 
     Args:
@@ -55,7 +57,7 @@ def zeroday_type(state):
     return unique_enum_list(information)
 
 
-def type_from_history(history: str):
+def type_from_history(history: str) -> list[Any]:
     """Determine the type(s) of Zero Day from the history
 
     Args:

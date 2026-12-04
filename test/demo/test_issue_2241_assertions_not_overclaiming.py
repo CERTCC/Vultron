@@ -45,7 +45,7 @@ Defects covered:
    {ACCEPTED, DEFERRED, CLOSED}.
 """
 
-from typing import cast
+from typing import Never, cast
 from unittest.mock import MagicMock
 
 import pytest
@@ -88,7 +88,9 @@ _REPORTER_PARTICIPANT_ID = "urn:uuid:p-reporter-2241"
 # ===========================================================================
 
 
-def test_participant_adds_note_no_unbound_on_trigger_failure(monkeypatch):
+def test_participant_adds_note_no_unbound_on_trigger_failure(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """participant_adds_note_to_case must not raise UnboundLocalError when trigger fails.
 
     ``demo_step`` swallows exceptions by design (DEMOCI-01-003/004).  Before
@@ -100,7 +102,7 @@ def test_participant_adds_note_no_unbound_on_trigger_failure(monkeypatch):
     """
     reset_demo_failures()
 
-    def _boom(*args, **kwargs):
+    def _boom(*args: object, **kwargs: object) -> Never:
         raise RuntimeError("simulated add-note-to-case trigger HTTP 500")
 
     monkeypatch.setattr(
@@ -145,7 +147,7 @@ def test_participant_adds_note_no_unbound_on_trigger_failure(monkeypatch):
 # ===========================================================================
 
 
-def test_all_fetchable_participants_rm_closed_empty_is_false():
+def test_all_fetchable_participants_rm_closed_empty_is_false() -> None:
     """When every participant fetch returns 404, must return False, not True.
 
     ``_all_fetchable_participants_rm_closed`` skips 404 participants
@@ -186,7 +188,7 @@ def test_all_fetchable_participants_rm_closed_empty_is_false():
 # ===========================================================================
 
 
-def test_wait_for_case_participants_does_not_count_id_strings():
+def test_wait_for_case_participants_does_not_count_id_strings() -> None:
     """wait_for_case_participants must not be satisfied by bare string IDs.
 
     ``case_participants`` is ``list[as_CaseParticipantRef]``, which can hold
@@ -226,7 +228,9 @@ def test_wait_for_case_participants_does_not_count_id_strings():
 # ===========================================================================
 
 
-def test_wait_participant_status_timeout_includes_base_url(monkeypatch):
+def test_wait_participant_status_timeout_includes_base_url(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """Timeout error must identify which container was polled (client.base_url).
 
     Before the fix the message only included the actor URI; a caller could
@@ -297,7 +301,9 @@ def _make_participant(vf: CS_vf | None, rm: RM) -> as_CaseParticipant:
     )
 
 
-def test_verify_fix_ready_fails_if_rm_not_engaged(monkeypatch):
+def test_verify_fix_ready_fails_if_rm_not_engaged(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """verify_fix_ready must raise when vf_state=VF but rm_state=RECEIVED.
 
     CS.F entails RM in {ACCEPTED, DEFERRED, CLOSED}.  Before the fix,
@@ -345,8 +351,8 @@ def test_verify_fix_ready_fails_if_rm_not_engaged(monkeypatch):
 
 
 def test_run_invite_path_rm_triage_polls_invited_client_for_rm_state(
-    monkeypatch,
-):
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """run_invite_path_rm_triage must poll invited_client, not only auth_client.
 
     Before the fix, both RM state checks used ``auth_client`` (the
@@ -366,7 +372,13 @@ def test_run_invite_path_rm_triage_polls_invited_client_for_rm_state(
     auth_client = MagicMock()
     auth_client.base_url = "http://coordinator:7999"
 
-    def _track_rm_state(client, case_id, actor_id, expected_states, **kw):
+    def _track_rm_state(
+        client: DataLayerClient,
+        case_id: str,
+        actor_id: str,
+        expected_states: set[object],
+        **kw: object,
+    ) -> None:
         if client is invited_client:
             invited_client_ids.append(frozenset(expected_states))
         elif client is auth_client:

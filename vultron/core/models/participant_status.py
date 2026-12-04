@@ -15,24 +15,30 @@
 
 """Domain representation of a participant RM-state status record."""
 
+from collections.abc import Sequence
 from datetime import datetime
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
 from pydantic import (
+    AfterValidator,
     AliasChoices,
+    BaseModel,
+    ConfigDict,
     Field,
     field_serializer,
     field_validator,
     model_validator,
 )
+from pydantic.alias_generators import to_camel
 
 from vultron.core.models.base import (
     CoreObject,
     NonEmptyString,
     PropertyValueKind,
+    ValidatedAssignmentMixin,
     vultron_property,
 )
-from vultron.core.models.case_status import CASE_STATUS_PROPERTY, CaseStatus
+from vultron.core.models.case_status import CaseStatus
 from vultron.core.models.dimensions import (
     DDimension,
     RmDimension,
@@ -40,12 +46,10 @@ from vultron.core.models.dimensions import (
 )
 from vultron.core.models.wire_keys import input_keys
 from vultron.core.states.cs import CS_d, CS_vf
-from vultron.core.states.rm import RM, is_rm_write_permitted
+from vultron.core.states.rm import RM
 from vultron.enums.roles import CVDRole, parse_role
-from vultron.errors import (
-    VultronProtocolViolationError,
-    VultronValidationError,
-)
+from vultron.errors import VultronValidationError
+from vultron.primitives import UniqueBy
 
 
 def coerce_cvd_roles(value: object) -> list[CVDRole]:
@@ -71,6 +75,79 @@ def coerce_cvd_roles(value: object) -> list[CVDRole]:
             )
         return roles
     raise TypeError(f"Unsupported cvd_role type: {type(value).__name__}")
+
+
+class ParticipantTrackingId(ValidatedAssignmentMixin, BaseModel):
+    """One of a participant's own tracking IDs for a case (CM-35-001).
+
+    ``value`` is the ID in the participant's own system, such as a ticket
+    number, and ``tracker`` optionally names that system.  Both are opaque:
+    nothing parses either, and ``tracker`` takes any name (CM-35-002).  The
+    field is not named ``id``, which AS2's context maps to ``@id``, so a
+    reader would take a ticket number for the IRI of the entry itself.
+
+    It is a type of its own, not a
+    :class:`~vultron.core.models.vulnerability_item.VulnerabilityItemId`,
+    though the shape is alike: each refuses the other's keys, so a
+    participant's ticket number can never be read as a vulnerability's
+    identifier, or the reverse (CM-35-007).
+    """
+
+    model_config = ConfigDict(
+        alias_generator=to_camel, populate_by_name=True, extra="forbid"
+    )
+
+    value: NonEmptyString = Field(
+        json_schema_extra=vultron_property(
+            (
+                "The ID a participant's own system gives a case, such as a "
+                "ticket number, as opaque text"
+            ),
+            PropertyValueKind.PLAIN,
+        )
+    )
+    tracker: NonEmptyString | None = Field(
+        default=None,
+        json_schema_extra=vultron_property(
+            (
+                "The name of the participant's own system that a tracking "
+                "ID comes from, as free text"
+            ),
+            PropertyValueKind.PLAIN,
+        ),
+    )
+
+
+def carried_tracking_ids(
+    previous: ParticipantStatus | None,
+    supplied: Sequence[ParticipantTrackingId] | None = None,
+) -> list[ParticipantTrackingId]:
+    """The tracking IDs a new status of a participant holds (CM-35-004/005).
+
+    A supplied list is the participant's whole set and replaces the previous
+    one, so an empty list clears it (CM-35-005).  No list (``None``) means no
+    change: the new status keeps the set of *previous*, the participant's
+    status before it, and a participant with no status before has none
+    (CM-35-004).  ``CreateParticipantStatusNode``, and so the on-behalf
+    write, and the inert invitee's birth status apply this rule; a status
+    built by a model or fixture with no previous status starts with the
+    field's empty default, which is the same answer.
+    """
+    if supplied is not None:
+        return list(supplied)
+    if previous is None:
+        return []
+    return list(previous.tracking_ids)
+
+
+#: A participant's set of tracking IDs, keyed on ``value`` (CM-35-003).  The
+#: one type for the set, on a status and on every request that supplies one.
+#: Two entries for one value are refused, even with different ``tracker``
+#: labels: keeping one would pick a label the sender did not choose.
+TrackingIdSet = Annotated[
+    list[ParticipantTrackingId],
+    AfterValidator(UniqueBy("value", "CM-35-003")),
+]
 
 
 class ParticipantStatus(CoreObject):
@@ -143,13 +220,6 @@ class ParticipantStatus(CoreObject):
             PropertyValueKind.PLAIN,
         ),
     )
-    case_engagement: bool = Field(
-        default=True,
-        json_schema_extra=vultron_property(
-            "Whether a participant reports itself engaged in a case",
-            PropertyValueKind.PLAIN,
-        ),
-    )
     cvd_role: list[CVDRole] = Field(
         default_factory=lambda: [CVDRole.OBSERVER],
         json_schema_extra=vultron_property(
@@ -160,39 +230,34 @@ class ParticipantStatus(CoreObject):
             PropertyValueKind.SET,
         ),
     )
-    tracking_id: NonEmptyString | None = Field(
-        default=None,
+    # The participant's whole current set, keyed on ``value`` (CM-35-001,
+    # CM-35-003).  A status written with none supplied keeps the previous set
+    # (CM-35-004), through :func:`carried_tracking_ids`.
+    tracking_ids: TrackingIdSet = Field(
+        default_factory=list,
         json_schema_extra=vultron_property(
             (
-                "A participant's own tracking identifier for a case, such as "
-                "its internal ticket number"
+                "A participant's own tracking IDs for a case, such as its "
+                "internal ticket numbers, each an object with a value and an "
+                "optional tracker"
             ),
-            PropertyValueKind.PLAIN,
+            PropertyValueKind.SET,
         ),
     )
     case_status: CaseStatus | None = Field(
-        default=None, json_schema_extra=CASE_STATUS_PROPERTY
+        default=None,
+        json_schema_extra=vultron_property(
+            "The case status a participant status reports, as a CaseStatus"
+            " object",
+            PropertyValueKind.IRI,
+        ),
     )
 
-    previous_rm_state: RM | None = Field(
-        default=None,
-        exclude=True,
-        description=(
-            "Caller-supplied previous RM state for construction-time backward-step"
-            " validation (AC-1, ISSUE-3199). When set, the model validator"
-            " _validate_rm_backward_step refuses a backward or invalid RM"
-            " transition unless force_rm_state=True. Not serialised."
-        ),
-    )
-    force_rm_state: bool = Field(
-        default=False,
-        exclude=True,
-        description=(
-            "Suppress the construction-time RM adjacency check. Set only by the"
-            " bootstrap writes of a participant's first status (same semantics"
-            " as CreateParticipantStatusNode.force_rm_state). Not serialised."
-        ),
-    )
+    # There is no RM-check field on the model.  The RM adjacency rule for a
+    # new status is checked by the code that writes it, which holds the
+    # previous state and the bootstrap override as arguments
+    # (``validate_participant_status_write``, BTND-10-002, RMB-14-005).  A
+    # field here could be set by any input, a peer's included (#6566).
 
     # There is deliberately no ``_migrate_flat_fields`` before-validator and no
     # flat ``rm_state`` / ``vf_state`` / ``d_state`` property (SDO-03-003).  The
@@ -211,7 +276,7 @@ class ParticipantStatus(CoreObject):
 
     @model_validator(mode="before")
     @classmethod
-    def _enforce_role_dimension_invariant(cls, data: Any) -> Any:
+    def _enforce_role_dimension_invariant(cls, data: object) -> object:
         """Auto-initialise vf/d dimensions based on cvd_role (ADR-0075).
 
         Uses ``mode="before"`` (ADR-0064) to avoid recursive validation under
@@ -249,29 +314,6 @@ class ParticipantStatus(CoreObject):
             if role in roles and absent:
                 data[dimension] = {}
         return data
-
-    @model_validator(mode="after")
-    def _validate_rm_backward_step(self) -> ParticipantStatus:
-        """Refuse invalid RM transitions at construction time (AC-1, ISSUE-3199).
-
-        Fires only when the caller supplies ``previous_rm_state``; the check is
-        a no-op when that field is ``None`` (most construction sites do not have
-        the previous state in scope).  Same-state re-assertions are allowed
-        (idempotent), consistent with how ``_rm_violations`` treats them.  Pass
-        ``force_rm_state=True`` to bypass — only the enumerated bootstrap writes
-        should ever do this; closure never does (RMB-14-005).
-        """
-        prev = self.previous_rm_state
-        if prev is not None and not self.force_rm_state:
-            requested = self.rm.state
-            if not is_rm_write_permitted(prev, requested):
-                raise VultronProtocolViolationError(
-                    f"Invalid RM transition at construction:"
-                    f" {prev!r} → {requested!r} (not adjacent)."
-                    " Pass force_rm_state=True to override"
-                    " (only enumerated bootstrap writes)."
-                )
-        return self
 
     @field_serializer("cvd_role")
     def _serialize_cvd_role(self, roles: list[CVDRole]) -> list[str]:

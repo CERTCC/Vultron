@@ -81,9 +81,8 @@ class OrderedCollection(Collection):
     """An AS2 ``OrderedCollection``: a collection whose items keep an order."""
 
     # Narrowing a parent's Literal to a disjoint one is how a subclass
-    # presents its own `type` (VM-03-002); mypy reads it as an incompatible
-    # override.
-    type_: Literal["OrderedCollection"] = Field(  # type: ignore[assignment]
+    # presents its own `type` (VM-03-002).
+    type_: Literal["OrderedCollection"] = Field(
         default="OrderedCollection",
         validation_alias="type",
         serialization_alias="type",

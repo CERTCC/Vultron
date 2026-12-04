@@ -28,6 +28,7 @@ from vultron.core.participants.authority import (
 )
 from vultron.core.ports.case_outbox import CaseOutboxPersistence
 from vultron.core.predicates.addressing import same_actor_id
+from vultron.errors import VultronRefusalError
 
 
 class _EmitCaseActorReportActivityBase(_EmitSingleActivityBase):
@@ -86,7 +87,8 @@ class _EmitCaseActorReportActivityBase(_EmitSingleActivityBase):
 
     def _compute_addressees(self) -> list[str] | None:
         """Resolve and validate outbound recipients; return None to fail."""
-        assert self.datalayer is not None and self.actor_id is not None
+        assert self.datalayer is not None
+        assert self.actor_id is not None
         record_id = VultronOfferRecord.build_id(self.offer_id)
         offer_record = self.datalayer.read(record_id)
         if not isinstance(offer_record, VultronOfferRecord):
@@ -141,7 +143,7 @@ class _EmitCaseActorReportActivityBase(_EmitSingleActivityBase):
                 self.offer_id,
             )
             return Status.SUCCESS
-        except Exception as e:  # noqa: BLE001  # ruff-baseline #3768
+        except VultronRefusalError as e:
             self.logger.error("%s: Error emitting activity: %s", self.name, e)  # noqa: TRY400  # ruff-baseline #3353
             return Status.FAILURE
 
@@ -364,7 +366,8 @@ class EmitAckReportActivity(_EmitCaseActorReportActivityBase):
         the base's failure signal, returned when this store holds no record
         of the Offer or when the executing actor is itself the reporter.
         """
-        assert self.datalayer is not None and self.actor_id is not None
+        assert self.datalayer is not None
+        assert self.actor_id is not None
         offer_record = self.datalayer.read(
             VultronOfferRecord.build_id(self.offer_id)
         )

@@ -154,7 +154,7 @@ def _site(tmp_path: Path, **spec_overrides: str) -> Path:
     return site
 
 
-def _draft(commit: str = SHA) -> Any:
+def _draft(commit: str = SHA) -> object:
     return _fd.FrozenDraft("draft-1", RELEASE, commit, PUBLISH, BUILT)
 
 
@@ -248,7 +248,8 @@ def test_every_page_footer_names_the_publish_and_the_release(
     root = _unpacked(tmp_path)
     for name in ("index.html", "layers/index.html"):
         text = (root / name).read_text(encoding="utf-8")
-        assert f">{PUBLISH}</a>" in text and f">{RELEASE}</a>" in text
+        assert f">{PUBLISH}</a>" in text
+        assert f">{RELEASE}</a>" in text
 
 
 @pytest.mark.spec("DOCBW-08-014")
@@ -294,15 +295,19 @@ def test_references_are_rewritten_to_the_archive_layout(
 ) -> None:
     root = _unpacked(tmp_path)
     index = _refs(root / "index.html")
-    assert "layers/" in index and "./" in index and "figure.svg" in index
+    assert "layers/" in index
+    assert "./" in index
+    assert "figure.svg" in index
     assert "_site/assets/main.css" in index
     assert "_site/img/logo@2x.png" in index
     assert "_site/files/data.yaml" in index
     layers = _refs(root / "layers/index.html")
     assert "../_site/assets/main.css" in layers
-    assert "../" in layers and "../index.html" in layers
+    assert "../" in layers
+    assert "../index.html" in layers
     # A specification link written through the long way round still works.
-    assert "../../vultron-spec/" not in layers and layers.count("../") == 2
+    assert "../../vultron-spec/" not in layers
+    assert layers.count("../") == 2
     # A data: candidate keeps its commas; the other candidate is bundled.
     text = (root / "layers/index.html").read_text(encoding="utf-8")
     assert (
@@ -689,7 +694,8 @@ class _Releases:
         )
 
     def _create(self, tag: str, args: tuple[str, ...], retry: bool) -> str:
-        assert retry is False and "--draft" in args
+        assert retry is False
+        assert "--draft" in args
         files = []
         for arg in args[3:]:
             if arg.startswith("--"):
@@ -783,7 +789,7 @@ def repo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     monkeypatch.delenv("GITHUB_OUTPUT", raising=False)
     monkeypatch.delenv("GITHUB_STEP_SUMMARY", raising=False)
 
-    def register_at(ref: str) -> Any:
+    def register_at(ref: str) -> object:
         found = dr.load_register_at(ref, work)
         if found is None:
             return None
@@ -865,7 +871,8 @@ def test_a_release_that_carries_a_draft_is_created_with_both_files(
     assert checked_before_the_tag == [True]
     assert RELEASE in _remote_tags(repo)
     (create,) = _creates(releases)
-    assert create[2] == RELEASE and "--draft" in create
+    assert create[2] == RELEASE
+    assert "--draft" in create
     assert {Path(a).name for a in create[3:5]} == {ARCHIVE, MANIFEST}
     stored = releases.releases[RELEASE]
     assert stored["draft"] is True  # never published by the run
@@ -891,7 +898,9 @@ def test_a_release_that_carries_a_draft_is_created_with_both_files(
     ids=["open-draft", "earlier-draft", "no-register"],
 )
 def test_a_release_that_carries_no_draft_gets_no_asset(
-    repo: Path, releases: _Releases, entries: Any
+    repo: Path,
+    releases: _Releases,
+    entries: list[tuple[str, str, str | None]] | str,
 ) -> None:
     if entries == "earlier":
         _commit_register(repo, ("draft-1", "released", "v2026.10.0"))
@@ -903,6 +912,7 @@ def test_a_release_that_carries_no_draft_gets_no_asset(
             ("draft-2", "unreleased", None),
         )
     elif entries:
+        assert not isinstance(entries, str)
         _publish(repo, *entries)
     else:
         tag_as_bot(repo, PUBLISH)
@@ -1435,7 +1445,8 @@ def test_the_attaching_job_runs_only_mains_code() -> None:
 def test_the_run_never_publishes_the_release() -> None:
     """The maintainer publishes the draft release by hand (ADR-0188)."""
     source = Path(str(_rel.__file__)).read_text(encoding="utf-8")
-    assert '"edit"' not in source and "--draft=false" not in source
+    assert '"edit"' not in source
+    assert "--draft=false" not in source
     assert '"--draft",' in source
 
 

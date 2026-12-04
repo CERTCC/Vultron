@@ -57,7 +57,7 @@ _PAYLOAD_SNAPSHOT = wire_key("payload_snapshot", CaseLedgerEntry)
 # ledger ``payloadSnapshot``.  Audited against the CaseActor-authoritative
 # initialization path in ADR-0041 (Issue #1777): the init signatures
 # (``Create(VulnerabilityCase)``, ``Create(EmbargoEvent)``,
-# ``Add(VulnerabilityReport)``, ``Create(CaseParticipant)``,
+# ``Add(VulnerabilityReport)``, ``Add(CaseParticipant)``,
 # ``Add(ParticipantStatus)``, ``Add(CaseStatus)``) are all still required —
 # ``case_proposal_received_tree`` now commits them natively where the deleted
 # ``WritePrologueLedgerEntriesNode`` used to back-fill them (CM-22-003).  No
@@ -65,11 +65,10 @@ _PAYLOAD_SNAPSHOT = wire_key("payload_snapshot", CaseLedgerEntry)
 _CANONICAL_PAYLOAD_SIGNATURES: tuple[tuple[str, str], ...] = (
     ("Create", "VulnerabilityCase"),
     ("Offer", "VulnerabilityReport"),
-    # The CASE_MANAGER's ownership-transfer Offer (CM-21-005, ADR-0148).
+    # An ownership-transfer Offer: the Case Owner's own, committed as
+    # received, and the one the CASE_MANAGER makes from it (CM-21-028,
+    # ADR-0199).
     ("Offer", "VulnerabilityCase"),
-    # The Case Owner's ownership-transfer proposal, Offer(Offer(VulnerabilityCase)),
-    # committed as received (ADR-0148).  Owner-authored.
-    ("Offer", "Offer"),
     ("Accept", "Offer"),  # validate_report (RV) — object_ is the Offer
     ("TentativeReject", "Offer"),  # invalidate_report (RI)
     # A Reject of an Offer: the ownership transferee's decline (CLP-02-016),
@@ -77,8 +76,8 @@ _CANONICAL_PAYLOAD_SIGNATURES: tuple[tuple[str, str], ...] = (
     # Reject(Offer(VulnerabilityReport)) on a case is admitted now (CM-23-019).
     ("Reject", "Offer"),
     # No ``("Read", "Offer")``: RK is never ledgered (RMB-08-007, CLP-02-013).
-    # The Case Owner's withdrawal of its ownership-transfer proposal
-    # (CM-21-015, ADR-0148).  Owner-authored: an Offer that passes its
+    # The Case Owner's withdrawal of its ownership-transfer Offer
+    # (CM-21-015, ADR-0199).  Owner-authored: an Offer that passes its
     # end_time is closed by that time alone, with no entry (CM-21-043,
     # ADR-0152).
     ("Undo", "Offer"),
@@ -95,19 +94,35 @@ _CANONICAL_PAYLOAD_SIGNATURES: tuple[tuple[str, str], ...] = (
     # it brought into the case, each one Add carrying it in full (CLP-07-021).
     ("Add", "VulnerabilityItem"),
     ("Add", "CaseReference"),
+    # CASE_MANAGER-authored record of an item update it admitted, carrying
+    # the revised item in full (update_vulnerability_item, CM-34-005).
+    ("Update", "VulnerabilityItem"),
+    # CASE_MANAGER-authored records of a product it admitted onto a vendor's
+    # participant record, and of a product update it admitted, each carrying
+    # the product in full (CM-36-001, CM-36-007).
+    ("Add", "Product"),
+    ("Update", "Product"),
+    # A participant's offer of the act itself: Offer(Add(VulnerabilityItem)),
+    # Offer(Add(CaseReference)) or Offer(Update(VulnerabilityItem)),
+    # committed as received (CM-34-001 to CM-34-003).  Participant-authored.
+    # The CASE_MANAGER's Accept or Reject of it is ("Accept", "Offer") or
+    # ("Reject", "Offer").
+    ("Offer", "Add"),
+    ("Offer", "Update"),
     ("Add", "ParticipantStatus"),
-    # The Case Owner's activation of a proposed embargo (ADR-0180), the pair
-    # of the Remove that ends one.
-    ("Add", "EmbargoEvent"),
-    ("Remove", "EmbargoEvent"),
+    # An author's product status of a vendor's product, committed as
+    # received (add_product_status_to_participant, CM-37-003).
+    ("Add", "ProductStatus"),
+    # An Update of an embargo's status: the Case Owner's decision on a
+    # proposal, setting it to ACTIVE or REJECTED (ADR-0199), and an
+    # embargo's end, setting it to TERMINATED with its termination: the
+    # CASE_MANAGER's own, or the Case Owner's early end (ADR-0203).
+    ("Update", "EmbargoEvent"),
     # CASE_MANAGER-authored record of an embargo the case's creation wrote,
     # carried in full after the genesis entry (create_embargo_event,
     # CLP-07-013).
     ("Create", "EmbargoEvent"),
-    ("Offer", "EmbargoEvent"),
     ("Invite", "EmbargoEvent"),
-    # The Case Owner's rejection of a proposed embargo (ADR-0122).
-    ("Reject", "EmbargoEvent"),
     # A signatory's withdrawal from the embargo in force (MSM-07-010).
     # Participant-authored.
     ("Leave", "EmbargoEvent"),
@@ -134,13 +149,15 @@ _CANONICAL_PAYLOAD_SIGNATURES: tuple[tuple[str, str], ...] = (
     # sibling ``Offer(CaseParticipant)`` recommendation it moves no replica
     # state — the offer is a proposal, not the grant (CLP-07-005, #3764).
     ("Offer", "CaseParticipantRole"),
+    # CASE_MANAGER-authored record of each participant record it adds to the
+    # case, such as the inert record for a stub Invite's invitee
+    # (add_case_participant_to_case, VAM-06-004, ADR-0114).
     ("Add", "CaseParticipant"),
-    # CASE_MANAGER-authored record of the inert participant record it creates
-    # for a stub Invite's invitee (ADR-0114).
-    ("Create", "CaseParticipant"),
-    # The Case Owner's removal request, committed as received (CM-31-005,
-    # ADR-0116).  Owner-authored.
-    ("Remove", "CaseParticipant"),
+    # The Case Owner's removal and reinstatement, each its own act naming the
+    # actor, committed as received (CM-31-005, CM-31-044, ADR-0199).
+    # Owner-authored.
+    ("Remove", "Actor"),
+    ("Add", "Actor"),
     # CASE_MANAGER-authored record of a new owner after an ownership
     # transfer (update_case_owner, CM-21-024, CLP-07-013).
     ("Update", "VulnerabilityCase"),
@@ -176,20 +193,25 @@ def _snapshot_object_types(
     # itself names the same thing, so it resolves the same way.  A received
     # ``type`` may be a list, kept as it arrived (VM-08-002), so each slot
     # yields every name it carries.
+    # The target's types come first, then ``Actor`` itself, so an act whose
+    # canonical pair names the actor (the Case Owner's ``Remove(<Actor>)``
+    # and ``Add(<Actor>)``, ADR-0199) resolves whatever actor type it
+    # carries.
     obj = snapshot.get("object") or snapshot.get("object_")
     if not isinstance(obj, dict):
         return ()
     object_types = body_type_terms(obj)
     if not any(term in _ACTOR_TYPES for term in object_types):
         return object_types
+    as_actor = ("Actor",) if "Actor" not in object_types else ()
     target = snapshot.get("target")
     if isinstance(target, dict):
         target_types = body_type_terms(target)
         if target_types:
-            return target_types
+            return (*target_types, *as_actor, *object_types)
     if isinstance(target, str) and target == case_id:
-        return ("VulnerabilityCase",)
-    return object_types
+        return ("VulnerabilityCase", *as_actor, *object_types)
+    return (*as_actor, *object_types)
 
 
 def _bare_inline_object_path(

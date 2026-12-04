@@ -61,12 +61,12 @@ from vultron.core.behaviors.embargo.nodes.em_state import (
     read_case_em_state,
 )
 from vultron.core.behaviors.embargo.nodes.ending_notice import (
+    AnnounceEmbargoChangeNode,
     CaptureActiveEmbargoNode,
-    SendEmbargoEndingNoticesNode,
     embargo_ending_notice_nodes,
 )
 from vultron.core.behaviors.embargo.nodes.ending_notice_replica import (
-    AdoptRemovedEmbargoRevisionNode,
+    AdoptEndedEmbargoRevisionNode,
     ApplyAnnouncedEmbargoRevisionNode,
     AwaitsEmbargoEndingNoticeNode,
 )
@@ -106,6 +106,7 @@ from vultron.core.behaviors.embargo.nodes.manager_consent import (
 from vultron.core.behaviors.embargo.nodes.owner_decision import (
     IsOpenEmbargoProposalNode,
     OwnerMayActivateEmbargoNode,
+    OwnerUpdateKeepsEmbargoTermsNode,
     RejectEmbargoProposalLifecycleNode,
     SendOwnerEmbargoDecisionNode,
 )
@@ -139,11 +140,15 @@ from vultron.core.behaviors.embargo.nodes.relay_effect import (
     ApplyEmbargoProposalFromLedgerNode,
     ApplyEmbargoRejectionFromLedgerNode,
 )
+from vultron.core.behaviors.embargo.nodes.relay_guards import (
+    ProposedEmbargoIsTheCasesNode,
+)
 from vultron.core.behaviors.embargo.nodes.teardown import (
     ApplyEmbargoTeardownNode,
     ClearActiveEmbargoNode,
+)
+from vultron.core.behaviors.embargo.nodes.teardown_guards import (
     HasEmbargoActiveNode,
-    SendAnnounceEmbargoEventNode,
     TerminationIsTimelyNode,
 )
 from vultron.core.behaviors.embargo.nodes.terminate import (
@@ -165,6 +170,7 @@ from vultron.core.behaviors.embargo.nodes.withdrawal import (
 )
 
 __all__ = [
+    "AnnounceEmbargoChangeNode",
     # Invite answer (EP-09-003)
     "CanAnswerEmbargoInviteNode",
     "OwnerMayAutoAcceptEmbargoNode",
@@ -188,20 +194,19 @@ __all__ = [
     "TerminationIsTimelyNode",
     "TerminationCauseIsAdmissibleNode",
     "ApplyEmbargoTeardownNode",
-    "SendAnnounceEmbargoEventNode",
     # The case owner's decision on a proposal (ADR-0122) and its replay
     "ActivationAppliesNode",
     "CommitAndApplyEmbargoActivationNode",
     "IsOpenEmbargoProposalNode",
     "OwnerMayActivateEmbargoNode",
+    "OwnerUpdateKeepsEmbargoTermsNode",
     "RejectEmbargoProposalLifecycleNode",
     "SendOwnerEmbargoDecisionNode",
     # Embargo-ending notices to unreached signatories (CM-31-009, CM-31-010)
-    "AdoptRemovedEmbargoRevisionNode",
+    "AdoptEndedEmbargoRevisionNode",
     "ApplyAnnouncedEmbargoRevisionNode",
     "CaptureActiveEmbargoNode",
     "AwaitsEmbargoEndingNoticeNode",
-    "SendEmbargoEndingNoticesNode",
     "embargo_ending_notice_nodes",
     # The case owner's decision replayed from the ledger (RSH-08-004)
     "EMBARGO_ACTIVATION_SEMANTIC_TYPE",
@@ -216,6 +221,7 @@ __all__ = [
     "EmStateAdmitsProposalNode",
     "EmbargoInviteNotYetAnsweredNode",
     "EmbargoProposalNotYetRecordedNode",
+    "ProposedEmbargoIsTheCasesNode",
     "ReinviteStaleAccepterNode",
     "RelayEmbargoInviteToEachNode",
     # CASE_MANAGER decision commit (EP-09-008, #4085)

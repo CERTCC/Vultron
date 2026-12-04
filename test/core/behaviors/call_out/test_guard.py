@@ -35,6 +35,8 @@ from __future__ import annotations
 import dataclasses
 import importlib
 import pkgutil
+import re
+from collections.abc import Iterator
 from typing import Any
 
 import py_trees
@@ -43,11 +45,11 @@ from py_trees.common import Access, Status
 from pydantic import ValidationError
 
 from test.support.call_out import (
+    CALL_OUT_ACTOR_ID as ACTOR_ID,
     FixedAnswerBackend,
     answering,
     tick_call_out,
 )
-from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.core.behaviors.bridge import BTBridge
 from vultron.core.behaviors.call_out import bundles as core_bundles
 from vultron.core.behaviors.call_out.answer import (
@@ -67,8 +69,6 @@ from vultron.core.behaviors.call_out.guard import (
 )
 from vultron.core.behaviors.call_out.nodes import AlwaysFail, AlwaysSucceed
 from vultron.errors import VultronError
-
-ACTOR_ID = "https://example.org/actors/test-actor"
 
 _CONTRACT = CallOutContract(
     outputs={"probe_verdict": str, "probe_score": int},
@@ -91,7 +91,9 @@ class _SilentBackend(CallOutBackend):
         return Status.SUCCESS
 
 
-def _seam(fixed: CallOutAnswer, contract: CallOutContract = _CONTRACT):
+def _seam(
+    fixed: CallOutAnswer, contract: CallOutContract = _CONTRACT
+) -> SynchronousCallOut:
     return SynchronousCallOut(
         FixedAnswerBackend("Probe", fixed=fixed, contract=contract)
     )
@@ -105,17 +107,10 @@ def _read(*keys: str) -> dict[str, object]:
 
 
 @pytest.fixture(autouse=True)
-def _clean_blackboard():
+def _clean_blackboard() -> Iterator[None]:
     py_trees.blackboard.Blackboard.clear()
     yield
     py_trees.blackboard.Blackboard.clear()
-
-
-@pytest.fixture
-def bridge() -> BTBridge:
-    return BTBridge(
-        datalayer=SqliteDataLayer("sqlite:///:memory:", actor_id=ACTOR_ID)
-    )
 
 
 # ---------------------------------------------------------------------------
@@ -142,10 +137,13 @@ def test_verdict_vocabulary_is_exactly_yes_no_error() -> None:
     ],
 )
 @pytest.mark.spec("BT-18-031")
-def test_answer_carries_only_its_own_verdicts_data(kwargs) -> None:
+def test_answer_carries_only_its_own_verdicts_data(
+    kwargs: dict[str, object],
+) -> None:
     """An answer has exactly one verdict and only that verdict's data."""
     with pytest.raises(ValidationError):
-        CallOutAnswer(**kwargs)
+        # Deliberately invalid field values: the refusal is the subject.
+        CallOutAnswer(**kwargs)  # pyright: ignore[reportArgumentType]
 
 
 @pytest.mark.spec("BT-18-001")
@@ -172,11 +170,20 @@ def test_binary_declaration_names_no_outputs() -> None:
 
 
 def test_declaration_refuses_a_blank_or_repeated_reason_key() -> None:
-    with pytest.raises(ValueError):
+    with pytest.raises(
+        ValueError, match="refusal_reason_key must be a non-empty string"
+    ):
         CallOutContract(refusal_reason_key=" ")
-    with pytest.raises(ValueError):
+    with pytest.raises(
+        ValueError, match="refusal field 'r' repeats the refusal reason key"
+    ):
         CallOutContract(refusal_reason_key="r", refusal_fields={"r": str})
-    with pytest.raises(ValueError):
+    with pytest.raises(
+        ValueError,
+        match=re.escape(
+            "ports ['k'] are declared both as outputs and as refusal"
+        ),
+    ):
         CallOutContract(outputs={"k": str}, refusal_fields={"k": str})
 
 
@@ -284,14 +291,16 @@ def test_no_answer_is_a_protocol_failure_not_internal(
             id="no-refusal-field-replaces-the-reason",
         ),
         pytest.param(
-            CallOutAnswer.model_construct(verdict="maybe"),  # type: ignore[arg-type]
+            CallOutAnswer.model_construct(verdict="maybe"),
             id="verdict-outside-the-three",
         ),
     ],
 )
 @pytest.mark.spec("BT-18-002")
 @pytest.mark.spec("BT-18-036")
-def test_seam_rejects_data_its_declaration_does_not_name(fixed) -> None:
+def test_seam_rejects_data_its_declaration_does_not_name(
+    fixed: CallOutAnswer,
+) -> None:
     seam = _seam(fixed)
     with pytest.raises(CallOutContractError) as excinfo:
         seam.tick_once()
@@ -316,7 +325,8 @@ def test_simulated_refusal_carries_zero_valued_refusal_fields() -> None:
 
     answer = _FuzzRefusal("Fuzz").answer()
     assert answer.verdict is CallOutVerdict.NO
-    assert answer.reason and "Fuzz" in answer.reason
+    assert answer.reason
+    assert "Fuzz" in answer.reason
     assert answer.refusal == {"probe_refusal_code": ""}
     assert tick_call_out(_FuzzRefusal("Fuzz")) == Status.FAILURE
 
@@ -324,7 +334,7 @@ def test_simulated_refusal_carries_zero_valued_refusal_fields() -> None:
 @pytest.mark.spec("BT-18-036")
 def test_seam_rejects_a_value_that_is_not_an_answer() -> None:
     class _NotAnAnswer(CallOutBackend):
-        def answer(self):  # type: ignore[override]
+        def answer(self) -> Status:
             return Status.SUCCESS
 
     with pytest.raises(CallOutContractError):
@@ -380,12 +390,14 @@ def test_backend_unwrapped_from_its_seam_refuses_a_direct_tick() -> None:
     ids=["generic-alias", "union", "any"],
 )
 def test_declaration_refuses_a_port_type_the_seam_cannot_check(
-    port_type: Any,
+    port_type: object,
 ) -> None:
+    # Each port type is deliberately not a plain class: the refusal is the subject.
+    ports = {"probe_open": port_type}
     with pytest.raises(ValueError, match="plain class"):
-        CallOutContract(outputs={"probe_open": port_type})
+        CallOutContract(outputs=ports)  # pyright: ignore[reportArgumentType]
     with pytest.raises(ValueError, match="plain class"):
-        CallOutContract(refusal_fields={"probe_open": port_type})
+        CallOutContract(refusal_fields=ports)  # pyright: ignore[reportArgumentType]
 
 
 def test_answer_is_read_once_per_tick() -> None:
@@ -401,7 +413,7 @@ def test_answering_factory_is_guarded_by_a_bundle() -> None:
     )
 
     bundle = CaseProposalCallOutBundle(
-        evaluate_proposal_factory=answering(CallOutAnswer.no("closed")),  # type: ignore[arg-type]
+        evaluate_proposal_factory=answering(CallOutAnswer.no("closed")),
     )
     node = bundle.evaluate_proposal_factory("EvaluateCaseProposal")
     node.tick_once()

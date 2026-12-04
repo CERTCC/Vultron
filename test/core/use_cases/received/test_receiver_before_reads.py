@@ -15,9 +15,9 @@
 
 """A received use case resolves its receiver before its first store read.
 
-Each handler here reads the DataLayer, in the builder it hands the runner
-(until #6476 moves the read into the tree) or through the tree's own doors
-(an unknown case is the path stage's refusal, HP-01-039).  The runner
+Each handler here reads the DataLayer through its tree's own nodes: a
+lookup node at the front of the tree (BT-25-009) or the tree's doors (an
+unknown case is the path stage's refusal, HP-01-039).  The runner
 resolves the receiver first, so with none to resolve the handler raises as a
 wiring fault before it touches the store.  A read's answer thus never turns
 our fault into a refusal of the sender (BT-17-009, ARCH-15-001).  The store
@@ -26,8 +26,9 @@ resolution fails the test with its own message instead of raising the
 expected error.
 """
 
+from collections.abc import Callable
 from types import SimpleNamespace
-from typing import Any
+from typing import Any, Never
 
 import pytest
 
@@ -62,7 +63,7 @@ class _UnreadableOwnerlessStore:
 
     actor_id = None
 
-    def __getattr__(self, name: str) -> Any:
+    def __getattr__(self, name: str) -> Never:
         raise AssertionError(
             f"store accessed ('{name}') before the receiver was resolved"
         )
@@ -95,7 +96,11 @@ _CASES = [
     pytest.param(
         AddParticipantStatusToParticipantReceivedUseCase,
         _request(
-            status_id="s1", participant_id="p1", context_id=_CASE, status=None
+            status_id="s1",
+            participant_id="p1",
+            context_id=_CASE,
+            case_id=_CASE,
+            status=None,
         ),
         id="add-participant-status",
     ),
@@ -135,7 +140,7 @@ _CASES = [
 @pytest.mark.spec("ARCH-15-001")
 @pytest.mark.parametrize(("use_case", "request_"), _CASES)
 def test_no_resolvable_receiver_raises_before_any_store_read(
-    use_case: Any, request_: SimpleNamespace
+    use_case: Callable[..., Any], request_: SimpleNamespace
 ) -> None:
     with pytest.raises(VultronValidationError, match="receiving actor"):
         run_in_act(use_case(_UnreadableOwnerlessStore(), request_))

@@ -25,6 +25,9 @@ ADR-0099).  See :func:`materialise_object_slots` for the rule and for why the
 fabricated-stub behaviour it replaces is not reproduced.
 """
 
+from vultron.wire.as2.rehydration.received import (
+    resolve_received_references,
+)
 from vultron.wire.as2.rehydration.resolve import (
     MAX_REHYDRATION_DEPTH,
     rehydrate,
@@ -39,4 +42,5 @@ __all__ = [
     "materialise",
     "materialise_object_slots",
     "rehydrate",
+    "resolve_received_references",
 ]

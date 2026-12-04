@@ -3,15 +3,16 @@ title: Case State Model Notes
 status: active
 kind: guidance
 description: >
-  Rules for working with the CVD case state: where the CS rules and the CVD
-  action rules live and the legacy reference model's status, which dimensions
-  are per-participant versus per-case, role-gated VF/D writes, the two v→V
-  drive paths, the d→D causal gate, append-only status history, the
-  invite-path RM entry point, the same-write promotion out of an ephemeral
-  state, and why the compound CS enum stays.
+  Rules for working with the CVD case state: where the CS rules, the CVD
+  action rules and the authored action rules live and the legacy reference
+  model's status, which dimensions are per-participant versus per-case,
+  role-gated VF/D writes, the two v→V drive paths, the d→D causal gate,
+  append-only status history, the invite-path RM entry point, the same-write
+  promotion out of an ephemeral state, and why the compound CS enum stays.
 related_specs:
   - specs/architecture.yaml (ARCH-12-002)
   - specs/case-management.yaml
+  - specs/case-shadow.yaml (SHD-05)
   - specs/cs-behavior.yaml
   - specs/em-behavior.yaml
   - specs/received-status-handling.yaml
@@ -32,6 +33,8 @@ related_notes:
   - notes/sync-ledger-replication.md
   - notes/documentation-strategy.md
   - notes/rfc-review-rubric.md
+related_adrs:
+  - docs/adr/0216-action-rules-span-cs-rm-em-and-pec-and-authored-rules-are-compared-with-rules-generated-from-move-advice.md
 relevant_packages:
   - transitions
   - vultron/bt/embargo_management
@@ -81,6 +84,12 @@ rules for changing the code that implements it.
   `case_states.patterns.potential_actions`, whose `action()` is its test
   oracle over the 32 valid states (`test_cs_actions.py`). `vultron/measure/`
   is held to the same no-legacy-import rule as `vultron/core/states/` (#6515).
+- **Authored action rules** over RM, CS, EM and PEC live in
+  `vultron/measure/action_rules/authored.py`; each records the `CS_ACTION_RULES`
+  pair it carries over. Correct a wrong source pair in `CS_ACTION_RULES` and its
+  oracle, never in the authored table, and narrow an authored rule rather than
+  widen it. Reason: the oracle checks the source pairs, so the table can only
+  stay true to it from inside them (ADR-0216, SHD-05-006, SHD-05-023).
 
 Do not delete the legacy module (ADR-0060):
 `vultron/core/use_cases/query/action_rules.py` (the `actors_get_action_rules`
@@ -176,12 +185,15 @@ reply to the full-case Invite and its `Join`/`Ignore`. This applies to
 post-initialization invitees, not the participants created during case
 initialization (CM-12, CM-13). Full flow: [case-joining.md](case-joining.md).
 
-## Case-Level Action Rules Aggregate Across Participants
+## Case-Level Triggers Aggregate Across Participants
 
-A case-level rule (CASE_MANAGER or case owner perspective) MUST aggregate over
-all relevant participants: for example, an `EMBARGO_END` trigger MUST NOT fire
-because one vendor reached `FIX_READY` while others have not. Participant-level
-rules evaluate one participant's state. No aggregation threshold is specified
+A case-level trigger or behavior-tree node (CASE_MANAGER or case owner
+perspective) MUST aggregate over all relevant participants: for example, an
+`EMBARGO_END` trigger MUST NOT fire because one vendor reached `FIX_READY` while
+others have not. Participant-level triggers and nodes evaluate one participant's
+state. An action rule is advice that fires nothing, so it is read per vendor and
+names the vendor it matched, as case advice is (ADR-0216); the aggregation stays
+with whatever acts on it. No aggregation threshold is specified
 ("all engaged vendors at `FIX_READY`" versus "≥X% of vendors"); do not hard-code
 one in a node. It needs a spec, or a call-out that delegates the judgment.
 

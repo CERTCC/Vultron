@@ -37,10 +37,10 @@ unkept.
 """
 
 import contextlib
-from collections.abc import Iterator, Sequence
+from collections.abc import Callable, Iterator, Sequence
 from pathlib import Path
 from types import SimpleNamespace
-from unittest.mock import MagicMock, patch
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 from click.testing import CliRunner
@@ -69,7 +69,9 @@ from vultron.demo.helpers.coordinated_story import (
     cast as coordinated_cast,
     continuations as coordinated_continuations,
 )
-from vultron.demo.helpers.story import Choose, Fragment, StoryState
+from vultron.demo.helpers.harness import ScenarioHarness
+from vultron.demo.helpers.ledger_dump import LedgerDumpTarget
+from vultron.demo.helpers.story import Choose, Fragment, Story, StoryState
 from vultron.demo.scenario.rcvv_embargo_demo import (
     REVISED_EMBARGO,
     VENDOR1,
@@ -148,13 +150,13 @@ class TestRegistration:
     """The scenario is discoverable, in the PR set, and where the spec says."""
 
     @pytest.mark.spec("DEMOMA-21-005")
-    def test_registered_as_rcvv_embargo_in_the_pr_set(self):
+    def test_registered_as_rcvv_embargo_in_the_pr_set(self) -> None:
         registered = {s.name: s for s in discover_scenarios()}
         assert "rcvv-embargo" in registered
         assert registered["rcvv-embargo"].in_pr_set is True
 
     @pytest.mark.spec("DEMOMA-21-021")
-    def test_roles_follow_the_scenario_role_naming(self):
+    def test_roles_follow_the_scenario_role_naming(self) -> None:
         assert [r.name for r in demo.ROLES] == [
             "reporter",
             "coordinator",
@@ -164,13 +166,13 @@ class TestRegistration:
         ]
 
     @pytest.mark.spec("DEMOMA-21-001")
-    def test_module_lives_at_the_specified_path(self):
+    def test_module_lives_at_the_specified_path(self) -> None:
         assert demo.__file__.endswith(
             "vultron/demo/scenario/rcvv_embargo_demo.py"
         )
 
     @pytest.mark.spec("DEMOCI-11-019")
-    def test_the_registered_path_is_read_off_the_story(self):
+    def test_the_registered_path_is_read_off_the_story(self) -> None:
         """The registry holds the path this scenario's story chooses.
 
         Compared against the story object rather than against a literal, which
@@ -186,12 +188,12 @@ class TestStoryPath:
 
     @pytest.mark.spec("DEMOCI-11-019")
     @pytest.mark.spec("DEMOMA-17-002")
-    def test_the_story_walks_the_path_the_scenario_declared(self):
+    def test_the_story_walks_the_path_the_scenario_declared(self) -> None:
         assert demo.STORY.path == EXPECTED_PATH
 
     @pytest.mark.spec("DEMOMA-17-001", "DEMOMA-17-003")
     @pytest.mark.spec("DEMOCI-11-018")
-    def test_both_embargo_stories_share_the_prefix_objects_items(self):
+    def test_both_embargo_stories_share_the_prefix_objects_items(self) -> None:
         """The pair's opening is one prefix *object*, not two copies of it.
 
         Identity of the whole shared stretch, item by item, for both
@@ -212,7 +214,7 @@ class TestStoryPath:
 
     @pytest.mark.spec("DEMOMA-21-008")
     @pytest.mark.spec("DEMOMA-21-009")
-    def test_the_fragments_run_in_the_specified_order(self):
+    def test_the_fragments_run_in_the_specified_order(self) -> None:
         """DEMOMA-21-008's order, with its EM assertions between the acts.
 
         ``embargo_survives_the_fix`` and ``embargo_stays_ended_through_closure``
@@ -233,7 +235,7 @@ class TestStoryPath:
         ]
 
     @pytest.mark.spec("DEMOMA-21-014")
-    def test_the_story_never_ends_the_embargo_deliberately(self):
+    def test_the_story_never_ends_the_embargo_deliberately(self) -> None:
         """No termination fragment, and no termination trigger in the module.
 
         The collapse is CS.P's own consequence, so the scenario must not reach
@@ -274,7 +276,7 @@ class TestCliOptionSurface:
             "--vendor2-id",
         ],
     )
-    def test_the_option_is_offered(self, option: str):
+    def test_the_option_is_offered(self, option: str) -> None:
         result = CliRunner().invoke(demo_cli, ["rcvv-embargo", "--help"])
         assert result.exit_code == 0, result.output
         assert option in result.output
@@ -297,7 +299,9 @@ class TestTheSharedOpeningSeedsOnlyTheThree:
     """
 
     @staticmethod
-    def _open_the_cast(vendor2_client: MagicMock, vendor2_id: str):
+    def _open_the_cast(
+        vendor2_client: MagicMock, vendor2_id: str
+    ) -> tuple[StoryState, SimpleNamespace]:
         """Run the scenario's own ``open_cast``; return its state and mocks.
 
         ``run_story`` is intercepted to get hold of the closure the scenario
@@ -310,7 +314,11 @@ class TestTheSharedOpeningSeedsOnlyTheThree:
             mock_actor(f"urn:test:{name}") for name in _SEATED_AT_THE_START
         ]
 
-        def _capture(_name, _plot, open_cast):
+        def _capture(
+            _name: str,
+            _plot: Story,
+            open_cast: Callable[[ScenarioHarness], StoryState],
+        ) -> None:
             with (
                 patch.object(
                     story_cast,
@@ -353,7 +361,7 @@ class TestTheSharedOpeningSeedsOnlyTheThree:
         return opened[0], recorded[0]
 
     @pytest.mark.spec("DEMOCI-11-018")
-    def test_only_the_three_fixed_containers_are_seeded(self):
+    def test_only_the_three_fixed_containers_are_seeded(self) -> None:
         vendor2_client = MagicMock(name="vendor2_client")
         state, mocks = self._open_the_cast(
             vendor2_client, "urn:test:seeded:vendor2"
@@ -366,7 +374,9 @@ class TestTheSharedOpeningSeedsOnlyTheThree:
         mocks.seed_four.assert_not_called()
 
     @pytest.mark.spec("DEMOMA-21-016")
-    def test_the_joining_fragment_is_the_only_caller_of_the_seeding(self):
+    def test_the_joining_fragment_is_the_only_caller_of_the_seeding(
+        self,
+    ) -> None:
         """Nothing else in the module may seed the four containers.
 
         The run above proves the opening does not reach the four-container
@@ -381,7 +391,7 @@ class TestTheSharedOpeningSeedsOnlyTheThree:
         ]
 
     @pytest.mark.spec("DEMOMA-01-003")
-    def test_vendor2s_container_is_still_reset_with_the_rest(self):
+    def test_vendor2s_container_is_still_reset_with_the_rest(self) -> None:
         vendor2_client = MagicMock(name="vendor2_client")
         _state, mocks = self._open_the_cast(
             vendor2_client, "urn:test:seeded:vendor2"
@@ -391,7 +401,9 @@ class TestTheSharedOpeningSeedsOnlyTheThree:
         assert vendor2_client in wiped
 
     @pytest.mark.spec("DEMOCI-11-018")
-    def test_the_waiting_container_carries_vendor2s_client_and_id(self):
+    def test_the_waiting_container_carries_vendor2s_client_and_id(
+        self,
+    ) -> None:
         """What the joining fragment reads: the client and the chosen URI."""
         vendor2_client = MagicMock(name="vendor2_client")
         state, _mocks = self._open_the_cast(
@@ -404,7 +416,7 @@ class TestTheSharedOpeningSeedsOnlyTheThree:
         assert waiting.actor_id == "urn:test:seeded:vendor2"
         assert waiting.label == demo.VENDOR2_LABEL
 
-    def test_the_run_plays_this_scenarios_story(self):
+    def test_the_run_plays_this_scenarios_story(self) -> None:
         """``run_story`` is handed this scenario's name and its own story."""
         played: list[tuple[str, object]] = []
 
@@ -438,7 +450,9 @@ class TestVendor1ProposesARevision:
     """
 
     @staticmethod
-    def _revise(*, now_in_force: str):
+    def _revise(
+        *, now_in_force: str
+    ) -> tuple[StoryState, MagicMock | AsyncMock, MagicMock | AsyncMock]:
         """Run the fragment with ``now_in_force`` as the canonical embargo."""
         state = _opened_state()
         state.keep(PROPOSED_EMBARGO, "urn:embargo:one")
@@ -457,7 +471,7 @@ class TestVendor1ProposesARevision:
 
     @pytest.mark.spec("DEMOMA-21-018")
     @pytest.mark.spec("DEMOMA-21-009")
-    def test_the_revision_is_relayed_and_the_new_embargo_is_kept(self):
+    def test_the_revision_is_relayed_and_the_new_embargo_is_kept(self) -> None:
         state, em_wait, helper = self._revise(now_in_force="urn:embargo:two")
 
         helper.assert_called_once_with(
@@ -479,7 +493,7 @@ class TestVendor1ProposesARevision:
 
     @pytest.mark.spec("DEMOCI-01-007")
     @pytest.mark.spec("DEMOMA-21-009")
-    def test_a_revision_that_took_no_effect_keeps_nothing(self):
+    def test_a_revision_that_took_no_effect_keeps_nothing(self) -> None:
         """The embargo still in force is not a revision of itself.
 
         The failure is recorded and nothing is kept, which is how the late
@@ -493,7 +507,7 @@ class TestVendor1ProposesARevision:
             state.kept(REVISED_EMBARGO)
 
     @pytest.mark.spec("DEMOCI-01-007")
-    def test_revising_an_embargo_no_fragment_kept_raises(self):
+    def test_revising_an_embargo_no_fragment_kept_raises(self) -> None:
         """Without the Reporter's revision there is nothing to revise from."""
         state = _opened_state()
 
@@ -589,7 +603,9 @@ class TestVendor2JoinsUnderTheRevision:
     """
 
     @pytest.mark.spec("DEMOCI-11-018")
-    def test_vendor2_is_seeded_through_the_four_container_seeding(self):
+    def test_vendor2_is_seeded_through_the_four_container_seeding(
+        self,
+    ) -> None:
         """The idempotent four-way seeding, on the waiting container.
 
         It re-creates the three already-seated actors under the ids they
@@ -615,7 +631,7 @@ class TestVendor2JoinsUnderTheRevision:
         )
 
     @pytest.mark.spec("DEMOCI-11-018")
-    def test_vendor2_is_then_seated_for_the_later_fragments(self):
+    def test_vendor2_is_then_seated_for_the_later_fragments(self) -> None:
         """The container stops waiting and the cast gains the fourth member.
 
         The session is bound to Vendor2's own container and reads its actor
@@ -633,7 +649,9 @@ class TestVendor2JoinsUnderTheRevision:
         assert mocks.read_back.call_args.args[0] is waiting.client
 
     @pytest.mark.spec("DEMOMA-21-003")
-    def test_the_invite_offers_the_vendor_role_to_the_full_roster(self):
+    def test_the_invite_offers_the_vendor_role_to_the_full_roster(
+        self,
+    ) -> None:
         state = _state_with_vendor2_joining()
 
         with _joining_vendor2() as mocks:
@@ -647,7 +665,9 @@ class TestVendor2JoinsUnderTheRevision:
 
     @pytest.mark.spec("DEMOMA-21-003")
     @pytest.mark.spec("DEMOMA-21-009")
-    def test_the_canonical_case_and_vendor2s_replica_hold_the_revision(self):
+    def test_the_canonical_case_and_vendor2s_replica_hold_the_revision(
+        self,
+    ) -> None:
         """Both reads name the revision, which ``EM.ACTIVE`` alone cannot."""
         state = _state_with_vendor2_joining()
 
@@ -669,7 +689,7 @@ class TestVendor2JoinsUnderTheRevision:
         assert not _demo_failures
 
     @pytest.mark.spec("DEMOMA-21-012")
-    def test_vendor2_is_a_signatory_of_the_embargo_in_force(self):
+    def test_vendor2_is_a_signatory_of_the_embargo_in_force(self) -> None:
         """Accepting the invitation consents to it (CM-11-002).
 
         The consent row is read in the CASE_MANAGER's own store, on the
@@ -690,7 +710,7 @@ class TestVendor2JoinsUnderTheRevision:
         assert state.kept(VENDOR2_SIGNED) == "urn:embargo:two"
 
     @pytest.mark.spec("DEMOMA-21-012")
-    def test_a_vendor2_that_never_signs_keeps_nothing(self):
+    def test_a_vendor2_that_never_signs_keeps_nothing(self) -> None:
         """The signature gate records the failure and keeps no signed embargo.
 
         The fix lifecycle, the collapse and the closure presuppose it, so they
@@ -706,7 +726,7 @@ class TestVendor2JoinsUnderTheRevision:
             state.kept(VENDOR2_SIGNED)
 
     @pytest.mark.spec("DEMOCI-01-007")
-    def test_joining_without_a_kept_revision_raises(self):
+    def test_joining_without_a_kept_revision_raises(self) -> None:
         """Vendor2 is invited only once the revision is confirmed active."""
         state = _opened_state(vendor2_waiting=True)
 
@@ -729,7 +749,7 @@ class TestBothVendorsReportTheFixReady:
     """Each vendor reports fix ready from its own container, Vendor1 first."""
 
     @pytest.mark.spec("DEMOMA-21-008")
-    def test_both_vendors_report_in_turn(self):
+    def test_both_vendors_report_in_turn(self) -> None:
         state = _state_after_vendor2_joined()
 
         with (
@@ -755,7 +775,7 @@ class TestBothVendorsReportTheFixReady:
         assert reported.index(state.actor_id(VENDOR2)) > 0
 
     @pytest.mark.spec("DEMOMA-21-012")
-    def test_reporting_without_vendor2s_signature_raises(self):
+    def test_reporting_without_vendor2s_signature_raises(self) -> None:
         """The fix lifecycle presupposes the signatory, so it stops without it."""
         state = _state_after_vendor2_joined(signed=False)
 
@@ -772,7 +792,7 @@ class TestTheAccidentalCollapse:
     """CS.P ends the embargo, and nobody terminates it (DEMOMA-21-014, DEMOMA-21-024)."""
 
     @staticmethod
-    def _collapse(state: StoryState):
+    def _collapse(state: StoryState) -> SimpleNamespace:
         with (
             patch.object(ActorSession, "notify_published") as published,
             patch.object(ActorSession, "terminate_embargo") as terminate,
@@ -794,7 +814,7 @@ class TestTheAccidentalCollapse:
     @pytest.mark.spec("DEMOMA-21-004")
     @pytest.mark.spec("DEMOMA-21-014")
     @pytest.mark.spec("DEMOMA-21-024")
-    def test_the_reporters_publication_is_what_ends_the_embargo(self):
+    def test_the_reporters_publication_is_what_ends_the_embargo(self) -> None:
         state = _state_after_vendor2_joined()
 
         mocks = self._collapse(state)
@@ -806,14 +826,16 @@ class TestTheAccidentalCollapse:
 
     @pytest.mark.spec("DEMOMA-21-009")
     @pytest.mark.spec("DEMOMA-21-020")
-    def test_the_teardown_is_read_where_the_case_manager_commits_it(self):
+    def test_the_teardown_is_read_where_the_case_manager_commits_it(
+        self,
+    ) -> None:
         """The commit is gated on before any replica is expected to show it."""
         state = _state_after_vendor2_joined()
 
         mocks = self._collapse(state)
 
         assert mocks.ledger.call_args.kwargs["semantic_type"] == (
-            "remove_embargo_event_from_case"
+            "terminate_embargo_on_case"
         )
         assert mocks.ledger.call_args.kwargs["client"] is (
             state.case_actor_client
@@ -835,7 +857,7 @@ class TestClosure:
 
     @pytest.mark.spec("DEMOMA-21-008")
     @pytest.mark.spec("CM-23-015")
-    def test_every_participant_closes_and_vendor2_is_one_of_them(self):
+    def test_every_participant_closes_and_vendor2_is_one_of_them(self) -> None:
         state = _state_after_vendor2_joined()
 
         with patch.object(
@@ -872,7 +894,7 @@ class TestRcvvEmbargoLedgerDump:
     """
 
     @staticmethod
-    def _dump(state: StoryState):
+    def _dump(state: StoryState) -> list[LedgerDumpTarget]:
         """Run the scenario's wrapper; return the dump targets it declared.
 
         Each client is bound to its own actor, as the seeding binds it: a
@@ -889,7 +911,9 @@ class TestRcvvEmbargoLedgerDump:
         return dump.call_args.kwargs["targets"]
 
     @pytest.mark.spec("DEMOMA-21-008")
-    def test_every_seated_replica_is_dumped_plus_the_canonical_ledger(self):
+    def test_every_seated_replica_is_dumped_plus_the_canonical_ledger(
+        self,
+    ) -> None:
         """Four replicas in story order, then the canonical ledger."""
         targets = self._dump(_state_after_vendor2_joined())
 
@@ -918,7 +942,7 @@ class TestRcvvEmbargoLedgerDump:
         ]
 
     @pytest.mark.spec("DEMOMA-23-003")
-    def test_a_vendor2_the_run_never_seated_is_left_out(self):
+    def test_a_vendor2_the_run_never_seated_is_left_out(self) -> None:
         """A failure before Vendor2's seeding must not cost the other ledgers.
 
         Its container is waiting rather than seated, which is how every run

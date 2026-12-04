@@ -145,6 +145,29 @@ def embargo(
     }
 
 
+_OTHER = {"kind": "OTHER"}
+_NO_CAUSE = object()
+
+
+def ended_embargo(
+    embargo_id: str = EMBARGO,
+    cause: object = _NO_CAUSE,
+    end_time: str = EMBARGO_END,
+) -> dict[str, Any]:
+    """An ``EmbargoEvent`` as the ``Update`` ending it carries it: status
+    ``TERMINATED`` and its termination naming *cause* (ADR-0203).  With no
+    *cause* the termination names none; with ``None`` there is no
+    termination at all."""
+    ended: dict[str, Any] = {
+        **embargo(embargo_id, end_time),
+        "status": "TERMINATED",
+    }
+    if cause is None:
+        return ended
+    ended["termination"] = {} if cause is _NO_CAUSE else {"cause": cause}
+    return ended
+
+
 @dataclass
 class Ledger:
     """A case ledger built one entry at a time, in log-index order."""
@@ -182,7 +205,7 @@ class Ledger:
         self.entries.append(
             {
                 "type": "CaseLedgerEntry",
-                "caseId": CASE,
+                "context": CASE,
                 "logIndex": index,
                 "entryHash": f"hash-{index}",
                 "semanticType": semantic_type,
@@ -206,9 +229,7 @@ class Ledger:
             "caseParticipants": participants,
             "caseStatuses": [case_status("cs-genesis", pxa)],
             "embargoRegister": (
-                [{"embargo": embargo(), "status": "ACTIVE"}]
-                if with_embargo
-                else []
+                [{**embargo(), "status": "ACTIVE"}] if with_embargo else []
             ),
         }
         return self.add("create_case", "Create", CM, case)
@@ -251,8 +272,10 @@ class Ledger:
         )
 
     def seat(self, record: dict[str, Any]) -> int:
-        """The CASE_MANAGER's ``Create(CaseParticipant)``."""
-        return self.add("create_case_participant", "Create", CM, record)
+        """The CASE_MANAGER's ``Add(CaseParticipant, target=<case>)``."""
+        return self.add(
+            "add_case_participant_to_case", "Add", CM, record, target=CASE
+        )
 
     def stub_invite(self, invitee: str) -> dict[str, Any]:
         """A stub ``Invite`` of *invitee*, naming the default embargo."""
@@ -266,8 +289,9 @@ class Ledger:
                 "preview": {
                     "id": f"urn:uuid:preview-{invitee}",
                     "type": "CasePreview",
+                    "attributedTo": "https://example.org/actors/vendor",
                     "summary": "A case to join",
-                    "activeEmbargo": embargo(),
+                    "embargoRegister": [{**embargo(), "status": "ACTIVE"}],
                 },
             },
             "target": {"id": invitee, "type": "Organization"},
@@ -398,18 +422,16 @@ def publish(ledger: Ledger, pxa: str) -> int:
 
 def exit_embargo(
     ledger: Ledger,
-    content: str = "EARLY",
-    cause: dict[str, Any] | None = None,
+    cause: object = None,
     embargo_id: str = EMBARGO,
 ) -> int:
-    """The CASE_MANAGER's ``Remove`` of *embargo_id*, ending it."""
-    fields: dict[str, Any] = {"content": content}
-    if cause is not None:
-        fields["terminationCause"] = cause
+    """The CASE_MANAGER's ``Update`` of *embargo_id*, ending it (ADR-0203).
+
+    *cause* is the termination's cause, ``OTHER`` when ``None``.
+    """
     return ledger.add(
-        "remove_embargo_event_from_case",
-        "Remove",
+        "terminate_embargo_on_case",
+        "Update",
         CM,
-        embargo(embargo_id),
-        **fields,
+        ended_embargo(embargo_id, cause if cause is not None else _OTHER),
     )

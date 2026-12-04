@@ -17,7 +17,7 @@ partially_superseded_by:
 superseded_by: 0209-which-checks-run-locally-which-run-only-in-ci-and-when-to-merge-the-base-branch.md
 ---
 
-> **Superseded by [ADR-0209](../0209-which-checks-run-locally-which-run-only-in-ci-and-when-to-merge-the-base-branch.md).**
+> **Superseded by [ADR-0209](0209-which-checks-run-locally-which-run-only-in-ci-and-when-to-merge-the-base-branch.md).**
 > ADR-0209 states the local gates, the CI-only checks and the rule for merging the base as one decision, consolidating ADR-0126, ADR-0138, ADR-0143, ADR-0173 and ADR-0179.
 > This record is kept as it stood when it was superseded.
 

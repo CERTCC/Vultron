@@ -1,22 +1,26 @@
 """Conftest for status BT tests."""
 
+from collections.abc import Iterator
+
 import pytest
 
 from test.support.participant_status import (
     drain_recorded_violations,
     install_impossible_state_guard,
 )
-from test.support.received import received_event
+from test.support.received import MakePayload, received_event
 
 
 @pytest.fixture
-def make_payload():
+def make_payload() -> MakePayload:
     """Return a helper that extracts the received event for an AS2 activity."""
     return received_event
 
 
 @pytest.fixture(autouse=True)
-def _refuse_impossible_participant_states(monkeypatch):
+def _refuse_impossible_participant_states(
+    monkeypatch: pytest.MonkeyPatch,
+) -> Iterator[None]:
     """Fail any status test that stores an impossible participant state.
 
     The status trees are where the RM↔VF, RM↔D and VF↔D entailments

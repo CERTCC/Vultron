@@ -15,7 +15,7 @@
 
 A replica changes RM state, participant records, participant statuses and
 case statuses only by copying the objects the CASE_MANAGER's entries carry
-(CLP-07-013, ADR-0124).  So every slot of ``AnnounceLogEntryReceivedBT`` that
+(CLP-07-013, ADR-0124).  So every slot of ``AddLogEntryReceivedBT`` that
 writes one of them (:data:`_SLOTS`) must never mint an id, read a clock, walk
 the RM table, re-run an acceptance rule, or read the replica's own status to
 fill a field.  :data:`_FORBIDDEN` names those, and the check follows every
@@ -52,8 +52,8 @@ from vultron.core.behaviors.sync.nodes.case_status_effect import (
     warn_if_out_of_order,
 )
 from vultron.core.behaviors.sync.nodes.participant_record_effect import (
+    ApplyAddCaseParticipantToCaseFromLedgerNode,
     ApplyCaseParticipantUpdateFromLedgerNode,
-    ApplyCreateCaseParticipantFromLedgerNode,
 )
 from vultron.core.behaviors.sync.nodes.participant_removal_effect import (
     ApplyReinstateCaseParticipantFromLedgerNode,
@@ -69,6 +69,7 @@ from vultron.core.behaviors.sync.nodes.stub_reply_effect import (
     ApplyInviteAcceptFromLedgerNode,
     ApplyInviteRejectFromLedgerNode,
 )
+from vultron.core.models.participant_status import ParticipantStatus
 
 #: What a copying slot must never reach for (CM-23-044): an id or clock of
 #: its own, the RM table or a lifecycle writer, an acceptance rule that
@@ -92,6 +93,7 @@ _FORBIDDEN = frozenset(
         "read_rm_states",
         "resolve_participant_state_from_dl",
         "current_status",
+        "current_status_or_none",
         "participant_status",
     }
 )
@@ -102,7 +104,7 @@ _DIAGNOSTIC_READS: dict[str, frozenset[str]] = {
     # CM-29-008: an out-of-order case status is applied and warned, which
     # compares its time with the replica's current status.
     f"{warn_if_out_of_order.__module__}.{warn_if_out_of_order.__qualname__}": (
-        frozenset({"current_status"})
+        frozenset({"current_status_or_none"})
     ),
 }
 
@@ -116,7 +118,7 @@ _RECORD_CLASSES = frozenset(
 _SLOTS = [
     ApplyParticipantStatusFromLedgerNode,
     ApplyCaseStatusFromLedgerNode,
-    ApplyCreateCaseParticipantFromLedgerNode,
+    ApplyAddCaseParticipantToCaseFromLedgerNode,
     ApplyCaseParticipantUpdateFromLedgerNode,
     ApplyCaseParticipantRoleGrantFromLedgerNode,
     ApplyRemoveCaseParticipantFromLedgerNode,
@@ -231,14 +233,14 @@ def _writes_participant_state(cls: type) -> bool:
 
 @pytest.mark.spec("CM-23-044")
 def test_every_replica_participant_slot_is_checked() -> None:
-    """A new participant-writing slot in the announce tree joins the ratchet."""
+    """A new participant-writing slot in the add-log-entry tree joins the ratchet."""
     slots = {c for c in _tree_slot_classes() if _writes_participant_state(c)}
 
-    assert slots, "the announce tree runs no participant slot"
+    assert slots, "the add-log-entry tree runs no participant slot"
     missing = sorted(c.__name__ for c in slots - set(_SLOTS))
     assert not missing, f"add {missing} to _SLOTS"
     absent = sorted(c.__name__ for c in set(_SLOTS) - _tree_slot_classes())
-    assert not absent, f"{absent} no longer run in the announce tree"
+    assert not absent, f"{absent} no longer run in the add-log-entry tree"
 
 
 def test_the_check_sees_a_minted_status() -> None:
@@ -249,8 +251,10 @@ def test_the_check_sees_a_minted_status() -> None:
     """
 
     class _BuildsAStatus:
-        def update(self, entry: Any, current: Any) -> Any:
-            ParticipantStatus.model_validate(  # type: ignore[name-defined]  # noqa: F821
+        def update(
+            self, entry: ParticipantStatus, current: ParticipantStatus
+        ) -> object:
+            ParticipantStatus.model_validate(
                 {"rm": entry.rm, "vf": current.vf}
             )
             return CaseStatus(published=now_utc())  # type: ignore[name-defined]  # noqa: F821

@@ -76,7 +76,7 @@ def dl() -> SqliteDataLayer:
 
 
 @pytest.mark.spec("CLP-10-017")
-def test_id_is_the_receivers_and_derived_from_the_senders():
+def test_id_is_the_receivers_and_derived_from_the_senders() -> None:
     record = _record()
 
     assert record.id_ == ReceivedActivityRecord.build_id(ACTIVITY_ID)
@@ -85,7 +85,7 @@ def test_id_is_the_receivers_and_derived_from_the_senders():
     assert record.activity_id == ACTIVITY_ID
 
 
-def test_build_id_is_stable_and_injective():
+def test_build_id_is_stable_and_injective() -> None:
     a = ReceivedActivityRecord.build_id("https://example.org/a/1")
     b = ReceivedActivityRecord.build_id("https://example.org/a/2")
     assert a == ReceivedActivityRecord.build_id("https://example.org/a/1")
@@ -97,7 +97,9 @@ def test_build_id_is_stable_and_injective():
 
 
 @pytest.mark.spec("CLP-10-017")
-def test_round_trips_the_body_through_the_datalayer_unchanged(dl):
+def test_round_trips_the_body_through_the_datalayer_unchanged(
+    dl: SqliteDataLayer,
+) -> None:
     dl.create(_record())
 
     # their key -> ours
@@ -115,14 +117,14 @@ def test_round_trips_the_body_through_the_datalayer_unchanged(dl):
 
 @pytest.mark.spec("VM-08-002")
 @pytest.mark.parametrize("body", ["not json", "[1, 2]", '"text"'])
-def test_a_body_that_is_not_a_json_object_is_refused(body):
+def test_a_body_that_is_not_a_json_object_is_refused(body: str) -> None:
     with pytest.raises(ValueError, match="received_body"):
         ReceivedActivityRecord(
             activity_id=ACTIVITY_ID, received_body=body, received_at=ACT_AT
         )
 
 
-def test_a_stored_core_summary_is_refused_as_an_unknown_key():
+def test_a_stored_core_summary_is_refused_as_an_unknown_key() -> None:
     """The former summary field is an unknown key (ADR-0149, ADR-0175)."""
     with pytest.raises(ValueError, match="extra_forbidden"):
         ReceivedActivityRecord.model_validate(
@@ -135,14 +137,16 @@ def test_a_stored_core_summary_is_refused_as_an_unknown_key():
 
 
 @pytest.mark.spec("CLP-10-017")
-def test_duplicate_archive_raises_already_exists(dl):
+def test_duplicate_archive_raises_already_exists(dl: SqliteDataLayer) -> None:
     dl.create(_record())
     with pytest.raises(VultronAlreadyExistsError):
         dl.create(_record())
 
 
 @pytest.mark.spec("CLP-10-017")
-def test_sender_cannot_occupy_a_receiver_derived_id(dl):
+def test_sender_cannot_occupy_a_receiver_derived_id(
+    dl: SqliteDataLayer,
+) -> None:
     """An archived activity named after our pending-case marker blocks nothing."""
     marker_id = VultronPendingCaseInbox.build_id(CASE_ID)
     dl.create(_record(marker_id))
@@ -185,8 +189,8 @@ def test_sender_cannot_occupy_a_receiver_derived_id(dl):
     ],
 )
 def test_the_four_reachable_stage_and_replay_pairings_are_accepted(
-    stage, replay_owed
-):
+    stage: ReceivedStage, replay_owed: bool
+) -> None:
     record = ReceivedActivityRecord(
         activity_id=ACTIVITY_ID,
         received_body=_body(),
@@ -199,7 +203,7 @@ def test_the_four_reachable_stage_and_replay_pairings_are_accepted(
 
 
 @pytest.mark.spec("CLP-10-073")
-def test_an_archive_owing_a_replay_is_refused():
+def test_an_archive_owing_a_replay_is_refused() -> None:
     """The archive holds only applied messages, so a replay would apply one
     again: a message still owed a replay stays HELD (ADR-0154)."""
     with pytest.raises(ValidationError) as caught:
@@ -214,7 +218,7 @@ def test_an_archive_owing_a_replay_is_refused():
 
 
 @pytest.mark.spec("CLP-10-074")
-def test_a_handled_record_owing_a_replay_is_refused():
+def test_a_handled_record_owing_a_replay_is_refused() -> None:
     """A message a run is handling again is not also waiting (ADR-0154)."""
     with pytest.raises(ValidationError) as caught:
         ReceivedActivityRecord(
@@ -228,7 +232,7 @@ def test_a_handled_record_owing_a_replay_is_refused():
 
 
 @pytest.mark.spec("CLP-10-074")
-def test_a_handled_record_with_no_body_is_refused():
+def test_a_handled_record_with_no_body_is_refused() -> None:
     """``HANDLED`` is run again from its body, so it must hold one.
 
     Named outright rather than through ``BODY_BEARING_STAGES``, so a stage
@@ -244,7 +248,7 @@ def test_a_handled_record_with_no_body_is_refused():
 
 
 @pytest.mark.spec("CLP-10-017")
-def test_a_handled_record_carrying_a_stubs_field_is_refused():
+def test_a_handled_record_carrying_a_stubs_field_is_refused() -> None:
     """The other direction: a ``HANDLED`` record keeps no stub field."""
     with pytest.raises(ValidationError) as caught:
         ReceivedActivityRecord(
@@ -258,7 +262,7 @@ def test_a_handled_record_carrying_a_stubs_field_is_refused():
 
 
 @pytest.mark.spec("CLP-10-074")
-def test_the_handled_invariant_survives_assignment():
+def test_the_handled_invariant_survives_assignment() -> None:
     record = ReceivedActivityRecord(
         activity_id=ACTIVITY_ID,
         received_body=_body(),
@@ -269,14 +273,14 @@ def test_the_handled_invariant_survives_assignment():
         record.replay_owed = True
 
 
-def test_the_holding_stages_are_held_and_handled():
+def test_the_holding_stages_are_held_and_handled() -> None:
     """The stages a reader asks about to mean "still in holding" (ADR-0154)."""
     assert {ReceivedStage.HELD, ReceivedStage.HANDLED} == HOLDING_STAGES
     assert HOLDING_STAGES < BODY_BEARING_STAGES
 
 
 @pytest.mark.spec("IO-03-009")
-def test_awaiting_a_case_with_no_replay_owed_is_refused():
+def test_awaiting_a_case_with_no_replay_owed_is_refused() -> None:
     """A wait that owes no replay could never end."""
     with pytest.raises(ValidationError) as caught:
         ReceivedActivityRecord(
@@ -291,7 +295,7 @@ def test_awaiting_a_case_with_no_replay_owed_is_refused():
 
 
 @pytest.mark.spec("IO-03-009")
-def test_awaiting_a_case_is_accepted_when_a_replay_is_owed():
+def test_awaiting_a_case_is_accepted_when_a_replay_is_owed() -> None:
     """The positive side of the invariant above, so neither reads vacuously."""
     record = ReceivedActivityRecord(
         activity_id=ACTIVITY_ID,
@@ -305,7 +309,7 @@ def test_awaiting_a_case_is_accepted_when_a_replay_is_owed():
 
 
 @pytest.mark.spec("CLP-10-017")
-def test_the_invariant_survives_assignment(dl):
+def test_the_invariant_survives_assignment(dl: SqliteDataLayer) -> None:
     """``validate_assignment`` applies it after construction too (ARCH-21-001)."""
     record = _record()
     with pytest.raises(ValidationError):
@@ -313,32 +317,32 @@ def test_the_invariant_survives_assignment(dl):
 
 
 @pytest.mark.spec("IO-03-009")
-def test_the_default_record_is_an_archive_owing_nothing():
+def test_the_default_record_is_an_archive_owing_nothing() -> None:
     """A record needs no stage arguments to mean "archived"."""
     record = _record()
     assert record.stage is ReceivedStage.ARCHIVED
     assert record.replay_owed is False
     assert record.awaiting_case_id is None
-    assert record.replay_rows_json == "[]"
 
 
 @pytest.mark.spec("IO-03-009")
-def test_the_replay_rows_round_trip_through_the_datalayer(dl):
-    """The staged inline rows the replay needs survive storage (IO-03-009)."""
-    rows = json.dumps([{"id_": NOTE_ID, "type_": "Note", "data_": "{}"}])
-    dl.create(
-        ReceivedActivityRecord(
-            activity_id=ACTIVITY_ID,
-            received_body=_body(),
-            stage=ReceivedStage.HELD,
-            replay_owed=True,
-            replay_rows_json=rows,
-            received_at=ACT_AT,
-        )
+def test_a_held_record_holds_the_body_and_no_rows_staged_from_it(
+    dl: SqliteDataLayer,
+) -> None:
+    """A replay re-parses the body, so a hold keeps nothing beside it."""
+    from vultron.core.services.received_holding import hold_for_replay
+
+    assert hold_for_replay(
+        dl, ACTIVITY_ID, _body(), received_at=ACT_AT, awaiting_case_id=None
     )
     stored = dl.read(ReceivedActivityRecord.build_id(ACTIVITY_ID))
-    assert stored.replay_rows_json == rows
-    assert json.loads(stored.replay_rows_json)[0]["id_"] == NOTE_ID
+    assert isinstance(stored, ReceivedActivityRecord)
+    assert stored.replay_owed
+    assert "replay_rows_json" not in type(stored).model_fields
+    with pytest.raises(ValidationError):
+        ReceivedActivityRecord.model_validate(
+            {**stored.model_dump(), "replay_rows_json": "[]"}
+        )
 
 
 # --------------------------------------------------------------------------
@@ -370,7 +374,7 @@ def _stub(**overrides: Any) -> ReceivedActivityRecord:
 
 
 @pytest.mark.spec("CLP-10-018")
-def test_a_whole_receipt_stub_is_accepted_and_keeps_no_body():
+def test_a_whole_receipt_stub_is_accepted_and_keeps_no_body() -> None:
     stub = _stub()
 
     assert stub.stage is ReceivedStage.REFUSED
@@ -385,7 +389,7 @@ def test_a_whole_receipt_stub_is_accepted_and_keeps_no_body():
 
 
 @pytest.mark.spec("CLP-10-018")
-def test_a_stub_is_the_digest_of_the_body_it_gave_up():
+def test_a_stub_is_the_digest_of_the_body_it_gave_up() -> None:
     """The digest is the one definition both sides use (IE-10-002)."""
     stub = _stub(body_hash=received_body_digest(_body()))
 
@@ -395,7 +399,9 @@ def test_a_stub_is_the_digest_of_the_body_it_gave_up():
 
 @pytest.mark.spec("CLP-10-018")
 @pytest.mark.parametrize("stage", sorted(BODY_BEARING_STAGES))
-def test_a_body_bearing_stage_with_no_body_is_refused(stage):
+def test_a_body_bearing_stage_with_no_body_is_refused(
+    stage: ReceivedStage,
+) -> None:
     with pytest.raises(ValidationError) as caught:
         ReceivedActivityRecord(
             activity_id=ACTIVITY_ID,
@@ -408,7 +414,9 @@ def test_a_body_bearing_stage_with_no_body_is_refused(stage):
 
 @pytest.mark.spec("CLP-10-017")
 @pytest.mark.parametrize("field", ["sender_id", "refusal_reason", "body_hash"])
-def test_a_body_bearing_record_carrying_a_stubs_field_is_refused(field):
+def test_a_body_bearing_record_carrying_a_stubs_field_is_refused(
+    field: str,
+) -> None:
     """Nothing derived from the body is stored beside it (ADR-0149)."""
     carried: dict[str, Any] = {field: SENDER if field == "sender_id" else "x"}
     with pytest.raises(ValidationError) as caught:
@@ -423,7 +431,7 @@ def test_a_body_bearing_record_carrying_a_stubs_field_is_refused(field):
 
 
 @pytest.mark.spec("CLP-10-018")
-def test_a_stub_that_kept_the_body_is_refused():
+def test_a_stub_that_kept_the_body_is_refused() -> None:
     """The refusal did not take effect if the message is still there."""
     with pytest.raises(ValidationError) as caught:
         _stub(received_body=_body())
@@ -432,14 +440,14 @@ def test_a_stub_that_kept_the_body_is_refused():
 
 @pytest.mark.spec("CLP-10-018")
 @pytest.mark.parametrize("field", ["sender_id", "refusal_reason", "body_hash"])
-def test_a_stub_missing_any_of_its_three_is_refused(field):
+def test_a_stub_missing_any_of_its_three_is_refused(field: str) -> None:
     with pytest.raises(ValidationError) as caught:
         _stub(**{field: None})
     assert f"missing {field}" in str(caught.value)
 
 
 @pytest.mark.spec("CLP-10-018")
-def test_a_stub_owing_a_replay_is_refused():
+def test_a_stub_owing_a_replay_is_refused() -> None:
     """The replay would route a body that is no longer there."""
     with pytest.raises(ValidationError) as caught:
         _stub(replay_owed=True)
@@ -447,7 +455,7 @@ def test_a_stub_owing_a_replay_is_refused():
 
 
 @pytest.mark.spec("CLP-10-018")
-def test_the_stub_invariant_survives_assignment():
+def test_the_stub_invariant_survives_assignment() -> None:
     """``validate_assignment`` applies it after construction too."""
     stub = _stub()
     with pytest.raises(ValidationError):
@@ -458,7 +466,9 @@ def test_the_stub_invariant_survives_assignment():
 
 
 @pytest.mark.spec("CLP-10-018")
-def test_a_receipt_stub_round_trips_through_the_datalayer(dl):
+def test_a_receipt_stub_round_trips_through_the_datalayer(
+    dl: SqliteDataLayer,
+) -> None:
     dl.create(_stub())
 
     stored = dl.read(ReceivedActivityRecord.build_id(ACTIVITY_ID))

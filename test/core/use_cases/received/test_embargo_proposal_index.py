@@ -25,8 +25,9 @@ Verifies that:
   - RejectInviteToEmbargoOnCaseReceivedEvent.case_id comes from inner_context_id
 """
 
+from collections.abc import Callable
 from datetime import UTC, timedelta
-from typing import cast
+from typing import Any, cast
 
 import pytest
 
@@ -52,11 +53,13 @@ from vultron.adapters.driven.trigger_activity_adapter import (
 )
 from vultron.adapters.driven.wire_render.as2 import As2WireRenderAdapter
 from vultron.core.models.case import VulnerabilityCase
+from vultron.core.models.embargo_event import EmbargoEvent
 from vultron.core.models.events.embargo import (
     InviteToEmbargoOnCaseReceivedEvent,
     RejectEmbargoProposalOnCaseReceivedEvent,
     RejectInviteToEmbargoOnCaseReceivedEvent,
 )
+from vultron.core.models.protocols import PersistableModel
 from vultron.core.models.use_case_result import HandlerDisposition
 from vultron.core.states.em import EM
 from vultron.core.use_cases.received.embargo import (
@@ -78,6 +81,7 @@ from vultron.wire.as2.factories import (
     em_propose_embargo_activity,
     reject_embargo_proposal_activity,
 )
+from vultron.wire.as2.vocab.base.objects.activities.transitive import as_Invite
 from vultron.wire.as2.vocab.base.objects.actors import as_Service
 from vultron.wire.as2.vocab.objects.case_participant import as_CaseParticipant
 from vultron.wire.as2.vocab.objects.embargo_event import as_EmbargoEvent
@@ -86,7 +90,9 @@ from vultron.wire.as2.vocab.objects.vulnerability_case import (  # noqa: F401
 )
 
 
-def _make_case_with_case_manager(dl, actor_id, manager_id: str | None = None):
+def _make_case_with_case_manager(
+    dl: SqliteDataLayer, actor_id: str, manager_id: str | None = None
+) -> tuple[VulnerabilityCase, as_Service]:
     """Create and persist a VulnerabilityCase with a CASE_MANAGER participant.
 
     The case starts with an empty embargo register (EM NONE); a test that
@@ -126,7 +132,7 @@ def _make_case_with_case_manager(dl, actor_id, manager_id: str | None = None):
 class TestInviteToEmbargoRecordsIndex:
     """InviteToEmbargoOnCaseReceivedUseCase must populate pending_embargo_proposal_index."""
 
-    def test_invite_populates_pending_embargo_proposal_index(self):
+    def test_invite_populates_pending_embargo_proposal_index(self) -> None:
         """After receiving EP, case.pending_embargo_proposal_index maps embargo → invite."""
         actor_id = "https://example.org/actors/vendor"
         dl = SqliteDataLayer(
@@ -182,7 +188,7 @@ class TestInviteToEmbargoRecordsIndex:
         )
         assert embargo.id_ in updated_case.pending_embargo_proposal_index
 
-    def test_invite_index_idempotent(self):
+    def test_invite_index_idempotent(self) -> None:
         """Receiving the same EP twice does not duplicate the index entry."""
         actor_id = "https://example.org/actors/vendor-idem"
         dl = SqliteDataLayer(
@@ -247,7 +253,7 @@ class TestInviteToEmbargoRecordsIndex:
 class TestProposeTriggerRecordsIndex:
     """SvcProposeEmbargoUseCase must populate pending_embargo_proposal_index."""
 
-    def test_propose_trigger_populates_index(self):
+    def test_propose_trigger_populates_index(self) -> None:
         """After triggering a proposal, case.pending_embargo_proposal_index is populated."""
         from datetime import datetime, timedelta
 
@@ -293,7 +299,7 @@ class TestProposeTriggerRecordsIndex:
         assert proposal_ids[0] == activity_of(result)["id"]
 
     @pytest.mark.spec("EP-09-008")
-    def test_non_manager_proposal_is_not_indexed_locally(self):
+    def test_non_manager_proposal_is_not_indexed_locally(self) -> None:
         """A non-manager only asks: the manager's relay indexes the proposal."""
         from datetime import datetime, timedelta
 
@@ -329,7 +335,9 @@ class TestProposeTriggerRecordsIndex:
 class TestAcceptRejectFromCoreState:
     """accept/reject trigger use cases must resolve proposal from core state."""
 
-    def _make_proposed_case(self, dl, actor_id, actor):
+    def _make_proposed_case(
+        self, dl: SqliteDataLayer, actor_id: str, actor: as_Service
+    ) -> tuple[VulnerabilityCase, EmbargoEvent, as_Invite]:
         """Build a PROPOSED case with index populated, managed by *actor_id*.
 
         Only the CASE_MANAGER's answer moves the case (EP-09-008).
@@ -353,13 +361,14 @@ class TestAcceptRejectFromCoreState:
         )
         dl.create(proposal)
         case_obj = dl.read(case.id_)
-        propose(case_obj, embargo.id_)
+        assert isinstance(case_obj, VulnerabilityCase)
+        propose(case_obj, embargo)
         case_obj.pending_embargo_proposal_index[embargo.id_] = proposal.id_
         dl.save(case_obj)
         write_consent_rows(dl, case_obj)
         return case, embargo, proposal
 
-    def test_accept_uses_core_state_index(self):
+    def test_accept_uses_core_state_index(self) -> None:
         """SvcAcceptEmbargoUseCase activates embargo using core state (no Invite DL read)."""
         actor_id = "https://example.org/actors/accept-actor"
         # The trigger runs as actor_id, so this is its store.
@@ -393,7 +402,7 @@ class TestAcceptRejectFromCoreState:
         assert updated_case.current_status.em.state == EM.ACTIVE
 
     @pytest.mark.spec("EP-08-002")
-    def test_accept_without_proposal_id_uses_earliest_expiring(self):
+    def test_accept_without_proposal_id_uses_earliest_expiring(self) -> None:
         """No ``proposal_id``: the earliest-expiring open proposal is accepted.
 
         The counter-proposal (recorded *second*) expires sooner than the
@@ -426,7 +435,7 @@ class TestAcceptRejectFromCoreState:
         dl.create(counter_proposal)
         case_obj = dl.read(case.id_)
         assert isinstance(case_obj, VulnerabilityCase)
-        propose(case_obj, counter.id_)
+        propose(case_obj, counter)
         case_obj.pending_embargo_proposal_index[counter.id_] = (
             counter_proposal.id_
         )
@@ -460,7 +469,7 @@ class TestAcceptRejectFromCoreState:
         assert counter.id_ not in updated_case.pending_embargo_proposal_index
         assert original.id_ in updated_case.pending_embargo_proposal_index
 
-    def test_reject_uses_core_state_index(self):
+    def test_reject_uses_core_state_index(self) -> None:
         """SvcRejectEmbargoUseCase resolves embargo from core state (no Invite DL read)."""
         actor_id = "https://example.org/actors/reject-actor"
         # The trigger runs as actor_id, so this is its store.
@@ -494,7 +503,7 @@ class TestAcceptRejectFromCoreState:
         # Owner-reject drives EM to NONE; non-owner records rejection only.
         assert updated_case.current_status.em.state in (EM.NONE, EM.PROPOSED)
 
-    def test_accept_raises_notfound_when_index_empty(self):
+    def test_accept_raises_notfound_when_index_empty(self) -> None:
         """SvcAcceptEmbargoUseCase raises VultronNotFoundError when no pending proposal in index."""
         actor_id = "https://example.org/actors/accept-noproposal"
         # The trigger runs as actor_id, so this is its store.
@@ -524,7 +533,7 @@ class TestAcceptRejectFromCoreState:
                 )
             )
 
-    def test_reject_raises_notfound_when_index_empty(self):
+    def test_reject_raises_notfound_when_index_empty(self) -> None:
         """SvcRejectEmbargoUseCase raises VultronNotFoundError when no pending proposal in index."""
         actor_id = "https://example.org/actors/reject-noproposal"
         # The trigger runs as actor_id, so this is its store.
@@ -556,7 +565,7 @@ class TestAcceptRejectFromCoreState:
 
 
 class TestReceivedRejectPrunesOpenProposals:
-    """Only the owner's Reject(EmbargoEvent)[target=VulnerabilityCase] prunes an open
+    """Only the owner's Update(EmbargoEvent{status: REJECTED}) prunes an open
     proposal in the CASE_MANAGER's store (EP-08-003, ADR-0122); every
     Reject(Invite(EmbargoEvent)) is consent, the owner's included (#3470).
 
@@ -568,7 +577,15 @@ class TestReceivedRejectPrunesOpenProposals:
     _OWNER = "https://example.org/actors/reject-owner"
     _REPLICA = "https://example.org/actors/reject-manager"
 
-    def _replica_with_open_proposal(self):
+    def _replica_with_open_proposal(
+        self,
+    ) -> tuple[
+        SqliteDataLayer,
+        VulnerabilityCase,
+        EmbargoEvent,
+        as_Invite,
+        Callable[[str], RejectInviteToEmbargoOnCaseReceivedEvent],
+    ]:
         """The CASE_MANAGER's store holding the owner's case with one open proposal."""
         from vultron.wire.as2.factories import em_reject_embargo_activity
 
@@ -594,12 +611,14 @@ class TestReceivedRejectPrunesOpenProposals:
         )
         dl.create(proposal)
         case_obj = cast(VulnerabilityCase, dl.read(case.id_))
-        propose(case_obj, embargo.id_)
+        propose(case_obj, embargo)
         case_obj.pending_embargo_proposal_index = {embargo.id_: proposal.id_}
         dl.save(case_obj)
         write_consent_rows(dl, case_obj)
 
-        def received_reject_by(actor_id: str):
+        def received_reject_by(
+            actor_id: str,
+        ) -> RejectInviteToEmbargoOnCaseReceivedEvent:
             # Each participant answers the Invite the manager relayed to it
             # (EP-09-002); only the invitee may answer it (EP-09-010).
             relayed = em_propose_embargo_activity(
@@ -628,13 +647,17 @@ class TestReceivedRejectPrunesOpenProposals:
 
         return dl, case, embargo, proposal, received_reject_by
 
-    def _seat_owner(self, dl, case) -> None:
+    def _seat_owner(
+        self, dl: SqliteDataLayer, case: VulnerabilityCase
+    ) -> None:
         stored = cast(VulnerabilityCase, dl.read(case.id_))
         seed_case_owner_participant(dl, stored, self._OWNER)
         dl.save(stored)
 
     @pytest.mark.spec("EP-08-003")
-    def test_owners_decision_prunes_both_records_in_the_managers_store(self):
+    def test_owners_decision_prunes_both_records_in_the_managers_store(
+        self,
+    ) -> None:
         dl, case, embargo, _proposal, _received_reject_by = (
             self._replica_with_open_proposal()
         )
@@ -642,7 +665,7 @@ class TestReceivedRejectPrunesOpenProposals:
         decision = reject_embargo_proposal_activity(
             embargo,
             in_reply_to=SEEDED_PROPOSAL_ID,
-            target=case.id_,
+            context=case.id_,
             actor=self._OWNER,
             to=[self._REPLICA],
             at=authored_at(),
@@ -671,7 +694,7 @@ class TestReceivedRejectPrunesOpenProposals:
     @pytest.mark.spec("EP-08-003")
     @pytest.mark.spec("MSM-07-004")
     @pytest.mark.spec("MSM-07-013")
-    def test_owners_reject_of_an_invite_prunes_nothing(self):
+    def test_owners_reject_of_an_invite_prunes_nothing(self) -> None:
         dl, case, embargo, proposal, received_reject_by = (
             self._replica_with_open_proposal()
         )
@@ -695,7 +718,7 @@ class TestReceivedRejectPrunesOpenProposals:
         }
 
     @pytest.mark.spec("EP-08-003")
-    def test_participants_reject_is_consent_and_prunes_nothing(self):
+    def test_participants_reject_is_consent_and_prunes_nothing(self) -> None:
         dl, case, embargo, proposal, received_reject_by = (
             self._replica_with_open_proposal()
         )
@@ -728,7 +751,7 @@ class TestReceivedRejectPrunesOpenProposals:
 class TestRejectEventCarriesCaseAndEmbargoIds:
     """RejectInviteToEmbargoOnCaseReceivedEvent must carry case_id and embargo_id from inner_context/object."""
 
-    def test_reject_event_case_id_from_inner_context(self):
+    def test_reject_event_case_id_from_inner_context(self) -> None:
         """RejectInviteToEmbargoOnCaseReceivedEvent.case_id equals inner_context_id."""
         from vultron.wire.as2.factories import em_reject_embargo_activity
 
@@ -765,7 +788,9 @@ class TestRejectEventCarriesCaseAndEmbargoIds:
         assert event.embargo_id == embargo_id
         assert event.invite_id == proposal_id
 
-    def test_reject_use_case_uses_event_case_id_not_dl_read(self, monkeypatch):
+    def test_reject_use_case_uses_event_case_id_not_dl_read(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         """RejectInviteToEmbargoOnCaseReceivedUseCase uses case_id from event, not dl.read(invite_id)."""
         from unittest.mock import patch
 
@@ -799,7 +824,7 @@ class TestRejectEventCarriesCaseAndEmbargoIds:
         dl.create(proposal)
         # A Reject must name an open proposal (or the active embargo).
         case_obj = cast(VulnerabilityCase, dl.read(case.id_))
-        propose(case_obj, embargo.id_)
+        propose(case_obj, embargo)
         dl.save(case_obj)
         write_consent_rows(dl, case_obj)
 
@@ -818,7 +843,7 @@ class TestRejectEventCarriesCaseAndEmbargoIds:
         dl_read_calls = []
         original_read = dl.read
 
-        def spy_read(obj_id, **kwargs):
+        def spy_read(obj_id: str, **kwargs: Any) -> PersistableModel | None:
             dl_read_calls.append(obj_id)
             return original_read(obj_id, **kwargs)
 

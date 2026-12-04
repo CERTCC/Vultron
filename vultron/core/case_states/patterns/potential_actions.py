@@ -14,6 +14,8 @@
 #  Carnegie Mellon®, CERT® and CERT Coordination Center® are registered in the
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
 
+from typing import Any
+
 from vultron.core.case_states.patterns.base import compile_patterns
 from vultron.core.case_states.validations import valid_states
 from vultron.core.scoring.potential_actions import Actions
@@ -97,7 +99,7 @@ _ACTIONS = {
 ACTIONS = compile_patterns(_ACTIONS)
 
 
-def action(state):
+def action(state: str) -> list[Any]:
     actions = []
     for pat, info in ACTIONS.items():
         if pat.match(state):
@@ -105,7 +107,7 @@ def action(state):
     return unique_enum_list(actions)
 
 
-def main():
+def main() -> None:
     for state in valid_states():
         print(f"# State: {state}")
         print("## Potential Actions")

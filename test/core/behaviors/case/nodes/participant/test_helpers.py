@@ -255,10 +255,10 @@ class TestResolveParticipantStateShapeGuard:
     _CONTEXT = "https://example.org/cases/case-2264"
 
     class _FakeDl:
-        def __init__(self, obj: Any) -> None:
+        def __init__(self, obj: object) -> None:
             self._obj = obj
 
-        def read(self, _id: str) -> Any:
+        def read(self, _id: str) -> object:
             return self._obj
 
     def test_returns_state_for_core_shaped_participant(self) -> None:

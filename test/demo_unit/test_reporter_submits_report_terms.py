@@ -21,7 +21,11 @@ verification are stubbed: what is under test is the call the helper makes,
 not delivery.
 """
 
+from http import HTTPMethod
+from typing import Any
+
 import pytest
+from _pytest.monkeypatch import MonkeyPatch
 
 from test.support.future_dates import FAR_FUTURE
 from test.support.objects import authored_at, make
@@ -39,7 +43,7 @@ _END = FAR_FUTURE  # far-future; tests that terms flow to the trigger, not a spe
 
 
 @pytest.fixture(autouse=True)
-def quiet_transport(monkeypatch):
+def quiet_transport(monkeypatch: pytest.MonkeyPatch) -> None:
     """No node is running: provisioning and store checks are stubs."""
     monkeypatch.setattr(
         workflow_report, "_provision_case_actor", lambda *a, **k: None
@@ -63,14 +67,18 @@ def _client() -> DataLayerClient:
 class TestTriggerArm:
     @pytest.mark.spec("EP-04-004")
     @pytest.mark.spec("EP-04-009")
-    def test_terms_are_handed_to_the_reporters_trigger(self, monkeypatch):
+    def test_terms_are_handed_to_the_reporters_trigger(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         seen: dict = {}
 
         class _FakeSession:
-            def __init__(self, *, client, actor):
+            def __init__(
+                self, *, client: DataLayerClient, actor: as_Actor
+            ) -> None:
                 seen["actor"] = actor.id_
 
-            def submit_report(self, **kwargs):
+            def submit_report(self, **kwargs: Any) -> object:
                 seen["kwargs"] = kwargs
                 report_id = "urn:uuid:11111111-1111-1111-1111-111111111111"
                 offer = {
@@ -125,14 +133,16 @@ class TestTriggerArmDeliversOnlyThroughTheOutbox:
         calls.append("wait")
         self.wait_args = args
 
-    def _run(self, monkeypatch) -> list[str]:
+    def _run(self, monkeypatch: MonkeyPatch) -> list[str]:
         calls: list[str] = []
 
         class _FakeSession:
-            def __init__(self, *, client, actor):
+            def __init__(
+                self, *, client: DataLayerClient, actor: as_Actor
+            ) -> None:
                 pass
 
-            def submit_report(self, **kwargs):
+            def submit_report(self, **kwargs: object) -> object:
                 calls.append("trigger")
                 report_id = "urn:uuid:22222222-2222-2222-2222-222222222222"
                 offer = {
@@ -157,7 +167,12 @@ class TestTriggerArmDeliversOnlyThroughTheOutbox:
         # Any hand delivery leaves the demo as an inbox POST on some client, so
         # record it at the transport, wherever the posting helper is imported.
 
-        def _record_call(_self, method, path: str, **_kwargs) -> dict:
+        def _record_call(
+            _self: DataLayerClient,
+            method: HTTPMethod,
+            path: str,
+            **_kwargs: object,
+        ) -> dict:
             if str(method).upper().endswith("POST") and "/inbox" in path:
                 calls.append("post")
             return {}
@@ -180,14 +195,20 @@ class TestTriggerArmDeliversOnlyThroughTheOutbox:
 
     @pytest.mark.spec("DEMOMA-05-001")
     @pytest.mark.spec("CBT-01-005")
-    def test_never_hand_delivers(self, monkeypatch):
+    def test_never_hand_delivers(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         """No path builds the Offer and posts it into the receiver's inbox."""
         assert "post" not in self._run(monkeypatch)
 
-    def test_provisions_before_the_trigger_then_waits(self, monkeypatch):
+    def test_provisions_before_the_trigger_then_waits(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         assert self._run(monkeypatch) == ["provision", "trigger", "wait"]
 
-    def test_waits_on_the_receivers_store(self, monkeypatch):
+    def test_waits_on_the_receivers_store(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         self._run(monkeypatch)
         receiver_id, report_id, offer_id = self.wait_args
         assert receiver_id == _RECEIVER.id_
@@ -196,15 +217,19 @@ class TestTriggerArmDeliversOnlyThroughTheOutbox:
 
 
 class TestReportText:
-    def test_callers_name_their_own_report(self, monkeypatch):
+    def test_callers_name_their_own_report(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         """Exchange demos submit their own report text through the trigger."""
         seen: dict = {}
 
         class _FakeSession:
-            def __init__(self, *, client, actor):
+            def __init__(
+                self, *, client: DataLayerClient, actor: as_Actor
+            ) -> None:
                 pass
 
-            def submit_report(self, **kwargs):
+            def submit_report(self, **kwargs: Any) -> object:
                 seen.update(kwargs)
                 offer = {
                     "type": "Offer",

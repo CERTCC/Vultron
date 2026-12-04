@@ -123,37 +123,37 @@ class AssignCveIdCallOutBundle(CallOutBundle):
 
     # -- Early-exit Retriever ------------------------------------------------
     id_assigned_factory: CallOutBackendFactory = field(
-        default=always_fail_as(IdAssignedCapability)  # type: ignore[assignment]
+        default=always_fail_as(IdAssignedCapability)
     )
     """IdAssigned: p=0.25 → AlwaysFail (deterministic: ID not yet assigned).
 
     Store-held answer (BT-18-039): **cannot**.  The case file has no field
     for an assigned identifier, and a ``VulnerabilityItem`` in the actor's
     store names no case, so no read-first guard precedes this Retriever.  The
-    ``ids`` a ``ReportClaimsRecord`` lists are what a sender's attached
-    document claims, not an assignment, so they do not answer it either.
+    ``ids`` a report's attached document states are what its sender claims,
+    not an assignment, so they do not answer it either.
     """
 
     # -- InScope Evaluator ---------------------------------------------------
     in_scope_factory: CallOutBackendFactory = field(
-        default=always_succeed_as(InScopeCapability)  # type: ignore[assignment]
+        default=always_succeed_as(InScopeCapability)
     )
     """InScope: p=0.75 → AlwaysSucceed."""
 
     # -- Authority-gate Evaluators -------------------------------------------
     product_in_cna_scope_factory: CallOutBackendFactory = field(
-        default=always_succeed_as(ProductInCNAScopeCapability)  # type: ignore[assignment]
+        default=always_succeed_as(ProductInCNAScopeCapability)
     )
     """ProductInCNAScope: p=0.75 → AlwaysSucceed."""
 
     is_most_appropriate_cna_factory: CallOutBackendFactory = field(
-        default=always_succeed_as(IsMostAppropriateCNACapability)  # type: ignore[assignment]
+        default=always_succeed_as(IsMostAppropriateCNACapability)
     )
     """IsMostAppropriateCNA: p=0.75 → AlwaysSucceed."""
 
     # -- CVE eligibility Evaluator (one call-out unit, BTND-05-007) ---------
     evaluate_cve_eligibility_factory: CallOutBackendFactory = field(
-        default=_deterministic_evaluate_cve_eligibility  # type: ignore[assignment]
+        default=_deterministic_evaluate_cve_eligibility
     )
     """EvaluateCveEligibility: p=0.67 → DeterministicEvaluateCveEligibility.
 
@@ -165,12 +165,12 @@ class AssignCveIdCallOutBundle(CallOutBundle):
 
     # -- Composer and Retriever action nodes ---------------------------------
     assign_id_factory: CallOutBackendFactory = field(
-        default=always_succeed_as(AssignIdCapability)  # type: ignore[assignment]
+        default=always_succeed_as(AssignIdCapability)
     )
     """AssignId: p=1.00 → AlwaysSucceed."""
 
     request_id_factory: CallOutBackendFactory = field(
-        default=always_succeed_as(RequestIdCapability)  # type: ignore[assignment]
+        default=always_succeed_as(RequestIdCapability)
     )
     """RequestId (Retriever): p=0.75 → AlwaysSucceed.
 

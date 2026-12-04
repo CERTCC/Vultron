@@ -24,6 +24,14 @@ The cgroup files are read directly: CPU quota (``cpu.max``, v2;
 ``cpu.cfs_quota_us`` / ``cpu.cfs_period_us``, v1), the scheduler affinity, and
 the memory limit (``memory.max``, v2; ``memory.limit_in_bytes``, v1).  An
 absent file or an ``max`` value means "no limit" for that resource.
+
+Several agents can share one container: an orchestrator such as
+``work-epic-tasks`` runs a few sub-agents in it at once, and every one of
+their test runs reads the same limits.  Each run takes one agent's share
+instead of the whole container.  The orchestrator states how many agents
+share it in :data:`AGENTS_PER_CONTAINER_ENV`; the count is a fixed setting,
+not a live count of running agents, because a live count races as agents
+start and stop (#6797).
 """
 
 import math
@@ -39,6 +47,23 @@ WORKER_MEMORY_BYTES = 1536 * 1024 * 1024
 #: fresh-import driver's children peak at ~270 MiB resident, each importing
 #: pydantic, fastapi and one ``vultron`` module; rounded up for headroom.
 CHILD_MEMORY_BYTES = 384 * 1024 * 1024
+
+#: Memory kept back from each agent's share for the agent's own processes
+#: (its CLI, language tools, git, the pytest controller), which run beside
+#: the workers and count against the same container limit.  Measured on a
+#: 6-CPU, 12 GiB container with three agents (#6797): a gate's pytest
+#: controller held about 690 MB, and the processes the agents share (one
+#: agent CLI, about 510 MB, and one pyright language server, about 320 MB)
+#: add about 280 MB per agent: about 970 MB for each agent beside its
+#: workers.  Workers held about 1.1 GB each, about 400 MB under
+#: :data:`WORKER_MEMORY_BYTES`; that slack covers one agent alone, which
+#: carries all of the shared processes (about 1.5 GB beside its workers).
+AGENT_RESERVE_BYTES = 1024 * 1024 * 1024
+
+#: How many agents share this container (default 1).  An orchestrator that
+#: runs several agents in one container sets it to its concurrency cap for
+#: every sub-agent.
+AGENTS_PER_CONTAINER_ENV = "VULTRON_AGENTS_PER_CONTAINER"
 
 DEFAULT_CGROUP_ROOT = Path("/sys/fs/cgroup")
 
@@ -104,22 +129,71 @@ def available_cpus() -> int:
     return len(sched_getaffinity(0))
 
 
+def agents_per_container() -> int:
+    """Return :data:`AGENTS_PER_CONTAINER_ENV`, or 1 when it is unset or empty.
+
+    Raises:
+        ValueError: the value is not a whole number of at least 1.  A typo
+            must not size the run as if it had the whole container, which is
+            the out-of-memory failure the setting exists to prevent.
+    """
+    raw = os.environ.get(AGENTS_PER_CONTAINER_ENV, "").strip()
+    if not raw:
+        return 1
+    try:
+        agents = int(raw)
+    except ValueError:
+        agents = 0
+    return _require_agents(agents, shown=raw)
+
+
+def _require_agents(agents: int, shown: object) -> int:
+    """Return ``agents``, or raise ``ValueError`` when it is below 1."""
+    if agents < 1:
+        raise ValueError(
+            f"{AGENTS_PER_CONTAINER_ENV}={shown!r}: expected a whole number of"
+            " agents sharing this container, at least 1"
+        )
+    return agents
+
+
 def worker_count(
-    root: Path = DEFAULT_CGROUP_ROOT, cpus: int | None = None
+    root: Path = DEFAULT_CGROUP_ROOT,
+    cpus: int | None = None,
+    agents: int | None = None,
 ) -> int:
-    """Return how many xdist workers fit the container's CPU and memory."""
-    count = available_cpus() if cpus is None else cpus
+    """Return how many xdist workers fit one agent's share of the container.
+
+    The share is the CPU quota (or the available CPUs, when there is no
+    quota) and the memory limit, each divided by ``agents``; the memory
+    share then loses :data:`AGENT_RESERVE_BYTES` and buys workers at
+    :data:`WORKER_MEMORY_BYTES` each.  The result is never above the CPUs
+    this process may use, because the CPU share is taken from them, and is
+    never below 1.  ``agents`` defaults to :func:`agents_per_container`.
+
+    Raises:
+        ValueError: ``agents``, or the setting it defaults to, is below 1.
+    """
+    share_of = (
+        agents_per_container()
+        if agents is None
+        else _require_agents(agents, shown=agents)
+    )
+    available = available_cpus() if cpus is None else cpus
     cpu_limit = cgroup_cpu_limit(root)
-    if cpu_limit is not None:
-        count = min(count, cpu_limit)
+    total_cpus = available if cpu_limit is None else min(available, cpu_limit)
+    count = total_cpus // share_of
     memory_limit = cgroup_memory_limit(root)
     if memory_limit is not None:
-        count = min(count, memory_limit // WORKER_MEMORY_BYTES)
+        memory_share = memory_limit // share_of - AGENT_RESERVE_BYTES
+        count = min(count, memory_share // WORKER_MEMORY_BYTES)
     return max(1, count)
 
 
 def child_process_budget(
-    root: Path = DEFAULT_CGROUP_ROOT, cpus: int | None = None
+    root: Path = DEFAULT_CGROUP_ROOT,
+    cpus: int | None = None,
+    agents: int | None = None,
 ) -> int:
     """How many child interpreters one test may run at once.
 
@@ -134,7 +208,8 @@ def child_process_budget(
     xdist Worker Hung the Run").
 
     Capped by :func:`worker_count`, so a two-CPU slot runs two children rather
-    than four: the cap is the same cgroup reading ``-n auto`` is sized from.
+    than four: the cap is the same reading of one agent's share that
+    ``-n auto`` is sized from.
     """
     from_memory = WORKER_MEMORY_BYTES // CHILD_MEMORY_BYTES
-    return max(1, min(from_memory, worker_count(root, cpus)))
+    return max(1, min(from_memory, worker_count(root, cpus, agents)))

@@ -17,7 +17,7 @@ Each actor has its own store (TB-06-007).  The CASE_MANAGER abandons every
 open proposal, committing its ``Reject`` of each proposal it received (or its
 ``Undo`` of one it sent itself) and an ``Undo`` of each Invite it relayed for
 it (ADR-0152); a participant that receives nothing but the
-``Announce(CaseLedgerEntry)`` fan-out drops each proposal and reaches EM
+``Add(CaseLedgerEntry)`` fan-out drops each proposal and reaches EM
 ``NONE`` with the last (EP-09-007, RSH-08-004).
 """
 
@@ -82,7 +82,9 @@ def _abandon_as_manager(net: _Network) -> Status:
 @pytest.mark.spec("RSH-08-004")
 @pytest.mark.spec("TB-06-007")
 @pytest.mark.spec("CM-18-005")
-def test_a_replica_follows_the_managers_abandonment_of_every_proposal():
+def test_a_replica_follows_the_managers_abandonment_of_every_proposal() -> (
+    None
+):
     """PROPOSED with two open → NONE in the manager's store and the
     replica's, from the ledger fan-out alone."""
     net = _Network(

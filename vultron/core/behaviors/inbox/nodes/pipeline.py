@@ -57,17 +57,20 @@ import logging
 from typing import Any
 
 from py_trees.common import Status
-from py_trees.ports import BehaviourWithPorts, NoDataAvailable, PortInformation
+from py_trees.ports import NoDataAvailable, PortInformation
+from pydantic import ValidationError
 
 from vultron.config.actor import ActorConfig
 from vultron.core.behaviors.bridge.act_instant import read_act_instant
+from vultron.core.behaviors.helpers.ports_base import BehaviourWithPortHooks
 from vultron.core.behaviors.inbox.models import InboxOutcomeStatus
-from vultron.core.behaviors.node_logger import node_logger, port_wiring_logger
+from vultron.core.behaviors.node_logger import node_logger
 from vultron.core.models.events import (
     is_deferral_exempt,
     resolve_case_context_id,
 )
 from vultron.core.models.refusal_wording import without_refusal_group
+from vultron.errors import VultronRefusalError
 from vultron.semantic_registry import extract_event
 
 # Blackboard key constants — single source of truth used by both nodes
@@ -104,7 +107,7 @@ ALL_INBOX_KEYS = (
 )
 
 
-class _InboxNodeWithPorts(BehaviourWithPorts):
+class _InboxNodeWithPorts(BehaviourWithPortHooks):
     """Base class for typed-Ports inbox pipeline nodes.
 
     Declares the shared outcome output ports (inbox_outcome_status,
@@ -117,16 +120,11 @@ class _InboxNodeWithPorts(BehaviourWithPorts):
     Per specs/behavior-tree-node-design.yaml BTND-03-012.
     """
 
-    logger: logging.Logger  # type: ignore[assignment]
+    logger: logging.Logger
 
     def __init__(self, name: str) -> None:
         super().__init__(name=name)
-        self.logger = node_logger(self)  # type: ignore[assignment]
-
-    @classmethod
-    def _domain_port_remappings(cls) -> dict[str, str]:
-        """Domain-specific port-to-absolute-key remappings for this subclass."""
-        return {}
+        self.logger = node_logger(self)
 
     INPUT_PORTS: dict[str, PortInformation] = {}
 
@@ -135,15 +133,13 @@ class _InboxNodeWithPorts(BehaviourWithPorts):
         KEY_FAILURE_REASON: PortInformation(data_type=str, required=False),
     }
 
-    def setup(self, **kwargs: Any) -> None:
-        self.setup_ports(
-            port_remappings={
-                KEY_OUTCOME_STATUS: f"/{KEY_OUTCOME_STATUS}",
-                KEY_FAILURE_REASON: f"/{KEY_FAILURE_REASON}",
-                **self._domain_port_remappings(),
-            },
-            logger=port_wiring_logger(),
-        )
+    def bound_port_remappings(self) -> dict[str, str]:
+        """The shared outcome keys, then this subclass's domain keys."""
+        return {
+            KEY_OUTCOME_STATUS: f"/{KEY_OUTCOME_STATUS}",
+            KEY_FAILURE_REASON: f"/{KEY_FAILURE_REASON}",
+            **super().bound_port_remappings(),
+        }
 
     def _record_outcome(
         self, status: InboxOutcomeStatus, reason: str
@@ -175,6 +171,17 @@ class _InboxNodeWithPorts(BehaviourWithPorts):
         raise NotImplementedError
 
 
+#: The errors that say a delivery's own data is bad: a refusal (the wire
+#: parser's errors are ``VultronRefusalError`` subclasses) or a model's
+#: validation error.  The parse, rehydrate and extract nodes reject the
+#: delivery on these; any other error is the receiver's own fault and leaves
+#: the tree, where ``process_payload`` logs it (BTND-09-004, ADR-0223).
+_SENDER_DATA_ERRORS: tuple[type[Exception], ...] = (
+    VultronRefusalError,
+    ValidationError,
+)
+
+
 class ParsePayloadNode(_InboxNodeWithPorts):
     """Step 1: parse raw payload into a typed Activity.
 
@@ -202,15 +209,13 @@ class ParsePayloadNode(_InboxNodeWithPorts):
         }
 
     def update(self) -> Status:
-        try:
-            payload = self.get_input(KEY_PAYLOAD)
-            ingress = self.get_input(KEY_INGRESS)
-        except (KeyError, NoDataAvailable) as exc:
-            return self._reject(f"Missing blackboard key: {exc}")
+        # A required port: a failed read is a wiring bug (BTND-09-004).
+        payload = self.get_input(KEY_PAYLOAD)
+        ingress = self.get_input(KEY_INGRESS)
 
         try:
             activity = ingress.parse(payload)
-        except Exception as exc:  # noqa: BLE001  # ruff-baseline #3768
+        except _SENDER_DATA_ERRORS as exc:
             return self._reject(f"Parse raised exception: {exc}")
 
         if activity is None:
@@ -262,15 +267,13 @@ class RehydrateActivityNode(_InboxNodeWithPorts):
         }
 
     def update(self) -> Status:
-        try:
-            activity = self.get_input(self._PORT_ACTIVITY_IN)
-            ingress = self.get_input(KEY_INGRESS)
-        except (KeyError, NoDataAvailable) as exc:
-            return self._reject(f"Missing blackboard key: {exc}")
+        # A required port: a failed read is a wiring bug (BTND-09-004).
+        activity = self.get_input(self._PORT_ACTIVITY_IN)
+        ingress = self.get_input(KEY_INGRESS)
 
         try:
             rehydrated = ingress.rehydrate(activity)
-        except Exception as exc:  # noqa: BLE001  # ruff-baseline #3768
+        except _SENDER_DATA_ERRORS as exc:
             return self._reject(f"Rehydrate raised exception: {exc}")
 
         self._set_output(KEY_ACTIVITY, rehydrated)
@@ -320,10 +323,8 @@ class ExtractSemanticsNode(_InboxNodeWithPorts):
         }
 
     def update(self) -> Status:
-        try:
-            activity: Any = self.get_input(KEY_ACTIVITY)
-        except (KeyError, NoDataAvailable) as exc:
-            return self._reject(f"Missing blackboard key: {exc}")
+        # A required port: a failed read is a wiring bug (BTND-09-004).
+        activity: Any = self.get_input(KEY_ACTIVITY)
 
         try:
             cfg = self._actor_config
@@ -332,7 +333,7 @@ class ExtractSemanticsNode(_InboxNodeWithPorts):
                 min_rsvp_window=cfg.min_rsvp_window if cfg else None,
                 default_rsvp_window=cfg.default_rsvp_window if cfg else None,
             )
-        except Exception as exc:  # noqa: BLE001  # ruff-baseline #3768
+        except _SENDER_DATA_ERRORS as exc:
             return self._reject(f"extract_event raised exception: {exc}")
 
         self._set_output(KEY_EVENT, event)
@@ -362,8 +363,9 @@ class DeferCheckNode(_InboxNodeWithPorts):
     """Step 4: defer activity when its case context is not yet known.
 
     If a case context ID is present, the activity is not exempt from
-    deferral (a case bootstrap, or the stub Invite that precedes its case;
-    see :func:`~vultron.core.models.events.case_context.is_deferral_exempt`),
+    deferral (a case bootstrap, the stub Invite that precedes its case, or
+    a ledger ``Add`` the replica holds itself; see
+    :func:`~vultron.core.models.events.case_context.is_deferral_exempt`),
     and the case is not yet locally available, the activity is either
     queued for later replay (``deferred`` outcome) or dropped when the
     queue has expired (``rejected`` outcome).
@@ -386,10 +388,8 @@ class DeferCheckNode(_InboxNodeWithPorts):
         }
 
     def update(self) -> Status:
-        try:
-            event = self.get_input(KEY_EVENT)
-        except (KeyError, NoDataAvailable) as exc:
-            return self._reject(f"Missing blackboard key: {exc}")
+        # A required port: a failed read is a wiring bug (BTND-09-004).
+        event = self.get_input(KEY_EVENT)
 
         # context_id can legitimately be None (no case scope on the activity).
         try:
@@ -399,14 +399,16 @@ class DeferCheckNode(_InboxNodeWithPorts):
 
         try:
             queue = self.get_input(KEY_QUEUE)
-        except NotImplementedError, NoDataAvailable, KeyError:
+        except NotImplementedError, NoDataAvailable:
             queue = None
 
         # No deferral needed when there is no case context, when the
         # activity is exempt, or when no queue port is available.  Deferring
         # a bootstrap would deadlock: nothing else can make its case known
         # locally.  The stub Invite precedes its case by design: the invitee
-        # gets the case only after answering it (MV-10-005, PCR-06-005).
+        # gets the case only after answering it (MV-10-005, PCR-06-005).  A
+        # ledger Add that precedes its case is held by its own tree, keyed by
+        # its prev_log_hash, and replayed by the seed (SYNC-15-004).
         if context_id is None or is_deferral_exempt(event) or queue is None:
             return Status.SUCCESS
 

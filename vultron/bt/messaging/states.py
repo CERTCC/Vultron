@@ -186,7 +186,7 @@ CS_MESSAGE_TYPES = [
 GM_MESSAGE_TYPES = [MessageTypes.GI, MessageTypes.GK, MessageTypes.GE]
 
 
-def main():
+def main() -> None:
     print("All Message Types:")
     print("------------------")
     for message_type in list(MessageTypes):

@@ -36,16 +36,23 @@ Do not add a `# noqa` to make it pass: a suppression needs a stated reason, and 
 Run:
 
 ```bash
-uv run mypy
+uv run pyright-changed
 ```
+
+pyright is the project's only type checker.
+`pyright-changed` runs it on the Python files your branch changed against `origin/main`, inside the scope `pyrightconfig.json` declares, and passes when no such file changed (PAD-18-026).
+A run over a few files takes seconds.
+Add `--list` to see the selected files, or `--base <branch>` when your branch targets another base.
+
+pyright also fails on a `# type: ignore` that suppresses nothing (`reportUnnecessaryTypeIgnoreComment` in `pyrightconfig.json`).
+Delete such a comment: an unneeded ignore can hide a later error on its line.
 
 Run it after formatting, never before.
 The formatter can wrap a line that ends in a `# type: ignore` or `# pyright: ignore`, which leaves the pragma on a different line from the code it suppressed.
 
-pyright is the second type checker, and CI's `Lint (pyright)` job is where the project runs it.
-No local gate runs it, because it costs about two minutes and enough memory to disturb a parallel test run (PAD-18-027).
-Read its findings off that job.
-You may still run `uv run pyright` by hand when you are chasing a type error mypy does not report.
+CI's `Lint (pyright)` job checks the whole project on every push.
+No local gate does, because a whole-project run costs minutes and enough memory to disturb a parallel test run (PAD-18-027).
+An error in a file you did not change, such as a caller of a signature you changed, appears in that job.
 
 ## Lint markdown separately
 

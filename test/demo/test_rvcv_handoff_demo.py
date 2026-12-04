@@ -54,13 +54,15 @@ call shape (``test_demo_context_managers.py`` owns their behaviour).
 import contextlib
 import json
 from collections.abc import Iterator, Mapping
-from datetime import timedelta
+from datetime import datetime, timedelta
+from pathlib import Path
 from typing import Any, cast
-from unittest.mock import MagicMock, patch
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 from _pytest.monkeypatch import MonkeyPatch
 from click.testing import CliRunner
+from fastapi.testclient import TestClient
 
 import vultron.demo.scenario.rvcv_extension_demo as extension_demo
 import vultron.demo.scenario.rvcv_handoff_demo as demo
@@ -73,10 +75,14 @@ from test.demo._helpers import (
     patch_chain_shared,
     story_state,
 )
+from test.demo.conftest import node_config
 from test.support.act_runner import run_in_act
 from test.support.case_owner import CASE_OWNER_ID
 from test.support.objects import authored_at, make, with_times
-from test.support.received import received_of_type
+from test.support.received import delivered, received_of_type
+from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
+from vultron.config import app_config_scope
+from vultron.core.models.case import VulnerabilityCase
 from vultron.demo.actor_session import ActorSession
 from vultron.demo.cli import main as cli_main
 from vultron.demo.helpers import (
@@ -131,9 +137,15 @@ from vultron.demo.in_process import (
     create_isolated_actor_app,
 )
 from vultron.demo.scenario.registry import registered_scenarios
+from vultron.demo.scenario.registry.spec import ScenarioSpec
 from vultron.demo.utils import reset_demo_failures
 from vultron.enums.roles import CVDRole
 from vultron.errors import DemoStoryError
+from vultron.wire.as2.vocab.base.objects.activities.base import as_Activity
+from vultron.wire.as2.vocab.base.objects.activities.transitive import (
+    as_Accept,
+    as_Offer,
+)
 from vultron.wire.as2.vocab.base.objects.object_types import as_Note
 from vultron.wire.as2.vocab.objects.vulnerability_case import (
     as_VulnerabilityCase,
@@ -155,7 +167,7 @@ _DEVLOGS = tuple((name, name) for name in DEVLOG_REPLICAS)
 
 
 @contextlib.contextmanager
-def _no_banners():
+def _no_banners() -> Iterator[None]:
     """Every module a fragment of this scenario reaches, patched once."""
     with no_demo_banners(
         demo,
@@ -167,7 +179,7 @@ def _no_banners():
         yield
 
 
-def _four_party_state():
+def _four_party_state() -> StoryState:
     """A story state seating all four, on an open case."""
     return story_state(*_CAST, case=mock_case())
 
@@ -190,7 +202,9 @@ class TestRvcvHandoffStoryShape:
         ("owner-keep-case", "offer-ownership"),
     )
 
-    def test_the_story_walks_the_path_the_scenario_used_to_declare(self):
+    def test_the_story_walks_the_path_the_scenario_used_to_declare(
+        self,
+    ) -> None:
         """The path is read off the choices, not typed beside them."""
         assert demo.STORY.path == self.DECLARED_PATH, (
             "DEMOCI-11-019: a composed scenario's path is its choices in"
@@ -198,7 +212,7 @@ class TestRvcvHandoffStoryShape:
         )
 
     @pytest.mark.spec("DEMOMA-11-015")
-    def test_the_opening_is_the_shared_prefix_itself(self):
+    def test_the_opening_is_the_shared_prefix_itself(self) -> None:
         """``rvcv-handoff`` and ``rvcv-extension`` start with one prefix.
 
         Identity of the shared stretch, not merely a matching sequence: the
@@ -228,7 +242,9 @@ class TestRvcvHandoffStoryShape:
             assert mine is theirs
 
     @pytest.mark.spec("DEMOMA-11-015")
-    def test_the_prefix_itself_starts_with_the_vendor_familys_opening(self):
+    def test_the_prefix_itself_starts_with_the_vendor_familys_opening(
+        self,
+    ) -> None:
         """The prefixes nest, so no sibling slips a step in before a branch.
 
         ``THE_VENDOR_INVITES_A_COORDINATOR`` continues
@@ -243,7 +259,7 @@ class TestRvcvHandoffStoryShape:
         ):
             assert mine is theirs
 
-    def test_the_siblings_part_at_the_owners_decision(self):
+    def test_the_siblings_part_at_the_owners_decision(self) -> None:
         """The first item after the prefix is this scenario's own choice.
 
         The pair's paths agree up to ``owner-keep-case`` and differ there:
@@ -263,7 +279,7 @@ class TestRvcvHandoffStoryShape:
             " owner-keep-case, or they are the same scenario"
         )
 
-    def test_the_prefix_ends_with_the_coordinator_joining(self):
+    def test_the_prefix_ends_with_the_coordinator_joining(self) -> None:
         """Vendor1 decides only once the Coordinator is a participant.
 
         CM-21-021: the transferee must hold the case's coordinating role and
@@ -274,7 +290,7 @@ class TestRvcvHandoffStoryShape:
             is vendor_coordinator_story.the_vendor_invites_the_coordinator
         )
 
-    def test_the_continuation_runs_in_the_declared_order(self):
+    def test_the_continuation_runs_in_the_declared_order(self) -> None:
         """One assertion for the whole continuation, so a reordering shows.
 
         The order is load-bearing: the handover comes before the Coordinator
@@ -293,7 +309,7 @@ class TestRvcvHandoffStoryShape:
             demo.everyone_closes,
         )
 
-    def test_the_cast_is_seated_under_the_family_role_names(self):
+    def test_the_cast_is_seated_under_the_family_role_names(self) -> None:
         """One copy of each shared fragment serves the whole family.
 
         The parts the shared continuations act on name the cast members by the
@@ -323,7 +339,7 @@ class TestRvcvHandoffStoryShape:
 class TestRvcvHandoffCast:
     """Five containers are reset; the opening seeds two of them."""
 
-    def _open(self):
+    def _open(self) -> dict[str, Any]:
         """Run the orchestrator and open its cast, collaborators stubbed."""
         clients = {
             name: mock_client()
@@ -381,7 +397,9 @@ class TestRvcvHandoffCast:
         }
 
     @pytest.mark.spec("DEMOMA-11-001")
-    def test_every_container_is_reset_and_the_case_actor_re_seeded(self):
+    def test_every_container_is_reset_and_the_case_actor_re_seeded(
+        self,
+    ) -> None:
         """DEMOMA-01-003: a run starts clean on every container it touches.
 
         The Coordinator's and Vendor2's containers are reset with the rest
@@ -401,7 +419,9 @@ class TestRvcvHandoffCast:
         ran["reseed"].assert_called_once_with(ran["case_actor_client"])
 
     @pytest.mark.spec("DEMOCI-11-018")
-    def test_the_opening_seeds_only_the_reporter_and_vendor1_containers(self):
+    def test_the_opening_seeds_only_the_reporter_and_vendor1_containers(
+        self,
+    ) -> None:
         """A further actor record would move the first ledger entry's time.
 
         #5532: the shared opening seeds only the containers every vendor-first
@@ -420,7 +440,9 @@ class TestRvcvHandoffCast:
         assert sorted(state.cast) == sorted([REPORTER, VENDOR])
         assert sorted(state.unseated) == sorted([COORDINATOR, VENDOR2])
 
-    def test_the_late_containers_wait_with_their_deterministic_ids(self):
+    def test_the_late_containers_wait_with_their_deterministic_ids(
+        self,
+    ) -> None:
         """``--coordinator-id`` and ``--vendor2-id`` reach their own seeder.
 
         DEMOCI-11-025: the recordings need the same ids on every run, so the
@@ -439,7 +461,7 @@ class TestRvcvHandoffCast:
         assert unseated[VENDOR2].actor_id == "urn:test:vendor2"
         assert unseated[VENDOR2].label == VENDOR2_LABEL
 
-    def test_the_orchestrator_plays_this_scenarios_story(self):
+    def test_the_orchestrator_plays_this_scenarios_story(self) -> None:
         """``run_story`` is handed the registered name and ``STORY``."""
         ran = self._open()
 
@@ -447,7 +469,7 @@ class TestRvcvHandoffCast:
         assert ran["run_story"].call_args.args[1] is demo.STORY
 
     @pytest.mark.spec("DEMOMA-23-003")
-    def test_the_cast_opening_arms_this_scenarios_ledger_dump(self):
+    def test_the_cast_opening_arms_this_scenarios_ledger_dump(self) -> None:
         """The dump the case opening arms is this scenario's own wrapper."""
         assert self._open()["state"].dump is dump_vendor_coordinator_ledgers
 
@@ -461,7 +483,7 @@ class TestRvcvHandoffCast:
 class TestVendor1HandsTheCaseToTheCoordinator:
     """The scenario casts Vendor1 as owner and the Coordinator as new owner."""
 
-    def test_the_handover_names_vendor1_and_the_coordinator(self):
+    def test_the_handover_names_vendor1_and_the_coordinator(self) -> None:
         """The mechanics are shared; which part each plays is the scenario's.
 
         ``owner_decision_story`` takes ``Part``\\ s off the running story, so
@@ -490,7 +512,9 @@ class TestVendor1HandsTheCaseToTheCoordinator:
 
     @pytest.mark.spec("CM-21-007")
     @pytest.mark.spec("CM-21-030")
-    def test_the_reporter_witnesses_the_commit_the_case_actor_made(self):
+    def test_the_reporter_witnesses_the_commit_the_case_actor_made(
+        self,
+    ) -> None:
         """The casting checked by its effect, not by its keywords.
 
         Carried over from the phase-level tests this scenario used to have:
@@ -562,7 +586,9 @@ class TestVendor1HandsTheCaseToTheCoordinator:
 class TestTheCoordinatorInvitesTheSecondVendor:
     """The Coordinator, the owner since the handoff, invites Vendor2."""
 
-    def test_the_invite_names_the_new_owner_the_invitee_and_the_role(self):
+    def test_the_invite_names_the_new_owner_the_invitee_and_the_role(
+        self,
+    ) -> None:
         """The new owner invites, so the roster is read on its replica."""
         state = _four_party_state()
 
@@ -578,7 +604,9 @@ class TestTheCoordinatorInvitesTheSecondVendor:
             "seated": (REPORTER, VENDOR, COORDINATOR, VENDOR2),
         }
 
-    def test_the_invite_is_triggered_by_the_coordinator_not_vendor1(self):
+    def test_the_invite_is_triggered_by_the_coordinator_not_vendor1(
+        self,
+    ) -> None:
         """The casting checked by its effect (DEMOMA-22-002).
 
         A trigger URL is built from the named actor's bare id against the
@@ -623,7 +651,9 @@ class TestTheCoordinatorInvitesTheSecondVendor:
         )
 
     @pytest.mark.spec("DEMOCI-01-011")
-    def test_an_uncommitted_handover_stops_the_story_before_the_invite(self):
+    def test_an_uncommitted_handover_stops_the_story_before_the_invite(
+        self,
+    ) -> None:
         """Only the Case Owner may invite.
 
         The real shared continuation runs: it reads the prop the handover
@@ -657,7 +687,7 @@ class TestTheCaseIsActive:
 
     def test_the_milestone_expects_five_participants_and_an_active_embargo(
         self,
-    ):
+    ) -> None:
         """The embargo established before the transfer still covers everyone.
 
         The reads are the family's; the numbering and the expected roster are
@@ -684,13 +714,15 @@ class TestTheCaseIsActive:
 class TestTheFourExchangeNotes:
     """The Coordinator and Vendor2 answer the thread the opening posted."""
 
-    def _exchange(self, state):
+    def _exchange(self, state: StoryState) -> MagicMock | AsyncMock:
         """Run the fragment with the note posting stubbed out."""
         with patch.object(vendor_continuations, "add_note_thread") as thread:
             demo.the_four_exchange_notes(state)
         return thread
 
-    def test_the_two_updates_reply_to_the_answer_the_opening_kept(self):
+    def test_the_two_updates_reply_to_the_answer_the_opening_kept(
+        self,
+    ) -> None:
         """One thread, not a second one: the joiners reply to the Vendor.
 
         The question and Vendor1's answer are the family's shared opening, so
@@ -727,7 +759,7 @@ class TestTheFourExchangeNotes:
         assert "new case owner" in posts[0].content.lower()
 
     @pytest.mark.spec("DEMOCI-01-011")
-    def test_a_thread_whose_answer_never_landed_posts_nothing(self):
+    def test_a_thread_whose_answer_never_landed_posts_nothing(self) -> None:
         """A missing prop stops the story rather than posting unthreaded.
 
         The shared helper reads ``VENDORS_ANSWER`` before it posts, so this
@@ -745,7 +777,7 @@ class TestBothVendorsFixTheVul:
     @pytest.mark.spec("CSB-15-002")
     def test_the_fix_runs_the_shared_step_under_two_unnumbered_milestones(
         self,
-    ):
+    ) -> None:
         """This scenario numbers neither milestone; the labels say so.
 
         The pair says two things: the fix reached the replicas, and neither
@@ -787,7 +819,9 @@ class TestBothVendorsFixTheVul:
 class TestEveryonePublishes:
     """The Coordinator, the Case Owner since the handoff, publishes last."""
 
-    def test_the_order_is_vendor1_vendor2_reporter_then_the_coordinator(self):
+    def test_the_order_is_vendor1_vendor2_reporter_then_the_coordinator(
+        self,
+    ) -> None:
         """DEMOMA-07-003(4): the Case Owner's publication ends the embargo.
 
         The realistic CVD order, and the one this scenario's recording holds:
@@ -842,7 +876,9 @@ class TestEveryonePublishes:
             "em_exited:reporter",
         ], order
 
-    def test_the_final_check_reads_em_exited_on_all_four_replicas(self):
+    def test_the_final_check_reads_em_exited_on_all_four_replicas(
+        self,
+    ) -> None:
         """Every participant leaves the embargo, not only the Reporter.
 
         The three sibling scenarios publish owner-first and read the
@@ -868,7 +904,9 @@ class TestEveryonePublishes:
             REPORTER,
         )
 
-    def test_the_embargo_teardown_is_awaited_on_the_owners_replica(self):
+    def test_the_embargo_teardown_is_awaited_on_the_owners_replica(
+        self,
+    ) -> None:
         """The owner is the Coordinator, so the watcher is its container."""
         state = _four_party_state()
 
@@ -888,7 +926,9 @@ class TestEveryonePublishes:
 class TestEveryoneCloses:
     """Vendor1, Vendor2 and the Reporter leave; the Coordinator leaves last."""
 
-    def test_the_coordinator_closes_last_against_the_case_actors_store(self):
+    def test_the_coordinator_closes_last_against_the_case_actors_store(
+        self,
+    ) -> None:
         """The owner's ``Leave`` is gated on the CASE_MANAGER's store.
 
         The handoff moves CASE_OWNER, not CASE_MANAGER: that store stays on
@@ -949,7 +989,9 @@ _DUMP_SLUGS = {
 class TestRvcvHandoffLedgerDump:
     """Each replica is dumped under this scenario's own name for it."""
 
-    def _state_for_dump(self, case, *, seats=_CAST):
+    def _state_for_dump(
+        self, case: VulnerabilityCase, *, seats: tuple[str, ...] = _CAST
+    ) -> StoryState:
         """A story state whose clients are dump-ready, on *case*.
 
         Built rather than adapted: an ``ActorSession`` is frozen, so a bound
@@ -979,8 +1021,8 @@ class TestRvcvHandoffLedgerDump:
         return state
 
     def test_the_dump_writes_one_file_per_actor_under_the_demo_name(
-        self, tmp_path, monkeypatch
-    ):
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         """Four devlogs names, each keyed on its client's own actor id."""
         case = make(
             as_VulnerabilityCase,
@@ -1018,8 +1060,8 @@ class TestRvcvHandoffLedgerDump:
     @pytest.mark.spec("DEMOMA-06-005")
     @pytest.mark.spec("DEMOMA-06-009")
     def test_the_canonical_ledger_is_read_on_the_dedicated_container(
-        self, tmp_path, monkeypatch
-    ):
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         """The CaseActor is not hosted on Vendor1's container.
 
         Vendor1's replica is not the canonical ledger, and it is still the
@@ -1054,8 +1096,8 @@ class TestRvcvHandoffLedgerDump:
 
     @pytest.mark.spec("DEMOMA-23-002")
     def test_an_actor_the_run_never_seated_is_left_out(
-        self, tmp_path, monkeypatch
-    ):
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         """An unseated actor has no replica, so dumping it would 404.
 
         The dump runs on the way out whether or not an earlier step failed
@@ -1116,18 +1158,20 @@ class TestRvcvHandoffCliCommand:
             "--vendor2-id",
         ],
     )
-    def test_the_option_is_offered(self, help_text: str, option: str):
+    def test_the_option_is_offered(self, help_text: str, option: str) -> None:
         """One URL and one id option per container, plus the health skip."""
         assert option in help_text, (
             "DEMOCI-11-011: the sub-command's options are generated from"
             " ROLES, so a missing one means ROLES and main() have drifted"
         )
 
-    def test_case_actor_id_is_not_offered(self, help_text: str):
+    def test_case_actor_id_is_not_offered(self, help_text: str) -> None:
         """The CaseActor id override is gone (AC-1, DEMOMA-14-023 amended)."""
         assert "--case-actor-id" not in help_text
 
-    def test_main_builds_one_client_per_container_and_runs_the_story(self):
+    def test_main_builds_one_client_per_container_and_runs_the_story(
+        self,
+    ) -> None:
         """``main()`` names its containers and passes their clients on."""
         clients = {
             name: MagicMock(name=name, base_url=f"http://{name}:7999/api/v2")
@@ -1179,7 +1223,7 @@ class TestRvcvHandoffCliCommand:
 
 
 @pytest.fixture
-def spec():
+def spec() -> ScenarioSpec:
     """The one registry entry named ``rvcv-handoff``."""
     entries = [s for s in registered_scenarios() if s.name == "rvcv-handoff"]
     assert len(entries) == 1, entries
@@ -1189,7 +1233,9 @@ def spec():
 class TestRvcvHandoffRegistryEntry:
     """The registry is the sole declaration that ``rvcv-handoff`` exists."""
 
-    def test_the_entry_describes_the_ownership_transfer_scenario(self, spec):
+    def test_the_entry_describes_the_ownership_transfer_scenario(
+        self, spec: ScenarioSpec
+    ) -> None:
         """Every field is rendered into the generated scenario tables."""
         assert spec.label == "RVCV-handoff"
         assert (
@@ -1198,7 +1244,7 @@ class TestRvcvHandoffRegistryEntry:
         assert spec.feature == "Case-ownership transfer to coordinator"
         assert spec.in_pr_set is True
 
-    def test_the_path_is_read_off_the_story(self, spec):
+    def test_the_path_is_read_off_the_story(self, spec: ScenarioSpec) -> None:
         """The registry holds the path this scenario's story chooses.
 
         Compared against the story object rather than against a literal, which
@@ -1208,8 +1254,8 @@ class TestRvcvHandoffRegistryEntry:
         assert spec.path == demo.STORY.path
 
     def test_the_derived_paths_point_at_this_module_and_its_harness(
-        self, spec
-    ):
+        self, spec: ScenarioSpec
+    ) -> None:
         """Every artifact path derives from the name (DEMOCI-11-003)."""
         assert spec.demo_path == "vultron/demo/scenario/rvcv_handoff_demo.py"
         assert spec.harness_path == (
@@ -1237,14 +1283,14 @@ class TestARosterThatNeverFillsSkipsTheTransfer:
     """
 
     @pytest.fixture
-    def marks(self, monkeypatch: MonkeyPatch):
+    def marks(self, monkeypatch: MonkeyPatch) -> Iterator[MagicMock]:
         """Stand in for ``scenario_harness``, which needs a real case."""
         reset_demo_failures()
         harness = MagicMock()
         harness.demo_name = "rvcv-handoff"
 
         @contextlib.contextmanager
-        def stub(_demo_name: str):
+        def stub(_demo_name: str) -> Iterator[MagicMock]:
             yield harness
 
         monkeypatch.setattr(story_runner, "scenario_harness", stub)
@@ -1252,7 +1298,7 @@ class TestARosterThatNeverFillsSkipsTheTransfer:
         reset_demo_failures()
 
     @contextlib.contextmanager
-    def _roster(self, *, fills: bool):
+    def _roster(self, *, fills: bool) -> Iterator[MagicMock | AsyncMock]:
         """Run the join with its roster filling or timing out.
 
         The roster gate in ``coordinated_story.joining`` and the prop read in
@@ -1307,7 +1353,9 @@ class TestARosterThatNeverFillsSkipsTheTransfer:
             lambda _harness: state,
         )
 
-    def test_a_timed_out_roster_leaves_the_transfer_unoffered(self, marks):
+    def test_a_timed_out_roster_leaves_the_transfer_unoffered(
+        self, marks: MagicMock
+    ) -> None:
         """The trigger never runs; the roster is the one failure."""
         state = _four_party_state()
 
@@ -1320,7 +1368,9 @@ class TestARosterThatNeverFillsSkipsTheTransfer:
         ):
             state.kept(COORDINATOR_JOINED)
 
-    def test_a_filled_roster_lets_the_transfer_run(self, marks):
+    def test_a_filled_roster_lets_the_transfer_run(
+        self, marks: MagicMock
+    ) -> None:
         """The counterpart, so the test above is not vacuous."""
         state = _four_party_state()
 
@@ -1345,7 +1395,9 @@ _OTC_COORDINATOR_SLUG = "coordinator-otc"
 _OTC_REPORTER_SLUG = "reporter-otc"
 
 
-def _otc_create_actor(client, base_api: str, slug: str, name: str) -> str:
+def _otc_create_actor(
+    client: TestClient, base_api: str, slug: str, name: str
+) -> str:
     """POST an Organization actor; return its canonical URI."""
     actor_id = f"{base_api}/actors/{slug}"
     resp = client.post(
@@ -1359,7 +1411,9 @@ def _otc_create_actor(client, base_api: str, slug: str, name: str) -> str:
     return actor_id
 
 
-def _otc_post_inbox(client, actor_slug: str, activity) -> None:
+def _otc_post_inbox(
+    client: TestClient, actor_slug: str, activity: as_Accept
+) -> None:
     from test.support.received import delivered_body
     from test.support.signing import post_delivered
 
@@ -1370,7 +1424,9 @@ def _otc_post_inbox(client, actor_slug: str, activity) -> None:
     )
 
 
-def _otc_make_offer(dl, proposal, case_manager_id: str) -> Any:
+def _otc_make_offer(
+    dl: SqliteDataLayer, proposal: as_Offer, case_manager_id: str
+) -> as_Activity:
     """Run the CASE_MANAGER's received proposal use case on *dl*.
 
     The CASE_MANAGER ledgers the proposal and makes the Offer (ADR-0148);
@@ -1385,18 +1441,18 @@ def _otc_make_offer(dl, proposal, case_manager_id: str) -> Any:
     )
     from vultron.adapters.driven.wire_render.as2 import As2WireRenderAdapter
     from vultron.core.models.events.actor import (
-        ProposeCaseOwnershipTransferReceivedEvent,
+        OfferCaseOwnershipTransferReceivedEvent,
     )
     from vultron.core.models.use_case_result import HandlerDisposition
     from vultron.core.participants.ownership_offer import ownership_offer_id
     from vultron.core.use_cases.received.actor.ownership import (
-        ProposeCaseOwnershipTransferReceivedUseCase,
+        OfferCaseOwnershipTransferReceivedUseCase,
     )
 
     event = received_event(proposal, receiving_actor_id=case_manager_id)
-    assert isinstance(event, ProposeCaseOwnershipTransferReceivedEvent)
+    assert isinstance(event, OfferCaseOwnershipTransferReceivedEvent)
     result = run_in_act(
-        ProposeCaseOwnershipTransferReceivedUseCase(
+        OfferCaseOwnershipTransferReceivedUseCase(
             dl,
             event,
             trigger_activity=TriggerActivityAdapter(dl),
@@ -1414,7 +1470,7 @@ def _otc_make_offer(dl, proposal, case_manager_id: str) -> Any:
             case_manager_id, event.case_id or "", proposal.id_, event.actor_id
         )
     )
-    assert offer is not None
+    assert isinstance(offer, as_Activity)
     return offer
 
 
@@ -1437,19 +1493,20 @@ def _otc_ownership_transferred(
         configure_default_emitter,
         get_default_emitter,
     )
-    from vultron.config import config_override
     from vultron.wire.as2.factories.case import (
         accept_case_ownership_transfer_activity,
-        propose_case_ownership_transfer_activity,
+        offer_case_ownership_transfer_activity,
     )
     from vultron.wire.as2.vocab.objects.case_participant import (
         as_CaseParticipant,
     )
 
-    with config_override(
-        VULTRON_SERVER__BASE_URL=f"{_OTC_COORDINATOR_BASE}/api/v2",
-        VULTRON_ACTOR__CASE_ACTOR_SERVICE_URL=f"{_OTC_COORDINATOR_BASE}/api/v2",
-    ):
+    # Each node holds its own config (ADR-0206); the Coordinator is the
+    # CaseActor service, and the body runs in its config scope as the driver.
+    coordinator_config = node_config(
+        _OTC_COORDINATOR_BASE, _OTC_COORDINATOR_BASE
+    )
+    with app_config_scope(coordinator_config):
         # `actor_slug` decides which actor's store `iso.dl` is. These actors
         # are created under the module slugs below, and a store belongs to
         # exactly one actor (ADR-0073), so leaving the default `"primary"`
@@ -1459,20 +1516,26 @@ def _otc_ownership_transferred(
             base_url=_OTC_VENDOR_BASE,
             router=router,
             actor_slug=_OTC_VENDOR_SLUG,
+            config=node_config(_OTC_VENDOR_BASE, _OTC_COORDINATOR_BASE),
+            background_work=False,
         )
         coordinator_iso = create_isolated_actor_app(
             base_url=_OTC_COORDINATOR_BASE,
             router=router,
             actor_slug=_OTC_COORDINATOR_SLUG,
+            config=coordinator_config,
+            background_work=False,
         )
         reporter_iso = create_isolated_actor_app(
             base_url=_OTC_REPORTER_BASE,
             router=router,
             actor_slug=_OTC_REPORTER_SLUG,
+            config=node_config(_OTC_REPORTER_BASE, _OTC_COORDINATOR_BASE),
+            background_work=False,
         )
 
         previous_emitter = get_default_emitter()
-        configure_default_emitter(router)  # type: ignore[arg-type]
+        configure_default_emitter(router)
 
         try:
             with (
@@ -1548,6 +1611,9 @@ def _otc_ownership_transferred(
                 cdl.create(reporter_p)
                 # Coordinator's DL needs to know about the other actors
                 # for outbox delivery routing.
+                from vultron.wire.as2.vocab.base.objects.activities.transitive import (
+                    as_Offer,
+                )
                 from vultron.wire.as2.vocab.base.objects.actors import (
                     as_Service,
                 )
@@ -1571,7 +1637,7 @@ def _otc_ownership_transferred(
                         },
                     )
                 )
-                proposal = propose_case_ownership_transfer_activity(
+                proposal = offer_case_ownership_transfer_activity(
                     case_wire,
                     # Inline, as the inbox rehydrates it: the ledger
                     # commit refuses a bare-id target (CLP-07).
@@ -1587,9 +1653,11 @@ def _otc_ownership_transferred(
                 # The Reporter accepts, at the Coordinator's inbox.  The
                 # Coordinator IS the CaseActor so it processes the Accept,
                 # updates attributed_to, commits the ledger entry, and fans
-                # out Announce(CaseLedgerEntry) to all case participants.
+                # out Add(CaseLedgerEntry) to all case participants.
+                # The Reporter answers the Offer as it received it, the
+                # Coordinator's proof included (SIG-01-004, SIG-03-006).
                 accept = accept_case_ownership_transfer_activity(
-                    offer=offer,
+                    offer=cast(as_Offer, delivered(offer, as_sent=True)),
                     actor=reporter_id,
                     to=[coordinator_id],
                     at=authored_at(),
@@ -1598,7 +1666,7 @@ def _otc_ownership_transferred(
 
                 yield reporter_iso
         finally:
-            configure_default_emitter(previous_emitter)  # type: ignore[arg-type]
+            configure_default_emitter(previous_emitter)
             vendor_iso.close()
             coordinator_iso.close()
             reporter_iso.close()
@@ -1618,7 +1686,7 @@ class TestOwnershipTransferAnnounceReachesReporter:
                     receives the Accept, commits the ledger entry,
                     broadcasts Announce
     - Reporter  — the transferee; must receive the
-                Announce(CaseLedgerEntry) without any manual trigger
+                Add(CaseLedgerEntry) without any manual trigger
 
     All three actors use isolated FastAPI apps wired via InProcessRouter.
     The test seeds the case and participants directly on the Coordinator's
@@ -1626,19 +1694,19 @@ class TestOwnershipTransferAnnounceReachesReporter:
     proposal, then delivers the Reporter's Accept(Offer) to the
     Coordinator's inbox
     via HTTP POST.  The outbox drains automatically (TestClient processes
-    BackgroundTasks synchronously), routing the Announce to Reporter's inbox.
+    BackgroundTasks synchronously), routing the Add to Reporter's inbox.
     Reporter's DataLayer is then checked for an Announce whose object is a
     CaseLedgerEntry with semantic_type == "accept_case_ownership_transfer".
     """
 
-    def test_reporter_receives_announce_ledger_entry(self):
+    def test_reporter_receives_announce_ledger_entry(self) -> None:
         with _otc_ownership_transferred(InProcessRouter()) as reporter_iso:
             # The TestClient processes BackgroundTasks synchronously;
             # the outbox drains during the POST and InProcessRouter
-            # delivers Announce(CaseLedgerEntry) to Reporter's inbox.
-            # A received Announce is held only as intake archived it
+            # delivers Add(CaseLedgerEntry) to Reporter's inbox.
+            # A received Add is held only as intake archived it
             # (DL-06-006).
-            announce_values = received_of_type(reporter_iso.dl, "Announce")
+            announce_values = received_of_type(reporter_iso.dl, "Add")
 
             def _is_ot_announce(a: object) -> bool:
                 obj = (
@@ -1658,7 +1726,7 @@ class TestOwnershipTransferAnnounceReachesReporter:
             ot_announces = [a for a in announce_values if _is_ot_announce(a)]
             assert len(ot_announces) >= 1, (
                 "Reporter's DataLayer must contain at least one "
-                "Announce(CaseLedgerEntry[semantic_type="
+                "Add(CaseLedgerEntry[semantic_type="
                 "accept_case_ownership_transfer]) "
                 "after ownership transfer — no manual trigger (AC-5c). "
                 f"Got announces: {announce_values!r}"
@@ -1708,13 +1776,13 @@ class TestUnanchoredPeerRejectStormIsBounded:
     #: over a thousand in two minutes.
     _DELIVERY_CAP = 300
 
-    def test_reject_storm_terminates_under_slow_rounds(self):
+    def test_reject_storm_terminates_under_slow_rounds(self) -> None:
         from vultron.core.models._helpers import now_utc as real_now
 
         start = real_now()
         reads = 0
 
-        def slow_clock():
+        def slow_clock() -> datetime:
             nonlocal reads
             reads += 1
             return start + timedelta(seconds=3 * reads)

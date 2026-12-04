@@ -30,7 +30,7 @@ CASE_MANAGER's trees also call
   embargo in force.
 
 A reply for a record the replica does not hold is a broken invariant (the
-chain is complete and in order, SYNC-14, SYNC-15, and ``create_case_participant``
+chain is complete and in order, SYNC-14, SYNC-15, and ``add_case_participant_to_case``
 came first), so the node FAILS with a reason and writes nothing; it is lenient
 only on a replica that holds no copy of the case (Regime 2, ADR-0087).  No id is
 made and no clock is read: ``updated`` is the reply's ``published`` as received.
@@ -57,6 +57,7 @@ from vultron.core.participants.stub_reply import (
     parse_published,
 )
 from vultron.core.predicates.addressing import snapshot_actor_id
+from vultron.errors import VultronValidationError
 
 #: Apply a reply to the replying actor's record; the changed record to save,
 #: or ``None`` when nothing changed.
@@ -79,7 +80,7 @@ class _ApplyStubReplyFromLedgerNode(_LedgerEffectNode):
         snapshot = entry.payload_snapshot
         # Normalised: the snapshot keeps the sender's spelling (OID-01-008).
         actor_id = snapshot_actor_id(snapshot.get("actor"))
-        if not actor_id or not entry.case_id:
+        if not actor_id or not entry.context:
             self.logger.debug(
                 "%s: payload_snapshot missing the replying actor or the case"
                 " id — skipping (non-fatal)",
@@ -87,7 +88,7 @@ class _ApplyStubReplyFromLedgerNode(_LedgerEffectNode):
             )
             return Status.SUCCESS
 
-        case = self._resolve_case_replica(entry.case_id)
+        case = self._resolve_case_replica(entry.context)
         if case is None:
             return Status.SUCCESS  # Regime 2 (ADR-0087): partial replica, skip
 
@@ -96,8 +97,8 @@ class _ApplyStubReplyFromLedgerNode(_LedgerEffectNode):
         if not isinstance(record, CaseParticipant):
             self.feedback_message = (
                 f"{entry.semantic_type} entry {entry.log_index} for '{actor_id}'"
-                f" in case '{entry.case_id}' but this replica holds no"
-                " participant record: the create_case_participant entry has"
+                f" in case '{entry.context}' but this replica holds no"
+                " participant record: the add_case_participant_to_case entry has"
                 " not been applied, so the chain is incomplete or out of"
                 " order (CM-11-006, CM-11-021, SYNC-14)"
             )
@@ -106,7 +107,7 @@ class _ApplyStubReplyFromLedgerNode(_LedgerEffectNode):
 
         try:
             published = parse_published(snapshot.get("published"))
-        except ValueError as exc:
+        except VultronValidationError as exc:
             self.feedback_message = (
                 f"{entry.semantic_type} entry {entry.log_index} for '{actor_id}':"
                 f" {exc} (CLP-15-008)"
@@ -122,7 +123,7 @@ class _ApplyStubReplyFromLedgerNode(_LedgerEffectNode):
                 " case '%s' (SYNC-02-001)",
                 self.name,
                 actor_id,
-                entry.case_id,
+                entry.context,
             )
         else:
             self.logger.debug(

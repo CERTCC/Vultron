@@ -23,8 +23,7 @@ Embargo proposal, answers, activation, withdrawal and termination.
 from datetime import datetime, timedelta
 from typing import Protocol
 
-from vultron.core.models.embargo_termination import TerminationCause
-from vultron.core.states.embargo_register import TerminationReason
+from vultron.core.models.embargo_termination import EmbargoTermination
 
 
 class TriggerEmbargoPort(Protocol):
@@ -43,6 +42,7 @@ class TriggerEmbargoPort(Protocol):
         *,
         at: datetime,
         invitee: str | None = None,
+        in_reply_to: str | None = None,
     ) -> tuple[str, str]:
         """Create and persist an
         ``Invite(EmbargoEvent)[target=Actor, context=VulnerabilityCase]``.
@@ -56,7 +56,9 @@ class TriggerEmbargoPort(Protocol):
         ``attributed_to`` carries the proposer when the CASE_MANAGER relays a
         proposal on a participant's behalf (CM-24-002, EP-09-002): ``actor`` is
         then the CASE_MANAGER and ``attributed_to`` the participant whose terms
-        these are.
+        these are, and ``in_reply_to`` the request the relay carries out
+        (CM-24-020): the two are given together, from the shared
+        delegated-authorship helper.
         ``activity_id`` is the Invite's id when the caller recorded it before
         the emission — the creation-time revision is indexed under its
         Invite's id at registration and relayed only after the initialization
@@ -140,13 +142,14 @@ class TriggerEmbargoPort(Protocol):
         *,
         at: datetime,
     ) -> tuple[str, str]:
-        """Create and persist the case owner's ``Add(EmbargoEvent)[target=VulnerabilityCase]``.
+        """Create and persist the case owner's ``Update(EmbargoEvent{status: ACTIVE})``.
 
-        The owner's activation of a proposed embargo (ADR-0180), distinct
+        The owner's activation of a proposed embargo (ADR-0199), distinct
         from :meth:`accept_embargo`, the sender's own consent to an Invite.
-        *proposal_id* is the ``Invite(EmbargoEvent)`` that proposed the
-        embargo, as the owner's store records it for the open proposal; the
-        activity names it in ``inReplyTo`` (RF-08-001).
+        *proposal_id* is the ``Invite(EmbargoEvent)`` the owner answers, as
+        its store records it for the open proposal; the activity names the
+        proposer's own Invite behind it in ``inReplyTo``, never an Invite the
+        CASE_MANAGER relayed from it (RF-08-001, #6626).
         Returns ``(activity_id, activity_dict)``.
         """
         ...
@@ -161,12 +164,11 @@ class TriggerEmbargoPort(Protocol):
         *,
         at: datetime,
     ) -> tuple[str, str]:
-        """Create and persist the case owner's ``Reject(EmbargoEvent)[target=VulnerabilityCase]``.
+        """Create and persist the case owner's ``Update(EmbargoEvent{status: REJECTED})``.
 
-        The owner's rejection of a proposed embargo (ADR-0122), distinct
+        The owner's rejection of a proposed embargo (ADR-0199), distinct
         from :meth:`reject_embargo`, the sender's own refusal of an Invite.
-        *proposal_id* is named in ``inReplyTo`` as for
-        :meth:`activate_embargo` (ADR-0180).
+        *proposal_id* is read as for :meth:`activate_embargo`.
         Returns ``(activity_id, activity_dict)``.
         """
         ...
@@ -213,48 +215,30 @@ class TriggerEmbargoPort(Protocol):
         """
         ...
 
-    def announce_embargo(
-        self,
-        embargo_id: str,
-        case_id: str,
-        actor: str,
-        to: list[str] | None = None,
-        attributed_to: str | None = None,
-        *,
-        at: datetime,
-    ) -> tuple[str, str]:
-        """Create and persist an ``Announce(EmbargoEvent)`` activity.
-
-        *attributed_to*, when given, names the actor whose request the
-        CASE_MANAGER is carrying out (CM-24-002), as on the CM-31-009 notice
-        of a shorter revision.
-
-        Returns ``(activity_id, activity_dict)``.
-        """
-        ...
-
     def terminate_embargo(
         self,
         embargo_id: str,
         case_id: str,
         actor: str,
         *,
-        reason: TerminationReason,
-        cause: TerminationCause | None = None,
+        termination: EmbargoTermination,
         to: list[str] | None = None,
-        attributed_to: str | None = None,
         at: datetime,
+        in_reply_to: str | None,
     ) -> tuple[str, str]:
-        """Create and persist a ``Remove(EmbargoEvent)`` ET activity.
+        """Create and persist an ``Update(EmbargoEvent{status: TERMINATED})`` ET activity.
 
-        Corresponds to the ET (Embargo Termination) protocol message.
-        *reason* is the termination's what, carried as ``content``
-        (ADR-0122); *cause* is its why, carried as ``terminationCause``
-        when given (EMB-13-005).  The CASE_MANAGER passes the cause it
-        records on its own ``TERMINATED`` entry.
-        *attributed_to*, when given, names the actor whose request the
-        CASE_MANAGER is carrying out (CM-24-002), as on the CM-31-009 notice
-        to a bound signatory the ledger no longer reaches.
+        Corresponds to the ET (Embargo Termination) protocol message
+        (ADR-0203).  The embargo is carried inline with *termination* as the
+        activity states it
+        (:meth:`~vultron.core.models.embargo_termination.EmbargoTermination.stated`):
+        its cause, ``END_TIME_REACHED`` included, ``causedBy`` naming the
+        activity itself unless *termination* names another act, and a
+        ``summary``.  The CASE_MANAGER passes the termination it records on
+        the ``TERMINATED`` embargo, and stores ``termination.stated(id)``
+        for the id returned, so the embargo it stores is the one it sends
+        (EMB-13-010).  *in_reply_to* is the act the termination follows in
+        its thread, ``None`` when it starts one (ADR-0204).
         Returns ``(activity_id, activity_dict)``.
         """
         ...

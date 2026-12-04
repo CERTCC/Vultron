@@ -31,6 +31,7 @@ copy of it keeps nothing but the receipt stub (HP-10-001).
 """
 
 from collections import Counter
+from collections.abc import Iterator
 from typing import Any
 
 import pytest
@@ -83,7 +84,7 @@ _UNDISPATCHABLE: frozenset[str] = frozenset()
 _UNHANDLED = frozenset(
     {
         "undo_embargo_invite",
-        "create_participant",
+        "add_participant_to_case",
         "update_participant",
         "update_case",
         "create_embargo_event",
@@ -91,6 +92,9 @@ _UNHANDLED = frozenset(
         "update_embargo_consent",
         "add_vulnerability_item_to_case",
         "add_case_reference_to_case",
+        "update_vulnerability_item",
+        "add_product_to_participant",
+        "update_product",
     }
 )
 
@@ -152,7 +156,7 @@ def _deliver(dl: SqliteDataLayer, body: dict[str, Any]) -> InboxOutcome:
 
 
 @pytest.fixture
-def bystander_dl():
+def bystander_dl() -> Iterator[SqliteDataLayer]:
     """The store of an actor no example names as its sender or recipient."""
     dl = SqliteDataLayer("sqlite:///:memory:", actor_id=_BYSTANDER)
     yield dl

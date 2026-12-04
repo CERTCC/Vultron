@@ -149,21 +149,17 @@ def consent_row_changes(
 def _dumped(case_file: EmbargoCaseFile) -> tuple[Any, dict[str, Any]]:
     """*case_file* as comparable data.
 
-    A register entry may hold its embargo inline or by id (the lifecycle
-    names it by id, a ``PROPOSE`` entry carries it inline), so each is
-    compared by id.
+    Each registered embargo is compared by its id and the state the register
+    gives it (ADR-0202), not its terms: the lifecycle reads the embargo from
+    the store, and a ``PROPOSE`` entry carries it inline.
     """
-    case = case_file.case
-    by_id = case.model_copy(
-        update={
-            "embargo_register": [
-                entry.model_copy(update={"embargo": entry.embargo_id})
-                for entry in case.embargo_register
-            ]
-        }
-    )
+    dumped = case_file.case.model_dump(mode="json")
+    dumped["embargo_register"] = [
+        (embargo.id_, embargo.status, embargo.replaces, embargo.termination)
+        for embargo in case_file.case.embargo_register
+    ]
     return (
-        by_id.model_dump(mode="json"),
+        dumped,
         {
             actor_id: record.model_dump(mode="json")
             for actor_id, record in case_file.participants.items()
@@ -321,6 +317,7 @@ def commit_and_apply_decision(
     trigger_activity: TriggerActivityPort,
     actor_id: str,
     cause_id: str,
+    in_reply_to: str | None,
     act_commit: Callable[[], Any] | None = None,
     on_row_commit: Callable[[dict[str, Any]], None] | None = None,
     at: datetime,
@@ -332,7 +329,9 @@ def commit_and_apply_decision(
     ADR-0151) or when the act has no entry of
     its own (the CASE_MANAGER's policy consent is its row's entry alone).
     *cause_id* names the act each consent-row ``Update`` follows; its id is
-    derived from it and the row (ID-04-004).  *actor_id* is the executing
+    derived from it and the row (ID-04-004).  *in_reply_to* is the act the
+    rows follow in their thread, which each names, or ``None`` when they
+    start it (RF-08-005, ADR-0204).  *actor_id* is the executing
     CASE_MANAGER, who authors every consent-row entry.  *on_row_commit*,
     when given, is called with each consent-row entry's committed snapshot.
 
@@ -355,6 +354,7 @@ def commit_and_apply_decision(
             case_id=decision.case_id,
             change=row,
             cause_id=cause_id,
+            in_reply_to=in_reply_to,
             on_commit=on_row_commit,
             at=at,
         )
@@ -373,6 +373,7 @@ def decide_commit_and_apply(
     trigger_activity: TriggerActivityPort,
     actor_id: str,
     cause_id: str,
+    in_reply_to: str | None,
     step: RegisterStep | None = None,
     answer: ConsentRowChange | None = None,
     act_commit: Callable[[], Any] | None = None,
@@ -392,6 +393,7 @@ def decide_commit_and_apply(
         trigger_activity=trigger_activity,
         actor_id=actor_id,
         cause_id=cause_id,
+        in_reply_to=in_reply_to,
         act_commit=act_commit,
         at=at,
     )

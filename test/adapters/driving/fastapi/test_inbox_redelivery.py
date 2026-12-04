@@ -35,6 +35,7 @@ the dispatcher, use_case_map(), or ingress adapter (IBP-04-005, IO-04-002b).
 from __future__ import annotations
 
 import logging
+from collections.abc import Iterator
 from typing import Any, cast
 
 import pytest
@@ -110,7 +111,7 @@ def _create_report_body() -> dict[str, Any]:
 def _store_snapshot(dl: SqliteDataLayer) -> dict[str, Any]:
     """Snapshot the full store state: object-id set and outbox."""
     # dl.all() with no table argument returns dict[str, PersistableModel].
-    # The overloaded signature cannot express this so mypy sees a union;
+    # The overloaded signature cannot express this so pyright sees a list;
     # cast narrows it so .keys() type-checks cleanly.
     all_objects = cast(dict[str, Any], dl.all())
     return {
@@ -171,7 +172,7 @@ def _run_pipeline_once(
 
 
 @pytest.fixture
-def actor_client():
+def actor_client() -> Iterator[tuple[TestClient, SqliteDataLayer]]:
     """TestClient backed by create_app() with a pre-seeded CoreActor.
 
     Using ``create_app()`` instead of a bare ``FastAPI()`` means the lifespan
@@ -210,7 +211,9 @@ def actor_client():
 
 
 @pytest.mark.spec("ID-03-001")
-def test_second_delivery_of_create_report_returns_202(actor_client):
+def test_second_delivery_of_create_report_returns_202(
+    actor_client: tuple[TestClient, SqliteDataLayer],
+) -> None:
     """Both posts of the same Create(VulnerabilityReport) are answered 202 (ID-03-001)."""
     client, _ = actor_client
     body = _create_report_body()
@@ -230,7 +233,9 @@ def test_second_delivery_of_create_report_returns_202(actor_client):
 @pytest.mark.spec("ID-02-003")
 @pytest.mark.spec("ID-04-004")
 @pytest.mark.spec("IE-10-001")
-def test_second_delivery_leaves_store_and_outbox_unchanged(actor_client):
+def test_second_delivery_leaves_store_and_outbox_unchanged(
+    actor_client: tuple[TestClient, SqliteDataLayer],
+) -> None:
     """Second delivery leaves exactly one copy and the same store snapshot (ID-02-001, ID-02-003, ID-04-004)."""
     client, store = actor_client
     body = _create_report_body()
@@ -262,8 +267,9 @@ def test_second_delivery_leaves_store_and_outbox_unchanged(actor_client):
 @pytest.mark.spec("ID-03-003")
 @pytest.mark.spec("IE-10-001")
 def test_second_delivery_logged_at_info_no_warning(
-    actor_client, caplog: pytest.LogCaptureFixture
-):
+    actor_client: tuple[TestClient, SqliteDataLayer],
+    caplog: pytest.LogCaptureFixture,
+) -> None:
     """Redelivery logs at INFO naming the activity id; no WARNING+ caused by the duplicate (ID-03-003, IE-10-001).
 
     The ingress adapter already logs the redelivery at INFO with the activity
@@ -369,7 +375,7 @@ def test_known_non_idempotent_names_are_collected() -> None:
 
 
 @pytest.fixture
-def sweep_dl():
+def sweep_dl() -> Iterator[SqliteDataLayer]:
     """A fresh per-actor in-memory store for each parametrized sweep case."""
     dl = SqliteDataLayer("sqlite:///:memory:", actor_id=_ACTOR_ID)
     yield dl
@@ -380,7 +386,9 @@ def sweep_dl():
 @pytest.mark.spec("ID-02-003")
 @pytest.mark.spec("ID-05-003")
 @pytest.mark.parametrize("name", _sweep_params())
-def test_redelivery_sweep_idempotent(name: str, sweep_dl: SqliteDataLayer):
+def test_redelivery_sweep_idempotent(
+    name: str, sweep_dl: SqliteDataLayer
+) -> None:
     """Second pipeline run for every dispatchable example leaves store and outbox unchanged (ID-02-001, ID-02-003, ID-05-003).
 
     Uses real wiring: no patching of the dispatcher, use_case_map(), or
@@ -424,8 +432,9 @@ def test_redelivery_sweep_idempotent(name: str, sweep_dl: SqliteDataLayer):
 @pytest.mark.spec("ID-02-001")
 @pytest.mark.spec("IE-10-004")
 def test_a_different_body_under_a_delivered_id_is_refused(
-    actor_client, caplog: pytest.LogCaptureFixture
-):
+    actor_client: tuple[TestClient, SqliteDataLayer],
+    caplog: pytest.LogCaptureFixture,
+) -> None:
     """A post reusing the id with another body changes nothing, every time.
 
     Every post is answered 202 (IE-07-002); each rewritten one is refused in

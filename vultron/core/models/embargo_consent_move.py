@@ -28,11 +28,11 @@ CASE_MANAGER and on every replica, on the same case file at the same ledger
 position, and both write the same row (CM-23-016):
 
 - :func:`owner_agreement` — the case owner's
-  ``Add(EmbargoEvent)[target=VulnerabilityCase]`` is its agreement to the embargo it
+  ``Update(EmbargoEvent{status: ACTIVE})`` is its agreement to the embargo it
   activates (MSM-07-028).  The CASE_MANAGER refuses an activation from a
   ``DECLINED`` row before the commit (:func:`assert_owner_has_not_declined`,
   MSM-07-037), so it never decides one; a replica copies what a committed
-  ``Add`` states, whatever row it holds (CM-23-016).
+  activation states, whatever row it holds (CM-23-016).
 - :func:`joiner_agreement` — an invitee's ``Accept`` of the stub Invite
   agrees to the embargo in force; a ``DECLINED`` row is left as it is, as
   seeding never overrides an answer the participant gave (CM-10-001).
@@ -78,7 +78,7 @@ def consent_row_move(
             the register holds, a broken invariant (ADR-0122).
     """
     participant = case_file.participants.get(actor_id)
-    entry = case_file.case.embargo_register_entry(embargo_id)
+    entry = case_file.case.registered_embargo(embargo_id)
     if participant is None or entry is None:
         return None
     # Every register entry has a row on every participant (ADR-0122): a
@@ -108,7 +108,7 @@ def owner_agreement(
     record of the owner (ADR-0087).  The CASE_MANAGER decides an activation
     only from a row that holds no answer the owner gave: it refuses one from
     ``DECLINED`` first (:func:`assert_owner_has_not_declined`, MSM-07-037).
-    A replica copies the committed ``Add``'s statement as it is, so it
+    A replica copies the committed activation's statement as it is, so it
     agrees with the entry whatever row it holds (CM-23-016).
     """
     return consent_row_move(
@@ -128,10 +128,7 @@ def owner_declined(case_file: EmbargoCaseFile, embargo_id: str) -> bool:
             register holds, a broken invariant (ADR-0122).
     """
     owner = case_file.participants.get(case_file.case.attributed_to)
-    if (
-        owner is None
-        or case_file.case.embargo_register_entry(embargo_id) is None
-    ):
+    if owner is None or case_file.case.registered_embargo(embargo_id) is None:
         return False
     return owner.consent_for(embargo_id) == EmbargoConsentState.DECLINED
 

@@ -18,9 +18,10 @@ tree being checked (the pull request's head, or ``main`` for the scheduled
 report). A material edit restarts the timers but not the dependency. ``updated``
 is a date, so the boundaries are counted in whole days.
 
-The computed epoch is a floor: a status ahead of it stands, and a status only
-moves forward (MS-14-012). A human may hold a status off its epoch with
-``status_override: <reason>``. Retired and rejected ADRs have no epoch.
+The computed epoch is a floor: a status ahead of it stands, and a status moves
+back only with a human's reason (MS-14-012). A human may hold a status off its
+epoch, or move it back, with ``status_override: <reason>``. Retired and rejected
+ADRs have no epoch.
 
 The clock alone never fails a merge-blocking check: nothing in the repository
 changes when an ADR crosses an epoch boundary, so a check that reads today's
@@ -29,7 +30,7 @@ date would turn ``main`` red with no commit to blame. Two checks live here:
 - :func:`check_change` compares the working tree with a base commit. It
   refuses the edits the epochs forbid (:func:`edit_faults`): a material edit
   (``updated`` moved, or a new ADR) that leaves ``status`` off its epoch on
-  that date, a promotion ahead of the epoch without a new
+  that date, a promotion ahead of the epoch or a move back without a new
   ``status_override:``, and a changed decision section of an epoch-3 ADR
   without an Amendment. It also refuses a change that gives a ``proposed`` ADR
   its first test-verified dependent without flipping it to

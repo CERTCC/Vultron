@@ -30,17 +30,22 @@ CaseActor read its *own* configuration, which was the receiver's only while
 both ran in one container (#1876).
 """
 
+from collections.abc import Callable, Iterator
+from typing import Any
+
 import pytest
-from py_trees.common import Status
 from pydantic import ValidationError
 
-from test.support.act_runner import run_tree
 from test.support.objects import make, with_times
-from vultron.core.behaviors.case.nodes import ProposeReportCaseToActorNode
-from vultron.core.models.actor import VultronOrganization
+from test.support.report_proposal import propose_report_case
+from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
+from vultron.core.behaviors.bridge import BTBridge
+from vultron.core.models.actor import VultronOrganization, VultronService
+from vultron.core.models.case_proposal import CaseProposal
 from vultron.core.models.events.case_proposal import (
     CreateCaseProposalReceivedEvent,
 )
+from vultron.core.models.report import VulnerabilityReport
 from vultron.enums.roles import CVDRole
 from vultron.semantic_registry import extract_event
 from vultron.wire.as2.vocab.base.objects.activities.transitive import (
@@ -56,7 +61,9 @@ _PROPOSAL_URI = "https://example.org/proposals/p-roles"
 
 
 @pytest.fixture
-def configured_roles(monkeypatch):
+def configured_roles(
+    monkeypatch: pytest.MonkeyPatch,
+) -> Iterator[Callable[[str], None]]:
     """Configure the receiver's CaseActor URL and its own default roles."""
     from vultron.config.app import reload_config
 
@@ -74,7 +81,7 @@ def configured_roles(monkeypatch):
     reload_config()
 
 
-def _proposal(**kwargs) -> as_CaseProposal:
+def _proposal(**kwargs: Any) -> as_CaseProposal:
     return make(
         as_CaseProposal,
         id_=_PROPOSAL_URI,
@@ -90,27 +97,35 @@ def _proposal(**kwargs) -> as_CaseProposal:
 class TestReceiverStatesItsRoles:
     """Sender side: the proposal carries the sender's own default roles."""
 
-    def _propose(self, bridge, datalayer, actor_id, report_id):
-        node = ProposeReportCaseToActorNode(report_id=report_id)
-        result = run_tree(bridge, tree=node, actor_id=actor_id)
-        assert result.status == Status.SUCCESS, node.feedback_message
-        (proposal,) = [
-            p
-            for p in datalayer.list_objects("CaseProposal")
-            if isinstance(p, as_CaseProposal)
-        ]
-        return proposal
+    def _propose(
+        self,
+        bridge: BTBridge,
+        datalayer: SqliteDataLayer,
+        actor_id: str,
+        report_id: str,
+    ) -> CaseProposal:
+        return propose_report_case(bridge, datalayer, actor_id, report_id)
 
     def test_a_vendor_states_vendor(
-        self, configured_roles, datalayer, actor, report, bridge
-    ):
+        self,
+        configured_roles: Callable[[str], None],
+        datalayer: SqliteDataLayer,
+        actor: VultronService,
+        report: VulnerabilityReport,
+        bridge: BTBridge,
+    ) -> None:
         configured_roles('["vendor"]')
         proposal = self._propose(bridge, datalayer, actor.id_, report.id_)
         assert proposal.proposer_case_roles == [CVDRole.VENDOR]
 
     def test_a_receiver_with_no_default_roles_states_none(
-        self, configured_roles, datalayer, actor, report, bridge
-    ):
+        self,
+        configured_roles: Callable[[str], None],
+        datalayer: SqliteDataLayer,
+        actor: VultronService,
+        report: VulnerabilityReport,
+        bridge: BTBridge,
+    ) -> None:
         configured_roles("[]")
         proposal = self._propose(bridge, datalayer, actor.id_, report.id_)
         assert proposal.proposer_case_roles == []
@@ -118,13 +133,13 @@ class TestReceiverStatesItsRoles:
 
 @pytest.mark.spec("CP-01-011")
 class TestTheRolesSurviveTheWire:
-    def test_serialised_under_the_wire_name(self):
+    def test_serialised_under_the_wire_name(self) -> None:
         dumped = _proposal(
             proposer_case_roles=[CVDRole.VENDOR, CVDRole.DEPLOYER]
         ).model_dump(by_alias=True, mode="json")
         assert dumped["proposerCaseRoles"] == ["vendor", "deployer"]
 
-    def test_round_trip(self):
+    def test_round_trip(self) -> None:
         original = _proposal(proposer_case_roles=[CVDRole.COORDINATOR])
         restored = as_CaseProposal.model_validate(
             with_times(
@@ -134,7 +149,7 @@ class TestTheRolesSurviveTheWire:
         )
         assert restored.proposer_case_roles == [CVDRole.COORDINATOR]
 
-    def test_absent_means_no_role_beyond_case_owner(self):
+    def test_absent_means_no_role_beyond_case_owner(self) -> None:
         restored = as_CaseProposal.model_validate(
             with_times(
                 as_CaseProposal,
@@ -152,7 +167,7 @@ class TestTheRolesSurviveTheWire:
 
 @pytest.mark.spec("CP-01-012")
 class TestNoProposerClaimsCaseManager:
-    def test_a_case_manager_claim_is_refused_at_parse(self):
+    def test_a_case_manager_claim_is_refused_at_parse(self) -> None:
         with pytest.raises(ValidationError, match="CP-01-012"):
             as_CaseProposal.model_validate(
                 with_times(
@@ -170,7 +185,7 @@ class TestNoProposerClaimsCaseManager:
 
     def test_a_create_carrying_the_claim_is_refused_by_the_inbox_parser(
         self,
-    ):
+    ) -> None:
         """The refusal holds at ``parse_activity``, the real parse edge.
 
         ``as_Create.model_validate`` alone would degrade the inline proposal to
@@ -190,7 +205,7 @@ class TestNoProposerClaimsCaseManager:
         with pytest.raises(VultronParseValidationError, match="CP-01-012"):
             parse_activity(body)
 
-    def test_a_malformed_role_is_refused_not_dropped(self):
+    def test_a_malformed_role_is_refused_not_dropped(self) -> None:
         """A non-string role is never read as "no roles" (CP-01-011)."""
         with pytest.raises(ValidationError, match="proposerCaseRoles items"):
             as_CaseProposal.model_validate(
@@ -207,7 +222,7 @@ class TestNoProposerClaimsCaseManager:
                 )
             )
 
-    def test_the_core_event_refuses_a_case_manager_claim(self):
+    def test_the_core_event_refuses_a_case_manager_claim(self) -> None:
         """Core is fail-fast too: no caller can seat a second CASE_MANAGER."""
         with pytest.raises(ValidationError, match="CP-01-012"):
             CreateCaseProposalReceivedEvent(
@@ -233,15 +248,15 @@ class TestTheCaseActorReceivesThem:
         assert isinstance(event, CreateCaseProposalReceivedEvent)
         return event
 
-    def test_stated_roles_reach_the_event(self):
+    def test_stated_roles_reach_the_event(self) -> None:
         assert self._event([CVDRole.VENDOR]).proposer_case_roles == [
             CVDRole.VENDOR
         ]
 
-    def test_no_stated_roles_reach_the_event_as_empty(self):
+    def test_no_stated_roles_reach_the_event_as_empty(self) -> None:
         assert self._event([]).proposer_case_roles == []
 
-    def test_a_create_without_a_parsed_proposal_is_refused(self):
+    def test_a_create_without_a_parsed_proposal_is_refused(self) -> None:
         """Never read as "no roles": that seats the owner as CASE_OWNER alone."""
         from vultron.core.models.events import MessageSemantics
         from vultron.wire.as2.errors import VultronParseValidationError

@@ -11,7 +11,11 @@
 #  Carnegie Mellon®, CERT® and CERT Coordination Center® are registered in the
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
 
+from collections.abc import Callable, Iterator
+from typing import Any
+
 import pytest
+from fastapi.testclient import TestClient
 
 from test.demo._helpers import (
     expect_no_inbox_refusals,
@@ -26,7 +30,7 @@ from vultron.demo.exchange import (
 
 
 @pytest.fixture(scope="module")
-def demo_env(client):
+def demo_env(client: TestClient) -> Iterator[None]:
     """Routes the demo's clients at the in-process TestClient."""
     with route_exchange_demo_at_testclient(client, demo, init_demo):
         yield
@@ -40,7 +44,11 @@ def demo_env(client):
     ],
     ids=["manage_participants_accept", "manage_participants_reject"],
 )
-def test_demo(demo_env, demo_fn, caplog):
+def test_demo(
+    demo_env: None,
+    demo_fn: Callable[..., Any],
+    caplog: pytest.LogCaptureFixture,
+) -> None:
     """
     Tests that the manage_participants demo workflows complete successfully.
 
@@ -50,7 +58,8 @@ def test_demo(demo_env, demo_fn, caplog):
     - Coordinator acceptance seats it through the stub Invite (no Add)
     - Coordinator participant status created and added
     - Coordinator participant removed from active participation, record kept
-    - Coordinator reinstated by the Case Owner's Add(CaseParticipant)
+    - Coordinator reinstated by the Case Owner's Add(<Actor>), each move
+      announced to it by the CASE_MANAGER
     - No errors logged
 
     For the reject path, verifies:

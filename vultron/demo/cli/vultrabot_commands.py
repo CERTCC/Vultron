@@ -14,7 +14,9 @@
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
 
 import logging
+from collections.abc import Callable
 from types import SimpleNamespace
+from typing import Any
 
 import click
 
@@ -44,7 +46,7 @@ def _bt_args(print_tree: bool, verbose: bool, debug: bool) -> SimpleNamespace:
     return SimpleNamespace(print_tree=print_tree, log_level=log_level)
 
 
-def _bt_options(fn):
+def _bt_options[F: Callable[..., Any]](fn: F) -> F:
     """Decorator that adds ``--print-tree``, ``-v``/``--verbose``, and ``-d``/``--debug`` options."""
     fn = click.option(
         "--print-tree",

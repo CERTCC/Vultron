@@ -32,7 +32,6 @@ from vultron.adapters.driven.db_record import object_to_record
 from vultron.core.models.enums import VultronObjectType as VO_type
 
 ACTOR_ID = "https://example.org/actors/vendor"
-INBOX = "https://example.org/actors/vendor/inbox"
 
 # Canonical ISO 8601 durations used across tests
 _P90D = timedelta(days=90)
@@ -44,74 +43,58 @@ _P60D = timedelta(days=60)
 class TestEmbargoPolicyCreation(unittest.TestCase):
     """Test EmbargoPolicy model creation — EP-01-001 through EP-01-003."""
 
-    def setUp(self):
+    def setUp(self) -> None:
         self.policy = make(
             ep_module.as_EmbargoPolicy,
-            actor_id=ACTOR_ID,
-            inbox=INBOX,
+            attributed_to=ACTOR_ID,
             preferred_duration="P90D",
             minimum_duration="P45D",
             maximum_duration="P180D",
-            notes="Prefer 90 days; shorter for critical.",
+            content="Prefer 90 days; shorter for critical.",
         )
 
-    def test_creation_with_all_fields(self):
+    def test_creation_with_all_fields(self) -> None:
         p = self.policy
-        self.assertEqual(ACTOR_ID, p.actor_id)
-        self.assertEqual(INBOX, p.inbox)
-        self.assertEqual(_P90D, p.preferred_duration)
-        self.assertEqual(_P45D, p.minimum_duration)
-        self.assertEqual(_P180D, p.maximum_duration)
-        self.assertEqual("Prefer 90 days; shorter for critical.", p.notes)
-        self.assertEqual(VO_type.EMBARGO_POLICY, p.type_)
+        assert p.attributed_to == ACTOR_ID
+        assert p.preferred_duration == _P90D
+        assert p.minimum_duration == _P45D
+        assert p.maximum_duration == _P180D
+        assert p.content == "Prefer 90 days; shorter for critical."
+        assert p.type_ == VO_type.EMBARGO_POLICY
 
-    def test_creation_accepts_timedelta_directly(self):
+    def test_creation_accepts_timedelta_directly(self) -> None:
         p = make(
             ep_module.as_EmbargoPolicy,
-            actor_id=ACTOR_ID,
-            inbox=INBOX,
+            attributed_to=ACTOR_ID,
             preferred_duration=_P60D,
         )
-        self.assertEqual(_P60D, p.preferred_duration)
+        assert p.preferred_duration == _P60D
 
-    def test_creation_with_required_fields_only(self):
+    def test_creation_with_required_fields_only(self) -> None:
         p = make(
             ep_module.as_EmbargoPolicy,
-            actor_id=ACTOR_ID,
-            inbox=INBOX,
+            attributed_to=ACTOR_ID,
             preferred_duration="P60D",
         )
-        self.assertEqual(_P60D, p.preferred_duration)
-        self.assertIsNone(p.minimum_duration)
-        self.assertIsNone(p.maximum_duration)
-        self.assertIsNone(p.notes)
+        assert p.preferred_duration == _P60D
+        assert p.minimum_duration is None
+        assert p.maximum_duration is None
+        assert p.content is None
 
-    def test_actor_id_required(self):
+    def test_attributed_to_required(self) -> None:
         with pytest.raises(ValidationError):
-            make(
-                ep_module.as_EmbargoPolicy,
-                inbox=INBOX,
-                preferred_duration="P90D",
-            )
+            make(ep_module.as_EmbargoPolicy, preferred_duration="P90D")
 
-    def test_inbox_required(self):
+    def test_preferred_duration_required(self) -> None:
         with pytest.raises(ValidationError):
-            make(
-                ep_module.as_EmbargoPolicy,
-                actor_id=ACTOR_ID,
-                preferred_duration="P90D",
-            )
+            make(ep_module.as_EmbargoPolicy, attributed_to=ACTOR_ID)
 
-    def test_preferred_duration_required(self):
-        with pytest.raises(ValidationError):
-            make(ep_module.as_EmbargoPolicy, actor_id=ACTOR_ID, inbox=INBOX)
+    def test_as_type_is_embargo_policy(self) -> None:
+        assert self.policy.type_ == VO_type.EMBARGO_POLICY
 
-    def test_as_type_is_embargo_policy(self):
-        self.assertEqual(VO_type.EMBARGO_POLICY, self.policy.type_)
-
-    def test_has_auto_generated_id(self):
-        self.assertIsNotNone(self.policy.id_)
-        self.assertNotEqual("", self.policy.id_)
+    def test_has_auto_generated_id(self) -> None:
+        assert self.policy.id_ is not None
+        assert self.policy.id_ != ""
 
 
 class TestEmbargoPolicyValidation(unittest.TestCase):
@@ -120,172 +103,163 @@ class TestEmbargoPolicyValidation(unittest.TestCase):
     def _make(
         self,
         *,
-        actor_id: str = ACTOR_ID,
-        inbox: str = INBOX,
+        attributed_to: str = ACTOR_ID,
         preferred_duration: str | timedelta = "P90D",
         minimum_duration: str | timedelta | None = None,
         maximum_duration: str | timedelta | None = None,
-        notes: str | None = None,
+        content: str | None = None,
     ) -> ep_module.as_EmbargoPolicy:
         # cast(Any, ...) allows passing str inputs that Pydantic's field_validator
-        # converts to timedelta at runtime (mypy sees the declared timedelta type).
+        # converts to timedelta at runtime (pyright sees the declared timedelta type).
         return cast(
             ep_module.as_EmbargoPolicy,
             make(
                 ep_module.as_EmbargoPolicy,
-                actor_id=actor_id,
-                inbox=inbox,
+                attributed_to=attributed_to,
                 preferred_duration=preferred_duration,
                 minimum_duration=minimum_duration,
                 maximum_duration=maximum_duration,
-                notes=notes,
+                content=content,
             ),
         )
 
-    def test_actor_id_empty_string_rejected(self):
+    def test_attributed_to_empty_string_rejected(self) -> None:
         with pytest.raises(ValidationError) as exc_info:
-            self._make(actor_id="")
+            self._make(attributed_to="")
         assert "must be a non-empty string" in str(exc_info.value)
 
-    def test_actor_id_whitespace_only_rejected(self):
+    def test_attributed_to_whitespace_only_rejected(self) -> None:
         with pytest.raises(ValidationError) as exc_info:
-            self._make(actor_id="   ")
+            self._make(attributed_to="   ")
         assert "must be a non-empty string" in str(exc_info.value)
 
-    def test_inbox_empty_string_rejected(self):
+    @pytest.mark.spec("EP-01-005")
+    def test_attributed_to_not_a_uri_rejected(self) -> None:
         with pytest.raises(ValidationError) as exc_info:
-            self._make(inbox="")
-        assert "must be a non-empty string" in str(exc_info.value)
+            self._make(attributed_to="vendor")
+        assert "must be a URI" in str(exc_info.value)
 
-    def test_inbox_whitespace_only_rejected(self):
-        with pytest.raises(ValidationError) as exc_info:
-            self._make(inbox="   ")
-        assert "must be a non-empty string" in str(exc_info.value)
-
-    def test_malformed_duration_rejected(self):
+    def test_malformed_duration_rejected(self) -> None:
         """DUR-04-002: Malformed ISO 8601 duration strings must be rejected."""
         with pytest.raises(ValidationError):
             self._make(preferred_duration="not-a-duration")
 
-    def test_empty_duration_rejected(self):
+    def test_empty_duration_rejected(self) -> None:
         """DUR-04-003: Empty duration strings must be rejected."""
         with pytest.raises(ValidationError):
             self._make(preferred_duration="P")
 
-    def test_year_unit_rejected(self):
+    def test_year_unit_rejected(self) -> None:
         """DUR-04-001: Durations containing Y must be rejected."""
         with pytest.raises(ValidationError):
             self._make(preferred_duration="P1Y")
 
-    def test_month_unit_rejected(self):
+    def test_month_unit_rejected(self) -> None:
         """DUR-04-001: Durations containing date-part M must be rejected."""
         with pytest.raises(ValidationError):
             self._make(preferred_duration="P3M")
 
-    def test_week_unit_rejected(self):
+    def test_week_unit_rejected(self) -> None:
         """DUR-04-001: Durations containing W must be rejected."""
         with pytest.raises(ValidationError):
             self._make(preferred_duration="P2W")
 
-    def test_valid_hour_duration_accepted(self):
+    def test_valid_hour_duration_accepted(self) -> None:
         """Hours are an allowed unit per DUR-02-001."""
         p = self._make(preferred_duration="PT24H")
-        self.assertEqual(timedelta(hours=24), p.preferred_duration)
+        assert timedelta(hours=24) == p.preferred_duration
 
-    def test_valid_mixed_duration_accepted(self):
+    def test_valid_mixed_duration_accepted(self) -> None:
         """Mixed day+hour durations are allowed per DUR-02-001."""
         p = self._make(preferred_duration="P1DT12H")
-        self.assertEqual(timedelta(days=1, hours=12), p.preferred_duration)
+        assert timedelta(days=1, hours=12) == p.preferred_duration
 
-    def test_minimum_duration_none_accepted(self):
+    def test_minimum_duration_none_accepted(self) -> None:
         p = self._make(minimum_duration=None)
-        self.assertIsNone(p.minimum_duration)
+        assert p.minimum_duration is None
 
-    def test_maximum_duration_none_accepted(self):
+    def test_maximum_duration_none_accepted(self) -> None:
         p = self._make(maximum_duration=None)
-        self.assertIsNone(p.maximum_duration)
+        assert p.maximum_duration is None
 
-    def test_minimum_duration_invalid_rejected(self):
+    def test_minimum_duration_invalid_rejected(self) -> None:
         with pytest.raises(ValidationError):
             self._make(minimum_duration="P1Y")
 
-    def test_maximum_duration_invalid_rejected(self):
+    def test_maximum_duration_invalid_rejected(self) -> None:
         with pytest.raises(ValidationError):
             self._make(maximum_duration="not-valid")
 
-    def test_notes_none_accepted(self):
-        p = self._make(notes=None)
-        self.assertIsNone(p.notes)
+    def test_content_none_accepted(self) -> None:
+        p = self._make(content=None)
+        assert p.content is None
 
-    def test_notes_empty_string_rejected(self):
+    def test_content_empty_string_rejected(self) -> None:
         with pytest.raises(ValidationError) as exc_info:
-            self._make(notes="")
+            self._make(content="")
         assert "must be a non-empty string" in str(exc_info.value)
 
-    def test_notes_whitespace_only_rejected(self):
+    def test_content_whitespace_only_rejected(self) -> None:
         with pytest.raises(ValidationError) as exc_info:
-            self._make(notes="   ")
+            self._make(content="   ")
         assert "must be a non-empty string" in str(exc_info.value)
 
 
 class TestEmbargoPolicySerialization(unittest.TestCase):
     """Test EmbargoPolicy serialization — EP-01-004, DUR-05-001, DUR-05-002."""
 
-    def setUp(self):
+    def setUp(self) -> None:
         self.policy = make(
             ep_module.as_EmbargoPolicy,
-            actor_id=ACTOR_ID,
-            inbox=INBOX,
+            attributed_to=ACTOR_ID,
             preferred_duration="P90D",
             minimum_duration="P45D",
             maximum_duration="P180D",
-            notes="Prefer 90 days.",
+            content="Prefer 90 days.",
         )
 
-    def test_internal_representation_is_timedelta(self):
+    def test_internal_representation_is_timedelta(self) -> None:
         """DUR-05-001: Duration fields use timedelta internally."""
-        self.assertIsInstance(self.policy.preferred_duration, timedelta)
-        self.assertIsInstance(self.policy.minimum_duration, timedelta)
-        self.assertIsInstance(self.policy.maximum_duration, timedelta)
+        assert isinstance(self.policy.preferred_duration, timedelta)
+        assert isinstance(self.policy.minimum_duration, timedelta)
+        assert isinstance(self.policy.maximum_duration, timedelta)
 
-    def test_json_serialization_uses_iso8601_strings(self):
+    def test_json_serialization_uses_iso8601_strings(self) -> None:
         """DUR-05-002: JSON wire layer serializes durations as ISO 8601 strings."""
         data = json.loads(
             self.policy.model_dump_json(exclude_none=True, by_alias=True)
         )
         # JSON uses camelCase (alias_generator=to_camel)
-        self.assertIsInstance(data["preferredDuration"], str)
-        self.assertIsInstance(data["minimumDuration"], str)
-        self.assertIsInstance(data["maximumDuration"], str)
+        assert isinstance(data["preferredDuration"], str)
+        assert isinstance(data["minimumDuration"], str)
+        assert isinstance(data["maximumDuration"], str)
         # Verify values are correct ISO 8601 strings
-        self.assertEqual("P90D", data["preferredDuration"])
-        self.assertEqual("P45D", data["minimumDuration"])
-        self.assertEqual("P180D", data["maximumDuration"])
+        assert data["preferredDuration"] == "P90D"
+        assert data["minimumDuration"] == "P45D"
+        assert data["maximumDuration"] == "P180D"
 
-    def test_json_does_not_serialize_as_number(self):
+    def test_json_does_not_serialize_as_number(self) -> None:
         """DUR-05-002: Duration MUST NOT be serialized as a plain number."""
         data = json.loads(
             self.policy.model_dump_json(exclude_none=True, by_alias=True)
         )
         # JSON uses camelCase (alias_generator=to_camel)
-        self.assertNotIsInstance(data["preferredDuration"], (int, float))
+        assert not isinstance(data["preferredDuration"], (int, float))
 
-    def test_round_trip_via_object_to_record(self):
+    def test_round_trip_via_object_to_record(self) -> None:
         record = object_to_record(self.policy)
         data = record.data_
-        self.assertIn("actor_id", data)
-        self.assertEqual(ACTOR_ID, data["actor_id"])
-        self.assertIn("inbox", data)
-        self.assertEqual(INBOX, data["inbox"])
-        self.assertIn("preferred_duration", data)
-        self.assertEqual("P90D", data["preferred_duration"])
-        self.assertIn("minimum_duration", data)
-        self.assertEqual("P45D", data["minimum_duration"])
-        self.assertIn("maximum_duration", data)
-        self.assertEqual("P180D", data["maximum_duration"])
-        self.assertIn("notes", data)
+        assert data["attributed_to"] == ACTOR_ID
+        assert "inbox" not in data
+        assert "preferred_duration" in data
+        assert data["preferred_duration"] == "P90D"
+        assert "minimum_duration" in data
+        assert data["minimum_duration"] == "P45D"
+        assert "maximum_duration" in data
+        assert data["maximum_duration"] == "P180D"
+        assert data["content"] == "Prefer 90 days."
 
-    def test_datalayer_round_trip(self):
+    def test_datalayer_round_trip(self) -> None:
         """DUR-05-001, DUR-05-002: Round-trip through DataLayer preserves durations."""
         dl = SqliteDataLayer(
             "sqlite:///:memory:",
@@ -293,44 +267,45 @@ class TestEmbargoPolicySerialization(unittest.TestCase):
         )
         dl.create(self.policy)
         stored = dl.read(self.policy.id_)
-        self.assertIsNotNone(stored)
+        assert stored is not None
         stored = cast(ep_module.as_EmbargoPolicy, stored)
-        self.assertEqual(self.policy.id_, stored.id_)
-        self.assertEqual(ACTOR_ID, stored.actor_id)
-        self.assertEqual(INBOX, stored.inbox)
-        self.assertEqual(_P90D, stored.preferred_duration)
-        self.assertEqual(_P45D, stored.minimum_duration)
-        self.assertEqual(_P180D, stored.maximum_duration)
+        assert self.policy.id_ == stored.id_
+        assert stored.attributed_to == ACTOR_ID
+        assert stored.content == "Prefer 90 days."
+        assert stored.preferred_duration == _P90D
+        assert stored.minimum_duration == _P45D
+        assert stored.maximum_duration == _P180D
 
-    def test_roundtrip_timedelta_to_iso8601_and_back(self):
+    def test_roundtrip_timedelta_to_iso8601_and_back(self) -> None:
         """DUR-05-001, DUR-05-002: timedelta → 'P90D' → timedelta round-trips correctly."""
         p = make(
             ep_module.as_EmbargoPolicy,
-            actor_id=ACTOR_ID,
-            inbox=INBOX,
+            attributed_to=ACTOR_ID,
             preferred_duration=timedelta(days=90),
         )
         json_str = p.model_dump_json(exclude_none=True, by_alias=True)
         data = json.loads(json_str)
         # JSON uses camelCase (alias_generator=to_camel)
-        self.assertEqual("P90D", data["preferredDuration"])
+        assert data["preferredDuration"] == "P90D"
         # Reconstruct from JSON
         p2 = ep_module.as_EmbargoPolicy.model_validate_json(json_str)
-        self.assertEqual(timedelta(days=90), p2.preferred_duration)
+        assert timedelta(days=90) == p2.preferred_duration
 
-    def test_json_serialization(self):
+    def test_json_serialization(self) -> None:
         j = self.policy.model_dump_json(exclude_none=True, by_alias=True)
-        self.assertIn("EmbargoPolicy", j)
-        self.assertIn(ACTOR_ID, j)
-        self.assertIn(INBOX, j)
+        assert "EmbargoPolicy" in j
+        data = json.loads(j)
+        assert data["attributedTo"] == ACTOR_ID
+        assert data["content"] == "Prefer 90 days."
+        assert not {"actorId", "inbox", "notes"} & data.keys()
 
-    def test_type_distinctness(self):
+    def test_type_distinctness(self) -> None:
         from vultron.wire.as2.vocab.objects.vulnerability_case import (
             as_VulnerabilityCase,
         )
 
         case = make(as_VulnerabilityCase, attributed_to=CASE_OWNER_ID)
-        self.assertNotEqual(self.policy.type_, case.type_)
+        assert self.policy.type_ != case.type_
 
 
 if __name__ == "__main__":
@@ -340,7 +315,7 @@ if __name__ == "__main__":
 class TestEmbargoPolicyCoreConversion(unittest.TestCase):
     """Wire EmbargoPolicy IS core EmbargoPolicy (identity) — ARCH-25-003 (ADR-0099)."""
 
-    def setUp(self):
+    def setUp(self) -> None:
         from vultron.core.models.embargo_policy import (
             EmbargoPolicy as CoreEmbargoPolicy,
         )
@@ -349,49 +324,46 @@ class TestEmbargoPolicyCoreConversion(unittest.TestCase):
         self.wire_cls = ep_module.as_EmbargoPolicy
         self.core_policy = make(
             CoreEmbargoPolicy,
-            actor_id=ACTOR_ID,
-            inbox=INBOX,
+            attributed_to=ACTOR_ID,
             preferred_duration=_P90D,
             minimum_duration=_P45D,
             maximum_duration=_P180D,
-            notes="Prefer 90 days.",
+            content="Prefer 90 days.",
         )
 
-    def test_from_core_produces_wire_instance(self):
+    def test_from_core_produces_wire_instance(self) -> None:
         """ARCH-25-003 (ADR-0099): wire IS core — no from_core() needed."""
-        self.assertIs(self.wire_cls, self.core_cls)
-        self.assertIsInstance(self.core_policy, self.wire_cls)
+        assert self.wire_cls is self.core_cls
+        assert isinstance(self.core_policy, self.wire_cls)
 
-    def test_from_core_preserves_fields(self):
+    def test_from_core_preserves_fields(self) -> None:
         """Direct core instantiation via wire alias preserves all fields."""
         policy = make(
             self.wire_cls,
-            actor_id=ACTOR_ID,
-            inbox=INBOX,
+            attributed_to=ACTOR_ID,
             preferred_duration=_P90D,
             minimum_duration=_P45D,
             maximum_duration=_P180D,
-            notes="Prefer 90 days.",
+            content="Prefer 90 days.",
         )
-        self.assertEqual(policy.actor_id, ACTOR_ID)
-        self.assertEqual(policy.inbox, INBOX)
-        self.assertEqual(policy.preferred_duration, _P90D)
-        self.assertEqual(policy.minimum_duration, _P45D)
-        self.assertEqual(policy.maximum_duration, _P180D)
-        self.assertEqual(policy.notes, "Prefer 90 days.")
+        assert policy.attributed_to == ACTOR_ID
+        assert policy.preferred_duration == _P90D
+        assert policy.minimum_duration == _P45D
+        assert policy.maximum_duration == _P180D
+        assert policy.content == "Prefer 90 days."
 
-    def test_to_core_produces_core_instance(self):
+    def test_to_core_produces_core_instance(self) -> None:
         """Wire instance IS already a core instance."""
-        self.assertIsInstance(self.core_policy, self.core_cls)
+        assert isinstance(self.core_policy, self.core_cls)
 
-    def test_to_core_preserves_fields(self):
+    def test_to_core_preserves_fields(self) -> None:
         """Core instance fields are accessible directly (no to_core() conversion)."""
-        self.assertEqual(self.core_policy.actor_id, ACTOR_ID)
-        self.assertEqual(self.core_policy.preferred_duration, _P90D)
-        self.assertEqual(self.core_policy.minimum_duration, _P45D)
-        self.assertEqual(self.core_policy.maximum_duration, _P180D)
+        assert self.core_policy.attributed_to == ACTOR_ID
+        assert self.core_policy.preferred_duration == _P90D
+        assert self.core_policy.minimum_duration == _P45D
+        assert self.core_policy.maximum_duration == _P180D
 
-    def test_roundtrip_core_to_wire_to_core(self):
+    def test_roundtrip_core_to_wire_to_core(self) -> None:
         """Model dump/validate round-trip preserves fields."""
         data = self.core_policy.model_dump(
             by_alias=True, exclude_none=True, mode="json"
@@ -399,8 +371,8 @@ class TestEmbargoPolicyCoreConversion(unittest.TestCase):
         restored = self.core_cls.model_validate(
             with_times(self.core_cls, data)
         )
-        self.assertEqual(
-            restored.preferred_duration, self.core_policy.preferred_duration
+        assert (
+            restored.preferred_duration == self.core_policy.preferred_duration
         )
-        self.assertEqual(restored.actor_id, self.core_policy.actor_id)
-        self.assertEqual(restored.notes, self.core_policy.notes)
+        assert restored.attributed_to == self.core_policy.attributed_to
+        assert restored.content == self.core_policy.content

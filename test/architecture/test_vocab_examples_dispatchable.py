@@ -34,11 +34,11 @@ keeps the module free of such orphans.
 
 Three defects found when this was first measured:
 
-* ``remove_participant_from_case`` named the case in ``origin``.  ``ActivityPattern``
-  has no ``origin_`` field, and ``RemoveCaseParticipantFromCasePattern``
-  discriminates on ``target_``, so the example matched none of the patterns and
-  ``docs/reference/messages/case_management.md`` documented the wrong field
-  (fixed, #3438).
+* ``remove_participant_from_case`` named the case in ``origin`` while its
+  pattern discriminated on ``target_``, so the example matched none of the
+  patterns and ``docs/reference/messages/case_management.md`` documented the
+  wrong field (fixed, #3438; the Owner's removal now names the case in
+  ``origin``, ADR-0199).
 * ``read_report`` previously built ``Read(VulnerabilityReport)`` while
   ``AckReportPattern`` required ``Read(Offer(VulnerabilityReport))`` — fixed in
   #3439/#3455.
@@ -123,6 +123,7 @@ def _patterns_within(pattern: ActivityPattern) -> list[ActivityPattern]:
             pattern.to_,
             pattern.object_,
             pattern.target_,
+            pattern.origin_,
             pattern.context_,
         )
         if isinstance(value, ActivityPattern)
@@ -137,7 +138,7 @@ def _matching_pattern_names(activity: as_Activity) -> list[str]:
     return sorted(name for name, p in _entry_patterns() if p.match(activity))
 
 
-def test_pattern_registry_is_not_empty():
+def test_pattern_registry_is_not_empty() -> None:
     """A gate that resolves no patterns would pass vacuously (DF-09-009)."""
     assert len(_entry_patterns()) > 40, (
         f"Only {len(_entry_patterns())} SEMANTIC_REGISTRY entries carry a "
@@ -151,7 +152,7 @@ def test_pattern_registry_is_not_empty():
     )
 
 
-def test_every_pattern_instance_is_used_by_an_entry():
+def test_every_pattern_instance_is_used_by_an_entry() -> None:
     """A pattern no registry entry uses routes nothing.
 
     An activity matching only an orphan pattern dispatches to ``UNKNOWN``, so
@@ -174,7 +175,7 @@ def test_every_pattern_instance_is_used_by_an_entry():
     )
 
 
-def test_activity_examples_were_collected():
+def test_activity_examples_were_collected() -> None:
     """The collector must find examples, or a passing run proves nothing."""
     assert len(_ACTIVITY_EXAMPLES) > 50, (
         f"Only {len(_ACTIVITY_EXAMPLES)} activity examples collected from "
@@ -185,7 +186,7 @@ def test_activity_examples_were_collected():
     )
 
 
-def test_known_undispatchable_names_are_collected():
+def test_known_undispatchable_names_are_collected() -> None:
     """An exemption for an example nobody collects is a permanently green lie.
 
     An exempted name is excluded from the exactly-one-pattern test by name, so
@@ -211,7 +212,9 @@ def test_known_undispatchable_names_are_collected():
         if name not in _KNOWN_UNDISPATCHABLE
     ),
 )
-def test_example_activity_dispatches_to_one_registry_entry(example_name: str):
+def test_example_activity_dispatches_to_one_registry_entry(
+    example_name: str,
+) -> None:
     """A rendered wire example must be dispatchable, and unambiguously so."""
     activity = _ACTIVITY_EXAMPLES[example_name]
     matches = _matching_pattern_names(activity)
@@ -225,8 +228,8 @@ def test_example_activity_dispatches_to_one_registry_entry(example_name: str):
         "work. An example matching several makes dispatch depend on registry "
         "order (SE-08-001).\n"
         "Check the discriminator fields the pattern requires (object_, target_, "
-        "context_); note that ActivityPattern has no origin_ field, so `origin` "
-        "is never consulted for dispatch."
+        "origin_, context_); a case in `target` does not satisfy an origin_ "
+        "constraint, nor a case in `origin` a target_ one."
     )
 
 
@@ -241,7 +244,7 @@ def test_example_activity_dispatches_to_one_registry_entry(example_name: str):
         for name, reason in sorted(_KNOWN_UNDISPATCHABLE.items())
     ],
 )
-def test_known_undispatchable_examples_still_fail(example_name: str):
+def test_known_undispatchable_examples_still_fail(example_name: str) -> None:
     """Strict xfail: an exempted example that becomes dispatchable must leave."""
     activity = _ACTIVITY_EXAMPLES[example_name]
     assert len(_matching_pattern_names(activity)) == 1, _KNOWN_UNDISPATCHABLE[

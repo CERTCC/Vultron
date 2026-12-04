@@ -17,6 +17,8 @@ tree that fails part-way are all ``REFUSED`` with a reason (HP-01-003), so the
 inbox outcome says ``rejected`` rather than ``processed``.
 """
 
+from collections.abc import Callable
+from typing import Any
 from unittest.mock import MagicMock
 
 import pytest
@@ -39,19 +41,22 @@ from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.adapters.driven.sync_activity_adapter import SyncActivityAdapter
 from vultron.adapters.driven.wire_render.as2 import As2WireRenderAdapter
 from vultron.core.models.case import VulnerabilityCase
-from vultron.core.models.use_case_result import HandlerDisposition
-from vultron.core.states.embargo_register import TerminationReason
+from vultron.core.models.embargo_termination import EmbargoTermination
+from vultron.core.models.use_case_result import (
+    HandlerDisposition,
+    HandlerResult,
+)
 from vultron.core.use_cases.received.embargo import (
     AcceptInviteToEmbargoOnCaseReceivedUseCase,
     ActivateEmbargoOnCaseReceivedUseCase,
     RejectEmbargoProposalOnCaseReceivedUseCase,
-    RemoveEmbargoEventFromCaseReceivedUseCase,
+    TerminateEmbargoOnCaseReceivedUseCase,
 )
 from vultron.errors import VultronValidationError
 from vultron.wire.as2.factories import (
     em_accept_embargo_activity,
     em_propose_embargo_activity,
-    remove_embargo_from_case_activity,
+    terminate_embargo_activity,
 )
 from vultron.wire.as2.vocab.objects.embargo_event import as_EmbargoEvent
 from vultron.wire.as2.vocab.objects.vulnerability_case import (
@@ -66,7 +71,7 @@ def _make_dl() -> SqliteDataLayer:
     return SqliteDataLayer("sqlite:///:memory:", actor_id=_COORD)
 
 
-def _request(**attrs) -> MagicMock:
+def _request(**attrs: Any) -> MagicMock:
     request = MagicMock()
     request.receiving_actor_id = _COORD
     request.activity_id = "https://example.org/activities/a1"
@@ -79,7 +84,7 @@ def _request(**attrs) -> MagicMock:
     return request
 
 
-def _assert_refused(result, fragment: str) -> None:
+def _assert_refused(result: HandlerResult, fragment: str) -> None:
     assert result.disposition is HandlerDisposition.REFUSED
     assert fragment in (result.reason or "")
 
@@ -89,7 +94,7 @@ class TestEmbargoMessagesForUnknownCaseAreRefused:
     @pytest.mark.spec("HP-01-039")
     @pytest.mark.spec("HP-01-040")
     @pytest.mark.parametrize(
-        "factory, use_case",
+        ("factory", "use_case"),
         [
             (seeded_activation, ActivateEmbargoOnCaseReceivedUseCase),
             (
@@ -99,8 +104,14 @@ class TestEmbargoMessagesForUnknownCaseAreRefused:
         ],
     )
     def test_owner_decision_on_unknown_case(
-        self, make_payload, factory, use_case
-    ):
+        self,
+        make_payload: Callable[..., Any],
+        factory: Callable[..., Any],
+        use_case: type[
+            ActivateEmbargoOnCaseReceivedUseCase
+            | RejectEmbargoProposalOnCaseReceivedUseCase
+        ],
+    ) -> None:
         """A case this store does not hold is the no-case path, and refused.
 
         The owner's decision is the CASE_MANAGER's to record, so its tree
@@ -117,7 +128,7 @@ class TestEmbargoMessagesForUnknownCaseAreRefused:
         )
         activity = factory(
             embargo,
-            target=make(
+            context=make(
                 as_VulnerabilityCase,
                 attributed_to=CASE_OWNER_ID,
                 id_="https://example.org/cases/nope",
@@ -135,7 +146,9 @@ class TestEmbargoMessagesForUnknownCaseAreRefused:
 
     @pytest.mark.spec("HP-01-003")
     @pytest.mark.spec("HP-01-039")
-    def test_accept_for_unknown_case(self, make_payload):
+    def test_accept_for_unknown_case(
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """An Accept naming a case this store does not hold is refused at
         the path stage, on the no-case path, and nothing is recorded: the
         handler reads no store before its tree runs (HP-01-039)."""
@@ -174,8 +187,8 @@ class TestEmbargoMessagesForUnknownCaseAreRefused:
     @pytest.mark.spec("HP-01-003")
     @pytest.mark.spec("CLP-10-018")
     def test_accept_naming_no_case_is_refused_as_incomplete(
-        self, make_payload
-    ):
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """An Accept whose Invite names no case gets the incomplete-activity
         tree: its guard refuses it after the doors and intake, and nothing is
         committed or sent (CLP-10-018)."""
@@ -220,8 +233,8 @@ class TestEmbargoMessagesForUnknownCaseAreRefused:
     @pytest.mark.spec("BT-17-009")
     @pytest.mark.spec("ARCH-15-001")
     def test_accept_with_no_resolvable_receiver_raises_before_any_read(
-        self, anonymous_store
-    ):
+        self, anonymous_store: Callable[[SqliteDataLayer], SqliteDataLayer]
+    ) -> None:
         """No receiver stamp and a store with no owner: a wiring fault.
 
         The receiver is resolved before the case is read, so an unknown case
@@ -243,13 +256,15 @@ class TestEmbargoMessagesForUnknownCaseAreRefused:
 
 class TestFailedTeardownIsRefused:
     @pytest.mark.spec("HP-01-003")
-    def test_remove_active_embargo_with_failing_step(
-        self, make_payload, monkeypatch
-    ):
+    def test_terminate_active_embargo_with_failing_step(
+        self,
+        make_payload: Callable[..., Any],
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
         """A teardown step that fails is reported, not absorbed (#2255)."""
         from vultron.core.behaviors.embargo import nodes
 
-        def _fail(self):
+        def _fail(self: nodes.ClearActiveEmbargoNode) -> Status:
             self.feedback_message = "could not clear active embargo"
             return Status.FAILURE
 
@@ -268,26 +283,26 @@ class TestFailedTeardownIsRefused:
             context=case.id_,
             end_time=days_from_now(45),
         )
-        activate(case, embargo.id_)
+        activate(case, embargo)
         seed_case_manager_participant(dl, case, _COORD)
         seed_case_owner_participant(dl, case, _VENDOR)
         dl.create(case)
         dl.create(embargo)
 
-        activity = remove_embargo_from_case_activity(
+        activity = terminate_embargo_activity(
             embargo,
-            origin=make(
+            EmbargoTermination.other(),
+            context=make(
                 as_VulnerabilityCase, attributed_to=CASE_OWNER_ID, id_=case.id_
             ),
             actor=_VENDOR,
             to=[_COORD],
-            reason=TerminationReason.EARLY,
             at=authored_at(),
         )
         event = make_payload(activity, receiving_actor_id=_COORD, at=dl)
 
         result = run_in_act(
-            RemoveEmbargoEventFromCaseReceivedUseCase(
+            TerminateEmbargoOnCaseReceivedUseCase(
                 dl,
                 event,
                 sync_port=SyncActivityAdapter(dl),

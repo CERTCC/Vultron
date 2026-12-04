@@ -15,6 +15,8 @@
 
 """Tests for note.nodes.storage."""
 
+from typing import Never
+
 import pytest
 from py_trees.common import Status
 
@@ -39,7 +41,7 @@ NOTE_ID = "https://example.org/notes/note-01"
 
 
 @pytest.fixture
-def dl():
+def dl() -> SqliteDataLayer:
     return SqliteDataLayer(
         "sqlite:///:memory:",
         actor_id=ACTOR_ID,
@@ -47,31 +49,58 @@ def dl():
 
 
 @pytest.fixture
-def bridge(dl):
+def bridge(dl: SqliteDataLayer) -> BTBridge:
     return BTBridge(datalayer=dl)
 
 
 @pytest.fixture
-def note():
+def note() -> VultronNote:
     return make(VultronNote, id_=NOTE_ID, content="Test note content")
 
 
 class TestSaveNoteNode:
-    def test_saves_note_to_datalayer(self, bridge, dl, note):
+    def test_saves_note_to_datalayer(
+        self, bridge: BTBridge, dl: SqliteDataLayer, note: VultronNote
+    ) -> None:
         tree = SaveNoteNode(note_obj=note)
         result = run_tree(bridge, tree=tree, actor_id=ACTOR_ID)
         assert result.status == Status.SUCCESS
         assert dl.read(NOTE_ID) is not None
 
-    def test_idempotent_on_duplicate(self, bridge, dl, note):
+    def test_idempotent_on_duplicate(
+        self, bridge: BTBridge, dl: SqliteDataLayer, note: VultronNote
+    ) -> None:
         dl.create(note)
         tree = SaveNoteNode(note_obj=note)
         result = run_tree(bridge, tree=tree, actor_id=ACTOR_ID)
         assert result.status == Status.SUCCESS
 
+    @pytest.mark.spec("BTND-09-004")
+    def test_a_store_fault_leaves_the_tree_as_internal(
+        self,
+        bridge: BTBridge,
+        dl: SqliteDataLayer,
+        note: VultronNote,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        """A failed save is our fault: the bridge marks it internal (ADR-0223)."""
+
+        def save(_obj: VultronNote) -> Never:
+            raise RuntimeError("database is locked")
+
+        monkeypatch.setattr(dl, "save", save)
+        result = run_tree(
+            bridge, tree=SaveNoteNode(note_obj=note), actor_id=ACTOR_ID
+        )
+        assert result.status == Status.FAILURE
+        assert result.internal_error is True
+        assert "database is locked" in result.feedback_message
+
 
 class TestStoreNoteIfAbsentNode:
-    def test_stores_an_absent_note(self, bridge, dl, note):
+    def test_stores_an_absent_note(
+        self, bridge: BTBridge, dl: SqliteDataLayer, note: VultronNote
+    ) -> None:
         tree = StoreNoteIfAbsentNode(note_obj=note)
         result = run_tree(bridge, tree=tree, actor_id=ACTOR_ID)
         assert result.status == Status.SUCCESS
@@ -80,7 +109,9 @@ class TestStoreNoteIfAbsentNode:
         )
 
     @pytest.mark.spec("HP-08-006")
-    def test_keeps_a_stored_note_as_stored(self, bridge, dl, note):
+    def test_keeps_a_stored_note_as_stored(
+        self, bridge: BTBridge, dl: SqliteDataLayer, note: VultronNote
+    ) -> None:
         """A note already stored under the id keeps every field (#4706)."""
         dl.create(note.model_copy(update={"summary": "stored summary"}))
         tree = StoreNoteIfAbsentNode(
@@ -93,7 +124,9 @@ class TestStoreNoteIfAbsentNode:
 
 class TestAttachNoteToCaseNode:
     @pytest.mark.spec("CM-02-007")
-    def test_attaches_note_to_case(self, bridge, dl, note):
+    def test_attaches_note_to_case(
+        self, bridge: BTBridge, dl: SqliteDataLayer, note: VultronNote
+    ) -> None:
         case = make(
             as_VulnerabilityCase,
             attributed_to=CASE_OWNER_ID,
@@ -106,11 +139,13 @@ class TestAttachNoteToCaseNode:
         result = run_tree(bridge, tree=tree, actor_id=ACTOR_ID)
         assert result.status == Status.SUCCESS
         refreshed = dl.read(CASE_ID)
-        assert refreshed is not None
+        assert isinstance(refreshed, as_VulnerabilityCase)
         assert NOTE_ID in refreshed.notes
 
     @pytest.mark.spec("CM-13-010")
-    def test_idempotent_when_note_already_attached(self, bridge, dl, note):
+    def test_idempotent_when_note_already_attached(
+        self, bridge: BTBridge, dl: SqliteDataLayer, note: VultronNote
+    ) -> None:
         case = make(
             as_VulnerabilityCase,
             attributed_to=CASE_OWNER_ID,
@@ -124,16 +159,20 @@ class TestAttachNoteToCaseNode:
         result = run_tree(bridge, tree=tree, actor_id=ACTOR_ID)
         assert result.status == Status.SUCCESS
         refreshed = dl.read(CASE_ID)
-        assert refreshed is not None
+        assert isinstance(refreshed, as_VulnerabilityCase)
         assert refreshed.notes.count(NOTE_ID) == 1
 
-    def test_succeeds_when_case_id_is_none(self, bridge, dl, note):
+    def test_succeeds_when_case_id_is_none(
+        self, bridge: BTBridge, dl: SqliteDataLayer, note: VultronNote
+    ) -> None:
         dl.save(note)
         tree = AttachNoteToCaseNode(note_id=NOTE_ID, case_id=None)
         result = run_tree(bridge, tree=tree, actor_id=ACTOR_ID)
         assert result.status == Status.SUCCESS
 
-    def test_fails_when_case_not_in_datalayer(self, bridge, dl, note):
+    def test_fails_when_case_not_in_datalayer(
+        self, bridge: BTBridge, dl: SqliteDataLayer, note: VultronNote
+    ) -> None:
         dl.save(note)
         tree = AttachNoteToCaseNode(
             note_id=NOTE_ID,

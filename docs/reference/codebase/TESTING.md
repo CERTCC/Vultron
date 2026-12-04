@@ -10,7 +10,7 @@ stakeholder_type: [project-contributor]
 
 - **Primary test framework**: pytest >=9.1.1,<9.2, with pytest-timeout and pytest-xdist
 - **Assertion/mocking tools**: pytest built-in assertions; `unittest.mock` (standard library) and `monkeypatch`; no dedicated mocking library
-- **Type checking in tests**: mypy (`.mypy.ini` packages `vultron, test`) and pyright (`pyrightconfig.json` includes `test`) both cover `test/` in CI
+- **Type checking in tests**: pyright (`pyrightconfig.json` includes `test`) covers `test/`: changed test files locally through `pyright-changed`, all of `test/` in CI
 
 ```bash
 # The local gate, in every pipeline phase that has one: the test files
@@ -24,7 +24,9 @@ stakeholder_type: [project-contributor]
 logs="/tmp/vultron-$(basename "$(git rev-parse --show-toplevel)")"
 git fetch -q origin main || { echo "fetch failed — stop and report"; exit 1; }; gate=$(PYTHONPATH= uv run targeted-tests --base origin/main --pytest); rc=$?
 [ "$rc" -eq 0 ] && { eval "$gate" > "$logs-gate.log" 2>&1; rc=$?; tail -20 "$logs-gate.log"; }; echo "exit: $rc"; (exit $rc)
+```
 
+```bash
 # The two commands below are CI's shape, for reading a failure by hand. Neither
 # is a local gate: no gate runs the whole suite (PAD-18-003, PAD-18-008).
 # Unit tests only (default — integration excluded)
@@ -58,8 +60,9 @@ uv run pytest test/test_config.py --tb=short
 
 | Scope | Covered? | Typical target | Notes |
 |-------|----------|----------------|-------|
-| Unit | Yes | Domain models, use cases, BT nodes, state machines, config, metadata tooling | Default suite; excludes the integration marker |
+| Unit | Yes | Domain models, use cases, BT nodes, state machines, config, metadata tooling | Default suite; excludes the integration and `ci_only` markers |
 | Integration | Yes | Full HTTP stack with FastAPI + SQLite; demo scenarios in-process | Marked `@pytest.mark.integration`; excluded from default `uv run pytest`, included in CI's `-m ""` run |
+| CI-only | Yes | A test that cannot fit its time or memory budget even after its cost is cut | Marked `@pytest.mark.ci_only("<reason>")`; excluded from default `uv run pytest` and from the targeted gate, included in CI's `-m ""` run (TB-14-012, TB-14-013, TB-14-014) |
 | Architecture boundary | Yes | Import graph enforcement, write-site and ordering ratchets | `test/architecture/` using AST/import scanning |
 | Spec compliance | Yes | Any test with `@pytest.mark.spec("ID")` | Spec IDs validated against `SpecRegistry` at collection |
 | API contract | Yes | Trigger/demo route set and response keys | `test/adapters/driving/fastapi/test_trigger_registry_routes.py` and `test_trigger_routes_contract.py` (TRIG-12-007, TRIG-12-001, TRIG-12-002) |
@@ -67,7 +70,7 @@ uv run pytest test/test_config.py --tb=short
 | E2E (demo CI) | Yes | Multi-actor demo via Docker Compose | `.github/workflows/demo-integration.yml`, matrix from `.github/demo-scenarios.json`; separate from the pytest suite |
 | Demo verdict (base vs. head) | Yes | What a composed scenario records and checks, between a pull request's merge base and its head | `.github/workflows/demo-verdict.yml` records every registered scenario in-process at both commits and runs `compare-demo-runs`, which compares each scenario's verdict (an allow-list of ledger fields plus the check tree), not ids, times or signatures; a difference fails the job unless the pull request carries `demo-verdict-change` (DEMOCI-11-054 to DEMOCI-11-064, DEMOCI-11-070 to DEMOCI-11-072), and `test/ci/test_demo_verdict_workflow.py` pins the job |
 | Demo UI (`ui/`) | Lint, unit tests of pure modules, and build | ESLint, Vitest (`npm test`, `src/**/*.test.ts`) and `tsc -b && vite build` | `.github/workflows/ui.yml`; `ui/vite.config.ts` |
-| Case shadow image | Yes | The built `shadow` image and its running Compose service | `.github/workflows/shadow-image.yml` builds the image with a marker credential in the build environment and fails if any layer holds it (`.github/scripts/find_in_image.py`, SHD-02-003), checks that the image declares no volume and the container has no mount (SHD-02-001), then starts `docker compose up shadow` and waits for `ok` from `/_stcore/health` on `127.0.0.1:8501` (SHD-02-002); `test/ci/test_find_in_image.py` tests the search |
+| Case shadow tool image | Yes | The built `shadow` image and its running Compose service | `.github/workflows/shadow-image.yml` builds the image with a marker credential in the build environment and fails if any layer holds it (`.github/scripts/find_in_image.py`, SHD-02-003), checks that the image declares no volume and the container has no mount (SHD-02-001), then starts `docker compose up shadow` and waits for `ok` from `/_stcore/health` on `127.0.0.1:8501` (SHD-02-002), then starts the demo stack's `case-actor` node beside it, creates a case on the node, and checks that the image's own live reader reads it (`.github/scripts/shadow_live_read.py`); `test/ci/test_find_in_image.py` tests the search and `test/ci/test_shadow_live_read.py` the live-read check |
 | Docker config | Yes | Compose file validity + env-var wiring | `test/docker/test_compose_env_vars.py`, `test/docker/test_docker_compose_config.sh`, `test/demo/test_multi_actor_compose.py` |
 
 ### 4) Mocking and Isolation Strategy
@@ -114,7 +117,6 @@ uv run pytest test/test_config.py --tb=short
 ### 6) Evidence
 
 - `pyproject.toml` `[tool.pytest.ini_options]`
-- `.mypy.ini`
 - `pyrightconfig.json`
 - `test/conftest.py`
 - `test/core/behaviors/conftest.py`

@@ -33,6 +33,7 @@ The adapter is composed from domain-focused mixin classes:
 - :mod:`.actors` — Actor invitations, recommendations, participant management,
   and CASE_MANAGER delegation
 - :mod:`.embargo` — Embargo proposal, acceptance, rejection, and termination
+- :mod:`.content_offers` — offers of case content and their answers
 - :mod:`.ledger` — the CASE_MANAGER's own case-file changes, recorded in the
   case ledger
 
@@ -45,6 +46,7 @@ See also:
 from ._base import _TriggerAdapterBase
 from .actors import _ActorsMixin
 from .cases import _CasesMixin
+from .content_offers import _ContentOffersMixin
 from .embargo import _EmbargoMixin
 from .fault import _FaultMixin
 from .ledger import _LedgerRecordsMixin
@@ -59,6 +61,7 @@ class TriggerActivityAdapter(
     _NotesMixin,
     _ReportsMixin,
     _CasesMixin,
+    _ContentOffersMixin,
     _ProposalsMixin,
     _ActorsMixin,
     _EmbargoMixin,

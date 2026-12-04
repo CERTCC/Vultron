@@ -28,7 +28,8 @@ from typing import Any
 from urllib.parse import urlsplit
 
 from sqlalchemy import Engine, event
-from sqlalchemy.pool import NullPool, StaticPool
+from sqlalchemy.engine.interfaces import DBAPIConnection
+from sqlalchemy.pool import ConnectionPoolEntry, NullPool, StaticPool
 from sqlmodel import create_engine
 
 from vultron.core.models._helpers import format_timestamp
@@ -189,9 +190,8 @@ def actor_db_url(db_url: str, actor_id: str) -> str:
 def _memory_store_prefix(db_url: str) -> str:
     """Return the resolved-URL prefix every store of an in-memory deployment shares.
 
-    :func:`actor_db_url` names each per-actor store ``{base}-{slug}``, and
-    :func:`scratch_memory_url` names each scratch store ``{base}-~{purpose}``,
-    so this prefix selects one deployment's stores out of the process-wide
+    :func:`actor_db_url` names each per-actor store ``{base}-{slug}``, so
+    this prefix selects one deployment's stores out of the process-wide
     engine cache.
 
     Like the file-mode ``{stem}-*`` glob it mirrors, the prefix cannot tell
@@ -200,32 +200,6 @@ def _memory_store_prefix(db_url: str) -> str:
     one is the other followed by ``-``.
     """
     return f"sqlite:///file:{_memory_base_name(db_url)}-"
-
-
-def scratch_memory_url(db_url: str, purpose: str) -> str:
-    """Return a named in-memory URL template beside the deployment *db_url*.
-
-    A scratch store is always in memory, whatever *db_url* is, and is named
-    after the deployment so that two applications in one process never share
-    one (see :func:`_memory_base_name`).  For an in-memory deployment the
-    name keeps the deployment's prefix, so disposing the deployment disposes
-    its scratch stores too.  The ``~`` after that prefix is a character no
-    :func:`actor_slug` contains, so no actor's own store shares the name.
-
-    Args:
-        db_url: The deployment's configured SQLAlchemy URL template.
-        purpose: A slug naming what the scratch store is for.
-
-    Returns:
-        An in-memory URL template, resolved per actor like any other.
-    """
-    if _is_memory_url(db_url):
-        base = _memory_base_name(db_url)
-    else:
-        base = Path(db_url.partition("///")[2]).stem or _DEFAULT_MEMORY_BASE
-    return (
-        f"sqlite:///file:{base}-~{purpose}?mode=memory&cache=shared&uri=true"
-    )
 
 
 def fresh_memory_url(purpose: str) -> str:
@@ -271,7 +245,7 @@ def fresh_memory_url(purpose: str) -> str:
     )
 
 
-def json_default(obj: Any) -> Any:
+def json_default(obj: object) -> str:
     """JSON encoder fallback that serializes ``datetime`` / ``date`` objects.
 
     A ``datetime`` takes the one fixed form :func:`format_timestamp` writes
@@ -286,7 +260,7 @@ def json_default(obj: Any) -> Any:
     )
 
 
-def json_serializer(value: Any) -> str:
+def json_serializer(value: object) -> str:
     """Serialize *value* to a JSON string, handling datetime objects."""
     return json.dumps(value, default=json_default)
 
@@ -305,6 +279,12 @@ _ENGINES: dict[str, Engine] = {}
 #: from ``_ENGINES`` so disposal (a legitimate reset) does not erase the record
 #: of which id claimed a store.
 _STORE_CLAIMANTS: dict[str, str] = {}
+
+#: Guards the check-then-insert on ``_ENGINES`` and ``_STORE_CLAIMANTS``.  A
+#: request thread and a background timer on the event loop can open one
+#: actor's store at once (#5999); unguarded, each could make an engine for
+#: the same URL, and two in-memory engines for one URL are two databases.
+_ENGINES_LOCK = threading.Lock()
 
 
 def get_actor_engine(db_url: str, actor_id: str) -> Engine:
@@ -328,7 +308,12 @@ def get_actor_engine(db_url: str, actor_id: str) -> Engine:
         The :class:`~sqlalchemy.engine.Engine` backing that actor's own store.
     """
     key = actor_db_url(db_url, actor_id)
-    claimant = _STORE_CLAIMANTS.setdefault(key, actor_id)
+    with _ENGINES_LOCK:
+        claimant = _STORE_CLAIMANTS.setdefault(key, actor_id)
+        engine = _ENGINES.get(key)
+        if engine is None:
+            engine = make_engine(key)
+            _ENGINES[key] = engine
     if claimant != actor_id:
         logger.warning(
             "Store %s is shared by two distinct actor ids (%r and %r): "
@@ -338,10 +323,6 @@ def get_actor_engine(db_url: str, actor_id: str) -> Engine:
             claimant,
             actor_id,
         )
-    engine = _ENGINES.get(key)
-    if engine is None:
-        engine = make_engine(key)
-        _ENGINES[key] = engine
     return engine
 
 
@@ -358,19 +339,19 @@ def dispose_actor_engines(
         db_url: Restrict disposal to this URL template, or ``None`` for any.
         actor_id: Restrict disposal to this actor, or ``None`` for all actors.
     """
-    if actor_id is not None and db_url is not None:
-        targets = [actor_db_url(db_url, actor_id)]
-    elif db_url is not None and _is_memory_url(db_url):
-        prefix = _memory_store_prefix(db_url)
-        targets = [k for k in _ENGINES if k.startswith(prefix)]
-    elif db_url is not None:
-        stem = Path(db_url.partition("///")[2]).stem
-        targets = [k for k in _ENGINES if f"/{stem}-" in k or stem in k]
-    else:
-        targets = list(_ENGINES)
-
-    for key in targets:
-        engine = _ENGINES.pop(key, None)
+    with _ENGINES_LOCK:
+        if actor_id is not None and db_url is not None:
+            targets = [actor_db_url(db_url, actor_id)]
+        elif db_url is not None and _is_memory_url(db_url):
+            prefix = _memory_store_prefix(db_url)
+            targets = [k for k in _ENGINES if k.startswith(prefix)]
+        elif db_url is not None:
+            stem = Path(db_url.partition("///")[2]).stem
+            targets = [k for k in _ENGINES if f"/{stem}-" in k or stem in k]
+        else:
+            targets = list(_ENGINES)
+        engines = [_ENGINES.pop(key, None) for key in targets]
+    for engine in engines:
         if engine is not None:
             engine.dispose()
 
@@ -383,9 +364,7 @@ def open_memory_store_slugs(db_url: str) -> set[str]:
     resolved URL names the deployment it belongs to.  Only stores named under
     *db_url*'s base name are returned, so two in-memory deployments in one
     process (two apps, or the nodes of a multi-node test harness) each see only
-    their own stores (DL-07-011, DL-07-013).  Scratch stores, whose name puts a
-    ``~`` right after the deployment prefix, are not actor stores and are
-    skipped.
+    their own stores (DL-07-011, DL-07-013).
 
     Args:
         db_url: The deployment's in-memory SQLAlchemy URL template.
@@ -395,11 +374,13 @@ def open_memory_store_slugs(db_url: str) -> set[str]:
     """
     prefix = _memory_store_prefix(db_url)
     slugs: set[str] = set()
-    for key in list(_ENGINES):
+    with _ENGINES_LOCK:
+        keys = list(_ENGINES)
+    for key in keys:
         if not key.startswith(prefix):
             continue
         name = key[len(prefix) :].split("?", 1)[0]
-        if name and not name.startswith("~"):
+        if name:
             slugs.add(name)
     return slugs
 
@@ -467,6 +448,35 @@ def session_guard(engine: Engine) -> AbstractContextManager[bool | None]:
     return lock
 
 
+_SCHEMA_LOCKS: weakref.WeakKeyDictionary[Engine, threading.Lock] = (
+    weakref.WeakKeyDictionary()
+)
+
+
+def schema_guard(engine: Engine) -> threading.Lock:
+    """Return the lock a store's opener holds to create *engine*'s schema.
+
+    ``create_all`` checks for each table and then creates it, on its own
+    connection.  Two openers of one new store that both check before either
+    creates fail one of them with ``table ... already exists`` (#5999,
+    #6761).  :func:`session_guard` does not prevent it: on a file-backed
+    engine it is a no-op.  This lock is per engine on both pool kinds, and
+    engines are shared per store by :func:`get_actor_engine`, so one store's
+    openers create its schema one at a time.  It is a thread lock: it does
+    not serialise another process, or another engine built outside
+    :func:`get_actor_engine`, opening the same file.  A deployment runs one
+    process per store volume, so neither arises.
+
+    Take it *inside* :func:`session_guard`, never around it, so the two
+    locks are always taken in one order.
+    """
+    with _SESSION_LOCKS_GUARD:
+        lock = _SCHEMA_LOCKS.get(engine)
+        if lock is None:
+            lock = _SCHEMA_LOCKS[engine] = threading.Lock()
+    return lock
+
+
 def make_engine(db_url: str) -> Engine:
     """Create a SQLAlchemy engine for the given URL.
 
@@ -508,7 +518,9 @@ def make_engine(db_url: str) -> Engine:
         # Enable WAL + NORMAL synchronous on every new connection so that
         # committed writes are immediately visible to subsequent readers.
         @event.listens_for(engine, "connect")
-        def _set_sqlite_pragmas(dbapi_connection: Any, _record: Any) -> None:
+        def _set_sqlite_pragmas(
+            dbapi_connection: DBAPIConnection, _record: ConnectionPoolEntry
+        ) -> None:
             cursor = dbapi_connection.cursor()
             try:
                 cursor.execute("PRAGMA journal_mode=WAL")

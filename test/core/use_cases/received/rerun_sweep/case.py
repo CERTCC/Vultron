@@ -42,6 +42,9 @@ from vultron.wire.as2.factories import (
 from vultron.wire.as2.vocab.base.objects.activities.transitive import (
     as_Accept,
     as_Create,
+    as_Ignore,
+    as_Join,
+    as_Leave,
     as_Reject,
 )
 from vultron.wire.as2.vocab.examples._base import gen_report
@@ -78,7 +81,13 @@ def _stored(object_id: str) -> Callable[[SqliteDataLayer], str | None]:
     return _check
 
 
-def _rm_move(tag: str, build, rm: RM) -> Scenario:
+def _rm_move(
+    tag: str,
+    build: Callable[..., as_Join]
+    | Callable[..., as_Ignore]
+    | Callable[..., as_Leave],
+    rm: RM,
+) -> Scenario:
     net = LedgerNetwork(f"{_BASE}/{tag}", em_state=EM.NONE)
     _set_rm(net, BYSTANDER, rm)
     return deliver(
@@ -198,7 +207,7 @@ def create_case_proposal() -> Scenario:
     return Scenario(dl=dl, event=event)
 
 
-def _answer(activity_cls) -> Scenario:
+def _answer(activity_cls: type[as_Accept | as_Reject]) -> Scenario:
     """The case actor's answer to the vendor's proposal, at the vendor."""
     dl = SqliteDataLayer("sqlite:///:memory:", actor_id=_VENDOR_URI)
     proposal = _make_proposal()

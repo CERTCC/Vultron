@@ -38,7 +38,7 @@ The checks:
    ungated writes are the design: the ledger replay itself, the bootstrap
    trees that mint a case or seed a replica before any CASE_MANAGER gate could
    pass, the paused-signatory embargo
-   teardown the CASE_MANAGER's direct notice carries (CM-31-010), and the
+   teardown the CASE_MANAGER's Announce of the end carries (CM-31-010), and the
    write a diversion makes inside a tree that declares the CASE_MANAGER path
    alone, where the declaration is the gate (HP-01-042).  Every other
    received-side state write is now CASE_MANAGER-gated (#3814): the
@@ -131,7 +131,8 @@ _MINT = (
 )
 _ENDING_NOTICE = (
     "a signatory the ledger no longer reaches applies the CASE_MANAGER's"
-    " direct embargo-ending notice, its only channel; the sender guard admits"
+    " Announce of the act that ended or shortened the embargo, its only"
+    " channel; the sender guard admits"
     " only the CASE_MANAGER (CM-31-010, CM-31-032, PCR-03-001)"
 )
 _MANAGER_ONLY_DECLARATION = (
@@ -154,30 +155,30 @@ REPLICA_STATE_WRITES: dict[_Write, str] = {
         "ReinviteRefusedAccepterNode",
     ): _MANAGER_ONLY_DECLARATION,
     (
-        f"{_E}/announce_received_tree.py",
-        "announce_embargo_received_tree",
+        f"{_E}/announce_activation_tree.py",
+        "announce_embargo_activation_received_tree",
         "ApplyAnnouncedEmbargoRevisionNode",
     ): _ENDING_NOTICE,
-    # The participant-replica arm's teardown now runs only for a paused
-    # signatory, gated by AwaitsEmbargoEndingNoticeNode (#3814): the direct
-    # Remove(EmbargoEvent) is that signatory's only channel (CM-31-010).
+    # The teardown runs only for a paused signatory, gated by
+    # AwaitsEmbargoEndingNoticeNode (#3814): the Announce of the termination
+    # Update is that signatory's only channel (CM-31-010, ADR-0203).
     (
-        f"{_E}/announce_teardown_tree/teardown.py",
-        "remove_embargo_from_case_tree",
+        f"{_E}/announce_termination_tree.py",
+        "announce_embargo_termination_received_tree",
         "ClearActiveEmbargoNode",
     ): _ENDING_NOTICE,
-    # Behind the same gate, a Remove that overtook its revision's Announce
-    # activates the revision first, so either order ends the same
-    # (CM-31-042, SYNC-19-001, #5201).
+    # Behind the same gate, a termination that overtook its revision's
+    # activation Announce activates the revision first, so either order ends
+    # the same (CM-31-042, SYNC-19-001, #5201).
     (
-        f"{_E}/announce_teardown_tree/teardown.py",
-        "remove_embargo_from_case_tree",
-        "AdoptRemovedEmbargoRevisionNode",
+        f"{_E}/announce_termination_tree.py",
+        "announce_embargo_termination_received_tree",
+        "AdoptEndedEmbargoRevisionNode",
     ): _ENDING_NOTICE,
     **{
         (
-            f"{_Y}/announce_tree/factory.py",
-            "create_announce_log_entry_tree",
+            f"{_Y}/add_log_entry_tree/factory.py",
+            "create_add_log_entry_tree",
             cls,
         ): (_REPLAY)
         for cls in (
@@ -196,7 +197,7 @@ REPLICA_STATE_WRITES: dict[_Write, str] = {
             "ApplyEmbargoRejectionFromLedgerNode",
             "ApplyEmbargoTeardownNode",
             "ApplyEmbargoWithdrawalFromLedgerNode",
-            "ApplyCreateCaseParticipantFromLedgerNode",
+            "ApplyAddCaseParticipantToCaseFromLedgerNode",
             "ApplyInviteAcceptFromLedgerNode",
             "ApplyInviteRejectFromLedgerNode",
             "ApplyNoteFromLedgerNode",
@@ -207,6 +208,10 @@ REPLICA_STATE_WRITES: dict[_Write, str] = {
             "ApplyRemoveCaseParticipantFromLedgerNode",
             "ApplyRemoveNoteFromLedgerNode",
             "ApplyVulnerabilityItemFromLedgerNode",
+            "ApplyVulnerabilityItemUpdateFromLedgerNode",
+            "ApplyProductFromLedgerNode",
+            "ApplyProductUpdateFromLedgerNode",
+            "ApplyProductStatusFromLedgerNode",
             "StoreRecordsReflectedEntryCarriesNode",
         )
     },
@@ -283,7 +288,7 @@ _GENESIS_REJECT = (
     " case (SYNC-15-016, SYNC-15-021)"
 )
 _HELD_ANNOUNCE = (
-    "holds or releases a received out-of-order Announce(CaseLedgerEntry) for"
+    "holds or releases a received out-of-order Add(CaseLedgerEntry) for"
     " its replay, the receiver's inbox bookkeeping, never a ledger entry or"
     " a record of the case (SYNC-14-001, SYNC-14-005, SYNC-14-009)"
 )
@@ -323,7 +328,10 @@ WRITES_NO_CASE_STATE: dict[tuple[str, str], str] = {
         " its ordering bookkeeping releases them for their replay, never a"
         " record of the case (SYNC-21-025)"
     ),
-    (f"{_B}.case.nodes.refusal_notice", "ResumeOutboundSequenceNode"): (
+    (
+        f"{_B}.case.nodes.refusal_notice_participant",
+        "ResumeOutboundSequenceNode",
+    ): (
         "moves the receiver's own sender-sequence counter up to a refusal"
         " notice's expected number, its outbound bookkeeping, never a record"
         " of the case (SYNC-21-007, SYNC-21-020)"
@@ -349,10 +357,6 @@ WRITES_NO_CASE_STATE: dict[tuple[str, str], str] = {
         "RecordProposalDeclineNode",
     ): _LOCAL,
     (
-        f"{_B}.case.nodes.proposal_case_inputs",
-        "StoreCaseInputClaimsRecordsNode",
-    ): _LOCAL,
-    (
         f"{_B}.case.nodes.proposal_case_resolution",
         "StoreProposalReportNode",
     ): _ARCHIVE,
@@ -361,10 +365,6 @@ WRITES_NO_CASE_STATE: dict[tuple[str, str], str] = {
         f"{_B}.case.nodes.store_received_object",
         "StoreReceivedObjectNode",
     ): _ARCHIVE,
-    (
-        f"{_B}.case.nodes.submit_report",
-        "StoreReportClaimsRecordsNode",
-    ): _LOCAL,
     (
         f"{_B}.case.nodes.submit_report",
         "StoreSubmitReportOfferRecordNode",
@@ -439,8 +439,8 @@ def test_every_received_tree_factory_is_built() -> None:
     named = {(rel, factory) for rel, factory, _ in set(REPLICA_STATE_WRITES)}
     assert named <= built, sorted(named - built)
     assert (
-        f"{_Y}/announce_tree/factory.py",
-        "create_announce_log_entry_tree",
+        f"{_Y}/add_log_entry_tree/factory.py",
+        "create_add_log_entry_tree",
     ) in built
 
 
@@ -460,7 +460,8 @@ def test_received_tree_state_writes_are_gated_or_known() -> None:
 @pytest.mark.parametrize("write", sorted(REPLICA_STATE_WRITES))
 def test_each_exempt_write_carries_a_one_line_reason(write: _Write) -> None:
     reason = REPLICA_STATE_WRITES[write]
-    assert reason.strip() and "\n" not in reason, write
+    assert reason.strip(), write
+    assert "\n" not in reason, write
 
 
 @functools.cache
@@ -643,7 +644,8 @@ def test_each_non_state_writer_carries_a_one_line_reason(
     site: tuple[str, str],
 ) -> None:
     reason = WRITES_NO_CASE_STATE[site]
-    assert reason.strip() and "\n" not in reason, site
+    assert reason.strip(), site
+    assert "\n" not in reason, site
 
 
 def test_the_marker_covers_the_named_write_families() -> None:

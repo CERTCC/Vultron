@@ -108,7 +108,7 @@ def _harness_entry(
     semantic_type: str = "add_note_to_case",
 ) -> dict:
     entry: dict = {
-        "caseId": CASE_ID,
+        "context": CASE_ID,
         "logIndex": log_index,
         "semanticType": semantic_type,
         "payloadSnapshot": {"actor": ACTOR_ID},
@@ -124,7 +124,7 @@ def _harness_entry(
 
 
 @pytest.mark.spec("CLP-14-001")
-def test_clp_14_001_log_index_causal_order_by_construction():
+def test_clp_14_001_log_index_causal_order_by_construction() -> None:
     """CaseLedger.append() assigns sequential log_index, enforcing causal order."""
     lg = _make_ledger()
     e1 = lg.append(
@@ -143,21 +143,21 @@ def test_clp_14_001_log_index_causal_order_by_construction():
 
 
 @pytest.mark.spec("CLP-14-002")
-def test_clp_14_002_published_non_null_enforced_by_model():
+def test_clp_14_002_published_non_null_enforced_by_model() -> None:
     """CaseLedgerEntry.published cannot be None (CoreObject enforces datetime)."""
     with pytest.raises(ValidationError):
         make(
             CaseLedgerEntry,
-            case_id=CASE_ID,
+            context=CASE_ID,
             log_object_id=OBJ_ID,
             semantic_type="test",
-            published=None,  # type: ignore[arg-type]
+            published=None,
             received_at=ACT_AT,
         )
 
 
 @pytest.mark.spec("CLP-14-003")
-def test_clp_14_003_published_timestamps_monotonic():
+def test_clp_14_003_published_timestamps_monotonic() -> None:
     """Commit timestamps MUST NOT regress in log_index order.
 
     This is an invariant *across* entries, so it is owned by the conformance
@@ -179,7 +179,7 @@ def test_clp_14_003_published_timestamps_monotonic():
 
 
 @pytest.mark.spec("CLP-14-003")
-def test_clp_14_003_monotonic_timestamps_accepted():
+def test_clp_14_003_monotonic_timestamps_accepted() -> None:
     """The same check passes on a well-ordered ledger (guards vacuity)."""
     violations = check_clp14_timestamp_invariants(
         _replica(
@@ -194,7 +194,7 @@ def test_clp_14_003_monotonic_timestamps_accepted():
 
 
 @pytest.mark.spec("CLP-14-004")
-def test_clp_14_004_same_case_id_enforced_by_ledger():
+def test_clp_14_004_same_case_id_enforced_by_ledger() -> None:
     """CaseLedger entries always carry the ledger's own case_id."""
     lg = _make_ledger()
     e = lg.append(
@@ -207,8 +207,8 @@ def test_clp_14_004_same_case_id_enforced_by_ledger():
 
 
 @pytest.mark.spec("CLP-14-012")
-def test_clp_14_012_an_entry_joins_only_the_ledger_its_case_id_names():
-    """No ledger takes an entry whose ``case_id`` is another case's.
+def test_clp_14_012_an_entry_joins_only_the_ledger_its_context_names() -> None:
+    """No ledger takes an entry whose ``context`` is another case's.
 
     A holder files a received entry in the ledger of the case the entry
     names (``store_ledger_entry``), so an entry for another case it holds
@@ -249,22 +249,33 @@ def test_clp_14_012_an_entry_joins_only_the_ledger_its_case_id_names():
     assert ledger_tail_position(CASE_ID, dl).log_index == -1
 
 
-@pytest.mark.xfail(
-    strict=True,
-    raises=AssertionError,
-    reason="CLP-14-012: a ledger entry still names its case in case_id. "
-    "Tracked by #6411.",
-)
 @pytest.mark.spec("CLP-14-012")
-def test_clp_14_012_an_entry_names_its_case_in_context():
+def test_clp_14_012_an_entry_names_its_case_in_context() -> None:
     """The case a ledger entry belongs to is its AS2 ``context`` (ADR-0194)."""
     fields = CaseLedgerEntry.model_fields
     assert "case_id" not in fields
     assert fields["context"].is_required()
 
 
+@pytest.mark.spec("CLP-14-012")
+def test_clp_14_012_an_entry_id_is_its_context_and_log_index() -> None:
+    """The entry id is derived from its ``context`` and ``logIndex``."""
+    entry = CaseLedgerEntry.model_validate(
+        {
+            "context": CASE_ID,
+            "logIndex": 4,
+            "logObjectId": OBJ_ID,
+            "semanticType": "test",
+            "published": ACT_AT,
+            "receivedAt": ACT_AT,
+        }
+    )
+    assert entry.id_ == f"{CASE_ID}/log/4"
+    assert entry.model_dump(by_alias=True, mode="json")["context"] == CASE_ID
+
+
 @pytest.mark.spec("CLP-14-005")
-def test_clp_14_005_log_index_unique_by_construction():
+def test_clp_14_005_log_index_unique_by_construction() -> None:
     """CaseLedger.append() assigns unique log_index values."""
     lg = _make_ledger()
     e1 = lg.append(
@@ -283,7 +294,7 @@ def test_clp_14_005_log_index_unique_by_construction():
 
 
 @pytest.mark.spec("CLP-14-013")
-def test_clp_14_006_entry_not_before_case_creation():
+def test_clp_14_006_entry_not_before_case_creation() -> None:
     """An assertion stamped before the case was created is rejected.
 
     Checked at the commit boundary against the *claimed*
@@ -305,7 +316,7 @@ def test_clp_14_006_entry_not_before_case_creation():
 
 
 @pytest.mark.spec("CLP-14-006")
-def test_clp_14_006_harness_flags_entry_predating_case_creation():
+def test_clp_14_006_harness_flags_entry_predating_case_creation() -> None:
     """The commit-timestamp half of CLP-14-006 belongs to the harness."""
     violations = check_clp14_timestamp_invariants(
         _replica(
@@ -322,7 +333,7 @@ def test_clp_14_006_harness_flags_entry_predating_case_creation():
 
 
 @pytest.mark.spec("CLP-14-007")
-def test_clp_14_007_future_timestamp_payload_rejected():
+def test_clp_14_007_future_timestamp_payload_rejected() -> None:
     """CaseActor SHOULD reject payload assertions timestamped far in the future."""
     far_future = datetime(2099, 1, 1, tzinfo=UTC).isoformat()
     with pytest.raises(VultronCanonicalEntryError, match="CLP-14-007"):
@@ -336,7 +347,7 @@ def test_clp_14_007_future_timestamp_payload_rejected():
 
 
 @pytest.mark.spec("CLP-14-008")
-def test_clp_14_008_stale_timestamp_payload_rejected():
+def test_clp_14_008_stale_timestamp_payload_rejected() -> None:
     """CaseActor SHOULD reject payload assertions timestamped far in the past."""
     far_past = datetime(2000, 1, 1, tzinfo=UTC)
     case_created = datetime(1999, 1, 1, tzinfo=UTC)
@@ -353,7 +364,7 @@ def test_clp_14_008_stale_timestamp_payload_rejected():
 @pytest.mark.spec("CLP-14-009")
 @pytest.mark.spec("CLP-14-014")
 @pytest.mark.spec("CLP-14-015")
-def test_clp_14_009_clock_skew_tolerance_configurable():
+def test_clp_14_009_clock_skew_tolerance_configurable() -> None:
     """CLP-14-009: the CLP-14-007/008 thresholds are deployment-configurable.
 
     Nested under ``AppConfig.ledger`` to match the ``server``/``database``/
@@ -375,7 +386,9 @@ def test_clp_14_009_clock_skew_tolerance_configurable():
 
 @pytest.mark.spec("CLP-15-001")
 @pytest.mark.spec("CLP-15-002")
-def test_clp_15_001_002_out_of_order_emission_detected_at_ledger_order():
+def test_clp_15_001_002_out_of_order_emission_detected_at_ledger_order() -> (
+    None
+):
     """Emission-order obligations are observable only across a whole scenario.
 
     CLP-15-001 ("a participant MUST emit in causal order") and CLP-15-002
@@ -415,7 +428,9 @@ def test_clp_15_001_002_out_of_order_emission_detected_at_ledger_order():
 
 @pytest.mark.spec("CLP-15-003")
 @pytest.mark.spec("CLP-15-005")
-def test_clp_15_003_regression_is_reported_not_refused(caplog):
+def test_clp_15_003_regression_is_reported_not_refused(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
     """A claimed-timestamp regression is recorded and reported, never refused.
 
     CLP-15-003 binds the participant. CLP-15-005 forbids the CaseActor from
@@ -447,7 +462,7 @@ def test_clp_15_003_regression_is_reported_not_refused(caplog):
 
 
 @pytest.mark.spec("CLP-15-003")
-def test_clp_15_003_monotonicity_is_scoped_to_one_actor():
+def test_clp_15_003_monotonicity_is_scoped_to_one_actor() -> None:
     """Cross-actor timestamp comparison is never performed (ADR-0079 option C).
 
     Two participants' clocks are not comparable, so ``prev_actor_published`` is
@@ -468,7 +483,7 @@ def test_clp_15_003_monotonicity_is_scoped_to_one_actor():
 
 
 @pytest.mark.spec("CLP-15-004")
-def test_clp_15_004_participant_timestamp_reflects_event_time():
+def test_clp_15_004_participant_timestamp_reflects_event_time() -> None:
     """A timestamp that cannot be an event time is rejected as inaccurate.
 
     CLP-15-004 asks participants to stamp the actual event time rather than the
@@ -489,7 +504,7 @@ def test_clp_15_004_participant_timestamp_reflects_event_time():
 
 
 @pytest.mark.spec("CLP-15-005")
-def test_clp_15_005_caseactor_records_observation_order():
+def test_clp_15_005_caseactor_records_observation_order() -> None:
     """CaseActor records observation-order sequence via CaseLedger.append()."""
     lg = _make_ledger()
     e1 = lg.append(

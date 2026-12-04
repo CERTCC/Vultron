@@ -40,8 +40,9 @@ from vultron.core.participants.ownership_offer import ownership_offer_id
 from vultron.enums.roles import CVDRole
 from vultron.wire.as2.factories import (
     accept_case_ownership_transfer_activity,
-    propose_case_ownership_transfer_activity,
+    offer_case_ownership_transfer_activity,
 )
+from vultron.wire.as2.vocab.base.objects.activities.base import as_Activity
 from vultron.wire.as2.vocab.base.objects.actors import as_Service
 from vultron.wire.as2.vocab.objects.vulnerability_case import (
     as_VulnerabilityCase,
@@ -52,7 +53,7 @@ from ._ledger_network import BYSTANDER, MANAGER, OWNER, LedgerNetwork
 _ACCEPT = MessageSemantics.ACCEPT_CASE_OWNERSHIP_TRANSFER.value
 
 
-def _send(net: LedgerNetwork, activity: Any) -> None:
+def _send(net: LedgerNetwork, activity: as_Activity) -> None:
     """Deliver *activity* to the CASE_MANAGER, as its sender's outbox would."""
     verdict = net.receive(MANAGER, json.loads(dump_outbound_body(activity)))
     assert verdict.disposition is HandlerDisposition.APPLIED, verdict.reason
@@ -68,7 +69,7 @@ def _transferred(case_id: str) -> LedgerNetwork:
         id_=case_id,
         name="Ownership replay",
     )
-    proposal = propose_case_ownership_transfer_activity(
+    proposal = offer_case_ownership_transfer_activity(
         case,
         target=make(as_Service, id_=BYSTANDER, name="Transferee"),
         actor=OWNER,
@@ -95,7 +96,7 @@ def _entries(net: LedgerNetwork, actor_id: str) -> list[CaseLedgerEntry]:
         (
             cast(CaseLedgerEntry, e)
             for e in net.stores[actor_id].list_objects("CaseLedgerEntry")
-            if getattr(e, "case_id", None) == net.case_id
+            if getattr(e, "context", None) == net.case_id
         ),
         key=lambda e: e.log_index,
     )
@@ -123,7 +124,7 @@ def _owners(net: LedgerNetwork, store_of: str) -> dict[str, bool]:
 
 @pytest.mark.spec("CLP-07-013")
 @pytest.mark.spec("CM-21-007")
-def test_each_changed_object_follows_the_accept_as_its_own_entry():
+def test_each_changed_object_follows_the_accept_as_its_own_entry() -> None:
     """Old owner's record, new owner's record, then the case (AC-1)."""
     net = _transferred("https://example.org/cases/ot-replay-entries")
 
@@ -151,10 +152,29 @@ def test_each_changed_object_follows_the_accept_as_its_own_entry():
     assert case["attributedTo"] == BYSTANDER
 
 
+@pytest.mark.spec("RF-08-005")
+@pytest.mark.spec("CM-24-023")
+def test_each_consequence_names_the_accept_that_caused_it() -> None:
+    """The Updates the transfer causes name the received Accept (ADR-0204)."""
+    net = _transferred("https://example.org/cases/ot-replay-causes")
+
+    entries = _entries(net, MANAGER)
+    semantic_types = [e.semantic_type for e in entries]
+    accept = entries[semantic_types.index(_ACCEPT)]
+    consequences = entries[semantic_types.index(_ACCEPT) + 1 :]
+
+    assert len(consequences) == 3
+    assert {e.payload_snapshot["inReplyTo"] for e in consequences} == {
+        accept.payload_snapshot["id"]
+    }
+
+
 @pytest.mark.spec("CM-23-016")
 @pytest.mark.spec("CM-21-001")
 @pytest.mark.parametrize("replica", [OWNER, BYSTANDER])
-def test_a_replica_holds_the_managers_owner_after_a_transfer(replica: str):
+def test_a_replica_holds_the_managers_owner_after_a_transfer(
+    replica: str,
+) -> None:
     """Roles and ``attributed_to`` equal the CASE_MANAGER's (AC-2)."""
     net = _transferred(f"https://example.org/cases/ot-replay-{replica[-1]}")
     assert _owners(net, replica) != _owners(net, MANAGER), (
@@ -172,7 +192,9 @@ def test_a_replica_holds_the_managers_owner_after_a_transfer(replica: str):
 
 @pytest.mark.spec("CM-23-016")
 @pytest.mark.parametrize("replica", [OWNER, BYSTANDER])
-def test_a_replica_copies_each_participant_record_it_is_sent(replica: str):
+def test_a_replica_copies_each_participant_record_it_is_sent(
+    replica: str,
+) -> None:
     """Every id and time in the copy is the CASE_MANAGER's (AC-3).
 
     A replica that minted an id, read a clock, or rebuilt the record by role

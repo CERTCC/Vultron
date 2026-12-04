@@ -2,21 +2,22 @@
 
 ## Add case participant to case { #add-case-participant-to-case }
 
-Asks the CASE_MANAGER to reinstate the participant record named by the object. The Participant becomes active again and receives the ledger entries it missed.
+Carries the new participant record in full: its roles, statuses, joined mark and consent rows. The target is the case whose participant list the record joins.
 
 === "Details"
 
-    - **When…** the Case Owner reinstates a removed Participant
+    - **When…** the CASE_MANAGER adds a new participant record to the case, such as the inert record for the invitee of a stub Invite
     - **Send:** `Add(CaseParticipant)[target=VulnerabilityCase]`
-    - **Send to:** the CASE_MANAGER
-    - **Sent by:** the Case Owner
-    - **Seen in:** [How to Manage a Case Roster](../../../../howto/activitypub/activities/manage_participants.md)
+    - **Send to:** a participant
+    - **Sent by:** internal to the CASE_MANAGER
     - **Mapping status:** [none](../../index.md#mapping-status)
+
+    Each participant learns of it from the case ledger, so it is addressed to nobody.
 
 === "Example activity"
 
     ```python exec="true" idprefix=""
     from vultron.wire.as2.vocab.examples.vocab_examples import render_example
 
-    print(render_example("add_coordinator_participant_to_case"))
+    print(render_example("add_participant_to_case"))
     ```

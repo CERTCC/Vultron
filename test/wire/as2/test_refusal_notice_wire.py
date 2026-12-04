@@ -50,6 +50,7 @@ from vultron.wire.as2.parser import parse_activity
 from vultron.wire.as2.vocab.base.objects.activities.base import as_Activity
 from vultron.wire.as2.vocab.base.objects.activities.transitive import (
     as_Reject,
+    as_TransitiveActivity,
 )
 from vultron.wire.as2.vocab.examples import vocab_examples
 from vultron.wire.as2.vocab.extension_activities import as_Refuse
@@ -76,8 +77,10 @@ def _notice(refused: dict[str, Any] | None = None, **kwargs: Any) -> as_Refuse:
     )
 
 
-def _received(activity: as_Activity) -> Any:
-    return parse_activity(json.loads(json.dumps(wire_body(activity))))
+def _received(activity: as_Activity) -> as_TransitiveActivity:
+    parsed = parse_activity(json.loads(json.dumps(wire_body(activity))))
+    assert isinstance(parsed, as_TransitiveActivity)
+    return parsed
 
 
 def _event(activity: as_Activity) -> RefusalNoticeReceivedEvent:
@@ -87,7 +90,7 @@ def _event(activity: as_Activity) -> RefusalNoticeReceivedEvent:
 
 
 @pytest.mark.spec("CLP-05-001")
-def test_the_notice_carries_the_refused_activity_inline():
+def test_the_notice_carries_the_refused_activity_inline() -> None:
     refused = _refused()
 
     notice = wire_body(_notice(refused, context="https://example.org/cases/1"))
@@ -101,27 +104,29 @@ def test_the_notice_carries_the_refused_activity_inline():
     assert notice["context"] == "https://example.org/cases/1"
 
 
-def test_a_refused_body_that_is_not_an_activity_is_a_construction_error():
+def test_a_refused_body_that_is_not_an_activity_is_a_construction_error() -> (
+    None
+):
     with pytest.raises(VultronActivityConstructionError):
         refusal_notice_activity(
             {"type": "Nonsense"}, "reason", at=authored_at()
         )
 
 
-def test_a_blank_reason_is_a_construction_error():
+def test_a_blank_reason_is_a_construction_error() -> None:
     with pytest.raises(VultronActivityConstructionError):
         refusal_notice_activity(_refused(), "", at=authored_at())
 
 
 @pytest.mark.spec("CLP-05-001")
-def test_the_notice_dispatches_as_a_refusal_notice():
+def test_the_notice_dispatches_as_a_refusal_notice() -> None:
     received = _received(_notice())
 
     assert find_matching_semantics(received) is MessageSemantics.REFUSAL_NOTICE
 
 
 @pytest.mark.spec("CLP-05-001")
-def test_the_notice_reads_back_as_a_refuse():
+def test_the_notice_reads_back_as_a_refuse() -> None:
     """A plain AS2 reader sees a ``Reject``; Vultron reads a ``Refuse``."""
     received = _received(_notice())
 
@@ -147,7 +152,7 @@ _DECLINES = {
 @pytest.mark.parametrize("name", sorted(_DECLINES))
 def test_a_refuse_of_a_request_is_the_notice_and_its_reject_the_decline(
     name: str,
-):
+) -> None:
     """Who decides, not the shape, tells a refusal from a decline (ADR-0196).
 
     The CASE_MANAGER's ``Refuse`` of an ``Invite`` or an ``Offer`` reaches the
@@ -162,6 +167,7 @@ def test_a_refuse_of_a_request_is_the_notice_and_its_reject_the_decline(
     refused = _received(_notice(request))
     declined = _received(decline)
 
+    assert not isinstance(refused.object_, str)
     assert str(refused.object_.type_) == request["type"]
     assert find_matching_semantics(refused) is MessageSemantics.REFUSAL_NOTICE
     assert find_matching_semantics(declined) is decline_semantics
@@ -169,7 +175,7 @@ def test_a_refuse_of_a_request_is_the_notice_and_its_reject_the_decline(
 
 
 @pytest.mark.spec("CLP-05-001")
-def test_a_case_managers_reject_of_an_activity_is_not_the_notice():
+def test_a_case_managers_reject_of_an_activity_is_not_the_notice() -> None:
     """A plain ``Reject`` of a non-request activity no longer reads as one.
 
     ADR-0196 keeps no fallback: every sender of a refusal notice is this
@@ -200,14 +206,16 @@ def test_a_case_managers_reject_of_an_activity_is_not_the_notice():
     ],
     ids=["bare-uri", "non-activity"],
 )
-def test_a_reject_of_anything_but_an_inline_activity_is_not_the_notice(obj):
+def test_a_reject_of_anything_but_an_inline_activity_is_not_the_notice(
+    obj: as_VulnerabilityCase | str,
+) -> None:
     assert not RefusalNoticePattern.match(
         make(as_Reject, actor=CASE_MANAGER, object_=obj)
     )
 
 
 @pytest.mark.spec("CLP-05-001")
-def test_a_refuse_of_a_leave_finds_the_case_the_leave_acted_on():
+def test_a_refuse_of_a_leave_finds_the_case_the_leave_acted_on() -> None:
     """The event of a ``Refuse(Leave(VulnerabilityCase))`` names the case."""
     case = make(
         as_VulnerabilityCase, attributed_to=CASE_OWNER_ID, name="Closing case"
@@ -221,7 +229,7 @@ def test_a_refuse_of_a_leave_finds_the_case_the_leave_acted_on():
     assert event.case_id == case.id_
 
 
-def test_the_case_falls_back_to_the_refused_activitys_context():
+def test_the_case_falls_back_to_the_refused_activitys_context() -> None:
     # The refused activity's status names the same case, as it must for the
     # refused activity itself to parse (HP-08-015).
     refused = resigned(
@@ -237,7 +245,7 @@ def test_the_case_falls_back_to_the_refused_activitys_context():
     assert event.case_id == "https://example.org/cases/7"
 
 
-def test_a_notice_naming_no_case_has_no_case():
+def test_a_notice_naming_no_case_has_no_case() -> None:
     refused = resigned(_refused(), alter=lambda b: b.pop("context", None))
 
     event = _event(_notice(refused))
@@ -248,7 +256,7 @@ def test_a_notice_naming_no_case_has_no_case():
 _EXAMPLES = activity_examples()
 
 
-def test_examples_were_collected():
+def test_examples_were_collected() -> None:
     assert len(_EXAMPLES) > 50
 
 
@@ -256,7 +264,7 @@ def test_examples_were_collected():
 @pytest.mark.parametrize("name", sorted(_EXAMPLES))
 def test_no_existing_example_changes_its_semantics(
     name: str, monkeypatch: pytest.MonkeyPatch
-):
+) -> None:
     """The notice's pattern only takes what no other pattern matched.
 
     Each example dispatches to the same semantics with the refusal-notice

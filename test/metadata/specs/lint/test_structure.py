@@ -3,6 +3,9 @@ errors: duplicate IDs, dangling relationships, prefixes (SR-01-013), missing
 kind and scenario_start groups (MS-13-004).
 """
 
+from pathlib import Path
+from typing import Any
+
 import pytest
 
 from test.metadata.specs._helpers import write_yaml
@@ -15,7 +18,7 @@ from vultron.metadata.specs.lint import lint
 # ---------------------------------------------------------------------------
 
 
-def test_lint_duplicate_spec_ids(tmp_path):
+def test_lint_duplicate_spec_ids(tmp_path: Path) -> None:
     data = _minimal_spec("DUP-01-001")
     data["id"] = "DUP"
     data["groups"][0]["id"] = "DUP-01"
@@ -26,7 +29,9 @@ def test_lint_duplicate_spec_ids(tmp_path):
     assert result == 1
 
 
-def test_lint_dangling_relationship(tmp_path, capsys):
+def test_lint_dangling_relationship(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
     data = _minimal_spec(
         extra={
             "relationships": [
@@ -41,7 +46,7 @@ def test_lint_dangling_relationship(tmp_path, capsys):
     assert "XX-99-999" in captured.err
 
 
-def _write_linked_pair(tmp_path, a_rel: str, b_rel: str) -> None:
+def _write_linked_pair(tmp_path: Path, a_rel: str, b_rel: str) -> None:
     """Two SHOULD requirements, each naming the other under the given types."""
     write_yaml(
         tmp_path,
@@ -73,7 +78,9 @@ def _write_linked_pair(tmp_path, a_rel: str, b_rel: str) -> None:
 
 
 @pytest.mark.spec("SR-13-014")
-def test_lint_fails_on_a_relationship_loop(tmp_path, capsys):
+def test_lint_fails_on_a_relationship_loop(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
     _write_linked_pair(tmp_path, "depends_on", "depends_on")
 
     result = lint(tmp_path)
@@ -87,7 +94,9 @@ def test_lint_fails_on_a_relationship_loop(tmp_path, capsys):
 
 @pytest.mark.spec("SR-13-012")
 @pytest.mark.spec("SR-13-015")
-def test_lint_fails_on_a_link_recorded_at_both_ends(tmp_path, capsys):
+def test_lint_fails_on_a_link_recorded_at_both_ends(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
     # refines one way and constrains the other point the same way: no loop.
     _write_linked_pair(tmp_path, "refines", "constrains")
 
@@ -103,7 +112,9 @@ def test_lint_fails_on_a_link_recorded_at_both_ends(tmp_path, capsys):
 
 
 @pytest.mark.spec("SR-13-023")
-def test_lint_fails_on_an_unlinked_statement_citation(tmp_path, capsys):
+def test_lint_fails_on_an_unlinked_statement_citation(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
     write_yaml(
         tmp_path,
         spec_file_data(
@@ -131,7 +142,9 @@ def test_lint_fails_on_an_unlinked_statement_citation(tmp_path, capsys):
 
 
 @pytest.mark.spec("SR-13-023")
-def test_lint_passes_a_citation_listed_in_see_also(tmp_path, capsys):
+def test_lint_passes_a_citation_listed_in_see_also(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
     write_yaml(
         tmp_path,
         spec_file_data(
@@ -161,7 +174,9 @@ def test_lint_passes_a_citation_listed_in_see_also(tmp_path, capsys):
     assert result == 0
 
 
-def test_lint_prefix_mismatch(tmp_path, capsys):
+def test_lint_prefix_mismatch(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
     data = {
         "id": "TST",
         "title": "Test File",
@@ -196,7 +211,9 @@ def test_lint_prefix_mismatch(tmp_path, capsys):
 # ---------------------------------------------------------------------------
 
 
-def test_lint_spec_id_prefix_mismatch(tmp_path, capsys):
+def test_lint_spec_id_prefix_mismatch(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
     """A spec with ID TST-01-001 living in group TST-02 must be a hard error."""
     data = {
         "id": "TST",
@@ -228,7 +245,9 @@ def test_lint_spec_id_prefix_mismatch(tmp_path, capsys):
     assert "TST-02" in captured.err
 
 
-def test_lint_spec_id_prefix_match_passes(tmp_path, capsys):
+def test_lint_spec_id_prefix_match_passes(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
     """A spec ID whose prefix matches its group must not produce an error."""
     data = _minimal_spec("TST-01-001")  # lives in group TST-01 — correct
     write_yaml(tmp_path, data)
@@ -243,7 +262,7 @@ def test_lint_spec_id_prefix_match_passes(tmp_path, capsys):
 # ---------------------------------------------------------------------------
 
 
-def test_lint_missing_item_kind_is_hard_error(tmp_path):
+def test_lint_missing_item_kind_is_hard_error(tmp_path: Path) -> None:
     """A spec item missing kind: is a hard error (exit 1)."""
     data = _minimal_spec()
     del data["groups"][0]["specs"][0]["kind"]
@@ -257,7 +276,7 @@ def test_lint_missing_item_kind_is_hard_error(tmp_path):
 # ---------------------------------------------------------------------------
 
 
-def _scenario_start_group(with_behavioral_spec: bool):
+def _scenario_start_group(with_behavioral_spec: bool) -> dict[str, Any]:
     """Return a minimal spec file with one scenario_start group.
 
     When ``with_behavioral_spec`` is True the group contains a BehavioralSpec
@@ -316,7 +335,9 @@ def _scenario_start_group(with_behavioral_spec: bool):
     }
 
 
-def test_scenario_start_with_behavioral_spec_passes(tmp_path, capsys):
+def test_scenario_start_with_behavioral_spec_passes(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
     """scenario_start group with a BehavioralSpec+steps item must pass."""
     write_yaml(tmp_path, _scenario_start_group(with_behavioral_spec=True))
     result = lint(tmp_path)
@@ -325,7 +346,9 @@ def test_scenario_start_with_behavioral_spec_passes(tmp_path, capsys):
     assert "MS-13-004" not in captured.err
 
 
-def test_scenario_start_without_behavioral_spec_fails(tmp_path, capsys):
+def test_scenario_start_without_behavioral_spec_fails(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
     """scenario_start group with only StatementSpec items must be a hard error."""
     write_yaml(tmp_path, _scenario_start_group(with_behavioral_spec=False))
     result = lint(tmp_path)
@@ -335,7 +358,9 @@ def test_scenario_start_without_behavioral_spec_fails(tmp_path, capsys):
     assert "MS-13-004" in captured.err
 
 
-def test_non_scenario_start_group_not_checked(tmp_path, capsys):
+def test_non_scenario_start_group_not_checked(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
     """Groups without a scenario_start trigger are not subject to MS-13-004."""
     data = _minimal_spec()  # no trigger on group TST-01
     write_yaml(tmp_path, data)

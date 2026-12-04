@@ -33,7 +33,7 @@ MERGE = "verify-merge-gate.sh"
 CI = "verify-ci-gate.sh"
 
 
-@pytest.fixture()
+@pytest.fixture
 def repo(tmp_path: Path) -> Path:
     """A PR branch one commit ahead of a main that has since moved on."""
     work = tmp_path / "work"
@@ -639,3 +639,119 @@ def test_ci_gate_refuses_an_unknown_option(tmp_path: Path, repo: Path) -> None:
     rc, out = _ci(tmp_path, repo, [], "--bogus")
     assert rc == 2
     assert "verdict" not in out
+
+
+# --- gh's stderr is never parsed (#6847) --------------------------------------
+
+# gh 2.105.0+ prints this on stderr for every `gh pr view` of an open PR.
+_GH_HINT = """hint: if you need to wait for this pull request to be reviewed, merged, or closed before continuing, use this instead of polling:
+
+    gh event listen pull_request.reviews.submitted pull_request.merged pull_request.closed --filter '.pull_request.id == PULL_REQUEST_ID' --jq '.pull_request.state'
+
+For more information, see https://cli.github.com/manual/gh_event_listen
+"""
+
+_GH_FAILURE = (
+    "GraphQL: Could not resolve to a PullRequest with the number of 7."
+)
+
+
+def test_merge_state_parses_only_stdout_when_gh_writes_hint_to_stderr(
+    tmp_path: Path, repo: Path
+) -> None:
+    """A `2>&1` capture hands jq the hint ahead of the JSON and reads UNKNOWN."""
+    rule = pr_view()
+    rule["stderr"] = _GH_HINT
+    result = run_script(
+        tmp_path, "merge-state.sh", "7", cwd=repo, rules=[rule]
+    )
+    assert result.returncode == 0, result.stderr
+    out = json.loads(result.stdout)
+    assert out["mergeable"] == "MERGEABLE"
+    assert out["merge_state_status"] == "CLEAN"
+    assert "parse error" not in result.stderr
+
+
+def test_wait_for_ci_accepts_head_when_gh_writes_hint_to_stderr(
+    tmp_path: Path, repo: Path
+) -> None:
+    """A `2>&1` capture reads the head as hint plus hash.
+
+    That never equals the expected commit, so the wait would poll until it
+    timed out even after CI passed on that head.
+    """
+    expected_sha = "a" * 40
+    rules = [
+        {
+            "match": ["pr view", "headRefOid"],
+            "stdout": json.dumps({"headRefOid": expected_sha}),
+            "stderr": _GH_HINT,
+        },
+        {
+            "match": ["pr checks"],
+            "stdout": json.dumps(
+                [{"name": "Tests (pytest)", "bucket": "pass", "state": "pass"}]
+            ),
+            "stderr": _GH_HINT,
+        },
+    ]
+    env = {**_ONE_POLL, "WAIT_CI_HEAD_SHA": expected_sha}
+    result = run_script(
+        tmp_path, "wait-for-ci.sh", "7", cwd=repo, rules=rules, env=env
+    )
+    assert result.returncode == 0, result.stderr
+    out = json.loads(result.stdout)
+    assert (out["passing"], out["failing"]) == (1, 0)
+    assert "waiting for" not in result.stderr
+
+
+@pytest.mark.parametrize(
+    ("script", "rules", "env", "message"),
+    [
+        pytest.param(
+            "merge-state.sh",
+            [{"match": ["pr view"], "exit": 1, "stderr": _GH_FAILURE}],
+            {},
+            "merge-state: gh pr view failed",
+            id="merge-state-pr-view",
+        ),
+        pytest.param(
+            "wait-for-ci.sh",
+            [
+                {
+                    "match": ["pr view", "headRefOid"],
+                    "exit": 1,
+                    "stderr": _GH_FAILURE,
+                }
+            ],
+            {**_ONE_POLL, "WAIT_CI_HEAD_SHA": "a" * 40},
+            "wait-for-ci: gh pr view failed",
+            id="wait-for-ci-pr-view",
+        ),
+        pytest.param(
+            "wait-for-ci.sh",
+            [
+                {
+                    "match": ["pr view", "headRefName"],
+                    "stdout": "task/other\n",
+                },
+                {"match": ["pr checks"], "exit": 1, "stderr": _GH_FAILURE},
+            ],
+            _ONE_POLL,
+            "wait-for-ci: gh pr checks failed",
+            id="wait-for-ci-pr-checks",
+        ),
+    ],
+)
+def test_a_gh_failure_shows_gh_stderr_in_the_error(
+    tmp_path: Path,
+    repo: Path,
+    script: str,
+    rules: list[dict],
+    env: dict[str, str],
+    message: str,
+) -> None:
+    """stderr is kept out of the parse, not thrown away (#6847 AC-1)."""
+    result = run_script(tmp_path, script, "7", cwd=repo, rules=rules, env=env)
+    assert result.returncode == 2
+    assert f"{message}: {_GH_FAILURE}" in result.stderr

@@ -13,12 +13,15 @@ from __future__ import annotations
 import hashlib
 import json
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
+from typing import Any, Literal
 
 import pytest
 from _pytest.outcomes import Failed, Skipped
 
 from test.ci.invariants import common
 from test.ci.invariants.common import (
+    check_case_invitations,
     check_cross_actor_hash_agreement,
     check_cross_actor_payload_actor_agreement,
     check_cs_state_transitions_observed,
@@ -68,7 +71,7 @@ def _entry(
         "entryHash": entry_hash,
         "prevLogHash": prev_log_hash,
         "semanticType": semantic_type,
-        "case_id": CASE_URI,
+        "context": CASE_URI,
         "payloadSnapshot": payload or {},
         "disposition": "recorded",
     }
@@ -100,7 +103,7 @@ def _simple_two_entry_chain(actor: str = "case-actor") -> list[dict]:
     ],
     ids=["missing", "negative", "bool", "float", "string", "list"],
 )
-def test_log_index_rejects_missing_and_negative(entry):
+def test_log_index_rejects_missing_and_negative(entry: dict) -> None:
     """No sentinel index: an unknown position raises (ISSUE-2764).
 
     A committed entry always carries ``logIndex >= 0`` (CLP-14-010), so a
@@ -110,30 +113,30 @@ def test_log_index_rejects_missing_and_negative(entry):
         common.log_index(entry)
 
 
-def test_log_index_message_names_semantic_type_for_non_integer():
+def test_log_index_message_names_semantic_type_for_non_integer() -> None:
     with pytest.raises(ValueError, match=r"'noop'.*non-integer"):
         common.log_index({"logIndex": "x", "semanticType": "noop"})
 
 
-def test_log_index_falls_back_to_camel_case_when_snake_case_is_null():
+def test_log_index_falls_back_to_camel_case_when_snake_case_is_null() -> None:
     assert common.log_index({"log_index": None, "logIndex": 3}) == 3
 
 
-def test_check_hash_chain_detects_broken_link():
+def test_check_hash_chain_detects_broken_link() -> None:
     broken = _simple_two_entry_chain()
     broken[1]["prevLogHash"] = "a" * 64  # wrong hash
     violations = check_hash_chain("case-actor", broken)
     assert violations
 
 
-def test_check_hash_chain_detects_missing_entry_hash():
+def test_check_hash_chain_detects_missing_entry_hash() -> None:
     chain = _simple_two_entry_chain()
     chain[0]["entryHash"] = ""
     violations = check_hash_chain("case-actor", chain)
     assert violations
 
 
-def test_check_hash_chain_detects_invalid_genesis_prev_hash():
+def test_check_hash_chain_detects_invalid_genesis_prev_hash() -> None:
     chain = _simple_two_entry_chain()
     chain[0]["prevLogHash"] = "not-a-hex-hash"
     violations = check_hash_chain("case-actor", chain)
@@ -145,7 +148,7 @@ def test_check_hash_chain_detects_invalid_genesis_prev_hash():
 # ---------------------------------------------------------------------------
 
 
-def test_check_cross_actor_hash_agreement_detects_disagreement():
+def test_check_cross_actor_hash_agreement_detects_disagreement() -> None:
     h0 = _SHA256("actor-a:0")
     entry_a = _entry(0, h0, GENESIS_HASH)
     entry_b = _entry(0, _SHA256("different"), GENESIS_HASH)
@@ -159,7 +162,9 @@ def test_check_cross_actor_hash_agreement_detects_disagreement():
 # ---------------------------------------------------------------------------
 
 
-def test_check_cross_actor_payload_actor_agreement_detects_disagreement():
+def test_check_cross_actor_payload_actor_agreement_detects_disagreement() -> (
+    None
+):
     h0 = _SHA256("shared:0")
     entry_a = _entry(0, h0, GENESIS_HASH, payload={"actor": "alice"})
     entry_b = _entry(0, h0, GENESIS_HASH, payload={"actor": "bob"})
@@ -173,7 +178,7 @@ def test_check_cross_actor_payload_actor_agreement_detects_disagreement():
 # ---------------------------------------------------------------------------
 
 
-def test_check_non_empty_payload_snapshots_detects_empty_payload():
+def test_check_non_empty_payload_snapshots_detects_empty_payload() -> None:
     h0 = _SHA256("x:0")
     entry = _entry(0, h0, GENESIS_HASH, payload={})
     entry["disposition"] = "recorded"
@@ -198,7 +203,9 @@ def _consent_row_payload() -> dict:
 
 
 @pytest.mark.spec("SE-02-001")
-def test_check_semantic_type_is_registry_label_passes_a_labelled_entry():
+def test_check_semantic_type_is_registry_label_passes_a_labelled_entry() -> (
+    None
+):
     entry = _entry(
         0,
         _SHA256("label:0"),
@@ -210,7 +217,7 @@ def test_check_semantic_type_is_registry_label_passes_a_labelled_entry():
 
 
 @pytest.mark.spec("SE-02-001")
-def test_check_semantic_type_is_registry_label_detects_a_mislabel():
+def test_check_semantic_type_is_registry_label_detects_a_mislabel() -> None:
     entry = _entry(
         3,
         _SHA256("label:3"),
@@ -225,7 +232,9 @@ def test_check_semantic_type_is_registry_label_detects_a_mislabel():
 
 
 @pytest.mark.spec("SE-02-001")
-def test_check_semantic_type_is_registry_label_reports_an_unparseable_payload():
+def test_check_semantic_type_is_registry_label_reports_an_unparseable_payload() -> (
+    None
+):
     """A payload that is not an AS2 activity is a violation, never a raise."""
     entry = _entry(
         0,
@@ -243,7 +252,7 @@ def test_check_semantic_type_is_registry_label_reports_an_unparseable_payload():
 # ---------------------------------------------------------------------------
 
 
-def test_check_semantic_type_present_returns_violation_when_absent():
+def test_check_semantic_type_present_returns_violation_when_absent() -> None:
     h0 = _SHA256("ev:0")
     entry = _entry(0, h0, GENESIS_HASH, semantic_type="something_else")
     replicas = {"case-actor": [entry]}
@@ -256,7 +265,7 @@ def test_check_semantic_type_present_returns_violation_when_absent():
 # ---------------------------------------------------------------------------
 
 
-def test_check_semantic_type_count_returns_violation_when_below_min():
+def test_check_semantic_type_count_returns_violation_when_below_min() -> None:
     h0 = _SHA256("ev:0")
     entry = _entry(
         0,
@@ -331,6 +340,69 @@ def test_check_semantic_type_count_has_no_upper_bound_by_default() -> None:
     assert violations == []
 
 
+def _invitation_replicas(*payloads: dict) -> dict[str, list[dict]]:
+    """A case-actor log of ``invite_actor_to_case`` entries, one per payload."""
+    entries, prev = [], GENESIS_HASH
+    for i, snap in enumerate(payloads):
+        h = _SHA256(f"invitation:{i}")
+        entries.append(_entry(i, h, prev, "invite_actor_to_case", snap))
+        prev = h
+    return {"case-actor": entries}
+
+
+_OWNER = "https://example.org/actors/owner"
+_OWNERS_INVITE = {"id": "urn:uuid:owner-invite", "actor": _OWNER}
+_STUB = {
+    "id": "urn:uuid:stub",
+    "actor": "https://example.org/actors/case-actor",
+    "attributedTo": _OWNER,
+    "inReplyTo": "urn:uuid:owner-invite",
+}
+
+
+def test_check_case_invitations_passes_on_one_owner_invite_and_its_stub() -> (
+    None
+):
+    """One invitation is the Owner's Invite plus the stub answering it."""
+    replicas = _invitation_replicas(_OWNERS_INVITE, _STUB)
+    assert check_case_invitations(replicas, invitee_count=1) == []
+
+
+@pytest.mark.parametrize(
+    "payloads",
+    [
+        pytest.param((_STUB,), id="stub-without-owners-invite"),
+        pytest.param((_OWNERS_INVITE,), id="owners-invite-without-stub"),
+        pytest.param(
+            (_OWNERS_INVITE, _STUB, {**_STUB, "id": "urn:uuid:stub-2"}),
+            id="second-stub",
+        ),
+    ],
+)
+def test_check_case_invitations_reports_a_count_off_by_one(
+    payloads: tuple[dict, ...],
+) -> None:
+    """Each half is counted exactly, so a missing or extra Invite is reported."""
+    violations = check_case_invitations(
+        _invitation_replicas(*payloads), invitee_count=1
+    )
+    assert violations
+
+
+def test_check_case_invitations_reports_a_stub_naming_no_owners_invite() -> (
+    None
+):
+    """A stub whose ``inReplyTo`` names no Owner's Invite in the log is a fault."""
+    stray = {**_STUB, "inReplyTo": "urn:uuid:elsewhere"}
+    violations = check_case_invitations(
+        _invitation_replicas(_OWNERS_INVITE, stray), invitee_count=1
+    )
+    assert violations == [
+        "Stub Invite 'urn:uuid:stub' names 'urn:uuid:elsewhere' in inReplyTo,"
+        " which is no Case Owner's Invite in case-actor log."
+    ]
+
+
 def test_check_semantic_type_count_rejects_max_below_min() -> None:
     with pytest.raises(ValueError, match="max_count"):
         check_semantic_type_count(
@@ -343,7 +415,9 @@ def test_check_semantic_type_count_rejects_max_below_min() -> None:
 # ---------------------------------------------------------------------------
 
 
-def test_check_no_rm_state_oscillation_detects_post_closed_transition():
+def test_check_no_rm_state_oscillation_detects_post_closed_transition() -> (
+    None
+):
     actor_id = "https://example.org/actors/a"
     h0, h1 = (_SHA256(f"osc:{i}") for i in range(2))
     entries = [
@@ -384,7 +458,7 @@ def test_check_no_rm_state_oscillation_detects_post_closed_transition():
 # ---------------------------------------------------------------------------
 
 
-def test_check_rm_closed_termination_detects_open_participant():
+def test_check_rm_closed_termination_detects_open_participant() -> None:
     actor_id = "https://example.org/actors/open"
     h0 = _SHA256("open:0")
     entry = _entry(
@@ -405,7 +479,9 @@ def test_check_rm_closed_termination_detects_open_participant():
     assert violations
 
 
-def test_check_rm_closed_termination_returns_violation_when_no_status_entries():
+def test_check_rm_closed_termination_returns_violation_when_no_status_entries() -> (
+    None
+):
     h0 = _SHA256("nostatus:0")
     entry = _entry(
         0,
@@ -424,7 +500,9 @@ def test_check_rm_closed_termination_returns_violation_when_no_status_entries():
 # ---------------------------------------------------------------------------
 
 
-def test_check_late_joiner_has_full_history_detects_gap(late_joiner_replicas):
+def test_check_late_joiner_has_full_history_detects_gap(
+    late_joiner_replicas: dict[str, list[dict[Any, Any]]],
+) -> None:
     violations = check_late_joiner_has_full_history(
         late_joiner_replicas, early_actor="early", late_actor="late"
     )
@@ -432,8 +510,8 @@ def test_check_late_joiner_has_full_history_detects_gap(late_joiner_replicas):
 
 
 def test_check_late_joiner_has_full_history_no_violation_when_complete(
-    full_history_replicas,
-):
+    full_history_replicas: dict[str, list[dict[Any, Any]]],
+) -> None:
     violations = check_late_joiner_has_full_history(
         full_history_replicas, early_actor="early", late_actor="late"
     )
@@ -445,7 +523,9 @@ def test_check_late_joiner_has_full_history_no_violation_when_complete(
 # ---------------------------------------------------------------------------
 
 
-def test_check_participant_status_schema_completeness_detects_missing_field():
+def test_check_participant_status_schema_completeness_detects_missing_field() -> (
+    None
+):
     h0 = _SHA256("schema:0")
     entry = _entry(
         0,
@@ -465,7 +545,9 @@ def test_check_participant_status_schema_completeness_detects_missing_field():
     assert violations
 
 
-def test_check_participant_status_schema_completeness_detects_invalid_role():
+def test_check_participant_status_schema_completeness_detects_invalid_role() -> (
+    None
+):
     h0 = _SHA256("role:0")
     entry = _entry(
         0,
@@ -485,7 +567,9 @@ def test_check_participant_status_schema_completeness_detects_invalid_role():
     assert violations
 
 
-def test_check_participant_status_schema_completeness_no_status_entries_is_violation():
+def test_check_participant_status_schema_completeness_no_status_entries_is_violation() -> (
+    None
+):
     h0 = _SHA256("nostatus2:0")
     entry = _entry(
         0,
@@ -504,7 +588,7 @@ def test_check_participant_status_schema_completeness_no_status_entries_is_viola
 # ---------------------------------------------------------------------------
 
 
-def test_check_nested_objects_inlined_detects_bare_id_string():
+def test_check_nested_objects_inlined_detects_bare_id_string() -> None:
     h0 = _SHA256("inline:0")
     entry = _entry(
         0,
@@ -523,7 +607,7 @@ def test_check_nested_objects_inlined_detects_bare_id_string():
 # ---------------------------------------------------------------------------
 
 
-def test_check_payload_context_uses_case_uri_detects_mismatch():
+def test_check_payload_context_uses_case_uri_detects_mismatch() -> None:
     h0 = _SHA256("ctx:0")
     entry = _entry(
         0,
@@ -532,7 +616,7 @@ def test_check_payload_context_uses_case_uri_detects_mismatch():
         semantic_type="create_case",
         payload={"context": "https://example.org/cases/WRONG"},
     )
-    entry["case_id"] = CASE_URI
+    entry["context"] = CASE_URI
     replicas = {"case-actor": [entry]}
     violations = check_payload_context_uses_case_uri(replicas)
     assert violations
@@ -543,14 +627,14 @@ def test_check_payload_context_uses_case_uri_detects_mismatch():
 # ---------------------------------------------------------------------------
 
 
-def test_check_genesis_entry_present_detects_missing_genesis():
+def test_check_genesis_entry_present_detects_missing_genesis() -> None:
     h1 = _SHA256("nogenesis:1")
     entry = _entry(1, h1, _SHA256("prev"), semantic_type="noop")
     violations = check_genesis_entry_present("case-actor", [entry])
     assert violations
 
 
-def test_check_genesis_entry_present_detects_empty_log():
+def test_check_genesis_entry_present_detects_empty_log() -> None:
     violations = check_genesis_entry_present("case-actor", [])
     assert violations
 
@@ -560,14 +644,14 @@ def test_check_genesis_entry_present_detects_empty_log():
 # ---------------------------------------------------------------------------
 
 
-def test_check_log_starts_at_genesis_detects_non_zero_start():
+def test_check_log_starts_at_genesis_detects_non_zero_start() -> None:
     h2 = _SHA256("nzstart:2")
     entry = _entry(2, h2, _SHA256("prev"), semantic_type="noop")
     violations = check_log_starts_at_genesis("case-actor", [entry])
     assert violations
 
 
-def test_check_log_starts_at_genesis_detects_empty_log():
+def test_check_log_starts_at_genesis_detects_empty_log() -> None:
     violations = check_log_starts_at_genesis("case-actor", [])
     assert violations
 
@@ -577,7 +661,7 @@ def test_check_log_starts_at_genesis_detects_empty_log():
 # ---------------------------------------------------------------------------
 
 
-def test_check_no_gaps_in_log_indices_detects_gap():
+def test_check_no_gaps_in_log_indices_detects_gap() -> None:
     h0 = _SHA256("gap:0")
     entries = [
         _entry(0, h0, GENESIS_HASH),
@@ -587,7 +671,7 @@ def test_check_no_gaps_in_log_indices_detects_gap():
     assert violations
 
 
-def test_check_no_gaps_in_log_indices_detects_empty_log():
+def test_check_no_gaps_in_log_indices_detects_empty_log() -> None:
     violations = check_no_gaps_in_log_indices("case-actor", [])
     assert violations
 
@@ -597,7 +681,9 @@ def test_check_no_gaps_in_log_indices_detects_empty_log():
 # ---------------------------------------------------------------------------
 
 
-def test_check_cs_state_transitions_observed_detects_missing_fix_ready():
+def test_check_cs_state_transitions_observed_detects_missing_fix_ready() -> (
+    None
+):
     actor_id = "https://example.org/actors/x"
     h0 = _SHA256("csv:0")
     entry = _entry(
@@ -620,7 +706,9 @@ def test_check_cs_state_transitions_observed_detects_missing_fix_ready():
     assert violations
 
 
-def test_check_cs_state_transitions_observed_detects_no_status_entries():
+def test_check_cs_state_transitions_observed_detects_no_status_entries() -> (
+    None
+):
     h0 = _SHA256("csnostatus:0")
     entry = _entry(
         0,
@@ -634,7 +722,9 @@ def test_check_cs_state_transitions_observed_detects_no_status_entries():
     assert violations
 
 
-def test_check_cs_state_transitions_observed_no_vf_passes_without_fix_ready():
+def test_check_cs_state_transitions_observed_no_vf_passes_without_fix_ready() -> (
+    None
+):
     """check_fix_ready=False skips VF check — reject-flow scenario regression.
 
     Reproduces the rcv-reject Invariant 15 failure (issue #2121): a scenario
@@ -665,7 +755,9 @@ def test_check_cs_state_transitions_observed_no_vf_passes_without_fix_ready():
     assert not violations
 
 
-def test_check_cs_state_transitions_observed_no_vfd_still_requires_published():
+def test_check_cs_state_transitions_observed_no_vfd_still_requires_published() -> (
+    None
+):
     """check_fix_ready=False still enforces the P-transition requirement."""
     actor_id = "https://example.org/actors/coordinator"
     h0 = _SHA256("no-vfd-no-p:0")
@@ -704,65 +796,77 @@ class TestAllInvariantsPassOnValidChain:
     """
 
     def test_check_hash_chain_passes_on_valid_chain(
-        self, single_actor_replicas
-    ):
+        self, single_actor_replicas: dict[str, list[dict[Any, Any]]]
+    ) -> None:
         entries = single_actor_replicas["case-actor"]
         assert check_hash_chain("case-actor", entries) == []
 
     def test_check_cross_actor_hash_agreement_passes_on_identical_replicas(
-        self, two_actor_replicas
-    ):
+        self, two_actor_replicas: dict[str, list[dict[Any, Any]]]
+    ) -> None:
         assert check_cross_actor_hash_agreement(two_actor_replicas) == []
 
     def test_check_cross_actor_payload_actor_agreement_passes(
-        self, two_actor_replicas
-    ):
+        self, two_actor_replicas: dict[str, list[dict[Any, Any]]]
+    ) -> None:
         assert (
             check_cross_actor_payload_actor_agreement(two_actor_replicas) == []
         )
 
     def test_check_non_empty_payload_snapshots_passes(
-        self, single_actor_replicas
-    ):
+        self, single_actor_replicas: dict[str, list[dict[Any, Any]]]
+    ) -> None:
         assert check_non_empty_payload_snapshots(single_actor_replicas) == []
 
-    def test_check_no_rm_state_oscillation_passes(self, single_actor_replicas):
+    def test_check_no_rm_state_oscillation_passes(
+        self, single_actor_replicas: dict[str, list[dict[Any, Any]]]
+    ) -> None:
         assert check_no_rm_state_oscillation(single_actor_replicas) == []
 
-    def test_check_rm_closed_termination_passes(self, single_actor_replicas):
+    def test_check_rm_closed_termination_passes(
+        self, single_actor_replicas: dict[str, list[dict[Any, Any]]]
+    ) -> None:
         assert check_rm_closed_termination(single_actor_replicas) == []
 
     def test_check_participant_status_schema_completeness_passes(
-        self, single_actor_replicas
-    ):
+        self, single_actor_replicas: dict[str, list[dict[Any, Any]]]
+    ) -> None:
         assert (
             check_participant_status_schema_completeness(single_actor_replicas)
             == []
         )
 
-    def test_check_nested_objects_inlined_passes(self, single_actor_replicas):
+    def test_check_nested_objects_inlined_passes(
+        self, single_actor_replicas: dict[str, list[dict[Any, Any]]]
+    ) -> None:
         assert check_nested_objects_inlined(single_actor_replicas) == []
 
     def test_check_payload_context_uses_case_uri_passes(
-        self, single_actor_replicas
-    ):
+        self, single_actor_replicas: dict[str, list[dict[Any, Any]]]
+    ) -> None:
         assert check_payload_context_uses_case_uri(single_actor_replicas) == []
 
-    def test_check_genesis_entry_present_passes(self, single_actor_replicas):
+    def test_check_genesis_entry_present_passes(
+        self, single_actor_replicas: dict[str, list[dict[Any, Any]]]
+    ) -> None:
         entries = single_actor_replicas["case-actor"]
         assert check_genesis_entry_present("case-actor", entries) == []
 
-    def test_check_log_starts_at_genesis_passes(self, single_actor_replicas):
+    def test_check_log_starts_at_genesis_passes(
+        self, single_actor_replicas: dict[str, list[dict[Any, Any]]]
+    ) -> None:
         entries = single_actor_replicas["case-actor"]
         assert check_log_starts_at_genesis("case-actor", entries) == []
 
-    def test_check_no_gaps_in_log_indices_passes(self, single_actor_replicas):
+    def test_check_no_gaps_in_log_indices_passes(
+        self, single_actor_replicas: dict[str, list[dict[Any, Any]]]
+    ) -> None:
         entries = single_actor_replicas["case-actor"]
         assert check_no_gaps_in_log_indices("case-actor", entries) == []
 
     def test_check_cs_state_transitions_observed_passes(
-        self, single_actor_replicas
-    ):
+        self, single_actor_replicas: dict[str, list[dict[Any, Any]]]
+    ) -> None:
         assert check_cs_state_transitions_observed(single_actor_replicas) == []
 
 
@@ -781,15 +885,17 @@ class TestLoadDevlogsManifestHandling:
     evidence that distinguishes the two.
     """
 
-    def test_skips_when_devlogs_dir_is_absent(self, tmp_path, monkeypatch):
+    def test_skips_when_devlogs_dir_is_absent(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         monkeypatch.setattr(common, "_DEVLOGS_DIR", tmp_path / "nope")
         with pytest.raises(Skipped) as excinfo:
             common.load_devlogs("rvv")
         assert "devlogs/" in str(excinfo.value)
 
     def test_fails_when_scenario_dir_exists_but_no_dump(
-        self, tmp_path, monkeypatch
-    ):
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         """Directory exists with no manifest means the dump never ran — a real failure.
 
         When a named scenario directory exists but contains neither ledger
@@ -803,7 +909,9 @@ class TestLoadDevlogsManifestHandling:
             common.load_devlogs("rvv")
         assert "run the" in (excinfo.value.msg or "")
 
-    def test_skips_when_unscoped_and_no_files(self, tmp_path, monkeypatch):
+    def test_skips_when_unscoped_and_no_files(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         """Unscoped load_devlogs() (no demo_name) still skips when no ledger files exist.
 
         The ISSUE-2411 Gap-2 fix adds an ``if demo_name:`` branch so that only
@@ -817,8 +925,8 @@ class TestLoadDevlogsManifestHandling:
         assert "devlogs/" in str(excinfo.value)
 
     def test_fails_when_manifest_reports_no_ledgers(
-        self, tmp_path, monkeypatch
-    ):
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         monkeypatch.setattr(common, "_DEVLOGS_DIR", tmp_path)
         demo_dir = tmp_path / "rvv"
         demo_dir.mkdir()
@@ -843,8 +951,8 @@ class TestLoadDevlogsManifestHandling:
 
     @pytest.mark.spec("DEMOCI-10-014", "DEMOCI-10-018")
     def test_upstream_abort_is_not_called_a_real_invariant_failure(
-        self, tmp_path, monkeypatch
-    ):
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         """A manifest with no case says the demo aborted, not that an invariant broke.
 
         When the scenario failed before a case existed, no participant ledger
@@ -881,8 +989,8 @@ class TestLoadDevlogsManifestHandling:
 
     @pytest.mark.spec("DEMOCI-10-014", "DEMOCI-10-020")
     def test_missing_ledgers_for_an_existing_case_stay_a_real_invariant_failure(
-        self, tmp_path, monkeypatch
-    ):
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         """A manifest that names a case but captured no ledgers keeps the strong wording."""
         monkeypatch.setattr(common, "_DEVLOGS_DIR", tmp_path)
         demo_dir = tmp_path / "rvv"
@@ -921,8 +1029,8 @@ class TestLoadDevlogsManifestHandling:
 
     @pytest.mark.spec("DEMOCI-10-014", "DEMOCI-10-019")
     def test_crashed_dump_is_not_called_an_upstream_abort_or_an_invariant_failure(
-        self, tmp_path, monkeypatch
-    ):
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         """The harness's crashed-dump backstop has the no-case shape but a
         different meaning.
 
@@ -960,8 +1068,8 @@ class TestLoadDevlogsManifestHandling:
         assert DUMP_CRASHED_REASON in message
 
     def test_failure_message_names_each_missing_actor(
-        self, tmp_path, monkeypatch
-    ):
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         monkeypatch.setattr(common, "_DEVLOGS_DIR", tmp_path)
         demo_dir = tmp_path / "rvv"
         demo_dir.mkdir()
@@ -1002,7 +1110,9 @@ class TestLoadDevlogsManifestHandling:
         assert "ValueError: No case ledger entries" in message
         assert "vendor" in message
 
-    def test_fails_when_manifest_is_unreadable(self, tmp_path, monkeypatch):
+    def test_fails_when_manifest_is_unreadable(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         monkeypatch.setattr(common, "_DEVLOGS_DIR", tmp_path)
         demo_dir = tmp_path / "rvv"
         demo_dir.mkdir()
@@ -1014,8 +1124,11 @@ class TestLoadDevlogsManifestHandling:
         assert "unreadable" in (excinfo.value.msg or "")
 
     def test_returns_entries_when_ledger_files_exist(
-        self, tmp_path, monkeypatch, single_actor_replicas
-    ):
+        self,
+        tmp_path: Path,
+        monkeypatch: pytest.MonkeyPatch,
+        single_actor_replicas: dict[str, list[dict[Any, Any]]],
+    ) -> None:
         monkeypatch.setattr(common, "_DEVLOGS_DIR", tmp_path)
         actor_dir = tmp_path / "rvv" / "case-actor"
         actor_dir.mkdir(parents=True)
@@ -1036,8 +1149,11 @@ class TestLoadDevlogsManifestHandling:
         )
 
     def test_fails_when_ledger_entry_lacks_log_index(
-        self, tmp_path, monkeypatch, single_actor_replicas
-    ):
+        self,
+        tmp_path: Path,
+        monkeypatch: pytest.MonkeyPatch,
+        single_actor_replicas: dict[str, list[dict[Any, Any]]],
+    ) -> None:
         """An entry with no valid ``logIndex`` fails the load (ISSUE-2764).
 
         Every such entry is named, across every actor (EH-07-001), rather
@@ -1065,12 +1181,14 @@ class TestLoadDevlogsManifestHandling:
             common.load_devlogs("rvv")
 
         msg = excinfo.value.msg or ""
-        assert "'case-actor'" in msg and "missing_index" in msg
-        assert "'vendor'" in msg and "negative_index" in msg
+        assert "'case-actor'" in msg
+        assert "missing_index" in msg
+        assert "'vendor'" in msg
+        assert "negative_index" in msg
 
     def test_skip_survives_when_no_demo_name_and_no_manifest(
-        self, tmp_path, monkeypatch
-    ):
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         monkeypatch.setattr(common, "_DEVLOGS_DIR", tmp_path)
         (tmp_path / "unrelated").mkdir()
         with pytest.raises(Skipped) as excinfo:
@@ -1078,14 +1196,14 @@ class TestLoadDevlogsManifestHandling:
         assert "devlogs/" in str(excinfo.value)
 
     def test_filters_entries_by_manifest_case_id_on_accumulation(
-        self, tmp_path, monkeypatch
-    ):
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         """load_devlogs filters out entries from prior runs via manifest caseId.
 
         When devlogs/ accumulates ledger files from multiple runs, the
         hash-chain invariant fails because entries from different cases are
         concatenated into one log.  The manifest's caseId identifies the
-        current run; load_devlogs must drop any entry whose caseId differs.
+        current run; load_devlogs must drop any entry whose context differs.
         Regression: issue #2273.
         """
         monkeypatch.setattr(common, "_DEVLOGS_DIR", tmp_path)
@@ -1100,14 +1218,14 @@ class TestLoadDevlogsManifestHandling:
             "entryHash": "ha",
             "prevLogHash": "0",
             "semantic_type": "old_event",
-            "caseId": CASE_A,
+            "context": CASE_A,
         }
         entry_b = {
             "logIndex": 0,
             "entryHash": "hb",
             "prevLogHash": "0",
             "semantic_type": "new_event",
-            "caseId": CASE_B,
+            "context": CASE_B,
         }
 
         # Two JSONL files — one from each run — simulating local accumulation
@@ -1134,7 +1252,7 @@ class TestLoadDevlogsManifestHandling:
         replicas = common.load_devlogs("rv")
 
         assert "case-actor" in replicas
-        case_ids_in_result = {e.get("caseId") for e in replicas["case-actor"]}
+        case_ids_in_result = {e.get("context") for e in replicas["case-actor"]}
         assert case_ids_in_result == {CASE_B}, (
             f"Expected only {CASE_B!r}, got {case_ids_in_result!r}. "
             "load_devlogs must filter by manifest caseId to prevent "
@@ -1142,8 +1260,8 @@ class TestLoadDevlogsManifestHandling:
         )
 
     def test_invalid_log_index_in_filtered_out_case_does_not_fail(
-        self, tmp_path, monkeypatch
-    ):
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         """The logIndex check runs after the manifest ``caseId`` filter.
 
         A leftover entry from an older local run is dropped before it is
@@ -1155,13 +1273,13 @@ class TestLoadDevlogsManifestHandling:
 
         CASE_A = "https://example.org/cases/case-a"
         CASE_B = "https://example.org/cases/case-b"
-        stale = {"semantic_type": "old_event", "caseId": CASE_A}
+        stale = {"semantic_type": "old_event", "context": CASE_A}
         current = {
             "logIndex": 0,
             "entryHash": "hb",
             "prevLogHash": "0",
             "semantic_type": "new_event",
-            "caseId": CASE_B,
+            "context": CASE_B,
         }
         (actor_dir / "case-a-case-ledger.jsonl").write_text(
             json.dumps(stale) + "\n", encoding="utf-8"
@@ -1186,8 +1304,8 @@ class TestLoadDevlogsManifestHandling:
         assert replicas["case-actor"] == [current]
 
     def test_fails_when_any_scenario_manifest_reports_no_ledgers(
-        self, tmp_path, monkeypatch
-    ):
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         """Un-scoped loads look for a manifest anywhere beneath devlogs/."""
         monkeypatch.setattr(common, "_DEVLOGS_DIR", tmp_path)
         demo_dir = tmp_path / "rvv"
@@ -1210,18 +1328,25 @@ import types as _types  # noqa: E402
 from test.ci.invariants.conftest import _AllSkipGuard  # noqa: E402
 
 
-def _rpt(when: str, outcome: str):
-    return _types.SimpleNamespace(when=when, outcome=outcome)
+def _rpt(
+    when: Literal["setup", "call", "teardown"],
+    outcome: Literal["passed", "failed", "skipped"],
+    **extra: Any,
+) -> pytest.TestReport:
+    return pytest.TestReport(
+        "t.py::t", ("t.py", 0, "t"), {}, outcome, None, when, **extra
+    )
 
 
-def _ses(exitstatus: int = 0):
+# A stand-in for ``pytest.Session``, which only a live config can build.
+def _ses(exitstatus: int = 0) -> Any:  # noqa: ANN401 - see comment above
     return _types.SimpleNamespace(exitstatus=exitstatus)
 
 
 class TestAllSkipGuard:
     """DEMOCI-10-005: all-skip session must not exit 0."""
 
-    def test_forces_exit_1_on_fixture_level_skips(self):
+    def test_forces_exit_1_on_fixture_level_skips(self) -> None:
         """All tests skipped at setup (fixture skip) → exitstatus forced to 1."""
         guard = _AllSkipGuard()
         for _ in range(3):
@@ -1230,7 +1355,7 @@ class TestAllSkipGuard:
         guard.pytest_sessionfinish(session=session)
         assert session.exitstatus == 1
 
-    def test_forces_exit_1_on_call_level_skips(self):
+    def test_forces_exit_1_on_call_level_skips(self) -> None:
         """All tests skipped in the test body → exitstatus forced to 1."""
         guard = _AllSkipGuard()
         for _ in range(2):
@@ -1239,7 +1364,7 @@ class TestAllSkipGuard:
         guard.pytest_sessionfinish(session=session)
         assert session.exitstatus == 1
 
-    def test_does_not_trigger_when_any_test_passes(self):
+    def test_does_not_trigger_when_any_test_passes(self) -> None:
         """One passing test among skips → exitstatus unchanged."""
         guard = _AllSkipGuard()
         guard.pytest_runtest_logreport(_rpt("setup", "skipped"))
@@ -1248,14 +1373,14 @@ class TestAllSkipGuard:
         guard.pytest_sessionfinish(session=session)
         assert session.exitstatus == 0
 
-    def test_does_not_trigger_on_empty_session(self):
+    def test_does_not_trigger_on_empty_session(self) -> None:
         """No tests reported → exitstatus unchanged."""
         guard = _AllSkipGuard()
         session = _ses(0)
         guard.pytest_sessionfinish(session=session)
         assert session.exitstatus == 0
 
-    def test_does_not_trigger_when_tests_fail(self):
+    def test_does_not_trigger_when_tests_fail(self) -> None:
         """Failed tests → guard does not alter the already-nonzero exitstatus."""
         guard = _AllSkipGuard()
         guard.pytest_runtest_logreport(_rpt("call", "failed"))
@@ -1263,7 +1388,7 @@ class TestAllSkipGuard:
         guard.pytest_sessionfinish(session=session)
         assert session.exitstatus == 1
 
-    def test_ignores_teardown_reports(self):
+    def test_ignores_teardown_reports(self) -> None:
         """Teardown outcomes are not tracked; a setup skip still triggers."""
         guard = _AllSkipGuard()
         guard.pytest_runtest_logreport(_rpt("teardown", "passed"))
@@ -1272,12 +1397,10 @@ class TestAllSkipGuard:
         guard.pytest_sessionfinish(session=session)
         assert session.exitstatus == 1
 
-    def test_does_not_trigger_for_xfail_expected_failures(self):
+    def test_does_not_trigger_for_xfail_expected_failures(self) -> None:
         """xfail expected-failure (outcome='skipped', wasxfail set) → not counted."""
         guard = _AllSkipGuard()
-        rpt = _types.SimpleNamespace(
-            when="call", outcome="skipped", wasxfail="reason"
-        )
+        rpt = _rpt("call", "skipped", wasxfail="reason")
         guard.pytest_runtest_logreport(rpt)
         session = _ses(0)
         guard.pytest_sessionfinish(session=session)
@@ -1335,7 +1458,7 @@ class TestForEachReplica:
     state-machine observations.
     """
 
-    def test_case_actor_is_exempt(self):
+    def test_case_actor_is_exempt(self) -> None:
         """A defect present only in the case-actor replica yields nothing."""
         bad_entry = _status_entry(0, "ACCEPTED", "VF", "Pxa")
         bad_entry["payloadSnapshot"]["object"].pop("cvdRole")
@@ -1347,7 +1470,7 @@ class TestForEachReplica:
             == []
         )
 
-    def test_violations_name_the_replica(self):
+    def test_violations_name_the_replica(self) -> None:
         """Each violation is prefixed with the actor whose replica produced it."""
         entries = [_status_entry(0, "ACCEPTED", "VF", "Pxa")]
         replicas = {"case-actor": _vendor_entries_valid(), "vendor": entries}
@@ -1355,7 +1478,7 @@ class TestForEachReplica:
         assert violations
         assert all(v.startswith("Actor 'vendor':") for v in violations)
 
-    def test_status_gate_skips_a_replica_with_no_status_entries(self):
+    def test_status_gate_skips_a_replica_with_no_status_entries(self) -> None:
         """``requires_status_entries=True`` skips a log with no status entries."""
         h0 = _SHA256("nonstatus:0")
         nonstatus = [_entry(0, h0, GENESIS_HASH, semantic_type="create_case")]
@@ -1369,7 +1492,9 @@ class TestForEachReplica:
             == []
         )
 
-    def test_status_gate_off_checks_a_replica_with_no_status_entries(self):
+    def test_status_gate_off_checks_a_replica_with_no_status_entries(
+        self,
+    ) -> None:
         """``requires_status_entries=False`` still checks such a log.
 
         Proves the gate is the discriminator and not a no-op: the same replica
@@ -1391,14 +1516,14 @@ class TestForEachReplica:
 class TestCheckPerActorReplicaNoRmStateOscillation:
     """Replica-side counterpart of invariant 6."""
 
-    def test_passes_on_valid_multi_actor_replicas(self):
+    def test_passes_on_valid_multi_actor_replicas(self) -> None:
         replicas = {
             "case-actor": _vendor_entries_valid(),
             "vendor": _vendor_entries_valid(),
         }
         assert check_per_actor_replica_no_rm_state_oscillation(replicas) == []
 
-    def test_detects_rm_oscillation_in_non_case_actor(self):
+    def test_detects_rm_oscillation_in_non_case_actor(self) -> None:
         """RM state oscillation after CLOSED is detected in a non-case-actor."""
         entries = [
             _status_entry(0, "ACCEPTED", "VF", "Pxa"),
@@ -1410,7 +1535,7 @@ class TestCheckPerActorReplicaNoRmStateOscillation:
         assert violations
         assert "vendor" in violations[0]
 
-    def test_runs_without_status_entries(self):
+    def test_runs_without_status_entries(self) -> None:
         """This check is not gated on status entries, unlike the other three.
 
         ``check_no_rm_state_oscillation`` reads ``close_case`` entries too, so a
@@ -1485,20 +1610,20 @@ class TestCheckPerActorReplicaRmClosedTermination:
         )
 
     @pytest.mark.spec("CM-23-004")
-    def test_each_replica_ending_at_its_own_closure_passes(self):
+    def test_each_replica_ending_at_its_own_closure_passes(self) -> None:
         """The reporter never sees the owner close; the owner never sees the end."""
         authority = self._authority()
         assert self._check(reporter=authority[:4], vendor=authority[:6]) == []
 
     @pytest.mark.spec("CM-23-004")
-    def test_an_entry_after_the_own_closure_is_flagged(self):
+    def test_an_entry_after_the_own_closure_is_flagged(self) -> None:
         """A closed participant sent the manager's closure breaches CM-23-004."""
         violations = self._check(vendor=self._authority())
         assert len(violations) == 1
         assert "vendor" in violations[0]
         assert "logIndex=7, expected 5" in violations[0]
 
-    def test_a_replica_short_of_its_own_closure_is_flagged(self):
+    def test_a_replica_short_of_its_own_closure_is_flagged(self) -> None:
         """The leaver must receive its own closure step (CM-23-031)."""
         violations = self._check(reporter=self._authority()[:3])
         assert any("expected 3" in v for v in violations)
@@ -1507,7 +1632,7 @@ class TestCheckPerActorReplicaRmClosedTermination:
         )
 
     @pytest.mark.spec("CM-23-004")
-    def test_a_replica_with_no_recorded_closure_is_flagged(self):
+    def test_a_replica_with_no_recorded_closure_is_flagged(self) -> None:
         """An unresolved or never-departed replica is a violation, not a skip.
 
         Otherwise a manifest whose names do not resolve would leave every
@@ -1528,7 +1653,7 @@ class TestCheckPerActorReplicaParticipantStatusSchemaCompleteness:
     here, and the aggregate ``xfail`` meant nothing caught it at all.
     """
 
-    def test_passes_on_valid_multi_actor_replicas(self):
+    def test_passes_on_valid_multi_actor_replicas(self) -> None:
         replicas = {
             "case-actor": _vendor_entries_valid(),
             "vendor": _vendor_entries_valid(),
@@ -1540,7 +1665,7 @@ class TestCheckPerActorReplicaParticipantStatusSchemaCompleteness:
             == []
         )
 
-    def test_detects_missing_cvd_role(self):
+    def test_detects_missing_cvd_role(self) -> None:
         entries = _vendor_entries_valid()
         entries[0]["payloadSnapshot"]["object"].pop("cvdRole")
         replicas = {"case-actor": _vendor_entries_valid(), "vendor": entries}
@@ -1552,7 +1677,7 @@ class TestCheckPerActorReplicaParticipantStatusSchemaCompleteness:
         assert violations
         assert "vendor" in violations[0]
 
-    def test_actor_without_status_entries_is_exempt(self):
+    def test_actor_without_status_entries_is_exempt(self) -> None:
         h0 = _SHA256("nonstatus:0")
         nonstatus = [_entry(0, h0, GENESIS_HASH, semantic_type="create_case")]
         replicas = {"case-actor": _vendor_entries_valid(), "vendor": nonstatus}
@@ -1567,7 +1692,7 @@ class TestCheckPerActorReplicaParticipantStatusSchemaCompleteness:
 class TestCheckPerActorReplicaCsStateTransitionsObserved:
     """Replica-side counterpart of invariant 15, including ``check_fix_ready``."""
 
-    def test_passes_on_valid_multi_actor_replicas(self):
+    def test_passes_on_valid_multi_actor_replicas(self) -> None:
         replicas = {
             "case-actor": _vendor_entries_valid(),
             "vendor": _vendor_entries_valid(),
@@ -1577,7 +1702,7 @@ class TestCheckPerActorReplicaCsStateTransitionsObserved:
             == []
         )
 
-    def test_detects_missing_cs_transition_in_non_case_actor(self):
+    def test_detects_missing_cs_transition_in_non_case_actor(self) -> None:
         """A replica that never observes the P-transition is flagged."""
         entries = [
             _status_entry(0, "ACCEPTED", "VF", "pxa"),  # no P yet
@@ -1590,7 +1715,7 @@ class TestCheckPerActorReplicaCsStateTransitionsObserved:
         assert violations
         assert "vendor" in violations[0]
 
-    def test_check_fix_ready_false_skips_vf_check_per_actor(self):
+    def test_check_fix_ready_false_skips_vf_check_per_actor(self) -> None:
         """check_fix_ready=False exempts the VF check for each replica."""
         entries = [
             _status_entry(0, "ACCEPTED", "vf", "Pxa"),  # no VF
@@ -1604,7 +1729,7 @@ class TestCheckPerActorReplicaCsStateTransitionsObserved:
             == []
         )
 
-    def test_check_fix_ready_true_enforces_vf_check_per_actor(self):
+    def test_check_fix_ready_true_enforces_vf_check_per_actor(self) -> None:
         """check_fix_ready=True (default) flags a missing VF in a replica."""
         entries = [
             _status_entry(0, "ACCEPTED", "vf", "Pxa"),  # no VF
@@ -1617,7 +1742,7 @@ class TestCheckPerActorReplicaCsStateTransitionsObserved:
         assert violations
         assert "vendor" in violations[0]
 
-    def test_actor_without_status_entries_is_exempt(self):
+    def test_actor_without_status_entries_is_exempt(self) -> None:
         h0 = _SHA256("nonstatus:0")
         nonstatus = [_entry(0, h0, GENESIS_HASH, semantic_type="create_case")]
         replicas = {"case-actor": _vendor_entries_valid(), "vendor": nonstatus}
@@ -1667,7 +1792,7 @@ class TestCheckClp14TimestampInvariants:
         ]
 
     @pytest.mark.spec("CLP-14-002")
-    def test_clp14_002_detects_null_published(self):
+    def test_clp14_002_detects_null_published(self) -> None:
         entries = self._valid_entries()
         entries[1].pop("published")
         violations = common.check_clp14_timestamp_invariants(
@@ -1676,7 +1801,7 @@ class TestCheckClp14TimestampInvariants:
         assert any("CLP-14-002" in v for v in violations)
 
     @pytest.mark.spec("CLP-14-003")
-    def test_clp14_003_detects_timestamp_regression(self):
+    def test_clp14_003_detects_timestamp_regression(self) -> None:
         entries = [
             _ts_chain_entry(
                 0, published=_T0.isoformat(), semantic_type="create_case"
@@ -1690,7 +1815,7 @@ class TestCheckClp14TimestampInvariants:
         assert any("CLP-14-003" in v for v in violations)
 
     @pytest.mark.spec("CLP-14-005")
-    def test_clp14_005_detects_duplicate_log_index(self):
+    def test_clp14_005_detects_duplicate_log_index(self) -> None:
         entries = [
             _ts_chain_entry(
                 0, published=_T0.isoformat(), semantic_type="create_case"
@@ -1705,7 +1830,7 @@ class TestCheckClp14TimestampInvariants:
         assert any("CLP-14-005" in v for v in violations)
 
     @pytest.mark.spec("CLP-14-006")
-    def test_clp14_006_detects_entry_before_case_creation(self):
+    def test_clp14_006_detects_entry_before_case_creation(self) -> None:
         before_case = (_T0 - timedelta(minutes=5)).isoformat()
         entries = [
             _ts_chain_entry(
@@ -1719,7 +1844,7 @@ class TestCheckClp14TimestampInvariants:
         assert any("CLP-14-006" in v for v in violations)
 
     @pytest.mark.spec("CLP-14-010")
-    def test_clp14_010_detects_log_index_gap(self):
+    def test_clp14_010_detects_log_index_gap(self) -> None:
         entries = [
             _ts_chain_entry(
                 0, published=_T0.isoformat(), semantic_type="create_case"
@@ -1733,7 +1858,7 @@ class TestCheckClp14TimestampInvariants:
         assert any("CLP-14-010" in v and "[2]" in v for v in violations)
 
     @pytest.mark.spec("CLP-14-010")
-    def test_clp14_010_detects_ledger_not_starting_at_genesis(self):
+    def test_clp14_010_detects_ledger_not_starting_at_genesis(self) -> None:
         entries = [
             _ts_chain_entry(
                 1, published=_T0.isoformat(), semantic_type="create_case"
@@ -1745,13 +1870,13 @@ class TestCheckClp14TimestampInvariants:
         )
         assert any("CLP-14-010" in v and "[0]" in v for v in violations)
 
-    def test_valid_entries_produce_no_violations(self):
+    def test_valid_entries_produce_no_violations(self) -> None:
         violations = common.check_clp14_timestamp_invariants(
             self._replicas(self._valid_entries())
         )
         assert not violations
 
-    def test_empty_replicas_produces_no_violations(self):
+    def test_empty_replicas_produces_no_violations(self) -> None:
         violations = common.check_clp14_timestamp_invariants(
             {"case-actor": []}
         )
@@ -1784,7 +1909,7 @@ def _invite_chain(*payload_ids: str) -> list[dict]:
 
 
 @pytest.mark.spec("CLP-07-002")
-def test_unique_payload_ids_flags_the_double_committed_invite():
+def test_unique_payload_ids_flags_the_double_committed_invite() -> None:
     """The retired self-cc: path committed one Invite twice on the manager."""
     replicas = {
         "case-actor": _invite_chain(_INVITE_ID, _INVITE_ID),
@@ -1798,7 +1923,9 @@ def test_unique_payload_ids_flags_the_double_committed_invite():
 
 
 @pytest.mark.spec("CLP-07-002")
-def test_unique_payload_ids_flags_a_duplicate_on_a_participant_replica():
+def test_unique_payload_ids_flags_a_duplicate_on_a_participant_replica() -> (
+    None
+):
     replicas = {
         "case-actor": _invite_chain(_INVITE_ID),
         "vendor": _invite_chain(_INVITE_ID, _INVITE_ID),
@@ -1809,7 +1936,9 @@ def test_unique_payload_ids_flags_a_duplicate_on_a_participant_replica():
 
 
 @pytest.mark.spec("CLP-07-002")
-def test_unique_payload_ids_passes_one_entry_per_activity_per_replica():
+def test_unique_payload_ids_passes_one_entry_per_activity_per_replica() -> (
+    None
+):
     """The same activity on two replicas is replication, not a duplicate."""
     other = "https://example.org/activities/accept-1"
     replicas = {
@@ -1819,7 +1948,7 @@ def test_unique_payload_ids_passes_one_entry_per_activity_per_replica():
     assert check_unique_payload_snapshot_ids(replicas) == []
 
 
-def test_unique_payload_ids_ignores_snapshots_without_an_id():
+def test_unique_payload_ids_ignores_snapshots_without_an_id() -> None:
     replicas = {"case-actor": [_entry(0, _SHA256("a"), GENESIS_HASH)] * 2}
     assert check_unique_payload_snapshot_ids(replicas) == []
 
@@ -1838,7 +1967,9 @@ _PC_NAMES = {
 }
 
 
-def _pc_entry(index: int, event: str, actor: str, subject: str | None = None):
+def _pc_entry(
+    index: int, event: str, actor: str, subject: str | None = None
+) -> dict[str, Any]:
     snapshot: dict = {"actor": actor}
     if subject is not None:
         snapshot["object"] = {"attributedTo": subject, "rmState": "CLOSED"}
@@ -1865,7 +1996,7 @@ def _pc_ledger(*late: dict) -> dict[str, list[dict]]:
 
 
 @pytest.mark.spec("CM-23-013")
-def test_post_close_invariant_passes_when_the_owner_closes_last():
+def test_post_close_invariant_passes_when_the_owner_closes_last() -> None:
     from test.ci.invariants.common import (
         check_no_participant_act_after_case_closure,
     )
@@ -1877,7 +2008,9 @@ def test_post_close_invariant_passes_when_the_owner_closes_last():
 
 
 @pytest.mark.spec("CM-23-013")
-def test_post_close_invariant_flags_a_participant_act_after_the_boundary():
+def test_post_close_invariant_flags_a_participant_act_after_the_boundary() -> (
+    None
+):
     from test.ci.invariants.common import (
         check_no_participant_act_after_case_closure,
     )
@@ -1891,7 +2024,7 @@ def test_post_close_invariant_flags_a_participant_act_after_the_boundary():
 
 @pytest.mark.spec("CM-23-013")
 @pytest.mark.spec("CM-23-029")
-def test_post_close_invariant_allows_the_case_managers_own_entries():
+def test_post_close_invariant_allows_the_case_managers_own_entries() -> None:
     from test.ci.invariants.common import (
         check_no_participant_act_after_case_closure,
     )
@@ -1906,7 +2039,7 @@ def test_post_close_invariant_allows_the_case_managers_own_entries():
 
 
 @pytest.mark.spec("CM-23-002")
-def test_post_close_invariant_requires_the_boundary():
+def test_post_close_invariant_requires_the_boundary() -> None:
     from test.ci.invariants.common import (
         check_no_participant_act_after_case_closure,
     )
@@ -1927,7 +2060,9 @@ def test_post_close_invariant_requires_the_boundary():
 
 
 @pytest.mark.spec("CM-23-013")
-def test_post_close_invariant_does_not_take_the_owners_closure_as_boundary():
+def test_post_close_invariant_does_not_take_the_owners_closure_as_boundary() -> (
+    None
+):
     """The owner's RM.CLOSED status, written by the CASE_MANAGER, is not it."""
     from test.ci.invariants.common import (
         check_no_participant_act_after_case_closure,
@@ -1999,7 +2134,7 @@ def _participant_status_entry(index: int, vf: str) -> dict:
 
 
 @pytest.mark.spec("CLP-07-013")
-def test_status_check_flags_an_unchanged_case_status():
+def test_status_check_flags_an_unchanged_case_status() -> None:
     replicas = {
         "case-actor": [
             _case_status_entry(0, "ACTIVE", "pxa"),
@@ -2013,7 +2148,7 @@ def test_status_check_flags_an_unchanged_case_status():
 
 
 @pytest.mark.spec("BTND-10-001")
-def test_status_check_allows_a_same_state_participant_confirmation():
+def test_status_check_allows_a_same_state_participant_confirmation() -> None:
     """A participant may confirm a state it already holds (BTND-10-001,
     CSB-16-001), so the universal invariant must pass that run."""
     replicas = {
@@ -2027,7 +2162,7 @@ def test_status_check_allows_a_same_state_participant_confirmation():
 
 
 @pytest.mark.spec("CLP-07-013")
-def test_status_check_passes_real_changes():
+def test_status_check_passes_real_changes() -> None:
     replicas = {
         "case-actor": [
             _case_status_entry(0, "NONE", "pxa"),
@@ -2040,7 +2175,7 @@ def test_status_check_passes_real_changes():
     assert check_status_entries_record_changes(replicas) == []
 
 
-def test_status_check_flags_a_mislabelled_case_status():
+def test_status_check_flags_a_mislabelled_case_status() -> None:
     replicas = {
         "case-actor": [_case_status_entry(0, "ACTIVE", "pxa", name="NONE pxa")]
     }

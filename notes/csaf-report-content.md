@@ -5,16 +5,18 @@ kind: guidance
 description: >
   Rules for changing how this codebase reads a CSAF 2.1 document attached to a
   VulnerabilityReport: the two-stage parse and what stage 2 may read, scoping the
-  sender keys a proposal seeds, regenerating the models from the pinned schemas,
-  and keeping the draft watch's read fields current. The protocol rules are
-  CSAF-01 to CSAF-05 and ADR-0184.
+  sender keys a proposal seeds, keeping no stored claims record, regenerating the
+  models from the pinned schemas, and keeping the draft watch's read fields
+  current. The protocol rules are CSAF-01 to CSAF-05 and ADR-0184.
 related_specs:
   - specs/csaf-report-content.yaml
   - specs/embargo-policy.yaml
   - specs/message-validation.yaml
   - specs/case-management.yaml
   - specs/case-proposal.yaml
+  - specs/vocabulary-model.yaml
 related_notes:
+  - notes/csaf-case-inputs-on-proposal.md
   - notes/bt-pitfalls.md
   - notes/wire-core-boundary.md
   - notes/ci-workflow-authoring.md
@@ -40,6 +42,25 @@ to the one execution (`managed_keys`). An output port outlives its run, so an
 unscoped key carries into the next proposal: one that stated no terms took the
 previous report's embargo (BT-09).
 
+## Keep No Claims Record; Read the Report Again
+
+- **Store nothing about a document apart from the report.** The report stays as
+  received (VM-08-002), so a reader that needs its claims, their outcomes or a
+  signal reads the attachment again with the wire reader, `claims_signals` and
+  `used_claims` (CSAF-04-014, CSAF-04-015). A stored copy had no reader and two
+  writers that had to agree (#6821).
+- **Log, don't record.** Receipt logs the verdict, each value read and each
+  signal at INFO (CSAF-04-011). Whichever side turns the document into case
+  inputs logs each applied and overridden value at INFO: the receiver's
+  conversion for `caseInputs`, else case creation, since a CASE_MANAGER given
+  `caseInputs` reads no document (CSAF-04-012, CP-01-028).
+- **Measure a later signal at the reader's act instant.** Pass the reading act's
+  instant as `reference_time`, never a stored receipt time: a disclosure date can
+  pass between receipt and the decision (CSAF-04-013, ADR-0176).
+- **Build no reader before its caller.** The first validator view or case-split
+  decision composes the functions above; a recompute helper with no caller
+  drifts (#6821).
+
 ## Two-stage parse
 
 1. **Stage 1, the full model.** Validate the attachment's JSON against the
@@ -47,7 +68,7 @@ previous report's embargo (BT-09).
    each error path (CSAF-04-001, CSAF-04-002).
 2. **Stage 2, the claims model.** A hand-written model of only the fields
    CSAF-03 reads, plus the display-only TLP label, acknowledgments and involved
-   parties (CSAF-04-004). One field reader serves both cases: it reads the
+   parties (CSAF-04-011). One field reader serves both cases: it reads the
    stage-1 object's `exclude_unset` dump when stage 1 passes, and the raw JSON
    when it fails, skipping what cannot be read (CSAF-04-003).
 
@@ -70,10 +91,11 @@ Rules for stage 2:
 Reuse the pinned local copy, the pin record and the generated models; do not add a
 second path to any of them.
 
-- **Import the models from `vultron.wire.csaf.models`.** The root is
-  `CommonSecurityAdvisoryFramework`. They are generated, then `ruff`-fixed and
-  formatted, and `mypy` and `pyright` skip the package; never edit it by hand
-  (CSAF-05-003).
+- **Import the models from `vultron.core.models.csaf`, in every layer.** The
+  domain owns them, so a core record can adopt a CSAF type and the wire imports
+  them from core (ADR-0225). The root is `CommonSecurityAdvisoryFramework`. They
+  are generated, then `ruff`-fixed and formatted, and `pyright` skips the
+  package; never edit it by hand (CSAF-05-003).
 - **Read the pin through `vultron.metadata.csaf.pin.load_pin()`.** The copy
   and its record sit in `third_party/csaf/`, outside `vultron/`, because they
   are third-party files and nothing reads them at runtime. The record
@@ -105,20 +127,23 @@ second path to any of them.
   most documents built to fail a mandatory test, because the mandatory tests are
   not schema checks.
 
-## Following the draft
+## Following the pinned revision
 
-- **One pin.** Record the source repository, commit and draft stage once beside
+- **One pin.** Record the source repository, commit and OASIS stage once beside
   the pinned local copy, and test that `docs/reference/csaf_crosswalk/_csaf_version.md`
   names the same commit (CSAF-05-001).
-- **The draft cannot be told from the document.** Every CSAF 2.1 draft uses the
-  same `$schema` value, so a document written to a newer draft is checked against
+- **The revision cannot be told from the document.** Every CSAF 2.1 revision
+  uses the same `$schema` value, so a document written to a newer one is checked against
   the pin and may read as schema-invalid; stage 2 still reads it.
 - **The watch job compares models, not commits.**
   `.github/workflows/csaf-draft-watch.yml` runs `uv run csaf-draft-watch`
   (`vultron/metadata/csaf/draft_watch/`) over checkouts of the pinned commit and
   the upstream head. It generates models from both schema sets with
   `description`, `$comment` and `examples` dropped, so a reworded description
-  opens nothing, and diffs the profile text and the mandatory-test IDs. A `$ref`
+  opens nothing, and diffs the profile text and the mandatory-test IDs. It maps
+  the `##` stage heading of upstream's `frontmatter.md` to an abbreviation and
+  compares it with `draft_stage`, because a new stage can leave every schema
+  byte-identical; a heading it cannot map is reported, never guessed. A `$ref`
   the pin does not map is reported, never raised. It opens one Task, found again
   by the `csaf-draft-watch` label, and writes nothing while that issue is open
   (CSAF-05-005, CSAF-05-006).

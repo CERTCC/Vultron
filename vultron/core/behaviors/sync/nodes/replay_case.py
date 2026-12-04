@@ -23,9 +23,14 @@ slots (SYNC-18-007).  Split out of ``replay`` (BTND-07-004).
 
 from typing import Any
 
-from vultron.core.behaviors.helpers import DataLayerActionWithPorts
+from vultron.core.behaviors.act_key_ports import optional_act_value
+from vultron.core.behaviors.act_keys import CASE_ID
+from vultron.core.behaviors.helpers import (
+    DataLayerActionWithPorts,
+    PortInformation,
+)
 from vultron.core.models.case_ledger_entry import CaseLedgerEntry
-from vultron.errors import VultronError
+from vultron.errors import VultronValidationError
 
 __all__ = [
     "CaseNamedReplayNode",
@@ -35,26 +40,27 @@ __all__ = [
 ]
 
 
-def replay_case_id(activity: Any, node_name: str) -> str:
+def replay_case_id(activity: object, node_name: str) -> str:
     """Return the case whose ledger a peer's activity asks to have replayed.
 
     The activity's ``replay_case_id``: for a ``Reject(CaseLedgerEntry)`` the
-    rejected entry's case, or the ``target`` of the Reject that names no
-    entry because its sender holds none (SYNC-16-027); for a
-    ``Read(CaseLedgerEntry)`` the case its ``context`` names (SYNC-17-001).
-    Raises ``VultronError`` when the activity names none (BT-HELPER-01).
+    rejected entry's case; for a ``Read(<case>/ledger)`` the case its
+    ``context`` names (SYNC-17-001).
+    Raises ``VultronValidationError`` when the activity names none (BT-HELPER-01).
     """
     case_id = getattr(activity, "replay_case_id", None)
     if isinstance(case_id, str) and case_id:
         return case_id
-    return require_rejected_entry(activity, node_name).case_id
+    return require_rejected_entry(activity, node_name).context
 
 
-def require_rejected_entry(activity: Any, node_name: str) -> CaseLedgerEntry:
+def require_rejected_entry(
+    activity: object, node_name: str
+) -> CaseLedgerEntry:
     """Return the ``CaseLedgerEntry`` a ``Reject(CaseLedgerEntry)`` carries.
 
     Shared by the replay nodes here and ``AnnounceCaseOnGenesisRejectNode``
-    (``genesis_announce.py``). Raises ``VultronError`` when the activity
+    (``genesis_announce.py``). Raises ``VultronValidationError`` when the activity
     carries no entry (BT-HELPER-01: helpers raise, ``update()`` catches).
     """
     entry = getattr(activity, "rejected_entry", None)
@@ -62,7 +68,7 @@ def require_rejected_entry(activity: Any, node_name: str) -> CaseLedgerEntry:
         entry = getattr(activity, "object_", None)
     if isinstance(entry, CaseLedgerEntry):
         return entry
-    raise VultronError(
+    raise VultronValidationError(
         f"{node_name}: activity did not carry a rejected CaseLedgerEntry"
     )
 
@@ -80,15 +86,67 @@ def scoped_keys(scope: str | None, *keys: str) -> dict[str, str]:
     return {key: f"/{scope}/{key}" for key in keys}
 
 
+#: The input port a :class:`CaseNamedReplayNode` reads the tree's case on.
+#: Not named ``case_id``: :class:`~.replay.divergence.FindCaseActorNode`
+#: publishes the case it resolves on an output port of that name.
+_NAMED_CASE_PORT = "named_case_id"
+
+#: The port :class:`CaseNamedReplayNode` adds to every subclass's
+#: ``INPUT_PORTS``, and its binding to ``/case_id`` (BTND-01-008).
+_NAMED_CASE_PORTS: dict[str, PortInformation] = {
+    _NAMED_CASE_PORT: PortInformation(data_type=object, required=False),
+}
+_NAMED_CASE_REMAPPINGS: dict[str, str] = {_NAMED_CASE_PORT: CASE_ID.path}
+
+
 class CaseNamedReplayNode(DataLayerActionWithPorts):
-    """A replay node whose case the tree may name: *case_id*, else the
-    activity's ``replay_case_id`` (SYNC-17-004, SYNC-18-007)."""
+    """A replay node whose case the tree may name: ``/case_id`` when the run
+    holds one (a seed or an earlier node's write), else the activity's
+    ``replay_case_id`` (SYNC-17-004, SYNC-18-007).
 
-    def __init__(
-        self, name: str | None = None, *, case_id: str | None = None
-    ) -> None:
+    The base adds the case port to every subclass's ``INPUT_PORTS`` and binds
+    it to ``/case_id``, so no subclass can leave it out.  A subclass binds
+    its own ports in :meth:`_replay_port_remappings`; defining
+    ``_domain_port_remappings`` itself would drop the case binding, so it
+    raises ``TypeError`` at class creation.  A tree that names the case
+    seeds ``/case_id`` with
+    :func:`~vultron.core.behaviors.act_key_scope.with_act_keys`.
+    """
+
+    INPUT_PORTS: dict[str, PortInformation] = {
+        **DataLayerActionWithPorts.INPUT_PORTS,
+        **_NAMED_CASE_PORTS,
+    }
+
+    def __init_subclass__(cls, **kwargs: Any) -> None:
+        # Runs before PortsMixin.__init_subclass__, so the added port is
+        # validated with the rest (as CaseIdInputPortMixin does).
+        if "_domain_port_remappings" in vars(cls):
+            raise TypeError(
+                f"{cls.__name__}: bind ports in _replay_port_remappings; a"
+                " CaseNamedReplayNode's _domain_port_remappings adds the"
+                " /case_id binding"
+            )
+        cls.INPUT_PORTS = {**cls.INPUT_PORTS, **_NAMED_CASE_PORTS}
+        super().__init_subclass__(**kwargs)
+
+    @classmethod
+    def _domain_port_remappings(cls) -> dict[str, str]:
+        return {**_NAMED_CASE_REMAPPINGS, **cls._replay_port_remappings()}
+
+    @classmethod
+    def _replay_port_remappings(cls) -> dict[str, str]:
+        """The subclass's own port bindings, beside the case's."""
+        return {}
+
+    def __init__(self, name: str | None = None) -> None:
         super().__init__(name=name or self.__class__.__name__)
-        self.case_id = case_id
 
-    def replay_case(self, activity: Any) -> str:
+    def initialise(self) -> None:
+        super().initialise()
+        self.case_id: str | None = optional_act_value(
+            self, CASE_ID, str, port=_NAMED_CASE_PORT
+        )
+
+    def replay_case(self, activity: object) -> str:
         return self.case_id or replay_case_id(activity, self.name)

@@ -23,7 +23,7 @@ after an adopted report (RSH-01-004), in the same act: the adoption also
 authorizes the teardown (ADR-0166).  A replica learns the teardown from the
 committed entries alone and asks nothing (RSH-03-004).
 
-Per RSH-03-001 to RSH-03-004, ADR-0046, ADR-0166.
+Per RSH-03-001 to RSH-03-004, RSH-03-007, ADR-0046, ADR-0166.
 """
 
 import logging
@@ -93,7 +93,7 @@ def pxa_embargo_teardown_bt(
     EMB-07-001/002) and otherwise abandons every open proposal (PROPOSED,
     EMB-16-001).  Each subtree checks its own EM precondition first, so at
     most one of them writes, and only as the CASE_MANAGER (EP-09-008).
-    The termination is ``EARLY`` with a ``THREAT_SIGNAL`` cause naming
+    The termination is early, with a ``THREAT_SIGNAL`` cause naming
     *signals*, or, when they are not known yet, the signals the case carries
     at the write (ADR-0122).
     """
@@ -125,7 +125,7 @@ class _ThreatTerminationSkipConditionNode(DataLayerConditionWithPorts):
     least one of P=True, X=True, or A=True AND an active embargo or an open
     proposal exists (EMB-16-001).
 
-    Per RSH-03-001 to RSH-03-003.
+    Per RSH-03-001 to RSH-03-003, RSH-03-007.
     """
 
     def __init__(
@@ -134,7 +134,7 @@ class _ThreatTerminationSkipConditionNode(DataLayerConditionWithPorts):
         case_id: str | None,
         name: str | None = None,
         use_datalayer_fallback: bool = False,
-    ):
+    ) -> None:
         super().__init__(name=name or self.__class__.__name__)
         self.status_obj = status_obj
         self.case_id = case_id
@@ -150,10 +150,7 @@ class _ThreatTerminationSkipConditionNode(DataLayerConditionWithPorts):
         case_obj = self.datalayer.read_case(self.case_id)
         if case_obj is None:
             return None
-        try:
-            return case_obj.current_status
-        except ValueError, IndexError:
-            return None
+        return case_obj.current_status_or_none
 
     def _threat_present(self) -> bool:
         """Return True if pxa state has at least one of P, X, or A set."""
@@ -220,7 +217,7 @@ class ThreatTerminationBranchNode(py_trees.composites.Selector):
     - Child 2 ``TeardownSelector``: SUCCESS on teardown; FAILURE on routing
       prerequisites absent or dispatch failure (BT-14-001).
 
-    Per RSH-03-001 to RSH-03-004, ADR-0046, ADR-0166.
+    Per RSH-03-001 to RSH-03-004, RSH-03-007, ADR-0046, ADR-0166.
     """
 
     def __init__(
@@ -229,7 +226,7 @@ class ThreatTerminationBranchNode(py_trees.composites.Selector):
         case_id: str | None,
         name: str | None = None,
         use_datalayer_fallback: bool = False,
-    ):
+    ) -> None:
         super().__init__(name=name or self.__class__.__name__, memory=False)
         result_out: dict[str, object] = {}
         # The signals of the triggering status when it names them; else the

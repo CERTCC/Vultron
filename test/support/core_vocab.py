@@ -69,6 +69,14 @@ def restore_core_registries() -> Iterator[None]:
 PINNED_INSTANT = datetime(2026, 1, 2, 3, 4, 5, tzinfo=UTC)
 
 
+#: Optional content an entry's own rule requires one of, by vocabulary name.
+#: A product status states at least one CSAF list, remediation or flag
+#: (CM-37-004), so its minimum names one list.
+REQUIRED_CONTENT: dict[str, dict[str, Any]] = {
+    "ProductStatus": {"product_status": ["unknown"]},
+}
+
+
 def import_all_core_models() -> None:
     """Import every module under ``vultron.core.models`` so registries fill."""
     import vultron.core.models as models_pkg
@@ -128,6 +136,7 @@ def build_core_vocab(
         if not issubclass(base_cls, CoreObject):
             continue
         kwargs = minimal_kwargs(base_cls)
+        kwargs.update(REQUIRED_CONTENT.get(name, {}))
         kwargs["id_"] = f"urn:test:{name.lower()}:{id_suffix}"
         kwargs.update(extra or {})
         try:

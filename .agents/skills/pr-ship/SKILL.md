@@ -16,9 +16,9 @@ description: >
 Single entry point for the full triage → execute → verify pipeline. Run this
 after pushing a branch with an open PR and let it complete. The only expected
 pauses are in execute: the two gates, a `defer-ask` (may I defer this?) and an
-`inversion-halt` (a premise was overturned), and a decision a fix needs
-(`completeness-doctrine.md` § "Ask, Then Finish"). All other steps run
-unattended.
+`inversion-halt` (a premise was overturned), and a decision a fix needs that
+`deciding-and-queuing.md` queues (`completeness-doctrine.md` § "Ask, Then
+Finish"); execute builds its choice meanwhile. All other steps run unattended.
 
 ## Quick Start
 
@@ -93,7 +93,7 @@ conflict sends nothing back: verify does not require the base tip (PAD-18-005).
 for user input between steps. When a sub-skill returns, proceed immediately to
 the next step without pausing. The only valid mid-pipeline stops are inside
 pr-execute: its two gate prompts, `defer-ask` and `inversion-halt`, and a
-decision a fix needs. Every other step transition is automatic.
+queued decision a fix needs. Every other step transition is automatic.
 
 ## Workflow
 
@@ -166,11 +166,13 @@ If resuming past execute: print `⏩ Skipping execute — artifact found at .cla
 
 Otherwise: invoke the `pr-execute` skill with the PR number.
 
-If execute pauses for a `defer-ask`, an `inversion-halt`, or a decision a fix
-needs: wait for the user's response, then continue. On silence, execute applies
-its own rule (fix-now for a defer-ask, or hold the PR if it cannot be finished;
-halt the PR for an inversion-halt or an unanswered decision, recorded as
-`outcome: halted` with the question stated on the PR). These are the only
+If execute pauses for a `defer-ask`, an `inversion-halt`, or a queued decision a
+fix needs: wait for the user's response, then continue. On silence, execute
+applies its own rule (fix-now for a defer-ask, or hold the PR if it cannot be
+finished; for an inversion-halt, or a queued decision that holds the PR
+(`deciding-and-queuing.md` § 7), keep the built choice and halt the PR,
+recorded as `outcome: halted` with the question stated on the PR; any other
+queued decision stays in the body and the PR proceeds). These are the only
 interactive pauses in the pipeline. An unsupervised `pr-ship` never files a
 deferral issue, or a Concern in place of the decision, as a way to proceed.
 
@@ -192,9 +194,11 @@ Before invoking it, check that the PR is no longer a draft:
 gh pr view <number> --json isDraft --jq .isDraft
 ```
 
-If it still reads `true` and the execute artifact recorded
-`final_ci_status: "passing"`, the transition execute owed was missed — make it
-now (PAD-18-029):
+If it still reads `true`, the execute artifact recorded
+`final_ci_status: "passing"`, no result is `outcome: halted`, and the body
+carries no `**Queued, holds this PR:**` item (PAD-21-008, counted by the
+check in `shared/deciding-and-queuing.md` § 7), the
+transition execute owed was missed — make it now (PAD-18-029):
 
 ```bash
 gh pr ready <number>
@@ -203,7 +207,9 @@ gh pr ready <number>
 This is the resume path's backstop,
 not a second decision: the condition comes from execute's recorded CI result,
 never re-derived here. If `final_ci_status` is anything else, leave the draft
-alone and let verify report `PR-IS-DRAFT`: CI has not passed on this head.
+alone and let verify report `PR-IS-DRAFT`: CI has not passed on this head. A
+halted result keeps the PR a draft on purpose (`pr-execute` § "A halted
+run").
 
 Then invoke the `pr-verify` skill with the PR number.
 
@@ -315,7 +321,7 @@ the pipeline runs:
 | Phase | Check | Role |
 |---|---|---|
 | `pr-triage` Phase 12 | Read merge state, emit a FAIL finding | Early warning; recorded in `pr_metadata` |
-| `pr-execute` Phase 5 (CI Loop) | Merge the base locally **only** on conflict (`CONFLICTING`, `DIRTY`, or `git merge-tree` finds one), resolve, and gate with the tests for the conflicted files (`targeted-tests --paths`); clear GitHub's `BEHIND` with `gh pr update-branch`; record an overlap as `deferred`, never merge for it (PAD-18-004, ADR-0209) | The only phase that **fixes** conflicts. Runs after all other mutation so execute's own fixes are included. Does not loop back when the base moves during the CI wait |
+| `pr-execute` Phase 5 (CI Loop) | Merge the base locally **only** on conflict (`CONFLICTING`, `DIRTY`, or `git merge-tree` finds one), resolve, and gate with the tests for the conflicted files (`targeted-tests --paths`); clear GitHub's `BEHIND` with `gh pr update-branch`; record an overlap as `deferred`, never merge for it (PAD-18-004, ADR-0221) | The only phase that **fixes** conflicts. Runs after all other mutation so execute's own fixes are included. Does not loop back when the base moves during the CI wait |
 | `pr-verify` Phase 2 | Live re-check as a hard gate | The **authoritative** answer. Blocks `READY-TO-MERGE` on `CONFLICTING`, `DIRTY`, or GitHub's `BEHIND` — never on its own base-tip comparison (PAD-18-005) |
 
 Execute resolves rather than verify because verify is a read-only reporter by

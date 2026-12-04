@@ -14,7 +14,7 @@
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
 """When a participant last asked for a case it does not hold (SYNC-15-021).
 
-A participant that receives an ``Announce(CaseLedgerEntry)`` for a case it
+A participant that receives an ``Add(CaseLedgerEntry)`` for a case it
 does not hold yet holds the ``Announce`` (SYNC-15-004) and asks the
 CASE_MANAGER for the case and its whole ledger with a genesis Reject: a
 ``Reject(CaseLedgerEntry)`` with ``last_accepted_hash=""`` (SYNC-15-001).  One
@@ -33,7 +33,7 @@ Spec: SYNC-15-016, SYNC-15-021, SYNC-15-023.
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Any, Literal
+from typing import Literal
 
 from pydantic import Field, model_validator
 
@@ -54,7 +54,7 @@ class GenesisRejectRecord(CoreRecord):
             the case.
     """
 
-    type_: Literal["GenesisRejectRecord"] = Field(  # type: ignore[assignment]
+    type_: Literal["GenesisRejectRecord"] = Field(
         default="GenesisRejectRecord",
         validation_alias="type",
         serialization_alias="type",
@@ -72,7 +72,7 @@ class GenesisRejectRecord(CoreRecord):
 
     @model_validator(mode="before")
     @classmethod
-    def _set_id(cls, data: Any) -> Any:
+    def _set_id(cls, data: object) -> object:
         """Derive ``id_`` from ``case_id``."""
         if not isinstance(data, dict):
             return data

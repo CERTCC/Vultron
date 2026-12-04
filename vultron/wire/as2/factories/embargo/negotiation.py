@@ -18,6 +18,7 @@ Spec: ``specs/activity-factories.yaml`` AF-01-001 through AF-04-003.
 """
 
 from datetime import datetime, timedelta
+from typing import Any
 
 from vultron.core.models._helpers import _as_id, as_utc
 from vultron.core.models.rsvp_deadline import (
@@ -85,7 +86,7 @@ def em_propose_embargo_activity(
     *,
     at: datetime,
     invitee: str | None = None,
-    **kwargs,
+    **kwargs: Any,
 ) -> as_Invite:
     """Build an Invite(EmbargoEvent) — the EP/EV message.
 
@@ -194,7 +195,7 @@ def em_accept_embargo_activity(
     context: as_VulnerabilityCaseRef | None = None,
     *,
     at: datetime,
-    **kwargs,
+    **kwargs: Any,
 ) -> as_Accept:
     """Build an Accept(_EmProposeEmbargoActivity) — a Participant's consent.
 
@@ -239,7 +240,7 @@ def em_reject_embargo_activity(
     context: as_VulnerabilityCaseRef | None = None,
     *,
     at: datetime,
-    **kwargs,
+    **kwargs: Any,
 ) -> as_Reject:
     """Build a Reject(_EmProposeEmbargoActivity) — a refusal of the terms.
 
@@ -286,7 +287,7 @@ def em_undo_embargo_invite_activity(
     context: as_VulnerabilityCaseRef | None = None,
     *,
     at: datetime,
-    **kwargs,
+    **kwargs: Any,
 ) -> as_Undo:
     """Build an Undo(_EmProposeEmbargoActivity): withdraw an Invite one sent.
 

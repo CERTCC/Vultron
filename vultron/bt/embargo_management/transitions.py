@@ -48,7 +48,7 @@ q_em_to_X = state_change(key="q_em", transition=_to_X)
 q_em_R_to_A = state_change(key="q_em", transition=_R_to_A)
 
 
-def main():
+def main() -> None:
     for x in [
         q_em_to_P,
         q_em_to_N,

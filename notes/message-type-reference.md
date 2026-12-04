@@ -60,9 +60,9 @@ before claiming a shorthand maps to a wire form.
   retiring either form.
 - **`EP` is `Invite(EmbargoEvent)[target=Actor, context=VulnerabilityCase]` and nothing
   else**
-  (MSM-02-001). `Announce(EmbargoEvent)` reports the terms in force, or that a Case
-  Owner's termination has been applied, and does not propose, so it is not
-  tagged `EP`. The proposal carries its terms inline;
+  (MSM-02-001). The CASE_MANAGER's `Announce(<the Update>)` of an embargo's end or
+  shorter revision reports an admitted act and does not propose, so it is not
+  tagged `EP` (ADR-0212). The proposal carries its terms inline;
   a separate `Create(Event)` is not a protocol message (VAM-01-019, ADR-0137).
 - **`GI` is an open umbrella** (MSM-04-001/002). Do not write as though the
   current split-off set is complete, and do not count it in prose (MS-16-002).
@@ -170,8 +170,8 @@ how-to tree.
   directory and copy files across — that workaround existed because the
   generator used to randomize ids and timestamps, and it no longer does.
 - **An example must be dispatchable.** Set every discriminator field its
-  `ActivityPattern` requires (`object_`, `target_`, `context_`); there is no
-  `origin_` field, so `origin` never affects dispatch.
+  `ActivityPattern` requires (`object_`, `target_`, `origin_`, `context_`):
+  a case in `target` does not satisfy an `origin_` constraint.
   `test/architecture/test_vocab_examples_dispatchable.py` requires each example
   to match exactly one pattern and asserts its collected count (DF-09-009).
 - **Do not narrow the collector.** It takes every function with zero *required*

@@ -14,11 +14,14 @@
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
 """Case activities that create, update, announce or add content to a case."""
 
-from typing import ClassVar
+from typing import ClassVar, Self
 
-from pydantic import Field
+from pydantic import Field, model_validator
 
 from vultron.primitives import NonEmptyString
+from vultron.wire.as2.vocab.activities._status_history import (
+    require_status_history_add,
+)
 from vultron.wire.as2.vocab.base.objects.activities.transitive import (
     as_Add,
     as_Announce,
@@ -26,8 +29,13 @@ from vultron.wire.as2.vocab.base.objects.activities.transitive import (
     as_Update,
 )
 from vultron.wire.as2.vocab.base.objects.object_types import as_Note
+from vultron.wire.as2.vocab.objects.case_participant import (
+    as_CaseParticipantRef,
+)
 from vultron.wire.as2.vocab.objects.case_reference import as_CaseReference
 from vultron.wire.as2.vocab.objects.case_status import as_CaseStatus
+from vultron.wire.as2.vocab.objects.product import as_Product
+from vultron.wire.as2.vocab.objects.product_status import as_ProductStatus
 from vultron.wire.as2.vocab.objects.vulnerability_case import (
     as_VulnerabilityCase,
     as_VulnerabilityCaseRef,
@@ -54,42 +62,40 @@ class _AddReportToCaseActivity(as_Add):
         ..., validation_alias="object", serialization_alias="object"
     )
     target: as_VulnerabilityCaseRef = None
-    # The report's Offer provenance, carried on the CASE_MANAGER's
-    # ``add_report_to_case`` entry for the case's participants, who were never
-    # sent the Offer (CP-01-007, CM-11-020).  The same pair, and the same
-    # wire keys, as ``as_CaseProposal.offer_id``/``offer_actor_id``.
-    offer_id: NonEmptyString | None = Field(
+    # The id of the Offer(VulnerabilityReport) the report arrived in, carried
+    # on the CASE_MANAGER's ``add_report_to_case`` entry for the case's
+    # participants, who were never sent the Offer (CP-01-007, CM-11-020).
+    # By id only: the entry fans out to every participant, and the Offer is
+    # the Reporter's message to its receiver.  The Offer's sender is the
+    # report's ``attributedTo``.  AS2's ``inReplyTo`` names it, as on
+    # ``as_CaseProposal`` (#6419).
+    in_reply_to: NonEmptyString | None = Field(
         default=None,
-        validation_alias="offerId",
-        serialization_alias="offerId",
-        description="URI of the Offer(VulnerabilityReport) the report arrived in.",
-    )
-    offer_actor_id: NonEmptyString | None = Field(
-        default=None,
-        validation_alias="offerActorId",
-        serialization_alias="offerActorId",
-        description="URI of the actor that sent the Offer named by offer_id.",
+        validation_alias="inReplyTo",
+        serialization_alias="inReplyTo",
+        description="Id of the Offer(VulnerabilityReport) the report arrived in.",
     )
 
 
-# add CaseParticipant to VulnerabilityCase
-# see _AddParticipantToCaseActivity in case_participant.py
-
-
-# add CaseStatus to VulnerabilityCase
+# add CaseStatus to <case>/statuses
 class _AddStatusToCaseActivity(as_Add):
-    """Add a CaseStatus to a VulnerabilityCase.
-    This should only be performed by the case owner.
-    Other case participants can add a case status to their participant record, which the case
-    owner should then add to the case if appropriate.
-    object_: as_CaseStatus
-    target: as_VulnerabilityCase
+    """Add a CaseStatus to the case's status history (ADR-0204).
+
+    Only the CASE_MANAGER sends it (RSH-04-001).  ``target`` is
+    ``<case>/statuses``, the ordered history whose newest item is the case's
+    current status, and ``context`` is that same case.  A participant reports
+    a case status inside its own ``Add(ParticipantStatus)`` (RSH-04-007).
     """
 
     object_: as_CaseStatus = Field(
         ..., validation_alias="object", serialization_alias="object"
     )
-    target: as_VulnerabilityCaseRef = None
+    target: NonEmptyString
+
+    @model_validator(mode="after")
+    def _names_its_case_status_history(self) -> Self:
+        require_status_history_add(self, case_history=True)
+        return self
 
 
 # add a VulnerabilityItem or a CaseReference to a VulnerabilityCase
@@ -128,6 +134,85 @@ class _AddCaseReferenceToCaseActivity(as_Add):
         ..., validation_alias="object", serialization_alias="object"
     )
     target: as_VulnerabilityCaseRef = None
+
+
+class _UpdateVulnerabilityItemActivity(as_Update):
+    """A change to one of a case's vulnerability items (CM-34-002, CM-34-007).
+
+    Two acts take this shape.  A participant's proposed change, carried
+    inside its ``Offer`` to the CASE_MANAGER, states only the fields it
+    changes (CM-34-002).  The CASE_MANAGER's own record of a change it
+    admitted, labelled ``update_vulnerability_item``, carries the revised
+    item in full (CLP-07-021).  ``context`` names the case.  The registry
+    recognizes it, but no received use case handles it (ADR-0140): a
+    participant takes the revised item from the ledger.
+
+    object_: as_VulnerabilityItem
+    """
+
+    object_: as_VulnerabilityItem = Field(
+        ..., validation_alias="object", serialization_alias="object"
+    )
+
+
+class _AddProductToParticipantActivity(as_Add):
+    """A product added to its vendor's participant record (CM-36-001).
+
+    The ``Add`` targets the vendor's participant record, which holds the
+    product, and ``context`` names the case.  Two acts take this shape.  A
+    participant's proposed product, carried in full inside its ``Offer`` to
+    the CASE_MANAGER (CM-36-005).  The CASE_MANAGER's own record of a
+    product it admitted, labelled ``add_product_to_participant``
+    (CLP-07-021).  The registry recognizes it, but no received use case
+    handles it (ADR-0140): a participant takes the product from the ledger.
+
+    object_: as_Product
+    target: as_CaseParticipant
+    """
+
+    object_: as_Product = Field(
+        ..., validation_alias="object", serialization_alias="object"
+    )
+    target: as_CaseParticipantRef = None
+
+
+class _AddProductStatusToParticipantActivity(as_Add):
+    """A product status added to its vendor's participant record (CM-37-003).
+
+    ``Add(ProductStatus)[target=CaseParticipant]``: an author's status of a
+    product the vendor's record holds, carried in full, sent to the
+    CASE_MANAGER, which admits it whole or refuses it whole.  ``context``
+    names the case.  The admitted ``Add`` is the act's own ledger entry, so
+    a participant takes the status from the ledger (CLP-07-013).
+
+    object_: as_ProductStatus
+    target: as_CaseParticipant
+    """
+
+    object_: as_ProductStatus = Field(
+        ..., validation_alias="object", serialization_alias="object"
+    )
+    target: as_CaseParticipantRef = None
+
+
+class _UpdateProductActivity(as_Update):
+    """A change to a product a vendor's participant record holds (CM-36-007).
+
+    Two acts take this shape.  A participant's proposed change, carried
+    inside its ``Offer`` to the CASE_MANAGER, carries the product's id, its
+    name and only the other fields it changes (CM-36-005).  The
+    CASE_MANAGER's own record of a change it admitted, labelled
+    ``update_product``, carries the revised product in full (CLP-07-021).
+    ``context`` names the case.  The registry recognizes it, but no received
+    use case handles it (ADR-0140): a participant takes the revised product
+    from the ledger.
+
+    object_: as_Product
+    """
+
+    object_: as_Product = Field(
+        ..., validation_alias="object", serialization_alias="object"
+    )
 
 
 ########################################################################################

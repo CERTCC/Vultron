@@ -23,6 +23,7 @@ Spec: ``specs/activity-factories.yaml`` AF-01-001 through AF-04-003.
 """
 
 from datetime import datetime
+from typing import Any
 
 from vultron.core.models._helpers import authored_times
 from vultron.core.models.actor import CoreActor
@@ -61,10 +62,10 @@ from vultron.wire.as2.vocab.objects.vulnerability_case import (
 def recommend_actor_activity(
     recommended: as_Actor | CoreActor | str,
     target: as_VulnerabilityCaseRef | None = None,
-    suggested_roles: list[str] | None = None,
+    roles: list[str] | None = None,
     *,
     at: datetime,
-    **kwargs,
+    **kwargs: Any,
 ) -> as_Offer:
     """Build an Offer(Actor)[target=VulnerabilityCase] — actor recommendation.
 
@@ -79,6 +80,8 @@ def recommend_actor_activity(
             (AKM-05-017).
         target: The ``VulnerabilityCase`` (or its URI) for which the
             actor is being recommended.
+        roles: The CVD roles the recommender proposes the actor hold in the
+            case, carried as ``roles`` (CM-16-003).
         **kwargs: Optional AS2 fields forwarded to the constructor
             (e.g. ``actor`` for the recommending party).
 
@@ -95,7 +98,7 @@ def recommend_actor_activity(
         lambda: {
             "object_": carried_actor(recommended),
             "target": case_target_ref(target),
-            "suggested_roles": suggested_roles,
+            "roles": roles,
             **with_case_context(kwargs, target),
         },
     )
@@ -106,7 +109,7 @@ def accept_actor_recommendation_activity(
     target: as_VulnerabilityCaseRef | None = None,
     *,
     at: datetime,
-    **kwargs,
+    **kwargs: Any,
 ) -> as_Accept:
     """Build an Accept(_RecommendActorActivity).
 
@@ -149,7 +152,7 @@ def reject_actor_recommendation_activity(
     target: as_VulnerabilityCaseRef | None = None,
     *,
     at: datetime,
-    **kwargs,
+    **kwargs: Any,
 ) -> as_Reject:
     """Build a Reject(_RecommendActorActivity).
 
@@ -188,16 +191,16 @@ def offer_case_participant_activity(
     roles: list[CVDRole] | None = None,
     *,
     at: datetime,
-    **kwargs,
+    **kwargs: Any,
 ) -> as_Offer:
     """Build an Offer(CaseParticipant)[target=VulnerabilityCase] for the Case Owner.
 
     Transforms the original ``Offer(Actor)[target=VulnerabilityCase]``
     recommendation into a typed
     ``Offer(CaseParticipant)[target=VulnerabilityCase]``, its participant
-    carrying ``roles=[VENDOR]``, addressed to the Case Owner.  ``origin`` in
-    ``kwargs`` SHOULD carry the ID of the original
-    ``Offer(Actor)[target=VulnerabilityCase]`` for causal traceability
+    carrying ``roles=[VENDOR]``, addressed to the Case Owner.  ``in_reply_to``
+    in ``kwargs`` names the original ``Offer(Actor)[target=VulnerabilityCase]``,
+    the suggestion the forward answers, and the forward sets no ``origin``
     (CM-16-004).
 
     Args:
@@ -205,7 +208,7 @@ def offer_case_participant_activity(
         target: The ``VulnerabilityCase`` (or its URI).
         roles: Roles to assign; defaults to ``[CVDRole.VENDOR]`` (CM-16-003).
         **kwargs: Optional AS2 fields forwarded to the constructor
-            (e.g. ``actor``, ``to``, ``origin``).
+            (e.g. ``actor``, ``to``, ``in_reply_to``).
 
     Returns:
         An ``as_Offer`` whose ``object_`` is a ``as_CaseParticipant``.
@@ -237,7 +240,7 @@ def accept_case_participant_offer_activity(
     target: as_VulnerabilityCaseRef | None = None,
     *,
     at: datetime,
-    **kwargs,
+    **kwargs: Any,
 ) -> as_Accept:
     """Build an Accept(_OfferCaseParticipantActivity) from the Case Owner.
 
@@ -276,7 +279,7 @@ def reject_case_participant_offer_activity(
     target: as_VulnerabilityCaseRef | None = None,
     *,
     at: datetime,
-    **kwargs,
+    **kwargs: Any,
 ) -> as_Reject:
     """Build a Reject(_OfferCaseParticipantActivity) from the Case Owner.
 

@@ -78,9 +78,19 @@ logger = logging.getLogger(__name__)
 
 #: The JSON-LD context that defines the proof terms (FEP-8b32).
 DATA_INTEGRITY_CONTEXT = "https://w3id.org/security/data-integrity/v2"
-#: The JSON-LD context that defines the key terms an actor profile publishes:
-#: ``assertionMethod``, ``Multikey``, ``controller``, ``publicKeyMultibase``.
+#: The JSON-LD context that defines the ``Multikey`` an actor profile
+#: publishes, and its scoped ``controller`` and ``publicKeyMultibase``.
 MULTIKEY_CONTEXT = "https://w3id.org/security/multikey/v1"
+#: The W3C Controlled Identifiers v1 context: the one an actor profile cites
+#: that defines ``assertionMethod`` at top level.  Multikey v1 does not, and
+#: data-integrity v2 defines it only as a ``proofPurpose`` value.
+CONTROLLED_IDENTIFIERS_CONTEXT = "https://www.w3.org/ns/cid/v1"
+#: The external contexts an actor profile adds after its own, in order
+#: (ENC-01-002): together they define every key term the profile publishes.
+PROFILE_KEY_CONTEXTS: tuple[str, ...] = (
+    MULTIKEY_CONTEXT,
+    CONTROLLED_IDENTIFIERS_CONTEXT,
+)
 PROOF_TYPE = "DataIntegrityProof"
 CRYPTOSUITE = "eddsa-jcs-2022"
 PROOF_PURPOSE = "assertionMethod"
@@ -264,7 +274,7 @@ def _decode_base58btc(value: str) -> bytes | None:
     return base58.b58decode(value[1:])
 
 
-def load_json(text: str | bytes) -> Any:
+def load_json(text: str | bytes) -> object:
     """Parse JSON text that is to be verified or signed.
 
     Refuses what parsers disagree on, so the verifier canonicalizes the same
@@ -355,7 +365,7 @@ def _refuse_duplicate_keys(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
     return result
 
 
-def _refuse_constant(name: str) -> Any:
+def _refuse_constant(name: str) -> NoReturn:
     raise VultronJsonSyntaxError(f"JSON number {name} is not allowed")
 
 
@@ -368,7 +378,9 @@ def _finite_float(text: str) -> float:
     return value
 
 
-def canonicalize(value: Any) -> bytes:
+# ``rfc8785`` refuses a value JSON cannot carry, and this relies on that
+# refusal, so it takes any value: only ``Any`` passes one to ``rfc8785.dumps``.
+def canonicalize(value: Any) -> bytes:  # noqa: ANN401
     """The RFC 8785 (JCS) canonical form of *value*.
 
     This is not the ledger hash's canonical form, which is not JCS.
@@ -390,7 +402,7 @@ def canonicalize(value: Any) -> bytes:
         ) from error
 
 
-def with_context(context: Any, entry: str) -> list[Any]:
+def with_context(context: object, entry: str) -> list[Any]:
     """*context* as a list that ends with *entry* unless it already has it.
 
     A single context becomes a list, an absent one a list of *entry* alone,
@@ -403,7 +415,7 @@ def with_context(context: Any, entry: str) -> list[Any]:
     return entries
 
 
-def _hash_data(proof_config: Mapping[str, Any], document: Any) -> bytes:
+def _hash_data(proof_config: Mapping[str, Any], document: object) -> bytes:
     """The ``eddsa-jcs-2022`` signing input: both hashes, options first."""
     return (
         hashlib.sha256(canonicalize(proof_config)).digest()
@@ -633,13 +645,13 @@ def _single_proof(document: Mapping[str, Any]) -> Mapping[str, Any]:
     return proof
 
 
-def _context_entries(context: Any) -> list[Any]:
+def _context_entries(context: object) -> list[Any]:
     if context is None:
         return []
     return list(context) if isinstance(context, list) else [context]
 
 
-def _is_timestamp(value: Any) -> bool:
+def _is_timestamp(value: object) -> bool:
     """Whether *value* is a ``created`` time both sign and verify accept."""
     if not isinstance(value, str) or not _TIMESTAMP_TEXT.fullmatch(value):
         return False
@@ -729,11 +741,13 @@ def verify(document: Mapping[str, Any], public_key_multibase: str) -> None:
 
 
 __all__ = [
+    "CONTROLLED_IDENTIFIERS_CONTEXT",
     "CRYPTOSUITE",
     "DATA_INTEGRITY_CONTEXT",
     "KEY_FRAGMENT",
     "MAX_JSON_DEPTH",
     "MULTIKEY_CONTEXT",
+    "PROFILE_KEY_CONTEXTS",
     "PROOF_PURPOSE",
     "PROOF_TYPE",
     "SigningKey",

@@ -17,7 +17,9 @@ import subprocess
 import tempfile
 import threading
 import time
+from collections.abc import Iterator, Mapping, Sequence
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -38,6 +40,7 @@ from vultron.metadata.planning.ci_mirror._run import (
     DEFAULT_TIMEOUT,
     LOCK_WAIT,
     STEP_SHELL,
+    CheckResult,
     CheckStatus,
     PlannedCheck,
     heavy_ceiling,
@@ -88,11 +91,13 @@ def _private_tempdir(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
         ("x.md", (), False),
     ],
 )
-def test_path_filters_follow_github_rules(path, patterns, expected):
+def test_path_filters_follow_github_rules(
+    path: str, patterns: tuple, expected: bool
+) -> None:
     assert matches_filter(path, patterns) is expected
 
 
-def test_a_trigger_runs_only_for_its_branches_and_paths():
+def test_a_trigger_runs_only_for_its_branches_and_paths() -> None:
     trigger = PullRequestTrigger(("main",), ("src/**",), None)
 
     assert trigger.runs_for("main", ["src/a.py"])
@@ -100,7 +105,7 @@ def test_a_trigger_runs_only_for_its_branches_and_paths():
     assert not trigger.runs_for("release", ["src/a.py"])
 
 
-def test_paths_ignore_runs_when_any_path_is_not_ignored():
+def test_paths_ignore_runs_when_any_path_is_not_ignored() -> None:
     trigger = PullRequestTrigger(None, None, ("docs/**",))
 
     assert trigger.runs_for("main", ["docs/a.md", "src/a.py"])
@@ -143,7 +148,7 @@ def _plan(
 
 
 @pytest.mark.spec("PAD-18-021")
-def test_a_verbatim_check_runs_its_steps_own_script():
+def test_a_verbatim_check_runs_its_steps_own_script() -> None:
     planned = _plan(MirrorCheck("lint", _KEY))
 
     assert planned.status is None
@@ -151,21 +156,21 @@ def test_a_verbatim_check_runs_its_steps_own_script():
     assert planned.cwd == "sub"
 
 
-def test_a_github_expression_in_step_env_is_dropped():
+def test_a_github_expression_in_step_env_is_dropped() -> None:
     planned = _plan(MirrorCheck("lint", _KEY, env={"PR": "{pr}"}), pr="7")
 
     assert planned.env == {"KEEP": "1", "PR": "7"}
 
 
 @pytest.mark.spec("PAD-18-021")
-def test_a_check_whose_workflow_would_not_run_is_not_triggered():
+def test_a_check_whose_workflow_would_not_run_is_not_triggered() -> None:
     planned = _plan(MirrorCheck("lint", _KEY), changed=("docs/a.md",))
 
     assert planned.status is CheckStatus.NOT_TRIGGERED
     assert planned.argv is None
 
 
-def test_a_narrowed_check_needs_a_changed_path_in_its_set():
+def test_a_narrowed_check_needs_a_changed_path_in_its_set() -> None:
     check = MirrorCheck("lint", _KEY, paths=("src/b.py",), narrowed="slow")
 
     planned = _plan(check)
@@ -175,7 +180,7 @@ def test_a_narrowed_check_needs_a_changed_path_in_its_set():
     assert _plan(check, changed=("src/b.py",)).status is None
 
 
-def test_a_check_that_needs_a_pr_waits_for_one():
+def test_a_check_that_needs_a_pr_waits_for_one() -> None:
     check = MirrorCheck("owners", _KEY, needs_pr=True)
 
     assert _plan(check).status is CheckStatus.NOT_APPLICABLE
@@ -183,7 +188,7 @@ def test_a_check_that_needs_a_pr_waits_for_one():
 
 
 @pytest.mark.spec("PAD-18-021")
-def test_a_missing_tool_blocks():
+def test_a_missing_tool_blocks() -> None:
     planned = _plan(
         MirrorCheck("lint", _KEY, tool="actionlint"), tool_found=False
     )
@@ -192,21 +197,21 @@ def test_a_missing_tool_blocks():
     assert planned.status.blocks
 
 
-def test_a_check_naming_a_step_that_no_longer_runs_blocks():
+def test_a_check_naming_a_step_that_no_longer_runs_blocks() -> None:
     planned = _plan(MirrorCheck("gone", "ci.yml::job::Removed"))
 
     assert planned.status is CheckStatus.FAILED
     assert "registry is stale" in planned.reason
 
 
-def test_a_skipped_check_is_reported_and_does_not_block():
+def test_a_skipped_check_is_reported_and_does_not_block() -> None:
     planned = _plan(MirrorCheck("lint", _KEY), skip=("lint",))
 
     assert planned.status is CheckStatus.SKIPPED
     assert not planned.status.blocks
 
 
-def test_a_command_is_filled_from_the_placeholders():
+def test_a_command_is_filled_from_the_placeholders() -> None:
     check = MirrorCheck(
         "x", _KEY, command=("tool", "--base", "{base}"), note="n"
     )
@@ -214,7 +219,7 @@ def test_a_command_is_filled_from_the_placeholders():
     assert _plan(check).argv == ("tool", "--base", "main")
 
 
-def test_a_builder_with_nothing_to_read_is_not_triggered():
+def test_a_builder_with_nothing_to_read_is_not_triggered() -> None:
     check = MirrorCheck("x", _KEY, command=lambda _context: None, note="n")
 
     assert _plan(check).status is CheckStatus.NOT_TRIGGERED
@@ -228,7 +233,6 @@ def test_a_builder_with_nothing_to_read_is_not_triggered():
 #: fail here, and the parity test (PAD-18-022) refuses a key naming no step,
 #: so neither can go stale unnoticed.
 _CI_OWNED_STEPS = (
-    "python-app.yml::lint-pyright::Type-check with pyright",
     "spec-check.yml::spec-tests::Run spec_corpus pytest suite",
     "guard-tests.yml::guard-tests::Run the guard tests",
     "docs-build-check.yml::docs-build-check::Build Site > Build Site",
@@ -259,6 +263,30 @@ def test_the_mirror_leaves_cis_expensive_checks_to_ci(step: str) -> None:
     assert "PAD-18-023" in reason, reason
 
 
+@pytest.mark.spec("PAD-18-026")
+@pytest.mark.spec("PAD-18-027")
+def test_the_mirror_runs_pyright_on_the_changed_files_only() -> None:
+    """CI's pyright step is mirrored by its changed-file slice, never by a
+    whole-project run, and shares the linter step's memo (PAD-18-021)."""
+    [check] = [c for c in MIRROR_CHECKS if c.step and "lint-pyright" in c.step]
+    assert check.step not in EXCLUSIONS
+    assert check.command is not None
+    assert not callable(check.command)
+    command = tuple(check.command)
+
+    cut = command.index("--") + 1
+    # The memo key carries the base, so a pass on one base skips no other.
+    assert command[:3] == ("bash", RUN_IF_CHANGED, "pyright-changed-{base}")
+    assert command[cut:] == (
+        "uv",
+        "run",
+        "pyright-changed",
+        "--base",
+        "{base}",
+    )
+    assert "PAD-18-026" in check.note
+
+
 #: Diffs a command builder is probed with: Markdown alone and a lint config,
 #: the two branches ``markdownlint_command`` has. A builder's command is as
 #: much a command as a literal one.
@@ -279,9 +307,9 @@ def _resolved_commands() -> dict[str, tuple[str, ...]]:
     for check in MIRROR_CHECKS:
         if check.command is None:
             step = steps.get(check.step) if check.step else None
-            assert step is not None and step.run is not None, (
-                f"{check.id}: no command and no step run: script"
-            )
+            failure = f"{check.id}: no command and no step run: script"
+            assert step is not None, failure
+            assert step.run is not None, failure
             resolved[check.id] = (step.run,)
         elif callable(check.command):
             builder = check.command
@@ -303,7 +331,9 @@ def _resolved_commands() -> dict[str, tuple[str, ...]]:
 #: are marker-selected — ``-m ""`` for the full tiers, ``-m spec_corpus`` for
 #: the spec corpus — so marker selection is the bar.
 _FORBIDDEN_COMMAND = (
-    ("pyright", re.compile(r"(?<![\w./-])pyright(?![\w:])")),
+    # Whole-project pyright. `pyright-changed`, the changed-file slice the
+    # mirror runs in its place, is a longer name, not a call (PAD-18-026).
+    ("pyright", re.compile(r"(?<![\w./-])pyright(?![\w:-])")),
     ("a marker-selected pytest suite", re.compile(r"pytest\b.*\s-m\s")),
     ("the site build", re.compile(r"mkdocs\s+build|mkdocs-build-strict\.sh")),
 )
@@ -339,7 +369,7 @@ def test_the_command_scan_reads_every_check() -> None:
     # All three spellings reach the scan: a step's own `run:`, a literal
     # command, and a builder's output.
     assert "uv run ruff check" in resolved["ruff-check"][0]
-    assert "uv run mypy" in resolved["mypy"][0]
+    assert "uv run pyright-changed --base {base}" in resolved["pyright"][0]
     assert all("markdownlint" in c for c in resolved["markdownlint"])
     assert len(resolved["markdownlint"]) == len(_PROBE_DIFFS)
 
@@ -369,7 +399,8 @@ def test_the_forbidden_command_patterns_catch_each_form(command: str) -> None:
         "uv run pytest test/metadata/docs/test_story_pages.py -q -n 0",
         "uv run pytest test/architecture/test_codebase_docs_paths.py",
         "PYTHONPATH='' uv run docs-site --check",
-        "bash .agents/skills/shared/run-if-changed.sh mypy vultron/",
+        "bash .agents/skills/shared/run-if-changed.sh pyright-changed-main vultron/",
+        "uv run pyright-changed --base main",
     ],
 )
 def test_the_forbidden_command_patterns_allow_a_cheap_check(
@@ -379,7 +410,9 @@ def test_the_forbidden_command_patterns_allow_a_cheap_check(
     assert not [lbl for lbl, p in _FORBIDDEN_COMMAND if p.search(command)]
 
 
-def test_markdownlint_reads_the_branchs_present_markdown(tmp_path: Path):
+def test_markdownlint_reads_the_branchs_present_markdown(
+    tmp_path: Path,
+) -> None:
     (tmp_path / "kept.md").write_text("# x\n")
     context = CheckContext({}, ("kept.md", "deleted.md", "code.py"), tmp_path)
 
@@ -390,19 +423,26 @@ def test_markdownlint_reads_the_branchs_present_markdown(tmp_path: Path):
     assert "deleted.md" not in argv
 
 
-def test_markdownlint_reads_the_tree_when_a_config_changes(tmp_path: Path):
+def test_markdownlint_reads_the_tree_when_a_config_changes(
+    tmp_path: Path,
+) -> None:
     context = CheckContext({}, ("docs/.markdownlint-cli2.yaml",), tmp_path)
 
     argv = markdownlint_command(context)
 
-    assert argv is not None and argv[-1] == "**/*.md"
+    assert argv is not None
+    assert argv[-1] == "**/*.md"
 
 
-def test_markdownlint_has_nothing_to_read_without_markdown(tmp_path: Path):
+def test_markdownlint_has_nothing_to_read_without_markdown(
+    tmp_path: Path,
+) -> None:
     assert markdownlint_command(CheckContext({}, ("a.py",), tmp_path)) is None
 
 
-def _runnable(check_id: str, script: str, group: str | None = None):
+def _runnable(
+    check_id: str, script: str, group: str | None = None
+) -> PlannedCheck:
     return PlannedCheck(
         MirrorCheck(check_id, None, command=("x",), note="n", group=group),
         (*STEP_SHELL, script),
@@ -413,7 +453,7 @@ def _runnable(check_id: str, script: str, group: str | None = None):
 
 
 @pytest.mark.spec("PAD-18-021")
-def test_execute_reports_pass_and_failure(tmp_path: Path):
+def test_execute_reports_pass_and_failure(tmp_path: Path) -> None:
     results = run_checks(
         [_runnable("ok", "true"), _runnable("bad", "exit 3")], tmp_path, jobs=2
     )
@@ -424,7 +464,7 @@ def test_execute_reports_pass_and_failure(tmp_path: Path):
     ]
 
 
-def test_a_failing_stage_of_a_pipe_fails_the_step(tmp_path: Path):
+def test_a_failing_stage_of_a_pipe_fails_the_step(tmp_path: Path) -> None:
     # GitHub runs `run:` with -eo pipefail; a mirror without it would pass this.
     [result] = run_checks(
         [_runnable("pipe", "false | true")], tmp_path, jobs=1
@@ -433,7 +473,7 @@ def test_a_failing_stage_of_a_pipe_fails_the_step(tmp_path: Path):
     assert result.status is CheckStatus.FAILED
 
 
-def test_a_group_stops_at_its_first_failure(tmp_path: Path):
+def test_a_group_stops_at_its_first_failure(tmp_path: Path) -> None:
     marker = tmp_path / "ran"
     results = run_checks(
         [
@@ -452,7 +492,7 @@ def test_a_group_stops_at_its_first_failure(tmp_path: Path):
     assert not marker.exists()
 
 
-def test_a_check_that_runs_alone_waits_for_the_others(tmp_path: Path):
+def test_a_check_that_runs_alone_waits_for_the_others(tmp_path: Path) -> None:
     marker = tmp_path / "shared-done"
     alone = PlannedCheck(
         MirrorCheck("solo", None, command=("x",), note="n", alone=True),
@@ -471,7 +511,7 @@ def test_a_check_that_runs_alone_waits_for_the_others(tmp_path: Path):
     ]
 
 
-def test_a_check_over_its_timeout_has_no_verdict(tmp_path: Path):
+def test_a_check_over_its_timeout_has_no_verdict(tmp_path: Path) -> None:
     # A ceiling trip is the environment, not a finding, and says what to do.
     [result] = run_checks(
         [_runnable("slow", "sleep 5")], tmp_path, jobs=1, timeout=1
@@ -496,7 +536,7 @@ def test_a_check_over_its_timeout_has_no_verdict(tmp_path: Path):
 )  # fmt: skip
 def test_a_silent_signal_death_has_no_verdict(
     tmp_path: Path, code: int, output: str, expected: CheckStatus
-):
+) -> None:
     # #5735: pyright's out-of-memory kill left an empty log and exit 247. A
     # silent exit 1 is still a finding: some checks fail without a word.
     log = tmp_path / "c.log"
@@ -514,14 +554,21 @@ def test_a_silent_signal_death_has_no_verdict(
 
 def test_the_ceiling_defaults_and_can_be_raised(
     monkeypatch: pytest.MonkeyPatch,
-):
+) -> None:
     seen: list[int] = []
     monkeypatch.setattr(ci_mirror, "_setup", lambda _a: (Path("."), None))
     monkeypatch.setattr(ci_mirror, "plan", lambda *_a, **_k: [])
     monkeypatch.setattr(ci_mirror, "pull_request_steps", lambda *_a: {})
     monkeypatch.setattr(ci_mirror, "pull_request_workflows", lambda *_a: {})
 
-    def fake_run(_planned, _root, *, jobs, timeout, env):
+    def fake_run(
+        _planned: Sequence[PlannedCheck],
+        _root: Path,
+        *,
+        jobs: int,
+        timeout: int,
+        env: Mapping[str, str] | None,
+    ) -> list[CheckResult]:
         seen.append(timeout)
         return []
 
@@ -533,14 +580,16 @@ def test_the_ceiling_defaults_and_can_be_raised(
 
 
 @pytest.mark.parametrize("value", ["0", "-5", "soon"])
-def test_a_ceiling_that_is_not_a_positive_number_is_refused(value: str):
+def test_a_ceiling_that_is_not_a_positive_number_is_refused(
+    value: str,
+) -> None:
     with pytest.raises(SystemExit) as raised:
         ci_mirror.main(["--timeout", value])
 
     assert raised.value.code == 2
 
 
-def test_unplanned_checks_keep_their_planned_verdict(tmp_path: Path):
+def test_unplanned_checks_keep_their_planned_verdict(tmp_path: Path) -> None:
     skipped = PlannedCheck(
         MirrorCheck("s", None), None, None, {}, CheckStatus.SKIPPED, "asked"
     )
@@ -560,22 +609,26 @@ def repo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 
 
 @pytest.mark.spec("PAD-18-021")
-def test_a_dirty_tree_is_a_setup_error(repo: Path, capsys):
+def test_a_dirty_tree_is_a_setup_error(
+    repo: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
     (repo / "a.txt").write_text("changed\n")
 
     assert ci_mirror.main(["--no-fetch"]) == 2
     assert "mirror exit: 2" in capsys.readouterr().out
 
 
-def test_an_unknown_base_is_a_setup_error(repo: Path):
+def test_an_unknown_base_is_a_setup_error(repo: Path) -> None:
     assert ci_mirror.main(["--no-fetch", "--base", "nope"]) == 2
 
 
-def test_an_unknown_skip_id_is_a_setup_error(repo: Path):
+def test_an_unknown_skip_id_is_a_setup_error(repo: Path) -> None:
     assert ci_mirror.main(["--no-fetch", "--skip", "nope"]) == 2
 
 
-def test_list_plans_without_running(repo: Path, capsys):
+def test_list_plans_without_running(
+    repo: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
     git(repo, "checkout", "-q", "-b", "feature")
     (repo / "b.md").write_text("# b\n")
     git(repo, "add", ".")
@@ -591,14 +644,16 @@ def test_list_plans_without_running(repo: Path, capsys):
     assert out.rstrip().endswith("mirror exit: 1")
 
 
-def test_list_prints_plan_for_a_check_that_would_run(capsys):
+def test_list_prints_plan_for_a_check_that_would_run(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
     rows = ci_mirror._planned_rows([_plan(MirrorCheck("lint", _KEY))])
 
     assert ci_mirror.print_report(rows, as_json=False) == 0
     assert "PLAN lint would run" in capsys.readouterr().out
 
 
-def test_the_console_script_is_installed():
+def test_the_console_script_is_installed() -> None:
     proc = subprocess.run(
         ["uv", "run", "prepush-ci-mirror", "--help"],
         capture_output=True,
@@ -616,7 +671,7 @@ def _write(root: Path, rel: str, text: str) -> None:
     path.write_text(text, encoding="utf-8")
 
 
-def test_a_list_form_trigger_and_job_defaults_are_read(tmp_path: Path):
+def test_a_list_form_trigger_and_job_defaults_are_read(tmp_path: Path) -> None:
     from vultron.metadata.planning.ci_mirror._workflows import (
         pull_request_steps,
         pull_request_workflows,
@@ -638,7 +693,9 @@ def test_a_list_form_trigger_and_job_defaults_are_read(tmp_path: Path):
     assert step.env == {"TOP": "t", "JOB": "j", "STEP": "s"}
 
 
-def test_a_local_action_without_an_action_file_is_an_error(tmp_path: Path):
+def test_a_local_action_without_an_action_file_is_an_error(
+    tmp_path: Path,
+) -> None:
     from vultron.metadata.planning.ci_mirror._workflows import workflow_steps
 
     _write(
@@ -652,7 +709,9 @@ def test_a_local_action_without_an_action_file_is_an_error(tmp_path: Path):
         workflow_steps(tmp_path, "ci.yml")
 
 
-def test_list_json_reports_every_check(repo: Path, capsys):
+def test_list_json_reports_every_check(
+    repo: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
     import json
 
     assert ci_mirror.main(["--no-fetch", "--list", "--json"]) == 1
@@ -669,8 +728,10 @@ def test_list_json_reports_every_check(repo: Path, capsys):
 
 
 def test_the_base_is_fetched_from_origin(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys
-):
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
     upstream = tmp_path / "upstream"
     upstream.mkdir()
     (upstream / "a.txt").write_text("a\n")
@@ -691,7 +752,7 @@ def test_the_base_is_fetched_from_origin(
     assert moved == "moved"
 
 
-def _result(status: CheckStatus, log: str | None = None):
+def _result(status: CheckStatus, log: str | None = None) -> CheckResult:
     from vultron.metadata.planning.ci_mirror._run import CheckResult
 
     return CheckResult("c", status, "why", 1.0, log, 1)
@@ -702,7 +763,9 @@ def _result(status: CheckStatus, log: str | None = None):
     "status",
     [CheckStatus.FAILED, CheckStatus.NO_VERDICT, CheckStatus.UNAVAILABLE],
 )
-def test_a_blocking_result_exits_1(status: CheckStatus, capsys):
+def test_a_blocking_result_exits_1(
+    status: CheckStatus, capsys: pytest.CaptureFixture[str]
+) -> None:
     assert (
         ci_mirror.print_report(
             [_result(CheckStatus.PASSED), _result(status)], False
@@ -722,12 +785,16 @@ def test_a_blocking_result_exits_1(status: CheckStatus, capsys):
         CheckStatus.SKIPPED,
     ],
 )
-def test_a_non_blocking_result_exits_0(status: CheckStatus, capsys):
+def test_a_non_blocking_result_exits_0(
+    status: CheckStatus, capsys: pytest.CaptureFixture[str]
+) -> None:
     assert ci_mirror.print_report([_result(status)], False) == 0
     assert capsys.readouterr().out.rstrip().endswith("mirror exit: 0")
 
 
-def test_a_failure_prints_its_log_tail(tmp_path: Path, capsys):
+def test_a_failure_prints_its_log_tail(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
     log = tmp_path / "c.log"
     log.write_text("first\nthe real error\n")
 
@@ -738,7 +805,7 @@ def test_a_failure_prints_its_log_tail(tmp_path: Path, capsys):
     assert "the real error" in out
 
 
-def test_json_reports_real_results(capsys):
+def test_json_reports_real_results(capsys: pytest.CaptureFixture[str]) -> None:
     import json
 
     assert ci_mirror.print_report([_result(CheckStatus.FAILED)], True) == 1
@@ -748,7 +815,7 @@ def test_json_reports_real_results(capsys):
     assert payload["checks"][0]["status"] == "FAIL"
 
 
-def test_a_later_group_member_failing_stops_nothing(tmp_path: Path):
+def test_a_later_group_member_failing_stops_nothing(tmp_path: Path) -> None:
     marker = tmp_path / "third-ran"
     results = run_checks(
         [
@@ -768,7 +835,7 @@ def test_a_later_group_member_failing_stops_nothing(tmp_path: Path):
     assert marker.exists()
 
 
-def test_a_timeout_kills_the_whole_process_group(tmp_path: Path):
+def test_a_timeout_kills_the_whole_process_group(tmp_path: Path) -> None:
     marker = tmp_path / "grandchild-survived"
     script = f"bash -c 'sleep 2 && touch {marker}' & wait"
 
@@ -783,14 +850,16 @@ def test_a_timeout_kills_the_whole_process_group(tmp_path: Path):
 
 def test_an_interrupt_kills_the_whole_process_group(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-):
+) -> None:
     # An interrupt unwinds through this wait; a check's grandchildren (an
     # xdist worker, a site build) must not outlive the mirror that started it.
     marker = tmp_path / "grandchild-survived"
     script = f"bash -c 'sleep 2 && touch {marker}' & wait"
     real_wait = subprocess.Popen.wait
 
-    def interrupted(proc: subprocess.Popen[str], timeout: float | None = None):
+    def interrupted(
+        proc: subprocess.Popen[str], timeout: float | None = None
+    ) -> int:
         if timeout is not None:
             raise KeyboardInterrupt
         return real_wait(proc)
@@ -809,7 +878,7 @@ def test_an_interrupt_kills_the_whole_process_group(
     assert not marker.exists()
 
 
-def test_logs_go_to_the_given_directory(tmp_path: Path):
+def test_logs_go_to_the_given_directory(tmp_path: Path) -> None:
     logs = tmp_path / "logs"
 
     [result] = run_checks(
@@ -840,7 +909,7 @@ def _missing(_tool: str) -> str | None:
 
 
 @pytest.fixture(autouse=True)
-def _mirror_not_stopping():
+def _mirror_not_stopping() -> Iterator[None]:
     # stop_running() sets a process-wide flag; no test may leak it.
     _run._STOPPING.clear()
     yield
@@ -858,7 +927,7 @@ def slots(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     return locks
 
 
-def test_no_registry_check_declares_itself_heavy():
+def test_no_registry_check_declares_itself_heavy() -> None:
     """PAD-18-023 made every check that loaded the container CI's.
 
     pyright, the spec-corpus suite, the guard tests and the site build were
@@ -869,7 +938,7 @@ def test_no_registry_check_declares_itself_heavy():
     assert {c.id for c in MIRROR_CHECKS if c.heavy} == set()
 
 
-def test_a_heavy_check_takes_a_slot_then_its_own_timeout():
+def test_a_heavy_check_takes_a_slot_then_its_own_timeout() -> None:
     argv = (*STEP_SHELL, "make lint")
 
     assert locked(argv, 900, which=_found) == (
@@ -879,40 +948,41 @@ def test_a_heavy_check_takes_a_slot_then_its_own_timeout():
     )
 
 
-def test_without_a_timeout_binary_only_the_backstop_bounds_the_run():
+def test_without_a_timeout_binary_only_the_backstop_bounds_the_run() -> None:
     assert locked(("uv", "run", "pytest"), 900, which=_missing) == (
         *_LOCK_PREFIX,
         *("uv", "run", "pytest"),
     )
 
 
-def test_a_light_check_plans_no_slot():
+def test_a_light_check_plans_no_slot() -> None:
     planned = _plan(MirrorCheck("lint", _KEY))
 
     assert planned.argv is not None
     assert HEAVY_LOCK_SCRIPT not in planned.argv
 
 
-def test_locking_a_memoized_command_goes_inside_its_memo():
+def test_locking_a_memoized_command_goes_inside_its_memo() -> None:
     # A memo hit skips without waiting behind another slot's suite. No
     # registry check declares `heavy` since PAD-18-023, so the subject is the
     # registry's one remaining memoized command rather than a hand-built
     # argv, which could drift from the shape `_memoized` really produces.
-    [mypy] = [c for c in MIRROR_CHECKS if c.id == "mypy"]
-    assert not callable(mypy.command) and mypy.command is not None
+    [pyright] = [c for c in MIRROR_CHECKS if c.id == "pyright"]
+    assert not callable(pyright.command)
+    assert pyright.command is not None
 
-    argv = locked(mypy.command, 900, which=_found)
+    argv = locked(pyright.command, 900, which=_found)
 
     cut = argv.index("--") + 1
     assert argv[:2] == ("bash", RUN_IF_CHANGED)
     assert argv[cut:] == (
         *_LOCK_PREFIX,
         *_with_timeout(900),
-        *("uv", "run", "mypy"),
+        *("uv", "run", "pyright-changed", "--base", "{base}"),
     )
 
 
-def test_the_backstop_covers_the_wait_and_the_run():
+def test_the_backstop_covers_the_wait_and_the_run() -> None:
     assert heavy_ceiling(900) > LOCK_WAIT + 900
 
 
@@ -927,7 +997,7 @@ def _heavy(
 
 def test_a_heavy_check_that_never_gets_a_slot_has_no_verdict(
     tmp_path: Path, slots: Path, monkeypatch: pytest.MonkeyPatch
-):
+) -> None:
     monkeypatch.setattr(_run, "LOCK_WAIT", 1)
     marker = tmp_path / "ran"
 
@@ -947,7 +1017,7 @@ def test_a_heavy_check_that_never_gets_a_slot_has_no_verdict(
     assert not marker.exists()
 
 
-def test_a_check_that_exits_75_by_itself_is_a_finding(tmp_path: Path):
+def test_a_check_that_exits_75_by_itself_is_a_finding(tmp_path: Path) -> None:
     # Only the wrapper's own line marks a check that never got a slot.
     log = tmp_path / "c.log"
     log.write_text("the check's own complaint\n")
@@ -960,7 +1030,7 @@ def test_a_check_that_exits_75_by_itself_is_a_finding(tmp_path: Path):
 @pytest.mark.skipif(shutil.which("timeout") is None, reason="needs timeout")
 def test_a_heavy_check_over_its_own_timeout_has_no_verdict(
     tmp_path: Path, slots: Path
-):
+) -> None:
     # --timeout bounds the run itself, once the check holds its slot.
     [result] = run_checks(
         [_heavy("big", (*STEP_SHELL, "sleep 10"))],
@@ -976,7 +1046,7 @@ def test_a_heavy_check_over_its_own_timeout_has_no_verdict(
 
 def test_a_lane_behind_a_check_with_no_verdict_has_no_verdict(
     tmp_path: Path, slots: Path, monkeypatch: pytest.MonkeyPatch
-):
+) -> None:
     # #5735: the site build getting no slot must not turn its readers into
     # findings.
     monkeypatch.setattr(_run, "LOCK_WAIT", 1)
@@ -998,7 +1068,7 @@ def test_a_lane_behind_a_check_with_no_verdict_has_no_verdict(
     )
 
 
-def test_stopping_the_mirror_kills_its_running_checks(tmp_path: Path):
+def test_stopping_the_mirror_kills_its_running_checks(tmp_path: Path) -> None:
     # A terminated mirror must not leave a heavy check holding its slot.
     marker = tmp_path / "survived"
     script = f"bash -c 'sleep 3 && touch {marker}' & wait"
@@ -1026,7 +1096,9 @@ def test_stopping_the_mirror_kills_its_running_checks(tmp_path: Path):
     stop_running()
     worker.join(timeout=20)
 
-    assert len(finished) == 1 and finished[0] is not None and finished[0] < 0
+    assert len(finished) == 1
+    assert finished[0] is not None
+    assert finished[0] < 0
     assert not _run._RUNNING
     time.sleep(3.5)
     assert not marker.exists()
@@ -1035,7 +1107,7 @@ def test_stopping_the_mirror_kills_its_running_checks(tmp_path: Path):
 @pytest.mark.skipif(shutil.which("timeout") is None, reason="needs timeout")
 def test_stopping_the_mirror_ends_a_heavy_checks_command(
     tmp_path: Path, slots: Path
-):
+) -> None:
     # The real heavy argv: GNU timeout sits in a process group of its own
     # under the slot wrapper, so a kill of the session's group alone would
     # leave the command running without its slot.
@@ -1067,7 +1139,8 @@ def test_stopping_the_mirror_ends_a_heavy_checks_command(
     stop_running()
     worker.join(timeout=60)
 
-    assert len(finished) == 1 and finished[0] != 0
+    assert len(finished) == 1
+    assert finished[0] != 0
     time.sleep(4)
     assert not marker.exists(), "the command outlived the stopped mirror"
 
@@ -1075,7 +1148,7 @@ def test_stopping_the_mirror_ends_a_heavy_checks_command(
 @pytest.mark.skipif(shutil.which("timeout") is None, reason="needs timeout")
 def test_a_heavy_check_killed_after_its_grace_has_no_verdict(
     tmp_path: Path, slots: Path, monkeypatch: pytest.MonkeyPatch
-):
+) -> None:
     # A command that ignores SIGTERM is killed after the -k grace, and
     # timeout exits 137, not 124; it still ran out of time (#5735).
     monkeypatch.setattr(_run, "_KILL_GRACE", 1)
@@ -1099,13 +1172,13 @@ def test_a_heavy_check_killed_after_its_grace_has_no_verdict(
 )
 def test_only_the_checks_own_timeout_reads_as_running_out(
     code: int, seconds: float, expected: bool
-):
+) -> None:
     assert _run._ran_out(code, seconds, 2) is expected
 
 
 def test_sigterm_stops_the_checks_and_exits_143(
     monkeypatch: pytest.MonkeyPatch,
-):
+) -> None:
     stopped: list[bool] = []
     monkeypatch.setattr(
         ci_mirror, "stop_running", lambda: stopped.append(True)
@@ -1118,7 +1191,7 @@ def test_sigterm_stops_the_checks_and_exits_143(
     assert stopped == [True]
 
 
-def test_no_check_starts_once_the_mirror_is_stopping(tmp_path: Path):
+def test_no_check_starts_once_the_mirror_is_stopping(tmp_path: Path) -> None:
     # A lane must not start its next member after SIGTERM killed the last.
     marker = tmp_path / "ran"
     stop_running()
@@ -1131,7 +1204,7 @@ def test_no_check_starts_once_the_mirror_is_stopping(tmp_path: Path):
 
 def test_main_stops_the_checks_on_sigterm_and_restores_the_handler(
     monkeypatch: pytest.MonkeyPatch,
-):
+) -> None:
     stopped: list[bool] = []
     monkeypatch.setattr(
         ci_mirror, "stop_running", lambda: stopped.append(True)
@@ -1141,7 +1214,7 @@ def test_main_stops_the_checks_on_sigterm_and_restores_the_handler(
     monkeypatch.setattr(ci_mirror, "pull_request_steps", lambda *_a: {})
     monkeypatch.setattr(ci_mirror, "pull_request_workflows", lambda *_a: {})
 
-    def terminated(*_args, **_kwargs):
+    def terminated(*_args: object, **_kwargs: object) -> list[Any]:
         os.kill(os.getpid(), signal.SIGTERM)
         time.sleep(5)  # The handler raises before this ends.
         return []

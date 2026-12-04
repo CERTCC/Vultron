@@ -1,7 +1,7 @@
 from vultron.core.states.em import EM, EM_NEGOTIATING
 
 
-def test_em_negotiating_constant_present():
+def test_em_negotiating_constant_present() -> None:
     """EM_NEGOTIATING should exist and contain the negotiating states."""
     assert isinstance(EM_NEGOTIATING, tuple)
     assert EM.PROPOSED in EM_NEGOTIATING

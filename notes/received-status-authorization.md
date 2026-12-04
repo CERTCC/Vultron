@@ -61,7 +61,7 @@ A participant-state move arrives in two layers: the **act** (an activity such as
   both paths run one table, `test/support/rm_declaration.py`. Do not give a new
   RM handler its own adjacency check.
 - **Received-side state writes are CASE_MANAGER-gated** (`manager_effects`); a
-  replica stores the activity and converges on the `Announce(CaseLedgerEntry)`
+  replica stores the activity and converges on the `Add(CaseLedgerEntry)`
   fan-out. `test/architecture/test_received_tree_state_writes_are_gated.py`
   enforces it, and every committed semantic type must be replayed
   (`test/architecture/test_ledger_semantic_types_are_replayed.py`).
@@ -69,10 +69,10 @@ A participant-state move arrives in two layers: the **act** (an activity such as
   effect whose semantic type no replica replays blinds every replica (RSH-08-004
   before RSH-08-003).
 - **The one exception** is a signatory whose ledger stream is paused: the
-  CASE_MANAGER's direct `Remove(EmbargoEvent)` or `Announce(EmbargoEvent)` is its
-  only channel, so it applies its own teardown (through the one apply
-  function, ADR-0124) or revision (through `EmbargoLifecycle`), gated on
-  `AwaitsEmbargoEndingNoticeNode` (CM-31-010).
+  CASE_MANAGER's `Announce(<the Update>)` of the end or of a shorter revision is
+  its only channel (ADR-0212), so it applies its own teardown
+  (through the one apply function, ADR-0124) or revision (through
+  `EmbargoLifecycle`), gated on `AwaitsEmbargoEndingNoticeNode` (CM-31-010).
 
 ## One authorization gate (ADR-0210)
 
@@ -164,8 +164,9 @@ sent or refuses all of it; `CheckCaseStatusAcceptableNode` does the same for
 ## Embargo teardown on P, X or A
 
 `ThreatTerminationBranchNode` fires `terminate_embargo_bt` when the canonical
-`CaseStatus` carries CS.P, CS.X or CS.A (RSH-03-001 to RSH-03-003). It does no
-sender check: authorization happened at adoption (ADR-0210).
+`CaseStatus` carries CS.P, CS.X or CS.A (RSH-03-001 to RSH-03-003; CS.A is this
+codebase's rule, RSH-03-007). It does no sender check: authorization happened
+at adoption (ADR-0210).
 
 - **Only the CASE_MANAGER runs the teardown.** The branch is built only by
   `add_participant_status_tree`, under its CASE_MANAGER gate

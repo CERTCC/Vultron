@@ -19,12 +19,15 @@ not just base class fields.
 #  Carnegie Mellon®, CERT® and CERT Coordination Center® are registered in the
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
 
+from collections.abc import Iterator
+
 import pytest
 from fastapi.testclient import TestClient
 
 from test.support.objects import make
 from vultron.adapters.driven.actor_hosts import canonical_actor_uri
 from vultron.adapters.driven.datalayer_sqlite import (
+    SqliteDataLayer,
     get_datalayer,
     reset_datalayer as _reset_datalayer,
 )
@@ -50,7 +53,7 @@ ACTOR_ID = canonical_actor_uri(ACTOR_SEGMENT)
 
 
 @pytest.fixture(autouse=True)
-def datalayer():
+def datalayer() -> Iterator[SqliteDataLayer]:
     """The addressed actor's own in-memory store, reset around each test.
 
     The actor object itself is seeded, not just the objects under test: the read
@@ -69,7 +72,7 @@ def datalayer():
 
 
 @pytest.fixture
-def client(datalayer):
+def client(datalayer: SqliteDataLayer) -> Iterator[TestClient]:
     """A test client against the real dependency, over the fixture's store.
 
     There is deliberately no ``dependency_overrides`` here.  Two reasons, and
@@ -96,8 +99,8 @@ def _dl_url(key: str) -> str:
 
 
 def test_get_vulnerability_case_includes_vulnerability_reports_field(
-    client, datalayer
-):
+    client: TestClient, datalayer: SqliteDataLayer
+) -> None:
     """
     Test that GET /datalayer/{key} includes vulnerability_reports field.
 
@@ -140,7 +143,9 @@ def test_get_vulnerability_case_includes_vulnerability_reports_field(
     assert data["vulnerabilityReports"][0] == report.id_
 
 
-def test_get_vulnerability_case_includes_all_fields(client, datalayer):
+def test_get_vulnerability_case_includes_all_fields(
+    client: TestClient, datalayer: SqliteDataLayer
+) -> None:
     """
     Test that GET /datalayer/{key} includes all as_VulnerabilityCase fields.
 
@@ -154,7 +159,6 @@ def test_get_vulnerability_case_includes_all_fields(client, datalayer):
         case_participants=[],  # Empty but should be included
         vulnerability_reports=[],  # Empty but should be included
         embargo_register=[],  # Empty but should be included
-        case_activity=[],  # Empty but should be included
     )
 
     # Store in data layer
@@ -172,7 +176,6 @@ def test_get_vulnerability_case_includes_all_fields(client, datalayer):
         "vulnerabilityReports",
         "caseStatuses",
         "embargoRegister",
-        "caseActivity",
         "parentCases",
         "childCases",
         "siblingCases",
@@ -184,7 +187,9 @@ def test_get_vulnerability_case_includes_all_fields(client, datalayer):
         )
 
 
-def test_get_vulnerability_report_includes_all_fields(client, datalayer):
+def test_get_vulnerability_report_includes_all_fields(
+    client: TestClient, datalayer: SqliteDataLayer
+) -> None:
     """
     Test that GET /datalayer/{key} includes all as_VulnerabilityReport fields.
 
@@ -214,7 +219,9 @@ def test_get_vulnerability_report_includes_all_fields(client, datalayer):
 
 
 @pytest.mark.spec("HTTP-04-002")
-def test_datalayer_contents_is_plain_json_not_as2(client, datalayer):
+def test_datalayer_contents_is_plain_json_not_as2(
+    client: TestClient, datalayer: SqliteDataLayer
+) -> None:
     """ARCH-20-006: the whole-store dump is not served as an AS2 document.
 
     The store holds bare ``CoreRecord`` bookkeeping rows such as
@@ -237,7 +244,9 @@ def test_datalayer_contents_is_plain_json_not_as2(client, datalayer):
     assert record.id_ in response.json()
 
 
-def test_test_datalayer_uses_in_memory_storage(datalayer):
+def test_test_datalayer_uses_in_memory_storage(
+    datalayer: SqliteDataLayer,
+) -> None:
     """Regression test: the test datalayer must use in-memory storage.
 
     Ensures the autouse fixture forces an in-memory SQLite database so no
@@ -265,8 +274,8 @@ if __name__ == "__main__":
 
 
 def test_datalayer_contents_type_filter_serves_only_those_types(
-    client, datalayer
-):
+    client: TestClient, datalayer: SqliteDataLayer
+) -> None:
     """A ``type`` filter narrows the dump without changing its serialization.
 
     The demo's polls look for one received activity in a store that a late
@@ -296,8 +305,8 @@ def test_datalayer_contents_type_filter_serves_only_those_types(
 
 
 def test_datalayer_contents_type_filter_accepts_several_types(
-    client, datalayer
-):
+    client: TestClient, datalayer: SqliteDataLayer
+) -> None:
     report = make(as_VulnerabilityReport, id_="urn:uuid:report-1", content="x")
     datalayer.create(report)
     record = VultronOfferRecord(
@@ -318,8 +327,8 @@ def test_datalayer_contents_type_filter_accepts_several_types(
 
 @pytest.mark.spec("CS-13-007")
 def test_a_record_read_by_type_and_id_answers_in_the_fixed_form(
-    client, datalayer
-):
+    client: TestClient, datalayer: SqliteDataLayer
+) -> None:
     """The by-type read writes a record's times with six digits.
 
     A ``CoreRecord`` has no wire class, so the route answers with its own

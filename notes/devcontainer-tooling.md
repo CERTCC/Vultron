@@ -67,22 +67,23 @@ already built (#2713).
 Run `ruff check` and `ruff format` with no path operands. Their scope is declared
 once in `[tool.ruff]` in `pyproject.toml` (IMPLTS-07-021), so a hand-picked path
 list silently diverges from what the hook and CI check. The `ruff` pre-commit
-hook checks only staged files and is fast, so a commit needs no long timeout;
-`mypy` is not a hook and runs through
-`.agents/skills/shared/run-if-changed.sh` in `run-linters`. `pyright` runs in
-CI alone (PAD-18-027).
+hook checks only staged files and is fast, so a commit needs no long timeout.
+pyright is not a hook: `run-linters` runs `pyright-changed` on the branch's
+changed files through `.agents/skills/shared/run-if-changed.sh`, and CI alone
+runs it over the whole project (PAD-18-026, PAD-18-027).
 
 ## Run Every Heavy Local Check Through the Per-Host Lock
 
 A command that starts many processes or uses much memory runs through
 `uv run python .agents/skills/shared/run-heavy.py`: `pytest -n auto` and the
-site build. Neither `pyright` nor `merged-tree-tests` is on the list: no local
-gate runs pyright at all, CI's `lint-pyright` job owns it (PAD-18-027), and a
+site build. Neither `pyright` nor `merged-tree-tests` is on the list: the local
+step runs pyright on the changed files only, which takes seconds, CI's
+`lint-pyright` job owns the whole-project run (PAD-18-026, PAD-18-027), and a
 base overlap now runs no local test (PAD-18-024). Every slot container on a
 host shares one Docker VM, and each such command sizes itself to its own
 container without seeing the others, so concurrent runs end in memory kills
 and per-test timeouts (#5947). The 6-CPU slot cap is a ceiling, not a reserved
-share (ADR-0209); the lock adds the missing limit on how many heavy checks run
+share (ADR-0221); the lock adds the missing limit on how many heavy checks run
 at once.
 
 - **Where it lives.** Slot lock files `heavy-<i>.lock` in

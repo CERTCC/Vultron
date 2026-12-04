@@ -45,7 +45,7 @@ Per specs/case-bootstrap-trust.yaml CBT-01-003 through CBT-01-007, CBT-05-005, C
 import logging
 from collections.abc import Collection
 from dataclasses import dataclass
-from typing import Any, Literal
+from typing import Literal
 
 import py_trees
 from py_trees.common import Status
@@ -54,6 +54,7 @@ from vultron.core.behaviors.bridge import BTBridge
 from vultron.core.behaviors.helpers import DataLayerActionWithPorts
 from vultron.core.behaviors.node_logger import node_logger
 from vultron.core.behaviors.state_write_capable import StateWriteCapable
+from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.report_case_link import VultronReportCaseLink
 from vultron.core.participants.authority import resolve_case_manager_id
 from vultron.core.services.case_replica_seeding import (
@@ -144,7 +145,7 @@ class CheckReportReferenceNode(py_trees.behaviour.Behaviour):
     the link is not enough on its own: it may hold a case for another report.
     """
 
-    logger: logging.Logger  # type: ignore[assignment]
+    logger: logging.Logger
 
     def __init__(
         self,
@@ -157,7 +158,7 @@ class CheckReportReferenceNode(py_trees.behaviour.Behaviour):
         self.route = route
         self.report_ids = tuple(report_ids)
         self.case_id = case_id
-        self.logger = node_logger(self)  # type: ignore[assignment]
+        self.logger = node_logger(self)
 
     def update(self) -> Status:
         link = self.route.link
@@ -183,15 +184,18 @@ class CheckInlineParticipantsNode(py_trees.behaviour.Behaviour):
     CBT-05-008).
     """
 
-    logger: logging.Logger  # type: ignore[assignment]
+    logger: logging.Logger
 
     def __init__(
-        self, case_obj: Any, case_id: str, name: str | None = None
+        self,
+        case_obj: VulnerabilityCase,
+        case_id: str,
+        name: str | None = None,
     ) -> None:
         super().__init__(name=name or self.__class__.__name__)
         self.case_obj = case_obj
         self.case_id = case_id
-        self.logger = node_logger(self)  # type: ignore[assignment]
+        self.logger = node_logger(self)
 
     def update(self) -> Status:
         participants = getattr(self.case_obj, "case_participants", []) or []
@@ -218,7 +222,7 @@ class SeedCaseReplicaNode(DataLayerActionWithPorts, StateWriteCapable):
     def __init__(
         self,
         route: BootstrapRoute,
-        case_obj: Any,
+        case_obj: VulnerabilityCase,
         case_id: str,
         name: str | None = None,
     ) -> None:
@@ -273,7 +277,7 @@ class BindReportCaseLinkNode(DataLayerActionWithPorts):
     def __init__(
         self,
         route: BootstrapRoute,
-        case_obj: Any,
+        case_obj: VulnerabilityCase,
         case_id: str,
         name: str | None = None,
     ) -> None:

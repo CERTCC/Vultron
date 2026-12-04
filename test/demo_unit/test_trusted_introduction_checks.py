@@ -21,8 +21,11 @@ reads a passing and a failing check.
 """
 
 import logging
+from collections.abc import Iterator
+from typing import Any, Never
 
 import pytest
+from _pytest.monkeypatch import MonkeyPatch
 
 from test.demo import _helpers
 from test.demo._helpers import expect_trusted_introductions
@@ -54,7 +57,7 @@ def _client() -> DataLayerClient:
 
 
 @pytest.fixture(autouse=True)
-def _clean_failures():
+def _clean_failures() -> Iterator[None]:
     utils.reset_demo_failures()
     yield
     utils.reset_demo_failures()
@@ -68,11 +71,17 @@ def _check() -> str | None:
 
 class TestVerifyReporterTrustsIntroduction:
     def test_returns_the_bound_case_and_passes_the_expected_one(
-        self, monkeypatch
-    ):
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         seen: dict = {}
 
-        def _wait(client, reporter_id, receiver_id, report_id, **kwargs):
+        def _wait(
+            client: DataLayerClient,
+            reporter_id: str,
+            receiver_id: str,
+            report_id: str,
+            **kwargs: Any,
+        ) -> str:
             seen.update(
                 reporter=reporter_id, receiver=receiver_id, report=report_id
             )
@@ -92,8 +101,10 @@ class TestVerifyReporterTrustsIntroduction:
         }
         assert _demo_failures == []
 
-    def test_a_failed_wait_is_recorded_and_returns_none(self, monkeypatch):
-        def _wait(*args, **kwargs):
+    def test_a_failed_wait_is_recorded_and_returns_none(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        def _wait(*args: object, **kwargs: object) -> Never:
             raise AssertionError("introduction refused (CBT-01-011)")
 
         monkeypatch.setattr(
@@ -108,8 +119,20 @@ class TestVerifyReporterTrustsIntroduction:
 class TestExpectTrustedIntroductions:
     """Each way the demo's introduction can go wrong fails the test."""
 
-    def _stub(self, monkeypatch, *, case_id, links):
-        def _wait(client, reporter_id, receiver_id, report_id, **kwargs):
+    def _stub(
+        self,
+        monkeypatch: MonkeyPatch,
+        *,
+        case_id: str,
+        links: list[tuple[str, str]] | list[Any] | list[tuple[str, None]],
+    ) -> None:
+        def _wait(
+            client: DataLayerClient,
+            reporter_id: str,
+            receiver_id: str,
+            report_id: str,
+            **kwargs: object,
+        ) -> str:
             if case_id is None:
                 raise AssertionError("timed out")
             return case_id
@@ -121,7 +144,9 @@ class TestExpectTrustedIntroductions:
             _helpers, "_reporter_links", lambda *_args: list(links)
         )
 
-    def test_a_trusted_introduction_passes(self, monkeypatch, caplog):
+    def test_a_trusted_introduction_passes(
+        self, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+    ) -> None:
         self._stub(monkeypatch, case_id=_CASE, links=[(_RECEIVER.id_, _CASE)])
         with (
             caplog.at_level(logging.WARNING),
@@ -129,9 +154,12 @@ class TestExpectTrustedIntroductions:
         ):
             assert _check() == _CASE
 
-    def test_a_logged_refusal_fails(self, monkeypatch, caplog):
+    def test_a_logged_refusal_fails(
+        self, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+    ) -> None:
         self._stub(monkeypatch, case_id=_CASE, links=[(_RECEIVER.id_, _CASE)])
-        with pytest.raises(AssertionError, match="refused"):
+        # PT012: the body runs in the context manager under test.
+        with pytest.raises(AssertionError, match="refused"):  # noqa: PT012
             with (
                 caplog.at_level(logging.WARNING),
                 expect_trusted_introductions(caplog),
@@ -141,7 +169,9 @@ class TestExpectTrustedIntroductions:
                     "Refusing the introduction (CBT-01-011)"
                 )
 
-    def test_no_check_fails(self, monkeypatch, caplog):
+    def test_no_check_fails(
+        self, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+    ) -> None:
         self._stub(monkeypatch, case_id=_CASE, links=[])
         with pytest.raises(AssertionError, match="never checked"):
             with (
@@ -159,7 +189,12 @@ class TestExpectTrustedIntroductions:
         ],
         ids=["other_receiver", "unbound", "two_links"],
     )
-    def test_a_wrong_link_fails(self, monkeypatch, caplog, links):
+    def test_a_wrong_link_fails(
+        self,
+        monkeypatch: pytest.MonkeyPatch,
+        caplog: pytest.LogCaptureFixture,
+        links: list[tuple[str, None]] | list[tuple[str, str]],
+    ) -> None:
         self._stub(monkeypatch, case_id=_CASE, links=links)
         with pytest.raises(AssertionError, match="should name"):
             with (
@@ -169,11 +204,17 @@ class TestExpectTrustedIntroductions:
                 _check()
 
     def test_a_failed_check_fails_beside_a_passing_one(
-        self, monkeypatch, caplog
-    ):
+        self, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+    ) -> None:
         results = iter([_CASE, None])
 
-        def _wait(client, reporter_id, receiver_id, report_id, **kwargs):
+        def _wait(
+            client: DataLayerClient,
+            reporter_id: str,
+            receiver_id: str,
+            report_id: str,
+            **kwargs: object,
+        ) -> str:
             case_id = next(results)
             if case_id is None:
                 raise AssertionError("timed out")
@@ -185,7 +226,8 @@ class TestExpectTrustedIntroductions:
         monkeypatch.setattr(
             _helpers, "_reporter_links", lambda *_a: [(_RECEIVER.id_, _CASE)]
         )
-        with pytest.raises(AssertionError, match="never bound"):
+        # PT012: the body runs in the context manager under test.
+        with pytest.raises(AssertionError, match="never bound"):  # noqa: PT012
             with (
                 caplog.at_level(logging.WARNING),
                 expect_trusted_introductions(caplog),
@@ -194,7 +236,9 @@ class TestExpectTrustedIntroductions:
                 # The demo_check records the second and goes on.
                 assert _check() is None
 
-    def test_a_level_that_hides_warnings_fails_at_once(self, caplog):
+    def test_a_level_that_hides_warnings_fails_at_once(
+        self, caplog: pytest.LogCaptureFixture
+    ) -> None:
         with pytest.raises(AssertionError, match="WARNING or lower"):
             with (
                 caplog.at_level(logging.ERROR),

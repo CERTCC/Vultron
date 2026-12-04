@@ -17,8 +17,9 @@ RCVV-embargo-specific invariants (DEMOMA-21-007):
   as do both of the owner's activations, so the order is checked on the
   entries of each type.
 - the embargo is torn down exactly once, by the CS.P collapse (DEMOMA-21-004).
-- ``invite_actor_to_case`` appears exactly twice (the two vendors; the Reporter
-  is seated when the case is created and is never invited).
+- the two vendors are invited once each: two Case Owner's Invites and the two
+  stub Invites answering them, all ``invite_actor_to_case`` (the Reporter is
+  seated when the case is created and is never invited).
 - ``close_case`` is present and the Vendor2 replica holds the whole log from
   genesis (it joined late).
 
@@ -34,6 +35,7 @@ import pytest
 
 from test.ci.invariants.common import (
     auth_entries,
+    check_case_invitations,
     check_late_joiner_has_full_history,
     check_semantic_type_count,
     check_semantic_type_present,
@@ -79,9 +81,7 @@ _RCVV_EMBARGO_EXPECTED_SEMANTIC_TYPES = [
         id="accept_invite_to_embargo_on_case",
     ),
     pytest.param("activate_embargo_on_case", id="activate_embargo_on_case"),
-    pytest.param(
-        "remove_embargo_event_from_case", id="remove_embargo_event_from_case"
-    ),
+    pytest.param("terminate_embargo_on_case", id="terminate_embargo_on_case"),
 ]
 
 #: Actors with per-actor chain / contiguity / completeness checks.
@@ -138,7 +138,7 @@ def test_rcvv_embargo_proposal_then_revision_then_teardown_in_order(
     precedes the owner's first activation, a later Invite (the revision)
     follows it, a later activation (of the revision) follows that, and the
     teardown comes last.  The owner's activation has its own type,
-    ``Add(EmbargoEvent)[target=VulnerabilityCase]`` (ADR-0122), so this is the owner's
+    ``Update(EmbargoEvent{status: ACTIVE})`` (ADR-0122), so this is the owner's
     decision, not a participant's consent; the participants' consent is
     asserted by the scenario (DEMOMA-21-018, DEMOMA-21-012).
 
@@ -210,19 +210,17 @@ def test_rcvv_embargo_torn_down_exactly_once(
 
 
 @pytest.mark.case_ledger_invariants
-def test_rcvv_embargo_invite_actor_to_case_exactly_twice(
+def test_rcvv_embargo_vendors_invited_exactly_once_each(
     rcvv_embargo_replicas: dict[str, list[dict]],
 ) -> None:
-    """``invite_actor_to_case`` appears exactly twice (Vendor1 and Vendor2).
+    """Vendor1 and Vendor2 are invited once each: two Owner's Invites, two stubs.
 
     The Reporter is seated as a participant when the case is created
     (CP-09-002), so only the two vendors are invited.
 
     Spec: DEMOMA-21-008 (phases 1 and 4).
     """
-    violations = check_semantic_type_count(
-        rcvv_embargo_replicas, "invite_actor_to_case", min_count=2, max_count=2
-    )
+    violations = check_case_invitations(rcvv_embargo_replicas, invitee_count=2)
     assert not violations, violations[0] if violations else ""
 
 

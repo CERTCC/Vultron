@@ -16,12 +16,12 @@ git fetch -q origin main || { echo "fetch failed — stop and report"; exit 1; }
 [ "$rc" -eq 0 ] && { eval "$gate" > "$logs-gate.log" 2>&1; rc=$?; tail -20 "$logs-gate.log"; }; echo "exit: $rc"; (exit $rc)
 ```
 
-Run **exactly once**; never re-run for counts, a longer tail, or `-q`. `-n auto`
-in the printed command is sized to the slot's cgroup, not `nproc`.
+Run **exactly once**; never re-run for counts, a longer tail, or `-q`. `-n auto` takes
+the cgroup limits ÷ `VULTRON_AGENTS_PER_CONTAINER` (default 1), not `nproc` (#6797).
 
 **No local gate runs the whole suite** (PAD-18-003, PAD-18-008, PAD-18-015).
-`targeted-tests` prints the files; CI runs both suites on every push and the
-required `CI gate` refuses the merge until that run passes
+`targeted-tests` prints the change's own tests (PAD-18-002); CI runs every
+directory, `test/metadata/` too, and the required `CI gate` waits for it
 ([run-tests](../.agents/skills/run-tests/SKILL.md) § "The Targeted Gate").
 
 **Read `exit:` before the tail — it is the verdict; the tail is only detail.**
@@ -61,26 +61,26 @@ runs those tests — `demo-integration.yml` for the first, `python-app.yml`'s
 
 ---
 
-## Timeouts Are Two-Tier
+## Timeouts Are Two-Tier, and Each Tier Has a Budget
 
-| Tier | Ceiling | Set in |
-|---|---|---|
-| Unit (default) | 30s | `timeout = 30`, `pyproject.toml` |
-| `@pytest.mark.integration` | 120s | `INTEGRATION_TIMEOUT_SECONDS`, `test/conftest.py` |
+| Tier | Ceiling | Budget | Set in |
+|---|---|---|---|
+| Unit (default) | 30s | 15s | `timeout = 30`, `pyproject.toml` |
+| `@pytest.mark.integration` | 120s | 60s | `INTEGRATION_TIMEOUT_SECONDS`, `test/conftest.py` |
 
-`timeout_method = "signal"`: a trip fails that one test and the session goes on.
-An explicit `@pytest.mark.timeout(N)` wins over the tier default, is a last
-resort, and MUST carry a comment saying why. Why these numbers, and why the
-method matters more: [pitfalls](../notes/testing-pitfalls.md) § "Per-Test
-Timeout Guardrail".
+Over budget (or +512 MiB peak) is a defect: make it cheap, else mark it
+`ci_only("<reason>")`, which only CI runs. Measure: `--budget-report`.
+`timeout_method = "signal"`: a trip fails one test. An explicit
+`@pytest.mark.timeout(N)` wins over the tier, is a last resort, and MUST say
+why. See [pitfalls](../notes/testing-pitfalls.md) § "Each Test Fits a Time and
+Memory Budget" and § "Per-Test Timeout Guardrail".
 
 ---
 
 ## `test/demo/` Tests Are Auto-Marked `integration` by a Directory Hook
 
-`test/demo/conftest.py` marks **every** test there `integration`, and `addopts`
-is `-m 'not integration'`, so a bare run of one demo file silently deselects it
-("N deselected", 0 passed) — which reads like a collection error. Always `-m ""`:
+`test/demo/conftest.py` marks **every** test there `integration`, which `addopts`
+deselects: a bare run of one demo file reads "N deselected". Always `-m ""`:
 
 ```bash
 uv run pytest test/demo/test_something.py -m ""

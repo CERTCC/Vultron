@@ -16,7 +16,7 @@
 import logging
 from datetime import datetime, timedelta
 
-import isodate  # type: ignore[import-untyped]
+import isodate
 
 from vultron.adapters.utils import parse_id
 from vultron.core.models._helpers import parse_published

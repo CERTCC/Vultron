@@ -17,8 +17,8 @@ Each CASE_MANAGER scenario runs on a ``LedgerNetwork`` and reuses the
 embargo test harness (``test_embargo_relay_replay``,
 ``test_embargo_answer_idempotency``, ``test_embargo_refusal_notice``), so
 the delivery is the one those tests already prove applied or refused.
-The ``Announce(EmbargoEvent)`` is received by a paused replica, the one
-receiver that applies it (CM-31-010).
+The CASE_MANAGER's ``Announce`` of an embargo's activation or end is
+received by a paused replica, the one receiver that applies it (CM-31-010).
 """
 
 import json
@@ -33,13 +33,16 @@ from test.support.owner_decision import (
 from test.support.received import received_event
 from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.adapters.outbox_sealed_body import dump_outbound_body
-from vultron.core.models.embargo_termination import OtherCause
+from vultron.core.models.embargo_termination import (
+    EmbargoTermination,
+    EndTimeReachedCause,
+    OtherCause,
+    TerminationCause,
+)
 from vultron.core.models.events.base import MessageSemantics
-from vultron.core.states.embargo_register import TerminationReason
 from vultron.wire.as2.factories import (
-    announce_embargo_activity,
     em_propose_embargo_activity,
-    remove_embargo_from_case_activity,
+    terminate_embargo_activity,
     withdraw_from_embargo_activity,
 )
 from vultron.wire.as2.parser import parse_activity
@@ -58,7 +61,9 @@ from ..test_embargo_ending_notices import (
     MANAGER as _PAUSED_MANAGER,
     REMOVED as _PAUSED_REPLICA,
     REVISION_ID as _PAUSED_REVISION,
+    _announced_activation,
     _Replica,
+    _termination_from,
 )
 from ..test_embargo_refusal_notice import _decided
 from ..test_embargo_relay_replay import _propose
@@ -106,21 +111,19 @@ def _proposal_body(net: LedgerNetwork, tag: str) -> dict[str, Any]:
     return cast(dict[str, Any], json.loads(dump_outbound_body(proposal)))
 
 
-def _remove_body(
-    net: LedgerNetwork, *, reason: TerminationReason, tag: str
+def _terminate_body(
+    net: LedgerNetwork, *, cause: TerminationCause, tag: str
 ) -> dict[str, Any]:
     """OWNER asks the CASE_MANAGER to end the embargo in force."""
     embargo = net.stores[MANAGER].read(net.initial_embargo_id)
     assert isinstance(embargo, as_EmbargoEvent)
-    activity = remove_embargo_from_case_activity(
+    activity = terminate_embargo_activity(
         embargo,
-        origin=net.case_id,
+        EmbargoTermination(cause=cause),
         context=net.case_id,
         actor=OWNER,
         to=[MANAGER],
-        reason=reason,
-        cause=OtherCause() if reason is TerminationReason.EARLY else None,
-        id_=f"{OWNER}/removes/{tag}",
+        id_=f"{OWNER}/terminations/{tag}",
         at=authored_at(),
     )
     return activity.model_dump(mode="json", by_alias=True, exclude_none=True)
@@ -198,7 +201,7 @@ def invite_to_embargo_after_the_embargo_ended() -> Scenario:
     net = _net("invite-refused")
     ending = _from_body(
         net,
-        _remove_body(net, reason=TerminationReason.EARLY, tag="ends"),
+        _terminate_body(net, cause=OtherCause(), tag="ends"),
     )
     net.receive_event(MANAGER, ending.event)
     return _from_body(net, _proposal_body(net, "too-late"))
@@ -269,24 +272,22 @@ def reject_no_open_proposal() -> Scenario:
     return _owner_decision_on_no_proposal("owner-reject-refused", accept=False)
 
 
-@applied(MessageSemantics.REMOVE_EMBARGO_EVENT_FROM_CASE)
-def remove_embargo() -> Scenario:
+@applied(MessageSemantics.TERMINATE_EMBARGO_ON_CASE)
+def terminate_embargo() -> Scenario:
     """The owner ends the embargo in force early: torn down and announced."""
-    net = _net("remove")
+    net = _net("terminate")
     return _from_body(
-        net, _remove_body(net, reason=TerminationReason.EARLY, tag="early")
+        net, _terminate_body(net, cause=OtherCause(), tag="early")
     )
 
 
-@refused(MessageSemantics.REMOVE_EMBARGO_EVENT_FROM_CASE)
-def remove_embargo_before_its_end_time() -> Scenario:
+@refused(MessageSemantics.TERMINATE_EMBARGO_ON_CASE)
+def terminate_embargo_before_its_end_time() -> Scenario:
     """An END_TIME_REACHED claimed before the end time: refused."""
-    net = _net("remove-refused")
+    net = _net("terminate-refused")
     return _from_body(
         net,
-        _remove_body(
-            net, reason=TerminationReason.END_TIME_REACHED, tag="untimely"
-        ),
+        _terminate_body(net, cause=EndTimeReachedCause(), tag="untimely"),
     )
 
 
@@ -316,8 +317,8 @@ def _revision_adopted(dl: SqliteDataLayer) -> str | None:
     return "the paused replica did not adopt the announced revision"
 
 
-@applied(MessageSemantics.ANNOUNCE_EMBARGO_EVENT_TO_CASE)
-def announce_embargo_to_a_paused_replica() -> Scenario:
+@applied(MessageSemantics.ANNOUNCE_EMBARGO_ACTIVATION)
+def announce_embargo_activation_to_a_paused_replica() -> Scenario:
     """The CASE_MANAGER announces a shorter revision to a paused replica.
 
     The replica applies it (CM-31-010): a state write, nothing committed
@@ -330,14 +331,30 @@ def announce_embargo_to_a_paused_replica() -> Scenario:
         context=_PAUSED_CASE_ID,
         end_time=days_from_now(30),
     )
-    activity = announce_embargo_activity(
-        revision,
-        context=_PAUSED_CASE_ID,
-        actor=_PAUSED_MANAGER,
-        to=[replica.actor_id],
-        at=authored_at(),
-    )
+    activity = _announced_activation(revision, _PAUSED_MANAGER, replica)
     event = received_event(activity, at=replica.dl).model_copy(
         update={"receiving_actor_id": replica.actor_id}
     )
     return Scenario(dl=replica.dl, event=event, reached=_revision_adopted)
+
+
+def _embargo_ended(dl: SqliteDataLayer) -> str | None:
+    case = cast(Any, dl.read(_PAUSED_CASE_ID))
+    if case is not None and case.active_embargo_id is None:
+        return None
+    return "the paused replica did not end the announced embargo"
+
+
+@applied(MessageSemantics.ANNOUNCE_EMBARGO_TERMINATION)
+def announce_embargo_termination_to_a_paused_replica() -> Scenario:
+    """The CASE_MANAGER announces the end of the embargo to a paused replica.
+
+    The replica applies it (CM-31-010): a state write, nothing committed
+    or sent, so the scenario names the write it checks.
+    """
+    replica = _Replica(_PAUSED_REPLICA)
+    activity = _termination_from(_PAUSED_MANAGER, replica.dl, replica.actor_id)
+    event = received_event(activity, at=replica.dl).model_copy(
+        update={"receiving_actor_id": replica.actor_id}
+    )
+    return Scenario(dl=replica.dl, event=event, reached=_embargo_ended)

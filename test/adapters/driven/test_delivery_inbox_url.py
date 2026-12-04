@@ -162,7 +162,7 @@ def _assert_fault_recorded_not_sent(
 # ---------------------------------------------------------------------------
 
 
-def test_inbox_url_derived_by_appending_inbox_slash():
+def test_inbox_url_derived_by_appending_inbox_slash() -> None:
     """G6: inbox URL is actor_id with /inbox/ appended (no trailing slash on actor_id)."""
     actor_id = "http://finder:7999/api/v2/actors/test-uuid"
     assert (
@@ -171,7 +171,7 @@ def test_inbox_url_derived_by_appending_inbox_slash():
     )
 
 
-def test_inbox_url_trailing_slash_on_actor_id_normalised():
+def test_inbox_url_trailing_slash_on_actor_id_normalised() -> None:
     """G6: trailing slash on actor_id is stripped before appending /inbox/."""
     actor_id = "http://finder:7999/api/v2/actors/test-uuid/"
     assert (
@@ -180,14 +180,14 @@ def test_inbox_url_trailing_slash_on_actor_id_normalised():
     )
 
 
-def test_inbox_url_ends_with_inbox_slash():
+def test_inbox_url_ends_with_inbox_slash() -> None:
     """G6: derived inbox URL always ends with /inbox/."""
     actor_id = _ACTOR_ID
     inbox_url = _derive_inbox_url(actor_id)
     assert inbox_url.endswith("/inbox/")
 
 
-def test_inbox_url_contains_actor_uuid():
+def test_inbox_url_contains_actor_uuid() -> None:
     """G6: derived inbox URL preserves the actor UUID segment."""
     inbox_url = _derive_inbox_url(_ACTOR_ID)
     assert _ACTOR_UUID in inbox_url
@@ -199,14 +199,14 @@ def test_inbox_url_contains_actor_uuid():
 
 
 @pytest.mark.spec("OX-12-009")
-def test_a_held_inbox_is_used_in_place_of_the_derived_one():
+def test_a_held_inbox_is_used_in_place_of_the_derived_one() -> None:
     """The inbox the held profile names wins over the derived address."""
     held = "https://elsewhere.example/boxes/finder-in"
     assert inbox_url_for(_ACTOR_ID, {_ACTOR_ID: held}) == held
 
 
 @pytest.mark.spec("OX-12-010")
-def test_a_recipient_with_no_held_inbox_gets_the_derived_one():
+def test_a_recipient_with_no_held_inbox_gets_the_derived_one() -> None:
     """Only a recipient the sender holds no inbox for falls back."""
     other = "https://elsewhere.example/actors/other"
     assert inbox_url_for(other, {_ACTOR_ID: "https://x.example/in"}) == (
@@ -215,7 +215,7 @@ def test_a_recipient_with_no_held_inbox_gets_the_derived_one():
 
 
 @pytest.mark.spec("OX-12-009")
-def test_held_inboxes_reads_the_sender_store(dl):
+def test_held_inboxes_reads_the_sender_store(dl: SqliteDataLayer) -> None:
     """A held profile's inbox is mapped; a peer known by URI only is not."""
     stated = "https://elsewhere.example/actors/stated"
     bare = "https://elsewhere.example/actors/bare"
@@ -236,7 +236,7 @@ def test_held_inboxes_reads_the_sender_store(dl):
 
 
 @pytest.mark.spec("OX-12-009")
-def test_held_inboxes_reads_a_wire_profile_inbox_collection():
+def test_held_inboxes_reads_a_wire_profile_inbox_collection() -> None:
     """A held wire profile's inbox collection maps to its address."""
     from unittest.mock import MagicMock
 
@@ -361,7 +361,7 @@ def test_derived_inbox_path_matches_fastapi_route(
     _assert_fault_recorded_not_sent(recording_emitter, http_delivery_attempts)
 
 
-def test_inbox_url_path_relative_to_app_v2_has_actors_prefix():
+def test_inbox_url_path_relative_to_app_v2_has_actors_prefix() -> None:
     """G6: path relative to app_v2 starts with /actors/ followed by the actor UUID."""
     inbox_url = _derive_inbox_url(_ACTOR_ID)
     parsed = urlparse(inbox_url)

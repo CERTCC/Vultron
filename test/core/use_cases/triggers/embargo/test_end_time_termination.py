@@ -1,8 +1,9 @@
 """Why an embargo ended, and ending it when its end time passes (#4293).
 
-ADR-0122: a termination records its *what* (``END_TIME_REACHED`` or
-``EARLY``, carried as the ``Remove``'s ``content``) and, on the register
-entry, its *why* (a ``THREAT_SIGNAL`` cause naming the signals).  An embargo
+ADR-0122, ADR-0203: a termination records its cause (``END_TIME_REACHED``,
+or an early cause such as ``THREAT_SIGNAL`` naming the signals), carried on
+the termination of the embargo the ``Update`` carries, as the register
+stores it.  An embargo
 reaches its end time through the CASE_MANAGER's lazy check or an outside
 request such as a Sentinel; both share one idempotent path, and whichever
 arrives second commits nothing.  The lazy check is a clock decision composed
@@ -11,6 +12,7 @@ into the one tree that handles a received activity or a case-scoped trigger
 """
 
 import threading
+from collections.abc import Callable
 from datetime import datetime, timedelta
 from typing import cast
 
@@ -37,6 +39,9 @@ from vultron.adapters.driven.trigger_activity_adapter import (
 )
 from vultron.adapters.driven.wire_render.as2 import As2WireRenderAdapter
 from vultron.core.behaviors.bridge import BTBridge, BTExecutionResult
+from vultron.core.behaviors.case.nodes.announce_admitted_act import (
+    EmitAnnounceAdmittedActNode,
+)
 from vultron.core.behaviors.embargo.end_time_tree import (
     END_TIME_LEDGER_FRESH_NODE_NAME,
 )
@@ -47,7 +52,9 @@ from vultron.core.behaviors.status.nodes.threat_termination import (
 )
 from vultron.core.behaviors.sync.nodes import CheckLedgerFreshnessNode
 from vultron.core.models._helpers import now_utc
+from vultron.core.models.activity import VultronActivity
 from vultron.core.models.case import VulnerabilityCase
+from vultron.core.models.case_ledger_entry import CaseLedgerEntry
 from vultron.core.models.case_participant import (
     ReporterParticipant,
     VendorParticipant,
@@ -55,8 +62,10 @@ from vultron.core.models.case_participant import (
 from vultron.core.models.dimensions import PxaDimension, RmDimension
 from vultron.core.models.embargo_termination import (
     EmbargoTermination,
+    EndTimeReachedCause,
     FixDeployedCause,
     OtherCause,
+    TerminationCause,
     ThreatSignal,
     ThreatSignalTermination,
 )
@@ -66,13 +75,11 @@ from vultron.core.models.events.status import (
 from vultron.core.models.use_case_result import (
     ActivityResult,
     HandlerDisposition,
+    HandlerResult,
 )
 from vultron.core.states.cs import CS_pxa
 from vultron.core.states.em import EM
-from vultron.core.states.embargo_register import (
-    EmbargoRegisterStatus,
-    TerminationReason,
-)
+from vultron.core.states.embargo_register import EmbargoRegisterStatus
 from vultron.core.states.rm import RM
 from vultron.core.trigger_dispatcher import RegistryTriggerDispatcher
 from vultron.core.use_cases.received.status import (
@@ -109,6 +116,10 @@ from vultron.wire.as2.vocab.objects.case_status import (
 from vultron.wire.as2.vocab.objects.embargo_event import as_EmbargoEvent
 
 S = EmbargoRegisterStatus
+
+
+#: The cause a Sentinel's end-time request names (EMB-13-003).
+_END_TIME = EndTimeReachedCause()
 
 
 class _World:
@@ -156,8 +167,8 @@ class _World:
             self.manager.id_: owner.id_,
             self.finder.id_: finder.id_,
         }
-        activate(case, self.embargo.id_)
-        propose(case, self.revision.id_)
+        activate(case, self.embargo)
+        propose(case, self.revision)
         self.case_id = case.id_
         self.finder_participant = finder
         for obj in (case, self.embargo, self.revision, owner, finder):
@@ -174,13 +185,15 @@ class _World:
             "wire_render_port": As2WireRenderAdapter(),
         }
 
-    def lazy_check(self, now: datetime, actor_id: str | None = None):
+    def lazy_check(
+        self, now: datetime, actor_id: str | None = None
+    ) -> BTExecutionResult:
         """Run the end-time check as the clock-decision stage runs it."""
         return run_end_time_check(
             self.dl, self.case_id, actor_id or self.manager.id_, now
         )
 
-    def status_from(self, sender_id: str):
+    def status_from(self, sender_id: str) -> HandlerResult:
         """A received ``Add(ParticipantStatus)`` from *sender_id* to the
         CASE_MANAGER (PCR-08), handled by its real received use case."""
         # Restate the finder's recorded RM: a status is accepted whole or
@@ -196,7 +209,7 @@ class _World:
         self.dl.create(status)
         activity = add_status_to_participant_activity(
             status,
-            target=self.finder_participant,
+            participant=self.finder_participant,
             actor=sender_id,
             context=self.case_id,
             to=[self.manager.id_],
@@ -215,15 +228,14 @@ class _World:
         )
 
     def sentinel_request(
-        self, reason=TerminationReason.END_TIME_REACHED, cause=None
-    ):
+        self, cause: TerminationCause | None = _END_TIME
+    ) -> ActivityResult:
         return run_in_act(
             SvcTerminateEmbargoUseCase(
                 self.dl,
                 TerminateEmbargoTriggerRequest(
                     actor_id=self.manager.id_,
                     case_id=self.case_id,
-                    reason=reason,
                     cause=cause,
                 ),
                 **self.ports(),
@@ -231,7 +243,7 @@ class _World:
             )
         )
 
-    def teardown_entries(self):
+    def teardown_entries(self) -> list[CaseLedgerEntry]:
         return [
             entry
             for entry in ledger_entries(self.dl, self.case_id)
@@ -239,25 +251,44 @@ class _World:
         ]
 
 
-def _assert_full_cascade(world: _World, termination: EmbargoTermination):
-    """AC-5: TERMINATED with its reason, proposals CANCELLED, EM EXITED, ET."""
+def _assert_full_cascade(
+    world: _World, termination: EmbargoTermination
+) -> None:
+    """AC-5: TERMINATED with its cause, proposals CANCELLED, EM EXITED, ET."""
     case = world.case()
-    entry = case.embargo_register_entry(world.embargo.id_)
+    entry = case.registered_embargo(world.embargo.id_)
     assert entry is not None
     assert entry.status is S.TERMINATED
-    assert entry.termination == termination
-    assert case.embargo_termination == termination
+    (teardown,) = world.teardown_entries()
+    # Stored as the ledgered Update states it (EMB-13-010).
+    stated = termination.stated(teardown.log_object_id)
+    assert entry.termination == stated
+    assert case.embargo_termination == stated
     assert case.embargo_register_status(world.revision.id_) is S.CANCELLED
     assert case.em_state is EM.EXITED
-    (teardown,) = world.teardown_entries()
     snapshot = teardown.payload_snapshot
-    assert snapshot["type"] == "Remove"
-    assert snapshot["content"] == termination.reason.value
+    assert snapshot["type"] == "Update"
+    assert snapshot["object"]["termination"] == stated.model_dump(
+        mode="json", by_alias=True, exclude_none=True
+    )
     assert snapshot["actor"] == world.manager.id_
-    # The announcement reaches the other participant, never the manager.
-    assert world.finder.id_ in snapshot["to"]
-    assert world.manager.id_ not in snapshot["to"]
-    assert snapshot["id"] in world.dl.outbox_list()
+    # The Update is addressed to nobody: the entry carries it (EP-09-007).
+    assert not snapshot.get("to")
+    # Its Announce reaches the other participant, never the manager
+    # (EMB-19-003, EMB-19-004, ADR-0203).
+    # Point to point: the finder's Announce is addressed to it alone, and
+    # none is built for the manager.
+    announce_id = EmitAnnounceAdmittedActNode.announce_id(
+        snapshot["id"], world.finder.id_
+    )
+    announce = cast(VultronActivity, world.dl.read(announce_id))
+    assert announce is not None
+    assert announce.to == [world.finder.id_]
+    assert announce_id in world.dl.outbox_list()
+    to_manager = EmitAnnounceAdmittedActNode.announce_id(
+        snapshot["id"], world.manager.id_
+    )
+    assert world.dl.read(to_manager) is None
 
 
 # ---------------------------------------------------------------------------
@@ -325,7 +356,9 @@ def test_sentinel_request_ends_the_embargo_at_its_end_time() -> None:
     result = world.sentinel_request()
 
     assert result.activity is not None
-    assert result.activity["content"] == "END_TIME_REACHED"
+    assert result.activity["object"]["termination"]["cause"] == {
+        "kind": "END_TIME_REACHED"
+    }
     _assert_full_cascade(world, EmbargoTermination.end_time_reached())
 
 
@@ -376,7 +409,7 @@ def test_racing_lazy_check_and_sentinel_commit_one_termination() -> None:
     errors: list[BaseException] = []
     results: dict[str, object] = {}
 
-    def run(name: str, step) -> None:
+    def run(name: str, step: Callable[[], object]) -> None:
         start.wait()
         try:
             results[name] = step()
@@ -413,28 +446,30 @@ def test_racing_lazy_check_and_sentinel_commit_one_termination() -> None:
 def test_an_early_request_after_the_end_time_ends_it_at_its_end_time() -> None:
     world = _World(end_time=now_utc() - timedelta(minutes=5))
 
-    result = world.sentinel_request(reason=TerminationReason.EARLY)
+    result = world.sentinel_request(cause=None)
 
     assert result.activity is not None
-    assert result.activity["content"] == "END_TIME_REACHED"
+    assert result.activity["object"]["termination"]["cause"] == {
+        "kind": "END_TIME_REACHED"
+    }
     _assert_full_cascade(world, EmbargoTermination.end_time_reached())
 
 
 @pytest.mark.spec("EMB-13-003")
-@pytest.mark.spec("EMB-13-004")
-def test_an_early_request_naming_a_cause_after_the_end_time_records_none() -> (
+@pytest.mark.spec("EMB-13-010")
+def test_an_early_request_naming_a_cause_after_the_end_time_records_end_time() -> (
     None
 ):
-    """Once the end time has passed the embargo ends END_TIME_REACHED, which
-    has no cause, so the requested cause is not recorded."""
+    """Once the end time has passed the embargo ends with the END_TIME_REACHED
+    cause, so the requested early cause is not recorded."""
     world = _World(end_time=now_utc() - timedelta(minutes=5))
 
-    result = world.sentinel_request(
-        reason=TerminationReason.EARLY, cause=FixDeployedCause()
-    )
+    result = world.sentinel_request(cause=FixDeployedCause())
 
     assert result.activity is not None
-    assert "terminationCause" not in result.activity
+    assert result.activity["object"]["termination"]["cause"] == {
+        "kind": "END_TIME_REACHED"
+    }
     _assert_full_cascade(world, EmbargoTermination.end_time_reached())
 
 
@@ -504,6 +539,33 @@ def test_a_participants_activity_after_the_end_time_ends_the_embargo() -> None:
     _assert_full_cascade(world, EmbargoTermination.end_time_reached())
 
 
+@pytest.mark.spec("RF-08-005")
+@pytest.mark.spec("CLP-10-025")
+@pytest.mark.spec("RF-08-006")
+def test_a_clock_decision_in_a_received_run_starts_its_own_thread() -> None:
+    """The end-time termination follows the deadline, not the activity that
+    happened to arrive (ADR-0204): its first act starts a thread and names
+    nothing, and every later act of the decision names that first act."""
+    world = _World(end_time=now_utc() - timedelta(minutes=5))
+    before = {e.id_ for e in ledger_entries(world.dl, world.case_id)}
+
+    world.status_from(world.finder.id_)
+
+    decided = [
+        e
+        for e in ledger_entries(world.dl, world.case_id)
+        if e.id_ not in before
+        and e.payload_snapshot.get("actor") == world.manager.id_
+    ]
+    assert decided, "the clock decision committed nothing"
+    first, *later = decided
+    assert "inReplyTo" not in first.payload_snapshot
+    assert later, "the decision committed only its first act"
+    assert {e.payload_snapshot.get("inReplyTo") for e in later} == {
+        first.payload_snapshot["id"]
+    }
+
+
 @pytest.mark.spec("CLP-10-025")
 @pytest.mark.spec("HP-01-006")
 @pytest.mark.spec("CLP-10-051")
@@ -527,7 +589,7 @@ def test_a_non_participants_activity_commits_no_termination() -> None:
 @pytest.mark.spec("CLP-10-053")
 def test_the_termination_commits_one_entry_per_as2_activity_in_order() -> None:
     """Each entry the end-time decision commits is one CASE_MANAGER-authored
-    AS2 activity: the ``Remove`` first, whose register step already cancelled
+    AS2 activity: the ``Update`` first, whose register step already cancelled
     the open revision, then the ``Add(CaseStatus)`` (ADR-0135)."""
     world = _World(end_time=now_utc() - timedelta(minutes=5))
     before = {e.id_ for e in ledger_entries(world.dl, world.case_id)}
@@ -539,7 +601,7 @@ def test_the_termination_commits_one_entry_per_as2_activity_in_order() -> None:
         for e in ledger_entries(world.dl, world.case_id)
         if e.id_ not in before
     ]
-    assert [e.payload_snapshot["type"] for e in added] == ["Remove", "Add"]
+    assert [e.payload_snapshot["type"] for e in added] == ["Update", "Add"]
     assert all(e.payload_snapshot["actor"] == world.manager.id_ for e in added)
     assert len({e.log_object_id for e in added}) == len(added)
     # No register state shows TERMINATED beside a PROPOSED entry.
@@ -556,12 +618,12 @@ def test_the_termination_commits_one_entry_per_as2_activity_in_order() -> None:
 def test_an_early_termination_runs_the_full_cascade() -> None:
     world = _World(end_time=days_from_now(10))
 
-    world.sentinel_request(reason=TerminationReason.EARLY)
+    world.sentinel_request(cause=None)
 
-    # An EARLY request naming no cause is recorded as OTHER (EMB-14-001).
+    # An early request naming no cause is recorded as OTHER (EMB-14-001).
     _assert_full_cascade(
         world,
-        EmbargoTermination(reason=TerminationReason.EARLY, cause=OtherCause()),
+        EmbargoTermination(cause=OtherCause()),
     )
 
 
@@ -587,7 +649,7 @@ def test_a_threat_termination_records_its_signals_and_runs_the_cascade() -> (
     )
 
     assert result.status == Status.SUCCESS, result.feedback_message
-    # The wire carries the what (EARLY); the entry records the why too.
+    # The wire and the entry both carry the THREAT_SIGNAL cause.
     _assert_full_cascade(
         world, EmbargoTermination.threat([ThreatSignal.P, ThreatSignal.X])
     )
@@ -596,8 +658,8 @@ def test_a_threat_termination_records_its_signals_and_runs_the_cascade() -> (
 @pytest.mark.spec("EMB-13-004")
 @pytest.mark.spec("RSH-03-001")
 def test_a_threat_status_records_the_signals_it_carries() -> None:
-    """The cascade a received threat status starts records ``EARLY`` on the
-    wire and ``THREAT_SIGNAL`` with the status's signals on the entry."""
+    """The cascade a received threat status starts records ``THREAT_SIGNAL``
+    with the status's signals, on the wire and on the entry."""
     world = _World(end_time=days_from_now(10))
     status = make(
         as_CaseStatus,
@@ -618,6 +680,76 @@ def test_a_threat_status_records_the_signals_it_carries() -> None:
     _assert_full_cascade(
         world, EmbargoTermination.threat([ThreatSignal.P, ThreatSignal.X])
     )
+
+
+def test_a_second_threat_status_after_the_cascade_commits_nothing() -> None:
+    """Once a threat status has ended the embargo, a later one finds no
+    embargo in force: the cascade skips, and the one termination stands."""
+    world = _World(end_time=days_from_now(10))
+
+    def _threat(pxa: CS_pxa) -> BTExecutionResult:
+        return run_tree(
+            BTBridge(datalayer=world.dl, **world.ports()),
+            tree=ThreatTerminationBranchNode(
+                status_obj=make(
+                    as_CaseStatus,
+                    context=world.case_id,
+                    pxa=PxaDimension(state=pxa),
+                ),
+                case_id=world.case_id,
+            ),
+            actor_id=world.manager.id_,
+        )
+
+    first = _threat(CS_pxa.PXa)
+    assert first.status == Status.SUCCESS, first.feedback_message
+    before = {e.id_ for e in ledger_entries(world.dl, world.case_id)}
+
+    second = _threat(CS_pxa.PXA)
+
+    assert second.status == Status.SUCCESS, second.feedback_message
+    assert {e.id_ for e in ledger_entries(world.dl, world.case_id)} == before
+    _assert_full_cascade(
+        world, EmbargoTermination.threat([ThreatSignal.P, ThreatSignal.X])
+    )
+
+
+@pytest.mark.spec("RF-08-005")
+@pytest.mark.spec("CM-24-023")
+def test_a_threat_cascade_names_the_received_status() -> None:
+    """The ``Update`` a received threat status causes names that status's
+    ``Add`` in ``inReplyTo`` (ADR-0204)."""
+    from types import SimpleNamespace
+
+    world = _World(end_time=days_from_now(10))
+    status = make(
+        as_CaseStatus,
+        context=world.case_id,
+        pxa=PxaDimension(state=CS_pxa.PXa),
+    )
+    received = SimpleNamespace(
+        activity_id="https://example.org/activities/threat-status-1",
+        actor_id=world.finder.id_,
+    )
+    before = {e.id_ for e in ledger_entries(world.dl, world.case_id)}
+
+    result = run_tree(
+        BTBridge(datalayer=world.dl, **world.ports()),
+        tree=ThreatTerminationBranchNode(
+            status_obj=status,
+            case_id=world.case_id,
+        ),
+        actor_id=world.manager.id_,
+        activity=received,
+    )
+
+    assert result.status == Status.SUCCESS, result.feedback_message
+    (remove,) = [
+        e
+        for e in ledger_entries(world.dl, world.case_id)
+        if e.id_ not in before and e.payload_snapshot["type"] == "Update"
+    ]
+    assert remove.payload_snapshot["inReplyTo"] == received.activity_id
 
 
 # ---------------------------------------------------------------------------
@@ -650,7 +782,7 @@ def test_revising_after_the_end_time_is_refused_and_extends_nothing() -> None:
     assert [
         e.payload_snapshot["type"]
         for e in ledger_entries(world.dl, world.case_id)
-    ] == ["Remove", "Add"]
+    ] == ["Update", "Add"]
 
 
 @pytest.mark.spec("EMB-13-003")
@@ -681,7 +813,7 @@ def test_withdrawing_after_the_end_time_commits_no_leave() -> None:
     assert [
         e.payload_snapshot["type"]
         for e in ledger_entries(world.dl, world.case_id)
-    ] == ["Remove", "Add"]
+    ] == ["Update", "Add"]
 
 
 def _refuse_the_end_time_commit(monkeypatch: pytest.MonkeyPatch) -> None:

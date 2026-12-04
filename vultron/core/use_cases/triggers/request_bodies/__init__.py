@@ -68,8 +68,21 @@ from .case import (
     NotifyFixDeployedRequest,
     NotifyFixReadyRequest,
     NotifyPublishedRequest,
+    ParticipantMoveRequest,
+    ParticipantStatusBody,
+    ReinstateParticipantRequest,
+    RemoveParticipantRequest,
     SetStubSummaryRequest,
     SyncLogEntryRequest,
+)
+from .content_offer import (
+    AcceptCaseContentOfferRequest,
+    OfferCaseReferenceToCaseRequest,
+    OfferProductToParticipantRequest,
+    OfferProductUpdateRequest,
+    OfferVulnerabilityItemToCaseRequest,
+    OfferVulnerabilityItemUpdateRequest,
+    RejectCaseContentOfferRequest,
 )
 from .embargo import (
     AcceptEmbargoRequest,
@@ -79,6 +92,7 @@ from .embargo import (
     TerminateEmbargoRequest,
     WithdrawEmbargoRequest,
 )
+from .product_status import AddProductStatusRequest
 from .report import (
     AckReportRequest,
     InvalidateReportRequest,
@@ -91,6 +105,14 @@ from .report import (
 )
 
 __all__ = [
+    "AcceptCaseContentOfferRequest",
+    "OfferCaseReferenceToCaseRequest",
+    "OfferVulnerabilityItemToCaseRequest",
+    "OfferVulnerabilityItemUpdateRequest",
+    "OfferProductToParticipantRequest",
+    "OfferProductUpdateRequest",
+    "AddProductStatusRequest",
+    "RejectCaseContentOfferRequest",
     "AcceptActorRecommendationRequest",
     "AcceptCaseInviteRequest",
     "AcceptCaseOwnershipTransferRequest",
@@ -111,6 +133,8 @@ __all__ = [
     "NotifyPublishedRequest",
     "OfferCaseOwnershipTransferRequest",
     "OfferCaseParticipantRoleRequest",
+    "ParticipantMoveRequest",
+    "ParticipantStatusBody",
     "ProposeEmbargoRequest",
     "ProposeEmbargoRevisionRequest",
     "RejectActorRecommendationRequest",
@@ -118,6 +142,8 @@ __all__ = [
     "RejectCaseOwnershipTransferRequest",
     "RejectEmbargoRequest",
     "RejectReportRequest",
+    "ReinstateParticipantRequest",
+    "RemoveParticipantRequest",
     "ReportTriggerRequest",
     "SetStubSummaryRequest",
     "SubmitReportFields",

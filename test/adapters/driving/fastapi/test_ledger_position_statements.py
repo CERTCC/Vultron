@@ -36,10 +36,20 @@ from vultron.adapters.driven.sync_activity_adapter import SyncActivityAdapter
 from vultron.adapters.driving.fastapi import ledger_position_statements as lps
 from vultron.config.ledger import LedgerConfig
 from vultron.core.models._helpers import _as_id
+from vultron.core.models.case_ledger_entry import CaseLedgerEntry
 from vultron.core.models.ledger_position import LedgerPosition
 from vultron.wire.as2.vocab.base.objects.activities.transitive import (
     as_Read,
 )
+
+
+def _ledger_tail(dl: SqliteDataLayer) -> CaseLedgerEntry:
+    """The last entry of the ledger *dl* holds."""
+    entries: list[CaseLedgerEntry] = []
+    for entry in dl.list_objects("CaseLedgerEntry"):
+        assert isinstance(entry, CaseLedgerEntry)
+        entries.append(entry)
+    return max(entries, key=lambda entry: entry.log_index)
 
 
 @pytest.fixture
@@ -52,7 +62,9 @@ def participant_dl() -> SqliteDataLayer:
 
 
 @pytest.fixture
-def hosted(monkeypatch: pytest.MonkeyPatch, participant_dl) -> list[str]:
+def hosted(
+    monkeypatch: pytest.MonkeyPatch, participant_dl: SqliteDataLayer
+) -> list[str]:
     """Host SIGNATORY_ID only, and record each outbox drain requested."""
     from vultron.adapters.driving.fastapi.inbox_orchestration import (
         pipeline as io,
@@ -81,30 +93,30 @@ def _queued_reads(store: SqliteDataLayer) -> list[as_Read]:
 
 
 @pytest.mark.spec("SYNC-17-007")
-def test_restart_queues_one_read_naming_the_tail(
-    participant_dl, hosted
+def test_restart_queues_one_read_stating_the_tail(
+    participant_dl: SqliteDataLayer, hosted: list[str]
 ) -> None:
-    """After a restart the participant queues one Read naming its tail."""
+    """After a restart the participant queues one Read stating its tail."""
     total = asyncio.run(lps.state_hosted_ledger_positions())
 
     assert total == 1
     reads = _queued_reads(participant_dl)
     assert len(reads) == 1
     read = reads[0]
-    tail = max(
-        participant_dl.list_objects("CaseLedgerEntry"),
-        key=lambda entry: entry.log_index,
-    )
-    assert _as_id(read.object_) == tail.id_
+    tail = _ledger_tail(participant_dl)
+    assert _as_id(read.object_) == f"{tail.context}/ledger"
     assert read.to == [MANAGER_ID]
     assert read.ledger_position is not None
+    assert read.ledger_position.log_index == tail.log_index
     assert read.ledger_position.entry_hash == tail.entry_hash
     assert hosted == [SIGNATORY_ID]  # its outbox is drained after
 
 
 @pytest.mark.spec("SYNC-17-007")
 def test_one_actor_failing_does_not_stop_the_round(
-    monkeypatch: pytest.MonkeyPatch, participant_dl, hosted
+    monkeypatch: pytest.MonkeyPatch,
+    participant_dl: SqliteDataLayer,
+    hosted: list[str],
 ) -> None:
     broken = "https://example.org/actors/broken"
     stores = {broken: None, SIGNATORY_ID: participant_dl}
@@ -121,27 +133,26 @@ def test_one_actor_failing_does_not_stop_the_round(
 
 
 @pytest.mark.spec("SYNC-17-007")
-def test_each_statement_is_a_new_activity(participant_dl) -> None:
+def test_each_statement_is_a_new_activity(
+    participant_dl: SqliteDataLayer,
+) -> None:
     """A second statement of the same tail is not a redelivery of the first.
 
     The CASE_MANAGER's ledger may have grown since, so it must answer the
     second one; a reused id would make it a repeat it skips.
     """
     adapter = SyncActivityAdapter(participant_dl)
-    tail = max(
-        participant_dl.list_objects("CaseLedgerEntry"),
-        key=lambda entry: entry.log_index,
-    )
+    tail = _ledger_tail(participant_dl)
 
     position = LedgerPosition(
         log_index=tail.log_index, entry_hash=tail.entry_hash
     )
 
-    adapter.send_read_ledger_entry(
-        tail.case_id, position, SIGNATORY_ID, [MANAGER_ID], at=authored_at()
+    adapter.send_read_ledger(
+        tail.context, position, SIGNATORY_ID, [MANAGER_ID], at=authored_at()
     )
-    adapter.send_read_ledger_entry(
-        tail.case_id, position, SIGNATORY_ID, [MANAGER_ID], at=authored_at()
+    adapter.send_read_ledger(
+        tail.context, position, SIGNATORY_ID, [MANAGER_ID], at=authored_at()
     )
 
     reads = _queued_reads(participant_dl)

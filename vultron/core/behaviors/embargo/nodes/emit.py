@@ -17,9 +17,20 @@
 
 from py_trees.common import Status
 
+from vultron.core.behaviors.act_key_ports import (
+    act_key_ports,
+    act_key_remappings,
+    act_value,
+)
+from vultron.core.behaviors.act_keys import CASE_ID
+from vultron.core.behaviors.case_id_scope import require_case_source
 from vultron.core.behaviors.emit_capable import EmitCapable
-from vultron.core.behaviors.helpers import DataLayerActionWithPorts
+from vultron.core.behaviors.helpers import (
+    DataLayerActionWithPorts,
+    PortInformation,
+)
 from vultron.core.use_cases._helpers import add_activity_to_outbox
+from vultron.errors import VultronRefusalError
 
 
 class _SendEmbargoActivityBase(DataLayerActionWithPorts, EmitCapable):
@@ -31,17 +42,30 @@ class _SendEmbargoActivityBase(DataLayerActionWithPorts, EmitCapable):
     2. Guard ``datalayer`` and ``actor_id`` via ``_require_datalayer_and_actor()``.
     3. Resolve ``embargo_id`` and ``case_manager_id`` → ``_resolve_embargo_and_manager()``.
     4. Call the factory → ``_call_factory(actor_id, embargo_id, case_manager_id)``.
-    5. Write the activity to the outbox; on failure → ``_on_outbox_write_failure()``.
+    5. Write the activity to the outbox.  A failed write is a store fault, so
+       it leaves the tree as an internal error (BTND-09-004, ADR-0223).
     6. On success → ``_on_queued(activity_id)`` (default: nothing).
 
-    Subclasses must override all four hook methods.  Subclasses that read from
+    Subclasses must override all three hook methods.  Subclasses that read from
     the blackboard must also override ``setup()`` to register their keys (calling
     ``super().setup(**kwargs)`` first).
+
+    Args:
+        case_id: The case the activity is about, or ``None`` for a subclass
+            of :class:`_SendEmbargoActivityForCaseKey`, which reads it from
+            ``/case_id`` when it ticks (BTND-01-008).  #6578 moves every
+            subclass to the key and removes this parameter.
+        name: Node name; defaults to the class name.
     """
 
-    def __init__(self, case_id: str, name: str | None = None) -> None:
+    #: The case the activity is about.
+    _case_id: str
+
+    def __init__(self, case_id: str | None, name: str | None = None) -> None:
         super().__init__(name=name or self.__class__.__name__)
-        self._case_id = case_id
+        require_case_source(self, given=case_id is not None)
+        if case_id is not None:
+            self._case_id = case_id
 
     def _on_factory_unavailable(self) -> Status:
         """Status to return when ``trigger_activity_factory`` is ``None``.
@@ -71,17 +95,6 @@ class _SendEmbargoActivityBase(DataLayerActionWithPorts, EmitCapable):
         """
         raise NotImplementedError
 
-    def _on_outbox_write_failure(
-        self, _activity_id: str, _exc: Exception
-    ) -> Status:
-        """Status to return when the outbox write fails after activity creation.
-
-        The activity has already been constructed at this point.  Return
-        ``SUCCESS`` for best-effort semantics (teardown must not be blocked) or
-        ``FAILURE`` for fail-fast semantics (BT-14-001).
-        """
-        raise NotImplementedError
-
     def _on_queued(self, _activity_id: str) -> None:
         """Hook run once the activity is in the outbox; a no-op by default.
 
@@ -107,21 +120,18 @@ class _SendEmbargoActivityBase(DataLayerActionWithPorts, EmitCapable):
             activity_id, _extra = self._call_factory(
                 self.actor_id, embargo_id, case_manager_id
             )
-        except Exception as exc:  # noqa: BLE001  # ruff-baseline #3768
+        except VultronRefusalError as exc:
             self.feedback_message = (
                 f"Factory call failed for case '{self._case_id}': {exc}"
             )
             self.logger.warning("%s: %s", self.name, self.feedback_message)
             return Status.FAILURE
 
-        try:
-            add_activity_to_outbox(
-                self.actor_id,
-                activity_id,
-                self.datalayer,  # type: ignore[arg-type]
-            )
-        except Exception as exc:  # noqa: BLE001  # ruff-baseline #3768
-            return self._on_outbox_write_failure(activity_id, exc)
+        add_activity_to_outbox(
+            self.actor_id,
+            activity_id,
+            self.datalayer,  # type: ignore[arg-type]
+        )
 
         self._on_queued(activity_id)
         self.feedback_message = (
@@ -129,3 +139,29 @@ class _SendEmbargoActivityBase(DataLayerActionWithPorts, EmitCapable):
         )
         self.logger.info("%s: %s", self.name, self.feedback_message)
         return Status.SUCCESS
+
+
+class _SendEmbargoActivityForCaseKey(_SendEmbargoActivityBase):
+    """An embargo emit node that reads its case from ``/case_id``.
+
+    The case comes only from the ``/case_id`` input port (BTND-01-008); a
+    tree that names it at build time seeds the port with
+    :func:`~vultron.core.behaviors.case_id_scope.with_case_id`.  A subclass
+    that binds further ports merges this class's bindings with its own.
+    """
+
+    INPUT_PORTS: dict[str, PortInformation] = {
+        **_SendEmbargoActivityBase.INPUT_PORTS,
+        **act_key_ports(CASE_ID),
+    }
+
+    def __init__(self, name: str | None = None) -> None:
+        super().__init__(case_id=None, name=name)
+
+    @classmethod
+    def _domain_port_remappings(cls) -> dict[str, str]:
+        return act_key_remappings(CASE_ID)
+
+    def initialise(self) -> None:
+        super().initialise()
+        self._case_id = act_value(self, CASE_ID, str)

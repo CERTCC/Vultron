@@ -87,7 +87,7 @@ type Method = Callable[[Case], Advice]
 class Truth:
     """The case's outcome shifts, and the ADR-0200 facts about them."""
 
-    def __init__(self, case: Case):
+    def __init__(self, case: Case) -> None:
         self.case = case
         self._shifts = {m: outcome_shift(case.prefix, m) for m in case.moves}
 

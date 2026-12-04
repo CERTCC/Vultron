@@ -25,6 +25,7 @@ from vultron.metadata.docs import (
 from vultron.metadata.docs.coverage_matrix import (
     MATRIX_PATH,
     ROWS,
+    Coverage,
     measure_coverage,
     render_matrix,
 )
@@ -143,19 +144,21 @@ def _e(label: str, level: int | None = None) -> Entry:
 
 @pytest.mark.spec("DF-11-005")
 class TestSortEntries:
-    def test_no_levels_keeps_nav_order(self):
+    def test_no_levels_keeps_nav_order(self) -> None:
         entries = [_e("c"), _e("a"), _e("b")]
         assert [e.label for e in sort_entries(entries)] == ["c", "a", "b"]
 
-    def test_every_level_declared_sorts_by_level(self):
+    def test_every_level_declared_sorts_by_level(self) -> None:
         entries = [_e("c", 300), _e("a", 100), _e("b", 200)]
         assert [e.label for e in sort_entries(entries)] == ["a", "b", "c"]
 
-    def test_equal_levels_keep_nav_order(self):
+    def test_equal_levels_keep_nav_order(self) -> None:
         entries = [_e("x", 200), _e("y", 100), _e("z", 200)]
         assert [e.label for e in sort_entries(entries)] == ["y", "x", "z"]
 
-    def test_undeclared_entry_travels_with_the_declared_one_before_it(self):
+    def test_undeclared_entry_travels_with_the_declared_one_before_it(
+        self,
+    ) -> None:
         entries = [_e("lead"), _e("deep", 400), _e("tail"), _e("intro", 100)]
         assert [e.label for e in sort_entries(entries)] == [
             "lead",
@@ -167,7 +170,9 @@ class TestSortEntries:
 
 @pytest.mark.spec("DF-11-005")
 class TestLandingPageGeneration:
-    def test_lists_every_nav_member_with_its_description(self, tmp_path):
+    def test_lists_every_nav_member_with_its_description(
+        self, tmp_path: Path
+    ) -> None:
         root = _guides_repo(
             tmp_path,
             one=_page("One", description="First  guide,\n  folded."),
@@ -179,7 +184,7 @@ class TestLandingPageGeneration:
             "- [One](one.md) — First guide, folded.\n- [Two](two.md)"
         )
 
-    def test_orders_by_declared_level(self, tmp_path):
+    def test_orders_by_declared_level(self, tmp_path: Path) -> None:
         root = _guides_repo(
             tmp_path,
             deep=_page("Deep", level=300),
@@ -188,12 +193,12 @@ class TestLandingPageGeneration:
         (page,) = discover_landing_pages(root)
         assert [e.label for e in page.entries] == ["Intro", "Deep"]
 
-    def test_never_renders_a_level(self, tmp_path):
+    def test_never_renders_a_level(self, tmp_path: Path) -> None:
         root = _guides_repo(tmp_path, deep=_page("Deep", level=300))
         (page,) = discover_landing_pages(root)
         assert "300" not in render_listing(page)
 
-    def test_nav_label_wins_over_the_h1(self, tmp_path):
+    def test_nav_label_wins_over_the_h1(self, tmp_path: Path) -> None:
         files = {
             "docs/guides/index.md": _LANDING,
             "docs/guides/a.md": _page("Long Page Heading"),
@@ -204,7 +209,9 @@ class TestLandingPageGeneration:
         (page,) = discover_landing_pages(_repo(tmp_path, files, nav))
         assert render_listing(page) == "- [Short](a.md)"
 
-    def test_unlabelled_page_uses_its_frontmatter_title(self, tmp_path):
+    def test_unlabelled_page_uses_its_frontmatter_title(
+        self, tmp_path: Path
+    ) -> None:
         files = {
             "docs/guides/index.md": _LANDING,
             "docs/guides/a.md": "---\ntitle: Nice Title\n---\n\n# Heading\n",
@@ -213,7 +220,9 @@ class TestLandingPageGeneration:
         (page,) = discover_landing_pages(_repo(tmp_path, files, nav))
         assert render_listing(page) == "- [Nice Title](a.md)"
 
-    def test_unlabelled_page_h1_skips_comments_and_attr_lists(self, tmp_path):
+    def test_unlabelled_page_h1_skips_comments_and_attr_lists(
+        self, tmp_path: Path
+    ) -> None:
         text = (
             "---\n# reviewed 2026\ndescription: D.\n---\n\n"
             "```bash\n# install\n```\n\n# Real Heading {#real}\n"
@@ -224,8 +233,8 @@ class TestLandingPageGeneration:
         assert render_listing(page) == "- [Real Heading](a.md) — D."
 
     def test_unlabelled_page_h1_skips_a_hash_inside_an_admonition_fence(
-        self, tmp_path
-    ):
+        self, tmp_path: Path
+    ) -> None:
         """A ``# comment`` in a shell block nested under ``!!! note`` is not
         the H1, even though the fence sits four spaces deep (#3685)."""
         text = (
@@ -240,8 +249,8 @@ class TestLandingPageGeneration:
 
     @pytest.mark.parametrize("inner", ["```", "~~~~"])
     def test_unlabelled_page_h1_ignores_a_fence_that_does_not_close(
-        self, tmp_path, inner
-    ):
+        self, tmp_path: Path, inner: str
+    ) -> None:
         """A shorter run, or the other fence character, inside a longer fence
         is content and does not end the block, so a ``#`` line after it is
         still fenced (#3685)."""
@@ -255,7 +264,7 @@ class TestLandingPageGeneration:
         (page,) = discover_landing_pages(_repo(tmp_path, files, nav))
         assert render_listing(page) == "- [Real Heading](a.md) — D."
 
-    def test_non_http_scheme_is_an_external_link(self, tmp_path):
+    def test_non_http_scheme_is_an_external_link(self, tmp_path: Path) -> None:
         files = {"docs/guides/index.md": _LANDING}
         nav: list[object] = [
             {"Guides": ["guides/index.md", {"Mail": "mailto:x@example.org"}]}
@@ -263,7 +272,7 @@ class TestLandingPageGeneration:
         (page,) = discover_landing_pages(_repo(tmp_path, files, nav))
         assert render_listing(page) == "- [Mail](mailto:x@example.org)"
 
-    def test_group_with_an_index_links_to_it(self, tmp_path):
+    def test_group_with_an_index_links_to_it(self, tmp_path: Path) -> None:
         files = {
             "docs/guides/index.md": _LANDING,
             "docs/guides/sub/index.md": (
@@ -283,7 +292,9 @@ class TestLandingPageGeneration:
         (page,) = discover_landing_pages(_repo(tmp_path, files, nav))
         assert render_listing(page) == "- [Sub](sub/index.md) — Sub d."
 
-    def test_group_without_an_index_nests_its_members(self, tmp_path):
+    def test_group_without_an_index_nests_its_members(
+        self, tmp_path: Path
+    ) -> None:
         files = {
             "docs/guides/index.md": _LANDING,
             "docs/guides/demos/a.md": _page("A demo"),
@@ -298,12 +309,14 @@ class TestLandingPageGeneration:
             "<!-- markdownlint-enable MD007 -->"
         )
 
-    def test_flat_listing_leaves_md007_on(self, tmp_path):
+    def test_flat_listing_leaves_md007_on(self, tmp_path: Path) -> None:
         root = _guides_repo(tmp_path, a=_page("A"))
         (page,) = discover_landing_pages(root)
         assert "markdownlint" not in render_listing(page)
 
-    def test_link_outside_the_section_is_relative(self, tmp_path):
+    def test_link_outside_the_section_is_relative(
+        self, tmp_path: Path
+    ) -> None:
         files = {
             "docs/guides/index.md": _LANDING,
             "docs/adr/index.md": _page("Decisions"),
@@ -314,7 +327,9 @@ class TestLandingPageGeneration:
         (page,) = discover_landing_pages(_repo(tmp_path, files, nav))
         assert render_listing(page) == "- [Decisions](../adr/index.md)"
 
-    def test_section_without_an_index_is_not_a_landing_page(self, tmp_path):
+    def test_section_without_an_index_is_not_a_landing_page(
+        self, tmp_path: Path
+    ) -> None:
         files = {
             "docs/guides/index.md": _LANDING,
             "docs/guides/a.md": _page("A"),
@@ -327,12 +342,14 @@ class TestLandingPageGeneration:
         pages = discover_landing_pages(_repo(tmp_path, files, nav))
         assert [p.path for p in pages] == ["guides/index.md"]
 
-    def test_blank_description_fails(self, tmp_path):
+    def test_blank_description_fails(self, tmp_path: Path) -> None:
         root = _guides_repo(tmp_path, a=_page("A", description="''"))
         with pytest.raises(MetadataLoadError, match="non-blank string"):
             discover_landing_pages(root)
 
-    def test_listed_page_that_does_not_exist_fails(self, tmp_path):
+    def test_listed_page_that_does_not_exist_fails(
+        self, tmp_path: Path
+    ) -> None:
         files = {"docs/guides/index.md": _LANDING}
         nav: list[object] = [{"Guides": ["guides/index.md", "guides/gone.md"]}]
         with pytest.raises(MetadataLoadError, match="does not exist"):
@@ -341,23 +358,25 @@ class TestLandingPageGeneration:
 
 @pytest.mark.spec("DF-09-009")
 class TestEmptyTargetSet:
-    def test_nav_with_no_landing_page_fails(self, tmp_path):
+    def test_nav_with_no_landing_page_fails(self, tmp_path: Path) -> None:
         files = {"docs/about/x.md": _page("X")}
         nav: list[object] = [{"About": ["about/x.md"]}]
         with pytest.raises(MetadataLoadError, match="DF-09-009"):
             discover_landing_pages(_repo(tmp_path, files, nav))
 
-    def test_empty_nav_fails(self, tmp_path):
+    def test_empty_nav_fails(self, tmp_path: Path) -> None:
         with pytest.raises(MetadataLoadError, match="DF-09-009"):
             discover_landing_pages(_repo(tmp_path, {}, []))
 
-    def test_landing_page_with_nothing_to_list_fails(self, tmp_path):
+    def test_landing_page_with_nothing_to_list_fails(
+        self, tmp_path: Path
+    ) -> None:
         files = {"docs/guides/index.md": _LANDING}
         nav: list[object] = [{"Guides": ["guides/index.md"]}]
         with pytest.raises(MetadataLoadError, match="lists nothing else"):
             discover_landing_pages(_repo(tmp_path, files, nav))
 
-    def test_matrix_over_an_empty_tree_fails(self, tmp_path):
+    def test_matrix_over_an_empty_tree_fails(self, tmp_path: Path) -> None:
         (tmp_path / "docs").mkdir()
         _repo(tmp_path, {}, [], lookup=False, stories=False, drafts=False)
         with pytest.raises(MetadataLoadError, match="DF-09-009"):
@@ -366,7 +385,7 @@ class TestEmptyTargetSet:
 
 @pytest.mark.spec("DF-11-005")
 class TestProsePreservation:
-    def test_prose_outside_the_markers_survives(self, tmp_path):
+    def test_prose_outside_the_markers_survives(self, tmp_path: Path) -> None:
         root = _guides_repo(tmp_path, a=_page("A"))
         (page,) = discover_landing_pages(root)
         stale = _LANDING.replace(
@@ -381,13 +400,15 @@ class TestProsePreservation:
         assert "old.md" not in result
         assert "- [A](a.md)" in result
 
-    def test_regenerating_is_idempotent(self, tmp_path):
+    def test_regenerating_is_idempotent(self, tmp_path: Path) -> None:
         root = _guides_repo(tmp_path, a=_page("A"))
         (page,) = discover_landing_pages(root)
         once = splice_listing(_LANDING, page)
         assert splice_listing(once, page) == once
 
-    def test_missing_markers_fail_rather_than_append(self, tmp_path):
+    def test_missing_markers_fail_rather_than_append(
+        self, tmp_path: Path
+    ) -> None:
         root = _guides_repo(tmp_path, a=_page("A"))
         (page,) = discover_landing_pages(root)
         with pytest.raises(ValueError, match="generated-block begin"):
@@ -399,7 +420,9 @@ class TestSectionIndexDecisions:
     """Every ``index.md`` that opens a nav group declares how it carries its
     contents; the three shapes are handled as declared (#3617)."""
 
-    def _nested_repo(self, tmp_path, sub_index: str, **extra: str) -> Path:
+    def _nested_repo(
+        self, tmp_path: Path, sub_index: str, **extra: str
+    ) -> Path:
         files = {
             "docs/guides/index.md": _LANDING,
             "docs/guides/a.md": _page("A"),
@@ -425,7 +448,9 @@ class TestSectionIndexDecisions:
         ]
         return _repo(tmp_path, files, nav)
 
-    def test_nested_generated_index_is_a_landing_page(self, tmp_path):
+    def test_nested_generated_index_is_a_landing_page(
+        self, tmp_path: Path
+    ) -> None:
         root = self._nested_repo(tmp_path, _SUB_LANDING)
         pages = {p.path: p for p in discover_landing_pages(root)}
         assert set(pages) == {"guides/index.md", "guides/sub/index.md"}
@@ -433,7 +458,9 @@ class TestSectionIndexDecisions:
             "- [Leaf](leaf.md) — L.\n- [Other](other.md)"
         )
 
-    def test_undeclared_group_index_names_the_page(self, tmp_path):
+    def test_undeclared_group_index_names_the_page(
+        self, tmp_path: Path
+    ) -> None:
         root = self._nested_repo(tmp_path, _index(None))
         with pytest.raises(MetadataLoadError) as exc:
             discover_section_indexes(root)
@@ -441,20 +468,24 @@ class TestSectionIndexDecisions:
         assert f"`{CONTENTS_KEY}:`" in str(exc.value)
         assert "generated, routing, rendered" in str(exc.value)
 
-    def test_unknown_declaration_names_the_page(self, tmp_path):
+    def test_unknown_declaration_names_the_page(self, tmp_path: Path) -> None:
         root = self._nested_repo(tmp_path, _index("themed"))
         with pytest.raises(MetadataLoadError, match="themed") as exc:
             discover_section_indexes(root)
         assert exc.value.path == "docs/guides/sub/index.md"
 
-    def test_rendered_index_is_recorded_and_left_alone(self, tmp_path):
+    def test_rendered_index_is_recorded_and_left_alone(
+        self, tmp_path: Path
+    ) -> None:
         root = self._nested_repo(tmp_path, _index("rendered"))
         indexes = discover_section_indexes(root)
         assert indexes.rendered == ("guides/sub/index.md",)
         assert [p.path for p in indexes.generated] == ["guides/index.md"]
         assert indexes.routing == ()
 
-    def test_routing_index_must_link_every_nav_member(self, tmp_path):
+    def test_routing_index_must_link_every_nav_member(
+        self, tmp_path: Path
+    ) -> None:
         body = "# Sub\n\nRead [Leaf](leaf.md) first.\n"
         root = self._nested_repo(tmp_path, _index("routing", body))
         (page,) = discover_section_indexes(root).routing
@@ -463,15 +494,17 @@ class TestSectionIndexDecisions:
         assert fault.path == "docs/guides/sub/index.md"
         assert "guides/sub/other.md" in str(fault)
 
-    def test_routing_index_linking_every_member_has_no_fault(self, tmp_path):
+    def test_routing_index_linking_every_member_has_no_fault(
+        self, tmp_path: Path
+    ) -> None:
         body = "# Sub\n\n[Leaf](leaf.md) then [Other](./other.md#top).\n"
         root = self._nested_repo(tmp_path, _index("routing", body))
         (page,) = discover_section_indexes(root).routing
         assert routing_faults(root, page) == []
 
     def test_routing_index_counts_links_in_a_whole_included_fragment(
-        self, tmp_path
-    ):
+        self, tmp_path: Path
+    ) -> None:
         """A fragment shared by two pages routes both of them (DF-10-002): its
         links resolve against the fragment, as include-markdown rewrites them."""
         body = '# Sub\n\n{% include-markdown "../../includes/cards.md" %}\n'
@@ -487,7 +520,9 @@ class TestSectionIndexDecisions:
         (page,) = discover_section_indexes(root).routing
         assert routing_faults(root, page) == []
 
-    def test_routing_index_ignores_links_in_a_partial_include(self, tmp_path):
+    def test_routing_index_ignores_links_in_a_partial_include(
+        self, tmp_path: Path
+    ) -> None:
         """A ``start=`` include may cut the link, so it is not counted."""
         body = (
             "# Sub\n\n[Leaf](leaf.md)\n\n"
@@ -506,7 +541,9 @@ class TestSectionIndexDecisions:
         (fault,) = routing_faults(root, page)
         assert "guides/sub/other.md" in str(fault)
 
-    def test_routing_index_ignores_links_after_an_end_marker(self, tmp_path):
+    def test_routing_index_ignores_links_after_an_end_marker(
+        self, tmp_path: Path
+    ) -> None:
         """An ``end=`` include may cut the link too, so it is not counted."""
         body = (
             "# Sub\n\n[Leaf](leaf.md)\n\n"
@@ -525,13 +562,17 @@ class TestSectionIndexDecisions:
         (fault,) = routing_faults(root, page)
         assert "guides/sub/other.md" in str(fault)
 
-    def test_routing_index_reports_every_missing_member(self, tmp_path):
+    def test_routing_index_reports_every_missing_member(
+        self, tmp_path: Path
+    ) -> None:
         root = self._nested_repo(tmp_path, _index("routing"))
         (page,) = discover_section_indexes(root).routing
         missing = [str(f) for f in routing_faults(root, page)]
         assert len(missing) == 2
 
-    def test_routing_index_owns_siblings_the_nav_omits(self, tmp_path):
+    def test_routing_index_owns_siblings_the_nav_omits(
+        self, tmp_path: Path
+    ) -> None:
         """A leaf kept out of the nav behind its routing page (DF-11-006) is
         still required, so a page added to the directory without a link is
         caught; a fragment and the working record are not."""
@@ -557,7 +598,9 @@ class TestSectionIndexDecisions:
         }
         assert missing == {"guides/sub/orphan.md", "guides/sub/host.md"}
 
-    def test_routing_index_does_not_own_the_working_record(self, tmp_path):
+    def test_routing_index_does_not_own_the_working_record(
+        self, tmp_path: Path
+    ) -> None:
         files = {
             "docs/adr/index.md": _index("routing", "# ADRs\n"),
             "docs/adr/0001-x.md": _page("X"),
@@ -572,7 +615,9 @@ class TestSectionIndexDecisions:
         (page,) = discover_section_indexes(root).routing
         assert page.required == ()
 
-    def test_routing_member_group_counts_as_its_index(self, tmp_path):
+    def test_routing_member_group_counts_as_its_index(
+        self, tmp_path: Path
+    ) -> None:
         files = {
             "docs/guides/index.md": _index(
                 "routing", "# G\n\n[S](sub/index.md)\n"
@@ -603,8 +648,11 @@ class TestSectionIndexDecisions:
         assert [p.path for p in indexes.generated] == ["guides/sub/index.md"]
 
     def test_routing_faults_fail_check_and_are_not_written(
-        self, tmp_path, monkeypatch, capsys
-    ):
+        self,
+        tmp_path: Path,
+        monkeypatch: pytest.MonkeyPatch,
+        capsys: pytest.CaptureFixture[str],
+    ) -> None:
         root = self._nested_repo(tmp_path, _index("routing"))
         monkeypatch.setattr(site_sync, "repo_root", lambda: root)
         with pytest.raises(MetadataLoadErrors) as exc:
@@ -620,7 +668,9 @@ class TestSectionIndexDecisions:
             "routing"
         )
 
-    def test_leaf_index_with_orphan_siblings_must_declare(self, tmp_path):
+    def test_leaf_index_with_orphan_siblings_must_declare(
+        self, tmp_path: Path
+    ) -> None:
         """A nav leaf ``index.md`` whose directory holds pages the nav omits
         is their door (DF-11-006); leaving it undeclared is a fault."""
         files = {
@@ -643,7 +693,9 @@ class TestSectionIndexDecisions:
         assert exc.value.path == "docs/guides/set/index.md"
         assert "guides/set/one.md" in str(exc.value)
 
-    def test_declared_leaf_index_routes_its_siblings(self, tmp_path):
+    def test_declared_leaf_index_routes_its_siblings(
+        self, tmp_path: Path
+    ) -> None:
         files = {
             "docs/guides/index.md": _LANDING,
             "docs/guides/a.md": _page("A"),
@@ -669,8 +721,8 @@ class TestSectionIndexDecisions:
         assert "guides/set/two.md" in str(fault)
 
     def test_undeclared_leaf_index_without_orphans_is_a_content_page(
-        self, tmp_path
-    ):
+        self, tmp_path: Path
+    ) -> None:
         files = {
             "docs/guides/index.md": _LANDING,
             "docs/guides/essay/index.md": _page("Essay"),
@@ -679,10 +731,11 @@ class TestSectionIndexDecisions:
             {"Guides": ["guides/index.md", "guides/essay/index.md"]}
         ]
         indexes = discover_section_indexes(_repo(tmp_path, files, nav))
-        assert indexes.routing == () and indexes.rendered == ()
+        assert indexes.routing == ()
+        assert indexes.rendered == ()
         assert [p.path for p in indexes.generated] == ["guides/index.md"]
 
-    def test_routing_is_never_the_only_shape(self, tmp_path):
+    def test_routing_is_never_the_only_shape(self, tmp_path: Path) -> None:
         """A nav whose every group index routes has no generated page, and
         that is the DF-09-009 empty target set, not a pass."""
         files = {
@@ -701,11 +754,11 @@ class TestSectionIndexDecisions:
 
 @pytest.mark.spec("DF-11-008")
 class TestCoverageMatrix:
-    def _counted(self, tmp_path: Path, pages: dict[str, str]):
+    def _counted(self, tmp_path: Path, pages: dict[str, str]) -> Coverage:
         files = {f"docs/{k}": v for k, v in pages.items()}
         return measure_coverage(_repo(tmp_path, files, list(pages)))
 
-    def test_counts_a_declared_page_in_its_cell(self, tmp_path):
+    def test_counts_a_declared_page_in_its_cell(self, tmp_path: Path) -> None:
         cov = self._counted(
             tmp_path,
             {
@@ -717,7 +770,7 @@ class TestCoverageMatrix:
         assert cov.cells[("cvd-practitioner", 200)] == 1
         assert cov.declared == 1
 
-    def test_all_is_its_own_row(self, tmp_path):
+    def test_all_is_its_own_row(self, tmp_path: Path) -> None:
         cov = self._counted(
             tmp_path, {"a.md": _page("A", level=100, stakeholder_type="ALL")}
         )
@@ -727,7 +780,9 @@ class TestCoverageMatrix:
         )
         assert ROWS[-1] == ALL_STAKEHOLDERS
 
-    def test_page_listing_two_types_counts_in_both_rows(self, tmp_path):
+    def test_page_listing_two_types_counts_in_both_rows(
+        self, tmp_path: Path
+    ) -> None:
         cov = self._counted(
             tmp_path,
             {
@@ -743,8 +798,8 @@ class TestCoverageMatrix:
         assert cov.declared == 1
 
     def test_undeclared_and_working_record_pages_are_not_counted(
-        self, tmp_path
-    ):
+        self, tmp_path: Path
+    ) -> None:
         cov = self._counted(
             tmp_path,
             {
@@ -758,14 +813,14 @@ class TestCoverageMatrix:
         assert sum(cov.cells.values()) == 0
 
     def test_adding_an_undeclared_page_does_not_stale_the_matrix(
-        self, tmp_path
-    ):
+        self, tmp_path: Path
+    ) -> None:
         root = _guides_repo(tmp_path, a=_page("A"))
         site_sync.write_artifacts(root)
         (root / "docs/guides/new.md").write_text(_page("New"))
         assert MATRIX_PATH not in site_sync.stale_artifacts(root)
 
-    def test_malformed_declaration_fails(self, tmp_path):
+    def test_malformed_declaration_fails(self, tmp_path: Path) -> None:
         with pytest.raises(MetadataLoadError):
             self._counted(
                 tmp_path,
@@ -773,7 +828,7 @@ class TestCoverageMatrix:
             )
 
     @pytest.mark.spec("DF-11-031")
-    def test_empty_cells_render_and_pass(self, tmp_path):
+    def test_empty_cells_render_and_pass(self, tmp_path: Path) -> None:
         root = _guides_repo(tmp_path, a=_page("A"))
         text = render_matrix(measure_coverage(root))
         for row in ROWS:
@@ -782,7 +837,7 @@ class TestCoverageMatrix:
         site_sync.write_artifacts(root)
         assert site_sync.stale_artifacts(root) == []
 
-    def test_drift_is_detected(self, tmp_path):
+    def test_drift_is_detected(self, tmp_path: Path) -> None:
         root = _guides_repo(tmp_path, a=_page("A"))
         site_sync.write_artifacts(root)
         (root / "docs/guides/a.md").write_text(
@@ -798,7 +853,7 @@ class TestCoverageMatrix:
 
 @pytest.mark.spec("DF-11-011")
 class TestStakeholderFragment:
-    def test_has_a_row_per_member_then_all(self):
+    def test_has_a_row_per_member_then_all(self) -> None:
         rows = [
             line.split("|")[1].strip()
             for line in render_fragment().splitlines()
@@ -806,12 +861,14 @@ class TestStakeholderFragment:
         ]
         assert rows == [f"`{key}`" for key in ROWS]
 
-    def test_uses_the_schema_wording(self):
+    def test_uses_the_schema_wording(self) -> None:
         text = render_fragment()
         for key, desc in AUDIENCE_DESCRIPTIONS.items():
             assert f"| `{key}` | {desc.who} | {desc.wants} |" in text
 
-    def test_member_without_a_description_fails(self, monkeypatch):
+    def test_member_without_a_description_fails(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         partial = {
             k: v
             for k, v in AUDIENCE_DESCRIPTIONS.items()
@@ -824,7 +881,9 @@ class TestStakeholderFragment:
         with pytest.raises(ValueError, match="process-researcher"):
             render_fragment()
 
-    def test_drift_is_detected(self, tmp_path, monkeypatch):
+    def test_drift_is_detected(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         root = _guides_repo(tmp_path, a=_page("A"))
         site_sync.write_artifacts(root)
         changed = dict(AUDIENCE_DESCRIPTIONS)
@@ -835,13 +894,13 @@ class TestStakeholderFragment:
         )
         assert site_sync.stale_artifacts(root) == [FRAGMENT_PATH]
 
-    def test_every_schema_member_is_described(self):
+    def test_every_schema_member_is_described(self) -> None:
         assert set(AUDIENCE_DESCRIPTIONS) == {
             *(m.value for m in page_schema.StakeholderType),
             ALL_STAKEHOLDERS,
         }
 
-    def test_keys_are_every_member_then_all(self):
+    def test_keys_are_every_member_then_all(self) -> None:
         assert (
             *(m.value for m in page_schema.StakeholderType),
             ALL_STAKEHOLDERS,
@@ -856,8 +915,8 @@ class TestStakeholderFragment:
 @pytest.mark.spec("DF-11-005")
 class TestSiteSync:
     def test_hand_edit_to_a_listing_is_stale_and_write_repairs_it(
-        self, tmp_path
-    ):
+        self, tmp_path: Path
+    ) -> None:
         root = _guides_repo(tmp_path, a=_page("A"))
         site_sync.write_artifacts(root)
         landing = root / "docs/guides/index.md"
@@ -868,7 +927,7 @@ class TestSiteSync:
         assert site_sync.write_artifacts(root) == ["docs/guides/index.md"]
         assert site_sync.stale_artifacts(root) == []
 
-    def test_nav_change_is_stale(self, tmp_path):
+    def test_nav_change_is_stale(self, tmp_path: Path) -> None:
         root = _guides_repo(tmp_path, a=_page("A"), b=_page("B"))
         site_sync.write_artifacts(root)
         (root / "mkdocs.yml").write_text(
@@ -884,16 +943,19 @@ class TestSiteSync:
         assert "docs/guides/index.md" in site_sync.stale_artifacts(root)
 
     def test_emptied_landing_page_fails_rather_than_regenerates(
-        self, tmp_path
-    ):
+        self, tmp_path: Path
+    ) -> None:
         root = _guides_repo(tmp_path, a=_page("A"))
         (root / "docs/guides/index.md").write_text("")
         with pytest.raises(MetadataLoadError, match="hand-written prose"):
             site_sync.stale_artifacts(root)
 
     def test_check_exits_nonzero_when_stale(
-        self, tmp_path, monkeypatch, capsys
-    ):
+        self,
+        tmp_path: Path,
+        monkeypatch: pytest.MonkeyPatch,
+        capsys: pytest.CaptureFixture[str],
+    ) -> None:
         root = _guides_repo(tmp_path, a=_page("A"))
         monkeypatch.setattr(site_sync, "repo_root", lambda: root)
         with pytest.raises(SystemExit) as exc:
@@ -905,8 +967,11 @@ class TestSiteSync:
         assert "in sync" in capsys.readouterr().out
 
     def test_check_reports_a_generator_error_without_a_traceback(
-        self, tmp_path, monkeypatch, capsys
-    ):
+        self,
+        tmp_path: Path,
+        monkeypatch: pytest.MonkeyPatch,
+        capsys: pytest.CaptureFixture[str],
+    ) -> None:
         root = _repo(tmp_path, {"docs/about/x.md": _page("X")}, ["about/x.md"])
         monkeypatch.setattr(site_sync, "repo_root", lambda: root)
         with pytest.raises(SystemExit) as exc:
@@ -915,8 +980,8 @@ class TestSiteSync:
         assert "DF-09-009" in capsys.readouterr().err
 
     def test_the_docs_tree_is_classified_once_per_run(
-        self, tmp_path, monkeypatch
-    ):
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         """Its three readers share one classification (#6158)."""
         root = _guides_repo(tmp_path, a=_page("A"))
         calls: list[Path] = []
@@ -932,7 +997,7 @@ class TestSiteSync:
         assert calls == [root]
 
     @pytest.mark.spec("DF-11-042", "DF-11-046")
-    def test_committed_site_artifacts_are_in_sync(self):
+    def test_committed_site_artifacts_are_in_sync(self) -> None:
         """The CI check for the ``docs-site-sync`` hook on a ``vultron/`` change.
 
         On a ``docs/`` change, ``docs-build-check.yml`` runs the hook (DOCBW-03-013).
@@ -942,7 +1007,7 @@ class TestSiteSync:
         )
 
     @pytest.mark.spec("TRACE-03-003")
-    def test_a_hand_edited_story_table_is_stale(self, tmp_path):
+    def test_a_hand_edited_story_table_is_stale(self, tmp_path: Path) -> None:
         """A hand edit of the generated story table fails the check mode."""
         root = _guides_repo(tmp_path, a=_page("A"))
         site_sync.write_artifacts(root)
@@ -953,7 +1018,9 @@ class TestSiteSync:
         assert site_sync.stale_artifacts(root) == [STORY_TABLE_PATH]
 
     @pytest.mark.spec("TRACE-01-003", "TRACE-03-003")
-    def test_a_hand_edited_traceability_matrix_is_stale(self, tmp_path):
+    def test_a_hand_edited_traceability_matrix_is_stale(
+        self, tmp_path: Path
+    ) -> None:
         """A hand edit of the generated matrix fails the check mode."""
         root = _guides_repo(tmp_path, a=_page("A"))
         site_sync.write_artifacts(root)
@@ -965,7 +1032,9 @@ class TestSiteSync:
         assert site_sync.stale_artifacts(root) == [STORY_MATRIX_PATH]
 
     @pytest.mark.spec("DF-12-020")
-    def test_a_hand_edited_known_gaps_fragment_is_stale(self, tmp_path):
+    def test_a_hand_edited_known_gaps_fragment_is_stale(
+        self, tmp_path: Path
+    ) -> None:
         """A hand edit of the generated known-gaps fragment fails the check."""
         root = _guides_repo(tmp_path, a=_page("A"))
         site_sync.write_artifacts(root)
@@ -977,7 +1046,9 @@ class TestSiteSync:
         assert site_sync.stale_artifacts(root) == [KNOWN_GAPS_PATH]
 
     @pytest.mark.spec("DF-12-020")
-    def test_a_new_marker_makes_the_known_gaps_fragment_stale(self, tmp_path):
+    def test_a_new_marker_makes_the_known_gaps_fragment_stale(
+        self, tmp_path: Path
+    ) -> None:
         """A change to ``test/`` alone, with no ``docs/`` edit, is caught."""
         root = _guides_repo(tmp_path, a=_page("A"))
         site_sync.write_artifacts(root)
@@ -991,7 +1062,7 @@ class TestSiteSync:
         assert site_sync.stale_artifacts(root) == [KNOWN_GAPS_PATH]
 
     @pytest.mark.spec("TRACE-03-003", "DF-09-009")
-    def test_a_tree_with_no_story_page_fails(self, tmp_path):
+    def test_a_tree_with_no_story_page_fails(self, tmp_path: Path) -> None:
         """An empty story catalog is a failure, not a pass (DF-09-009)."""
         root = _guides_repo(tmp_path, a=_page("A"))
         for page in (root / "docs" / STORY_DIR).glob("story_*.md"):
@@ -1000,7 +1071,7 @@ class TestSiteSync:
             site_sync.stale_artifacts(root)
 
     @pytest.mark.spec("DF-11-028")
-    def test_committed_generated_pages_are_the_decided_set(self):
+    def test_committed_generated_pages_are_the_decided_set(self) -> None:
         """Pins the indexes decided as ``contents: generated`` (#3617); the
         decision table is archived in ``plan/history/2610/note/``. The old
         Diátaxis section indexes left the nav with the tabs (#4684)."""
@@ -1034,7 +1105,7 @@ class TestSiteSync:
         assert set(indexes.rendered) == {"topics/scenarios/index.md"}
 
     @pytest.mark.spec("DF-11-029")
-    def test_committed_routing_pages_link_every_member(self):
+    def test_committed_routing_pages_link_every_member(self) -> None:
         root = repo_root()
         faults = [
             str(fault)
@@ -1044,7 +1115,9 @@ class TestSiteSync:
         assert faults == []
 
     @pytest.mark.spec("DF-11-029")
-    def test_the_activity_guides_index_is_required_to_route_its_leaves(self):
+    def test_the_activity_guides_index_is_required_to_route_its_leaves(
+        self,
+    ) -> None:
         """The thirteen guides are out of the nav (DF-11-006, #3627), so only
         the sibling rule makes their routing page accountable for them."""
         (page,) = [
@@ -1082,8 +1155,8 @@ def _docs_site_tree(tmp_path: Path) -> Path:
 
 @pytest.mark.spec("DOCBW-08-005")
 def test_docs_site_check_reports_fragments_stale_after_a_register_edit(
-    tmp_path,
-):
+    tmp_path: Path,
+) -> None:
     root = _docs_site_tree(tmp_path)
     write_generated(root / dr.REGISTER_PATH, _DRAFT_1_RELEASED)
     assert sorted(site_sync.stale_artifacts(root)) == sorted(
@@ -1097,7 +1170,9 @@ def test_docs_site_check_reports_fragments_stale_after_a_register_edit(
 
 
 @pytest.mark.spec("DOCBW-08-005")
-def test_docs_site_reports_and_deletes_a_table_the_register_lacks(tmp_path):
+def test_docs_site_reports_and_deletes_a_table_the_register_lacks(
+    tmp_path: Path,
+) -> None:
     root = _docs_site_tree(tmp_path)
     write_generated(root / dr.fragment_path("draft-9"), "old\n")
     assert site_sync.stale_artifacts(root) == [dr.fragment_path("draft-9")]
@@ -1115,8 +1190,8 @@ def test_docs_site_reports_and_deletes_a_table_the_register_lacks(tmp_path):
     ids=["conflict", "schema-fault"],
 )
 def test_docs_site_refuses_a_malformed_register_at_its_entry(
-    tmp_path, register, line
-):
+    tmp_path: Path, register: str, line: int
+) -> None:
     root = _docs_site_tree(tmp_path)
     write_generated(root / dr.REGISTER_PATH, register)
     with pytest.raises(MetadataLoadErrors) as caught:
@@ -1129,7 +1204,9 @@ def test_docs_site_refuses_a_malformed_register_at_its_entry(
 
 
 @pytest.mark.spec("DOCBW-08-008")
-def test_docs_site_refuses_a_revision_log_missing_a_drafts_table(tmp_path):
+def test_docs_site_refuses_a_revision_log_missing_a_drafts_table(
+    tmp_path: Path,
+) -> None:
     root = _docs_site_tree(tmp_path)
     write_generated(root / dr.REVISION_LOG_PATH, "# Revision Log\n")
     with pytest.raises(MetadataLoadErrors) as caught:

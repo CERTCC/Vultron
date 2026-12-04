@@ -121,7 +121,9 @@ class TestReceiverIsInviteeNode:
         assert _run(dl, node, CASE_MANAGER_ACTOR) is Status.SUCCESS
 
     @pytest.mark.spec("EP-09-010")
-    def test_another_store_keeps_the_invite_unanswered(self, caplog) -> None:
+    def test_another_store_keeps_the_invite_unanswered(
+        self, caplog: pytest.LogCaptureFixture
+    ) -> None:
         _, _, dl = make_case_with_manager("invitee-no")
         node = ReceiverIsInviteeNode(
             invitee_id=OTHER_PARTICIPANT_ACTOR, invite_id=_INVITE
@@ -137,7 +139,9 @@ class TestReceiverIsInviteeNode:
 
 class TestRefusalFactoryAvailableNode:
     @pytest.mark.spec("EMB-01-002")
-    def test_no_port_means_no_er(self, caplog) -> None:
+    def test_no_port_means_no_er(
+        self, caplog: pytest.LogCaptureFixture
+    ) -> None:
         _, _, dl = make_case_with_manager("er-port-none")
         node = RefusalFactoryAvailableNode(case_id="c", invite_id=_INVITE)
 

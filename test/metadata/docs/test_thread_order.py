@@ -10,6 +10,8 @@ and ``test_concept_scan.py``.
 from __future__ import annotations
 
 import re
+from pathlib import Path
+from typing import Any
 
 import pytest
 import yaml
@@ -42,7 +44,12 @@ _USE = "# A\n\nEach case ledger entry is signed.\n"
 _KEY = ("start/s.md", "howto/a.md", _TERM)
 
 
-def _repo(tmp_path, stages, files=None, nav=None):
+def _repo(
+    tmp_path: Path,
+    stages: list[dict[str, object]],
+    files: dict[str, str] | None = None,
+    nav: list[str] | None = None,
+) -> Path:
     """A checkout whose one start page, ``start/s.md``, opens *stages*.
 
     ``howto/a.md`` uses the ledger term unlinked, at the ledger's own level,
@@ -60,17 +67,19 @@ def _repo(tmp_path, stages, files=None, nav=None):
     )
 
 
-def _failures(root, baseline=None):
+def _failures(
+    root: Path, baseline: dict[tuple[str, str, str], str] | None = None
+) -> tuple[MetadataLoadError, ...]:
     with pytest.raises(MetadataLoadErrors) as info:
         check_thread_order(root, baseline=baseline or {})
     return info.value.failures
 
 
-def _chain(*pages):
+def _chain(*pages: Any) -> dict[str, object]:
     return stage("Read in order", "chain", *pages)
 
 
-def _set(*pages):
+def _set(*pages: Any) -> dict[str, object]:
     return stage("Read any", "set", *pages)
 
 
@@ -81,7 +90,9 @@ def _set(*pages):
 
 @pytest.mark.spec("DF-11-024")
 class TestRule:
-    def test_earlier_use_of_a_later_members_term_fails(self, tmp_path):
+    def test_earlier_use_of_a_later_members_term_fails(
+        self, tmp_path: Path
+    ) -> None:
         """A level-compliant page still cannot run ahead of its thread."""
         root = _repo(tmp_path, [_chain("howto/a.md", "topics/ledger.md")])
         assert check_level_order(root, baseline={}).baselined == []
@@ -94,7 +105,9 @@ class TestRule:
         assert "docs/start/s.md" in str(failure)
         assert "DF-11-024" in str(failure)
 
-    def test_link_to_the_introducer_satisfies_the_rule(self, tmp_path):
+    def test_link_to_the_introducer_satisfies_the_rule(
+        self, tmp_path: Path
+    ) -> None:
         body = "# A\n\nEach [case ledger entry](../topics/ledger.md).\n"
         root = _repo(
             tmp_path,
@@ -104,7 +117,9 @@ class TestRule:
 
         assert check_thread_order(root, baseline={}).baselined == []
 
-    def test_earlier_link_to_the_introducer_satisfies_the_rule(self, tmp_path):
+    def test_earlier_link_to_the_introducer_satisfies_the_rule(
+        self, tmp_path: Path
+    ) -> None:
         body = (
             "# A\n\nRead [the ledger](../topics/ledger.md) first.\n\n"
             "Each case ledger entry is signed.\n"
@@ -117,7 +132,9 @@ class TestRule:
 
         assert check_thread_order(root, baseline={}).baselined == []
 
-    def test_glossary_link_at_the_use_satisfies_the_rule(self, tmp_path):
+    def test_glossary_link_at_the_use_satisfies_the_rule(
+        self, tmp_path: Path
+    ) -> None:
         body = "# A\n\nEach [case ledger entry](../reference/glossary.md#l).\n"
         root = _repo(
             tmp_path,
@@ -127,7 +144,9 @@ class TestRule:
 
         assert check_thread_order(root, baseline={}).baselined == []
 
-    def test_link_later_on_the_same_line_does_not(self, tmp_path):
+    def test_link_later_on_the_same_line_does_not(
+        self, tmp_path: Path
+    ) -> None:
         body = "# A\n\nEach case ledger entry; see [x](../topics/ledger.md).\n"
         root = _repo(
             tmp_path,
@@ -138,17 +157,19 @@ class TestRule:
         (failure,) = _failures(root)
         assert failure.location == "docs/howto/a.md:7:6"
 
-    def test_use_after_the_introducer_passes(self, tmp_path):
+    def test_use_after_the_introducer_passes(self, tmp_path: Path) -> None:
         root = _repo(tmp_path, [_chain("topics/ledger.md", "howto/a.md")])
 
         assert check_thread_order(root, baseline={}).baselined == []
 
-    def test_members_of_one_set_are_unordered(self, tmp_path):
+    def test_members_of_one_set_are_unordered(self, tmp_path: Path) -> None:
         root = _repo(tmp_path, [_set("howto/a.md", "topics/ledger.md")])
 
         assert check_thread_order(root, baseline={}).baselined == []
 
-    def test_a_later_stage_comes_after_every_earlier_member(self, tmp_path):
+    def test_a_later_stage_comes_after_every_earlier_member(
+        self, tmp_path: Path
+    ) -> None:
         root = _repo(
             tmp_path,
             [_set("howto/b.md", "howto/a.md"), _set("topics/ledger.md")],
@@ -157,13 +178,15 @@ class TestRule:
         (failure,) = _failures(root)
         assert failure.path == "docs/howto/a.md"
 
-    def test_a_page_off_the_thread_is_not_checked(self, tmp_path):
+    def test_a_page_off_the_thread_is_not_checked(
+        self, tmp_path: Path
+    ) -> None:
         """Only members are ordered; the level rule governs other pages."""
         root = _repo(tmp_path, [_chain("howto/b.md", "topics/ledger.md")])
 
         assert check_thread_order(root, baseline={}).baselined == []
 
-    def test_each_thread_is_checked_on_its_own(self, tmp_path):
+    def test_each_thread_is_checked_on_its_own(self, tmp_path: Path) -> None:
         """A page can precede the introducer on one thread only."""
         root = _repo(
             tmp_path,
@@ -179,7 +202,9 @@ class TestRule:
         assert "docs/start/t.md" in str(failure)
         assert "docs/start/s.md" not in str(failure)
 
-    def test_fragment_rendered_by_an_earlier_member_is_checked(self, tmp_path):
+    def test_fragment_rendered_by_an_earlier_member_is_checked(
+        self, tmp_path: Path
+    ) -> None:
         host = '# A\n\n{% include-markdown "./_frag.md" %}\n'
         root = _repo(
             tmp_path,
@@ -195,7 +220,9 @@ class TestRule:
         assert failure.location == "docs/howto/_frag.md:1:6"
         assert "renders on docs/howto/a.md" in str(failure)
 
-    def test_fragment_on_two_earlier_members_is_one_finding(self, tmp_path):
+    def test_fragment_on_two_earlier_members_is_one_finding(
+        self, tmp_path: Path
+    ) -> None:
         host = '# H\n\n{% include-markdown "./_frag.md" %}\n'
         root = _repo(
             tmp_path,
@@ -212,7 +239,9 @@ class TestRule:
         assert failure.location == "docs/howto/_frag.md:1:6"
         assert "renders on docs/howto/a.md" in str(failure)
 
-    def test_the_glossary_as_an_earlier_member_is_not_checked(self, tmp_path):
+    def test_the_glossary_as_an_earlier_member_is_not_checked(
+        self, tmp_path: Path
+    ) -> None:
         """It defines every term it lists, as the level check also holds."""
         root = _repo(
             tmp_path, [_chain("reference/glossary.md", "topics/ledger.md")]
@@ -220,7 +249,7 @@ class TestRule:
 
         assert check_thread_order(root, baseline={}).baselined == []
 
-    def test_no_threads_fails(self, tmp_path):
+    def test_no_threads_fails(self, tmp_path: Path) -> None:
         """DF-09-009: resolving no thread is a failure (AC-3)."""
         root = make_repo(tmp_path, {"howto/a.md": leveled_page(400, _USE)})
 
@@ -229,8 +258,8 @@ class TestRule:
 
 
 @pytest.mark.spec("DF-11-013")
-def test_later_members_follow_stage_and_chain_order():
-    def built(kind, *pages):
+def test_later_members_follow_stage_and_chain_order() -> None:
+    def built(kind: StageKind, *pages: Any) -> ThreadStage:
         return ThreadStage.model_validate(stage("S", kind, *pages))
 
     thread = StartThread(
@@ -264,14 +293,14 @@ def test_later_members_follow_stage_and_chain_order():
 
 @pytest.mark.spec("DF-11-024")
 class TestBaseline:
-    def test_baselined_violation_is_tolerated(self, tmp_path):
+    def test_baselined_violation_is_tolerated(self, tmp_path: Path) -> None:
         root = _repo(tmp_path, [_chain("howto/a.md", "topics/ledger.md")])
 
         result = check_thread_order(root, baseline={_KEY: "awaiting #1"})
 
         assert result.baselined == [_KEY]
 
-    def test_stale_entry_fails(self, tmp_path):
+    def test_stale_entry_fails(self, tmp_path: Path) -> None:
         root = _repo(tmp_path, [_chain("topics/ledger.md", "howto/a.md")])
 
         (failure,) = _failures(root, baseline={_KEY: "old"})
@@ -280,7 +309,9 @@ class TestBaseline:
         assert "--prune-baseline" in failure.detail
         assert "_BASELINED" in failure.detail
 
-    def test_stale_committed_entry_names_its_line(self, tmp_path, monkeypatch):
+    def test_stale_committed_entry_names_its_line(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         root = _repo(tmp_path, [_chain("topics/ledger.md", "howto/a.md")])
         path = tmp_path / "baseline.txt"
         write_baseline({_KEY: "old"}, path)
@@ -303,7 +334,9 @@ class TestBaseline:
         ],
         ids=["no-reason", "empty-reason", "no-thread"],
     )
-    def test_malformed_entry_names_its_line(self, tmp_path, line):
+    def test_malformed_entry_names_its_line(
+        self, tmp_path: Path, line: str
+    ) -> None:
         path = tmp_path / "baseline.txt"
         path.write_text(f"# header\n\n{line}\n")
 
@@ -314,7 +347,7 @@ class TestBaseline:
         assert failure.location == "baseline.txt:3"
         assert "thread | page | term | reason" in failure.detail
 
-    def test_round_trip(self, tmp_path):
+    def test_round_trip(self, tmp_path: Path) -> None:
         path = tmp_path / "baseline.txt"
         entries = {("s.md", "b.md", "T"): "b", ("s.md", "a.md", "T"): "a"}
 
@@ -328,7 +361,7 @@ class TestBaseline:
         ]
         assert body == ["s.md | a.md | T | a", "s.md | b.md | T | b"]
 
-    def test_prune_only_removes(self, tmp_path):
+    def test_prune_only_removes(self, tmp_path: Path) -> None:
         """An unlisted violation stays a finding: prune never admits it."""
         root = _repo(
             tmp_path,
@@ -342,7 +375,7 @@ class TestBaseline:
         assert prune_baseline(root, baseline_path=path) == 1
         assert read_baseline(path) == {_KEY: "still open"}
 
-    def test_committed_baseline_never_grows(self):
+    def test_committed_baseline_never_grows(self) -> None:
         """A new finding is fixed by a link or a reorder, never an entry."""
         added = set(read_baseline()) - _BASELINED
         assert not added, (
@@ -350,7 +383,7 @@ class TestBaseline:
             f"use to its introducing page (SG-11) instead of baselining it."
         )
 
-    def test_pin_matches_the_committed_baseline(self):
+    def test_pin_matches_the_committed_baseline(self) -> None:
         """A pruned entry leaves the pin too, so the pin cannot re-admit it."""
         assert set(read_baseline()) == _BASELINED
 
@@ -362,8 +395,10 @@ class TestBaseline:
 
 @pytest.mark.spec("DF-11-024")
 def test_cli_reports_failures_without_a_traceback(
-    tmp_path, monkeypatch, capsys
-):
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
     root = _repo(tmp_path, [_chain("howto/a.md", "topics/ledger.md")])
     monkeypatch.setattr(thread_order, "_find_repo_root", lambda: root)
     monkeypatch.setattr(thread_order, "BASELINE_PATH", tmp_path / "none.txt")
@@ -378,7 +413,11 @@ def test_cli_reports_failures_without_a_traceback(
 
 
 @pytest.mark.spec("DF-11-024")
-def test_cli_reports_a_pass(tmp_path, monkeypatch, capsys):
+def test_cli_reports_a_pass(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
     root = _repo(tmp_path, [_chain("topics/ledger.md", "howto/a.md")])
     monkeypatch.setattr(thread_order, "_find_repo_root", lambda: root)
     monkeypatch.setattr(thread_order, "BASELINE_PATH", tmp_path / "none.txt")
@@ -391,7 +430,11 @@ def test_cli_reports_a_pass(tmp_path, monkeypatch, capsys):
 
 
 @pytest.mark.spec("DF-11-024")
-def test_cli_prunes_the_committed_baseline(tmp_path, monkeypatch, capsys):
+def test_cli_prunes_the_committed_baseline(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
     root = _repo(tmp_path, [_chain("topics/ledger.md", "howto/a.md")])
     path = tmp_path / "baseline.txt"
     write_baseline({_KEY: "fixed"}, path)
@@ -405,7 +448,7 @@ def test_cli_prunes_the_committed_baseline(tmp_path, monkeypatch, capsys):
 
 
 @pytest.mark.spec("DF-11-024")
-def test_the_committed_threads_pass_the_order_check():
+def test_the_committed_threads_pass_the_order_check() -> None:
     """The gate CI enforces, independent of whether the hook ran locally."""
     result = check_thread_order()
 
@@ -428,7 +471,7 @@ def test_the_committed_threads_pass_the_order_check():
         "vultron/metadata/file_loading.py",
     ],
 )
-def test_pre_commit_hook_runs_on_every_input(changed):
+def test_pre_commit_hook_runs_on_every_input(changed: str) -> None:
     config = yaml.safe_load(
         (repo_root() / ".pre-commit-config.yaml").read_text(encoding="utf-8")
     )

@@ -38,6 +38,8 @@ DEMOMA-23.
 import contextlib
 import importlib
 import json
+from collections.abc import Callable, Iterator
+from pathlib import Path
 from types import ModuleType
 from unittest.mock import MagicMock, patch
 
@@ -161,7 +163,7 @@ def test_every_registered_scenario_is_in_the_table() -> None:
     )
 
 
-def _client_kwargs(run_fn) -> dict[str, MagicMock]:
+def _client_kwargs(run_fn: Callable[..., object]) -> dict[str, MagicMock]:
     """Build a MagicMock for every ``*_client`` parameter of *run_fn*."""
     return {
         name: MagicMock()
@@ -174,7 +176,7 @@ class TestManifestWrittenWhenScenarioDiesEarly:
     """A scenario that dies before the case exists still produces an artifact."""
 
     @pytest.mark.parametrize(
-        "module_path, run_name, demo_name, first_step",
+        ("module_path", "run_name", "demo_name", "first_step"),
         SCENARIOS,
         ids=[demo_name for _, _, demo_name, _ in SCENARIOS],
     )
@@ -184,8 +186,8 @@ class TestManifestWrittenWhenScenarioDiesEarly:
         run_name: str,
         demo_name: str,
         first_step: str,
-        tmp_path,
-        monkeypatch,
+        tmp_path: Path,
+        monkeypatch: pytest.MonkeyPatch,
     ) -> None:
         module: ModuleType = importlib.import_module(module_path)
         run_fn = getattr(module, run_name)
@@ -243,7 +245,7 @@ class TestDumpRunsAfterMidStoryFailure:
         return story(the_case_opens, the_next_step_dies)
 
     @contextlib.contextmanager
-    def _stubbed_cast(self, module: ModuleType):
+    def _stubbed_cast(self, module: ModuleType) -> Iterator[None]:
         """Let the real cast opening run without touching a container.
 
         The reset and the actor read-back are resolved in ``story_cast``,
@@ -268,7 +270,7 @@ class TestDumpRunsAfterMidStoryFailure:
             yield
 
     def test_rvv_dumps_ledgers_when_a_later_fragment_raises(
-        self, tmp_path, monkeypatch
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         module = importlib.import_module("vultron.demo.scenario.rvv_demo")
         monkeypatch.setenv("DEVLOGS_DIR", str(tmp_path))
@@ -280,6 +282,8 @@ class TestDumpRunsAfterMidStoryFailure:
         )
         cause = RuntimeError("wait_for_case_participants timeout")
 
+        run_fn = module.run_rvv_demo
+        kwargs = _client_kwargs(run_fn)
         with (
             self._stubbed_cast(module),
             patch.object(
@@ -290,8 +294,7 @@ class TestDumpRunsAfterMidStoryFailure:
             patch.object(module, "dump_vendor_ledgers") as dump,
             pytest.raises(RuntimeError, match="timeout"),
         ):
-            run_fn = module.run_rvv_demo
-            run_fn(**_client_kwargs(run_fn))
+            run_fn(**kwargs)
 
         assert dump.called, (
             "run_rvv_demo skipped the case-ledger dump when a fragment "
@@ -303,7 +306,7 @@ class TestDumpRunsAfterMidStoryFailure:
         )
 
     def test_dump_failure_does_not_mask_the_fragment_exception(
-        self, tmp_path, monkeypatch
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         """A broken dump must not replace the exception that caused the failure."""
         module = importlib.import_module("vultron.demo.scenario.rvv_demo")
@@ -316,6 +319,8 @@ class TestDumpRunsAfterMidStoryFailure:
         )
         cause = RuntimeError("the real cause")
 
+        run_fn = module.run_rvv_demo
+        kwargs = _client_kwargs(run_fn)
         with (
             self._stubbed_cast(module),
             patch.object(
@@ -330,5 +335,4 @@ class TestDumpRunsAfterMidStoryFailure:
             ),
             pytest.raises(RuntimeError, match="the real cause"),
         ):
-            run_fn = module.run_rvv_demo
-            run_fn(**_client_kwargs(run_fn))
+            run_fn(**kwargs)

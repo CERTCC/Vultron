@@ -14,7 +14,7 @@
 
 Each actor has its own store (TB-06-007).  A participant sends an act to the
 CASE_MANAGER; the replica under test never receives that act, only the
-CASE_MANAGER's ``Announce(CaseLedgerEntry)`` broadcast, and still reaches the
+CASE_MANAGER's ``Add(CaseLedgerEntry)`` broadcast, and still reaches the
 CASE_MANAGER's state (RSH-08-004, PCR-03-001, ADR-0108).  The replica is
 handed the ledger broadcast and nothing else the CASE_MANAGER sends — not the
 ``Announce(VulnerabilityCase)`` an engage also triggers — so the state it
@@ -32,6 +32,7 @@ participant-status slot; engage and defer exercise it end to end, and
 """
 
 import json
+from collections.abc import Callable
 from typing import Any, NoReturn, cast
 
 import pytest
@@ -60,6 +61,7 @@ from vultron.core.behaviors.case.nodes.stub_reissue import (
 )
 from vultron.core.behaviors.embargo.nodes import termination_commit
 from vultron.core.models._helpers import _as_id, now_utc
+from vultron.core.models.base import CoreObject
 from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.case_ledger_entry import CaseLedgerEntry
 from vultron.core.models.case_participant import CaseParticipant
@@ -72,15 +74,18 @@ from vultron.core.models.dimensions import (
 from vultron.core.models.embargo_termination import (
     EmbargoTermination,
     ThreatSignal,
+    ThreatSignalCause,
 )
 from vultron.core.models.participant_status import ParticipantStatus
 from vultron.core.models.pending_assertion import get_pending_assertion_store
-from vultron.core.models.use_case_result import HandlerDisposition
+from vultron.core.models.use_case_result import (
+    ActivityResult,
+    HandlerDisposition,
+)
 from vultron.core.states.cs import CS_pxa
 from vultron.core.states.em import EM
 from vultron.core.states.embargo_register import (
     EmbargoRegisterStatus,
-    TerminationReason,
 )
 from vultron.core.states.participant_embargo_consent import (
     EmbargoConsentState,
@@ -99,10 +104,11 @@ from vultron.wire.as2.factories import (
     add_status_to_case_activity,
     em_accept_embargo_activity,
     em_propose_embargo_activity,
-    remove_embargo_from_case_activity,
     rm_defer_case_activity,
     rm_engage_case_activity,
+    terminate_embargo_activity,
 )
+from vultron.wire.as2.vocab.base.objects.activities.base import as_Activity
 from vultron.wire.as2.vocab.base.objects.activities.transitive import (
     as_Create,
 )
@@ -113,10 +119,16 @@ from vultron.wire.as2.vocab.objects.vulnerability_report import (
     as_VulnerabilityReport,
 )
 
-from ._ledger_network import BYSTANDER, MANAGER, OWNER, LedgerNetwork
+from ._ledger_network import (
+    BROADCAST,
+    BYSTANDER,
+    MANAGER,
+    OWNER,
+    LedgerNetwork,
+)
 
 
-def _send(net: LedgerNetwork, activity: Any) -> None:
+def _send(net: LedgerNetwork, activity: as_Activity) -> None:
     """Deliver *activity* to the CASE_MANAGER, as its sender's outbox would."""
     verdict = net.receive(MANAGER, json.loads(dump_outbound_body(activity)))
     assert verdict.disposition is HandlerDisposition.APPLIED, verdict.reason
@@ -132,7 +144,7 @@ def _ledger(net: LedgerNetwork, actor_id: str) -> list[str]:
     entries = [
         cast(CaseLedgerEntry, e)
         for e in net.stores[actor_id].list_objects("CaseLedgerEntry")
-        if getattr(e, "case_id", None) == net.case_id
+        if getattr(e, "context", None) == net.case_id
     ]
     return [
         e.semantic_type for e in sorted(entries, key=lambda e: e.log_index)
@@ -144,7 +156,7 @@ def _register(
 ) -> list[tuple[str | None, EmbargoRegisterStatus]]:
     """Each embargo register entry *actor_id*'s case holds, as (id, status)."""
     return [
-        (_as_id(entry.embargo), entry.status)
+        (entry.id_, entry.status)
         for entry in net.case(actor_id).embargo_register
     ]
 
@@ -209,8 +221,8 @@ def _set_rm(net: LedgerNetwork, member: str, rm: RM) -> None:
 @pytest.mark.spec("RSH-08-004")
 @pytest.mark.spec("EMB-18-001")
 @pytest.mark.spec("TB-06-007")
-def test_a_replica_follows_the_owners_embargo_activation():
-    """Add(EmbargoEvent): PROPOSED → ACTIVE in the manager's store and the bystander's.
+def test_a_replica_follows_the_owners_embargo_activation() -> None:
+    """The activating Update: PROPOSED → ACTIVE in the manager's and the bystander's store.
 
     The activation is the owner's agreement too (ADR-0122), so the owner's
     row is AGREED in both stores.
@@ -224,7 +236,7 @@ def test_a_replica_follows_the_owners_embargo_activation():
         net,
         seeded_activation(
             _embargo(net),
-            target=net.case_id,
+            context=net.case_id,
             actor=OWNER,
             to=[MANAGER],
         ),
@@ -243,8 +255,8 @@ def test_a_replica_follows_the_owners_embargo_activation():
 
 @pytest.mark.spec("RSH-08-004")
 @pytest.mark.spec("TB-06-007")
-def test_a_replica_follows_the_owners_rejection_of_a_proposal():
-    """Reject(EmbargoEvent): PROPOSED → NONE in both stores, no consent written."""
+def test_a_replica_follows_the_owners_rejection_of_a_proposal() -> None:
+    """The rejecting Update: PROPOSED → NONE in both stores, no consent written."""
     net = _owned(
         LedgerNetwork(
             "https://example.org/cases/replay-rejection", em_state=EM.PROPOSED
@@ -254,7 +266,7 @@ def test_a_replica_follows_the_owners_rejection_of_a_proposal():
         net,
         seeded_proposal_rejection(
             _embargo(net),
-            target=net.case_id,
+            context=net.case_id,
             actor=OWNER,
             to=[MANAGER],
         ),
@@ -306,7 +318,7 @@ def _propose_revision_everywhere(
     for dl in net.stores.values():
         dl.create(revision)
         case = cast(VulnerabilityCase, dl.read(net.case_id))
-        propose(case, revision.id_)
+        propose(case, revision)
         dl.save(case)
         # The UNINVITED rows the proposal writes in production (ADR-0122).
         write_consent_rows(dl, case)
@@ -318,7 +330,9 @@ def _propose_revision_everywhere(
 @pytest.mark.spec("MSM-07-005")
 @pytest.mark.spec("MSM-07-024")
 @pytest.mark.spec("EMB-05-001")
-def test_a_replica_carries_signatories_over_to_a_shorter_activated_revision():
+def test_a_replica_carries_signatories_over_to_a_shorter_activated_revision() -> (
+    None
+):
     """The owner activates a shorter revision; the bystander, a signatory of
     the embargo it replaces, is carried over in both stores."""
     net = _owned(LedgerNetwork("https://example.org/cases/replay-revision"))
@@ -328,7 +342,7 @@ def test_a_replica_carries_signatories_over_to_a_shorter_activated_revision():
         net,
         seeded_activation(
             revision,
-            target=net.case_id,
+            context=net.case_id,
             actor=OWNER,
             to=[MANAGER],
         ),
@@ -350,8 +364,8 @@ def test_a_replica_carries_signatories_over_to_a_shorter_activated_revision():
 @pytest.mark.spec("EMB-13-005")
 @pytest.mark.spec("MSM-07-032")
 def test_a_replica_follows_the_owners_rejection_of_a_revision_after_disclosure(
-    monkeypatch,
-):
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """Reject of the last revision with P set: both registers end the same.
 
     The CASE_MANAGER records the rejection as decided and then terminates
@@ -371,7 +385,7 @@ def test_a_replica_follows_the_owners_rejection_of_a_revision_after_disclosure(
         net,
         seeded_proposal_rejection(
             revision,
-            target=net.case_id,
+            context=net.case_id,
             actor=OWNER,
             to=[MANAGER],
         ),
@@ -386,7 +400,7 @@ def test_a_replica_follows_the_owners_rejection_of_a_revision_after_disclosure(
         "add_case_status_to_case",
         "add_note_to_case",
         "reject_embargo_proposal_on_case",
-        "remove_embargo_event_from_case",
+        "terminate_embargo_on_case",
     ]
     for actor_id in (MANAGER, BYSTANDER):
         case = net.case(actor_id)
@@ -397,9 +411,11 @@ def test_a_replica_follows_the_owners_rejection_of_a_revision_after_disclosure(
         assert case.embargo_register_status(net.initial_embargo_id) is (
             EmbargoRegisterStatus.TERMINATED
         ), actor_id
-        assert case.embargo_termination == EmbargoTermination.threat(
-            [ThreatSignal.P]
-        ), actor_id
+        recorded = case.embargo_termination
+        assert recorded is not None, actor_id
+        assert recorded.cause == ThreatSignalCause(signals=[ThreatSignal.P]), (
+            actor_id
+        )
     assert _register(net, BYSTANDER) == _register(net, MANAGER)
     assert _ledger(net, BYSTANDER) == _ledger(net, MANAGER)
     for embargo_id in (revision.id_, net.initial_embargo_id):
@@ -411,7 +427,9 @@ def test_a_replica_follows_the_owners_rejection_of_a_revision_after_disclosure(
 @pytest.mark.spec("MSM-07-009")
 @pytest.mark.spec("CLP-07-015")
 @pytest.mark.spec("MSM-07-032")
-def test_a_refused_termination_commits_neither_entry(monkeypatch):
+def test_a_refused_termination_commits_neither_entry(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """The rejection and the termination it causes are one act (MSM-07-032).
 
     The guard's trial passes, but the termination node refuses its step:
@@ -431,7 +449,7 @@ def test_a_refused_termination_commits_neither_entry(monkeypatch):
     monkeypatch.setattr(termination_commit, "decide_termination", _refuse)
     reject = seeded_proposal_rejection(
         revision,
-        target=net.case_id,
+        context=net.case_id,
         actor=OWNER,
         to=[MANAGER],
     )
@@ -446,9 +464,9 @@ def test_a_refused_termination_commits_neither_entry(monkeypatch):
 
 @pytest.mark.spec("MSM-07-009")
 @pytest.mark.spec("CLP-07-015")
-def test_a_termination_failing_after_its_remove_commits_neither_entry(
-    monkeypatch,
-):
+def test_a_termination_failing_after_its_update_commits_neither_entry(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """A failure after the ``Remove`` is committed rolls the whole act back.
 
     The termination's stub re-issue, which runs after its ``Remove`` entry
@@ -467,7 +485,7 @@ def test_a_termination_failing_after_its_remove_commits_neither_entry(
     )
     reject = seeded_proposal_rejection(
         revision,
-        target=net.case_id,
+        context=net.case_id,
         actor=OWNER,
         to=[MANAGER],
     )
@@ -479,12 +497,12 @@ def test_a_termination_failing_after_its_remove_commits_neither_entry(
     assert case.proposed_embargo_ids == [revision.id_]
     assert case.active_embargo_id == net.initial_embargo_id
     assert case.em_state == EM.REVISE
-    assert not net.queued(MANAGER, to=BYSTANDER, type_="Remove")
+    assert not net.queued(MANAGER, to=BYSTANDER, type_="Update")
 
 
 @pytest.mark.spec("RSH-08-004")
 @pytest.mark.spec("SYNC-12-001")
-def test_a_redelivered_owner_activation_entry_changes_nothing():
+def test_a_redelivered_owner_activation_entry_changes_nothing() -> None:
     """Replaying the same activation entry twice is a no-op the second time."""
     net = _owned(
         LedgerNetwork(
@@ -495,7 +513,7 @@ def test_a_redelivered_owner_activation_entry_changes_nothing():
         net,
         seeded_activation(
             _embargo(net),
-            target=net.case_id,
+            context=net.case_id,
             actor=OWNER,
             to=[MANAGER],
         ),
@@ -503,7 +521,7 @@ def test_a_redelivered_owner_activation_entry_changes_nothing():
     _replay(net, BYSTANDER)
     before = net.case(BYSTANDER).embargo_register
 
-    for activity in net.queued(MANAGER, to=BYSTANDER, type_="Announce"):
+    for activity in net.queued(MANAGER, to=BYSTANDER, type_=BROADCAST):
         body = read_sealed_body_dict(net.stores[MANAGER], activity.id_) or {}
         if (body.get("object") or {}).get("semanticType") != (
             "activate_embargo_on_case"
@@ -518,7 +536,7 @@ def test_a_redelivered_owner_activation_entry_changes_nothing():
 @pytest.mark.spec("MSM-07-003")
 @pytest.mark.spec("RSH-08-004")
 @pytest.mark.spec("MSM-07-011")
-def test_the_owners_accept_of_an_invite_is_only_its_own_consent():
+def test_the_owners_accept_of_an_invite_is_only_its_own_consent() -> None:
     """Accept(Invite(EmbargoEvent)) from the owner records its row; EM stays PROPOSED.
 
     The owner's decision for the case is a separate activity (ADR-0122).
@@ -561,22 +579,22 @@ def test_the_owners_accept_of_an_invite_is_only_its_own_consent():
 
 @pytest.mark.spec("RSH-08-004")
 @pytest.mark.spec("TB-06-007")
-def test_a_replica_follows_the_owners_embargo_removal():
-    """Remove(EmbargoEvent): ACTIVE → EXITED in both stores."""
+def test_a_replica_follows_the_owners_embargo_removal() -> None:
+    """Termination Update(EmbargoEvent): ACTIVE → EXITED in both stores."""
     net = _owned(LedgerNetwork("https://example.org/cases/replay-removal"))
     _send(
         net,
-        remove_embargo_from_case_activity(
+        terminate_embargo_activity(
             _embargo(net),
-            origin=net.case_id,
+            EmbargoTermination.other(),
+            context=net.case_id,
             actor=OWNER,
             to=[MANAGER],
-            reason=TerminationReason.EARLY,
             at=authored_at(),
         ),
     )
 
-    assert "remove_embargo_event_from_case" in _replay(net, BYSTANDER)
+    assert "terminate_embargo_on_case" in _replay(net, BYSTANDER)
     for actor_id in (MANAGER, BYSTANDER):
         case = net.case(actor_id)
         assert case.current_status.em.state == EM.EXITED, actor_id
@@ -586,7 +604,7 @@ def test_a_replica_follows_the_owners_embargo_removal():
 @pytest.mark.spec("RSH-08-004")
 @pytest.mark.spec("RSH-01-003")
 @pytest.mark.spec("TB-06-007")
-def test_a_replica_follows_a_participants_adopted_case_status():
+def test_a_replica_follows_a_participants_adopted_case_status() -> None:
     """The owner's P report, adopted by the CASE_MANAGER, reaches the
     bystander's replica as P set (RSH-01-003, #4956)."""
     net = _owned(
@@ -619,8 +637,8 @@ def test_a_replica_follows_a_participants_adopted_case_status():
     ids=["engage", "defer"],
 )
 def test_a_replica_follows_a_participants_engagement_decision(
-    factory, semantic_type, target
-):
+    factory: Callable[..., Any], semantic_type: str, target: RM
+) -> None:
     """Join/Ignore(VulnerabilityCase) from the bystander moves its RM on the
     owner's replica.
     """
@@ -663,7 +681,7 @@ def _create_note(net: LedgerNetwork, note_id: str) -> as_Create:
 
 
 @pytest.mark.spec("VAM-01-017", "VAM-01-019", "RSH-08-004")
-def test_a_create_note_changes_no_copy_of_the_case():
+def test_a_create_note_changes_no_copy_of_the_case() -> None:
     """A received Create(Note) naming the case is not a protocol message
     (VAM-01-019): the CASE_MANAGER refuses it as unrecognized, attaches
     nothing and commits nothing, so no replica has an entry to replay (#4707).
@@ -690,7 +708,7 @@ def _note_entries(net: LedgerNetwork, actor_id: str) -> list[CaseLedgerEntry]:
     entries = [
         cast(CaseLedgerEntry, e)
         for e in net.stores[actor_id].list_objects("CaseLedgerEntry")
-        if getattr(e, "case_id", None) == net.case_id
+        if getattr(e, "context", None) == net.case_id
         and "note" in cast(CaseLedgerEntry, e).semantic_type
     ]
     return sorted(entries, key=lambda e: e.log_index)
@@ -704,11 +722,11 @@ def _note_entries(net: LedgerNetwork, actor_id: str) -> list[CaseLedgerEntry]:
 @pytest.mark.spec("CM-13-007")
 @pytest.mark.spec("VAM-07-002")
 @pytest.mark.spec("VAM-01-015")
-def test_add_note_trigger_makes_one_add_note_to_case_entry():
+def test_add_note_trigger_makes_one_add_note_to_case_entry() -> None:
     """The add-note trigger sends one Add(Note) that names the case as its
     target and carries the note inline: the CASE_MANAGER commits exactly one
     ``add_note_to_case`` entry, every other participant's replica attaches
-    the note from it and holds the Note object, the entry's Announce clears
+    the note from it and holds the Note object, the entry's Add clears
     the author's pending assertion, and a redelivered Add commits nothing
     more (#4706 AC-3)."""
     net = LedgerNetwork(
@@ -731,7 +749,8 @@ def test_add_note_trigger_makes_one_add_note_to_case_entry():
             clock=SystemClock(),
         )
     )
-    assert result.activity is not None and result.note is not None
+    assert result.activity is not None
+    assert result.note is not None
     add_id: str = result.activity["id"]
     note_id: str = result.note["id"]
 
@@ -762,7 +781,7 @@ def test_add_note_trigger_makes_one_add_note_to_case_entry():
     assert [_as_id(n) for n in net.case(OWNER).notes].count(note_id) == 1
     assert net.stores[OWNER].read(note_id) is not None
 
-    # The author already holds the note; the entry's Announce only clears
+    # The author already holds the note; the entry's Add only clears
     # its pending assertion and attaches nothing twice.
     assert "add_note_to_case" in _replay(net, BYSTANDER)
     assert not pending.is_suppressed(
@@ -811,10 +830,10 @@ def test_add_note_trigger_makes_one_add_note_to_case_entry():
     ],
 )
 def test_add_object_trigger_pending_entry_clears_on_the_managers_commit(
-    sender: str, make_object: Any, semantic_type: str
-):
+    sender: str, make_object: Callable[[], CoreObject], semantic_type: str
+) -> None:
     """The add-object trigger's pending assertion is keyed the way the
-    CASE_MANAGER commits the Add, so the commit's Announce clears it and the
+    CASE_MANAGER commits the Add, so the commit's ledger Add clears it and the
     same object may be added again (#4041, #4761)."""
     net = _owned(
         LedgerNetwork(
@@ -828,7 +847,7 @@ def test_add_object_trigger_pending_entry_clears_on_the_managers_commit(
     obj = make_object()
     dl.create(obj)
 
-    def _add() -> Any:
+    def _add() -> ActivityResult:
         return run_in_act(
             SvcAddObjectToCaseUseCase(
                 dl,
@@ -856,7 +875,7 @@ def test_add_object_trigger_pending_entry_clears_on_the_managers_commit(
     entries = [
         cast(CaseLedgerEntry, e)
         for e in net.stores[MANAGER].list_objects("CaseLedgerEntry")
-        if getattr(e, "case_id", None) == net.case_id
+        if getattr(e, "context", None) == net.case_id
         and cast(CaseLedgerEntry, e).semantic_type == semantic_type
     ]
     assert [e.log_object_id for e in entries] == [add_id]
@@ -870,7 +889,7 @@ def test_add_object_trigger_pending_entry_clears_on_the_managers_commit(
 
 @pytest.mark.spec("CLP-07-013")
 @pytest.mark.spec("HP-08-006")
-def test_an_add_naming_a_note_the_manager_already_holds_is_refused():
+def test_an_add_naming_a_note_the_manager_already_holds_is_refused() -> None:
     """An Add(Note)[target=VulnerabilityCase] naming a note the CASE_MANAGER already
     holds is refused: an Add introduces a new note (a change is an
     Update(Note)), so no ``add_note_to_case`` entry is committed, the case
@@ -922,8 +941,8 @@ def _deliver_direct(
 
 @pytest.mark.spec("RSH-08-003")
 @pytest.mark.spec("TB-06-007")
-def test_embargo_activation_writes_nothing_at_a_replica():
-    """Add(EmbargoEvent) delivered straight to a replica leaves EM untouched.
+def test_embargo_activation_writes_nothing_at_a_replica() -> None:
+    """Update(EmbargoEvent{status: ACTIVE}) delivered straight to a replica leaves EM untouched.
 
     The owner's activation writes EM state only at the CASE_MANAGER
     (RSH-08-003); a replica takes the change from the ledger, so the same
@@ -941,7 +960,7 @@ def test_embargo_activation_writes_nothing_at_a_replica():
         BYSTANDER,
         seeded_activation(
             _embargo(net),
-            target=net.case_id,
+            context=net.case_id,
             actor=OWNER,
             to=[BYSTANDER],
         ),
@@ -955,8 +974,8 @@ def test_embargo_activation_writes_nothing_at_a_replica():
 @pytest.mark.spec("RSH-08-003")
 @pytest.mark.spec("CM-31-010")
 @pytest.mark.spec("TB-06-007")
-def test_embargo_removal_writes_nothing_at_an_active_replica():
-    """Remove(EmbargoEvent) delivered straight to an active (non-paused) replica
+def test_embargo_removal_writes_nothing_at_an_active_replica() -> None:
+    """A termination Update(EmbargoEvent) delivered straight to an active (non-paused) replica
     leaves the embargo in force: it is not awaiting an ending notice, so it
     takes the teardown from the ledger (CM-31-010)."""
     net = _owned(
@@ -967,12 +986,12 @@ def test_embargo_removal_writes_nothing_at_an_active_replica():
     _deliver_direct(
         net,
         BYSTANDER,
-        remove_embargo_from_case_activity(
+        terminate_embargo_activity(
             _embargo(net),
-            origin=net.case_id,
+            EmbargoTermination.other(),
+            context=net.case_id,
             actor=MANAGER,
             to=[BYSTANDER],
-            reason=TerminationReason.EARLY,
             at=authored_at(),
         ),
     )
@@ -985,7 +1004,7 @@ def test_embargo_removal_writes_nothing_at_an_active_replica():
 @pytest.mark.spec("RSH-08-003")
 @pytest.mark.spec("RSH-09-005")
 @pytest.mark.spec("TB-06-007")
-def test_case_status_writes_nothing_at_a_replica():
+def test_case_status_writes_nothing_at_a_replica() -> None:
     """The CASE_MANAGER's Add(CaseStatus) delivered straight to a replica,
     the one sender it admits one from (RSH-04-005), appends no status."""
     net = LedgerNetwork(
@@ -1001,7 +1020,7 @@ def test_case_status_writes_nothing_at_a_replica():
         pxa=PxaDimension(state=CS_pxa.Pxa),
     )
     activity = add_status_to_case_activity(
-        status, target=net.case_id, actor=MANAGER, to=[OWNER], at=authored_at()
+        status, case=net.case_id, actor=MANAGER, to=[OWNER], at=authored_at()
     )
     verdict = net.receive(OWNER, json.loads(dump_outbound_body(activity)))
 

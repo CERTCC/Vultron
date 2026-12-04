@@ -38,6 +38,8 @@ earlier directory.
 
 import logging
 
+import pytest
+
 from vultron.adapters.driven.datalayer_sqlite.engine import get_actor_engine
 
 #: Differ only outside the final path segment, so both resolve to slug
@@ -57,7 +59,7 @@ def test_a_first_test_claims_the_slug() -> None:
 
 
 def test_a_later_test_sees_no_collision_warning_from_the_earlier_one(
-    caplog,
+    caplog: pytest.LogCaptureFixture,
 ) -> None:
     """The guard: a different authority on the same slug must not warn here.
 

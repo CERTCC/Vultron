@@ -17,11 +17,13 @@ from __future__ import annotations
 
 import functools
 from collections.abc import Iterator
-from typing import cast
+from typing import Any, cast
 
 import anyio
 import pytest
+from fastapi.testclient import TestClient
 
+from test.demo.conftest import node_config
 from test.support.act_clock import ACT_AT
 from test.support.act_runner import in_act, run_in_act
 from test.support.objects import authored_at, make, with_times
@@ -37,6 +39,7 @@ from vultron.adapters.driving.fastapi.outbox_handler import (
     get_default_emitter,
     outbox_handler,
 )
+from vultron.config import app_config_scope
 from vultron.core.behaviors.sync.nodes.chain import _to_persistable_entry
 from vultron.core.models.actor import VultronService
 from vultron.core.models.case_ledger import (
@@ -45,7 +48,9 @@ from vultron.core.models.case_ledger import (
 from vultron.core.models.case_ledger_entry import CaseLedgerEntry
 from vultron.core.models.events.sync import RejectLogEntryReceivedEvent
 from vultron.core.models.ledger_position import LedgerPosition
+from vultron.core.models.protocols import PersistableModel
 from vultron.core.models.replication_state import VultronReplicationState
+from vultron.core.ports.datalayer import DataLayer
 from vultron.core.use_cases.received.sync import (
     RejectLedgerEntryReceivedUseCase,
 )
@@ -54,12 +59,13 @@ from vultron.core.use_cases.triggers.sync import (
 )
 from vultron.demo.in_process import (
     InProcessRouter,
+    IsolatedActorApp,
     create_isolated_actor_app,
 )
 from vultron.enums.roles import CVDRole
 from vultron.semantic_registry import extract_event
 from vultron.wire.as2.factories import (
-    announce_log_entry_activity,
+    add_log_entry_activity,
     reject_log_entry_activity,
 )
 from vultron.wire.as2.vocab.objects.case_ledger_entry import (
@@ -81,7 +87,9 @@ def _actor_slug(actor_id: str) -> str:
     return actor_id.rstrip("/").rsplit("/", 1)[-1]
 
 
-def _create_actor(client, base_api: str, slug: str, actor_type: str) -> str:
+def _create_actor(
+    client: TestClient, base_api: str, slug: str, actor_type: str
+) -> str:
     actor_id = f"{base_api}/actors/{slug}"
     response = client.post(
         "/api/v2/actors/",
@@ -95,7 +103,7 @@ def _create_actor(client, base_api: str, slug: str, actor_type: str) -> str:
 
 
 def _register_peer(
-    client,
+    client: TestClient,
     host_slug: str,
     peer_id: str,
     name: str,
@@ -149,26 +157,41 @@ def _make_log_entry(
 def two_app_setup() -> Iterator[tuple]:
     """Create two isolated actor apps connected by ``InProcessRouter``."""
     router = InProcessRouter()
+    # Each node holds its own config, the CaseActor's host being the
+    # CaseActor service (ADR-0206, ``node_config``).  The body drives the
+    # CaseActor's commits, so it runs in the CaseActor host's config scope.
+    case_actor_config = node_config(_CASE_ACTOR_BASE, _CASE_ACTOR_BASE)
     case_actor_iso = create_isolated_actor_app(
-        base_url=_CASE_ACTOR_BASE, router=router
+        base_url=_CASE_ACTOR_BASE,
+        router=router,
+        config=case_actor_config,
+        background_work=False,
     )
-    peer_iso = create_isolated_actor_app(base_url=_PEER_BASE, router=router)
+    peer_iso = create_isolated_actor_app(
+        base_url=_PEER_BASE,
+        router=router,
+        config=node_config(_PEER_BASE, _CASE_ACTOR_BASE),
+        background_work=False,
+    )
 
     previous_emitter = get_default_emitter()
-    configure_default_emitter(router)  # type: ignore[arg-type]
+    configure_default_emitter(router)
 
-    with case_actor_iso.client as case_actor_tc:
-        with peer_iso.client as peer_tc:
-            yield case_actor_iso, peer_iso, case_actor_tc, peer_tc
+    with app_config_scope(case_actor_config):
+        with case_actor_iso.client as case_actor_tc:
+            with peer_iso.client as peer_tc:
+                yield case_actor_iso, peer_iso, case_actor_tc, peer_tc
 
-    configure_default_emitter(previous_emitter)  # type: ignore[arg-type]
+    configure_default_emitter(previous_emitter)
     case_actor_iso.close()
     peer_iso.close()
 
 
 @pytest.mark.spec("SYNC-07-002")
 @pytest.mark.spec("SYNC-02-003")
-def test_sync_single_peer_happy_path_replication(two_app_setup) -> None:
+def test_sync_single_peer_happy_path_replication(
+    two_app_setup: tuple[Any, ...],
+) -> None:
     """The CaseActor commit should replicate one as_CaseLedgerEntry to a peer replica."""
     case_actor_iso, peer_iso, case_actor_tc, peer_tc = two_app_setup
 
@@ -243,13 +266,13 @@ def test_sync_single_peer_happy_path_replication(two_app_setup) -> None:
     payload = response.json()
 
     entry_id = payload["log_entry_id"]
-    # `peer_dl` above, not the app's default-slug `dl`: the Announce was delivered
+    # `peer_dl` above, not the app's default-slug `dl`: the Add was delivered
     # to `peer_actor_id`, so that is the replica that received the entry.
     peer_entry = peer_dl.read(entry_id)
     assert peer_entry is not None, (
         "Expected peer replica to contain the announced as_CaseLedgerEntry."
     )
-    assert peer_entry.case_id == case.id_
+    assert peer_entry.context == case.id_
     assert peer_entry.log_index == payload["log_index"]
     assert peer_entry.entry_hash == payload["entry_hash"]
     assert peer_entry.log_object_id == case.id_
@@ -263,7 +286,9 @@ def test_sync_single_peer_happy_path_replication(two_app_setup) -> None:
 @pytest.mark.spec("SYNC-03-002")
 @pytest.mark.spec("SYNC-04-001")
 @pytest.mark.spec("SYNC-04-002")
-def test_sync_predecessor_mismatch_reject_and_replay(two_app_setup) -> None:
+def test_sync_predecessor_mismatch_reject_and_replay(
+    two_app_setup: tuple[Any, ...],
+) -> None:
     """Reject mismatch entry, then replay from last accepted hash."""
     case_actor_iso, peer_iso, case_actor_tc, peer_tc = two_app_setup
 
@@ -352,7 +377,7 @@ def test_sync_predecessor_mismatch_reject_and_replay(two_app_setup) -> None:
     wire_entry2 = WireCaseLedgerEntry.model_validate(
         with_times(WireCaseLedgerEntry, entry2.model_dump(mode="json"))
     )
-    out_of_chain_announce = announce_log_entry_activity(
+    out_of_chain_announce = add_log_entry_activity(
         entry=wire_entry2,
         actor=case_actor_id,
         to=[peer_actor_id],
@@ -435,11 +460,11 @@ def test_sync_predecessor_mismatch_reject_and_replay(two_app_setup) -> None:
 @pytest.mark.spec("SYNC-03-003")
 @pytest.mark.spec("SYNC-07-003")
 def test_sync_duplicate_delivery_idempotency(
-    two_app_setup, monkeypatch
+    two_app_setup: tuple[Any, ...], monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Duplicate delivery of Announce(CaseLedgerEntry) must produce one replica.
+    """Duplicate delivery of Add(CaseLedgerEntry) must produce one replica.
 
-    Delivers the same ``Announce(CaseLedgerEntry)`` twice to the peer actor
+    Delivers the same ``Add(CaseLedgerEntry)`` twice to the peer actor
     and verifies the peer replica contains exactly one copy of the entry
     (SYNC-03-003: replication MUST be idempotent; repeated delivery MUST NOT
     produce duplicate entries).
@@ -488,7 +513,7 @@ def test_sync_duplicate_delivery_idempotency(
     case.actor_participant_index[peer_actor_id] = peer_participant.id_
 
     # Peer needs the case and participants in its DataLayer to process inbound
-    # Announce(CaseLedgerEntry) as a participant, not as the CaseActor.
+    # Add(CaseLedgerEntry) as a participant, not as the CaseActor.
     peer_dl.save(case_actor_participant)
     peer_dl.save(peer_participant)
     peer_dl.save(case)
@@ -496,7 +521,7 @@ def test_sync_duplicate_delivery_idempotency(
     saved_case_ledger_entry_ids: list[str] = []
     original_save = peer_dl.save
 
-    def save_spy(obj, *args, **kwargs):
+    def save_spy(obj: PersistableModel, *args: Any, **kwargs: Any) -> None:
         if getattr(obj, "type_", None) == "CaseLedgerEntry":
             saved_case_ledger_entry_ids.append(getattr(obj, "id_", ""))
         return original_save(obj, *args, **kwargs)
@@ -509,14 +534,14 @@ def test_sync_duplicate_delivery_idempotency(
     wire_entry = WireCaseLedgerEntry.model_validate(
         with_times(WireCaseLedgerEntry, entry.model_dump(mode="json"))
     )
-    announce = announce_log_entry_activity(
+    announce = add_log_entry_activity(
         entry=wire_entry,
         actor=case_actor_id,
         to=[peer_actor_id],
         at=authored_at(),
     )
 
-    # Deliver the same Announce(CaseLedgerEntry) twice.
+    # Deliver the same Add(CaseLedgerEntry) twice.
     for _ in range(2):
         handle_inbox_item(
             actor_id=peer_actor_id,
@@ -532,7 +557,7 @@ def test_sync_duplicate_delivery_idempotency(
     stored_entries = [
         e
         for e in peer_dl.list_objects("CaseLedgerEntry")
-        if getattr(e, "case_id", None) == case.id_
+        if getattr(e, "context", None) == case.id_
     ]
     assert len(stored_entries) == 1, (
         f"Expected exactly 1 as_CaseLedgerEntry replica, got {len(stored_entries)}"
@@ -547,14 +572,14 @@ def test_sync_duplicate_delivery_idempotency(
 @pytest.mark.spec("SYNC-17-003")
 @pytest.mark.spec("SYNC-00-008")
 def test_lost_last_entry_is_recovered_by_a_position_statement(
-    two_app_setup,
+    two_app_setup: tuple[Any, ...],
 ) -> None:
-    """A dropped last Announce is recovered by the participant's own Read.
+    """A dropped last Add is recovered by the participant's own Read.
 
     The CASE_MANAGER holds three entries; the peer's replica received only
     the first two, and nothing further is committed, so no later entry
     arrives with a gap and the peer sends no ``Reject``.  Its
-    ``Read(CaseLedgerEntry)``, delivered through the CASE_MANAGER's inbox,
+    ``Read(<case>/ledger)``, delivered through the CASE_MANAGER's inbox,
     records its position and replays the lost entry, so the peer's tail
     reaches the CASE_MANAGER's (ADR-0155).
     """
@@ -609,7 +634,7 @@ def test_lost_last_entry_is_recovered_by_a_position_statement(
     )
     for entry in (entry0, entry1, entry2):
         case_actor_dl.save(entry)
-    # The peer's replica: the Announce of entry2 was lost (SYNC-16-005).
+    # The peer's replica: the Add of entry2 was lost (SYNC-16-005).
     peer_dl.save(
         case.model_copy(
             update={
@@ -660,14 +685,14 @@ def test_lost_last_entry_is_recovered_by_a_position_statement(
         (
             e
             for e in peer_dl.list_objects("CaseLedgerEntry")
-            if getattr(e, "case_id", None) == case.id_
+            if getattr(e, "context", None) == case.id_
         ),
         key=lambda e: e.log_index,
     )
     assert peer_tail.entry_hash == entry2.entry_hash
 
 
-def _drain_outbox(iso, actor_id: str, dl) -> None:
+def _drain_outbox(iso: IsolatedActorApp, actor_id: str, dl: DataLayer) -> None:
     """Deliver everything *actor_id* has queued, through the shared router."""
     anyio.run(
         functools.partial(
@@ -684,7 +709,7 @@ def _drain_outbox(iso, actor_id: str, dl) -> None:
 @pytest.mark.spec("SYNC-16-007", "SYNC-16-023")
 @pytest.mark.parametrize("divergence", ["register_entry", "consent_row"])
 def test_a_diverged_replica_converges_after_the_case_managers_reseed(
-    two_app_setup, divergence: str
+    two_app_setup: tuple[Any, ...], divergence: str
 ) -> None:
     """A replica whose embargo state diverged is repaired by a re-seed.
 
@@ -780,7 +805,7 @@ def test_a_diverged_replica_converges_after_the_case_managers_reseed(
         )
     # An open proposal and no embargo in force, so both are active
     # participants and every case-content send reaches the peer (CM-10-004).
-    propose(case, embargo.id_)
+    propose(case, embargo)
     case_actor_dl.save(embargo)
     case_actor_dl.save(manager_participant)
     case_actor_dl.save(peer_participant)
@@ -830,6 +855,7 @@ def test_a_diverged_replica_converges_after_the_case_managers_reseed(
                     ),
                     cause_id=f"{case.id_}/activities/invite",
                     sync_port=SyncActivityAdapter(case_actor_dl),
+                    in_reply_to=None,
                     at=authored_at(),
                 )
             ],
@@ -863,7 +889,8 @@ def test_a_diverged_replica_converges_after_the_case_managers_reseed(
             ).id_
         ),
     )
-    assert state is not None and state.last_reseeded_at is not None
+    assert state is not None
+    assert state.last_reseeded_at is not None
     assert held_depth(peer_dl, case.id_) == 0
     manager_case = cast(VulnerabilityCase, case_actor_dl.read(case.id_))
     peer_case = cast(VulnerabilityCase, peer_dl.read(case.id_))

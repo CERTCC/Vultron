@@ -4,7 +4,6 @@ Shared by the SYNC log-replication workflows.
 """
 
 from collections.abc import Sequence
-from typing import Any
 
 from pydantic import ValidationError
 
@@ -29,13 +28,13 @@ def sorted_case_ledger_entries(
     entries = [
         obj
         for obj in datalayer.list_objects("CaseLedgerEntry")
-        if isinstance(obj, CaseLedgerEntry) and obj.case_id == case_id
+        if isinstance(obj, CaseLedgerEntry) and obj.context == case_id
     ]
     entries.sort(key=lambda log_entry: log_entry.log_index)
     return entries
 
 
-def case_status_from_snapshot(status_data: Any) -> CaseStatus:
+def case_status_from_snapshot(status_data: object) -> CaseStatus:
     """The ``CaseStatus`` an ``add_case_status_to_case`` entry carries inline.
 
     Projected, not validated raw: the snapshot is AS2-shaped, and its
@@ -121,7 +120,7 @@ def is_ledger_fresh_for_case(
     entries: list[CaseLedgerEntry] = [
         obj
         for obj in dl.list_objects("CaseLedgerEntry")
-        if isinstance(obj, CaseLedgerEntry) and obj.case_id == case_id
+        if isinstance(obj, CaseLedgerEntry) and obj.context == case_id
     ]
 
     if not entries:
@@ -195,7 +194,7 @@ def reconstruct_tail_hash(
     all_entries: list[CaseLedgerEntry] = [
         obj
         for obj in dl.list_objects("CaseLedgerEntry")
-        if isinstance(obj, CaseLedgerEntry) and obj.case_id == case_id
+        if isinstance(obj, CaseLedgerEntry) and obj.context == case_id
     ]
 
     if not all_entries:
@@ -239,7 +238,7 @@ def first_case_with_ledger(
     if not case_ids:
         return None
     chained = {
-        obj.case_id
+        obj.context
         for obj in dl.list_objects("CaseLedgerEntry")
         if isinstance(obj, CaseLedgerEntry)
     }

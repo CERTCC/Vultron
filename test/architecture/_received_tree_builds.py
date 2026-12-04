@@ -59,15 +59,21 @@ from test.support.signatures import signature_of
 from vultron.core.behaviors.case.nodes.submit_report import (
     submit_report_received_effects,
 )
+from vultron.core.behaviors.sender_check_context import SenderCheckContext
 from vultron.core.behaviors.sender_entitlement import (
     SenderEntitlementKind,
     SenderRule,
 )
 from vultron.core.behaviors.sync.nodes.chain import _to_persistable_entry
 from vultron.core.models.case import VulnerabilityCase
+from vultron.core.models.case_content_offer import (
+    VULNERABILITY_ITEM_OFFER,
+    CaseContentOfferKind,
+)
 from vultron.core.models.case_ledger import HashChainLedgerRecord
 from vultron.core.models.case_ledger_entry import CaseLedgerEntry
 from vultron.core.models.embargo_event import EmbargoEvent
+from vultron.core.models.embargo_termination import EmbargoTermination
 from vultron.core.models.ledger_position import LedgerPosition
 from vultron.core.models.note import VultronNote
 from vultron.core.models.report import VulnerabilityReport
@@ -102,6 +108,8 @@ def _domain_values() -> dict[type, Any]:
             context=_CASE_ID,
             end_time=FAR_FUTURE,  # far-future; relative so tree builds do not time-bomb
         ),
+        # How a received termination ends its embargo (ADR-0203).
+        EmbargoTermination: EmbargoTermination.other(),
         LedgerPosition: LedgerPosition(log_index=0, entry_hash="0" * 64),
         # The entry a replica refused, which a fault about it names (SYNC-16).
         CaseLedgerEntry: _to_persistable_entry(
@@ -119,15 +127,24 @@ def _domain_values() -> dict[type, Any]:
         datetime: FAR_FUTURE,  # far-future; any valid datetime serves as a sample "now"
         RM: RM.ACCEPTED,
         CVDRole: CVDRole.VENDOR,
+        # What a content offer offers; every kind builds the same nodes.
+        CaseContentOfferKind: VULNERABILITY_ITEM_OFFER,
         # The declared rule a migrated tree composes its sender guard from
         # (HP-01-025); a guard is a condition, so any composable rule will do.
         # CASE_MANAGER composes for a case known at build time and for one a
         # ledger activity names at run time alike (LedgerActivityContext).
         SenderRule: SenderRule.in_case(SenderEntitlementKind.CASE_MANAGER),
+        # The sender and case a tree's sender guard reads, built by the use
+        # case for a tree whose case is named by the activity it receives.
+        SenderCheckContext: SenderCheckContext(
+            sender_id=f"{_BASE}/actors/sender",
+            case_id=_CASE_ID,
+            case_manager_required=True,
+        ),
     }
 
 
-def _members(annotation: Any) -> tuple[Any, ...]:
+def _members(annotation: object) -> tuple[Any, ...]:
     """The non-``None`` members of a union annotation, or the annotation."""
     if get_origin(annotation) in (Union, UnionType):
         return tuple(a for a in get_args(annotation) if a is not type(None))
@@ -169,7 +186,7 @@ def _caller_supplied_nodes(name: str) -> list[py_trees.behaviour.Behaviour]:
 _NO_RULE = object()
 
 
-def _required_scalar(annotation: Any) -> Any:
+def _required_scalar(annotation: object) -> object:
     """A value for a required flag, enum or optional parameter.
 
     A required flag gets ``True``, which adds the node it guards, so the walk
@@ -200,7 +217,7 @@ def _empty_collection(members: tuple[Any, ...]) -> list | dict | None:
     return None
 
 
-def _argument_for(param: inspect.Parameter, domain: dict[type, Any]) -> Any:
+def _argument_for(param: inspect.Parameter, domain: dict[type, Any]) -> object:
     """A value for *param* that builds the factory's fullest tree.
 
     Raises:

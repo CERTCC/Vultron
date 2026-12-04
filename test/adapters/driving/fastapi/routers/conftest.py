@@ -11,6 +11,9 @@
 #  Carnegie Mellon®, CERT® and CERT Coordination Center® are registered in the
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
 
+from collections.abc import Callable, Iterator
+from typing import Any
+
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
@@ -33,9 +36,14 @@ from vultron.adapters.driving.fastapi.routers import (
 )
 from vultron.core.models.actor import CoreActor
 from vultron.core.models.case import VulnerabilityCase
+from vultron.core.models.embargo_event import EmbargoEvent
+from vultron.core.models.report import VulnerabilityReport
 from vultron.enums.roles import CVDRole
 from vultron.wire.as2.factories import em_propose_embargo_activity
-from vultron.wire.as2.vocab.base.objects.activities.transitive import as_Offer
+from vultron.wire.as2.vocab.base.objects.activities.transitive import (
+    as_Invite,
+    as_Offer,
+)
 from vultron.wire.as2.vocab.base.objects.actors import (
     as_Application,
     as_Group,
@@ -54,7 +62,7 @@ from vultron.wire.as2.vocab.objects.vulnerability_report import (
 
 
 @pytest.fixture
-def actor_and_dl():
+def actor_and_dl() -> Iterator[tuple[as_Service, SqliteDataLayer]]:
     """Create actor + per-actor DataLayer together (avoids chicken-and-egg).
 
     The actor object is created first (no DataLayer needed), then a
@@ -74,13 +82,13 @@ def actor_and_dl():
 
 
 @pytest.fixture
-def actor(actor_and_dl):
+def actor(actor_and_dl: tuple[as_Service, SqliteDataLayer]) -> as_Service:
     actor_obj, _ = actor_and_dl
     return actor_obj
 
 
 @pytest.fixture
-def dl(actor_and_dl):
+def dl(actor_and_dl: tuple[as_Service, SqliteDataLayer]) -> SqliteDataLayer:
     _, actor_dl = actor_and_dl
     return actor_dl
 
@@ -88,7 +96,7 @@ def dl(actor_and_dl):
 # TestClient for datalayer router
 
 
-def _in_memory_actor_dl_override():
+def _in_memory_actor_dl_override() -> Callable[..., SqliteDataLayer]:
     """A ``get_actor_dl`` override that still routes per actor.
 
     Overriding with one fixed DataLayer defeats the routing these tests exercise:
@@ -102,7 +110,7 @@ def _in_memory_actor_dl_override():
     from vultron.adapters.driven.actor_hosts import canonical_actor_uri
     from vultron.adapters.driven.datalayer_sqlite import get_datalayer
 
-    def _override(actor_id: str = FastAPIPath(...)):
+    def _override(actor_id: str = FastAPIPath(...)) -> SqliteDataLayer:
         return get_datalayer(
             canonical_actor_uri(actor_id), db_url="sqlite:///:memory:"
         )
@@ -111,7 +119,7 @@ def _in_memory_actor_dl_override():
 
 
 @pytest.fixture
-def client_datalayer(datalayer):
+def client_datalayer(datalayer: SqliteDataLayer) -> Iterator[TestClient]:
     from vultron.adapters.driving.fastapi.deps import get_actor_dl
 
     app = FastAPI()
@@ -125,7 +133,7 @@ def client_datalayer(datalayer):
 
 # TestClient for actors router
 @pytest.fixture
-def client_actors(datalayer):
+def client_actors(datalayer: SqliteDataLayer) -> Iterator[TestClient]:
     from vultron.adapters.driving.fastapi.deps import get_actor_dl
 
     app = FastAPI()
@@ -154,12 +162,12 @@ _actor_classes = [
 
 
 @pytest.fixture
-def actor_classes():
+def actor_classes() -> list[Any]:
     return _actor_classes
 
 
 @pytest.fixture
-def created_actors(actor_classes):
+def created_actors(actor_classes: list[Any]) -> list[Any]:
     """Host one actor per class, each in its own store.
 
     ``GET /actors/`` enumerates the actors this node *hosts*, and hosting means
@@ -197,13 +205,13 @@ def created_actors(actor_classes):
 
 # Lightweight as_VulnerabilityReport fixture
 @pytest.fixture
-def report():
+def report() -> VulnerabilityReport:
     return make(as_VulnerabilityReport)
 
 
 # Lightweight Offer fixture tied to the report
 @pytest.fixture
-def offer(report):
+def offer(report: VulnerabilityReport) -> as_Offer:
     # use current parameter name `object_` (legacy name was `as_object` / JSON `object`)
     return make(as_Offer, actor="urn:uuid:test-actor", object_=report)
 
@@ -213,7 +221,9 @@ def offer(report):
 # ---------------------------------------------------------------------------
 
 
-def _add_case_manager(case: VulnerabilityCase, dl) -> as_Service:
+def _add_case_manager(
+    case: VulnerabilityCase, dl: SqliteDataLayer
+) -> as_Service:
     """Add a CASE_MANAGER participant to *case* and return the case actor."""
     case_actor = make(as_Service, name=f"Case Actor for {case.name}")
     dl.create(case_actor)
@@ -230,7 +240,9 @@ def _add_case_manager(case: VulnerabilityCase, dl) -> as_Service:
     return case_actor
 
 
-def make_case_manager(case_id: str, actor_id: str, dl) -> None:
+def make_case_manager(
+    case_id: str, actor_id: str, dl: SqliteDataLayer
+) -> None:
     """Make *actor_id* the case's sole CASE_MANAGER (CM-02-014).
 
     A trigger writes shared EM state only as the role holder (EP-09-008), so
@@ -238,8 +250,10 @@ def make_case_manager(case_id: str, actor_id: str, dl) -> None:
     case actor gives up the role and stays a participant.
     """
     case = dl.read(case_id)
+    assert isinstance(case, VulnerabilityCase)
     for participant_id in list(case.actor_participant_index.values()):
         participant = dl.read(participant_id)
+        assert isinstance(participant, as_CaseParticipant)
         if CVDRole.CASE_MANAGER in participant.case_roles:
             participant.case_roles = [
                 r for r in participant.case_roles if r != CVDRole.CASE_MANAGER
@@ -249,6 +263,7 @@ def make_case_manager(case_id: str, actor_id: str, dl) -> None:
     if existing_id is not None:
         # The actor keeps its one participant record and gains the role.
         existing = dl.read(existing_id)
+        assert isinstance(existing, as_CaseParticipant)
         existing.case_roles = [*existing.case_roles, CVDRole.CASE_MANAGER]
         dl.save(existing)
         return
@@ -264,7 +279,7 @@ def make_case_manager(case_id: str, actor_id: str, dl) -> None:
 
 
 @pytest.fixture
-def client_triggers(dl):
+def client_triggers(dl: SqliteDataLayer) -> Iterator[TestClient]:
     """TestClient wired to the trigger_embargo router over the ``dl`` store.
 
     ``get_trigger_dispatcher`` resolves its store through ``get_trigger_dl``,
@@ -280,7 +295,9 @@ def client_triggers(dl):
 
 
 @pytest.fixture
-def case_without_participant(dl, actor):
+def case_without_participant(
+    dl: SqliteDataLayer, actor: as_Service
+) -> VulnerabilityCase:
     """A VulnerabilityCase with a Case Manager but no participant for the actor."""
     case_obj = make(
         VulnerabilityCase,
@@ -293,7 +310,9 @@ def case_without_participant(dl, actor):
 
 
 @pytest.fixture
-def case_with_embargo(dl, actor):
+def case_with_embargo(
+    dl: SqliteDataLayer, actor: as_Service
+) -> tuple[VulnerabilityCase, EmbargoEvent]:
     """A VulnerabilityCase with an active as_EmbargoEvent."""
     case_obj = make(
         VulnerabilityCase, name="EMBARGO-CASE-001", attributed_to=actor.id_
@@ -302,14 +321,16 @@ def case_with_embargo(dl, actor):
         as_EmbargoEvent, context=case_obj.id_, end_time=days_from_now(45)
     )
     dl.create(embargo)
-    activate(case_obj, embargo.id_)
+    activate(case_obj, embargo)
     dl.create(case_obj)
     _add_case_manager(case_obj, dl)
     return case_obj, embargo
 
 
 @pytest.fixture
-def case_with_proposal(dl, actor):
+def case_with_proposal(
+    dl: SqliteDataLayer, actor: as_Service
+) -> tuple[VulnerabilityCase, as_Invite, EmbargoEvent]:
     """A VulnerabilityCase with a pending EmProposeEmbargoActivity in EM.PROPOSED state."""
     case_obj = make(
         VulnerabilityCase,
@@ -328,7 +349,7 @@ def case_with_proposal(dl, actor):
         at=authored_at(),
     )
     dl.create(proposal)
-    propose(case_obj, embargo.id_)
+    propose(case_obj, embargo)
     case_obj.pending_embargo_proposal_index[embargo.id_] = proposal.id_
     dl.create(case_obj)
     _add_case_manager(case_obj, dl)

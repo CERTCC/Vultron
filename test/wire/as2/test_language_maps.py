@@ -102,7 +102,7 @@ def test_both_roots_declare_the_language_maps_empty_by_default(
 
 
 @pytest.mark.spec("ARCH-25-008", "MV-11-001", "MV-11-003")
-@pytest.mark.parametrize("obj_type, branch", INLINE_TYPES)
+@pytest.mark.parametrize(("obj_type", "branch"), INLINE_TYPES)
 def test_a_received_language_map_is_read_not_set_aside(
     obj_type: str, branch: type, caplog: pytest.LogCaptureFixture
 ) -> None:
@@ -128,7 +128,7 @@ def test_a_received_language_map_is_read_not_set_aside(
 
 
 @pytest.mark.spec("ARCH-25-008")
-@pytest.mark.parametrize("obj_type, branch", INLINE_TYPES)
+@pytest.mark.parametrize(("obj_type", "branch"), INLINE_TYPES)
 def test_a_received_language_map_round_trips_through_the_datalayer(
     obj_type: str, branch: type
 ) -> None:
@@ -178,7 +178,7 @@ def test_a_received_blank_value_is_refused_at_the_parse_edge(
 
 
 @pytest.mark.spec("ARCH-25-008", "VM-07-001")
-@pytest.mark.parametrize("obj_type, branch", INLINE_TYPES)
+@pytest.mark.parametrize(("obj_type", "branch"), INLINE_TYPES)
 def test_a_received_null_map_is_read_as_empty(
     obj_type: str, branch: type
 ) -> None:

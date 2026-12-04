@@ -8,16 +8,16 @@ dispatch entries. This is the primitive building block imported by both
 
 from enum import StrEnum
 
-from pydantic import BaseModel, model_validator
+from pydantic import BaseModel, ConfigDict, model_validator
 
 from vultron.core.models.actor import CoreActor
 from vultron.core.models.enums import VultronObjectType as VOtype
+from vultron.core.states.embargo_register import EmbargoRegisterStatus
 from vultron.wire.as2.enums import (
     as_IntransitiveActivityType as IAtype,
     as_ObjectType as AOtype,
     as_TransitiveActivityType as TAtype,
 )
-from vultron.wire.as2.ledger_reject_envelope import is_genesis_replay_reject
 from vultron.wire.as2.typed_reference import (
     as_TypedReference,
     class_named_by,
@@ -31,7 +31,6 @@ from vultron.wire.as2.vocab.base.objects.activities.base import as_Activity
 from vultron.wire.as2.vocab.base.objects.actors import as_Actor
 from vultron.wire.as2.vocab.base.objects.base import as_Object
 from vultron.wire.as2.vocab.base.objects.collections import as_Collection
-from vultron.wire.as2.vocab.base.objects.object_types import as_Event
 
 
 class ObjectForm(StrEnum):
@@ -94,6 +93,30 @@ def matches_object_form(form: ObjectForm | None, value: object) -> bool:
     return not is_previewed_reference(value)
 
 
+def matches_object_status(
+    status: EmbargoRegisterStatus | None, value: object
+) -> bool:
+    """Whether *value*, an activity's ``object``, sets the ``status`` asked.
+
+    With no status asked, any object has it.  Otherwise *value* must be an
+    inline object that states ``status`` itself, with that value
+    (ADR-0199): a default the model filled in is no status the sender set,
+    and a bare id or a reference carries none.  A copy re-validated from a
+    full dump (``model_validate(x.model_dump())``) states every field, its
+    default status included, so this reads a parsed body or an object as
+    built, never such a copy.
+    """
+    if status is None:
+        return True
+    if not isinstance(value, BaseModel) or isinstance(
+        value, (as_TypedReference, as_Link)
+    ):
+        return False
+    if "status" not in value.model_fields_set:
+        return False
+    return bool(getattr(value, "status", None) == status)
+
+
 class ActivityPattern(BaseModel):
     """Represents a pattern to match against an AS2 activity for semantic dispatch.
 
@@ -106,10 +129,7 @@ class ActivityPattern(BaseModel):
     ``UNKNOWN_UNRESOLVABLE_OBJECT``, which the inbox answers by fetching the
     object (AKM-05-007).  A typed reference, by contrast, carries its type,
     and satisfies a type constraint as the whole object would (MV-10-011).
-    ``accepts_bare_object`` opts a pattern out of the bare-URI rule; only a
-    pattern a field other than the object's type tells
-    apart from every other pattern of its verb may set it, as
-    ``LedgerPositionReadPattern`` does with ``ledgerPosition``.
+    No pattern opts out of the bare-URI rule (SE-01-006).
 
     ``object_form`` constrains the object's form, as received (SE-01-009,
     ADR-0205): a typed reference that carries a preview, or a whole object.
@@ -117,32 +137,51 @@ class ActivityPattern(BaseModel):
     Unset, it admits every form but a previewed reference, which only a
     pattern that asks for one matches: a preview is not the object.
 
-    ``strict`` governs ``target_`` alone: when True, a bare string in
-    ``target`` does NOT match a scalar ``target_`` constraint.  Set it on a
-    pattern whose ``target_`` is the sole field that tells it apart from a
-    competing pattern (SE-08-004).  Otherwise ``target_``, like
-    ``context_`` and ``to_``, accepts a bare URI: a case there travels as
-    its URI or a stub by rule (SE-01-007).
+    ``object_status`` requires the ``status`` the object sets (ADR-0199):
+    the Case Owner's activation and rejection, and the end of an embargo,
+    are each an ``Update(EmbargoEvent)``, told apart by the status the
+    embargo carries.  The object must state that ``status`` itself: an
+    object with no ``status``, or with another value, does not match, so
+    an ``Update`` whose status no pattern names matches nothing.  Unset, the
+    status is not read.
+
+    ``origin_`` matches the activity's ``origin``: where the object comes
+    from or leaves, as ``target_`` matches where it goes (a ``Remove`` names
+    the collection it takes the object from in ``origin``).  The two are
+    matched alike.
+
+    ``strict`` governs ``target_`` and ``origin_`` alone: when True, a bare
+    string in ``target`` or ``origin`` does NOT match a scalar constraint on
+    that field.  Set it on a pattern whose ``target_`` or ``origin_`` is the
+    sole field that tells it apart from a competing pattern (SE-08-004).
+    Otherwise ``target_`` and ``origin_``, like ``context_`` and ``to_``,
+    accept a bare URI: a case there travels as its URI or a stub by rule
+    (SE-01-007).
     """
+
+    # A field no pattern declares is refused, not ignored, so a pattern
+    # cannot ask for a rule that does not exist (SE-01-006).
+    model_config = ConfigDict(extra="forbid")
 
     description: str | None = None
     activity_: TAtype | IAtype
     strict: bool = False
-    accepts_bare_object: bool = False
     object_form: ObjectForm | None = None
+    object_status: EmbargoRegisterStatus | None = None
 
     to_: AOtype | VOtype | ActivityPattern | None = None
     object_: AOtype | VOtype | ActivityPattern | None = None
     target_: AOtype | VOtype | ActivityPattern | None = None
+    origin_: AOtype | VOtype | ActivityPattern | None = None
     context_: AOtype | VOtype | ActivityPattern | None = None
 
     @model_validator(mode="after")
     def _strict_needs_target(self) -> ActivityPattern:
-        """Refuse ``strict`` on a pattern with no ``target_`` to govern."""
-        if self.strict and self.target_ is None:
+        """Refuse ``strict`` on a pattern with no ``target_`` or ``origin_``."""
+        if self.strict and self.target_ is None and self.origin_ is None:
             raise ValueError(
-                "strict governs target_ alone (SE-08-004); a pattern with no"
-                " target_ has nothing for it to tighten"
+                "strict governs target_ and origin_ alone (SE-08-004); a"
+                " pattern with neither has nothing for it to tighten"
             )
         return self
 
@@ -151,21 +190,27 @@ class ActivityPattern(BaseModel):
         """Refuse an ``object_form`` no object it could match has.
 
         A form is a form of a non-activity object (SE-01-009): an inline
-        activity is neither a previewed reference nor read by form, and a
-        pattern that accepts a bare object accepts what no form describes.
+        activity is neither a previewed reference nor read by form.
         """
         if self.object_form is None:
             return self
-        reason = None
         if isinstance(self.object_, ActivityPattern):
-            reason = "a nested activity pattern sets its own"
-        elif self.accepts_bare_object:
-            reason = "it requires an inline object, not a bare one"
-        if reason is not None:
             # Pydantic reports a ValueError raised here as a validation error.
+            raise ValueError(  # noqa: TRY004 - Pydantic reports only ValueError
+                "object_form constrains a non-activity object (SE-01-009):"
+                " a nested activity pattern sets its own"
+            )
+        return self
+
+    @model_validator(mode="after")
+    def _object_status_needs_an_object_type(self) -> ActivityPattern:
+        """Refuse an ``object_status`` with no object type to read it on."""
+        if self.object_status is None:
+            return self
+        if self.object_ is None or isinstance(self.object_, ActivityPattern):
             raise ValueError(
-                f"object_form constrains a non-activity object (SE-01-009):"
-                f" {reason}"
+                "object_status constrains the status a non-activity object"
+                " sets (ADR-0199): name the object's type in object_"
             )
         return self
 
@@ -181,20 +226,20 @@ class ActivityPattern(BaseModel):
     def matches_object(self, value: object) -> bool:
         """True if *value*, an activity's ``object``, satisfies ``object_``.
 
-        A bare string satisfies a scalar ``object_`` only when the pattern
-        sets ``accepts_bare_object`` (SE-01-006), and *value* must have the
-        form ``object_form`` asks (SE-01-009).
+        A bare string satisfies no scalar ``object_`` (SE-01-006), and
+        *value* must have the form ``object_form`` asks (SE-01-009).
         """
         if not matches_object_form(self.object_form, value):
             return False
-        return _match_activity_field(
-            self.object_, value, strict=not self.accepts_bare_object
-        )
+        if not matches_object_status(self.object_status, value):
+            return False
+        return _match_activity_field(self.object_, value, strict=True)
 
     def _match_qualifiers(self, activity: as_Activity) -> bool:
-        """Match ``target_``, ``context_`` and ``to_`` against *activity*."""
+        """Match ``target_``, ``origin_``, ``context_`` and ``to_``."""
         field_pairs = (
             (self.target_, getattr(activity, "target", None), self.strict),
+            (self.origin_, getattr(activity, "origin", None), self.strict),
             (self.context_, getattr(activity, "context", None), False),
             (self.to_, getattr(activity, "to", None), False),
         )
@@ -217,16 +262,20 @@ class InlineActivityObjectPattern(ActivityPattern):
     whose ``object_`` is an inline activity of *any* verb.  ``object_`` is
     fixed to ``Activity`` so the pattern renders as ``Verb(Activity)``.  A
     bare URI or a non-activity object does not match.  ``target_``,
-    ``context_`` and ``to_`` match as on the base class.
+    ``origin_``, ``context_`` and ``to_`` match as on the base class.
 
     It is the most general pattern for its verb, so its registry entry comes
     after every pattern that nests a specific activity (SE-03-002).
+    ``excluded_objects`` names the inline activities a more specific entry
+    owns: an activity carrying one of them is that entry's alone, so a
+    message matches exactly one pattern (SE-08-001).
     """
 
     object_: AOtype | VOtype | ActivityPattern | None = AOtype.ACTIVITY
+    excluded_objects: tuple[ActivityPattern, ...] = ()
 
     def match(self, activity: as_Activity) -> bool:
-        """True if *activity* carries an inline activity."""
+        """True if *activity* carries an inline activity no exclusion matches."""
         if self.activity_ != activity.type_:
             return False
         obj = getattr(activity, "object_", None)
@@ -234,40 +283,26 @@ class InlineActivityObjectPattern(ActivityPattern):
             return False
         if str(obj.type_) not in ACTIVITY_VERBS:
             return False
+        if any(excluded.match(obj) for excluded in self.excluded_objects):
+            return False
         return self._match_qualifiers(activity)
 
 
-class LedgerEntryRejectPattern(ActivityPattern):
-    """``Reject(CaseLedgerEntry)``, or the objectless genesis-replay form.
-
-    Matches what the base pattern matches, and also a plain ``Reject`` that
-    names no entry, states the empty chain's position and names the case
-    as its ``target``: a replica with no stored entry asking for a replay
-    from genesis (SYNC-16-027).  The parser refuses any other ``Reject``
-    without an object, so nothing else reaches the second branch.
-    """
-
-    def match(self, activity: as_Activity) -> bool:
-        if super().match(activity):
-            return True
-        return is_genesis_replay_reject(activity)
-
-
 class LedgerPositionReadPattern(ActivityPattern):
-    """``Read(CaseLedgerEntry)``: a participant's stated ledger position.
+    """``Read(<case>/ledger)``: a participant's stated ledger position.
 
-    The entry goes by reference (SYNC-17-001), and the receiver may not hold
-    it, so this is the one pattern that accepts a bare id in ``object_``
-    (SE-01-006).  What makes the ``Read`` a position statement is the
-    ``ledgerPosition`` it carries: a ``Read`` without one is not matched
-    here, so an acknowledgment ``Read`` whose object did not resolve is
-    never read as a ledger position.
+    The object is the case's ledger, an ``OrderedCollection`` named by its
+    id and type (ADR-0204).  What makes the ``Read`` a position statement is
+    the ``ledgerPosition`` it carries (SYNC-17-001): a ``Read`` without one
+    is not matched here.  Nor is one whose ledger lists ``items``: the
+    ledger is identity only, and the position is the ``ledgerPosition``'s
+    to state.
     """
-
-    accepts_bare_object: bool = True
 
     def match(self, activity: as_Activity) -> bool:
         if getattr(activity, "ledger_position", None) is None:
+            return False
+        if getattr(getattr(activity, "object_", None), "items", None):
             return False
         return super().match(activity)
 
@@ -286,11 +321,11 @@ def _match_activity_field(
             activity_field
         )
     # Scalar type patterns (VOtype / AOtype).
-    # Strict (object_, and target_ on a strict pattern): a bare string means
+    # Strict (object_, and target_/origin_ on a strict pattern): a bare string means
     # the reference was not rehydrated, so its type cannot be confirmed and
     # the pattern must NOT match; find_matching_semantics() returns
     # UNKNOWN_UNRESOLVABLE_OBJECT for an unmatched bare object_.
-    # Permissive (context_, to_, a lenient target_): string URIs are
+    # Permissive (context_, to_, a lenient target_/origin_): string URIs are
     # intentional (e.g. a case context URI) and match the pattern.
     if activity_field is None:
         return False
@@ -312,12 +347,6 @@ def _match_activity_field(
         pattern_field == AOtype.ACTOR
         and kind is not None
         and is_of_kind(kind, as_Actor)
-    ):
-        return True
-    if (
-        pattern_field == AOtype.EVENT
-        and kind is not None
-        and is_of_kind(kind, as_Event)
     ):
         return True
     return bool(pattern_field == getattr(activity_field, "type_", None))

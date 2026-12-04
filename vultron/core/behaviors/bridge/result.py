@@ -19,6 +19,8 @@ from dataclasses import dataclass
 
 from py_trees.common import Status
 
+from vultron.errors import VultronBTInternalError
+
 
 @dataclass
 class BTExecutionResult:
@@ -31,17 +33,15 @@ class BTExecutionResult:
     because retrying a code bug never converges. See CONCERN-3019.
 
     Read the flag as *"an internal error reached the bridge"*, not *"no bug
-    occurred"*. Two known gaps, both tracked in CONCERN-3019:
-
-    - Node ``update()`` bodies catch broadly by convention, so a crash swallowed
-      inside a node arrives here as an ordinary ``FAILURE`` (or even
-      ``SUCCESS``) and is never flagged.
-    - Nodes that run a sub-tree through their own ``BTBridge`` discard the inner
-      result's flag and return a bare ``Status.FAILURE``, so a crash inside a
-      nested subtree is not visible in the outer result.  The exception is
-      ``CommitCaseLedgerEntryNode``, which raises ``VultronBTInternalError``
-      when its nested commit reports one, so a missing sync port on a
-      received commit is not read as a refusal (#4113).
+    occurred"*. A node catches only the errors that say its condition is
+    unmet and lets every other error escape the tree (BTND-09-004,
+    ADR-0223), so an escaped error is what sets the flag.
+    ``test/architecture/test_no_broad_except_outside_bt_update.py`` keeps
+    every node free of a broad catch.  One known gap: a node that runs a
+    sub-tree through its own ``BTBridge`` must pass the inner result's flag on
+    with :meth:`raise_if_internal`; one that returns only the inner status
+    hides a crash inside the nested subtree from the outer result
+    (CONCERN-3019).
     """
 
     status: Status
@@ -51,3 +51,23 @@ class BTExecutionResult:
     # The tree never ran: this node is not the replication leader. A caller
     # reports that as "not my job", so it must not have to match the message.
     leader_skipped: bool = False
+
+    def raise_if_internal(self, what: str) -> None:
+        """Raise when an internal error reached this run's bridge.
+
+        A node that runs a nested tree calls this on the nested result, so
+        the outer bridge flags the error too and a received verdict never
+        reads it as a refusal (ADR-0095, ADR-0223).
+
+        Args:
+            what: Names the nested run in the message, e.g. ``"Node: nested
+                ledger commit for case 'c1'"``.
+
+        Raises:
+            VultronBTInternalError: ``internal_error`` is set.  The message
+                is *what*, then ``failed:`` and this result's feedback.
+        """
+        if self.internal_error:
+            raise VultronBTInternalError(
+                f"{what} failed: {self.feedback_message}"
+            )

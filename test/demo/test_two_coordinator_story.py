@@ -29,7 +29,9 @@ real wherever the test is about control flow and are stubbed to
 
 import contextlib
 import pathlib
-from unittest.mock import MagicMock, patch
+from collections.abc import Callable, Iterator
+from typing import Never
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
@@ -67,13 +69,14 @@ from vultron.demo.helpers.coordinated_story import (
     cast as coordinated_cast,
     joining as coordinated_joining,
 )
+from vultron.demo.helpers.ledger_dump import LedgerDumpTarget
 from vultron.demo.helpers.notes import (
     WORKAROUND_ANSWER,
     WORKAROUND_QUESTION,
     NotePost,
 )
 from vultron.demo.helpers.owner_decision_story import Part
-from vultron.demo.helpers.story import Choose, UnseatedContainer
+from vultron.demo.helpers.story import Choose, StoryState, UnseatedContainer
 from vultron.demo.utils.failures import _demo_failures
 from vultron.enums.roles import CVDRole
 from vultron.errors import DemoStoryError
@@ -89,7 +92,7 @@ _RCV_PREFIX_LEN = len(REPORTER_TELLS_THE_COORDINATOR.items)
 
 
 @contextlib.contextmanager
-def _no_banners():
+def _no_banners() -> Iterator[None]:
     """Every module a fragment of this pair reaches, patched once.
 
     ``owner_decision_story`` is not among them: this pair's module takes
@@ -101,7 +104,7 @@ def _no_banners():
         yield
 
 
-def _four_party_state():
+def _four_party_state() -> StoryState:
     """A story state seating all four, on an open case."""
     return story_state(*_CAST, case=mock_case())
 
@@ -114,7 +117,7 @@ def _four_party_state():
 class TestC1InvitesC2Prefix:
     """``C1_INVITES_C2`` is the pair's one authored opening."""
 
-    def test_the_prefix_starts_with_the_rcv_familys_own_opening(self):
+    def test_the_prefix_starts_with_the_rcv_familys_own_opening(self) -> None:
         """Identity of the shared stretch, not a matching sequence.
 
         All four coordinator-first scenarios share one copy of the report
@@ -138,7 +141,7 @@ class TestC1InvitesC2Prefix:
 
     def test_the_prefix_parts_from_the_rcv_family_at_the_coordinators_choice(
         self,
-    ):
+    ) -> None:
         """This pair invites a Coordinator where ``rcv`` invites the Vendor."""
         branch = pair.C1_INVITES_C2.items[_RCV_PREFIX_LEN]
         assert branch == Choose(
@@ -154,7 +157,9 @@ class TestC1InvitesC2Prefix:
             " choices at coordinator-invite-whom, or they are one scenario"
         )
 
-    def test_the_prefix_runs_the_declared_order_and_stops_at_the_join(self):
+    def test_the_prefix_runs_the_declared_order_and_stops_at_the_join(
+        self,
+    ) -> None:
         """One assertion for the whole prefix, so a reordering shows.
 
         The order is load-bearing: C2 is seeded after the branch point
@@ -172,14 +177,18 @@ class TestC1InvitesC2Prefix:
             pair.c1_invites_c2,
         )
 
-    def test_the_prefix_walks_the_two_steps_both_scenarios_declare(self):
+    def test_the_prefix_walks_the_two_steps_both_scenarios_declare(
+        self,
+    ) -> None:
         """The path is read off the choices, not typed beside them."""
         assert pair.C1_INVITES_C2.path == (
             ("reporter-whom-to-tell", "coordinator"),
             ("coordinator-invite-whom", "coordinator"),
         )
 
-    def test_c1_and_the_vendor_are_seated_under_the_family_role_names(self):
+    def test_c1_and_the_vendor_are_seated_under_the_family_role_names(
+        self,
+    ) -> None:
         """One copy of the rcv opening serves ``rcv`` and this pair alike."""
         assert pair.C1 == COORDINATOR
         assert pair.VENDOR_PART.name == VENDOR
@@ -202,7 +211,9 @@ class TestC2IsSeededAfterTheBranchPoint:
     byte identity of the shared stretch (DEMOCI-11-018, #5532).
     """
 
-    def test_the_seeding_fragment_is_the_only_caller_of_the_seeding(self):
+    def test_the_seeding_fragment_is_the_only_caller_of_the_seeding(
+        self,
+    ) -> None:
         """Nothing else in the module may seed the four containers.
 
         A second call site — in particular one reachable from the rcv
@@ -212,7 +223,9 @@ class TestC2IsSeededAfterTheBranchPoint:
             "c2_is_seeded"
         ]
 
-    def test_the_seeding_fragment_follows_the_coordinators_choice(self):
+    def test_the_seeding_fragment_follows_the_coordinators_choice(
+        self,
+    ) -> None:
         """It is placed after the ``coordinator-invite-whom`` choice."""
         items = pair.C1_INVITES_C2.items
         branch = items.index(
@@ -232,7 +245,7 @@ class TestC2IsSeededAfterTheBranchPoint:
             "the rcv family's opening must not reach the four-party seeding"
         )
 
-    def test_the_fragment_seeds_all_four_then_seats_c2(self):
+    def test_the_fragment_seeds_all_four_then_seats_c2(self) -> None:
         """The three already seeded are re-seeded idempotently.
 
         ``seed_containers_rccv`` registers every actor as a peer of the other
@@ -275,7 +288,7 @@ class TestC2IsSeededAfterTheBranchPoint:
         assert state.unseated == {}
         assert state.actor_id(pair.C2) == "urn:test:c2"
 
-    def test_a_container_that_was_never_declared_stops_the_story(self):
+    def test_a_container_that_was_never_declared_stops_the_story(self) -> None:
         """Seating reads the container the scenario declared, or raises."""
         state = story_state(REPORTER, pair.C1, VENDOR)
 
@@ -296,7 +309,18 @@ class TestC2IsSeededAfterTheBranchPoint:
 class TestC1InvitesC2:
     """C2's join is one invite chain, with no triage and a keeping gate."""
 
-    def _invite(self, state, *, run_then: bool = False, roster=None):
+    def _invite(
+        self,
+        state: StoryState,
+        *,
+        run_then: bool = False,
+        roster: Callable[..., Never] | None = None,
+    ) -> tuple[
+        MagicMock | AsyncMock,
+        MagicMock | AsyncMock,
+        MagicMock | AsyncMock,
+        MagicMock,
+    ]:
         """Run the fragment with the shared invite chain stubbed out.
 
         With *run_then* the chain's ``then`` callback is run while the
@@ -338,7 +362,7 @@ class TestC1InvitesC2:
                 then()
         return chain, triage, roster_wait, replica_wait
 
-    def test_the_invite_offers_the_coordinator_role_from_c1(self):
+    def test_the_invite_offers_the_coordinator_role_from_c1(self) -> None:
         """C1, the Case Owner, invites C2 as ``CVDRole.COORDINATOR``.
 
         C2 holds COORDINATOR and never CASE_MANAGER, which stays with the
@@ -358,7 +382,7 @@ class TestC1InvitesC2:
         assert kwargs["case_manager_client"] is state.case_actor_client
 
     @pytest.mark.spec("DEMOMA-17-002")
-    def test_c2_runs_no_rm_triage(self):
+    def test_c2_runs_no_rm_triage(self) -> None:
         """C2 joins to help coordinate, so it engages no case of its own.
 
         Giving it one would add an ``engage_case`` act to the ledger that
@@ -377,7 +401,7 @@ class TestC1InvitesC2:
         }
 
     @pytest.mark.spec("DEMOMA-14-010")
-    def test_the_roster_keeps_the_prop_the_owners_decision_reads(self):
+    def test_the_roster_keeps_the_prop_the_owners_decision_reads(self) -> None:
         """DEMOCI-01-011: the owner decides only once C2 is a participant."""
         state = _four_party_state()
         self._invite(state, run_then=True)
@@ -387,7 +411,9 @@ class TestC1InvitesC2:
         )
 
     @pytest.mark.spec("DEMOCI-01-011")
-    def test_a_roster_that_never_arrives_keeps_nothing_and_is_recorded(self):
+    def test_a_roster_that_never_arrives_keeps_nothing_and_is_recorded(
+        self,
+    ) -> None:
         """The real ``demo_gate`` runs, so one failure is recorded.
 
         Without the prop the next fragment — the suggestion or the ownership
@@ -395,7 +421,7 @@ class TestC1InvitesC2:
         """
         state = _four_party_state()
 
-        def _timeout(**_kwargs):
+        def _timeout(**_kwargs: object) -> Never:
             raise AssertionError("timed out polling for the roster")
 
         self._invite(state, run_then=True, roster=_timeout)
@@ -407,11 +433,11 @@ class TestC1InvitesC2:
         assert gate_failures(), _demo_failures
 
     @pytest.mark.spec("CLP-08-005")
-    def test_the_reporter_holds_the_case_before_c2_answers(self):
+    def test_the_reporter_holds_the_case_before_c2_answers(self) -> None:
         """Bug #2135: the join broadcasts to every participant.
 
         C2's reply to the full-case Invite broadcasts
-        ``Announce(CaseLedgerEntry)`` to all participants, so a Reporter
+        ``Add(CaseLedgerEntry)`` to all participants, so a Reporter
         without the case has no genesis hash to anchor the chain on.
         """
         state = _four_party_state()
@@ -430,7 +456,7 @@ class TestC1InvitesC2:
 class TestTheSharedCliSurfaces:
     """``ROLES``, the cast members and C2's unseated container."""
 
-    def test_the_roles_seat_four_containers_plus_the_case_actor(self):
+    def test_the_roles_seat_four_containers_plus_the_case_actor(self) -> None:
         """One list for both scenarios, in ``main()`` parameter order."""
         roles = pair.two_coordinator_roles()
 
@@ -451,7 +477,7 @@ class TestTheSharedCliSurfaces:
         # seats it rather than from its container (DEMOCI-11-021).
         assert roles[2].slot is CAST[3]
 
-    def test_the_case_actor_role_takes_no_id_option(self):
+    def test_the_case_actor_role_takes_no_id_option(self) -> None:
         """The CaseActor role offers no ``--case-actor-id`` (#5550).
 
         The case-actor container seeds the cast's one fixed CaseActor id
@@ -462,7 +488,9 @@ class TestTheSharedCliSurfaces:
         assert roles[-1] == case_actor_role()
         assert "case_actor_id" not in role_kwarg_names(roles)
 
-    def test_the_cast_members_carry_the_pairs_labels_and_url_overrides(self):
+    def test_the_cast_members_carry_the_pairs_labels_and_url_overrides(
+        self,
+    ) -> None:
         """Each URL falls back to the cast slot's own address."""
         members = pair.two_coordinator_cast_members(
             c1_url="http://elsewhere:7999/api/v2"
@@ -481,7 +509,7 @@ class TestTheSharedCliSurfaces:
             None,
         ]
 
-    def test_only_c2s_container_is_declared_unseated(self):
+    def test_only_c2s_container_is_declared_unseated(self) -> None:
         """The Vendor is seeded by the rcv opening; only C2 waits."""
         client = MagicMock(name="c2")
         unseated = pair.unseated_second_coordinator(client, "urn:test:c2")
@@ -502,7 +530,7 @@ class TestTheSharedCliSurfaces:
 class TestTheSharedLedgerDump:
     """Each replica is dumped under the name the harness loads."""
 
-    def test_the_devlog_names_follow_the_rvcv_convention(self):
+    def test_the_devlog_names_follow_the_rvcv_convention(self) -> None:
         """``vendor`` is C1, ``coordinator`` is C2, ``vendor2`` is the Vendor.
 
         The names are not the parts the actors play: both invariant harnesses
@@ -517,7 +545,7 @@ test_rccv_extension_invariants.py``).
             ("vendor2", VENDOR),
         )
 
-    def _dump(self, state):
+    def _dump(self, state: StoryState) -> list[LedgerDumpTarget]:
         for name in state.cast:
             state.client(name).actor_id = f"https://example.org/actors/{name}"
         state.case_actor_client.actor_id = (
@@ -527,7 +555,9 @@ test_rccv_extension_invariants.py``).
             pair.dump_two_coordinator_ledgers(state)
         return dump.call_args.kwargs["targets"]
 
-    def test_every_seated_replica_is_dumped_plus_the_canonical_ledger(self):
+    def test_every_seated_replica_is_dumped_plus_the_canonical_ledger(
+        self,
+    ) -> None:
         """Four replicas in devlogs order, then the canonical ledger."""
         state = _four_party_state()
         targets = self._dump(state)
@@ -544,7 +574,7 @@ test_rccv_extension_invariants.py``).
         assert targets[-1].client is state.case_actor_client
         assert targets[-1].route_key == "case-actor"
 
-    def test_a_c2_the_run_never_seated_is_left_out(self):
+    def test_a_c2_the_run_never_seated_is_left_out(self) -> None:
         """A failure before the seeding must not 404 the dump.
 
         The dump runs on the way out whether or not an earlier step failed
@@ -570,7 +600,7 @@ class TestRequiredParticipantsArePresent:
     """M1 is read from C1's replica in both scenarios."""
 
     @pytest.mark.spec("VP-02-015")
-    def test_the_milestone_reads_c1s_replica_and_the_reporters(self):
+    def test_the_milestone_reads_c1s_replica_and_the_reporters(self) -> None:
         """C1 holds the case from its own triage, owner or not."""
         state = _four_party_state()
 
@@ -592,7 +622,9 @@ class TestEveryReplicaConverges:
     """All four replicas are verified against C1, the Vendor late."""
 
     @pytest.mark.spec("DEMOMA-23-007")
-    def test_the_sync_phase_declares_every_replica_and_the_late_joiner(self):
+    def test_the_sync_phase_declares_every_replica_and_the_late_joiner(
+        self,
+    ) -> None:
         """The helper declares no scenario facts; the fragment supplies them."""
         state = _four_party_state()
 
@@ -624,7 +656,7 @@ class TestEveryReplicaConverges:
 class TestFourWayNoteThread:
     """One thread: the Reporter asks, C1 answers, then the caller's updates."""
 
-    def test_the_shared_half_comes_first_and_the_updates_follow(self):
+    def test_the_shared_half_comes_first_and_the_updates_follow(self) -> None:
         """The question and the answer are identical in both scenarios.
 
         Only what C2 and the Vendor add differs with who owns the case, so
@@ -672,7 +704,9 @@ class TestAllFourPublish:
     kept the case and the owner it was handed to.
     """
 
-    def _run(self, state, *, owner, other):
+    def _run(
+        self, state: StoryState, *, owner: Part, other: Part
+    ) -> tuple[list[str], MagicMock | AsyncMock, MagicMock | AsyncMock]:
         order: list[str] = []
         with (
             patch.object(
@@ -697,7 +731,9 @@ class TestAllFourPublish:
             pair.all_four_publish(state, owner=owner, other=other)
         return order, vf_wait, disclosed
 
-    def test_the_extensions_owner_publishes_first_then_the_others(self):
+    def test_the_extensions_owner_publishes_first_then_the_others(
+        self,
+    ) -> None:
         """C1 kept the case, so C1 publishes and C2 is the other."""
         state = _four_party_state()
         order, _, _ = self._run(state, owner=pair.C1_PART, other=pair.C2_PART)
@@ -712,7 +748,9 @@ class TestAllFourPublish:
             "em_exited:reporter",
         ], order
 
-    def test_the_handoffs_new_owner_publishes_first_then_the_others(self):
+    def test_the_handoffs_new_owner_publishes_first_then_the_others(
+        self,
+    ) -> None:
         """C2 owns the case after the handoff, so C1 is the other."""
         state = _four_party_state()
         order, _, _ = self._run(state, owner=pair.C2_PART, other=pair.C1_PART)
@@ -728,7 +766,9 @@ class TestAllFourPublish:
         ], order
 
     @pytest.mark.spec("DEMOMA-07-003")
-    def test_the_reporter_publishes_after_the_teardown_reaches_it(self):
+    def test_the_reporter_publishes_after_the_teardown_reaches_it(
+        self,
+    ) -> None:
         """A Reporter that has not seen EM.EXITED would publish too early."""
         state = _four_party_state()
         order, _, _ = self._run(state, owner=pair.C1_PART, other=pair.C2_PART)
@@ -739,7 +779,7 @@ class TestAllFourPublish:
             f" check; order was {order}"
         )
 
-    def test_the_closing_milestone_reads_the_vendor_at_vf(self):
+    def test_the_closing_milestone_reads_the_vendor_at_vf(self) -> None:
         """M7 confirms the Vendor ended on its own fix path."""
         state = _four_party_state()
         _, vf_wait, disclosed = self._run(
@@ -860,13 +900,13 @@ class TestTheOwnerDecisionParts:
     hard-wired to this pair's cast, so the vendor-first half can reuse them.
     """
 
-    def test_each_part_pairs_a_cast_name_with_this_pairs_label(self):
+    def test_each_part_pairs_a_cast_name_with_this_pairs_label(self) -> None:
         """A ``Part`` is the ``(name, label)`` a shared fragment needs."""
         assert Part(pair.C1, "C1") == pair.C1_PART
         assert Part(pair.C2, "C2") == pair.C2_PART
         assert Part(VENDOR, "Vendor") == pair.VENDOR_PART
 
-    def test_the_continuations_import_nothing_from_this_pair(self):
+    def test_the_continuations_import_nothing_from_this_pair(self) -> None:
         """``owner_decision_story`` must stay reusable by the other half.
 
         Read from the source rather than by patching, so the claim holds for
@@ -903,7 +943,7 @@ class TestTheOwnerDecisionParts:
             " (#5535 AC-2)"
         )
 
-    def test_the_cast_check_flags_a_planted_reference(self):
+    def test_the_cast_check_flags_a_planted_reference(self) -> None:
         """The positive control for the check above.
 
         A check that asserts an absence is only worth what its walk can see,

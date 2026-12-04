@@ -26,7 +26,7 @@ broken grouping splits the group in practice (40 of 40 runs under plain
 ``load``), though not with certainty. Its conftest also drops a test in a
 ``trylast`` collection hook, after xdist's own hook has run. pytest-xdist #1399
 crashes or mislabels groups in that case, and this repo reaches it for real:
-``-m 'not integration'`` in ``addopts`` deselects the tests that
+the ``-m`` in ``addopts`` deselects the tests that
 ``test/demo/conftest.py`` marks ``integration``.
 """
 
@@ -93,8 +93,10 @@ _RECORDING_TESTS = (
 
 @pytest.mark.spec("TB-06-003")
 def test_loadgroup_keeps_an_xdist_group_on_one_worker_in_order(
-    pytester, pytestconfig, monkeypatch
-):
+    pytester: pytest.Pytester,
+    pytestconfig: pytest.Config,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     log = pytester.path / "loadgroup.log"
     monkeypatch.setenv("LOADGROUP_LOG", str(log))
     pytester.makeconftest(_CONFTEST)

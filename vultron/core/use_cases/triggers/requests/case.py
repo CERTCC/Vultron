@@ -26,13 +26,24 @@ from vultron.core.models.use_case_result import (
 from vultron.core.states.cs import CS_d, CS_pxa, CS_vf
 from vultron.core.states.rm import RM
 from vultron.core.use_cases.triggers.request_bodies import (
+    AcceptCaseContentOfferRequest,
     AddNoteToCaseRequest,
     AddObjectToCaseRequest,
     AddOnBehalfStatusRequest,
+    AddProductStatusRequest,
     AddReportToCaseRequest,
     CaseTriggerRequest,
     CreateCaseRequest,
     LeaveCaseRequest,
+    OfferCaseReferenceToCaseRequest,
+    OfferProductToParticipantRequest,
+    OfferProductUpdateRequest,
+    OfferVulnerabilityItemToCaseRequest,
+    OfferVulnerabilityItemUpdateRequest,
+    ParticipantStatusBody,
+    ReinstateParticipantRequest,
+    RejectCaseContentOfferRequest,
+    RemoveParticipantRequest,
     SetStubSummaryRequest,
     SyncLogEntryRequest,
 )
@@ -60,6 +71,28 @@ class LeaveCaseTriggerRequest(
     Case Actor can commit a ``close_case`` ledger entry and broadcast it
     to all participants (ADR-0050).  The ``leave-case`` route's body is
     ``LeaveCaseRequest`` (TRIG-13-001).
+    """
+
+
+class RemoveParticipantTriggerRequest(
+    TriggerRequest[ActivityResult], RemoveParticipantRequest
+):
+    """Trigger request for the Case Owner to remove an actor (CM-31-004).
+
+    Sends ``Remove(<Actor>, origin=<case>)`` to the CASE_MANAGER only
+    (ADR-0199).  The ``remove-participant`` route's body is
+    ``RemoveParticipantRequest``.
+    """
+
+
+class ReinstateParticipantTriggerRequest(
+    TriggerRequest[ActivityResult], ReinstateParticipantRequest
+):
+    """Trigger request for the Case Owner to reinstate an actor (CM-31-011).
+
+    Sends ``Add(<Actor>, target=<case>)`` to the CASE_MANAGER only
+    (ADR-0199).  The ``reinstate-participant`` route's body is
+    ``ReinstateParticipantRequest``.
     """
 
 
@@ -97,12 +130,12 @@ class AddReportToCaseTriggerRequest(
 
 
 class AddParticipantStatusTriggerRequest(
-    TriggerRequest[StatusResult], CaseTriggerRequest
+    TriggerRequest[StatusResult], ParticipantStatusBody
 ):
     """Trigger request to send a ParticipantStatus update to the case.
 
     The actor self-reports their current RM/VF/D/PXA state to the Case Manager.
-    Emits an Add(ParticipantStatus)[target=CaseParticipant] activity.  The
+    Emits an Add(ParticipantStatus, target=<participant>/statuses) activity.  The
     demo ``notify-*`` routes build this from their ``CaseTriggerRequest``-shaped
     bodies; no client supplies the state fields directly.
     """
@@ -151,3 +184,51 @@ class SetStubSummaryTriggerRequest(
     the case so that a subsequent ``invite-actor-to-case`` trigger can build
     the stub Invite (CM-17-010, MV-10-001, #4165).
     """
+
+
+class OfferVulnerabilityItemToCaseTriggerRequest(
+    TriggerRequest[ActivityResult], OfferVulnerabilityItemToCaseRequest
+):
+    """Trigger request for a participant to offer a new item (CM-34-001)."""
+
+
+class OfferCaseReferenceToCaseTriggerRequest(
+    TriggerRequest[ActivityResult], OfferCaseReferenceToCaseRequest
+):
+    """Trigger request for a participant to offer a new reference (CM-34-003)."""
+
+
+class OfferVulnerabilityItemUpdateTriggerRequest(
+    TriggerRequest[ActivityResult], OfferVulnerabilityItemUpdateRequest
+):
+    """Trigger request for a participant to offer an item update (CM-34-002)."""
+
+
+class OfferProductToParticipantTriggerRequest(
+    TriggerRequest[ActivityResult], OfferProductToParticipantRequest
+):
+    """Trigger request for a participant to offer a new product (CM-36-005)."""
+
+
+class OfferProductUpdateTriggerRequest(
+    TriggerRequest[ActivityResult], OfferProductUpdateRequest
+):
+    """Trigger request for a participant to offer a product update (CM-36-005)."""
+
+
+class AddProductStatusTriggerRequest(
+    TriggerRequest[ActivityResult], AddProductStatusRequest
+):
+    """Trigger request for an author to state a product status (CM-37-007)."""
+
+
+class AcceptCaseContentOfferTriggerRequest(
+    TriggerRequest[ActivityResult], AcceptCaseContentOfferRequest
+):
+    """Trigger request for the CASE_MANAGER to admit a content offer (CM-34-004)."""
+
+
+class RejectCaseContentOfferTriggerRequest(
+    TriggerRequest[ActivityResult], RejectCaseContentOfferRequest
+):
+    """Trigger request for the CASE_MANAGER to decline a content offer (CM-34-004)."""

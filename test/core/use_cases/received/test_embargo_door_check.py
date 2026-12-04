@@ -26,34 +26,36 @@ from typing import Any
 import pytest
 
 from test.support.act_runner import run_in_act
+from test.support.embargo_announce import announced_activation
 from test.support.objects import authored_at
 from test.support.owner_decision import SEEDED_PROPOSAL_ID
 from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
+from vultron.core.models.embargo_termination import EmbargoTermination
 from vultron.core.models.received_activity_record import (
     ReceivedActivityRecord,
 )
 from vultron.core.models.use_case_result import HandlerDisposition
-from vultron.core.states.embargo_register import TerminationReason
 from vultron.core.use_cases.received.embargo import (
     AcceptInviteToEmbargoOnCaseReceivedUseCase,
     ActivateEmbargoOnCaseReceivedUseCase,
-    AnnounceEmbargoEventToCaseReceivedUseCase,
+    AnnounceEmbargoActivationReceivedUseCase,
     InviteToEmbargoOnCaseReceivedUseCase,
     RejectEmbargoProposalOnCaseReceivedUseCase,
     RejectInviteToEmbargoOnCaseReceivedUseCase,
-    RemoveEmbargoEventFromCaseReceivedUseCase,
+    TerminateEmbargoOnCaseReceivedUseCase,
     WithdrawFromEmbargoOnCaseReceivedUseCase,
 )
 from vultron.wire.as2.factories import (
     activate_embargo_activity,
-    announce_embargo_activity,
     em_accept_embargo_activity,
     em_propose_embargo_activity,
     em_reject_embargo_activity,
     reject_embargo_proposal_activity,
-    remove_embargo_from_case_activity,
+    terminate_embargo_activity,
     withdraw_from_embargo_activity,
 )
+from vultron.wire.as2.vocab.base.objects.activities.transitive import as_Invite
+from vultron.wire.as2.vocab.objects.embargo_event import as_EmbargoEvent
 
 from .conftest import make_embargo_case_with_actor
 
@@ -71,7 +73,7 @@ _ADDRESSING: dict[str, Any] = {
 }
 
 
-def _invite(embargo: Any) -> Any:
+def _invite(embargo: as_EmbargoEvent) -> as_Invite:
     return em_propose_embargo_activity(
         embargo,
         context=_CASE,
@@ -86,7 +88,6 @@ _ACTIVITIES: dict[type, Callable[[Any], Any]] = {
     ActivateEmbargoOnCaseReceivedUseCase: lambda e: activate_embargo_activity(
         e,
         in_reply_to=SEEDED_PROPOSAL_ID,
-        target=_CASE,
         context=_CASE,
         **_ADDRESSING,
         at=authored_at(),
@@ -95,18 +96,16 @@ _ACTIVITIES: dict[type, Callable[[Any], Any]] = {
         lambda e: reject_embargo_proposal_activity(
             e,
             in_reply_to=SEEDED_PROPOSAL_ID,
-            target=_CASE,
             context=_CASE,
             **_ADDRESSING,
             at=authored_at(),
         )
     ),
-    RemoveEmbargoEventFromCaseReceivedUseCase: (
-        lambda e: remove_embargo_from_case_activity(
+    TerminateEmbargoOnCaseReceivedUseCase: (
+        lambda e: terminate_embargo_activity(
             e,
-            origin=_CASE,
+            EmbargoTermination.other(),
             context=_CASE,
-            reason=TerminationReason.EARLY,
             **_ADDRESSING,
             at=authored_at(),
         )
@@ -127,8 +126,8 @@ _ACTIVITIES: dict[type, Callable[[Any], Any]] = {
             _invite(e), context=_CASE, **_ADDRESSING, at=authored_at()
         )
     ),
-    AnnounceEmbargoEventToCaseReceivedUseCase: (
-        lambda e: announce_embargo_activity(
+    AnnounceEmbargoActivationReceivedUseCase: (
+        lambda e: announced_activation(
             e, context=_CASE, **_ADDRESSING, at=authored_at()
         )
     ),
@@ -153,8 +152,8 @@ def _snapshot(dl: SqliteDataLayer) -> tuple[dict[str, Any], list[str]]:
     "use_case", list(_ACTIVITIES), ids=[uc.__name__ for uc in _ACTIVITIES]
 )
 def test_an_unaddressed_copy_is_refused_before_any_write(
-    use_case, make_payload
-):
+    use_case: type, make_payload: Callable[..., Any]
+) -> None:
     dl, _actor, _case, embargo = make_embargo_case_with_actor(
         _CASE,
         _SENDER,

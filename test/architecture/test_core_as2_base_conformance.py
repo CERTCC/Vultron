@@ -109,7 +109,7 @@ _BASES = pytest.mark.parametrize(
 )
 
 
-def test_the_registry_holds_the_object_root_and_the_collections():
+def test_the_registry_holds_the_object_root_and_the_collections() -> None:
     """The registry is populated, so the checks below are not vacuous."""
     names = {cls.__name__ for cls in AS2_BASE_CLASSES}
 
@@ -118,14 +118,16 @@ def test_the_registry_holds_the_object_root_and_the_collections():
 
 @pytest.mark.spec("ARCH-25-010")
 @_BASES
-def test_a_base_class_type_is_an_as2_type(cls: type[BaseModel]):
+def test_a_base_class_type_is_an_as2_type(cls: type[BaseModel]) -> None:
     """Its ``type`` is a class of the AS2 ontology, unchanged."""
     assert _as2_type(cls) in pinned_ontology_supertypes()
 
 
 @pytest.mark.spec("ARCH-25-010")
 @_BASES
-def test_the_wire_registers_a_base_class_under_its_type(cls: type[BaseModel]):
+def test_the_wire_registers_a_base_class_under_its_type(
+    cls: type[BaseModel],
+) -> None:
     """The wire builds on the core class: its ``type`` resolves to it."""
     declared = own_type(cls)
     if not isinstance(declared, str):
@@ -137,7 +139,7 @@ def test_the_wire_registers_a_base_class_under_its_type(cls: type[BaseModel]):
 @_BASES
 def test_every_property_of_a_base_class_is_an_as2_property_of_its_type(
     cls: type[BaseModel],
-):
+) -> None:
     """Each serialized name is a JSON-LD keyword or an AS2 property the
     ontology's domains allow on the class's type, so no Vultron property
     sits on a base class."""
@@ -157,7 +159,7 @@ def test_every_property_of_a_base_class_is_an_as2_property_of_its_type(
 @_BASES
 def test_no_base_class_field_is_marked_a_vultron_property(
     cls: type[BaseModel],
-):
+) -> None:
     """No field carries the Vultron-namespace marker."""
     marked = sorted(
         name
@@ -171,7 +173,9 @@ def test_no_base_class_field_is_marked_a_vultron_property(
 
 @pytest.mark.spec("ARCH-25-010")
 @_BASES
-def test_a_valid_as2_object_from_a_peer_validates(cls: type[BaseModel]):
+def test_a_valid_as2_object_from_a_peer_validates(
+    cls: type[BaseModel],
+) -> None:
     """A received object with its ``type`` and only the recorded departures
     validates: the class requires nothing else AS2 does not."""
     cls.model_validate(_minimal(cls), context={INBOUND_CONTEXT_KEY: True})
@@ -186,7 +190,9 @@ def test_a_valid_as2_object_from_a_peer_validates(cls: type[BaseModel]):
         for key in _departures(cls)
     ],
 )
-def test_each_recorded_departure_still_departs(cls: type[BaseModel], key: str):
+def test_each_recorded_departure_still_departs(
+    cls: type[BaseModel], key: str
+) -> None:
     """A departure stays recorded only while the class still refuses the
     object without it."""
     with pytest.raises(ValueError, match=_RECEIVE_DEPARTURES[key]):

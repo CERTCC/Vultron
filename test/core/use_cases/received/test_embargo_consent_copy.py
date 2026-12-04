@@ -49,6 +49,7 @@ from vultron.core.states.participant_embargo_consent import (
 from vultron.errors import (
     VultronBTInternalError,
     VultronEntryRefusedError,
+    VultronLedgerCommitRefusedError,
     VultronValidationError,
 )
 
@@ -77,7 +78,7 @@ class TestCaseManagerCommitsThenApplies:
     """Decide → trial apply → commit → apply, as one transaction."""
 
     @pytest.mark.spec("CLP-07-013")
-    def test_each_changed_row_is_its_own_entry_and_is_applied(self):
+    def test_each_changed_row_is_its_own_entry_and_is_applied(self) -> None:
         net = _net("cc-commit")
         entries = [
             net.planned_consent_entry(
@@ -100,7 +101,7 @@ class TestCaseManagerCommitsThenApplies:
             assert record.consent_for(net.initial_embargo_id) == _S.DECLINED
 
     @pytest.mark.spec("CLP-07-013")
-    def test_a_refused_trial_commits_nothing_and_changes_nothing(self):
+    def test_a_refused_trial_commits_nothing_and_changes_nothing(self) -> None:
         net = _net("cc-trial")
         dl = net.stores[MANAGER]
         held = _rows(net.record(MANAGER, BYSTANDER))
@@ -126,8 +127,8 @@ class TestCaseManagerCommitsThenApplies:
 
     @pytest.mark.spec("CLP-07-015")
     def test_a_commit_failing_part_way_leaves_no_entry_and_no_row_change(
-        self, monkeypatch
-    ):
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         """The second row's commit fails: the first row's entry, its
         activity and announcements, and both rows' changes are all undone
         (ADR-0146)."""
@@ -153,7 +154,7 @@ class TestCaseManagerCommitsThenApplies:
             ),
         ]
 
-        with pytest.raises(RuntimeError):
+        with pytest.raises(VultronLedgerCommitRefusedError):
             commit_entries_in_act(dl, net.case_id, entries)
 
         assert len(failed) == 2, (
@@ -168,8 +169,8 @@ class TestCaseManagerCommitsThenApplies:
 
     @pytest.mark.spec("CLP-07-015")
     def test_a_save_that_fails_after_the_commits_keeps_no_entry(
-        self, monkeypatch
-    ):
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         """The entries and the case-file changes they carry are one
         transaction: a failed save undoes the committed entries too."""
         net = _net("cc-fail-save")
@@ -198,7 +199,7 @@ class TestCaseManagerCommitsThenApplies:
 
     @pytest.mark.spec("CLP-07-015")
     @pytest.mark.spec("CM-23-016")
-    def test_on_success_a_replica_holds_the_case_managers_rows(self):
+    def test_on_success_a_replica_holds_the_case_managers_rows(self) -> None:
         """Both entries commit and are announced; a replica that copies them
         holds every row the CASE_MANAGER holds."""
         net = _net("cc-whole")
@@ -233,13 +234,15 @@ class TestCaseManagerCommitsThenApplies:
                 == _S.DECLINED
             )
 
-    def test_a_first_commit_that_fails_changes_nothing(self, monkeypatch):
+    def test_a_first_commit_that_fails_changes_nothing(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         net = _net("cc-fail-first")
         dl = net.stores[MANAGER]
         held = _rows(net.record(MANAGER, BYSTANDER))
         fail_commits(monkeypatch, commit_tree)
 
-        with pytest.raises(RuntimeError):
+        with pytest.raises(VultronLedgerCommitRefusedError):
             commit_entries_in_act(
                 dl,
                 net.case_id,
@@ -257,7 +260,7 @@ class TestReplicaCopies:
     """A replica copies each row entry through the same apply function."""
 
     @pytest.mark.spec("CM-23-016")
-    def test_the_replica_holds_the_case_managers_rows(self):
+    def test_the_replica_holds_the_case_managers_rows(self) -> None:
         net = _net("cc-copy")
         commit_entries_in_act(
             net.stores[MANAGER],
@@ -280,7 +283,9 @@ class TestReplicaCopies:
         )
 
     @pytest.mark.spec("CM-23-016")
-    def test_an_entry_that_does_not_apply_is_held_for_gap_handling(self):
+    def test_an_entry_that_does_not_apply_is_held_for_gap_handling(
+        self,
+    ) -> None:
         """AC-4: its received Announce is held, never patched over.
 
         The replica's record has diverged from the CASE_MANAGER's (it lost
@@ -306,7 +311,7 @@ class TestReplicaCopies:
         verdict = net.receive(BYSTANDER, body)
 
         assert verdict.disposition is HandlerDisposition.DEFERRED
-        assert "its Announce is held" in verdict.reason
+        assert "its Add is held" in (verdict.reason or "")
         assert replica.read(entry_id) is None, "a refused entry is not stored"
         assert held_depth(replica, net.case_id) == 1
         assert _rows(net.record(BYSTANDER, BYSTANDER)) == _rows(diverged)
@@ -315,7 +320,9 @@ class TestReplicaCopies:
     @pytest.mark.spec("SYNC-16-001")
     @pytest.mark.spec("ASK-07-004")
     @pytest.mark.spec("ID-04-004")
-    def test_a_diverged_replica_tells_the_case_manager_and_no_one_else(self):
+    def test_a_diverged_replica_tells_the_case_manager_and_no_one_else(
+        self,
+    ) -> None:
         """The refusal of an entry that extends the chain is a divergence.
 
         The replica queues one ``LedgerEntryRefused/CaseDiverged`` fault,
@@ -350,8 +357,8 @@ class TestReplicaCopies:
     @pytest.mark.spec("SYNC-16-001")
     @pytest.mark.spec("SYNC-14-006")
     def test_a_divergence_the_bound_cannot_hold_is_still_reported(
-        self, monkeypatch
-    ):
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         """A full holding area drops the Announce, not the fault."""
         from vultron.core.services import held_ledger_announces
 
@@ -369,7 +376,9 @@ class TestReplicaCopies:
         assert fault["object"]["failureClass"] == _CASE_DIVERGED
 
     @pytest.mark.spec("SYNC-16-001")
-    def test_a_divergence_without_a_trigger_port_is_a_wiring_fault(self):
+    def test_a_divergence_without_a_trigger_port_is_a_wiring_fault(
+        self,
+    ) -> None:
         """No port is a composition fault, raised, never a silent hold.
 
         The hold shares the fault's transaction, so it is rolled back with
@@ -390,8 +399,8 @@ class TestReplicaCopies:
     @pytest.mark.spec("SYNC-16-001")
     @pytest.mark.spec("ASK-07-010")
     def test_a_fault_that_cannot_be_queued_rolls_back_the_hold(
-        self, monkeypatch
-    ):
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         """A port that fails to queue the fault is an internal error.
 
         The refusal is not reported as handled with its fault lost: the use
@@ -425,7 +434,9 @@ class TestReplicaCopies:
     @pytest.mark.spec("SYNC-16-002")
     @pytest.mark.spec("CLP-04-007")
     @pytest.mark.spec("CLP-04-001")
-    def test_no_case_ledger_gains_an_entry_for_a_divergence_fault(self):
+    def test_no_case_ledger_gains_an_entry_for_a_divergence_fault(
+        self,
+    ) -> None:
         """Neither the replica sending the fault nor the CASE_MANAGER
         receiving it commits it to a case ledger, though the CASE_MANAGER
         answers it with a fresh case copy (SYNC-16-003)."""
@@ -457,8 +468,8 @@ class TestReplicaCopies:
     @pytest.mark.spec("CM-23-016")
     @pytest.mark.spec("SYNC-14-006")
     def test_a_refused_entry_the_bound_cannot_hold_is_refused(
-        self, monkeypatch
-    ):
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         """With the holding area full, a refused entry's Announce is not
         held: the entry is still never patched over or stored, and the
         delivery reports a refusal, not a deferral."""
@@ -491,7 +502,9 @@ class TestReplicaCopies:
 
     @pytest.mark.spec("CM-23-016")
     @pytest.mark.spec("SYNC-16-023")
-    def test_a_held_entry_is_stored_once_a_fresh_copy_reflects_it(self):
+    def test_a_held_entry_is_stored_once_a_fresh_copy_reflects_it(
+        self,
+    ) -> None:
         """A refused entry's held Announce is retried; it is never dropped.
 
         The CASE_MANAGER's fresh ``Announce(VulnerabilityCase)`` names its
@@ -530,6 +543,7 @@ class TestReplicaCopies:
             actor=MANAGER,
             context_id=net.case_id,
             to=[BYSTANDER],
+            in_reply_to=None,
             at=authored_at(),
         )
         seed = read_sealed_body_dict(net.stores[MANAGER], seed_id)
@@ -545,7 +559,7 @@ class TestReplicaCopies:
         assert held_depth(replica, net.case_id) == 0
 
     @pytest.mark.spec("CM-23-016")
-    def test_an_entry_already_in_place_is_an_idempotent_no_op(self):
+    def test_an_entry_already_in_place_is_an_idempotent_no_op(self) -> None:
         """A re-applied entry is stored, not refused.
 
         The replica saved the row but stopped before it stored the entry,

@@ -26,6 +26,7 @@ Spec coverage:
 """
 
 import json
+from collections.abc import Callable
 from datetime import UTC, datetime
 from typing import Any
 
@@ -38,9 +39,17 @@ from test.support.future_dates import FAR_FUTURE, days_from_now
 from test.support.objects import authored_at, make
 from test.support.signing import signed_body
 from vultron.core.models.case import VulnerabilityCase
+from vultron.core.models.case_preview import (
+    preview_current_status,
+    preview_em_state,
+    preview_embargo_id,
+    preview_in_force_embargo,
+)
 from vultron.core.models.case_status import CaseStatus
 from vultron.core.models.dimensions import EmDimension
 from vultron.core.models.embargo_event import EmbargoEvent
+from vultron.core.models.preview_object import is_loose_form_of
+from vultron.core.models.report import VulnerabilityReport
 from vultron.core.states.em import EM
 from vultron.wire.as2.factories import (
     VultronActivityConstructionError,
@@ -51,7 +60,6 @@ from vultron.wire.as2.factories import (
     announce_vulnerability_case_activity,
     create_case_activity,
     offer_case_ownership_transfer_activity,
-    propose_case_ownership_transfer_activity,
     reject_case_ownership_transfer_activity,
     rm_accept_invite_to_case_activity,
     rm_close_case_activity,
@@ -62,9 +70,9 @@ from vultron.wire.as2.factories import (
     undo_case_ownership_transfer_activity,
     update_case_activity,
 )
-from vultron.wire.as2.factories.case.invite import _preview_embargo
 from vultron.wire.as2.parser import parse_activity
 from vultron.wire.as2.typed_reference import as_TypedReference, case_reference
+from vultron.wire.as2.vocab.base.objects.activities.base import as_Activity
 from vultron.wire.as2.vocab.base.objects.activities.transitive import (
     as_Accept,
     as_Add,
@@ -128,7 +136,7 @@ def sample_actor() -> as_Person:
 
 
 @pytest.fixture
-def sample_offer(sample_case) -> as_Offer:
+def sample_offer(sample_case: VulnerabilityCase) -> as_Offer:
     """OfferCaseOwnershipTransferActivity — used for Accept/Reject tests."""
     return offer_case_ownership_transfer_activity(
         case=sample_case, actor=_ACTOR_URI, at=authored_at()
@@ -136,9 +144,9 @@ def sample_offer(sample_case) -> as_Offer:
 
 
 @pytest.fixture
-def sample_proposal(sample_case) -> as_Offer:
-    """The owner's ownership-transfer proposal — used for Undo tests."""
-    return propose_case_ownership_transfer_activity(
+def sample_proposal(sample_case: VulnerabilityCase) -> as_Offer:
+    """The owner's own ownership-transfer Offer — used for Undo tests."""
+    return offer_case_ownership_transfer_activity(
         sample_case, target=_TARGET_URI, actor=_ACTOR_URI, at=authored_at()
     )
 
@@ -155,7 +163,7 @@ def _invitable_case() -> as_VulnerabilityCase:
 
 
 @pytest.fixture
-def sample_invite(sample_actor) -> as_Invite:
+def sample_invite(sample_actor: as_Person) -> as_Invite:
     """RmInviteToCaseActivity — used for Accept/Reject invite tests."""
     return rm_invite_to_case_activity(
         invitee=sample_actor,
@@ -171,21 +179,27 @@ def sample_invite(sample_actor) -> as_Invite:
 
 
 @pytest.mark.spec("AF-01-002")
-def test_add_report_to_case_returns_add(sample_report):
+def test_add_report_to_case_returns_add(
+    sample_report: VulnerabilityReport,
+) -> None:
     result = add_report_to_case_activity(
         report=sample_report, actor=_ACTOR_URI, at=authored_at()
     )
     assert isinstance(result, as_Add)
 
 
-def test_add_report_to_case_object_is_report(sample_report):
+def test_add_report_to_case_object_is_report(
+    sample_report: VulnerabilityReport,
+) -> None:
     result = add_report_to_case_activity(
         report=sample_report, actor=_ACTOR_URI, at=authored_at()
     )
     assert result.object_ == sample_report
 
 
-def test_add_report_to_case_target_is_set(sample_report):
+def test_add_report_to_case_target_is_set(
+    sample_report: VulnerabilityReport,
+) -> None:
     result = add_report_to_case_activity(
         report=sample_report,
         target=_CASE_URI,
@@ -196,7 +210,7 @@ def test_add_report_to_case_target_is_set(sample_report):
 
 
 @pytest.mark.spec("AF-04-001")
-def test_add_report_to_case_invalid_raises():
+def test_add_report_to_case_invalid_raises() -> None:
     with pytest.raises(VultronActivityConstructionError) as exc_info:
         add_report_to_case_activity(
             report="not-a-report",  # type: ignore[arg-type]
@@ -211,35 +225,72 @@ def test_add_report_to_case_invalid_raises():
 
 
 @pytest.mark.spec("AF-01-002")
-def test_add_status_to_case_returns_add(sample_status):
+def test_add_status_to_case_returns_add(sample_status: CaseStatus) -> None:
     result = add_status_to_case_activity(
-        status=sample_status, actor=_ACTOR_URI, at=authored_at()
+        status=sample_status,
+        case=_CASE_URI,
+        actor=_ACTOR_URI,
+        at=authored_at(),
     )
     assert isinstance(result, as_Add)
 
 
-def test_add_status_to_case_object_is_status(sample_status):
+def test_add_status_to_case_object_is_status(
+    sample_status: CaseStatus,
+) -> None:
     result = add_status_to_case_activity(
-        status=sample_status, actor=_ACTOR_URI, at=authored_at()
+        status=sample_status,
+        case=_CASE_URI,
+        actor=_ACTOR_URI,
+        at=authored_at(),
     )
     assert result.object_ == sample_status
 
 
-def test_add_status_to_case_target_is_set(sample_status):
+@pytest.mark.spec("VAM-08-002")
+def test_add_status_to_case_targets_its_status_history(
+    sample_status: CaseStatus,
+) -> None:
+    """ADR-0204: the target is <case>/statuses, the context the case."""
     result = add_status_to_case_activity(
         status=sample_status,
-        target=_CASE_URI,
+        case=_CASE_URI,
         actor=_ACTOR_URI,
         at=authored_at(),
     )
-    assert result.target == _CASE_URI
+    assert result.target == f"{_CASE_URI}/statuses"
+    assert result.context == _CASE_URI
+
+
+def test_add_status_to_case_refuses_another_cases_context(
+    sample_status: CaseStatus,
+) -> None:
+    """The case's status joins its own case's history, not another's."""
+    with pytest.raises(VultronActivityConstructionError):
+        add_status_to_case_activity(
+            status=sample_status,
+            case=_CASE_URI,
+            context="https://example.org/cases/other",
+            actor=_ACTOR_URI,
+            at=authored_at(),
+        )
+
+
+def test_add_status_to_case_without_a_case_raises(
+    sample_status: CaseStatus,
+) -> None:
+    with pytest.raises(VultronActivityConstructionError):
+        add_status_to_case_activity(
+            status=sample_status, case="", actor=_ACTOR_URI, at=authored_at()
+        )
 
 
 @pytest.mark.spec("AF-04-001")
-def test_add_status_to_case_invalid_raises():
+def test_add_status_to_case_invalid_raises() -> None:
     with pytest.raises(VultronActivityConstructionError) as exc_info:
         add_status_to_case_activity(
             status="not-a-status",  # type: ignore[arg-type]
+            case=_CASE_URI,
             at=authored_at(),
         )
     assert exc_info.value.__cause__ is not None
@@ -251,21 +302,21 @@ def test_add_status_to_case_invalid_raises():
 
 
 @pytest.mark.spec("AF-01-002")
-def test_create_case_returns_create(sample_case):
+def test_create_case_returns_create(sample_case: VulnerabilityCase) -> None:
     result = create_case_activity(
         case=sample_case, actor=_ACTOR_URI, at=authored_at()
     )
     assert isinstance(result, as_Create)
 
 
-def test_create_case_object_is_case(sample_case):
+def test_create_case_object_is_case(sample_case: VulnerabilityCase) -> None:
     result = create_case_activity(
         case=sample_case, actor=_ACTOR_URI, at=authored_at()
     )
     assert result.object_ == sample_case
 
 
-def test_create_case_kwargs_forwarded(sample_case):
+def test_create_case_kwargs_forwarded(sample_case: VulnerabilityCase) -> None:
     result = create_case_activity(
         case=sample_case, actor=_ACTOR_URI, at=authored_at()
     )
@@ -273,7 +324,7 @@ def test_create_case_kwargs_forwarded(sample_case):
 
 
 @pytest.mark.spec("AF-04-001")
-def test_create_case_invalid_raises():
+def test_create_case_invalid_raises() -> None:
     with pytest.raises(VultronActivityConstructionError) as exc_info:
         create_case_activity(case="not-a-case", at=authored_at())  # type: ignore[arg-type]
     assert exc_info.value.__cause__ is not None
@@ -285,21 +336,21 @@ def test_create_case_invalid_raises():
 
 
 @pytest.mark.spec("AF-01-002")
-def test_add_note_to_case_returns_add(sample_note):
+def test_add_note_to_case_returns_add(sample_note: as_Note) -> None:
     result = add_note_to_case_activity(
         note=sample_note, actor=_ACTOR_URI, at=authored_at()
     )
     assert isinstance(result, as_Add)
 
 
-def test_add_note_to_case_object_is_note(sample_note):
+def test_add_note_to_case_object_is_note(sample_note: as_Note) -> None:
     result = add_note_to_case_activity(
         note=sample_note, actor=_ACTOR_URI, at=authored_at()
     )
     assert result.object_ == sample_note
 
 
-def test_add_note_to_case_target_is_set(sample_note):
+def test_add_note_to_case_target_is_set(sample_note: as_Note) -> None:
     result = add_note_to_case_activity(
         note=sample_note, target=_CASE_URI, actor=_ACTOR_URI, at=authored_at()
     )
@@ -307,7 +358,7 @@ def test_add_note_to_case_target_is_set(sample_note):
 
 
 @pytest.mark.spec("AF-04-001")
-def test_add_note_to_case_invalid_raises():
+def test_add_note_to_case_invalid_raises() -> None:
     with pytest.raises(VultronActivityConstructionError) as exc_info:
         add_note_to_case_activity(note=42, at=authored_at())  # type: ignore[arg-type]
     assert exc_info.value.__cause__ is not None
@@ -319,14 +370,14 @@ def test_add_note_to_case_invalid_raises():
 
 
 @pytest.mark.spec("AF-01-002")
-def test_update_case_returns_update(sample_case):
+def test_update_case_returns_update(sample_case: VulnerabilityCase) -> None:
     result = update_case_activity(
         case=sample_case, actor=_ACTOR_URI, at=authored_at()
     )
     assert isinstance(result, as_Update)
 
 
-def test_update_case_object_is_case(sample_case):
+def test_update_case_object_is_case(sample_case: VulnerabilityCase) -> None:
     result = update_case_activity(
         case=sample_case, actor=_ACTOR_URI, at=authored_at()
     )
@@ -334,7 +385,7 @@ def test_update_case_object_is_case(sample_case):
 
 
 @pytest.mark.spec("AF-04-001")
-def test_update_case_invalid_raises():
+def test_update_case_invalid_raises() -> None:
     with pytest.raises(VultronActivityConstructionError) as exc_info:
         update_case_activity(case="not-a-case", at=authored_at())  # type: ignore[arg-type]
     assert exc_info.value.__cause__ is not None
@@ -346,7 +397,7 @@ def test_update_case_invalid_raises():
 
 
 @pytest.mark.spec("AF-01-002")
-def test_rm_engage_case_returns_join(sample_case):
+def test_rm_engage_case_returns_join(sample_case: VulnerabilityCase) -> None:
     result = rm_engage_case_activity(
         case=sample_case, actor=_ACTOR_URI, at=authored_at()
     )
@@ -354,7 +405,9 @@ def test_rm_engage_case_returns_join(sample_case):
 
 
 @pytest.mark.spec("AKM-03-004")
-def test_rm_engage_case_object_names_the_case(sample_case):
+def test_rm_engage_case_object_names_the_case(
+    sample_case: VulnerabilityCase,
+) -> None:
     """The case travels as its typed reference, never a copy (ADR-0165)."""
     result = rm_engage_case_activity(
         case=sample_case, actor=_ACTOR_URI, at=authored_at()
@@ -363,7 +416,9 @@ def test_rm_engage_case_object_names_the_case(sample_case):
 
 
 @pytest.mark.spec("AKM-03-004")
-def test_rm_engage_case_takes_the_case_id(sample_case):
+def test_rm_engage_case_takes_the_case_id(
+    sample_case: VulnerabilityCase,
+) -> None:
     """Given only the case id, the factory names the same case."""
     by_id = rm_engage_case_activity(
         case=sample_case.id_, actor=_ACTOR_URI, at=authored_at()
@@ -375,7 +430,7 @@ def test_rm_engage_case_takes_the_case_id(sample_case):
 
 
 @pytest.mark.spec("AF-04-001")
-def test_rm_engage_case_invalid_raises():
+def test_rm_engage_case_invalid_raises() -> None:
     with pytest.raises(VultronActivityConstructionError) as exc_info:
         rm_engage_case_activity(case="", at=authored_at())
     assert exc_info.value.__cause__ is not None
@@ -387,7 +442,7 @@ def test_rm_engage_case_invalid_raises():
 
 
 @pytest.mark.spec("AF-01-002")
-def test_rm_defer_case_returns_ignore(sample_case):
+def test_rm_defer_case_returns_ignore(sample_case: VulnerabilityCase) -> None:
     result = rm_defer_case_activity(
         case=sample_case, actor=_ACTOR_URI, at=authored_at()
     )
@@ -395,7 +450,9 @@ def test_rm_defer_case_returns_ignore(sample_case):
 
 
 @pytest.mark.spec("AKM-03-004")
-def test_rm_defer_case_object_names_the_case(sample_case):
+def test_rm_defer_case_object_names_the_case(
+    sample_case: VulnerabilityCase,
+) -> None:
     """The case travels as its typed reference, never a copy (ADR-0165)."""
     result = rm_defer_case_activity(
         case=sample_case, actor=_ACTOR_URI, at=authored_at()
@@ -404,7 +461,9 @@ def test_rm_defer_case_object_names_the_case(sample_case):
 
 
 @pytest.mark.spec("AKM-03-004")
-def test_rm_defer_case_takes_the_case_id(sample_case):
+def test_rm_defer_case_takes_the_case_id(
+    sample_case: VulnerabilityCase,
+) -> None:
     """Given only the case id, the factory names the same case."""
     by_id = rm_defer_case_activity(
         case=sample_case.id_, actor=_ACTOR_URI, at=authored_at()
@@ -416,7 +475,7 @@ def test_rm_defer_case_takes_the_case_id(sample_case):
 
 
 @pytest.mark.spec("AF-04-001")
-def test_rm_defer_case_invalid_raises():
+def test_rm_defer_case_invalid_raises() -> None:
     with pytest.raises(VultronActivityConstructionError) as exc_info:
         rm_defer_case_activity(case="", at=authored_at())
     assert exc_info.value.__cause__ is not None
@@ -428,7 +487,7 @@ def test_rm_defer_case_invalid_raises():
 
 
 @pytest.mark.spec("AF-01-002")
-def test_rm_close_case_returns_leave(sample_case):
+def test_rm_close_case_returns_leave(sample_case: VulnerabilityCase) -> None:
     result = rm_close_case_activity(
         case=sample_case, actor=_ACTOR_URI, at=authored_at()
     )
@@ -436,7 +495,9 @@ def test_rm_close_case_returns_leave(sample_case):
 
 
 @pytest.mark.spec("AKM-03-004")
-def test_rm_close_case_object_names_the_case(sample_case):
+def test_rm_close_case_object_names_the_case(
+    sample_case: VulnerabilityCase,
+) -> None:
     """The case travels as its typed reference, never a copy (ADR-0165)."""
     result = rm_close_case_activity(
         case=sample_case, actor=_ACTOR_URI, at=authored_at()
@@ -445,7 +506,9 @@ def test_rm_close_case_object_names_the_case(sample_case):
 
 
 @pytest.mark.spec("AKM-03-004")
-def test_rm_close_case_takes_the_case_id(sample_case):
+def test_rm_close_case_takes_the_case_id(
+    sample_case: VulnerabilityCase,
+) -> None:
     """Given only the case id, the factory names the same case."""
     by_id = rm_close_case_activity(
         case=sample_case.id_, actor=_ACTOR_URI, at=authored_at()
@@ -457,7 +520,7 @@ def test_rm_close_case_takes_the_case_id(sample_case):
 
 
 @pytest.mark.spec("AF-04-001")
-def test_rm_close_case_invalid_raises():
+def test_rm_close_case_invalid_raises() -> None:
     with pytest.raises(VultronActivityConstructionError) as exc_info:
         rm_close_case_activity(case="", at=authored_at())
     assert exc_info.value.__cause__ is not None
@@ -469,7 +532,9 @@ def test_rm_close_case_invalid_raises():
 
 
 @pytest.mark.spec("AF-01-002")
-def test_offer_ownership_transfer_returns_offer(sample_case):
+def test_offer_ownership_transfer_returns_offer(
+    sample_case: VulnerabilityCase,
+) -> None:
     result = offer_case_ownership_transfer_activity(
         case=sample_case, actor=_ACTOR_URI, at=authored_at()
     )
@@ -477,7 +542,9 @@ def test_offer_ownership_transfer_returns_offer(sample_case):
 
 
 @pytest.mark.spec("AKM-03-004")
-def test_offer_ownership_transfer_object_names_the_case(sample_case):
+def test_offer_ownership_transfer_object_names_the_case(
+    sample_case: VulnerabilityCase,
+) -> None:
     """The case travels as its typed reference, never a copy (ADR-0165)."""
     result = offer_case_ownership_transfer_activity(
         case=sample_case, actor=_ACTOR_URI, at=authored_at()
@@ -485,7 +552,9 @@ def test_offer_ownership_transfer_object_names_the_case(sample_case):
     assert result.object_ == case_reference(sample_case.id_)
 
 
-def test_offer_ownership_transfer_target_is_set(sample_case, sample_actor):
+def test_offer_ownership_transfer_target_is_set(
+    sample_case: VulnerabilityCase, sample_actor: as_Person
+) -> None:
     result = offer_case_ownership_transfer_activity(
         case=sample_case,
         target=sample_actor,
@@ -496,7 +565,9 @@ def test_offer_ownership_transfer_target_is_set(sample_case, sample_actor):
 
 
 @pytest.mark.spec("DL-08-003")
-def test_offer_ownership_transfer_wraps_a_bare_transferee_id(sample_case):
+def test_offer_ownership_transfer_wraps_a_bare_transferee_id(
+    sample_case: VulnerabilityCase,
+) -> None:
     """A transferee named by URI travels inline as an Actor (#4843)."""
     transferee = "https://example.org/actors/transferee"
     result = offer_case_ownership_transfer_activity(
@@ -509,7 +580,7 @@ def test_offer_ownership_transfer_wraps_a_bare_transferee_id(sample_case):
 
 
 @pytest.mark.spec("AF-04-001")
-def test_offer_ownership_transfer_invalid_raises():
+def test_offer_ownership_transfer_invalid_raises() -> None:
     with pytest.raises(VultronActivityConstructionError) as exc_info:
         offer_case_ownership_transfer_activity(case="", at=authored_at())
     assert exc_info.value.__cause__ is not None
@@ -522,7 +593,9 @@ def test_offer_ownership_transfer_invalid_raises():
 
 @pytest.mark.spec("AF-01-002")
 @pytest.mark.spec("RF-02-001")
-def test_accept_ownership_transfer_returns_accept(sample_offer):
+def test_accept_ownership_transfer_returns_accept(
+    sample_offer: as_Offer,
+) -> None:
     result = accept_case_ownership_transfer_activity(
         offer=sample_offer, actor=_ACTOR_URI, at=authored_at()
     )
@@ -530,7 +603,9 @@ def test_accept_ownership_transfer_returns_accept(sample_offer):
     assert result.type_ == "Accept"
 
 
-def test_accept_ownership_transfer_object_is_offer(sample_offer):
+def test_accept_ownership_transfer_object_is_offer(
+    sample_offer: as_Offer,
+) -> None:
     result = accept_case_ownership_transfer_activity(
         offer=sample_offer, actor=_ACTOR_URI, at=authored_at()
     )
@@ -538,7 +613,9 @@ def test_accept_ownership_transfer_object_is_offer(sample_offer):
 
 
 @pytest.mark.spec("AF-04-001")
-def test_accept_ownership_transfer_plain_offer_raises(sample_report):
+def test_accept_ownership_transfer_plain_offer_raises(
+    sample_report: VulnerabilityReport,
+) -> None:
     """A plain as_Offer (not from offer_case_ownership_transfer_activity) must fail."""
     plain_offer = make(as_Offer, actor=_ACTOR_URI, object_=sample_report)
     with pytest.raises(VultronActivityConstructionError) as exc_info:
@@ -555,7 +632,9 @@ def test_accept_ownership_transfer_plain_offer_raises(sample_report):
 
 @pytest.mark.spec("AF-01-002")
 @pytest.mark.spec("RF-03-001")
-def test_reject_ownership_transfer_returns_reject(sample_offer):
+def test_reject_ownership_transfer_returns_reject(
+    sample_offer: as_Offer,
+) -> None:
     result = reject_case_ownership_transfer_activity(
         offer=sample_offer, actor=_ACTOR_URI, at=authored_at()
     )
@@ -563,7 +642,9 @@ def test_reject_ownership_transfer_returns_reject(sample_offer):
     assert result.type_ == "Reject"
 
 
-def test_reject_ownership_transfer_object_is_offer(sample_offer):
+def test_reject_ownership_transfer_object_is_offer(
+    sample_offer: as_Offer,
+) -> None:
     result = reject_case_ownership_transfer_activity(
         offer=sample_offer, actor=_ACTOR_URI, at=authored_at()
     )
@@ -571,7 +652,9 @@ def test_reject_ownership_transfer_object_is_offer(sample_offer):
 
 
 @pytest.mark.spec("AF-04-001")
-def test_reject_ownership_transfer_plain_offer_raises(sample_report):
+def test_reject_ownership_transfer_plain_offer_raises(
+    sample_report: VulnerabilityReport,
+) -> None:
     plain_offer = make(as_Offer, actor=_ACTOR_URI, object_=sample_report)
     with pytest.raises(VultronActivityConstructionError) as exc_info:
         reject_case_ownership_transfer_activity(
@@ -587,43 +670,56 @@ def test_reject_ownership_transfer_plain_offer_raises(sample_report):
 
 @pytest.mark.spec("AF-01-002")
 @pytest.mark.spec("CM-21-015")
-def test_undo_ownership_transfer_returns_undo(sample_proposal):
+def test_undo_ownership_transfer_returns_undo(
+    sample_proposal: as_Offer,
+) -> None:
     result = undo_case_ownership_transfer_activity(
-        proposal=sample_proposal, actor=_ACTOR_URI, at=authored_at()
+        offer=sample_proposal, actor=_ACTOR_URI, at=authored_at()
     )
     assert isinstance(result, as_Undo)
 
 
-def test_undo_ownership_transfer_object_is_the_proposal(sample_proposal):
+def test_undo_ownership_transfer_object_is_the_owners_offer(
+    sample_proposal: as_Offer,
+) -> None:
     result = undo_case_ownership_transfer_activity(
-        proposal=sample_proposal, actor=_ACTOR_URI, at=authored_at()
+        offer=sample_proposal, actor=_ACTOR_URI, at=authored_at()
     )
     assert result.object_ == sample_proposal
 
 
 @pytest.mark.spec("AF-04-001")
-def test_undo_ownership_transfer_plain_offer_raises(sample_offer):
-    """The Offer itself is not withdrawn; the owner's proposal is (ADR-0148)."""
+def test_undo_ownership_transfer_plain_offer_raises() -> None:
+    """Only an ownership-transfer Offer is withdrawn: a plain ``as_Offer``
+    that offers no case fails validation (ADR-0199)."""
     with pytest.raises(VultronActivityConstructionError) as exc_info:
         undo_case_ownership_transfer_activity(
-            proposal=sample_offer, at=authored_at()
+            offer=make(
+                as_Offer,
+                actor=_ACTOR_URI,
+                object_="https://example.org/reports/not-a-case",
+            ),
+            at=authored_at(),
         )
     assert exc_info.value.__cause__ is not None
 
 
 # ---------------------------------------------------------------------------
-# propose_case_ownership_transfer_activity
+# offer_case_ownership_transfer_activity: the Owner's Offer
 # ---------------------------------------------------------------------------
 
 
 @pytest.mark.spec("CM-21-005")
 @pytest.mark.spec("CM-21-016")
 @pytest.mark.spec("CM-21-025")
-def test_proposal_nests_the_offer_the_case_manager_will_make(sample_case):
-    """Offer(Offer(VulnerabilityCase)), context the case: the inner Offer names
-    the case, the transferee and the deadline (ADR-0148)."""
+def test_owners_offer_names_the_case_the_transferee_and_the_deadline(
+    sample_case: VulnerabilityCase,
+) -> None:
+    """The Owner's own Offer(VulnerabilityCase), sent to the CASE_MANAGER:
+    the case by typed reference, the transferee as ``target`` and the
+    deadline as its own ``end_time`` (ADR-0199)."""
     deadline = FAR_FUTURE  # far-future; tests round-trip, not a specific value
-    result = propose_case_ownership_transfer_activity(
+    result = offer_case_ownership_transfer_activity(
         sample_case,
         target=_TARGET_URI,
         end_time=deadline,
@@ -633,14 +729,11 @@ def test_proposal_nests_the_offer_the_case_manager_will_make(sample_case):
     )
 
     assert isinstance(result, as_Offer)
-    assert result.context == sample_case.id_
-    inner = result.object_
-    assert isinstance(inner, as_Offer)
-    assert inner.object_ == case_reference(sample_case.id_)
-    assert isinstance(inner.target, as_Actor)
-    assert inner.target.id_ == _TARGET_URI
-    assert inner.end_time == deadline
-    assert result.end_time is None
+    assert result.object_ == case_reference(sample_case.id_)
+    assert isinstance(result.target, as_Actor)
+    assert result.target.id_ == _TARGET_URI
+    assert result.end_time == deadline
+    assert result.to == [_CASE_ACTOR_URI]
 
 
 # ---------------------------------------------------------------------------
@@ -649,7 +742,7 @@ def test_proposal_nests_the_offer_the_case_manager_will_make(sample_case):
 
 
 @pytest.mark.spec("AF-01-002")
-def test_rm_invite_to_case_returns_invite(sample_actor):
+def test_rm_invite_to_case_returns_invite(sample_actor: as_Person) -> None:
     result = rm_invite_to_case_activity(
         invitee=sample_actor,
         case=_invitable_case(),
@@ -659,7 +752,9 @@ def test_rm_invite_to_case_returns_invite(sample_actor):
     assert isinstance(result, as_Invite)
 
 
-def test_rm_invite_to_case_target_is_the_invitee(sample_actor):
+def test_rm_invite_to_case_target_is_the_invitee(
+    sample_actor: as_Person,
+) -> None:
     result = rm_invite_to_case_activity(
         invitee=sample_actor,
         case=_invitable_case(),
@@ -672,8 +767,8 @@ def test_rm_invite_to_case_target_is_the_invitee(sample_actor):
 @pytest.mark.spec("CM-11-013")
 @pytest.mark.spec("VAM-04-004")
 def test_rm_invite_to_case_object_is_the_previewed_case_reference(
-    sample_actor,
-):
+    sample_actor: as_Person,
+) -> None:
     """The object names the case by its id and carries its preview, the
     stub; ``context`` is the case (ADR-0205)."""
     result = rm_invite_to_case_activity(
@@ -692,7 +787,7 @@ def test_rm_invite_to_case_object_is_the_previewed_case_reference(
 
 @pytest.mark.spec("AF-04-001")
 @pytest.mark.spec("CM-17-010")
-def test_stub_invite_refuses_a_bare_case_uri(sample_actor):
+def test_stub_invite_refuses_a_bare_case_uri(sample_actor: as_Person) -> None:
     """A case named by URI alone gives the factory no preview to build, so
     the stub Invite is refused rather than sent without one (ADR-0205)."""
     with pytest.raises(VultronActivityConstructionError, match="ADR-0205"):
@@ -704,15 +799,23 @@ def test_stub_invite_refuses_a_bare_case_uri(sample_actor):
         )
 
 
-def _invite_stub_wire(sample_actor) -> dict:
-    """The serialised stub an Invite carries for a case with no embargo."""
+def _invite_stub_wire(sample_actor: as_Person) -> dict:
+    """The serialised stub an Invite carries for a case with no embargo.
+
+    The case holds content of every kind the preview withholds: its own
+    ``summary`` and ``content``, a report, a note and a reference.
+    """
     case = make(
         as_VulnerabilityCase,
         id_=_CASE_URI,
         name="CVE-2025-0001 in widget",
         summary="A summary of the case",
+        content="The full write-up the invitee must not see",
         stub_summary="RCE in widget — details withheld pending disclosure",
         attributed_to=_ACTOR_URI,
+        vulnerability_reports=["https://example.org/reports/r1"],
+        notes=["https://example.org/notes/n1"],
+        case_references=["https://example.org/references/ref1"],
     )
     result = rm_invite_to_case_activity(
         invitee=sample_actor, case=case, actor=_ACTOR_URI, at=authored_at()
@@ -722,35 +825,58 @@ def _invite_stub_wire(sample_actor) -> dict:
     return stub
 
 
-@pytest.mark.spec("MV-12-004")
-@pytest.mark.spec("CM-17-023")
-@pytest.mark.spec("CM-17-022")
-def test_rm_invite_stub_carries_no_case_content(sample_actor):
-    """The stub names the case and carries no other case content.
+#: What the stub shows of a case that holds a value in each withheld field.
+_REDACTED_CONTENT = (
+    "content",
+    "vulnerabilityReports",
+    "notes",
+    "caseReferences",
+)
 
-    Only the stub summary #4165 adds may join the identifying keys; the
-    case's own ``summary`` and its ``attributedTo`` never travel.  A
-    withheld field is left out, not marked ``Redacted`` (MV-12-004).
+
+@pytest.mark.spec("MV-12-004")
+@pytest.mark.spec("CM-17-005")
+def test_rm_invite_stub_marks_the_case_content_it_withholds(
+    sample_actor: as_Person,
+) -> None:
+    """Each withheld value the case holds is marked, never sent.
+
+    The case's own ``summary`` gives way to the stub summary, and its
+    content, reports, notes and references each travel as one ``Redacted``
+    marker: the invitee learns they exist and sees none of them
+    (MV-12-004).  A field the case holds no value for is left out, not
+    marked: the case here has no participants beyond its default, no
+    parent case and no ``tag``.
     """
     stub = _invite_stub_wire(sample_actor)
-    assert set(stub) <= {"type", "id", "summary"}
-    assert stub.get("summary") != "A summary of the case"
-    assert "Redacted" not in json.dumps(stub)
+    assert stub["summary"] != "A summary of the case"
+    for key in _REDACTED_CONTENT:
+        assert stub[key] == {"type": "Redacted"}, key
+    assert "The full write-up" not in json.dumps(stub)
+    for key in ("parentCases", "childCases", "siblingCases", "tag"):
+        assert key not in stub, key
 
 
 @pytest.mark.spec("CM-17-010")
-def test_rm_invite_stub_carries_a_non_empty_summary(sample_actor):
-    """The stub carries a non-empty ``summary`` beside its identity (CM-17-010)."""
+def test_rm_invite_stub_shows_the_owner_name_and_status(
+    sample_actor: as_Person,
+) -> None:
+    """The stub shows its summary, the Case Owner, the case name and its
+    current status beside its identity (CM-17-010, CM-17-013)."""
     stub = _invite_stub_wire(sample_actor)
-    assert set(stub) == {"type", "id", "summary"}
     assert isinstance(stub["summary"], str)
     assert stub["summary"].strip()
+    assert stub["attributedTo"] == _ACTOR_URI
+    assert stub["name"] == "CVE-2025-0001 in widget"
+    assert [status["type"] for status in stub["caseStatuses"]] == [
+        "CaseStatus"
+    ]
+    assert "embargoRegister" not in stub
 
 
-@pytest.mark.spec("CM-17-021")
 @pytest.mark.spec("CM-17-020")
 @pytest.mark.spec("CM-17-010")
-def test_rm_invite_to_case_refuses_when_no_stub_summary():
+def test_rm_invite_to_case_refuses_when_no_stub_summary() -> None:
     """The factory refuses when the case carries no ``stub_summary`` (CM-17-010, AC-2).
 
     The case owner MUST set ``stub_summary`` before emitting a stub Invite;
@@ -775,7 +901,7 @@ def test_rm_invite_to_case_refuses_when_no_stub_summary():
 
 
 @pytest.mark.spec("AF-04-001")
-def test_rm_invite_to_case_invalid_raises():
+def test_rm_invite_to_case_invalid_raises() -> None:
     with pytest.raises(VultronActivityConstructionError) as exc_info:
         rm_invite_to_case_activity(
             invitee=["not-an-actor"],  # type: ignore[arg-type]
@@ -792,7 +918,9 @@ def test_rm_invite_to_case_invalid_raises():
 
 @pytest.mark.spec("AF-01-002")
 @pytest.mark.spec("RF-02-001")
-def test_rm_accept_invite_to_case_returns_accept(sample_actor):
+def test_rm_accept_invite_to_case_returns_accept(
+    sample_actor: as_Person,
+) -> None:
     invite = rm_invite_to_case_activity(
         invitee=sample_actor,
         case=_invitable_case(),
@@ -806,7 +934,9 @@ def test_rm_accept_invite_to_case_returns_accept(sample_actor):
     assert result.type_ == "Accept"
 
 
-def test_rm_accept_invite_to_case_object_is_invite(sample_actor):
+def test_rm_accept_invite_to_case_object_is_invite(
+    sample_actor: as_Person,
+) -> None:
     invite = rm_invite_to_case_activity(
         invitee=sample_actor,
         case=_invitable_case(),
@@ -822,7 +952,9 @@ def test_rm_accept_invite_to_case_object_is_invite(sample_actor):
 @pytest.mark.spec("RF-08-001")
 @pytest.mark.spec("RF-08-002")
 @pytest.mark.spec("RF-08-003")
-def test_rm_accept_invite_to_case_in_reply_to_auto_set(sample_actor):
+def test_rm_accept_invite_to_case_in_reply_to_auto_set(
+    sample_actor: as_Person,
+) -> None:
     """Model validator auto-populates in_reply_to from invite.id_."""
     invite = rm_invite_to_case_activity(
         invitee=sample_actor,
@@ -836,7 +968,9 @@ def test_rm_accept_invite_to_case_in_reply_to_auto_set(sample_actor):
     assert result.in_reply_to == invite.id_
 
 
-def test_rm_accept_invite_to_case_explicit_in_reply_to_preserved(sample_actor):
+def test_rm_accept_invite_to_case_explicit_in_reply_to_preserved(
+    sample_actor: as_Person,
+) -> None:
     """Explicitly provided in_reply_to is not overwritten."""
     invite = rm_invite_to_case_activity(
         invitee=sample_actor,
@@ -855,7 +989,9 @@ def test_rm_accept_invite_to_case_explicit_in_reply_to_preserved(sample_actor):
 
 
 @pytest.mark.spec("AF-04-001")
-def test_rm_accept_invite_to_case_plain_invite_raises(sample_actor):
+def test_rm_accept_invite_to_case_plain_invite_raises(
+    sample_actor: as_Person,
+) -> None:
     """A plain as_Invite (not from rm_invite_to_case_activity) must fail."""
     plain_invite = make(as_Invite, actor=_ACTOR_URI, object_=sample_actor)
     with pytest.raises(VultronActivityConstructionError) as exc_info:
@@ -865,7 +1001,7 @@ def test_rm_accept_invite_to_case_plain_invite_raises(sample_actor):
     assert exc_info.value.__cause__ is not None
 
 
-def _received(activity: Any, **extra: object) -> Any:
+def _received(activity: BaseModel, **extra: object) -> as_Activity:
     """*activity* as a receiver parses it from the body its sender sent.
 
     *extra* adds keys to that body, as a sender that names more than this
@@ -896,7 +1032,9 @@ def _embedded(reply: BaseModel) -> dict[str, Any]:
     "factory",
     [rm_accept_invite_to_case_activity, rm_reject_invite_to_case_activity],
 )
-def test_reply_embeds_an_invite_as_its_sender_sent_it(sample_actor, factory):
+def test_reply_embeds_an_invite_as_its_sender_sent_it(
+    sample_actor: as_Person, factory: Callable[..., Any]
+) -> None:
     """A received Invite is parsed from the body intake archived; the reply
     validates it into the case-Invite class and embeds the body verbatim,
     keys no vocabulary names included (ADR-0149)."""
@@ -923,8 +1061,8 @@ def test_reply_embeds_an_invite_as_its_sender_sent_it(sample_actor, factory):
     [rm_accept_invite_to_case_activity, rm_reject_invite_to_case_activity],
 )
 def test_reply_refuses_a_received_activity_that_is_not_an_invite(
-    sample_actor, factory
-):
+    sample_actor: as_Person, factory: Callable[..., Any]
+) -> None:
     from vultron.wire.as2.factories import recommend_actor_activity
 
     offer = recommend_actor_activity(
@@ -952,7 +1090,9 @@ def test_reply_refuses_a_received_activity_that_is_not_an_invite(
 
 @pytest.mark.spec("AF-01-002")
 @pytest.mark.spec("RF-03-001")
-def test_rm_reject_invite_to_case_returns_reject(sample_actor):
+def test_rm_reject_invite_to_case_returns_reject(
+    sample_actor: as_Person,
+) -> None:
     invite = rm_invite_to_case_activity(
         invitee=sample_actor,
         case=_invitable_case(),
@@ -966,7 +1106,9 @@ def test_rm_reject_invite_to_case_returns_reject(sample_actor):
     assert result.type_ == "Reject"
 
 
-def test_rm_reject_invite_to_case_object_is_invite(sample_actor):
+def test_rm_reject_invite_to_case_object_is_invite(
+    sample_actor: as_Person,
+) -> None:
     invite = rm_invite_to_case_activity(
         invitee=sample_actor,
         case=_invitable_case(),
@@ -982,7 +1124,9 @@ def test_rm_reject_invite_to_case_object_is_invite(sample_actor):
 @pytest.mark.spec("RF-08-001")
 @pytest.mark.spec("RF-08-002")
 @pytest.mark.spec("RF-08-003")
-def test_rm_reject_invite_to_case_in_reply_to_auto_set(sample_actor):
+def test_rm_reject_invite_to_case_in_reply_to_auto_set(
+    sample_actor: as_Person,
+) -> None:
     """Model validator auto-populates in_reply_to from invite.id_."""
     invite = rm_invite_to_case_activity(
         invitee=sample_actor,
@@ -996,7 +1140,9 @@ def test_rm_reject_invite_to_case_in_reply_to_auto_set(sample_actor):
     assert result.in_reply_to == invite.id_
 
 
-def test_rm_reject_invite_to_case_explicit_in_reply_to_preserved(sample_actor):
+def test_rm_reject_invite_to_case_explicit_in_reply_to_preserved(
+    sample_actor: as_Person,
+) -> None:
     """Explicitly provided in_reply_to is not overwritten."""
     invite = rm_invite_to_case_activity(
         invitee=sample_actor,
@@ -1015,7 +1161,9 @@ def test_rm_reject_invite_to_case_explicit_in_reply_to_preserved(sample_actor):
 
 
 @pytest.mark.spec("AF-04-001")
-def test_rm_reject_invite_to_case_plain_invite_raises(sample_actor):
+def test_rm_reject_invite_to_case_plain_invite_raises(
+    sample_actor: as_Person,
+) -> None:
     plain_invite = make(as_Invite, actor=_ACTOR_URI, object_=sample_actor)
     with pytest.raises(VultronActivityConstructionError) as exc_info:
         rm_reject_invite_to_case_activity(
@@ -1030,14 +1178,18 @@ def test_rm_reject_invite_to_case_plain_invite_raises(sample_actor):
 
 
 @pytest.mark.spec("AF-01-002")
-def test_announce_vulnerability_case_returns_announce(sample_case):
+def test_announce_vulnerability_case_returns_announce(
+    sample_case: VulnerabilityCase,
+) -> None:
     result = announce_vulnerability_case_activity(
         case=sample_case, actor=_ACTOR_URI, at=authored_at()
     )
     assert isinstance(result, as_Announce)
 
 
-def test_announce_vulnerability_case_object_is_case(sample_case):
+def test_announce_vulnerability_case_object_is_case(
+    sample_case: VulnerabilityCase,
+) -> None:
     result = announce_vulnerability_case_activity(
         case=sample_case, actor=_ACTOR_URI, at=authored_at()
     )
@@ -1045,7 +1197,7 @@ def test_announce_vulnerability_case_object_is_case(sample_case):
 
 
 @pytest.mark.spec("AF-04-001")
-def test_announce_vulnerability_case_invalid_raises():
+def test_announce_vulnerability_case_invalid_raises() -> None:
     with pytest.raises(VultronActivityConstructionError) as exc_info:
         announce_vulnerability_case_activity(
             case="not-a-case",  # type: ignore[arg-type]
@@ -1060,7 +1212,7 @@ def test_announce_vulnerability_case_invalid_raises():
 
 
 @pytest.mark.spec("AF-04-002")
-def test_all_case_factories_importable_from_package():
+def test_all_case_factories_importable_from_package() -> None:
     """All case factory functions must be importable from the factories package."""
     from vultron.wire.as2.factories import (  # noqa: F401
         accept_case_ownership_transfer_activity,
@@ -1089,8 +1241,8 @@ def test_all_case_factories_importable_from_package():
 
 @pytest.mark.spec("CM-17-002")
 def test_rm_invite_stub_is_enriched_from_an_inline_active_embargo(
-    sample_actor,
-):
+    sample_actor: as_Person,
+) -> None:
     """A case seeded from a sealed Announce carries ``active_embargo`` as the
     ``EmbargoEvent`` object, not its id.  The stub must still carry the embargo,
     its id and end time included — and needs no separate ``embargo_obj`` when
@@ -1133,26 +1285,31 @@ def test_rm_invite_stub_is_enriched_from_an_inline_active_embargo(
     assert reference.id_ == case_id
     stub = reference.preview
     assert isinstance(stub, as_CasePreview)
-    assert isinstance(stub.active_embargo, as_EmbargoEvent)
-    assert stub.active_embargo.id_ == embargo.id_
-    assert stub.active_embargo.end_time is not None
-    assert isinstance(stub.case_status, as_CaseStatus)
-    assert stub.case_status.em is not None
-    assert stub.case_status.em.state == EM.ACTIVE
+    # A preview holds its contents in loose forms (ADR-0217); the embargo is
+    # shown whole, every term as the inviter holds it (CM-17-011).
+    shown = preview_in_force_embargo(stub)
+    assert is_loose_form_of(shown, as_EmbargoEvent)
+    expected = case.active_embargo
+    assert expected is not None
+    assert _as2(shown) == _as2(expected)
+    assert getattr(shown, "status", None) == "ACTIVE"
+    assert is_loose_form_of(preview_current_status(stub), as_CaseStatus)
+    assert preview_em_state(stub) is EM.ACTIVE
 
 
-@pytest.mark.spec("CM-17-022")
 @pytest.mark.spec("CM-17-013")
 @pytest.mark.spec("CM-17-002")
-def test_enriched_stub_carries_only_the_embargo_terms(sample_actor):
-    """An embargo-active stub adds only ``activeEmbargo`` and ``caseStatus``,
-    and its ``caseStatus`` states only the EM state.
+def test_enriched_stub_carries_the_current_status_and_in_force_entry(
+    sample_actor: as_Person,
+) -> None:
+    """An embargo-active stub shows the case's current status whole and its
+    register reduced to the in-force entry.
 
-    The case here is public with an exploit (``PXa``).  The stub's status is
-    built for the stub, not read from the case, so a ``pxaState`` on the wire
-    would be the class default and would tell the invitee the case is not
-    public.  The dump goes through the outbound form, the subtype-aware JSON
-    dump (VM-07-001).
+    The case here is public with an exploit (``PXa``).  The stub shows the
+    case's own current status, so its ``pxaState`` is the case's, not a
+    class default that would tell the invitee the case is not public.  The
+    dump goes through the outbound form, the subtype-aware JSON dump
+    (VM-07-001).
     """
     from vultron.core.models.case import VulnerabilityCase
     from vultron.core.models.case_status import CaseStatus
@@ -1192,31 +1349,28 @@ def test_enriched_stub_carries_only_the_embargo_terms(sample_actor):
     )
 
     stub = wire["object"]["preview"]
-    # "summary" is the stub summary #4165 adds (CM-17-010), not case content.
-    assert set(stub) - {"summary"} == {
-        "type",
-        "id",
-        "activeEmbargo",
-        "caseStatus",
-    }
-    status = stub["caseStatus"]
+    # The stub summary stands for the case's own (CM-17-020).
+    assert stub["summary"] == "Vulnerability under active embargo"
+    (status,) = stub["caseStatuses"]
+    held = json.loads(
+        case.current_status.model_dump_json(by_alias=True, exclude_none=True)
+    )
+    del held["@context"]  # nested: VM-10-004
+    assert status == held
     assert status["emState"] == EM.ACTIVE.value
-    # ``published`` is the time every status carries (CLP-15-010).
-    assert set(status) <= {
-        "id",
-        "type",
-        "context",
-        "published",
-        "emState",
-    }
-    assert status["published"]
+    assert status["pxaState"] == CS_pxa.PXa.name
+    (entry,) = stub["embargoRegister"]
+    assert entry["status"] == "ACTIVE"
+    assert entry["id"] == embargo.id_
+    assert "activeEmbargo" not in stub
+    assert "caseStatus" not in stub
 
 
 @pytest.mark.spec("CM-17-014")
 @pytest.mark.spec("CM-17-002")
 def test_revise_stub_carries_the_embargo_in_force_not_the_revision(
-    sample_actor,
-):
+    sample_actor: as_Person,
+) -> None:
     """In EM ``REVISE`` the prior embargo stays in force (EP-05-002) and
     accepting the stub binds the invitee to it (CM-11-001), so the stub
     carries that embargo and ``emState=REVISE``.  The open revision is not
@@ -1253,12 +1407,17 @@ def test_revise_stub_carries_the_embargo_in_force_not_the_revision(
     assert isinstance(reference, as_TypedReference)
     stub = reference.preview
     assert isinstance(stub, as_CasePreview)
-    assert isinstance(stub.active_embargo, as_EmbargoEvent)
-    assert stub.active_embargo.id_ == in_force.id_
-    assert stub.active_embargo.id_ != revision.id_
-    assert isinstance(stub.case_status, as_CaseStatus)
-    assert stub.case_status.em is not None
-    assert stub.case_status.em.state == EM.REVISE
+    assert is_loose_form_of(preview_in_force_embargo(stub), as_EmbargoEvent)
+    assert preview_embargo_id(stub) == in_force.id_
+    # The register is reduced to the in-force entry: the revision is not in
+    # it (CM-17-014).
+    shown_register = stub.embargo_register
+    assert isinstance(shown_register, list)
+    assert [preview_embargo_id(stub)] == [
+        getattr(shown, "id_", None) for shown in shown_register
+    ]
+    assert is_loose_form_of(preview_current_status(stub), as_CaseStatus)
+    assert preview_em_state(stub) is EM.REVISE
 
 
 @pytest.mark.spec("CM-17-002")
@@ -1268,8 +1427,8 @@ def test_revise_stub_carries_the_embargo_in_force_not_the_revision(
     ids=["proposal-only", "embargo-ended"],
 )
 def test_no_embargo_in_force_leaves_the_stub_bare(
-    sample_actor, entry, em_state
-):
+    sample_actor: as_Person, entry: str, em_state: EM
+) -> None:
     """With no embargo in force the stub carries no terms.
 
     The stub is enriched from the register's ``ACTIVE`` entry, not from any
@@ -1298,7 +1457,6 @@ def test_no_embargo_in_force_leaves_the_stub_bare(
         invitee=sample_actor,
         case=case,
         actor=_ACTOR_URI,
-        embargo_obj=embargo,
         at=authored_at(),
     )
 
@@ -1306,8 +1464,8 @@ def test_no_embargo_in_force_leaves_the_stub_bare(
     assert isinstance(reference, as_TypedReference)
     stub = reference.preview
     assert isinstance(stub, as_CasePreview)
-    assert stub.active_embargo is None
-    assert stub.case_status is None
+    assert stub.embargo_register is None
+    assert preview_em_state(stub) is em_state
 
 
 #: An embargo in force: EM ``ACTIVE``, or ``REVISE`` with a revision open.
@@ -1318,11 +1476,11 @@ _IN_FORCE_EM = pytest.mark.parametrize(
 
 def _embargo_active_case(
     case_id: str,
-    active_embargo: str | EmbargoEvent,
+    active_embargo: EmbargoEvent,
     *,
     revising: bool = False,
 ) -> VulnerabilityCase:
-    """A case with *active_embargo* (id or object) in force.
+    """A case with *active_embargo* in force.
 
     EM is ``ACTIVE``, or ``REVISE`` when *revising* adds an open revision.
     """
@@ -1367,34 +1525,24 @@ def _full_embargo(case_id: str) -> EmbargoEvent:
 
 @pytest.mark.spec("CM-17-011")
 @_IN_FORCE_EM
-@pytest.mark.parametrize(
-    "held_inline", [False, True], ids=["named-by-id", "held-inline"]
-)
 def test_rm_invite_stub_embeds_the_full_active_embargo(
-    sample_actor, held_inline, revising
-):
+    sample_actor: as_Person, revising: bool
+) -> None:
     """The stub carries the whole embargo, not just its id and end time.
 
     The prototype builds no way for the invitee to ask the inviter for the
-    embargo by id, so the stub embeds it (CM-17-011).  Every term the stored
-    embargo holds reaches the wire unchanged — its sender-set start, name,
-    summary and author included — rather than a rebuilt copy that keeps only
-    the end time and mints a fresh start.  That holds whether the case names
-    the embargo by id (the caller passes the object it read) or holds it
-    inline.
+    embargo by id, so the stub embeds it (CM-17-011).  Every term the
+    registered embargo holds reaches the wire unchanged — its sender-set
+    start, name, summary and author included — with its own status
+    (ADR-0202), rather than a rebuilt copy that keeps only the end time and
+    mints a fresh start.
     """
     case_id = "https://example.org/cases/full-embargo"
     embargo = _full_embargo(case_id)
-    case = _embargo_active_case(
-        case_id, embargo if held_inline else embargo.id_, revising=revising
-    )
+    case = _embargo_active_case(case_id, embargo, revising=revising)
 
     invite = rm_invite_to_case_activity(
-        invitee=sample_actor,
-        case=case,
-        actor=_ACTOR_URI,
-        embargo_obj=None if held_inline else embargo,
-        at=authored_at(),
+        invitee=sample_actor, case=case, actor=_ACTOR_URI, at=authored_at()
     )
     wire = json.loads(
         invite.model_dump_json(
@@ -1402,73 +1550,21 @@ def test_rm_invite_stub_embeds_the_full_active_embargo(
         )
     )
 
+    active = case.active_embargo
+    assert active is not None
     expected = json.loads(
-        embargo.model_dump_json(by_alias=True, exclude_none=True)
+        active.model_dump_json(by_alias=True, exclude_none=True)
     )
     del expected["@context"]  # nested: VM-10-004
-    assert wire["object"]["preview"]["activeEmbargo"] == expected
-
-
-@pytest.mark.spec("CM-17-024")
-@_IN_FORCE_EM
-def test_rm_invite_refuses_an_active_embargo_it_cannot_embed(
-    sample_actor, revising
-):
-    """An active embargo named only by id, with no object to embed, is refused.
-
-    A bare id would leave the invitee no way to read the terms it would agree
-    to, since the prototype does not build fetching by id (CM-17-002,
-    CM-17-024).  The factory refuses rather than sending an uninformed stub.
-    """
-    case_id = "https://example.org/cases/embargo-not-held"
-    case = _embargo_active_case(
-        case_id, _full_embargo(case_id).id_, revising=revising
-    )
-
-    with pytest.raises(VultronActivityConstructionError, match="CM-17-011"):
-        rm_invite_to_case_activity(
-            invitee=sample_actor,
-            case=case,
-            actor=_ACTOR_URI,
-            at=authored_at(),
-        )
-
-
-@pytest.mark.spec("CM-17-024")
-@_IN_FORCE_EM
-def test_rm_invite_refuses_an_embargo_object_that_is_not_the_active_one(
-    sample_actor, revising
-):
-    """A supplied embargo whose id is not the case's active embargo is refused."""
-    case_id = "https://example.org/cases/embargo-mismatch"
-    case = _embargo_active_case(
-        case_id, _full_embargo(case_id).id_, revising=revising
-    )
-
-    with pytest.raises(VultronActivityConstructionError, match="CM-17-011"):
-        rm_invite_to_case_activity(
-            invitee=sample_actor,
-            case=case,
-            actor=_ACTOR_URI,
-            embargo_obj=_full_embargo(case_id),
-            at=authored_at(),
-        )
-
-
-@pytest.mark.spec("CM-17-024")
-def test_preview_embargo_refuses_when_no_active_embargo_is_named():
-    """An EM-active case that names no active embargo is refused, not sent bare.
-
-    A case whose EM is derived ``ACTIVE`` always has an active register entry,
-    so this guards the helper itself: with no embargo at all there are no terms
-    to embed, and the stub is not built (CM-17-011).
-    """
-    with pytest.raises(VultronActivityConstructionError, match="CM-17-011"):
-        _preview_embargo(None, None, "https://example.org/cases/no-embargo")
+    (shown,) = wire["object"]["preview"]["embargoRegister"]
+    assert shown == expected
+    assert shown["status"] == "ACTIVE"
 
 
 @pytest.mark.spec("CM-11-001")
-def test_stub_invite_factory_docstrings_do_not_label_the_stub_replies_as_rm_replies():
+def test_stub_invite_factory_docstrings_do_not_label_the_stub_replies_as_rm_replies() -> (
+    None
+):
     """The stub Invite and its replies are not RV/RI messages (CM-11-001, CM-11-007).
 
     Accepting the stub is joining; the RV/RI/RC replies belong to the full-case
@@ -1497,7 +1593,9 @@ def test_stub_invite_factory_docstrings_do_not_label_the_stub_replies_as_rm_repl
         reject_case_ownership_transfer_activity,
     ],
 )
-def test_ownership_reply_embeds_the_offer_as_its_sender_sent_it(factory):
+def test_ownership_reply_embeds_the_offer_as_its_sender_sent_it(
+    factory: Callable[..., Any],
+) -> None:
     """A received ownership Offer, parsed from its archived body, is
     validated into the Offer class the reply embeds, and embedded as the
     body that arrived: its answer deadline and ``cc`` included (ADR-0149)."""
@@ -1539,8 +1637,8 @@ def test_ownership_reply_embeds_the_offer_as_its_sender_sent_it(factory):
     ],
 )
 def test_ownership_reply_refuses_a_received_offer_of_another_kind(
-    sample_report, factory
-):
+    sample_report: VulnerabilityReport, factory: Callable[..., Any]
+) -> None:
     """A received ``Offer(VulnerabilityReport)`` is not an ownership-transfer Offer."""
     from vultron.wire.as2.factories import rm_submit_report_activity
 
@@ -1554,3 +1652,11 @@ def test_ownership_reply_refuses_a_received_offer_of_another_kind(
     # as_answered's validation of the parsed Offer refused it.
     assert isinstance(cause, ValidationError)
     assert cause.title == "_OfferCaseOwnershipTransferActivity"
+
+
+def _as2(obj: object) -> object:
+    """*obj*'s AS2 form, without the top-level ``@context``."""
+    assert isinstance(obj, BaseModel)
+    dumped = obj.model_dump(by_alias=True, exclude_none=True, mode="json")
+    dumped.pop("@context", None)
+    return dumped

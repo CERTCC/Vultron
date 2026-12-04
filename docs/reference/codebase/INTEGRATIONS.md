@@ -18,7 +18,7 @@ stakeholder_type: [project-contributor]
 | Docker Compose (multi-actor demo) | Orchestration | Stands up multiple actor containers sharing an AS2 network for the end-to-end demo | None (local demo) | Low | `docker/docker-compose-multi-actor.yml`, `docker/demo-entrypoint.sh` |
 | GitHub Pages | Static hosting | Publishes the MkDocs site from `publish-YYYY-MM-DD.N` tags on weekday mornings, on demand, and once a GitHub Release is published; every publish serves each released Protocol Specification draft's frozen pages at `spec/draft-N/` (ADR-0171, ADR-0188, DOCBW-06-032) | GitHub Actions token | Low | `.github/workflows/deploy_site.yml`, `.github/workflows/publish_after_release.yml`, `.github/scripts/serve_frozen_drafts.py` |
 | GitHub Releases | Release hosting | A maintainer-started promote tags a publish with the next `vYYYY.M.P` and opens a draft release, attaching a released draft's frozen-pages archive and its SHA-256 manifest; the maintainer publishes it (DOCBW-07, DOCBW-08-021 to DOCBW-08-023) | GitHub Actions token | Low | `.github/workflows/promote_release.yml`, `.github/scripts/release.py`, `.github/scripts/frozen_draft.py`, `.github/scripts/github_releases.py` |
-| `oasis-tcs/csaf` (CSAF 2.1 draft) | Upstream repository, read by CI | A weekday job checks it out at the pinned commit and at its head, and opens one issue when the draft changes what the CSAF models depend on (CSAF-05-005); nothing at runtime reads it | None (public, read-only checkout) | Low | `.github/workflows/csaf-draft-watch.yml`, `vultron/metadata/csaf/draft_watch/` |
+| `oasis-tcs/csaf` (CSAF 2.1 draft) | Upstream repository, read by CI | A weekday job checks it out at the pinned commit and at its head, and opens one issue when the draft moves to a new OASIS stage or changes what the CSAF models depend on (CSAF-05-005); nothing at runtime reads it | None (public, read-only checkout) | Low | `.github/workflows/csaf-draft-watch.yml`, `vultron/metadata/csaf/draft_watch/` |
 
 ### 2) Data Stores
 
@@ -40,7 +40,7 @@ stakeholder_type: [project-contributor]
 
 - **Per-recipient retry**: `HttpDeliveryAdapter` in `vultron/adapters/driven/http_delivery.py` retries 5xx and network errors with exponential backoff (`DEFAULT_MAX_RETRIES`, `DEFAULT_INITIAL_DELAY`, `DEFAULT_BACKOFF_MULTIPLIER`, `DEFAULT_MAX_DELAY`; SYNC-05-001, SYNC-05-002).
   A 4xx response is terminal and raises `DeliveryError` at once without consuming retries (OX-13-005).
-- **Position statements**: each hosted participant sends `Read(CaseLedgerEntry)` naming its tail for each case it holds after every restart, so a lost last entry is replayed (SYNC-17-007; `ledger_position_statements.py`).
+- **Position statements**: each hosted participant sends `Read(<case>/ledger)` stating its tail for each case it holds after every restart, so a lost last entry is replayed (SYNC-17-007; `ledger_position_statements.py`).
   It repeats every `LedgerConfig.position_statement_interval_seconds`, which defaults to `None` (off).
   A participant also sends one when a case copy first seeds its replica, naming the copy's position, so the CASE_MANAGER can resend an Invite the participant dropped before the copy arrived (SYNC-17-008; `StateSeededLedgerPositionNode` in `case_copy.py`).
 - **Unanswered-Invite resend (CASE_MANAGER)**: when a participant states a position its ledger holds, the CASE_MANAGER requeues the sealed body of each Invite that participant still owes an answer to, through `SyncActivityPort.resend_sealed_activity` (SYNC-20; `ResendOwedInvitesNode` in `sync/nodes/invite_resend.py`).
@@ -58,7 +58,7 @@ stakeholder_type: [project-contributor]
 
 - **Logging around external calls**: `logging.getLogger(__name__)` is used throughout; delivery success logs at INFO, retries at WARNING and terminal failures at ERROR in `http_delivery.py`
 - **Metrics/tracing**: no dedicated metrics or distributed tracing framework observed (no Prometheus, OpenTelemetry, Datadog)
-- **Correlation ids**: `vultron/logging_correlation.py` defines the context, filter and formatter that put `activity_id` and `actor_id` on every record inside a processing boundary (SL-02-003). The case shadow installs it and enters it per ledger entry (`vultron/shadow/log_content/`); the server, the demo and their boundaries do not yet (#3992), so their log lines still carry no correlation ids
+- **Correlation ids**: `vultron/logging_correlation.py` defines the context, filter and formatter that put `activity_id` and `actor_id` on every record inside a processing boundary (SL-02-003). The case shadow tool installs it and enters it per ledger entry (`vultron/shadow/log_content/`); the server, the demo and their boundaries do not yet (#3992), so their log lines still carry no correlation ids
 - **Missing visibility gaps**: no health-check metrics for outbound delivery failures beyond the dead-letter store
 
 ### 6) Evidence

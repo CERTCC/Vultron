@@ -12,16 +12,22 @@
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
 """The node that fills a new case's inputs from the carried CSAF report."""
 
+import logging
 from datetime import UTC, datetime, timedelta
+from types import SimpleNamespace
+
+import pytest
 
 from test.core.behaviors.bt_harness import BTTestScenario
 from vultron.core.behaviors.case.nodes.proposal_case_inputs import (
     REPORT_CASE_INPUTS_KEY,
+    LogCaseInputClaimOutcomesNode,
     ResolveReportCaseInputsNode,
     csaf_proposed_embargo_id,
     filling_reading,
 )
 from vultron.core.models.report_claims import (
+    ClaimOutcome,
     ClaimsReading,
     ReportClaims,
     SchemaVerdict,
@@ -111,3 +117,108 @@ def test_no_document_passes_the_stated_values_through() -> None:
     )
     inputs = _run(node, REPORT_CASE_INPUTS_KEY)
     assert inputs == ReportCaseInputs(name="Report", summary="Text")
+
+
+_CASE = "https://case-actor.example.org/cases/1"
+_ACTIVITY = "https://vendor.example.org/activities/create-proposal-1"
+_SENDER = "https://vendor.example.org/actors/vendor"
+
+
+def _logged_outcomes(
+    caplog: pytest.LogCaptureFixture,
+    readings: list[ClaimsReading],
+    inputs: ReportCaseInputs,
+) -> list[str]:
+    node = LogCaseInputClaimOutcomesNode(readings=readings)
+    with caplog.at_level(logging.INFO):
+        result = BTTestScenario().run(
+            node,
+            activity=SimpleNamespace(activity_id=_ACTIVITY, actor_id=_SENDER),
+            case_id=_CASE,
+            report_case_inputs=inputs,
+        )
+    assert result.status.name == "SUCCESS", result.feedback_message
+    return [
+        r.getMessage()
+        for r in caplog.records
+        if r.levelno == logging.INFO
+        and r.getMessage().startswith("LogCaseInputClaimOutcomesNode:")
+    ]
+
+
+@pytest.mark.spec("CSAF-04-012")
+def test_case_creation_logs_each_applied_and_overridden_value(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    inputs = ReportCaseInputs(
+        name="Report",
+        outcomes={
+            "name": ClaimOutcome.OVERRIDDEN,
+            "vulnerabilities[0].disclosure_date": ClaimOutcome.APPLIED,
+        },
+        filled_from_document=True,
+    )
+
+    overridden, applied = _logged_outcomes(
+        caplog, [_reading("csaf_vulnerability_report")], inputs
+    )
+
+    assert overridden.startswith(
+        "LogCaseInputClaimOutcomesNode: overridden 'name' ="
+        ' "title csaf_vulnerability_report"'
+    )
+    assert applied.startswith(
+        "LogCaseInputClaimOutcomesNode: applied"
+        " 'vulnerabilities[0].disclosure_date' ="
+        ' "2026-11-21T12:00:00.000000+00:00"'
+    )
+    for message in (overridden, applied):
+        assert f"for case '{_CASE}'" in message
+        assert _ACTIVITY in message
+        assert _SENDER in message
+        assert message.endswith("(CSAF-04-012)")
+
+
+@pytest.mark.parametrize(
+    ("readings", "filled"),
+    [
+        ([_reading("csaf_vulnerability_report")], False),
+        ([_reading("csaf_security_advisory")], True),
+        ([], True),
+    ],
+    ids=["inputs-not-from-the-document", "no-filling-reading", "no-reading"],
+)
+def test_case_creation_logs_nothing_when_no_document_filled_it(
+    caplog: pytest.LogCaptureFixture,
+    readings: list[ClaimsReading],
+    filled: bool,
+) -> None:
+    inputs = ReportCaseInputs(
+        outcomes={"name": ClaimOutcome.APPLIED} if filled else {},
+        filled_from_document=filled,
+    )
+
+    assert _logged_outcomes(caplog, readings, inputs) == []
+
+
+def test_an_outcome_for_a_value_never_stated_is_a_warning_not_a_line(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """A mapping fault is logged at WARNING; the case is never undone for it."""
+    inputs = ReportCaseInputs(
+        outcomes={"summary": ClaimOutcome.APPLIED}, filled_from_document=True
+    )
+
+    assert (
+        _logged_outcomes(
+            caplog, [_reading("csaf_vulnerability_report")], inputs
+        )
+        == []
+    )
+    [warning] = [
+        r
+        for r in caplog.records
+        if r.levelno == logging.WARNING
+        and r.getMessage().startswith("LogCaseInputClaimOutcomesNode:")
+    ]
+    assert "names 'summary'" in warning.getMessage()

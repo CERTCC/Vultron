@@ -58,7 +58,7 @@ _CLOSED = "https://example.org/actors/closed"
 _EMBARGO_ID = f"{_CASE_ID}/embargoes/e1"
 
 
-@pytest.fixture()
+@pytest.fixture
 def dl() -> SqliteDataLayer:
     return SqliteDataLayer("sqlite:///:memory:", actor_id=_SENDER)
 
@@ -292,7 +292,7 @@ def _entry(
 ) -> CaseLedgerEntry:
     return make(
         CaseLedgerEntry,
-        case_id=_CASE_ID,
+        context=_CASE_ID,
         log_index=log_index,
         log_object_id=object_id,
         semantic_type=semantic_type,
@@ -567,4 +567,5 @@ def test_the_reason_names_the_condition_a_sender_misses(
         if fragment is None:
             assert why is None, actor_id
         else:
-            assert why is not None and fragment in why, (actor_id, why)
+            assert why is not None, (actor_id, why)
+            assert fragment in why, (actor_id, why)

@@ -56,7 +56,7 @@ def _view() -> ReceivedActivityView:
 
 
 @pytest.mark.spec("DL-06-001")
-def test_the_view_reads_like_the_activity_it_wraps():
+def test_the_view_reads_like_the_activity_it_wraps() -> None:
     view = _view()
 
     assert view.type_ == "Create"
@@ -66,7 +66,7 @@ def test_the_view_reads_like_the_activity_it_wraps():
 
 @pytest.mark.spec("DL-06-001")
 @pytest.mark.spec("DL-06-004")
-def test_the_view_hands_out_no_model_and_passes_for_none():
+def test_the_view_hands_out_no_model_and_passes_for_none() -> None:
     """No attribute of the view reaches the wrapped model, and the view is
     no model a Pydantic field or a reply would take (ADR-0149)."""
     view = _view()
@@ -82,7 +82,7 @@ def test_the_view_hands_out_no_model_and_passes_for_none():
 
 
 @pytest.mark.spec("DL-06-001")
-def test_assigning_to_the_view_or_to_a_nested_object_raises():
+def test_assigning_to_the_view_or_to_a_nested_object_raises() -> None:
     view = _view()
 
     with pytest.raises(VultronReadOnlyViewError):
@@ -94,7 +94,7 @@ def test_assigning_to_the_view_or_to_a_nested_object_raises():
 
 
 @pytest.mark.spec("DL-06-001")
-def test_collections_are_read_only_copies():
+def test_collections_are_read_only_copies() -> None:
     view = _view()
 
     assert view.to == ("https://example.org/actors/receiver",)
@@ -105,7 +105,7 @@ def test_collections_are_read_only_copies():
         content_map["en"] = "changed"  # type: ignore[index]
 
 
-def test_nested_collections_are_read_only_copies():
+def test_nested_collections_are_read_only_copies() -> None:
     """A list, set or mapping inside a mapping is made read-only too.
 
     No core activity field holds an arbitrary nested mapping since its AS2
@@ -120,13 +120,13 @@ def test_nested_collections_are_read_only_copies():
         nested["keys"] = ()  # type: ignore[index]
 
 
-def test_read_only_leaves_an_immutable_value_as_it_is():
+def test_read_only_leaves_an_immutable_value_as_it_is() -> None:
     assert read_only("text") == "text"
     assert read_only(3) == 3
     assert read_only(None) is None
 
 
-def test_views_compare_by_the_model_they_wrap():
+def test_views_compare_by_the_model_they_wrap() -> None:
     activity = make(VultronActivity, type_="Create", actor=_ACTOR)
 
     assert ReceivedActivityView(activity) == ReceivedActivityView(activity)

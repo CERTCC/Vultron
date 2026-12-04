@@ -172,10 +172,11 @@ def impossible_state_reasons(status: object) -> list[str]:
     (RSH-09-004, RSH-09-012).  An empty list means the combination is possible.
 
     The PXA↔EM entailments (CSB-18-002..004) are deliberately out of scope: the
-    P, X and A events *cause* embargo termination, so a snapshot pairing them
-    with an active embargo is a legitimate intermediate rather than an
-    impossible state (``violation_pxa_em_entailment`` is not enforced on the
-    emit path for the same reason).
+    P and X events *cause* embargo termination, and in this codebase the A
+    event does too (RSH-03-007), so a snapshot pairing them with an active
+    embargo is a legitimate intermediate rather than an impossible state
+    (``violation_pxa_em_entailment`` is not enforced on the emit path for the
+    same reason).
     """
     rm = participant_status_rm_state(status)
     return [
@@ -331,7 +332,7 @@ def _guarded_write(
     method: Callable[..., Any], name: str
 ) -> Callable[..., Any]:
     @functools.wraps(method)
-    def _wrapper(self: Any, *args: Any, **kwargs: Any) -> Any:
+    def _wrapper(self: object, *args: Any, **kwargs: Any) -> object:
         for value in (*args, *kwargs.values()):
             for candidate in _participant_records(value):
                 record_id = _record_id(candidate)

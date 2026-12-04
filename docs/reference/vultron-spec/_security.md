@@ -20,6 +20,10 @@ The receiver gets the key from the actor profile of the author, and from no othe
 
 The `proof` stays in the activity when the CASE_MANAGER relays it or records it in the case ledger.
 A replica can thus check who wrote each ledger entry that it applies (SIG-04-001, SIG-04-002).
+An activity that embeds another act, such as an `Accept` of an `Invite`, carries that act exactly as its author sent it, with the author's own `proof`, or names the act by its id only (SIG-01-004).
+The same rule holds for an object that another actor wrote, such as a reporter's report: the activity carries the object exactly as the signed act that carried it had it, or names it by its id only.
+A receiver checks the `proof` of each embedded act against the key of the act's own author, and refuses the whole activity when one fails (SIG-03-006).
+So a reply proves both sides of an exchange: what the other actor sent, and that the replier answered it.
 HTTP Message Signatures on each delivery are not required; a production deployment can add them to authenticate the server that delivers a request.
 The reference implementation signs each activity that it sends, and its inbox refuses an activity whose `proof` is missing or does not verify.
 
@@ -57,9 +61,9 @@ This is the primary technical lever the protocol provides against inadvertent ov
 Duplicate delivery does not change state.
 
 **Ledger idempotency.** The canonical case ledger is append-only and hash-chained.
-A re-delivered `Announce(CaseLedgerEntry)` adds no second entry, and replaying entries a receiver already holds changes nothing.
+A re-delivered `Add(CaseLedgerEntry)` adds no second entry, and replaying entries a receiver already holds changes nothing.
 The ledger NAK path (`Reject(CaseLedgerEntry)`) and gap-fill replay provide recovery from missed entries.
-A participant's `Read(CaseLedgerEntry)` position statement recovers a missed last entry, which no later entry exposes as a gap; the CASE_MANAGER answers it only from an active participant ([SYNC-17-002](requirements/ledger-replication.md#sync-17-002)).
+A participant's `Read(<case>/ledger)` position statement recovers a missed last entry, which no later entry exposes as a gap; the CASE_MANAGER answers it only from an active participant ([SYNC-17-002](requirements/ledger-replication.md#sync-17-002)).
 The one exception is the resend of the Invites a participant still on the roster owes an answer to: an Invite carries no withheld case content, so an inert participant is resent its Invites too ([SYNC-20-001](requirements/ledger-replication.md#sync-20-001)).
 
 ```python exec="true" idprefix=""

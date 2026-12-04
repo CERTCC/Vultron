@@ -42,7 +42,7 @@ as_CollectionRef: TypeAlias = ActivityStreamRef[as_Collection]
 as_OrderedCollectionRef: TypeAlias = ActivityStreamRef[as_OrderedCollection]
 
 
-def main():
+def main() -> None:
     print_object_examples()
 
 

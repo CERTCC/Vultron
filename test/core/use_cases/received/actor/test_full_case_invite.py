@@ -23,6 +23,7 @@ import pytest
 from test.core.use_cases.received.actor.test_case_joining_replies import (  # noqa: F401
     _full_case_invite_at,
     _full_case_reply_at,
+    _JoiningCase,
     _ledger_tail,
     _rm_history,
     joining_case,
@@ -39,7 +40,10 @@ from vultron.core.models.ledger_position import LedgerPosition
 from vultron.core.models.protocol_pair import (
     INVITE_ACTOR_TO_FULL_CASE_REPLY_TYPES,
 )
-from vultron.core.models.use_case_result import HandlerDisposition
+from vultron.core.models.use_case_result import (
+    HandlerDisposition,
+    HandlerResult,
+)
 from vultron.core.states.rm import RM
 from vultron.core.sync_helpers import (
     ledger_position_refusal,
@@ -54,6 +58,7 @@ from vultron.wire.as2.factories import (
     rm_invite_to_full_case_activity,
 )
 from vultron.wire.as2.parser import parse_activity
+from vultron.wire.as2.vocab.base.objects.activities.transitive import as_Invite
 from vultron.wire.as2.vocab.base.objects.actors import as_Organization
 from vultron.wire.as2.vocab.objects.vulnerability_case import (
     as_VulnerabilityCase,
@@ -64,8 +69,9 @@ _HASH = "ab" * 32
 
 @pytest.mark.spec("CM-11-031")
 @pytest.mark.spec("CM-11-010")
+@pytest.mark.spec("RF-08-005")
 def test_stub_accept_sends_announce_then_replay_then_full_case_invite(
-    joining_case,  # noqa: F811
+    joining_case: _JoiningCase,  # noqa: F811
 ) -> None:
     """Announce, then the ledger replay, then the Invite carrying the tail."""
     manager = MagicMock()
@@ -73,14 +79,13 @@ def test_stub_accept_sends_announce_then_replay_then_full_case_invite(
     manager.attach_mock(joining_case.sync_port, "sync")
     invitee_id = joining_case.invitee_id
 
-    joining_case.route(
-        rm_accept_invite_to_case_activity(
-            joining_case.stub_invite,
-            actor=invitee_id,
-            to=[joining_case.case_actor_id],
-            at=authored_at(),
-        )
+    accept = rm_accept_invite_to_case_activity(
+        joining_case.stub_invite,
+        actor=invitee_id,
+        to=[joining_case.case_actor_id],
+        at=authored_at(),
     )
+    joining_case.route(accept)
 
     ordered = [
         (name, kwargs)
@@ -91,7 +96,7 @@ def test_stub_accept_sends_announce_then_replay_then_full_case_invite(
             "trigger.invite_actor_to_full_case",
         }
         or (
-            name == "sync.send_announce_log_entry"
+            name == "sync.send_add_log_entry"
             and invitee_id in kwargs.get("to", [])
         )
     ]
@@ -101,8 +106,8 @@ def test_stub_accept_sends_announce_then_replay_then_full_case_invite(
     invite_at = names.index("trigger.invite_actor_to_full_case")
     # Everything replayed before the Invite is the history it follows; the one
     # send after it is the fan-out of the Invite's own ledger entry.
-    assert names[:invite_at].count("sync.send_announce_log_entry") >= 2, names
-    assert names[invite_at + 1 :] == ["sync.send_announce_log_entry"], names
+    assert names[:invite_at].count("sync.send_add_log_entry") >= 2, names
+    assert names[invite_at + 1 :] == ["sync.send_add_log_entry"], names
 
     entries = _ledger_tail(joining_case)
     invite_entry = next(
@@ -112,11 +117,15 @@ def test_stub_accept_sends_announce_then_replay_then_full_case_invite(
     invite_kwargs = ordered[invite_at][1]
     assert invite_kwargs["ledger_log_index"] == floor_entry.log_index
     assert invite_kwargs["ledger_entry_hash"] == floor_entry.entry_hash
+    # The case copy and the full-case Invite both follow from the Accept,
+    # so each names it (RF-08-005, ADR-0204).
+    assert ordered[0][1]["in_reply_to"] == accept.id_
+    assert invite_kwargs["in_reply_to"] == accept.id_
 
 
 @pytest.mark.spec("CM-11-010")
 def test_a_resumed_join_does_not_send_a_second_full_case_invite(
-    joining_case,  # noqa: F811
+    joining_case: _JoiningCase,  # noqa: F811
 ) -> None:
     accept = rm_accept_invite_to_case_activity(
         joining_case.stub_invite,
@@ -159,7 +168,9 @@ def test_full_case_invite_carries_the_position_as_its_ledger_position() -> (
 
 @pytest.mark.spec("CM-11-035")
 @pytest.mark.spec("CM-11-012")
-def test_reply_position_check_against_the_floor(joining_case) -> None:  # noqa: F811
+def test_reply_position_check_against_the_floor(
+    joining_case: _JoiningCase,  # noqa: F811
+) -> None:
     entries = _ledger_tail(joining_case)
     dl = joining_case.dl
     case_id = joining_case.case.id_
@@ -167,7 +178,7 @@ def test_reply_position_check_against_the_floor(joining_case) -> None:  # noqa: 
         log_index=entries[1].log_index, entry_hash=entries[1].entry_hash
     )
 
-    def refusal(position: LedgerPosition):
+    def refusal(position: LedgerPosition) -> str | None:
         return ledger_position_refusal(
             case_id, dl, position=position, floor=floor
         )
@@ -220,7 +231,7 @@ def test_empty_ledger_position_is_minus_one_and_the_genesis_hash() -> None:
 
 @pytest.mark.spec("CM-11-012")
 def test_reply_from_an_actor_the_invite_did_not_ask_is_refused(
-    joining_case,  # noqa: F811
+    joining_case: _JoiningCase,  # noqa: F811
 ) -> None:
     tail = _ledger_tail(joining_case)[-1]
     invite = _full_case_invite_at(
@@ -239,7 +250,7 @@ def test_reply_from_an_actor_the_invite_did_not_ask_is_refused(
 @pytest.mark.spec("CM-11-036")
 @pytest.mark.parametrize("kind", ["accept", "tentative_reject", "reject"])
 def test_a_reply_from_a_participant_that_has_not_joined_is_refused(
-    joining_case,  # noqa: F811
+    joining_case: _JoiningCase,  # noqa: F811
     kind: str,
 ) -> None:
     """Only a joined participant judges the case; the refusal writes nothing."""
@@ -264,7 +275,9 @@ def test_a_reply_from_a_participant_that_has_not_joined_is_refused(
 
 
 @pytest.mark.spec("CM-11-012")
-def test_a_refused_reply_writes_no_ledger_entry(joining_case) -> None:  # noqa: F811
+def test_a_refused_reply_writes_no_ledger_entry(
+    joining_case: _JoiningCase,  # noqa: F811
+) -> None:
     entries = _ledger_tail(joining_case)
     invite = _full_case_invite_at(
         joining_case,
@@ -285,7 +298,7 @@ def test_a_refused_reply_writes_no_ledger_entry(joining_case) -> None:  # noqa: 
 
 @pytest.mark.spec("CM-11-034")
 def test_a_reply_is_recorded_in_the_ledger_with_its_position(
-    joining_case,  # noqa: F811
+    joining_case: _JoiningCase,  # noqa: F811
 ) -> None:
     tail = _ledger_tail(joining_case)[-1]
     invite = _full_case_invite_at(
@@ -309,7 +322,7 @@ def test_a_reply_is_recorded_in_the_ledger_with_its_position(
 
 @pytest.mark.spec("CM-11-007")
 def test_replies_to_the_full_case_invite_are_distinct_semantics(
-    joining_case,  # noqa: F811
+    joining_case: _JoiningCase,  # noqa: F811
 ) -> None:
     tail = _ledger_tail(joining_case)[-1]
     invite = _full_case_invite_at(
@@ -327,7 +340,7 @@ def test_replies_to_the_full_case_invite_are_distinct_semantics(
 @pytest.mark.spec("VAM-04-012")
 @pytest.mark.spec("SYNC-18-003")
 def test_a_reply_with_an_unparseable_position_is_refused_at_the_edge(
-    joining_case,  # noqa: F811
+    joining_case: _JoiningCase,  # noqa: F811
 ) -> None:
     tail = _ledger_tail(joining_case)[-1]
     invite = _full_case_invite_at(
@@ -348,7 +361,7 @@ def test_a_reply_with_an_unparseable_position_is_refused_at_the_edge(
 @pytest.mark.spec("RSH-06-006")
 @pytest.mark.spec("RSH-08-002")
 @pytest.mark.parametrize(
-    "second,expected_rm,expected_disposition,new_records",
+    ("second", "expected_rm", "expected_disposition", "new_records"),
     [
         # CONFIRMATION: idempotent, RM stays VALID, nothing new recorded.
         ("accept", RM.VALID, HandlerDisposition.SKIPPED, 0),
@@ -358,7 +371,7 @@ def test_a_reply_with_an_unparseable_position_is_refused_at_the_edge(
     ids=["confirmation", "gap"],
 )
 def test_confirmation_and_gap_replies_are_accepted(
-    joining_case,  # noqa: F811
+    joining_case: _JoiningCase,  # noqa: F811
     second: str,
     expected_rm: RM,
     expected_disposition: HandlerDisposition,
@@ -406,7 +419,7 @@ def test_confirmation_and_gap_replies_are_accepted(
 
 @pytest.mark.spec("RSH-06-006")
 def test_a_regression_reply_is_refused_before_receipt(
-    joining_case,  # noqa: F811
+    joining_case: _JoiningCase,  # noqa: F811
 ) -> None:
     """A backward move (VALID→INVALID) is refused before any receipt (RSH-06-006)."""
     tail = _ledger_tail(joining_case)[-1]
@@ -461,7 +474,7 @@ def test_stored_invite_floor_is_the_invites_ledger_position() -> None:
 
 @pytest.mark.spec("CM-11-010")
 def test_an_invite_for_another_case_or_invitee_does_not_suppress_the_invite(
-    joining_case,  # noqa: F811
+    joining_case: _JoiningCase,  # noqa: F811
 ) -> None:
     """Once per participant per case: other Invites are not this one."""
     position = LedgerPosition(log_index=0, entry_hash=_HASH)
@@ -505,7 +518,9 @@ _INVITEE_STORE_ID = "https://example.org/actors/vendor-join"
 _IMPOSTOR_ID = "https://example.org/actors/impostor"
 
 
-def _full_case_invite_from(joining, sender: str, suffix: str):
+def _full_case_invite_from(
+    joining: _JoiningCase, sender: str, suffix: str
+) -> as_Invite:
     """A full-case Invite to the invitee, claiming to come from *sender*."""
     return rm_invite_to_full_case_activity(
         make(as_Organization, id_=joining.invitee_id),
@@ -518,19 +533,24 @@ def _full_case_invite_from(joining, sender: str, suffix: str):
     )
 
 
-def _receive_as_invitee(dl, joining, invite):
+def _receive_as_invitee(
+    dl: SqliteDataLayer, joining: _JoiningCase, invite: as_Invite
+) -> HandlerResult:
     return route_received(dl, invite, receiving_actor_id=joining.invitee_id)
 
 
 @pytest.fixture
-def invitee_with_replica(joining_case):  # noqa: F811
+def invitee_with_replica(joining_case: _JoiningCase) -> SqliteDataLayer:  # noqa: F811
     """The invitee's own store, holding the case replica the Announce seeded."""
     dl = SqliteDataLayer(
         "sqlite:///:memory:", actor_id=joining_case.invitee_id
     )
     case = joining_case.dl.read(joining_case.case.id_)
+    assert isinstance(case, as_VulnerabilityCase)
     for participant_id in case.actor_participant_index.values():
-        dl.save(joining_case.dl.read(participant_id))
+        participant = joining_case.dl.read(participant_id)
+        assert participant is not None
+        dl.save(participant)
     dl.save(case)
     return dl
 
@@ -538,8 +558,8 @@ def invitee_with_replica(joining_case):  # noqa: F811
 @pytest.mark.spec("CM-11-032")
 @pytest.mark.spec("HP-01-006")
 def test_a_full_case_invite_from_the_case_manager_is_accepted(
-    joining_case,  # noqa: F811
-    invitee_with_replica,
+    joining_case: _JoiningCase,  # noqa: F811
+    invitee_with_replica: SqliteDataLayer,
 ) -> None:
     """The case's CASE_MANAGER is the one sender the invitee accepts."""
     invite = _full_case_invite_from(
@@ -554,8 +574,8 @@ def test_a_full_case_invite_from_the_case_manager_is_accepted(
 @pytest.mark.spec("CM-11-032")
 @pytest.mark.spec("HP-01-006")
 def test_a_full_case_invite_from_another_actor_is_refused_and_writes_nothing(
-    joining_case,  # noqa: F811
-    invitee_with_replica,
+    joining_case: _JoiningCase,  # noqa: F811
+    invitee_with_replica: SqliteDataLayer,
 ) -> None:
     """Any sender other than the CASE_MANAGER is refused past intake."""
     invite = _full_case_invite_from(joining_case, _IMPOSTOR_ID, "forged")

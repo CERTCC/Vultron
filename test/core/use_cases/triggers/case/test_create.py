@@ -23,6 +23,8 @@ Spec: specs/triggerable-behaviors.yaml TRIG-09.
 
 import json
 import re
+from collections.abc import Iterator
+from typing import Never
 
 import pytest
 
@@ -94,7 +96,7 @@ from vultron.wire.as2.vocab.objects.vulnerability_report import (
 # ---------------------------------------------------------------------------
 
 
-def _make_actor_dl(actor_name: str):
+def _make_actor_dl(actor_name: str) -> tuple[as_Service, SqliteDataLayer]:
     """Create an as_Service actor and a matching per-actor SqliteDataLayer."""
     actor = make(as_Service, name=actor_name)
     actor_id = actor.id_
@@ -105,7 +107,7 @@ def _make_actor_dl(actor_name: str):
     return actor, dl
 
 
-def _activity_in_outbox(actor, dl: SqliteDataLayer) -> bool:
+def _activity_in_outbox(actor: as_Service, dl: SqliteDataLayer) -> bool:
     """Check if actor's outbox has any items queued."""
     return len(dl.outbox_list()) > 0
 
@@ -132,7 +134,9 @@ def _use_case(
     )
 
 
-def _get_outbox_activity_id(actor, dl: SqliteDataLayer) -> str | None:
+def _get_outbox_activity_id(
+    actor: as_Service, dl: SqliteDataLayer
+) -> str | None:
     """Return the first activity ID in actor's outbox."""
     items = dl.outbox_list()
     return items[0] if items else None
@@ -147,7 +151,7 @@ class TestSvcCreateCaseUseCase:
     """SvcCreateCaseUseCase creates a as_VulnerabilityCase and queues activity."""
 
     @pytest.fixture(autouse=True)
-    def setup(self):
+    def setup(self) -> Iterator[None]:
         """Set up actor and in-memory DataLayer."""
         self.actor, self.dl = _make_actor_dl("Vendor Co")
         yield
@@ -155,7 +159,9 @@ class TestSvcCreateCaseUseCase:
         reset_datalayer(self.actor.id_)
 
     @pytest.mark.spec("CLP-08-002")
-    def test_create_case_trigger_anchors_the_genesis_hash_to_the_owner(self):
+    def test_create_case_trigger_anchors_the_genesis_hash_to_the_owner(
+        self,
+    ) -> None:
         """The owner's own creation path hashes on the owner (ADR-0117).
 
         The proposal path is pinned to the same formula in
@@ -184,7 +190,9 @@ class TestSvcCreateCaseUseCase:
         )
 
     @pytest.mark.spec("OID-01-006")
-    def test_a_slash_configured_creator_stores_the_canonical_owner(self):
+    def test_a_slash_configured_creator_stores_the_canonical_owner(
+        self,
+    ) -> None:
         """An actor whose own record id ends in a slash executes under that
         id, which no type normalises, so the case and the creator's
         participant record store it normalised rather than refusing it
@@ -208,7 +216,7 @@ class TestSvcCreateCaseUseCase:
         assert case.attributed_to == canonical
         assert list(case.actor_participant_index) == [canonical]
 
-    def test_create_case_happy_path_without_report(self):
+    def test_create_case_happy_path_without_report(self) -> None:
         """SvcCreateCaseUseCase creates a case and queues CreateCaseActivity."""
         request = CreateCaseTriggerRequest(
             actor_id=self.actor.id_,
@@ -245,7 +253,7 @@ class TestSvcCreateCaseUseCase:
         activity_dict = activity_of(result)
         assert activity_dict.get("type") == "Create"
 
-    def test_create_case_with_linked_report(self):
+    def test_create_case_with_linked_report(self) -> None:
         """SvcCreateCaseUseCase links a report to the new case."""
         # Create a report first
         report = make(
@@ -284,7 +292,7 @@ class TestSvcCreateCaseUseCase:
         assert _activity_in_outbox(self.actor, self.dl)
         assert result.activity is not None
 
-    def test_create_case_raises_when_actor_not_found(self):
+    def test_create_case_raises_when_actor_not_found(self) -> None:
         """SvcCreateCaseUseCase raises VultronNotFoundError when actor not found."""
         request = CreateCaseTriggerRequest(
             actor_id="https://example.org/nonexistent",
@@ -294,7 +302,7 @@ class TestSvcCreateCaseUseCase:
         with pytest.raises(VultronNotFoundError, match="Actor"):
             run_in_act(_use_case(self.dl, request))
 
-    def test_create_case_raises_when_report_not_found(self):
+    def test_create_case_raises_when_report_not_found(self) -> None:
         """SvcCreateCaseUseCase raises VultronNotFoundError when report_id not found."""
         request = CreateCaseTriggerRequest(
             actor_id=self.actor.id_,
@@ -305,7 +313,7 @@ class TestSvcCreateCaseUseCase:
         with pytest.raises(VultronNotFoundError, match="VulnerabilityReport"):
             run_in_act(_use_case(self.dl, request))
 
-    def test_create_case_raises_when_report_wrong_type(self):
+    def test_create_case_raises_when_report_wrong_type(self) -> None:
         """SvcCreateCaseUseCase raises VultronValidationError when report_id is
         not a VulnerabilityReport."""
         # Create a wrong type object (as_VulnerabilityCase instead)
@@ -327,7 +335,7 @@ class TestSvcCreateCaseUseCase:
         ):
             run_in_act(_use_case(self.dl, request))
 
-    def test_create_case_outbox_activity_addressed_to_case_actor(self):
+    def test_create_case_outbox_activity_addressed_to_case_actor(self) -> None:
         """Activity is addressed to the Case Actor only when ``to`` is set (PCR-08-001)."""
         case_actor = make(as_Service, name="Case Actor")
         self.dl.create(case_actor)
@@ -368,7 +376,7 @@ class TestSvcCreateCaseUseCase:
     @pytest.mark.spec("CM-02-014")
     @pytest.mark.spec("CM-02-015")
     @pytest.mark.spec("BT-10-002")
-    def test_create_case_trigger_registers_owner_and_manager(self):
+    def test_create_case_trigger_registers_owner_and_manager(self) -> None:
         """SvcCreateCaseUseCase registers CASE_OWNER+CASE_MANAGER participant (CM-02-014, CM-02-015)."""
         from vultron.core.participants.authority import resolve_case_manager_id
         from vultron.enums.roles import CVDRole
@@ -413,7 +421,7 @@ class TestSvcCreateCaseUseCase:
         )
 
     @pytest.mark.spec("HP-08-008")
-    def test_create_case_owner_status_add_is_applied(self):
+    def test_create_case_owner_status_add_is_applied(self) -> None:
         """The creator's CASE_OWNER+CASE_MANAGER record names its case, so
         its own Add(ParticipantStatus), received on its own store, acts on
         that case and the status is appended (HP-08-008, #4961)."""
@@ -476,7 +484,7 @@ class TestSvcCreateCaseUseCase:
             RM.RECEIVED,
         ]
 
-    def test_create_case_activity_queued_in_delivery_queue(self):
+    def test_create_case_activity_queued_in_delivery_queue(self) -> None:
         """SvcCreateCaseUseCase queues activity in delivery queue for outbox_handler."""
         request = CreateCaseTriggerRequest(
             actor_id=self.actor.id_,
@@ -499,7 +507,9 @@ class TestSvcCreateCaseUseCase:
 
     @pytest.mark.spec("OX-08-001")
     @pytest.mark.parametrize("to", [None, []], ids=["absent", "empty"])
-    def test_create_case_with_no_recipient_queues_nothing(self, to):
+    def test_create_case_with_no_recipient_queues_nothing(
+        self, to: list | None
+    ) -> None:
         """With no ``to`` the case is created but no ``Create`` is queued.
 
         The outbox refuses an activity addressed to no one (OX-08-001), so a
@@ -529,7 +539,7 @@ class TestSvcCreateCaseUseCase:
 _CARRIED: dict[str, tuple[str, type[CoreObject]]] = {
     "create_case": ("object", VulnerabilityCase),
     "add_report_to_case": ("object", VulnerabilityReport),
-    "create_case_participant": ("object", CaseParticipant),
+    "add_case_participant_to_case": ("object", CaseParticipant),
     "add_participant_status_to_participant": ("target", CaseParticipant),
     "add_case_status_to_case": ("object", CaseStatus),
 }
@@ -557,7 +567,7 @@ def _rebuild_case_file(
             # from its own entry (ADR-0157).
             record = case_naming_its_records(record)
         records[record.id_] = record
-        case = records.get(entry.case_id)
+        case = records.get(entry.context)
         if isinstance(case, VulnerabilityCase):
             case.ledger_position = LedgerPosition(
                 log_index=entry.log_index, entry_hash=entry.entry_hash
@@ -569,7 +579,7 @@ class TestCreateCaseTriggerLedger:
     """The trigger commits the case's creation entries (CLP-07-013, #4440)."""
 
     @pytest.fixture(autouse=True)
-    def setup(self):
+    def setup(self) -> Iterator[None]:
         self.actor, self.dl = _make_actor_dl("Vendor Co")
         self.report = make(as_VulnerabilityReport, name="Report", content="r")
         self.dl.create(self.report)
@@ -596,11 +606,13 @@ class TestCreateCaseTriggerLedger:
     @pytest.mark.spec("CLP-07-013")
     @pytest.mark.spec("CM-22-003")
     @pytest.mark.parametrize("to", [None, [_RECIPIENT]], ids=["local", "sent"])
-    def test_commits_genesis_then_an_entry_per_record(self, to):
+    def test_commits_genesis_then_an_entry_per_record(
+        self, to: list[str] | None
+    ) -> None:
         """The creator's record is created whole, with its one status.
 
         The owner holds one status, so its record is one
-        ``create_case_participant`` entry and no status entry follows it
+        ``add_case_participant_to_case`` entry and no status entry follows it
         (CLP-07-013).
         """
         case = self._create(to=to)
@@ -610,27 +622,44 @@ class TestCreateCaseTriggerLedger:
         assert [e.semantic_type for e in entries] == [
             "create_case",
             "add_report_to_case",
-            "create_case_participant",
+            "add_case_participant_to_case",
             "add_case_status_to_case",
         ]
         assert [
             (e.semantic_type, e.log_object_id) for e in entries
         ] == creation_entry_sequence(self.dl, case)
 
+    @pytest.mark.spec("RF-08-005")
+    @pytest.mark.spec("CM-24-023")
+    @pytest.mark.spec("RF-08-006")
+    def test_a_creation_by_trigger_threads_on_its_create(self) -> None:
+        """The ``Create`` starts the thread and names nothing; each opening
+        record follows it and names it (RF-08-005, ADR-0204)."""
+        case = self._create(report=False)
+
+        genesis, *records = ledger_entries(self.dl, case.id_)
+        assert genesis.semantic_type == "create_case"
+        assert "inReplyTo" not in genesis.payload_snapshot
+        assert records
+        assert {
+            e.semantic_type: e.payload_snapshot.get("inReplyTo")
+            for e in records
+        } == {e.semantic_type: genesis.payload_snapshot["id"] for e in records}
+
     @pytest.mark.spec("CLP-07-013")
-    def test_a_case_with_no_report_commits_no_report_entry(self):
+    def test_a_case_with_no_report_commits_no_report_entry(self) -> None:
         case = self._create(report=False)
 
         assert [
             e.semantic_type for e in ledger_entries(self.dl, case.id_)
         ] == [
             "create_case",
-            "create_case_participant",
+            "add_case_participant_to_case",
             "add_case_status_to_case",
         ]
 
     @pytest.mark.spec("CLP-07-013")
-    def test_every_entry_is_authored_by_the_case_manager(self):
+    def test_every_entry_is_authored_by_the_case_manager(self) -> None:
         from vultron.core.participants.authority import (
             resolve_case_manager_id,
         )
@@ -647,7 +676,7 @@ class TestCreateCaseTriggerLedger:
     @pytest.mark.spec("CLP-07-013")
     def test_the_case_rebuilt_from_its_ledger_is_the_managers_case_file(
         self,
-    ):
+    ) -> None:
         case = self._create(to=[_RECIPIENT])
 
         rebuilt = _rebuild_case_file(ledger_entries(self.dl, case.id_))
@@ -665,7 +694,7 @@ class TestCreateCaseTriggerLedger:
 
     @pytest.mark.spec("CLP-07-011")
     @pytest.mark.spec("CLP-02-013")
-    def test_the_sent_create_is_the_genesis_entry(self):
+    def test_the_sent_create_is_the_genesis_entry(self) -> None:
         """One activity, delivered and ledgered (ADR-0157): the ``Create`` the
         outbox delivers is the genesis entry's snapshot, key order included."""
         case = self._create(to=[_RECIPIENT])
@@ -683,7 +712,7 @@ class TestCreateCaseTriggerLedger:
         assert json.dumps(body) == json.dumps(genesis.payload_snapshot)
 
     @pytest.mark.spec("SYNC-16-005")
-    def test_the_case_names_the_tail_its_creation_entries_left(self):
+    def test_the_case_names_the_tail_its_creation_entries_left(self) -> None:
         """After the creation commits, the stored case names its chain tail."""
         case = self._create(to=[_RECIPIENT])
 
@@ -695,7 +724,7 @@ class TestCreateCaseTriggerLedger:
         assert_case_at_chain_tail(self.dl, case.id_)
 
     @pytest.mark.spec("SYNC-16-017")
-    def test_the_genesis_entry_carries_the_case_before_it(self):
+    def test_the_genesis_entry_carries_the_case_before_it(self) -> None:
         """No entry's hash depends on itself (AC-3 of #5091).
 
         The genesis ``Create`` carries the case at the empty ledger, though the
@@ -718,7 +747,7 @@ class TestCreateCaseTriggerLedger:
         assert case_snapshot_position_violations(entries, self.actor.id_) == []
 
     @pytest.mark.spec("CLP-07-013")
-    def test_the_create_is_the_only_outbox_item(self):
+    def test_the_create_is_the_only_outbox_item(self) -> None:
         """The creator is the case's only participant, so no entry is sent.
 
         The entries fan out to the case's other participants, of which a new
@@ -734,7 +763,9 @@ class TestCreateCaseTriggerLedger:
     @pytest.mark.parametrize(
         "missing", ["wire_render_port", "sync_port"], ids=lambda m: m
     )
-    def test_a_missing_port_refuses_before_anything_is_written(self, missing):
+    def test_a_missing_port_refuses_before_anything_is_written(
+        self, missing: str
+    ) -> None:
         """A trigger that could not commit the entries writes no case.
 
         The ports are a composition fault, so the tree refuses before its
@@ -790,14 +821,14 @@ class TestCreateCaseTriggerLedger:
         [
             (0, "create_case"),
             (1, "add_report_to_case"),
-            (2, "create_case_participant"),
+            (2, "add_case_participant_to_case"),
             (3, "add_case_status_to_case"),
         ],
         ids=lambda v: v if isinstance(v, str) else None,
     )
     def test_a_creation_entry_that_fails_keeps_nothing_of_the_case(
-        self, monkeypatch, allowed, failing
-    ):
+        self, monkeypatch: pytest.MonkeyPatch, allowed: int, failing: str
+    ) -> None:
         """AC-1, AC-3: no record of the case outlives a failed entry (#4442).
 
         The creation is one act (ADR-0146): the case, the creator's record,
@@ -819,7 +850,9 @@ class TestCreateCaseTriggerLedger:
 
     @pytest.mark.spec("DL-02-004")
     @pytest.mark.spec("CLP-07-013")
-    def test_delivery_is_never_told_of_a_rolled_back_create(self, monkeypatch):
+    def test_delivery_is_never_told_of_a_rolled_back_create(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         """A ``Create`` whose case is rolled back is never offered for delivery.
 
         The outbox monitor learns of a queued item only after the block
@@ -847,8 +880,8 @@ class TestCreateCaseTriggerLedger:
     @pytest.mark.spec("SYNC-09-002")
     @pytest.mark.spec("CP-09-009")
     def test_the_create_is_queued_before_the_creation_entries(
-        self, monkeypatch
-    ):
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         """The entries record a case whose creation was sent (ADR-0119)."""
         from test.support.ledger import record_sends_and_commits
         from vultron.core.models.activity_ids import derived_activity_id
@@ -867,34 +900,36 @@ class TestCreateCaseTriggerLedger:
         assert [kind for kind, _ in events[1:]] == [
             "create_case",
             "add_report_to_case",
-            "create_case_participant",
+            "add_case_participant_to_case",
             "add_case_status_to_case",
         ]
 
     @pytest.mark.spec("CLP-07-013")
     def test_a_create_the_outbox_cannot_take_keeps_nothing_of_the_case(
-        self, monkeypatch
-    ):
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         """A failed outbox write rolls the creation back.
 
         The ``Create`` is queued before the creation entries (ADR-0119), so
         when the queue write fails no entry is committed, and the case
-        written ahead of it is rolled back with it (ADR-0146).
+        written ahead of it is rolled back with it (ADR-0146).  The store
+        fault is ours, so the trigger raises an internal error, never the
+        client's 422 (BTND-09-004).
         """
         from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 
-        def _refuse(_self, _activity_id):
+        def _refuse(_self: SqliteDataLayer, _activity_id: str) -> Never:
             raise RuntimeError("outbox unavailable")
 
         monkeypatch.setattr(SqliteDataLayer, "outbox_append", _refuse)
-        with pytest.raises(VultronValidationError, match="UpdateActorOutbox"):
+        with pytest.raises(VultronBTInternalError, match="outbox unavailable"):
             self._create(to=[_RECIPIENT])
 
         self._assert_nothing_of_the_case_is_kept()
 
 
 @pytest.mark.spec("CLP-07-013")
-def test_the_trigger_and_proposal_trees_share_one_creation_commit():
+def test_the_trigger_and_proposal_trees_share_one_creation_commit() -> None:
     """Both creation paths compose the same commit node (#4440 AC-2).
 
     One node commits a new case's entries, so the two paths cannot drift

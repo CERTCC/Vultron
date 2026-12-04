@@ -58,22 +58,28 @@ from vultron.wire.as2 import factories as factories_package
 from vultron.wire.as2.factories import (
     VultronActivityConstructionError,
     add_case_reference_to_case_activity,
+    add_log_entry_activity,
     add_note_to_case_activity,
     add_participant_to_case_activity,
+    add_product_status_to_participant_activity,
+    add_product_to_participant_activity,
     add_report_to_case_activity,
     add_status_to_case_activity,
     add_status_to_participant_activity,
     add_vulnerability_item_to_case_activity,
-    announce_log_entry_activity,
     announce_vulnerability_case_activity,
     create_case_activity,
     create_embargo_consent_activity,
     create_embargo_event_activity,
-    create_participant_activity,
     create_processing_fault_activity,
     em_propose_embargo_activity,
     offer_case_participant_activity,
     offer_case_participant_role_activity,
+    offer_case_reference_to_case_activity,
+    offer_product_to_participant_activity,
+    offer_product_update_activity,
+    offer_vulnerability_item_to_case_activity,
+    offer_vulnerability_item_update_activity,
     rm_create_report_activity,
     rm_invite_to_case_activity,
     rm_submit_report_activity,
@@ -114,11 +120,11 @@ INTRODUCES: dict[
         lambda o: create_case_activity(o, actor=_ACTOR, at=authored_at()),
         _example_object("create_case"),
     ),
-    "create_participant_activity": (
-        lambda o: create_participant_activity(
+    "add_participant_to_case_activity": (
+        lambda o: add_participant_to_case_activity(
             o, target=_CASE, actor=_ACTOR, at=authored_at()
         ),
-        _example_object("create_participant"),
+        _example_object("add_participant_to_case"),
     ),
     "create_embargo_consent_activity": (
         lambda o: create_embargo_consent_activity(
@@ -166,6 +172,18 @@ INTRODUCES: dict[
         ),
         _example_object("add_case_reference_to_case"),
     ),
+    "add_product_to_participant_activity": (
+        lambda o: add_product_to_participant_activity(
+            o, _PARTICIPANT, _CASE, actor=_ACTOR, at=authored_at()
+        ),
+        _example_object("add_product_to_participant"),
+    ),
+    "add_product_status_to_participant_activity": (
+        lambda o: add_product_status_to_participant_activity(
+            o, _PARTICIPANT, _CASE, actor=_ACTOR, at=authored_at()
+        ),
+        _example_object("add_product_status_to_participant"),
+    ),
     "add_report_to_case_activity": (
         lambda o: add_report_to_case_activity(
             o, target=_CASE, actor=_ACTOR, at=authored_at()
@@ -174,21 +192,15 @@ INTRODUCES: dict[
     ),
     "add_status_to_case_activity": (
         lambda o: add_status_to_case_activity(
-            o, target=_CASE, actor=_ACTOR, at=authored_at()
+            o, case=_CASE, actor=_ACTOR, at=authored_at()
         ),
         _example_object("add_status_to_case"),
     ),
     "add_status_to_participant_activity": (
         lambda o: add_status_to_participant_activity(
-            o, target=_PARTICIPANT, actor=_ACTOR, at=authored_at()
+            o, participant=_PARTICIPANT, actor=_ACTOR, at=authored_at()
         ),
         _example_object("add_status_to_participant"),
-    ),
-    "add_participant_to_case_activity": (
-        lambda o: add_participant_to_case_activity(
-            o, target=_CASE, actor=_ACTOR, at=authored_at()
-        ),
-        _example_object("add_vendor_participant_to_case"),
     ),
     # First delivery of the object to its receiver, though not a Create/Add.
     "rm_submit_report_activity": (
@@ -209,17 +221,76 @@ INTRODUCES: dict[
         ),
         _example_object("announce_case"),
     ),
-    "announce_log_entry_activity": (
-        lambda o: announce_log_entry_activity(
+    "add_log_entry_activity": (
+        lambda o: add_log_entry_activity(
             o, actor=_ACTOR, to=[_PEER], at=authored_at()
         ),
-        _example_object("announce_case_ledger_entry"),
+        _example_object("add_case_ledger_entry"),
     ),
 }
 
 #: Factories that build the object they introduce from their arguments, so
 #: there is no object to pass as an id: ``(build, the slot it travels in)``.
 BUILDS_WHAT_IT_INTRODUCES: dict[str, tuple[Callable[[], as_Activity], str]] = {
+    # A content offer introduces the Add it builds, which carries the
+    # offered record inline in turn (CM-34-001, CM-34-003).
+    "offer_vulnerability_item_to_case_activity": (
+        lambda: offer_vulnerability_item_to_case_activity(
+            _example_object("add_vulnerability_item_to_case")(),
+            target=_CASE,
+            actor=_ACTOR,
+            to=[_PEER],
+            at=authored_at(),
+        ),
+        "object",
+    ),
+    "offer_case_reference_to_case_activity": (
+        lambda: offer_case_reference_to_case_activity(
+            _example_object("add_case_reference_to_case")(),
+            target=_CASE,
+            actor=_ACTOR,
+            to=[_PEER],
+            at=authored_at(),
+        ),
+        "object",
+    ),
+    # An update offer introduces the Update it builds, which carries the
+    # item's id and the fields it changes (CM-34-002).
+    "offer_vulnerability_item_update_activity": (
+        lambda: offer_vulnerability_item_update_activity(
+            _example_object("update_vulnerability_item")(),
+            target=_CASE,
+            actor=_ACTOR,
+            to=[_PEER],
+            at=authored_at(),
+        ),
+        "object",
+    ),
+    # A product offer introduces the Add it builds, which carries the
+    # product in full for the vendor's record (CM-36-005).
+    "offer_product_to_participant_activity": (
+        lambda: offer_product_to_participant_activity(
+            _example_object("add_product_to_participant")(),
+            _PARTICIPANT,
+            target=_CASE,
+            actor=_ACTOR,
+            to=[_PEER],
+            at=authored_at(),
+        ),
+        "object",
+    ),
+    # A product update offer introduces the Update it builds, which carries
+    # the product's id and the fields it changes (CM-36-005).
+    "offer_product_update_activity": (
+        lambda: offer_product_update_activity(
+            _example_object("update_product")(),
+            target=_CASE,
+            actor=_ACTOR,
+            to=[_PEER],
+            at=authored_at(),
+        ),
+        "object",
+    ),
     "offer_case_participant_activity": (
         lambda: offer_case_participant_activity(
             _PEER, target=_CASE, actor=_ACTOR, to=[_ACTOR], at=authored_at()
@@ -298,6 +369,8 @@ _ACTOR_REF = NoIntroduction(
 #: Factories that introduce no object, and why.
 INTRODUCES_NOTHING: dict[str, NoIntroduction] = {
     "accept_actor_recommendation_activity": _answers("offer"),
+    "accept_case_content_offer_activity": _answers("offer"),
+    "reject_case_content_offer_activity": _answers("offer"),
     "reject_actor_recommendation_activity": _answers("offer"),
     "accept_case_participant_offer_activity": _answers("offer"),
     "reject_case_participant_offer_activity": _answers("offer"),
@@ -305,7 +378,7 @@ INTRODUCES_NOTHING: dict[str, NoIntroduction] = {
     "reject_case_participant_role_activity": _answers("offer"),
     "accept_case_ownership_transfer_activity": _answers("offer"),
     "reject_case_ownership_transfer_activity": _answers("offer"),
-    "undo_case_ownership_transfer_activity": _answers("proposal"),
+    "undo_case_ownership_transfer_activity": _answers("offer"),
     "accept_case_proposal_activity": _answers("proposal"),
     "reject_case_proposal_activity": _answers("proposal"),
     "rm_accept_invite_to_case_activity": _answers("invite"),
@@ -322,35 +395,37 @@ INTRODUCES_NOTHING: dict[str, NoIntroduction] = {
     "rm_close_report_activity": _answers("offer"),
     # The entry it refuses is one the CASE_MANAGER holds.
     "reject_log_entry_activity": _held("entry"),
-    # Names, by reference, the entry it states it applied last: one the
-    # CASE_MANAGER holds (SYNC-17-001).
-    "read_ledger_entry_activity": _held("entry"),
-    # Names, by reference, the entry at the position it states, one the
-    # CASE_MANAGER holds; it takes only the case id and the position.
+    # Reads the case's ledger, an identity only, at the position of the
+    # entry it states it applied last: one the CASE_MANAGER holds
+    # (SYNC-17-001, ADR-0204).
+    "read_ledger_at_entry_activity": _held("entry"),
+    # Reads the case's ledger, an identity only, at a position; it takes
+    # only the case id and the position (SYNC-17-001, ADR-0204).
     "read_ledger_position_activity": NoIntroduction(
-        "names, by its ledger coordinates, an entry the receiver holds"
-    ),
-    # Names no entry at all, only the case the CASE_MANAGER holds, as the
-    # target of a request for a replay from genesis (SYNC-16-027).
-    "genesis_replay_reject_activity": NoIntroduction(
-        "names no object, only the case the receiver holds as its target"
+        "reads the case's ledger, an identity the receiver holds the case of"
     ),
     "refusal_notice_activity": _answers("refused"),
     "update_case_activity": _held("case"),
     "update_participant_activity": _held("participant"),
+    # The item it revises is one the case already lists (CM-34-005).
+    "update_vulnerability_item_activity": _held("item"),
+    # The product it revises is one a vendor's record already holds
+    # (CM-36-007).
+    "update_product_activity": _held("product"),
     "update_embargo_consent_activity": _held("row"),
     "rm_engage_case_activity": _NAMES_CASE,
     "rm_defer_case_activity": _NAMES_CASE,
     "rm_close_case_activity": _NAMES_CASE,
     "offer_case_ownership_transfer_activity": _NAMES_CASE,
-    # The inner Offer it nests names the held case (ADR-0148, ADR-0165).
-    "propose_case_ownership_transfer_activity": _NAMES_CASE,
-    "remove_participant_from_case_activity": _held("participant"),
-    "remove_embargo_from_case_activity": _held("embargo"),
+    "remove_participant_activity": _ACTOR_REF,
+    "reinstate_participant_activity": _ACTOR_REF,
+    # The admitted act it carries is one the receiver's CASE_MANAGER admitted
+    # and the entry carries; it introduces nothing (ADR-0199).
+    "announce_admitted_act_activity": _answers("admitted"),
+    "terminate_embargo_activity": _held("embargo"),
     "withdraw_from_embargo_activity": _held("embargo"),
     "activate_embargo_activity": _held("embargo"),
     "reject_embargo_proposal_activity": _held("embargo"),
-    "announce_embargo_activity": _held("embargo"),
     "recommend_actor_activity": _ACTOR_REF,
     # The invitee already holds the case from the Announce (AKM-02-003).
     "rm_invite_to_full_case_activity": _ACTOR_REF,
@@ -389,7 +464,7 @@ def _factory_names() -> set[str]:
     return names
 
 
-def test_every_factory_is_classified():
+def test_every_factory_is_classified() -> None:
     """Ratchet: a new factory must say whether it introduces an object."""
     tables = (INTRODUCES, BUILDS_WHAT_IT_INTRODUCES, INTRODUCES_NOTHING)
     classified = [name for table in tables for name in table]
@@ -401,7 +476,7 @@ def test_every_factory_is_classified():
 
 @pytest.mark.spec("AKM-02-004", "AKM-03-003")
 @pytest.mark.parametrize("factory", sorted(INTRODUCES))
-def test_an_introducing_factory_refuses_a_bare_id(factory):
+def test_an_introducing_factory_refuses_a_bare_id(factory: str) -> None:
     build, _ = INTRODUCES[factory]
     with pytest.raises(VultronActivityConstructionError):
         build(_BARE)
@@ -428,7 +503,9 @@ def _carried_inline(
 
 @pytest.mark.spec("AKM-02-004", "AKM-03-003")
 @pytest.mark.parametrize("factory", sorted(INTRODUCES))
-def test_an_introducing_factory_carries_the_object_inline(factory):
+def test_an_introducing_factory_carries_the_object_inline(
+    factory: str,
+) -> None:
     build, inline = INTRODUCES[factory]
     introduced = inline()
     obj = _carried_inline(wire_body(build(introduced)))
@@ -437,7 +514,9 @@ def test_an_introducing_factory_carries_the_object_inline(factory):
 
 @pytest.mark.spec("AKM-02-004", "AKM-03-003")
 @pytest.mark.parametrize("factory", sorted(BUILDS_WHAT_IT_INTRODUCES))
-def test_a_factory_that_builds_its_object_carries_it_inline(factory):
+def test_a_factory_that_builds_its_object_carries_it_inline(
+    factory: str,
+) -> None:
     build, slot = BUILDS_WHAT_IT_INTRODUCES[factory]
     _carried_inline(wire_body(build()), slot)
 
@@ -511,7 +590,9 @@ class _StrSubclass(str):
         (typing.Literal[1], False),
     ],
 )
-def test_the_bare_string_check_sees_through_a_hidden_str(annotation, admits):
+def test_the_bare_string_check_sees_through_a_hidden_str(
+    annotation: object, admits: bool
+) -> None:
     """The typed-object check below is only as good as this predicate."""
     assert _admits_a_bare_string(annotation) is admits
 
@@ -532,7 +613,9 @@ def _factory(name: str) -> Callable[..., Any]:
         if why.reason in (_ANSWERS, _HELD)
     ),
 )
-def test_an_answering_or_acting_factory_takes_its_object_typed(factory):
+def test_an_answering_or_acting_factory_takes_its_object_typed(
+    factory: str,
+) -> None:
     """What such a factory carries is typed, so it cannot start taking an id.
 
     The classification says why it introduces nothing; this keeps the reason
@@ -559,11 +642,10 @@ _CASE_NAMING_SLOTS: dict[str, tuple[str, ...]] = {
     "rm_defer_case_activity": ("object",),
     "rm_close_case_activity": ("object",),
     "offer_case_ownership_transfer_activity": ("object",),
-    "propose_case_ownership_transfer_activity": ("object", "object"),
 }
 
 
-def test_every_case_naming_factory_has_a_slot():
+def test_every_case_naming_factory_has_a_slot() -> None:
     """The classification and the slot table name the same factories."""
     assert set(_CASE_NAMING_SLOTS) == {
         name for name, why in INTRODUCES_NOTHING.items() if why is _NAMES_CASE
@@ -573,7 +655,9 @@ def test_every_case_naming_factory_has_a_slot():
 @pytest.mark.spec("AKM-03-004")
 @pytest.mark.parametrize("held", [False, True], ids=["by-id", "held-case"])
 @pytest.mark.parametrize("factory", sorted(_CASE_NAMING_SLOTS))
-def test_a_case_naming_factory_carries_only_the_case_reference(factory, held):
+def test_a_case_naming_factory_carries_only_the_case_reference(
+    factory: str, held: bool
+) -> None:
     """The case travels as exactly its ``id`` and ``type``, never a copy.
 
     Given the case the sender holds or only its URI, the factory carries the
@@ -635,14 +719,14 @@ _INTRODUCING_EXAMPLES: dict[str, dict[str, Any]] = {
 }
 
 
-def test_the_example_corpus_has_introducing_activities():
+def test_the_example_corpus_has_introducing_activities() -> None:
     """Guard against a vacuous pass: a zero-item parametrization runs nothing."""
     assert _INTRODUCING_EXAMPLES
 
 
 @pytest.mark.spec("CBT-01-007", "AKM-02-004")
 @pytest.mark.parametrize("example", sorted(_INTRODUCING_EXAMPLES))
-def test_an_example_carries_what_it_introduces_inline(example):
+def test_an_example_carries_what_it_introduces_inline(example: str) -> None:
     body = _INTRODUCING_EXAMPLES[example]
     obj = _carried_inline(body)
     bare = _bare_ids_in_introduced_case(obj)

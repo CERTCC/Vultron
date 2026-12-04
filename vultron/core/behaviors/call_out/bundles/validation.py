@@ -50,13 +50,13 @@ class ValidationCallOutBundle(CallOutBundle):
     """
 
     credibility_factory: CallOutBackendFactory = field(
-        default=always_succeed_as(EvaluateReportCredibilityCapability)  # type: ignore[assignment]
+        default=always_succeed_as(EvaluateReportCredibilityCapability)
     )
     validity_factory: CallOutBackendFactory = field(
-        default=always_succeed_as(EvaluateReportValidityCapability)  # type: ignore[assignment]
+        default=always_succeed_as(EvaluateReportValidityCapability)
     )
     gather_info_factory: CallOutBackendFactory = field(
-        default=always_succeed_as(GatherValidationInfoCapability)  # type: ignore[assignment]
+        default=always_succeed_as(GatherValidationInfoCapability)
     )
     """GatherValidationInfo (Retriever): p=0.90 → AlwaysSucceed.
 

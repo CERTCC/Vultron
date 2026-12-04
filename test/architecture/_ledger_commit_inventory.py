@@ -22,7 +22,8 @@ paths commit an entry:
   received activity under its ``MessageSemantics`` value.  A received use case
   reaches it when a tree factory it calls — directly or through further
   ``vultron.core`` functions — passes ``create_receive_activity_tree`` a
-  ``case_id`` that is not the literal ``None`` (CLP-10-013), or builds the
+  ``case_id`` that is not the literal ``None`` (CLP-10-013), or a
+  ``case_lookup`` that publishes the case at run time (BT-25-009), or builds the
   commit node or guarded-commit subtree itself.  :func:`received_commit_semantics`
   follows those calls from every routed use case's methods.
 * **Explicit commits.**  A node that commits an entry of its own passes
@@ -53,6 +54,7 @@ import functools
 import importlib
 import inspect
 from collections.abc import Callable, Iterator
+from pathlib import Path
 from types import ModuleType
 from typing import Any
 
@@ -80,7 +82,7 @@ def _callee_name(call: ast.Call) -> str | None:
     return None
 
 
-def _resolve(name: str, module: ModuleType) -> Any:
+def _resolve(name: str, module: ModuleType) -> object:
     """Resolve *name* as *module* sees it, or through a module it imported."""
     found = getattr(module, name, None)
     if found is not None:
@@ -111,14 +113,22 @@ def _calls_in(node: ast.AST) -> Iterator[ast.Call]:
     return (n for n in ast.walk(node) if isinstance(n, ast.Call))
 
 
+#: A call by its callee's bare name, and whether it passes a ``case_id``
+#: (:func:`_passes_a_case_id`): all :func:`_call_commits` reads of a call.
+_NamedCall = tuple[str, bool]
+
+
 @functools.cache
-def _named_calls(fn: Callable[..., Any]) -> tuple[ast.Call, ...]:
+def _named_calls(fn: Callable[..., Any]) -> tuple[_NamedCall, ...]:
     """Every call in *fn*'s definition whose callee has a bare name.
 
     Empty, without parsing, unless *fn*'s module mentions a name that may
     commit (:func:`_names_that_may_commit`); the definition otherwise comes
     from the shared corpus parse (:func:`_corpus.function_definition`), so no
     source is re-read or parsed twice (TB-13-001, TB-13-003).
+
+    A summary, not the call nodes: the cache lives for the process, and the
+    corpus holds a tree only for the test module that parsed it (#6944).
     """
     fragments = (
         *_COMMIT_BUILDERS,
@@ -129,9 +139,9 @@ def _named_calls(fn: Callable[..., Any]) -> tuple[ast.Call, ...]:
     if definition is None:
         return ()
     return tuple(
-        node
+        (name, _passes_a_case_id(node))
         for node in _calls_in(definition)
-        if _callee_name(node) is not None
+        if (name := _callee_name(node)) is not None
     )
 
 
@@ -149,7 +159,18 @@ def _commits(fn: Callable[..., Any], seen: set[Any], depth: int = 0) -> bool:
 
 
 def _passes_a_case_id(call: ast.Call) -> bool:
-    """True unless a ``create_receive_activity_tree`` call passes ``None``."""
+    """True unless a ``create_receive_activity_tree`` call passes ``None``.
+
+    A call passing a ``case_lookup`` commits too: the tree commits to the
+    case its lookup publishes (BT-25-009).
+    """
+    lookup = next(
+        (kw.value for kw in call.keywords if kw.arg == "case_lookup"), None
+    )
+    if lookup is not None and not (
+        isinstance(lookup, ast.Constant) and lookup.value is None
+    ):
+        return True
     case_id = next(
         (kw.value for kw in call.keywords if kw.arg == "case_id"),
         call.args[1] if len(call.args) > 1 else None,
@@ -158,15 +179,14 @@ def _passes_a_case_id(call: ast.Call) -> bool:
 
 
 def _call_commits(
-    call: ast.Call, module: ModuleType, seen: set[Any], depth: int
+    call: _NamedCall, module: ModuleType, seen: set[Any], depth: int
 ) -> bool:
     """True when *call* commits, directly or through the function it names."""
-    name = _callee_name(call)
-    assert name is not None
+    name, passes_a_case_id = call
     if name in _COMMIT_BUILDERS:
         return True
     if name == _RECEIVE_FACTORY:
-        return _passes_a_case_id(call)
+        return passes_a_case_id
     # A call through an alias (``import f as g``, ``g = f``) is in the set
     # too: the fixed point summarises each alias as a call of its original.
     if name not in _names_that_may_commit():
@@ -196,7 +216,7 @@ def received_commit_semantics() -> set[str]:
     return committed
 
 
-def _module_name(path: Any) -> str:
+def _module_name(path: Path) -> str:
     rel = path.relative_to(_corpus.REPO_ROOT).with_suffix("")
     return ".".join(rel.parts)
 
@@ -227,7 +247,30 @@ _MODULE_PASS_THROUGH_SEMANTIC_TYPES: dict[str, frozenset[str]] = {
     "vultron.core.behaviors.case.nodes.lifecycle": frozenset(
         {"semantic_type"}
     ),
+    # The CASE_MANAGER's answer to a content offer and the change an
+    # admitted one makes take their types from the offer's kind;
+    # :func:`_content_offer_semantic_types` reads them from the kinds table.
+    "vultron.core.behaviors.case.nodes.content_offer": frozenset(
+        {"self._semantic_type()", "offer.kind.change.value"}
+    ),
 }
+
+
+def _content_offer_semantic_types() -> set[str]:
+    """Every type a content offer's decision commits: answers and changes.
+
+    One table names them per kind (CM-34), so a new kind's types are
+    found without a scan of the nodes that commit them.
+    """
+    from vultron.core.models.case_content_offer import (
+        CASE_CONTENT_OFFER_KINDS,
+    )
+
+    return {
+        value
+        for kind in CASE_CONTENT_OFFER_KINDS.values()
+        for value in (kind.accept.value, kind.reject.value, kind.change.value)
+    }
 
 
 def _constant_value(expr: ast.expr, module: ModuleType) -> str | None:
@@ -262,7 +305,7 @@ def _class_attribute_values(
 
 
 def _calls_on_lines_with(
-    path: Any, tree: ast.AST, fragment: str
+    path: Path, tree: ast.AST, fragment: str
 ) -> Iterator[ast.Call]:
     """Every call in *tree* whose source lines include *fragment*.
 
@@ -380,7 +423,7 @@ def _assigned_values(
 
 
 def _semantic_type_keyword_values(
-    path: Any, tree: ast.AST, module: ModuleType
+    path: Path, tree: ast.AST, module: ModuleType
 ) -> Iterator[str]:
     """The value of every ``semantic_type=`` keyword in *tree*.
 
@@ -429,7 +472,7 @@ def _semantic_type_keyword_values(
 
 
 def _semantic_type_positional_values(
-    path: Any, tree: ast.AST, module: ModuleType
+    path: Path, tree: ast.AST, module: ModuleType
 ) -> Iterator[str]:
     """Each ``*SEMANTIC_TYPE`` constant passed as a positional call argument.
 
@@ -460,7 +503,7 @@ def explicit_semantic_types() -> set[str]:
     ):
         module = importlib.import_module(_module_name(path))
         found.update(_semantic_type_keyword_values(path, tree, module))
-    return found
+    return found | _content_offer_semantic_types()
 
 
 @functools.cache

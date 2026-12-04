@@ -44,16 +44,23 @@ import py_trees
 from py_trees.common import Status
 
 from vultron.core.behaviors.blackboard_scope import (
+    release_tree_clients,
     restore_keys,
     snapshot_keys,
+)
+from vultron.core.behaviors.call_out.guard import call_out_written_keys
+from vultron.core.behaviors.run_cause import (
+    RUN_CAUSE_KEY,
+    place_run_cause,
 )
 from vultron.core.ports.case_persistence import CasePersistence
 from vultron.errors import (
     VultronConflictingActInstantError,
-    VultronError,
+    VultronRefusalError,
 )
 
 if TYPE_CHECKING:
+    from vultron.core.ports.case_projection import CaseProjectionPort
     from vultron.core.ports.sync_activity import SyncActivityPort
     from vultron.core.ports.trigger_activity import TriggerActivityPort
     from vultron.core.ports.wire_render import WireRenderPort
@@ -94,7 +101,8 @@ class BTBridge(_BridgeSetup, _BridgeExecution):
         trigger_activity: TriggerActivityPort | None = None,
         sync_port: SyncActivityPort | None = None,
         wire_render_port: WireRenderPort | None = None,
-    ):
+        case_projection_port: CaseProjectionPort | None = None,
+    ) -> None:
         """
         Initialize BT bridge with DataLayer access and optional leadership guard.
 
@@ -112,7 +120,7 @@ class BTBridge(_BridgeSetup, _BridgeExecution):
                 (SYNC-02-003).  When provided it is placed on the py_trees
                 blackboard under the key ``sync_port`` so that
                 ``CommitCaseLedgerEntryNode`` can fan out
-                ``Announce(CaseLedgerEntry)`` activities to participants.
+                ``Add(CaseLedgerEntry)`` activities to participants.
                 Without this, ledger entries committed inside BTs are
                 persisted locally but not replicated.
             wire_render_port: Optional port for rendering core domain objects
@@ -120,6 +128,10 @@ class BTBridge(_BridgeSetup, _BridgeExecution):
                 it is placed on the py_trees blackboard under the key
                 ``wire_render_port`` so that BT nodes can call it without
                 importing from the wire layer (ARCH-01-001, ARCH-01-004).
+            case_projection_port: Optional port for rendering a cut case as
+                a document (ADR-0219).  When provided it is placed on the
+                blackboard under the key ``case_projection_port`` for the
+                publication pipeline's draft step.
         """
         self.datalayer = datalayer
         self.is_leader = is_leader
@@ -131,6 +143,7 @@ class BTBridge(_BridgeSetup, _BridgeExecution):
         self.trigger_activity = trigger_activity
         self.sync_port = sync_port
         self.wire_render_port = wire_render_port
+        self.case_projection_port = case_projection_port
         self.logger = logging.getLogger(
             f"{_LOGGER_PREFIX}.{self.__class__.__name__}"
         )
@@ -165,7 +178,7 @@ class BTBridge(_BridgeSetup, _BridgeExecution):
         self,
         tree: py_trees.behaviour.Behaviour,
         actor_id: str,
-        activity: Any = None,
+        activity: object = None,
         max_iterations: int = 100,
         *,
         at: datetime | None = None,
@@ -277,6 +290,10 @@ class BTBridge(_BridgeSetup, _BridgeExecution):
                     " leader"
                 )
                 self.logger.warning("%s", msg)
+                # Nothing ticks, but a node may have registered its client
+                # when the tree was built (a call-out seam does); the tree
+                # ends here all the same (#6727).
+                release_tree_clients(tree)
                 return BTExecutionResult(
                     status=Status.FAILURE,
                     feedback_message=msg,
@@ -295,6 +312,7 @@ class BTBridge(_BridgeSetup, _BridgeExecution):
                 "sync_port",
                 "is_leader",
                 "wire_render_port",
+                "case_projection_port",
                 # The act's instant (ADR-0176).  Placed by the act's outermost
                 # run and inherited by its nested ones; restoring it here is
                 # what keeps one act's instant from reaching the next act.
@@ -370,22 +388,25 @@ class BTBridge(_BridgeSetup, _BridgeExecution):
                 # single-process run the writer can even be a different
                 # actor's execution (BT-09).
                 "case_id",
-                # The CASE_MANAGER actor for the case a trigger acts on.
-                # ``ResolveCaseManagerNode`` publishes it, ``None`` on each of
-                # its failure arms (BT-17-003).  ``ConstructActivitiesNode``
-                # and ``SendTerminateEmbargoActivityNode`` read it strictly,
-                # and ``EmitCloseCaseNode`` reads it if present.  Strict does
-                # not help against a stale value, which is present: a previous
-                # execution's manager would address this execution's
-                # activities to another case's manager (BT-09, BTND-03-009).
-                "case_manager_id",
-                # The CASE_MANAGER's actor id, published by
-                # ``FindCaseActorNode`` (replay), ``ReceivedPathNode`` (path
-                # stage) and ``CheckIsCaseManagerNode`` (manager-role guard),
-                # and read by ``AnnounceCaseOnGenesisRejectNode`` and
-                # ``SendMissingEntriesNode``.  A previous execution's value,
-                # possibly another actor's, would address a genesis Announce
-                # or a replay to the wrong actor (BT-09, BTND-03-009).
+                # Published, with ``/case_id``, by ``FindRefusedLedgerEntry``
+                # as an output port (BT-25-009).  A later fault that names no
+                # entry must find none, or the miss guard would admit it and
+                # its refusal would lose its BT-25-010 reason.
+                "refused_entry",
+                "announce_id",
+                # The CASE_MANAGER's actor id, the one key for it
+                # (BTND-03-022).  Published by ``FindCaseActorNode`` (replay),
+                # ``ReceivedPathNode`` (path stage), ``CheckIsCaseManagerNode``
+                # (manager-role guard) and ``ResolveCaseManagerNode`` (a
+                # trigger's routing guard, ``None`` on each of its failure
+                # arms, BT-17-003).  Read by ``AnnounceCaseOnGenesisRejectNode``,
+                # ``SendMissingEntriesNode``, ``ConstructActivitiesNode`` and
+                # ``SendTerminateEmbargoActivityNode`` strictly, and by
+                # ``EmitCloseCaseNode`` if present.  Strict does not help
+                # against a stale value, which is present: a previous
+                # execution's value, possibly another actor's, would address a
+                # genesis Announce, a replay or a trigger's activities to
+                # another case's manager (BT-09, BTND-03-009).
                 "case_actor_id",
                 # The Reporter's proposed embargo terms, read by
                 # InitializeCreationEmbargoNode and
@@ -401,68 +422,46 @@ class BTBridge(_BridgeSetup, _BridgeExecution):
                 "sender_proposed_embargo",
                 # Published by ResolveReportCaseInputsNode, read by
                 # CreateCaseFromProposalNode and
-                # StoreCaseInputClaimsRecordsNode on the new-case arm: one
+                # LogCaseInputClaimOutcomesNode on the new-case arm: one
                 # proposal's inputs must never fill another's case.
                 "report_case_inputs",
-                # --- Output-port keys audited and deliberately NOT scoped ---
-                #
-                # Each key below has more than one writer, but no reader can
-                # see a value an earlier execution left: on every path that
-                # reaches a reader, a writer in the same execution ticks first
-                # and writes the key, or a sentinel, before the reader runs.
-                # Nor does any nested execute_with_setup run between a writer
-                # and its reader.  Adding a reader that a writer does not
-                # precede on every path means adding the key here.
-                #
-                # ``activity_ids`` — ConstructActivitiesNode (``None`` on its
-                #   failure arms) → QueueToOutboxNode, its next sibling in the
-                #   send tree and the embargo proposal and termination trees.
-                #
-                # ``tail_hash`` / ``tail_index`` — ReconstructChainTailNode →
-                #   CreateLogEntryNode in the commit tree, and in the announce
-                #   tree CheckHashMatchesNode, BufferOutOfOrderEntryNode and
-                #   SendRejectLogEntryNode.  One reader runs after the writer
-                #   FAILS: ReconstructOrRejectOnMissingCase is a Selector whose
-                #   SendGenesisRejectOnMissingCaseNode arm reads tail_hash.  It
-                #   is safe because the writer stores the "" / -1 sentinel
-                #   before returning FAILURE on the pre-genesis path.  Its only
-                #   other FAILURE, a missing datalayer, makes that arm raise
-                #   before it sends, and an unresolvable case id raises.
-                #
-                # ``log_entry`` / ``log_entry_preexisting`` —
-                #   CreateLogEntryNode (both arms write both keys) →
-                #   PersistLogEntryNode and FanOutLogEntryNode, its later
-                #   siblings in the commit tree.  A tree that runs
-                #   FanOutLogEntryNode with no CreateLogEntryNode before it
-                #   passes both keys as context_data.
-                #
-                # ``invitee_case`` — CheckInviteeNotAlreadyParticipantNode
-                #   (``None`` on its duplicate arm), a precondition guard of
-                #   the accept-invite tree → _CheckEmbargoActiveStateNode and
-                #   _SignEmbargoConsentLeafNode, manager effects that run only
-                #   after every guard has passed.
-                #
-                # ``admission_record_was_prior`` — RecordProposalAdmissionNode
-                #   (both SUCCESS arms write it) → LoadExistingCaseNode, which
-                #   runs right after it in the same ActTransaction of the
-                #   case-proposal tree.
-                #
-                # ``activity_id`` — _BuildCreateCaseActivityNode →
-                #   UpdateActorOutbox, its next sibling in the create-case
-                #   trigger tree.  The other writer, CreateCaseActivity, is in
-                #   no tree today.
-                #
-                # ``participant`` — LookupParticipantNode and
-                #   FindParticipantByActorIdNode (whose key a caller may
-                #   rename, as the sender guard does); nothing reads
-                #   ``/participant``.
-                #
-                # ``/ledger_position/case_id`` and
-                #   ``/ledger_position/case_actor_id`` — the scoped copies the
-                #   ledger-position stage's FindCaseActorNode writes →
-                #   ReplayMissingEntriesNode, its next sibling in that stage.
-                #   They are kept off the root keys so the act's own nodes
-                #   never read them.
+                # Published by ConvertReportToCaseProposalNode, read by
+                # ProposeReportCaseToActorNode: one report's proposal must
+                # never be sent for another (CP-01-026).
+                "case_proposal",
+                # Intra-tree handoffs: each is published by one node for a
+                # later sibling in the same tree (BTND-03-004).  A run whose
+                # writer does not tick (a short-circuited Sequence, a skipped
+                # arm, a guard that refuses first) must find no earlier run's
+                # value, and a nested run that writes one must put back the
+                # outer run's (BT-17-013).
+                "abandoned_proposals",
+                "accept_activity_id",
+                "actor_default_embargo_duration",
+                "append_status_participant",
+                "append_status_status_obj",
+                "case_copy_replaces",
+                "default_embargo",
+                "default_embargo_initialized",
+                "embargo_id",
+                "embargo_invite_recipients",
+                "excluded_actor_ids",
+                "fanout_recipients",
+                "fanout_withheld",
+                "initial_embargo_duration",
+                "invitee_vf_status_id",
+                "ledger_position_standing",
+                "new_invite_participant",
+                "protocol_default_embargo_duration",
+                "replay_case_id",
+                "replay_case_ledger_entries",
+                "replay_from_index",
+                "replay_peer_id",
+                # A key a node publishes and this list leaves out is listed,
+                # with the reason no later run can read its value, in the
+                # architecture test that fails on a published key in neither
+                # list (BT-17-020): test/architecture/
+                # test_bridge_managed_keys_cover_published_keys.py.
             ]
             # setup_tree() also writes /activity (when one is supplied) and one
             # key per **context_data entry, so those are execution-scoped for
@@ -471,7 +470,21 @@ class BTBridge(_BridgeSetup, _BridgeExecution):
             # overwrites the outer execution's value and, without this, never
             # puts it back.  The outer tree then resumes ticking against the
             # inner call's activity or case_id (#3161).
-            managed_keys += ["activity", *context_data.keys()]
+            #
+            # Every key a call-out seam in the tree may write (BT-17-020).  A
+            # seam writes its answer through its own blackboard client, not
+            # an output port, and a later sibling reads it, so the seam leaves
+            # it in place when its tick ends and only the run's end can
+            # restore it.  The keys come from each seam's contract, so a new
+            # contract needs no entry here.
+            managed_keys += [
+                "activity",
+                # The run's thread (RF-08-005): placed by the outermost run,
+                # inherited by every nested one, so it ends with the act.
+                RUN_CAUSE_KEY,
+                *context_data.keys(),
+                *call_out_written_keys(tree),
+            ]
             storage = py_trees.blackboard.Blackboard.storage
             # Both spellings of every key, and "absent" kept distinct from
             # "None" — see blackboard_scope for why each matters.  Shared with
@@ -493,12 +506,16 @@ class BTBridge(_BridgeSetup, _BridgeExecution):
                 # (CONCERN-3019).
                 try:
                     self._place_act_instant(at)
+                    place_run_cause()
                     bt = self.setup_tree(
                         tree, actor_id, activity, **context_data
                     )
-                except VultronError as e:
+                except VultronRefusalError as e:
                     return self._exception_result(e, prefix="BT setup failed")
-                except Exception as e:  # noqa: BLE001  # ruff-baseline #3768
+                # BTBridge setup boundary (CS-23-001): any other error setting
+                # the tree up is classified as internal, never raised into the
+                # caller's background task.
+                except Exception as e:  # noqa: BLE001  # BTBridge setup boundary
                     return self._exception_result(
                         e, prefix="BT setup failed", internal_error=True
                     )
@@ -510,11 +527,11 @@ class BTBridge(_BridgeSetup, _BridgeExecution):
                 # something does escape it is labelled as execution, not setup.
                 try:
                     return self.execute_tree(bt, max_iterations)
-                except VultronError as e:
+                except VultronRefusalError as e:
                     return self._exception_result(
                         e, prefix="BT execution failed"
                     )
-                except Exception as e:  # noqa: BLE001  # ruff-baseline #3768
+                except Exception as e:  # noqa: BLE001  # BTBridge execution boundary
                     return self._exception_result(
                         e, prefix="BT execution failed", internal_error=True
                     )
@@ -552,3 +569,11 @@ class BTBridge(_BridgeSetup, _BridgeExecution):
                 # state, so the inner call restores exactly what the outer
                 # call wrote.
                 restore_keys(storage, previous_values)
+                #  3. Registry release.  Every node's setup() registers a
+                #     blackboard client in py_trees' process-global registry,
+                #     which keeps it until it is unregistered, collected or
+                #     not.  The tree was built for this run, so its clients
+                #     end here; left registered, each run grew the registry by
+                #     one client per node for the life of the process (#6727).
+                #     A nested run releases only its own tree.
+                release_tree_clients(tree)

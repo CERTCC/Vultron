@@ -113,7 +113,7 @@ class FakeRule:
 FAKE_RULES: Mapping[str, FakeRule] = {
     "case_opened": FakeRule("create_case", "Create"),
     "vendor_listed": FakeRule(
-        "create_case_participant",
+        "add_case_participant_to_case",
         "Create",
         inferred=FakeInference(
             "FAKE-RM-01",
@@ -162,7 +162,7 @@ def _entry(
     activity_id = f"{case_id}/activity/{record.record_id}"
     return make(
         CaseLedgerEntry,
-        case_id=case_id,
+        context=case_id,
         log_index=index,
         log_object_id=activity_id,
         semantic_type=rule.semantic_type,
@@ -236,7 +236,8 @@ class FakeCaseReader:
             if refusal is not None:
                 untranslated.append(refusal)
                 continue
-            assert rule is not None and at is not None
+            assert rule is not None
+            assert at is not None
             if record.kind == "case_opened":
                 opened_at = at
             if record.kind == "vendor_listed":

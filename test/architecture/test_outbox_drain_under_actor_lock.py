@@ -148,7 +148,9 @@ def test_outbox_handler_drains_inside_the_busy_slot() -> None:
             for n in ast.walk(body_stmt)
         )
     ]
-    assert enclosing_try and _clears_busy(enclosing_try[0].finalbody), (
+    failure = (
         "_drain_outbox() must be called inside a try whose finally clears"
         " `slot.busy` (OX-01-004, ADR-0112)"
     )
+    assert enclosing_try, failure
+    assert _clears_busy(enclosing_try[0].finalbody), failure

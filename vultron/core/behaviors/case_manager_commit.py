@@ -42,11 +42,20 @@ from collections.abc import Callable
 from typing import cast
 
 from py_trees.common import Status
+from py_trees.ports import PortInformation
 
+from vultron.core.behaviors.act_key_ports import (
+    act_key_ports,
+    act_key_remappings,
+    act_value,
+    optional_act_value,
+)
+from vultron.core.behaviors.act_keys import CASE_ID
 from vultron.core.behaviors.helpers import (
     TRIGGER_FACTORY_UNAVAILABLE,
 )
 from vultron.core.behaviors.helpers.emit import _EmitSingleActivityBase
+from vultron.core.behaviors.run_cause import declare_cause
 from vultron.core.behaviors.sync.commit_tree import commit_emitted_activity
 from vultron.core.models.case import VulnerabilityCase
 from vultron.core.participants.recipients import case_content_recipients
@@ -71,6 +80,11 @@ class _CommitCaseManagerActivityBase(_EmitSingleActivityBase):
     (:meth:`_EmitSingleActivityBase._emit_through_seam`, OX-14-001); unlike
     that base's ``update()``, this one catches nothing (see the module
     docstring).
+
+    The case the act is about is read from ``/case_id`` (BTND-01-008),
+    through :meth:`_act_case_id`; a tree that names it at build time seeds
+    the port with
+    :func:`~vultron.core.behaviors.case_id_scope.with_case_id`.
     """
 
     #: Whether the commit refuses a gapped local ledger prefix
@@ -78,15 +92,26 @@ class _CommitCaseManagerActivityBase(_EmitSingleActivityBase):
     #: .create_commit_log_entry_tree`.
     _CHECK_LEDGER_FRESHNESS: bool = True
 
+    INPUT_PORTS: dict[str, PortInformation] = {
+        **_EmitSingleActivityBase.INPUT_PORTS,
+        **act_key_ports(CASE_ID),
+    }
+
+    @classmethod
+    def _domain_port_remappings(cls) -> dict[str, str]:
+        return {
+            **super()._domain_port_remappings(),
+            **act_key_remappings(CASE_ID),
+        }
+
     def __init__(
         self,
-        case_id: str,
         semantic_type: str,
         notify_participants: bool = False,
         name: str | None = None,
     ) -> None:
         super().__init__(name=name or self.__class__.__name__)
-        self._case_id = case_id
+        self._case_id: str | None = None
         self._semantic_type = semantic_type
         self._notify_participants = notify_participants
         #: The ids of the activities the last :meth:`update` committed.
@@ -95,6 +120,23 @@ class _CommitCaseManagerActivityBase(_EmitSingleActivityBase):
     def _build(self, to: list[str] | None) -> tuple[str, str]:
         """Return ``(activity_id, sealed_blob)`` for an activity sent *to*."""
         raise NotImplementedError
+
+    def initialise(self) -> None:
+        super().initialise()
+        # Kept on the node: a subclass with no case to act on (a lenient
+        # diagnostic) reads its absence and commits nothing.
+        self._case_id = optional_act_value(self, CASE_ID, str)
+
+    def _act_case_id(self) -> str:
+        """The case the act is about, read from ``/case_id`` (BTND-01-008).
+
+        Raises:
+            VultronWiringError: Nothing seeded or published ``/case_id`` for
+                this node (BT-25-008).
+        """
+        if self._case_id is not None:
+            return self._case_id
+        return act_value(self, CASE_ID, str)
 
     def _audience_case(self, case: VulnerabilityCase) -> VulnerabilityCase:
         """The case whose recipients the activity is addressed to.
@@ -119,15 +161,16 @@ class _CommitCaseManagerActivityBase(_EmitSingleActivityBase):
 
     def _update_in_act(self) -> Status:
         """Build, queue and record the act; run inside :meth:`_one_act`."""
+        case_id = self._act_case_id()
         if self.trigger_activity_factory is None:
             # A composition fault, not a refusal: a FAILURE here can be read
             # by an enclosing Selector as a guard that did not pass (the
             # owner-close arm, CM-23-002), so it raises (ARCH-15-001).
             raise VultronWiringError(
                 f"{self.name}: {TRIGGER_FACTORY_UNAVAILABLE} to build the"
-                f" '{self._semantic_type}' activity of case '{self._case_id}'"
+                f" '{self._semantic_type}' activity of case '{case_id}'"
             )
-        case, failure = self._require_case(self._case_id)
+        case, failure = self._require_case(case_id)
         if failure is not None:
             # Regime 1 (ADR-0087).  A FAILURE, unlike the missing factory
             # above: every arm that composes this node has already read the
@@ -160,7 +203,7 @@ class _CommitCaseManagerActivityBase(_EmitSingleActivityBase):
             commit_emitted_activity(
                 datalayer=dl,
                 actor_id=actor_id,
-                case_id=self._case_id,
+                case_id=case_id,
                 activity_id=self._ledger_object_id(activity_id),
                 activity_blob=blob,
                 semantic_type=self._semantic_type,
@@ -169,10 +212,13 @@ class _CommitCaseManagerActivityBase(_EmitSingleActivityBase):
 
         self._record(activity_id, _send_and_commit)
         self.committed_activity_ids = [activity_id]
+        # The nodes after this one follow the act it committed, so each names
+        # it as its immediate cause (RF-08-005).
+        declare_cause(actor_id, activity_id)
         self.feedback_message = (
             f"CASE_MANAGER committed '{self._semantic_type}' entry for"
             f" {activity_id!r} on case"
-            f" '{self._case_id}' ({len(to)} participant(s) addressed)"
+            f" '{case_id}' ({len(to)} participant(s) addressed)"
         )
         self.logger.info("%s: %s", self.name, self.feedback_message)
         return Status.SUCCESS

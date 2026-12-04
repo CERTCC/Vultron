@@ -27,7 +27,9 @@ rebuilt by that package's conftest.
 """
 
 import logging
+from collections.abc import Iterable
 from types import SimpleNamespace
+from typing import Any, Never
 
 import pytest
 
@@ -35,10 +37,14 @@ import test.demo._helpers as helpers
 from test.support.case_owner import CASE_OWNER_ID
 from test.support.objects import make
 from vultron.core.models.case import VulnerabilityCase
+from vultron.core.models.case_ledger_entry import CaseLedgerEntry
+from vultron.core.ports.datalayer import DataLayer
 
 
 @pytest.mark.spec("SE-02-001")
-def test_a_mislabelled_entry_is_recorded_not_raised(monkeypatch):
+def test_a_mislabelled_entry_is_recorded_not_raised(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """An entry whose stored type is not its registry label fails the test.
 
     The CASE_MANAGER's ``Create(EmbargoConsent)`` stored under another name
@@ -53,13 +59,13 @@ def test_a_mislabelled_entry_is_recorded_not_raised(monkeypatch):
     )
     entries = [
         SimpleNamespace(
-            case_id="c",
+            context="c",
             log_index=0,
             semantic_type="create_embargo_consent",
             payload_snapshot=snapshot,
         ),
         SimpleNamespace(
-            case_id="c",
+            context="c",
             log_index=1,
             semantic_type="consent_row_written",
             payload_snapshot=snapshot,
@@ -83,16 +89,18 @@ def test_a_mislabelled_entry_is_recorded_not_raised(monkeypatch):
     assert "'create_embargo_consent'" in failures[0]
 
 
-def test_each_entry_is_labelled_against_its_case_managers_store(monkeypatch):
+def test_each_entry_is_labelled_against_its_case_managers_store(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """Every copy is read as its CASE_MANAGER read it, replicas included.
 
     Entries of a case whose CASE_MANAGER is not hosted are read against
     the store holding them; the count covers every store's entries.
     """
     manager, replica = object(), object()
-    held = SimpleNamespace(case_id="managed")
-    copied = SimpleNamespace(case_id="managed")
-    foreign = SimpleNamespace(case_id="elsewhere")
+    held = SimpleNamespace(context="managed")
+    copied = SimpleNamespace(context="managed")
+    foreign = SimpleNamespace(context="elsewhere")
     stores = [(manager, [held]), (replica, [copied, foreign])]
     monkeypatch.setattr(
         helpers, "_hosted_ledger_entries", lambda: iter(stores)
@@ -102,7 +110,9 @@ def test_each_entry_is_labelled_against_its_case_managers_store(monkeypatch):
     )
     used: list[tuple[object, object]] = []
 
-    def _record(entries, dl):
+    def _record(
+        entries: Iterable[CaseLedgerEntry], dl: DataLayer | None = None
+    ) -> list[str]:
         used.extend((entry, dl) for entry in entries)
         return []
 
@@ -119,10 +129,12 @@ def test_each_entry_is_labelled_against_its_case_managers_store(monkeypatch):
 @pytest.mark.parametrize(
     "error", [AssertionError("differs"), ValueError("bad snapshot")]
 )
-def test_any_rebuild_failure_is_recorded_not_raised(monkeypatch, error):
+def test_any_rebuild_failure_is_recorded_not_raised(
+    monkeypatch: pytest.MonkeyPatch, error: AssertionError | ValueError
+) -> None:
     """The demo teardown still clears the node; the test fails afterwards."""
 
-    def _fails(*_a, **_k):
+    def _fails(*_a: object, **_k: object) -> Never:
         raise error
 
     monkeypatch.setattr(helpers, "_managed_cases", lambda: iter([(None, "c")]))
@@ -140,7 +152,9 @@ def test_any_rebuild_failure_is_recorded_not_raised(monkeypatch, error):
     assert helpers.REBUILD_FAILURES == []
 
 
-def test_each_multi_party_case_not_rebuilt_is_a_failure(monkeypatch):
+def test_each_multi_party_case_not_rebuilt_is_a_failure(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """One rebuilt case does not cover another the check passed over."""
     monkeypatch.setattr(helpers, "_managed_cases", lambda: iter([(None, "a")]))
     monkeypatch.setattr(helpers, "ledger_entries", lambda *_a: [])
@@ -158,21 +172,23 @@ def test_each_multi_party_case_not_rebuilt_is_a_failure(monkeypatch):
 
 
 class _Store:
-    def __init__(self, *objects):
+    def __init__(self, *objects: Any) -> None:
         self._objects = list(objects)
 
-    def list_objects(self, _type):
+    def list_objects(self, _type: str) -> list[Any]:
         return self._objects
 
 
-def _seating(case_id, *actors):
+def _seating(case_id: str, *actors: Any) -> VulnerabilityCase:
     case = make(VulnerabilityCase, attributed_to=CASE_OWNER_ID, id_=case_id)
     for n, actor in enumerate(actors):
         case.actor_participant_index[actor] = f"{case_id}/participants/{n}"
     return case
 
 
-def test_a_case_seating_more_than_one_actor_is_multi_party(monkeypatch):
+def test_a_case_seating_more_than_one_actor_is_multi_party(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     stores = {
         "https://example.org/actors/x": _Store(
             _seating("https://example.org/cases/solo", "https://x.example"),
@@ -190,7 +206,9 @@ def test_a_case_seating_more_than_one_actor_is_multi_party(monkeypatch):
     assert helpers._multi_party_cases() == {"https://example.org/cases/pair"}
 
 
-def test_the_check_restores_the_logging_level_it_found(monkeypatch):
+def test_the_check_restores_the_logging_level_it_found(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     monkeypatch.setattr(helpers, "_managed_cases", lambda: iter([]))
     monkeypatch.setattr(helpers, "_multi_party_cases", set)
     logging.disable(logging.INFO)

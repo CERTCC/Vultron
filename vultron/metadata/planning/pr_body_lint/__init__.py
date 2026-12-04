@@ -72,6 +72,7 @@ from vultron.metadata.planning.pr_body_lint.facts import (
 )
 from vultron.metadata.planning.pr_body_lint.rules import (
     BODY_LIMIT,
+    DECISIONS_PLACEHOLDER,
     DOCS_PLACEHOLDER,
     MAINTAINER_DOC_FILES,
     MAINTAINER_DOC_PREFIXES,
@@ -91,6 +92,7 @@ __all__ = [
     "BODY_LIMIT",
     "BodyFacts",
     "ClosingReference",
+    "DECISIONS_PLACEHOLDER",
     "DOCS_PLACEHOLDER",
     "Finding",
     "MAINTAINER_DOC_FILES",

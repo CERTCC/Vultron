@@ -311,7 +311,9 @@ def _solve(
 class _AugmentedWalk[S: Hashable, E: Hashable]:
     """The model's states, each paired with what *query* must remember of the walk so far."""
 
-    def __init__(self, model: ChanceModel[S, E], query: OrderingQuery[E]):
+    def __init__(
+        self, model: ChanceModel[S, E], query: OrderingQuery[E]
+    ) -> None:
         self._model = model
         self._query = query
         self._successors: dict[_Node[S, E], list[_Node[S, E]]] = {}
@@ -354,7 +356,7 @@ class _Absorption[S: Hashable, E: Hashable]:
         terminal_values: Callable[
             [frozenset[E], frozenset[int]], tuple[int, ...]
         ],
-    ):
+    ) -> None:
         self.walk = _AugmentedWalk(model, query)
         self._terminal_values = terminal_values
         self._width = len(terminal_values(frozenset(), frozenset()))
@@ -465,7 +467,9 @@ class ChanceValues[S: Hashable, E: Hashable]:
     lookups over one model and query cheaply.
     """
 
-    def __init__(self, model: ChanceModel[S, E], query: OrderingQuery[E]):
+    def __init__(
+        self, model: ChanceModel[S, E], query: OrderingQuery[E]
+    ) -> None:
         self._model = model
         self._query = query
         every = frozenset(range(len(query.orderings)))

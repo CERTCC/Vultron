@@ -13,12 +13,12 @@
 
 """Owner decisions and expiry commit first and replay by copying (ADR-0124).
 
-The owner's ``Add(EmbargoEvent)[target=VulnerabilityCase]`` is one entry, and it is the
+The owner's ``Update(EmbargoEvent{status: ACTIVE})`` is one entry, and it is the
 whole ``ACTIVATE`` register step, the ``SUPERSEDE`` of the embargo in force
 included, and the owner's own agreement (CLP-07-013, MSM-07-028).  Each
 ``CARRY_OVER`` row a shorter revision gives an existing signatory follows as
 its own CASE_MANAGER ``Update(EmbargoConsent)`` (EP-05-003).  The owner's
-``Reject(EmbargoEvent)[target=VulnerabilityCase]`` is one entry too, the whole ``REJECT``
+``Update(EmbargoEvent{status: REJECTED})`` is one entry too, the whole ``REJECT``
 step, and changes no consent row (MSM-07-031).  An RSVP
 time-out is the CASE_MANAGER's one ``Update(EmbargoConsent)`` carrying the
 ``TIMED_OUT`` row (CM-28-009, CM-28-014).  A replica copies every entry
@@ -34,7 +34,11 @@ import pytest
 
 from test.support.act_runner import run_in_act, run_tree
 from test.support.future_dates import days_from_now
-from test.support.ledger import committed_semantic_types, fail_commits
+from test.support.ledger import (
+    committed_semantic_types,
+    fail_commits,
+    ledger_entries,
+)
 from test.support.objects import authored_at, make
 from test.support.owner_decision import owner_decision_body
 from vultron.adapters.driven.clock import SystemClock
@@ -44,7 +48,7 @@ from vultron.adapters.driven.trigger_activity_adapter import (
 )
 from vultron.adapters.driven.wire_render.as2 import As2WireRenderAdapter
 from vultron.adapters.outbox_sealed_body import dump_outbound_body
-from vultron.core.behaviors.bridge import BTBridge
+from vultron.core.behaviors.bridge import BTBridge, BTExecutionResult
 from vultron.core.behaviors.embargo.expiry_tree import (
     create_commit_and_record_expiry_tree,
 )
@@ -59,7 +63,10 @@ from vultron.core.models.embargo_consent_semantic_types import (
     CONSENT_ROW_VERBS,
     UPDATE_EMBARGO_CONSENT_SEMANTIC_TYPE,
 )
-from vultron.core.models.use_case_result import HandlerDisposition
+from vultron.core.models.use_case_result import (
+    HandlerDisposition,
+    HandlerResult,
+)
 from vultron.core.states.em import EM
 from vultron.core.states.embargo_register import EmbargoRegisterStatus
 from vultron.core.states.participant_embargo_consent import (
@@ -79,6 +86,7 @@ from vultron.wire.as2.vocab.base.objects.actors import as_Service
 from vultron.wire.as2.vocab.objects.embargo_event import as_EmbargoEvent
 
 from ._ledger_network import (
+    BROADCAST,
     BYSTANDER,
     MANAGER,
     OWNER,
@@ -121,8 +129,8 @@ def _propose(net: LedgerNetwork, suffix: str, days: int) -> str:
 
 def _owner_decides(
     net: LedgerNetwork, embargo_id: str, *, accept: bool = True
-) -> Any:
-    """The owner sends ``Add`` or ``Reject(EmbargoEvent)[target=VulnerabilityCase]``.
+) -> HandlerResult:
+    """The owner sends its ``Update(EmbargoEvent)`` setting the status.
 
     It first receives the relayed Invites, so its store holds the embargo and
     the Invite its decision names in ``inReplyTo`` (ADR-0180).
@@ -139,20 +147,20 @@ def _owner_decides(
     return net.receive(MANAGER, body)
 
 
-def _owner_activates(net: LedgerNetwork, embargo_id: str) -> Any:
-    """The owner sends ``Add(EmbargoEvent)[target=VulnerabilityCase]`` (ADR-0180)."""
+def _owner_activates(net: LedgerNetwork, embargo_id: str) -> HandlerResult:
+    """The owner sends ``Update(EmbargoEvent{status: ACTIVE})`` (ADR-0199)."""
     return _owner_decides(net, embargo_id)
 
 
-def _owner_rejects(net: LedgerNetwork, embargo_id: str) -> Any:
-    """The owner sends ``Reject(EmbargoEvent)[target=VulnerabilityCase]`` (ADR-0122)."""
+def _owner_rejects(net: LedgerNetwork, embargo_id: str) -> HandlerResult:
+    """The owner sends ``Update(EmbargoEvent{status: REJECTED})`` (ADR-0199)."""
     return _owner_decides(net, embargo_id, accept=False)
 
 
 def _sync(net: LedgerNetwork, replica: str) -> list[str]:
     """Deliver the ledger broadcast not yet sent to *replica*; each applies."""
     applied = []
-    for type_, verdict in net.deliver(MANAGER, to=replica, type_="Announce"):
+    for type_, verdict in net.deliver(MANAGER, to=replica, type_=BROADCAST):
         assert verdict.disposition is HandlerDisposition.APPLIED, (
             type_,
             verdict.reason,
@@ -208,7 +216,9 @@ def _count(net: LedgerNetwork) -> int:
     return len(committed_semantic_types(net.stores[MANAGER], net.case_id))
 
 
-def _assert_replicas_match(net: LedgerNetwork, replicas: tuple[str, ...]):
+def _assert_replicas_match(
+    net: LedgerNetwork, replicas: tuple[str, ...]
+) -> None:
     for replica in replicas:
         _sync(net, replica)
         assert net.register(replica) == net.register(MANAGER), replica
@@ -244,7 +254,7 @@ class TestReceivedActivation:
     @pytest.mark.spec("EP-05-001")
     @pytest.mark.spec("MSM-07-005")
     @pytest.mark.spec("MSM-07-023")
-    def test_the_accept_then_one_update_per_carried_over_row(self):
+    def test_the_accept_then_one_update_per_carried_over_row(self) -> None:
         """A shorter revision: the Accept is the step and the owner's
         agreement; every other signatory's row is its own entry."""
         net = LedgerNetwork("https://example.org/cases/ac-received")
@@ -272,7 +282,7 @@ class TestReceivedActivation:
 
     @pytest.mark.spec("CM-23-016")
     @pytest.mark.spec("EP-09-007")
-    def test_replicas_hold_the_managers_register_and_rows(self):
+    def test_replicas_hold_the_managers_register_and_rows(self) -> None:
         net = LedgerNetwork("https://example.org/cases/ac-received-copy")
         revision_id = _propose(net, "short", 30)
         _owner_activates(net, revision_id)
@@ -287,7 +297,7 @@ class TestReceivedActivation:
     @pytest.mark.integration
     @pytest.mark.spec("CM-23-016")
     @pytest.mark.spec("EMB-18-005")
-    def test_with_another_proposal_open(self):
+    def test_with_another_proposal_open(self) -> None:
         """The other proposal stays open (EM REVISE) everywhere."""
         net = LedgerNetwork("https://example.org/cases/ac-received-open")
         revision_id = _propose(net, "short", 30)
@@ -301,7 +311,7 @@ class TestReceivedActivation:
         _assert_replicas_match(net, (OWNER, BYSTANDER))
 
     @pytest.mark.spec("EP-05-001")
-    def test_a_longer_revision_carries_nobody_over(self):
+    def test_a_longer_revision_carries_nobody_over(self) -> None:
         """Only the Accept is committed: no consent row follows it."""
         net = LedgerNetwork("https://example.org/cases/ac-received-long")
         revision_id = _propose(net, "long", 120)
@@ -318,8 +328,8 @@ class TestReceivedActivation:
     @pytest.mark.spec("CLP-07-013")
     @pytest.mark.spec("CLP-07-015")
     def test_a_failed_carry_over_commit_writes_no_carry_over(
-        self, monkeypatch
-    ):
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         """The second carry-over commit fails.  The Accept's own entry, its
         step, the owner's row it carries and the carry-overs are one
         transaction (ADR-0146, ADR-0151), so none of them is kept."""
@@ -361,7 +371,7 @@ class TestReceivedRejection:
 
     @pytest.mark.spec("CLP-07-013")
     @pytest.mark.spec("MSM-07-009")
-    def test_the_reject_is_the_only_entry(self):
+    def test_the_reject_is_the_only_entry(self) -> None:
         net = LedgerNetwork("https://example.org/cases/rj-received")
         revision_id = _propose(net, "short", 30)
         rows = _rows(net, MANAGER)
@@ -383,7 +393,7 @@ class TestReceivedRejection:
 
     @pytest.mark.spec("CM-23-016")
     @pytest.mark.spec("EP-08-001")
-    def test_with_one_proposal_open(self):
+    def test_with_one_proposal_open(self) -> None:
         """The last open revision: EM returns to the prior terms (EJ)."""
         net = LedgerNetwork("https://example.org/cases/rj-received-one")
         revision_id = _propose(net, "short", 30)
@@ -401,7 +411,7 @@ class TestReceivedRejection:
     @pytest.mark.integration
     @pytest.mark.spec("CM-23-016")
     @pytest.mark.spec("EP-08-001")
-    def test_with_several_proposals_open(self):
+    def test_with_several_proposals_open(self) -> None:
         """Another revision stays open (EM REVISE) everywhere, and the next
         rejection then returns every node to the prior terms."""
         net = LedgerNetwork("https://example.org/cases/rj-received-several")
@@ -480,8 +490,8 @@ class TestTriggerActivation:
     @pytest.mark.spec("CLP-07-013")
     @pytest.mark.spec("EP-09-008")
     def test_the_accept_is_committed_before_the_case_changes(
-        self, monkeypatch
-    ):
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         net = _managing_owner("https://example.org/cases/ac-trigger-order")
         revision_id = _manager_revises(net, 30)
         since = _count(net)
@@ -509,7 +519,9 @@ class TestTriggerActivation:
         _assert_replicas_match(net, (BYSTANDER,))
 
     @pytest.mark.spec("CLP-07-013")
-    def test_a_failed_accept_commit_leaves_no_write_behind(self, monkeypatch):
+    def test_a_failed_accept_commit_leaves_no_write_behind(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         net = _managing_owner("https://example.org/cases/ac-trigger-fail")
         revision_id = _manager_revises(net, 30)
         register, rows = net.register(MANAGER), _rows(net, MANAGER)
@@ -550,7 +562,7 @@ def _invited_bystander(name: str) -> tuple[LedgerNetwork, str]:
     return net, revision_id
 
 
-def _expire(net: LedgerNetwork, embargo_id: str):
+def _expire(net: LedgerNetwork, embargo_id: str) -> BTExecutionResult:
     dl = net.stores[MANAGER]
     return run_tree(
         BTBridge(
@@ -574,7 +586,7 @@ class TestInviteTimeOut:
     @pytest.mark.spec("CM-28-022")
     @pytest.mark.spec("CM-28-014")
     @pytest.mark.spec("CLP-07-013")
-    def test_the_expiry_is_the_timed_out_row(self):
+    def test_the_expiry_is_the_timed_out_row(self) -> None:
         """One CASE_MANAGER act: its Update carrying the TIMED_OUT row."""
         net, revision_id = _invited_bystander("ac-timeout")
         since = _count(net)
@@ -588,7 +600,7 @@ class TestInviteTimeOut:
 
     @pytest.mark.spec("CM-23-016")
     @pytest.mark.spec("CM-28-014")
-    def test_replicas_copy_the_timed_out_row(self):
+    def test_replicas_copy_the_timed_out_row(self) -> None:
         net, revision_id = _invited_bystander("ac-timeout-copy")
         _expire(net, revision_id)
 
@@ -596,7 +608,9 @@ class TestInviteTimeOut:
         assert _state(net, BYSTANDER, BYSTANDER, revision_id) is (_S.TIMED_OUT)
 
     @pytest.mark.spec("CLP-07-013")
-    def test_a_failed_commit_leaves_the_row_invited(self, monkeypatch):
+    def test_a_failed_commit_leaves_the_row_invited(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         net, revision_id = _invited_bystander("ac-timeout-fail")
         failed = fail_commits(
             monkeypatch,
@@ -612,7 +626,7 @@ class TestInviteTimeOut:
         assert _state(net, MANAGER, BYSTANDER, revision_id) is _S.INVITED
 
     @pytest.mark.spec("CM-28-009")
-    def test_a_row_no_longer_invited_commits_nothing(self):
+    def test_a_row_no_longer_invited_commits_nothing(self) -> None:
         net, revision_id = _invited_bystander("ac-timeout-twice")
         _expire(net, revision_id)
         since = _count(net)
@@ -620,3 +634,56 @@ class TestInviteTimeOut:
         assert _expire(net, revision_id).status.name == "SUCCESS"
 
         assert _embargo_entries(net, since) == []
+
+
+# -- what each carry-over row names (ADR-0204) -------------------------------
+
+
+def _carry_over_causes(net: LedgerNetwork, since: int) -> list[object]:
+    """The ``inReplyTo`` of each consent-row entry committed after *since*."""
+    return [
+        e.payload_snapshot.get("inReplyTo")
+        for e in ledger_entries(net.stores[MANAGER], net.case_id)[since:]
+        if e.semantic_type == UPDATE_EMBARGO_CONSENT_SEMANTIC_TYPE
+    ]
+
+
+@pytest.mark.spec("RF-08-005")
+@pytest.mark.spec("CM-24-023")
+def test_a_received_activations_rows_name_the_received_add() -> None:
+    net = LedgerNetwork("https://example.org/cases/ac-received-causes")
+    revision_id = _propose(net, "short", 30)
+    since = _count(net)
+
+    _owner_activates(net, revision_id)
+
+    entries = ledger_entries(net.stores[MANAGER], net.case_id)[since:]
+    (accept,) = [
+        e
+        for e in entries
+        if e.semantic_type == EMBARGO_ACTIVATION_SEMANTIC_TYPE
+    ]
+    causes = _carry_over_causes(net, since)
+    assert causes
+    assert set(causes) == {accept.payload_snapshot["id"]}
+
+
+@pytest.mark.spec("RF-08-005")
+def test_a_trigger_activations_rows_name_its_own_add() -> None:
+    """The CASE_MANAGER's own ``Add`` starts the thread; each carry-over row
+    follows it and names it (ADR-0204)."""
+    net = _managing_owner("https://example.org/cases/ac-trigger-causes")
+    _manager_revises(net, 30)
+    since = _count(net)
+
+    _manager_activates(net)
+
+    entries = ledger_entries(net.stores[MANAGER], net.case_id)[since:]
+    (add,) = [
+        e
+        for e in entries
+        if e.semantic_type == EMBARGO_ACTIVATION_SEMANTIC_TYPE
+    ]
+    causes = _carry_over_causes(net, since)
+    assert causes
+    assert set(causes) == {add.payload_snapshot["id"]}

@@ -15,8 +15,8 @@
 
 """The case owner's decision on an embargo proposal (nodes/owner_decision.py).
 
-``Add(EmbargoEvent)[target=VulnerabilityCase]`` activates and
-``Reject(EmbargoEvent)[target=VulnerabilityCase]`` rejects (ADR-0122).  The guards
+``Update(EmbargoEvent{status: ACTIVE})`` activates and
+``Update(EmbargoEvent{status: REJECTED})`` rejects (ADR-0122).  The guards
 refuse a
 decision before the commit; the lifecycle nodes write ``STRICT``; the send
 node queues the owner's decision to the CASE_MANAGER and fails by raising.
@@ -42,12 +42,20 @@ from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.adapters.driven.trigger_activity_adapter import (
     TriggerActivityAdapter,
 )
-from vultron.core.behaviors.bridge import BTBridge
+from vultron.adapters.outbox_sealed_body import read_sealed_body_dict
+from vultron.core.behaviors.act_key_scope import with_act_keys
+from vultron.core.behaviors.act_keys import (
+    CASE_ID as CASE_ID_KEY,
+    EMBARGO as EMBARGO_KEY,
+)
+from vultron.core.behaviors.bridge import BTBridge, BTExecutionResult
+from vultron.core.behaviors.case_id_scope import with_case_id
 from vultron.core.behaviors.embargo.nodes import (
     ActivationAppliesNode,
     CommitAndApplyEmbargoActivationNode,
     IsOpenEmbargoProposalNode,
     OwnerMayActivateEmbargoNode,
+    OwnerUpdateKeepsEmbargoTermsNode,
     RejectEmbargoProposalLifecycleNode,
     SendOwnerEmbargoDecisionNode,
 )
@@ -55,11 +63,17 @@ from vultron.core.models._helpers import _as_id
 from vultron.core.models.activity import VultronActivity
 from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.case_participant import CaseParticipant
+from vultron.core.models.embargo_apply import EmbargoCaseFile
 from vultron.core.models.embargo_consent import EmbargoConsent
+from vultron.core.models.embargo_termination import EmbargoTermination
 from vultron.core.models.note import VultronNote
-from vultron.core.services.embargo_lifecycle import EmbargoLifecycleResult
+from vultron.core.services.embargo_lifecycle import (
+    ActivationDecision,
+    EmbargoLifecycleResult,
+)
 from vultron.core.states.cs import CS_pxa
 from vultron.core.states.em import EM
+from vultron.core.states.embargo_register import EmbargoRegisterStatus
 from vultron.core.states.participant_embargo_consent import (
     EmbargoConsentState,
 )
@@ -118,10 +132,10 @@ def _case_with_owner(
         case_roles=[CVDRole.CASE_OWNER],
         embargo_consents=[
             EmbargoConsent(
-                embargo_id=entry.embargo_id,
+                embargo_id=entry.id_,
                 state=(
                     owner_consent
-                    if entry.embargo_id == open_id
+                    if entry.id_ == open_id
                     else EmbargoConsentState.UNINVITED
                 ),
             )
@@ -147,7 +161,7 @@ def _case(dl: SqliteDataLayer, case_id: str) -> VulnerabilityCase:
 
 
 class TestIsOpenEmbargoProposalNode:
-    def test_an_open_proposal_passes(self, dl: SqliteDataLayer):
+    def test_an_open_proposal_passes(self, dl: SqliteDataLayer) -> None:
         case, _, revision_id, _ = _case_with_owner(
             dl, "open-ok", em_state=EM.ACTIVE
         )
@@ -162,7 +176,7 @@ class TestIsOpenEmbargoProposalNode:
     @pytest.mark.parametrize("named", ["active", "unknown"])
     def test_anything_but_an_open_proposal_fails(
         self, dl: SqliteDataLayer, named: str
-    ):
+    ) -> None:
         """The embargo in force, or one the case never saw: nothing to decide."""
         case, active_id, _, _ = _case_with_owner(
             dl, f"open-{named}", em_state=EM.ACTIVE
@@ -179,7 +193,7 @@ class TestIsOpenEmbargoProposalNode:
         assert _tick(node) is Status.FAILURE
         assert "not an open proposal" in (node.feedback_message or "")
 
-    def test_a_missing_case_fails(self, dl: SqliteDataLayer):
+    def test_a_missing_case_fails(self, dl: SqliteDataLayer) -> None:
         setup_blackboard(dl, actor_id=MANAGER)
         node = IsOpenEmbargoProposalNode(
             case_id="https://example.org/cases/missing",
@@ -187,6 +201,154 @@ class TestIsOpenEmbargoProposalNode:
         )
 
         assert _tick(node) is Status.FAILURE
+
+
+# ---------------------------------------------------------------------------
+# OwnerUpdateKeepsEmbargoTermsNode
+# ---------------------------------------------------------------------------
+
+
+def _terms_guard_node(
+    case_id: str, carried: as_EmbargoEvent, *, admit_unheld: bool = False
+) -> tuple[Status, py_trees.behaviour.Behaviour]:
+    """Tick the guard with *carried* as the Update's embargo."""
+    node = with_act_keys(
+        OwnerUpdateKeepsEmbargoTermsNode(admit_unheld=admit_unheld),
+        {CASE_ID_KEY: case_id, EMBARGO_KEY: carried},
+    )
+    return _tick(node), node
+
+
+def _terms_guard(
+    case_id: str, carried: as_EmbargoEvent, *, admit_unheld: bool = False
+) -> Status:
+    """Tick the guard with *carried* as the Update's embargo."""
+    return _terms_guard_node(case_id, carried, admit_unheld=admit_unheld)[0]
+
+
+class TestOwnerUpdateKeepsEmbargoTermsNode:
+    @pytest.mark.spec("VAM-05-010")
+    def test_an_update_setting_only_the_status_passes(
+        self, dl: SqliteDataLayer
+    ) -> None:
+        case, _, open_id, _ = _case_with_owner(
+            dl, "terms-ok", em_state=EM.ACTIVE
+        )
+        setup_blackboard(dl, actor_id=MANAGER)
+        held = case.registered_embargo(open_id)
+        assert held is not None
+
+        assert (
+            _terms_guard(
+                case.id_,
+                held.with_register_state(EmbargoRegisterStatus.ACTIVE),
+            )
+            is Status.SUCCESS
+        )
+
+    @pytest.mark.spec("VAM-05-010")
+    def test_an_update_changing_a_term_fails_naming_it(
+        self, dl: SqliteDataLayer
+    ) -> None:
+        case, _, open_id, _ = _case_with_owner(
+            dl, "terms-changed", em_state=EM.ACTIVE
+        )
+        setup_blackboard(dl, actor_id=MANAGER)
+        held = case.registered_embargo(open_id)
+        assert held is not None
+        changed = as_EmbargoEvent.model_validate(
+            {
+                **held.model_dump(),
+                "end_time": days_from_now(200),
+                "status": EmbargoRegisterStatus.ACTIVE,
+            }
+        )
+
+        status, node = _terms_guard_node(case.id_, changed)
+
+        assert status is Status.FAILURE
+        assert "end_time" in node.feedback_message
+
+    def test_an_embargo_off_the_register_fails(
+        self, dl: SqliteDataLayer
+    ) -> None:
+        """No register copy to compare with: nothing the Update may change."""
+        case, _, _, _ = _case_with_owner(
+            dl, "terms-off-register", em_state=EM.ACTIVE
+        )
+        setup_blackboard(dl, actor_id=MANAGER)
+        stranger = make(
+            as_EmbargoEvent,
+            id_=f"{case.id_}/embargo_events/never-proposed",
+            context=case.id_,
+            end_time=days_from_now(30),
+        ).with_register_state(EmbargoRegisterStatus.ACTIVE)
+
+        assert _terms_guard(case.id_, stranger) is Status.FAILURE
+
+    @pytest.mark.spec("CM-31-042")
+    def test_an_embargo_off_the_register_passes_when_unheld_is_admitted(
+        self, dl: SqliteDataLayer
+    ) -> None:
+        """The termination tree admits an embargo the register lacks: a
+        paused replica can hear of a revision's end before the revision."""
+        case, _, _, _ = _case_with_owner(
+            dl, "terms-unheld", em_state=EM.ACTIVE
+        )
+        setup_blackboard(dl, actor_id=MANAGER)
+        stranger = make(
+            as_EmbargoEvent,
+            id_=f"{case.id_}/embargo_events/unseen-revision",
+            context=case.id_,
+            end_time=days_from_now(30),
+        ).with_register_state(
+            EmbargoRegisterStatus.TERMINATED,
+            termination=EmbargoTermination.other(),
+        )
+
+        status, node = _terms_guard_node(case.id_, stranger, admit_unheld=True)
+
+        assert status is Status.SUCCESS
+        assert "no term to change" in node.feedback_message
+
+    @pytest.mark.spec("VAM-05-010")
+    def test_a_held_embargo_whose_terms_change_fails_when_unheld_is_admitted(
+        self, dl: SqliteDataLayer
+    ) -> None:
+        """Admitting the unheld embargo admits no change to a held one."""
+        case, _, open_id, _ = _case_with_owner(
+            dl, "terms-unheld-changed", em_state=EM.ACTIVE
+        )
+        setup_blackboard(dl, actor_id=MANAGER)
+        held = case.registered_embargo(open_id)
+        assert held is not None
+        changed = as_EmbargoEvent.model_validate(
+            {
+                **held.model_dump(),
+                "end_time": days_from_now(200),
+                "status": EmbargoRegisterStatus.TERMINATED,
+                "termination": EmbargoTermination.other(),
+            }
+        )
+
+        status, node = _terms_guard_node(case.id_, changed, admit_unheld=True)
+
+        assert status is Status.FAILURE
+        assert "end_time" in node.feedback_message
+
+    def test_a_missing_case_fails(self, dl: SqliteDataLayer) -> None:
+        setup_blackboard(dl, actor_id=MANAGER)
+        carried = make(
+            as_EmbargoEvent,
+            id_="https://example.org/cases/missing/embargo_events/e",
+            context="https://example.org/cases/missing",
+            end_time=days_from_now(30),
+        )
+
+        assert (
+            _terms_guard("https://example.org/cases/missing", carried)
+            is Status.FAILURE
+        )
 
 
 # ---------------------------------------------------------------------------
@@ -210,7 +372,7 @@ class TestOwnerMayActivateEmbargoNode:
         self,
         dl: SqliteDataLayer,
         owner_consent: EmbargoConsentState,
-    ):
+    ) -> None:
         case, _, revision_id, _ = _case_with_owner(
             dl, "may-ok", em_state=EM.ACTIVE, owner_consent=owner_consent
         )
@@ -225,7 +387,7 @@ class TestOwnerMayActivateEmbargoNode:
     @pytest.mark.spec("MSM-07-037")
     def test_fails_when_the_owner_declined_the_proposal(
         self, dl: SqliteDataLayer
-    ):
+    ) -> None:
         """The reason tells the owner to accept the invitation first."""
         case, _, revision_id, _ = _case_with_owner(
             dl,
@@ -245,7 +407,7 @@ class TestOwnerMayActivateEmbargoNode:
 
     def test_fails_when_the_owner_holds_no_row_for_the_proposal(
         self, dl: SqliteDataLayer
-    ):
+    ) -> None:
         """A missing row is a broken invariant (ADR-0122): refused, not raised.
 
         It is refused as ``ActivationAppliesNode`` refuses it, so the
@@ -272,7 +434,7 @@ class TestOwnerMayActivateEmbargoNode:
 
     def test_an_internal_fault_is_raised_not_refused(
         self, dl: SqliteDataLayer, monkeypatch: pytest.MonkeyPatch
-    ):
+    ) -> None:
         """A wiring fault is a bug, not a refusal, so it is never answered
         with a refusal notice (ADR-0095)."""
         from vultron.core.behaviors.embargo.nodes import owner_decision
@@ -298,7 +460,7 @@ class TestOwnerMayActivateEmbargoNode:
         assert node.status is not Status.FAILURE
 
     @pytest.mark.spec("EMB-02-002")
-    def test_fails_when_pxa_is_set(self, dl: SqliteDataLayer):
+    def test_fails_when_pxa_is_set(self, dl: SqliteDataLayer) -> None:
         case, _, revision_id, _ = _case_with_owner(
             dl, "may-pxa", em_state=EM.ACTIVE
         )
@@ -323,15 +485,18 @@ class TestCommitAndApplyEmbargoActivationNode:
     @pytest.mark.spec("EMB-18-001")
     def test_activates_the_proposal_and_records_the_owners_agreement(
         self, dl: SqliteDataLayer
-    ):
+    ) -> None:
         case, active_id, revision_id, owner_pid = _case_with_owner(
             dl, "act-ok", em_state=EM.ACTIVE
         )
         setup_blackboard(dl, actor_id=MANAGER)
         result_out: dict[str, object] = {}
 
-        node = CommitAndApplyEmbargoActivationNode(
-            case_id=case.id_, embargo_id=revision_id, result_out=result_out
+        node = with_case_id(
+            CommitAndApplyEmbargoActivationNode(
+                embargo_id=revision_id, result_out=result_out
+            ),
+            case.id_,
         )
 
         assert _tick(node) is Status.SUCCESS
@@ -350,15 +515,18 @@ class TestCommitAndApplyEmbargoActivationNode:
 
     def test_an_embargo_already_in_force_fails_strict(
         self, dl: SqliteDataLayer
-    ):
+    ) -> None:
         case, active_id, _, _ = _case_with_owner(
             dl, "act-active", em_state=EM.ACTIVE
         )
         setup_blackboard(dl, actor_id=MANAGER)
         result_out: dict[str, object] = {}
 
-        node = CommitAndApplyEmbargoActivationNode(
-            case_id=case.id_, embargo_id=active_id, result_out=result_out
+        node = with_case_id(
+            CommitAndApplyEmbargoActivationNode(
+                embargo_id=active_id, result_out=result_out
+            ),
+            case.id_,
         )
 
         assert _tick(node) is Status.FAILURE
@@ -369,15 +537,18 @@ class TestCommitAndApplyEmbargoActivationNode:
     @pytest.mark.spec("EP-05-001")
     def test_an_unreadable_replaced_embargo_fails_closed(
         self, dl: SqliteDataLayer
-    ):
+    ) -> None:
         """A is not held here: FAILURE before the register or any row moves."""
         case, active_id, revision_id, owner_pid = _case_with_owner(
             dl, "act-unread", em_state=EM.ACTIVE, store_active=False
         )
         setup_blackboard(dl, actor_id=MANAGER)
 
-        node = CommitAndApplyEmbargoActivationNode(
-            case_id=case.id_, embargo_id=revision_id, result_out={}
+        node = with_case_id(
+            CommitAndApplyEmbargoActivationNode(
+                embargo_id=revision_id, result_out={}
+            ),
+            case.id_,
         )
 
         assert _tick(node) is Status.FAILURE
@@ -394,7 +565,7 @@ class TestCommitAndApplyEmbargoActivationNode:
     @pytest.mark.spec("EP-05-001")
     def test_a_replaced_embargo_of_another_type_fails_closed(
         self, dl: SqliteDataLayer
-    ):
+    ) -> None:
         """A resolves to a non-embargo record: FAILURE, nothing written."""
         case, active_id, revision_id, owner_pid = _case_with_owner(
             dl, "act-type", em_state=EM.ACTIVE, store_active=False
@@ -403,8 +574,11 @@ class TestCommitAndApplyEmbargoActivationNode:
         setup_blackboard(dl, actor_id=MANAGER)
         result_out: dict[str, object] = {}
 
-        node = CommitAndApplyEmbargoActivationNode(
-            case_id=case.id_, embargo_id=revision_id, result_out=result_out
+        node = with_case_id(
+            CommitAndApplyEmbargoActivationNode(
+                embargo_id=revision_id, result_out=result_out
+            ),
+            case.id_,
         )
 
         assert _tick(node) is Status.FAILURE
@@ -428,7 +602,7 @@ class TestActivationCommitFaults:
 
     def test_an_accept_frame_that_does_not_commit_fails_and_writes_nothing(
         self, dl: SqliteDataLayer, monkeypatch: pytest.MonkeyPatch
-    ):
+    ) -> None:
         """The Accept's commit frame returned FAILURE (the case vanished):
         the activation fails and nothing is written."""
         from vultron.core.behaviors import case_manager_commit
@@ -441,11 +615,13 @@ class TestActivationCommitFaults:
             "update",
             lambda self: Status.FAILURE,
         )
-        node = CommitAndApplyEmbargoActivationNode(
-            case_id=case.id_,
-            embargo_id=revision_id,
-            result_out={},
-            builder=lambda to: ("urn:accept", "{}"),
+        node = with_case_id(
+            CommitAndApplyEmbargoActivationNode(
+                embargo_id=revision_id,
+                result_out={},
+                builder=lambda to: ("urn:accept", "{}"),
+            ),
+            case.id_,
         )
 
         result = run_tree(_bridge(dl), tree=node, actor_id=dl.actor_id)
@@ -458,7 +634,7 @@ class TestActivationCommitFaults:
 
     def test_carry_overs_with_no_received_activation_raise(
         self, dl: SqliteDataLayer, monkeypatch: pytest.MonkeyPatch
-    ):
+    ) -> None:
         """A received activation's carry-overs name the received Add as
         their cause; with none on ``/activity`` the tree is miswired."""
         from vultron.core.services.embargo_lifecycle import (
@@ -471,7 +647,9 @@ class TestActivationCommitFaults:
         )
         real = EmbargoLifecycle.decide_activation
 
-        def _with_a_carry_over(self, case_file, embargo_id):
+        def _with_a_carry_over(
+            self: EmbargoLifecycle, case_file: EmbargoCaseFile, embargo_id: str
+        ) -> ActivationDecision:
             decided = real(self, case_file, embargo_id)
             assert decided.owner_agreement is not None
             # Recast the owner's row as a carry-over, so one entry needs a
@@ -487,8 +665,11 @@ class TestActivationCommitFaults:
         monkeypatch.setattr(
             EmbargoLifecycle, "decide_activation", _with_a_carry_over
         )
-        node = CommitAndApplyEmbargoActivationNode(
-            case_id=case.id_, embargo_id=revision_id, result_out={}
+        node = with_case_id(
+            CommitAndApplyEmbargoActivationNode(
+                embargo_id=revision_id, result_out={}
+            ),
+            case.id_,
         )
 
         result = run_tree(_bridge(dl), tree=node, actor_id=dl.actor_id)
@@ -510,7 +691,7 @@ class TestActivationAppliesNode:
     @pytest.mark.spec("CLP-07-013")
     def test_an_applicable_activation_passes_and_writes_nothing(
         self, dl: SqliteDataLayer
-    ):
+    ) -> None:
         case, active_id, revision_id, owner_pid = _case_with_owner(
             dl, "applies-ok", em_state=EM.ACTIVE
         )
@@ -531,7 +712,7 @@ class TestActivationAppliesNode:
     @pytest.mark.spec("CLP-07-013")
     def test_an_unreadable_replaced_embargo_refuses_before_the_commit(
         self, dl: SqliteDataLayer
-    ):
+    ) -> None:
         case, _active_id, revision_id, _owner_pid = _case_with_owner(
             dl, "applies-unread", em_state=EM.ACTIVE, store_active=False
         )
@@ -547,7 +728,7 @@ class TestRejectEmbargoProposalLifecycleNode:
     @pytest.mark.spec("EP-08-003")
     def test_rejects_the_revision_and_writes_no_consent(
         self, dl: SqliteDataLayer
-    ):
+    ) -> None:
         case, active_id, revision_id, owner_pid = _case_with_owner(
             dl,
             "rej-ok",
@@ -574,7 +755,7 @@ class TestRejectEmbargoProposalLifecycleNode:
     @pytest.mark.spec("MSM-07-009")
     def test_strict_ej_with_pxa_set_records_the_reject_step(
         self, dl: SqliteDataLayer
-    ):
+    ) -> None:
         """The termination follows in the trigger tree, not in this node."""
         case, active_id, revision_id, _ = _case_with_owner(
             dl, "rej-pxa", em_state=EM.ACTIVE
@@ -629,7 +810,12 @@ def _owner_store(*, with_manager: bool = True) -> SqliteDataLayer:
     return dl
 
 
-def _run(dl: SqliteDataLayer, tree, *, factory=None):
+def _run(
+    dl: SqliteDataLayer,
+    tree: py_trees.behaviour.Behaviour,
+    *,
+    factory: MagicMock | None = None,
+) -> BTExecutionResult:
     return run_tree(
         BTBridge(datalayer=dl),
         tree=tree,
@@ -658,15 +844,16 @@ class TestSendOwnerEmbargoDecisionNode:
     @pytest.mark.spec("RF-08-001")
     @pytest.mark.spec("MSM-07-008")
     @pytest.mark.parametrize(
-        ("accept", "type_"), [(True, "Add"), (False, "Reject")]
+        ("accept", "status"), [(True, "ACTIVE"), (False, "REJECTED")]
     )
     def test_queues_the_decision_on_the_embargo_to_the_case_manager(
-        self, accept: bool, type_: str
-    ):
-        """The object is the EmbargoEvent itself and the target the case.
+        self, accept: bool, status: str
+    ) -> None:
+        """The object is the EmbargoEvent itself and the context the case.
 
-        Activation is an ``Add`` (ADR-0180), and both decisions name the
-        Invite the owner received in ``inReplyTo``.
+        Each decision is an ``Update`` setting the embargo's status
+        (ADR-0199), and both name in ``inReplyTo`` the Invite the owner
+        received, which no other author relayed.
         """
         dl = _owner_store()
 
@@ -676,11 +863,16 @@ class TestSendOwnerEmbargoDecisionNode:
         (queued,) = [
             cast(VultronActivity, dl.read(i)) for i in dl.outbox_list()
         ]
-        assert queued.type_ == type_
+        assert queued.type_ == "Update"
         assert queued.actor == OWNER
         assert queued.to == [MANAGER]
         assert _as_id(queued.object_) == EMBARGO_ID
-        assert _as_id(queued.target) == CASE_ID
+        # The sealed body is what goes on the wire (OX-07-001); a read of the
+        # stored activity rehydrates the embargo as held.
+        sealed = read_sealed_body_dict(dl, queued.id_)
+        assert sealed is not None
+        assert sealed["object"]["status"] == status
+        assert _as_id(queued.context) == CASE_ID
         assert queued.in_reply_to == INVITE_ID
 
     @pytest.mark.parametrize(
@@ -692,7 +884,7 @@ class TestSendOwnerEmbargoDecisionNode:
     )
     def test_calls_the_owner_decision_factory_method(
         self, accept: bool, called: str, not_called: str
-    ):
+    ) -> None:
         dl = _owner_store()
         factory = MagicMock()
         getattr(factory, called).return_value = ("urn:decision:1", "{}")
@@ -713,7 +905,9 @@ class TestSendOwnerEmbargoDecisionNode:
         factory.reject_embargo.assert_not_called()
 
     @pytest.mark.spec("EMB-15-001")
-    def test_a_failed_activation_never_falls_through_to_rejection(self):
+    def test_a_failed_activation_never_falls_through_to_rejection(
+        self,
+    ) -> None:
         """The accept arm raises, so the Selector never tries the reject arm."""
         dl = _owner_store()
         factory = MagicMock()
@@ -730,7 +924,7 @@ class TestSendOwnerEmbargoDecisionNode:
         assert dl.outbox_list() == []
 
     @pytest.mark.spec("CM-24-014")
-    def test_a_case_with_no_manager_is_a_fault(self):
+    def test_a_case_with_no_manager_is_a_fault(self) -> None:
         dl = _owner_store(with_manager=False)
 
         result = _run(dl, _send(True))

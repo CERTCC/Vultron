@@ -52,7 +52,7 @@ ACTIVITY_ID = "https://example.org/activities/act-001"
 
 
 @pytest.fixture
-def datalayer():
+def datalayer() -> SqliteDataLayer:
     dl = SqliteDataLayer(
         "sqlite:///:memory:",
         actor_id=ACTOR_ID,
@@ -63,7 +63,7 @@ def datalayer():
 
 
 @pytest.fixture
-def bridge(datalayer):
+def bridge(datalayer: SqliteDataLayer) -> BTBridge:
     # No wire render port: a received entry records the received body, so
     # the node renders nothing (ADR-0107).
     return BTBridge(datalayer=datalayer)
@@ -125,7 +125,7 @@ def _received(
 # ---------------------------------------------------------------------------
 
 
-def test_node_takes_no_case_id_constructor_argument():
+def test_node_takes_no_case_id_constructor_argument() -> None:
     """The case comes only through the ``/case_id`` port (BTND-01-006)."""
     with pytest.raises(TypeError):
         CommitCaseLedgerEntryNode(case_id=CASE_ID)  # type: ignore[call-arg]
@@ -138,7 +138,9 @@ def test_node_takes_no_case_id_constructor_argument():
 # ---------------------------------------------------------------------------
 
 
-def test_no_case_id_returns_failure_without_building_inner_tree(bridge):
+def test_no_case_id_returns_failure_without_building_inner_tree(
+    bridge: BTBridge,
+) -> None:
     """Node returns FAILURE when no case_id is available (ARCH-15-001)."""
     node = CommitCaseLedgerEntryNode()
     with (
@@ -151,7 +153,7 @@ def test_no_case_id_returns_failure_without_building_inner_tree(bridge):
     mock_bridge.assert_not_called()
 
 
-def test_seeded_case_id_builds_inner_commit_tree(bridge):
+def test_seeded_case_id_builds_inner_commit_tree(bridge: BTBridge) -> None:
     """Node composes CommitLogEntryBT when the tree seeds its case port."""
     activity = _received()
     node = with_case_id(CommitCaseLedgerEntryNode(), CASE_ID)
@@ -175,17 +177,19 @@ def test_seeded_case_id_builds_inner_commit_tree(bridge):
     assert execute_kwargs["actor_id"] == ACTOR_ID
 
 
-def test_blackboard_case_id_builds_inner_commit_tree(bridge, datalayer):
+def test_blackboard_case_id_builds_inner_commit_tree(
+    bridge: BTBridge, datalayer: SqliteDataLayer
+) -> None:
     """Node reads case_id from blackboard written by a prior node."""
     node = CommitCaseLedgerEntryNode()  # no constructor param
     activity = _received()
 
     # Manually write case_id to the blackboard via a helper sequence node
     class _WriteCaseId(py_trees.behaviour.Behaviour):
-        def __init__(self):
+        def __init__(self) -> None:
             super().__init__(name="_WriteCaseId")
 
-        def setup(self, **kwargs):
+        def setup(self, **kwargs: object) -> None:
             self.blackboard = self.attach_blackboard_client(
                 name="_WriteCaseId"
             )
@@ -219,8 +223,8 @@ def test_blackboard_case_id_builds_inner_commit_tree(bridge, datalayer):
 
 
 def test_activity_on_blackboard_semantics_become_the_entry_semantic_type(
-    bridge,
-):
+    bridge: BTBridge,
+) -> None:
     """The entry's semantic_type is derived from activity.semantic_type.value."""
     activity = _received()
     node = with_case_id(CommitCaseLedgerEntryNode(), CASE_ID)
@@ -241,7 +245,9 @@ def test_activity_on_blackboard_semantics_become_the_entry_semantic_type(
 
 
 @pytest.mark.spec("CLP-07-011")
-def test_received_body_is_forwarded_as_payload_snapshot_unchanged(bridge):
+def test_received_body_is_forwarded_as_payload_snapshot_unchanged(
+    bridge: BTBridge,
+) -> None:
     """The snapshot is the received body as it arrived (ADR-0107).
 
     It names no case, as the Offer that opened a case does not, and the node
@@ -277,7 +283,9 @@ def test_received_body_is_forwarded_as_payload_snapshot_unchanged(bridge):
 
 @pytest.mark.spec("VM-08-002")
 @pytest.mark.spec("IE-10-001")
-def test_an_unrecorded_event_without_evidence_is_refused_not_recorded(bridge):
+def test_an_unrecorded_event_without_evidence_is_refused_not_recorded(
+    bridge: BTBridge,
+) -> None:
     """An event with no received body has nothing to record.
 
     It is a resend of an activity archived but never recorded (IE-10-001).
@@ -302,8 +310,8 @@ def test_an_unrecorded_event_without_evidence_is_refused_not_recorded(bridge):
 @pytest.mark.spec("VM-08-002")
 @pytest.mark.spec("IE-10-001")
 def test_a_recorded_resend_without_evidence_reuses_its_first_entry(
-    bridge, datalayer
-):
+    bridge: BTBridge, datalayer: SqliteDataLayer
+) -> None:
     """An activity routed with no received evidence that is recorded.
 
     As a still-deferred activity's held copy is routed.  Its first
@@ -313,7 +321,7 @@ def test_a_recorded_resend_without_evidence_reuses_its_first_entry(
     datalayer.create(
         make(
             CaseLedgerEntry,
-            case_id=CASE_ID,
+            context=CASE_ID,
             log_object_id=ACTIVITY_ID,
             semantic_type=MessageSemantics.CREATE_CASE.value,
             payload_snapshot=_CREATE_BODY,
@@ -342,8 +350,8 @@ def test_a_recorded_resend_without_evidence_reuses_its_first_entry(
 @pytest.mark.spec("ID-04-004")
 @pytest.mark.spec("IE-10-001")
 def test_a_recorded_activity_with_its_body_commits_no_second_entry(
-    bridge, datalayer
-):
+    bridge: BTBridge, datalayer: SqliteDataLayer
+) -> None:
     """The archived copy of a resend carries the first delivery's body.
 
     A tree whose own repeat guard sits after the commit (RM engage guards
@@ -354,7 +362,7 @@ def test_a_recorded_activity_with_its_body_commits_no_second_entry(
     datalayer.create(
         make(
             CaseLedgerEntry,
-            case_id=CASE_ID,
+            context=CASE_ID,
             log_object_id=ACTIVITY_ID,
             semantic_type=MessageSemantics.CREATE_CASE.value,
             payload_snapshot=_CREATE_BODY,
@@ -378,8 +386,8 @@ def test_a_recorded_activity_with_its_body_commits_no_second_entry(
 @pytest.mark.spec("CLP-07-013")
 @pytest.mark.spec("IE-10-001")
 def test_a_resend_whose_id_is_recorded_as_another_activity_is_refused(
-    bridge, datalayer
-):
+    bridge: BTBridge, datalayer: SqliteDataLayer
+) -> None:
     """An id the ledger records for one activity is not another's record.
 
     A copy routed with no body (as a still-deferred activity's is) that
@@ -390,7 +398,7 @@ def test_a_resend_whose_id_is_recorded_as_another_activity_is_refused(
     datalayer.create(
         make(
             CaseLedgerEntry,
-            case_id=CASE_ID,
+            context=CASE_ID,
             log_object_id=ACTIVITY_ID,
             semantic_type=MessageSemantics.CREATE_CASE.value,
             payload_snapshot=_CREATE_BODY,
@@ -419,7 +427,9 @@ def test_a_resend_whose_id_is_recorded_as_another_activity_is_refused(
 
 
 @pytest.mark.spec("ARCH-15-001")
-def test_blackboard_activity_that_is_not_an_event_is_a_wiring_fault(bridge):
+def test_blackboard_activity_that_is_not_an_event_is_a_wiring_fault(
+    bridge: BTBridge,
+) -> None:
     """Only a received event carries a received body to record."""
 
     class _NotAnEvent:
@@ -438,7 +448,7 @@ def test_blackboard_activity_that_is_not_an_event_is_a_wiring_fault(bridge):
     mock_factory.assert_not_called()
 
 
-def test_no_activity_returns_failure(bridge):
+def test_no_activity_returns_failure(bridge: BTBridge) -> None:
     """When no activity on blackboard, node returns FAILURE with a warning log."""
     node = with_case_id(CommitCaseLedgerEntryNode(), CASE_ID)
     with (
@@ -453,7 +463,7 @@ def test_no_activity_returns_failure(bridge):
     mock_factory.assert_not_called()
 
 
-def test_inner_commit_bt_failure_propagates(bridge):
+def test_inner_commit_bt_failure_propagates(bridge: BTBridge) -> None:
     node = with_case_id(CommitCaseLedgerEntryNode(), CASE_ID)
     with (
         patch(_FACTORY_PATH) as mock_factory,
@@ -479,8 +489,8 @@ def test_inner_commit_bt_failure_propagates(bridge):
 #
 # Participant-side pending assertions are recorded in trigger use cases
 # (e.g., SvcAddNoteToCaseUseCase) after the activity is successfully
-# enqueued, and cleared in AnnounceLedgerEntryReceivedUseCase when the
-# matching Announce(CaseLedgerEntry) arrives — see SYNC-11-002/003.
+# enqueued, and cleared in AddLedgerEntryReceivedUseCase when the
+# matching Add(CaseLedgerEntry) arrives — see SYNC-11-002/003.
 
 
 # ---------------------------------------------------------------------------
@@ -493,7 +503,7 @@ CASE_ID_CLP = "https://example.org/cases/case-007"
 
 
 @pytest.mark.spec("CLP-07-017")
-def test_actor_identity_mismatch_returns_failure(bridge):
+def test_actor_identity_mismatch_returns_failure(bridge: BTBridge) -> None:
     """CLP-07-003: CommitCaseLedgerEntryNode raises VultronCanonicalEntryError
     when payloadSnapshot.actor does not match activity.actor_id; the bridge
     converts it to FAILURE and records the error in the feedback message."""
@@ -524,7 +534,9 @@ def test_actor_identity_mismatch_returns_failure(bridge):
 
 
 @pytest.mark.spec("CLP-07-003")
-def test_case_manager_as_participant_commits_without_error(bridge):
+def test_case_manager_as_participant_commits_without_error(
+    bridge: BTBridge,
+) -> None:
     """CLP-07-003: a CASE_MANAGER who is also a participant may assert
     participant activities — snapshot.actor == activity.actor_id, so no error.
     """
@@ -576,7 +588,7 @@ def _note_payload(actor: str, note_id: str) -> dict:
 
 @pytest.mark.spec("OID-01-006")
 @pytest.mark.spec("CLP-07-017")
-def test_slash_spelled_snapshot_actor_commits(bridge):
+def test_slash_spelled_snapshot_actor_commits(bridge: BTBridge) -> None:
     """CLP-07-017: the snapshot keeps the sender's trailing slash while the
     event's ``actor_id`` is normalised; the two name one actor, so the entry
     commits (``same_actor_id``)."""
@@ -601,7 +613,7 @@ def test_slash_spelled_snapshot_actor_commits(bridge):
 
 
 @pytest.mark.spec("CLP-07-017")
-def test_slash_spelled_different_actor_still_refused(bridge):
+def test_slash_spelled_different_actor_still_refused(bridge: BTBridge) -> None:
     """CLP-07-017: the trailing-slash tolerance does not admit a different
     actor — a slash-spelled impostor in the snapshot is still refused."""
     activity = _received(
@@ -622,8 +634,8 @@ def test_slash_spelled_different_actor_still_refused(bridge):
 @pytest.mark.spec("OID-01-006")
 @pytest.mark.spec("CLP-07-017")
 def test_inline_slash_spelled_snapshot_actor_passes_the_identity_check(
-    bridge,
-):
+    bridge: BTBridge,
+) -> None:
     """An inline actor object is read by its id, normalised, not by its
     ``str()``: an inline sender profile spelled with a trailing slash passes
     the CLP-07-003 identity check and reaches the commit."""
@@ -651,7 +663,7 @@ def test_inline_slash_spelled_snapshot_actor_passes_the_identity_check(
 
 @pytest.mark.spec("OID-01-006")
 @pytest.mark.spec("CLP-07-017")
-def test_snapshot_actor_naming_no_id_is_refused(bridge):
+def test_snapshot_actor_naming_no_id_is_refused(bridge: BTBridge) -> None:
     """A snapshot actor that names no id cannot be shown to be the sender,
     so the entry is refused rather than compared as text."""
     payload = _note_payload(ACTOR_ID, "https://example.org/notes/n6")
@@ -672,7 +684,7 @@ def test_snapshot_actor_naming_no_id_is_refused(bridge):
 
 
 @pytest.mark.spec("SE-02-001")
-def test_an_activity_without_message_semantics_is_an_internal_error():
+def test_an_activity_without_message_semantics_is_an_internal_error() -> None:
     """An entry is labelled only by its registry semantics (ADR-0140, #4724).
 
     There is no fallback label: an activity carrying no ``MessageSemantics``
@@ -690,7 +702,7 @@ def test_an_activity_without_message_semantics_is_an_internal_error():
 
 
 @pytest.mark.spec("SE-02-001")
-def test_an_activity_with_message_semantics_is_labelled_by_its_value():
+def test_an_activity_with_message_semantics_is_labelled_by_its_value() -> None:
     """The label is the ``MessageSemantics`` value the pattern matched."""
     from types import SimpleNamespace
 
@@ -707,8 +719,8 @@ def test_an_activity_with_message_semantics_is_labelled_by_its_value():
 @pytest.mark.spec("SE-02-001")
 @pytest.mark.spec("ARCH-15-001")
 def test_the_node_refuses_an_unlabelled_event_as_an_internal_error(
-    bridge, datalayer
-):
+    bridge: BTBridge, datalayer: SqliteDataLayer
+) -> None:
     """Run through the node, an unlabelled event writes no entry (#4724).
 
     The raise surfaces as the bridge's internal error, not a refusal, and

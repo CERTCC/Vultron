@@ -428,25 +428,89 @@ groups:
     kind: protocol
     statement: >-
       A `Reject(CaseLedgerEntry)` MUST name in `inReplyTo` the inbound activity that
-      prompted it: the `Announce(CaseLedgerEntry)` it could not apply, or the
+      prompted it: the `Add(CaseLedgerEntry)` it could not apply, or the
       `Announce(VulnerabilityCase)` whose copy is ahead of the sender's chain.
     rationale: >-
       The `object` of this Reject is a ledger entry, or nothing, not an activity, so
       the response cannot name what it answers through its `object`. The inbound
       activity is the one each sender holds on every path. The `Create(ProcessingFault)`
-      for a refused entry names its `Announce` the same way (SYNC-16-003).
+      for a refused entry names its `Add` the same way (SYNC-16-003).
     verification: >-
       `test_send_reject_log_entry_node_sends_reject` in
       `test/core/behaviors/sync/nodes/test_receive.py` checks the hash-mismatch path,
       `test_a_genesis_reject_names_the_announce_that_prompted_it` in
-      `test/core/behaviors/sync/test_announce_tree.py` the genesis Reject for a case the
-      sender does not hold, and `test_a_copy_ahead_of_the_chain_asks_for_the_rest` and
+      `test/core/behaviors/sync/test_add_log_entry_tree.py` the genesis Reject for a
+      case the sender does not hold, and
+      `test_a_copy_ahead_of_the_chain_asks_for_the_rest` and
       `test_a_replica_with_no_entry_asks_for_a_replay_from_genesis` in
-      `test/core/behaviors/sync/test_divergence_recovery.py` the two paths after a
-      case copy.
+      `test/core/behaviors/sync/test_divergence_recovery.py` the two paths after a case
+      copy.
     relationships:
     - rel_type: refines
       spec_id: RF-08-001
+    stories:
+    - story_2026_045
+  - id: RF-08-005
+    priority: MUST
+    kind: protocol
+    statement: >-
+      An activity that another activity caused MUST name, in `inReplyTo`, the
+      activity that caused it: its immediate cause, whether the actor's own earlier
+      act or another actor's, and whether or not anything was received. If B and C
+      are each caused by A, each names A; if C is caused by B, which A caused, C
+      names B and B names A. For the CASE_MANAGER, such an activity is one of its
+      own case-file changes that follow a commit, such as the seating
+      `Add(CaseParticipant)`, a status `Add`, a case-status snapshot or a consent
+      row, or a follow-on send such as an `Announce(VulnerabilityCase)` case copy.
+      A case's opening records name its `Create(VulnerabilityCase)`; a consent row
+      a relayed Invite causes names that Invite; the CASE_MANAGER's own consent
+      names the proposal it answers. A report's `Add` names the report's Offer
+      instead (CP-01-007).
+    rationale: >-
+      A commit's `Add(CaseLedgerEntry)` names the act it commits and lists nothing
+      in `result`, so causation is read from effect to cause (ADR-0204). Each
+      act names the act that caused it, so a reader walks the causal chain one
+      step at a time, back to the act that started it, with no ids made in
+      advance. Naming a more distant act, such as the first one in a run, would
+      skip the step that actually caused it.
+    verification: >-
+      `test/architecture/test_delegated_act_names_request.py` asserts every core
+      call that builds such an activity passes an `in_reply_to`, with a stated
+      reason for each act with no cause that passes none, and the tests marked
+      `RF-08-005` assert the activity each family names, including a chain and a
+      fan-out (`test/core/behaviors/test_run_cause.py`).
+    relationships:
+    - rel_type: refines
+      spec_id: RF-08-001
+    adr:
+    - ADR-0204
+    see_also:
+    - spec_id: CP-01-007
+      reason: 'the report Offer a report entry names instead'
+    stories:
+    - story_2026_045
+  - id: RF-08-006
+    priority: MUST
+    kind: protocol
+    statement: >-
+      An activity an actor makes of its own volition, which no other activity
+      caused, MUST NOT carry `inReplyTo`.
+    rationale: >-
+      An act with no cause starts a causal chain (ADR-0204). Naming a cause it
+      does not have would point at an act nobody sent, and a reader walking the
+      chain back would stop at the wrong act.
+    verification: >-
+      `test/architecture/test_delegated_act_names_request.py` asserts each core
+      site that passes `None` is a listed act with no cause, with its reason, and
+      the tests marked `RF-08-006` assert that an act with no cause, such as the
+      genesis `Create(VulnerabilityCase)` of a case created by trigger, the
+      CASE_MANAGER's own proposal or a clock decision's first act, carries no
+      `inReplyTo`.
+    relationships:
+    - rel_type: refines
+      spec_id: RF-08-005
+    adr:
+    - ADR-0204
     stories:
     - story_2026_045
 - id: RF-09

@@ -38,6 +38,7 @@ from vultron.core.models.ledger_position import (
     EMPTY_LEDGER_LOG_INDEX,
     LedgerPosition,
 )
+from vultron.core.models.protocols import PersistableModel
 from vultron.core.participants.authority import resolve_case_manager_id
 from vultron.core.ports.case_persistence import CasePersistence
 from vultron.core.ports.datalayer import DataLayer
@@ -53,7 +54,7 @@ def committed_semantic_types(dl: DataLayer, case_id: str) -> list[str]:
     return [
         str(entry.semantic_type)
         for entry in dl.list_objects("CaseLedgerEntry")
-        if isinstance(entry, CaseLedgerEntry) and entry.case_id == case_id
+        if isinstance(entry, CaseLedgerEntry) and entry.context == case_id
     ]
 
 
@@ -62,7 +63,7 @@ def ledger_entries(dl: DataLayer, case_id: str) -> list[CaseLedgerEntry]:
     entries = [
         entry
         for entry in dl.list_objects("CaseLedgerEntry")
-        if isinstance(entry, CaseLedgerEntry) and entry.case_id == case_id
+        if isinstance(entry, CaseLedgerEntry) and entry.context == case_id
     ]
     return sorted(entries, key=lambda entry: entry.log_index)
 
@@ -163,7 +164,7 @@ def checking_each_commit(
     def _checked(
         entry: CaseLedgerEntry, dl: CasePersistence
     ) -> VulnerabilityCase:
-        mismatch = case_position_mismatch(dl, entry.case_id)
+        mismatch = case_position_mismatch(dl, entry.context)
         if mismatch is not None:
             failures.append(
                 f"before committing entry {entry.log_index}"
@@ -258,6 +259,7 @@ def commit_case_manager_closure(dl: DataLayer, case_id: str) -> None:
                     MessageSemantics.ADD_PARTICIPANT_STATUS_TO_PARTICIPANT.value
                 ),
                 payload_snapshot={
+                    "id": f"{case_id}/activities/case-manager-closed",
                     "type": "Add",
                     "actor": manager_id,
                     "object": {
@@ -288,8 +290,8 @@ def creation_entry_sequence(
     """
     sequence = [("create_case", case.id_)]
     sequence += [
-        ("create_embargo_event", entry.embargo_id)
-        for entry in case.embargo_register
+        ("create_embargo_event", embargo.id_)
+        for embargo in case.embargo_register
     ]
     sequence += [
         ("add_report_to_case", str(_as_id(report)))
@@ -306,7 +308,7 @@ def creation_entry_sequence(
     for participant_ref in case.case_participants:
         participant = dl.read(str(_as_id(participant_ref)))
         assert isinstance(participant, CaseParticipant), participant_ref
-        sequence.append(("create_case_participant", participant.id_))
+        sequence.append(("add_case_participant_to_case", participant.id_))
         sequence += [
             ("add_participant_status_to_participant", status.id_)
             for status in participant.participant_statuses[1:]
@@ -376,7 +378,7 @@ def record_sends_and_commits(
             events.append(("queued", activity_id))
         return queued
 
-    def _save(self: SqliteDataLayer, obj: Any) -> Any:
+    def _save(self: SqliteDataLayer, obj: PersistableModel) -> None:
         is_new_entry = (
             isinstance(obj, CaseLedgerEntry)
             and self.actor_id == actor_id
@@ -384,6 +386,7 @@ def record_sends_and_commits(
         )
         result = original_save(self, obj)
         if is_new_entry:
+            assert isinstance(obj, CaseLedgerEntry)
             events.append((str(obj.semantic_type), str(obj.log_object_id)))
         return result
 

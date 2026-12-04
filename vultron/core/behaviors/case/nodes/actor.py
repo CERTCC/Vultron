@@ -36,14 +36,10 @@ the process-area root per BTND-07-003:
 """
 
 import logging
-from typing import Any
 
 from py_trees.common import Status
-from py_trees.ports import BehaviourWithPorts, PortInformation
+from py_trees.ports import PortInformation
 
-from vultron.core.behaviors.case.nodes.invite_actor_emit import (  # noqa: F401
-    EmitInviteActorToCaseNode,
-)
 from vultron.core.behaviors.case.nodes.invite_response import (  # noqa: F401
     EmitAcceptCaseInviteNode,
     EmitRejectCaseInviteNode,
@@ -51,24 +47,28 @@ from vultron.core.behaviors.case.nodes.invite_response import (  # noqa: F401
 from vultron.core.behaviors.case.nodes.participant.roles import (
     suggested_roles_key,
 )
-from vultron.core.behaviors.node_logger import node_logger, port_wiring_logger
+from vultron.core.behaviors.helpers.ports_base import BehaviourWithPortHooks
+from vultron.core.behaviors.node_logger import node_logger
 from vultron.enums.roles import CVDRole, parse_role
+from vultron.errors import VultronValidationError
 
 
 def _parse_injected_role(raw: object) -> CVDRole:
     """Parse one injected role string, refusing a non-string outright.
 
     Raises:
-        TypeError: *raw* is not a string.
-        ValueError: *raw* is not a role; a former role value such as
-            ``"finder"`` is not one either (ADR-0175).
+        VultronValidationError: *raw* is not a string, or not a role; a
+            former role value such as ``"finder"`` is not one either
+            (ADR-0175).
     """
     if not isinstance(raw, str):
-        raise TypeError(f"{raw!r} is not a role string ({type(raw).__name__})")
+        raise VultronValidationError(
+            f"{raw!r} is not a role string ({type(raw).__name__})"
+        )
     return parse_role(raw)
 
 
-class EvaluateDefaultRolesNode(BehaviourWithPorts):
+class EvaluateDefaultRolesNode(BehaviourWithPortHooks):
     """Assign default CVD roles for a suggested actor (CM-16-003).
 
     ADR-0024 Evaluator shape.  Writes ``suggested_roles_{id_segment}``
@@ -84,7 +84,7 @@ class EvaluateDefaultRolesNode(BehaviourWithPorts):
     using an instance-computed remapping.
     """
 
-    logger: logging.Logger  # type: ignore[assignment]
+    logger: logging.Logger
 
     def __init__(
         self,
@@ -93,16 +93,14 @@ class EvaluateDefaultRolesNode(BehaviourWithPorts):
         recommendation_id: str,
         injected_roles: list[str] | None = None,
         name: str | None = None,
-        require_explicit_roles: bool = False,
     ) -> None:
         super().__init__(name=name or self.__class__.__name__)
         self.suggested_actor_id = suggested_actor_id
         self.case_id = case_id
         self.recommendation_id = recommendation_id
-        self.logger = node_logger(self)  # type: ignore[assignment]
+        self.logger = node_logger(self)
         self._injected_roles = self._coerce_injected_roles(injected_roles)
         self._roles_key = suggested_roles_key(recommendation_id)
-        self._require_explicit_roles = require_explicit_roles
 
     def _coerce_injected_roles(
         self, injected_roles: list[str] | None
@@ -121,7 +119,7 @@ class EvaluateDefaultRolesNode(BehaviourWithPorts):
         for raw in injected_roles:
             try:
                 coerced.append(_parse_injected_role(raw))
-            except (TypeError, ValueError) as exc:
+            except VultronValidationError as exc:
                 self.logger.warning(
                     "%s: ignoring unrecognized injected role %r for actor"
                     " '%s' in case '%s': %s",
@@ -148,27 +146,19 @@ class EvaluateDefaultRolesNode(BehaviourWithPorts):
         "suggested_roles": PortInformation(data_type=list, required=True),
     }
 
-    def setup(self, **kwargs: Any) -> None:
-        self.setup_ports(
-            port_remappings={"suggested_roles": f"/{self._roles_key}"},
-            logger=port_wiring_logger(),
-        )
+    def _instance_port_remappings(self) -> dict[str, str]:
+        """Wire the output port to this recommendation's roles key."""
+        return {"suggested_roles": f"/{self._roles_key}"}
 
     def _compute_roles(self) -> list[CVDRole]:
         """Return default roles for the suggested actor (CM-16-003).
 
-        When ``require_explicit_roles`` is ``False`` (the default), returns
-        ``[CVDRole.VENDOR]`` — the protocol default for a participant
-        recommendation (CM-16-003), so the suggest-actor path works without
-        the recommender specifying roles.
-
-        When ``require_explicit_roles`` is ``True``, returns ``[]``, causing
-        FAILURE so that the caller (e.g., the Case Owner's direct invite path)
-        is forced to supply roles explicitly (CM-11-019).  Set this flag for
-        the ``owner_direct_invite`` sub-tree; leave it unset for the
-        ``fresh_path`` sub-tree that handles participant recommendations.
+        ``[CVDRole.VENDOR]``, the protocol default for a participant
+        recommendation (CM-16-003, CM-16-011), so the suggest-actor path works
+        without the recommender specifying roles.  The Case Owner's own
+        Invite names its roles and runs no Evaluator (CM-11-050).
         """
-        return [] if self._require_explicit_roles else [CVDRole.VENDOR]
+        return [CVDRole.VENDOR]
 
     def update(self) -> Status:
         roles = (
@@ -177,18 +167,11 @@ class EvaluateDefaultRolesNode(BehaviourWithPorts):
             else self._compute_roles()
         )
         if not roles:
-            if self._require_explicit_roles and not self._injected_roles:
-                self.feedback_message = (
-                    f"{self.name}: no roles specified for actor"
-                    f" '{self.suggested_actor_id}'"
-                    f" — inviter must give the invitee's roles (CM-11-019)"
-                )
-            else:
-                self.feedback_message = (
-                    f"{self.name}: _compute_roles() returned an empty list"
-                    f" for actor '{self.suggested_actor_id}'"
-                    f" — cannot assign roles"
-                )
+            self.feedback_message = (
+                f"{self.name}: _compute_roles() returned an empty list"
+                f" for actor '{self.suggested_actor_id}'"
+                f" — cannot assign roles"
+            )
             self.logger.error("%s", self.feedback_message)
             return Status.FAILURE
         self._set_output("suggested_roles", roles)

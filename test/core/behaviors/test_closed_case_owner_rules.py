@@ -68,21 +68,24 @@ from vultron.core.use_cases.received.actor.offer_case_participant import (
     RejectOfferCaseParticipantReceivedUseCase,
 )
 from vultron.core.use_cases.received.actor.ownership import (
-    ProposeCaseOwnershipTransferReceivedUseCase,
+    OfferCaseOwnershipTransferReceivedUseCase,
     UndoCaseOwnershipTransferReceivedUseCase,
 )
 from vultron.core.use_cases.received.case.lifecycle import (
     AddReportToCaseReceivedUseCase,
     CloseCaseReceivedUseCase,
 )
+from vultron.core.use_cases.received.case.product_status import (
+    AddProductStatusToParticipantReceivedUseCase,
+)
 from vultron.core.use_cases.received.case_participant import (
-    AddCaseParticipantToCaseReceivedUseCase,
-    RemoveCaseParticipantFromCaseReceivedUseCase,
+    ReinstateParticipantInCaseReceivedUseCase,
+    RemoveParticipantFromCaseReceivedUseCase,
 )
 from vultron.core.use_cases.received.embargo import (
     ActivateEmbargoOnCaseReceivedUseCase,
     RejectEmbargoProposalOnCaseReceivedUseCase,
-    RemoveEmbargoEventFromCaseReceivedUseCase,
+    TerminateEmbargoOnCaseReceivedUseCase,
 )
 from vultron.core.use_cases.received.note import (
     RemoveNoteFromCaseReceivedUseCase,
@@ -114,7 +117,7 @@ def _ownership_withdrawal(sender: str) -> SenderCheckContext:
     return SenderCheckContext(
         sender_id=sender,
         case_id=CASE_ID,
-        request=OwnershipOfferRequest(offer_id=OFFER_ID, reply_id=UNDO_ID),
+        request=OwnershipOfferRequest(offer_id=OFFER_ID),
         case_manager_required=True,
     )
 
@@ -140,7 +143,7 @@ CASE_OWNER_USE_CASES: dict[str, tuple[type, ContextFor, bool]] = {
     ),
     "remove-note": (RemoveNoteFromCaseReceivedUseCase, _note, True),
     "propose-ownership": (
-        ProposeCaseOwnershipTransferReceivedUseCase,
+        OfferCaseOwnershipTransferReceivedUseCase,
         _new_ownership_proposal,
         True,
     ),
@@ -149,13 +152,13 @@ CASE_OWNER_USE_CASES: dict[str, tuple[type, ContextFor, bool]] = {
         _ownership_withdrawal,
         False,
     ),
-    "add-participant": (
-        AddCaseParticipantToCaseReceivedUseCase,
+    "reinstate-participant": (
+        ReinstateParticipantInCaseReceivedUseCase,
         _plain,
         True,
     ),
     "remove-participant": (
-        RemoveCaseParticipantFromCaseReceivedUseCase,
+        RemoveParticipantFromCaseReceivedUseCase,
         _plain,
         True,
     ),
@@ -167,7 +170,7 @@ CASE_OWNER_USE_CASES: dict[str, tuple[type, ContextFor, bool]] = {
         True,
     ),
     "remove-embargo": (
-        RemoveEmbargoEventFromCaseReceivedUseCase,
+        TerminateEmbargoOnCaseReceivedUseCase,
         _embargo,
         True,
     ),
@@ -175,6 +178,12 @@ CASE_OWNER_USE_CASES: dict[str, tuple[type, ContextFor, bool]] = {
     "add-participant-status": (
         AddParticipantStatusToParticipantReceivedUseCase,
         _vendor_record,
+        True,
+    ),
+    # A product status of a vendor that is not active (CM-37-003).
+    "add-product-status": (
+        AddProductStatusToParticipantReceivedUseCase,
+        _plain,
         True,
     ),
 }
@@ -214,7 +223,7 @@ def _closed_owner_store(receiver: str) -> BTTestScenario:
 
 
 def _rule(use_case: type) -> SenderRule:
-    rule = use_case.sender_entitlement  # type: ignore[attr-defined]
+    rule = use_case.sender_entitlement
     assert isinstance(rule, SenderRule)
     return rule
 

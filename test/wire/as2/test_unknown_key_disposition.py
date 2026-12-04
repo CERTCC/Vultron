@@ -30,8 +30,20 @@ from test.support.case_owner import INBOUND_CASE_OWNERSHIP
 from test.support.objects import make
 from vultron.core.models.actor import CoreActor
 from vultron.core.models.case import VulnerabilityCase
+from vultron.core.models.case_preview import (
+    preview_current_status,
+    preview_em_state,
+)
 from vultron.core.models.case_status import CaseStatus
+from vultron.core.models.embargo_event import EmbargoEvent
+from vultron.core.models.participant_status import ParticipantStatus
+from vultron.core.models.preview_object import (
+    is_loose_form_of,
+    loose_form,
+    to_loose,
+)
 from vultron.core.models.registry import CORE_TYPE_MAP, CORE_VOCABULARY
+from vultron.core.models.vulnerability_item import VulnerabilityItem
 from vultron.wire.as2.errors import (
     VultronParseMissingTypeError,
     VultronParseValidationError,
@@ -39,6 +51,7 @@ from vultron.wire.as2.errors import (
 from vultron.wire.as2.parser import parse_activity
 from vultron.wire.as2.typed_reference import as_TypedReference
 from vultron.wire.as2.vocab.base.objects.activities.transitive import (
+    as_Offer,
     as_TransitiveActivity,
 )
 from vultron.wire.as2.vocab.base.registry import VOCABULARY, WIRE_TYPE_MAP
@@ -193,7 +206,8 @@ def _assert_set_aside_and_reported(
     assert key not in dumped
     if path:
         inline = dumped[path]
-        assert isinstance(inline, dict) and key not in inline
+        assert isinstance(inline, dict)
+        assert key not in inline
 
     records = _info_records_naming(caplog, key)
     assert len(records) == 1, [r.getMessage() for r in caplog.records]
@@ -211,7 +225,7 @@ def _assert_set_aside_and_reported(
 @pytest.mark.spec("MV-11-001")
 @pytest.mark.spec("MV-11-003")
 @pytest.mark.parametrize(
-    "body,path",
+    ("body", "path"),
     [(b, p) for _, b, p in FOREIGN_KEY_POSITIONS],
     ids=[label for label, _, _ in FOREIGN_KEY_POSITIONS],
 )
@@ -226,7 +240,7 @@ def test_foreign_key_is_set_aside_and_reported_once(
 @pytest.mark.spec("MV-11-001")
 @pytest.mark.spec("MV-11-002")
 @pytest.mark.parametrize(
-    "body,arriving,declared",
+    ("body", "arriving", "declared"),
     [(b, a, d) for _, b, a, d in NEAR_MISS_POSITIONS],
     ids=[label for label, _, _, _ in NEAR_MISS_POSITIONS],
 )
@@ -273,7 +287,7 @@ def _inline_case_status(**extra: Any) -> dict[str, Any]:
 @pytest.mark.spec("MV-11-002")
 @pytest.mark.spec("SDO-03-003")
 @pytest.mark.parametrize(
-    "flat,declared,value",
+    ("flat", "declared", "value"),
     [("em_state", "emState", "ACTIVE"), ("pxa_state", "pxaState", "PXA")],
 )
 @pytest.mark.parametrize(
@@ -306,7 +320,7 @@ def test_flat_case_status_spelling_is_a_near_miss_of_its_wire_spelling(
 @pytest.mark.spec("MV-11-002")
 @pytest.mark.spec("SDO-03-003")
 @pytest.mark.parametrize(
-    "flat,declared,value",
+    ("flat", "declared", "value"),
     [
         ("rm_state", "rmState", "RECEIVED"),
         ("vf_state", "vfState", "Vf"),
@@ -358,7 +372,7 @@ def _inline_ledger_entry(**keys: Any) -> dict[str, Any]:
 
     entry = make(
         CaseLedgerEntry,
-        case_id="https://example.org/cases/1",
+        context="https://example.org/cases/1",
         log_index=0,
         log_object_id="https://example.org/activities/0",
         semantic_type="create_case",
@@ -395,6 +409,14 @@ FORMER_NAME_POSITIONS: list[tuple[str, dict[str, Any], str]] = [
     ),
     *(
         (
+            f"ParticipantStatus.{key}",
+            _with_inline_object(_inline_participant_status(**{key: True})),
+            key,
+        )
+        for key in ("caseEngagement", "case_engagement")
+    ),
+    *(
+        (
             f"{build.__name__.removeprefix('_inline_')}.{key}",
             _with_inline_object(build(**{key: value})),
             key,
@@ -427,7 +449,7 @@ FORMER_NAME_POSITIONS: list[tuple[str, dict[str, Any], str]] = [
     (
         "CaseLedgerEntry.eventType",
         _envelope(
-            type="Announce",
+            type="Add",
             object=_inline_ledger_entry(eventType="create_case"),
         ),
         "eventType",
@@ -450,7 +472,7 @@ FORMER_NAME_POSITIONS: list[tuple[str, dict[str, Any], str]] = [
 
 @pytest.mark.spec("MV-11-002", "MV-11-003")
 @pytest.mark.parametrize(
-    "body,key",
+    ("body", "key"),
     [(b, k) for _, b, k in FORMER_NAME_POSITIONS],
     ids=[label for label, _, _ in FORMER_NAME_POSITIONS],
 )
@@ -464,6 +486,166 @@ def test_a_former_field_name_is_set_aside_and_reported(
     at INFO, and the activity proceeds on its declared fields (MV-11-003).
     """
     _assert_set_aside_and_reported(body, key, "object", caplog)
+
+
+@pytest.mark.spec("MV-11-003", "RMB-14-005")
+@pytest.mark.parametrize(
+    ("key", "value"),
+    [
+        ("forceRmState", True),
+        ("force_rm_state", True),
+        ("previousRmState", "CLOSED"),
+        ("previous_rm_state", "CLOSED"),
+    ],
+)
+def test_a_peers_rm_check_key_is_an_unknown_key(
+    key: str, value: object, caplog: pytest.LogCaptureFixture
+) -> None:
+    """A status carries no RM-check field, so a peer cannot set one (#6566).
+
+    The RM step is checked by the code that writes a status, from its own
+    arguments (RMB-14-005).  A peer's ``forceRmState`` or
+    ``previousRmState`` names no field, so the parse edge sets it aside and
+    logs it once (MV-11-003), and the status parses exactly as it would
+    without the key.
+    """
+    body = _with_inline_object(_inline_participant_status(**{key: value}))
+
+    _assert_set_aside_and_reported(body, key, "object", caplog)
+
+    with_key = parse_activity(body)
+    without_key = parse_activity(
+        _with_inline_object(_inline_participant_status())
+    )
+    assert isinstance(with_key, as_TransitiveActivity)
+    assert isinstance(without_key, as_TransitiveActivity)
+    status, plain = with_key.object_, without_key.object_
+    assert isinstance(status, ParticipantStatus)
+    assert isinstance(plain, ParticipantStatus)
+    assert status.model_dump() == plain.model_dump()
+
+
+@pytest.mark.spec("MV-11-003", "VM-10-012")
+@pytest.mark.parametrize("key", ["suggestedRoles", "suggested_roles"])
+def test_an_offers_former_suggested_roles_key_is_set_aside_and_reported(
+    key: str, caplog: pytest.LogCaptureFixture
+) -> None:
+    """An Offer carries its proposed roles as ``roles`` (#6417).
+
+    ``suggestedRoles`` is an envelope key, so it sits apart from
+    :data:`FORMER_NAME_POSITIONS`, whose names are all on the inline object.
+    The key is set aside, and it is never read as the Offer's ``roles``.
+    """
+    body = _envelope(
+        object={
+            "type": "Organization",
+            "id": "https://example.org/actors/invitee",
+            "name": "Invitee",
+        },
+        target="https://example.org/cases/1",
+        **{key: ["vendor"]},
+    )
+    _assert_set_aside_and_reported(body, key, "", caplog)
+    activity = parse_activity(body)
+    assert isinstance(activity, as_Offer)
+    assert activity.roles is None
+
+
+@pytest.mark.spec("MV-11-003", "CM-05-018")
+@pytest.mark.parametrize(
+    ("key", "value"),
+    [
+        ("cve", "CVE-2026-0001"),
+        ("title", "Buffer overflow"),
+        ("notes", [{"category": "summary", "content": "A summary."}]),
+    ],
+)
+def test_a_vulnerability_items_former_key_is_set_aside_and_reported(
+    key: str, value: object, caplog: pytest.LogCaptureFixture
+) -> None:
+    """An item's former ``cve``, ``title`` and ``notes`` keys are unknown keys.
+
+    Its CVE ID is an ``ids`` entry, its title is the AS2 ``name`` and its
+    notes are its ``vulNotes`` (CM-05-018), so a peer's item with any of
+    those keys has it set aside and reported, not refused (MV-11-003); only
+    stored or in-process data is refused (MV-11-004, ADR-0175).  Kept out of
+    :data:`FORMER_NAME_POSITIONS`: core still spells ``cve``, ``title`` and
+    ``notes`` as CSAF fields, which the retired-key guard would flag.
+    """
+    body = _with_inline_object(
+        {
+            "type": "VulnerabilityItem",
+            "id": "https://example.org/items/1",
+            "published": PUBLISHED,
+            "updated": PUBLISHED,
+            key: value,
+        }
+    )
+    _assert_set_aside_and_reported(body, key, "object", caplog)
+
+
+@pytest.mark.spec("MV-11-003", "CM-05-018")
+@pytest.mark.parametrize(
+    ("slot", "entry", "key"),
+    [
+        (
+            "vulNotes",
+            {"category": "summary", "content": "A summary.", "text": "old"},
+            "text",
+        ),
+        (
+            "vulNotes",
+            {"category": "summary", "content": "A summary.", "title": "Sum"},
+            "title",
+        ),
+        (
+            "vulNotes",
+            {
+                "category": "summary",
+                "content": "A summary.",
+                "audience": "all",
+            },
+            "audience",
+        ),
+        (
+            "ids",
+            {"systemName": "GHSA", "identifier": "GHSA-x", "text": "GHSA-x"},
+            "text",
+        ),
+    ],
+)
+def test_a_former_key_in_an_items_note_or_id_is_set_aside_and_reported(
+    slot: str,
+    entry: dict[str, str],
+    key: str,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """A note's former ``text``, ``title`` and ``audience``, and an id's
+    former ``text``, are unknown keys of the entry (CM-05-018).
+
+    The parse edge sets each aside and reports it with the entry's path, and
+    the entry keeps its declared fields (MV-11-003).
+    """
+    caplog.set_level(logging.INFO)
+    body = _with_inline_object(
+        {
+            "type": "VulnerabilityItem",
+            "id": "https://example.org/items/1",
+            "published": PUBLISHED,
+            "updated": PUBLISHED,
+            slot: [entry],
+        }
+    )
+    activity = parse_activity(body)
+
+    assert isinstance(activity, as_TransitiveActivity)
+    item = activity.object_
+    assert isinstance(item, VulnerabilityItem)
+    kept = {k: v for k, v in entry.items() if k != key}
+    assert item.model_dump(by_alias=True, exclude_none=True)[slot] == [kept]
+    records = _info_records_naming(caplog, key)
+    assert len(records) == 1, [r.getMessage() for r in caplog.records]
+    assert f"'object.{slot}[0]'" in records[0].getMessage()
 
 
 def test_the_parse_edge_keeps_no_retired_name_list() -> None:
@@ -542,7 +724,8 @@ def test_every_near_miss_is_named_in_one_refusal() -> None:
         ("Name", "name"),
         ("Context", "context"),
     ):
-        assert repr(arriving) in message and repr(declared) in message
+        assert repr(arriving) in message
+        assert repr(declared) in message
     assert "'object.caseStatuses[0]'" in message
 
 
@@ -648,7 +831,7 @@ AS2_SLOT_POSITIONS: list[tuple[str, dict[str, Any], str]] = [
 @pytest.mark.spec("MV-11-001")
 @pytest.mark.spec("MV-11-003")
 @pytest.mark.parametrize(
-    "body,path",
+    ("body", "path"),
     [(b, p) for _, b, p in AS2_SLOT_POSITIONS],
     ids=[label for label, _, _ in AS2_SLOT_POSITIONS],
 )
@@ -662,7 +845,8 @@ def test_untyped_dict_in_an_as2_reference_slot_is_partitioned_by_the_slot(
     dumped = activity.model_dump(by_alias=True, exclude_none=True)
     key = path.split("[", maxsplit=1)[0]
     inline = dumped[key][0] if path.endswith("[0]") else dumped[key]
-    assert isinstance(inline, dict) and FOREIGN_KEY not in inline
+    assert isinstance(inline, dict)
+    assert FOREIGN_KEY not in inline
     records = _info_records_naming(caplog, FOREIGN_KEY)
     assert len(records) == 1, [r.getMessage() for r in caplog.records]
     assert f"'{path}'" in records[0].getMessage()
@@ -677,7 +861,8 @@ def test_near_miss_in_an_untyped_as2_slot_object_is_refused() -> None:
     with pytest.raises(VultronParseValidationError) as exc_info:
         parse_activity(body)
     message = str(exc_info.value)
-    assert "'Name'" in message and "'name'" in message
+    assert "'Name'" in message
+    assert "'name'" in message
     assert "'to[0]'" in message
 
 
@@ -750,7 +935,7 @@ def test_opaque_payload_snapshot_is_carried_unexamined() -> None:
     """A ``payloadSnapshot`` is data, not an AS2 object: nothing is set aside."""
     from vultron.wire.as2.unknown_keys import partition_unknown_keys
     from vultron.wire.as2.vocab.base.objects.activities.transitive import (
-        as_Announce,
+        as_Add,
     )
 
     snapshot = {
@@ -760,17 +945,17 @@ def test_opaque_payload_snapshot_is_carried_unexamined() -> None:
         FOREIGN_KEY: 1,
     }
     body = _envelope(
-        type="Announce",
+        type="Add",
         object={"type": "CaseLedgerEntry", "payloadSnapshot": snapshot},
     )
-    kept, set_aside = partition_unknown_keys(body, as_Announce)
+    kept, set_aside = partition_unknown_keys(body, as_Add)
     assert kept["object"]["payloadSnapshot"] == snapshot
     assert set_aside == []
 
 
 @pytest.mark.spec("MV-11-002")
 @pytest.mark.parametrize(
-    "key,expected",
+    ("key", "expected"),
     [
         ("attributedTo", "attributedto"),
         ("attributed-to", "attributedto"),
@@ -813,14 +998,13 @@ def test_no_core_module_names_a_retired_key() -> None:
 def test_embargoed_invite_stub_is_judged_as_the_stub(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    """The informed-consent stub keeps its ``caseStatus`` (CM-17-013).
+    """The informed-consent stub keeps its ``caseStatuses`` (CM-17-013).
 
     An embargoed Invite's stub, the preview its case reference carries
-    (ADR-0205), carries ``activeEmbargo`` and ``caseStatus``.  Judged
-    against the full case, which has no ``caseStatus``,
-    the key would be set aside and the invitee would lose the embargo state it
-    consents on; the stub is selected on its own key set (#2624) even when a
-    foreign key rides along, which the partition sets aside.
+    (ADR-0205), carries ``embargoRegister`` and ``caseStatuses``.  The stub
+    is judged on its own type, the case preview (#2624), so each is read
+    into its loose form and the invitee keeps the embargo state it consents
+    on, even when a foreign key rides along, which the partition sets aside.
     """
     from vultron.core.models.dimensions import EmDimension
     from vultron.core.states.em import EM
@@ -829,10 +1013,24 @@ def test_embargoed_invite_stub_is_judged_as_the_stub(
     case_id = "https://example.org/cases/1"
     stub = as_CasePreview(
         summary="Security issue — embargo active, details after acceptance",
-        active_embargo="https://example.org/embargoes/1",
-        case_status=make(
-            CaseStatus, context=case_id, em=EmDimension(state=EM.ACTIVE)
-        ),
+        attributed_to="https://example.org/actors/vendor",
+        embargo_register=[
+            loose_form(EmbargoEvent).model_validate(
+                {
+                    "id": "https://example.org/embargoes/1",
+                    "status": "ACTIVE",
+                }
+            )
+        ],
+        case_statuses=[
+            to_loose(
+                make(
+                    CaseStatus,
+                    context=case_id,
+                    em=EmDimension(state=EM.ACTIVE),
+                )
+            )
+        ],
     )
     preview = stub.model_dump(by_alias=True, mode="json", exclude_none=True)
     preview[FOREIGN_KEY] = 1
@@ -850,20 +1048,21 @@ def test_embargoed_invite_stub_is_judged_as_the_stub(
     assert isinstance(invited, as_TypedReference)
     parsed = invited.preview
     assert type(parsed) is as_CasePreview
-    assert isinstance(parsed.case_status, CaseStatus)
-    assert parsed.case_status.em.state == EM.ACTIVE
+    assert is_loose_form_of(preview_current_status(parsed), CaseStatus)
+    assert preview_em_state(parsed) is EM.ACTIVE
     records = _info_records_naming(caplog, FOREIGN_KEY)
-    assert len(records) == 1 and "'object.preview'" in records[0].getMessage()
-    assert not _info_records_naming(caplog, "caseStatus")
+    assert len(records) == 1
+    assert "'object.preview'" in records[0].getMessage()
+    assert not _info_records_naming(caplog, "caseStatuses")
 
 
 @pytest.mark.spec("MV-11-002")
-@pytest.mark.parametrize("misspelled", ["CaseStatus", "case-status"])
+@pytest.mark.parametrize("misspelled", ["CaseStatuses", "case-statuses"])
 def test_near_miss_of_a_stub_key_is_refused(misspelled: str) -> None:
-    """A misspelled ``caseStatus`` on a stub refuses; it is not set aside.
+    """A misspelled ``caseStatuses`` on a stub refuses; it is not set aside.
 
     The stub's ``type`` selects the stub (CM-11-013), and the stub's partition
-    refuses the near miss naming ``caseStatus`` (MV-11-002) rather than
+    refuses the near miss naming ``caseStatuses`` (MV-11-002) rather than
     setting it aside and losing the embargo state the invitee consents on.
     """
     body = _envelope(
@@ -873,13 +1072,16 @@ def test_near_miss_of_a_stub_key_is_refused(misspelled: str) -> None:
             "id": "https://example.org/cases/1",
             "preview": {
                 "type": "CasePreview",
+                "attributedTo": "https://example.org/actors/vendor",
                 "id": "https://example.org/previews/1",
                 "summary": "A case to join",
-                misspelled: {
-                    "type": "CaseStatus",
-                    "published": PUBLISHED,
-                    "context": "x",
-                },
+                misspelled: [
+                    {
+                        "type": "CaseStatus",
+                        "published": PUBLISHED,
+                        "context": "x",
+                    }
+                ],
             },
         },
         target=INVITEE,
@@ -887,7 +1089,8 @@ def test_near_miss_of_a_stub_key_is_refused(misspelled: str) -> None:
     with pytest.raises(VultronParseValidationError) as exc_info:
         parse_activity(body)
     message = str(exc_info.value)
-    assert repr(misspelled) in message and "'caseStatus'" in message
+    assert repr(misspelled) in message
+    assert "'caseStatuses'" in message
 
 
 @pytest.mark.spec("MV-10-001")
@@ -1005,6 +1208,7 @@ def test_a_stub_without_a_summary_is_refused(summary: str | None) -> None:
     """
     preview: dict[str, Any] = {
         "type": "CasePreview",
+        "attributedTo": "https://example.org/actors/vendor",
         "id": "https://example.org/previews/1",
     }
     if summary is not None:
@@ -1066,7 +1270,8 @@ def test_the_type_alone_selects_the_stub_or_the_case(
 
     inline = {"type": wire_type, "id": "urn:uuid:c1", spelling: "x"}
     resolved = resolve_inline_class(inline)
-    assert resolved is not None and resolved.__name__ == expected
+    assert resolved is not None
+    assert resolved.__name__ == expected
 
 
 # ---------------------------------------------------------------------------
@@ -1122,7 +1327,7 @@ _KEYWORD_BUILDER_PARAMS = pytest.mark.parametrize(
     ids=[label for label, _, _ in _KEYWORD_POSITIONS],
 )
 _KEYWORD_POSITION_PARAMS = pytest.mark.parametrize(
-    "build,location",
+    ("build", "location"),
     [(b, loc) for _, b, loc in _KEYWORD_POSITIONS],
     ids=[label for label, _, _ in _KEYWORD_POSITIONS],
 )
@@ -1132,7 +1337,9 @@ _KEYWORD_POSITION_PARAMS = pytest.mark.parametrize(
 @pytest.mark.spec("MV-01-001")
 @pytest.mark.spec("MV-02-002")
 @pytest.mark.parametrize(
-    "arriving,declared", JSONLD_KEYWORDS, ids=[k for k, _ in JSONLD_KEYWORDS]
+    ("arriving", "declared"),
+    JSONLD_KEYWORDS,
+    ids=[k for k, _ in JSONLD_KEYWORDS],
 )
 @_KEYWORD_POSITION_PARAMS
 def test_jsonld_keyword_is_a_near_miss_of_its_as2_spelling(
@@ -1260,10 +1467,10 @@ def test_no_class_declares_a_jsonld_keyword_as_a_spelling() -> None:
     MV-11-002: a receiver MUST NOT declare them as an alias.  Checked on the
     spellings the partition itself derives, so an alias added through
     ``validation_alias``, ``AliasChoices`` or an ``alias_generator`` is caught.
-    The private ``_class_spellings`` is read on purpose: it is the partition's
-    own definition of "declared", and a public restatement could drift from it.
+    ``class_spellings`` is read on purpose: it is the partition's own
+    definition of "declared", and a restatement here could drift from it.
     """
-    from vultron.wire.as2.unknown_keys import _class_spellings
+    from vultron.wire.as2.inline_class import class_spellings
 
     keywords = {k for k, _ in JSONLD_KEYWORDS}
     classes = _registered_classes()
@@ -1279,7 +1486,7 @@ def test_no_class_declares_a_jsonld_keyword_as_a_spelling() -> None:
     offenders = [
         f"{cls.__module__}.{cls.__qualname__}: {sorted(found)}"
         for cls in classes
-        if (found := keywords & _class_spellings(cls).annotations.keys())
+        if (found := keywords & class_spellings(cls).annotations.keys())
     ]
     assert offenders == [], offenders
 

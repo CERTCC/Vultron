@@ -44,7 +44,7 @@ def _entry(
     index: int, semantic_type: str = "add_note", **payload: object
 ) -> dict:
     return {
-        "caseId": _CASE,
+        "context": _CASE,
         "logIndex": index,
         "entryHash": f"h{index}",
         "semanticType": semantic_type,
@@ -98,7 +98,7 @@ def _write(path: Path, entries: list[dict]) -> Path:
 
 
 @pytest.mark.spec("CEH-02-006")
-def test_a_recording_ending_in_its_closure_has_a_confirmed_end():
+def test_a_recording_ending_in_its_closure_has_a_confirmed_end() -> None:
     case = next(iter(read_case_ledgers([_RECORDING]).cases.values()))
 
     assert case.source is LedgerSource.COMPLETE_COPY
@@ -107,7 +107,9 @@ def test_a_recording_ending_in_its_closure_has_a_confirmed_end():
 
 @pytest.mark.spec("CEH-02-006")
 @pytest.mark.spec("CEH-02-009")
-def test_a_lone_replica_cut_off_at_the_tail_has_no_confirmed_end(tmp_path):
+def test_a_lone_replica_cut_off_at_the_tail_has_no_confirmed_end(
+    tmp_path: Path,
+) -> None:
     # A participant whose report closed early holds a gapless prefix: it is
     # complete as far as the input shows, but its end is not the case's.
     prefix = read_ledger_file(_RECORDING).entries[:20]
@@ -121,7 +123,9 @@ def test_a_lone_replica_cut_off_at_the_tail_has_no_confirmed_end(tmp_path):
     assert not case.end_confirmed
 
 
-def test_a_complete_copy_beside_a_truncated_replica_is_not_confirmed(tmp_path):
+def test_a_complete_copy_beside_a_truncated_replica_is_not_confirmed(
+    tmp_path: Path,
+) -> None:
     entries = [_genesis(), _entry(1), _entry(2)]
     full = _write(tmp_path / "a.jsonl", entries)
     short = _write(tmp_path / "b.jsonl", entries[:2])
@@ -132,7 +136,9 @@ def test_a_complete_copy_beside_a_truncated_replica_is_not_confirmed(tmp_path):
     assert not case.end_confirmed
 
 
-def test_two_copies_ending_on_the_same_entry_confirm_it(tmp_path):
+def test_two_copies_ending_on_the_same_entry_confirm_it(
+    tmp_path: Path,
+) -> None:
     entries = [_genesis(), _entry(1), _entry(2)]
     first = _write(tmp_path / "a.jsonl", entries)
     second = _write(tmp_path / "b.jsonl", entries)
@@ -143,7 +149,9 @@ def test_two_copies_ending_on_the_same_entry_confirm_it(tmp_path):
     assert case.end_confirmed
 
 
-def test_merged_replicas_ending_on_the_same_entry_confirm_it(tmp_path):
+def test_merged_replicas_ending_on_the_same_entry_confirm_it(
+    tmp_path: Path,
+) -> None:
     first = _write(tmp_path / "a.jsonl", [_genesis(), _entry(2)])
     second = _write(tmp_path / "b.jsonl", [_entry(1), _entry(2)])
 
@@ -153,7 +161,7 @@ def test_merged_replicas_ending_on_the_same_entry_confirm_it(tmp_path):
     assert case.end_confirmed
 
 
-def test_conflicting_copies_never_confirm_an_end(tmp_path):
+def test_conflicting_copies_never_confirm_an_end(tmp_path: Path) -> None:
     first = _write(tmp_path / "a.jsonl", [_genesis(), _entry(1)])
     forked = {**_entry(1), "entryHash": "forked"}
     second = _write(tmp_path / "b.jsonl", [_genesis(), forked, _entry(2)])
@@ -167,8 +175,8 @@ def test_conflicting_copies_never_confirm_an_end(tmp_path):
 
 class TestClosureEnd:
     def test_the_case_managers_own_closure_last_confirms_the_end(
-        self, tmp_path
-    ):
+        self, tmp_path: Path
+    ) -> None:
         path = _write(
             tmp_path / "a.jsonl",
             [_genesis(), _entry(1), _closure(2, _MANAGER)],
@@ -178,23 +186,25 @@ class TestClosureEnd:
 
         assert case.end_confirmed
 
-    def test_a_participants_own_closure_does_not(self, tmp_path):
+    def test_a_participants_own_closure_does_not(self, tmp_path: Path) -> None:
         path = _write(tmp_path / "a.jsonl", [_genesis(), _closure(1, _VENDOR)])
 
         assert not read_case_ledgers([path]).cases[_CASE].end_confirmed
 
-    def test_a_closure_followed_by_entries_does_not(self, tmp_path):
+    def test_a_closure_followed_by_entries_does_not(
+        self, tmp_path: Path
+    ) -> None:
         entries = [_genesis(), _closure(1, _MANAGER), _entry(2)]
 
         assert not ends_in_case_closure(entries)
 
-    def test_a_closure_without_the_genesis_names_no_manager(self):
+    def test_a_closure_without_the_genesis_names_no_manager(self) -> None:
         assert case_manager_ids([_closure(3, _MANAGER)]) == set()
         assert not ends_in_case_closure([_closure(3, _MANAGER)])
 
-    def test_the_manager_is_read_from_the_participant_records(self):
+    def test_the_manager_is_read_from_the_participant_records(self) -> None:
         assert case_manager_ids([_genesis()]) == {_MANAGER}
 
-    def test_no_placed_entry_is_no_closure(self):
+    def test_no_placed_entry_is_no_closure(self) -> None:
         assert not ends_in_case_closure([])
         assert not ends_in_case_closure([{"logIndex": "x"}])

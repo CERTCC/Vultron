@@ -34,7 +34,6 @@ from vultron.core.models.events.base import MessageSemantics
 from vultron.core.models.vulnerability_item import VulnerabilityItem
 from vultron.core.ports.case_persistence import CasePersistence
 from vultron.core.ports.trigger_activity import TriggerActivityPort
-from vultron.core.services.embargo_ordering import read_embargo_event
 from vultron.core.sync_helpers import recorded_entries_for_case
 from vultron.errors import VultronError, VultronNotFoundError
 
@@ -91,28 +90,15 @@ def genesis_record(
         ) from exc
 
 
-def creation_embargoes(
-    datalayer: CasePersistence, case: VulnerabilityCase
-) -> list[EmbargoEvent]:
-    """Each embargo *case*'s register names, in register order (CLP-07-013).
+def creation_embargoes(case: VulnerabilityCase) -> list[EmbargoEvent]:
+    """Each embargo *case*'s register holds, as its terms, in register order.
 
     The default embargo, and a contested creation's losing terms
-    (EP-04-003).  A replica's embargo decisions read the event's times, so
-    no entry may name it by id alone (#5122).
-
-    Raises:
-        _EntryNotCommitted: An embargo the register names cannot be read.
+    (EP-04-003, CLP-07-013).  A replica's embargo decisions read the event's
+    times, so each is carried whole (#5122); its register state is not part
+    of the created embargo (ADR-0202).
     """
-    embargoes: list[EmbargoEvent] = []
-    for entry in case.embargo_register:
-        try:
-            embargoes.append(read_embargo_event(datalayer, entry.embargo_id))
-        except VultronError as exc:
-            raise _EntryNotCommitted(
-                f"embargo '{entry.embargo_id}' of case '{case.id_}' cannot"
-                f" be read: {exc}"
-            ) from exc
-    return embargoes
+    return [embargo.with_register_state() for embargo in case.embargo_register]
 
 
 def creation_contents(
@@ -121,13 +107,17 @@ def creation_contents(
     case: VulnerabilityCase,
     actor: str,
     at: datetime,
+    *,
+    in_reply_to: str | None,
 ) -> list[tuple[str, str, tuple[str, str]]]:
     """The entry each item and reference the creation wrote takes.
 
     One ``Add`` per record, carrying it in full with the case as its target,
     items first, each list in its order (CLP-07-021, CSAF-03-008,
     CSAF-03-009), as ``(object_id, semantic_type, activity)``, each built
-    at *at*, the act's instant (ADR-0176).
+    at *at*, the act's instant (ADR-0176), and naming *in_reply_to*, the
+    act the records follow: the received act that caused the creation, or
+    the genesis ``Create`` of a creation by trigger (RF-08-005, ADR-0204).
 
     Raises:
         _EntryNotCommitted: The case lists a record this store cannot read.
@@ -140,7 +130,7 @@ def creation_contents(
                 item.id_,
                 MessageSemantics.ADD_VULNERABILITY_ITEM_TO_CASE.value,
                 port.record_vulnerability_item_added(
-                    item, case.id_, actor, at=at
+                    item, case.id_, actor, in_reply_to=in_reply_to, at=at
                 ),
             )
         )
@@ -151,7 +141,11 @@ def creation_contents(
                 reference.id_,
                 MessageSemantics.ADD_CASE_REFERENCE_TO_CASE.value,
                 port.record_case_reference_added(
-                    reference, case.id_, actor, at=at
+                    reference,
+                    case.id_,
+                    actor,
+                    in_reply_to=in_reply_to,
+                    at=at,
                 ),
             )
         )

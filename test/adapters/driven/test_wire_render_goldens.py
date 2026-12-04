@@ -32,7 +32,11 @@ authored case status carries no ``updated`` (CM-29-006, #5749), and the
 top-level ``@context`` is the AS2-then-Vultron list that nested objects do
 not restate (VM-10-001, VM-10-004, #6006), a case reference's ``url`` is
 an ``as:Link`` (#6249), and a seeded first status takes its object's own
-``published`` rather than the clock (ADR-0176, #5758).
+``published`` rather than the clock (ADR-0176, #5758), and an embargo
+policy names its actor in ``attributedTo`` and carries no ``inbox``
+(ADR-0194, #6410), a case proposal is a core class (ARCH-25-003,
+#6722), an embargo carries its own ``status`` (ADR-0202, #6481), and a
+participant record carries its product statuses (CM-37-002, #6781).
 
 Two value classes are generated afresh on every construction by nested
 defaults and are normalised before comparison: minted ``urn:uuid:`` ids and
@@ -65,7 +69,7 @@ _TIMESTAMP = re.compile(
 )
 
 
-def _normalise(value: Any) -> Any:
+def _normalise(value: object) -> object:
     if isinstance(value, dict):
         return {k: _normalise(v) for k, v in value.items()}
     if isinstance(value, list):

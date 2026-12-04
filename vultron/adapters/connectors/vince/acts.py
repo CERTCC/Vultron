@@ -69,8 +69,6 @@ class Act:
     Attributes:
         rules: The inferred crosswalk rows behind the act, each listed as an
             inference of its entry (CRD-02-002).
-        content: The activity's ``content``, such as the termination
-            reason a ``Remove(EmbargoEvent)`` carries (EMB-13-004).
     """
 
     at: datetime
@@ -82,7 +80,6 @@ class Act:
     label: str
     rules: list[str] = field(default_factory=list)
     target: str | None = None
-    content: str | None = None
 
 
 @dataclass
@@ -140,7 +137,6 @@ def _entry(ids: CaseIds, index: int, act: Act) -> CaseLedgerEntry:
         actor=act.actor,
         object_=act.object_,
         target=act.target,
-        content=act.content,
         context=ids.case_id,
         published=act.at,
         updated=act.at,
@@ -149,7 +145,7 @@ def _entry(ids: CaseIds, index: int, act: Act) -> CaseLedgerEntry:
         by_alias=True, mode="json", exclude_none=True
     )
     return CaseLedgerEntry(
-        case_id=ids.case_id,
+        context=ids.case_id,
         log_index=index,
         log_object_id=activity.id_,
         semantic_type=act.semantic_type.value,
@@ -179,7 +175,7 @@ def _content_digest(
     give the same digest.
     """
     content = {
-        "caseId": case_id,
+        "context": case_id,
         "logIndex": log_index,
         "semanticType": semantic_type,
         "published": at.isoformat(),

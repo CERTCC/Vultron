@@ -22,15 +22,23 @@ import pytest
 
 from test.support.case_owner import CASE_OWNER_ID
 from test.support.objects import authored_at, make
+from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
+from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.case_participant import CaseParticipant
 from vultron.wire.as2.factories import rm_submit_report_activity
+from vultron.wire.as2.vocab.base.objects.activities.transitive import (
+    as_Update,
+)
+from vultron.wire.as2.vocab.base.objects.base import as_Object
 
 # ---------------------------------------------------------------------------
 # Nested-object dehydration integration tests
 # ---------------------------------------------------------------------------
 
 
-def test_activity_with_nested_object_stores_id_reference_not_inline_copy(dl):
+def test_activity_with_nested_object_stores_id_reference_not_inline_copy(
+    dl: SqliteDataLayer,
+) -> None:
     """Storing an activity with a nested object writes only the nested ID."""
     from vultron.wire.as2.vocab.objects.vulnerability_report import (
         as_VulnerabilityReport,
@@ -53,7 +61,7 @@ def test_activity_with_nested_object_stores_id_reference_not_inline_copy(dl):
     dl.create(offer)
 
     raw = dl.get(offer.type_, offer.id_)
-    assert raw is not None
+    assert isinstance(raw, dict)
     stored_object_field = raw["data_"]["object_"]
     assert isinstance(stored_object_field, str), (
         f"Expected object_ to be stored as ID string, got {type(stored_object_field)}"
@@ -61,7 +69,9 @@ def test_activity_with_nested_object_stores_id_reference_not_inline_copy(dl):
     assert stored_object_field == report.id_
 
 
-def test_activity_nested_object_retrievable_separately_after_dehydration(dl):
+def test_activity_nested_object_retrievable_separately_after_dehydration(
+    dl: SqliteDataLayer,
+) -> None:
     from vultron.wire.as2.vocab.objects.vulnerability_report import (
         as_VulnerabilityReport,
     )
@@ -84,10 +94,12 @@ def test_activity_nested_object_retrievable_separately_after_dehydration(dl):
 
     retrieved_report = dl.read(report.id_)
     assert retrieved_report is not None
-    assert retrieved_report.id_ == report.id_  # type: ignore[union-attr]
+    assert retrieved_report.id_ == report.id_
 
 
-def test_reading_activity_back_yields_expanded_nested_object(dl):
+def test_reading_activity_back_yields_expanded_nested_object(
+    dl: SqliteDataLayer,
+) -> None:
     """After DL-REHYDRATE, dl.read() expands dehydrated object_ fields.
 
     Previously ``dl.read()`` returned a string ID for the nested ``object_``
@@ -119,7 +131,9 @@ def test_reading_activity_back_yields_expanded_nested_object(dl):
     assert retrieved_offer.object_.id_ == report.id_  # type: ignore[union-attr]
 
 
-def test_rehydration_restores_nested_object_from_datalayer(dl):
+def test_rehydration_restores_nested_object_from_datalayer(
+    dl: SqliteDataLayer,
+) -> None:
     from vultron.wire.as2.rehydration import rehydrate
     from vultron.wire.as2.vocab.objects.vulnerability_report import (
         as_VulnerabilityReport,
@@ -142,14 +156,16 @@ def test_rehydration_restores_nested_object_from_datalayer(dl):
     dl.create(offer)
 
     stored_offer = dl.read(offer.id_)
-    assert stored_offer is not None
+    assert isinstance(stored_offer, as_Object)
     full_offer = rehydrate(stored_offer, dl=dl)
     assert full_offer.object_ is not None  # type: ignore[union-attr]
     assert full_offer.object_.id_ == report.id_  # type: ignore[union-attr]
     assert full_offer.object_.type_ == "VulnerabilityReport"  # type: ignore[union-attr]
 
 
-def test_rehydration_does_not_mutate_stored_record(dl):
+def test_rehydration_does_not_mutate_stored_record(
+    dl: SqliteDataLayer,
+) -> None:
     from vultron.wire.as2.rehydration import rehydrate
     from vultron.wire.as2.vocab.objects.vulnerability_report import (
         as_VulnerabilityReport,
@@ -172,11 +188,11 @@ def test_rehydration_does_not_mutate_stored_record(dl):
     dl.create(offer)
 
     stored_offer = dl.read(offer.id_)
-    assert stored_offer is not None
+    assert isinstance(stored_offer, as_Object)
     rehydrate(stored_offer, dl=dl)
 
     raw = dl.get(offer.type_, offer.id_)
-    assert raw is not None
+    assert isinstance(raw, dict)
     stored_object_field = raw["data_"]["object_"]
     assert isinstance(stored_object_field, str)
     assert stored_object_field == report.id_
@@ -187,7 +203,7 @@ def test_rehydration_does_not_mutate_stored_record(dl):
 # ---------------------------------------------------------------------------
 
 
-def test_hydrate_expands_list_ref_field(dl):
+def test_hydrate_expands_list_ref_field(dl: SqliteDataLayer) -> None:
     """hydrate() resolves case_participants string IDs to stored objects."""
     from vultron.enums.roles import CVDRole
     from vultron.wire.as2.vocab.objects.case_participant import (
@@ -213,17 +229,20 @@ def test_hydrate_expands_list_ref_field(dl):
     dl.save(case)
 
     stored_case = dl.read(case.id_)
-    assert stored_case is not None
+    assert isinstance(stored_case, VulnerabilityCase)
     assert isinstance(stored_case.case_participants[0], str)
 
     hydrated = dl.hydrate(stored_case)
+    assert isinstance(hydrated, VulnerabilityCase)
     assert hydrated is not stored_case
     assert len(hydrated.case_participants) == 1
     assert isinstance(hydrated.case_participants[0], CaseParticipant)
     assert hydrated.case_participants[0].id_ == participant.id_
 
 
-def test_hydrate_leaves_already_expanded_participants_unchanged(dl):
+def test_hydrate_leaves_already_expanded_participants_unchanged(
+    dl: SqliteDataLayer,
+) -> None:
     """hydrate() leaves non-string participants unchanged."""
     from vultron.enums.roles import CVDRole
     from vultron.wire.as2.vocab.objects.case_participant import (
@@ -247,12 +266,14 @@ def test_hydrate_leaves_already_expanded_participants_unchanged(dl):
     dl.save(case)
 
     stored_case = dl.read(case.id_)
+    assert stored_case is not None
     hydrated = dl.hydrate(stored_case)
+    assert isinstance(hydrated, VulnerabilityCase)
     assert len(hydrated.case_participants) == 1
 
 
 @pytest.mark.spec("VM-06-004")
-def test_hydrate_keeps_unresolvable_string_ids(dl):
+def test_hydrate_keeps_unresolvable_string_ids(dl: SqliteDataLayer) -> None:
     """hydrate() keeps participant IDs that don't exist in the DataLayer."""
     from vultron.wire.as2.vocab.objects.vulnerability_case import (
         as_VulnerabilityCase,
@@ -264,12 +285,16 @@ def test_hydrate_keeps_unresolvable_string_ids(dl):
     dl.save(case)
 
     stored_case = dl.read(case.id_)
+    assert stored_case is not None
     hydrated = dl.hydrate(stored_case)
+    assert isinstance(hydrated, VulnerabilityCase)
     assert hydrated.case_participants[0] == missing_id
 
 
 @pytest.mark.spec("VM-06-004")
-def test_hydrate_warns_for_unresolvable_string_ids(dl, caplog):
+def test_hydrate_warns_for_unresolvable_string_ids(
+    dl: SqliteDataLayer, caplog: pytest.LogCaptureFixture
+) -> None:
     """hydrate() logs a WARNING when a list item ID cannot be resolved."""
     import logging
 
@@ -283,6 +308,7 @@ def test_hydrate_warns_for_unresolvable_string_ids(dl, caplog):
     dl.save(case)
 
     stored_case = dl.read(case.id_)
+    assert stored_case is not None
     with caplog.at_level(logging.WARNING):
         dl.hydrate(stored_case)
 
@@ -291,3 +317,30 @@ def test_hydrate_warns_for_unresolvable_string_ids(dl, caplog):
         for record in caplog.records
         if record.levelname == "WARNING"
     ), "Expected a WARNING log mentioning the unresolvable participant ID"
+
+
+@pytest.mark.spec("VAM-05-010", "VAM-05-008", "VAM-05-009")
+@pytest.mark.parametrize(
+    "name", ["activate_embargo", "reject_embargo_proposal"]
+)
+def test_a_stored_owner_decision_reads_back_with_the_status_it_sets(
+    dl: SqliteDataLayer, name: str
+) -> None:
+    """The Owner's ``Update`` keeps its embargo inline on store (ADR-0199).
+
+    Collapsed to an id, it would read back as the held embargo, with no
+    status set, and match no pattern; kept inline, it reads back as the
+    decision it was.
+    """
+    from vultron.semantic_registry import find_matching_semantics
+    from vultron.wire.as2.vocab.examples import embargo as examples
+
+    decision = getattr(examples, name)()
+    dl.create(examples.embargo_event())
+    dl.create(decision)
+
+    stored = dl.read(decision.id_)
+
+    assert isinstance(stored, as_Update)
+    assert find_matching_semantics(stored) == find_matching_semantics(decision)
+    assert getattr(stored.object_, "status", None) == (decision.object_.status)

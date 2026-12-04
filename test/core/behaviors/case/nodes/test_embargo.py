@@ -72,8 +72,7 @@ def _profile(
         id_=actor_id,
         embargo_policy=make(
             EmbargoPolicy,
-            actor_id=actor_id,
-            inbox=f"{actor_id}/inbox",
+            attributed_to=actor_id,
             preferred_duration=policy_duration,
         ),
     )
@@ -365,10 +364,10 @@ class TestInitializeDefaultEmbargoNode:
         bt_scenario.dl.create(embargo)
 
         class FakeEmbargoLifecycle:
-            def __init__(self, persistence: Any) -> None:
+            def __init__(self, persistence: object) -> None:
                 self.persistence = persistence
 
-            def initialize_creation_embargo(self, **kwargs: Any) -> Any:
+            def initialize_creation_embargo(self, **kwargs: Any) -> MagicMock:
                 calls.append(
                     (
                         "initialize",
@@ -469,7 +468,7 @@ class TestInitializeCreationEmbargoNodeAC1:
         bt_scenario.dl.create(attached)
         bt_scenario.dl.create(default)
         stored = cast(VulnerabilityCase, bt_scenario.dl.read(case_obj.id_))
-        activate(stored, attached.id_)
+        activate(stored, attached)
         bt_scenario.dl.save(stored)
 
         result = bt_scenario.run(

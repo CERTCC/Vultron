@@ -36,7 +36,9 @@ from vultron.metadata.markdown_tables import fenced_lines
         ("CASE_MANAGER", ("CASE_MANAGER",)),
     ],
 )
-def test_term_forms(term, forms):
+def test_term_forms(
+    term: str, forms: tuple[()] | tuple[str, str] | tuple[str]
+) -> None:
     assert term_forms(term) == forms
 
 
@@ -52,7 +54,7 @@ def test_term_forms(term, forms):
         ("Multi-CASE_MANAGER setups.", None),
     ],
 )
-def test_first_use_matches_whole_words(text, found):
+def test_first_use_matches_whole_words(text: str, found: str | None) -> None:
     page = scan_page(text, "a.md")
     forms = ("Case Ledger Entry", "CASE_MANAGER")
 
@@ -61,7 +63,7 @@ def test_first_use_matches_whole_words(text, found):
     assert (use.text if use else None) == found
 
 
-def test_scan_resolves_relative_links():
+def test_scan_resolves_relative_links() -> None:
     page = scan_page(
         "[a](../b/c.md#x) [d](./) [e](https://x.org/f.md) [g](#h)\n",
         "topics/sub/page.md",
@@ -100,14 +102,16 @@ _FORMS = ("Case Ledger Entry",)
         "crlf-frontmatter",
     ],
 )
-def test_masking_finds_only_the_prose_use(text, position):
+def test_masking_finds_only_the_prose_use(
+    text: str, position: tuple[int, int]
+) -> None:
     use = first_use(scan_page(text, "a.md"), _FORMS)
 
     assert use is not None
     assert (use.position.line, use.position.column) == position
 
 
-def test_an_image_inside_a_link_keeps_the_outer_link():
+def test_an_image_inside_a_link_keeps_the_outer_link() -> None:
     page = scan_page(
         "[![i](i.png)](../topics/case-ledger-entry.md) Text.\n", "howto/a.md"
     )
@@ -118,7 +122,7 @@ def test_an_image_inside_a_link_keeps_the_outer_link():
     assert first_use(page, _FORMS) is None
 
 
-def test_reference_labels_fold_case_and_whitespace():
+def test_reference_labels_fold_case_and_whitespace() -> None:
     page = scan_page(
         "See [x][The  Ledger].\n\n[the ledger]: ../b.md\n", "topics/a.md"
     )
@@ -126,7 +130,7 @@ def test_reference_labels_fold_case_and_whitespace():
     assert [link.target for link in page.links] == ["b.md"]
 
 
-def test_a_label_inside_a_definition_title_is_not_a_link_use():
+def test_a_label_inside_a_definition_title_is_not_a_link_use() -> None:
     # The definition line is blanked before reference uses are matched, so
     # its quoted title cannot be read back as a second use of the label.
     page = scan_page('See [x] here.\n\n[x]: ../b.md "t [x]"\n', "topics/a.md")
@@ -134,11 +138,11 @@ def test_a_label_inside_a_definition_title_is_not_a_link_use():
     assert [link.target for link in page.links] == ["b.md"]
 
 
-def test_a_root_relative_link_is_not_a_docs_page():
+def test_a_root_relative_link_is_not_a_docs_page() -> None:
     assert scan_page("[a](/topics/b.md)\n", "topics/a.md").links == ()
 
 
-def test_fences_are_tracked_at_any_indentation():
+def test_fences_are_tracked_at_any_indentation() -> None:
     """One rule: a four-space fence under an admonition is a fence.
 
     There is no per-caller switch (#3685): the strict CommonMark reading, which
@@ -153,5 +157,5 @@ def test_fences_are_tracked_at_any_indentation():
     assert fenced_lines(nested_list) == {3, 4, 5}
 
 
-def test_a_shorter_run_does_not_close_a_longer_fence():
+def test_a_shorter_run_does_not_close_a_longer_fence() -> None:
     assert fenced_lines("````\n```\nx\n````\ny\n") == {1, 2, 3, 4}

@@ -189,14 +189,14 @@ The merger, right before merging one PR (work-epic-tasks; PAD-18-009):
 ```
 
 Only a conflict costs an agent and a local merge; every clean merge into the
-branch is GitHub's, tested by CI (ADR-0209). An overlap costs no local run at
+branch is GitHub's, tested by CI (ADR-0221). An overlap costs no local run at
 all: CI on each push tests this branch merged into its base, so a test run on
-a scratch merge of the two would only repeat it (PAD-18-024, ADR-0209). Every
+a scratch merge of the two would only repeat it (PAD-18-024, ADR-0221). Every
 push, of any kind, runs `prepush-ci-mirror` first. Check only the PR about to merge,
 never every open PR after a merge, and update it at most once: re-syncing on
-every movement of `main` is the loop ADR-0209 removed. A semantic conflict
+every movement of `main` is the loop ADR-0221 removed. A semantic conflict
 between files neither side shares is caught by CI on `main` after merge
-(ADR-0209). Before the first push there is nothing published to rewrite, so
+(ADR-0221). Before the first push there is nothing published to rewrite, so
 `create-pr` cherry-picks instead.
 
 ## Shared `.git` and Worktree Pruning (Danger)
@@ -301,8 +301,8 @@ progress, and `needs-planning` marks one that still needs planning. It
 closes when its last sub-issue closes (PAD-01-008).
 
 An assigned Epic is claimed by an epic run (`work-epic-tasks`, PAD-19):
-`claim-epic.sh` after plan approval, `release-epic.sh` with the summary at every
-stop. The run's plan stays in its gitignored status file; the assignee is the
+`claim-epic.sh` once it posts its plan, `release-epic.sh` with the summary at
+every stop. The run's plan stays in its gitignored status file; the assignee is the
 only part other sessions need to see.
 
 ### Triage

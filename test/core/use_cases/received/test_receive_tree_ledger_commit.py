@@ -23,7 +23,8 @@ nothing (CLP-10-009).  ``Announce(VulnerabilityCase)`` and the bootstrap
 no commit stage.
 """
 
-from typing import cast
+from collections.abc import Callable
+from typing import Any, cast
 
 import py_trees
 import pytest
@@ -71,7 +72,7 @@ from vultron.core.use_cases.received.case.create import (
     CreateCaseReceivedUseCase,
 )
 from vultron.core.use_cases.received.case_participant import (
-    AddCaseParticipantToCaseReceivedUseCase,
+    ReinstateParticipantInCaseReceivedUseCase,
 )
 from vultron.core.use_cases.received.report import (
     CloseReportReceivedUseCase,
@@ -84,6 +85,7 @@ from vultron.wire.as2.factories import (
     rm_invalidate_report_activity,
     rm_submit_report_activity,
 )
+from vultron.wire.as2.vocab.base.objects.activities.transitive import as_Offer
 from vultron.wire.as2.vocab.objects.vulnerability_case import (
     as_VulnerabilityCase,
 )
@@ -169,7 +171,7 @@ def _ports(dl: SqliteDataLayer) -> dict:
     }
 
 
-def _offer():
+def _offer() -> as_Offer:
     return rm_submit_report_activity(
         make(as_VulnerabilityReport, id_=REPORT_ID, name="r"),
         to=VENDOR_ID,
@@ -186,7 +188,9 @@ class TestCloseAndInvalidateReportCommit:
         [(MANAGER_ID, True), (VENDOR_ID, False)],
         ids=["case_manager", "other_receiver"],
     )
-    def test_invalidate_commits_for_case_manager_only(self, receiver, commits):
+    def test_invalidate_commits_for_case_manager_only(
+        self, receiver: str, commits: bool
+    ) -> None:
         """Only the CASE_MANAGER commits; any other receiver refuses the copy
         it was not the CASE_MANAGER for (HP-01-005)."""
         dl = _store(receiver)
@@ -217,7 +221,9 @@ class TestCloseAndInvalidateReportCommit:
         "receiver", [MANAGER_ID, VENDOR_ID], ids=["case_manager", "other"]
     )
     @pytest.mark.spec("CM-23-051")
-    def test_close_on_a_case_commits_nothing_anywhere(self, receiver):
+    def test_close_on_a_case_commits_nothing_anywhere(
+        self, receiver: str
+    ) -> None:
         """A report closure for a report a case holds is refused (CM-23-019).
 
         The closure is a ``Reject(Offer(VulnerabilityReport))``.
@@ -258,8 +264,14 @@ class TestCloseAndInvalidateReportCommit:
         ids=["close", "invalidate"],
     )
     def test_no_case_for_the_report_commits_nothing(
-        self, use_case, build, semantic
-    ):
+        self,
+        # Called with the event received_event builds, whose type follows
+        # *build*; the parametrized class is the one that takes it.
+        use_case: Callable[..., CloseReportReceivedUseCase]
+        | Callable[..., InvalidateReportReceivedUseCase],
+        build: Callable[..., Any],
+        semantic: MessageSemantics,
+    ) -> None:
         """A refused activity leaves no canonical entry (CLP-10-009)."""
         dl = SqliteDataLayer("sqlite:///:memory:", actor_id=MANAGER_ID)
         event = received_event(
@@ -319,8 +331,16 @@ class TestCloseAndInvalidateReportCommit:
         ],
     )
     def test_refused_declaration_commits_nothing(
-        self, use_case, build, finder_known, sender_rm, expected
-    ):
+        self,
+        # Called with the event received_event builds, whose type follows
+        # *build*; the parametrized class is the one that takes it.
+        use_case: Callable[..., CloseReportReceivedUseCase]
+        | Callable[..., InvalidateReportReceivedUseCase],
+        build: Callable[..., Any],
+        finder_known: bool,
+        sender_rm: RM,
+        expected: list[str],
+    ) -> None:
         """The case manager refuses ahead of the commit (CLP-10-009).
 
         Neither an unknown sender nor a backward RM move leaves an entry of
@@ -341,7 +361,7 @@ class TestCloseAndInvalidateReportCommit:
         assert result.disposition is HandlerDisposition.REFUSED
         assert _committed(dl) == expected
 
-    def test_redelivered_activity_commits_once(self):
+    def test_redelivered_activity_commits_once(self) -> None:
         """A repeat of the same activity is skipped and adds no entry.
 
         Invalidate, not Close: no ``Reject(Offer(VulnerabilityReport))`` on a
@@ -375,8 +395,8 @@ class TestCloseAndInvalidateReportCommit:
 
 @pytest.mark.spec("CLP-10-013")
 @pytest.mark.spec("CM-31-011")
-def test_add_case_participant_tree_commits():
-    """``Add(CaseParticipant)`` is no longer exempt: the reinstatement commits.
+def test_add_case_participant_tree_commits() -> None:
+    """The Case Owner's reinstatement, ``Add(<Actor>)``, commits.
 
     Its entry has a replica apply node since #4081
     (``ApplyReinstateCaseParticipantFromLedgerNode``, RSH-08-004), so the tree
@@ -385,8 +405,7 @@ def test_add_case_participant_tree_commits():
     ``test_participant_reinstatement.py``.
     """
     tree = create_add_case_participant_received_tree(
-        sender_rule=AddCaseParticipantToCaseReceivedUseCase.sender_entitlement,
-        participant_id=f"{CASE_ID}/participants/newcomer",
+        sender_rule=ReinstateParticipantInCaseReceivedUseCase.sender_entitlement,
         case_id=CASE_ID,
         sender_id=VENDOR_ID,
     )
@@ -405,7 +424,7 @@ def _assert_no_commit_stage(tree: py_trees.behaviour.Behaviour) -> None:
 
 @pytest.mark.spec("CLP-10-013")
 @pytest.mark.spec("CLP-10-034")
-def test_announce_case_tree_has_no_commit_stage():
+def test_announce_case_tree_has_no_commit_stage() -> None:
     """``Announce(VulnerabilityCase)`` is the documented exemption.
 
     Only the CASE_MANAGER sends it and only a participant replica receives it,
@@ -438,7 +457,7 @@ def test_announce_case_tree_has_no_commit_stage():
 @pytest.mark.spec("CLP-10-013")
 @pytest.mark.spec("CLP-02-013")
 @pytest.mark.spec("CLP-10-034")
-def test_bootstrap_create_case_tree_has_no_commit_stage():
+def test_bootstrap_create_case_tree_has_no_commit_stage() -> None:
     """The bootstrap ``Create(VulnerabilityCase)`` is exempt like its Announce.
 
     Only the CASE_MANAGER sends it and only a participant receives it; the

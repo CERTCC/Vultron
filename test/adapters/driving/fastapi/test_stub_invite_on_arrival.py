@@ -103,8 +103,8 @@ def _announce_body(case_manager_dl: SqliteDataLayer, actor: str) -> dict:
 
 @pytest.mark.spec("PCR-06-005", "PCR-06-006", "CLP-10-036", "PCR-03-004")
 def test_stub_invite_is_processed_on_arrival_and_archived(
-    case_actor_dl, invitee_dl
-):
+    case_actor_dl: SqliteDataLayer, invitee_dl: SqliteDataLayer
+) -> None:
     """AC-1: processed, archived as applied and anchored — not deferred."""
     invite_id, body = stub_invite_body(case_actor_dl)
 
@@ -134,8 +134,8 @@ def test_stub_invite_is_processed_on_arrival_and_archived(
 
 @pytest.mark.spec("PCR-06-005", "DL-06-006")
 def test_accept_reads_the_invite_from_the_receiver_keyed_record(
-    case_actor_dl, invitee_dl
-):
+    case_actor_dl: SqliteDataLayer, invitee_dl: SqliteDataLayer
+) -> None:
     """AC-2: the Accept is built with no sender-keyed copy of the Invite."""
     invite_id, body = stub_invite_body(case_actor_dl)
     assert deliver(invitee_dl, body).status is InboxOutcomeStatus.PROCESSED
@@ -156,8 +156,8 @@ def test_accept_reads_the_invite_from_the_receiver_keyed_record(
 
 @pytest.mark.spec("PCR-06-002", "PCR-06-005")
 def test_an_activity_presupposing_the_unknown_case_is_still_deferred(
-    invitee_dl,
-):
+    invitee_dl: SqliteDataLayer,
+) -> None:
     """AC-4: only the stub Invite is exempt; a case-scoped Note is held."""
     body = note_body("https://example.org/notes/n1")
 
@@ -169,8 +169,8 @@ def test_an_activity_presupposing_the_unknown_case_is_still_deferred(
 
 @pytest.mark.spec("CBT-03-001", "PCR-03-004")
 def test_the_expiry_window_opens_with_the_first_activity_queued(
-    case_actor_dl, invitee_dl
-):
+    case_actor_dl: SqliteDataLayer, invitee_dl: SqliteDataLayer
+) -> None:
     """Time spent deciding on the Invite is not charged to the queue."""
     _, body = stub_invite_body(case_actor_dl)
     assert deliver(invitee_dl, body).status is InboxOutcomeStatus.PROCESSED
@@ -191,8 +191,8 @@ def test_the_expiry_window_opens_with_the_first_activity_queued(
 
 @pytest.mark.spec("CBT-03-001", "CBT-03-003")
 def test_a_redelivery_of_the_only_waiter_does_not_restart_the_window(
-    invitee_dl,
-):
+    invitee_dl: SqliteDataLayer,
+) -> None:
     """The window runs from the first delivery, not the latest one.
 
     A redelivery is answered from the record already holding the activity
@@ -217,8 +217,8 @@ def test_a_redelivery_of_the_only_waiter_does_not_restart_the_window(
 
 @pytest.mark.spec("CBT-03-003", "PCR-03-004")
 def test_announce_after_queue_expiry_is_admitted_from_the_anchored_sender(
-    case_actor_dl, invitee_dl
-):
+    case_actor_dl: SqliteDataLayer, invitee_dl: SqliteDataLayer
+) -> None:
     """An expired queue drops what it held but keeps the Invite's anchor."""
     _, body = stub_invite_body(case_actor_dl)
     assert deliver(invitee_dl, body).status is InboxOutcomeStatus.PROCESSED
@@ -246,7 +246,9 @@ def test_announce_after_queue_expiry_is_admitted_from_the_anchored_sender(
 
 
 @pytest.mark.spec("CBT-03-003")
-def test_an_expired_queue_without_an_invite_anchor_is_deleted(invitee_dl):
+def test_an_expired_queue_without_an_invite_anchor_is_deleted(
+    invitee_dl: SqliteDataLayer,
+) -> None:
     """A queue no stub Invite anchored is dropped whole, as before."""
     assert (
         deliver(invitee_dl, note_body("https://example.org/notes/n5")).status
@@ -262,8 +264,8 @@ def test_an_expired_queue_without_an_invite_anchor_is_deleted(invitee_dl):
 
 @pytest.mark.spec("CBT-03-003", "PCR-03-004")
 def test_a_bootstrap_after_queue_expiry_drops_the_anchored_record(
-    case_actor_dl, invitee_dl
-):
+    case_actor_dl: SqliteDataLayer, invitee_dl: SqliteDataLayer
+) -> None:
     """Once the case is held, the anchor has done its job and goes.
 
     The bootstrap finds the queue expired: what was queued is dropped, and
@@ -300,8 +302,8 @@ def imposter_dl() -> Iterator[SqliteDataLayer]:
 
 @pytest.mark.spec("PCR-03-004", "PCR-06-002")
 def test_announce_from_queue_recorded_sender_is_refused(
-    imposter_dl, invitee_dl
-):
+    imposter_dl: SqliteDataLayer, invitee_dl: SqliteDataLayer
+) -> None:
     """#4931 AC-1: a deferred activity's sender is no trust anchor.
 
     The queue records the sender of the first deferred activity, which
@@ -325,8 +327,8 @@ def test_announce_from_queue_recorded_sender_is_refused(
 
 @pytest.mark.spec("PCR-03-004")
 def test_stub_invite_anchors_after_another_senders_deferred_activity(
-    case_actor_dl, invitee_dl
-):
+    case_actor_dl: SqliteDataLayer, invitee_dl: SqliteDataLayer
+) -> None:
     """#4931 AC-2: an earlier third-party activity does not pre-empt it."""
     assert (
         deliver(
@@ -385,8 +387,10 @@ def _accept_invite(invitee_dl: SqliteDataLayer, invite_id: str) -> None:
 
 @pytest.mark.spec("PCR-03-004")
 def test_the_real_invite_replaces_a_forged_unaccepted_anchor(
-    case_actor_dl, imposter_dl, invitee_dl
-):
+    case_actor_dl: SqliteDataLayer,
+    imposter_dl: SqliteDataLayer,
+    invitee_dl: SqliteDataLayer,
+) -> None:
     """A forged stub Invite does not lock out the real CASE_MANAGER (#4931).
 
     Its anchor is replaced by the real Invite, which no Accept had followed;
@@ -428,8 +432,10 @@ def test_the_real_invite_replaces_a_forged_unaccepted_anchor(
 
 @pytest.mark.spec("PCR-03-004")
 def test_an_invite_after_the_accept_cannot_replace_the_anchor(
-    case_actor_dl, imposter_dl, invitee_dl
-):
+    case_actor_dl: SqliteDataLayer,
+    imposter_dl: SqliteDataLayer,
+    invitee_dl: SqliteDataLayer,
+) -> None:
     """Once the invitee accepts, a conflicting Invite is refused."""
     invite_id, body = stub_invite_body(case_actor_dl)
     assert deliver(invitee_dl, body).status is InboxOutcomeStatus.PROCESSED
@@ -445,8 +451,8 @@ def test_an_invite_after_the_accept_cannot_replace_the_anchor(
 
 @pytest.mark.spec("AKM-05-019")
 def test_an_actor_reference_does_not_replace_the_receiver_fuller_record(
-    case_actor_dl, invitee_dl
-):
+    case_actor_dl: SqliteDataLayer, invitee_dl: SqliteDataLayer
+) -> None:
     """A received actor reference leaves the receiver's own record whole.
 
     The CASE_MANAGER holds no record of the invitee, so its Invite carries

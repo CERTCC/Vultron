@@ -18,20 +18,25 @@ Tests for the withdraw-embargo trigger endpoint
 (POST /actors/{actor_id}/trigger/withdraw-embargo, EP-09-013).
 """
 
+from collections.abc import Iterator
 from unittest.mock import AsyncMock, patch
 
 import pytest
 from fastapi import status
+from fastapi.testclient import TestClient
 
 from test.support.embargo_register import activate
 from test.support.future_dates import days_from_now
 from test.support.objects import make
+from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.embargo_consent import EmbargoConsent
+from vultron.core.models.embargo_event import EmbargoEvent
 from vultron.core.states.participant_embargo_consent import (
     EmbargoConsentState,
 )
 from vultron.enums.roles import CVDRole
+from vultron.wire.as2.vocab.base.objects.actors import as_Service
 from vultron.wire.as2.vocab.objects.case_participant import as_CaseParticipant
 from vultron.wire.as2.vocab.objects.embargo_event import as_EmbargoEvent
 
@@ -41,7 +46,7 @@ _OWNER = "https://example.org/actors/vendor"
 
 
 @pytest.fixture(autouse=True)
-def _no_outbox_delivery():
+def _no_outbox_delivery() -> Iterator[None]:
     """Suppress real outbox delivery for every test in this module."""
     with patch(
         "vultron.adapters.driving.fastapi.trigger_runner.outbox_handler",
@@ -51,7 +56,7 @@ def _no_outbox_delivery():
 
 
 def _case_with_signatory(
-    dl, actor_id: str, consent: EmbargoConsentState
+    dl: SqliteDataLayer, actor_id: str, consent: EmbargoConsentState
 ) -> tuple[VulnerabilityCase, as_EmbargoEvent]:
     """A case another actor owns, with *actor_id* holding *consent*."""
     case = make(VulnerabilityCase, name="WITHDRAW-CASE", attributed_to=_OWNER)
@@ -59,7 +64,7 @@ def _case_with_signatory(
         as_EmbargoEvent, context=case.id_, end_time=days_from_now(45)
     )
     dl.create(embargo)
-    activate(case, embargo.id_)
+    activate(case, embargo)
     dl.create(case)
     _add_case_manager(case, dl)
     participant = make(
@@ -78,8 +83,8 @@ def _case_with_signatory(
 
 
 def test_trigger_withdraw_embargo_returns_202_with_the_leave(
-    client_triggers, actor, dl
-):
+    client_triggers: TestClient, actor: as_Service, dl: SqliteDataLayer
+) -> None:
     """TB-01-002, TB-04-001: a signatory's Leave(EmbargoEvent) is returned."""
     case, embargo = _case_with_signatory(
         dl, actor.id_, EmbargoConsentState.AGREED
@@ -97,8 +102,8 @@ def test_trigger_withdraw_embargo_returns_202_with_the_leave(
 
 
 def test_trigger_withdraw_embargo_from_an_invited_row_returns_409(
-    client_triggers, actor, dl
-):
+    client_triggers: TestClient, actor: as_Service, dl: SqliteDataLayer
+) -> None:
     """EP-09-028: a row that is not AGREED has nothing to withdraw from."""
     case, _ = _case_with_signatory(dl, actor.id_, EmbargoConsentState.INVITED)
 
@@ -111,8 +116,8 @@ def test_trigger_withdraw_embargo_from_an_invited_row_returns_409(
 
 
 def test_trigger_withdraw_embargo_with_no_embargo_in_force_returns_409(
-    client_triggers, actor, dl
-):
+    client_triggers: TestClient, actor: as_Service, dl: SqliteDataLayer
+) -> None:
     """EP-09-028: with no embargo in force there is nothing to withdraw from."""
     case = make(
         VulnerabilityCase, name="NO-EMBARGO-CASE", attributed_to=_OWNER
@@ -138,8 +143,10 @@ def test_trigger_withdraw_embargo_with_no_embargo_in_force_returns_409(
 
 
 def test_trigger_withdraw_embargo_by_the_case_owner_returns_409(
-    client_triggers, actor, case_with_embargo
-):
+    client_triggers: TestClient,
+    actor: as_Service,
+    case_with_embargo: tuple[VulnerabilityCase, EmbargoEvent],
+) -> None:
     """EP-09-028: the owner ends an embargo with terminate-embargo instead."""
     case_obj, _ = case_with_embargo
 
@@ -152,8 +159,8 @@ def test_trigger_withdraw_embargo_by_the_case_owner_returns_409(
 
 
 def test_trigger_withdraw_embargo_missing_case_id_returns_422(
-    client_triggers, actor
-):
+    client_triggers: TestClient, actor: as_Service
+) -> None:
     """TB-03-001: Request missing case_id returns HTTP 422."""
     resp = client_triggers.post(
         f"/actors/{actor.id_}/trigger/withdraw-embargo", json={}

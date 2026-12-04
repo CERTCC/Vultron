@@ -41,12 +41,14 @@
             "attributedTo": "https://vultron.example/organizations/vendorco",
             "rmState": "START",
             "vfState": "vf",
-            "caseEngagement": true,
             "cvdRole": [
               "VENDOR"
-            ]
+            ],
+            "trackingIds": []
           }
         ],
+        "products": [],
+        "productStatuses": [],
         "embargoConsents": [],
         "joined": true
       }
@@ -80,7 +82,6 @@
     "notes": [],
     "embargoRegister": [],
     "pendingEmbargoProposalIndex": {},
-    "caseActivity": [],
     "genesisHash": "e48fcedb51c3e594bd376174669eb8ba0bb7071caca46444ae05cb265ba39af1",
     "ledgerPosition": {
       "logIndex": -1,
@@ -104,6 +105,6 @@
     "verificationMethod": "https://vultron.example/organizations/vendorco#main-key",
     "proofPurpose": "assertionMethod",
     "created": "2026-06-01T19:12:00.000000+00:00",
-    "proofValue": "zL6J5pmD53N377vGiqAErmGfXb9C4YduEUy2o4RhZq2YbnbJDT1QqGdp2nLUoc1psN7ZHmwz38aoe5mzmHsydMyd"
+    "proofValue": "z5r8T37Ee6TZKVpGqEahdVVdUbiULA9BwqxJrtm18U5SAbGiUcEeFPgM7w9mGhNaJtVj1VsCxWTYGG68LVA1idsod"
   }
 }

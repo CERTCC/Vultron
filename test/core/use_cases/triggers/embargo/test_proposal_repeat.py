@@ -46,6 +46,7 @@ from vultron.core.behaviors.embargo.trigger_tree.proposal import (
 )
 from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.embargo_event import EmbargoEvent
+from vultron.core.models.use_case_result import ActivityResult
 from vultron.core.states.em import EM
 from vultron.core.use_cases.triggers.embargo import (
     SvcProposeEmbargoRevisionUseCase,
@@ -67,7 +68,9 @@ from .conftest import (
 OTHER = "https://example.org/actors/other-vendor"
 
 
-def _propose(dl: SqliteDataLayer, actor_id: str, case_id: str, end_time):
+def _propose(
+    dl: SqliteDataLayer, actor_id: str, case_id: str, end_time: datetime
+) -> ActivityResult:
     return run_in_act(
         SvcProposeEmbargoUseCase(
             dl,
@@ -82,7 +85,9 @@ def _propose(dl: SqliteDataLayer, actor_id: str, case_id: str, end_time):
     )
 
 
-def _revise(dl: SqliteDataLayer, actor_id: str, case_id: str, end_time):
+def _revise(
+    dl: SqliteDataLayer, actor_id: str, case_id: str, end_time: datetime
+) -> ActivityResult:
     return run_in_act(
         SvcProposeEmbargoRevisionUseCase(
             dl,

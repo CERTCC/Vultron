@@ -91,13 +91,13 @@ def _discard_own_ledger_entries(baseline: int) -> None:
 class TestConfigLeakGuard:
     """The conftest guard detects and repairs a leaked config snapshot."""
 
-    def test_snapshot_is_stable_when_nothing_changes(self):
+    def test_snapshot_is_stable_when_nothing_changes(self) -> None:
         """No reload happens when the config never drifted."""
         before = config_snapshot()
         assert restore_config_if_leaked(before) is False
         assert config_snapshot() == before
 
-    def test_guard_restores_config_after_a_leak(self):
+    def test_guard_restores_config_after_a_leak(self) -> None:
         """A fixture that reloads while patched is repaired by the guard."""
         baseline = len(config_leak_ledger.leaks)
         before = config_snapshot()
@@ -117,7 +117,7 @@ class TestConfigLeakGuard:
         assert len(config_leak_ledger.leaks) == baseline + 1
         _discard_own_ledger_entries(baseline)
 
-    def test_guard_detects_non_url_drift(self):
+    def test_guard_detects_non_url_drift(self) -> None:
         """Drift outside the two #2086 URLs is caught too."""
         baseline = len(config_leak_ledger.leaks)
         before = config_snapshot()
@@ -133,7 +133,7 @@ class TestConfigLeakGuard:
         assert config_snapshot() == before
         _discard_own_ledger_entries(baseline)
 
-    def test_guard_raises_when_repair_is_impossible(self):
+    def test_guard_raises_when_repair_is_impossible(self) -> None:
         """An un-undone env patch must fail loudly, not report a fake repair.
 
         Mutates ``os.environ`` directly (not via ``monkeypatch``) to simulate a
@@ -166,7 +166,7 @@ class TestConfigLeakGuard:
 class TestTeardownOrdering:
     """``monkeypatch.undo()`` must precede ``reload_config()`` in teardown."""
 
-    def test_reload_after_undo_leaves_no_leak(self):
+    def test_reload_after_undo_leaves_no_leak(self) -> None:
         """The corrected order restores the cached config on its own."""
         before = config_snapshot()
         mp = MonkeyPatch()
@@ -181,7 +181,7 @@ class TestTeardownOrdering:
         assert config_snapshot() == before
         assert restore_config_if_leaked(before) is False
 
-    def test_reload_before_undo_leaks(self):
+    def test_reload_before_undo_leaks(self) -> None:
         """The buggy order pins the fake host into the module-level cache.
 
         This is the mechanism behind #2086; asserting it keeps the comments in
@@ -220,7 +220,7 @@ class TestNoFixtureLeakedConfig:
     regressions on most orderings, not a proof of absence on every ordering.
     """
 
-    def test_guard_recorded_no_leaks(self):
+    def test_guard_recorded_no_leaks(self) -> None:
         assert config_leak_ledger.leaks == [], (
             "A demo fixture leaked config into the module-level cache. The "
             "autouse guard repaired it, but the offending fixture must order "
@@ -236,7 +236,7 @@ class TestDemoSessionBaseline:
     run after any leak-prone demo module, so a surviving leak fails it here.
     """
 
-    def test_case_actor_service_url_matches_demo_session_value(self):
+    def test_case_actor_service_url_matches_demo_session_value(self) -> None:
         _, case_actor_url = config_url_snapshot()
         assert case_actor_url.rstrip("/") == _CASE_ACTOR_SERVICE_URL.rstrip(
             "/"
@@ -250,7 +250,9 @@ _BODY = '{"id": "urn:test:act1", "type": "Create", "actor": "urn:test:actor"}'
 class TestTestClientRouterDropLogging:
     """InProcessRouter.emit logs WARNING for unexpected drops, DEBUG for allowlisted ones."""
 
-    def test_warning_for_unregistered_non_allowlisted_host(self, caplog):
+    def test_warning_for_unregistered_non_allowlisted_host(
+        self, caplog: pytest.LogCaptureFixture
+    ) -> None:
         """emit() logs WARNING when dropping to a host not in _KNOWN_FICTIONAL_HOSTS."""
         router = InProcessRouter()
         with caplog.at_level(logging.DEBUG):
@@ -265,7 +267,9 @@ class TestTestClientRouterDropLogging:
         ]
         assert any(r.levelname == "WARNING" for r in router_records)
 
-    def test_debug_for_allowlisted_host_drop(self, caplog):
+    def test_debug_for_allowlisted_host_drop(
+        self, caplog: pytest.LogCaptureFixture
+    ) -> None:
         """emit() logs DEBUG (not WARNING) when dropping to a known-fictional host."""
         assert "vultron.example" in _KNOWN_FICTIONAL_HOSTS
         router = InProcessRouter()
@@ -286,7 +290,9 @@ class TestTestClientRouterDropLogging:
 class TestTestClientRouterRefusesExitedClients:
     """emit() does not deliver into a client whose context is not entered."""
 
-    def test_unentered_client_is_not_posted_to(self, caplog):
+    def test_unentered_client_is_not_posted_to(
+        self, caplog: pytest.LogCaptureFixture
+    ) -> None:
         """A delivery into an exited client would start a one-shot event loop.
 
         After a test's ``with client`` blocks exit (a pytest-timeout trip, an

@@ -38,7 +38,7 @@ guard → commit → effect pattern (CLP-10-006, BT-06-006):
 
 A participant replica never evaluates a deadline and runs no ``TIME_OUT``:
 it copies the ``Update(EmbargoConsent)`` entry through the consent slot of
-``create_announce_log_entry_tree`` (RSH-08-004, CM-28-030).
+``create_add_log_entry_tree`` (RSH-08-004, CM-28-030).
 
 A late Accept is answered as an on-time one is, by whether the embargo it
 names is still available (EMB-17-001, MSM-07-012): one of the embargo in
@@ -51,7 +51,16 @@ from typing import Any
 import py_trees
 from py_trees.common import Status
 
-from vultron.core.behaviors.helpers import DataLayerActionWithPorts
+from vultron.core.behaviors.act_key_ports import (
+    act_key_ports,
+    act_key_remappings,
+    act_value,
+)
+from vultron.core.behaviors.act_keys import CASE_ID, EMBARGO_ID, INVITEE_ID
+from vultron.core.behaviors.helpers import (
+    DataLayerActionWithPorts,
+    PortInformation,
+)
 from vultron.core.services.embargo_lifecycle import EmbargoLifecycle
 from vultron.errors import VultronNotFoundError
 
@@ -86,21 +95,32 @@ class EvaluateInviteExpiryNode(DataLayerActionWithPorts):
 
     This node makes **no writes** (CLP-10-006 guard role).
     Placed only behind the CASE_MANAGER gate (CM-28-016, BT-17-001).
+    The case, the invitee and the embargo are read from ``/case_id``,
+    ``/invitee_id`` and ``/embargo_id`` (BTND-01-008).
     """
+
+    INPUT_PORTS: dict[str, PortInformation] = {
+        **DataLayerActionWithPorts.INPUT_PORTS,
+        **act_key_ports(CASE_ID, INVITEE_ID, EMBARGO_ID),
+    }
 
     def __init__(
         self,
-        case_id: str,
-        invitee_id: str,
-        embargo_id: str,
         result_out: dict[str, Any],
         name: str | None = None,
     ) -> None:
         super().__init__(name=name or self.__class__.__name__)
-        self._case_id = case_id
-        self._invitee_id = invitee_id
-        self._embargo_id = embargo_id
         self._result_out = result_out
+
+    @classmethod
+    def _domain_port_remappings(cls) -> dict[str, str]:
+        return act_key_remappings(CASE_ID, INVITEE_ID, EMBARGO_ID)
+
+    def initialise(self) -> None:
+        super().initialise()
+        self._case_id: str = act_value(self, CASE_ID, str)
+        self._invitee_id: str = act_value(self, INVITEE_ID, str)
+        self._embargo_id: str = act_value(self, EMBARGO_ID, str)
 
     def update(self) -> Status:
         self._result_out[IS_EXPIRED_KEY] = False

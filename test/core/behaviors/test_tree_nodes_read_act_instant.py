@@ -40,6 +40,13 @@ from vultron.adapters.driven.trigger_activity_adapter import (
     TriggerActivityAdapter,
 )
 from vultron.adapters.driven.wire_render.as2 import As2WireRenderAdapter
+from vultron.core.behaviors.act_key_scope import with_act_keys
+from vultron.core.behaviors.act_keys import (
+    CASE_ID as CASE_KEY,
+    REFUSAL_REASON,
+    REFUSED_ACTIVITY_ID,
+    SENDER_ID,
+)
 from vultron.core.behaviors.bridge import BTBridge
 from vultron.core.behaviors.case.case_clock_decisions import (
     case_clock_decisions,
@@ -79,10 +86,9 @@ from vultron.core.models.pending_assertion import (
     reset_pending_assertion_stores,
 )
 from vultron.core.states.em import EM
-from vultron.core.states.embargo_register import TerminationReason
 from vultron.core.use_cases.received.actor.ownership import (
     AcceptCaseOwnershipTransferReceivedUseCase,
-    ProposeCaseOwnershipTransferReceivedUseCase,
+    OfferCaseOwnershipTransferReceivedUseCase,
     RejectCaseOwnershipTransferReceivedUseCase,
     UndoCaseOwnershipTransferReceivedUseCase,
 )
@@ -122,7 +128,7 @@ _BUILDERS: dict[str, Callable[[], object]] = {
         termination=EmbargoTermination.end_time_reached(),
     ),
     "ask_case_manager_to_terminate_once": lambda: (
-        ask_case_manager_to_terminate_once(_CASE, TerminationReason.EARLY)
+        ask_case_manager_to_terminate_once(_CASE, EmbargoTermination.other())
     ),
     "accept_invite_to_embargo_tree": lambda: accept_invite_to_embargo_tree(
         case_id=_CASE,
@@ -134,10 +140,9 @@ _BUILDERS: dict[str, Callable[[], object]] = {
     "create_propose_ownership_transfer_tree": lambda: (
         create_propose_ownership_transfer_tree(
             case_id=_CASE,
-            proposed_case_id=_CASE,
             transferee_id=_OTHER,
             proposal_id=f"{_CASE}/proposals/p1",
-            sender_rule=ProposeCaseOwnershipTransferReceivedUseCase.sender_entitlement,
+            sender_rule=OfferCaseOwnershipTransferReceivedUseCase.sender_entitlement,
             sender_id=_OWNER,
         )
     ),
@@ -181,23 +186,22 @@ def test_building_a_tree_reads_no_clock(
     assert clock_reads == []
 
 
-def _manager_store(end_time: datetime):
+def _manager_store(end_time: datetime) -> SqliteDataLayer:
     """The CASE_MANAGER's store with an embargo in force ending *end_time*."""
     dl, _, case, embargo = make_embargo_case_with_actor(
         _CASE, _OWNER, case_manager_actor_id=_OWNER
     )
-    dl.save(
-        make(
-            as_EmbargoEvent, id_=embargo.id_, context=_CASE, end_time=end_time
-        )
+    ending = make(
+        as_EmbargoEvent, id_=embargo.id_, context=_CASE, end_time=end_time
     )
+    dl.save(ending)
     stored = cast(VulnerabilityCase, dl.read(case.id_))
-    activate(stored, embargo.id_)
+    activate(stored, ending)
     dl.save(stored)
     return dl
 
 
-def _run_decisions(dl, at: datetime) -> Status:
+def _run_decisions(dl: SqliteDataLayer, at: datetime) -> Status:
     gate = create_clock_decision_gate(
         _CASE, [*case_clock_decisions(_CASE), *embargo_clock_decisions(_CASE)]
     )
@@ -276,15 +280,23 @@ def test_clearing_a_refused_assertion_judges_its_timeout_at_the_acts_instant(
     at = emitted + timedelta(
         seconds=owner_pending_store.timeout_seconds + 1 if overdue else 0
     )
-    node = ClearRefusedAssertionNode(
-        case_id=_CASE,
-        refused_activity_id=refused,
-        reason="refused",
-        sender_id=_OTHER,
-    )
+    node = ClearRefusedAssertionNode()
     dl = SqliteDataLayer("sqlite:///:memory:", actor_id=_OWNER)
 
-    result = run_tree(BTBridge(datalayer=dl), node, actor_id=_OWNER, at=at)
+    result = run_tree(
+        BTBridge(datalayer=dl),
+        with_act_keys(
+            node,
+            {
+                CASE_KEY: _CASE,
+                REFUSED_ACTIVITY_ID: refused,
+                SENDER_ID: _OTHER,
+                REFUSAL_REASON: "refused",
+            },
+        ),
+        actor_id=_OWNER,
+        at=at,
+    )
 
     assert result.status == Status.SUCCESS
     assert [e.object_id for e in node.cleared] == (

@@ -48,7 +48,8 @@ def has_behavioral_test(
 ) -> bool:
     """Return whether another test module marks every ID this probe names."""
     marker = request.node.get_closest_marker("spec")
-    assert marker is not None and marker.args, "a probe needs a spec marker"
+    assert marker is not None, "a probe needs a spec marker"
+    assert marker.args, "a probe needs a spec marker"
     ids = set(marker.args)
     marked: set[str] = set()
     for prefix in {spec_id.split("-", 1)[0] + "-" for spec_id in ids}:

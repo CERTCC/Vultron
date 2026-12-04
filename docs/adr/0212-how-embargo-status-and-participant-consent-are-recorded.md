@@ -2,16 +2,19 @@
 status: accepted-provisional
 date: 2026-11-18
 created: 2026-11-18
-updated: 2026-11-18
+updated: 2026-12-04
 revision: 1
+status_override: >-
+  The maintainer approved this consolidated record on 2026-12-04, in the #6510
+  epic run, after it was brought in line with the embargo redesign (#6663).
 deciders: Allen D. Householder
 consulted: >-
   Claude Opus 5.5; ADR-0122, ADR-0130, ADR-0180, ADR-0202, ADR-0203 (the records
-  this one consolidates); ADR-0113, ADR-0116, ADR-0124, ADR-0175, ADR-0199,
-  ADR-0201; specs/case-management.yaml CM-10, CM-18, CM-31;
-  specs/message-semantics-mapping.yaml MSM-07; specs/embargo-policy.yaml EP-05,
-  EP-08, EP-09; specs/em-behavior.yaml EMB-13, EMB-16, EMB-17, EMB-18, EMB-19;
-  issues #6481, #6482, #6483, #6510, #6625, #6421
+  this one consolidates); ADR-0113, ADR-0116, ADR-0124, ADR-0152, ADR-0175,
+  ADR-0199, ADR-0201, ADR-0222, ADR-0224; specs/case-management.yaml CM-10,
+  CM-18, CM-31; specs/message-semantics-mapping.yaml MSM-07;
+  specs/embargo-policy.yaml EP-05, EP-08, EP-09; specs/em-behavior.yaml EMB-13, EMB-16, EMB-17, EMB-18, EMB-19;
+  issues #6481, #6482, #6483, #6510, #6625, #6626, #6421, #6663
 informed: []
 supersedes:
   - 0122-per-embargo-participant-consent.md
@@ -41,12 +44,13 @@ ADR-0130 kept the EM transition table as a rule every register change obeys, and
 ADR-0180 made the Case Owner's activation an `Add` naming the proposal it answers, and refused an activation from an owner that had declined.
 ADR-0202 moved each embargo's status, revision link and termination onto the embargo itself.
 ADR-0203 made an embargo's end an `Update` of the embargo, announced to every signatory.
+ADR-0202 and ADR-0203 had reached `accepted-provisional` once their shapes were built and tested.
 ADR-0122 alone reached revision 7 by edits in place, and each later record replaced part of the ones before it, while ADR-0199 changed the owner's decision messages again.
 The rule as it stands could be read only by laying the five, and part of ADR-0199, over each other.
 
 This record states those decisions as one.
 It decides nothing they did not.
-Its storage and message shapes are the ones #6481, #6482, #6483 and #6625 build; until they land, the code still holds a register entry beside each embargo and still sends `Add`, `Reject(EmbargoEvent)` and `Remove` for the owner's decisions and the end.
+Its storage and message shapes are the ones #6481, #6482, #6483 and #6625 built.
 
 What records hold a case's embargoes and each participant's consent to them, so that every state is named and stored once, and which messages change them?
 
@@ -59,14 +63,14 @@ What records hold a case's embargoes and each participant's consent to them, so 
 - **The EM state machine stays the protocol's model**: it must not be broken by how its state is stored, and a defect underneath must surface as a refused change.
 - **The content gate must keep answering "is this participant bound by the embargo in force?" exactly** (CM-10-004).
 - **Agreeing to N days is agreeing to every shorter period** (EP-05).
-- **Each message means one thing, whoever sends it**, and its verb says what was done; no handler reads the sender to learn what a message means.
+- **Each message means one thing, whoever sends it**, and its verb says what was done; the one act told apart by its sender is the CASE_MANAGER's own `Reject` of a proposal, which abandons it (MSM-07-016).
 - **An actor sends the decision it has the authority to make as the act itself**, and the CASE_MANAGER admits or refuses it (ADR-0199).
 - **The case is rebuildable from its ledger** (ADR-0124): every change is caused by a committed protocol message, and replicas copy entries, never work changes out.
 - **Pre-1.0 there is one protocol and one storage version**, so a replaced shape is removed, not kept beside its successor (ADR-0175).
 
 ## Considered Options
 
-1. **Embargoes carry their own status in an ordered register on the case; every consent row is written; EM is computed from the register under the EM transition table; every change of an embargo's status is an `Update` of the embargo.**
+1. **Embargoes carry their own status in an ordered register on the case; every consent row is written; EM is computed from the register under the EM transition table; the Case Owner's decisions and an embargo's end are each an `Update` of the embargo.**
 2. **Keep the hybrid**: a scalar consent state plus a list of accepted embargoes, with reconciliation rules.
 3. **Make the accepted-embargo list authoritative** and drop the scalar.
 4. **Consent rows with "not asked" as a missing row, and EM as its own machine** (ADR-0122 revision 1).
@@ -101,7 +105,7 @@ Chosen option: **option 1**, because it is the only option in which every state 
    | `REJECT` | `PROPOSED → REJECTED` |
    | `SUPERSEDE` | `ACTIVE → SUPERSEDED`, in the same step as another embargo's `ACTIVATE` |
    | `TERMINATE` | `ACTIVE → TERMINATED`, recording the termination |
-   | `CANCEL` | `PROPOSED → CANCELLED`, in the same step as a `TERMINATE`, or on a threat signal while no embargo is `ACTIVE` (EMB-16-001) |
+   | `CANCEL` | `PROPOSED → CANCELLED`, in the same step as a `TERMINATE`, or on a threat signal while no embargo is `ACTIVE`, by the CASE_MANAGER's `Reject(Invite(EmbargoEvent))` or `Undo(Invite(EmbargoEvent))` (EMB-16-001) |
 
    `REJECTED`, `SUPERSEDED`, `CANCELLED` and `TERMINATED` are final.
    Every step keeps four invariants, and a step that would break one is refused:
@@ -176,11 +180,13 @@ Chosen option: **option 1**, because it is the only option in which every state 
 5. **Participants answer invitations; the Case Owner decides for the case by updating the embargo.**
    - `Invite(EmbargoEvent)` proposes a new embargo, `PROPOSE`, with the proposer's row `AGREE` and each invitee's `INVITE`; it relays through the CASE_MANAGER (ADR-0113).
      An `Invite` for an embargo already in the register re-invites, invites a late joiner, or makes the fresh invitation of EMB-17, and moves only the invitee's row.
-   - `Accept(Invite(EmbargoEvent))` and `Reject(Invite(EmbargoEvent))` are always the sender's own consent, the Case Owner's included: `AGREE` or `DECLINE` on the sender's row, and no register change (MSM-07-003, MSM-07-004, MSM-07-011).
+   - `Accept(Invite(EmbargoEvent))` and `Reject(Invite(EmbargoEvent))` from a participant are always the sender's own consent, the Case Owner's included: `AGREE` or `DECLINE` on the sender's row, and no register change (MSM-07-003, MSM-07-004, MSM-07-011).
+     The CASE_MANAGER's own `Reject` of a proposal is not consent but its abandonment of the proposal (MSM-07-016, EMB-16-001).
      A `Reject` from an `AGREED` row on the embargo in force is refused, because leaving an embargo one is bound by is withdrawal (MSM-07-014).
+     A proposer holds no invitation to its own proposal, so its `Reject` of it is refused, and it withdraws the proposal with `Undo(Invite(EmbargoEvent))` (MSM-07-038, ADR-0152).
    - `Leave(EmbargoEvent)` naming the embargo in force is withdrawal: `DECLINE` on the sender's `AGREED` row for it, and on each open proposal's row it had agreed to (MSM-07-010, MSM-07-034).
      It needs no Invite, so it serves a reporter or joiner who became a signatory without answering one, and it is refused from the Case Owner, who ends an embargo instead (MSM-07-036).
-   - The Case Owner puts a proposal in force with its own `Update(EmbargoEvent)` setting `status` active, and rejects one with its own `Update(EmbargoEvent)` setting `status` rejected; each names the proposal's `Invite(EmbargoEvent)` in `inReplyTo` (ADR-0199).
+   - The Case Owner puts a proposal in force with its own `Update(EmbargoEvent)` setting `status` active, and rejects one with its own `Update(EmbargoEvent)` setting `status` rejected; each names the proposer's own `Invite(EmbargoEvent)` in `inReplyTo`, not an `Invite` the CASE_MANAGER relayed from it (ADR-0199, #6626).
      The CASE_MANAGER admits either only from the Case Owner and only for an open proposal, and refuses activation while the case is public, exploited or attacked (EMB-02-002).
      An `Update` of an embargo changes its status, and its termination when it ends; its terms change only through a revision proposal.
    - Activation is `ACTIVATE` with `SUPERSEDE` of any embargo in force, and `CARRY_OVER` as detail 3 says.
@@ -191,24 +197,28 @@ Chosen option: **option 1**, because it is the only option in which every state 
 
 6. **A threat signal ends the embargo, or abandons the proposals.**
    A committed case status that sets P, X or A, with an embargo in force, terminates it with a `THREAT_SIGNAL` cause and cancels every open proposal; with none in force, it cancels every open proposal (EMB-16-001).
+   With none in force, the CASE_MANAGER cancels a proposal it received with its `Reject(Invite(EmbargoEvent))` and one it made with its `Undo(Invite(EmbargoEvent))`, then sends its `Undo(Invite(EmbargoEvent))` of each Invite it relayed for that proposal (EMB-16-001).
 
 7. **An embargo's end is an `Update` of the embargo, with its termination.**
    An embargo ends with `Update(EmbargoEvent)` setting `status` to terminated and recording its termination: its cause, the act that caused it when known, and a human-readable reason in `summary` that the protocol does not read (ADR-0203).
    A cause is an object discriminated on `kind`, each kind with its own details, so a new cause is a new kind: end time reached; `THREAT_SIGNAL`, with the signals that ended it; `FIX_READY`, with the vendors whose readiness made the quorum; `FIX_DEPLOYED`; and `OTHER`.
    End time reached is a cause like the others, so no separate end-time-or-early value is carried (#6421).
+   A termination with no cause is refused where it is parsed (EMB-13-011, EMB-13-012).
    The CASE_MANAGER ledgers every such `Update`.
-   It sends its own when it ends an embargo at its end time or on a threat signal; only the CASE_MANAGER names `THREAT_SIGNAL`, read from the case's own P/X/A state.
-   The Case Owner's early end is the Owner's own `Update`, sent to the CASE_MANAGER, which records the Owner's cause as the Owner's claim and admits the `Update` as the ledger entry, or refuses it with a refusal notice, as it does a `THREAT_SIGNAL` cause from the Owner.
+   It makes its own when it ends an embargo at its end time or on a threat signal, addresses it to nobody, and tells the participants by the `Announce` of detail 8; only the CASE_MANAGER names `THREAT_SIGNAL`, read from the case's own P/X/A state.
+   The Case Owner may delegate ending the embargo to the CASE_MANAGER (ADR-0118, EMB-03-003).
+   The Case Owner's early end is the Owner's own `Update`, sent to the CASE_MANAGER, which records the Owner's cause as the Owner's claim and admits the `Update` as the ledger entry, with no `Accept` and no `Update` of its own, or refuses it with a refusal notice, as it does a `THREAT_SIGNAL` cause from the Owner (EMB-13-013, EMB-13-014).
    An embargo reaches its end time through either of two requests, the CASE_MANAGER's lazy check or an outside request such as a Sentinel, which share one idempotent path: one that arrives after the end commits nothing and is answered as already done (EMB-13-003, EMB-13-006, EMB-13-007).
    An end-time termination claimed before the end time is refused, by the CASE_MANAGER and by a replica that replays it (EMB-13-008).
    The end runs the full step: `TERMINATED` with its termination, every open proposal `CANCELLED`, EM `EXITED`.
-   A replica records the termination the entry carries and never works a cause out from its own state (EMB-13-016, EMB-13-017).
+   A replica records the termination the entry carries, with the ledgered `Update`'s id as the act that caused the end and the cause kind's default reason where the `Update` gives none, and never works a cause out from its own state (EMB-13-016, EMB-13-017).
 
 8. **Every participant an embargo may have bound is told it ended, by an `Announce` of the act.**
-   After the end commits, the CASE_MANAGER sends `Announce(<the Update>)` to every active participant and to every signatory the ledger fan-out does not reach, such as a removed participant, on every termination, the end time included.
-   The announced act carries the embargo and its termination and no other case content (CM-31-031).
-   A signatory whose stream is paused applies the end from the notice, and a later replay of the entry carrying the same act changes nothing.
-   The notice of a shorter revision follows the same rule: it announces the act that made the revision active.
+   After the end commits, the CASE_MANAGER sends `Announce(<the Update>)` to every active participant and to every signatory the ledger fan-out does not reach, such as a removed participant, on every termination, the end time included (EMB-19-001, EMB-19-003).
+   Every message is point to point, with the CASE_MANAGER as the hub: it sends one `Announce` to each recipient, addressed to that recipient alone in `to`, never to itself, and sends none when it has no recipient (EMB-19-002, EMB-19-004).
+   The announced act travels as its author sent it, the Case Owner's admitted `Update` or the CASE_MANAGER's own, and carries the embargo and its termination and no other case content (CM-31-031, ADR-0222).
+   A signatory whose stream is paused applies the end from the notice, and a later replay of the entry carrying the same act changes nothing; an active participant takes the end from the ledger and the notice changes nothing for it.
+   The notice of a shorter revision announces the act that made the revision active, `Announce(<the activating Update>)`, one to each signatory the fan-out does not reach; no notice is owed for a longer revision (CM-31-030).
 
 9. **Each change is a ledger entry, and one apply function copies every entry.**
    A ledger entry records one AS2 activity with its object.
@@ -216,7 +226,7 @@ Chosen option: **option 1**, because it is the only option in which every state 
    Each consent row the CASE_MANAGER creates or changes as a consequence of an act is its own CASE_MANAGER entry after the act's entry: `Create(EmbargoConsent)` for a new row, `Update(EmbargoConsent)` for a changed one (MSM-07-023).
    Where the act is the participant's own answer, its entry is the row's entry, and no second one records it.
    A consent row is an AS2 object carried in full: `type` `EmbargoConsent`, an `id` derived from the participant actor and the embargo so no node mints one, `attributedTo` the participant actor, `embargoId`, `state`, and `rsvpDeadline` on an `INVITED` row only; it is built with no `published` or `updated` time, so building or copying one reads no clock.
-   The CASE_MANAGER and every replica apply each entry through the same function (ADR-0124): it checks the starting state the entry implies — a legal register step, a new row starting `UNINVITED` or one transition from it, a held row reaching the carried state by one transition, no change for an embargo in a final status — mints no id, reads no clock or store, and never writes EM.
+   The CASE_MANAGER and every replica apply each entry through the same function (ADR-0124): it checks the starting state the entry implies — a legal register step, a new row starting `UNINVITED` or one transition from it, a held row reaching the carried state by one transition or an `INVITED` row taking a fresh deadline (CM-28-013), no change for an embargo in a final status — mints no id, reads no clock or store, and never writes EM.
    An entry that does not start where the case is, is refused: on the CASE_MANAGER the trial apply stops the act before anything is committed, and on a replica the entry is held for gap handling, never patched over.
 
 10. **A former consent key is an unknown key.**
@@ -229,12 +239,13 @@ Chosen option: **option 1**, because it is the only option in which every state 
 - Good, because consent, the register and EM each have one record or one derivation, so "bound", "lapsed" and EM cannot disagree with what they read.
 - Good, because the EM state machine is enforced on every change, on the CASE_MANAGER and every replica alike, and tools that draw it read the table instead of encoding their own copy.
 - Good, because the case keeps its whole embargo history, including rejected and cancelled proposals and the consent given to them.
-- Good, because each message has one meaning: a participant's answer, a withdrawal and the owner's decision for the case are different messages, and every change of an embargo's status is an `Update` of the embargo.
+- Good, because each message has one meaning: a participant's answer, a withdrawal and the owner's decision for the case are different messages, and the owner's decisions and an embargo's end are each an `Update` of the embargo.
 - Good, because a leftover proposal keeps the consent given to it, and a late answer can still be honoured.
 - Good, because one notice reaches everyone an embargo may have bound, and carries the act that ended it.
 - Bad, because rows grow to participants × embargoes per case and are never pruned; at the expected scale this is small.
 - Bad, because a leftover proposal nobody pursues keeps the case in `REVISE` until the owner rejects it.
 - Bad, because the owner's activation, rejection and early end share the shape `Update(EmbargoEvent)`, so the patterns that tell them apart read the `status` the `Update` sets.
+- Bad, because a notice to N recipients is N `Announce` activities, each with its own id derived from the act and the recipient.
 - Bad, because an owner that declined and then changes its mind sends two activities, its `Accept` and its activation.
 - Bad, because the derivation, the EM table and the register's own steps are three related tables to keep consistent; the every-change check makes a mismatch fail loudly.
 - Bad, because the wire format and the stored case change, with no compatibility kept before 1.0.
@@ -246,7 +257,9 @@ Chosen option: **option 1**, because it is the only option in which every state 
 - `test/core/states/test_em_transition_table.py` holds the EM transition table and the check every register step makes against it.
 - `test/core/models/test_embargo_termination.py` covers the termination and its cause.
 - `test/demo/test_rebuild_from_ledger.py` rebuilds a case, its register and its consent rows from the ledger.
-- The issues that build details 1, 5, 7 and 8 (#6481, #6625, #6482, #6483) carry their own acceptance tests.
+- `test/core/use_cases/received/test_embargo_owner_decision.py` and `test/core/behaviors/embargo/nodes/test_owner_decision.py` cover the Case Owner's activation and rejection `Update`s (detail 5).
+- `test/core/use_cases/received/test_termination_cause.py`, `test/core/use_cases/received/test_embargo_termination_copy.py` and `test/core/use_cases/triggers/embargo/test_end_time_termination.py` cover the end as an `Update` and its copy on a replica (detail 7).
+- `test/core/use_cases/received/test_embargo_ending_notices.py` covers the one-per-recipient `Announce` of the end and of a shorter revision (detail 8).
 
 ## Pros and Cons of the Options
 
@@ -326,6 +339,8 @@ Related:
 - [ADR-0175](0175-before-1-0-one-protocol-and-storage-version-so-a-former-field-name-is-an-unknown-key.md): before 1.0, a former field name is an unknown key.
 - [ADR-0199](0199-an-actor-sends-the-decision-it-makes-and-offers-only-what-another-decides.md): an actor sends the decision it makes as the act, which is why the owner's decisions and early end are its own `Update`s.
 - [ADR-0201](0201-an-embargoevent-is-a-vultron-extension-type-and-a-subtype-of-event.md): the embargo's wire type.
+- [ADR-0222](0222-an-embedded-act-travels-exactly-as-its-author-sent-it-or-by-its-id.md): the act an `Announce` carries travels exactly as its author sent it.
+- [ADR-0224](0224-a-received-activity-is-routed-and-handled-as-its-sender-sent-it.md): a received `Announce` of an embargo's end or activation is routed by the act it carries, as its sender sent it.
 - [ADR-0056](archived/0056-embargo-adherence-computed-field.md), superseded by ADR-0122, stays retired.
 
-Generated spec requirements: `case-management.yaml` CM-10, CM-18 and CM-31; `message-semantics-mapping.yaml` MSM-07; `embargo-policy.yaml` EP-05, EP-08 and EP-09; `em-behavior.yaml` EMB-13, EMB-16, EMB-17, EMB-18 and EMB-19.
+Generated spec requirements: `case-management.yaml` CM-04, CM-10, CM-17, CM-18, CM-28, CM-31 and CM-32; `message-semantics-mapping.yaml` MSM-02 and MSM-07; `embargo-policy.yaml` EP-05, EP-08 and EP-09; `em-behavior.yaml` EMB-02, EMB-04, EMB-05, EMB-06, EMB-07, EMB-13, EMB-15, EMB-16, EMB-18 and EMB-19; `case-ledger-processing.yaml` CLP-10; `received-status-handling.yaml` RSH-09; `status-dimension-objects.yaml` SDO-01 and SDO-03; `vultron-as2-mapping.yaml` VAM-05; `vultron-protocol-spec.yaml` VP-04.

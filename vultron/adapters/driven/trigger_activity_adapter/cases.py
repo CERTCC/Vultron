@@ -61,12 +61,10 @@ logger = logging.getLogger(__name__)
 
 # What add-object-to-case may send: every receive-side pattern that adds an
 # object *to a case*, less the types with their own flow (TRIG-10-001).  The
-# target check matters: an ``Add(ParticipantStatus)`` targeting a case URI would
-# match the participant-status pattern, whose permissive target accepts any URI.
-# The Case Owner's activation of a proposed embargo is an ``Add(EmbargoEvent)``
-# too, sent only by the owner-decision paths (the accept-embargo trigger and
-# the owner's automatic answer), which name the proposal it decides
-# (ADR-0180).
+# target check matters: a status ``Add`` targets a status history, not the case
+# (ADR-0204), so neither status type is one of them.
+# The Case Owner's reinstatement, ``Add(<Actor>)``, also adds to the case,
+# and its own trigger sends it (ADR-0199).
 _ADD_OBJECT_TO_CASE_SEMANTICS: frozenset[MessageSemantics] = frozenset(
     entry.semantics
     for entry in SEMANTIC_REGISTRY
@@ -74,9 +72,11 @@ _ADD_OBJECT_TO_CASE_SEMANTICS: frozenset[MessageSemantics] = frozenset(
     and entry.pattern.activity_ == TAtype.ADD
     and entry.pattern.target_ == VOtype.VULNERABILITY_CASE
 ) - {
+    MessageSemantics.REINSTATE_PARTICIPANT_IN_CASE,
+    # The CASE_MANAGER's own seating entry: a participant record joins a case
+    # only as the consequence of an act the CASE_MANAGER records (VAM-01-020,
+    # VAM-06-004), never by a participant's generic Add.
     MessageSemantics.ADD_CASE_PARTICIPANT_TO_CASE,
-    MessageSemantics.ADD_CASE_STATUS_TO_CASE,
-    MessageSemantics.ACTIVATE_EMBARGO_ON_CASE,
 }
 
 
@@ -190,9 +190,10 @@ class _CasesMixin:
                 representation or cannot be carried in an ``Add``.
             VultronValidationError: when the ``Add`` matches no receive-side
                 pattern that adds an object to a case, or matches one whose
-                object type has its own flow (``CaseParticipant``,
-                ``CaseStatus``, and ``EmbargoEvent``, whose ``Add`` is the
-                Case Owner's activation, ADR-0180).
+                object type has its own flow (an actor, whose ``Add`` is
+                the Case Owner's reinstatement, ADR-0199; a
+                ``CaseParticipant``, whose ``Add`` is the CASE_MANAGER's own
+                seating entry, VAM-06-004; and ``CaseStatus``).
         """
         activity = self._build_add_object_to_case(
             actor=None, object_id=object_id, case_id=case_id, to=None, at=at
@@ -274,6 +275,7 @@ class _CasesMixin:
         context_id: str,
         to: list[str],
         *,
+        in_reply_to: str | None,
         at: datetime,
     ) -> str:
         """Create and persist an ``Announce(VulnerabilityCase)`` activity.
@@ -317,6 +319,7 @@ class _CasesMixin:
             actor=actor,
             context=context_id,
             to=to,
+            in_reply_to=in_reply_to,
             at=at,
         )
         # One transaction, so a body that cannot be signed leaves no stored,

@@ -85,7 +85,7 @@ def _collect_collisions() -> frozenset[str]:
 KNOWN_VIOLATIONS: frozenset[str] = frozenset()
 
 
-def test_wire_vocab_objects_do_not_shadow_core_model_names():
+def test_wire_vocab_objects_do_not_shadow_core_model_names() -> None:
     """No class in wire/as2/vocab/objects/ may share a name with a core model class.
 
     Enforces ARCH-14-001.  See module docstring for the ratchet strategy.

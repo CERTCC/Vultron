@@ -150,7 +150,7 @@ def _collect_violations() -> frozenset[str]:
 KNOWN_VIOLATIONS: frozenset[str] = frozenset()
 
 
-def test_no_node_returns_running():
+def test_no_node_returns_running() -> None:
     """No file under vultron/ contains ``return Status.RUNNING`` (BT-18-011)."""
     actual = _collect_violations()
     new_violations = actual - KNOWN_VIOLATIONS

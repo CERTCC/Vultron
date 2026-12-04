@@ -56,6 +56,7 @@ from vultron.core.behaviors.report.nodes.develop_fix_conditions import (
 from vultron.core.behaviors.state_write_capable import StateWriteCapable
 from vultron.core.participants.authority import resolve_case_manager_id
 from vultron.core.states.cs import CS_vf
+from vultron.errors import VultronRefusalError
 
 logger = logging.getLogger(__name__)
 
@@ -134,14 +135,26 @@ class TransitionCStoFixReady(DataLayerActionWithPorts, StateWriteCapable):
         )
         if current_vf not in (None, CS_vf.vf):
             return Status.SUCCESS
-        # BTBridge.execute_with_setup classifies any node error into a FAILURE
-        # result (internal_error) rather than raising, so no broad catch is
-        # needed here — an escaping exception would be a bridge-contract
-        # violation that must surface loudly (CS-23-001).
+        return self._run_status_write(self._vendor_aware_node, "vf → Vf")
+
+    def _run_status_write(
+        self, node: CreateParticipantStatusNode, step: str
+    ) -> Status:
+        """Run one nested status write; pass an internal error on.
+
+        No catch: the nested bridge returns every error as a result, and an
+        internal one is raised so the outer bridge flags it too
+        (BTND-09-004, ADR-0223).
+        """
+        assert self.datalayer is not None
         result = BTBridge(datalayer=self.datalayer).execute_with_setup(
-            tree=self._vendor_aware_node,
+            tree=node,
             actor_id=self._actor_id,
             case_id=self._case_id,
+        )
+        result.raise_if_internal(
+            f"{self.name}: nested {step} status write for actor"
+            f" '{self._actor_id}' in case '{self._case_id}'"
         )
         return result.status
 
@@ -154,29 +167,19 @@ class TransitionCStoFixReady(DataLayerActionWithPorts, StateWriteCapable):
         if self._ensure_vendor_aware() != Status.SUCCESS:
             return Status.FAILURE
 
-        try:
-            result = BTBridge(datalayer=self.datalayer).execute_with_setup(
-                tree=self._fix_ready_node,
-                actor_id=self._actor_id,
-                case_id=self._case_id,
+        status = self._run_status_write(self._fix_ready_node, "Vf → VF")
+        if status == Status.SUCCESS:
+            self._result_out["status_ids"] = [
+                *self._vendor_aware_ids,
+                *self._fix_ready_ids,
+            ]
+            self.logger.debug(
+                "%s: VF → VF for actor '%s' in case '%s'",
+                self.name,
+                self._actor_id,
+                self._case_id,
             )
-            if result.status == Status.SUCCESS:
-                self._result_out["status_ids"] = [
-                    *self._vendor_aware_ids,
-                    *self._fix_ready_ids,
-                ]
-                self.logger.debug(
-                    "%s: VF → VF for actor '%s' in case '%s'",
-                    self.name,
-                    self._actor_id,
-                    self._case_id,
-                )
-            return result.status
-        except Exception as e:  # noqa: BLE001  # ruff-baseline #3768
-            self.logger.error(  # noqa: TRY400  # ruff-baseline #3353
-                "%s: Error transitioning to VF=VF: %s", self.name, e
-            )
-            return Status.FAILURE
+        return status
 
 
 class _EmitParticipantStatusActivityBase(_EmitSingleActivityBase):
@@ -273,7 +276,7 @@ class _EmitParticipantStatusActivityBase(_EmitSingleActivityBase):
                 self._case_id,
             )
             return Status.SUCCESS
-        except Exception as e:  # noqa: BLE001  # ruff-baseline #3768
+        except VultronRefusalError as e:
             self.logger.error(  # noqa: TRY400  # ruff-baseline #3353
                 "%s: Error emitting participant-status activity: %s",
                 self.name,

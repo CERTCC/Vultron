@@ -33,9 +33,12 @@ import py_trees
 from py_trees.common import Status
 
 from vultron.config.actor import ActorConfig
+from vultron.core.behaviors.blackboard_read import value_if_set
 from vultron.core.behaviors.blackboard_scope import (
     KeyState,
     key_aliases,
+    release_clients,
+    release_tree_clients,
     restore_keys,
     snapshot_keys,
 )
@@ -89,7 +92,7 @@ def _save_inbox_keys(
 
 
 def _write_inbox_inputs(
-    payload: Any,
+    payload: object,
     ingress_adapter: IngressPayloadAdapter,
     dispatch_adapter: DispatchAdapter,
     queue_port: PendingCaseQueuePort | None,
@@ -98,40 +101,56 @@ def _write_inbox_inputs(
 ) -> None:
     """Write pipeline inputs to the BT blackboard."""
     setup_bb = py_trees.blackboard.Client(name="InboxOrchestrator-setup")
-    setup_bb.register_key(KEY_PAYLOAD, access=py_trees.common.Access.WRITE)
-    setup_bb.register_key(KEY_INGRESS, access=py_trees.common.Access.WRITE)
-    setup_bb.register_key(KEY_DISPATCH, access=py_trees.common.Access.WRITE)
-    setup_bb.register_key(KEY_QUEUE, access=py_trees.common.Access.WRITE)
-    setup_bb.register_key(KEY_DEREFERENCE, access=py_trees.common.Access.WRITE)
-    setup_bb.register_key(KEY_OUTCOME, access=py_trees.common.Access.WRITE)
-    setup_bb.inbox_payload = payload
-    setup_bb.inbox_ingress = ingress_adapter
-    setup_bb.inbox_dispatch = dispatch_adapter
-    setup_bb.inbox_queue = queue_port
-    setup_bb.inbox_dereference = dereference_port
-    setup_bb.inbox_received_outcome = received_outcome_port
+    try:
+        setup_bb.register_key(KEY_PAYLOAD, access=py_trees.common.Access.WRITE)
+        setup_bb.register_key(KEY_INGRESS, access=py_trees.common.Access.WRITE)
+        setup_bb.register_key(
+            KEY_DISPATCH, access=py_trees.common.Access.WRITE
+        )
+        setup_bb.register_key(KEY_QUEUE, access=py_trees.common.Access.WRITE)
+        setup_bb.register_key(
+            KEY_DEREFERENCE, access=py_trees.common.Access.WRITE
+        )
+        setup_bb.register_key(KEY_OUTCOME, access=py_trees.common.Access.WRITE)
+        setup_bb.inbox_payload = payload
+        setup_bb.inbox_ingress = ingress_adapter
+        setup_bb.inbox_dispatch = dispatch_adapter
+        setup_bb.inbox_queue = queue_port
+        setup_bb.inbox_dereference = dereference_port
+        setup_bb.inbox_received_outcome = received_outcome_port
+    finally:
+        # The values outlive the writer; the registry must not keep it
+        # (#6727).
+        release_clients([setup_bb])
 
 
 def _run_bt_pipeline(actor_config: ActorConfig | None = None) -> Status:
     """Instantiate the inbox BT, tick to completion, and return the status."""
     tree = create_inbox_bt(actor_config=actor_config)
     bt = py_trees.trees.BehaviourTree(root=tree)
-    bt.setup()
-
     tick_count = 0
     final_status = Status.INVALID
     try:
-        while tick_count < _MAX_TICKS:
-            tick_count += 1
-            bt.tick()
-            final_status = bt.root.status
-            if final_status in (Status.SUCCESS, Status.FAILURE):
-                break
-    except Exception:
-        logger.exception("process_payload: BT tick raised exception")
-        final_status = Status.FAILURE
+        # A setup() that raises still propagates, but the clients the tree
+        # attached when it was built, or in the setups before the one that
+        # raised, are released all the same (BT-25-004).
+        bt.setup()
+        try:
+            while tick_count < _MAX_TICKS:
+                tick_count += 1
+                bt.tick()
+                final_status = bt.root.status
+                if final_status in (Status.SUCCESS, Status.FAILURE):
+                    break
+        except Exception:
+            logger.exception("process_payload: BT tick raised exception")
+            final_status = Status.FAILURE
+        finally:
+            bt.shutdown()
     finally:
-        bt.shutdown()
+        # The tree was built for this run; its nodes' clients end with it
+        # rather than staying in py_trees' process-global registry (#6727).
+        release_tree_clients(tree)
 
     logger.debug(
         "process_payload: BT completed status=%s ticks=%d",
@@ -144,51 +163,49 @@ def _run_bt_pipeline(actor_config: ActorConfig | None = None) -> Status:
 def _read_inbox_outcome() -> InboxOutcome:
     """Read the outcome fields written by BT nodes and build an InboxOutcome."""
     result_bb = py_trees.blackboard.Client(name="InboxOrchestrator-result")
-    result_bb.register_key(
-        KEY_OUTCOME_STATUS, access=py_trees.common.Access.READ
-    )
-    result_bb.register_key(KEY_CONTEXT_ID, access=py_trees.common.Access.READ)
-    result_bb.register_key(
-        KEY_FAILURE_REASON, access=py_trees.common.Access.READ
-    )
-    result_bb.register_key(KEY_EVENT, access=py_trees.common.Access.READ)
-    result_bb.register_key(KEY_UNHANDLED, access=py_trees.common.Access.READ)
-
-    # No node wrote a status: the BT failed somewhere that records nothing,
-    # so the payload was not processed (fail closed).
     try:
-        status = InboxOutcomeStatus(result_bb.inbox_outcome_status)
-    except KeyError:
-        status = InboxOutcomeStatus.REJECTED
+        result_bb.register_key(
+            KEY_OUTCOME_STATUS, access=py_trees.common.Access.READ
+        )
+        result_bb.register_key(
+            KEY_CONTEXT_ID, access=py_trees.common.Access.READ
+        )
+        result_bb.register_key(
+            KEY_FAILURE_REASON, access=py_trees.common.Access.READ
+        )
+        result_bb.register_key(KEY_EVENT, access=py_trees.common.Access.READ)
+        result_bb.register_key(
+            KEY_UNHANDLED, access=py_trees.common.Access.READ
+        )
 
-    try:
-        context_id: str | None = result_bb.inbox_context_id
-    except KeyError:
-        context_id = None
-
-    try:
-        failure_reason: str | None = result_bb.inbox_failure_reason
-    except KeyError:
-        failure_reason = None
-
-    try:
-        unhandled = bool(result_bb.inbox_unhandled)
-    except KeyError:
-        unhandled = False
-
-    try:
-        activity_id: str | None = result_bb.inbox_event.activity_id
-    except KeyError:
+        # No node wrote a status: the BT failed somewhere that records nothing,
+        # so the payload was not processed (fail closed).
+        written = value_if_set(result_bb, KEY_OUTCOME_STATUS)
+        status = (
+            InboxOutcomeStatus.REJECTED
+            if written is None
+            else InboxOutcomeStatus(written)
+        )
+        context_id: str | None = value_if_set(result_bb, KEY_CONTEXT_ID)
+        failure_reason: str | None = value_if_set(
+            result_bb, KEY_FAILURE_REASON
+        )
+        unhandled = bool(value_if_set(result_bb, KEY_UNHANDLED))
         # Rejected before extraction: there is no event to name.
-        activity_id = None
+        event = value_if_set(result_bb, KEY_EVENT)
+        activity_id: str | None = (
+            event.activity_id if event is not None else None
+        )
 
-    return InboxOutcome(
-        status=status,
-        context_id=context_id,
-        activity_id=activity_id,
-        failure_reason=failure_reason,
-        unhandled=unhandled,
-    )
+        return InboxOutcome(
+            status=status,
+            context_id=context_id,
+            activity_id=activity_id,
+            failure_reason=failure_reason,
+            unhandled=unhandled,
+        )
+    finally:
+        release_clients([result_bb])
 
 
 def _restore_inbox_keys(
@@ -200,7 +217,7 @@ def _restore_inbox_keys(
 
 
 def process_payload(
-    payload: dict[str, Any] | bytes | str | Any,
+    payload: object,
     ingress_adapter: IngressPayloadAdapter,
     dispatch_adapter: DispatchAdapter,
     queue_port: PendingCaseQueuePort | None = None,
@@ -250,7 +267,7 @@ def process_payload(
             over-retained rather than lost.
         arrived_at: The message's arrival stamp, read once from the act
             clock when it arrived (``stamp_arrival``), or carried by the held
-            record a replay is rebuilt from.  The act's instant.
+            record whose body a replay re-parses.  The act's instant.
 
     Returns:
         :class:`InboxOutcome` whose ``status`` is an

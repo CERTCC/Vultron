@@ -25,7 +25,12 @@ from test.support.received import (
     case_stub,
 )
 from test.support.signing import signed_body
+from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
+from vultron.adapters.driven.trigger_activity_adapter import (
+    TriggerActivityAdapter,
+)
 from vultron.core.models.actor import CoreActor, VultronOrganization
+from vultron.core.models.case_proposal import CaseProposal, ProposedCaseInputs
 from vultron.core.models.embargo_policy import EmbargoPolicy
 from vultron.semantic_registry import extract_event
 from vultron.wire.as2.factories import (
@@ -50,14 +55,13 @@ def _vendor_profile(duration: timedelta) -> VultronOrganization:
         id_=_VENDOR,
         embargo_policy=make(
             EmbargoPolicy,
-            actor_id=_VENDOR,
-            inbox=f"{_VENDOR}/inbox",
+            attributed_to=_VENDOR,
             preferred_duration=duration,
         ),
     )
 
 
-def _make_report(dl) -> as_VulnerabilityReport:
+def _make_report(dl: SqliteDataLayer) -> as_VulnerabilityReport:
     report = make(
         as_VulnerabilityReport, name="CVE-2025-001", content="PoC details"
     )
@@ -65,51 +69,56 @@ def _make_report(dl) -> as_VulnerabilityReport:
     return report
 
 
+def _proposal(
+    report: as_VulnerabilityReport, offer_id: str | None = None
+) -> CaseProposal:
+    """The Vendor's core proposal of *report*, as its conversion builds it."""
+    return make(
+        CaseProposal,
+        attributed_to=_VENDOR,
+        object_=report,
+        target=_CASE_ACTOR,
+        in_reply_to=offer_id,
+    )
+
+
 class TestCreateCaseProposal:
     @pytest.mark.spec("CP-01-010")
     def test_the_create_carries_the_senders_stored_profile_inline(
-        self, adapter, dl
-    ):
+        self, adapter: TriggerActivityAdapter, dl: SqliteDataLayer
+    ) -> None:
         """The sender's own profile, policy included, is the Create's actor."""
         report = _make_report(dl)
         dl.save(_vendor_profile(timedelta(days=30)))
 
         _, blob = adapter.create_case_proposal(
-            actor=_VENDOR,
-            report_id=report.id_,
-            case_actor_id=_CASE_ACTOR,
-            at=authored_at(),
+            _proposal(report), at=authored_at()
         )
 
         actor = json.loads(blob)["actor"]
         assert isinstance(actor, dict)
         assert actor["id"] == _VENDOR
-        assert actor["embargoPolicy"]["actorId"] == _VENDOR
+        assert actor["embargoPolicy"]["attributedTo"] == _VENDOR
         assert actor["embargoPolicy"]["preferredDuration"] == "P30D"
         assert len(list(dl.list_objects("CaseProposal"))) == 1
 
     @pytest.mark.spec("CP-01-010")
     def test_a_sender_with_no_stored_profile_is_refused_and_persists_nothing(
-        self, adapter, dl
-    ):
+        self, adapter: TriggerActivityAdapter, dl: SqliteDataLayer
+    ) -> None:
         """Without a profile the CASE_MANAGER would refuse the proposal, so it
         is not built — and no orphan proposal is left in the store."""
         report = _make_report(dl)
 
         with pytest.raises(ValueError, match="CP-01-010"):
-            adapter.create_case_proposal(
-                actor=_VENDOR,
-                report_id=report.id_,
-                case_actor_id=_CASE_ACTOR,
-                at=authored_at(),
-            )
+            adapter.create_case_proposal(_proposal(report), at=authored_at())
 
         assert list(dl.list_objects("CaseProposal")) == []
 
     @pytest.mark.spec("CP-01-010")
     def test_a_sender_whose_record_is_not_an_actor_is_refused(
-        self, adapter, dl
-    ):
+        self, adapter: TriggerActivityAdapter, dl: SqliteDataLayer
+    ) -> None:
         """A record under the sender's id that is not an actor profile is a
         fault, not a profile to send, and nothing is persisted."""
         report = _make_report(dl)
@@ -118,29 +127,21 @@ class TestCreateCaseProposal:
         )
 
         with pytest.raises(TypeError, match="CP-01-010"):
-            adapter.create_case_proposal(
-                actor=_VENDOR,
-                report_id=report.id_,
-                case_actor_id=_CASE_ACTOR,
-                at=authored_at(),
-            )
+            adapter.create_case_proposal(_proposal(report), at=authored_at())
 
         assert list(dl.list_objects("CaseProposal")) == []
 
     @pytest.mark.spec("CP-01-010")
     def test_the_sealed_create_parses_and_extracts_the_senders_policy(
-        self, adapter, dl
-    ):
+        self, adapter: TriggerActivityAdapter, dl: SqliteDataLayer
+    ) -> None:
         """What the sender seals is what the CASE_MANAGER's parse edge
         accepts and hands to core: the profile and its policy survive."""
         report = _make_report(dl)
         dl.save(_vendor_profile(timedelta(days=30)))
 
         _, blob = adapter.create_case_proposal(
-            actor=_VENDOR,
-            report_id=report.id_,
-            case_actor_id=_CASE_ACTOR,
-            at=authored_at(),
+            _proposal(report), at=authored_at()
         )
         event = extract_event(parse_activity(json.loads(blob)))
 
@@ -158,7 +159,9 @@ class TestCreateCaseProposalCarriesTheHeldOffer:
 
     @pytest.mark.spec("CP-01-008")
     @pytest.mark.spec("DL-06-006")
-    def test_a_received_offer_is_carried_from_its_archive(self, adapter, dl):
+    def test_a_received_offer_is_carried_from_its_archive(
+        self, adapter: TriggerActivityAdapter, dl: SqliteDataLayer
+    ) -> None:
 
         report = _make_report(dl)
         dl.save(_vendor_profile(timedelta(days=30)))
@@ -169,12 +172,7 @@ class TestCreateCaseProposalCarriesTheHeldOffer:
         assert dl.read(offer.id_) is None
 
         _, blob = adapter.create_case_proposal(
-            actor=_VENDOR,
-            report_id=report.id_,
-            case_actor_id=_CASE_ACTOR,
-            offer_id=offer.id_,
-            offer_actor_id=self._FINDER,
-            at=authored_at(),
+            _proposal(report, offer_id=offer.id_), at=authored_at()
         )
 
         carried = json.loads(blob)["object"]["inReplyTo"]
@@ -184,8 +182,8 @@ class TestCreateCaseProposalCarriesTheHeldOffer:
     @pytest.mark.spec("CP-01-008")
     @pytest.mark.spec("DL-06-004")
     def test_the_carried_offer_is_the_body_the_reporter_sent(
-        self, adapter, dl
-    ):
+        self, adapter: TriggerActivityAdapter, dl: SqliteDataLayer
+    ) -> None:
         """The inline Offer is the archived body verbatim, so a ``cc``, an
         ``endTime`` and a key no vocabulary names reach the case-actor as
         the Reporter sent them (ADR-0149)."""
@@ -210,22 +208,20 @@ class TestCreateCaseProposalCarriesTheHeldOffer:
         archive_delivered(dl, body)
 
         _, blob = adapter.create_case_proposal(
-            actor=_VENDOR,
-            report_id=report.id_,
-            case_actor_id=_CASE_ACTOR,
-            offer_id=offer.id_,
-            offer_actor_id=self._FINDER,
-            at=authored_at(),
+            _proposal(report, offer_id=offer.id_), at=authored_at()
         )
 
         assert json.loads(blob)["object"]["inReplyTo"] == body
 
     @pytest.mark.spec("CP-01-007")
-    def test_a_held_activity_that_is_not_a_report_offer_is_not_carried(
-        self, adapter, dl, caplog
-    ):
-        """Only the bare provenance travels when the held activity under the
-        Offer's id is some other kind of activity."""
+    def test_a_held_activity_that_is_not_a_report_offer_is_named_by_id(
+        self,
+        adapter: TriggerActivityAdapter,
+        dl: SqliteDataLayer,
+        caplog: pytest.LogCaptureFixture,
+    ) -> None:
+        """Only the Offer's id travels when the held activity under that id
+        is some other kind of activity."""
 
         report = _make_report(dl)
         dl.save(_vendor_profile(timedelta(days=30)))
@@ -239,42 +235,91 @@ class TestCreateCaseProposalCarriesTheHeldOffer:
 
         with caplog.at_level("WARNING"):
             _, blob = adapter.create_case_proposal(
-                actor=_VENDOR,
-                report_id=report.id_,
-                case_actor_id=_CASE_ACTOR,
-                offer_id=other.id_,
-                offer_actor_id=self._FINDER,
-                at=authored_at(),
+                _proposal(report, offer_id=other.id_), at=authored_at()
             )
 
         proposal = json.loads(blob)["object"]
-        assert proposal.get("inReplyTo") is None
-        assert proposal["offerId"] == other.id_
-        assert "bare provenance only" in caplog.text
+        assert proposal["inReplyTo"] == other.id_
+        assert not {"offerId", "offerActorId"} & set(proposal)
+        assert "by id only" in caplog.text
         # The archive was found and refused as a report Offer, not missed.
         assert "invalid offer data" in caplog.text
         assert dl.read(other.id_) is None
 
     @pytest.mark.spec("CP-01-007")
-    def test_an_offer_this_store_does_not_hold_is_not_carried(
-        self, adapter, dl, caplog
-    ):
+    def test_an_offer_this_store_does_not_hold_is_named_by_id(
+        self,
+        adapter: TriggerActivityAdapter,
+        dl: SqliteDataLayer,
+        caplog: pytest.LogCaptureFixture,
+    ) -> None:
         report = _make_report(dl)
         dl.save(_vendor_profile(timedelta(days=30)))
         offer_id = "https://example.org/activities/offer-not-held"
 
         with caplog.at_level("WARNING"):
             _, blob = adapter.create_case_proposal(
-                actor=_VENDOR,
-                report_id=report.id_,
-                case_actor_id=_CASE_ACTOR,
-                offer_id=offer_id,
-                offer_actor_id=self._FINDER,
-                at=authored_at(),
+                _proposal(report, offer_id=offer_id), at=authored_at()
             )
 
         proposal = json.loads(blob)["object"]
-        assert proposal.get("inReplyTo") is None
-        assert proposal["offerId"] == offer_id
-        assert "bare provenance only" in caplog.text
+        assert proposal["inReplyTo"] == offer_id
+        assert not {"offerId", "offerActorId"} & set(proposal)
+        assert "by id only" in caplog.text
         assert "invalid offer data" not in caplog.text
+
+
+class TestCreateCaseProposalRendersTheCoreProposal:
+    """CP-01-026: the adapter sends the receiver's proposal as given."""
+
+    _FINDER = "https://example.org/actors/finder"
+
+    @pytest.mark.spec("CP-01-026")
+    def test_the_case_inputs_travel_as_given(
+        self, adapter: TriggerActivityAdapter, dl: SqliteDataLayer
+    ) -> None:
+        report = _make_report(dl)
+        dl.save(_vendor_profile(timedelta(days=30)))
+        proposal = _proposal(report).model_copy(
+            update={
+                "case_inputs": ProposedCaseInputs(
+                    name="Owner's name", exploit_public=True
+                )
+            }
+        )
+
+        _, blob = adapter.create_case_proposal(proposal, at=authored_at())
+
+        sent = json.loads(blob)["object"]["caseInputs"]
+        assert sent["name"] == "Owner's name"
+        assert sent["exploitPublic"] is True
+
+    @pytest.mark.spec("CP-01-008")
+    def test_carrying_the_offer_leaves_the_callers_proposal_unchanged(
+        self, adapter: TriggerActivityAdapter, dl: SqliteDataLayer
+    ) -> None:
+        report = _make_report(dl)
+        dl.save(_vendor_profile(timedelta(days=30)))
+        offer = rm_submit_report_activity(
+            report, to=_VENDOR, actor=self._FINDER, at=authored_at()
+        )
+        archive_received(dl, offer)
+        proposal = _proposal(report, offer_id=offer.id_)
+
+        _, blob = adapter.create_case_proposal(proposal, at=authored_at())
+
+        assert json.loads(blob)["object"]["inReplyTo"]["id"] == offer.id_
+        assert proposal.in_reply_to == offer.id_
+
+    @pytest.mark.spec("CP-04-001")
+    def test_it_is_addressed_to_the_proposals_target(
+        self, adapter: TriggerActivityAdapter, dl: SqliteDataLayer
+    ) -> None:
+        report = _make_report(dl)
+        dl.save(_vendor_profile(timedelta(days=30)))
+
+        _, blob = adapter.create_case_proposal(
+            _proposal(report), at=authored_at()
+        )
+
+        assert json.loads(blob)["to"] == [_CASE_ACTOR]

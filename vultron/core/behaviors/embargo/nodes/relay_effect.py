@@ -9,7 +9,7 @@ relayed Invite like any other (ADR-0152); the owner's decision on a proposal
 has a semantic type of its own (``activation_effect.py``).  A participant
 replica writes none of that state when the activity reaches it directly
 (EP-09-003, RSH-08-003); it copies the state from the
-``Announce(CaseLedgerEntry)`` broadcast through these nodes (RSH-08-004,
+``Add(CaseLedgerEntry)`` broadcast through these nodes (RSH-08-004,
 ADR-0108).
 
 Each node copies; none runs ``EmbargoLifecycle`` (ADR-0124, CM-23-016).  A
@@ -63,17 +63,22 @@ from vultron.core.ports.case_persistence import CasePersistence
 from vultron.core.predicates.addressing import snapshot_actor_id
 from vultron.core.services.carried_embargo import (
     carried_entry_embargo,
+    create_held_embargo,
     entry_embargo,
 )
-from vultron.errors import VultronError, VultronNotFoundError
+from vultron.errors import (
+    VultronNotFoundError,
+    VultronRefusalError,
+    VultronValidationError,
+)
 
 
-def _answered_invite(snapshot: dict[str, Any]) -> Any:
+def _answered_invite(snapshot: dict[str, Any]) -> object:
     """Return the Invite an ``Accept``/``Reject`` snapshot answers."""
     return snapshot.get("object")
 
 
-def _embargo_of_invite(invite: Any) -> Any:
+def _embargo_of_invite(invite: object) -> object:
     """Return the ``EmbargoEvent`` (inline dict or bare id) an Invite carries."""
     if isinstance(invite, dict):
         return invite.get("object")
@@ -84,7 +89,7 @@ class _EmbargoRelayEffectNode(_LedgerEffectNode):
     """Shared frame: resolve the replica case and the embargo the entry names."""
 
     def _resolve(
-        self, embargo_data: Any
+        self, embargo_data: object
     ) -> tuple[VulnerabilityCase, str] | Status:
         """Return ``(case, embargo_id)``, or the ``Status`` to return early.
 
@@ -95,14 +100,14 @@ class _EmbargoRelayEffectNode(_LedgerEffectNode):
         if (f := self._require_datalayer()) is not None:
             return f
         entry = self._get_entry()
-        case = self._resolve_case_replica(entry.case_id)
+        case = self._resolve_case_replica(entry.context)
         if case is None:
             return Status.SUCCESS  # Regime 2 (ADR-0087): partial replica
 
         embargo_id = _extract_id_from_field(embargo_data)
         if not embargo_id:
             self.feedback_message = (
-                f"'{entry.semantic_type}' entry on case '{entry.case_id}' names"
+                f"'{entry.semantic_type}' entry on case '{entry.context}' names"
                 " no embargo"
             )
             self.logger.warning("%s: %s", self.name, self.feedback_message)
@@ -111,7 +116,7 @@ class _EmbargoRelayEffectNode(_LedgerEffectNode):
             return Status.FAILURE
         return case, embargo_id
 
-    def _store_embargo(self, embargo_data: Any, embargo_id: str) -> bool:
+    def _store_embargo(self, embargo_data: object, embargo_id: str) -> bool:
         """Persist the entry's inline ``EmbargoEvent`` unless already stored.
 
         The canonical entry carries the object inline, so the replica stores
@@ -124,15 +129,15 @@ class _EmbargoRelayEffectNode(_LedgerEffectNode):
         assert self.datalayer is not None
         try:
             embargo = carried_entry_embargo(
-                self.datalayer, self._get_entry().case_id, embargo_data
+                self.datalayer, self._get_entry().context, embargo_data
             )
-        except VultronError as exc:
+        except VultronRefusalError as exc:
             self.feedback_message = str(exc)
             self.logger.warning("%s: %s", self.name, self.feedback_message)
             return False
         if embargo is None:
             return True
-        self.datalayer.create(embargo)
+        create_held_embargo(self.datalayer, embargo)
         self.logger.debug(
             "%s: stored embargo '%s' from the canonical entry",
             self.name,
@@ -179,7 +184,7 @@ class _EmbargoRelayEffectNode(_LedgerEffectNode):
 
     def _store_only(
         self,
-        embargo_data: Any,
+        embargo_data: object,
         detail: str = "each consent row it changes follows as its own entry",
     ) -> Status:
         """Store the embargo the entry names; write nothing else.
@@ -204,7 +209,7 @@ class _EmbargoRelayEffectNode(_LedgerEffectNode):
 
 
 def _carried_embargo(
-    datalayer: CasePersistence, case_id: str, embargo_data: Any
+    datalayer: CasePersistence, case_id: str, embargo_data: object
 ) -> EmbargoEvent:
     """The ``EmbargoEvent`` an entry carries, inline or by id.
 
@@ -216,15 +221,14 @@ def _carried_embargo(
     EMB-18-004).
 
     Raises:
-        TypeError: the entry names an embargo by id only, and this store does
-            not hold it.
-        ValueError: the entry names no embargo, the inline embargo is
+        VultronValidationError: the entry names no embargo, names it by id
+            only and this store does not hold it, the inline embargo is
             malformed, or it or the held record belongs to another case.
     """
     try:
         return entry_embargo(datalayer, case_id, embargo_data)
     except VultronNotFoundError as exc:
-        raise TypeError(
+        raise VultronValidationError(
             "the entry names an embargo by id only, and this store does not"
             f" hold it: {exc}"
         ) from exc
@@ -235,7 +239,7 @@ def _store_carried_embargo(
 ) -> None:
     """Store *embargo* unless this store already holds it."""
     if datalayer.read(embargo.id_) is None:
-        datalayer.create(embargo)
+        create_held_embargo(datalayer, embargo)
 
 
 class _CopiedEmbargoEntryNode(ApplyEmbargoChangeFromLedgerNode):
@@ -251,7 +255,7 @@ class _CopiedEmbargoEntryNode(ApplyEmbargoChangeFromLedgerNode):
         super().__init__(name=name)
         self._embargo: EmbargoEvent | None = None
 
-    def _embargo_data(self, snapshot: dict[str, Any]) -> Any:
+    def _embargo_data(self, snapshot: dict[str, Any]) -> object:
         raise NotImplementedError
 
     def _change_for(
@@ -268,7 +272,7 @@ class _CopiedEmbargoEntryNode(ApplyEmbargoChangeFromLedgerNode):
         assert self.datalayer is not None
         self._embargo = _carried_embargo(
             self.datalayer,
-            entry.case_id,
+            entry.context,
             self._embargo_data(entry.payload_snapshot),
         )
         return self._change_for(entry, self._embargo)
@@ -281,7 +285,7 @@ class _CopiedEmbargoEntryNode(ApplyEmbargoChangeFromLedgerNode):
         assert self.datalayer is not None
         entry = self._get_entry()
         _store_carried_embargo(self.datalayer, self._embargo)
-        case = self._resolve_case_replica(entry.case_id)
+        case = self._resolve_case_replica(entry.context)
         if case is not None:
             self._after_apply(case, entry)
         return status
@@ -313,7 +317,7 @@ class ApplyEmbargoProposalFromLedgerNode(_CopiedEmbargoEntryNode):
     handling, never patched over (``ApplyEmbargoChangeFromLedgerNode``).
     """
 
-    def _embargo_data(self, snapshot: dict[str, Any]) -> Any:
+    def _embargo_data(self, snapshot: dict[str, Any]) -> object:
         return snapshot.get("object")
 
     def _change_for(
@@ -324,7 +328,8 @@ class ApplyEmbargoProposalFromLedgerNode(_CopiedEmbargoEntryNode):
     def _after_apply(
         self, case: VulnerabilityCase, entry: CaseLedgerEntry
     ) -> None:
-        assert self.datalayer is not None and self._embargo is not None
+        assert self.datalayer is not None
+        assert self._embargo is not None
         proposal_id = _extract_id_from_field(entry.payload_snapshot.get("id"))
         if proposal_id:
             record_embargo_proposal_index(
@@ -351,7 +356,7 @@ class _ApplyEmbargoAnswerFromLedgerNode(_CopiedEmbargoEntryNode):
     #: ``True`` for ``Accept``, ``False`` for ``Reject``.
     _ACCEPT: bool
 
-    def _embargo_data(self, snapshot: dict[str, Any]) -> Any:
+    def _embargo_data(self, snapshot: dict[str, Any]) -> object:
         return _embargo_of_invite(_answered_invite(snapshot))
 
     def _change_for(
@@ -361,7 +366,7 @@ class _ApplyEmbargoAnswerFromLedgerNode(_CopiedEmbargoEntryNode):
         # the sender's spelling (OID-01-008).
         actor_id = snapshot_actor_id(entry.payload_snapshot.get("actor"))
         if not actor_id:
-            raise TypeError("the answer names no actor")
+            raise VultronValidationError("the answer names no actor")
         return ConsentRowChange.answer(
             embargo_id=embargo.id_, actor_id=actor_id, accept=self._ACCEPT
         )
@@ -415,7 +420,7 @@ class ApplyEmbargoInviteFromLedgerNode(_EmbargoRelayEffectNode):
             )
             self.logger.warning("%s: %s", self.name, self.feedback_message)
             return Status.FAILURE
-        if case.embargo_register_entry(embargo_id) is None:
+        if case.registered_embargo(embargo_id) is None:
             # The proposal is committed before its relay (EP-09-001, EP-09-002), so a
             # replica replaying the relay holds the entry; one that does not
             # has a gap, and the entry is not marked applied (SYNC-12-001).

@@ -40,7 +40,7 @@ and, since ``rccv-handoff`` was composed (#5535),
 so no Docker or live HTTP is required.
 """
 
-from typing import cast
+from typing import Never, cast
 
 import pytest
 
@@ -80,7 +80,9 @@ def _accept_ownership_transfer_shape() -> dict | None:
     return accept_ownership
 
 
-def test_demo_step_swallow_does_not_leave_result_unbound(monkeypatch):
+def test_demo_step_swallow_does_not_leave_result_unbound(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """demo_step swallowing an exception must not strand an unbound result var.
 
     When ``post_to_trigger`` raises inside the ``with demo_step(...)`` block,
@@ -91,7 +93,7 @@ def test_demo_step_swallow_does_not_leave_result_unbound(monkeypatch):
     """
     reset_demo_failures()
 
-    def _boom(*args, **kwargs):
+    def _boom(*args: object, **kwargs: object) -> Never:
         raise RuntimeError(
             "simulated accept-case-ownership-transfer trigger HTTP 500"
         )

@@ -79,7 +79,7 @@ a node's `feedback_message`, which usually embeds ids. Where later steps run onl
 | Invalid transition; untrusted, non-participant or non-owner sender | `REFUSED` |
 | The handler answered with a `Reject` or a decline | `REFUSED` |
 | Not this actor's role (a CASE_MANAGER-addressed message at a non-manager, refused by the path stage, or by the tree's own `ReplicaRefusalNode` on a replica path that acts, ADR-0153, #6394), or a copy whose `to` does not name it (`cc` addresses nobody, ADR-0109; a `cc`-only `Offer(VulnerabilityReport)` is one, HP-10-001) | `REFUSED` (HP-01-005) |
-| An addressee's first receipt of a message now pending its own decision (the Case Owner and `Offer(CaseParticipant)`), or of the CASE_MANAGER's direct removal or reinstatement notice, which its replica applies from the ledger entry (CM-31-007) | `APPLIED` |
+| An addressee's first receipt of a message now pending its own decision (the Case Owner and `Offer(CaseParticipant)`), or of the CASE_MANAGER's `Announce` of an admitted act, whose change its replica applies from the ledger entry (CM-31-007, ADR-0199) | `APPLIED` |
 | Duplicate or redelivery of a message the receiver was entitled to act on | `SKIPPED` |
 | Buffered out-of-order or pre-genesis ledger entry | `DEFERRED` |
 
@@ -155,7 +155,7 @@ line between "what they told us" and "what we are doing" (ADR-0040).
 
 ## The ratchet is the enforcement
 
-Nothing types a call site against the `UseCase` Protocol, so mypy does not check
+Nothing types a call site against the `UseCase` Protocol, so pyright does not check
 `execute()`'s return type. `test/architecture/test_use_case_execute_returns_result.py`
 does (UCORG-05-004), and also rejects an `execute()` that takes any parameter
 beyond `self` (HP-01-001). Do not cite a ratchet as validation before the test

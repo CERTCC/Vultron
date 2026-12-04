@@ -86,7 +86,7 @@ def payload_of(entry: Mapping[str, object]) -> dict[str, Any]:
 
 def case_id_of(entry: Mapping[str, object]) -> str | None:
     """Return *entry*'s case id, or ``None`` when it is absent or blank."""
-    value = first_present(entry, "case_id", "caseId")
+    value = first_present(entry, "context")
     if isinstance(value, str) and value.strip():
         return value
     return None
@@ -155,7 +155,7 @@ def candidate_dicts(snapshot: dict[str, Any]) -> list[dict[str, Any]]:
     """
     seen: list[dict[str, Any]] = []
 
-    def _add(node: Any) -> None:
+    def _add(node: object) -> None:
         if not isinstance(node, dict) or any(node is s for s in seen):
             return
         seen.append(node)

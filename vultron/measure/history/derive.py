@@ -46,13 +46,11 @@ from typing import Any
 
 from pydantic import JsonValue
 
+from vultron.core.models.embargo_termination import TerminationCauseKind
 from vultron.core.models.events.base import MessageSemantics
-from vultron.core.states.cs import CS_pxa
+from vultron.core.states.cs import CS_d, CS_pxa, CS_vf
 from vultron.core.states.cs_invariants import CSEvent
-from vultron.core.states.embargo_register import (
-    EmbargoRegisterStatus,
-    TerminationReason,
-)
+from vultron.core.states.embargo_register import EmbargoRegisterStatus
 from vultron.core.states.participant_embargo_consent import (
     EmbargoConsentState,
 )
@@ -72,6 +70,7 @@ from vultron.measure.history.reached import ReachedParticipant, ReachedState
 from vultron.measure.history.register import RebuiltRegister
 from vultron.measure.history.snapshot import (
     ParticipantRecord,
+    entry_times,
     member_of,
     parse_time,
     roles_of,
@@ -160,7 +159,6 @@ class _Entry:
         rsvp_deadline: datetime | None = None,
         embargo_id: str | None = None,
         replaces_embargo_id: str | None = None,
-        exit_reason: TerminationReason | None = None,
         exit_cause: dict[str, JsonValue] | None = None,
     ) -> CaseEvent:
         """Build the event of *kind* this entry records."""
@@ -179,7 +177,6 @@ class _Entry:
             rsvp_deadline=rsvp_deadline,
             embargo_id=embargo_id,
             replaces_embargo_id=replaces_embargo_id,
-            exit_reason=exit_reason,
             exit_cause=exit_cause,
         )
 
@@ -278,9 +275,7 @@ class _Deriver:
         if semantic_type is None:
             self._unreadable(log_index, f"unknown semantic type {raw_type!r}")
             return None
-        committed_at = parse_time(
-            first_present(entry, "published", "receivedAt", "received_at")
-        )
+        committed_at, claimed_at = entry_times(entry)
         if committed_at is None:
             self._unreadable(log_index, "no commit stamp")
             return None
@@ -289,7 +284,7 @@ class _Deriver:
             log_index=log_index,
             semantic_type=semantic_type,
             committed_at=committed_at,
-            claimed_at=parse_time(payload.get("published")),
+            claimed_at=claimed_at,
             creation=creation,
             actor=actor_uri(payload.get("actor")),
             payload=payload,
@@ -326,7 +321,8 @@ class _Deriver:
             self.register.propose(embargo_id)
 
     def _on_proposal_rejected(self, context: _Entry, obj: object) -> None:
-        """The Case Owner's ``Reject(EmbargoEvent)`` of a proposal."""
+        """The Case Owner's ``Update(EmbargoEvent{status: REJECTED})`` of a
+        proposal (ADR-0199)."""
         embargo_id = actor_uri(obj)
         if embargo_id is not None:
             self.register.reject(embargo_id)
@@ -399,10 +395,11 @@ class _Deriver:
         """The embargo in force when a stub Invite is answered (CM-11-001).
 
         The history's own record of the register wins, since the embargo the
-        Invite named may have ended before the answer; the Invite's
-        ``activeEmbargo`` is read only when the history has seen no embargo
-        start or end, as in a merge missing the genesis entry.  The terms are
-        in the preview the Invite's case reference carries (ADR-0205).
+        Invite named may have ended before the answer; the Invite's preview
+        is read only when the history has seen no embargo start or end, as
+        in a merge missing the genesis entry.  The terms are the ``ACTIVE``
+        embargo of the ``embargoRegister`` in the preview the Invite's case
+        reference carries (CM-17-002, ADR-0205).
         """
         if self.started or self.exited:
             return self.active_embargo
@@ -414,9 +411,7 @@ class _Deriver:
                 else None
             )
             if isinstance(preview, dict):
-                return actor_uri(
-                    first_present(preview, "activeEmbargo", "active_embargo")
-                )
+                return _in_force_embargo_of(preview)
         return None
 
     def _join(self, context: _Entry, invitee: str, invite: object) -> None:
@@ -509,10 +504,14 @@ class _Deriver:
             )
 
     def _exit(self, context: _Entry, embargo: object) -> None:
-        """A termination ``Remove(EmbargoEvent)`` (CEH-04-006, CEH-04-007).
+        """A termination ``Update(EmbargoEvent)`` (CEH-04-006, CEH-04-007).
 
-        The reason is the ``content`` (EMB-13-004) and the cause the
-        ``terminationCause``, carried as recorded.  An exit at the end time
+        The cause is the one the terminated embargo's ``termination``
+        carries, as recorded; its kind ``END_TIME_REACHED`` says the embargo
+        reached its end time, and any other kind that it ended early
+        (EMB-13-010, ADR-0203).  An exit whose termination names no cause
+        kind is unreadable.
+        An exit at the end time
         carries the end time as its bounding deadline (CEH-03-015), and,
         when the CASE_MANAGER committed it, the stamped-when-next-handled
         label (CEH-03-013), whichever path reached it: the ledger records the
@@ -527,25 +526,31 @@ class _Deriver:
             return
         if embargo_id in self.exited:
             return
-        reason = member_of(TerminationReason, context.payload.get("content"))
-        if reason is None:
+        termination = (
+            embargo.get("termination") if isinstance(embargo, dict) else None
+        )
+        cause = (
+            termination.get("cause") if isinstance(termination, dict) else None
+        )
+        if not (
+            isinstance(cause, dict) and isinstance(cause.get("kind"), str)
+        ):
             self._unreadable(
-                context.log_index, "embargo exit carries no termination reason"
+                context.log_index,
+                "embargo exit carries no termination cause with a kind",
             )
             return
         self.exited.add(embargo_id)
         self.register.terminate(embargo_id)
-        cause = first_present(
-            context.payload, "terminationCause", "termination_cause"
+        at_end_time = (
+            cause["kind"] == TerminationCauseKind.END_TIME_REACHED.value
         )
-        at_end_time = reason is TerminationReason.END_TIME_REACHED
         lazy = at_end_time and context.actor in self.case_managers
         self.events.append(
             context.event(
                 EventKind.EMBARGO_EXIT,
                 embargo_id=embargo_id,
-                exit_reason=reason,
-                exit_cause=cause if isinstance(cause, dict) else None,
+                exit_cause=cause,
                 deadline=self.end_times.get(embargo_id)
                 if at_end_time
                 else None,
@@ -558,12 +563,12 @@ class _Deriver:
     def _register_entry(
         self, context: _Entry, register_entry: Mapping[str, Any]
     ) -> None:
-        """A carried case's register: an ``ACTIVE`` entry is in force, and
-        any other status is carried unless it is behind the one held
-        (:meth:`.RebuiltRegister.carry`)."""
-        embargo = register_entry.get("embargo")
-        self._remember_end_time(embargo)
-        embargo_id = actor_uri(embargo)
+        """A carried case's registered embargo: an ``ACTIVE`` one is in
+        force, and any other status is carried unless it is behind the one
+        held (:meth:`.RebuiltRegister.carry`).  Each embargo carries its own
+        status (ADR-0202)."""
+        self._remember_end_time(register_entry)
+        embargo_id = actor_uri(register_entry)
         status = member_of(EmbargoRegisterStatus, register_entry.get("status"))
         if embargo_id is None:
             return
@@ -779,16 +784,12 @@ class _Deriver:
         if any(
             was and not now for was, now in zip(reached, named, strict=True)
         ):
-            spelled = "".join(
-                letter.upper() if up else letter
-                for (letter, _), up in zip(letters, reached, strict=True)
-            )
             self._exclude(
                 context,
                 tracker.actor if tracker else None,
                 dimension,
                 raw,
-                spelled,
+                _spelled(reached, letters),
             )
             return reached
         for (_, event), was, now in zip(letters, reached, named, strict=True):
@@ -824,21 +825,28 @@ class _Deriver:
 
 def _pxa_of(flags: tuple[bool, ...]) -> CS_pxa:
     """The public state the raised *flags* spell, one per ``p``, ``x``, ``a``."""
-    return CS_pxa[
-        "".join(
-            letter.upper() if up else letter
-            for (letter, _), up in zip(_PXA_FLAGS, flags, strict=True)
-        )
-    ]
+    return CS_pxa[_spelled(flags, _PXA_FLAGS)]
+
+
+def _spelled(
+    flags: tuple[bool, ...], letters: tuple[tuple[str, CSEvent], ...]
+) -> str:
+    """The ``vf``/``d``/``pxa`` spelling of *flags*: upper-case when up."""
+    return "".join(
+        letter.upper() if up else letter
+        for (letter, _), up in zip(letters, flags, strict=True)
+    )
 
 
 def _reached(deriver: _Deriver) -> ReachedState:
-    """What *deriver* has reached once it has read every entry."""
+    """What *deriver* has reached at the entries it has read so far."""
     return ReachedState(
         participants=[
             ReachedParticipant(
                 participant=tracker.actor,
                 rm=tracker.rm,
+                vf=CS_vf(_spelled(tracker.vf, _VF_FLAGS)),
+                d=CS_d(_spelled(tracker.d, _D_FLAGS)),
                 roles=tuple(sorted(tracker.current_roles)),
                 joined=tracker.joined,
             )
@@ -854,6 +862,25 @@ def _case_invitee(invite: object) -> str | None:
     return (
         actor_uri(invite.get("target")) if isinstance(invite, dict) else None
     )
+
+
+def _in_force_embargo_of(preview: Mapping[str, object]) -> str | None:
+    """The id of the embargo a stub Invite's *preview* shows in force.
+
+    The embargo of its ``embargoRegister`` whose status is ``ACTIVE``
+    (CM-17-002, ADR-0202); ``None`` when it shows none, or withholds the
+    register.
+    """
+    register = first_present(preview, "embargoRegister", "embargo_register")
+    if not isinstance(register, list):
+        return None
+    for entry in register:
+        if (
+            isinstance(entry, dict)
+            and entry.get("status") == EmbargoRegisterStatus.ACTIVE.value
+        ):
+            return actor_uri(entry)
+    return None
 
 
 def _invited_embargo(invite: object) -> str | None:
@@ -872,7 +899,7 @@ _ACT_HANDLERS: dict[MessageSemantics, _Handler] = {
     MessageSemantics.REJECT_EMBARGO_PROPOSAL_ON_CASE: _Deriver._on_proposal_rejected,
     MessageSemantics.UNDO_INVITE_TO_EMBARGO_ON_CASE: _Deriver._on_invite_undone,
     MessageSemantics.ACTIVATE_EMBARGO_ON_CASE: _Deriver._on_activation,
-    MessageSemantics.REMOVE_EMBARGO_EVENT_FROM_CASE: _Deriver._on_termination,
+    MessageSemantics.TERMINATE_EMBARGO_ON_CASE: _Deriver._on_termination,
     MessageSemantics.ACCEPT_INVITE_ACTOR_TO_CASE: _Deriver._on_stub_accept,
     MessageSemantics.REJECT_INVITE_ACTOR_TO_CASE: _Deriver._on_stub_reject,
     MessageSemantics.ACCEPT_INVITE_TO_EMBARGO_ON_CASE: _Deriver._on_embargo_reply,
@@ -924,16 +951,32 @@ def derive_case(ledger: CaseLedger) -> tuple[CaseEventHistory, ReachedState]:
     One walk yields both, so the reached states are exactly those the
     history's events lead to (:mod:`~vultron.measure.history.reached`).
     """
+    history, steps = derive_case_steps(ledger)
+    return history, steps[-1] if steps else ReachedState()
+
+
+def derive_case_steps(
+    ledger: CaseLedger,
+) -> tuple[CaseEventHistory, list[ReachedState]]:
+    """Derive one case's event history and the states reached at each entry.
+
+    The walk of :func:`derive_case`, keeping what it has reached after each
+    of *ledger*'s rows: the list holds one state per row, in row order, so
+    a reader can see which states each entry changed.  The last one is the
+    state :func:`derive_case` returns.
+    """
     entries = ledger.entries
     managers = case_manager_ids(entries)
     creation_end = _creation_end(entries, managers)
     deriver = _Deriver(case_managers=managers)
+    steps: list[ReachedState] = []
     for placed in ledger.rows:
         deriver.read(
             placed.data,
             placed.log_index,
             creation=placed.log_index < creation_end,
         )
+        steps.append(_reached(deriver))
     history = CaseEventHistory(
         case_id=ledger.case_id,
         source=ledger.source,
@@ -945,7 +988,7 @@ def derive_case(ledger: CaseLedger) -> tuple[CaseEventHistory, ReachedState]:
         excluded=deriver.excluded,
         unreadable_entries=deriver.unreadable,
     )
-    return history, _reached(deriver)
+    return history, steps
 
 
 def read_case_event_histories(paths: Iterable[Path]) -> CaseEventHistories:

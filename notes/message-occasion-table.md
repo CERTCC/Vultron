@@ -94,7 +94,7 @@ lookup table is mostly links.
   proposal"). It is `NAMED_ACTOR`; each use case's `SenderCheckContext` names the
   record holding its request (the case-proposal link, the report Offer, the
   ledgered ownership Offer), and each record has one small check on a shared
-  base. The sync check that the CASE_MANAGER's own `Announce(CaseLedgerEntry)`,
+  base. The sync check that the CASE_MANAGER's own `Add(CaseLedgerEntry)`,
   echoed back, came from itself is CASE_MANAGER standing and uses that kind's
   node. A `Reject(CaseLedgerEntry)` is a participant's, but a closed participant
   keeps it, so it is the `LEDGER_PEER` kind, not `ACTIVE_PARTICIPANT` (SYNC-03-005,
@@ -111,11 +111,9 @@ lookup table is mostly links.
   (MSM-08-009). One wire activity can carry occasions with different senders: a
   participant's `Invite(EmbargoEvent)` to the CASE_MANAGER and the CASE_MANAGER's
   `Invite(EmbargoEvent)` to a participant match one entry and one use case, so they are
-  two occasions (`embargo-proposal` and `relay-embargo-proposal`); `Remove(EmbargoEvent)`
-  likewise has the Case Owner's `embargo-termination` and the CASE_MANAGER's
-  `embargo-termination-notice`. `SemanticEntry` refuses an occasion whose
-  addressee is a side its use case's rule leaves empty; an exemption constrains
-  no addressee until it closes.
+  two occasions (`embargo-proposal` and `relay-embargo-proposal`). `SemanticEntry`
+  refuses an occasion whose addressee is a side its use case's rule leaves empty;
+  an exemption constrains no addressee until it closes.
 
 ## Row content rules
 

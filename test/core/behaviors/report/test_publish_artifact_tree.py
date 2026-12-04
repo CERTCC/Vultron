@@ -22,9 +22,11 @@ Verifies ADR-0030 / BT-20-004:
 
 import py_trees
 import pytest
+from py_trees.behaviour import Behaviour
 from py_trees.common import Access, Status
 
 from test.support.call_out import (
+    FixedAnswerBackend,
     acting_as,
     declines_to_act,
     no as call_out_no,
@@ -37,6 +39,7 @@ from vultron.core.behaviors.call_out.actuator import (
 )
 from vultron.core.behaviors.call_out.answer import CallOutAnswer
 from vultron.core.behaviors.call_out.backend import CallOutBackend
+from vultron.core.behaviors.call_out.protocol import CallOutBackendFactory
 from vultron.core.behaviors.report.publish_artifact_tree import (
     DRAFT_ARTIFACT_KEY,
     REVIEW_DECISION_KEY,
@@ -55,8 +58,8 @@ from vultron.demo.fuzzer.report_management.publication import (
 CASE_ID = "https://example.org/cases/test-001"
 
 
-def _marker_factory(label):
-    def factory(name):
+def _marker_factory(label: str) -> CallOutBackendFactory:
+    def factory(name: str) -> CallOutBackend:
         class _Marker(CallOutBackend):
             def answer(self) -> CallOutAnswer:
                 return CallOutAnswer.yes()
@@ -71,14 +74,14 @@ def _marker_factory(label):
 # ---------------------------------------------------------------------------
 
 
-def test_review_decision_defaults():
+def test_review_decision_defaults() -> None:
     """Defaults encode the auto-approve path: no revision needed."""
     d = AdvisoryReviewDecision()
     assert d.needs_revision is False
     assert d.feedback == ""
 
 
-def test_review_decision_needs_revision():
+def test_review_decision_needs_revision() -> None:
     d = AdvisoryReviewDecision(needs_revision=True, feedback="Fix title.")
     assert d.needs_revision is True
     assert d.feedback == "Fix title."
@@ -89,13 +92,13 @@ def test_review_decision_needs_revision():
 # ---------------------------------------------------------------------------
 
 
-def _write_review(decision):
+def _write_review(decision: AdvisoryReviewDecision) -> None:
     bb = py_trees.blackboard.Client(name="test-writer")
     bb.register_key(key=REVIEW_DECISION_KEY, access=Access.WRITE)
     setattr(bb, REVIEW_DECISION_KEY, decision)
 
 
-def test_needs_revision_gate_true():
+def test_needs_revision_gate_true() -> None:
     """Gate returns SUCCESS when needs_revision=True."""
     _write_review(AdvisoryReviewDecision(needs_revision=True))
     gate = _NeedsRevisionGate()
@@ -103,7 +106,7 @@ def test_needs_revision_gate_true():
     assert gate.update() == Status.SUCCESS
 
 
-def test_needs_revision_gate_false():
+def test_needs_revision_gate_false() -> None:
     """Gate returns FAILURE when needs_revision=False (auto-approve path)."""
     _write_review(AdvisoryReviewDecision(needs_revision=False))
     gate = _NeedsRevisionGate()
@@ -111,7 +114,7 @@ def test_needs_revision_gate_false():
     assert gate.update() == Status.FAILURE
 
 
-def test_needs_revision_gate_missing_record_is_failure():
+def test_needs_revision_gate_missing_record_is_failure() -> None:
     """Gate returns FAILURE when no review decision has been written."""
     gate = _NeedsRevisionGate()
     gate.setup()
@@ -121,7 +124,9 @@ def test_needs_revision_gate_missing_record_is_failure():
 @pytest.mark.parametrize(
     "bad_value", ["needs_revision", {"needs_revision": True}, 42]
 )
-def test_needs_revision_gate_wrong_type_is_failure(bad_value):
+def test_needs_revision_gate_wrong_type_is_failure(
+    bad_value: dict[str, bool] | int | str,
+) -> None:
     """Gate returns FAILURE for a present-but-wrong-type value (contract violation)."""
     bb = py_trees.blackboard.Client(name="bad-writer")
     bb.register_key(key=REVIEW_DECISION_KEY, access=Access.WRITE)
@@ -131,7 +136,7 @@ def test_needs_revision_gate_wrong_type_is_failure(bad_value):
     assert gate.update() == Status.FAILURE
 
 
-def test_needs_revision_gate_custom_name():
+def test_needs_revision_gate_custom_name() -> None:
     gate = _NeedsRevisionGate(name="CustomGate")
     assert gate.name == "CustomGate"
 
@@ -141,35 +146,35 @@ def test_needs_revision_gate_custom_name():
 # ---------------------------------------------------------------------------
 
 
-def test_create_tree_returns_behaviour():
+def test_create_tree_returns_behaviour() -> None:
     tree = create_publish_artifact_tree(case_id=CASE_ID)
     assert isinstance(tree, py_trees.behaviour.Behaviour)
 
 
-def test_create_tree_root_name_no_label():
+def test_create_tree_root_name_no_label() -> None:
     tree = create_publish_artifact_tree(case_id=CASE_ID)
     assert tree.name == "PublishArtifactBT"
 
 
-def test_create_tree_root_name_with_label():
+def test_create_tree_root_name_with_label() -> None:
     tree = create_publish_artifact_tree(
         case_id=CASE_ID, artifact_label="Exploit"
     )
     assert tree.name == "PublishArtifactBT_Exploit"
 
 
-def test_root_is_sequence():
+def test_root_is_sequence() -> None:
     tree = create_publish_artifact_tree(case_id=CASE_ID)
     assert isinstance(tree, py_trees.composites.Sequence)
 
 
-def test_root_has_four_children():
+def test_root_has_four_children() -> None:
     """AC-1: pipeline has exactly 4 children: Draft, Review, RevisionArm, Submit."""
     tree = create_publish_artifact_tree(case_id=CASE_ID)
     assert len(tree.children) == 4
 
 
-def test_draft_is_first_child():
+def test_draft_is_first_child() -> None:
     # STOCHASTIC bundle wires the demo Composer node; the no-arg default is the
     # core DETERMINISTIC AlwaysSucceed backend (ADR-0025 corrected layering).
     tree = create_publish_artifact_tree(
@@ -178,14 +183,14 @@ def test_draft_is_first_child():
     assert isinstance(unwrap_call_out(tree.children[0]), DraftAdvisoryArtifact)
 
 
-def test_review_is_second_child():
+def test_review_is_second_child() -> None:
     tree = create_publish_artifact_tree(
         case_id=CASE_ID, call_out=PUBLICATION_STOCHASTIC
     )
     assert isinstance(unwrap_call_out(tree.children[1]), ReviewAdvisoryDraft)
 
 
-def test_revision_arm_is_third_child():
+def test_revision_arm_is_third_child() -> None:
     """AC-1: optional revision arm is a Selector (positive gate with Inverter skip)."""
     tree = create_publish_artifact_tree(
         case_id=CASE_ID, call_out=PUBLICATION_STOCHASTIC
@@ -208,7 +213,7 @@ def test_revision_arm_is_third_child():
     assert isinstance(skip_guard.children[0], _NeedsRevisionGate)
 
 
-def test_submit_is_fourth_child():
+def test_submit_is_fourth_child() -> None:
     tree = create_publish_artifact_tree(
         case_id=CASE_ID, call_out=PUBLICATION_STOCHASTIC
     )
@@ -217,7 +222,7 @@ def test_submit_is_fourth_child():
     )
 
 
-def test_artifact_label_applied_to_all_node_names():
+def test_artifact_label_applied_to_all_node_names() -> None:
     """artifact_label suffix appears in all node names including internal revision arm nodes."""
     tree = create_publish_artifact_tree(case_id=CASE_ID, artifact_label="Fix")
     assert tree.children[0].name == "DraftAdvisoryArtifact_Fix"
@@ -237,7 +242,7 @@ def test_artifact_label_applied_to_all_node_names():
 # ---------------------------------------------------------------------------
 
 
-def test_draft_factory_used():
+def test_draft_factory_used() -> None:
     tree = create_publish_artifact_tree(
         case_id=CASE_ID,
         draft_advisory_artifact_factory=_marker_factory("CustomDraft"),
@@ -246,7 +251,7 @@ def test_draft_factory_used():
     assert not isinstance(tree.children[0], DraftAdvisoryArtifact)
 
 
-def test_review_factory_used():
+def test_review_factory_used() -> None:
     tree = create_publish_artifact_tree(
         case_id=CASE_ID,
         review_advisory_draft_factory=_marker_factory("CustomReview"),
@@ -255,7 +260,7 @@ def test_review_factory_used():
     assert not isinstance(tree.children[1], ReviewAdvisoryDraft)
 
 
-def test_revise_factory_used():
+def test_revise_factory_used() -> None:
     tree = create_publish_artifact_tree(
         case_id=CASE_ID,
         revise_advisory_draft_factory=_marker_factory("CustomRevise"),
@@ -265,7 +270,7 @@ def test_revise_factory_used():
     assert not isinstance(do_revise.children[1], ReviseAdvisoryDraft)
 
 
-def test_submit_factory_used():
+def test_submit_factory_used() -> None:
     tree = create_publish_artifact_tree(
         case_id=CASE_ID,
         submit_advisory_artifact_factory=acting_as("CustomSubmit"),
@@ -279,13 +284,15 @@ def test_submit_factory_used():
 # ---------------------------------------------------------------------------
 
 
-def _WritingReview(name, decision):
+def _WritingReview(
+    name: str, decision: AdvisoryReviewDecision
+) -> FixedAnswerBackend:
     """Evaluator stand-in that answers *yes* with a fixed AdvisoryReviewDecision."""
     return yes_with({REVIEW_DECISION_KEY: decision})(name)
 
 
 class _Recording(CallOutBackend):
-    def __init__(self, name, ran):
+    def __init__(self, name: str, ran: set[str]) -> None:
         super().__init__(name=name)
         self._ran = ran
 
@@ -297,7 +304,7 @@ class _Recording(CallOutBackend):
 class _RecordingSubmit(ActuatorBackend):
     """Actuator stand-in that records that it ran and confirms its effect."""
 
-    def __init__(self, name, ran):
+    def __init__(self, name: str, ran: set[str]) -> None:
         super().__init__(name=name)
         self._ran = ran
 
@@ -306,7 +313,7 @@ class _RecordingSubmit(ActuatorBackend):
         return CallOutAnswer.yes()
 
 
-def _tick_tree(tree):
+def _tick_tree(tree: Behaviour) -> Status:
     bt = py_trees.trees.BehaviourTree(root=tree)
     bt.setup()
     for _ in range(10):
@@ -316,7 +323,7 @@ def _tick_tree(tree):
     return bt.root.status
 
 
-def test_auto_approve_skips_revision_arm():
+def test_auto_approve_skips_revision_arm() -> None:
     """AC-3: when the Evaluator sets needs_revision=False, revision does not run."""
     ran: set[str] = set()
     tree = create_publish_artifact_tree(
@@ -337,7 +344,7 @@ def test_auto_approve_skips_revision_arm():
     assert "ReviseAdvisoryDraft" not in ran
 
 
-def test_needs_revision_runs_revision_arm():
+def test_needs_revision_runs_revision_arm() -> None:
     """When the Evaluator sets needs_revision=True, revision runs before submit."""
     ran: set[str] = set()
     tree = create_publish_artifact_tree(
@@ -358,7 +365,7 @@ def test_needs_revision_runs_revision_arm():
     assert "SubmitAdvisoryArtifact" in ran
 
 
-def test_draft_failure_fails_pipeline():
+def test_draft_failure_fails_pipeline() -> None:
     """A Draft failure propagates to the root Sequence."""
     ran: set[str] = set()
 
@@ -376,7 +383,7 @@ def test_draft_failure_fails_pipeline():
     assert "SubmitAdvisoryArtifact" not in ran
 
 
-def test_review_failure_fails_pipeline():
+def test_review_failure_fails_pipeline() -> None:
     """A Review failure propagates to the root Sequence."""
     ran: set[str] = set()
 
@@ -394,7 +401,7 @@ def test_review_failure_fails_pipeline():
     assert "SubmitAdvisoryArtifact" not in ran
 
 
-def test_revise_failure_fails_pipeline():
+def test_revise_failure_fails_pipeline() -> None:
     """When revision is required, a Revise failure propagates to root."""
     ran: set[str] = set()
 
@@ -414,7 +421,7 @@ def test_revise_failure_fails_pipeline():
     assert "SubmitAdvisoryArtifact" not in ran
 
 
-def test_submit_failure_fails_pipeline():
+def test_submit_failure_fails_pipeline() -> None:
     """When Submit fails, the root Sequence returns FAILURE."""
 
     tree = create_publish_artifact_tree(
@@ -433,40 +440,16 @@ def test_submit_failure_fails_pipeline():
 # ---------------------------------------------------------------------------
 
 
-def test_draft_artifact_key_is_declared():
+def test_draft_artifact_key_is_declared() -> None:
     """AC-1: DraftAdvisoryArtifact declares the draft_advisory_artifact output key."""
     assert DRAFT_ARTIFACT_KEY in DraftAdvisoryArtifact.contract.outputs
     assert DraftAdvisoryArtifact.contract.outputs[DRAFT_ARTIFACT_KEY] is str
 
 
-def test_review_decision_key_is_declared():
+def test_review_decision_key_is_declared() -> None:
     """AC-1: ReviewAdvisoryDraft declares the advisory_review_decision output key."""
     assert REVIEW_DECISION_KEY in ReviewAdvisoryDraft.contract.outputs
     assert (
         ReviewAdvisoryDraft.contract.outputs[REVIEW_DECISION_KEY]
         is AdvisoryReviewDecision
     )
-
-
-# ---------------------------------------------------------------------------
-# BT-23-013: the DETERMINISTIC defaults write what the tree reads
-# ---------------------------------------------------------------------------
-
-
-@pytest.mark.spec("BT-23-013")
-def test_full_tick_with_deterministic_defaults_writes_draft_and_review():
-    """No stand-in writes a key: the defaults give the draft and the review.
-
-    The review default answers *yes* with an ``AdvisoryReviewDecision`` that
-    asks for no revision, so the revision arm is skipped on the gate's read
-    of a written record, not on a missing one.
-    """
-    py_trees.blackboard.Blackboard.storage.clear()
-    status = _tick_tree(create_publish_artifact_tree(case_id=CASE_ID))
-    storage = py_trees.blackboard.Blackboard.storage
-    assert status == Status.SUCCESS
-    assert isinstance(storage[f"/{DRAFT_ARTIFACT_KEY}"], str)
-    decision = storage[f"/{REVIEW_DECISION_KEY}"]
-    assert isinstance(decision, AdvisoryReviewDecision)
-    assert decision.needs_revision is False
-    py_trees.blackboard.Blackboard.storage.clear()

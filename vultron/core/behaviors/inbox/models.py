@@ -89,15 +89,18 @@ class IngressPayloadAdapter(Protocol):
 
     def parse(
         self,
-        payload: dict[str, Any] | bytes | str | Any,
-    ) -> Any | None:
+        payload: object,
+    ) -> object:
         """Parse raw payload into a typed Activity.
 
         Returns ``None`` on parse failure; MUST NOT raise.
         """
         ...  # pragma: no cover
 
-    def rehydrate(self, activity: Any) -> Any:
+    # An adapter takes the wire activity its own ``parse`` built, a type core
+    # cannot name (ARCH-01-001); a parameter is contravariant, so only ``Any``
+    # admits each adapter's narrower one.
+    def rehydrate(self, activity: Any) -> object:  # noqa: ANN401
         """Resolve nested object references to their full representations."""
         ...  # pragma: no cover
 

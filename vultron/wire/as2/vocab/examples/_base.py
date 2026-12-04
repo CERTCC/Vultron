@@ -16,7 +16,7 @@ import uuid
 from collections.abc import Iterator
 from contextlib import contextmanager
 from datetime import UTC, datetime, timedelta
-from typing import Any, TypedDict, get_args
+from typing import Any, TypedDict, cast, get_args
 from unittest.mock import patch
 
 from pydantic import BaseModel
@@ -28,7 +28,9 @@ from vultron.core.models._helpers import (
     install_id_source,
 )
 from vultron.core.models.actor import hosted_endpoints
+from vultron.core.models.vulnerability_item import VulnerabilityItemId
 from vultron.wire.as2 import signing
+from vultron.wire.as2.embedded_acts import embedded_acts
 from vultron.wire.as2.vocab.base.base import as_Base
 from vultron.wire.as2.vocab.base.objects.actors import (
     as_Organization,
@@ -37,6 +39,9 @@ from vultron.wire.as2.vocab.base.objects.actors import (
 )
 from vultron.wire.as2.vocab.objects.vulnerability_case import (
     as_VulnerabilityCase,
+)
+from vultron.wire.as2.vocab.objects.vulnerability_item import (
+    as_VulnerabilityItem,
 )
 from vultron.wire.as2.vocab.objects.vulnerability_report import (
     as_VulnerabilityReport,
@@ -240,9 +245,10 @@ _REPORT = as_VulnerabilityReport(
 # The one shared object a hand-pinned id and stamp are not enough for: the
 # ``as_VulnerabilityCase`` constructor builds an initial ``CaseStatus``
 # inline, whose own id it draws (its ``published`` is the case's).  So this single
-# construction runs inside a scope.  It is the only import-time use of
-# ``_example_scope``; see that function on why the id source it installs must
-# not be entered while another thread is minting ids.
+# construction runs inside a scope.  It and the ledger chain ``sync.py``
+# builds are the import-time uses of ``_example_scope``; see that function on
+# why the id source it installs must not be entered while another thread is
+# minting ids.
 with _example_scope("shared-case"):
     _CASE = as_VulnerabilityCase(
         name=f"{_VENDOR.name} Case #{case_number}",
@@ -332,6 +338,18 @@ def case(fresh_id: bool = False, **kwargs: Any) -> as_VulnerabilityCase:
     return _CASE
 
 
+def vulnerability_item() -> as_VulnerabilityItem:
+    """The example case's one vul item, which the CVE ID names (CM-05-018)."""
+    _case = case()
+    return as_VulnerabilityItem(
+        id_=f"{_case.id_}/items/1",
+        ids=[VulnerabilityItemId.cve("CVE-2026-0001")],
+        name="Buffer overflow in the widget parser",
+        context=_case.id_,
+        **_example_stamp(),
+    )
+
+
 def gen_report() -> as_VulnerabilityReport:
     """
     Create a vulnerability report
@@ -415,7 +433,9 @@ def _example_json(obj: as_Base | BaseModel) -> str:
     that names an ``actor`` is an activity that actor sends, so it is shown
     as that actor's outbox would seal it: with a proof made by the example's
     own ``actor`` (:func:`vultron.wire.as2.signing.sign_docs_example`,
-    SIG-01-001).  The proof's ``created`` is the activity's ``published``,
+    SIG-01-001).  An act it embeds that another actor wrote is shown as that
+    actor sent it, with that actor's own proof (:func:`_with_embedded_proofs`,
+    SIG-01-004).  The proof's ``created`` is the activity's ``published``,
     the rule the outbox follows (``signing.authored_time``), so the proof
     asserts the time the example says it was sent and the signed bytes are
     the same on every regeneration.  The proof covers the body as shown, so
@@ -426,8 +446,33 @@ def _example_json(obj: as_Base | BaseModel) -> str:
     document = json.loads(text)
     if not isinstance(document, dict) or "actor" not in document:
         return text
-    signed = signing.sign_docs_example(document)
+    signed = signing.sign_docs_example(_with_embedded_proofs(document))
     return json.dumps(signed, indent=2, ensure_ascii=False)
+
+
+def _with_embedded_proofs(document: dict[str, Any]) -> dict[str, Any]:
+    """*document* with every embedded act that needs a proof signed by its author.
+
+    An embedded act travels as its author sent it, proof included
+    (SIG-01-004), so an example shows it that way.  Which acts need a proof
+    is the receiver's own rule, read from the one walk that applies it
+    (:func:`vultron.wire.as2.embedded_acts.embedded_acts`): an act of
+    another actor than the one whose proof covers it, and a ledger
+    snapshot.  The outermost such act is signed after the acts it holds,
+    since its proof covers them as shown and its author becomes their
+    signer.  An act that already carries a proof is left as it is.  The
+    acts are signed in place, in *document*, which is returned.
+    """
+    while unsigned := [
+        embedded
+        for embedded in embedded_acts(document)
+        if embedded.proof_required and not embedded.carries_proof
+    ]:
+        act = cast(dict[str, Any], unsigned[0].act)
+        signed = signing.sign_docs_example(_with_embedded_proofs(act))
+        act.clear()
+        act.update(signed)
+    return document
 
 
 def json2md(obj: as_Base | BaseModel) -> str:

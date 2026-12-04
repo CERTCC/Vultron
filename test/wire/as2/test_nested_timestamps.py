@@ -43,12 +43,17 @@ from datetime import datetime
 from typing import Any
 
 import pytest
+from pydantic import BaseModel
 
 from test.support.case_owner import INBOUND_CASE_OWNERSHIP
 from test.support.objects import make
 from test.support.received import extract_stamped
 from vultron.core.models._helpers import absent_times_as_none
 from vultron.core.models.base import CoreObject
+from vultron.core.models.case import VulnerabilityCase
+from vultron.core.models.case_ledger_entry import CaseLedgerEntry
+from vultron.core.models.case_participant import CaseParticipant
+from vultron.core.models.embargo_event import EmbargoEvent
 from vultron.wire.as2.errors import (
     VultronParseMissingPublishedError,
     VultronParseValidationError,
@@ -184,7 +189,7 @@ KINDS: dict[str, tuple[dict[str, Any], dict[str, Any]]] = {
 }
 
 
-def _extracted(obj: dict[str, Any], extra: dict[str, Any]) -> Any:
+def _extracted(obj: dict[str, Any], extra: dict[str, Any]) -> CoreObject:
     extra = dict(extra)
     activity_type = extra.pop("activity_type", "Create")
     event = extract_stamped(parse_activity(_body(obj, activity_type, **extra)))
@@ -193,15 +198,14 @@ def _extracted(obj: dict[str, Any], extra: dict[str, Any]) -> Any:
     return domain
 
 
-def _parsed(obj: dict[str, Any], extra: dict[str, Any]) -> Any:
+def _parsed(obj: dict[str, Any], extra: dict[str, Any]) -> CoreObject:
     """Return the nested object exactly as ``parse_activity`` built it."""
     extra = dict(extra)
     activity_type = extra.pop("activity_type", "Create")
     activity = parse_activity(_body(obj, activity_type, **extra))
     nested = getattr(activity, "object_", None)
-    assert nested is not None and not isinstance(nested, str), (
-        f"{obj['type']} was not expanded"
-    )
+    assert nested is not None, f"{obj['type']} was not expanded"
+    assert not isinstance(nested, str), f"{obj['type']} was not expanded"
     return nested
 
 
@@ -214,7 +218,7 @@ CORE_KINDS = [k for k in KINDS if k != "Note"]
 
 @pytest.mark.spec("ARCH-12-001")
 @pytest.mark.parametrize("kind", CORE_KINDS)
-def test_collapsed_nested_kind_parses_into_a_core_class(kind: str):
+def test_collapsed_nested_kind_parses_into_a_core_class(kind: str) -> None:
     """The parser hands these kinds to a core class, not a wire subclass.
 
     This is the premise the two parser-level tests below rest on: they pin the
@@ -234,7 +238,7 @@ def test_collapsed_nested_kind_parses_into_a_core_class(kind: str):
 @pytest.mark.parametrize("kind", list(KINDS))
 def test_parse_refuses_a_nested_whole_object_without_published(
     kind: str, spelling: str
-):
+) -> None:
     """Every nested whole object carries its author's time (CLP-15-011).
 
     Every spelling of absence is one omission (ADR-0090), and the refusal
@@ -257,7 +261,7 @@ def test_parse_refuses_a_nested_whole_object_without_published(
 
 @pytest.mark.spec("CLP-15-007")
 @pytest.mark.parametrize("kind", list(KINDS))
-def test_parsed_nested_object_carries_sender_times(kind: str):
+def test_parsed_nested_object_carries_sender_times(kind: str) -> None:
     """A nested time the sender supplied comes out of the parser unchanged."""
     obj, extra = KINDS[kind]
     obj = {**obj, "published": SENDER_PUBLISHED, "updated": SENDER_UPDATED}
@@ -270,7 +274,9 @@ def test_parsed_nested_object_carries_sender_times(kind: str):
 
 @pytest.mark.spec("CLP-15-007")
 @pytest.mark.parametrize("kind", list(KINDS))
-def test_extracted_object_carries_sender_published_and_updated(kind: str):
+def test_extracted_object_carries_sender_published_and_updated(
+    kind: str,
+) -> None:
     """A timestamp the sender supplied reaches core unchanged, for every type.
 
     ``_build_participant_object``, ``_build_note_object``,
@@ -293,7 +299,7 @@ def test_extracted_object_carries_sender_published_and_updated(kind: str):
 @pytest.mark.parametrize("kind", list(KINDS))
 def test_nested_object_without_updated_extracts_with_no_updated(
     kind: str, spelling: str
-):
+) -> None:
     """``updated`` stays optional: no time on the wire means none in core.
 
     Every spelling of absence reads the same (ADR-0090), none of them comes
@@ -320,7 +326,7 @@ def test_nested_object_without_updated_extracts_with_no_updated(
 @pytest.mark.parametrize("spelling", list(ABSENT))
 def test_nested_updated_is_not_filled_when_only_published_is_sent(
     spelling: str,
-):
+) -> None:
     """An omitted ``updated`` stays absent even when ``published`` is present.
 
     Filled with the receiver's clock, it would claim a change at a time the
@@ -357,7 +363,9 @@ def _untimed_status(spelling: str, **extra: Any) -> dict[str, Any]:
 
 @pytest.mark.spec("CLP-15-010")
 @pytest.mark.parametrize("spelling", list(ABSENT))
-def test_parse_refuses_inline_case_status_without_published(spelling: str):
+def test_parse_refuses_inline_case_status_without_published(
+    spelling: str,
+) -> None:
     """A status the activity carries as its object needs its sender's time.
 
     The refusal names the field and the status's position, so the sender can
@@ -376,7 +384,7 @@ def test_parse_refuses_inline_case_status_without_published(spelling: str):
 @pytest.mark.parametrize("spelling", list(ABSENT))
 def test_parse_refuses_case_status_without_published_in_case_statuses(
     spelling: str, typed: bool
-):
+) -> None:
     """A status inside a case's ``caseStatuses`` is refused the same way.
 
     Before CLP-15-010 it extracted with ``published = None`` and sorted to the
@@ -404,7 +412,7 @@ def test_parse_refuses_case_status_without_published_in_case_statuses(
 @pytest.mark.parametrize("spelling", list(ABSENT))
 def test_parse_refuses_case_status_without_published_in_a_participant_status(
     spelling: str,
-):
+) -> None:
     """The rule holds at any depth: a participant status's ``caseStatus`` too."""
     participant_status = {
         **KINDS["ParticipantStatus"][0],
@@ -420,7 +428,7 @@ def test_parse_refuses_case_status_without_published_in_a_participant_status(
 
 
 @pytest.mark.spec("CLP-08-002")
-def test_extracted_case_keeps_the_sender_genesis_hash():
+def test_extracted_case_keeps_the_sender_genesis_hash() -> None:
     """The sender's ``genesisHash`` crosses the boundary instead of being redone.
 
     ``_build_case_object`` dropped it, so core recomputed the hash from
@@ -431,6 +439,7 @@ def test_extracted_case_keeps_the_sender_genesis_hash():
 
     domain = _extracted({**obj, "published": SENDER_PUBLISHED}, extra)
 
+    assert isinstance(domain, VulnerabilityCase)
     assert domain.genesis_hash == SENDER_GENESIS
 
 
@@ -439,7 +448,9 @@ def test_extracted_case_keeps_the_sender_genesis_hash():
 @pytest.mark.parametrize("spelling", list(ABSENT))
 @pytest.mark.spec("CLP-15-009")
 @pytest.mark.spec("CLP-15-011")
-def test_case_needing_its_time_for_genesis_is_refused_at_parse(spelling: str):
+def test_case_needing_its_time_for_genesis_is_refused_at_parse(
+    spelling: str,
+) -> None:
     """A case with no time is refused before any genesis is derived from it.
 
     A case with no ``genesisHash`` has its genesis computed from ``published``
@@ -482,7 +493,7 @@ def _accepted_invite(**invite_extra: Any) -> dict[str, Any]:
 
 
 @pytest.mark.spec("CLP-15-011")
-def test_nested_activity_without_published_is_refused():
+def test_nested_activity_without_published_is_refused() -> None:
     """An inner activity (the ``Invite`` inside an ``Accept``) is a whole
     object too, so it carries its sender's time."""
     with pytest.raises(
@@ -494,7 +505,7 @@ def test_nested_activity_without_published_is_refused():
 
 @pytest.mark.spec("CLP-15-007")
 @pytest.mark.spec("CLP-15-011")
-def test_nested_activity_with_published_keeps_it_and_no_updated():
+def test_nested_activity_with_published_keeps_it_and_no_updated() -> None:
     """The inner activity's time is the sender's, and ``updated`` stays
     absent; the actor profile it invites carries no time and is accepted."""
     activity = parse_activity(_accepted_invite(published=SENDER_PUBLISHED))
@@ -508,7 +519,7 @@ def test_nested_activity_with_published_keeps_it_and_no_updated():
 
 
 @pytest.mark.spec("CLP-15-011")
-def test_a_deeply_nested_whole_object_is_refused_naming_its_position():
+def test_a_deeply_nested_whole_object_is_refused_naming_its_position() -> None:
     """The rule reaches every depth, and the refusal names the full path."""
     invite = _accepted_invite(published=SENDER_PUBLISHED)
     target = invite["object"]["target"]
@@ -523,7 +534,7 @@ def test_a_deeply_nested_whole_object_is_refused_naming_its_position():
 
 
 @pytest.mark.spec("CLP-15-007")
-def test_top_level_updated_is_not_filled_with_the_receiver_clock():
+def test_top_level_updated_is_not_filled_with_the_receiver_clock() -> None:
     """The activity's own ``updated`` is optional, and absent means absent."""
     body = _body("https://example.org/notes/1")
 
@@ -535,7 +546,7 @@ def test_top_level_updated_is_not_filled_with_the_receiver_clock():
 
 
 @pytest.mark.spec("CLP-15-007")
-def test_embargo_without_start_time_extracts_with_no_start_time():
+def test_embargo_without_start_time_extracts_with_no_start_time() -> None:
     """An embargo's ``startTime`` is optional on the wire and is not invented.
 
     ``endTime`` is what embargo decisions read; nothing decides on the start, so
@@ -546,33 +557,45 @@ def test_embargo_without_start_time_extracts_with_no_start_time():
 
     domain = _extracted(obj, extra)
 
+    assert isinstance(domain, EmbargoEvent)
     assert domain.start_time is None
 
 
-#: A replicated ledger entry, shaped as ``Announce(CaseLedgerEntry)`` carries it.
+#: A replicated ledger entry, shaped as ``Add(CaseLedgerEntry)`` carries it.
 LEDGER_ENTRY: dict[str, Any] = {
     "type": "CaseLedgerEntry",
     "id": f"{CASE_ID}/ledger/0",
-    "caseId": CASE_ID,
+    "context": CASE_ID,
     "logIndex": 0,
     "logObjectId": "https://example.org/activities/0",
     "semanticType": "create_case",
+    "payloadSnapshot": {"id": "https://example.org/activities/0"},
     "prevLogHash": "0" * 64,
     "entryHash": "a" * 64,
     "published": SENDER_PUBLISHED,
     "receivedAt": SENDER_UPDATED,
 }
 
+#: The ``Add`` that carries :data:`LEDGER_ENTRY`: to the case's ledger,
+#: answering the act the entry commits (ADR-0204).
+LEDGER_ADD: dict[str, Any] = {
+    "activity_type": "Add",
+    "target": f"{CASE_ID}/ledger",
+    "context": CASE_ID,
+    "inReplyTo": "https://example.org/activities/0",
+}
+
 
 @pytest.mark.spec("CLP-14-002")
-def test_replicated_ledger_entry_keeps_the_case_actor_stamps():
+def test_replicated_ledger_entry_keeps_the_case_actor_stamps() -> None:
     """A replica keeps the CaseActor's commit and receipt times.
 
     ``received_at`` is hashed content, so a replica that stamped its own could
     never re-verify the entry; the builder dropped both fields.
     """
-    domain = _extracted(LEDGER_ENTRY, {"activity_type": "Announce"})
+    domain = _extracted(LEDGER_ENTRY, LEDGER_ADD)
 
+    assert isinstance(domain, CaseLedgerEntry)
     assert domain.published == datetime.fromisoformat(SENDER_PUBLISHED)
     assert domain.received_at == datetime.fromisoformat(SENDER_UPDATED)
 
@@ -588,7 +611,7 @@ def test_replicated_ledger_entry_keeps_the_case_actor_stamps():
 )
 def test_replicated_ledger_entry_without_its_stamp_is_refused_at_parse(
     key: str, refusal: type[Exception]
-):
+) -> None:
     """An entry missing a time it must carry is refused, not stamped locally.
 
     Refused for that field: no model default supplies the time (ADR-0176).
@@ -598,12 +621,12 @@ def test_replicated_ledger_entry_without_its_stamp_is_refused_at_parse(
     entry = {k: v for k, v in LEDGER_ENTRY.items() if k != key}
 
     with pytest.raises(refusal, match=key):
-        parse_activity(_body(entry, "Announce"))
+        parse_activity(_body(entry, "Add"))
 
 
 @pytest.mark.spec("MV-03-002")
 @pytest.mark.spec("CLP-15-009")
-def test_embargo_without_end_time_is_refused_at_parse():
+def test_embargo_without_end_time_is_refused_at_parse() -> None:
     """``endTime`` is what embargo decisions read, so its absence is refused.
 
     The wire default was the receiver's clock plus 45 days — an expiry the
@@ -620,7 +643,9 @@ def test_embargo_without_end_time_is_refused_at_parse():
 
 @pytest.mark.spec("CLP-15-007")
 @pytest.mark.parametrize("spelling", list(ABSENT))
-def test_inline_object_without_a_type_is_not_stamped_either(spelling: str):
+def test_inline_object_without_a_type_is_not_stamped_either(
+    spelling: str,
+) -> None:
     """An inline object that omits ``type`` is carried as received too.
 
     ``resolve_inline_class`` can only pre-resolve a dict that names its ``type``;
@@ -661,7 +686,7 @@ def test_inline_object_without_a_type_is_not_stamped_either(spelling: str):
 
 
 @pytest.mark.spec("CLP-15-007")
-def test_a_class_without_timestamps_is_untouched_by_the_inbound_read():
+def test_a_class_without_timestamps_is_untouched_by_the_inbound_read() -> None:
     """The read only names fields the validated class declares.
 
     Injecting ``published``/``updated`` blindly would hand a timestamp-less
@@ -677,7 +702,7 @@ def test_a_class_without_timestamps_is_untouched_by_the_inbound_read():
 
 
 @pytest.mark.spec("CLP-15-010")
-def test_extractor_refuses_a_case_status_that_bypassed_the_parser():
+def test_extractor_refuses_a_case_status_that_bypassed_the_parser() -> None:
     """The extractor never mints a status time the parser would have refused.
 
     A parsed status always carries ``published``; one built without validation
@@ -705,7 +730,7 @@ def test_extractor_refuses_a_case_status_that_bypassed_the_parser():
 @pytest.mark.parametrize("builder", ["report", "note"])
 def test_extractor_refuses_a_whole_object_that_bypassed_the_parser(
     builder: str,
-):
+) -> None:
     """No builder mints a time the parser would have refused.
 
     An object built without validation carries no ``published``; each
@@ -733,7 +758,7 @@ def test_extractor_refuses_a_whole_object_that_bypassed_the_parser(
 
 @pytest.mark.spec("CLP-15-010")
 @pytest.mark.spec("EH-07-001")
-def test_untimed_status_refusal_names_every_fault_in_the_activity():
+def test_untimed_status_refusal_names_every_fault_in_the_activity() -> None:
     """Every untimed status, and every other fault beside them, is named.
 
     Untyped, so the case's ``caseStatuses`` field validates all three in one
@@ -768,7 +793,7 @@ def test_untimed_status_refusal_names_every_fault_in_the_activity():
 
 @pytest.mark.spec("CM-29-004")
 @pytest.mark.parametrize("statuses", ["absent", "empty"])
-def test_parse_refuses_a_case_with_no_case_statuses(statuses: str):
+def test_parse_refuses_a_case_with_no_case_statuses(statuses: str) -> None:
     """A received case carries its own status history; none is seeded."""
     case = dict(KINDS["VulnerabilityCase"][0])
     case.pop("caseStatuses", None)
@@ -780,7 +805,7 @@ def test_parse_refuses_a_case_with_no_case_statuses(statuses: str):
 
 
 @pytest.mark.spec("CM-29-004")
-def test_authored_case_without_statuses_is_seeded():
+def test_authored_case_without_statuses_is_seeded() -> None:
     """The refusal is the inbound path's: a case this process builds is seeded."""
     from vultron.core.models.case import VulnerabilityCase
 
@@ -791,7 +816,7 @@ def test_authored_case_without_statuses_is_seeded():
 
 @pytest.mark.spec("CLP-15-011")
 @pytest.mark.spec("CM-23-044")
-def test_a_consent_row_in_a_participant_needs_no_published():
+def test_a_consent_row_in_a_participant_needs_no_published() -> None:
     """A participant's consent rows carry no time (CM-23-044), so they are
     exempt, while the participant holding them still carries its own."""
     participant = dict(KINDS["CaseParticipant"][0])
@@ -806,6 +831,7 @@ def test_a_consent_row_in_a_participant_needs_no_published():
 
     parsed = _parsed(participant, KINDS["CaseParticipant"][1])
 
+    assert isinstance(parsed, CaseParticipant)
     (row,) = parsed.embargo_consents
     assert row.published is None
 
@@ -815,7 +841,7 @@ def _untimed(type_: object) -> dict[str, Any]:
     return {"type": type_, "id": "https://example.org/objects/1", "name": "x"}
 
 
-def _inbound(cls: type[Any], data: dict[str, Any]) -> Any:
+def _inbound[M: BaseModel](cls: type[M], data: dict[str, Any]) -> M:
     return cls.model_validate(
         data, context={as_Base.INBOUND_CONTEXT_KEY: True}
     )
@@ -843,7 +869,7 @@ def _generic(name: str) -> type[Any]:
 )
 def test_a_generic_slot_passes_an_untimed_object_whose_type_is_exempt(
     generic: str, type_: object
-):
+) -> None:
     """A slot that admits any object reads a nested profile through a
     generic class; the profile its ``type`` names is exempt, so it passes."""
     parsed = _inbound(_generic(generic), _untimed(type_))
@@ -855,7 +881,9 @@ def test_a_generic_slot_passes_an_untimed_object_whose_type_is_exempt(
 @pytest.mark.spec("ARCH-25-034")
 @pytest.mark.parametrize("type_", ["Collection", "OrderedCollection"])
 @pytest.mark.parametrize("generic", ["as_Object", "CoreObject"])
-def test_a_generic_slot_passes_an_untimed_collection(generic: str, type_: str):
+def test_a_generic_slot_passes_an_untimed_collection(
+    generic: str, type_: str
+) -> None:
     """A collection is exempt in a generic slot on both sides: core owns the
     collection classes (ADR-0208), so its generic slot knows one by class."""
     parsed = _inbound(_generic(generic), _untimed(type_))
@@ -877,7 +905,7 @@ def test_a_generic_slot_passes_an_untimed_collection(generic: str, type_: str):
 @pytest.mark.parametrize("generic", ["as_Object", "CoreObject"])
 def test_a_generic_slot_refuses_an_untimed_object_whose_type_is_not_exempt(
     generic: str, type_: object
-):
+) -> None:
     """The exemption follows only a ``type`` naming an exempt class: a
     non-exempt type and an unknown one are refused without ``published``,
     and a list naming no single class is refused before its time is read."""
@@ -889,7 +917,9 @@ def test_a_generic_slot_refuses_an_untimed_object_whose_type_is_not_exempt(
 
 @pytest.mark.spec("CLP-15-011")
 @pytest.mark.parametrize("spoof", ["Actor", "Person", "Collection"])
-def test_a_typed_class_is_not_exempted_by_the_type_its_data_names(spoof: str):
+def test_a_typed_class_is_not_exempted_by_the_type_its_data_names(
+    spoof: str,
+) -> None:
     """A class that declares its own type is judged by itself: a ``Note``
     whose data calls it an exempt kind is still refused without
     ``published``, though ``as_Note`` admits that ``type`` value."""

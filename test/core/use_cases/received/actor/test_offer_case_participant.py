@@ -76,6 +76,9 @@ from vultron.core.use_cases.received.actor.offer_case_participant import (
     OfferCaseParticipantReceivedUseCase,
     RejectOfferCaseParticipantReceivedUseCase,
 )
+from vultron.core.use_cases.received.actor.suggest import (
+    OfferActorToCaseReceivedUseCase,
+)
 from vultron.enums.roles import CVDRole
 from vultron.errors import VultronBTInternalError
 from vultron.wire.as2.factories import (
@@ -84,6 +87,12 @@ from vultron.wire.as2.factories import (
     recommend_actor_activity,
     reject_case_participant_offer_activity,
     rm_accept_invite_to_case_activity,
+)
+from vultron.wire.as2.vocab.base.objects.activities.transitive import (
+    as_Accept,
+    as_Invite,
+    as_Offer,
+    as_Reject,
 )
 from vultron.wire.as2.vocab.base.objects.actors import as_Actor, as_Service
 from vultron.wire.as2.vocab.objects.vulnerability_case import (
@@ -99,7 +108,7 @@ CASE_ACTOR_ID = "https://example.org/actors/case-actor"
 RECOMMENDER_ID = "https://example.org/actors/finder"
 RECOMMENDED_ID = "https://example.org/actors/vendor-new"
 BYSTANDER_ID = "https://example.org/actors/bystander"
-#: The original ``Offer(Actor)`` the transformed Offer carries as ``origin``.
+#: The original ``Offer(Actor)`` the transformed Offer names in ``inReplyTo``.
 RECOMMENDATION_ID = "https://example.org/activities/orig-offer-001"
 #: The ``Offer(CaseParticipant)`` the CASE_MANAGER recorded and the Case Owner
 #: answers; replies name it by this id.
@@ -138,7 +147,7 @@ def _seed_dl_for_case_owner() -> tuple[SqliteDataLayer, str]:
         attributed_to=CASE_OWNER_ID,
     )
     seed_case_manager_participant(dl, case, CASE_ACTOR_ID)
-    dl.create(owner_actor)  # type: ignore[arg-type]
+    dl.create(owner_actor)
     dl.create(case)
     return dl, CASE_OWNER_ID
 
@@ -224,7 +233,7 @@ _NEVER_RECORDED_OFFER_ID = "https://example.org/activities/never-recorded"
 
 
 def _assert_refused_in_tree_as_unrecorded(
-    dl: SqliteDataLayer, result: Any, answer_id: str
+    dl: SqliteDataLayer, result: HandlerResult, answer_id: str
 ) -> None:
     """The answer was refused by the tree's guard, archived and acted on nothing.
 
@@ -262,13 +271,15 @@ def _build_offer_activity(
     actor: str = CASE_ACTOR_ID,
     to: list[str] | None = None,
     cc: list[str] | None = None,
-    origin: str | None = RECOMMENDATION_ID,
+    in_reply_to: str | None = RECOMMENDATION_ID,
     roles: list | None = None,
     recommended_id: str = RECOMMENDED_ID,
     offer_id: str = OFFER_ID,
-):
+) -> as_Offer:
     recommended = make(as_Actor, id_=recommended_id)
-    extra: dict[str, Any] = {"origin": origin} if origin is not None else {}
+    extra: dict[str, Any] = (
+        {"in_reply_to": in_reply_to} if in_reply_to is not None else {}
+    )
     return offer_case_participant_activity(
         recommended,
         target=_case_ref(CASE_ID),
@@ -297,7 +308,7 @@ class TestOfferCaseParticipantReceivedUseCase:
         )
 
     @pytest.mark.spec("HP-01-005")
-    def test_case_owner_receipt_is_applied(self):
+    def test_case_owner_receipt_is_applied(self) -> None:
         """The addressee's receipt: the Offer is now the Case Owner's to decide."""
         dl, _ = _seed_dl_for_case_owner()
         event = self._event(at=dl)
@@ -316,7 +327,7 @@ class TestOfferCaseParticipantReceivedUseCase:
 
     @pytest.mark.spec("HP-01-005")
     @pytest.mark.spec("ID-04-004")
-    def test_case_owner_redelivery_is_skipped(self):
+    def test_case_owner_redelivery_is_skipped(self) -> None:
         """Only the addressee's first receipt is APPLIED; a repeat is a skip."""
         dl, _ = _seed_dl_for_case_owner()
         event = self._event(at=dl)
@@ -339,7 +350,7 @@ class TestOfferCaseParticipantReceivedUseCase:
         assert deliver().disposition is HandlerDisposition.SKIPPED
 
     @pytest.mark.spec("HP-01-005")
-    def test_bystander_copy_is_refused(self):
+    def test_bystander_copy_is_refused(self) -> None:
         """Neither CASE_MANAGER nor addressee: a misaddressed copy is refused."""
         dl = SqliteDataLayer("sqlite:///:memory:", actor_id=BYSTANDER_ID)
         case = make(
@@ -367,7 +378,7 @@ class TestOfferCaseParticipantReceivedUseCase:
         assert BYSTANDER_ID in result.reason
 
     @pytest.mark.spec("CM-16-004")
-    def test_case_manager_addressee_commits_receipt(self):
+    def test_case_manager_addressee_commits_receipt(self) -> None:
         """The CASE_MANAGER, as addressee, records the Offer: the gate's control.
 
         A Case Owner that also manages its case receives the
@@ -398,7 +409,9 @@ class TestOfferCaseParticipantReceivedUseCase:
             " Offer(CaseParticipant)"
         )
 
-    def test_never_fabricates_the_local_actor(self, caplog):
+    def test_never_fabricates_the_local_actor(
+        self, caplog: pytest.LogCaptureFixture
+    ) -> None:
         """There is no "no local actor" case to skip for (ADR-0073).
 
         A DataLayer always belongs to exactly one actor, so "who am I?" always has
@@ -437,10 +450,10 @@ class TestOfferCaseParticipantReceivedUseCase:
 class TestAcceptOfferCaseParticipantReceivedUseCase:
     def _event(
         self,
-        origin: str | None = RECOMMENDATION_ID,
+        in_reply_to: str | None = RECOMMENDATION_ID,
         at: SqliteDataLayer | None = None,
     ) -> AcceptOfferCaseParticipantReceivedEvent:
-        offer = _build_offer_activity(origin=origin)
+        offer = _build_offer_activity(in_reply_to=in_reply_to)
         accept = accept_case_participant_offer_activity(
             offer,
             target=_case_ref(CASE_ID),
@@ -456,7 +469,7 @@ class TestAcceptOfferCaseParticipantReceivedUseCase:
     def _event_with_stored_offer(
         self,
         dl: SqliteDataLayer,
-        origin: str | None = RECOMMENDATION_ID,
+        in_reply_to: str | None = RECOMMENDATION_ID,
     ) -> AcceptOfferCaseParticipantReceivedEvent:
         """Build Accept(Offer(CaseParticipant)) and store offer + participant in DL.
 
@@ -474,7 +487,9 @@ class TestAcceptOfferCaseParticipantReceivedUseCase:
             as_CaseParticipant,
         )
 
-        offer = _build_offer_activity(origin=origin, roles=[CVDRole.VENDOR])
+        offer = _build_offer_activity(
+            in_reply_to=in_reply_to, roles=[CVDRole.VENDOR]
+        )
         # Store the CaseParticipant object so the IRI follow-up in the use
         # case (AKM-03-003) succeeds and returns the roles.
         # dl.save() is used instead of dl.create() because _record_offer
@@ -496,9 +511,9 @@ class TestAcceptOfferCaseParticipantReceivedUseCase:
             received_event(accept, at=dl),
         )
 
-    def test_executes_without_error(self):
+    def test_executes_without_error(self) -> None:
         # CM-11-019: use _event_with_stored_offer so the DL has the offer's
-        # roles and CreateInertInviteeParticipantNode can resolve them.
+        # roles and the seating node can resolve them.
         dl, _ = _seed_dl_for_case_actor()
         event = self._event_with_stored_offer(dl)
         result = run_in_act(
@@ -514,7 +529,9 @@ class TestAcceptOfferCaseParticipantReceivedUseCase:
 
     @pytest.mark.spec("CM-16-006")
     @pytest.mark.spec("CS-08-001")
-    def test_refuses_a_recommendation_it_never_recorded(self, caplog):
+    def test_refuses_a_recommendation_it_never_recorded(
+        self, caplog: pytest.LogCaptureFixture
+    ) -> None:
         """No recorded recommender means no one to notify, so refuse.
 
         Until #3877 the missing recommender travelled into the BT as ``""``
@@ -546,7 +563,9 @@ class TestAcceptOfferCaseParticipantReceivedUseCase:
 
     @pytest.mark.spec("CM-16-006")
     @pytest.mark.spec("CLP-07-014")
-    def test_a_recommendation_recorded_for_another_case_is_not_found(self):
+    def test_a_recommendation_recorded_for_another_case_is_not_found(
+        self,
+    ) -> None:
         """The record is keyed by case: another case's recommender is not used.
 
         The index this record replaces lived on each case (#4448), so a
@@ -571,15 +590,15 @@ class TestAcceptOfferCaseParticipantReceivedUseCase:
 
     @pytest.mark.spec("CM-16-006")
     @pytest.mark.spec("CS-08-001")
-    def test_refuses_an_offer_that_names_no_recommendation(self):
-        """An inner Offer without ``origin`` names no recommendation at all.
+    def test_refuses_an_offer_that_names_no_recommendation(self) -> None:
+        """An inner Offer without ``inReplyTo`` names no recommendation.
 
-        CM-16-004 puts the original recommender's Offer id in ``origin``; with
-        no ``origin`` there is nothing to look the recommender up by.  Before
+        CM-16-004 names the original recommender's Offer in ``inReplyTo``;
+        with none there is nothing to look the recommender up by.  Before
         #3877 the absent id travelled into the BT as ``""``.
         """
         dl, _ = _seed_dl_for_case_actor()
-        event = self._event(origin=None, at=dl)
+        event = self._event(in_reply_to=None, at=dl)
         result = run_in_act(
             AcceptOfferCaseParticipantReceivedUseCase(
                 dl,
@@ -594,7 +613,7 @@ class TestAcceptOfferCaseParticipantReceivedUseCase:
         _assert_only_notice_to_case_owner(dl)
 
     @pytest.mark.spec("CM-16-023")
-    def test_invitee_comes_from_the_recorded_offer_not_the_reply(self):
+    def test_invitee_comes_from_the_recorded_offer_not_the_reply(self) -> None:
         """The Accept's copy of the Offer names someone else; it is ignored.
 
         The Case Owner answers the recorded Offer by id, but the reply embeds
@@ -639,8 +658,41 @@ class TestAcceptOfferCaseParticipantReceivedUseCase:
         }
         assert invitees == {RECOMMENDED_ID}
 
+    @pytest.mark.spec("CM-16-006")
+    @pytest.mark.spec("CM-24-002")
+    @pytest.mark.spec("CM-24-020")
+    def test_the_invite_credits_the_owner_and_answers_its_accept(self) -> None:
+        """The Owner's Accept is its decision to invite (ADR-0199).
+
+        The CASE_MANAGER's stub Invite names the Owner in ``attributedTo``
+        and the Owner's ``Accept`` in ``inReplyTo``.
+        """
+        dl, _ = _seed_dl_for_case_actor()
+        event = self._event_with_stored_offer(dl)
+
+        result = run_in_act(
+            AcceptOfferCaseParticipantReceivedUseCase(
+                dl,
+                event,
+                trigger_activity=TriggerActivityAdapter(dl),
+                wire_render_port=As2WireRenderAdapter(),
+                sync_port=SyncActivityAdapter(dl),
+            )
+        )
+
+        assert result.disposition is HandlerDisposition.APPLIED
+        (invite,) = [
+            obj
+            for obj in (dl.read(a) for a in dl.outbox_list())
+            if str(getattr(obj, "type_", "")) == "Invite"
+        ]
+        assert isinstance(invite, as_Invite)
+        assert invite.actor == CASE_ACTOR_ID
+        assert invite.attributed_to == CASE_OWNER_ID
+        assert invite.in_reply_to == event.activity_id
+
     @pytest.mark.spec("CM-16-019")
-    def test_offer_archived_from_a_stranger_is_not_a_record(self):
+    def test_offer_archived_from_a_stranger_is_not_a_record(self) -> None:
         """An Offer a stranger sent, archived by intake, is refused as a record.
 
         Intake stores every inbound activity, so the id the Case Owner names
@@ -680,7 +732,9 @@ class TestAcceptOfferCaseParticipantReceivedUseCase:
         assert "never recorded" in (result.reason or "")
         _assert_only_notice_to_case_owner(dl)
 
-    def test_never_fabricates_the_local_actor(self, caplog):
+    def test_never_fabricates_the_local_actor(
+        self, caplog: pytest.LogCaptureFixture
+    ) -> None:
         """There is no "no local actor" case to skip for (ADR-0073).
 
         A DataLayer always belongs to exactly one actor, so "who am I?" always
@@ -710,7 +764,9 @@ class TestAcceptOfferCaseParticipantReceivedUseCase:
     @pytest.mark.spec("CM-16-019")
     @pytest.mark.spec("CLP-10-018")
     @pytest.mark.spec("CLP-10-005")
-    def test_refuses_an_offer_it_never_recorded(self, caplog):
+    def test_refuses_an_offer_it_never_recorded(
+        self, caplog: pytest.LogCaptureFixture
+    ) -> None:
         """A reply naming an Offer this store never recorded has no invitee.
 
         The lookup is a precondition guard of the one received tree, so the
@@ -742,7 +798,7 @@ class TestAcceptOfferCaseParticipantReceivedUseCase:
         assert any("never recorded" in r.message for r in caplog.records)
         _assert_refused_in_tree_as_unrecorded(dl, result, accept.id_)
 
-    def test_recommender_notified_via_core_state(self):
+    def test_recommender_notified_via_core_state(self) -> None:
         """AC-5: recommender notification emitted; recommender read from core state.
 
         Seeds the ActorRecommendationRecord (as OfferActorToCaseReceivedUseCase
@@ -756,7 +812,7 @@ class TestAcceptOfferCaseParticipantReceivedUseCase:
         # Seed the recommendation as OfferActorToCaseReceivedUseCase would.
         _record_recommendation(dl)
 
-        # CM-11-019: store the offer with roles so CreateInertInviteeParticipantNode
+        # CM-11-019: store the offer with roles so the seating node
         # can resolve them and the use case is APPLIED.
         event = self._event_with_stored_offer(dl)
         result = run_in_act(
@@ -788,7 +844,9 @@ class TestAcceptOfferCaseParticipantReceivedUseCase:
 
     @pytest.mark.spec("CM-11-043")
     @pytest.mark.parametrize("joined", [False, True])
-    def test_closed_invitee_is_refused_before_anything_is_sent(self, joined):
+    def test_closed_invitee_is_refused_before_anything_is_sent(
+        self, joined: bool
+    ) -> None:
         """An invitee already at RM.CLOSED is never re-invited (CM-11-043).
 
         The refusal comes before the commit and the emits, so neither the
@@ -864,7 +922,7 @@ class TestAcceptRefusesAnInviteeThatCannotBeInvited:
     (CM-11-015, CM-16-006).
     """
 
-    def _accept(self, dl: SqliteDataLayer) -> Any:
+    def _accept(self, dl: SqliteDataLayer) -> HandlerResult:
         helper = TestAcceptOfferCaseParticipantReceivedUseCase()
         event = helper._event_with_stored_offer(dl)
         return run_in_act(
@@ -887,7 +945,7 @@ class TestAcceptRefusesAnInviteeThatCannotBeInvited:
         return record
 
     @pytest.mark.spec("CM-16-006")
-    def test_first_accept_still_invites(self):
+    def test_first_accept_still_invites(self) -> None:
         dl, _ = _seed_dl_for_case_actor()
         result = self._accept(dl)
         assert result.disposition is HandlerDisposition.APPLIED
@@ -896,7 +954,9 @@ class TestAcceptRefusesAnInviteeThatCannotBeInvited:
 
     @pytest.mark.spec("CM-16-021")
     @pytest.mark.spec("CM-11-043")
-    def test_second_accept_after_join_is_refused_and_commits_nothing(self):
+    def test_second_accept_after_join_is_refused_and_commits_nothing(
+        self,
+    ) -> None:
         dl, _ = _seed_dl_for_case_actor()
         assert self._accept(dl).disposition is HandlerDisposition.APPLIED
         record = self._record(dl)
@@ -913,7 +973,9 @@ class TestAcceptRefusesAnInviteeThatCannotBeInvited:
 
     @pytest.mark.spec("CM-16-021")
     @pytest.mark.spec("CM-11-043")
-    def test_accept_for_a_closed_invitee_is_refused_and_commits_nothing(self):
+    def test_accept_for_a_closed_invitee_is_refused_and_commits_nothing(
+        self,
+    ) -> None:
         from vultron.core.models.dimensions import RmDimension
         from vultron.core.models.participant_status import ParticipantStatus
         from vultron.core.states.rm import RM
@@ -942,10 +1004,10 @@ class TestAcceptRefusesAnInviteeThatCannotBeInvited:
 class TestRejectOfferCaseParticipantReceivedUseCase:
     def _event(
         self,
-        origin: str | None = RECOMMENDATION_ID,
+        in_reply_to: str | None = RECOMMENDATION_ID,
         at: SqliteDataLayer | None = None,
     ) -> RejectOfferCaseParticipantReceivedEvent:
-        offer = _build_offer_activity(origin=origin)
+        offer = _build_offer_activity(in_reply_to=in_reply_to)
         reject = reject_case_participant_offer_activity(
             offer,
             target=_case_ref(CASE_ID),
@@ -958,7 +1020,7 @@ class TestRejectOfferCaseParticipantReceivedUseCase:
             received_event(reject, at=at),
         )
 
-    def test_executes_without_error(self):
+    def test_executes_without_error(self) -> None:
         dl, _ = _seed_dl_for_case_actor()
         event = self._event(at=dl)
         result = run_in_act(
@@ -974,7 +1036,9 @@ class TestRejectOfferCaseParticipantReceivedUseCase:
 
     @pytest.mark.spec("CM-16-007")
     @pytest.mark.spec("CS-08-001")
-    def test_refuses_a_recommendation_it_never_recorded(self, caplog):
+    def test_refuses_a_recommendation_it_never_recorded(
+        self, caplog: pytest.LogCaptureFixture
+    ) -> None:
         """The Reject mirror of the Accept case: no recommender, no notification."""
         dl, _ = _seed_dl_for_case_actor()
         _forget_recommendation(dl)
@@ -1000,15 +1064,15 @@ class TestRejectOfferCaseParticipantReceivedUseCase:
 
     @pytest.mark.spec("CM-16-007")
     @pytest.mark.spec("CS-08-001")
-    def test_refuses_an_offer_that_names_no_recommendation(self):
-        """An inner Offer without ``origin`` names no recommendation at all.
+    def test_refuses_an_offer_that_names_no_recommendation(self) -> None:
+        """An inner Offer without ``inReplyTo`` names no recommendation.
 
-        CM-16-004 puts the original recommender's Offer id in ``origin``; with
-        no ``origin`` there is nothing to look the recommender up by.  Before
+        CM-16-004 names the original recommender's Offer in ``inReplyTo``;
+        with none there is nothing to look the recommender up by.  Before
         #3877 the absent id travelled into the BT as ``""``.
         """
         dl, _ = _seed_dl_for_case_actor()
-        event = self._event(origin=None, at=dl)
+        event = self._event(in_reply_to=None, at=dl)
         result = run_in_act(
             RejectOfferCaseParticipantReceivedUseCase(
                 dl,
@@ -1025,7 +1089,7 @@ class TestRejectOfferCaseParticipantReceivedUseCase:
     @pytest.mark.spec("CM-16-019")
     @pytest.mark.spec("CLP-10-018")
     @pytest.mark.spec("CLP-10-005")
-    def test_refuses_an_offer_it_never_recorded(self):
+    def test_refuses_an_offer_it_never_recorded(self) -> None:
         """A Reject naming an Offer this store never recorded has nobody to name.
 
         ``RejectActorRecommendation`` carries the recommended actor, which is
@@ -1058,7 +1122,7 @@ class TestRejectOfferCaseParticipantReceivedUseCase:
         _assert_refused_in_tree_as_unrecorded(dl, result, reject.id_)
 
     @pytest.mark.spec("CM-16-019")
-    def test_recommended_actor_comes_from_the_recorded_offer(self):
+    def test_recommended_actor_comes_from_the_recorded_offer(self) -> None:
         """The Reject's copy of the Offer names someone else; it is ignored."""
         forged_id = "https://example.org/actors/forged-invitee"
         dl, _ = _seed_dl_for_case_actor()
@@ -1094,7 +1158,9 @@ class TestRejectOfferCaseParticipantReceivedUseCase:
         assert RECOMMENDED_ID in notices[0]
         assert forged_id not in notices[0]
 
-    def test_never_fabricates_the_local_actor(self, caplog):
+    def test_never_fabricates_the_local_actor(
+        self, caplog: pytest.LogCaptureFixture
+    ) -> None:
         """There is no "no local actor" case to skip for (ADR-0073).
 
         A DataLayer always belongs to exactly one actor, so "who am I?" always
@@ -1121,7 +1187,7 @@ class TestRejectOfferCaseParticipantReceivedUseCase:
         assert "no local actor" not in messages
         assert "'unknown'" not in messages
 
-    def test_recommender_notified_via_core_state(self):
+    def test_recommender_notified_via_core_state(self) -> None:
         """AC-5: recommender notification emitted on reject; recommender from core state.
 
         Seeds the ActorRecommendationRecord and asserts that
@@ -1164,7 +1230,7 @@ class TestRejectOfferCaseParticipantReceivedUseCase:
 # ---------------------------------------------------------------------------
 
 
-def _answer_to_an_unrecorded_offer(verb: str) -> Any:
+def _answer_to_an_unrecorded_offer(verb: str) -> as_Accept | as_Reject:
     """An Accept or Reject of an Offer the CASE_MANAGER never recorded."""
     build = (
         accept_case_participant_offer_activity
@@ -1210,7 +1276,7 @@ def test_with_both_unrecorded_each_answer_reports_its_first_lookup(
     result = run_in_act(
         _ANSWER_USE_CASES[verb](
             dl,
-            received_event(activity, at=dl),  # type: ignore[arg-type]
+            received_event(activity, at=dl),
             trigger_activity=TriggerActivityAdapter(dl),
             wire_render_port=As2WireRenderAdapter(),
             sync_port=SyncActivityAdapter(dl),
@@ -1328,7 +1394,7 @@ class TestRolesFromStoredOffer:
             case_id=AC1_CASE_ID,
             actor=AC1_CASE_ACTOR_ID,
             to=[AC1_CASE_OWNER_ID],
-            origin=RECOMMENDATION_ID,
+            in_reply_to=RECOMMENDATION_ID,
             roles=roles,
             at=authored_at(),
         )
@@ -1352,7 +1418,7 @@ class TestRolesFromStoredOffer:
         return dl, event
 
     @pytest.mark.spec("CM-16-018")
-    def test_invite_carries_roles_from_stored_offer(self):
+    def test_invite_carries_roles_from_stored_offer(self) -> None:
         """Roles from the stored Offer are threaded into the emitted Invite.
 
         ISSUE-1745: when CaseActor receives Accept(Offer(CaseParticipant[VENDOR])),
@@ -1401,7 +1467,7 @@ class TestRolesFromStoredOffer:
     )
     def test_an_accept_of_an_offer_naming_an_authority_role_is_refused(
         self, authority_role: str
-    ):
+    ) -> None:
         """An approved suggestion never yields an authority role (CM-20-006).
 
         The recorded Offer names ``CASE_MANAGER`` or ``CASE_OWNER`` for the
@@ -1450,7 +1516,7 @@ class TestRolesFromStoredOffer:
         assert len(dl.outbox_list()) == outbox_before + 1, dl.outbox_list()
 
     @pytest.mark.spec("CM-16-018")
-    def test_participant_case_roles_vendor_after_full_round_trip(self):
+    def test_participant_case_roles_vendor_after_full_round_trip(self) -> None:
         """Full round-trip: Accept(Invite) creates participant with VENDOR role.
 
         ISSUE-1745: after the fix, participant.case_roles should be [VENDOR]
@@ -1532,17 +1598,17 @@ class TestAcceptOfferCaseParticipantRolesThreading:
     """AC-1/AC-2 (ISSUE-1406): roles threading through suggest-actor received path.
 
     AC-1: Full round-trip — Accept(Offer(CaseParticipant[roles])) →
-          EmitInviteActorToCaseNode (roles=None, no blackboard key) →
+          EmitRecordedInviteNode (the recorded Offer's roles) →
           stub Invite stored with roles=None → Accept(Invite) →
           CaseParticipant.case_roles == [].
 
-    AC-2: Confirm that EmitInviteActorToCaseNode with no ``suggested_roles``
-          blackboard key passes roles=None to invite_actor_to_case(), verifying
+    AC-2: Confirm that the stub Invite with no recorded roles passes
+          roles=None to invite_actor_to_case(), verifying
           no silent default substitution (ADR-0032 BT-HELPER-01).
     """
 
     @staticmethod
-    def _ac1_offer(roles: list | None = None):
+    def _ac1_offer(roles: list | None = None) -> as_Offer:
         """The ``Offer(CaseParticipant)`` for the AC1 invitee, by its fixed id."""
         extra: dict[str, Any] = {"roles": roles} if roles else {}
         return offer_case_participant_activity(
@@ -1553,7 +1619,7 @@ class TestAcceptOfferCaseParticipantRolesThreading:
             id_=OFFER_ID,
             # CM-16-004: the transformed Offer names the recommendation it
             # answers; without it the CASE_MANAGER has nobody to notify.
-            origin=RECOMMENDATION_ID,
+            in_reply_to=RECOMMENDATION_ID,
             **extra,
             at=authored_at(),
         )
@@ -1585,7 +1651,7 @@ class TestAcceptOfferCaseParticipantRolesThreading:
         )
 
     @pytest.mark.spec("CM-16-023")
-    def test_invite_roles_are_the_recorded_offers_not_the_replys(self):
+    def test_invite_roles_are_the_recorded_offers_not_the_replys(self) -> None:
         """The Invite carries the recorded roles, not the reply's forged ones.
 
         The reply's copy of the Offer adds CASE_OWNER; the Invite still names
@@ -1622,7 +1688,7 @@ class TestAcceptOfferCaseParticipantRolesThreading:
 
     @pytest.mark.spec("CM-11-049")
     @pytest.mark.spec("CM-11-019")
-    def test_participant_case_roles_empty_refused_per_cm11019(self):
+    def test_participant_case_roles_empty_refused_per_cm11019(self) -> None:
         """CM-11-019: Accept(Offer) with empty roles is REFUSED.
 
         Store an Offer whose CaseParticipant carries ``case_roles=[]``.
@@ -1643,7 +1709,7 @@ class TestAcceptOfferCaseParticipantRolesThreading:
             actor=AC1_CASE_ACTOR_ID,
             to=[AC1_CASE_OWNER_ID],
             id_=OFFER_ID,
-            origin=RECOMMENDATION_ID,
+            in_reply_to=RECOMMENDATION_ID,
             roles=[],
             at=authored_at(),
         )
@@ -1683,7 +1749,7 @@ class TestAcceptOfferCaseParticipantRolesThreading:
         )
 
     @pytest.mark.spec("CM-16-023")
-    def test_participant_takes_only_the_recorded_roles(self):
+    def test_participant_takes_only_the_recorded_roles(self) -> None:
         """Full round trip: the admitted participant holds the recorded roles.
 
         The reply's forged CASE_OWNER never reaches the Invite, so the invitee
@@ -1693,7 +1759,7 @@ class TestAcceptOfferCaseParticipantRolesThreading:
 
     def _test_participant_case_roles_empty_after_full_round_trip_invite_obj(
         self,
-    ):
+    ) -> None:
         """Helper: find the Invite stored during step 1 of the round-trip."""
 
         dl = _seed_dl_for_ac1()
@@ -1787,7 +1853,9 @@ class TestOfferCaseParticipantDecisionsAtNonCaseManager:
 
     @pytest.mark.spec("BT-17-001")
     @pytest.mark.spec("HP-01-005")
-    def test_accept_at_non_case_manager_is_refused_and_queues_nothing(self):
+    def test_accept_at_non_case_manager_is_refused_and_queues_nothing(
+        self,
+    ) -> None:
         dl = self._seed()
         accept = accept_case_participant_offer_activity(
             _build_offer_activity(),
@@ -1823,7 +1891,9 @@ class TestOfferCaseParticipantDecisionsAtNonCaseManager:
 
     @pytest.mark.spec("BT-17-001")
     @pytest.mark.spec("HP-01-005")
-    def test_reject_at_non_case_manager_is_refused_and_queues_nothing(self):
+    def test_reject_at_non_case_manager_is_refused_and_queues_nothing(
+        self,
+    ) -> None:
         dl = self._seed()
         reject = reject_case_participant_offer_activity(
             _build_offer_activity(),
@@ -1859,7 +1929,9 @@ class TestOfferCaseParticipantDecisionsAtNonCaseManager:
 
     @pytest.mark.spec("ARCH-24-001")
     @pytest.mark.spec("HP-01-005")
-    def test_a_second_manager_record_is_refused_not_silently_applied(self):
+    def test_a_second_manager_record_is_refused_not_silently_applied(
+        self,
+    ) -> None:
         """A roster with two CASE_MANAGER records gives one answer (#5041).
 
         The path stage admits on the role and the tree's CASE_MANAGER gates
@@ -1942,7 +2014,7 @@ class TestOfferCaseParticipantAtACaseWithNoManager:
 
     @pytest.mark.spec("CM-24-014")
     @pytest.mark.spec("HP-01-005")
-    def test_offer_receipt_at_a_case_with_no_manager_is_refused(self):
+    def test_offer_receipt_at_a_case_with_no_manager_is_refused(self) -> None:
         dl = self._seed_without_a_manager()
         offer = _build_offer_activity()
         event = cast(
@@ -1968,7 +2040,9 @@ class TestOfferCaseParticipantAtACaseWithNoManager:
 
     @pytest.mark.spec("HP-01-005")
     @pytest.mark.spec("HP-01-039")
-    def test_offer_receipt_at_a_store_without_the_case_is_refused(self):
+    def test_offer_receipt_at_a_store_without_the_case_is_refused(
+        self,
+    ) -> None:
         """No replica of the case is the no-case path, which the Offer omits.
 
         Before the path stage this handler read its own
@@ -2037,7 +2111,7 @@ def _seed_a_recommendation_at_the_case_manager() -> tuple[
         target=_case_ref(CASE_ID),
         actor=RECOMMENDER_ID,
         to=[CASE_ACTOR_ID],
-        suggested_roles=["vendor"],
+        roles=["vendor"],
         at=authored_at(),
     )
     return dl, received_event(recommendation, at=dl)
@@ -2068,13 +2142,22 @@ class TestActorSuggestionFlowRecordsEachMessageAfterItIsSent:
     """
 
     @pytest.fixture(autouse=True)
-    def _record(self, monkeypatch):
+    def _record(self, monkeypatch: pytest.MonkeyPatch) -> None:
         from test.support.ledger import record_sends_and_commits
 
         self.events = record_sends_and_commits(monkeypatch, CASE_ACTOR_ID)
 
     @staticmethod
-    def _execute(use_case_class, dl, event):
+    def _execute(
+        use_case_class: type[
+            OfferActorToCaseReceivedUseCase
+            | AcceptOfferCaseParticipantReceivedUseCase
+            | RejectOfferCaseParticipantReceivedUseCase
+        ],
+        dl: SqliteDataLayer,
+        # The event's type follows use_case_class, a union of use cases.
+        event: Any,  # noqa: ANN401 - no one type fits every use case here
+    ) -> None:
         result = run_in_act(
             use_case_class(
                 dl,
@@ -2087,7 +2170,9 @@ class TestActorSuggestionFlowRecordsEachMessageAfterItIsSent:
         assert result.disposition is HandlerDisposition.APPLIED, result
 
     @pytest.mark.spec("CM-16-010")
-    def test_step_1_the_forward_to_the_owner_is_queued_then_recorded(self):
+    def test_step_1_the_forward_to_the_owner_is_queued_then_recorded(
+        self,
+    ) -> None:
         from vultron.core.use_cases.received.actor.suggest import (
             OfferActorToCaseReceivedUseCase,
         )
@@ -2102,7 +2187,9 @@ class TestActorSuggestionFlowRecordsEachMessageAfterItIsSent:
         )
 
     @pytest.mark.spec("CM-16-010")
-    def test_step_3_the_owners_accept_is_recorded_then_each_answer(self):
+    def test_step_3_the_owners_accept_is_recorded_then_each_answer(
+        self,
+    ) -> None:
         dl, _ = _seed_dl_for_case_actor()
         event = TestAcceptOfferCaseParticipantReceivedUseCase()._event_with_stored_offer(
             dl
@@ -2117,7 +2204,9 @@ class TestActorSuggestionFlowRecordsEachMessageAfterItIsSent:
         )
 
     @pytest.mark.spec("CM-16-010")
-    def test_step_3_the_owners_reject_is_recorded_then_its_answer(self):
+    def test_step_3_the_owners_reject_is_recorded_then_its_answer(
+        self,
+    ) -> None:
         dl, _ = _seed_dl_for_case_actor()
         event = TestRejectOfferCaseParticipantReceivedUseCase()._event(at=dl)
 
@@ -2132,7 +2221,9 @@ class TestActorSuggestionFlowRecordsEachMessageAfterItIsSent:
 @pytest.mark.spec("CM-16-006")
 @pytest.mark.spec("DL-06-004")
 @pytest.mark.parametrize("verb", ["accept", "reject"])
-def test_the_deferred_answer_embeds_the_recommendation_as_received(verb):
+def test_the_deferred_answer_embeds_the_recommendation_as_received(
+    verb: str,
+) -> None:
     """After the Case Owner decides, the CASE_MANAGER's answer to the
     recommender embeds the recommendation exactly as it arrived (CM-16-006
     step 3, DL-06-004), never a rebuild of it."""
@@ -2184,7 +2275,16 @@ class TestActorSuggestionAnswersAreSentOnceOnRetry:
     """
 
     @staticmethod
-    def _run(use_case_class, dl, event):
+    def _run(
+        use_case_class: type[
+            OfferActorToCaseReceivedUseCase
+            | AcceptOfferCaseParticipantReceivedUseCase
+            | RejectOfferCaseParticipantReceivedUseCase
+        ],
+        dl: SqliteDataLayer,
+        # The event's type follows use_case_class, a union of use cases.
+        event: Any,  # noqa: ANN401 - no one type fits every use case here
+    ) -> HandlerResult:
         return run_in_act(
             use_case_class(
                 dl,
@@ -2215,7 +2315,16 @@ class TestActorSuggestionAnswersAreSentOnceOnRetry:
         ]
 
     def _retry_after_a_failed_commit(
-        self, use_case_class, dl, event, semantic_type
+        self,
+        use_case_class: type[
+            OfferActorToCaseReceivedUseCase
+            | AcceptOfferCaseParticipantReceivedUseCase
+            | RejectOfferCaseParticipantReceivedUseCase
+        ],
+        dl: SqliteDataLayer,
+        # The event's type follows use_case_class, a union of use cases.
+        event: Any,  # noqa: ANN401 - no one type fits every use case here
+        semantic_type: str,
     ) -> str:
         from test.support.ledger import fail_commits
         from vultron.core.behaviors.sync import commit_tree
@@ -2254,7 +2363,7 @@ class TestActorSuggestionAnswersAreSentOnceOnRetry:
 
     @pytest.mark.spec("OX-06-002")
     @pytest.mark.spec("CM-16-010")
-    def test_the_forwarded_offer_is_sent_once(self):
+    def test_the_forwarded_offer_is_sent_once(self) -> None:
         from vultron.core.use_cases.received.actor.suggest import (
             OfferActorToCaseReceivedUseCase,
         )
@@ -2270,7 +2379,7 @@ class TestActorSuggestionAnswersAreSentOnceOnRetry:
 
     @pytest.mark.spec("OX-06-002")
     @pytest.mark.spec("CM-16-010")
-    def test_accept_actor_recommendation_is_sent_once(self):
+    def test_accept_actor_recommendation_is_sent_once(self) -> None:
         dl, _ = _seed_dl_for_case_actor()
         event = TestAcceptOfferCaseParticipantReceivedUseCase()._event_with_stored_offer(
             dl
@@ -2285,7 +2394,7 @@ class TestActorSuggestionAnswersAreSentOnceOnRetry:
 
     @pytest.mark.spec("OX-06-002")
     @pytest.mark.spec("CM-16-010")
-    def test_reject_actor_recommendation_is_sent_once(self):
+    def test_reject_actor_recommendation_is_sent_once(self) -> None:
         dl, _ = _seed_dl_for_case_actor()
         event = TestRejectOfferCaseParticipantReceivedUseCase()._event(at=dl)
 
@@ -2308,7 +2417,7 @@ class TestAFailedAnswerCommitDoesNotFallThrough:
 
     @pytest.mark.spec("BT-14-001")
     @pytest.mark.spec("CM-16-010")
-    def test_the_already_participant_accept_is_the_only_send(self):
+    def test_the_already_participant_accept_is_the_only_send(self) -> None:
         from test.core.use_cases.received.conftest import (
             seed_case_participant,
         )

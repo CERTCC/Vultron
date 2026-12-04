@@ -56,7 +56,7 @@ The table below shows which kind each part of the case state is.
 !!! note "Embargo register and consent rows"
 
     The embargo register is the list of every embargo that anyone proposed for the case.
-    Each entry in the register has a status, such as proposed, active, or ended.
+    Each embargo in the register stores its own status, such as proposed, active, or ended (ADR-0212).
     The case derives its EM state from the statuses in the register.
 
     A consent row records the answer of one participant to one embargo in the register.
@@ -111,7 +111,7 @@ The Case Owner is the participant that created the case, or that later received 
 | Vendor awareness, fix ready | The vendor | The vendor's status update, `Add(ParticipantStatus)`, with a new fix-path state |
 | Fix deployed | The deployer | A status update with a new deployment state, sent by the deployer, or by the CASE_MANAGER or the Case Owner for the deployer |
 | Public awareness, public exploit, attacks observed | The case | The CASE_MANAGER's own `Add(CaseStatus)`, written when the CASE_MANAGER accepts a participant's report as the state of the case (adoption) |
-| Embargo proposed, accepted, rejected, ended | The case | The proposal's `Invite(EmbargoEvent)`, the answers to the proposal, and the termination's `Remove(EmbargoEvent)` |
+| Embargo proposed, accepted, rejected, ended | The case | The proposal's `Invite(EmbargoEvent)`, the answers to the proposal, and the termination's `Update(EmbargoEvent{status: TERMINATED})` |
 | Invited to an embargo | The participant, per embargo | The CASE_MANAGER's `Update(EmbargoConsent)` that sets the participant's consent row to `INVITED`, with the RSVP deadline of the Invite |
 | Consent given, refused, or timed out | The participant, per embargo | The participant's `Accept` or `Reject` of the embargo Invite, or the CASE_MANAGER's `Update(EmbargoConsent)` |
 | A note added or removed | The case | The `Add` or `Remove` of the note |
@@ -197,7 +197,7 @@ The claimed time of the termination is also the time that the CASE_MANAGER handl
 
 The record keeps each deadline.
 The embargo carries its end time, and the Invite carries its RSVP deadline.
-Each termination records its reason, and `END_TIME_REACHED` is the reason for an embargo that ended because its end time passed.
+Each termination records its cause, and `END_TIME_REACHED` is the cause for an embargo that ended because its end time passed.
 For an `END_TIME_REACHED` termination, the end time on the embargo is the actual end of the embargo.
 The commit stamp of the termination is only the latest possible end.
 
@@ -338,6 +338,8 @@ For embargo times, the measure connects the embargo register and the consent row
     The table names each actor and object by a display name, never by a bare identifier.
     It words each event with the phrase that the semantic registry gives its semantic type.
     The command fails with an error when a file is missing, when the files it is given hold no ledger entry, or when they do not hold the case it is asked for.
+    The same walk gives the case narrative (`vultron/measure/history/narrative.py`), which the case shadow tool shows.
+    The narrative has one line for each entry, with its two times, its actor, its object, its phrase, and each state that the entry changed.
     From the history, the measure layer builds one case-state sequence for each participant that has a vendor-awareness event (`vultron/measure/sequences/`).
     Each sequence holds that vendor's fix-path and deployment events and the case's public-state events, in log order, and must replay as a valid start of a case history.
     The model counts the public as aware once an exploit is published, and the vendor as aware once the public is.
@@ -349,9 +351,12 @@ For embargo times, the measure connects the embargo register and the consent row
     The standing record puts these results together for one case at its last entry (`vultron/measure/standing/`).
     It gives each participant's report-management state, and each vendor's case state and score.
     It gives the case's embargo-management state, which it derives from the embargo register that the ledger's steps rebuild, and the case's public state.
-    It marks each desideratum as met, broken or open for each vendor.
-    A desideratum is met when every history that the vendor's sequence can still become meets it, and broken when none of them does.
+    For each vendor, it marks each desideratum of the vendor's scope as met, broken or open.
+    The scope holds the twelve original desiderata, the report-handling desiderata and the embargo desiderata, with each group of equivalent desiderata once, the same list that move advice weighs.
+    An original desideratum is met when every history that the vendor's sequence can still become meets it, and broken when none of them does.
+    An extended desideratum is met when every end that the vendor's walk can still reach meets it or never enters its scope, and broken when none of them does.
     A desideratum that orders an event the case's source cannot observe is unknown instead, because the sequence cannot say whether that event happened.
+    When the vendor's case stands in no state of the one-vendor model, its extended desiderata are not scored.
     The record lists the moves that the state machines allow from each state, and names each move by its machine and its trigger.
     Each move names the participant who can make it.
     In the record, any participant can propose an embargo, and only the Case Owner can accept, reject or end one.

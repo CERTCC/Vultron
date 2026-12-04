@@ -31,7 +31,7 @@ sequenceDiagram
 
     I->>CM: Accept(Invite(VulnerabilityCase preview)[target=Actor])
     CM->>CM: Commit ledger entry for the acceptance
-    CM->>P: Announce(CaseLedgerEntry)
+    CM->>P: Add(CaseLedgerEntry)
     CM->>CM: Record effect: RM stays Received, embargo consent AGREED
     CM->>I: Announce(VulnerabilityCase) — full case content
     CM->>I: Prior ledger entries, oldest first
@@ -101,7 +101,8 @@ from vultron.metadata.specs.docs_render import requirement_callout; print(requir
 The register rejects the revision's entry.
 EM returns to `Active` once no other revision is open.
 No consent row changes, the owner's included, and the prior terms stand.
-One case differs: when the rejected revision is the last open one and the case is already public, exploited or attacked, the same act also terminates the embargo.
+One case differs: when the rejected revision is the last open one and the case is already public or its exploit is public, the same act also terminates the embargo.
+With only attacks observed, the general rule applies: the embargo is recommended to end (VP-09-003).
 
 ```python exec="true" idprefix=""
 from vultron.metadata.specs.docs_render import requirement_callout; print(requirement_callout("MSM-07-009", "MSM-07-030", "MSM-07-033", "MSM-07-031", "MSM-07-032", "EMB-04-002"))
@@ -118,17 +119,17 @@ from vultron.metadata.specs.docs_render import requirement_callout; print(requir
 ```
 
 **After a teardown.**
-The termination's own ledger entry, fanned out as `Announce(CaseLedgerEntry)`, records the end.
-The activity that tells the other participants depends on which actor started the teardown:
+The termination's own ledger entry, fanned out as `Add(CaseLedgerEntry)`, records the end.
+The CASE_MANAGER's own termination `Update` is addressed to nobody, because the entry carries it.
+After any teardown commits, the CASE_MANAGER sends `Announce(<the termination Update>)`, with the ledgered `Update` inline ([ADR-0212](../../adr/0212-how-embargo-status-and-participant-consent-are-recorded.md)):
 
-- **A received `Remove(EmbargoEvent)`.** The Case Owner sends the CASE_MANAGER a `Remove(EmbargoEvent)` before the embargo's end time.
-  The CASE_MANAGER tears the embargo down and then sends `Announce(EmbargoEvent)` to every other active participant.
+- **A received termination `Update(EmbargoEvent)`.** The Case Owner sends the CASE_MANAGER its own `Update(EmbargoEvent{status: TERMINATED, termination})` before the embargo's end time.
+  The CASE_MANAGER admits that `Update` as the ledger entry, tears the embargo down, and then announces the Case Owner's `Update`.
 - **A teardown the CASE_MANAGER starts.** The CASE_MANAGER ends the embargo itself, by its own decision, at the end time, or in the P/X/A cascade of [§11.3 Status Adoption: One Authorization Gate](interactions.md#113-status-adoption-one-authorization-gate).
-  Its own `Remove(EmbargoEvent)` is then the notice, and it sends that activity to every other active participant.
-  No `Announce(EmbargoEvent)` follows it.
+  It then announces its own `Update`.
 
-When the teardown comes before the embargo's end time, on either path, the CASE_MANAGER also sends a direct `Remove(EmbargoEvent)` notice to each signatory the ledger fan-out does not reach.
-A teardown at the end time sends no such notice, because every signatory already knows the end time.
+The `Announce` goes to every other active participant and to each signatory the ledger fan-out does not reach.
+Such a signatory applies the end from the `Announce`; every other participant takes it from the ledger entry.
 No message is sent for consent, because none is written.
 
 ```python exec="true" idprefix=""
@@ -214,20 +215,22 @@ from vultron.metadata.specs.docs_render import requirement_callout; print(requir
 #### Side-effects
 
 After the canonical write, the CASE_MANAGER evaluates what the new canonical state requires.
-When the adopted status sets Public Aware, Exploit Public, or Attacks Observed ([§8.2 PXA — Public Aware, Exploit Public, Attacks Observed](tracking-models.md#82-pxa-public-aware-exploit-public-attacks-observed)), the CASE_MANAGER ends an active embargo in the same act.
+When the adopted status sets Public Aware or Exploit Public ([§8.2 PXA — Public Aware, Exploit Public, Attacks Observed](tracking-models.md#82-pxa-public-aware-exploit-public-attacks-observed)), the CASE_MANAGER ends an active embargo in the same act.
+When it sets Attacks Observed, the CASE_MANAGER is recommended, not required, to end an active embargo in the same act.
 
 **The check follows the canonical write, never precedes it.**
 What is written is the `CaseStatus` record that holds the case's shared EM and PXA values.
 The check reads that written record, so the side-effect always follows from canonical state, not from an unadopted claim.
 
 ```python exec="true" idprefix=""
-from vultron.metadata.specs.docs_render import requirement_callout; print(requirement_callout("RSH-03-001"))
+from vultron.metadata.specs.docs_render import requirement_callout; print(requirement_callout("RSH-03-001", "VP-09-003"))
 ```
 
 !!! note "One authorization covers the teardown"
     The adoption gate is the only authorization point.
     The Case Owner's authorization of a non-owner's P, X or A value, or the Case Owner's own report of it, also authorizes the embargo teardown that the value calls for.
-    No second approval is asked, so the case never settles with public awareness, a public exploit or observed attacks beside an active embargo, which the cross-machine invariants of [§8.3 Case State as a Compound Tuple](tracking-models.md#83-case-state-as-a-compound-tuple) forbid.
+    No second approval is asked, so the case never settles with public awareness or a public exploit beside an active embargo, which the cross-machine invariants of [§8.3 Case State as a Compound Tuple](tracking-models.md#83-case-state-as-a-compound-tuple) forbid.
+    Observed attacks beside an active embargo are allowed, but the embargo is recommended to end (VP-09-003).
     The invariants are judged when each CASE_MANAGER act commits: inside the adopting act, the adopted status is recorded just before the termination.
     A policy that must delay a teardown decides at adoption, by not adopting yet.
     If the teardown fails for another reason, the reference implementation records the contradiction as a diagnostic note on the case rather than leaving it silent.

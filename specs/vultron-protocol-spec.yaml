@@ -2096,7 +2096,7 @@ groups:
     statement: >-
       Recipients SHOULD acknowledge the $E*$ messages they receive. Once a case exists,
       the acknowledgment ($EK$) is the CASE_MANAGER's ledger entry for the message,
-      fanned out to the participants as `Announce(CaseLedgerEntry)`; no $EK$ message
+      fanned out to the participants as `Add(CaseLedgerEntry)`; no $EK$ message
       exists (EP-09-009).
     rationale: >-
       An embargo message changes what participants may disclose. Acknowledging it tells
@@ -2151,7 +2151,8 @@ groups:
       obligation: CM-02-005 already restricts terminating an active embargo to the Case
       Owner as a MUST.
     verification: >-
-      Tests marked `VP-11-006` deliver a `Remove(EmbargoEvent)` to the CASE_MANAGER with
+      Tests marked `VP-11-006` deliver a termination `Update(EmbargoEvent)` to the
+      CASE_MANAGER with
       attacks known ($q^{cs} \in \cdots A$) and with none. They assert that one from a
       participant other than the Case Owner is `REFUSED` with the embargo still active,
       and that the Case Owner's is applied and exits the embargo.
@@ -2219,7 +2220,8 @@ groups:
       Split from VP-11-002 and VP-11-006 (#5298, MS-03-001).
     verification: >-
       Tests marked `VP-11-011` assert that the CASE_MANAGER applies the Case Owner's
-      `Remove(EmbargoEvent)` and exits the embargo, and that a managing owner's
+      termination `Update(EmbargoEvent)` and exits the embargo, and that a managing
+      owner's
       termination is committed to the ledger and fanned out to every other participant,
       whose replica then exits the embargo.
     stories:
@@ -2249,7 +2251,8 @@ groups:
     verification: >-
       Tests marked `VP-11-012` assert that a participant other than the Case Owner
       leaves the case-level embargo active: its terminate trigger only asks the
-      CASE_MANAGER, its `Remove(EmbargoEvent)` is `REFUSED` by the CASE_MANAGER, and at
+      CASE_MANAGER, its termination `Update(EmbargoEvent)` is `REFUSED` by the
+      CASE_MANAGER, and at
       P/X/A it answers a revision with ER and never emits ET.
     stories:
     - story_2022_018
@@ -2545,7 +2548,7 @@ groups:
       and the CASE_MANAGER, the single writer of case state, carries it out.
     verification: >-
       `test/core/use_cases/received/test_embargo_ending_notices.py`
-      (`test_owner_termination_sends_et_to_each_unreached_signatory`) confirms
+      (`test_owner_termination_announces_to_each_unreached_signatory`) confirms
       the CASE_MANAGER carries out the Case Owner's termination, with departed
       signatories among those it notifies.
     stories:
@@ -2633,11 +2636,12 @@ groups:
     priority: SHOULD
     kind: protocol
     statement: >-
-      Participants SHOULD accept reasonable extension proposals to allow trailing Vendors
-      to catch up before publication when possible
+      Participants SHOULD accept reasonable extension proposals to allow Vendors whose
+      fixes are not ready yet to catch up before publication when possible
     rationale: >-
-      Publishing before all vendors are ready leaves the trailing vendors' users
-      exposed. A reasonable extension can let everyone release together.
+      Publishing before all vendors are ready leaves the users of vendors whose fixes
+      are not ready yet exposed. A reasonable extension can let everyone release
+      together.
     stories:
     - story_2022_104
   - id: VP-14-010
@@ -2694,12 +2698,12 @@ groups:
     priority: MAY
     kind: protocol
     statement: >-
-      In MPCVD cases where some Vendors reach Fix Ready before others, Participants MAY propose
-      an embargo extension to allow trailing Vendors to catch up before publication
+      When some Vendors reach Fix Ready before others, Participants MAY propose an embargo
+      extension so the others can catch up before publication
     rationale: >-
       When some vendors are ready earlier, publishing at once would leave the other
       vendors' users exposed. An extension proposal lets participants choose to give the
-      trailing vendors time.
+      other vendors time.
     stories:
     - story_2022_080
     - story_2022_105
@@ -2867,14 +2871,15 @@ groups:
     kind: protocol
     statement: >-
       A participant MUST update its local case replica only by replaying ledger entries
-      from `Announce(CaseLedgerEntry)` fan-out.
+      from `Add(CaseLedgerEntry)` fan-out.
     rationale: >-
       Ledger replay is the intended propagation mechanism for keeping participant
       replicas consistent with canonical case state, in the ledger's order.
     verification: >-
       `test/core/use_cases/received/test_embargo_ending_notices.py`
-      (`test_active_replica_takes_a_termination_from_the_ledger_not_the_remove`)
-      confirms an active replica keeps its embargo on the `Remove` and takes the
+      (`test_active_replica_takes_a_termination_from_the_ledger_not_the_announce`)
+      confirms an active replica keeps its embargo on the direct termination `Update`
+      and takes the
       teardown from the ledger entry.
     relationships:
     - rel_type: satisfies
@@ -2900,7 +2905,7 @@ groups:
       `test/core/use_cases/received/test_note.py::TestNoteUseCases::test_add_note_commits_log_entry_when_sync_port_provided`
       confirms the path from the CASE_MANAGER on: a note a participant sends to
       the CASE_MANAGER is committed as a CaseLedgerEntry and broadcast to the
-      participants in an `Announce` of that entry. The first step, a participant
+      participants in an `Add` of that entry. The first step, a participant
       addressing the CASE_MANAGER alone, is the PCR-08-001 rule this one refines,
       and its own tests check it.
     relationships:
@@ -2939,8 +2944,8 @@ groups:
     verification: >-
       `test/core/use_cases/received/test_note.py::TestNoteUseCases::test_add_note_commits_log_entry_when_sync_port_provided`
       confirms that a participant's note is committed as a CaseLedgerEntry, that
-      the entry is already in the ledger store when each `Announce` of it is
-      queued, and that the `Announce` fanned out to the participants carries that
+      the entry is already in the ledger store when each `Add` of it is
+      queued, and that the `Add` fanned out to the participants carries that
       committed entry.
     relationships:
     - rel_type: refines

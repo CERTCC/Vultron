@@ -39,7 +39,6 @@ function participantStatus(): Record<string, unknown> {
     attributedTo: 'http://actor1:7999/api/v2/actors/actor1',
     rmState: 'ACCEPTED',
     vfState: 'Vf',
-    caseEngagement: true,
     cvdRole: ['VENDOR'],
   }
 }
@@ -51,7 +50,7 @@ function entry(object: unknown = participantStatus()): Record<string, unknown> {
     id: `${CASE}/log/1`,
     type: 'CaseLedgerEntry',
     published: '2026-01-01T00:00:01.000000+00:00',
-    caseId: CASE,
+    context: CASE,
     logIndex: 1,
     logObjectId: `${CASE}/activity/1`,
     semanticType: 'add_participant_status_to_participant',
@@ -188,9 +187,26 @@ describe('ledgerLineProblems', () => {
     ])
   })
 
+  it('checks a status\'s tracking IDs as a set keyed on value', () => {
+    const trackingIds = [{ value: 'SEC-1234', tracker: 'PSIRT' }, { value: '48812' }]
+    expect(ledgerLineProblems(entry({ ...participantStatus(), trackingIds }))).toEqual([])
+    const repeated = [{ value: 'SEC-1234', tracker: 'PSIRT' }, { value: 'SEC-1234', tracker: 'Eng' }]
+    expect(ledgerLineProblems(entry({ ...participantStatus(), trackingIds: repeated }))).toEqual([
+      'payloadSnapshot.object.trackingIds: more than one item holds value "SEC-1234"',
+    ])
+    expect(ledgerLineProblems(entry({ ...participantStatus(), trackingIds: [{ tracker: 'PSIRT' }] }))).toEqual([
+      'payloadSnapshot.object.trackingIds[0].value: missing (ParticipantTrackingId requires it)',
+    ])
+  })
+
   it('refuses a wrong boolean, a wrong type literal and a non-object status', () => {
-    expect(ledgerLineProblems(entry({ ...participantStatus(), caseEngagement: 'yes' }))).toEqual([
-      'payloadSnapshot.object.caseEngagement: expected a boolean, got "yes"',
+    const record = {
+      type: 'CaseParticipant',
+      published: '2026-01-01T00:00:00.000000+00:00',
+      joined: 'yes',
+    }
+    expect(ledgerLineProblems(entry(record))).toEqual([
+      'payloadSnapshot.object.joined: expected a boolean, got "yes"',
     ])
     expect(ledgerLineProblems({ ...entry(), type: 'Activity' })).toEqual([
       'type: expected "CaseLedgerEntry", got "Activity"',
@@ -207,10 +223,18 @@ describe('ledgerLineProblems', () => {
   it('requires on a payload status only what the model cannot go without', () => {
     const status = participantStatus()
     delete status.context
-    delete status.caseEngagement
+    delete status.cvdRole
     expect(ledgerLineProblems(entry(status))).toEqual([
       'payloadSnapshot.object.context: missing (ParticipantStatus requires it)',
     ])
+  })
+
+  it('checks an object sent with a type list by its own type, the first term', () => {
+    const status: Record<string, unknown> = { ...participantStatus(), type: ['ParticipantStatus', 'Object'] }
+    delete status.context
+    expect(ledgerLineProblems(entry(status))).toContain(
+      'payloadSnapshot.object.context: missing (ParticipantStatus requires it)',
+    )
   })
 
   it('requires the sender time of a received CaseStatus', () => {
@@ -237,15 +261,15 @@ describe('ledgerLineProblems', () => {
   })
 
   it('finds a status at any depth of the payload, such as a participant list', () => {
-    const target = {
+    const record = {
       type: 'CaseParticipant',
       published: '2026-01-01T00:00:00.000000+00:00',
       participantStatuses: [participantStatus(), { ...participantStatus(), rmState: 'DONE' }],
     }
     const line = entry()
-    line.payloadSnapshot = { type: 'Add', object: participantStatus(), target }
+    line.payloadSnapshot = { type: 'Create', object: record }
     expect(ledgerLineProblems(line)).toEqual([
-      'payloadSnapshot.target.participantStatuses[1].rmState: "DONE" is not a RmState ' +
+      'payloadSnapshot.object.participantStatuses[1].rmState: "DONE" is not a RmState ' +
         '(START, RECEIVED, INVALID, VALID, DEFERRED, ACCEPTED, CLOSED)',
     ])
   })
@@ -268,7 +292,7 @@ describe('ledgerLineProblems', () => {
   })
 
   it('reports every problem of a line, not only the first', () => {
-    const line = { ...entry({ ...participantStatus(), rmState: 1 }), logIndex: -0.5, caseId: 3 }
+    const line = { ...entry({ ...participantStatus(), rmState: 1 }), logIndex: -0.5, context: 3 }
     expect(ledgerLineProblems(line)).toHaveLength(3)
   })
 })

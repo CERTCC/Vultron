@@ -74,7 +74,7 @@ def _declared_dependencies() -> list[str]:
     return declared
 
 
-def test_dependency_discovery_is_not_vacuous():
+def test_dependency_discovery_is_not_vacuous() -> None:
     """A ratchet that resolves no targets must fail, not pass (DF-09-009)."""
     declared = _declared_dependencies()
     assert declared, (
@@ -85,7 +85,7 @@ def test_dependency_discovery_is_not_vacuous():
 
 
 @pytest.mark.parametrize("library", RETIRED_RDF_LIBRARIES)
-def test_rdf_library_is_not_a_declared_dependency(library: str):
+def test_rdf_library_is_not_a_declared_dependency(library: str) -> None:
     """IMPLTS-06-003: neither library may be declared, in any group."""
     offenders = [
         entry
@@ -101,7 +101,7 @@ def test_rdf_library_is_not_a_declared_dependency(library: str):
 
 
 @pytest.mark.parametrize("library", RETIRED_RDF_LIBRARIES)
-def test_rdf_library_is_not_imported(library: str):
+def test_rdf_library_is_not_imported(library: str) -> None:
     """No module under vultron/ or test/ may import either library.
 
     Reads the shared corpus rather than walking the tree, per TB-13-003 — this
@@ -137,7 +137,7 @@ def test_rdf_library_is_not_imported(library: str):
         "rdflib",
     ],
 )
-def test_dependency_name_parses_every_specifier_form(entry: str):
+def test_dependency_name_parses_every_specifier_form(entry: str) -> None:
     """Negative control: no PEP 508 spelling of a retired name slips past."""
     assert _dependency_name(entry) == "rdflib"
 
@@ -152,17 +152,17 @@ def test_dependency_name_parses_every_specifier_form(entry: str):
         "import rdflib as rdf\n",
     ],
 )
-def test_import_detection_catches_every_import_form(source: str):
+def test_import_detection_catches_every_import_form(source: str) -> None:
     """Negative control: both statement forms are caught, not only ``import``."""
     assert _imports("rdflib", source)
 
 
-def test_import_detection_ignores_prose_and_lookalikes():
+def test_import_detection_ignores_prose_and_lookalikes() -> None:
     assert not _imports("rdflib", '"""Mentions rdflib in prose."""\n')
     assert not _imports("rdflib", "import rdflibx\n")
 
 
-def test_ontology_ttl_files_are_retained():
+def test_ontology_ttl_files_are_retained() -> None:
     """The artifact stays in the repo; only its renderer and deps went.
 
     If this fails, the ontology was deleted rather than withheld, which is not

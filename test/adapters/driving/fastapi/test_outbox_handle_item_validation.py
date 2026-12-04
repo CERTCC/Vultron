@@ -69,7 +69,7 @@ def _dl_with(sealed: SealedOutboundBody) -> MagicMock:
     return mock_dl
 
 
-def _deliver(sealed: SealedOutboundBody, emitter) -> None:
+def _deliver(sealed: SealedOutboundBody, emitter: AsyncMock) -> None:
     asyncio.run(
         oh.handle_outbox_item(
             "actor-abc", sealed.activity_id, _dl_with(sealed), emitter
@@ -90,8 +90,8 @@ def _deliver(sealed: SealedOutboundBody, emitter) -> None:
 @pytest.mark.spec("AKM-03-003")
 @pytest.mark.spec("MV-09-004")
 def test_handle_outbox_item_refuses_a_bare_object_for_inline_types(
-    activity_type,
-):
+    activity_type: str,
+) -> None:
     """A bare-string ``object`` on an initiating activity is refused, not expanded.
 
     The DataLayer double records every read: the handler must not go looking
@@ -125,7 +125,7 @@ def test_handle_outbox_item_refuses_a_bare_object_for_inline_types(
 
 
 @pytest.mark.spec("MV-09-002")
-def test_handle_outbox_item_refuses_a_link_object():
+def test_handle_outbox_item_refuses_a_link_object() -> None:
     """An AS2 ``Link`` in ``object`` is a reference too, and is refused."""
     sealed = _sealed(
         "urn:test:act-link",
@@ -155,8 +155,8 @@ def test_handle_outbox_item_refuses_a_link_object():
     ],
 )
 def test_handle_outbox_item_delivers_a_typed_case_reference(
-    activity_type, case_slot
-):
+    activity_type: str, case_slot: str | None
+) -> None:
     """A participant's act names its case by typed reference, which passes.
 
     The reference is an inline object with an ``id`` and a ``type``, so a
@@ -192,7 +192,9 @@ def test_handle_outbox_item_delivers_a_typed_case_reference(
     mock_emitter.emit.assert_called_once()
 
 
-def test_handle_outbox_item_allows_a_bare_object_for_non_initiating_types():
+def test_handle_outbox_item_allows_a_bare_object_for_non_initiating_types() -> (
+    None
+):
     """The guard (AKM-03-002) is scoped to AKM-03-001's initiating types."""
     sealed = _sealed(
         "urn:test:act-read",
@@ -214,7 +216,7 @@ def test_handle_outbox_item_allows_a_bare_object_for_non_initiating_types():
 
 
 @pytest.mark.spec("OX-08-003")
-def test_handle_outbox_item_raises_when_to_is_absent():
+def test_handle_outbox_item_raises_when_to_is_absent() -> None:
     """handle_outbox_item raises VultronOutboxToFieldMissingError when to is None (OX-08-003)."""
     sealed = _sealed(
         "urn:test:act-to-check",
@@ -229,7 +231,7 @@ def test_handle_outbox_item_raises_when_to_is_absent():
 
 
 @pytest.mark.spec("OX-08-002")
-def test_handle_outbox_item_raises_when_to_is_empty_list():
+def test_handle_outbox_item_raises_when_to_is_empty_list() -> None:
     """handle_outbox_item raises VultronOutboxToFieldMissingError when to is [] (OX-08-002)."""
     sealed = _sealed(
         "urn:test:act-to-check",
@@ -249,8 +251,8 @@ def test_handle_outbox_item_raises_when_to_is_empty_list():
 @pytest.mark.spec("OX-08-004")
 @pytest.mark.parametrize("addr_field", ["cc", "bto", "bcc"])
 def test_handle_outbox_item_warns_when_non_standard_addr_field_present(
-    addr_field, caplog
-):
+    addr_field: str, caplog: pytest.LogCaptureFixture
+) -> None:
     """handle_outbox_item logs WARNING when cc/bto/bcc set (OX-08-004).
 
     The activity is still delivered, to its ``to`` recipients only: a
@@ -281,7 +283,9 @@ def test_handle_outbox_item_warns_when_non_standard_addr_field_present(
     assert recipients == [RECIPIENT]
 
 
-def test_handle_outbox_item_no_warning_when_only_to_set(caplog):
+def test_handle_outbox_item_no_warning_when_only_to_set(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
     """handle_outbox_item logs no cc/bto/bcc WARNING when only to: is set."""
     sealed = _sealed(
         "urn:test:act-no-warn",
@@ -295,7 +299,9 @@ def test_handle_outbox_item_no_warning_when_only_to_set(caplog):
 
 
 @pytest.mark.spec("OX-08-004")
-def test_handle_outbox_item_warns_for_the_senders_own_cc_copy(caplog):
+def test_handle_outbox_item_warns_for_the_senders_own_cc_copy(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
     """OX-08-004 has no exemption: a sender copying itself in ``cc:`` warns.
 
     The CLP-10-001 self-copy this used to exempt was retired by ADR-0109, so

@@ -38,6 +38,7 @@ from vultron.core.models.embargo_apply import (
     RegisterStepKind,
 )
 from vultron.core.predicates.addressing import snapshot_actor_id
+from vultron.errors import VultronValidationError
 
 
 class ApplyEmbargoAbandonmentFromLedgerNode(ApplyEmbargoChangeFromLedgerNode):
@@ -60,16 +61,16 @@ class ApplyEmbargoAbandonmentFromLedgerNode(ApplyEmbargoChangeFromLedgerNode):
             _embargo_of_invite(_answered_invite(entry.payload_snapshot))
         )
         if not embargo_id:
-            raise TypeError("the abandonment names no embargo")
+            raise VultronValidationError("the abandonment names no embargo")
         return RegisterStep(kind=RegisterStepKind.CANCEL, embargo=embargo_id)
 
     def update(self) -> Status:
         if (f := self._require_datalayer()) is not None:
             return f
         entry = self._get_entry()
-        before = self._resolve_case_replica(entry.case_id)
+        before = self._resolve_case_replica(entry.context)
         status = super().update()
-        after = self._resolve_case_replica(entry.case_id)
+        after = self._resolve_case_replica(entry.context)
         if (
             status is Status.SUCCESS
             and before is not None
@@ -78,7 +79,7 @@ class ApplyEmbargoAbandonmentFromLedgerNode(ApplyEmbargoChangeFromLedgerNode):
             log_em_transition(
                 self.logger,
                 snapshot_actor_id(entry.payload_snapshot.get("actor")) or "",
-                entry.case_id,
+                entry.context,
                 before.em_state,
                 after.em_state,
             )

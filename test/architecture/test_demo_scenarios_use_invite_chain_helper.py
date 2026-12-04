@@ -63,22 +63,24 @@ def _hand_written_chain_links(tree: ast.AST) -> list[tuple[int, str]]:
     ]
 
 
-def _scenario_trees() -> list[tuple[Path, ast.AST]]:
-    return list(_corpus.all_trees(_SCENARIO_DIR))
+def _scenario_paths() -> list[Path]:
+    """The scenario files, unparsed.
+
+    A parameter holds paths, not trees: pytest keeps every parameter for the
+    whole session, so a tree parameter would outlive the corpus's
+    per-module tree scope (#6944).
+    """
+    return list(_corpus.paths_under(_SCENARIO_DIR))
 
 
 def test_scenario_corpus_is_non_empty() -> None:
     """A zero-target gate proves nothing."""
-    assert _scenario_trees(), f"no scenario files under {_SCENARIO_DIR}"
+    assert _scenario_paths(), f"no scenario files under {_SCENARIO_DIR}"
 
 
-@pytest.mark.parametrize(
-    ("path", "tree"), _scenario_trees(), ids=lambda v: getattr(v, "name", "")
-)
-def test_scenario_does_not_hand_write_the_invite_chain(
-    path: Path, tree: ast.AST
-) -> None:
-    offenders = _hand_written_chain_links(tree)
+@pytest.mark.parametrize("path", _scenario_paths(), ids=lambda v: v.name)
+def test_scenario_does_not_hand_write_the_invite_chain(path: Path) -> None:
+    offenders = _hand_written_chain_links(_corpus.tree_of(path))
     assert not offenders, (
         f"{path.name} calls the invite chain directly at "
         + ", ".join(f"line {ln} ({name})" for ln, name in offenders)

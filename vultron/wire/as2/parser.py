@@ -8,11 +8,14 @@ to transport-level error responses (e.g., HTTP status codes).
 
 import json
 import logging
-from typing import Any, cast
+from collections.abc import Mapping
+from typing import Any, TypeVar, cast
 
-from pydantic import ValidationError
+from pydantic import BaseModel, ValidationError
+from pydantic_core import ErrorDetails
 
 from vultron.core.models._helpers import MissingClaimedTimeError
+from vultron.core.models.preview_object import PreviewObject
 from vultron.core.models.sender_sequence import is_sender_sequence
 from vultron.wire.as2.case_proposal_envelope import (
     refuse_malformed_case_proposal_envelope,
@@ -26,12 +29,19 @@ from vultron.wire.as2.errors import (
     VultronParseUnknownTypeError,
     VultronParseValidationError,
 )
+from vultron.wire.as2.inline_class import (
+    inline_class,
+    reads_inside_preview,
+    slot_classes,
+)
+from vultron.wire.as2.invitation_preview_envelope import (
+    refuse_unenveloped_invitation_previews,
+)
 from vultron.wire.as2.typed_reference import as_TypedReference
 from vultron.wire.as2.unknown_keys import (
     OPAQUE_PAYLOAD_KEYS,
     partition_unknown_keys,
     report_set_aside,
-    resolve_inline_class,
 )
 from vultron.wire.as2.vocab.base.base import as_Base
 from vultron.wire.as2.vocab.base.objects.activities.base import as_Activity
@@ -53,11 +63,18 @@ logger = logging.getLogger(__name__)
 #: context for one would hide its omission.
 _INBOUND_CONTEXT = {as_Base.INBOUND_CONTEXT_KEY: True}
 
+_Model = TypeVar("_Model", bound=BaseModel)
+
 #: The wire name of an activity's sender sequence (SYNC-21-001).
 _SENDER_SEQUENCE_KEY = "senderSequence"
 
 
-def _expand_inline_value(value: object, path: str = "") -> object:
+def _expand_inline_value(
+    value: object,
+    path: str = "",
+    slots: tuple[type[BaseModel], ...] = (),
+    in_preview: bool = False,
+) -> object:
     """Recursively pre-expand inline AS2 dicts to typed vocabulary instances.
 
     Generic field annotations such as ``as_Object`` or ``as_ObjectRef`` can
@@ -72,30 +89,44 @@ def _expand_inline_value(value: object, path: str = "") -> object:
             to locate a refusal for the sender. Recursion appends each field
             name and list index, so a nested fault reports e.g.
             ``object.target[0]`` rather than naming only its own type.
+        slots: The classes *value*'s field declares, inside a preview.
+        in_preview: Whether *value* sits inside a preview (MV-12-006).
     """
     if isinstance(value, list):
         return [
-            _expand_inline_value(item, f"{path}[{index}]")
+            _expand_inline_value(item, f"{path}[{index}]", slots, in_preview)
             for index, item in enumerate(value)
         ]
     if not isinstance(value, dict):
         return value
 
+    inline_cls = inline_class(value, path, slots, in_preview)
+    inner = reads_inside_preview(
+        (inline_cls,) if inline_cls is not None else (), in_preview
+    )
     expanded = {
         key: (
             item
             if key in OPAQUE_PAYLOAD_KEYS
-            else _expand_inline_value(item, f"{path}.{key}" if path else key)
+            else _expand_inline_value(
+                item,
+                f"{path}.{key}" if path else key,
+                slot_classes(inline_cls, key)
+                if inner and inline_cls is not None
+                else (),
+                inner,
+            )
         )
         for key, item in value.items()
     }
-    inline_cls = resolve_inline_class(expanded, path)
     if inline_cls is None:
         return expanded
     # The class holds one ``type``: a list is read as the term it resolved
     # to, which a core class's own validation could not do (ADR-0196).  Only
-    # the ``type`` the class was resolved from is narrowed.
-    _, expanded = resolve_received_type(expanded)
+    # the ``type`` the class was resolved from is narrowed: the loose object
+    # a preview reads an unknown ``type`` as keeps it as sent.
+    if "type" in expanded and inline_cls is not PreviewObject:
+        _, expanded = resolve_received_type(expanded)
 
     # Once the type has resolved to a wire class, failing that class's own
     # validation is a message fault and is refused (ADR-0032: validate at the
@@ -206,7 +237,7 @@ def _slots(slots: set[str]) -> str:
     return ", ".join(repr(slot) for slot in sorted(slots))
 
 
-def _is_union_alternative(error: Any) -> bool:
+def _is_union_alternative(error: ErrorDetails) -> bool:
     """Whether *error* only says a value is not one member of a union.
 
     Pydantic reports each union member a value failed, so a status in a
@@ -397,11 +428,41 @@ def parse_activity(body: dict[str, Any]) -> as_Activity:
     # case preview stands for the case only in a stub Invite (MV-10-002), and
     # a marker withholds a value only in a preview's field (MV-12-002).
     refuse_misplaced_forms(activity)
+    # A stub Invite's preview shows what the invitee decides on (MV-10-007).
+    refuse_unenveloped_invitation_previews(activity)
     # An activity and the objects it carries name one case (HP-08-015).
     refuse_context_disagreement(activity)
 
     activity.seal_received_evidence(evidence_json)
     return activity
+
+
+def parse_inline_object(body: Mapping[str, Any], cls: type[_Model]) -> _Model:
+    """Validate the inline object *body* as *cls*, as the parse edge does.
+
+    For an object another actor wrote that an activity embeds as it was
+    received (SIG-01-004): it is validated by the same rule as the activity
+    that carried it, so a key no vocabulary names, such as an extension or
+    an author's ``proof``, is set aside rather than refused (MV-11-003), and
+    a near miss is refused (MV-11-002).  Nothing set aside is reported: the
+    activity that carried the object reported it on arrival.
+
+    Raises:
+        VultronParseError: When *body* holds a near miss, or does not
+            validate as *cls*.
+    """
+    declared, _ = partition_unknown_keys(dict(body), cls)
+    try:
+        return cast(
+            _Model,
+            cls.model_validate(
+                _expand_inline_object(declared), context=_INBOUND_CONTEXT
+            ),
+        )
+    except VultronParseError:
+        raise
+    except Exception as exc:
+        raise VultronParseValidationError(f"{_named(declared)}{exc}") from exc
 
 
 def parse_received_body(received_body: str) -> as_Activity:

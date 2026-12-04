@@ -11,7 +11,11 @@
 #  Carnegie Mellon®, CERT® and CERT Coordination Center® are registered in the
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
 
+from collections.abc import Callable, Iterator
+from typing import Any
+
 import pytest
+from fastapi.testclient import TestClient
 
 import test.demo._helpers as helpers
 from test.demo._helpers import (
@@ -27,7 +31,7 @@ from vultron.demo.exchange import (
 
 
 @pytest.fixture(scope="module")
-def demo_env(client):
+def demo_env(client: TestClient) -> Iterator[None]:
     """Routes the demo's clients at the in-process TestClient."""
     with route_exchange_demo_at_testclient(client, demo, init_demo):
         yield
@@ -67,7 +71,12 @@ def _negotiated_cases_rebuilt() -> list[list[str]]:
     ],
     ids=["embargo_accept", "embargo_reject"],
 )
-def test_demo(demo_env, demo_fn, activates, caplog):
+def test_demo(
+    demo_env: None,
+    demo_fn: Callable[..., Any],
+    activates: bool,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
     """
     Tests that the establish_embargo demo workflows complete successfully.
 
@@ -75,7 +84,6 @@ def test_demo(demo_env, demo_fn, activates, caplog):
     - Case initialized with vendor and coordinator participants
     - Coordinator proposes embargo → vendor inbox
     - Vendor accepts and activates embargo
-    - Vendor announces embargo
     - Case has ACTIVE embargo
     - The negotiated case rebuilds from its ledger, embargo and consent
       entries included

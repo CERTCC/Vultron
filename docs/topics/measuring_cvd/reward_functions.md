@@ -38,7 +38,7 @@ The table below gives each path preference, its measure, and the events that the
 | Preference | Measure | For | Events it reads |
 |---|---|---|---|
 | A participant answers an embargo invitation before its RSVP deadline | Invitations answered before they time out, out of those invitations and the invitations that time out at their RSVP deadline, not counting the invitations that the case's close times out before their deadline | Each participant | The embargo `Invite(EmbargoEvent)`, the participant's `Accept` or `Reject`, the CASE_MANAGER's `Update(EmbargoConsent)`, and the case-close entry |
-| A case revises its embargo few times | The number of embargo revisions that the Case Owner activates, not counting the replacement of a default embargo | The case | The revision proposal's `Invite(EmbargoEvent)` and the Case Owner's `Add(EmbargoEvent)` that activates it |
+| A case revises its embargo few times | The number of embargo revisions that the Case Owner activates, not counting the replacement of a default embargo | The case | The revision proposal's `Invite(EmbargoEvent)` and the Case Owner's `Update(EmbargoEvent)` that activates it |
 | An embargo is as short as the fixes allow | The embargo duration, divided by the time until the last vendor's fix is ready | The case | Embargo start ($\evE$), embargo exit ($\evEx$), and fix readiness ($\evF_i$) of each vendor |
 | A report is judged correctly | Correct validation decisions out of the decisions whose correctness is known | Each participant | Report validation ($\evVa_i$), the participant's status update to Invalid, and fix readiness ($\evF_i$) |
 
@@ -98,9 +98,9 @@ A participant with no counted invitations has no ratio.
 A revision is a proposal to change the embargo in force, for example to move its end time.
 The CASE_MANAGER commits each revision proposal as a ledger entry (EP-09-001).
 The participants answer the revision, but their answers are only their own consent.
-The Case Owner decides the revision: its `Add(EmbargoEvent)` activates the revision, and the activated revision replaces the embargo in force (EP-09-005).
+The Case Owner decides the revision: its `Update(EmbargoEvent)` setting `status` to `ACTIVE` activates the revision, and the activated revision replaces the embargo in force (EP-09-005).
 
-For the case, the measure is the number of the Case Owner's `Add(EmbargoEvent)` entries that activate a revision while an embargo is in force.
+For the case, the measure is the number of the Case Owner's activation entries that activate a revision while an embargo is in force.
 The revision proposals that the Case Owner did not activate are a second, separate count.
 Each activation names the proposal that it activates, and the proposal entry names the participant that proposed it.
 Thus the count can also be split by the proposing participant.
@@ -111,14 +111,14 @@ Then the first negotiated embargo is itself a revision, because it replaces the 
 That replacement is the normal path, not churn, so the measure reports it separately and counts the revisions after it.
 
 A low count is the preference.
-A count of zero does not mean the case did well, because a case can need a revision to give a trailing vendor more time (VP-14-009).
+A count of zero does not mean the case did well, because a case can need a revision to give a vendor whose fix is not ready yet more time (VP-14-009).
 Thus a reader compares the count with the embargo-duration ratio below.
 
 ### Embargo duration against the time until the last fix
 
 An embargo exists to give vendors time to make their fixes ready.
 An embargo that lasts much longer than the fixes need delays public awareness for no gain.
-An embargo that ends before every vendor's fix is ready leaves a trailing vendor without a fix.
+An embargo that ends before every vendor's fix is ready leaves some vendor without a fix.
 
 For the case, the measure is:
 
@@ -133,7 +133,7 @@ The denominator uses every vendor with a fix ready, including a vendor that firs
 A ratio near 1 is the preference.
 A ratio above 1 shows an embargo that lasted longer than the last fix needed.
 A ratio below 1 shows an embargo that ended before the last fix was ready.
-When the embargo ended on its own terms ($\evExOwn$), the embargo desideratum $\evF_i \prec \evExOwn$ counts each trailing vendor in that case ([Desiderata from the Process Models](./process_model_desiderata.md#every-vendors-fix-before-the-embargo-ends-on-its-own-terms)).
+When the embargo ended on its own terms ($\evExOwn$), the embargo desideratum $\evF_i \prec \evExOwn$ counts each vendor whose fix was not ready when the embargo ended ([Desiderata from the Process Models](./process_model_desiderata.md#every-vendors-fix-before-the-embargo-ends-on-its-own-terms)).
 
 Each time comes from the commit stamp of the ledger entry for the event, with one exception.
 For an embargo that ended because its end time was reached (`END_TIME_REACHED`), the end time on the embargo is the actual end, and the commit stamp is only the latest possible end ([What a Case Records](./what_a_case_records.md#clock-decisions-are-stamped-when-the-case_manager-next-acts)).

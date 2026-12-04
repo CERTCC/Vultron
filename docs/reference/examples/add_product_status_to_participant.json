@@ -1,0 +1,51 @@
+{
+  "@context": [
+    "https://www.w3.org/ns/activitystreams",
+    "https://certcc.github.io/Vultron/ns/context.jsonld",
+    "https://w3id.org/security/data-integrity/v2"
+  ],
+  "type": "Add",
+  "id": "urn:uuid:e54656f1-e9c8-4ec5-9a69-6cbf725e510a/participants/vendorco/products/1/statuses/1/add",
+  "name": "https://vultron.example/organizations/vendorco Add urn:uuid:e54656f1-e9c8-4ec5-9a69-6cbf725e510a/participants/vendorco/products/1/statuses/1 to urn:uuid:e54656f1-e9c8-4ec5-9a69-6cbf725e510a/participants/vendorco",
+  "context": "urn:uuid:e54656f1-e9c8-4ec5-9a69-6cbf725e510a",
+  "published": "2026-06-01T19:12:00.000000+00:00",
+  "updated": "2026-06-01T19:12:00.000000+00:00",
+  "to": [
+    "https://vultron.example/case-actors/vendorco-case-actor"
+  ],
+  "actor": "https://vultron.example/organizations/vendorco",
+  "target": "urn:uuid:e54656f1-e9c8-4ec5-9a69-6cbf725e510a/participants/vendorco",
+  "object": {
+    "id": "urn:uuid:e54656f1-e9c8-4ec5-9a69-6cbf725e510a/participants/vendorco/products/1/statuses/1",
+    "type": "ProductStatus",
+    "context": "urn:uuid:e54656f1-e9c8-4ec5-9a69-6cbf725e510a",
+    "published": "2026-06-01T19:12:00.000000+00:00",
+    "updated": "2026-06-01T19:12:00.000000+00:00",
+    "attributedTo": "https://vultron.example/organizations/vendorco",
+    "product": "urn:uuid:e54656f1-e9c8-4ec5-9a69-6cbf725e510a/participants/vendorco/products/1",
+    "vulnerabilityItem": "urn:uuid:e54656f1-e9c8-4ec5-9a69-6cbf725e510a/items/1",
+    "productStatus": [
+      "known_affected"
+    ],
+    "remediations": [
+      {
+        "category": "fix_planned",
+        "details": "A fix is planned for release 2.4.2."
+      }
+    ],
+    "flags": []
+  },
+  "proof": {
+    "@context": [
+      "https://www.w3.org/ns/activitystreams",
+      "https://certcc.github.io/Vultron/ns/context.jsonld",
+      "https://w3id.org/security/data-integrity/v2"
+    ],
+    "type": "DataIntegrityProof",
+    "cryptosuite": "eddsa-jcs-2022",
+    "verificationMethod": "https://vultron.example/organizations/vendorco#main-key",
+    "proofPurpose": "assertionMethod",
+    "created": "2026-06-01T19:12:00.000000+00:00",
+    "proofValue": "z3NaPUB3m2URe93beqxrMRsWnHFk5g5XLUjmzN19ULZrqHTXeCE39sefP6BB4R3tswLpm7azTvu7an5wbayp7UmFw"
+  }
+}

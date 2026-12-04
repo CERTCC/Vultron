@@ -38,8 +38,11 @@ from vultron.core.models.base.core_object import (
     CoreObjectOrIriValues,
 )
 from vultron.core.models.embargo_event import EmbargoEvent
-from vultron.core.models.embargo_termination import TerminationCause
 from vultron.core.models.ledger_position import LedgerPosition
+from vultron.core.models.report_statements import (
+    REPORT_STATEMENTS_PROPERTY,
+    ReportStatements,
+)
 from vultron.core.models.sender_sequence import SenderSequence
 from vultron.core.models.type_lookup import core_class_for_type
 from vultron.core.models.type_terms import type_terms
@@ -84,7 +87,7 @@ class VultronActivity(CoreObject):
     # one without it (CLP-15-011).
     published: datetime
 
-    type_: NonEmptyString = Field(  # pyright: ignore[reportGeneralTypeIssues]
+    type_: NonEmptyString = Field(
         validation_alias="type", serialization_alias="type"
     )
     #: Core activity classes share their ``type`` values (``"Create"``), so a
@@ -114,12 +117,8 @@ class VultronActivity(CoreObject):
     # parse edge expands it to the core event, and only the event states
     # terms, so an IRI or another object is refused here.
     proposed_embargo: EmbargoEvent | None = None
-    # A termination Remove(EmbargoEvent)'s why (EMB-13-005); the wire dump
-    # carries it as ``terminationCause``, and the ledger entry that records
-    # the Remove carries it with it.
-    termination_cause: TerminationCause | None = None
     # The sender's ledger tail every case activity states (SYNC-18-001); a
-    # Read(CaseLedgerEntry) states it as the entry it names (SYNC-17-001).
+    # Read(<case>/ledger) states it as its whole act (SYNC-17-001).
     # The wire dump carries it as ``ledgerPosition``.
     ledger_position: LedgerPosition | None = None
     # The sender's number for a case activity to the CASE_MANAGER
@@ -147,18 +146,18 @@ class VultronActivity(CoreObject):
     # only as AS2 vocabulary a stored wire activity may dump (ARCH-25-008);
     # the extractor never maps it and no core code reads it.
     to: list[NonEmptyString] | None = None
-    # CM-16-003: the wire dump this model is validated from is camelCase, so
-    # the alias is required — without it the field silently validates to None
-    # and the suggested roles vanish from the delivered activity.
-    suggested_roles: list[NonEmptyString] | None = Field(
-        default=None,
-        validation_alias="suggestedRoles",
-        serialization_alias="suggestedRoles",
-    )
+    # The roles an Offer(Actor) recommends or an Invite offers for the actor
+    # it names: one field for both (CM-16-003, CM-17-003, VM-10-012).
     # Single-word, so the camelCase wire name is identical and no alias is
-    # needed; stated explicitly because the neighbouring field shows what the
-    # omission costs when the names do differ.
+    # needed.
     roles: list[NonEmptyString] | None = None
+    # What a case's original report states about the actor a Case Owner's
+    # Invite invites: its products and the reporter's statuses of them
+    # (ADR-0220, CM-17-007).  The wire dump carries it as
+    # ``reportStatements``.
+    report_statements: ReportStatements | None = Field(
+        default=None, json_schema_extra=REPORT_STATEMENTS_PROPERTY
+    )
 
     @field_validator(
         "object_",

@@ -227,6 +227,20 @@ groups:
     notes: Each participant learns of it from the case ledger, so it is addressed to nobody.
     seen_in: []
     example: add_vulnerability_item_to_case
+  - anchor: update-vulnerability-item
+    heading: Update vulnerability item
+    when: the CASE_MANAGER admits a participant's update of one of the case's vulnerability
+      items
+    send: Update(VulnerabilityItem)
+    send_to: a participant
+    sent_by: internal to the CASE_MANAGER
+    semantics: update_vulnerability_item
+    status: none
+    description: Carries the revised item in full, with the case as its context. It follows
+      the update offer's entry and its `Accept`.
+    notes: Each participant learns of it from the case ledger, so it is addressed to nobody.
+    seen_in: []
+    example: update_vulnerability_item
   - anchor: add-case-reference-to-case
     heading: Add case reference to case
     when: the CASE_MANAGER brings a case reference into a case, such as one a new case takes
@@ -241,6 +255,262 @@ groups:
     notes: Each participant learns of it from the case ledger, so it is addressed to nobody.
     seen_in: []
     example: add_case_reference_to_case
+  - anchor: add-product-to-participant
+    heading: Add product to participant
+    when: the CASE_MANAGER admits a participant's offer of a new product for a vendor
+    send: Add(Product)[target=CaseParticipant]
+    send_to: a participant
+    sent_by: internal to the CASE_MANAGER
+    semantics: add_product_to_participant
+    status: none
+    description: Carries the product in full, with the vendor's participant record as its
+      target and the case as its context. It follows the product offer's entry and its `Accept`.
+    notes: Each participant learns of it from the case ledger, so it is addressed to nobody.
+    seen_in: []
+    example: add_product_to_participant
+  - anchor: add-product-status-to-participant
+    heading: Add product status to participant
+    when: a participant states the status of a vendor's product for one of the case's vulnerability
+      items
+    send: Add(ProductStatus)[target=CaseParticipant]
+    send_to: the CASE_MANAGER
+    sent_by: 'the CASE_MANAGER or the Case Owner or an active participant (usually: vendor,
+      coordinator)'
+    semantics: add_product_status_to_participant
+    status: none
+    description: Carries the author's product status in full, in CSAF's product status lists,
+      remediations and flags, with the vendor's participant record as its target and the case
+      as its context. The CASE_MANAGER admits it whole or refuses it whole; every author's
+      statuses stay side by side.
+    seen_in: []
+    example: add_product_status_to_participant
+  - anchor: update-product
+    heading: Update product
+    when: the CASE_MANAGER admits a participant's update of a product a vendor's participant
+      record holds
+    send: Update(Product)
+    send_to: a participant
+    sent_by: internal to the CASE_MANAGER
+    semantics: update_product
+    status: none
+    description: Carries the revised product in full, with the case as its context. It follows
+      the update offer's entry and its `Accept`.
+    notes: Each participant learns of it from the case ledger, so it is addressed to nobody.
+    seen_in: []
+    example: update_product
+  - anchor: offer-vulnerability-item-to-case
+    heading: Offer vulnerability item to case
+    when: a Participant proposes a new vulnerability item for a case
+    send: Offer(Add(VulnerabilityItem)[target=VulnerabilityCase])
+    send_to: the CASE_MANAGER
+    sent_by: an active participant
+    semantics: offer_vulnerability_item_to_case
+    status: none
+    description: 'Offers the act itself: an `Add` carrying the new item in full, with the
+      case as the `Add`''s target.'
+    notes: 'The CASE_MANAGER records the offer and decides it: it answers with an `Accept`
+      when it admits the offer and a `Reject` when it declines it. An offer from a sender
+      that is not an active participant is refused: an inert or removed participant is told
+      why, and anyone else gets no answer.'
+    seen_in: []
+    example: offer_vulnerability_item_to_case
+  - anchor: offer-case-reference-to-case
+    heading: Offer case reference to case
+    when: a Participant proposes a new case reference
+    send: Offer(Add(CaseReference)[target=VulnerabilityCase])
+    send_to: the CASE_MANAGER
+    sent_by: an active participant
+    semantics: offer_case_reference_to_case
+    status: none
+    description: 'Offers the act itself: an `Add` carrying the reference object, with its
+      id and its `url` Link, and the case as the `Add`''s target.'
+    notes: 'The CASE_MANAGER records the offer and decides it: it answers with an `Accept`
+      when it admits the offer and a `Reject` when it declines it. An offer from a sender
+      that is not an active participant is refused: an inert or removed participant is told
+      why, and anyone else gets no answer.'
+    seen_in: []
+    example: offer_case_reference_to_case
+  - anchor: accept-vulnerability-item-offer
+    heading: Accept vulnerability item offer
+    when: the CASE_MANAGER admits a participant's vulnerability item offer
+    send: Accept(Offer(Add(VulnerabilityItem)[target=VulnerabilityCase]))
+    send_to: a participant
+    sent_by: the CASE_MANAGER
+    semantics: accept_vulnerability_item_offer
+    status: none
+    description: Admits the offer, with `inReplyTo` naming it. The item joins the case as
+      the CASE_MANAGER's own `Add` entry, after the offer's entry.
+    seen_in: []
+    example: accept_vulnerability_item_offer
+  - anchor: reject-vulnerability-item-offer
+    heading: Reject vulnerability item offer
+    when: the CASE_MANAGER declines a participant's vulnerability item offer
+    send: Reject(Offer(Add(VulnerabilityItem)[target=VulnerabilityCase]))
+    send_to: a participant
+    sent_by: the CASE_MANAGER
+    semantics: reject_vulnerability_item_offer
+    status: none
+    description: Declines the offer, with `inReplyTo` naming it and the reason in `summary`.
+      The case is not changed.
+    seen_in: []
+    example: reject_vulnerability_item_offer
+  - anchor: accept-case-reference-offer
+    heading: Accept case reference offer
+    when: the CASE_MANAGER admits a participant's case reference offer
+    send: Accept(Offer(Add(CaseReference)[target=VulnerabilityCase]))
+    send_to: a participant
+    sent_by: the CASE_MANAGER
+    semantics: accept_case_reference_offer
+    status: none
+    description: Admits the offer, with `inReplyTo` naming it. The reference joins the case
+      as the CASE_MANAGER's own `Add` entry, after the offer's entry.
+    seen_in: []
+    example: accept_case_reference_offer
+  - anchor: reject-case-reference-offer
+    heading: Reject case reference offer
+    when: the CASE_MANAGER declines a participant's case reference offer
+    send: Reject(Offer(Add(CaseReference)[target=VulnerabilityCase]))
+    send_to: a participant
+    sent_by: the CASE_MANAGER
+    semantics: reject_case_reference_offer
+    status: none
+    description: Declines the offer, with `inReplyTo` naming it and the reason in `summary`.
+      The case is not changed.
+    seen_in: []
+    example: reject_case_reference_offer
+  - anchor: offer-vulnerability-item-update
+    heading: Offer vulnerability item update
+    when: a Participant proposes a change to one of a case's vulnerability items, such as
+      a newly assigned CVE ID
+    send: Offer(Update(VulnerabilityItem))[target=VulnerabilityCase]
+    send_to: the CASE_MANAGER
+    sent_by: an active participant
+    semantics: offer_vulnerability_item_update
+    status: none
+    description: 'Offers the act itself: an `Update` carrying the item''s id and only the
+      fields it changes, with the case as the `Offer`''s target. An admitted update replaces
+      each single-valued field it supplies and appends each list entry the item lacks; it
+      removes nothing.'
+    notes: 'The CASE_MANAGER records the offer and decides it: it answers with an `Accept`
+      when it admits the offer and a `Reject` when it declines it. An offer from a sender
+      that is not an active participant is refused: an inert or removed participant is told
+      why, and anyone else gets no answer. An update of an item the case does not hold, or
+      one that changes nothing the item holds, is declined.'
+    seen_in: []
+    example: offer_vulnerability_item_update
+  - anchor: accept-vulnerability-item-update-offer
+    heading: Accept vulnerability item update offer
+    when: the CASE_MANAGER admits a participant's vulnerability item update
+    send: Accept(Offer(Update(VulnerabilityItem))[target=VulnerabilityCase])
+    send_to: a participant
+    sent_by: the CASE_MANAGER
+    semantics: accept_vulnerability_item_update_offer
+    status: none
+    description: Admits the update, with `inReplyTo` naming the offer. The revised item reaches
+      the case as the CASE_MANAGER's own `Update` entry, carrying the item in full, after
+      the offer's entry.
+    seen_in: []
+    example: accept_vulnerability_item_update_offer
+  - anchor: reject-vulnerability-item-update-offer
+    heading: Reject vulnerability item update offer
+    when: the CASE_MANAGER declines a participant's vulnerability item update
+    send: Reject(Offer(Update(VulnerabilityItem))[target=VulnerabilityCase])
+    send_to: a participant
+    sent_by: the CASE_MANAGER
+    semantics: reject_vulnerability_item_update_offer
+    status: none
+    description: Declines the update, with `inReplyTo` naming the offer and the reason in
+      `summary`. The item is not changed.
+    seen_in: []
+    example: reject_vulnerability_item_update_offer
+  - anchor: offer-product-to-participant
+    heading: Offer product to participant
+    when: a Participant proposes a new product for a vendor in a case, such as an affected
+      product version
+    send: Offer(Add(Product)[target=CaseParticipant])[target=VulnerabilityCase]
+    send_to: the CASE_MANAGER
+    sent_by: an active participant
+    semantics: offer_product_to_participant
+    status: none
+    description: 'Offers the act itself: an `Add` carrying the new product in full, a CSAF
+      full product name, with the vendor''s participant record as the `Add`''s target and
+      the case as the `Offer`''s target.'
+    notes: 'The CASE_MANAGER records the offer and decides it: it answers with an `Accept`
+      when it admits the offer and a `Reject` when it declines it. An offer from a sender
+      that is not an active participant is refused: an inert or removed participant is told
+      why, and anyone else gets no answer. A product offered for a record that is not a vendor''s,
+      or a combined product that names a product the case does not hold, is declined.'
+    seen_in: []
+    example: offer_product_to_participant
+  - anchor: accept-product-offer
+    heading: Accept product offer
+    when: the CASE_MANAGER admits a participant's product offer
+    send: Accept(Offer(Add(Product)[target=CaseParticipant])[target=VulnerabilityCase])
+    send_to: a participant
+    sent_by: the CASE_MANAGER
+    semantics: accept_product_offer
+    status: none
+    description: Admits the offer, with `inReplyTo` naming it. The product joins the vendor's
+      participant record as the CASE_MANAGER's own `Add` entry, after the offer's entry.
+    seen_in: []
+    example: accept_product_offer
+  - anchor: reject-product-offer
+    heading: Reject product offer
+    when: the CASE_MANAGER declines a participant's product offer
+    send: Reject(Offer(Add(Product)[target=CaseParticipant])[target=VulnerabilityCase])
+    send_to: a participant
+    sent_by: the CASE_MANAGER
+    semantics: reject_product_offer
+    status: none
+    description: Declines the offer, with `inReplyTo` naming it and the reason in `summary`.
+      The case is not changed.
+    seen_in: []
+    example: reject_product_offer
+  - anchor: offer-product-update
+    heading: Offer product update
+    when: a Participant proposes a change to a product a vendor's participant record holds,
+      such as a new package URL
+    send: Offer(Update(Product))[target=VulnerabilityCase]
+    send_to: the CASE_MANAGER
+    sent_by: an active participant
+    semantics: offer_product_update
+    status: none
+    description: 'Offers the act itself: an `Update` carrying the product''s id, its name
+      and only the other fields it changes, with the case as the `Offer`''s target. An admitted
+      update replaces each single-valued field it supplies and keeps each held entry of an
+      identification helper list.'
+    notes: 'The CASE_MANAGER records the offer and decides it: it answers with an `Accept`
+      when it admits the offer and a `Reject` when it declines it. An offer from a sender
+      that is not an active participant is refused: an inert or removed participant is told
+      why, and anyone else gets no answer. An update of a product the case does not hold is
+      declined.'
+    seen_in: []
+    example: offer_product_update
+  - anchor: accept-product-update-offer
+    heading: Accept product update offer
+    when: the CASE_MANAGER admits a participant's product update
+    send: Accept(Offer(Update(Product))[target=VulnerabilityCase])
+    send_to: a participant
+    sent_by: the CASE_MANAGER
+    semantics: accept_product_update_offer
+    status: none
+    description: Admits the update, with `inReplyTo` naming the offer. The revised product
+      reaches the case as the CASE_MANAGER's own `Update` entry, carrying the product in full,
+      after the offer's entry.
+    seen_in: []
+    example: accept_product_update_offer
+  - anchor: reject-product-update-offer
+    heading: Reject product update offer
+    when: the CASE_MANAGER declines a participant's product update
+    send: Reject(Offer(Update(Product))[target=VulnerabilityCase])
+    send_to: a participant
+    sent_by: the CASE_MANAGER
+    semantics: reject_product_update_offer
+    status: none
+    description: Declines the update, with `inReplyTo` naming the offer and the reason in
+      `summary`. The product is not changed.
+    seen_in: []
+    example: reject_product_update_offer
   - anchor: offer-case-participant-role
     heading: Offer case participant role
     when: the Case Owner offers a CVD role on the case to another participant
@@ -283,32 +553,33 @@ groups:
       title: How to Delegate a Role to Another Participant
     example: reject_case_participant_role
   - anchor: propose-case-ownership-transfer
-    heading: Propose case ownership transfer
-    when: the Case Owner proposes to transfer ownership of the case to another participant
-    send: Offer(Offer(VulnerabilityCase))
+    heading: Case Owner offers case ownership
+    when: the Case Owner offers ownership of the case to another participant
+    send: Offer(VulnerabilityCase)
     send_to: the CASE_MANAGER
     sent_by: the Case Owner
-    semantics: propose_case_ownership_transfer
+    semantics: offer_case_ownership_transfer
     status: none
-    description: 'Asks the CASE_MANAGER to offer the case to another participant, for example
-      from a Reporter to a Coordinator. The CASE_MANAGER offers the case only to an active
-      participant, so the Case Owner invites any other actor first. The inner Offer names
-      the case, the new owner as its target and, optionally, an `endTime` after which the
-      CASE_MANAGER refuses an answer: the offer is then closed, with nothing recorded or sent.
-      The CASE_MANAGER makes the offer itself.'
+    description: 'The Case Owner''s own Offer, sent to the CASE_MANAGER only: the case as
+      the object and the new owner as the target, for example from a Reporter to a Coordinator.
+      The CASE_MANAGER offers the case only to an active participant, so the Case Owner invites
+      any other actor first. An optional `endTime` is the deadline to answer: after it the
+      CASE_MANAGER refuses an answer, and the offer is closed with nothing recorded or sent.
+      The CASE_MANAGER records this Offer and makes its own Offer to the new owner, which
+      answers that one.'
     seen_in: []
     example: propose_case_ownership_transfer
   - anchor: offer-case-ownership-transfer
     heading: Offer case ownership transfer
-    when: the CASE_MANAGER offers the case to the actor the Case Owner proposed
+    when: the CASE_MANAGER offers the case to the actor the Case Owner named
     send: Offer(VulnerabilityCase)
     send_to: a participant
     sent_by: the CASE_MANAGER
     semantics: offer_case_ownership_transfer
     status: none
     description: 'Offers the case to the actor named by the target, on the Case Owner''s behalf:
-      `attributedTo` names the owner. This is the one offer of the transfer, the one the new
-      owner accepts or rejects. It carries the proposal''s `endTime`, if any.'
+      `attributedTo` names the owner and `inReplyTo` the owner''s own Offer. This is the offer
+      the new owner accepts or rejects. It carries the owner''s `endTime`, if any.'
     seen_in: []
     example: offer_case_ownership_transfer
   - anchor: accept-case-ownership-transfer
@@ -335,14 +606,15 @@ groups:
     example: reject_case_ownership_transfer
   - anchor: withdraw-case-ownership-transfer
     heading: Withdraw case ownership transfer
-    when: the Case Owner withdraws its proposal while the offer of case ownership is open
-    send: Undo(Offer(Offer(VulnerabilityCase)))
+    when: the Case Owner withdraws its offer while the CASE_MANAGER's offer of case ownership
+      is open
+    send: Undo(Offer(VulnerabilityCase))
     send_to: the CASE_MANAGER
     sent_by: the Case Owner
     semantics: undo_case_ownership_transfer
     status: none
-    description: Withdraws the proposal, and with it the CASE_MANAGER's offer, before the
-      offer is answered. The current Case Owner keeps the case.
+    description: Withdraws the Case Owner's own Offer, and with it the CASE_MANAGER's offer,
+      before the offer is answered. The current Case Owner keeps the case.
     seen_in: []
     example: undo_case_ownership_transfer
   - anchor: invite-actor-to-case
@@ -361,6 +633,23 @@ groups:
     - path: howto/activitypub/activities/invite_actor.md
       title: How to Invite an Actor to a Case
     example: invite_to_case
+  - anchor: owner-invite-actor-to-case
+    heading: Case Owner invites an actor
+    when: the Case Owner decides to invite an actor to the case
+    send: Invite(VulnerabilityCase preview)[target=Actor]
+    send_to: the CASE_MANAGER
+    sent_by: a participant
+    semantics: invite_actor_to_case
+    status: none
+    description: 'The Case Owner''s own decision, sent to the CASE_MANAGER only: the case
+      preview as the object, the invitee as the target, and the roles it offers. The CASE_MANAGER
+      records it and sends its own Stub Invite to the invitee, crediting the Case Owner in
+      `attributedTo` and naming this Invite in `inReplyTo`; the invitee answers that Stub
+      Invite.'
+    seen_in:
+    - path: howto/activitypub/activities/invite_actor.md
+      title: How to Invite an Actor to a Case
+    example: owner_invite_actor_to_case
   - anchor: accept-invite-to-case
     heading: Accept invite to case
     when: an invited actor agrees to join the case
@@ -475,48 +764,66 @@ groups:
     - path: howto/activitypub/activities/manage_case.md
       title: How to Advance a Case Through Report Management
     example: close_case
-  - anchor: add-case-participant-to-case
-    heading: Add case participant to case
-    when: the Case Owner reinstates a removed Participant
-    send: Add(CaseParticipant)[target=VulnerabilityCase]
-    send_to: the CASE_MANAGER
-    sent_by: the Case Owner
-    semantics: add_case_participant_to_case
-    status: none
-    description: Asks the CASE_MANAGER to reinstate the participant record named by the object.
-      The Participant becomes active again and receives the ledger entries it missed.
-    seen_in:
-    - path: howto/activitypub/activities/manage_participants.md
-      title: How to Manage a Case Roster
-    example: add_coordinator_participant_to_case
-  - anchor: remove-case-participant-from-case
-    heading: Remove case participant from case
+  - anchor: remove-participant-from-case
+    heading: Remove participant from case
     when: the Case Owner removes a Participant from active participation
-    send: Remove(CaseParticipant)[target=VulnerabilityCase]
+    send: Remove(Actor)[origin=VulnerabilityCase]
     send_to: the CASE_MANAGER
     sent_by: the Case Owner
-    semantics: remove_case_participant_from_case
+    semantics: remove_participant_from_case
     status: none
-    description: Asks the CASE_MANAGER to remove the participant record named by the object.
-      The removed Participant receives a direct notice.
+    description: The Case Owner's own removal of the actor named by the object, from the case
+      named by the origin. The CASE_MANAGER records it as the ledger entry and announces it
+      to the removed actor.
     seen_in:
     - path: howto/activitypub/activities/manage_participants.md
       title: How to Manage a Case Roster
     example: remove_participant_from_case
-  - anchor: create-case-participant
-    heading: Create case participant
-    when: the CASE_MANAGER creates a participant record, such as the inert record for the
-      invitee of a stub Invite
-    send: Create(CaseParticipant)
+  - anchor: reinstate-participant-in-case
+    heading: Reinstate participant in case
+    when: the Case Owner reinstates a removed Participant
+    send: Add(Actor)[target=VulnerabilityCase]
+    send_to: the CASE_MANAGER
+    sent_by: the Case Owner
+    semantics: reinstate_participant_in_case
+    status: none
+    description: The Case Owner's own reinstatement of the removed actor named by the object.
+      The CASE_MANAGER records it as the ledger entry and announces it to the actor, which
+      becomes active again and receives the ledger entries it missed.
+    seen_in:
+    - path: howto/activitypub/activities/manage_participants.md
+      title: How to Manage a Case Roster
+    example: reinstate_participant_in_case
+  - anchor: announce-admitted-act
+    heading: Announce admitted act
+    when: the CASE_MANAGER has admitted an act that concerns an actor the ledger fan-out does
+      not reach, such as a removed or reinstated Participant
+    send: Announce(Activity)[context=VulnerabilityCase]
+    send_to: a participant
+    sent_by: the CASE_MANAGER
+    semantics: announce_admitted_act
+    status: none
+    description: 'Carries the admitted act inline, as it was received, and names it in inReplyTo.
+      It informs and asks nothing: the receiver takes the change from the ledger entry that
+      carries the act, never from the Announce.'
+    seen_in:
+    - path: howto/activitypub/activities/manage_participants.md
+      title: How to Manage a Case Roster
+    example: announce_participant_removal
+  - anchor: add-case-participant-to-case
+    heading: Add case participant to case
+    when: the CASE_MANAGER adds a new participant record to the case, such as the inert record
+      for the invitee of a stub Invite
+    send: Add(CaseParticipant)[target=VulnerabilityCase]
     send_to: a participant
     sent_by: internal to the CASE_MANAGER
-    semantics: create_case_participant
+    semantics: add_case_participant_to_case
     status: none
     description: 'Carries the new participant record in full: its roles, statuses, joined
-      mark and consent rows.'
+      mark and consent rows. The target is the case whose participant list the record joins.'
     notes: Each participant learns of it from the case ledger, so it is addressed to nobody.
     seen_in: []
-    example: create_participant
+    example: add_participant_to_case
   - anchor: update-case-participant
     heading: Update case participant
     when: the CASE_MANAGER changes a participant record, such as moving the CASE_OWNER role
@@ -537,70 +844,55 @@ groups:
   occasions:
   - anchor: embargo-termination
     heading: Embargo Termination (ET)
-    when: the Case Owner terminates the active embargo
-    send: Remove(EmbargoEvent)
+    when: the Case Owner ends the active embargo early
+    send: 'Update(EmbargoEvent{status: TERMINATED})[context=VulnerabilityCase]'
     send_to: the CASE_MANAGER
     sent_by: the CASE_MANAGER or the Case Owner
-    semantics: remove_embargo_event_from_case
+    semantics: terminate_embargo_on_case
     shorthand: ET
     status: direct
-    description: Terminates the embargo with immediate effect.
+    description: Ends the embargo with immediate effect, with the cause the Case Owner names.
+      The CASE_MANAGER admits it as the ledger entry, or refuses it with a refusal notice.
+    notes: 'The CASE_MANAGER''s own end, at the end time or on a threat signal, has the same
+      form. It is addressed to nobody: the CASE_MANAGER commits it as the ledger entry and
+      announces it to the participants.'
     seen_in:
     - path: howto/activitypub/activities/manage_embargo.md
       title: How to Revise or Terminate an Embargo
-    example: remove_embargo
-  - anchor: embargo-termination-notice
-    heading: Tell a participant the embargo has ended
-    when: the CASE_MANAGER ends the active embargo, on its own decision or on the Case Owner's
-    send: Remove(EmbargoEvent)
-    send_to: a participant
-    sent_by: the CASE_MANAGER
-    semantics: remove_embargo_event_from_case
-    status: direct
-    description: Tells one participant that the embargo has ended, with immediate effect.
-      The CASE_MANAGER sends one to each participant other than itself, naming the Case Owner
-      in `attributedTo` when the Case Owner asked for the termination.
-    notes: The wire form is the Embargo Termination (ET) a Case Owner sends; only its sender
-      and addressee differ.
-    seen_in:
-    - path: howto/activitypub/activities/manage_embargo.md
-      title: How to Revise or Terminate an Embargo
-    example: notify_embargo_termination
-  - anchor: announce-embargo
-    heading: Announce embargo
-    when: the CASE_MANAGER states the terms of the embargo in force
-    send: Announce(EmbargoEvent)[context=VulnerabilityCase]
-    send_to: a participant
-    sent_by: the CASE_MANAGER
-    distinguished_by: register status of the named embargo `ACTIVE`
-    semantics: announce_embargo_event_to_case
-    status: none
-    description: Tells participants the terms of the active embargo. It proposes nothing.
-    seen_in:
-    - path: howto/activitypub/activities/establish_embargo.md
-      title: How to Establish an Embargo
-    - path: howto/activitypub/activities/manage_embargo.md
-      title: How to Revise or Terminate an Embargo
-    example: announce_embargo
+    example: terminate_embargo
   - anchor: announce-embargo-termination
     heading: Announce embargo termination
-    when: the CASE_MANAGER has applied an Embargo Termination a Case Owner sent before the
-      end time
-    send: Announce(EmbargoEvent)[context=VulnerabilityCase]
+    when: the CASE_MANAGER has committed the Update that ended the active embargo
+    send: 'Announce(Update(EmbargoEvent{status: TERMINATED})[context=VulnerabilityCase])[context=VulnerabilityCase]'
     send_to: a participant
     sent_by: the CASE_MANAGER
-    distinguished_by: register status of the named embargo `TERMINATED`
-    semantics: announce_embargo_event_to_case
+    semantics: announce_embargo_termination
     status: none
-    description: Tells the active participants other than the CASE_MANAGER and any Closed
-      Participant that the embargo it names is terminated. It proposes nothing.
-    notes: 'A termination the CASE_MANAGER starts itself, or one at the end time, sends no
-      announcement: after the end time, the CASE_MANAGER''s own end-time check ends the embargo
-      before it applies a Case Owner''s termination.'
+    description: Tells every active participant, and every signatory the ledger no longer
+      reaches, that the embargo has ended. It carries the ledgered Update inline and names
+      it in `inReplyTo`. It proposes nothing.
+    notes: It is sent on every termination, the end time included. A participant whose ledger
+      stream is paused, because it was removed or has closed the case, applies the end from
+      it; any other participant takes the end from the ledger entry.
     seen_in:
     - path: howto/activitypub/activities/manage_embargo.md
       title: How to Revise or Terminate an Embargo
     example: announce_embargo_termination
+  - anchor: announce-embargo-revision
+    heading: Announce shorter embargo
+    when: a revision that ends no later than the embargo it replaced has gone into force
+    send: 'Announce(Update(EmbargoEvent{status: ACTIVE})[context=VulnerabilityCase])[context=VulnerabilityCase]'
+    send_to: a participant
+    sent_by: the CASE_MANAGER
+    semantics: announce_embargo_activation
+    status: none
+    description: Tells each signatory the ledger no longer reaches that a shorter revision
+      now binds it. It carries the ledgered Update that activated the revision inline and
+      names it in `inReplyTo`. It proposes nothing.
+    seen_in:
+    - path: howto/activitypub/activities/manage_embargo.md
+      title: How to Revise or Terminate an Embargo
+    example: announce_embargo_revision
   - anchor: embargo-proposal
     heading: Embargo Proposal (EP)
     when: a Participant proposes embargo terms for a case with no active embargo
@@ -643,7 +935,8 @@ groups:
     status: collapse
     description: Asks one participant to accept or reject proposed embargo terms, or a proposed
       revision. The CASE_MANAGER sends one to each participant other than the proposer, naming
-      the proposer in `attributedTo`, and the participant's answer names this Invite.
+      the proposer in `attributedTo` and the proposer's Invite in `inReplyTo`, and the participant's
+      answer names this Invite.
     notes: The wire form is the Embargo Proposal (EP) or Embargo Revision Proposal (EV) a
       participant sends; only its sender and addressee differ.
     seen_in:
@@ -745,7 +1038,7 @@ groups:
     heading: Embargo Proposal Acceptance (EA)
     when: the Case Owner decides to activate a proposed embargo for a case with no active
       embargo
-    send: Add(EmbargoEvent)[target=VulnerabilityCase]
+    send: 'Update(EmbargoEvent{status: ACTIVE})[context=VulnerabilityCase]'
     send_to: the CASE_MANAGER
     sent_by: the Case Owner
     distinguished_by: EM state `PROPOSED`
@@ -761,7 +1054,7 @@ groups:
   - anchor: embargo-revision-acceptance
     heading: Embargo Revision Acceptance (EC)
     when: the Case Owner decides to replace the active embargo with a proposed revision
-    send: Add(EmbargoEvent)[target=VulnerabilityCase]
+    send: 'Update(EmbargoEvent{status: ACTIVE})[context=VulnerabilityCase]'
     send_to: the CASE_MANAGER
     sent_by: the Case Owner
     distinguished_by: EM state `REVISE`
@@ -777,7 +1070,7 @@ groups:
   - anchor: reject-embargo-proposal
     heading: Reject embargo proposal
     when: the Case Owner decides to reject a proposed embargo for a case with no active embargo
-    send: Reject(EmbargoEvent)[target=VulnerabilityCase]
+    send: 'Update(EmbargoEvent{status: REJECTED})[context=VulnerabilityCase]'
     send_to: the CASE_MANAGER
     sent_by: the Case Owner
     distinguished_by: EM state `PROPOSED`
@@ -793,7 +1086,7 @@ groups:
   - anchor: embargo-revision-rejection
     heading: Embargo Revision Rejection (EJ)
     when: the Case Owner decides to reject a proposed revision
-    send: Reject(EmbargoEvent)[target=VulnerabilityCase]
+    send: 'Update(EmbargoEvent{status: REJECTED})[context=VulnerabilityCase]'
     send_to: the CASE_MANAGER
     sent_by: the Case Owner
     distinguished_by: EM state `REVISE`
@@ -870,7 +1163,7 @@ groups:
   - anchor: public-awareness
     heading: Public awareness in a case status
     when: the CASE_MANAGER records that the public knows of the vulnerability
-    send: Add(CaseStatus)[target=VulnerabilityCase]
+    send: Add(CaseStatus)[target=OrderedCollection, context=VulnerabilityCase]
     send_to: a participant
     sent_by: the CASE_MANAGER
     distinguished_by: '`pxaState` = `Pxa`'
@@ -880,14 +1173,15 @@ groups:
     description: Tells a participant that the case status now records that the public knows
       of the vulnerability.
     notes: Only the CASE_MANAGER sends a case status, as its record of the `pxaState` it adopted,
-      and a receiver refuses one from any other sender. A participant reports public awareness,
-      a public exploit or observed attacks in its own participant status instead.
+      added to the case's status history `<case>/statuses` (ADR-0204), and a receiver refuses
+      one from any other sender. A participant reports public awareness, a public exploit
+      or observed attacks in its own participant status instead.
     seen_in: []
     example: add_public_awareness_to_case
   - anchor: exploit-public
     heading: Exploit public in a case status
     when: the CASE_MANAGER records that an exploit for the vulnerability is public
-    send: Add(CaseStatus)[target=VulnerabilityCase]
+    send: Add(CaseStatus)[target=OrderedCollection, context=VulnerabilityCase]
     send_to: a participant
     sent_by: the CASE_MANAGER
     distinguished_by: '`pxaState` = `PXa`'
@@ -897,14 +1191,15 @@ groups:
     description: Tells a participant that the case status now records that an exploit is publicly
       available.
     notes: Only the CASE_MANAGER sends a case status, as its record of the `pxaState` it adopted,
-      and a receiver refuses one from any other sender. A participant reports public awareness,
-      a public exploit or observed attacks in its own participant status instead.
+      added to the case's status history `<case>/statuses` (ADR-0204), and a receiver refuses
+      one from any other sender. A participant reports public awareness, a public exploit
+      or observed attacks in its own participant status instead.
     seen_in: []
     example: add_exploit_public_to_case
   - anchor: attacks-observed
     heading: Attacks observed in a case status
     when: the CASE_MANAGER records that attackers are exploiting the vulnerability
-    send: Add(CaseStatus)[target=VulnerabilityCase]
+    send: Add(CaseStatus)[target=OrderedCollection, context=VulnerabilityCase]
     send_to: a participant
     sent_by: the CASE_MANAGER
     distinguished_by: '`pxaState` = `pxA`'
@@ -914,14 +1209,15 @@ groups:
     description: Tells a participant that the case status now records that attackers are exploiting
       the vulnerability.
     notes: Only the CASE_MANAGER sends a case status, as its record of the `pxaState` it adopted,
-      and a receiver refuses one from any other sender. A participant reports public awareness,
-      a public exploit or observed attacks in its own participant status instead.
+      added to the case's status history `<case>/statuses` (ADR-0204), and a receiver refuses
+      one from any other sender. A participant reports public awareness, a public exploit
+      or observed attacks in its own participant status instead.
     seen_in: []
     example: add_attacks_observed_to_case
   - anchor: vendor-awareness
     heading: Vendor Awareness (CV)
     when: a Vendor becomes aware of the vulnerability
-    send: Add(ParticipantStatus)[target=CaseParticipant]
+    send: Add(ParticipantStatus)[target=OrderedCollection, context=VulnerabilityCase]
     send_to: the CASE_MANAGER
     sent_by: 'the CASE_MANAGER or the Case Owner or the participant status''s author (usually:
       vendor)'
@@ -929,8 +1225,8 @@ groups:
     semantics: add_participant_status_to_participant
     shorthand: CV
     status: collapse
-    description: Announces that the report has reached the Vendor whose participant record
-      is the target.
+    description: Announces that the report has reached the Vendor whose status history is
+      the target.
     seen_in:
     - path: howto/activitypub/activities/status_updates.md
       title: How to Post a Status Update or a Case Note
@@ -938,7 +1234,7 @@ groups:
   - anchor: fix-readiness
     heading: Fix Readiness (CF)
     when: a Vendor has a fix ready
-    send: Add(ParticipantStatus)[target=CaseParticipant]
+    send: Add(ParticipantStatus)[target=OrderedCollection, context=VulnerabilityCase]
     send_to: the CASE_MANAGER
     sent_by: 'the CASE_MANAGER or the Case Owner or the participant status''s author (usually:
       vendor)'
@@ -946,8 +1242,7 @@ groups:
     semantics: add_participant_status_to_participant
     shorthand: CF
     status: collapse
-    description: Announces that the Vendor whose participant record is the target has a fix
-      ready.
+    description: Announces that the Vendor whose status history is the target has a fix ready.
     seen_in:
     - path: howto/activitypub/activities/status_updates.md
       title: How to Post a Status Update or a Case Note
@@ -955,7 +1250,7 @@ groups:
   - anchor: fix-deployed
     heading: Fix Deployed (CD)
     when: a Deployer has deployed the fix
-    send: Add(ParticipantStatus)[target=CaseParticipant]
+    send: Add(ParticipantStatus)[target=OrderedCollection, context=VulnerabilityCase]
     send_to: the CASE_MANAGER
     sent_by: 'the CASE_MANAGER or the Case Owner or the participant status''s author (usually:
       deployer)'
@@ -963,7 +1258,7 @@ groups:
     semantics: add_participant_status_to_participant
     shorthand: CD
     status: collapse
-    description: Announces that the Deployer whose participant record is the target has deployed
+    description: Announces that the Deployer whose status history is the target has deployed
       the fix.
     seen_in:
     - path: howto/activitypub/activities/status_updates.md
@@ -972,7 +1267,7 @@ groups:
   - anchor: participant-public-awareness
     heading: Public awareness in a participant status
     when: a Participant learns that the public knows of the vulnerability
-    send: Add(ParticipantStatus)[target=CaseParticipant]
+    send: Add(ParticipantStatus)[target=OrderedCollection, context=VulnerabilityCase]
     send_to: the CASE_MANAGER
     sent_by: the CASE_MANAGER or the Case Owner or the participant status's author
     distinguished_by: '`caseStatus.pxaState` = `Pxa`'
@@ -984,10 +1279,10 @@ groups:
     notes: A participant status is a snapshot of every dimension the sender holds, so it can
       also carry an unchanged `vfState` or `dState`; the dimension that changed makes the
       occasion. The report is the sender's view of the case status, not a change to it. The
-      CASE_MANAGER records the status on the sender's participant record and chooses whether
-      to adopt the reported `pxaState` for the case, by default only with the Case Owner's
-      authorization. Only an adopted value changes the case status, and while an embargo is
-      active or proposed, it ends or abandons the embargo.
+      CASE_MANAGER adds the status to the sender's status history `<participant>/statuses`
+      (ADR-0204) and chooses whether to adopt the reported `pxaState` for the case, by default
+      only with the Case Owner's authorization. Only an adopted value changes the case status,
+      and while an embargo is active or proposed, it ends or abandons the embargo.
     seen_in:
     - path: howto/activitypub/activities/status_updates.md
       title: How to Post a Status Update or a Case Note
@@ -995,7 +1290,7 @@ groups:
   - anchor: participant-exploit-public
     heading: Exploit public in a participant status
     when: a Participant learns that an exploit for the vulnerability is public
-    send: Add(ParticipantStatus)[target=CaseParticipant]
+    send: Add(ParticipantStatus)[target=OrderedCollection, context=VulnerabilityCase]
     send_to: the CASE_MANAGER
     sent_by: the CASE_MANAGER or the Case Owner or the participant status's author
     distinguished_by: '`caseStatus.pxaState` = `PXa`'
@@ -1007,10 +1302,10 @@ groups:
     notes: A participant status is a snapshot of every dimension the sender holds, so it can
       also carry an unchanged `vfState` or `dState`; the dimension that changed makes the
       occasion. The report is the sender's view of the case status, not a change to it. The
-      CASE_MANAGER records the status on the sender's participant record and chooses whether
-      to adopt the reported `pxaState` for the case, by default only with the Case Owner's
-      authorization. Only an adopted value changes the case status, and while an embargo is
-      active or proposed, it ends or abandons the embargo.
+      CASE_MANAGER adds the status to the sender's status history `<participant>/statuses`
+      (ADR-0204) and chooses whether to adopt the reported `pxaState` for the case, by default
+      only with the Case Owner's authorization. Only an adopted value changes the case status,
+      and while an embargo is active or proposed, it ends or abandons the embargo.
     seen_in:
     - path: howto/activitypub/activities/status_updates.md
       title: How to Post a Status Update or a Case Note
@@ -1018,7 +1313,7 @@ groups:
   - anchor: participant-attacks-observed
     heading: Attacks observed in a participant status
     when: a Participant observes attacks that exploit the vulnerability
-    send: Add(ParticipantStatus)[target=CaseParticipant]
+    send: Add(ParticipantStatus)[target=OrderedCollection, context=VulnerabilityCase]
     send_to: the CASE_MANAGER
     sent_by: the CASE_MANAGER or the Case Owner or the participant status's author
     distinguished_by: '`caseStatus.pxaState` = `pxA`'
@@ -1030,10 +1325,10 @@ groups:
     notes: A participant status is a snapshot of every dimension the sender holds, so it can
       also carry an unchanged `vfState` or `dState`; the dimension that changed makes the
       occasion. The report is the sender's view of the case status, not a change to it. The
-      CASE_MANAGER records the status on the sender's participant record and chooses whether
-      to adopt the reported `pxaState` for the case, by default only with the Case Owner's
-      authorization. Only an adopted value changes the case status, and while an embargo is
-      active or proposed, it ends or abandons the embargo.
+      CASE_MANAGER adds the status to the sender's status history `<participant>/statuses`
+      (ADR-0204) and chooses whether to adopt the reported `pxaState` for the case, by default
+      only with the Case Owner's authorization. Only an adopted value changes the case status,
+      and while an embargo is active or proposed, it ends or abandons the embargo.
     seen_in:
     - path: howto/activitypub/activities/status_updates.md
       title: How to Post a Status Update or a Case Note
@@ -1057,23 +1352,6 @@ groups:
     - path: howto/activitypub/activities/suggest_actor.md
       title: How to Suggest an Actor for a Case
     example: recommend_actor
-  - anchor: request-invite-actor-to-case
-    heading: Ask the CASE_MANAGER to invite an actor
-    when: the Case Owner decides to invite an actor to the case
-    send: Offer(Actor)[target=VulnerabilityCase]
-    send_to: the CASE_MANAGER
-    sent_by: a participant
-    distinguished_by: sender is the Case Owner
-    semantics: offer_actor_to_case
-    status: expansion
-    description: Asks the CASE_MANAGER to invite the actor named by the object to the case
-      named by the target, with the roles in `suggestedRoles`. For an actor with no record
-      on the case, or an invitee that has not answered, the CASE_MANAGER answers with the
-      Stub Invite to that actor, not with an offer to the Case Owner.
-    seen_in:
-    - path: howto/activitypub/activities/invite_actor.md
-      title: How to Invite an Actor to a Case
-    example: request_invite_actor_to_case
   - anchor: offer-case-participant
     heading: Offer case participant
     when: the CASE_MANAGER presents a suggested actor to the Case Owner
@@ -1170,13 +1448,13 @@ groups:
   - anchor: remove-note-from-case
     heading: Remove note from case
     when: a note's author or the Case Owner withdraws a note from the case
-    send: Remove(Note)[target=VulnerabilityCase]
+    send: Remove(Note)[origin=VulnerabilityCase]
     send_to: the CASE_MANAGER
     sent_by: the Case Owner or the note's author
     semantics: remove_note_from_case
     shorthand: GI
     status: expansion
-    description: 'Asks to remove the note from the case named by the target. This implementation
+    description: 'Asks to remove the note from the case named by the origin. This implementation
       does not support it: the case ledger is append-only and removing ledgered content has
       no defined meaning yet, so every receiver refuses it and the note stays in the case
       (CM-30-003).'
@@ -1224,17 +1502,19 @@ groups:
   title: Ledger replication
   mechanics: true
   occasions:
-  - anchor: announce-case-ledger-entry
-    heading: Announce case ledger entry
+  - anchor: add-case-ledger-entry
+    heading: Add case ledger entry
     when: the CASE_MANAGER has committed a case event to the case ledger
-    send: Announce(CaseLedgerEntry)
+    send: Add(CaseLedgerEntry)
     send_to: a participant
     sent_by: the CASE_MANAGER
-    semantics: announce_case_ledger_entry
+    semantics: add_case_ledger_entry_to_ledger
     status: none
-    description: Fans out the newly committed ledger entry to each active participant.
+    description: 'Fans out the newly committed ledger entry to each active participant, as
+      an Add to the case''s ledger that names the committed act in inReplyTo: the positive
+      acknowledgment of that act.'
     seen_in: []
-    example: announce_case_ledger_entry
+    example: add_case_ledger_entry
   - anchor: reject-case-ledger-entry
     heading: Reject case ledger entry
     when: a received ledger entry does not chain onto the Participant's own ledger
@@ -1248,16 +1528,18 @@ groups:
       hash. This negative acknowledgment serves the purpose of the formal EK and CK messages.
     seen_in: []
     example: reject_case_ledger_entry
-  - anchor: read-case-ledger-entry
-    heading: Read case ledger entry
-    when: a Participant checks that its ledger is current, such as after a restart
-    send: Read(CaseLedgerEntry)
+  - anchor: read-case-ledger
+    heading: Read case ledger
+    when: a Participant checks that its ledger is current, such as after a restart, or holds
+      a case but none of its entries
+    send: Read(OrderedCollection)[context=VulnerabilityCase]
     send_to: the CASE_MANAGER
     sent_by: a participant
-    semantics: read_case_ledger_entry
+    semantics: read_case_ledger
     status: none
-    description: States the last ledger entry the sender has applied. The CASE_MANAGER resends
-      every Invite the sender has not answered and, for an active participant, records the
-      position as the sender's acknowledged position and replays every entry after it.
+    description: 'States the sender''s position in the case''s ledger: its last entry, or
+      index -1 when it holds none. The CASE_MANAGER resends every Invite the sender has not
+      answered and, for an active participant, records the position as the sender''s acknowledged
+      position and replays every entry after it, the whole ledger for index -1.'
     seen_in: []
-    example: read_case_ledger_entry
+    example: read_case_ledger

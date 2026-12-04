@@ -16,6 +16,8 @@
 """Unit tests for :class:`vultron.demo.actor_session.ActorSession`."""
 
 import dataclasses
+from collections.abc import Callable
+from typing import Any
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -25,9 +27,9 @@ from test.support.future_dates import FAR_FUTURE
 from test.support.objects import authored_at, make
 from vultron.demo.actor_session import (
     ActorSession,
-    WireActivityResult,
     WireNoteResult,
     WireSyncLogEntryResult,
+    WireTriggerResult,
 )
 from vultron.demo.utils import DataLayerClient
 from vultron.enums.roles import CVDRole
@@ -59,13 +61,13 @@ def _case() -> as_VulnerabilityCase:
 # -- construction / authority (DEMOMA-26-002, DEMOMA-26-008) -------------
 
 
-def test_is_frozen():
+def test_is_frozen() -> None:
     session = _session()
     with pytest.raises(dataclasses.FrozenInstanceError):
         session.narrate = False  # type: ignore[misc]
 
 
-def test_post_init_rejects_client_that_does_not_host_actor():
+def test_post_init_rejects_client_that_does_not_host_actor() -> None:
     with pytest.raises(ValueError, match="not hosted by"):
         ActorSession(
             client=DataLayerClient(base_url="http://coordinator:7999/api/v2"),
@@ -73,12 +75,12 @@ def test_post_init_rejects_client_that_does_not_host_actor():
         )
 
 
-def test_post_init_accepts_the_actors_own_container():
+def test_post_init_accepts_the_actors_own_container() -> None:
     # Same authority (scheme+netloc): constructs without raising.
     _session()
 
 
-def test_post_init_skips_check_for_non_absolute_uris():
+def test_post_init_skips_check_for_non_absolute_uris() -> None:
     # A bare-slug actor id and a MagicMock client cannot mis-address a
     # container, so the check is skipped rather than raising.
     ActorSession(client=MagicMock(), actor=make(as_Actor, id_="vendor"))
@@ -87,7 +89,9 @@ def test_post_init_skips_check_for_non_absolute_uris():
 # -- immutable copies (DEMOMA-26-003, DEMOMA-26-009) ---------------------
 
 
-def test_with_case_returns_new_instance_and_leaves_receiver_unchanged():
+def test_with_case_returns_new_instance_and_leaves_receiver_unchanged() -> (
+    None
+):
     session = _session()
     case = _case()
     bound = session.with_case(case)
@@ -96,20 +100,20 @@ def test_with_case_returns_new_instance_and_leaves_receiver_unchanged():
     assert bound.case_id == case.id_
 
 
-def test_with_case_accepts_a_bare_case_id():
+def test_with_case_accepts_a_bare_case_id() -> None:
     """A caller holding only the case ID binds it without building a case."""
     case_id = _case().id_
     assert _session().with_case(case_id).case_id == case_id
 
 
 @pytest.mark.parametrize("blank", ["", "   "], ids=["empty", "whitespace"])
-def test_with_case_refuses_a_blank_case_id(blank: str):
+def test_with_case_refuses_a_blank_case_id(blank: str) -> None:
     """A bound case ID is non-empty, so no trigger URL names no case."""
     with pytest.raises(ValueError, match="case_id"):
         _session().with_case(blank)
 
 
-def test_quiet_returns_new_silent_instance():
+def test_quiet_returns_new_silent_instance() -> None:
     session = _session()
     quiet = session.quiet()
     assert quiet is not session
@@ -120,7 +124,7 @@ def test_quiet_returns_new_silent_instance():
 # -- case-scoped guard (DEMOMA-26-010) -----------------------------------
 
 
-def test_case_scoped_method_raises_without_a_bound_case():
+def test_case_scoped_method_raises_without_a_bound_case() -> None:
     session = _session()
     with pytest.raises(ValueError, match="case-scoped"):
         session.engage_case()
@@ -129,7 +133,7 @@ def test_case_scoped_method_raises_without_a_bound_case():
 # -- posting / result typing --------------------------------------------
 
 
-def test_verb_posts_expected_behavior_body_and_prefix():
+def test_verb_posts_expected_behavior_body_and_prefix() -> None:
     session = _session().with_case(_case())
     with patch(
         "vultron.demo.actor_session.binding.post_to_trigger", return_value={}
@@ -143,19 +147,18 @@ def test_verb_posts_expected_behavior_body_and_prefix():
     assert kwargs["actor_id"] == _ACTOR_ID
 
 
-def test_invite_actor_to_case_returns_typed_activity_result():
+def test_invite_actor_to_case_returns_the_owners_invite() -> None:
+    """The Owner's Invite comes back as its wire dict (ADR-0199)."""
+    import json
+    from pathlib import Path
+
     session = _session().with_case(_case())
-    raw = {
-        "activity": {
-            "type": "Invite",
-            "id": "http://case-actor:7999/api/v2/Invites/1",
-            "actor": _ACTOR_ID,
-            "object": "http://v2:7999/api/v2/actors/v2",
-            "published": _AT,
-            "updated": _AT,
-        },
-        "emitting_actor_id": _ACTOR_ID,
-    }
+    owner_invite = json.loads(
+        Path(
+            "docs/reference/examples/owner_invite_actor_to_case.json"
+        ).read_text()
+    )
+    raw = {"activity": owner_invite, "emitting_actor_id": _ACTOR_ID}
     with patch(
         "vultron.demo.actor_session.binding.post_to_trigger", return_value=raw
     ) as post:
@@ -163,13 +166,13 @@ def test_invite_actor_to_case_returns_typed_activity_result():
             invitee_id="http://v2:7999/api/v2/actors/v2",
             roles=[CVDRole.VENDOR],
         )
-    assert isinstance(result, WireActivityResult)
-    assert result.activity.id_ == "http://case-actor:7999/api/v2/Invites/1"
+    assert isinstance(result, WireTriggerResult)
+    assert result.activity == owner_invite
     # roles serialize to their string values in the posted body.
     assert post.call_args.kwargs["body"]["roles"] == ["vendor"]
 
 
-def test_sync_log_entry_returns_entry_hash():
+def test_sync_log_entry_returns_entry_hash() -> None:
     session = _session(
         base_url="http://case-actor:7999/api/v2",
         actor_id="http://case-actor:7999/api/v2/actors/case-actor",
@@ -184,7 +187,7 @@ def test_sync_log_entry_returns_entry_hash():
     assert result.log_index == 3
 
 
-def test_add_note_to_case_returns_note_payload():
+def test_add_note_to_case_returns_note_payload() -> None:
     session = _session().with_case(_case())
     raw = {"note": {"id": "http://vendor:7999/api/v2/Notes/1"}}
     with patch(
@@ -197,7 +200,7 @@ def test_add_note_to_case_returns_note_payload():
     assert result.note == {"id": "http://vendor:7999/api/v2/Notes/1"}
 
 
-def test_optional_note_omitted_from_body_when_absent():
+def test_optional_note_omitted_from_body_when_absent() -> None:
     session = _session()
     with patch(
         "vultron.demo.actor_session.binding.post_to_trigger", return_value={}
@@ -230,7 +233,9 @@ _PROPOSAL = {
         ("propose_embargo_revision", "propose-embargo-revision"),
     ],
 )
-def test_embargo_proposal_verbs_post_the_end_time_and_note(verb, behavior):
+def test_embargo_proposal_verbs_post_the_end_time_and_note(
+    verb: str, behavior: str
+) -> None:
     session = _session().with_case(_case())
     with patch(
         "vultron.demo.actor_session.binding.post_to_trigger",
@@ -246,7 +251,7 @@ def test_embargo_proposal_verbs_post_the_end_time_and_note(verb, behavior):
     }
 
 
-def test_embargo_proposal_omits_an_absent_note():
+def test_embargo_proposal_omits_an_absent_note() -> None:
     session = _session().with_case(_case())
     with patch(
         "vultron.demo.actor_session.binding.post_to_trigger",
@@ -256,7 +261,7 @@ def test_embargo_proposal_omits_an_absent_note():
     assert "note" not in post.call_args.kwargs["body"]
 
 
-def test_accept_embargo_names_the_proposal_only_when_given():
+def test_accept_embargo_names_the_proposal_only_when_given() -> None:
     session = _session().with_case(_case())
     with patch(
         "vultron.demo.actor_session.binding.post_to_trigger", return_value={}
@@ -270,7 +275,7 @@ def test_accept_embargo_names_the_proposal_only_when_given():
         }
 
 
-def test_terminate_embargo_posts_the_case():
+def test_terminate_embargo_posts_the_case() -> None:
     session = _session().with_case(_case())
     with patch(
         "vultron.demo.actor_session.binding.post_to_trigger", return_value={}
@@ -289,6 +294,6 @@ def test_terminate_embargo_posts_the_case():
         lambda s: s.terminate_embargo(),
     ],
 )
-def test_embargo_verbs_are_case_scoped(call):
+def test_embargo_verbs_are_case_scoped(call: Callable[..., Any]) -> None:
     with pytest.raises(ValueError, match="case-scoped"):
         call(_session())

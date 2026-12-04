@@ -33,15 +33,20 @@ import contextvars
 import threading
 import time
 from collections.abc import Callable, Coroutine, Iterator
-from datetime import timedelta
+from datetime import datetime, timedelta
 from types import SimpleNamespace
 from typing import Any, cast
 
 import pytest
+from _pytest.monkeypatch import MonkeyPatch
 from fastapi import BackgroundTasks, FastAPI
 from fastapi.testclient import TestClient
 
-from test.support.app_configs import held_app_configs, own_app_config
+from test.support.app_configs import (
+    held_app_configs,
+    node_work,
+    own_app_config,
+)
 from vultron.adapters.driving.fastapi import (
     inbox_startup_replay,
     ledger_position_statements,
@@ -62,7 +67,11 @@ from vultron.config import (
     get_config,
     holding_app_config,
 )
+from vultron.core.ports.case_outbox import CaseOutboxPersistence
+from vultron.core.ports.case_persistence import CasePersistence
 from vultron.core.ports.datalayer import DataLayer
+from vultron.core.ports.dispatcher import ActivityDispatcher
+from vultron.core.ports.emitter import ActivityEmitter
 from vultron.demo.in_process import (
     InProcessRouter,
     IsolatedActorApp,
@@ -183,12 +192,14 @@ def test_background_tasks_read_their_own_apps_config() -> None:
 
 
 def test_outbox_monitor_drains_its_own_nodes_stores_in_its_own_scope(
-    nodes: list[IsolatedActorApp], monkeypatch
+    nodes: list[IsolatedActorApp], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Each node's monitor drains only its own outboxes, with its config."""
     records: set[tuple] = set()
 
-    async def _record_drain(actor_id: str, dl: Any, emitter: Any = None):
+    async def _record_drain(
+        actor_id: str, dl: DataLayer, emitter: ActivityEmitter | None = None
+    ) -> None:
         records.add((actor_id, get_config().max_inbox_retry_attempts))
 
     monkeypatch.setattr(outbox_monitor, "outbox_handler", _record_drain)
@@ -201,12 +212,14 @@ def test_outbox_monitor_drains_its_own_nodes_stores_in_its_own_scope(
 
 
 def test_hold_timer_reads_its_own_apps_hold_in_its_worker_thread(
-    nodes: list[IsolatedActorApp], monkeypatch
+    nodes: list[IsolatedActorApp], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Each round's hold, read in the round's worker thread, is its app's."""
     records: set[tuple] = set()
 
-    def _record_round(persistence: Any, at: Any, hold: timedelta) -> int:
+    def _record_round(
+        persistence: CasePersistence, at: datetime, hold: timedelta
+    ) -> int:
         records.add((persistence.actor_id, hold.total_seconds()))
         return 0
 
@@ -223,11 +236,13 @@ def test_hold_timer_reads_its_own_apps_hold_in_its_worker_thread(
 
 
 def test_position_statements_read_their_own_apps_interval(
-    nodes: list[IsolatedActorApp], monkeypatch
+    nodes: list[IsolatedActorApp], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     records: set[tuple] = set()
 
-    def _record_statements(dl: Any, actor_id: str, *_ports: Any) -> int:
+    def _record_statements(
+        dl: CaseOutboxPersistence, actor_id: str, *_ports: object
+    ) -> int:
         records.add(
             (actor_id, get_config().ledger.position_statement_interval_seconds)
         )
@@ -246,12 +261,12 @@ def test_position_statements_read_their_own_apps_interval(
 
 
 def test_startup_replay_reads_its_own_apps_retry_budget(
-    nodes: list[IsolatedActorApp], monkeypatch
+    nodes: list[IsolatedActorApp], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """The re-run budget read before the records are listed is the app's."""
     records: set[tuple] = set()
 
-    def _record_listing(persistence: Any) -> list:
+    def _record_listing(persistence: CasePersistence) -> list:
         records.add(
             (persistence.actor_id, get_config().max_inbox_retry_attempts)
         )
@@ -275,6 +290,34 @@ def test_an_app_with_no_config_starts_no_background_work() -> None:
         assert app.state.sender_sequence_hold_timer is None
         assert app.state.ledger_position_statements is None
         assert app.state.startup_inbox_replay is None
+
+
+def test_an_app_with_its_own_config_starts_all_four_by_default() -> None:
+    """A config-holding app is a full node unless it opts out (ADR-0206)."""
+    app = create_app(config=own_app_config())
+    with TestClient(app):
+        work = node_work(app)
+    assert all(started is not None for started in work.values()), work
+
+
+def test_background_work_false_starts_none_of_the_four() -> None:
+    """The harness opt-out keeps every kind of node work from starting."""
+    app = create_app(config=own_app_config(), background_work=False)
+    with TestClient(app):
+        work = node_work(app)
+    assert all(started is None for started in work.values()), work
+
+
+def test_the_harness_passes_the_opt_out_to_its_app() -> None:
+    iso = create_isolated_actor_app(
+        "http://quiet-node.test",
+        InProcessRouter(),
+        config=own_app_config(),
+        background_work=False,
+    )
+    with iso.client:
+        work = node_work(iso.app)
+    assert all(started is None for started in work.values()), work
 
 
 # ---------------------------------------------------------------------------
@@ -329,7 +372,7 @@ _LOST_SCOPE_POINTS: dict[str, tuple[object, str]] = {
 
 @pytest.mark.parametrize("path", list(_LOST_SCOPE_POINTS))
 def test_lifespan_work_that_lost_its_scope_raises_at_shutdown(
-    path: str, nodes: list[IsolatedActorApp], monkeypatch
+    path: str, nodes: list[IsolatedActorApp], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """The refusal ends the task and surfaces; it is not logged and skipped.
 
@@ -342,11 +385,11 @@ def test_lifespan_work_that_lost_its_scope_raises_at_shutdown(
     node = nodes[0]
     holds_before = held_app_configs()
 
-    def _lose_scope(*_args: Any, **_kwargs: Any) -> Any:
+    def _lose_scope(*_args: object, **_kwargs: object) -> None:
         reached.set()
         _lost_scope_read()
 
-    async def _lose_scope_async(*_args: Any, **_kwargs: Any) -> Any:
+    async def _lose_scope_async(*_args: object, **_kwargs: object) -> None:
         _lose_scope()
 
     monkeypatch.setattr(
@@ -355,7 +398,8 @@ def test_lifespan_work_that_lost_its_scope_raises_at_shutdown(
         _lose_scope_async if path == "outbox monitor" else _lose_scope,
     )
 
-    with pytest.raises(VultronWiringError, match="ADR-0206"):
+    # PT012: the body runs in the context manager under test.
+    with pytest.raises(VultronWiringError, match="ADR-0206"):  # noqa: PT012
         with node.client:
             _wait_for(reached.is_set, f"the {path} to read its config")
             _wait_for(
@@ -385,7 +429,7 @@ def test_lifespan_work_that_lost_its_scope_raises_at_shutdown(
 
 
 def test_a_rerun_that_lost_its_scope_is_not_logged_as_one_records_failure(
-    monkeypatch,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """The per-record boundary of the startup re-run re-raises the refusal.
 
@@ -428,7 +472,7 @@ def test_a_rerun_that_lost_its_scope_is_not_logged_as_one_records_failure(
 
 
 def test_a_monitor_loop_that_ended_on_another_error_is_logged(
-    caplog,
+    caplog: pytest.LogCaptureFixture,
 ) -> None:
     """``stop()`` logs a loop crash it read, so asyncio's report is not lost."""
 
@@ -492,7 +536,7 @@ class _FakeNode:
     def actor_ids(self) -> list[str]:
         return list(self.actors)
 
-    def store(self, actor_id: str) -> Any:
+    def store(self, actor_id: str) -> SimpleNamespace:
         return SimpleNamespace(
             actor_id=actor_id,
             inbox_list=lambda: [],
@@ -503,13 +547,15 @@ class _FakeNode:
         return {actor_id: self.store(actor_id) for actor_id in self.actors}
 
 
-def _run_boundary(path: str, error: Exception, monkeypatch) -> list[str]:
+def _run_boundary(
+    path: str, error: Exception, monkeypatch: MonkeyPatch
+) -> list[str]:
     """Run *path* over two actors whose first raises *error*; list reached."""
     reached: list[str] = []
     node = cast(Any, _FakeNode())
 
     async def _work(
-        actor_dl: Any, actor_id: str, *_args: Any, **_kw: Any
+        actor_dl: object, actor_id: str, *_args: object, **_kw: object
     ) -> None:
         reached.append(actor_id)
         if actor_id == _FakeNode.actors[0]:
@@ -535,7 +581,9 @@ def _run_boundary(path: str, error: Exception, monkeypatch) -> list[str]:
         run = sender_sequence_holds.end_hosted_expired_holds(node=node)
     else:
 
-        async def _drain(actor_id: str, actor_dl: Any, **_kw: Any) -> None:
+        async def _drain(
+            actor_id: str, actor_dl: object, **_kw: object
+        ) -> None:
             await _work(actor_dl, actor_id)
 
         monkeypatch.setattr(outbox_monitor, "outbox_handler", _drain)
@@ -557,7 +605,7 @@ _BOUNDARIES = [
 
 @pytest.mark.parametrize("path", _BOUNDARIES)
 def test_another_wiring_fault_stays_one_actors_failure(
-    path: str, monkeypatch
+    path: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """A ``VultronWiringError`` that is not a lost scope is logged, as before.
 
@@ -573,7 +621,7 @@ def test_another_wiring_fault_stays_one_actors_failure(
 
 @pytest.mark.parametrize("path", _BOUNDARIES)
 def test_a_lost_scope_ends_the_boundary_at_the_first_actor(
-    path: str, monkeypatch
+    path: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     with pytest.raises(VultronConfigScopeLostError):
         _run_boundary(
@@ -587,17 +635,23 @@ def test_a_lost_scope_ends_the_boundary_at_the_first_actor(
 
 
 def test_the_replay_and_hold_timer_use_the_apps_own_dispatcher(
-    nodes: list[IsolatedActorApp], monkeypatch
+    nodes: list[IsolatedActorApp], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     seen: dict[str, Any] = {}
 
     async def _record_rerun(
-        _dl: Any, actor_id: str, dispatcher: Any, *_args: Any
+        _dl: DataLayer,
+        actor_id: str,
+        dispatcher: ActivityDispatcher | None,
+        *_args: object,
     ) -> None:
         seen.setdefault(f"replay {actor_id}", dispatcher)
 
     async def _record_round(
-        _dl: Any, actor_id: str, dispatcher: Any, *_args: Any
+        _dl: DataLayer,
+        actor_id: str,
+        dispatcher: ActivityDispatcher | None,
+        *_args: object,
     ) -> None:
         seen.setdefault(f"hold timer {actor_id}", dispatcher)
 
@@ -653,7 +707,9 @@ def test_the_monitor_task_has_ended_once_the_lifespan_has() -> None:
 # ---------------------------------------------------------------------------
 
 
-def _finish(log: list[str], name: str, error: BaseException | None):
+def _finish(
+    log: list[str], name: str, error: BaseException | None
+) -> Coroutine[Any, Any, None]:
     async def _run() -> None:
         log.append(name)
         if error is not None:
@@ -662,7 +718,9 @@ def _finish(log: list[str], name: str, error: BaseException | None):
     return _run()
 
 
-def test_every_finish_is_awaited_and_extra_errors_are_logged(caplog) -> None:
+def test_every_finish_is_awaited_and_extra_errors_are_logged(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
     log: list[str] = []
     application = FastAPI()
     for name in ("one", "two", "three"):

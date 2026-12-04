@@ -1,9 +1,12 @@
 ---
-status: proposed
+status: accepted-provisional
+status_override: >-
+  Revision 2 edited in place with the maintainer's approval (Allen D. Householder,
+  Epic #6509 run, issue #6726, 2026-12-02): every act names its immediate cause.
 date: 2026-11-16
 created: 2026-11-16
-updated: 2026-11-16
-revision: 1
+updated: 2026-12-02
+revision: 2
 deciders: Allen D. Householder
 consulted: >-
   Claude Opus 5.5; ADR-0107, ADR-0124, ADR-0137;
@@ -58,7 +61,12 @@ This is identity only: it opens no fetch surface.
 The CASE_MANAGER publishes each commit as `Add(CaseLedgerEntry, target=<case>/ledger)`, with `context` the case and `inReplyTo` the committed act.
 That `Add` is the positive acknowledgement of the act; there is no separate acknowledgement message, and a refusal stays the refusal notice.
 The `Add` lists nothing in `result`.
-An act that a commit causes names its cause in its own `inReplyTo`, so causation is read from effect to cause, with no ids made in advance and no waiting.
+Every act names the act that caused it, its immediate cause, in its own `inReplyTo`, so causation is read from effect to cause, with no ids made in advance and no waiting.
+If B and C are each caused by A, each names A; if C is caused by B, which A caused, C names B and B names A.
+That holds for an actor's own next act and for an answer to another actor's act, and whether or not anything was received.
+An act an actor makes of its own volition has no cause, so it names nothing.
+So the opening records of a case name its `Create(VulnerabilityCase)`, a consent row that a relayed Invite causes names that Invite, and the CASE_MANAGER's own consent names the proposal it answers.
+A reader walks the causal chain one step at a time, back to the act that started it; naming a more distant act would skip the step that actually caused the act.
 
 ### A position statement is a Read of the ledger
 

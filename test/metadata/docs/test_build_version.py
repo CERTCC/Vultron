@@ -116,7 +116,8 @@ def test_tag_links_ignore_a_trailing_slash_on_the_repo_url() -> None:
 def test_values_are_escaped_into_the_html() -> None:
     publish = Publish('publish-<b>"x"', date(2026, 10, 30))
     text = describe_build("<script>", publish, REPO)
-    assert "<b>" not in text and "<script>" not in text
+    assert "<b>" not in text
+    assert "<script>" not in text
     assert "&lt;script&gt;" in text
     assert "/tree/publish-%3Cb%3E%22x%22" in text
 
@@ -246,7 +247,7 @@ def test_page_hook_writes_the_publish_date_into_every_slot(
 def test_page_hook_runs_before_the_print_page_copies_the_html() -> None:
     """MkDocs orders the event by priority; print-site's runs at the default."""
     from mkdocs.plugins import PluginCollection
-    from mkdocs_print_site_plugin.plugin import (  # type: ignore[import-untyped]  # ships no stubs
+    from mkdocs_print_site_plugin.plugin import (  # ships no stubs
         PrintSitePlugin,
     )
 

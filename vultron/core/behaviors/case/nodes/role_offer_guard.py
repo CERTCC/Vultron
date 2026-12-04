@@ -97,14 +97,14 @@ class RoleOfferAdmissibleNode(
         self,
         case_id: str,
         offer_id: str,
-        role: CVDRole | None,
+        offered_role: CVDRole | None,
         target_actor_id: str | None,
         name: str | None = None,
     ) -> None:
         super().__init__(name=name or self.__class__.__name__)
         self.case_id = case_id
         self.offer_id = offer_id
-        self.role = role
+        self.role = offered_role
         self.target_actor_id = target_actor_id
         self.is_redelivery = False
         """``True`` when the last run found this Offer already ledgered: a
@@ -118,7 +118,8 @@ class RoleOfferAdmissibleNode(
 
     def _redelivery(self, recorded: CaseLedgerEntry) -> Status:
         """Judge an Offer whose id the ledger already records."""
-        assert self.datalayer is not None and self.actor_id is not None
+        assert self.datalayer is not None
+        assert self.actor_id is not None
         assert self.role is not None
         if not entry_names_role_offer(
             recorded, self.role, self.target_actor_id

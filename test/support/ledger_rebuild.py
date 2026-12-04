@@ -55,7 +55,7 @@ from vultron.adapters.driven.trigger_activity_adapter import (
     TriggerActivityAdapter,
 )
 from vultron.adapters.driven.wire_render.as2 import As2WireRenderAdapter
-from vultron.adapters.inbox_staging import InlineObjectStaging
+from vultron.adapters.inbox_holding import InboxHolding
 from vultron.adapters.outbox_sealed_body import dump_outbound_body
 from vultron.core.models._helpers import _as_id
 from vultron.core.models.base import CoreObject
@@ -64,15 +64,19 @@ from vultron.core.models.case_ledger_entry import CaseLedgerEntry
 from vultron.core.models.case_participant import CaseParticipant
 from vultron.core.models.case_status import CaseStatus
 from vultron.core.models.embargo_event import EmbargoEvent
+from vultron.core.models.events.base import VultronEvent
 from vultron.core.models.pending_assertion import registry as pending_assertion
 from vultron.core.models.report import VulnerabilityReport
-from vultron.core.models.use_case_result import HandlerDisposition
+from vultron.core.models.use_case_result import (
+    HandlerDisposition,
+    HandlerResult,
+)
 from vultron.core.participants.authority import resolve_case_manager_id
 from vultron.core.services.sender_sequence_order import (
     queue_due_sender_sequence_replays,
 )
 from vultron.semantic_registry import use_case_map
-from vultron.wire.as2.factories import announce_log_entry_activity
+from vultron.wire.as2.factories import add_log_entry_activity
 from vultron.wire.as2.parser import parse_activity
 from vultron.wire.as2.vocab.base.objects.activities.base import as_Activity
 from vultron.wire.as2.vocab.objects.case_ledger_entry import (
@@ -83,26 +87,30 @@ from vultron.wire.as2.vocab.objects.case_ledger_entry import (
 _CREATION_RECORDS: Mapping[str, tuple[str, type[CoreObject]]] = {
     "create_case": ("object", VulnerabilityCase),
     "add_report_to_case": ("object", VulnerabilityReport),
-    "create_case_participant": ("object", CaseParticipant),
-    "add_participant_status_to_participant": ("target", CaseParticipant),
+    "add_case_participant_to_case": ("object", CaseParticipant),
     "add_case_status_to_case": ("object", CaseStatus),
 }
 
 #: Creation entries the replay stores rather than the seed, so a rebuild
 #: drives each one through its replica slot (``ApplyCreatedEmbargoFromLedgerNode``
-#: for ``create_embargo_event``, #5122).
+#: for ``create_embargo_event``, #5122).  A participant status entry names its
+#: participant's status history, not the record (ADR-0204): the record comes
+#: from its ``add_case_participant_to_case`` entry and the replay appends the status.
 _REPLAYED_CREATION_ENTRIES: frozenset[str] = frozenset(
-    {"create_embargo_event"}
+    {"create_embargo_event", "add_participant_status_to_participant"}
 )
 
 
 def run_use_case(
-    dl: SqliteDataLayer, event: Any, *, without: frozenset[str] = frozenset()
-) -> Any:
+    dl: SqliteDataLayer,
+    event: VultronEvent,
+    *,
+    without: frozenset[str] = frozenset(),
+) -> HandlerResult:
     """Run the use case for an extracted *event* against *dl*.
 
     It is composed with the ports it accepts, as the inbox composes it, minus
-    the ones named in *without*.  Then delivers each held ``Announce`` the
+    the ones named in *without*.  Then delivers each held ``Add`` the
     run replayed through the receiver's own inbox (SYNC-14-009), oldest
     first, as the inbox loop does after a delivery.  Each run first queues
     the held activities it made due, as the inbox's dispatch does
@@ -142,7 +150,7 @@ def replay_inbox(
         replayed = received_event(
             cast(
                 as_Activity,
-                InlineObjectStaging(dl).rehydrate_deferred(queued_id),
+                InboxHolding(dl).rehydrate_deferred(queued_id),
             ),
             receiving_actor_id=receiving_actor_id,
         )
@@ -151,7 +159,7 @@ def replay_inbox(
 
 def receive_into(
     dl: SqliteDataLayer, body: dict[str, Any], receiver: str
-) -> Any:
+) -> HandlerResult:
     """Route the delivered *body* into *receiver*'s store as the inbox does.
 
     *body* is routed as given, so it carries whatever proof its caller gave
@@ -168,7 +176,8 @@ def case_naming_its_records(case: VulnerabilityCase) -> VulnerabilityCase:
     The genesis entry is the delivered ``Create``, which carries the case's
     participants, reports and active embargo inline (ADR-0157).  Each of them
     is also carried by an entry of its own, which the rebuild copies it from,
-    so the seeded case only names them.
+    so the seeded case only names them.  The register holds each embargo
+    whole, with its status (ADR-0202), so it is kept as carried.
     """
     return case.model_copy(
         update={
@@ -177,10 +186,6 @@ def case_naming_its_records(case: VulnerabilityCase) -> VulnerabilityCase:
             ],
             "vulnerability_reports": [
                 str(_as_id(r)) for r in case.vulnerability_reports
-            ],
-            "embargo_register": [
-                entry.model_copy(update={"embargo": entry.embargo_id})
-                for entry in case.embargo_register
             ],
         }
     )
@@ -238,7 +243,7 @@ def rebuild_from_ledger(
     The store belongs to *as_actor*, a participant that is not the
     CASE_MANAGER.  It is seeded with *seed* when given (a ledger that starts on
     a case built outside it), otherwise with :func:`creation_records`.  Every
-    entry is then delivered as the CASE_MANAGER's ``Announce(CaseLedgerEntry)``
+    entry is then delivered as the CASE_MANAGER's ``Add(CaseLedgerEntry)``
     and must be applied; an entry the replica defers or refuses fails the
     rebuild, naming the entry.
     """
@@ -278,14 +283,14 @@ def _replay(
         wire_entry = as_CaseLedgerEntry.model_validate(
             with_times(as_CaseLedgerEntry, entry.model_dump(mode="json"))
         )
-        announce = announce_log_entry_activity(
+        announce = add_log_entry_activity(
             entry=wire_entry, actor=manager_id, to=[as_actor], at=authored_at()
         )
         # Built here, not read from an outbox, so signed here (SIG-01-001).
         body = signed_body(json.loads(dump_outbound_body(announce)))
         verdict = receive_into(replica, body, as_actor)
         assert verdict.disposition is HandlerDisposition.APPLIED, (
-            f"rebuild of '{entry.case_id}' as '{as_actor}': entry"
+            f"rebuild of '{entry.context}' as '{as_actor}': entry"
             f" {entry.log_index} ({entry.semantic_type}) was"
             f" {verdict.disposition.value}: {verdict.reason}"
         )
@@ -322,7 +327,7 @@ def _embargo_differences(
     holds differently: compared whole, its times included, since a replica's
     own embargo decisions read them (CLP-07-013, #5122)."""
     found: list[str] = []
-    for embargo_id in (entry.embargo_id for entry in manager.embargo_register):
+    for embargo_id in (entry.id_ for entry in manager.embargo_register):
         held = manager_dl.read(embargo_id)
         copied = replica_dl.read(embargo_id)
         if not isinstance(held, EmbargoEvent):

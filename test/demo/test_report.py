@@ -23,6 +23,7 @@ non-zero-exit error paths (DRPT-01-004).
 import json
 import re as _re
 from pathlib import Path
+from typing import Any, LiteralString
 
 import pytest
 
@@ -53,12 +54,12 @@ from vultron.demo.report.render import (
 # ---------------------------------------------------------------------------
 
 
-def _camel_entry(**overrides):
+def _camel_entry(**overrides: Any) -> dict[str, Any]:
     """A raw ledger entry using camelCase keys (as written to JSONL)."""
     entry = {
         "id": "urn:case:1/log/0",
         "type": "CaseLedgerEntry",
-        "caseId": "urn:case:1",
+        "context": "urn:case:1",
         "logIndex": 0,
         "disposition": "recorded",
         "logObjectId": "urn:uuid:act0",
@@ -77,10 +78,10 @@ def _camel_entry(**overrides):
     return entry
 
 
-def _snake_entry(**overrides):
+def _snake_entry(**overrides: Any) -> dict[str, Any]:
     """A raw ledger entry using snake_case keys (tolerance check)."""
     entry = {
-        "case_id": "urn:case:1",
+        "context": "urn:case:1",
         "log_index": 1,
         "disposition": "recorded",
         "semantic_type": "add_participant_status_to_participant",
@@ -122,7 +123,7 @@ def _write_replicas(root: Path, layout: dict[str, list[dict]]) -> Path:
 
 
 class TestCaseTimelineEventParsing:
-    def test_camelcase_field_extraction(self):
+    def test_camelcase_field_extraction(self) -> None:
         event = CaseTimelineEvent.from_raw(_camel_entry())
         assert event.log_index == 0
         assert event.semantic_type == "validate_report"
@@ -132,13 +133,13 @@ class TestCaseTimelineEventParsing:
         assert event.received_at == "2026-07-01T12:00:00Z"
         assert event.entry_hash == "c0ffee" + "0" * 58
 
-    def test_snakecase_field_extraction(self):
+    def test_snakecase_field_extraction(self) -> None:
         event = CaseTimelineEvent.from_raw(_snake_entry())
         assert event.log_index == 1
         assert event.semantic_type == "add_participant_status_to_participant"
         assert event.actor_uri == "http://reporter:7999/api/v2/actors/reporter"
 
-    def test_dimension_states_from_nested_object(self):
+    def test_dimension_states_from_nested_object(self) -> None:
         """RM/VF/PXA states extracted from a nested ParticipantStatus."""
         event = CaseTimelineEvent.from_raw(_snake_entry())
         assert event.rm_state == "ACCEPTED"
@@ -146,7 +147,7 @@ class TestCaseTimelineEventParsing:
         assert event.pxa_state == "Pxa"
         assert event.cs_state == "VF · Pxa"
 
-    def test_dimension_states_from_flat_wire_shape(self):
+    def test_dimension_states_from_flat_wire_shape(self) -> None:
         """Legacy flat ``rmState``/``vfState`` spellings are tolerated."""
         raw = _camel_entry(
             semanticType="add_participant_status_to_participant",
@@ -167,12 +168,12 @@ class TestCaseTimelineEventParsing:
         assert event.vf_state == "VF"
         assert event.d_state == "D"
 
-    def test_event_carries_no_pec_state(self):
+    def test_event_carries_no_pec_state(self) -> None:
         """Consent is per embargo on the participant, not on status snapshots."""
         event = CaseTimelineEvent.from_raw(_camel_entry())
         assert not hasattr(event, "pec_state")
 
-    def test_em_state_from_case_status(self):
+    def test_em_state_from_case_status(self) -> None:
         raw = _camel_entry(
             semanticType="add_case_status_to_case",
             payloadSnapshot={
@@ -189,7 +190,7 @@ class TestCaseTimelineEventParsing:
         event = CaseTimelineEvent.from_raw(raw)
         assert event.em_state == "ACTIVE"
 
-    def test_em_state_from_case_statuses_array(self):
+    def test_em_state_from_case_statuses_array(self) -> None:
         """EM/CS state extracted from caseStatuses array on VulnerabilityCase."""
         raw = _camel_entry(
             semanticType="offer_case_manager_role",
@@ -209,7 +210,7 @@ class TestCaseTimelineEventParsing:
         assert event.em_state == "ACTIVE"
         assert event.pxa_state == "Pxa"
 
-    def test_em_state_from_case_statuses_snake_key(self):
+    def test_em_state_from_case_statuses_snake_key(self) -> None:
         """case_statuses (snake_case) is also traversed."""
         raw = _camel_entry(
             semanticType="offer_case_manager_role",
@@ -228,7 +229,7 @@ class TestCaseTimelineEventParsing:
         event = CaseTimelineEvent.from_raw(raw)
         assert event.em_state == "PROPOSED"
 
-    def test_case_statuses_non_list_does_not_crash(self):
+    def test_case_statuses_non_list_does_not_crash(self) -> None:
         """A non-list caseStatuses value (e.g. corrupt data) is silently ignored."""
         raw = _camel_entry(
             payloadSnapshot={
@@ -244,13 +245,13 @@ class TestCaseTimelineEventParsing:
         event = CaseTimelineEvent.from_raw(raw)
         assert event.em_state is None
 
-    def test_missing_actor_yields_em_dash_label(self):
+    def test_missing_actor_yields_em_dash_label(self) -> None:
         raw = _camel_entry(payloadSnapshot={"type": "Create"})
         event = CaseTimelineEvent.from_raw(raw)
         assert event.actor_uri is None
         assert event.actor_label == "—"
 
-    def test_bare_string_object_reference(self):
+    def test_bare_string_object_reference(self) -> None:
         raw = _camel_entry(
             payloadSnapshot={
                 "type": "Accept",
@@ -262,7 +263,7 @@ class TestCaseTimelineEventParsing:
         assert event.target_ref == "urn:uuid:rep-bare"
         assert event.target_type is None
 
-    def test_accept_wrapper_unwrapped_to_inner_object(self):
+    def test_accept_wrapper_unwrapped_to_inner_object(self) -> None:
         """Accept(VulnerabilityReport) → target_type is the report, not Accept."""
         raw = _camel_entry(
             payloadSnapshot={
@@ -281,7 +282,7 @@ class TestCaseTimelineEventParsing:
         assert event.target_type == "VulnerabilityReport"
         assert event.target_ref == "urn:uuid:rep2"
 
-    def test_nested_wrapper_unwrapped_two_levels(self):
+    def test_nested_wrapper_unwrapped_two_levels(self) -> None:
         """Accept(Offer(VulnerabilityReport)) → unwrap both wrappers."""
         raw = _camel_entry(
             payloadSnapshot={
@@ -300,7 +301,7 @@ class TestCaseTimelineEventParsing:
         assert event.target_type == "VulnerabilityReport"
         assert event.target_ref == "urn:uuid:rep3"
 
-    def test_invite_wrapper_surfaces_inner_target(self):
+    def test_invite_wrapper_surfaces_inner_target(self) -> None:
         """Accept(Invite(whole VulnerabilityCase)[target=Actor]) → org → case arrow."""
         raw = _camel_entry(
             semanticType="accept_invite_actor_to_case",
@@ -326,7 +327,7 @@ class TestCaseTimelineEventParsing:
         assert event.activity_target_type == "VulnerabilityCase"
         assert event.target_label == "Coordinator → case"
 
-    def test_offer_with_as_target_populates_activity_target(self):
+    def test_offer_with_as_target_populates_activity_target(self) -> None:
         """Offer(VulnerabilityCase)[target=CaseParticipant] → arrow label."""
         raw = _camel_entry(
             semanticType="offer_case_manager_role",
@@ -349,17 +350,17 @@ class TestCaseTimelineEventParsing:
         assert event.activity_target_type == "CaseParticipant"
         assert event.target_label == "case → Case Actor"
 
-    def test_short_hash_truncation(self):
+    def test_short_hash_truncation(self) -> None:
         event = CaseTimelineEvent.from_raw(_camel_entry())
         assert event.short_hash == ("c0ffee" + "0" * 58)[:12]
         assert len(event.short_hash) == 12
 
-    def test_non_integer_log_index_degrades_not_crashes(self):
+    def test_non_integer_log_index_degrades_not_crashes(self) -> None:
         """A corrupt logIndex coerces to -1 rather than raising ValueError."""
         event = CaseTimelineEvent.from_raw(_camel_entry(logIndex="oops"))
         assert event.log_index == -1
 
-    def test_inline_actor_object_tolerated(self):
+    def test_inline_actor_object_tolerated(self) -> None:
         """An inline actor object (not a bare URI) is normalized, not fatal."""
         raw = _camel_entry(
             payloadSnapshot={
@@ -377,59 +378,59 @@ class TestCaseTimelineEventParsing:
 
 
 class TestFriendlyNaming:
-    def test_actor_name_from_uri(self):
+    def test_actor_name_from_uri(self) -> None:
         assert (
             friendly_actor_name("http://vendor:7999/api/v2/actors/reporter")
             == "Reporter"
         )
 
-    def test_actor_name_hyphenated(self):
+    def test_actor_name_hyphenated(self) -> None:
         assert (
             friendly_actor_name("http://x/actors/case-actor") == "Case Actor"
         )
 
-    def test_actor_name_drops_uuid_suffix(self):
+    def test_actor_name_drops_uuid_suffix(self) -> None:
         label = friendly_actor_name("http://x/actors/case-actor-abc123def456")
         assert label == "Case Actor"
 
-    def test_actor_name_none(self):
+    def test_actor_name_none(self) -> None:
         assert friendly_actor_name(None) == "—"
 
-    def test_target_noun_known(self):
+    def test_target_noun_known(self) -> None:
         assert friendly_target_noun("VulnerabilityReport") == "report"
         assert friendly_target_noun("Note") == "note"
 
-    def test_target_noun_unknown_camelcase_split(self):
+    def test_target_noun_unknown_camelcase_split(self) -> None:
         assert friendly_target_noun("SomeNewThing") == "some new thing"
 
-    def test_target_noun_none(self):
+    def test_target_noun_none(self) -> None:
         assert friendly_target_noun(None) is None
 
-    def test_event_phrase_known(self):
+    def test_event_phrase_known(self) -> None:
         # event_phrase() delegates to the SemanticEntry phrase template;
         # named slots are filled with "—" when no slot values are supplied.
         assert event_phrase("validate_report") == "— validated the report"
 
-    def test_event_phrase_fallback_humanizes(self):
+    def test_event_phrase_fallback_humanizes(self) -> None:
         assert event_phrase("some_novel_event") == "some novel event"
 
-    def test_summary_unknown_semantic_type_humanizes(self):
+    def test_summary_unknown_semantic_type_humanizes(self) -> None:
         """DRPT-03-002: unknown semantic_type falls back to humanized phrase, capitalised."""
         raw = _camel_entry(semanticType="some_novel_event")
         event = CaseTimelineEvent.from_raw(raw)
         assert event.summary == "Some novel event"
 
-    def test_summary_is_active_voice(self):
+    def test_summary_is_active_voice(self) -> None:
         event = CaseTimelineEvent.from_raw(_camel_entry())
         assert event.summary == "Vendor validated the report"
 
-    def test_summary_no_uri_or_uuid(self):
+    def test_summary_no_uri_or_uuid(self) -> None:
         """DRPT-03-009: summaries must not contain bare URIs/UUIDs."""
         event = CaseTimelineEvent.from_raw(_camel_entry())
         assert "http" not in event.summary
         assert "urn:uuid" not in event.summary
 
-    def test_summary_no_actor_uri_capitalises_verb(self):
+    def test_summary_no_actor_uri_capitalises_verb(self) -> None:
         """When actor_uri is absent the em-dash prefix is dropped and the
         summary is capitalised so it reads as a sentence (DRPT-03-004)."""
         raw = _camel_entry(payloadSnapshot={"type": "Create"})
@@ -437,7 +438,7 @@ class TestFriendlyNaming:
         assert event.actor_uri is None
         assert event.summary == "Validated the report"
 
-    def test_summary_create_case_proposal_has_no_dangling_target(self):
+    def test_summary_create_case_proposal_has_no_dangling_target(self) -> None:
         """CREATE_CASE_PROPOSAL renders without a dangling em-dash (#1787).
 
         The proposal ``Create`` has no ``target``, so the old
@@ -481,7 +482,7 @@ def _has_dangling_slot(text: str) -> bool:
 class TestEventPhraseBehavioural:
     """SE-07-006: event_phrase() must not produce dangling em-dashes or slots."""
 
-    def test_actor_only_phrase_no_dangling_dash(self):
+    def test_actor_only_phrase_no_dangling_dash(self) -> None:
         """Actor-only phrase: ``{actor}`` filled with "—", result is coherent."""
         result = event_phrase("create_report")
         assert not result.endswith("—"), (
@@ -491,7 +492,7 @@ class TestEventPhraseBehavioural:
             f"Un-substituted slot in event_phrase('create_report'): {result!r}"
         )
 
-    def test_actor_object_phrase_no_dangling_dash(self):
+    def test_actor_object_phrase_no_dangling_dash(self) -> None:
         """Actor+object phrase: both slots filled; no dangling em-dash."""
         result = event_phrase("offer_actor_to_case")
         assert not result.endswith("—"), (
@@ -501,7 +502,7 @@ class TestEventPhraseBehavioural:
             f"Un-substituted slot in event_phrase('offer_actor_to_case'): {result!r}"
         )
 
-    def test_actor_target_phrase_no_dangling_dash(self):
+    def test_actor_target_phrase_no_dangling_dash(self) -> None:
         """Actor+target phrase: both slots filled; no dangling em-dash."""
         result = event_phrase("submit_report")
         assert not result.endswith("—"), (
@@ -511,7 +512,7 @@ class TestEventPhraseBehavioural:
             f"Un-substituted slot in event_phrase('submit_report'): {result!r}"
         )
 
-    def test_all_semantics_no_dangling_slot(self):
+    def test_all_semantics_no_dangling_slot(self) -> None:
         """Every MessageSemantics value: event_phrase() must not leave {slot} markers."""
         from vultron.core.models.events.base import MessageSemantics
 
@@ -555,7 +556,7 @@ class TestSummarySlotsFilledBehavioural:
         )
         return CaseTimelineEvent.from_raw(raw)
 
-    def test_actor_only_event_summary_no_trailing_dash(self):
+    def test_actor_only_event_summary_no_trailing_dash(self) -> None:
         """Summary for actor-only phrase must not trail with '—'."""
         event = self._event_with_actor("create_report")
         assert not event.summary.endswith("—"), (
@@ -563,7 +564,7 @@ class TestSummarySlotsFilledBehavioural:
         )
         assert not _has_dangling_slot(event.summary)
 
-    def test_actor_object_event_summary_no_trailing_dash(self):
+    def test_actor_object_event_summary_no_trailing_dash(self) -> None:
         """Summary for actor+object phrase with resolved target_label."""
         event = self._event_with_actor_and_object("offer_actor_to_case")
         assert not event.summary.endswith("—"), (
@@ -571,7 +572,9 @@ class TestSummarySlotsFilledBehavioural:
         )
         assert not _has_dangling_slot(event.summary)
 
-    def test_actor_object_event_summary_no_trailing_dash_when_no_object(self):
+    def test_actor_object_event_summary_no_trailing_dash_when_no_object(
+        self,
+    ) -> None:
         """Actor+object phrase when no object in payload: {object} fills to '—',
         but the sentence must still be grammatically terminated (not end in '—').
         """
@@ -590,65 +593,65 @@ class TestSummarySlotsFilledBehavioural:
 
 
 class TestFormatDelta:
-    def test_both_none_returns_em_dash(self):
+    def test_both_none_returns_em_dash(self) -> None:
         assert _format_delta(None, None) == "—"
 
-    def test_received_at_none_returns_em_dash(self):
+    def test_received_at_none_returns_em_dash(self) -> None:
         assert _format_delta(None, "2026-07-01T12:00:00Z") == "—"
 
-    def test_first_row_no_prev_returns_plus_zero_s(self):
+    def test_first_row_no_prev_returns_plus_zero_s(self) -> None:
         assert _format_delta("2026-07-01T12:00:00Z", None) == "+0s"
 
-    def test_sub_minute_delta(self):
+    def test_sub_minute_delta(self) -> None:
         assert (
             _format_delta("2026-07-01T12:00:45Z", "2026-07-01T12:00:00Z")
             == "+45s"
         )
 
-    def test_sub_hour_delta(self):
+    def test_sub_hour_delta(self) -> None:
         assert (
             _format_delta("2026-07-01T12:03:15Z", "2026-07-01T12:00:00Z")
             == "+3m 15s"
         )
 
-    def test_multi_hour_delta(self):
+    def test_multi_hour_delta(self) -> None:
         assert (
             _format_delta("2026-07-01T14:03:15Z", "2026-07-01T12:00:00Z")
             == "+2h 3m 15s"
         )
 
-    def test_exact_one_minute(self):
+    def test_exact_one_minute(self) -> None:
         assert (
             _format_delta("2026-07-01T12:01:00Z", "2026-07-01T12:00:00Z")
             == "+1m 0s"
         )
 
-    def test_exact_one_hour(self):
+    def test_exact_one_hour(self) -> None:
         assert (
             _format_delta("2026-07-01T13:00:00Z", "2026-07-01T12:00:00Z")
             == "+1h 0m 0s"
         )
 
-    def test_zero_delta_same_timestamp(self):
+    def test_zero_delta_same_timestamp(self) -> None:
         assert (
             _format_delta("2026-07-01T12:00:00Z", "2026-07-01T12:00:00Z")
             == "+0s"
         )
 
-    def test_unparseable_received_at_returns_em_dash(self):
+    def test_unparseable_received_at_returns_em_dash(self) -> None:
         assert _format_delta("not-a-timestamp", "2026-07-01T12:00:00Z") == "—"
 
-    def test_unparseable_prev_returns_em_dash(self):
+    def test_unparseable_prev_returns_em_dash(self) -> None:
         assert _format_delta("2026-07-01T12:00:00Z", "bad") == "—"
 
-    def test_negative_delta_clamped_to_zero(self):
+    def test_negative_delta_clamped_to_zero(self) -> None:
         """Out-of-order rows clamp to +0s rather than producing a negative string."""
         assert (
             _format_delta("2026-07-01T11:00:00Z", "2026-07-01T13:00:00Z")
             == "+0s"
         )
 
-    def test_offset_notation_accepted(self):
+    def test_offset_notation_accepted(self) -> None:
         assert (
             _format_delta(
                 "2026-07-01T12:00:30+00:00", "2026-07-01T12:00:00+00:00"
@@ -663,7 +666,7 @@ class TestFormatDelta:
 
 
 class TestBuildTimeline:
-    def test_merge_dedup_by_entry_hash(self):
+    def test_merge_dedup_by_entry_hash(self) -> None:
         shared = _camel_entry()  # same entry_hash in both replicas
         vendor_only = _snake_entry()  # only vendor holds it
         replicas = {
@@ -674,7 +677,7 @@ class TestBuildTimeline:
         # shared entry de-duplicated → 2 canonical events, not 3.
         assert len(events) == 2
 
-    def test_ordered_by_log_index(self):
+    def test_ordered_by_log_index(self) -> None:
         replicas = {
             "vendor": [
                 _snake_entry(),  # log_index 1
@@ -684,7 +687,7 @@ class TestBuildTimeline:
         events = build_timeline(replicas)
         assert [e.log_index for e in events] == [0, 1]
 
-    def test_presence_matrix(self):
+    def test_presence_matrix(self) -> None:
         shared = _camel_entry()
         vendor_only = _snake_entry()
         replicas = {
@@ -696,7 +699,7 @@ class TestBuildTimeline:
         assert by_index[0].present_in == ["reporter", "vendor"]
         assert by_index[1].present_in == ["vendor"]
 
-    def test_hashless_entries_not_collapsed(self):
+    def test_hashless_entries_not_collapsed(self) -> None:
         """Degenerate entries without entry_hash are not merged together."""
         a = _camel_entry(entryHash="", logIndex=0, semanticType="create_case")
         b = _camel_entry(entryHash="", logIndex=1, semanticType="close_case")
@@ -709,10 +712,12 @@ class TestBuildTimeline:
 # ---------------------------------------------------------------------------
 
 
-def _case_entry(case_id, log_index, entry_hash, **overrides):
+def _case_entry(
+    case_id: str, log_index: int, entry_hash: LiteralString, **overrides: Any
+) -> dict[str, Any]:
     """A camelCase entry scoped to an explicit case_id / log_index / hash."""
     return _camel_entry(
-        caseId=case_id,
+        context=case_id,
         logIndex=log_index,
         entryHash=entry_hash,
         **overrides,
@@ -720,7 +725,7 @@ def _case_entry(case_id, log_index, entry_hash, **overrides):
 
 
 class TestMultiCasePartitioning:
-    def test_case_id_extracted(self):
+    def test_case_id_extracted(self) -> None:
         assert (
             CaseTimelineEvent.from_raw(_camel_entry()).case_id == "urn:case:1"
         )
@@ -728,7 +733,7 @@ class TestMultiCasePartitioning:
             CaseTimelineEvent.from_raw(_snake_entry()).case_id == "urn:case:1"
         )
 
-    def test_events_not_interleaved_across_cases(self):
+    def test_events_not_interleaved_across_cases(self) -> None:
         """Two cases whose log_index both restart at 0 stay contiguous."""
         replicas = {
             "vendor": [
@@ -747,7 +752,7 @@ class TestMultiCasePartitioning:
             ("urn:case:B", 1),
         ]
 
-    def test_group_events_by_case(self):
+    def test_group_events_by_case(self) -> None:
         replicas = {
             "vendor": [
                 _case_entry("urn:case:A", 0, "a0" + "0" * 62),
@@ -760,7 +765,7 @@ class TestMultiCasePartitioning:
         assert [e.log_index for e in grouped["urn:case:A"]] == [0, 1]
         assert [e.log_index for e in grouped["urn:case:B"]] == [0]
 
-    def test_presence_matrix_is_per_case(self):
+    def test_presence_matrix_is_per_case(self) -> None:
         """Same actor dir name across cases must not conflate presence."""
         replicas = {
             "reporter": [_case_entry("urn:case:A", 0, "a0" + "0" * 62)],
@@ -779,7 +784,7 @@ class TestMultiCasePartitioning:
 # ---------------------------------------------------------------------------
 
 
-def _sample_events():
+def _sample_events() -> tuple[list[CaseTimelineEvent], list[str]]:
     replicas = {
         "reporter": [_camel_entry()],
         "vendor": [_camel_entry(), _snake_entry()],
@@ -788,20 +793,21 @@ def _sample_events():
 
 
 class TestMarkdownRenderer:
-    def test_table_structure(self):
+    def test_table_structure(self) -> None:
         events, actors = _sample_events()
         md = render_markdown(events, actors)
         lines = md.splitlines()
         header = next(ln for ln in lines if ln.startswith("| #"))
         # Distilled field columns + one column per actor.
         assert "| reporter | vendor |" in header
-        assert "Actor" in header and "Event" in header
+        assert "Actor" in header
+        assert "Event" in header
         assert "PEC" not in header
         # Separator row present.
         sep_idx = lines.index(header) + 1
         assert set(lines[sep_idx].replace("|", "").split()) == {"---"}
 
-    def test_one_row_per_event(self):
+    def test_one_row_per_event(self) -> None:
         events, actors = _sample_events()
         md = render_markdown(events, actors)
         data_rows = [
@@ -811,17 +817,17 @@ class TestMarkdownRenderer:
         ]
         assert len(data_rows) == len(events)
 
-    def test_presence_check_marks(self):
+    def test_presence_check_marks(self) -> None:
         events, actors = _sample_events()
         md = render_markdown(events, actors)
         assert "✓" in md
 
-    def test_summary_appears(self):
+    def test_summary_appears(self) -> None:
         events, actors = _sample_events()
         md = render_markdown(events, actors)
         assert "Vendor validated the report" in md
 
-    def test_pipe_in_actor_dir_name_is_escaped(self):
+    def test_pipe_in_actor_dir_name_is_escaped(self) -> None:
         """Actor column headers must be cell-escaped like data cells."""
         md = render_markdown(
             build_timeline({"ven|dor": [_camel_entry()]}), ["ven|dor"]
@@ -830,12 +836,12 @@ class TestMarkdownRenderer:
         assert "ven\\|dor" in header
         assert "| ven|dor |" not in header  # no unescaped column-break
 
-    def test_one_section_per_case(self):
+    def test_one_section_per_case(self) -> None:
         """Each distinct case_id gets its own ## Case … section (DRPT-02-006)."""
         replicas = {
             "vendor": [
-                _camel_entry(caseId="urn:case:A", entryHash="a" * 64),
-                _camel_entry(caseId="urn:case:B", entryHash="b" * 64),
+                _camel_entry(context="urn:case:A", entryHash="a" * 64),
+                _camel_entry(context="urn:case:B", entryHash="b" * 64),
             ],
         }
         md = render_markdown(build_timeline(replicas), ["vendor"])
@@ -845,14 +851,14 @@ class TestMarkdownRenderer:
         # Two header rows — one table per case.
         assert sum(1 for ln in md.splitlines() if ln.startswith("| #")) == 2
 
-    def test_time_column_header_is_delta_t(self):
+    def test_time_column_header_is_delta_t(self) -> None:
         """AC-7: ΔT header appears in markdown table (DRPT-04-007)."""
         events, actors = _sample_events()
         md = render_markdown(events, actors)
         header = next(ln for ln in md.splitlines() if ln.startswith("| #"))
         assert "| ΔT |" in header
 
-    def test_time_cells_contain_delta_strings_not_iso(self):
+    def test_time_cells_contain_delta_strings_not_iso(self) -> None:
         """AC-7: Time cells show +0s / +Ns, not ISO 8601 timestamps (DRPT-04-007)."""
         replicas = {
             "vendor": [
@@ -882,7 +888,7 @@ class TestMarkdownRenderer:
         for row in data_rows:
             assert "2026-07-01T" not in row
 
-    def test_prev_ts_carries_through_none_timestamp_row(self):
+    def test_prev_ts_carries_through_none_timestamp_row(self) -> None:
         """A None-timestamp row must not reset the prev_ts anchor (DRPT-04-007)."""
         replicas = {
             "vendor": [
@@ -918,14 +924,15 @@ class TestMarkdownRenderer:
 
 
 class TestHtmlRenderer:
-    def test_well_formed_document(self):
+    def test_well_formed_document(self) -> None:
         events, actors = _sample_events()
         out = render_html(events, actors)
         assert out.startswith("<!DOCTYPE html>")
-        assert "<table>" in out and "</table>" in out
+        assert "<table>" in out
+        assert "</table>" in out
         assert out.rstrip().endswith("</html>")
 
-    def test_self_contained_no_external_assets(self):
+    def test_self_contained_no_external_assets(self) -> None:
         """DRPT-04-002: no external CSS/JS/font/network references.
 
         Full URIs may appear only inside ``title=`` tooltips (secondary
@@ -944,19 +951,19 @@ class TestHtmlRenderer:
         assert "http://" not in out
         assert "https://" not in out
 
-    def test_presence_matrix_emoji_cells(self):
+    def test_presence_matrix_emoji_cells(self) -> None:
         events, actors = _sample_events()
         out = render_html(events, actors)
         assert "✅" in out  # present
         assert "⬜" in out  # absent (reporter lacks the vendor-only entry)
 
-    def test_full_uri_retained_as_tooltip(self):
+    def test_full_uri_retained_as_tooltip(self) -> None:
         """DRPT-03-011: full ids allowed only as secondary detail (title=)."""
         events, actors = _sample_events()
         out = render_html(events, actors)
         assert 'title="http://vendor:7999/api/v2/actors/vendor"' in out
 
-    def test_html_escaping(self):
+    def test_html_escaping(self) -> None:
         raw = _camel_entry(
             payloadSnapshot={
                 "type": "Accept",
@@ -968,12 +975,12 @@ class TestHtmlRenderer:
         # The malicious actor segment is escaped, not emitted as a live tag.
         assert "&lt;script&gt;" in out
 
-    def test_one_section_per_case(self):
+    def test_one_section_per_case(self) -> None:
         """Each distinct case_id gets its own <h2>Case …</h2> (DRPT-02-006)."""
         replicas = {
             "vendor": [
-                _camel_entry(caseId="urn:case:A", entryHash="a" * 64),
-                _camel_entry(caseId="urn:case:B", entryHash="b" * 64),
+                _camel_entry(context="urn:case:A", entryHash="a" * 64),
+                _camel_entry(context="urn:case:B", entryHash="b" * 64),
             ],
         }
         out = render_html(build_timeline(replicas), ["vendor"])
@@ -982,13 +989,13 @@ class TestHtmlRenderer:
         assert out.count("<table>") == 2
         assert "Cases: 2" in out
 
-    def test_time_column_header_is_delta_t(self):
+    def test_time_column_header_is_delta_t(self) -> None:
         """AC-7: ΔT header appears in HTML table (DRPT-04-007)."""
         events, actors = _sample_events()
         out = render_html(events, actors)
         assert "<th>ΔT</th>" in out
 
-    def test_time_cells_contain_delta_strings_not_iso(self):
+    def test_time_cells_contain_delta_strings_not_iso(self) -> None:
         """AC-7: Time cells show +0s / +Ns, not ISO 8601 in cell body (DRPT-04-007)."""
         replicas = {
             "vendor": [
@@ -1009,7 +1016,7 @@ class TestHtmlRenderer:
         assert ">+0s<" in out
         assert ">+45s<" in out
 
-    def test_time_cell_iso_retained_as_tooltip(self):
+    def test_time_cell_iso_retained_as_tooltip(self) -> None:
         """AC-7: Full ISO timestamp retained as title= tooltip on ΔT <td> (DRPT-04-007)."""
         replicas = {
             "vendor": [
@@ -1024,7 +1031,7 @@ class TestHtmlRenderer:
         out = render_html(events, ["vendor"])
         assert 'title="2026-07-01T12:00:00Z"' in out
 
-    def test_time_cell_no_tooltip_when_no_timestamp(self):
+    def test_time_cell_no_tooltip_when_no_timestamp(self) -> None:
         """AC-7: No title= attribute when received_at is absent (no ISO to show)."""
         replicas = {
             "vendor": [
@@ -1040,9 +1047,9 @@ class TestHtmlRenderer:
         # ΔT cell must be <td>—</td> (no title= attribute when no timestamp).
         assert "<td>—</td>" in out
 
-    def test_case_id_in_heading_is_escaped(self):
+    def test_case_id_in_heading_is_escaped(self) -> None:
         """A case_id carrying markup is escaped in the <h2> heading."""
-        raw = _camel_entry(caseId="urn:case:<x>", entryHash="a" * 64)
+        raw = _camel_entry(context="urn:case:<x>", entryHash="a" * 64)
         out = render_html(build_timeline({"vendor": [raw]}), ["vendor"])
         assert "<h2>Case urn:case:&lt;x&gt;</h2>" in out
         assert "<x>" not in out
@@ -1054,12 +1061,12 @@ class TestHtmlRenderer:
 
 
 class TestNoPecColumn:
-    def test_markdown_table_has_no_pec_column(self):
+    def test_markdown_table_has_no_pec_column(self) -> None:
         replicas = {"vendor": [_camel_entry()]}
         md = render_markdown(build_timeline(replicas), ["vendor"])
         assert "PEC" not in md
 
-    def test_html_table_has_no_pec_column(self):
+    def test_html_table_has_no_pec_column(self) -> None:
         replicas = {"vendor": [_camel_entry()]}
         out = render_html(build_timeline(replicas), ["vendor"])
         assert "<th>PEC</th>" not in out
@@ -1071,22 +1078,22 @@ class TestNoPecColumn:
 
 
 class TestParseTimestamp:
-    def test_z_suffix_parsed(self):
+    def test_z_suffix_parsed(self) -> None:
         dt = _parse_timestamp("2026-07-01T12:00:00Z")
         assert dt.tzinfo is not None
 
-    def test_offset_notation_parsed(self):
+    def test_offset_notation_parsed(self) -> None:
         dt = _parse_timestamp("2026-07-01T12:00:00+00:00")
         assert dt.tzinfo is not None
 
-    def test_z_and_offset_equal(self):
+    def test_z_and_offset_equal(self) -> None:
         assert _parse_timestamp("2026-07-01T12:00:00Z") == _parse_timestamp(
             "2026-07-01T12:00:00+00:00"
         )
 
 
 class TestCaseTimeRange:
-    def test_no_timestamps_returns_none_none(self):
+    def test_no_timestamps_returns_none_none(self) -> None:
         events = [
             CaseTimelineEvent.from_raw(_camel_entry(receivedAt=None)),
             CaseTimelineEvent.from_raw(
@@ -1095,10 +1102,10 @@ class TestCaseTimeRange:
         ]
         assert _case_time_range(events) == (None, None)
 
-    def test_empty_list_returns_none_none(self):
+    def test_empty_list_returns_none_none(self) -> None:
         assert _case_time_range([]) == (None, None)
 
-    def test_returns_min_max_for_multi_event_case(self):
+    def test_returns_min_max_for_multi_event_case(self) -> None:
         events = [
             CaseTimelineEvent(
                 case_id="urn:case:1",
@@ -1123,7 +1130,7 @@ class TestCaseTimeRange:
         assert first == "2026-07-01T10:00:00Z"
         assert last == "2026-07-01T12:00:00Z"
 
-    def test_single_timestamp_min_equals_max(self):
+    def test_single_timestamp_min_equals_max(self) -> None:
         events = [
             CaseTimelineEvent(
                 case_id="urn:case:1",
@@ -1135,7 +1142,7 @@ class TestCaseTimeRange:
         first, last = _case_time_range(events)
         assert first == last == "2026-07-01T10:00:00Z"
 
-    def test_ignores_none_timestamps_in_mixed_list(self):
+    def test_ignores_none_timestamps_in_mixed_list(self) -> None:
         events = [
             CaseTimelineEvent(
                 case_id="urn:case:1",
@@ -1153,7 +1160,7 @@ class TestCaseTimeRange:
         first, last = _case_time_range(events)
         assert first == last == "2026-07-01T10:00:00Z"
 
-    def test_z_and_offset_notation_compared_chronologically(self):
+    def test_z_and_offset_notation_compared_chronologically(self) -> None:
         """Z suffix and +00:00 offset represent the same instant; sort by value."""
         events = [
             CaseTimelineEvent(
@@ -1175,7 +1182,7 @@ class TestCaseTimeRange:
 
 
 class TestMarkdownRendererTimeRange:
-    def test_time_range_bullet_present_when_timestamps_exist(self):
+    def test_time_range_bullet_present_when_timestamps_exist(self) -> None:
         replicas = {"vendor": [_camel_entry()]}
         events = build_timeline(replicas)
         md = render_markdown(events, ["vendor"])
@@ -1183,13 +1190,13 @@ class TestMarkdownRendererTimeRange:
             "- Time range: 2026-07-01T12:00:00Z – 2026-07-01T12:00:00Z" in md
         )
 
-    def test_time_range_bullet_omitted_when_no_timestamps(self):
+    def test_time_range_bullet_omitted_when_no_timestamps(self) -> None:
         replicas = {"vendor": [_camel_entry(receivedAt=None)]}
         events = build_timeline(replicas)
         md = render_markdown(events, ["vendor"])
         assert "Time range:" not in md
 
-    def test_time_range_shows_min_max_across_events(self):
+    def test_time_range_shows_min_max_across_events(self) -> None:
         replicas = {
             "vendor": [
                 _camel_entry(
@@ -1212,19 +1219,19 @@ class TestMarkdownRendererTimeRange:
 
 
 class TestHtmlRendererTimeRange:
-    def test_time_range_meta_present_when_timestamps_exist(self):
+    def test_time_range_meta_present_when_timestamps_exist(self) -> None:
         replicas = {"vendor": [_camel_entry()]}
         events = build_timeline(replicas)
         out = render_html(events, ["vendor"])
         assert '<p class="meta">Time range: 2026-07-01T12:00:00Z' in out
 
-    def test_time_range_meta_omitted_when_no_timestamps(self):
+    def test_time_range_meta_omitted_when_no_timestamps(self) -> None:
         replicas = {"vendor": [_camel_entry(receivedAt=None)]}
         events = build_timeline(replicas)
         out = render_html(events, ["vendor"])
         assert "Time range:" not in out
 
-    def test_time_range_shows_min_max_across_events(self):
+    def test_time_range_shows_min_max_across_events(self) -> None:
         replicas = {
             "vendor": [
                 _camel_entry(
@@ -1252,7 +1259,7 @@ class TestHtmlRendererTimeRange:
 
 
 class TestDiscovery:
-    def test_discovers_and_groups_by_actor_dir(self, tmp_path):
+    def test_discovers_and_groups_by_actor_dir(self, tmp_path: Path) -> None:
         _write_replicas(
             tmp_path,
             {"reporter": [_camel_entry()], "vendor": [_camel_entry()]},
@@ -1261,16 +1268,16 @@ class TestDiscovery:
         assert set(replicas) == {"reporter", "vendor"}
         assert len(replicas["reporter"]) == 1
 
-    def test_missing_directory_raises(self, tmp_path):
+    def test_missing_directory_raises(self, tmp_path: Path) -> None:
         with pytest.raises(ReportError, match="does not exist"):
             discover_replicas(tmp_path / "nope")
 
-    def test_no_matching_files_raises(self, tmp_path):
+    def test_no_matching_files_raises(self, tmp_path: Path) -> None:
         (tmp_path / "empty").mkdir()
         with pytest.raises(ReportError, match=r"No.*files found"):
             discover_replicas(tmp_path)
 
-    def test_parse_error_raises(self, tmp_path):
+    def test_parse_error_raises(self, tmp_path: Path) -> None:
         actor_dir = tmp_path / "demo" / "vendor"
         actor_dir.mkdir(parents=True)
         (actor_dir / "x-case-ledger.jsonl").write_text(
@@ -1279,7 +1286,7 @@ class TestDiscovery:
         with pytest.raises(ReportError, match="Parse error"):
             discover_replicas(tmp_path)
 
-    def test_blank_lines_skipped(self, tmp_path):
+    def test_blank_lines_skipped(self, tmp_path: Path) -> None:
         actor_dir = tmp_path / "demo" / "vendor"
         actor_dir.mkdir(parents=True)
         (actor_dir / "x-case-ledger.jsonl").write_text(
@@ -1290,12 +1297,12 @@ class TestDiscovery:
 
 
 class TestGenerateReport:
-    def test_markdown_end_to_end(self, tmp_path):
+    def test_markdown_end_to_end(self, tmp_path: Path) -> None:
         _write_replicas(tmp_path, {"vendor": [_camel_entry()]})
         out = generate_report(tmp_path, "markdown")
         assert out.startswith("# Case Timeline Report")
 
-    def test_html_end_to_end(self, tmp_path):
+    def test_html_end_to_end(self, tmp_path: Path) -> None:
         _write_replicas(tmp_path, {"vendor": [_camel_entry()]})
         out = generate_report(tmp_path, "html")
         assert out.startswith("<!DOCTYPE html>")
@@ -1307,7 +1314,7 @@ class TestGenerateReport:
 
 
 class TestCli:
-    def test_exit_zero_and_file_written(self, tmp_path):
+    def test_exit_zero_and_file_written(self, tmp_path: Path) -> None:
         _write_replicas(tmp_path, {"vendor": [_camel_entry()]})
         out_file = tmp_path / "report.md"
         rc = main([str(tmp_path), "--output", str(out_file)])
@@ -1317,7 +1324,9 @@ class TestCli:
             "# Case Timeline Report"
         )
 
-    def test_no_open_suppresses_browser(self, tmp_path, monkeypatch):
+    def test_no_open_suppresses_browser(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         _write_replicas(tmp_path, {"vendor": [_camel_entry()]})
         calls: list[str] = []
         monkeypatch.setattr(report_cli.webbrowser, "open", calls.append)
@@ -1336,7 +1345,9 @@ class TestCli:
         assert out_file.exists()
         assert calls == []
 
-    def test_html_opens_browser_without_no_open(self, tmp_path, monkeypatch):
+    def test_html_opens_browser_without_no_open(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         _write_replicas(tmp_path, {"vendor": [_camel_entry()]})
         calls: list[str] = []
         monkeypatch.setattr(report_cli.webbrowser, "open", calls.append)
@@ -1348,21 +1359,23 @@ class TestCli:
         assert len(calls) == 1
         assert calls[0].startswith("file://")
 
-    def test_missing_dir_nonzero_exit(self, tmp_path):
+    def test_missing_dir_nonzero_exit(self, tmp_path: Path) -> None:
         rc = main([str(tmp_path / "nope")])
         assert rc == 1
 
-    def test_no_files_nonzero_exit(self, tmp_path):
+    def test_no_files_nonzero_exit(self, tmp_path: Path) -> None:
         rc = main([str(tmp_path)])
         assert rc == 1
 
-    def test_default_output_path(self, tmp_path):
+    def test_default_output_path(self, tmp_path: Path) -> None:
         _write_replicas(tmp_path, {"vendor": [_camel_entry()]})
         rc = main([str(tmp_path), "--format", "html"])
         assert rc == 0
         assert (tmp_path / "case-timeline-report.html").exists()
 
-    def test_devlogs_dir_env_default(self, tmp_path, monkeypatch):
+    def test_devlogs_dir_env_default(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         _write_replicas(tmp_path, {"vendor": [_camel_entry()]})
         monkeypatch.setenv("DEVLOGS_DIR", str(tmp_path))
         out_file = tmp_path / "out.md"
@@ -1381,7 +1394,7 @@ _UUID_ACTOR_URI = (
 )
 
 
-def _entry_with_named_actor(**overrides):
+def _entry_with_named_actor(**overrides: Any) -> dict[str, Any]:
     """A camelCase ledger entry whose actor is an inline Organization with a name."""
     return _camel_entry(
         payloadSnapshot={
@@ -1397,7 +1410,7 @@ def _entry_with_named_actor(**overrides):
     )
 
 
-def _entry_with_uuid_actor(**overrides):
+def _entry_with_uuid_actor(**overrides: Any) -> dict[str, Any]:
     """A camelCase ledger entry whose actor is a bare UUID-based URI."""
     return _camel_entry(
         payloadSnapshot={
@@ -1410,13 +1423,13 @@ def _entry_with_uuid_actor(**overrides):
 
 
 class TestActorNameResolution:
-    def test_collect_actor_names_extracts_id_name_pairs(self):
+    def test_collect_actor_names_extracts_id_name_pairs(self) -> None:
         replicas = {"vendor": [_entry_with_named_actor()]}
         names = collect_actor_names(replicas)
         assert _UUID_ACTOR_URI in names
         assert names[_UUID_ACTOR_URI] == "Vendor"
 
-    def test_collect_actor_names_ignores_objects_without_name(self):
+    def test_collect_actor_names_ignores_objects_without_name(self) -> None:
         entry = _camel_entry(
             payloadSnapshot={
                 "type": "Accept",
@@ -1427,7 +1440,7 @@ class TestActorNameResolution:
         names = collect_actor_names({"vendor": [entry]})
         assert _UUID_ACTOR_URI not in names
 
-    def test_collect_actor_names_first_writer_wins(self):
+    def test_collect_actor_names_first_writer_wins(self) -> None:
         """When two entries carry the same URI, the first name is kept."""
         e1 = _entry_with_named_actor(entryHash="a" * 64)
         e2 = _camel_entry(
@@ -1445,7 +1458,7 @@ class TestActorNameResolution:
         names = collect_actor_names({"vendor": [e1, e2]})
         assert names[_UUID_ACTOR_URI] == "Vendor"
 
-    def test_collect_actor_names_empty_name_ignored(self):
+    def test_collect_actor_names_empty_name_ignored(self) -> None:
         entry = _camel_entry(
             payloadSnapshot={
                 "type": "Accept",
@@ -1460,7 +1473,7 @@ class TestActorNameResolution:
         names = collect_actor_names({"vendor": [entry]})
         assert _UUID_ACTOR_URI not in names
 
-    def test_collect_actor_names_scans_list_valued_actor_field(self):
+    def test_collect_actor_names_scans_list_valued_actor_field(self) -> None:
         """A list-valued ``actor`` field harvests names from each element."""
         other_uri = "http://vendor:7999/api/v2/actors/other-uuid"
         entry = _camel_entry(
@@ -1481,7 +1494,7 @@ class TestActorNameResolution:
         assert names[_UUID_ACTOR_URI] == "Vendor"
         assert names[other_uri] == "Reporter"
 
-    def test_collect_actor_names_scans_list_valued_object_field(self):
+    def test_collect_actor_names_scans_list_valued_object_field(self) -> None:
         """A list-valued ``object`` field recurses into each element."""
         entry = _camel_entry(
             payloadSnapshot={
@@ -1500,7 +1513,7 @@ class TestActorNameResolution:
         names = collect_actor_names({"vendor": [entry]})
         assert names[_UUID_ACTOR_URI] == "CaseManager"
 
-    def test_collect_actor_names_scans_list_valued_target_field(self):
+    def test_collect_actor_names_scans_list_valued_target_field(self) -> None:
         """A list-valued ``target`` field recurses into each element."""
         entry = _camel_entry(
             payloadSnapshot={
@@ -1519,7 +1532,7 @@ class TestActorNameResolution:
         names = collect_actor_names({"vendor": [entry]})
         assert names[_UUID_ACTOR_URI] == "Coordinator"
 
-    def test_collect_actor_names_scans_list_valued_origin_field(self):
+    def test_collect_actor_names_scans_list_valued_origin_field(self) -> None:
         """A list-valued ``origin`` field recurses into each element."""
         entry = _camel_entry(
             payloadSnapshot={
@@ -1537,7 +1550,7 @@ class TestActorNameResolution:
         names = collect_actor_names({"vendor": [entry]})
         assert names[_UUID_ACTOR_URI] == "OriginGroup"
 
-    def test_collect_actor_names_list_edge_cases_are_safe_noops(self):
+    def test_collect_actor_names_list_edge_cases_are_safe_noops(self) -> None:
         """Empty, scalar, None, mixed, and nested lists never raise or leak."""
         entry = _camel_entry(
             payloadSnapshot={
@@ -1572,25 +1585,25 @@ class TestActorNameResolution:
             names["http://vendor:7999/api/v2/actors/nested"] == "NestedActor"
         )
 
-    def test_friendly_actor_name_uses_actor_names_map(self):
+    def test_friendly_actor_name_uses_actor_names_map(self) -> None:
         names = {_UUID_ACTOR_URI: "Vendor"}
         assert (
             friendly_actor_name(_UUID_ACTOR_URI, actor_names=names) == "Vendor"
         )
 
-    def test_friendly_actor_name_falls_back_without_map(self):
+    def test_friendly_actor_name_falls_back_without_map(self) -> None:
         """Without actor_names, UUID-based URIs get a hex-fragment label, not 'Vendor'."""
         label = friendly_actor_name(_UUID_ACTOR_URI)
         assert label != "Vendor"
 
-    def test_friendly_actor_name_falls_back_for_unknown_uri(self):
+    def test_friendly_actor_name_falls_back_for_unknown_uri(self) -> None:
         names = {"http://other/actors/someone": "Someone"}
         label = friendly_actor_name(
             "http://vendor:7999/api/v2/actors/reporter", actor_names=names
         )
         assert label == "Reporter"
 
-    def test_build_timeline_populates_actor_display_name(self):
+    def test_build_timeline_populates_actor_display_name(self) -> None:
         """actor_display_name is set when the actor URI appears in payloads."""
         entry_with_name = _entry_with_named_actor(entryHash="a" * 64)
         entry_uuid_only = _entry_with_uuid_actor(
@@ -1606,14 +1619,14 @@ class TestActorNameResolution:
         assert named.actor_display_name == "Vendor"
         assert uuid_only.actor_display_name == "Vendor"
 
-    def test_actor_label_uses_display_name_over_uri_heuristic(self):
+    def test_actor_label_uses_display_name_over_uri_heuristic(self) -> None:
         """actor_label returns display name instead of hex-fragment label."""
         entry = _entry_with_named_actor()
         replicas = {"vendor": [entry]}
         events = build_timeline(replicas)
         assert events[0].actor_label == "Vendor"
 
-    def test_actor_label_fallback_when_no_display_name(self):
+    def test_actor_label_fallback_when_no_display_name(self) -> None:
         """When no display name is found, actor_label falls back to URI segment."""
         entry = _camel_entry(
             payloadSnapshot={
@@ -1626,7 +1639,7 @@ class TestActorNameResolution:
         events = build_timeline(replicas)
         assert events[0].actor_label == "Reporter"
 
-    def test_build_timeline_populates_target_display_name(self):
+    def test_build_timeline_populates_target_display_name(self) -> None:
         """target_display_name is set when the target URI is a known actor."""
         entry = _camel_entry(
             payloadSnapshot={
@@ -1644,7 +1657,9 @@ class TestActorNameResolution:
         assert events[0].target_display_name == "Vendor"
         assert events[0].target_label == "Vendor"
 
-    def test_build_timeline_populates_activity_target_display_name(self):
+    def test_build_timeline_populates_activity_target_display_name(
+        self,
+    ) -> None:
         """activity_target_display_name is set when activity_target_ref is a known actor."""
         entry = _camel_entry(
             semanticType="accept_invite_actor_to_case",
@@ -1675,7 +1690,7 @@ class TestActorNameResolution:
 
     def test_build_timeline_populates_activity_target_display_name_uuid_actor(
         self,
-    ):
+    ) -> None:
         """activity_target_display_name set when activity_target is a UUID actor."""
         entry = _camel_entry(
             semanticType="offer_case_manager_role",
@@ -1699,7 +1714,7 @@ class TestActorNameResolution:
         assert events[0].activity_target_display_name == "Vendor"
         assert events[0].target_label == "case → Vendor"
 
-    def test_summary_no_hex_fragments_with_uuid_actor(self):
+    def test_summary_no_hex_fragments_with_uuid_actor(self) -> None:
         """DRPT-03-009: summaries must not contain hex fragments for UUID actors."""
         entry = _entry_with_named_actor()
         replicas = {"vendor": [entry]}
@@ -1727,7 +1742,7 @@ class TestConsoleScript:
     zero-arg ``main``); assert it directly rather than only via ``python -m``.
     """
 
-    def test_entry_point_registered_and_resolves_to_main(self):
+    def test_entry_point_registered_and_resolves_to_main(self) -> None:
         from importlib.metadata import entry_points
 
         scripts = entry_points(group="console_scripts")
@@ -1737,7 +1752,9 @@ class TestConsoleScript:
         # Resolving the entry point must yield our main() callable.
         assert matches[0].load() is main
 
-    def test_main_callable_with_no_args(self, tmp_path, monkeypatch):
+    def test_main_callable_with_no_args(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         """main() must run with zero positional args (console-script contract)."""
         _write_replicas(tmp_path, {"vendor": [_camel_entry()]})
         monkeypatch.setenv("DEVLOGS_DIR", str(tmp_path))
@@ -1746,7 +1763,7 @@ class TestConsoleScript:
         assert rc == 0
         assert (tmp_path / "case-timeline-report.md").exists()
 
-    def test_python_dash_m_help_names_the_tool(self):
+    def test_python_dash_m_help_names_the_tool(self) -> None:
         """``python -m vultron.demo.report --help`` keeps its usage line.
 
         Under ``-m``, ``sys.argv[0]`` is the package's ``__main__.py``, which
@@ -1766,7 +1783,11 @@ class TestConsoleScript:
         assert done.returncode == 0, done.stderr
         assert done.stdout.startswith("usage: report.py ")
 
-    def test_console_script_help_names_the_script(self, capsys, monkeypatch):
+    def test_console_script_help_names_the_script(
+        self,
+        capsys: pytest.CaptureFixture[str],
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
         """The console script still takes its name from ``sys.argv[0]``."""
         monkeypatch.setattr(
             "sys.argv", ["/venv/bin/vultron-demo-report", "--help"]

@@ -39,7 +39,7 @@ from vultron.wire.as2.vocab.base.registry import (
 
 
 class TestFindInVocabulary:
-    def test_returns_class_for_known_type(self):
+    def test_returns_class_for_known_type(self) -> None:
         """find_in_vocabulary returns the registered class for a known type."""
         # Import vocab to ensure dynamic discovery runs
         import vultron.wire.as2.vocab  # noqa: F401
@@ -48,12 +48,12 @@ class TestFindInVocabulary:
         assert cls is not None
         assert callable(cls)
 
-    def test_raises_key_error_for_unknown_type(self):
+    def test_raises_key_error_for_unknown_type(self) -> None:
         """find_in_vocabulary raises KeyError for an unregistered type name."""
         with pytest.raises(KeyError, match="NoSuchType"):
             find_in_vocabulary("NoSuchType")
 
-    def test_returned_class_is_correct_type(self):
+    def test_returned_class_is_correct_type(self) -> None:
         """find_in_vocabulary('Create') returns as_Create."""
         import vultron.wire.as2.vocab  # noqa: F401
         from vultron.wire.as2.vocab.base.objects.activities.transitive import (
@@ -63,7 +63,7 @@ class TestFindInVocabulary:
         cls = find_in_vocabulary("Create")
         assert cls is as_Create
 
-    def test_vultron_types_registered(self):
+    def test_vultron_types_registered(self) -> None:
         """Vultron-specific types are registered after dynamic discovery."""
         import vultron.wire.as2.vocab  # noqa: F401
 
@@ -72,13 +72,12 @@ class TestFindInVocabulary:
             "VulnerabilityCase",
             "VulnerabilityItem",
             "CaseParticipant",
-            # Note: EmbargoEvent is intentionally NOT registered — it
-            # inherits type_="Event" from as_Event.  See embargo_event.py.
+            "EmbargoEvent",
         ]:
             cls = find_in_vocabulary(type_name)
             assert cls is not None, f"Expected '{type_name}' in vocabulary"
 
-    def test_actor_types_registered(self):
+    def test_actor_types_registered(self) -> None:
         """AS2 actor types (including as_Actor fallback) are registered."""
         import vultron.wire.as2.vocab  # noqa: F401
 
@@ -86,7 +85,7 @@ class TestFindInVocabulary:
             cls = find_in_vocabulary(type_name)
             assert cls is not None, f"Expected '{type_name}' in vocabulary"
 
-    def test_vocabulary_is_flat_dict(self):
+    def test_vocabulary_is_flat_dict(self) -> None:
         """VOCABULARY is a plain dict, not a nested object."""
         assert isinstance(VOCABULARY, dict)
         # All values should be classes (callables)
@@ -96,7 +95,7 @@ class TestFindInVocabulary:
 
 
 class TestAutoRegistration:
-    def test_concrete_subclass_registers_via_init_subclass(self):
+    def test_concrete_subclass_registers_via_init_subclass(self) -> None:
         """A subclass with a concrete Literal type_ is auto-registered."""
         from typing import Literal
 
@@ -123,13 +122,13 @@ class TestAutoRegistration:
         del VOCABULARY["as_TestAutoRegType"]
         del WIRE_TYPE_MAP["TestAutoRegType"]
 
-    def test_abstract_base_without_type_not_registered(self):
+    def test_abstract_base_without_type_not_registered(self) -> None:
         """Classes with no type_ override in own annotations are not registered."""
         # as_Object itself has no concrete type_ annotation — neither registry
         assert "as_Object" not in VOCABULARY
         assert "Object" not in WIRE_TYPE_MAP
 
-    def test_union_type_annotation_not_registered(self):
+    def test_union_type_annotation_not_registered(self) -> None:
         """Classes with type_: str | None are skipped (abstract bases)."""
         from pydantic import Field
 
@@ -144,7 +143,7 @@ class TestAutoRegistration:
 
 
 class TestDynamicDiscovery:
-    def test_discovery_populates_at_least_n_types(self):
+    def test_discovery_populates_at_least_n_types(self) -> None:
         """Dynamic discovery registers a substantial number of types."""
         import vultron.wire.as2.vocab  # noqa: F401
 
@@ -154,7 +153,7 @@ class TestDynamicDiscovery:
             f"{list(VOCABULARY.keys())}"
         )
 
-    def test_core_as2_types_present(self):
+    def test_core_as2_types_present(self) -> None:
         """Core ActivityStreams 2.0 types are findable after discovery."""
         import vultron.wire.as2.vocab  # noqa: F401
 
@@ -176,7 +175,7 @@ class TestDynamicDiscovery:
             cls = find_in_vocabulary(type_name)
             assert cls is not None, f"Expected AS2 type '{type_name}' findable"
 
-    def test_vocab_bug_26040902_regression(self):
+    def test_vocab_bug_26040902_regression(self) -> None:
         """as_VulnerabilityReport and VulnerabilityCase are findable via vocabulary.
 
         Regression test for BUG-26040902: empty vocab registry caused
@@ -212,7 +211,7 @@ class TestDynamicDiscovery:
         assert "as_VulnerabilityReport" not in VOCABULARY
         assert "as_VulnerabilityCase" not in VOCABULARY
 
-    def test_case_preview_owns_its_own_wire_type_key(self):
+    def test_case_preview_owns_its_own_wire_type_key(self) -> None:
         """VM-01-008, MV-10-012: the case's preview is its own type.
 
         ``CasePreview`` emits ``type: "CasePreview"`` and owns that
@@ -240,7 +239,7 @@ class TestCoreTypeMapFallback:
     them; the default wire-only lookup must not (ISSUE-3565).
     """
 
-    def setup_method(self):
+    def setup_method(self) -> None:
         # Import the objects subpackage — its _discover_modules() imports each
         # wire vocab module, which in turn imports the core model classes and
         # triggers CoreRecord.__init_subclass__ to populate CORE_TYPE_MAP.
@@ -255,7 +254,7 @@ class TestCoreTypeMapFallback:
     ]
 
     @pytest.mark.spec("VM-06-008")
-    def test_ordered_collection_is_one_class_for_core_and_wire(self):
+    def test_ordered_collection_is_one_class_for_core_and_wire(self) -> None:
         """Core owns ``OrderedCollection`` (ADR-0208), so the wire's map and
         core's name the one class, and a wire caller never gets a second one
         (ISSUE-3217).  The vestigial ``CoreActorCollection`` stays gone
@@ -268,14 +267,14 @@ class TestCoreTypeMapFallback:
         )
         assert "CoreActorCollection" not in CORE_TYPE_MAP
 
-    def test_core_types_absent_from_vocabulary(self):
+    def test_core_types_absent_from_vocabulary(self) -> None:
         """None of the formerly-misregistered core types should be in VOCABULARY."""
         for name in self._CORE_TYPE_NAMES:
             assert name not in VOCABULARY, (
                 f"ARCH-12-014 violation: {name!r} must not be in wire VOCABULARY"
             )
 
-    def test_actor_key_is_wire_type(self):
+    def test_actor_key_is_wire_type(self) -> None:
         """WIRE_TYPE_MAP['Actor'] must be the wire as_Actor, not CoreActor."""
         from vultron.core.models.actor import CoreActor
         from vultron.wire.as2.vocab.base.objects.actors import as_Actor
@@ -284,7 +283,7 @@ class TestCoreTypeMapFallback:
         assert WIRE_TYPE_MAP["Actor"] is as_Actor
         assert WIRE_TYPE_MAP["Actor"] is not CoreActor
 
-    def test_core_types_findable_via_fallback(self):
+    def test_core_types_findable_via_fallback(self) -> None:
         """The opted-in fallback resolves each formerly-misregistered core type."""
         for name in self._CORE_TYPE_NAMES:
             cls = find_in_vocabulary(name, include_core=True)
@@ -295,21 +294,21 @@ class TestCoreTypeMapFallback:
                 f"find_in_vocabulary({name!r}) is not callable"
             )
 
-    def test_core_actor_resolves_to_core_actor_class(self):
+    def test_core_actor_resolves_to_core_actor_class(self) -> None:
         """find_in_vocabulary('CoreActor') returns CoreActor."""
         from vultron.core.models.actor import CoreActor
 
         cls = find_in_vocabulary("CoreActor", include_core=True)
         assert cls is CoreActor
 
-    def test_offer_record_resolves_correctly(self):
+    def test_offer_record_resolves_correctly(self) -> None:
         """find_in_vocabulary('OfferRecord') returns VultronOfferRecord."""
         from vultron.core.models.offer_record import VultronOfferRecord
 
         cls = find_in_vocabulary("OfferRecord", include_core=True)
         assert cls is VultronOfferRecord
 
-    def test_replication_state_resolves_correctly(self):
+    def test_replication_state_resolves_correctly(self) -> None:
         """find_in_vocabulary('ReplicationState') returns VultronReplicationState."""
         from vultron.core.models.replication_state import (
             VultronReplicationState,
@@ -318,7 +317,7 @@ class TestCoreTypeMapFallback:
         cls = find_in_vocabulary("ReplicationState", include_core=True)
         assert cls is VultronReplicationState
 
-    def test_pending_case_inbox_resolves_correctly(self):
+    def test_pending_case_inbox_resolves_correctly(self) -> None:
         """find_in_vocabulary('PendingCaseInbox') returns VultronPendingCaseInbox."""
         from vultron.core.models.pending_case_inbox import (
             VultronPendingCaseInbox,
@@ -327,7 +326,7 @@ class TestCoreTypeMapFallback:
         cls = find_in_vocabulary("PendingCaseInbox", include_core=True)
         assert cls is VultronPendingCaseInbox
 
-    def test_the_retired_create_case_marker_is_not_a_core_type(self):
+    def test_the_retired_create_case_marker_is_not_a_core_type(self) -> None:
         """The ``PendingCreateCaseActivity`` marker is retired (#5013).
 
         The outbox retries the case-creation ``Create`` (OX-13), so no record
@@ -336,7 +335,7 @@ class TestCoreTypeMapFallback:
         with pytest.raises(KeyError):
             find_in_vocabulary("PendingCreateCaseActivity", include_core=True)
 
-    def test_report_case_link_resolves_correctly(self):
+    def test_report_case_link_resolves_correctly(self) -> None:
         """find_in_vocabulary('ReportCaseLink') returns VultronReportCaseLink."""
         from vultron.core.models.report_case_link import (
             VultronReportCaseLink,
@@ -347,7 +346,7 @@ class TestCoreTypeMapFallback:
 
     @pytest.mark.spec("VM-06-008")
     @pytest.mark.spec("VM-06-013")
-    def test_default_lookup_refuses_every_core_only_name(self):
+    def test_default_lookup_refuses_every_core_only_name(self) -> None:
         """The default lookup is wire-only: a name held only by CORE_TYPE_MAP
         raises ``KeyError`` rather than handing a wire caller a core class.
 
@@ -371,7 +370,9 @@ class TestCoreTypeMapFallback:
             )
 
     @pytest.mark.spec("VM-06-008")
-    def test_default_lookup_admits_core_class_registered_as_wire_type(self):
+    def test_default_lookup_admits_core_class_registered_as_wire_type(
+        self,
+    ) -> None:
         """Registry membership, not branch ancestry, is the discriminator.
 
         ARCH-25-003 (ADR-0099) registers ``VulnerabilityCase`` in ``WIRE_TYPE_MAP``
@@ -383,7 +384,7 @@ class TestCoreTypeMapFallback:
         assert find_in_vocabulary("VulnerabilityCase") is VulnerabilityCase
 
     @pytest.mark.spec("VM-06-008")
-    def test_default_lookup_returns_only_wire_registry_classes(self):
+    def test_default_lookup_returns_only_wire_registry_classes(self) -> None:
         """Every default answer is an ``as_Base`` subclass or a class the wire
         type map holds under that name."""
         from vultron.core.models.registry import CORE_TYPE_MAP
@@ -401,10 +402,10 @@ class TestCoreTypeMapFallback:
 class TestDisjointKeys:
     """ARCH-23-002: set(VOCABULARY) & set(CORE_VOCABULARY) must be empty."""
 
-    def setup_method(self):
+    def setup_method(self) -> None:
         import vultron.wire.as2.vocab.objects  # noqa: F401
 
-    def test_vocabulary_and_core_vocabulary_keys_are_disjoint(self):
+    def test_vocabulary_and_core_vocabulary_keys_are_disjoint(self) -> None:
         """ARCH-23-002: VOCABULARY and CORE_VOCABULARY key sets are disjoint."""
         from vultron.core.models.registry import CORE_VOCABULARY
 
@@ -414,7 +415,7 @@ class TestDisjointKeys:
             f"VOCABULARY and CORE_VOCABULARY: {sorted(collision)}"
         )
 
-    def test_vocabulary_keys_use_wire_class_prefix(self):
+    def test_vocabulary_keys_use_wire_class_prefix(self) -> None:
         """VOCABULARY keys use the full 'as_*' wire class name."""
         import vultron.wire.as2.vocab.objects  # noqa: F401
 
@@ -423,7 +424,7 @@ class TestDisjointKeys:
                 f"VOCABULARY key {key!r} does not start with 'as_'"
             )
 
-    def test_wire_type_map_keys_are_stripped(self):
+    def test_wire_type_map_keys_are_stripped(self) -> None:
         """WIRE_TYPE_MAP keys are wire type_ values (no 'as_' prefix)."""
         for key in WIRE_TYPE_MAP:
             assert not key.startswith("as_"), (
@@ -434,10 +435,12 @@ class TestDisjointKeys:
 class TestWireTypeValues:
     """ARCH-23-003: serialized wire `type_` values are independent of registry key changes."""
 
-    def setup_method(self):
+    def setup_method(self) -> None:
         import vultron.wire.as2.vocab  # noqa: F401
 
-    def test_all_concrete_type_defaults_are_reachable_via_wire_type_map(self):
+    def test_all_concrete_type_defaults_are_reachable_via_wire_type_map(
+        self,
+    ) -> None:
         """ARCH-23-003: every wire class with a concrete type_ default is findable by that value.
 
         The registry key is an internal lookup concern; the `type` field value is an
@@ -468,7 +471,7 @@ class TestWireTypeValues:
         )
 
     @pytest.mark.parametrize(
-        "type_value,expected_class_name",
+        ("type_value", "expected_class_name"),
         [
             ("VulnerabilityCase", "VulnerabilityCase"),
             ("VulnerabilityReport", "VulnerabilityReport"),
@@ -483,8 +486,8 @@ class TestWireTypeValues:
         ],
     )
     def test_critical_type_values_resolve_to_expected_wire_class(
-        self, type_value, expected_class_name
-    ):
+        self, type_value: str, expected_class_name: str
+    ) -> None:
         """ARCH-23-003: key wire type_ values resolve to the same wire classes as before.
 
         Verifies that registry key restructuring did not alter which class handles
@@ -500,7 +503,9 @@ class TestWireTypeValues:
     @pytest.mark.spec("VM-01-007")
     @pytest.mark.spec("VM-01-010")
     @pytest.mark.spec("VM-03-002")
-    def test_every_class_presenting_its_own_type_is_reachable_under_it(self):
+    def test_every_class_presenting_its_own_type_is_reachable_under_it(
+        self,
+    ) -> None:
         """VM-01-007: a class presenting its own ``type`` is what that value finds.
 
         The mirror of the registry walk above: walk the *classes* rather than
@@ -530,7 +535,7 @@ class TestWireTypeValues:
         )
 
     @pytest.mark.spec("VM-01-011")
-    def test_every_exemption_is_live(self):
+    def test_every_exemption_is_live(self) -> None:
         """VM-01-011: an exemption names a class that still needs one.
 
         An entry for a class that no longer exists, no longer presents its own
@@ -547,7 +552,9 @@ class TestWireTypeValues:
 
     @pytest.mark.spec("VM-01-007")
     @pytest.mark.spec("VM-01-017")
-    def test_a_class_missing_its_type_default_is_caught_as_unreachable(self):
+    def test_a_class_missing_its_type_default_is_caught_as_unreachable(
+        self,
+    ) -> None:
         """Self-test: the gate's no-default skip cannot hide a real wire type.
 
         The registration gate passes by a class whose ``type_`` has no
@@ -570,7 +577,7 @@ class TestWireTypeValues:
         with patch.dict(WIRE_TYPE_MAP), patch.dict(VOCABULARY):
 
             class as_DefaultlessWidget(as_Object):
-                type_: Literal["DefaultlessWidget"] = Field(  # type: ignore[assignment]
+                type_: Literal["DefaultlessWidget"] = Field(
                     ..., validation_alias="type", serialization_alias="type"
                 )
 
@@ -582,7 +589,7 @@ class TestWireTypeValues:
     @pytest.mark.spec("VM-03-002")
     @pytest.mark.spec("VM-06-008")
     @pytest.mark.parametrize(
-        "type_value,expected",
+        ("type_value", "expected"),
         [
             ("Collection", as_Collection),
             ("OrderedCollection", as_OrderedCollection),
@@ -590,8 +597,10 @@ class TestWireTypeValues:
         ],
     )
     def test_collection_and_link_types_resolve_to_the_wire_class(
-        self, type_value, expected
-    ):
+        self,
+        type_value: str,
+        expected: type[as_Collection | as_Link | as_OrderedCollection],
+    ) -> None:
         """VM-03-002: these names resolve to the wire class, not the core map.
 
         ``OrderedCollection`` used to answer a wire caller with a core class
@@ -662,7 +671,7 @@ def _classes_presenting_own_type() -> list[tuple[type, str]]:
 class TestSetTypeFromClassName:
     """VM-03-003: set_type_from_class_name must use removeprefix, not lstrip."""
 
-    def test_removeprefix_not_lstrip_for_normal_class(self):
+    def test_removeprefix_not_lstrip_for_normal_class(self) -> None:
         """set_type_from_class_name strips 'as_' prefix exactly once."""
         from typing import Literal
 
@@ -683,7 +692,7 @@ class TestSetTypeFromClassName:
         del VOCABULARY["as_Widget"]
         del WIRE_TYPE_MAP["Widget"]
 
-    def test_removeprefix_not_lstrip_for_ambiguous_class(self):
+    def test_removeprefix_not_lstrip_for_ambiguous_class(self) -> None:
         """set_type_from_class_name does NOT strip extra leading 'a'/'s'/'_' chars.
 
         lstrip('as_') would incorrectly strip leading 'a', 's', or '_' chars

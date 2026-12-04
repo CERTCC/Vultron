@@ -42,7 +42,11 @@ from vultron.core.models.note import VultronNote
 from vultron.semantic_registry import find_matching_semantics
 from vultron.wire.as2.extractor._pattern import bare_object_id
 from vultron.wire.as2.parser import parse_activity
-from vultron.wire.as2.rehydration import rehydrate
+from vultron.wire.as2.rehydration import (
+    MAX_REHYDRATION_DEPTH,
+    rehydrate,
+    resolve_received_references,
+)
 from vultron.wire.as2.typed_reference import as_TypedReference
 from vultron.wire.as2.vocab.base.objects.activities.transitive import (
     as_TransitiveActivity,
@@ -218,9 +222,11 @@ def test_a_reference_by_base_type_to_a_held_subtype_is_replaced_by_it(
 ) -> None:
     """A held core ``EmbargoEvent`` answers an ``{id, type: Event}`` reference.
 
-    The core class does not subclass the wire ``as_Event``, yet the pattern
-    routes the reference as an embargo Invite, so rehydration must read the
-    held embargo the same way, not refuse it as another type (MV-10-011).
+    The core class does not subclass the wire ``as_Event``, but it is an AS2
+    subtype of ``Event`` (ADR-0201), so rehydration reads the held embargo
+    for the reference, not refuse it as another type (MV-10-011).  Before
+    rehydration the reference names only an ``Event``, which no embargo
+    pattern matches (ADR-0201): the receiver must read the object first.
     """
     dl, case_id, _ = held
     embargo = make(
@@ -242,7 +248,7 @@ def test_a_reference_by_base_type_to_a_held_subtype_is_replaced_by_it(
     )
     assert (
         find_matching_semantics(activity)
-        == MessageSemantics.INVITE_TO_EMBARGO_ON_CASE
+        == MessageSemantics.UNKNOWN_UNRESOLVABLE_OBJECT
     )
 
     with caplog.at_level(logging.WARNING):
@@ -256,3 +262,77 @@ def test_a_reference_by_base_type_to_a_held_subtype_is_replaced_by_it(
         == MessageSemantics.INVITE_TO_EMBARGO_ON_CASE
     )
     assert not [r for r in caplog.records if "MV-10-011" in r.getMessage()]
+
+
+# ---------------------------------------------------------------------------
+# resolve_received_references: references resolved, inline objects as sent
+# (ADR-0224)
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.spec("MV-10-011", "IO-03-008")
+@pytest.mark.parametrize(
+    ("type_", "held_in_place"),
+    [("CaseParticipant", True), ("EmbargoEvent", False)],
+)
+def test_a_received_typed_reference_is_resolved_only_to_its_named_type(
+    held: tuple[SqliteDataLayer, str, CaseParticipant],
+    type_: str,
+    held_in_place: bool,
+) -> None:
+    """Nested in an inline activity, a reference takes the held object only
+    when it is of the type the reference names; otherwise its bare id."""
+    dl, case_id, participant = held
+    activity = parse_activity(
+        _undo(_remove(case_id, {"id": participant.id_, "type": type_}))
+    )
+
+    routed = resolve_received_references(activity, dl)
+
+    assert isinstance(routed, as_TransitiveActivity)
+    inner = routed.object_
+    assert isinstance(inner, as_TransitiveActivity)
+    if held_in_place:
+        assert isinstance(inner.object_, CaseParticipant)
+    else:
+        assert inner.object_ == participant.id_
+    assert isinstance(activity, as_TransitiveActivity)
+    assert isinstance(activity.object_, as_TransitiveActivity)
+    assert isinstance(activity.object_.object_, as_TypedReference), (
+        "the parsed activity is left as it arrived"
+    )
+
+
+@pytest.mark.spec("IO-03-008")
+def test_a_received_inline_object_is_kept_over_the_held_one(
+    held: tuple[SqliteDataLayer, str, CaseParticipant],
+) -> None:
+    """An inline object under a held id stays as sent, nested or not."""
+    dl, case_id, participant = held
+    carried = participant.model_dump(mode="json", by_alias=True)
+    carried["name"] = "as the sender sent it"
+    activity = parse_activity(_undo(_remove(case_id, carried)))
+
+    routed = resolve_received_references(activity, dl)
+
+    assert isinstance(routed, as_TransitiveActivity)
+    inner = routed.object_
+    assert isinstance(inner, as_TransitiveActivity)
+    assert getattr(inner.object_, "name", None) == "as the sender sent it"
+    assert getattr(dl.read(participant.id_), "name", None) != (
+        "as the sender sent it"
+    )
+
+
+@pytest.mark.spec("IO-03-008")
+def test_received_references_nested_too_deep_are_refused(
+    held: tuple[SqliteDataLayer, str, CaseParticipant],
+) -> None:
+    dl, case_id, participant = held
+    body = _remove(case_id, {"id": participant.id_, "type": "CaseParticipant"})
+    for _ in range(MAX_REHYDRATION_DEPTH + 1):
+        body = _undo(body)
+    activity = parse_activity(body)
+
+    with pytest.raises(RecursionError):
+        resolve_received_references(activity, dl)

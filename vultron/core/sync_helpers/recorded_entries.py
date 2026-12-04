@@ -33,7 +33,7 @@ from vultron.core.predicates.addressing import snapshot_actor_id
 _VOLATILE_SNAPSHOT_KEYS = frozenset({"published", "updated"})
 
 
-def _semantic_payload(value: Any) -> Any:
+def _semantic_payload(value: object) -> object:
     """Return *value* without its top-level build-time timestamps.
 
     Top level only.  The objects a snapshot embeds carry their own time — the
@@ -67,7 +67,7 @@ def recorded_entries_for_case(
     entries = [
         obj
         for obj in dl.list_objects("CaseLedgerEntry")
-        if isinstance(obj, CaseLedgerEntry) and obj.case_id == case_id
+        if isinstance(obj, CaseLedgerEntry) and obj.context == case_id
     ]
     entries.sort(key=lambda entry: entry.log_index)
     return entries

@@ -151,12 +151,12 @@ class ThemeCatalog(BaseModel):
             seen.add(theme.label)
         active = {t.label for t in self.active()}
         for theme in self.themes:
-            for target in theme.replaced_by:
-                if target not in active:
-                    faults.append(
-                        f"{theme.label} is replaced by {target}, which is "
-                        f"not an active theme in the catalog"
-                    )
+            faults.extend(
+                f"{theme.label} is replaced by {target}, which is "
+                f"not an active theme in the catalog"
+                for target in theme.replaced_by
+                if target not in active
+            )
         if faults:
             raise ValueError("; ".join(faults))
         return self

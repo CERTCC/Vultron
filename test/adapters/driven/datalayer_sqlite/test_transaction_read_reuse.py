@@ -27,6 +27,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 import pytest
+from sqlalchemy.engine import Connection
 
 from test.support.objects import make
 from test.support.pool_kind_stores import open_pool_kind_store
@@ -51,7 +52,9 @@ def fetches(monkeypatch: pytest.MonkeyPatch) -> Counter[str]:
     counts: Counter[str] = Counter()
     original = crud._select_row
 
-    def _counting(connection, object_id):
+    def _counting(
+        connection: Connection, object_id: str
+    ) -> tuple[str, str] | None:
         counts[object_id] += 1
         return original(connection, object_id)
 
@@ -73,7 +76,7 @@ def _content(dl: SqliteDataLayer) -> str | None:
 
 def test_a_row_read_twice_in_a_block_is_fetched_once(
     dl: SqliteDataLayer, fetches: Counter[str]
-):
+) -> None:
     dl.save(_note("first"))
 
     with dl.transaction():
@@ -86,7 +89,7 @@ def test_a_row_read_twice_in_a_block_is_fetched_once(
 
 def test_a_read_outside_a_block_fetches_every_time(
     dl: SqliteDataLayer, fetches: Counter[str]
-):
+) -> None:
     dl.save(_note("first"))
 
     _content(dl)
@@ -97,7 +100,7 @@ def test_a_read_outside_a_block_fetches_every_time(
 
 def test_nothing_kept_outlives_the_block(
     dl: SqliteDataLayer, fetches: Counter[str]
-):
+) -> None:
     dl.save(_note("first"))
     with dl.transaction():
         _content(dl)
@@ -109,7 +112,9 @@ def test_nothing_kept_outlives_the_block(
     assert fetches[_ID] == 2
 
 
-def test_a_missing_row_is_fetched_again_once_written(dl: SqliteDataLayer):
+def test_a_missing_row_is_fetched_again_once_written(
+    dl: SqliteDataLayer,
+) -> None:
     with dl.transaction():
         assert dl.read(_ID) is None
         dl.create(_note("created"))
@@ -166,7 +171,7 @@ def test_a_read_after_a_write_in_the_block_returns_what_the_write_left(
     dl: SqliteDataLayer,
     write: Callable[[SqliteDataLayer], None],
     after: str | None,
-):
+) -> None:
     dl.save(_note("before"))
 
     with dl.transaction():
@@ -179,12 +184,13 @@ def test_a_read_after_a_write_in_the_block_returns_what_the_write_left(
 
 def test_a_read_after_a_rolled_back_savepoint_returns_the_row_it_undid(
     dl: SqliteDataLayer,
-):
+) -> None:
     dl.save(_note("before"))
 
     with dl.transaction():
         assert _content(dl) == "before"
-        with pytest.raises(_Boom):
+        # PT012: the body runs in the context manager under test.
+        with pytest.raises(_Boom):  # noqa: PT012
             with dl.transaction():
                 dl.save(_note("undone"))
                 assert _content(dl) == "undone"
@@ -194,7 +200,7 @@ def test_a_read_after_a_rolled_back_savepoint_returns_the_row_it_undid(
 
 def test_a_write_by_another_instance_on_the_store_is_seen(
     dl: SqliteDataLayer,
-):
+) -> None:
     other = dl.clone_for_actor(dl.actor_id)
     dl.save(_note("before"))
 
@@ -204,7 +210,9 @@ def test_a_write_by_another_instance_on_the_store_is_seen(
         assert _content(dl) == "by the other instance"
 
 
-def test_each_read_of_a_kept_row_decodes_its_own_data(dl: SqliteDataLayer):
+def test_each_read_of_a_kept_row_decodes_its_own_data(
+    dl: SqliteDataLayer,
+) -> None:
     """A caller that changes the dict it is handed changes no later read."""
     dl.save(_note("before"))
 
@@ -220,7 +228,7 @@ def test_each_read_of_a_kept_row_decodes_its_own_data(dl: SqliteDataLayer):
 
 def test_another_thread_never_reads_a_blocks_kept_rows(
     tmp_path: Path, fetches: Counter[str]
-):
+) -> None:
     """The kept rows are the opening thread's alone.
 
     File-backed only: on an in-memory store another thread's read waits on

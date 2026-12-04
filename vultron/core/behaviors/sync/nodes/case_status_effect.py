@@ -39,7 +39,6 @@ object under the same id (ADR-0124).
 from __future__ import annotations
 
 import logging
-from typing import Any
 
 from py_trees.common import Status
 
@@ -79,9 +78,8 @@ def warn_if_out_of_order(
     only to compare two times for this log: it fills no field, so the
     copy-only rule (CM-23-044) exempts it by name.
     """
-    try:
-        previous = case.current_status
-    except ValueError:
+    previous = case.current_status_or_none
+    if previous is None:
         return  # nothing materialized to compare against
     if status.published > previous.published:
         return
@@ -101,7 +99,7 @@ def warn_if_out_of_order(
 class IsAddCaseStatusEventNode(_SingleSemanticTypeNode):
     """Precondition: this entry is an ``add_case_status_to_case`` event.
 
-    Used in the ``CaseStatus`` slot of ``AnnounceLogEntryReceivedBT``.
+    Used in the ``CaseStatus`` slot of ``AddLogEntryReceivedBT``.
 
     Per RSH-08-004, BTND-08-001, SYNC-12-001.
     """
@@ -134,7 +132,7 @@ class ApplyCaseStatusFromLedgerNode(_LedgerEffectNode):
         assert self.datalayer is not None
 
         entry = self._get_entry()
-        case = self._resolve_case_replica(entry.case_id)
+        case = self._resolve_case_replica(entry.context)
         if case is None:
             return Status.SUCCESS  # Regime 2 (ADR-0087): partial replica
 
@@ -165,7 +163,7 @@ class ApplyCaseStatusFromLedgerNode(_LedgerEffectNode):
         )
         return Status.SUCCESS
 
-    def _reconstruct(self, status_data: Any) -> CaseStatus | None:
+    def _reconstruct(self, status_data: object) -> CaseStatus | None:
         """Return the entry's CaseStatus, or ``None`` after reporting why."""
         try:
             return case_status_from_snapshot(status_data)

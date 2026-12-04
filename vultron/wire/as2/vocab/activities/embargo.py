@@ -15,23 +15,19 @@
 Provides Vultron Activity Streams Vocabulary classes for Embargo activities
 """
 
-from pydantic import Field, model_validator
+from typing import ClassVar
 
-from vultron.core.models.embargo_termination import EmbargoTermination
-from vultron.core.states.embargo_register import (
-    termination_reason_from_content,
-)
+from pydantic import Field
+
 from vultron.primitives import NonEmptyString
 from vultron.wire.as2.vocab.activities.base import RepliesToObject
 from vultron.wire.as2.vocab.base.objects.activities.transitive import (
     as_Accept,
-    as_Add,
     as_Announce,
     as_Create,
     as_Invite,
     as_Leave,
     as_Reject,
-    as_Remove,
     as_Undo,
     as_Update,
 )
@@ -65,7 +61,7 @@ class _EmAcceptEmbargoActivity(RepliesToObject, as_Accept):
     """The actor is accepting an embargo proposal.
     It is the sender's own consent to those terms and carries no protocol
     shorthand: EA and EC are the Case Owner's decision,
-    ``Add(EmbargoEvent)[target=VulnerabilityCase]`` (MSM-02-010).
+    ``Update(EmbargoEvent{status: ACTIVE})`` (MSM-02-010, ADR-0199).
     Per ActivityStreams convention: Accept(Invite(EmbargoEvent)) — the actor accepts
     the proposal activity itself, not the as_EmbargoEvent being proposed.
 
@@ -84,7 +80,7 @@ class _EmRejectEmbargoActivity(RepliesToObject, as_Reject):
     """The actor is rejecting an embargo proposal.
     A Participant's Reject is its own consent, declining those terms, and
     carries no protocol shorthand: ER and EJ are the Case Owner's decision,
-    ``Reject(EmbargoEvent)[target=VulnerabilityCase]`` (MSM-02-010).  The
+    ``Update(EmbargoEvent{status: REJECTED})`` (MSM-02-010, ADR-0199).  The
     CASE_MANAGER's own Reject abandons the proposal and is ER (MSM-02-006,
     EMB-16-001).
     Per ActivityStreams convention: Reject(Invite(EmbargoEvent)) — the actor rejects
@@ -122,46 +118,55 @@ class _EmUndoEmbargoInviteActivity(as_Undo):
     context: as_VulnerabilityCaseRef = None
 
 
-class _ActivateEmbargoActivity(as_Add):
-    """The case owner activates a proposed embargo on the case (ADR-0180).
+class _OwnerEmbargoDecisionMixin(as_Update):
+    """The Case Owner's decision on a proposed embargo (ADR-0199).
 
-    ``Add(EmbargoEvent)[target=VulnerabilityCase]``: the owner's decision
-    for the case, which puts the embargo in force, as
-    ``Remove(EmbargoEvent)[origin=VulnerabilityCase]`` ends it.  A
-    participant's consent is an answer to the Invite,
-    ``Accept(Invite(EmbargoEvent))``, so the two differ by verb.  Only the
-    case owner sends it.
-    object_: the as_EmbargoEvent being activated (inline, so a recipient
-        reads the terms without a dereference, VAM-05-010)
-    target: the VulnerabilityCase the embargo was proposed for
-    in_reply_to: the id of the ``Invite(EmbargoEvent)`` that proposed the
-        embargo (RF-08-001, ADR-0180)
+    ``Update(EmbargoEvent)[context=VulnerabilityCase]`` setting the
+    embargo's ``status``: the owner decides, so it sends the act itself, to
+    the CASE_MANAGER, which admits it as the ledger entry or refuses it.
+    The embargo is carried inline with its terms as proposed and the status
+    the decision sets; an ``Update`` that changes a term is refused, since
+    terms change only by a revision proposal.  Only the case owner sends it.
+
+    object_: the as_EmbargoEvent decided, inline, its ``status`` set
+        (VAM-05-010)
+    context: the VulnerabilityCase the embargo was proposed for
+    in_reply_to: the id of the proposer's own ``Invite(EmbargoEvent)``,
+        never an Invite the CASE_MANAGER relayed from it (RF-08-001, #6626)
     """
 
     object_: as_EmbargoEvent = Field(
         default=..., validation_alias="object", serialization_alias="object"
     )
-    target: as_VulnerabilityCaseRef = None
+    context: as_VulnerabilityCaseRef = None
     in_reply_to: NonEmptyString = Field(default=...)
 
+    # The status the embargo sets is the message (ADR-0199); collapsed to an
+    # id on store, it would read back as the held record, with no status,
+    # and match no pattern.
+    inline_required_refs: ClassVar[frozenset[str]] = frozenset({"object_"})
 
-class _RejectEmbargoProposalActivity(as_Reject):
-    """The case owner rejects a proposed embargo on the case (ADR-0122).
 
-    ``Reject(EmbargoEvent)[target=VulnerabilityCase]``: the owner's decision
-    for the case, distinct from ``Reject(Invite(EmbargoEvent))``, which is
-    always the sender's own consent.  Only the case owner sends it.
-    object_: the as_EmbargoEvent being rejected (inline, VAM-05-010)
-    target: the VulnerabilityCase the embargo was proposed for
-    in_reply_to: the id of the ``Invite(EmbargoEvent)`` that proposed the
-        embargo (RF-08-001, ADR-0180)
+# Each decision names ``as_Update`` again after the shared base, so the docs
+# ratchet that reads a class's verb from its last ``as_`` base finds it
+# (``test/architecture/test_docs_activity_verbs.py``).
+class _ActivateEmbargoActivity(_OwnerEmbargoDecisionMixin, as_Update):
+    """The case owner activates a proposed embargo on the case (EA, EC).
+
+    ``Update(EmbargoEvent{status: ACTIVE})``: the proposal already put the
+    embargo on the case's register, so its activation is a change of its
+    status (ADR-0199, ADR-0202).  A participant's consent is an answer to
+    the Invite, ``Accept(Invite(EmbargoEvent))``.
     """
 
-    object_: as_EmbargoEvent = Field(
-        default=..., validation_alias="object", serialization_alias="object"
-    )
-    target: as_VulnerabilityCaseRef = None
-    in_reply_to: NonEmptyString = Field(default=...)
+
+class _RejectEmbargoProposalActivity(_OwnerEmbargoDecisionMixin, as_Update):
+    """The case owner rejects a proposed embargo on the case (ER, EJ).
+
+    ``Update(EmbargoEvent{status: REJECTED})`` (ADR-0199), so a ``Reject``
+    from the owner only ever means its own consent,
+    ``Reject(Invite(EmbargoEvent))``.
+    """
 
 
 class _WithdrawFromEmbargoActivity(as_Leave):
@@ -182,10 +187,25 @@ class _WithdrawFromEmbargoActivity(as_Leave):
     context: as_VulnerabilityCaseRef = None
 
 
-class _AnnounceEmbargoActivity(as_Announce):
-    """The case owner is announcing an embargo on the case.
-    object_: the as_EmbargoEvent being announced
-    context: the VulnerabilityCase for which the as_EmbargoEvent is active
+class _TerminateEmbargoActivity(as_Update):
+    """The embargo in force on a case ends (ET; ADR-0203).
+
+    ``Update(EmbargoEvent{status: TERMINATED, termination})[context=
+    VulnerabilityCase]``: the embargo stays on the case, and its status
+    changes.  The receiver terminates the embargo the ``Update`` carries when
+    it is the one in force, cancelling every open proposal in the same step,
+    so EM derives ``EXITED`` (MSM-07-006, ADR-0122).  The embargo is carried
+    inline with its terms unchanged, its ``status`` set to ``TERMINATED``
+    and its termination: the required cause (``END_TIME_REACHED`` included),
+    the id of the act that caused the end (``causedBy``) and a human reason
+    (``summary``) (EMB-13-010, ADR-0202).  The CASE_MANAGER sends it for an
+    end it makes itself, and the Case Owner sends it to the CASE_MANAGER for
+    its own early end, which the CASE_MANAGER admits as the ledger entry or
+    refuses (ADR-0199).
+
+    object_: the as_EmbargoEvent ended, inline, its ``status`` and
+        ``termination`` set (VAM-05-010)
+    context: the VulnerabilityCase the embargo is on
     """
 
     object_: as_EmbargoEvent = Field(
@@ -193,37 +213,57 @@ class _AnnounceEmbargoActivity(as_Announce):
     )
     context: as_VulnerabilityCaseRef = None
 
+    # The status and termination the embargo carries are the message; an id
+    # alone would read back as the held record and match no pattern.
+    inline_required_refs: ClassVar[frozenset[str]] = frozenset({"object_"})
 
-class _RemoveEmbargoFromCaseActivity(as_Remove):
-    """Remove the embargo in force from a VulnerabilityCase (ET).
 
-    The receiver terminates the case's ``ACTIVE`` embargo register entry and
-    cancels every open proposal in the same step, so EM derives ``EXITED``
-    (MSM-07-006, ADR-0122).  A Remove naming an embargo that is only
-    proposed changes nothing.  This should only be performed by the case
-    owner, or by the CASE_MANAGER.
-    object_: as_EmbargoEvent
-    origin: VulnerabilityCase
-    content: the termination's what — exactly ``END_TIME_REACHED`` or
-        ``EARLY`` (ADR-0122); anything else is refused.  ``summary`` is a
-        human-readable account the protocol does not read.
-    termination_cause: the termination's why, when its sender names one,
-        as ``terminationCause`` (EMB-13-004, EMB-13-005); an
-        ``END_TIME_REACHED`` termination has none.
+class _AnnounceEmbargoTerminationActivity(as_Announce):
+    """The CASE_MANAGER announces the end of an embargo (ADR-0203).
+
+    ``Announce(<the termination Update>)``: sent after the ``Update``
+    commits, to every active participant and every signatory the ledger
+    fan-out no longer reaches (EMB-19-003, CM-31-009).  The ``Update``
+    travels inline exactly as it was ledgered, its author's proof included
+    (SIG-01-004), and ``inReplyTo`` names it, because its commit caused the
+    ``Announce`` (ADR-0204).  It is the shared ``Announce`` of an admitted act
+    (``announce_admitted_act_activity``), whose object is a termination.
+
+    object_: the termination ``Update(EmbargoEvent)``, inline
+    in_reply_to: that ``Update``'s id
+    context: the VulnerabilityCase the embargo is on
     """
 
-    object_: as_EmbargoEvent = Field(
-        default=..., validation_alias="object", serialization_alias="object"
+    object_: _TerminateEmbargoActivity = Field(
+        ..., validation_alias="object", serialization_alias="object"
     )
-    origin: as_VulnerabilityCaseRef = None
+    in_reply_to: NonEmptyString = Field(default=...)
+    context: as_VulnerabilityCaseRef = Field(...)
 
-    @model_validator(mode="after")
-    def _content_is_a_termination_reason(self):
-        EmbargoTermination.from_reason(
-            termination_reason_from_content(self.content),
-            self.termination_cause,
-        )
-        return self
+    inline_required_refs: ClassVar[frozenset[str]] = frozenset({"object_"})
+
+
+class _AnnounceEmbargoActivationActivity(as_Announce):
+    """The CASE_MANAGER announces a shorter revision now in force (CM-31-030).
+
+    ``Announce(<the activating Update>)``: sent to each signatory the ledger
+    fan-out no longer reaches when a revision that ends no later than the
+    embargo it replaced goes into force (ADR-0203).  The ``Update`` travels
+    inline exactly as it was ledgered (SIG-01-004), and ``inReplyTo`` names
+    it (ADR-0204).
+
+    object_: the activating ``Update(EmbargoEvent)``, inline
+    in_reply_to: that ``Update``'s id
+    context: the VulnerabilityCase the embargo is on
+    """
+
+    object_: _ActivateEmbargoActivity = Field(
+        ..., validation_alias="object", serialization_alias="object"
+    )
+    in_reply_to: NonEmptyString = Field(default=...)
+    context: as_VulnerabilityCaseRef = Field(...)
+
+    inline_required_refs: ClassVar[frozenset[str]] = frozenset({"object_"})
 
 
 class _CreateEmbargoEventActivity(as_Create):

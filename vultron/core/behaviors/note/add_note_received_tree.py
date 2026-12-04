@@ -16,7 +16,7 @@
 """Received-side BT factory for the add-note-to-case workflow (ADR-0022).
 
 The canonical notification mechanism for note additions is
-``Announce(CaseLedgerEntry)`` fan-out from the guarded-commit step
+``Add(CaseLedgerEntry)`` fan-out from the guarded-commit step
 (SYNC-02-001, SYNC-02-003), **not** a direct ``AddNoteToCase`` broadcast to
 participants.
 Only the CaseActor may update the canonical case replica; non-CaseActor
@@ -63,11 +63,11 @@ def create_add_note_to_case_received_tree(
     Only the CaseActor (actor holding ``CVDRole.CASE_MANAGER``) commits a
     canonical ``CaseLedgerEntry`` for the ``Add(Note)[target=VulnerabilityCase]`` and
     attaches the
-    note to the local case replica; the entry's ``Announce`` fan-out (via
+    note to the local case replica; the entry's ``Add`` fan-out (via
     ``sync_port``) notifies all participants.  Non-CaseActors MUST NOT update
     their case replica directly from ``Add(Note)[target=VulnerabilityCase]`` messages — they
     receive the note attachment notification exclusively via
-    ``Announce(CaseLedgerEntry)`` fan-out (SYNC-02-001, SYNC-02-003).
+    ``Add(CaseLedgerEntry)`` fan-out (SYNC-02-001, SYNC-02-003).
 
     Structure (the four CLP-10-010 stages)::
 
@@ -84,7 +84,7 @@ def create_add_note_to_case_received_tree(
         │   └── CarriedObjectInTargetCaseNode(note)    # guard
         ├── GuardedCommitCaseLedgerEntryBT (Selector)  # commit
         │   ├── SkipIfNotCaseManager
-        │   └── CaseIdScope(case_id) → CommitCaseLedgerEntryNode
+        │   └── ActKeyScope(case_id) → CommitCaseLedgerEntryNode
         └── GuardedAttachNoteBT (Selector)             # effect
             ├── SkipIfNotCaseManager
             └── Sequence
@@ -101,8 +101,9 @@ def create_add_note_to_case_received_tree(
     change is an ``Update(Note)``), unless it is a redelivery of the
     ``Add`` the ledger already records, which is ``SKIPPED``; and they
     refuse a note whose own ``context`` is not this case (HP-08-006).  The
-    inbox's routing rebuild hands the tree the stored note in place of the
-    carried one (IO-03-004), so neither guard compares the two copies.
+    tree receives the note as its sender carried it (ADR-0224), so each guard
+    that needs the stored note reads it by id, and neither compares the two
+    copies.
 
     Composed through :func:`create_receive_activity_tree`, which supplies the
     intake node and the guarded commit, so the tree cannot opt out of either
@@ -134,7 +135,7 @@ def create_add_note_to_case_received_tree(
         # An active participant asks the CASE_MANAGER alone to attach the
         # note (PCR-08-001), and no one relays the Add: RSH-08-003 keeps
         # every write at the CASE_MANAGER, so the note reaches a replica as
-        # the entry's Announce fan-out (SYNC-02-001, SYNC-02-003).  The tree
+        # the entry's Add fan-out (SYNC-02-001, SYNC-02-003).  The tree
         # declares the manager path alone, so the path stage refuses a copy
         # at any other receiver (HP-01-005, HP-01-038, HP-01-039).
         paths={ReceivedPath.CASE_MANAGER},

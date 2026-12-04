@@ -15,7 +15,10 @@
 
 """A case holds its vulnerability items and case references (CM-05-021)."""
 
+from collections.abc import Iterator
+
 import pytest
+from pydantic import ValidationError
 
 from test.support.objects import make
 from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
@@ -24,13 +27,16 @@ from vultron.core.models.case_reference import (
     CVE_REFERENCE_TAG_RELS,
     CaseReference,
 )
-from vultron.core.models.vulnerability_item import VulnerabilityItem
+from vultron.core.models.vulnerability_item import (
+    VulnerabilityItem,
+    VulnerabilityItemId,
+)
 
 OWNER = "https://test.example/actors/owner"
 
 
 @pytest.fixture
-def dl():
+def dl() -> Iterator[SqliteDataLayer]:
     layer = SqliteDataLayer(
         "sqlite:///:memory:", actor_id="https://test.example/actors/a"
     )
@@ -40,15 +46,17 @@ def dl():
 
 
 @pytest.mark.spec("CM-05-021")
-def test_both_lists_are_empty_by_default():
+def test_both_lists_are_empty_by_default() -> None:
     case = make(VulnerabilityCase, attributed_to=OWNER)
     assert case.vulnerability_items == []
     assert case.case_references == []
 
 
 @pytest.mark.spec("CM-05-021")
-def test_the_lists_survive_save_and_read(dl):
-    item = make(VulnerabilityItem, cve="CVE-2024-0001")
+def test_the_lists_survive_save_and_read(dl: SqliteDataLayer) -> None:
+    item = make(
+        VulnerabilityItem, ids=[VulnerabilityItemId.cve("CVE-2024-0001")]
+    )
     ref = make(
         CaseReference,
         url={
@@ -78,8 +86,10 @@ def test_the_lists_survive_save_and_read(dl):
 
 
 @pytest.mark.spec("CM-05-021")
-def test_the_lists_ride_the_case_snapshot_to_a_replica():
-    item = make(VulnerabilityItem, cve="CVE-2024-0001")
+def test_the_lists_ride_the_case_snapshot_to_a_replica() -> None:
+    item = make(
+        VulnerabilityItem, ids=[VulnerabilityItemId.cve("CVE-2024-0001")]
+    )
     ref = make(CaseReference, url={"href": "https://example.org/a"})
     case = make(
         VulnerabilityCase,
@@ -95,18 +105,20 @@ def test_the_lists_ride_the_case_snapshot_to_a_replica():
 
 
 @pytest.mark.spec("CM-05-021")
-def test_a_blank_entry_is_refused():
-    with pytest.raises(ValueError):
+def test_a_blank_entry_is_refused() -> None:
+    with pytest.raises(ValidationError):
         make(VulnerabilityCase, attributed_to=OWNER, vulnerability_items=[" "])
 
 
 @pytest.mark.spec("CM-05-021")
-def test_a_received_case_keeps_both_lists_through_the_extractor():
+def test_a_received_case_keeps_both_lists_through_the_extractor() -> None:
     from vultron.wire.as2.extractor._builders.objects import (
         _build_case_object,
     )
 
-    item = make(VulnerabilityItem, cve="CVE-2024-0001")
+    item = make(
+        VulnerabilityItem, ids=[VulnerabilityItemId.cve("CVE-2024-0001")]
+    )
     case = make(
         VulnerabilityCase,
         attributed_to=OWNER,

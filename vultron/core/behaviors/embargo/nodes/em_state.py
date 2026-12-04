@@ -24,6 +24,12 @@ raises when the state cannot be read.  EM state writes are owned by
 
 from py_trees.common import Status
 
+from vultron.core.behaviors.act_key_ports import (
+    act_key_ports,
+    act_key_remappings,
+    act_value,
+)
+from vultron.core.behaviors.act_keys import CASE_ID
 from vultron.core.behaviors.helpers import (
     DataLayerActionWithPorts,
     DataLayerConditionWithPorts,
@@ -34,8 +40,8 @@ from vultron.core.ports.case_persistence import CasePersistence
 from vultron.core.states.em import EM, is_em_embargo_active, is_em_exited
 from vultron.errors import (
     BtNodePreconditionError,
-    VultronError,
     VultronInvalidStateTransitionError,
+    VultronRefusalError,
     VultronValidationError,
 )
 
@@ -52,7 +58,12 @@ class ReadEmStateNode(DataLayerConditionWithPorts):
     Returns SUCCESS when the case is found and a valid EM state is available.
     Returns FAILURE when:
     - the DataLayer is unavailable,
-    - the case cannot be found.
+    - the case cannot be found,
+    - the case's embargo register breaks its invariants, so it derives no
+      EM state.
+
+    Any other error reading the EM state is a bug and leaves the tree
+    (BTND-09-004).
 
     Blackboard contract:
     - Reads: ``datalayer`` (set by BTBridge)
@@ -85,7 +96,10 @@ class ReadEmStateNode(DataLayerConditionWithPorts):
 
         try:
             em_state = case.em_state
-        except ValueError, KeyError, AttributeError, VultronError:
+        except VultronRefusalError:
+            # A register that breaks its invariants derives no EM
+            # (``derive_em``).  Any other error is a bug and leaves the
+            # tree (BTND-09-004).
             err = VultronValidationError(
                 f"Case '{self._case_id}' has no derivable EM state."
             )
@@ -238,20 +252,29 @@ class ReadEmbargoIdNode(DataLayerActionWithPorts):
 
     Returns FAILURE when the case is not found, has no active embargo, or
     the DataLayer is unavailable.  Returns SUCCESS and writes ``embargo_id``
-    to the blackboard on success.
+    to the blackboard on success.  The case is read from ``/case_id``
+    (BTND-01-008).
     """
 
-    def __init__(self, case_id: str, name: str | None = None) -> None:
+    def __init__(self, name: str | None = None) -> None:
         super().__init__(name=name or self.__class__.__name__)
-        self._case_id = case_id
+        self._case_id = ""
 
+    INPUT_PORTS: dict[str, PortInformation] = {
+        **DataLayerActionWithPorts.INPUT_PORTS,
+        **act_key_ports(CASE_ID),
+    }
     OUTPUT_PORTS: dict[str, PortInformation] = {
         "embargo_id": PortInformation(data_type=str, required=True),
     }
 
     @classmethod
     def _domain_port_remappings(cls) -> dict[str, str]:
-        return {"embargo_id": "/embargo_id"}
+        return {"embargo_id": "/embargo_id", **act_key_remappings(CASE_ID)}
+
+    def initialise(self) -> None:
+        super().initialise()
+        self._case_id = act_value(self, CASE_ID, str)
 
     def update(self) -> Status:
         if (f := self._require_datalayer()) is not None:

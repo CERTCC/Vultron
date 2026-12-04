@@ -22,10 +22,10 @@ objects an activity changes (ADR-0122, CLP-07-013).  Two kinds of entry change
 the embargo part of the case file:
 
 - **A register step.**  The act's own activity carries the whole step: the
-  owner's ``Add(EmbargoEvent)[target=VulnerabilityCase]`` is ``ACTIVATE``, with the
-  ``SUPERSEDE`` of the embargo in force; ``Remove(EmbargoEvent)``
+  owner's ``Update(EmbargoEvent{status: ACTIVE})`` is ``ACTIVATE``, with the
+  ``SUPERSEDE`` of the embargo in force; termination ``Update(EmbargoEvent)``
   is ``TERMINATE``, with the ``CANCEL`` of every open proposal;
-  ``Reject(EmbargoEvent)[target=VulnerabilityCase]`` is ``REJECT``; the ``Invite`` that
+  ``Update(EmbargoEvent{status: REJECTED})`` is ``REJECT``; the ``Invite`` that
   proposes an embargo is ``PROPOSE``; and a threat signal abandoning an open
   proposal with no embargo in force is ``CANCEL``.  :class:`RegisterStep`
   names the step; the register's definition says which entries it moves.
@@ -41,8 +41,9 @@ and every replica call it, so both make the same checks (EMB-18-006).  It
 copies: it writes what the entry carries, or performs the step the entry
 names, after checking the starting state the entry implies; it mints no id,
 reads no clock, reads no store, and runs no lifecycle logic (CM-23-044).  The
-register step keeps ADR-0122's invariants and ADR-0130's EM transition check
-after every entry, because it goes through
+register step keeps the register's invariants
+(:func:`~vultron.core.states.embargo_register.register_invariant_violations`)
+and the EM transition check (EMB-18-005) after every entry, because it goes through
 :func:`~vultron.core.models.embargo_register.apply_register_step`.  EM is never
 written: it is derived from the register.  An entry whose starting state does
 not match is refused with :class:`~vultron.errors.VultronEntryRefusedError`,

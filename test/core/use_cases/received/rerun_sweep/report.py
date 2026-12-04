@@ -14,7 +14,7 @@
 """Builders for the report semantics."""
 
 from collections.abc import Callable
-from typing import Any, cast
+from typing import cast
 
 from test.support.embargo_register import activate, write_consent_rows
 from test.support.future_dates import FAR_FUTURE
@@ -26,9 +26,12 @@ from vultron.config.app import config_override
 from vultron.core.models.actor import VultronService
 from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.embargo_event import EmbargoEvent
-from vultron.core.models.events.base import MessageSemantics
+from vultron.core.models.events.base import MessageSemantics, VultronEvent
 from vultron.core.models.received_activity_record import HOLDING_STAGES
-from vultron.core.models.use_case_result import HandlerDisposition
+from vultron.core.models.use_case_result import (
+    HandlerDisposition,
+    HandlerResult,
+)
 from vultron.core.services.received_activity import held_received_record
 from vultron.core.states.rm import RM
 from vultron.wire.as2.factories import (
@@ -39,7 +42,11 @@ from vultron.wire.as2.factories import (
     rm_submit_report_activity,
     rm_validate_report_activity,
 )
-from vultron.wire.as2.vocab.base.objects.activities.transitive import as_Offer
+from vultron.wire.as2.vocab.base.objects.activities.transitive import (
+    as_Accept,
+    as_Offer,
+    as_TentativeReject,
+)
 from vultron.wire.as2.vocab.objects.vulnerability_report import (
     as_VulnerabilityReport,
 )
@@ -116,7 +123,9 @@ def submit_report() -> Scenario:
     return Scenario(dl=dl, event=event, run=_with_case_actor_service)
 
 
-def _with_case_actor_service(dl: SqliteDataLayer, event: Any) -> Any:
+def _with_case_actor_service(
+    dl: SqliteDataLayer, event: VultronEvent
+) -> HandlerResult:
     """Run one delivery with the case actor's service configured.
 
     The vendor proposes the case to the CASE_MANAGER it hosts there.
@@ -193,12 +202,15 @@ def _with_embargo(dl: SqliteDataLayer) -> None:
     )
     dl.save(embargo)
     case = cast(VulnerabilityCase, dl.read(CASE_ID))
-    activate(case, embargo.id_)
+    activate(case, embargo)
     dl.save(case)
     write_consent_rows(dl, case)
 
 
-def _verdict(build, rm: RM = RM.RECEIVED) -> Scenario:
+def _verdict(
+    build: Callable[..., as_Accept] | Callable[..., as_TentativeReject],
+    rm: RM = RM.RECEIVED,
+) -> Scenario:
     dl = _store(MANAGER_ID, rm)
     _with_embargo(dl)
     event = received_event(

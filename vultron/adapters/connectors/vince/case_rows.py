@@ -35,18 +35,14 @@ from vultron.core.models.case_reference import (
     CaseReferenceLink,
 )
 from vultron.core.models.embargo_event import EmbargoEvent
+from vultron.core.models.embargo_termination import EmbargoTermination
 from vultron.core.models.events.base import MessageSemantics
 from vultron.core.models.report import VulnerabilityReport
+from vultron.core.models.status_history import status_history_id
 
 #: The link relation of the case's reference to its VINCE page
 #: (VINCE-CA-02, CRD-03-002).
 ISSUE_TRACKING_REL = CVE_REFERENCE_TAG_RELS["issue-tracking"]
-
-#: The termination reason a ``Remove(EmbargoEvent)`` carries as its
-#: ``content`` when an embargo reaches its end time (EMB-13-004).  A
-#: connector may not import ``vultron.core.states`` (ARCH-05-002), so the
-#: value is named here, and a test pins it to ``TerminationReason``.
-END_TIME_REACHED = "END_TIME_REACHED"
 
 #: The roles VINCE-PA-01 gives CERT/CC.
 COORDINATOR_ROLES = ("coordinator", "case_owner", "case_manager")
@@ -227,13 +223,19 @@ def opening(t: CaseTranslation) -> None:
         Act(
             at=at,
             semantic_type=MessageSemantics.ACTIVATE_EMBARGO_ON_CASE,
-            activity_type="Add",
+            # The activation is an Update of the embargo setting its status
+            # (ADR-0199); the case is the entry's context.
+            activity_type="Update",
             actor=t.ids.coordinator,
-            object_=t.embargo,
+            # Validated as the embargo it activates, its status set.  Not
+            # with_register_state(EmbargoRegisterStatus.ACTIVE): a connector
+            # may not import vultron.core.states (ARCH-05-002).
+            object_=EmbargoEvent.model_validate(
+                {**t.embargo.model_dump(), "status": "ACTIVE"}
+            ),
             source_record=source,
             label="embargo",
             rules=["VINCE-EM-01"],
-            target=t.case_id,
         )
     )
 
@@ -248,15 +250,22 @@ def embargo_exit(t: CaseTranslation) -> None:
     t.act(
         Act(
             at=end,
-            semantic_type=MessageSemantics.REMOVE_EMBARGO_EVENT_FROM_CASE,
-            activity_type="Remove",
+            semantic_type=MessageSemantics.TERMINATE_EMBARGO_ON_CASE,
+            activity_type="Update",
             actor=t.ids.coordinator,
-            object_=t.embargo,
+            # The end is an Update of the embargo setting its status and
+            # termination (ADR-0203), validated as the opening's activation
+            # is; a replica names the entry's act as its causedBy.
+            object_=EmbargoEvent.model_validate(
+                {
+                    **t.embargo.model_dump(),
+                    "status": "TERMINATED",
+                    "termination": EmbargoTermination.end_time_reached(),
+                }
+            ),
             source_record=t.ids.record("case"),
             label="embargo-exit",
             rules=["VINCE-EM-03"],
-            target=t.case_id,
-            content=END_TIME_REACHED,
         )
     )
 
@@ -337,14 +346,14 @@ def note(t: CaseTranslation) -> None:
             ),
             source_record=source,
             label="published:case-status",
-            target=t.case_id,
+            # The case's status history (ADR-0204).
+            target=status_history_id(t.case_id),
         )
     )
 
 
 __all__ = [
     "COORDINATOR_ROLES",
-    "END_TIME_REACHED",
     "ISSUE_TRACKING_REL",
     "case_status",
     "closure",
