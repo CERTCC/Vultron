@@ -482,6 +482,7 @@ The dedicated object type is preferred over a `target`-field discriminator ([SE-
 - **On receipt:** the CASE_MANAGER records the offer, then admits or declines it, and answers either way ([CM-34-004](../vultron-spec/requirements/case-management.md#cm-34-004)).
   It holds each offer until it decides it, unless its deployment admits offers automatically ([CM-34-010](../vultron-spec/requirements/case-management.md#cm-34-010)).
   It declines at once an offer for a record that does not hold the VENDOR role, a combined product that names a product the case does not hold, and one that names itself through another held combination ([CM-36-006](../vultron-spec/requirements/case-management.md#cm-36-006)).
+  It refuses an offer whose product holds a package URL that is not valid, or a VERS version range not in canonical form, when it reads the offer: the refusal names the field, and nothing is recorded or answered ([CM-36-008](../vultron-spec/requirements/case-management.md#cm-36-008)).
   It refuses an offer from a sender that is not an active participant, records nothing and sends no answer ([CM-34-009](../vultron-spec/requirements/case-management.md#cm-34-009)).
 - **Triggering transition:** none — a proposal, decided by the CASE_MANAGER.
 
@@ -504,6 +505,7 @@ The dedicated object type is preferred over a `target`-field discriminator ([SE-
   It is addressed to the CASE_MANAGER alone, and the sender changes nothing on its own replica.
 - **On receipt:** the CASE_MANAGER records the offer, then admits or declines it, and answers either way ([CM-34-004](../vultron-spec/requirements/case-management.md#cm-34-004)).
   It declines an update of a product the case does not hold at once ([CM-36-006](../vultron-spec/requirements/case-management.md#cm-36-006)).
+  It refuses an update whose product holds a package URL that is not valid, or a VERS version range not in canonical form, when it reads the offer: the refusal names the field, and nothing is recorded or answered ([CM-36-008](../vultron-spec/requirements/case-management.md#cm-36-008)).
   An admitted update replaces each single-valued field it supplies and merges the identification helpers, keeping each held entry of a helper list ([CM-36-007](../vultron-spec/requirements/case-management.md#cm-36-007)).
   It refuses an update from a sender that is not an active participant, records nothing and sends no answer ([CM-34-009](../vultron-spec/requirements/case-management.md#cm-34-009)).
 - **Triggering transition:** none — a proposal, decided by the CASE_MANAGER.
