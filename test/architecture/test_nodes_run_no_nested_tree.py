@@ -153,8 +153,8 @@ KNOWN_NESTED_TREE_RUN_SITES: Mapping[str, int] = MappingProxyType(
 
 # A pinned exemption set, not a ratchet: the functions that run the act's one
 # tree (the bridge's entry point and its setup and execute steps, the
-# received-tree runner a use case calls, and the inbox pipeline).  A node reaching one is a site, so each is exempt only while no
-# node reaches it.
+# received-tree runner a use case calls, and the inbox pipeline).  A node
+# reaching one is a site, so each is exempt only while no node reaches it.
 # permanent: ADR-0207
 TREE_RUNNER_EXEMPTIONS: frozenset[str] = frozenset(
     {
@@ -533,7 +533,63 @@ def test_a_property_returning_another_behaviour_is_not_own() -> None:
                     "try:\n            pass\n"
                     "        except Exception as first:\n            pass",
                 ),
+                ("augmented-assignment", "", "first += other"),
+                ("import", "", "import first"),
+                (
+                    "nested-parameter",
+                    "",
+                    "def inner(first):\n            return first",
+                ),
+                ("lambda-parameter", "", "pick = lambda first: first"),
+                ("nested-def", "", "def first():\n            pass"),
+                ("nested-class", "", "class first:\n            pass"),
+                (
+                    "match-capture",
+                    "",
+                    "match x:\n            case first:\n                pass",
+                ),
+                (
+                    "match-star",
+                    "",
+                    "match x:\n            case [*first]:\n"
+                    "                pass",
+                ),
+                (
+                    "match-mapping-rest",
+                    "",
+                    "match x:\n            case {**first}:\n"
+                    "                pass",
+                ),
+                ("global", "", "global first"),
             ]
+        ),
+        pytest.param(
+            "class C(Composite):\n"
+            "    async def tick(self):\n"
+            "        first = self.children[0]\n"
+            "        async for first in other:\n"
+            "            pass\n"
+            "        first.tick()\n",
+            id="rebound-by-async-for",
+        ),
+        pytest.param(
+            "class C(Composite):\n"
+            "    def tick(self):\n"
+            "        self = other\n"
+            "        yield from self.children[0].tick()\n",
+            id="self-rebound",
+        ),
+        pytest.param(
+            "class C(Composite):\n"
+            "    def tick(this):\n"
+            "        yield from self.children[0].tick()\n",
+            id="self-not-the-first-parameter",
+        ),
+        pytest.param(
+            "class C(Composite):\n"
+            "    def tick(self):\n"
+            "        yield from super(C, other).tick()\n",
+            id="super-with-arguments",
         ),
         pytest.param(
             "class C(Composite):\n"

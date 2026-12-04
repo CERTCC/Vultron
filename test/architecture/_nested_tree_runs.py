@@ -50,12 +50,18 @@ Loose readings, each with its direction:
   run, reached or not, and the ratchet counts an unreached one as a site
   unless it is a runner of the act's own tree, so a run behind such a call
   is listed rather than hidden.
-- *Invents*: a tick receiver is own only when it is proven own: a name
-  counts only when every binding of it in the function is a plain
-  assignment or ``for`` over own children (a parameter, unpacking, ``:=``,
-  an annotated assignment or ``with``/``except ... as`` leaves it unproven),
-  and a ``@property`` only when every ``return`` of it is own.  An own child
-  reached any other way is reported, never assumed; none is reported today.
+- *Invents*: a tick receiver is own only when it is proven own: ``self``
+  only when it is the method's first parameter and never rebound, a name
+  only when every binding of it in the function is a plain assignment or
+  ``for`` over own children (any other binding, such as a parameter of the
+  function or of one nested in it, unpacking, ``:=``, an annotated or
+  augmented assignment, ``with``/``except ... as``, a ``match`` capture,
+  an import, a nested ``def`` or ``global``, leaves it unproven), and a
+  ``@property`` only when every ``return`` of it is own.  An own child
+  reached any other way, such as ``for i, c in enumerate(self.children)``,
+  is reported, never assumed.  A runner name is a run on any receiver, so
+  an unrelated method named ``setup_tree`` would be reported too.  Neither
+  is reported today.
 - *Misses*: a runner called under another name (an alias of
   ``execute_with_setup``, a ``functools.partial``) is not a run by name; the
   call is still followed when it resolves to a definition in the index.
@@ -134,20 +140,55 @@ def _run_kind(
 _UNTRACED: ast.expr = ast.Constant(value=None)
 
 
-def _bound_names(target: ast.expr) -> Iterator[str]:
-    """Every plain name a binding target binds (tuple unpacking included)."""
-    for node in ast.walk(target):
-        if isinstance(node, ast.Name):
-            yield node.id
+def _traced_bindings(
+    func: ast.AST,
+) -> Iterator[tuple[ast.Name, ast.expr]]:
+    """Each plain-name assignment or ``for`` target in *func*, with its value."""
+    for node in ast.walk(func):
+        if isinstance(node, ast.Assign):
+            for target in node.targets:
+                if isinstance(target, ast.Name):
+                    yield target, node.value
+        elif isinstance(
+            node, (ast.For, ast.AsyncFor, ast.comprehension)
+        ) and isinstance(node.target, ast.Name):
+            yield node.target, node.iter
+
+
+def _capture_name(node: ast.AST) -> str | None:
+    """The name an ``except ... as`` or a ``match`` pattern captures."""
+    if isinstance(node, (ast.ExceptHandler, ast.MatchAs, ast.MatchStar)):
+        return node.name
+    if isinstance(node, ast.MatchMapping):
+        return node.rest
+    return None
+
+
+def _untraced_names(node: ast.AST, func: ast.AST) -> list[str]:
+    """The names *node* binds in a way :func:`_traced_bindings` does not."""
+    if isinstance(node, ast.Name):
+        return [node.id] if isinstance(node.ctx, ast.Store) else []
+    if isinstance(node, ast.arg):
+        return [node.arg]
+    if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+        return [] if node is func else [node.name]
+    if isinstance(node, (ast.Import, ast.ImportFrom)):
+        return [a.asname or a.name.split(".")[0] for a in node.names]
+    if isinstance(node, (ast.Global, ast.Nonlocal)):
+        return list(node.names)
+    captured = _capture_name(node)
+    return [] if captured is None else [captured]
 
 
 class _OwnChildren:
     """Whether a tick receiver is the node's own child (or ``super()``).
 
-    Own: ``super()``; ``self.children``/``self.decorated``, subscripted or
-    not; a name the same function binds, by assignment or a ``for`` target,
-    to one of those; and ``self.<p>`` where ``p`` is a ``@property`` of
-    ``self``'s class whose every ``return`` is own.
+    Own: a bare ``super()``; ``self.children``/``self.decorated``,
+    subscripted or not, while ``self`` is the method's first parameter and
+    never rebound; a name every binding of which in the function is a plain
+    assignment or ``for`` target over one of those; and ``self.<p>`` where
+    ``p`` is a ``@property`` of ``self``'s class whose every ``return`` is
+    own.
     """
 
     def __init__(
@@ -163,46 +204,37 @@ class _OwnChildren:
         """What each name the function binds is bound to, read once.
 
         A plain assignment or a ``for`` target over a plain name binds its
-        value; every other binding (a parameter, an annotated assignment,
-        unpacking, ``:=``, ``with``/``except ... as``, an import) binds
+        value; every other binding (:func:`_untraced_names`) binds
         :data:`_UNTRACED`, so the name is never proven own.
         """
         if self._bound is None:
             self._bound = {}
             func = self._step[2]
-            for arg in ast.walk(func.args):
-                if isinstance(arg, ast.arg):
-                    self._bind(arg.arg, _UNTRACED)
+            traced: set[int] = set()
+            for target, value in _traced_bindings(func):
+                traced.add(id(target))
+                self._bind(target.id, value)
             for node in ast.walk(func):
-                self._bind_node(node)
+                if id(node) in traced:
+                    continue
+                for name in _untraced_names(node, func):
+                    self._bind(name, _UNTRACED)
         return self._bound
+
+    @property
+    def _self_is_own(self) -> bool:
+        """Whether ``self`` is the method's first parameter, never rebound."""
+        args = self._step[2].args
+        positional = [*args.posonlyargs, *args.args]
+        return (
+            bool(positional)
+            and positional[0].arg == "self"
+            and len(self._bindings.get("self", [])) == 1
+        )
 
     def _bind(self, name: str, value: ast.expr) -> None:
         assert self._bound is not None
         self._bound.setdefault(name, []).append(value)
-
-    def _bind_node(self, node: ast.AST) -> None:
-        if isinstance(node, ast.Assign):
-            for target in node.targets:
-                self._bind_target(target, node.value)
-        elif isinstance(node, (ast.For, ast.AsyncFor, ast.comprehension)):
-            self._bind_target(node.target, node.iter)
-        elif isinstance(node, (ast.AnnAssign, ast.AugAssign, ast.NamedExpr)):
-            self._bind_target(node.target, _UNTRACED)
-        elif isinstance(node, ast.withitem) and node.optional_vars:
-            self._bind_target(node.optional_vars, _UNTRACED)
-        elif isinstance(node, ast.ExceptHandler) and node.name:
-            self._bind(node.name, _UNTRACED)
-        elif isinstance(node, (ast.Import, ast.ImportFrom)):
-            for alias in node.names:
-                self._bind(alias.asname or alias.name, _UNTRACED)
-
-    def _bind_target(self, target: ast.expr, value: ast.expr) -> None:
-        if isinstance(target, ast.Name):
-            self._bind(target.id, value)
-        else:
-            for name in _bound_names(target):
-                self._bind(name, _UNTRACED)
 
     def __call__(
         self, expr: ast.expr, _seen: frozenset[str] = frozenset()
@@ -210,14 +242,21 @@ class _OwnChildren:
         if isinstance(expr, ast.Subscript):
             return self(expr.value, _seen)
         if isinstance(expr, ast.Call):
-            return isinstance(expr.func, ast.Name) and expr.func.id == "super"
+            return (
+                isinstance(expr.func, ast.Name)
+                and expr.func.id == "super"
+                and not expr.args
+                and not expr.keywords
+            )
         if isinstance(expr, ast.Name):
             if expr.id in _seen or expr.id not in self._bindings:
                 return False
             seen = _seen | {expr.id}
             return all(self(v, seen) for v in self._bindings[expr.id])
         if isinstance(expr, ast.Attribute) and (
-            isinstance(expr.value, ast.Name) and expr.value.id == "self"
+            isinstance(expr.value, ast.Name)
+            and expr.value.id == "self"
+            and self._self_is_own
         ):
             if expr.attr in _OWN_CHILD_ATTRS:
                 return True
