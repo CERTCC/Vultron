@@ -24,10 +24,12 @@ Spec: TB-14-012 (``specs/testability.yaml``).
 """
 
 import ast
+import sys
 from collections.abc import Callable, Iterator
 
 import pytest
 
+from test import conftest
 from test.architecture import _corpus
 
 _FIXTURE = "_release_corpus_trees_after_each_module"
@@ -60,7 +62,12 @@ def test_release_drops_every_tree_and_definition() -> None:
 def root_release(
     request: pytest.FixtureRequest,
 ) -> Callable[[], Iterator[None]]:
-    """The root conftest's registered release fixture, checked for scope."""
+    """The root conftest's registered release fixture, checked for scope.
+
+    Read through pytest's fixture manager, a private API with no public
+    equivalent (``test_sender_sequence_hold_timer_lifetime.py`` does the
+    same): a pytest upgrade that changes it fails this fixture loudly.
+    """
     assert _FIXTURE in request.fixturenames, "the release is not autouse"
     fixture_defs = request._fixturemanager.getfixturedefs(
         _FIXTURE, request.node
@@ -84,13 +91,42 @@ def test_the_root_conftest_releases_the_trees_when_a_module_ends(
     assert not _corpus._ast_cache
 
 
+def test_the_release_imports_no_corpus_that_is_not_loaded(
+    root_release: Callable[[], Iterator[None]],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A run that never read the corpus ends a module without importing it.
+
+    The corpus reads every source, docs and prose file when imported, so
+    the release looks the module up and does nothing when it is absent.
+    """
+    held = _corpus.tree_of(_FILE)
+    monkeypatch.delitem(sys.modules, "test.architecture._corpus")
+    steps = root_release()
+    next(steps)
+    with pytest.raises(StopIteration):
+        next(steps)
+    assert "test.architecture._corpus" not in sys.modules
+    assert _corpus._ast_cache[_FILE] is held
+
+
+def test_collection_end_releases_the_trees_parsed_at_import(
+    request: pytest.FixtureRequest,
+) -> None:
+    """Trees parsed while test modules were imported do not wait for the
+    first module's end."""
+    _corpus.tree_of(_FILE)
+    conftest.pytest_collection_finish(request.session)
+    assert not _corpus._ast_cache
+
+
 def test_a_one_pass_read_caches_nothing() -> None:
     """``keep=False`` parses a file without holding its tree."""
     _corpus.release_trees()
     tree = _corpus.tree_of(_FILE, keep=False)
     assert isinstance(tree, ast.Module)
     assert _FILE not in _corpus._ast_cache
-    scanned = dict(_corpus.all_trees(_FILE.parent, keep=False))
+    scanned = dict(_corpus.all_trees(_FILE, keep=False))
     assert _FILE in scanned
     assert not _corpus._ast_cache
 
@@ -100,8 +136,6 @@ def test_a_one_pass_read_reuses_a_tree_already_cached() -> None:
     held = _corpus.tree_of(_FILE)
     assert _corpus.tree_of(_FILE, keep=False) is held
     found = dict(
-        _corpus.files_mentioning(
-            "def release_trees", under=_FILE.parent, keep=False
-        )
+        _corpus.files_mentioning("def release_trees", under=_FILE, keep=False)
     )
     assert found[_FILE] is held

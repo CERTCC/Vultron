@@ -80,18 +80,22 @@ def _commit_starters(tree: ast.AST) -> list[tuple[int, str]]:
     return found
 
 
-def _demo_trees() -> list[tuple[Path, ast.AST]]:
+def _demo_paths() -> list[Path]:
+    """The demo modules the check scans, unparsed.
+
+    A parameter holds paths, not trees: pytest keeps every parameter for the
+    whole session, so a tree parameter would outlive the corpus's
+    per-module tree scope (#6944).
+    """
     return [
-        (path, tree)
-        for path, tree in _corpus.all_trees(_DEMO_DIR)
-        if path not in _PINNED
+        path for path in _corpus.paths_under(_DEMO_DIR) if path not in _PINNED
     ]
 
 
 def test_demo_corpus_covers_the_scenarios() -> None:
     """A zero-target gate proves nothing: the corpus holds every scenario."""
-    paths = {path for path, _ in _demo_trees()}
-    scenarios = {path for path, _ in _corpus.all_trees(_SCENARIO_DIR)}
+    paths = set(_demo_paths())
+    scenarios = set(_corpus.paths_under(_SCENARIO_DIR))
     assert scenarios, f"no scenario files under {_SCENARIO_DIR}"
     assert scenarios <= paths
 
@@ -105,14 +109,10 @@ def test_every_pinned_module_exists_and_names_a_starter() -> None:
 
 @pytest.mark.spec("PCR-08-004")
 @pytest.mark.parametrize(
-    ("path", "tree"),
-    _demo_trees(),
-    ids=lambda v: str(v.relative_to(_DEMO_DIR)) if isinstance(v, Path) else "",
+    "path", _demo_paths(), ids=lambda v: str(v.relative_to(_DEMO_DIR))
 )
-def test_demo_module_never_starts_a_ledger_commit(
-    path: Path, tree: ast.AST
-) -> None:
-    offenders = _commit_starters(tree)
+def test_demo_module_never_starts_a_ledger_commit(path: Path) -> None:
+    offenders = _commit_starters(_corpus.tree_of(path))
     assert not offenders, (
         f"{path.name} starts a ledger commit directly at "
         + ", ".join(f"line {ln} ({name})" for ln, name in offenders)

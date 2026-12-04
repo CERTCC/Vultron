@@ -36,15 +36,23 @@ import pytest
 
 from test.architecture import _corpus
 
-_SCENARIO_DIR = _corpus.REPO_ROOT / "vultron" / "demo" / "scenario"
+_DEMO_DIR = _corpus.REPO_ROOT / "vultron" / "demo"
 
-#: The scenarios that mention the call, unparsed.  Paths, not trees: a
-#: module global lives for the process, and the corpus holds a tree only for
-#: the test module that parsed it (#6944).
-_SCENARIOS = tuple(
+#: The helpers whose ``expected_actor_ids`` the check reads.
+_WAIT_HELPERS = (
+    "wait_for_case_participants",
+    "wait_for_participants_on_replicas",
+)
+
+#: The demo modules that mention either helper, unparsed.  The whole demo
+#: tree, not only ``scenario/``: the calls live in ``exchange/`` and
+#: ``helpers/`` (#6954).  Paths, not trees: a module global lives for the
+#: process, and the corpus holds a tree only for the test module that parsed
+#: it (#6944).
+_CALLERS = tuple(
     path
     for path, _source in _corpus.sources_mentioning(
-        "wait_for_case_participants", under=_SCENARIO_DIR
+        *_WAIT_HELPERS, under=_DEMO_DIR
     )
     if path.name != "__init__.py"
 )
@@ -92,7 +100,16 @@ def _hardcoded_actor_id_violations(
     return violations
 
 
-@pytest.mark.parametrize("scenario", sorted(_SCENARIOS), ids=lambda p: p.name)
+def test_the_scan_finds_callers() -> None:
+    """A subject set that empties would let the check below skip (#6954)."""
+    assert _CALLERS, f"no module under {_DEMO_DIR} mentions {_WAIT_HELPERS}"
+
+
+@pytest.mark.parametrize(
+    "scenario",
+    sorted(_CALLERS),
+    ids=lambda p: p.relative_to(_DEMO_DIR).as_posix(),
+)
 def test_wait_for_case_participants_uses_dynamic_actor_ids(
     scenario: Path,
 ) -> None:

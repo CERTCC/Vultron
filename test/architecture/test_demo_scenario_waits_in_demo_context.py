@@ -429,15 +429,19 @@ def _scenario_level_functions(
     return found
 
 
-def _scanned_trees() -> tuple[dict[Path, ast.AST], Counter[str]]:
-    """Return the trees holding scenario-level code and the shapes found.
+def _scanned_modules() -> tuple[tuple[Path, ...], Counter[str]]:
+    """Return the modules holding scenario-level code and the shapes found.
 
     Narrowing the parametrisation to the files that actually hold a subject
     keeps the per-file test and its id meaningful, and makes the emptiness
     assertion a real one: ``polling/`` mentions ``wait_for_`` on every line
     and holds no scenario-level code at all.
+
+    Paths, not trees: the result is a module global, which lives for the
+    process, and the corpus holds a tree only for the test module that
+    parsed it (#6944).
     """
-    trees: dict[Path, ast.AST] = {}
+    paths: list[Path] = []
     shapes: Counter[str] = Counter()
     for path, tree in _corpus.files_mentioning(
         *_WAIT_PREFIXES, under=_DEMO_DIR
@@ -446,12 +450,12 @@ def _scanned_trees() -> tuple[dict[Path, ast.AST], Counter[str]]:
             continue
         found = Counter(shape for shape, _ in _scenario_level_functions(tree))
         if found:
-            trees[path] = tree
+            paths.append(path)
             shapes.update(found)
-    return trees, shapes
+    return tuple(paths), shapes
 
 
-_SCANNED_TREES, _SHAPES_FOUND = _scanned_trees()
+_SCANNED_MODULES, _SHAPES_FOUND = _scanned_modules()
 
 
 def _bare_wait_violations(
@@ -513,7 +517,7 @@ def test_every_scenario_level_subject_is_a_story_fragment() -> None:
     and this assertion is what says it must not be reintroduced; the inline
     samples below keep the arm itself honest.
     """
-    assert _SCANNED_TREES, (
+    assert _SCANNED_MODULES, (
         "no module under vultron/demo/ holds scenario-level code, so"
         " DEMOCI-01-011 is unchecked; the scan looks for _phase_* functions"
         f" and for module-level functions taking a {_STORY_STATE}"
@@ -533,7 +537,7 @@ def test_every_scenario_level_subject_is_a_story_fragment() -> None:
 
 
 @pytest.mark.parametrize(
-    "scenario", sorted(_SCANNED_TREES), ids=lambda p: p.name
+    "scenario", sorted(_SCANNED_MODULES), ids=lambda p: p.name
 )
 def test_scenario_level_code_wraps_raising_waits(scenario: Path) -> None:
     """No scenario-level call of a raising ``wait_for_*`` outside a demo context.
@@ -544,7 +548,7 @@ def test_scenario_level_code_wraps_raising_waits(scenario: Path) -> None:
     whole run at the first timeout (DEMOCI-01-011).
     """
     violations = _bare_wait_violations(
-        _SCANNED_TREES[scenario], _RAISING_WAITS
+        _corpus.tree_of(scenario), _RAISING_WAITS
     )
     assert not violations, (
         f"{scenario.relative_to(_corpus.REPO_ROOT)} calls raising wait helpers"
