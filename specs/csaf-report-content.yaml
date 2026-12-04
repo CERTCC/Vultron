@@ -6,8 +6,9 @@ description: >-
   recognized, the one occasion on which a receiver may read it as the sender's
   statement (the initial Offer of a report), how its fields map onto the inputs of
   the case created from that report, and how this codebase checks documents
-  against a CSAF 2.1 draft that is still changing, and how a participant renders
-  a CSAF document from a cut of its case (a projection, ADR-0219).
+  against the one revision of CSAF 2.1 that it pins while CSAF 2.1 can still
+  change, and how a participant renders a CSAF document from a cut of its case
+  (a projection, ADR-0219).
 scope:
 - prototype
 - production
@@ -50,8 +51,8 @@ groups:
       The `Document` that carries a CSAF document MUST have the `mediaType`
       `application/json`.
     rationale: >-
-      CSAF registers no media type of its own, and the distribution feeds that the
-      CSAF draft defines label each CSAF document `application/json`. A media type
+      CSAF registers no media type of its own, and the distribution feeds that
+      CSAF 2.1 defines label each CSAF document `application/json`. A media type
       that only Vultron invented would mean nothing to other tools.
     verification: >-
       `test/adapters/driving/fastapi/routers/test_trigger_submit_report_csaf.py::test_a_valid_csaf_document_is_sent_as_an_attached_json_document`
@@ -466,7 +467,7 @@ groups:
       created as the end of the sender's proposed embargo, when the Offer carries
       no `proposedEmbargo`.
     rationale: >-
-      The CSAF 2.1 draft says that a future disclosure date indicates the intended
+      CSAF 2.1 says that a future disclosure date indicates the intended
       date for disclosure, also called the embargo date, and the Vulnerability
       Report profile uses it to coordinate that date. It then competes with the
       receiver's own default as any proposed embargo does (EP-04-003).
@@ -524,7 +525,7 @@ groups:
       `disclosure_date` no later than the time the case is created, on any
       vulnerability, as a statement that the vulnerability is public (P).
     rationale: >-
-      The CSAF 2.1 draft defines a past disclosure date as the time the
+      CSAF 2.1 defines a past disclosure date as the time the
       vulnerability was disclosed to the public. A case cannot hold an embargo for
       one vulnerability while another in the same report is public, so a case
       created with P set starts with no embargo (EP-04-020).
@@ -703,7 +704,7 @@ groups:
     statement: >-
       The verdict of CSAF-04-001 MUST NOT call a document valid CSAF.
     rationale: >-
-      CSAF validity also needs the mandatory tests of the CSAF draft, which a schema
+      CSAF validity also needs the mandatory tests of CSAF 2.1, which a schema
       cannot express. Measured against the test documents of the CSAF Technical
       Committee, the schema catches few of the documents that fail a mandatory
       test.
@@ -950,23 +951,22 @@ groups:
     - rel_type: refines
       spec_id: CSAF-04-014
 - id: CSAF-05
-  title: Following the CSAF 2.1 Draft
+  title: Pinning a Revision of CSAF 2.1
   specs:
   - id: CSAF-05-001
     priority: MUST
     kind: project
     statement: >-
-      This codebase MUST check CSAF documents against one pinned revision of the
-      CSAF 2.1 draft, recorded once with its source repository, commit and draft
-      stage.
+      This codebase MUST check CSAF documents against one pinned revision of CSAF
+      2.1, recorded once with its source repository, commit and OASIS stage.
     rationale: >-
-      Every CSAF 2.1 draft uses the same `$schema` value, so a document cannot say
-      which draft it follows. The crosswalk pages, the pinned local copy of the
-      schemas and the models generated from them read the one record, so they
-      cannot disagree about the draft.
+      Every revision of CSAF 2.1 uses the same `$schema` value, so a document
+      cannot say which revision it follows. The crosswalk pages, the pinned local
+      copy of the schemas and the models generated from them read the one record,
+      so they cannot disagree about the revision.
     verification: >-
       `test/metadata/test_csaf_pin.py::test_the_crosswalk_names_the_pinned_commit`
-      checks that the crosswalk version include names the commit, draft stage and
+      checks that the crosswalk version include names the commit, stage and
       repository of the pin record, `third_party/csaf/pin.json`.
       `test_the_pin_maps_every_file_of_the_pinned_local_copy` in the same module
       checks that the record lists exactly the files of the pinned local copy.
@@ -1005,9 +1005,9 @@ groups:
       The test suite MUST NOT depend on the test documents of the CSAF Technical
       Committee.
     rationale: >-
-      Those documents are governed by the OASIS IPR policy and change with the
-      draft. An optional script that reads a local clone checks them when the pin
-      moves.
+      Those documents are governed by the OASIS IPR policy and change from one
+      revision of CSAF 2.1 to the next. An optional script that reads a local
+      clone checks them when the pin moves.
     verification: >-
       `test/architecture/test_csaf_test_documents.py::test_the_suite_never_reads_the_tc_test_documents`
       checks that no other test module names a path under the test data

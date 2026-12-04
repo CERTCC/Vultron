@@ -127,13 +127,13 @@ second path to any of them.
   most documents built to fail a mandatory test, because the mandatory tests are
   not schema checks.
 
-## Following the draft
+## Following the pinned revision
 
-- **One pin.** Record the source repository, commit and draft stage once beside
+- **One pin.** Record the source repository, commit and OASIS stage once beside
   the pinned local copy, and test that `docs/reference/csaf_crosswalk/_csaf_version.md`
   names the same commit (CSAF-05-001).
-- **The draft cannot be told from the document.** Every CSAF 2.1 draft uses the
-  same `$schema` value, so a document written to a newer draft is checked against
+- **The revision cannot be told from the document.** Every CSAF 2.1 revision
+  uses the same `$schema` value, so a document written to a newer one is checked against
   the pin and may read as schema-invalid; stage 2 still reads it.
 - **The watch job compares models, not commits.**
   `.github/workflows/csaf-draft-watch.yml` runs `uv run csaf-draft-watch`
