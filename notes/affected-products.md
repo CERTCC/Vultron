@@ -30,6 +30,7 @@ related_notes:
   - notes/vulnerability-items.md
   - notes/csaf-projection.md
   - notes/csaf-case-inputs-on-proposal.md
+  - notes/embargo-terms.md
 relevant_packages:
   - vultron.core.models
   - vultron.core.behaviors
@@ -175,11 +176,12 @@ changes them.
 | Vendor-and-deployer D guard (CSB-17-001; `vultron/core/behaviors/report/nodes/deploy_fix.py`) | its own `VF` | F for its fixed products; D per product is #5140 |
 | No new embargo, reject a pending proposal (VP-14-007, CSB-10-001) | case at `VF` | f |
 | Prepare to end an embargo (VP-14-008) | case at `VF` | f |
-| Extensions for trailing vendors (VP-14-009, VP-14-014) | vendors not at `VF` | f: a partly fixed vendor is trailing |
+| Extensions for vendors whose fix is not ready yet (VP-14-009, VP-14-014) | vendors not at `VF` | f: a partly fixed vendor's fix is not ready yet |
 | Fix-ready embargo end and its quorum (VP-09-007, EMB-13-010, EMB-13-013; `vultron/core/behaviors/embargo/nodes/chosen_cause.py`) | vendors at `VF` | policy: show the Case Owner each vendor's tally of statuses and remediations |
 | Develop-fix short-circuit (`vultron/core/behaviors/report/nodes/develop_fix_conditions.py`) | own `VF` | f: work remains |
 | Embargo ended on its own terms (`vultron/measure/standing/joint.py`) | every vendor `VF` | f |
 | F≺P, F≺X, F≺A desiderata and event history (CEH-04-003) | the vendor's `VF` event | f: the full-F time |
+| Embargo terms check (ADR-0230, `notes/embargo-terms.md`) | every vendor `VF` at the decision | f: a partly fixed vendor's fix is not ready yet |
 | Action rules (`vultron/core/states/cs_actions.py`) | the CS position | f; a partial-fix pattern is future work |
 
 ## The Projection
