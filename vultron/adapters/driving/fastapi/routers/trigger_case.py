@@ -319,7 +319,8 @@ def trigger_add_object_to_case(
     description=(
         "Creates a local VulnerabilityCase attributed to the actor and "
         "queues a CreateCaseActivity in the actor's outbox for delivery "
-        "to the CaseActor.  An optional report_id links an existing "
+        "to the one actor `to` names (at most one: every message is point "
+        "to point).  An optional report_id links an existing "
         "VulnerabilityReport to the new case."
     ),
     operation_id="actors_trigger_create_case",

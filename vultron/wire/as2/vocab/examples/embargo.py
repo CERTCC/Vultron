@@ -231,7 +231,7 @@ def accept_embargo() -> as_Accept:
         proposal,
         actor=_vendor.id_,
         context=case().id_,
-        to="https://vultron.example/cases/1/participants",
+        to=[case_actor().id_],
         at=EXAMPLE_TIMESTAMP,
     )
     return activity
@@ -263,7 +263,7 @@ def reject_embargo() -> as_Reject:
         proposal,
         actor=_vendor.id_,
         context=case().id_,
-        to="https://vultron.example/cases/1/participants",
+        to=[case_actor().id_],
         at=EXAMPLE_TIMESTAMP,
     )
     return activity
@@ -300,7 +300,7 @@ def accept_embargo_revision() -> as_Accept:
         proposal,
         actor=vendor().id_,
         context=case().id_,
-        to="https://vultron.example/cases/1/participants",
+        to=[case_actor().id_],
         at=EXAMPLE_TIMESTAMP,
     )
 
@@ -316,7 +316,7 @@ def reject_embargo_revision() -> as_Reject:
         proposal,
         actor=vendor().id_,
         context=case().id_,
-        to="https://vultron.example/cases/1/participants",
+        to=[case_actor().id_],
         at=EXAMPLE_TIMESTAMP,
     )
 

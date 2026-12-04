@@ -95,10 +95,10 @@ The one exception is `reject_proposed_embargo_bt` (the P/X/A abandonment):
 its other arm sends nothing at all (EMB-16-002), so it passes
 `otherwise_suffix` and is not named `...AskCaseManager`.
 
-- A decision every replica learns from the entry (`Accept`/`Reject`) is
-  addressed to nobody; a teardown goes to every *other* participant
-  (`notify_participants=True`). Never address the manager's own outbox to
-  itself — that is #4112.
+- A CASE_MANAGER decision (`Accept`/`Reject`, a teardown) is addressed to
+  nobody: replicas learn it from the fan-out; anyone it misses gets one
+  `Announce` each (`EmitAnnounceAdmittedActNode`, ADR-0232). Never address
+  the manager's own outbox to itself — that is #4112.
 - The termination arm is converted to the copy model (#4714):
   `CommitAndApplyEmbargoTerminationNode` decides, commits the termination
   `Update`, then applies it. With no use case to build the activity (the

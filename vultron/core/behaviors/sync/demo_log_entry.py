@@ -70,7 +70,6 @@ class CommitDemoLogEntryNode(_CommitCaseManagerActivityBase):
     def __init__(self, name: str | None = None) -> None:
         super().__init__(
             semantic_type=DEMO_LOG_ENTRY_SEMANTIC_TYPE,
-            notify_participants=False,
             name=name,
         )
 

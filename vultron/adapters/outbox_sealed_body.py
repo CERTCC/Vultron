@@ -53,7 +53,11 @@ from pydantic import BaseModel, Field
 
 from vultron.core.models.base import CoreRecord, NonEmptyString
 from vultron.core.models.protocols import PersistableModel
-from vultron.errors import VultronValidationError
+from vultron.core.predicates.addressing import participants_collection_case_id
+from vultron.errors import (
+    VultronOutboundAddressingError,
+    VultronValidationError,
+)
 from vultron.wire.as2 import signing
 
 logger = logging.getLogger(__name__)
@@ -196,6 +200,92 @@ def signed_outbound_body(activity: BaseModel, owner_id: str) -> str:
     return json.dumps(signed, ensure_ascii=False, separators=(",", ":"))
 
 
+#: The AS2 addressing fields a Vultron activity leaves empty: only ``to``
+#: addresses a Vultron recipient (ADR-0109, ADR-0232).
+SECONDARY_ADDRESSING_FIELDS: tuple[str, ...] = ("cc", "bto", "bcc", "audience")
+
+
+def _entries(value: object) -> list[object]:
+    """The entries of an addressing field: none, one, or each of a list."""
+    if value is None:
+        return []
+    if isinstance(value, list):
+        return value
+    return [value]
+
+
+#: The AS2 public collection, in each spelling AS2 allows: an audience, not
+#: an actor.
+AS2_PUBLIC_ADDRESSES: frozenset[str] = frozenset(
+    {"https://www.w3.org/ns/activitystreams#Public", "as:Public", "Public"}
+)
+
+
+def _address(entry: object) -> str | None:
+    """The id an addressing entry names: the string, or an object's id.
+
+    A ``Link`` names no actor: delivery reads an entry's id, never its
+    ``href``, so a Link would be delivered to the link's own id.
+    """
+    if isinstance(entry, str):
+        return entry
+    if getattr(entry, "href", None) is not None:
+        return None
+    entry_id = getattr(entry, "id_", None)
+    return entry_id if isinstance(entry_id, str) else None
+
+
+def require_point_to_point(activity: BaseModel, activity_id: str) -> None:
+    """Refuse an outbound *activity* not addressed to one actor alone.
+
+    Every message is point to point, with the CASE_MANAGER as the hub
+    (ADR-0232): ``to`` names one actor, never several and never a case's
+    participants collection (OX-08-005), and ``cc``, ``bto``, ``bcc`` and
+    ``audience`` name nothing (OX-08-006).  A message that reaches several
+    actors is several activities, one to each.  A body whose ``to`` names
+    no one is left to the outbox, which refuses it at delivery (OX-08-001).
+    The fields are read from the model, so the check needs no dump.
+
+    Raises:
+        VultronOutboundAddressingError: *activity* names more than one entry in
+            ``to``, an entry that names no actor or names a collection, or any
+            entry in a secondary addressing field.
+    """
+    to = _entries(getattr(activity, "to", None))
+    if len(to) > 1:
+        raise VultronOutboundAddressingError(
+            f"Outbound activity '{activity_id}' names {len(to)} entries in"
+            " `to`. Every message is point to point: send one activity to"
+            " each recipient (OX-08-005, ADR-0232).",
+            activity_id=activity_id,
+        )
+    for entry in to:
+        address = _address(entry)
+        if address is None:
+            raise VultronOutboundAddressingError(
+                f"Outbound activity '{activity_id}' has a `to` entry that"
+                f" names no actor ({entry!r}) (OX-08-005, ADR-0232).",
+                activity_id=activity_id,
+            )
+        if address in AS2_PUBLIC_ADDRESSES or participants_collection_case_id(
+            address
+        ):
+            raise VultronOutboundAddressingError(
+                f"Outbound activity '{activity_id}' is addressed to the"
+                f" collection '{address}', not to an actor. Send one"
+                " activity to each participant (OX-08-005, ADR-0232).",
+                activity_id=activity_id,
+            )
+    for field in SECONDARY_ADDRESSING_FIELDS:
+        if _entries(getattr(activity, field, None)):
+            raise VultronOutboundAddressingError(
+                f"Outbound activity '{activity_id}' names an addressee in"
+                f" `{field}`. Only `to` addresses a Vultron recipient"
+                " (OX-08-006, ADR-0232).",
+                activity_id=activity_id,
+            )
+
+
 def outbound_activity_id(activity: BaseModel) -> str:
     """Return the id an outbound *activity* is sealed under.
 
@@ -229,11 +319,16 @@ def seal_outbound_body(dl: OwnedSealStore, activity: BaseModel) -> str:
 
     Raises:
         VultronValidationError: the activity has no id to seal it under.
+        VultronOutboundAddressingError: the activity is not addressed to one
+            actor alone (:func:`require_point_to_point`).
         VultronUnsignableJsonError: the activity cannot be signed.
         VultronForeignAuthorError: the activity's ``actor`` is not the actor
             whose store *dl* is.
     """
     activity_id = outbound_activity_id(activity)
+    # Refused before it is signed or stored, so no badly addressed body is
+    # ever sealed for the outbox to queue (ADR-0232).
+    require_point_to_point(activity, activity_id)
     # Signed first, so a foreign author is refused before the store is read.
     body = signed_outbound_body(activity, dl.actor_id)
     existing = read_sealed_body(dl, activity_id)

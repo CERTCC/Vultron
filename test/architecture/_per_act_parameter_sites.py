@@ -535,8 +535,6 @@ KNOWN_PER_ACT_PARAMETERS: Mapping[str, int] = MappingProxyType(
         "vultron/core/behaviors/status/nodes/threat_termination.py::_ThreatTerminationSkipConditionNode::status_obj": 6580,
         # #6581: The report nodes read every per-act value from vocabulary
         #   keys
-        "vultron/core/behaviors/report/nodes/case_creation.py::CreateCaseActivity::offer_id": 6581,
-        "vultron/core/behaviors/report/nodes/case_creation.py::CreateCaseActivity::report_id": 6581,
         "vultron/core/behaviors/report/nodes/case_creation.py::CreateCaseNode::report_id": 6581,
         "vultron/core/behaviors/report/nodes/conditions.py::EvaluateCasePriority::case_id": 6581,
         "vultron/core/behaviors/report/nodes/conditions.py::EvaluateReportCredibility::report_id": 6581,
@@ -1031,12 +1029,6 @@ KNOWN_PER_ACT_PARAMETERS: Mapping[str, int] = MappingProxyType(
         "vultron/core/behaviors/case/suggest_actor_tree/recommend.py::create_recommend_actor_to_case_received_tree::recommended_id": 6586,
         "vultron/core/behaviors/case/suggest_actor_tree/recommend.py::create_recommend_actor_to_case_received_tree::recommender_id": 6586,
         "vultron/core/behaviors/case/suggest_actor_tree/recommend.py::create_recommend_actor_to_case_received_tree::suggested_roles": 6586,
-        "vultron/core/behaviors/case/update_support.py::broadcast_case_update::actor_id": 6586,
-        "vultron/core/behaviors/case/update_support.py::broadcast_case_update::case_id": 6586,
-        "vultron/core/behaviors/case/update_support.py::broadcast_case_update::excluded_actor_ids": 6586,
-        # #6726: the act's immediate cause (RF-08-005); as #6464's
-        #   request_id, a tick-time value helper with no key to read
-        "vultron/core/behaviors/case/update_support.py::broadcast_case_update::in_reply_to": 6586,
         # #6587: Every case trigger-tree factory declares its tree's inputs
         #   and takes no per-act value
         "vultron/core/behaviors/case/actor_trigger_trees.py::_actor_recommendation_answer_trigger_bt::case_actor_id": 6587,
@@ -1300,7 +1292,6 @@ KNOWN_PER_ACT_PARAMETERS: Mapping[str, int] = MappingProxyType(
         "vultron/core/behaviors/report/deploy_tree.py::create_deploy_tree::case_id": 6589,
         "vultron/core/behaviors/report/develop_fix_tree.py::create_develop_fix_tree::actor_id": 6589,
         "vultron/core/behaviors/report/develop_fix_tree.py::create_develop_fix_tree::case_id": 6589,
-        "vultron/core/behaviors/report/nodes/case_creation.py::_collect_create_case_addressees::actor_id": 6589,
         "vultron/core/behaviors/report/nodes/deploy_fix.py::_resolve_d_state::actor_id": 6589,
         "vultron/core/behaviors/report/nodes/emit.py::_compute_report_addressees::actor_id": 6589,
         "vultron/core/behaviors/report/nodes/emit.py::_compute_report_addressees::report_id": 6589,

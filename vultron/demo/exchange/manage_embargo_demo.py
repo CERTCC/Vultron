@@ -156,9 +156,9 @@ def demo_activate_then_terminate(
                 ),
                 actor=vendor.id_,
                 context=case.id_,
-                # The vendor is addressed too: its own outbox delivers to the
-                # recipients named, and this demo's receiver is the vendor.
-                to=[f"{case.id_}/participants", vendor.id_],
+                # Every message is point to point (ADR-0232): this demo's
+                # receiver is the vendor, so the vendor alone is addressed.
+                to=[vendor.id_],
                 at=wall_clock.now(),
             )
             logger.info("Ending embargo on case: %s", logfmt(terminate))
