@@ -26,7 +26,7 @@ missing from `git log origin/main..HEAD` and the current diff.
 | `type` | `docs` or `implementation` (inferred from changed files if omitted) |
 | `labels` | Space-separated label names (e.g., `"size:M specs-notes"`) |
 | `issue_number` | Issue to close (parsed from branch name if omitted; optional) |
-| `draft` | `true` to open as draft. Default: `true` for an implementation PR (PAD-18-028), `false` for a docs PR. A caller may not pass `false` for an implementation PR |
+| `draft` | `true` to open as draft. Default: `true` for an implementation PR (PAD-18-028), and for any PR whose body carries a `**Queued, holds this PR:**` item (PAD-21-008); otherwise `false` for a docs PR. A caller may not pass `false` for either |
 | `manifest` | Path of the Spec manifest file `spec-backstop` resolved, e.g. `/tmp/spec-manifest-<issue>.txt` (implementation PRs) |
 
 **Returns**: the PR URL as a string. Callers own `archive-history`, and for
@@ -94,6 +94,10 @@ For `implementation`:
 Issues: closed <N>, opened <M>
 Questions: asked <A>, filed <F>
 
+## Decisions I made
+
+- <one plain line per decision; **Queued:** marks a queued one, or write None.>
+
 ## Changes
 
 - **`path/to/file.py`**: <what changed and why>
@@ -127,6 +131,10 @@ For `docs`:
 ## Summary
 
 <1–2 sentences>
+
+## Decisions I made
+
+- <one plain line per decision; **Queued:** marks a queued one, or write None.>
 
 ## Changes
 
@@ -409,11 +417,15 @@ Capture and return the PR URL emitted by `gh pr create`.
 suite, so when the branch is first pushed nothing has yet tested all of it;
 the draft state says so to a human reader, and the Issue stays
 `In Progress` until the draft is marked ready (PAD-16-008). Drop `--draft`
-only for a docs PR, which has no suite to wait for (PAD-18-010).
+only for a docs PR, which has no suite to wait for (PAD-18-010), and never for
+a body that carries a `**Queued, holds this PR:**` item: that PR waits for the
+maintainer's answer (PAD-21-008, `deciding-and-queuing.md` § 7, whose check
+counts held items).
 
 **The draft does not stay one.** `pr-ship` marks it ready for review once
 CI's run on its head has finished and passed — that is an obligation, not an
-option, so a green PR cannot sit in draft (PAD-18-029). Report the PR as a
+option, so a green PR cannot sit in draft (PAD-18-029) unless its body
+carries a held item (PAD-21-008). Report the PR as a
 draft when you return the URL, and name `pr-ship` as what moves it: a caller
 that stops here leaves the Issue `In Progress` and the PR unmergeable, since
 GitHub refuses to merge a draft.

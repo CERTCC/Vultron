@@ -338,7 +338,8 @@ row 2).
    A verdict that does not state its merge state is the bug this gate exists to
    prevent.
 4. If `deferred-ask` or `halted` items exist: list them explicitly for user decision (a
-   `halted` item, an unresolved inversion or an unfinished item, means the PR is
+   `halted` item, an unresolved inversion, an unfinished item or a queued item
+   that holds the PR (`shared/deciding-and-queuing.md` § 7), means the PR is
    blocked, not mergeable).
 5. Write the verdict to a file and post it with the pipeline's posting
    script, as triage and execute do:

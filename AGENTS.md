@@ -337,12 +337,12 @@ linked file before touching that area. New pitfalls MUST be routed per
 
 ## Skill Interaction Rules
 
-Ask the user anything per
-[`.agents/skills/shared/asking-the-user.md`](.agents/skills/shared/asking-the-user.md),
-in every session and when skills compose (`learn` → `grill-me`). The core rules: one
-question at a time; problem before decision, with your recommendation; ask about the
-behavior behind a spec rule, not its wording; plain language with every cited ID
-summarized; and run the guide's pre-ask check first.
+What you decide and what you queue for the maintainer:
+[`deciding-and-queuing.md`](.agents/skills/shared/deciding-and-queuing.md). How to ask:
+[`asking-the-user.md`](.agents/skills/shared/asking-the-user.md), in every session and
+when skills compose (`learn` → `grill-me`): one question at a time; problem first,
+with your recommendation; behavior, not wording; plain language, every cited ID
+summarized; and run its pre-ask check first.
 
 ---
 
