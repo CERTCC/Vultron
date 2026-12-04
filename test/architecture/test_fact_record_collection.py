@@ -30,7 +30,7 @@ from types import ModuleType
 import pytest
 
 from test import conftest
-from test.architecture import _corpus, _fact_record
+from test.architecture import _corpus, _fact_record, _record_build_faults
 
 #: A root of about a hundred files, big enough to deal out to two children.
 _SUPPORT = (_corpus.REPO_ROOT / "test" / "support",)
@@ -167,14 +167,23 @@ def test_the_run_record_is_built_in_the_run_directory(
     assert len(calls) == 1
 
 
+def _two_children() -> int:
+    """Two child processes, or a skip when this agent's share of the
+    container allows fewer (``notes/testing-pitfalls.md``, #5184)."""
+    if _fact_record.build_processes() < 2:
+        pytest.skip("the child budget is below two processes")
+    return 2
+
+
 def test_a_parallel_build_equals_a_serial_one(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Dealt out to two child processes, the record holds the same facts
     in the same order as one process's build."""
+    children = _two_children()
     serial = _fact_record.build(_SUPPORT)
     monkeypatch.setattr(_fact_record, "PARALLEL_FLOOR", 2)
-    parallel = _fact_record.build(_SUPPORT, processes=2)
+    parallel = _fact_record.build(_SUPPORT, processes=children)
     assert list(parallel) == list(serial)
     assert parallel == serial
     assert len(serial) > 2
@@ -198,3 +207,72 @@ def test_the_build_takes_the_child_budget() -> None:
         _fact_record.build_processes()
         == _fact_record.xdist_workers.child_process_budget()
     )
+
+
+@pytest.mark.spec("TB-13-012", "TB-13-013")
+def test_a_child_that_fails_leaves_nothing_and_releases_the_lock(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """A child process whose share of a parallel build raises fails the
+    build with its error, leaves no file and holds no lock: the next build
+    runs."""
+    children = _two_children()
+    with monkeypatch.context() as patched:
+        patched.setattr(_fact_record, "PARALLEL_FLOOR", 2)
+        patched.setattr(
+            _fact_record, "_facts_of_paths", _record_build_faults.fail_in_child
+        )
+        with pytest.raises(_record_build_faults.ChildBuildFailed):
+            _fact_record.ensure_record(tmp_path, _SUPPORT, processes=children)
+    assert list(tmp_path.iterdir()) == []
+    assert _fact_record.ensure_record(tmp_path, _SUPPORT) is True
+
+
+def test_a_record_read_at_import_is_built_with_the_child_budget(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """A ratchet module that reads the record while it is collected asks
+    first in its run, so its build takes the child budget, as the hook's
+    does."""
+    asked: list[tuple[Path | None, int]] = []
+
+    def load_record(
+        directory: Path | None, roots: tuple[Path, ...], *, processes: int
+    ) -> dict[Path, _fact_record.FileFacts]:
+        asked.append((directory, processes))
+        return {}
+
+    monkeypatch.setattr(_fact_record, "load_record", load_record)
+    monkeypatch.setattr(_fact_record, "build_processes", lambda: 3)
+    _fact_record._record_for.cache_clear()
+    try:
+        _fact_record._record_for(tmp_path)
+    finally:
+        _fact_record._record_for.cache_clear()
+    assert asked == [(tmp_path, 3)]
+
+
+def test_load_record_passes_its_processes_to_the_build(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """``load_record`` builds on disk and in memory with the processes it
+    is given."""
+    builds: list[int] = []
+    real_build = _fact_record.build
+
+    def build(
+        roots: tuple[Path, ...], *, processes: int = 1
+    ) -> dict[Path, _fact_record.FileFacts]:
+        builds.append(processes)
+        return real_build(roots)
+
+    monkeypatch.setattr(_fact_record, "build", build)
+    small = (
+        _corpus.REPO_ROOT
+        / "test"
+        / "architecture"
+        / "_record_build_faults.py",
+    )
+    _fact_record.load_record(tmp_path, small, processes=3)
+    _fact_record.load_record(None, small, processes=2)
+    assert builds == [3, 2]

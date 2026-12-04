@@ -316,9 +316,11 @@ def trees_of(paths: Iterable[Path]) -> Iterator[tuple[Path, ast.AST]]:
 
     For a ratchet that chose its files from the fact record
     (``_fact_record.py``), which answers without a parse: only the files
-    the record names are parsed.  The record's names are a subset of the
-    files a substring prefilter on the same name admits, so TB-13-008
-    holds.
+    the record names are parsed, so the record's selection is the
+    prefilter (TB-13-002).  A file chosen by a call or a string literal
+    holds that name or literal as plain text.  One chosen by an import may
+    not hold the module's dotted path: the record resolves a relative
+    import, so ``from ..adapters import x`` names ``vultron.core.adapters``.
     """
     for path in paths:
         tree = _get_tree(path)

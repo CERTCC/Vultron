@@ -329,9 +329,7 @@ def _classes(
     its arguments' names too, which can only add an ancestor a class does
     not have.  *files* replaces the record, for the control below.
     """
-    scanned = (
-        _fact_record.facts_under(_VULTRON_ROOT) if files is None else files
-    )
+    scanned = _fact_record.files_or_record(_VULTRON_ROOT, files)
     found: dict[str, tuple[str, list[str]]] = {}
     for path, facts in scanned:
         rel = path.relative_to(_corpus.REPO_ROOT).as_posix()

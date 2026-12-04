@@ -46,7 +46,7 @@ def _forbidden_imports(
     Read from the fact record, so a deferred import counts too; *files*
     replaces the record, for the control below.
     """
-    scanned = _fact_record.facts_under(source_dir) if files is None else files
+    scanned = _fact_record.files_or_record(source_dir, files)
     return [
         f"{path.relative_to(source_dir.parent)}: imports {name}"
         for path, facts in scanned

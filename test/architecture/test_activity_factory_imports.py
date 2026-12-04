@@ -45,7 +45,8 @@ AF.8–10 is migrated to factory functions.  When the set is empty the boundary
 is completely clean.
 """
 
-from collections.abc import Iterable
+import ast
+from collections.abc import Callable, Iterable
 from pathlib import Path
 
 from test.architecture import _corpus, _fact_record
@@ -79,27 +80,53 @@ KNOWN_VIOLATIONS: frozenset[str] = frozenset()
 _SCAN_ROOTS: tuple[str, ...] = ("vultron", "test")
 
 
+def _imports_the_package_bare(tree: ast.AST) -> bool:
+    """Whether *tree* holds an ``import vultron.wire.as2.vocab.activities``
+    statement, or one of a submodule: what the old tree walk flagged that a
+    name below the package does not show."""
+    return any(
+        isinstance(node, ast.Import)
+        and any(
+            _fact_record.names_in([alias.name], _VOCAB_ACTIVITIES)
+            for alias in node.names
+        )
+        for node in ast.walk(tree)
+    )
+
+
 def _collect_violations(
     files: Iterable[tuple[Path, FileFacts]] | None = None,
+    *,
+    tree_of: Callable[[Path], ast.AST] = _corpus.tree_of,
 ) -> frozenset[str]:
     """Return repo-relative paths of files that violate the boundary rule.
 
     Only ``vultron/`` and ``test/`` are scanned — the only directories that
     can meaningfully import from the internal vocab activities layer.  Read
-    from the fact record, so a deferred import counts too; *files* replaces
-    the record, for the control below.
+    from the fact record, so a deferred import counts too.  *files* and
+    *tree_of* replace the record and the corpus, for the control below.
 
-    Only a name below the package counts (``below_only``): importing the
-    package itself, as ``from vultron.wire.as2.vocab import activities``
-    does to register its types, takes no class from it.  The reading can
-    miss a class reached as ``activities.case.X`` after a bare package
-    import; no file under the scan roots does that today.
+    A name below the package is a violation (``below_only``).  The package
+    itself is named both by ``from vultron.wire.as2.vocab import
+    activities``, which registers its types and takes no class, and by
+    ``import vultron.wire.as2.vocab.activities``, which the rule refuses; a
+    file whose record names only the package is parsed to tell the two
+    apart (:func:`_imports_the_package_bare`).  The reading can miss a
+    class reached as ``activities.case.X`` after the registering form; no
+    file under the scan roots does that today.
     """
     found: set[str] = set()
     for root_name in _SCAN_ROOTS:
         scan_root = _corpus.REPO_ROOT / root_name
+        scanned = list(_fact_record.files_or_record(scan_root, files))
         found |= _fact_record.relative_importers(
-            _VOCAB_ACTIVITIES, under=scan_root, files=files, below_only=True
+            _VOCAB_ACTIVITIES, under=scan_root, files=scanned, below_only=True
+        )
+        found.update(
+            path.relative_to(_corpus.REPO_ROOT).as_posix()
+            for path in _fact_record.importers_of(_VOCAB_ACTIVITIES, scanned)
+            if path.is_relative_to(scan_root)
+            and _imports_the_package_bare(tree_of(path))
         )
     return frozenset(
         rel
@@ -109,33 +136,34 @@ def _collect_violations(
 
 
 def test_the_scan_flags_an_import_outside_the_allowed_layer() -> None:
-    """Control: an import of the vocab activities from ``vultron/core`` is a
-    violation; the same import inside an allowed prefix, and an import of
-    the package for its registrations, are not."""
+    """Control: an import of the vocab activities from ``vultron/core``, by
+    a name below the package or by a bare ``import`` of it, is a violation;
+    the same import inside an allowed prefix, and an import of the package
+    for its registrations, are not."""
     importing = "from vultron.wire.as2.vocab.activities.case import X\n"
+    bare = "def f():\n    import vultron.wire.as2.vocab.activities\n"
     registering = "from vultron.wire.as2.vocab import activities\n"
+    sources = {
+        _corpus.REPO_ROOT / "vultron" / "core" / "sample.py": importing,
+        _corpus.REPO_ROOT / "vultron" / "core" / "bare.py": bare,
+        _corpus.REPO_ROOT
+        / "vultron"
+        / "wire"
+        / "as2"
+        / "factories"
+        / "s.py": (importing),
+        _corpus.REPO_ROOT
+        / "vultron"
+        / "adapters"
+        / "registers.py": registering,
+    }
     files = [
-        (
-            _corpus.REPO_ROOT / "vultron" / "core" / "sample.py",
-            _fact_record.facts_of_source(importing, "vultron.core"),
-        ),
-        (
-            _corpus.REPO_ROOT
-            / "vultron"
-            / "wire"
-            / "as2"
-            / "factories"
-            / "s.py",
-            _fact_record.facts_of_source(
-                importing, "vultron.wire.as2.factories"
-            ),
-        ),
-        (
-            _corpus.REPO_ROOT / "vultron" / "adapters" / "registers.py",
-            _fact_record.facts_of_source(registering, "vultron.adapters"),
-        ),
+        (path, _fact_record.facts_of_source(source, "vultron.core"))
+        for path, source in sources.items()
     ]
-    assert _collect_violations(files) == {"vultron/core/sample.py"}
+    assert _collect_violations(
+        files, tree_of=lambda path: _corpus.parse_inline(sources[path])
+    ) == {"vultron/core/sample.py", "vultron/core/bare.py"}
 
 
 def test_vocab_activities_boundary() -> None:

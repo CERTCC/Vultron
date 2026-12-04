@@ -775,11 +775,13 @@ groups:
     priority: MUST_NOT
     kind: project
     statement: >-
-      A run that selects no test whose module uses the fact record MUST NOT build
-      the record.
+      A run that collects no module reading the fact record at import, and
+      selects no test whose module uses the record, MUST NOT build the record.
     rationale: >-
       Such a run has no use for the record, and the build costs seconds of CPU
-      at collection.
+      at collection. A module that takes a `parametrize` value from the record
+      reads it while being collected, before any deselection, so collecting one
+      builds the record whatever the run then selects.
     verification: >-
       `test_the_hook_builds_nothing_when_no_selected_test_uses_it` and
       `test_the_hook_builds_nothing_when_collection_never_loaded_the_record` in

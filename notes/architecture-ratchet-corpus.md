@@ -62,13 +62,15 @@ renames it into place; every other worker reads that file (TB-13-011 to TB-13-01
 
 - **The build runs at collection, in parallel.** A one-process build of all of
   `vultron/` and `test/` takes 11 to 13.5 s of CPU, over TB-13-004's 10 s
-  tier, so it must not run inside a test. The root `conftest.py` builds it in
-  `pytest_collection_finish` when a selected test's module reaches
-  `_fact_record` (`any_uses_record`), and not otherwise (TB-13-015,
-  TB-13-016). The other workers wait on its lock while they would wait for
-  collection anyway, so the build deals its files out to
-  `child_process_budget()` spawned children: measured 2026-12-04, 11.0 s
-  serial and 3.7 s wall with four. The file is 9.7 MB; it takes 0.5 s
+  tier, so it must not run inside a test. The first ask in a run builds it:
+  a ratchet module that takes a `parametrize` value from the record, while
+  it is imported for collection, or else the root `conftest.py`'s
+  `pytest_collection_finish`, when a selected test's module reaches
+  `_fact_record` (`any_uses_record`). A run that does neither builds nothing
+  (TB-13-015, TB-13-016). The other workers wait on its lock while they
+  would wait for collection anyway, so every on-disk build deals its files
+  out to `child_process_budget()` spawned children: measured 2026-12-04,
+  11.0 s serial and 3.7 s wall with four. The file is 9.7 MB; it takes 0.5 s
   and about 15 MiB per process to load.
 - **The build is a one-pass scan.** `_corpus.parse_once` holds neither text nor
   tree, so a builder ends at about 80 MiB.

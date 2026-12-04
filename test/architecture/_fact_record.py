@@ -47,11 +47,13 @@ only for the run: pytest prunes old run directories.  Outside a pytest
 session the record is built in memory and nothing is written.
 
 **At collection, in parallel.**  A one-process build takes more than
-TB-13-004's 10 s tier, so the root ``conftest.py`` builds the record in
-``pytest_collection_finish`` when a selected test's module reaches this one
-(:func:`any_uses_record`, :func:`ensure_run_record`), while the run's other
-workers wait on the lock with nothing else to do.  The build deals its files
-out to spawned child processes (:func:`build_processes`); each child parses
+TB-13-004's 10 s tier, so it runs at collection: when a ratchet module
+reads the record while it is imported (a ``parametrize`` value), or else in
+the root ``conftest.py``'s ``pytest_collection_finish`` when a selected
+test's module reaches this one (:func:`any_uses_record`,
+:func:`ensure_run_record`).  The run's other workers wait on the lock with
+nothing else to do, so every on-disk build deals its files out to spawned
+child processes (:func:`build_processes`); each child parses
 every file of its share once, one tree at a time, and holds no text.  The
 cost is stated in ``notes/architecture-ratchet-corpus.md``.
 
@@ -392,24 +394,33 @@ def ensure_record(
 
 
 def load_record(
-    directory: Path | None, roots: Sequence[Path]
+    directory: Path | None, roots: Sequence[Path], *, processes: int = 1
 ) -> dict[Path, FileFacts]:
     """The record of *roots*: read from *directory*, built there first if
-    absent, or built in memory when *directory* is ``None``.
+    absent, or built in memory when *directory* is ``None``.  *processes*
+    is as for :func:`build`.
 
     ``ValueError`` when *directory* already holds a record of other roots.
     """
     if directory is None:
-        return build(roots)
-    ensure_record(directory, roots)
+        return build(roots, processes=processes)
+    ensure_record(directory, roots, processes=processes)
     text = (directory / RECORD_NAME).read_text(encoding="utf-8")
     return _decode(text, roots)
 
 
 @functools.cache
 def _record_for(directory: Path | None) -> Mapping[Path, FileFacts]:
-    """The corpus record for one run directory, loaded once per process."""
-    return load_record(directory, _corpus.SCAN_ROOTS)
+    """The corpus record for one run directory, loaded once per process.
+
+    Built with the child budget whoever asks first: the collection hook, or
+    a ratchet module that reads the record while it is imported for
+    collection (a ``parametrize`` value), which comes first in any run that
+    collects one.
+    """
+    return load_record(
+        directory, _corpus.SCAN_ROOTS, processes=build_processes()
+    )
 
 
 def fact_record() -> Mapping[Path, FileFacts]:
@@ -617,6 +628,15 @@ def facts_of_paths(paths: Iterable[Path]) -> Iterator[tuple[Path, FileFacts]]:
             yield path, facts
 
 
+def files_or_record(
+    under: Path, files: Iterable[tuple[Path, FileFacts]] | None
+) -> Iterable[tuple[Path, FileFacts]]:
+    """*files*, or the run's record of *under* when *files* is ``None``: a
+    ratchet's scan reads the record, and its control passes sample facts
+    (:func:`facts_of_source`) instead."""
+    return facts_under(under) if files is None else files
+
+
 def chosen(
     keep: Callable[[FileFacts], bool],
     *,
@@ -629,8 +649,7 @@ def chosen(
     meets, so the files it leaves out need no parse.  *files* replaces the
     record, for a control.
     """
-    scanned = facts_under(under) if files is None else files
-    for path, facts in scanned:
+    for path, facts in files_or_record(under, files):
         if keep(facts):
             yield path
 

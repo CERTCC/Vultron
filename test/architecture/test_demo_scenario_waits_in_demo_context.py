@@ -449,7 +449,7 @@ def _wait_callers(
     per-file test below parses only these.  *files* replaces the record,
     for the control below.
     """
-    scanned = _fact_record.facts_under(_DEMO_DIR) if files is None else files
+    scanned = _fact_record.files_or_record(_DEMO_DIR, files)
     return tuple(
         path
         for path, facts in scanned

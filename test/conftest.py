@@ -281,9 +281,11 @@ def build_fact_record_for(items: Iterable[pytest.Item]) -> bool:
 
     The record (``test/architecture/_fact_record.py``) takes about 13.5 s
     of CPU to build, over TB-13-004's 10 s tier, so its one build per run
-    runs here, at collection, never inside a test.  Under xdist each worker
-    collects: the first to get here builds, with child processes, while the
-    others wait on its lock, idle until every worker has collected anyway.
+    runs at collection, never inside a test: here, unless a ratchet module
+    read the record while it was imported (a ``parametrize`` value), which
+    built it first.  Under xdist each worker collects: the first to ask
+    builds, with child processes, while the others wait on its lock, idle
+    until every worker has collected anyway.
     The record module is looked up in ``sys.modules``, not imported, so a
     run whose collection never loaded it builds nothing; ``True`` when this
     call built it.

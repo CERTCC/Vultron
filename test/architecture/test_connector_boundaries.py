@@ -109,7 +109,7 @@ def _scan(
     The fact record picks the files that hold one, and only those are
     parsed, for the lines; *files* replaces the record, for the controls.
     """
-    scanned = _fact_record.facts_under(root) if files is None else files
+    scanned = _fact_record.files_or_record(root, files)
     found: list[str] = []
     chosen = _fact_record.importers_where(violates, scanned)
     for path, tree in _corpus.trees_of(chosen):
