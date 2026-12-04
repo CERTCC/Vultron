@@ -20,7 +20,9 @@ Each test sends an ``Add(ParticipantStatus)`` to the CASE_MANAGER through
 inbox dispatcher runs, and reads the CASE_MANAGER's store afterwards.  Only
 the CASE_MANAGER writes the record directly; every replica takes it from the
 CASE_MANAGER's ledger (RSH-08-003), so the CASE_MANAGER is the receiver whose
-store these tests read.
+store these tests read.  The CM-04-007 test is the exception: it runs the
+status writer node directly, because the received path turns a closed
+participant away at the sender check before RM validation runs.
 
 The case seats a vendor (the Case Owner), a deployer, a reporter and the
 CASE_MANAGER, so a status recorded on the wrong participant, or a case-level
@@ -501,29 +503,6 @@ class TestParticipantTransitionLeavesCaseLevelState:
 
 class TestClosedIsTerminalBeforeSameState:
     @pytest.mark.spec("CM-04-007")
-    def test_a_duplicate_close_appends_no_status(self) -> None:
-        """A retried ``CLOSED`` from a participant already at ``CLOSED`` is
-        the same state, yet it is not taken as a fresh, admissible change:
-        no status is appended and nothing is ledgered for it."""
-        dl = _seed_case(embargoed=False)
-        closed_id = f"{REPORTER.participant_id}/statuses/closed"
-        first = _send(dl, _status(closed_id, rm=RM.CLOSED), sender=REPORTER)
-        _assert_admitted(first)
-        assert _latest(dl, REPORTER).rm.state == RM.CLOSED
-        histories = _status_histories(dl)
-        ledgered = _ledgered_types(dl)
-
-        retry = _send(
-            dl,
-            _status(f"{closed_id}-retry", rm=RM.CLOSED),
-            sender=REPORTER,
-        )
-
-        assert retry.disposition == HandlerDisposition.REFUSED, retry
-        assert _status_histories(dl) == histories
-        assert _ledgered_types(dl) == ledgered
-
-    @pytest.mark.spec("CM-04-007")
     @pytest.mark.xfail(
         strict=True,
         raises=AssertionError,
@@ -533,9 +512,9 @@ class TestClosedIsTerminalBeforeSameState:
         " status. Tracked by #6978.",
     )
     def test_a_duplicate_close_write_appends_no_status(self) -> None:
-        """The status writer every local RM move goes through holds the same
-        rule: a ``CLOSED`` write for a participant already at ``CLOSED``
-        appends nothing.  Its RM check (``participant_transition_violations``
+        """The status writer every local RM move goes through treats
+        ``CLOSED`` as terminal: a ``CLOSED`` write for a participant already
+        at ``CLOSED`` appends nothing.  Its RM check (``participant_transition_violations``
         under ``RMRule.TRANSITION``) passes a same-state write before it asks
         whether the state is terminal, and the writer then records the
         restated ``CLOSED`` as a new status."""

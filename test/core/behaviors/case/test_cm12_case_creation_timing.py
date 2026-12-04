@@ -29,7 +29,7 @@ from datetime import datetime, timedelta
 import pytest
 
 from test.support.act_runner import run_in_act
-from test.support.objects import make
+from test.support.objects import authored_at, make
 from test.support.received import received_event
 from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.adapters.driven.sync_activity_adapter import SyncActivityAdapter
@@ -58,8 +58,8 @@ from vultron.core.use_cases.received.case_proposal import (
     CreateCaseProposalReceivedUseCase,
 )
 from vultron.enums.roles import CVDRole
-from vultron.wire.as2.vocab.base.objects.activities.transitive import (
-    as_Create,
+from vultron.wire.as2.factories.case.proposal import (
+    create_case_proposal_activity,
 )
 
 _MANAGER = "https://example.org/case-actors/cm12"
@@ -153,11 +153,11 @@ def _create_case(
             ProposedCaseInputs(exploit_public=True) if exploit_public else None
         ),
     )
-    activity = make(
-        as_Create,
-        actor=_owner_profile(with_policy=with_policy),
-        object_=proposal,
+    activity = create_case_proposal_activity(
+        _owner_profile(with_policy=with_policy),
+        proposal,
         to=[_MANAGER],
+        at=authored_at(),
     )
     event = received_event(activity, receiving_actor_id=_MANAGER)
     assert isinstance(event, CreateCaseProposalReceivedEvent)

@@ -171,6 +171,7 @@ def test_the_owners_activation_activates_the_embargo_in_the_register() -> None:
 
     # The bystander was sent no decision; the ledger broadcast is all it gets.
     assert net.queued(OWNER, to=BYSTANDER) == []
+    assert _register(net, BYSTANDER) != _register(net, MANAGER)
     for type_, delivered in net.deliver(
         MANAGER, to=BYSTANDER, type_=BROADCAST
     ):
@@ -179,7 +180,10 @@ def test_the_owners_activation_activates_the_embargo_in_the_register() -> None:
             HandlerDisposition.SKIPPED,
         ), (type_, delivered.reason)
     assert _register(net, BYSTANDER) == _register(net, MANAGER)
-    assert net.case(BYSTANDER).em_state == EM.ACTIVE
+    assert (
+        net.case(BYSTANDER).embargo_register_status(revision_id)
+        == EmbargoRegisterStatus.ACTIVE
+    )
 
 
 @pytest.mark.spec("CM-04-008")
