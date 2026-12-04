@@ -29,10 +29,12 @@ Classes are found by reading the source (``_corpus``), not by importing it,
 so a module nothing imports is still checked.
 """
 
-import ast
+from collections.abc import Iterable
+from pathlib import Path
 from typing import Literal
 
-from test.architecture import _corpus
+from test.architecture import _corpus, _fact_record
+from test.architecture._fact_record import FileFacts
 
 _VULTRON_ROOT = _corpus.REPO_ROOT / "vultron"
 
@@ -316,23 +318,40 @@ _SIDES: dict[str, tuple[Side, str]] = {
 }
 
 
-def _classes() -> dict[str, tuple[str, list[str]]]:
+def _classes(
+    files: Iterable[tuple[Path, FileFacts]] | None = None,
+) -> dict[str, tuple[str, list[str]]]:
     """``{name: (path, base names)}`` for every class under ``vultron/``.
 
-    One pass that keeps only the names, so each tree is dropped once read
-    (#6944).
+    Read from the fact record, which parses nothing here.  A base is each
+    name its expression mentions (``_corpus.trailing_names``), so
+    ``errors.VultronError`` gives ``VultronError``; a subscripted base gives
+    its arguments' names too, which can only add an ancestor a class does
+    not have.  *files* replaces the record, for the control below.
     """
+    scanned = (
+        _fact_record.facts_under(_VULTRON_ROOT) if files is None else files
+    )
     found: dict[str, tuple[str, list[str]]] = {}
-    for path, tree in _corpus.files_mentioning("class ", under=_VULTRON_ROOT):
+    for path, facts in scanned:
         rel = path.relative_to(_corpus.REPO_ROOT).as_posix()
-        for node in ast.walk(tree):
-            if isinstance(node, ast.ClassDef):
-                bases = [
-                    getattr(b, "id", getattr(b, "attr", ""))
-                    for b in node.bases
-                ]
-                found[node.name] = (rel, bases)
+        for cls in facts.classes:
+            found[cls.name] = (rel, list(cls.bases))
     return found
+
+
+def test_the_class_scan_follows_a_base_through_a_module() -> None:
+    """Control: a subclass named through its module still descends, and a
+    class on another base does not."""
+    facts = _fact_record.facts_of_source(
+        "class A(errors.VultronRefusalError):\n    pass\n"
+        "class B(A):\n    pass\n"
+        "class C(Exception):\n    pass\n",
+        "vultron.sample",
+    )
+    classes = _classes([(_VULTRON_ROOT / "sample.py", facts)])
+    assert _descends("B", "VultronRefusalError", classes)
+    assert not _descends("C", "VultronRefusalError", classes)
 
 
 def _descends(

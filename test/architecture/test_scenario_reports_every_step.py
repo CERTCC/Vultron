@@ -32,10 +32,12 @@ mark one step twice, and that is what is forbidden here.
 
 import ast
 from collections import Counter
+from collections.abc import Iterable, Iterator
+from pathlib import Path
 
 import pytest
 
-from test.architecture import _corpus
+from test.architecture import _corpus, _fact_record
 from vultron.demo.scenario.registry import ScenarioSpec, discover_scenarios
 
 #: The module that is allowed to report a step: the story runner, which makes
@@ -65,15 +67,27 @@ _HELPER_MODULES = sorted(
 _REPORTERS = frozenset({"reach_step"})
 
 
+def _reporting(paths: Iterable[Path]) -> list[Path]:
+    """The *paths* whose fact record shows a reporter call.
+
+    Every call :func:`_steps_in` and :func:`_reporter_calls` count is a call
+    of a :data:`_REPORTERS` name, by its trailing name as the record keeps
+    it, so a file the record shows calling none holds nothing either can
+    find: only these are parsed.
+    """
+    return list(
+        _fact_record.callers_of(_REPORTERS, _fact_record.facts_of_paths(paths))
+    )
+
+
 def _scenario_trees(spec: ScenarioSpec) -> list[ast.AST]:
-    """The parse of every source file of *spec*: one module, or a package's
-    every submodule, so a mark placed in a package scenario's ``cli.py`` or
-    ``story.py`` is read as well as its ``__init__``."""
-    trees = [
-        _corpus.tree_of(path) for path in _corpus.in_repo(spec.source_files)
-    ]
-    assert trees, f"{spec.demo_path} has no source file to scan"
-    return trees
+    """The parse of every source file of *spec* that calls a reporter: one
+    module, or a package's every submodule, so a mark placed in a package
+    scenario's ``cli.py`` or ``story.py`` is read as well as its
+    ``__init__``."""
+    sources = _corpus.in_repo(spec.source_files)
+    assert sources, f"{spec.demo_path} has no source file to scan"
+    return [tree for _, tree in _corpus.trees_of(_reporting(sources))]
 
 
 def _reported_steps(spec: ScenarioSpec) -> Counter[tuple[str, str]]:
@@ -204,23 +218,42 @@ def test_at_least_one_scenario_is_registered() -> None:
     assert discover_scenarios(), "no scenario is registered"
 
 
+def _helper_trees() -> Iterator[tuple[Path, ast.AST]]:
+    """The helper modules other than the runner that call a reporter,
+    parsed (:func:`_reporting`)."""
+    assert _HELPER_MODULES, "no demo helper module found"
+    return _corpus.trees_of(_reporting(_HELPER_MODULES))
+
+
 def _helper_steps() -> Counter[tuple[str, str]]:
     """Every literal step a helper module other than the runner reports."""
-    assert _HELPER_MODULES, "no demo helper module found"
     total: Counter[tuple[str, str]] = Counter()
-    for path in _HELPER_MODULES:
-        total += _steps_in(_corpus.tree_of(path))
+    for _, tree in _helper_trees():
+        total += _steps_in(tree)
     return total
 
 
 def _helper_reporter_calls() -> dict[str, int]:
     """Reporter calls per helper module other than the runner, where nonzero."""
-    assert _HELPER_MODULES, "no demo helper module found"
     return {
         path.relative_to(_HELPERS_DIR).as_posix(): count
-        for path in _HELPER_MODULES
-        if (count := _reporter_calls(_corpus.tree_of(path)))
+        for path, tree in _helper_trees()
+        if (count := _reporter_calls(tree))
     }
+
+
+def test_the_record_picks_a_module_that_reports_a_step() -> None:
+    """Control for the narrowing: a module calling the reporter, in any
+    argument form, is one the scan parses, and the runner is one today."""
+    for source in ("h.reach_step(*step, by=v)", "reach_step('bp', 'c')"):
+        facts = _fact_record.facts_of_source(source, "vultron.demo.helpers")
+        sample = _HELPERS_DIR / "sample.py"
+        assert list(_fact_record.callers_of(_REPORTERS, [(sample, facts)]))
+    quiet = _fact_record.facts_of_source("reach(step)\n", "vultron.demo")
+    assert not list(_fact_record.callers_of(_REPORTERS, [(sample, quiet)]))
+    assert _reporting([_HELPERS_DIR / _RUNNER_MODULE]) == [
+        _HELPERS_DIR / _RUNNER_MODULE
+    ]
 
 
 def test_the_runner_is_the_one_module_held_out_of_the_scan() -> None:
