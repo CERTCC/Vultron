@@ -1,6 +1,6 @@
 OASIS CSAF 2.1 schemas (csaf_2.1/json_schema/)
 
-Source: https://github.com/oasis-tcs/csaf, commit 29b1e27 (CSD04), directory
+Source: https://github.com/oasis-tcs/csaf, commit c74c79a (CS01), directory
 csaf_2.1/json_schema/. Kept byte for byte as published.
 
 Licence terms, from the repository's LICENSE.md:
