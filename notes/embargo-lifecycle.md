@@ -6,7 +6,7 @@ description: >
   Rules for changing embargo state: the embargo register from which EM is
   derived, changed one checked step at a time along an EM transition, by
   EmbargoLifecycle or, for an arm converted to the copy model, the one apply
-  function (ADR-0212, ADR-0124, ADR-0212); consent versus owner decision; STRICT
+  function (ADR-0212, ADR-0124); consent versus owner decision; STRICT
   versus OBSERVED and the P/X/A guards; the invariant that a case never names
   an embargo its store cannot read (EMB-18-003); late Accepts, expiry, the
   overdue-invitation sweep and the owner-close settle step (EMB-17, CM-28-015,

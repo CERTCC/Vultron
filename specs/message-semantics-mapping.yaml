@@ -1268,7 +1268,7 @@ groups:
     (self-reported by vendor/deployer), consent rows are set by the CASE_MANAGER (CM-28-003)
     based on observed participant behavior — incoming Accept/Reject wire activities and
     timer-enforced invitation expiry — and replayed on each replica. Normative authority:
-    specs/case-management.yaml CM-18. Decisions: ADR-0048, ADR-0091, ADR-0118, ADR-0122.
+    specs/case-management.yaml CM-18. Decisions: ADR-0048, ADR-0091, ADR-0118, ADR-0212.
   specs:
   - id: MSM-07-001
     priority: MUST
@@ -2004,7 +2004,7 @@ groups:
       different act, as `Leave(VulnerabilityCase)` is for leaving the case. A dedicated
       activity covers every signatory, including those made signatories with no Invite
       (CM-14-005, CM-11-001), and keeps a Reject from meaning refusal or withdrawal by
-      the state of the case. The rejected alternatives are recorded in ADR-0122.
+      the state of the case. The rejected alternatives are recorded in ADR-0212.
     verification: >-
       Inspection of the received-side handler for `Leave(EmbargoEvent)` confirms it
       declines the sender's AGREED row for the active embargo and changes no register

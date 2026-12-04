@@ -52,7 +52,7 @@ table is CM-18-003.
 
 A note, comment or test that describes `SIGNATORY`, `LAPSED`, `UNBOUND`,
 `ACCEPTED` or `EXPIRED` as a stored consent state, or "no row" as "never asked",
-predates ADR-0212 and is wrong.
+predates the per-embargo consent rows (ADR-0122, now ADR-0212) and is wrong.
 
 ---
 
