@@ -18,7 +18,7 @@ Provides the base class for all Vultron ActivityStreams activity wire types.
 
 from typing import Any, ClassVar, Protocol, Self, cast
 
-from pydantic import model_validator
+from pydantic import ConfigDict, model_validator
 
 from vultron.core.models.activity import VultronActivity
 from vultron.wire.as2.vocab.base.objects.activities.transitive import (
@@ -26,7 +26,27 @@ from vultron.wire.as2.vocab.base.objects.activities.transitive import (
 )
 
 
-class as_VultronActivity(as_TransitiveActivity):
+class DeferredBuild:
+    """Mixin: the class compiles its pydantic schema on first use.
+
+    Each wire activity class types its fields with the full nested
+    vocabulary, so its compiled schema, validator and serializer hold a
+    private copy of much of the object graph.  Built at import, every
+    process paid for all of them before parsing one message (#6958).  With
+    ``defer_build`` set, pydantic builds a class the first time it is
+    validated, constructed or serialized.
+
+    Every concrete class in ``vultron/wire/as2/vocab/activities/`` lists this
+    mixin among its bases, or inherits it, and its subclasses inherit the
+    setting through ``model_config``.  Pydantic merges the bases' configs
+    with later bases winning, so the setting holds only while no other base
+    sets ``defer_build``.
+    """
+
+    model_config: ClassVar[ConfigDict] = ConfigDict(defer_build=True)
+
+
+class as_VultronActivity(DeferredBuild, as_TransitiveActivity):
     """Base class for Vultron ActivityStreams activity wire types.
 
     Provides a generic :meth:`from_core` classmethod that converts a

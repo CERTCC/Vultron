@@ -52,8 +52,8 @@ def test_validation_stochastic_bundle_end_to_end() -> None:
         EvaluateReportValidity,
     )
 
+    # Structure only: the tree reads /report_id when it runs.
     tree = create_validate_report_tree(
-        report_id="https://example.org/reports/demo-001",
         offer_id="https://example.org/offers/demo-001",
         call_out=VALIDATION_STOCHASTIC,
     )

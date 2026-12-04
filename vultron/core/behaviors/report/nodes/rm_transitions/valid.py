@@ -34,6 +34,9 @@ from vultron.core.behaviors.case.nodes.participant.trigger_validation import (
 from vultron.core.behaviors.helpers import (
     DataLayerActionWithPorts,
 )
+from vultron.core.behaviors.report.nodes.report_key import (
+    ReportIdInputPortMixin,
+)
 from vultron.core.behaviors.report.nodes.rm_transitions.report_phase import (
     _read_report_case_link,
 )
@@ -43,7 +46,9 @@ from vultron.core.models.report_case_link import VultronReportCaseLink
 from vultron.core.states.rm import RM, RMRule, is_rm_write_permitted
 
 
-class TransitionRMtoValid(DataLayerActionWithPorts, StateWriteCapable):
+class TransitionRMtoValid(
+    ReportIdInputPortMixin, DataLayerActionWithPorts, StateWriteCapable
+):
     """Advance RM to VALID on the case participant and the report link, in one node.
 
     ``RM.VALID`` is *both* case-scoped and report-phase (ID-04-005): it advances
@@ -91,7 +96,6 @@ class TransitionRMtoValid(DataLayerActionWithPorts, StateWriteCapable):
 
     def __init__(
         self,
-        report_id: str,
         offer_id: str,
         sender_actor_id: str | None = None,
         name: str | None = None,
@@ -101,8 +105,10 @@ class TransitionRMtoValid(DataLayerActionWithPorts, StateWriteCapable):
     ) -> None:
         """Initialize the combined RM.VALID transition node.
 
+        The report whose RM state advances is read from ``/report_id``
+        (BTND-01-008).
+
         Args:
-            report_id: ID of the VulnerabilityReport whose RM state advances.
             offer_id: Retained for call-site API compatibility with the other
                 report-phase transitions; not read by this node.
             sender_actor_id: Subject actor for the case-scoped RM write.
@@ -123,7 +129,6 @@ class TransitionRMtoValid(DataLayerActionWithPorts, StateWriteCapable):
                 copies that status from the ledger (RSH-08-006, CLP-07-013).
         """
         super().__init__(name=name or "TransitionRMtoValid")
-        self.report_id = report_id
         self.offer_id = offer_id  # unused; kept for call-site compatibility
         self.sender_actor_id = sender_actor_id
         self._record_participant = record_participant
@@ -148,7 +153,7 @@ class TransitionRMtoValid(DataLayerActionWithPorts, StateWriteCapable):
 
     @classmethod
     def _domain_port_remappings(cls) -> dict[str, str]:
-        return {"case_id": "/case_id"}
+        return {**super()._domain_port_remappings(), "case_id": "/case_id"}
 
     def initialise(self) -> None:
         super().initialise()

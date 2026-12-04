@@ -31,7 +31,9 @@ an actor closes its part in a case by ``Leave(VulnerabilityCase)``, through the
 CM-23-053).
 
 Trees are run via ``BTBridge.execute_with_setup()`` in the corresponding
-trigger use case.
+trigger use case.  Every node reads the report from ``/report_id``
+(BTND-01-008), which the trigger's lookup publishes from the Offer the
+request names before the tree runs (``FindOfferedReportNode``, BT-25-009).
 
 Per issue #849 AC-1 through AC-3 and specs/behavior-tree-integration.yaml
 BT-15-001, BT-15-002.
@@ -61,7 +63,6 @@ logger = logging.getLogger(__name__)
 
 def create_ack_report_trigger_tree(
     offer_id: str,
-    report_id: str,
     note: str | None = None,
     captured: dict | None = None,
 ) -> py_trees.behaviour.Behaviour:
@@ -78,7 +79,6 @@ def create_ack_report_trigger_tree(
 
     Args:
         offer_id: ID of the Offer being acknowledged.
-        report_id: ID of the VulnerabilityReport.
         note: Optional free text carried as the RK's ``content``
             (TRIG-03-003).
         captured: Optional dict; ``captured["activity"]`` is set to the
@@ -93,23 +93,20 @@ def create_ack_report_trigger_tree(
         children=[
             EmitAckReportActivity(
                 offer_id=offer_id,
-                report_id=report_id,
                 content=note,
                 captured=captured,
             ),
         ],
     )
     logger.debug(
-        "Created AckReportTriggerBT for offer=%s report=%s",
+        "Created AckReportTriggerBT for offer=%s",
         offer_id,
-        report_id,
     )
     return root
 
 
 def create_invalidate_report_trigger_tree(
     offer_id: str,
-    report_id: str,
     captured: dict | None = None,
     sender_actor_id: str | None = None,
 ) -> py_trees.behaviour.Behaviour:
@@ -126,7 +123,6 @@ def create_invalidate_report_trigger_tree(
 
     Args:
         offer_id: ID of the Offer being invalidated.
-        report_id: ID of the VulnerabilityReport.
         captured: Optional dict; ``captured["activity"]`` is set to the
             serialised activity dict on success (DL-06-001, AC-1).
 
@@ -139,27 +135,23 @@ def create_invalidate_report_trigger_tree(
         children=[
             EmitInvalidateReportActivity(
                 offer_id=offer_id,
-                report_id=report_id,
                 captured=captured,
             ),
             TransitionRMtoInvalid(
-                report_id=report_id,
                 offer_id=offer_id,
                 sender_actor_id=sender_actor_id,
             ),
         ],
     )
     logger.debug(
-        "Created InvalidateReportTriggerBT for offer=%s report=%s",
+        "Created InvalidateReportTriggerBT for offer=%s",
         offer_id,
-        report_id,
     )
     return root
 
 
 def create_reject_report_trigger_tree(
     offer_id: str,
-    report_id: str,
     captured: dict | None = None,
     sender_actor_id: str | None = None,
     result_out: dict | None = None,
@@ -189,7 +181,6 @@ def create_reject_report_trigger_tree(
 
     Args:
         offer_id: ID of the Offer being rejected.
-        report_id: ID of the VulnerabilityReport.
         captured: Optional dict; ``captured["activity"]`` is set to the
             serialised activity dict on success (DL-06-001, AC-1).
         sender_actor_id: The rejecting actor.
@@ -204,24 +195,21 @@ def create_reject_report_trigger_tree(
         name="RejectReportTriggerBT",
         memory=False,
         children=[
-            CheckReportHasNoCase(report_id=report_id, result_out=result_out),
-            CheckReportClosable(report_id=report_id, result_out=result_out),
+            CheckReportHasNoCase(result_out=result_out),
+            CheckReportClosable(result_out=result_out),
             EmitCloseReportActivity(
                 offer_id=offer_id,
-                report_id=report_id,
                 captured=captured,
             ),
             TransitionRMtoClosed(
-                report_id=report_id,
                 offer_id=offer_id,
                 sender_actor_id=sender_actor_id,
             ),
         ],
     )
     logger.debug(
-        "Created RejectReportTriggerBT for offer=%s report=%s",
+        "Created RejectReportTriggerBT for offer=%s",
         offer_id,
-        report_id,
     )
     return root
 

@@ -36,7 +36,7 @@ class SvcActivityTriggerBase(SvcBTTriggerBase[ActivityResult]):
 
     Binds :class:`SvcBTTriggerBase` to :class:`ActivityResult` and builds it
     from the activity the tree captured (``None`` when it captured nothing)
-    and the actor ``_prepare()`` resolved.  Verbs whose body differs bind the
+    and the actor ``_prepare()`` set.  Verbs whose body differs bind the
     generic base to their own subtype instead.
     """
 

@@ -15,7 +15,7 @@
 
 import json
 import logging
-from typing import cast
+from typing import Any, cast
 
 import py_trees.behaviour
 
@@ -23,10 +23,6 @@ from vultron.core.behaviors.case.engage_defer_trigger_tree import (
     defer_case_trigger_bt,
 )
 from vultron.core.use_cases.triggers._base import SvcActivityTriggerBase
-from vultron.core.use_cases.triggers._helpers import (
-    resolve_actor,
-    resolve_case,
-)
 from vultron.core.use_cases.triggers.requests import DeferCaseTriggerRequest
 
 logger = logging.getLogger(__name__)
@@ -43,9 +39,11 @@ class SvcDeferCaseUseCase(SvcActivityTriggerBase):
 
     def _prepare(self) -> None:
         request = cast(DeferCaseTriggerRequest, self._request)
-        actor = resolve_actor(request.actor_id, self._dl)
-        self._actor_id = actor.id_
-        self._case_id = resolve_case(request.case_id, self._dl).id_
+        self._actor_id = request.actor_id
+        self._case_id = request.case_id
+
+    def _input_lookups(self) -> list[py_trees.behaviour.Behaviour]:
+        return self._case_trigger_lookups()
 
     def _build_tree(self) -> py_trees.behaviour.Behaviour:
         def _build_activities(case_manager_id: str) -> list[str]:
@@ -65,7 +63,7 @@ class SvcDeferCaseUseCase(SvcActivityTriggerBase):
             result_out=self._result_out,
         )
 
-    def _extra_execute_kwargs(self) -> dict:
+    def _extra_execute_kwargs(self) -> dict[str, Any]:
         return {"case_id": self._case_id}
 
     def _handle_result(self) -> None:

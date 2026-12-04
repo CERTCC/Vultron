@@ -43,6 +43,7 @@ from test.support.case_projection import (
     undefined_product_ids,
     vul_item,
 )
+from test.support.objects import make
 from vultron.core.models.case.vulnerability_case import VulnerabilityCase
 from vultron.core.models.case_projection import (
     Acknowledgment,
@@ -60,6 +61,10 @@ from vultron.core.models.preview_object import PreviewObject
 from vultron.core.models.product import Product
 from vultron.core.models.product_status import ProductStatus
 from vultron.core.models.redacted import Redacted
+from vultron.core.models.reported_version_range import (
+    RewrittenVersionRange,
+    UnparsedVersionRange,
+)
 from vultron.enums.roles import CVDRole
 from vultron.errors import VultronValidationError
 from vultron.wire.csaf.projection import (
@@ -1109,3 +1114,67 @@ def test_a_product_with_no_statement_csaf_can_hold_has_only_notes() -> None:
     assert "product_status" not in vulnerability
     assert "remediations" not in vulnerability
     assert len(_statement_notes(vulnerability)) == 1
+
+
+def _ranged_product(step: object) -> Product:
+    """Widget 1.2 below ``Widget``, then the reported range *step*."""
+    return make(
+        Product,
+        id_=W12,
+        name="Widget 1.2",
+        branches=[{"category": "product_name", "name": "Widget"}, step],
+    )
+
+
+def _branch_names(rendered: dict[str, Any]) -> list[str]:
+    names: list[str] = []
+    stack: list[Any] = list(rendered["product_tree"].get("branches", []))
+    while stack:
+        branch = stack.pop()
+        names.append(branch["name"])
+        stack.extend(branch.get("branches", []))
+    return names
+
+
+@pytest.mark.spec("CSAF-02-015")
+def test_a_rewritten_reporter_range_renders_its_canonical_form() -> None:
+    """The branch is the canonical VERS; the reporter's text, which fails
+    6.1.50, never reaches the document."""
+    rewritten = RewrittenVersionRange(
+        name="vers:npm/>=1.0.0|<2.0.0", as_written="vers:npm/<2.0.0|>=1.0.0"
+    )
+    case = product_case(
+        [_ranged_product(rewritten), product(GADGET, "Gadget")],
+        [product_status(VENDOR, W12, "known_affected")],
+    )
+
+    rendered = _render(case)
+
+    assert "vers:npm/>=1.0.0|<2.0.0" in _branch_names(rendered)
+    assert "vers:npm/<2.0.0|>=1.0.0" not in json.dumps(rendered)
+    assert "as_written" not in json.dumps(rendered)
+    assert "product_status" in _vulnerability(rendered)
+    assert schema_errors(rendered) == []
+
+
+@pytest.mark.spec("CSAF-02-016")
+def test_an_unparsed_reporter_range_leaves_its_product_out() -> None:
+    """No CSAF branch can name the range, and leaving the branch out would
+    read the product's status as about every version, so the product and
+    its status are left out; the other product stays."""
+    unparsed = UnparsedVersionRange(name="vers:npm/>=1.0.0|<=1.0.0")
+    case = product_case(
+        [_ranged_product(unparsed), product(GADGET, "Gadget")],
+        [
+            product_status(VENDOR, W12, "known_affected"),
+            product_status(VENDOR, GADGET, "known_affected"),
+        ],
+    )
+
+    rendered = _render(case)
+
+    text = json.dumps(rendered)
+    assert "Widget 1.2" not in text
+    assert "vers:npm/>=1.0.0|<=1.0.0" not in text
+    assert "Gadget" in _branch_names(rendered)
+    assert undefined_product_ids(rendered) == []

@@ -10,8 +10,9 @@ description: >
   invent one (and trading an inventing reading for a missing one), for the
   two meta-ratchets that police the gates themselves — one corpus, and every
   `xfail` strict — for baselines: owner markers, the closing-PR guard and the
-  ratchet-versus-pinned-exemption-set split — and for holding a parsed tree
-  for one test module only.
+  ratchet-versus-pinned-exemption-set split — for holding a parsed tree
+  for one test module only, for reading text on first demand, and for the
+  fact record built once per run.
 related_specs:
   - specs/architecture.yaml
   - specs/testability.yaml
@@ -34,17 +35,45 @@ Concurrent PR".
 
 ---
 
-## Build the Corpus at Import Time
+## Read Corpus Text on First Demand, Never at Import
 
-`pytest-timeout` covers test call time and fixture setup at every scope, but not
-module import time. A module-level corpus is therefore exempt from the per-test
-timeout; a session-scoped fixture is not, and a cold parse of the whole tree in
-one would recreate the margin problem the corpus exists to fix.
+Importing `_corpus` reads no file text; each tier (Python source, `docs/`,
+prose) reads on the first query that needs it and keeps it for the process.
+The root `conftest.py` and every ratchet module import the corpus, so an
+import-time read cost every xdist worker about 100 MiB in every run, ratchet or
+not (TB-13-010, #6959). Listing paths reads no text, so `paths_under` and
+`modules_under` are safe at collection; a first text query costs well under a
+second, inside the test that makes it.
 
-Every import-time read, Python or prose, catches `UnicodeDecodeError` as well as
-`OSError` (the former is not an `OSError`): an escaped error fails collection of
-every ratchet module instead of skipping one file. `_corpus._read_into` is the
-one read all three caches share.
+Every read, Python or prose, catches `UnicodeDecodeError` as well as `OSError`
+(the former is not an `OSError`): an escaped error fails the ratchet that asked
+instead of skipping one file. `_corpus._read_into` is the one read every tier
+shares.
+
+## The Fact Record Is Built Once per Run
+
+`_fact_record.py` holds a compact per-file summary of the Python corpus:
+imports, called names, classes with bases and decorators, decorated
+functions, and non-docstring string literals. The fields come from what the
+ratchets query (the module docstring gives the survey). The first process to
+ask builds it under an `flock` on the run's shared directory
+(`test/support/run_directory.py`: `getbasetemp().parent` under xdist) and
+renames it into place; every other worker reads that file (TB-13-011 to TB-13-013).
+
+- **The build is a one-pass scan.** `_corpus.parse_once` holds neither text nor
+  tree, so the builder's process ends the build at about 80 MiB. Measured
+  2026-12-04 over all of `vultron/` and `test/`: 13.5 s of CPU to build, a
+  9.7 MB file, 0.5 s and about 15 MiB per process to load. The build is
+  longer than TB-13-004's 10 s tier for a shared analysis, so it must not run
+  inside an ordinary ratchet's time budget.
+- **A killed build leaves nothing a reader trusts.** Readers open only the
+  renamed record, and the kernel drops a dead builder's `flock`; the next
+  builder removes its partial file under the lock (TB-13-013).
+- **No line per site.** Imports, calls and strings carry no line, which halves
+  the loaded record; a ratchet that reports a site parses the few files the
+  record names.
+- **No cache across runs.** The record lives in the run directory, which pytest
+  prunes, so it needs no version stamp or staleness check.
 
 ## A Parsed Tree Lives for One Test Module
 
@@ -100,8 +129,9 @@ Markdown, YAML and text beside the code in `vultron/` — for terminology ratche
 that scan every authored word (`test_ledger_verdict_wording.py`, CLP-02-012). No
 TB-13 entry governs these tiers yet; they are convention.
 
-- **No lazy tier.** These ratchets match text and never parse, and reading every
-  page at import time is an order of magnitude cheaper than the Python cold parse.
+- **No parse tier.** These ratchets match text and never parse, so each tier
+  reads every page in one pass on its first query, an order of magnitude cheaper
+  than the Python cold parse.
 - **No directory is excluded.** If an exclusion is ever genuinely needed, match on
   the path *relative to* the scan root: testing `Path.parts` of the absolute path
   empties the whole cache for a clone under a directory with the excluded name.

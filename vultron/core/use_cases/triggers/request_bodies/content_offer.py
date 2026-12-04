@@ -25,8 +25,11 @@ from pydantic import Field, model_validator
 
 from vultron.core.models.base import NonEmptyString
 from vultron.core.models.case_reference import CaseReferenceLink
-from vultron.core.models.csaf import ProductIdentificationHelper
-from vultron.core.models.product import ProductBranch, ProductSubpath
+from vultron.core.models.product import (
+    ProductBranch,
+    ProductHelper,
+    ProductSubpath,
+)
 from vultron.core.models.vulnerability_item import (
     VulnerabilityItemId,
     VulnerabilityItemNote,
@@ -111,7 +114,7 @@ class _ProductContent(CaseTriggerRequest):
 
     name: NonEmptyString | None = None
     branches: list[ProductBranch] = Field(default_factory=list)
-    product_identification_helper: ProductIdentificationHelper | None = None
+    product_identification_helper: ProductHelper | None = None
     beginning_product_reference: NonEmptyString | None = None
     subpaths: list[ProductSubpath] = Field(default_factory=list)
 

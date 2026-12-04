@@ -18,11 +18,12 @@
 from pydantic import Field
 
 from vultron.primitives import NonEmptyString
+from vultron.wire.as2.vocab.activities.base import DeferredBuild
 from vultron.wire.as2.vocab.base.objects.activities.base import as_Activity
 from vultron.wire.as2.vocab.extension_activities import as_Refuse
 
 
-class _RefusalNoticeActivity(as_Refuse):
+class _RefusalNoticeActivity(DeferredBuild, as_Refuse):
     """The CASE_MANAGER's refusal notice for an assertion a guard refused.
 
     Sent to the asserting participant alone when a precondition guard at the

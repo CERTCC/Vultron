@@ -15,6 +15,8 @@
 
 """Core trigger requests for the case verbs."""
 
+from vultron.core.behaviors.act_inputs import declare_seeds
+from vultron.core.behaviors.act_keys import OBJECT_ID
 from vultron.core.models.base import NonEmptyString
 from vultron.core.models.use_case_result import (
     ActivityResult,
@@ -127,6 +129,11 @@ class AddReportToCaseTriggerRequest(
     TriggerRequest[ActivityResult], AddReportToCaseRequest
 ):
     """Trigger request to link a report to an existing case."""
+
+
+# The report is the object the request adds, so the add-object tree's
+# ``/object_id`` is seeded from ``report_id`` too (BT-25-007).
+declare_seeds(AddReportToCaseTriggerRequest, {OBJECT_ID: "report_id"})
 
 
 class AddParticipantStatusTriggerRequest(

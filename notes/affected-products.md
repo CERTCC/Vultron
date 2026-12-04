@@ -10,6 +10,7 @@ tracks:
   - "#6788"   # epic: products and product statuses on the vendor's record
   - "#5413"   # epic: fix states per role
   - "#5130"   # epic: Vultron cases and CSAF 2.1
+  - "#6936"   # PURL and VERS checks at the edge
 description: >
   How this codebase gives a vendor's participant record its products and the
   authored product statuses that participants state about them (ADR-0220): the
@@ -79,6 +80,21 @@ What the later work needs from them:
   would name it through another combination, so a projection may expand parts
   without a visited set. A trigger asks `combination_refusal` for the same rules
   as admission, never a copy of them (CM-36-004, RSH-09).
+- **A product's identifiers are valid by type.** `ProductHelper` and
+  `ProductBranch` (`vultron/core/models/product.py`) refuse a PURL that fails
+  ECMA-427 or its package type's rules and a VERS that is not in normalised
+  canonical form (CSAF 2.1 tests 6.1.13, 6.1.50), with the checks in
+  `vultron/core/models/package_identifiers.py`. Every model that holds a
+  product's content uses them, so a new one does too; each edge decides what an
+  invalid identifier does (CM-36-008, ADR-0032). A vendor's offer is refused
+  naming the field. The CSAF reader keeps the product: it leaves out an invalid
+  PURL (CSAF-02-014), and holds a non-canonical VERS range rewritten into
+  canonical form beside the reporter's text, or as written and marked
+  `parsed: false` when it cannot be read (CSAF-02-015, CSAF-02-016;
+  `vultron/core/models/reported_version_range.py`). A range is never dropped,
+  because the path would then claim every version. The marks are the reader's
+  alone: the CASE_MANAGER declines an offer stating one (CM-36-009), and an
+  update stating a plain range replaces one.
 - **An `Update(Product)` restates the name.** CSAF requires a full product name's
   `name`, so the product class does too; an update carries the held name when it
   changes none, and an equal name changes nothing (CM-36-007).
@@ -194,11 +210,17 @@ from it:
   on the vendors' records; a reporter's claim reaches a record only as a status the
   reporter authored (#6783).
 - **The models admit what CSAF's mandatory tests refuse.** A product's path may
-  stack branch categories or name a range badly, its helper may repeat a hash
-  algorithm, and a status may hold two VEX flags or contradicting remediations;
-  `vultron/wire/csaf/conformance.py` holds those tests, and the renderer leaves
-  such a product or helper field out and makes such a statement a note. Moving a
-  test into the model is a CM-36 or CM-37 change.
+  stack branch categories or name a version or a vls range badly, its helper may
+  repeat a hash algorithm, and a status may hold two VEX flags or contradicting
+  remediations; `vultron/wire/csaf/conformance.py` holds those tests, and the
+  renderer leaves such a product or helper field out and makes such a statement
+  a note. The PURL (6.1.13) and VERS (6.1.50) checks are not among them: they
+  live in the product's shared validated types, at the edge, not in the
+  renderer, which never receives an invalid value (CM-36-008). A reporter's
+  range rewritten into canonical form renders as its canonical name, and a
+  product whose path holds one marked unparsed is left out with its statuses,
+  so no invalid VERS is rendered and no status is widened (CSAF-06-019).
+  Moving a test into the model is a CM-36 or CM-37 change.
 - **The category is chosen over the rendered content.** `csaf_category` asks
   `vultron/wire/csaf/profiles.py` which profile the content meets, and the renderer
   refuses a category the content does not meet. A requirement the check cannot show,

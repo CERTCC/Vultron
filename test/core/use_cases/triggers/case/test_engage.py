@@ -28,7 +28,11 @@ from vultron.core.use_cases.triggers.case import (
     SvcEngageCaseUseCase,
 )
 from vultron.enums.roles import CVDRole
-from vultron.errors import VultronNotFoundError, VultronValidationError
+from vultron.errors import (
+    VultronNotFoundError,
+    VultronValidationError,
+    VultronWiringError,
+)
 from vultron.wire.as2.vocab.base.objects.actors import as_Service
 from vultron.wire.as2.vocab.objects.case_participant import (
     ReporterParticipant,
@@ -385,3 +389,20 @@ class TestEngageCaseRMTransitionViaBT:
                     clock=SystemClock(),
                 )
             )
+
+
+def test_a_run_that_recorded_no_rm_before_state_is_a_wiring_fault() -> None:
+    """The narrative log never guesses the state engage moved from."""
+    use_case = SvcEngageCaseUseCase(
+        SqliteDataLayer("sqlite:///:memory:", actor_id="urn:test:actor"),
+        EngageCaseTriggerRequest(
+            actor_id="urn:test:actor", case_id="urn:uuid:case"
+        ),
+        trigger_activity=None,
+        clock=SystemClock(),
+    )
+
+    use_case._result_out = {}  # as a run that never ticked the lookup leaves it
+
+    with pytest.raises(VultronWiringError, match="no RM state"):
+        use_case._rm_before()

@@ -33,6 +33,8 @@ from test.support.call_out import yes as call_out_yes
 from test.support.embargo_register import register
 from test.support.objects import make
 from test.support.participant_status import advance_participant_rm
+from vultron.core.behaviors.act_key_scope import with_act_keys
+from vultron.core.behaviors.act_keys import REPORT_ID
 from vultron.core.behaviors.bridge import BTBridge
 from vultron.core.behaviors.report.validate_tree import (
     create_validate_report_tree,
@@ -268,11 +270,13 @@ def test_bt_execution_performance_single_run(
     baseline performance. Target: < 100ms per BT_INTEGRATION.md.
     """
     bridge = perf_bridge
-    tree = create_validate_report_tree(
-        report_id="test-report-123",
-        offer_id="test-offer-456",
-        call_out=_make_always_succeed_bundle(),
-        sender_actor_id="https://example.org/vendor",
+    tree = with_act_keys(
+        create_validate_report_tree(
+            offer_id="test-offer-456",
+            call_out=_make_always_succeed_bundle(),
+            sender_actor_id="https://example.org/vendor",
+        ),
+        {REPORT_ID: "test-report-123"},
     )
 
     start = time.perf_counter()
@@ -313,11 +317,13 @@ def test_bt_execution_performance_percentiles(
     timings = []
 
     for _ in range(n_runs):
-        tree = create_validate_report_tree(
-            report_id="test-report-123",
-            offer_id="test-offer-456",
-            call_out=_make_always_succeed_bundle(),
-            sender_actor_id="https://example.org/vendor",
+        tree = with_act_keys(
+            create_validate_report_tree(
+                offer_id="test-offer-456",
+                call_out=_make_always_succeed_bundle(),
+                sender_actor_id="https://example.org/vendor",
+            ),
+            {REPORT_ID: "test-report-123"},
         )
 
         start = time.perf_counter()

@@ -26,6 +26,7 @@ from collections.abc import Callable, Iterator
 from typing import Any
 from unittest.mock import patch
 
+import py_trees
 import pytest
 
 from test.support.act_runner import run_in_act
@@ -45,6 +46,10 @@ from vultron.adapters.driven.datalayer_sqlite import (
 from vultron.adapters.driven.trigger_activity_adapter import (
     TriggerActivityAdapter,
 )
+from vultron.core.behaviors.bridge import BTBridge, BTExecutionResult
+from vultron.core.behaviors.case.add_object_trigger_tree import (
+    AddIsPendingRepeatNode,
+)
 from vultron.core.models._helpers import now_utc
 from vultron.core.models.events.base import MessageSemantics
 from vultron.core.models.offer_record import VultronOfferRecord
@@ -58,7 +63,11 @@ from vultron.core.use_cases.triggers.case import SvcAddObjectToCaseUseCase
 from vultron.core.use_cases.triggers.requests import (
     AddObjectToCaseTriggerRequest,
 )
-from vultron.errors import VultronNotFoundError, VultronValidationError
+from vultron.errors import (
+    VultronNotFoundError,
+    VultronValidationError,
+    VultronWiringError,
+)
 from vultron.wire.as2.vocab.base.objects.actors import as_Service
 from vultron.wire.as2.vocab.base.objects.object_types import (
     as_Article,
@@ -387,7 +396,7 @@ class TestSvcAddObjectToCaseUseCase:
         self.dl.create(report)
 
         request = AddObjectToCaseTriggerRequest(
-            actor_id="https://example.org/nonexistent",
+            actor_id="urn:uuid:no-such-actor",
             case_id=self.case.id_,
             object_id=report.id_,
         )
@@ -533,3 +542,53 @@ class TestSvcAddObjectToCaseUseCase:
         # Verify result contains activities
         assert result1.activity is not None
         assert result2.activity is not None
+
+    @pytest.mark.spec("TRIG-10-001")
+    @pytest.mark.spec("SYNC-11-002")
+    def test_classify_and_repeat_answer_run_ahead_of_the_clock_decisions(
+        self,
+    ) -> None:
+        """A refused type or a pending repeat stops the run before the case
+        clock decisions can commit or announce anything for it."""
+        report = make(as_VulnerabilityReport, name="Order", content="c")
+        self.dl.create(report)
+        trees: list[py_trees.behaviour.Behaviour] = []
+        real_execute = BTBridge.execute_with_setup
+
+        def _capture(
+            bridge: BTBridge, tree: py_trees.behaviour.Behaviour, **kw: Any
+        ) -> BTExecutionResult:
+            trees.append(tree)
+            return real_execute(bridge, tree, **kw)
+
+        with patch.object(BTBridge, "execute_with_setup", _capture):
+            self._execute(report.id_)
+
+        stages = trees[0].children
+        assert [type(node).__name__ for node in stages[-2:]] == [
+            "ClassifyAddedObjectNode",
+            "Selector",
+        ]
+        answer, rest = stages[-1].children
+        assert isinstance(answer, AddIsPendingRepeatNode)
+        # The clock decisions, when the case takes any, sit behind the
+        # answer, ahead of the send (BT-15-003).
+        assert rest.name.startswith("CaseClockDecisionsThen")
+
+    def test_a_result_with_no_classified_add_is_a_wiring_fault(
+        self,
+    ) -> None:
+        use_case = SvcAddObjectToCaseUseCase(
+            self.dl,
+            AddObjectToCaseTriggerRequest(
+                actor_id=self.actor.id_,
+                case_id=self.case.id_,
+                object_id="urn:uuid:any",
+            ),
+            trigger_activity=TriggerActivityAdapter(self.dl),
+            clock=SystemClock(),
+        )
+        use_case._result_out = {}  # execute() sets it before the tree runs
+
+        with pytest.raises(VultronWiringError, match="no classified Add"):
+            use_case._handle_result()

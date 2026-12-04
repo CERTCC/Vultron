@@ -20,6 +20,7 @@ would decline (CM-36-002, CM-36-006, RSH-09).
 """
 
 import pytest
+from pydantic import BaseModel, ValidationError
 
 from test.support.act_runner import run_in_act
 from test.support.content_offer import (
@@ -171,6 +172,64 @@ def test_the_product_offer_trigger_refuses_a_vendor_branch() -> None:
                 branches=[_branch("vendor", "Widget Inc.")],
             ),
         )
+
+
+@pytest.mark.spec("CM-36-008", "CM-36-009")
+@pytest.mark.parametrize(
+    ("request_class", "fields", "field"),
+    [
+        (
+            OfferProductToParticipantTriggerRequest,
+            {
+                "participant_id": VENDOR_RECORD,
+                "name": "Widget 2.1",
+                "product_identification_helper": helpers(
+                    purls=["pkg:maven/@1.3.4"]
+                ),
+            },
+            "product_identification_helper",
+        ),
+        (
+            OfferProductUpdateTriggerRequest,
+            {
+                "product_id": PRODUCT_ID,
+                "branches": [
+                    _branch("product_version_range", "vers:npm/<3.0.0|>=2.0.0")
+                ],
+            },
+            "branches",
+        ),
+        # A range marked as read from a report is never a vendor's own
+        # statement (CM-36-009).
+        (
+            OfferProductUpdateTriggerRequest,
+            {
+                "product_id": PRODUCT_ID,
+                "branches": [
+                    {
+                        "category": "product_version_range",
+                        "name": "vers:npm/>=one",
+                        "parsed": False,
+                    }
+                ],
+            },
+            "branches",
+        ),
+    ],
+    ids=["offer-invalid-purl", "update-non-canonical-vers", "reported-range"],
+)
+def test_a_product_offer_request_refuses_an_invalid_identifier(
+    request_class: type[BaseModel], fields: dict[str, object], field: str
+) -> None:
+    """The vendor's own offer is refused before anything is built, naming
+    the field, as the CASE_MANAGER would refuse it (RSH-09)."""
+    with pytest.raises(ValidationError) as raised:
+        request_class.model_validate(
+            {"actor_id": OFFERER_ID, "case_id": CASE_ID, **fields}
+        )
+
+    [error] = raised.value.errors()
+    assert error["loc"][0] == field
 
 
 def test_the_update_trigger_restates_a_combinations_beginning() -> None:

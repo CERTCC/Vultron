@@ -380,8 +380,6 @@ class TestAddOnBehalfStatusVtoV:
             CS_vf.vf,
         )
         coordinator_actor = _make_actor("Coordinator")
-        # Register coordinator in the same DL so resolve_actor succeeds
-        self.dl.create(coordinator_actor)
         coord_participant = make(
             as_CaseParticipant,
             attributed_to=coordinator_actor.id_,
@@ -394,7 +392,17 @@ class TestAddOnBehalfStatusVtoV:
         self.case.case_participants.append(coord_participant.id_)
         self.dl.save(self.case)
         self.dl.create(coord_participant)
-        before = _store_state(self.dl, self.case.id_)
+        # The coordinator triggers from its own store, holding its record and
+        # its replica of the case (ADR-0073).
+        coord_dl = self.dl.clone_for_actor(coordinator_actor.id_)
+        coord_dl.clear_all()
+        coord_dl.create(coordinator_actor)
+        coord_dl.create(self.case)
+        for participant_id in self.case.actor_participant_index.values():
+            participant = self.dl.read(participant_id)
+            assert participant is not None
+            coord_dl.create(participant)
+        before = _store_state(coord_dl, self.case.id_)
 
         request = AddOnBehalfStatusTriggerRequest(
             actor_id=coordinator_actor.id_,
@@ -402,9 +410,13 @@ class TestAddOnBehalfStatusVtoV:
             target_actor_id=self.vendor_actor.id_,
             vf_state=CS_vf.Vf,
         )
-        with pytest.raises(VultronValidationError):
-            _run(self.dl, request)
-        assert _store_state(self.dl, self.case.id_) == before
+        try:
+            with pytest.raises(VultronValidationError):
+                _run(coord_dl, request)
+            assert _store_state(coord_dl, self.case.id_) == before
+        finally:
+            coord_dl.clear_all()
+            coord_dl.close()
 
 
 class TestAddOnBehalfStatusDtoD:

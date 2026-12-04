@@ -13,7 +13,9 @@ description: >
   gets, why the authority boolean has one source and the two ingredient
   spellings that are forbidden, why a tree's shape is fixed by its act and a
   node never runs a tree of its own, how a tree declares its per-act inputs and
-  where each is seeded or looked up, and how to translate a simulator tree.
+  where each is seeded or looked up, how a trigger finds what its request names
+  with lookup nodes ahead of its clock decisions, and how to translate a
+  simulator tree.
 related_specs:
   - specs/behavior-tree-integration.yaml
   - specs/behavior-tree-node-design.yaml
@@ -299,6 +301,17 @@ leaves subtrees no walk can reach.
   node declared (ADR-0195). Pinned by
   `test/architecture/test_received_use_cases_reach_no_store.py` and
   `test_received_readers_return_no_refusal.py`.
+- **A trigger use case only sets up and starts its tree** (BT-25-009).
+  `_prepare()` copies the request. Each value it names by id (the actor, the
+  case, a stored object, an Offer's report) is found by a `TriggerLookupNode`
+  (`behaviors/trigger_lookups.py`) from `_input_lookups()`, run ahead of the
+  clock decisions; a miss records the trigger's own error and logs at DEBUG.
+  An arm that answers with nothing run, such as a pending repeat, goes in
+  `_with_early_answer()`, behind the lookups and ahead of the clock decisions.
+  Reason: a pre-run read puts a store call in the use case, and a check behind
+  the clock decisions lets them commit for a request that is then refused.
+  Pinned by `test/architecture/test_trigger_use_cases_reach_no_store.py`;
+  delete an entry when its trigger moves, never add one.
 - **Declare a key only once the composed tree has one source for it**
   (BT-25-011). The check counts every publisher in the tree, scopes included.
   So a case trigger cannot declare `/case_id` seeded while the clock-decision
@@ -658,11 +671,12 @@ nothing is written before the last one admits the message (ADR-0214).
    needs, never the received activity's — and reads only the clock, policy and the
    case's ledger and file. The end-time check is about the case, so the factory adds it
    to every tree with a case and both door guards (`case_clock_decisions`), and a
-   case-scoped trigger runs the same gated stage first in its own tree (BT-15-003). A
-   commit the ledger refuses logs a warning and does not end the tree; an internal error
-   does. A decision built from CASE_MANAGER commit nodes, which raise on a failed
-   commit, must judge the ledger's refusal (a gapped prefix, SYNC-10-001) as FAILURE
-   before it commits, as `end_time_clock_decision` does with `CheckLedgerFreshnessNode`.
+   case-scoped trigger runs the same gated stage in its own tree, after its input
+   lookups and ahead of its effects (BT-15-003). A commit the ledger refuses logs a
+   warning and does not end the tree; an internal error does. A decision built from
+   CASE_MANAGER commit nodes, which raise on a failed commit, must judge the ledger's
+   refusal (a gapped prefix, SYNC-10-001) as FAILURE before it commits, as
+   `end_time_clock_decision` does with `CheckLedgerFreshnessNode`.
    Pass the decision as `clock_decisions`: the factory wraps each in a `ClockDecision`
    inside a `ClockDecisionStage` (`case/nodes/clock_decision_stage.py`) behind a
    CASE_MANAGER gate, and refuses one that holds the received activity's commit, or a
