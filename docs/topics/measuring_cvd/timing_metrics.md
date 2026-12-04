@@ -330,7 +330,7 @@ The interval has one of four forms:
 | Unknown | On the claimed-time clock, the first event, the later event or the close has no claimed time, or the source cannot observe the kind of an end | No length |
 
 When the ledger records neither event, the query returns no interval.
-On the claimed-time clock, a done interval is negative when the later entry claims an earlier time.
+On the claimed-time clock, an interval is negative when the later event or the as-of time comes before the claimed time of the first event.
 The caller passes an as-of time with a time zone, and on the commit-stamp clock the as-of time is no earlier than the last entry of the history.
 
 A close stops an event of a participant when the close is the report close of that participant or the case close, whichever came first.
