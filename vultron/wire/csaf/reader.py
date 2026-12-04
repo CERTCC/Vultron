@@ -31,6 +31,12 @@ The two-stage parse of ``notes/csaf-report-content.md``:
 
 Nothing here refuses a report: a document that cannot be read is not CSAF to
 this reader, and a schema-invalid one still yields what it can (CSAF-02-006).
+A product keeps its place when one of its identifiers is invalid, and each
+invalid one is named as skipped (CSAF-04-003, CLP-15-007): a PURL that is
+not valid (CSAF 2.1 test 6.1.13) is left out, and a VERS range branch that
+is not in canonical form (6.1.50) is held rewritten into canonical form, or
+as written and marked unparsed when it cannot be read (CSAF-02-015,
+CSAF-02-016).
 The result is a format-neutral core
 :class:`~vultron.core.models.report_claims.ClaimsReading`; this module imports
 only core models (ARCH-22-001).
@@ -47,13 +53,18 @@ from pydantic import AwareDatetime, JsonValue, TypeAdapter, ValidationError
 
 from vultron.core.models.attached_document import AttachedDocument
 from vultron.core.models.csaf import (
-    BranchesTItem,
     CommonSecurityAdvisoryFramework,
     Flag,
     ProductIdentificationHelper,
     ProductStatus,
     Remediation,
 )
+from vultron.core.models.package_identifiers import (
+    is_vers_range,
+    require_purl,
+    require_vers_range,
+)
+from vultron.core.models.product import ProductPathStep
 from vultron.core.models.report import ReportAttachment
 from vultron.core.models.report_claims import (
     MAX_CSAF_CONTENT_CHARS,
@@ -71,6 +82,10 @@ from vultron.core.models.report_claims import (
     SubmittedCsafDocument,
     VulnerabilityClaims,
     csaf_document_text,
+)
+from vultron.core.models.reported_version_range import (
+    RewrittenVersionRange,
+    reported_version_range,
 )
 from vultron.core.models.vulnerability_item import (
     NoteCategory,
@@ -94,6 +109,8 @@ _SSVC_EXPLOITATION_KEY = "E"
 _SUMMARY_NOTE_CATEGORIES = ("summary", "description")
 
 _AWARE_DATETIME: TypeAdapter[datetime] = TypeAdapter(AwareDatetime)
+#: A product's path, each step a CSAF branch or a reported version range.
+_PATH: TypeAdapter[list[ProductPathStep]] = TypeAdapter(list[ProductPathStep])
 #: The CSAF product status lists, in the order the schema declares them.
 _STATUS_LIST_ORDER = tuple(ProductStatus.model_fields)
 #: A branch below a node: its path, the branch, its vendor and its steps.
@@ -771,7 +788,10 @@ class _FieldReader:
         raw = self._object(product, "product_identification_helper", path)
         if raw is not None:
             try:
-                helper = ProductIdentificationHelper.model_validate(raw)
+                helper = self._valid_purls(
+                    ProductIdentificationHelper.model_validate(raw),
+                    f"{path}.product_identification_helper",
+                )
             except ValidationError as exc:
                 self._skip(
                     f"{path}.product_identification_helper", _first_error(exc)
@@ -781,12 +801,36 @@ class _FieldReader:
                 product_id=product_id,
                 vendor=vendor,
                 name=name,
-                branches=[BranchesTItem.model_validate(s) for s in steps],
+                branches=_PATH.validate_python(steps),
                 product_identification_helper=helper,
             )
         except ValueError as exc:
             self._skip(path, _first_error(exc))
             return None
+
+    def _valid_purls(
+        self, helper: ProductIdentificationHelper, path: str
+    ) -> ProductIdentificationHelper | None:
+        """*helper* without the PURLs that are not valid (6.1.13), each
+        named as skipped; ``None`` when no helper is left."""
+        held = helper.purls or []
+        kept = []
+        for index, purl in enumerate(held):
+            try:
+                require_purl(str(purl.root))
+            except ValueError as exc:
+                self._skip(f"{path}.purls[{index}]", str(exc))
+                continue
+            kept.append(purl)
+        if len(kept) == len(held):
+            return helper
+        data = helper.model_dump(mode="json", exclude_unset=True)
+        data.pop("purls")
+        if kept:
+            data["purls"] = [str(purl.root) for purl in kept]
+        return (
+            ProductIdentificationHelper.model_validate(data) if data else None
+        )
 
     def _walk_branches(
         self, tree: dict[str, JsonValue], path: str
@@ -837,7 +881,38 @@ class _FieldReader:
                 for key in ("category", "name")
                 if key in branch
             }
-            yield here, branch, vendor, [*steps, step]
+            yield here, branch, vendor, [*steps, self._range_step(step, here)]
+
+    def _range_step(
+        self, step: dict[str, JsonValue], path: str
+    ) -> dict[str, JsonValue]:
+        """*step*, the branch at *path*, as the product's path holds it.
+
+        A VERS range that is not in canonical form (6.1.50) is named as
+        skipped and held as a reported range: rewritten into canonical form
+        when it can be read, the reporter's text kept beside it, else kept
+        as written and marked unparsed (CSAF-02-015, CSAF-02-016).  The
+        products below it keep their range either way.
+        """
+        category, name = step.get("category"), step.get("name")
+        if not (
+            isinstance(category, str)
+            and isinstance(name, str)
+            and is_vers_range(category, name)
+        ):
+            return step
+        try:
+            require_vers_range(name)
+        except ValueError as exc:
+            reported = reported_version_range(name)
+            held = (
+                f"held in canonical form {reported.name!r}"
+                if isinstance(reported, RewrittenVersionRange)
+                else "held as written, marked unparsed"
+            )
+            self._skip(f"{path}.name", f"{exc}; {held}")
+            return reported.model_dump(mode="json")
+        return step
 
 
 def _first_error(exc: ValueError) -> str:

@@ -18,22 +18,27 @@ pass that the schema does not check.
 
 A product and a product status hold CSAF's own record format (ADR-0220),
 and their models refuse only some of what a CSAF document may not hold:
-a contradicting product status (6.1.6, CM-37-005) and a ``vendor`` step in
-a product's path (CM-36-003).  A projection renders a product, statement
-or helper field only when it also passes the tests below, each named by its
-number in the pinned draft.  Two tests are checked only in part: 6.1.13
-(a PURL valid by ECMA-427) is left to the schema's pattern, and 6.1.50 checks
-the VERS and vls syntax but not that a VERS string is normalised, since
-both need a parser of each package type's versions.
+a contradicting product status (6.1.6, CM-37-005), a ``vendor`` step in
+a product's path (CM-36-003), and an invalid identifier (CM-36-008).  The
+PURL test (6.1.13) and the VERS part of the version range test (6.1.50)
+live in the product's shared validated types, at the edge, not here
+(:mod:`vultron.core.models.package_identifiers`): every model that holds a
+product refuses a PURL that is not valid by ECMA-427 and its package type's
+rules and a VERS that is not in normalised canonical form, so a projection
+never receives one.  A reporter's range a CSAF reader could not make
+canonical is held marked unparsed, and the projection leaves its product out
+(CSAF-02-016, CSAF-06-019).  A projection renders a product, statement or helper
+field only when it also passes the tests below, each named by its number in
+the pinned CSAF 2.1 CS01.
 
 - A **branch path** (the ``vendor`` branch and the product's own steps):
   no category twice but ``product_family`` (6.1.57), not both
   ``product_version`` and ``product_version_range`` (6.1.58), and at most
   30 levels of ``branches`` (6.1.34).
-- A **branch name**: a ``product_version`` names no range (6.1.31, by the
-  draft's "deemed sufficient" operators and keywords), and a
-  ``product_version_range`` is a VERS or vls string by its syntax (6.1.50)
-  that names more than one version (6.1.59).
+- A **branch name**: a ``product_version`` names no range (6.1.31, by
+  CS01's "deemed sufficient" operators and keywords), and a
+  ``product_version_range`` that is a vls, not a VERS string, is a vls by
+  its syntax (6.1.50), and names more than one version (6.1.59).
 - A **product identification helper**: no hash algorithm twice in one item
   of file hashes (6.1.25), PURLs that differ only in their qualifiers
   (6.1.42), at most one unescaped ``*`` in a model number, serial number or
@@ -52,6 +57,11 @@ from itertools import combinations
 from pydantic import JsonValue
 
 from vultron.core.models.csaf import Label1
+from vultron.core.models.package_identifiers import (
+    VERS_ALL,
+    is_vers,
+    vers_constraints,
+)
 from vultron.core.models.product_status import CONTRADICTING_STATUS_GROUPS
 
 #: The branch category a path may repeat (6.1.57).
@@ -64,11 +74,11 @@ EXCLUSIVE_VERSION_CATEGORIES = frozenset(
 MAX_BRANCH_DEPTH = 30
 
 #: The flag labels that are VEX justification codes: every label of the
-#: pinned draft (6.1.33).
+#: pinned CS01 (6.1.33).
 VEX_JUSTIFICATIONS = frozenset(label.value for label in Label1)
 
 #: The remediation categories one product may not have together (6.1.35,
-#: the draft's "Remediation Combinations" table).
+#: CS01's "Remediation Combinations" table).
 PROHIBITED_REMEDIATION_PAIRS: frozenset[frozenset[str]] = frozenset(
     frozenset(pair)
     for pair in (
@@ -90,7 +100,7 @@ PROHIBITED_REMEDIATION_PAIRS: frozenset[frozenset[str]] = frozenset(
 )
 
 #: The remediation categories each status group prohibits for a product in
-#: it (6.1.36, the draft's "Product Status Remediation Category
+#: it (6.1.36, CS01's "Product Status Remediation Category
 #: Combinations" table).  ``recommended`` and the groups not listed
 #: prohibit none.
 PROHIBITED_STATUS_REMEDIATIONS: dict[str, frozenset[str]] = {
@@ -136,17 +146,14 @@ VERSION_RANGE_OPERATORS = ("<", ">")
 VERSION_RANGE_KEYWORDS = frozenset(
     {"after", "all", "before", "earlier", "later", "prior", "versions"}
 )
-#: The VERS string that conveys "all versions" (6.1.50).
-VERS_ALL = "vers:all/*"
-_VERS = re.compile(r"vers:(?P<type>[a-z0-9.+-]+)/(?P<constraints>[^\s]+)")
 _CONSTRAINT = re.compile(
     r"(?P<comparator><=|>=|!=|<|>|=)?(?P<version>[^\s|<>=!*]+)"
 )
 
 #: The value length, in hexadecimal digits, of each fixed-length hash
-#: algorithm the pinned draft lists (6.1.63).  ``shake128`` and
+#: algorithm the pinned CS01 lists (6.1.63).  ``shake128`` and
 #: ``shake256`` are of variable length and are not checked, nor is an
-#: algorithm the draft does not list.
+#: algorithm CS01 does not list.
 HASH_VALUE_LENGTHS: dict[str, int] = {
     "blake2b512": 128,
     "blake2s256": 64,
@@ -184,23 +191,22 @@ STARRED_HELPER_FIELDS = {
 
 
 def _version_range_faults(name: str) -> list[str]:
-    """Each test the ``product_version_range`` *name* fails."""
+    """Each test the ``product_version_range`` *name* fails.
+
+    A VERS string's form is the product model's to check (6.1.50, CM-36-008),
+    so it is read here, by the model's own parser, only for 6.1.59; a vls is
+    checked by its syntax too.
+    """
     if name == VERS_ALL:
         return []
-    vers = _VERS.fullmatch(name)
-    constraints = (vers.group("constraints") if vers else name).split("|")
-    parsed = [_CONSTRAINT.fullmatch(c) for c in constraints]
-    if not all(parsed):
-        return [f"{name!r} is no VERS or vls string (6.1.50)"]
-    if (
-        len(parsed) == 1
-        and parsed[0]
-        and parsed[0].group("comparator")
-        in (
-            None,
-            "=",
-        )
-    ):
+    if is_vers(name):
+        comparators = [comparator for comparator, _ in vers_constraints(name)]
+    else:
+        parsed = [_CONSTRAINT.fullmatch(c) for c in name.split("|")]
+        if not all(parsed):
+            return [f"{name!r} is no vls string (6.1.50)"]
+        comparators = [m.group("comparator") or "=" for m in parsed if m]
+    if comparators == ["="]:
         return [f"{name!r} names a single version (6.1.59)"]
     return []
 
