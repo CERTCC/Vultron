@@ -279,6 +279,10 @@ These describe unbuilt work. Each one ends when the issues it tracks close.
   after a close as a fact, and the "breaks no goal" rule claim (ADR-0229).
   **Load when**: building the completion goal, the close rules or the hindsight
   indicators of attacks after a close.
+- **`case-event-intervals.md`** · `plan`
+  The time between any two case events on demand: done, open or cut off by a close.
+  **Load when**: building case timing measures, their display or a service-level
+  expectation.
 - **`case-event-history.md`** · `plan`
   Deriving CVD events from a ledger: state comparison, two clocks, four gap labels.
   **Load when**: building or consuming the case event history for measurement.

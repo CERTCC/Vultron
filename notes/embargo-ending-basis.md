@@ -35,6 +35,7 @@ related_notes:
   - notes/embargo-lifecycle.md
   - notes/case-event-history.md
   - notes/bt-integration.md
+  - notes/case-event-intervals.md
 related_adrs:
   - docs/adr/0226-how-an-embargo-ends-is-judged-by-what-made-it-end-and-a-public-state-claim-states-its-basis.md
   - docs/adr/0182-cvd-measures-take-chance-from-the-smallest-model-holding-each-desideratum.md
@@ -127,9 +128,11 @@ built yet.
   ("I received this status") is ledgered on receipt and not held back; any delay
   sits in its consequences (adoption into the case, then the teardown), which is
   what the allowance measures.
-- **The outlive goal shares #6717's mechanism** ("when B comes before A, A
-  follows within a bounded time"): whichever lands first builds it, and the other
-  reuses it.
+- **The outlive goal is a case event interval with a limit.** Its measure is the
+  interval from the first P, X or A to the embargo's exit, on commit stamps, and
+  the 24-hour allowance is the first limit on an interval
+  (`notes/case-event-intervals.md`): whichever lands first builds the interval
+  query, and the other reuses it.
 
 ## Order
 
