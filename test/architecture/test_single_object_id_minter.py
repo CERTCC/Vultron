@@ -189,12 +189,12 @@ def _random_uuid_sites() -> frozenset[tuple[str, str]]:
         'patch("uuid.uuid4", stand_in)\n',
     ],
 )
-def test_the_scan_sees_every_way_of_naming_a_random_uuid(source: str):
+def test_the_scan_sees_every_way_of_naming_a_random_uuid(source: str) -> None:
     assert _sites_in(_corpus.parse_inline(source)) == {MODULE_SCOPE}
 
 
 @pytest.mark.spec("OID-01-004")
-def test_the_scan_names_the_enclosing_function():
+def test_the_scan_names_the_enclosing_function() -> None:
     tree = _corpus.parse_inline(
         "import uuid\n"
         "class Minter:\n"
@@ -207,7 +207,7 @@ def test_the_scan_names_the_enclosing_function():
 
 
 @pytest.mark.spec("OID-01-004")
-def test_the_scan_ignores_a_derived_uuid():
+def test_the_scan_ignores_a_derived_uuid() -> None:
     tree = _corpus.parse_inline(
         "import uuid\nx = uuid.uuid5(uuid.NAMESPACE_URL, 'a')\n"
     )
@@ -215,7 +215,7 @@ def test_the_scan_ignores_a_derived_uuid():
 
 
 @pytest.mark.spec("OID-01-004")
-def test_core_and_wire_id_default_factories_are_the_shared_minter():
+def test_core_and_wire_id_default_factories_are_the_shared_minter() -> None:
     assert CoreRecord.model_fields["id_"].default_factory is new_object_id
     assert as_Base.model_fields["id_"].default_factory is new_object_id
     assert generate_new_id is new_object_id
@@ -223,7 +223,7 @@ def test_core_and_wire_id_default_factories_are_the_shared_minter():
 
 @pytest.mark.spec("OID-01-004")
 @pytest.mark.spec("OID-01-012")
-def test_no_function_but_the_system_id_source_draws_a_random_uuid():
+def test_no_function_but_the_system_id_source_draws_a_random_uuid() -> None:
     sites = _random_uuid_sites()
     assert MINTER_SITE in sites, (
         "the scan no longer sees the system id source draw a UUID; "
@@ -262,14 +262,16 @@ def _system_source_sites() -> frozenset[tuple[str, str]]:
         "x = ids.system_id_source()\n",
     ],
 )
-def test_the_scan_sees_every_way_of_naming_the_system_source(source: str):
+def test_the_scan_sees_every_way_of_naming_the_system_source(
+    source: str,
+) -> None:
     finder = _NameSites(_SYSTEM_SOURCE, "vultron.core.models")
     finder.visit(_corpus.parse_inline(source))
     assert finder.sites == {MODULE_SCOPE}
 
 
 @pytest.mark.spec("OID-01-011")
-def test_only_the_id_source_slot_names_the_system_source():
+def test_only_the_id_source_slot_names_the_system_source() -> None:
     assert _system_source_sites() == SYSTEM_SOURCE_SITES, (
         "code outside the id-source slot names system_id_source, so it draws "
         "past an installed id source: mint with new_object_id (OID-01-011)"

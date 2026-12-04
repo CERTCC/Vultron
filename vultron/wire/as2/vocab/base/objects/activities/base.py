@@ -72,8 +72,8 @@ class as_Activity(as_Object):
     # never seed the case replica (ADR-0041, PCR-01-003).
     #
     # The type errors this produced on the subclass overrides were suppressed with
-    # ``# type: ignore[assignment]`` rather than fixed, which is why mypy and
-    # pyright stayed green while the wire protocol did not work. Widening here is
+    # ```` rather than fixed, which is why the type
+    # checkers stayed green while the wire protocol did not work. Widening here is
     # what lets those suppressions be deleted: a subclass narrowing
     # ``target`` to ``VulnerabilityCase | as_Link | NonEmptyString | None`` is
     # now a genuine narrowing of this union rather than an incompatible override.
@@ -207,6 +207,20 @@ class as_Activity(as_Object):
     #: its received evidence, verbatim (DL-06-004, ADR-0149).
     _inline_as_received: bool = PrivateAttr(default=False)
 
+    def unsealed_copy(self) -> Self:
+        """A deep copy of this activity carrying no received evidence or proofs.
+
+        The copy that routing resolves references on (ADR-0224): its object
+        graph is this activity's, but which evidence it carries is the
+        caller's decision, since a redelivery is routed as the held copy with
+        none (VM-08-010).
+        """
+        copy = self.model_copy(deep=True)
+        copy._received_evidence = None
+        copy._verified_proofs = ()
+        copy._inline_as_received = False
+        return copy
+
     def inlined_as_received(self) -> Self:
         """A copy of this received activity whose AS2 form is the body received.
 
@@ -239,7 +253,7 @@ class as_Activity(as_Object):
         self,
         handler: SerializerFunctionWrapHandler,
         info: SerializationInfo,
-    ) -> Any:
+    ) -> object:
         """The received body on the AS2 path of an inlined-as-received copy.
 
         Any other dump places ``@context`` as ``as_Base`` does (VM-10-001); this
@@ -249,11 +263,11 @@ class as_Activity(as_Object):
             return self.received_evidence
         return self._as2_document(handler, info)
 
-    def description(self):
+    def description(self) -> str:
         raise NotImplementedError
 
 
-def main():
+def main() -> None:
     x = as_Activity(
         actor="https://example.org/actor", published=None, updated=None
     )

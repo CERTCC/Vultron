@@ -5,6 +5,8 @@ Requirements: DF-11-002; a stale entry is attributed per MS-17-001.
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import pytest
 
 from test.metadata.docs._level_tree import (
@@ -31,7 +33,7 @@ _BASELINED: frozenset[tuple[str, str]] = frozenset()
 
 @pytest.mark.spec("DF-11-002")
 class TestBaseline:
-    def test_baselined_violation_is_tolerated(self, tmp_path):
+    def test_baselined_violation_is_tolerated(self, tmp_path: Path) -> None:
         root = make_repo(tmp_path, {"howto/a.md": VIOLATING})
         key = ("howto/a.md", "Case Ledger Entry")
 
@@ -39,7 +41,9 @@ class TestBaseline:
 
         assert result.baselined == [key]
 
-    def test_stale_committed_entry_names_its_line(self, tmp_path, monkeypatch):
+    def test_stale_committed_entry_names_its_line(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         root = make_repo(tmp_path, {"howto/a.md": leveled_page(300)})
         path = tmp_path / "baseline.txt"
         write_baseline({("howto/a.md", "Case Ledger Entry"): "old"}, path)
@@ -56,7 +60,7 @@ class TestBaseline:
         )
         assert failure.location == f"baseline.txt:{entry_line + 1}"
 
-    def test_stale_entry_fails(self, tmp_path):
+    def test_stale_entry_fails(self, tmp_path: Path) -> None:
         root = make_repo(tmp_path, {"howto/a.md": leveled_page(300)})
 
         (failure,) = failures(
@@ -75,7 +79,9 @@ class TestBaseline:
         ],
         ids=["two-fields", "empty-reason"],
     )
-    def test_entry_without_a_reason_is_malformed(self, tmp_path, line):
+    def test_entry_without_a_reason_is_malformed(
+        self, tmp_path: Path, line: str
+    ) -> None:
         path = tmp_path / "baseline.txt"
         path.write_text(f"# header\n\n{line}\n")
 
@@ -86,14 +92,14 @@ class TestBaseline:
         assert failure.location == "baseline.txt:3"
         assert "names why it is unfixed" in failure.detail
 
-    def test_repeated_entry_is_malformed(self, tmp_path):
+    def test_repeated_entry_is_malformed(self, tmp_path: Path) -> None:
         path = tmp_path / "baseline.txt"
         path.write_text("a.md | T | r\na.md | T | r2\n")
 
         with pytest.raises(MetadataLoadErrors, match="repeats"):
             read_baseline(path)
 
-    def test_round_trip(self, tmp_path):
+    def test_round_trip(self, tmp_path: Path) -> None:
         path = tmp_path / "baseline.txt"
         entries = {("b.md", "T"): "why b", ("a.md", "T"): "why a"}
 
@@ -107,7 +113,7 @@ class TestBaseline:
         ]
         assert body == ["a.md | T | why a", "b.md | T | why b"]
 
-    def test_prune_only_removes(self, tmp_path):
+    def test_prune_only_removes(self, tmp_path: Path) -> None:
         root = make_repo(tmp_path, {"howto/a.md": VIOLATING})
         path = tmp_path / "baseline.txt"
         write_baseline(
@@ -125,7 +131,9 @@ class TestBaseline:
             ("howto/a.md", "Case Ledger Entry"): "still open"
         }
 
-    def test_prune_keeps_an_entry_for_an_unreadable_page(self, tmp_path):
+    def test_prune_keeps_an_entry_for_an_unreadable_page(
+        self, tmp_path: Path
+    ) -> None:
         """A page that fails to load has unknown violations, not none."""
         root = make_repo(
             tmp_path,
@@ -144,7 +152,7 @@ class TestBaseline:
         assert prune_baseline(root, baseline_path=path) == 0
         assert read_baseline(path) == entries
 
-    def test_committed_baseline_never_grows(self):
+    def test_committed_baseline_never_grows(self) -> None:
         """When the baseline is pruned, drop the key here; never add one."""
         added = set(read_baseline()) - _BASELINED
         assert not added, (
@@ -152,6 +160,6 @@ class TestBaseline:
             f"use to its introducing page (SG-11) instead of baselining it."
         )
 
-    def test_pin_matches_the_committed_baseline(self):
+    def test_pin_matches_the_committed_baseline(self) -> None:
         """A pruned entry leaves the pin too, so the pin cannot re-admit it."""
         assert set(read_baseline()) == _BASELINED

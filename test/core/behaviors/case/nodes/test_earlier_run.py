@@ -23,6 +23,8 @@ it; after intake only ``HANDLED`` does, because intake writes a new message
 ``HELD`` and moves the record a run left to ``HANDLED``.
 """
 
+from typing import Any
+
 import pytest
 from py_trees.common import Status
 
@@ -51,11 +53,13 @@ def scenario() -> BTTestScenario:
     return BTTestScenario(actor_id=RECEIVER)
 
 
-def _hold(scenario: BTTestScenario, **fields) -> None:
+def _hold(scenario: BTTestScenario, **fields: Any) -> None:
+    activity = _event().activity
+    assert activity is not None
     scenario.dl.create(
         ReceivedActivityRecord(
             activity_id=ACTIVITY_ID,
-            received_body=body_of(_event().activity),
+            received_body=body_of(activity),
             received_at=ACT_AT,
             **fields,
         )
@@ -91,8 +95,11 @@ _CASES = {
     ("fields", "before", "after"), _CASES.values(), ids=list(_CASES)
 )
 def test_the_record_tells_a_rerun_on_each_side_of_intake(
-    scenario, fields, before, after
-):
+    scenario: BTTestScenario,
+    fields: dict[str, ReceivedStage | bool] | dict[str, ReceivedStage] | None,
+    before: bool,
+    after: bool,
+) -> None:
     if fields is not None:
         _hold(scenario, **fields)
 
@@ -109,8 +116,8 @@ def test_the_record_tells_a_rerun_on_each_side_of_intake(
 @pytest.mark.spec("CLP-10-044")
 @pytest.mark.parametrize("intake_ran", [False, True])
 def test_the_condition_fails_on_a_rerun_and_passes_a_first_run(
-    scenario, intake_ran
-):
+    scenario: BTTestScenario, intake_ran: bool
+) -> None:
     first = scenario.run(
         FirstRunOfMessageNode(intake_ran=intake_ran), activity=_event()
     )
@@ -125,8 +132,8 @@ def test_the_condition_fails_on_a_rerun_and_passes_a_first_run(
 
 @pytest.mark.spec("ARCH-15-001")
 def test_a_missing_received_event_raises_rather_than_reading_as_a_rerun(
-    scenario,
-):
+    scenario: BTTestScenario,
+) -> None:
     """FAILURE means "re-run" to a refusal stage, so a fault raises instead.
 
     A refusal arm fails toward admit: a fault read as a re-run would skip
@@ -142,7 +149,7 @@ def test_a_missing_received_event_raises_rather_than_reading_as_a_rerun(
 
 
 @pytest.mark.spec("ARCH-15-001")
-def test_a_missing_datalayer_raises(scenario):
+def test_a_missing_datalayer_raises(scenario: BTTestScenario) -> None:
     node = FirstRunOfMessageNode(intake_ran=True)
     node.datalayer = None
     node._activity = _event()

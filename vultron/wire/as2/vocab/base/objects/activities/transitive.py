@@ -14,11 +14,14 @@
 #  Carnegie Mellon®, CERT® and CERT Coordination Center® are registered in the
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
 
+from typing import Self
+
 from pydantic import Field, field_validator, model_validator
 
-from vultron.core.models._helpers import _as_id
-from vultron.core.models.embargo_termination import TerminationCause
-from vultron.core.models.ledger_position import EMPTY_LEDGER_LOG_INDEX
+from vultron.core.models.report_statements import (
+    REPORT_STATEMENTS_PROPERTY,
+    ReportStatements,
+)
 from vultron.core.models.sender_sequence import SenderSequence
 from vultron.primitives import NonEmptyString
 from vultron.wire.as2.enums import as_TransitiveActivityType as TA_type
@@ -48,7 +51,7 @@ class as_TransitiveActivity(Activity):
     )
 
     @model_validator(mode="after")
-    def set_name(self):
+    def set_name(self) -> Self:
         """Set a default name if none is provided"""
         if self.name is not None:
             return self
@@ -122,26 +125,26 @@ class as_Offer(as_TransitiveActivity):
         validation_alias="type",
         serialization_alias="type",
     )
-    # Declared on the base rather than only on _RecommendActorActivity because
-    # VOCABULARY["Offer"] resolves to this class: an inbound Offer is
-    # reconstructed as a bare as_Offer, so without the field here the suggested
-    # roles are dropped on the DataLayer round-trip (#1990).  Aliased
-    # explicitly, matching the convention in this module.
-    suggested_roles: list[NonEmptyString] | None = Field(
+    # One field for the roles an Offer(Actor) recommends and an Invite offers
+    # (as_Invite inherits it), so both carry them under one wire name with one
+    # definition (VM-10-012, #6417).  Declared on the base rather than only on
+    # _RecommendActorActivity because VOCABULARY["Offer"] resolves to this
+    # class: an inbound Offer is reconstructed as a bare as_Offer, so without
+    # the field here the roles are dropped on the DataLayer round-trip
+    # (#1990).  Single-word, so the wire name needs no alias.
+    roles: list[NonEmptyString] | None = Field(
         default=None,
-        validation_alias="suggestedRoles",
-        serialization_alias="suggestedRoles",
         json_schema_extra=vultron_property(
             (
-                "The CVD roles an Offer that recommends an actor suggests it "
-                "take in a case"
+                "The CVD roles an Offer or Invite proposes for the actor it "
+                "names, to hold in the case"
             ),
             PropertyValueKind.SET,
         ),
     )
     # EP-04-004: a Reporter states embargo terms for *this* report by carrying
     # a proposed EmbargoEvent on the Offer(VulnerabilityReport).  Declared on
-    # the base for the same reason as ``suggested_roles``: an inbound Offer is
+    # the base for the same reason as ``roles``: an inbound Offer is
     # reconstructed as a bare as_Offer, and Pydantic's default ``extra="ignore"``
     # would otherwise drop the proposal silently (ADR-0096).  The event's
     # ``context`` is the report URI until the CASE_MANAGER rewrites it at case
@@ -192,12 +195,18 @@ class as_Invite(as_Offer):
         validation_alias="type",
         serialization_alias="type",
     )
-    roles: list[NonEmptyString] | None = Field(
+    # ``roles`` is inherited from as_Offer: the roles the Invite offers the
+    # invitee (CM-17-003).
+    # ADR-0220: what the case's original report states about the invitee,
+    # its products and the reporter's statuses of them, on the Case Owner's
+    # Invite (CM-17-007).  Declared on the base Invite so a received or
+    # stored one keeps it; the core class is its value, as ARCH-25-003 lets
+    # the wire hold a core value.
+    report_statements: ReportStatements | None = Field(
         default=None,
-        json_schema_extra=vultron_property(
-            "The CVD roles an Invite to a case offers the invitee",
-            PropertyValueKind.SET,
-        ),
+        validation_alias="reportStatements",
+        serialization_alias="reportStatements",
+        json_schema_extra=REPORT_STATEMENTS_PROPERTY,
     )
 
 
@@ -222,25 +231,6 @@ class as_Remove(as_TransitiveActivity):
         default=TA_type.REMOVE,
         validation_alias="type",
         serialization_alias="type",
-    )
-    # EMB-13-005: a termination Remove(EmbargoEvent) carries the termination's
-    # why as the Vultron property ``terminationCause``.  Declared on the base
-    # for the reason ``as_Offer`` declares ``proposed_embargo``: an inbound
-    # Remove is reconstructed as a bare as_Remove, so without the field here
-    # the parse edge would set the cause aside (MV-11-003).  The core cause
-    # models validate it, so an unknown ``kind`` or a malformed detail is
-    # refused at the edge; the extractor checks it against ``content``.  The
-    # marker gives it a term in the generated JSON-LD context.
-    termination_cause: TerminationCause | None = Field(
-        default=None,
-        validation_alias="terminationCause",
-        serialization_alias="terminationCause",
-        json_schema_extra=vultron_property(
-            "Why an embargo ended early, on the Remove that terminates it: an "
-            "object whose kind is THREAT_SIGNAL, FIX_READY, FIX_DEPLOYED or "
-            "OTHER",
-            PropertyValueKind.PLAIN,
-        ),
     )
 
 
@@ -433,12 +423,6 @@ class as_Reject(as_TransitiveActivity):
     """The actor rejects the object.
     The target and origin typically have no defined meaning.
     See definition in ActivityStreams Vocabulary <https://www.w3.org/TR/activitystreams-vocabulary/#dfn-reject>
-
-    ``object`` may be absent in exactly one Vultron message: a replica that
-    holds no ledger entry asks the CASE_MANAGER to replay a case from
-    genesis with a ``Reject(CaseLedgerEntry)`` that names no entry, a
-    ``ledgerPosition`` naming none, and the case as ``target`` (SYNC-16-027).  Any other
-    ``Reject`` without an object is refused when it is built or parsed.
     """
 
     type_: TA_type = Field(
@@ -446,15 +430,11 @@ class as_Reject(as_TransitiveActivity):
         validation_alias="type",
         serialization_alias="type",
     )
-    object_: as_ObjectRequiredRef | None = Field(  # type: ignore[assignment]
-        default=None, validation_alias="object", serialization_alias="object"
-    )
     # SYNC-21-015 (ADR-0178): a refusal notice for an activity's
     # ``senderSequence`` names the number the CASE_MANAGER expects next from
     # that sender, as the Vultron property ``expectedSenderSequence``, so
     # the sender resumes at or above it (SYNC-21-007).  Declared on the
-    # base ``Reject``, which ``as_Refuse`` refines, for the reason
-    # ``as_Remove`` declares ``termination_cause``: a notice is also read
+    # base ``Reject``, which ``as_Refuse`` refines: a notice is also read
     # back as a plain ``as_Reject``, which re-reads the ``["Refuse",
     # "Reject"]`` list as its own type (ADR-0196).
     expected_sender_sequence: SenderSequence | None = Field(
@@ -468,41 +448,6 @@ class as_Reject(as_TransitiveActivity):
             PropertyValueKind.PLAIN,
         ),
     )
-
-    @property
-    def asks_for_genesis_replay(self) -> bool:
-        """Whether this is the objectless genesis-replay ``Reject``.
-
-        A plain ``Reject`` with no ``object``, whose ``ledgerPosition`` is the
-        empty chain's (index -1), and a ``target`` that names the case
-        (SYNC-16-027, SYNC-16-028): its id, or an inline
-        ``VulnerabilityCase``; an inline object of any other type names no
-        case.  The one rule the parser and the router both read.
-        """
-        target_type = getattr(self.target, "type_", None)
-        position = self.ledger_position
-        return (
-            self.object_ is None
-            and str(self.type_) == str(TA_type.REJECT)
-            and position is not None
-            and position.log_index == EMPTY_LEDGER_LOG_INDEX
-            and bool(_as_id(self.target))
-            and (
-                target_type is None or str(target_type) == "VulnerabilityCase"
-            )
-        )
-
-    @model_validator(mode="after")
-    def _objectless_only_to_replay_from_genesis(self) -> as_Reject:
-        """Refuse a ``Reject`` with no object unless it asks for genesis."""
-        if self.object_ is not None or self.asks_for_genesis_replay:
-            return self
-        raise ValueError(
-            f"{self.type_} names no object.  Only a Reject(CaseLedgerEntry)"
-            " asking for a replay from genesis may: it states the empty"
-            " chain's ledgerPosition (index -1) and names the case as its"
-            " target (SYNC-16-028)"
-        )
 
 
 class as_TentativeReject(as_Reject):
@@ -529,7 +474,7 @@ class as_Read(as_TransitiveActivity):
     )
 
 
-def main():
+def main() -> None:
     print_activity_examples()
 
 

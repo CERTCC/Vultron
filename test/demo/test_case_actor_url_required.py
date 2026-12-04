@@ -24,7 +24,6 @@ from collections.abc import Iterator
 from unittest.mock import MagicMock
 
 import pytest
-from pytest import MonkeyPatch
 
 from vultron.config.app import reload_config
 from vultron.demo.helpers.seeding import seed_case_participants_for_demo
@@ -37,9 +36,9 @@ _ENV = "VULTRON_ACTOR__CASE_ACTOR_SERVICE_URL"
 
 
 @pytest.fixture
-def node_env() -> Iterator[MonkeyPatch]:
+def node_env() -> Iterator[pytest.MonkeyPatch]:
     """Give the node a server base URL, and restore the config afterwards."""
-    mp = MonkeyPatch()
+    mp = pytest.MonkeyPatch()
     try:
         mp.setenv("VULTRON_SERVER__BASE_URL", _SERVER_BASE)
         yield mp
@@ -49,7 +48,7 @@ def node_env() -> Iterator[MonkeyPatch]:
 
 
 @pytest.fixture
-def unconfigured(node_env: MonkeyPatch) -> None:
+def unconfigured(node_env: pytest.MonkeyPatch) -> None:
     """A node with a server base URL but no CaseActor service URL."""
     node_env.delenv(_ENV, raising=False)
     reload_config()
@@ -79,7 +78,7 @@ class TestCaseActorUrlRequired:
         assert dl.mock_calls == []
 
     def test_identity_follows_the_configured_url_not_the_server_base(
-        self, node_env: MonkeyPatch
+        self, node_env: pytest.MonkeyPatch
     ) -> None:
         node_env.setenv(_ENV, _CASE_ACTOR_BASE)
         reload_config()

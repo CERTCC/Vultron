@@ -27,6 +27,8 @@ from test.core.behaviors.embargo.nodes.conftest import (
 from test.support.future_dates import days_from_now
 from test.support.objects import make
 from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
+from vultron.core.behaviors import act_keys
+from vultron.core.behaviors.act_key_scope import with_act_keys
 from vultron.core.behaviors.embargo.nodes.cascade import (
     PersistEmbargoEventNode,
 )
@@ -51,7 +53,7 @@ def _setup_blackboard_null_dl() -> None:
 class TestPersistEmbargoEventNode:
     """Tests for PersistEmbargoEventNode."""
 
-    def test_persists_embargo_event_on_success(self):
+    def test_persists_embargo_event_on_success(self) -> None:
         """Node persists a new EmbargoEvent and returns SUCCESS."""
         dl = SqliteDataLayer(
             "sqlite:///:memory:",
@@ -60,8 +62,10 @@ class TestPersistEmbargoEventNode:
         embargo = _make_core_embargo("pen1")
 
         setup_blackboard(dl)
-        node = PersistEmbargoEventNode(embargo=embargo)
-        bt = py_trees.trees.BehaviourTree(root=node)
+        node = PersistEmbargoEventNode()
+        bt = py_trees.trees.BehaviourTree(
+            root=with_act_keys(node, {act_keys.EMBARGO: embargo})
+        )
         bt.setup()
         bt.tick()
 
@@ -70,7 +74,9 @@ class TestPersistEmbargoEventNode:
         assert stored is not None
         assert getattr(stored, "id_", None) == embargo.id_
 
-    def test_idempotent_when_already_exists(self, caplog):
+    def test_idempotent_when_already_exists(
+        self, caplog: pytest.LogCaptureFixture
+    ) -> None:
         """Node returns SUCCESS and logs WARNING when event already persisted."""
         dl = SqliteDataLayer(
             "sqlite:///:memory:",
@@ -80,8 +86,10 @@ class TestPersistEmbargoEventNode:
         dl.create(embargo)  # pre-persist
 
         setup_blackboard(dl)
-        node = PersistEmbargoEventNode(embargo=embargo)
-        bt = py_trees.trees.BehaviourTree(root=node)
+        node = PersistEmbargoEventNode()
+        bt = py_trees.trees.BehaviourTree(
+            root=with_act_keys(node, {act_keys.EMBARGO: embargo})
+        )
         bt.setup()
 
         with caplog.at_level(logging.WARNING):
@@ -90,13 +98,11 @@ class TestPersistEmbargoEventNode:
         assert node.status == py_trees.common.Status.SUCCESS
         assert any("already exists" in r.message for r in caplog.records)
 
-    def test_returns_failure_when_datalayer_unavailable(self):
+    def test_returns_failure_when_datalayer_unavailable(self) -> None:
         """NoDataAvailable raised when datalayer port has no data (BTND-03-011)."""
-        embargo = _make_core_embargo("pen3")
-
         _setup_blackboard_null_dl()
 
-        node = PersistEmbargoEventNode(embargo=embargo)
+        node = PersistEmbargoEventNode()
         node.setup_ports()
         with pytest.raises(NoDataAvailable):
             node.get_input("datalayer")

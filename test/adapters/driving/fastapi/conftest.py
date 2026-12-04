@@ -15,7 +15,7 @@
 Provides pytest fixtures for testing the FastAPI v2 application.
 """
 
-from collections.abc import Generator
+from collections.abc import Generator, Iterator
 
 import pytest
 from fastapi.testclient import TestClient
@@ -28,10 +28,11 @@ from vultron.adapters.driving.fastapi.inbox_pipeline import (
     InboxPipeline,
     build_test_pipeline,
 )
+from vultron.wire.as2.vocab.base.objects.actors import as_Service
 
 
 @pytest.fixture
-def client(datalayer):
+def client(datalayer: SqliteDataLayer) -> Iterator[TestClient]:
     from vultron.adapters.driven.datalayer import get_datalayer
 
     app.dependency_overrides = {}
@@ -42,13 +43,13 @@ def client(datalayer):
 
 
 @pytest.fixture
-def dl_route_key():
+def dl_route_key() -> str:
     """The URL path segment addressing this test's actor."""
     return "test-actor"
 
 
 @pytest.fixture
-def dl_actor_id(dl_route_key):
+def dl_actor_id(dl_route_key: str) -> str:
     """The actor whose store the ``datalayer`` fixture is.
 
     An actor is a process with API endpoints and its id *is* the URL that reaches
@@ -61,7 +62,7 @@ def dl_actor_id(dl_route_key):
 
 
 @pytest.fixture
-def datalayer(dl_actor_id):
+def datalayer(dl_actor_id: str) -> Iterator[SqliteDataLayer]:
     from vultron.adapters.driven.datalayer import (
         get_datalayer,
         reset_datalayer,
@@ -84,7 +85,7 @@ def datalayer(dl_actor_id):
 
 
 @pytest.fixture
-def hosted_actor(datalayer, dl_actor_id):
+def hosted_actor(datalayer: SqliteDataLayer, dl_actor_id: str) -> as_Service:
     """Seed the addressed actor's own record into its own store.
 
     Every route under ``/actors/{actor_id}/`` resolves the actor before serving

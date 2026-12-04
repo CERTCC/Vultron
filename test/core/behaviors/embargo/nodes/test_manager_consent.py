@@ -20,6 +20,7 @@ proposal already recorded it, ADR-0093), the case owner (EP-09-005), or a bare
 container with no stake.
 """
 
+from types import SimpleNamespace
 from typing import cast
 
 import pytest
@@ -29,8 +30,13 @@ from test.core.behaviors.bt_harness import BTTestScenario
 from test.support.call_out import no as call_out_no
 from test.support.embargo_register import propose
 from test.support.future_dates import days_from_now
-from test.support.ledger import committed_semantic_types, fail_commits
+from test.support.ledger import (
+    committed_semantic_types,
+    fail_commits,
+    ledger_entries,
+)
 from test.support.objects import make
+from vultron.core.behaviors.bridge import BTExecutionResult
 from vultron.core.behaviors.call_out.bundles.embargo import (
     EmbargoCallOutBundle,
 )
@@ -58,9 +64,7 @@ PROPOSAL_ID = f"{CASE_ID}/proposals/the-proposal"
 
 
 def _declining_bundle() -> EmbargoCallOutBundle:
-    return EmbargoCallOutBundle(
-        evaluate_embargo_proposal_factory=call_out_no  # type: ignore[arg-type]
-    )
+    return EmbargoCallOutBundle(evaluate_embargo_proposal_factory=call_out_no)
 
 
 def _seed(
@@ -117,7 +121,8 @@ def _run(
     scenario: BTTestScenario,
     proposer_id: str = PROPOSER,
     call_out: EmbargoCallOutBundle | None = None,
-):
+    received: object = None,
+) -> BTExecutionResult:
     kwargs = {"call_out": call_out} if call_out is not None else {}
     return scenario.run(
         record_manager_embargo_consent_tree(
@@ -127,6 +132,7 @@ def _run(
             **kwargs,
         ),
         embargo_proposer_id=proposer_id,
+        activity=received,
     )
 
 
@@ -173,6 +179,24 @@ class TestManagerConsentAtCommit:
 
         after = committed_semantic_types(bt_scenario.dl, CASE_ID)
         assert after[len(before) :] == [UPDATE_EMBARGO_CONSENT_SEMANTIC_TYPE]
+
+    @pytest.mark.spec("RF-08-005")
+    @pytest.mark.spec("CM-24-023")
+    def test_the_policy_answer_names_the_received_proposal(
+        self, bt_scenario: BTTestScenario
+    ) -> None:
+        """The manager's row follows the received proposal (ADR-0204)."""
+        _seed(bt_scenario, [CVDRole.CASE_MANAGER, CVDRole.VENDOR])
+        received = SimpleNamespace(activity_id=PROPOSAL_ID, actor_id=PROPOSER)
+
+        assert _run(bt_scenario, received=received).status == Status.SUCCESS
+
+        (row,) = [
+            e
+            for e in ledger_entries(bt_scenario.dl, CASE_ID)
+            if e.semantic_type == UPDATE_EMBARGO_CONSENT_SEMANTIC_TYPE
+        ]
+        assert row.payload_snapshot["inReplyTo"] == PROPOSAL_ID
 
     def test_a_policy_answer_whose_commit_fails_writes_no_row(
         self, bt_scenario: BTTestScenario, monkeypatch: pytest.MonkeyPatch

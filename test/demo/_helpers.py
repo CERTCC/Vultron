@@ -46,10 +46,14 @@ from test.support.ledger_status_repeats import (
     STATUS_SEMANTIC_TYPES,
     status_entry_faults,
 )
-from vultron.adapters.driven.datalayer_sqlite import get_all_actor_datalayers
+from vultron.adapters.driven.datalayer_sqlite import (
+    SqliteDataLayer,
+    get_all_actor_datalayers,
+)
 from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.case_ledger_entry import CaseLedgerEntry
 from vultron.core.participants.authority import resolve_case_manager_id
+from vultron.core.ports.datalayer import DataLayer
 from vultron.demo.actor_session import ActorSession
 from vultron.demo.helpers import runner
 from vultron.demo.helpers.invite_chain import links as invite_links
@@ -287,7 +291,7 @@ def functions_referencing(module: ModuleType, name: str) -> list[str]:
     ]
 
 
-def make_testclient_call(client: TestClient, base: str):
+def make_testclient_call(client: TestClient, base: str) -> Callable[..., Any]:
     """Returns a DataLayerClient.call method that routes through TestClient.
 
     Translates full-URL paths used by demo scripts into relative paths accepted
@@ -299,7 +303,9 @@ def make_testclient_call(client: TestClient, base: str):
     :class:`httpx.HTTPStatusError` as the real client does.
     """
 
-    def testclient_call(self, method: str, path: Any, **kwargs) -> Any:
+    def testclient_call(
+        self: DataLayerClient, method: str, path: object, **kwargs: Any
+    ) -> object:
         url = str(path)
         if url.startswith(base):
             url = url[len(base) :]
@@ -375,7 +381,9 @@ REBUILT_CASES: list[tuple[str, list[str]]] = []
 LABELLED_ENTRIES: list[int] = []
 
 
-def _hosted_ledger_entries() -> Iterator[tuple[Any, list[CaseLedgerEntry]]]:
+def _hosted_ledger_entries() -> Iterator[
+    tuple[SqliteDataLayer, list[CaseLedgerEntry]]
+]:
     """``(store, entries)`` for every hosted store, the replicas' included."""
     for dl in get_all_actor_datalayers().values():
         yield (
@@ -388,9 +396,9 @@ def _hosted_ledger_entries() -> Iterator[tuple[Any, list[CaseLedgerEntry]]]:
         )
 
 
-def _case_manager_stores() -> dict[str, Any]:
+def _case_manager_stores() -> dict[str, SqliteDataLayer]:
     """``{case id: store}`` for every case whose CASE_MANAGER is hosted."""
-    stores: dict[str, Any] = {}
+    stores: dict[str, SqliteDataLayer] = {}
     for actor_id, dl in get_all_actor_datalayers().items():
         for case in dl.list_objects("VulnerabilityCase"):
             if not isinstance(case, VulnerabilityCase):
@@ -421,12 +429,12 @@ def check_entries_carry_registry_labels() -> None:
         count += len(entries)
         for entry in entries:
             REBUILD_FAILURES.extend(
-                label_mismatches([entry], managers.get(entry.case_id, dl))
+                label_mismatches([entry], managers.get(entry.context, dl))
             )
     LABELLED_ENTRIES.append(count)
 
 
-def _managed_cases() -> Iterator[tuple[Any, str]]:
+def _managed_cases() -> Iterator[tuple[SqliteDataLayer, str]]:
     """``(store, case id)`` for every case a hosted actor manages."""
     for case_id, dl in _case_manager_stores().items():
         if (
@@ -436,7 +444,7 @@ def _managed_cases() -> Iterator[tuple[Any, str]]:
             yield dl, case_id
 
 
-def _status_entry_faults(dl: Any, case_id: str) -> list[str]:
+def _status_entry_faults(dl: DataLayer, case_id: str) -> list[str]:
     """Each status entry of *case_id*'s ledger that changes nothing or whose
     label contradicts its states (CLP-07-013; #5123, #5124, #5125).
 
@@ -470,7 +478,9 @@ def _multi_party_cases() -> set[str]:
     }
 
 
-def _replica_position_mismatches(manager_dl: Any, case_id: str) -> list[str]:
+def _replica_position_mismatches(
+    manager_dl: DataLayer, case_id: str
+) -> list[str]:
     """Each hosted replica of *case_id* whose case does not name its chain tail.
 
     A replica stores every entry it applies and moves its case's position
@@ -611,9 +621,9 @@ def route_exchange_demo_at_testclient(
             importlib.reload(module)
 
 
-def seed_case_replica_for_actor(
-    source_dl: Any, target_dl: Any, case_id: str
-) -> Any:
+def seed_case_replica_for_actor[DL: DataLayer](
+    source_dl: DataLayer, target_dl: DL, case_id: str
+) -> DL:
     """Copy *case_id* from *source_dl* into *target_dl*, replica and participants.
 
     Stands in for the ``Create(VulnerabilityCase)`` the CaseActor would deliver to
@@ -622,8 +632,8 @@ def seed_case_replica_for_actor(
     Note on why that delivery does not happen: *not* because nested delivery is
     blocked.  Several comments in this suite claim loopback delivery is "blocked
     at depth > 0 to prevent deadlocks", but nothing implements such a guard —
-    ``InProcessRouter`` dispatches each POST via ``anyio.to_thread.run_sync``
-    precisely so nested sends do not deadlock, and multi-hop deliveries are
+    ``InProcessRouter`` posts each delivery off the loop on a thread of its own
+    so nested sends do not deadlock (#6190), and multi-hop deliveries are
     observably completing with 202s.  The seeding here compensates for the
     *sender* never queueing the message, not for the transport dropping it.
 
@@ -674,12 +684,12 @@ def seed_case_replica_for_actor(
 
 
 def seed_replicas_for_case_participants(
-    source_dl: Any, case_id: str, db_url: str | None = None
-) -> dict[str, Any]:
+    source_dl: DataLayer, case_id: str, db_url: str | None = None
+) -> dict[str, SqliteDataLayer]:
     """Replicate *case_id* into the store of every actor participating in it.
 
     Stands in for the CaseActor's ``Create(VulnerabilityCase)`` /
-    ``Announce(CaseLedgerEntry)`` fan-out, which seeds each participant's replica
+    ``Add(CaseLedgerEntry)`` fan-out, which seeds each participant's replica
     in a real deployment.
 
     The CaseActor's own replica matters as much as the participants':
@@ -719,7 +729,7 @@ def seed_replicas_for_case_participants(
             f" ({getattr(source_dl, 'actor_id', '<unknown>')})"
         )
 
-    seeded: dict[str, Any] = {}
+    seeded: dict[str, SqliteDataLayer] = {}
     own = getattr(source_dl, "actor_id", None)
     for actor_id in getattr(case, "actor_participant_index", {}):
         if actor_id == own:

@@ -20,7 +20,7 @@ writes nothing and sends nothing (EMB-16-002, #4148).  Each test runs in the
 executing actor's own store (BT-05-005).
 """
 
-from typing import cast
+from typing import Any, cast
 
 import py_trees
 import pytest
@@ -57,11 +57,14 @@ from vultron.core.models.activity import VultronActivity
 from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.case_ledger_entry import CaseLedgerEntry
 from vultron.core.models.case_participant import CaseParticipant
+from vultron.core.models.embargo_apply import EmbargoCaseFile
 from vultron.core.models.embargo_consent import EmbargoConsent
+from vultron.core.models.embargo_register import RegisterChange
 from vultron.core.models.events.base import MessageSemantics
 from vultron.core.models.received_activity_record import (
     ReceivedActivityRecord,
 )
+from vultron.core.ports.case_persistence import CasePersistence
 from vultron.core.states.em import EM
 from vultron.core.states.participant_embargo_consent import (
     EmbargoConsentState,
@@ -107,7 +110,7 @@ def _proposed_case(
         # The participant's Invite, held as the CASE_MANAGER's intake
         # archived it, never under the id its sender chose (DL-06-006).
         archive_received(dl, invite)
-        propose(case, embargo.id_)
+        propose(case, embargo)
         proposals[embargo.id_] = invite.id_
     if indexed:
         case.pending_embargo_proposal_index = dict(proposals)
@@ -174,7 +177,7 @@ def _own_proposal_case(
         # Ledgered, not sent, so it names the CASE_MANAGER (ADR-0205).
         invitee=CASE_MANAGER_ACTOR,
     )
-    propose(case, embargo.id_)
+    propose(case, embargo)
     case.pending_embargo_proposal_index = {embargo.id_: invite_id}
     dl.save(case)
     write_consent_rows(dl, case)
@@ -225,7 +228,7 @@ def _abandonment_entries(
         entry
         for entry in dl.list_objects("CaseLedgerEntry")
         if isinstance(entry, CaseLedgerEntry)
-        and entry.case_id == case_id
+        and entry.context == case_id
         and str(entry.semantic_type) in _ABANDONMENT_TYPES
     ]
 
@@ -235,7 +238,7 @@ def _abandonment_entries(
 @pytest.mark.spec("BT-17-001")
 @pytest.mark.spec("MSM-02-006")
 @pytest.mark.spec("EMB-16-003")
-def test_the_manager_abandons_every_open_proposal_and_commits_each():
+def test_the_manager_abandons_every_open_proposal_and_commits_each() -> None:
     case, dl, proposals = _proposed_case("abandon-mgr")
 
     assert _run(dl, case.id_, CASE_MANAGER_ACTOR) == Status.SUCCESS
@@ -258,7 +261,9 @@ def test_the_manager_abandons_every_open_proposal_and_commits_each():
 
 @pytest.mark.spec("EMB-16-001")
 @pytest.mark.spec("CLP-07-015")
-def test_the_manager_withdraws_each_invite_it_relayed_after_the_reject():
+def test_the_manager_withdraws_each_invite_it_relayed_after_the_reject() -> (
+    None
+):
     """The Reject cancels the proposal; one Undo per relayed Invite follows.
 
     Only the proposal the Undo relays were for gets them, and the other
@@ -292,7 +297,7 @@ def test_the_manager_withdraws_each_invite_it_relayed_after_the_reject():
 
 
 @pytest.mark.spec("EMB-16-001")
-def test_the_manager_withdraws_its_own_proposal_with_an_undo():
+def test_the_manager_withdraws_its_own_proposal_with_an_undo() -> None:
     """An Invite one sent is withdrawn, not declined (ADR-0152): the Undo of
     the CASE_MANAGER's own proposal carries the cancel."""
     case, dl, embargo_id, invite_id = _own_proposal_case("abandon-own")
@@ -311,7 +316,7 @@ def test_the_manager_withdraws_its_own_proposal_with_an_undo():
 
 @pytest.mark.spec("BT-17-016")
 @pytest.mark.spec("CLP-10-032")
-def test_the_manager_queues_nothing_to_itself():
+def test_the_manager_queues_nothing_to_itself() -> None:
     """Every replica learns the abandonment from the entry; the ER itself is
     addressed to nobody, and nothing the manager queues names it."""
     case, dl, _proposals = _proposed_case("abandon-self")
@@ -339,7 +344,7 @@ def _consents(
 @pytest.mark.spec("EP-09-008")
 @pytest.mark.parametrize("indexed", [True, False])
 @pytest.mark.spec("EMB-16-006")
-def test_a_non_manager_neither_writes_nor_asks(indexed: bool):
+def test_a_non_manager_neither_writes_nor_asks(indexed: bool) -> None:
     """The manager abandons on its own P/X/A detection (#4148).
 
     Not even an unanswerable proposal (no indexed Invite) fails the arm:
@@ -361,7 +366,7 @@ def test_a_non_manager_neither_writes_nor_asks(indexed: bool):
 
 @pytest.mark.spec("CM-18-005")
 @pytest.mark.spec("MSM-07-016")
-def test_the_managers_abandonment_changes_no_consent():
+def test_the_managers_abandonment_changes_no_consent() -> None:
     """The abandonment declines nobody: no participant's consent moves.
 
     The non-manager side sends no ``Reject`` at all
@@ -380,7 +385,7 @@ def test_the_managers_abandonment_changes_no_consent():
 
 
 @pytest.mark.spec("EMB-18-003")
-def test_a_proposal_naming_no_invite_fails_before_anything_moves():
+def test_a_proposal_naming_no_invite_fails_before_anything_moves() -> None:
     """No ER can answer a proposal with no Invite (MSM-02-006)."""
     case, dl, proposals = _proposed_case("abandon-unindexed", indexed=False)
 
@@ -395,7 +400,7 @@ def test_a_proposal_naming_no_invite_fails_before_anything_moves():
 
 @pytest.mark.spec("EMB-16-001")
 @pytest.mark.spec("MSM-02-006")
-def test_an_unreadable_invite_fails_before_anything_moves():
+def test_an_unreadable_invite_fails_before_anything_moves() -> None:
     """An indexed Invite missing from the store fails the read, not the
     commit: failing after the EM write would leave the manager at NONE with
     no entry for any replica."""
@@ -430,7 +435,9 @@ def _fail_commits_after(monkeypatch: pytest.MonkeyPatch, allowed: int) -> None:
 
 @pytest.mark.spec("CLP-07-013")
 @pytest.mark.spec("EMB-16-001")
-def test_a_failed_commit_leaves_the_case_unchanged(monkeypatch):
+def test_a_failed_commit_leaves_the_case_unchanged(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """AC-3: no ER commits, so no proposal is cancelled (#4442)."""
     case, dl, proposals = _proposed_case("abandon-commit-fails")
     before = cast(VulnerabilityCase, dl.read(case.id_)).model_dump(mode="json")
@@ -448,7 +455,9 @@ def test_a_failed_commit_leaves_the_case_unchanged(monkeypatch):
 @pytest.mark.spec("CLP-07-015")
 @pytest.mark.spec("EP-09-007")
 @pytest.mark.spec("EMB-16-004")
-def test_a_later_failed_commit_abandons_no_proposal(monkeypatch):
+def test_a_later_failed_commit_abandons_no_proposal(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """The first ER commits and the second fails: the abandonment is one
     transaction (ADR-0146), so neither ER, nor the stored rejection, nor any
     cancel is kept, and the CASE_MANAGER holds what it held before.
@@ -470,7 +479,9 @@ def test_a_later_failed_commit_abandons_no_proposal(monkeypatch):
 @pytest.mark.spec("CLP-07-015")
 @pytest.mark.spec("EMB-16-001")
 @pytest.mark.spec("EMB-16-004")
-def test_a_failed_undo_keeps_no_part_of_the_abandonment(monkeypatch):
+def test_a_failed_undo_keeps_no_part_of_the_abandonment(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """The Reject commits and the Undo of a relayed Invite fails: the
     abandonment is one transaction (ADR-0146), so neither is kept."""
     case, dl, proposals = _proposed_case("abandon-undo-fails", days=(60,))
@@ -490,7 +501,9 @@ def test_a_failed_undo_keeps_no_part_of_the_abandonment(monkeypatch):
 
 @pytest.mark.spec("CLP-07-013")
 @pytest.mark.spec("EMB-18-001")
-def test_a_cancel_the_register_refuses_commits_no_entry(monkeypatch):
+def test_a_cancel_the_register_refuses_commits_no_entry(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """The pre-check runs the register's own rule, not a copy of it.
 
     A register that would refuse the second proposal's cancel step refuses
@@ -504,7 +517,9 @@ def test_a_cancel_the_register_refuses_commits_no_entry(monkeypatch):
     before = cast(VulnerabilityCase, dl.read(case.id_)).model_dump(mode="json")
     original = VulnerabilityCase.apply_embargo_register_step
 
-    def _refuse_second(self, changes, **kwargs):
+    def _refuse_second(
+        self: VulnerabilityCase, changes: list[RegisterChange], **kwargs: Any
+    ) -> None:
         if any(change.embargo_id == second for change in changes):
             raise VultronInvalidStateTransitionError("simulated refusal")
         return original(self, changes, **kwargs)
@@ -523,7 +538,7 @@ def test_a_cancel_the_register_refuses_commits_no_entry(monkeypatch):
 
 
 @pytest.mark.spec("CLP-07-013")
-def test_each_cancel_follows_its_own_entry():
+def test_each_cancel_follows_its_own_entry() -> None:
     """Commit, then write, per proposal: the ledger holds each ER before the
     cancel it records is in the case (CLP-07-013)."""
     from vultron.core.behaviors.embargo import copy_commit
@@ -532,7 +547,11 @@ def test_each_cancel_follows_its_own_entry():
     order: list[tuple[str, object]] = []
     original = copy_commit.save_case_file
 
-    def _spy(datalayer, before, after):
+    def _spy(
+        datalayer: CasePersistence,
+        before: EmbargoCaseFile,
+        after: EmbargoCaseFile,
+    ) -> None:
         order.append(("cancel", len(_abandonment_entries(dl, case.id_))))
         return original(datalayer, before, after)
 
@@ -575,7 +594,7 @@ def _read_back() -> dict[str, str]:
     )
 
 
-def test_read_maps_every_open_proposal_to_its_invite_in_record_order():
+def test_read_maps_every_open_proposal_to_its_invite_in_record_order() -> None:
     case, dl, proposals = _proposed_case("abandon-read", days=(60, 15, 30))
     setup_blackboard(dl, actor_id=CASE_MANAGER_ACTOR)
 
@@ -584,7 +603,7 @@ def test_read_maps_every_open_proposal_to_its_invite_in_record_order():
     assert list(_read_back().items()) == list(proposals.items())
 
 
-def test_read_fails_and_clears_the_key_when_nothing_is_open():
+def test_read_fails_and_clears_the_key_when_nothing_is_open() -> None:
     case, dl, _proposals = _proposed_case("abandon-none", days=())
     setup_blackboard(dl, actor_id=CASE_MANAGER_ACTOR)
     py_trees.blackboard.Blackboard.set(
@@ -597,7 +616,7 @@ def test_read_fails_and_clears_the_key_when_nothing_is_open():
     assert _read_back() == {}
 
 
-def test_read_names_the_proposal_with_no_invite():
+def test_read_names_the_proposal_with_no_invite() -> None:
     case, dl, proposals = _proposed_case("abandon-ghost", indexed=False)
     setup_blackboard(dl, actor_id=CASE_MANAGER_ACTOR)
 
@@ -607,7 +626,7 @@ def test_read_names_the_proposal_with_no_invite():
         assert embargo_id in node.feedback_message
 
 
-def test_read_names_the_invite_it_cannot_read():
+def test_read_names_the_invite_it_cannot_read() -> None:
     case, dl, proposals = _proposed_case("abandon-unread")
     missing = list(proposals.values())[-1]
     _drop(dl, missing)

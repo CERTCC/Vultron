@@ -10,7 +10,7 @@ Detailed criteria consumed during execution. Referenced from SKILL.md.
 informational for execute. The local gate's scope comes from `targeted-tests`
 (SKILL.md Phase 5 Step 3), which gates these integration-bearing paths by
 their importers, integration-marked ones included, and never escalates on
-them (PAD-18-012, ADR-0209):
+them (PAD-18-012, ADR-0221):
 
 - `vultron/demo/` — any demo script or orchestration file
 - `integration_tests/` — any integration test file
@@ -21,10 +21,9 @@ them (PAD-18-012, ADR-0209):
 
 No gate reports `full`, and none runs the full suite, whatever paths the
 diff touches (PAD-18-003). Shared test infrastructure — `conftest.py`, test
-fixtures, factories, helpers or data files outside `test/architecture/` and
-`test/metadata/`, `pyproject.toml`, `uv.lock`, and `vultron/__init__.py` —
-is named on stderr as a path no targeted set bounds, and the gate is still
-the set it could select plus the always-selected directories (PAD-18-012).
+fixtures, factories, helpers or data files, `pyproject.toml`, `uv.lock`, and
+`vultron/__init__.py` — is named on stderr as a path no targeted set bounds,
+and the gate is still the set it could select (PAD-18-012).
 CI's required full run covers the reach beyond it.
 
 The docker-driven scripts under `integration_tests/` are not pytest tests; CI
@@ -197,9 +196,9 @@ reports `BEHIND` is updated on GitHub with `gh pr update-branch`, a clean
 merge no agent has to test. Otherwise the branch is left behind its base, even
 when the base changed files the PR also changes: CI already tests the PR
 merged into its base on every push, no repository rule requires up-to-date
-branches (ADR-0209), and the merger refreshes an overlapping PR on GitHub
+branches (ADR-0221), and the merger refreshes an overlapping PR on GitHub
 right before merging it, so CI tests it against the base it lands on
-(PAD-18-009, ADR-0209).
+(PAD-18-009, ADR-0221).
 
 The check runs after all fixes, before the local gate. Three reasons:
 
@@ -212,7 +211,7 @@ The check runs after all fixes, before the local gate. Three reasons:
    it, and its importers and mirror tests run. The rest of the merge changed no
    line the PR wrote; CI on the push runs both suites against the merged
    tree. A semantic conflict between files neither side shares is not caught
-   here either; CI on `main` catches it after merge (ADR-0209).
+   here either; CI on `main` catches it after merge (ADR-0221).
 
 ### Merge, do not rewrite
 
@@ -330,22 +329,29 @@ If the comment asks "why X instead of Y":
 
 File: `.claude/pr-{number}-execute.json`
 
+This section is the artifact's one definition. `pr-verify` reads the artifact
+by it and cites it rather than restating it.
+`vultron/metadata/planning/execute_artifact.py` is its executable form: the
+`execute-artifact check` command refuses an artifact that does not match it,
+naming every wrong field. `test/metadata/test_execute_artifact.py` fails when
+this section and the model disagree. Change both together.
+
 ```json
 {
   "schema_version": "1.0",
   "pr_number": 1234,
   "timestamp": "2026-01-01T00:00:00Z",
   "integration_tests_run": true,
-  "final_ci_status": "passing",  // "passing" | "failing" | "timeout"
+  "final_ci_status": "passing",
   "suite_runs": {
-    "full": 0,          // always 0: no gate makes a full local run
-    "targeted": 2       // includes create-pr's first-push run, when it ran
+    "full": 0,
+    "targeted": 2
   },
   "merge_state": {
     "base_ref": "main",
     "conflict_free": true,
     "merge_required": true,
-    "merge_reason": "conflicting",  // "conflicting" | "behind" | "deferred" | null
+    "merge_reason": "conflicting",
     "overlap_paths": ["vultron/core/models/case/case.py", "uv.lock"],
     "sync_commit_ref": "def5678",
     "conflicts_resolved": ["vultron/core/models/case/case.py", "uv.lock"],
@@ -385,6 +391,14 @@ File: `.claude/pr-{number}-execute.json`
       "comment_resolution": "'also' excursion — filed #999 and fixed it in this PR; PR closes #999."
     },
     {
+      "finding_id": "phase5-draft-lifecycle-unwired-0",
+      "outcome": "deferred-ask",
+      "commit_ref": "abc1234",
+      "issue_number": 1000,
+      "skip_reason": null,
+      "comment_resolution": "Applied the verification fix in abc1234; the remaining obligation went to #1000, which you approved."
+    },
+    {
       "finding_id": "phase9-docs-line-placeholder-0",
       "outcome": "fixed",
       "commit_ref": null,
@@ -394,22 +408,48 @@ File: `.claude/pr-{number}-execute.json`
       "comment_resolution": "Replaced the placeholder with `Docs: no docs impact — internal refactor`."
     }
   ],
-  "execute_comment_url": "https://github.com/CERTCC/Vultron/pull/1234#issuecomment-..."
+  "execute_comment_url": "https://github.com/CERTCC/Vultron/pull/1234#issuecomment-1234567890"
 }
 ```
+
+The example is strict JSON: it carries no comments, so the test can parse it.
+The field meanings are in the tables below. Booleans are JSON `true` and
+`false`, and numbers are JSON numbers: the check refuses `"true"` or `"1234"`,
+which `pr-verify` would not read as `true` or `1234`.
+
+| Field | Meaning |
+|---|---|
+| `schema_version` | The string `"1.0"`, never the integer `1` |
+| `final_ci_status` | `"passing"`, `"failing"` or `"timeout"` (Phase 5's exit) |
+| `merge_state`, `docs_refresh` | Required on every artifact: execute runs Phase 5 and Phase 3b on every PR, a halted run's included (SKILL.md § "A halted run") |
+| `results` | One entry per triage finding, keyed by the triage `id` as `finding_id`. Never `findings`, which is the triage artifact's key |
+| `execute_comment_url` | `null` until Phase 6 posts the summary, then the URL `post-pr-comment.sh` printed for that comment. The check refuses a URL that is not a comment on this PR |
 
 ### Outcome Values
 
 | Value | Meaning |
 |---|---|
 | `fixed` | Applied inline; commit_ref recorded. `issue_number` is `null` for a plain `fix-now`, or set for a `fix-now-file` excursion the PR closes |
-| `deferred-ask` | Gate 1: issue filed, a measured remainder presented, and the user **explicitly approved** deferral. Silence does not produce this outcome — silence produces `fixed` |
-| `halted` | PR held: a Gate 2 inversion the user did not resolve, or a Gate 1 item that could not be finished and has no approval to defer; PR set to draft/blocked; pipeline stopped |
+| `deferred-ask` | Gate 1: the remainder has an issue (filed now, or an open one that already owns the work), and the user **explicitly approved** deferral. `issue_number` is required. Silence does not produce this outcome — silence produces `fixed` |
+| `halted` | PR held: a Gate 2 inversion the user did not resolve, a queued decision that holds its PR (`deciding-and-queuing.md` § 7), or a Gate 1 item that could not be finished and has no approval to defer. PR set to draft/blocked and not marked ready; the run finishes its other work and writes this artifact (SKILL.md § "A halted run") |
 | `skipped` | Could not address (e.g., unresolved conflict, pre-existing failure filed with evidence); skip_reason explains why |
 
 `fix_kind` is `"code"` (the default when absent) or `"pr-body"`. A
 `pr-body` fix changed only the PR body, so it has `commit_ref: null`;
 `pr-verify` checks it against the live body instead of a commit.
+
+Each outcome needs its evidence, and `execute-artifact check` refuses a result
+without it: `fixed` needs a `commit_ref` (a `pr-body` fix needs `null`),
+`deferred-ask` needs an `issue_number`, and `skipped` needs a `skip_reason`.
+
+These four values are the complete set. Record a result that seems to need
+another value as follows:
+
+| Result | Record it as |
+|---|---|
+| Part of the fix applied, part not | The unapplied part decides. With approval to defer it, `deferred-ask` with the applied commit as `commit_ref` and the remainder's issue as `issue_number`. Without approval, finish it (`fixed`) or `halted` |
+| The user or the owner decided the work belongs to another open issue | `deferred-ask` with that issue's number. Their decision is the approval. Cite it in `comment_resolution` |
+| Left as it is, with no such decision | Not a result: an IMPROVE is fixed in this session. Fix it (`fixed`) or hold the PR (`halted`) |
 
 There is no standalone `filed` outcome — filing a record is not an endpoint.
 A filed finding is either `fixed` (the PR closes it) or `deferred-ask`
@@ -417,8 +457,10 @@ A filed finding is either `fixed` (the PR closes it) or `deferred-ask`
 § "Filing Is Not Deferring".
 
 **Integrity check**: `len(results)` must equal `len(triage.findings)`. Every
-finding must have an outcome. `pr-verify` checks this count and warns if they
-diverge (indicating execute was interrupted before completion).
+finding must have an outcome, and only one: the check refuses a repeated
+`finding_id`, which would hide a missing result from that count. `pr-verify`
+checks this count and warns if they diverge (indicating execute was
+interrupted before completion).
 
 ### `merge_state` Fields
 
@@ -435,25 +477,27 @@ diverge (indicating execute was interrupted before completion).
 | `merge_state_status_after_sync` | `mergeStateStatus` from the same call |
 | `undrafted` | `true` if execute ran `gh pr ready` on CI green (PAD-18-029), dropping `needs-rebase` if the PR carried one |
 
-`merge_state` is **required**. `pr-verify` treats a missing block, a
-`conflict_free` that is not `true`, or a `merge_required: true` with a null
-`sync_commit_ref` as `UNSYNCED-EXECUTE` — an execute run that never established
-the PR was conflict-free cannot produce a READY-TO-MERGE verdict. Containing the
+`merge_state` is **required**: `execute-artifact check` refuses an artifact
+without it. `pr-verify` Phase 1 step 5 reads its values for `UNSYNCED-EXECUTE`.
+`conflict_free` and `sync_commit_ref` must record what Phase 5 established,
+because an execute run that never established the PR was conflict-free cannot
+produce a READY-TO-MERGE verdict. Containing the
 base tip is **not** required (PAD-18-005): a branch that is behind but neither
 conflicts nor is reported `BEHIND` by GitHub is conflict-free, and a deferred
 overlap (`merge_reason: "deferred"`, `sync_commit_ref: null`) is not a merge
 that never happened.
 
 `integration_tests_run` is `true` when a gate run in Phase 5 selected a test
-file carrying the `integration` marker. Every gate carries `-m ""`, so a
-selected integration test runs (PAD-18-011); no gate selects the whole suite.
+file carrying the `integration` marker. Every gate carries `-m 'not ci_only'`,
+so a selected integration test runs (PAD-18-011); no gate selects the whole
+suite.
 
 ### `suite_runs` Fields and the Suite runs count
 
 | Field | Meaning |
 |---|---|
 | `full` | Full-suite local runs this PR has cost. Always `0`: no gate can make one (PAD-18-003, PAD-18-008, PAD-18-015). The field stays because merged comments and velocity reporting parse it (PAD-18-016) |
-| `targeted` | Targeted-set gate runs this PR has cost, including `create-pr`'s first-push run **only when it ran** (PAD-18-016) |
+| `targeted` | Targeted-set gate runs this PR has cost, including `create-pr`'s first-push run **only when it ran**; a no-test `echo` gate is not a run (PAD-18-016) |
 
 Derivation, so the count is cumulative across every execute run on the PR:
 
@@ -486,9 +530,11 @@ any other wording is counted as absent.
 | `docs_commit_refs` | SHAs of every `docs: sync docs/ …` commit execute made (Phase 3b and after CI fixes); `[]` when none |
 | `docs_line` | The PR body's `Docs:` line as execute left it |
 
-`docs_refresh` is **required** for implementation and bug-fix PRs. `pr-verify`
-reads it to check that the `Docs:` line is not stale relative to the fix
-commits.
+`docs_refresh` is **required** on every artifact: `execute-artifact check`
+refuses one without it. `docs_line` is `null` only when the PR body carries no
+`Docs:` line, as on a docs-only PR. `pr-verify` Phase 3b reads the block, on
+implementation and bug-fix PRs, to check that the `Docs:` line is not stale
+relative to the fix commits.
 
 ---
 

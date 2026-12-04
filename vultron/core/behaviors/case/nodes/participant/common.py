@@ -168,9 +168,8 @@ def resolve_participant_pxa_state(
         )
         if isinstance(pxa_state, CS_pxa):
             return pxa_state
-    try:
-        current_status = case.current_status
-    except AttributeError, ValueError:
+    current_status = case.current_status_or_none
+    if current_status is None:
         return CS_pxa.pxa
     case_pxa = getattr(getattr(current_status, "pxa", None), "state", None)
     return case_pxa if isinstance(case_pxa, CS_pxa) else CS_pxa.pxa
@@ -190,6 +189,11 @@ class ParticipantTransitionContext(NamedTuple):
     current_d: CS_d | None
     current_pxa: CS_pxa
     actor_roles: list[CVDRole]
+    #: The status the write follows: the participant's latest, or the last
+    #: status the trigger already stored for it (``context_after_followed``).
+    #: A write that supplies no tracking IDs keeps this status's set
+    #: (CM-35-004).  ``None`` when the participant has no status yet.
+    previous_status: ParticipantStatus | None = None
 
 
 def resolve_participant_transition_context(
@@ -220,6 +224,11 @@ def resolve_participant_transition_context(
             list(participant.roles)
             if isinstance(participant, CaseParticipant)
             else []
+        ),
+        previous_status=(
+            participant.participant_status
+            if isinstance(participant, CaseParticipant)
+            else None
         ),
     )
 
@@ -260,6 +269,7 @@ def context_after_followed(
         current_rm=last.rm.state,
         current_vf=last.vf.state if last.vf is not None else None,
         current_d=last.d.state if last.d is not None else None,
+        previous_status=last,
     )
 
 

@@ -47,12 +47,12 @@ exchanged (ADR-0114): the invitee's ``Accept(Invite)`` is already the entry for
 the consent row it signs and its ``joined`` mark, and a replica applies those
 through the same functions (``vultron.core.participants.stub_reply``).  The
 record's creation is the CASE_MANAGER's own act and has its own
-``create_case_participant`` entry, committed when the stub Invite was sent.  The
+``add_case_participant_to_case`` entry, committed when the stub Invite was sent.  The
 vendor's VF status is a CASE_MANAGER-written object with its own id and times, so
 ``CommitInviteeAcceptEntriesNode`` commits it as an
 ``add_participant_status_to_participant`` entry.  No ``Add(CaseParticipant)``
-follows and no ``add_case_participant`` entry is committed: that message now
-means reinstatement only (CM-31-012, ADR-0116).
+follows and no ``add_case_participant`` entry is committed (CM-31-012,
+ADR-0114).
 The same handler runs on any actor that holds a copy of the Accept, so the
 effects sit behind a role gate and a receiver that is not the case's
 CASE_MANAGER does nothing (#3752).
@@ -234,7 +234,8 @@ def create_accept_invite_actor_to_case_tree(
         # An invitee the case already records as closed (its stub Reject was
         # applied) may act on nothing further: its Accept would join a
         # participant whose RM is terminal (CM-23-018, CM-11-015).
-        closed_sender=ClosedSenderCheck(sender_id=invitee_id),
+        # The door declares that refusal (HP-01-003).
+        closed_sender=ClosedSenderCheck(sender_id=invitee_id, closes=False),
         sender_rule=sender_rule,
         sender_context=SenderCheckContext(
             sender_id=invitee_id,

@@ -3,7 +3,7 @@
 
 import logging
 from datetime import UTC, datetime, timedelta
-from typing import cast
+from typing import Never, cast
 from unittest.mock import MagicMock
 
 import py_trees
@@ -33,8 +33,10 @@ from vultron.core.behaviors.sync.reject_tree import (
 )
 from vultron.core.models._helpers import clock as helpers_clock
 from vultron.core.models.activity import VultronActivity
+from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.case_ledger import HashChainLedgerRecord
 from vultron.core.models.case_ledger_entry import CaseLedgerEntry
+from vultron.core.models.case_participant import CaseParticipant
 from vultron.core.models.events.sync import RejectLogEntryReceivedEvent
 from vultron.core.models.received_activity_record import (
     ReceivedActivityRecord,
@@ -45,7 +47,7 @@ from vultron.core.use_cases.received.sync import (
     RejectLedgerEntryReceivedUseCase,
 )
 from vultron.demo.determinism import SteppingClock
-from vultron.errors import VultronError, VultronValidationError
+from vultron.errors import VultronRefusalError, VultronValidationError
 from vultron.wire.as2.factories import reject_log_entry_activity
 from vultron.wire.as2.vocab.objects.case_ledger_entry import (
     as_CaseLedgerEntry as WireCaseLedgerEntry,
@@ -61,7 +63,7 @@ _ZERO_HASH: str = "0" * 64  # arbitrary prev_log_hash for test chains
 
 
 @pytest.fixture
-def datalayer():
+def datalayer() -> SqliteDataLayer:
     return SqliteDataLayer(
         "sqlite:///:memory:",
         actor_id=OWNER_ACTOR_ID,
@@ -69,11 +71,13 @@ def datalayer():
 
 
 @pytest.fixture
-def bridge(datalayer):
+def bridge(datalayer: SqliteDataLayer) -> BTBridge:
     return BTBridge(datalayer=datalayer)
 
 
-def _seed_case(datalayer, *, extra_participants: tuple[str, ...] = ()):
+def _seed_case(
+    datalayer: SqliteDataLayer, *, extra_participants: tuple[str, ...] = ()
+) -> VulnerabilityCase:
     """Store the case, OWNER_ACTOR_ID its CASE_MANAGER, in *datalayer*.
 
     PEER_ID, the Reject's sender, is a joined participant; each of
@@ -120,7 +124,7 @@ def _seed_case(datalayer, *, extra_participants: tuple[str, ...] = ()):
 
 
 @pytest.fixture
-def case_manager_case(datalayer):
+def case_manager_case(datalayer: SqliteDataLayer) -> VulnerabilityCase:
     """A case in which OWNER_ACTOR_ID holds CASE_MANAGER.
 
     Every test in this module needs it, for two reasons.  Every effect sits
@@ -192,7 +196,7 @@ def _make_event(
 
 
 @pytest.mark.spec("SYNC-15-015")
-def test_create_reject_log_entry_tree_returns_sequence():
+def test_create_reject_log_entry_tree_returns_sequence() -> None:
     tree = create_reject_log_entry_tree(
         CASE_ID,
         sender_rule=RejectLedgerEntryReceivedUseCase.sender_entitlement,
@@ -207,7 +211,9 @@ def test_create_reject_log_entry_tree_returns_sequence():
         "ActivityAddressedToReceiverNode",
         "ActivityNotSeenBeforeNode",
         "ReceivedPathNode",
-        "SenderIsActiveLedgerParticipant",
+        # The guard, in the stage that answers a refused participant
+        # (CLP-10-085).
+        "SenderGuardStage",
         "IntakeReceivedActivityNode",
         "FindCaseActor",
         "AnswerRejectIfCaseManager",
@@ -243,8 +249,10 @@ def test_create_reject_log_entry_tree_returns_sequence():
 @pytest.mark.spec("SYNC-04-001")
 @pytest.mark.spec("SYNC-04-002")
 def test_reject_tree_updates_replication_state_and_replays_entries(
-    bridge, datalayer, case_manager_case
-):
+    bridge: BTBridge,
+    datalayer: SqliteDataLayer,
+    case_manager_case: VulnerabilityCase,
+) -> None:
     first_entry = _make_entry(0)
     second_entry = _make_entry(1, first_entry.entry_hash)
     datalayer.save(first_entry)
@@ -271,14 +279,14 @@ def test_reject_tree_updates_replication_state_and_replays_entries(
         updated_at=ACT_AT,
     ).id_
     state = datalayer.read(state_id)
-    assert state is not None
+    assert isinstance(state, VultronReplicationState)
     assert state.last_acknowledged_hash == first_entry.entry_hash
-    sync_port.send_announce_log_entry.assert_called_once()
+    sync_port.send_add_log_entry.assert_called_once()
     assert isinstance(
         datalayer.read(ReceivedActivityRecord.build_id(event.activity_id)),
         ReceivedActivityRecord,
     )
-    call_kwargs = sync_port.send_announce_log_entry.call_args.kwargs
+    call_kwargs = sync_port.send_add_log_entry.call_args.kwargs
     assert call_kwargs["entry"].id_ == second_entry.id_
     # The CASE_MANAGER and the executing actor are necessarily the same id here:
     # the guarded announce gates on the *executing* actor holding the role, so a
@@ -294,8 +302,10 @@ def test_reject_tree_updates_replication_state_and_replays_entries(
 
 @pytest.mark.spec("SYNC-03-002")
 def test_reject_tree_replays_all_entries_when_hash_not_found(
-    bridge, datalayer, case_manager_case
-):
+    bridge: BTBridge,
+    datalayer: SqliteDataLayer,
+    case_manager_case: VulnerabilityCase,
+) -> None:
     first_entry = _make_entry(0)
     second_entry = _make_entry(1, first_entry.entry_hash)
     datalayer.save(first_entry)
@@ -315,14 +325,15 @@ def test_reject_tree_replays_all_entries_when_hash_not_found(
     )
 
     assert result.status == Status.SUCCESS
-    assert sync_port.send_announce_log_entry.call_count == 2
+    assert sync_port.send_add_log_entry.call_count == 2
 
 
 @pytest.mark.spec("SYNC-15-015")
 @pytest.mark.spec("SYNC-15-005")
+@pytest.mark.spec("RF-08-005")
 def test_genesis_reject_queues_announce_vulnerability_case(
-    datalayer, case_manager_case
-):
+    datalayer: SqliteDataLayer, case_manager_case: VulnerabilityCase
+) -> None:
     """When last_accepted_hash='', AnnounceVulnerabilityCase is sent before
     entry replay so the peer can anchor its hash chain (SYNC-15-015).
     """
@@ -358,13 +369,17 @@ def test_genesis_reject_queues_announce_vulnerability_case(
     call_kwargs = trigger_activity.announce_vulnerability_case.call_args.kwargs
     assert call_kwargs["case_id"] == CASE_ID
     assert call_kwargs["to"] == [PEER_ID]
+    # The copy answers the genesis Reject (RF-08-005, ADR-0204).
+    assert call_kwargs["in_reply_to"] == event.activity_id
 
 
 @pytest.mark.spec("SYNC-15-015")
 @pytest.mark.spec("EMB-18-003")
 def test_genesis_reject_logs_an_unbuildable_announce_at_error(
-    datalayer, case_manager_case, caplog: pytest.LogCaptureFixture
-):
+    datalayer: SqliteDataLayer,
+    case_manager_case: VulnerabilityCase,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
     """An announce the sender cannot build from its own records is an ERROR.
 
     The trigger adapter refuses to send a case naming an embargo its store
@@ -410,8 +425,10 @@ def test_genesis_reject_logs_an_unbuildable_announce_at_error(
 
 @pytest.mark.spec("SYNC-15-015")
 def test_genesis_reject_without_trigger_port_still_succeeds(
-    bridge, datalayer, case_manager_case
-):
+    bridge: BTBridge,
+    datalayer: SqliteDataLayer,
+    case_manager_case: VulnerabilityCase,
+) -> None:
     """Missing trigger port is a WARNING, not a FAILURE — replay continues
     (SYNC-15-015 is best-effort; replay remains the backstop).
     """
@@ -436,8 +453,8 @@ def test_genesis_reject_without_trigger_port_still_succeeds(
 
 @pytest.mark.spec("SYNC-15-015")
 def test_non_genesis_reject_skips_announce_vulnerability_case(
-    datalayer, case_manager_case
-):
+    datalayer: SqliteDataLayer, case_manager_case: VulnerabilityCase
+) -> None:
     """When last_accepted_hash is non-empty the node is a no-op — the peer
     already has the case and does not need re-seeding (SYNC-15-015).
     """
@@ -478,8 +495,8 @@ def test_non_genesis_reject_skips_announce_vulnerability_case(
 
 @pytest.mark.spec("SYNC-15-014")
 def test_genesis_announce_skipped_when_replay_rate_limited(
-    datalayer, case_manager_case
-):
+    datalayer: SqliteDataLayer, case_manager_case: VulnerabilityCase
+) -> None:
     """A genesis Reject the replay guard suppresses sends no case either.
 
     The case pre-seed exists to anchor the replay that follows it; while that
@@ -527,15 +544,17 @@ def test_genesis_announce_skipped_when_replay_rate_limited(
 @pytest.mark.spec("SYNC-15-003")
 @pytest.mark.spec("SYNC-15-009")
 def test_repeated_reject_at_same_hash_does_not_replay_unboundedly(
-    bridge, datalayer, case_manager_case
-):
+    bridge: BTBridge,
+    datalayer: SqliteDataLayer,
+    case_manager_case: VulnerabilityCase,
+) -> None:
     """A peer stuck at the same ``last_accepted_hash`` must not trigger an
     unbounded full-ledger replay on every Reject.
 
     Regression guard for the reject/replay amplification loop: a late-joining
     participant that cannot anchor its hash chain re-Rejects each replayed
     entry, and each Reject previously re-replayed the *entire* ledger.  With a
-    25-entry ledger this produced thousands of Announce activities, starving
+    25-entry ledger this produced thousands of Add activities, starving
     the container until unrelated DataLayer reads timed out.
 
     The first Reject at a given hash SHOULD replay; subsequent Rejects at the
@@ -568,13 +587,15 @@ def test_repeated_reject_at_same_hash_does_not_replay_unboundedly(
 
     # Without a guard this is 10 rounds × 24 missing entries = 240 announces.
     # With the guard only the first round replays.
-    assert sync_port.send_announce_log_entry.call_count == len(entries) - 1
+    assert sync_port.send_add_log_entry.call_count == len(entries) - 1
 
 
 @pytest.mark.spec("SYNC-15-010")
 def test_reject_at_advanced_hash_replays_again(
-    bridge, datalayer, case_manager_case
-):
+    bridge: BTBridge,
+    datalayer: SqliteDataLayer,
+    case_manager_case: VulnerabilityCase,
+) -> None:
     """The guard must not wedge a peer that *is* making progress.
 
     When a peer's ``last_accepted_hash`` advances between Rejects, the replay
@@ -605,14 +626,14 @@ def test_reject_at_advanced_hash_replays_again(
         assert result.status == Status.SUCCESS
 
     # Progress at index 0, 1, 2 → 3 + 2 + 1 = 6 replayed entries.
-    assert sync_port.send_announce_log_entry.call_count == 6
+    assert sync_port.send_add_log_entry.call_count == 6
 
 
 @pytest.mark.spec("ID-04-005")
 @pytest.mark.spec("BT-19-001")
 def test_unknown_case_reject_leaves_replication_state_unchanged(
-    bridge, datalayer
-):
+    bridge: BTBridge, datalayer: SqliteDataLayer
+) -> None:
     """Reject(CaseLedgerEntry) for an unknown case must not write replication state.
 
     FindCaseActorNode must run before UpdateReplicationStateNode so that a
@@ -648,8 +669,10 @@ def test_unknown_case_reject_leaves_replication_state_unchanged(
 
 @pytest.mark.spec("SYNC-15-011")
 def test_reject_at_tail_then_growth_replays_the_new_suffix(
-    bridge, datalayer, case_manager_case
-):
+    bridge: BTBridge,
+    datalayer: SqliteDataLayer,
+    case_manager_case: VulnerabilityCase,
+) -> None:
     """A Reject that needs nothing must not start a cooldown against its position.
 
     Regression guard for the guard itself: the replay position used to be
@@ -682,7 +705,7 @@ def test_reject_at_tail_then_growth_replays_the_new_suffix(
         sync_port=sync_port,
     )
     assert result.status == Status.SUCCESS
-    assert sync_port.send_announce_log_entry.call_count == 0
+    assert sync_port.send_add_log_entry.call_count == 0
 
     # The ledger grows by three entries.
     for index in range(4, 7):
@@ -703,7 +726,7 @@ def test_reject_at_tail_then_growth_replays_the_new_suffix(
         sync_port=sync_port,
     )
     assert result.status == Status.SUCCESS
-    assert sync_port.send_announce_log_entry.call_count == 3
+    assert sync_port.send_add_log_entry.call_count == 3
 
 
 # ---------------------------------------------------------------------------
@@ -724,7 +747,7 @@ def _set_clock(monkeypatch: pytest.MonkeyPatch, seconds: float) -> None:
     )
 
 
-def _five_entry_ledger(datalayer) -> list[CaseLedgerEntry]:
+def _five_entry_ledger(datalayer: SqliteDataLayer) -> list[CaseLedgerEntry]:
     entries = [_make_entry(0)]
     for index in range(1, 5):
         entries.append(_make_entry(index, entries[-1].entry_hash))
@@ -733,7 +756,9 @@ def _five_entry_ledger(datalayer) -> list[CaseLedgerEntry]:
     return entries
 
 
-def _replay_bridge(datalayer) -> tuple[BTBridge, MagicMock, MagicMock]:
+def _replay_bridge(
+    datalayer: SqliteDataLayer,
+) -> tuple[BTBridge, MagicMock, MagicMock]:
     """A bridge with mocked sync and trigger ports, returned with both."""
     from vultron.core.ports.trigger_activity import TriggerActivityPort
 
@@ -773,7 +798,9 @@ def _receive_reject(
     assert result.status == Status.SUCCESS
 
 
-def _replay_record(datalayer) -> tuple[str | None, datetime | None, int]:
+def _replay_record(
+    datalayer: SqliteDataLayer,
+) -> tuple[str | None, datetime | None, int]:
     state = datalayer.read(
         VultronReplicationState(
             case_id=CASE_ID, peer_id=PEER_ID, updated_at=ACT_AT
@@ -790,8 +817,10 @@ def _replay_record(datalayer) -> tuple[str | None, datetime | None, int]:
 @pytest.mark.spec("SYNC-15-003")
 @pytest.mark.spec("CS-13-002")
 def test_a_genesis_replay_is_recorded_and_judged_at_the_acts_instant(
-    datalayer, case_manager_case, monkeypatch
-):
+    datalayer: SqliteDataLayer,
+    case_manager_case: VulnerabilityCase,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """The replay is stamped with the act's instant, and a repeat is judged
     by it: the clock never moves, so only the act's instant can pass the
     ceiling and let the repeat replay again (ADR-0176)."""
@@ -802,12 +831,12 @@ def test_a_genesis_replay_is_recorded_and_judged_at_the_acts_instant(
 
     _receive_reject(bridge, sync_port, entries[0], tail_hash="", at=at)
     assert _replay_record(datalayer)[1] == at
-    assert sync_port.send_announce_log_entry.call_count == 5
+    assert sync_port.send_add_log_entry.call_count == 5
 
     later = at + timedelta(seconds=MAX_REPLAY_COOLDOWN_SECONDS)
     _receive_reject(bridge, sync_port, entries[2], tail_hash="", at=later)
 
-    assert sync_port.send_announce_log_entry.call_count > 5
+    assert sync_port.send_add_log_entry.call_count > 5
     assert _replay_record(datalayer)[1] == later
 
 
@@ -815,28 +844,32 @@ def test_a_genesis_replay_is_recorded_and_judged_at_the_acts_instant(
 @pytest.mark.spec("SYNC-15-022")
 @pytest.mark.spec("SYNC-15-024")
 def test_genesis_reject_for_an_entry_the_last_genesis_replay_sent_is_declined(
-    datalayer, case_manager_case, monkeypatch
-):
+    datalayer: SqliteDataLayer,
+    case_manager_case: VulnerabilityCase,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """Past the 2 s base cooldown but under the ceiling: no replay, no case."""
     entries = _five_entry_ledger(datalayer)
     bridge, sync_port, trigger_activity = _replay_bridge(datalayer)
 
     _set_clock(monkeypatch, 0)
     _receive_reject(bridge, sync_port, entries[0], tail_hash="")
-    assert sync_port.send_announce_log_entry.call_count == 5
+    assert sync_port.send_add_log_entry.call_count == 5
     trigger_activity.announce_vulnerability_case.assert_called_once()
 
     _set_clock(monkeypatch, 30)
     _receive_reject(bridge, sync_port, entries[2], tail_hash="")
 
-    assert sync_port.send_announce_log_entry.call_count == 5
+    assert sync_port.send_add_log_entry.call_count == 5
     trigger_activity.announce_vulnerability_case.assert_called_once()
 
 
 @pytest.mark.spec("SYNC-15-025")
 def test_declined_genesis_reject_leaves_the_replication_record_unchanged(
-    datalayer, case_manager_case, monkeypatch
-):
+    datalayer: SqliteDataLayer,
+    case_manager_case: VulnerabilityCase,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """The declined Reject moves no replay position, time or count."""
     entries = _five_entry_ledger(datalayer)
     bridge, sync_port, _ = _replay_bridge(datalayer)
@@ -854,8 +887,10 @@ def test_declined_genesis_reject_leaves_the_replication_record_unchanged(
 @pytest.mark.spec("SYNC-15-018")
 @pytest.mark.spec("SYNC-15-024")
 def test_genesis_reject_for_an_entry_the_last_genesis_replay_did_not_send_replays(
-    datalayer, case_manager_case, monkeypatch
-):
+    datalayer: SqliteDataLayer,
+    case_manager_case: VulnerabilityCase,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """An entry committed after the genesis replay is not answered by it, so
     its genesis Reject draws the case and the ledger under the cooldown."""
     entries = _five_entry_ledger(datalayer)
@@ -869,7 +904,7 @@ def test_genesis_reject_for_an_entry_the_last_genesis_replay_did_not_send_replay
     _set_clock(monkeypatch, 30)
     _receive_reject(bridge, sync_port, newer, tail_hash="")
 
-    assert sync_port.send_announce_log_entry.call_count == 5 + 6
+    assert sync_port.send_add_log_entry.call_count == 5 + 6
     assert trigger_activity.announce_vulnerability_case.call_count == 2
     position, _, _ = _replay_record(datalayer)
     assert position == ""
@@ -878,14 +913,17 @@ def test_genesis_reject_for_an_entry_the_last_genesis_replay_did_not_send_replay
             case_id=CASE_ID, peer_id=PEER_ID, updated_at=ACT_AT
         ).id_
     )
+    assert isinstance(state, VultronReplicationState)
     assert state.last_genesis_replay_through_index == 5
 
 
 @pytest.mark.spec("SYNC-03-009")
 @pytest.mark.spec("SYNC-15-022")
 def test_a_held_back_genesis_replay_covers_only_the_entries_before_the_hold(
-    datalayer, case_manager_case, monkeypatch
-):
+    datalayer: SqliteDataLayer,
+    case_manager_case: VulnerabilityCase,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """A genesis replay stopped at a broken entry still fails the tree, and
     records as covered only the entries it sent before the hold, so a Reject
     of the broken entry or a later one is not declined."""
@@ -910,12 +948,13 @@ def test_a_held_back_genesis_replay_covers_only_the_entries_before_the_hold(
     )
 
     assert result.status == Status.FAILURE
-    assert sync_port.send_announce_log_entry.call_count == 3
+    assert sync_port.send_add_log_entry.call_count == 3
     state = datalayer.read(
         VultronReplicationState(
             case_id=CASE_ID, peer_id=PEER_ID, updated_at=ACT_AT
         ).id_
     )
+    assert isinstance(state, VultronReplicationState)
     assert state.last_replayed_from_hash == ""
     assert state.last_genesis_replay_through_index == 2
     for rejected_index, declined in ((2, True), (3, False), (4, False)):
@@ -932,44 +971,11 @@ def test_a_held_back_genesis_replay_covers_only_the_entries_before_the_hold(
 
 
 @pytest.mark.spec("SYNC-15-024")
-def test_genesis_reject_naming_no_entry_is_not_declined(
-    datalayer, case_manager_case, monkeypatch
-):
-    """The Reject that names no entry (SYNC-16-027) has no index to compare,
-    so it is answered under the cooldown alone."""
-    entries = _five_entry_ledger(datalayer)
-    bridge, sync_port, trigger_activity = _replay_bridge(datalayer)
-
-    _set_clock(monkeypatch, 0)
-    _receive_reject(bridge, sync_port, entries[0], tail_hash="")
-
-    _set_clock(monkeypatch, 30)
-    event = _make_event(entries[2], tail_hash="").model_copy(
-        update={"object_": None, "target": datalayer.read(CASE_ID)}
-    )
-    assert event.rejected_entry is None
-    py_trees.blackboard.Blackboard.storage.clear()
-    result = run_tree(
-        bridge,
-        tree=create_reject_log_entry_tree(
-            CASE_ID,
-            sender_rule=RejectLedgerEntryReceivedUseCase.sender_entitlement,
-        ),
-        actor_id=OWNER_ACTOR_ID,
-        activity=event,
-        sync_port=sync_port,
-        at=helpers_clock.now_utc(),
-    )
-
-    assert result.status == Status.SUCCESS
-    assert sync_port.send_announce_log_entry.call_count == 10
-    assert trigger_activity.announce_vulnerability_case.call_count == 2
-
-
-@pytest.mark.spec("SYNC-15-024")
 def test_genesis_reject_after_a_replay_from_another_position_is_not_declined(
-    datalayer, case_manager_case, monkeypatch
-):
+    datalayer: SqliteDataLayer,
+    case_manager_case: VulnerabilityCase,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """The skip holds only while the recorded replay position is genesis."""
     entries = _five_entry_ledger(datalayer)
     bridge, sync_port, _ = _replay_bridge(datalayer)
@@ -980,35 +986,39 @@ def test_genesis_reject_after_a_replay_from_another_position_is_not_declined(
     _receive_reject(
         bridge, sync_port, entries[4], tail_hash=entries[2].entry_hash
     )
-    replayed = sync_port.send_announce_log_entry.call_count
+    replayed = sync_port.send_add_log_entry.call_count
     assert replayed == 5 + 2
 
     # The peer lost its copy: genesis again, for an entry already sent.
     _set_clock(monkeypatch, 60)
     _receive_reject(bridge, sync_port, entries[1], tail_hash="")
 
-    assert sync_port.send_announce_log_entry.call_count > replayed
+    assert sync_port.send_add_log_entry.call_count > replayed
 
 
 @pytest.mark.spec("SYNC-15-018")
 def test_genesis_reject_after_the_ceiling_replays_again(
-    datalayer, case_manager_case, monkeypatch
-):
+    datalayer: SqliteDataLayer,
+    case_manager_case: VulnerabilityCase,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """Past the ceiling, a genesis Reject for an entry already sent replays."""
     entries = _five_entry_ledger(datalayer)
     bridge, sync_port, _ = _replay_bridge(datalayer)
 
     _set_clock(monkeypatch, 0)
     _receive_reject(bridge, sync_port, entries[0], tail_hash="")
-    assert sync_port.send_announce_log_entry.call_count == 5
+    assert sync_port.send_add_log_entry.call_count == 5
 
     _set_clock(monkeypatch, MAX_REPLAY_COOLDOWN_SECONDS + 1)
     _receive_reject(bridge, sync_port, entries[2], tail_hash="")
 
-    assert sync_port.send_announce_log_entry.call_count == 10
+    assert sync_port.send_add_log_entry.call_count == 10
 
 
-def _sender_refused(datalayer, event) -> Status:
+def _sender_refused(
+    datalayer: SqliteDataLayer, event: RejectLogEntryReceivedEvent
+) -> Status:
     """Run the reject tree for *event* and assert nothing was written or sent."""
     sync_port = MagicMock(spec=SyncActivityPort)
     trigger_activity = MagicMock()
@@ -1033,7 +1043,7 @@ def _sender_refused(datalayer, event) -> Status:
             case_id=CASE_ID, peer_id=event.actor_id, updated_at=ACT_AT
         ).id_
         assert datalayer.read(state_id) is None
-    sync_port.send_announce_log_entry.assert_not_called()
+    sync_port.send_add_log_entry.assert_not_called()
     trigger_activity.announce_vulnerability_case.assert_not_called()
     return result.status
 
@@ -1041,8 +1051,8 @@ def _sender_refused(datalayer, event) -> Status:
 @pytest.mark.spec("SYNC-03-011")
 @pytest.mark.spec("SYNC-03-005")
 def test_reject_from_stranger_halts_before_any_write(
-    datalayer, case_manager_case
-):
+    datalayer: SqliteDataLayer, case_manager_case: VulnerabilityCase
+) -> None:
     """A sender absent from the roster leaves no state and gets nothing."""
     entry = _make_entry(0)
     datalayer.save(entry)
@@ -1084,12 +1094,13 @@ def test_reject_from_stranger_halts_before_any_write(
 
 @pytest.mark.spec("SYNC-03-005")
 def test_reject_from_rostered_but_not_joined_participant_halts(
-    datalayer, case_manager_case
-):
+    datalayer: SqliteDataLayer, case_manager_case: VulnerabilityCase
+) -> None:
     """A roster entry that has not joined is inert: nothing is replayed to it."""
     entry = _make_entry(0)
     datalayer.save(entry)
     peer = datalayer.read(case_manager_case.actor_participant_index[PEER_ID])
+    assert isinstance(peer, CaseParticipant)
     peer.joined = False
     datalayer.save(peer)
     event = _make_event(entry, tail_hash="")
@@ -1098,7 +1109,9 @@ def test_reject_from_rostered_but_not_joined_participant_halts(
 
 
 @pytest.mark.spec("SYNC-03-005")
-def test_reject_without_sender_halts(datalayer, case_manager_case):
+def test_reject_without_sender_halts(
+    datalayer: SqliteDataLayer, case_manager_case: VulnerabilityCase
+) -> None:
     """An event with no actor_id cannot be vouched for, so it is refused."""
     entry = _make_entry(0)
     datalayer.save(entry)
@@ -1117,8 +1130,10 @@ def test_reject_without_sender_halts(datalayer, case_manager_case):
 @pytest.mark.spec("SYNC-15-015")
 @pytest.mark.spec("BT-17-001")
 def test_undecidable_embargo_gate_fails_the_tree_at_the_case_manager(
-    datalayer, case_manager_case, monkeypatch
-):
+    datalayer: SqliteDataLayer,
+    case_manager_case: VulnerabilityCase,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """A pre-seed that fails at the CASE_MANAGER fails the tree.
 
     The in-place ``Selector(Sequence(check, announce), Success)`` used to read
@@ -1128,8 +1143,9 @@ def test_undecidable_embargo_gate_fails_the_tree_at_the_case_manager(
     from vultron.core.behaviors.sync.nodes import genesis_announce
     from vultron.core.ports.trigger_activity import TriggerActivityPort
 
-    def _undecidable(*_args, **_kwargs):
-        raise VultronError("embargo gate undecidable for the peer")
+    def _undecidable(*_args: object, **_kwargs: object) -> Never:
+
+        raise VultronRefusalError("embargo gate undecidable for the peer")
 
     monkeypatch.setattr(genesis_announce, "peer_is_withheld", _undecidable)
     entry = _make_entry(0)
@@ -1158,12 +1174,12 @@ def test_undecidable_embargo_gate_fails_the_tree_at_the_case_manager(
         "embargo gate undecidable for the peer"
     )
     trigger_activity.announce_vulnerability_case.assert_not_called()
-    sync_port.send_announce_log_entry.assert_not_called()
+    sync_port.send_add_log_entry.assert_not_called()
 
 
 @pytest.mark.spec("SYNC-03-005")
 @pytest.mark.spec("BT-17-008")
-def test_reject_at_a_participant_replica_sends_and_records_nothing():
+def test_reject_at_a_participant_replica_sends_and_records_nothing() -> None:
     """A replica that receives a Reject neither pre-seeds, replays nor records.
 
     The replica holds its own copy of the case and ledger in its own store
@@ -1201,7 +1217,7 @@ def test_reject_at_a_participant_replica_sends_and_records_nothing():
 
     assert result.status == Status.FAILURE
     trigger_activity.announce_vulnerability_case.assert_not_called()
-    sync_port.send_announce_log_entry.assert_not_called()
+    sync_port.send_add_log_entry.assert_not_called()
     state_id = VultronReplicationState(
         case_id=CASE_ID, peer_id=PEER_ID, updated_at=ACT_AT
     ).id_

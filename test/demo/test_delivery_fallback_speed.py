@@ -27,7 +27,7 @@ deliveries and the HTTP adapter never attempts one.  It used to assert an
 (#4365, #4693).
 """
 
-from collections.abc import Mapping
+from collections.abc import Iterator, Mapping
 from unittest.mock import patch
 
 import httpx2 as httpx
@@ -43,7 +43,7 @@ from vultron.demo.in_process import (
 
 
 @pytest.fixture(scope="module")
-def demo_env(client: TestClient):
+def demo_env(client: TestClient) -> Iterator[None]:
     """Route the demo's clients, the runner's included, at the TestClient.
 
     The reporter submits through its own trigger (#4675), and ``ActorSession``

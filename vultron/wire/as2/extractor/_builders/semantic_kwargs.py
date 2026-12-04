@@ -23,9 +23,6 @@ from vultron.wire.as2.errors import (
     VultronParseMissingPublishedError,
     VultronParseValidationError,
 )
-from vultron.wire.as2.extractor._builders import (
-    termination_of,
-)
 from vultron.wire.as2.extractor._builders.fields import (
     _get_id,
 )
@@ -134,19 +131,17 @@ def _answer_deadline(activity: object) -> datetime | None:
 
 
 def _deadline_kwargs(
-    activity: as_Activity, obj: object, event_class: type[VultronEvent]
+    activity: as_Activity, event_class: type[VultronEvent]
 ) -> dict[str, datetime | None]:
-    """The ownership-transfer answer deadlines the event carries, in UTC.
+    """The ownership-transfer answer deadline the event carries, in UTC.
 
-    An Offer carries its own as ``answer_deadline``; the owner's proposal
-    carries it on the inner Offer it asks the CASE_MANAGER to make, as
-    ``proposed_answer_deadline`` (ADR-0148, CM-21-016).
+    An ownership-transfer Offer carries it as its own ``end_time``, read as
+    ``answer_deadline``: the Owner's Offer names the deadline the
+    CASE_MANAGER copies onto the Offer it makes (CM-21-016, CM-21-041).
     """
     kwargs: dict[str, datetime | None] = {}
     if "answer_deadline" in event_class.model_fields:
         kwargs["answer_deadline"] = _answer_deadline(activity)
-    if "proposed_answer_deadline" in event_class.model_fields:
-        kwargs["proposed_answer_deadline"] = _answer_deadline(obj)
     return kwargs
 
 
@@ -164,21 +159,6 @@ def _content_kwargs(
     kwargs: dict[str, object] = {}
     if "ledger_position" in event_class.model_fields:
         kwargs["ledger_position"] = _ledger_position(activity, event_class)
-    if "termination_reason" in event_class.model_fields:
-        # A termination Remove carries its what in ``content``: exactly
-        # END_TIME_REACHED or EARLY, refused otherwise (ADR-0122); and its
-        # why, when named, as ``terminationCause`` (EMB-13-005).
-        termination = termination_of(activity)
-        kwargs["termination_reason"] = termination.reason
-        kwargs["termination_cause"] = termination.cause
-    elif getattr(activity, "termination_cause", None) is not None:
-        # Only a termination Remove(EmbargoEvent) has a why (EMB-13-005).
-        # Any other Remove naming one is refused here, so the cause never
-        # reaches a ledger snapshot through an activity that cannot carry it.
-        raise VultronParseValidationError(
-            f"activity {activity.id_!r} carries a terminationCause, but only"
-            " a termination Remove(EmbargoEvent) may name one (EMB-13-005)"
-        )
     return kwargs
 
 

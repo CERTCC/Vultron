@@ -38,7 +38,7 @@ _REF = ObjectReference(
 )
 
 
-def test_one_record_per_object_keyed_on_its_id():
+def test_one_record_per_object_keyed_on_its_id() -> None:
     record = PendingObjectFetch.for_reference(_REF)
 
     assert record.id_ == PendingObjectFetch.build_id(_OBJECT)
@@ -47,7 +47,7 @@ def test_one_record_per_object_keyed_on_its_id():
     assert record.reference == _REF
 
 
-def test_a_case_host_reference_must_name_its_case():
+def test_a_case_host_reference_must_name_its_case() -> None:
     with pytest.raises(ValidationError, match="names no case"):
         ObjectReference(
             object_id=_OBJECT,
@@ -57,7 +57,7 @@ def test_a_case_host_reference_must_name_its_case():
         )
 
 
-def test_a_profile_reference_needs_no_case():
+def test_a_profile_reference_needs_no_case() -> None:
     reference = ObjectReference(
         object_id=_HOST,
         source=ObjectFetchSource.ACTOR_PROFILE,
@@ -68,7 +68,7 @@ def test_a_profile_reference_needs_no_case():
     assert reference.case_id is None
 
 
-def test_a_fetched_record_must_carry_its_body():
+def test_a_fetched_record_must_carry_its_body() -> None:
     with pytest.raises(ValidationError, match="carries the fetched body"):
         PendingObjectFetch.model_validate(
             {
@@ -79,7 +79,7 @@ def test_a_fetched_record_must_carry_its_body():
         )
 
 
-def test_only_a_hand_off_fetch_keeps_its_body():
+def test_only_a_hand_off_fetch_keeps_its_body() -> None:
     with pytest.raises(ValidationError, match="only a HAND_OFF"):
         PendingObjectFetch.model_validate(
             {
@@ -90,7 +90,7 @@ def test_only_a_hand_off_fetch_keeps_its_body():
         )
 
 
-def test_a_failed_record_must_say_why():
+def test_a_failed_record_must_say_why() -> None:
     with pytest.raises(ValidationError, match="failure reason"):
         PendingObjectFetch.model_validate(
             {
@@ -100,7 +100,7 @@ def test_a_failed_record_must_say_why():
         )
 
 
-def test_a_fetched_body_must_be_a_json_object():
+def test_a_fetched_body_must_be_a_json_object() -> None:
     with pytest.raises(ValidationError):
         PendingObjectFetch.model_validate(
             {
@@ -112,7 +112,7 @@ def test_a_fetched_body_must_be_a_json_object():
         )
 
 
-def test_attempts_are_never_negative():
+def test_attempts_are_never_negative() -> None:
     with pytest.raises(ValidationError):
         PendingObjectFetch.model_validate(
             {

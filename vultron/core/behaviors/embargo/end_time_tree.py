@@ -21,10 +21,10 @@ one idempotent termination path, :func:`end_embargo_at_end_time_bt`:
   tree that handles the activity or trigger (CLP-10-025, ADR-0135) — no
   scheduler is needed; and
 - an **outside request**, such as a Sentinel monitoring embargo timers,
-  through the terminate-embargo trigger with ``reason=END_TIME_REACHED``.
+  through the terminate-embargo trigger with the ``END_TIME_REACHED`` cause.
 
-Both commit the CASE_MANAGER's ``Remove(EmbargoEvent)`` with ``content``
-``END_TIME_REACHED`` and run the full cascade of ``terminate_embargo_bt``.
+Both commit the CASE_MANAGER's termination ``Update(EmbargoEvent)`` with the
+cause ``END_TIME_REACHED`` and run the full cascade of ``terminate_embargo_bt``.
 Whichever arrives second finds the embargo ended, commits nothing and is
 answered as already done, so it never reaches the register, which accepts
 no change once an entry is ``TERMINATED``::
@@ -40,33 +40,39 @@ no change once an entry is ``TERMINATED``::
        └─ EndEmbargoAtEndTimeBT
 
 The decision commits one CASE_MANAGER entry for each AS2 activity the
-termination needs: the ``Remove``, whose register step also cancels every
+termination needs: the ``Update``, whose register step also cancels every
 open proposal, so no prefix of the entries shows the embargo ``TERMINATED``
 beside a ``PROPOSED`` one (EP-08-004), then the ``Add(CaseStatus)`` and each
 re-issued stub ``Invite`` (CLP-10-052).
 """
 
-from typing import cast
-
 import py_trees
 from py_trees.common import Status
 
+from vultron.config.actor import ActorConfig
+from vultron.core.behaviors.act_key_ports import (
+    act_key_ports,
+    act_key_remappings,
+    act_value,
+)
+from vultron.core.behaviors.act_keys import CASE_ID
 from vultron.core.behaviors.case_id_scope import with_case_id
 from vultron.core.behaviors.embargo.nodes.em_state import read_case_em_state
 from vultron.core.behaviors.embargo.nodes.manager_commit import (
     EmbargoActivityBuilder,
 )
 from vultron.core.behaviors.embargo.trigger_tree import terminate_embargo_bt
-from vultron.core.behaviors.helpers import DataLayerConditionWithPorts
+from vultron.core.behaviors.helpers import (
+    DataLayerConditionWithPorts,
+    PortInformation,
+)
 from vultron.core.behaviors.sync.nodes import CheckLedgerFreshnessNode
 from vultron.core.models.embargo_termination import (
     EmbargoTermination,
     has_reached_end_time,
 )
-from vultron.core.ports.case_persistence import CasePersistence
-from vultron.core.services.embargo_lifecycle import embargo_in_force
 from vultron.core.states.em import EM
-from vultron.errors import BtNodePreconditionError, VultronError
+from vultron.errors import BtNodePreconditionError
 
 #: ``result_out`` key :class:`EmbargoAlreadyEndedNode` sets when the embargo
 #: had already ended, so the request is answered as already done.
@@ -84,18 +90,30 @@ class EmbargoAlreadyEndedNode(DataLayerConditionWithPorts):
     end-time request finds the ``TERMINATED`` entry and commits nothing
     (ADR-0122).  Sets ``result_out[EMBARGO_ALREADY_ENDED_KEY]``.  FAILURE
     otherwise, a case that cannot be read included, so the termination
-    branch runs and reports it.
+    branch runs and reports it.  The case is read from ``/case_id``
+    (BTND-01-008).
     """
+
+    INPUT_PORTS: dict[str, PortInformation] = {
+        **DataLayerConditionWithPorts.INPUT_PORTS,
+        **act_key_ports(CASE_ID),
+    }
 
     def __init__(
         self,
-        case_id: str,
         result_out: dict[str, object],
         name: str | None = None,
     ) -> None:
         super().__init__(name=name or self.__class__.__name__)
-        self.case_id = case_id
         self._result_out = result_out
+
+    @classmethod
+    def _domain_port_remappings(cls) -> dict[str, str]:
+        return act_key_remappings(CASE_ID)
+
+    def initialise(self) -> None:
+        super().initialise()
+        self.case_id: str = act_value(self, CASE_ID, str)
 
     def update(self) -> Status:
         if (f := self._require_datalayer()) is not None:
@@ -124,12 +142,25 @@ class EmbargoEndTimePassedNode(DataLayerConditionWithPorts):
     there is no embargo in force or its end time is still ahead.  The
     embargo is read inline from the register when carried there, else from
     the store; one that cannot be read is FAILURE with a WARNING, so the
-    lazy check never ends an embargo whose terms it cannot see.
+    lazy check never ends an embargo whose terms it cannot see.  The case is
+    read from ``/case_id`` (BTND-01-008).
     """
 
-    def __init__(self, case_id: str, name: str | None = None) -> None:
+    INPUT_PORTS: dict[str, PortInformation] = {
+        **DataLayerConditionWithPorts.INPUT_PORTS,
+        **act_key_ports(CASE_ID),
+    }
+
+    def __init__(self, name: str | None = None) -> None:
         super().__init__(name=name or self.__class__.__name__)
-        self.case_id = case_id
+
+    @classmethod
+    def _domain_port_remappings(cls) -> dict[str, str]:
+        return act_key_remappings(CASE_ID)
+
+    def initialise(self) -> None:
+        super().initialise()
+        self.case_id: str = act_value(self, CASE_ID, str)
 
     def update(self) -> Status:
         if (f := self._require_datalayer()) is not None:
@@ -137,14 +168,7 @@ class EmbargoEndTimePassedNode(DataLayerConditionWithPorts):
         case, failure = self._require_case(self.case_id)
         if failure is not None:
             return failure
-        try:
-            embargo = embargo_in_force(
-                cast(CasePersistence, self.datalayer), case
-            )
-        except VultronError as exc:
-            self.feedback_message = str(exc)
-            self.logger.warning("%s: %s", self.name, self.feedback_message)
-            return Status.FAILURE
+        embargo = case.active_embargo
         if embargo is None:
             self.feedback_message = (
                 f"No embargo in force on case '{self.case_id}'"
@@ -169,9 +193,10 @@ class EmbargoEndTimePassedNode(DataLayerConditionWithPorts):
 
 def end_embargo_at_end_time_bt(
     *,
-    case_id: str,
+    case_id: str | None,
     result_out: dict[str, object],
     activity_builder: EmbargoActivityBuilder | None = None,
+    actor_config: ActorConfig | None = None,
 ) -> py_trees.behaviour.Behaviour:
     """The one idempotent end-time termination path (ADR-0122).
 
@@ -179,24 +204,29 @@ def end_embargo_at_end_time_bt(
     otherwise ``terminate_embargo_bt`` ends it with ``END_TIME_REACHED``
     claimed at the act's instant — refused before the embargo's end time —
     and runs the full cascade.  *activity_builder* is the trigger's own builder; ``None``
-    lets the commit node build the ``Remove`` (the lazy check).
+    lets the commit node build the ``Update`` (the lazy check).
     """
     return py_trees.composites.Selector(
         name="EndEmbargoAtEndTimeBT",
         memory=False,
         children=[
-            EmbargoAlreadyEndedNode(case_id=case_id, result_out=result_out),
+            with_case_id(
+                EmbargoAlreadyEndedNode(result_out=result_out), case_id
+            ),
             terminate_embargo_bt(
                 case_id=case_id,
                 result_out=result_out,
                 termination=EmbargoTermination.end_time_reached(),
                 activity_builder=activity_builder,
+                actor_config=actor_config,
             ),
         ],
     )
 
 
-def end_time_clock_decision(*, case_id: str) -> py_trees.behaviour.Behaviour:
+def end_time_clock_decision(
+    *, case_id: str | None
+) -> py_trees.behaviour.Behaviour:
     """The CASE_MANAGER's lazy end-time check for *case_id* (ADR-0122).
 
     A clock decision (CLP-10-025): runs :func:`end_embargo_at_end_time_bt`
@@ -220,7 +250,7 @@ def end_time_clock_decision(*, case_id: str) -> py_trees.behaviour.Behaviour:
         children=[
             py_trees.decorators.Inverter(
                 name="EndTimeNotPassed",
-                child=EmbargoEndTimePassedNode(case_id=case_id),
+                child=with_case_id(EmbargoEndTimePassedNode(), case_id),
             ),
             py_trees.composites.Sequence(
                 name="EndEmbargoOnAFreshLedger",

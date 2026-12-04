@@ -18,12 +18,14 @@
 ARCH-25-004 (ADR-0099): the core classes *are* the AS2 objects.
 """
 
+import json
 from collections.abc import Sequence
 from datetime import datetime, timedelta
 from typing import (
     Annotated,
     Any,
     ClassVar,
+    Self,
     TypeAlias,
     get_args,
     get_origin,
@@ -34,6 +36,7 @@ from pydantic import (
     ConfigDict,
     Field,
     PlainValidator,
+    PrivateAttr,
     SerializationInfo,
     SerializeAsAny,
     SerializerFunctionWrapHandler,
@@ -74,8 +77,18 @@ from vultron.core.models.base.language_map import (
 from vultron.core.models.base.record import (
     CoreRecord,
     concrete_type_annotation,
+    shares_full_form_type,
 )
-from vultron.core.models.registry import CORE_TYPE_MAP, CORE_VOCABULARY
+from vultron.core.models.registry import (
+    CORE_TYPE_MAP,
+    CORE_VOCABULARY,
+    declared_type_value,
+)
+from vultron.core.models.type_terms import (
+    read_type_list_as_own,
+    type_terms,
+    with_supertype_term,
+)
 from vultron.primitives import NonEmptyString
 
 
@@ -176,6 +189,15 @@ class CoreObject(CoreRecord):
     #: Set on a kind received without a ``published``, which every subclass
     #: inherits (``received_without_published``, CLP-15-011).
     _received_without_published: ClassVar[bool] = False
+    #: Set on a Vultron extension type that refines an AS2 core type: that
+    #: type's wire value, such as ``"Event"`` for ``EmbargoEvent``
+    #: (ADR-0201).  The AS2 dump writes ``type`` as ``[own type, this]``
+    #: (VM-03-005), while ``type_`` stays its own one string.  A string, not
+    #: the AS2 class, because core never names a wire class (ARCH-01-001);
+    #: the wire registry reads it as the class's AS2 supertype, so a received
+    #: list resolves back to this class (VM-03-006).  The core counterpart of
+    #: ``as_Base._as2_core_supertype``.
+    _as2_core_supertype_term: ClassVar[str | None] = None
 
     content: NonEmptyString | None = None
     summary: NonEmptyString | None = None
@@ -207,7 +229,7 @@ class CoreObject(CoreRecord):
     @model_validator(mode="wrap")
     @classmethod
     def _check_computed_field_inputs(
-        cls, data: Any, handler: ModelWrapValidatorHandler[CoreObject]
+        cls, data: object, handler: ModelWrapValidatorHandler[CoreObject]
     ) -> CoreObject:
         """Strip or refuse supplied computed-field values (ARCH-23-005).
 
@@ -241,7 +263,7 @@ class CoreObject(CoreRecord):
 
     @model_validator(mode="before")
     @classmethod
-    def _drop_alias_shadowed_field_names(cls, data: Any) -> Any:
+    def _drop_alias_shadowed_field_names(cls, data: object) -> object:
         """Drop a field-name key when its validation alias is also present.
 
         An earlier ``mode="before"`` validator may derive a field and write it
@@ -282,8 +304,8 @@ class CoreObject(CoreRecord):
     @model_validator(mode="before")
     @classmethod
     def _carry_absent_times_on_inbound(
-        cls, data: Any, info: ValidationInfo
-    ) -> Any:
+        cls, data: object, info: ValidationInfo
+    ) -> object:
         """Read an absent or blank timestamp as ``None`` when inbound.
 
         The core-class twin of ``as_Base.carry_absent_times_on_inbound``, and
@@ -382,12 +404,41 @@ class CoreObject(CoreRecord):
             return None
         return format_timestamp(value)
 
+    #: Set only by :meth:`inlined_as_carried`: the JSON this object had in
+    #: the signed act that carried it, as text, which its AS2 form is then
+    #: (SIG-01-004, ADR-0222), and this object's own fields as they were
+    #: when it was made, so a copy changed since is never shipped as carried.
+    #: Beside the object graph, never stored.
+    _as_received: str | None = PrivateAttr(default=None)
+    _as_received_basis: str | None = PrivateAttr(default=None)
+
+    def inlined_as_carried(self, as_received: str) -> Self:
+        """A copy of this object whose AS2 form is *as_received*, verbatim.
+
+        For an activity that embeds an object another actor wrote: it carries
+        the JSON the object had in the signed act that carried it, never a
+        dump of the parsed or stored copy (SIG-01-004, ADR-0222).  The copy is
+        still the validated object, for the embedding activity's own
+        construction; only its ``by_alias`` dump is the JSON given.  A
+        storage dump (``by_alias=False``) is unchanged.  The wire layer's
+        ``factories._held`` finds that JSON, checks it holds this object, and
+        is this method's one caller (``object_as_carried``).
+        """
+        copy = self.model_copy()
+        copy._as_received = as_received
+        copy._as_received_basis = copy._fields_json()
+        return copy
+
+    def _fields_json(self) -> str:
+        """This object's own fields, as its storage dump states them."""
+        return json.dumps(self.model_dump(mode="json"), sort_keys=True)
+
     @model_serializer(mode="wrap")
     def _serialize_with_jsonld_context(
         self,
         handler: SerializerFunctionWrapHandler,
         info: SerializationInfo,
-    ) -> Any:
+    ) -> object:
         """Add the JSON-LD ``@context`` on the AS2 path, and only there.
 
         ARCH-25-001 (ADR-0099) gives one class two serializations, chosen by where the
@@ -418,6 +469,14 @@ class CoreObject(CoreRecord):
         wire round-trips with the context it arrived with instead of being
         silently relabelled.
         """
+        if self._as_received is not None and info.by_alias:
+            if self._fields_json() != self._as_received_basis:
+                raise ValueError(
+                    f"{type(self).__name__} {self.id_!r} changed after it was"
+                    " made to embed as carried, so the JSON it was carried as"
+                    " no longer states it (SIG-01-004)"
+                )
+            return json.loads(self._as_received)
         if not info.by_alias:
             data = handler(self)
             if isinstance(data, dict):
@@ -428,10 +487,16 @@ class CoreObject(CoreRecord):
                     data.pop(name, None)
             return data
         return serialize_with_top_level_context(
-            lambda: self._drop_unpublished(handler(self)), info, self.context_
+            lambda: with_supertype_term(
+                self._drop_unpublished(handler(self)),
+                str(self.type_),
+                type(self)._as2_core_supertype_term,
+            ),
+            info,
+            self.context_,
         )
 
-    def _drop_unpublished(self, data: Any) -> Any:
+    def _drop_unpublished(self, data: object) -> object:
         """Remove the computed fields this object cannot publish exactly."""
         if not isinstance(data, dict):
             return data
@@ -466,7 +531,7 @@ class CoreObject(CoreRecord):
         refuse_computed_field_serializers(cls)
 
     def __init_subclass__(cls, **kwargs: object) -> None:
-        super().__init_subclass__(**kwargs)  # type: ignore[arg-type]
+        super().__init_subclass__(**kwargs)
         # Register only subclasses that override ``type_`` with a concrete
         # (non-union) annotation — e.g. ``type_: Literal["FooBar"] = "FooBar"``.
         # We inspect the subclass's *own* annotations (``own_annotations``,
@@ -478,6 +543,10 @@ class CoreObject(CoreRecord):
         # (PEP 563), where raw annotations are stringified and
         # ``isinstance(..., UnionType)`` would silently fall through and
         # register abstract bases.
+        if shares_full_form_type(cls):
+            # A loose form reads under its full class's type, which already
+            # names that class (ADR-0217).
+            return
         if "type_" not in own_annotations(cls):
             # No explicit type_ annotation: _set_type_from_class_name will set
             # type_ = cls.__name__ at construction time, so register by class
@@ -500,21 +569,57 @@ class CoreObject(CoreRecord):
 
     @model_validator(mode="before")
     @classmethod
-    def _set_type_from_class_name(cls, data: Any) -> Any:
+    def _set_type_from_class_name(cls, data: object) -> object:
         # The bare root is the extractor's minimal reference wrapper: its type is
         # whatever the referenced object's was, and "CoreObject" is never one.
         if cls is CoreObject:
             return data
-        if (
-            isinstance(data, dict)
-            and not data.get("type")
-            and not data.get("type_")
-        ):
-            field_info = cls.model_fields.get("type_")
-            if field_info is not None and field_info.default is None:
-                data = dict(data)
-                data["type"] = cls.__name__
-        return data
+        return type_from_class_name(cls, data)
+
+    @model_validator(mode="before")
+    @classmethod
+    def _read_type_list_as_own_type(cls, data: object) -> object:
+        """Read the ``type`` list this class writes back as its own type.
+
+        ``type_`` holds one string, and an extension type's AS2 dump writes
+        the list ``[own type, core type]`` (VM-03-005, ADR-0201), so the
+        class reads that list, in either order, back as its own type.  Core
+        cannot ask the wire vocabulary whether another term is unknown or an
+        unrelated known type (VM-03-007, ARCH-01-001), so a list naming any
+        term but these two is left for the field to refuse.  The parse edge
+        resolves a received list before a class validates it; this is the
+        read for a dump validated directly.
+        """
+        own = declared_type_value(cls)
+        if own is None or not isinstance(data, dict):
+            return data
+        written = {own, cls._as2_core_supertype_term}
+        for key in ("type", "type_"):
+            value = data.get(key)
+            if (
+                isinstance(value, list)
+                and not set(type_terms(value)) <= written
+            ):
+                return data
+        return read_type_list_as_own(data, own) or data
+
+
+def type_from_class_name(cls: type[BaseModel], data: object) -> object:
+    """*data* with ``type`` set to *cls*'s name when it gives none.
+
+    Only a class that leaves ``type_`` without a default is named this way;
+    one that declares its type keeps the declaration's default.
+    """
+    if (
+        isinstance(data, dict)
+        and not data.get("type")
+        and not data.get("type_")
+    ):
+        field_info = cls.model_fields.get("type_")
+        if field_info is not None and field_info.default is None:
+            data = dict(data)
+            data["type"] = cls.__name__
+    return data
 
 
 def _require_built_object(value: object) -> BaseModel:

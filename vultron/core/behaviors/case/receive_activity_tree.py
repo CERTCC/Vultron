@@ -61,8 +61,10 @@ it and places it last among the door guards, before intake and the caller's
 ``precondition_guards``; a
 tree whose case is resolved at run time names the read-only steps that
 resolve it (``case_resolution``), which run just before the guard.
-A failed sender guard ends the tree with ``REFUSED`` and nothing is written
-or sent (HP-01-006, HP-01-008, ADR-0115).  A tree cannot pass a guard of its
+A failed sender guard ends the tree with ``REFUSED`` and nothing is written;
+the guard's own stage sends the refusal notice to a participant of the case
+that has not left it, and nothing to any other sender (HP-01-006, HP-01-008,
+ADR-0115, CLP-05-006, CLP-05-010).  A tree cannot pass a guard of its
 own: the factory is the only place a sender guard is composed (HP-01-007,
 #4437).
 
@@ -93,6 +95,11 @@ from collections.abc import Collection, Sequence
 
 import py_trees
 
+from vultron.core.behaviors.act_inputs import (
+    declare_inputs,
+    published_act_keys,
+)
+from vultron.core.behaviors.act_key_scope import unscoped
 from vultron.core.behaviors.act_transaction import (
     OneActExemption,
     received_act_stage,
@@ -123,6 +130,9 @@ from vultron.core.behaviors.case.nodes.refusal_notice import (
     RefusalNoticeExemption,
     refusal_effects_with_notice,
 )
+from vultron.core.behaviors.case.nodes.standing_refusal_notice import (
+    standing_refusal_notice,
+)
 from vultron.core.behaviors.case.receive_stages.decisions import (
     case_and_tree_decisions,
     clock_decision_stage,
@@ -131,6 +141,7 @@ from vultron.core.behaviors.case.receive_stages.decisions import (
 )
 from vultron.core.behaviors.case.receive_stages.doors import (
     addressee_stage,
+    case_lookup_stage,
     case_resolution_stage,
     check_nested,
     closed_sender_stage,
@@ -171,6 +182,7 @@ from vultron.core.behaviors.sync.nodes.ledger_position import (
 from vultron.core.behaviors.sync.nodes.sender_sequence_exemptions import (
     SenderSequenceExemption,
 )
+from vultron.errors import VultronWiringError
 
 logger = logging.getLogger(__name__)
 
@@ -190,6 +202,8 @@ def create_receive_activity_tree(
     sender_rule: SenderRule | None = None,
     sender_context: SenderContext | None = None,
     case_resolution: list[py_trees.behaviour.Behaviour] | None = None,
+    case_lookup: py_trees.behaviour.Behaviour | None = None,
+    commits_lookup_case: bool = True,
     replica_effects: Sequence[py_trees.behaviour.Behaviour | OnPaths]
     | None = None,
     replica_emit_exemption: ReplicaEmitExemption | None = None,
@@ -260,8 +274,8 @@ def create_receive_activity_tree(
     Every other stage is built as usual.
 
     ``held_case`` names the act of a tree whose message names its case and
-    carries none of it — ``Join``, ``Ignore``, ``Leave`` and the owner's
-    ``Offer(Offer(VulnerabilityCase))`` (AKM-03-004, ADR-0165).  The path
+    carries none of it — ``Join``, ``Ignore``, ``Leave`` and an
+    ownership-transfer ``Offer(VulnerabilityCase)`` (AKM-03-004, ADR-0165).  The path
     stage refuses such an act at a receiver that holds no replica of the case
     with a reason naming the activity and the case (AKM-03-006), so no use
     case reads its store to ask first.  It needs ``paths`` without the
@@ -314,10 +328,12 @@ def create_receive_activity_tree(
     (:func:`~vultron.core.behaviors.sender_guard.closed_sender_door`) on
     ``case_id`` (else ``manager_case_id``), after the post-close guard: when
     the case records the sender's closure the tree stops there, with nothing
-    committed or sent, and the handler asks
-    :func:`~vultron.core.behaviors.sender_guard.closed_sender_turned_away`
-    for the reason (CM-23-018).  Never run it as a tree of its own ahead of
-    this one (CLP-10-005).
+    committed or sent (CM-23-018).  For an act that would not close the
+    sender (``closed_sender.closes`` false) the door declares the refusal,
+    naming this tree, and the runner reads it (HP-01-003); a repeated
+    closing act is the handler's to read as ``SKIPPED``
+    (:func:`~vultron.core.behaviors.case.received_run.readers.closed_sender_reader`).
+    Never run it as a tree of its own ahead of this one (CLP-10-005).
 
     A :class:`~vultron.core.behaviors.case.nodes.diversion_stage.Diversion`
     among ``precondition_guards`` becomes a
@@ -368,7 +384,7 @@ def create_receive_activity_tree(
     after it replayed, and a split one is logged at ERROR and an active
     participant re-seeded; nothing it does changes the act's outcome.  A
     tree that answers the position itself names a registered
-    ``ledger_position_exemption`` (``Read(CaseLedgerEntry)``, SYNC-17-005).
+    ``ledger_position_exemption`` (``Read(<case>/ledger)``, SYNC-17-005).
 
     The same trees judge the ``senderSequence`` the activity's sender
     numbers it with, next
@@ -377,7 +393,7 @@ def create_receive_activity_tree(
     is held, and a late, reused or missing number refused with a notice,
     before anything judges the act; every other activity goes on in its
     sender's order.  A tree whose activity takes no number names a
-    registered ``sender_sequence_exemption`` (``Read(CaseLedgerEntry)``,
+    registered ``sender_sequence_exemption`` (``Read(<case>/ledger)``,
     SYNC-21-001).
 
     ``CaseOpenToExternalWrites`` is the post-close write boundary
@@ -424,7 +440,11 @@ def create_receive_activity_tree(
     instead, whose nodes read the case from the entry the activity carries.
     It is the per-use-case sender-entitlement check declared via
     ``sender_entitlement`` on the use-case class (ADR-0115, HP-01-006): a
-    failed guard ends the tree with ``REFUSED`` and nothing is written or sent.
+    failed guard ends the tree with ``REFUSED`` and nothing is written.  The
+    factory wraps the guard in a refusal stage ahead of intake whose one
+    effect, the sender refusal notice, answers a participant of the case that
+    has not left it and no other sender, only at the CASE_MANAGER
+    (CLP-10-085).
     With ``sender_rule`` the factory composes the guard from the declared
     rule and ``sender_context``, for the receiver's addressee side
     (:func:`~vultron.core.behaviors.sender_guard.compose_sender_guard`,
@@ -464,8 +484,8 @@ def create_receive_activity_tree(
     point, sent alongside the notice.  Refusal effects run only when a
     precondition guard refuses, never on an
     accepted delivery, so no effect precedes the commit (CLP-10-006).  They
-    do not run when the sender guard refuses: a sender not entitled to send
-    the message is owed no answer about its content (HP-01-006), nor when a
+    do not run when the sender guard refuses, which its own stage answers
+    (CLP-10-042, CLP-10-085), nor when a
     guard's failure is an idempotent repeat the handler reports ``SKIPPED``
     (``ReportsIdempotentRepeat``).  The factory
     gates them on the CASE_MANAGER of ``case_id`` (when it is ``None`` the
@@ -506,8 +526,8 @@ def create_receive_activity_tree(
             then names the activity and the case (AKM-03-006).
         paths: The paths this message type handles, declared once
             (ADR-0153); ``None`` places no path stage.
-        closed_sender: The sender whose recorded closure stops the tree, for
-            a tree whose act may close its sender (CM-23-018).
+        closed_sender: The sender whose recorded closure stops the tree, and
+            whether the act would close it again (CM-23-018).
         sender_rule: The use case's declared sender rule; the factory
             composes the guard from it (HP-01-025).
         sender_context: The sender and the records the rule's kinds are
@@ -518,6 +538,16 @@ def create_receive_activity_tree(
         case_resolution: Read-only ``CaseResolving`` steps that resolve the
             case the sender guard reads, run just before it; requires
             ``sender_rule``.
+        case_lookup: The lookup node that publishes the tree's case on
+            ``/case_id`` ahead of the path stage, for a tree whose case only
+            the store holds (BT-25-009, :func:`case_lookup_stage`).  Every
+            key it publishes is declared published (BT-25-011).
+        commits_lookup_case: Whether the received activity is committed to
+            the case ``case_lookup`` publishes; ``False`` for a tree whose
+            lookup finds the case only for its CASE_MANAGER gate and sender
+            guard, as ``manager_case_id`` does for a case named at build
+            time (a ledger fault, which is replication signalling and is
+            never ledgered, SYNC-16-002).  Requires ``case_lookup``.
         replica_effects: Ungated effects, run on every replica after the
             commit, and any path branches among them.
         replica_emit_exemption: The registered decision that lets an
@@ -558,7 +588,8 @@ def create_receive_activity_tree(
             (SYNC-21-008).
 
     Raises:
-        VultronWiringError: ``manager_effects`` has no ``manager_case_id``, a
+        VultronWiringError: ``commits_lookup_case`` is off with no
+            ``case_lookup``, ``manager_effects`` has no ``manager_case_id``, a
             gate argument is passed without ``manager_effects``, an exemption
             is unregistered, an emit-capable node sits in ``replica_effects``
             without one (BT-17-008), or a refusal effect is not emit-capable or
@@ -618,14 +649,36 @@ def create_receive_activity_tree(
             has_sender_rule=sender_rule is not None,
         )
     children.extend(seen_before_stage(name, nested=nested))
+    # A case only the store holds is found by the tree's own lookup, ahead
+    # of the path stage that reads the receiver's role in it (BT-25-009).
+    run_time_case = case_lookup is not None
+    if not commits_lookup_case and not run_time_case:
+        raise VultronWiringError(
+            f"{where}: commits_lookup_case names the case case_lookup"
+            " publishes, so it needs case_lookup (BT-25-009)"
+        )
+    # Whether the act commits to the case the lookup publishes; with
+    # ``commits_lookup_case`` off that case only gates and guards, as a
+    # ``manager_case_id`` named at build time does.
+    commits_run_time_case = run_time_case and commits_lookup_case
     stage_case_id = path_stage_case_id(
         case_id, manager_case_id, sender_context
     )
+    lookup = case_lookup_stage(
+        name,
+        case_lookup,
+        case_named=stage_case_id is not None,
+        sender_context=sender_context,
+        held_case=held_case,
+        case_resolution=case_resolution or (),
+        nested=nested,
+    )
+    children.extend(lookup)
     path_stage = received_path_stage(
         name,
         stage_case_id,
         paths,
-        case_resolved_at_run_time=bool(case_resolution),
+        case_resolved_at_run_time=bool(case_resolution) and not run_time_case,
         sender_rule=sender_rule,
         held_case=held_case,
     )
@@ -663,8 +716,27 @@ def create_receive_activity_tree(
         )
     )
     if guard is not None:
-        children.append(guard)
-    door_guards = list(children)
+        # The guard answers its own refusal ahead of intake, as the post-close
+        # stage does (ADR-0154): a participant of the case that has not left
+        # it is told why, any other sender nothing (CLP-05-006, CLP-05-010,
+        # CLP-10-085).  On a declared tree the answer reads the path stage's,
+        # so the doors ask the role question once (HP-01-036).
+        children.append(
+            refusal_stage(
+                name,
+                [guard],
+                [with_case_id(standing_refusal_notice(), stage_case_id)],
+                stage_case_id,
+                intake_ran=False,
+                stage_name="SenderGuardStage",
+                guards_name="SenderGuard",
+                gate_suffix="SenderRefusalIfCaseManager",
+                argument="the sender refusal notice",
+                path_stage=path_stage,
+            )
+        )
+    # The lookup publishes the tree's input; it is no door (ADR-0154).
+    door_guards = [child for child in children if child not in lookup]
     # Intake records the message only once every door has admitted it, so a
     # message a door turns away is never held in full (CLP-10-017,
     # CLP-10-018).
@@ -673,12 +745,18 @@ def create_receive_activity_tree(
     if guard is not None:
         children.extend(
             ledger_position_stage(
-                name, sender_context, ledger_position_exemption
+                name,
+                sender_context,
+                ledger_position_exemption,
+                run_time_case=run_time_case,
             )
         )
         children.extend(
             sender_sequence_stage(
-                name, sender_context, sender_sequence_exemption
+                name,
+                sender_context,
+                sender_sequence_exemption,
+                run_time_case=run_time_case,
             )
         )
     decisions = case_and_tree_decisions(
@@ -686,6 +764,7 @@ def create_receive_activity_tree(
         clock_decisions or [],
         sender_guarded=guard is not None,
         post_close_exemption=post_close_exemption,
+        run_time_case=run_time_case,
     )
     if decisions:
         children.append(
@@ -695,6 +774,7 @@ def create_receive_activity_tree(
                 decisions,
                 sender_guarded=guard is not None,
                 post_close_exemption=post_close_exemption,
+                run_time_case=run_time_case,
             )
         )
     effects = refusal_effects_with_notice(
@@ -703,27 +783,24 @@ def create_receive_activity_tree(
         precondition_guards,
         refusal_effects or [],
         refusal_notice_exemption,
+        run_time_case=commits_run_time_case,
     )
     guards = precondition_guard_nodes(
         name,
         precondition_guards,
         case_id or manager_case_id,
         path_stage,
+        run_time_case=run_time_case,
     )
-    if effects:
-        children.append(
-            refusal_stage(
-                name,
-                guards,
-                effects,
-                case_id,
-                intake_ran=True,
-            )
-        )
-    else:
-        children.extend(guards)
+    # The guards, wrapped so any refusal effects answer their refusal.
+    children.extend(
+        [refusal_stage(name, guards, effects, case_id, intake_ran=True)]
+        if effects
+        else guards
+    )
+    commits = case_id is not None or commits_run_time_case
     act: list[py_trees.behaviour.Behaviour] = []
-    if case_id is not None:
+    if commits:
         act.append(
             create_guarded_commit_case_ledger_entry_tree(
                 case_id=case_id, case_may_be_absent=case_may_be_absent
@@ -745,18 +822,36 @@ def create_receive_activity_tree(
                 manager_gate_name,
                 manager_body_name,
                 manager_case_may_be_absent,
+                run_time_case=run_time_case,
             )
         )
     # The act's own entry commits with its consequences, or none of them is
     # kept (CLP-07-015, ADR-0151).
-    children.extend(received_act_stage(name, act, case_id, one_act_exemption))
-    return ReceivedActivityTree(
+    children.extend(
+        received_act_stage(
+            name, act, case_id, one_act_exemption, commits=commits
+        )
+    )
+    tree = ReceivedActivityTree(
         name=name,
         children=children,
         door_guards=door_guards,
         refusal_notice_exemption=refusal_notice_exemption,
         one_act_exemption=one_act_exemption,
         nested=nested,
+        input_stages=lookup,
+    )
+    # The lookup is the one source of ``/case_id``, and of every other key it
+    # publishes, in its tree (BT-25-011): the runner checks it before the
+    # first tick.  A key its scope seeds for the lookup's own tick is the
+    # lookup's input, not the tree's.
+    return declare_inputs(
+        tree,
+        published=(
+            published_act_keys(unscoped(case_lookup))
+            if case_lookup is not None
+            else ()
+        ),
     )
 
 

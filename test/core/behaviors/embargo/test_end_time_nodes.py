@@ -20,23 +20,27 @@ claimed time with the end time of the embargo in force (ADR-0122,
 EMB-13-003).
 """
 
-import logging
 from datetime import datetime, timedelta
 from typing import cast
 
 import py_trees
 import pytest
+from py_trees.behaviour import Behaviour
 from py_trees.common import Status
 
 from test.core.behaviors.embargo.nodes.conftest import setup_blackboard
 from test.support.act_runner import in_act
 from test.support.embargo_register import activate
+from test.support.future_dates import days_from_now
 from test.support.objects import make
 from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
+from vultron.core.behaviors import act_keys
+from vultron.core.behaviors.act_key_scope import with_act_keys
+from vultron.core.behaviors.case_id_scope import with_case_id
 from vultron.core.behaviors.embargo.end_time_tree import (
     EmbargoEndTimePassedNode,
 )
-from vultron.core.behaviors.embargo.nodes.teardown import (
+from vultron.core.behaviors.embargo.nodes.teardown_guards import (
     TerminationIsTimelyNode,
 )
 from vultron.core.models._helpers import now_utc
@@ -48,29 +52,30 @@ from vultron.wire.as2.vocab.objects.embargo_event import as_EmbargoEvent
 ACTOR = "https://example.org/actors/manager"
 
 
-def _store(end_time=None) -> tuple[SqliteDataLayer, VulnerabilityCase]:
-    """A case whose register names its embargo in force by id.
+def _store(
+    end_time: datetime | None = None,
+) -> tuple[SqliteDataLayer, VulnerabilityCase]:
+    """A case whose register holds its embargo in force, ending *end_time*.
 
-    With *end_time* the embargo is stored; without, it cannot be read.
+    With no *end_time* the embargo ends far ahead.
     """
     dl = SqliteDataLayer("sqlite:///:memory:", actor_id=ACTOR)
     case = make(VulnerabilityCase, name="End-time nodes", attributed_to=ACTOR)
-    embargo_id = f"{case.id_}/embargo_events/e1"
-    if end_time is not None:
-        dl.create(
-            make(
-                as_EmbargoEvent,
-                id_=embargo_id,
-                context=case.id_,
-                end_time=end_time,
-            )
-        )
-    activate(case, embargo_id)
+    embargo = make(
+        as_EmbargoEvent,
+        id_=f"{case.id_}/embargo_events/e1",
+        context=case.id_,
+        end_time=end_time or days_from_now(90),
+    )
+    dl.create(embargo)
+    activate(case, embargo)
     dl.create(case)
     return dl, case
 
 
-def _tick(node, dl, at: datetime | None = None) -> Status:
+def _tick(
+    node: Behaviour, dl: SqliteDataLayer, at: datetime | None = None
+) -> Status:
     setup_blackboard(dl, actor_id=ACTOR)
     tree = py_trees.trees.BehaviourTree(root=node)
     tree.setup()
@@ -79,28 +84,18 @@ def _tick(node, dl, at: datetime | None = None) -> Status:
     return cast(Status, node.status)
 
 
-@pytest.mark.spec("EMB-13-003")
-def test_timely_guard_fails_closed_on_an_unreadable_embargo() -> None:
-    dl, case = _store()
-    node = TerminationIsTimelyNode(
-        case_id=case.id_,
-        termination=EmbargoTermination.end_time_reached(),
-        terminated_at=now_utc(),
-    )
-
-    assert _tick(node, dl) == Status.FAILURE
-    assert "Refused termination" in node.feedback_message
-
-
 def test_timely_guard_has_nothing_to_check_for_an_early_termination() -> None:
     dl, case = _store()
-    node = TerminationIsTimelyNode(
-        case_id=case.id_,
-        termination=EmbargoTermination.early(),
-        terminated_at=None,
+    node = TerminationIsTimelyNode()
+    seeded = with_act_keys(
+        node,
+        {
+            act_keys.CASE_ID: case.id_,
+            act_keys.TERMINATION: EmbargoTermination.other(),
+        },
     )
 
-    assert _tick(node, dl) == Status.SUCCESS
+    assert _tick(seeded, dl) == Status.SUCCESS
 
 
 @pytest.mark.spec("EMB-13-003")
@@ -108,12 +103,13 @@ def test_end_time_passed_node_counts_the_end_time_itself() -> None:
     end = now_utc() - timedelta(minutes=1)
     dl, case = _store(end_time=end)
 
-    assert _tick(EmbargoEndTimePassedNode(case.id_), dl, at=end) == (
-        Status.SUCCESS
+    assert (
+        _tick(with_case_id(EmbargoEndTimePassedNode(), case.id_), dl, at=end)
+        == Status.SUCCESS
     )
     assert (
         _tick(
-            EmbargoEndTimePassedNode(case.id_),
+            with_case_id(EmbargoEndTimePassedNode(), case.id_),
             dl,
             at=end - timedelta(seconds=1),
         )
@@ -126,28 +122,12 @@ def test_end_time_passed_node_refuses_a_run_with_no_act_instant() -> None:
     """The node reads the act's instant when it ticks, never the clock."""
     dl, case = _store(end_time=now_utc() - timedelta(minutes=1))
     setup_blackboard(dl, actor_id=ACTOR)
-    node = EmbargoEndTimePassedNode(case.id_)
-    tree = py_trees.trees.BehaviourTree(root=node)
+    node = EmbargoEndTimePassedNode()
+    tree = py_trees.trees.BehaviourTree(root=with_case_id(node, case.id_))
     tree.setup()
 
     with pytest.raises(VultronMissingActInstantError):
         tree.tick()
-
-
-@pytest.mark.spec("EMB-18-003")
-def test_end_time_passed_node_never_ends_an_embargo_it_cannot_read(
-    caplog,
-) -> None:
-    dl, case = _store()
-    node = EmbargoEndTimePassedNode(case.id_)
-
-    with caplog.at_level(logging.WARNING):
-        assert _tick(node, dl) == Status.FAILURE
-
-    assert any(
-        r.levelno == logging.WARNING and case.id_ in r.getMessage()
-        for r in caplog.records
-    )
 
 
 @pytest.mark.spec("CLP-10-006")
@@ -155,7 +135,7 @@ def test_end_time_passed_node_never_ends_an_embargo_it_cannot_read(
 @pytest.mark.parametrize("trial_refuses", [False, True])
 @pytest.mark.spec("CLP-07-023")
 @pytest.mark.spec("CLP-07-025")
-def test_timely_guard_trial_applies_the_step_the_remove_names(
+def test_timely_guard_trial_applies_the_step_the_update_names(
     trial_refuses: bool,
 ) -> None:
     """With the named embargo in force, the guard runs the ``TERMINATE``
@@ -163,21 +143,23 @@ def test_timely_guard_trial_applies_the_step_the_remove_names(
     a refused step refuses the act."""
     from unittest.mock import patch
 
-    from vultron.core.behaviors.embargo.nodes import teardown
+    from vultron.core.behaviors.embargo.nodes import teardown_guards
     from vultron.errors import VultronEntryRefusedError
 
     dl, case = _store(end_time=now_utc() + timedelta(days=1))
-    node = TerminationIsTimelyNode(
-        case_id=case.id_,
-        termination=EmbargoTermination.early(),
-        terminated_at=None,
-        embargo_id=f"{case.id_}/embargo_events/e1",
+    node = with_act_keys(
+        TerminationIsTimelyNode(),
+        {
+            act_keys.CASE_ID: case.id_,
+            act_keys.TERMINATION: EmbargoTermination.other(),
+            act_keys.EMBARGO_ID: f"{case.id_}/embargo_events/e1",
+        },
     )
 
     with patch.object(
-        teardown,
+        teardown_guards,
         "trial_apply",
-        wraps=teardown.trial_apply,
+        wraps=teardown_guards.trial_apply,
         side_effect=(
             VultronEntryRefusedError("does not apply")
             if trial_refuses

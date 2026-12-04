@@ -18,6 +18,7 @@ Spec: ``specs/activity-factories.yaml`` AF-01-001 through AF-04-003.
 """
 
 from datetime import datetime
+from typing import Any
 
 from vultron.wire.as2.factories._construct import build_activity
 from vultron.wire.as2.vocab.activities.embargo import (
@@ -41,7 +42,7 @@ def create_embargo_event_activity(
     embargo: as_EmbargoEvent,
     *,
     at: datetime,
-    **kwargs,
+    **kwargs: Any,
 ) -> as_Create:
     """Build a Create(EmbargoEvent): the case's creation wrote an embargo.
 
@@ -69,7 +70,7 @@ def create_embargo_consent_activity(
     row: as_EmbargoConsent,
     *,
     at: datetime,
-    **kwargs,
+    **kwargs: Any,
 ) -> as_Create:
     """Build a Create(EmbargoConsent): the CASE_MANAGER created a row.
 
@@ -96,7 +97,7 @@ def update_embargo_consent_activity(
     row: as_EmbargoConsent,
     *,
     at: datetime,
-    **kwargs,
+    **kwargs: Any,
 ) -> as_Update:
     """Build an Update(EmbargoConsent): the CASE_MANAGER changed a row.
 

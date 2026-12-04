@@ -14,9 +14,11 @@
 """Shared fixtures and helpers for demo tests."""
 
 import asyncio
+import contextlib
 import logging
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from pathlib import Path
+from typing import Any
 from unittest.mock import Mock, patch
 
 import pytest
@@ -26,6 +28,8 @@ import vultron.demo.utils as demo_utils
 from test.demo._helpers import (  # noqa: F401 (re-exported for test modules)
     make_testclient_call,
 )
+from test.support.app_configs import own_app_config
+from test.support.blackboard_registry import registry_snapshot
 from test.support.hold_timers import stop_hold_timer_from_another_thread
 from test.support.store_sharing import no_store_shared_across_authorities
 from vultron.adapters.driven.datalayer_sqlite import reset_datalayer
@@ -44,13 +48,29 @@ from vultron.adapters.driving.fastapi.main import app as api_app
 from vultron.adapters.driving.fastapi.outbox_handler import (
     get_default_emitter,
 )
+from vultron.config import AppConfig
+from vultron.demo.helpers.cast import ContainerSlot
 from vultron.demo.helpers.invite_chain import (
     chain as invite_runs,
     links as invite_links,
 )
-from vultron.demo.in_process import InProcessObjectFetcher, InProcessRouter
+from vultron.demo.in_process import (
+    InProcessObjectFetcher,
+    InProcessRouter,
+    node_app_config,
+)
+from vultron.demo.recordings.runner import (
+    ScenarioNodes,
+    node_base,
+    scenario_nodes,
+)
+from vultron.demo.recordings.topology import load_topology
+from vultron.demo.utils import DataLayerClient
 from vultron.wire.as2.factories import parse_submit_report_offer
 from vultron.wire.as2.vocab.base.objects.activities.transitive import as_Offer
+from vultron.wire.as2.vocab.objects.vulnerability_case import (
+    as_VulnerabilityCase,
+)
 from vultron.wire.as2.vocab.objects.vulnerability_report import (
     as_VulnerabilityReport,
 )
@@ -129,15 +149,20 @@ def pytest_collection_modifyitems(
 #: URL.  Point the two at different hosts and the case's CASE_MANAGER participant
 #: names one CaseActor while the route opens another's store — so
 #: ``CheckIsCaseManagerNode`` finds no match, the guarded commit skips silently,
-#: no ``Announce(CaseLedgerEntry)`` is queued, and the fan-out that carries notes
+#: no ``Add(CaseLedgerEntry)`` is queued, and the fan-out that carries notes
 #: and status to the other participants never happens. Nothing raises.
 #:
 #: Tests using ``create_isolated_actor_app`` override this with their own host.
 _CASE_ACTOR_SERVICE_URL = "http://testserver/api/v2"
 
+#: A CaseActor service no in-process node serves: a node configured with it
+#: proposes cases that the router drops, so a test can play the CaseActor's
+#: part itself (``trigger/create-case``).  See :func:`node_config`.
+UNSERVED_CASE_ACTOR_BASE = _CASE_ACTOR_SERVICE_URL.removesuffix("/api/v2")
+
 
 @pytest.fixture(scope="session", autouse=True)
-def configure_case_actor_url_for_demo():
+def configure_case_actor_url_for_demo() -> Iterator[None]:
     """Set VULTRON_ACTOR__CASE_ACTOR_SERVICE_URL for all demo tests.
 
     The BT nodes that need the CaseActor identity return FAILURE when
@@ -264,7 +289,9 @@ def restore_config_if_leaked(before: dict) -> bool:
 
 
 @pytest.fixture(autouse=True)
-def _no_outbox_row_is_dropped(caplog):
+def _no_outbox_row_is_dropped(
+    caplog: pytest.LogCaptureFixture,
+) -> Iterator[None]:
     """Fail any demo test during which the outbox dropped a row (VM-08-003).
 
     A queued id with no sealed body is logged at ERROR and dropped; the demo
@@ -283,7 +310,9 @@ def _no_outbox_row_is_dropped(caplog):
 
 
 @pytest.fixture(autouse=True)
-def _no_outbox_row_is_dead_lettered(caplog):
+def _no_outbox_row_is_dead_lettered(
+    caplog: pytest.LogCaptureFixture,
+) -> Iterator[None]:
     """Fail any demo test during which the outbox dead-lettered a row.
 
     A scenario that runs to completion can still have left an activity
@@ -309,7 +338,9 @@ def _no_outbox_row_is_dead_lettered(caplog):
 
 
 @pytest.fixture(autouse=True)
-def _devlogs_in_a_temp_dir(monkeypatch, tmp_path_factory):
+def _devlogs_in_a_temp_dir(
+    monkeypatch: pytest.MonkeyPatch, tmp_path_factory: pytest.TempPathFactory
+) -> None:
     """Point ``DEVLOGS_DIR`` at a fresh temp directory for every demo test.
 
     A test that runs a scenario under its harness with a mocked dump still
@@ -323,7 +354,7 @@ def _devlogs_in_a_temp_dir(monkeypatch, tmp_path_factory):
 
 
 @pytest.fixture(autouse=True)
-def restore_case_actor_url_after_each_test():
+def restore_case_actor_url_after_each_test() -> Iterator[None]:
     """Restore the session's CaseActor/server config after every demo test.
 
     Guards against config leakage between demo tests (#2086).  Several demo
@@ -356,7 +387,7 @@ def restore_case_actor_url_after_each_test():
 
 
 @pytest.fixture(scope="module", autouse=True)
-def reset_datalayer_between_modules():
+def reset_datalayer_between_modules() -> Iterator[None]:
     """Reset all cached DataLayer instances before each demo test module.
 
     Demo tests create actors, reports, and cases via the API.  Without a
@@ -375,7 +406,7 @@ def reset_datalayer_between_modules():
 
 
 @pytest.fixture(scope="module")
-def client():
+def client() -> Iterator[TestClient]:
     """Provides a shared TestClient instance for demo tests in this module.
 
     Uses the context-manager form so the FastAPI lifespan events (startup and
@@ -474,7 +505,7 @@ def client():
                 router.register(cfg_netloc_base, test_client)
 
         previous_emitter = get_default_emitter()
-        configure_default_emitter(router)  # type: ignore[arg-type]
+        configure_default_emitter(router)
 
         # Tell the serving app which node it is. These tests address actors as
         # `{TestClient base}/api/v2/actors/{slug}` — TestClient's base_url, not
@@ -500,11 +531,74 @@ def client():
         try:
             yield test_client
         finally:
-            configure_default_emitter(previous_emitter)  # type: ignore[arg-type]
+            configure_default_emitter(previous_emitter)
             app_v2.state.node_base_url = previous_node_base_url
             setattr(
                 app_v2.state, ACTOR_PROFILE_FETCHER_STATE, previous_fetcher
             )
+
+
+def node_config(base: str, case_actor_base: str) -> AppConfig:
+    """The ``AppConfig`` an ad-hoc in-process node on *base* holds (ADR-0206).
+
+    For a test that runs its own nodes on made-up hosts rather than the
+    compose cast (:func:`container_nodes`): the node's server base URL is
+    its own ``{base}/api/v2`` and it proposes cases to the CaseActor service
+    on *case_actor_base*.  Every other setting is the process-wide config's.
+    Pass it as ``config=`` with ``background_work=False`` to
+    :func:`~vultron.demo.in_process.create_isolated_actor_app`, and run the
+    test body in a driver's :func:`~vultron.config.app_config_scope`: while
+    a node holds its config, a read in no app scope is refused
+    (DEMOMA-01-007).
+    """
+    return node_app_config(
+        own_app_config(),
+        base_url=f"{base.rstrip('/')}/api/v2",
+        case_actor_service_url=f"{case_actor_base.rstrip('/')}/api/v2",
+    )
+
+
+#: Starts the named cast containers in process; see :func:`container_nodes`.
+StartContainers = Callable[..., ScenarioNodes]
+
+
+@pytest.fixture
+def container_nodes() -> Iterator[StartContainers]:
+    """Start cast containers in process, each with its container's config.
+
+    Call the yielded function with the :class:`ContainerSlot` of each
+    container to run.  Each node is served at the slot's compose URL and
+    holds the ``AppConfig`` its service in
+    ``docker/docker-compose-multi-actor.yml`` gives it (ADR-0206,
+    :meth:`~vultron.demo.recordings.topology.ContainerTopology.config_for`).
+    So the case-actor node's ``default_case_roles`` differ from the report
+    receiver's, and a node that reads its own config for another actor's
+    fact fails here as it fails in Docker (#1876).
+
+    Built on :func:`~vultron.demo.recordings.runner.scenario_nodes`, as the
+    in-process recordings are, so the nodes run no background work and the
+    test body runs in the demo runner's own config scope: while a node holds
+    its config, a config read in no app's scope is refused (DEMOMA-01-007).
+    The nodes stop when the test ends.  Call it once per test: a second
+    call would reset the stores of the nodes the first one started, so it is
+    refused.
+    """
+    with contextlib.ExitStack() as stack:
+        started: list[ScenarioNodes] = []
+
+        def start(*slots: ContainerSlot) -> ScenarioNodes:
+            if started:
+                raise RuntimeError(
+                    "container_nodes was already started in this test; "
+                    "start every container in one call."
+                )
+            bases = [node_base(slot.compose_url) for slot in slots]
+            started.append(
+                stack.enter_context(scenario_nodes(bases, load_topology()))
+            )
+            return started[0]
+
+        yield start
 
 
 @pytest.fixture(autouse=True)
@@ -533,8 +627,38 @@ def single_node_opens_no_store_under_a_second_authority(
         yield
 
 
+#: The fuzzer's tests build and tick its nodes directly, outside any tree
+#: runner, so the clients those nodes attach have no run to release them.
+_TICKS_NODES_WITHOUT_A_RUNNER = Path(__file__).parent / "fuzzer"
+
+
 @pytest.fixture(autouse=True)
-def every_demo_case_rebuilds_from_its_ledger():
+def no_blackboard_client_outlives_the_test(
+    request: pytest.FixtureRequest,
+) -> Iterator[None]:
+    """A demo test leaves py_trees' client registry as it found it (#6727).
+
+    py_trees keeps every blackboard ``Client`` in process-global maps until it
+    is unregistered; collecting the ``Client`` does not remove it.  Each tree
+    run releases its own (BT-25-004), and a run path that does not grows the
+    registry by one client per node for the life of the worker.  The
+    in-process demo tests ran about 5,000 such clients per test, which grew a
+    loaded worker until the kernel killed it.
+    """
+    if request.path.is_relative_to(_TICKS_NODES_WITHOUT_A_RUNNER):
+        yield
+        return
+    before = registry_snapshot()
+    yield
+    gained = registry_snapshot().gained_since(before)
+    assert not gained, (
+        "blackboard clients outlived the test's tree runs: "
+        + gained.describe()
+    )
+
+
+@pytest.fixture(autouse=True)
+def every_demo_case_rebuilds_from_its_ledger() -> Iterator[None]:
     """No exchange demo leaves a case its ledger cannot rebuild (#4294 AC-5).
 
     ``route_exchange_demo_at_testclient`` records each case that differs
@@ -562,7 +686,7 @@ def every_demo_case_rebuilds_from_its_ledger():
 # The recorder smoke test still lives outside test/demo/
 # (test/demo_recordings/, #3901), so no fixture here can touch its recording.
 @pytest.fixture(autouse=True)
-def stub_summary_seed():
+def stub_summary_seed() -> Iterator[None]:
     """Skip ``stub_summary`` seeding when the case manager's client is a mock.
 
     Seeding is infrastructure the mock-driven scenario tests do not exercise;
@@ -571,16 +695,20 @@ def stub_summary_seed():
     """
     real = invite_links._seed_stub_summary
 
-    def seed(client, case):
+    def seed(
+        client: DataLayerClient,
+        case: as_VulnerabilityCase,
+        inviter: invite_links.CaseInviter | None = None,
+    ) -> None:
         if not isinstance(client, Mock):
-            real(client, case)
+            real(client, case, inviter)
 
     with patch.object(invite_runs, "_seed_stub_summary", seed):
         yield
 
 
 @pytest.fixture(autouse=True)
-def stub_full_case_reply():
+def stub_full_case_reply() -> Iterator[None]:
     """Skip the chain's full-case Invite wait and reply when the client is a mock.
 
     After the join the invite chain waits for the full-case Invite and answers
@@ -592,7 +720,7 @@ def stub_full_case_reply():
     """
     real = invite_links.reply_to_full_case_invite
 
-    def reply(**kwargs):
+    def reply(**kwargs: Any) -> None:
         if not isinstance(kwargs["invitee_client"], Mock):
             real(**kwargs)
 

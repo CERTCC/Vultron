@@ -1,6 +1,6 @@
 ---
 description: >
-  How the Common Security Advisory Framework (CSAF) 2.1 draft relates to a
+  How the Common Security Advisory Framework (CSAF) 2.1 relates to a
   Vultron case, and a summary of where the two models are the same, close,
   or different.
 stakeholder_type: [cvd-practitioner, platform-developer]
@@ -13,7 +13,7 @@ subject: neutral
 
 {% include-markdown "../../includes/not_normative.md" %}
 
-This page explains how the Common Security Advisory Framework (CSAF) 2.1 draft and the Vultron Protocol relate to each other.
+This page explains how the Common Security Advisory Framework (CSAF) 2.1 and the Vultron Protocol relate to each other.
 It is for readers who know one of the two models and want to know how the other one fits with it.
 These readers include members of the CSAF Technical Committee (TC) of the Organization for the Advancement of Structured Information Standards (OASIS).
 It describes three relations between a CSAF document and a Vultron [case](../glossary.md#core-cvd-concepts), and it gives a summary of each area where the two models meet.
@@ -32,7 +32,7 @@ CSAF 2.1 replaces that list with one `document.involvement` object: a list of en
 
 The TC started this change from Vultron.
 The issue that opened the work, [oasis-tcs/csaf#1486](https://github.com/oasis-tcs/csaf/issues/1486){:target="_blank"}, says: "As a starting point, we can use Vultron".
-The [TC meeting of 29 July 2026](https://github.com/oasis-tcs/csaf/blob/29b1e27aa126b820cbd6eee1830ca27ef02793d1/meeting_minutes/2026/2026-07-29.md){:target="_blank"} recorded the approach: study the Vultron project and its states, then design the involvement model from the start.
+The [TC meeting of 29 July 2026](https://github.com/oasis-tcs/csaf/blob/c74c79aeae3bb847a1ef394ba456bd597dd49a0d/meeting_minutes/2026/2026-07-29.md){:target="_blank"} recorded the approach: study the Vultron project and its states, then design the involvement model from the start.
 Because the TC used Vultron as an input, many concepts on the two sides are close, and a crosswalk can show where they agree and where they do not.
 
 ---
@@ -66,8 +66,8 @@ A CSAF document can relate to a Vultron case in three ways:
 | Relation | In Vultron |
 |---|---|
 | [A CSAF document replaces the case](#a-csaf-document-does-not-replace-the-case) | Not used. |
-| [A CSAF document travels inside the case](#a-csaf-document-can-travel-inside-a-case) | Partly built. A report carries a CSAF document as an attachment, and the receiver records whether the document passes the CSAF 2.1 schema and what it claims. When the report is first offered, the receiver can fill the inputs of the new case from it, and a CSAF document that arrives later changes no case data. |
-| [The case produces a CSAF document](#a-case-can-produce-a-csaf-document) | Planned. |
+| [A CSAF document travels inside the case](#a-csaf-document-can-travel-inside-a-case) | Partly built. A report carries a CSAF document as an attachment, and the receiver records whether the document passes the CSAF 2.1 schema and what it claims. When the report is first offered, the receiver can fill the inputs of the new case from it, and a CSAF document that arrives later changes no case data. The original report can be read again later, so a vendor that joins the case gets the reporter's statements about its products. |
+| [The case produces a CSAF document](#a-case-can-produce-a-csaf-document) | Built. The draft step of the publication pipeline drafts the public projection of the case, and an operator endpoint returns the joined projection. |
 
 ### A CSAF document does not replace the case
 
@@ -76,7 +76,7 @@ The reasons come from the CSAF design.
 
 | CSAF property | Consequence for a case of record |
 |---|---|
-| The action `status` has no state machine. The design proposal calls it "descriptive and observational", and the draft gives only an informative common order for a `notification`. | CSAF cannot hold the rules that decide which change is permitted. |
+| The action `status` has no state machine. The design proposal calls it "descriptive and observational", and CS01 gives only an informative common order for a `notification`. | CSAF cannot hold the rules that decide which change is permitted. |
 | The involvement timeline holds selected events. | A case of record holds all events. |
 | One issuing party publishes each document. | A case has many participants, and each one writes to it through the [CASE_MANAGER](../glossary.md#cvd-roles-and-participants). |
 | Entity identifiers, action identifiers, and the `dl_vuln_id` of a vulnerability are local to one document. | A case needs identifiers that stay the same in all messages. |
@@ -91,7 +91,7 @@ Vultron becomes necessary when more parties, an embargo, or a disagreement make 
 A participant can send a CSAF document as an attachment of a Vultron report.
 The document is a `Document` in the `attachment` of the `VulnerabilityReport` in `Offer(VulnerabilityReport)`, with the media type `application/json`.
 The report keeps its own text in `content`, and it can carry other files beside the CSAF document.
-The CSAF 2.1 [Vulnerability Report profile](https://github.com/oasis-tcs/csaf/blob/29b1e27aa126b820cbd6eee1830ca27ef02793d1/csaf_2.1/prose/edit/src/profiles.md){:target="_blank"} is made for this use.
+The CSAF 2.1 [Vulnerability Report profile](https://github.com/oasis-tcs/csaf/blob/c74c79aeae3bb847a1ef394ba456bd597dd49a0d/csaf_2.1/prose/edit/src/profiles.md){:target="_blank"} is made for this use.
 That profile "SHALL be used to exchange a vulnerability report during the Coordinated Vulnerability Disclosure (CVD) process", and its Traffic Light Protocol (TLP) label SHOULD be `TLP:AMBER`.
 
 Some fields of such a document describe the process, for example `disclosure_date` and the Stakeholder-Specific Vulnerability Categorization (SSVC) exploitation value.
@@ -100,6 +100,7 @@ Some fields of such a document describe the process, for example `disclosure_dat
 1. The receiver reads the document as the statement of the sender only when it arrives with the first offer of a report, before a case exists for the report, and only when its category is `csaf_vulnerability_report`.
 2. A value in a Vultron field of the offer or the report counts before the value for the same thing in the CSAF document.
 3. A CSAF document that arrives at any other time changes no case data, because it can be a projection or a draft advisory that describes the case.
+   The document on the first report is still the sender's statement later, so an actor can read it again when it becomes relevant, for example when a vendor that the report names joins the case ([ADR-0220](../../adr/0220-affected-products-live-on-the-vendors-participant-record-as-authored-status-claims-and-fix-readiness-stays-binary.md)).
 4. The receiver does not refuse a report because of its CSAF document.
 
 For example, a future `disclosure_date` in the first report becomes the proposed end of the embargo when the offer proposes none.
@@ -108,22 +109,42 @@ Issue [#5131](https://github.com/CERTCC/Vultron/issues/5131){:target="_blank"} p
 
 ### A case can produce a CSAF document
 
-A Vultron participant could produce a CSAF document from its copy of the case.
+A Vultron participant can produce a CSAF document from its copy of the case.
 This crosswalk calls such a document a **projection**.
-A projection can occur at two times:
+[ADR-0219](../../adr/0219-a-csaf-projection-is-a-case-preview-cut-by-its-call-sites-profile-then-rendered-to-csaf.md) (provisionally accepted) decides how a projection is made.
+The reference implementation makes a projection at two places:
 
-| Time | Example | Use |
-|---|---|---|
-| At publication | A CSAF Security Advisory or a CSAF Vulnerability Exploitability eXchange (VEX) document | The public record of the vulnerability. The [publication pipeline](../../adr/0030-publish-leaf-draft-review-submit-pipeline.md) (ADR-0030) defines a draft, review, and submit pipeline for advisory artifacts, and a CSAF document can be one output of its draft step. |
-| During coordination | A CSAF Vulnerability Report for a party that does not use Vultron | A bridge to a vendor, a national Computer Security Incident Response Team (CSIRT), or a reporting authority outside the case. |
+| Place | Profile | Tracking status | Use |
+|---|---|---|---|
+| The draft step of the [publication pipeline](../../adr/0030-publish-leaf-draft-review-submit-pipeline.md) (ADR-0030) | Public | `final` | The public record of the vulnerability. The draft step writes the projection as its draft, which the pipeline then reviews and submits. |
+| The operator endpoint `GET /actors/{actor_id}/cases/{case_key}/csaf` | Joined | `interim` | A bridge to a vendor, a national Computer Security Incident Response Team (CSIRT), or a reporting authority that does not use Vultron. The operator gives the document to that party out of band. |
 
-A projection during coordination copies embargoed information out of the protocol.
-For this reason, a projection SHOULD NOT include information that the recipient is not entitled to see.
+Both places read the actor's own copy of the case.
+The endpoint writes nothing: it adds no ledger entry and sends no activity.
+The tracking status of the endpoint's document is `interim` because the case continues to change.
+
+A projection takes case information out of the protocol.
+For this reason, a projection must not include information that the recipient is not entitled to see.
+The place that makes the projection selects a fixed profile, and the profile cuts the case into a preview before a CSAF renderer reads it.
 Each projection also states the ledger position that it shows, because the case continues to change after the projection.
-The `involvement` timeline of a projection is a filtered view of the case ledger.
+The `involvement` timeline of a projection is a filtered view of the case ledger, plus the work that is still open at the ledger position.
+For example, an embargo invitation with no answer is an `outstanding` action, and a deferred report is a `deferred` action.
 That agrees with the CSAF design, in which the issuing party selects the events that its audience needs.
-These rules are proposals for Vultron, not current requirements.
-Issue [#5134](https://github.com/CERTCC/Vultron/issues/5134){:target="_blank"} tracks the work to produce projections.
+Both places take the CSAF category from one selection over the preview.
+The selection gives the most specific category whose profile requirements the projection meets:
+
+| Category | When a projection has it |
+|---|---|
+| Security Advisory (`csaf_security_advisory`) | A vendor record holds products, and each vulnerability has an identifier, notes, and a product status with at least one known affected product. Each fixed product also has an affected version of the same product. |
+| Vulnerability Report (`csaf_vulnerability_report`) | A vendor record holds products, and each vulnerability has an identifier, a product status with at least one known affected product, and a note with the title `Vulnerability Summary` or `CVE Description`. The projection also has acknowledgments, or its caller says that no one gets credit ([ADR-0218](../../adr/0218-whether-a-case-records-public-credit.md)). |
+| CSAF Base (`csaf_base`) | Any other projection, for example a case with no products. |
+
+A projection does not use the VEX profile or the other profiles.
+The products and their statuses come from the participant records of the vendors ([ADR-0220](../../adr/0220-affected-products-live-on-the-vendors-participant-record-as-authored-status-claims-and-fix-readiness-stays-binary.md)).
+The public profile shows only the statuses that the vendor and the publisher stated, and the joined profile shows the statuses of all authors.
+Each product has one status for each vulnerability: the statement of the vendor, else that of the publisher, else the most recent one.
+Each other statement becomes a note that names its author.
+Issue [#5134](https://github.com/CERTCC/Vultron/issues/5134){:target="_blank"} planned these rules, and issue [#6785](https://github.com/CERTCC/Vultron/issues/6785){:target="_blank"} added the products.
 
 ---
 
@@ -135,9 +156,8 @@ This crosswalk takes the position that TLP becomes necessary only when informati
 Concern [#5133](https://github.com/CERTCC/Vultron/issues/5133){:target="_blank"} tracks that position, and Idea [#2564](https://github.com/CERTCC/Vultron/issues/2564){:target="_blank"} asks whether Vultron messages could carry TLP fields.
 
 For this reason, a TLP label belongs to one projection.
-Its value depends on the content of the projection, on the recipient, and on the case state.
+ADR-0219 fixes the label by the profile of the projection: `TLP:CLEAR` for the public profile at publication, and `TLP:AMBER+STRICT` for the profile of a projection during coordination.
 Different recipients can receive different projections of the same case at the same time.
-For example, an observer can receive a projection marked `TLP:RED`, a coordinator one marked `TLP:AMBER`, and a vendor one marked `TLP:AMBER+STRICT`.
 
 | TLP label | Fit for a projection |
 |---|---|

@@ -31,11 +31,14 @@ from test.core.behaviors.sync.nodes.conftest import (
     OWNER_ACTOR_ID,
 )
 from vultron.core.behaviors.sync.nodes.canonical_entry import (
+    _CANONICAL_PAYLOAD_SIGNATURES,
     _snapshot_object_types,
     _validate_canonical_entry,
 )
 from vultron.core.models._helpers import now_utc
 from vultron.errors import VultronCanonicalEntryError
+from vultron.semantic_registry import SEMANTIC_REGISTRY
+from vultron.wire.as2.extractor._pattern import ActivityPattern
 
 
 def _note_snapshot_with_actor(actor_id: str) -> dict[str, object]:
@@ -55,7 +58,7 @@ def _note_snapshot_with_actor(actor_id: str) -> dict[str, object]:
 
 
 @pytest.mark.spec("CLP-07-012")
-def test_validate_canonical_entry_rejects_empty_snapshot():
+def test_validate_canonical_entry_rejects_empty_snapshot() -> None:
     with pytest.raises(VultronCanonicalEntryError):
         _validate_canonical_entry(
             case_id=CASE_ID,
@@ -66,7 +69,7 @@ def test_validate_canonical_entry_rejects_empty_snapshot():
 
 
 @pytest.mark.spec("VAM-01-011", "RSH-08-004")
-def test_validate_canonical_entry_refuses_a_create_note_snapshot():
+def test_validate_canonical_entry_refuses_a_create_note_snapshot() -> None:
     """``Add(Note)`` is a note's one entry; a ``Create(Note)`` is not canonical."""
     snapshot = {**_note_snapshot_with_actor(OWNER_ACTOR_ID), "type": "Create"}
 
@@ -130,7 +133,7 @@ def _call_with_ts(
 
 
 @pytest.mark.spec("CLP-07-011")
-def test_clp07_011_rejects_missing_published():
+def test_clp07_011_rejects_missing_published() -> None:
     """A snapshot with no ``published`` is not the verbatim AS2 activity.
 
     Cited as CLP-07-011, not CLP-14-002: CLP-14-002 constrains
@@ -142,37 +145,37 @@ def test_clp07_011_rejects_missing_published():
 
 
 @pytest.mark.spec("CLP-07-011")
-def test_clp07_011_rejects_malformed_published():
+def test_clp07_011_rejects_malformed_published() -> None:
     with pytest.raises(VultronCanonicalEntryError, match="CLP-07-011"):
         _call_with_ts(_ts_snapshot(published="not-a-date"))
 
 
 @pytest.mark.spec("CLP-07-011")
-def test_clp07_011_accepts_valid_iso_published():
+def test_clp07_011_accepts_valid_iso_published() -> None:
     _call_with_ts(_ts_snapshot())
 
 
 @pytest.mark.spec("CLP-07-011")
-def test_clp07_011_accepts_datetime_object_published():
+def test_clp07_011_accepts_datetime_object_published() -> None:
     snap = _ts_snapshot()
     snap["published"] = _ENTRY_PUBLISHED
     _call_with_ts(snap)
 
 
 @pytest.mark.spec("CLP-14-013")
-def test_clp14_006_rejects_entry_before_case():
+def test_clp14_006_rejects_entry_before_case() -> None:
     before_case = _CASE_PUBLISHED - timedelta(minutes=6)
     with pytest.raises(VultronCanonicalEntryError, match="CLP-14-013"):
         _call_with_ts(_ts_snapshot(published=before_case))
 
 
 @pytest.mark.spec("CLP-14-013")
-def test_clp14_006_accepts_entry_equal_to_case_published():
+def test_clp14_006_accepts_entry_equal_to_case_published() -> None:
     _call_with_ts(_ts_snapshot(published=_CASE_PUBLISHED))
 
 
 @pytest.mark.spec("CLP-14-013")
-def test_clp14_006_accepts_entry_within_skew_tolerance():
+def test_clp14_006_accepts_entry_within_skew_tolerance() -> None:
     """Unsynchronised clocks get slack; ADR-0079 rejected wall-clock ordering."""
     before_case = _CASE_PUBLISHED - timedelta(minutes=2)
     _call_with_ts(
@@ -182,7 +185,7 @@ def test_clp14_006_accepts_entry_within_skew_tolerance():
 
 
 @pytest.mark.spec("CLP-14-013")
-def test_clp14_006_skipped_when_case_published_is_none():
+def test_clp14_006_skipped_when_case_published_is_none() -> None:
     """The genesis entry commits before the case is readable; that is not a bug."""
     _call_with_ts(
         _ts_snapshot(published=_CASE_PUBLISHED - timedelta(days=365)),
@@ -191,7 +194,7 @@ def test_clp14_006_skipped_when_case_published_is_none():
 
 
 @pytest.mark.spec("CLP-14-013")
-def test_clp14_006_message_renders_case_published_in_utc():
+def test_clp14_006_message_renders_case_published_in_utc() -> None:
     """The violation message renders case_published in UTC (ISSUE-3222).
 
     An aware non-UTC ``case_published`` (the parent case chose its own offset)
@@ -216,7 +219,9 @@ def test_clp14_006_message_renders_case_published_in_utc():
 
 @pytest.mark.spec("CLP-15-003")
 @pytest.mark.spec("CLP-15-005")
-def test_clp15_003_reports_timestamp_regression_without_refusing(caplog):
+def test_clp15_003_reports_timestamp_regression_without_refusing(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
     """A regression is reported, not refused (CLP-15-005).
 
     Arrival order is not causal order, so refusing on this signal dropped
@@ -234,18 +239,18 @@ def test_clp15_003_reports_timestamp_regression_without_refusing(caplog):
 
 
 @pytest.mark.spec("CLP-15-003")
-def test_clp15_003_accepts_non_decreasing_timestamp():
+def test_clp15_003_accepts_non_decreasing_timestamp() -> None:
     prev = _ENTRY_PUBLISHED - timedelta(seconds=1)
     _call_with_ts(_ts_snapshot(), prev_actor_published=prev)
 
 
 @pytest.mark.spec("CLP-15-003")
-def test_clp15_003_accepts_equal_timestamps():
+def test_clp15_003_accepts_equal_timestamps() -> None:
     _call_with_ts(_ts_snapshot(), prev_actor_published=_ENTRY_PUBLISHED)
 
 
 @pytest.mark.spec("CLP-14-007")
-def test_clp14_007_rejects_future_timestamp():
+def test_clp14_007_rejects_future_timestamp() -> None:
     far_future = datetime.now(tz=UTC) + timedelta(hours=1)
     with pytest.raises(VultronCanonicalEntryError, match="CLP-14-007"):
         _call_with_ts(
@@ -256,7 +261,7 @@ def test_clp14_007_rejects_future_timestamp():
 
 
 @pytest.mark.spec("CLP-14-007")
-def test_clp14_007_skipped_when_tolerance_is_none():
+def test_clp14_007_skipped_when_tolerance_is_none() -> None:
     far_future = datetime.now(tz=UTC) + timedelta(hours=1)
     _call_with_ts(
         _ts_snapshot(published=far_future),
@@ -267,7 +272,7 @@ def test_clp14_007_skipped_when_tolerance_is_none():
 
 
 @pytest.mark.spec("CLP-14-008")
-def test_clp14_008_rejects_stale_timestamp():
+def test_clp14_008_rejects_stale_timestamp() -> None:
     stale = datetime.now(tz=UTC) - timedelta(days=30)
     with pytest.raises(VultronCanonicalEntryError, match="CLP-14-008"):
         _call_with_ts(
@@ -278,7 +283,7 @@ def test_clp14_008_rejects_stale_timestamp():
 
 
 @pytest.mark.spec("CLP-14-008")
-def test_clp14_008_skipped_when_window_is_none():
+def test_clp14_008_skipped_when_window_is_none() -> None:
     stale = datetime.now(tz=UTC) - timedelta(days=30)
     _call_with_ts(
         _ts_snapshot(published=stale),
@@ -289,7 +294,7 @@ def test_clp14_008_skipped_when_window_is_none():
 
 
 @pytest.mark.spec("CLP-07-011")
-def test_timestamp_checks_are_not_gated_on_case_published():
+def test_timestamp_checks_are_not_gated_on_case_published() -> None:
     """Omitting ``case_published`` must NOT bypass the other checks.
 
     This is the regression the whole of ISSUE-2824 came down to: the guard used
@@ -329,7 +334,7 @@ def _offer_participant_snapshot(target: object) -> dict[str, object]:
 @pytest.mark.spec("CLP-07-006")
 @pytest.mark.spec("VM-08-003")
 @pytest.mark.spec("CLP-07-018")
-def test_bare_target_equal_to_the_case_uri_is_accepted():
+def test_bare_target_equal_to_the_case_uri_is_accepted() -> None:
     """A ``target`` that is the case URI names what every replica holds.
 
     The factories address a case by its URI (AKM-02-003) and the snapshot is
@@ -346,13 +351,13 @@ def test_bare_target_equal_to_the_case_uri_is_accepted():
 
 @pytest.mark.spec("CLP-07-006")
 @pytest.mark.spec("AKM-02-002")
-def test_bare_target_naming_a_held_object_is_recorded_as_received():
-    """``Add(ParticipantStatus)`` with a bare participant URI target is not refused.
+def test_bare_target_naming_a_held_object_is_recorded_as_received() -> None:
+    """``Add(ParticipantStatus)`` with a bare status history target is not refused.
 
-    The participant a status is added to is an object the case's replicas
-    hold, so its sender may name it by URI (AKM-02-002).  The commit boundary
-    records the reference as it arrived; it neither inlines it nor refuses
-    it (CLP-07-006, ADR-0107).
+    The target is ``<participant>/statuses``, the history of a participant
+    the case's replicas hold (ADR-0204), so its sender may name it by URI
+    (AKM-02-002).  The commit boundary records the reference as it arrived;
+    it neither inlines it nor refuses it (CLP-07-006, ADR-0107).
     """
     snapshot = {
         "type": "Add",
@@ -362,7 +367,7 @@ def test_bare_target_naming_a_held_object_is_recorded_as_received():
             "type": "ParticipantStatus",
             "id": "https://example.org/statuses/status-1",
         },
-        "target": "https://example.org/actors/vendor#participant",
+        "target": "https://example.org/actors/vendor#participant/statuses",
         "context": CASE_ID,
     }
     _validate_canonical_entry(
@@ -375,7 +380,9 @@ def test_bare_target_naming_a_held_object_is_recorded_as_received():
 
 @pytest.mark.spec("CLP-07-006")
 @pytest.mark.spec("CLP-07-018")
-def test_a_bare_reference_nested_in_the_object_is_recorded_as_received():
+def test_a_bare_reference_nested_in_the_object_is_recorded_as_received() -> (
+    None
+):
     """Only the entry's own ``object`` must be inline; nested slots are as sent.
 
     An answered Invite names its invitee by URI (AKM-02-002), and the
@@ -403,7 +410,7 @@ def test_a_bare_reference_nested_in_the_object_is_recorded_as_received():
 
 @pytest.mark.spec("CLP-07-006")
 @pytest.mark.spec("CLP-07-018")
-def test_bare_target_naming_the_case_is_accepted_when_nested():
+def test_bare_target_naming_the_case_is_accepted_when_nested() -> None:
     """``Accept(Offer(CaseParticipant))`` carries the same bare case target inside."""
     inner = _offer_participant_snapshot(CASE_ID)
     inner["id"] = "https://example.org/activities/offer-1"
@@ -425,7 +432,7 @@ def test_bare_target_naming_the_case_is_accepted_when_nested():
 
 @pytest.mark.spec("CLP-07-006")
 @pytest.mark.spec("CLP-07-018")
-def test_bare_object_is_still_refused():
+def test_bare_object_is_still_refused() -> None:
     """The entry's ``object`` travels inline: its type is half the signature."""
     snapshot = _offer_participant_snapshot(CASE_ID)
     snapshot["object"] = "https://example.org/actors/vendor#participant"
@@ -438,7 +445,9 @@ def test_bare_object_is_still_refused():
         )
 
 
-def test_a_full_case_invite_resolves_to_the_invite_of_a_case_signature():
+def test_a_full_case_invite_resolves_to_the_invite_of_a_case_signature() -> (
+    None
+):
     """``Invite(whole VulnerabilityCase)[target=Actor]`` signs as an Invite
     of a case: ``("Invite", "VulnerabilityCase")`` (ADR-0205)."""
     snapshot = {
@@ -462,7 +471,7 @@ def test_a_full_case_invite_resolves_to_the_invite_of_a_case_signature():
 
 
 @pytest.mark.spec("CM-11-038")
-def test_a_stub_invite_resolves_to_the_invite_of_a_case_signature():
+def test_a_stub_invite_resolves_to_the_invite_of_a_case_signature() -> None:
     """``Invite(VulnerabilityCase preview)[target=Actor]`` is an Invite of a case.
 
     The stub Invite names the case in its ``object``, a typed reference
@@ -478,6 +487,7 @@ def test_a_stub_invite_resolves_to_the_invite_of_a_case_signature():
             "id": CASE_ID,
             "preview": {
                 "type": "CasePreview",
+                "attributedTo": "https://example.org/actors/vendor",
                 "id": "https://example.org/previews/1",
                 "summary": "A case to join",
             },
@@ -498,7 +508,7 @@ def test_a_stub_invite_resolves_to_the_invite_of_a_case_signature():
 
 
 @pytest.mark.spec("VM-03-006")
-def test_a_received_type_list_signs_as_the_type_it_names():
+def test_a_received_type_list_signs_as_the_type_it_names() -> None:
     """A received body is recorded verbatim (VM-08-002), so its ``type`` may
     be a list; the signature reads each name it carries (ADR-0196)."""
     snapshot = {
@@ -519,8 +529,8 @@ def test_a_received_type_list_signs_as_the_type_it_names():
 
 @pytest.mark.spec("CLP-07-011")
 @pytest.mark.spec("VAM-07-003")
-def test_remove_note_snapshot_is_a_canonical_signature():
-    """``Remove(Note)[target=VulnerabilityCase]`` is accepted as a canonical payload."""
+def test_remove_note_snapshot_is_a_canonical_signature() -> None:
+    """``Remove(Note)[origin=VulnerabilityCase]`` is accepted as a canonical payload."""
     snapshot = {
         "type": "Remove",
         "actor": OWNER_ACTOR_ID,
@@ -529,7 +539,7 @@ def test_remove_note_snapshot_is_a_canonical_signature():
             "type": "Note",
             "id": "https://example.org/notes/note-prov",
         },
-        "target": CASE_ID,
+        "origin": CASE_ID,
         "context": CASE_ID,
     }
     _validate_canonical_entry(
@@ -542,7 +552,7 @@ def test_remove_note_snapshot_is_a_canonical_signature():
 
 @pytest.mark.spec("VP-03-009")
 @pytest.mark.spec("RMB-08-007")
-def test_ack_report_snapshot_is_not_a_canonical_signature():
+def test_ack_report_snapshot_is_not_a_canonical_signature() -> None:
     """RK, ``Read(Offer(VulnerabilityReport))``, is never ledgered."""
     snapshot = {
         "type": "Read",
@@ -583,7 +593,7 @@ def _note_snapshot(**overrides: object) -> dict[str, object]:
 
 
 @pytest.mark.spec("CLP-07-011")
-def test_a_snapshot_naming_no_context_is_accepted():
+def test_a_snapshot_naming_no_context_is_accepted() -> None:
     """The entry names its case on the envelope; the body need not.
 
     The Offer that opens a case predates it, so its body carries no
@@ -598,7 +608,7 @@ def test_a_snapshot_naming_no_context_is_accepted():
 
 
 @pytest.mark.spec("CLP-07-011")
-def test_a_context_naming_the_case_inline_is_accepted():
+def test_a_context_naming_the_case_inline_is_accepted() -> None:
     _validate_canonical_entry(
         case_id=CASE_ID,
         payload_snapshot=_note_snapshot(
@@ -610,7 +620,7 @@ def test_a_context_naming_the_case_inline_is_accepted():
 
 
 @pytest.mark.spec("CLP-07-007")
-def test_a_context_naming_another_case_inline_is_refused():
+def test_a_context_naming_another_case_inline_is_refused() -> None:
     with pytest.raises(
         VultronCanonicalEntryError, match="not the entry's case"
     ):
@@ -629,7 +639,7 @@ def test_a_context_naming_another_case_inline_is_refused():
 
 @pytest.mark.spec("CLP-07-003")
 @pytest.mark.spec("CP-01-010")
-def test_an_inline_actor_profile_is_accepted():
+def test_an_inline_actor_profile_is_accepted() -> None:
     """A Create(CaseProposal) names its actor by inline profile, as sent."""
     _validate_canonical_entry(
         case_id=CASE_ID,
@@ -642,7 +652,7 @@ def test_an_inline_actor_profile_is_accepted():
 
 
 @pytest.mark.spec("CLP-07-017")
-def test_an_actor_naming_no_id_is_refused():
+def test_an_actor_naming_no_id_is_refused() -> None:
     with pytest.raises(VultronCanonicalEntryError, match="actor URI"):
         _validate_canonical_entry(
             case_id=CASE_ID,
@@ -652,3 +662,132 @@ def test_an_actor_naming_no_id_is_refused():
             semantic_type="add_note_to_case",
             at=datetime.now(UTC),
         )
+
+
+_NAMED_ACTOR = {
+    "type": "Organization",
+    "id": "https://example.org/actors/vendor",
+}
+
+
+def _actor_act(verb: str, **slots: object) -> dict[str, object]:
+    return {
+        "type": verb,
+        "actor": OWNER_ACTOR_ID,
+        "published": now_utc().isoformat(),
+        "object": dict(_NAMED_ACTOR),
+        "context": CASE_ID,
+        **slots,
+    }
+
+
+@pytest.mark.spec("CM-31-024")
+@pytest.mark.parametrize(
+    ("slots", "expected"),
+    [
+        (
+            {"target": {"type": "VulnerabilityCase", "id": CASE_ID}},
+            ("VulnerabilityCase", "Actor", "Organization"),
+        ),
+        ({"target": CASE_ID}, ("VulnerabilityCase", "Actor", "Organization")),
+        ({"origin": CASE_ID}, ("Actor", "Organization")),
+    ],
+    ids=["typed-target", "case-id-target", "no-target"],
+)
+def test_an_act_on_an_actor_also_signs_as_an_act_on_actor(
+    slots: dict[str, dict[str, str]] | dict[str, str],
+    expected: tuple[str, str, str] | tuple[str, str],
+) -> None:
+    """An act whose object is an actor yields the target's types, then
+    ``Actor``, then the actor's own types, so the Case Owner's
+    ``Remove(<Actor>)`` and ``Add(<Actor>)`` resolve whatever actor type they
+    carry (ADR-0199)."""
+    assert _snapshot_object_types(_actor_act("Add", **slots), CASE_ID) == (
+        expected
+    )
+
+
+def test_an_object_typed_actor_is_not_named_twice() -> None:
+    snapshot = _actor_act("Remove", origin=CASE_ID)
+    snapshot["object"] = {"type": "Actor", "id": _NAMED_ACTOR["id"]}
+
+    assert _snapshot_object_types(snapshot, CASE_ID) == ("Actor",)
+
+
+@pytest.mark.spec("CM-31-024")
+@pytest.mark.spec("CM-31-044")
+@pytest.mark.parametrize(
+    ("verb", "slots", "semantic_type"),
+    [
+        ("Remove", {"origin": CASE_ID}, "remove_participant_from_case"),
+        ("Add", {"target": CASE_ID}, "reinstate_participant_in_case"),
+    ],
+    ids=["removal", "reinstatement"],
+)
+def test_the_owners_move_of_an_actor_is_canonical(
+    verb: str, slots: dict[str, str], semantic_type: str
+) -> None:
+    _validate_canonical_entry(
+        case_id=CASE_ID,
+        payload_snapshot=_actor_act(verb, **slots),
+        semantic_type=semantic_type,
+        at=datetime.now(UTC),
+    )
+
+
+@pytest.mark.spec("CLP-07-012")
+def test_another_act_on_an_actor_stays_non_canonical() -> None:
+    """Adding ``Actor`` to the types admits only the listed ``Actor`` pairs."""
+    with pytest.raises(VultronCanonicalEntryError, match="is not canonical"):
+        _validate_canonical_entry(
+            case_id=CASE_ID,
+            payload_snapshot=_actor_act("Like"),
+            semantic_type="like_actor",
+            at=datetime.now(UTC),
+        )
+
+
+def _pattern_pairs() -> set[tuple[str, str]]:
+    """Every ``(activity, object)`` type pair a registered pattern produces.
+
+    An object constraint that is itself a pattern names the nested
+    activity's type, as a payload snapshot's ``object`` carries it.
+    """
+    pairs: set[tuple[str, str]] = set()
+    for entry in SEMANTIC_REGISTRY:
+        pattern = entry.pattern
+        if pattern is None or pattern.object_ is None:
+            continue
+        inner = pattern.object_
+        object_type = (
+            inner.activity_.value
+            if isinstance(inner, ActivityPattern)
+            else inner.value
+        )
+        pairs.add((str(pattern.activity_.value), str(object_type)))
+    return pairs
+
+
+@pytest.mark.spec("CLP-10-013")
+def test_every_admissible_payload_pair_is_a_registered_message() -> None:
+    """A pair no registered pattern produces is a dead signature (#6482).
+
+    The admissible list names each ``(activity, object)`` pair a ledger entry
+    may carry; a pair no message produces, such as the retired
+    ``("Remove", "EmbargoEvent")`` or ``("Offer", "EmbargoEvent")``, admits
+    nothing anyone sends.
+    """
+    produced = _pattern_pairs()
+    dead = [
+        pair for pair in _CANONICAL_PAYLOAD_SIGNATURES if pair not in produced
+    ]
+    assert not dead, f"admissible pairs no registered pattern produces: {dead}"
+
+
+@pytest.mark.spec("CLP-10-013")
+def test_an_embargo_ends_by_its_update_not_a_remove() -> None:
+    """The end is an ``Update`` of the embargo (ADR-0203), so neither the
+    retired ``Remove`` nor the dead ``Offer`` of an embargo is admissible."""
+    assert ("Update", "EmbargoEvent") in _CANONICAL_PAYLOAD_SIGNATURES
+    assert ("Remove", "EmbargoEvent") not in _CANONICAL_PAYLOAD_SIGNATURES
+    assert ("Offer", "EmbargoEvent") not in _CANONICAL_PAYLOAD_SIGNATURES

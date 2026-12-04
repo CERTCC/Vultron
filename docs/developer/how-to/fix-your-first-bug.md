@@ -164,7 +164,7 @@ def test_inbox_post_accept_activity():
 uv run pytest -m "" -n auto --tb=short > /tmp/last-test-run.log 2>&1; rc=$?; tail -5 /tmp/last-test-run.log; echo "exit: $rc"; (exit $rc)
 ```
 
-The `-m ""` flag includes integration tests (CI runs both).
+The `-m ""` flag includes integration and `ci_only` tests (CI runs all of them).
 
 ## Write your failing test first
 
@@ -208,11 +208,11 @@ uv run ruff format
 
 ```bash
 uv run ruff check
-uv run mypy
+uv run pyright-changed
 ```
 
 If any checks fail, fix them and reformat.
-pyright is not in this list: CI's `Lint (pyright)` job runs it, and no local gate does (PAD-18-027).
+`pyright-changed` type-checks the files you changed; CI's `Lint (pyright)` job checks the whole project (PAD-18-027).
 
 ### 3. Run the test gate
 
@@ -232,7 +232,7 @@ A failed fetch must stop the gate rather than let it run against a stale base, a
 
 No local gate runs the whole unit or integration suite (PAD-18-003, PAD-18-008).
 CI runs both on your pull request, and the `CI gate` check that GitHub requires before a merge waits for them.
-That holds for a change under `vultron/demo/` or `test/demo/` too: CI runs those tests — `demo-integration.yml` and `demo-verdict.yml` for the first, `python-app.yml`'s `rest` part for the second — and the gate's `-m ""` keeps a selected integration test in (PAD-18-011).
+That holds for a change under `vultron/demo/` or `test/demo/` too: CI runs those tests — `demo-integration.yml` and `demo-verdict.yml` for the first, `python-app.yml`'s `rest` part for the second — and the gate's `-m 'not ci_only'` keeps a selected integration test in (PAD-18-011).
 `demo-verdict.yml` is the one that fails when your change moved what a scenario records or checks; if the move is deliberate, it takes the `demo-verdict-change` label.
 If you want the whole suite anyway, by hand, see [How to run maintainer tests](run-tests.md).
 

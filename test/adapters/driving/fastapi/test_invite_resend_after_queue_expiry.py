@@ -12,7 +12,7 @@ sealed bodies each outbox delivers:
 3. Before the copy arrives the owner activates the proposal, so the joiner,
    which has not agreed to it, is now inert (CM-10-004).
 4. The case copy seeds the joiner's replica, and the joiner states its
-   position in ``Read(CaseLedgerEntry)`` (SYNC-17-008).
+   position in ``Read(<case>/ledger)`` (SYNC-17-008).
 5. The CASE_MANAGER refuses the inert joiner's statement (SYNC-17-002) but
    resends both Invites as first sent (SYNC-20-001, SYNC-20-003).
 6. The joiner receives the resent embargo Invite and accepts it before its
@@ -70,7 +70,7 @@ from vultron.adapters.driving.fastapi.inbox_orchestration import (
     FastAPIIngressAdapter,
     FastAPIQueuePort,
 )
-from vultron.adapters.inbox_staging import InlineObjectStaging
+from vultron.adapters.inbox_holding import InboxHolding
 from vultron.adapters.outbox_sealed_body import read_sealed_body_dict
 from vultron.core.behaviors.inbox import (
     InboxOutcome,
@@ -113,14 +113,14 @@ def _deliver(
     dl: SqliteDataLayer, actor_id: str, body: dict[str, Any]
 ) -> InboxOutcome:
     """Run one delivery through the adapters ``run_inbox_pipeline`` builds."""
-    staging = InlineObjectStaging(dl)
+    holding = InboxHolding(dl)
     return process_payload(
         body,
-        FastAPIIngressAdapter(dl=dl, staging=staging),
+        FastAPIIngressAdapter(dl=dl, holding=holding),
         FastAPIDispatchAdapter(
             dl=dl, actor_id=actor_id, dispatcher=make_dispatcher()
         ),
-        FastAPIQueuePort(dl=dl, actor_dl=dl, staging=staging),
+        FastAPIQueuePort(dl=dl, actor_dl=dl, holding=holding),
         arrived_at=SystemClock().now(),
     )
 
@@ -164,8 +164,8 @@ def _received(dl: SqliteDataLayer, activity_id: str) -> bool:
     "EP-09-011",
 )
 def test_an_inert_joiners_post_seed_read_brings_its_dropped_invites_back(
-    joiner_dl,
-):
+    joiner_dl: SqliteDataLayer,
+) -> None:
     # 1. The CASE_MANAGER admits the joiner while a first proposal is open.
     cm_dl, proposal_id = _first_proposal(_CASE_ID, received_event)
     accept_stub = _invited_joiner(cm_dl, _CASE_ID, received_event)

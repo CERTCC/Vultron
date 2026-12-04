@@ -35,7 +35,7 @@ the delivered body, the ledger's ``payloadSnapshot`` and the relayed
 ``Announce`` all carry the author's proof (SIG-01-001, VM-08-003).  The
 author is always the store's own actor: an activity another actor wrote is
 refused, never signed with that actor's key (SIG-05-004).  A relay
-needs nothing of its own: an ``Announce(CaseLedgerEntry)`` is signed by the
+needs nothing of its own: an ``Add(CaseLedgerEntry)`` is signed by the
 CASE_MANAGER that sends it, and the snapshot nested in it keeps its original
 author's proof untouched, since signing never rewrites a nested object.
 
@@ -78,8 +78,8 @@ class SealStore(Protocol):
 #: ``serialize_as_any=True`` is load bearing, not cosmetic. Without it Pydantic
 #: serialises each field by its *declared* type, so an inline nested object held
 #: in a field typed as a reference union is flattened — for
-#: ``as_CaseProposal.object_`` (declared ``ActivityStreamRequiredRef[
-#: as_VulnerabilityReport]``) the report came out as ``null``, putting a proposal
+#: ``CaseProposal.object_`` (a reference union of ``VulnerabilityReport`` and
+#: an IRI) the report came out as ``null``, putting a proposal
 #: on the wire with no report at all in breach of CP-01-004. The receiver then had
 #: nothing to store, and everything derived from the report — the reporter
 #: participant, its ledger entry, the signatory seed — skipped "best-effort", so
@@ -104,7 +104,7 @@ class SealedOutboundBody(CoreRecord):
             what core records as ``payloadSnapshot``.
     """
 
-    type_: Literal["SealedOutboundBody"] = Field(  # type: ignore[assignment]
+    type_: Literal["SealedOutboundBody"] = Field(
         default="SealedOutboundBody",
         validation_alias="type",
         serialization_alias="type",
@@ -189,9 +189,10 @@ def signed_outbound_body(activity: BaseModel, owner_id: str) -> str:
         VultronForeignAuthorError: the activity's ``actor`` is not
             *owner_id*.
     """
-    signed = signing.sign_as_author(
-        signing.load_json(dump_outbound_body(activity)), owner_id=owner_id
-    )
+    body = signing.load_json(dump_outbound_body(activity))
+    # A model dump is always a JSON object.
+    assert isinstance(body, dict)
+    signed = signing.sign_as_author(body, owner_id=owner_id)
     return json.dumps(signed, ensure_ascii=False, separators=(",", ":"))
 
 

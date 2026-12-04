@@ -37,6 +37,7 @@ from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.embargo_event import EmbargoEvent
 from vultron.core.models.embargo_register import proposal_changes
 from vultron.core.ports.case_persistence import CasePersistence
+from vultron.core.services.carried_embargo import create_held_embargo
 from vultron.core.services.embargo_lifecycle.pec import (
     owner_declined_embargo,
 )
@@ -54,7 +55,6 @@ from vultron.core.services.embargo_lifecycle.staged_persistence import (
 from vultron.core.states.em import EM
 from vultron.errors import (
     VultronAlreadyExistsError,
-    VultronError,
     VultronInvalidStateTransitionError,
     VultronNotFoundError,
     VultronValidationError,
@@ -78,11 +78,12 @@ def persist_creation_time_embargo(
     shortest-wins compared the terms the sender stated.
 
     Raises:
-        VultronError: when the stored twin is not an ``EmbargoEvent`` about
-            *case_id* with the same ``end_time``.
+        VultronValidationError: when the stored twin is not an
+            ``EmbargoEvent`` about *case_id* with the same ``end_time``.  The
+            id is the sender's, so the collision refuses its message.
     """
     try:
-        persistence.create(embargo)
+        create_held_embargo(persistence, embargo)
     except VultronAlreadyExistsError:
         stored = persistence.read(embargo.id_)
         if (
@@ -90,7 +91,7 @@ def persist_creation_time_embargo(
             or stored.context != case_id
             or stored.end_time != embargo.end_time
         ):
-            raise VultronError(  # noqa: B904  # ruff-baseline #3353
+            raise VultronValidationError(  # noqa: B904  # ruff-baseline #3353
                 f"embargo id {embargo.id_!r} is already held by a different"
                 f" object ({type(stored).__name__}, context"
                 f" {getattr(stored, 'context', None)!r}); refusing to bind"
@@ -193,8 +194,8 @@ class _CreationOperationsMixin(_ProposalOperationsMixin):
             VultronInvalidStateTransitionError: If the case is not at
                 ``EM.NONE``, already has an active embargo, or any of P/X/A
                 is set.
-            VultronError: If *embargo*'s or *revision*'s id is held by a
-                different object (``persist_creation_time_embargo``).
+            VultronValidationError: If *embargo*'s or *revision*'s id is
+                held by a different object (``persist_creation_time_embargo``).
         """
         case = self._read_case(case_id)
         em_before = case.em_state
@@ -234,7 +235,7 @@ class _CreationOperationsMixin(_ProposalOperationsMixin):
         )
         work._apply_register_step(
             case,
-            proposal_changes(embargo_id),
+            proposal_changes(embargo),
             transition_mode=TransitionMode.STRICT,
             actor_id=actor_id,
         )
@@ -261,6 +262,7 @@ class _CreationOperationsMixin(_ProposalOperationsMixin):
                 case_id=case_id,
                 embargo_id=revision.embargo.id_,
                 actor_id=revision.proposer_id,
+                embargo=revision.embargo,
             ).em_after
         staged.flush()
 

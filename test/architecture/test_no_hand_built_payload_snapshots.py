@@ -84,12 +84,12 @@ def _sites() -> Counter[tuple[str, str]]:
     return found
 
 
-def test_the_scan_reads_core():
+def test_the_scan_reads_core() -> None:
     """Guard against a vacuous pass: the scan parses the core tree."""
     assert any(True for _ in _corpus.all_trees(_CORE))
 
 
-def test_the_scan_sees_a_literal_inside_a_method():
+def test_the_scan_sees_a_literal_inside_a_method() -> None:
     tree = _corpus.parse_inline(
         "class Node:\n"
         "    def update(self):\n"
@@ -98,14 +98,14 @@ def test_the_scan_sees_a_literal_inside_a_method():
     assert [q for q, _ in _activity_literals(tree)] == ["Node.update"]
 
 
-def test_the_scan_sees_a_dict_call():
+def test_the_scan_sees_a_dict_call() -> None:
     tree = _corpus.parse_inline(
         "def build():\n    return dict(type='Leave', actor='urn:a')\n"
     )
     assert [q for q, _ in _activity_literals(tree)] == ["build"]
 
 
-def test_core_builds_no_payload_snapshot_by_hand():
+def test_core_builds_no_payload_snapshot_by_hand() -> None:
     """No activity-shaped dict literal remains under core (VM-08-003)."""
     sites = sorted(f"{path}::{qualname}" for path, qualname in _sites())
     assert not sites, (

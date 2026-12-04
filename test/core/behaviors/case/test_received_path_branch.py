@@ -46,6 +46,9 @@ from vultron.core.behaviors.case.receive_activity_tree import (
     ungated_emitters,
     ungated_nodes,
 )
+from vultron.core.behaviors.case.receive_stages.tree import (
+    ReceivedActivityTree,
+)
 from vultron.core.behaviors.case_id_scope import with_case_id
 from vultron.core.behaviors.emit_capable import EmitCapable
 from vultron.core.behaviors.sender_entitlement import (
@@ -98,7 +101,7 @@ class _Marker(py_trees.behaviour.Behaviour):
 def _tree(
     declared: set[ReceivedPath],
     *guards: py_trees.behaviour.Behaviour | OnPaths,
-):
+) -> ReceivedActivityTree:
     return create_receive_activity_tree(
         name="PathBranchProofBT",
         case_id=CASE_ID,
@@ -109,9 +112,18 @@ def _tree(
     )
 
 
-def _branch_of(tree) -> PathBranch:
+def _branch_of(tree: ReceivedActivityTree) -> PathBranch:
+    # The sender guard's door stage holds a manager-only PathBranch of its
+    # own (CLP-10-085); the branch under test is the tree's.
+    in_doors = {
+        id(node) for door in tree.door_guards for node in door.iterate()
+    }
     branch = next(
-        (node for node in tree.iterate() if isinstance(node, PathBranch)),
+        (
+            node
+            for node in tree.iterate()
+            if isinstance(node, PathBranch) and id(node) not in in_doors
+        ),
         None,
     )
     assert branch is not None, "the factory built no PathBranch"
@@ -143,7 +155,7 @@ def _run_branch(
     return branch
 
 
-def _run(tree, actor_id: str) -> None:
+def _run(tree: py_trees.behaviour.Behaviour, actor_id: str) -> None:
     manager = make(
         CaseParticipant,
         id_=f"{CASE_ID}/participants/manager",

@@ -36,7 +36,6 @@ The routes are included by :mod:`._routes` *ahead of* its ``GET
 
 import logging
 from datetime import datetime, timedelta
-from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, ConfigDict, field_validator
@@ -49,7 +48,7 @@ from vultron.adapters.driving.fastapi.routers.actors._lookup import (
 )
 from vultron.core.behaviors.bridge.act_instant import stamp_arrival
 from vultron.core.models._helpers import authored_times
-from vultron.core.models.actor import CoreActor, hosted_endpoints
+from vultron.core.models.actor import CoreActor
 from vultron.core.models.base import NonEmptyString
 from vultron.core.models.embargo_policy import (
     EMBARGO_POLICY_PATH_SUFFIX,
@@ -65,7 +64,7 @@ logger = logging.getLogger("uvicorn.error")
 router = APIRouter()
 
 
-def _duration(value: Any) -> timedelta | None:
+def _duration(value: object) -> timedelta | None:
     """Parse an ISO 8601 duration for a request field, refusing calendar units.
 
     ``parse_duration`` raises ``TypeError`` for a value that is neither a
@@ -82,10 +81,10 @@ def _duration(value: Any) -> timedelta | None:
 class EmbargoPolicyPublishRequest(BaseModel):
     """Body of ``PUT /actors/{actor_id}/embargo-policy``.
 
-    Carries the terms only (EP-01-002, EP-01-003).  ``actor_id`` and ``inbox``
-    are not accepted: the policy applies to the actor named in the path, and
-    both are derived from its own record so a body cannot publish terms in
-    another actor's name (EP-01-005).
+    Carries the terms only (EP-01-002, EP-01-003); ``content`` is the policy's
+    free text.  ``attributed_to`` is not accepted: the policy applies to the
+    actor named in the path, and is attributed from its own record so a body
+    cannot publish terms in another actor's name (EP-01-005, EP-02-011).
     """
 
     model_config = ConfigDict(extra="forbid")
@@ -93,7 +92,7 @@ class EmbargoPolicyPublishRequest(BaseModel):
     preferred_duration: timedelta
     minimum_duration: timedelta | None = None
     maximum_duration: timedelta | None = None
-    notes: NonEmptyString | None = None
+    content: NonEmptyString | None = None
 
     @field_validator(
         "preferred_duration",
@@ -102,7 +101,7 @@ class EmbargoPolicyPublishRequest(BaseModel):
         mode="before",
     )
     @classmethod
-    def _parse_iso8601_duration(cls, value: Any) -> timedelta | None:
+    def _parse_iso8601_duration(cls, value: object) -> timedelta | None:
         return _duration(value)
 
 
@@ -124,10 +123,9 @@ def publish_embargo_policy(
 
     The policy is authored at *at*, the request's instant (ADR-0176).
 
-    ``actor_id`` and ``inbox`` come from the actor's record (EP-01-005).  The
-    actor is one this node hosts, so a record that states no ``inbox`` is
-    given the one this node routes for it (:func:`hosted_endpoints`), not a
-    guess.
+    ``attributed_to`` comes from the actor's record (EP-01-005, EP-02-011).
+    The policy carries no ``inbox``: a coordinator reads it from the profile
+    ``attributedTo`` names (EP-01-002, ADR-0194).
 
     The policy is written into the profile's ``embargo_policy`` field and the
     profile is saved to *dl*, the actor's own store (EP-01-004).  An actor has
@@ -150,12 +148,11 @@ def publish_embargo_policy(
     replaced = actor.embargo_policy is not None
     policy = EmbargoPolicy(
         id_=EmbargoPolicy.build_id(actor.id_),
-        actor_id=actor.id_,
-        inbox=actor.inbox or hosted_endpoints(actor.id_)["inbox"],
+        attributed_to=actor.id_,
         preferred_duration=terms.preferred_duration,
         minimum_duration=terms.minimum_duration,
         maximum_duration=terms.maximum_duration,
-        notes=terms.notes,
+        content=terms.content,
         **authored_times(at),
     )
     # Re-validated, not ``model_copy(update=...)``: the profile's own
@@ -235,7 +232,7 @@ def _publish_on_a_current_read(
 )
 def get_embargo_policy(
     actor_id: str, datalayer: DataLayer = Depends(get_actor_dl)
-):
+) -> AS2JSONResponse:
     """Return the hosted actor's profile ``embargo_policy`` (EP-02-001/002)."""
     actor = _resolve_actor_or_404(actor_id, datalayer)
     policy = actor.embargo_policy
@@ -252,8 +249,8 @@ def get_embargo_policy(
     summary="Publish Actor Embargo Policy",
     description=(
         "Publishes (creates or replaces) the embargo policy for a hosted "
-        "actor, in that actor's own store. The policy's actor id and inbox are "
-        "derived from the actor record. 201 on first publish, 200 on replace; "
+        "actor, in that actor's own store. The policy is attributed to "
+        "the actor named in the path. 201 on first publish, 200 on replace; "
         "404 for an actor this node does not host; 422 for a malformed or "
         "calendar-unit duration; 409 when the actor's profile kept changing "
         "under the request, in which case nothing was written."
@@ -266,7 +263,7 @@ def put_embargo_policy(
     body: EmbargoPolicyPublishRequest,
     datalayer: DataLayer = Depends(get_actor_dl),
     clock: ClockPort = Depends(get_act_clock),
-):
+) -> AS2JSONResponse:
     """Publish *body* as the hosted actor's ``EmbargoPolicy`` (EP-01-004).
 
     The handler resolves the actor (404 when this node does not host it) and

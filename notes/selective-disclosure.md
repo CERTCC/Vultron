@@ -4,21 +4,22 @@ status: draft
 kind: plan
 tracks:
   - "#3258"
-  - "#6372"
-  - "#6641"
+  - "#6511"
 description: >
-  Design direction for referencing objects without inlining them, and the
-  preview-only redaction marker (ADR-0193). The marker type exists, but no
-  preview field accepts it yet; the delivered VulnerabilityCase stub is in
-  notes/stub-objects.md.
+  Design direction for referencing objects without inlining them, and for
+  previews beyond the case's, which reuse the preview-only redaction marker
+  (ADR-0193) and the field-by-field profile (ADR-0217). The delivered case
+  preview, its profile and the loose forms are in notes/stub-objects.md.
 related_specs:
   - specs/message-validation.yaml (AKM-03-001, MV-10-002, MV-12)
   - specs/actor-knowledge-model.yaml (AKM-05-006, AKM-05-007)
+  - specs/case-management.yaml (CM-17-005, CM-17-010, CM-17-013, CM-17-025)
 related_notes:
   - notes/stub-objects.md
   - notes/wire-core-boundary.md
   - notes/protocol-asks.md
   - notes/as2-vocabulary-alignment.md
+  - notes/vulnerability-items.md
 relevant_packages:
   - vultron/wire/as2
   - vultron/core/models
@@ -56,45 +57,48 @@ recipient not yet entitled to it, never the object itself. The case stub is the
 first, and is the case's AS2 `preview` (ADR-0205); wider previews (report,
 reserved vul record, draft advisory) are #6257.
 
-- **Built from the full object, one choice per field** (MV-12-004): show the
-  value, redact it, or leave it out. Leave it out by default, because a marker
-  discloses that a value exists, and that is often the sensitive fact ("an
-  exploit is known"). Redact only where the recipient needs to know the value
-  exists, such as an invitee weighing whether to join.
 - **Wire form** (MV-12-003): `{"type": "Redacted", "summary": "<reason>"}`,
   `summary` optional, no other field, never the withheld value. `Redacted` is
   declared as a Vultron extension term under the rule #5743 writes.
-- **Previews only** (MV-12-001, MV-12-002): a receiver refuses a marker in any
-  other position. A full object never holds one, so no domain field widens to
-  "value or marker" and a stored case never carries one. Withholding one field
-  of an otherwise full object is not supported: the shared, hash-chained ledger
-  would hide it from the whole case anyway.
+- **Previews only** (MV-12-002): a receiver refuses a marker outside a
+  preview. A full object never holds one, so no domain field widens to "value or
+  marker" and a stored case never carries one. Withholding one field of an
+  otherwise full object is not supported: the shared, hash-chained ledger would
+  hide it from the whole case anyway.
 - **Not anonymity.** Hiding a participant's identity (#2562) gives the others a
   working stand-in, an alias a Coordinator relays through, held in the shared
   case for good. A redaction is a visible gap, usually lifted on admission, and
   a redacted identity cannot be addressed.
-
 - **Not CM-09's redacted case view.** `RedactedVulnerabilityCase` (CM-09-001)
   is a planned production type: a whole, separate case object for an invitee.
   A preview marker withholds single fields of a limited view; neither replaces
   the other.
 
 The marker type is `vultron/core/models/redacted.py`, registered in
-`WIRE_TYPE_MAP`, and the type refuses every field but `type` and `summary`.
-The receiver refusal holds for every declared field of a full object and for
-every activity slot, because none of their types admits the marker.
+`WIRE_TYPE_MAP`, and refuses every field but `type` and `summary`.
 `reads_as_typed_reference` excludes `Redacted`, so a marker of only `id` and
-`type` is a marker, never a reference. A field that admits any embedded object
-(`tag`, `attachment`) refuses one at the parse edge
-(`refuse_misplaced_forms`), unless its preview type names it in
-`redactable_fields` (`opens_to_redaction`). `CasePreview` opens no field yet;
-Concern #6641 decides which, and #6372 opens them.
+`type` is a marker, never a reference.
 
-- **A leaky marker is the sender's fault, not the receiver's.** The parse edge
-  sets aside an unknown key before the class validates (MV-11-003), so a marker
-  carrying `content` or `id` arrives at `Redacted` without them. Do not add a
-  parse-edge refusal of those keys: the receiver keeps the normal unknown-key
-  handling, and MV-12-005 becomes a sender-side rule, the preview builder never
-  putting a withheld value in a marker (MV-12-004; Concern #6641 plans it).
-  `test_redaction_marker.py::test_a_marker_carrying_the_withheld_value_is_refused`
-  still asserts the receiver-side refusal; #6641's amendment replaces it.
+**A receiver reads a preview as sent** (MV-12-001, MV-12-006): a marker anywhere
+inside it, at any depth, and each nested object as far as the sender showed it.
+It decides on the invitation, not on the preview's shape, so it does not refuse
+a cut-down nested object. It still refuses a marker outside a preview, a
+preview out of place (MV-10-002), and a case preview without its own `id`,
+`type` or `summary` (MV-10-001). The walk in
+`vultron/wire/as2/case_reference_placement.py` stops at a preview, so it meets
+a marker only outside one.
+
+## A Preview Is Cut by a Profile (ADR-0217)
+
+The case preview is cut from the case field by field: the protocol sets an
+envelope, the operations each field permits, and this codebase picks one per
+field in a static profile, so the cut makes no choice per invitation. The
+case's profile, its loose forms and the receiver's envelope check are built;
+their rules are in [stub-objects.md](stub-objects.md), and the field table is
+in `docs/reference/case_model_fields.md` § `CasePreview`.
+
+A wider preview (report, reserved vul record, draft advisory, #6257) takes the
+same shape: a hand-written loose type of its object, a profile naming every
+field, and an envelope check where its receiver recognizes it by position. A
+later profile may share a loose type, which is why the check is not in the
+type.

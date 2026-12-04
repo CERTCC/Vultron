@@ -21,9 +21,12 @@ creates no participant: the target-is-participant guard precedes every write
 (PRM-06-006).
 """
 
+from typing import TypedDict
+
 import py_trees.behaviour
 import pytest
 
+from vultron.core.behaviors.act_key_scope import ActKeyScope
 from vultron.core.behaviors.case.add_on_behalf_status_trigger_tree import (
     add_on_behalf_status_trigger_bt,
     on_behalf_required_roles,
@@ -50,6 +53,13 @@ from vultron.enums.roles import CVDRole
 CASE_ID = "https://example.org/cases/on-behalf-test-001"
 ASSERTING_ACTOR_ID = "https://example.org/actors/case-manager"
 TARGET_ACTOR_ID = "https://example.org/actors/deployer"
+
+
+class _Dimension(TypedDict, total=False):
+    """The CS dimensions one on-behalf assertion names."""
+
+    vf_state: CS_vf
+    d_state: CS_d
 
 
 def _make_tree(
@@ -114,7 +124,9 @@ _ALLOWED_NON_CONDITION_NODES = (
     ],
     ids=["v-to-V", "d-to-D", "both"],
 )
-def test_every_guard_precedes_the_only_write(dimension) -> None:
+def test_every_guard_precedes_the_only_write(
+    dimension: _Dimension,
+) -> None:
     """The tree never creates a participant; its guards all run before the
     single status write, so a refusal leaves nothing behind (PRM-06-006)."""
     tree = _make_tree(**dimension)
@@ -134,6 +146,8 @@ def test_every_guard_precedes_the_only_write(dimension) -> None:
             node,
             (
                 py_trees.composites.Composite,
+                # A scope seeds its child's keys and writes no state.
+                ActKeyScope,
                 DataLayerConditionWithPorts,
                 *_ALLOWED_NON_CONDITION_NODES,
             ),
@@ -158,7 +172,8 @@ def test_every_guard_precedes_the_only_write(dimension) -> None:
     ids=["v-to-V", "d-to-D", "both"],
 )
 def test_target_guard_requires_the_role_of_each_asserted_dimension(
-    dimension, roles
+    dimension: _Dimension,
+    roles: list[CVDRole],
 ) -> None:
     """The guard's roles come from the dimensions, so they cannot disagree."""
     assert (
@@ -181,5 +196,7 @@ def test_tree_with_no_dimension_fails_fast() -> None:
         _make_tree()
     with pytest.raises(ValueError, match="at least one"):
         CheckOnBehalfTargetIsParticipantNode(
-            case_id=CASE_ID, target_actor_id=TARGET_ACTOR_ID, required_roles=[]
+            case_id=CASE_ID,
+            target_actor_id=TARGET_ACTOR_ID,
+            on_behalf_roles=[],
         )

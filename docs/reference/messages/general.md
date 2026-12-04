@@ -28,15 +28,13 @@ The General shorthands cover messages not tied to a specific state change.
 
 {% include-markdown "./_occasions/sections/suggest-actor-to-case.md" heading-offset=1 %}
 
-{% include-markdown "./_occasions/sections/request-invite-actor-to-case.md" heading-offset=1 %}
-
-For an actor with no record on the case, or an invitee that has not answered (CM-11-015), the CASE_MANAGER sends the Stub Invite directly.
-The reason is that the sender is the Case Owner, who would decide on a suggestion (CM-17-018).
-An actor already on the case or already awaiting the Case Owner's decision gets the same answer a suggestion gets (CM-16-008, CM-16-009).
+The Case Owner does not suggest: it decides, and invites an actor with its own Invite ([Case Owner invites an actor](case_management.md#owner-invite-actor-to-case)).
+The CASE_MANAGER refuses an `Offer(Actor)` from the Case Owner with a refusal notice (CM-17-027).
 
 {% include-markdown "./_occasions/sections/offer-case-participant.md" heading-offset=1 %}
 
-The original recommendation's ID is carried in the Offer's `origin`.
+The Offer names the original recommendation in its `inReplyTo`, because the forward answers that recommendation.
+It sets no `origin`.
 
 {% include-markdown "./_occasions/sections/accept-case-participant-offer.md" heading-offset=1 %}
 
@@ -62,7 +60,7 @@ For the `CVDRole` delegation that uses a dedicated object type, see [Offer case 
 
 {% include-markdown "./_occasions/sections/remove-note-from-case.md" heading-offset=1 %}
 
-- **Not supported:** every receiver refuses `Remove(Note)[target=VulnerabilityCase]`, the CASE_MANAGER included, whoever sent it, and the note stays in the case (CM-30-003).
+- **Not supported:** every receiver refuses `Remove(Note)[origin=VulnerabilityCase]`, the CASE_MANAGER included, whoever sent it, and the note stays in the case (CM-30-003).
   The case ledger is append-only, and the protocol does not yet define what removing ledgered content means.
 
 ## Formal messages with no dedicated wire activity

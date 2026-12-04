@@ -47,6 +47,7 @@ from test.support.rerun_from_holding import (
     rerun_from_holding,
     rerun_then_replay,
 )
+from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.adapters.outbox_sealed_body import read_sealed_body_dict
 from vultron.core.behaviors.case.nodes.refusal_stage import (
     PreconditionGuardStage,
@@ -54,7 +55,10 @@ from vultron.core.behaviors.case.nodes.refusal_stage import (
 from vultron.core.models._helpers import now_utc
 from vultron.core.models.events.base import MessageSemantics
 from vultron.core.models.received_activity_record import ReceivedStage
-from vultron.core.models.use_case_result import HandlerDisposition
+from vultron.core.models.use_case_result import (
+    HandlerDisposition,
+    HandlerResult,
+)
 from vultron.core.services.received_activity import (
     held_received_record,
     sealed_body_of,
@@ -66,7 +70,7 @@ from vultron.core.services.received_holding import (
 from vultron.semantic_registry import use_case_map
 from vultron.wire.as2.parser import parse_activity
 
-from ._ledger_network import BYSTANDER, MANAGER, LedgerNetwork
+from ._ledger_network import BROADCAST, BYSTANDER, MANAGER, LedgerNetwork
 from .rerun_sweep import (
     APPLIED,
     APPLY_UNREACHABLE,
@@ -123,7 +127,10 @@ def _ids(semantics: list[MessageSemantics]) -> list[str]:
 
 
 def _assert_doubled_nothing(
-    semantic: MessageSemantics, doubled: list[str], first: Any, last: Any
+    semantic: MessageSemantics,
+    doubled: list[str],
+    first: Effects,
+    last: Effects,
 ) -> None:
     assert doubled == [], (
         f"{semantic.value}: a later run committed or queued again: {doubled}"
@@ -141,7 +148,10 @@ def _assert_built(semantic: MessageSemantics, scenario: Scenario) -> None:
 
 
 def _assert_reached(
-    semantic: MessageSemantics, scenario: Scenario, before: Any, after: Any
+    semantic: MessageSemantics,
+    scenario: Scenario,
+    before: Effects,
+    after: Effects,
 ) -> None:
     """The first run did something a re-run could do again."""
     if scenario.reached is not None:
@@ -157,7 +167,23 @@ def _assert_reached(
 def _refusal_stages(
     tree: py_trees.behaviour.Behaviour,
 ) -> list[PreconditionGuardStage]:
-    return [n for n in tree.iterate() if isinstance(n, PreconditionGuardStage)]
+    """The precondition-guard refusal stages *tree* runs.
+
+    A door's stage (the sender guard's, which answers a refused participant,
+    CLP-05-006) answers a refusal before intake, so no record of the message
+    is held for a re-run to find; ``test_refusal_notice.py`` covers its
+    re-run.
+    """
+    doors = {
+        id(door)
+        for received in tree.iterate()
+        for door in getattr(received, "door_guards", ())
+    }
+    return [
+        n
+        for n in tree.iterate()
+        if isinstance(n, PreconditionGuardStage) and id(n) not in doors
+    ]
 
 
 @pytest.mark.spec("SYNC-09-002", "OX-06-002", "ID-02-003", "CLP-10-005")
@@ -218,7 +244,10 @@ def test_a_replay_after_a_held_rerun_commits_and_sends_nothing_twice(
 
 
 def _assert_refusal_reached(
-    semantic: MessageSemantics, first: Any, before: Any, after: Any
+    semantic: MessageSemantics,
+    first: HandlerResult,
+    before: Effects,
+    after: Effects,
 ) -> None:
     """The first run was refused and its refusal effects queued something.
 
@@ -252,7 +281,8 @@ def test_a_refused_rerun_from_holding_answers_once(
 
     _assert_refusal_reached(semantic, rerun.first, before, rerun.after_first)
     stages = _refusal_stages(tree_runs[start])
-    assert stages and not stages[0].skipped_as_redelivery
+    assert stages
+    assert not stages[0].skipped_as_redelivery
     _assert_doubled_nothing(
         semantic, rerun.doubled, rerun.after_first, rerun.after_second
     )
@@ -305,8 +335,10 @@ def test_a_semantic_declared_treeless_runs_no_tree(
     assert effects(scenario.dl) == before
 
 
-def _queued_announcements(dl: Any, before: Any, *, to: str) -> list[str]:
-    """``Announce(CaseLedgerEntry)`` ids queued for *to* since *before*."""
+def _queued_announcements(
+    dl: SqliteDataLayer, before: Effects, *, to: str
+) -> list[str]:
+    """``Add(CaseLedgerEntry)`` ids queued for *to* since *before*."""
     queued = {activity_id for activity_id, _ in before.outbox}
     found = []
     for activity_id in dl.outbox_list():
@@ -314,7 +346,7 @@ def _queued_announcements(dl: Any, before: Any, *, to: str) -> list[str]:
         entry = body.get("object") or {}
         if (
             activity_id not in queued
-            and body.get("type") == "Announce"
+            and body.get("type") == "Add"
             and isinstance(entry, dict)
             and entry.get("type") == "CaseLedgerEntry"
             and to in (body.get("to") or [])
@@ -323,7 +355,7 @@ def _queued_announcements(dl: Any, before: Any, *, to: str) -> list[str]:
     return found
 
 
-def _entry_index(dl: Any, announce_id: str) -> int:
+def _entry_index(dl: SqliteDataLayer, announce_id: str) -> int:
     body = read_sealed_body_dict(dl, announce_id) or {}
     return int(body["object"]["logIndex"])
 
@@ -345,7 +377,7 @@ def test_a_replay_after_a_held_rerun_answers_a_lagging_position_once() -> None:
     net.receive(MANAGER, _note_body(net, "first"))
     net.replay_ledger(BYSTANDER)
     net.receive(MANAGER, _note_body(net, "second"))
-    net.lose(MANAGER, to=BYSTANDER, type_="Announce")
+    net.lose(MANAGER, to=BYSTANDER, type_=BROADCAST)
     body = net.delivered_body(
         _note_body(net, "lagging", actor=BYSTANDER), receiver=MANAGER
     )
@@ -362,12 +394,13 @@ def test_a_replay_after_a_held_rerun_answers_a_lagging_position_once() -> None:
     # The lag answer replayed the second entry; the note's own entry is the
     # third.
     assert [_entry_index(manager_dl, a) for a in answered] == [1, 2]
-    net.lose(MANAGER, to=BYSTANDER, type_="Announce")
+    net.lose(MANAGER, to=BYSTANDER, type_=BROADCAST)
     delivered = effects(manager_dl)
 
     rerun = run_use_case(manager_dl, event)
     record = held_received_record(manager_dl, event.activity_id)
-    assert record is not None and record.stage is ReceivedStage.HANDLED
+    assert record is not None
+    assert record.stage is ReceivedStage.HANDLED
     assert hold_for_replay(
         manager_dl,
         event.activity_id,

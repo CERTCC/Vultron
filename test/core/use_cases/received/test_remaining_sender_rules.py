@@ -32,7 +32,7 @@ A repeated ``Leave`` from a sender the case already records as closed is
 
 import logging
 from datetime import datetime, timedelta
-from typing import Any, cast
+from typing import Any, Never, cast
 
 import pytest
 
@@ -103,6 +103,7 @@ from vultron.wire.as2.factories import (
     rm_close_case_activity,
     rm_invite_to_case_activity,
 )
+from vultron.wire.as2.vocab.base.objects.activities.base import as_Activity
 from vultron.wire.as2.vocab.base.objects.actors import as_Actor, as_Service
 from vultron.wire.as2.vocab.objects.case_participant import (
     as_CaseParticipant,
@@ -179,7 +180,7 @@ class _World:
             self.finder.id_: finder_p.id_,
             self.deployer.id_: deployer_p.id_,
         }
-        activate(case, self.embargo.id_)
+        activate(case, self.embargo)
         self.case_id = case.id_
         self.finder_participant_id = finder_p.id_
         for obj in (case, self.embargo, manager_p, finder_p, deployer_p):
@@ -210,7 +211,8 @@ class _World:
             "wire_render_port": As2WireRenderAdapter(),
         }
 
-    def _event(self, activity: Any) -> Any:
+    # One helper for several event types, so ``Any``, as MakePayload is.
+    def _event(self, activity: as_Activity) -> Any:  # noqa: ANN401 - as above
         return received_event(activity).model_copy(
             update={"receiving_actor_id": self.receiver_id}
         )
@@ -228,7 +230,7 @@ class _World:
         )
         activity = add_status_to_case_activity(
             status,
-            target=self.case_id,
+            case=self.case_id,
             actor=sender_id,
             to=[self.receiver_id],
             context=self.case_id,
@@ -249,7 +251,7 @@ class _World:
         )
         activity = add_status_to_participant_activity(
             status,
-            target=make(
+            participant=make(
                 as_CaseParticipant,
                 id_=self.finder_participant_id,
                 context=self.case_id,
@@ -338,7 +340,13 @@ def _overdue() -> datetime:
         ),
         pytest.param(
             InviteActorToCaseReceivedUseCase,
-            SenderRule.on_every_path(SenderEntitlementKind.CASE_MANAGER),
+            # The Case Owner's Invite at the CASE_MANAGER, whose standing the
+            # tree's guard judges (CM-17-026); the stub Invite elsewhere.
+            SenderRule(
+                at_case_manager=frozenset({SenderEntitlementKind.PARTICIPANT}),
+                at_participant=frozenset({SenderEntitlementKind.CASE_MANAGER}),
+                outside_case=frozenset({SenderEntitlementKind.CASE_MANAGER}),
+            ),
             id="invite",
         ),
         pytest.param(
@@ -354,7 +362,7 @@ def _overdue() -> datetime:
 def test_use_case_declares_its_sender_rule(
     use_case: type, rule: SenderRule
 ) -> None:
-    assert use_case.sender_entitlement == rule  # type: ignore[attr-defined]
+    assert use_case.sender_entitlement == rule
 
 
 @pytest.mark.spec("HP-01-007")
@@ -367,7 +375,7 @@ def test_use_case_with_nothing_to_gate_declares_no_sender_check(
     use_case: type,
 ) -> None:
     """No issue owns a check for them: the reason says why none applies."""
-    declared = use_case.sender_entitlement  # type: ignore[attr-defined]
+    declared = use_case.sender_entitlement
     assert isinstance(declared, SenderExemption)
     assert declared.permanent
     assert declared.reason.strip()
@@ -554,7 +562,8 @@ def test_a_closed_senders_repeat_leave_at_a_replica_is_refused() -> None:
         )
     )
     closed = world.dl.read(deployer_record_id)
-    assert isinstance(closed, CaseParticipant) and closed.rm_closed
+    assert isinstance(closed, CaseParticipant)
+    assert closed.rm_closed
     before = world.ledger_size()
 
     result = world.leave_from(world.deployer.id_, suffix="again")
@@ -690,7 +699,7 @@ def test_an_internal_error_asking_for_the_case_owner_is_raised(
         HandlerDisposition.APPLIED
     )
 
-    def _crash(self: ActorHoldsRoleInCaseNode) -> Any:
+    def _crash(self: ActorHoldsRoleInCaseNode) -> Never:
         raise RuntimeError("owner lookup crashed")
 
     monkeypatch.setattr(ActorHoldsRoleInCaseNode, "update", _crash)

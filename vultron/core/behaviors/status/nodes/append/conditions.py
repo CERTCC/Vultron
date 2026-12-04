@@ -28,17 +28,17 @@ re-exported here for convenience.
 """
 
 import logging
-from typing import Any
 
 from py_trees.common import Status
-from py_trees.ports import BehaviourWithPorts, NoDataAvailable, PortInformation
+from py_trees.ports import NoDataAvailable, PortInformation
 
 from vultron.core.behaviors.helpers import DataLayerConditionWithPorts
-from vultron.core.behaviors.node_logger import port_wiring_logger
+from vultron.core.behaviors.helpers.ports_base import BehaviourWithPortHooks
 from vultron.core.behaviors.status.nodes.rm_validation import (
     ValidateRMTransitionNode,
 )
 from vultron.core.models._helpers import _as_id
+from vultron.core.models.case_participant import CaseParticipant
 
 logger = logging.getLogger(__name__)
 
@@ -49,13 +49,15 @@ __all__ = [
 ]
 
 
-def _has_status_in_participant(participant: Any, status_id: str) -> bool:
+def _has_status_in_participant(
+    participant: CaseParticipant, status_id: str
+) -> bool:
     """Return True when *status_id* is already in the participant's status list."""
     existing_ids = [_as_id(s) for s in participant.participant_statuses]
     return status_id in existing_ids
 
 
-class SkipIfIdempotentNode(BehaviourWithPorts):
+class SkipIfIdempotentNode(BehaviourWithPortHooks):
     """Idempotency guard for the append-participant-status Selector.
 
     Returns SUCCESS when *status_id* is already present in the participant's
@@ -75,7 +77,7 @@ class SkipIfIdempotentNode(BehaviourWithPorts):
         status_id: str,
         participant_id: str,
         name: str | None = None,
-    ):
+    ) -> None:
         super().__init__(name=name or self.__class__.__name__)
         self.status_id = status_id
         self.participant_id = participant_id
@@ -88,18 +90,15 @@ class SkipIfIdempotentNode(BehaviourWithPorts):
 
     OUTPUT_PORTS: dict[str, PortInformation] = {}
 
-    def setup(self, **kwargs: Any) -> None:
-        self.setup_ports(
-            port_remappings={
-                "append_status_participant": "/append_status_participant"
-            },
-            logger=port_wiring_logger(),
-        )
+    @classmethod
+    def _domain_port_remappings(cls) -> dict[str, str]:
+        """Wire the input port to the shared ``append_status_participant`` key."""
+        return {"append_status_participant": "/append_status_participant"}
 
     def update(self) -> Status:
         try:
             participant = self.get_input("append_status_participant")
-        except KeyError, NoDataAvailable, NotImplementedError:
+        except NoDataAvailable, NotImplementedError:
             return Status.FAILURE
 
         if participant is None:
@@ -129,7 +128,7 @@ class CheckStatusNotAlreadyAppendedNode(DataLayerConditionWithPorts):
 
     def __init__(
         self, status_id: str, participant_id: str, name: str | None = None
-    ):
+    ) -> None:
         super().__init__(name=name or self.__class__.__name__)
         self.status_id = status_id
         self.participant_id = participant_id

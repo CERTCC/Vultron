@@ -132,7 +132,7 @@ def record_to_object(record: Record) -> BaseModel:
     return record.to_obj()
 
 
-def main():
+def main() -> None:
     pass
 
 

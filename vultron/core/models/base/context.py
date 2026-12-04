@@ -90,7 +90,7 @@ def serialize_with_top_level_context(
     serialize: Callable[[], Any],
     info: SerializationInfo,
     explicit_context: JsonLdContext | None,
-) -> Any:
+) -> object:
     """Run *serialize* and place ``@context`` on the top-level document only.
 
     The top-level document of an AS2 dump carries *explicit_context*, or the
@@ -123,8 +123,8 @@ def serialize_with_top_level_context(
 
 
 #: Key of the ``json_schema_extra`` marker that declares a wire field a
-#: Vultron-namespace property, such as a termination ``Remove``'s
-#: ``terminationCause`` (EMB-13-005) or a case's ``ledgerPosition``
+#: Vultron-namespace property, such as an embargo's ``termination``
+#: (EMB-13-010) or a case's ``ledgerPosition``
 #: (SYNC-16-005).  The context generator maps each marked field's wire name to
 #: ``vultron:<name>``, typed by its value kind, so a receiver can resolve it.
 #: In core for the reason :data:`VULTRON_CONTEXT_URI` is: core classes carry it

@@ -35,15 +35,16 @@ a new outbound activity cannot be added without being audited here.
 
 import inspect
 import json
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from typing import Any
 
 import pytest
 
 from test.support.future_dates import days_from_now
 from test.support.objects import authored_at, make
-from test.support.received import archive_delivered
+from test.support.received import archive_delivered, delivered_body
 from test.support.signatures import signature_of
+from test.support.signing import signed_body
 from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.adapters.driven.trigger_activity_adapter import (
     TriggerActivityAdapter,
@@ -59,20 +60,30 @@ from vultron.adapters.outbox_sealed_body import (
 )
 from vultron.core.models.activity import VultronCreateCaseActivity
 from vultron.core.models.case_naming import CASE_NAMING_ACTIVITY_TYPES
-from vultron.core.models.case_reference import CaseReference
+from vultron.core.models.case_proposal import CaseProposal
+from vultron.core.models.case_reference import CaseReference, CaseReferenceLink
 from vultron.core.models.embargo_consent import EmbargoConsent
+from vultron.core.models.embargo_termination import EmbargoTermination
 from vultron.core.models.fault_classes import (
     VULTRON_FAILURE_STATUS_ASSERTION_REFUSED,
 )
 from vultron.core.models.participant_status import ParticipantStatus
+from vultron.core.models.product import Product
+from vultron.core.models.product_status import ProductStatus
 from vultron.core.models.type_terms import names_type
-from vultron.core.models.vulnerability_item import VulnerabilityItem
+from vultron.core.models.vulnerability_item import (
+    VulnerabilityItem,
+    VulnerabilityItemId,
+)
 from vultron.core.ports.trigger_activity import TriggerActivityPort
-from vultron.core.states.embargo_register import TerminationReason
 from vultron.core.states.participant_embargo_consent import (
     EmbargoConsentState,
 )
 from vultron.enums.roles import CVDRole
+from vultron.errors import VultronRefusalError
+from vultron.wire.as2 import signing
+from vultron.wire.as2.embedded_acts import acts_needing_a_proof
+from vultron.wire.as2.factories import rm_submit_report_activity
 from vultron.wire.as2.typed_reference import is_typed_reference_shape
 from vultron.wire.as2.vocab.base.objects.actors import as_Service
 from vultron.wire.as2.vocab.examples.status import (
@@ -111,6 +122,8 @@ _NOT_AN_ACTIVITY = frozenset(
         # The ReceivedActivityLoader half of the port loads; it builds no
         # activity (ADR-0149).
         "load_received_activity",
+        # Reads the record a held content offer proposes; builds nothing.
+        "held_offered_content",
     }
 )
 
@@ -253,10 +266,24 @@ class _World:
             to=[_PEER],
             ledger_log_index=3,
             ledger_entry_hash="ab" * 32,
+            in_reply_to=None,
             at=authored_at(),
         )
         self.deliver(_ACTOR, invite_id, _PEER)
         return invite_id
+
+    def role_offer_id(self) -> str:
+        """A role Offer, as its target received it (archived by intake)."""
+        offer_id, _ = self.adapter.offer_case_participant_role(
+            case_id=self.case_id,
+            role=CVDRole.CASE_MANAGER,
+            target_actor_id=_CASE_ACTOR,
+            actor=_ACTOR,
+            to=[_CASE_ACTOR],
+            at=authored_at(),
+        )
+        self.deliver(_ACTOR, offer_id, _CASE_ACTOR)
+        return offer_id
 
     def recommendation_id(self) -> str:
         """The peer's recommendation, as the coordinator received it."""
@@ -270,13 +297,25 @@ class _World:
         self.deliver(_PEER, rec_id, _ACTOR)
         return rec_id
 
+    def content_offer_id(self) -> str:
+        """The peer's item offer, as the coordinator received it (CM-34)."""
+        offer_id, _ = self.adapter_as(_PEER).offer_vulnerability_item_to_case(
+            item=make(VulnerabilityItem, name="Offered item"),
+            case_id=self.case_id,
+            actor=_PEER,
+            to=[_ACTOR],
+            at=authored_at(),
+        )
+        self.deliver(_PEER, offer_id, _ACTOR)
+        return offer_id
+
     def cp_offer_id(self) -> str:
         cp_id, body = self.adapter.offer_actor_to_case(
             recommender_id=_PEER,
             recommended_id=_PEER,
             case_id=self.case_id,
             actor=_ACTOR,
-            origin=self.recommendation_id(),
+            in_reply_to=self.recommendation_id(),
             to=[_ACTOR],
             at=authored_at(),
         )
@@ -298,13 +337,19 @@ class _World:
             self.deliver(_ACTOR, proposal_id, holder)
         return proposal_id
 
+    def peer_proposal(self) -> CaseProposal:
+        """The peer's core proposal of the report, addressed to the
+        CASE_MANAGER."""
+        return make(
+            CaseProposal,
+            attributed_to=_PEER,
+            object_=self.report,
+            target=_CASE_ACTOR,
+        )
+
     def case_proposal(self) -> dict[str, Any]:
         _, blob = self.adapter_as(_PEER).create_case_proposal(
-            actor=_PEER,
-            report_id=str(self.report.id_),
-            case_actor_id=_CASE_ACTOR,
-            to=[_CASE_ACTOR],
-            at=authored_at(),
+            self.peer_proposal(), to=[_CASE_ACTOR], at=authored_at()
         )
         proposal = json.loads(blob)["object"]
         assert isinstance(proposal, dict)
@@ -325,7 +370,7 @@ class _World:
         return offer_id
 
     def ownership_proposal_id(self) -> str:
-        proposal_id, _ = self.adapter.propose_case_ownership_transfer(
+        proposal_id, _ = self.adapter.offer_case_ownership_transfer(
             case_id=self.case_id,
             transferee_id=_PEER,
             actor=_ACTOR,
@@ -428,8 +473,7 @@ RECIPES: dict[str, Recipe] = {
         report_id=str(w.report.id_),
         case_id=w.case_id,
         actor=_CASE_ACTOR,
-        offer_id=w.offer_id(holder=_CASE_ACTOR),
-        offer_actor_id=_PEER,
+        in_reply_to=w.offer_id(holder=_CASE_ACTOR),
         at=authored_at(),
     ),
     "record_participant_status_added": lambda w: w.adapter_as(
@@ -439,6 +483,7 @@ RECIPES: dict[str, Recipe] = {
         participant=w.participant,
         case_id=w.case_id,
         actor=_CASE_ACTOR,
+        in_reply_to=None,
         at=authored_at(),
     ),
     "record_case_status_added": lambda w: w.adapter_as(
@@ -447,14 +492,16 @@ RECIPES: dict[str, Recipe] = {
         status=w.case.current_status,
         case_id=w.case_id,
         actor=_CASE_ACTOR,
+        in_reply_to=None,
         at=authored_at(),
     ),
-    "record_case_participant_created": lambda w: w.adapter_as(
+    "record_case_participant_added": lambda w: w.adapter_as(
         _CASE_ACTOR
-    ).record_case_participant_created(
+    ).record_case_participant_added(
         participant=w.participant,
         case_id=w.case_id,
         actor=_CASE_ACTOR,
+        in_reply_to=None,
         at=authored_at(),
     ),
     "record_case_participant_updated": lambda w: w.adapter_as(
@@ -464,6 +511,7 @@ RECIPES: dict[str, Recipe] = {
         case_id=w.case_id,
         actor=_CASE_ACTOR,
         cause_id=_CAUSE_ID,
+        in_reply_to=None,
         at=authored_at(),
     ),
     "record_embargo_event_created": lambda w: w.adapter_as(
@@ -472,6 +520,7 @@ RECIPES: dict[str, Recipe] = {
         embargo=w.embargo,
         case_id=w.case_id,
         actor=_CASE_ACTOR,
+        in_reply_to=None,
         at=authored_at(),
     ),
     "record_embargo_consent_created": lambda w: w.adapter_as(
@@ -480,6 +529,7 @@ RECIPES: dict[str, Recipe] = {
         row=w.consent_row(EmbargoConsentState.UNINVITED),
         case_id=w.case_id,
         actor=_CASE_ACTOR,
+        in_reply_to=None,
         at=authored_at(),
     ),
     "record_embargo_consent_updated": lambda w: w.adapter_as(
@@ -489,14 +539,50 @@ RECIPES: dict[str, Recipe] = {
         case_id=w.case_id,
         actor=_CASE_ACTOR,
         cause_id=_CAUSE_ID,
+        in_reply_to=None,
         at=authored_at(),
     ),
     "record_vulnerability_item_added": lambda w: w.adapter_as(
         _CASE_ACTOR
     ).record_vulnerability_item_added(
-        item=make(VulnerabilityItem, cve="CVE-2026-0001"),
+        item=make(
+            VulnerabilityItem, ids=[VulnerabilityItemId.cve("CVE-2026-0001")]
+        ),
         case_id=w.case_id,
         actor=_CASE_ACTOR,
+        in_reply_to=None,
+        at=authored_at(),
+    ),
+    "record_vulnerability_item_updated": lambda w: w.adapter_as(
+        _CASE_ACTOR
+    ).record_vulnerability_item_updated(
+        item=make(
+            VulnerabilityItem, ids=[VulnerabilityItemId.cve("CVE-2026-0001")]
+        ),
+        case_id=w.case_id,
+        actor=_CASE_ACTOR,
+        cause_id=_CAUSE_ID,
+        in_reply_to=None,
+        at=authored_at(),
+    ),
+    "record_product_added": lambda w: w.adapter_as(
+        _CASE_ACTOR
+    ).record_product_added(
+        product=make(Product, name="Example Widget 2.4.1"),
+        participant_id=str(w.participant.id_),
+        case_id=w.case_id,
+        actor=_CASE_ACTOR,
+        in_reply_to=None,
+        at=authored_at(),
+    ),
+    "record_product_updated": lambda w: w.adapter_as(
+        _CASE_ACTOR
+    ).record_product_updated(
+        product=make(Product, name="Example Widget 2.4.2"),
+        case_id=w.case_id,
+        actor=_CASE_ACTOR,
+        cause_id=_CAUSE_ID,
+        in_reply_to=None,
         at=authored_at(),
     ),
     "record_case_reference_added": lambda w: w.adapter_as(
@@ -505,12 +591,17 @@ RECIPES: dict[str, Recipe] = {
         reference=make(CaseReference, url={"href": "https://example.org/a"}),
         case_id=w.case_id,
         actor=_CASE_ACTOR,
+        in_reply_to=None,
         at=authored_at(),
     ),
     "record_case_owner_updated": lambda w: w.adapter_as(
         _CASE_ACTOR
     ).record_case_owner_updated(
-        case=w.case, actor=_CASE_ACTOR, cause_id=_CAUSE_ID, at=authored_at()
+        case=w.case,
+        actor=_CASE_ACTOR,
+        cause_id=_CAUSE_ID,
+        in_reply_to=None,
+        at=authored_at(),
     ),
     "record_case_announced": lambda w: w.adapter_as(
         _CASE_ACTOR
@@ -533,15 +624,12 @@ RECIPES: dict[str, Recipe] = {
             actor=_ACTOR,
             context_id=w.case_id,
             to=[_PEER],
+            in_reply_to=None,
             at=authored_at(),
         )
     ),
     "create_case_proposal": lambda w: w.adapter_as(_PEER).create_case_proposal(
-        actor=_PEER,
-        report_id=str(w.report.id_),
-        case_actor_id=_CASE_ACTOR,
-        to=[_CASE_ACTOR],
-        at=authored_at(),
+        w.peer_proposal(), to=[_CASE_ACTOR], at=authored_at()
     ),
     "reject_case_proposal": lambda w: w.adapter_as(
         _CASE_ACTOR
@@ -608,19 +696,13 @@ RECIPES: dict[str, Recipe] = {
         to=[_PEER],
         at=authored_at(),
     ),
-    "announce_embargo": lambda w: w.adapter.announce_embargo(
-        embargo_id=str(w.embargo.id_),
-        case_id=w.case_id,
-        actor=_ACTOR,
-        to=[_PEER],
-        at=authored_at(),
-    ),
     "terminate_embargo": lambda w: w.adapter.terminate_embargo(
         embargo_id=str(w.embargo.id_),
         case_id=w.case_id,
         actor=_ACTOR,
+        termination=EmbargoTermination.other(),
         to=[_PEER],
-        reason=TerminationReason.EARLY,
+        in_reply_to=None,
         at=authored_at(),
     ),
     "withdraw_from_embargo": lambda w: w.adapter.withdraw_from_embargo(
@@ -652,6 +734,7 @@ RECIPES: dict[str, Recipe] = {
         to=[_PEER],
         ledger_log_index=3,
         ledger_entry_hash="ab" * 32,
+        in_reply_to=None,
         at=authored_at(),
     ),
     "accept_full_case_invite": lambda w: w.adapter_as(
@@ -695,7 +778,7 @@ RECIPES: dict[str, Recipe] = {
         recommended_id=_PEER,
         case_id=w.case_id,
         actor=_ACTOR,
-        origin=w.recommendation_id(),
+        in_reply_to=w.recommendation_id(),
         to=[_ACTOR],
         at=authored_at(),
     ),
@@ -712,6 +795,93 @@ RECIPES: dict[str, Recipe] = {
             cp_offer_id=w.cp_offer_id(),
             actor=_ACTOR,
             to=[_CASE_ACTOR],
+            at=authored_at(),
+        )
+    ),
+    "offer_vulnerability_item_to_case": lambda w: w.adapter_as(
+        _PEER
+    ).offer_vulnerability_item_to_case(
+        item=make(VulnerabilityItem, name="Offered item"),
+        case_id=w.case_id,
+        actor=_PEER,
+        to=[_ACTOR],
+        at=authored_at(),
+    ),
+    "offer_vulnerability_item_update": lambda w: w.adapter_as(
+        _PEER
+    ).offer_vulnerability_item_update(
+        item=make(
+            VulnerabilityItem, ids=[VulnerabilityItemId.cve("CVE-2026-0002")]
+        ),
+        case_id=w.case_id,
+        actor=_PEER,
+        to=[_ACTOR],
+        at=authored_at(),
+    ),
+    "offer_product_to_participant": lambda w: w.adapter_as(
+        _PEER
+    ).offer_product_to_participant(
+        product=make(Product, name="Offered product"),
+        participant_id=str(w.participant.id_),
+        case_id=w.case_id,
+        actor=_PEER,
+        to=[_ACTOR],
+        at=authored_at(),
+    ),
+    "add_product_status_to_participant": lambda w: w.adapter_as(
+        _PEER
+    ).add_product_status_to_participant(
+        status=make(
+            ProductStatus,
+            attributed_to=_PEER,
+            context=w.case_id,
+            product=f"{w.participant.id_}/products/1",
+            vulnerability_item=f"{w.case_id}/items/1",
+            product_status=["known_affected"],
+        ),
+        participant_id=str(w.participant.id_),
+        case_id=w.case_id,
+        actor=_PEER,
+        to=[_ACTOR],
+        at=authored_at(),
+    ),
+    "offer_product_update": lambda w: w.adapter_as(_PEER).offer_product_update(
+        product=make(Product, name="Renamed product"),
+        case_id=w.case_id,
+        actor=_PEER,
+        to=[_ACTOR],
+        at=authored_at(),
+    ),
+    "offer_case_reference_to_case": lambda w: w.adapter_as(
+        _PEER
+    ).offer_case_reference_to_case(
+        reference=make(
+            CaseReference,
+            url=CaseReferenceLink(href="https://example.org/advisories/a1"),
+        ),
+        case_id=w.case_id,
+        actor=_PEER,
+        to=[_ACTOR],
+        at=authored_at(),
+    ),
+    "emit_accept_case_content_offer": lambda w: (
+        w.adapter.emit_accept_case_content_offer(
+            offer_id=w.content_offer_id(),
+            case_id=w.case_id,
+            actor=_ACTOR,
+            to=[_PEER],
+            id_=f"{w.case_id}/content-offer-accept",
+            at=authored_at(),
+        )
+    ),
+    "emit_reject_case_content_offer": lambda w: (
+        w.adapter.emit_reject_case_content_offer(
+            offer_id=w.content_offer_id(),
+            case_id=w.case_id,
+            actor=_ACTOR,
+            to=[_PEER],
+            id_=f"{w.case_id}/content-offer-reject",
+            summary="Declined.",
             at=authored_at(),
         )
     ),
@@ -737,22 +907,27 @@ RECIPES: dict[str, Recipe] = {
             at=authored_at(),
         )
     ),
-    "add_participant_to_case": lambda w: w.adapter.add_participant_to_case(
-        participant_id=str(w.participant.id_),
+    "remove_participant": lambda w: w.adapter.remove_participant(
+        removed_id=_PEER,
+        case_id=w.case_id,
+        actor=_ACTOR,
+        to=[_CASE_ACTOR],
+        at=authored_at(),
+    ),
+    "reinstate_participant": lambda w: w.adapter.reinstate_participant(
+        reinstated_id=_PEER,
+        case_id=w.case_id,
+        actor=_ACTOR,
+        to=[_CASE_ACTOR],
+        at=authored_at(),
+    ),
+    "announce_admitted_act": lambda w: w.adapter.announce_admitted_act(
+        admitted_act_id=w.recommendation_id(),
         case_id=w.case_id,
         actor=_ACTOR,
         to=[_PEER],
+        id_="urn:uuid:4a3b2c1d-0000-5000-8000-00000000a0a0",
         at=authored_at(),
-    ),
-    "remove_participant_from_case": lambda w: (
-        w.adapter.remove_participant_from_case(
-            participant_id=str(w.participant.id_),
-            case_id=w.case_id,
-            actor=_ACTOR,
-            attributed_to=_PEER,
-            to=[_PEER],
-            at=authored_at(),
-        )
     ),
     "add_participant_status_to_participant": lambda w: w.adapter_as(
         _PEER
@@ -776,11 +951,7 @@ RECIPES: dict[str, Recipe] = {
     "accept_case_participant_role": lambda w: w.adapter_as(
         _CASE_ACTOR
     ).accept_case_participant_role(
-        offer_id="https://example.org/offers/role-1",
-        case_id=w.case_id,
-        role=CVDRole.CASE_MANAGER,
-        target_actor_id=_CASE_ACTOR,
-        vendor_id=_ACTOR,
+        offer_id=w.role_offer_id(),
         actor=_CASE_ACTOR,
         to=[_ACTOR],
         at=authored_at(),
@@ -788,23 +959,10 @@ RECIPES: dict[str, Recipe] = {
     "reject_case_participant_role": lambda w: w.adapter_as(
         _CASE_ACTOR
     ).reject_case_participant_role(
-        offer_id="https://example.org/offers/role-2",
-        case_id=w.case_id,
-        role=CVDRole.CASE_MANAGER,
-        target_actor_id=_CASE_ACTOR,
-        vendor_id=_ACTOR,
+        offer_id=w.role_offer_id(),
         actor=_CASE_ACTOR,
         to=[_ACTOR],
         at=authored_at(),
-    ),
-    "propose_case_ownership_transfer": lambda w: (
-        w.adapter.propose_case_ownership_transfer(
-            case_id=w.case_id,
-            transferee_id=_PEER,
-            actor=_ACTOR,
-            to=[_CASE_ACTOR],
-            at=authored_at(),
-        )
     ),
     "offer_case_ownership_transfer": lambda w: (
         w.adapter.offer_case_ownership_transfer(
@@ -850,8 +1008,9 @@ RECIPES: dict[str, Recipe] = {
     "refusal_notice": lambda w: w.adapter.refusal_notice(
         case_id="https://example.org/cases/refused-1",
         actor=_ACTOR,
-        refused_activity=json.loads(
-            dump_outbound_body(add_fix_readiness_to_participant())
+        # The refused body as the asserter's outbox signed it (SIG-01-001).
+        refused_activity=signed_body(
+            json.loads(dump_outbound_body(add_fix_readiness_to_participant()))
         ),
         asserter=_PEER,
         reason="a precondition did not hold",
@@ -871,13 +1030,13 @@ def _port_methods() -> set[str]:
 
 
 @pytest.fixture
-def world():
+def world() -> Iterator[_World]:
     world = _World()
     yield world
     world.close()
 
 
-def test_every_port_activity_method_has_a_recipe():
+def test_every_port_activity_method_has_a_recipe() -> None:
     """Ratchet: a new outbound activity must be audited here."""
     assert set(RECIPES) == _port_methods() - _NOT_AN_ACTIVITY
 
@@ -887,7 +1046,7 @@ def test_every_port_activity_method_has_a_recipe():
 @pytest.mark.spec("AKM-02-003")
 @pytest.mark.spec("AKM-02-008")
 @pytest.mark.parametrize("method", sorted(RECIPES))
-def test_the_activity_is_sealed_complete(world, method):
+def test_the_activity_is_sealed_complete(world: _World, method: str) -> None:
     result = RECIPES[method](world)
     if isinstance(result, tuple):
         activity_id, blob = result
@@ -906,10 +1065,12 @@ def test_the_activity_is_sealed_complete(world, method):
         )
     if type_label(body["type"]) in _INLINE_OBJECT_ACTIVITY_TYPES:
         obj = body.get("object")
-        assert isinstance(obj, dict) and obj.get("type"), (
+        failure = (
             f"{method} emitted {body['type']} with a non-inline object"
             f" {obj!r} (AKM-03-003)"
         )
+        assert isinstance(obj, dict), failure
+        assert obj.get("type"), failure
     # MV-10-001 now lives in the factory: nothing downstream collapses a case
     # in ``target`` or ``context`` any more, so a case there is either its
     # URI or the selective-disclosure stub — never the full object.  Checked
@@ -946,7 +1107,71 @@ def test_the_activity_is_sealed_complete(world, method):
     )
 
 
-def _carried_case_copies(value: Any, path: str = "body") -> list[str]:
+def _sealed_body_of(world: _World, method: str) -> dict[str, Any]:
+    result = RECIPES[method](world)
+    activity_id = result[0] if isinstance(result, tuple) else result
+    _store, sealed = world.sealed_by(activity_id)
+    body: dict[str, Any] = json.loads(sealed.body)
+    return body
+
+
+def _published_key(author: str) -> str:
+    key = signing.seeded_signing_key(author)
+    return signing.published_multikey(key, author).public_key_multibase
+
+
+#: Recipes whose sealed body embeds an act another actor wrote: an answer
+#: to a received Invite or Offer, a refusal notice.  Named so the check
+#: below cannot pass by finding nothing to check.
+_EMBED_ANOTHER_ACTORS_ACT = frozenset(
+    {
+        "accept_case_invite",
+        "accept_case_ownership_transfer",
+        "accept_case_participant_role",
+        "accept_embargo",
+        "accept_full_case_invite",
+        "ack_report",
+        "announce_admitted_act",
+        "close_report",
+        "emit_accept_actor_recommendation",
+        "emit_accept_case_content_offer",
+        "emit_reject_actor_recommendation",
+        "emit_reject_case_content_offer",
+        "invalidate_report",
+        "refusal_notice",
+        "reject_case_invite",
+        "reject_case_ownership_transfer",
+        "reject_case_participant_role",
+        "reject_embargo",
+        "reject_full_case_invite",
+        "tentative_reject_full_case_invite",
+        "validate_report",
+    }
+)
+
+
+@pytest.mark.spec("SIG-01-004")
+@pytest.mark.parametrize("method", sorted(RECIPES))
+def test_an_embedded_act_is_sealed_as_its_author_sent_it(
+    world: _World, method: str
+) -> None:
+    """Every act a sealed body embeds that another actor wrote carries that
+    author's proof, which verifies: it is the act as received, never a dump
+    of a parsed or stored copy (ADR-0222), so the receiver's check
+    (SIG-03-006) admits it."""
+    needing = list(acts_needing_a_proof(_sealed_body_of(world, method)))
+
+    if method in _EMBED_ANOTHER_ACTORS_ACT:
+        assert needing, f"{method} embeds no act of another actor to check"
+    for embedded in needing:
+        assert embedded.carries_proof, (
+            f"{method} embedded {embedded.author}'s act at {embedded.where}"
+            " without its author's proof: a reconstruction (SIG-01-004)"
+        )
+        signing.verify(embedded.act, _published_key(embedded.author))
+
+
+def _carried_case_copies(value: object, path: str = "body") -> list[str]:
     """Paths of every case an act that names its case carries in full.
 
     A ``Join``, ``Ignore``, ``Leave`` or ``Offer`` whose ``object`` is a
@@ -971,7 +1196,7 @@ def _carried_case_copies(value: Any, path: str = "body") -> list[str]:
     return found
 
 
-def _full_case_paths(value: Any, path: str = "body") -> list[str]:
+def _full_case_paths(value: object, path: str = "body") -> list[str]:
     """Paths of every case dict in a ``target``/``context`` slot, any depth.
 
     A stub names itself ``CasePreview`` (CM-11-013), so any inline
@@ -995,7 +1220,7 @@ def _full_case_paths(value: Any, path: str = "body") -> list[str]:
 
 
 @pytest.mark.spec("CM-17-003")
-def test_invite_roles_survive_into_the_sealed_body(world):
+def test_invite_roles_survive_into_the_sealed_body(world: _World) -> None:
     """The roles the Invite carries reach the wire (regression: a role dropped
     on the old re-read path blocked the invitee's CSB-15-002 admission)."""
     _, blob = RECIPES["invite_actor_to_case"](world)
@@ -1003,7 +1228,9 @@ def test_invite_roles_survive_into_the_sealed_body(world):
 
 
 @pytest.mark.spec("CM-16-003")
-def test_suggested_roles_survive_into_the_sealed_body(world):
+def test_recommended_roles_survive_into_the_sealed_body(world: _World) -> None:
+    """The recommend-actor Offer carries its roles under the one ``roles``
+    wire name an Invite uses, not a second name (VM-10-012, #6417)."""
     _, blob = world.adapter_as(_PEER).suggest_actor_to_case(
         recommended_id=_PEER,
         case_id=world.case_id,
@@ -1012,7 +1239,9 @@ def test_suggested_roles_survive_into_the_sealed_body(world):
         roles=["deployer"],
         at=authored_at(),
     )
-    assert json.loads(blob)["suggestedRoles"] == ["deployer"]
+    body = json.loads(blob)
+    assert body["roles"] == ["deployer"]
+    assert "suggestedRoles" not in body
 
 
 #: Where each role-delegation recipe carries the delegate actor in its sealed
@@ -1027,7 +1256,9 @@ _ROLE_DELEGATE_PATHS: dict[str, tuple[str, ...]] = {
 
 @pytest.mark.spec("AKM-02-006")
 @pytest.mark.parametrize("method", sorted(_ROLE_DELEGATE_PATHS))
-def test_a_role_delegate_given_by_uri_carries_no_invented_field(world, method):
+def test_a_role_delegate_given_by_uri_carries_no_invented_field(
+    world: _World, method: str
+) -> None:
     _, blob = RECIPES[method](world)
     delegate: Any = json.loads(blob)
     for key in _ROLE_DELEGATE_PATHS[method]:
@@ -1044,7 +1275,6 @@ _HELD_ACTOR_PATHS: dict[str, tuple[str, ...]] = {
     "invite_actor_to_full_case": ("target",),
     "suggest_actor_to_case": ("object",),
     "offer_case_ownership_transfer": ("target",),
-    "propose_case_ownership_transfer": ("object", "target"),
 }
 
 
@@ -1058,7 +1288,9 @@ def _carried(blob: str, path: tuple[str, ...]) -> dict[str, Any]:
 
 @pytest.mark.spec("AKM-05-005")
 @pytest.mark.parametrize("method", sorted(_HELD_ACTOR_PATHS))
-def test_an_actor_the_sender_holds_travels_as_held(world, method):
+def test_an_actor_the_sender_holds_travels_as_held(
+    world: _World, method: str
+) -> None:
     """The adapter reads its held record of the named actor (ADR-0159)."""
     _, blob = RECIPES[method](world)
     actor = _carried(blob, _HELD_ACTOR_PATHS[method])
@@ -1078,8 +1310,8 @@ def test_an_actor_the_sender_holds_travels_as_held(world, method):
 @pytest.mark.spec("AKM-05-017")
 @pytest.mark.parametrize("method", sorted(_ROLE_DELEGATE_PATHS))
 def test_an_actor_the_sender_does_not_hold_travels_as_a_reference(
-    world, method
-):
+    world: _World, method: str
+) -> None:
     """Only a URI is held for the delegate, so it travels as id and type."""
     # Neither sender holds the delegate's record.
     assert world.store(_ACTOR).read(_CASE_ACTOR) is None
@@ -1091,7 +1323,7 @@ def test_an_actor_the_sender_does_not_hold_travels_as_a_reference(
 
 
 @pytest.mark.spec("AKM-05-017")
-def test_a_uri_only_peer_record_travels_as_a_reference(world):
+def test_a_uri_only_peer_record_travels_as_a_reference(world: _World) -> None:
     """The minimal peer of ``_record_named_peer`` holds only the URI."""
     from vultron.core.models.actor import CoreActor
 
@@ -1112,8 +1344,8 @@ def test_a_uri_only_peer_record_travels_as_a_reference(world):
     ["emit_accept_actor_recommendation", "emit_reject_actor_recommendation"],
 )
 def test_the_answer_embeds_the_recommendation_as_received(
-    world, method, monkeypatch
-):
+    world: _World, method: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """The CASE_MANAGER embeds the recommendation it holds, never a rebuild.
 
     The answer carries the recommender's Offer as it arrived, its
@@ -1165,8 +1397,8 @@ def test_the_answer_embeds_the_recommendation_as_received(
     ["emit_accept_actor_recommendation", "emit_reject_actor_recommendation"],
 )
 def test_an_answer_to_a_recommendation_never_received_is_refused(
-    world, method
-):
+    world: _World, method: str
+) -> None:
     """With no recommendation held there is nothing to embed, and nothing
     is rebuilt in its place."""
     from vultron.errors import VultronNotFoundError
@@ -1183,7 +1415,7 @@ def test_an_answer_to_a_recommendation_never_received_is_refused(
         )
 
 
-def _answer_held(world, activity_id: str) -> None:
+def _answer_held(world: _World, activity_id: str) -> None:
     world.adapter.emit_accept_actor_recommendation(
         recommender_id=_PEER,
         recommendation_id=activity_id,
@@ -1196,7 +1428,9 @@ def _answer_held(world, activity_id: str) -> None:
 
 
 @pytest.mark.spec("DL-06-004")
-def test_an_answer_to_a_held_activity_that_is_no_offer_is_refused(world):
+def test_an_answer_to_a_held_activity_that_is_no_offer_is_refused(
+    world: _World,
+) -> None:
     """An activity held under the recommendation's id that is not an Offer
     is no recommendation, so there is nothing to embed."""
     from vultron.errors import VultronValidationError
@@ -1206,6 +1440,7 @@ def test_an_answer_to_a_held_activity_that_is_no_offer_is_refused(world):
         actor=_PEER,
         context_id=world.case_id,
         to=[_ACTOR],
+        in_reply_to=None,
         at=authored_at(),
     )
     world.deliver(_PEER, announce_id, _ACTOR)
@@ -1215,7 +1450,9 @@ def test_an_answer_to_a_held_activity_that_is_no_offer_is_refused(world):
 
 
 @pytest.mark.spec("DL-06-004")
-def test_an_answer_to_a_held_offer_that_recommends_no_actor_is_refused(world):
+def test_an_answer_to_a_held_offer_that_recommends_no_actor_is_refused(
+    world: _World,
+) -> None:
     """An Offer of another kind (an Invite) is no recommendation either: the
     factory refuses to embed it as one."""
     from vultron.errors import VultronActivityConstructionError
@@ -1231,3 +1468,65 @@ def test_an_answer_to_a_held_offer_that_recommends_no_actor_is_refused(world):
 
     with pytest.raises(VultronActivityConstructionError):
         _answer_held(world, invite_id)
+
+
+_REPORTER = "https://example.org/actors/reporter"
+
+
+@pytest.mark.spec("SIG-01-004")
+@pytest.mark.parametrize(
+    "method", ["accept_case_proposal", "reject_case_proposal"]
+)
+def test_a_proposal_reply_embeds_the_reporters_offer_as_received(
+    world: _World, method: str
+) -> None:
+    """The proposal's inline ``Offer`` is the Reporter's act, so the
+    CASE_MANAGER's answer carries it exactly as the Reporter sent it, its
+    proof included, never re-dumped from the parsed proposal (ADR-0222)."""
+    offer = delivered_body(
+        rm_submit_report_activity(
+            world.report, to=_PEER, actor=_REPORTER, at=authored_at()
+        )
+    )
+    proposal = {**world.case_proposal(), "inReplyTo": offer}
+
+    activity_id, _ = getattr(world.adapter_as(_CASE_ACTOR), method)(
+        actor=_CASE_ACTOR, proposal=proposal, to=[_PEER], at=authored_at()
+    )
+
+    _store, sealed = world.sealed_by(activity_id)
+    assert json.loads(sealed.body)["object"]["inReplyTo"] == offer
+
+
+@pytest.mark.spec("SIG-01-004")
+def test_a_proposal_naming_its_offer_by_id_keeps_the_id(world: _World) -> None:
+    """An Offer named by id only is embedded by that id: nothing is rebuilt."""
+    offer_id = "https://example.org/actors/reporter/offers/1"
+    proposal = {**world.case_proposal(), "inReplyTo": offer_id}
+
+    activity_id, _ = world.adapter_as(_CASE_ACTOR).accept_case_proposal(
+        actor=_CASE_ACTOR, proposal=proposal, to=[_PEER], at=authored_at()
+    )
+
+    _store, sealed = world.sealed_by(activity_id)
+    assert json.loads(sealed.body)["object"]["inReplyTo"] == offer_id
+
+
+@pytest.mark.parametrize(
+    "method", ["accept_case_proposal", "reject_case_proposal"]
+)
+def test_a_proposal_carrying_a_malformed_offer_is_refused(
+    world: _World, method: str
+) -> None:
+    """The proposal is peer-supplied, so an Offer that does not parse refuses
+    the sender's message: a ``VultronRefusalError``, never an internal error
+    (BTND-09-004)."""
+    proposal = {
+        **world.case_proposal(),
+        "inReplyTo": {"type": "Offer", "id": "https://example.org/o/1"},
+    }
+
+    with pytest.raises(VultronRefusalError, match=method):
+        getattr(world.adapter_as(_CASE_ACTOR), method)(
+            actor=_CASE_ACTOR, proposal=proposal, to=[_PEER], at=authored_at()
+        )

@@ -26,6 +26,7 @@ from typing import Any
 import pytest
 
 from test.support.objects import make
+from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.adapters.driven.db_record import Record
 from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.case_proposal_admission import (
@@ -107,9 +108,16 @@ def _row(
     ("cls", "key", "fields", "old", "new"), _CASES, ids=_IDS
 )
 def test_a_pre_rename_row_reads_absent_naming_the_unknown_key(
-    dl, caplog, cls, key, fields, old, new
+    dl: SqliteDataLayer,
+    caplog: pytest.LogCaptureFixture,
+    cls: _RenamedRecord,
+    key: str,
+    fields: dict[str, str],
+    old: str,
+    new: str,
 ) -> None:
-    assert new in cls.model_fields and old not in cls.model_fields
+    assert new in cls.model_fields
+    assert old not in cls.model_fields
     row = _row(cls, key, fields, old)
     dl.create(row)
 
@@ -125,7 +133,12 @@ def test_a_pre_rename_row_reads_absent_naming_the_unknown_key(
     ("cls", "key", "fields", "old", "new"), _CASES, ids=_IDS
 )
 def test_a_row_under_the_new_name_reads_back(
-    dl, cls, key, fields, old, new
+    dl: SqliteDataLayer,
+    cls: _RenamedRecord,
+    key: str,
+    fields: dict[str, str],
+    old: str,
+    new: str,
 ) -> None:
     row = _row(cls, key, fields, new)
     dl.create(row)
@@ -141,7 +154,7 @@ CASE_ID = "https://example.org/cases/c-legacy"
 
 @pytest.mark.spec("CLP-07-014", "MV-11-004")
 def test_a_case_row_carrying_the_moved_recommender_index_reads_absent(
-    dl, caplog
+    dl: SqliteDataLayer, caplog: pytest.LogCaptureFixture
 ) -> None:
     """A case stored before #4448 still holds the recommender index.
 
@@ -169,7 +182,7 @@ def test_a_case_row_carrying_the_moved_recommender_index_reads_absent(
 
 
 @pytest.mark.spec("CLP-07-014")
-def test_a_case_row_without_the_index_reads_back(dl) -> None:
+def test_a_case_row_without_the_index_reads_back(dl: SqliteDataLayer) -> None:
     case = make(
         VulnerabilityCase,
         id_=CASE_ID,

@@ -18,7 +18,7 @@
 The target of a role ``Offer(CaseParticipantRole)`` answers the CASE_MANAGER
 with ``Accept`` or ``Reject`` (CM-33-004).  The CASE_MANAGER checks that the
 sender is the target of a role Offer it recorded and that the Offer is open
-(CM-33-005), commits the answer and broadcasts ``Announce(CaseLedgerEntry)``
+(CM-33-005), commits the answer and broadcasts ``Add(CaseLedgerEntry)``
 (CM-33-006, CM-33-019, CLP-02-012), and on an Accept grants the role on its
 own replica
 (CM-02-016).  Every other participant learns the grant by replaying the
@@ -65,6 +65,7 @@ from vultron.core.behaviors.case.nodes.role_offer_guard import (
 from vultron.core.behaviors.case.receive_activity_tree import (
     create_receive_activity_tree,
 )
+from vultron.core.behaviors.case_id_scope import with_case_id
 from vultron.core.behaviors.sender_entitlement import SenderRule
 from vultron.core.behaviors.sender_guard import (
     RoleOfferRequest,
@@ -157,13 +158,13 @@ def create_accept_case_participant_role_tree(
             # Before the CASE_MANAGER role passes, the outgoing one judges
             # everything it holds for the case (SYNC-21-025).
             *(
-                [DrainSequenceHoldsNode(case_id=case_id)]
+                [with_case_id(DrainSequenceHoldsNode(), case_id)]
                 if carried_role is CVDRole.CASE_MANAGER
                 else []
             ),
             GrantCaseParticipantRoleNode(
                 case_id=case_id,
-                role=carried_role,
+                granted_role=carried_role,
                 target_actor_id=carried_target_id,
             ),
         ]

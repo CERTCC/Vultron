@@ -32,7 +32,7 @@ notes/protocol-event-cascades.md § "Cascades MUST Be BT Subtrees".
 
 import logging
 
-import isodate  # type: ignore[import-untyped]
+import isodate
 from py_trees.common import Status
 
 from vultron.core.behaviors.case.nodes.embargo_revision import (
@@ -62,7 +62,7 @@ from vultron.core.services.embargo_lifecycle.creation import (
     CreationRevision,
 )
 from vultron.enums.roles import CVDRole
-from vultron.errors import VultronError
+from vultron.errors import VultronRefusalError
 from vultron.primitives import same_actor_id
 
 logger = logging.getLogger(__name__)
@@ -326,7 +326,7 @@ class InitializeCreationEmbargoNode(
                 actor_id=self.actor_id,
                 revision=revision,
             )
-        except VultronError as exc:
+        except VultronRefusalError as exc:
             self.feedback_message = (
                 f"{self.name}: failed to initialize embargo '{embargo.id_}'"
                 f" for case '{case_id}': {exc}"

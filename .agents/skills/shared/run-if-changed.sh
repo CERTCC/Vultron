@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #
 # run-if-changed.sh — run a command only if its relevant inputs changed since
-# the last successful run. Lets ruff/mypy/pyright be invoked from
+# the last successful run. Lets a linter such as pyright-changed be invoked from
 # several places (format-code, run-linters, the pre-commit hook) without
 # re-doing identical whole-tree work when nothing relevant changed.
 #
@@ -56,7 +56,9 @@ if [ -z "$git_dir" ]; then
 fi
 
 cache_dir="$git_dir/lint-cache"
-cache_file="$cache_dir/$key"
+# A key names one file: a `/` in it (a base such as `task/x`) is escaped, so
+# the cache write cannot fail on a directory that does not exist.
+cache_file="$cache_dir/${key//\//%2F}"
 
 current="$(fingerprint)"
 if [ -n "$current" ] && [ -f "$cache_file" ] && [ "$(cat "$cache_file")" = "$current" ]; then

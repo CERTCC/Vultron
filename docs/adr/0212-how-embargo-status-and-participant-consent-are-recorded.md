@@ -8,10 +8,10 @@ deciders: Allen D. Householder
 consulted: >-
   Claude Opus 5.5; ADR-0122, ADR-0130, ADR-0180, ADR-0202, ADR-0203 (the records
   this one consolidates); ADR-0113, ADR-0116, ADR-0124, ADR-0175, ADR-0199,
-  ADR-0201; specs/case-management.yaml CM-10, CM-18, CM-31;
+  ADR-0201, ADR-0222, ADR-0224; specs/case-management.yaml CM-10, CM-18, CM-31;
   specs/message-semantics-mapping.yaml MSM-07; specs/embargo-policy.yaml EP-05,
   EP-08, EP-09; specs/em-behavior.yaml EMB-13, EMB-16, EMB-17, EMB-18, EMB-19;
-  issues #6481, #6482, #6483, #6510, #6625, #6421
+  issues #6481, #6482, #6483, #6510, #6625, #6626, #6421, #6663
 informed: []
 supersedes:
   - 0122-per-embargo-participant-consent.md
@@ -41,12 +41,13 @@ ADR-0130 kept the EM transition table as a rule every register change obeys, and
 ADR-0180 made the Case Owner's activation an `Add` naming the proposal it answers, and refused an activation from an owner that had declined.
 ADR-0202 moved each embargo's status, revision link and termination onto the embargo itself.
 ADR-0203 made an embargo's end an `Update` of the embargo, announced to every signatory.
+ADR-0202 and ADR-0203 had reached `accepted-provisional` once their shapes were built and tested.
 ADR-0122 alone reached revision 7 by edits in place, and each later record replaced part of the ones before it, while ADR-0199 changed the owner's decision messages again.
 The rule as it stands could be read only by laying the five, and part of ADR-0199, over each other.
 
 This record states those decisions as one.
 It decides nothing they did not.
-Its storage and message shapes are the ones #6481, #6482, #6483 and #6625 build; until they land, the code still holds a register entry beside each embargo and still sends `Add`, `Reject(EmbargoEvent)` and `Remove` for the owner's decisions and the end.
+Its storage and message shapes are the ones #6481, #6482, #6483 and #6625 built.
 
 What records hold a case's embargoes and each participant's consent to them, so that every state is named and stored once, and which messages change them?
 
@@ -180,7 +181,7 @@ Chosen option: **option 1**, because it is the only option in which every state 
      A `Reject` from an `AGREED` row on the embargo in force is refused, because leaving an embargo one is bound by is withdrawal (MSM-07-014).
    - `Leave(EmbargoEvent)` naming the embargo in force is withdrawal: `DECLINE` on the sender's `AGREED` row for it, and on each open proposal's row it had agreed to (MSM-07-010, MSM-07-034).
      It needs no Invite, so it serves a reporter or joiner who became a signatory without answering one, and it is refused from the Case Owner, who ends an embargo instead (MSM-07-036).
-   - The Case Owner puts a proposal in force with its own `Update(EmbargoEvent)` setting `status` active, and rejects one with its own `Update(EmbargoEvent)` setting `status` rejected; each names the proposal's `Invite(EmbargoEvent)` in `inReplyTo` (ADR-0199).
+   - The Case Owner puts a proposal in force with its own `Update(EmbargoEvent)` setting `status` active, and rejects one with its own `Update(EmbargoEvent)` setting `status` rejected; each names the proposer's own `Invite(EmbargoEvent)` in `inReplyTo`, not an `Invite` the CASE_MANAGER relayed from it (ADR-0199, #6626).
      The CASE_MANAGER admits either only from the Case Owner and only for an open proposal, and refuses activation while the case is public, exploited or attacked (EMB-02-002).
      An `Update` of an embargo changes its status, and its termination when it ends; its terms change only through a revision proposal.
    - Activation is `ACTIVATE` with `SUPERSEDE` of any embargo in force, and `CARRY_OVER` as detail 3 says.
@@ -196,19 +197,21 @@ Chosen option: **option 1**, because it is the only option in which every state 
    An embargo ends with `Update(EmbargoEvent)` setting `status` to terminated and recording its termination: its cause, the act that caused it when known, and a human-readable reason in `summary` that the protocol does not read (ADR-0203).
    A cause is an object discriminated on `kind`, each kind with its own details, so a new cause is a new kind: end time reached; `THREAT_SIGNAL`, with the signals that ended it; `FIX_READY`, with the vendors whose readiness made the quorum; `FIX_DEPLOYED`; and `OTHER`.
    End time reached is a cause like the others, so no separate end-time-or-early value is carried (#6421).
+   A termination with no cause is refused where it is parsed (EMB-13-011, EMB-13-012).
    The CASE_MANAGER ledgers every such `Update`.
-   It sends its own when it ends an embargo at its end time or on a threat signal; only the CASE_MANAGER names `THREAT_SIGNAL`, read from the case's own P/X/A state.
-   The Case Owner's early end is the Owner's own `Update`, sent to the CASE_MANAGER, which records the Owner's cause as the Owner's claim and admits the `Update` as the ledger entry, or refuses it with a refusal notice, as it does a `THREAT_SIGNAL` cause from the Owner.
+   It makes its own when it ends an embargo at its end time or on a threat signal, addresses it to nobody, and tells the participants by the `Announce` of detail 8; only the CASE_MANAGER names `THREAT_SIGNAL`, read from the case's own P/X/A state.
+   The Case Owner's early end is the Owner's own `Update`, sent to the CASE_MANAGER, which records the Owner's cause as the Owner's claim and admits the `Update` as the ledger entry, with no `Accept` and no `Update` of its own, or refuses it with a refusal notice, as it does a `THREAT_SIGNAL` cause from the Owner (EMB-13-013, EMB-13-014).
    An embargo reaches its end time through either of two requests, the CASE_MANAGER's lazy check or an outside request such as a Sentinel, which share one idempotent path: one that arrives after the end commits nothing and is answered as already done (EMB-13-003, EMB-13-006, EMB-13-007).
    An end-time termination claimed before the end time is refused, by the CASE_MANAGER and by a replica that replays it (EMB-13-008).
    The end runs the full step: `TERMINATED` with its termination, every open proposal `CANCELLED`, EM `EXITED`.
-   A replica records the termination the entry carries and never works a cause out from its own state (EMB-13-016, EMB-13-017).
+   A replica records the termination the entry carries, with the ledgered `Update`'s id as the act that caused the end and the cause kind's default reason where the `Update` gives none, and never works a cause out from its own state (EMB-13-016, EMB-13-017).
 
 8. **Every participant an embargo may have bound is told it ended, by an `Announce` of the act.**
-   After the end commits, the CASE_MANAGER sends `Announce(<the Update>)` to every active participant and to every signatory the ledger fan-out does not reach, such as a removed participant, on every termination, the end time included.
-   The announced act carries the embargo and its termination and no other case content (CM-31-031).
-   A signatory whose stream is paused applies the end from the notice, and a later replay of the entry carrying the same act changes nothing.
-   The notice of a shorter revision follows the same rule: it announces the act that made the revision active.
+   After the end commits, the CASE_MANAGER sends `Announce(<the Update>)` to every active participant and to every signatory the ledger fan-out does not reach, such as a removed participant, on every termination, the end time included (EMB-19-001, EMB-19-003).
+   Every message is point to point, with the CASE_MANAGER as the hub: it sends one `Announce` to each recipient, addressed to that recipient alone in `to`, never to itself, and sends none when it has no recipient (EMB-19-002, EMB-19-004).
+   The announced act travels as its author sent it, the Case Owner's admitted `Update` or the CASE_MANAGER's own, and carries the embargo and its termination and no other case content (CM-31-031, ADR-0222).
+   A signatory whose stream is paused applies the end from the notice, and a later replay of the entry carrying the same act changes nothing; an active participant takes the end from the ledger and the notice changes nothing for it.
+   The notice of a shorter revision announces the act that made the revision active, `Announce(<the activating Update>)`, one to each signatory the fan-out does not reach; no notice is owed for a longer revision (CM-31-030).
 
 9. **Each change is a ledger entry, and one apply function copies every entry.**
    A ledger entry records one AS2 activity with its object.
@@ -235,6 +238,7 @@ Chosen option: **option 1**, because it is the only option in which every state 
 - Bad, because rows grow to participants × embargoes per case and are never pruned; at the expected scale this is small.
 - Bad, because a leftover proposal nobody pursues keeps the case in `REVISE` until the owner rejects it.
 - Bad, because the owner's activation, rejection and early end share the shape `Update(EmbargoEvent)`, so the patterns that tell them apart read the `status` the `Update` sets.
+- Bad, because a notice to N recipients is N `Announce` activities, each with its own id derived from the act and the recipient.
 - Bad, because an owner that declined and then changes its mind sends two activities, its `Accept` and its activation.
 - Bad, because the derivation, the EM table and the register's own steps are three related tables to keep consistent; the every-change check makes a mismatch fail loudly.
 - Bad, because the wire format and the stored case change, with no compatibility kept before 1.0.
@@ -246,7 +250,9 @@ Chosen option: **option 1**, because it is the only option in which every state 
 - `test/core/states/test_em_transition_table.py` holds the EM transition table and the check every register step makes against it.
 - `test/core/models/test_embargo_termination.py` covers the termination and its cause.
 - `test/demo/test_rebuild_from_ledger.py` rebuilds a case, its register and its consent rows from the ledger.
-- The issues that build details 1, 5, 7 and 8 (#6481, #6625, #6482, #6483) carry their own acceptance tests.
+- `test/core/use_cases/received/test_embargo_owner_decision.py` and `test/core/behaviors/embargo/nodes/test_owner_decision.py` cover the Case Owner's activation and rejection `Update`s (detail 5).
+- `test/core/use_cases/received/test_termination_cause.py`, `test/core/use_cases/received/test_embargo_termination_copy.py` and `test/core/use_cases/triggers/embargo/test_end_time_termination.py` cover the end as an `Update` and its copy on a replica (detail 7).
+- `test/core/use_cases/received/test_embargo_ending_notices.py` covers the one-per-recipient `Announce` of the end and of a shorter revision (detail 8).
 
 ## Pros and Cons of the Options
 
@@ -326,6 +332,8 @@ Related:
 - [ADR-0175](0175-before-1-0-one-protocol-and-storage-version-so-a-former-field-name-is-an-unknown-key.md): before 1.0, a former field name is an unknown key.
 - [ADR-0199](0199-an-actor-sends-the-decision-it-makes-and-offers-only-what-another-decides.md): an actor sends the decision it makes as the act, which is why the owner's decisions and early end are its own `Update`s.
 - [ADR-0201](0201-an-embargoevent-is-a-vultron-extension-type-and-a-subtype-of-event.md): the embargo's wire type.
+- [ADR-0222](0222-an-embedded-act-travels-exactly-as-its-author-sent-it-or-by-its-id.md): the act an `Announce` carries travels exactly as its author sent it.
+- [ADR-0224](0224-a-received-activity-is-routed-and-handled-as-its-sender-sent-it.md): a received `Announce` of an embargo's end or activation is routed by the act it carries, as its sender sent it.
 - [ADR-0056](archived/0056-embargo-adherence-computed-field.md), superseded by ADR-0122, stays retired.
 
 Generated spec requirements: `case-management.yaml` CM-10, CM-18 and CM-31; `message-semantics-mapping.yaml` MSM-07; `embargo-policy.yaml` EP-05, EP-08 and EP-09; `em-behavior.yaml` EMB-13, EMB-16, EMB-17, EMB-18 and EMB-19.

@@ -32,6 +32,8 @@ from py_trees.common import Status
 from test.core.behaviors.bt_harness import BlackboardKeyProbe, BTTestScenario
 from test.support.act_clock import ACT_AT
 from test.support.objects import make
+from vultron.core.behaviors.act_key_scope import ActKeyScope, with_act_keys
+from vultron.core.behaviors.act_keys import REPORT_ID as REPORT_KEY
 from vultron.core.behaviors.bridge.act_instant import act_instant_in_tree_run
 from vultron.core.behaviors.case.invite_actor_to_case_received_tree import (
     create_invite_actor_to_case_received_tree,
@@ -65,7 +67,7 @@ from vultron.core.behaviors.case.received_run import (
     received_path,
 )
 from vultron.core.behaviors.case_id_scope import (
-    CaseIdScope,
+    seeded_case_id,
     unscoped,
     with_case_id,
 )
@@ -104,7 +106,9 @@ _RULE = SenderRule.to_case_manager(SenderEntitlementKind.CASE_OWNER)
 _CONTEXT = SenderCheckContext(sender_id=OWNER_ID, case_id=CASE_ID)
 
 
-def _participant(suffix: str, actor_id: str, *roles: CVDRole):
+def _participant(
+    suffix: str, actor_id: str, *roles: CVDRole
+) -> CaseParticipant:
     return make(
         CaseParticipant,
         id_=f"{CASE_ID}/participants/{suffix}",
@@ -166,10 +170,10 @@ def _run_stage(
     return stage
 
 
-def _seeding_scope(stage: ReceivedPathNode) -> CaseIdScope:
-    """The :class:`CaseIdScope` that seeds *stage*'s ``/case_id`` port."""
+def _seeding_scope(stage: ReceivedPathNode) -> ActKeyScope:
+    """The :class:`ActKeyScope` that seeds *stage*'s ``/case_id`` port."""
     scope = stage.parent
-    assert isinstance(scope, CaseIdScope)
+    assert isinstance(scope, ActKeyScope)
     return scope
 
 
@@ -387,7 +391,7 @@ def test_the_stage_runs_after_the_addressee_check_and_before_the_guard() -> (
     addressee = stages.index(ActivityAddressedToReceiverNode.__name__)
     seen = stages.index("ActivityNotSeenBeforeNode")
     path = stages.index(ReceivedPathNode.__name__)
-    guard = names.index("SenderRuleGuard")
+    guard = names.index("SenderGuardStage")
 
     assert addressee < seen < path < guard
     # Directly after the seen-before door (HP-01-035).
@@ -441,7 +445,7 @@ def test_the_stage_reads_the_case_the_sender_context_names() -> None:
         node for node in tree.iterate() if isinstance(node, ReceivedPathNode)
     )
     scope = _seeding_scope(stage)
-    assert scope.case_id == CASE_ID
+    assert seeded_case_id(stage) == CASE_ID
     scenario = BTTestScenario(actor_id=VENDOR_ID)
     _seed_case(scenario)
     scenario.run(scope, actor_id=VENDOR_ID)
@@ -485,7 +489,9 @@ def test_the_door_guards_run_in_the_clp_10_010_order() -> None:
         "ActivityNotSeenBeforeNode",
         "ReceivedPathNode",
         "CaseOpenToExternalWritesNode",
-        "Sequence",  # the composed SenderRuleGuard
+        # The composed SenderRuleGuard, in the stage that answers a refused
+        # participant (CLP-05-006).
+        "PreconditionGuardStage",
     ]
 
 
@@ -553,13 +559,19 @@ def test_a_run_time_resolved_case_may_declare_the_no_case_path_alone() -> None:
         paths={ReceivedPath.NO_CASE},
         sender_rule=_RULE,
         sender_context=SenderCheckContext(sender_id=OWNER_ID, case_id=None),
-        case_resolution=[RequireCaseForReport(report_id=REPORT_ID)],
+        case_resolution=[
+            with_act_keys(RequireCaseForReport(), {REPORT_KEY: REPORT_ID})
+        ],
     )
     (stage,) = [n for n in tree.iterate() if isinstance(n, ReceivedPathNode)]
     assert stage.declared == frozenset({ReceivedPath.NO_CASE})
     # The guard is the rule's outside-case side, which this rule leaves
     # empty, so no in-case check is composed with no case to read.
-    assert any(isinstance(n, NoSenderAdmittedNode) for n in tree.door_guards)
+    assert any(
+        isinstance(n, NoSenderAdmittedNode)
+        for guard in tree.door_guards
+        for n in guard.iterate()
+    )
 
 
 @pytest.mark.spec("HP-01-036")
@@ -581,7 +593,9 @@ def test_a_no_case_declaration_on_a_run_time_case_must_admit_no_sender() -> (
             sender_context=SenderCheckContext(
                 sender_id=OWNER_ID, case_id=None
             ),
-            case_resolution=[RequireCaseForReport(report_id=REPORT_ID)],
+            case_resolution=[
+                with_act_keys(RequireCaseForReport(), {REPORT_KEY: REPORT_ID})
+            ],
         )
 
 
@@ -608,7 +622,9 @@ def test_declaring_paths_on_a_run_time_resolved_case_is_a_wiring_error() -> (
             sender_context=SenderCheckContext(
                 sender_id=OWNER_ID, case_id=None
             ),
-            case_resolution=[RequireCaseForReport(report_id=REPORT_ID)],
+            case_resolution=[
+                with_act_keys(RequireCaseForReport(), {REPORT_KEY: REPORT_ID})
+            ],
         )
 
 
@@ -663,6 +679,7 @@ def test_a_two_sided_rule_without_a_path_stage_is_a_wiring_error() -> None:
 
 
 @pytest.mark.spec("HP-01-036")
+@pytest.mark.spec("CLP-10-085")
 def test_the_declared_tree_asks_the_role_question_once() -> None:
     """One role read answers the path and both sender-guard arms.
 
@@ -866,3 +883,72 @@ def test_an_undeclared_path_logs_one_debug_fact_naming_the_declaration(
         f" path; ProofBT handles {sorted(p.value for p in declared)} only:"
         f" {stage.feedback_message}"
     )
+
+
+class _Ran(py_trees.behaviour.Behaviour):
+    """A refusal effect that records that it ran."""
+
+    def __init__(self) -> None:
+        super().__init__(name="Ran")
+        self.ran = False
+
+    def update(self) -> Status:
+        self.ran = True
+        return Status.SUCCESS
+
+
+@pytest.mark.spec("CLP-10-085")
+@pytest.mark.spec("BT-17-008")
+@pytest.mark.parametrize("path", PATHS_IN_ORDER)
+def test_the_sender_refusal_gate_runs_only_on_the_manager_path(
+    path: ReceivedPath,
+) -> None:
+    """The declared tree's refusal gate is a manager-only path branch: its
+    effect runs on the manager path and is skipped, succeeding, on any
+    other (HP-01-036)."""
+    from vultron.core.behaviors.case.nodes.path_branch import PathBranch
+    from vultron.core.behaviors.case.receive_stages.guards import (
+        _on_manager_path,
+    )
+
+    effect = _Ran()
+    holder: list[py_trees.behaviour.Behaviour] = []
+
+    class _Gate(py_trees.behaviour.Behaviour):
+        """Builds the gate on the stage that just ran, then ticks it."""
+
+        def update(self) -> Status:
+            stage = unscoped(self.parent.children[0])  # type: ignore[union-attr]
+            assert isinstance(stage, ReceivedPathNode)
+            gate = _on_manager_path("Gate", stage, [effect])
+            holder.append(gate)
+            for _ in gate.tick():
+                pass
+            return gate.status
+
+    _run_stage(path, ALL_PATHS, then=_Gate(name="GateRunner"))
+
+    (gate,) = holder
+    assert isinstance(gate, PathBranch)
+    assert gate.paths == frozenset({ReceivedPath.CASE_MANAGER})
+    assert gate.status == Status.SUCCESS
+    assert effect.ran is (path is ReceivedPath.CASE_MANAGER)
+
+
+@pytest.mark.spec("CLP-10-085")
+def test_the_sender_refusal_gate_skips_on_a_stage_that_never_ran() -> None:
+    """With no path resolved, the gate reads it as no manager path and sends
+    nothing."""
+    from vultron.core.behaviors.case.receive_stages.guards import (
+        _on_manager_path,
+    )
+
+    effect = _Ran()
+    stage = ReceivedPathNode(declared=ALL_PATHS, label="ProofBT")
+    gate = _on_manager_path("Gate", stage, [effect])
+
+    for _ in gate.tick():
+        pass
+
+    assert gate.status == Status.SUCCESS
+    assert not effect.ran

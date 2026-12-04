@@ -16,7 +16,7 @@
 """A recording ``InboxReplayPort``, and a driver that delivers what it queued.
 
 Use-case tests construct a received use case directly, with no inbox in
-front of it, so a held ``Announce(CaseLedgerEntry)`` the tree replays
+front of it, so a held ``Add(CaseLedgerEntry)`` the tree replays
 (SYNC-14-009) goes nowhere unless the test delivers it.
 :class:`RecordingInboxReplay` records each replay and runs nothing, which is
 what lets a test assert that no second tree ran; :func:`deliver_replayed` then
@@ -27,25 +27,28 @@ held for it, as the inbox replay does, and delivering it.
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import datetime
-from typing import Any, cast
+from typing import cast
 
 from test.support.act_clock import ACT_AT
 from test.support.objects import authored_at, with_times
 from test.support.received import delivered_body, received_event
-from vultron.adapters.inbox_staging import InlineObjectStaging
+from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
+from vultron.adapters.inbox_holding import InboxHolding
 from vultron.core.models._helpers import now_utc
 from vultron.core.models.case_ledger_entry import CaseLedgerEntry
-from vultron.core.models.events.sync import AnnounceLogEntryReceivedEvent
+from vultron.core.models.events.sync import AddLogEntryReceivedEvent
 from vultron.core.models.received_activity_record import (
     ReceivedActivityRecord,
     ReceivedStage,
 )
+from vultron.core.ports.case_persistence import CasePersistence
+from vultron.core.ports.datalayer import DataLayer
 from vultron.core.services.held_ledger_announces import (
     held_ledger_announces,
     hold_ledger_announce,
 )
 from vultron.semantic_registry import extract_event
-from vultron.wire.as2.factories import announce_log_entry_activity
+from vultron.wire.as2.factories import add_log_entry_activity
 from vultron.wire.as2.parser import parse_activity
 from vultron.wire.as2.vocab.base.objects.activities.base import as_Activity
 from vultron.wire.as2.vocab.objects.case_ledger_entry import as_CaseLedgerEntry
@@ -53,13 +56,13 @@ from vultron.wire.as2.vocab.objects.case_ledger_entry import as_CaseLedgerEntry
 
 def ledger_announce_event(
     entry: CaseLedgerEntry, *, actor: str, to: str
-) -> AnnounceLogEntryReceivedEvent:
-    """The received ``Announce`` of *entry* from *actor* to *to*, delivered.
+) -> AddLogEntryReceivedEvent:
+    """The received ``Add`` of *entry* from *actor* to *to*, delivered.
 
     It carries its body as received evidence, as the inbox hands it on, and
     names *to* as the receiving actor.
     """
-    activity = announce_log_entry_activity(
+    activity = add_log_entry_activity(
         as_CaseLedgerEntry.model_validate(
             with_times(as_CaseLedgerEntry, entry.model_dump(mode="json"))
         ),
@@ -68,7 +71,7 @@ def ledger_announce_event(
         at=authored_at(),
     )
     return cast(
-        AnnounceLogEntryReceivedEvent,
+        AddLogEntryReceivedEvent,
         received_event(activity, receiving_actor_id=to),
     )
 
@@ -93,25 +96,25 @@ class RecordingInboxReplay:
 
 
 def replayed_event(
-    dl: Any, activity_id: str, receiving_actor_id: str
-) -> AnnounceLogEntryReceivedEvent:
+    dl: DataLayer, activity_id: str, receiving_actor_id: str
+) -> AddLogEntryReceivedEvent:
     """The event the inbox routes when it replays the held *activity_id*.
 
     Rebuilt from the body held for it, as the inbox replay does, so it
     carries the first delivery's received evidence (VM-08-008); the held
     record is released.
     """
-    activity = InlineObjectStaging(dl).rehydrate_deferred(activity_id)
+    activity = InboxHolding(dl).rehydrate_deferred(activity_id)
     assert activity is not None, f"nothing holds {activity_id}"
-    event = cast(AnnounceLogEntryReceivedEvent, extract_event(activity))
+    event = cast(AddLogEntryReceivedEvent, extract_event(activity))
     return event.model_copy(update={"receiving_actor_id": receiving_actor_id})
 
 
 def deliver_replayed(
     port: RecordingInboxReplay,
-    dl: Any,
+    dl: DataLayer,
     receiving_actor_id: str,
-    deliver: Callable[[AnnounceLogEntryReceivedEvent], object],
+    deliver: Callable[[AddLogEntryReceivedEvent], object],
 ) -> int:
     """Deliver every pending replay, oldest first, as the inbox loop does.
 
@@ -125,7 +128,7 @@ def deliver_replayed(
     return count
 
 
-def archive_event(dl: Any, event: AnnounceLogEntryReceivedEvent) -> None:
+def archive_event(dl: DataLayer, event: AddLogEntryReceivedEvent) -> None:
     """Record *event*'s ``Announce`` in *dl* as intake does (CLP-10-017).
 
     Intake writes a ``HELD`` record owing nothing; the outcome stage then
@@ -143,7 +146,9 @@ def archive_event(dl: Any, event: AnnounceLogEntryReceivedEvent) -> None:
     )
 
 
-def hold_received(dl: Any, event: AnnounceLogEntryReceivedEvent) -> None:
+def hold_received(
+    dl: SqliteDataLayer, event: AddLogEntryReceivedEvent
+) -> None:
     """Hold *event*'s ``Announce`` in *dl* as an earlier delivery would have.
 
     Records it as intake does, then holds it (SYNC-14-001).
@@ -154,13 +159,16 @@ def hold_received(dl: Any, event: AnnounceLogEntryReceivedEvent) -> None:
     assert hold_ledger_announce(dl, entry, event.activity_id)
 
 
-def held_depth(dl: Any, case_id: str) -> int:
+def held_depth(dl: CasePersistence, case_id: str) -> int:
     """How many ``Announce``\\ s *dl* holds for *case_id*."""
     return len(held_ledger_announces(dl, case_id))
 
 
 def hold_activity(
-    dl: Any, activity: as_Activity, *, received_at: datetime | None = None
+    dl: DataLayer,
+    activity: as_Activity,
+    *,
+    received_at: datetime | None = None,
 ) -> bool:
     """Hold *activity* in *dl* for a replay through the inbox queue.
 
@@ -178,9 +186,9 @@ def hold_activity(
     """
     if activity.received_evidence_json is None:
         activity = parse_activity(delivered_body(activity))
-    staging = InlineObjectStaging(dl)
-    staging.rehydrate_parsed(activity)
-    return staging.hold_for_replay(
+    holding = InboxHolding(dl)
+    holding.rehydrate_parsed(activity)
+    return holding.hold_for_replay(
         activity.id_,
         received_at=now_utc() if received_at is None else received_at,
     )

@@ -55,7 +55,7 @@ def _present_key(data: dict[str, Any], field_name: str) -> str:
     return as2 if as2 in data else field_name
 
 
-def _owner(data: dict[str, Any]) -> Any:
+def _owner[V](data: dict[str, V]) -> V | None:
     """Return the case owner *data* carries under either spelling, or ``None``."""
     return data.get("attributed_to") or data.get(wire_key("attributed_to"))
 
@@ -137,7 +137,12 @@ def _genesis_published(data: dict[str, Any]) -> datetime | None:
     return parsed
 
 
-def compute_genesis_hash_if_missing(data: Any, info: ValidationInfo) -> Any:
+# Raw validator input: its values reach typed calls before any field
+# validates them, and ``object`` would need checks that change the refusal.
+def compute_genesis_hash_if_missing(
+    data: Any,  # noqa: ANN401
+    info: ValidationInfo,
+) -> object:
     """Compute ``genesis_hash`` at case creation when not explicitly set.
 
     Uses ``id_``, ``published``, and ``attributed_to`` (the case owner's
@@ -198,7 +203,12 @@ def compute_genesis_hash_if_missing(data: Any, info: ValidationInfo) -> Any:
     return _start_ledger_position(data, info)
 
 
-def init_case_statuses(data: Any, info: ValidationInfo) -> Any:
+# Raw validator input: its values reach typed calls before any field
+# validates them, and ``object`` would need checks that change the refusal.
+def init_case_statuses(
+    data: Any,  # noqa: ANN401
+    info: ValidationInfo,
+) -> object:
     """Seed ``case_statuses`` with a default entry when empty.
 
     Reads both spellings (ARCH-25-002, ADR-0099), and writes the seed under the

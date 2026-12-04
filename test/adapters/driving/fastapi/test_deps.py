@@ -39,8 +39,8 @@ with, and both that method and the mismatch it guarded against are gone
 needs the Phase 6 amendment.
 """
 
-from collections.abc import Generator
-from typing import cast
+from collections.abc import Callable, Generator
+from typing import Any, cast
 
 import pytest
 from fastapi import Request
@@ -70,7 +70,7 @@ SHORT_ID = CANONICAL_URI.rsplit("/", 1)[-1]  # "myactor"
 ACTIVITY_ID = "https://example.org/activities/act-001"
 
 
-@pytest.fixture()
+@pytest.fixture
 def myactor_dl() -> Generator[SqliteDataLayer]:
     """The addressed actor's own in-memory store.
 
@@ -262,7 +262,7 @@ def _fake_request(**state: object) -> Request:
 
 
 class TestNodeBaseUrl:
-    def test_returns_the_base_url_the_app_declares(self):
+    def test_returns_the_base_url_the_app_declares(self) -> None:
         assert (
             node_base_url(
                 _fake_request(node_base_url="https://vendor.test/api")
@@ -270,20 +270,22 @@ class TestNodeBaseUrl:
             == "https://vendor.test/api"
         )
 
-    def test_returns_none_when_there_is_no_request(self):
+    def test_returns_none_when_there_is_no_request(self) -> None:
         """CLI and background paths have no request; config is then the answer."""
         assert node_base_url(None) is None
 
-    def test_returns_none_when_the_app_declares_nothing(self):
+    def test_returns_none_when_the_app_declares_nothing(self) -> None:
         """Production keeps its previous behaviour: fall back to config."""
         assert node_base_url(_fake_request()) is None
 
     @pytest.mark.parametrize("junk", ["", 0, object()])
-    def test_ignores_a_value_that_is_not_a_usable_base_url(self, junk):
+    def test_ignores_a_value_that_is_not_a_usable_base_url(
+        self, junk: int | object | str
+    ) -> None:
         """An empty string would build ``"/actors/vendor"`` — a relative id."""
         assert node_base_url(_fake_request(node_base_url=junk)) is None
 
-    def test_never_consults_the_request_url_or_host_header(self):
+    def test_never_consults_the_request_url_or_host_header(self) -> None:
         """The stated security property, asserted rather than assumed.
 
         Deriving the base from the request would let a client pick which store the
@@ -335,7 +337,9 @@ def test_get_actor_dl_resolves_into_the_serving_apps_namespace(
 
 
 @pytest.mark.parametrize("alias", [get_trigger_dl])
-def test_alias_deps_delegate_through_depends(alias) -> None:
+def test_alias_deps_delegate_through_depends(
+    alias: Callable[..., Any],
+) -> None:
     """An override of ``get_actor_dl`` must reach the alias dependency too.
 
     The alias used to call ``get_actor_dl(actor_id, request)`` as a plain
@@ -361,7 +365,7 @@ def test_alias_deps_delegate_through_depends(alias) -> None:
 
 @pytest.mark.spec("ARCH-20-001")
 @pytest.mark.spec("ARCH-20-004")
-def test_trigger_dispatcher_is_given_a_wire_render_port():
+def test_trigger_dispatcher_is_given_a_wire_render_port() -> None:
     """Trigger trees commit ledger entries too, so they need the port.
 
     ``get_trigger_dispatcher`` hands it to every BT-backed trigger use case,
@@ -430,7 +434,7 @@ class TestGetHostedActorDls:
         actor_id = canonical_actor_uri(slug, base_url=self._BASE)
         return actor_id, get_datalayer(actor_id, db_url=self._TEMPLATE)
 
-    def test_enumerates_and_opens_the_apps_own_deployment(self):
+    def test_enumerates_and_opens_the_apps_own_deployment(self) -> None:
         """DL-07-011, DL-07-014: listed and opened under one template."""
         vendor_id, vendor_dl = self._open("vendor")
         request = _fake_request(
@@ -439,7 +443,9 @@ class TestGetHostedActorDls:
 
         assert get_hosted_actor_dls(request) == {vendor_id: vendor_dl}
 
-    def test_adds_the_registry_to_the_deployment_not_in_its_place(self):
+    def test_adds_the_registry_to_the_deployment_not_in_its_place(
+        self,
+    ) -> None:
         """An actor the registry never saw is still in the node's set."""
         created_id, created_dl = self._open("created-only")
         addressed_id = canonical_actor_uri("addressed", base_url=self._BASE)
@@ -459,8 +465,8 @@ class TestGetHostedActorDls:
         addressed_dl.close()
 
     def test_a_registered_store_is_listed_once_under_the_registry_id(
-        self, caplog
-    ):
+        self, caplog: pytest.LogCaptureFixture
+    ) -> None:
         """An id with a scheme keys the registry, not ``{base}/actors/{slug}``.
 
         ``urn:uuid:abc`` and ``{base}/actors/uuid_abc`` name one store, so the
@@ -484,7 +490,7 @@ class TestGetHostedActorDls:
         assert "shared by two distinct actor ids" not in caplog.text
         registered_dl.close()
 
-    def test_a_registry_without_a_template_is_returned_alone(self):
+    def test_a_registry_without_a_template_is_returned_alone(self) -> None:
         """No deployment of its own, so the configured one is not read."""
         only_id = canonical_actor_uri("registered", base_url=self._BASE)
         only_dl = cast(DataLayer, object())

@@ -29,6 +29,7 @@ from vultron.core.states.participant_embargo_consent import (
     PEC_Trigger,
 )
 from vultron.semantic_registry import SEMANTIC_REGISTRY, lookup_entry
+from vultron.semantic_registry._entry import SemanticEntry
 from vultron.semantic_registry._occasion import FieldValue, ProtocolShorthand
 from vultron.wire.as2.enums import as_TransitiveActivityType as TAtype
 from vultron.wire.as2.extractor import ActivityPattern
@@ -39,13 +40,13 @@ def _registered() -> set[MessageSemantics]:
     return {e.semantics for e in SEMANTIC_REGISTRY}
 
 
-def _entry(semantics: MessageSemantics):
+def _entry(semantics: MessageSemantics) -> SemanticEntry:
     matches = [e for e in SEMANTIC_REGISTRY if e.semantics is semantics]
     assert len(matches) == 1, f"expected exactly one entry for {semantics}"
     return matches[0]
 
 
-def _pattern(semantics: MessageSemantics):
+def _pattern(semantics: MessageSemantics) -> ActivityPattern:
     """The `ActivityPattern` for *semantics*, which every real message type has.
 
     Only the `unknown` and `unknown_unresolvable_object` dispatch fallbacks carry
@@ -91,12 +92,14 @@ def _members_matching(tokens: tuple[str, ...]) -> frozenset[str]:
 @pytest.mark.spec("MSM-03-001")
 @pytest.mark.spec("MSM-03-002")
 @pytest.mark.spec("MSM-03-003")
-def test_vfd_dimensions_ride_participant_status_not_case_status():
+def test_vfd_dimensions_ride_participant_status_not_case_status() -> None:
     """`CV`/`CF`/`CD` dispatch as ADD_PARTICIPANT_STATUS_TO_PARTICIPANT."""
     pattern = _pattern(MessageSemantics.ADD_PARTICIPANT_STATUS_TO_PARTICIPANT)
     assert pattern.activity_ is TAtype.ADD
     assert pattern.object_ == "ParticipantStatus"
-    assert pattern.target_ == "CaseParticipant"
+    # The status history, with the case in context (ADR-0204).
+    assert pattern.target_ == "OrderedCollection"
+    assert pattern.context_ == "VulnerabilityCase"
 
     # V and F ride the VF dimension; D rides the D dimension. Both are
     # participant-scoped.  They used to be flat ``vf_state``/``d_state`` *fields*;
@@ -128,25 +131,29 @@ def test_vfd_dimensions_ride_participant_status_not_case_status():
 @pytest.mark.spec("MSM-03-004")
 @pytest.mark.spec("MSM-03-005")
 @pytest.mark.spec("MSM-03-006")
-def test_pxa_dimensions_ride_case_status():
+def test_pxa_dimensions_ride_case_status() -> None:
     """`CP`/`CX`/`CA` stay case-scoped on `as_CaseStatus.pxa`."""
     pattern = _pattern(MessageSemantics.ADD_CASE_STATUS_TO_CASE)
     assert pattern.activity_ is TAtype.ADD
     assert pattern.object_ == "CaseStatus"
-    assert pattern.target_ == "VulnerabilityCase"
+    # The status history, with the case in context (ADR-0204).
+    assert pattern.target_ == "OrderedCollection"
+    assert pattern.context_ == "VulnerabilityCase"
     assert as_CaseStatus.model_fields["pxa"].serialization_alias == "pxaState"
 
 
 @pytest.mark.spec("MSM-03-004")
 @pytest.mark.spec("MSM-03-005")
 @pytest.mark.spec("MSM-03-006")
-def test_pxa_also_rides_a_participant_status_embedded_case_status():
+def test_pxa_also_rides_a_participant_status_embedded_case_status() -> None:
     """A participant reports `CP`/`CX`/`CA` in the `CaseStatus` its
     `Add(ParticipantStatus)` embeds (RSH-04-007, #4569)."""
     pattern = _pattern(MessageSemantics.ADD_PARTICIPANT_STATUS_TO_PARTICIPANT)
     assert pattern.activity_ is TAtype.ADD
     assert pattern.object_ == "ParticipantStatus"
-    assert pattern.target_ == "CaseParticipant"
+    # The status history, with the case in context (ADR-0204).
+    assert pattern.target_ == "OrderedCollection"
+    assert pattern.context_ == "VulnerabilityCase"
     assert (
         as_ParticipantStatus.model_fields["case_status"].serialization_alias
         == "caseStatus"
@@ -176,7 +183,7 @@ def test_pxa_also_rides_a_participant_status_embedded_case_status():
 
 
 @pytest.mark.spec("MSM-04-001")
-def test_gi_expands_across_the_note_lifecycle():
+def test_gi_expands_across_the_note_lifecycle() -> None:
     """`GI` is one-to-many on the wire: the note lifecycle carries it."""
     expected = {
         MessageSemantics.ADD_NOTE_TO_CASE,
@@ -191,7 +198,7 @@ def test_gi_expands_across_the_note_lifecycle():
 
 
 @pytest.mark.spec("MSM-04-002")
-def test_gi_also_covers_the_actor_suggestion_exchange():
+def test_gi_also_covers_the_actor_suggestion_exchange() -> None:
     """Suggesting a participant is a `GI` example, so it expands `GI` too."""
     expected = {
         MessageSemantics.OFFER_ACTOR_TO_CASE,
@@ -204,7 +211,7 @@ def test_gi_also_covers_the_actor_suggestion_exchange():
 
 @pytest.mark.spec("VAM-04-001")
 @pytest.mark.spec("VAM-04-010")
-def test_actor_suggestion_is_two_offers_over_different_objects():
+def test_actor_suggestion_is_two_offers_over_different_objects() -> None:
     """The exchange has two offer hops, over `Actor` then over `CaseParticipant`.
 
     VAM previously specified only the first hop and then had the accept/reject
@@ -224,7 +231,7 @@ def test_actor_suggestion_is_two_offers_over_different_objects():
 
 @pytest.mark.spec("VAM-04-002")
 @pytest.mark.spec("VAM-04-003")
-def test_actor_suggestion_accept_reject_wrap_the_participant_offer():
+def test_actor_suggestion_accept_reject_wrap_the_participant_offer() -> None:
     """Accept/Reject wrap `Offer(CaseParticipant)`, not the originating `Offer(Actor)`.
 
     This is the correction: VAM-04-002 and VAM-04-003 previously specified
@@ -251,7 +258,7 @@ def test_actor_suggestion_accept_reject_wrap_the_participant_offer():
 
 
 @pytest.mark.spec("MSM-04-003")
-def test_no_semantics_is_named_for_gk_or_ge():
+def test_no_semantics_is_named_for_gk_or_ge() -> None:
     """`GK` and `GE` get no dispatch value; MSM-05 mechanisms serve them."""
     # No general-purpose ack or error semantic exists, under any spelling.
     assert _members_matching(_ACK_TOKENS) == _SANCTIONED_ACK_SEMANTICS
@@ -264,7 +271,9 @@ def test_no_semantics_is_named_for_gk_or_ge():
 
 
 @pytest.mark.spec("MSM-07-001")
-def test_no_semantics_or_registry_entry_is_named_for_a_pec_transition():
+def test_no_semantics_or_registry_entry_is_named_for_a_pec_transition() -> (
+    None
+):
     """PEC has no shorthand and no dispatch value of its own (MSM-07-001).
 
     Every consent transition rides on an EM wire activity or is a lazy timer
@@ -315,7 +324,7 @@ def test_no_semantics_or_registry_entry_is_named_for_a_pec_transition():
 @pytest.mark.spec("MSM-01-007")
 @pytest.mark.spec("MSM-02-008")
 @pytest.mark.spec("MSM-03-007")
-def test_faults_are_partitioned_by_failure_mode_not_state_machine():
+def test_faults_are_partitioned_by_failure_mode_not_state_machine() -> None:
     """Three mechanisms, one per failure mode — and none per state machine.
 
     Also pins the delegation in MSM-01-007 (`RE`), MSM-02-008 (`EE`) and
@@ -333,7 +342,8 @@ def test_faults_are_partitioned_by_failure_mode_not_state_machine():
     assert MessageSemantics.REFUSAL_NOTICE in registered
     decline = lookup_entry(MessageSemantics.REJECT_INVITE_ACTOR_TO_CASE)
     refusal = lookup_entry(MessageSemantics.REFUSAL_NOTICE)
-    assert decline.pattern is not None and refusal.pattern is not None
+    assert decline.pattern is not None
+    assert refusal.pattern is not None
     assert decline.pattern.activity_ == TAtype.REJECT
     assert refusal.pattern.activity_ == TAtype.REFUSE
     # needs narrative explanation
@@ -353,9 +363,10 @@ def test_faults_are_partitioned_by_failure_mode_not_state_machine():
 
 @pytest.mark.spec("MSM-05-002")
 @pytest.mark.spec("MSM-05-007")
+@pytest.mark.spec("MSM-05-010")
 @pytest.mark.spec("MSM-02-009")
 @pytest.mark.spec("MSM-03-008")
-def test_ledger_acknowledgement_is_negative_and_cumulative():
+def test_ledger_acknowledgement_is_negative_and_cumulative() -> None:
     """A mismatch is reported; a match says nothing. No per-message ack.
 
     Also pins the delegation in MSM-02-009 (`EK`) and MSM-03-008 (`CK`): both
@@ -366,7 +377,7 @@ def test_ledger_acknowledgement_is_negative_and_cumulative():
     # The NAK path is a registered wire activity ...
     assert MessageSemantics.REJECT_CASE_LEDGER_ENTRY in registered
     # ... paired with the announcement it can reject.
-    assert MessageSemantics.ANNOUNCE_CASE_LEDGER_ENTRY in registered
+    assert MessageSemantics.ADD_CASE_LEDGER_ENTRY_TO_LEDGER in registered
 
     # `RK` (ACK_REPORT) is the *only* acknowledgement semantic, under any
     # spelling. EK/CK/GK deliberately have none, because hash-chain continuity
@@ -377,7 +388,7 @@ def test_ledger_acknowledgement_is_negative_and_cumulative():
 
 @pytest.mark.spec("MSM-05-002")
 @pytest.mark.spec("MSM-05-008")
-def test_ledger_hash_mismatch_rejects_and_replays_from_last_accepted():
+def test_ledger_hash_mismatch_rejects_and_replays_from_last_accepted() -> None:
     """The behaviour MSM-05-008 mandates, not just the enum registration.
 
     A mismatched `prev_log_hash` must produce a `Reject(CaseLedgerEntry)` and the
@@ -409,26 +420,26 @@ def test_ledger_hash_mismatch_rejects_and_replays_from_last_accepted():
 
 
 @pytest.mark.spec("MSM-05-005")
-def test_report_submission_is_the_only_non_ledger_wire_activity():
+def test_report_submission_is_the_only_non_ledger_wire_activity() -> None:
     """RK / ACK_REPORT is the only ack semantic because RS is not ledger-replicated.
 
     Every other protocol-significant activity reaches participants via
-    Announce(CaseLedgerEntry) — there is no second category of activities that
+    Add(CaseLedgerEntry) — there is no second category of activities that
     bypasses the ledger and would need its own ack mechanism.
     """
     registered = _registered()
 
     # The ledger fan-out semantic exists ...
-    assert MessageSemantics.ANNOUNCE_CASE_LEDGER_ENTRY in registered
+    assert MessageSemantics.ADD_CASE_LEDGER_ENTRY_TO_LEDGER in registered
     # ... and the only explicit ack is the one for report submission.
     assert _members_matching(_ACK_TOKENS) == _SANCTIONED_ACK_SEMANTICS
 
 
 @pytest.mark.spec("MSM-05-006")
-def test_no_heartbeat_semantic_exists_in_registry():
+def test_no_heartbeat_semantic_exists_in_registry() -> None:
     """Liveness inference relies solely on Announce deliveries; no heartbeat is mandated.
 
-    MSM-05-006 records that implementations MAY rely on Announce(CaseLedgerEntry)
+    MSM-05-006 records that implementations MAY rely on Add(CaseLedgerEntry)
     for liveness without emitting a dedicated heartbeat. The absence of a
     HEARTBEAT-named semantic in the current registry is the observable correlate.
     """
@@ -442,7 +453,7 @@ def test_no_heartbeat_semantic_exists_in_registry():
 
 
 @pytest.mark.spec("MSM-05-003")
-def test_as_reject_is_overloaded_across_error_and_ordinary_refusal():
+def test_as_reject_is_overloaded_across_error_and_ordinary_refusal() -> None:
     """A receiver cannot infer "error" from the `as:Reject` verb alone."""
     reject_entries = [
         e

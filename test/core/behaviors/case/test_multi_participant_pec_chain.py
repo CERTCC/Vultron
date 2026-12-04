@@ -25,7 +25,7 @@ import pytest
 
 from test.core.behaviors.bt_harness import BTTestScenario
 from test.support.case_owner import CASE_OWNER_ID
-from test.support.embargo_register import activate, propose
+from test.support.embargo_register import activate, propose, registered
 from test.support.objects import make
 from vultron.core.behaviors.case.nodes.invite_embargo_consent import (
     _SignEmbargoConsentLeafNode,
@@ -33,7 +33,6 @@ from vultron.core.behaviors.case.nodes.invite_embargo_consent import (
 from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.case_participant import CaseParticipant
 from vultron.core.models.embargo_consent import EmbargoConsent
-from vultron.core.models.embargo_register import EmbargoRegisterEntry
 from vultron.core.states.embargo_register import EmbargoRegisterStatus
 from vultron.core.states.participant_embargo_consent import (
     EmbargoConsentState,
@@ -79,11 +78,9 @@ def _participant(
 
 #: ``_EMBARGO_ID`` is the embargo in force; it replaced ``_EARLIER_EMBARGO_ID``.
 _REGISTER = [
-    EmbargoRegisterEntry(
-        embargo=_EARLIER_EMBARGO_ID, status=EmbargoRegisterStatus.SUPERSEDED
-    ),
-    EmbargoRegisterEntry(
-        embargo=_EMBARGO_ID,
+    registered(_EARLIER_EMBARGO_ID, status=EmbargoRegisterStatus.SUPERSEDED),
+    registered(
+        _EMBARGO_ID,
         status=EmbargoRegisterStatus.ACTIVE,
         replaces=_EARLIER_EMBARGO_ID,
     ),
@@ -140,7 +137,7 @@ class TestConsentChainNoRowToSignatory:
     @pytest.mark.spec("EMB-11-001")
     def test_no_row_to_signatory_via_accept_bt(
         self, bt_scenario: BTTestScenario
-    ):
+    ) -> None:
         """UNINVITED -> AGREED via _SignEmbargoConsentLeafNode.
 
         ADR-0048: ``UNINVITED`` means 'never asked', not 'pre-consent', so
@@ -157,7 +154,7 @@ class TestConsentChainNoRowToSignatory:
     @pytest.mark.spec("EMB-11-001")
     def test_invited_to_signatory_via_accept_bt(
         self, bt_scenario: BTTestScenario
-    ):
+    ) -> None:
         """UNINVITED -> INVITED -> AGREED full two-step path.
 
         Step 1: apply_pec_transition(INVITE) -> INVITED (simulates receiving invite)
@@ -184,7 +181,7 @@ class TestConsentChainNoRowToSignatory:
         )
         assert participant.is_signatory(_EMBARGO_ID)
 
-    def test_illegal_trigger_is_refused_by_the_consent_table(self):
+    def test_illegal_trigger_is_refused_by_the_consent_table(self) -> None:
         """Regression guard: the row is only written through the table.
 
         ``apply_pec_transition`` raises on a trigger that is not legal from
@@ -206,7 +203,7 @@ class TestConsentChainNoRowToSignatory:
     @pytest.mark.spec("EMB-11-001")
     def test_declined_participant_is_not_signed_by_the_bt(
         self, bt_scenario: BTTestScenario
-    ):
+    ) -> None:
         """A participant that declined the embargo stays DECLINED."""
         participant = _participant(_ACTOR_A, EmbargoConsentState.DECLINED)
         participant = _run_sign_node(bt_scenario, participant)
@@ -226,7 +223,7 @@ class TestMultiParticipantConsentChain:
     @pytest.mark.spec("EMB-11-001")
     def test_two_participants_both_reach_signatory(
         self, bt_scenario: BTTestScenario
-    ):
+    ) -> None:
         """Both participants independently become signatories via BT path."""
         participant_a = _participant(_ACTOR_A)
         participant_b = _participant(_ACTOR_B)
@@ -246,7 +243,7 @@ class TestMultiParticipantConsentChain:
     @pytest.mark.spec("EMB-11-001")
     def test_participants_reach_signatory_from_different_starting_states(
         self, bt_scenario: BTTestScenario
-    ):
+    ) -> None:
         """One participant starts UNINVITED; one at INVITED. Both sign."""
         participant_a = _participant(_ACTOR_A)
         participant_b = _participant(_ACTOR_B)
@@ -274,7 +271,7 @@ class TestMultiParticipantConsentChain:
     @pytest.mark.spec("EMB-11-001")
     def test_second_participant_does_not_affect_first(
         self, bt_scenario: BTTestScenario
-    ):
+    ) -> None:
         """Running the sign node for B does not alter A's consent row."""
         participant_a = _participant(_ACTOR_A)
         participant_b = _participant(_ACTOR_B, EmbargoConsentState.INVITED)
@@ -303,7 +300,7 @@ class TestLapsedToSignatory:
     @pytest.mark.spec("EMB-11-001")
     def test_lapsed_to_signatory_via_accept_bt(
         self, bt_scenario: BTTestScenario
-    ):
+    ) -> None:
         """A lapsed participant is a signatory after the sign node runs."""
         participant = _participant(
             _ACTOR_A,

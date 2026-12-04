@@ -46,7 +46,7 @@ def _step_running(path: Path, command: str) -> dict[str, Any]:
 
 @pytest.mark.spec("MS-14-025")
 @pytest.mark.spec("MS-14-020")
-def test_edit_check_runs_on_pull_requests_against_the_merge_base():
+def test_edit_check_runs_on_pull_requests_against_the_merge_base() -> None:
     step = _step_running(_EDIT, _LIFECYCLE)
     assert "git merge-base" in step["run"]
     assert '--base "$base"' in step["run"]
@@ -56,7 +56,7 @@ def test_edit_check_runs_on_pull_requests_against_the_merge_base():
 
 @pytest.mark.spec("MS-14-010")
 @pytest.mark.spec("MS-14-026")
-def test_edit_check_runs_when_only_a_spec_or_test_changes():
+def test_edit_check_runs_when_only_a_spec_or_test_changes() -> None:
     """The first dependent can arrive in a spec or a test file alone."""
     paths = triggers(load_workflow(_EDIT))["pull_request"]["paths"]
     assert {"specs/**", "test/**", "docs/adr/**"} <= set(paths)
@@ -68,7 +68,7 @@ def test_edit_check_runs_when_only_a_spec_or_test_changes():
 
 
 @pytest.mark.spec("MS-14-025")
-def test_edit_check_has_the_history_it_needs_and_no_write_scope():
+def test_edit_check_has_the_history_it_needs_and_no_write_scope() -> None:
     workflow = load_workflow(_EDIT)
     assert "issues" not in workflow["permissions"]
     steps = [s for job in workflow["jobs"].values() for s in job["steps"]]
@@ -84,7 +84,7 @@ def test_edit_check_has_the_history_it_needs_and_no_write_scope():
 
 
 @pytest.mark.spec("MS-14-022")
-def test_drift_report_reports_and_never_fails_the_build():
+def test_drift_report_reports_and_never_fails_the_build() -> None:
     step = _step_running(_DRIFT, f"{_LIFECYCLE} --report-drift")
     assert step["continue-on-error"] is True
     job = next(iter(load_workflow(_DRIFT)["jobs"].values()))
@@ -101,7 +101,7 @@ def test_drift_report_reports_and_never_fails_the_build():
 
 
 @pytest.mark.spec("MS-14-031")
-def test_drift_report_runs_at_least_weekly():
+def test_drift_report_runs_at_least_weekly() -> None:
     """A status left behind its epoch is reported within a week."""
     assert runs_at_least_weekly(load_workflow(_DRIFT))
 
@@ -110,7 +110,9 @@ _ADDED_REFS = "vultron.metadata.adr.added_refs"
 
 
 @pytest.mark.spec("MS-15-009")
-def test_added_reference_check_runs_on_pull_requests_against_the_merge_base():
+def test_added_reference_check_runs_on_pull_requests_against_the_merge_base() -> (
+    None
+):
     step = _step_running(_EDIT, _ADDED_REFS)
     assert "git merge-base" in step["run"]
     assert '--base "$base"' in step["run"]
@@ -121,7 +123,7 @@ def test_added_reference_check_runs_on_pull_requests_against_the_merge_base():
 
 
 @pytest.mark.spec("MS-15-008")
-def test_added_reference_check_runs_as_a_pre_commit_hook_on_adrs():
+def test_added_reference_check_runs_as_a_pre_commit_hook_on_adrs() -> None:
     config = yaml.safe_load(
         (repo_root() / ".pre-commit-config.yaml").read_text(encoding="utf-8")
     )

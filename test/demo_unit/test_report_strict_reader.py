@@ -19,13 +19,14 @@ cannot parse.
 """
 
 import json
+from pathlib import Path
 
 import pytest
 
 from vultron.demo.report import ReportError, discover_replicas, timeline
 
 
-def _vendor_ledger(tmp_path, *lines: str):
+def _vendor_ledger(tmp_path: Path, *lines: str) -> Path:
     actor_dir = tmp_path / "demo" / "vendor"
     actor_dir.mkdir(parents=True)
     path = actor_dir / "x-case-ledger.jsonl"
@@ -35,19 +36,21 @@ def _vendor_ledger(tmp_path, *lines: str):
 
 @pytest.mark.spec("DRPT-01-004")
 @pytest.mark.parametrize("bad_row", ["{not valid json", "[1, 2]", '"text"'])
-def test_any_unusable_row_refuses_the_file(tmp_path, bad_row):
+def test_any_unusable_row_refuses_the_file(
+    tmp_path: Path, bad_row: str
+) -> None:
     path = _vendor_ledger(tmp_path, json.dumps({"logIndex": 0}), bad_row)
 
     with pytest.raises(ReportError, match=rf"{path.name} line 2: Parse error"):
         discover_replicas(tmp_path)
 
 
-def test_an_unreadable_file_is_a_report_error(tmp_path):
+def test_an_unreadable_file_is_a_report_error(tmp_path: Path) -> None:
     with pytest.raises(ReportError, match="Cannot read"):
         timeline._load_jsonl(tmp_path / "missing-case-ledger.jsonl")
 
 
-def test_the_report_defines_no_walker_of_its_own():
+def test_the_report_defines_no_walker_of_its_own() -> None:
     """The JSONL walker lives in ``vultron.measure.ledger`` only (CEH-02-002)."""
     from vultron.demo.report import naming
 

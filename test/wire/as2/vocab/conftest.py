@@ -18,8 +18,7 @@ The ``py_trees`` blackboard is cleared for every test by the root
 copy of that fixture.
 """
 
-from collections.abc import Iterator
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime, timedelta, tzinfo
 
 import pytest
 
@@ -41,14 +40,16 @@ class _StraddlingClock(datetime):
     reads = 0
 
     @classmethod
-    def now(cls, tz=None):  # type: ignore[override]
+    def now(cls, tz: tzinfo | None = None) -> datetime:
         moment = STRADDLE_START + timedelta(milliseconds=cls.reads)
         cls.reads += 1
         return moment if tz is None else moment.astimezone(tz)
 
 
 @pytest.fixture
-def straddling_clock(monkeypatch: pytest.MonkeyPatch) -> Iterator[type]:
+def straddling_clock(
+    monkeypatch: pytest.MonkeyPatch,
+) -> type[_StraddlingClock]:
     """Make every clock read an example can reach straddle a minute boundary.
 
     Patches ``now_utc()``'s module (the ``published``/``updated`` and
@@ -60,4 +61,4 @@ def straddling_clock(monkeypatch: pytest.MonkeyPatch) -> Iterator[type]:
     monkeypatch.setattr(
         _embargo_examples, "datetime", _StraddlingClock, raising=False
     )
-    yield _StraddlingClock
+    return _StraddlingClock

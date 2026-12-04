@@ -30,6 +30,8 @@ Per specs/case-management.yaml CM-23-002, CM-23-003, ADR-0050.
 
 from __future__ import annotations
 
+from collections.abc import Iterator
+
 import pytest
 
 from test.support.act_runner import run_in_act
@@ -218,14 +220,14 @@ def _make_close_case_event(
 
 
 @pytest.fixture
-def vendor_and_dl():
+def vendor_and_dl() -> Iterator[tuple[as_Service, SqliteDataLayer]]:
     actor, dl = _make_actor_dl(VENDOR_URL)
     yield actor, dl
     dl.close()
 
 
 @pytest.fixture
-def case_actor_and_dl():
+def case_actor_and_dl() -> Iterator[tuple[as_Service, SqliteDataLayer]]:
     actor, dl = _make_actor_dl(CASE_ACTOR_URL)
     yield actor, dl
     dl.close()
@@ -243,7 +245,7 @@ class TestLeaveCaseRoundTrip:
         self,
         vendor_and_dl: tuple[as_Service, SqliteDataLayer],
         case_actor_and_dl: tuple[as_Service, SqliteDataLayer],
-    ):
+    ) -> None:
         """Non-owner Leave round-trip: RM.CLOSED applied after ledger receipt (CM-23-003).
 
         Step 1: SvcLeaveCaseUseCase queues Leave in the vendor's outbox.
@@ -319,7 +321,7 @@ class TestLeaveCaseRoundTrip:
         self,
         vendor_and_dl: tuple[as_Service, SqliteDataLayer],
         case_actor_and_dl: tuple[as_Service, SqliteDataLayer],
-    ):
+    ) -> None:
         """Lost Leave must NOT result in RM.CLOSED — ghosting protection (AC-2).
 
         The vendor emits Leave, but the message never reaches the Case Actor.
@@ -382,7 +384,7 @@ class TestLeaveCaseRoundTrip:
         self,
         vendor_and_dl: tuple[as_Service, SqliteDataLayer],
         case_actor_and_dl: tuple[as_Service, SqliteDataLayer],
-    ):
+    ) -> None:
         """Owner Leave round-trip: RM.CLOSED after ledger delivery (CM-23-002 step 2).
 
         Step 1: SvcLeaveCaseUseCase queues Leave in the vendor's outbox.

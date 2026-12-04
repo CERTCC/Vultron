@@ -16,18 +16,19 @@
 """``invite-actor-to-case`` when the case's CaseActor is on another container.
 
 A container emits only as actors it hosts (ADR-0109).  So the Case Owner's
-``invite-actor-to-case`` trigger does not emit the Invite itself: it sends the
-owner's own ``Offer(Actor)[target=VulnerabilityCase]`` with the requested roles to the case's
-CASE_MANAGER, and the CASE_MANAGER's recommend-actor tree emits the Invite from
-its own store and commits it there (CM-17-007, CM-17-006).  The Invite carries
-no ``cc:`` copy, because the CASE_MANAGER does not mail itself.
+``invite-actor-to-case`` trigger does not emit the stub Invite itself: it sends
+the owner's own ``Invite(<case preview>)[target=<invitee>]`` with the requested
+roles to the case's CASE_MANAGER, which commits it and emits its own stub
+Invite from its own store, committed there too (CM-17-007, CM-17-018,
+CM-17-006, ADR-0199).  The stub Invite carries no ``cc:`` copy, because the
+CASE_MANAGER does not mail itself.
 
 This module runs that flow on three containers: the owner on one, the CaseActor
 on a second, the invitee on a third.  The CaseActor is on a different container
 from the owner, as a case handoff leaves it (CP-09-004).  Only that layout
 shows what the flow must hold:
 
-* the owner's ``202`` names the owner's Offer, emitted as the owner;
+* the owner's ``202`` names the owner's Invite, emitted as the owner;
 * the Invite is emitted as the CaseActor and committed in the CaseActor's own
   ledger, with the case stub's embargo terms (CM-17-002) and the offered roles,
   and with no ``cc``;
@@ -47,14 +48,18 @@ Issues: #2484, #3821
 """
 
 import re
+from collections.abc import Iterator
 from dataclasses import dataclass
 from datetime import UTC, datetime
 
 import pytest
+from fastapi.testclient import TestClient
 
+from test.support.case_preview import in_force_embargo
 from test.support.embargo_register import register
 from test.support.future_dates import days_from_now
 from test.support.objects import make
+from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.adapters.driven.trigger_activity_adapter import (
     TriggerActivityAdapter,
 )
@@ -120,7 +125,7 @@ class _Topology:
 
 
 @pytest.fixture
-def topology(request):
+def topology(request: pytest.FixtureRequest) -> Iterator[_Topology]:
     """CaseActor host + case owner + invitee, each its own container.
 
     Base URLs carry the test's own name, so every test gets three genuinely
@@ -136,7 +141,7 @@ def topology(request):
 
     Deliberately does *not* patch ``VULTRON_ACTOR__CASE_ACTOR_SERVICE_URL``: the
     replica is seeded directly with a remote CASE_MANAGER, which is the state a
-    handoff leaves behind, and the owner's trigger addresses its Offer to the
+    handoff leaves behind, and the owner's trigger addresses its Invite to the
     roster's CASE_MANAGER rather than to configuration.
 
     Yields:
@@ -168,12 +173,12 @@ def topology(request):
     )
 
     previous_emitter = get_default_emitter()
-    configure_default_emitter(router)  # type: ignore[arg-type]
+    configure_default_emitter(router)
 
     with topo.ca_host.client, topo.owner.client, topo.invitee.client:
         yield topo
 
-    configure_default_emitter(previous_emitter)  # type: ignore[arg-type]
+    configure_default_emitter(previous_emitter)
 
 
 # ---------------------------------------------------------------------------
@@ -181,7 +186,9 @@ def topology(request):
 # ---------------------------------------------------------------------------
 
 
-def _create_actor(client, actor_id: str, name: str, type_: str) -> None:
+def _create_actor(
+    client: TestClient, actor_id: str, name: str, type_: str
+) -> None:
     """Create *actor_id* on the node behind *client*."""
     resp = client.post(
         "/api/v2/actors/",
@@ -194,7 +201,7 @@ def _create_actor(client, actor_id: str, name: str, type_: str) -> None:
 
 
 def _seed_case(
-    dl,
+    dl: SqliteDataLayer,
     topo: _Topology,
     case_id: str,
     published: datetime | None = None,
@@ -204,17 +211,14 @@ def _seed_case(
     This is the post-handoff shape: the participant wearing
     ``CVDRole.CASE_MANAGER`` is attributed to a CaseActor on a container the
     owner's node does not host (CP-09-004).  The owner holds
-    ``CVDRole.CASE_OWNER``, which is what makes the CASE_MANAGER treat the
-    owner's Offer as a direct invite rather than a recommendation to forward
-    (CM-17-007).
+    ``CVDRole.CASE_OWNER``, which is what makes the CASE_MANAGER admit the
+    owner's Invite as its decision (CM-17-007, CM-17-026).
 
     The case is seeded **under an active embargo**, and that is load-bearing
-    rather than incidental colour.  ``_project_case_to_preview`` enriches the
-    Invite's ``target`` only while an embargo is in force (EM ``ACTIVE`` or
-    ``REVISE``, CM-17-002); with no embargo it returns a stub
-    carrying nothing but an id, which AS2 serialises to a bare URI string —
-    exactly what a *failed* case read produces.  Under an active embargo the two
-    outcomes differ, so
+    rather than incidental colour.  The preview carries the embargo terms only
+    while an embargo is in force (EM ``ACTIVE`` or ``REVISE``, CM-17-002), and
+    only a CaseActor that read the case *and* its EmbargoEvent can embed them.
+    Under an active embargo a failed read cannot pass for a successful one, so
     ``test_the_invite_carries_the_embargo_terms_and_the_roles`` can tell "read
     the case" from "read an empty store".
 
@@ -289,7 +293,9 @@ def _seed_case(
         dl.create(make(CoreActor, id_=topo.ca_actor_id, name="Case Actor"))
 
 
-def _bootstrap(topo: _Topology, case_id: str):
+def _bootstrap(
+    topo: _Topology, case_id: str
+) -> tuple[SqliteDataLayer, SqliteDataLayer, SqliteDataLayer]:
     """Provision the three actors and seed both copies of the case.
 
     Returns:
@@ -311,7 +317,7 @@ def _bootstrap(topo: _Topology, case_id: str):
     # Without this, each VulnerabilityCase() call uses _now_utc() independently;
     # if a wall-clock second ticks between the two _seed_case calls the two
     # replicas diverge, and CheckHashOrRejectOnMismatchNode fires when ca_host
-    # fans out Announce(CaseLedgerEntry) to owner (#2727).
+    # fans out Add(CaseLedgerEntry) to owner (#2727).
     case_published = datetime.now(UTC).replace(microsecond=0)
 
     owner_dl = topo.owner.store_for(topo.owner_actor_id)
@@ -343,7 +349,9 @@ def _invite(topo: _Topology, case_id: str) -> dict:
 _OFFERED_ROLES = ["coordinator", "deployer"]
 
 
-def _case_actor_invite(topo: _Topology, ca_dl) -> PersistableModel:
+def _case_actor_invite(
+    topo: _Topology, ca_dl: SqliteDataLayer
+) -> PersistableModel:
     """The one Invite the CaseActor emitted as itself."""
     invites = [
         invite
@@ -358,15 +366,15 @@ def _case_actor_invite(topo: _Topology, ca_dl) -> PersistableModel:
     return found
 
 
-def _ledger_entries(dl, case_id: str) -> list:
+def _ledger_entries(dl: SqliteDataLayer, case_id: str) -> list:
     return [
         entry
         for entry in dl.list_objects("CaseLedgerEntry")
-        if getattr(entry, "case_id", None) == case_id
+        if getattr(entry, "context", None) == case_id
     ]
 
 
-def _snapshot_id(entry) -> str | None:
+def _snapshot_id(entry: object) -> str | None:
     snapshot = getattr(entry, "payload_snapshot", None) or {}
     return snapshot.get("id") if isinstance(snapshot, dict) else None
 
@@ -384,14 +392,16 @@ class TestBootstrapInvariant:
     bug.  See issue #2727.
     """
 
-    def test_genesis_hash_matches_across_replicas(self, topology):
+    def test_genesis_hash_matches_across_replicas(
+        self, topology: _Topology
+    ) -> None:
         """Both case replicas must share the same genesis hash.
 
         ``_bootstrap`` seeds the same VulnerabilityCase on owner_dl and ca_dl.
         If the two VulnerabilityCase instances are constructed at different
         wall-clock seconds they receive different ``published`` timestamps,
         which feeds ``compute_genesis_hash`` and produces divergent hashes.
-        When ca_host later fans out ``Announce(CaseLedgerEntry)`` with
+        When ca_host later fans out ``Add(CaseLedgerEntry)`` with
         ``prev_log_hash`` derived from ca_host's genesis, owner's
         ``CheckHashOrRejectOnMismatchNode`` detects the mismatch and rejects
         the entry, so the owner's replica of the CaseActor's ledger diverges.
@@ -417,7 +427,7 @@ class TestBootstrapInvariant:
             "owner and ca_host case replicas have divergent genesis hashes:"
             f" owner={owner_genesis!r}, ca_host={ca_genesis!r}."
             " This causes CheckHashOrRejectOnMismatchNode to fire when"
-            " ca_host fans out Announce(CaseLedgerEntry) to owner (#2727)."
+            " ca_host fans out Add(CaseLedgerEntry) to owner (#2727)."
         )
 
 
@@ -425,8 +435,10 @@ class TestBootstrapInvariant:
 class TestOwnerInviteThroughARemoteCaseActor:
     """The owner asks; the CaseActor on another container invites (ADR-0109)."""
 
-    def test_the_owners_trigger_sends_the_owners_own_offer(self, topology):
-        """The owner's ``202`` means its Offer was queued, not an Invite sent.
+    def test_the_owners_trigger_sends_the_owners_own_invite(
+        self, topology: _Topology
+    ) -> None:
+        """The owner's ``202`` means its Invite was queued, not the stub sent.
 
         A container emits only as actors it hosts, so the trigger answered on
         the owner's container emits as the owner and addresses the CASE_MANAGER
@@ -439,13 +451,15 @@ class TestOwnerInviteThroughARemoteCaseActor:
 
         assert result.get("emitting_actor_id") == topology.owner_actor_id
         activity = result.get("activity") or {}
-        assert activity.get("type") == "Offer"
+        assert activity.get("type") == "Invite"
         assert activity.get("actor") == topology.owner_actor_id
         assert activity.get("to") == [topology.ca_actor_id]
         assert "cc" not in activity
 
     @pytest.mark.spec("PCR-08-019")
-    def test_the_case_actor_emits_and_commits_the_invite(self, topology):
+    def test_the_case_actor_emits_and_commits_the_invite(
+        self, topology: _Topology
+    ) -> None:
         """CM-17-006: the emitter commits the Invite in its own ledger."""
         case_id = "urn:uuid:remote-ca-emit-and-commit"
         _, ca_dl, _ = _bootstrap(topology, case_id)
@@ -467,14 +481,14 @@ class TestOwnerInviteThroughARemoteCaseActor:
         )
 
     def test_the_invite_carries_the_embargo_terms_and_the_roles(
-        self, topology
-    ):
+        self, topology: _Topology
+    ) -> None:
         """CM-17-002 and CM-16-018, on the wire form the invitee is sent.
 
         The sealed body is what the CaseActor's outbox delivers, so it is the
-        boundary that decides what the invitee sees.  An ``activeEmbargo`` in
-        the preview means the CaseActor read the case *and* its EmbargoEvent
-        out of a store that holds them.
+        boundary that decides what the invitee sees.  An in-force
+        ``embargoRegister`` entry in the preview means the CaseActor read the
+        case *and* its EmbargoEvent out of a store that holds them.
         """
         case_id = "urn:uuid:remote-ca-target-enrichment"
         _, ca_dl, _ = _bootstrap(topology, case_id)
@@ -485,12 +499,14 @@ class TestOwnerInviteThroughARemoteCaseActor:
         wire = read_sealed_body_dict(ca_dl, str(invite.id_))
         assert wire is not None, "the CaseActor sealed no body for its Invite"
         reference = wire.get("object")
-        assert isinstance(reference, dict) and "preview" in reference, (
+        failure = (
             "the Invite's object carries no case preview, so the emit read a"
             f" store with no case in it. object={reference!r}"
         )
+        assert isinstance(reference, dict), failure
+        assert "preview" in reference, failure
         preview = reference["preview"]
-        assert preview.get("activeEmbargo"), (
+        assert in_force_embargo(preview), (
             "the preview carries no embargo terms, so the invitee could not"
             f" give informed consent (CM-17-002). preview={preview!r}"
         )
@@ -499,7 +515,9 @@ class TestOwnerInviteThroughARemoteCaseActor:
             "the CaseActor mailed itself a cc: copy of its own Invite (ADR-0109)"
         )
 
-    def test_the_invitee_receives_the_invite(self, topology):
+    def test_the_invitee_receives_the_invite(
+        self, topology: _Topology
+    ) -> None:
         """The CaseActor's Invite reaches the invitee's container.
 
         The invitee holds no case yet, but its inbox processes the stub Invite
@@ -517,11 +535,13 @@ class TestOwnerInviteThroughARemoteCaseActor:
         )
         assert getattr(received, "actor", None) == topology.ca_actor_id
 
-    def test_the_owner_mints_no_ledger_entry_for_the_invite(self, topology):
+    def test_the_owner_mints_no_ledger_entry_for_the_invite(
+        self, topology: _Topology
+    ) -> None:
         """The owner is not the Invite's emitter, so it commits nothing.
 
         Every ledger entry the owner's store holds for the case must be a copy
-        of one the CaseActor committed: the owner neither commits its Offer nor
+        of one the CaseActor committed: the owner neither commits its Invite nor
         writes a correlation marker for an Invite it did not send.
         """
         case_id = "urn:uuid:remote-ca-owner-ledger"
@@ -542,7 +562,9 @@ class TestOwnerInviteThroughARemoteCaseActor:
             f" committed: {[_snapshot_id(e) for e in self_minted]!r}"
         )
 
-    def test_no_store_is_minted_for_the_remote_case_actor(self, topology):
+    def test_no_store_is_minted_for_the_remote_case_actor(
+        self, topology: _Topology
+    ) -> None:
         """A write into a foreign authority's store reaches nobody.
 
         ``clone_for_actor`` succeeds for any well-formed id, so writing as the

@@ -97,6 +97,7 @@ from vultron.wire.as2.factories import (
     add_note_to_case_activity,
     announce_vulnerability_case_activity,
 )
+from vultron.wire.as2.vocab.base.objects.activities.base import as_Activity
 from vultron.wire.as2.vocab.base.objects.actors import as_Service
 from vultron.wire.as2.vocab.base.objects.object_types import as_Note
 from vultron.wire.as2.vocab.objects.embargo_event import as_EmbargoEvent
@@ -171,7 +172,7 @@ class _World:
             self.manager.id_: manager_p.id_,
             self.finder.id_: finder_p.id_,
         }
-        activate(case, self.embargo.id_)
+        activate(case, self.embargo)
         self.case_id = case.id_
         self.finder_participant_id = finder_p.id_
         for obj in (case, self.embargo, manager_p, finder_p):
@@ -206,7 +207,8 @@ class _World:
             "wire_render_port": As2WireRenderAdapter(),
         }
 
-    def _event(self, activity: Any) -> Any:
+    # One helper for several event types, so ``Any``, as MakePayload is.
+    def _event(self, activity: as_Activity) -> Any:  # noqa: ANN401 - as above
         return received_event(activity).model_copy(
             update={"receiving_actor_id": self.receiver_id}
         )
@@ -265,7 +267,7 @@ def _overdue() -> datetime:
 def test_use_case_declares_its_sender_rule(
     use_case: type, rule: SenderRule
 ) -> None:
-    assert use_case.sender_entitlement == rule  # type: ignore[attr-defined]
+    assert use_case.sender_entitlement == rule
 
 
 # ---------------------------------------------------------------------------
@@ -525,7 +527,7 @@ def test_announce_from_a_stranger_to_a_bootstrapped_replica_is_refused() -> (
 
 
 @pytest.mark.spec("CLP-10-025")
-def test_announce_tree_takes_no_clock_decision() -> None:
+def test_add_log_entry_tree_takes_no_clock_decision() -> None:
     """Only a participant replica receives the Announce, and a replica takes
     no clock decision: the tree names no case for the CASE_MANAGER gate."""
     case = make(

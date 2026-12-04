@@ -46,7 +46,7 @@ def format_timestamp(value: datetime) -> str:
     return value.isoformat(timespec="microseconds")
 
 
-def timestamp_serializer(*fields: str) -> Any:
+def timestamp_serializer(*fields: str) -> object:
     """Return a ``field_serializer`` writing *fields* through :func:`format_timestamp`.
 
     Assign it in the body of every model that declares a ``datetime`` field,
@@ -75,8 +75,8 @@ def timestamp_serializer(*fields: str) -> Any:
     """
 
     def _serialize(
-        self: Any, value: Any, handler: SerializerFunctionWrapHandler
-    ) -> Any:
+        self: object, value: object, handler: SerializerFunctionWrapHandler
+    ) -> object:
         if isinstance(value, _datetime_type):
             return format_timestamp(value)
         return handler(value)
@@ -107,14 +107,14 @@ def as_utc(value: datetime | None) -> datetime | None:
     return value
 
 
-def blank_as_none(value: Any) -> Any:
+def blank_as_none[T](value: T) -> T | None:
     """*value*, or ``None`` when it is a blank string: absence (CS-08-001)."""
     if isinstance(value, str) and not value.strip():
         return None
     return value
 
 
-def parse_published(value: Any) -> datetime | None:
+def parse_published(value: object) -> datetime | None:
     """Return *value* as a timezone-aware UTC datetime, or ``None``.
 
     Accepts a ``datetime`` or an ISO 8601 string; anything else — including a
@@ -170,9 +170,9 @@ def received_without_published(cls: type[BaseModel]) -> bool:
     attribute ``_received_without_published`` on its base class, and every
     subclass inherits it: an actor profile and a collection (CLP-15-011), a
     typed reference, which is no whole object (MV-10-011), a case preview, a
-    projection of the object it names (ADR-0205) whose keys CM-17-010 fixes
-    without one, and an embargo consent row, which a replica copies without
-    reading a clock (CM-23-044).
+    projection of the object it names (ADR-0205) that shows a time only when
+    its sender chooses (CM-17-010), and an embargo consent row, which a replica
+    copies without reading a clock (CM-23-044).
     """
     return "published" not in cls.model_fields or bool(
         getattr(cls, "_received_without_published", False)

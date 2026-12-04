@@ -46,13 +46,13 @@ def _timeline(scenario: str) -> list[CaseTimelineEvent]:
     return build_timeline({"case-actor": ledger.entries})
 
 
-def test_every_scenario_has_a_recording():
+def test_every_scenario_has_a_recording() -> None:
     assert _SCENARIOS
 
 
 @pytest.mark.spec("DRPT-03-009")
 @pytest.mark.parametrize("scenario", _SCENARIOS)
-def test_no_target_cell_shows_an_opaque_id(scenario):
+def test_no_target_cell_shows_an_opaque_id(scenario: str) -> None:
     opaque = [
         (event.log_index, event.target_label)
         for event in _timeline(scenario)
@@ -63,7 +63,7 @@ def test_no_target_cell_shows_an_opaque_id(scenario):
 
 @pytest.mark.spec("DRPT-03-009")
 @pytest.mark.parametrize("scenario", _SCENARIOS)
-def test_no_summary_shows_an_opaque_id(scenario):
+def test_no_summary_shows_an_opaque_id(scenario: str) -> None:
     opaque = [
         (event.log_index, event.summary)
         for event in _timeline(scenario)
@@ -74,7 +74,7 @@ def test_no_summary_shows_an_opaque_id(scenario):
 
 def _entry(payload: dict, log_index: int = 1) -> dict:
     return {
-        "caseId": _CASE,
+        "context": _CASE,
         "logIndex": log_index,
         "semanticType": "add_participant_status_to_participant",
         "entryHash": f"{log_index:064x}",
@@ -105,7 +105,7 @@ def _seat() -> dict:
 
 
 @pytest.mark.spec("DRPT-03-001")
-def test_a_case_destination_reads_case():
+def test_a_case_destination_reads_case() -> None:
     note = _entry(
         {
             "type": "Add",
@@ -119,7 +119,7 @@ def test_a_case_destination_reads_case():
 
 
 @pytest.mark.spec("DRPT-03-001")
-def test_a_participant_destination_reads_the_actor_it_stands_for():
+def test_a_participant_destination_reads_the_actor_it_stands_for() -> None:
     named = _entry(
         {
             "type": "Create",
@@ -139,3 +139,5 @@ def test_a_participant_destination_reads_the_actor_it_stands_for():
     events = build_timeline({"case-actor": [_seat(), status, named]})
     by_index = {event.log_index: event for event in events}
     assert by_index[1].target_label == "participant status → Vendor"
+    # Each phrase slot reads what the activity names in it (DRPT-03-004).
+    assert by_index[1].summary == "Vendor updated Vendor's participant status"

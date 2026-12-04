@@ -87,7 +87,7 @@ def _offer(report: as_VulnerabilityReport | None = None) -> as_Offer:
     )
 
 
-def _wire(activity) -> dict[str, Any]:
+def _wire(activity: as_Offer | as_Create) -> dict[str, Any]:
     """The body *activity*'s sender delivers: dumped, then signed by its author.
 
     Every activity an actor sends carries its author's proof (SIG-01-001); a
@@ -108,7 +108,7 @@ def _wire(activity) -> dict[str, Any]:
 def test_factory_carries_the_proposal_under_its_wire_name() -> None:
     offer = _offer()
     body = _wire(offer)
-    assert body["proposedEmbargo"]["type"] == "EmbargoEvent"
+    assert body["proposedEmbargo"]["type"] == ["EmbargoEvent", "Event"]
     assert body["proposedEmbargo"]["context"] == _report().id_
     assert (
         body["proposedEmbargo"]["endTime"]
@@ -227,14 +227,14 @@ def _case_proposal(offer: as_Offer | None = None) -> as_CaseProposal:
         attributed_to=_VENDOR,
         object_=report,
         target=_CASE_ACTOR,
-        offer_id=offer.id_,
-        offer_actor_id=_FINDER,
         in_reply_to=offer,
     )
 
 
 @pytest.mark.spec("CP-01-008")
-def test_case_proposal_embeds_the_offer_and_round_trips_through_the_parser():
+def test_case_proposal_embeds_the_offer_and_round_trips_through_the_parser() -> (
+    None
+):
     """An activity nested inside an object: the first such shape in the vocab."""
     activity = make(
         as_Create,
@@ -244,36 +244,62 @@ def test_case_proposal_embeds_the_offer_and_round_trips_through_the_parser():
     )
     body = _wire(activity)
     assert body["object"]["inReplyTo"]["type"] == "Offer"
-    assert body["object"]["inReplyTo"]["proposedEmbargo"]["type"] == (
-        "EmbargoEvent"
-    )
+    assert body["object"]["inReplyTo"]["proposedEmbargo"]["type"] == [
+        "EmbargoEvent",
+        "Event",
+    ]
 
     parsed = parse_activity(body)
     proposal = getattr(parsed, "object_", None)
     assert isinstance(proposal, as_CaseProposal)
     assert isinstance(proposal.in_reply_to, as_Offer)
-    assert proposal.in_reply_to.id_ == proposal.offer_id
+    assert proposal.in_reply_to.id_ == body["object"]["inReplyTo"]["id"]
     nested = proposal.in_reply_to.proposed_embargo
     assert isinstance(nested, EmbargoEvent)
     assert nested.context == _report().id_
 
 
-@pytest.mark.spec("CP-01-020")
-def test_case_proposal_refuses_provenance_that_names_a_different_offer():
-    offer = _offer()
-    with pytest.raises(ValueError, match="CP-01-020"):
-        make(
+@pytest.mark.spec("CP-01-007")
+def test_case_proposal_names_an_offer_it_does_not_hold_by_id() -> None:
+    """A proposer that knows the Offer but no longer holds it names it by id
+    in ``inReplyTo``, and the parser keeps the id (#6419)."""
+    offer_id = _offer().id_
+    activity = make(
+        as_Create,
+        actor=make(VultronOrganization, id_=_VENDOR),
+        object_=make(
             as_CaseProposal,
+            id_="https://example.org/proposals/p-002",
             attributed_to=_VENDOR,
             object_=_report(),
             target=_CASE_ACTOR,
-            offer_id="urn:uuid:00000000-0000-4000-8000-000000000000",
-            in_reply_to=offer,
-        )
+            in_reply_to=offer_id,
+        ),
+        to=[_CASE_ACTOR],
+    )
+    body = _wire(activity)
+    assert body["object"]["inReplyTo"] == offer_id
+
+    proposal = getattr(parse_activity(body), "object_", None)
+    assert isinstance(proposal, as_CaseProposal)
+    assert proposal.in_reply_to == offer_id
+
+
+@pytest.mark.spec("CP-01-007")
+def test_case_proposal_has_no_offer_reference_besides_in_reply_to() -> None:
+    """``inReplyTo`` is the one name for the Offer: no Vultron ``offerId`` or
+    ``offerActorId`` field is declared or serialized beside it (#6419)."""
+    assert not {"offer_id", "offer_actor_id"} & set(
+        as_CaseProposal.model_fields
+    )
+    offer = _offer(_report())
+    body = json.loads(_case_proposal(offer).model_dump_json(by_alias=True))
+    assert body["inReplyTo"]["id"] == offer.id_
+    assert not {"offerId", "offerActorId"} & set(body)
 
 
 @pytest.mark.spec("CP-01-008")
-def test_case_proposal_without_the_offer_still_validates():
+def test_case_proposal_without_the_offer_still_validates() -> None:
     proposal = make(
         as_CaseProposal,
         attributed_to=_VENDOR,
@@ -284,7 +310,7 @@ def test_case_proposal_without_the_offer_still_validates():
 
 
 @pytest.mark.spec("EP-04-004")
-def test_extraction_surfaces_the_proposal_on_the_case_proposal_event():
+def test_extraction_surfaces_the_proposal_on_the_case_proposal_event() -> None:
     activity = make(
         as_Create,
         actor=make(VultronOrganization, id_=_VENDOR),
@@ -298,7 +324,7 @@ def test_extraction_surfaces_the_proposal_on_the_case_proposal_event():
     assert event.proposed_embargo.end_time == _END
 
 
-def test_case_proposal_without_terms_extracts_none():
+def test_case_proposal_without_terms_extracts_none() -> None:
     offer = rm_submit_report_activity(
         _report(), to=_VENDOR, actor=_FINDER, at=authored_at()
     )
@@ -313,28 +339,12 @@ def test_case_proposal_without_terms_extracts_none():
     assert event.proposed_embargo is None
 
 
-@pytest.mark.spec("CP-01-020")
-def test_case_proposal_refuses_a_sender_that_is_not_the_inline_offers_actor():
-    offer = _offer()
-    with pytest.raises(ValueError, match="offerActorId"):
-        make(
-            as_CaseProposal,
-            attributed_to=_VENDOR,
-            object_=_report(),
-            target=_CASE_ACTOR,
-            offer_id=offer.id_,
-            offer_actor_id="https://example.org/actors/someone-else",
-            in_reply_to=offer,
-        )
-
-
 @pytest.mark.spec("EP-04-004")
-def test_a_generic_event_shaped_proposal_is_projected_to_embargo_terms() -> (
-    None
-):
-    """A sender that types the proposal as a plain AS2 ``Event`` is read the
-    same way an ``Invite(EmbargoEvent)``'s object is: end and context become an
-    ``EmbargoEvent``."""
+def test_a_plain_event_proposal_is_read_as_no_proposal(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """A proposal typed as a plain AS2 ``Event`` is no embargo (ADR-0201): it
+    is logged and read as no proposal, as a reference is."""
     report = _report()
     body = resigned(
         _wire(_offer(report)),
@@ -346,18 +356,16 @@ def test_a_generic_event_shaped_proposal_is_projected_to_embargo_terms() -> (
             "endTime": _END.isoformat(),
         },
     )
-    event = extract_event(parse_activity(body))
+    with caplog.at_level(logging.WARNING):
+        event = extract_event(parse_activity(body))
     assert isinstance(event, SubmitReportReceivedEvent)
-    terms = event.proposed_embargo
-    assert isinstance(terms, EmbargoEvent)
-    assert terms.id_ == f"{report.id_}/embargo_proposals/generic"
-    assert terms.context == report.id_
-    assert terms.end_time == _END
+    assert event.proposed_embargo is None
+    assert any("not an EmbargoEvent" in r.getMessage() for r in caplog.records)
 
 
 @pytest.mark.spec("CP-01-008")
 @pytest.mark.spec("EP-04-009")
-def test_case_proposal_refuses_an_offer_for_a_different_report():
+def test_case_proposal_refuses_an_offer_for_a_different_report() -> None:
     """The inline Offer must be the one that brought *this* report; otherwise
     the case-actor would read another report's proposed terms."""
     other = make(
@@ -373,7 +381,5 @@ def test_case_proposal_refuses_an_offer_for_a_different_report():
             attributed_to=_VENDOR,
             object_=_report(),
             target=_CASE_ACTOR,
-            offer_id=offer.id_,
-            offer_actor_id=_FINDER,
             in_reply_to=offer,
         )

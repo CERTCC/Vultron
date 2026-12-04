@@ -27,6 +27,7 @@ from vultron.measure.ledger import (
     MISSING_SLOT,
     UNNAMED_ACTOR,
     UNNAMED_OBJECT,
+    EntryLabels,
     EntryReferences,
     collect_participant_actors,
     display_label,
@@ -67,11 +68,13 @@ NAMES = {VENDOR: "Acme Vendor"}
     ],
 )
 @pytest.mark.spec("CEH-01-006")
-def test_display_label_never_shows_a_bare_uri(ref, obj_type, expected):
+def test_display_label_never_shows_a_bare_uri(
+    ref: str | None, obj_type: str | None, expected: str | None
+) -> None:
     assert display_label(ref, obj_type, NAMES, case_id=CASE) == expected
 
 
-def test_a_participant_id_maps_to_the_actor_it_stands_for():
+def test_a_participant_id_maps_to_the_actor_it_stands_for() -> None:
     snapshot = {
         "payloadSnapshot": {
             "type": "Create",
@@ -102,7 +105,7 @@ def test_a_participant_id_maps_to_the_actor_it_stands_for():
     }
 
 
-def test_entry_references_unwrap_nested_wrappers_to_the_inner_object():
+def test_entry_references_unwrap_nested_wrappers_to_the_inner_object() -> None:
     payload = {
         "type": "Accept",
         "object": {
@@ -119,33 +122,93 @@ def test_entry_references_unwrap_nested_wrappers_to_the_inner_object():
     )
 
 
-def test_entry_references_name_a_participant_by_its_actor():
+def test_entry_references_name_a_participant_by_its_actor() -> None:
     payload = {
-        "object": {"type": "ParticipantStatus"},
-        "target": {
+        "type": "Create",
+        "object": {
             "id": "urn:uuid:p-1",
             "type": "CaseParticipant",
             "attributedTo": VENDOR,
         },
     }
     refs = entry_references(payload)
-    assert (refs.target_ref, refs.target_type) == (VENDOR, "CaseParticipant")
+    assert (refs.object_ref, refs.object_type) == (VENDOR, "CaseParticipant")
     assert entry_references({}) == EntryReferences()
+
+
+def test_entry_references_name_a_status_history_by_its_owner() -> None:
+    """A status Add's target is its participant's status history
+    (ADR-0204), so the destination reads as that participant."""
+    payload = {
+        "object": {"type": "ParticipantStatus"},
+        "target": "urn:uuid:p-1/statuses",
+    }
+    refs = entry_references(payload)
+    assert (refs.target_ref, refs.target_type) == ("urn:uuid:p-1", None)
+
+
+def test_entry_references_name_a_typed_status_history_by_its_owner() -> None:
+    """A history named by a typed reference reads as its owner too."""
+    payload = {
+        "object": {"type": "ParticipantStatus"},
+        "target": {"id": "urn:uuid:p-1/statuses", "type": "OrderedCollection"},
+    }
+    refs = entry_references(payload)
+    assert (refs.target_ref, refs.target_type) == (
+        "urn:uuid:p-1",
+        "OrderedCollection",
+    )
 
 
 @pytest.mark.spec("CEH-01-007")
 @pytest.mark.spec("DRPT-03-002")
-def test_every_registered_phrase_renders_from_its_registry_entry():
+def test_every_registered_phrase_renders_from_its_registry_entry() -> None:
     for entry in SEMANTIC_REGISTRY:
-        rendered = render_event_phrase(entry.semantics.value, "Vendor", "case")
+        rendered = render_event_phrase(
+            entry.semantics.value, "Vendor", "case", "Reporter"
+        )
         expected = entry.phrase.format_map(
-            {"actor": "Vendor", "object": "case", "target": "case"}
+            {"actor": "Vendor", "object": "case", "target": "Reporter"}
         )
         assert rendered == expected[:1].upper() + expected[1:]
 
 
+@pytest.mark.spec("DRPT-03-004")
+def test_each_slot_reads_what_the_activity_names_in_it() -> None:
+    """``{target}`` names the invitee, never the case it is invited to."""
+    assert render_event_phrase(
+        "invite_actor_to_case", "Coordinator", "case", "Vendor"
+    ) == ("Coordinator invited Vendor to the case")
+    assert render_event_phrase(
+        "add_participant_status_to_participant",
+        "Case Actor",
+        "participant status",
+        "Vendor",
+    ) == ("Case Actor updated Vendor's participant status")
+
+
+@pytest.mark.spec("DRPT-03-012")
+def test_a_slot_with_no_label_reads_as_a_dash() -> None:
+    assert render_event_phrase("invite_actor_to_case", "Vendor", "case") == (
+        f"Vendor invited {MISSING_SLOT} to the case"
+    )
+
+
+def test_entry_labels_join_the_object_and_its_destination() -> None:
+    labels = EntryLabels(actor="Vendor", object="note", destination="case")
+    assert labels.object_cell == "note → case"
+    assert EntryLabels(object="note").object_cell == "note"
+    assert EntryLabels(destination="case").object_cell == "case"
+    assert EntryLabels().object_cell is None
+    assert labels.phrase("add_note_to_case") == render_event_phrase(
+        "add_note_to_case", "Vendor", "note", "case"
+    )
+
+
 @pytest.mark.spec("CEH-01-007")
-def test_the_phrase_is_read_through_the_registry_lookup(monkeypatch):
+def test_the_phrase_is_read_through_the_registry_lookup(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     sentinel = dataclasses.replace(
         lookup_entry(MessageSemantics.CREATE_CASE),
         phrase="{actor} sentinel {object}",
@@ -160,7 +223,7 @@ def test_the_phrase_is_read_through_the_registry_lookup(monkeypatch):
 
 @pytest.mark.spec("CEH-01-007")
 @pytest.mark.spec("DRPT-03-006")
-def test_an_unknown_semantic_type_reads_as_its_humanized_string():
+def test_an_unknown_semantic_type_reads_as_its_humanized_string() -> None:
     assert render_event_phrase("future_thing", "Vendor", "case") == (
         "Future thing"
     )
@@ -168,7 +231,7 @@ def test_an_unknown_semantic_type_reads_as_its_humanized_string():
 
 
 @pytest.mark.spec("DRPT-03-012")
-def test_a_missing_actor_drops_the_leading_dash():
+def test_a_missing_actor_drops_the_leading_dash() -> None:
     rendered = render_event_phrase("create_case", None, "case")
     assert not rendered.startswith(MISSING_SLOT)
     assert "{" not in rendered

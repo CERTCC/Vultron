@@ -44,7 +44,7 @@ def _reachable_from_door() -> set[str]:
     return seen
 
 
-def test_links_resolve_relative_to_the_linking_page():
+def test_links_resolve_relative_to_the_linking_page() -> None:
     assert link_targets(
         "adr/index.md", "[a](0001-x.md) [b](archived/README.md)"
     ) == {
@@ -56,7 +56,7 @@ def test_links_resolve_relative_to_the_linking_page():
     ) == {"adr/index.md"}
 
 
-def test_links_with_a_title_are_followed():
+def test_links_with_a_title_are_followed() -> None:
     assert link_targets(
         "about/x.md", '[a](../adr/index.md "ADRs") [b](y.md#s "t")'
     ) == {"adr/index.md", "about/y.md"}
@@ -64,7 +64,7 @@ def test_links_with_a_title_are_followed():
 
 @pytest.mark.spec("DF-11-003")
 @pytest.mark.spec("DF-11-006")
-def test_every_working_record_page_is_reached_from_the_door():
+def test_every_working_record_page_is_reached_from_the_door() -> None:
     tree = classify_docs_tree(repo_root())
     working = {
         rel

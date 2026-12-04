@@ -17,7 +17,7 @@
 Each ``Is*EventNode`` matches the ``semantic_type`` of one kind of entry on
 the blackboard ``activity.log_entry``.  Usually that is one semantic type; the
 note-attachment node matches the two entries that attach a note.  They are
-used as preconditions in the ``AnnounceLogEntryReceivedBT`` Selector branches
+used as preconditions in the ``AddLogEntryReceivedBT`` Selector branches
 (BTND-08-001/002).  The embargo negotiation's matchers live in
 ``embargo_event_conditions`` and the shared bases in
 ``_event_condition_base``; both are re-exported here.
@@ -42,11 +42,11 @@ from vultron.core.behaviors.sync.nodes.embargo_event_conditions import (
 )
 from vultron.core.models.events.base import MessageSemantics
 from vultron.core.models.participant_semantic_types import (
-    CREATE_CASE_PARTICIPANT_SEMANTIC_TYPE,
+    ADD_CASE_PARTICIPANT_TO_CASE_SEMANTIC_TYPE,
     UPDATE_CASE_OWNER_SEMANTIC_TYPE,
 )
 
-_REMOVE_EMBARGO_EVENT = MessageSemantics.REMOVE_EMBARGO_EVENT_FROM_CASE.value
+_TERMINATE_EMBARGO_EVENT = MessageSemantics.TERMINATE_EMBARGO_ON_CASE.value
 _CREATE_EMBARGO_EVENT = MessageSemantics.CREATE_EMBARGO_EVENT.value
 _ADD_PARTICIPANT_STATUS_EVENT = (
     MessageSemantics.ADD_PARTICIPANT_STATUS_TO_PARTICIPANT.value
@@ -62,17 +62,17 @@ _REMOVE_NOTE_FROM_CASE_EVENT = MessageSemantics.REMOVE_NOTE_FROM_CASE.value
 _ADD_REPORT_TO_CASE_EVENT = MessageSemantics.ADD_REPORT_TO_CASE.value
 
 
-class IsRemoveEmbargoEventNode(_SingleSemanticTypeNode):
-    """Precondition: return SUCCESS when this log entry IS a remove-embargo event.
+class IsTerminateEmbargoEventNode(_SingleSemanticTypeNode):
+    """Precondition: return SUCCESS when this log entry IS an embargo-termination event.
 
     Used as the precondition in the ``EmbargoTeardownEffects`` slot of
-    ``AnnounceLogEntryReceivedBT`` (built by ``_event_effect_slot``)::
+    ``AddLogEntryReceivedBT`` (built by ``_event_effect_slot``)::
 
         Selector(EmbargoTeardownEffects)
           Sequence
-            IsRemoveEmbargoEventNode   ← SUCCESS iff semantic_type matches
+            IsTerminateEmbargoEventNode   ← SUCCESS iff semantic_type matches
             ApplyEmbargoTeardownNode
-          Inverter(IsRemoveEmbargoEventNode)  ← SUCCESS iff wrong semantic type
+          Inverter(IsTerminateEmbargoEventNode)  ← SUCCESS iff wrong semantic type
 
     The relay slots beside it (proposal, relayed Invite, Accept and Reject
     of an Invite, and the abandonment of a proposal) follow the same shape.
@@ -85,14 +85,14 @@ class IsRemoveEmbargoEventNode(_SingleSemanticTypeNode):
     Per BTND-08-001, BTND-08-002, BT-06-001, SYNC-12-001.
     """
 
-    matched_semantic_type = _REMOVE_EMBARGO_EVENT
+    matched_semantic_type = _TERMINATE_EMBARGO_EVENT
 
 
 class IsParticipantStatusEventNode(_SingleSemanticTypeNode):
     """Precondition: return SUCCESS when this log entry IS a participant-status event.
 
     Used as the precondition in the ``ParticipantStatusEffects`` Selector's
-    inner Sequence in ``AnnounceLogEntryReceivedBT``::
+    inner Sequence in ``AddLogEntryReceivedBT``::
 
         Selector(ParticipantStatusEffects)
           Sequence
@@ -120,7 +120,7 @@ class IsAddNoteEventNode(_SingleSemanticTypeNode):
     no other entry attaches a note (RSH-08-004, VAM-01-011).
 
     Used as the precondition in the ``NoteEffects`` Selector's inner
-    Sequence in ``AnnounceLogEntryReceivedBT``::
+    Sequence in ``AddLogEntryReceivedBT``::
 
         Selector(NoteEffects)
           Sequence
@@ -163,18 +163,19 @@ class IsCreateEmbargoEventNode(_SingleSemanticTypeNode):
     matched_semantic_type = _CREATE_EMBARGO_EVENT
 
 
-class IsCreateCaseParticipantEventNode(_SingleSemanticTypeNode):
-    """Precondition: SUCCESS when this log entry IS a ``create_case_participant``.
+class IsAddCaseParticipantToCaseEventNode(_SingleSemanticTypeNode):
+    """Precondition: SUCCESS when this log entry IS an ``add_case_participant_to_case``.
 
-    Precondition of the ``CreateCaseParticipant`` slot, in the same
+    Precondition of the ``AddCaseParticipantToCase`` slot, in the same
     ``Selector(Seq(Is, Apply), Inverter(Is))`` shape as the other slots.  The
-    CASE_MANAGER commits it when it creates a participant record, for instance
-    the inert record of a stub Invite's invitee (CM-11-006).
+    CASE_MANAGER commits it when it adds a new participant record to the case,
+    for instance the inert record of a stub Invite's invitee (CM-11-006,
+    VAM-06-004).
 
     Per BTND-08-001, BTND-08-002, CM-11-006, SYNC-12-001, RSH-08-004.
     """
 
-    matched_semantic_type = CREATE_CASE_PARTICIPANT_SEMANTIC_TYPE
+    matched_semantic_type = ADD_CASE_PARTICIPANT_TO_CASE_SEMANTIC_TYPE
 
 
 class IsInviteAcceptEventNode(_SingleSemanticTypeNode):
@@ -208,7 +209,7 @@ class IsSubmitReportEventNode(_SingleSemanticTypeNode):
     """Precondition: return SUCCESS when this log entry IS an add_report_to_case event.
 
     Used as the precondition in the ``OfferReportEffects`` Selector's inner
-    Sequence in ``AnnounceLogEntryReceivedBT``::
+    Sequence in ``AddLogEntryReceivedBT``::
 
         Selector(OfferReportEffects)
           Sequence
@@ -236,7 +237,7 @@ class IsOwnershipTransferEventNode(_SingleSemanticTypeNode):
     moves nothing on a replica: each change it causes is its own entry.
 
     Used as the precondition in the ``OwnershipTransferEffects`` Selector's
-    inner Sequence in ``AnnounceLogEntryReceivedBT``::
+    inner Sequence in ``AddLogEntryReceivedBT``::
 
         Selector(OwnershipTransferEffects)
           Sequence
@@ -261,7 +262,7 @@ class IsWithdrawFromEmbargoEventNode(_SingleSemanticTypeNode):
 
     A signatory's ``Leave(EmbargoEvent)`` the CASE_MANAGER committed
     (MSM-07-010).  Used in the ``EmbargoWithdrawalEffects`` slot of
-    ``AnnounceLogEntryReceivedBT``.
+    ``AddLogEntryReceivedBT``.
 
     Per EP-09-007, RSH-08-004, BTND-08-001, SYNC-12-001.
     """
@@ -274,7 +275,7 @@ class IsWithdrawFromEmbargoEventNode(_SingleSemanticTypeNode):
 __all__ = [
     "IsAcceptEmbargoInviteEventNode",
     "IsAddNoteEventNode",
-    "IsCreateCaseParticipantEventNode",
+    "IsAddCaseParticipantToCaseEventNode",
     "IsCreateEmbargoEventNode",
     "IsEmbargoAbandonmentEventNode",
     "IsEmbargoInviteRelayEventNode",
@@ -284,7 +285,7 @@ __all__ = [
     "IsOwnershipTransferEventNode",
     "IsParticipantStatusEventNode",
     "IsRejectEmbargoInviteEventNode",
-    "IsRemoveEmbargoEventNode",
+    "IsTerminateEmbargoEventNode",
     "IsRemoveNoteEventNode",
     "IsSubmitReportEventNode",
     "IsUndoEmbargoInviteEventNode",

@@ -31,7 +31,7 @@ Spec: ``specs/case-proposal.yaml`` CP-05-002, CP-05-004.
 """
 
 import urllib.parse
-from typing import Any, Literal
+from typing import Literal
 
 from pydantic import Field, model_validator
 
@@ -47,7 +47,7 @@ class CaseProposalDeclineRecord(CoreRecord):
     """Durable record that this service declined a ``CaseProposal``.
 
     Attributes:
-        proposal_id: URI of the ``as_CaseProposal`` that was declined. Used as
+        proposal_id: URI of the ``CaseProposal`` that was declined. Used as
             the stable key component for ``build_id()``.
         case_actor_id: URI of the case actor service that made the decision.
         proposer_uri: URI of the proposing actor owed the ``Reject``.
@@ -66,7 +66,7 @@ class CaseProposalDeclineRecord(CoreRecord):
     Spec: CP-05-002, CP-05-004.
     """
 
-    type_: Literal["CaseProposalDeclineRecord"] = Field(  # type: ignore[assignment]
+    type_: Literal["CaseProposalDeclineRecord"] = Field(
         default="CaseProposalDeclineRecord",
         validation_alias="type",
         serialization_alias="type",
@@ -102,7 +102,7 @@ class CaseProposalDeclineRecord(CoreRecord):
 
     @model_validator(mode="before")
     @classmethod
-    def _set_id(cls, data: Any) -> Any:
+    def _set_id(cls, data: object) -> object:
         """Compute ``id_`` deterministically from ``proposal_id``."""
         if isinstance(data, dict):
             proposal_id = data.get("proposal_id")

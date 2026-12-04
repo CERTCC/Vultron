@@ -12,33 +12,29 @@
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
 """The claims models hold what a document states and what became of each value."""
 
+from collections.abc import Callable
 from datetime import UTC, datetime
+from typing import Any
 
 import pytest
 from pydantic import ValidationError
 
-from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.core.models.report_claims import (
     CandidatePartiesSignal,
-    CaseSplitDifference,
     CaseSplitSignal,
     ClaimedAcknowledgment,
     ClaimedReference,
-    ClaimOutcome,
+    ClaimedVulnerabilityId,
     ClaimsReading,
     ReportClaims,
-    ReportClaimsRecord,
     SchemaError,
     SchemaVerdict,
     VulnerabilityClaims,
+    claim_text,
 )
 
-_REPORT_ID = "https://reporter.example.org/reports/1"
 _DOCUMENT_ID = "https://reporter.example.org/reports/1/csaf"
 _DIGEST = "a" * 64
-_ACTIVITY_ID = "https://reporter.example.org/activities/offer-1"
-_RECEIVER = "https://vendor.example.org/actors/vendor"
-_RECEIVED_AT = datetime(2026, 11, 1, tzinfo=UTC)
 
 
 def _claims() -> ReportClaims:
@@ -58,7 +54,7 @@ def _claims() -> ReportClaims:
     )
 
 
-def _reading(**overrides) -> ClaimsReading:
+def _reading(**overrides: Any) -> ClaimsReading:
     fields = {
         "document_id": _DOCUMENT_ID,
         "document_digest": _DIGEST,
@@ -70,16 +66,6 @@ def _reading(**overrides) -> ClaimsReading:
     return ClaimsReading(**fields)
 
 
-def _record(**overrides) -> ReportClaimsRecord:
-    return ReportClaimsRecord(
-        report_id=_REPORT_ID,
-        activity_id=_ACTIVITY_ID,
-        received_at=_RECEIVED_AT,
-        reading=_reading(),
-        **overrides,
-    )
-
-
 def test_the_value_paths_name_each_stated_value() -> None:
     assert _claims().value_paths() == [
         "name",
@@ -89,6 +75,33 @@ def test_the_value_paths_name_each_stated_value() -> None:
         "vulnerabilities[0].first_known_exploitation_dates[0]",
         "vulnerabilities[0].first_known_exploitation_dates[1]",
     ]
+
+
+@pytest.mark.spec("CSAF-04-011")
+def test_the_stated_values_are_keyed_on_their_paths() -> None:
+    claims = _claims()
+
+    values = claims.stated_values()
+
+    assert list(values) == claims.value_paths()
+    assert values["name"] == "Example advisory"
+    assert values["references[0]"] == claims.references[0]
+    assert values["vulnerabilities[0].first_known_exploitation_dates[1]"] == (
+        datetime(2026, 10, 1, 12, 0, 0, 120000, tzinfo=UTC)
+    )
+
+
+@pytest.mark.spec("CSAF-04-011", "CSAF-02-005")
+def test_a_claimed_value_is_shown_as_json_with_only_what_is_stated() -> None:
+    values = _claims().stated_values()
+
+    assert claim_text(values["name"]) == '"Example advisory"'
+    assert claim_text(values["references[0]"]) == (
+        '{"url":"https://example.org/advisory"}'
+    )
+    assert claim_text(values["vulnerabilities[0].disclosure_date"]) == (
+        '"2026-12-01T00:00:00.000000+00:00"'
+    )
 
 
 @pytest.mark.spec("CSAF-04-002")
@@ -117,57 +130,6 @@ def test_a_schema_valid_verdict_carries_no_error() -> None:
     assert invalid.schema_errors == [error]
 
 
-@pytest.mark.spec("CSAF-04-004")
-def test_every_value_read_starts_display_only() -> None:
-    record = _record()
-
-    assert record.outcomes == dict.fromkeys(
-        _claims().value_paths(), ClaimOutcome.DISPLAY_ONLY
-    )
-
-
-@pytest.mark.spec("CSAF-04-004")
-def test_an_outcome_for_a_value_never_claimed_is_refused() -> None:
-    with pytest.raises(ValidationError, match="CSAF-04-004"):
-        _record(outcomes={"summary": ClaimOutcome.APPLIED})
-
-
-@pytest.mark.spec("CSAF-04-004")
-def test_each_outcome_is_recorded_and_survives_the_store() -> None:
-    dl = SqliteDataLayer("sqlite:///:memory:", actor_id=_RECEIVER)
-    record = (
-        _record()
-        .with_outcome("name", ClaimOutcome.OVERRIDDEN)
-        .with_outcome(
-            "vulnerabilities[0].disclosure_date", ClaimOutcome.APPLIED
-        )
-    )
-
-    dl.create(record)
-    stored = dl.read(record.id_)
-
-    assert stored == record
-    assert isinstance(stored, ReportClaimsRecord)
-    assert stored.outcomes["name"] is ClaimOutcome.OVERRIDDEN
-    assert (
-        stored.outcomes["vulnerabilities[0].disclosure_date"]
-        is ClaimOutcome.APPLIED
-    )
-    assert stored.outcomes["references[0]"] is ClaimOutcome.DISPLAY_ONLY
-
-
-def test_the_signals_survive_the_store() -> None:
-    dl = SqliteDataLayer("sqlite:///:memory:", actor_id=_RECEIVER)
-    record = _record().with_signals(
-        CaseSplitSignal(differs_in=[CaseSplitDifference.PUBLIC_STATUS]),
-        CandidatePartiesSignal(vendors=["Other Vendor"]),
-    )
-
-    dl.create(record)
-
-    assert dl.read(record.id_) == record
-
-
 @pytest.mark.parametrize(
     "signal",
     [
@@ -176,30 +138,11 @@ def test_the_signals_survive_the_store() -> None:
     ],
     ids=["split", "parties"],
 )
-def test_a_signal_names_at_least_one_reason(signal) -> None:
+def test_a_signal_names_at_least_one_reason(
+    signal: Callable[..., Any],
+) -> None:
     with pytest.raises(ValidationError):
         signal()
-
-
-def test_with_outcomes_refuses_every_path_that_names_no_value() -> None:
-    with pytest.raises(KeyError, match="summary"):
-        _record().with_outcomes(
-            {"name": ClaimOutcome.APPLIED, "summary": ClaimOutcome.APPLIED}
-        )
-
-
-def test_with_outcome_refuses_a_path_that_names_no_value() -> None:
-    with pytest.raises(KeyError):
-        _record().with_outcome("summary", ClaimOutcome.APPLIED)
-
-
-def test_the_record_id_derives_from_the_report_and_the_content_digest() -> (
-    None
-):
-    record = _record()
-
-    assert record.id_ == ReportClaimsRecord.build_id(_REPORT_ID, _DIGEST)
-    assert record.with_outcome("name", ClaimOutcome.APPLIED).id_ == record.id_
 
 
 def test_a_claimed_date_serializes_in_the_fixed_form() -> None:
@@ -224,18 +167,10 @@ def test_an_acknowledgment_that_names_no_one_is_refused() -> None:
     assert ClaimedAcknowledgment(organization="Example CERT").names == []
 
 
-@pytest.mark.parametrize(
-    "overrides",
-    [{"report_id": 5}, {"outcomes": ["name"]}],
-    ids=["report-id-not-string", "outcomes-not-mapping"],
-)
-def test_a_malformed_record_is_refused(overrides) -> None:
-    fields = {
-        "report_id": _REPORT_ID,
-        "activity_id": _ACTIVITY_ID,
-        "received_at": _RECEIVED_AT,
-        "reading": _reading().model_dump(),
-        **overrides,
-    }
+@pytest.mark.spec("CM-05-008", "CM-05-019")
+def test_a_claimed_cve_id_entry_must_be_a_cve_id() -> None:
+    """Only the ``CVE`` system's text is checked; the item would refuse it."""
+    assert ClaimedVulnerabilityId(system_name="CVE", text="CVE-2026-0001")
+    assert ClaimedVulnerabilityId(system_name="VU#", text="not a CVE ID")
     with pytest.raises(ValidationError):
-        ReportClaimsRecord(**fields)
+        ClaimedVulnerabilityId(system_name="CVE", text="not a CVE ID")

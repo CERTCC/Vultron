@@ -1,0 +1,63 @@
+{
+  "@context": [
+    "https://www.w3.org/ns/activitystreams",
+    "https://certcc.github.io/Vultron/ns/context.jsonld",
+    "https://w3id.org/security/data-integrity/v2"
+  ],
+  "type": "Announce",
+  "id": "urn:uuid:6e5dbf93-7b02-55af-98ce-4ae3903eab54",
+  "name": "https://vultron.example/case-actors/vendorco-case-actor Announce https://vultron.example/organizations/vendorco Add https://vultron.example/organizations/coordinator to urn:uuid:e54656f1-e9c8-4ec5-9a69-6cbf725e510a",
+  "context": "urn:uuid:e54656f1-e9c8-4ec5-9a69-6cbf725e510a",
+  "inReplyTo": "urn:uuid:20bf7ac1-2142-48e0-acbb-f9ef76b6a4f0",
+  "published": "2026-06-01T19:12:00.000000+00:00",
+  "updated": "2026-06-01T19:12:00.000000+00:00",
+  "to": [
+    "https://vultron.example/organizations/coordinator"
+  ],
+  "actor": "https://vultron.example/case-actors/vendorco-case-actor",
+  "object": {
+    "type": "Add",
+    "id": "urn:uuid:20bf7ac1-2142-48e0-acbb-f9ef76b6a4f0",
+    "name": "https://vultron.example/organizations/vendorco Add https://vultron.example/organizations/coordinator to urn:uuid:e54656f1-e9c8-4ec5-9a69-6cbf725e510a",
+    "context": "urn:uuid:e54656f1-e9c8-4ec5-9a69-6cbf725e510a",
+    "published": "2026-06-01T19:12:00.000000+00:00",
+    "updated": "2026-06-01T19:12:00.000000+00:00",
+    "content": "We're reinstating the coordinator in this case.",
+    "to": [
+      "https://vultron.example/case-actors/vendorco-case-actor"
+    ],
+    "actor": "https://vultron.example/organizations/vendorco",
+    "target": "urn:uuid:e54656f1-e9c8-4ec5-9a69-6cbf725e510a",
+    "object": {
+      "type": "Actor",
+      "id": "https://vultron.example/organizations/coordinator"
+    },
+    "@context": [
+      "https://w3id.org/security/data-integrity/v2"
+    ],
+    "proof": {
+      "@context": [
+        "https://w3id.org/security/data-integrity/v2"
+      ],
+      "type": "DataIntegrityProof",
+      "cryptosuite": "eddsa-jcs-2022",
+      "verificationMethod": "https://vultron.example/organizations/vendorco#main-key",
+      "proofPurpose": "assertionMethod",
+      "created": "2026-06-01T19:12:00.000000+00:00",
+      "proofValue": "z6dWR3MkRkJJztmBpSi4yfuStfhYKU9nTUcpAUjoEBRv66VaJbBAxwafuEw2PgwTsb9w1owUYG1kbwYJToTySbhE"
+    }
+  },
+  "proof": {
+    "@context": [
+      "https://www.w3.org/ns/activitystreams",
+      "https://certcc.github.io/Vultron/ns/context.jsonld",
+      "https://w3id.org/security/data-integrity/v2"
+    ],
+    "type": "DataIntegrityProof",
+    "cryptosuite": "eddsa-jcs-2022",
+    "verificationMethod": "https://vultron.example/case-actors/vendorco-case-actor#main-key",
+    "proofPurpose": "assertionMethod",
+    "created": "2026-06-01T19:12:00.000000+00:00",
+    "proofValue": "z46SStUuRhBVfqiKTaRqfck6f81Fee4FahAYMghofyQomVeWDLphLCCKcM7P3cjCCgQGrcWmDGQ8MB6FXWxJ5sHSu"
+  }
+}

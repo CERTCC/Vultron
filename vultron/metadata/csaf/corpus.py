@@ -14,9 +14,10 @@
 
 The CSAF Technical Committee keeps test documents for its mandatory,
 recommended and informative tests in its repository. They are governed by the
-OASIS IPR policy and change with the draft, so the test suite never reads
-them. This optional script does, when the pin moves: point it at a clone of
-``oasis-tcs/csaf`` checked out at the pinned commit (or at a candidate one).
+OASIS IPR policy and change from one revision of CSAF 2.1 to the next, so the
+test suite never reads them. This optional script does, when the pin moves:
+point it at a clone of ``oasis-tcs/csaf`` checked out at the pinned commit (or
+at a candidate one).
 
 For each test group it counts the documents listed as valid and as failing a
 test, and how many of each the models accept. The models check the schema
@@ -38,13 +39,13 @@ from pathlib import Path, PurePosixPath
 
 from pydantic import BaseModel, ConfigDict, ValidationError
 
+from vultron.core.models.csaf import CommonSecurityAdvisoryFramework
 from vultron.metadata.file_loading import (
     MetadataLoadError,
     display_path,
     read_utf8,
     validate,
 )
-from vultron.wire.csaf.models import CommonSecurityAdvisoryFramework
 
 #: Where the CSAF Technical Committee keeps its test documents in its repository.
 TEST_DATA_DIR = PurePosixPath("csaf_2.1/test/validator/data")

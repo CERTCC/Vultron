@@ -126,6 +126,24 @@ describe('the handleEntry default branch', () => {
     expect(s.eventLog).toContain(`  ↳ engage_case: ${renderPhrase('engage_case', { actor: 'Vendor' })}`)
   })
 
+  it('fills the phrase\'s target slot from the activity\'s target, not its object', () => {
+    const s = replay(
+      ledgerEntry(1, 'offer_case_participant_role', {
+        type: 'Offer',
+        actor: ACTORS.manager,
+        object: { type: 'CaseParticipantRole' },
+        target: { id: ACTORS.reporter, type: 'Person' },
+      })
+    )
+    expect(s.eventLog).toContain(
+      `  ↳ offer_case_participant_role: ${renderPhrase('offer_case_participant_role', {
+        actor: 'Case Manager',
+        object: 'case participant role',
+        target: 'Reporter',
+      })}`
+    )
+  })
+
   it('draws an unregistered type as an unrecognized node in its actor\'s lane', () => {
     const s = replay(ledgerEntry(1, 'frobnicate_case', { type: 'Frobnicate', actor: ACTORS.vendor }))
     const node = s.timelineEvents.find((e) => e.id.endsWith('/log/1-decision'))
@@ -335,7 +353,7 @@ describe('lane fallbacks when an entry has no actor', () => {
 
   it.each([
     ['add_case_status_to_case', { type: 'Add', object: { type: 'CaseStatus', emState: 'EXITED', pxaState: 'pxa' } }],
-    ['remove_embargo_event_from_case', { type: 'Remove' }],
+    ['terminate_embargo_on_case', { type: 'Update' }],
     ['add_participant_status_to_participant', { type: 'Add', object: { type: 'ParticipantStatus', caseStatus: { type: 'CaseStatus', emState: 'EXITED' } } }],
     ['close_case', { type: 'Leave' }],
   ] as const)('draws %s in the CASE_MANAGER\'s lane', (semanticType, snapshot) => {
@@ -345,7 +363,7 @@ describe('lane fallbacks when an entry has no actor', () => {
 
   it.each([
     ['add_case_status_to_case', { type: 'Add', object: { type: 'CaseStatus', emState: 'EXITED' } }],
-    ['remove_embargo_event_from_case', { type: 'Remove' }],
+    ['terminate_embargo_on_case', { type: 'Update' }],
     ['add_participant_status_to_participant', { type: 'Add', object: { type: 'ParticipantStatus', caseStatus: { type: 'CaseStatus', emState: 'EXITED' } } }],
     ['create_case', { type: 'Create', object: { type: 'VulnerabilityCase', caseStatuses: [{ type: 'CaseStatus', emState: 'ACTIVE', pxaState: 'pxa' }] } }],
     ['close_case', { type: 'Leave' }],

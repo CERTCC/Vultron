@@ -42,7 +42,7 @@ logger = logging.getLogger(__name__)
 _M = TypeVar("_M", bound=BaseModel)
 
 
-def _annotation_branches(annotation: Any) -> list[Any]:
+def _annotation_branches(annotation: object) -> list[Any]:
     """Flatten an annotation into the leaf types a value may take.
 
     ``list[as_Activity]`` yields ``[as_Activity]``; ``as_Foo | as_Link | str``
@@ -64,7 +64,7 @@ def _annotation_branches(annotation: Any) -> list[Any]:
     return branches
 
 
-def _slot_requires_object(annotation: Any) -> bool:
+def _slot_requires_object(annotation: object) -> bool:
     """True when *annotation* can hold a model but cannot hold a bare URI.
 
     This is the test ARCH-25-009 (ADR-0099) turns on.  A slot declared
@@ -125,7 +125,7 @@ def _slot_requires_object(annotation: Any) -> bool:
     return not any(branch is str for branch in branches)
 
 
-def _is_list_slot(annotation: Any) -> bool:
+def _is_list_slot(annotation: object) -> bool:
     """True when *annotation* is a (possibly optional) list container."""
     if get_origin(annotation) is list:
         return True
@@ -138,7 +138,7 @@ def _is_list_slot(annotation: Any) -> bool:
 
 def _materialise_one(
     obj_id: str, dl: DataLayer, field_name: str, cls_name: str
-) -> Any:
+) -> as_Object | CoreObject:
     """Resolve a single bare URI held in an object-only slot, or refuse.
 
     Both failure modes refuse rather than degrade, which is the whole point of
@@ -229,10 +229,9 @@ def materialise_object_slots(
     default, so a stub built from a bare ID must supply *something*, and
     ``from_core`` has no data layer to ask — so it invented the case's owner,
     or, failing that, the case's own URI.  Neither is the activity's actor.
-    ``VulnerabilityCase.record_activity`` records activity by *any*
-    participant, so in a multiparty case the stub misattributes every activity
-    the case owner did not perform; the ``or core_obj.id_`` fallback
-    attributes an activity to a case, which is not an actor at all.  A stub
+    In a multiparty case the stub misattributes every activity the case owner
+    did not perform; the ``or core_obj.id_`` fallback attributes an activity
+    to a case, which is not an actor at all.  A stub
     whose required field is invented is worse than an explicit failure,
     because it launders a missing object into a plausible-looking wrong one —
     and a wrong ``actor`` is what semantic dispatch and the AKM-03-003 outbox
@@ -244,7 +243,8 @@ def materialise_object_slots(
         data: Field data, keyed by python field name **or** by the field's AS2
             alias — both are looked for, via :func:`input_keys`, because callers
             legitimately hand over either spelling and a slot silently skipped
-            for being spelled ``caseActivity`` fails later and further away.
+            for being spelled ``participantStatuses`` fails later and further
+            away.
             Not mutated.
         dl: DataLayer used to resolve references.
 

@@ -26,13 +26,13 @@ from vultron.wire.as2.extractor._pattern import InlineActivityObjectPattern
 
 @pytest.mark.spec("SE-03-001")
 @pytest.mark.spec("VAM-01-001")
-def test_registry_covers_all_semantics():
+def test_registry_covers_all_semantics() -> None:
     registered = {e.semantics for e in SEMANTIC_REGISTRY}
     assert registered == set(MessageSemantics)
 
 
 @pytest.mark.spec("VAM-09-002")
-def test_registry_unknown_is_last_and_has_no_pattern():
+def test_registry_unknown_is_last_and_has_no_pattern() -> None:
     """UNKNOWN has a registry entry, but no pattern the match loop can select.
 
     VAM-09-002. The entry itself is required — `lookup_entry()` resolves the
@@ -45,7 +45,7 @@ def test_registry_unknown_is_last_and_has_no_pattern():
 
 
 @pytest.mark.spec("SE-04-002")
-def test_registry_unresolvable_object_is_second_to_last():
+def test_registry_unresolvable_object_is_second_to_last() -> None:
     assert (
         SEMANTIC_REGISTRY[-2].semantics
         == MessageSemantics.UNKNOWN_UNRESOLVABLE_OBJECT
@@ -54,7 +54,7 @@ def test_registry_unresolvable_object_is_second_to_last():
 
 @pytest.mark.spec("SE-03-001")
 @pytest.mark.spec("SE-05-001")
-def test_non_unknown_entries_have_patterns():
+def test_non_unknown_entries_have_patterns() -> None:
     _no_pattern_sentinels = {
         MessageSemantics.UNKNOWN,
         MessageSemantics.UNKNOWN_UNRESOLVABLE_OBJECT,
@@ -67,7 +67,7 @@ def test_non_unknown_entries_have_patterns():
     assert not missing, f"Missing patterns: {missing}"
 
 
-def test_non_unknown_entries_have_event_class():
+def test_non_unknown_entries_have_event_class() -> None:
     missing = [
         e.semantics
         for e in SEMANTIC_REGISTRY
@@ -78,7 +78,7 @@ def test_non_unknown_entries_have_event_class():
 
 @pytest.mark.spec("SE-05-002")
 @pytest.mark.spec("DR-02-002")
-def test_use_case_map_holds_exactly_the_handled_entries():
+def test_use_case_map_holds_exactly_the_handled_entries() -> None:
     """A semantic type is routed only when its entry names a use case.
 
     An entry with no use case is recognized but not handled, so it is absent
@@ -98,7 +98,9 @@ def test_use_case_map_holds_exactly_the_handled_entries():
 
 @pytest.mark.spec("SE-05-002")
 @pytest.mark.spec("DR-02-002")
-def test_use_case_map_omits_an_entry_with_no_use_case(monkeypatch):
+def test_use_case_map_omits_an_entry_with_no_use_case(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """An unhandled entry is recognized, so it stays in the registry, but it
     is not routed.  The CASE_MANAGER-only types are unhandled, and one more
     stands in so the test does not rest on them alone."""
@@ -124,11 +126,14 @@ def test_use_case_map_omits_an_entry_with_no_use_case(monkeypatch):
     assert set(ucm) == set(MessageSemantics) - {
         unhandled,
         MessageSemantics.UNDO_INVITE_TO_EMBARGO_ON_CASE,
-        MessageSemantics.CREATE_CASE_PARTICIPANT,
+        MessageSemantics.ADD_CASE_PARTICIPANT_TO_CASE,
         MessageSemantics.UPDATE_CASE_PARTICIPANT,
         MessageSemantics.UPDATE_CASE_OWNER,
         MessageSemantics.ADD_VULNERABILITY_ITEM_TO_CASE,
         MessageSemantics.ADD_CASE_REFERENCE_TO_CASE,
+        MessageSemantics.UPDATE_VULNERABILITY_ITEM,
+        MessageSemantics.ADD_PRODUCT_TO_PARTICIPANT,
+        MessageSemantics.UPDATE_PRODUCT,
         MessageSemantics.CREATE_EMBARGO_EVENT,
         MessageSemantics.CREATE_EMBARGO_CONSENT,
         MessageSemantics.UPDATE_EMBARGO_CONSENT,
@@ -137,7 +142,7 @@ def test_use_case_map_omits_an_entry_with_no_use_case(monkeypatch):
 
 @pytest.mark.spec("SE-05-002")
 @pytest.mark.spec("SE-04-002")
-def test_every_dispatcher_fallback_routes_to_a_use_case():
+def test_every_dispatcher_fallback_routes_to_a_use_case() -> None:
     """An unrecognized activity still takes the SE-04 path through a handler."""
     ucm = use_case_map()
     assert {
@@ -147,7 +152,7 @@ def test_every_dispatcher_fallback_routes_to_a_use_case():
 
 
 @pytest.mark.spec("SE-04-002")
-def test_each_sentinel_routes_to_its_own_use_case():
+def test_each_sentinel_routes_to_its_own_use_case() -> None:
     """Each cause of an unrecognized activity reaches its own handler."""
     from vultron.core.use_cases.received.unknown import (
         UnknownUseCase,
@@ -164,7 +169,7 @@ def test_each_sentinel_routes_to_its_own_use_case():
 
 @pytest.mark.spec("HP-02-002")
 @pytest.mark.spec("HP-03-002")
-def test_each_use_case_accepts_the_event_class_its_semantics_route():
+def test_each_use_case_accepts_the_event_class_its_semantics_route() -> None:
     """Each registry row pairs a semantics with a handler that reads its event.
 
     The dispatcher keys on ``event.semantic_type``; the handler it reaches must
@@ -197,27 +202,27 @@ def test_each_use_case_accepts_the_event_class_its_semantics_route():
 
 
 @pytest.mark.spec("SE-02-001")
-def test_lookup_entry_returns_correct_entry():
+def test_lookup_entry_returns_correct_entry() -> None:
     entry = lookup_entry(MessageSemantics.CREATE_REPORT)
     assert entry is not None
     assert entry.semantics == MessageSemantics.CREATE_REPORT
 
 
-def test_lookup_entry_unknown_returns_unknown():
+def test_lookup_entry_unknown_returns_unknown() -> None:
     entry = lookup_entry(MessageSemantics.UNKNOWN)
     assert entry is not None
     assert entry.semantics == MessageSemantics.UNKNOWN
 
 
 @pytest.mark.spec("VAM-01-001")
-def test_semantics_to_activity_class_excludes_none_wire_class():
+def test_semantics_to_activity_class_excludes_none_wire_class() -> None:
     mapping = semantics_to_activity_class()
     for semantics, cls in mapping.items():
         assert cls is not None, f"{semantics} mapped to None"
 
 
 @pytest.mark.spec("VAM-01-001")
-def test_no_duplicate_semantics():
+def test_no_duplicate_semantics() -> None:
     seen = set()
     for entry in SEMANTIC_REGISTRY:
         assert entry.semantics not in seen, f"Duplicate: {entry.semantics}"
@@ -262,7 +267,7 @@ def _make_entry(
 
 @pytest.mark.spec("SE-03-002")
 @pytest.mark.spec("VAM-01-003")
-def test_validate_registry_order_valid_ordering_passes():
+def test_validate_registry_order_valid_ordering_passes() -> None:
     """Specific-before-general ordering must not raise."""
     # specific: Create + VulnerabilityReport object
     specific = _make_entry(
@@ -284,7 +289,7 @@ def test_validate_registry_order_valid_ordering_passes():
 @pytest.mark.spec("SE-03-002")
 @pytest.mark.spec("VAM-01-003")
 @pytest.mark.spec("SE-08-006")
-def test_validate_registry_order_reversed_pair_raises():
+def test_validate_registry_order_reversed_pair_raises() -> None:
     """General-before-specific ordering must raise RegistryOrderError."""
     specific = _make_entry(
         MessageSemantics.CREATE_REPORT,
@@ -323,7 +328,7 @@ def _reject_of(verb: TAtype) -> SemanticEntry:
 @pytest.mark.parametrize("verb", [TAtype.INVITE, TAtype.OFFER])
 def test_an_entry_after_an_inline_activity_catch_all_it_shadows_raises(
     verb: TAtype,
-):
+) -> None:
     """The catch-all takes every inline verb, so it shadows each one."""
     with pytest.raises(RegistryOrderError, match="never reached"):
         _validate_registry_order(
@@ -332,14 +337,14 @@ def test_an_entry_after_an_inline_activity_catch_all_it_shadows_raises(
 
 
 @pytest.mark.spec("SE-03-002")
-def test_an_inline_activity_catch_all_last_passes():
+def test_an_inline_activity_catch_all_last_passes() -> None:
     _validate_registry_order(
         [_reject_of(TAtype.OFFER), _inline_activity_reject_entry()]
     )
 
 
 @pytest.mark.spec("SE-03-002")
-def test_validate_registry_order_same_specificity_passes():
+def test_validate_registry_order_same_specificity_passes() -> None:
     """Entries with identical pattern dumps must not raise.
 
     The import-time guard checks only strict-subset violations; equal-specificity
@@ -365,7 +370,7 @@ def test_validate_registry_order_same_specificity_passes():
 @pytest.mark.spec("SE-03-002")
 @pytest.mark.spec("VAM-01-003")
 @pytest.mark.spec("SE-08-006")
-def test_live_registry_import_guard_passes():
+def test_live_registry_import_guard_passes() -> None:
     """Reload semantic_registry to exercise the import-time order guard.
 
     Verifies that _validate_registry_order(SEMANTIC_REGISTRY) is called at
@@ -384,7 +389,7 @@ def test_live_registry_import_guard_passes():
 @pytest.mark.parametrize(
     "entry", SEMANTIC_REGISTRY, ids=lambda e: e.semantics.name
 )
-def test_every_entry_has_non_empty_phrase(entry):
+def test_every_entry_has_non_empty_phrase(entry: SemanticEntry) -> None:
     """Every registry entry MUST have a non-empty phrase (SE-07-001, SE-07-003)."""
     assert entry.phrase, f"{entry.semantics.name} has empty phrase"
 
@@ -392,7 +397,9 @@ def test_every_entry_has_non_empty_phrase(entry):
 @pytest.mark.parametrize(
     "entry", SEMANTIC_REGISTRY, ids=lambda e: e.semantics.name
 )
-def test_phrase_format_map_with_defaults_returns_non_empty(entry):
+def test_phrase_format_map_with_defaults_returns_non_empty(
+    entry: SemanticEntry,
+) -> None:
     """Phrase format_map with defaultdict fallback must not raise and return
     a non-empty string (SE-07-004)."""
     from collections import defaultdict
@@ -404,7 +411,7 @@ def test_phrase_format_map_with_defaults_returns_non_empty(entry):
     )
 
 
-def test_create_case_proposal_phrase_has_no_target_slot():
+def test_create_case_proposal_phrase_has_no_target_slot() -> None:
     """CREATE_CASE_PROPOSAL must not reference a ``{target}`` slot (#1787).
 
     ``create_case_proposal_activity`` builds a ``Create(CaseProposal)`` with
@@ -426,7 +433,7 @@ _RUNTIME_POPULATED_SLOTS = frozenset({"actor", "object", "target"})
 _RESERVED_UNPOPULATED_SLOTS = frozenset({"context", "origin", "inner_object"})
 
 
-def test_no_phrase_uses_unpopulated_slots():
+def test_no_phrase_uses_unpopulated_slots() -> None:
     """No phrase may reference a slot the render pipeline never fills (SE-07-005).
 
     The runtime render pipeline (``CaseTimelineEvent.summary``,
@@ -461,7 +468,7 @@ def test_no_phrase_uses_unpopulated_slots():
 @pytest.mark.parametrize(
     "entry", SEMANTIC_REGISTRY, ids=lambda e: e.semantics.name
 )
-def test_no_phrase_uses_unknown_slots(entry):
+def test_no_phrase_uses_unknown_slots(entry: SemanticEntry) -> None:
     """Every slot name in a phrase must be a known identifier (SE-07-002).
 
     Catches typos like ``{actr}`` or new slot names introduced without
@@ -509,7 +516,7 @@ _TRAILING_DASH_XFAIL_REASONS: dict[MessageSemantics, str] = {}
         for e in SEMANTIC_REGISTRY
     ],
 )
-def test_event_phrase_render_no_dangling_output(entry):
+def test_event_phrase_render_no_dangling_output(entry: SemanticEntry) -> None:
     """Parametrised: event_phrase() must not produce trailing em-dash or leave
     un-substituted ``{slot}`` markers for any semantic type (SE-07-006, AC-2, AC-4).
 

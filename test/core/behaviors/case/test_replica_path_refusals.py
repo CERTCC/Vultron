@@ -60,7 +60,9 @@ NOT_MANAGER = f"not the CASE_MANAGER of case '{CASE_ID}'"
 NO_MANAGER = f"case '{CASE_ID}' has no CASE_MANAGER"
 
 
-def _participant(suffix: str, actor_id: str, *roles: CVDRole):
+def _participant(
+    suffix: str, actor_id: str, *roles: CVDRole
+) -> CaseParticipant:
     return make(
         CaseParticipant,
         id_=f"{CASE_ID}/participants/{suffix}",
@@ -87,10 +89,7 @@ def _replica(*, with_manager: bool) -> BTTestScenario:
             name="REPLICA-REFUSALS",
             attributed_to=OWNER_ID,
             case_participants=[m.id_ for m in members],
-            actor_participant_index={
-                m.attributed_to: m.id_
-                for m in members  # type: ignore[misc]
-            },
+            actor_participant_index={m.attributed_to: m.id_ for m in members},
         ),
     )
     return scenario
@@ -166,7 +165,7 @@ def test_a_replica_refusal_node_is_read_as_the_path_stages_refusal(
 ) -> None:
     """The tree states the replica's refusal, and the runner reads it whole
     through the same door reading as the path stage's."""
-    node = ReplicaRefusalNode(CASE_ID)
+    node = ReplicaRefusalNode()
 
     root = _run(_replica(with_manager=with_manager), node)
 
@@ -201,7 +200,7 @@ def test_a_replica_refusal_logs_one_debug_fact_naming_the_receiver(
 ) -> None:
     """The node logs its reason as a DEBUG fact, prefixed with the receiver
     it refused at; the received runner logs the refusal (#6477)."""
-    node = ReplicaRefusalNode(CASE_ID)
+    node = ReplicaRefusalNode()
     with caplog.at_level(logging.DEBUG):
         _run(_replica(with_manager=True), node)
     lines = [

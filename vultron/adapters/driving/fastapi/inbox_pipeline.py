@@ -30,8 +30,8 @@ from vultron.adapters.driving.fastapi.inbox_pending_queue import (
     _queue_pending_case_activity,
     _replay_pending_case_activities,
 )
-from vultron.adapters.inbox_staging import (
-    InlineObjectStaging,
+from vultron.adapters.inbox_holding import (
+    InboxHolding,
 )
 from vultron.core.behaviors.bridge.act_instant import (
     act_instant_in_tree_run,
@@ -124,7 +124,6 @@ def _record_the_wait_for_the_replay(
         activity_id,
         held.received_body,
         received_at=held.received_at,
-        replay_rows_json=held.replay_rows_json,
         awaiting_case_id=case_id,
         verified_proofs=held.verified_proofs,
     )
@@ -143,12 +142,12 @@ class InboxPipeline:
         activity_id: str,
         queue_dl: DataLayer | None,
         actor_id: str | None,
-        staging: InlineObjectStaging,
+        holding: InboxHolding,
         at: datetime,
     ) -> bool:
         """Re-queue *activity_id* unless its retry budget is spent.
 
-        The rebuild released the record holding the activity, so a re-queued
+        The re-parse released the record holding the activity, so a re-queued
         item is held again first, stamped *at*, its arrival, or the retry
         would find nothing.
 
@@ -167,7 +166,7 @@ class InboxPipeline:
             )
             return False
         self._requeue_counts[activity_id] = attempts
-        staging.hold_again(activity_id, received_at=at)
+        holding.hold_again(activity_id, received_at=at)
         (queue_dl if queue_dl is not None else self._dl).inbox_append(
             activity_id
         )
@@ -185,7 +184,7 @@ class InboxPipeline:
 
         The act's instant is the arrival stamp the item's held record
         carries, as in the production queue drain (ADR-0176).  With no
-        record owing the item's replay there is nothing to rebuild, so
+        record owing the item's replay there is no body to re-parse, so
         ``None`` is returned.
         """
         held = held_for_replay(cast(CasePersistence, self._dl), activity_id)
@@ -206,7 +205,7 @@ class InboxPipeline:
     def _process(self, activity_id: str, at: datetime) -> VultronEvent | None:
         """Process one queued activity ID within its act, at *at*.
 
-        The activity is rebuilt from the record that holds it for the inbox
+        The activity is parsed again from the body of the record that holds it for the inbox
         replay (its own ``ReceivedActivityRecord``), never read under its own
         id: the receiver keeps no copy of a received activity there
         (DL-06-006).
@@ -221,12 +220,12 @@ class InboxPipeline:
         queue_dl: DataLayer | None = None
         receiving_actor_id: str | None = None
         requeued = False
-        staging = InlineObjectStaging(self._dl)
+        holding = InboxHolding(self._dl)
         try:
-            obj = staging.rehydrate_deferred(activity_id)
+            obj = holding.rehydrate_deferred(activity_id)
             if not isinstance(obj, as_Activity):
                 logger.error(
-                    "Inbox item %s holds no activity to rebuild",
+                    "Inbox item %s holds no activity to re-parse",
                     activity_id,
                 )
                 return None
@@ -266,7 +265,7 @@ class InboxPipeline:
                 # Held before it is queued: the record is its only copy, and
                 # the hold is what records the wait, so it must name the case
                 # or nothing will ever replay it (IO-03-009, ADR-0154).
-                staging.hold_for_replay(
+                holding.hold_for_replay(
                     event.activity_id,
                     received_at=at,
                     awaiting_case_id=case_id,
@@ -321,7 +320,7 @@ class InboxPipeline:
                 exc_info=True,
             )
             requeued = self._requeue(
-                activity_id, queue_dl, receiving_actor_id, staging, at
+                activity_id, queue_dl, receiving_actor_id, holding, at
             )
             return None
         except Exception:
@@ -330,7 +329,7 @@ class InboxPipeline:
                 activity_id,
             )
             requeued = self._requeue(
-                activity_id, queue_dl, receiving_actor_id, staging, at
+                activity_id, queue_dl, receiving_actor_id, holding, at
             )
             return None
         finally:

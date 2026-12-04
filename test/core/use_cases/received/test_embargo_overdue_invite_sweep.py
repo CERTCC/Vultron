@@ -22,12 +22,14 @@ when the activity that prompted it is then refused.  The owner learns of
 each timeout from the expiry entry's fan-out (MSM-07-007).
 """
 
+from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from typing import Any, cast
 from unittest.mock import MagicMock
 
 import py_trees
 import pytest
+from py_trees.behaviour import Behaviour
 
 from test.core.use_cases.received.conftest import (
     seed_case_manager_participant,
@@ -42,6 +44,7 @@ from test.support.owner_decision import (
     seeded_activation,
     seeded_proposal_rejection,
 )
+from test.support.received import MakePayload
 from vultron.adapters.driven.clock import SystemClock
 from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.adapters.driven.sync_activity_adapter import SyncActivityAdapter
@@ -64,7 +67,10 @@ from vultron.core.models.embargo_consent import EmbargoConsent
 from vultron.core.models.embargo_consent_semantic_types import (
     UPDATE_EMBARGO_CONSENT_SEMANTIC_TYPE,
 )
-from vultron.core.models.use_case_result import HandlerDisposition
+from vultron.core.models.use_case_result import (
+    HandlerDisposition,
+    HandlerResult,
+)
 from vultron.core.ports.sync_activity import SyncActivityPort
 from vultron.core.states.participant_embargo_consent import (
     EmbargoConsentState,
@@ -87,6 +93,7 @@ from vultron.wire.as2.factories import (
     em_propose_embargo_activity,
     em_reject_embargo_activity,
 )
+from vultron.wire.as2.vocab.base.objects.activities.base import as_Activity
 from vultron.wire.as2.vocab.base.objects.actors import as_Service
 from vultron.wire.as2.vocab.objects.embargo_event import as_EmbargoEvent
 
@@ -172,7 +179,7 @@ def _store(
         context=_CASE_ID,
         end_time=days_from_now(30),
     )
-    propose(case, embargo.id_)
+    propose(case, embargo)
     seed_case_manager_participant(dl, case, _MANAGER)
     if owner != _MANAGER:
         seed_case_owner_participant(dl, case, owner)
@@ -184,7 +191,9 @@ def _store(
     return dl, embargo
 
 
-def _ports(dl: SqliteDataLayer, sync_port: Any = None) -> dict[str, Any]:
+def _ports(
+    dl: SqliteDataLayer, sync_port: SyncActivityPort | None = None
+) -> dict[str, Any]:
     return {
         "sync_port": sync_port or SyncActivityAdapter(dl),
         "wire_render_port": As2WireRenderAdapter(),
@@ -194,14 +203,14 @@ def _ports(dl: SqliteDataLayer, sync_port: Any = None) -> dict[str, Any]:
 
 def _decide(
     dl: SqliteDataLayer,
-    make_payload: Any,
-    factory: Any,
-    use_case: Any,
+    make_payload: MakePayload,
+    factory: Callable[..., as_Activity],
+    use_case: Callable[..., Any],
     embargo: as_EmbargoEvent,
     *,
     sender: str = _OWNER,
-):
-    activity = factory(embargo, target=_CASE_ID, actor=sender, to=[_MANAGER])
+) -> HandlerResult:
+    activity = factory(embargo, context=_CASE_ID, actor=sender, to=[_MANAGER])
     event = make_payload(activity, receiving_actor_id=_MANAGER, at=dl)
     return run_in_act(use_case(dl, event, **_ports(dl)))
 
@@ -211,7 +220,7 @@ def _ledger(dl: SqliteDataLayer) -> list[CaseLedgerEntry]:
         (
             e
             for e in dl.list_objects("CaseLedgerEntry")
-            if isinstance(e, CaseLedgerEntry) and e.case_id == _CASE_ID
+            if isinstance(e, CaseLedgerEntry) and e.context == _CASE_ID
         ),
         key=lambda e: e.log_index,
     )
@@ -277,9 +286,17 @@ class TestOwnerDecision:
     @pytest.mark.spec("CM-28-009")
     @pytest.mark.parametrize(("factory", "use_case", "decided"), _DECISIONS)
     @pytest.mark.spec("MSM-07-026")
+    @pytest.mark.spec("RF-08-005")
     def test_the_expiry_is_committed_before_the_decision(
-        self, make_payload, factory, use_case, decided
-    ):
+        self,
+        make_payload: Callable[..., Any],
+        factory: Callable[..., Any],
+        use_case: type[
+            ActivateEmbargoOnCaseReceivedUseCase
+            | RejectEmbargoProposalOnCaseReceivedUseCase
+        ],
+        decided: str,
+    ) -> None:
         dl, embargo = _store()
 
         result = _decide(dl, make_payload, factory, use_case, embargo)
@@ -293,12 +310,23 @@ class TestOwnerDecision:
         (entry,) = _expiries(dl)
         assert _row_actor(entry) == _INVITEE
         assert entry.payload_snapshot["actor"] == _MANAGER
+        # The row would continue the expired Invite's thread, never the
+        # owner's received decision's; this ledger records no Invite, so it
+        # names none (RF-08-005).
+        assert "inReplyTo" not in entry.payload_snapshot
 
     @pytest.mark.spec("CM-28-015")
     @pytest.mark.parametrize(("factory", "use_case", "decided"), _DECISIONS)
     def test_a_row_not_yet_due_stays_invited(
-        self, make_payload, factory, use_case, decided
-    ):
+        self,
+        make_payload: Callable[..., Any],
+        factory: Callable[..., Any],
+        use_case: type[
+            ActivateEmbargoOnCaseReceivedUseCase
+            | RejectEmbargoProposalOnCaseReceivedUseCase
+        ],
+        decided: str,
+    ) -> None:
         dl, embargo = _store(deadline=_FUTURE)
 
         result = _decide(dl, make_payload, factory, use_case, embargo)
@@ -316,8 +344,15 @@ class TestDoorGuardsFirst:
     @pytest.mark.spec("HP-01-006")
     @pytest.mark.parametrize(("factory", "use_case", "decided"), _DECISIONS)
     def test_a_non_owners_decision_is_refused_with_no_expiry(
-        self, make_payload, factory, use_case, decided
-    ):
+        self,
+        make_payload: Callable[..., Any],
+        factory: Callable[..., Any],
+        use_case: type[
+            ActivateEmbargoOnCaseReceivedUseCase
+            | RejectEmbargoProposalOnCaseReceivedUseCase
+        ],
+        decided: str,
+    ) -> None:
         dl, embargo = _store()
 
         result = _decide(
@@ -332,8 +367,15 @@ class TestDoorGuardsFirst:
     @pytest.mark.spec("CLP-10-025")
     @pytest.mark.parametrize(("factory", "use_case", "decided"), _DECISIONS)
     def test_a_decision_on_no_open_proposal_is_refused_after_the_expiry(
-        self, make_payload, factory, use_case, decided
-    ):
+        self,
+        make_payload: Callable[..., Any],
+        factory: Callable[..., Any],
+        use_case: type[
+            ActivateEmbargoOnCaseReceivedUseCase
+            | RejectEmbargoProposalOnCaseReceivedUseCase
+        ],
+        decided: str,
+    ) -> None:
         """The expiry is the CASE_MANAGER's own clock decision, so it is
         recorded although the decision that prompted it is refused."""
         dl, _proposal = _store()
@@ -357,7 +399,7 @@ class TestSweepScope:
     """AC-1/AC-4: what the sweep expires, and that it expires it once."""
 
     @pytest.mark.spec("CM-28-015")
-    def test_a_repeat_sweep_commits_no_second_expiry(self):
+    def test_a_repeat_sweep_commits_no_second_expiry(self) -> None:
         dl, _embargo = _store()
 
         _sweep(dl)
@@ -367,7 +409,7 @@ class TestSweepScope:
         assert _consent(dl, _INVITEE) == EmbargoConsentState.TIMED_OUT
 
     @pytest.mark.spec("CM-28-015")
-    def test_only_the_overdue_row_is_swept(self):
+    def test_only_the_overdue_row_is_swept(self) -> None:
         dl, _embargo = _store(other_deadline=_FUTURE)
 
         _sweep(dl)
@@ -377,7 +419,7 @@ class TestSweepScope:
         assert _consent(dl, _OTHER) == EmbargoConsentState.INVITED
 
     @pytest.mark.spec("CM-28-025")
-    def test_a_row_of_a_replaced_embargo_is_frozen(self):
+    def test_a_row_of_a_replaced_embargo_is_frozen(self) -> None:
         """An overdue row on a rejected proposal is left as it is."""
         dl, embargo = _store()
         case = cast(VulnerabilityCase, dl.read(_CASE_ID))
@@ -390,10 +432,10 @@ class TestSweepScope:
         assert _consent(dl, _INVITEE) == EmbargoConsentState.INVITED
 
     @pytest.mark.spec("CM-28-015")
-    def test_a_row_of_the_embargo_in_force_is_swept(self):
+    def test_a_row_of_the_embargo_in_force_is_swept(self) -> None:
         dl, embargo = _store()
         case = cast(VulnerabilityCase, dl.read(_CASE_ID))
-        activate(case, embargo.id_)
+        activate(case, embargo)
         dl.save(case)
 
         _sweep(dl)
@@ -403,14 +445,14 @@ class TestSweepScope:
 
     @pytest.mark.spec("CLP-10-025")
     def test_a_refused_expiry_is_logged_and_the_sweep_goes_on(
-        self, monkeypatch, caplog
-    ):
+        self, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+    ) -> None:
         """A refused commit writes no row; the sweep still succeeds, so the
         tree it runs in continues (CLP-10-059)."""
         dl, _embargo = _store(other_deadline=_PAST)
         original = _sweep_module.create_commit_and_record_expiry_tree
 
-        def _invitee_refused(**kwargs: Any):
+        def _invitee_refused(**kwargs: Any) -> Behaviour:
             if kwargs["invitee_id"] == _INVITEE:
                 return py_trees.behaviours.Failure(name="RefusedExpiry")
             return original(**kwargs)
@@ -435,7 +477,9 @@ class TestSweepScope:
         )
 
     @pytest.mark.spec("CLP-10-025")
-    def test_an_internal_error_in_an_expiry_ends_the_sweep(self, monkeypatch):
+    def test_an_internal_error_in_an_expiry_ends_the_sweep(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         """An internal error is never absorbed as a refusal (ADR-0095)."""
 
         class _Crash(py_trees.behaviour.Behaviour):
@@ -465,7 +509,7 @@ class TestSweepScope:
         assert _expiries(dl) == []
 
     @pytest.mark.spec("CM-28-014")
-    def test_a_store_that_is_not_the_case_manager_sweeps_nothing(self):
+    def test_a_store_that_is_not_the_case_manager_sweeps_nothing(self) -> None:
         """The clock-decision gate runs the sweep only at the CASE_MANAGER."""
         from vultron.core.behaviors.case.nodes.clock_decision_stage import (
             create_clock_decision_gate,
@@ -497,9 +541,9 @@ class TestOtherEmbargoActivity:
     def _reject_invite(
         self,
         dl: SqliteDataLayer,
-        make_payload,
-        sync: Any,
-    ):
+        make_payload: Callable[..., Any],
+        sync: SyncActivityPort,
+    ) -> HandlerResult:
         """``_OTHER`` declines its Invite to the proposal."""
         invite = em_propose_embargo_activity(
             embargo=cast(as_EmbargoEvent, dl.read(_PROPOSAL_ID)),
@@ -526,8 +570,8 @@ class TestOtherEmbargoActivity:
 
     @pytest.mark.spec("CM-28-028")
     def test_a_participants_reject_of_its_invite_sweeps_first(
-        self, make_payload
-    ):
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         dl, _embargo = _store(other_deadline=_FUTURE)
 
         result = self._reject_invite(dl, make_payload, SyncActivityAdapter(dl))
@@ -542,7 +586,9 @@ class TestOtherEmbargoActivity:
 
     @pytest.mark.spec("CM-28-015")
     @pytest.mark.spec("CM-28-020")
-    def test_a_late_reject_times_out_then_declines(self, make_payload):
+    def test_a_late_reject_times_out_then_declines(
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """The sender's own overdue row is swept too, as the CASE_MANAGER's
         own act on its own clock; the Reject then declines the timed-out
         row."""
@@ -562,8 +608,8 @@ class TestOtherEmbargoActivity:
     @pytest.mark.spec("MSM-07-007")
     @pytest.mark.spec("MSM-07-026")
     def test_the_owner_learns_of_both_from_the_fan_out_alone(
-        self, make_payload
-    ):
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """An owner that is not the CASE_MANAGER is sent the expiry entry and
         the Reject(Invite) entry, and nothing else is emitted for them."""
         dl, _embargo = _store(other_deadline=_FUTURE)
@@ -573,7 +619,7 @@ class TestOtherEmbargoActivity:
 
         assert result.disposition is HandlerDisposition.APPLIED, result.reason
         announced: dict[str, set[str]] = {}
-        for c in sync.send_announce_log_entry.call_args_list:
+        for c in sync.send_add_log_entry.call_args_list:
             announced.setdefault(
                 str(c.kwargs["entry"].semantic_type), set()
             ).update(c.kwargs["to"])
@@ -610,8 +656,13 @@ class TestOwnerTrigger:
         ],
     )
     def test_the_trigger_sweeps_before_the_decision(
-        self, use_case, request_model, decided
-    ):
+        self,
+        use_case: type[SvcAcceptEmbargoUseCase | SvcRejectEmbargoUseCase],
+        request_model: type[
+            AcceptEmbargoTriggerRequest | RejectEmbargoTriggerRequest
+        ],
+        decided: str,
+    ) -> None:
         dl, embargo = _store(owner=_MANAGER)
         dl.create(make(as_Service, id_=_MANAGER, name="Coordinator"))
         proposal = em_propose_embargo_activity(
@@ -646,7 +697,7 @@ class TestOwnerTrigger:
 
 @pytest.mark.spec("CM-28-028")
 @pytest.mark.spec("CLP-10-025")
-def test_every_received_embargo_tree_with_a_case_takes_the_sweep():
+def test_every_received_embargo_tree_with_a_case_takes_the_sweep() -> None:
     """AC-2: every received embargo tree that runs a clock-decision stage —
     one that names a case and has both door guards — runs the sweep in it."""
     from test.architecture._received_tree_builds import built_received_trees
@@ -685,7 +736,7 @@ def test_every_received_embargo_tree_with_a_case_takes_the_sweep():
         "InviteToEmbargoOnCaseBT",
         "RejectEmbargoProposalOnCaseBT",
         "RejectInviteToEmbargoBT",
-        "RemoveEmbargoFromCaseBT",
+        "TerminateEmbargoOnCaseBT",
         "WithdrawFromEmbargoOnCaseBT",
     } <= set(staged)
     # A tree with no stage at all must be a known exception.
@@ -695,7 +746,8 @@ def test_every_received_embargo_tree_with_a_case_takes_the_sweep():
         "EmbargoInviteFaultBT": "a malformed Invite has no case",
         # Only the CASE_MANAGER sends it, so the CASE_MANAGER, the only
         # store that sweeps, never receives it.
-        "AnnounceEmbargoEventToCaseReceivedBT": "sent by the CASE_MANAGER",
+        "AnnounceEmbargoActivationReceivedBT": "sent by the CASE_MANAGER",
+        "AnnounceEmbargoTerminationReceivedBT": "sent by the CASE_MANAGER",
     }
     unexpected = sorted(unstaged - no_stage_reasons.keys())
     assert unexpected == [], f"embargo trees with no sweep stage: {unexpected}"

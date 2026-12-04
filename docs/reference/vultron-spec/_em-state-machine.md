@@ -24,8 +24,9 @@ In that example, the row is `INVITED` because the participant has been invited t
 
 #### 7.1.1 The Embargo Register
 
-A case keeps one **embargo register entry** for every embargo ever proposed on it.
-An entry names the embargo, holds its status, and, for an activated revision, names the embargo it replaced.
+A case keeps an ordered list of every embargo ever proposed on it, its **embargo register**.
+Each embargo in the register is one **embargo register entry**.
+The embargo stores its own status, and, for an activated revision, the embargo it replaced ([ADR-0212](../../adr/0212-how-embargo-status-and-participant-consent-are-recorded.md)).
 Entries are appended and never removed, so the register is the whole embargo history of the case, including rejected and canceled proposals.
 
 | Status | Meaning |
@@ -46,7 +47,7 @@ Six triggers move an entry:
 | `ACTIVATE` | `PROPOSED` → `ACTIVE` |
 | `REJECT` | `PROPOSED` → `REJECTED` |
 | `SUPERSEDE` | `ACTIVE` → `SUPERSEDED`, in the step that activates another entry |
-| `TERMINATE` | `ACTIVE` → `TERMINATED`, recording what ended the embargo and, when known, why |
+| `TERMINATE` | `ACTIVE` → `TERMINATED`, recording on the embargo why it ended |
 | `CANCEL` | `PROPOSED` → `CANCELLED`, in the step that terminates the embargo in force, or on a threat signal while no entry is `ACTIVE` |
 
 A **register step** is the whole change that one act causes.
@@ -62,18 +63,18 @@ Every step keeps these invariants:
 from vultron.metadata.specs.docs_render import requirement_callout; print(requirement_callout("EP-08-004"))
 ```
 
-A termination records two things.
-What ended the embargo is `END_TIME_REACHED` or `EARLY`.
-Why it ended, when known, is a structured cause.
+A termination records why the embargo ended, when known, as a structured cause.
 The `kind` of the cause is one of these values:
 
+- `END_TIME_REACHED`: the embargo reached its end time
 - `THREAT_SIGNAL`, with the signals `P`, `X` or `A`
 - `FIX_READY`, with the vendors whose readiness made the quorum
 - `FIX_DEPLOYED`
 - `OTHER`
 
-Every cause is `EARLY`, and an `END_TIME_REACHED` termination has none.
-The termination message carries the what as `content` and the why as `terminationCause`.
+Every cause except `END_TIME_REACHED` means that the embargo ended early.
+The termination message, `Update(EmbargoEvent{status: TERMINATED, termination})`, carries the cause in the embargo's `termination`.
+A termination message with no cause is refused.
 
 ```python exec="true" idprefix=""
 from vultron.metadata.specs.docs_render import requirement_callout; print(requirement_callout("EMB-13-004", "EMB-13-009", "EMB-13-010", "EMB-13-011", "EMB-13-005", "EMB-13-012", "EMB-13-013", "EMB-13-014", "EMB-13-015", "EMB-13-016", "EMB-13-017"))
@@ -175,24 +176,23 @@ A participant does not put the case into Exited by deciding to stop observing th
 A participant can instead withdraw its own consent, report that it intends to exit, propose a shorter embargo, or propose an earlier end date.
 The CASE_MANAGER then terminates the embargo and records the termination ([§11.2 Embargo Revision and Termination Cascades](interactions.md#112-embargo-revision-and-termination-cascades)).
 An early termination takes Case Owner authorization by default, on the same terms as any other change to canonical case state ([§11.3 Status Adoption: One Authorization Gate](interactions.md#113-status-adoption-one-authorization-gate)).
-The one exception is an embargo whose end time has passed: the CASE_MANAGER itself terminates it, with the reason `END_TIME_REACHED`.
+The one exception is an embargo whose end time has passed: the CASE_MANAGER itself terminates it, with the cause `END_TIME_REACHED`.
 
 ```python exec="true" idprefix=""
 from vultron.metadata.specs.docs_render import requirement_callout; print(requirement_callout("CM-02-005", "EMB-13-003", "EMB-13-006", "EMB-13-007", "EMB-13-008", "EMB-14-001", "EMB-14-005", "EMB-14-006"))
 ```
 
 **Termination once P, X or A is canonical.**
-The Case Owner uses its authority over this termination when the reported value is adopted, not after.
-Adopting a P, X or A value is the one authorization, and the CASE_MANAGER act that adopts the value also ends the embargo ([§11.3 Status Adoption: One Authorization Gate](interactions.md#113-status-adoption-one-authorization-gate), ADR-0210).
-So the Case Owner cannot keep an embargo once one of these values is canonical, and there is no decision to keep the embargo to record.
-A policy that must delay the termination decides at adoption, by not adopting the value yet.
-Attacks Observed differs from Public Aware and Exploit Public only at adoption: the CASE_MANAGER is recommended, not required, to adopt an A value and end the embargo.
+For P and X, the Case Owner uses its authority over this termination when the reported value is adopted, not after.
+Adopting a P, X or A value is the one authorization, and the CASE_MANAGER act that adopts a P or X value also ends the embargo ([§11.3 Status Adoption: One Authorization Gate](interactions.md#113-status-adoption-one-authorization-gate), ADR-0210).
+So the Case Owner cannot keep an embargo once P or X is canonical, and there is no decision to keep the embargo to record.
+A policy that must delay that termination decides at adoption, by not adopting the value yet.
+Attacks Observed differs: attacks can be seen while the vul is not public, so an adopted A value does not make the embargo moot.
+The CASE_MANAGER is recommended, not required, to end the embargo when it adopts an A value (ADR-0226).
 
 ```python exec="true" idprefix=""
-from vultron.metadata.specs.docs_render import requirement_callout; print(requirement_callout("RSH-03-001", "CSB-12-001", "CSB-13-002", "CSB-14-001"))
+from vultron.metadata.specs.docs_render import requirement_callout; print(requirement_callout("RSH-03-001", "VP-09-003", "CSB-12-001", "CSB-13-002", "CSB-14-001"))
 ```
-
-{% include-markdown "./_oq-delegated-embargo-activation.md" %}
 
 **Embargo duration selection.**
 Where several proposals are outstanding, the protocol recommends that participants accept the shortest and propose the remainder as revisions.

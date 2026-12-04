@@ -179,7 +179,9 @@ def bridge(dl: SqliteDataLayer) -> BTBridge:
 
 
 class TestStoreReportNode:
-    def test_stores_report_in_dl(self, dl, bridge):
+    def test_stores_report_in_dl(
+        self, dl: SqliteDataLayer, bridge: BTBridge
+    ) -> None:
         """StoreReportNode persists a VulnerabilityReport → SUCCESS."""
         report = make(CoreReport, id_=REPORT_ID)
         node = StoreReportNode(report_id=REPORT_ID, report_obj=report)
@@ -189,7 +191,9 @@ class TestStoreReportNode:
         stored = dl.read(REPORT_ID)
         assert stored is not None
 
-    def test_idempotent_second_store(self, dl, bridge):
+    def test_idempotent_second_store(
+        self, dl: SqliteDataLayer, bridge: BTBridge
+    ) -> None:
         """StoreReportNode is idempotent — second call is a no-op SUCCESS."""
         report = make(CoreReport, id_=REPORT_ID)
         dl.create(report)  # pre-store
@@ -198,7 +202,12 @@ class TestStoreReportNode:
         result = run_tree(bridge, tree=node, actor_id=ACTOR_ID)
         assert result.status == Status.SUCCESS
 
-    def test_no_report_obj_succeeds_with_warning(self, dl, bridge, caplog):
+    def test_no_report_obj_succeeds_with_warning(
+        self,
+        dl: SqliteDataLayer,
+        bridge: BTBridge,
+        caplog: pytest.LogCaptureFixture,
+    ) -> None:
         """StoreReportNode with report_obj=None logs warning → SUCCESS."""
         node = StoreReportNode(report_id=REPORT_ID, report_obj=None)
         with caplog.at_level(logging.WARNING):
@@ -207,7 +216,7 @@ class TestStoreReportNode:
         assert result.status == Status.SUCCESS
         assert dl.read(REPORT_ID) is None
 
-    def test_empty_report_id_is_no_op(self, bridge):
+    def test_empty_report_id_is_no_op(self, bridge: BTBridge) -> None:
         """StoreReportNode with empty report_id is a no-op SUCCESS."""
         node = StoreReportNode(
             report_id="", report_obj=make(CoreReport, id_=REPORT_ID)
@@ -225,7 +234,9 @@ class TestCreateParticipantStatusNodeClosed:
     """CreateParticipantStatusNode(rm_state=RM.CLOSED) replaces the deleted
     TransitionCaseParticipantRMtoClosed bypass node (ADR-0089 AC-4)."""
 
-    def test_transitions_rm_to_closed(self, dl, bridge):
+    def test_transitions_rm_to_closed(
+        self, dl: SqliteDataLayer, bridge: BTBridge
+    ) -> None:
         """Participant RM → CLOSED when case found for report."""
         from vultron.core.behaviors.case.nodes.participant.status import (
             CreateParticipantStatusNode,
@@ -250,7 +261,12 @@ class TestCreateParticipantStatusNodeClosed:
         participant = cast(CaseParticipant, dl.read(p_id))
         assert participant.participant_statuses[-1].rm.state == RM.CLOSED
 
-    def test_no_case_id_fails(self, dl, bridge, caplog):
+    def test_no_case_id_fails(
+        self,
+        dl: SqliteDataLayer,
+        bridge: BTBridge,
+        caplog: pytest.LogCaptureFixture,
+    ) -> None:
         """No ``/case_id`` on the blackboard → WARNING logged, FAILURE returned."""
         from vultron.core.behaviors.case.nodes.participant.status import (
             CreateParticipantStatusNode,
@@ -275,7 +291,9 @@ class TestCreateParticipantStatusNodeClosed:
         ]
         assert any("no case_id" in m.lower() for m in warn_msgs)
 
-    def test_participant_absent_from_case_fails(self, dl, bridge):
+    def test_participant_absent_from_case_fails(
+        self, dl: SqliteDataLayer, bridge: BTBridge
+    ) -> None:
         """Case present but actor not a participant → FAILURE."""
         from vultron.core.behaviors.case.nodes.participant.status import (
             CreateParticipantStatusNode,
@@ -307,7 +325,9 @@ class TestCreateParticipantStatusNodeInvalid:
     """CreateParticipantStatusNode(rm_state=RM.INVALID) replaces the deleted
     TransitionCaseParticipantRMtoInvalid bypass node (ADR-0089 AC-4)."""
 
-    def test_transitions_rm_to_invalid(self, dl, bridge):
+    def test_transitions_rm_to_invalid(
+        self, dl: SqliteDataLayer, bridge: BTBridge
+    ) -> None:
         """Participant RM → INVALID when case found for report."""
         from vultron.core.behaviors.case.nodes.participant.status import (
             CreateParticipantStatusNode,
@@ -332,7 +352,12 @@ class TestCreateParticipantStatusNodeInvalid:
         participant = cast(CaseParticipant, dl.read(p_id))
         assert participant.participant_statuses[-1].rm.state == RM.INVALID
 
-    def test_no_case_id_fails(self, dl, bridge, caplog):
+    def test_no_case_id_fails(
+        self,
+        dl: SqliteDataLayer,
+        bridge: BTBridge,
+        caplog: pytest.LogCaptureFixture,
+    ) -> None:
         """No ``/case_id`` on the blackboard → WARNING logged, FAILURE returned."""
         from vultron.core.behaviors.case.nodes.participant.status import (
             CreateParticipantStatusNode,
@@ -357,7 +382,9 @@ class TestCreateParticipantStatusNodeInvalid:
         ]
         assert any("no case_id" in m.lower() for m in warn_msgs)
 
-    def test_participant_absent_from_case_fails(self, dl, bridge):
+    def test_participant_absent_from_case_fails(
+        self, dl: SqliteDataLayer, bridge: BTBridge
+    ) -> None:
         """Case present but actor not a participant → FAILURE."""
         from vultron.core.behaviors.case.nodes.participant.status import (
             CreateParticipantStatusNode,
@@ -466,7 +493,9 @@ def _make_invalidate_report_event() -> InvalidateReportReceivedEvent:
 
 
 class TestCreateReportReceivedTree:
-    def test_happy_path_stores_report_and_activity(self, dl):
+    def test_happy_path_stores_report_and_activity(
+        self, dl: SqliteDataLayer
+    ) -> None:
         """Full BT stores the VulnerabilityReport and intake archives the activity."""
         event = _make_create_report_event()
         tree = create_report_received_tree(event)
@@ -477,7 +506,7 @@ class TestCreateReportReceivedTree:
         assert dl.read(REPORT_ID) is not None
         assert _archived_by_intake(dl, ACTIVITY_ID)
 
-    def test_idempotent_run_succeeds(self, dl):
+    def test_idempotent_run_succeeds(self, dl: SqliteDataLayer) -> None:
         """Second BT execution is idempotent — no-op SUCCESS."""
         event = _make_create_report_event()
         bridge = BTBridge(datalayer=dl)
@@ -491,7 +520,7 @@ class TestCreateReportReceivedTree:
 
 
 class TestCreateReportReceivedUseCase:
-    def test_use_case_stores_report_and_activity(self):
+    def test_use_case_stores_report_and_activity(self) -> None:
         """Use case delegates to BT; report and activity are persisted."""
         dl = SqliteDataLayer(
             "sqlite:///:memory:",
@@ -503,7 +532,7 @@ class TestCreateReportReceivedUseCase:
         assert dl.read(REPORT_ID) is not None
         assert _archived_by_intake(dl, ACTIVITY_ID)
 
-    def test_use_case_is_idempotent(self):
+    def test_use_case_is_idempotent(self) -> None:
         """Calling use case twice does not raise and stays consistent."""
         dl = SqliteDataLayer(
             "sqlite:///:memory:",
@@ -523,7 +552,7 @@ class TestCreateReportReceivedUseCase:
 
 
 class TestAckReportReceivedTree:
-    def test_happy_path_archives_activity(self, dl):
+    def test_happy_path_archives_activity(self, dl: SqliteDataLayer) -> None:
         """Full BT archives the AckReport activity via intake → SUCCESS."""
         _record_offer_to_sender(dl)
         event = _make_ack_report_event()
@@ -536,7 +565,9 @@ class TestAckReportReceivedTree:
         assert result.status == Status.SUCCESS
         assert _archived_by_intake(dl, ACTIVITY_ID)
 
-    def test_does_not_create_participant_status(self, dl):
+    def test_does_not_create_participant_status(
+        self, dl: SqliteDataLayer
+    ) -> None:
         """AckReportReceivedBT must NOT create standalone ParticipantStatus."""
         _record_offer_to_sender(dl)
         event = _make_ack_report_event()
@@ -552,7 +583,7 @@ class TestAckReportReceivedTree:
             "ParticipantStatus records"
         )
 
-    def test_idempotent_run_succeeds(self, dl):
+    def test_idempotent_run_succeeds(self, dl: SqliteDataLayer) -> None:
         """Second BT execution is idempotent — no-op SUCCESS."""
         _record_offer_to_sender(dl)
         event = _make_ack_report_event()
@@ -568,7 +599,7 @@ class TestAckReportReceivedTree:
 
 
 class TestAckReportReceivedUseCase:
-    def test_use_case_archives_activity(self):
+    def test_use_case_archives_activity(self) -> None:
         """Use case delegates to BT; intake archives the activity."""
         dl = SqliteDataLayer(
             "sqlite:///:memory:",
@@ -580,7 +611,7 @@ class TestAckReportReceivedUseCase:
 
         assert _archived_by_intake(dl, ACTIVITY_ID)
 
-    def test_use_case_does_not_create_participant_status(self):
+    def test_use_case_does_not_create_participant_status(self) -> None:
         """Use case must NOT create standalone ParticipantStatus records."""
         dl = SqliteDataLayer(
             "sqlite:///:memory:",
@@ -593,7 +624,7 @@ class TestAckReportReceivedUseCase:
         all_statuses = dl.get_all("ParticipantStatus")
         assert all_statuses == []
 
-    def test_use_case_refuses_a_sender_the_offer_was_not_sent_to(self):
+    def test_use_case_refuses_a_sender_the_offer_was_not_sent_to(self) -> None:
         """No record of the Offer naming the sender: REFUSED (RMB-08-004)."""
         dl = SqliteDataLayer(
             "sqlite:///:memory:",
@@ -618,7 +649,7 @@ class TestAckReportReceivedUseCase:
 class TestCloseReportReceivedUseCase:
     @pytest.mark.spec("CM-23-019")
     @pytest.mark.spec("CLP-10-018")
-    def test_use_case_refuses_a_close_on_a_case(self):
+    def test_use_case_refuses_a_close_on_a_case(self) -> None:
         """A ``Reject(Offer(VulnerabilityReport))`` for a case's report is refused.
 
         The use case refuses it at a door, before intake records it.
@@ -642,7 +673,9 @@ class TestCloseReportReceivedUseCase:
         participant = cast(CaseParticipant, dl.read(p_id))
         assert participant.participant_statuses[-1].rm.state == RM.INVALID
 
-    def test_use_case_warns_when_no_case(self, caplog):
+    def test_use_case_warns_when_no_case(
+        self, caplog: pytest.LogCaptureFixture
+    ) -> None:
         """Use case ledgers WARNING when no case is found for the report.
 
         The BT now returns FAILURE rather than soft-passing (ISSUE-2548), so the
@@ -676,7 +709,9 @@ class TestCloseReportReceivedUseCase:
 class TestInvalidateReportReceivedTree:
     @pytest.mark.spec("HP-01-039")
     @pytest.mark.spec("RSH-08-003")
-    def test_a_replica_refuses_it_at_the_path_stage(self, dl):
+    def test_a_replica_refuses_it_at_the_path_stage(
+        self, dl: SqliteDataLayer
+    ) -> None:
         """A replica refuses the TentativeReject before intake.
 
         RSH-08-003 (#3814): ``ACTOR_ID`` is an ordinary participant, not the
@@ -690,7 +725,6 @@ class TestInvalidateReportReceivedTree:
         event = _make_invalidate_report_event()
         tree = create_invalidate_report_received_tree(
             event,
-            case_id=CASE_ID,
             sender_rule=InvalidateReportReceivedUseCase.sender_entitlement,
         )
         bridge = BTBridge(datalayer=dl)
@@ -708,7 +742,9 @@ class TestInvalidateReportReceivedTree:
         participant = cast(CaseParticipant, dl.read(p_id))
         assert participant.participant_statuses[-1].rm.state == RM.RECEIVED
 
-    def test_no_case_fails_before_recording_the_activity(self, dl, caplog):
+    def test_no_case_fails_before_recording_the_activity(
+        self, dl: SqliteDataLayer, caplog: pytest.LogCaptureFixture
+    ) -> None:
         """No case linked to report → BT FAILURE, but the activity is stored.
 
         Previously this soft-passed to SUCCESS.  The RM transition never
@@ -719,7 +755,6 @@ class TestInvalidateReportReceivedTree:
         event = _make_invalidate_report_event()
         tree = create_invalidate_report_received_tree(
             event,
-            case_id=None,
             sender_rule=InvalidateReportReceivedUseCase.sender_entitlement,
         )
         bridge = BTBridge(datalayer=dl)
@@ -738,7 +773,9 @@ class TestInvalidateReportReceivedTree:
         # outcome stage leaves its receipt stub (CLP-10-010, CLP-10-018).
         assert not _archived_by_intake(dl, ACTIVITY_ID)
 
-    def test_a_replica_refuses_every_redelivery(self, dl):
+    def test_a_replica_refuses_every_redelivery(
+        self, dl: SqliteDataLayer
+    ) -> None:
         """Each delivery to a replica is refused alike, and RM never moves."""
         _setup_case_with_participant(dl, REPORT_ID, ACTOR_ID, RM.RECEIVED)
         event = _make_invalidate_report_event()
@@ -747,7 +784,6 @@ class TestInvalidateReportReceivedTree:
         for _ in range(2):
             tree = create_invalidate_report_received_tree(
                 event,
-                case_id=CASE_ID,
                 sender_rule=InvalidateReportReceivedUseCase.sender_entitlement,
             )
             result = run_tree(
@@ -762,7 +798,7 @@ class TestInvalidateReportReceivedTree:
 
 class TestInvalidateReportReceivedUseCase:
     @pytest.mark.spec("HP-01-005")
-    def test_use_case_refuses_it_at_a_replica(self):
+    def test_use_case_refuses_it_at_a_replica(self) -> None:
         """A non-manager receiver refuses it and writes no RM state.
 
         RSH-08-003 (#3814): the transition at the CASE_MANAGER is covered
@@ -785,7 +821,9 @@ class TestInvalidateReportReceivedUseCase:
         participant = cast(CaseParticipant, dl.read(p_id))
         assert participant.participant_statuses[-1].rm.state == RM.RECEIVED
 
-    def test_use_case_warns_when_no_case(self, caplog):
+    def test_use_case_warns_when_no_case(
+        self, caplog: pytest.LogCaptureFixture
+    ) -> None:
         """Use case ledgers WARNING when no case is found for the report.
 
         The BT now returns FAILURE rather than soft-passing (ISSUE-2548), so the
@@ -808,7 +846,9 @@ class TestInvalidateReportReceivedUseCase:
         )
 
 
-def test_report_verdict_tree_runs_case_clock_decisions_after_sender_guard():
+def test_report_verdict_tree_runs_case_clock_decisions_after_sender_guard() -> (
+    None
+):
     """A TentativeReject(Offer(VulnerabilityReport)) tree checks the addressee
     (HP-01-005), picks the receiver's path (HP-01-035), resolves the case,
     checks the sender, judges the sender's number in its order, then runs
@@ -821,16 +861,18 @@ def test_report_verdict_tree_runs_case_clock_decisions_after_sender_guard():
     """
     tree = create_invalidate_report_received_tree(
         _make_invalidate_report_event(),
-        case_id=CASE_ID,
         sender_rule=InvalidateReportReceivedUseCase.sender_entitlement,
     )
-    assert [c.name for c in tree.children[:11]] == [
+    assert [c.name for c in tree.children[:12]] == [
         "ActivityAddressedToReceiverNode",
         "ActivityNotSeenBeforeNode",
+        "FindCaseForReport",
         "ReceivedPathNode",
         "CaseOpenToExternalWrites",
         "RequireCaseForReport",
-        "SenderIsParticipantNode",
+        # The composed SenderRuleGuard, in the stage that answers a refused
+        # participant (CLP-10-085).
+        "SenderGuardStage",
         "IntakeReceivedActivityNode",
         "LedgerPositionIfCaseManager",
         "SenderSequenceIfCaseManager",

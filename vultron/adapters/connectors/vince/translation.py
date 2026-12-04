@@ -46,6 +46,7 @@ from vultron.core.models.case_status import CaseStatus
 from vultron.core.models.embargo_event import EmbargoEvent
 from vultron.core.models.events.base import MessageSemantics
 from vultron.core.models.participant_status import ParticipantStatus
+from vultron.core.models.status_history import status_history_id
 
 ADD_STATUS = MessageSemantics.ADD_PARTICIPANT_STATUS_TO_PARTICIPANT
 
@@ -240,7 +241,10 @@ class CaseTranslation:
                 source_record=source_record,
                 label=label,
                 rules=list(rules),
-                target=self.ids.participant(participant.actor),
+                # The participant's status history (ADR-0204).
+                target=status_history_id(
+                    self.ids.participant(participant.actor)
+                ),
             )
         )
 
@@ -296,7 +300,7 @@ class CaseTranslation:
         rules: Sequence[str],
         statuses: Sequence[str],
     ) -> Act:
-        """The ``Create(CaseParticipant)`` by *actor* that seats
+        """The ``Add(CaseParticipant, target=<case>)`` by *actor* that seats
         *participant*, carrying a status for each RM state in *statuses*."""
         self.participants[participant.actor] = participant
         for rm in statuses:
@@ -307,8 +311,8 @@ class CaseTranslation:
         act = self.act(
             Act(
                 at=at,
-                semantic_type=MessageSemantics.CREATE_CASE_PARTICIPANT,
-                activity_type="Create",
+                semantic_type=MessageSemantics.ADD_CASE_PARTICIPANT_TO_CASE,
+                activity_type="Add",
                 actor=actor,
                 object_=self.participant_record(participant, name, at),
                 source_record=source_record,

@@ -175,7 +175,7 @@ def entry_reflected_by_case_copy(
     entry is.  A replica in step with its chain stores each new entry past
     its position, so this is ``False`` for it.
     """
-    case = dl.read_case(entry.case_id)
+    case = dl.read_case(entry.context)
     if case is None:
         return False
     position = case.ledger_position
@@ -200,7 +200,7 @@ def entry_conflicts_with_case_position(
     position carry no hash the case names, so a divergence among them shows
     here, when the chain reaches the position.
     """
-    case = dl.read_case(entry.case_id)
+    case = dl.read_case(entry.context)
     if case is None:
         return False
     position = case.ledger_position
@@ -228,12 +228,12 @@ def _named_by(case: VulnerabilityCase) -> set[str]:
     named |= {
         str(i) for ref in case.case_statuses if (i := _as_id(ref)) is not None
     }
-    named |= {entry.embargo_id for entry in case.embargo_register}
+    named |= {embargo.id_ for embargo in case.embargo_register}
     named |= {str(v) for v in case.pending_embargo_proposal_index.values()}
     return named
 
 
-def _names_its_case(value: dict[str, Any], key: str, child: Any) -> bool:
+def _names_its_case(value: dict[str, Any], key: str, child: object) -> bool:
     """Whether *child*, *value*'s ``object``, is a case the act only names.
 
     Such an act's case is its typed reference (ADR-0165).  One from another
@@ -248,7 +248,7 @@ def _names_its_case(value: dict[str, Any], key: str, child: Any) -> bool:
     )
 
 
-def _snapshot_objects(value: Any) -> Iterator[dict[str, Any]]:
+def _snapshot_objects(value: object) -> Iterator[dict[str, Any]]:
     """Every object dict, with an id and a type, inside *value*.
 
     The case an act only names is not descended into
@@ -284,7 +284,7 @@ def records_a_reflected_entry_adds(
     left out; one that does not validate as its type is left out with a
     WARNING.
     """
-    case = dl.read_case(entry.case_id)
+    case = dl.read_case(entry.context)
     if case is None:
         return []
     named = _named_by(case)

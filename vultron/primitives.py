@@ -30,7 +30,9 @@ This module MUST NOT import from ``vultron.core``, ``vultron.config``,
 """
 
 import re
-from typing import Annotated
+from collections import Counter
+from dataclasses import dataclass
+from typing import Annotated, TypeVar
 
 from pydantic import AfterValidator
 
@@ -129,9 +131,39 @@ so a value that skipped normalisation fails where it is built rather than
 storing the other spelling (ARCH-10-001).
 """
 
+_T = TypeVar("_T")
+
+
+@dataclass(frozen=True)
+class UniqueBy:
+    """A list validator: no two items share the value of attribute *key*.
+
+    Used as ``Annotated[list[Model], AfterValidator(UniqueBy("key", rule))]``,
+    so the constraint is data an exporter can read and carry, not a closure
+    it must drop.  *rule* names the requirement the refusal cites.
+
+    Raises:
+        ValueError: naming each value more than one item holds.
+    """
+
+    key: str
+    rule: str
+
+    def __call__(self, items: list[_T]) -> list[_T]:
+        counts = Counter(getattr(item, self.key) for item in items)
+        shared = [value for value, count in counts.items() if count > 1]
+        if shared:
+            raise ValueError(
+                f"each item's {self.key} must be unique; more than one item"
+                f" holds {', '.join(map(repr, shared))} ({self.rule})"
+            )
+        return items
+
+
 __all__ = [
     "NonEmptyString",
     "NormalisedActorId",
+    "UniqueBy",
     "UriString",
     "is_blank_string",
     "normalise_actor_id",

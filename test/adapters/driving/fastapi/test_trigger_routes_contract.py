@@ -30,6 +30,12 @@ of the shared path, so they are asserted here once per registry row
 - **Flush after dispatch (TRIG-07-001, TRIG-01-004).**  Exactly one outbox
   flush per trigger run is queued for the addressed actor's store, after the
   dispatcher has returned, and the response is ``202`` (TRIG-01-002).
+- **Full case id (ADR-0032, BT-25-007).**  A case-scoped request reaches the
+  dispatcher naming a stored case by its full id, whether the client sent the
+  full id or the short id, and a reference to no stored case is refused before
+  the dispatcher with the structured 404 a trigger raises for an unknown case.
+  The canned dispatcher refuses any case-scoped request that does not name a
+  stored case's full id, so every contract test below also checks this.
 
 The dispatcher here is a hand-written ``TriggerDispatcher`` that returns a
 canned instance of the row's result type with every optional key ``None`` —
@@ -45,17 +51,22 @@ reason.
 
 from __future__ import annotations
 
+import importlib
+from collections.abc import Iterator
 from datetime import UTC, datetime, timedelta
-from typing import Any
+from typing import Any, Never
 from unittest.mock import AsyncMock, patch
 
 import pytest
 from fastapi import FastAPI
+from fastapi.routing import APIRoute
 from fastapi.testclient import TestClient
+from httpx2 import Response
 
 from test.adapters.driving.fastapi.test_trigger_registry_routes import (
     trigger_routes,
 )
+from test.support.objects import make
 from test.support.trigger_routes import (
     build_prototype_app,
 )
@@ -68,6 +79,7 @@ from vultron.adapters.driving.fastapi.deps import (
     get_trigger_dl,
     outbox_store,
 )
+from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.use_case_result import (
     ActivityResult,
     CaseResult,
@@ -81,16 +93,25 @@ from vultron.core.models.use_case_result import (
 from vultron.core.ports.case_outbox import CaseOutboxPersistence
 from vultron.core.ports.trigger_dispatcher import TriggerDispatcher
 from vultron.core.states.cs import CS_vf
+from vultron.core.use_cases.triggers._helpers import resolve_case
+from vultron.core.use_cases.triggers.request_bodies import CaseTriggerRequest
 from vultron.core.use_cases.triggers.requests import (
     AddOnBehalfStatusTriggerRequest,
     ResultT_co,
     TriggerRequest,
     result_type_of,
 )
+from vultron.errors import VultronNotFoundError
 from vultron.trigger_registry import TriggerEntry, entries
+from vultron.wire.as2.vocab.base.objects.actors import as_Service
 
 _ACTOR = "urn:uuid:3833a9b0-0000-4000-8000-000000000001"
 _CASE = "https://example.org/cases/c1"
+#: A case a client names by its short id (surrogate key, the id's last
+#: segment).  A trigger body's ``case_id`` is a ``UriString``, so only a short
+#: id with a scheme-like prefix gets past the body; a bare ``c1`` is a 422.
+_SHORT_NAMED_CASE = "https://example.org/cases/VU:42"
+_CASE_SHORT_ID = "VU:42"
 _OTHER = "https://example.org/actors/other"
 _FUTURE = (datetime.now(UTC) + timedelta(days=30)).isoformat()
 
@@ -113,9 +134,49 @@ _BODIES: dict[str, dict[str, Any]] = {
     "engage-case": {"case_id": _CASE},
     "defer-case": {"case_id": _CASE},
     "leave-case": {"case_id": _CASE},
+    "remove-participant": {"case_id": _CASE, "participant_actor_id": _OTHER},
+    "reinstate-participant": {
+        "case_id": _CASE,
+        "participant_actor_id": _OTHER,
+    },
     "add-object-to-case": {"case_id": _CASE, "object_id": "urn:uuid:obj"},
     "create-case": {"name": "Case", "content": "Content"},
     "add-report-to-case": {"case_id": _CASE, "report_id": "urn:uuid:report"},
+    "offer-vulnerability-item-to-case": {"case_id": _CASE, "name": "Item"},
+    "offer-case-reference-to-case": {
+        "case_id": _CASE,
+        "url": {"href": "https://example.org/advisories/a1"},
+    },
+    "offer-vulnerability-item-update": {
+        "case_id": _CASE,
+        "item_id": "urn:uuid:item",
+        "name": "Item",
+    },
+    "offer-product-to-participant": {
+        "case_id": _CASE,
+        "participant_id": "urn:uuid:participant",
+        "name": "Product",
+    },
+    "offer-product-update": {
+        "case_id": _CASE,
+        "product_id": "urn:uuid:product",
+        "name": "Product",
+    },
+    "add-product-status": {
+        "case_id": _CASE,
+        "participant_id": "urn:uuid:participant",
+        "product_id": "urn:uuid:product",
+        "vulnerability_item_id": "urn:uuid:item",
+        "product_status": ["known_affected"],
+    },
+    "accept-case-content-offer": {
+        "case_id": _CASE,
+        "offer_id": "urn:uuid:offer",
+    },
+    "reject-case-content-offer": {
+        "case_id": _CASE,
+        "offer_id": "urn:uuid:offer",
+    },
     "propose-embargo": {"case_id": _CASE, "end_time": _FUTURE},
     "accept-embargo": {"case_id": _CASE},
     "reject-embargo": {"case_id": _CASE},
@@ -203,9 +264,15 @@ _RESULT_TYPES = sorted(_CANNED, key=lambda t: t.__name__)
 
 
 class _CannedDispatcher:
-    """A ``TriggerDispatcher`` that records each call and answers canned."""
+    """A ``TriggerDispatcher`` that records each call and answers canned.
 
-    def __init__(self) -> None:
+    It stands in for the trigger use case, so it also holds the edge to its
+    promise: a case-scoped request it receives names a case *store* holds, by
+    that case's full id (the ``/case_id`` seed, BT-25-007).
+    """
+
+    def __init__(self, store: SqliteDataLayer) -> None:
+        self._store = store
         self.calls: list[
             tuple[TriggerRequest[Any], CaseOutboxPersistence]
         ] = []
@@ -215,6 +282,10 @@ class _CannedDispatcher:
         request: TriggerRequest[ResultT_co],
         dl: CaseOutboxPersistence,
     ) -> ResultT_co:
+        if isinstance(request, CaseTriggerRequest):
+            held = self._store.read(request.case_id)
+            assert isinstance(held, VulnerabilityCase), request.case_id
+            assert held.id_ == request.case_id
         self.calls.append((request, dl))
         result = _CANNED[result_type_of(type(request))]
         # The canned instance *is* the bound type: ``_CANNED`` is keyed by it.
@@ -242,24 +313,27 @@ def route_paths(app: FastAPI) -> dict[tuple[Any, str], str]:
 
 
 @pytest.fixture
-def store():
+def store() -> Iterator[SqliteDataLayer]:
+    """The addressed actor's store: the actor and the case every body names."""
     reset_datalayer(_ACTOR)
     dl = SqliteDataLayer("sqlite:///:memory:", actor_id=_ACTOR)
     dl.clear_all()
+    dl.create(make(as_Service, id_=_ACTOR, name="Actor"))
+    _store_case(dl, _CASE)
     yield dl
     dl.close()
     reset_datalayer(_ACTOR)
 
 
 @pytest.fixture
-def dispatcher() -> _CannedDispatcher:
-    return _CannedDispatcher()
+def dispatcher(store: SqliteDataLayer) -> _CannedDispatcher:
+    return _CannedDispatcher(store)
 
 
 @pytest.fixture
 def client(
     app: FastAPI, store: SqliteDataLayer, dispatcher: _CannedDispatcher
-):
+) -> Iterator[TestClient]:
     app.dependency_overrides[get_trigger_dl] = lambda: store
     app.dependency_overrides[get_trigger_dispatcher] = lambda: dispatcher
     yield TestClient(app)
@@ -267,14 +341,36 @@ def client(
 
 
 @pytest.fixture
-def flush():
+def flush() -> Iterator[AsyncMock]:
     with patch(_FLUSH, new_callable=AsyncMock) as mocked:
         yield mocked
 
 
-def _post(client: TestClient, route_paths, row: TriggerEntry):
+def _post(
+    client: TestClient,
+    route_paths: dict[tuple[Any, str], str],
+    row: TriggerEntry,
+    case_id: str | None = None,
+) -> Response:
+    """POST the row's minimal body, naming *case_id* in place of ``_CASE``."""
     path = route_paths[(row.exposure, row.verb)].replace("{actor_id}", _ACTOR)
-    return client.post(path, json=_BODIES[row.verb])
+    body = _BODIES[row.verb]
+    if case_id is not None:
+        body = {k: case_id if v == _CASE else v for k, v in body.items()}
+    return client.post(path, json=body)
+
+
+def _store_case(store: SqliteDataLayer, case_id: str) -> None:
+    store.create(
+        make(VulnerabilityCase, id_=case_id, name="Case", attributed_to=_ACTOR)
+    )
+
+
+def _case_rows() -> list[TriggerEntry]:
+    """The rows whose request names a case (``CaseTriggerRequest``)."""
+    return [
+        r for r in _rows() if issubclass(r.request_model, CaseTriggerRequest)
+    ]
 
 
 # ---------------------------------------------------------------------------
@@ -309,7 +405,10 @@ def test_canned_instance_is_exactly_its_type(
 @pytest.mark.spec("TRIG-01-002")
 @pytest.mark.parametrize("row", _rows(), ids=_ids)
 def test_route_answers_202_with_exactly_the_rows_keys(
-    client, route_paths, flush, row: TriggerEntry
+    client: TestClient,
+    route_paths: dict[tuple[Any, str], str],
+    flush: AsyncMock,
+    row: TriggerEntry,
 ) -> None:
     """``set(response.json()) == expected_keys``, nulls included.
 
@@ -335,7 +434,10 @@ def test_route_answers_202_with_exactly_the_rows_keys(
     ids=_ids,
 )
 def test_null_valued_keys_are_still_emitted(
-    client, route_paths, flush, row: TriggerEntry
+    client: TestClient,
+    route_paths: dict[tuple[Any, str], str],
+    flush: AsyncMock,
+    row: TriggerEntry,
 ) -> None:
     """A key the use case left ``None`` reaches the client as ``null``.
 
@@ -350,7 +452,8 @@ def test_null_valued_keys_are_still_emitted(
     }
     assert null_keys, row.result_type.__name__
     for key in null_keys:
-        assert key in body and body[key] is None, (key, body)
+        assert key in body, (key, body)
+        assert body[key] is None, (key, body)
 
 
 @pytest.mark.spec("TRIG-06-001")
@@ -358,7 +461,12 @@ def test_null_valued_keys_are_still_emitted(
 @pytest.mark.spec("TRIG-12-004")
 @pytest.mark.parametrize("row", _rows(), ids=_ids)
 def test_dispatcher_receives_the_rows_request_over_the_addressed_store(
-    client, route_paths, flush, dispatcher: _CannedDispatcher, store, row
+    client: TestClient,
+    route_paths: dict[tuple[Any, str], str],
+    flush: AsyncMock,
+    dispatcher: _CannedDispatcher,
+    store: SqliteDataLayer,
+    row: TriggerEntry,
 ) -> None:
     """The route builds the row's request from the body plus the path actor and
     hands it, with the ``get_trigger_dl`` store, to the dispatcher."""
@@ -375,7 +483,11 @@ def test_dispatcher_receives_the_rows_request_over_the_addressed_store(
 @pytest.mark.spec("TRIG-01-004")
 @pytest.mark.parametrize("row", _rows(), ids=_ids)
 def test_flush_is_queued_once_per_run_for_the_addressed_actor(
-    client, route_paths, flush: AsyncMock, store, row: TriggerEntry
+    client: TestClient,
+    route_paths: dict[tuple[Any, str], str],
+    flush: AsyncMock,
+    store: SqliteDataLayer,
+    row: TriggerEntry,
 ) -> None:
     """One background flush per trigger run, ``(actor_id, store)``, and no
     third positional (that slot is ``emitter`` — see
@@ -391,13 +503,18 @@ def test_flush_is_queued_once_per_run_for_the_addressed_actor(
 @pytest.mark.spec("TRIG-07-001")
 @pytest.mark.parametrize("row", _rows(), ids=_ids)
 def test_nothing_is_flushed_when_the_dispatcher_raises(
-    app, route_paths, store, flush: AsyncMock, row: TriggerEntry
+    app: FastAPI,
+    route_paths: dict[tuple[Any, str], str],
+    store: SqliteDataLayer,
+    flush: AsyncMock,
+    row: TriggerEntry,
 ) -> None:
     """A trigger that raised flushes nothing; the error is the structured 404."""
-    from vultron.errors import VultronNotFoundError
 
     class _Raising:
-        def trigger(self, request, dl):
+        def trigger(
+            self, request: TriggerRequest[Any], dl: CaseOutboxPersistence
+        ) -> Never:
             raise VultronNotFoundError("Actor", request.actor_id)
 
     app.dependency_overrides[get_trigger_dl] = lambda: store
@@ -414,7 +531,10 @@ def test_nothing_is_flushed_when_the_dispatcher_raises(
 @pytest.mark.spec("TRIG-07-001")
 @pytest.mark.spec("TRIG-01-004")
 def test_two_run_route_flushes_nothing_when_its_second_run_raises(
-    app, route_paths, store, flush: AsyncMock
+    app: FastAPI,
+    route_paths: dict[tuple[Any, str], str],
+    store: SqliteDataLayer,
+    flush: AsyncMock,
 ) -> None:
     """``notify-fix-ready`` dispatches twice; if the second hop raises, the
     first hop's queued flush never runs either.
@@ -425,15 +545,17 @@ def test_two_run_route_flushes_nothing_when_its_second_run_raises(
     the route scheduled one flush after both hops.  This pins that the two-call
     body did not change the failure path.
     """
-    from vultron.errors import VultronNotFoundError
 
     class _SecondCallRaises:
         def __init__(self) -> None:
             self.calls = 0
 
-        def trigger(self, request, dl):
+        def trigger(
+            self, request: TriggerRequest[Any], dl: CaseOutboxPersistence
+        ) -> TriggerResult:
             self.calls += 1
             if self.calls == 2:
+                assert isinstance(request, CaseTriggerRequest)
                 raise VultronNotFoundError("Case", request.case_id)
             return _CANNED[result_type_of(type(request))]
 
@@ -450,12 +572,178 @@ def test_two_run_route_flushes_nothing_when_its_second_run_raises(
     flush.assert_not_awaited()
 
 
-def test_canned_dispatcher_conforms_to_the_port(store) -> None:
+# ---------------------------------------------------------------------------
+# The case reference: resolved to the full id at the edge (ADR-0032)
+# ---------------------------------------------------------------------------
+
+
+#: The trigger routers that build a case request (#6678 AC-1).  The report
+#: routers build none, so they are not listed.
+_CASE_ROUTERS = (
+    "trigger_case",
+    "trigger_embargo",
+    "trigger_actor.invitations",
+    "trigger_actor.ownership",
+    "trigger_actor.recommendations",
+    "demo_triggers.actions",
+)
+
+
+@pytest.mark.parametrize("module_name", _CASE_ROUTERS)
+def test_every_case_router_serves_a_case_scoped_row(
+    route_paths: dict[tuple[Any, str], str], module_name: str
+) -> None:
+    """The case rows below reach every router that builds a case request.
+
+    Each router module's own POST routes are matched against the case rows'
+    mounted paths, so a router whose case routes all left the registry, or
+    stopped building a ``CaseTriggerRequest``, fails here.
+    """
+    module = importlib.import_module(
+        f"vultron.adapters.driving.fastapi.routers.{module_name}"
+    )
+    own = {
+        route.path
+        for route in module.router.routes
+        if isinstance(route, APIRoute) and "POST" in (route.methods or ())
+    }
+    case_paths = [route_paths[(r.exposure, r.verb)] for r in _case_rows()]
+    assert any(path.endswith(tuple(own)) for path in case_paths), own
+
+
+@pytest.mark.spec("BT-25-007")
+@pytest.mark.parametrize("row", _case_rows(), ids=_ids)
+def test_a_short_case_id_reaches_the_dispatcher_as_the_full_id(
+    client: TestClient,
+    route_paths: dict[tuple[Any, str], str],
+    flush: AsyncMock,
+    dispatcher: _CannedDispatcher,
+    store: SqliteDataLayer,
+    row: TriggerEntry,
+) -> None:
+    """A client's short case id is the case's full id in the core request."""
+    _store_case(store, _SHORT_NAMED_CASE)
+    resp = _post(client, route_paths, row, case_id=_CASE_SHORT_ID)
+    assert resp.status_code == 202, resp.text
+    assert len(dispatcher.calls) == _RUNS_PER_VERB.get(row.verb, 1)
+    for request, _ in dispatcher.calls:
+        assert isinstance(request, CaseTriggerRequest)
+        assert request.case_id == _SHORT_NAMED_CASE
+
+
+@pytest.mark.parametrize("row", _case_rows(), ids=_ids)
+def test_a_full_case_id_reaches_the_dispatcher_unchanged(
+    client: TestClient,
+    route_paths: dict[tuple[Any, str], str],
+    flush: AsyncMock,
+    dispatcher: _CannedDispatcher,
+    row: TriggerEntry,
+) -> None:
+    """The edge passes the very request on when it already names the full id."""
+    resp = _post(client, route_paths, row)
+    assert resp.status_code == 202, resp.text
+    assert len(dispatcher.calls) == _RUNS_PER_VERB.get(row.verb, 1)
+    for request, _ in dispatcher.calls:
+        assert isinstance(request, CaseTriggerRequest)
+        assert request.case_id == _CASE
+
+
+@pytest.mark.parametrize("row", _case_rows(), ids=_ids)
+def test_an_unknown_case_is_refused_before_the_dispatcher(
+    client: TestClient,
+    route_paths: dict[tuple[Any, str], str],
+    flush: AsyncMock,
+    dispatcher: _CannedDispatcher,
+    store: SqliteDataLayer,
+    row: TriggerEntry,
+) -> None:
+    """A reference to no stored case gets the trigger's not-found error.
+
+    The body is the one the trigger use case raises for an unknown case
+    (``resolve_case``), so moving the refusal to the edge does not change
+    what the client gets: ``404`` with ``VultronNotFoundError``'s message for
+    the reference as sent.
+    """
+    unknown = "https://example.org/cases/unknown"
+    with pytest.raises(VultronNotFoundError) as raised:
+        resolve_case(unknown, store)
+    resp = _post(client, route_paths, row, case_id=unknown)
+    assert resp.status_code == 404, resp.text
+    assert resp.json() == {
+        "detail": {
+            "status": 404,
+            "error": "NotFound",
+            "message": str(raised.value),
+            "activity_id": None,
+        }
+    }
+    assert str(raised.value) == f"VulnerabilityCase '{unknown}' not found."
+    assert dispatcher.calls == []
+    flush.assert_not_awaited()
+
+
+@pytest.mark.parametrize("row", _case_rows(), ids=_ids)
+def test_an_unknown_actor_is_refused_before_its_case(
+    app: FastAPI,
+    route_paths: dict[tuple[Any, str], str],
+    flush: AsyncMock,
+    dispatcher: _CannedDispatcher,
+    row: TriggerEntry,
+) -> None:
+    """An unknown actor's store holds no case, so the actor is what is missing.
+
+    The trigger use case resolves its actor before its case, so the edge's
+    refusal names the actor too, not the case the empty store cannot hold.
+    """
+    stranger = "urn:uuid:3833a9b0-0000-4000-8000-0000000000ff"
+    reset_datalayer(stranger)
+    empty = SqliteDataLayer("sqlite:///:memory:", actor_id=stranger)
+    empty.clear_all()
+    app.dependency_overrides[get_trigger_dl] = lambda: empty
+    app.dependency_overrides[get_trigger_dispatcher] = lambda: dispatcher
+    try:
+        path = route_paths[(row.exposure, row.verb)].replace(
+            "{actor_id}", stranger
+        )
+        resp = TestClient(app).post(path, json=_BODIES[row.verb])
+    finally:
+        app.dependency_overrides = {}
+        empty.close()
+        reset_datalayer(stranger)
+    assert resp.status_code == 404, resp.text
+    assert resp.json()["detail"]["message"] == f"Actor '{stranger}' not found."
+    assert dispatcher.calls == []
+    flush.assert_not_awaited()
+
+
+@pytest.mark.parametrize("row", _case_rows(), ids=_ids)
+def test_an_ambiguous_short_case_id_is_refused_as_unknown(
+    client: TestClient,
+    route_paths: dict[tuple[Any, str], str],
+    flush: AsyncMock,
+    dispatcher: _CannedDispatcher,
+    store: SqliteDataLayer,
+    row: TriggerEntry,
+) -> None:
+    """A short id two stored cases share names no case, so it is refused."""
+    _store_case(store, _SHORT_NAMED_CASE)
+    _store_case(store, "https://other.example/cases/VU:42")
+    resp = _post(client, route_paths, row, case_id=_CASE_SHORT_ID)
+    assert resp.status_code == 404, resp.text
+    assert resp.json()["detail"]["message"] == (
+        f"VulnerabilityCase '{_CASE_SHORT_ID}' not found."
+    )
+    assert dispatcher.calls == []
+
+
+def test_canned_dispatcher_conforms_to_the_port(
+    store: SqliteDataLayer,
+) -> None:
     """The stub is a ``TriggerDispatcher``: the annotated assignment is the
-    static check (mypy, pyright), and a call through the port-typed name
+    static check (pyright), and a call through the port-typed name
     returns the request's bound result, so the contract tests above exercise
     the same seam the real dispatcher fills."""
-    dispatcher: TriggerDispatcher = _CannedDispatcher()
+    dispatcher: TriggerDispatcher = _CannedDispatcher(store)
     result = dispatcher.trigger(
         AddOnBehalfStatusTriggerRequest(
             actor_id=_ACTOR,

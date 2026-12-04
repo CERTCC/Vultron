@@ -31,7 +31,7 @@ _FIELDS = {
 
 
 @pytest.mark.spec("SYNC-14-001")
-def test_id_is_derived_from_the_case_and_predecessor():
+def test_id_is_derived_from_the_case_and_predecessor() -> None:
     held = HeldLedgerAnnounce.model_validate(_FIELDS)
 
     assert held.id_ == HeldLedgerAnnounce.build_id(_CASE, "a" * 64)
@@ -41,13 +41,13 @@ def test_id_is_derived_from_the_case_and_predecessor():
     )
 
 
-def test_two_predecessors_in_one_case_get_two_ids():
+def test_two_predecessors_in_one_case_get_two_ids() -> None:
     assert HeldLedgerAnnounce.build_id(_CASE, "a" * 64) != (
         HeldLedgerAnnounce.build_id(_CASE, "c" * 64)
     )
 
 
-def test_an_explicit_id_is_replaced_by_the_derived_one():
+def test_an_explicit_id_is_replaced_by_the_derived_one() -> None:
     held = HeldLedgerAnnounce.model_validate(
         {**_FIELDS, "id": "urn:uuid:sender-chosen"}
     )
@@ -65,11 +65,11 @@ def test_an_explicit_id_is_replaced_by_the_derived_one():
         ("case_id", ""),
     ],
 )
-def test_invalid_fields_are_refused(field, value):
+def test_invalid_fields_are_refused(field: str, value: int | str) -> None:
     with pytest.raises(ValidationError):
         HeldLedgerAnnounce.model_validate({**_FIELDS, field: value})
 
 
-def test_unknown_keys_are_refused():
+def test_unknown_keys_are_refused() -> None:
     with pytest.raises(ValidationError):
         HeldLedgerAnnounce.model_validate({**_FIELDS, "entry": {"id": "x"}})

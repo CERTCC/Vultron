@@ -21,6 +21,7 @@ The hand-checked values use the baselines of ``process_model_desiderata.md``
 
 from datetime import UTC, datetime, timedelta
 from fractions import Fraction
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -36,7 +37,6 @@ from test.measure.history.builders import (
 )
 from vultron.core.models.events.base import MessageSemantics
 from vultron.core.states.cs_invariants import CSEvent
-from vultron.core.states.embargo_register import TerminationReason
 from vultron.demo.recordings.layout import RECORDINGS_DIR
 from vultron.measure.baselines import (
     EXTENDED,
@@ -44,6 +44,7 @@ from vultron.measure.baselines import (
     Event,
     EventKind,
     Group,
+    ModelName,
     WalkPrefix,
     expected_outcome,
     implications,
@@ -66,10 +67,11 @@ from vultron.measure.scoring import (
     UnscoredScope,
     WalkScore,
     exit_end,
-    scope_desiderata,
+    scope_parts,
     score_case,
     vendor_scope,
 )
+from vultron.measure.scoring.model import VendorScore
 from vultron.measure.sequences import case_state_sequences
 
 _CASE = "urn:uuid:case-1"
@@ -109,16 +111,11 @@ def _start(index: int) -> CaseEvent:
     return _event(index, RecordKind.EMBARGO_START, embargo_id="urn:uuid:e")
 
 
-def _exit(
-    index: int,
-    reason: TerminationReason = TerminationReason.EARLY,
-    cause: dict[str, Any] | None = None,
-) -> CaseEvent:
+def _exit(index: int, cause: dict[str, Any] | None = None) -> CaseEvent:
     return _event(
         index,
         RecordKind.EMBARGO_EXIT,
         embargo_id="urn:uuid:e",
-        exit_reason=reason,
         exit_cause=cause,
     )
 
@@ -144,13 +141,13 @@ def _recording(name: str) -> CaseScoreSummary:
     return score_case(history)
 
 
-def _term(walk, notation_part: str):
+def _term(walk: WalkScore, notation_part: str) -> TermScore:
     assert isinstance(walk, WalkScore)
     (found,) = [t for t in walk.terms if notation_part in t.notation]
     return found
 
 
-def _extended(vendor) -> ExtendedScore:
+def _extended(vendor: VendorScore) -> ExtendedScore:
     assert isinstance(vendor.extended, ExtendedScore)
     return vendor.extended
 
@@ -160,11 +157,11 @@ def _extended(vendor) -> ExtendedScore:
 # ---------------------------------------------------------------------------
 
 
-def test_every_one_vendor_extended_desideratum_is_scored_once():
+def test_every_one_vendor_extended_desideratum_is_scored_once() -> None:
     """Each lands in one part, unless an equivalent one is listed before
     it: the embargo part keeps ``E ≺ P`` and ``Ex_own ≺ P``.  The
     multi-party desiderata are in neither part (ADR-0200)."""
-    scopes = scope_desiderata()
+    scopes = scope_parts()
     listed = [d for part in scopes for d in part]
     assert len(set(listed)) == len(listed)
     equivalent = {
@@ -187,6 +184,25 @@ def test_every_one_vendor_extended_desideratum_is_scored_once():
     assert {d.group for d in scopes.end} == {Group.REPORT_HANDLING}
 
 
+def test_a_scope_desideratum_no_one_vendor_walk_holds_is_refused(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The parts are read from the shared scope list; one the one-vendor
+    walk cannot score would be dropped from the score but shown on the
+    page, so it is refused."""
+    from vultron.measure.scoring import extended as module
+
+    (pair,) = [d for d in EXTENDED if d.model is ModelName.TWO_VENDOR]
+    misfiled = pair._replace(group=Group.REPORT_HANDLING)
+    module.scope_parts.cache_clear()
+    monkeypatch.setattr(module, "scope_desiderata", lambda: (misfiled,))
+    try:
+        with pytest.raises(ValueError, match="another model"):
+            module.scope_parts()
+    finally:
+        module.scope_parts.cache_clear()
+
+
 # ---------------------------------------------------------------------------
 # AC-1: a recorded vendor's score includes its extended desiderata
 # ---------------------------------------------------------------------------
@@ -201,7 +217,9 @@ _RCV_END = (
 _F_BEFORE_EX_OWN_WEIGHT = 1 - Fraction(11515607, 250253192)
 
 
-def test_a_recorded_vendors_score_includes_its_report_handling_desiderata():
+def test_a_recorded_vendors_score_includes_its_report_handling_desiderata() -> (
+    None
+):
     """``rcv``: the vendor accepts at log index 22, the case goes public at
     28 and the embargo ends on that threat signal at 29.
 
@@ -226,9 +244,9 @@ def test_a_recorded_vendors_score_includes_its_report_handling_desiderata():
     sorted(RECORDINGS_DIR.glob("*/case-actor.jsonl")),
     ids=lambda p: p.parent.name,
 )
-def test_every_recorded_vendor_is_scored_in_both_parts(path):
+def test_every_recorded_vendor_is_scored_in_both_parts(path: Path) -> None:
     (history,) = read_case_event_histories([path]).histories.values()
-    desiderata = scope_desiderata()
+    desiderata = scope_parts()
     for vendor in score_case(history).vendors:
         extended = _extended(vendor)
         assert [t.notation for t in extended.end.terms] == [
@@ -244,7 +262,9 @@ def test_every_recorded_vendor_is_scored_in_both_parts(path):
 # ---------------------------------------------------------------------------
 
 
-def test_a_recorded_vendors_score_has_an_end_part_and_an_embargo_part():
+def test_a_recorded_vendors_score_has_an_end_part_and_an_embargo_part() -> (
+    None
+):
     """``rcv``: the embargo starts at creation and ends on a threat signal,
     so ``E`` precedes ``P``, ``X`` and ``A``, ``Ex_own`` never comes, and
     ``F_i ≺ Ex_own`` is never entered."""
@@ -262,7 +282,7 @@ def test_a_recorded_vendors_score_has_an_end_part_and_an_embargo_part():
     assert vendor.total.expected == vendor.end.expected + by_hand
 
 
-def test_no_vendor_is_scored_on_a_multi_party_desideratum():
+def test_no_vendor_is_scored_on_a_multi_party_desideratum() -> None:
     """``F_i ≺ P`` is the original twelve's ``F ≺ P``, already counted, and
     move advice does not use ``V_i ≺ F_j`` (ADR-0200, #6502)."""
     for vendor in _recording("rvv").vendors:
@@ -276,7 +296,7 @@ def test_no_vendor_is_scored_on_a_multi_party_desideratum():
 # ---------------------------------------------------------------------------
 
 
-def test_an_open_embargo_is_scored_through_its_completions():
+def test_an_open_embargo_is_scored_through_its_completions() -> None:
     """From an active embargo with nothing public, five steps settle
     ``Ex_own ≺ P`` — ``P``, ``X``, ``A``, an own-terms exit and another
     exit — and a revision only delays them.  So it is met with probability
@@ -296,7 +316,9 @@ def test_an_open_embargo_is_scored_through_its_completions():
     assert embargo.worst == certain
 
 
-def test_a_scope_the_case_may_never_enter_counts_as_met_when_not_entered():
+def test_a_scope_the_case_may_never_enter_counts_as_met_when_not_entered() -> (
+    None
+):
     """The vendor's report is closed after acceptance under an embargo
     still in force, so every report-handling desideratum is settled met."""
     (vendor,) = score_case(_vendor_done_embargo_active()).vendors
@@ -306,7 +328,7 @@ def test_a_scope_the_case_may_never_enter_counts_as_met_when_not_entered():
     assert end.expected == end.best == end.worst == total
 
 
-def test_an_open_scope_combines_its_chance_and_its_conditional_value():
+def test_an_open_scope_combines_its_chance_and_its_conditional_value() -> None:
     """A vendor aware, its report only received: ``Va_i ≺ P`` is in scope
     only if the report reaches Valid, so its outcome is
     P(not entered) + P(entered) * P(met | entered)."""
@@ -318,9 +340,7 @@ def test_an_open_scope_combines_its_chance_and_its_conditional_value():
     record = CaseRecord(history, case_state_sequences(history).sequences)
     (vendor,) = score_case(history).vendors
     end = _extended(vendor).end
-    (desideratum,) = [
-        d for d in scope_desiderata().end if r"\evVa_i" in d.notation
-    ]
+    (desideratum,) = [d for d in scope_parts().end if r"\evVa_i" in d.notation]
     prefix = WalkPrefix(
         record.state((record.path(_V1),)),
         (frozenset({Event(EventKind.V, 1)}),),
@@ -337,7 +357,7 @@ def test_an_open_scope_combines_its_chance_and_its_conditional_value():
     assert end.worst < end.expected < end.best
 
 
-def test_a_case_whose_events_have_all_happened_has_one_score():
+def test_a_case_whose_events_have_all_happened_has_one_score() -> None:
     (vendor,) = _recording("rcv").vendors
     extended = _extended(vendor)
     for walk in (extended.end, extended.embargo):
@@ -350,7 +370,7 @@ def test_a_case_whose_events_have_all_happened_has_one_score():
 
 
 @pytest.mark.spec("CEH-05-006")
-def test_each_walk_reads_one_vendor():
+def test_each_walk_reads_one_vendor() -> None:
     """``rvv`` has two vendors: every term of a vendor's two parts names
     that vendor alone."""
     summary = _recording("rvv")
@@ -367,35 +387,35 @@ def test_each_walk_reads_one_vendor():
 
 
 @pytest.mark.parametrize(
-    ("reason", "cause", "end"),
+    ("cause", "end"),
     [
-        (TerminationReason.END_TIME_REACHED, None, EmbargoEnd.OWN_TERMS),
-        (TerminationReason.EARLY, {"kind": "FIX_READY"}, EmbargoEnd.OWN_TERMS),
+        ({"kind": "END_TIME_REACHED"}, EmbargoEnd.OWN_TERMS),
+        ({"kind": "FIX_READY"}, EmbargoEnd.OWN_TERMS),
         (
-            TerminationReason.EARLY,
             {"kind": "FIX_DEPLOYED"},
             EmbargoEnd.OWN_TERMS,
         ),
         (
-            TerminationReason.EARLY,
             {"kind": "THREAT_SIGNAL", "signals": ["P"]},
             EmbargoEnd.THREAT_SIGNAL,
         ),
-        (TerminationReason.EARLY, {"kind": "OTHER"}, EmbargoEnd.OTHER),
-        (TerminationReason.EARLY, None, EmbargoEnd.OTHER),
-        (TerminationReason.EARLY, {"kind": ["FIX_READY"]}, EmbargoEnd.OTHER),
+        ({"kind": "OTHER"}, EmbargoEnd.OTHER),
+        (None, EmbargoEnd.OTHER),
+        ({"kind": ["FIX_READY"]}, EmbargoEnd.OTHER),
     ],
 )
-def test_an_embargo_exit_splits_by_its_cause(reason, cause, end):
-    assert exit_end(_exit(3, reason, cause)) is end
+def test_an_embargo_exit_splits_by_its_cause(
+    cause: dict[str, Any] | None, end: EmbargoEnd
+) -> None:
+    assert exit_end(_exit(3, cause)) is end
 
 
-def test_only_an_embargo_exit_has_an_exit_cause():
+def test_only_an_embargo_exit_has_an_exit_cause() -> None:
     with pytest.raises(ValueError, match="not an embargo exit"):
         exit_end(_start(0))
 
 
-def test_public_awareness_sits_no_later_than_a_published_exploit():
+def test_public_awareness_sits_no_later_than_a_published_exploit() -> None:
     """``pX`` forces ``P`` (CSB-17-003): ``X`` at 2 and ``P`` at 5 put
     ``P`` at 2."""
     history = _history(
@@ -408,7 +428,7 @@ def test_public_awareness_sits_no_later_than_a_published_exploit():
     assert record.position(Event(EventKind.X), ()) == 2
 
 
-def test_a_vendor_made_aware_by_publication_is_aware_at_publication():
+def test_a_vendor_made_aware_by_publication_is_aware_at_publication() -> None:
     """``vP`` forces ``V`` (CEH-05-009): recorded ``P, X, V`` is ``P, V,
     X``, so the awareness recorded at 4 sits with public awareness at 2."""
     history = _history(
@@ -421,7 +441,7 @@ def test_a_vendor_made_aware_by_publication_is_aware_at_publication():
     assert record.position(Event(EventKind.X), ()) == 3
 
 
-def test_a_fix_ready_before_acceptance_is_not_scored():
+def test_a_fix_ready_before_acceptance_is_not_scored() -> None:
     """A fix needs the report accepted, deferred or closed (CSB-18-001)."""
     ledger = Ledger()
     ledger.standard_genesis()
@@ -433,7 +453,7 @@ def test_a_fix_ready_before_acceptance_is_not_scored():
     assert (vendor.end, vendor.embargo, vendor.total) == (None, None, None)
 
 
-def test_public_awareness_ends_an_embargo_in_force_at_once():
+def test_public_awareness_ends_an_embargo_in_force_at_once() -> None:
     """Public awareness ends the embargo as a threat signal (CSB-18-002),
     so a ledger that has not yet recorded the exit is read as ended."""
     ledger = Ledger()
@@ -464,27 +484,23 @@ def _accepted_then_public(*rest: CaseEvent) -> CaseEventHistory:
 
 
 @pytest.mark.parametrize(
-    ("reason", "cause"),
-    [
-        (TerminationReason.END_TIME_REACHED, None),
-        (TerminationReason.EARLY, {"kind": "FIX_READY"}),
-        (TerminationReason.EARLY, {"kind": "OTHER"}),
-    ],
+    "cause",
+    [{"kind": "END_TIME_REACHED"}, {"kind": "FIX_READY"}, {"kind": "OTHER"}],
 )
 def test_a_later_exit_of_an_embargo_a_threat_ended_changes_nothing(
-    reason, cause
-):
+    cause: dict[str, str],
+) -> None:
     """Public awareness ended the embargo at 2 as a threat signal, so the
     ledger's own-terms exit at 3 is not an own-terms exit: ``F_i ≺
     Ex_own`` stays out of scope, met, as with no exit recorded."""
     fix = _event(4, CSEvent.F, _V1)
-    with_exit = score_case(_accepted_then_public(_exit(3, reason, cause), fix))
+    with_exit = score_case(_accepted_then_public(_exit(3, cause), fix))
     without = score_case(_accepted_then_public(fix))
     assert with_exit.vendors == without.vendors
     (vendor,) = with_exit.vendors
     embargo = _extended(vendor).embargo
     assert _term(embargo, r"\evF_i \prec \evExOwn").met == 1
-    record_history = _accepted_then_public(_exit(3, reason, cause), fix)
+    record_history = _accepted_then_public(_exit(3, cause), fix)
     record = CaseRecord(
         record_history, case_state_sequences(record_history).sequences
     )
@@ -493,7 +509,9 @@ def test_a_later_exit_of_an_embargo_a_threat_ended_changes_nothing(
 
 
 @pytest.mark.parametrize("after", [(), (CSEvent.X,)])
-def test_an_embargo_that_starts_after_publication_is_not_scored(after):
+def test_an_embargo_that_starts_after_publication_is_not_scored(
+    after: tuple[()] | tuple[CSEvent],
+) -> None:
     """No embargo is in force beside public awareness (CSB-18-002), even
     when a later public exploit would end it."""
     history = _history(
@@ -508,7 +526,7 @@ def test_an_embargo_that_starts_after_publication_is_not_scored(after):
     assert "log index 3" in vendor.extended.reason
 
 
-def test_one_vendor_the_model_cannot_walk_leaves_the_others_scored():
+def test_one_vendor_the_model_cannot_walk_leaves_the_others_scored() -> None:
     """The second vendor's fix comes before its report is accepted, so it
     has no extended score, while the first vendor keeps its own; the case
     then has no median."""
@@ -526,7 +544,7 @@ def test_one_vendor_the_model_cannot_walk_leaves_the_others_scored():
     assert summary.expected is None
 
 
-def test_a_vendor_the_record_did_not_read_is_refused():
+def test_a_vendor_the_record_did_not_read_is_refused() -> None:
     history = _vendor_done_embargo_active()
     record = CaseRecord(history, case_state_sequences(history).sequences)
     with pytest.raises(KeyError):
@@ -554,13 +572,13 @@ def _scored(met: Fraction = Fraction(1, 2)) -> TermScore:
 
 
 @pytest.mark.parametrize("met", [Fraction(-1), Fraction(3, 2)])
-def test_a_probability_outside_zero_and_one_is_refused(met):
+def test_a_probability_outside_zero_and_one_is_refused(met: Fraction) -> None:
     with pytest.raises(ValidationError, match=r"probability .* is not in"):
         _scored(met)
 
 
 @pytest.mark.parametrize("weight", [Fraction(-1), Fraction(3, 2)])
-def test_a_weight_outside_zero_and_one_is_refused(weight):
+def test_a_weight_outside_zero_and_one_is_refused(weight: Fraction) -> None:
     with pytest.raises(ValidationError, match=r"weight .* is not in"):
         TermScore(
             notation=r"$\evE \prec \evP$",
@@ -570,7 +588,7 @@ def test_a_weight_outside_zero_and_one_is_refused(weight):
         )
 
 
-def test_a_part_score_out_of_order_is_refused():
+def test_a_part_score_out_of_order_is_refused() -> None:
     with pytest.raises(ValidationError, match="not between"):
         PartScore(expected=Fraction(1), best=Fraction(1, 2), worst=Fraction(0))
 
@@ -583,6 +601,8 @@ def test_a_part_score_out_of_order_is_refused():
         (Fraction(1, 2), Fraction(1, 8), Fraction(0), "not between"),
     ],
 )
-def test_a_walk_score_no_end_could_have_is_refused(met, best, worst, match):
+def test_a_walk_score_no_end_could_have_is_refused(
+    met: Fraction, best: Fraction, worst: Fraction, match: str
+) -> None:
     with pytest.raises(ValidationError, match=match):
         WalkScore(terms=(_scored(met),), best=best, worst=worst)

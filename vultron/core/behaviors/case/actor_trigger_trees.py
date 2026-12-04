@@ -18,11 +18,13 @@
 Trigger trees provided here include:
 
 - ``suggest_actor_to_case_trigger_bt`` — SenderSideBT wrapper for
-  Offer(Actor)[target=VulnerabilityCase] routed through the Case Manager (PCR-08-001).
-  The Case
-  Owner's direct invite uses it too: the owner asks the CASE_MANAGER to
-  invite, and the CASE_MANAGER emits the Invite from its own received tree
-  (CM-17-007, ADR-0109).  No trigger tree emits an Invite.
+  Offer(Actor)[target=VulnerabilityCase] routed through the Case Manager
+  (PCR-08-001).
+- ``case_manager_invite_actor_trigger_bt`` — the direct invite of a Case
+  Owner that holds the CASE_MANAGER role: it sends the stub Invite itself
+  (CM-24-021).  Any other Owner routes its own Invite to the CASE_MANAGER
+  through the SenderSideBT, and the CASE_MANAGER sends the stub Invite from
+  its received tree (CM-17-007, ADR-0109, ADR-0199).
 - ``accept_case_invite_trigger_bt`` — Sequence for Accept(Invite)
   sent by the invitee.
 - ``accept_actor_recommendation_trigger_bt`` and
@@ -38,6 +40,8 @@ from datetime import datetime
 
 import py_trees
 
+from vultron.config.actor import ActorConfig
+from vultron.core.behaviors.act_transaction import ActTransaction
 from vultron.core.behaviors.case.nodes.invite_received import (
     FixInviteTrustAnchorNode,
 )
@@ -47,6 +51,9 @@ from vultron.core.behaviors.case.nodes.invite_response import (
     EmitRejectCaseInviteNode,
     EmitRejectFullCaseInviteNode,
     EmitTentativeRejectFullCaseInviteNode,
+)
+from vultron.core.behaviors.case.nodes.owner_invite import (
+    owner_decided_stub_invite,
 )
 from vultron.core.behaviors.case.nodes.ownership_transfer import (
     EmitAcceptCaseOwnershipTransferNode,
@@ -83,6 +90,42 @@ def suggest_actor_to_case_trigger_bt(
         SenderSideBT Sequence.
     """
     return sender_side_bt(case_id=case_id, activity_builder=activity_builder)
+
+
+def case_manager_invite_actor_trigger_bt(
+    offered_roles: list[str],
+    actor_config: ActorConfig | None = None,
+    captured: dict | None = None,
+) -> py_trees.behaviour.Behaviour:
+    """Return the direct-invite BT of a Case Owner that is the CASE_MANAGER.
+
+    The Owner's decision needs no message to itself: it sends the stub
+    Invite straight to the invitee, as its own act with neither
+    ``attributedTo`` nor ``inReplyTo`` (CM-24-021), through the same
+    :func:`~vultron.core.behaviors.case.nodes.owner_invite_stub.owner_decided_stub_invite`
+    the CASE_MANAGER runs on another Owner's Invite.  The Invite, its ledger
+    entry and the inert participant's are one act (CLP-07-015, ADR-0146).
+    The caller seeds ``/case_id`` and ``/invitee_id`` with the values it
+    resolved (:func:`~vultron.core.behaviors.act_key_scope.with_act_keys`).
+
+    Args:
+        offered_roles: The roles the Owner named; never empty (CM-11-019).
+        actor_config: The Owner's configuration; its RSVP window sets the
+            stub Invite's reply deadline (CM-11-014, CM-28-012).
+        captured: Optional dict; ``captured["activity"]`` is set to the
+            stub Invite sent.
+    """
+    return ActTransaction(
+        name="CaseManagerInviteActorToCaseTriggerBT",
+        children=[
+            owner_decided_stub_invite(
+                offered_roles,
+                credits_sender=False,
+                actor_config=actor_config,
+                captured=captured,
+            )
+        ],
+    )
 
 
 def accept_case_invite_trigger_bt(
@@ -281,19 +324,19 @@ def offer_case_ownership_transfer_trigger_bt(
 ) -> py_trees.behaviour.Behaviour:
     """Return the trigger-side BT for the offer-case-ownership-transfer workflow.
 
-    Emits the Case Owner's proposal, ``Offer(Offer(VulnerabilityCase))``, to
-    the case's CASE_MANAGER (CM-21-005, TRIG-11-001).  The CASE_MANAGER's
-    received tree makes the one ``Offer(VulnerabilityCase)`` the transferee
-    answers; no trigger tree emits as the CASE_MANAGER (CM-24-010,
-    ADR-0109, ADR-0148).
+    Emits the Case Owner's own ``Offer(VulnerabilityCase)``, ``target`` the
+    transferee, to the case's CASE_MANAGER only (CM-21-005, TRIG-11-001).
+    The CASE_MANAGER's received tree makes its own Offer from it, which the
+    transferee answers; no trigger tree emits as the CASE_MANAGER
+    (CM-24-010, ADR-0109, ADR-0199).
 
     Args:
         case_id: ID of the VulnerabilityCase whose ownership is being offered.
         transferee_id: Actor URI of the intended new owner.
         content: Optional human-readable message included in the offer.
         captured: Optional dict; ``captured["activity"]`` is set on success.
-        end_time: Optional deadline to answer the Offer, set as the inner
-            Offer's ``end_time`` (TRIG-11-007, CM-21-016).
+        end_time: Optional deadline to answer the Offer, set as its
+            ``end_time`` (TRIG-11-007, CM-21-016).
 
     Returns:
         Sequence containing a single EmitProposeCaseOwnershipTransferNode.
@@ -409,14 +452,14 @@ def withdraw_case_ownership_transfer_trigger_bt(
 ) -> py_trees.behaviour.Behaviour:
     """Return the trigger-side BT for the withdraw-case-ownership-transfer workflow.
 
-    Emits ``Undo(Offer(Offer(VulnerabilityCase)))`` from the Case Owner,
-    addressed to the case's CASE_MANAGER (TRIG-11-006, CM-21-015): the owner
-    withdraws its own proposal, and the CASE_MANAGER the Offer it made from
-    it (ADR-0148).
+    Emits ``Undo(Offer(VulnerabilityCase))`` from the Case Owner, addressed
+    to the case's CASE_MANAGER (TRIG-11-006, CM-21-015): the owner withdraws
+    its own Offer, and the CASE_MANAGER the Offer it made from it
+    (CM-21-037, ADR-0199).
 
     Args:
-        offer_id: ID of the ``_ProposeCaseOwnershipTransferActivity``
-            withdrawn, the owner's own proposal.
+        offer_id: ID of the owner's own ``_OfferCaseOwnershipTransferActivity``
+            withdrawn.
         case_id: ID of the VulnerabilityCase; used to resolve the
             CASE_MANAGER.
         captured: Optional dict; ``captured["activity"]`` is set on success.

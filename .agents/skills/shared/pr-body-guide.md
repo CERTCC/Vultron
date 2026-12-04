@@ -46,6 +46,7 @@ This table and the tool's `RULES` are one list; a test fails when they differ.
 | PRB-12 | maintainer-docs-followup | Tooling diff with no maintainer doc: a `Docs:` line; at `final`, `deferred to #N` or `no maintainer docs impact — …` |
 | PRB-13 | questions-line | Implementation: `## Summary` ends with `Questions: asked N, filed M`, right after the `Issues:` line |
 | PRB-14 | part-of-unlinked | A `Part of #N` PR is not on the claim branch of #N, and GitHub does not list #N in its `closingIssuesReferences` (`bundling.md` § "Split PRs") |
+| PRB-15 | decisions-section | A `## Decisions I made` section exists and is not empty; at `final`, not the placeholder line |
 
 ---
 
@@ -70,6 +71,11 @@ Questions: asked <A>, filed <F>   <!-- see the Questions rule below -->
 
 <Why this change is needed. **Omit this section** if the Summary already
 captures the full rationale.>
+
+## Decisions I made
+
+- <one plain line per decision; a quote or link when it came from an earlier answer>
+- **Queued:** <a decision that passed the queue test, and what was built>   <!-- or "None." -->
 
 ## Changes
 
@@ -96,7 +102,7 @@ Docs: pending check-docs-sync   <!-- create-pr writes this; check-docs-sync's re
 ## Verification
 
 - Targeted gate: N tests pass over M files (K new), `exit: 0`
-- ruff and mypy clean (the type-check second pass is CI's, PAD-18-027)
+- ruff and `pyright-changed` clean (the whole-project type check is CI's, PAD-18-027)
 - Self-check:   <!-- shared/pre-review-self-check.md; one result per item -->
   - Affected text: <search terms used; files updated, or "no hits">
   - Failure paths: <per write: on failure / on retry / test, or "no writes changed">
@@ -130,8 +136,9 @@ Docs: pending check-docs-sync   <!-- create-pr writes this; check-docs-sync's re
   area rather than file).
 - **Questions**: required on implementation PRs; the last line of
   `## Summary`, directly after `Issues:`, in the form
-  `Questions: asked A, filed F`. `A` counts decisions this PR's work put to
-  the user (or, from a sub-agent, to its orchestrator) and got answered; `F`
+  `Questions: asked A, filed F`. `A` counts the items this PR's work queued
+  for the user (or, from a sub-agent, put to its orchestrator), answered or
+  not, each also listed under `## Decisions I made`; `F`
   counts questions filed as an issue instead of asked (a Concern, or a Task
   with a `Decision:` line), each listed with why it could not be asked, for
   example `Questions: asked 1, filed 1 (#4402 out of this PR's scope)`. Count
@@ -140,6 +147,26 @@ Docs: pending check-docs-sync   <!-- create-pr writes this; check-docs-sync's re
   § "Ask, Then Finish".
 - **Summary**: required; 1–2 sentences, present tense.
 - **Motivation**: optional; omit when Summary is self-explanatory.
+- **Decisions I made**: required on every PR (PRB-15). One plain line per
+  decision the work made that a reviewer could have made differently: what was
+  decided and what it changes, in domain language, with no bare IDs. Which
+  decisions are yours and which are queued is
+  `.agents/skills/shared/deciding-and-queuing.md`'s rule; this section is
+  where both are written down.
+  - A decision that came from an earlier answer quotes the maintainer's words
+    or links to them; "applied your reason '…' (date) to …" when a recorded
+    reason was carried to a new case. A paraphrase does not count, and an
+    orchestrator's choice is never written as the maintainer's.
+  - A queued item starts with **Queued:** and says what was built. One that
+    holds the PR in draft (`deciding-and-queuing.md` § 7) starts with
+    **Queued, holds this PR:** instead. `create-pr` opens a body carrying that
+    marker as a draft, whatever the PR's type, and `pr-execute` leaves it a
+    draft on green CI while the marker remains.
+  - When the maintainer answers, replace the marker with **Answered:** and add
+    their words or a link to them, then re-run `pr-ship`, which marks the PR
+    ready once no held item remains and CI is green (`deciding-and-queuing.md`
+    § 7).
+  - A PR that met no such decision writes `None.`
 - **Changes**: required; use backtick-wrapped file paths and concrete
   descriptions. Do not just echo the commit message.
 - **Specs**: required. Paste the Spec manifest `deepen-context` returned
@@ -244,6 +271,10 @@ or other non-Python files.
 
 <1–2 sentences: what docs, specs, or notes were added or updated and why.>
 
+## Decisions I made
+
+- <one plain line per decision, as in the implementation template>   <!-- or "None." -->
+
 ## Changes
 
 - **`path/to/file.md`**: <what changed>
@@ -261,6 +292,8 @@ or other non-Python files.
 ### Docs-only PR rules
 
 - Closing reference goes at the **top**, before any `##` header.
+- `## Decisions I made` follows the same rule as for implementation PRs; a
+  planning PR's choices of spec, note and ADR text are queued, and hold it.
 - No Verification section — no Python was changed, so no test ran
   (PAD-18-010).
 - `## Spec amended` follows the same rule as for implementation PRs: present

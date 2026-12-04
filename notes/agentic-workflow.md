@@ -6,7 +6,8 @@ description: >
   Rules for the skill-based agent pipeline: what goes in the incoming-learnings
   queue and what is routed elsewhere, how to size large mechanical migrations
   for a fork, how to find the full set a finding belongs to, when a passing
-  check is not evidence, and how to handle a spec that disagrees with the code.
+  check is not evidence, and how to handle a spec that disagrees with the code
+  (an obligation change is a queued item that holds its PR, PAD-21).
 related_notes:
   - notes/agents-md-structure.md
   - notes/git-workflow-pitfalls.md
@@ -96,12 +97,12 @@ enough files exhausts it; a turn-capped stop looks like a finish. Before
 dispatching, batch by subsystem (`behaviors/`, then `use_cases/`, …) and script
 the mechanical substitution (`sed`, a codemod), keeping the agent for edge cases
 and type-checker fallout. Afterwards, verify the end state yourself:
-uncommitted files, remaining occurrences, and the type checkers (ISSUE-2490).
-`mypy` is the local one; pyright's findings come from CI's `lint-pyright` job,
-because no local gate runs it (PAD-18-027). A by-hand pyright run while chasing
-a migration's fallout is a developer's own choice, not a gate, so this note
-does not spell the command — an agent-facing file that writes it out is a file
-an agent copies from (`test_no_local_gate_runs_pyright`).
+uncommitted files, remaining occurrences, and the type checker (ISSUE-2490).
+`run-linters` type-checks the changed files (`pyright-changed`, PAD-18-026); a
+caller the migration broke in an unchanged file shows up in CI's `lint-pyright`
+job, the only whole-project run (PAD-18-027). This note does not spell a
+whole-project command: an agent-facing file that writes it out is a file an
+agent copies from (`test_no_local_gate_runs_pyright`).
 
 ---
 
@@ -147,9 +148,10 @@ wrong?* (ISSUE-4189)
 - **No** — a clarification, corrected reference, typo or renamed symbol. Edit
   the statement in the PR.
 - **Yes** — the change alters what the requirement obliges (a priority moves, a
-  condition is added or dropped, a forbidden behavior is permitted). Ask the user
-  in the session before editing and record the answer in the PR. Silence is not
-  approval: an unsupervised run holds the PR.
+  condition is added or dropped, a forbidden behavior is permitted). It changes
+  shared text, so it is a queued item that holds the PR in draft until the
+  maintainer answers (`.agents/skills/shared/deciding-and-queuing.md` §§ 4
+  and 7); record the answer in the PR.
 
 Every PR that changes or removes a `statement:` or `priority:` in `specs/`
 carries a `## Spec amended` section with, per ID, the before text, the after

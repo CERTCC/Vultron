@@ -29,6 +29,7 @@ The protocol coordinates the case; the judgment, the data, and the side effects 
 | judge whether a report is credible or valid | [EvaluateReportCredibility, EvaluateReportValidity](#report-validation) | Evaluator |
 | prioritize cases | [EvaluateCasePriority](#report-prioritization), the natural home for a Stakeholder-Specific Vulnerability Categorization (SSVC) decision | Evaluator |
 | decide which cases to host for others | [EvaluateCaseProposal](#case-admission) | Evaluator |
+| decide which participant claims about a case to admit without review | [AdmitCaseContentOffer](#case-admission) | Evaluator |
 | set or accept embargo terms | [SelectEmbargoOfferTerms, EvaluateEmbargoProposal](#embargo-management) | Evaluator |
 | assign Common Vulnerabilities and Exposures (CVE) IDs | [IdAssigned, InScope, AssignId](#cve-vulnerability-id-assignment) | Retriever, Evaluator, Composer |
 | develop or deploy fixes | [CreateFix](#fix-development), [DeployFix](#fix-and-mitigation-deployment) | Composer, Evaluator |
@@ -210,7 +211,7 @@ A Sentinel decides for itself that the moment has come.
 
 A Sentinel takes one of two forms:
 
-- a case **Participant**, typically holding the `CVDRole.OBSERVER` role, that learns case state through ordinary ledger replication (`Announce(CaseLedgerEntry)`) and acts by sending ordinary protocol messages, visible to every participant;
+- a case **Participant**, typically holding the `CVDRole.OBSERVER` role, that learns case state through ordinary ledger replication (`Add(CaseLedgerEntry)`) and acts by sending ordinary protocol messages, visible to every participant;
 - operator-side machinery with no case identity, which drives one actor through its [call-in triggers](#call-in-triggers) and is invisible to the case.
 
 Examples are an embargo timer that calls `terminate-embargo` when the agreed end date passes, a threat-feed monitor that reports active attacks, and a deployment monitor that reports a fix as deployed.
@@ -271,6 +272,10 @@ An unreachable policy service answers *error*, which leaves the proposal in hold
 
 Build this one if you run a case actor service for others.
 The [Propose case](../behavior_logic/use-cases/propose-case.md#where-judgment-enters) page carries the full reasoning: what the policy decides, why the decision sits ahead of every write, and the two ways a refusal gate can be defeated.
+
+`AdmitCaseContentOffer` is a CASE_MANAGER's choice to admit a participant's offered vulnerability item, case reference or item update with no review ([CM-34-010](../../reference/vultron-spec/requirements/case-management.md#cm-34-010)).
+Answering *yes* admits the offer at once; the default answers *no*, which holds the offer for the CASE_MANAGER to accept or reject through its triggers.
+An offer the case cannot take is declined before the call-out is asked, so an automatic admission never admits one.
 
 ```python exec="true" idprefix=""
 from vultron.metadata.docs.capability_catalog import render_capability_table
@@ -497,6 +502,14 @@ The [Trigger API Reference](../../reference/trigger-api.md) gives each endpoint'
 - `add-report-to-case` — link a report to an existing case
 - `add-object-to-case` — ask the CASE_MANAGER to add an existing report or note to a case; other object types are refused
 - `leave-case` — leave a case: runs your `PreCloseAction`, then sends `Leave(VulnerabilityCase)` to the CASE_MANAGER; the Case Owner's Leave closes the case, so it fails while the case has an active embargo, and you terminate the embargo first
+- `offer-vulnerability-item-to-case` — offer the CASE_MANAGER a new vulnerability item for a case, which it admits or declines
+- `offer-case-reference-to-case` — offer the CASE_MANAGER a new case reference, which it admits or declines
+- `offer-vulnerability-item-update` — offer the CASE_MANAGER a change to one of the case's vulnerability items, such as a new CVE ID, which it admits or declines
+- `offer-product-to-participant` — offer the CASE_MANAGER a new product for a vendor's participant record, which it admits or declines
+- `offer-product-update` — offer the CASE_MANAGER a change to a product a vendor's record holds, such as a new package URL, which it admits or declines
+- `add-product-status` — state your status of a vendor's product for one of the case's vulnerability items, in CSAF's product status lists, remediations and flags; the CASE_MANAGER admits it whole or refuses it whole, and keeps it beside every other author's
+- `accept-case-content-offer` — as the CASE_MANAGER, admit an item, reference, product or update offer you hold: answer `Accept` and make the change it offers
+- `reject-case-content-offer` — as the CASE_MANAGER, decline an item, reference, product or update offer you hold: answer `Reject` and leave the case unchanged
 
 ### Embargo
 
@@ -520,7 +533,7 @@ The [Trigger API Reference](../../reference/trigger-api.md) gives each endpoint'
 
 | Sentinel condition | How it acts |
 |---|---|
-| Embargo end date passes | Calls `terminate-embargo` with the reason `END_TIME_REACHED` |
+| Embargo end date passes | Calls `terminate-embargo` with the cause `END_TIME_REACHED` |
 | Active attack observed in a threat feed | As a case Participant, sends `Add(ParticipantStatus)` recording the attack (the [*A* event](../process_models/cs/cs_model.md#the-attacks-observed-substate-a-a)); no trigger endpoint covers this yet ([#1845](https://github.com/CERTCC/Vultron/issues/1845)) |
 | Fix confirmed deployed | As a case Participant, sends `Add(ParticipantStatus)` recording deployment (the [*D* event](../process_models/cs/cs_model.md#the-fix-deployed-substate-d-d)) |
 | New party named by a [participant suggester](#participant-and-actor-discovery) | Calls `suggest-actor-to-case` or `invite-actor-to-case` |
@@ -566,7 +579,7 @@ The end time is in the case's embargo register, so a BT reads it there instead o
 The CASE_MANAGER ends the embargo the next time it handles the case after the end time (EMB-13-003).
 What stays open is whether something should end an embargo at its end time when nothing else happens in the case.
 That is a Sentinel (BT-18-013).
-No BT asks it: it watches the clock, and calls `terminate-embargo` with the reason `END_TIME_REACHED` on its own initiative.
+No BT asks it: it watches the clock, and calls `terminate-embargo` with the cause `END_TIME_REACHED` on its own initiative.
 Who runs it, and how it authenticates to the trigger, are among the Sentinel design questions in [#2450](https://github.com/CERTCC/Vultron/issues/2450).
 
 ---

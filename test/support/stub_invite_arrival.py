@@ -55,7 +55,7 @@ from vultron.adapters.driving.fastapi.inbox_orchestration import (
     FastAPIReceivedOutcomePort,
     pipeline,
 )
-from vultron.adapters.inbox_staging import InlineObjectStaging
+from vultron.adapters.inbox_holding import InboxHolding
 from vultron.adapters.outbox_sealed_body import read_sealed_body_dict
 from vultron.core.behaviors.inbox import InboxOutcome, process_payload
 from vultron.core.models.case import VulnerabilityCase
@@ -145,17 +145,17 @@ def wire_body(activity: BaseModel) -> dict[str, Any]:
 def deliver(dl: SqliteDataLayer, body: dict[str, Any]) -> InboxOutcome:
     """Run one delivery through the adapters ``run_inbox_pipeline`` builds.
 
-    The ingress and queue ports share one staging, as there, so a deferred
+    The ingress and queue ports share one holding, as there, so a deferred
     delivery is held for its replay (DL-06-006).
     """
-    staging = InlineObjectStaging(dl)
+    holding = InboxHolding(dl)
     return process_payload(
         body,
-        FastAPIIngressAdapter(dl=dl, staging=staging),
+        FastAPIIngressAdapter(dl=dl, holding=holding),
         FastAPIDispatchAdapter(
             dl=dl, actor_id=INVITEE_ID, dispatcher=make_dispatcher()
         ),
-        FastAPIQueuePort(dl=dl, actor_dl=dl, staging=staging),
+        FastAPIQueuePort(dl=dl, actor_dl=dl, holding=holding),
         received_outcome_port=FastAPIReceivedOutcomePort(dl),
         arrived_at=SystemClock().now(),
     )
@@ -238,6 +238,7 @@ def sealed_announce_body(case_manager_dl: SqliteDataLayer) -> dict[str, Any]:
         actor=CASE_ACTOR_ID,
         context_id=CASE_ID,
         to=[INVITEE_ID],
+        in_reply_to=None,
         at=authored_at(),
     )
     body = read_sealed_body_dict(case_manager_dl, announce_id)

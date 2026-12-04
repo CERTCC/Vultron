@@ -31,6 +31,7 @@ from pydantic import ValidationError
 from test.support.act_clock import ACT_AT
 from test.support.blank_strings import BLANKS
 from test.support.case_owner import CASE_OWNER_ID
+from test.support.embargo_register import registered
 from test.support.objects import make
 from vultron.core.models.activity import (
     VultronAccept,
@@ -40,7 +41,6 @@ from vultron.core.models.activity import (
 from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.case_ledger import HashChainLedgerRecord
 from vultron.core.models.case_ledger_entry import CaseLedgerEntry
-from vultron.core.models.embargo_register import EmbargoRegisterEntry
 from vultron.core.models.events import MessageSemantics
 from vultron.core.models.events.base import VultronEvent
 from vultron.core.models.offer_record import VultronOfferRecord
@@ -106,22 +106,14 @@ CASES: list[tuple[str, Callable[[Any], Any]]] = [
             attributed_to=CASE_OWNER_ID,
             id_=CASE,
             embargo_register=[
-                EmbargoRegisterEntry(
-                    embargo=v, status=EmbargoRegisterStatus.ACTIVE
-                )
+                registered(v, status=EmbargoRegisterStatus.ACTIVE)
             ],
         ),
     ),
     (
-        "EmbargoRegisterEntry.embargo",
-        lambda v: EmbargoRegisterEntry(
-            embargo=v, status=EmbargoRegisterStatus.PROPOSED
-        ),
-    ),
-    (
-        "EmbargoRegisterEntry.replaces",
-        lambda v: EmbargoRegisterEntry(
-            embargo=f"{CASE}/embargoes/revision",
+        "EmbargoEvent.replaces",
+        lambda v: registered(
+            f"{CASE}/embargoes/revision",
             status=EmbargoRegisterStatus.ACTIVE,
             replaces=v,
         ),
@@ -133,15 +125,6 @@ CASES: list[tuple[str, Callable[[Any], Any]]] = [
             attributed_to=CASE_OWNER_ID,
             id_=CASE,
             parent_cases=[v],
-        ),
-    ),
-    (
-        "VulnerabilityCase.case_activity",
-        lambda v: make(
-            VulnerabilityCase,
-            attributed_to=CASE_OWNER_ID,
-            id_=CASE,
-            case_activity=[v],
         ),
     ),
     (
@@ -163,10 +146,10 @@ CASES: list[tuple[str, Callable[[Any], Any]]] = [
         ),
     ),
     (
-        "CaseLedgerEntry.case_id",
+        "CaseLedgerEntry.context",
         lambda v: make(
             CaseLedgerEntry,
-            case_id=v,
+            context=v,
             log_object_id=URI,
             semantic_type="note_added",
             received_at=ACT_AT,
@@ -177,7 +160,7 @@ CASES: list[tuple[str, Callable[[Any], Any]]] = [
         "CaseLedgerEntry.log_object_id",
         lambda v: make(
             CaseLedgerEntry,
-            case_id=CASE,
+            context=CASE,
             log_object_id=v,
             semantic_type="note_added",
             received_at=ACT_AT,
@@ -275,7 +258,8 @@ def test_protocol_pair_reply_object_id_stays_optional() -> None:
     pair = ProtocolPair(
         case_id=CASE, request_semantic_type="offer", object_id=URI
     )
-    assert pair.reply_object_id is None and pair.is_open()
+    assert pair.reply_object_id is None
+    assert pair.is_open()
 
 
 @pytest.mark.spec("CS-08-001")

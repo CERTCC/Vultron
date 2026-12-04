@@ -58,7 +58,7 @@ replica but failed to queue the introduction, the CASE_MANAGER's redelivery
 of its ``Create`` is the only later trigger for it.
 
 Seeding the replica anchors the case's genesis hash, so an
-``Announce(CaseLedgerEntry)`` the CASE_MANAGER's fan-out delivered before the
+``Add(CaseLedgerEntry)`` the CASE_MANAGER's fan-out delivered before the
 case is now appliable.  The introduction to the reporter comes from the
 report receiver, a different sender than the CASE_MANAGER, so nothing orders
 it before that fan-out.  Once the seed is stored the trusted arm replays
@@ -86,8 +86,6 @@ specs/case-ledger-processing.yaml CLP-10-005, CLP-10-007, CLP-10-017 and
 specs/sync-ledger-replication.yaml SYNC-15-005.
 """
 
-from typing import Any
-
 import py_trees
 
 from vultron.core.behaviors.case.nodes.carried_snapshot import (
@@ -114,6 +112,7 @@ from vultron.core.behaviors.case.nodes.reporter_introduction import (
 from vultron.core.behaviors.case.receive_activity_tree import (
     create_receive_activity_tree,
 )
+from vultron.core.behaviors.case_id_scope import with_case_id
 from vultron.core.behaviors.replica_emit_exemptions import (
     REPORTER_INTRODUCTION,
 )
@@ -125,11 +124,12 @@ from vultron.core.behaviors.sender_guard import (
 from vultron.core.behaviors.sync.nodes.replay_held import (
     ReplayHeldSuccessorNode,
 )
+from vultron.core.models.case import VulnerabilityCase
 from vultron.core.services.case_replica_seeding import report_ids_of
 
 
 def create_create_case_received_tree(
-    case_obj: Any,
+    case_obj: VulnerabilityCase,
     case_id: str,
     sender_id: str,
     *,
@@ -167,8 +167,9 @@ def create_create_case_received_tree(
             # pre-genesis window may now extend the chain; replay it as a
             # delivery of its own (SYNC-15-005, SYNC-14-009).  Before the
             # introduction, which it does not depend on.
-            ReplayHeldSuccessorNode(
-                case_id=case_id, name="ReplayHeldPreGenesisEntry"
+            with_case_id(
+                ReplayHeldSuccessorNode(name="ReplayHeldPreGenesisEntry"),
+                case_id,
             ),
             IntroduceCaseManagerToReporterNode(case_id),
         ],
@@ -179,8 +180,9 @@ def create_create_case_received_tree(
         children=[
             BootstrapRouteIsNode(route, "redelivery"),
             # Retries a drain a first delivery did not finish (SYNC-15-005).
-            ReplayHeldSuccessorNode(
-                case_id=case_id, name="ReplayHeldPreGenesisEntry"
+            with_case_id(
+                ReplayHeldSuccessorNode(name="ReplayHeldPreGenesisEntry"),
+                case_id,
             ),
             # Retries an introduction a first delivery failed to queue.
             IntroduceCaseManagerToReporterNode(case_id, retry=True),

@@ -22,7 +22,7 @@ owner's decision for the case has activities of its own
 (``owner_decision_tree``).  Every answer routes through the CASE_MANAGER
 (PCR-08, ADR-0113), so the effects of both trees write shared case state
 behind the factory's gate (BT-17-001, BT-17-008, RSH-08-003): a participant
-replica learns the answer from the ``Announce(CaseLedgerEntry)`` broadcast
+replica learns the answer from the ``Add(CaseLedgerEntry)`` broadcast
 (EP-09-007), never from the activity itself.
 
 The two declare different paths all the same (HP-01-038).  An ``Accept`` is
@@ -55,6 +55,7 @@ from vultron.core.behaviors.case.nodes.received_path import (
 from vultron.core.behaviors.case.receive_activity_tree import (
     create_receive_activity_tree,
 )
+from vultron.core.behaviors.case_id_scope import with_case_id
 from vultron.core.behaviors.embargo.accept_availability_tree import (
     never_held_embargo_fault,
     unavailable_embargo_refusal,
@@ -264,7 +265,7 @@ def accept_invite_to_embargo_tree(
             # Accepting the embargo in force can admit the participant after
             # its entry was fanned out; send what the gate withheld
             # (CM-10-006).
-            BackfillAdmittedParticipantsNode(case_id=case_id),
+            with_case_id(BackfillAdmittedParticipantsNode(), case_id),
         ],
         manager_case_id=case_id,
         manager_gate_name="RecordEmbargoAcceptance",
@@ -324,7 +325,7 @@ def reject_invite_to_embargo_tree(
     consent under the MSM-07-004 rule: the named embargo's row becomes
     ``DECLINED`` and nothing else moves.  It decides no proposal: the owner's
     rejection for the case is
-    ``Reject(EmbargoEvent)[target=VulnerabilityCase]``
+    ``Update(EmbargoEvent{status: REJECTED})``
     (``reject_embargo_proposal_on_case_tree``).
 
     Args:
@@ -374,7 +375,7 @@ def reject_invite_to_embargo_tree(
                     invite_id=invite_id,
                     rejecting_actor_id=rejecting_actor_id,
                 ),
-                ReplicaRefusalNode(case_id),
+                with_case_id(ReplicaRefusalNode(), case_id),
             ),
             IsAnswerableEmbargoNode(case_id=case_id, embargo_id=embargo_id),
             # A repeat of a Reject already recorded commits nothing and

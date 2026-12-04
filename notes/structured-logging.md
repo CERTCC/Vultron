@@ -14,6 +14,7 @@ description: >
   and where new narrative lines go so INFO logs read as a CVD protocol story.
 related_specs:
   - specs/structured-logging.yaml
+  - specs/behavior-tree-node-design.yaml (BTND-09-004)
   - specs/vince-shadow-data.yaml
 related_notes:
   - notes/codebase-structure.md
@@ -47,7 +48,8 @@ all three consequences:
 - **The template is the event's identity**, so tests, greps, and log tools can group
   and assert on it.
 - **Rendering faults stay inside logging** (`Handler.handleError`) instead of raising in
-  a BT node, where `update()` is the only sanctioned catch (BT-HELPER-01).
+  a BT node, where an unexpected error escapes to `BTBridge` as internal
+  (BTND-09-004).
 - **Rendering is deferred**, so a filtered record never pays for `str()`.
 
 Only rendering is deferred: argument expressions still run at the call. A guard whose
@@ -88,7 +90,7 @@ naming either field.
 **A rule that must hold for records a handler you do not own writes goes in
 the log record factory, not a filter.** Streamlit writes its own records
 through handlers it replaces when it reads its config, so a handler filter
-misses them. The case shadow wraps `logging.setLogRecordFactory`, which sees
+misses them. The case shadow tool wraps `logging.setLogRecordFactory`, which sees
 every record when it is made, and restores the previous factory on exit; a
 fault there writes a fixed placeholder, never raises into the log call
 (`vultron/shadow/log_content/records.py`, VSD-01-003).
@@ -135,7 +137,7 @@ to its `DEMOTED_FRAGMENTS` rather than relying on a manual grep.
 | `Parsing activity from ...` | HTTP handler internals |
 | `Processing outbox for actor ...` | Preamble; the delivery result is the meaningful line |
 | `process_payload: outcome ...` / `run_inbox_pipeline: status=...` | Mechanical pipeline completion |
-| `sync adapter: queued Announce(CaseLedgerEntry) ...` | Fires per recipient per entry |
+| `sync adapter: queued Add(CaseLedgerEntry) ...` | Fires per recipient per entry |
 | `store_embedded_participants: stored participant ...` | Fires per participant on every case announcement |
 | `... already exists locally` / `already stored — skipping` | Routine idempotency skips |
 | `discover_actors()` full `logfmt()` actor dump | Only the ID is meaningful |
@@ -253,7 +255,7 @@ in `vultron/core/behaviors/node_logger.py` sets `feedback_message` — what
 facts at DEBUG. Sender checks reach it through
 `SenderEntitlementConditionNode._fail_with_reason`; a check that composes its own
 citation does it in a `_refuse_citing` that delegates, never a `_refuse`, which
-would shadow a base method of that name with neither mypy nor pyright reporting
+would shadow a base method of that name with pyright not reporting
 it (#5786). Context before the reason (the receiver, the path) goes in its
 `prefix`, so the line keeps it and the helper still writes it.
 
@@ -261,10 +263,10 @@ it (#5786). Context before the reason (the receiver, the path) goes in its
 A record this receiver holds that cannot be read, a stored record missing a
 field it must carry, or a malformed number is not a refusal reason, so it keeps
 WARNING whatever verdict the handler reports. A refusal arm that catches
-`VultronError` broadly calls `fail_with_error(node, exc)`, which sends a
+`VultronRefusalError` broadly calls `fail_with_error(node, exc)`, which sends a
 `VultronInvalidStateTransitionError` (the register's refusals among them) to
-DEBUG and every other error to WARNING; it re-raises `INTERNAL_FAULTS` first, as
-a refusal is never a bug's answer (ADR-0095).
+DEBUG and every other refusal to WARNING; any other error leaves the tree as
+internal, as a refusal is never a bug's answer (ADR-0095).
 `test/architecture/test_node_failure_line_ratchet.py` fails on a new
 hand-written `.warning(..., feedback_message)` under `core/behaviors/`; the older
 sites are a shrinking baseline that #6590, #6591 and #6592 sort.

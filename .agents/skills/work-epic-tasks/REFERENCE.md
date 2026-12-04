@@ -3,8 +3,8 @@
 ## Status file
 
 `.claude/work-epic-<EPIC>.json` (gitignored). It records only what GitHub
-cannot: the approved plan, each task's model and wave, parked questions, and
-worktree paths. Update it at every state change. On re-invocation for the same
+cannot: the approved plan, each task's model and wave, parked and queued questions,
+and worktree paths. Update it at every state change. On re-invocation for the same
 Epic, load it and compare with GitHub (issue, PR, branch state). **GitHub
 wins**; tell the user about any mismatch and do not guess.
 
@@ -31,7 +31,7 @@ Use merge commits (the repo's convention): `gh pr merge --merge`, and
 `gh pr update-branch` (which merges `main` in) rather than `--rebase`.
 `pr-verify`'s live merge-state check is the final gate; the pre-merge check in
 SKILL.md step 4 runs on the PR about to merge, never as a sweep of every open
-PR after a merge (PAD-18-009, PAD-18-020, ADR-0209). Only a conflict sends a PR back to
+PR after a merge (PAD-18-009, PAD-18-020, ADR-0221). Only a conflict sends a PR back to
 `pr-ship`; `BEHIND` or overlapping files are cleared by `gh pr update-branch`
 and a green CI run, with no local merge and no local suite. Never merge on red
 or skip a hook — and since ruleset `main-3 Require CI gate` carries no bypass
@@ -47,6 +47,7 @@ keep their worktrees until resolved.
 
 ## Report sections
 
-Completed · Parked (with the open question) · Excluded (with reason) · Taken
+Completed · Parked (with the open question) · Queued (each item with its PR,
+answered or not) · Excluded (with reason) · Taken
 elsewhere (planned Bugs another agent claimed first) · Plan changes · New issues
 (type, source task, blocking?) · Worktrees left behind.

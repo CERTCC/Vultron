@@ -66,7 +66,9 @@ def _body(**fields: Any) -> dict[str, Any]:
 
 @pytest.mark.spec("SIG-02-004")
 @pytest.mark.parametrize("key_field", ["assertionMethod", "assertion_method"])
-def test_an_inline_sender_profile_is_parsed_without_its_keys(key_field: str):
+def test_an_inline_sender_profile_is_parsed_without_its_keys(
+    key_field: str,
+) -> None:
     activity = parse_activity(_body(actor=_profile(AUTHOR, key_field)))
 
     actor = activity.actor
@@ -78,7 +80,7 @@ def test_an_inline_sender_profile_is_parsed_without_its_keys(key_field: str):
 
 
 @pytest.mark.spec("SIG-02-004")
-def test_an_embedded_peer_profile_is_parsed_without_its_keys():
+def test_an_embedded_peer_profile_is_parsed_without_its_keys() -> None:
     activity = parse_activity(_body(object=_profile(PEER)))
 
     peer = getattr(activity, "object_", None)
@@ -89,7 +91,7 @@ def test_an_embedded_peer_profile_is_parsed_without_its_keys():
 @pytest.mark.spec("SIG-02-004")
 def test_the_dropped_keys_are_reported_and_kept_in_the_evidence(
     caplog: pytest.LogCaptureFixture,
-):
+) -> None:
     with caplog.at_level(logging.INFO):
         activity = parse_activity(_body(actor=_profile(AUTHOR)))
 

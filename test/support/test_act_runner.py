@@ -80,7 +80,9 @@ class _ReadNode(py_trees.behaviour.Behaviour):
         return Status.SUCCESS
 
 
-def test_a_use_case_with_no_clock_runs_in_an_act_at_the_given_instant():
+def test_a_use_case_with_no_clock_runs_in_an_act_at_the_given_instant() -> (
+    None
+):
     uc = _ReadsInstant()
 
     assert run_in_act(uc, at=ACT_AT) == "done"
@@ -90,7 +92,7 @@ def test_a_use_case_with_no_clock_runs_in_an_act_at_the_given_instant():
     assert inherited_act_instant() is None
 
 
-def test_the_instant_defaults_to_the_wall_clock():
+def test_the_instant_defaults_to_the_wall_clock() -> None:
     before = datetime.now(tz=UTC)
     uc = _ReadsInstant()
 
@@ -100,7 +102,7 @@ def test_the_instant_defaults_to_the_wall_clock():
     assert before <= uc.seen <= datetime.now(tz=UTC)
 
 
-def test_a_use_case_that_opens_its_own_act_runs_from_its_own_clock():
+def test_a_use_case_that_opens_its_own_act_runs_from_its_own_clock() -> None:
     uc = _OpensOwnAct(ACT_AT)
 
     assert run_in_act(uc) == "triggered"
@@ -108,12 +110,12 @@ def test_a_use_case_that_opens_its_own_act_runs_from_its_own_clock():
     assert uc.seen == ACT_AT
 
 
-def test_an_instant_for_a_use_case_that_opens_its_own_act_is_refused():
+def test_an_instant_for_a_use_case_that_opens_its_own_act_is_refused() -> None:
     with pytest.raises(ValueError, match="FixedClock"):
         run_in_act(_OpensOwnAct(ACT_AT), at=ACT_AT)
 
 
-def test_a_nested_run_inherits_the_open_acts_instant():
+def test_a_nested_run_inherits_the_open_acts_instant() -> None:
     uc = _ReadsInstant()
 
     with in_act(ACT_AT):
@@ -122,13 +124,13 @@ def test_a_nested_run_inherits_the_open_acts_instant():
     assert uc.seen == ACT_AT
 
 
-def test_a_nested_run_with_another_instant_is_refused():
+def test_a_nested_run_with_another_instant_is_refused() -> None:
     with in_act(ACT_AT):
         with pytest.raises(ValueError, match="already open"):
             run_in_act(_ReadsInstant(), at=ACT_AT + timedelta(seconds=1))
 
 
-def test_a_tree_runs_as_the_outermost_run_of_an_act():
+def test_a_tree_runs_as_the_outermost_run_of_an_act() -> None:
     node = _ReadNode()
 
     result = run_tree(
@@ -145,7 +147,7 @@ def test_a_tree_runs_as_the_outermost_run_of_an_act():
     assert inherited_act_instant() is None
 
 
-def test_a_tree_run_inside_an_act_inherits_its_instant():
+def test_a_tree_run_inside_an_act_inherits_its_instant() -> None:
     node = _ReadNode()
 
     with in_act(ACT_AT):
@@ -163,7 +165,7 @@ def test_a_tree_run_inside_an_act_inherits_its_instant():
     assert node.seen == ACT_AT
 
 
-def test_a_nested_run_may_restate_the_open_acts_instant():
+def test_a_nested_run_may_restate_the_open_acts_instant() -> None:
     uc = _ReadsInstant()
 
     with in_act(ACT_AT):
@@ -172,7 +174,7 @@ def test_a_nested_run_may_restate_the_open_acts_instant():
     assert uc.seen == ACT_AT
 
 
-def test_a_nested_tree_run_with_another_instant_is_refused():
+def test_a_nested_tree_run_with_another_instant_is_refused() -> None:
     with in_act(ACT_AT):
         with pytest.raises(ValueError, match="already open"):
             run_tree(
@@ -183,7 +185,7 @@ def test_a_nested_tree_run_with_another_instant_is_refused():
             )
 
 
-def test_another_threads_open_act_is_not_inherited():
+def test_another_threads_open_act_is_not_inherited() -> None:
     """The inherited check runs under the tree lock, as the bridge's does.
 
     ``/at`` is on the process-global blackboard, so a run that checked it
@@ -231,11 +233,17 @@ class _Dispatches:
         return kwargs
 
 
-def test_a_dispatch_runs_in_an_act_and_passes_its_arguments_on():
+def test_a_dispatch_runs_in_an_act_and_passes_its_arguments_on() -> None:
     target = _Dispatches()
 
-    assert run_dispatch(target, "event", "dl", at=ACT_AT, dispatcher="d") == {
-        "dispatcher": "d"
-    }
+    # Stand-ins: the test checks only that the arguments are passed on.
+    dispatched = run_dispatch(
+        target,  # pyright: ignore[reportArgumentType]
+        "event",  # pyright: ignore[reportArgumentType]
+        "dl",  # pyright: ignore[reportArgumentType]
+        at=ACT_AT,
+        dispatcher="d",
+    )
+    assert dispatched == {"dispatcher": "d"}
 
     assert target.seen == ACT_AT

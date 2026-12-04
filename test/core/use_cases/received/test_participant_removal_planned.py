@@ -29,14 +29,14 @@ second joined vendor.
   or owner; a repeat removal is skipped.
 - CM-31-005, CM-31-024, CM-31-025 — one ledger entry, under a canonical
   signature.
-- CM-31-006, CM-31-027 — a direct notice to the removed participant, and the
-  removal entry's fan-out reaches it.
+- CM-31-006, CM-31-027 — the CASE_MANAGER's ``Announce`` of the Owner's act to
+  the removed participant, and the removal entry's fan-out reaches it.
 - CM-31-007 — replicas apply the removal from its ledger entry.
 - CM-31-008 — removal leaves embargo consent untouched.
 - CM-31-009 — a removed signatory is told when the embargo is terminated.
 - CM-31-010, CM-31-032 — a paused replica applies the CASE_MANAGER's
   embargo-ending notice and ignores one from a non-manager.
-- CM-31-011, CM-31-036 — ``Add(CaseParticipant)`` reinstates, and only
+- CM-31-011, CM-31-036 — the Owner's ``Add(<Actor>)`` reinstates, and only
   reinstates.
 - CM-31-012 — no ``Add(CaseParticipant)`` after a stub-Invite acceptance.
 - CM-31-013 — a removed participant is not sent an embargo Invite.
@@ -50,7 +50,6 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, cast
 
-import py_trees
 import pytest
 
 import vultron
@@ -69,10 +68,14 @@ from vultron.adapters.driven.sync_activity_adapter import SyncActivityAdapter
 from vultron.adapters.driven.trigger_activity_adapter import (
     TriggerActivityAdapter,
 )
+from vultron.core.behaviors.case.nodes.announce_admitted_act import (
+    EmitAnnounceAdmittedActNode,
+)
 from vultron.core.models._helpers import _as_id
 from vultron.core.models.case_ledger_entry import CaseLedgerEntry
 from vultron.core.models.case_participant import CaseParticipant
 from vultron.core.models.embargo_consent import EmbargoConsent
+from vultron.core.models.embargo_termination import EmbargoTermination
 from vultron.core.models.participant_status import (
     ParticipantStatus,
     RmDimension,
@@ -81,7 +84,6 @@ from vultron.core.models.use_case_result import (
     HandlerDisposition,
     HandlerResult,
 )
-from vultron.core.states.embargo_register import TerminationReason
 from vultron.core.states.participant_embargo_consent import (
     EmbargoConsentState,
 )
@@ -90,14 +92,16 @@ from vultron.core.use_cases.received.actor.invite import (
     AcceptInviteActorToCaseReceivedUseCase,
 )
 from vultron.core.use_cases.received.sync import (
-    AnnounceLedgerEntryReceivedUseCase,
+    AddLedgerEntryReceivedUseCase,
 )
 from vultron.enums.roles import CVDRole
 from vultron.wire.as2.factories import (
-    add_participant_to_case_activity,
-    remove_embargo_from_case_activity,
-    remove_participant_from_case_activity,
+    announce_admitted_act_activity,
+    reinstate_participant_activity,
+    remove_participant_activity,
+    terminate_embargo_activity,
 )
+from vultron.wire.as2.vocab.base.objects.activities.base import as_Activity
 from vultron.wire.as2.vocab.base.objects.actors import (
     as_Organization,
     as_Service,
@@ -147,9 +151,9 @@ class _RemovalCase:
         assert isinstance(participant, CaseParticipant)
         return participant
 
-    def route(self, activity: Any) -> HandlerResult:
+    def route(self, activity: as_Activity) -> HandlerResult:
         # A real sync port, so the ledger fan-out leaves its
-        # ``Announce(CaseLedgerEntry)`` activities in the store (CM-31-006).
+        # ``Add(CaseLedgerEntry)`` activities in the store (CM-31-006).
         return route_received(
             self.dl,
             activity,
@@ -160,9 +164,9 @@ class _RemovalCase:
 
     def remove(self, actor_id: str, *, by: str = OWNER) -> HandlerResult:
         return self.route(
-            remove_participant_from_case_activity(
-                self.participant(actor_id),
-                target=CASE_ID,
+            remove_participant_activity(
+                actor_id,
+                CASE_ID,
                 actor=by,
                 to=[MANAGER],
                 at=authored_at(),
@@ -173,17 +177,42 @@ class _RemovalCase:
         return [
             entry
             for entry in self.dl.list_objects("CaseLedgerEntry")
-            if isinstance(entry, CaseLedgerEntry) and entry.case_id == CASE_ID
+            if isinstance(entry, CaseLedgerEntry) and entry.context == CASE_ID
         ]
 
     def activities_to(self, type_: str, actor_id: str) -> list[Any]:
-        """Activities of *type_* the manager authored and addressed to *actor_id*."""
+        """Activities of *type_* the manager authored and addressed to *actor_id*.
+
+        A ledger ``Add(CaseLedgerEntry)`` is not counted as an ``Add``: it is
+        replication, read through :meth:`ledger_adds_to`.
+        """
+        return [
+            obj
+            for obj in self._authored_to(type_, actor_id)
+            if not (type_ == "Add" and self._is_ledger_add(obj))
+        ]
+
+    def ledger_adds_to(self, actor_id: str) -> list[Any]:
+        """The ledger ``Add(CaseLedgerEntry)``\\ s the manager sent *actor_id*."""
+        return [
+            obj
+            for obj in self._authored_to("Add", actor_id)
+            if self._is_ledger_add(obj)
+        ]
+
+    def _authored_to(self, type_: str, actor_id: str) -> list[Any]:
         return [
             obj
             for obj in self.dl.list_objects(type_)
             if _as_id(getattr(obj, "actor", None)) == MANAGER
             and actor_id in [_as_id(t) for t in getattr(obj, "to", None) or []]
         ]
+
+    def _is_ledger_add(self, activity: object) -> bool:
+        entry = getattr(activity, "object_", None)
+        return isinstance(entry, CaseLedgerEntry) or isinstance(
+            self.dl.read(_as_id(entry) or ""), CaseLedgerEntry
+        )
 
     def carried_case(self) -> as_VulnerabilityCase:
         """The stored case with its participant records carried inline.
@@ -270,7 +299,7 @@ def _seed(
         end_time=days_from_now(60),
     )
     dl.create(embargo)
-    activate(case, EMBARGO_ID)
+    activate(case, embargo)
     dl.create(case)
     write_consent_rows(dl, case)
     return case
@@ -283,7 +312,9 @@ def removal_case() -> _RemovalCase:
 
 
 @pytest.mark.spec("CM-31-015")
-def test_removal_keeps_the_record_on_the_roster(removal_case) -> None:
+def test_removal_keeps_the_record_on_the_roster(
+    removal_case: _RemovalCase,
+) -> None:
     """Removal withdraws entitlement; the record, and its index entry, stay."""
     result = removal_case.remove(VENDOR)
 
@@ -309,7 +340,8 @@ def test_removal_keeps_the_status_history_and_the_ledger() -> None:
         for status in removal_case.participant(VENDOR).participant_statuses
     ]
     entries = {entry.id_ for entry in removal_case.ledger()}
-    assert statuses and entries
+    assert statuses
+    assert entries
 
     result = removal_case.remove(VENDOR)
 
@@ -325,7 +357,7 @@ def test_removal_keeps_the_status_history_and_the_ledger() -> None:
 @pytest.mark.spec("CM-31-003")
 @pytest.mark.spec("CM-31-020")
 def test_case_publishes_active_participants_and_round_trips(
-    removal_case,
+    removal_case: _RemovalCase,
 ) -> None:
     """``activeParticipants`` is computed, published, and read back cleanly.
 
@@ -363,20 +395,13 @@ def test_case_publishes_active_participants_and_round_trips(
     ],
 )
 def test_removal_is_refused_unless_the_owner_removes_a_removable_participant(
-    removal_case, sender: str, removed: str
+    removal_case: _RemovalCase, sender: str, removed: str
 ) -> None:
     """Only the Case Owner may remove, and never the manager or the owner."""
-    removed_record = (
-        removal_case.dl.read(f"{CASE_ID}/participants/case-manager")
-        if removed == MANAGER
-        else removal_case.participant(removed)
-    )
-    assert isinstance(removed_record, CaseParticipant)
-
     result = removal_case.route(
-        remove_participant_from_case_activity(
-            removed_record,
-            target=CASE_ID,
+        remove_participant_activity(
+            removed,
+            CASE_ID,
             actor=sender,
             to=[MANAGER],
             at=authored_at(),
@@ -388,17 +413,16 @@ def test_removal_is_refused_unless_the_owner_removes_a_removable_participant(
 
 @pytest.mark.spec("CM-31-004")
 def test_removal_naming_no_participant_of_the_case_is_refused(
-    removal_case,
+    removal_case: _RemovalCase,
 ) -> None:
-    """A ``Remove`` naming a record not on this case's roster is refused."""
-    stranger = _record(STRANGER, [CVDRole.VENDOR])
-    removal_case.dl.create(stranger)
+    """A ``Remove`` naming an actor with no record on the case is refused."""
+    removal_case.dl.create(_record(STRANGER, [CVDRole.VENDOR]))
     before = removal_case.read_case().case_participants
 
     result = removal_case.route(
-        remove_participant_from_case_activity(
-            stranger,
-            target=CASE_ID,
+        remove_participant_activity(
+            STRANGER,
+            CASE_ID,
             actor=OWNER,
             to=[MANAGER],
             at=authored_at(),
@@ -410,7 +434,7 @@ def test_removal_naming_no_participant_of_the_case_is_refused(
 
 
 @pytest.mark.spec("CM-31-022")
-def test_a_second_removal_is_skipped(removal_case) -> None:
+def test_a_second_removal_is_skipped(removal_case: _RemovalCase) -> None:
     """Removing an already-removed participant is a no-op, reported as such."""
     assert removal_case.remove(VENDOR).disposition is (
         HandlerDisposition.APPLIED
@@ -428,7 +452,7 @@ def test_only_the_owners_removal_records_a_removal_fact() -> None:
     """The CASE_MANAGER never removes a participant on its own initiative.
 
     The removal fact is written only where the Case Owner's received
-    ``Remove(CaseParticipant)``, or its ledger entry on a replica, is applied;
+    ``Remove(<Actor>)``, or its ledger entry on a replica, is applied;
     no trigger or other tree calls ``CaseParticipant.record_removal``.
     """
     root = Path(vultron.__file__).parent
@@ -448,14 +472,14 @@ def test_only_the_owners_removal_records_a_removal_fact() -> None:
 @pytest.mark.spec("CM-31-025")
 @pytest.mark.spec("CM-31-024")
 def test_removal_is_one_canonical_ledger_entry_by_the_owner(
-    removal_case,
+    removal_case: _RemovalCase,
 ) -> None:
     """The owner's received ``Remove`` is the single entry for the move."""
     from vultron.core.behaviors.sync.nodes.canonical_entry import (
         _CANONICAL_PAYLOAD_SIGNATURES,
     )
 
-    assert ("Remove", "CaseParticipant") in _CANONICAL_PAYLOAD_SIGNATURES
+    assert ("Remove", "Actor") in _CANONICAL_PAYLOAD_SIGNATURES
     before = len(removal_case.ledger())
 
     removal_case.remove(VENDOR)
@@ -466,20 +490,23 @@ def test_removal_is_one_canonical_ledger_entry_by_the_owner(
 
 
 @pytest.mark.spec("CM-31-006")
-def test_removed_participant_is_sent_a_direct_remove_naming_it(
-    removal_case,
+def test_removed_participant_is_announced_the_owners_remove(
+    removal_case: _RemovalCase,
 ) -> None:
-    """The manager tells the removed party, crediting the Case Owner."""
+    """The manager tells the removed party with ``Announce(<the Owner's
+    Remove>)``, its own act (ADR-0199)."""
     removal_case.remove(VENDOR)
 
-    notices = removal_case.activities_to("Remove", VENDOR)
-    assert len(notices) == 1
-    assert getattr(notices[0], "attributed_to", None) == OWNER
+    (removal_entry,) = removal_case.ledger()
+    (announce,) = removal_case.activities_to("Announce", VENDOR)
+    assert _as_id(announce.object_) == removal_entry.log_object_id
+    assert getattr(announce, "attributed_to", None) is None
+    assert removal_case.activities_to("Remove", VENDOR) == []
 
 
 @pytest.mark.spec("CM-31-027")
 def test_removal_entry_fans_out_to_the_removed_participant(
-    removal_case,
+    removal_case: _RemovalCase,
 ) -> None:
     """The removed party is sent the removal entry, its last one."""
     before = len(removal_case.ledger())
@@ -489,34 +516,36 @@ def test_removal_entry_fans_out_to_the_removed_participant(
 
     announced = [
         _as_id(getattr(a, "object_", None))
-        for a in removal_case.activities_to("Announce", VENDOR)
+        for a in removal_case.ledger_adds_to(VENDOR)
     ]
     assert added[0].id_ in announced
 
 
 @pytest.mark.spec("CM-31-007")
-def test_announce_tree_has_a_removal_replay_node() -> None:
+def test_add_log_entry_tree_has_a_removal_replay_node() -> None:
     """A replica applies removal from the ledger entry, not the direct notice.
 
     Structural goal: the replay slot's node names carry ``Remove`` and
     ``Participant`` (for example ``IsRemoveCaseParticipantEventNode``); the
     implementation may rename it and update this test.
     """
-    from vultron.core.behaviors.sync.announce_tree import (
-        create_announce_log_entry_tree,
+    from vultron.core.behaviors.sync.add_log_entry_tree import (
+        create_add_log_entry_tree,
     )
 
     names = [
         type(node).__name__
-        for node in create_announce_log_entry_tree(
-            sender_rule=AnnounceLedgerEntryReceivedUseCase.sender_entitlement
+        for node in create_add_log_entry_tree(
+            sender_rule=AddLedgerEntryReceivedUseCase.sender_entitlement
         ).iterate()
     ]
     assert any("Remove" in n and "Participant" in n for n in names), names
 
 
 @pytest.mark.spec("CM-31-008")
-def test_removal_leaves_embargo_consent_untouched(removal_case) -> None:
+def test_removal_leaves_embargo_consent_untouched(
+    removal_case: _RemovalCase,
+) -> None:
     """A removed signatory stays bound by the embargo it accepted."""
     removal_case.remove(VENDOR)
 
@@ -528,8 +557,10 @@ def test_removal_leaves_embargo_consent_untouched(removal_case) -> None:
 
 
 @pytest.mark.spec("CM-31-009")
-def test_removed_signatory_is_sent_the_termination(removal_case) -> None:
-    """Terminating the embargo sends the removed signatory a direct ET."""
+def test_removed_signatory_is_sent_the_termination(
+    removal_case: _RemovalCase,
+) -> None:
+    """Terminating the embargo announces the owner's Update to the removed signatory."""
     removal_case.remove(VENDOR)
     assert VENDOR in removal_case.read_case().actor_participant_index
     embargo = removal_case.dl.read(EMBARGO_ID)
@@ -537,25 +568,24 @@ def test_removed_signatory_is_sent_the_termination(removal_case) -> None:
 
     # The owner addresses its termination to the CASE_MANAGER (PCR-08-001);
     # an unaddressed copy is refused at the door (HP-01-005).
-    result = removal_case.route(
-        remove_embargo_from_case_activity(
-            embargo,
-            origin=CASE_ID,
-            actor=OWNER,
-            to=[MANAGER],
-            reason=TerminationReason.EARLY,
-            at=authored_at(),
-        )
+    result_act = terminate_embargo_activity(
+        embargo,
+        EmbargoTermination.other(),
+        context=CASE_ID,
+        actor=OWNER,
+        to=[MANAGER],
+        at=authored_at(),
     )
+    result = removal_case.route(result_act)
     assert result.disposition is HandlerDisposition.APPLIED
 
-    terminations = [
+    announced = [
         a
-        for a in removal_case.activities_to("Remove", VENDOR)
-        if _as_id(getattr(a, "object_", None)) == EMBARGO_ID
+        for a in removal_case.activities_to("Announce", VENDOR)
+        if _as_id(getattr(a, "in_reply_to", None)) == result_act.id_
     ]
-    assert terminations, (
-        "no Remove(EmbargoEvent) reached the removed signatory"
+    assert announced, (
+        "no Announce of the termination Update reached the removed signatory"
     )
 
 
@@ -568,14 +598,22 @@ def _paused_replica_receives_ending_notice(
     embargo = dl.read(EMBARGO_ID)
     assert isinstance(embargo, as_EmbargoEvent)
 
+    # The CASE_MANAGER's Announce of its own termination Update (ADR-0203).
+    ended_by = terminate_embargo_activity(
+        embargo,
+        EmbargoTermination.other(),
+        context=CASE_ID,
+        actor=MANAGER,
+        at=authored_at(),
+    )
     route_received(
         dl,
-        remove_embargo_from_case_activity(
-            embargo,
-            origin=CASE_ID,
+        announce_admitted_act_activity(
+            ended_by,
+            CASE_ID,
             actor=sender,
             to=[VENDOR],
-            reason=TerminationReason.EARLY,
+            id_=EmitAnnounceAdmittedActNode.announce_id(ended_by.id_, VENDOR),
             at=authored_at(),
         ),
         receiving_actor_id=VENDOR,
@@ -609,15 +647,16 @@ def test_paused_replica_ignores_an_ending_notice_from_a_non_manager() -> None:
 
 
 @pytest.mark.spec("CM-31-011")
-def test_owner_add_reinstates_a_removed_participant(removal_case) -> None:
-    """``Add(CaseParticipant)`` from the owner reverses a removal."""
+def test_owner_add_reinstates_a_removed_participant(
+    removal_case: _RemovalCase,
+) -> None:
+    """The owner's ``Add(<Actor>)`` reverses a removal."""
     removal_case.remove(VENDOR)
-    participant = removal_case.participant(VENDOR)
 
     result = removal_case.route(
-        add_participant_to_case_activity(
-            participant,
-            target=CASE_ID,
+        reinstate_participant_activity(
+            VENDOR,
+            CASE_ID,
             actor=OWNER,
             to=[MANAGER],
             at=authored_at(),
@@ -630,13 +669,13 @@ def test_owner_add_reinstates_a_removed_participant(removal_case) -> None:
 
 @pytest.mark.spec("CM-31-036")
 def test_add_naming_a_participant_that_is_not_removed_is_refused(
-    removal_case,
+    removal_case: _RemovalCase,
 ) -> None:
     """``Add`` only reinstates; it is not a way to seat a member."""
     result = removal_case.route(
-        add_participant_to_case_activity(
-            removal_case.participant(OTHER),
-            target=CASE_ID,
+        reinstate_participant_activity(
+            OTHER,
+            CASE_ID,
             actor=OWNER,
             to=[MANAGER],
             at=authored_at(),
@@ -677,14 +716,12 @@ def test_removed_participant_is_not_invited_to_an_embargo_revision() -> None:
     removal.remove(VENDOR)
     assert VENDOR in removal.read_case().actor_participant_index
 
-    scenario.run(
+    _, captured = scenario.run_capturing(
         CollectEmbargoInviteRecipientsNode(case_id=CASE_ID),
+        "/embargo_invite_recipients",
         embargo_proposer_id=OWNER,
     )
 
-    recipients = cast(
-        list[str],
-        py_trees.blackboard.Blackboard.storage["/embargo_invite_recipients"],
-    )
+    recipients = cast(list[str], captured)
     assert OTHER in recipients
     assert VENDOR not in recipients

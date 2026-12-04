@@ -36,11 +36,14 @@ from test.core.behaviors.sync.nodes.conftest import (
 from test.support.act_clock import ACT_AT
 from test.support.act_runner import run_tree
 from test.support.objects import make
+from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
+from vultron.core.behaviors.bridge import BTBridge
 from vultron.core.behaviors.sync.nodes.role_grant_effect import (
     ApplyCaseParticipantRoleGrantFromLedgerNode,
 )
 from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.case_ledger import HashChainLedgerRecord
+from vultron.core.models.case_ledger_entry import CaseLedgerEntry
 from vultron.core.models.case_participant import CaseParticipant
 from vultron.enums.roles import CVDRole
 
@@ -66,14 +69,17 @@ def _accept_snapshot(
     }
 
 
-def _entry(snapshot: dict[str, Any]):
+def _entry(snapshot: dict[str, Any]) -> CaseLedgerEntry:
     return _to_persistable_entry(
         HashChainLedgerRecord(
             case_id=CASE_ID,
             log_index=0,
             object_id="https://example.org/activities/accept-role",
             semantic_type="accept_case_participant_role",
-            payload_snapshot=snapshot,
+            payload_snapshot={
+                "id": "https://example.org/activities/accept-role",
+                **snapshot,
+            },
             prev_log_hash="0" * 64,
             received_at=ACT_AT,
         )
@@ -81,7 +87,7 @@ def _entry(snapshot: dict[str, Any]):
 
 
 def _seed_participant(
-    datalayer, *, roles: list[CVDRole] | None = None
+    datalayer: SqliteDataLayer, *, roles: list[CVDRole] | None = None
 ) -> None:
     case = make(VulnerabilityCase, id_=CASE_ID, attributed_to=OWNER_ACTOR_ID)
     participant = make(
@@ -96,7 +102,7 @@ def _seed_participant(
     datalayer.save(case)
 
 
-def _target(datalayer) -> CaseParticipant:
+def _target(datalayer: SqliteDataLayer) -> CaseParticipant:
     case = datalayer.read(CASE_ID)
     assert isinstance(case, VulnerabilityCase)
     pid = case.actor_participant_index[TARGET]
@@ -105,7 +111,9 @@ def _target(datalayer) -> CaseParticipant:
     return p
 
 
-def _apply_node(bridge, datalayer, snapshot: dict[str, Any]) -> Status:
+def _apply_node(
+    bridge: BTBridge, datalayer: SqliteDataLayer, snapshot: dict[str, Any]
+) -> Status:
     result = run_tree(
         bridge,
         tree=ApplyCaseParticipantRoleGrantFromLedgerNode(
@@ -118,7 +126,9 @@ def _apply_node(bridge, datalayer, snapshot: dict[str, Any]) -> Status:
 
 
 @pytest.mark.spec("CM-02-020")
-def test_accept_grants_the_offered_role_to_the_target(bridge, datalayer):
+def test_accept_grants_the_offered_role_to_the_target(
+    bridge: BTBridge, datalayer: SqliteDataLayer
+) -> None:
     """The target participant gains the offered role from the ledger entry."""
     _seed_participant(datalayer, roles=[CVDRole.VENDOR])
 
@@ -130,7 +140,9 @@ def test_accept_grants_the_offered_role_to_the_target(bridge, datalayer):
 
 
 @pytest.mark.spec("CM-02-020")
-def test_redelivery_is_idempotent(bridge, datalayer):
+def test_redelivery_is_idempotent(
+    bridge: BTBridge, datalayer: SqliteDataLayer
+) -> None:
     """A second delivery of the same grant adds no duplicate and still succeeds."""
     _seed_participant(datalayer)
 
@@ -141,7 +153,9 @@ def test_redelivery_is_idempotent(bridge, datalayer):
 
 
 @pytest.mark.spec("CM-02-020")
-def test_missing_target_participant_is_a_non_fatal_skip(bridge, datalayer):
+def test_missing_target_participant_is_a_non_fatal_skip(
+    bridge: BTBridge, datalayer: SqliteDataLayer
+) -> None:
     """A replica that does not know the target writes nothing and does not fail."""
     case = make(VulnerabilityCase, id_=CASE_ID, attributed_to=OWNER_ACTOR_ID)
     datalayer.save(case)  # no participant for TARGET on this replica
@@ -151,13 +165,17 @@ def test_missing_target_participant_is_a_non_fatal_skip(bridge, datalayer):
 
 
 @pytest.mark.spec("CM-02-020")
-def test_absent_case_replica_is_a_non_fatal_skip(bridge, datalayer):
+def test_absent_case_replica_is_a_non_fatal_skip(
+    bridge: BTBridge, datalayer: SqliteDataLayer
+) -> None:
     """With no case replica at all, the apply is a non-fatal skip (ADR-0087)."""
     assert _apply_node(bridge, datalayer, _accept_snapshot()) == Status.SUCCESS
 
 
 @pytest.mark.spec("CM-02-020")
-def test_a_different_role_is_granted_as_offered(bridge, datalayer):
+def test_a_different_role_is_granted_as_offered(
+    bridge: BTBridge, datalayer: SqliteDataLayer
+) -> None:
     """The role granted is the one the offer names, not a fixed value."""
     _seed_participant(datalayer)
 
@@ -168,8 +186,8 @@ def test_a_different_role_is_granted_as_offered(bridge, datalayer):
 
 @pytest.mark.spec("OID-01-006")
 def test_a_slash_spelled_target_is_granted_the_role_canonically(
-    bridge, datalayer
-):
+    bridge: BTBridge, datalayer: SqliteDataLayer
+) -> None:
     """The snapshot keeps the target's trailing slash; the grant still reaches
     the participant the index keys canonically."""
     _seed_participant(datalayer)

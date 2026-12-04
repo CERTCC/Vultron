@@ -17,7 +17,7 @@ replica store for the owner and a bystander, then moves activities between
 them only as the sealed body the sender's outbox would deliver, parsed and
 routed the way the inbox routes it.  Shared by the ledger-replay integration
 tests: a replica that never receives an activity directly still reaches the
-CASE_MANAGER's state, from the ``Announce(CaseLedgerEntry)`` broadcast alone
+CASE_MANAGER's state, from the ``Add(CaseLedgerEntry)`` broadcast alone
 (RSH-08-004, ADR-0108).
 """
 
@@ -80,9 +80,14 @@ from vultron.core.models.embargo_apply import (
     EmbargoCaseFile,
 )
 from vultron.core.models.embargo_consent import EmbargoConsent
+from vultron.core.models.events.base import VultronEvent
 from vultron.core.models.participant_status import ParticipantStatus
+from vultron.core.models.protocols import PersistableModel
 from vultron.core.models.sender_sequence import SenderSequenceCounter
-from vultron.core.models.use_case_result import HandlerDisposition
+from vultron.core.models.use_case_result import (
+    HandlerDisposition,
+    HandlerResult,
+)
 from vultron.core.services.sender_sequence_order import sender_sequence_order
 from vultron.core.states.cs import CS_pxa
 from vultron.core.states.em import EM
@@ -92,6 +97,7 @@ from vultron.core.states.participant_embargo_consent import (
 from vultron.enums.roles import CVDRole
 from vultron.wire.as2.factories import add_status_to_participant_activity
 from vultron.wire.as2.parser import parse_activity
+from vultron.wire.as2.vocab.base.objects.activities.transitive import as_Add
 from vultron.wire.as2.vocab.objects.case_participant import (
     as_CaseParticipant,
 )
@@ -99,6 +105,12 @@ from vultron.wire.as2.vocab.objects.case_participant import (
 from .conftest import make_embargo_case_with_actor
 
 MANAGER = "https://example.org/users/coord"
+#: The activity types of the CASE_MANAGER's broadcast to a replica: a case
+#: copy is an ``Announce(VulnerabilityCase)`` and a ledger commit an
+#: ``Add(CaseLedgerEntry)`` (ADR-0204), delivered together in queue order.
+BROADCAST: tuple[str, ...] = ("Announce", "Add")
+#: One activity type, several, or ``None`` for every type.
+type ActivityTypes = str | tuple[str, ...] | None
 PROPOSER = "https://example.org/users/vendor"
 #: The case owner: its Accept/Reject of the embargo decides a proposal
 #: (EP-09-005, ADR-0122).
@@ -151,9 +163,9 @@ class LedgerNetwork:
         # EM is derived from the register (ADR-0122): the embargo is open as
         # a proposal at PROPOSED and in force at ACTIVE.
         if em_state is EM.PROPOSED:
-            propose(case_read, embargo.id_)
+            propose(case_read, embargo)
         elif em_state is EM.ACTIVE:
-            activate(case_read, embargo.id_)
+            activate(case_read, embargo)
         assert case_read.em_state == em_state
         manager_dl.save(case_read)
         write_consent_rows(manager_dl, case_read)
@@ -224,12 +236,12 @@ class LedgerNetwork:
         """
         save = manager_dl.save
 
-        def _save(obj: Any, *args: Any, **kwargs: Any) -> Any:
+        def _save(obj: PersistableModel, *args: Any, **kwargs: Any) -> None:
             if self._seed is None and isinstance(obj, CaseLedgerEntry):
                 self._seed = self._case_file_records(manager_dl)
             return save(obj, *args, **kwargs)
 
-        manager_dl.save = _save  # type: ignore[method-assign]
+        manager_dl.save = _save
 
     def reopen(self, actor: str) -> SqliteDataLayer:
         """Replace *actor*'s DataLayer with a fresh instance on the same store.
@@ -249,7 +261,7 @@ class LedgerNetwork:
         ids = [
             self.case_id,
             *(str(p) for p in case.actor_participant_index.values()),
-            *(str(_as_id(e.embargo)) for e in case.embargo_register),
+            *(e.id_ for e in case.embargo_register),
         ]
         records = (dl.read(record_id) for record_id in ids)
         return [
@@ -278,7 +290,7 @@ class LedgerNetwork:
         *,
         without: frozenset[str] = frozenset(),
         as_sent: bool = False,
-    ):
+    ) -> HandlerResult:
         """Route *body* into *receiver*'s store as the inbox routes it.
 
         *without* names ports the receiver is composed without.  A body that
@@ -425,10 +437,10 @@ class LedgerNetwork:
     def receive_event(
         self,
         receiver: str,
-        event: Any,
+        event: VultronEvent,
         *,
         without: frozenset[str] = frozenset(),
-    ):
+    ) -> HandlerResult:
         """Run the use case for an already-extracted *event* at *receiver*.
 
         The record is then settled as the inbox's outcome stage settles it,
@@ -439,18 +451,26 @@ class LedgerNetwork:
         settle_as_the_inbox(self.stores[receiver], event, result)
         return result
 
-    def queued(self, sender: str, *, to: str, type_: str | None = None):
-        """*sender*'s outbox items addressed to *to*, oldest first."""
+    def queued(
+        self, sender: str, *, to: str, type_: ActivityTypes = None
+    ) -> list[Any]:
+        """*sender*'s outbox items addressed to *to*, oldest first.
+
+        *type_* is one activity type or several, such as :data:`BROADCAST`.
+        """
         dl = self.stores[sender]
+        types = (type_,) if isinstance(type_, str) else type_
         items = []
         for activity_id in dl.outbox_list():
             activity = cast(VultronActivity, dl.read(activity_id))
             recipients = [*(activity.to or []), *(activity.cc or [])]
-            if to in recipients and (type_ is None or activity.type_ == type_):
+            if to in recipients and (types is None or activity.type_ in types):
                 items.append(activity)
         return items
 
-    def lose(self, sender: str, *, to: str, type_: str | None = None) -> None:
+    def lose(
+        self, sender: str, *, to: str, type_: ActivityTypes = None
+    ) -> None:
         """Drop every item *sender* queued for *to*: lost in transit.
 
         Every other pending item stays queued, in its order.
@@ -464,7 +484,9 @@ class LedgerNetwork:
         for activity_id in kept:
             dl.outbox_append(activity_id)
 
-    def deliver(self, sender: str, *, to: str, type_: str | None = None):
+    def deliver(
+        self, sender: str, *, to: str, type_: ActivityTypes = None
+    ) -> list[Any]:
         """Deliver every not-yet-delivered item *sender* queued for *to*."""
         verdicts = []
         for activity in self.queued(sender, to=to, type_=type_):
@@ -480,12 +502,12 @@ class LedgerNetwork:
     def replay_ledger(self, replica: str) -> list[str]:
         """Hand *replica* the CASE_MANAGER's ledger broadcast, and only that.
 
-        Each ``Announce(CaseLedgerEntry)`` the CASE_MANAGER queued for
+        Each ``Add(CaseLedgerEntry)`` the CASE_MANAGER queued for
         *replica* is delivered in chain order and must be applied.  Returns
         the semantic types delivered, in that order.
         """
         semantic_types = []
-        for activity in self.queued(MANAGER, to=replica, type_="Announce"):
+        for activity in self.queued(MANAGER, to=replica, type_="Add"):
             body = read_sealed_body_dict(self.stores[MANAGER], activity.id_)
             entry = (body or {}).get("object") or {}
             if entry.get("type") != "CaseLedgerEntry":
@@ -498,7 +520,7 @@ class LedgerNetwork:
             semantic_types.append(entry["semanticType"])
         return semantic_types
 
-    def pxa_report(self, member: str, pxa: CS_pxa) -> Any:
+    def pxa_report(self, member: str, pxa: CS_pxa) -> as_Add:
         """*member*'s own ``Add(ParticipantStatus)`` reporting the case at *pxa*.
 
         A participant reports P, X or A only in the case status its
@@ -530,7 +552,7 @@ class LedgerNetwork:
         )
         return add_status_to_participant_activity(
             status,
-            target=make(
+            participant=make(
                 as_CaseParticipant,
                 id_=participant.id_,
                 context=self.case_id,
@@ -553,11 +575,11 @@ class LedgerNetwork:
         return bodies
 
     def ledger_announcements(self, replica: str) -> list[dict[str, Any]]:
-        """The ``Announce(CaseLedgerEntry)`` bodies queued for *replica*."""
+        """The ``Add(CaseLedgerEntry)`` bodies queued for *replica*."""
         return self.sealed_bodies(
             MANAGER,
             to=replica,
-            type_="Announce",
+            type_="Add",
             object_type="CaseLedgerEntry",
         )
 
@@ -616,6 +638,7 @@ class LedgerNetwork:
             change=change,
             cause_id=cause_id,
             sync_port=SyncActivityAdapter(dl),
+            in_reply_to=None,
             at=authored_at(),
         )
 
@@ -638,7 +661,7 @@ class LedgerNetwork:
         (body,) = self.sealed_bodies(
             MANAGER,
             to=replica,
-            type_="Announce",
+            type_="Add",
             object_type="CaseLedgerEntry",
         )
         return body

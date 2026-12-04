@@ -61,6 +61,7 @@ macOS has no ``timeout`` binary.
 import ast
 import re
 import shlex
+import tomllib
 from collections.abc import Iterable
 from pathlib import Path
 from typing import Any
@@ -231,7 +232,7 @@ def _whole_suite_gates(text: str) -> list[str]:
 
 
 @pytest.mark.parametrize(
-    "command,is_whole_suite",
+    ("command", "is_whole_suite"),
     [
         # The three whole-suite shapes, one control each: a detector that
         # keyed on the marker rather than on the paths would read only one.
@@ -336,8 +337,10 @@ _LOCKED_PREFIX = f"{_LOCK} {_CEILING} "
 
 #: A heavy command on a line of a skill's code: one that starts many processes
 #: or uses much memory.
+#: Whole-project pyright only: `pyright-changed` checks a few files in
+#: seconds, so it takes no heavy-check slot (PAD-18-026).
 _HEAVY_COMMAND = re.compile(
-    r"uv run pyright|mkdocs build|mkdocs-build-strict\.sh"
+    r"uv run pyright(?![\w-])|mkdocs build|mkdocs-build-strict\.sh"
 )
 
 
@@ -503,7 +506,7 @@ def test_skill_heavy_command_queues_on_the_heavy_check_lock(
     )
 
 
-# --- The local linter step: ruff and mypy, never pyright (PAD-18-026/027) ---
+# --- The local linter step: ruff, and pyright on changed files (PAD-18-026/027)
 
 #: The tool named in a command, however it is launched. Keyed on the tool, not
 #: on one launcher: a pattern matching only `uv run pyright` would miss
@@ -515,17 +518,18 @@ def test_skill_heavy_command_queues_on_the_heavy_check_lock(
 #: a hyphen means it is part of a longer name — `lint-pyright`, `_pyright`,
 #: `mypyright` — so neither may precede it; a `/` or `.` may, because that is
 #: how a path *invokes* it (`/usr/local/bin/pyright`, `./pyright`). After the
-#: name, a word character, a colon, a `/` or a `.` means the token keeps
-#: going, so it is a longer name, a pragma or a path *to* something called
-#: pyright, never a call: `pyrightconfig.json`, `# pyright: ignore[...]`,
-#: `docs/pyright.md`, `tools/pyright/`. Each of those eight forms has its own
+#: name, a word character, a hyphen, a colon, a `/` or a `.` means the token
+#: keeps going, so it is a longer name, a pragma or a path *to* something
+#: called pyright, never a call: `pyrightconfig.json`, `pyright-changed` (the
+#: changed-file slice PAD-18-026 asks for), `# pyright: ignore[...]`,
+#: `docs/pyright.md`, `tools/pyright/`. Each of those nine forms has its own
 #: control in `test_detector_tells_a_pyright_call_from_a_mention`.
-_PYRIGHT_TOOL = re.compile(r"(?<![\w-])pyright(?![\w:./])")
+_PYRIGHT_TOOL = re.compile(r"(?<![\w-])pyright(?![\w:./-])")
 
 #: The copy-pasteable form, wherever it is written: prose that spells a command
 #: out is prose an agent copies from, fence or no fence.
 _PYRIGHT_LAUNCHED = re.compile(
-    r"(?:uv run|uvx|uv tool run)\s+(?:[-\w./]+\s+)*?pyright(?![\w:])"
+    r"(?:uv run|uvx|uv tool run)\s+(?:[-\w./]+\s+)*?pyright(?![\w:-])"
 )
 
 
@@ -620,7 +624,16 @@ def test_detector_tells_a_pyright_call_from_a_mention() -> None:
         "CI's `lint-pyright` job owns it",
         # A comment inside a fence names the tool; it does not run it.
         fenced % "# pyright is the second pass, and runs in CI",
-        fenced % "uv run mypy  # not pyright: that is CI's",
+        fenced % "uv run ruff check  # not pyright: that is CI's",
+        # The changed-file slice is the local step's own command.
+        "uv run pyright-changed",
+        fenced % "uv run pyright-changed --base main",
+        fenced
+        % '"$G" pyright-changed-main vultron/ test/ pyrightconfig.json uv.lock '
+        "-- uv run pyright-changed",
+        fenced
+        % '"$G" pyright-changed-<base_ref> vultron/ test/ pyrightconfig.json '
+        "uv.lock -- uv run pyright-changed --base <base_ref>",
     ):
         assert not _pyright_calls(prose), f"flagged prose: {prose}"
     # `_PYRIGHT_TOOL`'s own boundaries, exercised *in the code set* so that
@@ -641,6 +654,7 @@ def test_detector_tells_a_pyright_call_from_a_mention() -> None:
         )
     for boundary in (
         "cp pyrightconfig.json /tmp/",  # a word character follows
+        "pyright-changed --list",  # a hyphen follows
         "pyright: ignore",  # a colon follows
         "cat docs/pyright.md",  # a path *to* a file so named: a dot follows
         "ls tools/pyright/",  # a directory so named: a slash follows
@@ -680,7 +694,7 @@ def test_detector_reads_a_non_markdown_file_as_code_throughout() -> None:
     # runs it. A docstring is the only string a `.py` read excludes.
     for suffix, benign in (
         ("", "# No pyright target: CI's Lint (pyright) job owns pyright.\n"),
-        (".sh", "#!/bin/bash\nuv run mypy  # pyright is CI's\n"),
+        (".sh", "#!/bin/bash\nuv run ruff check  # pyright is CI's\n"),
         (".py", '"""Sizes a pyright run or a site build."""\nx = 1\n'),
         (".py", 'def f():\n    """pyright is CI\'s."""\n    return 1\n'),
     ):
@@ -695,11 +709,12 @@ def test_detector_reads_a_non_markdown_file_as_code_throughout() -> None:
     [str(p.relative_to(_REPO_ROOT)) for p in _agent_files()],
 )
 def test_no_local_gate_runs_pyright(rel_path: str) -> None:
-    """CI's `lint-pyright` job owns pyright; no local gate may run it.
+    """CI's `lint-pyright` job owns whole-project pyright; no local gate may run it.
 
     It took a median of two minutes in each local linter step and enough
     memory to starve a parallel test run, and the required `CI gate` refuses
-    a merge until CI's job is green (PAD-18-027, #3156).
+    a merge until CI's job is green (PAD-18-027, #3156). The local step runs
+    `pyright-changed` on the branch's changed files instead (PAD-18-026).
 
     The bar is the written command, not the word: an agent-instruction file
     that spells a pyright call out is a file an agent copies from, whatever the
@@ -719,7 +734,7 @@ def test_no_local_gate_runs_pyright(rel_path: str) -> None:
 
 
 @pytest.mark.spec("PAD-18-026")
-def test_the_linter_skill_runs_ruff_and_mypy() -> None:
+def test_the_linter_skill_runs_ruff_and_changed_file_pyright() -> None:
     # The other half of the rule: dropping pyright must not leave the step
     # with nothing, which `test_no_local_gate_runs_pyright` alone would pass.
     code = "\n".join(
@@ -732,7 +747,117 @@ def test_the_linter_skill_runs_ruff_and_mypy() -> None:
 
     assert "uv run ruff check" in code
     assert "uv run ruff format" in code
-    assert "uv run mypy" in code
+    assert "uv run pyright-changed" in code
+
+
+# --- pyright is the one type checker (IMPLTS-07-002) ------------------------
+
+#: Where an agent or a CI run would meet a second type checker: the agent
+#: instruction files, every workflow, the pre-commit hooks, the editor-agent
+#: instructions and the pull-request template.
+_TYPE_CHECKER_FILES = (
+    *_AGENT_GLOBS,
+    ".github/workflows/*.yml",
+    ".github/instructions/*.md",
+    ".github/PULL_REQUEST_TEMPLATE/*.md",
+    ".pre-commit-config.yaml",
+)
+
+#: Any mention, not only a call: `uv run mypy`, `.mypy.ini`, a `lint-mypy`
+#: job, or prose that tells an agent the tool is there to run.
+_MYPY = re.compile(r"\bmypy", re.IGNORECASE)
+
+#: A pinned exemption set, not a ratchet: each file that names mypy without
+#: running or configuring it here, with why (ARCH-18-005).
+# permanent: ADR-0221 removes mypy from this repository only; the scanner maps
+# any repository's tooling, so its list of known config file names keeps it.
+_MYPY_MENTION_EXEMPTIONS = {
+    ".agents/skills/acquire-codebase-knowledge/scripts/scan.py": (
+        "a codebase scanner's list of config file names it recognizes in any "
+        "repository; it runs nothing"
+    ),
+}
+
+
+def _type_checker_files() -> list[str]:
+    found: set[str] = set()
+    for glob in _TYPE_CHECKER_FILES:
+        for path in _REPO_ROOT.glob(glob):
+            parts = path.relative_to(_REPO_ROOT).parts
+            if path.is_file() and not any(p in _EXCLUDED_PARTS for p in parts):
+                found.add(str(path.relative_to(_REPO_ROOT)))
+    return sorted(found)
+
+
+def test_the_type_checker_scan_reads_the_workflows_and_agent_files() -> None:
+    """Non-vacuity: a glob that matched nothing would pass every file."""
+    found = set(_type_checker_files())
+    assert {
+        "AGENTS.md",
+        ".agents/skills/run-linters/SKILL.md",
+        ".github/workflows/python-app.yml",
+        ".github/copilot-instructions.md",
+        ".github/instructions/python.instructions.md",
+        ".pre-commit-config.yaml",
+        "Makefile",
+    } <= found
+
+
+@pytest.mark.spec("IMPLTS-07-002")
+@pytest.mark.parametrize(
+    "rel_path",
+    [p for p in _type_checker_files() if p not in _MYPY_MENTION_EXEMPTIONS],
+)
+def test_no_agent_file_or_workflow_names_mypy(rel_path: str) -> None:
+    """pyright is the one type checker; nothing may bring mypy back.
+
+    mypy ran over the whole project in about two minutes, skipped the bodies
+    of unannotated functions, and never failed a CI run alone (ADR-0221). A
+    file an agent reads or CI runs that names it again is how a second
+    checker returns, so the name itself is refused.
+    """
+    text = (_REPO_ROOT / rel_path).read_text(encoding="utf-8")
+    found = [
+        f"{n}: {line.strip()}"
+        for n, line in enumerate(text.splitlines(), 1)
+        if _MYPY.search(line)
+    ]
+    assert not found, (
+        f"{rel_path} names mypy, which ADR-0221 removed:\n"
+        + "\n".join(f"  {line}" for line in found)
+    )
+
+
+@pytest.mark.spec("IMPLTS-07-002")
+def test_mypy_is_neither_configured_nor_installed() -> None:
+    assert not (_REPO_ROOT / ".mypy.ini").exists()
+    pyproject = tomllib.loads(
+        (_REPO_ROOT / "pyproject.toml").read_text(encoding="utf-8")
+    )
+    dev = pyproject["dependency-groups"]["dev"]
+    assert not [d for d in dev if _MYPY.match(d)], dev
+    assert "mypy" not in pyproject.get("tool", {})
+
+
+def test_each_mypy_exemption_is_a_scanned_file_that_names_it() -> None:
+    """An exemption that no longer matches a mention is stale, not a pass."""
+    scanned = set(_type_checker_files())
+    for rel_path, reason in _MYPY_MENTION_EXEMPTIONS.items():
+        assert reason.strip()
+        assert rel_path in scanned, rel_path
+        text = (_REPO_ROOT / rel_path).read_text(encoding="utf-8")
+        assert _MYPY.search(text), f"{rel_path} no longer names mypy"
+
+
+def test_the_mypy_scan_catches_each_form() -> None:
+    for line in (
+        "uv run mypy",
+        "  lint-mypy:",
+        "- .mypy.ini",
+        "Mypy reports the error",
+    ):
+        assert _MYPY.search(line), line
+    assert not _MYPY.search("uv run pyright-changed")
 
 
 # --- No test run on a scratch merge (PAD-18-024) ----------------------------
@@ -1010,10 +1135,12 @@ def test_ci_test_job_has_a_timeout() -> None:
     job = _python_app_jobs()["test"]
     assert isinstance(job, dict)
     minutes = job.get("timeout-minutes")
-    assert isinstance(minutes, int) and minutes > 0, (
+    failure = (
         "The `test` job that runs pytest needs `timeout-minutes`; the cap is "
         "on the job, so every matrix part carries it (TB-14-005)."
     )
+    assert isinstance(minutes, int), failure
+    assert minutes > 0, failure
 
 
 def _uncapped_jobs(file_name: str, wf_data: dict[str, Any]) -> list[str]:
@@ -1026,9 +1153,9 @@ def _uncapped_jobs(file_name: str, wf_data: dict[str, Any]) -> list[str]:
     """
     jobs = wf_data.get("jobs")
     # A file with no jobs would pass while checking nothing.
-    assert isinstance(jobs, dict) and jobs, (
-        f"{file_name} has no non-empty `jobs:` mapping"
-    )
+    failure = f"{file_name} has no non-empty `jobs:` mapping"
+    assert isinstance(jobs, dict), failure
+    assert jobs, failure
     missing = []
     for job_key, job_spec in jobs.items():
         if isinstance(job_spec, dict) and "uses" in job_spec:

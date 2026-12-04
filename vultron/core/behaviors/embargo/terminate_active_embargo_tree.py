@@ -38,9 +38,10 @@ Tree structure::
       terminate_embargo_bt(case_id, ...)   # existing mechanism (BT-19-001)
 
 The reason Sequence that succeeds records its cause in the tree's
-:class:`~vultron.core.behaviors.embargo.nodes.chosen_cause.ChosenTermination`,
-which ``terminate_embargo_bt`` reads at the write, so the ``Remove`` and
-the ``TERMINATED`` entry carry the chosen cause (EMB-13-004).
+:class:`~vultron.core.behaviors.chosen_termination.ChosenTermination`,
+which ``terminate_embargo_bt`` seeds on ``/termination`` and its nodes read at
+the write, so the ``Update`` and the ``TERMINATED`` entry carry the chosen
+cause (EMB-13-004).
 
 References
 ----------
@@ -60,6 +61,7 @@ from vultron.core.behaviors.call_out.bundles.embargo import (
     EMBARGO_DETERMINISTIC,
 )
 from vultron.core.behaviors.call_out.protocol import CallOutBackendFactory
+from vultron.core.behaviors.case_id_scope import with_case_id
 from vultron.core.behaviors.embargo.nodes import (
     ChooseTerminationCauseNode,
     ChosenTermination,
@@ -91,8 +93,8 @@ def _reason_branch(
         memory=False,
         children=[
             call_out(call_out_name),
-            ChooseTerminationCauseNode(
-                case_id=case_id, kind=kind, chosen=chosen
+            with_case_id(
+                ChooseTerminationCauseNode(kind=kind, chosen=chosen), case_id
             ),
         ],
     )
@@ -131,8 +133,8 @@ def create_terminate_active_embargo_tree(
             (BT-23-003, BT-23-005).
 
     The tree takes no activity builder: its nodes build the
-    ``Remove(EmbargoEvent)`` from the blackboard factory when the cause has
-    been chosen, so the ``Remove`` carries it.  A builder made with the tree
+    termination ``Update(EmbargoEvent)`` from the blackboard factory when the cause has
+    been chosen, so the ``Update`` carries it.  A builder made with the tree
     would be made before any reason runs.
 
     Returns:
@@ -185,7 +187,7 @@ def create_terminate_active_embargo_tree(
         name="TerminateActiveEmbargoBT",
         memory=False,
         children=[
-            HasActiveEmbargoNode(case_id=case_id, result_out=result_out),
+            with_case_id(HasActiveEmbargoNode(result_out=result_out), case_id),
             reason_selector,
             authorize_selector,
             actuator_call(

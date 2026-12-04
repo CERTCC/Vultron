@@ -28,10 +28,15 @@ from datetime import datetime, timedelta
 from typing import Any, cast
 
 import pytest
+from sqlalchemy.engine import Connection
 
 from test.support.act_runner import FixedClock, run_in_act, run_tree
 from test.support.future_dates import days_from_now
-from test.support.ledger import committed_semantic_types, fail_commits
+from test.support.ledger import (
+    committed_semantic_types,
+    fail_commits,
+    ledger_entries,
+)
 from test.support.objects import authored_at, make
 from vultron.adapters.driven.clock import SystemClock
 from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer, crud
@@ -41,14 +46,21 @@ from vultron.adapters.driven.trigger_activity_adapter import (
 )
 from vultron.adapters.driven.wire_render.as2 import As2WireRenderAdapter
 from vultron.adapters.outbox_sealed_body import dump_outbound_body
+from vultron.core.behaviors.act_key_scope import with_act_keys
+from vultron.core.behaviors.act_keys import CASE_ID as CASE_KEY
 from vultron.core.behaviors.sync import commit_tree
 from vultron.core.models._helpers import now_utc
 from vultron.core.models.case_participant import CaseParticipant
+from vultron.core.models.embargo_consent import EmbargoConsent
 from vultron.core.models.embargo_consent_semantic_types import (
     CREATE_EMBARGO_CONSENT_SEMANTIC_TYPE,
     UPDATE_EMBARGO_CONSENT_SEMANTIC_TYPE,
 )
-from vultron.core.models.use_case_result import HandlerDisposition
+from vultron.core.models.use_case_result import (
+    ActivityResult,
+    HandlerDisposition,
+    HandlerResult,
+)
 from vultron.core.states.em import EM
 from vultron.core.states.participant_embargo_consent import (
     EmbargoConsentState,
@@ -74,6 +86,7 @@ from vultron.wire.as2.factories import (
     em_propose_embargo_activity,
     withdraw_from_embargo_activity,
 )
+from vultron.wire.as2.vocab.base.objects.activities.transitive import as_Invite
 from vultron.wire.as2.vocab.base.objects.actors import as_Service
 from vultron.wire.as2.vocab.objects.embargo_event import as_EmbargoEvent
 
@@ -162,7 +175,7 @@ def _new_entries(net: LedgerNetwork, act: Callable[[], object]) -> list[str]:
     ]
 
 
-def _propose(net: LedgerNetwork, days: int = 30) -> Any:
+def _propose(net: LedgerNetwork, days: int = 30) -> ActivityResult:
     """The CASE_MANAGER proposes terms by trigger; the use case result."""
     request_type, use_case_type = (
         (
@@ -186,7 +199,7 @@ def _propose(net: LedgerNetwork, days: int = 30) -> Any:
     )
 
 
-def _accept(net: LedgerNetwork, at: datetime | None = None) -> Any:
+def _accept(net: LedgerNetwork, at: datetime | None = None) -> ActivityResult:
     """The CASE_MANAGER accepts by trigger, as an act at *at* (now if absent)."""
     return run_in_act(
         SvcAcceptEmbargoUseCase(
@@ -198,7 +211,7 @@ def _accept(net: LedgerNetwork, at: datetime | None = None) -> Any:
     )
 
 
-def _reject(net: LedgerNetwork) -> Any:
+def _reject(net: LedgerNetwork) -> ActivityResult:
     return run_in_act(
         SvcRejectEmbargoUseCase(
             net.stores[MANAGER],
@@ -287,7 +300,7 @@ def _manager_with_participants_revision(
     return net, revision_id
 
 
-def _withdraw(net: LedgerNetwork) -> Any:
+def _withdraw(net: LedgerNetwork) -> ActivityResult:
     """The CASE_MANAGER, a signatory and not the owner, leaves the embargo."""
     return run_in_act(
         SvcWithdrawEmbargoUseCase(
@@ -323,7 +336,9 @@ def _embargo_records(net: LedgerNetwork) -> set[str]:
 
 @pytest.mark.spec("CLP-07-013")
 @pytest.mark.parametrize("arm", list(_ARMS))
-def test_a_forced_commit_failure_leaves_no_write_behind(arm, monkeypatch):
+def test_a_forced_commit_failure_leaves_no_write_behind(
+    arm: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """The act's commit fails: no register step and no row is written."""
     setup, act = _ARMS[arm]
     net, _ = setup(f"fail-{arm}")
@@ -347,7 +362,7 @@ def test_a_forced_commit_failure_leaves_no_write_behind(arm, monkeypatch):
 
 @pytest.mark.spec("CLP-07-013")
 @pytest.mark.parametrize("arm", [a for a in _ARMS if a != "reject"])
-def test_the_act_entry_comes_first(arm):
+def test_the_act_entry_comes_first(arm: str) -> None:
     """The act's entry is committed before every entry it causes."""
     setup, act = _ARMS[arm]
     net, _ = setup(f"order-{arm}")
@@ -362,7 +377,7 @@ def test_the_act_entry_comes_first(arm):
 
 
 @pytest.mark.spec("CLP-07-015")
-def test_a_row_commit_that_fails_leaves_no_write_behind():
+def test_a_row_commit_that_fails_leaves_no_write_behind() -> None:
     """The act committed and its first row did not: neither is kept.
 
     The managing owner's proposal commits its ``Invite(EmbargoEvent)``
@@ -403,7 +418,7 @@ def test_a_row_commit_that_fails_leaves_no_write_behind():
 
 
 @pytest.mark.spec("CLP-07-013")
-def test_the_managers_own_accept_is_its_rows_entry():
+def test_the_managers_own_accept_is_its_rows_entry() -> None:
     """An answer's entry carries the row it states; no second entry follows
     (ADR-0122)."""
     setup, act = _ARMS["accept"]
@@ -419,7 +434,9 @@ def test_the_managers_own_accept_is_its_rows_entry():
 @pytest.mark.spec("CM-23-016")
 @pytest.mark.spec("MSM-07-017")
 @pytest.mark.spec("MSM-07-018")
-def test_the_managers_own_reject_is_its_update_of_the_row():
+@pytest.mark.spec("RF-08-005")
+@pytest.mark.spec("RF-08-005")
+def test_the_managers_own_reject_is_its_update_of_the_row() -> None:
     """The CASE_MANAGER declines as its own ``Update(EmbargoConsent)``.
 
     A CASE_MANAGER with an embargo stake (EP-09-024) commits no
@@ -430,19 +447,36 @@ def test_the_managers_own_reject_is_its_update_of_the_row():
     """
     setup, act = _ARMS["reject"]
     net, revision_id = setup("own-answer-reject")
+    proposal_act = net.case(MANAGER).pending_embargo_proposal_index.get(
+        revision_id
+    )
+    assert proposal_act is not None
 
     entries = _new_entries(net, lambda: act(net))
 
     assert entries == [UPDATE_EMBARGO_CONSENT_SEMANTIC_TYPE]
     assert net.queued(MANAGER, to=BYSTANDER, type_="Reject") == []
     assert _row(net, MANAGER, MANAGER, revision_id) is _S.DECLINED
+    # Its consent answers the proposal, so its row names the proposal's act
+    # (RF-08-005).
+    (own,) = [
+        e
+        for e in net.stores[MANAGER].list_objects("CaseLedgerEntry")
+        if getattr(e, "context", None) == net.case_id
+        and getattr(e, "semantic_type", None)
+        == UPDATE_EMBARGO_CONSENT_SEMANTIC_TYPE
+        and e.payload_snapshot["object"]["attributedTo"] == MANAGER
+    ]
+    assert own.payload_snapshot["inReplyTo"] == proposal_act
     _assert_replica_copies(net, BYSTANDER)
     assert _row(net, BYSTANDER, MANAGER, revision_id) is _S.DECLINED
     assert revision_id in net.case(BYSTANDER).proposed_embargo_ids
 
 
 @pytest.mark.spec("CLP-07-013")
-def test_the_managers_withdrawal_commits_each_declined_row_after_the_leave():
+def test_the_managers_withdrawal_commits_each_declined_row_after_the_leave() -> (
+    None
+):
     """The Leave first, then the CASE_MANAGER's declined row as its own
     entry (MSM-07-010, ADR-0124)."""
     net = _net("withdraw-order")
@@ -461,7 +495,9 @@ def test_the_managers_withdrawal_commits_each_declined_row_after_the_leave():
 
 @pytest.mark.spec("CLP-07-013")
 @pytest.mark.spec("CM-23-016")
-def test_the_managers_proposal_commits_one_row_per_participant_and_copies():
+def test_the_managers_proposal_commits_one_row_per_participant_and_copies() -> (
+    None
+):
     """``Invite(EmbargoEvent)`` is the PROPOSE step; each new row follows.
 
     The managing owner proposes: its own row is ``AGREED`` (proposing is
@@ -488,7 +524,9 @@ def test_the_managers_proposal_commits_one_row_per_participant_and_copies():
 
 @pytest.mark.spec("CLP-07-013")
 @pytest.mark.spec("CM-23-016")
-def test_a_received_proposal_commits_one_row_per_participant_and_copies():
+def test_a_received_proposal_commits_one_row_per_participant_and_copies() -> (
+    None
+):
     """A participant's proposal: the guarded commit commits it, its rows follow."""
     net = _net("received-propose")
     participants = len(net.case(MANAGER).actor_participant_index)
@@ -513,14 +551,18 @@ _RECEIVED_PROPOSAL_STORE_READS = 230
 
 
 @pytest.mark.spec("DL-02-011")
-def test_one_received_proposal_stays_within_its_store_read_bound(monkeypatch):
+def test_one_received_proposal_stays_within_its_store_read_bound(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """Store reads, not ``dl.read`` calls: a read a block already made is
     served from the block and is not counted."""
     net = _net("read-bound")
     fetched = 0
     select_row = crud._select_row
 
-    def _counting(connection, object_id):
+    def _counting(
+        connection: Connection, object_id: str
+    ) -> tuple[str, str] | None:
         nonlocal fetched
         fetched += 1
         return select_row(connection, object_id)
@@ -543,7 +585,7 @@ def test_one_received_proposal_stays_within_its_store_read_bound(monkeypatch):
 @pytest.mark.spec("EP-09-002")
 @pytest.mark.spec("CLP-07-013")
 @pytest.mark.spec("CM-23-016")
-def test_the_managers_policy_consent_is_its_own_entry_and_is_copied():
+def test_the_managers_policy_consent_is_its_own_entry_and_is_copied() -> None:
     """A stakeholder manager answers on its row with no Invite (EP-09-024).
 
     Its policy decision is a decision taken from local policy, so it is the
@@ -573,7 +615,9 @@ def test_the_managers_policy_consent_is_its_own_entry_and_is_copied():
 @pytest.mark.spec("MSM-07-003")
 @pytest.mark.spec("MSM-07-004")
 @pytest.mark.parametrize("accept", [True, False], ids=["accept", "reject"])
-def test_a_participants_answer_is_copied_by_every_replica(accept):
+def test_a_participants_answer_is_copied_by_every_replica(
+    accept: bool,
+) -> None:
     """The answer's entry is the answerer's row's entry, and the owner's
     replica copies the row from it (ADR-0122)."""
     net = _net(f"answer-{'accept' if accept else 'reject'}")
@@ -598,7 +642,7 @@ def test_a_participants_answer_is_copied_by_every_replica(accept):
 @pytest.mark.parametrize(
     "arm", ["accept", "reject", "activate", "reject-proposal", "withdraw"]
 )
-def test_the_managers_own_answer_is_copied_by_the_replica(arm):
+def test_the_managers_own_answer_is_copied_by_the_replica(arm: str) -> None:
     """Each trigger answer arm: the replica equals the CASE_MANAGER after."""
     setup, act = _ARMS[arm]
     net, _ = setup(f"replica-{arm}")
@@ -615,7 +659,7 @@ def _reseed(net: LedgerNetwork, replica: str) -> None:
     for obj_id in (
         case.id_,
         *(str(p) for p in case.actor_participant_index.values()),
-        *(entry.embargo_id for entry in case.embargo_register),
+        *(entry.id_ for entry in case.embargo_register),
     ):
         obj = net.stores[MANAGER].read(obj_id)
         assert obj is not None, obj_id
@@ -628,7 +672,9 @@ def _reseed(net: LedgerNetwork, replica: str) -> None:
 @pytest.mark.parametrize(
     "history", ["proposal", "answered-revision", "two-revisions"]
 )
-def test_a_replica_seeded_after_the_entries_replays_them_as_no_ops(history):
+def test_a_replica_seeded_after_the_entries_replays_them_as_no_ops(
+    history: str,
+) -> None:
     """A joiner's seed is ahead of the ledger it replays from genesis.
 
     Each copied entry the seed is already past is a no-op, so the replay
@@ -685,7 +731,7 @@ def _send_stub(net: LedgerNetwork) -> str:
     )
 
 
-def _replacement(net: LedgerNetwork, original_id: str) -> Any:
+def _replacement(net: LedgerNetwork, original_id: str) -> as_Invite:
     from test.core.use_cases.triggers.test_case_joining_trigger import (
         _invites_to,
     )
@@ -709,7 +755,9 @@ def _later() -> datetime:
     return now_utc() + timedelta(minutes=2)
 
 
-def _invitee_row(net: LedgerNetwork, holder: str, embargo_id: str) -> Any:
+def _invitee_row(
+    net: LedgerNetwork, holder: str, embargo_id: str
+) -> EmbargoConsent | None:
     record = net.stores[holder].read(
         net.case(holder).actor_participant_index[INVITEE]
     )
@@ -723,7 +771,9 @@ def _invitee_row(net: LedgerNetwork, holder: str, embargo_id: str) -> Any:
 @pytest.mark.parametrize(
     "stub_first", [True, False], ids=["from-invited", "from-uninvited"]
 )
-def test_a_re_issued_stub_invites_to_the_embargo_in_force(stub_first):
+def test_a_re_issued_stub_invites_to_the_embargo_in_force(
+    stub_first: bool,
+) -> None:
     """The replacement's deadline goes on the invitee's row for the new terms.
 
     From ``INVITED`` (the stub went out before the revision was proposed, so
@@ -746,20 +796,36 @@ def test_a_re_issued_stub_invites_to_the_embargo_in_force(stub_first):
     assert start.state is (_S.INVITED if stub_first else _S.UNINVITED)
 
     at = _later()
+    before = len(ledger_entries(net.stores[MANAGER], net.case_id))
     entries = _new_entries(net, lambda: _accept(net, at=at))
 
     assert net.case(MANAGER).active_embargo_id == revision_id
     replacement = _replacement(net, original_id)
     row = _invitee_row(net, MANAGER, revision_id)
+    assert row is not None
     assert row.state is _S.INVITED
     assert row.rsvp_deadline == replacement.end_time
     stub_entry = entries.index("invite_actor_to_case")
     assert entries[stub_entry + 1] == UPDATE_EMBARGO_CONSENT_SEMANTIC_TYPE
     _assert_replica_copies(net, BYSTANDER)
+    # The replacement stub Invite causes the row, so the row names it, its
+    # immediate cause (RF-08-005).
+    later = ledger_entries(net.stores[MANAGER], net.case_id)[before:]
+    rows = [
+        e
+        for e in later
+        if e.semantic_type == UPDATE_EMBARGO_CONSENT_SEMANTIC_TYPE
+        and e.payload_snapshot["object"]["attributedTo"] == INVITEE
+        and e.payload_snapshot["object"].get("rsvpDeadline") is not None
+    ]
+    assert rows
+    assert {e.payload_snapshot.get("inReplyTo") for e in rows} == {
+        replacement.id_
+    }
 
 
 @pytest.mark.spec("CM-11-016")
-def test_a_re_issue_with_no_embargo_in_force_writes_no_row():
+def test_a_re_issue_with_no_embargo_in_force_writes_no_row() -> None:
     """After a termination nothing is in force, so the replacement asks the
     invitee to join only, and no consent row changes."""
     from vultron.core.use_cases.triggers.embargo import (
@@ -805,7 +871,7 @@ def _is_invitee_row_update(kwargs: dict[str, Any]) -> bool:
 
 @pytest.mark.spec("CM-11-016")
 @pytest.mark.spec("CLP-07-015")
-def test_an_accept_whose_re_issued_row_did_not_commit_is_not_kept():
+def test_an_accept_whose_re_issued_row_did_not_commit_is_not_kept() -> None:
     """The replacement's row commit fails: the Accept that staled the stub
     is undone with the replacement, and nothing is left for a later run.
 
@@ -859,7 +925,9 @@ def test_an_accept_whose_re_issued_row_did_not_commit_is_not_kept():
                     sync_port=_Sync(dl),
                     wire_render_port=As2WireRenderAdapter(),
                 ),
-                tree=ReissueStubInvitesNode(case_id=net.case_id),
+                tree=with_act_keys(
+                    ReissueStubInvitesNode(), {CASE_KEY: net.case_id}
+                ),
                 actor_id=MANAGER,
             ),
         )
@@ -875,7 +943,9 @@ def test_an_accept_whose_re_issued_row_did_not_commit_is_not_kept():
 @pytest.mark.spec("CLP-07-013")
 @pytest.mark.spec("SYNC-12-001")
 @pytest.mark.spec("MSM-07-039")
-def test_an_answer_that_records_nothing_is_refused_before_it_is_committed():
+def test_an_answer_that_records_nothing_is_refused_before_it_is_committed() -> (
+    None
+):
     """An Accept of an embargo the register does not hold states a row no
     node can write, so it is answered with a processing fault and nothing is
     committed (ADR-0122, CM-18-003, MSM-07-039)."""
@@ -932,7 +1002,7 @@ def _bystander_agreed_to_a_revision(name: str) -> tuple[LedgerNetwork, str]:
     return net, revision_id
 
 
-def _bystander_leaves(net: LedgerNetwork) -> Any:
+def _bystander_leaves(net: LedgerNetwork) -> HandlerResult:
     """BYSTANDER sends ``Leave(EmbargoEvent)`` to the CASE_MANAGER only."""
     embargo = cast(
         as_EmbargoEvent, net.stores[BYSTANDER].read(net.initial_embargo_id)
@@ -949,7 +1019,9 @@ def _bystander_leaves(net: LedgerNetwork) -> Any:
 
 @pytest.mark.spec("CLP-07-013")
 @pytest.mark.spec("MSM-07-010")
-def test_a_received_withdrawal_commits_the_leave_then_each_declined_row():
+def test_a_received_withdrawal_commits_the_leave_then_each_declined_row() -> (
+    None
+):
     """The Leave, then one CASE_MANAGER entry per row it declines: the
     sender's row for the embargo in force and the revision it had agreed to
     (ADR-0124)."""
@@ -981,7 +1053,9 @@ def test_a_received_withdrawal_commits_the_leave_then_each_declined_row():
 @pytest.mark.parametrize(
     "replica", [OWNER, BYSTANDER], ids=["bystander", "withdrawers-own"]
 )
-def test_a_received_withdrawal_is_copied_by_every_replica(replica):
+def test_a_received_withdrawal_is_copied_by_every_replica(
+    replica: str,
+) -> None:
     """Every replica, the withdrawer's own included, ends equal to the
     CASE_MANAGER: the row entries are committed before the rows make the
     withdrawer inactive, so it is sent each of them."""
@@ -996,7 +1070,7 @@ def test_a_received_withdrawal_is_copied_by_every_replica(replica):
 
 
 @pytest.mark.spec("CLP-07-013")
-def test_a_received_withdrawal_whose_row_commit_fails_writes_no_row():
+def test_a_received_withdrawal_whose_row_commit_fails_writes_no_row() -> None:
     """A row commit that fails saves no row, and the Leave's own entry is
     gone with it: they commit in one transaction (ADR-0151)."""
     net, revision_id = _bystander_agreed_to_a_revision("withdraw-row-fails")
@@ -1014,10 +1088,12 @@ def test_a_received_withdrawal_whose_row_commit_fails_writes_no_row():
 
 
 @pytest.mark.spec("CLP-07-015")
-def test_a_received_act_whose_consequence_fails_keeps_no_entry_for_it():
+def test_a_received_act_whose_consequence_fails_keeps_no_entry_for_it() -> (
+    None
+):
     """A received act and its consequences succeed or fail as one: when a
     row commit fails, the Leave's own entry is not kept either, nor the
-    ``Announce(CaseLedgerEntry)`` its commit queued for each participant, so
+    ``Add(CaseLedgerEntry)`` its commit queued for each participant, so
     no replica is sent an entry the CASE_MANAGER does not hold."""
     net, _revision_id = _bystander_agreed_to_a_revision("withdraw-atomic")
     dl = net.stores[MANAGER]
@@ -1037,8 +1113,8 @@ def test_a_received_act_whose_consequence_fails_keeps_no_entry_for_it():
 @pytest.mark.spec("CLP-07-013")
 @pytest.mark.spec("SYNC-12-001")
 def test_a_withdrawal_whose_decision_fails_is_refused_before_its_commit(
-    monkeypatch,
-):
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """The decision runs among the guards (ADR-0122): a Leave the lifecycle
     refuses is refused uncommitted even past the read-only guard."""
     from vultron.core.behaviors.embargo.nodes import withdrawal
@@ -1079,7 +1155,7 @@ def _set_bystander_row(net: LedgerNetwork, state: EmbargoConsentState) -> None:
 
 @pytest.mark.spec("CLP-07-013")
 @pytest.mark.spec("CM-23-016")
-def test_the_managers_withdrawal_declines_the_revision_it_agreed_to():
+def test_the_managers_withdrawal_declines_the_revision_it_agreed_to() -> None:
     """By trigger: the CASE_MANAGER's agreed revision row is declined as its
     own entry too, and a replica copies both rows."""
     net, revision_id = _manager_with_participants_revision("withdraw-agreed")

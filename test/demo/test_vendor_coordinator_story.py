@@ -31,8 +31,9 @@ flow and are stubbed to ``nullcontext`` only where it is about call shape.
 """
 
 import contextlib
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from types import SimpleNamespace
+from typing import Never
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -59,7 +60,7 @@ from vultron.demo.helpers.coordinated_story import (
     joining as coordinated_joining,
 )
 from vultron.demo.helpers.owner_decision_story import Part
-from vultron.demo.helpers.story import Choose, UnseatedContainer
+from vultron.demo.helpers.story import Choose, StoryState, UnseatedContainer
 from vultron.demo.helpers.story_cast import CastContainer
 from vultron.demo.helpers.vendor_story import (
     JOIN_TIMEOUT,
@@ -95,14 +96,14 @@ _BRANCH = Choose(
 )
 
 
-def _four_party_state():
+def _four_party_state() -> StoryState:
     """A story state seating all four, on an open case."""
     state = story_state(*_CAST, case=mock_case())
     state.keep(THE_VENDORS_CASE, str(state.case.id_))
     return state
 
 
-def _opening_state():
+def _opening_state() -> StoryState:
     """The state as the shared opening leaves it: two seated, two waiting."""
     return story_state(
         *_SEATED, case=mock_case(), unseated=(COORDINATOR, VENDOR2)
@@ -117,7 +118,9 @@ def _opening_state():
 class TestTheVendorInvitesACoordinatorPrefix:
     """``THE_VENDOR_INVITES_A_COORDINATOR`` is the pair's one opening."""
 
-    def test_the_prefix_starts_with_the_vendor_first_familys_opening(self):
+    def test_the_prefix_starts_with_the_vendor_first_familys_opening(
+        self,
+    ) -> None:
         """Identity of the shared stretch, not a matching sequence.
 
         All four vendor-first scenarios share one copy of the report
@@ -139,7 +142,9 @@ class TestTheVendorInvitesACoordinatorPrefix:
         ):
             assert mine is theirs
 
-    def test_the_prefix_parts_from_rv_and_rvv_after_the_vendors_answer(self):
+    def test_the_prefix_parts_from_rv_and_rvv_after_the_vendors_answer(
+        self,
+    ) -> None:
         """Vendor1's own decision follows its answer in the note thread.
 
         ``rv`` publishes after its fix and ``rvv`` invites a second Vendor
@@ -156,7 +161,9 @@ class TestTheVendorInvitesACoordinatorPrefix:
         # (CM-17-007), so it is the actor that decides here.
         assert branch.by == VENDOR
 
-    def test_the_prefix_runs_the_declared_order_and_stops_at_the_join(self):
+    def test_the_prefix_runs_the_declared_order_and_stops_at_the_join(
+        self,
+    ) -> None:
         """One assertion for the whole prefix, so a reordering shows.
 
         The order is load-bearing: the Coordinator and Vendor2 are seeded
@@ -171,7 +178,9 @@ class TestTheVendorInvitesACoordinatorPrefix:
             pair.the_vendor_invites_the_coordinator,
         )
 
-    def test_the_prefix_walks_the_two_steps_both_scenarios_declare(self):
+    def test_the_prefix_walks_the_two_steps_both_scenarios_declare(
+        self,
+    ) -> None:
         """The path is read off the choices, not typed beside them."""
         assert pair.THE_VENDOR_INVITES_A_COORDINATOR.path == (
             ("reporter-whom-to-tell", "vendor"),
@@ -186,7 +195,10 @@ class TestTheVendorInvitesACoordinatorPrefix:
 
 @contextlib.contextmanager
 def _seeding_stubs(
-    seeded, *, seed_error=None, lookups=None
+    seeded: list[MagicMock],
+    *,
+    seed_error: RuntimeError | None = None,
+    lookups: list[MagicMock | RuntimeError] | None = None,
 ) -> Iterator[SimpleNamespace]:
     """Stub the pair's seeding and the read-back the seating does.
 
@@ -223,7 +235,9 @@ class TestTheCoordinatorAndVendor2AreSeeded:
     (DEMOCI-11-018, #5532).
     """
 
-    def test_the_seeding_fragment_is_the_only_caller_of_the_seeding(self):
+    def test_the_seeding_fragment_is_the_only_caller_of_the_seeding(
+        self,
+    ) -> None:
         """Nothing else in the module may seed the four containers.
 
         A second call site — in particular one reachable from the
@@ -235,7 +249,7 @@ class TestTheCoordinatorAndVendor2AreSeeded:
             "the_coordinator_and_vendor2_are_seeded"
         ]
 
-    def test_the_seeding_fragment_follows_the_vendors_choice(self):
+    def test_the_seeding_fragment_follows_the_vendors_choice(self) -> None:
         """It is placed after the ``vendor-after-answer`` choice."""
         items = pair.THE_VENDOR_INVITES_A_COORDINATOR.items
         branch = items.index(_BRANCH)
@@ -251,7 +265,9 @@ class TestTheCoordinatorAndVendor2AreSeeded:
             " seeding"
         )
 
-    def test_the_fragment_seeds_all_four_then_seats_the_two_newcomers(self):
+    def test_the_fragment_seeds_all_four_then_seats_the_two_newcomers(
+        self,
+    ) -> None:
         """The two already seeded are re-seeded idempotently.
 
         ``seed_containers_rvcv`` registers every actor as a peer of the other
@@ -292,7 +308,7 @@ class TestTheCoordinatorAndVendor2AreSeeded:
         assert state.actor_id(VENDOR2) == "urn:test:vendor2"
         assert not step_failures(), _demo_failures
 
-    def test_both_are_seated_inside_the_step_that_seeded_them(self):
+    def test_both_are_seated_inside_the_step_that_seeded_them(self) -> None:
         """One step, so a reader of the devlogs sees one cause.
 
         The seating is the second half of bringing a character actor in, and
@@ -305,7 +321,7 @@ class TestTheCoordinatorAndVendor2AreSeeded:
         order: list[str] = []
 
         @contextlib.contextmanager
-        def _step(label: str):
+        def _step(label: str) -> Iterator[None]:
             order.append(f"enter:{label}")
             yield
             order.append("exit")
@@ -338,7 +354,7 @@ class TestTheCoordinatorAndVendor2AreSeeded:
         ], order
 
     @pytest.mark.spec("EDF-06-005")
-    def test_a_failed_seeding_seats_neither_newcomer(self):
+    def test_a_failed_seeding_seats_neither_newcomer(self) -> None:
         """#2308: a partly seated cast runs a real act before the story stops.
 
         Vendor2 is seated here although it joins later, so a cast holding the
@@ -360,7 +376,7 @@ class TestTheCoordinatorAndVendor2AreSeeded:
         assert step_failures(), _demo_failures
 
     @pytest.mark.spec("EDF-06-005")
-    def test_a_failed_read_back_of_vendor2_seats_neither(self):
+    def test_a_failed_read_back_of_vendor2_seats_neither(self) -> None:
         """The two halves are separated so neither is seated alone (#2308).
 
         The Coordinator reads back first, so this is the case a per-actor
@@ -388,7 +404,7 @@ class TestTheCoordinatorAndVendor2AreSeeded:
 class TestTheVendorInvitesTheCoordinator:
     """The invite is Vendor1's, offers COORDINATOR and runs no triage."""
 
-    def test_the_join_is_declared_in_full_and_sent_by_vendor1(self):
+    def test_the_join_is_declared_in_full_and_sent_by_vendor1(self) -> None:
         """Only the Case Owner may invite (CM-17-007), and that is Vendor1.
 
         The inviter is named rather than defaulted: the shared helper's
@@ -417,7 +433,7 @@ class TestTheVendorInvitesTheCoordinator:
         assert kwargs["cross_container_timeout"] == JOIN_TIMEOUT
 
     @pytest.mark.spec("DEMOMA-17-002")
-    def test_the_coordinator_runs_no_rm_triage(self):
+    def test_the_coordinator_runs_no_rm_triage(self) -> None:
         """It joins to help coordinate, so it engages no case of its own.
 
         CM-11-002 applies to an invitee that answers over a report it must
@@ -432,7 +448,7 @@ class TestTheVendorInvitesTheCoordinator:
         assert join.call_args.kwargs["triages"] is False
 
     @pytest.mark.spec("DEMOCI-01-011")
-    def test_the_roster_is_the_gate_that_keeps_the_join(self):
+    def test_the_roster_is_the_gate_that_keeps_the_join(self) -> None:
         """Either continuation presupposes the Coordinator being in the case.
 
         The extension has it suggest Vendor2 (DEMOMA-10-004) and the handoff
@@ -457,7 +473,13 @@ class TestTheJoinAsTheSharedHelperRunsIt:
     the prop (``test/demo/coordinated_story/`` owns the helper itself).
     """
 
-    def _invite(self, state, *, run_then: bool = False, roster=None):
+    def _invite(
+        self,
+        state: StoryState,
+        *,
+        run_then: bool = False,
+        roster: Callable[..., Never] | None = None,
+    ) -> SimpleNamespace:
         """Run the fragment with the invite chain stubbed out.
 
         With *run_then* the chain's ``then`` callback is run while the
@@ -504,7 +526,7 @@ class TestTheJoinAsTheSharedHelperRunsIt:
             replica=replica_wait,
         )
 
-    def test_the_invite_offers_the_coordinator_role_from_vendor1(self):
+    def test_the_invite_offers_the_coordinator_role_from_vendor1(self) -> None:
         """Vendor1's session sends it; the CaseActor holds CASE_MANAGER."""
         state = _four_party_state()
         stubs = self._invite(state)
@@ -520,7 +542,9 @@ class TestTheJoinAsTheSharedHelperRunsIt:
         assert kwargs["case_manager_client"] is state.case_actor_client
 
     @pytest.mark.spec("DEMOMA-17-002")
-    def test_no_triage_runs_and_the_roster_is_read_on_vendor1s_replica(self):
+    def test_no_triage_runs_and_the_roster_is_read_on_vendor1s_replica(
+        self,
+    ) -> None:
         """The roster is read from the inviter's own replica.
 
         Vendor1 is the Case Owner, so its replica is the one that reflects
@@ -539,7 +563,7 @@ class TestTheJoinAsTheSharedHelperRunsIt:
         assert kwargs["timeout_seconds"] == JOIN_TIMEOUT
 
     @pytest.mark.spec("DEMOMA-10-004")
-    def test_the_roster_keeps_the_prop_the_owners_decision_reads(self):
+    def test_the_roster_keeps_the_prop_the_owners_decision_reads(self) -> None:
         """DEMOCI-01-011: the owner decides only once the Coordinator is in."""
         state = _four_party_state()
         self._invite(state, run_then=True)
@@ -547,7 +571,9 @@ class TestTheJoinAsTheSharedHelperRunsIt:
         assert state.kept(pair.COORDINATOR_JOINED) == str(state.case.id_)
 
     @pytest.mark.spec("DEMOCI-01-011")
-    def test_a_roster_that_never_arrives_keeps_nothing_and_is_recorded(self):
+    def test_a_roster_that_never_arrives_keeps_nothing_and_is_recorded(
+        self,
+    ) -> None:
         """The real ``demo_gate`` runs, so one failure is recorded.
 
         Without the prop the next fragment — the suggestion or the ownership
@@ -556,7 +582,7 @@ class TestTheJoinAsTheSharedHelperRunsIt:
         """
         state = _four_party_state()
 
-        def _timeout(**_kwargs):
+        def _timeout(**_kwargs: object) -> Never:
             raise AssertionError("timed out polling for the roster")
 
         self._invite(state, run_then=True, roster=_timeout)
@@ -568,11 +594,13 @@ class TestTheJoinAsTheSharedHelperRunsIt:
         assert gate_failures(), _demo_failures
 
     @pytest.mark.spec("CLP-08-005")
-    def test_the_reporter_holds_the_case_before_the_coordinator_answers(self):
+    def test_the_reporter_holds_the_case_before_the_coordinator_answers(
+        self,
+    ) -> None:
         """Bug #2135: the join broadcasts to every participant.
 
         The Coordinator's reply to the full-case Invite broadcasts
-        ``Announce(CaseLedgerEntry)`` to all participants, so a Reporter
+        ``Add(CaseLedgerEntry)`` to all participants, so a Reporter
         without the case has no genesis hash to anchor the chain on.
         """
         state = _four_party_state()
@@ -592,7 +620,9 @@ class TestEveryReplicaConverges:
     """All four replicas are verified against Vendor1, Vendor2 late."""
 
     @pytest.mark.spec("DEMOMA-23-007")
-    def test_the_sync_phase_declares_every_replica_and_the_late_joiner(self):
+    def test_the_sync_phase_declares_every_replica_and_the_late_joiner(
+        self,
+    ) -> None:
         """The helper declares no scenario facts; the fragment supplies them.
 
         Vendor1 is the authority in both scenarios: it holds the case from
@@ -636,7 +666,7 @@ class TestEveryReplicaConverges:
 class TestTheSharedCastSurfaces:
     """The four containers, and the two that wait for an actor."""
 
-    def test_the_cast_members_are_the_four_in_roles_order(self):
+    def test_the_cast_members_are_the_four_in_roles_order(self) -> None:
         """The same four lines in both ``main()`` functions otherwise.
 
         Each URL falls back to the cast slot's own address (DEMOCI-11-020),
@@ -657,7 +687,9 @@ class TestTheSharedCastSurfaces:
             CastContainer(VENDOR2, VENDOR2_LABEL, None),
         ]
 
-    def test_only_the_coordinator_and_vendor2_are_declared_unseated(self):
+    def test_only_the_coordinator_and_vendor2_are_declared_unseated(
+        self,
+    ) -> None:
         """The Reporter and Vendor1 are seeded by the shared opening.
 
         Neither newcomer takes any part until Vendor1 has decided to invite a
@@ -682,7 +714,7 @@ class TestTheSharedCastSurfaces:
             VENDOR2_LABEL, vendor2_client, "urn:test:vendor2"
         )
 
-    def test_the_devlogs_name_each_replica_by_its_cast_name(self):
+    def test_the_devlogs_name_each_replica_by_its_cast_name(self) -> None:
         """Every actor of this pair is named the same everywhere.
 
         On the command line, in ``ROLES`` and in its devlogs, so one cast
@@ -700,7 +732,7 @@ class TestTheSharedCastSurfaces:
 class TestTheCoordinatorPart:
     """The pair names its part; the continuations take it as data."""
 
-    def test_the_part_is_the_rcv_familys_cast_name_and_label(self):
+    def test_the_part_is_the_rcv_familys_cast_name_and_label(self) -> None:
         """One copy of every fragment that reads a Coordinator serves both.
 
         The ``owner-keep-case`` decision appears in the coordinator-first
@@ -712,7 +744,7 @@ class TestTheCoordinatorPart:
         assert pair.COORDINATOR_PART.name is COORDINATOR
         assert pair.COORDINATOR_PART.label is COORDINATOR_LABEL
 
-    def test_the_part_is_frozen(self):
+    def test_the_part_is_frozen(self) -> None:
         """A continuation cannot reseat the cast it was handed.
 
         Assigned through ``setattr`` under a variable name, because the field
@@ -728,7 +760,7 @@ class TestTheCoordinatorPart:
 class TestTheJoinProp:
     """The prop the roster gate keeps and both continuations read."""
 
-    def test_the_prop_holds_the_case_id_as_a_string(self):
+    def test_the_prop_holds_the_case_id_as_a_string(self) -> None:
         """A prop's type is checked on the way in, so a reader never does.
 
         It is the case id rather than the case: the continuations read it to

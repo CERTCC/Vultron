@@ -102,8 +102,8 @@ Thus the embargo exit is split into three outcomes by cause.
 | Other early embargo exit ($\evExOther$) | The embargo ends early for another reason, or for no recorded reason |
 
 The protocol records this split.
-A terminated embargo records its end: `END_TIME_REACHED` or `EARLY`.
-When the cause is known, the terminated embargo also records a structured cause: `THREAT_SIGNAL`, `FIX_READY`, `FIX_DEPLOYED`, or `OTHER` (EMB-13-010).
+When the cause is known, a terminated embargo records a structured cause: `END_TIME_REACHED`, `THREAT_SIGNAL`, `FIX_READY`, `FIX_DEPLOYED`, or `OTHER` (EMB-13-010).
+Every cause except `END_TIME_REACHED` means that the embargo ended early.
 
 `END_TIME_REACHED`, `FIX_READY`, and `FIX_DEPLOYED` are $\evExOwn$.
 `THREAT_SIGNAL` is $\evExThreat$.
@@ -139,7 +139,7 @@ A case that achieves $\evF \prec \evP$ without an embargo is not a worse case.
 |---|---|---|
 | $\evE \prec \evP$, $\evE \prec \evX$, $\evE \prec \evA$ | An embargo is active before the vul is public, exploited, or attacked | A case starts in EM Active at creation, under a published default or the protocol default ([Default Embargoes](../process_models/em/defaults.md)) |
 | $\evExOwn \prec \evP$, $\evExOwn \prec \evX$, $\evExOwn \prec \evA$ | The embargo ends on its own terms, not because a threat signal ended it | An embargo ends early at $\evP$, $\evX$, or $\evA$ ([CVD Case State Interactions with the RM and EM Process Models](../process_models/model_interactions/rm_em_cs.md)) |
-| $\evF_i \prec \evExOwn$ for every vendor $i$ | Every vendor's fix is ready before the embargo ends on its own terms | VP-14-009 asks participants to extend for trailing vendors; VP-09-007 permits ending at a quorum |
+| $\evF_i \prec \evExOwn$ for every vendor $i$ | Every vendor's fix is ready before the embargo ends on its own terms | VP-14-009 asks participants to extend for a vendor whose fix is not ready yet; VP-09-007 permits ending at a quorum |
 
 ### An embargo before public awareness
 
@@ -159,8 +159,8 @@ A default embargo is a mechanism that makes the case achieve the desideratum mor
 The desideratum of an embargo exit on its own terms before public awareness, a public exploit, and observed attacks is the most useful of these.
 Public awareness and a public exploit each end an active embargo (VP-09-001).
 Thus any $\evEx$ after $\evP$ or $\evX$ is $\evExThreat$.
-Observed attacks SHOULD also end an active embargo (VP-09-003), and the CASE_MANAGER does not commit an active embargo beside observed attacks (CSB-18-004).
-Thus $\evEx$ after $\evA$ is also $\evExThreat$.
+Observed attacks SHOULD also end an active embargo (VP-09-003), and in this codebase the CASE_MANAGER does not commit an active embargo beside observed attacks (CSB-18-004).
+Thus, in this codebase, $\evEx$ after $\evA$ is also $\evExThreat$.
 
 The desideratum $\evExOwn \prec \evP$ shows that the embargo ended as planned.
 Disclosure did not force the end of the embargo.
@@ -177,10 +177,10 @@ Thus the case fails $\evExOwn \prec \evP$ or $\evExOwn \prec \evX$.
 
 The desideratum $\evF_i \prec \evExOwn$ for every vendor is stronger than the protocol requires.
 VP-09-007 lets an embargo end when a quorum of vendors has a fix ready, even if some vendors do not.
-A vendor without a fix ready at that time is a trailing vendor.
+Some vendors may not have a fix ready at that time.
 
 The desideratum gives the higher goal: a fix ready from every vendor before the embargo ends.
-A case that ends its embargo at a quorum fails the desideratum once for each trailing vendor.
+A case that ends its embargo at a quorum fails the desideratum once for each vendor whose fix is not ready yet.
 The measure should count each of these failures.
 
 A lesser outcome is also worth observing.
@@ -255,7 +255,7 @@ Thus a history of one vendor cannot express these desiderata.
 
 | Ordering preference | Meaning | Source |
 |---|---|---|
-| $\evV_i \prec \evF_j$ for every vendor $i$ whose report reaches Valid and every vendor $j$ | Every vendor whose report reaches Valid learns of the vul before any vendor's fix is ready | Keeps the trailing vendor's time to fix from starting late |
+| $\evV_i \prec \evF_j$ for every vendor $i$ whose report reaches Valid and every vendor $j$ | Every vendor whose report reaches Valid learns of the vul before any vendor's fix is ready | Keeps a later vendor's time to fix from starting late |
 | $\evF_i \prec \evP$ for every vendor $i$ | Every vendor's fix is ready before the vul is public | $\evF \prec \evP$ from $\mathbb{D}$, quantified over vendors |
 
 The desideratum $\evF_i \prec \evP$ for every vendor states one choice for how to combine the results of the vendors.
@@ -268,8 +268,8 @@ The desideratum $\evV_i \prec \evF_j$ for every vendor $i$ whose report reaches 
 The planning interview for issue [#6450](https://github.com/CERTCC/Vultron/issues/6450) found three objections:
 
 - It is a proxy for an interest the per-vendor desiderata already measure.
-  The trailing vendor's own $\evF_i \prec \evP$ and $\evD_i \prec \evP$ measure what matters to that vendor.
-  A fix that is ready but not released costs the trailing vendor nothing in itself.
+  For the vendor that learns later, its own $\evF_i \prec \evP$ and $\evD_i \prec \evP$ measure what matters to it.
+  A fix that is ready but not released costs that vendor nothing in itself.
 - It is backwards in supply-chain cases.
   A downstream vendor often cannot fix until the upstream fix exists.
   The downstream vendor often learns of the vul because of the upstream fix.
@@ -278,7 +278,7 @@ The planning interview for issue [#6450](https://github.com/CERTCC/Vultron/issue
 
 The desideratum remains in the baseline table because the research may still use it.
 Issue [#6501](https://github.com/CERTCC/Vultron/issues/6501) proposes an optional dependency graph between participants, which could replace it.
-Move advice does not use $\evV_i \prec \evF_j$ ([ADR-0200](../../adr/0200-move-advice-puts-moves-in-bands-by-outcome-shift-not-by-one-case-score.md)).
+Case advice does not use $\evV_i \prec \evF_j$ ([ADR-0200](../../adr/0200-move-advice-puts-moves-in-bands-by-outcome-shift-not-by-one-case-score.md)).
 
 ### Deployers
 
@@ -374,7 +374,7 @@ The walk obeys every rule that the protocol enforces:
 - The RM, CS, and EM transition tables.
 - Vendor awareness and report receipt are one event ([Vendor Notification](../process_models/model_interactions/rm_em_cs.md#vendor-notification)).
 - A fix is ready only after the vendor's report is Accepted, Deferred, or Closed (CSB-18-001).
-- No embargo is active beside public awareness, a public exploit, or observed attacks (CSB-18-002, CSB-18-003, CSB-18-004).
+- No embargo is active beside public awareness or a public exploit (CSB-18-002, CSB-18-003), nor, by this codebase's stricter rule, beside observed attacks (CSB-18-004).
   Thus each of these events ends an active embargo in the same step, as $\evExThreat$.
 - Each of these events also cancels a pending embargo proposal (EMB-16-001), and after any of them no new embargo is proposed.
 

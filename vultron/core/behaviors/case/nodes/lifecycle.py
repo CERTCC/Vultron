@@ -37,7 +37,7 @@ from vultron.core.behaviors.helpers import DataLayerActionWithPorts
 from vultron.core.behaviors.sync.commit_tree import (
     create_commit_log_entry_tree,
 )
-from vultron.core.models.events.base import MessageSemantics
+from vultron.core.models.events.base import MessageSemantics, VultronEvent
 from vultron.core.ports.case_outbox import CaseOutboxPersistence
 from vultron.core.predicates.addressing import (
     same_actor_id,
@@ -53,7 +53,7 @@ logger = logging.getLogger(__name__)
 
 
 def _assert_actor_identity(
-    semantic_type: str, payload_snapshot: dict[str, Any], activity: Any
+    semantic_type: str, payload_snapshot: dict[str, Any], activity: object
 ) -> None:
     """CLP-07-003: payloadSnapshot.actor MUST name the inbound activity's actor.
 
@@ -81,7 +81,7 @@ def _assert_actor_identity(
         )
 
 
-def _semantic_type_of(activity: Any) -> str:
+def _semantic_type_of(activity: object) -> str:
     """The semantic an entry records *activity* as: its registry label.
 
     A received event always carries the ``MessageSemantics`` its pattern
@@ -105,7 +105,7 @@ class CommitCaseLedgerEntryNode(DataLayerActionWithPorts):
     Commit a hash-chained CaseLedgerEntry and fan it out to all case participants.
 
     Creates a :class:`~vultron.core.models.case_ledger_entry.CaseLedgerEntry`,
-    persists it, and queues one ``Announce(CaseLedgerEntry)`` activity per
+    persists it, and queues one ``Add(CaseLedgerEntry)`` activity per
     participant to the actor's outbox.  The :class:`OutboxMonitor` delivers
     queued activities reactively — this node only writes to the outbox.
 
@@ -125,7 +125,7 @@ class CommitCaseLedgerEntryNode(DataLayerActionWithPorts):
     Per specs/sync-ledger-replication.yaml SYNC-02-001, SYNC-02-003.
     """
 
-    def __init__(self, name: str | None = None):
+    def __init__(self, name: str | None = None) -> None:
         super().__init__(name=name or self.__class__.__name__)
         self._sync_port: Any = None
 
@@ -151,7 +151,7 @@ class CommitCaseLedgerEntryNode(DataLayerActionWithPorts):
         except NoDataAvailable, NotImplementedError:
             self._case_id_bb = None
         try:
-            self._activity: Any = self.get_input("activity")
+            self._activity: VultronEvent | None = self.get_input("activity")
         except NoDataAvailable, NotImplementedError:
             self._activity = None
         try:
@@ -162,10 +162,12 @@ class CommitCaseLedgerEntryNode(DataLayerActionWithPorts):
     def _resolve_case_id(self) -> str | None:
         return self._case_id_bb
 
-    def _resolve_activity(self) -> Any | None:
+    def _resolve_activity(self) -> VultronEvent | None:
         return self._activity
 
-    def _first_entry_stands(self, activity: Any, case_id: str) -> bool:
+    def _first_entry_stands(
+        self, activity: VultronEvent, case_id: str
+    ) -> bool:
         """Whether the ledger already records *activity* as this semantic.
 
         A redelivery routed as the copy the receiver archived carries the
@@ -193,7 +195,9 @@ class CommitCaseLedgerEntryNode(DataLayerActionWithPorts):
         )
         return True
 
-    def _refuse_unrecordable(self, activity: Any, case_id: str) -> Status:
+    def _refuse_unrecordable(
+        self, activity: VultronEvent, case_id: str
+    ) -> Status:
         """Refuse an activity routed with no received body (VM-08-010).
 
         It has no body to record: its id is recorded for a different
@@ -217,7 +221,7 @@ class CommitCaseLedgerEntryNode(DataLayerActionWithPorts):
         return Status.FAILURE
 
     def _activity_metadata(
-        self, activity: Any, case_id: str
+        self, activity: VultronEvent, case_id: str
     ) -> tuple[str, str, dict[str, Any]]:
         object_id = getattr(activity, "activity_id", case_id)
         semantic_type = _semantic_type_of(activity)
@@ -273,16 +277,13 @@ class CommitCaseLedgerEntryNode(DataLayerActionWithPorts):
             datalayer=cast(CaseOutboxPersistence, self.datalayer),
             sync_port=self._sync_port,
         ).execute_with_setup(tree=tree, actor_id=self.actor_id)
-        if result.internal_error:
-            # Carry the nested bridge's classification across the hop: a
-            # missing sync port (RequireSyncPortNode) or a crash in the commit
-            # tree is our fault, so the outer bridge must flag it too rather
-            # than let the received verdict read it as a refusal (ADR-0095,
-            # #4113).
-            raise VultronBTInternalError(
-                f"{self.name}: nested ledger commit for case '{case_id}'"
-                f" failed: {result.feedback_message}"
-            )
+        # Carry the nested bridge's classification across the hop: a missing
+        # sync port (RequireSyncPortNode) or a crash in the commit tree is our
+        # fault, so the outer bridge must flag it too rather than let the
+        # received verdict read it as a refusal (ADR-0095, #4113).
+        result.raise_if_internal(
+            f"{self.name}: nested ledger commit for case '{case_id}'"
+        )
         if result.status == Status.SUCCESS:
             self.logger.info(
                 "%s: committed log entry '%s' for case '%s'",

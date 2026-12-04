@@ -27,7 +27,6 @@ from vultron.core.models.events.actor import (
     OfferCaseOwnershipTransferReceivedEvent,
     OfferCaseParticipantReceivedEvent,
     OfferCaseParticipantRoleReceivedEvent,
-    ProposeCaseOwnershipTransferReceivedEvent,
     RejectActorRecommendationReceivedEvent,
     RejectCaseOwnershipTransferReceivedEvent,
     RejectCaseParticipantRoleReceivedEvent,
@@ -44,6 +43,8 @@ from vultron.core.models.events.base import (
 )
 from vultron.core.models.events.case import (
     AddCaseReferenceToCaseReceivedEvent,
+    AddProductStatusToParticipantReceivedEvent,
+    AddProductToParticipantReceivedEvent,
     AddReportToCaseReceivedEvent,
     AddVulnerabilityItemToCaseReceivedEvent,
     CloseCaseReceivedEvent,
@@ -51,18 +52,39 @@ from vultron.core.models.events.case import (
     DeferCaseReceivedEvent,
     EngageCaseReceivedEvent,
     UpdateCaseOwnerReceivedEvent,
+    UpdateProductReceivedEvent,
+    UpdateVulnerabilityItemReceivedEvent,
+)
+from vultron.core.models.events.case_content_offer import (
+    AcceptCaseReferenceOfferReceivedEvent,
+    AcceptProductOfferReceivedEvent,
+    AcceptProductUpdateOfferReceivedEvent,
+    AcceptVulnerabilityItemOfferReceivedEvent,
+    AcceptVulnerabilityItemUpdateOfferReceivedEvent,
+    OfferCaseReferenceToCaseReceivedEvent,
+    OfferProductToParticipantReceivedEvent,
+    OfferProductUpdateReceivedEvent,
+    OfferVulnerabilityItemToCaseReceivedEvent,
+    OfferVulnerabilityItemUpdateReceivedEvent,
+    RejectCaseReferenceOfferReceivedEvent,
+    RejectProductOfferReceivedEvent,
+    RejectProductUpdateOfferReceivedEvent,
+    RejectVulnerabilityItemOfferReceivedEvent,
+    RejectVulnerabilityItemUpdateOfferReceivedEvent,
 )
 from vultron.core.models.events.case_context import (
     CASE_BOOTSTRAP_SEMANTICS,
     CASE_PRECEDING_SEMANTICS,
+    SELF_HOLDING_SEMANTICS,
     is_case_bootstrap,
     is_deferral_exempt,
     resolve_case_context_id,
 )
 from vultron.core.models.events.case_participant import (
     AddCaseParticipantToCaseReceivedEvent,
-    CreateCaseParticipantReceivedEvent,
-    RemoveCaseParticipantFromCaseReceivedEvent,
+    AnnounceAdmittedActReceivedEvent,
+    ReinstateParticipantInCaseReceivedEvent,
+    RemoveParticipantFromCaseReceivedEvent,
     UpdateCaseParticipantReceivedEvent,
 )
 from vultron.core.models.events.case_proposal import (
@@ -73,13 +95,14 @@ from vultron.core.models.events.case_proposal import (
 from vultron.core.models.events.embargo import (
     AcceptInviteToEmbargoOnCaseReceivedEvent,
     ActivateEmbargoOnCaseReceivedEvent,
-    AnnounceEmbargoEventToCaseReceivedEvent,
+    AnnounceEmbargoActivationReceivedEvent,
+    AnnounceEmbargoTerminationReceivedEvent,
     CreateEmbargoConsentReceivedEvent,
     CreateEmbargoEventReceivedEvent,
     InviteToEmbargoOnCaseReceivedEvent,
     RejectEmbargoProposalOnCaseReceivedEvent,
     RejectInviteToEmbargoOnCaseReceivedEvent,
-    RemoveEmbargoEventFromCaseReceivedEvent,
+    TerminateEmbargoOnCaseReceivedEvent,
     UndoInviteToEmbargoOnCaseReceivedEvent,
     UpdateEmbargoConsentReceivedEvent,
     WithdrawFromEmbargoOnCaseReceivedEvent,
@@ -105,8 +128,8 @@ from vultron.core.models.events.status import (
     AddParticipantStatusToParticipantReceivedEvent,
 )
 from vultron.core.models.events.sync import (
-    AnnounceLogEntryReceivedEvent,
-    ReadLogEntryReceivedEvent,
+    AddLogEntryReceivedEvent,
+    ReadLedgerReceivedEvent,
     RejectLogEntryReceivedEvent,
 )
 from vultron.core.models.events.unknown import (
@@ -131,6 +154,25 @@ AnyReceivedEvent = (
     | UpdateCaseOwnerReceivedEvent
     | AddVulnerabilityItemToCaseReceivedEvent
     | AddCaseReferenceToCaseReceivedEvent
+    | AcceptCaseReferenceOfferReceivedEvent
+    | AcceptVulnerabilityItemOfferReceivedEvent
+    | OfferCaseReferenceToCaseReceivedEvent
+    | OfferVulnerabilityItemToCaseReceivedEvent
+    | RejectCaseReferenceOfferReceivedEvent
+    | RejectVulnerabilityItemOfferReceivedEvent
+    | UpdateVulnerabilityItemReceivedEvent
+    | OfferVulnerabilityItemUpdateReceivedEvent
+    | AcceptVulnerabilityItemUpdateOfferReceivedEvent
+    | RejectVulnerabilityItemUpdateOfferReceivedEvent
+    | AddProductStatusToParticipantReceivedEvent
+    | AddProductToParticipantReceivedEvent
+    | UpdateProductReceivedEvent
+    | OfferProductToParticipantReceivedEvent
+    | AcceptProductOfferReceivedEvent
+    | RejectProductOfferReceivedEvent
+    | OfferProductUpdateReceivedEvent
+    | AcceptProductUpdateOfferReceivedEvent
+    | RejectProductUpdateOfferReceivedEvent
     | CloseCaseReceivedEvent
     |
     # actor
@@ -145,7 +187,6 @@ AnyReceivedEvent = (
     | RejectCaseParticipantRoleReceivedEvent
     | AnnounceVulnerabilityCaseReceivedEvent
     | OfferCaseOwnershipTransferReceivedEvent
-    | ProposeCaseOwnershipTransferReceivedEvent
     | AcceptCaseOwnershipTransferReceivedEvent
     | RejectCaseOwnershipTransferReceivedEvent
     | UndoCaseOwnershipTransferReceivedEvent
@@ -163,17 +204,19 @@ AnyReceivedEvent = (
     | RejectCaseProposalReceivedEvent
     |
     # case_participant
-    AddCaseParticipantToCaseReceivedEvent
-    | RemoveCaseParticipantFromCaseReceivedEvent
-    | CreateCaseParticipantReceivedEvent
+    RemoveParticipantFromCaseReceivedEvent
+    | ReinstateParticipantInCaseReceivedEvent
+    | AnnounceAdmittedActReceivedEvent
+    | AddCaseParticipantToCaseReceivedEvent
     | UpdateCaseParticipantReceivedEvent
     |
     # embargo
     ActivateEmbargoOnCaseReceivedEvent
     | RejectEmbargoProposalOnCaseReceivedEvent
     | WithdrawFromEmbargoOnCaseReceivedEvent
-    | RemoveEmbargoEventFromCaseReceivedEvent
-    | AnnounceEmbargoEventToCaseReceivedEvent
+    | TerminateEmbargoOnCaseReceivedEvent
+    | AnnounceEmbargoActivationReceivedEvent
+    | AnnounceEmbargoTerminationReceivedEvent
     | InviteToEmbargoOnCaseReceivedEvent
     | AcceptInviteToEmbargoOnCaseReceivedEvent
     | RejectInviteToEmbargoOnCaseReceivedEvent
@@ -191,8 +234,8 @@ AnyReceivedEvent = (
     | AddParticipantStatusToParticipantReceivedEvent
     |
     # sync
-    AnnounceLogEntryReceivedEvent
-    | ReadLogEntryReceivedEvent
+    AddLogEntryReceivedEvent
+    | ReadLedgerReceivedEvent
     | RejectLogEntryReceivedEvent
     |
     # fault
@@ -212,6 +255,7 @@ __all__ = [
     # case-context resolution
     "CASE_BOOTSTRAP_SEMANTICS",
     "CASE_PRECEDING_SEMANTICS",
+    "SELF_HOLDING_SEMANTICS",
     "is_case_bootstrap",
     "is_deferral_exempt",
     "resolve_case_context_id",
@@ -230,6 +274,25 @@ __all__ = [
     "UpdateCaseOwnerReceivedEvent",
     "AddVulnerabilityItemToCaseReceivedEvent",
     "AddCaseReferenceToCaseReceivedEvent",
+    "AcceptCaseReferenceOfferReceivedEvent",
+    "AcceptVulnerabilityItemOfferReceivedEvent",
+    "OfferCaseReferenceToCaseReceivedEvent",
+    "OfferVulnerabilityItemToCaseReceivedEvent",
+    "RejectCaseReferenceOfferReceivedEvent",
+    "RejectVulnerabilityItemOfferReceivedEvent",
+    "UpdateVulnerabilityItemReceivedEvent",
+    "OfferVulnerabilityItemUpdateReceivedEvent",
+    "AcceptProductOfferReceivedEvent",
+    "AcceptProductUpdateOfferReceivedEvent",
+    "AddProductStatusToParticipantReceivedEvent",
+    "AddProductToParticipantReceivedEvent",
+    "OfferProductToParticipantReceivedEvent",
+    "OfferProductUpdateReceivedEvent",
+    "RejectProductOfferReceivedEvent",
+    "RejectProductUpdateOfferReceivedEvent",
+    "UpdateProductReceivedEvent",
+    "AcceptVulnerabilityItemUpdateOfferReceivedEvent",
+    "RejectVulnerabilityItemUpdateOfferReceivedEvent",
     "CloseCaseReceivedEvent",
     # actor
     "OfferActorToCaseReceivedEvent",
@@ -243,7 +306,6 @@ __all__ = [
     "RejectCaseParticipantRoleReceivedEvent",
     "AnnounceVulnerabilityCaseReceivedEvent",
     "OfferCaseOwnershipTransferReceivedEvent",
-    "ProposeCaseOwnershipTransferReceivedEvent",
     "AcceptCaseOwnershipTransferReceivedEvent",
     "RejectCaseOwnershipTransferReceivedEvent",
     "UndoCaseOwnershipTransferReceivedEvent",
@@ -259,16 +321,18 @@ __all__ = [
     "AcceptCaseProposalReceivedEvent",
     "RejectCaseProposalReceivedEvent",
     # case_participant
+    "AnnounceAdmittedActReceivedEvent",
+    "ReinstateParticipantInCaseReceivedEvent",
+    "RemoveParticipantFromCaseReceivedEvent",
     "AddCaseParticipantToCaseReceivedEvent",
-    "RemoveCaseParticipantFromCaseReceivedEvent",
-    "CreateCaseParticipantReceivedEvent",
     "UpdateCaseParticipantReceivedEvent",
     # embargo
     "ActivateEmbargoOnCaseReceivedEvent",
     "RejectEmbargoProposalOnCaseReceivedEvent",
     "WithdrawFromEmbargoOnCaseReceivedEvent",
-    "RemoveEmbargoEventFromCaseReceivedEvent",
-    "AnnounceEmbargoEventToCaseReceivedEvent",
+    "TerminateEmbargoOnCaseReceivedEvent",
+    "AnnounceEmbargoActivationReceivedEvent",
+    "AnnounceEmbargoTerminationReceivedEvent",
     "InviteToEmbargoOnCaseReceivedEvent",
     "AcceptInviteToEmbargoOnCaseReceivedEvent",
     "RejectInviteToEmbargoOnCaseReceivedEvent",
@@ -286,8 +350,8 @@ __all__ = [
     "UnknownReceivedEvent",
     "UnresolvableObjectReceivedEvent",
     # sync
-    "AnnounceLogEntryReceivedEvent",
-    "ReadLogEntryReceivedEvent",
+    "AddLogEntryReceivedEvent",
+    "ReadLedgerReceivedEvent",
     "RejectLogEntryReceivedEvent",
     # fault
     "CreateProcessingFaultReceivedEvent",

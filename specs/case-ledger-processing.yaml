@@ -62,7 +62,7 @@ groups:
       step.
     verification: 'Integration tests in `test/demo/` confirm that every `CaseLedgerEntry`
       in the canonical ledger is authored by the CASE_MANAGER: the `actor` on the enclosing
-      `Announce(CaseLedgerEntry)` transport always matches `case_actor_id`.'
+      `Add(CaseLedgerEntry)` transport always matches `case_actor_id`.'
     stories:
     - story_2026_023
     - story_2022_106
@@ -109,7 +109,7 @@ groups:
       changes the content that the hash covers.
     verification: Inspection of `vultron/core/models/case_ledger_entry.py` confirms
       that `CaseLedgerEntry` is a standalone Pydantic model that shares no inheritance
-      with the `Announce` transport wrapper and can be serialized and validated independently.
+      with the `Add` transport wrapper and can be serialized and validated independently.
     stories:
     - story_2026_072
   - id: CLP-02-003
@@ -176,7 +176,9 @@ groups:
       asserts a refused `Accept` at the CASE_MANAGER queues one `Refuse` of it to
       its sender and commits nothing of it, and
       `test_a_sender_guard_refusal_queues_no_notice` asserts a sender-guard
-      refusal queues none.
+      refusal of a sender outside the case queues none, and
+      `test_a_sender_guard_refusal_of_a_participant_queues_one_notice` that one of
+      a participant queues one (CLP-05-010).
       `test_a_case_manager_refusing_its_own_leave_sends_itself_no_notice` in
       `test/core/use_cases/received/test_close_case_role_semantics.py` asserts
       that a CASE_MANAGER refusing its own Leave (CM-23-010) queues no notice and
@@ -187,17 +189,20 @@ groups:
       (CLP-05-001). The refusal itself is never written to the ledger (CLP-04-007). A
       refusal at a door guard gets no `Refuse` — the post-close boundary (CM-23-013),
       the addressee check (HP-01-005), the path stage (HP-01-039) or the closed-sender
-      door (CM-23-018) — and neither does a refusal by the sender guard (HP-01-006).
-      The one exception is the optional reply to a late Leave at the post-close
+      door (CM-23-018). A refusal by the sender guard (HP-01-006) gets one only when
+      the sender is a participant of the case that has not left it (CLP-05-010). The
+      other exception is the optional reply to a late Leave at the post-close
       boundary (CM-23-040, CM-23-057), which is a `Refuse` too. A CASE_MANAGER that
       refuses its own activity sends itself no refusal notice.
     rationale: >-
       The refused participant must learn that it was refused and why, so it can stop
       waiting for its entry. A refusal changes nothing in the case, and a ledgered
-      refusal would put a non-event into every replica's hash chain. A sender that is
-      not entitled to make the assertion is owed no answer (HP-01-006, ADR-0141). A
-      closed case's CASE_MANAGER acts like an exited process, and a `Reject` of a late
-      activity could read as a protocol decision (CM-23-013, ADR-0131). A CASE_MANAGER
+      refusal would put a non-event into every replica's hash chain. A sender outside
+      the case is not answered, so the CASE_MANAGER cannot be used to probe which cases
+      exist; a participant without the standing is, because the notice tells it
+      nothing it does not know (CLP-05-010, ADR-0141). A closed case's CASE_MANAGER
+      acts like an exited process, and a `Reject` of a late activity could read as a
+      protocol decision (CM-23-013, ADR-0131). A CASE_MANAGER
       that refuses its own activity (a Leave under CM-23-010, or under CM-23-011 when
       it is also the Case Owner) already knows the reason, and a notice to itself
       would be refused on arrival.
@@ -361,13 +366,13 @@ groups:
       a case exists are not case events, such as report submission and case proposal
       intake. RK is not one: it answers the reporter's Offer outside the case and never
       goes to the CASE_MANAGER (RMB-08-005). A replica's receipt of
-      `Announce(CaseLedgerEntry)` is not one, because it applies an entry and asserts
+      `Add(CaseLedgerEntry)` is not one, because it applies an entry and asserts
       none. Activities about the ledger itself are not case events: the CASE_MANAGER's
       refusal notice (CLP-05-001) and a replica's `Reject(CaseLedgerEntry)` that asks
       for redelivery. A replica's receipt of `Announce(VulnerabilityCase)` is not one,
       which CLP-10-034 leaves unledgered (ADR-0214). An activity only the CASE_MANAGER
       sends is not a case event where a participant receives it. Examples are the
-      bootstrap `Create(VulnerabilityCase)`, its `Announce(EmbargoEvent)` notice, and
+      bootstrap `Create(VulnerabilityCase)`, its `Announce` of an act it admitted, and
       its `Accept` or `Reject` of a recommender's `Offer(Actor)`. A participant never
       commits (CLP-01-003), so such an activity is ledgered, if it is a case event,
       where the CASE_MANAGER sends it. The bootstrap `Create(VulnerabilityCase)` is the
@@ -588,14 +593,14 @@ groups:
     priority: MUST
     kind: protocol
     statement: CASE_MANAGER fan-out replication MUST deliver the canonical `CaseLedgerEntry`
-      content, wrapped in an ActivityStreams transport envelope such as `Announce`
+      content, wrapped in an ActivityStreams transport envelope such as `Add`
     rationale: >-
       A replica must check the entry hash against the content that the CASE_MANAGER
       committed. If fan-out sends a rebuilt or summarized form, the replica cannot
       verify the chain. The envelope only carries the entry, so the entry stays the
       same for every recipient.
     verification: Integration tests in `test/demo/` confirm that each canonical ledger
-      entry replicated from the CASE_MANAGER arrives at participants wrapped in an `Announce(CaseLedgerEntry)`
+      entry replicated from the CASE_MANAGER arrives at participants wrapped in an `Add(CaseLedgerEntry)`
       ActivityStreams activity.
     stories:
     - story_2026_075
@@ -669,7 +674,7 @@ groups:
       freshness and tail helpers must read the ledger as stored, because a filter there
       could hide an entry the chain depends on.
     verification: >-
-      `test/core/behaviors/sync/test_announce_tree.py::test_replica_refuses_entry_whose_hash_does_not_match_content`
+      `test/core/behaviors/sync/test_add_log_entry_tree.py::test_replica_refuses_entry_whose_hash_does_not_match_content`
       asserts the ERROR record of a hash refusal;
       `test/core/use_cases/received/test_processing_fault_received.py::test_received_fault_is_logged_naming_its_sender_and_fault`
       asserts the WARNING record of a received fault;
@@ -786,23 +791,35 @@ groups:
     statement: >-
       The CASE_MANAGER MUST NOT send a refusal notice for a refusal at a door guard
       (the post-close boundary, the addressee check, the path stage or the
-      closed-sender door) or by the sender guard (HP-01-006). Nor does it send one for
-      a repeat of an activity it already processed.
+      closed-sender door). Nor does it send one when the sender guard (HP-01-006)
+      refuses a sender that holds no participant record in the case, or whose closure
+      the case records (CM-23-018), or for a repeat of an activity it already
+      processed. A participant the sender guard refuses is answered instead
+      (CLP-05-010).
     rationale: >-
-      A sender that is not entitled to make the assertion is owed no answer (HP-01-006,
-      ADR-0141). A repeat was already answered, so a second notice adds nothing and
-      could contradict an effect already in place.
+      An answer to a sender outside the case would confirm the case exists, so anyone
+      could use the CASE_MANAGER to probe which cases exist and who is in them. A
+      participant that has left is sent nothing further (CM-23-018). A repeat was
+      already answered, and a second notice could contradict its effect. Decided by
+      the maintainer on 2026-11-20 (#6784, ADR-0141).
     verification: >-
+      `test_a_sender_guard_refusal_of_a_non_participant_queues_nothing`,
       `test_a_sender_guard_refusal_queues_no_notice`,
       `test_a_skipped_repeat_answer_under_a_new_id_queues_no_notice` and
       `test_a_redelivery_queues_no_second_notice` in
       `test/core/use_cases/received/test_refusal_notice.py` assert that no notice is
-      queued in each case.
+      queued in each case; `test_a_closed_transferees_answer_is_refused` in
+      `test/core/use_cases/received/actor/test_ownership.py` asserts a closed
+      participant's refused answer is sent nothing.
     adr:
     - ADR-0141
     stories:
     - story_2026_040
     relationships:
+    - rel_type: uses_definition
+      spec_id: CLP-05-010
+    - rel_type: uses_definition
+      spec_id: CM-23-018
     - rel_type: refines
       spec_id: CLP-02-005
     - rel_type: uses_definition
@@ -872,6 +889,41 @@ groups:
     adr:
     - ADR-0141
     - ADR-0196
+    stories:
+    - story_2026_040
+  - id: CLP-05-010
+    priority: MUST
+    kind: protocol
+    statement: >-
+      When the sender guard (HP-01-006) at the CASE_MANAGER refuses an activity from a
+      sender that holds a participant record in the case and whose closure the case
+      does not record, the CASE_MANAGER MUST send that sender the refusal notice
+      (CLP-05-001), committing nothing. The notice's `summary` names only the sender's
+      own standing, never another participant's.
+    rationale: >-
+      A participant without the needed role, such as a non-Owner or a former Owner,
+      would otherwise wait for its request to time out (CLP-06-004). The notice tells
+      it nothing new while the reason names only its own standing. A stranger is owed
+      nothing, but an inert invitee, a potential collaborator, is owed the reason.
+      Decided by the maintainer on 2026-11-20, inert invitees confirmed 2026-12-02
+      (#6784, ADR-0141).
+    verification: >-
+      `test_a_sender_guard_refusal_of_a_participant_queues_one_notice` and
+      `test_a_rerun_of_a_sender_guard_refusal_queues_one_notice` in
+      `test/core/use_cases/received/test_refusal_notice.py` assert one notice to a
+      refused participant and no commit;
+      `test_a_non_owners_offer_gets_one_notice_and_one_warning` in
+      `test/core/use_cases/received/actor/test_ownership.py` asserts its `summary`
+      names the sender and not the Owner.
+    adr:
+    - ADR-0141
+    relationships:
+    - rel_type: refines
+      spec_id: CLP-02-005
+    - rel_type: uses_definition
+      spec_id: HP-01-006
+    - rel_type: uses_definition
+      spec_id: CLP-05-001
     stories:
     - story_2026_040
   - id: CLP-05-003
@@ -1198,9 +1250,11 @@ groups:
       order the CASE_MANAGER writes them. Each one's `payloadSnapshot` carries the
       object in full (CLP-07-006). A record the change adds to one of the case's
       lists (its participants, reports, notes, statuses, vulnerability items or case
-      references) is recorded as an `Add` of the record with the case as its `target`.
-      Any other record the CASE_MANAGER brings into existence is recorded as a
-      `Create`, and a changed record as an `Update`.
+      references) is recorded as an `Add` of the record with the case as its `target`,
+      and a product the change adds to a vendor's participant record as an `Add` of the
+      product with that record as its `target` and the case as its `context`. Any other
+      record the CASE_MANAGER brings into existence is recorded as a `Create`, and a
+      changed record as an `Update`.
     rationale: >-
       One act can cause several changes, such as a stub Invite and the participant
       record it creates for the invitee. If only the act is recorded, each replica must
@@ -1220,10 +1274,14 @@ groups:
       `test_each_item_and_reference_is_an_add_entry_after_the_genesis_entry` in
       `test/core/use_cases/received/test_case_from_csaf_report.py` asserts each
       vulnerability item and case reference a creation wrote is its own `Add` entry,
-      carrying the record in full with the case as its `target`. A test of the stub
-      Invite's entries asserts that the invitee's new participant record is an
-      `Add(CaseParticipant)` entry with the case as its `target` and `context`
-      (#6295).
+      carrying the record in full with the case as its `target`.
+      `test_the_stub_invite_adds_the_participant_record_to_the_case` in
+      `test/core/use_cases/received/test_stub_invite_replay.py` asserts that the
+      invitee's new participant record is an `Add(CaseParticipant)` entry with the
+      case as its `target` and `context`.
+      A test marked `CLP-07-021` admits a product offer and asserts the CASE_MANAGER's
+      own `Add(Product)` entry carries the product in full with the vendor's participant
+      record as its `target` and the case as its `context`.
     relationships:
     - rel_type: extends
       spec_id: CLP-07-013
@@ -1333,7 +1391,7 @@ groups:
       Finding it before the first write keeps the act whole, so a failed embargo act
       leaves nothing behind (ADR-0146).
     verification: >-
-      `test_timely_guard_trial_applies_the_step_the_remove_names` in
+      `test_timely_guard_trial_applies_the_step_the_update_names` in
       `test/core/behaviors/embargo/test_end_time_nodes.py` asserts that a step that will
       not apply refuses the act before any commit.
     relationships:
@@ -1394,7 +1452,7 @@ groups:
       A trial apply before the first commit finds an embargo entry that will not apply
       while nothing is written yet.
     verification: >-
-      `test_timely_guard_trial_applies_the_step_the_remove_names` in
+      `test_timely_guard_trial_applies_the_step_the_update_names` in
       `test/core/behaviors/embargo/test_end_time_nodes.py` asserts the trial apply runs
       before any commit.
     relationships:
@@ -2048,36 +2106,36 @@ groups:
     priority: MUST_NOT
     kind: protocol
     statement: >-
-      An `Announce(CaseLedgerEntry)` replication envelope MUST NOT itself be recorded as the
+      An `Add(CaseLedgerEntry)` replication envelope MUST NOT itself be recorded as the
       `payloadSnapshot` of a canonical ledger entry; it is the envelope that carries
       canonical entries to participants, not a ledger event.
     rationale: >-
-      The `Announce(CaseLedgerEntry)` envelope only delivers entries. An entry whose
+      The `Add(CaseLedgerEntry)` envelope only delivers entries. An entry whose
       payload is the envelope would itself need an envelope to deliver it. Each
       delivery would then add one more entry with no end, and the hash chain would
       change with every delivery.
     verification: >-
       `test_exemptions_name_routed_use_cases_that_do_not_commit` in
       `test/architecture/test_ledger_commit_coverage.py` confirms that the received use
-      case for `announce_case_ledger_entry` is exempt as a replica applying an entry and
-      reaches no ledger commit, so an `Announce(CaseLedgerEntry)` is never committed as a
-      canonical entry's `payloadSnapshot`.
+      case for `add_case_ledger_entry_to_ledger` is exempt as a replica applying an
+      entry and reaches no ledger commit, so an `Add(CaseLedgerEntry)` is never
+      committed as a canonical entry's `payloadSnapshot`.
     stories:
     - story_2026_002
   - id: CLP-10-023
     priority: MUST_NOT
     kind: project
     statement: >-
-      The `announce_case_ledger_entry` semantic type MUST NOT appear in `EXPECTED_SEMANTIC_TYPES`
+      The `add_case_ledger_entry_to_ledger` semantic type MUST NOT appear in `EXPECTED_SEMANTIC_TYPES`
       for the case-actor canonical log.
     rationale: >-
       The invariant suite checks that the canonical log holds each expected semantic
       type. If that list named the ledger announcement, the suite would demand an entry
-      whose snapshot is an `Announce(CaseLedgerEntry)`. CLP-10-004 forbids that entry,
+      whose snapshot is an `Add(CaseLedgerEntry)`. CLP-10-004 forbids that entry,
       so the suite would then reward a broken ledger and fail a correct one.
     verification: >-
       `test_invariant_5_expected_semantic_types_present` (after parameterization) does not
-      include `announce_case_ledger_entry` as a required semantic type for the case-actor
+      include `add_case_ledger_entry_to_ledger` as a required semantic type for the case-actor
       replica.
     relationships:
     - rel_type: derives_from
@@ -2304,8 +2362,9 @@ groups:
       (2a) the ledger-position answer (SYNC-18-004, SYNC-18-005, SYNC-18-007),
       (3) clock decisions (CLP-10-025), (4) precondition guards, (5) commit,
       (6) all protocol effects. Each door guard may end the run, and nothing is
-      written before intake but the post-close reply (CM-23-057), an emit-only
-      answer at the CASE_MANAGER to a late activity the boundary refused. The
+      written before intake but two emit-only answers at the CASE_MANAGER: the
+      post-close reply (CM-23-057) to a late activity the boundary refused, and the
+      refusal notice to a participant the sender guard refused (CLP-05-010). The
       seen-before door answers a delivery the
       receiver holds a record for from that record''s stage: a receipt stub is
       `REFUSED` again with the reason the stub recorded, an archive is `SKIPPED`,
@@ -2362,6 +2421,8 @@ groups:
     - ADR-0214
     - ADR-0153
     relationships:
+    - rel_type: uses_definition
+      spec_id: CLP-05-010
     - rel_type: uses_definition
       spec_id: CLP-10-017
     - rel_type: uses_definition
@@ -2466,7 +2527,7 @@ groups:
     statement: >-
       A receive-side tree MUST pass `case_id=None` and omit the commit stage when its
       received activity has no canonical payload signature. An example is the
-      `Announce(CaseLedgerEntry)` replication envelope (CLP-10-004).
+      `Add(CaseLedgerEntry)` replication envelope (CLP-10-004).
     rationale: >-
       A tree that commits an activity with no canonical signature makes the
       canonical-entry check refuse it, and the handler reports a refusal for a valid
@@ -2474,7 +2535,7 @@ groups:
     verification: >-
       `test_exemptions_name_routed_use_cases_that_do_not_commit` in
       `test/architecture/test_ledger_commit_coverage.py` confirms the received use case
-      for `announce_case_ledger_entry` reaches no ledger commit.
+      for `add_case_ledger_entry_to_ledger` reaches no ledger commit.
     relationships:
     - rel_type: extends
       spec_id: CLP-10-013
@@ -2958,15 +3019,18 @@ groups:
       refuses, or when the guards pass. Nor does it run them when a guard's failure is
       an idempotent repeat, which the handler reports `SKIPPED`.
     rationale: >-
-      An unentitled sender is owed no answer (HP-01-006). A repeat whose effect is in
-      place was not refused, so a `Reject` of it would contradict that effect.
+      A sender-guard refusal is answered, when at all, by the sender guard's own stage
+      (CLP-10-085), not by the precondition guards' effects, which may say more about
+      the activity's content than the sender's standing earns. A repeat whose effect
+      is in place was not refused, so a `Reject` of it would contradict that effect.
     verification: >-
       `test/core/behaviors/case/nodes/test_refusal_stage.py` asserts the effects never
       run on an admitted delivery, run once on a refusal and are skipped on a guard's
       idempotent repeat; `test_a_sender_guard_refusal_queues_no_notice` and
       `test_a_skipped_repeat_answer_under_a_new_id_queues_no_notice` in
       `test/core/use_cases/received/test_refusal_notice.py` assert no notice for a
-      sender-guard refusal or a repeat embargo answer under a new activity id.
+      sender-guard refusal of a sender outside the case or a repeat embargo answer
+      under a new activity id.
     relationships:
     - rel_type: extends
       spec_id: CLP-10-022
@@ -3214,8 +3278,8 @@ groups:
       A clock decision MUST commit only CASE_MANAGER-authored entries, one for each AS2
       activity needed to express what it decided. It also commits the case-file changes
       those entries record, and nothing about the received activity. An expiry is one
-      entry. An end-time termination is the `Remove(EmbargoEvent)` and each status
-      update and re-issued stub Invite it needs.
+      entry. An end-time termination is the termination `Update(EmbargoEvent)` and each
+      status update and re-issued stub Invite it needs.
     rationale: >-
       The decision runs before the guards. If it committed the activity's own effects, a
       refused activity would leave a change in the ledger (ADR-0214).
@@ -3237,16 +3301,18 @@ groups:
     statement: >-
       A clock decision MUST order its entries so that no prefix of them leaves an
       embargo register entry `TERMINATED` while another is `PROPOSED` (EP-08-004,
-      ADR-0122). The `Remove` carries the whole register step, the cancellation of every
+      ADR-0122). The termination `Update` carries the whole register step, the
+      cancellation of every
       open proposal included.
     rationale: >-
       A replica that applies only the first entries of the decision must still hold a
-      register that obeys EP-08-004. The `Remove` cancels every proposal in the same
+      register that obeys EP-08-004. The termination `Update` cancels every proposal in
+      the same
       step, so no prefix breaks it.
     verification: >-
       `test_the_termination_commits_one_entry_per_as2_activity_in_order` in
       `test/core/use_cases/triggers/embargo/test_end_time_termination.py` asserts the
-      termination's entries are the `Remove` then the status update, with no proposal
+      termination's entries are the `Update` then the status update, with no proposal
       left `PROPOSED`; `test/core/use_cases/triggers/test_stub_invite_lifetime.py`
       asserts the re-issued stub `Invite` is committed after them.
     relationships:
@@ -3256,7 +3322,7 @@ groups:
       spec_id: EP-08-004
     adr:
     - ADR-0214
-    - ADR-0122
+    - ADR-0212
   - id: CLP-10-054
     priority: MUST
     kind: project
@@ -3666,7 +3732,7 @@ groups:
       `test_note_is_recorded_and_announced_to_the_owner` in
       `test/core/behaviors/case/nodes/test_suggest_actor_owner_recipient.py` runs the
       CASE_MANAGER's own note in its store and asserts the note is committed there and
-      its `Announce` queued from that store.
+      its `Add` queued from that store.
     relationships:
     - rel_type: implements
       spec_id: CLP-10-031
@@ -3992,6 +4058,41 @@ groups:
       spec_id: HP-01-036
     adr:
     - ADR-0214
+  - id: CLP-10-085
+    priority: MUST
+    kind: project
+    statement: >-
+      `create_receive_activity_tree` MUST wrap every sender guard it composes in a
+      refusal stage ahead of intake whose one effect is the sender refusal notice. The
+      effect runs only when the guard refuses and only at the case's CASE_MANAGER. On
+      a tree that declares its paths it reads the path stage's answer for that. It
+      sends the notice only to a sender CLP-05-010 says is owed it.
+    rationale: >-
+      One stage in the factory answers every sender-guard refusal the same way, so no
+      tree can forget the notice or send it to a sender outside the case (CS-22-001).
+      Reading the path stage's answer keeps the door guards to one role question
+      (HP-01-036). Placing it ahead of intake keeps a refused message out of holding,
+      as for the post-close reply (CM-23-057).
+    verification: >-
+      `test_every_sender_guard_answers_a_refused_participant` in
+      `test/architecture/test_received_tree_refusal_notice.py` asserts each built tree
+      with a sender guard holds one sender refusal notice;
+      `test_the_declared_tree_asks_the_role_question_once` in
+      `test/core/behaviors/case/test_received_path_stage.py` asserts the door guards
+      ask the role question once;
+      `test_the_sender_refusal_gate_runs_only_on_the_manager_path` and
+      `test_the_sender_refusal_gate_skips_on_a_stage_that_never_ran` there, and
+      `test_a_declared_tree_answers_only_on_the_manager_path` in
+      `test/core/use_cases/received/test_refusal_notice.py`, assert the gate reads
+      the path stage's answer and answers only on the manager path.
+    relationships:
+    - rel_type: implements
+      spec_id: CLP-05-010
+    - rel_type: uses_definition
+      spec_id: HP-01-036
+    adr:
+    - ADR-0141
+    - ADR-0214
 - id: CLP-11
   title: Protocol Request/Reply State Detection
   description: Requirements for querying whether a protocol-level request/reply pair
@@ -4091,7 +4192,7 @@ groups:
     statement: >-
       When `find_protocol_pair()` searches for a reply entry, it SHOULD use the
       `semantic_type` field of `CaseLedgerEntry` (derived from `MessageSemantics.value`)
-      as the primary key, scoped to `case_id`.
+      as the primary key, scoped to the entry's case (its `context`).
     rationale: >-
       The semantic type of an entry names the reply exactly, and the case scope keeps
       the search inside one ledger. A search that follows `in_reply_to` chains depends
@@ -4307,12 +4408,11 @@ groups:
     verification: >-
       Holds by construction: a holder files each entry in the ledger of the case the
       entry names, so no ledger can take another case's entry.
-      `test_clp_14_012_an_entry_joins_only_the_ledger_its_case_id_names` in
+      `test_clp_14_012_an_entry_joins_only_the_ledger_its_context_names` in
       `test/core/models/test_clp_14_15_invariants.py` asserts another case's entry
       moves only that case's ledger, and
       `test_clp_14_012_an_entry_names_its_case_in_context` requires the entry to name
-      its case in a required `context` with no `case_id`; it is a strict `xfail` until
-      #6411 moves the case.
+      its case in a required `context` with no `case_id`.
     relationships:
     - rel_type: implements
       spec_id: CLP-14-004
@@ -4726,7 +4826,8 @@ groups:
     kind: protocol
     statement: >-
       A receiver MUST reject at message validation an inbound activity carrying a
-      `CaseStatus` with no `published`, wherever the status sits in it.
+      `CaseStatus` with no `published`, wherever the status sits in it outside a
+      preview (MV-12-006).
     rationale: >-
       Every status carries its author's time (SM-05-003), and its `published`
       follows its place in the case history (CM-29-005). A receiver that filled in
@@ -4744,6 +4845,8 @@ groups:
       `test_post_untimed_case_status_to_actor_inbox_returns_422` in
       `test/adapters/driving/fastapi/routers/test_actors.py` asserts the inbox
       answers 422.
+      `test/wire/as2/test_parser_case_stub.py::test_an_untyped_stub_status_is_read_as_a_status_keeping_its_em_state`
+      asserts the preview exception.
     adr:
     - ADR-0103
     relationships:
@@ -4762,25 +4865,25 @@ groups:
       actor profile, a collection and an `EmbargoConsent` row are exempt. A typed
       reference (MV-10-011), a URI and a `Link` are not whole objects, and a preview a
       typed reference carries is a projection of the object it names (ADR-0205), so the
-      rule reaches none of them.
+      rule reaches none of them, nor any object inside such a preview (MV-12-006).
     rationale: >-
       A conformant sender states the time of every object it authors, so the rule
       refuses only malformed input. Refusing at the edge spares every reader of a
       received object's time a check of whether its type is one a decision needs, and
       lets core declare the time required (ADR-0032). An actor profile or a collection
       is not an act made at a moment, and many servers serve profiles without one.
-      A case preview, a projection of the case it names, and a consent row are kept
-      without a time by CM-17-010 and CM-23-044.
+      A case preview, a projection of the case it names, shows a time only when its
+      sender chooses (CM-17-010), and a consent row is kept without one (CM-23-044).
     note: >-
       The objects nested in a ledger entry's `payloadSnapshot` are kept as received
       JSON and are not validated into objects (CLP-07-011), so this rule does not
-      reach them. A case preview carries exactly the keys CM-17-010 names, none of them
-      `published`; the embargo and status it carries are whole objects and carry
-      theirs. An `EmbargoConsent` row carries no time because a replica copies it
-      without reading a clock (CM-23-044). The vocabulary does not model a collection
-      page (`CollectionPage`, `OrderedCollectionPage`), since Vultron sends no paged
-      collection, so a page received with content is read as a plain object and
-      refused without `published`.
+      reach them. A case preview need not carry `published`: CM-17-010 does not require
+      it, and an object it carries is read as its sender shows it, with or without a
+      `published` (MV-12-006). An `EmbargoConsent` row carries no time because a
+      replica copies it without reading a clock (CM-23-044). The vocabulary does not
+      model a collection page (`CollectionPage`, `OrderedCollectionPage`), since
+      Vultron sends no paged collection, so a page received with content is read as
+      a plain object and refused without `published`.
     verification: >-
       `test_a_whole_object_without_published_is_refused` and
       `test_a_nested_whole_object_without_published_is_refused` in
@@ -4807,6 +4910,8 @@ groups:
       `test_a_fetched_whole_object_without_published_is_refused` in
       `test/adapters/driven/test_http_object_fetch.py` asserts the same at the fetch
       edge.
+      `test/wire/as2/test_typed_references.py::test_an_embargo_in_a_case_preview_without_published_is_read_as_shown`
+      asserts the preview exception (MV-12-006).
     relationships:
     - rel_type: extends
       spec_id: CLP-15-007

@@ -21,6 +21,7 @@ fields (CS-13-001, #3784), including the inbound path where a nested
 
 import json
 from datetime import UTC, datetime, timedelta, timezone
+from typing import Any
 
 import pytest
 from pydantic import ValidationError
@@ -29,7 +30,9 @@ from test.support.future_dates import FAR_FUTURE
 from test.support.objects import authored_at, make
 from vultron.core.models.base import CoreObject
 from vultron.core.models.embargo_event import EmbargoEvent
+from vultron.core.models.embargo_termination import EmbargoTermination
 from vultron.core.models.registry import CORE_VOCABULARY
+from vultron.core.states.embargo_register import EmbargoRegisterStatus
 from vultron.wire.as2.factories.embargo import em_propose_embargo_activity
 from vultron.wire.as2.parser import parse_activity
 
@@ -41,22 +44,22 @@ _CONTEXT = "urn:uuid:case-123"
 class TestCoreEmbargoEventBasics:
     """EmbargoEvent is a CoreObject with Literal type_ — core migration."""
 
-    def test_inherits_core_object(self):
+    def test_inherits_core_object(self) -> None:
         assert issubclass(EmbargoEvent, CoreObject)
 
-    def test_type_literal(self):
+    def test_type_literal(self) -> None:
         e = make(EmbargoEvent, context=_CONTEXT, end_time=_FUTURE_DT)
         assert e.type_ == "EmbargoEvent"
 
-    def test_context_required(self):
+    def test_context_required(self) -> None:
         with pytest.raises(ValidationError):
             make(EmbargoEvent, end_time=_FUTURE_DT)
 
-    def test_start_time_has_default(self):
+    def test_start_time_has_default(self) -> None:
         e = make(EmbargoEvent, context=_CONTEXT, end_time=_FUTURE_DT)
         assert e.start_time is not None
 
-    def test_explicit_end_time_accepted(self):
+    def test_explicit_end_time_accepted(self) -> None:
         e = make(EmbargoEvent, context=_CONTEXT, end_time=_FUTURE_DT)
         assert e.end_time == _FUTURE_DT
 
@@ -70,7 +73,7 @@ class TestCoreEmbargoEventNoDefaultDuration:
     """
 
     @pytest.mark.spec("EP-04-023")
-    def test_end_time_is_required(self):
+    def test_end_time_is_required(self) -> None:
         with pytest.raises(ValidationError) as exc_info:
             make(EmbargoEvent, context=_CONTEXT)
         assert any(
@@ -79,7 +82,7 @@ class TestCoreEmbargoEventNoDefaultDuration:
         )
 
     @pytest.mark.spec("EP-04-023")
-    def test_end_time_field_has_no_default(self):
+    def test_end_time_field_has_no_default(self) -> None:
         """Inspection clause of EP-04-023: no default, no default_factory."""
         field = EmbargoEvent.model_fields["end_time"]
         assert field.is_required()
@@ -87,7 +90,7 @@ class TestCoreEmbargoEventNoDefaultDuration:
 
     @pytest.mark.spec("EP-04-005")
     @pytest.mark.spec("EP-04-007")
-    def test_any_stated_duration_is_honoured(self):
+    def test_any_stated_duration_is_honoured(self) -> None:
         """The model bounds no duration: a 12-hour or 400-day end is the
         sender's claim (EP-04-007).  The bounded value is the protocol default
         alone, enforced on ``ActorConfig`` (EP-04-018, test_actor_config)."""
@@ -111,13 +114,13 @@ class TestCoreEmbargoEventTimesAreUtc:
     """
 
     @pytest.mark.spec("CS-13-001")
-    def test_naive_end_time_is_read_as_utc(self):
+    def test_naive_end_time_is_read_as_utc(self) -> None:
         e = make(EmbargoEvent, context=_CONTEXT, end_time=_NAIVE_DT)
         assert e.end_time.tzinfo == UTC
         assert e.end_time == _NAIVE_DT.replace(tzinfo=UTC)
 
     @pytest.mark.spec("CS-13-001")
-    def test_aware_end_time_is_kept(self):
+    def test_aware_end_time_is_kept(self) -> None:
         plus_five = timezone(timedelta(hours=5))
         aware = _NAIVE_DT.replace(tzinfo=plus_five)
         e = make(EmbargoEvent, context=_CONTEXT, end_time=aware)
@@ -125,7 +128,7 @@ class TestCoreEmbargoEventTimesAreUtc:
         assert e.end_time.utcoffset() is not None
 
     @pytest.mark.spec("CS-13-001")
-    def test_naive_start_time_is_read_as_utc(self):
+    def test_naive_start_time_is_read_as_utc(self) -> None:
         e = make(
             EmbargoEvent,
             context=_CONTEXT,
@@ -136,7 +139,7 @@ class TestCoreEmbargoEventTimesAreUtc:
         assert e.start_time.tzinfo == UTC
 
     @pytest.mark.spec("CLP-15-007")
-    def test_absent_start_time_stays_none(self):
+    def test_absent_start_time_stays_none(self) -> None:
         """Normalisation never fabricates a time."""
         e = make(
             EmbargoEvent,
@@ -148,7 +151,9 @@ class TestCoreEmbargoEventTimesAreUtc:
 
     @pytest.mark.spec("CM-28-006")
     @pytest.mark.spec("CS-13-001")
-    def test_inbound_invite_with_offset_less_end_time_parses_to_utc(self):
+    def test_inbound_invite_with_offset_less_end_time_parses_to_utc(
+        self,
+    ) -> None:
         """A nested ``endTime`` with no offset reaches core UTC-aware.
 
         The wire validator on ``as_Object`` never runs for the nested object
@@ -176,7 +181,7 @@ class TestCoreEmbargoEventTimesAreUtc:
 class TestCoreEmbargoEventRegistration:
     """EmbargoEvent auto-registers in CORE_VOCABULARY — ADR-0017."""
 
-    def test_registered_in_core_vocabulary(self):
+    def test_registered_in_core_vocabulary(self) -> None:
         assert "EmbargoEvent" in CORE_VOCABULARY
         assert CORE_VOCABULARY["EmbargoEvent"] is EmbargoEvent
 
@@ -232,3 +237,75 @@ def test_an_embargo_over_90_days_carries_a_justification() -> None:
         end_time=start + timedelta(days=120),
     )
     assert "justification" in type(event).model_fields
+
+
+# ---------------------------------------------------------------------------
+# changed_terms: an Update of an embargo changes its register state only
+# (ADR-0199, ADR-0202)
+# ---------------------------------------------------------------------------
+
+
+def _held_terms() -> EmbargoEvent:
+    return make(
+        EmbargoEvent,
+        id_="https://example.org/cases/c1/embargo_events/terms",
+        context=_CONTEXT,
+        end_time=_FUTURE_DT,
+    )
+
+
+@pytest.mark.spec("VAM-05-010")
+@pytest.mark.parametrize(
+    "status",
+    [
+        EmbargoRegisterStatus.ACTIVE,
+        EmbargoRegisterStatus.REJECTED,
+        EmbargoRegisterStatus.SUPERSEDED,
+    ],
+)
+def test_an_update_setting_only_the_status_changes_no_term(
+    status: EmbargoRegisterStatus,
+) -> None:
+    held = _held_terms()
+
+    assert held.with_register_state(status).changed_terms(held) == ()
+
+
+def test_register_state_is_no_term() -> None:
+    """``replaces`` and ``termination`` are register state, not terms.
+
+    The receiver decides the register step from its own register, so the
+    held copy of a revision that replaced another, and a termination the
+    ``Update`` carries, are both still the same terms (ADR-0202).
+    """
+    held = _held_terms()
+    replaced = held.with_register_state(
+        EmbargoRegisterStatus.ACTIVE,
+        replaces="https://example.org/cases/c1/embargo_events/prior",
+    )
+    terminated = held.with_register_state(
+        EmbargoRegisterStatus.TERMINATED,
+        termination=EmbargoTermination.other(),
+    )
+
+    assert terminated.changed_terms(replaced) == ()
+
+
+@pytest.mark.spec("VAM-05-010")
+@pytest.mark.parametrize(
+    ("change", "field"),
+    [
+        ({"end_time": _FUTURE_DT + timedelta(days=1)}, "end_time"),
+        ({"start_time": _FUTURE_DT - timedelta(days=1)}, "start_time"),
+        ({"name": "Other terms"}, "name"),
+    ],
+)
+def test_an_update_changing_a_term_names_it(
+    change: dict[str, Any], field: str
+) -> None:
+    held = _held_terms()
+    changed = EmbargoEvent.model_validate(
+        {**held.model_dump(), **change, "status": EmbargoRegisterStatus.ACTIVE}
+    )
+
+    assert changed.changed_terms(held) == (field,)

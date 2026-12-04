@@ -22,13 +22,19 @@ emit-capable node in ``replica_effects`` that no registered exemption covers.
 
 import py_trees
 import pytest
+from py_trees.behaviour import Behaviour
 from py_trees.common import Status
+from pydantic import ValidationError
 
 from test.support.act_runner import run_tree
+from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
+from vultron.core.behaviors import act_keys
+from vultron.core.behaviors.act_key_scope import seeded_value
 from vultron.core.behaviors.act_transaction import (
     ActTransaction,
     OneActExemption,
 )
+from vultron.core.behaviors.bridge import BTExecutionResult
 from vultron.core.behaviors.case.nodes.intake import (
     IntakeReceivedActivityNode,
 )
@@ -67,6 +73,7 @@ from vultron.core.behaviors.sender_entitlement import (
 from vultron.core.behaviors.sender_guard import (
     ClosedSenderCheck,
     SenderCheckContext,
+    composed_sender_guard_in,
 )
 from vultron.core.behaviors.state_write_capable import StateWriteCapable
 from vultron.core.behaviors.sync.ledger_position_stage import (
@@ -83,6 +90,9 @@ POST_CLOSE = "CaseOpenToExternalWrites"
 ADDRESSEE = "ActivityAddressedToReceiverNode"
 SEEN = "ActivityNotSeenBeforeNode"
 INTAKE = "IntakeReceivedActivityNode"
+#: The stage that wraps the sender guard so a refused participant is told
+#: why (CLP-05-006).
+SENDER_GUARD = "SenderGuardStage"
 CLOCK_GATE = "ClockDecisionsIfCaseManager"
 POSITION_GATE = LEDGER_POSITION_GATE_NAME
 #: The sender-sequence stage every case tree with a sender guard takes, after
@@ -495,7 +505,7 @@ class TestNamedExemption:
             )
 
     def test_an_exemption_needs_a_reason(self) -> None:
-        with pytest.raises(ValueError):
+        with pytest.raises(ValidationError):
             ReplicaEmitExemption(name="x", reason="", covers=frozenset())
 
 
@@ -583,7 +593,7 @@ class TestRefusalEffects:
             ADDRESSEE,
             SEEN,
             POST_CLOSE,
-            "SenderIsCaseManagerNode",
+            SENDER_GUARD,
             INTAKE,
             POSITION_GATE,
             SEQUENCE_GATE,
@@ -865,7 +875,7 @@ class TestRefusalNotice:
             RefusalNoticeExemption,
         )
 
-        with pytest.raises(ValueError):
+        with pytest.raises(ValidationError):
             RefusalNoticeExemption(name="x", reason="")
 
 
@@ -1058,7 +1068,7 @@ class TestClockDecisionStage:
             ADDRESSEE,
             SEEN,
             POST_CLOSE,
-            "SenderIsCaseManagerNode",
+            SENDER_GUARD,
             INTAKE,
             POSITION_GATE,
             SEQUENCE_GATE,
@@ -1083,7 +1093,7 @@ class TestClockDecisionStage:
             ADDRESSEE,
             SEEN,
             POST_CLOSE,
-            "SenderIsCaseManagerNode",
+            SENDER_GUARD,
             INTAKE,
             POSITION_GATE,
             SEQUENCE_GATE,
@@ -1197,7 +1207,7 @@ class TestClockDecisionStage:
             ADDRESSEE,
             SEEN,
             POST_CLOSE,
-            "SenderIsCaseManagerNode",
+            SENDER_GUARD,
             INTAKE,
             POSITION_GATE,
             SEQUENCE_GATE,
@@ -1319,7 +1329,11 @@ class TestClockDecisionOutcomes:
     """What each clock-decision outcome does to the tree (CLP-10-025)."""
 
     @staticmethod
-    def _run(datalayer, actor_id, decisions):
+    def _run(
+        datalayer: SqliteDataLayer,
+        actor_id: str,
+        decisions: list[Behaviour],
+    ) -> tuple[BTExecutionResult, _Counting]:
         from vultron.core.behaviors.bridge import BTBridge
         from vultron.core.behaviors.case.nodes.clock_decision_stage import (
             ClockDecisionStage,
@@ -1342,7 +1356,7 @@ class TestClockDecisionOutcomes:
     @pytest.mark.spec("CLP-10-025")
     @pytest.mark.spec("CLP-10-057")
     def test_a_decision_that_records_nothing_succeeds(
-        self, datalayer, actor_id
+        self, datalayer: SqliteDataLayer, actor_id: str
     ) -> None:
         result, after = self._run(datalayer, actor_id, [_effect("NotDue")])
 
@@ -1353,7 +1367,10 @@ class TestClockDecisionOutcomes:
     @pytest.mark.spec("CLP-10-058")
     @pytest.mark.spec("CLP-10-059")
     def test_a_refused_commit_warns_and_the_tree_continues(
-        self, datalayer, actor_id, caplog
+        self,
+        datalayer: SqliteDataLayer,
+        actor_id: str,
+        caplog: pytest.LogCaptureFixture,
     ) -> None:
         second = _Counting("SecondDecision")
 
@@ -1363,7 +1380,8 @@ class TestClockDecisionOutcomes:
             )
 
         assert result.status is Status.SUCCESS
-        assert second.ran == 1 and after.ran == 1
+        assert second.ran == 1
+        assert after.ran == 1
         warnings = [
             r.getMessage() for r in caplog.records if r.levelname == "WARNING"
         ]
@@ -1375,7 +1393,7 @@ class TestClockDecisionOutcomes:
     @pytest.mark.spec("CLP-10-025")
     @pytest.mark.spec("CLP-10-060")
     def test_an_internal_error_ends_the_tree_as_an_internal_error(
-        self, datalayer, actor_id
+        self, datalayer: SqliteDataLayer, actor_id: str
     ) -> None:
         result, after = self._run(
             datalayer, actor_id, [_Crashing(name="Expiry")]
@@ -1397,7 +1415,9 @@ class TestClosedSenderStage:
             name="SampleBT",
             case_id=CASE_ID,
             precondition_guards=[],
-            closed_sender=ClosedSenderCheck(sender_id="https://example.org/a"),
+            closed_sender=ClosedSenderCheck(
+                sender_id="https://example.org/a", closes=False
+            ),
             sender_rule=SenderRule.on_every_path(
                 SenderEntitlementKind.PARTICIPANT
             ),
@@ -1409,9 +1429,18 @@ class TestClosedSenderStage:
         door = names.index("SenderClosureNotRecordedNode")
         assert names.index(POST_CLOSE) < door
         assert tree.children[door] in tree.door_guards
-        assert isinstance(
-            unscoped(tree.children[door + 1]), SenderIsParticipantNode
-        )
+        guard = composed_sender_guard_in(tree.children[door + 1])
+        assert guard is not None
+        assert isinstance(unscoped(guard), SenderIsParticipantNode)
+
+    @pytest.mark.spec("CM-23-002")
+    def test_only_a_closing_act_lets_the_case_owner_complete(self) -> None:
+        with pytest.raises(ValueError, match="case_owner_completes needs"):
+            ClosedSenderCheck(
+                sender_id="https://example.org/a",
+                closes=False,
+                case_owner_completes=True,
+            )
 
     @pytest.mark.spec("CM-23-018")
     def test_a_tree_with_no_case_is_refused(self) -> None:
@@ -1421,7 +1450,7 @@ class TestClosedSenderStage:
                 case_id=None,
                 precondition_guards=[],
                 closed_sender=ClosedSenderCheck(
-                    sender_id="https://example.org/a"
+                    sender_id="https://example.org/a", closes=False
                 ),
             )
 
@@ -1453,9 +1482,14 @@ class TestLedgerPositionStage:
             for n in gate.iterate()
             if isinstance(n, ClassifyLedgerPositionNode)
         ]
-        assert {(n.case_id, n.sender_id) for n in standings} == {
-            (CASE_ID, "https://example.org/actors/sender")
-        }
+        # The node reads both from keys its seeding scope sets (BTND-01-008).
+        assert {
+            (
+                seeded_value(n, act_keys.CASE_ID),
+                seeded_value(n, act_keys.SENDER_ID),
+            )
+            for n in standings
+        } == {(CASE_ID, "https://example.org/actors/sender")}
 
     @pytest.mark.spec("SYNC-18-007")
     def test_a_tree_with_no_sender_guard_answers_nothing(self) -> None:

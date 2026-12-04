@@ -55,13 +55,13 @@ async def _running_task_coroutines() -> set[str]:
 
 def test_the_demo_client_has_stopped_the_hold_timer_before_any_test(
     client: TestClient,
-):
+) -> None:
     assert running_sender_sequence_hold_timers() == []
 
 
 def test_the_demo_client_has_ended_all_lifespan_background_work(
     client: TestClient,
-):
+) -> None:
     portal = client.portal
     assert portal is not None
 
@@ -72,7 +72,7 @@ def test_the_demo_client_has_ended_all_lifespan_background_work(
 
 def test_a_demo_client_test_runs_inside_the_store_sharing_guard(
     client: TestClient,
-):
+) -> None:
     """Both the fixture's guard and the per-test autouse guard are attached."""
     guards = [
         handler

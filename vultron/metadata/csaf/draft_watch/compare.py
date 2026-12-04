@@ -29,6 +29,7 @@ from vultron.metadata.csaf.draft_watch.fields import (
     affected_fields,
 )
 from vultron.metadata.csaf.draft_watch.schemas import SchemaSet
+from vultron.metadata.csaf.draft_watch.stage import StageChange, compare_stage
 from vultron.metadata.csaf.pin import PINNED_COPY_DIR, CsafPin
 from vultron.metadata.csaf.regenerate import render_models
 from vultron.metadata.file_loading import MetadataLoadError
@@ -96,12 +97,14 @@ class DraftChange:
     profiles_diff: tuple[str, ...] = ()
     tests_added: tuple[str, ...] = ()
     tests_removed: tuple[str, ...] = ()
+    stage: StageChange | None = None
 
     @property
     def changed(self) -> bool:
-        """Whether anything the models, profiles or test list depend on changed."""
+        """Whether the stage, or anything the models, profiles or test list depend on, changed."""
         return bool(
-            self.problems
+            self.stage
+            or self.problems
             or self.changed_modules
             or self.fields
             or self.profiles_diff
@@ -222,14 +225,19 @@ def compare(
     read_fields: Sequence[ReadField] = READ_FIELDS,
     render: Renderer = render_models,
 ) -> DraftChange:
-    """Compare the upstream checkout with the pinned checkout and local copy."""
+    """Compare the upstream checkout with the pinned checkout and local copy.
+
+    The stage upstream is compared with the pin record's ``draft_stage``, not
+    with the pinned checkout.
+    """
     schemas = compare_schemas(
         pin, upstream, pinned=pinned, read_fields=read_fields, render=render
     )
     profiles, profiles_problem = compare_profiles(baseline, upstream)
     added, removed, tests_problem = compare_tests(baseline, upstream)
+    stage, stage_problem = compare_stage(pin.draft_stage, upstream)
     problems = schemas.problems + tuple(
-        p for p in (profiles_problem, tests_problem) if p
+        p for p in (profiles_problem, tests_problem, stage_problem) if p
     )
     return DraftChange(
         problems=problems,
@@ -239,4 +247,5 @@ def compare(
         profiles_diff=tuple(profiles),
         tests_added=tuple(added),
         tests_removed=tuple(removed),
+        stage=stage,
     )

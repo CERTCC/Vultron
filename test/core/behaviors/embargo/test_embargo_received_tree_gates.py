@@ -22,6 +22,7 @@ runs, and the Add tree's admission backfill is its gate.
 import py_trees
 import pytest
 
+from vultron.core.behaviors.act_key_scope import unscoped
 from vultron.core.behaviors.case.nodes.path_branch import PathBranch
 from vultron.core.behaviors.case.nodes.received_path import ReceivedPath
 from vultron.core.behaviors.case.nodes.role_gates import CaseManagerGate
@@ -33,10 +34,11 @@ from vultron.core.behaviors.embargo.announce_teardown_tree import (
     invite_to_embargo_on_case_tree,
 )
 from vultron.core.behaviors.embargo.nodes import (
+    AnnounceEmbargoChangeNode,
     CaptureActiveEmbargoNode,
     CommitAndApplyEmbargoActivationNode,
     IndexReceivedEmbargoProposalNode,
-    SendEmbargoEndingNoticesNode,
+    ProposedEmbargoIsTheCasesNode,
 )
 from vultron.core.behaviors.embargo.owner_decision_tree import (
     activate_embargo_on_case_tree,
@@ -119,12 +121,25 @@ def test_activate_embargo_backfill_is_the_factory_gate() -> None:
     assert gate.name == "ActivateEmbargoOnCaseBTIfCaseManager"
     # The owner's activation is gated to the CASE_MANAGER (RSH-08-003): capture
     # the signatories bound before the write, run the ACTIVATE through the
-    # lifecycle, send the CM-31-009 notices, backfill what the activation
+    # lifecycle, announce a shorter revision (CM-31-030), backfill what the activation
     # admitted, then re-issue stale stub Invites (CM-11-016).
-    assert [type(n) for n in gate.gated_branch.children] == [
+    # A seeded node sits one level below its seeding scope.
+    assert [type(unscoped(n)) for n in gate.gated_branch.children] == [
         CaptureActiveEmbargoNode,
         CommitAndApplyEmbargoActivationNode,
-        SendEmbargoEndingNoticesNode,
+        AnnounceEmbargoChangeNode,
         BackfillAdmittedParticipantsNode,
         ReissueStubInvitesNode,
     ]
+
+
+@pytest.mark.spec("EMB-18-004")
+def test_invite_tree_guards_the_proposed_embargo_is_the_cases() -> None:
+    """The inline embargo routes as sent (ADR-0224), so the Invite tree reads
+    the record held under its id in a precondition guard (HP-08-006)."""
+    guards = [
+        unscoped(node)
+        for node in _invite_tree().iterate()
+        if isinstance(unscoped(node), ProposedEmbargoIsTheCasesNode)
+    ]
+    assert guards

@@ -96,7 +96,7 @@ def _parts(move: AdvisedMove, vendor: str) -> VendorShift:
 
 
 @pytest.mark.spec("SHD-03-001")
-def test_one_end_part_matches_a_hand_sum():
+def test_one_end_part_matches_a_hand_sum() -> None:
     """Publication from Vfdpxa: the vendor's end part, by hand.
 
     Each term is the change in one end desideratum's expected outcome times
@@ -119,20 +119,23 @@ def test_one_end_part_matches_a_hand_sum():
     assert _parts(publication, VENDOR).end == sum(c * w for c, w in terms)
 
 
-def test_every_open_move_has_a_shift_for_each_vendor(two_vendors):
+def test_every_open_move_has_a_shift_for_each_vendor(
+    two_vendors: CaseAdvice,
+) -> None:
     assert two_vendors.vendors == (VENDOR, VENDOR_2)
     assert two_vendors.moves
     for move in two_vendors.moves:
         assert [s.vendor for s in move.shift] == [VENDOR, VENDOR_2]
 
 
-def test_the_case_has_a_move_in_each_band(two_vendors):
+def test_the_case_has_a_move_in_each_band(two_vendors: CaseAdvice) -> None:
     """Each band is set by the move's own shift (ADR-0200)."""
     fix = _move(two_vendors, VENDOR, "cs.fix_is_deployed")
     publication = _move(two_vendors, VENDOR, "cs.public_becomes_aware")
     validation = _move(two_vendors, VENDOR_2, "rm.validate")
     assert fix.band is Band.HARM_FREE
-    assert fix.shift[0].end > 0 and fix.shift[1] == VendorShift(
+    assert fix.shift[0].end > 0
+    assert fix.shift[1] == VendorShift(
         vendor=VENDOR_2, end=Fraction(0), embargo=Fraction(0)
     )
     assert publication.band is Band.TRADE_OFF
@@ -147,7 +150,7 @@ def _scope_shift(move: AdvisedMove) -> ScopeShift:
     return tuple(ScopeParts(s.end, s.embargo) for s in move.shift)
 
 
-def test_layers_follow_dominance(two_vendors):
+def test_layers_follow_dominance(two_vendors: CaseAdvice) -> None:
     """The fix dominates the owner's proposal; the proposal and publication
     trade off; the fix dominates publication, a trade-off move that is then
     not top (ADR-0200)."""
@@ -167,7 +170,7 @@ def test_layers_follow_dominance(two_vendors):
         assert (move.layer, move.top) == (None, False)
 
 
-def test_closing_a_report_gains_nothing_from_the_scopes_it_closes():
+def test_closing_a_report_gains_nothing_from_the_scopes_it_closes() -> None:
     """Closing from RM Received takes the acceptance-scoped desiderata out
     of reach, so they add no shift; what is left is ``Ac_i ≺ F_i`` breaking,
     a harm, so the closure is unhelpful, not top."""
@@ -186,11 +189,14 @@ def test_closing_a_report_gains_nothing_from_the_scopes_it_closes():
     ):
         assert changes[notation] == 0
     close = _move(case_advice(record), VENDOR, "rm.close")
-    assert close.band is Band.UNHELPFUL and not close.top
+    assert close.band is Band.UNHELPFUL
+    assert not close.top
     assert _parts(close, VENDOR).end < 0
 
 
-def test_a_trade_off_move_a_harm_free_move_dominates_says_so(two_vendors):
+def test_a_trade_off_move_a_harm_free_move_dominates_says_so(
+    two_vendors: CaseAdvice,
+) -> None:
     publication = _move(two_vendors, VENDOR, "cs.public_becomes_aware")
     assert publication.dominated_by_harm_free == DOMINATED_BY_HARM_FREE
     assert DOMINATED_BY_HARM_FREE == (
@@ -202,7 +208,9 @@ def test_a_trade_off_move_a_harm_free_move_dominates_says_so(two_vendors):
             assert move.dominated_by_harm_free is None
 
 
-def test_an_undominated_trade_off_move_says_nothing_of_harm_free_moves():
+def test_an_undominated_trade_off_move_says_nothing_of_harm_free_moves() -> (
+    None
+):
     """Under an embargo, with the first vendor's fix ready but the report
     not yet accepted, publication trades off and no harm-free move
     dominates it."""
@@ -221,17 +229,20 @@ def test_an_undominated_trade_off_move_says_nothing_of_harm_free_moves():
 
 
 def test_the_coordinators_undominated_move_is_leading_among_yours(
-    two_vendors,
-):
+    two_vendors: CaseAdvice,
+) -> None:
     """The owner's proposal is not top, since the fix dominates it, but no
     other move of the coordinator's does (ADR-0200)."""
     proposal = _move(two_vendors, OWNER, "em.propose")
-    assert proposal.leading_among_yours and not proposal.top
+    assert proposal.leading_among_yours
+    assert not proposal.top
     leading = [m for m in two_vendors.moves if m.leading_among_yours]
     assert leading == [proposal]
 
 
-def test_each_negative_part_is_a_harm_by_vendor_with_its_size(two_vendors):
+def test_each_negative_part_is_a_harm_by_vendor_with_its_size(
+    two_vendors: CaseAdvice,
+) -> None:
     publication = _move(two_vendors, VENDOR, "cs.public_becomes_aware")
     expected = []
     for parts in publication.shift:
@@ -246,21 +257,29 @@ def test_each_negative_part_is_a_harm_by_vendor_with_its_size(two_vendors):
     assert "not a broken desideratum" in HARM_NOTE
 
 
-def test_the_record_says_how_to_show_each_band(two_vendors):
+@pytest.mark.spec("SHD-03-004")
+def test_the_record_says_how_to_show_each_band(
+    two_vendors: CaseAdvice,
+) -> None:
     assert [b.band for b in two_vendors.bands] == list(BAND_ORDER)
     harm_free, trade_off, unhelpful = two_vendors.bands
     assert {harm_free.colour_map, trade_off.colour_map} <= set(ColourMap)
     assert harm_free.colour_map != trade_off.colour_map
     assert {m.value for m in ColourMap} <= _UNIFORM_COLOUR_BLIND_SAFE
-    assert not harm_free.collapsed and not trade_off.collapsed
-    assert unhelpful.collapsed and unhelpful.colour_map is None
+    assert not harm_free.collapsed
+    assert not trade_off.collapsed
+    assert unhelpful.collapsed
+    assert unhelpful.colour_map is None
     assert two_vendors.help_text == HELP_TEXT
     assert HELP_TEXT == (
-        "Choose the darkest move in the highest band that has one."
+        "Prefer the harm-free band; inside a band, moves at the 'better' end"
+        " are dominated by no other move."
     )
 
 
-def test_the_record_dumps_to_json_for_the_page(two_vendors):
+def test_the_record_dumps_to_json_for_the_page(
+    two_vendors: CaseAdvice,
+) -> None:
     dumped = json.loads(two_vendors.model_dump_json())
     assert dumped["help_text"] == HELP_TEXT
     assert dumped["harm_note"] == HARM_NOTE
@@ -269,7 +288,9 @@ def test_the_record_dumps_to_json_for_the_page(two_vendors):
     ]
 
 
-def test_moves_that_are_not_steps_are_listed_with_why(two_vendors):
+def test_moves_that_are_not_steps_are_listed_with_why(
+    two_vendors: CaseAdvice,
+) -> None:
     reasons = {
         (u.move.participant, u.move.name): u for u in two_vendors.unbanded
     }
@@ -282,7 +303,7 @@ def test_moves_that_are_not_steps_are_listed_with_why(two_vendors):
 
 
 @pytest.mark.spec("CRD-02-005")
-def test_a_move_that_rests_on_an_unobservable_event_has_no_band():
+def test_a_move_that_rests_on_an_unobservable_event_has_no_band() -> None:
     """The standing's reason for such a move is the advice's (#6563)."""
     record = case_standing(
         two_vendors_ledger().case_ledger(), frozenset({CSEvent.D})
@@ -303,7 +324,7 @@ def test_a_move_that_rests_on_an_unobservable_event_has_no_band():
     )
 
 
-def test_a_move_that_keeps_every_state_has_no_band():
+def test_a_move_that_keeps_every_state_has_no_band() -> None:
     """A second proposal while one is open keeps EM at PROPOSED."""
     ledger = Ledger()
     ledger.genesis(
@@ -328,7 +349,8 @@ def test_a_move_that_keeps_every_state_has_no_band():
         if isinstance(u.move, EMMove)
         and u.move.source is u.move.destination is EM.PROPOSED
     ]
-    assert kept and all(u.reason == KEEPS_EVERY_STATE for u in kept)
+    assert kept
+    assert all(u.reason == KEEPS_EVERY_STATE for u in kept)
     assert not [
         m
         for m in advice.moves
@@ -338,7 +360,7 @@ def test_a_move_that_keeps_every_state_has_no_band():
     ]
 
 
-def test_a_case_with_no_vendor_bands_nothing():
+def test_a_case_with_no_vendor_bands_nothing() -> None:
     ledger = Ledger()
     ledger.standard_genesis()
     advice = case_advice(case_standing(ledger.case_ledger()))
@@ -348,7 +370,7 @@ def test_a_case_with_no_vendor_bands_nothing():
     assert advice.unbanded
 
 
-def test_a_ledger_with_a_gap_yields_only_the_gap(tmp_path):
+def test_a_ledger_with_a_gap_yields_only_the_gap(tmp_path: Path) -> None:
     ledger = _one_vendor()
     publish(ledger, "Pxa")
     rows = ledger.entries[:1] + ledger.entries[2:]
@@ -362,7 +384,7 @@ def test_a_ledger_with_a_gap_yields_only_the_gap(tmp_path):
         advice.band(Band.HARM_FREE)
 
 
-def test_the_advice_writes_no_move_to_the_ledger():
+def test_the_advice_writes_no_move_to_the_ledger() -> None:
     """AC-8: weighing every move leaves the ledger as it was.  That nothing
     under ``vultron/measure/`` writes to a store is CEH-01-002's test."""
     ledger = _one_vendor()
@@ -426,18 +448,18 @@ def _publication(two_vendors: CaseAdvice) -> AdvisedMove:
     ],
 )
 def test_an_advised_move_refuses_marks_its_band_cannot_hold(
-    two_vendors, update, message
-):
+    two_vendors: CaseAdvice, update: dict, message: str
+) -> None:
     with pytest.raises(ValidationError, match=message):
         AdvisedMove(**(_fields(_publication(two_vendors)) | update))
 
 
-def test_a_harm_is_a_negative_part():
+def test_a_harm_is_a_negative_part() -> None:
     with pytest.raises(ValidationError, match="a harm is a negative part"):
         VendorHarm(vendor=VENDOR, part=Part.END, size=Fraction(0))
 
 
-def test_a_band_refuses_another_bands_move(two_vendors):
+def test_a_band_refuses_another_bands_move(two_vendors: CaseAdvice) -> None:
     with pytest.raises(ValidationError, match="is a trade-off move"):
         BandAdvice(
             band=Band.HARM_FREE,
@@ -454,8 +476,8 @@ def test_a_band_refuses_another_bands_move(two_vendors):
 
 
 def test_case_advice_refuses_bands_out_of_order_or_a_reading_with_a_gap(
-    two_vendors,
-):
+    two_vendors: CaseAdvice,
+) -> None:
     fields = _fields(two_vendors)
     with pytest.raises(ValidationError, match="in order"):
         CaseAdvice.model_validate(
@@ -478,7 +500,9 @@ def test_case_advice_refuses_bands_out_of_order_or_a_reading_with_a_gap(
         ({"other_vendor": OWNER}, "is not a vendor of the case"),
     ],
 )
-def test_a_change_the_case_cannot_hold_is_refused(change, message):
+def test_a_change_the_case_cannot_hold_is_refused(
+    change: dict[str, str], message: str
+) -> None:
     record = case_standing(_one_vendor().case_ledger())
     scored = next(m for m in record.moves if m.changes)
     assert scored.changes is not None
@@ -489,7 +513,7 @@ def test_a_change_the_case_cannot_hold_is_refused(change, message):
 
 
 @pytest.mark.spec("SHD-03-001")
-def test_a_vendor_not_yet_notified_is_a_scope_and_its_notice_helps():
+def test_a_vendor_not_yet_notified_is_a_scope_and_its_notice_helps() -> None:
     """A notice raises only the notified vendor's end part, so it is never
     unhelpful (ADR-0200, P1 of #6450)."""
     ledger = _one_vendor()
@@ -506,7 +530,9 @@ def test_a_vendor_not_yet_notified_is_a_scope_and_its_notice_helps():
     )
 
 
-def test_a_case_manager_is_a_coordinator_and_its_moves_pool_with_the_owners():
+def test_a_case_manager_is_a_coordinator_and_its_moves_pool_with_the_owners() -> (
+    None
+):
     """The vendor is also the case's CASE_MANAGER.  Its deployed fix
     dominates the owner's proposal, so the proposal is not leading among
     yours, and the fix is (ADR-0200)."""
@@ -538,8 +564,10 @@ def test_a_case_manager_is_a_coordinator_and_its_moves_pool_with_the_owners():
     assert not proposal.leading_among_yours
 
 
-def test_two_desiderata_that_print_alike_are_refused(monkeypatch):
-    from vultron.measure.advice import case as module
+def test_two_desiderata_that_print_alike_are_refused(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from vultron.measure.baselines import desiderata as module
 
     module._desiderata_by_notation.cache_clear()
     monkeypatch.setattr(module, "EXTENDED", (module.ORIGINAL[0],))

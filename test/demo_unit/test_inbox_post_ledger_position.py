@@ -28,6 +28,7 @@ from vultron.core.models.ledger_position import LedgerPosition
 from vultron.demo.utils import DataLayerClient
 from vultron.demo.utils.inbox import _stamped_as_in_step
 from vultron.wire.as2.factories import add_note_to_case_activity
+from vultron.wire.as2.vocab.base.objects.activities.transitive import as_Add
 from vultron.wire.as2.vocab.base.objects.object_types import as_Note
 
 _CASE = "https://example.org/cases/demo-stamp"
@@ -49,7 +50,7 @@ def _client(stored: dict[str, Any]) -> MagicMock:
     client = MagicMock(spec=DataLayerClient)
     client.dl_path.side_effect = lambda key, actor_id=None: key
 
-    def _get(path: str) -> Any:
+    def _get(path: str) -> object:
         found = stored.get(path, _http_error(404))
         if isinstance(found, Exception):
             raise found
@@ -59,7 +60,7 @@ def _client(stored: dict[str, Any]) -> MagicMock:
     return client
 
 
-def _note():
+def _note() -> as_Add:
     return add_note_to_case_activity(
         make(as_Note, id_=f"{_CASE}/notes/1", content="n", context=_CASE),
         target=_CASE,

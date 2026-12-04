@@ -86,7 +86,7 @@ class SvcAddParticipantStatusUseCase(SvcBTTriggerBase[StatusResult]):
     Delegates validating and storing the ParticipantStatus snapshot to
     :class:`~vultron.core.behaviors.case.nodes.participant\
 .CreateParticipantStatusNode` via BTBridge (BT-15-001), then emits an
-    ``Add(ParticipantStatus)[target=CaseParticipant]`` activity addressed
+    ``Add(ParticipantStatus, target=<participant>/statuses)`` activity addressed
     to the Case Manager (DEMOMA-07-001).  The snapshot is not appended to the
     actor's record: the CASE_MANAGER appends it, and the actor's replica
     copies that from the ledger (RSH-08-003, CM-23-016).
@@ -108,6 +108,7 @@ class SvcAddParticipantStatusUseCase(SvcBTTriggerBase[StatusResult]):
         self._follows = (
             [request.follows_status_id] if request.follows_status_id else None
         )
+        self._tracking_ids = request.tracking_ids
 
     def _build_tree(self) -> py_trees.behaviour.Behaviour:
         def _build_activities(case_manager_id: str) -> list[str]:
@@ -140,6 +141,7 @@ class SvcAddParticipantStatusUseCase(SvcBTTriggerBase[StatusResult]):
             result_out=self._result_out,
             activity_builder=_build_activities,
             follows=self._follows,
+            tracking_ids=self._tracking_ids,
         )
 
     def _extra_execute_kwargs(self) -> dict[str, Any]:

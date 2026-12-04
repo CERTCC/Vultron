@@ -10,7 +10,7 @@
 #  ("Third Party Software"). See LICENSE.md for more details.
 #  Carnegie Mellon®, CERT® and CERT Coordination Center® are registered in the
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
-"""The move advice for one case, as the case shadow shows it (ADR-0200).
+"""The move advice for one case, as the case shadow tool shows it (ADR-0200).
 
 :func:`case_advice` reads a :class:`~vultron.measure.standing.StandingRecord`
 and puts each of its open moves in a band, with its layer, its marks and its
@@ -35,7 +35,6 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 from enum import StrEnum
 from fractions import Fraction
-from functools import cache
 
 from pydantic import BaseModel, ConfigDict, computed_field, model_validator
 
@@ -57,11 +56,9 @@ from vultron.measure.advice.shifts import (
     scope_shift,
 )
 from vultron.measure.baselines import (
-    EXTENDED,
-    ORIGINAL,
-    Desideratum,
     EventKind,
     VendorDesideratum,
+    desideratum_by_notation,
 )
 from vultron.measure.standing import (
     CSMove,
@@ -80,8 +77,11 @@ COORDINATOR_ROLES: frozenset[CVDRole] = frozenset(
 )
 """The roles whose moves are "yours" to the analyst: the coordinator's."""
 
-HELP_TEXT = "Choose the darkest move in the highest band that has one."
-"""The page's advice on reading the bands (ADR-0200)."""
+HELP_TEXT = (
+    "Prefer the harm-free band; inside a band, moves at the 'better' end are"
+    " dominated by no other move."
+)
+"""The page's advice on reading the bands and their legends (SHD-03-004)."""
 
 HARM_NOTE = (
     "A negative shift means worse than the chance value, not a broken"
@@ -174,7 +174,7 @@ class AdvisedMove(BaseModel):
             order.
         band: The band its own shift sets.
         layer: Its depth in the dominance order over every open move, layer
-            1 darkest; ``None`` in the unhelpful band, which is not shaded.
+            1 better; ``None`` in the unhelpful band, which is not shaded.
         top: A harm-free or trade-off move in layer 1; the page marks it
             with an icon.
         leading_among_yours: A coordinator's harm-free or trade-off move that
@@ -324,13 +324,13 @@ class CaseAdvice(BaseModel):
     bands: tuple[BandAdvice, ...] = ()
     unbanded: tuple[UnbandedMove, ...] = ()
 
-    @computed_field  # type: ignore[prop-decorator]
+    @computed_field
     @property
     def help_text(self) -> str:
         """The page's advice on reading the bands."""
         return HELP_TEXT
 
-    @computed_field  # type: ignore[prop-decorator]
+    @computed_field
     @property
     def harm_note(self) -> str:
         """What a negative shift means, for the page to say."""
@@ -380,23 +380,6 @@ class CaseAdvice(BaseModel):
         return tuple(m for b in self.bands for m in b.moves)
 
 
-@cache
-def _desiderata_by_notation() -> dict[str, Desideratum]:
-    found: dict[str, Desideratum] = {}
-    for desideratum in (*ORIGINAL, *EXTENDED):
-        if desideratum.notation in found:
-            raise ValueError(f"two desiderata print as {desideratum.notation}")
-        found[desideratum.notation] = desideratum
-    return found
-
-
-def _desideratum(notation: str) -> Desideratum:
-    try:
-        return _desiderata_by_notation()[notation]
-    except KeyError:
-        raise ValueError(f"no desideratum prints as {notation}") from None
-
-
 def _shift(scored: ScoredMove, numbers: Mapping[str, int]) -> ScopeShift:
     """*scored*'s changes summed into each vendor's scope.
 
@@ -418,13 +401,16 @@ def _shift(scored: ScoredMove, numbers: Mapping[str, int]) -> ScopeShift:
             raise ValueError(
                 f"{exc.args[0]} is not a vendor of the case"
             ) from None
-        key = VendorDesideratum(_desideratum(change.notation), vendor, other)
+        key = VendorDesideratum(
+            desideratum_by_notation(change.notation), vendor, other
+        )
         readings[key] = change.change
     return scope_shift(readings, len(numbers))
 
 
-def _unbanded_reason(scored: ScoredMove) -> str | None:
-    """Why *scored* is not an open move; ``None`` for an open move."""
+def unbanded_reason(scored: ScoredMove) -> str | None:
+    """Why *scored* is not an open move, so it has no band; ``None`` for an
+    open move."""
     if scored.advice:
         return KEEPS_EVERY_STATE
     if scored.unscored is not None:
@@ -495,7 +481,7 @@ def case_advice(record: StandingRecord) -> CaseAdvice:
     unbanded: list[UnbandedMove] = []
     open_moves: list[ScoredMove] = []
     for scored in record.moves:
-        reason = _unbanded_reason(scored)
+        reason = unbanded_reason(scored)
         if reason is None:
             open_moves.append(scored)
         else:

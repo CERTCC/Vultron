@@ -27,6 +27,8 @@ from test.core.behaviors.sync.nodes.conftest import (
 from test.support.act_clock import ACT_AT
 from test.support.act_runner import run_tree
 from test.support.objects import make
+from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
+from vultron.core.behaviors.bridge import BTBridge, BTExecutionResult
 from vultron.core.behaviors.sync.nodes.participant_removal_effect import (
     REINSTATE_CASE_PARTICIPANT_SEMANTIC_TYPE,
     REMOVE_CASE_PARTICIPANT_SEMANTIC_TYPE,
@@ -35,7 +37,10 @@ from vultron.core.behaviors.sync.nodes.participant_removal_effect import (
     IsReinstateCaseParticipantEventNode,
     IsRemoveCaseParticipantEventNode,
 )
+from vultron.core.models.actor import VultronService
+from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.case_ledger import HashChainLedgerRecord
+from vultron.core.models.case_ledger_entry import CaseLedgerEntry
 from vultron.core.models.case_participant import CaseParticipant
 from vultron.wire.as2.vocab.objects.vulnerability_case import (
     as_VulnerabilityCase,
@@ -43,17 +48,16 @@ from vultron.wire.as2.vocab.objects.vulnerability_case import (
 
 REMOVED_ACTOR_ID = "https://example.org/actors/removed"
 REMOVE_ID = "https://example.org/activities/remove-1"
-# The replica's own id for the record may differ from the one the CASE_MANAGER
-# put in the snapshot; the apply node resolves it by actor.
+# The replica's own id for the record may differ from the CASE_MANAGER's; the
+# Owner's act names the actor, and the apply node resolves the record by it.
 REPLICA_PARTICIPANT_ID = f"{CASE_ID}/participants/removed-replica"
-SNAPSHOT_PARTICIPANT_ID = f"{CASE_ID}/participants/removed"
 
 
 def _entry(
     *,
     semantic_type: str = REMOVE_CASE_PARTICIPANT_SEMANTIC_TYPE,
     participant: dict | None = None,
-):
+) -> CaseLedgerEntry:
     return _to_persistable_entry(
         HashChainLedgerRecord(
             case_id=CASE_ID,
@@ -64,13 +68,10 @@ def _entry(
                 "id": REMOVE_ID,
                 "type": "Remove",
                 "actor": OWNER_ACTOR_ID,
+                # The Owner's Remove(<Actor>, origin=<case>) (ADR-0199).
                 "object": participant
-                or {
-                    "id": SNAPSHOT_PARTICIPANT_ID,
-                    "type": "CaseParticipant",
-                    "attributedTo": REMOVED_ACTOR_ID,
-                },
-                "target": CASE_ID,
+                or {"id": REMOVED_ACTOR_ID, "type": "Organization"},
+                "origin": CASE_ID,
             },
             prev_log_hash="0" * 64,
             received_at=ACT_AT,
@@ -79,7 +80,7 @@ def _entry(
 
 
 @pytest.fixture
-def replica_record(datalayer) -> CaseParticipant:
+def replica_record(datalayer: SqliteDataLayer) -> CaseParticipant:
     record = make(
         CaseParticipant,
         id_=REPLICA_PARTICIPANT_ID,
@@ -98,7 +99,9 @@ def replica_record(datalayer) -> CaseParticipant:
     return record
 
 
-def _apply(bridge, case_actor, entry):
+def _apply(
+    bridge: BTBridge, case_actor: VultronService, entry: CaseLedgerEntry
+) -> BTExecutionResult:
     return run_tree(
         bridge,
         tree=ApplyRemoveCaseParticipantFromLedgerNode(name="ApplyRemoval"),
@@ -109,7 +112,10 @@ def _apply(bridge, case_actor, entry):
 
 @pytest.mark.spec("CM-31-007")
 def test_records_the_removal_fact_on_the_replicas_own_record(
-    bridge, datalayer, case_actor, replica_record
+    bridge: BTBridge,
+    datalayer: SqliteDataLayer,
+    case_actor: VultronService,
+    replica_record: CaseParticipant,
 ) -> None:
     result = _apply(bridge, case_actor, _entry())
 
@@ -118,6 +124,7 @@ def test_records_the_removal_fact_on_the_replicas_own_record(
     assert isinstance(record, CaseParticipant)
     assert record.removal_activity == REMOVE_ID
     case = datalayer.read(CASE_ID)
+    assert isinstance(case, VulnerabilityCase)
     assert REPLICA_PARTICIPANT_ID in [
         getattr(p, "id_", p) for p in case.case_participants
     ]
@@ -126,7 +133,10 @@ def test_records_the_removal_fact_on_the_replicas_own_record(
 @pytest.mark.spec("CM-31-007")
 @pytest.mark.spec("SYNC-12-003")
 def test_replay_keeps_the_first_removal(
-    bridge, datalayer, case_actor, replica_record
+    bridge: BTBridge,
+    datalayer: SqliteDataLayer,
+    case_actor: VultronService,
+    replica_record: CaseParticipant,
 ) -> None:
     replica_record.removal_activity = "https://example.org/activities/first"
     datalayer.save(replica_record)
@@ -141,33 +151,15 @@ def test_replay_keeps_the_first_removal(
 @pytest.mark.spec("OID-01-006")
 @pytest.mark.spec("CM-31-007")
 def test_a_slash_spelled_participant_actor_resolves_to_the_replica_record(
-    bridge, datalayer, case_actor, replica_record
+    bridge: BTBridge,
+    datalayer: SqliteDataLayer,
+    case_actor: VultronService,
+    replica_record: CaseParticipant,
 ) -> None:
-    """The inline participant's ``attributedTo`` keeps the sender's trailing
-    slash; the replica's index names the actor canonically, and the record
-    is still found by actor."""
+    """The named actor keeps the sender's trailing slash; the replica's
+    index names the actor canonically, and the record is still found."""
     entry = _entry(
-        participant={
-            "id": SNAPSHOT_PARTICIPANT_ID,
-            "type": "CaseParticipant",
-            "attributedTo": REMOVED_ACTOR_ID + "/",
-        }
-    )
-
-    assert _apply(bridge, case_actor, entry).status == Status.SUCCESS
-
-    record = datalayer.read(REPLICA_PARTICIPANT_ID)
-    assert isinstance(record, CaseParticipant)
-    assert record.removal_activity == REMOVE_ID
-
-
-@pytest.mark.spec("CM-31-007")
-def test_falls_back_to_the_snapshot_record_id_on_the_roster(
-    bridge, datalayer, case_actor, replica_record
-) -> None:
-    """With no actor to resolve by, the record id the snapshot names is used."""
-    entry = _entry(
-        participant={"id": REPLICA_PARTICIPANT_ID, "type": "CaseParticipant"}
+        participant={"id": REMOVED_ACTOR_ID + "/", "type": "Organization"}
     )
 
     assert _apply(bridge, case_actor, entry).status == Status.SUCCESS
@@ -178,19 +170,23 @@ def test_falls_back_to_the_snapshot_record_id_on_the_roster(
 
 
 @pytest.mark.spec("SYNC-12-001")
-def test_skips_a_replica_without_the_case(bridge, case_actor) -> None:
+def test_skips_a_replica_without_the_case(
+    bridge: BTBridge, case_actor: VultronService
+) -> None:
     assert _apply(bridge, case_actor, _entry()).status == Status.SUCCESS
 
 
 @pytest.mark.spec("SYNC-12-001")
 def test_skips_a_participant_the_replica_does_not_hold(
-    bridge, datalayer, case_actor, replica_record
+    bridge: BTBridge,
+    datalayer: SqliteDataLayer,
+    case_actor: VultronService,
+    replica_record: CaseParticipant,
 ) -> None:
     entry = _entry(
         participant={
-            "id": f"{CASE_ID}/participants/unknown",
-            "type": "CaseParticipant",
-            "attributedTo": "https://example.org/actors/unknown",
+            "id": "https://example.org/actors/unknown",
+            "type": "Organization",
         }
     )
 
@@ -210,7 +206,10 @@ def test_skips_a_participant_the_replica_does_not_hold(
     ],
 )
 def test_condition_matches_only_the_removal_event(
-    bridge, case_actor, semantic_type: str, expected: Status
+    bridge: BTBridge,
+    case_actor: VultronService,
+    semantic_type: str,
+    expected: Status,
 ) -> None:
     result = run_tree(
         bridge,
@@ -229,7 +228,9 @@ def test_condition_matches_only_the_removal_event(
 # ---------------------------------------------------------------------------
 
 
-def _reinstate(bridge, case_actor, entry):
+def _reinstate(
+    bridge: BTBridge, case_actor: VultronService, entry: CaseLedgerEntry
+) -> BTExecutionResult:
     return run_tree(
         bridge,
         tree=ApplyReinstateCaseParticipantFromLedgerNode(
@@ -240,7 +241,7 @@ def _reinstate(bridge, case_actor, entry):
     )
 
 
-def _replica_record_state(datalayer) -> CaseParticipant:
+def _replica_record_state(datalayer: SqliteDataLayer) -> CaseParticipant:
     record = datalayer.read(REPLICA_PARTICIPANT_ID)
     assert isinstance(record, CaseParticipant)
     return record
@@ -250,7 +251,10 @@ def _replica_record_state(datalayer) -> CaseParticipant:
 @pytest.mark.spec("CM-31-034")
 @pytest.mark.spec("RSH-08-004")
 def test_reinstatement_clears_the_removal_fact_on_the_replicas_record(
-    bridge, datalayer, case_actor, replica_record
+    bridge: BTBridge,
+    datalayer: SqliteDataLayer,
+    case_actor: VultronService,
+    replica_record: CaseParticipant,
 ) -> None:
     replica_record.removal_activity = REMOVE_ID
     datalayer.save(replica_record)
@@ -264,7 +268,10 @@ def test_reinstatement_clears_the_removal_fact_on_the_replicas_record(
 @pytest.mark.spec("CM-31-011")
 @pytest.mark.spec("SYNC-12-003")
 def test_reinstatement_of_a_record_that_is_not_removed_is_a_no_op(
-    bridge, datalayer, case_actor, replica_record
+    bridge: BTBridge,
+    datalayer: SqliteDataLayer,
+    case_actor: VultronService,
+    replica_record: CaseParticipant,
 ) -> None:
     entry = _entry(semantic_type=REINSTATE_CASE_PARTICIPANT_SEMANTIC_TYPE)
 
@@ -277,7 +284,10 @@ def test_reinstatement_of_a_record_that_is_not_removed_is_a_no_op(
 
 @pytest.mark.spec("SYNC-12-001")
 def test_reinstatement_skips_a_snapshot_with_no_participant(
-    bridge, datalayer, case_actor, replica_record
+    bridge: BTBridge,
+    datalayer: SqliteDataLayer,
+    case_actor: VultronService,
+    replica_record: CaseParticipant,
 ) -> None:
     replica_record.removal_activity = REMOVE_ID
     datalayer.save(replica_record)
@@ -312,7 +322,10 @@ def test_reinstatement_skips_a_snapshot_with_no_participant(
     ],
 )
 def test_condition_matches_only_the_reinstatement_event(
-    bridge, case_actor, semantic_type: str, expected: Status
+    bridge: BTBridge,
+    case_actor: VultronService,
+    semantic_type: str,
+    expected: Status,
 ) -> None:
     result = run_tree(
         bridge,

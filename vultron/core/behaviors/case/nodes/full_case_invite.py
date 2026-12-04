@@ -36,6 +36,7 @@ from vultron.core.behaviors.node_logger import (
     fail_with_fault,
     fail_with_reason,
 )
+from vultron.core.behaviors.received_request import ReceivedRequestInputMixin
 from vultron.core.behaviors.sync.commit_tree import commit_emitted_activity
 from vultron.core.models._helpers import _as_id
 from vultron.core.models.activity_ids import derived_activity_id
@@ -206,7 +207,9 @@ class CheckFullCaseReplyNode(DataLayerCondition):
         return Status.SUCCESS
 
 
-class EmitInviteActorToFullCaseNode(_EmitSingleActivityBase):
+class EmitInviteActorToFullCaseNode(
+    ReceivedRequestInputMixin, _EmitSingleActivityBase
+):
     """Create the full-case Invite, queue it in the outbox, and commit it.
 
     Runs in the CASE_MANAGER-gated accept tree after ``Announce(VulnerabilityCase)``
@@ -214,7 +217,7 @@ class EmitInviteActorToFullCaseNode(_EmitSingleActivityBase):
     delivery to the invitee is ordered behind them (CM-11-010, ADR-0112).  The
     Invite carries the CASE_MANAGER's ledger tail *before* the Invite's own
     entry is committed: the floor the invitee's reply must reach.  Build →
-    outbox append → commit, as :class:`EmitInviteActorToCaseNode` does
+    outbox append → commit, as the stub Invite emit does
     (ADR-0119).
 
     The participant is asked once per case, so the Invite's id is derived
@@ -285,7 +288,8 @@ class EmitInviteActorToFullCaseNode(_EmitSingleActivityBase):
         return super().update()
 
     def _call_factory(self) -> tuple[str, str]:
-        assert self.datalayer is not None and self.actor_id is not None
+        assert self.datalayer is not None
+        assert self.actor_id is not None
         assert self.trigger_activity_factory is not None
         tail = ledger_tail_position(self.case_id, self.datalayer)
         return self.trigger_activity_factory.invite_actor_to_full_case(
@@ -296,11 +300,14 @@ class EmitInviteActorToFullCaseNode(_EmitSingleActivityBase):
             ledger_log_index=tail.log_index,
             ledger_entry_hash=tail.entry_hash,
             id_=self._invite_id(),
+            # The invitee's received Accept it follows from (ADR-0204).
+            in_reply_to=self._followed_act_id(),
             at=self._require_act_instant(),
         )
 
     def _record_sent(self, activity_id: str, activity_blob: str) -> None:
-        assert self.datalayer is not None and self.actor_id is not None
+        assert self.datalayer is not None
+        assert self.actor_id is not None
         commit_emitted_activity(
             datalayer=cast(CaseOutboxPersistence, self.datalayer),
             actor_id=self.actor_id,

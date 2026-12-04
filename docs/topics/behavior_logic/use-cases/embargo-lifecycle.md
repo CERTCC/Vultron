@@ -32,9 +32,9 @@ The case carries **one** embargo, and each Participant has its **own consent** t
 The distinction is not bookkeeping.
 "The case is under embargo" and "this Participant is bound by it" are different facts.
 A case routinely holds both at once: an active embargo with one Participant who declined it.
-The case keeps one embargo register entry for every embargo ever proposed on it.
-The EM state is a read of the entries' statuses ([§7.1.1 The Embargo Register in the specification](../../../reference/vultron-spec/tracking-models.md#711-the-embargo-register)).
-A Participant is a [signatory](../../../reference/glossary.md#embargo-and-timing) when its consent row for the register's `ACTIVE` entry is `AGREED`.
+The case keeps every embargo ever proposed on it in its embargo register, and each embargo stores its own status.
+The EM state is a read of those statuses ([§7.1.1 The Embargo Register in the specification](../../../reference/vultron-spec/tracking-models.md#711-the-embargo-register)).
+A Participant is a [signatory](../../../reference/glossary.md#embargo-and-timing) when its consent row for the register's `ACTIVE` embargo is `AGREED`.
 Signatory status is a lookup, not a second record, so the embargo and the Participant's position can never drift apart ([ADR-0212](../../../adr/0212-how-embargo-status-and-participant-consent-are-recorded.md)).
 A Participant has lapsed when it agreed to an embargo that has since been replaced by one it has not agreed to.
 Lapsed status is also read from the rows and the register, and it needs three conditions (CM-18-001):
@@ -73,8 +73,8 @@ An answer to an invitation is an `Accept` or `Reject` of the `Invite(EmbargoEven
 The answer is always the sender's own consent.
 It moves only the row of the sender, even when the sender is the Case Owner (MSM-07-003, MSM-07-004).
 The case's embargo moves only when the Case Owner decides it (MSM-07-008, MSM-07-009).
-To activate a proposal, the Case Owner adds the embargo to the case with `Add(EmbargoEvent)[target=VulnerabilityCase]`.
-To reject it, the Case Owner sends `Reject(EmbargoEvent)[target=VulnerabilityCase]`.
+To activate a proposal, the Case Owner sends `Update(EmbargoEvent{status: ACTIVE})`, which sets the status of the embargo.
+To reject it, the Case Owner sends `Update(EmbargoEvent{status: REJECTED})`.
 Both decisions name the `Invite(EmbargoEvent)` that proposed the embargo in `inReplyTo`.
 
 **A deadline passing.** An invitation carries an RSVP Deadline.
@@ -82,11 +82,11 @@ An unanswered invitation eventually times out.
 A time-out is not a refusal, as [Inaction is an answer](#inaction-is-an-answer) below explains.
 
 **An end time passing.** An embargo in force does not end by itself when its end time passes.
-The CASE_MANAGER ends it with the reason `END_TIME_REACHED` the next time it handles the case.
+The CASE_MANAGER ends it with the cause `END_TIME_REACHED` the next time it handles the case.
 That handling can be for an incoming message or for one of its own triggers, so no scheduler is needed.
 The end-time check runs as part of the message or trigger handling.
 It runs after the CASE_MANAGER confirms that the sender may send the message or trigger, so a sender with no standing in the case cannot end the embargo.
-A request to end the embargo early made after its end time is also recorded as `END_TIME_REACHED`.
+A request to end the embargo early made after its end time is also recorded with the cause `END_TIME_REACHED`.
 See [When the End Time Passes](../../process_models/em/early_termination.md#when-the-end-time-passes).
 
 ---
@@ -96,9 +96,9 @@ See [When the End Time Passes](../../process_models/em/early_termination.md#when
 Every EM transition runs through one of two paths: the embargo lifecycle service, or the single function that applies a committed ledger entry.
 The CASE_MANAGER and every replica share that function (ADR-0124).
 Termination and activation take the second path.
-The CASE_MANAGER first commits the `Remove` or the owner's `Add`, and then applies it.
-The `Add` records the whole activation, including the supersession of the replaced embargo and the owner's own agreement.
-After the `Add`, each signatory carried over to shorter terms gets its own ledger entry.
+The CASE_MANAGER first commits the termination `Update` or the owner's activation `Update`, and then applies it.
+The activation's entry records the whole activation, including the supersession of the replaced embargo and the owner's own agreement.
+After the activation, each signatory carried over to shorter terms gets its own ledger entry.
 
 The CASE_MANAGER records an invitation that expires unanswered in the same way.
 It commits the expiry, then the participant's changed consent, and only then writes those changes.
@@ -135,9 +135,9 @@ The transitions themselves are small and fixed:
 |---|---|---|
 | Embargo Proposal (EP), `Invite(EmbargoEvent)` | a new `PROPOSED` entry | `NONE` to `PROPOSED` (EMB-01-001); stays `PROPOSED` or `REVISE` for a further proposal |
 | Embargo Revision (EV), `Invite(EmbargoEvent)` | a new `PROPOSED` entry | `ACTIVE` to `REVISE`; the active embargo stays in force (EMB-03-001) |
-| Embargo Acceptance (EA) or Revision Acceptance (EC), the Case Owner's `Add(EmbargoEvent)[target=VulnerabilityCase]` | the named entry becomes `ACTIVE`, superseding any entry in force | to `ACTIVE` once no other proposal is open, otherwise to or staying at `REVISE` (EMB-02-001) |
-| Embargo Rejection (ER) or Revision Rejection (EJ), the Case Owner's `Reject(EmbargoEvent)[target=VulnerabilityCase]` | the named entry becomes `REJECTED` | `PROPOSED` to `NONE`, or `REVISE` to `ACTIVE`, once no other proposal is open; otherwise unchanged (EMB-06-001) |
-| Embargo Termination (ET), `Remove(EmbargoEvent)` | the `ACTIVE` entry becomes `TERMINATED`, and every open proposal `CANCELLED` | `ACTIVE` or `REVISE` to `EXITED`, immediately |
+| Embargo Acceptance (EA) or Revision Acceptance (EC), the Case Owner's `Update(EmbargoEvent{status: ACTIVE})` | the named entry becomes `ACTIVE`, superseding any entry in force | to `ACTIVE` once no other proposal is open, otherwise to or staying at `REVISE` (EMB-02-001) |
+| Embargo Rejection (ER) or Revision Rejection (EJ), the Case Owner's `Update(EmbargoEvent{status: REJECTED})` | the named entry becomes `REJECTED` | `PROPOSED` to `NONE`, or `REVISE` to `ACTIVE`, once no other proposal is open; otherwise unchanged (EMB-06-001) |
+| Embargo Termination (ET), `Update(EmbargoEvent{status: TERMINATED})` | the `ACTIVE` entry becomes `TERMINATED`, and every open proposal `CANCELLED` | `ACTIVE` or `REVISE` to `EXITED`, immediately |
 
 The formal protocol has each receiver acknowledge these messages with EK.
 In this implementation, the CASE_MANAGER's commit and announcement of the received activity is that acknowledgment, and no EK message exists (EP-09-009, MSM-02-009).
@@ -163,13 +163,13 @@ A Participant never declares its own consent state.
 | A relayed `Invite(EmbargoEvent)` to one Participant | none | the invitee's row for that embargo moves from `UNINVITED`, `DECLINED` or `TIMED_OUT` to `INVITED`, carrying the invitation's RSVP Deadline; a signatory asked about a revision keeps its `AGREED` row for the embargo in force (MSM-07-002, EP-09-004, CM-28-013) |
 | `Accept(Invite(EmbargoEvent))`, from any Participant, the Case Owner included | none | the sender's row for those terms becomes `AGREED`; that makes it a signatory only once they are the embargo in force (MSM-07-003) |
 | `Reject(Invite(EmbargoEvent))`, from any Participant, the Case Owner included | none | the sender's row for those terms becomes `DECLINED`; refused from an `AGREED` row for the embargo in force, because withdrawal is `Leave(EmbargoEvent)` (MSM-07-004, MSM-07-010, MSM-07-014) |
-| The Case Owner's `Add(EmbargoEvent)[target=VulnerabilityCase]` (EA, or EC for a revision) | to `ACTIVE`, or to `REVISE` while another proposal stays open | the owner's row for the activated embargo becomes `AGREED` unless it already is; an activation from an owner that declined the embargo is refused before commit and changes nothing, so the owner accepts the invitation first (MSM-07-028, MSM-07-037); a revision that ends no later than the embargo it replaces carries over every Participant whose row for the replaced embargo is `AGREED`, and one that ends later writes nothing, so a signatory that has not agreed to it has lapsed (MSM-07-005, MSM-07-008) |
-| The Case Owner's `Reject(EmbargoEvent)[target=VulnerabilityCase]` (ER, or EJ for a revision) | `PROPOSED` to `NONE`, or `REVISE` to `ACTIVE` with the prior terms standing, once no other proposal is open; once public disclosure, a public exploit or an attack is known, the rejection of the last open revision is followed in the same act by the CASE_MANAGER's termination (ET, EMB-04-002), so the revision ends `REJECTED` and the embargo `TERMINATED` | none, the owner's included (MSM-07-009) |
+| The Case Owner's `Update(EmbargoEvent{status: ACTIVE})` (EA, or EC for a revision) | to `ACTIVE`, or to `REVISE` while another proposal stays open | the owner's row for the activated embargo becomes `AGREED` unless it already is; an activation from an owner that declined the embargo is refused before commit and changes nothing, so the owner accepts the invitation first (MSM-07-028, MSM-07-037); a revision that ends no later than the embargo it replaces carries over every Participant whose row for the replaced embargo is `AGREED`, and one that ends later writes nothing, so a signatory that has not agreed to it has lapsed (MSM-07-005, MSM-07-008) |
+| The Case Owner's `Update(EmbargoEvent{status: REJECTED})` (ER, or EJ for a revision) | `PROPOSED` to `NONE`, or `REVISE` to `ACTIVE` with the prior terms standing, once no other proposal is open; once public disclosure or a public exploit is known (EMB-04-002), or observed attacks in this codebase (RSH-03-007), the rejection of the last open revision is followed in the same act by the CASE_MANAGER's termination (ET), so the revision ends `REJECTED` and the embargo `TERMINATED` | none, the owner's included (MSM-07-009) |
 | Withdrawal, `Leave(EmbargoEvent)` of the embargo in force | none | the withdrawing Participant's `AGREED` row for the embargo in force becomes `DECLINED`, as does every row it had marked `AGREED` for an open revision; the embargo stays in force for everyone else (MSM-07-010) |
-| Embargo Termination (ET), `Remove(EmbargoEvent)` | `ACTIVE` or `REVISE` to `EXITED` | none is written: with no `ACTIVE` entry nobody is a signatory, and no message is sent for consent (MSM-07-025) |
+| Embargo Termination (ET), `Update(EmbargoEvent{status: TERMINATED})` | `ACTIVE` or `REVISE` to `EXITED` | none is written: with no `ACTIVE` entry nobody is a signatory, and no message is sent for consent (MSM-07-025) |
 | Invitation deadline passes | none | that invitation's `INVITED` row moves to `TIMED_OUT`, recorded in the case ledger (MSM-07-007, MSM-07-026) |
 
-One activity can therefore move both scopes at once: the Case Owner's `Add(EmbargoEvent)[target=VulnerabilityCase]` activates the embargo *and* makes the owner a signatory.
+One activity can therefore move both scopes at once: the Case Owner's `Update(EmbargoEvent{status: ACTIVE})` activates the embargo *and* makes the owner a signatory.
 
 Only the CASE_MANAGER records an answer.
 A Participant that receives an Accept or Reject meant for the CASE_MANAGER refuses it.
@@ -212,11 +212,11 @@ An act whose entry fails to commit changes nothing.
 | Relayed invitation, `Invite(EmbargoEvent)` to one Participant | no register change | an `Update(EmbargoConsent)` moving the invitee's row to `INVITED`, with its RSVP Deadline (CM-28-013) |
 | The CASE_MANAGER's own answer to a proposal, by its policy or by its own `accept` or `reject` request | no register change, and no `Accept` or `Reject` is sent | an `Update(EmbargoConsent)` for the CASE_MANAGER's own row, `AGREED` or `DECLINED` (MSM-07-017) |
 | Participant's answer, `Accept` or `Reject` of `Invite(EmbargoEvent)` | the row the answer states, `AGREED` or `DECLINED` | nothing: the answer is that row's entry |
-| Owner's activation, `Add(EmbargoEvent)[target=VulnerabilityCase]` | the activation, the supersession of the embargo it replaces, and the owner's own `AGREED` row | an `Update(EmbargoConsent)` for each signatory carried over to terms that end no later (EP-05-003) |
-| Owner's rejection, `Reject(EmbargoEvent)[target=VulnerabilityCase]` | the rejected proposal | nothing |
+| Owner's activation, `Update(EmbargoEvent{status: ACTIVE})` | the activation, the supersession of the embargo it replaces, and the owner's own `AGREED` row | an `Update(EmbargoConsent)` for each signatory carried over to terms that end no later (EP-05-003) |
+| Owner's rejection, `Update(EmbargoEvent{status: REJECTED})` | the rejected proposal | nothing |
 | Abandonment once the case is public: the CASE_MANAGER's `Reject(Invite(EmbargoEvent))` of a proposal it received, or its `Undo(Invite(EmbargoEvent))` of one it sent itself | the canceled proposal | an `Undo(Invite(EmbargoEvent))` of each invitation the CASE_MANAGER relayed for that proposal, which changes nothing more |
 | Withdrawal, `Leave(EmbargoEvent)` | no register change | an `Update(EmbargoConsent)` moving the withdrawing Participant's row for the embargo in force to `DECLINED`, and one for each open revision it had agreed to (MSM-07-010) |
-| Termination, `Remove(EmbargoEvent)` | the end of the embargo in force and the cancellation of every open proposal (EP-08-004) | nothing: a termination writes no consent row (MSM-07-025) |
+| Termination, `Update(EmbargoEvent{status: TERMINATED})` | the end of the embargo in force and the cancellation of every open proposal (EP-08-004) | nothing: a termination writes no consent row (MSM-07-025) |
 | Invitation deadline passes | the expiry of that invitation (CM-28-009) | an `Update(EmbargoConsent)` moving the row to `TIMED_OUT` |
 | Late `Accept` of an available embargo: the Active Embargo, or an open proposal, before its end time | the `Accept` itself, as for an on-time `Accept`: the row it states, `AGREED` | nothing: the `Accept` is that row's entry |
 | `Accept`, on time or late, of an embargo that is no longer available, in a case that holds current terms | the fresh invitation, relayed on behalf of the invited embargo's proposer; the `Accept` is refused and not recorded (MSM-07-012, EMB-17-003) | an `Update(EmbargoConsent)` moving the row to `INVITED`, with its deadline |
@@ -236,12 +236,12 @@ An entry that does not fit is held as a gap until the missing entries arrive.
 The gap is never patched over.
 As a result, a store rebuilt from the CASE_MANAGER's ledger alone holds the same participant records, consent rows and embargo register as the CASE_MANAGER.
 
-The `Remove` entry carries what ended the embargo: `EARLY` or `END_TIME_REACHED`.
-For an early end, it also carries the structured cause, such as a threat signal.
-A replica copies both onto its own register, so its record of the termination matches the CASE_MANAGER's.
+The termination `Update` entry carries the embargo's `termination`, with the structured cause of the end, such as `END_TIME_REACHED` or a threat signal.
+Every termination names its cause.
+A replica copies the `termination` onto its own register, so its record of the termination matches the CASE_MANAGER's.
 
 When the owner rejects the last open revision after the case went public, the CASE_MANAGER records the rejection and then ends the embargo in the same act (EMB-04-002, MSM-07-032).
-The ledger holds two entries: the `Reject`, which leaves the revision `REJECTED`, and then the CASE_MANAGER's own `Remove`, which leaves the embargo `TERMINATED` with the threat signals as its cause.
+The ledger holds two entries: the owner's `Update(EmbargoEvent{status: REJECTED})`, which leaves the revision `REJECTED`, and then the CASE_MANAGER's own `Update(EmbargoEvent{status: TERMINATED})`, which leaves the embargo `TERMINATED` with the threat signals as its cause.
 A replica copies both entries in order and decides nothing.
 If the termination is refused, neither entry is committed.
 
@@ -319,7 +319,7 @@ An implementer who reads only the code sees three similar nodes.
 The probabilities record the editorial judgment.
 When an Evaluator says *yes*, the node after it records the termination's cause: `FIX_DEPLOYED`, `FIX_READY` with the Vendors whose fix is ready, or `OTHER` (EMB-14-001, EMB-14-004).
 When no Vendor's fix is ready, the `FIX_READY` branch fails, and the tree tries the next reason.
-The termination message and the ended embargo's register entry record that cause.
+The termination message and the ended embargo record that cause.
 
 **Whose answer it is.** A Participant's answer to an embargo Invite is its own consent, so the response seam asks no other actor to approve it (EMB-15-013).
 `EvaluateEmbargoProposal` alone decides whether the accept arm runs, from the deciding actor's own policy.
@@ -404,10 +404,9 @@ Embargo messages route through the CASE_MANAGER like every other case-scoped mes
 A Participant does not announce its Embargo Consent to the other Participants itself.
 
 Teardown is the exception worth naming, because its addressing is prescribed.
-The `Announce(EmbargoEvent)` that follows a teardown the Case Owner asked for must be authored by the actor holding `CVDRole.CASE_MANAGER`.
-It must be addressed to every active Participant *except* the announcing actor, and never to the CASE_MANAGER itself (EMB-19-001).
-A Closed Participant is left out, as it is from all case content (CM-23-004).
-A teardown the CASE_MANAGER starts itself, including one at the embargo's end time, sends no announcement.
+After every teardown, the actor holding `CVDRole.CASE_MANAGER` sends `Announce(<the termination Update>)`, with the ledgered `Update` inline (EMB-19-001, ADR-0212).
+It is addressed to every active Participant and to every signatory the ledger no longer reaches, such as a removed or a Closed Participant, and never to the CASE_MANAGER itself (EMB-19-003, EMB-19-004, CM-31-009).
+It is sent whether the Case Owner or the CASE_MANAGER ended the embargo, the end time included.
 When the CASE_MANAGER is the only Participant, the announcement is skipped rather than sent with an empty recipient list (EMB-19-002).
 
 On entering `EM.EXITED`, no Participant is bound by an embargo any more, and no later invitation can bind one (EMB-13-001, MSM-07-025).

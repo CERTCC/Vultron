@@ -26,10 +26,12 @@ signatory's Reject of the embargo in force are driven in
 """
 
 import json
-from typing import Any, cast
+from collections.abc import Callable
+from typing import Any, Never, cast
 
 import pytest
 
+from test.support.error_sides import NON_REFUSAL_VULTRON_ERRORS
 from test.support.future_dates import days_from_now
 from test.support.objects import authored_at, make
 from test.support.owner_decision import (
@@ -48,11 +50,13 @@ from vultron.core.behaviors.embargo.nodes import (
 from vultron.core.behaviors.embargo.nodes.answer_record import (
     EmbargoAnswerAppliesNode,
 )
-from vultron.core.behaviors.embargo.nodes.teardown import (
+from vultron.core.behaviors.embargo.nodes.teardown_guards import (
     TerminationIsTimelyNode,
 )
 from vultron.core.models._helpers import now_utc
 from vultron.core.models.embargo_termination import (
+    EmbargoTermination,
+    EndTimeReachedCause,
     OtherCause,
     TerminationCause,
     ThreatSignal,
@@ -65,15 +69,13 @@ from vultron.core.models.pending_assertion import (
 )
 from vultron.core.models.use_case_result import HandlerDisposition
 from vultron.core.states.em import EM
-from vultron.core.states.embargo_register import TerminationReason
 from vultron.errors import (
-    INTERNAL_FAULTS,
     VultronBTInternalError,
     VultronError,
 )
 from vultron.wire.as2.factories import (
     em_propose_embargo_activity,
-    remove_embargo_from_case_activity,
+    terminate_embargo_activity,
 )
 from vultron.wire.as2.vocab.objects.embargo_event import as_EmbargoEvent
 
@@ -118,7 +120,7 @@ def _decided(net: LedgerNetwork, tag: str) -> tuple[str, str]:
 
 @pytest.mark.spec("CLP-05-001")
 @pytest.mark.spec("MSM-07-004")
-def test_a_reject_of_a_decided_proposal_gets_the_notice():
+def test_a_reject_of_a_decided_proposal_gets_the_notice() -> None:
     net = _net("reject-decided")
     _, invite_id = _decided(net, "reject-decided")
     before = _entries(net)
@@ -142,7 +144,7 @@ def test_a_reject_of_a_decided_proposal_gets_the_notice():
 @pytest.mark.spec("CLP-05-001")
 @pytest.mark.spec("CM-18-003")
 @pytest.mark.spec("MSM-07-012")
-def test_an_accept_of_a_decided_proposal_is_refused_with_the_notice():
+def test_an_accept_of_a_decided_proposal_is_refused_with_the_notice() -> None:
     """A row for a final register entry takes no trigger (CM-18-003).
 
     The Invite is still open, so the Accept is on time: it is refused for
@@ -180,7 +182,9 @@ def test_an_accept_of_a_decided_proposal_is_refused_with_the_notice():
 @pytest.mark.spec("MSM-07-039")
 @pytest.mark.spec("MSM-05-001")
 @pytest.mark.spec("ASK-07-008")
-def test_an_accept_of_an_embargo_missing_from_the_register_gets_a_fault():
+def test_an_accept_of_an_embargo_missing_from_the_register_gets_a_fault() -> (
+    None
+):
     """An Accept of terms the register never held is not understood.
 
     The sender's view of the case is wrong, so it is answered with
@@ -217,7 +221,7 @@ def test_an_accept_of_an_embargo_missing_from_the_register_gets_a_fault():
 @pytest.mark.spec("CLP-05-001")
 @pytest.mark.spec("CM-13-005")
 @pytest.mark.parametrize("accept", [True, False], ids=["accept", "reject"])
-def test_a_repeat_answer_under_a_new_id_gets_no_notice(accept: bool):
+def test_a_repeat_answer_under_a_new_id_gets_no_notice(accept: bool) -> None:
     """A repeat is ``SKIPPED``, not refused (CM-13-005, CLP-10-042)."""
     net = _net(f"repeat-{accept}")
     _, invite_id = _invited(net, BYSTANDER, f"repeat-{accept}")
@@ -237,7 +241,7 @@ def test_a_repeat_answer_under_a_new_id_gets_no_notice(accept: bool):
 
 @pytest.mark.spec("CLP-10-026")
 @pytest.mark.spec("EMB-02-004")
-def test_an_accept_answered_with_a_reject_gets_no_notice():
+def test_an_accept_answered_with_a_reject_gets_no_notice() -> None:
     """The P/X/A diversion answers the Accept itself (CLP-10-026)."""
     net = _net("pxa-accept")
     _, invite_id = _invited(net, BYSTANDER, "pxa-accept")
@@ -255,7 +259,7 @@ def test_an_accept_answered_with_a_reject_gets_no_notice():
 
 
 # ---------------------------------------------------------------------------
-# The case owner's decision: Accept / Reject(EmbargoEvent)[target=VulnerabilityCase]
+# The case owner's decision: Accept / Update(EmbargoEvent{status: REJECTED})
 # ---------------------------------------------------------------------------
 
 
@@ -286,7 +290,9 @@ def _owner_decision(
 @pytest.mark.spec("MSM-07-008")
 @pytest.mark.spec("MSM-07-009")
 @pytest.mark.parametrize("accept", [True, False], ids=["activate", "reject"])
-def test_an_owner_decision_on_no_open_proposal_gets_the_notice(accept: bool):
+def test_an_owner_decision_on_no_open_proposal_gets_the_notice(
+    accept: bool,
+) -> None:
     """The embargo in force is no open proposal: nothing to decide."""
     net = _net(f"owner-no-proposal-{accept}")
     before = _entries(net)
@@ -314,7 +320,7 @@ def test_an_owner_decision_on_no_open_proposal_gets_the_notice(accept: bool):
 
 @pytest.mark.spec("CLP-05-001")
 @pytest.mark.spec("EMB-02-002")
-def test_an_owner_activation_with_pxa_set_gets_the_notice():
+def test_an_owner_activation_with_pxa_set_gets_the_notice() -> None:
     """EMB-02-002: refused before the commit; the only answer is the notice.
 
     The notice is a ``Reject`` of the refused activation, not a ``Reject`` of
@@ -346,29 +352,26 @@ def test_an_owner_activation_with_pxa_set_gets_the_notice():
 
 
 # ---------------------------------------------------------------------------
-# Invite(EmbargoEvent) and Remove(EmbargoEvent)
+# Invite(EmbargoEvent) and the termination Update(EmbargoEvent)
 # ---------------------------------------------------------------------------
 
 
 def _owner_remove(
     net: LedgerNetwork,
     *,
-    reason: TerminationReason = TerminationReason.EARLY,
     cause: TerminationCause | None = None,
     tag: str = "remove",
 ) -> tuple[Any, str]:
     """OWNER asks the CASE_MANAGER to end the embargo in force."""
     embargo = net.stores[MANAGER].read(net.initial_embargo_id)
     assert isinstance(embargo, as_EmbargoEvent)
-    activity = remove_embargo_from_case_activity(
+    activity = terminate_embargo_activity(
         embargo,
-        origin=net.case_id,
+        EmbargoTermination(cause=cause or OtherCause()),
         context=net.case_id,
         actor=OWNER,
         to=[MANAGER],
-        reason=reason,
-        cause=cause,
-        id_=f"{OWNER}/removes/{tag}",
+        id_=f"{OWNER}/terminations/{tag}",
         at=authored_at(),
     )
     body = activity.model_dump(mode="json", by_alias=True, exclude_none=True)
@@ -377,14 +380,12 @@ def _owner_remove(
 
 @pytest.mark.spec("CLP-05-001")
 @pytest.mark.spec("EMB-13-003")
-def test_an_untimely_end_time_remove_gets_the_notice():
+def test_an_untimely_end_time_termination_gets_the_notice() -> None:
     """An END_TIME_REACHED claimed before the end time is refused."""
     net = _net("remove-untimely")
     before = _entries(net)
 
-    verdict, remove_id = _owner_remove(
-        net, reason=TerminationReason.END_TIME_REACHED
-    )
+    verdict, remove_id = _owner_remove(net, cause=EndTimeReachedCause())
 
     assert verdict.disposition is HandlerDisposition.REFUSED
     assert net.case(MANAGER).em_state is EM.ACTIVE
@@ -401,7 +402,7 @@ def test_an_untimely_end_time_remove_gets_the_notice():
 
 @pytest.mark.spec("CLP-05-001")
 @pytest.mark.spec("EMB-13-005")
-def test_an_owners_threat_signal_remove_gets_the_notice():
+def test_an_owners_threat_signal_termination_gets_the_notice() -> None:
     """A threat signal comes as a case status update (EMB-13-005)."""
     net = _net("remove-threat")
     before = _entries(net)
@@ -455,7 +456,7 @@ def _bystander_proposes(net: LedgerNetwork, tag: str) -> dict[str, Any]:
 @pytest.mark.spec("CLP-05-001")
 @pytest.mark.spec("EP-09-008")
 @pytest.mark.spec("EP-09-001")
-def test_an_invite_once_the_embargo_ended_gets_a_refuse_of_it():
+def test_an_invite_once_the_embargo_ended_gets_a_refuse_of_it() -> None:
     """The notice of an Invite is a Refuse(Invite), closing the ask (ADR-0196)."""
     net = _net("invite-exited")
     ended, _ = _owner_remove(net, cause=OtherCause(), tag="ends")
@@ -489,7 +490,7 @@ def test_an_invite_once_the_embargo_ended_gets_a_refuse_of_it():
 
 
 @pytest.mark.spec("CLP-05-001")
-def test_the_notice_of_a_refused_accept_closes_the_accepters_ask():
+def test_the_notice_of_a_refused_accept_closes_the_accepters_ask() -> None:
     """BYSTANDER reads the notice of its Accept as a refusal notice."""
     net = _net("accept-notice-read")
     _, invite_id = _decided(net, "accept-notice-read")
@@ -526,7 +527,9 @@ def test_the_notice_of_a_refused_accept_closes_the_accepters_ask():
 @pytest.mark.spec("EMB-02-004")
 @pytest.mark.spec("EP-09-017")
 @pytest.mark.spec("EP-09-019")
-def test_the_case_managers_reject_to_an_accept_closes_the_accepters_ask():
+def test_the_case_managers_reject_to_an_accept_closes_the_accepters_ask() -> (
+    None
+):
     """The ``Reject`` of the Invite reaches the participant and closes its ask."""
     net = _net("pxa-er-read")
     _, invite_id = _invited(net, BYSTANDER, "pxa-er-read")
@@ -564,23 +567,23 @@ def test_the_case_managers_reject_to_an_accept_closes_the_accepters_ask():
 # ---------------------------------------------------------------------------
 
 
-def _raising(fault: type[VultronError]) -> Any:
-    def _raise(*_args: Any, **_kwargs: Any) -> Any:
+def _raising(fault: type[VultronError]) -> Callable[..., Never]:
+    def _raise(*_args: object, **_kwargs: object) -> Never:
         raise fault("a fault of ours, not a refusal")
 
     return _raise
 
 
 _FAULTS = pytest.mark.parametrize(
-    "fault", INTERNAL_FAULTS, ids=lambda f: f.__name__
+    "fault", NON_REFUSAL_VULTRON_ERRORS, ids=lambda f: f.__name__
 )
 
 
 @pytest.mark.spec("CLP-05-001")
 @_FAULTS
-def test_an_internal_failure_in_a_remove_guard_gets_no_notice(
-    monkeypatch, fault: type[VultronError]
-):
+def test_an_internal_failure_in_a_termination_guard_gets_no_notice(
+    monkeypatch: pytest.MonkeyPatch, fault: type[VultronError]
+) -> None:
     net = _net(f"internal-remove-{fault.__name__}")
     monkeypatch.setattr(
         TerminationIsTimelyNode, "_violations", _raising(fault)
@@ -597,8 +600,8 @@ def test_an_internal_failure_in_a_remove_guard_gets_no_notice(
 @_FAULTS
 @pytest.mark.parametrize("accept", [True, False], ids=["activate", "reject"])
 def test_an_internal_failure_in_an_owner_decision_guard_gets_no_notice(
-    monkeypatch, accept: bool, fault: type[VultronError]
-):
+    monkeypatch: pytest.MonkeyPatch, accept: bool, fault: type[VultronError]
+) -> None:
     net = _net(f"internal-owner-{accept}-{fault.__name__}")
     embargo_id = _propose(net, f"internal-owner-{accept}", 90)
     net.deliver(MANAGER, to=OWNER, type_="Invite")
@@ -615,8 +618,8 @@ def test_an_internal_failure_in_an_owner_decision_guard_gets_no_notice(
 @pytest.mark.spec("CLP-05-001")
 @_FAULTS
 def test_an_internal_failure_in_an_answer_guard_gets_no_notice(
-    monkeypatch, fault: type[VultronError]
-):
+    monkeypatch: pytest.MonkeyPatch, fault: type[VultronError]
+) -> None:
     net = _net(f"internal-answer-{fault.__name__}")
     _, invite_id = _invited(net, BYSTANDER, f"internal-{fault.__name__}")
     monkeypatch.setattr(EmbargoAnswerAppliesNode, "_decide", _raising(fault))

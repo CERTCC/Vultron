@@ -38,7 +38,9 @@ from test.support.act_clock import ACT_AT
 from test.support.act_runner import run_tree
 from test.support.embargo_register import activate, terminate
 from test.support.objects import make
+from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.adapters.driven.wire_render.as2 import As2WireRenderAdapter
+from vultron.core.behaviors.bridge import BTBridge, BTExecutionResult
 from vultron.core.behaviors.sync.nodes.case_status_effect import (
     ApplyCaseStatusFromLedgerNode,
 )
@@ -74,7 +76,9 @@ def _register_at(case: VulnerabilityCase, em: EM) -> None:
     assert case.em_state == em
 
 
-def _seed(datalayer, em: EM = EM.ACTIVE, pxa: CS_pxa = CS_pxa.pxa):
+def _seed(
+    datalayer: SqliteDataLayer, em: EM = EM.ACTIVE, pxa: CS_pxa = CS_pxa.pxa
+) -> CaseStatus:
     current = _case_status(em, pxa)
     case = make(VulnerabilityCase, id_=CASE_ID, attributed_to=OWNER_ACTOR_ID)
     _register_at(case, em)
@@ -85,7 +89,7 @@ def _seed(datalayer, em: EM = EM.ACTIVE, pxa: CS_pxa = CS_pxa.pxa):
     return current
 
 
-def _replay_teardown(datalayer) -> None:
+def _replay_teardown(datalayer: SqliteDataLayer) -> None:
     """The teardown's own ledger entry, replayed ahead of the status snapshot."""
     case = _case(datalayer)
     terminate(case)
@@ -99,7 +103,7 @@ def _later(current: CaseStatus, em: EM, pxa: CS_pxa) -> CaseStatus:
     )
 
 
-def _apply(bridge, status_object: Any):
+def _apply(bridge: BTBridge, status_object: object) -> BTExecutionResult:
     entry = _to_persistable_entry(
         HashChainLedgerRecord(
             case_id=CASE_ID,
@@ -107,6 +111,7 @@ def _apply(bridge, status_object: Any):
             object_id="https://example.org/activities/add-case-status",
             semantic_type="add_case_status_to_case",
             payload_snapshot={
+                "id": "https://example.org/activities/add-case-status",
                 "type": "Add",
                 "actor": MANAGER,
                 "context": CASE_ID,
@@ -128,7 +133,7 @@ def _wire(status: CaseStatus) -> dict[str, Any]:
     return As2WireRenderAdapter().render(status)
 
 
-def _case(datalayer) -> VulnerabilityCase:
+def _case(datalayer: SqliteDataLayer) -> VulnerabilityCase:
     case = datalayer.read(CASE_ID)
     assert isinstance(case, VulnerabilityCase)
     return case
@@ -137,8 +142,8 @@ def _case(datalayer) -> VulnerabilityCase:
 @pytest.mark.spec("RSH-08-004")
 @pytest.mark.spec("SYNC-12-001")
 def test_the_committed_status_becomes_the_replicas_current_status(
-    bridge, datalayer
-):
+    bridge: BTBridge, datalayer: SqliteDataLayer
+) -> None:
     """In ledger order the EM a snapshot carries is already the replica's.
 
     The teardown's entry precedes the CASE_MANAGER's status snapshot, so the
@@ -157,7 +162,9 @@ def test_the_committed_status_becomes_the_replicas_current_status(
 
 
 @pytest.mark.spec("CM-23-016")
-def test_a_status_never_moves_the_replicas_em(bridge, datalayer):
+def test_a_status_never_moves_the_replicas_em(
+    bridge: BTBridge, datalayer: SqliteDataLayer
+) -> None:
     """A snapshot EM the register does not derive is carried forward."""
     current = _seed(datalayer, EM.ACTIVE, CS_pxa.pxa)
     committed = _later(current, EM.EXITED, CS_pxa.Pxa)
@@ -172,7 +179,9 @@ def test_a_status_never_moves_the_replicas_em(bridge, datalayer):
 
 
 @pytest.mark.spec("CM-23-016")
-def test_the_pxa_the_entry_carries_is_copied(bridge, datalayer):
+def test_the_pxa_the_entry_carries_is_copied(
+    bridge: BTBridge, datalayer: SqliteDataLayer
+) -> None:
     """The replica keeps no P/X/A of its own over the entry's.
 
     A replica that refused the entry's value and carried its own forward
@@ -192,7 +201,9 @@ def test_the_pxa_the_entry_carries_is_copied(bridge, datalayer):
 
 
 @pytest.mark.spec("CM-23-016")
-def test_a_multi_step_pxa_advance_is_copied(bridge, datalayer):
+def test_a_multi_step_pxa_advance_is_copied(
+    bridge: BTBridge, datalayer: SqliteDataLayer
+) -> None:
     """A replica copies the move; it checks no adjacency."""
     current = _seed(datalayer, EM.ACTIVE, CS_pxa.pxa)
     committed = _later(current, EM.ACTIVE, CS_pxa.PXA)
@@ -202,7 +213,9 @@ def test_a_multi_step_pxa_advance_is_copied(bridge, datalayer):
 
 
 @pytest.mark.spec("CM-23-016")
-def test_an_invalid_em_move_keeps_the_replicas_em(bridge, datalayer):
+def test_an_invalid_em_move_keeps_the_replicas_em(
+    bridge: BTBridge, datalayer: SqliteDataLayer
+) -> None:
     """EXITED → ACTIVE is not an EM transition; the P/X/A advance still lands."""
     current = _seed(datalayer, EM.EXITED, CS_pxa.pxa)
     committed = _later(current, EM.ACTIVE, CS_pxa.Pxa)
@@ -223,8 +236,11 @@ def test_an_invalid_em_move_keeps_the_replicas_em(bridge, datalayer):
     ids=["earlier", "same-time"],
 )
 def test_out_of_order_case_status_is_applied_and_warned(
-    bridge, datalayer, caplog, offset: timedelta
-):
+    bridge: BTBridge,
+    datalayer: SqliteDataLayer,
+    caplog: pytest.LogCaptureFixture,
+    offset: timedelta,
+) -> None:
     """A status timed no later than the replica's current one still lands.
 
     It is appended and becomes current, since append order picks the current
@@ -254,7 +270,11 @@ def test_out_of_order_case_status_is_applied_and_warned(
 
 
 @pytest.mark.spec("CM-29-008")
-def test_an_in_order_case_status_is_not_warned(bridge, datalayer, caplog):
+def test_an_in_order_case_status_is_not_warned(
+    bridge: BTBridge,
+    datalayer: SqliteDataLayer,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
     current = _seed(datalayer, EM.ACTIVE, CS_pxa.pxa)
     committed = _later(current, EM.ACTIVE, CS_pxa.Pxa)
 
@@ -265,7 +285,9 @@ def test_an_in_order_case_status_is_not_warned(bridge, datalayer, caplog):
 
 
 @pytest.mark.spec("SYNC-12-003")
-def test_a_status_the_replica_holds_is_not_appended_twice(bridge, datalayer):
+def test_a_status_the_replica_holds_is_not_appended_twice(
+    bridge: BTBridge, datalayer: SqliteDataLayer
+) -> None:
     current = _seed(datalayer)
 
     assert _apply(bridge, _wire(current)).status == Status.SUCCESS
@@ -274,7 +296,9 @@ def test_a_status_the_replica_holds_is_not_appended_twice(bridge, datalayer):
 
 @pytest.mark.spec("SYNC-12-003")
 @pytest.mark.spec("CM-23-016")
-def test_a_status_with_a_stale_em_is_not_appended_twice(bridge, datalayer):
+def test_a_status_with_a_stale_em_is_not_appended_twice(
+    bridge: BTBridge, datalayer: SqliteDataLayer
+) -> None:
     """Re-delivery is a no-op: the id is already held."""
     current = _seed(datalayer, EM.EXITED, CS_pxa.pxa)
     committed = _later(current, EM.ACTIVE, CS_pxa.Pxa)
@@ -292,8 +316,8 @@ def test_a_status_with_a_stale_em_is_not_appended_twice(bridge, datalayer):
 
 @pytest.mark.spec("RSH-08-004")
 def test_a_status_with_no_materialized_one_to_compare_is_appended(
-    bridge, datalayer
-):
+    bridge: BTBridge, datalayer: SqliteDataLayer
+) -> None:
     """No readable current status: the committed status still lands.
 
     The replica's only status is a reference it cannot resolve; the entry's
@@ -317,7 +341,9 @@ def test_a_status_with_no_materialized_one_to_compare_is_appended(
 
 
 @pytest.mark.spec("SYNC-12-001")
-def test_a_replica_without_the_case_skips(bridge, datalayer):
+def test_a_replica_without_the_case_skips(
+    bridge: BTBridge, datalayer: SqliteDataLayer
+) -> None:
     status = _case_status(EM.ACTIVE, CS_pxa.pxa)
     assert _apply(bridge, _wire(status)).status == Status.SUCCESS
 
@@ -333,8 +359,10 @@ def test_a_replica_without_the_case_skips(bridge, datalayer):
     ids=["bare id", "malformed"],
 )
 def test_an_unreadable_status_fails_so_the_entry_is_not_persisted(
-    bridge, datalayer, status_object
-):
+    bridge: BTBridge,
+    datalayer: SqliteDataLayer,
+    status_object: dict[str, str] | str,
+) -> None:
     current = _seed(datalayer)
 
     assert _apply(bridge, status_object).status == Status.FAILURE

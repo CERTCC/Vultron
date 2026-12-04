@@ -57,15 +57,19 @@ def data(
 
 
 class TestCountAcs:
-    def test_labelled_checkboxes_count_wherever_they_sit(self):
+    def test_labelled_checkboxes_count_wherever_they_sit(self) -> None:
         body = "- [ ] AC-1: one\n* [x] AC-2: two\n  - [X] AC-3: three\n"
         assert measures.count_acs(body) == 3
 
-    def test_an_unlabelled_checkbox_outside_the_section_does_not_count(self):
+    def test_an_unlabelled_checkbox_outside_the_section_does_not_count(
+        self,
+    ) -> None:
         body = "- [ ] AC-1: one\n- [ ] a stray task\n"
         assert measures.count_acs(body) == 1
 
-    def test_without_labels_it_counts_the_acceptance_criteria_section(self):
+    def test_without_labels_it_counts_the_acceptance_criteria_section(
+        self,
+    ) -> None:
         body = (
             "## Summary\n- [ ] not an AC\n\n"
             "## Acceptance Criteria\n- [ ] first\n- [x] second\n\n"
@@ -73,7 +77,7 @@ class TestCountAcs:
         )
         assert measures.count_acs(body) == 2
 
-    def test_the_section_may_run_to_the_end_of_the_body(self):
+    def test_the_section_may_run_to_the_end_of_the_body(self) -> None:
         body = "### acceptance criteria\n- [ ] first\n"
         assert measures.count_acs(body) == 1
 
@@ -81,40 +85,40 @@ class TestCountAcs:
         "body",
         ["", "no criteria here", "## Acceptance Criteria\n\nprose only\n"],
     )
-    def test_no_acceptance_criteria_is_none_not_zero(self, body):
+    def test_no_acceptance_criteria_is_none_not_zero(self, body: str) -> None:
         assert measures.count_acs(body) is None
 
 
 class TestPercentile:
-    def test_endpoints_are_the_minimum_and_maximum(self):
+    def test_endpoints_are_the_minimum_and_maximum(self) -> None:
         assert measures.percentile([5, 1, 3], 0) == 1
         assert measures.percentile([5, 1, 3], 100) == 5
 
-    def test_it_interpolates_between_ranks(self):
+    def test_it_interpolates_between_ranks(self) -> None:
         assert measures.percentile([0, 10], 25) == pytest.approx(2.5)
         assert measures.percentile([1, 2, 3, 4], 50) == pytest.approx(2.5)
 
-    def test_a_single_value_is_every_percentile(self):
+    def test_a_single_value_is_every_percentile(self) -> None:
         assert measures.percentile([7], 61) == 7
 
-    def test_empty_input_is_refused(self):
+    def test_empty_input_is_refused(self) -> None:
         with pytest.raises(ValueError, match="empty"):
             measures.percentile([], 50)
 
     @pytest.mark.parametrize("p", [-1, 100.5])
-    def test_out_of_range_p_is_refused(self, p):
+    def test_out_of_range_p_is_refused(self, p: float) -> None:
         with pytest.raises(ValueError, match="0-100"):
             measures.percentile([1, 2], p)
 
 
 class TestTargetShares:
-    def test_each_band_holds_the_gap_between_its_cuts(self):
+    def test_each_band_holds_the_gap_between_its_cuts(self) -> None:
         assert measures.target_shares((23, 61, 87)) == (23, 38, 26, 13)
 
-    def test_shares_sum_to_the_whole(self):
+    def test_shares_sum_to_the_whole(self) -> None:
         assert sum(measures.target_shares()) == 100
 
-    def test_one_percentile_per_bounded_band(self):
+    def test_one_percentile_per_bounded_band(self) -> None:
         """The report pairs them with ``strict=True``; this says why it holds.
 
         Re-cutting the table to a different band count without a matching
@@ -138,31 +142,32 @@ def _classify_three(lines: int) -> size_bands.SizeBand:
 
 
 class TestBandScheme:
-    def test_a_scheme_carries_its_own_cut_percentiles(self):
+    def test_a_scheme_carries_its_own_cut_percentiles(self) -> None:
         scheme = BandScheme(_three_bands(), _classify_three, (30, 80))
         window = data([pr(1, 50), pr(2, 300), pr(3, 900)])
         text = report.render_report(window, scheme)
         assert "(target 30%)" in text
         assert "(target 20%)" in text
-        assert "p80" in text and "size:M ceiling 500" in text
+        assert "p80" in text
+        assert "size:M ceiling 500" in text
 
     @pytest.mark.parametrize("percentiles", [(30,), (30, 60, 90)])
     def test_a_percentile_count_off_the_bounded_bands_is_refused(
-        self, percentiles
-    ):
+        self, percentiles: tuple[int, int, int] | tuple[int]
+    ) -> None:
         with pytest.raises(ValueError, match="2 bounded bands needs 2"):
             BandScheme(_three_bands(), _classify_three, percentiles)
 
     @pytest.mark.parametrize("percentiles", [(80, 30), (30, 30), (0, 50)])
     def test_cuts_that_do_not_increase_inside_the_range_are_refused(
-        self, percentiles
-    ):
+        self, percentiles: tuple[int, int]
+    ) -> None:
         with pytest.raises(ValueError, match="increase strictly"):
             BandScheme(_three_bands(), _classify_three, percentiles)
 
 
 class TestBandShares:
-    def test_counts_and_shares_follow_the_classifier(self):
+    def test_counts_and_shares_follow_the_classifier(self) -> None:
         small = size_bands.SIZE_BANDS[0].max_lines
         assert small is not None
         prs = [pr(1, 10), pr(2, small), pr(3, small + 1), pr(4, 50_000)]
@@ -175,14 +180,14 @@ class TestBandShares:
         ]
         assert [s.share for s in shares] == [50.0, 25.0, 0.0, 25.0]
 
-    def test_no_prs_gives_every_band_a_zero_share(self):
+    def test_no_prs_gives_every_band_a_zero_share(self) -> None:
         shares = measures.band_shares([], SCHEME)
         assert [s.label for s in shares] == list(SCHEME.labels)
         assert all(s.count == 0 and s.share == 0.0 for s in shares)
 
 
 class TestDiffPercentiles:
-    def test_one_value_per_requested_percentile(self):
+    def test_one_value_per_requested_percentile(self) -> None:
         prs = [pr(n, n * 10) for n in range(1, 102)]
         assert measures.diff_percentiles(prs, (0, 50, 100)) == (
             (0, 10),
@@ -190,39 +195,43 @@ class TestDiffPercentiles:
             (100, 1010),
         )
 
-    def test_an_empty_window_is_refused(self):
-        with pytest.raises(ValueError):
+    def test_an_empty_window_is_refused(self) -> None:
+        with pytest.raises(
+            ValueError, match="percentile of an empty sequence is undefined"
+        ):
             measures.diff_percentiles([])
 
 
 class TestPairedIssues:
-    def test_a_closed_issue_with_one_window_closer_pairs(self):
+    def test_a_closed_issue_with_one_window_closer_pairs(self) -> None:
         window = data([pr(10, 50)], [issue(1, 10)])
         assert measures.paired_issues(window) == (
             IssuePair(window.issues[0], window.prs[0]),
         )
 
-    def test_an_open_issue_is_left_out(self):
+    def test_an_open_issue_is_left_out(self) -> None:
         window = data([pr(10, 50)], [issue(1, 10, closed=False)])
         assert measures.paired_issues(window) == ()
 
-    def test_two_merged_closers_leave_it_out_even_outside_the_window(self):
+    def test_two_merged_closers_leave_it_out_even_outside_the_window(
+        self,
+    ) -> None:
         window = data([pr(10, 50)], [issue(1, (10, 3))])
         assert measures.paired_issues(window) == ()
 
-    def test_the_same_closer_listed_twice_is_still_one(self):
+    def test_the_same_closer_listed_twice_is_still_one(self) -> None:
         window = data([pr(10, 50)], [issue(1, (10, 10))])
         assert len(measures.paired_issues(window)) == 1
 
-    def test_an_incompletely_read_closer_list_leaves_it_out(self):
+    def test_an_incompletely_read_closer_list_leaves_it_out(self) -> None:
         partial = ClosedIssue(1, True, ("size:M",), 3, (10,), False)
         assert measures.paired_issues(data([pr(10, 50)], [partial])) == ()
 
-    def test_a_closer_that_merged_before_the_window_is_left_out(self):
+    def test_a_closer_that_merged_before_the_window_is_left_out(self) -> None:
         window = data([pr(10, 50)], [issue(1, 3)])
         assert measures.paired_issues(window) == ()
 
-    def test_pairs_are_ordered_by_issue_number(self):
+    def test_pairs_are_ordered_by_issue_number(self) -> None:
         window = data([pr(10, 50)], [issue(5, 10), issue(2, 10)])
         assert [p.issue.number for p in measures.paired_issues(window)] == [
             2,
@@ -231,23 +240,23 @@ class TestPairedIssues:
 
 
 class TestEstimateOf:
-    def test_the_largest_known_label_wins(self):
+    def test_the_largest_known_label_wins(self) -> None:
         assert (
             measures.estimate_of(issue(1, 10, ("size:L", "size:S")), SCHEME)
             == "size:L"
         )
 
-    def test_an_unknown_size_label_is_ignored(self):
+    def test_an_unknown_size_label_is_ignored(self) -> None:
         assert (
             measures.estimate_of(issue(1, 10, ("size:XXL",)), SCHEME) is None
         )
 
-    def test_no_label_is_no_estimate(self):
+    def test_no_label_is_no_estimate(self) -> None:
         assert measures.estimate_of(issue(1, 10, ()), SCHEME) is None
 
 
 class TestEstimateAccuracy:
-    def test_each_outcome_is_counted(self):
+    def test_each_outcome_is_counted(self) -> None:
         prs = [pr(10, 50), pr(11, 300), pr(12, 300), pr(13, 5000), pr(14, 9)]
         issues = [
             issue(1, 10, ("size:S",)),  # S → S: exact
@@ -268,12 +277,12 @@ class TestEstimateAccuracy:
             unestimated=1,
         )
 
-    def test_no_pairs_counts_nothing(self):
+    def test_no_pairs_counts_nothing(self) -> None:
         assert measures.estimate_accuracy([], SCHEME).estimated == 0
 
 
 class TestLinesPerAc:
-    def test_median_per_ac_count_smallest_count_first(self):
+    def test_median_per_ac_count_smallest_count_first(self) -> None:
         prs = [pr(10, 100), pr(11, 300), pr(12, 900)]
         issues = [
             issue(1, 10, acs=2),
@@ -289,7 +298,7 @@ class TestLinesPerAc:
         # 900/1, 100/2, 300/2 → median of 50, 150, 900
         assert measures.median_lines_per_ac(pairs) == 150
 
-    def test_no_criteria_anywhere_gives_no_ratio(self):
+    def test_no_criteria_anywhere_gives_no_ratio(self) -> None:
         pairs = measures.paired_issues(
             data([pr(10, 100)], [issue(1, 10, acs=None)])
         )
@@ -303,7 +312,7 @@ class TestReport:
         issues = [issue(1, 10, ("size:S",), acs=1), issue(2, 11, (), acs=4)]
         return data(prs, issues)
 
-    def test_every_section_appears_in_order(self):
+    def test_every_section_appears_in_order(self) -> None:
         text = report.render_report(self._window(), SCHEME)
         titles = [
             "pr-size --calibrate: 2026-09-06 to 2026-11-05",
@@ -315,27 +324,30 @@ class TestReport:
         positions = [text.index(title) for title in titles]
         assert positions == sorted(positions)
 
-    def test_band_lines_carry_share_and_target(self):
+    def test_band_lines_carry_share_and_target(self) -> None:
         text = report.render_report(self._window(), SCHEME)
-        assert "size:S" in text and "25.0%  (target 23%)" in text
+        assert "size:S" in text
+        assert "25.0%  (target 23%)" in text
         large = size_bands.SIZE_BANDS[2]
         assert f"{large.label} ceiling {large.max_lines}" in text
 
-    def test_accuracy_names_what_the_shares_are_of(self):
+    def test_accuracy_names_what_the_shares_are_of(self) -> None:
         text = report.render_report(self._window(), SCHEME)
         assert "1 carry a size: estimate and 1 carry none" in text
         assert "exact               1 100.0%" in text
 
-    def test_an_empty_window_says_so_instead_of_failing(self):
+    def test_an_empty_window_says_so_instead_of_failing(self) -> None:
         text = report.render_report(data([]), SCHEME)
         assert "no PRs merged in the window" in text
         assert "no paired Issue has acceptance criteria" in text
         assert "    —" in text  # a share of nothing is not 0%
 
-    def test_a_new_measure_is_one_more_builder(self):
+    def test_a_new_measure_is_one_more_builder(self) -> None:
         """The extension point the later per-band measures use."""
 
-        def extra(window: CalibrationData, scheme) -> report.Section:
+        def extra(
+            window: CalibrationData, scheme: BandScheme
+        ) -> report.Section:
             return report.Section("Extra", (f"{len(window.prs)} PRs",))
 
         text = report.render_report(
@@ -434,7 +446,7 @@ def _issue_with(**fields: object) -> dict:
 
 
 class TestParseSearchPages:
-    def test_a_pr_is_read_with_its_issues(self):
+    def test_a_pr_is_read_with_its_issues(self) -> None:
         result = fetch.parse_search_pages(
             [_page([_node(10, issues=[_issue_node(1, [(10, True)])])])]
         )
@@ -457,7 +469,7 @@ class TestParseSearchPages:
         )
         assert result.issue_count == 1
 
-    def test_review_and_comment_bodies_give_the_triage_findings(self):
+    def test_review_and_comment_bodies_give_the_triage_findings(self) -> None:
         triage = {"body": "## PR Triage: #10\n| phase8-a-0 |\n| phase9-b-0 |"}
         prepush = {"body": "## Pre-push review\n**Total**: 1 FAIL · 2 IMPROVE"}
         node = _node(
@@ -468,7 +480,7 @@ class TestParseSearchPages:
         (read,) = fetch.parse_search_pages([_page([node])]).prs
         assert read.triage_findings == 5
 
-    def test_a_commit_list_cut_short_keeps_the_full_count(self):
+    def test_a_commit_list_cut_short_keeps_the_full_count(self) -> None:
         commits = _connection([{"commit": {"oid": _commit(1)}}], total=140)
         (read,) = fetch.parse_search_pages(
             [_page([_node(10, commits=commits)])]
@@ -476,40 +488,40 @@ class TestParseSearchPages:
         assert (read.commit_count, read.commits) == (140, (_commit(1),))
         assert read.commits_complete is False
 
-    def test_a_missing_merge_commit_reads_as_none(self):
+    def test_a_missing_merge_commit_reads_as_none(self) -> None:
         (read,) = fetch.parse_search_pages(
             [_page([_node(10, mergeCommit=None)])]
         ).prs
         assert read.merge_commit is None
 
-    def test_pages_are_concatenated(self):
+    def test_pages_are_concatenated(self) -> None:
         result = fetch.parse_search_pages(
             [_page([_node(10)], count=2), _page([_node(11)], count=2)]
         )
         assert [p.number for p in result.prs] == [10, 11]
 
-    def test_an_unmerged_closer_is_not_a_closing_pr(self):
+    def test_an_unmerged_closer_is_not_a_closing_pr(self) -> None:
         node = _node(10, issues=[_issue_node(1, [(10, True), (9, False)])])
         result = fetch.parse_search_pages([_page([node])])
         assert result.issues[0].merged_closing_prs == (10,)
 
-    def test_a_truncated_closer_list_marks_the_issue_incomplete(self):
+    def test_a_truncated_closer_list_marks_the_issue_incomplete(self) -> None:
         node = _node(
             10, issues=[_issue_node(1, [(10, True)], closer_total=60)]
         )
         (issue,) = fetch.parse_search_pages([_page([node])]).issues
         assert issue.closers_complete is False
 
-    def test_truncated_labels_are_refused(self):
+    def test_truncated_labels_are_refused(self) -> None:
         node = _node(10, issues=[_issue_node(1, [(10, True)], label_total=60)])
         with pytest.raises(GhError, match="issue #1 has more than 50 labels"):
             fetch.parse_search_pages([_page([node])])
 
-    def test_truncated_closing_issues_are_refused(self):
+    def test_truncated_closing_issues_are_refused(self) -> None:
         with pytest.raises(GhError, match="PR #10 closes more than 50"):
             fetch.parse_search_pages([_page([_node(10, issue_total=60)])])
 
-    def test_graphql_errors_are_raised_verbatim(self):
+    def test_graphql_errors_are_raised_verbatim(self) -> None:
         with pytest.raises(GhError, match="rate limited"):
             fetch.parse_search_pages(
                 [{"errors": [{"message": "rate limited"}]}]
@@ -560,16 +572,16 @@ class TestParseSearchPages:
             ],
         ],
     )
-    def test_an_unexpected_shape_is_a_gh_error(self, pages):
+    def test_an_unexpected_shape_is_a_gh_error(self, pages: object) -> None:
         with pytest.raises(GhError, match="could not read the PR query"):
             fetch.parse_search_pages(pages)
 
 
 class TestParseCount:
-    def test_the_match_count_is_read(self):
+    def test_the_match_count_is_read(self) -> None:
         assert fetch.parse_count(_count(42)) == 42
 
-    def test_graphql_errors_are_raised_verbatim(self):
+    def test_graphql_errors_are_raised_verbatim(self) -> None:
         with pytest.raises(GhError, match="count query failed: rate limited"):
             fetch.parse_count({"errors": [{"message": "rate limited"}]})
 
@@ -577,7 +589,9 @@ class TestParseCount:
         "reply",
         [[], {"data": None}, {"data": {"search": {"issueCount": "3"}}}],
     )
-    def test_an_unexpected_shape_is_a_gh_error(self, reply):
+    def test_an_unexpected_shape_is_a_gh_error(
+        self, reply: dict[str, None] | dict[str, dict[str, dict]] | list
+    ) -> None:
         with pytest.raises(GhError, match="could not read the PR query"):
             fetch.parse_count(reply)
 
@@ -588,7 +602,7 @@ def _query_term(call: list[str]) -> str:
 
 
 class TestFetchWindow:
-    def test_the_window_is_read_in_merge_date_slices(self):
+    def test_the_window_is_read_in_merge_date_slices(self) -> None:
         gh = FakeRunner(*_slice([_node(10)]), *_slice([_node(11)]))
         window = fetch.fetch_window(
             "o/n", SINCE, NOW, gh, slice_span=timedelta(days=30)
@@ -611,7 +625,7 @@ class TestFetchWindow:
             True,
         ]
 
-    def test_a_pr_on_a_slice_boundary_is_counted_once(self):
+    def test_a_pr_on_a_slice_boundary_is_counted_once(self) -> None:
         shared = _issue_node(1, [(10, True)])
         node = _node(10, issues=[shared])
         gh = FakeRunner(*_slice([node]), *_slice([node]))
@@ -621,7 +635,7 @@ class TestFetchWindow:
         assert [p.number for p in window.prs] == [10]
         assert [i.number for i in window.issues] == [1]
 
-    def test_a_pr_merged_outside_the_window_is_dropped(self):
+    def test_a_pr_merged_outside_the_window_is_dropped(self) -> None:
         old = _node(9, merged=SINCE - timedelta(seconds=1))
         window = fetch.fetch_window(
             "o/n",
@@ -632,7 +646,7 @@ class TestFetchWindow:
         )
         assert window.prs == ()
 
-    def test_a_slice_over_the_search_cap_is_halved_before_paging(self):
+    def test_a_slice_over_the_search_cap_is_halved_before_paging(self) -> None:
         gh = FakeRunner(
             _count(fetch.SEARCH_RESULT_CAP + 1),
             *_slice([_node(10)]),
@@ -654,7 +668,7 @@ class TestFetchWindow:
 
     def test_a_slice_that_grows_past_the_cap_after_its_count_is_halved(
         self,
-    ):
+    ) -> None:
         gh = FakeRunner(
             _count(5),
             [_page([], count=fetch.SEARCH_RESULT_CAP + 1)],
@@ -667,12 +681,12 @@ class TestFetchWindow:
         assert [p.number for p in window.prs] == [10, 11]
         assert len(gh.calls) == 6
 
-    def test_a_tiny_slice_still_over_the_cap_is_refused(self):
+    def test_a_tiny_slice_still_over_the_cap_is_refused(self) -> None:
         gh = FakeRunner(_count(fetch.SEARCH_RESULT_CAP + 1))
         with pytest.raises(GhError, match="cannot list them"):
             fetch.fetch_window("o/n", NOW - timedelta(minutes=30), NOW, gh)
 
-    def test_a_failure_on_a_later_slice_raises(self):
+    def test_a_failure_on_a_later_slice_raises(self) -> None:
         gh = FakeRunner(
             *_slice([_node(10)]),
             subprocess.CalledProcessError(1, ["gh"], stderr="HTTP 502"),
@@ -684,23 +698,25 @@ class TestFetchWindow:
         assert len(gh.calls) == 3
 
     @pytest.mark.parametrize("repo", ["", "owner", "o/", "/n", "o/n/x"])
-    def test_a_malformed_repo_is_refused_before_calling_gh(self, repo):
+    def test_a_malformed_repo_is_refused_before_calling_gh(
+        self, repo: str
+    ) -> None:
         gh = FakeRunner("unused")
         with pytest.raises(GhError, match="OWNER/NAME"):
             fetch.fetch_window(repo, SINCE, NOW, gh)
         assert gh.calls == []
 
-    def test_an_empty_window_is_refused(self):
+    def test_an_empty_window_is_refused(self) -> None:
         with pytest.raises(GhError, match="cannot read the window"):
             fetch.fetch_window("o/n", NOW, NOW, FakeRunner("unused"))
 
-    def test_unparseable_output_is_a_gh_error(self):
+    def test_unparseable_output_is_a_gh_error(self) -> None:
         with pytest.raises(GhError, match="could not read"):
             fetch.fetch_window("o/n", SINCE, NOW, FakeRunner("not json"))
 
 
 class TestCli:
-    def test_calibrate_reads_the_window_ending_now(self):
+    def test_calibrate_reads_the_window_ending_now(self) -> None:
         gh = FakeRunner(*_slice([_node(10, additions=40, deletions=2)]))
         git = FakeRunner("unused")
         text = size_bands.calibrate(7, run=gh, now=NOW, git=git)
@@ -708,7 +724,7 @@ class TestCli:
         assert text.startswith("pr-size --calibrate: 2026-10-29 to 2026-11-05")
         assert "Band shares — 1 PRs merged" in text
 
-    def test_calibrate_traces_each_bug_fix_in_this_clone(self):
+    def test_calibrate_traces_each_bug_fix_in_this_clone(self) -> None:
         node = _node(10, headRefName="bug/10-x")
         git = FakeRunner("", "")
         text = size_bands.calibrate(
@@ -717,7 +733,7 @@ class TestCli:
         assert git.calls[0] == ["cat-file", "-e", f"{_merge(10)}^1^{{commit}}"]
         assert "1 bug-fix PRs (bug/ and fix/ branches) traced" in text
 
-    def test_calibrate_reads_a_short_commit_list_from_this_clone(self):
+    def test_calibrate_reads_a_short_commit_list_from_this_clone(self) -> None:
         commits = _connection([{"commit": {"oid": _commit(10)}}], total=101)
         git = FakeRunner("", f"{_merge(10)}\n{_commit(10)}\n")
         text = size_bands.calibrate(
@@ -732,11 +748,15 @@ class TestCli:
         ]
         assert "Heavy review" in text
 
-    def test_calibrate_refuses_a_non_positive_window(self):
+    def test_calibrate_refuses_a_non_positive_window(self) -> None:
         with pytest.raises(ValueError, match="at least 1"):
             size_bands.calibrate(0, run=FakeRunner("unused"))
 
-    def test_main_defaults_to_sixty_days(self, monkeypatch, capsys):
+    def test_main_defaults_to_sixty_days(
+        self,
+        monkeypatch: pytest.MonkeyPatch,
+        capsys: pytest.CaptureFixture[str],
+    ) -> None:
         seen: list[int] = []
         monkeypatch.setattr(
             size_bands, "calibrate", lambda days: seen.append(days) or "ok"
@@ -745,7 +765,9 @@ class TestCli:
         assert seen == [size_bands.DEFAULT_CALIBRATION_DAYS] == [60]
         assert capsys.readouterr().out == "ok\n"
 
-    def test_main_passes_days_through(self, monkeypatch):
+    def test_main_passes_days_through(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         seen: list[int] = []
         monkeypatch.setattr(
             size_bands, "calibrate", lambda days: seen.append(days) or ""
@@ -756,15 +778,17 @@ class TestCli:
     @pytest.mark.parametrize(
         "argv", [["--calibrate", "--days", "0"], ["--days", "5"]]
     )
-    def test_bad_days_is_a_usage_error(self, argv, capsys):
+    def test_bad_days_is_a_usage_error(
+        self, argv: list[str], capsys: pytest.CaptureFixture[str]
+    ) -> None:
         with pytest.raises(SystemExit) as exc:
             size_bands.main(argv)
         assert exc.value.code == 2
         assert "--days" in capsys.readouterr().err
 
     def test_an_internal_value_error_is_not_reported_as_usage(
-        self, monkeypatch
-    ):
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         def bug(days: int) -> str:
             raise ValueError("a bug, not bad input")
 
@@ -784,8 +808,12 @@ class TestCli:
         ],
     )
     def test_a_gh_or_git_failure_exits_one_with_its_detail(
-        self, monkeypatch, capsys, failure, detail
-    ):
+        self,
+        monkeypatch: pytest.MonkeyPatch,
+        capsys: pytest.CaptureFixture[str],
+        failure: GhError | GitError | subprocess.CalledProcessError,
+        detail: str,
+    ) -> None:
         def boom(days: int) -> str:
             raise failure
 
@@ -795,7 +823,9 @@ class TestCli:
         assert detail in out.err
         assert out.out == ""
 
-    def test_a_failure_partway_through_prints_no_partial_report(self, capsys):
+    def test_a_failure_partway_through_prints_no_partial_report(
+        self, capsys: pytest.CaptureFixture[str]
+    ) -> None:
         gh = FakeRunner(
             *_slice([_node(10)]),
             subprocess.CalledProcessError(1, ["gh"], stderr="HTTP 502"),

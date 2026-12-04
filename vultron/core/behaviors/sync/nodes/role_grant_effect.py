@@ -25,7 +25,7 @@ replica via
 when it commits the target's accept (CM-02-016), never on the Offer;
 every other participant applies it by replaying the entry through
 :class:`ApplyCaseParticipantRoleGrantFromLedgerNode` in
-``create_announce_log_entry_tree`` (CM-02-020, RSH-08-004, ADR-0124).
+``create_add_log_entry_tree`` (CM-02-020, RSH-08-004, ADR-0124).
 """
 
 from __future__ import annotations
@@ -50,6 +50,7 @@ from vultron.core.predicates.addressing import (
     snapshot_actor_id,
 )
 from vultron.enums.roles import CVDRole, validate_roles
+from vultron.errors import VultronValidationError
 
 logger = logging.getLogger(__name__)
 
@@ -80,7 +81,7 @@ def role_and_target_from_accept_snapshot(
         return None
     try:
         roles = validate_roles([raw_role])
-    except TypeError, ValueError, KeyError:
+    except VultronValidationError:
         return None
     if not roles:
         return None
@@ -91,9 +92,9 @@ def grant_role_to_target(
     datalayer: CasePersistence,
     case: VulnerabilityCase,
     target_actor_id: str,
-    role: CVDRole,
+    granted_role: CVDRole,
 ) -> bool:
-    """Grant *role* to *target_actor_id*'s participant on this replica.
+    """Grant *granted_role* to *target_actor_id*'s participant on this replica.
 
     Idempotent (via :meth:`CaseParticipant.add_role`): a role already held is a
     no-op.  Returns ``True`` when the target holds the role afterwards, ``False``
@@ -108,8 +109,8 @@ def grant_role_to_target(
     participant = datalayer.read(participant_id) if participant_id else None
     if not isinstance(participant, CaseParticipant):
         return False
-    if not participant.has_role(role):
-        participant.add_role(role)
+    if not participant.has_role(granted_role):
+        participant.add_role(granted_role)
         datalayer.save(participant)
     return True
 
@@ -118,7 +119,7 @@ class IsAcceptCaseParticipantRoleEventNode(_SingleSemanticTypeNode):
     """Precondition: SUCCESS when this log entry grants a delegated role.
 
     Matches the ``accept_case_participant_role`` ``semantic_type`` in the
-    ``RoleGrant`` effect slot of ``AnnounceLogEntryReceivedBT`` (BTND-08-001).
+    ``RoleGrant`` effect slot of ``AddLogEntryReceivedBT`` (BTND-08-001).
     """
 
     matched_semantic_type: ClassVar[str] = (
@@ -129,7 +130,7 @@ class IsAcceptCaseParticipantRoleEventNode(_SingleSemanticTypeNode):
 class ApplyCaseParticipantRoleGrantFromLedgerNode(_LedgerEffectNode):
     """Apply an ``accept_case_participant_role`` ledger entry to the replica.
 
-    On a non-CASE_MANAGER replica receiving ``Announce(CaseLedgerEntry)``, adds
+    On a non-CASE_MANAGER replica receiving ``Add(CaseLedgerEntry)``, adds
     the granted role to the target participant's ``case_roles`` (CM-02-020).  A
     participant MUST NOT mutate ``case_roles`` from an ``Accept`` message
     directly; only the CASE_MANAGER commits the entry and every node learns the
@@ -137,7 +138,7 @@ class ApplyCaseParticipantRoleGrantFromLedgerNode(_LedgerEffectNode):
 
     Lenient on missing data: an absent case replica, an unreadable role/target,
     or a target that is not yet a participant here is a non-fatal SUCCESS, so it
-    does not block the ``Announce`` flow (as
+    does not block the ``Add`` flow (as
     :class:`ApplyInviteAcceptFromLedgerNode`).
     """
 
@@ -147,7 +148,7 @@ class ApplyCaseParticipantRoleGrantFromLedgerNode(_LedgerEffectNode):
         assert self.datalayer is not None
 
         entry = self._get_entry()
-        case_id = entry.case_id
+        case_id = entry.context
         parsed = role_and_target_from_accept_snapshot(entry.payload_snapshot)
         if not case_id or parsed is None:
             self.logger.debug(

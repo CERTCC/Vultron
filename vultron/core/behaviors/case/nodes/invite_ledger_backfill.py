@@ -32,13 +32,17 @@ from vultron.core.behaviors.helpers import (
     PortInformation,
 )
 from vultron.core.behaviors.helpers.emit import _EmitSingleActivityBase
+from vultron.core.behaviors.received_request import ReceivedRequestInputMixin
 from vultron.core.behaviors.sync.nodes.embargo_pause import (
     send_ledger_suffix,
 )
 from vultron.core.ports.case_persistence import CasePersistence
 from vultron.core.ports.sync_activity import SyncActivityPort
 from vultron.core.sync_helpers import sorted_case_ledger_entries
-from vultron.errors import VultronWiringError
+from vultron.errors import (
+    VultronRefusalError,
+    VultronWiringError,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -129,14 +133,19 @@ class BackfillCanonicalLedgerToInviteeNode(DataLayerActionWithPorts):
         return Status.SUCCESS
 
 
-class EmitAnnounceCaseToInviteeNode(_EmitSingleActivityBase):
+class EmitAnnounceCaseToInviteeNode(
+    ReceivedRequestInputMixin, _EmitSingleActivityBase
+):
     """Queue Announce(VulnerabilityCase) to the invitee from the CaseActor.
 
     Per MV-10-003/MV-10-005, the CaseActor sends the full case object after
     embargo consent has been resolved (auto-signed above when an embargo is
-    in force).
-    Failures to enqueue Announce are logged but treated as non-fatal so the
-    join-time canonical ledger backfill can still run.
+    in force).  The ``Announce`` names the invitee's received ``Accept`` in
+    ``inReplyTo`` (ADR-0204, CM-24-023).
+    An Announce the factory refuses (a ``VultronRefusalError``) is logged but
+    treated as non-fatal so the join-time canonical ledger backfill can still
+    run.  A store fault while queuing it is not caught: it fails the act
+    (BTND-09-004).
     """
 
     def __init__(
@@ -169,6 +178,7 @@ class EmitAnnounceCaseToInviteeNode(_EmitSingleActivityBase):
                 actor=self.actor_id,
                 context_id=self.case_id,
                 to=[self.invitee_id],
+                in_reply_to=self._followed_act_id(),
                 at=self._require_act_instant(),
             )
             # Route through the shared emit seam (OX-14-001, ASK-04-008).
@@ -184,7 +194,10 @@ class EmitAnnounceCaseToInviteeNode(_EmitSingleActivityBase):
                 self.case_id,
             )
             return Status.SUCCESS
-        except Exception as exc:  # noqa: BLE001  # ruff-baseline #3768
+        except VultronRefusalError as exc:
+            # The factory refused the Announce: the backfill still runs.  A
+            # store fault queuing it is not caught and fails the act, which
+            # a redelivery runs again (BTND-09-004, ADR-0223).
             self.logger.error(  # noqa: TRY400  # ruff-baseline #3353
                 "%s: failed to emit AnnounceVulnerabilityCase for case '%s'"
                 " to '%s': %s",

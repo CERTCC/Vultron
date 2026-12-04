@@ -35,7 +35,6 @@ cycle.  Hold the carried embargo first —
 
 import logging
 from collections.abc import Collection
-from typing import Any
 
 from vultron.core.models._helpers import _as_id
 from vultron.core.models.case import VulnerabilityCase
@@ -51,7 +50,7 @@ from vultron.core.states.rm import RM, is_monotonic_rm_forward
 logger = logging.getLogger(__name__)
 
 
-def normalize_participant_refs(case_obj: Any) -> list[str]:
+def normalize_participant_refs(case_obj: object) -> list[str]:
     """Return ``case_participants`` as a list of string IDs.
 
     After :func:`store_embedded_participants` has projected and persisted each
@@ -161,7 +160,9 @@ def report_ids_of(case: VulnerabilityCase) -> list[str]:
     ]
 
 
-def link_report_case_links(dl: CasePersistence, case) -> None:
+def link_report_case_links(
+    dl: CasePersistence, case: VulnerabilityCase
+) -> None:
     """Point each pending ``ReportCaseLink`` for the case's reports at it.
 
     Only a pending link (``case_id`` unset) is bound.  A link already bound

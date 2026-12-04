@@ -1,12 +1,13 @@
 ---
 status: accepted-provisional
 status_override: >-
-  Revision 2 edited in place in epoch 2 by the maintainer's choice in the planning interview
-  for Concern #4479 (timers alone are the wrong signal), rather than superseded.
+  Revisions 2 and 3 edited in place in epoch 2 by the maintainer's choice: revision 2 in the
+  planning interview for Concern #4479 (timers alone are the wrong signal), revision 3 in
+  #6812 (a human may move a status back, with a reason), rather than superseded.
 date: 2026-10-06
 created: 2026-10-06
-updated: 2026-10-12
-revision: 2
+updated: 2026-12-02
+revision: 3
 deciders: Allen D. Householder
 consulted: >-
   Claude Sonnet 5.5; the 2026-10-02 audit of unsupervised agent decisions (#4195);
@@ -72,8 +73,9 @@ The pull request that creates it, whether by adding a requirement, by adding `ad
 The day-14 and day-28 timers are a backstop for an ADR nothing tests, so that every ADR eventually hardens.
 A material edit bumps `updated` and restarts both timers, but not the dependency: an ADR that has a test-verified dependent never returns to epoch 1.
 
-Status only moves forward.
+Status moves forward on its own, and back only by a human's choice.
 The computed epoch is a floor: a status already ahead of it stands, so a change to these timers never demotes an ADR that agents have built on as `accepted`.
+A human may move a status back, for example to reopen an ADR that was written before its question was ready to settle; the pull request that does it must add or change a `status_override:` naming the human's reason, as a promotion ahead of the epoch must.
 A material edit that restarts the timers keeps a status already ahead, under the `status_override:` the edit already needs.
 A pull request that moves a status ahead of its epoch must add or change a `status_override:` naming a human's reason; an override already on the base does not cover a new promotion, and the override is visible in the frontmatter.
 
@@ -111,7 +113,7 @@ Rewriting an accepted ADR under its own number is never correct.
 ## Validation
 
 `AdrFrontmatter` accepts `created`, `updated` and `revision` (`vultron/metadata/adr/schema.py`).
-The status-against-epoch lint is #4196, the archive tooling is #4197, and the tooling for revision 2 is #4501.
+The status-against-epoch lint is #4196, the archive tooling is #4197, the tooling for revision 2 is #4501, and the hook change for revision 3 is #6812.
 MS-14-007 through MS-14-010 and MS-14-012 state the requirements.
 
 ## More Information

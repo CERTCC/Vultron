@@ -63,11 +63,10 @@ References
 from __future__ import annotations
 
 import logging
-from typing import Any
 
 import py_trees
 from py_trees.common import Status
-from py_trees.ports import BehaviourWithPorts, NoDataAvailable, PortInformation
+from py_trees.ports import NoDataAvailable, PortInformation
 
 from vultron.core.behaviors.call_out.actuator import actuator_call
 from vultron.core.behaviors.call_out.bundles.publication import (
@@ -76,7 +75,8 @@ from vultron.core.behaviors.call_out.bundles.publication import (
 )
 from vultron.core.behaviors.call_out.guard import guard_call_out_factory
 from vultron.core.behaviors.call_out_point import CallOutBackendFactory
-from vultron.core.behaviors.node_logger import node_logger, port_wiring_logger
+from vultron.core.behaviors.helpers.ports_base import BehaviourWithPortHooks
+from vultron.core.behaviors.node_logger import node_logger
 from vultron.core.behaviors.report.advisory_review import (
     DRAFT_ARTIFACT_KEY,  # noqa: F401 — re-exported (moved, CS-05-003)
     REVIEW_DECISION_KEY,
@@ -86,7 +86,7 @@ from vultron.core.behaviors.report.advisory_review import (
 logger = logging.getLogger(__name__)
 
 
-class _NeedsRevisionGate(BehaviourWithPorts):
+class _NeedsRevisionGate(BehaviourWithPortHooks):
     """ProtocolInternal gate: read the review decision and check needs_revision.
 
     Reads the :class:`AdvisoryReviewDecision` written to :data:`REVIEW_DECISION_KEY`
@@ -97,11 +97,11 @@ class _NeedsRevisionGate(BehaviourWithPorts):
     no-op when the Evaluator approves without requesting changes (BTND-08-001).
     """
 
-    logger: logging.Logger  # type: ignore[assignment]
+    logger: logging.Logger
 
     def __init__(self, name: str | None = None) -> None:
         super().__init__(name=name or self.__class__.__name__)
-        self.logger = node_logger(self)  # type: ignore[assignment]
+        self.logger = node_logger(self)
 
     # data_type=object: accept any value; isinstance check in update()
     # handles the type contract (avoid TypeError from get_input).
@@ -111,12 +111,10 @@ class _NeedsRevisionGate(BehaviourWithPorts):
 
     OUTPUT_PORTS: dict[str, PortInformation] = {}
 
-    def setup(self, **kwargs: Any) -> None:
-        """Wire input port to the shared review-decision blackboard key."""
-        self.setup_ports(
-            port_remappings={REVIEW_DECISION_KEY: f"/{REVIEW_DECISION_KEY}"},
-            logger=port_wiring_logger(),
-        )
+    @classmethod
+    def _domain_port_remappings(cls) -> dict[str, str]:
+        """Wire the input port to the shared ``REVIEW_DECISION_KEY`` key."""
+        return {REVIEW_DECISION_KEY: f"/{REVIEW_DECISION_KEY}"}
 
     def update(self) -> Status:
         """Return SUCCESS when the review decision requests revision.
@@ -128,7 +126,7 @@ class _NeedsRevisionGate(BehaviourWithPorts):
         """
         try:
             decision = self.get_input(REVIEW_DECISION_KEY)
-        except KeyError, NoDataAvailable, NotImplementedError:
+        except NoDataAvailable, NotImplementedError:
             self.logger.debug(
                 "%s: no %s on blackboard — skipping revision",
                 self.name,
@@ -207,10 +205,13 @@ def create_publish_artifact_tree(
             in the py_trees display tree.  Optional — defaults to empty string.
         draft_advisory_artifact_factory: Factory for the Composer call-out
             point that drafts the advisory artifact from case data.  Defaults
-            to the ``PUBLICATION_DETERMINISTIC`` field, an ``AlwaysSucceed``
-            that writes ``draft_advisory_artifact`` (ADR-0025, BT-23-002,
-            BT-23-013); inject ``call_out=PUBLICATION_STOCHASTIC`` for the
-            probabilistic fuzzer node.
+            to the ``PUBLICATION_DETERMINISTIC`` field,
+            ``DraftAdvisoryArtifactByProjection``, which writes the case's
+            public CSAF projection to ``draft_advisory_artifact`` (ADR-0219,
+            BT-23-013).  It reads ``/case_id`` and the run's
+            ``case_projection_port``, store and actor.  Inject
+            ``call_out=PUBLICATION_STOCHASTIC`` for the probabilistic fuzzer
+            node.
         review_advisory_draft_factory: Factory for the Evaluator call-out
             point that reviews and approves the draft.  The default
             auto-approve DETERMINISTIC backend writes an

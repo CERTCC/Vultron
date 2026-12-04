@@ -46,11 +46,13 @@ from vultron.adapters.driving.fastapi import inbox_port_factories
 from vultron.adapters.driving.fastapi.inbox_port_factories import (
     _CASE_PROPOSAL_SEMANTICS,
     _CLOSE_CASE_SEMANTICS,
+    _CONTENT_OFFER_SEMANTICS,
     _EMBARGO_INVITE_SEMANTICS,
     _LEDGER_REPLAY_SEMANTICS,
     _STATUS_AUTH_TRIGGER_SEMANTICS,
     _SUBMIT_REPORT_SEMANTICS,
     _case_proposal_port_factory,
+    _content_offer_port_factory,
     _inbox_replay_port_factory,
     _status_auth_trigger_port_factory,
     _trigger_activity_with_actor_config_port_factory,
@@ -134,6 +136,7 @@ def make_dispatcher() -> ActivityDispatcher:
         _CLOSE_CASE_SEMANTICS,
         _STATUS_AUTH_TRIGGER_SEMANTICS,
         _LEDGER_REPLAY_SEMANTICS,
+        _CONTENT_OFFER_SEMANTICS,
     )
     for i, left in enumerate(_all_sets):
         for right in _all_sets[i + 1 :]:
@@ -163,6 +166,9 @@ def make_dispatcher() -> ActivityDispatcher:
     )
     port_factories.update(
         {sem: _inbox_replay_port_factory for sem in _LEDGER_REPLAY_SEMANTICS}
+    )
+    port_factories.update(
+        {sem: _content_offer_port_factory for sem in _CONTENT_OFFER_SEMANTICS}
     )
     # Every received use case gets a TriggerActivityPort, a WireRenderPort and
     # a SyncActivityPort, on top of whatever else its semantics needs: a

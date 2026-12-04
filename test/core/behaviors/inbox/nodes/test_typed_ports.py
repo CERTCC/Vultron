@@ -19,6 +19,8 @@ Covers BTND-03-011 (NoDataAvailable on missing required port) for each
 migrated inbox node, plus a happy-path write test for BuildOutcomeNode.
 """
 
+from collections.abc import Iterator
+
 import py_trees
 import pytest
 from py_trees.common import Status
@@ -43,7 +45,7 @@ from vultron.core.behaviors.inbox.nodes.pipeline import (
 
 
 @pytest.fixture(autouse=True)
-def _reset_blackboard_clients():
+def _reset_blackboard_clients() -> Iterator[None]:
     """Re-enable the activity stream and drop clients after each test.
 
     The root ``clear_py_trees_blackboard`` fixture clears the storage.

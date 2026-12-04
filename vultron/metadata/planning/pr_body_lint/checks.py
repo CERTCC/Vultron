@@ -10,6 +10,7 @@ from vultron.metadata.markdown_tables import fenced_lines
 from vultron.metadata.planning.pr_body_lint.facts import BodyFacts
 from vultron.metadata.planning.pr_body_lint.rules import (
     BODY_LIMIT,
+    DECISIONS_PLACEHOLDER,
     DOCS_PLACEHOLDER,
     MANIFEST_LINES,
     RULES,
@@ -256,6 +257,52 @@ def _check_sections(body: _Body, facts: BodyFacts) -> Iterator[Finding]:
             "PRB-07",
             "the diff changes `.py` files but there is no "
             "`## Verification` section",
+        )
+
+
+#: The section listing the decisions the work made (PRB-15, PAD-21-011).
+DECISIONS_SECTION = "Decisions I made"
+
+
+def _holds_decisions_placeholder(
+    section: list[str], fenced: list[bool]
+) -> bool:
+    """Whether a list item, outside fences, is ``create-pr``'s placeholder.
+
+    A decision that quotes the placeholder in a code span is not one.
+    """
+    return any(
+        _CODE_SPAN_RE.sub("", line)
+        .strip()
+        .lstrip("-*+ ")
+        .startswith(DECISIONS_PLACEHOLDER)
+        for line, in_fence in zip(section, fenced, strict=True)
+        if not in_fence
+    )
+
+
+def _check_decisions(body: _Body, facts: BodyFacts) -> Iterator[Finding]:
+    """PRB-15: every PR lists its decisions, or says ``None.``."""
+    section = body.section(DECISIONS_SECTION)
+    if section is None:
+        yield Finding(
+            "PRB-15",
+            f"no `## {DECISIONS_SECTION}` section; list each decision the "
+            f"work made, or write `None.`",
+        )
+    elif not any(line.strip() for line in section):
+        yield Finding(
+            "PRB-15",
+            f"`## {DECISIONS_SECTION}` is empty; list each decision the work "
+            f"made, or write `None.`",
+        )
+    elif facts.stage is Stage.FINAL and _holds_decisions_placeholder(
+        section, body.section_fenced[DECISIONS_SECTION]
+    ):
+        yield Finding(
+            "PRB-15",
+            f"`## {DECISIONS_SECTION}` still holds `create-pr`'s placeholder "
+            f"line; replace it with the decisions, or `None.`",
         )
 
 
@@ -519,6 +566,7 @@ def lint_body(text: str, facts: BodyFacts) -> list[Finding]:
     findings = [
         *_check_closing(body),
         *_check_sections(body, facts),
+        *_check_decisions(body, facts),
         *_check_specs(body, facts),
         *_check_docs(body, facts),
         *_check_amended(body, facts),

@@ -167,8 +167,10 @@ class PathBranch(py_trees.composites.Selector):
     reads :attr:`paths` to tell a manager-only branch from one that runs at a
     replica.  :attr:`branch` is the work; the first child is the skip arm.
 
-    Only :func:`path_branch_stage` constructs one, so the type implies the
-    ``CheckReceivedPathNode`` skip arm.
+    :func:`path_branch_stage` and the sender guard's refusal gate
+    (``receive_stages.guards``) construct one, both with
+    :func:`path_skip_arm`, so the type implies the ``CheckReceivedPathNode``
+    skip arm.
     """
 
     def __init__(
@@ -244,23 +246,34 @@ def path_branch_stage(
             " tree declares, so it is the tree's own work rather than a"
             " branch of it; pass its children directly (HP-01-038)"
         )
-    skip_arm = py_trees.composites.Sequence(
-        name=f"SkipOff{declaration.name}",
-        memory=False,
-        children=[
-            py_trees.decorators.Inverter(
-                name=f"NotOn{declaration.name}Path",
-                child=on_any_of_paths(stage, paths),
-            )
-        ],
-    )
     return PathBranch(
         name=declaration.name,
         paths=paths,
-        skip_arm=skip_arm,
+        skip_arm=path_skip_arm(declaration.name, stage, paths),
         branch=wrap_children(
             declaration.name, list(declaration.children), declaration.body_name
         ),
+    )
+
+
+def path_skip_arm(
+    name: str, stage: ReceivedPathNode, paths: frozenset[ReceivedPath]
+) -> py_trees.behaviour.Behaviour:
+    """The skip arm of a :class:`PathBranch`: succeeds off *paths*.
+
+    Reads *stage*'s answer, never the roster (HP-01-036).  Shared by
+    :func:`path_branch_stage` and the sender guard's refusal gate, so both
+    spell the skip the same way (CS-22-001).
+    """
+    return py_trees.composites.Sequence(
+        name=f"SkipOff{name}",
+        memory=False,
+        children=[
+            py_trees.decorators.Inverter(
+                name=f"NotOn{name}Path",
+                child=on_any_of_paths(stage, paths),
+            )
+        ],
     )
 
 

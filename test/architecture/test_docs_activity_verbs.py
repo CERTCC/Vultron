@@ -88,7 +88,6 @@ from test.architecture import _corpus
 # re-exports only 48 of the 51, so importing the public surface would leave the
 # unexported patterns invisible to this ratchet — the same silent gap a
 # class-only map produced.
-from vultron.metadata.msm.occasions import emitted_type
 from vultron.semantic_registry import SEMANTIC_REGISTRY
 from vultron.wire.as2.extractor import _instances
 from vultron.wire.as2.extractor._pattern import ActivityPattern, ObjectForm
@@ -164,11 +163,11 @@ _INLINE_WIRE_FORM = re.compile(r"`([A-Z][A-Za-z]+\([^`]*\))`")
 #: present, a ``> 30`` floor tolerated 19 disappearing while every test stayed
 #: green.  Pin it at the real count so losing even one is loud, and raise it
 #: when nodes are added (MS-11 ratchet discipline, DF-09-009).
-_MIN_LABELLED_NODES = 48
+_MIN_LABELLED_NODES = 47
 
 #: Node ids whose wire form no registry entry carries on its own, mapped to the
 #: pattern that does carry it.  None today: ``ActivateEmbargo`` resolves through
-#: ``_ActivateEmbargoActivity``'s own registry entry (ADR-0180).
+#: ``_ActivateEmbargoActivity``'s own registry entry (ADR-0199).
 _FORM_ALIASES: MappingProxyType[str, str] = MappingProxyType({})
 
 #: The qualifier each node id is allowed to carry after its wire form, naming
@@ -176,16 +175,12 @@ _FORM_ALIASES: MappingProxyType[str, str] = MappingProxyType({})
 #: than stripped: the qualifier is the *only* thing distinguishing these two, so
 #: discarding it would let a label assert the exact opposite of the truth.
 #: A node id absent here may carry no qualifier at all.
-_EXPECTED_QUALIFIER = MappingProxyType(
-    {
-        # The case owner's decisions name the case they decide for (ADR-0122).
-        "ActivateEmbargo": "target=VulnerabilityCase",
-        "RejectEmbargoProposal": "target=VulnerabilityCase",
-    }
-)
+#: None today: the case owner's decisions are told apart by the ``status``
+#: their wire form sets (ADR-0199).
+_EXPECTED_QUALIFIER: MappingProxyType[str, str] = MappingProxyType({})
 
-#: A wire line's trailing bracketed qualifier, ``Add(EmbargoEvent)`` then
-#: ``[target=VulnerabilityCase]`` (Wire Activity notation, Annex C).  Only the
+#: A wire line's trailing bracketed qualifier, ``Remove(Note)`` then
+#: ``[origin=VulnerabilityCase]`` (Wire Activity notation, Annex C).  Only the
 #: group after the last ``)`` is a qualifier, so ``_render_as2_form``'s bare
 #: form is what the first group holds.
 _TRAILING_QUALIFIER = re.compile(r"(.*\))\[([^\[\]]*)\]")
@@ -269,12 +264,13 @@ def _render_as2_form(pattern: ActivityPattern) -> str:
     object is an ``Invite``.  ``target_`` and ``context_`` are deliberately *not*
     folded in: they are per-activity qualifiers the prose states, and including
     them would make the inline form too long to read in a sentence or a diagram
-    node.  An object type is written as the sender emits it (``emitted_type``),
-    as the occasion generator writes it: an embargo pattern matches ``Event``
-    but the sender emits ``EmbargoEvent`` (Annex C; #5155 fixes the pattern).
+    node.  An object type is written as the pattern names it, which is the
+    type the sender emits, as the occasion generator writes it (Annex C).
     The form a pattern requires of its object is written beside the type, as
     the occasion generator writes it, so the stub Invite and the full-case
-    Invite render apart (SE-01-009, ADR-0205).
+    Invite render apart (SE-01-009, ADR-0205).  So is the ``status`` a
+    pattern requires its object to set, so the Case Owner's activation and
+    rejection render apart (ADR-0199).
     """
     verb = getattr(pattern.activity_, "value", pattern.activity_)
     obj = pattern.object_
@@ -283,11 +279,13 @@ def _render_as2_form(pattern: ActivityPattern) -> str:
     if isinstance(obj, ActivityPattern):
         inner = _render_as2_form(obj)
     else:
-        inner = emitted_type(obj)
+        inner = str(obj)
         if pattern.object_form is ObjectForm.PREVIEWED_REFERENCE:
             inner = f"{inner} preview"
         elif pattern.object_form is ObjectForm.WHOLE_OBJECT:
             inner = f"whole {inner}"
+        if pattern.object_status is not None:
+            inner = f"{inner}{{status: {pattern.object_status}}}"
     return f"{verb}({inner})"
 
 
@@ -330,7 +328,7 @@ def _asserted_pairings(text: str) -> list[tuple[str, str]]:
     return pairings
 
 
-def test_class_and_pattern_verbs_agree():
+def test_class_and_pattern_verbs_agree() -> None:
     """Where a name is both a class and a pattern, both must name the same verb.
 
     A disagreement means one of the two declarations is wrong, and this ratchet
@@ -351,7 +349,7 @@ def test_class_and_pattern_verbs_agree():
     )
 
 
-def test_class_verb_map_covers_every_activity_class():
+def test_class_verb_map_covers_every_activity_class() -> None:
     """Every activity class declaration must land in the map.
 
     ``_CLASS_DECL`` matches an ``(as_X)`` base, last, on one physical line,
@@ -381,7 +379,7 @@ def test_class_verb_map_covers_every_activity_class():
     )
 
 
-def test_docs_assert_pairings_that_exist_to_check():
+def test_docs_assert_pairings_that_exist_to_check() -> None:
     """The docs scan must find pairings, or a passing run proves nothing."""
     verbs = _authoritative_verbs()
     checked = sum(
@@ -407,7 +405,7 @@ def _labelled_nodes() -> list[tuple[str, str, str]]:
     return found
 
 
-def test_mermaid_labels_are_the_canonical_as2_form():
+def test_mermaid_labels_are_the_canonical_as2_form() -> None:
     """A labelled activity node must render that activity's real AS2 wire form.
 
     Since ISSUE-3456 the activity guides name activities by wire form rather than
@@ -427,8 +425,7 @@ def test_mermaid_labels_are_the_canonical_as2_form():
     so asserting it here would only re-state a hand-maintained list.
 
     The wire line may carry a trailing ``[<qualifier>]`` naming a field the
-    reader needs to tell an activity apart, such as the case ``target`` of the
-    case owner's ``Add``/``Reject(EmbargoEvent)``. The qualifier is *checked*
+    reader needs to tell an activity apart. The qualifier is *checked*
     against ``_EXPECTED_QUALIFIER`` rather than stripped, because a discarded
     qualifier can let a label assert the opposite of the truth while this test
     passes.
@@ -475,7 +472,7 @@ def test_mermaid_labels_are_the_canonical_as2_form():
     )
 
 
-def test_labelled_node_scan_finds_targets():
+def test_labelled_node_scan_finds_targets() -> None:
     """The label scan must keep finding every node, or a passing run proves less.
 
     If a future edit changes the node spelling, ``_MERMAID_LABELLED`` stops
@@ -500,7 +497,7 @@ def test_labelled_node_scan_finds_targets():
     )
 
 
-def test_inline_wire_forms_in_guides_are_registered():
+def test_inline_wire_forms_in_guides_are_registered() -> None:
     """A wire form stated in guide prose must be one a pattern actually produces.
 
     The mermaid label check above only sees pages that draw a diagram. Seven of
@@ -550,7 +547,7 @@ def test_inline_wire_forms_in_guides_are_registered():
     )
 
 
-def test_mermaid_as_subgraphs_are_not_nested():
+def test_mermaid_as_subgraphs_are_not_nested() -> None:
     """No ``as:Verb`` subgraph may contain a nested subgraph.
 
     ``_MERMAID_SUBGRAPH`` closes on the first ``end``, which for a nested block
@@ -574,7 +571,7 @@ def test_mermaid_as_subgraphs_are_not_nested():
     )
 
 
-def test_docs_declare_only_known_activities():
+def test_docs_declare_only_known_activities() -> None:
     """A name declared inside an ``as:Verb`` subgraph must be a real activity.
 
     Declaring ``CreateStatus`` under ``subgraph as:Create`` asserts that an
@@ -588,13 +585,13 @@ def test_docs_declare_only_known_activities():
 
     for doc_file, text in _corpus.docs_mentioning(*_PAIRING_MARKERS):
         for verb, block in _MERMAID_SUBGRAPH.findall(text):
-            for name in _MERMAID_DECL.findall(block):
-                if name not in verbs:
-                    unknown.append(
-                        f"{doc_file.relative_to(_corpus.REPO_ROOT)}: {name} is "
-                        f"declared under {verb} but is neither an activity "
-                        "class nor a registered pattern"
-                    )
+            unknown.extend(
+                f"{doc_file.relative_to(_corpus.REPO_ROOT)}: {name} is "
+                f"declared under {verb} but is neither an activity "
+                "class nor a registered pattern"
+                for name in _MERMAID_DECL.findall(block)
+                if name not in verbs
+            )
 
     assert sorted(set(unknown)) == [], (
         "Documentation declares activities that do not exist. Use the name of "
@@ -603,7 +600,7 @@ def test_docs_declare_only_known_activities():
     )
 
 
-def test_docs_activity_verbs_match_wire_classes():
+def test_docs_activity_verbs_match_wire_classes() -> None:
     """Every AS2 verb docs attribute to an activity must match its wire class.
 
     Source: ISSUE-3402, prompted by ISSUE-3395.

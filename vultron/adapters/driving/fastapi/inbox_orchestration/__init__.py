@@ -5,7 +5,7 @@ Provides concrete adapter classes that implement the
 :mod:`vultron.core.behaviors.inbox` protocols using the FastAPI
 DataLayer and dispatcher infrastructure:
 
-- :class:`FastAPIIngressAdapter` — parse (wire) + rehydrate (staged)
+- :class:`FastAPIIngressAdapter` — parse (wire) + route as received
   (``ingress``)
 - :class:`FastAPIDispatchAdapter` — wraps the dispatcher port (``ports``)
 - :class:`FastAPIQueuePort` — wraps pending-case queue helpers (``ports``)

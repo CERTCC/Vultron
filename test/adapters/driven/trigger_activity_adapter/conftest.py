@@ -13,6 +13,8 @@
 
 """Shared fixtures for TriggerActivityAdapter unit tests."""
 
+from collections.abc import Iterator
+
 import pytest
 
 from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
@@ -37,7 +39,7 @@ def store_owner(request: pytest.FixtureRequest) -> str:
 
 
 @pytest.fixture
-def dl(store_owner: str):
+def dl(store_owner: str) -> Iterator[SqliteDataLayer]:
     """In-memory SQLite DataLayer for adapter tests, owned by *store_owner*."""
     _dl = SqliteDataLayer("sqlite:///:memory:", actor_id=store_owner)
     yield _dl
@@ -46,6 +48,6 @@ def dl(store_owner: str):
 
 
 @pytest.fixture
-def adapter(dl):
+def adapter(dl: SqliteDataLayer) -> TriggerActivityAdapter:
     """TriggerActivityAdapter backed by the in-memory DataLayer."""
     return TriggerActivityAdapter(dl)

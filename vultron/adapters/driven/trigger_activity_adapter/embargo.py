@@ -21,38 +21,31 @@ from typing import Any, cast
 
 from vultron.adapters.outbox_sealed_body import is_sealed, requeue_if_sealed
 from vultron.adapters.received_archive import read_held_as_received
+from vultron.core.models._helpers import _as_id
 from vultron.core.models.activity_ids import derived_activity_id
-from vultron.core.models.embargo_termination import TerminationCause
+from vultron.core.models.embargo_termination import EmbargoTermination
 from vultron.core.ports.case_outbox import CaseOutboxPersistence
-from vultron.core.states.embargo_register import TerminationReason
+from vultron.errors import VultronNotFoundError, VultronValidationError
+from vultron.primitives import same_actor_id
 from vultron.wire.as2.factories import (
     activate_embargo_activity,
-    announce_embargo_activity,
     em_accept_embargo_activity,
     em_propose_embargo_activity,
     em_reject_embargo_activity,
     em_undo_embargo_invite_activity,
     reject_embargo_proposal_activity,
-    remove_embargo_from_case_activity,
+    terminate_embargo_activity,
     withdraw_from_embargo_activity,
 )
 from vultron.wire.as2.vocab.objects.embargo_event import as_EmbargoEvent
 
 from ._base import (
     _create_and_seal,
+    _delegation,
     _to_wire,
 )
 
 logger = logging.getLogger(__name__)
-
-
-def _attribution(attributed_to: str | None) -> dict[str, str]:
-    """``attributed_to`` as a factory keyword, only when given (CM-24-002).
-
-    Absent, the factory keeps its default of no attribution, so an activity
-    the CASE_MANAGER decides on its own names nobody else.
-    """
-    return {} if attributed_to is None else {"attributed_to": attributed_to}
 
 
 def _accept_id(actor: str, proposal_id: str) -> str:
@@ -88,6 +81,7 @@ class _EmbargoMixin:
         *,
         at: datetime,
         invitee: str | None = None,
+        in_reply_to: str | None = None,
     ) -> tuple[str, str]:
         """Create and persist an
         ``Invite(EmbargoEvent)[target=Actor, context=VulnerabilityCase]``.
@@ -96,8 +90,9 @@ class _EmbargoMixin:
         *invitee* for an Invite addressed to nobody, which is the
         CASE_MANAGER's own ledgered proposal (EP-09-010, ADR-0205).
 
-        ``attributed_to`` names the proposer of a relayed proposal (CM-24-002);
-        it is forwarded only when given so a participant's own proposal keeps
+        ``attributed_to`` names the proposer of a relayed proposal (CM-24-002)
+        and ``in_reply_to`` the request the relay carries out (CM-24-020);
+        each is forwarded only when given so a participant's own proposal keeps
         the factory's default of no attribution.  ``activity_id`` likewise:
         given, it is the Invite's id (EP-04-011); absent, the factory mints one.
         So are ``rsvp_deadline`` (the Invite's ``endTime``, CM-28-012) and the
@@ -105,17 +100,17 @@ class _EmbargoMixin:
         from *at*, the Invite's ``published`` (EP-07-002, EP-07-006).
         """
         embargo = _to_wire(self._dl.read(embargo_id), as_EmbargoEvent)
-        optional: dict[str, Any] = {
-            key: value
+        optional: dict[str, Any] = _delegation(attributed_to, in_reply_to)
+        optional.update(
+            (key, value)
             for key, value in (
-                ("attributed_to", attributed_to),
                 ("id_", activity_id),
                 ("rsvp_deadline", rsvp_deadline),
                 ("min_rsvp_window", min_rsvp_window),
                 ("invitee", invitee),
             )
             if value is not None
-        }
+        )
         activity = em_propose_embargo_activity(
             embargo=embargo,
             context=case_id,
@@ -256,6 +251,45 @@ class _EmbargoMixin:
         )
         return _create_and_seal(self._dl, activity, "undo_embargo_invite")
 
+    def _proposers_invite_id(self, proposal_id: str) -> str:
+        """The proposer's own Invite behind the Invite *proposal_id* (#6626).
+
+        The Case Owner's decision names, in ``inReplyTo``, the proposal it
+        decides: the proposer's own ``Invite(EmbargoEvent)``, never an
+        Invite the CASE_MANAGER relayed from it (ADR-0199).  A relayed Invite
+        this actor received names its proposer in ``attributedTo`` and the
+        proposer's Invite in ``inReplyTo`` (CM-24-002, CM-24-020), so that is
+        the id.  An Invite with no other author is the proposer's own, as is
+        an id this actor holds no activity for: the owner's open-proposal
+        record then names the proposal entry it copied, whose activity is the
+        proposer's Invite (EP-09-001).  The ledger readers name the proposal
+        from committed snapshots (``embargo_proposal``); this reads the one
+        Invite the owner holds.
+
+        Raises:
+            VultronValidationError: a relayed Invite names no request.
+        """
+        try:
+            invite = read_held_as_received(
+                self._dl, proposal_id, "Invite(EmbargoEvent)"
+            )
+        except VultronNotFoundError:
+            return proposal_id
+        actor = _as_id(getattr(invite, "actor", None))
+        attributed = _as_id(getattr(invite, "attributed_to", None))
+        request = _as_id(getattr(invite, "in_reply_to", None))
+        if not (attributed and actor) or same_actor_id(attributed, actor):
+            return proposal_id
+        if not request:
+            # A relay names the request it carries out (CM-24-020), so one
+            # that names none cannot say which proposal is decided.
+            raise VultronValidationError(
+                f"relayed Invite '{proposal_id}' names its proposer"
+                f" '{attributed}' but no request in inReplyTo (CM-24-020):"
+                " the proposal the decision answers is unknown"
+            )
+        return request
+
     def activate_embargo(
         self,
         embargo_id: str,
@@ -266,17 +300,17 @@ class _EmbargoMixin:
         *,
         at: datetime,
     ) -> tuple[str, str]:
-        """Create and persist the owner's ``Add(EmbargoEvent)[target=VulnerabilityCase]``.
+        """Create and persist the owner's ``Update(EmbargoEvent{status: ACTIVE})``.
 
-        ``inReplyTo`` names *proposal_id*, the proposal's Invite (ADR-0180).
-        ``context`` names the case as well, so the snapshot the CASE_MANAGER
-        commits carries the case URI there (VM-08-003, #4085).
+        ``inReplyTo`` names the proposer's own Invite behind *proposal_id*
+        (:meth:`_proposers_invite_id`, ADR-0199).  ``context`` names the
+        case, so the snapshot the CASE_MANAGER commits carries the case URI
+        there (VM-08-003, #4085).
         """
         embargo = _to_wire(self._dl.read(embargo_id), as_EmbargoEvent)
         activity = activate_embargo_activity(
             embargo=embargo,
-            in_reply_to=proposal_id,
-            target=case_id,
+            in_reply_to=self._proposers_invite_id(proposal_id),
             context=case_id,
             actor=actor,
             to=to,
@@ -294,17 +328,15 @@ class _EmbargoMixin:
         *,
         at: datetime,
     ) -> tuple[str, str]:
-        """Create and persist the owner's ``Reject(EmbargoEvent)[target=VulnerabilityCase]``.
+        """Create and persist the owner's ``Update(EmbargoEvent{status: REJECTED})``.
 
-        ``inReplyTo`` names *proposal_id*, the proposal's Invite (ADR-0180).
-        ``context`` names the case as well, so the snapshot the CASE_MANAGER
-        commits carries the case URI there (VM-08-003, #4085).
+        ``inReplyTo`` and ``context`` as for :meth:`activate_embargo`
+        (ADR-0199).
         """
         embargo = _to_wire(self._dl.read(embargo_id), as_EmbargoEvent)
         activity = reject_embargo_proposal_activity(
             embargo=embargo,
-            in_reply_to=proposal_id,
-            target=case_id,
+            in_reply_to=self._proposers_invite_id(proposal_id),
             context=case_id,
             actor=actor,
             to=to,
@@ -366,56 +398,30 @@ class _EmbargoMixin:
             is_sealed(self._dl, _reject_id(actor, proposal_id))
         )
 
-    def announce_embargo(
-        self,
-        embargo_id: str,
-        case_id: str,
-        actor: str,
-        to: list[str] | None = None,
-        attributed_to: str | None = None,
-        *,
-        at: datetime,
-    ) -> tuple[str, str]:
-        """Create and persist an ``Announce(EmbargoEvent)`` activity."""
-        embargo = _to_wire(self._dl.read(embargo_id), as_EmbargoEvent)
-        activity = announce_embargo_activity(
-            embargo=embargo,
-            context=case_id,
-            actor=actor,
-            to=to,
-            **_attribution(attributed_to),
-            at=at,
-        )
-        return _create_and_seal(self._dl, activity, "announce_embargo")
-
     def terminate_embargo(
         self,
         embargo_id: str,
         case_id: str,
         actor: str,
         *,
-        reason: TerminationReason,
-        cause: TerminationCause | None = None,
+        termination: EmbargoTermination,
         to: list[str] | None = None,
-        attributed_to: str | None = None,
         at: datetime,
+        in_reply_to: str | None,
     ) -> tuple[str, str]:
-        """Create and persist a ``Remove(EmbargoEvent)`` ET activity (case in ``origin``).
+        """Create and persist an ``Update(EmbargoEvent{status: TERMINATED})`` ET activity.
 
-        ``context`` names the case as well: the CASE_MANAGER commits its own
-        teardown as a canonical entry, whose snapshot must carry the case URI
-        in ``context`` (VM-08-003, #4085).
+        ``context`` names the case, so the snapshot the CASE_MANAGER commits
+        carries the case URI there (VM-08-003, #4085).
         """
         embargo = _to_wire(self._dl.read(embargo_id), as_EmbargoEvent)
-        activity = remove_embargo_from_case_activity(
+        activity = terminate_embargo_activity(
             embargo=embargo,
-            origin=case_id,
-            reason=reason,
-            cause=cause,
+            termination=termination,
             context=case_id,
             actor=actor,
             to=to,
-            **_attribution(attributed_to),
+            in_reply_to=in_reply_to,
             at=at,
         )
         return _create_and_seal(self._dl, activity, "terminate_embargo")

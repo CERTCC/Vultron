@@ -256,7 +256,7 @@ def hosted_actor_slugs(db_url: str | None = None) -> set[str]:
     exists only while its engine is open, so the open stores named under the
     template's base name are listed instead (``open_memory_store_slugs``).
     Either way only *db_url*'s own deployment is read, never another one in
-    the same process, and scratch stores are not actor stores (DL-07-013).
+    the same process (DL-07-013).
 
     Args:
         db_url: SQLAlchemy URL template. Defaults to ``DatabaseConfig.db_url``.

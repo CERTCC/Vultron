@@ -49,14 +49,14 @@ _PAGED: list[SemanticEntry] = [
 
 
 @pytest.mark.spec("MSM-06-002")
-def test_registry_holds_every_message_semantics_once():
+def test_registry_holds_every_message_semantics_once() -> None:
     """Each ``MessageSemantics`` value has exactly one registry entry."""
     names = [e.semantics for e in SEMANTIC_REGISTRY]
     assert sorted(names) == sorted(MessageSemantics)
 
 
 @pytest.mark.spec("MSM-06-002")
-def test_every_non_exempt_entry_names_a_known_page():
+def test_every_non_exempt_entry_names_a_known_page() -> None:
     unknown = [
         f"{e.semantics.name}: {e.page!r}"
         for e in _PAGED
@@ -66,7 +66,7 @@ def test_every_non_exempt_entry_names_a_known_page():
 
 
 @pytest.mark.spec("MSM-06-002")
-def test_exempt_entries_name_no_page():
+def test_exempt_entries_name_no_page() -> None:
     paged = [
         e.semantics.name
         for e in SEMANTIC_REGISTRY
@@ -77,7 +77,7 @@ def test_exempt_entries_name_no_page():
 
 @pytest.mark.spec("MSM-06-002")
 @pytest.mark.parametrize("entry", _PAGED, ids=lambda e: e.semantics.name)
-def test_entry_appears_on_its_designated_page(entry: SemanticEntry):
+def test_entry_appears_on_its_designated_page(entry: SemanticEntry) -> None:
     """The entry's page includes the section of each of its occasions."""
     assert entry.page is not None
     page = (_MESSAGES / f"{entry.page.value}.md").read_text(encoding="utf-8")
@@ -91,7 +91,7 @@ def test_entry_appears_on_its_designated_page(entry: SemanticEntry):
 
 
 @pytest.mark.spec("MSM-06-002")
-def test_row_specs_are_one_row_per_paged_entry():
+def test_row_specs_are_one_row_per_paged_entry() -> None:
     """``ROW_SPECS`` is derived: one row per non-exempt entry, its own page."""
     rows = {row.semantics: row.page for row in ROW_SPECS}
     assert len(rows) == len(ROW_SPECS)

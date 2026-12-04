@@ -47,7 +47,7 @@ decision and the DEFER decision are separate (see
 | `fix-now` | Anything the agent can just do, and which is *not* an "also" excursion | Fix inline, no issue filed — the diff is the record |
 | `fix-now-file` | An "also" excursion (fails the "also" test) that the agent still fixes now | Fix inline **and** file an issue the PR closes (through `create-issue`); add a one-line "why" |
 | `defer-ask` | Work genuinely too big to finish now — must be *earned* with evidence | Gate 1: file, present a **measured remainder** in plain language, ask. On silence, fix it now |
-| `inversion-halt` | The work inverts a premise from the issue *or its backing specs/ADRs* | Gate 2: explain the overturned premise, ask if/what to file. On silence, **halt** the PR |
+| `inversion-halt` | The work inverts a premise from the issue *or its backing specs/ADRs* | Gate 2: rewrite the premise, build on it, and queue it with the overturned premise explained (`deciding-and-queuing.md` § 4). The PR stays in draft until answered, on silence too |
 
 **The "also" test** decides filing (breadth surprise): if explaining why you
 fixed both the original thing and the discovered thing needs the word "also,"
@@ -131,8 +131,9 @@ not re-emitted, so `pr-execute` sees only what still stands.
      `gh pr view --json number,title,body,headRefName,headRefOid,baseRefName,files`
 3. Fetch PR metadata: title, body, linked issues, changed files, CI status.
    Record `headRefOid` as `pr_metadata.head_sha` — the commit triage judged.
-   `pr-verify` treats every non-merge commit after it as an execute fix
-   commit.
+   `pr-verify` treats every non-merge commit after it on the branch's own
+   line (`--first-parent`, so not the base's commits a sync merge brings
+   in) as an execute fix commit.
 
 ### Phase 2 — Issue Linkage
 
@@ -326,7 +327,7 @@ Also emit findings for these `merge_state_status` values even when
 
 - `BEHIND` — base has advanced and a ruleset requires branches be up to date:
   **IMPROVE**, `fix-now` (execute clears it with `gh pr update-branch`,
-  PAD-18-014). This repository sets no such ruleset today (ADR-0209), so say
+  PAD-18-014). This repository sets no such ruleset today (ADR-0221), so say
   in the description that the premise changed; `pr-verify` still blocks on a
   live `BEHIND` (PAD-18-005).
 - `BLOCKED` — **IMPROVE**. Name the cause rather than the state, and read it
@@ -389,9 +390,20 @@ step 1 assigns.
 2. Write `.claude/pr-{number}-triage.json` per the schema in [REFERENCE.md](REFERENCE.md).
 3. Render a human-readable markdown comment from the finding list (format in
    [REFERENCE.md](REFERENCE.md) § "Triage Comment Format").
-4. Post comment: `gh pr review <number> --comment --body "<report>"`
-5. Record the returned comment URL in the artifact (`triage_comment_url`), then
-   re-write the artifact with the URL filled in.
+4. Write the report to a file and post it. The script prints the URL of the
+   comment it just posted, and nothing else:
+
+   ```bash
+   url=$(bash .agents/skills/shared/post-pr-comment.sh <number> <report-file>)
+   ```
+
+5. Record `$url` in the artifact (`triage_comment_url`), then re-write the
+   artifact with the URL filled in. On exit `1` nothing was posted, or `gh`
+   printed no URL for this PR. Leave `triage_comment_url` `null`, say so,
+   and do not post again: the comment may already be on the PR, and a
+   second post would duplicate it. Never look the URL up afterwards. A
+   lookup can return an earlier comment, such as the pre-push one, and
+   nothing shows that it is the wrong one.
 6. Print artifact path and finding count summary to stdout.
 
 ## Artifact Location

@@ -35,6 +35,9 @@ import pytest
 from pydantic import BaseModel
 
 import vultron.core
+from vultron.core.models._helpers.generated_csaf import (
+    is_generated_csaf_module,
+)
 from vultron.core.models.base import CoreRecord
 
 
@@ -48,6 +51,7 @@ def _is_written_plain_model(
     """
     return (
         cls.__module__ == module_name
+        and not is_generated_csaf_module(module_name)
         and issubclass(cls, BaseModel)
         and not issubclass(cls, CoreRecord)
         and cls.__pydantic_generic_metadata__["origin"] is None

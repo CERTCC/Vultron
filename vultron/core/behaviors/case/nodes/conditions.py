@@ -41,6 +41,7 @@ from vultron.core.behaviors.helpers import (
     DataLayerConditionWithPorts,
 )
 from vultron.core.behaviors.node_logger import node_logger
+from vultron.core.models.case_ledger_entry import CaseLedgerEntry
 from vultron.core.models.report_case_link import VultronReportCaseLink
 from vultron.core.participants.role_predicate import has_role
 from vultron.enums.roles import CVDRole
@@ -69,7 +70,7 @@ class CheckAutoCaseCreationEnabledNode(py_trees.behaviour.Behaviour):
 
     # Declare the managed logger type so subclass log calls are type-checked
     # against the stdlib logging.Logger API (not py_trees.logging.Logger).
-    logger: logging.Logger  # type: ignore[assignment]
+    logger: logging.Logger
 
     def __init__(
         self,
@@ -77,7 +78,7 @@ class CheckAutoCaseCreationEnabledNode(py_trees.behaviour.Behaviour):
         name: str | None = None,
     ) -> None:
         super().__init__(name=name or self.__class__.__name__)
-        self.logger = node_logger(self)  # type: ignore[assignment]
+        self.logger = node_logger(self)
         self.actor_config = actor_config
 
     def update(self) -> Status:
@@ -112,7 +113,7 @@ class CheckCaseExistsForReport(DataLayerConditionWithPorts):
     Per specs/idempotency.yaml ID-04-004.
     """
 
-    def __init__(self, report_id: str, name: str | None = None):
+    def __init__(self, report_id: str, name: str | None = None) -> None:
         super().__init__(name=name or self.__class__.__name__)
         self.report_id = report_id
 
@@ -120,43 +121,35 @@ class CheckCaseExistsForReport(DataLayerConditionWithPorts):
         if (f := self._require_datalayer()) is not None:
             return f
         assert self.datalayer is not None
-        try:
-            existing = self.datalayer.find_case_by_report_id(self.report_id)
-            if existing is None:
-                self.logger.debug(
-                    "%s: No case found for report %s",
-                    self.name,
-                    self.report_id,
-                )
-                return Status.FAILURE
-
-            # A case record that exists but has no participants is a
-            # dehydrated reference, not an initialised case.  It still needs
-            # full initialisation, so return FAILURE.
-            participants = getattr(existing, "case_participants", None) or []
-            if not participants:
-                self.logger.debug(
-                    "%s: Case for report %s exists"
-                    " but has no participants — proceeding with initialisation",
-                    self.name,
-                    self.report_id,
-                )
-                return Status.FAILURE
-
-            self.logger.info(
-                "%s: Case %s already exists for report %s"
-                " — skipping (idempotent)",
+        existing = self.datalayer.find_case_by_report_id(self.report_id)
+        if existing is None:
+            self.logger.debug(
+                "%s: No case found for report %s",
                 self.name,
-                existing.id_,
                 self.report_id,
             )
-            return Status.SUCCESS
+            return Status.FAILURE
 
-        except Exception as e:  # noqa: BLE001  # ruff-baseline #3768
-            self.logger.error(  # noqa: TRY400  # ruff-baseline #3353
-                "%s: Error checking case existence: %s", self.name, e
+        # A case record that exists but has no participants is a
+        # dehydrated reference, not an initialised case.  It still needs
+        # full initialisation, so return FAILURE.
+        participants = getattr(existing, "case_participants", None) or []
+        if not participants:
+            self.logger.debug(
+                "%s: Case for report %s exists"
+                " but has no participants — proceeding with initialisation",
+                self.name,
+                self.report_id,
             )
             return Status.FAILURE
+
+        self.logger.info(
+            "%s: Case %s already exists for report %s — skipping (idempotent)",
+            self.name,
+            existing.id_,
+            self.report_id,
+        )
+        return Status.SUCCESS
 
 
 def activity_case_id(activity: object | None) -> str | None:
@@ -175,7 +168,13 @@ def activity_case_id(activity: object | None) -> str | None:
     entry = getattr(activity, "log_entry", None)
     if entry is None:
         entry = getattr(activity, "object_", None)
-    raw = getattr(entry, "case_id", None)
+    # A ledger entry names its case in AS2 ``context`` (CLP-14-012); the
+    # other objects a case-scoped activity carries name it in ``case_id``.
+    raw = (
+        entry.context
+        if isinstance(entry, CaseLedgerEntry)
+        else getattr(entry, "case_id", None)
+    )
     return raw if isinstance(raw, str) else None
 
 
@@ -197,7 +196,7 @@ class CheckIsCaseManagerNode(DataLayerConditionWithPorts):
        time seeds it with
        :func:`~vultron.core.behaviors.case_id_scope.with_case_id`; the node
        takes no ``case_id`` constructor argument (BTND-01-006).
-    2. ``activity.log_entry.case_id`` (or ``activity.object_.case_id``), the
+    2. ``activity.log_entry.context`` (or the ``object_``'s case), the
        documented resolution step for a tree that names no case.
 
     A case missing from the executing actor's store is a Regime 1 anomaly by
@@ -361,41 +360,32 @@ class CheckProposalAlreadySentForReport(DataLayerConditionWithPorts):
         if (f := self._require_datalayer()) is not None:
             return f
         assert self.datalayer is not None
-        try:
-            link_id = VultronReportCaseLink.build_id(self.report_id)
-            link = self.datalayer.read(link_id)
-            if not isinstance(link, VultronReportCaseLink):
-                self.logger.debug(
-                    "%s: no ReportCaseLink found for report '%s'",
-                    self.name,
-                    self.report_id,
-                )
-                return Status.FAILURE
-            if not link.proposal_rejected:
-                self.logger.info(
-                    "%s: a proposal for report '%s' was already sent"
-                    " (case_id=%r) — skipping (idempotent)",
-                    self.name,
-                    self.report_id,
-                    link.case_id,
-                )
-                return Status.SUCCESS
+        link_id = VultronReportCaseLink.build_id(self.report_id)
+        link = self.datalayer.read(link_id)
+        if not isinstance(link, VultronReportCaseLink):
             self.logger.debug(
-                "%s: the proposal for report '%s' was rejected"
-                " (case_id=%r); proposing again",
+                "%s: no ReportCaseLink found for report '%s'",
+                self.name,
+                self.report_id,
+            )
+            return Status.FAILURE
+        if not link.proposal_rejected:
+            self.logger.info(
+                "%s: a proposal for report '%s' was already sent"
+                " (case_id=%r) — skipping (idempotent)",
                 self.name,
                 self.report_id,
                 link.case_id,
             )
-            return Status.FAILURE
-        except Exception as e:  # noqa: BLE001  # ruff-baseline #3768
-            self.logger.error(  # noqa: TRY400  # ruff-baseline #3353
-                "%s: error checking whether a proposal was sent for report '%s': %s",
-                self.name,
-                self.report_id,
-                e,
-            )
-            return Status.FAILURE
+            return Status.SUCCESS
+        self.logger.debug(
+            "%s: the proposal for report '%s' was rejected"
+            " (case_id=%r); proposing again",
+            self.name,
+            self.report_id,
+            link.case_id,
+        )
+        return Status.FAILURE
 
 
 class WritePendingReportCaseLinkNode(DataLayerActionWithPorts):
@@ -416,7 +406,7 @@ class WritePendingReportCaseLinkNode(DataLayerActionWithPorts):
 
     Provisioning the CaseActor's own record is a *sibling* leaf,
     :class:`~vultron.core.behaviors.case.nodes.case_setup.EnsureCaseActorHostedNode`,
-    which runs immediately before this node in ``ReceiveReportProposalFlow``.
+    which runs before this node in ``ReceiveReportProposalFlow``.
     This node only writes the link (BTND-02-001, "No God Nodes").
 
     Always returns ``SUCCESS`` so the enclosing ``Sequence`` continues to

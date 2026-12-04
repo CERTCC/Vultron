@@ -40,6 +40,7 @@ import py_trees
 from py_trees.common import Status
 from pydantic import BaseModel, ConfigDict
 
+from vultron.core.behaviors.blackboard_read import value_if_set
 from vultron.core.behaviors.exemption_registry import require_registered
 from vultron.core.behaviors.node_logger import node_logger
 from vultron.core.ports.case_persistence import CasePersistence
@@ -50,7 +51,7 @@ from vultron.primitives import NonEmptyString
 class ActTransactionError(RuntimeError):
     """A child of an :class:`ActTransaction` did not finish in one tick.
 
-    A plain ``RuntimeError``, not a ``VultronError``: ``BTBridge`` reports it
+    A plain ``RuntimeError``, not a ``VultronRefusalError``: ``BTBridge`` reports it
     as an internal error.  A transaction cannot stay open between ticks, so a
     ``RUNNING`` child is a wiring fault, never a protocol outcome.
     """
@@ -80,13 +81,13 @@ class ActTransaction(py_trees.composites.Sequence):
 
     # py_trees types ``Behaviour.logger`` as its own logger class; nodes
     # rebind it to a stdlib logger (``node_logger``).
-    logger: logging.Logger  # type: ignore[assignment]
+    logger: logging.Logger
 
     def __init__(
         self, name: str, children: list[py_trees.behaviour.Behaviour]
     ) -> None:
         super().__init__(name=name, memory=False, children=children)
-        self.logger = node_logger(self)  # type: ignore[assignment]
+        self.logger = node_logger(self)
 
     def setup(self, **kwargs: Any) -> None:
         """Register read access to the BTBridge ``datalayer`` key."""
@@ -96,23 +97,29 @@ class ActTransaction(py_trees.composites.Sequence):
             key="datalayer", access=py_trees.common.Access.READ
         )
 
-    def _datalayer(self) -> CasePersistence | None:
+    def _datalayer(self) -> CasePersistence:
+        """The run's DataLayer.
+
+        Raises:
+            VultronWiringError: the run carries none.  An act with no store
+                to hold its writes is a composition fault, never a refusal
+                (BTND-09-004).
+        """
         blackboard = getattr(self, "_blackboard", None)
-        if blackboard is None:
-            return None
-        try:
-            return cast(CasePersistence | None, blackboard.datalayer)
-        except KeyError:
-            return None
+        datalayer = (
+            value_if_set(blackboard, "datalayer")
+            if blackboard is not None
+            else None
+        )
+        if datalayer is None:
+            raise VultronWiringError(
+                f"{self.name}: the run carries no DataLayer, so the act has"
+                " no transaction to run in"
+            )
+        return cast(CasePersistence, datalayer)
 
     def tick(self) -> Iterator[py_trees.behaviour.Behaviour]:
         datalayer = self._datalayer()
-        if datalayer is None:
-            self.feedback_message = "DataLayer not found in blackboard"
-            self.logger.error("%s: %s", self.name, self.feedback_message)
-            self.stop(Status.FAILURE)
-            yield self
-            return
         try:
             with datalayer.transaction():
                 yield from self._tick_children()
@@ -219,8 +226,14 @@ def received_act_stage(
     act: list[py_trees.behaviour.Behaviour],
     case_id: str | None,
     exemption: OneActExemption | None,
+    *,
+    commits: bool | None = None,
 ) -> list[py_trees.behaviour.Behaviour]:
     """The guarded commit and the effects after it, as one act by default.
+
+    *commits* says whether the tree commits to a case; it defaults to
+    whether *case_id* names one, and a tree whose lookup publishes its case
+    passes ``True`` (BT-25-009).
 
     A tree that commits to *case_id* runs its commit and every effect after
     it in one ``ActTransaction`` named ``{name}Act``: the act's own entry and
@@ -233,6 +246,8 @@ def received_act_stage(
             ``ONE_ACT_EXEMPTIONS``, or it exempts a tree that commits to no
             case and so has no act to run outside of.
     """
+    if commits is None:
+        commits = case_id is not None
     if exemption is not None:
         where = f"create_receive_activity_tree({name})"
         require_registered(
@@ -243,13 +258,13 @@ def received_act_stage(
             registry_name="ONE_ACT_EXEMPTIONS",
             spec_id="CLP-07-024",
         )
-        if case_id is None:
+        if not commits:
             raise VultronWiringError(
                 f"{where}: one-act exemption {exemption.name!r} exempts a"
                 " tree that commits to no case; drop it (CLP-07-024)"
             )
         return act
-    if case_id is None:
+    if not commits:
         return act
     return [ActTransaction(name=f"{name}Act", children=act)]
 

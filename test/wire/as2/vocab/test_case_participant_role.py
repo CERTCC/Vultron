@@ -26,7 +26,7 @@ from vultron.wire.as2.vocab.objects.case_participant_role import (
 
 
 @pytest.mark.parametrize("raw", ["vendor", "VENDOR", CVDRole.VENDOR])
-def test_role_parses_live_values(raw):
+def test_role_parses_live_values(raw: CVDRole | str) -> None:
     """A live role parses whatever its case, or as the enum member."""
     role = as_CaseParticipantRole.model_validate(
         with_times(as_CaseParticipantRole, {"role": raw})
@@ -34,7 +34,7 @@ def test_role_parses_live_values(raw):
     assert role is CVDRole.VENDOR
 
 
-def test_offering_the_former_finder_role_is_refused():
+def test_offering_the_former_finder_role_is_refused() -> None:
     """An inbound offer of 'finder' is refused as an invalid value (ADR-0175)."""
     with pytest.raises(ValidationError) as excinfo:
         as_CaseParticipantRole.model_validate(

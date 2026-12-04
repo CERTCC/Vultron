@@ -28,7 +28,7 @@ models from an upstream checkout and compare them with the committed ones.
 
 Usage::
 
-    uv run csaf-models            # rewrite vultron/wire/csaf/models/
+    uv run csaf-models            # rewrite vultron/core/models/csaf/
     uv run csaf-models --check    # exit 1 when the committed models are stale
 """
 
@@ -113,7 +113,7 @@ def schema_refs(node: object) -> Iterator[str]:
 def _header(pin: CsafPin) -> str:
     return (
         f"{GENERATED_MARKER} from the pinned local copy of\n"
-        f"# CSAF 2.1 draft {pin.draft_stage}, commit {pin.short_commit} of\n"
+        f"# CSAF 2.1 {pin.draft_stage}, commit {pin.short_commit} of\n"
         f"# {pin.repository}.\n"
         "# Do not edit by hand (CSAF-05-003)."
     )
@@ -275,7 +275,7 @@ def _ruff(args: Sequence[str], name: str, text: str) -> str:
 def _ruff_clean(name: str, text: str) -> str:
     """Apply the repository's ruff fixes and formatting to one generated module.
 
-    The models are linted like every other tracked file (ADR-0094), so the
+    The models are linted like every other tracked file (ADR-0221), so the
     committed text is the generator's output after ``ruff check --fix`` and
     ``ruff format``, under the repository's own ruff configuration.
     """

@@ -27,7 +27,7 @@ Pull Request's first push, a fix commit, a conflict merge — runs the test set
 `targeted-tests` derives from a diff (PAD-18-001, PAD-18-002, PAD-18-015). No
 local gate runs the whole unit or integration suite: CI runs both on every
 push, faster than a 2-CPU slot does, and GitHub's required `CI gate` refuses
-the merge until that run passes (PAD-18-003, PAD-18-008, ADR-0209). The gate
+the merge until that run passes (PAD-18-003, PAD-18-008, ADR-0221). The gate
 command is in § "The Targeted Gate" below.
 
 | Run | Command |
@@ -73,17 +73,28 @@ so the table above holds, plus one row:
 `auto` to the container's cgroup CPU and memory limits
 (`test/support/xdist_workers.py`): a worktree slot is capped by `SLOT_CPUS`
 and `SLOT_MEMORY` (`start-dev.sh`), while `nproc` reports every host core, and
-twelve workers in a 2-CPU, 6 GiB slot were OOM-killed mid-run. Set
-`PYTEST_XDIST_AUTO_NUM_WORKERS` to override. Drop `-n auto` (or pass `-n 0`)
-for a single-file run while writing it, where starting workers costs more
+twelve workers in a 2-CPU, 6 GiB slot were OOM-killed mid-run.
+
+A run takes one agent's share, not the whole container. The setting
+`VULTRON_AGENTS_PER_CONTAINER` (default 1) divides the limits, and a reserve for
+the agent's own processes comes off each share. When you were told how many
+agents share the container, start the gate command with
+`export VULTRON_AGENTS_PER_CONTAINER=<N>;`, so the `eval`'d pytest inherits it. A
+bare `VAR=N logs=...` sets a shell variable that pytest never sees (#6797).
+
+Set `PYTEST_XDIST_AUTO_NUM_WORKERS` to override both. Drop `-n auto` (or pass
+`-n 0`) for a single-file run while writing it, where starting workers costs more
 than it saves.
 
 ## The Targeted Gate
 
 Every local test gate is this command. `targeted-tests` derives the set from
-a diff: the test files that import a changed symbol, the mirror test file of
-each changed module, each changed test file, and always `test/architecture/`
-and `test/metadata/` (PAD-18-002).
+a diff, and the set holds only the change's own tests: the test files that
+import a changed symbol, the mirror test file of each changed module, and each
+changed test file (PAD-18-002). No directory is selected whole.
+`test/architecture/` and `test/metadata/` hold whole-repo rules (ratchets,
+spec links, docs and skill checks), and they run on CI, which runs every
+directory in full. A changed test file inside either one is still selected.
 
 ```bash
 logs="/tmp/vultron-$(basename "$(git rev-parse --show-toplevel)")"  # one set per worktree
@@ -99,8 +110,14 @@ and the block's final `(exit $rc)` would report the gate's status — a passing
 
 The printed command starts with `run-heavy.py`, so the gate takes one of the
 host's heavy-check slots, and then runs under the wall-clock ceiling. It
-carries `-m ""`, so integration-marked tests among the selected files are not
-deselected by the `addopts` default (PAD-18-011).
+carries `-m 'not ci_only'`, so integration-marked tests among the selected
+files are not deselected by the `addopts` default (PAD-18-011), and the tests
+that cannot fit their time or memory budget are left to CI (TB-14-013).
+
+When no test maps to the diff (a script outside `vultron/`, a module nothing
+imports), the set is empty. `--pytest` then prints an `echo` that says so and
+exits 0, never a path-free `pytest`, and stderr names the unmapped paths. The
+gate passes with no test run, and CI covers the change.
 
 Where it runs, with the scope each one passes:
 
@@ -117,18 +134,19 @@ with no test run at all, and its `Suite runs:` counts both start at zero
 (PAD-18-006, PAD-18-010, PAD-18-016).
 
 **No scope escalates it.** Whatever paths the diff touches, the printed
-command names files (PAD-18-003). When the diff includes shared test
+command names files, or is the no-test `echo` when no file maps; it is never
+a path-free `pytest` (PAD-18-003). When the diff includes shared test
 infrastructure — `conftest.py`, `pyproject.toml`, `uv.lock`,
 `vultron/__init__.py`, or a test fixture, factory, helper or data file —
 `targeted-tests` names that path on stderr as one no targeted set bounds, and
-the gate is the set it could select plus the always-selected directories
-(PAD-18-012). CI's required full run covers the reach beyond it. An
-integration-bearing path is gated by its importers like any other
-(ADR-0209).
+the gate is the set it could select (PAD-18-012). CI's required full run
+covers the reach beyond it. An integration-bearing path is gated by its
+importers like any other (ADR-0221).
 
 `targeted-tests` cannot see CI: when the fix is for a CI failure in a test
-outside the printed set, append that test's file to the printed command
-(PAD-18-013).
+outside the printed set, pass that test's file to `--add` (PAD-18-013).
+Do not append it to the printed command: on an empty set that command is an
+`echo`, which prints the path, runs nothing and exits 0.
 
 ## Constraints
 
@@ -139,7 +157,7 @@ outside the printed set, append that test's file to the printed command
   *last* stage's status, so `… | tail`, `… | tee … | tail`, `… | head`, and
   `… | wc` all report 0 no matter how pytest exited — a killed or failed run
   reads as success. This applies to every gate command (`pytest`, `mkdocs
-  build --strict`, `ruff`, `mypy`, `markdownlint`), not just pytest, and to
+  build --strict`, `ruff`, `pyright-changed`, `markdownlint`), not just pytest, and to
   the bare `2>&1 | tail -5` form as much as to `tee | tail`.
   Redirect, capture `$?`, then re-raise it:
 
@@ -153,9 +171,10 @@ outside the printed set, append that test's file to the printed command
   passing-looking tail above a non-zero `exit:`. Trust the code.
 - `filterwarnings = ["error"]` in `pyproject.toml` — warnings are test errors; fix root
   cause, do not suppress.
-- Integration tests are excluded from the default interactive run by
-  `addopts = "-m 'not integration'"`. Keep the gate's `-m ""` so
-  integration-marked tests among the selected files still run (PAD-18-011).
+- Integration and `ci_only` tests are excluded from the default interactive run
+  by `addopts = "-m 'not integration and not ci_only'"`. Keep the gate's
+  `-m 'not ci_only'` so integration-marked tests among the selected files still
+  run (PAD-18-011). Re-run a `ci_only` test by hand with `-m ""`.
 - Treat all failures as branch-owned by default; clean-base proof is required before
   classifying as pre-existing.
 - **Never re-run the gate to get more output.** Full pytest output is written

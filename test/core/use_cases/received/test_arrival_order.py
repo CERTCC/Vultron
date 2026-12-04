@@ -38,6 +38,7 @@ from test.support.future_dates import days_from_now
 from test.support.ledger import ledger_entries
 from test.support.ledger_rebuild import case_file_differences
 from test.support.objects import authored_at, make
+from test.support.received import MakePayload
 from test.support.relayed_invite import (
     COORD,
     INVITEE,
@@ -56,6 +57,7 @@ from vultron.adapters.outbox_sealed_body import (
     read_sealed_body_dict,
 )
 from vultron.core.models.case_participant import CaseParticipant
+from vultron.core.models.embargo_termination import EmbargoTermination
 from vultron.core.models.use_case_result import (
     HandlerDisposition,
     HandlerResult,
@@ -65,7 +67,6 @@ from vultron.core.states.cs import CS_pxa
 from vultron.core.states.em import EM
 from vultron.core.states.embargo_register import (
     EmbargoRegisterStatus,
-    TerminationReason,
 )
 from vultron.core.states.participant_embargo_consent import (
     EmbargoConsentState,
@@ -77,13 +78,13 @@ from vultron.core.use_cases.received.embargo import (
 from vultron.enums.roles import CVDRole
 from vultron.wire.as2.factories import (
     add_note_to_case_activity,
-    announce_embargo_activity,
     em_propose_embargo_activity,
-    remove_embargo_from_case_activity,
     rm_close_case_activity,
+    terminate_embargo_activity,
     withdraw_from_embargo_activity,
 )
 from vultron.wire.as2.vocab.base.objects.activities.base import as_Activity
+from vultron.wire.as2.vocab.base.objects.activities.transitive import as_Invite
 from vultron.wire.as2.vocab.base.objects.object_types import as_Note
 from vultron.wire.as2.vocab.objects.embargo_event import as_EmbargoEvent
 
@@ -103,9 +104,9 @@ def _bodies_for(net: LedgerNetwork, recipient: str) -> list[dict[str, Any]]:
 
 
 def _entry(body: dict[str, Any]) -> dict[str, Any]:
-    """The ``CaseLedgerEntry`` an ``Announce`` carries, or ``{}``."""
+    """The ``CaseLedgerEntry`` an ``Add`` carries, or ``{}``."""
     obj = body.get("object")
-    if body.get("type") != "Announce" or not isinstance(obj, dict):
+    if body.get("type") != "Add" or not isinstance(obj, dict):
         return {}
     return obj if obj.get("type") == "CaseLedgerEntry" else {}
 
@@ -154,7 +155,7 @@ class TestRevisionInvitePermutations:
     """The revision Invite races its own ledger entries (EP-09-002, SYNC-19).
 
     A revision proposal reaches a participant as three related units: the
-    ``Announce`` of the proposal entry (its ``PROPOSE`` register step); the
+    ``Add`` of the proposal entry (its ``PROPOSE`` register step); the
     relayed ``Invite(EmbargoEvent)``; and the rest of the act's entries in
     chain order, which end with the entry recording the Invite's emission to
     that participant.  Each of the six orders of the three is delivered, and
@@ -256,7 +257,7 @@ class TestRevisionInvitePermutations:
 @pytest.mark.spec("SYNC-19-001")
 @pytest.mark.spec("EP-09-005")
 def test_owner_answer_to_first_proposal_does_not_depend_on_its_entry(
-    make_payload,
+    make_payload: Callable[..., Any],
 ) -> None:
     """The owner's answer is the same whether the PROPOSE entry came first.
 
@@ -276,19 +277,21 @@ def test_owner_answer_to_first_proposal_does_not_depend_on_its_entry(
         )
         if entry_first:
             # The proposal's ledger entry is its PROPOSE register step.
-            propose(case, embargo.id_)
+            propose(case, embargo)
             dl.save(case)
         deliver_relayed_invite(dl, case, embargo, make_payload)
         answers[entry_first] = answers_in_outbox(dl, INVITEE)
         # One in-memory store per actor id: close it before the next order.
         dl.close()
 
-    # The owner's acceptance is its activation for the case (ADR-0180).
-    assert answers[False] == ["Add"]
+    # The owner's acceptance is its activation for the case (ADR-0199).
+    assert answers[False] == ["Update"]
     assert answers[True] == answers[False]
 
 
-def _apply_decision(dl: Any, case_id: str, embargo_id: str) -> None:
+def _apply_decision(
+    dl: SqliteDataLayer, case_id: str, embargo_id: str
+) -> None:
     """Apply the PROPOSE and ACTIVATE entries for *embargo_id* to a replica."""
     stored = dl.read_case(case_id)
     assert stored is not None
@@ -300,7 +303,7 @@ def _apply_decision(dl: Any, case_id: str, embargo_id: str) -> None:
 @pytest.mark.spec("SYNC-19-001")
 @pytest.mark.spec("EP-08-003")
 def test_late_relayed_invite_leaves_the_same_proposal_index(
-    make_payload,
+    make_payload: Callable[..., Any],
 ) -> None:
     """The proposal index ends the same whether the Invite came first."""
     indexes = {}
@@ -333,7 +336,7 @@ def test_late_relayed_invite_leaves_the_same_proposal_index(
 
 
 def _deliver(
-    dl: SqliteDataLayer, invite: Any, make_payload: Any
+    dl: SqliteDataLayer, invite: as_Invite, make_payload: MakePayload
 ) -> HandlerResult:
     """Deliver one relayed *invite* to ``INVITEE``, as often as called."""
     return run_in_act(
@@ -351,7 +354,7 @@ def _deliver(
 @pytest.mark.spec("SYNC-19-001")
 @pytest.mark.parametrize("invite_first", [True, False])
 def test_a_redelivered_relayed_invite_is_answered_once(
-    make_payload, invite_first: bool
+    make_payload: Callable[..., Any], invite_first: bool
 ) -> None:
     """One Invite, delivered twice around its decision, gets one Accept.
 
@@ -397,7 +400,7 @@ def test_a_redelivered_relayed_invite_is_answered_once(
 @pytest.mark.spec("ID-04-004")
 @pytest.mark.spec("CM-18-003")
 def test_an_invite_redelivered_after_a_changed_answer_sends_no_accept(
-    make_payload,
+    make_payload: Callable[..., Any],
 ) -> None:
     """Accept, then the invitee's own Reject, then the Invite again: no Accept.
 
@@ -440,7 +443,7 @@ def test_an_invite_redelivered_after_a_changed_answer_sends_no_accept(
 @pytest.mark.spec("ID-04-004")
 @pytest.mark.spec("EMB-01-002")
 def test_an_invite_redelivered_after_its_pxa_refusal_is_refused_once(
-    make_payload,
+    make_payload: Callable[..., Any],
 ) -> None:
     """P/X/A set: the Invite's automatic Reject is one activity, sent once.
 
@@ -486,7 +489,7 @@ def test_an_invite_redelivered_after_its_pxa_refusal_is_refused_once(
 @pytest.mark.spec("SYNC-19-002")
 @pytest.mark.spec("CM-31-042")
 def test_paused_signatory_ending_notices_converge_in_either_order() -> None:
-    """``Announce(R1)`` then ``Remove(R1)`` ends the same in either order."""
+    """The activation and termination ``Announce`` of R1 end the same in either order."""
     outcomes = {}
     for announce_first in (True, False):
         replica = notices._Replica(notices.REMOVED)
@@ -496,21 +499,18 @@ def test_paused_signatory_ending_notices_converge_in_either_order() -> None:
             context=notices.CASE_ID,
             end_time=days_from_now(30),
         )
-        announce = announce_embargo_activity(
-            revision,
-            context=notices.CASE_ID,
-            actor=notices.MANAGER,
-            to=[replica.actor_id],
-            at=authored_at(),
+        announce = notices._announced_activation(
+            revision, notices.MANAGER, replica
         )
-        remove = remove_embargo_from_case_activity(
-            revision,
-            origin=notices.CASE_ID,
-            context=notices.CASE_ID,
-            actor=notices.MANAGER,
-            to=[replica.actor_id],
-            reason=TerminationReason.EARLY,
-            at=authored_at(),
+        remove = notices._announced(
+            terminate_embargo_activity(
+                revision,
+                EmbargoTermination.other(),
+                context=notices.CASE_ID,
+                actor=notices.MANAGER,
+                at=authored_at(),
+            ),
+            to=replica.actor_id,
         )
         for activity in (
             (announce, remove) if announce_first else (remove, announce)
@@ -521,8 +521,7 @@ def test_paused_signatory_ending_notices_converge_in_either_order() -> None:
             case.current_status.em.state,
             case.active_embargo_id,
             tuple(
-                (entry.embargo_id, entry.status)
-                for entry in case.embargo_register
+                (entry.id_, entry.status) for entry in case.embargo_register
             ),
             tuple(
                 (row.embargo_id, row.state)

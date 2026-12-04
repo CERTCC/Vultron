@@ -28,7 +28,7 @@ from vultron.errors import (
 )
 
 
-def _create_graph():
+def _create_graph() -> nx.DiGraph:
     states = valid_states()
 
     G = nx.DiGraph()
@@ -47,7 +47,7 @@ def _create_graph():
     return G
 
 
-def _diffstate(s1, s2):
+def _diffstate(s1: str, s2: str) -> str | None:
     """returns the transition between s1 and s2"""
     try:
         is_valid_transition(s1, s2)

@@ -103,7 +103,7 @@ def _trigger(request: TriggerRequest[ResultT_co]) -> ResultT_co:
     """The one-method driving port's shape (UCORG-05-006), minus the port.
 
     Returns an instance of the bound result type so the runtime check below
-    exercises the same binding mypy and pyright resolve statically.
+    exercises the same binding pyright resolves statically.
     """
     result_cls = result_type_of(type(request))
     sample: dict[str, dict[str, object]] = {
@@ -129,7 +129,7 @@ def _trigger(request: TriggerRequest[ResultT_co]) -> ResultT_co:
 
 
 def test_static_binding_resolves_each_verbs_result_without_a_cast() -> None:
-    """mypy and pyright resolve ``ResultT_co`` through ``_trigger`` alone.
+    """pyright resolves ``ResultT_co`` through ``_trigger`` alone.
 
     ``assert_type`` is checked by both type checkers and is a no-op at runtime;
     the ``isinstance`` lines confirm the runtime value agrees with the type.
@@ -294,6 +294,10 @@ def test_every_core_request_adds_actor_id_to_a_body_model(
         # The edge's reading of the body's JSON object, so core judges the
         # CSAF document without importing wire (CSAF-04-009, ARCH-01-001).
         "SubmitReportTriggerRequest": {"csaf_document"},
+        # The edge's reading of the case's original report, so core builds
+        # the invitee's report statements without importing wire
+        # (CSAF-02-008, ARCH-01-001).
+        "InviteActorToCaseTriggerRequest": {"claims_readings"},
     }
     assert own <= allowed_extras.get(request_cls.__name__, set()), (
         f"{request_cls.__name__} declares fields its body model does not:"
@@ -336,11 +340,10 @@ def test_end_time_validator_is_declared_once() -> None:
 
 @pytest.mark.parametrize("model", _END_TIME_MODELS, ids=lambda m: m.__name__)
 def test_end_time_rejects_a_naive_datetime(model: type[BaseModel]) -> None:
+    naive = datetime(2099, 12, 1)  # noqa: DTZ001 — deliberately naive
+    payload = with_times(model, _end_time_payload(model, naive))
     with pytest.raises(ValidationError, match="timezone-aware"):
-        naive = datetime(2099, 12, 1)  # noqa: DTZ001 — deliberately naive
-        model.model_validate(
-            with_times(model, _end_time_payload(model, naive))
-        )
+        model.model_validate(payload)
 
 
 @pytest.mark.spec("CS-13-002")

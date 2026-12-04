@@ -46,6 +46,9 @@ from test.support.blank_strings import (
     string_leaves,
 )
 from test.support.core_vocab import import_all_core_models
+from vultron.core.models._helpers.generated_csaf import (
+    is_generated_csaf_module,
+)
 
 #: Fields where ``""`` is a documented sentinel, never a reference.  Each entry
 #: names the meaning its own field description or writer gives the blank:
@@ -84,11 +87,15 @@ def core_model_classes() -> dict[str, type[BaseModel]]:
     import_all_core_models()
     found: dict[str, type[BaseModel]] = {}
     for module_name, module in list(sys.modules.items()):
-        if not module_name.startswith("vultron.core.models"):
+        if not module_name.startswith(
+            "vultron.core.models"
+        ) or is_generated_csaf_module(module_name):
             continue
         for _, obj in inspect.getmembers(module, inspect.isclass):
-            if issubclass(obj, BaseModel) and obj.__module__.startswith(
-                "vultron.core.models"
+            if (
+                issubclass(obj, BaseModel)
+                and obj.__module__.startswith("vultron.core.models")
+                and not is_generated_csaf_module(obj.__module__)
             ):
                 found[obj.__qualname__] = obj
     return found
@@ -161,9 +168,10 @@ def test_the_scan_covers_the_fields_3877_named() -> None:
         "actor_participant_index",
         "parent_cases",
     } <= set(string_fields(classes["VulnerabilityCase"]))
-    assert {"embargo", "replaces"} <= set(
-        string_fields(classes["EmbargoRegisterEntry"])
+    assert {"replaces", "context"} <= set(
+        string_fields(classes["EmbargoEvent"])
     )
+    assert "caused_by" in string_fields(classes["EmbargoTermination"])
     # The AS2 reference properties #3894 retyped from ``Any`` on the root.
     assert {
         "context",

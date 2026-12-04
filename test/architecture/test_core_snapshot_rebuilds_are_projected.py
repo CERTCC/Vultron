@@ -49,10 +49,10 @@ _NOT_A_SNAPSHOT_EXEMPTIONS: dict[tuple[str, str], str] = {
     ): "validates a profile from the attributes of a model already in hand;"
     " no snapshot is read",
     (
-        "vultron/core/models/report_claims.py",
-        "_derive_id_and_outcomes",
-    ): "validates the record's own claims reading to derive its id; no"
-    " snapshot is read",
+        "vultron/core/use_cases/triggers/case/product_offer.py",
+        "_product",
+    ): "builds a product from a trigger request's validated fields;"
+    " no snapshot is read",
     (
         "vultron/core/models/embargo_event.py",
         "with_subject",
@@ -62,9 +62,13 @@ _NOT_A_SNAPSHOT_EXEMPTIONS: dict[tuple[str, str], str] = {
         "for_actor",
     ): "revalidates this row's own dump with its attribution set",
     (
-        "vultron/core/models/embargo_register/step.py",
-        "_entry_after",
-    ): "revalidates this entry's own dump with the change applied",
+        "vultron/core/models/preview_object.py",
+        "to_loose",
+    ): "revalidates an object's own dump into its loose form (ADR-0217)",
+    (
+        "vultron/core/models/embargo_event.py",
+        "with_register_state",
+    ): "revalidates this embargo's own dump with its register state set",
     (
         "vultron/core/models/case_ledger/record.py",
         "_compute_entry_hash",

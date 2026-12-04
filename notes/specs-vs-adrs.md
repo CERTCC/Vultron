@@ -266,9 +266,10 @@ only) and `revision` (bumped per material edit) (MS-14-008). The timers run from
 A **test-verified dependent** is a requirement that cites the ADR in `adr:` and
 whose verification names a test file that exists (not one that passes). The PR
 that creates the first one sets the ADR to `accepted-provisional` in the same
-change (MS-14-010). Status only moves forward; a promotion ahead of the computed
-epoch needs a `status_override:` the PR adds or changes (MS-14-029). Agents
-implement against `proposed` ADRs; the mandatory human touch is the epoch-2 ask.
+change (MS-14-010). A status moves back, or ahead of the computed epoch, only with
+a `status_override:` the PR adds or changes (MS-14-012, MS-14-029). Agents
+implement against `proposed` ADRs; the mandatory human touch is the epoch-2 ask,
+a queued item that holds its PR (PAD-21-009).
 
 **Edit tiers.** Editorial fixes and append-only annotations are allowed in any
 epoch and change neither `updated` nor `revision`. A clarification after epoch 1

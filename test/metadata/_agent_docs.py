@@ -15,10 +15,20 @@
 Shared by the modules that ask what a written command does:
 ``test_gate_ceiling.py`` (the gate's ceiling, its heavy-check slot, and that
 no gate runs the whole suite) and ``test_draft_pr_wiring.py`` (the draft life
-cycle of a Pull Request).
+cycle of a Pull Request), and the modules that read a skill's numbered
+workflow steps (``test_claim_scripts.py``, ``test_deciding_and_queuing.py``).
 """
 
 from __future__ import annotations
+
+
+def skill_steps(text: str) -> dict[str, str]:
+    """A skill's ``### N.`` workflow steps, keyed by number, as written."""
+    steps: dict[str, str] = {}
+    for chunk in text.split("\n### ")[1:]:
+        number, _, body = chunk.partition(".")
+        steps[number.strip()] = body
+    return steps
 
 
 def code_lines(text: str) -> list[str]:

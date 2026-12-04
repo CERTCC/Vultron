@@ -15,26 +15,26 @@ import unittest
 import vultron.wire.as2.vocab.examples.vocab_examples as examples
 from vultron.wire.as2.vocab.base.objects.activities.base import as_Activity
 from vultron.wire.as2.vocab.base.objects.activities.transitive import (
-    as_Announce,
+    as_Add,
     as_Reject,
 )
 from vultron.wire.as2.vocab.objects.case_ledger_entry import as_CaseLedgerEntry
 
 
 class TestVocabSyncExamples(unittest.TestCase):
-    def test_announce_case_ledger_entry(self):
-        activity = examples.announce_case_ledger_entry()
-        self.assertIsInstance(activity, as_Activity)
-        self.assertIsInstance(activity, as_Announce)
-        self.assertEqual(activity.type_, "Announce")
-        self.assertIsInstance(activity.object_, as_CaseLedgerEntry)
-        self.assertTrue(activity.actor)
+    def test_add_case_ledger_entry(self) -> None:
+        activity = examples.add_case_ledger_entry()
+        assert isinstance(activity, as_Activity)
+        assert isinstance(activity, as_Add)
+        assert activity.type_ == "Add"
+        assert isinstance(activity.object_, as_CaseLedgerEntry)
+        assert activity.actor
 
-    def test_reject_case_ledger_entry(self):
+    def test_reject_case_ledger_entry(self) -> None:
         activity = examples.reject_case_ledger_entry()
-        self.assertIsInstance(activity, as_Activity)
-        self.assertIsInstance(activity, as_Reject)
-        self.assertEqual(activity.type_, "Reject")
-        self.assertIsInstance(activity.object_, as_CaseLedgerEntry)
-        self.assertTrue(activity.actor)
-        self.assertTrue(activity.context)
+        assert isinstance(activity, as_Activity)
+        assert isinstance(activity, as_Reject)
+        assert activity.type_ == "Reject"
+        assert isinstance(activity.object_, as_CaseLedgerEntry)
+        assert activity.actor
+        assert activity.context

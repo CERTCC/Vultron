@@ -20,7 +20,7 @@ which nested objects to collapse to an id and which to keep as snapshots.
 """
 
 from functools import cache, lru_cache
-from typing import Any, get_args
+from typing import get_args
 
 from pydantic import BaseModel
 
@@ -43,7 +43,7 @@ from vultron.wire.as2.vocab.base.objects.activities.transitive import (
 from vultron.wire.as2.vocab.base.objects.base import as_Object
 
 
-def _is_generic_object_ref(annotation: Any) -> bool:
+def _is_generic_object_ref(annotation: object) -> bool:
     """True when *annotation* is a reference to the *generic* ``as_Object``.
 
     The generic AS2 object-reference alias ``as_ObjectRef`` expands to
@@ -122,7 +122,7 @@ def object_ref_fields(cls: type[BaseModel]) -> frozenset[str]:
 # string for two independent reasons:
 #
 # 1. Technical: Activities may not have independent DataLayer records (e.g. a
-#    reconstituted Offer in the validate-report path, a CaseLedgerEntry inside
+#    received Offer in the validate-report path (DL-06-006), a CaseLedgerEntry inside
 #    an Announce envelope), so dehydrating them would make rehydration
 #    impossible on read-back and cause AKM-03-003 outbox-gate failures.
 #

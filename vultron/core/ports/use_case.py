@@ -52,6 +52,8 @@ class UseCase(Protocol):
       ``HandlerResult.skipped()``.
     """
 
-    def __init__(self, dl: Any, request: Any) -> None: ...
+    # Each use case narrows ``dl`` and ``request`` to its own port and event
+    # type; a parameter is contravariant, so only ``Any`` admits them all.
+    def __init__(self, dl: Any, request: Any) -> None: ...  # noqa: ANN401
 
     def execute(self) -> UseCaseResult: ...

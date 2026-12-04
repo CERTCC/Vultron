@@ -85,7 +85,7 @@ def _declare_accepted_body(net: LedgerNetwork, sender: str) -> dict[str, Any]:
                 attributed_to=sender,
                 rm=RmDimension(state=RM.ACCEPTED),
             ),
-            target=make(
+            participant=make(
                 as_CaseParticipant,
                 id_=record.id_,
                 context=CASE_ID,
@@ -142,7 +142,7 @@ def _case_announces(net: LedgerNetwork) -> list[dict[str, Any]]:
 @pytest.mark.spec("ID-02-003")
 @pytest.mark.spec("ID-05-003")
 @pytest.mark.spec("HP-01-003")
-def test_a_redelivered_engage_queues_no_second_case_announce():
+def test_a_redelivered_engage_queues_no_second_case_announce() -> None:
     """The second ``Join`` adds no outbox item and no object (#5006 AC-1).
 
     The first delivery records the sender's ``ACCEPTED`` and announces the
@@ -159,7 +159,8 @@ def test_a_redelivered_engage_queues_no_second_case_announce():
     entries_after_first = [e.id_ for e in ledger_entries(dl, CASE_ID)]
     # Preconditions: the first delivery did reach the CASE_MANAGER's effects.
     status = net.record(MANAGER, BYSTANDER).participant_status
-    assert status is not None and status.rm.state is RM.ACCEPTED
+    assert status is not None
+    assert status.rm.state is RM.ACCEPTED
     assert _case_announces(net), "precondition: the first delivery announced"
 
     second = _deliver(net, body)
@@ -186,7 +187,7 @@ def test_a_redelivered_engage_queues_no_second_case_announce():
 
 @pytest.mark.spec("ID-05-003")
 @pytest.mark.spec("HP-01-003")
-def test_a_restated_engage_under_a_fresh_id_announces_nothing_again():
+def test_a_restated_engage_under_a_fresh_id_announces_nothing_again() -> None:
     """A restated ``Join`` is judged on its effect, not on its id (ID-05-003).
 
     Duplicate detection and the outbox both recognize a repeat by its
@@ -221,7 +222,9 @@ def test_a_restated_engage_under_a_fresh_id_announces_nothing_again():
 
 @pytest.mark.spec("RSH-08-002")
 @pytest.mark.spec("ID-05-003")
-def test_an_engage_confirming_an_already_declared_move_announces_nothing():
+def test_an_engage_confirming_an_already_declared_move_announces_nothing() -> (
+    None
+):
     """One move declared twice announces once (RSH-08-002).
 
     An act and a status declaration for the same move both arrive, in either
@@ -232,7 +235,7 @@ def test_an_engage_confirming_an_already_declared_move_announces_nothing():
 
     The participants still learn the move.  Every change the CASE_MANAGER
     makes to the case file is its own ledger entry and the fan-out carries it
-    as ``Announce(CaseLedgerEntry)`` (CM-06-001, CLP-07-013, SYNC-02-003);
+    as ``Add(CaseLedgerEntry)`` (CM-06-001, CLP-07-013, SYNC-02-003);
     the full-case copy is what the restatement does not repeat.
     """
     net = LedgerNetwork(CASE_ID)
@@ -242,9 +245,9 @@ def test_an_engage_confirming_an_already_declared_move_announces_nothing():
     # (RSH-01-002) whose conservative default is expected to change
     # (RSH-07-004), and this test must not pin it.
     status = net.record(MANAGER, BYSTANDER).participant_status
-    assert status is not None and status.rm.state is RM.ACCEPTED, (
-        "precondition: the declaration recorded the sender's ACCEPTED"
-    )
+    failure = "precondition: the declaration recorded the sender's ACCEPTED"
+    assert status is not None, failure
+    assert status.rm.state is RM.ACCEPTED, failure
     announces_after_declaration = len(_case_announces(net))
 
     engaged = _deliver(net, _engage_body(net, BYSTANDER))

@@ -21,6 +21,8 @@ CaseParticipant.participant_status RM state, reflecting the
 participant-specific nature of the RM state machine.
 """
 
+from collections.abc import Iterator
+
 import pytest
 from py_trees.common import Status
 
@@ -35,6 +37,8 @@ from vultron.adapters.driven.trigger_activity_adapter import (
     TriggerActivityAdapter,
 )
 from vultron.adapters.driven.wire_render.as2 import As2WireRenderAdapter
+from vultron.core.behaviors.act_key_scope import seeded_value
+from vultron.core.behaviors.act_keys import SENDER_ID
 from vultron.core.behaviors.bridge import BTBridge
 from vultron.core.behaviors.case.nodes.refusal_stage import (
     PreconditionGuardStage,
@@ -49,6 +53,7 @@ from vultron.core.behaviors.report.prioritize_tree import (
     create_engage_case_tree,
     create_prioritize_subtree,
 )
+from vultron.core.behaviors.sender_guard import composed_sender_guard_in
 from vultron.core.models.activity import VultronActivity
 from vultron.core.models.actor import VultronService
 from vultron.core.models.base import CoreObject
@@ -68,6 +73,9 @@ from vultron.core.use_cases.received.case.engage_defer import (
     EngageCaseReceivedUseCase,
 )
 from vultron.enums.roles import CVDRole
+from vultron.wire.as2.vocab.base.objects.activities.transitive import (
+    as_TransitiveActivity,
+)
 
 DEFER_RULE = DeferCaseReceivedUseCase.sender_entitlement
 
@@ -160,18 +168,20 @@ def _make_defer_request(
 
 
 @pytest.fixture
-def datalayer(actor_id):
+def datalayer(actor_id: str) -> SqliteDataLayer:
     """The vendor's own store — the actor almost every tree here executes as."""
     return SqliteDataLayer("sqlite:///:memory:", actor_id=actor_id)
 
 
 @pytest.fixture
-def actor_id():
+def actor_id() -> str:
     return "https://example.org/actors/vendor"
 
 
 @pytest.fixture
-def case_manager_datalayer(case_manager_actor_id):
+def case_manager_datalayer(
+    case_manager_actor_id: str,
+) -> Iterator[SqliteDataLayer]:
     """The case manager's own store.
 
     The split-identity test runs the tree under the case manager's identity
@@ -184,14 +194,14 @@ def case_manager_datalayer(case_manager_actor_id):
 
 
 @pytest.fixture
-def actor(datalayer, actor_id):
+def actor(datalayer: SqliteDataLayer, actor_id: str) -> VultronService:
     obj = make(VultronService, id_=actor_id, name="Vendor Co")
     datalayer.create(obj)
     return obj
 
 
 @pytest.fixture
-def report(datalayer):
+def report(datalayer: SqliteDataLayer) -> VulnerabilityReport:
     obj = make(
         VulnerabilityReport,
         id_="https://example.org/reports/CVE-2024-001",
@@ -203,7 +213,12 @@ def report(datalayer):
 
 
 @pytest.fixture
-def case_with_participant(datalayer, actor_id, actor, report):
+def case_with_participant(
+    datalayer: SqliteDataLayer,
+    actor_id: str,
+    actor: VultronService,
+    report: VulnerabilityReport,
+) -> VulnerabilityCase:
     """Case with the test actor as a CaseParticipant stored as a separate record.
 
     The participant is pre-seeded to RM.VALID so that engage/defer BTs can
@@ -229,7 +244,9 @@ def case_with_participant(datalayer, actor_id, actor, report):
 
 
 @pytest.fixture
-def case_without_participant(datalayer, report):
+def case_without_participant(
+    datalayer: SqliteDataLayer, report: VulnerabilityReport
+) -> VulnerabilityCase:
     """Case with no participants."""
     case = make(
         VulnerabilityCase,
@@ -244,7 +261,7 @@ def case_without_participant(datalayer, report):
 
 
 @pytest.fixture
-def bridge(datalayer):
+def bridge(datalayer: SqliteDataLayer) -> BTBridge:
     from typing import cast
 
     from vultron.adapters.driven.trigger_activity_adapter import (
@@ -263,7 +280,7 @@ def bridge(datalayer):
 
 
 @pytest.fixture
-def trigger_activity(datalayer):
+def trigger_activity(datalayer: SqliteDataLayer) -> TriggerActivityAdapter:
     """Standalone TriggerActivityPort for passing to tree factories."""
     from typing import cast
 
@@ -276,14 +293,18 @@ def trigger_activity(datalayer):
 
 
 @pytest.fixture
-def case_manager_actor_id():
+def case_manager_actor_id() -> str:
     return CASE_MANAGER_ID
 
 
 @pytest.fixture
 def case_with_manager(
-    datalayer, actor_id, actor, report, case_manager_actor_id
-):
+    datalayer: SqliteDataLayer,
+    actor_id: str,
+    actor: VultronService,
+    report: VulnerabilityReport,
+    case_manager_actor_id: str,
+) -> VulnerabilityCase:
     """Case with a vendor participant AND a CASE_MANAGER participant.
 
     The vendor participant is pre-seeded to RM.VALID so engage/defer BTs can
@@ -332,8 +353,12 @@ def case_with_manager(
 
 @pytest.fixture
 def case_with_manager_in_cm_store(
-    case_manager_datalayer, actor_id, actor, report, case_manager_actor_id
-):
+    case_manager_datalayer: SqliteDataLayer,
+    actor_id: str,
+    actor: VultronService,
+    report: VulnerabilityReport,
+    case_manager_actor_id: str,
+) -> VulnerabilityCase:
     """The same case as ``case_with_manager``, in the *case manager's* store.
 
     A separate fixture rather than a re-scoping of ``case_with_manager`` because
@@ -388,8 +413,8 @@ def case_with_manager_in_cm_store(
 
 @pytest.mark.spec("BT-06-002")
 def test_create_engage_case_tree_returns_sequence(
-    case_with_participant, actor_id
-):
+    case_with_participant: VulnerabilityCase, actor_id: str
+) -> None:
     tree = create_engage_case_tree(
         case_id=case_with_participant.id_,
         actor_id=actor_id,
@@ -411,8 +436,8 @@ def test_create_engage_case_tree_returns_sequence(
 
 @pytest.mark.spec("BT-06-002")
 def test_create_defer_case_tree_returns_sequence(
-    case_with_participant, actor_id
-):
+    case_with_participant: VulnerabilityCase, actor_id: str
+) -> None:
     tree = create_defer_case_tree(
         case_id=case_with_participant.id_,
         actor_id=actor_id,
@@ -431,7 +456,9 @@ def test_create_defer_case_tree_returns_sequence(
     assert len(received_stages(tree)) == 12
 
 
-def test_engage_tree_node_names(case_with_participant, actor_id):
+def test_engage_tree_node_names(
+    case_with_participant: VulnerabilityCase, actor_id: str
+) -> None:
     tree = create_engage_case_tree(
         case_id=case_with_participant.id_,
         actor_id=actor_id,
@@ -448,8 +475,13 @@ def test_engage_tree_node_names(case_with_participant, actor_id):
         "ActivityNotSeenBeforeNode",
         "ReceivedPathNode",
         "CaseOpenToExternalWrites",
-        "SenderIsParticipantNode",
+        # The guard, in the stage that answers a refused participant
+        # (CLP-10-085).
+        "SenderGuardStage",
     ]
+    guard = composed_sender_guard_in(stages[4])
+    assert guard is not None
+    assert guard.name == "SenderIsParticipantNode"
     # ... then intake records what arrived (CLP-10-017) ...
     assert stages[5].name == "IntakeReceivedActivityNode"
     # ... the CASE_MANAGER answers its ledger position (SYNC-18-007) ...
@@ -505,14 +537,17 @@ def test_engage_tree_node_names(case_with_participant, actor_id):
     # about another actor or another RM state would make the handler report a
     # redelivery that was not one (#5006).
     asked = {
-        (node._actor_id, node._target_rm)
+        # The sender each one reads is the one its scope seeds.
+        (seeded_value(node, SENDER_ID), node._target_rm)
         for node in tree.iterate()
         if isinstance(node, CheckParticipantRMState)
     }
     assert asked == {(actor_id, RM.ACCEPTED)}
 
 
-def test_defer_tree_node_names(case_with_participant, actor_id):
+def test_defer_tree_node_names(
+    case_with_participant: VulnerabilityCase, actor_id: str
+) -> None:
     tree = create_defer_case_tree(
         case_id=case_with_participant.id_,
         actor_id=actor_id,
@@ -529,8 +564,13 @@ def test_defer_tree_node_names(case_with_participant, actor_id):
         "ActivityNotSeenBeforeNode",
         "ReceivedPathNode",
         "CaseOpenToExternalWrites",
-        "SenderIsParticipantNode",
+        # The guard, in the stage that answers a refused participant
+        # (CLP-10-085).
+        "SenderGuardStage",
     ]
+    guard = composed_sender_guard_in(stages[4])
+    assert guard is not None
+    assert guard.name == "SenderIsParticipantNode"
     # ... then intake records what arrived (CLP-10-017) ...
     assert stages[5].name == "IntakeReceivedActivityNode"
     # ... the CASE_MANAGER answers its ledger position (SYNC-18-007) ...
@@ -578,11 +618,11 @@ def test_defer_tree_node_names(case_with_participant, actor_id):
 @pytest.mark.spec("RMB-13-002")
 @pytest.mark.spec("BT-03-004")
 def test_engage_case_tree_success(
-    case_manager_datalayer,
-    actor_id,
-    case_manager_actor_id,
-    case_with_manager_in_cm_store,
-):
+    case_manager_datalayer: SqliteDataLayer,
+    actor_id: str,
+    case_manager_actor_id: str,
+    case_with_manager_in_cm_store: VulnerabilityCase,
+) -> None:
     """EngageCaseBT records the sender's RM as ACCEPTED at the CASE_MANAGER.
 
     RSH-08-003 (#3814): the RM write is now CASE_MANAGER-gated, so the engage
@@ -612,14 +652,18 @@ def test_engage_case_tree_success(
 
     participant_id = case.actor_participant_index[actor_id]
     updated_participant = case_manager_datalayer.read(participant_id)
+    assert isinstance(updated_participant, CaseParticipant)
     latest_status = updated_participant.participant_statuses[-1]
     assert latest_status.rm.state == RM.ACCEPTED
 
 
 @pytest.mark.spec("BT-03-001")
 def test_engage_case_tree_fails_no_participant(
-    bridge, datalayer, actor_id, case_without_participant
-):
+    bridge: BTBridge,
+    datalayer: SqliteDataLayer,
+    actor_id: str,
+    case_without_participant: VulnerabilityCase,
+) -> None:
     """EngageCaseBT fails when actor has no CaseParticipant in the case."""
     request = _make_engage_request(case_without_participant, actor_id)
     tree = create_engage_case_tree(
@@ -633,7 +677,9 @@ def test_engage_case_tree_fails_no_participant(
 
 
 @pytest.mark.spec("BT-03-001")
-def test_engage_case_tree_fails_missing_case(bridge, datalayer, actor_id):
+def test_engage_case_tree_fails_missing_case(
+    bridge: BTBridge, datalayer: SqliteDataLayer, actor_id: str
+) -> None:
     """EngageCaseBT fails when the case does not exist in the datalayer."""
     case = make(
         VulnerabilityCase,
@@ -663,11 +709,11 @@ def test_engage_case_tree_fails_missing_case(bridge, datalayer, actor_id):
 @pytest.mark.spec("RMB-12-001")
 @pytest.mark.spec("BT-03-004")
 def test_defer_case_tree_success(
-    case_manager_datalayer,
-    actor_id,
-    case_manager_actor_id,
-    case_with_manager_in_cm_store,
-):
+    case_manager_datalayer: SqliteDataLayer,
+    actor_id: str,
+    case_manager_actor_id: str,
+    case_with_manager_in_cm_store: VulnerabilityCase,
+) -> None:
     """DeferCaseBT records the sender's RM as DEFERRED at the CASE_MANAGER.
 
     RSH-08-003 (#3814): the RM write is CASE_MANAGER-gated, so the defer is
@@ -695,14 +741,18 @@ def test_defer_case_tree_success(
 
     participant_id = case.actor_participant_index[actor_id]
     updated_participant = case_manager_datalayer.read(participant_id)
+    assert isinstance(updated_participant, CaseParticipant)
     latest_status = updated_participant.participant_statuses[-1]
     assert latest_status.rm.state == RM.DEFERRED
 
 
 @pytest.mark.spec("BT-03-001")
 def test_defer_case_tree_fails_no_participant(
-    bridge, datalayer, actor_id, case_without_participant
-):
+    bridge: BTBridge,
+    datalayer: SqliteDataLayer,
+    actor_id: str,
+    case_without_participant: VulnerabilityCase,
+) -> None:
     """DeferCaseBT fails when actor has no CaseParticipant in the case."""
     request = _make_defer_request(case_without_participant, actor_id)
     tree = create_defer_case_tree(
@@ -716,7 +766,9 @@ def test_defer_case_tree_fails_no_participant(
 
 
 @pytest.mark.spec("BT-03-001")
-def test_defer_case_tree_fails_missing_case(bridge, datalayer, actor_id):
+def test_defer_case_tree_fails_missing_case(
+    bridge: BTBridge, datalayer: SqliteDataLayer, actor_id: str
+) -> None:
     """DeferCaseBT fails when the case does not exist in the datalayer."""
     case = make(
         VulnerabilityCase,
@@ -744,8 +796,11 @@ def test_defer_case_tree_fails_missing_case(bridge, datalayer, actor_id):
 
 @pytest.mark.spec("BT-09-001")
 def test_engage_only_affects_target_actor(
-    case_manager_datalayer, actor_id, case_manager_actor_id, report
-):
+    case_manager_datalayer: SqliteDataLayer,
+    actor_id: str,
+    case_manager_actor_id: str,
+    report: VulnerabilityReport,
+) -> None:
     """Engaging updates only the sender's RM state, not other participants.
 
     RSH-08-003 (#3814): the RM write is CASE_MANAGER-gated, so this runs in the
@@ -823,7 +878,9 @@ def test_engage_only_affects_target_actor(
     assert result.status == Status.SUCCESS
 
     updated_a = dl.read(participant_a.id_)
+    assert isinstance(updated_a, CaseParticipant)
     updated_b = dl.read(participant_b.id_)
+    assert isinstance(updated_b, CaseParticipant)
     assert updated_a.participant_statuses[-1].rm.state == RM.ACCEPTED
     # actor_b's RM state must be unchanged (START, from default init)
     assert updated_b.participant_statuses[-1].rm.state != RM.ACCEPTED
@@ -836,11 +893,11 @@ def test_engage_only_affects_target_actor(
 
 @pytest.mark.spec("BT-09-001")
 def test_engage_case_tree_idempotent(
-    case_manager_datalayer,
-    actor_id,
-    case_manager_actor_id,
-    case_with_manager_in_cm_store,
-):
+    case_manager_datalayer: SqliteDataLayer,
+    actor_id: str,
+    case_manager_actor_id: str,
+    case_with_manager_in_cm_store: VulnerabilityCase,
+) -> None:
     """Executing EngageCaseBT twice leaves RM state ACCEPTED, no duplicate entries.
 
     RSH-08-003 (#3814): run at the CASE_MANAGER, where the gated RM write runs.
@@ -874,6 +931,7 @@ def test_engage_case_tree_idempotent(
 
     participant_id = case.actor_participant_index[actor_id]
     participant = case_manager_datalayer.read(participant_id)
+    assert isinstance(participant, CaseParticipant)
     assert participant.participant_statuses[-1].rm.state == RM.ACCEPTED
     # Second execution must NOT append a duplicate status entry
     accepted_entries = [
@@ -886,11 +944,11 @@ def test_engage_case_tree_idempotent(
 
 @pytest.mark.spec("BT-09-001")
 def test_defer_case_tree_idempotent(
-    case_manager_datalayer,
-    actor_id,
-    case_manager_actor_id,
-    case_with_manager_in_cm_store,
-):
+    case_manager_datalayer: SqliteDataLayer,
+    actor_id: str,
+    case_manager_actor_id: str,
+    case_with_manager_in_cm_store: VulnerabilityCase,
+) -> None:
     """Executing DeferCaseBT twice leaves RM state DEFERRED, no duplicate entries.
 
     RSH-08-003 (#3814): run at the CASE_MANAGER, where the gated RM write runs.
@@ -922,6 +980,7 @@ def test_defer_case_tree_idempotent(
 
     participant_id = case.actor_participant_index[actor_id]
     participant = case_manager_datalayer.read(participant_id)
+    assert isinstance(participant, CaseParticipant)
     assert participant.participant_statuses[-1].rm.state == RM.DEFERRED
     # Second execution must NOT append a duplicate status entry
     deferred_entries = [
@@ -939,11 +998,11 @@ def test_defer_case_tree_idempotent(
 
 @pytest.mark.spec("BT-09-001")
 def test_engage_case_tree_targets_constructor_actor_when_blackboard_differs(
-    case_manager_datalayer,
-    actor_id,
-    case_manager_actor_id,
-    case_with_manager_in_cm_store,
-):
+    case_manager_datalayer: SqliteDataLayer,
+    actor_id: str,
+    case_manager_actor_id: str,
+    case_with_manager_in_cm_store: VulnerabilityCase,
+) -> None:
     """TransitionRMtoAccepted uses the constructor actor_id, not the blackboard.
 
     After the #2300 fix, received-side BTs run under the CaseManager's identity
@@ -979,6 +1038,7 @@ def test_engage_case_tree_targets_constructor_actor_when_blackboard_differs(
     # Vendor's RM state must be ACCEPTED — not the CaseManager's.
     vendor_participant_id = case_with_manager.actor_participant_index[actor_id]
     updated_vendor = case_manager_datalayer.read(vendor_participant_id)
+    assert isinstance(updated_vendor, CaseParticipant)
     assert updated_vendor.participant_statuses[-1].rm.state == RM.ACCEPTED
 
     # CaseManager's participant must not have gained an RM entry.
@@ -986,6 +1046,7 @@ def test_engage_case_tree_targets_constructor_actor_when_blackboard_differs(
         case_manager_actor_id
     ]
     cm_participant = case_manager_datalayer.read(cm_participant_id)
+    assert isinstance(cm_participant, CaseParticipant)
     assert not any(
         s.rm.state == RM.ACCEPTED for s in cm_participant.participant_statuses
     ), "CaseManager must not have been incorrectly transitioned to ACCEPTED"
@@ -997,8 +1058,10 @@ def test_engage_case_tree_targets_constructor_actor_when_blackboard_differs(
 
 
 def test_create_prioritize_subtree_returns_selector(
-    case_with_participant, actor_id, trigger_activity
-):
+    case_with_participant: VulnerabilityCase,
+    actor_id: str,
+    trigger_activity: TriggerActivityAdapter,
+) -> None:
     """create_prioritize_subtree returns a Selector named PrioritizeBT.
 
     Verifies the canonical sender-side pattern (PCR-08-001): each path uses
@@ -1054,8 +1117,12 @@ def test_create_prioritize_subtree_returns_selector(
 @pytest.mark.spec("RMB-13-002")
 @pytest.mark.spec("BT-03-004")
 def test_prioritize_subtree_engages_by_default(
-    bridge, datalayer, actor_id, trigger_activity, case_with_manager
-):
+    bridge: BTBridge,
+    datalayer: SqliteDataLayer,
+    actor_id: str,
+    trigger_activity: TriggerActivityAdapter,
+    case_with_manager: VulnerabilityCase,
+) -> None:
     """PrioritizeBT engages by default (EvaluateCasePriority is always SUCCESS).
 
     Verifies:
@@ -1080,6 +1147,7 @@ def test_prioritize_subtree_engages_by_default(
     # The actor writes no status of its own (RSH-08-003, CM-23-016)
     participant_id = "https://example.org/participants/vendor-cp-002"
     updated_participant = datalayer.read(participant_id)
+    assert isinstance(updated_participant, CaseParticipant)
     assert updated_participant.participant_statuses[-1].rm.state == RM.VALID
 
     # An engage activity must have been created and added to outbox
@@ -1088,15 +1156,18 @@ def test_prioritize_subtree_engages_by_default(
 
     engage_activity_id = outbox_items[0]
     engage_activity = datalayer.read(engage_activity_id)
-    assert engage_activity is not None
+    assert isinstance(engage_activity, as_TransitiveActivity)
     assert str(engage_activity.type_) == "Join"
     assert engage_activity.actor == actor_id
+    assert not isinstance(engage_activity.object_, str)
     assert engage_activity.object_.id_ == case_with_manager.id_
 
 
 def test_prioritize_subtree_custom_on_accept_factory_used(
-    case_with_participant, actor_id, trigger_activity
-):
+    case_with_participant: VulnerabilityCase,
+    actor_id: str,
+    trigger_activity: TriggerActivityAdapter,
+) -> None:
     """on_accept_factory node appears in the engage path when custom bundle is passed."""
 
     from vultron.demo.fuzzer.bundles.prioritization import (
@@ -1118,8 +1189,10 @@ def test_prioritize_subtree_custom_on_accept_factory_used(
 
 
 def test_prioritize_subtree_custom_on_defer_factory_used(
-    case_with_participant, actor_id, trigger_activity
-):
+    case_with_participant: VulnerabilityCase,
+    actor_id: str,
+    trigger_activity: TriggerActivityAdapter,
+) -> None:
     """on_defer_factory node appears in the defer path when custom bundle is passed."""
 
     from vultron.demo.fuzzer.bundles.prioritization import (
@@ -1144,12 +1217,12 @@ def test_prioritize_subtree_custom_on_defer_factory_used(
 @pytest.mark.spec("RMB-12-001")
 @pytest.mark.spec("BT-03-004")
 def test_prioritize_subtree_defers_when_engage_path_fails(
-    bridge,
-    datalayer,
-    actor_id,
-    trigger_activity,
-    case_with_manager,
-):
+    bridge: BTBridge,
+    datalayer: SqliteDataLayer,
+    actor_id: str,
+    trigger_activity: TriggerActivityAdapter,
+    case_with_manager: VulnerabilityCase,
+) -> None:
     """PrioritizeBT falls back to defer when evaluate_priority_factory returns FAILURE."""
     import py_trees
 
@@ -1163,7 +1236,7 @@ def test_prioritize_subtree_defers_when_engage_path_fails(
         return AlwaysFail(name)
 
     bundle = PrioritizationCallOutBundle(
-        evaluate_priority_factory=_always_fail,  # type: ignore[arg-type]
+        evaluate_priority_factory=_always_fail,
     )
 
     tree = create_prioritize_subtree(
@@ -1181,6 +1254,7 @@ def test_prioritize_subtree_defers_when_engage_path_fails(
     # The actor writes no status of its own (RSH-08-003, CM-23-016)
     participant_id = "https://example.org/participants/vendor-cp-002"
     updated_participant = datalayer.read(participant_id)
+    assert isinstance(updated_participant, CaseParticipant)
     assert updated_participant.participant_statuses[-1].rm.state == RM.VALID
 
     outbox_items = datalayer.clone_for_actor(actor_id).outbox_list()
@@ -1188,7 +1262,8 @@ def test_prioritize_subtree_defers_when_engage_path_fails(
 
     defer_activity_id = outbox_items[0]
     defer_activity = datalayer.read(defer_activity_id)
-    assert defer_activity is not None
+    assert isinstance(defer_activity, as_TransitiveActivity)
     assert str(defer_activity.type_) == "Ignore"
     assert defer_activity.actor == actor_id
+    assert not isinstance(defer_activity.object_, str)
     assert defer_activity.object_.id_ == case_with_manager.id_

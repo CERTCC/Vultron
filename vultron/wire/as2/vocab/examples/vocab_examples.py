@@ -61,10 +61,10 @@ from vultron.wire.as2.vocab.examples.actor import (
     accept_actor_recommendation,
     accept_case_participant_offer,
     offer_case_participant,
+    owner_invite_actor_to_case,
     recommend_actor,
     reject_actor_recommendation,
     reject_case_participant_offer,
-    request_invite_actor_to_case,
 )
 from vultron.wire.as2.vocab.examples.case import *  # noqa: F403  # CS-03-001
 from vultron.wire.as2.vocab.examples.case import (
@@ -95,6 +95,19 @@ from vultron.wire.as2.vocab.examples.case_proposal import (
     create_case_proposal,
     reject_case_proposal,
 )
+from vultron.wire.as2.vocab.examples.content_offer import *  # noqa: F403  # CS-03-001
+from vultron.wire.as2.vocab.examples.content_offer import (
+    accept_case_reference_offer,
+    accept_vulnerability_item_offer,
+    accept_vulnerability_item_update_offer,
+    offer_case_reference_to_case,
+    offer_vulnerability_item_to_case,
+    offer_vulnerability_item_update,
+    reject_case_reference_offer,
+    reject_vulnerability_item_offer,
+    reject_vulnerability_item_update_offer,
+    update_vulnerability_item,
+)
 from vultron.wire.as2.vocab.examples.embargo import *  # noqa: F403  # CS-03-001
 from vultron.wire.as2.vocab.examples.embargo import (
     abandon_embargo_proposal,
@@ -102,12 +115,11 @@ from vultron.wire.as2.vocab.examples.embargo import (
     accept_embargo_revision,
     activate_embargo,
     activate_embargo_revision,
-    announce_embargo,
+    announce_embargo_revision,
     announce_embargo_termination,
     create_embargo_consent,
     create_embargo_event,
     embargo_event,
-    notify_embargo_termination,
     propose_embargo,
     propose_embargo_revision,
     reject_embargo,
@@ -115,7 +127,7 @@ from vultron.wire.as2.vocab.examples.embargo import (
     reject_embargo_revision,
     reject_embargo_revision_proposal,
     relay_embargo_proposal,
-    remove_embargo,
+    terminate_embargo,
     undo_embargo_invite,
     update_embargo_consent,
     withdraw_from_embargo,
@@ -134,15 +146,15 @@ from vultron.wire.as2.vocab.examples.participant import *  # noqa: F403  # CS-03
 from vultron.wire.as2.vocab.examples.participant import (  # noqa: F401
     accept_full_case_invite,
     accept_invite_to_case,
-    add_coordinator_participant_to_case,
-    add_finder_participant_to_case,
-    add_vendor_participant_to_case,
+    add_participant_to_case,
+    announce_participant_reinstatement,
+    announce_participant_removal,
     case_participant,
     coordinator_participant,
-    create_participant,
     finder_participant,
     invite_to_case,
     invite_to_full_case,
+    reinstate_participant_in_case,
     reject_full_case_invite,
     reject_invite_to_case,
     remove_participant_from_case,
@@ -150,6 +162,21 @@ from vultron.wire.as2.vocab.examples.participant import (  # noqa: F401
     tentative_reject_full_case_invite,
     update_participant,
     vendor_participant,
+)
+from vultron.wire.as2.vocab.examples.product import *  # noqa: F403  # CS-03-001
+from vultron.wire.as2.vocab.examples.product import (
+    accept_product_offer,
+    accept_product_update_offer,
+    add_product_to_participant,
+    offer_product_to_participant,
+    offer_product_update,
+    reject_product_offer,
+    reject_product_update_offer,
+    update_product,
+)
+from vultron.wire.as2.vocab.examples.product_status import *  # noqa: F403  # CS-03-001
+from vultron.wire.as2.vocab.examples.product_status import (
+    add_product_status_to_participant,
 )
 from vultron.wire.as2.vocab.examples.redacted import redacted_marker
 from vultron.wire.as2.vocab.examples.report import *  # noqa: F403  # CS-03-001
@@ -179,8 +206,8 @@ from vultron.wire.as2.vocab.examples.status import (
 )
 from vultron.wire.as2.vocab.examples.sync import *  # noqa: F403  # CS-03-001
 from vultron.wire.as2.vocab.examples.sync import (
-    announce_case_ledger_entry,
-    read_case_ledger_entry,
+    add_case_ledger_entry,
+    read_case_ledger,
     reject_case_ledger_entry,
 )
 
@@ -211,9 +238,6 @@ EXAMPLES: tuple[tuple[Callable[[], BaseModel], str | None], ...] = (
     (create_case, None),
     (populated_case, None),
     (add_report_to_case, None),
-    (add_vendor_participant_to_case, None),
-    (add_finder_participant_to_case, None),
-    (add_coordinator_participant_to_case, None),
     (engage_case, None),
     (close_case, None),
     (defer_case, None),
@@ -221,6 +245,28 @@ EXAMPLES: tuple[tuple[Callable[[], BaseModel], str | None], ...] = (
     (update_case, None),
     (add_vulnerability_item_to_case, None),
     (add_case_reference_to_case, None),
+    # participants' offers of case content (CM-34)
+    (offer_vulnerability_item_to_case, None),
+    (accept_vulnerability_item_offer, None),
+    (reject_vulnerability_item_offer, None),
+    (offer_case_reference_to_case, None),
+    (accept_case_reference_offer, None),
+    (reject_case_reference_offer, None),
+    (offer_vulnerability_item_update, None),
+    (accept_vulnerability_item_update_offer, None),
+    (reject_vulnerability_item_update_offer, None),
+    (update_vulnerability_item, None),
+    # participants' offers of a vendor's products (CM-36)
+    (offer_product_to_participant, None),
+    (accept_product_offer, None),
+    (reject_product_offer, None),
+    (add_product_to_participant, None),
+    (offer_product_update, None),
+    (accept_product_update_offer, None),
+    (reject_product_update_offer, None),
+    (update_product, None),
+    # an author's status of a vendor's product (CM-37)
+    (add_product_status_to_participant, None),
     (add_note_to_case, None),
     (remove_note_from_case, None),
     # case ownership transfer
@@ -233,12 +279,12 @@ EXAMPLES: tuple[tuple[Callable[[], BaseModel], str | None], ...] = (
     (recommend_actor, None),
     (accept_actor_recommendation, None),
     (reject_actor_recommendation, None),
-    (request_invite_actor_to_case, None),
+    (owner_invite_actor_to_case, None),
     (offer_case_participant, None),
     (accept_case_participant_offer, None),
     (reject_case_participant_offer, None),
     # participants and invitations
-    (create_participant, None),
+    (add_participant_to_case, None),
     (update_participant, None),
     (case_participant, None),
     (invite_to_case, None),
@@ -249,6 +295,9 @@ EXAMPLES: tuple[tuple[Callable[[], BaseModel], str | None], ...] = (
     (tentative_reject_full_case_invite, None),
     (reject_full_case_invite, None),
     (remove_participant_from_case, None),
+    (reinstate_participant_in_case, None),
+    (announce_participant_removal, None),
+    (announce_participant_reinstatement, None),
     # case and participant status
     (case_status, None),
     (add_status_to_case, None),
@@ -264,9 +313,8 @@ EXAMPLES: tuple[tuple[Callable[[], BaseModel], str | None], ...] = (
     (reject_embargo_proposal, None),
     (abandon_embargo_proposal, None),
     (activate_embargo, None),
-    (announce_embargo, None),
     (withdraw_from_embargo, None),
-    (remove_embargo, None),
+    (terminate_embargo, None),
     (undo_embargo_invite, None),
     (create_embargo_consent, None),
     (update_embargo_consent, None),
@@ -275,8 +323,8 @@ EXAMPLES: tuple[tuple[Callable[[], BaseModel], str | None], ...] = (
     (reject_embargo_revision, None),
     (reject_embargo_revision_proposal, None),
     (activate_embargo_revision, None),
-    (notify_embargo_termination, None),
     (announce_embargo_termination, None),
+    (announce_embargo_revision, None),
     # case announcement (ANNOUNCE_VULNERABILITY_CASE — after Accept(Invite))
     (announce_case, None),
     # role delegation (ADR-0039) — distinct from the actor-suggestion handshake
@@ -289,9 +337,9 @@ EXAMPLES: tuple[tuple[Callable[[], BaseModel], str | None], ...] = (
     (accept_case_proposal, None),
     (reject_case_proposal, None),
     # ledger replication (SYNC substrate, ADR-0077)
-    (announce_case_ledger_entry, None),
+    (add_case_ledger_entry, None),
     (reject_case_ledger_entry, None),
-    (read_case_ledger_entry, None),
+    (read_case_ledger, None),
     # one example per occasion (MSM-08-003, ADR-0128): each collapsed
     # occasion shows its own distinguishing value
     (add_vendor_awareness_to_participant, None),
@@ -320,10 +368,8 @@ EXAMPLES: tuple[tuple[Callable[[], BaseModel], str | None], ...] = (
 #: :func:`check_tables` pins.
 INLINE_OBJECTS: tuple[tuple[Callable[[], BaseModel], str, str], ...] = (
     (create_case, "object_", "vulnerability_case.json"),
-    (add_vendor_participant_to_case, "object_", "vendor_participant.json"),
-    (add_finder_participant_to_case, "object_", "finder_participant.json"),
     (offer_case_participant_role, "object_", "case_participant_role.json"),
-    (announce_case_ledger_entry, "object_", "case_ledger_entry.json"),
+    (add_case_ledger_entry, "object_", "case_ledger_entry.json"),
     (create_case_proposal, "object_", "case_proposal.json"),
 )
 
@@ -491,7 +537,7 @@ def render_example(name: str) -> str:
     return json2md(build_example(name))
 
 
-def main(outdir=None):
+def main(outdir: str | Path | None = None) -> None:
     if outdir is None:
         outdir = Path(__file__).parents[5] / "docs" / "reference" / "examples"
     else:

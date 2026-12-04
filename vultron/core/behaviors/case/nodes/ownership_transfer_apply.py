@@ -31,6 +31,7 @@ from typing import TYPE_CHECKING, Any, cast
 from py_trees.common import Status
 
 from vultron.core.behaviors.helpers import DataLayerActionWithPorts
+from vultron.core.behaviors.received_request import ReceivedRequestInputMixin
 from vultron.core.behaviors.state_write_capable import StateWriteCapable
 from vultron.core.behaviors.sync.commit_tree import commit_emitted_activity
 from vultron.core.models.case import VulnerabilityCase
@@ -46,8 +47,9 @@ from vultron.core.sync_helpers import at_stored_position
 from vultron.enums.roles import CVDRole
 from vultron.errors import (
     VultronBTInternalError,
-    VultronError,
+    VultronLedgerCommitRefusedError,
     VultronNotFoundError,
+    VultronRefusalError,
 )
 from vultron.primitives import normalise_actor_id
 
@@ -57,7 +59,9 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 
-class _TransferCaseOwnershipNode(DataLayerActionWithPorts, StateWriteCapable):
+class _TransferCaseOwnershipNode(
+    ReceivedRequestInputMixin, DataLayerActionWithPorts, StateWriteCapable
+):
     """Apply an ownership-transfer acceptance to the case record.
 
     Enforces the at-most-one CASE_OWNER invariant atomically (CM-21-001,
@@ -116,7 +120,9 @@ class _TransferCaseOwnershipNode(DataLayerActionWithPorts, StateWriteCapable):
     received ``Accept``, so that entry is already committed by then.
 
     Subclasses name the new owner through :meth:`_new_owner_id`, and the act
-    the entries follow through :meth:`_cause_id`.
+    the entries follow through :meth:`_cause_id`.  Each entry names the
+    received ``Accept`` that caused it in ``inReplyTo`` (ADR-0204,
+    CM-24-023).
     """
 
     def __init__(self, case_id: str, name: str | None = None) -> None:
@@ -139,7 +145,7 @@ class _TransferCaseOwnershipNode(DataLayerActionWithPorts, StateWriteCapable):
         """
         raise NotImplementedError
 
-    def _read_case(self) -> Any | None:
+    def _read_case(self) -> VulnerabilityCase | None:
         # Regime 1 (ADR-0087): canonical FAILURE feedback+log via the helper;
         # this method maps the failure to its None → caller-FAILURE contract.
         case, failure = self._require_case(self.case_id)
@@ -258,7 +264,7 @@ class _TransferCaseOwnershipNode(DataLayerActionWithPorts, StateWriteCapable):
 
         # CM-21-024: update attributed_to.
 
-        case.attributed_to = new_owner_id  # type: ignore[assignment]
+        case.attributed_to = new_owner_id
         to_save.append(case)
 
         # CM-21-002: grant CASE_OWNER to the new owner.
@@ -280,7 +286,7 @@ class _TransferCaseOwnershipNode(DataLayerActionWithPorts, StateWriteCapable):
                 [p for p in (old_participant, new_participant) if p],
                 case,
             )
-        except (RuntimeError, VultronError) as exc:
+        except (VultronLedgerCommitRefusedError, VultronRefusalError) as exc:
             self.feedback_message = f"{self.name}: {exc}"
             self.logger.exception("%s", self.feedback_message)
             return Status.FAILURE
@@ -319,12 +325,13 @@ class _TransferCaseOwnershipNode(DataLayerActionWithPorts, StateWriteCapable):
         """Commit each changed participant record, then the changed *case*.
 
         Raises:
-            RuntimeError: an entry did not commit (see
+            VultronLedgerCommitRefusedError: an entry did not commit (see
                 :func:`~vultron.core.behaviors.sync.commit_tree.commit_emitted_activity`).
             VultronError: an entry could not be built.
         """
         actor_id = cast(str, self.actor_id)
         cause_id = self._cause_id()
+        in_reply_to = self._followed_act_id()
         for participant in participants:
             self._commit(
                 UPDATE_CASE_PARTICIPANT_SEMANTIC_TYPE,
@@ -333,6 +340,7 @@ class _TransferCaseOwnershipNode(DataLayerActionWithPorts, StateWriteCapable):
                     case_id=self.case_id,
                     actor=actor_id,
                     cause_id=cause_id,
+                    in_reply_to=in_reply_to,
                     at=self._require_act_instant(),
                 ),
             )
@@ -346,6 +354,7 @@ class _TransferCaseOwnershipNode(DataLayerActionWithPorts, StateWriteCapable):
                 ),
                 actor=actor_id,
                 cause_id=cause_id,
+                in_reply_to=in_reply_to,
                 at=self._require_act_instant(),
             ),
         )

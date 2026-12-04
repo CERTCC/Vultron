@@ -36,6 +36,7 @@ from vultron.core.behaviors.helpers import (
     DataLayerActionWithPorts,
     PortInformation,
 )
+from vultron.core.behaviors.received_request import ReceivedRequestInputMixin
 from vultron.core.behaviors.state_write_capable import StateWriteCapable
 from vultron.core.models.case_participant import CaseParticipant
 from vultron.core.participants.stub_reply import (
@@ -43,6 +44,10 @@ from vultron.core.participants.stub_reply import (
     settle_stub_accept,
 )
 from vultron.core.ports.case_outbox import CaseOutboxPersistence
+from vultron.errors import (
+    VultronLedgerCommitRefusedError,
+    VultronValidationError,
+)
 
 
 class ActivateInviteeParticipantNode(
@@ -103,7 +108,7 @@ class ActivateInviteeParticipantNode(
             return Status.FAILURE
         try:
             published = reply_published(self.activity)
-        except ValueError as exc:
+        except VultronValidationError as exc:
             self.feedback_message = f"{self.name}: {exc} (CLP-15-008)"
             self.logger.exception("%s", self.feedback_message)
             return Status.FAILURE
@@ -129,7 +134,9 @@ class ActivateInviteeParticipantNode(
         return Status.SUCCESS
 
 
-class CommitInviteeAcceptEntriesNode(DataLayerActionWithPorts):
+class CommitInviteeAcceptEntriesNode(
+    ReceivedRequestInputMixin, DataLayerActionWithPorts
+):
     """Ledger the status the Accept made on the invitee's record (ADR-0114).
 
     The ledger holds the wire messages exchanged: the invitee's Accept is the
@@ -139,7 +146,8 @@ class CommitInviteeAcceptEntriesNode(DataLayerActionWithPorts):
     entry.  It is committed here, after the case announce and the backfill of
     the prior ledger, so it reaches the invitee in chain order and not before
     its case seed (#2898).  An Accept that appended no status commits
-    nothing.
+    nothing.  The entry names the received Accept in ``inReplyTo`` (ADR-0204,
+    CM-24-023).
     """
 
     def __init__(
@@ -156,19 +164,23 @@ class CommitInviteeAcceptEntriesNode(DataLayerActionWithPorts):
 
     @classmethod
     def _domain_port_remappings(cls) -> dict[str, str]:
-        return {"invitee_vf_status_id": "/invitee_vf_status_id"}
+        return {
+            **super()._domain_port_remappings(),
+            "invitee_vf_status_id": "/invitee_vf_status_id",
+        }
 
     def initialise(self) -> None:
         super().initialise()
         try:
             self._status_id = self.get_input("invitee_vf_status_id")
-        except NoDataAvailable, NotImplementedError, KeyError:
+        except NoDataAvailable, NotImplementedError:
             self._status_id = None
 
     def update(self) -> Status:
         if (f := self._require_datalayer_and_actor()) is not None:
             return f
-        assert self.datalayer is not None and self.actor_id is not None
+        assert self.datalayer is not None
+        assert self.actor_id is not None
         if not self._status_id:
             return Status.SUCCESS
         case, failure = self._require_case(self.case_id)
@@ -201,9 +213,10 @@ class CommitInviteeAcceptEntriesNode(DataLayerActionWithPorts):
                 participant=record,
                 status=status,
                 trigger_activity=self._require_trigger_activity_port(),
+                in_reply_to=self._followed_act_id(),
                 at=self._require_act_instant(),
             )
-        except RuntimeError as exc:
+        except VultronLedgerCommitRefusedError as exc:
             self.feedback_message = f"{self.name}: {exc}"
             self.logger.exception("%s", self.feedback_message)
             return Status.FAILURE

@@ -23,7 +23,7 @@ def _discover_modules() -> None:
     """Import all modules in this package to ensure vocab classes are registered."""
     package = sys.modules[__name__]
     for _finder, name, _ispkg in pkgutil.iter_modules(
-        package.__path__,  # type: ignore[attr-defined]
+        package.__path__,
         package.__name__ + ".",
     ):
         if name not in sys.modules:
@@ -63,6 +63,14 @@ from vultron.wire.as2.vocab.objects.embargo_event import (  # noqa: E402
 from vultron.wire.as2.vocab.objects.embargo_policy import (  # noqa: E402
     as_EmbargoPolicy,
     as_EmbargoPolicyRef,
+)
+from vultron.wire.as2.vocab.objects.product import (  # noqa: E402
+    as_Product,
+    as_ProductRef,
+)
+from vultron.wire.as2.vocab.objects.product_status import (  # noqa: E402
+    as_ProductStatus,
+    as_ProductStatusRef,
 )
 from vultron.wire.as2.vocab.objects.vulnerability_case import (  # noqa: E402
     as_VulnerabilityCase,
@@ -106,6 +114,10 @@ EmbargoEvent = as_EmbargoEvent
 EmbargoEventRef = as_EmbargoEventRef
 EmbargoPolicy = as_EmbargoPolicy
 EmbargoPolicyRef = as_EmbargoPolicyRef
+Product = as_Product
+ProductRef = as_ProductRef
+ProductStatus = as_ProductStatus
+ProductStatusRef = as_ProductStatusRef
 VulnerabilityCase = as_VulnerabilityCase
 VulnerabilityCaseRef = as_VulnerabilityCaseRef
 VulnerabilityItem = as_VulnerabilityItem

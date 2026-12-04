@@ -17,6 +17,11 @@
 participant roles and case ownership transfer.
 """
 
+from pydantic import Field
+
+from vultron.core.behaviors.act_inputs import declare_seeds
+from vultron.core.behaviors.act_keys import CASE_ACTOR_ID
+from vultron.core.models.report_claims import ClaimsReading
 from vultron.core.models.use_case_result import (
     ActivityResult,
     RoleOfferResult,
@@ -118,14 +123,33 @@ class RejectActorRecommendationTriggerRequest(
     """
 
 
+# Each answer names, in ``case_actor_id``, the actor the client says the
+# answer goes to: a claim, not the role-checked CASE_MANAGER that the
+# ``/case_actor_id`` key carries, so it is never seeded there (BT-25-007).
+for _answer in (
+    AcceptActorRecommendationTriggerRequest,
+    RejectActorRecommendationTriggerRequest,
+):
+    declare_seeds(_answer, {CASE_ACTOR_ID: None})
+
+
 class InviteActorToCaseTriggerRequest(
     TriggerRequest[ActivityResult], InviteActorToCaseRequest
 ):
-    """Trigger request for the case owner to directly invite an actor.
+    """Trigger request for the case owner to invite an actor.
 
-    Emits an RmInviteToCaseActivity addressed to the invitee, queued in the
-    actor's outbox for delivery.
+    Emits the Case Owner's own ``Invite(<case preview>)[target=<invitee>]``
+    addressed to the CASE_MANAGER, which sends the stub Invite to the invitee
+    (CM-17-007, ADR-0199); an Owner that is the CASE_MANAGER sends the stub
+    Invite itself.
+
+    ``claims_readings`` are the edge's readings of the CSAF documents on the
+    case's original report, read again from the stored report when
+    ``csaf_vendor_names`` names a vendor (CSAF-02-008, CSAF-04-015), so core
+    reads them without importing wire (ARCH-01-001, ADR-0032).
     """
+
+    claims_readings: list[ClaimsReading] = Field(default_factory=list)
 
 
 class OfferCaseParticipantRoleTriggerRequest(
@@ -143,9 +167,9 @@ class OfferCaseOwnershipTransferTriggerRequest(
 ):
     """Trigger request to offer case ownership to another actor.
 
-    Emits the requesting Case Owner's proposal,
-    ``Offer(Offer(VulnerabilityCase))``, to the case's CASE_MANAGER, which
-    offers the case to ``transferee_id`` (TRIG-11-001, ADR-0148).
+    Emits the requesting Case Owner's own ``Offer(VulnerabilityCase)`` to the
+    case's CASE_MANAGER, which makes its own Offer to ``transferee_id`` from
+    it (TRIG-11-001, ADR-0199).
     """
 
 
@@ -174,7 +198,6 @@ class WithdrawCaseOwnershipTransferTriggerRequest(
 ):
     """Trigger request to withdraw an open case ownership transfer offer.
 
-    Emits ``Undo(Offer(Offer(VulnerabilityCase)))`` of the requesting
-    actor's own proposal, addressed to the case's CASE_MANAGER (TRIG-11-006,
-    CM-21-015).
+    Emits ``Undo(Offer(VulnerabilityCase))`` of the requesting actor's own
+    Offer, addressed to the case's CASE_MANAGER (TRIG-11-006, CM-21-015).
     """

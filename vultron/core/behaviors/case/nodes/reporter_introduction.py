@@ -38,7 +38,7 @@ from vultron.core.services.case_replica_seeding import (
     find_case_create_sent_by,
 )
 from vultron.enums.roles import CVDRole
-from vultron.errors import VultronError
+from vultron.errors import VultronRefusalError
 from vultron.primitives import same_actor_id
 
 
@@ -206,7 +206,7 @@ class IntroduceCaseManagerToReporterNode(_EmitSingleActivityBase):
             return Status.SUCCESS
         try:
             reason = self._skip_reason(case)
-        except VultronError as exc:
+        except VultronRefusalError as exc:
             self.feedback_message = (
                 f"could not decide the introduction for case"
                 f" '{self.case_id}': {exc}"

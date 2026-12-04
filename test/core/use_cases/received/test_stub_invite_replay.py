@@ -3,7 +3,8 @@
 
 Each actor has its own store (TB-06-007).  The ledger holds the wire messages
 exchanged (ADR-0114): sending the stub Invite commits the Invite and, separately,
-``create_case_participant`` for the inert record the CASE_MANAGER created; the invitee's own ``Accept`` and ``Reject`` messages are the entries for
+``add_case_participant_to_case`` for the inert record the CASE_MANAGER created;
+the invitee's own ``Accept`` and ``Reject`` messages are the entries for
 their effects (consent, ``joined``, ``DECLINED``), and a vendor's VF ``Vf`` and the
 reject's closing status are ``add_participant_status_to_participant`` entries.  A
 replica that never sees the Invite or the reply directly stores what those
@@ -43,7 +44,13 @@ from vultron.core.use_cases.triggers.requests import (
 from vultron.enums.roles import CVDRole
 from vultron.wire.as2.vocab.base.objects.actors import as_Actor
 
-from ._ledger_network import BYSTANDER, MANAGER, OWNER, LedgerNetwork
+from ._ledger_network import (
+    BROADCAST,
+    BYSTANDER,
+    MANAGER,
+    OWNER,
+    LedgerNetwork,
+)
 
 JOINER = "https://example.org/users/vendor-new"
 
@@ -76,8 +83,7 @@ def _view(net: LedgerNetwork, holder: str) -> dict[str, Any]:
 def _the_owner_invites_the_joiner(
     net: LedgerNetwork, roles: list[CVDRole] | None = None
 ) -> None:
-    """The owner's Offer(Actor)[target=VulnerabilityCase] makes the CASE_MANAGER send
-    the stub."""
+    """The owner's own Invite makes the CASE_MANAGER send the stub (ADR-0199)."""
     owner_dl = net.stores[OWNER]
     for store in (net.stores[MANAGER], owner_dl):
         case = cast(VulnerabilityCase, store.read(net.case_id))
@@ -85,9 +91,12 @@ def _the_owner_invites_the_joiner(
         assert isinstance(owner_record, CaseParticipant)
         owner_record.add_role(CVDRole.CASE_OWNER)
         store.save(owner_record)
-    manager_case = net.case(MANAGER)
-    manager_case.stub_summary = "Details shared after acceptance"
-    net.stores[MANAGER].save(manager_case)
+    # Each sender's Invite carries its own preview of the case (CM-17-010):
+    # the owner's Invite and the CASE_MANAGER's stub (ADR-0199).
+    for holder in (MANAGER, OWNER):
+        held_case = net.case(holder)
+        held_case.stub_summary = "Details shared after acceptance"
+        net.stores[holder].save(held_case)
     owner_dl.save(make(as_Actor, id_=OWNER))
     owner_dl.save(make(as_Actor, id_=MANAGER))
     before = set(owner_dl.outbox_list())
@@ -118,7 +127,7 @@ def _the_owner_invites_the_joiner(
 
 
 def _deliver_announcements(net: LedgerNetwork, to: str) -> None:
-    for type_, verdict in net.deliver(MANAGER, to=to, type_="Announce"):
+    for type_, verdict in net.deliver(MANAGER, to=to, type_=BROADCAST):
         assert verdict.disposition is HandlerDisposition.APPLIED, (
             type_,
             verdict.reason,
@@ -177,7 +186,7 @@ def test_the_stub_invite_entry_fans_out_and_gives_a_replica_the_inert_record(
     active participants even though it passes no ``sync_port`` of its own.
     """
     _the_owner_invites_the_joiner(net)
-    announced = net.queued(MANAGER, to=BYSTANDER, type_="Announce")
+    announced = net.queued(MANAGER, to=BYSTANDER, type_=BROADCAST)
     entry_types = [
         (read_sealed_body_dict(net.stores[MANAGER], a.id_) or {})
         .get("object", {})
@@ -251,7 +260,7 @@ def test_replaying_the_whole_stream_leaves_one_record(
     assert before["record"]["joined"] is True
     assert before == _view(net, MANAGER)
 
-    for activity in net.queued(MANAGER, to=BYSTANDER, type_="Announce"):
+    for activity in net.queued(MANAGER, to=BYSTANDER, type_=BROADCAST):
         body = read_sealed_body_dict(net.stores[MANAGER], activity.id_)
         assert body is not None
         verdict = net.receive(BYSTANDER, body)
@@ -280,7 +289,7 @@ def _entry_types(net: LedgerNetwork) -> list[str]:
     entries = [
         e
         for e in net.stores[MANAGER].list_objects("CaseLedgerEntry")
-        if isinstance(e, CaseLedgerEntry) and e.case_id == net.case_id
+        if isinstance(e, CaseLedgerEntry) and e.context == net.case_id
     ]
     return [
         str(e.semantic_type)
@@ -304,10 +313,11 @@ def test_the_ledger_holds_the_messages_and_the_one_creation_entry() -> None:
     _the_joiner_accepts(net)
 
     new = _entry_types(net)[before:]
+    # The Owner's Invite, then the CASE_MANAGER's stub (ADR-0199).
     assert new[:4] == [
-        "offer_actor_to_case",
         "invite_actor_to_case",
-        "create_case_participant",
+        "invite_actor_to_case",
+        "add_case_participant_to_case",
         "accept_invite_actor_to_case",
     ], new
     assert new[4:5] == ["add_participant_status_to_participant"], new
@@ -315,26 +325,46 @@ def test_the_ledger_holds_the_messages_and_the_one_creation_entry() -> None:
 
 
 @pytest.mark.spec("CM-11-023", "CM-11-024", "CM-11-025", "CLP-07-021")
-@pytest.mark.xfail(
-    strict=True,
-    reason=(
-        "CM-11-023: the stub Invite's participant entry is still "
-        "create_case_participant, not add_case_participant_to_case. "
-        "Tracked by #6295 (the CASE_MANAGER seats a participant with Add)."
-    ),
-)
 def test_the_stub_invite_adds_the_participant_record_to_the_case() -> None:
-    """The CASE_MANAGER's entry for the invitee's new record is an ``Add``."""
+    """The CASE_MANAGER's entry for the invitee's new record is an ``Add``.
+
+    ``Add(CaseParticipant, target=<case>)`` with ``context`` the case and the
+    record inline (VAM-06-004, CLP-07-021), after the Owner's Invite and the
+    CASE_MANAGER's stub (ADR-0199).  A replica the entry reaches seats the
+    record in the case the entry's ``target`` names (CM-11-025).
+    """
     net = _net(EM.ACTIVE)
     before = len(_entry_types(net))
     _the_owner_invites_the_joiner(net)
 
     new = _entry_types(net)[before:]
     assert new[:3] == [
-        "offer_actor_to_case",
+        "invite_actor_to_case",
         "invite_actor_to_case",
         "add_case_participant_to_case",
     ], new
+    (entry,) = [
+        e
+        for e in net.stores[MANAGER].list_objects("CaseLedgerEntry")
+        if isinstance(e, CaseLedgerEntry)
+        and str(e.semantic_type) == "add_case_participant_to_case"
+        and e.payload_snapshot["object"]["attributedTo"] == JOINER
+    ]
+    snapshot = entry.payload_snapshot
+    assert snapshot["type"] == "Add"
+    assert snapshot["target"] == net.case_id
+    assert snapshot["context"] == net.case_id
+    assert snapshot["object"]["type"] == "CaseParticipant"
+    assert snapshot["object"]["id"] == _record(net, MANAGER).id_
+
+    _deliver_announcements(net, BYSTANDER)
+    replica_case = net.case(BYSTANDER)
+    assert JOINER in replica_case.actor_participant_index
+    seated = _record(net, BYSTANDER)
+    assert seated.id_ in {
+        str(getattr(p, "id_", p)) for p in replica_case.case_participants
+    }
+    assert seated == _record(net, MANAGER)
 
 
 @pytest.mark.spec("CM-11-027")

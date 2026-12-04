@@ -87,11 +87,11 @@ class TestValidationErrorDetails:
         return _as_body(exc)
 
     @pytest.mark.spec("EH-05-002")
-    def test_details_has_one_entry_per_violation(self):
+    def test_details_has_one_entry_per_violation(self) -> None:
         assert len(self._detail()["details"]) == 2
 
     @pytest.mark.spec("EH-05-003")
-    def test_each_entry_carries_its_message(self):
+    def test_each_entry_carries_its_message(self) -> None:
         messages = [e["message"] for e in self._detail()["details"]]
         assert messages == [
             "Invalid RM transition START → CLOSED",
@@ -99,25 +99,25 @@ class TestValidationErrorDetails:
         ]
 
     @pytest.mark.spec("EH-05-004")
-    def test_each_entry_identifies_root_or_derived(self):
+    def test_each_entry_identifies_root_or_derived(self) -> None:
         """The classification is what keeps thoroughness readable (EH-07-002)."""
         classifications = [
             e["classification"] for e in self._detail()["details"]
         ]
         assert classifications == ["root", "derived"]
 
-    def test_each_entry_names_the_dimensions_the_rule_reads(self):
+    def test_each_entry_names_the_dimensions_the_rule_reads(self) -> None:
         dimensions = [e["dimensions"] for e in self._detail()["details"]]
         assert dimensions == [["rm"], ["rm", "vf"]]
 
     @pytest.mark.spec("EH-05-005")
-    def test_message_still_renders_the_whole_set(self):
+    def test_message_still_renders_the_whole_set(self) -> None:
         """A text-only consumer must not be made worse off by adding details."""
         message = self._detail()["message"]
         assert "Invalid RM transition START → CLOSED" in message
         assert "Cross-machine entailment violated" in message
 
-    def test_details_is_json_serialisable(self):
+    def test_details_is_json_serialisable(self) -> None:
         """The body is returned through FastAPI, so it must be plain data."""
         import json
 
@@ -133,13 +133,13 @@ class TestValidationErrorWithoutViolations:
         assert isinstance(exc, HTTPException)
         return _as_body(exc)
 
-    def test_no_details_key_is_added(self):
+    def test_no_details_key_is_added(self) -> None:
         assert "details" not in self._detail()
 
-    def test_message_is_unchanged(self):
+    def test_message_is_unchanged(self) -> None:
         assert self._detail()["message"] == "plain problem"
 
-    def test_activity_id_is_carried(self):
+    def test_activity_id_is_carried(self) -> None:
         exc = translate_domain_errors(
             VultronValidationError("problem", "urn:uuid:activity-1")
         )
@@ -157,7 +157,7 @@ class TestProofVerificationError:
         return translated
 
     @pytest.mark.spec("EH-03-005")
-    def test_maps_to_422_under_its_own_error_name(self):
+    def test_maps_to_422_under_its_own_error_name(self) -> None:
         exc = self._translate(VultronProofVerificationError("bad proof"))
         assert exc.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT
         assert _as_body(exc) == {
@@ -168,7 +168,7 @@ class TestProofVerificationError:
         }
 
     @pytest.mark.spec("EH-03-005")
-    def test_signing_module_error_maps_the_same_way(self):
+    def test_signing_module_error_maps_the_same_way(self) -> None:
         """The error ``signing.verify`` raises is an instance of the category."""
         exc = self._translate(
             VultronProofInvalidError("proof does not verify")
@@ -193,7 +193,7 @@ class TestProofVerificationError:
     )
     def test_other_signing_errors_are_outside_the_category(
         self, error: VultronError
-    ):
+    ) -> None:
         """Only a bad proof is in the category, and the translator maps no
         other signing error.  The inbox's stage answers them itself: a bad
         published key as an unreadable key (422 ``ProofVerificationError``)
@@ -208,7 +208,7 @@ class TestInboxBodyHttpException:
 
     @pytest.mark.spec("IE-07-001")
     @pytest.mark.spec("HTTP-03-004")
-    def test_json_syntax_is_a_malformed_request(self):
+    def test_json_syntax_is_a_malformed_request(self) -> None:
         exc = inbox_body_http_exception(VultronJsonSyntaxError("not JSON"))
         assert exc.status_code == status.HTTP_400_BAD_REQUEST
         assert _as_body(exc) == {
@@ -229,7 +229,7 @@ class TestInboxBodyHttpException:
     )
     def test_refused_json_is_content_that_fails_validation(
         self, error: VultronUnsignableJsonError
-    ):
+    ) -> None:
         exc = inbox_body_http_exception(error)
         assert exc.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT
         assert _as_body(exc)["error"] == "ValidationError"
@@ -242,7 +242,7 @@ class TestInboxBodyHttpException:
     )
     def test_is_a_vultron_error_and_not_a_validation_error(
         self, error_class: type[VultronError]
-    ):
+    ) -> None:
         """Pydantic must not absorb it, and no ``except ValueError`` catches it.
 
         The signing subclass is checked too: it is the class ``signing.verify``
@@ -254,7 +254,7 @@ class TestInboxBodyHttpException:
         assert not issubclass(error_class, VultronValidationError)
 
     @pytest.mark.spec("EH-05-001")
-    def test_context_manager_raises_the_422(self):
+    def test_context_manager_raises_the_422(self) -> None:
         with pytest.raises(HTTPException) as caught:
             with domain_error_translation():
                 raise VultronProofInvalidError("document carries no proof")
@@ -267,13 +267,13 @@ class TestInboxBodyHttpException:
 class TestOtherDomainErrorsUnaffected:
     """``details`` is scoped to the 422 branch."""
 
-    def test_not_found_maps_to_404(self):
+    def test_not_found_maps_to_404(self) -> None:
         exc = translate_domain_errors(VultronNotFoundError("Case", "urn:x"))
         assert isinstance(exc, HTTPException)
         assert exc.status_code == status.HTTP_404_NOT_FOUND
         assert "details" not in _as_body(exc)
 
-    def test_invalid_state_transition_maps_to_409(self):
+    def test_invalid_state_transition_maps_to_409(self) -> None:
         exc = translate_domain_errors(
             VultronInvalidStateTransitionError("conflict")
         )
@@ -281,7 +281,7 @@ class TestOtherDomainErrorsUnaffected:
         assert exc.status_code == status.HTTP_409_CONFLICT
         assert "details" not in _as_body(exc)
 
-    def test_untranslatable_error_is_re_raised(self):
+    def test_untranslatable_error_is_re_raised(self) -> None:
         """An unmapped VultronError must not be silently turned into a 422."""
         with pytest.raises(VultronError):
             translate_domain_errors(VultronError("unmapped"))

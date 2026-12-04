@@ -57,11 +57,9 @@ def _import_all_behavior_modules() -> None:
 
 def _vultron_ports_classes() -> list[type]:
     _import_all_behavior_modules()
-    # PortsMixin is abstract, which mypy refuses as a ``type[T]`` argument.
-    root: type[object] = PortsMixin
     found = [
         cls
-        for cls in all_subclasses(root)
+        for cls in all_subclasses(PortsMixin)
         if cls.__module__.startswith("vultron.")
     ]
     return sorted(found, key=lambda c: f"{c.__module__}.{c.__qualname__}")

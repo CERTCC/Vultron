@@ -2,14 +2,18 @@
 status: accepted
 date: 2026-10-15
 created: 2026-10-15
-updated: 2026-10-15
-revision: 1
+updated: 2026-12-02
+revision: 2
 deciders: Allen D. Householder
 consulted: >-
   Claude Opus 5.5; ADR-0067, ADR-0131; specs/case-ledger-processing.yaml
   CLP-02-005, CLP-05-001, CLP-10-022; specs/message-semantics-mapping.yaml
   MSM-05-001
 informed: []
+status_override: >-
+  Accepted by the maintainer; the 2026-12-02 Amendment is the maintainer's
+  decision of 2026-11-20 (Epic #6509 run, planning #6466), approved for this
+  record by edit tier in #6784, so the material edit keeps the status.
 partially_superseded_by: [0196-a-refusal-notice-is-a-refuse-a-subtype-of-reject.md]
 stakeholder_type: [project-contributor]
 ---
@@ -99,3 +103,23 @@ Option C was rejected: a `Note` is not the `Reject` CLP-02-005 names, and MSM-05
 - #4632 — the concern this record answers.
 
 Generated spec requirements: `case-ledger-processing.yaml` CLP-02-005 and CLP-05-001.
+
+## Amendment — 2026-12-02
+
+Decision Outcome said:
+
+> A refusal by the sender guard does not: an unentitled sender is owed no answer (HP-01-006).
+
+The maintainer replaced it on 2026-11-20 (Epic #6509 run, planning #6466; #6784) with two paths:
+
+- **The sender holds a participant record in the case and has not left it.** The CASE_MANAGER sends it the refusal notice, commits nothing, and logs the refusal at WARNING (CLP-05-010, SL-03-002).
+- **Any other sender.** The CASE_MANAGER sends nothing, commits nothing, and logs the refusal at WARNING, as before (CLP-05-006).
+
+Silence toward an actor outside the case is still right: an answer would confirm that the case exists and that this CASE_MANAGER handles it, so anyone could use the CASE_MANAGER to probe which cases exist and who is in them, and it would send replies on behalf of a forged sender.
+Silence toward a participant only costs: a non-Owner sending an Owner's act, or a former Owner just after an ownership transfer, never learns why its act had no effect, and its pending request waits for the timeout (CLP-06-004) this record was written to avoid.
+The notice tells a participant nothing it does not know, as long as the reason names only the sender's own standing, which the Consequences already require.
+A participant whose closure the case records has left, and is sent nothing further (CM-23-018).
+
+The factory wraps every sender guard in a refusal stage ahead of intake whose one effect is the notice, run only at the CASE_MANAGER (CLP-10-085).
+The first Validation bullet's "queues nothing on a sender-guard refusal" now holds only for a sender outside the case.
+The chosen option, a `Reject` of the refused activity, is unchanged.

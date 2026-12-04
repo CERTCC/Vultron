@@ -26,9 +26,15 @@ import pytest
 
 from vultron.demo.helpers import seeding
 from vultron.demo.helpers.seeding import actors as seeding_actors
+from vultron.demo.utils import DataLayerClient
 
 
-def _fake_seed_actor(client, name, actor_type, actor_id):
+def _fake_seed_actor(
+    client: DataLayerClient,
+    name: str,
+    actor_type: str = "Organization",
+    actor_id: str | None = None,
+) -> MagicMock:
     actor = MagicMock()
     actor.id_ = f"http://{name.lower()}/a"
     actor.name = name
@@ -56,7 +62,9 @@ def _info_lines(
     ]
 
 
-def test_seed_containers_logs_each_peer_registration(caplog):
+def test_seed_containers_logs_each_peer_registration(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
     assert _info_lines(
         caplog, seeding.seed_containers, "reporter_client", "vendor_client"
     ) == [
@@ -69,7 +77,9 @@ def test_seed_containers_logs_each_peer_registration(caplog):
     ]
 
 
-def test_seed_containers_rcvv_logs_one_summary_line(caplog):
+def test_seed_containers_rcvv_logs_one_summary_line(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
     assert _info_lines(
         caplog,
         seeding.seed_containers_rcvv,
@@ -88,7 +98,9 @@ def test_seed_containers_rcvv_logs_one_summary_line(caplog):
     ]
 
 
-def test_seed_containers_rcvcv_logs_one_line_per_container(caplog):
+def test_seed_containers_rcvcv_logs_one_line_per_container(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
     assert _info_lines(
         caplog,
         seeding.seed_containers_rcvcv,

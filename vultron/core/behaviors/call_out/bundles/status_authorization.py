@@ -86,7 +86,7 @@ class StatusAuthorizationCallOutBundle(CallOutBundle):
     """
 
     status_adoption_gate_factory: CallOutBackendFactory = field(
-        default=RequireCaseOwnerApprovalNode  # type: ignore[assignment]
+        default=RequireCaseOwnerApprovalNode
     )
 
 
@@ -95,7 +95,7 @@ STATUS_AUTHORIZATION_DETERMINISTIC = StatusAuthorizationCallOutBundle()
 RequireCaseOwnerApprovalNode (ADR-0076, RSH-07-001)."""
 
 STATUS_AUTHORIZATION_PERMISSIVE = StatusAuthorizationCallOutBundle(
-    status_adoption_gate_factory=AlwaysSucceed,  # type: ignore[arg-type]
+    status_adoption_gate_factory=AlwaysSucceed,
 )
 """Permissive bundle: the adoption gate uses AlwaysSucceed.
 

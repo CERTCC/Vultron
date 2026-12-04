@@ -72,21 +72,25 @@ BackgroundTask execution model.
 
 import importlib
 import logging
+from collections.abc import Iterator
 from typing import cast
 
 import pytest
 from _pytest.monkeypatch import MonkeyPatch
+from fastapi.testclient import TestClient
 
 from test.demo._helpers import (
     expect_trusted_introductions,
     make_testclient_call,
 )
 from test.demo.conftest import (
+    node_config,
     submit_report_through_reporter,
 )
 from test.support.act_runner import run_in_act
 from test.support.objects import authored_at
 from test.support.received import received_event, received_of_type
+from vultron.config import app_config_scope
 from vultron.core.models._helpers import _as_id
 from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.case_participant import CaseParticipant
@@ -94,16 +98,21 @@ from vultron.core.models.events.actor import (
     AnnounceVulnerabilityCaseReceivedEvent,
 )
 from vultron.core.models.report_case_link import VultronReportCaseLink
-from vultron.core.models.use_case_result import HandlerDisposition
+from vultron.core.models.use_case_result import (
+    HandlerDisposition,
+    HandlerResult,
+)
 from vultron.core.use_cases.received.actor.announce import (
     AnnounceVulnerabilityCaseReceivedUseCase,
 )
 from vultron.demo.in_process import (
     InProcessRouter,
+    IsolatedActorApp,
     create_isolated_actor_app,
 )
 from vultron.demo.utils import case_actor_id_for_report
 from vultron.errors import DemoFailureError
+from vultron.wire.as2 import signing
 from vultron.wire.as2.factories import (
     announce_vulnerability_case_activity,
 )
@@ -123,7 +132,9 @@ _REPORTER_SLUG = "reporter-cp"
 # ---------------------------------------------------------------------------
 
 
-def _create_actor(client, base_api: str, slug: str, name: str) -> str:
+def _create_actor(
+    client: TestClient, base_api: str, slug: str, name: str
+) -> str:
     """Create an Organization actor; return its full canonical URI."""
     actor_id = f"{base_api}/actors/{slug}"
     resp = client.post(
@@ -137,7 +148,9 @@ def _create_actor(client, base_api: str, slug: str, name: str) -> str:
     return actor_id
 
 
-def _register_peer(client, host_slug: str, peer_id: str, name: str) -> None:
+def _register_peer(
+    client: TestClient, host_slug: str, peer_id: str, name: str
+) -> None:
     """Register a peer in the hosted actor's address book (ADR-0081)."""
     resp = client.post(
         f"/api/v2/actors/{host_slug}/peers/",
@@ -149,7 +162,9 @@ def _register_peer(client, host_slug: str, peer_id: str, name: str) -> None:
     ), f"Peer registration failed ({resp.status_code}): {resp.text}"
 
 
-def _create_vendor_and_reporter(vendor_tc, reporter_tc) -> tuple[str, str]:
+def _create_vendor_and_reporter(
+    vendor_tc: TestClient, reporter_tc: TestClient
+) -> tuple[str, str]:
     """Create both actors, each in the other's address book (ADR-0081)."""
     vendor_actor_id = _create_actor(
         vendor_tc, f"{_VENDOR_BASE}/api/v2", _VENDOR_SLUG, "Vendor CP"
@@ -167,7 +182,7 @@ def _actor_slug(actor_id: str) -> str:
     return actor_id.rstrip("/").rsplit("/", 1)[-1]
 
 
-def _provision_case_actor(vendor_tc) -> str:
+def _provision_case_actor(vendor_tc: TestClient) -> str:
     """Host the CaseActor on the vendor's node; return its id.
 
     The vendor is the case-actor service here, so its node must host the
@@ -191,7 +206,9 @@ def _provision_case_actor(vendor_tc) -> str:
 
 
 @pytest.fixture
-def two_app_setup():
+def two_app_setup() -> Iterator[
+    tuple[IsolatedActorApp, IsolatedActorApp, TestClient, TestClient]
+]:
     """Vendor app + reporter app wired for end-to-end CaseProposal delivery.
 
     Uses two isolated FastAPI apps each with their own in-memory
@@ -199,9 +216,11 @@ def two_app_setup():
     deliveries in-process so the full outbox → inbox → handler chain is
     exercised without real HTTP.
 
-    The ``VULTRON_SERVER__BASE_URL`` is patched to ``{_VENDOR_BASE}/api/v2``
-    so that IDs minted from the server base URL are routable — the
-    ``InProcessRouter`` maps this base URL to the vendor's ASGI app.
+    Each node holds its own config (ADR-0206, :func:`node_config`): its own
+    server base URL, and the vendor as the CaseActor service, since in this
+    single-vendor setup the vendor IS the case-actor service
+    (``case_actor_identity()`` reads ``case_actor_service_url``, CP-08-002).
+    The test body runs in the vendor's config scope, as the driver.
 
     Yields:
         Tuple of (vendor_iso, reporter_iso, vendor_tc, reporter_tc).
@@ -210,46 +229,46 @@ def two_app_setup():
         configure_default_emitter,
         get_default_emitter,
     )
-    from vultron.config import config_override
 
-    # config_override atomically sets env vars, reloads the cache, and
-    # restores both on exit — the ordering footgun (#2086) is impossible
-    # by construction (CFG-06-006).
-    with config_override(
-        VULTRON_SERVER__BASE_URL=f"{_VENDOR_BASE}/api/v2",
-        # case_actor_identity() reads case_actor_service_url from ActorConfig
-        # (CP-08-002); in this single-vendor test setup the vendor IS the
-        # case-actor service, so we point it at the same base URL.
-        VULTRON_ACTOR__CASE_ACTOR_SERVICE_URL=f"{_VENDOR_BASE}/api/v2",
-    ) as cfg:
-        router = InProcessRouter()
-        # `actor_slug` matters: it decides which actor's store `iso.dl` is.  These
-        # tests create their actors under the module slugs below, and a store
-        # belongs to exactly one actor (ADR-0073), so leaving the default
-        # `"primary"` would point `dl` at an empty database and the assertions
-        # would fail for the wrong reason.
-        vendor_iso = create_isolated_actor_app(
-            base_url=_VENDOR_BASE, router=router, actor_slug=_VENDOR_SLUG
-        )
-        reporter_iso = create_isolated_actor_app(
-            base_url=_REPORTER_BASE, router=router, actor_slug=_REPORTER_SLUG
-        )
+    vendor_config = node_config(_VENDOR_BASE, _VENDOR_BASE)
+    router = InProcessRouter()
+    # `actor_slug` matters: it decides which actor's store `iso.dl` is.  These
+    # tests create their actors under the module slugs below, and a store
+    # belongs to exactly one actor (ADR-0073), so leaving the default
+    # `"primary"` would point `dl` at an empty database and the assertions
+    # would fail for the wrong reason.
+    vendor_iso = create_isolated_actor_app(
+        base_url=_VENDOR_BASE,
+        router=router,
+        actor_slug=_VENDOR_SLUG,
+        config=vendor_config,
+        background_work=False,
+    )
+    reporter_iso = create_isolated_actor_app(
+        base_url=_REPORTER_BASE,
+        router=router,
+        actor_slug=_REPORTER_SLUG,
+        config=node_config(_REPORTER_BASE, _VENDOR_BASE),
+        background_work=False,
+    )
 
-        # Register the configured base URL so CaseActor deliveries route to
-        # the vendor app (IDs are minted from the configured base URL).
-        config_base_url = cfg.server.base_url.rstrip("/")
-        router.register(config_base_url, vendor_iso.client)
+    # Register the vendor's configured base URL so CaseActor deliveries
+    # route to the vendor app (its ids are minted from that base URL).
+    router.register(
+        vendor_config.server.base_url.rstrip("/"), vendor_iso.client
+    )
 
-        previous_emitter = get_default_emitter()
-        configure_default_emitter(router)  # type: ignore[arg-type]
+    previous_emitter = get_default_emitter()
+    configure_default_emitter(router)
 
+    with app_config_scope(vendor_config):
         with vendor_iso.client as vendor_tc:
             with reporter_iso.client as reporter_tc:
                 yield vendor_iso, reporter_iso, vendor_tc, reporter_tc
 
-        configure_default_emitter(previous_emitter)  # type: ignore[arg-type]
-        vendor_iso.close()
-        reporter_iso.close()
+    configure_default_emitter(previous_emitter)
+    vendor_iso.close()
+    reporter_iso.close()
 
 
 # ---------------------------------------------------------------------------
@@ -264,7 +283,12 @@ class TestCaseProposalRoundTrip:
     """
 
     @pytest.mark.spec("CP-04-001")
-    def test_proposal_queued_after_submit_report(self, two_app_setup):
+    def test_proposal_queued_after_submit_report(
+        self,
+        two_app_setup: tuple[
+            IsolatedActorApp, IsolatedActorApp, TestClient, TestClient
+        ],
+    ) -> None:
         """ProposeReportCaseToActorNode queues Create(CaseProposal) after SubmitReport.
 
         After the vendor processes a SubmitReport, a ``Create`` activity
@@ -299,7 +323,14 @@ class TestCaseProposalRoundTrip:
             "ProposeReportCaseToActorNode may not have run (CP-04-001, CP-04-002)."
         )
 
-    def _submit_report(self, two_app_setup, caplog, label):
+    def _submit_report(
+        self,
+        two_app_setup: tuple[
+            IsolatedActorApp, IsolatedActorApp, TestClient, TestClient
+        ],
+        caplog: pytest.LogCaptureFixture,
+        label: str,
+    ) -> tuple[IsolatedActorApp, IsolatedActorApp, str, str]:
         """Run the report-to-case round trip; return the isolates and actor ids."""
         vendor_iso, reporter_iso, vendor_tc, reporter_tc = two_app_setup
         vendor_actor_id, reporter_actor_id = _create_vendor_and_reporter(
@@ -322,8 +353,12 @@ class TestCaseProposalRoundTrip:
     @pytest.mark.spec("DL-07-011")
     @pytest.mark.spec("DL-07-013")
     def test_two_nodes_never_open_each_others_stores(
-        self, two_app_setup, caplog
-    ):
+        self,
+        two_app_setup: tuple[
+            IsolatedActorApp, IsolatedActorApp, TestClient, TestClient
+        ],
+        caplog: pytest.LogCaptureFixture,
+    ) -> None:
         """A two-node round trip, then each node's node-wide reads (#5338).
 
         Each node lists, reports and resets only the stores of its own
@@ -371,8 +406,12 @@ class TestCaseProposalRoundTrip:
     @pytest.mark.spec("CM-02-004")
     @pytest.mark.spec("CP-05-003")
     def test_case_actor_sends_accept_and_create_case(
-        self, two_app_setup, caplog
-    ):
+        self,
+        two_app_setup: tuple[
+            IsolatedActorApp, IsolatedActorApp, TestClient, TestClient
+        ],
+        caplog: pytest.LogCaptureFixture,
+    ) -> None:
         """Case-actor responds with Accept(CaseProposal) + Create(VulnerabilityCase).
 
         After the vendor's outbox flushes Create(CaseProposal) to the
@@ -401,6 +440,20 @@ class TestCaseProposalRoundTrip:
             "CreateCaseProposalReceivedUseCase may not have sent "
             "Accept(CaseProposal) back to the vendor (CP-05-003)."
         )
+        # The proposal carries the Reporter's Offer as the Reporter sent it,
+        # so the Accept that embeds the proposal does too, proof included,
+        # and the vendor's inbox admits it (SIG-01-004, SIG-03-006).
+        offers = [
+            evidence["object"]["inReplyTo"]
+            for accept in accept_activities
+            if (evidence := accept.received_evidence) is not None
+            and isinstance(evidence["object"].get("inReplyTo"), dict)
+        ]
+        assert offers, "the Accept carries no inline Offer to check"
+        for offer in offers:
+            assert offer["proof"]["verificationMethod"] == (
+                signing.key_id_for(offer["actor"])
+            )
 
         # Verify at least one VulnerabilityCase was created by the case-actor.
         vulnerability_cases = vendor_iso.dl.by_type("VulnerabilityCase")
@@ -436,8 +489,10 @@ class TestCaseProposalRoundTrip:
             "Expected the vendor's case replica to name an embargo"
         )
         for case in embargoed:
+            assert isinstance(case, VulnerabilityCase)
             ref = case.active_embargo
-            read_embargo_event(vendor_iso.dl, getattr(ref, "id_", ref))
+            assert ref is not None
+            read_embargo_event(vendor_iso.dl, ref.id_)
         refusals = [
             r.getMessage()
             for r in caplog.records
@@ -445,7 +500,13 @@ class TestCaseProposalRoundTrip:
         ]
         assert not refusals, refusals
 
-    def _submit_report_through_the_reporter(self, two_app_setup, label):
+    def _submit_report_through_the_reporter(
+        self,
+        two_app_setup: tuple[
+            IsolatedActorApp, IsolatedActorApp, TestClient, TestClient
+        ],
+        label: str,
+    ) -> tuple[IsolatedActorApp, IsolatedActorApp, str, str, str]:
         """Run the round trip from the reporter's own ``submit-report`` trigger.
 
         The trigger is how the reporter writes its trust anchor: the pending
@@ -477,7 +538,12 @@ class TestCaseProposalRoundTrip:
     @pytest.mark.spec("CBT-01-004")
     @pytest.mark.spec("CBT-01-006")
     @pytest.mark.spec("CBT-05-005")
-    def test_report_receiver_sends_the_reporter_the_case(self, two_app_setup):
+    def test_report_receiver_sends_the_reporter_the_case(
+        self,
+        two_app_setup: tuple[
+            IsolatedActorApp, IsolatedActorApp, TestClient, TestClient
+        ],
+    ) -> None:
         """The reporter's bootstrap Create comes from the report receiver.
 
         It arrives on the trusted route: the reporter binds its own link to
@@ -524,8 +590,11 @@ class TestCaseProposalRoundTrip:
     @pytest.mark.spec("CBT-05-001")
     @pytest.mark.spec("CBT-05-005")
     def test_reporter_accepts_the_case_managers_announce_after_the_introduction(
-        self, two_app_setup
-    ):
+        self,
+        two_app_setup: tuple[
+            IsolatedActorApp, IsolatedActorApp, TestClient, TestClient
+        ],
+    ) -> None:
         """After the introduction, the CASE_MANAGER's Announce is accepted.
 
         The introduction named the CASE_MANAGER, so its later
@@ -550,7 +619,7 @@ class TestCaseProposalRoundTrip:
         replica = reporter_iso.dl.read(link.case_id)
         assert isinstance(replica, VulnerabilityCase)
 
-        def _announce_from(sender: str):
+        def _announce_from(sender: str) -> HandlerResult:
             activity = announce_vulnerability_case_activity(
                 replica, actor=sender, to=[reporter_actor_id], at=authored_at()
             )
@@ -598,8 +667,12 @@ class TestCaseProposalRejectRoundTrip:
     """
 
     def test_declining_case_actor_sends_reject_and_creates_no_case(
-        self, two_app_setup, monkeypatch
-    ):
+        self,
+        two_app_setup: tuple[
+            IsolatedActorApp, IsolatedActorApp, TestClient, TestClient
+        ],
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
         from vultron.core.behaviors.call_out.bundles.case_proposal import (
             CaseProposalCallOutBundle,
         )
@@ -610,7 +683,7 @@ class TestCaseProposalRejectRoundTrip:
         # The deployment's admission policy: refuse.  Patched on the adapter
         # module, which is where a real deployment substitutes its own bundle.
         declining = CaseProposalCallOutBundle(
-            evaluate_proposal_factory=AlwaysFail,  # type: ignore[arg-type]
+            evaluate_proposal_factory=AlwaysFail,
         )
         monkeypatch.setattr(
             importlib.import_module(
@@ -666,7 +739,7 @@ class TestCaseProposalDemo:
     """
 
     @pytest.fixture
-    def demo_env(self, client):
+    def demo_env(self, client: TestClient) -> Iterator[None]:
         """Set up the demo environment, patching BASE_URL and DataLayerClient."""
         from vultron.demo.exchange import case_proposal_demo as demo
 
@@ -684,7 +757,9 @@ class TestCaseProposalDemo:
             mp.undo()
             importlib.reload(demo)
 
-    def test_demo_round_trip(self, demo_env, caplog):
+    def test_demo_round_trip(
+        self, demo_env: None, caplog: pytest.LogCaptureFixture
+    ) -> None:
         """Demo completes the round-trip without errors (CP-07-003, AC-4)."""
         import logging
 
@@ -715,8 +790,12 @@ class TestCaseProposalDemo:
         ids=["no-accept", "accept-of-another-object"],
     )
     def test_a_failed_check_is_reported(
-        self, demo_env, caplog, monkeypatch, received_accepts
-    ):
+        self,
+        demo_env: None,
+        caplog: pytest.LogCaptureFixture,
+        monkeypatch: pytest.MonkeyPatch,
+        received_accepts: list[dict[str, dict | str]],
+    ) -> None:
         """A failed demo_check fails the run, not just its log line (#4884).
 
         With no Accept of a CaseProposal received — none at all, or only an

@@ -49,12 +49,13 @@ from vultron.core.models.object_fetch import (
     ObjectReference,
 )
 from vultron.core.models.use_case_result import HandlerResult
+from vultron.core.ports.datalayer import DataLayer
 
 
 def _recording_dispatcher() -> tuple[Mock, list[VultronEvent]]:
     seen: list[VultronEvent] = []
 
-    def _record(event: VultronEvent, _dl: Any) -> HandlerResult:
+    def _record(event: VultronEvent, _dl: DataLayer) -> HandlerResult:
         seen.append(event)
         return HandlerResult.applied()
 
@@ -83,7 +84,9 @@ def _referencing_accept(
 
 @pytest.mark.spec("MV-10-011")
 @pytest.mark.spec("AKM-05-018")
-def test_a_reference_to_a_held_participant_is_handled_with_the_held_record():
+def test_a_reference_to_a_held_participant_is_handled_with_the_held_record() -> (
+    None
+):
     """``Remove({id, type: CaseParticipant})`` routes as a Remove of that
     participant, and the handler reads the participant the receiver holds,
     not a hollow one with an invented status (#5265)."""
@@ -94,12 +97,11 @@ def test_a_reference_to_a_held_participant_is_handled_with_the_held_record():
     assert isinstance(held, CaseParticipant)
     payload = signed_body(
         {
-            "type": "Remove",
-            "id": "https://example.org/activities/remove-ref-1",
+            "type": "Update",
+            "id": "https://example.org/activities/update-ref-1",
             "published": _PUBLISHED,
             "actor": CASE_MANAGER_ID,
             "object": {"id": participant_id, "type": "CaseParticipant"},
-            "target": case.id_,
             "context": case.id_,
             "to": [_REPLICA],
             "ledgerPosition": _POSITION,
@@ -111,10 +113,7 @@ def test_a_reference_to_a_held_participant_is_handled_with_the_held_record():
     _run(dl, _REPLICA, payload, fetcher, dispatcher)
 
     (event,) = seen
-    assert (
-        event.semantic_type
-        is MessageSemantics.REMOVE_CASE_PARTICIPANT_FROM_CASE
-    )
+    assert event.semantic_type is MessageSemantics.UPDATE_CASE_PARTICIPANT
     assert isinstance(event.object_, CaseParticipant)
     # The held record's roles and author, which a hollow reference lacks.
     assert held.case_roles
@@ -126,7 +125,9 @@ def test_a_reference_to_a_held_participant_is_handled_with_the_held_record():
 @pytest.mark.spec("MV-10-011")
 @pytest.mark.spec("AKM-05-007")
 @pytest.mark.spec("AKM-05-010")
-def test_a_reference_to_an_object_the_receiver_lacks_is_fetched_first():
+def test_a_reference_to_an_object_the_receiver_lacks_is_fetched_first() -> (
+    None
+):
     """The activity waits on the fetch of the object the reference names, and
     its replay is handled with the fetched object."""
     dl, case = _replica()
@@ -163,7 +164,9 @@ def test_a_reference_to_an_object_the_receiver_lacks_is_fetched_first():
 @pytest.mark.parametrize(
     "type_", ["EmbargoEvent", "Note", "CaseParticipant", "VulnerabilityReport"]
 )
-def test_a_reference_whose_fetch_fails_goes_on_as_its_bare_id(type_: str):
+def test_a_reference_whose_fetch_fails_goes_on_as_its_bare_id(
+    type_: str,
+) -> None:
     """After a failed fetch the activity is handled as one naming the object
     by URI: the path that needs the object refuses it, and no handler is
     given the reference, or a hollow object staged from it, in its place."""
@@ -186,19 +189,21 @@ def test_a_reference_whose_fetch_fails_goes_on_as_its_bare_id(type_: str):
 
 @pytest.mark.spec("MV-10-011")
 @pytest.mark.spec("SYNC-02-005")
-def test_a_ledger_entry_announced_by_reference_carries_no_entry():
-    """An ``Announce`` of a ledger entry by reference is not read as the
+def test_a_ledger_entry_added_by_reference_carries_no_entry() -> None:
+    """An ``Add`` of a ledger entry by reference is not read as the
     inline entry replication carries: it goes on as a bare id, and nothing is
     fetched for it (AKM-05-007)."""
     dl, case = _replica()
     entry_id = f"{case.id_}/log/7"
     payload = signed_body(
         {
-            "type": "Announce",
-            "id": "https://example.org/activities/announce-ref-1",
+            "type": "Add",
+            "id": "https://example.org/activities/add-ref-1",
             "published": _PUBLISHED,
             "actor": CASE_MANAGER_ID,
             "object": {"id": entry_id, "type": "CaseLedgerEntry"},
+            "target": f"{case.id_}/ledger",
+            "inReplyTo": "https://example.org/activities/committed-act",
             "context": case.id_,
             "to": [_REPLICA],
             "ledgerPosition": _POSITION,

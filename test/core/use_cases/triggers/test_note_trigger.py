@@ -26,8 +26,10 @@ Verifies that the add-note-to-case trigger:
 - handles the optional in_reply_to field correctly,
 - records the Add(Note) in the pending-assertion store under
   ``add_note_to_case`` (SYNC-11-002) and that the store entry clears when the
-  matching Announce(CaseLedgerEntry) arrives (SYNC-11-003).
+  matching Add(CaseLedgerEntry) arrives (SYNC-11-003).
 """
+
+from collections.abc import Iterator
 
 import pytest
 
@@ -55,6 +57,8 @@ from vultron.core.models.pending_assertion import (
     get_pending_assertion_store,
     reset_pending_assertion_stores,
 )
+from vultron.core.models.protocols import PersistableModel
+from vultron.core.models.use_case_result import NoteResult
 from vultron.core.sync_helpers import recorded_entries_for_case
 from vultron.core.use_cases.triggers.note import SvcAddNoteToCaseUseCase
 from vultron.core.use_cases.triggers.requests import (
@@ -76,7 +80,7 @@ from vultron.wire.as2.vocab.objects.vulnerability_case import (
 # ---------------------------------------------------------------------------
 
 
-def _make_actor_dl(actor_name: str):
+def _make_actor_dl(actor_name: str) -> tuple[as_Service, SqliteDataLayer]:
     """Create an as_Service actor and a matching per-actor SqliteDataLayer."""
     actor = make(as_Service, name=actor_name)
     actor_id = actor.id_
@@ -161,7 +165,7 @@ def _make_case_with_case_manager(
     return case, case_manager_participant
 
 
-def _to_field(activity_obj) -> list[str] | None:
+def _to_field(activity_obj: PersistableModel | None) -> list[str] | None:
     """Return the ``to`` field of an activity as a list of strings."""
     if activity_obj is None:
         return None
@@ -202,7 +206,7 @@ class TestSvcAddNoteToCaseUseCase:
     NOTE_CONTENT = "Is there a workaround available?"
 
     @pytest.fixture(autouse=True)
-    def setup(self):
+    def setup(self) -> Iterator[None]:
         self.vendor, self.dl = _make_actor_dl("Vendor Co")
         self.finder, _ = _make_actor_dl("Finder Co")
         self.case_actor, _ = _make_actor_dl("Case Actor")
@@ -223,7 +227,9 @@ class TestSvcAddNoteToCaseUseCase:
         # strictly more thorough than clearing rows.
         reset_pending_assertion_stores()
 
-    def _execute(self, actor_id=None, in_reply_to=None):
+    def _execute(
+        self, actor_id: str | None = None, in_reply_to: str | None = None
+    ) -> NoteResult:
         """Build and execute the use case; return the result dict."""
         actor_id = actor_id or self.vendor.id_
         request = AddNoteToCaseTriggerRequest(
@@ -246,17 +252,17 @@ class TestSvcAddNoteToCaseUseCase:
     # Return-value structure
     # ------------------------------------------------------------------
 
-    def test_execute_returns_note_key(self):
+    def test_execute_returns_note_key(self) -> None:
         """execute() returns a NoteResult carrying the minted note."""
         result = self._execute()
         assert result.note is not None
 
-    def test_execute_returns_activity_key(self):
+    def test_execute_returns_activity_key(self) -> None:
         """execute() returns a NoteResult carrying the Add(Note) activity."""
         result = self._execute()
         assert result.activity is not None
 
-    def test_note_has_id(self):
+    def test_note_has_id(self) -> None:
         """Returned note dict contains an 'id' field."""
         result = self._execute()
         assert note_of(result).get("id") is not None
@@ -265,14 +271,14 @@ class TestSvcAddNoteToCaseUseCase:
     # DataLayer persistence
     # ------------------------------------------------------------------
 
-    def test_note_stored_in_datalayer(self):
+    def test_note_stored_in_datalayer(self) -> None:
         """The note is persisted to the DataLayer after execute()."""
         result = self._execute()
         note_id = note_of(result)["id"]
         stored = self.dl.read(note_id)
         assert stored is not None
 
-    def test_note_added_to_case_notes(self):
+    def test_note_added_to_case_notes(self) -> None:
         """The note ID appears in the actor's local case.notes list."""
         result = self._execute()
         note_id = note_of(result)["id"]
@@ -291,7 +297,7 @@ class TestSvcAddNoteToCaseUseCase:
     @pytest.mark.spec("CLP-07-002")
     @pytest.mark.spec("VAM-07-002")
     @pytest.mark.spec("VAM-01-015")
-    def test_one_add_note_queued_in_outbox(self):
+    def test_one_add_note_queued_in_outbox(self) -> None:
         """The trigger queues exactly one activity: an Add(Note) whose target
         is the case and whose object is the full note inline (#4706 AC-1)."""
         before = set(_outbox_activity_ids(self.vendor.id_, self.dl))
@@ -316,7 +322,7 @@ class TestSvcAddNoteToCaseUseCase:
         assert note["context"] == self.case.id_
         assert activity_of(result) == sealed
 
-    def test_no_create_note_is_queued(self):
+    def test_no_create_note_is_queued(self) -> None:
         """No Create activity is queued for the note (#4706 AC-1)."""
         before = set(_outbox_activity_ids(self.vendor.id_, self.dl))
         self._execute()
@@ -324,7 +330,7 @@ class TestSvcAddNoteToCaseUseCase:
         types = {getattr(self.dl.read(i), "type_", None) for i in new_ids}
         assert types == {"Add"}
 
-    def test_add_note_id_is_derived_from_the_note(self):
+    def test_add_note_id_is_derived_from_the_note(self) -> None:
         """The Add's id is derived from the actor and the note, so a re-run
         for the same note names the same activity (ID-04-004, OX-06-002)."""
         from vultron.core.models.activity_ids import derived_activity_id
@@ -334,7 +340,7 @@ class TestSvcAddNoteToCaseUseCase:
             "note-added", self.vendor.id_, note_of(result)["id"]
         )
 
-    def test_activities_stored_in_datalayer(self):
+    def test_activities_stored_in_datalayer(self) -> None:
         """Both queued activities are readable from the DataLayer."""
         before = set(_outbox_activity_ids(self.vendor.id_, self.dl))
         self._execute()
@@ -346,7 +352,9 @@ class TestSvcAddNoteToCaseUseCase:
     # ``to`` field: must address Case Actor only (PCR-08-001)
     # ------------------------------------------------------------------
 
-    def test_add_note_activity_to_field_addresses_case_actor_only(self):
+    def test_add_note_activity_to_field_addresses_case_actor_only(
+        self,
+    ) -> None:
         """The Add(Note) has to=[case_actor.id_] (PCR-08-001)."""
         result = self._execute(actor_id=self.vendor.id_)
         activity_id = activity_of(result)["id"]
@@ -367,7 +375,7 @@ class TestSvcAddNoteToCaseUseCase:
 
     def test_add_note_activity_does_not_address_non_case_actor_participants(
         self,
-    ):
+    ) -> None:
         """The Add(Note) must not include finder or vendor in the to field."""
         result = self._execute(actor_id=self.vendor.id_)
         activity_id = activity_of(result)["id"]
@@ -382,7 +390,7 @@ class TestSvcAddNoteToCaseUseCase:
             "Actor must not address themselves"
         )
 
-    def test_raises_when_no_case_manager(self):
+    def test_raises_when_no_case_manager(self) -> None:
         """SvcAddNoteToCaseUseCase raises VultronValidationError when no CASE_MANAGER."""
         solo_case = make(
             as_VulnerabilityCase,
@@ -414,14 +422,14 @@ class TestSvcAddNoteToCaseUseCase:
     # Optional in_reply_to field
     # ------------------------------------------------------------------
 
-    def test_in_reply_to_none_by_default(self):
+    def test_in_reply_to_none_by_default(self) -> None:
         """Note is created without in_reply_to when not supplied."""
         result = self._execute()
         note_id = note_of(result)["id"]
         stored = self.dl.read(note_id)
         assert getattr(stored, "in_reply_to", None) is None
 
-    def test_in_reply_to_set_when_provided(self):
+    def test_in_reply_to_set_when_provided(self) -> None:
         """Note carries the supplied in_reply_to value."""
         from vultron.wire.as2.vocab.base.objects.object_types import as_Note
 
@@ -442,7 +450,7 @@ class TestSvcAddNoteToCaseUseCase:
     # Idempotency: duplicate execute() does not double-add note to case
     # ------------------------------------------------------------------
 
-    def test_duplicate_execute_does_not_duplicate_note_in_case(self):
+    def test_duplicate_execute_does_not_duplicate_note_in_case(self) -> None:
         """Calling execute() twice with the same note does not add it twice."""
         result = self._execute()
         note_id = note_of(result)["id"]
@@ -479,7 +487,7 @@ class TestSvcAddNoteToCaseUseCase:
     # Pending assertions (SYNC-11-002, SYNC-11-003)
     # ------------------------------------------------------------------
 
-    def test_execute_adds_to_pending_assertion_store(self):
+    def test_execute_adds_to_pending_assertion_store(self) -> None:
         """After execute(), the Add(Note) is pending in the actor's store
         under ``add_note_to_case``, suppressing duplicate near-term re-emits
         (SYNC-11-002).
@@ -496,11 +504,11 @@ class TestSvcAddNoteToCaseUseCase:
             at=now_utc(),
         ), (
             "Expected pending-assertion store to suppress the Add(Note) "
-            "activity until the matching Announce(CaseLedgerEntry) arrives"
+            "activity until the matching Add(CaseLedgerEntry) arrives"
         )
 
-    def test_pending_assertion_cleared_lifts_suppression(self):
-        """Clearing the pending entry (simulating Announce round-trip) removes
+    def test_pending_assertion_cleared_lifts_suppression(self) -> None:
+        """Clearing the pending entry (simulating the Add round-trip) removes
         suppression so future re-emits are no longer blocked (SYNC-11-003)."""
         result = self._execute()
         add_activity_id = activity_of(result)["id"]
@@ -514,7 +522,7 @@ class TestSvcAddNoteToCaseUseCase:
             at=now_utc(),
         )
 
-        # Simulate the Announce(CaseLedgerEntry) round-trip clearing the entry
+        # Simulate the Add(CaseLedgerEntry) round-trip clearing the entry
         store.clear(
             self.case.id_,
             MessageSemantics.ADD_NOTE_TO_CASE.value,
@@ -528,7 +536,7 @@ class TestSvcAddNoteToCaseUseCase:
         ), "After clear(), suppression must be lifted"
 
     @pytest.mark.spec("SYNC-11-004")
-    def test_case_manager_records_no_pending_assertion(self):
+    def test_case_manager_records_no_pending_assertion(self) -> None:
         """The CASE_MANAGER adding a note to its own case records nothing in
         its pending-assertion store: its commit is the authoritative write
         (SYNC-11-004)."""
@@ -556,7 +564,9 @@ class TestSvcAddNoteToCaseUseCase:
         assert activity_of(result)["id"] is not None
         assert len(get_pending_assertion_store(manager.id_)) == 0
 
-    def _execute_as_case_manager(self):
+    def _execute_as_case_manager(
+        self,
+    ) -> tuple[NoteResult, as_Service, SqliteDataLayer, VulnerabilityCase]:
         """Run the trigger as the case's CASE_MANAGER; return its store too."""
         manager, manager_dl = _make_actor_dl("Manager Co")
         case, _ = _make_case_with_case_manager(
@@ -583,7 +593,7 @@ class TestSvcAddNoteToCaseUseCase:
     @pytest.mark.spec("CLP-07-013")
     def test_case_manager_commits_its_own_note_without_an_add_to_itself(
         self,
-    ):
+    ) -> None:
         """The CASE_MANAGER's note is committed as its own entry and attached;
         no Add(Note) is queued to itself, whose handler would refuse a note it
         already holds (HP-08-006)."""
@@ -601,12 +611,12 @@ class TestSvcAddNoteToCaseUseCase:
         stored_case = manager_dl.read_case(case.id_)
         assert stored_case is not None
         assert note_id in stored_case.notes
-        # The entry's Announce fan-out is queued; the Add itself is not.
+        # The entry's Add fan-out is queued; the Add itself is not.
         assert activity_of(result)["id"] not in _outbox_activity_ids(
             manager.id_, manager_dl
         )
 
-    def test_zero_timeout_store_does_not_suppress(self):
+    def test_zero_timeout_store_does_not_suppress(self) -> None:
         """When the store has zero timeout, is_suppressed always returns False
         even after execute() adds the entry (SYNC-11-001)."""
         from vultron.core.models.pending_assertion import (

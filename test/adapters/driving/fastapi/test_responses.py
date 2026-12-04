@@ -40,7 +40,7 @@ from vultron.wire.as2.vocab.objects.vulnerability_report import (
 )
 
 
-def test_content_type_is_as2():
+def test_content_type_is_as2() -> None:
     """AS2JSONResponse must set Content-Type: application/activity+json."""
     report = make(as_VulnerabilityReport, name="test")
     response = AS2JSONResponse(report)
@@ -49,7 +49,7 @@ def test_content_type_is_as2():
 
 
 @pytest.mark.spec("VM-07-002")
-def test_camelcase_keys():
+def test_camelcase_keys() -> None:
     """AS2JSONResponse must serialize with by_alias=True (camelCase keys)."""
     case = make(
         as_VulnerabilityCase,
@@ -68,7 +68,7 @@ def test_camelcase_keys():
     assert "vulnerability_reports" not in body
 
 
-def test_subclass_fields_not_stripped():
+def test_subclass_fields_not_stripped() -> None:
     """Subclass-specific fields must be present — HTTP-08-001 regression test.
 
     FastAPI's response_model filtering strips fields not declared on the base
@@ -87,7 +87,6 @@ def test_subclass_fields_not_stripped():
         vulnerability_reports=[report.id_],
         case_participants=[],
         embargo_register=[],
-        case_activity=[],
     )
     response = AS2JSONResponse(case)
     body = json.loads(bytes(response.body))
@@ -96,7 +95,6 @@ def test_subclass_fields_not_stripped():
         "vulnerabilityReports",
         "caseParticipants",
         "embargoRegister",
-        "caseActivity",
     ]
     for field in case_specific_fields:
         assert field in body, (
@@ -105,7 +103,7 @@ def test_subclass_fields_not_stripped():
         )
 
 
-def test_exclude_none_true():
+def test_exclude_none_true() -> None:
     """None-valued fields must be omitted from the serialized body."""
     report = make(as_VulnerabilityReport, name="Minimal Report")
     response = AS2JSONResponse(report)
@@ -118,7 +116,7 @@ def test_exclude_none_true():
         )
 
 
-def test_non_as2_content_passthrough():
+def test_non_as2_content_passthrough() -> None:
     """Non-as_Base content is passed through unchanged (dict/list fallback)."""
     data = {"key": "value", "number": 42}
     response = AS2JSONResponse(data)
@@ -128,7 +126,7 @@ def test_non_as2_content_passthrough():
     assert response.media_type == AS2_CONTENT_TYPE
 
 
-def test_core_object_renders_as_its_own_as2_form():
+def test_core_object_renders_as_its_own_as2_form() -> None:
     """A ``CoreObject`` is its own AS2 class, so it serializes as one.
 
     ARCH-20-006: under ARCH-25-003 (ADR-0099) there is no separate ``as_*`` class
@@ -145,7 +143,7 @@ def test_core_object_renders_as_its_own_as2_form():
     assert "type_" not in body
 
 
-def test_model_with_no_as2_form_is_refused():
+def test_model_with_no_as2_form_is_refused() -> None:
     """A model that is neither ``as_Base`` nor ``CoreObject`` is refused.
 
     ARCH-20-006: a driving adapter MUST NOT synthesise an AS2 document by
@@ -163,14 +161,14 @@ def test_model_with_no_as2_form_is_refused():
         AS2JSONResponse(record)
 
 
-def test_status_code_default():
+def test_status_code_default() -> None:
     """Default status code is 200."""
     report = make(as_VulnerabilityReport, name="Test")
     response = AS2JSONResponse(report)
     assert response.status_code == 200
 
 
-def test_status_code_override():
+def test_status_code_override() -> None:
     """Custom status codes are forwarded correctly."""
     report = make(as_VulnerabilityReport, name="Created")
     response = AS2JSONResponse(report, status_code=201)

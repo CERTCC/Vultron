@@ -182,10 +182,10 @@ class TestBroadcastCaseUpdateNodePorts:
         ``update()`` as an internal error of the whole tree (BT-HELPER-01).
         """
         from vultron.core.behaviors.case.nodes import update as update_nodes
-        from vultron.errors import VultronError
+        from vultron.errors import VultronRefusalError
 
         def _refuse(*_args: object, **_kwargs: object) -> None:
-            raise VultronError("report not in this store")
+            raise VultronRefusalError("report not in this store")
 
         monkeypatch.setattr(update_nodes, "broadcast_case_update", _refuse)
         bt_scenario.seed(

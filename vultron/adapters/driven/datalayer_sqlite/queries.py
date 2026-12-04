@@ -16,19 +16,23 @@
 """Query and search operations for the SQLite data layer."""
 
 import logging
-from typing import Any, cast
+from typing import TYPE_CHECKING, Any, cast
 
 from sqlalchemy import func
 from sqlmodel import select
 
 from vultron.adapters.driven.db_record import Record
 from vultron.core.models.case import VulnerabilityCase
+from vultron.core.models.case_ledger_entry import CaseLedgerEntry
 from vultron.core.models.protocol_pair import ProtocolPair
 from vultron.core.models.protocols import PersistableModel
 from vultron.core.models.report_case_link import VultronReportCaseLink
 from vultron.core.ports.datalayer import StorableRecord
 
 from .schema import VultronObjectRecord, matches_short_id
+
+if TYPE_CHECKING:
+    from .datalayer import SqliteDataLayer
 
 logger = logging.getLogger(__name__)
 
@@ -40,7 +44,7 @@ _CASE_TYPES: frozenset[str] = frozenset({"VulnerabilityCase"})
 
 
 def count_all(
-    dl: Any,  # SqliteDataLayer
+    dl: SqliteDataLayer,
 ) -> dict[str, int]:
     """Return a dict mapping type → record count.
 
@@ -54,17 +58,16 @@ def count_all(
     with dl._session() as session:
         stmt = select(
             VultronObjectRecord.type_,
-            func.count(),  # type: ignore[call-overload]
+            func.count(),
         ).group_by(VultronObjectRecord.type_)
         rows = session.exec(stmt).all()
     counts: dict[str, int] = {"_default": 0}
-    for type_name, count in rows:
-        counts[type_name] = count
+    counts.update({type_name: count for type_name, count in rows})
     return counts
 
 
 def by_type(
-    dl: Any,  # SqliteDataLayer
+    dl: SqliteDataLayer,
     type_: str,
 ) -> dict[str, dict[str, Any]]:
     """Return all records of a given type as a ``{id_: data_}`` dict.
@@ -88,7 +91,7 @@ def by_type(
 
 
 def all(
-    dl: Any,  # SqliteDataLayer
+    dl: SqliteDataLayer,
     table: str | None = None,
 ) -> list[StorableRecord] | dict[str, PersistableModel]:
     """Return all records, optionally filtered by type.
@@ -125,7 +128,7 @@ def all(
 
 
 def exists(
-    dl: Any,  # SqliteDataLayer
+    dl: SqliteDataLayer,
     table: str,
     id_: str,
 ) -> bool:
@@ -148,7 +151,7 @@ def exists(
         return row is not None
 
 
-def ping(dl: Any) -> bool:  # SqliteDataLayer
+def ping(dl: SqliteDataLayer) -> bool:
     """Probe storage; returns ``True`` when the backend is accessible.
 
     Args:
@@ -163,7 +166,7 @@ def ping(dl: Any) -> bool:  # SqliteDataLayer
 
 
 def list_objects(
-    dl: Any,  # SqliteDataLayer
+    dl: SqliteDataLayer,
     type_key: str,
 ) -> list[PersistableModel]:
     """Return fully rehydrated domain objects of the given type.
@@ -203,7 +206,7 @@ def list_objects(
 
 
 def find_actor_by_short_id(
-    dl: Any,  # SqliteDataLayer
+    dl: SqliteDataLayer,
     short_id: str,
 ) -> PersistableModel | None:
     """Find an actor by the last path segment of its URI.
@@ -243,7 +246,7 @@ def find_actor_by_short_id(
 
 
 def find_case_by_short_id(
-    dl: Any,  # SqliteDataLayer
+    dl: SqliteDataLayer,
     short_id: str,
 ) -> PersistableModel | None:
     """Find a case by its URL-safe surrogate key.
@@ -279,7 +282,7 @@ def find_case_by_short_id(
 
 
 def find_case_by_report_id(
-    dl: Any,  # SqliteDataLayer
+    dl: SqliteDataLayer,
     report_id: str,
 ) -> PersistableModel | None:
     """Find a ``VulnerabilityCase`` referencing the given report ID.
@@ -326,7 +329,7 @@ def find_case_by_report_id(
     return None
 
 
-def _answered_object(entry: Any) -> str | None:
+def _answered_object(entry: object) -> str | None:
     """The id of the object a reply entry's snapshot answers."""
     snapshot = getattr(entry, "payload_snapshot", None)
     obj = snapshot.get("object") if isinstance(snapshot, dict) else None
@@ -336,7 +339,7 @@ def _answered_object(entry: Any) -> str | None:
 
 
 def find_protocol_pair(
-    dl: Any,  # SqliteDataLayer
+    dl: SqliteDataLayer,
     case_id: str,
     request_semantic_type: str,
     object_id: str,
@@ -380,7 +383,7 @@ def find_protocol_pair(
         (
             e
             for e in dl.list_objects("CaseLedgerEntry")
-            if getattr(e, "case_id", None) == case_id
+            if isinstance(e, CaseLedgerEntry) and e.context == case_id
         ),
         key=lambda e: getattr(e, "log_index", 0),
     )

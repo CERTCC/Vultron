@@ -27,8 +27,9 @@ applyTo: "**/*.py"
   enforces ruff formatting via a pre-commit hook.
 - **Linting**: Run `uv run ruff check` (no path arguments — the scope lives in
   `pyproject.toml`) to catch style and correctness issues before opening a PR.
-- **Type Checking**: Run `uv run mypy` for static typing checks; pyright's
-  findings come from CI's `Lint (pyright)` job, its only gate (PAD-18-027).
+- **Type Checking**: Run `uv run pyright-changed`, which type-checks the
+  branch's changed files (PAD-18-026); CI's `Lint (pyright)` job checks the
+  whole project (PAD-18-027).
   Prefer explicit types and avoid `Any` unless justified.
 
 ### Tests & Test Workflow
@@ -89,7 +90,7 @@ applyTo: "**/*.py"
 ### Dependencies & Tooling
 
 - **Do not introduce new frameworks** without maintainer approval. Use the
-  project's approved tooling (ruff, mypy/pyright, pytest, mkdocs).
+  project's approved tooling (ruff, pyright, pytest, mkdocs).
 - **Dependency Changes**: When adding packages, update `pyproject.toml` and
   include a brief rationale in the PR.
 

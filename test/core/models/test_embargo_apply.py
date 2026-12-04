@@ -103,7 +103,7 @@ def _step(kind: RegisterStepKind, embargo: EmbargoEvent) -> RegisterStep:
         return RegisterStep(
             kind=kind,
             embargo=embargo.id_,
-            termination=EmbargoTermination.early(),
+            termination=EmbargoTermination.other(),
         )
     return RegisterStep(kind=kind, embargo=embargo.id_)
 
@@ -153,14 +153,14 @@ def _apply_all(
     return case_file
 
 
-def _entry(case_file: EmbargoCaseFile, embargo: EmbargoEvent):
-    entry = case_file.case.embargo_register_entry(embargo.id_)
+def _entry(case_file: EmbargoCaseFile, embargo: EmbargoEvent) -> EmbargoEvent:
+    entry = case_file.case.registered_embargo(embargo.id_)
     assert entry is not None
     return entry
 
 
 def _statuses(case_file: EmbargoCaseFile) -> dict[str, EmbargoRegisterStatus]:
-    return {e.embargo_id: e.status for e in case_file.case.embargo_register}
+    return {e.id_: e.status for e in case_file.case.embargo_register}
 
 
 def _dump(case_file: EmbargoCaseFile) -> dict:
@@ -198,7 +198,7 @@ class TestRegisterSteps:
     """The act's own activity carries the whole register step."""
 
     @pytest.mark.spec("EMB-18-006")
-    def test_activate_supersedes_the_embargo_in_force(self):
+    def test_activate_supersedes_the_embargo_in_force(self) -> None:
         case_file = _apply_all(
             _case_file(),
             [*_proposed(E1), _step(_K.ACTIVATE, E1), *_proposed(E2)],
@@ -211,7 +211,7 @@ class TestRegisterSteps:
         assert _entry(after, E2).replaces == E1.id_
         assert after.case.em_state == EM.ACTIVE
 
-    def test_terminate_cancels_every_open_proposal(self):
+    def test_terminate_cancels_every_open_proposal(self) -> None:
         case_file = _apply_all(
             _case_file(),
             [
@@ -236,7 +236,7 @@ class TestRegisterSteps:
         assert after.case.embargo_termination == termination
         assert after.case.em_state == EM.EXITED
 
-    def test_reject_and_threat_cancel_close_one_proposal(self):
+    def test_reject_and_threat_cancel_close_one_proposal(self) -> None:
         case_file = _apply_all(_case_file(), [*_proposed(E1), *_proposed(E2)])
         after = _apply_all(
             case_file, [_step(_K.REJECT, E1), _step(_K.CANCEL, E2)]
@@ -247,11 +247,13 @@ class TestRegisterSteps:
         }
         assert after.case.em_state == EM.NONE
 
-    def test_a_proposal_carries_its_embargo_inline(self):
+    def test_a_proposal_carries_its_embargo_inline(self) -> None:
         after = apply_embargo_change(_case_file(), _step(_K.PROPOSE, E1))
-        assert _entry(after, E1).embargo == E1
+        registered = _entry(after, E1)
+        assert registered.with_register_state() == E1
+        assert registered.status is EmbargoRegisterStatus.PROPOSED
 
-    def test_terminate_ends_only_the_embargo_it_names(self):
+    def test_terminate_ends_only_the_embargo_it_names(self) -> None:
         """Never "whatever is active locally" (#4294 AC-3)."""
         case_file = _apply_all(
             _case_file(), [*_proposed(E1), _step(_K.ACTIVATE, E1)]
@@ -261,8 +263,8 @@ class TestRegisterSteps:
 
     @pytest.mark.spec("EMB-18-006")
     def test_a_step_whose_em_move_is_not_a_transition_is_refused(
-        self, monkeypatch
-    ):
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         """The EM check is part of the register step (ADR-0130, AC-2)."""
         case_file = _apply_all(_case_file(), _proposed(E1))
         before = _dump(case_file)
@@ -274,19 +276,21 @@ class TestRegisterSteps:
         assert _dump(case_file) == before
 
     @pytest.mark.parametrize(
-        "kind, field",
+        ("kind", "field"),
         [(_K.TERMINATE, None), (_K.ACTIVATE, "termination")],
     )
-    def test_the_termination_fits_the_kind(self, kind, field):
-        termination = EmbargoTermination.early() if field else None
+    def test_the_termination_fits_the_kind(
+        self, kind: RegisterStepKind, field: str | None
+    ) -> None:
+        termination = EmbargoTermination.other() if field else None
         with pytest.raises(ValueError, match="termination"):
             RegisterStep(kind=kind, embargo=E1.id_, termination=termination)
 
-    def test_only_a_proposal_carries_the_embargo_object(self):
+    def test_only_a_proposal_carries_the_embargo_object(self) -> None:
         with pytest.raises(ValueError, match="PROPOSE carries the embargo"):
             RegisterStep(kind=_K.ACTIVATE, embargo=E1)
 
-    def test_a_proposal_must_carry_its_embargo_object(self):
+    def test_a_proposal_must_carry_its_embargo_object(self) -> None:
         """A replica copies the proposed embargo; it never dereferences it."""
         with pytest.raises(ValueError, match="PROPOSE carries the embargo"):
             RegisterStep(kind=_K.PROPOSE, embargo=E1.id_)
@@ -295,15 +299,17 @@ class TestRegisterSteps:
         "kind", [_K.PROPOSE, _K.ACTIVATE, _K.REJECT, _K.CANCEL]
     )
     def test_an_applied_step_is_in_place_and_an_unapplied_one_is_not(
-        self, kind
-    ):
+        self, kind: RegisterStepKind
+    ) -> None:
         proposed = _apply_all(_case_file(), [_step(_K.PROPOSE, E1)])
         before = proposed if kind != _K.PROPOSE else _case_file()
         step = _step(kind, E1)
         assert not change_is_in_place(before, step)
         assert change_is_in_place(apply_embargo_change(before, step), step)
 
-    def test_a_terminate_is_in_place_only_with_its_own_termination(self):
+    def test_a_terminate_is_in_place_only_with_its_own_termination(
+        self,
+    ) -> None:
         active = _apply_all(
             _case_file(), [_step(_K.PROPOSE, E1), _step(_K.ACTIVATE, E1)]
         )
@@ -325,7 +331,7 @@ class TestConsentRows:
     def _proposed_file(self) -> EmbargoCaseFile:
         return _apply_all(_case_file(), _proposed(E1))
 
-    def test_a_created_row_is_stored_as_carried(self):
+    def test_a_created_row_is_stored_as_carried(self) -> None:
         case_file = apply_embargo_change(_case_file(), _step(_K.PROPOSE, E1))
         after = apply_embargo_change(case_file, _create(ALICE, E1))
         row = after.participants[ALICE].embargo_consents[0]
@@ -333,13 +339,13 @@ class TestConsentRows:
         assert row.id_ == EmbargoConsent.build_id(E1.id_, ALICE)
         assert after.participants[BOB] is case_file.participants[BOB]
 
-    def test_an_updated_row_replaces_the_held_one(self):
+    def test_an_updated_row_replaces_the_held_one(self) -> None:
         after = apply_embargo_change(
             self._proposed_file(), _update(BOB, E1, _S.DECLINED)
         )
         assert after.participants[BOB].consent_for(E1.id_) == _S.DECLINED
 
-    def test_a_fresh_deadline_on_an_invited_row_is_an_update(self):
+    def test_a_fresh_deadline_on_an_invited_row_is_an_update(self) -> None:
         first = _END - timedelta(days=100)
         later = _END - timedelta(days=90)
         case_file = apply_embargo_change(
@@ -353,7 +359,7 @@ class TestConsentRows:
         assert after.participants[BOB].rsvp_deadline_for(E1.id_) == later
 
     @pytest.mark.parametrize(
-        "change, problem",
+        ("change", "problem"),
         [
             (_create(ALICE, E1), "already holds a row"),
             (_update(ALICE, E1, _S.UNINVITED), "changes nothing"),
@@ -367,34 +373,34 @@ class TestConsentRows:
     )
     @pytest.mark.spec("CM-18-025")
     def test_a_row_that_does_not_start_where_the_entry_implies_is_refused(
-        self, change, problem
-    ):
+        self, change: ConsentRowChange, problem: str
+    ) -> None:
         case_file = self._proposed_file()
         before = _dump(case_file)
         with pytest.raises(VultronEntryRefusedError, match=problem):
             apply_embargo_change(case_file, change)
         assert _dump(case_file) == before
 
-    def test_a_row_for_a_final_entry_is_frozen(self):
+    def test_a_row_for_a_final_entry_is_frozen(self) -> None:
         case_file = apply_embargo_change(
             self._proposed_file(), _step(_K.REJECT, E1)
         )
         with pytest.raises(VultronEntryRefusedError, match="REJECTED"):
             apply_embargo_change(case_file, _update(ALICE, E1, _S.AGREED))
 
-    def test_an_update_needs_a_held_row(self):
+    def test_an_update_needs_a_held_row(self) -> None:
         case_file = apply_embargo_change(_case_file(), _step(_K.PROPOSE, E1))
         with pytest.raises(VultronEntryRefusedError, match="holds no row"):
             apply_embargo_change(case_file, _update(ALICE, E1, _S.AGREED))
 
-    def test_a_row_change_names_its_participant(self):
+    def test_a_row_change_names_its_participant(self) -> None:
         with pytest.raises(ValueError, match="names no participant"):
             ConsentRowChange(
                 verb=ConsentRowVerb.UPDATE,
                 row=EmbargoConsent(embargo_id=E1.id_, state=_S.AGREED),
             )
 
-    def test_a_row_change_carries_the_derived_id(self):
+    def test_a_row_change_carries_the_derived_id(self) -> None:
         """Every node holds a row under the id its embargo and actor derive."""
         with pytest.raises(ValueError, match="not the id its embargo"):
             ConsentRowChange(
@@ -407,7 +413,7 @@ class TestConsentRows:
                 ),
             )
 
-    def test_a_held_row_equal_to_the_carried_one_is_in_place(self):
+    def test_a_held_row_equal_to_the_carried_one_is_in_place(self) -> None:
         proposed = self._proposed_file()
         agree = _update(ALICE, E1, _S.AGREED)
         assert change_is_in_place(proposed, _create(ALICE, E1))
@@ -428,7 +434,9 @@ class TestRowAttribution:
             embargo_consents=rows,
         )
 
-    def test_an_unattributed_row_takes_the_records_actor_and_its_id(self):
+    def test_an_unattributed_row_takes_the_records_actor_and_its_id(
+        self,
+    ) -> None:
         record = self._record(
             [EmbargoConsent(embargo_id=E1.id_, state=_S.UNINVITED)]
         )
@@ -436,7 +444,7 @@ class TestRowAttribution:
         assert row.attributed_to == ALICE
         assert row.id_ == EmbargoConsent.build_id(E1.id_, ALICE)
 
-    def test_a_row_attributed_to_another_actor_is_refused(self):
+    def test_a_row_attributed_to_another_actor_is_refused(self) -> None:
         bobs = EmbargoConsent(
             embargo_id=E1.id_,
             state=_S.UNINVITED,
@@ -448,7 +456,7 @@ class TestRowAttribution:
         with pytest.raises(ValueError, match="attributed to"):
             record.embargo_consents = [bobs]
 
-    def test_a_carried_id_is_kept(self):
+    def test_a_carried_id_is_kept(self) -> None:
         """A copy writes the id its entry carries (CM-23-016)."""
         row = EmbargoConsent(
             id_="urn:uuid:carried",
@@ -463,7 +471,7 @@ class TestRowAttribution:
 
 @pytest.mark.spec("CM-23-016")
 @pytest.mark.spec("CLP-07-013")
-def test_two_replicas_applying_one_ledger_hold_identical_case_files():
+def test_two_replicas_applying_one_ledger_hold_identical_case_files() -> None:
     """Every id and time in the result came from an entry."""
     seed = _case_file()
     first = _apply_all(seed, _LEDGER)
@@ -473,7 +481,7 @@ def test_two_replicas_applying_one_ledger_hold_identical_case_files():
     assert first.case.em_state == EM.EXITED
 
 
-def test_applying_an_entry_leaves_its_input_as_it_was():
+def test_applying_an_entry_leaves_its_input_as_it_was() -> None:
     case_file = _case_file()
     before = _dump(case_file)
     after = _apply_all(case_file, _LEDGER)
@@ -486,7 +494,7 @@ def test_applying_an_entry_leaves_its_input_as_it_was():
 
 
 @pytest.mark.spec("CM-23-016")
-def test_a_dropped_entry_refuses_the_next_and_is_never_patched_over():
+def test_a_dropped_entry_refuses_the_next_and_is_never_patched_over() -> None:
     """AC-4: a replica missing one entry refuses the one after it.
 
     Without the owner's ``ACTIVATE`` of E1, no embargo is in force, so the
@@ -505,7 +513,7 @@ def test_a_dropped_entry_refuses_the_next_and_is_never_patched_over():
             RegisterStep(
                 kind=_K.TERMINATE,
                 embargo=E1.id_,
-                termination=EmbargoTermination.early(),
+                termination=EmbargoTermination.other(),
             ),
         )
     assert _dump(replica) == before
@@ -514,9 +522,8 @@ def test_a_dropped_entry_refuses_the_next_and_is_never_patched_over():
     with pytest.raises(VultronEntryRefusedError, match="holds no row"):
         apply_embargo_change(rows_dropped, _update(ALICE, E1, _S.AGREED))
     # A gap is never mistaken for a seed that is past the entry.
-    assert not case_file_is_past(
-        replica, _step(_K.TERMINATE, E1)
-    ) and not case_file_is_past(rows_dropped, _update(ALICE, E1, _S.AGREED))
+    assert not case_file_is_past(replica, _step(_K.TERMINATE, E1))
+    assert not case_file_is_past(rows_dropped, _update(ALICE, E1, _S.AGREED))
 
 
 @pytest.mark.spec("CM-23-016")
@@ -537,7 +544,7 @@ class TestASeedAheadOfTheEntry:
         _step(_K.ACTIVATE, E2),
     ]
 
-    def test_every_entry_the_seed_refuses_is_one_it_is_past(self):
+    def test_every_entry_the_seed_refuses_is_one_it_is_past(self) -> None:
         seed = _apply_all(_case_file(), self._HISTORY)
         for change in self._HISTORY:
             if change_is_in_place(seed, change):
@@ -546,24 +553,24 @@ class TestASeedAheadOfTheEntry:
                 apply_embargo_change(seed, change)
             assert case_file_is_past(seed, change), change
 
-    def test_a_step_the_entry_has_not_reached_is_not_past(self):
+    def test_a_step_the_entry_has_not_reached_is_not_past(self) -> None:
         proposed = _apply_all(_case_file(), [_step(_K.PROPOSE, E1)])
         assert not case_file_is_past(proposed, _step(_K.ACTIVATE, E1))
         assert not case_file_is_past(_case_file(), _step(_K.PROPOSE, E1))
 
-    def test_a_final_step_is_past_only_when_in_place(self):
+    def test_a_final_step_is_past_only_when_in_place(self) -> None:
         """Final statuses lead nowhere, so another final step is a conflict."""
         rejected = _apply_all(
             _case_file(), [_step(_K.PROPOSE, E1), _step(_K.REJECT, E1)]
         )
         assert not case_file_is_past(rejected, _step(_K.CANCEL, E1))
 
-    def test_a_row_that_was_never_created_is_not_past(self):
+    def test_a_row_that_was_never_created_is_not_past(self) -> None:
         proposed = _apply_all(_case_file(), [_step(_K.PROPOSE, E1)])
         assert not case_file_is_past(proposed, _create(ALICE, E1))
         assert not case_file_is_past(proposed, _update(ALICE, E1, _S.AGREED))
 
-    def test_a_row_no_later_state_explains_is_not_past(self):
+    def test_a_row_no_later_state_explains_is_not_past(self) -> None:
         """``UNINVITED`` follows no consent move, so it is behind, not past."""
         proposed = _apply_all(_case_file(), _proposed(E1))
         assert not case_file_is_past(
@@ -573,8 +580,8 @@ class TestASeedAheadOfTheEntry:
 
 @pytest.mark.spec("CM-23-044")
 def test_the_apply_function_reads_no_clock_mints_no_id_and_reads_no_store(
-    monkeypatch,
-):
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """AC-5: no clock, no minted id, and only the case file it is given.
 
     The function takes no store: its only inputs are the case file and the

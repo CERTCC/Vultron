@@ -14,6 +14,7 @@
 """The neutral cast and state the owner-decision package's tests share."""
 
 import contextlib
+from collections.abc import Iterator
 
 from test.demo._helpers import (
     mock_case,
@@ -30,7 +31,7 @@ from vultron.demo.helpers.coordinated_story import (
 from vultron.demo.helpers.owner_decision_story import (
     Part,
 )
-from vultron.demo.helpers.story import StoryProp
+from vultron.demo.helpers.story import StoryProp, StoryState
 
 #: A neutral cast, named for the part each plays rather than for either pair's
 #: actors: the two-coordinator pair runs these continuations with C1, C2 and a
@@ -52,13 +53,13 @@ SEATED = (REPORTER, OWNER.name, JOINER.name, NEWCOMER.name)
 
 
 @contextlib.contextmanager
-def no_banners():
+def no_banners() -> Iterator[None]:
     """Every module a fragment of this scenario reaches, patched once."""
     with no_demo_banners(ods, coordinated_story):
         yield
 
 
-def neutral_state(joined: bool = True):
+def neutral_state(joined: bool = True) -> StoryState:
     """A story state seating the neutral cast, on an open case.
 
     The join prop both continuations read is kept by default, because every

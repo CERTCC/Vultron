@@ -31,12 +31,14 @@
           "updated": "2026-06-01T19:12:00.000000+00:00",
           "attributedTo": "https://vultron.example/users/finndervul",
           "rmState": "START",
-          "caseEngagement": true,
           "cvdRole": [
             "REPORTER"
-          ]
+          ],
+          "trackingIds": []
         }
       ],
+      "products": [],
+      "productStatuses": [],
       "embargoConsents": [],
       "joined": true
     },
@@ -62,12 +64,14 @@
           "attributedTo": "https://vultron.example/organizations/vendorco",
           "rmState": "RECEIVED",
           "vfState": "Vf",
-          "caseEngagement": true,
           "cvdRole": [
             "OBSERVER"
-          ]
+          ],
+          "trackingIds": []
         }
       ],
+      "products": [],
+      "productStatuses": [],
       "embargoConsents": [],
       "joined": true
     }
@@ -104,7 +108,6 @@
   "notes": [],
   "embargoRegister": [],
   "pendingEmbargoProposalIndex": {},
-  "caseActivity": [],
   "genesisHash": "41ebcb1d996477859b8fec00382f75af72401ede0814022bab3f0d54f1b25e0d",
   "ledgerPosition": {
     "logIndex": -1,

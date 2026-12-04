@@ -67,15 +67,15 @@ def _script_scenarios() -> set[str]:
 class TestIntegrationScriptScenarios:
     """VALID_SCENARIOS must stay in sync with the CI workflow."""
 
-    def test_ci_workflow_exists(self):
+    def test_ci_workflow_exists(self) -> None:
         assert _CI_WORKFLOW.exists(), f"CI workflow not found: {_CI_WORKFLOW}"
 
-    def test_ci_scenarios_json_exists(self):
+    def test_ci_scenarios_json_exists(self) -> None:
         assert _CI_SCENARIOS_JSON.exists(), (
             f"Scenario matrix not found: {_CI_SCENARIOS_JSON}"
         )
 
-    def test_ci_scenarios_json_is_valid(self):
+    def test_ci_scenarios_json_is_valid(self) -> None:
         """demo-scenarios.json must parse as a JSON array with demo keys."""
         entries = json.loads(_CI_SCENARIOS_JSON.read_text())
         assert isinstance(entries, list), "Expected a JSON array"
@@ -83,12 +83,12 @@ class TestIntegrationScriptScenarios:
             "Every entry must have a 'demo' key"
         )
 
-    def test_integration_script_exists(self):
+    def test_integration_script_exists(self) -> None:
         assert _INTEGRATION_SCRIPT.exists(), (
             f"Integration script not found: {_INTEGRATION_SCRIPT}"
         )
 
-    def test_valid_scenarios_matches_ci(self):
+    def test_valid_scenarios_matches_ci(self) -> None:
         """VALID_SCENARIOS must equal the demo entries in demo-scenarios.json.
 
         Failure here means a new scenario was added to CI without updating the
@@ -104,7 +104,7 @@ class TestIntegrationScriptScenarios:
             "Update both files in the same PR (DEMOCI-02-003)."
         )
 
-    def test_ci_workflow_is_valid_yaml(self):
+    def test_ci_workflow_is_valid_yaml(self) -> None:
         """demo-integration.yml must parse as valid YAML."""
         text = _CI_WORKFLOW.read_text()
         result = yaml.safe_load(text)
@@ -112,7 +112,7 @@ class TestIntegrationScriptScenarios:
             "Expected a YAML mapping at the top level"
         )
 
-    def test_at_least_one_scenario_in_ci(self):
+    def test_at_least_one_scenario_in_ci(self) -> None:
         """CI must define at least one scenario (guards against empty parse)."""
         ci = _ci_scenarios()
         assert len(ci) >= 1, (

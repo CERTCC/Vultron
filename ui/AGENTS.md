@@ -174,7 +174,7 @@ in `ui/` (DEMOCI-11-016).
 
 **Several dests per trigger.** A machine may list more than one dest for one
 (source, trigger): EM's `accept`/`reject` from PROPOSED/REVISE either close the
-last open proposal (leave negotiation) or leave another open (stay; ADR-0130).
+last open proposal (leave negotiation) or leave another open (stay; ADR-0212).
 `nextStates` returns every dest, and graph searches (the Log Replay
 `triggerPath`) MUST use it. `nextState` picks one: the Multi-Vendor demo holds
 at most one open proposal, so `resolveDest` takes the dest outside

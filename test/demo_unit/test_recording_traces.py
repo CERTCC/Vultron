@@ -29,6 +29,7 @@ import re
 import typing
 from collections.abc import Iterator, Mapping
 from dataclasses import replace
+from pathlib import Path
 
 import pytest
 from pydantic import BaseModel
@@ -37,6 +38,9 @@ import vultron.core.models
 import vultron.wire.as2.vocab
 from test.support.act_clock import ACT_AT
 from test.support.objects import make
+from vultron.core.models._helpers.generated_csaf import (
+    is_generated_csaf_module,
+)
 from vultron.core.models.activity import VultronActivity
 from vultron.core.models.case.vulnerability_case import VulnerabilityCase
 from vultron.core.models.case_ledger_entry import CaseLedgerEntry
@@ -99,7 +103,7 @@ def _entry(
         "type": "CaseLedgerEntry",
         "published": published,
         "receivedAt": published,
-        "caseId": case_id,
+        "context": case_id,
         "logIndex": index,
         "logObjectId": case_id,
         "semanticType": "create_case",
@@ -200,7 +204,7 @@ BASE = _run()
 
 class TestWhatComparesEqual:
     @pytest.mark.spec("DEMOCI-11-059")
-    def test_a_shifted_clock_compares_equal(self):
+    def test_a_shifted_clock_compares_equal(self) -> None:
         shifted = _run(
             _ledger(
                 _entry(0, published="2026-03-04T09:17:21.110000+00:00"),
@@ -214,7 +218,7 @@ class TestWhatComparesEqual:
         assert normalize_run(shifted) == normalize_run(BASE)
 
     @pytest.mark.spec("DEMOCI-11-070")
-    def test_an_extra_id_draw_compares_equal(self):
+    def test_an_extra_id_draw_compares_equal(self) -> None:
         redrawn = _run(
             _ledger(
                 _entry(
@@ -238,7 +242,7 @@ class TestWhatComparesEqual:
         assert normalize_run(redrawn) == normalize_run(BASE)
 
     @pytest.mark.spec("DEMOCI-11-059")
-    def test_redrawn_ids_and_their_signatures_compare_equal(self):
+    def test_redrawn_ids_and_their_signatures_compare_equal(self) -> None:
         """The shape of PR #6182's diff (#6194): ids drawn another way, so
         every signature over them changes, on the payload and on the
         activity it embeds, and nothing the scenario did changes."""
@@ -264,7 +268,7 @@ class TestWhatComparesEqual:
         assert normalize_run(redrawn) == normalize_run(BASE)
 
     @pytest.mark.spec("DEMOCI-11-059")
-    def test_a_new_derived_field_compares_equal_without_an_edit(self):
+    def test_a_new_derived_field_compares_equal_without_an_edit(self) -> None:
         """An allow-list, not a noise list: a field nobody has named yet, such
         as a new digest or signature, is left out of the verdict as it
         stands, so it cannot trip the comparison the way ``proofValue``
@@ -285,7 +289,7 @@ class TestWhatComparesEqual:
         )
 
     @pytest.mark.spec("DEMOCI-11-058")
-    def test_the_order_fields_are_written_in_compares_equal(self):
+    def test_the_order_fields_are_written_in_compares_equal(self) -> None:
         """A serializer writing fields in another order changes no act."""
         flipped = _run(_ledger(*(_reversed_keys(_entry(i)) for i in (0, 1))))
         assert normalize_run(flipped) == normalize_run(BASE)
@@ -293,34 +297,34 @@ class TestWhatComparesEqual:
 
 class TestWhatComparesDifferent:
     @pytest.mark.spec("DEMOCI-11-060")
-    def test_a_changed_note_text_compares_different(self):
+    def test_a_changed_note_text_compares_different(self) -> None:
         changed = _run(_ledger(_entry(0), _entry(1, note="second contact")))
         assert normalize_run(changed) != normalize_run(BASE)
 
     @pytest.mark.spec("DEMOCI-11-060")
-    def test_an_added_entry_compares_different(self):
+    def test_an_added_entry_compares_different(self) -> None:
         added = _run(_ledger(_entry(0), _entry(1), _entry(2)))
         assert normalize_run(added) != normalize_run(BASE)
         assert len(normalize_run(added).ledger) == 3
 
     @pytest.mark.spec("DEMOCI-11-058")
-    def test_a_reordered_act_compares_different(self):
+    def test_a_reordered_act_compares_different(self) -> None:
         base = _run(_ledger(_entry(0), _entry(1, act="Accept")))
         swapped = _run(_ledger(_entry(0, act="Accept"), _entry(1)))
         assert normalize_run(swapped) != normalize_run(base)
 
     @pytest.mark.spec("DEMOCI-11-060")
-    def test_a_changed_act_type_compares_different(self):
+    def test_a_changed_act_type_compares_different(self) -> None:
         changed = _run(_ledger(_entry(0), _entry(1, act="Reject")))
         assert normalize_run(changed) != normalize_run(BASE)
 
     @pytest.mark.spec("DEMOCI-11-060")
-    def test_a_changed_state_compares_different(self):
+    def test_a_changed_state_compares_different(self) -> None:
         changed = _run(_ledger(_entry(0), _entry(1, rm_state="VALID")))
         assert normalize_run(changed) != normalize_run(BASE)
 
     @pytest.mark.spec("DEMOCI-11-060")
-    def test_a_changed_role_compares_different(self):
+    def test_a_changed_role_compares_different(self) -> None:
         changed = _run(_ledger(_entry(0), _entry(1, role="coordinator")))
         assert normalize_run(changed) != normalize_run(BASE)
 
@@ -358,7 +362,7 @@ class TestWhatComparesDifferent:
     )
     def test_a_changed_act_detail_compares_different(
         self, field: str, before: object, after: object
-    ):
+    ) -> None:
         """What an act resulted in, whom it also went to, a participant's
         removal, how an embargo ended and the embargo terms an actor states
         are all part of the verdict."""
@@ -374,13 +378,13 @@ class TestWhatComparesDifferent:
         assert normalize_run(run(after)) != normalize_run(run(before))
 
     @pytest.mark.spec("DEMOCI-11-060")
-    def test_a_changed_check_label_compares_different(self):
+    def test_a_changed_check_label_compares_different(self) -> None:
         moved = _run(checks=(replace(CHECKS[0], label="the Vendor answered"),))
         assert normalize_run(moved).ledger == normalize_run(BASE).ledger
         assert normalize_run(moved).checks != normalize_run(BASE).checks
 
     @pytest.mark.spec("DEMOCI-11-058")
-    def test_a_changed_check_outcome_compares_different(self):
+    def test_a_changed_check_outcome_compares_different(self) -> None:
         failed = _run(
             checks=(
                 replace(
@@ -459,7 +463,12 @@ def _ledgerable_models() -> set[type[BaseModel]]:
     ]
     while pending:
         model = pending.pop()
-        if model in seen:
+        # The generated CSAF models, and a preview's loose forms of them, are
+        # the schema's own structure: the keys a product carries in them are
+        # listed in VERDICT_FIELDS by hand, and the rest of the CSAF document
+        # model is never on a ledger.
+        full = getattr(model, "full_form", None) or model
+        if model in seen or is_generated_csaf_module(full.__module__):
             continue
         seen.add(model)
         for field in model.model_fields.values():
@@ -519,6 +528,10 @@ _OUTSIDE_THE_VERDICT = frozenset(
         # Lookup indexes derived from fields the verdict already holds.
         "actorParticipantIndex",
         "pendingEmbargoProposalIndex",
+        # A projection preview's ledger list: a recorded activity never
+        # carries one, since a stub Invite's preview that does is refused
+        # (CM-17-025, ADR-0219).
+        "ledgerEntries",
         # The JSON-LD context, the same on every object.
         "@context",
     }
@@ -542,14 +555,14 @@ _VERDICT_SHAPED = re.compile(
 
 class TestWhatTheVerdictHolds:
     @pytest.mark.spec("DEMOCI-11-070")
-    def test_ids_are_relabelled_by_first_appearance(self):
+    def test_ids_are_relabelled_by_first_appearance(self) -> None:
         first = json.loads(normalize_run(BASE).ledger[0])
-        assert first["caseId"] == "urn:uuid:id-1"
+        assert first["context"] == "urn:uuid:id-1"
         assert first["id"] == "urn:uuid:id-1/log/0"
         assert first["payloadSnapshot"]["id"] == "urn:uuid:id-2"
 
     @pytest.mark.spec("DEMOCI-11-070")
-    def test_one_mapping_covers_the_ledger_and_the_check_labels(self):
+    def test_one_mapping_covers_the_ledger_and_the_check_labels(self) -> None:
         normalized = normalize_run(BASE)
         assert "urn:uuid:id-1" in normalized.ledger[0]
         assert normalized.checks[0].startswith(
@@ -557,7 +570,7 @@ class TestWhatTheVerdictHolds:
         )
 
     @pytest.mark.spec("DEMOCI-11-060")
-    def test_the_casts_actor_uris_are_left_as_they_are(self):
+    def test_the_casts_actor_uris_are_left_as_they_are(self) -> None:
         """The cast is fixed (DEMOCI-11-020), so its ids never shift, and a
         diff that still names actor1 is a diff a person can read."""
         first = json.loads(normalize_run(BASE).ledger[0])
@@ -565,7 +578,7 @@ class TestWhatTheVerdictHolds:
         assert first["payloadSnapshot"]["to"] == [VENDOR]
 
     @pytest.mark.spec("DEMOCI-11-059")
-    def test_times_digests_proofs_and_counters_are_left_out(self):
+    def test_times_digests_proofs_and_counters_are_left_out(self) -> None:
         first = json.loads(normalize_run(BASE).ledger[0])
         snapshot = first["payloadSnapshot"]
         for left_out in ("published", "receivedAt", "prevLogHash"):
@@ -579,7 +592,9 @@ class TestWhatTheVerdictHolds:
         assert "proof" not in status
 
     @pytest.mark.spec("DEMOCI-11-071")
-    def test_a_timestamp_quoted_in_a_kept_string_reads_as_a_placeholder(self):
+    def test_a_timestamp_quoted_in_a_kept_string_reads_as_a_placeholder(
+        self,
+    ) -> None:
         quoted = _run(
             _ledger(_entry(0, note="ends 2026-01-04T00:00:00.510000+00:00"))
         )
@@ -589,7 +604,7 @@ class TestWhatTheVerdictHolds:
         assert snapshot["content"] == f"ends {TIMESTAMP_PLACEHOLDER}"
 
     @pytest.mark.spec("DEMOCI-11-060")
-    def test_the_verdict_fields_are_kept_as_they_are(self):
+    def test_the_verdict_fields_are_kept_as_they_are(self) -> None:
         first = json.loads(normalize_run(BASE).ledger[0])
         snapshot = first["payloadSnapshot"]
         assert first["logIndex"] == 0
@@ -606,7 +621,7 @@ class TestWhatTheVerdictHolds:
         ]
 
     @pytest.mark.spec("DEMOCI-11-072")
-    def test_every_ledgerable_field_is_classified(self):
+    def test_every_ledgerable_field_is_classified(self) -> None:
         """The cost of an allow-list is that a field counts only once it is
         named.  So every field a ledger entry can carry is classified, in
         the verdict or outside it, and a new one fails here until someone
@@ -623,7 +638,7 @@ class TestWhatTheVerdictHolds:
         )
 
     @pytest.mark.spec("DEMOCI-11-072")
-    def test_no_state_or_role_field_is_left_out(self):
+    def test_no_state_or_role_field_is_left_out(self) -> None:
         """Keyed on a field's shape, not on a list of names (#5535)."""
         left_out = {
             name
@@ -635,7 +650,7 @@ class TestWhatTheVerdictHolds:
         )
 
     @pytest.mark.spec("DEMOCI-11-072")
-    def test_the_walk_reaches_what_activities_carry(self):
+    def test_the_walk_reaches_what_activities_carry(self) -> None:
         """``object``, ``target`` and ``result`` are typed ``Any``, so an
         annotation walk from the activity alone misses what they carry: a
         note, an actor and its embargo policy, a case stub."""
@@ -648,7 +663,7 @@ class TestWhatTheVerdictHolds:
         } <= names
 
     @pytest.mark.spec("DEMOCI-11-072")
-    def test_no_verdict_field_is_a_mapping(self):
+    def test_no_verdict_field_is_a_mapping(self) -> None:
         """``_project`` keeps a mapping's keys only when they are verdict
         fields, so a field holding a mapping keyed by data (ids, actor URIs)
         would compare as ``{}`` whatever it held."""
@@ -666,7 +681,7 @@ class TestWhatTheVerdictHolds:
         )
 
     @pytest.mark.spec("DEMOCI-11-060")
-    def test_a_language_map_is_compared_whole(self):
+    def test_a_language_map_is_compared_whole(self) -> None:
         """A natural-language map is keyed by language tag, not by field
         name, so the projection keeps every tag and its text (#4471)."""
         entry = _entry(0)
@@ -685,7 +700,7 @@ class TestWhatTheVerdictHolds:
     @pytest.mark.spec("DEMOCI-11-071")
     def test_a_data_keyed_field_that_is_not_a_map_is_projected_as_a_value(
         self,
-    ):
+    ) -> None:
         """A peer's non-object value is normalized as any kept value is."""
         entry = _entry(0)
         snapshot = entry["payloadSnapshot"]
@@ -696,14 +711,14 @@ class TestWhatTheVerdictHolds:
             f"ends {TIMESTAMP_PLACEHOLDER}"
         )
 
-    def test_every_data_keyed_mapping_is_a_verdict_field(self):
+    def test_every_data_keyed_mapping_is_a_verdict_field(self) -> None:
         assert DATA_KEYED_MAPPINGS <= VERDICT_FIELDS
 
-    def test_the_two_lists_do_not_overlap(self):
+    def test_the_two_lists_do_not_overlap(self) -> None:
         assert not VERDICT_FIELDS & _OUTSIDE_THE_VERDICT
 
     @pytest.mark.spec("DEMOCI-11-059")
-    def test_no_hash_chain_digest_of_a_real_entry_survives(self):
+    def test_no_hash_chain_digest_of_a_real_entry_survives(self) -> None:
         """Keyed on a digest's shape, not on the field names.
 
         A renamed digest field keeps its 64-character hex value, so a rename
@@ -711,7 +726,7 @@ class TestWhatTheVerdictHolds:
         """
         entry = make(
             CaseLedgerEntry,
-            case_id=CASE_ID,
+            context=CASE_ID,
             log_index=0,
             log_object_id=CASE_ID,
             semantic_type="create_case",
@@ -733,45 +748,49 @@ class TestWhatTheVerdictHolds:
             "be in VERDICT_FIELDS"
         )
 
-    def test_a_ledger_line_that_is_not_an_entry_is_refused(self):
+    def test_a_ledger_line_that_is_not_an_entry_is_refused(self) -> None:
         with pytest.raises(DemoRecordingError, match="ledger line 2"):
             normalize_run(_run('{"logIndex": 0}\nnot json\n'))
 
-    def test_a_ledger_line_that_is_not_an_object_is_refused(self):
+    def test_a_ledger_line_that_is_not_an_object_is_refused(self) -> None:
         with pytest.raises(DemoRecordingError, match="not a ledger entry"):
             normalize_run(_run("[1, 2]\n"))
 
 
 class TestWrittenRuns:
-    def test_a_written_run_reads_back(self, tmp_path):
+    def test_a_written_run_reads_back(self, tmp_path: Path) -> None:
         write_run(BASE, tmp_path)
         assert read_runs(tmp_path) == {"rv": BASE}
 
-    def test_only_the_two_traces_are_written(self, tmp_path):
+    def test_only_the_two_traces_are_written(self, tmp_path: Path) -> None:
         directory = write_run(BASE, tmp_path)
         assert sorted(path.name for path in directory.iterdir()) == sorted(
             (CHECKS_FILENAME, LEDGER_FILENAME)
         )
 
-    def test_a_directory_of_runs_reads_back_by_name(self, tmp_path):
+    def test_a_directory_of_runs_reads_back_by_name(
+        self, tmp_path: Path
+    ) -> None:
         write_run(BASE, tmp_path)
         write_run(replace(BASE, scenario="rvv"), tmp_path)
         assert sorted(read_runs(tmp_path)) == ["rv", "rvv"]
 
-    def test_a_half_written_run_is_refused(self, tmp_path):
+    def test_a_half_written_run_is_refused(self, tmp_path: Path) -> None:
         (tmp_path / "rv").mkdir()
         (tmp_path / "rv" / LEDGER_FILENAME).write_text("{}\n")
         with pytest.raises(DemoRecordingError, match="incomplete"):
             read_runs(tmp_path)
 
-    def test_an_unreadable_check_tree_is_refused(self, tmp_path):
+    def test_an_unreadable_check_tree_is_refused(self, tmp_path: Path) -> None:
         write_run(BASE, tmp_path)
         (tmp_path / "rv" / CHECKS_FILENAME).write_text("{oops")
         with pytest.raises(DemoRecordingError, match="not readable"):
             read_runs(tmp_path)
 
     @pytest.mark.parametrize("text", ["", "  \n"], ids=["zeroed", "blank"])
-    def test_a_run_with_an_empty_ledger_is_refused(self, tmp_path, text):
+    def test_a_run_with_an_empty_ledger_is_refused(
+        self, tmp_path: Path, text: str
+    ) -> None:
         """A recorded run can never have an empty ledger, so two zeroed
         artifacts must not compare equal: that would be the gate passing over
         nothing rather than over no change."""
@@ -783,8 +802,8 @@ class TestWrittenRuns:
             read_runs(tmp_path)
 
     def test_a_check_tree_that_is_valid_json_but_no_tree_names_itself(
-        self, tmp_path
-    ):
+        self, tmp_path: Path
+    ) -> None:
         """`tree_from_json` raises `DemoRecordingError`, not `ValueError`, so
         this escaped naming neither the scenario nor the directory."""
         write_run(BASE, tmp_path)
@@ -794,7 +813,9 @@ class TestWrittenRuns:
         ):
             read_runs(tmp_path)
 
-    def test_a_directory_holding_neither_trace_is_skipped(self, tmp_path):
+    def test_a_directory_holding_neither_trace_is_skipped(
+        self, tmp_path: Path
+    ) -> None:
         """A cache directory or a nested CI artifact is not a scenario, and
         must not take the whole comparison down naming itself as one."""
         write_run(BASE, tmp_path)
@@ -802,7 +823,7 @@ class TestWrittenRuns:
         (tmp_path / ".cache" / "something").write_text("x")
         assert sorted(read_runs(tmp_path)) == ["rv"]
 
-    def test_pruning_drops_the_runs_not_kept(self, tmp_path):
+    def test_pruning_drops_the_runs_not_kept(self, tmp_path: Path) -> None:
         write_run(BASE, tmp_path)
         write_run(replace(BASE, scenario="rvv"), tmp_path)
         (tmp_path / ".cache").mkdir()
@@ -813,10 +834,12 @@ class TestWrittenRuns:
         assert (tmp_path / ".cache").is_dir(), "pruning touched a non-run"
 
     def test_pruning_a_directory_that_does_not_exist_removes_nothing(
-        self, tmp_path
-    ):
+        self, tmp_path: Path
+    ) -> None:
         assert prune_runs(tmp_path / "missing", keep=set()) == []
 
-    def test_a_path_that_is_not_a_directory_is_refused(self, tmp_path):
+    def test_a_path_that_is_not_a_directory_is_refused(
+        self, tmp_path: Path
+    ) -> None:
         with pytest.raises(DemoRecordingError, match="not a directory"):
             read_runs(tmp_path / "missing")

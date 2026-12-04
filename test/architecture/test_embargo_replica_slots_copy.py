@@ -16,7 +16,7 @@
 A replica writes the embargo register and consent rows by copying the
 CASE_MANAGER's entries through the one apply function (ADR-0124), never by
 re-running ``EmbargoLifecycle`` or a consent transition on its own state.
-Every slot of ``AnnounceLogEntryReceivedBT`` that writes either is covered:
+Every slot of ``AddLogEntryReceivedBT`` that writes either is covered:
 relay, activation, the owner's rejection, abandonment, expiry, teardown,
 withdrawal, the consent-row copy, and the stub Invite answers that carry a
 joiner's consent (:data:`_SLOTS`), and
@@ -41,7 +41,6 @@ import functools
 import importlib
 import inspect
 import pkgutil
-from typing import Any
 
 import pytest
 
@@ -79,12 +78,13 @@ from vultron.core.behaviors.sync.nodes.embargo_copy_effect import (
     ApplyEmbargoConsentFromLedgerNode,
 )
 from vultron.core.behaviors.sync.nodes.participant_record_effect import (
-    ApplyCreateCaseParticipantFromLedgerNode,
+    ApplyAddCaseParticipantToCaseFromLedgerNode,
 )
 from vultron.core.behaviors.sync.nodes.stub_reply_effect import (
     ApplyInviteAcceptFromLedgerNode,
     ApplyInviteRejectFromLedgerNode,
 )
+from vultron.core.models.case_participant import CaseParticipant
 
 #: Names a copying slot must never reach for (CM-23-016, CM-18-025).
 #: ``TransitionMode`` catches a slot that passes a lifecycle mode on; a
@@ -127,12 +127,12 @@ _SLOTS = [
     ApplyInviteAcceptFromLedgerNode,
     ApplyInviteRejectFromLedgerNode,
     # the roster entry, which seats a record carried with all its rows
-    ApplyCreateCaseParticipantFromLedgerNode,
+    ApplyAddCaseParticipantToCaseFromLedgerNode,
 ]
 
 #: Names whose use marks a slot as writing the register or a consent row:
 #: the one apply function and the model writes behind it, and every
-#: lifecycle name.  A slot of the announce tree that reaches one must be in
+#: lifecycle name.  A slot of the add-log-entry tree that reaches one must be in
 #: :data:`_SLOTS`.
 _WRITER_NAMES = _LIFECYCLE_NAMES | {
     "apply_embargo_change",
@@ -209,7 +209,7 @@ def test_the_walk_follows_a_model_method() -> None:
     """A PEC transition behind a model method is caught where it runs."""
 
     class _SignsOnReplica:
-        def update(self, record: Any) -> None:
+        def update(self, record: CaseParticipant) -> None:
             record.sign_embargo("https://example.org/embargoes/1")
 
     offenders = {
@@ -247,16 +247,16 @@ def _writes_embargo_state(cls: type) -> bool:
 
 @pytest.mark.spec("CM-23-044")
 def test_every_replica_embargo_slot_is_checked() -> None:
-    """A new embargo slot in the announce tree joins the ratchet."""
+    """A new embargo slot in the add-log-entry tree joins the ratchet."""
     embargo_slots = {
         c for c in _tree_slot_classes() if _writes_embargo_state(c)
     }
 
-    assert embargo_slots, "the announce tree runs no embargo slot"
+    assert embargo_slots, "the add-log-entry tree runs no embargo slot"
     missing = sorted(c.__name__ for c in embargo_slots - set(_SLOTS))
     assert not missing, f"add {missing} to _SLOTS"
     absent = sorted(c.__name__ for c in set(_SLOTS) - _tree_slot_classes())
-    assert not absent, f"{absent} no longer run in the announce tree"
+    assert not absent, f"{absent} no longer run in the add-log-entry tree"
 
 
 def test_the_check_sees_a_lifecycle_node() -> None:

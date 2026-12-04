@@ -34,7 +34,7 @@ clock (CM-23-044).
 """
 
 from datetime import datetime
-from typing import Any, ClassVar, Literal
+from typing import ClassVar, Literal
 
 from pydantic import Field, field_validator, model_validator
 
@@ -114,7 +114,7 @@ class EmbargoConsent(CoreObject):
 
     @model_validator(mode="before")
     @classmethod
-    def _derive_id(cls, data: Any) -> Any:
+    def _derive_id(cls, data: object) -> object:
         """Give a row with no id the one its embargo and actor derive.
 
         A row that carries an id keeps it: a copy writes the id its entry

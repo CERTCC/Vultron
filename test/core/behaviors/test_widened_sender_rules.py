@@ -62,6 +62,9 @@ from vultron.core.models.case_participant import CaseParticipant
 from vultron.core.models.dimensions import RmDimension
 from vultron.core.models.participant_status import ParticipantStatus
 from vultron.core.states.rm import RM
+from vultron.core.use_cases.received.actor.case_participant_role import (
+    OfferCaseParticipantRoleReceivedUseCase,
+)
 from vultron.core.use_cases.received.actor.suggest import (
     OfferActorToCaseReceivedUseCase,
 )
@@ -73,17 +76,17 @@ from vultron.core.use_cases.received.case.lifecycle import (
     AddReportToCaseReceivedUseCase,
 )
 from vultron.core.use_cases.received.case_participant import (
-    AddCaseParticipantToCaseReceivedUseCase,
-    RemoveCaseParticipantFromCaseReceivedUseCase,
+    ReinstateParticipantInCaseReceivedUseCase,
+    RemoveParticipantFromCaseReceivedUseCase,
 )
 from vultron.core.use_cases.received.embargo.announce import (
-    AnnounceEmbargoEventToCaseReceivedUseCase,
+    AnnounceEmbargoActivationReceivedUseCase,
 )
 from vultron.core.use_cases.received.embargo.invite import (
     InviteToEmbargoOnCaseReceivedUseCase,
 )
-from vultron.core.use_cases.received.embargo.remove import (
-    RemoveEmbargoEventFromCaseReceivedUseCase,
+from vultron.core.use_cases.received.embargo.terminate import (
+    TerminateEmbargoOnCaseReceivedUseCase,
 )
 from vultron.core.use_cases.received.note import (
     RemoveNoteFromCaseReceivedUseCase,
@@ -273,19 +276,22 @@ CASES = [
         marks=("HP-01-008", "CM-30-001", "PCR-08-001"),
         label="remove-note-owner",
     ),
+    # The Case Owner sends its own act to the CASE_MANAGER alone; a
+    # replica takes the move from the ledger, so the rule states no
+    # participant side (HP-01-038, ADR-0199).
     *_cases(
-        AddCaseParticipantToCaseReceivedUseCase.sender_entitlement,
+        ReinstateParticipantInCaseReceivedUseCase.sender_entitlement,
         _plain,
         at_manager=(OWNER, VENDOR),
-        at_participant=(MANAGER, OWNER),
+        at_participant=None,
         marks=_PARTICIPANT_MOVE,
-        label="add-participant",
+        label="reinstate-participant",
     ),
     *_cases(
-        RemoveCaseParticipantFromCaseReceivedUseCase.sender_entitlement,
+        RemoveParticipantFromCaseReceivedUseCase.sender_entitlement,
         _plain,
         at_manager=(OWNER, VENDOR),
-        at_participant=(MANAGER, OWNER),
+        at_participant=None,
         marks=_PARTICIPANT_MOVE,
         label="remove-participant",
     ),
@@ -321,7 +327,7 @@ CASES = [
     # The Case Owner decides the embargo; the CASE_MANAGER acts on its own
     # Remove too, and a participant takes the change from it alone.
     *_cases(
-        RemoveEmbargoEventFromCaseReceivedUseCase.sender_entitlement,
+        TerminateEmbargoOnCaseReceivedUseCase.sender_entitlement,
         _embargo,
         at_manager=(OWNER, VENDOR),
         at_participant=(MANAGER, OWNER),
@@ -329,7 +335,7 @@ CASES = [
         label="embargo-remove",
     ),
     *_cases(
-        RemoveEmbargoEventFromCaseReceivedUseCase.sender_entitlement,
+        TerminateEmbargoOnCaseReceivedUseCase.sender_entitlement,
         _embargo,
         at_manager=(MANAGER, STRANGER),
         at_participant=(MANAGER, VENDOR),
@@ -337,7 +343,7 @@ CASES = [
         label="embargo-remove-delegated",
     ),
     *_cases(
-        AnnounceEmbargoEventToCaseReceivedUseCase.sender_entitlement,
+        AnnounceEmbargoActivationReceivedUseCase.sender_entitlement,
         _embargo,
         at_manager=(MANAGER, OWNER),
         at_participant=(MANAGER, OWNER),
@@ -435,7 +441,7 @@ def test_relabelled_declaration_admits_any_listed_participant(
     """Relabelling to ``PARTICIPANT`` changed no admission at the
     CASE_MANAGER: an inert invitee the case lists is still admitted, and an
     unlisted actor still refused."""
-    rule = use_case.sender_entitlement  # type: ignore[attr-defined]
+    rule = use_case.sender_entitlement
     assert rule == SenderRule.at_case_manager_only(Kind.PARTICIPANT)
     assert _admits(rule, _plain, MANAGER, sender) is admitted
 
@@ -478,7 +484,6 @@ def _relabelled_trees() -> dict[str, tuple[type, Callable[[], object]]]:
             InvalidateReportReceivedUseCase,
             lambda: create_invalidate_report_received_tree(
                 request,  # type: ignore[arg-type]
-                CASE_ID,
                 sender_rule=InvalidateReportReceivedUseCase.sender_entitlement,
             ),
         ),
@@ -491,7 +496,7 @@ def test_relabelled_tree_guard_checks_the_declared_kind(label: str) -> None:
     """The guard the factory composes for the tree checks the kind its use
     case declares, so the declaration and the tree cannot drift apart."""
     use_case, build = _relabelled_trees()[label]
-    rule = use_case.sender_entitlement  # type: ignore[attr-defined]
+    rule = use_case.sender_entitlement
     tree = build()
     kinds = {
         node.guards_kind
@@ -508,8 +513,8 @@ def test_relabelled_tree_guard_checks_the_declared_kind(label: str) -> None:
     "rule",
     [
         InviteToEmbargoOnCaseReceivedUseCase.sender_entitlement,
-        RemoveEmbargoEventFromCaseReceivedUseCase.sender_entitlement,
-        AnnounceEmbargoEventToCaseReceivedUseCase.sender_entitlement,
+        TerminateEmbargoOnCaseReceivedUseCase.sender_entitlement,
+        AnnounceEmbargoActivationReceivedUseCase.sender_entitlement,
     ],
     ids=["invite", "remove", "announce"],
 )
@@ -567,7 +572,7 @@ def test_the_receivers_side_does_not_turn_on_the_id_spelling(
     process collides.  Both directions of the comparison itself are pinned
     in ``test/core/participants/test_role_predicate.py``.
     """
-    rule = RemoveEmbargoEventFromCaseReceivedUseCase.sender_entitlement
+    rule = TerminateEmbargoOnCaseReceivedUseCase.sender_entitlement
     assert _admits(rule, _embargo, f"{MANAGER}/", sender) is True
     assert _admits(rule, _embargo, REPLICA, sender) is (sender == MANAGER)
 
@@ -577,11 +582,11 @@ _EMBARGO_RULES = [
         InviteToEmbargoOnCaseReceivedUseCase.sender_entitlement, id="invite"
     ),
     pytest.param(
-        RemoveEmbargoEventFromCaseReceivedUseCase.sender_entitlement,
+        TerminateEmbargoOnCaseReceivedUseCase.sender_entitlement,
         id="remove",
     ),
     pytest.param(
-        AnnounceEmbargoEventToCaseReceivedUseCase.sender_entitlement,
+        AnnounceEmbargoActivationReceivedUseCase.sender_entitlement,
         id="announce",
     ),
 ]
@@ -601,14 +606,9 @@ def test_embargo_rule_refuses_every_sender_where_the_case_names_no_manager(
 
 _BOOTSTRAP_RULES = [
     pytest.param(
-        AddCaseParticipantToCaseReceivedUseCase.sender_entitlement,
+        OfferCaseParticipantRoleReceivedUseCase.sender_entitlement,
         _plain,
-        id="add-participant",
-    ),
-    pytest.param(
-        RemoveCaseParticipantFromCaseReceivedUseCase.sender_entitlement,
-        _plain,
-        id="remove-participant",
+        id="offer-participant-role",
     ),
 ]
 

@@ -49,6 +49,11 @@ from test.support.sender_guard import (
 )
 from test.support.signatures import signature_of
 from vultron.core.behaviors import sender_entitlement
+from vultron.core.behaviors.act_key_scope import ActKeyScope, with_act_keys
+from vultron.core.behaviors.act_keys import (
+    CASE_ID as CASE_KEY,
+    SENDER_ID as SENDER_KEY,
+)
 from vultron.core.behaviors.bridge import BTBridge
 from vultron.core.behaviors.case.leave_case_trigger_tree import (
     create_leave_case_trigger_tree,
@@ -65,9 +70,8 @@ from vultron.core.behaviors.case.receive_activity_tree import (
     create_receive_activity_tree,
 )
 from vultron.core.behaviors.case_id_scope import (
-    CaseIdScope,
+    seeded_case_id,
     unscoped,
-    with_case_id,
 )
 from vultron.core.behaviors.emit_capable import EmitCapable
 from vultron.core.behaviors.node_logger import fail_with_reason
@@ -105,6 +109,7 @@ from vultron.core.behaviors.sender_guard import (
     ReportOfferRequest,
     SenderCheckContext,
     compose_sender_guard,
+    composed_sender_guard_in,
     is_composed_sender_guard,
     sender_guard_refused,
 )
@@ -174,7 +179,7 @@ def _owner_role_check(
     """
     assert isinstance(guard, py_trees.composites.Sequence)
     closure, role = guard.children
-    assert isinstance(closure, SenderClosureNotRecordedNode)
+    assert isinstance(unscoped(closure), SenderClosureNotRecordedNode)
     return role
 
 
@@ -298,7 +303,8 @@ def test_same_kinds_on_both_case_sides_compose_without_a_side_check() -> None:
         SenderCheckContext(sender_id=OWNER, case_id=CASE_ID),
     )
     role = _owner_role_check(guard)
-    assert isinstance(role, CaseIdScope) and role.case_id == CASE_ID
+    assert isinstance(role, ActKeyScope)
+    assert seeded_case_id(unscoped(role)) == CASE_ID
     assert isinstance(unscoped(role), SenderIsCaseOwnerNode)
 
 
@@ -542,7 +548,7 @@ REPLY_ID = "https://example.org/activities/reply-sender-rule"
             SenderIsOfferAddresseeNode,
         ),
         (
-            OwnershipOfferRequest(offer_id=OFFER_ID, reply_id=REPLY_ID),
+            OwnershipOfferRequest(offer_id=OFFER_ID),
             CASE_ID,
             SenderIsOwnershipTransfereeNode,
         ),
@@ -566,9 +572,41 @@ def test_named_actor_picks_the_check_for_the_record_holding_its_request(
         ),
         NO_CASE_PATHS if case_id is None else IN_CASE_PATHS,
     )
-    assert type(guard) is check
-    assert isinstance(guard, SenderIsRequestAddresseeNode)
-    assert guard.guards_kind is Kind.NAMED_ACTOR
+    assert guard is not None
+    node = unscoped(guard)
+    assert type(node) is check
+    assert isinstance(node, SenderIsRequestAddresseeNode)
+    assert node.guards_kind is Kind.NAMED_ACTOR
+
+
+@pytest.mark.spec("CM-21-011")
+@pytest.mark.spec("BTND-01-008")
+def test_an_ownership_reply_naming_no_offer_is_refused() -> None:
+    """A reply that names no Offer leaves ``/offer_id`` unseeded, which the
+    transferee check reads as absent and refuses, at the CASE_MANAGER."""
+    scenario = _store(MANAGER)
+    guard = staged_sender_guard(
+        SenderRule.at_case_manager_only(Kind.NAMED_ACTOR),
+        SenderCheckContext(
+            sender_id=VENDOR,
+            case_id=CASE_ID,
+            request=OwnershipOfferRequest(offer_id=None),
+        ),
+    )
+    assert guard is not None
+
+    tree = guard_tree(guard, CASE_ID)
+    result = scenario.run(tree, activity=SimpleNamespace(actor_id=VENDOR))
+
+    assert not result.internal_error, result.feedback_message
+    assert result.status == Status.FAILURE
+    reasons = [
+        node.feedback_message
+        for node in tree.iterate()
+        if isinstance(node, SenderIsOwnershipTransfereeNode)
+    ]
+    assert reasons
+    assert "names no ownership-transfer Offer" in reasons[0]
 
 
 def test_named_actor_without_its_request_record_is_a_wiring_error() -> None:
@@ -585,9 +623,7 @@ def test_an_ownership_offer_check_without_a_case_is_a_wiring_error() -> None:
             SenderRule.before_case(Kind.NAMED_ACTOR),
             SenderCheckContext(
                 sender_id=VENDOR,
-                request=OwnershipOfferRequest(
-                    offer_id=OFFER_ID, reply_id=REPLY_ID
-                ),
+                request=OwnershipOfferRequest(offer_id=OFFER_ID),
             ),
             NO_CASE_PATHS,
         )
@@ -656,7 +692,9 @@ def test_addressee_checks_compare_and_refuse_the_same_way(
     refused, reason = _run_addressee_check(scenario, request_record, STRANGER)
     assert refused == Status.FAILURE
     assert f"Sender '{STRANGER}' is not" in reason
-    assert f"('{VENDOR}')" in reason
+    # The reason may reach a participant as a refusal notice, so it never
+    # names the recorded addressee (CLP-05-010, ADR-0141).
+    assert VENDOR not in reason
     assert f"REFUSED ({spec}, HP-01-006)" in reason
 
 
@@ -700,12 +738,10 @@ def test_case_owner_against_an_ownership_offer_is_the_offerer_check() -> None:
         SenderCheckContext(
             sender_id=OWNER,
             case_id=CASE_ID,
-            request=OwnershipOfferRequest(
-                offer_id=OFFER_ID, reply_id=REPLY_ID
-            ),
+            request=OwnershipOfferRequest(offer_id=OFFER_ID),
         ),
     )
-    role = _owner_role_check(guard)
+    role = unscoped(_owner_role_check(guard))
     assert isinstance(role, SenderIsOwnershipOffererNode)
     assert role.guards_kind is Kind.CASE_OWNER
 
@@ -722,7 +758,7 @@ def test_case_owner_for_a_new_ownership_offer_is_the_offering_owner_check() -> (
             sender_id=OWNER, case_id=CASE_ID, ownership_proposal_id=OFFER_ID
         ),
     )
-    role = _owner_role_check(guard)
+    role = unscoped(_owner_role_check(guard))
     assert isinstance(role, SenderIsOfferingCaseOwnerNode)
     assert role.guards_kind is Kind.CASE_OWNER
 
@@ -789,13 +825,19 @@ def test_author_kind_admits_only_the_objects_author(
             authored_object=AuthoredNote(note_id=NOTE_ID),
         ),
     )
-    assert isinstance(guard, SenderIsNoteAuthorNode)
-    assert guard.guards_kind is Kind.AUTHOR
+    assert guard is not None
+    check = unscoped(guard)
+    assert isinstance(check, SenderIsNoteAuthorNode)
+    assert check.guards_kind is Kind.AUTHOR
     result = _store_with_note(VENDOR).run(
         guard_tree(guard, CASE_ID), activity=SimpleNamespace(actor_id=sender)
     )
     assert not result.internal_error, result.feedback_message
     assert (result.status == Status.SUCCESS) is admitted
+    if not admitted:
+        # The reason may reach a participant as a refusal notice, so it
+        # never names the note's author (CLP-05-006, ADR-0141).
+        assert VENDOR not in check.feedback_message
 
 
 @pytest.mark.spec("CM-10-004")
@@ -838,8 +880,10 @@ def _proposal_author_guard(sender: str) -> py_trees.behaviour.Behaviour:
         ),
         NO_CASE_PATHS,
     )
-    assert isinstance(guard, SenderIsProposalAuthorNode)
-    assert guard.guards_kind is Kind.AUTHOR
+    assert guard is not None
+    check = unscoped(guard)
+    assert isinstance(check, SenderIsProposalAuthorNode)
+    assert check.guards_kind is Kind.AUTHOR
     return guard
 
 
@@ -907,7 +951,10 @@ def test_author_kind_admits_only_a_proposals_recorded_proposer(
     assert not result.internal_error, result.feedback_message
     assert (result.status == Status.SUCCESS) is admitted
     if not admitted:
-        assert VENDOR in result.feedback_message
+        # The reason may reach a participant as a refusal notice, so it
+        # names only the sender, never the recorded proposer (CLP-05-006).
+        assert VENDOR not in result.feedback_message
+        assert sender in result.feedback_message
         assert "HP-01-006" in result.feedback_message
 
 
@@ -923,9 +970,12 @@ class _FailingReads:
 def test_a_store_error_never_admits_the_proposal_sender() -> None:
     """A read error propagates: it fails the tree, which refuses, and the
     guard never answers ``SUCCESS`` because it could not tell."""
-    guard = _proposal_author_guard(STRANGER)
+    guard = unscoped(_proposal_author_guard(STRANGER))
     assert isinstance(guard, SenderIsProposalAuthorNode)
     guard.datalayer = _FailingReads()  # type: ignore[assignment]
+    # What ``initialise()`` reads from the keys the composer seeds.
+    guard.proposal_id = PROPOSAL_ID
+    guard.sender_actor_id = STRANGER
     with pytest.raises(RuntimeError, match="store unavailable"):
         guard.update()
 
@@ -1234,7 +1284,7 @@ def test_factory_rejects_a_context_naming_another_case() -> None:
 
 def test_a_tree_that_commits_nothing_judges_the_context_case() -> None:
     """A notice tree (no commit) checks the sender against the case its
-    activity names, as the received ``Announce(EmbargoEvent)`` tree does."""
+    activity names, as the received embargo ``Announce`` trees do."""
     tree = create_receive_activity_tree(
         name="RuleTreeBT",
         paths=IN_CASE_PATHS,
@@ -1293,7 +1343,7 @@ _OWNER_CONTEXTS = {
     "ownership-offer-withdrawal": SenderCheckContext(
         sender_id=OWNER,
         case_id=CASE_ID,
-        request=OwnershipOfferRequest(offer_id=OFFER_ID, reply_id=REPLY_ID),
+        request=OwnershipOfferRequest(offer_id=OFFER_ID),
     ),
 }
 
@@ -1349,7 +1399,9 @@ def test_a_closed_owner_holding_another_kind_is_refused_naming_every_kind() -> (
 def test_the_case_owner_standing_read_still_asks_the_role_alone() -> None:
     """``SenderIsCaseOwnerNode`` is unchanged: the Leave, suggest-actor,
     status and embargo trees read it to pick an arm, closed owner or not."""
-    node = with_case_id(SenderIsCaseOwnerNode(sender_actor_id=OWNER), CASE_ID)
+    node = with_act_keys(
+        SenderIsCaseOwnerNode(), {CASE_KEY: CASE_ID, SENDER_KEY: OWNER}
+    )
     result = _close_owner(_store(MANAGER)).run(node)
     assert result.status == Status.SUCCESS
 
@@ -1453,7 +1505,11 @@ def test_case_resolution_runs_just_before_the_sender_guard() -> None:
     names = [child.name for child in tree.children]
     at = names.index("ResolveCase")
     assert names[at - 1] == "CaseOpenToExternalWrites"
-    assert names[at + 1] == "SenderIsParticipantNode"
+    # The guard, inside the stage that answers a refused participant
+    # (CLP-05-006).
+    guard = composed_sender_guard_in(tree.children[at + 1])
+    assert guard is not None
+    assert guard.name == "SenderIsParticipantNode"
 
 
 def test_factory_rejects_a_case_resolution_without_a_rule() -> None:
@@ -2061,3 +2117,22 @@ def test_a_case_owner_read_outside_the_sender_guard_states_no_refusal() -> (
         " the sender door, which words its non-match as a refusal; read the"
         f" role with ActorHoldsRoleInCaseNode instead: {sorted(doors)}"
     )
+
+
+@pytest.mark.spec("BTND-01-008", "BT-25-011")
+@pytest.mark.parametrize("kind", [Kind.CASE_MANAGER, Kind.INVITEE])
+def test_a_context_naming_no_case_seeds_no_case(kind: Kind) -> None:
+    """A build-time ``case_id=None`` leaves ``/case_id`` unseeded, never
+    seeded empty: the node reads what an earlier node published, else its
+    documented fallback (the ledger entry's case, no closure check)."""
+    guard = staged_sender_guard(
+        SenderRule.on_every_path(kind),
+        SenderCheckContext(
+            sender_id=VENDOR,
+            invite_id="https://example.org/activities/invite",
+        ),
+        frozenset(ReceivedPath),
+    )
+    assert isinstance(guard, ActKeyScope)
+    assert CASE_KEY not in guard.seeds
+    assert guard.seeds[SENDER_KEY] == VENDOR

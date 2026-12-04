@@ -46,7 +46,9 @@ def _case_with_two_open_proposals() -> VulnerabilityCase:
 
 
 @pytest.mark.spec("EP-08-003")
-def test_rejection_prunes_the_proposal_from_both_records_and_only_that_one():
+def test_rejection_prunes_the_proposal_from_both_records_and_only_that_one() -> (
+    None
+):
     case = _case_with_two_open_proposals()
 
     reject(case, _E1)
@@ -57,7 +59,7 @@ def test_rejection_prunes_the_proposal_from_both_records_and_only_that_one():
 
 
 @pytest.mark.spec("EP-08-003")
-def test_activation_prunes_the_activated_proposal_only():
+def test_activation_prunes_the_activated_proposal_only() -> None:
     case = _case_with_two_open_proposals()
 
     activate(case, _E1)
@@ -68,7 +70,7 @@ def test_activation_prunes_the_activated_proposal_only():
 
 
 @pytest.mark.spec("EP-08-003")
-def test_a_refused_step_changes_neither_record():
+def test_a_refused_step_changes_neither_record() -> None:
     """Deciding an already-decided proposal is refused, and prunes nothing."""
     case = _case_with_two_open_proposals()
     reject(case, _E1)
@@ -81,7 +83,9 @@ def test_a_refused_step_changes_neither_record():
 
 
 @pytest.mark.spec("EP-09-007")
-def test_a_step_keeps_an_index_record_the_register_has_not_recorded_yet():
+def test_a_step_keeps_an_index_record_the_register_has_not_recorded_yet() -> (
+    None
+):
     """A relayed Invite can be indexed before replay records its proposal.
 
     The record keeps its place until that proposal is decided, so the
@@ -97,7 +101,9 @@ def test_a_step_keeps_an_index_record_the_register_has_not_recorded_yet():
 
 
 @pytest.mark.spec("EP-08-003")
-def test_a_step_prunes_an_index_record_for_an_already_decided_proposal():
+def test_a_step_prunes_an_index_record_for_an_already_decided_proposal() -> (
+    None
+):
     """An index record written after its proposal was decided is pruned."""
     case = make(VulnerabilityCase, name="c", attributed_to=_OWNER)
     propose(case, _E1)
@@ -112,7 +118,9 @@ def test_a_step_prunes_an_index_record_for_an_already_decided_proposal():
 
 
 @pytest.mark.spec("EP-08-004")
-def test_termination_prunes_an_index_record_the_register_never_recorded():
+def test_termination_prunes_an_index_record_the_register_never_recorded() -> (
+    None
+):
     """After termination nothing can be proposed, so no record survives."""
     case = make(VulnerabilityCase, name="c", attributed_to=_OWNER)
     activate(case, _E0)
@@ -123,7 +131,7 @@ def test_termination_prunes_an_index_record_the_register_never_recorded():
     assert case.pending_embargo_proposal_index == {}
 
 
-def test_proposing_another_embargo_keeps_every_open_record():
+def test_proposing_another_embargo_keeps_every_open_record() -> None:
     case = _case_with_two_open_proposals()
 
     propose(case, _E0)
@@ -133,7 +141,7 @@ def test_proposing_another_embargo_keeps_every_open_record():
 
 
 @pytest.mark.spec("EP-08-004")
-def test_termination_clears_both_records_together():
+def test_termination_clears_both_records_together() -> None:
     """Termination cancels every open proposal; the index leaves with them."""
     case = make(
         VulnerabilityCase, name="Open proposals", attributed_to="urn:o"

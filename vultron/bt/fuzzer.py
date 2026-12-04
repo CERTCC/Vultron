@@ -15,13 +15,14 @@
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
 
 import random
+from typing import Any
 
 from vultron.core.states.cs import all_states
 from vultron.core.states.em import EM
 from vultron.core.states.rm import RM_UNCLOSED
 
 
-def random_state():
+def random_state() -> dict[str, Any]:
     state = {
         "q_rm": random.choice(RM_UNCLOSED),
         "q_em": random.choice(list(EM)),
@@ -30,7 +31,7 @@ def random_state():
     return state
 
 
-def main():
+def main() -> None:
     pass
 
 

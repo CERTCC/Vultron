@@ -30,6 +30,8 @@ from vultron.core.use_cases.triggers.requests import (
     DeferCaseTriggerRequest,
     EngageCaseTriggerRequest,
     LeaveCaseTriggerRequest,
+    ReinstateParticipantTriggerRequest,
+    RemoveParticipantTriggerRequest,
     SetStubSummaryTriggerRequest,
 )
 
@@ -37,13 +39,37 @@ from .add_object import SvcAddObjectToCaseUseCase
 from .add_on_behalf_status import SvcAddOnBehalfStatusUseCase
 from .add_participant_status import SvcAddParticipantStatusUseCase
 from .add_report import SvcAddReportToCaseUseCase
+from .content_offer import (
+    SvcAcceptCaseContentOfferUseCase,
+    SvcOfferCaseReferenceToCaseUseCase,
+    SvcOfferVulnerabilityItemToCaseUseCase,
+    SvcOfferVulnerabilityItemUpdateUseCase,
+    SvcRejectCaseContentOfferUseCase,
+)
 from .create import SvcCreateCaseUseCase
 from .defer import SvcDeferCaseUseCase
 from .engage import SvcEngageCaseUseCase
 from .leave import SvcLeaveCaseUseCase
+from .participant_move import (
+    SvcReinstateParticipantUseCase,
+    SvcRemoveParticipantUseCase,
+)
+from .product_offer import (
+    SvcOfferProductToParticipantUseCase,
+    SvcOfferProductUpdateUseCase,
+)
+from .product_status import SvcAddProductStatusUseCase
 from .set_stub_summary import SvcSetStubSummaryUseCase
 
 __all__ = [
+    "SvcAcceptCaseContentOfferUseCase",
+    "SvcOfferCaseReferenceToCaseUseCase",
+    "SvcOfferVulnerabilityItemToCaseUseCase",
+    "SvcOfferVulnerabilityItemUpdateUseCase",
+    "SvcOfferProductToParticipantUseCase",
+    "SvcOfferProductUpdateUseCase",
+    "SvcAddProductStatusUseCase",
+    "SvcRejectCaseContentOfferUseCase",
     "AddObjectToCaseTriggerRequest",
     "AddOnBehalfStatusTriggerRequest",
     "AddParticipantStatusTriggerRequest",
@@ -52,6 +78,8 @@ __all__ = [
     "DeferCaseTriggerRequest",
     "EngageCaseTriggerRequest",
     "LeaveCaseTriggerRequest",
+    "ReinstateParticipantTriggerRequest",
+    "RemoveParticipantTriggerRequest",
     "SetStubSummaryTriggerRequest",
     "SvcAddObjectToCaseUseCase",
     "SvcAddOnBehalfStatusUseCase",
@@ -61,5 +89,7 @@ __all__ = [
     "SvcDeferCaseUseCase",
     "SvcEngageCaseUseCase",
     "SvcLeaveCaseUseCase",
+    "SvcReinstateParticipantUseCase",
+    "SvcRemoveParticipantUseCase",
     "SvcSetStubSummaryUseCase",
 ]

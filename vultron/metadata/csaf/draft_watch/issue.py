@@ -20,6 +20,7 @@ from vultron.metadata.csaf.draft_watch.compare import (
     PROFILES_FILE,
     DraftChange,
 )
+from vultron.metadata.csaf.draft_watch.stage import FRONTMATTER_FILE
 from vultron.metadata.csaf.pin import CsafPin
 
 #: How many lines of each diff the issue body quotes at most; a long diff says
@@ -60,6 +61,8 @@ def _diff_block(lines: Sequence[str], limit: int) -> list[str]:
 def _fields_section(change: DraftChange) -> list[str]:
     lines = ["## CSAF fields this codebase reads", ""]
     if not change.fields:
+        if not change.changed_modules:
+            return [*lines, "None of them changed."]
         return [
             *lines,
             "None of them changed, so regenerating the models is enough.",
@@ -85,12 +88,25 @@ def _compose(
         else f"the head of {pin.repository}"
     )
     lines = [
-        f"{head} changes what Vultron's CSAF models depend on, compared with "
-        f"the pinned revision `{pin.short_commit}` (draft {pin.draft_stage}) "
+        f"{head} changes the draft stage or what Vultron's CSAF models "
+        "depend on, compared with "
+        f"the pinned revision `{pin.short_commit}` ({pin.draft_stage}) "
         "in `third_party/csaf/pin.json`.",
         "",
         *_fields_section(change),
     ]
+    if change.stage is not None:
+        lines += [
+            "",
+            "## Draft stage",
+            "",
+            f"The pin names `{change.stage.pinned}`; `{FRONTMATTER_FILE}` "
+            f"upstream names `{change.stage.upstream}` "
+            f"({change.stage.heading}). Update `draft_stage` in the pin, "
+            "regenerate the models, whose headers name the stage, and update "
+            "the stage that `docs/reference/csaf_crosswalk/_csaf_version.md` "
+            "and `docs/_acronyms/index.md` name.",
+        ]
     if change.problems:
         lines += ["", "## Inputs the pin cannot follow", ""]
         lines += [f"- {problem}" for problem in change.problems]

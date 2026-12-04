@@ -33,6 +33,8 @@ from test.support.act_runner import run_tree
 from test.support.case_owner import CASE_OWNER_ID
 from test.support.objects import make
 from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
+from vultron.core.behaviors.act_key_scope import with_act_keys
+from vultron.core.behaviors.act_keys import CASE_ID as CASE_KEY
 from vultron.core.behaviors.bridge import BTBridge
 from vultron.core.behaviors.case.nodes import CommitCaseLedgerEntryNode
 from vultron.core.models.actor import VultronService
@@ -58,8 +60,8 @@ CM_PARTICIPANT_ID = f"{CM_CASE_ID}/participants/case-manager-001"
 # ---------------------------------------------------------------------------
 
 
-@pytest.fixture()
-def datalayer():
+@pytest.fixture
+def datalayer() -> SqliteDataLayer:
     dl = SqliteDataLayer(
         "sqlite:///:memory:",
         actor_id="https://test.example/api/v2/actors/test-actor",
@@ -69,8 +71,8 @@ def datalayer():
     return dl
 
 
-@pytest.fixture()
-def bridge(datalayer):
+@pytest.fixture
+def bridge(datalayer: SqliteDataLayer) -> BTBridge:
     return BTBridge(datalayer=datalayer)
 
 
@@ -82,7 +84,9 @@ def bridge(datalayer):
 class TestCommitCaseLedgerEntryNodeFailFast:
     """ARCH-15-001: update() returns FAILURE when case_id is unresolvable."""
 
-    def test_no_case_id_on_blackboard_returns_failure(self, bridge):
+    def test_no_case_id_on_blackboard_returns_failure(
+        self, bridge: BTBridge
+    ) -> None:
         """No case_id in blackboard → FAILURE, inner tree never built."""
         node = CommitCaseLedgerEntryNode()
         with (
@@ -96,7 +100,7 @@ class TestCommitCaseLedgerEntryNodeFailFast:
         mock_factory.assert_not_called()
         mock_bridge.assert_not_called()
 
-    def test_none_case_id_returns_failure(self, bridge):
+    def test_none_case_id_returns_failure(self, bridge: BTBridge) -> None:
         """The /case_id port holds None → FAILURE (not SUCCESS no-op)."""
         node = CommitCaseLedgerEntryNode()
         with patch(_FACTORY_PATH) as mock_factory:
@@ -110,7 +114,9 @@ class TestCommitCaseLedgerEntryNodeFailFast:
         assert result.status == Status.FAILURE
         mock_factory.assert_not_called()
 
-    def test_empty_string_case_id_returns_failure(self, bridge):
+    def test_empty_string_case_id_returns_failure(
+        self, bridge: BTBridge
+    ) -> None:
         """Empty string case_id → FAILURE (falsy value treated as absent)."""
         node = CommitCaseLedgerEntryNode()
         with patch(_FACTORY_PATH) as mock_factory:
@@ -130,7 +136,7 @@ class TestResolveCaseManagerIdCallers:
     """ARCH-15-002: callers return FAILURE when resolve_case_manager_id is None."""
 
     @pytest.mark.spec("CM-24-015")
-    def test_sender_node_returns_failure_when_no_case_manager(self):
+    def test_sender_node_returns_failure_when_no_case_manager(self) -> None:
         """ResolveCaseManagerNode returns FAILURE when no CASE_MANAGER exists."""
         from test.core.behaviors.bt_harness import BTTestScenario
         from vultron.core.behaviors.sender.nodes.actions import (
@@ -147,12 +153,14 @@ class TestResolveCaseManagerIdCallers:
         )
         scenario.dl.create(case)
 
-        node = ResolveCaseManagerNode(case_id=CASE_ID)
+        node = with_act_keys(ResolveCaseManagerNode(), {CASE_KEY: CASE_ID})
         result = scenario.run(node, actor_id=ACTOR_ID)
         scenario.assert_failure(result)
 
     @pytest.mark.spec("CM-24-015")
-    def test_check_is_case_manager_returns_failure_when_no_case_manager(self):
+    def test_check_is_case_manager_returns_failure_when_no_case_manager(
+        self,
+    ) -> None:
         """CheckIsCaseManagerNode returns FAILURE when no CASE_MANAGER found."""
         from test.core.behaviors.bt_harness import BTTestScenario
         from vultron.core.behaviors.case.nodes.conditions import (

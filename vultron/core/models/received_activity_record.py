@@ -119,7 +119,7 @@ replay is already in holding (:func:`began_in_an_earlier_run`).
 import urllib.parse
 from datetime import datetime
 from enum import StrEnum
-from typing import Any, Literal, Self
+from typing import Literal, Self
 
 from pydantic import Field, field_validator, model_validator
 
@@ -221,15 +221,9 @@ class ReceivedActivityRecord(CoreRecord):
             save, beside the body, and kept by every later one through the
             archive.  A receipt stub keeps none: a refused message was not
             accepted (SIG-03-005).
-        replay_rows_json: The storage rows staged from the activity's inline
-            objects, which the replay stages again for routing (IO-03-009).
-            Rows (``id_``, ``type_``, ``data_``), not domain objects, so no
-            read by an object's own id ever reaches them, and held as one
-            JSON string because storage normalises the keys of a nested
-            mapping (``id_`` to ``id``).
     """
 
-    type_: Literal["ReceivedActivityRecord"] = Field(  # type: ignore[assignment]
+    type_: Literal["ReceivedActivityRecord"] = Field(
         default="ReceivedActivityRecord",
         validation_alias="type",
         serialization_alias="type",
@@ -299,13 +293,6 @@ class ReceivedActivityRecord(CoreRecord):
             " verified against, as fetched (SIG-03-004)"
         ),
     )
-    replay_rows_json: NonEmptyString = Field(
-        default="[]",
-        description=(
-            "JSON array of the storage rows (id_, type_, data_) staged from"
-            " the activity's inline objects"
-        ),
-    )
 
     @classmethod
     def build_id(cls, activity_id: str) -> str:
@@ -327,7 +314,7 @@ class ReceivedActivityRecord(CoreRecord):
 
     @model_validator(mode="before")
     @classmethod
-    def _set_id(cls, data: Any) -> Any:
+    def _set_id(cls, data: object) -> object:
         """Compute ``id_`` deterministically from ``activity_id``."""
         if isinstance(data, dict):
             activity_id = data.get("activity_id")

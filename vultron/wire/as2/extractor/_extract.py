@@ -15,6 +15,7 @@ from typing import Any, cast
 
 from pydantic import BaseModel
 
+from vultron.core.models.embargo_event import EmbargoEvent
 from vultron.core.models.events import (
     AnyReceivedEvent,
     MessageSemantics,
@@ -87,19 +88,10 @@ def _named_case_only(
     """The object an act that names its case is read with (ADR-0165).
 
     For one of :data:`_ACTS_NAMING_THEIR_CASE` the case is its typed
-    reference.  The owner's proposal nests the Offer it asks for, whose case
-    is reduced the same way.  Any other object is returned unchanged.
+    reference.  Any other object is returned unchanged.
     """
     if semantics in _ACTS_NAMING_THEIR_CASE:
         return _as_case_reference(obj)
-    if (
-        semantics is MessageSemantics.PROPOSE_CASE_OWNERSHIP_TRANSFER
-        and isinstance(obj, as_Activity)
-    ):
-        inner = getattr(obj, "object_", None)
-        reduced = _as_case_reference(inner)
-        if reduced is not inner:
-            return obj.model_copy(update={"object_": reduced})
     return obj
 
 
@@ -116,11 +108,16 @@ def _report_claims_kwargs(
     inline Offer yields nothing: the terms are read only from the carried
     Offer (CP-01-021).
 
+    A proposal that carries ``caseInputs`` yields those instead, and no
+    document is read: the proposer has spoken for every input (CP-01-024).
+
     Read at the edge, so core receives claims and never a CSAF document
     (ADR-0032).  An unreadable attachment yields no reading; nothing here
     refuses the activity (CSAF-02-006).
     """
     if isinstance(obj, as_CaseProposal):
+        if obj.case_inputs is not None:
+            return {"case_inputs": obj.case_inputs}
         report = getattr(obj.in_reply_to, "object_", None)
         if not isinstance(report, VulnerabilityReport):
             return {}
@@ -229,7 +226,7 @@ def extract_intent(
         extra_kwargs["rsvp_deadline"] = _effective_rsvp_deadline(
             activity, actor_id, obj, min_rsvp_window, default_rsvp_window
         )
-    extra_kwargs.update(_deadline_kwargs(activity, obj, event_class))
+    extra_kwargs.update(_deadline_kwargs(activity, event_class))
     if carries_terms:
         extra_kwargs["proposed_embargo"] = proposed_embargo
 
@@ -275,7 +272,14 @@ def extract_intent(
             target=_to_domain_obj(target),
             context=_to_domain_obj(context),
             origin=_to_domain_obj(origin),
-            inner_object=_to_domain_obj(inner_obj),
+            # An embargo nested in the act the activity carries is kept
+            # whole, as a top-level one is: an Announce of an Update carries
+            # the terms and the termination the receiver applies (ADR-0203).
+            inner_object=(
+                inner_obj.model_copy(deep=True)
+                if isinstance(inner_obj, EmbargoEvent)
+                else _to_domain_obj(inner_obj)
+            ),
             inner_target=_to_domain_obj(inner_target),
             inner_context=_to_domain_obj(inner_context),
             in_reply_to=_get_id(getattr(activity, "in_reply_to", None)),
