@@ -155,11 +155,12 @@ def _violations(path: Path, tree: ast.AST) -> list[tuple[int, str, str]]:
     return hits
 
 
-_DEMO_TREES = {
-    path: tree
-    for path, tree in _corpus.all_trees(under=_DEMO_DIR)
-    if path.parent != _SYNC_DIR
-}
+#: Every module under ``vultron/demo/`` but ``sync/``, unparsed.  Paths, not
+#: trees: a module global lives for the process, and the corpus holds a tree
+#: only for the test module that parsed it (#6944).
+_DEMO_MODULES = tuple(
+    path for path in _corpus.paths_under(_DEMO_DIR) if path.parent != _SYNC_DIR
+)
 
 
 def _module_id(path: Path) -> str:
@@ -174,18 +175,18 @@ def test_demo_corpus_covers_scenarios_and_helpers() -> None:
     modules and the helper that defines the primitive must be present, and
     the exempt package must be absent.
     """
-    assert len(_DEMO_TREES) >= 40, sorted(_DEMO_TREES)
-    assert _POLLING in _DEMO_TREES
-    assert not any(p.parent == _SYNC_DIR for p in _DEMO_TREES)
+    assert len(_DEMO_MODULES) >= 40, sorted(_DEMO_MODULES)
+    assert _POLLING in _DEMO_MODULES
+    assert not any(p.parent == _SYNC_DIR for p in _DEMO_MODULES)
     scenario_modules = [
         p
-        for p in _DEMO_TREES
+        for p in _DEMO_MODULES
         if p.parent == _SCENARIO_DIR and p.name != "__init__.py"
     ]
     assert len(scenario_modules) >= 9, sorted(scenario_modules)
 
 
-@pytest.mark.parametrize("module", sorted(_DEMO_TREES), ids=_module_id)
+@pytest.mark.parametrize("module", sorted(_DEMO_MODULES), ids=_module_id)
 def test_demo_module_routes_coverage_waits_through_shared_helper(
     module: Path,
 ) -> None:
@@ -198,7 +199,7 @@ def test_demo_module_routes_coverage_waits_through_shared_helper(
     modules too: a copy of the loop moved into one is the same defect
     as a copy in a scenario (#3906).
     """
-    hits = _violations(module, _DEMO_TREES[module])
+    hits = _violations(module, _corpus.tree_of(module))
     assert not hits, (
         f"{module.relative_to(_corpus.REPO_ROOT)} references the ledger "
         f"coverage primitives directly: {hits}. A module under vultron/demo/ "

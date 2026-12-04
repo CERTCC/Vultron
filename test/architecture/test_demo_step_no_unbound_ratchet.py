@@ -1054,15 +1054,26 @@ def _sentinel_sites_in_tree(
 
 
 @functools.cache
-def _demo_modules() -> tuple[tuple[pathlib.Path, ast.AST], ...]:
+def _demo_module_paths() -> tuple[pathlib.Path, ...]:
     """Every cached demo module mentioning a guarded context manager.
 
     The one subject set both checks scan, so the non-empty guard below covers
     both and neither can narrow without the other noticing (TB-13-002).
+    Paths, not trees: this cache lives for the process, and the corpus
+    holds a tree only for the module that parsed it (#6944).
     """
     return tuple(
-        _corpus.files_mentioning(*sorted(_GUARDED_CMS), under=DEMO_DIR)
+        path
+        for path, _source in _corpus.sources_mentioning(
+            *sorted(_GUARDED_CMS), under=DEMO_DIR
+        )
     )
+
+
+def _demo_modules() -> Iterator[tuple[pathlib.Path, ast.AST]]:
+    """Each module of :func:`_demo_module_paths` with its corpus parse."""
+    for path in _demo_module_paths():
+        yield path, _corpus.tree_of(path)
 
 
 @functools.cache
@@ -2676,7 +2687,7 @@ def test_both_checks_have_subjects_to_examine() -> None:
     this ratchet.  If it does reach zero, retire this arm in the commit that
     removes the last one rather than loosening the guard.
     """
-    assert len(_demo_modules()) > 1, (
+    assert len(_demo_module_paths()) > 1, (
         "No file under vultron/demo/ mentions demo_step, demo_check or"
         " demo_gate, so both checks above examined nothing."
     )

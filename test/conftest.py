@@ -29,6 +29,7 @@ Guardrail".
 """
 
 import os
+import sys
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Protocol
@@ -257,6 +258,45 @@ def cleanup_test_datalayer() -> Iterator[None]:
     reset_datalayer()
     yield
     reset_datalayer()
+
+
+#: The ratchet corpus's module name, looked up rather than imported.
+_CORPUS_MODULE = "test.architecture._corpus"
+
+
+def release_corpus_trees() -> None:
+    """Drop the ratchet corpus's parsed trees, if the corpus is loaded.
+
+    ``test/architecture/_corpus.py`` parses a file on first demand.  Held
+    for the session, its trees grew one xdist worker past its memory budget
+    (#6944), so their scope is one test module.  The corpus is looked up in
+    ``sys.modules``, not imported, so a run that never reads it does not pay
+    for its import-time reads.
+    """
+    corpus = sys.modules.get(_CORPUS_MODULE)
+    if corpus is not None:
+        corpus.release_trees()
+
+
+def pytest_collection_finish(session: pytest.Session) -> None:
+    """Drop the trees that test modules parsed while they were imported.
+
+    A module that derives its parameters or a summary at import time parses
+    during collection, before any test module runs; nothing reads those
+    trees afterwards that cannot parse them again.
+    """
+    release_corpus_trees()
+
+
+@pytest.fixture(scope="module", autouse=True)
+def _release_corpus_trees_after_each_module() -> Iterator[None]:
+    """Drop the corpus's parsed trees when each test module ends.
+
+    Every test in the module shares a parse, and the next module parses
+    again (:func:`release_corpus_trees`).
+    """
+    yield
+    release_corpus_trees()
 
 
 @pytest.fixture(autouse=True)
