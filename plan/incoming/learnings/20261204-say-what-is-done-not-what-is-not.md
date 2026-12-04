@@ -2,7 +2,7 @@
 title: "A rule that says what is done needs no clause saying what is not done; such clauses are leftovers of the replaced design"
 type: learning
 timestamp: "2026-12-04T20:00:00Z"
-source: ISSUE-6663
+source: ISSUE-6664
 ---
 
 **Trigger.** You write or revise a decision record or spec rule and add

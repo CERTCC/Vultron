@@ -15,7 +15,7 @@
 
 """Who is entitled to a :class:`VulnerabilityCase`'s content (CM-10-004).
 
-The one active-participant check (ADR-0114); recipients are selected through
+The one active-participant check (CM-10-004, ADR-0213); recipients are selected through
 :mod:`vultron.core.participants.recipients`, which asks it.
 """
 
@@ -27,7 +27,7 @@ from vultron.core.models.case_participant import CaseParticipant
 
 
 class ParticipantEntitlementMixin:
-    """Entitlement check of :class:`VulnerabilityCase` (CM-10-004, ADR-0114)."""
+    """Entitlement check of :class:`VulnerabilityCase` (CM-10-004, ADR-0213)."""
 
     if TYPE_CHECKING:
         # Register views of :class:`EmbargoRegisterMixin` this check reads.
@@ -40,8 +40,8 @@ class ParticipantEntitlementMixin:
     def is_active_participant(self, participant: CaseParticipant) -> bool:
         """True when *participant* is entitled to this case's content.
 
-        The one active-participant check (CM-10-004, ADR-0213 detail
-        3).  A participant is **active** when all hold:
+        The one active-participant check (CM-10-004, ADR-0213).  A
+        participant is **active** when all hold:
 
         1. it has joined the case — seated by the case initialization
            sequence or accepted its stub Invite (``participant.joined``);
@@ -52,10 +52,10 @@ class ParticipantEntitlementMixin:
 
         Every other participant is **inert**.  A removed participant is inert
         whatever its embargo consent: a removed signatory stays bound but
-        receives no content (CM-31-008, ADR-0116).  RM ``CLOSED`` is deliberately
-        not part of this check: a closed participant is still owed the
-        ledger entries that record its own closure, and nothing after them
-        (CM-23-004), so each recipient
+        receives no content (CM-31-008, ADR-0116).  RM ``CLOSED`` is not
+        yet part of this check (ADR-0213 adds it; #5661 builds it): a closed
+        participant is still owed the ledger entries that record its own
+        closure, and nothing after them (CM-23-004), so each recipient
         selection applies the ``CLOSED`` filter itself
         (:mod:`vultron.core.participants.recipients`).  The sender checks
         apply it too: a closed participant may act on nothing further

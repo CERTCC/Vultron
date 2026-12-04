@@ -15,7 +15,7 @@
 
 Every send that addresses a case's participants picks its recipients here,
 so the entitlement check cannot be forgotten at a send site.  Two audiences
-exist, and they differ on purpose (ADR-0213, detail 3):
+exist, and they differ on purpose (CM-10-004, CM-23-004; ADR-0213):
 
 - :func:`case_content_recipients` — *case content*: ledger entries, case
   announcements, status broadcasts, embargo announcements.  Only **active**

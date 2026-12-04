@@ -58,7 +58,7 @@ _VALIDATING_NODE_MODULES: tuple[str, ...] = (
 # There are two kinds of entry here, and only the first kind is a *writer*:
 #
 #   1. WRITER exclusions (two after #3741): `participant_status_effect.py` (the
-#      replica-apply path) and `invite_inert_participant.py` (the ADR-0114
+#      replica-apply path) and `invite_inert_participant.py` (the ADR-0213
 #      birth write at invite-send time).  Both write a ParticipantStatus but
 #      under a disposition where the emit evaluator does not apply:
 #      - ADR-0089 named the replica-apply path as an end state;

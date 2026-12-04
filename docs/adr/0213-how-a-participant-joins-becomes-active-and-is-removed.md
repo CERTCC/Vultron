@@ -141,9 +141,10 @@ It also records only the judgements that the participant made, and keeps the his
 
 7. **The stub Invite has two replies, and either one shows awareness.**
    `Accept` joins the case and consents to the embargo in force.
-   After an `Accept`, RM stays `RECEIVED`, VF becomes `V`, and consent becomes `SIGNATORY` when an embargo is in force.
+   After an `Accept`, RM stays `RECEIVED`, and VF becomes `V` for the VENDOR role.
+   When an embargo is in force, the consent row becomes `AGREED`, so the participant is a signatory.
    The CASE_MANAGER records no RM transition from the `Accept` (CM-11-001, PCR-08-012).
-   `Reject` is a firm no: RM becomes `CLOSED`, VF becomes `V`, and consent becomes `DECLINED` when an embargo is in force.
+   `Reject` is a firm no: RM becomes `CLOSED`, VF becomes `V` for the VENDOR role, and the consent row becomes `DECLINED` when an embargo is in force.
    The record stays, inert (CM-11-007).
    The CASE_MANAGER refuses a `TentativeReject` of a stub Invite (CM-11-028).
    The invitee has seen only the preview, and its judgement of the case answers the full-case Invite (ADR-0121).
