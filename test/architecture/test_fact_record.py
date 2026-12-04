@@ -193,6 +193,58 @@ def test_a_failed_build_leaves_nothing_and_releases_the_lock(
     assert _fact_record.ensure_record(tmp_path, _SMALL_ROOTS) is True
 
 
+_KILLED_BUILDER = """
+import os
+import sys
+from pathlib import Path
+
+sys.path.insert(0, sys.argv[1])
+from test.architecture import _fact_record  # noqa: E402
+
+# Die after the partial file is written, before its rename, as a process
+# the kernel kills mid-build does: no ``finally`` runs.
+_fact_record.os.replace = lambda source, destination: os._exit(3)
+_fact_record.ensure_record(
+    Path(sys.argv[2]), tuple(Path(root) for root in sys.argv[3:])
+)
+"""
+
+
+@pytest.mark.spec("TB-13-012", "TB-13-013")
+def test_a_builder_killed_mid_build_leaves_only_the_next_record(
+    tmp_path: Path,
+) -> None:
+    """A builder that dies holding the lock leaves a partial file and no
+    record; the next ask gets the lock, builds, and removes the partial,
+    so the directory still holds one file and no reader trusts the
+    partial."""
+    killed = subprocess.run(
+        [
+            sys.executable,
+            "-I",
+            "-c",
+            _KILLED_BUILDER,
+            str(_corpus.REPO_ROOT),
+            str(tmp_path),
+            *map(str, _SMALL_ROOTS),
+        ],
+        capture_output=True,
+        text=True,
+        timeout=60,
+        check=False,
+    )
+    assert killed.returncode == 3, killed.stderr
+    (left,) = [path.name for path in tmp_path.iterdir()]
+    assert left.endswith(".partial"), left
+    assert _fact_record.ensure_record(tmp_path, _SMALL_ROOTS) is True
+    assert [path.name for path in tmp_path.iterdir()] == [
+        _fact_record.RECORD_NAME
+    ]
+    assert set(_fact_record.load_record(tmp_path, _SMALL_ROOTS)) == set(
+        _SMALL_ROOTS
+    )
+
+
 @pytest.mark.spec("TB-13-012")
 def test_the_record_appears_only_by_its_rename(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch

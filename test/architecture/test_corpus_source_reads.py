@@ -119,6 +119,14 @@ def test_a_listed_file_that_cannot_be_read_is_tried_once(
     assert not list(_corpus.sources_mentioning("def ", under=_LISTED))
     monkeypatch.delitem(_corpus._ast_cache, _LISTED, raising=False)
     assert _corpus.function_definition(_corpus.release_trees) is None
+    # With a prefilter the unread text is never searched: without the
+    # guard, ``in None`` raises ``TypeError``.
+    assert (
+        _corpus.function_definition(
+            _corpus.release_trees, mentioning=("def ",)
+        )
+        is None
+    )
 
 
 def test_an_unlisted_file_is_never_read(tmp_path: Path) -> None:

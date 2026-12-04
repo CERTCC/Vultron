@@ -727,12 +727,14 @@ groups:
     rationale: >-
       Anything else written would outlive the build in the run directory, or
       outside it, where no pruning removes it. The lock is taken on the directory
-      itself, so it needs no lock file.
+      itself, so it needs no lock file. A builder killed mid-build leaves its
+      partial file, and the next builder removes it under the lock.
     verification: >-
       `test_a_record_is_built_once_and_is_its_directory_s_one_file` and
       `test_one_process_builds_the_record_for_every_xdist_worker` in
       `test/architecture/test_fact_record.py` fail unless the record is the
-      directory's one file.
+      directory's one file. `test_a_builder_killed_mid_build_leaves_only_the_next_record`
+      fails unless the next build removes the partial file a killed builder left.
     relationships:
     - rel_type: refines
       spec_id: TB-13-011

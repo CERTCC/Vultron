@@ -290,12 +290,25 @@ def _decode(text: str, roots: Sequence[Path]) -> dict[Path, FileFacts]:
     return record
 
 
+def _remove_stale_partials(directory: Path) -> None:
+    """Delete partial records a killed builder left in *directory*.
+
+    Called under the lock, so no live builder is writing one: a partial
+    file found here belongs to a process that died mid-build (killed, or
+    out of memory), and its lock went with it.
+    """
+    for stale in directory.glob(f".{RECORD_NAME}.*.partial"):
+        stale.unlink(missing_ok=True)
+
+
 def ensure_record(directory: Path, roots: Sequence[Path]) -> bool:
     """Build the record of *roots* in *directory* unless it is there.
 
     ``True`` when this call built it.  The lock is an ``flock`` on the
     directory itself, so the record stays the directory's one file; it is
-    released when the descriptor closes, also if the build raises.
+    released when the descriptor closes, also if the build raises or the
+    process dies.  A partial file a dead builder left is removed before the
+    next build, so no crash leaves a second file for the run.
     """
     target = directory / RECORD_NAME
     if target.exists():
@@ -305,6 +318,7 @@ def ensure_record(directory: Path, roots: Sequence[Path]) -> bool:
         fcntl.flock(descriptor, fcntl.LOCK_EX)
         if target.exists():
             return False
+        _remove_stale_partials(directory)
         partial = directory / f".{RECORD_NAME}.{os.getpid()}.partial"
         try:
             partial.write_text(_encode(roots, build(roots)), encoding="utf-8")

@@ -318,7 +318,8 @@ def tree_of(path: Path, *, keep: bool = True) -> ast.AST:
 def files_mentioning(
     *fragments: str, under: Path, keep: bool = True
 ) -> Iterator[tuple[Path, ast.AST]]:
-    """Yield ``(path, tree)`` for cached files under *under* containing any fragment.
+    """Yield ``(path, tree)`` for each readable listed file under *under*
+    containing any fragment.
 
     Applies a plain substring prefilter before parsing — O(n) over source
     bytes, keeping per-ratchet cost proportional to match count rather than
@@ -366,7 +367,7 @@ def sources_mentioning(
 
 
 def all_sources(under: Path) -> Iterator[tuple[Path, str]]:
-    """Yield ``(path, source)`` for every cached ``.py`` file under *under*."""
+    """Yield ``(path, source)`` for every readable listed ``.py`` file under *under*."""
     yield from _readable_under(under)
 
 
@@ -528,8 +529,11 @@ def imported_modules(tree: ast.AST, package: str) -> frozenset[str]:
 
 
 def walk(tree: ast.AST) -> Iterator[ast.AST]:
-    """Every node in *tree*, in no promised order.
+    """Every node in *tree*, each one before its children; sibling order is
+    not promised.
 
+    ``_fact_record.facts_of_tree`` relies on the parent-first order: it marks
+    a docstring when it sees the holder, before it reaches the constant.
     ``ast.walk`` without its breadth-first queue and per-node
     ``iter_child_nodes`` generator, which the fact-record build pays for
     every node of the corpus once per run (``_fact_record.py``).

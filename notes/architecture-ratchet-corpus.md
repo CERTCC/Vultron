@@ -66,6 +66,9 @@ renames it into place; every other worker reads that file (TB-13-011 to TB-13-01
   9.7 MB file, 0.5 s and about 15 MiB per process to load. The build is
   longer than TB-13-004's 10 s tier for a shared analysis, so it must not run
   inside an ordinary ratchet's time budget.
+- **A killed build leaves nothing a reader trusts.** Readers open only the
+  renamed record, and the kernel drops a dead builder's `flock`; the next
+  builder removes its partial file under the lock (TB-13-013).
 - **No line per site.** Imports, calls and strings carry no line, which halves
   the loaded record; a ratchet that reports a site parses the few files the
   record names.
