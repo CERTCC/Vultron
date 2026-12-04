@@ -109,11 +109,18 @@ def test_the_scan_reads_the_senders() -> None:
         "vultron/core/behaviors/case/nodes/announce_admitted_act.py",
         "vultron/core/behaviors/sync/nodes/fanout.py",
     } <= scanned
-    assert _multi_recipient_to(ast.parse("[a, b]", mode="eval").body)
-    assert _multi_recipient_to(
-        ast.parse("case_content_recipients(c, dl)", mode="eval").body
-    )
-    assert _multi_recipient_to(ast.parse("[a]", mode="eval").body) is None
+    assert _multi_recipient_to(_expression("[a, b]"))
+    assert _multi_recipient_to(_expression("case_content_recipients(c, dl)"))
+    assert _multi_recipient_to(_expression("[a]")) is None
+
+
+def _expression(source: str) -> ast.expr:
+    """The one expression *source* holds, parsed through the corpus."""
+    module = _corpus.parse_inline(source)
+    assert isinstance(module, ast.Module)
+    [statement] = module.body
+    assert isinstance(statement, ast.Expr)
+    return statement.value
 
 
 def _import_behaviors() -> None:

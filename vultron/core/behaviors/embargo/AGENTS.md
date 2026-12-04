@@ -96,10 +96,9 @@ its other arm sends nothing at all (EMB-16-002), so it passes
 `otherwise_suffix` and is not named `...AskCaseManager`.
 
 - A CASE_MANAGER decision (`Accept`/`Reject`, a teardown) is addressed to
-  nobody: every replica learns it from the entry's fan-out, and a notice to
-  an actor the fan-out misses is one `Announce` per recipient
-  (`EmitAnnounceAdmittedActNode`, ADR-0232). Never address the manager's own
-  outbox to itself — that is #4112.
+  nobody: replicas learn it from the fan-out; anyone it misses gets one
+  `Announce` each (`EmitAnnounceAdmittedActNode`, ADR-0232). Never address
+  the manager's own outbox to itself — that is #4112.
 - The termination arm is converted to the copy model (#4714):
   `CommitAndApplyEmbargoTerminationNode` decides, commits the termination
   `Update`, then applies it. With no use case to build the activity (the

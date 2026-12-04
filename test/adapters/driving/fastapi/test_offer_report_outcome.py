@@ -161,7 +161,7 @@ def test_a_copy_naming_the_receiver_only_outside_to_is_refused(
 ) -> None:
     """Only ``to`` addresses a Vultron recipient, so a receiver named only
     in ``bto``, ``bcc`` or ``audience`` holds a misaddressed copy and
-    refuses it like a ``cc``-only one (ADR-0232 rule 4, HP-01-005)."""
+    refuses it like a ``cc``-only one (HP-01-005, ADR-0232)."""
     offer = rm_submit_report_activity(
         make(as_VulnerabilityReport, id_=_REPORT_ID, name="r", content="c"),
         to=_OTHER,
