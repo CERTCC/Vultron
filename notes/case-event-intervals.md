@@ -4,7 +4,6 @@ status: draft
 kind: plan
 tracks:
   - "#6717"   # idea: when B comes before A, A follows within a bounded time
-  - "#6966"   # the interval query over the case event history
   - "#6891"   # the shadow tool's Margin column reads the query
   - "#6967"   # idea: a service-level expectation judges an interval
   - "#6887"   # epic: options, marks and margins in the shadow tool
@@ -121,8 +120,8 @@ the display (#6891) is not.
 
 ## Order
 
-- **The query first.** It reads the case event history and the set of
-  unobservable event kinds the caller passes.
+- **The query is built** (`case_event_interval`, CEH-07). It reads the case
+  event history and the set of unobservable event kinds the caller passes.
 - **The shadow tool's Margin column (#6891) reads the query.** A desideratum's
   margin is the query's interval, signed by which event came first; a cut-off
   interval adds a form to that column's bounds, naming the close.
@@ -138,34 +137,10 @@ the display (#6891) is not.
 
 IDs are proposals; each Task takes the next free ID in the named group.
 
-### The query (case-event-history, new group CEH-07 "Intervals")
+### The query (case-event-history, CEH-07 "Intervals")
 
-- The layer MUST compute, on request, the interval between the first event of
-  one kind and the first event of another, scoped to a participant for a
-  participant's event, from the event times it records, storing no interval.
-- An interval MUST be one of done, open at an as-of time the caller passes,
-  cut off by a close, or unknown, and a cut-off interval MUST name its close;
-  when neither event is recorded the layer MUST return no interval, whatever
-  kinds the caller marks unobservable.
-- A participant's event MUST be cut off by that participant's report close or
-  the case close, whichever is first; a case-level event only by the case close.
-  A second event recorded after that close MUST make the interval done, and a
-  close recorded before the first event MUST give a cut-off interval of 0.
-- The interval MUST run from whichever of the two events came first by log
-  index, and MUST state which came first; when one entry records both, the
-  interval MUST be 0 and stated as a tie.
-- The layer MUST compute intervals over the event history the caller passes,
-  filtering no event by time.
-- The layer MUST NOT read a clock to compute an interval.
-- The caller MUST choose commit stamps or claimed times, commit stamps by
-  default; the layer MUST NOT take the times an interval is measured between
-  from different clocks, and MUST report an interval on claimed times as unknown
-  when its start, its second event or its close states none.
-- An interval MUST carry every gap label of the events it is measured between:
-  its start, and its second event or the close that cut it off.
-- An interval with an end in the caller's set of unobservable event kinds MUST
-  be unknown.
-- The layer MUST NOT judge an interval against a limit.
+Landed as group CEH-07 in `specs/case-event-history.yaml`; the spec is the
+requirement text.
 
 ### The display (case-shadow)
 

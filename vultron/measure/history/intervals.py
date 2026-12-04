@@ -37,6 +37,7 @@ from enum import StrEnum
 
 from pydantic import BaseModel, ConfigDict, model_validator
 
+from vultron.core.models._helpers import timestamp_serializer
 from vultron.measure.history.model import (
     CaseEvent,
     CaseEventKind,
@@ -162,6 +163,9 @@ class CaseEventInterval(BaseModel):
     unknown_reason: UnknownReason | None = None
     gaps: tuple[GapLabel, ...] = ()
 
+    #: Every time serializes in the one fixed form (CS-13-007, ADR-0167).
+    _serialize_times = timestamp_serializer("as_of")
+
     @model_validator(mode="after")
     def _fields_match_form(self) -> CaseEventInterval:
         """Refuse a field missing for, or foreign to, the interval's form."""
@@ -190,10 +194,31 @@ class CaseEventInterval(BaseModel):
             timedelta(0),
         ):
             problems.append("a tie has a length of 0")
+        if (
+            self.unknown_reason is UnknownReason.NO_CLAIMED_TIME
+            and self.clock is not IntervalClock.CLAIMED
+        ):
+            problems.append(
+                "only an interval on claimed times can lack a claimed time"
+            )
+        if self.as_of.utcoffset() is None:
+            problems.append("the as-of time names a time zone")
+        problems.extend(self._order_problems())
         problems.extend(self._ends_problems())
         if problems:
             raise ValueError("; ".join(problems))
         return self
+
+    def _order_problems(self) -> list[str]:
+        """The stated order agrees with the two events' log indexes."""
+        if self.end is None:
+            return []
+        if self.order is IntervalOrder.TIE:
+            if self.end.log_index != self.start.log_index:
+                return ["a tie is one entry recording both events"]
+        elif self.end.log_index <= self.start.log_index:
+            return ["the start's entry comes before the end's"]
+        return []
 
     def _ends_problems(self) -> list[str]:
         """The start, end and close are occurrences of what they stand for."""
@@ -298,14 +323,19 @@ def case_event_interval(
 
     Returns ``None`` when neither end is recorded (CEH-07-002).
 
-    On claimed times a done interval is negative when the later entry
-    claims an earlier time, and the query reports it as it is.
+    On claimed times an interval is negative when its later time is the
+    earlier one: a later entry, or the as-of time, before the start's
+    claimed time.  The query reports it as it is.
 
     Raises:
-        ValueError: *as_of* names no time zone, is before the commit stamp
-            of the history's last entry (on commit stamps), or is before an
-            open interval's start.
+        ValueError: *a* and *b* are the same end, or *as_of* names no time
+            zone or, on commit stamps, is before the commit stamp of the
+            history's last entry.
     """
+    if a == b:
+        raise ValueError(
+            f"an interval needs two different ends, not {a} twice"
+        )
     _check_as_of(events, as_of, clock)
     first_a, first_b = _first(events, a), _first(events, b)
     if first_a is None and first_b is None:
@@ -351,18 +381,14 @@ def _length(
 
     A tie is 0 (CEH-07-004).  A close recorded before *start* left the
     other end no time to be recorded in, so the interval is cut off at its
-    start: 0, never negative.
+    start: 0, never negative.  An open interval on claimed times is
+    negative when the start claims a time after *as_of*; on commit stamps
+    :func:`_check_as_of` has ruled that out.
     """
     began = _require_time(start, clock)
     if order is IntervalOrder.TIE:
         return timedelta(0)
     if stop is None:
-        if as_of < began:
-            raise ValueError(
-                f"as-of time {as_of.isoformat()} is before the open "
-                f"interval's start at log index {start.log_index} "
-                f"({began.isoformat()})"
-            )
         return as_of - began
     if form is IntervalForm.CUT_OFF and stop.log_index < start.log_index:
         return timedelta(0)

@@ -168,6 +168,8 @@ def test_an_end_scoped_to_the_wrong_owner_is_refused(
 
 @pytest.mark.spec("CEH-07-002")
 @pytest.mark.spec("CEH-07-004")
+@pytest.mark.spec("CEH-07-015")
+@pytest.mark.spec("CEH-07-016")
 @pytest.mark.parametrize(
     ("events", "form", "order", "length"),
     [
@@ -224,13 +226,13 @@ def test_the_interval_runs_from_whichever_end_came_first(
     assert interval.close is None
 
 
-@pytest.mark.spec("CEH-07-002")
+@pytest.mark.spec("CEH-07-012")
 def test_with_neither_end_recorded_there_is_no_interval() -> None:
     events = [_event(CSEvent.P, 1), _report_closed(2), _case_closed(3)]
     assert case_event_interval(events, F, A, as_of=_AS_OF) is None
 
 
-@pytest.mark.spec("CEH-07-004")
+@pytest.mark.spec("CEH-07-016")
 def test_a_tie_is_zero_whatever_the_events_clocks_say() -> None:
     # Hand-built ends of one entry whose claimed times disagree still tie.
     events = [_fix(3, claimed_hours=1), _attack(3, claimed_hours=2)]
@@ -246,6 +248,7 @@ def test_a_tie_is_zero_whatever_the_events_clocks_say() -> None:
 
 @pytest.mark.spec("CEH-07-002")
 @pytest.mark.spec("CEH-07-003")
+@pytest.mark.spec("CEH-07-011")
 def test_a_vendors_f_after_its_own_close_is_cut_off_naming_the_close() -> None:
     close = _report_closed(8)
     interval = _interval([_attack(2), close, _case_closed(20)])
@@ -287,7 +290,7 @@ def test_a_case_level_event_is_cut_off_by_the_case_close() -> None:
     assert interval.length == timedelta(hours=29)
 
 
-@pytest.mark.spec("CEH-07-003")
+@pytest.mark.spec("CEH-07-013")
 def test_a_deployers_d_reported_after_its_close_is_done() -> None:
     # Another sender reports the deployment for the closed deployer.
     events = [
@@ -305,7 +308,7 @@ def test_a_deployers_d_reported_after_its_close_is_done() -> None:
     assert interval.length == timedelta(hours=8)
 
 
-@pytest.mark.spec("CEH-07-003")
+@pytest.mark.spec("CEH-07-014")
 def test_a_close_before_the_recorded_end_cuts_the_interval_off_at_zero() -> (
     None
 ):
@@ -378,15 +381,24 @@ def test_the_query_module_reads_no_clock() -> None:
     assert not imported & {"time", "zoneinfo"}
 
 
-def test_an_as_of_time_before_an_open_intervals_start_is_refused() -> None:
-    with pytest.raises(ValueError, match="before the open interval's start"):
-        case_event_interval(
-            [_fix(5, claimed_hours=5)],
-            F,
-            A,
-            as_of=_at(4),
-            clock=IntervalClock.CLAIMED,
-        )
+@pytest.mark.spec("CEH-07-004")
+@pytest.mark.spec("CEH-07-007")
+def test_an_open_interval_on_claimed_times_can_be_negative() -> None:
+    interval = case_event_interval(
+        [_fix(5, claimed_hours=5)],
+        F,
+        A,
+        as_of=_at(4),
+        clock=IntervalClock.CLAIMED,
+    )
+    assert interval is not None
+    assert interval.form is IntervalForm.OPEN
+    assert interval.length == timedelta(hours=-1)
+
+
+def test_an_interval_between_an_end_and_itself_is_refused() -> None:
+    with pytest.raises(ValueError, match="two different ends"):
+        case_event_interval([_fix(1)], F, F, as_of=_AS_OF)
 
 
 @pytest.mark.spec("CEH-07-005")
@@ -429,6 +441,7 @@ def test_a_done_interval_on_claimed_times_can_be_negative() -> None:
 
 
 @pytest.mark.spec("CEH-07-007")
+@pytest.mark.spec("CEH-07-017")
 def test_claimed_times_are_read_on_request() -> None:
     interval = _interval(
         [_fix(1, claimed_hours=0), _attack(4, claimed_hours=1)],
@@ -438,7 +451,8 @@ def test_claimed_times_are_read_on_request() -> None:
     assert interval.length == timedelta(hours=1)
 
 
-@pytest.mark.spec("CEH-07-007")
+@pytest.mark.spec("CEH-07-017")
+@pytest.mark.spec("CEH-07-018")
 @pytest.mark.parametrize(
     "events",
     [
@@ -460,6 +474,7 @@ def test_an_end_with_no_claimed_time_makes_a_claimed_interval_unknown(
 
 
 @pytest.mark.spec("CEH-07-007")
+@pytest.mark.spec("CEH-07-017")
 def test_an_open_interval_on_claimed_times_reads_the_starts_claimed_time() -> (
     None
 ):
@@ -529,8 +544,8 @@ def test_an_unobservable_end_makes_the_interval_unknown(
     assert interval.length is None
 
 
-@pytest.mark.spec("CEH-07-002")
 @pytest.mark.spec("CEH-07-009")
+@pytest.mark.spec("CEH-07-012")
 def test_with_neither_end_recorded_an_unobservable_end_gives_no_interval() -> (
     None
 ):
@@ -649,6 +664,34 @@ _DONE = [_fix(1), _attack(4)]
             {"close": _report_closed(3, VENDOR_2)},
             "not the case close or the report close",
             id="another participant's close",
+        ),
+        pytest.param(
+            _DONE,
+            {"end": _attack(0)},
+            "the start's entry comes before the end's",
+            id="end before the start",
+        ),
+        pytest.param(
+            [_fix(3), _attack(3)],
+            {"end": _attack(4)},
+            "a tie is one entry recording both events",
+            id="tie across two entries",
+        ),
+        pytest.param(
+            _DONE,
+            {
+                "form": IntervalForm.UNKNOWN,
+                "length": None,
+                "unknown_reason": UnknownReason.NO_CLAIMED_TIME,
+            },
+            "only an interval on claimed times can lack a claimed time",
+            id="no claimed time on commit stamps",
+        ),
+        pytest.param(
+            _DONE,
+            {"as_of": _AS_OF.replace(tzinfo=None)},
+            "the as-of time names a time zone",
+            id="as-of time with no zone",
         ),
     ],
 )
