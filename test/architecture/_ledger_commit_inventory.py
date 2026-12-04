@@ -39,8 +39,8 @@ paths commit an entry:
   defining one never makes a type look committed.
 
 No source is read or parsed outside ``_corpus`` (TB-13-001, TB-13-003): a
-function reached from a live object is found in the shared parse by
-``_corpus.function_definition``.  A text-only fixed point
+function reached from a live object is placed by ``_corpus.function_place``,
+and its file is parsed once into a per-file summary (:func:`_named_calls_in`).  A text-only fixed point
 (:func:`_names_that_may_commit`) first names every top-level definition that
 could reach a commit, and the precise walk parses only modules mentioning one
 of those names (TB-13-002, TB-13-008); explicit commits are found only on the
@@ -53,9 +53,9 @@ import ast
 import functools
 import importlib
 import inspect
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterator, Mapping
 from pathlib import Path
-from types import ModuleType
+from types import MappingProxyType, ModuleType
 from typing import Any
 
 from test.architecture import _corpus
@@ -123,25 +123,42 @@ def _named_calls(fn: Callable[..., Any]) -> tuple[_NamedCall, ...]:
     """Every call in *fn*'s definition whose callee has a bare name.
 
     Empty, without parsing, unless *fn*'s module mentions a name that may
-    commit (:func:`_names_that_may_commit`); the definition otherwise comes
-    from the shared corpus parse (:func:`_corpus.function_definition`), so no
-    source is re-read or parsed twice (TB-13-001, TB-13-003).
+    commit (:func:`_names_that_may_commit`); otherwise read from the
+    summary of *fn*'s file (:func:`_named_calls_in`), so no source is
+    re-read through ``inspect`` and each file is parsed once (TB-13-001,
+    TB-13-003).
 
     A summary, not the call nodes: the cache lives for the process, and the
-    corpus holds a tree only for the test module that parsed it (#6944).
+    corpus keeps no tree (#6959).
     """
     fragments = (
         *_COMMIT_BUILDERS,
         _RECEIVE_FACTORY,
         *_names_that_may_commit(),
     )
-    definition = _corpus.function_definition(fn, mentioning=fragments)
-    if definition is None:
+    place = _corpus.function_place(fn, mentioning=fragments)
+    if place is None:
         return ()
-    return tuple(
-        (name, _passes_a_case_id(node))
-        for node in _calls_in(definition)
-        if (name := _callee_name(node)) is not None
+    path, line = place
+    return _named_calls_in(path).get(line, ())
+
+
+@functools.cache
+def _named_calls_in(path: Path) -> Mapping[int, tuple[_NamedCall, ...]]:
+    """:func:`_named_calls` of every definition in *path*, by start line.
+
+    One parse per file however many of its functions the walk reaches; a
+    summary, kept for the process, where the tree is not.
+    """
+    return MappingProxyType(
+        {
+            line: tuple(
+                (name, _passes_a_case_id(node))
+                for node in _calls_in(definition)
+                if (name := _callee_name(node)) is not None
+            )
+            for line, definition in _corpus.definitions_by_line(path).items()
+        }
     )
 
 

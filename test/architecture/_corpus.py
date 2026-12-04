@@ -749,20 +749,19 @@ def definition_at(
     return _definitions_in(path)[line]
 
 
-def function_definition(
+def function_place(
     fn: object, mentioning: tuple[str, ...] = ()
-) -> ast.FunctionDef | ast.AsyncFunctionDef | None:
-    """The AST definition of the live function *fn*, if in the corpus.
+) -> tuple[Path, int] | None:
+    """``(path, line)`` of the live function *fn*'s definition, parsing
+    nothing: the corpus file it is in and the line its code starts on (the
+    ``def`` line, or the first decorator's).
 
-    For ratchets that start from a live object (a routed use case, a factory)
-    rather than from a file scan: the definition comes from a parse of the
-    corpus's text, so no source is re-read through ``inspect`` (TB-13-001,
-    TB-13-003).  Each call parses the file afresh, so a ratchet asking for
-    many functions of one file groups them and parses it once.  With
-    *mentioning*, a file containing none of the
-    fragments is skipped unparsed, as :func:`files_mentioning` does
-    (TB-13-002, TB-13-008).  ``None`` for a function outside ``vultron/`` and
-    ``test/``, without a code object, or in a file the prefilter skips.
+    With *mentioning*, a file containing none of the fragments gives
+    ``None``, as :func:`files_mentioning` skips it (TB-13-002, TB-13-008).
+    ``None`` too for a function outside ``vultron/`` and ``test/``, without
+    a code object, or in a file that cannot be read.  For a ratchet that
+    asks about many functions of one file: group them by path, parse the
+    file once (:func:`definitions_by_line`), and keep a summary.
     """
     try:
         fn = inspect.unwrap(fn)  # type: ignore[arg-type]
@@ -779,7 +778,34 @@ def function_definition(
         return None
     if mentioning and not any(f in source for f in mentioning):
         return None
-    return _definitions_in(path).get(code.co_firstlineno)
+    return path, code.co_firstlineno
+
+
+def definitions_by_line(
+    path: Path,
+) -> dict[int, ast.FunctionDef | ast.AsyncFunctionDef]:
+    """Every function definition in a fresh parse of corpus file *path*,
+    keyed by each line it starts on (:func:`function_place`'s line)."""
+    return _definitions_in(path)
+
+
+def function_definition(
+    fn: object, mentioning: tuple[str, ...] = ()
+) -> ast.FunctionDef | ast.AsyncFunctionDef | None:
+    """The AST definition of the live function *fn*, if in the corpus.
+
+    For ratchets that start from a live object (a routed use case, a factory)
+    rather than from a file scan: the definition comes from a parse of the
+    corpus's text, so no source is re-read through ``inspect`` (TB-13-001,
+    TB-13-003).  Each call parses the file afresh: a ratchet asking about
+    many functions groups them with :func:`function_place` instead.
+    *mentioning* and ``None`` are as for :func:`function_place`.
+    """
+    place = function_place(fn, mentioning)
+    if place is None:
+        return None
+    path, line = place
+    return _definitions_in(path).get(line)
 
 
 # ---------------------------------------------------------------------------

@@ -140,3 +140,16 @@ def test_modules_under_leaves_out_package_inits() -> None:
     assert _FILE in modules
     assert all(path.name != "__init__.py" for path in modules)
     assert set(modules) < set(_corpus.paths_under(under))
+
+
+def test_function_place_names_a_definition_without_a_parse() -> None:
+    """A live function's place is its file and first line, and the per-file
+    index holds its node there; a prefilter the file fails gives ``None``."""
+    place = _corpus.function_place(_corpus.tree_of)
+    assert place == (_FILE, _corpus.tree_of.__code__.co_firstlineno)
+    path, line = place
+    assert _corpus.definitions_by_line(path)[line].name == "tree_of"
+    assert (
+        _corpus.function_place(_corpus.tree_of, ("no such fragment here",))
+        is None
+    )
