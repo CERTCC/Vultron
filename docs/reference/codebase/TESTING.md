@@ -58,8 +58,9 @@ uv run pytest test/test_config.py --tb=short
 
 | Scope | Covered? | Typical target | Notes |
 |-------|----------|----------------|-------|
-| Unit | Yes | Domain models, use cases, BT nodes, state machines, config, metadata tooling | Default suite; excludes the integration marker |
+| Unit | Yes | Domain models, use cases, BT nodes, state machines, config, metadata tooling | Default suite; excludes the integration and `ci_only` markers |
 | Integration | Yes | Full HTTP stack with FastAPI + SQLite; demo scenarios in-process | Marked `@pytest.mark.integration`; excluded from default `uv run pytest`, included in CI's `-m ""` run |
+| CI-only | Yes | A test that cannot fit its time or memory budget even after its cost is cut | Marked `@pytest.mark.ci_only("<reason>")`; excluded from default `uv run pytest` and from the targeted gate, included in CI's `-m ""` run (TB-14-012, TB-14-013, TB-14-014) |
 | Architecture boundary | Yes | Import graph enforcement, write-site and ordering ratchets | `test/architecture/` using AST/import scanning |
 | Spec compliance | Yes | Any test with `@pytest.mark.spec("ID")` | Spec IDs validated against `SpecRegistry` at collection |
 | API contract | Yes | Trigger/demo route set and response keys | `test/adapters/driving/fastapi/test_trigger_registry_routes.py` and `test_trigger_routes_contract.py` (TRIG-12-007, TRIG-12-001, TRIG-12-002) |

@@ -2716,7 +2716,7 @@ groups:
           Every local gate that selects test files MUST select them with the
           integration marker enabled.
         rationale: >-
-          `addopts` carries `-m 'not integration'`, which drops marker-bearing tests
+          `addopts` deselects `integration`, which drops marker-bearing tests
           from a file list. Enabling the marker keeps those tests in the gate.
           Stated over every gate, not the fix-commit gate alone: the first-push
           gate selects the same way (PAD-18-001), and so does the conflict-merge
@@ -2726,8 +2726,10 @@ groups:
           Inspection: the gate command in `create-pr` Phase 3, in `pr-execute`
           Phase 5 Step 3, and after a conflict merge overrides the
           `not integration` default. Test: `test/metadata/test_targeted_tests.py`
-          checks that the command `pytest_argv` prints carries `-m ""` for every
-          selection, whatever the diff.
+          checks that the command `pytest_argv` prints carries
+          `-m 'not ci_only'` (`GATE_MARKERS`) for every selection, whatever the
+          diff, and `test/support/test_budgets.py` checks that this expression
+          selects an integration-marked test.
         relationships:
         - rel_type: uses_definition
           spec_id: PAD-18-002

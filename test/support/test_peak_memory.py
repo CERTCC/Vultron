@@ -55,3 +55,18 @@ def test_growth_over_the_budget_fails_naming_the_block(
 def test_the_peak_reads_this_process_in_mib() -> None:
     """A Linux or macOS process of this size is tens to thousands of MiB."""
     assert 10 < peak_rss_mib() < 100_000
+
+
+def test_the_peak_since_exec_reads_this_process_in_mib() -> None:
+    since_exec = peak_memory.peak_rss_since_exec_mib()
+    assert 10 < since_exec < 100_000
+    # ``ru_maxrss`` may carry a parent's peak across exec; never less.
+    assert since_exec <= peak_rss_mib() + 1
+
+
+def test_without_proc_the_peak_since_exec_is_ru_maxrss(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(peak_memory, "_PROC_STATUS", "/nonexistent/status")
+    monkeypatch.setattr(peak_memory, "peak_rss_mib", lambda: 123.0)
+    assert peak_memory.peak_rss_since_exec_mib() == 123.0

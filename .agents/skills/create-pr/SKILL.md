@@ -287,8 +287,9 @@ name carries the worktree's directory name because parallel sessions share
 run.
 
 The printed command starts with `run-heavy.py`, so the gate takes one of the
-host's heavy-check slots, and it carries `-m ""`, so integration-marked tests
-among the selected files still run (PAD-18-011). No diff escalates it: a path
+host's heavy-check slots, and it carries `-m 'not ci_only'`, so
+integration-marked tests among the selected files still run (PAD-18-011) and
+the `ci_only` tests are left to CI (TB-14-013). No diff escalates it: a path
 whose reach the index cannot bound — `conftest.py`, `pyproject.toml`,
 `uv.lock`, `vultron/__init__.py`, a test fixture, factory, helper or data
 file — is named on stderr, and the gate is the set it could select

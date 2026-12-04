@@ -265,9 +265,14 @@ def test_a_terminated_wrapper_stops_its_command_first(
     lock_dir: Path, env: dict[str, str]
 ) -> None:
     # SIGTERM reaches the command, so the slot frees once the command ends.
+    # The trap ends the background `sleep` too: left running, it held the
+    # captured output open, and the test waited out its 5 s (#6855).
     where = lock_dir.parent
     started, survived = where / "started", where / "survived"
-    script = f"trap 'exit 9' TERM; touch {started}; sleep 5 & wait; touch {survived}"
+    script = (
+        f"trap 'kill $!; exit 9' TERM; touch {started}; "
+        f"sleep 5 & wait; touch {survived}"
+    )
     holder = _start(env, BASH, "-c", script)
     _await(started)
 

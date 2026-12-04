@@ -541,7 +541,10 @@ def unrecognized_selectors(parts: tuple[Part, ...]) -> list[str]:
 
 #: The tokens the part's pytest step may carry besides the part's selection.
 #: Each one selects nothing, so none can cut a directory.
-_RUN_LINE_KNOWN = ("uv", "run", "pytest", "-m", "", "-n", "auto", "--tb=short")
+_RUN_LINE_KNOWN = (
+    *("uv", "run", "pytest", "-m", "", "-n", "auto", "--tb=short"),
+    "--budget-report",
+)
 
 
 def run_line_selectors(run: str) -> list[str]:

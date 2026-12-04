@@ -45,8 +45,9 @@ description: >
   harness that fails for the environment — a filesystem that refuses the
   fixture, a bash the construct needs — hides real failures.
   Also: why the local gate runs only a change's own tests and leaves the
-  whole-repo rules to CI, and why a single-file re-run of an
-  `integration`-marked test needs `-m ""`.
+  whole-repo rules to CI, each test's time and memory budget and the
+  `ci_only` marker for a test that cannot fit it, and why a single-file
+  re-run of an `integration`- or `ci_only`-marked test needs `-m ""`.
   `test/AGENTS.md` keeps the short index and the rules you need on every run.
 related_specs:
   - specs/testability.yaml
@@ -853,12 +854,39 @@ file, run that rule's test file by hand while you work. When CI reports one,
 pass its file to `targeted-tests --add`, never append it to the printed
 command, which is an `echo` when no test maps to the diff (PAD-18-013).
 
-### A Single-File Re-Run of an `integration` Test Needs `-m ""`
+### Each Test Fits a Time and Memory Budget
 
-`addopts` carries `-m 'not integration'`, so a bare `uv run pytest <file>` on an
-`integration`-marked test, by decorator or by a directory hook, deselects it and
-collects nothing (`N deselected`, exit 5). Add `-m ""` to re-run it by hand. The
-printed gate command carries it already (PAD-18-011).
+A test over its budget is a defect to fix, not host load to wait out: it is the
+test a loaded gate times out or loses to the memory killer (#6855). The budgets
+are named constants in `test/support/budgets.py`, each with its measurement:
+
+- **Time:** 15 s for a unit-tier test, 60 s for an `integration` one, setup and
+  teardown included. Each is half its tier's per-test timeout, so a test within
+  budget survives a twofold stretch under load.
+- **Memory:** a test may raise its process's peak resident set by 512 MiB.
+
+`--budget-report` prints every test over budget, the highest process peak, and
+the costliest tests under budget; `--budget-json=PATH` writes one record per
+test. CI's test parts pass it, so each CI log ends with the report. A module or
+session fixture's setup is charged to the first test that uses it, and load
+stretches times about twofold, so confirm an over-budget time with the file
+alone under `-n 0` before you fix it.
+
+Fix the cost first: share an expensive setup (a module fixture plus an
+`xdist_group`, so `--dist loadgroup` builds it once, not on each worker), run a
+render the way the build does, or call in process instead of spawning a child.
+Mark a test `@pytest.mark.ci_only("<why it cannot fit>")` only when it still
+cannot fit; a mark without a reason is a usage error. Do not mark a heavy test
+`integration` to move it out of the unit run: the local gate runs that tier.
+
+### A Single-File Re-Run of an `integration` or `ci_only` Test Needs `-m ""`
+
+`addopts` carries `-m 'not integration and not ci_only'`, so a bare
+`uv run pytest <file>` on a test marked either way, by decorator or by a
+directory hook, deselects it and collects nothing (`N deselected`, exit 5). Add
+`-m ""` to re-run it by hand. The printed gate command carries
+`-m 'not ci_only'`: it runs the integration tier (PAD-18-011) and leaves the
+`ci_only` tier to CI, whose test parts run with `-m ""` (#6855).
 
 ### A Test MUST Not Assert Over the Whole Collection
 

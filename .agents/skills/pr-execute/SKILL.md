@@ -435,9 +435,10 @@ The list is empty when no test maps to the diff, and `--pytest` then prints an
   integration-bearing path is gated by its importers like any other
   (ADR-0221).
 
-Run the command `targeted-tests --pytest` prints. It carries `-m ""` so
-integration-marked tests among the selected files are not deselected by the
-`addopts` default (PAD-18-011), and it names paths. When no test maps to the
+Run the command `targeted-tests --pytest` prints. It carries
+`-m 'not ci_only'` so integration-marked tests among the selected files are not
+deselected by the `addopts` default (PAD-18-011), the `ci_only` tests stay CI's
+(TB-14-013), and it names paths. When no test maps to the
 diff it is an `echo` that runs no test and exits 0:
 
 ```bash

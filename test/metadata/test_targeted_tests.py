@@ -21,6 +21,7 @@ from vultron.metadata.planning import targeted_tests
 from vultron.metadata.planning.heavy_lock import under_heavy_lock
 from vultron.metadata.planning.targeted_tests import (
     GATE_CEILING,
+    GATE_MARKERS,
     NO_TEST_GATE,
     build_index,
     gate_argv,
@@ -592,7 +593,7 @@ def test_pytest_argv_enables_the_integration_marker(
     prefix = len(_GATE_PREFIX)
     assert argv[prefix : prefix + 3] == ["uv", "run", "pytest"]
     marker = argv.index("-m")
-    assert argv[marker + 1] == ""
+    assert argv[marker + 1] == GATE_MARKERS == "not ci_only"
     assert argv[-len(selection.tests) :] == selection.tests
 
 
@@ -681,11 +682,11 @@ def test_shared_infrastructure_still_gets_the_selectable_set(
 @pytest.mark.spec("PAD-18-003")
 @pytest.mark.parametrize("path", [p for p, _ in SHARED_INFRASTRUCTURE_PATHS])
 def test_no_path_makes_the_gate_command_run_the_whole_suite(path: str) -> None:
-    """The command always carries paths, so it never means `-m "" ` alone."""
+    """The command always carries paths, so it never ends at its `-m` value."""
     selection = _select(["vultron/a/mod.py", path], [_change()])
     argv = pytest_argv(selection)
     assert argv[-len(selection.tests) :] == selection.tests
-    assert argv[-1] != ""
+    assert argv[-1] != GATE_MARKERS
 
 
 @pytest.mark.spec("PAD-18-012")
@@ -898,7 +899,7 @@ def test_cli_add_turns_an_empty_selection_into_a_pytest_gate(
         _main(monkeypatch, "--base", "main", "--pytest", "--add", added) == 0
     )
     argv = shlex.split(capsys.readouterr().out)
-    assert argv[argv.index("-m") + 1 :] == ["", added]
+    assert argv[argv.index("-m") + 1 :] == [GATE_MARKERS, added]
     assert "pytest" in argv
     assert argv[: len(_GATE_PREFIX)] == list(_GATE_PREFIX), (
         "a gate made non-empty by --add runs under the ceiling (TB-14-005)"
@@ -1070,7 +1071,7 @@ def test_cli_pytest_line_is_runnable(
     _edit(git_repo / "vultron" / "a" / "mod.py", "return 1", "return 3")
     assert _main(monkeypatch, "--base", "main", "--pytest") == 0
     argv = shlex.split(capsys.readouterr().out)
-    assert argv[argv.index("-m") + 1] == ""
+    assert argv[argv.index("-m") + 1] == GATE_MARKERS
     assert argv[-1:] == ["test/a/test_mod.py"]
 
 

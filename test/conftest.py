@@ -68,6 +68,10 @@ from vultron.metadata.specs import (
     warn_unknown_spec_id,
 )
 
+#: Per-test time and memory budgets, ``--budget-report`` and the CI-only
+#: marker (#6855).
+pytest_plugins = ("test.support.budgets",)
+
 #: The actor a test uses when it does not model actor identity at all.
 #:
 #: Every DataLayer belongs to exactly one actor (ADR-0073), so a test that only

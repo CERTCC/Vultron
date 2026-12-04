@@ -13,6 +13,7 @@ leaves the page and that every in-page target is a heading id on it.
 from __future__ import annotations
 
 import re
+import uuid
 from dataclasses import dataclass
 from html.parser import HTMLParser
 from types import SimpleNamespace
@@ -31,7 +32,7 @@ from mkdocs_include_markdown_plugin.plugin import IncludeMarkdownPlugin
 
 from vultron.metadata.base import mkdocs_config, repo_root
 from vultron.metadata.docs.anchor_ids import anchor_ids_in
-from vultron.metadata.docs.exec_page import EXEC_PAGE_ENV
+from vultron.metadata.docs.exec_page import EXEC_BUILD_ENV, EXEC_PAGE_ENV
 from vultron.metadata.docs.full_page_links import (
     CATALOG_SUBDIR,
     FULL_PAGE_SRC_URI,
@@ -294,9 +295,13 @@ def full_page() -> _FullPage:
         plugin=plugin,
     )
     rewritten = _run(assembled, FULL_PAGE_SRC_URI)
-    # The exec_page hook's record of the page, which the callouts read.
+    # The exec_page hook's records of the page and the build, which the
+    # callouts read. With no build id each of the page's callouts walked
+    # `test/` again to key its not-yet-implemented markers: 143 walks, over
+    # half the fixture's cost (#6855). A build reads the tree once.
     with pytest.MonkeyPatch.context() as patch:
         patch.setenv(EXEC_PAGE_ENV, FULL_PAGE_SRC_URI)
+        patch.setenv(EXEC_BUILD_ENV, f"test-full-page-{uuid.uuid4()}")
         html = markdown.markdown(
             rewritten,
             extensions=_HEADING_EXTENSIONS,
@@ -324,7 +329,14 @@ def _hrefs(html: str) -> list[str]:
 # tier itself is unchanged, because the class exercises no HTTP stack. Lower it
 # if the fixture is ever made cheap. See `notes/testing-pitfalls.md`
 # § "Per-Test Timeout Guardrail".
+#
+# Made cheaper in #6855: the render now runs under a build id, as in a real
+# build, so its 143 callouts read `test/` once rather than once each (7.6 s
+# alone, from about 13 s), and the `xdist_group` keeps the class on one
+# worker, so a run renders the page once: `--dist loadgroup` had spread the
+# class over three workers, and each rendered it (26-28 s each under load).
 @pytest.mark.timeout(120)
+@pytest.mark.xdist_group("full_page_render")
 class TestAssembledFullPage:
     def test_the_hook_rewrites_cross_references(
         self, full_page: _FullPage

@@ -25,6 +25,7 @@ higher peak, so it is exact in a single-file run and a lower bound in a
 shared worker.
 """
 
+import re
 import resource
 import sys
 from collections.abc import Generator
@@ -38,6 +39,30 @@ def peak_rss_mib() -> float:
     """This process's peak resident set so far, in MiB."""
     peak = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
     return peak * _MAXRSS_UNIT / (1024 * 1024)
+
+
+#: This process's peak resident set since it last called ``exec``, in KiB.
+_PROC_STATUS = "/proc/self/status"
+_VM_HWM = re.compile(r"^VmHWM:\s+(\d+) kB$", re.MULTILINE)
+
+
+def peak_rss_since_exec_mib() -> float:
+    """This process's peak resident set since it started its program, in MiB.
+
+    ``ru_maxrss`` carries across ``exec``: a child started by a process
+    holding 700 MiB reads 700 MiB before it allocates anything, so a rise
+    measured over it stays 0 until the child passes its parent's peak.
+    Linux's ``VmHWM`` starts again at ``exec``.  Elsewhere, where there is
+    no ``/proc``, this is :func:`peak_rss_mib`.
+    """
+    try:
+        with open(_PROC_STATUS, encoding="ascii") as status:
+            match = _VM_HWM.search(status.read())
+    except OSError:
+        match = None
+    if match is None:
+        return peak_rss_mib()
+    return int(match[1]) / 1024
 
 
 @contextmanager
