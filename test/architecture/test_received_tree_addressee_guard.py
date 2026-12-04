@@ -85,7 +85,8 @@ _Site = tuple[str, str]
 # 5. Received-side calls of the ``to`` comparison outside addressee.py, each a
 #    different question from "is this copy addressed to me".
 # ---------------------------------------------------------------------------
-# permanent: HP-01-012 (each entry asks about the sender, not the receiver)
+# permanent: HP-01-012 (each entry asks about the sender or a trigger's actor,
+# not the receiver of a copy)
 OTHER_TO_COMPARISONS: frozenset[_Site] = frozenset(
     {
         # Whether the *sender* is an addressee of the request it answers
@@ -93,6 +94,13 @@ OTHER_TO_COMPARISONS: frozenset[_Site] = frozenset(
         (
             "vultron/core/behaviors/sender_entitlement/addressee.py",
             "_confirm_addressee",
+        ),
+        # Whether a report trigger's executing actor was sent the Offer it
+        # answers (CM-11-020): a trigger lookup, acting for the local actor on
+        # no received copy, as the trigger use cases this scan skips do.
+        (
+            "vultron/core/behaviors/report/nodes/offer_lookup.py",
+            "update",
         ),
     }
 )

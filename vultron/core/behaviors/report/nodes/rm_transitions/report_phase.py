@@ -24,6 +24,9 @@ from py_trees.common import Status
 from vultron.core.behaviors.helpers import (
     DataLayerActionWithPorts,
 )
+from vultron.core.behaviors.report.nodes.report_key import (
+    ReportIdInputPortMixin,
+)
 from vultron.core.behaviors.state_write_capable import StateWriteCapable
 from vultron.core.models.report_case_link import VultronReportCaseLink
 from vultron.core.ports.case_persistence import CasePersistence
@@ -43,7 +46,9 @@ def _read_report_case_link(
     return link if isinstance(link, VultronReportCaseLink) else None
 
 
-class _ReportPhaseRMTransition(DataLayerActionWithPorts, StateWriteCapable):
+class _ReportPhaseRMTransition(
+    ReportIdInputPortMixin, DataLayerActionWithPorts, StateWriteCapable
+):
     """Write the report-phase RM state for one RM state on ReportCaseLink.
 
     Subclasses set :attr:`_target_rm`.  The RM state is stored on the
@@ -55,6 +60,9 @@ class _ReportPhaseRMTransition(DataLayerActionWithPorts, StateWriteCapable):
     case participant, no VF/D/PXA dimension and no role gate for the
     shared evaluator to apply.  RM adjacency on ``ReportCaseLink.rm_state``
     is the whole rule set that applies here.
+
+    The report is read from ``/report_id`` (:class:`ReportIdInputPortMixin`,
+    BTND-01-008).
     """
 
     #: Target RM state; set by each concrete subclass.
@@ -62,7 +70,6 @@ class _ReportPhaseRMTransition(DataLayerActionWithPorts, StateWriteCapable):
 
     def __init__(
         self,
-        report_id: str,
         offer_id: str,
         sender_actor_id: str | None = None,
         name: str | None = None,
@@ -70,14 +77,12 @@ class _ReportPhaseRMTransition(DataLayerActionWithPorts, StateWriteCapable):
         """Initialize a report-phase RM transition node.
 
         Args:
-            report_id: ID of the VulnerabilityReport whose RM state advances.
             offer_id: ID of the Offer activity that carried the report.
             sender_actor_id: Retained for API compatibility; no longer used
                 for state reads or writes (ADR-0089).
             name: Optional custom node name (defaults to the class name).
         """
         super().__init__(name=name or self.__class__.__name__)
-        self.report_id = report_id
         self.offer_id = offer_id
         self.sender_actor_id = sender_actor_id
 

@@ -20,23 +20,16 @@ from typing import Any, cast
 import py_trees.behaviour
 
 from vultron.core.behaviors.case.add_object_trigger_tree import (
+    SEMANTICS_KEY,
     add_object_trigger_bt,
 )
+from vultron.core.behaviors.trigger_lookups import RequireStoredObjectNode
+from vultron.core.models.events.base import MessageSemantics
 from vultron.core.models.pending_assertion import ASSERTED_ACTIVITY_KEY
-from vultron.core.models.use_case_result import ActivityResult
 from vultron.core.predicates.addressing import same_actor_id
 from vultron.core.use_cases.triggers._base import SvcActivityTriggerBase
-from vultron.core.use_cases.triggers._helpers import (
-    resolve_actor,
-    resolve_case,
-)
 from vultron.core.use_cases.triggers.requests import (
     AddObjectToCaseTriggerRequest,
-)
-from vultron.errors import (
-    VultronActivityConstructionError,
-    VultronNotFoundError,
-    VultronValidationError,
 )
 
 logger = logging.getLogger(__name__)
@@ -45,13 +38,14 @@ logger = logging.getLogger(__name__)
 class SvcAddObjectToCaseUseCase(SvcActivityTriggerBase):
     """Add any existing AS2 object to a case (general-purpose).
 
-    Reads the object by ``object_id`` from the datalayer, creates a generic
+    Its tree finds the actor, the case and the object by id first
+    (:meth:`_input_lookups`, BT-25-009), then sends a generic
     ``Add(object)[target=VulnerabilityCase]`` activity addressed to the case's
     CASE_MANAGER alone (PCR-08-005), and queues it in the actor's outbox.
     The object must already exist; this use case does not create it.
 
-    Before anything is built, the ``Add`` is classified the way a receiver
-    would classify it.  An object type no receive-side pattern routes as an
+    Before anything is built, the tree classifies the ``Add`` the way a
+    receiver would.  An object type no receive-side pattern routes as an
     addition to the case, or one with its own flow (``EmbargoEvent``,
     an actor, ``CaseStatus``), is refused with
     ``VultronValidationError`` (422) and nothing is queued (TRIG-10-001).
@@ -62,11 +56,12 @@ class SvcAddObjectToCaseUseCase(SvcActivityTriggerBase):
     store under its semantics, the semantic type the CASE_MANAGER commits; the
     matching ``Add(CaseLedgerEntry)`` clears it (SYNC-11-002,
     SYNC-11-003).  Adding the same object to the same case again while that
-    assertion is pending is suppressed before the tree runs and reported with
-    no activity (:meth:`_suppressed_duplicate`).
+    assertion is pending is answered by the tree with no activity
+    (``AddIsPendingRepeatNode``).
 
     Type-specific wrappers (e.g., ``SvcAddReportToCaseUseCase``) subclass
-    this and replace only :meth:`_prepare` (TRIG-10-002).
+    this and replace only :meth:`_prepare` and :meth:`_input_lookups`
+    (TRIG-10-002).
 
     Implements: TRIG-10-001.
 
@@ -76,29 +71,15 @@ class SvcAddObjectToCaseUseCase(SvcActivityTriggerBase):
 
     def _prepare(self) -> None:
         request = cast(AddObjectToCaseTriggerRequest, self._request)
-        actor = resolve_actor(request.actor_id, self._dl)
-        self._actor_id = actor.id_
-        self._case_id = resolve_case(request.case_id, self._dl).id_
+        self._actor_id = request.actor_id
+        self._case_id = request.case_id
         self._object_id: str = request.object_id
-        if self._dl.read(self._object_id) is None:
-            raise VultronNotFoundError("AS2Object", self._object_id)
 
-    def _suppressed_duplicate(self) -> ActivityResult | None:
-        # Classify first: a refused type raises here, before any tree exists,
-        # so it queues nothing.  The semantics is also the ledger semantic type
-        # the pending assertion is keyed by.
-        try:
-            self._semantics = self._factory.add_object_to_case_semantics(
-                object_id=self._object_id, case_id=self._case_id, at=self._at
-            )
-        except VultronActivityConstructionError as exc:
-            # A stored object with no wire form (a bookkeeping record, an
-            # abstract actor) is the caller's bad request, not a server
-            # fault: refused as 422 like any other unroutable type.
-            raise VultronValidationError(str(exc)) from exc
-        return self._suppressed_repeat(
-            self._case_id, self._semantics.value, self._object_id
-        )
+    def _input_lookups(self) -> list[py_trees.behaviour.Behaviour]:
+        return [
+            *self._case_trigger_lookups(),
+            RequireStoredObjectNode(self._result_out),
+        ]
 
     def _build_tree(self) -> py_trees.behaviour.Behaviour:
         def _build_activities(case_manager_id: str) -> list[str]:
@@ -117,13 +98,23 @@ class SvcAddObjectToCaseUseCase(SvcActivityTriggerBase):
             return [add_id]
 
         return add_object_trigger_bt(
-            case_id=self._case_id, activity_builder=_build_activities
+            case_id=self._case_id,
+            activity_builder=_build_activities,
+            result_out=self._result_out,
         )
 
     def _extra_execute_kwargs(self) -> dict[str, Any]:
         return {"case_id": self._case_id}
 
     def _handle_result(self) -> None:
+        semantics = self._result_out.get(SEMANTICS_KEY)
+        if not isinstance(semantics, MessageSemantics):
+            raise TypeError(
+                f"{type(self).__name__}: the tree recorded no classified Add"
+            )
+        if self._captured.get("activity") is None:
+            # A pending repeat, answered with nothing sent (SYNC-11-002).
+            return
         logger.info(
             "Actor '%s' added object '%s' to case '%s'",
             self._actor_id,
@@ -131,5 +122,5 @@ class SvcAddObjectToCaseUseCase(SvcActivityTriggerBase):
             self._case_id,
         )
         self._record_asserted_activity(
-            self._case_id, self._semantics.value, subject_id=self._object_id
+            self._case_id, semantics.value, subject_id=self._object_id
         )

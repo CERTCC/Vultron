@@ -34,30 +34,34 @@ from vultron.core.behaviors.helpers import (
     DataLayerConditionWithPorts,
     PortInformation,
 )
+from vultron.core.behaviors.report.nodes.report_key import (
+    ReportIdInputPortMixin,
+)
 from vultron.core.models.report_case_link import VultronReportCaseLink
 from vultron.core.predicates.embargo import pxa_is_embargo_eligible
 from vultron.core.states.rm import RM
 
 
-class _CheckReportPhaseRMStateBase(DataLayerConditionWithPorts):
+class _CheckReportPhaseRMStateBase(
+    ReportIdInputPortMixin, DataLayerConditionWithPorts
+):
     """Shared update() skeleton for report-phase RM presence checks.
 
     Resolves actor_id, computes the RM.VALID status key, and dispatches on
     ``_success_when_valid`` to determine which Status value to return.
     Subclasses set ``_success_when_valid = True`` (succeed when VALID) or
-    ``False`` (succeed when NOT VALID).
+    ``False`` (succeed when NOT VALID).  The report is read from
+    ``/report_id`` (BTND-01-008).
     """
 
     _success_when_valid: bool
 
     def __init__(
         self,
-        report_id: str,
         sender_actor_id: str | None = None,
         name: str | None = None,
     ) -> None:
         super().__init__(name=name or self.__class__.__name__)
-        self.report_id = report_id
         self.sender_actor_id = sender_actor_id
 
     def update(self) -> Status:
@@ -263,7 +267,9 @@ class CheckParticipantRMState(_CheckParticipantRMStateBase):
         return "the declared RM state is already recorded for the sender"
 
 
-class EnsureEmbargoExists(CaseIdInputPortMixin, DataLayerConditionWithPorts):
+class EnsureEmbargoExists(
+    ReportIdInputPortMixin, CaseIdInputPortMixin, DataLayerConditionWithPorts
+):
     """Check that the case for this report may reach RM.VALID embargo-wise.
 
     Returns SUCCESS if the case has a non-None ``active_embargo``, or if the
@@ -289,15 +295,16 @@ class EnsureEmbargoExists(CaseIdInputPortMixin, DataLayerConditionWithPorts):
     Per BTND-03-009: typed port declarations replace register_key().
     """
 
-    def __init__(self, report_id: str, name: str | None = None) -> None:
+    def __init__(self, name: str | None = None) -> None:
         """Initialize EnsureEmbargoExists node.
 
+        The report, used only for log context, is read from ``/report_id``
+        (BTND-01-008).
+
         Args:
-            report_id: ID of the VulnerabilityReport, used only for log context.
             name: Optional custom node name (defaults to class name).
         """
         super().__init__(name=name or self.__class__.__name__)
-        self.report_id = report_id
 
     def update(self) -> Status:
         if (f := self._require_datalayer()) is not None:

@@ -70,12 +70,16 @@ class _Fixture:
             content="content",
             attributed_to=FINDER_ID,
         )
-        self.dl.create(self.report)
         self.offer = rm_submit_report_activity(
             self.report, self.vendor.id_, actor=FINDER_ID, at=authored_at()
         )
-        self.dl.create(self.offer)
-        self.dl.create(
+        self.hold_offer(self.dl)
+
+    def hold_offer(self, dl: SqliteDataLayer) -> None:
+        """Store the report, its Offer to the Vendor and the record in *dl*."""
+        dl.create(self.report)
+        dl.create(self.offer)
+        dl.create(
             VultronOfferRecord(
                 offer_id=self.offer.id_,
                 report_id=self.report.id_,
@@ -89,16 +93,18 @@ class _Fixture:
         actor_id: str | None = None,
         offer_id: str | None = None,
         note: str | None = None,
+        dl: SqliteDataLayer | None = None,
     ) -> ActivityResult:
+        store = dl or self.dl
         return run_in_act(
             SvcAckReportUseCase(
-                self.dl,
+                store,
                 AckReportTriggerRequest(
                     actor_id=actor_id or self.vendor.id_,
                     offer_id=offer_id or self.offer.id_,
                     note=note,
                 ),
-                trigger_activity=TriggerActivityAdapter(self.dl),
+                trigger_activity=TriggerActivityAdapter(store),
                 clock=SystemClock(),
             )
         )
@@ -202,14 +208,20 @@ def test_offer_recipient_spelled_with_a_trailing_slash_may_ack(
 
 @pytest.mark.spec("RMB-08-003")
 def test_actor_the_offer_was_not_sent_to_is_refused(env: _Fixture) -> None:
+    # The other actor holds the Offer in its own store, but was not sent it.
     other = make(as_Service, name="Other Co")
-    env.dl.create(other)
-    before = set(env.dl.outbox_list())
+    other_dl = env.dl.clone_for_actor(other.id_)
+    other_dl.create(other)
+    env.hold_offer(other_dl)
+    before = set(other_dl.outbox_list())
 
-    with pytest.raises(VultronValidationError, match="ack-report"):
-        env.run(actor_id=other.id_)
-
-    assert set(env.dl.outbox_list()) == before
+    try:
+        with pytest.raises(VultronValidationError, match="ack-report"):
+            env.run(actor_id=other.id_, dl=other_dl)
+        assert set(other_dl.outbox_list()) == before
+    finally:
+        other_dl.clear_all()
+        other_dl.close()
 
 
 def test_unknown_offer_raises_not_found(env: _Fixture) -> None:

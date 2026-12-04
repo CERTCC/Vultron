@@ -393,6 +393,11 @@ class BTBridge(_BridgeSetup, _BridgeExecution):
                 # entry must find none, or the miss guard would admit it and
                 # its refusal would lose its BT-25-010 reason.
                 "refused_entry",
+                # Published by ``FindOfferedReportNode`` as an output port:
+                # the report a report trigger's Offer carries (BT-25-009).  A
+                # later run whose lookup refuses before it publishes must find
+                # no earlier run's report, or its report nodes would act on it.
+                "report_id",
                 "announce_id",
                 # The CASE_MANAGER's actor id, the one key for it
                 # (BTND-03-022).  Published by ``FindCaseActorNode`` (replay),

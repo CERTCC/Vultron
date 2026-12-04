@@ -16,7 +16,7 @@
 """Unit tests for SvcAddParticipantStatusUseCase and CreateParticipantStatusNode.
 
 Covers:
-- ``_resolve_current_participant_state()`` / ``resolve_participant_state_from_dl``
+- ``resolve_participant_state_from_dl``
   helper that extracts the latest ``(RM, CS_vf | None, CS_d | None)`` triple from
   a participant record.
 - ``CreateParticipantStatusNode`` BT node (BT-15-001: status record creation
@@ -37,6 +37,9 @@ from test.support.objects import make
 from vultron.adapters.driven.clock import SystemClock
 from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.core.behaviors.bridge import BTExecutionResult
+from vultron.core.behaviors.case.nodes.participant import (
+    resolve_participant_state_from_dl,
+)
 from vultron.core.models.dimensions import DDimension, RmDimension, VfDimension
 from vultron.core.models.protocols import PersistableModel
 from vultron.core.models.use_case_result import StatusResult
@@ -104,24 +107,6 @@ def _as_persistence(dl: _FakeDL) -> CaseOutboxPersistence:
     from vultron.core.ports.case_outbox import CaseOutboxPersistence
 
     return cast(CaseOutboxPersistence, dl)
-
-
-def _make_use_case(dl: _FakeDL) -> SvcAddParticipantStatusUseCase:
-    """Return a SvcAddParticipantStatusUseCase backed by the given stub DL."""
-    from vultron.core.use_cases.triggers.case import (
-        SvcAddParticipantStatusUseCase,
-    )
-    from vultron.core.use_cases.triggers.requests import (
-        AddParticipantStatusTriggerRequest,
-    )
-
-    request = AddParticipantStatusTriggerRequest(
-        actor_id="https://example.org/actor",
-        case_id="https://example.org/case",
-    )
-    return SvcAddParticipantStatusUseCase(
-        _as_persistence(dl), request, clock=SystemClock()
-    )
 
 
 # ---------------------------------------------------------------------------
@@ -208,7 +193,7 @@ def _seed_copied_status(
 
 
 # ---------------------------------------------------------------------------
-# _resolve_current_participant_state tests
+# resolve_participant_state_from_dl tests
 # ---------------------------------------------------------------------------
 
 
@@ -219,9 +204,8 @@ def test_resolve_participant_state_returns_tuple_of_rm_cs_vf_cs_d() -> None:
     )
     participant = _FakeParticipantWithStatuses([status])
     dl = _FakeDL(stored=participant)
-    use_case = _make_use_case(dl)
 
-    rm, vf, d = use_case._resolve_current_participant_state(
+    rm, vf, d = resolve_participant_state_from_dl(
         _as_persistence(dl), "any-id"
     )
 
@@ -236,9 +220,8 @@ def test_resolve_participant_state_returns_latest_statuses() -> None:
     later = _FakeParticipantStatus(RM.ACCEPTED, vf_state=None, d_state=CS_d.D)
     participant = _FakeParticipantWithStatuses([earlier, later])
     dl = _FakeDL(stored=participant)
-    use_case = _make_use_case(dl)
 
-    rm, vf, d = use_case._resolve_current_participant_state(
+    rm, vf, d = resolve_participant_state_from_dl(
         _as_persistence(dl), "any-id"
     )
 
@@ -251,9 +234,8 @@ def test_resolve_participant_state_defaults_when_no_statuses() -> None:
     """Returns (RM.START, None, None) when participant_statuses is empty."""
     participant = _FakeParticipantNoStatuses()
     dl = _FakeDL(stored=participant)
-    use_case = _make_use_case(dl)
 
-    rm, vf, d = use_case._resolve_current_participant_state(
+    rm, vf, d = resolve_participant_state_from_dl(
         _as_persistence(dl), "any-id"
     )
 
@@ -267,9 +249,8 @@ def test_resolve_participant_state_defaults_when_participant_not_found() -> (
 ):
     """Returns (RM.START, None, None) when dl.read() returns None."""
     dl = _FakeDL(stored=None)
-    use_case = _make_use_case(dl)
 
-    rm, vf, d = use_case._resolve_current_participant_state(
+    rm, vf, d = resolve_participant_state_from_dl(
         _as_persistence(dl), "missing-id"
     )
 
@@ -299,12 +280,9 @@ def test_resolve_participant_state_raises_when_invalid_rm_type() -> None:
 
     participant = _FakeParticipantWithStatuses([_BadStatus()])
     dl = _FakeDL(stored=participant)
-    use_case = _make_use_case(dl)
 
     with pytest.raises(VultronValidationError, match="no valid RM state"):
-        use_case._resolve_current_participant_state(
-            _as_persistence(dl), "any-id"
-        )
+        resolve_participant_state_from_dl(_as_persistence(dl), "any-id")
 
 
 def test_resolve_participant_state_raises_when_invalid_vf_type() -> None:
@@ -328,12 +306,9 @@ def test_resolve_participant_state_raises_when_invalid_vf_type() -> None:
 
     participant = _FakeParticipantWithStatuses([_BadStatus()])
     dl = _FakeDL(stored=participant)
-    use_case = _make_use_case(dl)
 
     with pytest.raises(VultronValidationError, match="'vf' dimension"):
-        use_case._resolve_current_participant_state(
-            _as_persistence(dl), "any-id"
-        )
+        resolve_participant_state_from_dl(_as_persistence(dl), "any-id")
 
 
 # ---------------------------------------------------------------------------
@@ -346,7 +321,7 @@ class TestSvcAddParticipantStatusExecuteUpdatesSenderRecord:
 
     ``execute()`` stores the status and queues it for the CASE_MANAGER; the
     sender's record gains it only when the CASE_MANAGER's ledger entry is
-    copied (RSH-08-003, CM-23-016).  ``_resolve_current_participant_state``
+    copied (RSH-08-003, CM-23-016).  ``resolve_participant_state_from_dl``
     then reads the copied status, not the bootstrap seed (#624).
     """
 
@@ -441,9 +416,6 @@ class TestSvcAddParticipantStatusExecuteUpdatesSenderRecord:
     @pytest.mark.spec("PCR-08-001")
     def test_outbox_activity_addressed_to_case_actor(self) -> None:
         """Activity queued by execute() is addressed to the Case Actor only (PCR-08-001)."""
-        from vultron.core.use_cases.triggers.case import (
-            SvcAddParticipantStatusUseCase,
-        )
         from vultron.core.use_cases.triggers.requests import (
             AddParticipantStatusTriggerRequest,
         )
@@ -493,9 +465,6 @@ class TestSvcAddParticipantStatusExecuteUpdatesSenderRecord:
     ) -> tuple[str, list]:
         """Run the trigger; return the sent status's id and tracking IDs."""
         from vultron.core.models.participant_status import ParticipantStatus
-        from vultron.core.use_cases.triggers.case import (
-            SvcAddParticipantStatusUseCase,
-        )
         from vultron.core.use_cases.triggers.requests import (
             AddParticipantStatusTriggerRequest,
         )
@@ -580,9 +549,6 @@ class TestSvcAddParticipantStatusExecuteUpdatesSenderRecord:
         carries the public-awareness occasion's distinguisher (#4569), and
         claims P only: no vf or d dimension rides along."""
         from vultron.core.models.participant_status import ParticipantStatus
-        from vultron.core.use_cases.triggers.case import (
-            SvcAddParticipantStatusUseCase,
-        )
         from vultron.core.use_cases.triggers.requests import (
             AddParticipantStatusTriggerRequest,
         )
@@ -656,9 +622,6 @@ class TestSvcAddParticipantStatusExecuteUpdatesSenderRecord:
         from vultron.core.models.case import VulnerabilityCase
         from vultron.core.models.participant_status import ParticipantStatus
         from vultron.core.states.em import EM
-        from vultron.core.use_cases.triggers.case import (
-            SvcAddParticipantStatusUseCase,
-        )
         from vultron.core.use_cases.triggers.requests import (
             AddParticipantStatusTriggerRequest,
         )
@@ -731,9 +694,6 @@ class TestSvcAddParticipantStatusExecuteUpdatesSenderRecord:
         """
         from vultron.core.models.participant_status import ParticipantStatus
         from vultron.core.states.rm import RM
-        from vultron.core.use_cases.triggers.case import (
-            SvcAddParticipantStatusUseCase,
-        )
         from vultron.core.use_cases.triggers.requests import (
             AddParticipantStatusTriggerRequest,
         )
@@ -785,9 +745,6 @@ class TestSvcAddParticipantStatusExecuteUpdatesSenderRecord:
         """
         from vultron.core.models.participant_status import ParticipantStatus
         from vultron.core.states.rm import RM
-        from vultron.core.use_cases.triggers.case import (
-            SvcAddParticipantStatusUseCase,
-        )
         from vultron.core.use_cases.triggers.requests import (
             AddParticipantStatusTriggerRequest,
         )
@@ -826,7 +783,7 @@ class TestSvcAddParticipantStatusExecuteUpdatesSenderRecord:
     def test_resolve_current_state_returns_emitted_rm_once_copied(
         self,
     ) -> None:
-        """_resolve_current_participant_state reads the copied emitted status.
+        """The sender's record reads the emitted status once it is copied.
 
         The M6 bug (#624): a sender whose record never gains its emitted
         status reports RM.START on the next call, which the vendor rejects
@@ -837,9 +794,6 @@ class TestSvcAddParticipantStatusExecuteUpdatesSenderRecord:
         from vultron.core.models.case_participant import CaseParticipant
         from vultron.core.models.participant_status import ParticipantStatus
         from vultron.core.states.rm import RM
-        from vultron.core.use_cases.triggers.case import (
-            SvcAddParticipantStatusUseCase,
-        )
         from vultron.core.use_cases.triggers.requests import (
             AddParticipantStatusTriggerRequest,
         )
@@ -857,7 +811,7 @@ class TestSvcAddParticipantStatusExecuteUpdatesSenderRecord:
         )
         result = run_in_act(use_case)
 
-        rm, *_ = use_case._resolve_current_participant_state(
+        rm, *_ = resolve_participant_state_from_dl(
             self.dl, self.actor_participant.id_
         )
         assert rm == RM.START, (
@@ -873,12 +827,12 @@ class TestSvcAddParticipantStatusExecuteUpdatesSenderRecord:
         participant.participant_statuses.append(stored)
         self.dl.save(participant)
 
-        rm, *_ = use_case._resolve_current_participant_state(
+        rm, *_ = resolve_participant_state_from_dl(
             self.dl, self.actor_participant.id_
         )
         assert rm == RM.RECEIVED, (
             f"After execute() with rm_state=RM.RECEIVED, "
-            f"_resolve_current_participant_state must return RM.RECEIVED; "
+            f"the sender's record must read RM.RECEIVED; "
             f"got {rm!r} once the entry is copied (#624)"
         )
 
@@ -1867,9 +1821,6 @@ class TestValidateTriggerTransitions:
         d_state: CS_d | None = None,
         pxa_state: CS_pxa | None = None,
     ) -> StatusResult:
-        from vultron.core.use_cases.triggers.case import (
-            SvcAddParticipantStatusUseCase,
-        )
         from vultron.core.use_cases.triggers.requests import (
             AddParticipantStatusTriggerRequest,
         )
@@ -2183,9 +2134,6 @@ class TestSoleObserverVfdGuard:
         d_state: CS_d | None = None,
         pxa_state: CS_pxa | None = None,
     ) -> StatusResult:
-        from vultron.core.use_cases.triggers.case import (
-            SvcAddParticipantStatusUseCase,
-        )
         from vultron.core.use_cases.triggers.requests import (
             AddParticipantStatusTriggerRequest,
         )
@@ -2311,16 +2259,25 @@ class TestVendorVfdRoleGuard:
         self.case.actor_participant_index[self.case_manager_actor.id_] = (
             self.case_manager_participant.id_
         )
-        self.dl.create(self.case)
-        self.dl.create(self.vendor_participant)
-        self.dl.create(self.coord_participant)
-        self.dl.create(self.case_manager_participant)
+        # The coordinator triggers from its own store, which holds its own
+        # record and its replica of the case (ADR-0073).
+        self.coord_dl = self.dl.clone_for_actor(self.coord_actor.id_)
+        self.coord_dl.clear_all()
+        self.coord_dl.create(self.coord_actor)
+        for store in (self.dl, self.coord_dl):
+            store.create(self.case)
+            store.create(self.vendor_participant)
+            store.create(self.coord_participant)
+            store.create(self.case_manager_participant)
         self.trigger_activity = TriggerActivityAdapter(self.dl)
+        self.coord_trigger_activity = TriggerActivityAdapter(self.coord_dl)
         yield
         try:
             self.dl.clear_all()
+            self.coord_dl.clear_all()
         finally:
             self.dl.close()
+            self.coord_dl.close()
             reset_datalayer(vendor_id)
             reset_datalayer(self.coord_actor.id_)
             reset_datalayer(self.case_manager_actor.id_)
@@ -2333,9 +2290,6 @@ class TestVendorVfdRoleGuard:
         d_state: CS_d | None = None,
         pxa_state: CS_pxa | None = None,
     ) -> StatusResult:
-        from vultron.core.use_cases.triggers.case import (
-            SvcAddParticipantStatusUseCase,
-        )
         from vultron.core.use_cases.triggers.requests import (
             AddParticipantStatusTriggerRequest,
         )
@@ -2348,17 +2302,24 @@ class TestVendorVfdRoleGuard:
             d_state=d_state,
             pxa_state=pxa_state,
         )
+        as_coordinator = actor is self.coord_actor
         return run_in_act(
             SvcAddParticipantStatusUseCase(
-                self.dl,
+                self.coord_dl if as_coordinator else self.dl,
                 request,
-                trigger_activity=self.trigger_activity,
+                trigger_activity=(
+                    self.coord_trigger_activity
+                    if as_coordinator
+                    else self.trigger_activity
+                ),
                 clock=SystemClock(),
             )
         )
 
-    def _status_snapshot(self, participant_id: str) -> _StatusSnapshot:
-        return _status_snapshot(self.dl, participant_id)
+    def _status_snapshot(
+        self, participant_id: str, store: SqliteDataLayer | None = None
+    ) -> _StatusSnapshot:
+        return _status_snapshot(store or self.dl, participant_id)
 
     def test_vendor_actor_can_emit_vendor_aware_vf(self) -> None:
         """VENDOR actor submitting vf_state=Vf (v→V) succeeds (ADR-0075)."""
@@ -2372,10 +2333,15 @@ class TestVendorVfdRoleGuard:
         """COORDINATOR (non-VENDOR) submitting vf_state=Vf is blocked (ADR-0075, #2862)."""
         from vultron.errors import VultronValidationError
 
-        before = self._status_snapshot(self.coord_participant.id_)
+        before = self._status_snapshot(
+            self.coord_participant.id_, self.coord_dl
+        )
         with pytest.raises(VultronValidationError):
             self._execute_as(self.coord_actor, vf_state=CS_vf.Vf)
-        assert self._status_snapshot(self.coord_participant.id_) == before
+        assert (
+            self._status_snapshot(self.coord_participant.id_, self.coord_dl)
+            == before
+        )
 
 
 # ---------------------------------------------------------------------------
@@ -2469,9 +2435,6 @@ class TestCrossMachineEntailments:
         d_state: CS_d | None = None,
         pxa_state: CS_pxa | None = None,
     ) -> StatusResult:
-        from vultron.core.use_cases.triggers.case import (
-            SvcAddParticipantStatusUseCase,
-        )
         from vultron.core.use_cases.triggers.requests import (
             AddParticipantStatusTriggerRequest,
         )
@@ -2863,86 +2826,3 @@ def test_validate_trigger_returns_failure_on_corrupt_participant_status() -> (
 
     assert result == Status.FAILURE
     assert "core-shaped" in node.feedback_message
-
-
-# ---------------------------------------------------------------------------
-# vf_steps_to: the steps notify-fix-ready still sends (#5125)
-# ---------------------------------------------------------------------------
-
-
-@pytest.mark.spec("DEMOMA-07-001")
-@pytest.mark.parametrize(
-    ("current", "expected"),
-    [
-        (None, [CS_vf.Vf, CS_vf.VF]),
-        (CS_vf.vf, [CS_vf.Vf, CS_vf.VF]),
-        (CS_vf.Vf, [CS_vf.VF]),
-        (CS_vf.VF, []),
-    ],
-    ids=["no-vf", "vf", "Vf", "VF"],
-)
-def test_vf_steps_to_starts_after_the_current_vf(
-    current: CS_vf | None, expected: list[CS_vf]
-) -> None:
-    """A step the actor has taken is not sent again (#5125)."""
-    from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
-    from vultron.core.models.case import VulnerabilityCase
-    from vultron.core.models.case_participant import CaseParticipant
-    from vultron.core.models.participant_status import ParticipantStatus
-    from vultron.core.use_cases.triggers.case.add_participant_status import (
-        vf_steps_to,
-    )
-    from vultron.wire.as2.vocab.base.objects.actors import as_Service
-
-    actor = make(as_Service, name="Vendor")
-    dl = SqliteDataLayer("sqlite:///:memory:", actor_id=actor.id_)
-    dl.create(actor)
-    case = make(
-        VulnerabilityCase, attributed_to=CASE_OWNER_ID, name="VF-STEPS"
-    )
-    participant = make(
-        CaseParticipant,
-        attributed_to=actor.id_,
-        context=case.id_,
-        participant_statuses=[
-            make(
-                ParticipantStatus,
-                attributed_to=actor.id_,
-                context=case.id_,
-                rm=RmDimension(state=RM.ACCEPTED),
-                vf=None if current is None else VfDimension(state=current),
-            )
-        ],
-    )
-    case.case_participants.append(participant.id_)
-    case.actor_participant_index[actor.id_] = participant.id_
-    dl.create(case)
-    dl.create(participant)
-
-    steps = vf_steps_to(
-        dl,
-        actor_id=actor.id_,
-        case_id=case.id_,
-        target=CS_vf.VF,
-    )
-
-    assert steps == expected
-
-
-@pytest.mark.spec("DEMOMA-07-001")
-def test_vf_steps_to_leaves_an_unknown_case_to_the_trigger() -> None:
-    """The whole ladder: the first trigger run refuses it and says why."""
-    from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
-    from vultron.core.use_cases.triggers.case.add_participant_status import (
-        vf_steps_to,
-    )
-
-    dl = SqliteDataLayer("sqlite:///:memory:", actor_id="urn:test:actor")
-    steps = vf_steps_to(
-        dl,
-        actor_id="urn:test:actor",
-        case_id="urn:uuid:no-such-case",
-        target=CS_vf.VF,
-    )
-
-    assert steps == [CS_vf.Vf, CS_vf.VF]

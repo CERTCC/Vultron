@@ -3546,10 +3546,12 @@ groups:
       happens before a run.
       `test/architecture/test_received_use_cases_reach_no_store.py` fails on any
       DataLayer or `BTBridge` call or argument in a received use case
-      (HP-01-044). The test #6605 adds lists the trigger use cases
-      that still read the store before their tree runs; it fails on a new one, and
-      its list only shrinks and ends empty (#6606 empties it). Lookup-node tests
-      assert that each lookup node publishes the key it found.
+      (HP-01-044). `test/architecture/test_trigger_use_cases_reach_no_store.py`
+      lists the trigger use cases that still read the store outside their tree,
+      each tagged with the Task that converts it (#6606, #6701, #6939); it fails on
+      a new one and on a converted one still listed, so its list only shrinks and
+      ends empty. Lookup-node tests assert that each lookup node publishes the key
+      it found or refuses with the trigger's result.
     relationships:
     - rel_type: refines
       spec_id: BT-25-007

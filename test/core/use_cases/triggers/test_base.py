@@ -692,3 +692,64 @@ def test_every_case_scoped_trigger_takes_the_clock_decisions_or_is_listed() -> (
 
     assert case_scoped
     assert opted_out == _NO_CASE_CLOCK_DECISION
+
+
+# ---------------------------------------------------------------------------
+# Lookups at the front of the tree (BT-25-009)
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.spec("BT-25-009")
+def test_a_trigger_with_no_lookups_builds_no_lookup_stage() -> None:
+    uc = _MinimalTrigger(
+        dl=_store_with_case(),
+        request=object(),
+        trigger_activity=MagicMock(),
+        clock=SystemClock(),
+    )
+
+    assert uc._input_lookups() == []
+
+
+@pytest.mark.spec("BT-25-009")
+def test_case_lookups_find_the_actor_then_the_case() -> None:
+    """In that order, so an unknown actor is refused for the actor."""
+    from vultron.core.behaviors.act_key_scope import ActKeyScope
+    from vultron.core.behaviors.trigger_lookups import (
+        RequireExecutingActorNode,
+        RequireTriggerCaseNode,
+    )
+    from vultron.core.use_cases.triggers.request_bodies import (
+        CaseTriggerRequest,
+    )
+
+    uc = _MinimalTrigger(
+        dl=_store_with_case(),
+        request=CaseTriggerRequest(case_id=_CASE_ID),
+        trigger_activity=MagicMock(),
+        clock=SystemClock(),
+    )
+
+    uc._result_out = {}  # execute() sets it before the tree is built
+    actor, case = uc._case_trigger_lookups()
+
+    assert isinstance(actor, RequireExecutingActorNode)
+    # The case key is seeded for the case lookup's own tick (BT-25-011).
+    assert isinstance(case, ActKeyScope)
+    assert isinstance(case.decorated, RequireTriggerCaseNode)
+
+
+def test_a_case_lookup_for_a_request_naming_no_case_is_a_wiring_fault() -> (
+    None
+):
+    from vultron.core.behaviors.trigger_lookups import RequireTriggerCaseNode
+
+    uc = _MinimalTrigger(
+        dl=_store_with_case(),
+        request=object(),
+        trigger_activity=MagicMock(),
+        clock=SystemClock(),
+    )
+
+    with pytest.raises(VultronWiringError, match="case-scoped request"):
+        uc._seeded_with_case(RequireTriggerCaseNode({}))

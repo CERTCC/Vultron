@@ -15,38 +15,35 @@
 
 from typing import cast
 
-from vultron.core.use_cases.triggers._helpers import (
-    resolve_actor,
-    resolve_case,
-)
+import py_trees.behaviour
+
+from vultron.core.behaviors.trigger_lookups import RequireStoredReportNode
 from vultron.core.use_cases.triggers.case.add_object import (
     SvcAddObjectToCaseUseCase,
 )
 from vultron.core.use_cases.triggers.requests import (
     AddReportToCaseTriggerRequest,
 )
-from vultron.errors import VultronNotFoundError, VultronValidationError
 
 
 class SvcAddReportToCaseUseCase(SvcAddObjectToCaseUseCase):
     """Link a VulnerabilityReport to an existing case.
 
-    Validates that the referenced object is a ``VulnerabilityReport``, then
-    delegates to :class:`SvcAddObjectToCaseUseCase` (TRIG-10-002), which
-    sends ``Add(VulnerabilityReport)[target=VulnerabilityCase]`` to the
+    Its tree checks that the referenced object is a stored
+    ``VulnerabilityReport`` (``RequireStoredReportNode``), then runs the
+    :class:`SvcAddObjectToCaseUseCase` tree (TRIG-10-002), which sends
+    ``Add(VulnerabilityReport)[target=VulnerabilityCase]`` to the
     CASE_MANAGER alone (PCR-08-005) and records the pending assertion.
     """
 
     def _prepare(self) -> None:
         request = cast(AddReportToCaseTriggerRequest, self._request)
-        actor = resolve_actor(request.actor_id, self._dl)
-        self._actor_id = actor.id_
-        self._case_id = resolve_case(request.case_id, self._dl).id_
+        self._actor_id = request.actor_id
+        self._case_id = request.case_id
         self._object_id = request.report_id
-        raw = self._dl.read(self._object_id)
-        if raw is None:
-            raise VultronNotFoundError("VulnerabilityReport", self._object_id)
-        if getattr(raw, "type_", "") != "VulnerabilityReport":
-            raise VultronValidationError(
-                f"'{self._object_id}' is not a VulnerabilityReport"
-            )
+
+    def _input_lookups(self) -> list[py_trees.behaviour.Behaviour]:
+        return [
+            *self._case_trigger_lookups(),
+            RequireStoredReportNode(self._result_out),
+        ]

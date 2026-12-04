@@ -29,6 +29,8 @@ import logging
 import py_trees
 from py_trees.behaviour import Behaviour
 
+from vultron.core.behaviors.act_key_scope import with_act_keys
+from vultron.core.behaviors.act_keys import REPORT_ID
 from vultron.core.behaviors.call_out import unwrap_call_out
 from vultron.core.behaviors.call_out.answer import CallOutAnswer
 from vultron.core.behaviors.call_out.backend import CallOutBackend
@@ -52,10 +54,12 @@ def test_validation_stochastic_bundle_end_to_end() -> None:
         EvaluateReportValidity,
     )
 
-    tree = create_validate_report_tree(
-        report_id="https://example.org/reports/demo-001",
-        offer_id="https://example.org/offers/demo-001",
-        call_out=VALIDATION_STOCHASTIC,
+    tree = with_act_keys(
+        create_validate_report_tree(
+            offer_id="https://example.org/offers/demo-001",
+            call_out=VALIDATION_STOCHASTIC,
+        ),
+        {REPORT_ID: "https://example.org/reports/demo-001"},
     )
     assert isinstance(tree, py_trees.behaviour.Behaviour)
 

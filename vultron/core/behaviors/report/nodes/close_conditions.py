@@ -21,6 +21,9 @@ Split from ``conditions`` to keep that leaf under the BTND-07-004 line cap.
 from py_trees.common import Status
 
 from vultron.core.behaviors.helpers import DataLayerConditionWithPorts
+from vultron.core.behaviors.report.nodes.report_key import (
+    ReportIdInputPortMixin,
+)
 from vultron.core.behaviors.report.nodes.rm_transitions.report_phase import (
     _read_report_case_link,
 )
@@ -28,7 +31,7 @@ from vultron.core.states.rm import RM, is_rm_write_permitted
 from vultron.errors import VultronInvalidStateTransitionError
 
 
-class CheckReportClosable(DataLayerConditionWithPorts):
+class CheckReportClosable(ReportIdInputPortMixin, DataLayerConditionWithPorts):
     """Check that the report's RM state may move to ``RM.CLOSED``.
 
     Returns SUCCESS when the report's ``ReportCaseLink`` is at ``RM.CLOSED``
@@ -48,14 +51,14 @@ class CheckReportClosable(DataLayerConditionWithPorts):
 
     def __init__(
         self,
-        report_id: str,
         result_out: dict | None = None,
         name: str | None = None,
     ) -> None:
         """Initialize CheckReportClosable.
 
+        The report is read from ``/report_id`` (BTND-01-008).
+
         Args:
-            report_id: ID of the VulnerabilityReport to check.
             result_out: Optional mutable dict.  When the RM table has no close
                 edge from the report's state, a
                 ``VultronInvalidStateTransitionError`` is written to
@@ -64,7 +67,6 @@ class CheckReportClosable(DataLayerConditionWithPorts):
             name: Optional custom node name.
         """
         super().__init__(name=name or self.__class__.__name__)
-        self.report_id = report_id
         self._result_out = result_out
 
     def update(self) -> Status:
@@ -109,7 +111,9 @@ class CheckReportClosable(DataLayerConditionWithPorts):
         return Status.SUCCESS
 
 
-class CheckReportHasNoCase(DataLayerConditionWithPorts):
+class CheckReportHasNoCase(
+    ReportIdInputPortMixin, DataLayerConditionWithPorts
+):
     """Check that no case in this store holds the report (CM-23-019).
 
     Once a report belongs to a case, only the case's Case Owner holds it, and
@@ -129,20 +133,19 @@ class CheckReportHasNoCase(DataLayerConditionWithPorts):
 
     def __init__(
         self,
-        report_id: str,
         result_out: dict | None = None,
         name: str | None = None,
     ) -> None:
         """Initialize CheckReportHasNoCase.
 
+        The report is read from ``/report_id`` (BTND-01-008).
+
         Args:
-            report_id: ID of the VulnerabilityReport the trigger would close.
             result_out: Optional mutable dict that receives the domain error
                 on FAILURE.
             name: Optional custom node name.
         """
         super().__init__(name=name or self.__class__.__name__)
-        self.report_id = report_id
         self._result_out = result_out
 
     def update(self) -> Status:

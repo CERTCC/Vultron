@@ -27,7 +27,9 @@ Usage
 .. code-block:: python
 
     def test_example(bt_scenario, report, offer):
-        result = bt_scenario.run(TransitionRMtoValid(report_id=report.id_, offer_id=offer.id_))
+        result = bt_scenario.run(
+            TransitionRMtoValid(offer_id=offer.id_), report_id=report.id_
+        )
         bt_scenario.assert_success(result)
         bt_scenario.assert_rm_state(report.id_, RM.VALID, actor_id=actor.id_)
 """

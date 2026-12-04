@@ -24,10 +24,6 @@ from vultron.core.behaviors.case.add_on_behalf_status_trigger_tree import (
 from vultron.core.models.use_case_result import StatusResult
 from vultron.core.states.cs import CS_d, CS_vf
 from vultron.core.use_cases.triggers._base import SvcBTTriggerBase
-from vultron.core.use_cases.triggers._helpers import (
-    resolve_actor,
-    resolve_case,
-)
 from vultron.core.use_cases.triggers.requests import (
     AddOnBehalfStatusTriggerRequest,
 )
@@ -56,13 +52,15 @@ class SvcAddOnBehalfStatusUseCase(SvcBTTriggerBase[StatusResult]):
 
     def _prepare(self) -> None:
         request = cast(AddOnBehalfStatusTriggerRequest, self._request)
-        actor = resolve_actor(request.actor_id, self._dl)
-        self._actor_id = actor.id_
-        self._asserting_actor_id = actor.id_
+        self._actor_id = request.actor_id
+        self._asserting_actor_id = request.actor_id
         self._target_actor_id = request.target_actor_id
-        self._case_id = resolve_case(request.case_id, self._dl).id_
+        self._case_id = request.case_id
         self._vf_state: CS_vf | None = request.vf_state
         self._d_state: CS_d | None = request.d_state
+
+    def _input_lookups(self) -> list[py_trees.behaviour.Behaviour]:
+        return self._case_trigger_lookups()
 
     def _build_tree(self) -> py_trees.behaviour.Behaviour:
         def _build_activities(case_manager_id: str) -> list[str]:

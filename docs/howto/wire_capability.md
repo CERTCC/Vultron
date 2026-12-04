@@ -372,12 +372,12 @@ from vultron.core.behaviors.report.validate_tree import (
 )
 
 tree = create_validate_report_tree(
-    report_id=report.id_,
     offer_id=offer.id_,
     call_out=my_bundle,
 )
 ```
 
+The tree's nodes read the report from the `/report_id` key, which the validate-report trigger's lookup node publishes from the Offer before the tree runs.
 The tree builder uses `my_bundle.credibility_factory("EvaluateReportCredibility")`
 to create your node at tree-build time. No further wiring is needed.
 
@@ -495,7 +495,6 @@ from vultron.core.behaviors.report.validate_tree import (
 from myproject.behaviors.bundles import MY_VALIDATION_BUNDLE
 
 tree = create_validate_report_tree(
-    report_id=report.id_,
     offer_id=offer.id_,
     call_out=MY_VALIDATION_BUNDLE,
 )

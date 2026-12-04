@@ -1,0 +1,425 @@
+#!/usr/bin/env python
+
+#  Copyright (c) 2026 Carnegie Mellon University and Contributors.
+#  - see Contributors.md for a full list of Contributors
+#  - see ContributionInstructions.md for information on how you can Contribute to this project
+#  Vultron Multiparty Coordinated Vulnerability Disclosure Protocol Prototype is
+#  licensed under a MIT (SEI)-style license, please see LICENSE.md distributed
+#  with this Software or contact permission@sei.cmu.edu for full terms.
+#  Created, in part, with funding and support from the United States Government
+#  (see Acknowledgments file). This program may include and/or can make use of
+#  certain third party source code, object code, documentation and other files
+#  ("Third Party Software"). See LICENSE.md for more details.
+#  Carnegie Mellon®, CERT® and CERT Coordination Center® are registered in the
+#  U.S. Patent and Trademark Office by Carnegie Mellon University
+"""The lookups a trigger tree runs first (BT-25-009).
+
+Each lookup finds a value the trigger's request names by id, or records the
+trigger's own not-found or refused error in ``result_out["error"]`` and
+fails, so the use case raises what it raised when it read the store before
+the run.
+"""
+
+import py_trees
+import pytest
+from py_trees.common import Status
+
+from test.core.behaviors.bt_harness import BlackboardKeyProbe, BTTestScenario
+from test.support.objects import make
+from vultron.core.behaviors.act_inputs import tree_inputs
+from vultron.core.behaviors.act_keys import OBJECT_ID, OFFER_ID, REPORT_ID
+from vultron.core.behaviors.report.nodes.offer_lookup import (
+    FindOfferedReportNode,
+    RequireOfferAddressedToActorNode,
+)
+from vultron.core.behaviors.trigger_lookups import (
+    RecordExecutingActorRMStateNode,
+    RequireExecutingActorNode,
+    RequireStoredObjectNode,
+    RequireStoredReportNode,
+    RequireTriggerCaseNode,
+    with_trigger_lookups,
+)
+from vultron.core.models.actor import VultronService
+from vultron.core.models.case import VulnerabilityCase
+from vultron.core.models.case_participant import CaseParticipant
+from vultron.core.models.dimensions import RmDimension
+from vultron.core.models.offer_record import VultronOfferRecord
+from vultron.core.models.participant_status import ParticipantStatus
+from vultron.core.models.report import VulnerabilityReport
+from vultron.core.states.rm import RM
+from vultron.errors import VultronNotFoundError, VultronValidationError
+
+ACTOR_ID = "https://example.org/actors/vendor"
+OTHER_ID = "https://example.org/actors/other"
+
+
+@pytest.fixture
+def actor(bt_scenario: BTTestScenario) -> VultronService:
+    vendor = make(VultronService, id_=ACTOR_ID, name="Vendor")
+    bt_scenario.seed(vendor)
+    return vendor
+
+
+@pytest.fixture
+def report(bt_scenario: BTTestScenario) -> VulnerabilityReport:
+    stored = make(VulnerabilityReport, name="R1", content="c")
+    bt_scenario.seed(stored)
+    return stored
+
+
+@pytest.fixture
+def case(bt_scenario: BTTestScenario) -> VulnerabilityCase:
+    stored = make(VulnerabilityCase, name="Case", attributed_to=ACTOR_ID)
+    bt_scenario.seed(stored)
+    return stored
+
+
+def _offer_record(
+    report_id: str, to: list[str] | None = None
+) -> VultronOfferRecord:
+    return VultronOfferRecord(
+        offer_id="https://example.org/offers/o-1",
+        report_id=report_id,
+        offer_actor_id=OTHER_ID,
+        offer_to=to if to is not None else [ACTOR_ID],
+    )
+
+
+# ---------------------------------------------------------------------------
+# The executing actor and the case
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.spec("BT-25-009")
+def test_executing_actor_found(
+    bt_scenario: BTTestScenario, actor: VultronService
+) -> None:
+    out: dict[str, object] = {}
+    result = bt_scenario.run(RequireExecutingActorNode(out))
+    bt_scenario.assert_success(result)
+    assert "error" not in out
+
+
+@pytest.mark.spec("BT-25-009")
+def test_unknown_executing_actor_is_not_found(
+    bt_scenario: BTTestScenario,
+) -> None:
+    out: dict[str, object] = {}
+    result = bt_scenario.run(RequireExecutingActorNode(out))
+    bt_scenario.assert_failure(result)
+    error = out["error"]
+    assert isinstance(error, VultronNotFoundError)
+    assert "Actor" in str(error)
+    assert ACTOR_ID in str(error)
+
+
+@pytest.mark.spec("BT-25-009")
+def test_case_found(
+    bt_scenario: BTTestScenario, case: VulnerabilityCase
+) -> None:
+    out: dict[str, object] = {}
+    result = bt_scenario.run(RequireTriggerCaseNode(out), case_id=case.id_)
+    bt_scenario.assert_success(result)
+    assert "error" not in out
+
+
+@pytest.mark.spec("BT-25-009")
+def test_unknown_case_is_not_found(bt_scenario: BTTestScenario) -> None:
+    out: dict[str, object] = {}
+    missing = "https://example.org/cases/missing"
+    result = bt_scenario.run(RequireTriggerCaseNode(out), case_id=missing)
+    bt_scenario.assert_failure(result)
+    error = out["error"]
+    assert isinstance(error, VultronNotFoundError)
+    assert "VulnerabilityCase" in str(error)
+    assert missing in str(error)
+
+
+def test_case_lookup_declares_no_seeded_case_key() -> None:
+    """The case key is seeded per node, never by the runner (BT-25-011)."""
+    assert tree_inputs(RequireTriggerCaseNode({})).sources == {}
+
+
+# ---------------------------------------------------------------------------
+# Stored objects and reports
+# ---------------------------------------------------------------------------
+
+
+def test_stored_lookups_declare_their_key_seeded() -> None:
+    """Each stored-object lookup is seeded its key from the request."""
+    assert RequireStoredObjectNode.SEEDED == (OBJECT_ID,)
+    assert RequireStoredReportNode.SEEDED == (REPORT_ID,)
+    assert OBJECT_ID.name in RequireStoredObjectNode.INPUT_PORTS
+    assert REPORT_ID.name in RequireStoredReportNode.INPUT_PORTS
+
+
+@pytest.mark.spec("BT-25-009")
+def test_stored_object_found(
+    bt_scenario: BTTestScenario, report: VulnerabilityReport
+) -> None:
+    out: dict[str, object] = {}
+    result = bt_scenario.run(
+        RequireStoredObjectNode(out), object_id=report.id_
+    )
+    bt_scenario.assert_success(result)
+
+
+@pytest.mark.spec("BT-25-009")
+def test_unknown_stored_object_is_not_found(
+    bt_scenario: BTTestScenario,
+) -> None:
+    out: dict[str, object] = {}
+    result = bt_scenario.run(
+        RequireStoredObjectNode(out), object_id="https://example.org/x"
+    )
+    bt_scenario.assert_failure(result)
+    assert isinstance(out["error"], VultronNotFoundError)
+    assert "AS2Object" in str(out["error"])
+
+
+@pytest.mark.spec("BT-25-009")
+def test_stored_report_found(
+    bt_scenario: BTTestScenario, report: VulnerabilityReport
+) -> None:
+    out: dict[str, object] = {}
+    result = bt_scenario.run(
+        RequireStoredReportNode(out), report_id=report.id_
+    )
+    bt_scenario.assert_success(result)
+
+
+@pytest.mark.spec("BT-25-009")
+def test_unknown_report_is_not_found(bt_scenario: BTTestScenario) -> None:
+    out: dict[str, object] = {}
+    result = bt_scenario.run(
+        RequireStoredReportNode(out), report_id="https://example.org/x"
+    )
+    bt_scenario.assert_failure(result)
+    assert isinstance(out["error"], VultronNotFoundError)
+    assert "VulnerabilityReport" in str(out["error"])
+
+
+@pytest.mark.spec("BT-25-009")
+def test_a_case_named_as_the_report_is_refused(
+    bt_scenario: BTTestScenario, case: VulnerabilityCase
+) -> None:
+    out: dict[str, object] = {}
+    result = bt_scenario.run(RequireStoredReportNode(out), report_id=case.id_)
+    bt_scenario.assert_failure(result)
+    assert isinstance(out["error"], VultronValidationError)
+    assert "is not a VulnerabilityReport" in str(out["error"])
+
+
+# ---------------------------------------------------------------------------
+# The executing actor's RM state before the act
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.spec("SL-04-006")
+def test_rm_state_is_start_for_a_non_participant(
+    bt_scenario: BTTestScenario, case: VulnerabilityCase
+) -> None:
+    out: dict[str, object] = {}
+    result = bt_scenario.run(
+        RecordExecutingActorRMStateNode(out), case_id=case.id_
+    )
+    bt_scenario.assert_success(result)
+    assert out[RecordExecutingActorRMStateNode.RESULT_KEY] is RM.START
+
+
+@pytest.mark.spec("SL-04-006")
+def test_rm_state_is_the_participants_latest(
+    bt_scenario: BTTestScenario, case: VulnerabilityCase
+) -> None:
+    participant = make(
+        CaseParticipant,
+        attributed_to=ACTOR_ID,
+        context=case.id_,
+        participant_statuses=[
+            make(
+                ParticipantStatus,
+                attributed_to=ACTOR_ID,
+                context=case.id_,
+                rm=RmDimension(state=RM.RECEIVED),
+            )
+        ],
+    )
+    case.case_participants.append(participant.id_)
+    case.actor_participant_index[ACTOR_ID] = participant.id_
+    bt_scenario.dl.save(case)
+    bt_scenario.seed(participant)
+    out: dict[str, object] = {}
+
+    result = bt_scenario.run(
+        RecordExecutingActorRMStateNode(out), case_id=case.id_
+    )
+
+    bt_scenario.assert_success(result)
+    assert out[RecordExecutingActorRMStateNode.RESULT_KEY] is RM.RECEIVED
+
+
+def test_rm_state_refuses_a_diverged_participant_index(
+    bt_scenario: BTTestScenario, case: VulnerabilityCase
+) -> None:
+    """An index naming a participant the list lacks is refused, not read."""
+    case.actor_participant_index[ACTOR_ID] = "https://example.org/p/ghost"
+    bt_scenario.dl.save(case)
+    out: dict[str, object] = {}
+
+    result = bt_scenario.run(
+        RecordExecutingActorRMStateNode(out), case_id=case.id_
+    )
+
+    bt_scenario.assert_failure(result)
+    assert isinstance(out["error"], VultronValidationError)
+
+
+# ---------------------------------------------------------------------------
+# with_trigger_lookups
+# ---------------------------------------------------------------------------
+
+
+def test_no_lookups_leaves_the_tree_as_built() -> None:
+    tree = py_trees.behaviours.Success(name="Tree")
+    assert with_trigger_lookups(tree, []) is tree
+
+
+@pytest.mark.spec("BT-25-009")
+def test_the_tree_runs_only_after_every_lookup_found_its_value(
+    bt_scenario: BTTestScenario,
+) -> None:
+    """A miss fails the run before the trigger's own tree ticks."""
+    out: dict[str, object] = {}
+    tree = py_trees.behaviours.Success(name="Tree")
+    wrapped = with_trigger_lookups(tree, [RequireExecutingActorNode(out)])
+
+    result = bt_scenario.run(wrapped)
+
+    bt_scenario.assert_failure(result)
+    assert tree.status == Status.INVALID
+    assert isinstance(out["error"], VultronNotFoundError)
+
+
+def test_the_lookups_run_in_order_ahead_of_the_tree(
+    bt_scenario: BTTestScenario, actor: VultronService
+) -> None:
+    tree = py_trees.behaviours.Success(name="Tree")
+    first = RequireExecutingActorNode({})
+    wrapped = with_trigger_lookups(tree, [first])
+
+    result = bt_scenario.run(wrapped)
+
+    bt_scenario.assert_success(result)
+    assert list(wrapped.children) == [first, tree]
+    assert tree.status == Status.SUCCESS
+
+
+# ---------------------------------------------------------------------------
+# The report a report trigger's Offer carries
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.spec("BT-25-009")
+@pytest.mark.spec("BTND-01-008")
+def test_offered_report_is_published(
+    bt_scenario: BTTestScenario, report: VulnerabilityReport
+) -> None:
+    record = _offer_record(report.id_)
+    bt_scenario.seed(record)
+    probed, probe = BlackboardKeyProbe.after(
+        FindOfferedReportNode({}), REPORT_ID.name
+    )
+
+    result = bt_scenario.run(probed, offer_id=record.offer_id)
+
+    bt_scenario.assert_success(result)
+    assert probe.value == report.id_
+
+
+def test_offered_report_lookup_declares_offer_in_report_out() -> None:
+    sources = tree_inputs(FindOfferedReportNode({})).sources
+    assert set(sources) == {OFFER_ID, REPORT_ID}
+
+
+@pytest.mark.spec("BT-25-009")
+def test_an_offer_with_no_record_is_not_found(
+    bt_scenario: BTTestScenario,
+) -> None:
+    out: dict[str, object] = {}
+    result = bt_scenario.run(
+        FindOfferedReportNode(out), offer_id="https://example.org/offers/x"
+    )
+    bt_scenario.assert_failure(result)
+    assert isinstance(out["error"], VultronNotFoundError)
+    assert "Offer" in str(out["error"])
+
+
+@pytest.mark.spec("BT-25-009")
+def test_a_record_naming_no_stored_report_is_not_found(
+    bt_scenario: BTTestScenario,
+) -> None:
+    record = _offer_record("https://example.org/reports/gone")
+    bt_scenario.seed(record)
+    out: dict[str, object] = {}
+
+    result = bt_scenario.run(
+        FindOfferedReportNode(out), offer_id=record.offer_id
+    )
+
+    bt_scenario.assert_failure(result)
+    assert isinstance(out["error"], VultronNotFoundError)
+    assert "VulnerabilityReport" in str(out["error"])
+
+
+def test_a_record_naming_a_non_report_is_refused(
+    bt_scenario: BTTestScenario, case: VulnerabilityCase
+) -> None:
+    record = _offer_record(case.id_)
+    bt_scenario.seed(record)
+    out: dict[str, object] = {}
+
+    result = bt_scenario.run(
+        FindOfferedReportNode(out), offer_id=record.offer_id
+    )
+
+    bt_scenario.assert_failure(result)
+    assert isinstance(out["error"], VultronValidationError)
+    assert "Expected VulnerabilityReport" in str(out["error"])
+
+
+@pytest.mark.spec("CM-11-020")
+def test_an_actor_the_offer_was_sent_to_may_answer_it(
+    bt_scenario: BTTestScenario, report: VulnerabilityReport
+) -> None:
+    record = _offer_record(report.id_)
+    bt_scenario.seed(record)
+    out: dict[str, object] = {}
+
+    result = bt_scenario.run(
+        RequireOfferAddressedToActorNode("ack-report", out),
+        offer_id=record.offer_id,
+    )
+
+    bt_scenario.assert_success(result)
+    assert "error" not in out
+
+
+@pytest.mark.spec("CM-11-020")
+def test_an_actor_the_offer_was_not_sent_to_is_refused(
+    bt_scenario: BTTestScenario, report: VulnerabilityReport
+) -> None:
+    record = _offer_record(report.id_, to=[OTHER_ID])
+    bt_scenario.seed(record)
+    out: dict[str, object] = {}
+
+    result = bt_scenario.run(
+        RequireOfferAddressedToActorNode("ack-report", out),
+        offer_id=record.offer_id,
+    )
+
+    bt_scenario.assert_failure(result)
+    error = out["error"]
+    assert isinstance(error, VultronValidationError)
+    assert "ack-report refused" in str(error)
+    assert "full-case Invite" in str(error)

@@ -17,20 +17,24 @@
 Class-based use cases for report-level trigger behaviors.
 
 Each class accepts a ``DataLayer`` and ``request`` at construction time and
-exposes a single ``execute()`` method.  Helper function
-``_resolve_offer_and_report`` is kept at module level because it may be
-shared by multiple classes.
+exposes a single ``execute()`` method.  The Offer-answering triggers read no
+store before their tree runs: the tree's lookups find the executing actor
+and the report the named Offer carried (:func:`_report_lookups`, BT-25-009).
 
 No HTTP framework imports (FastAPI, Starlette) are permitted here.
 """
 
 import logging
 from datetime import datetime
-from typing import Any, cast
+from typing import cast
 
 import py_trees.behaviour
 from pydantic import BaseModel
 
+from vultron.core.behaviors.report.nodes.offer_lookup import (
+    FindOfferedReportNode,
+    RequireOfferAddressedToActorNode,
+)
 from vultron.core.behaviors.report.trigger_report_trees import (
     create_ack_report_trigger_tree,
     create_invalidate_report_trigger_tree,
@@ -40,18 +44,16 @@ from vultron.core.behaviors.report.trigger_report_trees import (
 from vultron.core.behaviors.report.validate_tree import (
     create_validate_report_tree,
 )
+from vultron.core.behaviors.trigger_lookups import RequireExecutingActorNode
 from vultron.core.models._helpers import (
     authored_times,
     embargo_authored_times,
     require_future_aware,
 )
 from vultron.core.models.embargo_event import EmbargoEvent
-from vultron.core.models.offer_record import VultronOfferRecord
 from vultron.core.models.report import VulnerabilityReport
 from vultron.core.models.report_case_link import VultronReportCaseLink
 from vultron.core.models.use_case_result import OfferResult
-from vultron.core.ports.case_outbox import CaseOutboxPersistence
-from vultron.core.predicates.addressing import is_addressed_to
 from vultron.core.services.report_case_inputs import (
     StatedReportFields,
     case_inputs_from_claims,
@@ -60,9 +62,6 @@ from vultron.core.services.submitted_csaf import submitted_csaf_violations
 from vultron.core.use_cases.triggers._base import (
     SvcActivityTriggerBase,
     SvcBTTriggerBase,
-)
-from vultron.core.use_cases.triggers._helpers import (
-    resolve_actor,
 )
 from vultron.core.use_cases.triggers.requests import (
     AckReportTriggerRequest,
@@ -74,61 +73,26 @@ from vultron.core.use_cases.triggers.requests import (
 from vultron.errors import (
     Violation,
     VultronAlreadyExistsError,
-    VultronNotFoundError,
     VultronValidationError,
 )
 
 logger = logging.getLogger(__name__)
 
 
-def _resolve_offer_and_report(
-    offer_id: str, dl: CaseOutboxPersistence
-) -> tuple[Any, VulnerabilityReport]:
-    """Resolve the offer record and its embedded report from core state.
+def _report_lookups(
+    trigger: str, result_out: dict[str, object]
+) -> list[py_trees.behaviour.Behaviour]:
+    """The lookups every Offer-answering report trigger runs first.
 
-    Per ADR-0035 DL-06-001: core MUST NOT re-read the stored Offer wire
-    activity to recover semantic content.  The domain facts (report ID,
-    offer actor) are captured in a ``VultronOfferRecord`` at submission time.
+    The executing actor, then the report the named Offer carried, which the
+    tree's report nodes read from ``/report_id`` (BT-25-009), then the check
+    that the Offer was sent to this actor (CM-11-020).
     """
-    record_id = VultronOfferRecord.build_id(offer_id)
-    offer_record = dl.read(record_id)
-    if offer_record is None:
-        raise VultronNotFoundError("Offer", offer_id)
-    if not isinstance(offer_record, VultronOfferRecord):
-        raise VultronValidationError(
-            f"Expected VultronOfferRecord for offer '{offer_id}', "
-            f"got type '{getattr(offer_record, 'type_', 'unknown')}'."
-        )
-    report = dl.read(offer_record.report_id)
-    if report is None:
-        raise VultronNotFoundError(
-            "VulnerabilityReport", offer_record.report_id
-        )
-    if not isinstance(report, VulnerabilityReport):
-        raise VultronValidationError(
-            f"Expected VulnerabilityReport '{offer_record.report_id}', "
-            f"got type '{getattr(report, 'type_', 'unknown')}'."
-        )
-    return offer_record, report
-
-
-def _require_offer_addressed_to(
-    actor_id: str, offer_record: VultronOfferRecord, trigger: str
-) -> None:
-    """Refuse *trigger* unless *actor_id* received the Offer (CM-11-020).
-
-    Only a ``to`` recipient of the ``Offer(VulnerabilityReport)`` answers it
-    (HP-09-001).  A participant that joined through an Invite never received
-    that Offer, so the record's ``offer_to`` does not name it; it judges the
-    case by replying to the full-case Invite (CM-11-011, ADR-0121).
-    """
-    if not is_addressed_to(actor_id, offer_record.offer_to):
-        raise VultronValidationError(
-            f"{trigger} refused: actor '{actor_id}' was not sent offer "
-            f"'{offer_record.offer_id}'. A participant that joined the case "
-            "through an Invite judges the case by replying to the full-case "
-            "Invite, not by answering the original report Offer (CM-11-020)."
-        )
+    return [
+        RequireExecutingActorNode(result_out),
+        FindOfferedReportNode(result_out),
+        RequireOfferAddressedToActorNode(trigger, result_out),
+    ]
 
 
 class SvcAckReportUseCase(SvcActivityTriggerBase):
@@ -144,18 +108,16 @@ class SvcAckReportUseCase(SvcActivityTriggerBase):
 
     def _prepare(self) -> None:
         request = cast(AckReportTriggerRequest, self._request)
-        actor = resolve_actor(request.actor_id, self._dl)
-        self._actor_id = actor.id_
-        self._offer, self._report = _resolve_offer_and_report(
-            request.offer_id, self._dl
-        )
-        _require_offer_addressed_to(self._actor_id, self._offer, "ack-report")
+        self._actor_id = request.actor_id
+        self._offer_id = request.offer_id
+
+    def _input_lookups(self) -> list[py_trees.behaviour.Behaviour]:
+        return _report_lookups("ack-report", self._result_out)
 
     def _build_tree(self) -> py_trees.behaviour.Behaviour:
         request = cast(AckReportTriggerRequest, self._request)
         return create_ack_report_trigger_tree(
-            offer_id=self._offer.offer_id,
-            report_id=self._report.id_,
+            offer_id=self._offer_id,
             note=request.note,
             captured=self._captured,
         )
@@ -163,10 +125,9 @@ class SvcAckReportUseCase(SvcActivityTriggerBase):
     def _handle_result(self) -> None:
         request = cast(AckReportTriggerRequest, self._request)
         logger.info(
-            "Actor '%s' acknowledged offer '%s' (report '%s'); note: %s",
+            "Actor '%s' acknowledged offer '%s'; note: %s",
             self._actor_id,
-            self._offer.offer_id,
-            self._report.id_,
+            self._offer_id,
             request.note,
         )
 
@@ -184,19 +145,15 @@ class SvcValidateReportUseCase(SvcActivityTriggerBase):
 
     def _prepare(self) -> None:
         request = cast(ValidateReportTriggerRequest, self._request)
-        actor = resolve_actor(request.actor_id, self._dl)
-        self._actor_id = actor.id_
-        self._offer, self._report = _resolve_offer_and_report(
-            request.offer_id, self._dl
-        )
-        _require_offer_addressed_to(
-            self._actor_id, self._offer, "validate-report"
-        )
+        self._actor_id = request.actor_id
+        self._offer_id = request.offer_id
+
+    def _input_lookups(self) -> list[py_trees.behaviour.Behaviour]:
+        return _report_lookups("validate-report", self._result_out)
 
     def _build_tree(self) -> py_trees.behaviour.Behaviour:
         return create_validate_report_tree(
-            report_id=self._report.id_,
-            offer_id=self._offer.offer_id,
+            offer_id=self._offer_id,
             captured=self._captured,
             sender_actor_id=self._actor_id,
         )
@@ -210,29 +167,24 @@ class SvcInvalidateReportUseCase(SvcActivityTriggerBase):
 
     def _prepare(self) -> None:
         request = cast(InvalidateReportTriggerRequest, self._request)
-        actor = resolve_actor(request.actor_id, self._dl)
-        self._actor_id = actor.id_
-        self._offer, self._report = _resolve_offer_and_report(
-            request.offer_id, self._dl
-        )
-        _require_offer_addressed_to(
-            self._actor_id, self._offer, "invalidate-report"
-        )
+        self._actor_id = request.actor_id
+        self._offer_id = request.offer_id
+
+    def _input_lookups(self) -> list[py_trees.behaviour.Behaviour]:
+        return _report_lookups("invalidate-report", self._result_out)
 
     def _build_tree(self) -> py_trees.behaviour.Behaviour:
         return create_invalidate_report_trigger_tree(
-            offer_id=self._offer.offer_id,
-            report_id=self._report.id_,
+            offer_id=self._offer_id,
             captured=self._captured,
             sender_actor_id=self._actor_id,
         )
 
     def _handle_result(self) -> None:
         logger.info(
-            "Actor '%s' invalidated offer '%s' (report '%s')",
+            "Actor '%s' invalidated offer '%s'",
             self._actor_id,
-            self._offer.offer_id,
-            self._report.id_,
+            self._offer_id,
         )
 
 
@@ -241,19 +193,15 @@ class SvcRejectReportUseCase(SvcActivityTriggerBase):
 
     def _prepare(self) -> None:
         request = cast(RejectReportTriggerRequest, self._request)
-        actor = resolve_actor(request.actor_id, self._dl)
-        self._actor_id = actor.id_
-        self._offer, self._report = _resolve_offer_and_report(
-            request.offer_id, self._dl
-        )
-        _require_offer_addressed_to(
-            self._actor_id, self._offer, "reject-report"
-        )
+        self._actor_id = request.actor_id
+        self._offer_id = request.offer_id
+
+    def _input_lookups(self) -> list[py_trees.behaviour.Behaviour]:
+        return _report_lookups("reject-report", self._result_out)
 
     def _build_tree(self) -> py_trees.behaviour.Behaviour:
         return create_reject_report_trigger_tree(
-            offer_id=self._offer.offer_id,
-            report_id=self._report.id_,
+            offer_id=self._offer_id,
             captured=self._captured,
             sender_actor_id=self._actor_id,
             result_out=self._result_out,
@@ -262,10 +210,9 @@ class SvcRejectReportUseCase(SvcActivityTriggerBase):
     def _handle_result(self) -> None:
         request = cast(RejectReportTriggerRequest, self._request)
         logger.info(
-            "Actor '%s' hard-closed offer '%s' (report '%s'); note: %s",
+            "Actor '%s' hard-closed offer '%s'; note: %s",
             self._actor_id,
-            self._offer.offer_id,
-            self._report.id_,
+            self._offer_id,
             request.note,
         )
 
@@ -297,8 +244,7 @@ class SvcSubmitReportUseCase(SvcBTTriggerBase[OfferResult]):
 
     def _prepare(self) -> None:
         request = cast(SubmitReportTriggerRequest, self._request)
-        actor = resolve_actor(request.actor_id, self._dl)
-        self._actor_id = actor.id_
+        self._actor_id = request.actor_id
 
         fields = self._report_fields(request)
         report = VulnerabilityReport(
@@ -346,6 +292,9 @@ class SvcSubmitReportUseCase(SvcBTTriggerBase[OfferResult]):
         self._proposed_embargo_id = self._store_proposed_embargo(
             report, fields.proposed_embargo_end
         )
+
+    def _input_lookups(self) -> list[py_trees.behaviour.Behaviour]:
+        return [RequireExecutingActorNode(self._result_out)]
 
     def _report_fields(
         self, request: SubmitReportTriggerRequest

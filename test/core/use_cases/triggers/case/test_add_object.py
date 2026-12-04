@@ -387,7 +387,7 @@ class TestSvcAddObjectToCaseUseCase:
         self.dl.create(report)
 
         request = AddObjectToCaseTriggerRequest(
-            actor_id="https://example.org/nonexistent",
+            actor_id="urn:uuid:no-such-actor",
             case_id=self.case.id_,
             object_id=report.id_,
         )

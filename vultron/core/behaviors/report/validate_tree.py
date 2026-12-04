@@ -117,7 +117,7 @@ logger = logging.getLogger(__name__)
 
 
 def create_validate_report_subtree(
-    report_id: str,
+    report_id: str | None,
     offer_id: str,
     *,
     sender_actor_id: str | None = None,
@@ -137,7 +137,10 @@ def create_validate_report_subtree(
     call this factory once per tree — each call yields independent instances.
 
     Args:
-        report_id: ID of the VulnerabilityReport to validate.
+        report_id: ID of the VulnerabilityReport to validate, seeded for
+            each node that reads ``/report_id``; ``None`` when the enclosing
+            tree's lookup publishes the key instead (the trigger side,
+            BT-25-009).
         offer_id: ID of the Offer activity that carried the report.
         sender_actor_id: Actor whose RM state advances, when it is not the
             blackboard ``actor_id``.  Pass the message sender on the received
@@ -176,18 +179,21 @@ def create_validate_report_subtree(
         Root node of the validation subtree (a Selector).
     """
     bundle = call_out if call_out is not None else VALIDATION_DETERMINISTIC
+    report = {REPORT_ID: report_id}
 
     # The transition comes first: on the trigger side it is the check that
     # refuses a move before anything is sent and writes nothing (RSH-08-006);
     # on the received side it is the CASE_MANAGER's write and link latch.
     action_children: list[py_trees.behaviour.Behaviour] = [
-        TransitionRMtoValid(
-            report_id=report_id,
-            offer_id=offer_id,
-            sender_actor_id=sender_actor_id,
-            rm_rule=rm_rule,
-            written_ids=written_ids,
-            record_participant=record_participant,
+        with_act_keys(
+            TransitionRMtoValid(
+                offer_id=offer_id,
+                sender_actor_id=sender_actor_id,
+                rm_rule=rm_rule,
+                written_ids=written_ids,
+                record_participant=record_participant,
+            ),
+            report,
         )
     ]
     if emit:
@@ -195,10 +201,11 @@ def create_validate_report_subtree(
         # the send is the whole effect, and a send that fails fails the
         # trigger rather than reporting a validation nobody received.
         action_children.append(
-            EmitValidateReportActivity(
-                offer_id=offer_id,
-                report_id=report_id,
-                captured=captured,
+            with_act_keys(
+                EmitValidateReportActivity(
+                    offer_id=offer_id, captured=captured
+                ),
+                report,
             )
         )
 
@@ -212,8 +219,9 @@ def create_validate_report_subtree(
         name="ValidationFlow",
         memory=False,
         children=[
-            CheckRMStateReceivedOrInvalid(
-                report_id=report_id, sender_actor_id=sender_actor_id
+            with_act_keys(
+                CheckRMStateReceivedOrInvalid(sender_actor_id=sender_actor_id),
+                report,
             ),
             bundle.credibility_factory("EvaluateReportCredibility"),
             bundle.validity_factory("EvaluateReportValidity"),
@@ -221,9 +229,9 @@ def create_validate_report_subtree(
                 CaseFoundForReport()
                 if case_published
                 else RequireCaseForReport(),
-                {REPORT_ID: report_id},
+                report,
             ),
-            EnsureEmbargoExists(report_id=report_id),
+            with_act_keys(EnsureEmbargoExists(), report),
             validation_actions,
         ],
     )
@@ -232,8 +240,8 @@ def create_validate_report_subtree(
         name=name,
         memory=False,
         children=[
-            CheckRMStateValid(
-                report_id=report_id, sender_actor_id=sender_actor_id
+            with_act_keys(
+                CheckRMStateValid(sender_actor_id=sender_actor_id), report
             ),
             validation_flow,
         ],
@@ -250,7 +258,6 @@ def create_validate_report_subtree(
 
 
 def create_validate_report_tree(
-    report_id: str,
     offer_id: str,
     captured: dict | None = None,
     call_out: ValidationCallOutBundle | None = None,
@@ -270,8 +277,10 @@ def create_validate_report_tree(
     The engage/defer decision is a separate, explicit protocol step the
     operator must trigger via ``engage-case`` or ``defer-case``.
 
+    Every node reads the report from ``/report_id``, which the trigger's
+    lookup publishes from the Offer before the tree runs (BT-25-009).
+
     Args:
-        report_id: ID of VulnerabilityReport to validate.
         offer_id: ID of Offer activity containing the report.
         captured: Optional dict; ``captured["activity"]`` is set to the
             serialised activity dict on success (DL-06-001, AC-1).
@@ -282,7 +291,6 @@ def create_validate_report_tree(
 
     Example:
         >>> tree = create_validate_report_tree(
-        ...     report_id="https://example.org/reports/CVE-2024-001",
         ...     offer_id="https://example.org/activities/offer-123"
         ... )
         >>> from vultron.core.behaviors.bridge import BTBridge
@@ -290,13 +298,14 @@ def create_validate_report_tree(
         >>> result = bridge.execute_with_setup(
         ...     tree,
         ...     actor_id="https://example.org/actors/vendor",
-        ...     datalayer=get_datalayer("https://example.org/actors/vendor")
+        ...     datalayer=get_datalayer("https://example.org/actors/vendor"),
+        ...     report_id="https://example.org/reports/report-123",
         ... )
         >>> print(result.status)
         Status.SUCCESS
     """
     tree = create_validate_report_subtree(
-        report_id=report_id,
+        report_id=None,
         offer_id=offer_id,
         call_out=call_out,
         captured=captured,
@@ -304,7 +313,5 @@ def create_validate_report_tree(
         sender_actor_id=sender_actor_id,
         record_participant=False,
     )
-    logger.info(
-        "Created ValidateReportBT for report=%s, offer=%s", report_id, offer_id
-    )
+    logger.info("Created ValidateReportBT for offer=%s", offer_id)
     return tree

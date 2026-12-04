@@ -31,6 +31,8 @@ from py_trees.common import Status
 from pydantic import ValidationError
 
 from vultron.core.behaviors.act_inputs import seed_act_inputs
+from vultron.core.behaviors.act_key_scope import with_act_keys
+from vultron.core.behaviors.act_keys import CASE_ID
 from vultron.core.behaviors.bridge import BTBridge
 from vultron.core.behaviors.bridge.act_instant import open_act
 from vultron.core.behaviors.case.case_clock_decisions import (
@@ -38,6 +40,11 @@ from vultron.core.behaviors.case.case_clock_decisions import (
 )
 from vultron.core.behaviors.case.nodes.clock_decision_stage import (
     create_clock_decision_gate,
+)
+from vultron.core.behaviors.trigger_lookups import (
+    RequireExecutingActorNode,
+    RequireTriggerCaseNode,
+    with_trigger_lookups,
 )
 from vultron.core.models.pending_assertion import (
     ASSERTED_ACTIVITY_KEY,
@@ -77,7 +84,8 @@ class SvcBTTriggerBase[TriggerResultT: TriggerResult](ABC):
     4. Construct a :class:`~vultron.core.behaviors.bridge.BTBridge`.
     5. Call :meth:`_build_tree` (abstract) — subclass returns the BT; a
        case-scoped trigger's tree is preceded by the case-wide clock
-       decisions (:meth:`_with_case_clock_decisions`).
+       decisions (:meth:`_with_case_clock_decisions`), and both by the
+       trigger's lookups (:meth:`_input_lookups`, BT-25-009).
     6. Seed the tree's declared per-act keys from the request
        (``seed_act_inputs``, BT-25-007) and execute the BT via
        ``bridge.execute_with_setup``.
@@ -186,7 +194,10 @@ class SvcBTTriggerBase[TriggerResultT: TriggerResult](ABC):
             sync_port=self._sync_port,
             wire_render_port=self._wire_render_port,
         )
-        tree = self._with_case_clock_decisions(self._build_tree())
+        tree = with_trigger_lookups(
+            self._with_case_clock_decisions(self._build_tree()),
+            self._input_lookups(),
+        )
         context = self._extra_execute_kwargs()
         # The tree's declared per-act keys, from the request, before the
         # first tick; a key with no value or two sources raises here, with
@@ -233,13 +244,64 @@ class SvcBTTriggerBase[TriggerResultT: TriggerResult](ABC):
 
     @abstractmethod
     def _prepare(self) -> None:
-        """Pre-BT validation and setup.
+        """Pre-BT validation and setup, from the request alone.
 
-        Implementations MUST set ``self._actor_id`` to the resolved full actor
-        URI and may set additional operation-specific attributes (e.g.
-        ``self._case``, ``self._embargo``).  Raise domain exceptions on invalid
-        input.
+        Implementations MUST set ``self._actor_id`` to the request's actor,
+        which the driving adapter has already promoted to the actor's full id
+        (ADR-0032), and may set further operation-specific attributes from
+        the request.  Raise domain exceptions on a request whose shape is
+        invalid.  A value only the store holds is found by a lookup node
+        (:meth:`_input_lookups`), never read here (BT-25-009); the triggers
+        that still read one here are listed in
+        ``test/architecture/test_trigger_use_cases_reach_no_store.py``.
         """
+
+    def _input_lookups(self) -> list[py_trees.behaviour.Behaviour]:
+        """The lookup nodes this trigger's tree runs first (BT-25-009).
+
+        Each one finds a value the request names by id — the executing
+        actor, the case, a stored object — and a miss refuses the request
+        with the error :meth:`_prepare` used to raise for it, through
+        ``self._result_out["error"]``
+        (:mod:`~vultron.core.behaviors.trigger_lookups`).  They run ahead
+        of the case clock decisions and the trigger's own tree, so nothing
+        else runs for a request that names what this store does not hold.
+        The default is none: a trigger that still reads the store in
+        :meth:`_prepare` declares nothing here.
+        """
+        return []
+
+    def _case_trigger_lookups(self) -> list[py_trees.behaviour.Behaviour]:
+        """The lookups of a trigger that names a case: its actor, then the case.
+
+        In that order, so a request from an actor this store does not hold
+        is refused for the actor, as the driving adapter refuses it (an
+        unknown actor's store holds no case at all).
+        """
+        return [
+            RequireExecutingActorNode(self._result_out),
+            self._seeded_with_case(RequireTriggerCaseNode(self._result_out)),
+        ]
+
+    def _seeded_with_case(
+        self, node: py_trees.behaviour.Behaviour
+    ) -> py_trees.behaviour.Behaviour:
+        """*node* with ``/case_id`` seeded from the request for its tick.
+
+        The trigger's tree still seeds the key through its factories' own
+        scopes, so the runner does not seed it for the whole run: that would
+        be a second source (BT-25-011).
+
+        Raises:
+            VultronWiringError: The request names no case.
+        """
+        request = self._request
+        if not isinstance(request, CaseTriggerRequest):
+            raise VultronWiringError(
+                f"{type(self).__name__}: a case lookup needs a case-scoped"
+                " request"
+            )
+        return with_act_keys(node, {CASE_ID: request.case_id})
 
     @abstractmethod
     def _build_tree(self) -> py_trees.behaviour.Behaviour:
