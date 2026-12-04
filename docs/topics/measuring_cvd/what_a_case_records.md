@@ -359,7 +359,7 @@ For embargo times, the measure connects the embargo register and the consent row
     A desideratum that orders an event the case's source cannot observe is unknown instead, because the sequence cannot say whether that event happened.
     When the vendor's case stands in no state of the one-vendor model, its extended desiderata are not scored.
     The record lists the steps that the state machines allow from each state, and names each step by its machine and its trigger.
-    Each step names the participant who can take it.
+    Each step that a participant chooses names the participant who can take it.
     In the record, any participant can propose an embargo, and only the Case Owner can accept, reject or end one.
     For each step that changes a state, the record gives each vendor's change in the expected outcome of each desideratum if that step came next (`vultron/measure/baselines/values.py`).
     A step that is an unobservable event, or that changes a desideratum over one, gives the reason instead of a number.

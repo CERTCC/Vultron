@@ -411,15 +411,17 @@ groups:
     adr:
     - ADR-0216
     statement: >-
-      An action rule whose action makes an option MUST name its action as case
-      advice names that option, by its state machine and its trigger.
+      An action rule whose action makes one option at every position it matches
+      MUST name its action as case advice names that option, by its state
+      machine and its trigger.
     rationale: >-
       The comparison joins a rule and the advice for the same option on one name.
       A second name for an option would leave the two unjoined, and the rule would
       read as unscored.
     verification: >-
       A test asserts that the action name of each authored rule whose action
-      makes an option is the name of an option that case advice can list.
+      makes one option at every position it matches is the name of an option
+      that case advice can list.
   - id: SHD-05-006
     priority: MUST
     kind: project
@@ -652,7 +654,7 @@ groups:
     adr:
     - ADR-0216
     statement: >-
-      An action rule whose action does not make an option at every position it
+      An action rule whose action does not make one option at every position it
       matches MUST name the action by its member of `Actions`.
     rationale: >-
       A CVD action such as monitoring for attacks makes no option and has no
@@ -910,8 +912,9 @@ groups:
     adr:
     - ADR-0216
     statement: >-
-      The case shadow tool MUST compare each rule it shows with the band of its
-      option for the matched vendor, read from the case's own outcome shifts.
+      The case shadow tool MUST compare each rule it shows with the band of the
+      option its action makes for the matched vendor, read from the case's own
+      outcome shifts.
     relationships:
     - rel_type: depends_on
       spec_id: SHD-05-007
