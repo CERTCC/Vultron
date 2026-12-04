@@ -265,7 +265,8 @@ Removal withdraws entitlement; it does not delete the record (ADR-0116, CM-31).
   Update>)` to `embargo_ending_notice_recipients`; a longer revision owes nothing
   (ADR-0203). Every CASE_MANAGER path that ends or replaces the embargo brackets its
   EM write with the `embargo_ending_notice_nodes` pair, under the manager gate. One
-  `Announce` per act, its id derived from the act, never ledgered. A withheld replica
+  `Announce` per act and recipient, addressed to that recipient alone (every message
+  is point to point), its id derived from both, never ledgered. A withheld replica
   bound by no embargo records the `Announce` and applies nothing.
 
 ### Entries on the stub Invite path

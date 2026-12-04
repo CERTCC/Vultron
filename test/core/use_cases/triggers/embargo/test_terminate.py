@@ -295,7 +295,9 @@ def test_manager_teardown_is_announced_after_it_is_committed(
         if kind == EMBARGO_TEARDOWN_SEMANTIC_TYPE
     ]
     assert ("queued", remove_id) not in events
-    announce_id = EmitAnnounceAdmittedActNode.announce_id(remove_id)
+    announce_id = EmitAnnounceAdmittedActNode.announce_id(
+        remove_id, finder.id_
+    )
     assert events.index(
         (EMBARGO_TEARDOWN_SEMANTIC_TYPE, remove_id)
     ) < events.index(("queued", announce_id))

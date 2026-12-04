@@ -267,12 +267,19 @@ def _assert_full_cascade(world: _World, termination: EmbargoTermination):
     assert not snapshot.get("to")
     # Its Announce reaches the other participant, never the manager
     # (EMB-19-003, EMB-19-004, ADR-0203).
-    announce_id = EmitAnnounceAdmittedActNode.announce_id(snapshot["id"])
+    # Point to point: the finder's Announce is addressed to it alone, and
+    # none is built for the manager.
+    announce_id = EmitAnnounceAdmittedActNode.announce_id(
+        snapshot["id"], world.finder.id_
+    )
     announce = cast(VultronActivity, world.dl.read(announce_id))
-    assert announce is not None and announce.to is not None
-    assert world.finder.id_ in announce.to
-    assert world.manager.id_ not in announce.to
+    assert announce is not None
+    assert announce.to == [world.finder.id_]
     assert announce_id in world.dl.outbox_list()
+    to_manager = EmitAnnounceAdmittedActNode.announce_id(
+        snapshot["id"], world.manager.id_
+    )
+    assert world.dl.read(to_manager) is None
 
 
 # ---------------------------------------------------------------------------

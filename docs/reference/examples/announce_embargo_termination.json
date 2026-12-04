@@ -5,16 +5,14 @@
     "https://w3id.org/security/data-integrity/v2"
   ],
   "type": "Announce",
-  "id": "urn:uuid:a43a48f4-f8a1-5be9-b359-cd5045d00e98",
+  "id": "urn:uuid:0e9433bc-d1c0-551c-bd82-8b8e6684e12a",
   "name": "https://vultron.example/case-actors/vendorco-case-actor Announce https://vultron.example/organizations/vendorco Update Embargo for VendorCo Case #20260601",
   "context": "urn:uuid:e54656f1-e9c8-4ec5-9a69-6cbf725e510a",
   "inReplyTo": "urn:uuid:1dbd4608-ec99-4fbc-9b55-caf8512cd9b8",
   "published": "2026-06-01T19:12:00.000000+00:00",
   "updated": "2026-06-01T19:12:00.000000+00:00",
   "to": [
-    "https://vultron.example/organizations/vendorco",
-    "https://vultron.example/organizations/coordinator",
-    "https://vultron.example/users/finndervul"
+    "https://vultron.example/organizations/vendorco"
   ],
   "actor": "https://vultron.example/case-actors/vendorco-case-actor",
   "object": {
@@ -76,6 +74,6 @@
     "verificationMethod": "https://vultron.example/case-actors/vendorco-case-actor#main-key",
     "proofPurpose": "assertionMethod",
     "created": "2026-06-01T19:12:00.000000+00:00",
-    "proofValue": "z54eb6V2kTxWbXcG6Uc5xDnuzYW1FnVvv4jSp1GezJaH5gE1sBvLNDWBV9cVMW7y8b39K8V2WsFq28GZGAEsoJedi"
+    "proofValue": "z43rEzVECh5zE8jSKCUGafnjQphDoFyxN6ZBKecLds1giVXnQTSNgrSwJTNZyjEVBWhvYtbcBRM9VdDHe4bKgKCm7"
   }
 }

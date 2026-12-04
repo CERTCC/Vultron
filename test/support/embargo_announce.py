@@ -62,7 +62,7 @@ def announced_activation(
         context,
         actor=actor,
         to=to,
-        id_=EmitAnnounceAdmittedActNode.announce_id(activation.id_),
+        id_=EmitAnnounceAdmittedActNode.announce_id(activation.id_, to[0]),
         at=at,
         **addressing,
     )

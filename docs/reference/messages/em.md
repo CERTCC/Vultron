@@ -61,15 +61,16 @@ The inbox of this implementation recognizes a `Create(EmbargoEvent)`, reports "n
 {% include-markdown "./_occasions/sections/announce-embargo-termination.md" %}
 
 - **Recipient:** every active participant other than the CASE_MANAGER, and every signatory of the ended embargo that no longer receives ledger entries (removed, or at Report Management (RM) `CLOSED`) (EMB-19-003, CM-31-009).
+  Each recipient gets its own `Announce`, addressed to it alone, so no recipient learns who else was told.
 - **When:** after the termination `Update(EmbargoEvent{status: TERMINATED})` commits, on every termination: the Case Owner's early end, the end time, and a threat signal ([ADR-0203](../../adr/0203-an-embargos-end-is-an-update-of-the-embargo-announced-to-every-signatory.md)).
 - **Object:** the ledgered `Update`, inline exactly as it was ledgered, its author's proof included.
-  The `Announce` names that `Update` in `inReplyTo`, and its id is derived from the `Update`.
+  The `Announce` names that `Update` in `inReplyTo`, and its id is derived from the `Update` and the recipient.
 - **Receiver:** a participant that the ledger still reaches takes the end from the ledger entry and changes nothing.
   A signatory that the ledger no longer reaches applies the end from the `Announce`, and only when the CASE_MANAGER sent it (CM-31-010, CM-31-032).
 
 {% include-markdown "./_occasions/sections/announce-embargo-revision.md" %}
 
-- **Recipient:** each signatory of the replaced embargo that no longer receives ledger entries (CM-31-030).
+- **Recipient:** each signatory of the replaced embargo that no longer receives ledger entries (CM-31-030), each in its own `Announce` addressed to it alone.
 - **When:** after a revision that ends no later than the embargo it replaces goes into force.
   A revision that ends later causes no such notice, because those participants never agreed to it.
 - **Object:** the ledgered `Update(EmbargoEvent{status: ACTIVE})` that activated the revision, inline exactly as it was ledgered.

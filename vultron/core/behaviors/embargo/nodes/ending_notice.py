@@ -246,10 +246,11 @@ class AnnounceEmbargoChangeNode(EmitAnnounceAdmittedActNode):
     Runs after the EM write, as the CASE_MANAGER.  Compares the active
     embargo its :class:`CaptureActiveEmbargoNode` recorded with the one the
     case names now (:func:`embargo_ending_notice`) and, when a notice is
-    owed, sends one ``Announce(<the act>)`` to the recipients
-    :func:`embargo_notice_recipients` names, never the CASE_MANAGER
-    (EMB-19-004).  The announced act is the one whose commit made the
-    change: the act *act_of* committed, for the CASE_MANAGER's own
+    owed, sends one ``Announce(<the act>)`` to each recipient
+    :func:`embargo_notice_recipients` names, addressed to that recipient
+    alone, never to the CASE_MANAGER (EMB-19-003, EMB-19-004).  The
+    announced act is the one whose commit made the change: the act
+    *act_of* committed, for the CASE_MANAGER's own
     termination or activation, else the received act the run admitted as
     the ledger entry (the Case Owner's ``Update``).  It travels inline as it
     was ledgered, and the ``Announce`` names it in ``inReplyTo``
@@ -336,11 +337,10 @@ class AnnounceEmbargoChangeNode(EmitAnnounceAdmittedActNode):
 
     def _on_success(self, activity_id: str, activity_blob: str) -> None:
         self.logger.info(
-            "%s: announced act '%s' as '%s' to %s (ADR-0203)",
+            "%s: announced act '%s' as '%s' (ADR-0203)",
             self.name,
             self._admitted_act_id(),
             activity_id,
-            self._to,
         )
 
 

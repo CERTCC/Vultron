@@ -10485,10 +10485,10 @@ groups:
     statement: >-
       This rule covers each signatory that the ledger fan-out does not reach: one
       removed (CM-31-001), or one at RM `CLOSED` that the CM-23-004 fan-out skips. When
-      the active embargo is terminated, the CASE_MANAGER MUST address to each such
-      signatory the `Announce(<the termination Update>)` of EMB-19-001: the ledgered
-      `Update(EmbargoEvent{status: TERMINATED})`, inline as it was ledgered. Termination
-      includes the end time and the case becoming public.
+      the active embargo is terminated, the CASE_MANAGER MUST send each such signatory
+      its own `Announce(<the termination Update>)` of EMB-19-001, addressed to it
+      alone: the ledgered `Update(EmbargoEvent{status: TERMINATED})`, inline as it was
+      ledgered. Termination includes the end time and the case becoming public.
     rationale: >-
       A participant that stopped receiving case content while bound stays bound, and
       without this it never learns that the obligation ended. Announcing the act
@@ -10521,9 +10521,10 @@ groups:
     kind: protocol
     statement: >-
       When a shorter revision replaces the active embargo, the CASE_MANAGER MUST send
-      each signatory that CM-31-009 covers `Announce(<the act that activated the
-      revision>)`, the ledgered `Update(EmbargoEvent{status: ACTIVE})` inline. No
-      notice is owed for a longer revision.
+      each signatory that CM-31-009 covers its own `Announce(<the act that activated
+      the revision>)`, addressed to it alone, the ledgered
+      `Update(EmbargoEvent{status: ACTIVE})` inline. No notice is owed for a longer
+      revision.
     rationale: >-
       A participant bound by the embargo must learn that its obligation shortened,
       and a paused replica cannot learn it from the ledger. A longer revision does not

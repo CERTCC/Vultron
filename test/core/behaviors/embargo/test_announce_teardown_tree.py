@@ -196,7 +196,7 @@ class TestTerminateEmbargoOnCaseTreeAnnounce:
             case_id=case.id_,
             actor=CASE_MANAGER_ACTOR,
             to=[ACTOR_ID],
-            id_=EmitAnnounceAdmittedActNode.announce_id(received),
+            id_=EmitAnnounceAdmittedActNode.announce_id(received, ACTOR_ID),
             at=ANY,
         )
         outbox = dl.outbox_list()

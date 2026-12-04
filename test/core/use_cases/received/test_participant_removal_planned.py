@@ -605,7 +605,7 @@ def _paused_replica_receives_ending_notice(
             CASE_ID,
             actor=sender,
             to=[VENDOR],
-            id_=EmitAnnounceAdmittedActNode.announce_id(ended_by.id_),
+            id_=EmitAnnounceAdmittedActNode.announce_id(ended_by.id_, VENDOR),
             at=authored_at(),
         ),
         receiving_actor_id=VENDOR,

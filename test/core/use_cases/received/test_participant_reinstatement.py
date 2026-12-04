@@ -275,7 +275,7 @@ def test_reinstatement_is_one_entry_and_an_announce_of_it(
     assert _as_id(announce.in_reply_to) == _ADD_ACTIVITY_ID
     assert [_as_id(t) for t in announce.to] == [VENDOR]
     assert announce.id_ == EmitAnnounceAdmittedActNode.announce_id(
-        _ADD_ACTIVITY_ID
+        _ADD_ACTIVITY_ID, VENDOR
     )
     assert announce.id_ not in {e.log_object_id for e in case.ledger()}
     # No Accept, and no Add of the CASE_MANAGER's own (ADR-0199).

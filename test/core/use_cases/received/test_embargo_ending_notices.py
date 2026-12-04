@@ -291,10 +291,25 @@ class _Manager:
         return found
 
     def announce_of(self, act_id: str) -> Any:
-        """The one ``Announce`` of *act_id*, with its id derived from it."""
-        (announce,) = self.announces()[act_id]
-        assert announce.id_ == EmitAnnounceAdmittedActNode.announce_id(act_id)
-        return announce
+        """An ``Announce`` of *act_id*, after checking every one is a DM.
+
+        Each recipient gets its own ``Announce``, addressed to it alone in
+        ``to`` (no ``cc``, ``bto`` or ``bcc``), under an id derived from the
+        act and that recipient; the first, in recipient order, is returned.
+        """
+        sent = self.announces()[act_id]
+        assert sent
+        recipients = []
+        for announce in sent:
+            (to,) = announce.to
+            recipient = cast(str, _as_id(to))
+            assert not (announce.cc or announce.bto or announce.bcc)
+            assert announce.id_ == EmitAnnounceAdmittedActNode.announce_id(
+                act_id, recipient
+            )
+            recipients.append(recipient)
+        assert len(set(recipients)) == len(recipients)
+        return min(sent, key=lambda a: cast(str, _as_id(a.to[0])))
 
     def announced_to(self, act_id: str) -> set[str]:
         sent = self.announces().get(act_id, [])
@@ -972,7 +987,7 @@ def _announced(act: Any, *, to: str, sender: str = MANAGER) -> Any:
         CASE_ID,
         actor=sender,
         to=[to],
-        id_=EmitAnnounceAdmittedActNode.announce_id(act.id_),
+        id_=EmitAnnounceAdmittedActNode.announce_id(act.id_, to),
         at=authored_at(),
     )
 
