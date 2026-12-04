@@ -301,8 +301,16 @@ OWN_VALIDATION_HANDLER_EXEMPTIONS = frozenset(
 
 #: Exception names a handler may catch without catching a validation
 #: failure: what the factory package raises or catches for other reasons.
+#: ``VultronProofInvalidError`` is a body some level of which names no
+#: signer, which ``embed_carried_objects`` leaves as it is (SIG-05-005).
 _OTHER_EXCEPTIONS = frozenset(
-    {"AttributeError", "KeyError", "TypeError", "VultronParseError"}
+    {
+        "AttributeError",
+        "KeyError",
+        "TypeError",
+        "VultronParseError",
+        "VultronProofInvalidError",
+    }
 )
 
 

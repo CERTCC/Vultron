@@ -394,7 +394,14 @@ def parse_activity(body: dict[str, Any]) -> as_Activity:
     # Each embedded object's own proof was verified at the inbox (SIG-03-006)
     # and is kept only in the evidence: the object is read as its author
     # built it, without the proof or the context its signing added.
-    body = nested_without_proofs(body)
+    try:
+        body = nested_without_proofs(body)
+    except RecursionError as exc:
+        # As the unknown-key walk below refuses it: a body nested this deep
+        # is malformed, not an internal fault (MV-02-002).
+        raise VultronParseValidationError(
+            f"{type_!r} activity nests objects too deeply to parse."
+        ) from exc
 
     # Decided once, here, for every object at every depth (MV-11-001): a near
     # miss refuses, a foreign key is set aside and reported.  Nothing below
