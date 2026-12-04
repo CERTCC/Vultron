@@ -91,7 +91,7 @@ of it is built yet.
 - **Which came first is read by log index, not by time; one entry recording
   both is a tie**, an interval of 0 that names neither end first. Reason: events
   of separate entries are ordered by log index however close their times, and a
-  tie is one entry (ADR-0227 part 3).
+  tie is one entry (ADR-0227).
 - **An event recorded after the close that cut it off makes the interval
   done.** Another sender can still report for a closed participant, as the
   Case Owner can report a deployment for a deployer (`timing_metrics.md`
@@ -127,7 +127,7 @@ of it is built yet.
   interval adds a form to that column's bounds, naming the close.
 - **The embargo-outlive goal (#6899) does not call the query.** Its allowance
   starts at the entry recording the first status that reports the signal, by
-  its commit stamp, and ends at the embargo's exit (ADR-0226 part 6). That entry
+  its commit stamp, and ends at the embargo's exit (ADR-0226). That entry
   is not an event of the history: the case-level P, X or A is stamped when the
   case adopts it (CEH-03-012), which can be the exit's own entry. It shares the
   query's clock rule and its open and cut-off forms
