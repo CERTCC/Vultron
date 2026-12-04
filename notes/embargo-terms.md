@@ -110,38 +110,55 @@ A participant's consent answer is not judged here. None of this is built yet.
   before.** Proposing or accepting it is good then, and rejecting it is bad.
   Reason: it does what VP-14-008 asks. Before every fix is ready, an earlier end
   could cut a vendor's time, or the vendor may be nearly done.
-- **A proposal is judged on what its proposer could see.** A proposal that
-  names no embargo to replace is a first proposal, and one that names the
-  embargo in force is an extension or a shortening of it. Reason: the proposer
-  may be behind on the case. It may propose just after the CASE_MANAGER recorded
-  another acceptance it has not seen yet, so it is judged on its own view, which
-  the proposal states. A first proposal that joins other open first proposals is
-  still good: the Case Owner accepts the earliest, so another one cannot slow
-  the case down.
-- **With no embargo in force, the Case Owner should accept the earliest open
-  proposal.** Accepting it is the first-proposal row, and rejecting it is the
-  reject-the-only-proposal row. Accepting or rejecting any other open first
-  proposal gets no mark. Reason: any embargo is better than none, so the rule is
-  to leave the no-embargo state as soon as possible, by accepting the earliest,
-  and then to resolve the rest as extensions
+- **A proposal is judged on what its proposer could see.** Its view is the
+  ledger entry its `ledgerPosition` names (SYNC-18-001), which stays in its
+  ledger entry (SYNC-18-006): a proposal made when no embargo was in force at
+  that entry is a first proposal, and one made when an embargo was in force is
+  an extension or a shortening of it. Each vendor's fix readiness is also read
+  at that entry. A proposal with no position, or a split one (SYNC-18-005), is
+  judged as at the entry that records it. Reason: the proposer may be behind on
+  the case. It may propose just after the CASE_MANAGER recorded another
+  acceptance it has not seen yet, so it is judged on its own view. The proposal
+  itself names no embargo to replace: `replaces` is set only when an embargo is
+  activated. A first proposal that joins other open first proposals is still
+  good: the Case Owner accepts the one that ends earliest, so another one cannot
+  slow the case down.
+- **With no embargo in force, the Case Owner should accept the open proposal
+  that ends earliest.** Accepting it is the first-proposal row, and rejecting it
+  is the reject-the-only-proposal row. Accepting or rejecting any other open
+  first proposal gets no mark. Reason: any embargo is better than none, so the
+  rule is to leave the no-embargo state as soon as possible, by accepting the
+  one that ends earliest, and then to resolve the rest as extensions
   (`docs/topics/process_models/em/defaults.md` § "Resolving Proposals and
-  Revisions", EP-08-001). Choosing which one is exactly right first is not
-  following the rule, but the longer one accepted is not wrong in itself.
+  Revisions", EP-08-001). Accepting one that ends later first does not follow
+  the rule, but its terms are not wrong in themselves, so it gets no mark.
 - **With an embargo in force, open revisions are decided one at a time,
-  earliest first (EP-08-005).** Each Case Owner decision is judged against the
-  embargo in force at that decision, and each acceptance moves it. Only the
-  first rejection is marked. Reason: the docs stop at the first rejected
-  revision. A participant that will not wait until Tuesday will not wait until
-  next month either, so the later, longer ones are rejected by implication, as
-  its consequence, not decisions of their own.
+  earliest-ending first (EP-08-005).** Each Case Owner decision is judged
+  against the embargo in force at that decision, and each acceptance moves it.
+  Among the revisions open against one embargo, only the first rejection is
+  marked. Reason: the docs stop at the first rejected revision. A participant
+  that will not wait until Tuesday will not wait until next month either, so
+  the later, longer ones are rejected by implication, as its consequence, not
+  decisions of their own.
 - **Terms that end more than one year after the decision are bad at any time.**
-  Proposing or accepting them is bad, and rejecting them is good. Reason:
+  Proposing or accepting them is bad, and rejecting them is good. This mark
+  overrides every other rule, including the two no-mark rules above for a
+  later-ending first proposal and a later rejection. Reason:
   VP-05-002 states the limit, so the mark needs no context. The year counts from
   the decision's commit stamp, the time the terms would have been accepted.
   VP-05-002 counts from acceptance, so for a proposal its own stamp stands in on
   purpose: terms under one year when proposed can be past it when accepted.
 - **The 90-day justification rule is not read.** Reason: VP-05-021 asks for a
   justification past 90 days, but no record holds one until #5637 adds it.
+- **The rules that the check scores name the terms goal.** These are the Case
+  Owner's reject rules and the "propose shorter terms" rule, an `em.propose` the
+  check marks. Their reasons name no move-advice desideratum today. The Case
+  Owner's accept rule keeps its move-advice desiderata. Reason: a rule must
+  have a reason a measure can check (ADR-0216).
+- **The vendor's `pec.decline` rule gets its own reason.** It stays unscored
+  until move advice scores consent moves (#6677). Reason: the reject reason
+  will name the terms goal, which a consent answer must not claim, since the
+  check never marks one.
 
 ## The Marks for Each Decision
 
@@ -150,12 +167,12 @@ any participant can do. "Not ready" means some vendor of the case is not at
 `VF` at the decision; "ready" means every vendor is. "Past one year" means the
 terms end more than one year after the decision. "The threshold" is the
 extension threshold, 30 days in this codebase.
-A proposal is judged against the embargo it names as the one it would
-replace, or as a first proposal when it names none. A Case Owner decision is
-judged against the embargo in force at the decision. With no embargo in force,
-"the only proposal" and "a first proposal" mean the earliest open one for the
-Case Owner's decision; its decision on any other open first proposal gets no
-mark.
+A proposal is judged against the embargo in force at the ledger entry its
+`ledgerPosition` names, or as a first proposal when none was in force there.
+A Case Owner decision is judged against the embargo in force at the decision.
+With no embargo in force, "the only proposal" and "a first proposal" mean the
+open proposal that ends earliest for the Case Owner's decision; its decision on
+any other open first proposal gets no mark.
 
 | Decision | Not ready | Ready |
 |---|---|---|
@@ -169,14 +186,16 @@ mark.
 | Reject terms past one year | good | good |
 | Anything not listed | no mark | no mark |
 
-The rows about terms past one year take precedence over every other row.
+The rows about terms past one year take precedence over every other row and
+rule.
 
 ## Means Decided Without a Ruling
 
 - **The check reads commit stamps.** The decision's time is its entry's commit
   stamp, on the CASE_MANAGER's clock (CLP-14-003), as the sibling measures do.
-- **Fix readiness is read at the decision's log index.** A `VF` that comes later
-  does not change the mark.
+- **Fix readiness is read at the decision's log index.** For a proposal, that
+  is the entry its `ledgerPosition` names. A `VF` that comes later does not
+  change the mark.
 - **The generated action-rules page shows a terms-goal rule as undecided.** A
   position holds no dates, as it holds no consent state for a PEC part
   (SHD-06-007). The case shadow tool scores the rule from a real case's dates.
@@ -197,7 +216,7 @@ IDs are proposals; each Task takes the next free ID in the named group.
 
 - The layer MUST emit an embargo-proposed event for each embargo register entry
   that enters `PROPOSED`, naming the entry, its proposer, its end time and the
-  embargo it would replace, if any.
+  `ledgerPosition` the proposal carries, if any (SYNC-18-006).
 - The layer MUST emit an embargo-rejected event and an embargo-cancelled event
   for each entry that leaves `PROPOSED` that way, naming the entry and the actor
   whose entry recorded it.
@@ -209,22 +228,27 @@ IDs are proposals; each Task takes the next free ID in the named group.
   each proposal, one terms mark: good, bad or no mark, as § "The Marks for Each
   Decision" gives it.
 - The terms check MUST treat a vendor's fix as not ready when the vendor is not
-  at `VF` at the decision's log index.
-- The terms check MUST judge a proposal against the embargo it names as the one
-  it would replace, and as a first proposal when it names none.
+  at `VF` at the decision's log index. For a proposal, that index is the entry
+  its `ledgerPosition` names.
+- The terms check MUST judge a proposal against the embargo in force at the
+  entry its `ledgerPosition` names, and as a first proposal when none was in
+  force there. It MUST judge a proposal with no position, or a split one
+  (SYNC-18-005), as at the entry that records it.
 - The terms check MUST judge a Case Owner decision against the embargo in force
   at the decision. With no embargo in force, it MUST judge the decision on the
-  earliest open proposal as a decision on a first proposal, and MUST give no
-  mark to the decision on any other open first proposal (EP-08-001).
+  open proposal that ends earliest as a decision on a first proposal, and MUST
+  give no mark to the decision on any other open first proposal (EP-08-001).
 - The terms check MUST treat a proposal as an extension when it ends later than
   the embargo it is judged against and as a shortening when it ends earlier,
   and MUST take the time an extension adds as its end time minus that
   embargo's end time.
-- While several revisions are open, the terms check MUST give no mark to a
-  Case Owner's rejection of a revision that ends later than one it already
-  rejected (EP-08-005).
+- Among the revisions open against one embargo in force, the terms check MUST
+  mark only the Case Owner's first rejection, and MUST give no mark to any
+  later rejection among them (EP-08-005).
 - The terms check MUST treat terms as past one year when they end more than one
   year after the decision's commit stamp (VP-05-002).
+- The terms check MUST give terms past one year their table mark, overriding
+  every other row and every no-mark rule above.
 - The terms check MUST read the extension threshold from a parameter, and this
   codebase MUST set it to 30 days.
 - The terms check MUST mark terms past 90 days and within one year by the table
@@ -241,4 +265,5 @@ IDs are proposals; each Task takes the next free ID in the named group.
 - The carried-over Case Owner reject rules MUST name the terms goal.
 - The carried-over "propose shorter terms" rule MUST name the terms goal.
 - The vendor's `pec.decline` rule MUST NOT reuse the Case Owner's reject reason;
-  it stays unscored until move advice scores consent moves (#6677).
+  it gets its own reason and stays unscored until move advice scores consent
+  moves (#6677).
