@@ -997,15 +997,17 @@ groups:
       first test exceeds the worker-start ceiling that `test/support/budgets.py` names.
     rationale: >-
       A worker's peak before its first test is what importing the collected modules
-      cost it, the Vultron message classes included. Unlike a test's time it does not
-      vary with load, so a ceiling on it fails only on a real regression, such as each
-      message class compiling its own copy of the nested models again (ADR-0233). The
-      ceiling sits well above the measured figure, so adding a few types does not trip
-      it, and it is raised on purpose when the vocabulary grows.
+      cost it. Unlike a test's time it does not vary with load, so a ceiling on it fails
+      only on a real regression, such as a model built at import compiling copies of
+      its nested models again (ADR-0233); classes built on first use are ARCH-26-001's.
+      The ceiling sits well above the highest CI part's figure and is raised on purpose
+      when the vocabulary or a part's tests grow.
     verification: >-
       `test/support/test_worker_start_budget.py` checks that the report names each
-      worker's starting peak, and that a session whose starting peak exceeds a lowered
-      ceiling exits non-zero while one under it passes.
+      worker's starting peak, that a session whose starting peak exceeds a lowered
+      ceiling exits non-zero while one under it passes, and that every CI test part in
+      `.github/workflows/python-app.yml` passes `--budget-report`, without which the
+      check does not run.
     relationships:
     - rel_type: refines
       spec_id: TB-14-012

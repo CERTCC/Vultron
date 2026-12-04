@@ -3164,22 +3164,26 @@ groups:
   rationale: >-
     The validation library does not reuse the compiled code of a model with an after
     or around model validator, so each enclosing class compiled a private copy of every
-    such model it reached, and a server import held 785 MiB (ADR-0233).
+    such model it reached, and a server import held 785 MiB before the message classes
+    were built on first use (ADR-0233).
   specs:
   - id: ARCH-26-001
     priority: MUST
     kind: project
     statement: >-
-      A field typed as a Vultron model MUST validate through that model's own compiled
-      validator, not a copy compiled into the enclosing class. The rule holds for a
-      model with an after or around model validator.
+      A field typed as a `CoreRecord` or `as_Base` model MUST validate through that
+      model's own compiled validator, not a copy compiled into the enclosing class.
+      The rule holds for a model with an after or around model
+      validator.
     rationale: >-
       One compiled validator per model keeps a process's memory proportional to the
       number of model classes, not to the size of every message's object graph.
     verification: >-
       A test in `test/wire/as2/test_shared_validators.py` builds two classes with a
-      field typed as one model and checks that the process's peak memory rises by far
-      less than one copy of that model's validator per class.
+      field typed as a model that has an after model validator, and checks that
+      neither class's compiled schema holds that model's schema, only a call to the
+      model's own validator. It runs the same check over every wire activity class,
+      including those built on first use.
     lint_suppress:
     - phantom_path_ref
     adr:
@@ -3188,14 +3192,16 @@ groups:
     priority: MUST
     kind: project
     statement: >-
-      A field typed as a Vultron model MUST serialize through that model's own
-      serializer, not a copy compiled into the enclosing class.
+      A field typed as a `CoreRecord` or `as_Base` model MUST serialize through that
+      model's own serializer, not a copy compiled into the enclosing class.
     rationale: >-
       A copied serializer costs memory the same way a copied validator does, and a
       dump through the model's own serializer is the dump the model gives alone.
     verification: >-
-      A test in `test/wire/as2/test_shared_validators.py` checks that a nested model
-      dumps, with and without `by_alias`, exactly as it dumps alone.
+      A test in `test/wire/as2/test_shared_validators.py` checks that the field's
+      serialization schema calls the nested model's own serializer, with no copy of
+      that serializer in the enclosing class's schema, and that a nested model dumps,
+      with and without `by_alias`, exactly as it dumps alone.
     relationships:
     - rel_type: extends
       spec_id: ARCH-26-001

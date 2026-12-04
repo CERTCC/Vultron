@@ -62,7 +62,7 @@ The decision should state a memory budget per process that a guard can check.
 
 ---
 
-**Resolved**: 2026-12-04 — implementation tracked in #6972, #6973 (and #6958, sequenced after #6972).
+**Resolved**: 2026-12-04 — implementation tracked in #6972 and #6973; #6958 (build the message classes on first use) merged meanwhile in PR #6962, taking the server import from 786 to 365 MiB.
 
 Root cause found in planning: pydantic reuses a nested model's compiled validator except for a model with an `after`/`wrap` `model_validator`, and about 330 Vultron models have one. A prototype hook on the two base classes took the server import from 785 MiB to 234 MiB. ADR-0233 records the remedy and the rejected options (before validators, post-init hooks, reference-typed fields as a memory fix, waiting on pydantic), and leaves carrying references in place of whole objects open as a separate protocol decision. The guard is one failing check in the existing test-budget plugin, not a separate test.
 
