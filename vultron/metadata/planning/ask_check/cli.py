@@ -87,7 +87,8 @@ def _parser() -> argparse.ArgumentParser:
     return parser
 
 
-def _checker(model_call: ModelCall, root: Path) -> Checker:
+def make_checker(model_call: ModelCall, root: Path) -> Checker:
+    """The check every caller runs: both readers, with this model call and root."""
     return partial(_check, model_call=model_call, root=root)
 
 
@@ -132,7 +133,9 @@ def main(
     root: Path | None = None,
 ) -> int:
     args = _parser().parse_args(argv)
-    check = _checker(model_call or ClaudeCliModelCall(), root or repo_root())
+    check = make_checker(
+        model_call or ClaudeCliModelCall(), root or repo_root()
+    )
     if args.command == "hook":
         output = run_hook(args.event, sys.stdin.read(), check)
         if output:

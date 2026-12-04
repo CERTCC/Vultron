@@ -21,8 +21,9 @@ for "let it through, say nothing"). They are wired in ``.claude/settings.json``.
   The reply is already on screen when ``Stop`` fires, so the check cannot
   hide it: a blocked reply goes back to the agent as the ``reason``, and the
   agent posts a rewrite before the turn ends and the maintainer answers. After
-  :data:`MAX_STOP_BLOCKS` blocks in a row for one session the reply goes
-  through with a warning, so a question the agent cannot fix does not loop.
+  :data:`MAX_STOP_BLOCKS` blocks in a row for one session the next rewrite
+  goes through unchecked, with a warning, so a question the agent cannot fix
+  neither loops nor pays for a check whose verdict would be ignored.
 - ``PreToolUse`` on ``AskUserQuestion`` checks the rendered question and its
   options before the maintainer sees them; a blocked call is denied with the
   findings as the reason.
@@ -52,6 +53,11 @@ MAX_STOP_BLOCKS = 2
 
 _FENCE = re.compile(r"^\s*(```|~~~)")
 _QUESTION_LINE = re.compile(r"^\s*[*_]*Question:", re.MULTILINE)
+#: An inline code span: a run of backticks, the code, the same run again.
+_INLINE_CODE = re.compile(r"(`+)(?!`).+?(?<!`)\1")
+#: A bare URL. It ends on a character that cannot close a sentence, so the
+#: ``?`` that ends "did you read https://example.org/a?" stays in the prose.
+_URL = re.compile(r"https?://[^\s<>()\[\]`]*[^\s<>()\[\]`.,;:!?'\"]")
 
 
 class _HookPayload(BaseModel):
@@ -128,18 +134,27 @@ def _prose_lines(text: str) -> list[str]:
     return lines
 
 
+def _without_code_and_urls(paragraph: str) -> str:
+    """``paragraph`` with its inline code spans and URLs removed."""
+    return _URL.sub("", _INLINE_CODE.sub("", paragraph))
+
+
 def ends_with_question(text: str) -> bool:
     """Whether a reply asks the maintainer something.
 
     True when the reply's last paragraph outside code blocks contains a
     question mark, or any line opens a ``Question:`` block (the form a
-    sub-agent hands a decision back in).
+    sub-agent hands a decision back in). A question mark inside inline code
+    (`` `a ? b : c` ``) or a URL's query string asks nothing, so it is not
+    counted.
     """
     prose = _prose_lines(text)
     if _QUESTION_LINE.search("\n".join(prose)):
         return True
     paragraphs = "\n".join(prose).strip().split("\n\n")
-    return "?" in paragraphs[-1] if paragraphs else False
+    return (
+        "?" in _without_code_and_urls(paragraphs[-1]) if paragraphs else False
+    )
 
 
 def last_reply_from_transcript(transcript: Path) -> str:
@@ -179,7 +194,11 @@ def _with_warnings(
 def stop_hook(
     payload: StopPayload, check: Checker, state_dir: Path
 ) -> HookOutput | None:
-    """Check a reply that ends with a question; block it on any finding."""
+    """Check a reply that ends with a question; block it on any finding.
+
+    The block count is read before the check runs: a rewrite that would be
+    let through whatever the readers say costs no third check.
+    """
     reply = last_reply(payload)
     if not ends_with_question(reply):
         return None
@@ -187,19 +206,19 @@ def stop_hook(
     blocks = 0
     if payload.stop_hook_active and counter.exists():
         blocks = int(counter.read_text(encoding="utf-8").strip() or 0)
-    report = check(reply, ItemKind.QUESTION)
-    if not report.blocked:
-        counter.unlink(missing_ok=True)
-        return _with_warnings({}, report)
     if blocks >= MAX_STOP_BLOCKS:
         counter.unlink(missing_ok=True)
         output: HookOutput = {
             "systemMessage": (
-                f"ask-check: this question still fails after {blocks} rewrites"
-                " and goes through unchanged:\n" + report.render_findings()
+                f"ask-check: this question was sent back {blocks} times;"
+                " the rewrite goes through unchecked."
             )
         }
         return output
+    report = check(reply, ItemKind.QUESTION)
+    if not report.blocked:
+        counter.unlink(missing_ok=True)
+        return _with_warnings({}, report)
     state_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
     counter.write_text(str(blocks + 1), encoding="utf-8")
     return _with_warnings(

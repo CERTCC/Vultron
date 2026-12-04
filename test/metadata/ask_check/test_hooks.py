@@ -104,6 +104,18 @@ class _Check:
         ("Done.\n\n```python\nx = a ? b : c\n```", False),
         ("Is this a question?\n\n```\ncode\n```", True),
         ("", False),
+        # A ``?`` inside inline code or a URL query string asks nothing.
+        ("Done.\n\nThe guard is `x ? y : z` now.", False),
+        ("Done.\n\nSee ``a ? b`` for the rule.", False),
+        (
+            "Done.\n\nSearch https://github.com/o/r/issues?q=is%3Aopen for it.",
+            False,
+        ),
+        ("Done.\n\nSee [the list](https://example.org/a?b=1).", False),
+        # A real question beside one of them still counts.
+        ("Done.\n\nKeep `x ? y : z`, or drop it?", True),
+        ("Did you read https://example.org/a?", True),
+        ("Did you read https://example.org/a?b=1?", True),
     ],
 )
 def test_ends_with_question(text: str, expected: bool) -> None:
@@ -204,11 +216,30 @@ def test_stop_lets_question_through_after_max_rewrites(tmp_path: Path) -> None:
     last = outputs[-1]
     assert last is not None
     assert "decision" not in last
-    assert "still fails" in str(last["systemMessage"])
+    assert "goes through unchecked" in str(last["systemMessage"])
     # A fresh stop (not a rewrite) starts the count again.
     restart = _stop(first, check, tmp_path)
     assert restart is not None
     assert restart["decision"] == "block"
+
+
+def test_stop_lets_the_last_rewrite_through_without_a_check(
+    tmp_path: Path,
+) -> None:
+    # The count is read first, so the rewrite after the last block costs no
+    # check: the check runs once per block and never a third time.
+    check = _Check(_report(blocked=True))
+    first = {"last_assistant_message": QUESTION, "session_id": "s"}
+    again = {**first, "stop_hook_active": True}
+    _stop(first, check, tmp_path)
+    for _ in range(MAX_STOP_BLOCKS - 1):
+        _stop(again, check, tmp_path)
+    assert len(check.seen) == MAX_STOP_BLOCKS
+    out = _stop(again, check, tmp_path)
+    assert out is not None
+    assert "decision" not in out
+    assert len(check.seen) == MAX_STOP_BLOCKS
+    assert not (tmp_path / "s.stop-blocks").exists()
 
 
 def test_stop_pass_resets_the_count(tmp_path: Path) -> None:
