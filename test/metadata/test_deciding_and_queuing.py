@@ -36,15 +36,18 @@ def _text(path: Path) -> str:
     return path.read_text(encoding="utf-8")
 
 
-def _section(text: str, heading: str) -> str:
-    """The body of the ``##`` section whose heading starts with *heading*.
+def _section(text: str, heading: str, level: str = "##") -> str:
+    """The body of the *level* section whose heading starts with *heading*.
 
-    Whitespace is collapsed, so a phrase matches across a line wrap.
+    The section ends at the next heading of the same level. Whitespace is
+    collapsed, so a phrase matches across a line wrap.
     """
     match = re.search(
-        rf"^## {re.escape(heading)}.*?$(.*?)(?=^## |\Z)", text, re.M | re.S
+        rf"^{level} {re.escape(heading)}.*?$(.*?)(?=^{level} |\Z)",
+        text,
+        re.M | re.S,
     )
-    assert match, f"no `## {heading}` section"
+    assert match, f"no `{level} {heading}` section"
     return " ".join(match.group(1).split())
 
 
@@ -386,12 +389,6 @@ class TestEpicRunRelaysFilterFirst:
 SKILLS = REPO_ROOT / ".agents" / "skills"
 
 
-def _between(text: str, start: str, end: str) -> str:
-    """The text from heading *start* up to heading *end*, whitespace collapsed."""
-    begin = text.index(start)
-    return " ".join(text[begin : text.index(end, begin)].split())
-
-
 @pytest.mark.spec("PAD-21-007")
 class TestPlansAreQueuedNotApproved:
     """``work-epic-tasks``, ``bugfix`` and ``plan-issue`` post a plan and proceed.
@@ -421,6 +418,7 @@ class TestPlansAreQueuedNotApproved:
             "plan-issue/SKILL.md",
             "plan-issue/idea.md",
             "plan-issue/concern.md",
+            "plan-issue/epic.md",
         ],
     )
     def test_no_skill_waits_for_plan_approval(self, path: str) -> None:
@@ -449,42 +447,56 @@ class TestPlansAreQueuedNotApproved:
         assert gap in step
         assert 'Park only the builds a "no" would throw away' in step
 
+    def test_an_exclusion_the_user_may_want_reversed_is_queued(self) -> None:
+        steps = _epic_run_steps()
+        assert "want reversed is a plan gap: queue it" in steps["1"]
+        assert "Ask only if the user could plausibly" not in steps["1"]
+        assert "the user could plausibly want reversed is queued" in steps["3"]
+
     def test_a_mid_run_scope_change_is_queued_not_asked(self) -> None:
         step = _epic_run_steps()["5"]
         assert "queue it as in step 3 and keep going" in step
         assert "Ask the user before any scope change" not in step
+        assert "a scope change, queued as in step 3" in step
+        assert "Do not work it without asking" not in step
 
     def test_bugfix_posts_its_briefing_and_proceeds(self) -> None:
-        phase = _between(
-            _text(SKILLS / "bugfix" / "SKILL.md"),
-            "## Phase 3",
-            "## Phase 4",
-        )
-        assert "then go on to Phase 4. Do not wait for a confirmation" in phase
-        assert "a comment on the issue" in phase
-        assert "fix that departs from the issue" in phase
+        text = _text(SKILLS / "bugfix" / "SKILL.md")
+        phase = _section(text, "Phase 3")
+        for phrase in [
+            "then go on to Phase 4. Do not wait for a confirmation",
+            "a comment on the issue",
+            "**Queued** — each gap in the plan that the queue test",
+            "Every kind the queue test names is queued",
+            "fix that departs from the issue",
+            "changes what other actors receive beyond what the issue asked",
+            "also holds its PR in draft",
+            'wait only when a "no" would throw away most of the fix',
+        ]:
+            assert phrase in phase
         assert (
-            "changes what other actors receive beyond what the issue asked"
-            in (phase)
-        )
-        assert (
-            'wait only when a "no" would throw away most of the fix' in phase
+            "Implementation waits for the Phase 3 briefing to be posted, not "
+            "for a reply to it" in _section(text, "Constraints")
         )
 
     def test_plan_issue_posts_its_plan_and_the_docs_pr_is_the_review(
         self,
     ) -> None:
-        phase = _between(
-            _text(SKILLS / "plan-issue" / "SKILL.md"),
-            "### Phase 4",
-            "### Phase 5",
+        phase = _section(
+            _text(SKILLS / "plan-issue" / "SKILL.md"), "Phase 4", level="###"
         )
-        assert "**Post conclusions and proceed**" in phase
-        assert (
-            "start Phase 5 without waiting: the docs PR is the review" in phase
-        )
-        assert 'replaces `grill-me`\'s "Confirm conclusions"' in phase
+        for phrase in [
+            "**Post conclusions and proceed**",
+            "start Phase 5 without waiting: the docs PR is the review",
+            'replaces `grill-me`\'s "Confirm conclusions"',
+            "A choice the plan makes that the conversation did not settle goes "
+            "through the queue test",
+        ]:
+            assert phrase in phase
         for companion in ("idea.md", "concern.md"):
             text = " ".join(_text(SKILLS / "plan-issue" / companion).split())
             assert "**Post conclusions**" in text
             assert "The docs PR is the review" in text
+        epic = " ".join(_text(SKILLS / "plan-issue" / "epic.md").split())
+        assert "Phases A and B are the interview" in epic
+        assert "post the final plan and proceed" in epic

@@ -443,6 +443,9 @@ class TestWorkEpicTasksSkill:
         steps = _skill_steps()
         assert "claim-epic.sh" in steps["3"]
         assert "before any build starts" in steps["3"]
+        # the plan is posted first, and the claim follows it
+        posted = steps["3"].index("comment on the Epic")
+        assert posted < steps["3"].index("claim-epic.sh")
         assert "claim-epic.sh" not in steps["4"]
 
     @pytest.mark.spec("PAD-19-010")

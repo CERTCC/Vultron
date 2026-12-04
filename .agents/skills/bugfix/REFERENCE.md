@@ -40,7 +40,7 @@ grep -rn "<root-cause signature>" vultron/ test/
 
 ## Escalation Pattern
 
-When analysis surfaces additional related issues beyond the confirmed scope,
+When analysis surfaces additional related issues beyond the briefing's scope,
 file each as a new Bug-type GitHub issue. Do not pursue them in the current run.
 This is for genuinely separate defects. A sibling of *this* bug that the fix
 leaves undone is not separate: fix it here, or hold the PR (unattended DEFER is

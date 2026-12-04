@@ -187,11 +187,13 @@ concrete evidence, in whatever order reads best:
 - **Queued** — each gap in the plan that the queue test
   (`deciding-and-queuing.md` § 2) sends to the user, or "none."
 
-Two kinds of gap are queued. One is a fix that departs from the issue: it
-does more or less than the issue asks, or it fixes a different behavior. The
-other is a fix that changes what other actors receive beyond what the issue
-asked. When the bug is a spec-vs-code conflict, the gap is which behavior is
-right, not which text to change. Raise each one now
+Every kind the queue test names is queued; two come up most in a bug fix.
+One is a fix that departs from the issue: it does more or less than the issue
+asks, or it fixes a different behavior. The other is a fix that changes what
+other actors receive beyond what the issue asked. A fix that changes a spec,
+note or ADR also holds its PR in draft (`deciding-and-queuing.md` § 7).
+When the bug is a spec-vs-code conflict, the gap is which behavior is right,
+not which text to change. Raise each one now
 (`completeness-doctrine.md` § "Ask, Then Finish"), build your recommended
 choice, and list it as queued under "Decisions I made" in the PR body. Stop and
 wait only when a "no" would throw away most of the fix, as when the

@@ -37,7 +37,8 @@ Load the Epic's open children
 - The Epic is already assigned: another epic run holds it, or one stopped
   without releasing it. **Refuse** and tell the user. A human releases an
   abandoned claim with `release-epic.sh` (the sweeper flags it `stale-claim`).
-- More than 10 Tasks: ask permission before continuing.
+- More than 10 Tasks: ask permission before continuing. This stop stays: a
+  "no" would throw away the whole run (`deciding-and-queuing.md` § 6).
 - Bug: look quickly. Easy and self-contained → plan it with `bugfix`. Depends
   on a large decision → ask the user how to proceed.
 - Claimed/assigned, `stale-claim`, `needs-info`, `ready-for-human`, blocked
@@ -76,8 +77,9 @@ and an interruption changes the plan from that point on.
 Put the plan's own gaps through the queue test (`deciding-and-queuing.md`
 § 2). Each of these departs from the Epic's scope, so it is queued:
 
-- an open Epic child left out of the plan, other than an exclusion step 1
-  names;
+- an open Epic child left out of the plan, other than one step 1's rules
+  exclude outright; an exclusion the user could plausibly want reversed is
+  queued too;
 - an issue added to the plan that is not a child of the Epic;
 - a reworded criterion.
 
@@ -220,9 +222,10 @@ that does not depend on them; stop only when every path needs the user.
   is a departure from scope: queue it as in step 3 and keep going.
 - **New Concern/Idea/Bug from a sub-agent:** it is filed under the Epic by the
   normal rules. A Concern that is one question this run could have asked
-  instead goes in the report as a filed question. Do not work it without
-  asking. If it blocks an original task, say so plainly and let the user
-  choose whether to add it to the plan.
+  instead goes in the report as a filed question. Do not work it in this run:
+  adding it to the plan is a scope change, queued as in step 3. If it blocks
+  an original task, say so plainly in the queued item and park only that
+  task.
 
 ### 6. Report
 

@@ -4,7 +4,10 @@
 
 Before decomposing, research the Epic against the current codebase and
 present a validation brief — do not ask the user to answer these questions;
-answer them yourself first, then confirm.
+answer them yourself first. Phases A and B are the interview: the user is
+present and engaged, so their questions are part of the conversation, not a
+plan stop. Once it closes, post the final plan and proceed (`SKILL.md`
+Phase 4, step 5); the docs PR is the review.
 
 Research and present findings on:
 
