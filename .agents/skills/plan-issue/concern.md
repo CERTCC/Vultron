@@ -22,7 +22,7 @@ concern]." Offer: (a) close as resolved, (b) recharacterize and continue,
 one decision with a clear recommended answer (which of two behaviors, which
 conflicting statement wins), skip the conversation: open the brief with that
 one question and your recommendation, per `asking-the-user.md`. On the
-answer, go straight to Confirm conclusions with the plan it implies. Use the
+answer, go straight to Post conclusions with the plan it implies. Use the
 full conversation only when the answer opens further questions.
 
 **Conversation** — Walk through the concern bottom-up. Ask clarifying
@@ -40,9 +40,10 @@ questions:
 Signal the transition with "I think we're almost there — here's what I
 have so far. Got more?" rather than declaring done unilaterally.
 
-**Confirm conclusions** — After the conversation closes, propose the full
-plan: what to implement, which docs to update, whether an ADR is warranted.
-These are proposals to confirm, not new questions.
+**Post conclusions** — After the conversation closes, post the full plan
+(what to implement, which docs to update, whether an ADR is warranted) and
+proceed without waiting (`SKILL.md` Phase 4, step 5). The docs PR is the
+review.
 
 ## Docs Output
 
