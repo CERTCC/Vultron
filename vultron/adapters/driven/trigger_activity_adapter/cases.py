@@ -277,6 +277,7 @@ class _CasesMixin:
         *,
         in_reply_to: str | None,
         at: datetime,
+        id_: str | None = None,
     ) -> str:
         """Create and persist an ``Announce(VulnerabilityCase)`` activity.
 
@@ -321,6 +322,7 @@ class _CasesMixin:
             to=to,
             in_reply_to=in_reply_to,
             at=at,
+            **({"id_": id_} if id_ is not None else {}),
         )
         # One transaction, so a body that cannot be signed leaves no stored,
         # unsealed Announce behind (SIG-01-001).

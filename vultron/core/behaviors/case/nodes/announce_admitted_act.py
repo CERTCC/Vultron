@@ -45,7 +45,7 @@ from vultron.core.behaviors.act_key_ports import (
     act_value,
 )
 from vultron.core.behaviors.act_keys import CASE_ID
-from vultron.core.behaviors.helpers.emit import _EmitSingleActivityBase
+from vultron.core.behaviors.helpers.emit import _EmitToEachRecipientBase
 from vultron.core.behaviors.received_request import ReceivedRequestInputMixin
 from vultron.core.models.activity_ids import derived_activity_id
 from vultron.errors import VultronValidationError, VultronWiringError
@@ -55,7 +55,7 @@ ANNOUNCE_ADMITTED_ACT_KIND = "announce-admitted-act"
 
 
 class EmitAnnounceAdmittedActNode(
-    ReceivedRequestInputMixin, _EmitSingleActivityBase
+    ReceivedRequestInputMixin, _EmitToEachRecipientBase
 ):
     """Send ``Announce(<the admitted act>)`` to the actors it concerns.
 
@@ -63,7 +63,8 @@ class EmitAnnounceAdmittedActNode(
     ``actor``, the admitted act is the ``object`` and the ``inReplyTo``,
     the case is the ``context``, and the id is derived from the act
     (:meth:`announce_id`).  Subclasses name the recipients in
-    :meth:`_recipients`.  The admitted act is the received activity on the
+    :meth:`_recipients`, and the shared per-recipient emit sends one
+    ``Announce`` to each (ADR-0232).  The admitted act is the received activity on the
     blackboard by default; a use whose act is not the one received
     overrides :meth:`_admitted_act_id`.  The case is read from ``/case_id``
     (BTND-01-008).
@@ -74,7 +75,7 @@ class EmitAnnounceAdmittedActNode(
     """
 
     INPUT_PORTS: dict[str, PortInformation] = {
-        **_EmitSingleActivityBase.INPUT_PORTS,
+        **_EmitToEachRecipientBase.INPUT_PORTS,
         **act_key_ports(CASE_ID),
     }
 
@@ -97,10 +98,6 @@ class EmitAnnounceAdmittedActNode(
             ANNOUNCE_ADMITTED_ACT_KIND, act_id, recipient
         )
 
-    def _recipients(self) -> list[str]:
-        """The actors the announcement goes to; subclasses implement it."""
-        raise NotImplementedError
-
     def _admitted_act_id(self) -> str:
         """The id of the act announced: by default, the act received.
 
@@ -115,10 +112,11 @@ class EmitAnnounceAdmittedActNode(
             )
         return act_id
 
-    def _announce_to(self, act_id: str, recipient: str) -> tuple[str, str]:
-        """Build and store the ``Announce`` of *act_id* to *recipient* alone."""
+    def _build_to(self, recipient: str) -> tuple[str, str]:
+        """Build and store the ``Announce`` of the act to *recipient* alone."""
         assert self.actor_id is not None
         assert self.trigger_activity_factory is not None
+        act_id = self._admitted_act_id()
         return self.trigger_activity_factory.announce_admitted_act(
             admitted_act_id=act_id,
             case_id=act_value(self, CASE_ID, str),
@@ -128,20 +126,16 @@ class EmitAnnounceAdmittedActNode(
             at=self._require_act_instant(),
         )
 
-    def _build_all(self) -> list[tuple[str, str]]:
-        """One ``Announce`` to each recipient, a recipient named twice once.
+    def _no_recipient(self) -> list[tuple[str, str]]:
+        """Refused: an announcement names at least one recipient.
 
         Raises:
             VultronValidationError: No recipient is named.
         """
-        act_id = self._admitted_act_id()
-        recipients = list(dict.fromkeys(self._recipients()))
-        if not recipients:
-            raise VultronValidationError(
-                f"{self.name}: the announcement of '{act_id}' names no"
-                " recipient"
-            )
-        return [self._announce_to(act_id, r) for r in recipients]
+        raise VultronValidationError(
+            f"{self.name}: the announcement of '{self._admitted_act_id()}'"
+            " names no recipient"
+        )
 
     def _on_success(self, activity_id: str, activity_blob: str) -> None:
         self.logger.info(

@@ -473,10 +473,6 @@ _DECLARED_DOMAIN_CATCHES: dict[str, tuple[int, str]] = {
         1,
         f"the sender's standing cannot be read: {_FAIL}",
     ),
-    "vultron/core/behaviors/case/nodes/update.py": (
-        1,
-        f"the broadcast's build refuses the case: {_FAIL} (BT-14-001)",
-    ),
     "vultron/core/behaviors/embargo/nodes/activation_commit.py": (
         2,
         f"the embargo lifecycle refuses the activation: {_FAIL}",

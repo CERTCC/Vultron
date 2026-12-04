@@ -1045,12 +1045,6 @@ KNOWN_PER_ACT_PARAMETERS: Mapping[str, int] = MappingProxyType(
         "vultron/core/behaviors/case/suggest_actor_tree/recommend.py::create_recommend_actor_to_case_received_tree::recommended_id": 6586,
         "vultron/core/behaviors/case/suggest_actor_tree/recommend.py::create_recommend_actor_to_case_received_tree::recommender_id": 6586,
         "vultron/core/behaviors/case/suggest_actor_tree/recommend.py::create_recommend_actor_to_case_received_tree::suggested_roles": 6586,
-        "vultron/core/behaviors/case/update_support.py::broadcast_case_update::actor_id": 6586,
-        "vultron/core/behaviors/case/update_support.py::broadcast_case_update::case_id": 6586,
-        "vultron/core/behaviors/case/update_support.py::broadcast_case_update::excluded_actor_ids": 6586,
-        # #6726: the act's immediate cause (RF-08-005); as #6464's
-        #   request_id, a tick-time value helper with no key to read
-        "vultron/core/behaviors/case/update_support.py::broadcast_case_update::in_reply_to": 6586,
         # #6587: Every case trigger-tree factory declares its tree's inputs
         #   and takes no per-act value
         "vultron/core/behaviors/case/actor_trigger_trees.py::_actor_recommendation_answer_trigger_bt::case_actor_id": 6587,

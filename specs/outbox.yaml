@@ -498,6 +498,88 @@ groups:
       sender. See ADR-0109.
     adr:
     - ADR-0109
+  - id: OX-08-005
+    priority: MUST
+    kind: protocol
+    stories:
+    - story_2022_023
+    - story_2022_026
+    statement: >-
+      Every activity an actor sends MUST name exactly one actor in `to`.
+    rationale: >-
+      Every message is point to point, with the CASE_MANAGER as the hub. A recipient
+      that sees the other addressees learns who else was told, which a removed or
+      closed participant must not. One addressee also gives each delivery, retry and
+      refusal one actor to answer for. A collection, such as a case's participants,
+      is not an actor. See ADR-0232.
+    adr:
+    - ADR-0232
+    verification: >-
+      `test/adapters/test_outbox_point_to_point.py` asserts that the seal refuses
+      an activity with two `to` entries or a participants collection in `to`;
+      `test/adapters/driven/trigger_activity_adapter/test_sealed_body_audit.py`
+      asserts that every trigger-port method seals a body with one `to` entry.
+  - id: OX-08-006
+    priority: MUST
+    kind: protocol
+    stories:
+    - story_2022_023
+    - story_2022_026
+    statement: >-
+      Every activity an actor sends MUST leave `cc`, `bto`, `bcc` and `audience`
+      empty.
+    rationale: >-
+      Only `to` addresses a Vultron recipient (HP-01-005, ADR-0109). An entry in
+      another addressing field reaches an actor that has no standing to act on the
+      message, or names an actor that is never sent it. See ADR-0232.
+    adr:
+    - ADR-0232
+    verification: >-
+      `test/adapters/test_outbox_point_to_point.py` asserts that the seal refuses
+      an activity with an entry in each of these fields.
+  - id: OX-08-007
+    priority: MUST
+    kind: protocol
+    stories:
+    - story_2022_023
+    - story_2022_026
+    statement: >-
+      A sender MUST send a message meant for several actors as one activity to each
+      actor, each with an id derived from the act and that actor.
+    rationale: >-
+      One activity per recipient keeps OX-08-005. The derived id lets a re-run of the
+      act rebuild the same activity for each recipient, so the outbox queues each once
+      and the receiver drops a copy it already holds (ID-04-004, OX-06-002). See
+      ADR-0232.
+    adr:
+    - ADR-0232
+    relationships:
+    - rel_type: refines
+      spec_id: OX-08-005
+    verification: >-
+      `test/core/behaviors/case/nodes/test_broadcast_case_update.py` asserts that
+      the case-update broadcast sends one `Announce` to each participant, under
+      distinct derived ids that a re-run queues once.
+  - id: OX-08-008
+    priority: MUST
+    kind: project
+    statement: >-
+      `seal_outbound_body` MUST raise `VultronOutboundAddressingError` for an
+      activity that breaks OX-08-005 or OX-08-006.
+    rationale: >-
+      Every outbound body is sealed before it is queued (VM-08-003), whoever built
+      it, so the seal is the one place that catches every sender. A raise names the
+      sender's defect, and nothing badly addressed reaches an outbox. See ADR-0232.
+    adr:
+    - ADR-0232
+    relationships:
+    - rel_type: implements
+      spec_id: OX-08-005
+    - rel_type: implements
+      spec_id: OX-08-006
+    verification: >-
+      `test/adapters/test_outbox_point_to_point.py` asserts the raise and that
+      nothing is sealed.
 - id: OX-09
   title: Outbox Monitor Efficiency
   rationale: >-
