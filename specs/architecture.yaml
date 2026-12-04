@@ -3154,3 +3154,73 @@ groups:
       spec_id: ARCH-25-010
     adr:
     - ADR-0211
+- id: ARCH-26
+  title: Validation Code Is Compiled Once per Model
+  description: >-
+    How a field typed as a Vultron model is validated and serialized: through the
+    model's own compiled code, not a copy compiled into each enclosing class. These
+    rules govern memory and compilation only; what a message field holds (a whole
+    object, a typed reference or a URI) is ARCH-25-009's and ADR-0198's subject.
+  rationale: >-
+    The validation library does not reuse the compiled code of a model with an after
+    or around model validator, so each enclosing class compiled a private copy of every
+    such model it reached, and a server import held 785 MiB (ADR-0233).
+  specs:
+  - id: ARCH-26-001
+    priority: MUST
+    kind: project
+    statement: >-
+      A field typed as a Vultron model MUST validate through that model's own compiled
+      validator, not a copy compiled into the enclosing class. The rule holds for a
+      model with an after or around model validator.
+    rationale: >-
+      One compiled validator per model keeps a process's memory proportional to the
+      number of model classes, not to the size of every message's object graph.
+    verification: >-
+      A test in `test/wire/as2/test_shared_validators.py` builds two classes with a
+      field typed as one model and checks that the process's peak memory rises by far
+      less than one copy of that model's validator per class.
+    lint_suppress:
+    - phantom_path_ref
+    adr:
+    - ADR-0233
+  - id: ARCH-26-002
+    priority: MUST
+    kind: project
+    statement: >-
+      A field typed as a Vultron model MUST serialize through that model's own
+      serializer, not a copy compiled into the enclosing class.
+    rationale: >-
+      A copied serializer costs memory the same way a copied validator does, and a
+      dump through the model's own serializer is the dump the model gives alone.
+    verification: >-
+      A test in `test/wire/as2/test_shared_validators.py` checks that a nested model
+      dumps, with and without `by_alias`, exactly as it dumps alone.
+    relationships:
+    - rel_type: extends
+      spec_id: ARCH-26-001
+    lint_suppress:
+    - phantom_path_ref
+    adr:
+    - ADR-0233
+  - id: ARCH-26-003
+    priority: MUST
+    kind: project
+    statement: >-
+      Each model validator of a model validated as a field MUST run exactly once per
+      instance, as it does when the model is validated alone.
+    rationale: >-
+      Sharing compiled code must not change behavior. A validator run twice can reject
+      a valid object or duplicate a side effect, and one skipped admits an invalid
+      object.
+    verification: >-
+      A test in `test/wire/as2/test_shared_validators.py` counts the calls of an after
+      model validator on a model nested one and two levels deep, and checks one call
+      per instance.
+    relationships:
+    - rel_type: refines
+      spec_id: ARCH-26-001
+    lint_suppress:
+    - phantom_path_ref
+    adr:
+    - ADR-0233

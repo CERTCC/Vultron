@@ -937,8 +937,9 @@ groups:
       timeout leaves room for the twofold stretch a loaded host gives a test.
       The cheap fix comes first: a shared setup, one render, an in-process
       call. A test that still cannot fit leaves the local gates and stays in
-      CI, so no check is lost. The budget report is advisory, never a red
-      build: a time varies with load, so a time check would fail at random.
+      CI, so no check is lost. The per-test report is advisory, never a red
+      build: a time varies with load, so a time check would fail at random. The
+      one red check is a worker's starting memory (TB-14-015), which does not.
       A test is judged on its file run alone under `-n 0`, and an agent that
       meets an `OVER` line for a test confirms it that way, then fixes the
       test or files an issue for it.
@@ -988,6 +989,30 @@ groups:
     relationships:
     - rel_type: refines
       spec_id: TB-14-012
+  - id: TB-14-015
+    priority: MUST
+    kind: project
+    statement: >-
+      A CI test part MUST fail when any test process's peak resident memory before its
+      first test exceeds the worker-start ceiling that `test/support/budgets.py` names.
+    rationale: >-
+      A worker's peak before its first test is what importing the collected modules
+      cost it, the Vultron message classes included. Unlike a test's time it does not
+      vary with load, so a ceiling on it fails only on a real regression, such as each
+      message class compiling its own copy of the nested models again (ADR-0233). The
+      ceiling sits well above the measured figure, so adding a few types does not trip
+      it, and it is raised on purpose when the vocabulary grows.
+    verification: >-
+      `test/support/test_worker_start_budget.py` checks that the report names each
+      worker's starting peak, and that a session whose starting peak exceeds a lowered
+      ceiling exits non-zero while one under it passes.
+    relationships:
+    - rel_type: refines
+      spec_id: TB-14-012
+    lint_suppress:
+    - phantom_path_ref
+    adr:
+    - ADR-0233
 - id: TB-15
   title: Test Starting Points on the Scenario Tree
   specs:
