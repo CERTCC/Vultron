@@ -616,10 +616,9 @@ groups:
     - ADR-0216
     statement: >-
       Each generated action rule MUST carry the role that case advice gives its
-      option. For an RM or CS option, that role is the vendor. For an EM option,
-      it is
-      the role that `EM_TRIGGER_ROLES` gives the trigger, or any role when that
-      table names none.
+      option. For an RM or CS option, that role is the vendor. For an EM option, it is
+      the role that `EM_TRIGGER_ROLES` gives the trigger, or any role when that table
+      names none.
     rationale: >-
       An RM or CS option names the vendor whose state it changes, and an EM
       option the participant who may take it. A generated rule with another role
@@ -641,9 +640,8 @@ groups:
       spec_id: SHD-05-008
     rationale: >-
       An option with no band has no verdict to group, such as a PEC option while
-      case advice has no PEC options (#6677). An authored rule for such an
-      option is
-      an unscored rule, never an agreement.
+      case advice has no PEC options (#6677). An authored rule for such an option is an
+      unscored rule, never an agreement.
     verification: >-
       A test asserts that the option of each generated rule is an option that
       case advice lists with a band, and that no generated rule names a PEC
@@ -658,10 +656,9 @@ groups:
       matches MUST name the action by its member of `Actions`.
     rationale: >-
       A CVD action such as monitoring for attacks makes no option and has no
-      band, and a publication makes an option only where its event has not yet
-      happened
-      (SHD-05-024), so the legacy action name is the one name that holds at
-      every position.
+      band, and a publication makes an option only where its event has not yet happened
+      (SHD-05-024), so the legacy action name is the one name that holds at every
+      position.
     verification: >-
       A test asserts that the action of each authored rule is either an option
       name that case advice can list or a member of `Actions`, and that each
@@ -920,8 +917,7 @@ groups:
       spec_id: SHD-05-007
     rationale: >-
       A live case can have vendors that an option helps and vendors that it
-      harms. Comparing with the matched vendor's own band shows a trade-off
-      option as an
+      harms. Comparing with the matched vendor's own band shows a trade-off option as an
       agreement for one vendor and a rule disagreement for another.
     verification: >-
       A dashboard test opens a two-vendor case with a trade-off option that a rule
@@ -942,9 +938,8 @@ groups:
     verification: >-
       A dashboard test opens a case at the #6492 extension position and asserts
       the page flags the rule disagreement. A second opens a case at a position
-      where a known rule names an action whose option the state machines do not
-      allow, and
-      asserts the page flags the misplaced rule.
+      where a known rule names an action whose option the state machines do not allow,
+      and asserts the page flags the misplaced rule.
   - id: SHD-06-004
     priority: MUST
     kind: project

@@ -86,7 +86,7 @@ Do not edit by hand: change the {sources}, then re-run the command.
 """
 
 
-_FROM_ADVICE = "move advice and the authored action rules"
+_FROM_ADVICE = "case advice and the authored action rules"
 
 _NONE = "—"
 
@@ -142,11 +142,11 @@ def generated_rules_markdown(
         for c in conditionals
     ]
     return (
-        f"{_header('move advice')}\n"
+        f"{_header('case advice')}\n"
         "### Generated rules\n\n"
-        f"{_table(('Move', 'Role', 'Band', 'Forced', 'Positions'), rule_rows)}"
+        f"{_table(('Option', 'Role', 'Band', 'Forced', 'Positions'), rule_rows)}"
         "\n\n### Conditional verdicts\n\n"
-        f"{_table(('Move', 'Role', 'Position', 'Band by history'), conditional_rows)}\n"
+        f"{_table(('Option', 'Role', 'Position', 'Band by history'), conditional_rows)}\n"
     )
 
 
@@ -219,8 +219,8 @@ def comparison_markdown(report: ComparisonReport) -> str:
         f"{_table(header, _result_rows(report.rules, flagged_only=True))}"
         "\n\n### Every result, rule by rule\n\n"
         f"{_table(header, _result_rows(report.rules, flagged_only=False))}"
-        "\n\n### Unclaimed moves\n\n"
-        f"{_table(('Move', 'Where'), unclaimed_rows)}\n"
+        "\n\n### Unclaimed options\n\n"
+        f"{_table(('Option', 'Where'), unclaimed_rows)}\n"
     )
 
 
@@ -285,7 +285,7 @@ def authored_table_markdown(rules: Sequence[AuthoredRule]) -> str:
         "Action",
         "Reason",
         "Desiderata",
-        "Move",
+        "Option",
     )
     return f"{_header('authored action rules')}\n{_table(header, rows)}\n"
 

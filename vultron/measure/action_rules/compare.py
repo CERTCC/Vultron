@@ -75,7 +75,7 @@ class ResultKind(StrEnum):
     RULE_DISAGREEMENT = "rule disagreement"
     MISPLACED_RULE = "misplaced rule"
     UNSCORED_RULE = "unscored rule"
-    UNCLAIMED_MOVE = "unclaimed move"
+    UNCLAIMED_MOVE = "unclaimed option"
 
 
 #: The results the case shadow tool and the docs page flag: an authoring
