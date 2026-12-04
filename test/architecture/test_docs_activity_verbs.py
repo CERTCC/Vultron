@@ -97,10 +97,11 @@ _ACTIVITIES_ROOT = (
 )
 
 # ``class _RmCloseReportActivity(as_Reject):`` -> ("_RmCloseReportActivity", "as_Reject")
-# The AS2 base is the last one; a mixin such as ``RepliesToObject`` may come
-# before it.
+# The AS2 base is the last one; mixins such as ``DeferredBuild`` and
+# ``RepliesToObject`` may come before it, and the formatter may wrap the bases
+# onto their own lines.
 _CLASS_DECL = re.compile(
-    r"^class (\w+Activity)\((?:\w+, )*(as_\w+)\)", re.MULTILINE
+    r"^class (\w+Activity)\(\s*(?:\w+,\s*)*(as_\w+),?\s*\)", re.MULTILINE
 )
 
 # Every activity class declaration, whatever its bases. Used to prove
@@ -219,8 +220,10 @@ def _doc_name(class_name: str) -> str:
 def _class_verbs() -> dict[str, str]:
     """Map the doc-facing activity name to the ``as:Verb`` its class subclasses."""
     verbs: dict[str, str] = {}
+    # Filter on ``class `` rather than ``(as_``: with a mixin first, the AS2
+    # base no longer follows the parenthesis.
     for _, source in _corpus.sources_mentioning(
-        "(as_", under=_ACTIVITIES_ROOT
+        "class ", under=_ACTIVITIES_ROOT
     ):
         for class_name, base in _CLASS_DECL.findall(source):
             verbs[_doc_name(class_name)] = base.replace("as_", "as:")
@@ -352,10 +355,9 @@ def test_class_and_pattern_verbs_agree() -> None:
 def test_class_verb_map_covers_every_activity_class() -> None:
     """Every activity class declaration must land in the map.
 
-    ``_CLASS_DECL`` matches an ``(as_X)`` base, last, on one physical line,
-    after any mixins.  A mixin after it (``class _FooActivity(as_Create,
-    SomeMixin)``) or a formatter-wrapped
-    declaration would not match, dropping that activity from the map — and,
+    ``_CLASS_DECL`` matches an ``(as_X)`` base, last, after any mixins, on
+    one line or wrapped by the formatter.  A mixin after it
+    (``class _FooActivity(as_Create, SomeMixin)``) would not match, dropping that activity from the map — and,
     because an unmapped name is skipped rather than reported, silently
     unchecking every pairing the docs assert for it.  Asserting equality rather
     than a floor makes that loss loud (DF-09-009 applies the same reasoning to
