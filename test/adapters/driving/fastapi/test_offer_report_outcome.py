@@ -153,6 +153,45 @@ def test_a_cc_only_copy_leaves_only_a_receipt_stub(
     assert vendor_dl.outbox_list() == []
 
 
+@pytest.mark.spec("HP-01-005")
+@pytest.mark.spec("CLP-10-018")
+@pytest.mark.parametrize("field", ["bto", "bcc", "audience"])
+def test_a_copy_naming_the_receiver_only_outside_to_is_refused(
+    vendor_dl: SqliteDataLayer, field: str
+) -> None:
+    """Only ``to`` addresses a Vultron recipient, so a receiver named only
+    in ``bto``, ``bcc`` or ``audience`` holds a misaddressed copy and
+    refuses it like a ``cc``-only one (ADR-0232 rule 4, HP-01-005)."""
+    offer = rm_submit_report_activity(
+        make(as_VulnerabilityReport, id_=_REPORT_ID, name="r", content="c"),
+        to=_OTHER,
+        actor=_FINDER,
+        id_=_OFFER_ID,
+        at=authored_at(),
+    )
+    body = delivered_body(offer)
+    body[field] = [_VENDOR]
+
+    outcome = process_payload(
+        body,
+        FastAPIIngressAdapter(dl=vendor_dl),
+        FastAPIDispatchAdapter(
+            dl=vendor_dl, actor_id=_VENDOR, dispatcher=make_dispatcher()
+        ),
+        received_outcome_port=FastAPIReceivedOutcomePort(vendor_dl),
+        arrived_at=SystemClock().now(),
+    )
+
+    assert outcome.status is InboxOutcomeStatus.REJECTED, (
+        outcome.failure_reason
+    )
+    assert "HP-01-005" in (outcome.failure_reason or "")
+    assert _record(vendor_dl).is_receipt_stub
+    assert vendor_dl.read(_REPORT_ID) is None
+    assert vendor_dl.get_all("VulnerabilityCase") == []
+    assert vendor_dl.outbox_list() == []
+
+
 @pytest.mark.spec("CM-15-002")
 @pytest.mark.spec("CM-15-005")
 @pytest.mark.spec("CLP-10-073")

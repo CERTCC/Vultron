@@ -214,10 +214,23 @@ def _entries(value: object) -> list[object]:
     return [value]
 
 
+#: The AS2 public collection, in each spelling AS2 allows: an audience, not
+#: an actor.
+AS2_PUBLIC_ADDRESSES: frozenset[str] = frozenset(
+    {"https://www.w3.org/ns/activitystreams#Public", "as:Public", "Public"}
+)
+
+
 def _address(entry: object) -> str | None:
-    """The id an addressing entry names: the string, or an object's id."""
+    """The id an addressing entry names: the string, or an object's id.
+
+    A ``Link`` names no actor: delivery reads an entry's id, never its
+    ``href``, so a Link would be delivered to the link's own id.
+    """
     if isinstance(entry, str):
         return entry
+    if getattr(entry, "href", None) is not None:
+        return None
     entry_id = getattr(entry, "id_", None)
     return entry_id if isinstance(entry_id, str) else None
 
@@ -254,7 +267,9 @@ def require_point_to_point(activity: BaseModel, activity_id: str) -> None:
                 f" names no actor ({entry!r}) (OX-08-005, ADR-0232).",
                 activity_id=activity_id,
             )
-        if participants_collection_case_id(address):
+        if address in AS2_PUBLIC_ADDRESSES or participants_collection_case_id(
+            address
+        ):
             raise VultronOutboundAddressingError(
                 f"Outbound activity '{activity_id}' is addressed to the"
                 f" collection '{address}', not to an actor. Send one"

@@ -111,10 +111,13 @@ class BroadcastCaseUpdateNode(
         """The id of *sender*'s case copy caused by *cause*, to *recipient*.
 
         One ``Announce`` per sender, cause and participant (ID-04-004): a
-        redelivery of the act rebuilds the same copy for each, so the outbox
+        re-run of the act rebuilds the same copy for each, so the outbox
         queues each once (OX-06-002), and two CASE_MANAGERs announcing
         after one act, across a handoff, never share an id.  *cause* is
         the act the copy follows, or the act's instant when it follows none.
+        That fallback is stable only across a replay of the stored act, which
+        keeps its instant; every tree that runs this node today follows an
+        act, so none reaches it.
         """
         return derived_activity_id(
             CASE_UPDATE_ANNOUNCE_KIND, sender, cause, recipient

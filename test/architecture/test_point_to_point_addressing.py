@@ -34,7 +34,6 @@ checked, by
 
 import ast
 import importlib
-import inspect
 import pkgutil
 from pathlib import Path
 
@@ -152,9 +151,16 @@ def test_only_the_per_recipient_emit_overrides_build_all() -> None:
     }, overriding
     per_recipient = _subclasses(_EmitToEachRecipientBase)
     assert per_recipient, "the per-recipient emit has users"
-    for cls in per_recipient:
-        if inspect.isabstract(cls):
-            continue
-        assert "_build_to" in {
-            name for klass in cls.__mro__ for name in vars(klass)
-        }, cls
+    leaves = [
+        cls
+        for cls in per_recipient
+        if not any(
+            other is not cls and issubclass(other, cls)
+            for other in per_recipient
+        )
+    ]
+    for cls in leaves:
+        # Each node a tree runs names its recipients and builds the activity
+        # to one; the base's own hooks only raise (ADR-0232).
+        assert cls._build_to is not _EmitToEachRecipientBase._build_to, cls
+        assert cls._recipients is not _EmitToEachRecipientBase._recipients, cls

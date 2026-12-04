@@ -30,6 +30,7 @@ from py_trees.ports import NoDataAvailable, PortInformation
 from vultron.core.behaviors.emit_capable import EmitCapable
 from vultron.core.behaviors.helpers.ports_base import DataLayerActionWithPorts
 from vultron.core.ports.case_outbox import CaseOutboxPersistence
+from vultron.core.predicates.addressing import distinct_recipients
 from vultron.errors import VultronRefusalError, VultronValidationError
 
 
@@ -252,8 +253,12 @@ class _EmitToEachRecipientBase(_EmitSingleActivityBase):
         )
 
     def _build_all(self) -> list[tuple[str, str]]:
-        """One activity to each recipient, a recipient named twice once."""
-        recipients = list(dict.fromkeys(self._recipients()))
+        """One activity to each recipient, a recipient named twice once.
+
+        Two spellings of one actor that differ only by a trailing slash
+        count once (:func:`distinct_recipients`).
+        """
+        recipients = distinct_recipients(self._recipients())
         if not recipients:
             return self._no_recipient()
         return [self._build_to(r) for r in recipients]

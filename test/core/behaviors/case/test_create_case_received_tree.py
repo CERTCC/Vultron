@@ -572,6 +572,38 @@ def test_each_reporter_gets_its_own_introduction() -> None:
 
 
 @pytest.mark.spec("CBT-01-001")
+@pytest.mark.spec("OX-08-007")
+def test_a_redelivery_introduces_a_reporter_seated_since() -> None:
+    """A reporter seated after the first introduction is introduced by the
+    next redelivery of the case's ``Create``, and the first reporter's
+    introduction is queued again under its own id, not made twice."""
+    second = "https://example.org/actors/late-reporter"
+    owner_dl, status = _run_at_owner(
+        _owned_case(extra=(_participant(_REPORTER, CVDRole.REPORTER),))
+    )
+    assert status == Status.SUCCESS
+    [first] = _introductions(owner_dl)
+
+    later = _owned_case(
+        extra=(
+            _participant(_REPORTER, CVDRole.REPORTER),
+            _participant(second, CVDRole.REPORTER),
+        )
+    )
+    owner_dl.save(later)
+    _, status = _run_at_owner(later, owner_dl=owner_dl, pending_link=False)
+
+    assert status == Status.SUCCESS
+    intros = {tuple(i.to or []): i.id_ for i in _introductions(owner_dl)}
+    assert intros == {
+        (_REPORTER,): first.id_,
+        (second,): intros[(second,)],
+    }
+    assert intros[(second,)] != first.id_
+    assert sorted(owner_dl.outbox_list()) == sorted(intros.values())
+
+
+@pytest.mark.spec("CBT-01-001")
 @pytest.mark.spec("CLP-10-021")
 def test_an_owner_configured_with_a_trailing_slash_still_introduces() -> None:
     """The owner test compares the case's canonical owner with the executing

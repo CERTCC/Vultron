@@ -90,6 +90,10 @@ def test_one_addressee_is_sealed(dl: SqliteDataLayer) -> None:
         pytest.param(
             [f"{_CASE_ID}/participants"], id="participants-collection"
         ),
+        pytest.param(
+            ["https://www.w3.org/ns/activitystreams#Public"], id="as-public"
+        ),
+        pytest.param(["as:Public"], id="as-public-compact"),
     ],
 )
 def test_to_naming_other_than_one_actor_is_refused(
@@ -155,3 +159,14 @@ def test_an_entry_that_names_no_id_is_refused(dl: SqliteDataLayer) -> None:
 def test_the_secondary_fields_are_the_four_as2_names() -> None:
     """The refusal reads every AS2 addressing field except ``to``."""
     assert set(SECONDARY_ADDRESSING_FIELDS) == {"cc", "bto", "bcc", "audience"}
+
+
+@pytest.mark.spec("OX-08-005")
+def test_a_link_entry_is_refused(dl: SqliteDataLayer) -> None:
+    """A ``Link`` names no actor: delivery reads an entry's id, not its
+    ``href``, so it would go to the link's own id."""
+    link = SimpleNamespace(id_="urn:uuid:a-link", href=_INVITEE)
+    activity = _invite().model_copy(update={"to": [link]})
+
+    with pytest.raises(VultronOutboundAddressingError, match="names no actor"):
+        require_point_to_point(activity, activity.id_)
