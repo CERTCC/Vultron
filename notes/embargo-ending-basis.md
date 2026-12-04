@@ -128,11 +128,12 @@ built yet.
   ("I received this status") is ledgered on receipt and not held back; any delay
   sits in its consequences (adoption into the case, then the teardown), which is
   what the allowance measures.
-- **The outlive goal is a case event interval with a limit.** Its measure is the
-  interval from the first P, X or A to the embargo's exit, on commit stamps, and
-  the 24-hour allowance is the first limit on an interval
-  (`notes/case-event-intervals.md`): whichever lands first builds the interval
-  query, and the other reuses it.
+- **The outlive goal measures its own interval.** It runs from the entry above
+  to the embargo's exit, so it does not call the case event interval query,
+  whose ends are events of the history: the case-level P, X or A is stamped at
+  adoption (CEH-03-012). It shares that query's clock rule and its open and
+  cut-off forms, and the 24-hour allowance stays a limit of this goal, not of
+  the query (`notes/case-event-intervals.md`).
 
 ## Order
 
