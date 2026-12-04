@@ -1090,6 +1090,9 @@ groups:
     - rel_type: refines
       spec_id: CSB-14-001
       note: The adoption of a received CA
+    - rel_type: refines
+      spec_id: VP-09-003
+      note: This codebase ends the embargo at A, stricter than the SHOULD
 
     stories:
     - story_2022_023
