@@ -42,12 +42,10 @@ def _baselines() -> tuple[Baseline, ...]:
     """Every ratchet baseline under ``test/``, found once per process.
 
     The baselines are a summary, so the scan holds one tree at a time
-    (``keep=False``) rather than hundreds of test files' parses (#6944).
+    rather than hundreds of test files' parses (#6944).
     """
     found: list[Baseline] = []
-    for path, tree in _corpus.files_mentioning(
-        *_FRAGMENTS, under=_TEST_ROOT, keep=False
-    ):
+    for path, tree in _corpus.files_mentioning(*_FRAGMENTS, under=_TEST_ROOT):
         rel = path.relative_to(_corpus.REPO_ROOT)
         found += baselines_in(tree, _corpus.source_of(path), rel)
     return tuple(found)

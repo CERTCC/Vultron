@@ -32,6 +32,7 @@ import os
 import sys
 from collections.abc import Iterator
 from pathlib import Path
+from types import ModuleType
 from typing import Protocol
 
 from test.support.objects import make
@@ -271,43 +272,39 @@ def cleanup_test_datalayer() -> Iterator[None]:
     reset_datalayer()
 
 
-#: The ratchet corpus's module name, looked up rather than imported.
-_CORPUS_MODULE = "test.architecture._corpus"
+#: The ratchet fact record's module name, looked up rather than imported.
+_FACT_RECORD_MODULE = "test.architecture._fact_record"
 
 
-def release_corpus_trees() -> None:
-    """Drop the ratchet corpus's parsed trees, if the corpus is loaded.
+def build_fact_record_for(items: Iterable[pytest.Item]) -> bool:
+    """Build the run's ratchet fact record if a test in *items* uses it.
 
-    ``test/architecture/_corpus.py`` parses a file on first demand.  Held
-    for the session, its trees grew one xdist worker past its memory budget
-    (#6944), so their scope is one test module.  The corpus is looked up in
-    ``sys.modules``, not imported, so a run that never loads it loads
-    nothing here.
+    The record (``test/architecture/_fact_record.py``) takes about 13.5 s
+    of CPU to build, over TB-13-004's 10 s tier, so its one build per run
+    runs here, at collection, never inside a test.  Under xdist each worker
+    collects: the first to get here builds, with child processes, while the
+    others wait on its lock, idle until every worker has collected anyway.
+    The record module is looked up in ``sys.modules``, not imported, so a
+    run whose collection never loaded it builds nothing; ``True`` when this
+    call built it.
     """
-    corpus = sys.modules.get(_CORPUS_MODULE)
-    if corpus is not None:
-        corpus.release_trees()
+    record = sys.modules.get(_FACT_RECORD_MODULE)
+    if record is None:
+        return False
+    modules = {
+        module
+        for item in items
+        if isinstance(module := getattr(item, "module", None), ModuleType)
+    }
+    if not record.any_uses_record(modules):
+        return False
+    return bool(record.ensure_run_record())
 
 
 def pytest_collection_finish(session: pytest.Session) -> None:
-    """Drop the trees that test modules parsed while they were imported.
-
-    A module that derives its parameters or a summary at import time parses
-    during collection, before any test module runs; nothing reads those
-    trees afterwards that cannot parse them again.
-    """
-    release_corpus_trees()
-
-
-@pytest.fixture(scope="module", autouse=True)
-def _release_corpus_trees_after_each_module() -> Iterator[None]:
-    """Drop the corpus's parsed trees when each test module ends.
-
-    Every test in the module shares a parse, and the next module parses
-    again (:func:`release_corpus_trees`).
-    """
-    yield
-    release_corpus_trees()
+    """Build the fact record before the first test, when one uses it
+    (:func:`build_fact_record_for`)."""
+    build_fact_record_for(session.items)
 
 
 @pytest.fixture(autouse=True)

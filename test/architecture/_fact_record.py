@@ -56,13 +56,17 @@ import ast
 import fcntl
 import functools
 import json
+import multiprocessing
 import os
+import sys
 from collections.abc import Iterable, Iterator, Mapping, Sequence
+from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
+from types import ModuleType
 from typing import NamedTuple
 
 from test.architecture import _corpus
-from test.support import run_directory
+from test.support import run_directory, xdist_workers
 
 #: The record's file name in the run directory.
 RECORD_NAME = "ratchet-fact-record.json"
@@ -218,23 +222,62 @@ def facts_of_tree(tree: ast.AST, package: str) -> FileFacts:
     )
 
 
-def build(roots: Iterable[Path]) -> dict[Path, FileFacts]:
-    """The facts of every corpus file under *roots* that parses.
+#: Below this many files a build runs in its own process: starting a child
+#: interpreter costs more than parsing a few hundred files.
+PARALLEL_FLOOR = 500
 
-    One tree at a time, none kept, with the collector paused for the burst
-    of allocation (:func:`_corpus.gc_paused`).  A file that does not read or
-    parse is left out, as every tree query leaves it out.
+
+def _facts_of_paths(paths: Sequence[Path]) -> dict[Path, FileFacts]:
+    """The facts of each of *paths* that parses, one tree at a time.
+
+    None is kept, with the collector paused for the burst of allocation
+    (:func:`_corpus.gc_paused`).  A file that does not read or parse is
+    left out, as every tree query leaves it out.  The unit of work a build
+    hands each child process.
     """
     record: dict[Path, FileFacts] = {}
     with _corpus.gc_paused():
-        for root in roots:
-            for path in _corpus.paths_under(root):
-                tree = _corpus.parse_once(path)
-                if tree is not None:
-                    record[path] = facts_of_tree(
-                        tree, _corpus.package_of(path)
-                    )
+        for path in paths:
+            tree = _corpus.parse_once(path)
+            if tree is not None:
+                record[path] = facts_of_tree(tree, _corpus.package_of(path))
     return record
+
+
+def build(
+    roots: Iterable[Path], *, processes: int = 1
+) -> dict[Path, FileFacts]:
+    """The facts of every corpus file under *roots* that parses, in
+    listing order.
+
+    With *processes* above one and at least :data:`PARALLEL_FLOOR` files,
+    the files are dealt out to that many child interpreters, started fresh
+    (``spawn``): a fork would copy a test worker's threads and its imported
+    ``vultron``.  The caller sizes *processes* (:func:`build_processes`).
+    """
+    paths = [path for root in roots for path in _corpus.paths_under(root)]
+    if processes <= 1 or len(paths) < PARALLEL_FLOOR:
+        return _facts_of_paths(paths)
+    chunks = [paths[start::processes] for start in range(processes)]
+    with ProcessPoolExecutor(
+        max_workers=processes,
+        mp_context=multiprocessing.get_context("spawn"),
+    ) as pool:
+        parts = list(pool.map(_facts_of_paths, chunks))
+    found = {path: facts for part in parts for path, facts in part.items()}
+    return {path: found[path] for path in paths if path in found}
+
+
+def build_processes() -> int:
+    """How many child processes the run's one build uses.
+
+    The build runs at collection (:func:`ensure_run_record`), while the
+    run's other workers wait on its lock, so their share of the container
+    is idle.  It takes the child budget one test may use
+    (:func:`xdist_workers.child_process_budget`), which is sized from the
+    cgroup, never from ``os.cpu_count()``.
+    """
+    return xdist_workers.child_process_budget()
 
 
 def _encode(roots: Sequence[Path], record: Mapping[Path, FileFacts]) -> str:
@@ -301,14 +344,17 @@ def _remove_stale_partials(directory: Path) -> None:
         stale.unlink(missing_ok=True)
 
 
-def ensure_record(directory: Path, roots: Sequence[Path]) -> bool:
+def ensure_record(
+    directory: Path, roots: Sequence[Path], *, processes: int = 1
+) -> bool:
     """Build the record of *roots* in *directory* unless it is there.
 
     ``True`` when this call built it.  The lock is an ``flock`` on the
     directory itself, so the record stays the directory's one file; it is
     released when the descriptor closes, also if the build raises or the
     process dies.  A partial file a dead builder left is removed before the
-    next build, so no crash leaves a second file for the run.
+    next build, so no crash leaves a second file for the run.  *processes*
+    is as for :func:`build`.
     """
     target = directory / RECORD_NAME
     if target.exists():
@@ -321,7 +367,10 @@ def ensure_record(directory: Path, roots: Sequence[Path]) -> bool:
         _remove_stale_partials(directory)
         partial = directory / f".{RECORD_NAME}.{os.getpid()}.partial"
         try:
-            partial.write_text(_encode(roots, build(roots)), encoding="utf-8")
+            partial.write_text(
+                _encode(roots, build(roots, processes=processes)),
+                encoding="utf-8",
+            )
             os.replace(partial, target)
         finally:
             partial.unlink(missing_ok=True)
@@ -368,3 +417,62 @@ def facts_under(under: Path) -> Iterator[tuple[Path, FileFacts]]:
         facts = record.get(path)
         if facts is not None:
             yield path, facts
+
+
+def ensure_run_record() -> bool:
+    """Build the current run's record now, unless it is built or there is
+    no run.
+
+    ``True`` when this call built it.  For the root ``conftest.py``'s
+    collection hook, so the build is paid at collection, outside every
+    test's time budget (TB-13-004), with the children
+    :func:`build_processes` gives.
+    """
+    directory = run_directory.shared_run_directory()
+    if directory is None:
+        return False
+    return ensure_record(
+        directory, _corpus.SCAN_ROOTS, processes=build_processes()
+    )
+
+
+#: The package whose modules :func:`any_uses_record` follows: a module
+#: outside it cannot reach the record.
+_TEST_PACKAGE = "test."
+
+
+def _owner(value: object) -> str | None:
+    """The name of the module *value* is, or is defined in."""
+    if isinstance(value, ModuleType):
+        return value.__name__
+    owner = getattr(value, "__module__", None)
+    return owner if isinstance(owner, str) else None
+
+
+def any_uses_record(modules: Iterable[ModuleType]) -> bool:
+    """Whether any of *modules* reaches this module through what it binds.
+
+    A module reaches it when one of its globals is this module, or a value
+    defined here, or a module or value of another ``test`` module that
+    reaches it (``_use_case_call_graph.py``, say).  Read from the bindings
+    each module holds after import, so nothing is parsed or read.  A
+    module that imports the record only inside a function is not seen: its
+    first ask builds the record inside a test.
+    """
+    pending = [module.__name__ for module in modules]
+    seen: set[str] = set()
+    while pending:
+        name = pending.pop()
+        if name == __name__:
+            return True
+        if name in seen or not name.startswith(_TEST_PACKAGE):
+            continue
+        seen.add(name)
+        module = sys.modules.get(name)
+        if module is None:
+            continue
+        for value in list(vars(module).values()):
+            owner = _owner(value)
+            if owner is not None and owner not in seen:
+                pending.append(owner)
+    return False
