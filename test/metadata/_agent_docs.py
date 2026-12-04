@@ -55,12 +55,25 @@ class Part:
     span: tuple[int, int]
 
 
+def _frontmatter_end(lines: list[str]) -> int:
+    """The 1-based line of a closed frontmatter's closing ``---``, or 0."""
+    if not lines or lines[0].removesuffix("\r") != "---":
+        return 0
+    for number, line in enumerate(lines[1:], start=2):
+        if line.removesuffix("\r") == "---":
+            return number
+    return 0
+
+
 def markdown_parts(text: str) -> list[Part]:
     """The fenced blocks and prose paragraphs of *text*, in file order.
 
     A fence opens and closes on a line starting with three backticks.  A
     ``~~~`` fence, an indented code block, and a four-backtick fence holding
     a three-backtick one are not told apart from prose or from each other.
+    A closed YAML frontmatter is skipped, so a backtick line in it cannot
+    open a fence (:func:`frontmatter_commands` reads it); an unclosed one is
+    prose.  A line's trailing ``\\r`` is dropped.
     """
     parts: list[Part] = []
     heading = ""
@@ -77,12 +90,15 @@ def markdown_parts(text: str) -> list[Part]:
             )
             prose.clear()
 
-    offset = 0
-    for number, line in enumerate(text.split("\n"), start=1):
+    raw_lines = text.split("\n")
+    skip = _frontmatter_end(raw_lines)
+    offset = sum(len(raw) + 1 for raw in raw_lines[:skip])
+    for number, raw in enumerate(raw_lines[skip:], start=skip + 1):
+        line = raw.removesuffix("\r")
         if line.lstrip().startswith("```"):
             flush()
             if fence is None:
-                fence, body = (number, offset + len(line) + 1), []
+                fence, body = (number, offset + len(raw) + 1), []
             else:
                 span = (fence[1], offset)
                 parts.append(
@@ -97,7 +113,7 @@ def markdown_parts(text: str) -> list[Part]:
                 heading = line.strip()
         else:
             prose.append((number, offset, line))
-        offset += len(line) + 1
+        offset += len(raw) + 1
     flush()
     if fence is not None:
         # An unclosed fence runs to the end of the file, as renderers read it.
@@ -114,7 +130,8 @@ def frontmatter_commands(text: str, path: str = "<text>") -> list[str]:
     """The ``commands:`` entries of *text*'s YAML frontmatter, decoded.
 
     Raises:
-        FrontmatterError: when the frontmatter is not YAML or not a mapping, naming
+        FrontmatterError: when the frontmatter is not YAML, is not a
+            mapping, or has a ``commands:`` that is not a list, naming
             *path*, so a broken file is reported rather than read as empty.
     """
     lines = text.splitlines()

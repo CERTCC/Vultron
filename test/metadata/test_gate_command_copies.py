@@ -29,10 +29,10 @@ needed to tie it to the rest.  One guard over every copy is one mechanism.
 
 **What is a copy.**  The scan is keyed on the act, not on a file or skill
 name (#5535).  It reads code: fenced blocks, frontmatter ``commands:``
-entries, whole skill scripts, and inline code spans such as the root
+entries, whole skill shell scripts, and inline code spans such as the root
 ``AGENTS.md`` Quickstart line.  A block splits into paragraphs at blank
 lines, and a paragraph is a copy when it derives a gate
-(``targeted-tests ... --pytest``) or runs a derived one (``eval "$var"``).
+(``targeted-tests ... --pytest``) or runs a derived one (``eval "$gate"``).
 Either act alone makes it a copy, so a paragraph that keeps one and drops
 the other is still read.  Every copy must equal an allowed form exactly, and
 must be the last paragraph of its block, so nothing after it in the same
@@ -54,26 +54,30 @@ never skipped.
 **The step-scoped re-derivation.**  Shell state does not persist between an
 agent's tool calls, but a fetched ref does.  So a skill step that fetches
 the base once may derive the gate again in a later block of the same step
-with no fetch of its own (:func:`step_scoped_gate`, PAD-18-034).  That form is allowed
-only in a step named in :data:`STEP_SCOPED`, with its reason, whose heading
-occurs once in its file, and only after an earlier block of that step opens
-a paragraph with the canonical fetch.  It is declared, not inferred: a step
-that is not listed fails, and a listed step that no longer holds a
-re-derivation, or no longer fetches first, fails too.
+with no fetch of its own (:func:`step_scoped_gate`, PAD-18-034).  That
+form is allowed only in a step named in :data:`STEP_SCOPED`, with its
+reason, whose heading occurs once in its file, and only after an earlier
+block of that step opens a paragraph with the canonical fetch.  It is
+declared, not inferred: a step that is not listed fails, and a listed
+step that no longer holds a re-derivation, or no longer fetches first,
+fails too.
 
 Loose readings, with the direction each is loose in
 (``notes/architecture-ratchet-corpus.md``):
 
-- Prose is not read, and an inline code span is read only when it runs a
-  derived gate or derives one into a variable (``gate=$(...)``): reading
-  every span would **invent** a copy out of a sentence that names the tool.
-  An inline copy that keeps neither form is **missed**.
+- Prose is not read, and an inline code span is read only when it derives
+  the gate into a variable (``gate=$(...)``) or runs it as one statement of
+  several (``...; eval "$gate" ...``): reading every span would **invent** a
+  copy out of a sentence that names the tool or quotes its ``eval``.  An
+  inline copy that keeps neither form is **missed**.
 - The derivation arm matches the tool's own arguments, so a fenced block
   that only shows ``targeted-tests --base origin/main --pytest`` as an
   example would **invent** a failure.  No file holds one today; write such
   an example in prose instead.
-- The run arm matches ``eval "$name"``.  A derived gate run some other way
-  (``sh -c "$gate"``) is **missed** unless the same paragraph also derives
+- The run arm matches ``eval "$gate"``, the canonical variable, so an
+  ``eval`` of another variable (a retry loop's ``eval "$cmd"``) is not read
+  as a copy.  A derived gate run some other way (``sh -c "$gate"``) or held
+  in another variable is **missed** unless the same paragraph also derives
   it, which the derivation arm reads.
 - Only three-backtick fences are code (``_agent_docs.markdown_parts``): a
   copy in a ``~~~`` fence or an indented code block is **missed**, and a
@@ -83,6 +87,9 @@ Loose readings, with the direction each is loose in
 - ``docs/adr/`` is not read, because an ADR is a historical record
   (ADR-0127), and neither is ``plan/``, which holds working state and
   history, not instructions.  A copy in either is **missed**.
+- A skill's Python script is not read: it is not shell, so a list of the
+  tool's arguments in one would **invent** a copy, and a shell copy held in
+  a Python string is **missed**.
 """
 
 import functools
@@ -99,7 +106,11 @@ from typing import Literal
 import pytest
 import yaml
 
-from test.metadata._agent_docs import frontmatter_commands, markdown_parts
+from test.metadata._agent_docs import (
+    code_lines,
+    frontmatter_commands,
+    markdown_parts,
+)
 from test.support.xdist_workers import AGENTS_PER_CONTAINER_ENV
 from vultron.metadata.planning.targeted_tests import gate_argv
 from vultron.metadata.planning.targeted_tests.selection import Selection
@@ -190,7 +201,7 @@ STEP_SCOPED: tuple[StepScope, ...] = (
 )
 
 _DERIVES = re.compile(r"targeted-tests\b[^;\n]*--pytest")
-_RUNS = re.compile(r'\beval "\$\w+"')
+_RUNS = re.compile(r'\beval "\$gate"')
 _TRAILING_COMMENT = re.compile(r"\s+#\s.*$")
 _SEPARATOR = "; "
 
@@ -198,7 +209,7 @@ _PRUNED_NAMES = frozenset({"node_modules", "__pycache__"})
 _PRUNED_TOP = frozenset({"plan", "wip_notes", "site"})
 _KEPT_HIDDEN = frozenset({".agents", ".github", ".devcontainer"})
 _PRUNED_PATHS = frozenset({"docs/adr"})
-_SCRIPT_SUFFIXES = (".sh", ".py")
+_SCRIPT_SUFFIXES = (".sh",)
 
 Kind = Literal["fence", "frontmatter", "inline", "script"]
 Shape = Literal["canonical", "step-scoped"]
@@ -275,12 +286,12 @@ def _is_inline_copy(code: str) -> bool:
     """Whether an inline code span is a written command, not a mention.
 
     Prose names the tool, and reading that as a copy would invent a
-    failure.  A span is a copy only when it runs a derived gate or derives
-    one into a variable.
+    failure, as would a span that quotes the ``eval`` alone.  A span is a
+    copy only when it derives the gate into a variable, or runs it as one
+    statement of several.
     """
-    return bool(_RUNS.search(code)) or (
-        "=$(" in code and bool(_DERIVES.search(code))
-    )
+    runs = bool(_RUNS.search(code)) and _SEPARATOR in code
+    return runs or ("=$(" in code and bool(_DERIVES.search(code)))
 
 
 def _inline_blocks(path: str, text: str) -> Iterator[Block]:
@@ -502,6 +513,7 @@ def test_the_scan_prunes_what_it_declares_and_reads_the_rest(
         ".agents/skills/x/SKILL.md",
         ".agents/skills/x/run.sh",
         ".agents/skills/x/notes.txt",
+        ".agents/skills/x/helper.py",
         "vultron/x.py",
         "Makefile",
     ):
@@ -583,6 +595,13 @@ def test_a_paragraph_with_only_the_run_is_a_copy() -> None:
     """The run arm of the copy test, with the derivation arm absent."""
     corpus = {"a.md": _fenced(_GOOD[0], 'gate="echo hi"; rc=0', _GOOD[3])}
     assert len(disagreeing(corpus)) == 1
+
+
+def test_an_eval_of_another_variable_is_not_a_copy() -> None:
+    """The run arm reads the canonical variable, not every ``eval``."""
+    loop = _fenced('for c in "${cmds[@]}"; do eval "$c" && break; done')
+    corpus = {"a.md": _fenced(*_GOOD), "b.md": loop}
+    assert [c.block.path for c in copies_in(corpus)] == ["a.md"]
 
 
 def test_a_block_with_neither_act_is_not_a_copy() -> None:
@@ -760,6 +779,12 @@ def test_an_inline_mention_of_the_tool_is_not_a_copy() -> None:
     assert [c.block.kind for c in copies_in(corpus)] == ["fence"]
 
 
+def test_an_inline_quote_of_the_eval_alone_is_not_a_copy() -> None:
+    text = 'The `eval "$gate"` line runs the no-test echo too.\n'
+    corpus = {"a.md": text + "\n" + _fenced(*_GOOD)}
+    assert [c.block.kind for c in copies_in(corpus)] == ["fence"]
+
+
 def test_an_inline_copy_takes_the_heading_above_it() -> None:
     text = "## One\n\nRun `" + _SEPARATOR.join(_GOOD) + "`.\n\n## Two\n"
     (copy,) = copies_in({"a.md": text})
@@ -795,6 +820,30 @@ def test_a_broken_frontmatter_is_reported_with_its_file(meta: str) -> None:
     text = _with_frontmatter(meta, _fenced(*_GOOD))
     with pytest.raises(ValueError, match=r"^a\.md: frontmatter"):
         copies_in({"a.md": text})
+
+
+# --- The shared Markdown reader -----------------------------------------
+
+
+def test_a_backtick_line_in_the_frontmatter_opens_no_fence() -> None:
+    """The frontmatter is skipped, so a fence in it does not flip the rest."""
+    text = "---\ndescription: |\n  ```bash\n  x\n---\nprose\n```bash\ny\n```\n"
+    assert code_lines(text) == ["y"]
+    assert [p.kind for p in markdown_parts(text)] == ["prose", "fence"]
+
+
+def test_an_unclosed_frontmatter_is_read_as_prose_and_fences() -> None:
+    text = "---\nname: x\n\n```bash\ny\n```\n"
+    assert code_lines(text) == ["y"]
+
+
+def test_a_crlf_file_reads_as_its_lf_twin() -> None:
+    text = "# H\n\nprose\n\n```bash\n" + _SEPARATOR.join(_GOOD) + "\n```\n"
+    crlf = text.replace("\n", "\r\n")
+    assert [p.lines for p in markdown_parts(crlf)] == [
+        p.lines for p in markdown_parts(text)
+    ]
+    assert disagreeing({"a.md": crlf}) == []
 
 
 # --- The canonical command does what the rules say ----------------------
