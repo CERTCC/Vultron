@@ -110,11 +110,12 @@ and the block's final `(exit $rc)` would report the gate's status — a passing
 
 This is the one canonical gate command (PAD-18-033). Every skill, `AGENTS.md`
 and docs page that writes it out copies it exactly, apart from layout and the
-base's name. `test/metadata/test_gate_command_copies.py` holds the canonical
-form and fails naming each copy that differs, so change the command there
-first, then each copy it names. A step that fetched the base once may derive
-the gate again without the fetch only where that file declares the step, as
-`pr-execute` Phase 5 Step 3 does.
+base's name, and ends its code block, so nothing after it in the same shell
+command can replace its status. `test/metadata/test_gate_command_copies.py`
+holds the canonical form and fails naming each copy that differs, so change
+the command there first, then each copy it names. A step that fetched the
+base once may derive the gate again without the fetch only where that file
+declares the step, as `pr-execute` Phase 5 Step 3 does (PAD-18-034).
 
 The printed command starts with `run-heavy.py`, so the gate takes one of the
 host's heavy-check slots, and then runs under the wall-clock ceiling. It

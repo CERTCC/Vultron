@@ -14,65 +14,75 @@
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
 """Every written copy of the targeted gate is the one canonical command.
 
-The targeted-gate one-liner is written out in about ten agent-facing files
-and docs pages.  Nothing tied them together, so the fetch guard fell behind
-in a copy twice and only review caught it (#6104).  This module holds the
+The targeted-gate one-liner is written out in many agent-facing files and
+docs pages.  Nothing tied them together, so the fetch guard fell behind in a
+copy twice and only review caught it (#6104).  This module holds the
 canonical command, :func:`canonical_gate`, and fails naming each copy that
-differs from it (PAD-18-033, #6105).  To change the gate,
-change it here; the test then names every copy to update.
+differs from it (PAD-18-033, #6105).  To change the gate, change it here;
+the test then names every copy to update.
 
 **Why a guard and not an include fragment.**  An ``include-markdown``
 fragment reaches only the pages mkdocs renders.  Agents read the skills,
 ``AGENTS.md`` files and ``.github/copilot-instructions.md`` raw, so a
-fragment would reach two of the copies and a guard would still be needed to
-tie the fragment to the rest.  One guard over every copy is one mechanism.
+fragment would reach only the two how-to pages, and a guard would still be
+needed to tie it to the rest.  One guard over every copy is one mechanism.
 
 **What is a copy.**  The scan is keyed on the act, not on a file or skill
-name (#5535): a copy is any code block -- a fenced block, a frontmatter
-``commands:`` entry, a whole skill script, or an inline code span such as
-the root ``AGENTS.md`` Quickstart line -- that derives a gate
+name (#5535).  It reads code: fenced blocks, frontmatter ``commands:``
+entries, whole skill scripts, and inline code spans such as the root
+``AGENTS.md`` Quickstart line.  A block splits into paragraphs at blank
+lines, and a paragraph is a copy when it derives a gate
 (``targeted-tests ... --pytest``) or runs a derived one (``eval "$var"``).
-Either act alone makes a block a subject, so a block that keeps one and
-drops the other is still read.  Each subject must lie inside a statement run
-that equals the canonical command, so a copy is a match or a failure, never
-skipped.  ADRs are out of scope: an ADR is a historical record (ADR-0127).
+Either act alone makes it a copy, so a paragraph that keeps one and drops
+the other is still read.  Every copy must equal an allowed form exactly, and
+must be the last paragraph of its block, so nothing after it in the same
+shell command can replace its status.  A copy is a match or a failure,
+never skipped.
 
-**What may vary.**  Layout only.  A copy may put its statements on one line
-joined by ``"; "`` or one per line, end a line with a ``# comment``, wrap
-the block in a ``( ... )`` subshell (the human how-to pages do, so a failed
-fetch's ``exit 1`` ends the subshell, not the reader's terminal), and add
-statements before or after it, such as the
-``export VULTRON_AGENTS_PER_CONTAINER=<N>;`` prefix an orchestrator states
-(#6797).  The base is ``main`` or one of :data:`BASES`' placeholders, the
-same in the fetch and in ``--base``.
+**What may vary.**  Layout only:
+
+- one statement per line, or several on a line joined by ``"; "``;
+- a trailing ``# comment``, a whole-line comment, a ``\\`` continuation;
+- a ``(`` first line and ``)`` last line around the whole paragraph (the
+  human how-to pages use it, so a failed fetch's ``exit 1`` ends the
+  subshell and not the reader's terminal);
+- an ``export VULTRON_AGENTS_PER_CONTAINER=<N>`` first statement, which an
+  orchestrator states (#6797), and no other added statement;
+- the base: ``main`` or one of :data:`BASES`' placeholders, the same in the
+  fetch and in ``--base``.
 
 **The step-scoped re-derivation.**  Shell state does not persist between an
 agent's tool calls, but a fetched ref does.  So a skill step that fetches
 the base once may derive the gate again in a later block of the same step
-with no fetch of its own (:func:`step_scoped_gate`).  That form is allowed
-only in a step named in :data:`STEP_SCOPED`, with its reason, and only
-after an earlier block of the same step runs the canonical fetch.  It is
-declared, not inferred: a step that is not listed fails, and a listed step
-that no longer holds a re-derivation, or no longer fetches first, fails too.
+with no fetch of its own (:func:`step_scoped_gate`, PAD-18-034).  That form is allowed
+only in a step named in :data:`STEP_SCOPED`, with its reason, whose heading
+occurs once in its file, and only after an earlier block of that step opens
+a paragraph with the canonical fetch.  It is declared, not inferred: a step
+that is not listed fails, and a listed step that no longer holds a
+re-derivation, or no longer fetches first, fails too.
 
 Loose readings, with the direction each is loose in
 (``notes/architecture-ratchet-corpus.md``):
 
 - Prose is not read, and an inline code span is read only when it runs a
   derived gate or derives one into a variable (``gate=$(...)``): reading
-  every span would **invent** a copy out of a sentence that names the tool
-  (```targeted-tests --pytest``` prints the gate).  An inline copy that
-  keeps neither form is **missed**.
+  every span would **invent** a copy out of a sentence that names the tool.
+  An inline copy that keeps neither form is **missed**.
 - The derivation arm matches the tool's own arguments, so a fenced block
   that only shows ``targeted-tests --base origin/main --pytest`` as an
   example would **invent** a failure.  No file holds one today; write such
   an example in prose instead.
 - The run arm matches ``eval "$name"``.  A derived gate run some other way
-  (``sh -c "$gate"``) is **missed** unless the same block also derives it,
-  which the derivation arm reads.
-- A trailing `` # comment`` and a lone ``(`` or ``)`` line are dropped.  A
-  change hidden in a comment, or an unbalanced subshell, is **missed**.
-  Neither can **invent** a failure.
+  (``sh -c "$gate"``) is **missed** unless the same paragraph also derives
+  it, which the derivation arm reads.
+- Only three-backtick fences are code (``_agent_docs.markdown_parts``): a
+  copy in a ``~~~`` fence or an indented code block is **missed**, and a
+  four-backtick fence holding a three-backtick one is misread.
+- A paragraph before the copy in the same block is not read, so a ``cd``
+  there that moves the gate elsewhere is **missed**.
+- ``docs/adr/`` is not read, because an ADR is a historical record
+  (ADR-0127), and neither is ``plan/``, which holds working state and
+  history, not instructions.  A copy in either is **missed**.
 """
 
 import functools
@@ -84,10 +94,12 @@ import uuid
 from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Literal
 
 import pytest
 import yaml
 
+from test.metadata._agent_docs import frontmatter_commands, markdown_parts
 from test.support.xdist_workers import AGENTS_PER_CONTAINER_ENV
 from vultron.metadata.planning.targeted_tests import gate_argv
 from vultron.metadata.planning.targeted_tests.selection import Selection
@@ -117,6 +129,13 @@ RUN = (
 STEP_SCOPED_ARGS: tuple[str, ...] = (
     "<scope> --pytest",
     "<scope> --pytest --add <failing test file>",
+)
+
+#: The one statement a copy may add, before the gate: the agent count an
+#: orchestrator states (#6797).  ``<N>`` and ``<cap>`` are the placeholders
+#: ``run-tests`` and ``work-epic-tasks`` write.
+_AGENT_COUNT = re.compile(
+    rf"export {AGENTS_PER_CONTAINER_ENV}=(?:<N>|<cap>|[1-9][0-9]*)(?=; )"
 )
 
 
@@ -181,6 +200,9 @@ _KEPT_HIDDEN = frozenset({".agents", ".github", ".devcontainer"})
 _PRUNED_PATHS = frozenset({"docs/adr"})
 _SCRIPT_SUFFIXES = (".sh", ".py")
 
+Kind = Literal["fence", "frontmatter", "inline", "script"]
+Shape = Literal["canonical", "step-scoped"]
+
 
 @dataclass(frozen=True)
 class Block:
@@ -193,174 +215,152 @@ class Block:
     path: str
     line: int
     heading: str
-    kind: str
+    kind: Kind
     lines: tuple[str, ...]
     span: tuple[int, int]
 
 
 @dataclass(frozen=True)
 class Copy:
-    """A block that derives or runs the gate, and whether it matches."""
+    """A paragraph that derives or runs the gate, and the form it matches."""
 
     block: Block
     joined: str
-    shape: str | None
+    shape: Shape | None
 
     def describe(self) -> str:
         return f"{self.block.path}:{self.block.line}: {self.joined}"
 
 
-def joined(lines: tuple[str, ...]) -> str:
-    """*lines* as one ``"; "``-joined statement run, layout removed."""
-    statements: list[str] = []
+def statements(lines: tuple[str, ...] | list[str]) -> list[str]:
+    """The statements of one paragraph, layout removed.
+
+    Comments go, continuations join, indentation and a trailing ``;`` go,
+    and a ``(`` first line with a ``)`` last line is dropped as a pair.
+    """
+    found: list[str] = []
     pending = ""
     for raw in lines:
         line = _TRAILING_COMMENT.sub("", raw).strip()
-        if not line or line.startswith("#") or line in ("(", ")"):
+        if not line or line.startswith("#"):
             continue
         if line.endswith("\\"):
             pending += line[:-1].rstrip() + " "
             continue
-        statements.append(pending + line)
+        found.append((pending + line).removesuffix(";").rstrip())
         pending = ""
     if pending:
-        statements.append(pending.strip())
-    return _SEPARATOR.join(statements)
+        found.append(pending.strip())
+    if len(found) >= 2 and found[0] == "(" and found[-1] == ")":
+        found = found[1:-1]
+    return found
 
 
-def _spans(text: str, form: tuple[str, ...]) -> Iterator[tuple[int, int]]:
-    """Where *form* occurs in *text* as whole statements."""
-    needle = _SEPARATOR.join(form)
-    start = text.find(needle)
-    while start != -1:
-        end = start + len(needle)
-        before = text[:start]
-        if (not before or before.endswith(_SEPARATOR)) and (
-            end == len(text) or text[end:].startswith(_SEPARATOR)
-        ):
-            yield start, end
-        start = text.find(needle, start + 1)
+def paragraphs(lines: tuple[str, ...]) -> list[list[str]]:
+    """*lines* split at blank lines, each part's statements kept."""
+    groups: list[list[str]] = [[]]
+    for line in lines:
+        if line.strip():
+            groups[-1].append(line)
+        elif groups[-1]:
+            groups.append([])
+    return [s for s in (statements(g) for g in groups) if s]
 
 
-def _subjects(text: str) -> list[int]:
-    found = [m.start() for m in _DERIVES.finditer(text)]
-    return sorted({*found, *(m.start() for m in _RUNS.finditer(text))})
-
-
-def _frontmatter_blocks(path: str, text: str) -> Iterator[Block]:
-    lines = text.splitlines()
-    if not lines or lines[0] != "---" or "---" not in lines[1:]:
-        return
-    end = lines.index("---", 1)
-    meta = yaml.safe_load("\n".join(lines[1:end])) or {}
-    span = (0, len("\n".join(lines[: end + 1])))
-    for command in meta.get("commands", []) or []:
-        commands = tuple(str(command).splitlines())
-        yield Block(path, 1, "frontmatter", "frontmatter", commands, span)
+def _is_copy(text: str) -> bool:
+    return bool(_DERIVES.search(text) or _RUNS.search(text))
 
 
 def _is_inline_copy(code: str) -> bool:
     """Whether an inline code span is a written command, not a mention.
 
-    Prose names the tool (```targeted-tests --pytest``` prints the gate), and
-    reading that as a copy would invent a failure.  A span is a copy only
-    when it runs a derived gate or derives one into a variable.
+    Prose names the tool, and reading that as a copy would invent a
+    failure.  A span is a copy only when it runs a derived gate or derives
+    one into a variable.
     """
     return bool(_RUNS.search(code)) or (
         "=$(" in code and bool(_DERIVES.search(code))
     )
 
 
-def markdown_blocks(path: str, text: str) -> Iterator[Block]:
-    """The frontmatter commands, fenced blocks and inline copies of a file."""
-    yield from _frontmatter_blocks(path, text)
-    heading = ""
-    fence: tuple[int, int] | None = None
-    body: list[str] = []
-    prose: list[tuple[int, int, str]] = []
-    offset = 0
-    for number, line in enumerate(text.split("\n"), start=1):
-        if line.lstrip().startswith("```"):
-            yield from _inline_blocks(path, heading, prose)
-            prose = []
-            if fence is None:
-                fence, body = (number, offset + len(line) + 1), []
-            else:
-                yield Block(
-                    path, fence[0], heading, "fence", tuple(body),
-                    (fence[1], offset),
-                )  # fmt: skip
-                fence = None
-        elif fence is not None:
-            body.append(line)
-        elif not line.strip() or line.startswith("#"):
-            yield from _inline_blocks(path, heading, prose)
-            prose = []
-            if line.startswith("#"):
-                heading = line.strip()
-        else:
-            prose.append((number, offset, line))
-        offset += len(line) + 1
-    yield from _inline_blocks(path, heading, prose)
+def _inline_blocks(path: str, text: str) -> Iterator[Block]:
+    for part in markdown_parts(text):
+        if part.kind != "prose":
+            continue
+        paragraph = "\n".join(part.lines)
+        for match in re.finditer(r"`([^`]+)`", paragraph):
+            code = re.sub(r"\s*\n\s*", " ", match.group(1))
+            if _is_inline_copy(code):
+                line = part.line + paragraph.count("\n", 0, match.start())
+                start = part.span[0] + match.start(1)
+                span = (start, part.span[0] + match.end(1))
+                yield Block(path, line, part.heading, "inline", (code,), span)
 
 
-def _inline_blocks(
-    path: str, heading: str, prose: list[tuple[int, int, str]]
-) -> Iterator[Block]:
-    """The inline copies in one paragraph; a span may cross a line break."""
-    if not prose:
-        return
-    first, base, _ = prose[0]
-    paragraph = "\n".join(line for _, _, line in prose)
-    for match in re.finditer(r"`([^`]+)`", paragraph):
-        code = re.sub(r"\s*\n\s*", " ", match.group(1))
-        if _is_inline_copy(code):
-            line = first + paragraph.count("\n", 0, match.start())
-            span = (base + match.start(1), base + match.end(1))
-            yield Block(path, line, heading, "inline", (code,), span)
+def markdown_blocks(path: str, text: str) -> list[Block]:
+    """The frontmatter commands, fences and inline copies, in file order."""
+    found: list[Block] = []
+    head = text.find("\n---", 1)
+    span = (0, head + 4 if head != -1 else 0)
+    for command in frontmatter_commands(text, path):
+        lines = tuple(command.splitlines())
+        found.append(Block(path, 1, "frontmatter", "frontmatter", lines, span))
+    found.extend(
+        Block(path, part.line, part.heading, "fence", part.lines, part.span)
+        for part in markdown_parts(text)
+        if part.kind == "fence"
+    )
+    found.extend(_inline_blocks(path, text))
+    return sorted(found, key=lambda b: b.span)
 
 
 def blocks_of(path: str, text: str) -> list[Block]:
-    """The code blocks of one file, in file order.
-
-    Markdown gives its fences, frontmatter commands and inline copies; a
-    skill script is one block, read whole.
-    """
+    """The code blocks of one file: Markdown's parts, or a whole script."""
     if path.endswith(".md"):
-        return sorted(markdown_blocks(path, text), key=lambda b: b.span)
-    return [
-        Block(path, 1, "", "script", tuple(text.splitlines()), (0, len(text)))
-    ]
+        return markdown_blocks(path, text)
+    lines = tuple(text.splitlines())
+    return [Block(path, 1, "", "script", lines, (0, len(text)))]
 
 
-def _fetches_first(block: Block, earlier: list[Block]) -> bool:
-    """Whether a block before *block*, in its step, runs the fetch."""
-    return any(
-        next(_spans(joined(b.lines), (fetch(base),)), None) is not None
-        for b in earlier
-        if b.heading == block.heading
-        for base in BASES
+def _opens_with_fetch(block: Block) -> bool:
+    fetches = {fetch(base) for base in BASES}
+    return any(group[0] in fetches for group in paragraphs(block.lines))
+
+
+def _scope_applies(block: Block, earlier: list[Block], text: str) -> bool:
+    """Whether *block* sits in a declared step that fetched before it."""
+    declared = any(
+        (scope.path, scope.heading) == (block.path, block.heading)
+        for scope in STEP_SCOPED
+    )
+    return (
+        declared
+        and text.splitlines().count(block.heading) == 1
+        and any(
+            _opens_with_fetch(b) for b in earlier if b.heading == block.heading
+        )
     )
 
 
-def _scope_of(block: Block) -> StepScope | None:
-    for scope in STEP_SCOPED:
-        if (scope.path, scope.heading) == (block.path, block.heading):
-            return scope
-    return None
-
-
-def _forms(
-    block: Block, earlier: list[Block]
-) -> list[tuple[str, tuple[str, ...]]]:
-    forms: list[tuple[str, tuple[str, ...]]] = [
-        ("canonical", canonical_gate(base)) for base in BASES
-    ]
-    if _scope_of(block) is not None and _fetches_first(block, earlier):
-        forms += [
-            ("step-scoped", step_scoped_gate(a)) for a in STEP_SCOPED_ARGS
-        ]
+def _allowed(
+    block: Block, earlier: list[Block], text: str
+) -> dict[str, Shape]:
+    """Each allowed form for *block*, joined, with its shape."""
+    forms: dict[str, Shape] = {
+        _SEPARATOR.join(canonical_gate(base)): "canonical" for base in BASES
+    }
+    if _scope_applies(block, earlier, text):
+        for args in STEP_SCOPED_ARGS:
+            forms[_SEPARATOR.join(step_scoped_gate(args))] = "step-scoped"
     return forms
+
+
+def _shape(group: list[str], allowed: dict[str, Shape]) -> Shape | None:
+    joined = _SEPARATOR.join(group)
+    prefix = _AGENT_COUNT.match(joined)
+    if prefix and joined[prefix.end() :].startswith(_SEPARATOR):
+        joined = joined[prefix.end() + len(_SEPARATOR) :]
+    return allowed.get(joined)
 
 
 @functools.cache
@@ -369,36 +369,30 @@ def _copies_of(path: str, text: str) -> tuple[Copy, ...]:
 
     A mutation test changes one file, so the rest of the corpus is read
     once for the whole module.  The substring test is a necessary condition
-    for either act, so it skips no subject.
+    for either act, so it skips no copy.
     """
     if "--pytest" not in text and "eval" not in text:
         return ()
     found: list[Copy] = []
     blocks = blocks_of(path, text)
     for index, block in enumerate(blocks):
-        statements = joined(block.lines)
-        subjects = _subjects(statements)
-        if not subjects:
-            continue
-        matched: list[tuple[str, int, int]] = [
-            (shape, start, end)
-            for shape, form in _forms(block, blocks[:index])
-            for start, end in _spans(statements, form)
-        ]
-        covered = all(
-            any(start <= s < end for _, start, end in matched)
-            for s in subjects
-        )
-        shapes = sorted({shape for shape, _, _ in matched})
-        found.append(Copy(block, statements, shapes[0] if covered else None))
+        groups = paragraphs(block.lines)
+        allowed = _allowed(block, blocks[:index], text)
+        for at, group in enumerate(groups):
+            joined = _SEPARATOR.join(group)
+            if not _is_copy(joined):
+                continue
+            last = at == len(groups) - 1
+            shape = _shape(group, allowed) if last else None
+            found.append(Copy(block, joined, shape))
     return tuple(found)
 
 
 def copies_in(corpus: dict[str, str]) -> list[Copy]:
-    """Every block in *corpus* that derives or runs the gate.
+    """Every paragraph in *corpus* that derives or runs the gate.
 
     Raises:
-        ValueError: when no block does.  A scan that found nothing checked
+        ValueError: when there is none.  A scan that found nothing checked
             nothing, and passing it would hide a scan that lost its files.
     """
     found = [
@@ -438,11 +432,11 @@ def _is_scanned(rel: str) -> bool:
     return rel.startswith(".agents/skills/") and rel.endswith(_SCRIPT_SUFFIXES)
 
 
-def repo_corpus() -> dict[str, str]:
-    """The authored text an agent or developer copies commands from."""
+def repo_corpus(root: Path = _REPO_ROOT) -> dict[str, str]:
+    """The authored text under *root* an agent or developer copies from."""
     corpus: dict[str, str] = {}
-    for path in _walk(_REPO_ROOT):
-        rel = path.relative_to(_REPO_ROOT).as_posix()
+    for path in _walk(root):
+        rel = path.relative_to(root).as_posix()
         if _is_scanned(rel) and path.is_file():
             corpus[rel] = path.read_text(encoding="utf-8")
     return corpus
@@ -460,12 +454,12 @@ def test_every_gate_copy_is_the_canonical_command() -> None:
     assert disagreeing(_CORPUS) == []
 
 
-@pytest.mark.spec("PAD-18-033")
+@pytest.mark.spec("PAD-18-033", "PAD-18-034")
 def test_the_scan_finds_each_shape_of_copy() -> None:
     """A non-empty set is not enough: each shape must still be found (#5535).
 
-    The full copies sit in several files, so the scan must find more than
-    one of them, and every declared step must still hold a re-derivation.
+    The full copies sit in several files, every declared step must still
+    hold a re-derivation, and each kind of block must still yield a copy.
     """
     copies = copies_in(_CORPUS)
     full = {c.block.path for c in copies if c.shape == "canonical"}
@@ -481,17 +475,47 @@ def test_the_scan_finds_each_shape_of_copy() -> None:
     assert {"fence", "frontmatter", "inline"} <= kinds, kinds
 
 
-def test_each_step_scope_names_a_reason_and_a_real_step() -> None:
+def test_each_step_scope_names_a_reason_and_one_real_step() -> None:
     for scope in STEP_SCOPED:
         assert scope.reason.strip(), scope
-        text = _CORPUS[scope.path]
-        assert scope.heading in text.splitlines(), scope
+        lines = _CORPUS[scope.path].splitlines()
+        assert lines.count(scope.heading) == 1, scope
 
 
 def test_the_run_tests_skill_names_the_canonical_command() -> None:
     """The skill an agent is sent to for the gate points at this module."""
     text = _CORPUS[".agents/skills/run-tests/SKILL.md"]
     assert "test/metadata/test_gate_command_copies.py" in text
+
+
+def test_the_scan_prunes_what_it_declares_and_reads_the_rest(
+    tmp_path: Path,
+) -> None:
+    for rel in (
+        "AGENTS.md",
+        "docs/a.md",
+        "docs/adr/0001-x.md",
+        "plan/PRIORITIES.md",
+        "sub/plan/kept.md",
+        "node_modules/x.md",
+        ".claude/skills/x.md",
+        ".agents/skills/x/SKILL.md",
+        ".agents/skills/x/run.sh",
+        ".agents/skills/x/notes.txt",
+        "vultron/x.py",
+        "Makefile",
+    ):
+        path = tmp_path / rel
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("x\n")
+    assert sorted(repo_corpus(tmp_path)) == [
+        ".agents/skills/x/SKILL.md",
+        ".agents/skills/x/run.sh",
+        "AGENTS.md",
+        "Makefile",
+        "docs/a.md",
+        "sub/plan/kept.md",
+    ]
 
 
 # --- Mutation tests: the check reds on a changed copy (AC-3) ------------
@@ -549,19 +573,19 @@ def _fenced(*lines: str) -> str:
 _GOOD = canonical_gate("main")
 
 
-def test_a_block_with_only_the_derivation_is_a_subject() -> None:
-    """The derivation arm of the subject test, with the run arm absent."""
+def test_a_paragraph_with_only_the_derivation_is_a_copy() -> None:
+    """The derivation arm of the copy test, with the run arm absent."""
     corpus = {"a.md": _fenced(_GOOD[2])}
     assert disagreeing(corpus) == [f"a.md:1: {_GOOD[2]}"]
 
 
-def test_a_block_with_only_the_run_is_a_subject() -> None:
-    """The run arm of the subject test, with the derivation arm absent."""
+def test_a_paragraph_with_only_the_run_is_a_copy() -> None:
+    """The run arm of the copy test, with the derivation arm absent."""
     corpus = {"a.md": _fenced(_GOOD[0], 'gate="echo hi"; rc=0', _GOOD[3])}
     assert len(disagreeing(corpus)) == 1
 
 
-def test_a_block_with_neither_act_is_not_a_subject() -> None:
+def test_a_block_with_neither_act_is_not_a_copy() -> None:
     corpus = {"a.md": _fenced(*_GOOD), "b.md": _fenced(_GOOD[0], _GOOD[1])}
     assert [c.block.path for c in copies_in(corpus)] == ["a.md"]
 
@@ -575,14 +599,36 @@ def test_a_block_with_neither_act_is_not_a_subject() -> None:
             [_GOOD[0] + "  # one set per worktree", *_GOOD[1:]],
             id="trailing-comment",
         ),
+        pytest.param(
+            [_GOOD[0], "# derive, then run", *_GOOD[1:]], id="comment-line"
+        ),
+        pytest.param(
+            [
+                *_GOOD[:2],
+                "gate=$(PYTHONPATH= uv run targeted-tests \\",
+                "  --base origin/main --pytest); rc=$?",
+                _GOOD[3],
+            ],
+            id="continuation",
+        ),
         pytest.param(["(", *(f"  {s}" for s in _GOOD), ")"], id="subshell"),
         pytest.param(
-            [f"export {AGENTS_PER_CONTAINER_ENV}=2", *_GOOD],
+            [f"export {AGENTS_PER_CONTAINER_ENV}=2;", *_GOOD],
             id="agent-count-prefix",
+        ),
+        pytest.param(
+            [
+                f"export {AGENTS_PER_CONTAINER_ENV}=<N>; " + _GOOD[0],
+                *_GOOD[1:],
+            ],
+            id="agent-count-placeholder",
         ),
         pytest.param(
             [_SEPARATOR.join(_GOOD[:2]), _SEPARATOR.join(_GOOD[2:])],
             id="two-lines",
+        ),
+        pytest.param(
+            ["uv run ruff check", "", *_GOOD], id="earlier-paragraph"
         ),
     ],
 )
@@ -596,6 +642,7 @@ def test_a_layout_change_is_not_a_difference(layout: list[str]) -> None:
         pytest.param("exit 1; }", "false; }", id="fetch-guard-false"),
         pytest.param("git fetch -q", "git fetch", id="fetch-loud"),
         pytest.param("(exit $rc)", "(exit $rc) | tail -5", id="piped"),
+        pytest.param("(exit $rc)", "(exit $rc); true", id="status-replaced"),
         pytest.param("--pytest", "--pytest --add x", id="extra-arg"),
         pytest.param("origin/main", "origin/<base>", id="mixed-bases"),
     ],
@@ -605,6 +652,28 @@ def test_a_command_change_is_a_difference(old: str, new: str) -> None:
         lines = [line.replace(old, new) for line in layout]
         assert lines != layout
         assert len(disagreeing({"a.md": _fenced(*lines)})) == 1, lines
+
+
+@pytest.mark.parametrize(
+    "layout",
+    [
+        pytest.param([*_GOOD, "true"], id="statement-after"),
+        pytest.param([*_GOOD, "", "true"], id="paragraph-after"),
+        pytest.param(["(", *_GOOD[:2], ")", *_GOOD[2:]], id="early-close"),
+        pytest.param(["(", *_GOOD, ")", "true"], id="after-subshell"),
+        pytest.param(["if false; then", *_GOOD, "fi"], id="if-wrapper"),
+        pytest.param(["cd /tmp", *_GOOD], id="other-prefix"),
+        pytest.param(["export OTHER=2", *_GOOD], id="other-export"),
+        pytest.param(
+            [f"export {AGENTS_PER_CONTAINER_ENV}=0", *_GOOD], id="zero-agents"
+        ),
+    ],
+)
+def test_a_statement_around_the_copy_is_a_difference(
+    layout: list[str],
+) -> None:
+    """Only layout may vary: an added statement changes what runs."""
+    assert len(disagreeing({"a.md": _fenced(*layout)})) == 1, layout
 
 
 def test_a_missing_fetch_is_a_difference_outside_a_declared_step() -> None:
@@ -618,15 +687,27 @@ def _declared_step(*blocks: tuple[str, ...]) -> dict[str, str]:
     return {scope.path: f"{scope.heading}\n\n{body}"}
 
 
+@pytest.mark.spec("PAD-18-034")
 @pytest.mark.parametrize("args", STEP_SCOPED_ARGS)
 def test_a_declared_step_re_derives_after_its_fetch(args: str) -> None:
-    corpus = _declared_step((fetch("<base_ref>"),), step_scoped_gate(args))
+    corpus = _declared_step(
+        (fetch("<base_ref>"), LOGS, "echo listed"), step_scoped_gate(args)
+    )
     assert disagreeing(corpus) == []
 
 
+@pytest.mark.spec("PAD-18-034")
 def test_a_declared_step_without_its_fetch_is_a_difference() -> None:
     """The fetch arm of the exception, with the declaration present."""
     corpus = _declared_step(step_scoped_gate(STEP_SCOPED_ARGS[0]))
+    assert len(disagreeing(corpus)) == 1
+
+
+def test_a_fetch_that_does_not_open_its_paragraph_does_not_count() -> None:
+    corpus = _declared_step(
+        ("if false; then", fetch("<base_ref>"), "fi"),
+        step_scoped_gate(STEP_SCOPED_ARGS[0]),
+    )
     assert len(disagreeing(corpus)) == 1
 
 
@@ -646,6 +727,18 @@ def test_a_fetch_in_another_step_does_not_count() -> None:
     assert len(disagreeing({scope.path: text})) == 1
 
 
+@pytest.mark.spec("PAD-18-034")
+def test_a_repeated_declared_heading_takes_no_exception() -> None:
+    """Two steps with the declared heading: the declaration names neither."""
+    scope = STEP_SCOPED[0]
+    step = (
+        f"{scope.heading}\n\n{_fenced(fetch('<base_ref>'))}"
+        f"{_fenced(*step_scoped_gate(STEP_SCOPED_ARGS[0]))}\n"
+    )
+    assert len(disagreeing({scope.path: step + step})) == 2
+
+
+@pytest.mark.spec("PAD-18-034")
 def test_an_undeclared_step_that_fetches_first_is_a_difference() -> None:
     """The declaration arm of the exception, with the fetch present."""
     form = step_scoped_gate(STEP_SCOPED_ARGS[0])
@@ -678,11 +771,30 @@ def test_a_skill_script_is_read_whole() -> None:
     assert len(disagreeing({".agents/skills/x/run.sh": script})) == 1
 
 
+def _with_frontmatter(meta: str, body: str = "") -> str:
+    return f"---\n{meta}---\n{body}"
+
+
 def test_the_frontmatter_command_is_read() -> None:
     command = _SEPARATOR.join(_GOOD).replace("tail -20", "tail -5")
     meta = yaml.safe_dump({"name": "x", "commands": [command]}, width=1000)
-    text = f"---\n{meta}---\n"
-    assert len(disagreeing({"a.md": text})) == 1
+    assert len(disagreeing({"a.md": _with_frontmatter(meta)})) == 1
+
+
+def test_an_unclosed_frontmatter_is_prose_and_its_fences_are_read() -> None:
+    text = "---\nname: x\n\n" + _fenced(*_GOOD)
+    assert [c.block.kind for c in copies_in({"a.md": text})] == ["fence"]
+
+
+@pytest.mark.parametrize(
+    "meta",
+    ["- a list\n", "name: [unclosed\n", "commands: one string\n"],
+    ids=["not-a-mapping", "not-yaml", "commands-not-a-list"],
+)
+def test_a_broken_frontmatter_is_reported_with_its_file(meta: str) -> None:
+    text = _with_frontmatter(meta, _fenced(*_GOOD))
+    with pytest.raises(ValueError, match=r"^a\.md: frontmatter"):
+        copies_in({"a.md": text})
 
 
 # --- The canonical command does what the rules say ----------------------

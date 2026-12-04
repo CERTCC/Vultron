@@ -429,7 +429,7 @@ This block is the step's one fetch. The two gate blocks below set `logs` and
 `gate` again, because shell state does not persist between tool calls, but
 they do not fetch again: the fetched `origin/<base_ref>` persists. That
 re-derivation is the one declared exception to the canonical gate command
-(PAD-18-033), and `test/metadata/test_gate_command_copies.py` states why.
+(PAD-18-034), and `test/metadata/test_gate_command_copies.py` states why.
 
 `"$logs-targeted.txt"` holds the gate's file list, one path per line: the
 change's own tests only, with no directory selected whole (PAD-18-002). CI

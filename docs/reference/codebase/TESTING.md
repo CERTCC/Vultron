@@ -24,7 +24,9 @@ stakeholder_type: [project-contributor]
 logs="/tmp/vultron-$(basename "$(git rev-parse --show-toplevel)")"
 git fetch -q origin main || { echo "fetch failed — stop and report"; exit 1; }; gate=$(PYTHONPATH= uv run targeted-tests --base origin/main --pytest); rc=$?
 [ "$rc" -eq 0 ] && { eval "$gate" > "$logs-gate.log" 2>&1; rc=$?; tail -20 "$logs-gate.log"; }; echo "exit: $rc"; (exit $rc)
+```
 
+```bash
 # The two commands below are CI's shape, for reading a failure by hand. Neither
 # is a local gate: no gate runs the whole suite (PAD-18-003, PAD-18-008).
 # Unit tests only (default — integration excluded)

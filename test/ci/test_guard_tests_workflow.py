@@ -37,7 +37,7 @@ _EXCLUSION_KEY = "guard-tests.yml::guard-tests::Run the guard tests"
 
 #: How many tests the job runs. A fixed floor, not `len()` of the list below:
 #: a floor derived from the thing it guards shrinks with it (#5535).
-_GUARD_TEST_COUNT = 16
+_GUARD_TEST_COUNT = 17
 
 #: Guards with an input that **no** CI job running pytest reaches, so each is a
 #: reason this job exists rather than an incidental member. Derived against two
@@ -61,6 +61,11 @@ _INPUTS_NO_SUITE_REACHES = (
     # Reads `.agents/skills/**/*.md` and `notes/*.md`; the pytest workflows
     # list only `.agents/**/*.py` and `.agents/**/*.sh`.
     "test/metadata/test_gate_ceiling.py",
+    # Reads every written copy of the targeted gate command: the skills'
+    # Markdown, every AGENTS.md, `.github/copilot-instructions.md` and
+    # `docs/**/*.md`. A pull request that edits one copy and nothing else is
+    # the one it exists to catch, and no pytest workflow starts on it (#6105).
+    "test/metadata/test_gate_command_copies.py",
     # Reads four skills' `SKILL.md` and `REFERENCE.md` and nothing else, so
     # the pull request most likely to break it — one that edits only those
     # files — is exactly the one no pytest workflow starts on (#5948).
