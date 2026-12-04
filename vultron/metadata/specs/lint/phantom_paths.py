@@ -172,12 +172,17 @@ def _scanned_texts(
         ("verification", spec.verification or ""),
     ]
     if isinstance(spec, BehavioralSpec):
-        for step in spec.steps or []:
-            texts.append(("behavioral step", step.action))
-        for pre in spec.preconditions or []:
-            texts.append(("precondition", pre.description))
-        for post in spec.postconditions or []:
-            texts.append(("postcondition", post.description))
+        texts.extend(
+            ("behavioral step", step.action) for step in spec.steps or []
+        )
+        texts.extend(
+            ("precondition", pre.description)
+            for pre in spec.preconditions or []
+        )
+        texts.extend(
+            ("postcondition", post.description)
+            for post in spec.postconditions or []
+        )
     return texts
 
 

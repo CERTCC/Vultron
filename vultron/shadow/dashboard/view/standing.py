@@ -122,22 +122,21 @@ def participant_rows(
     participants: Sequence[ParticipantStanding], names: Mapping[str, str]
 ) -> list[Row]:
     """One row per participant: roles, report state, fix path, tally."""
-    rows: list[Row] = []
-    for p in participants:
-        rows.append(
-            {
-                "Participant": actor_label(p.participant, names),
-                "Roles": ", ".join(p.roles) or "—",
-                "Joined": "✔️ joined" if p.joined else "✉️ invited",
-                "Report": RM_BADGES[p.rm],
-                "Fix path": vfd_badge(p.case_state, p.case.unobservable)
-                if p.case_state is not None
-                else "—",
-                "Desiderata": _tally(p.desiderata) if p.desiderata else "—",
-                "Not scored because": _not_scored_because(p),
-                "Actor": p.participant,
-            }
-        )
+    rows: list[Row] = [
+        {
+            "Participant": actor_label(p.participant, names),
+            "Roles": ", ".join(p.roles) or "—",
+            "Joined": "✔️ joined" if p.joined else "✉️ invited",
+            "Report": RM_BADGES[p.rm],
+            "Fix path": vfd_badge(p.case_state, p.case.unobservable)
+            if p.case_state is not None
+            else "—",
+            "Desiderata": _tally(p.desiderata) if p.desiderata else "—",
+            "Not scored because": _not_scored_because(p),
+            "Actor": p.participant,
+        }
+        for p in participants
+    ]
     return rows
 
 

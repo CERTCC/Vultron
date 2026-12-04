@@ -35,7 +35,7 @@ from vultron.core.models.report import VulnerabilityReport
 class TestValidationPolicy:
     """Test ValidationPolicy abstract base class."""
 
-    def test_abstract_is_credible_raises(self):
+    def test_abstract_is_credible_raises(self) -> None:
         """ValidationPolicy.is_credible() raises NotImplementedError."""
         policy = ValidationPolicy()
         report = make(
@@ -48,7 +48,7 @@ class TestValidationPolicy:
         with pytest.raises(NotImplementedError, match="is_credible"):
             policy.is_credible(report)
 
-    def test_abstract_is_valid_raises(self):
+    def test_abstract_is_valid_raises(self) -> None:
         """ValidationPolicy.is_valid() raises NotImplementedError."""
         policy = ValidationPolicy()
         report = make(
@@ -61,15 +61,15 @@ class TestValidationPolicy:
         with pytest.raises(NotImplementedError, match="is_valid"):
             policy.is_valid(report)
 
-    def test_subclass_implementation_pattern(self):
+    def test_subclass_implementation_pattern(self) -> None:
         """Subclass can implement both methods successfully."""
 
         class CustomPolicy(ValidationPolicy):
-            def is_credible(self, report):
+            def is_credible(self, report: VulnerabilityReport) -> bool:
                 assert report.name is not None
                 return len(report.name) > 5
 
-            def is_valid(self, report):
+            def is_valid(self, report: VulnerabilityReport) -> bool:
                 assert isinstance(report.content, str)
                 return "vulnerability" in report.content.lower()
 
@@ -109,7 +109,7 @@ class TestValidationPolicy:
 class TestAlwaysAcceptPolicy:
     """Test AlwaysAcceptPolicy implementation."""
 
-    def test_is_credible_returns_true(self):
+    def test_is_credible_returns_true(self) -> None:
         """AlwaysAcceptPolicy.is_credible() always returns True."""
         policy = AlwaysAcceptPolicy()
         report = make(
@@ -121,7 +121,7 @@ class TestAlwaysAcceptPolicy:
 
         assert policy.is_credible(report) is True
 
-    def test_is_valid_returns_true(self):
+    def test_is_valid_returns_true(self) -> None:
         """AlwaysAcceptPolicy.is_valid() always returns True."""
         policy = AlwaysAcceptPolicy()
         report = make(
@@ -133,7 +133,9 @@ class TestAlwaysAcceptPolicy:
 
         assert policy.is_valid(report) is True
 
-    def test_is_credible_logs_at_info_level(self, caplog):
+    def test_is_credible_logs_at_info_level(
+        self, caplog: pytest.LogCaptureFixture
+    ) -> None:
         """AlwaysAcceptPolicy.is_credible() logs acceptance at INFO level."""
         policy = AlwaysAcceptPolicy()
         report = make(
@@ -153,7 +155,9 @@ class TestAlwaysAcceptPolicy:
         assert "AlwaysAcceptPolicy" in caplog.records[0].message
         assert report.id_ in caplog.records[0].message
 
-    def test_is_valid_logs_at_info_level(self, caplog):
+    def test_is_valid_logs_at_info_level(
+        self, caplog: pytest.LogCaptureFixture
+    ) -> None:
         """AlwaysAcceptPolicy.is_valid() logs acceptance at INFO level."""
         policy = AlwaysAcceptPolicy()
         report = make(
@@ -173,7 +177,7 @@ class TestAlwaysAcceptPolicy:
         assert "AlwaysAcceptPolicy" in caplog.records[0].message
         assert report.id_ in caplog.records[0].message
 
-    def test_multiple_reports_always_accepted(self):
+    def test_multiple_reports_always_accepted(self) -> None:
         """AlwaysAcceptPolicy accepts all reports regardless of content."""
         policy = AlwaysAcceptPolicy()
 
@@ -204,7 +208,7 @@ class TestAlwaysAcceptPolicy:
             )
             assert policy.is_valid(report) is True, f"Failed for {report.id_}"
 
-    def test_policy_reusable_across_reports(self):
+    def test_policy_reusable_across_reports(self) -> None:
         """Single AlwaysAcceptPolicy instance can evaluate multiple reports."""
         policy = AlwaysAcceptPolicy()
 
@@ -229,7 +233,7 @@ class TestAlwaysAcceptPolicy:
         assert policy.is_credible(report2) is True
         assert policy.is_valid(report2) is True
 
-    def test_policy_does_not_mutate_report(self):
+    def test_policy_does_not_mutate_report(self) -> None:
         """AlwaysAcceptPolicy does not modify report object."""
         policy = AlwaysAcceptPolicy()
         report = make(
@@ -253,12 +257,14 @@ class TestAlwaysAcceptPolicy:
         assert report.name == original_name
         assert report.content == original_content
 
-    def test_inherits_from_validation_policy(self):
+    def test_inherits_from_validation_policy(self) -> None:
         """AlwaysAcceptPolicy is a ValidationPolicy subclass."""
         policy = AlwaysAcceptPolicy()
         assert isinstance(policy, ValidationPolicy)
 
-    def test_log_messages_include_report_id(self, caplog):
+    def test_log_messages_include_report_id(
+        self, caplog: pytest.LogCaptureFixture
+    ) -> None:
         """Policy log messages include report ID for traceability."""
         policy = AlwaysAcceptPolicy()
         report_id = "https://example.org/reports/traced-report-123"

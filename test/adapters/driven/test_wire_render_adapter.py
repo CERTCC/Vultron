@@ -55,7 +55,7 @@ from vultron.wire.as2.vocab.base.registry import find_in_vocabulary
 
 
 @pytest.fixture
-def adapter():
+def adapter() -> As2WireRenderAdapter:
     return As2WireRenderAdapter()
 
 
@@ -88,31 +88,31 @@ def _assert_wire_dict(result: dict, expected_type: str) -> None:
 # ---------------------------------------------------------------------------
 
 
-def test_render_vulnerability_case(adapter):
+def test_render_vulnerability_case(adapter: As2WireRenderAdapter) -> None:
     obj = make(VulnerabilityCase, attributed_to=CASE_OWNER_ID)
     result = adapter.render(obj)
     _assert_wire_dict(result, "VulnerabilityCase")
 
 
-def test_render_vulnerability_report(adapter):
+def test_render_vulnerability_report(adapter: As2WireRenderAdapter) -> None:
     obj = make(VulnerabilityReport)
     result = adapter.render(obj)
     _assert_wire_dict(result, "VulnerabilityReport")
 
 
-def test_render_case_participant(adapter):
+def test_render_case_participant(adapter: As2WireRenderAdapter) -> None:
     obj = make(CaseParticipant)
     result = adapter.render(obj)
     _assert_wire_dict(result, "CaseParticipant")
 
 
-def test_render_case_reference(adapter):
+def test_render_case_reference(adapter: As2WireRenderAdapter) -> None:
     obj = make(CaseReference, url={"href": "https://example.org/ref"})
     result = adapter.render(obj)
     _assert_wire_dict(result, "CaseReference")
 
 
-def test_render_embargo_policy(adapter):
+def test_render_embargo_policy(adapter: As2WireRenderAdapter) -> None:
     obj = make(
         EmbargoPolicy,
         attributed_to="urn:uuid:actor",
@@ -122,7 +122,7 @@ def test_render_embargo_policy(adapter):
     _assert_wire_dict(result, "EmbargoPolicy")
 
 
-def test_render_vulnerability_item(adapter):
+def test_render_vulnerability_item(adapter: As2WireRenderAdapter) -> None:
     obj = make(
         VulnerabilityItem, ids=[VulnerabilityItemId.cve("CVE-2024-0001")]
     )
@@ -130,19 +130,19 @@ def test_render_vulnerability_item(adapter):
     _assert_wire_dict(result, "VulnerabilityItem")
 
 
-def test_render_case_status(adapter):
+def test_render_case_status(adapter: As2WireRenderAdapter) -> None:
     obj = make(CaseStatus, context="urn:uuid:case")
     result = adapter.render(obj)
     _assert_wire_dict(result, "CaseStatus")
 
 
-def test_render_participant_status(adapter):
+def test_render_participant_status(adapter: As2WireRenderAdapter) -> None:
     obj = make(ParticipantStatus, context="urn:uuid:case")
     result = adapter.render(obj)
     _assert_wire_dict(result, "ParticipantStatus")
 
 
-def test_render_case_ledger_entry(adapter):
+def test_render_case_ledger_entry(adapter: As2WireRenderAdapter) -> None:
     obj = make(
         CaseLedgerEntry,
         context="urn:uuid:case",
@@ -160,7 +160,7 @@ def test_render_case_ledger_entry(adapter):
 # ---------------------------------------------------------------------------
 
 
-def test_render_returns_camel_case_keys(adapter):
+def test_render_returns_camel_case_keys(adapter: As2WireRenderAdapter) -> None:
     """Output dict uses camelCase field names (by_alias=True)."""
     obj = make(
         CaseLedgerEntry,
@@ -178,7 +178,7 @@ def test_render_returns_camel_case_keys(adapter):
     )
 
 
-def test_render_excludes_none_fields(adapter):
+def test_render_excludes_none_fields(adapter: As2WireRenderAdapter) -> None:
     """Output dict omits None-valued fields (exclude_none=True)."""
     obj = make(VulnerabilityCase, attributed_to=CASE_OWNER_ID)
     result = adapter.render(obj)
@@ -189,8 +189,8 @@ def test_render_excludes_none_fields(adapter):
 
 
 def test_render_same_object_twice_across_clock_tick_is_equal(
-    adapter, monkeypatch
-):
+    adapter: As2WireRenderAdapter, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """Rendering carries the object's time; it never mints a new one.
 
     Regression pin for ISSUE-2553: the wire classes default ``published`` and
@@ -221,7 +221,9 @@ def test_render_same_object_twice_across_clock_tick_is_equal(
 # ---------------------------------------------------------------------------
 
 
-def test_render_is_the_core_objects_own_alias_dump(adapter):
+def test_render_is_the_core_objects_own_alias_dump(
+    adapter: As2WireRenderAdapter,
+) -> None:
     """AC-1/AC-4: no wire counterpart is resolved, and none is needed.
 
     Every ``CORE_VOCABULARY`` entry renders as exactly its own
@@ -242,7 +244,9 @@ def test_render_is_the_core_objects_own_alias_dump(adapter):
         ), name
 
 
-def test_render_serialises_nested_values_by_their_runtime_type(adapter):
+def test_render_serialises_nested_values_by_their_runtime_type(
+    adapter: As2WireRenderAdapter,
+) -> None:
     """A nested value that is not its field's declared type still renders.
 
     A received activity's ``object_`` can be a wire actor whose ``inbox`` holds
@@ -274,7 +278,7 @@ def test_render_serialises_nested_values_by_their_runtime_type(adapter):
     assert rendered["object"]["inbox"] == inbox
 
 
-def test_render_adapter_does_not_resolve_a_wire_counterpart():
+def test_render_adapter_does_not_resolve_a_wire_counterpart() -> None:
     """AC-1: the adapter names no type registry, lookup, or ``from_core``."""
     import vultron.adapters.driven.wire_render.as2 as module
     from test.support.source_names import (
@@ -287,7 +291,9 @@ def test_render_adapter_does_not_resolve_a_wire_counterpart():
     )
 
 
-def test_context_is_supplied_once_and_not_as_a_core_field(adapter):
+def test_context_is_supplied_once_and_not_as_a_core_field(
+    adapter: As2WireRenderAdapter,
+) -> None:
     """AC-5: ``@context`` appears exactly once, from the AS2 serialization.
 
     ``CoreObject.context_`` stays ``exclude=True``, so the key cannot also be
@@ -312,7 +318,7 @@ def test_context_is_supplied_once_and_not_as_a_core_field(adapter):
     assert obj.model_dump(mode="json").get("@context") is None
 
 
-def test_render_succeeds_for_case_actor(adapter):
+def test_render_succeeds_for_case_actor(adapter: As2WireRenderAdapter) -> None:
     """CaseActor IS the wire counterpart after ARCH-25-003 (ADR-0099, #3487)."""
     obj = make(VultronService, inbox="urn:x:inbox", outbox="urn:x:outbox")
     result = adapter.render(obj)
@@ -325,14 +331,18 @@ def test_render_succeeds_for_case_actor(adapter):
 
 
 @pytest.mark.spec("AKM-02-006")
-def test_render_adds_no_endpoint_the_actor_does_not_state(adapter):
+def test_render_adds_no_endpoint_the_actor_does_not_state(
+    adapter: As2WireRenderAdapter,
+) -> None:
     """An actor whose profile states no endpoints renders none (ADR-0159)."""
     result = adapter.render(make(VultronService))
     assert "inbox" not in result
     assert "outbox" not in result
 
 
-def test_render_succeeds_for_vultron_person(adapter):
+def test_render_succeeds_for_vultron_person(
+    adapter: As2WireRenderAdapter,
+) -> None:
     """VultronPerson IS the wire counterpart after ARCH-25-003 (ADR-0099, #3487)."""
     obj = make(VultronPerson)
     result = adapter.render(obj)
@@ -340,7 +350,7 @@ def test_render_succeeds_for_vultron_person(adapter):
     assert result.get("type") == "Person"
 
 
-def test_render_raises_for_unknown_type(adapter):
+def test_render_raises_for_unknown_type(adapter: As2WireRenderAdapter) -> None:
     """Arbitrary non-vocabulary object raises VultronValidationError."""
 
     class _NotACoreType:
@@ -350,7 +360,9 @@ def test_render_raises_for_unknown_type(adapter):
         adapter.render(_NotACoreType())
 
 
-def test_render_raises_for_a_core_model_that_is_not_a_core_object(adapter):
+def test_render_raises_for_a_core_model_that_is_not_a_core_object(
+    adapter: As2WireRenderAdapter,
+) -> None:
     """A Pydantic core model with no AS2 spellings must be refused, not dumped.
 
     ARCH-20-003 (MUST) requires the render port to fail closed. The fallback for
@@ -388,7 +400,7 @@ def test_render_raises_for_a_core_model_that_is_not_a_core_object(adapter):
 # ---------------------------------------------------------------------------
 
 
-def test_adapter_satisfies_wire_render_port():
+def test_adapter_satisfies_wire_render_port() -> None:
     """As2WireRenderAdapter is structurally compatible with WireRenderPort."""
     from vultron.core.ports.wire_render import WireRenderPort
 

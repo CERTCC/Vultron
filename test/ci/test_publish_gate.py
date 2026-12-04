@@ -21,7 +21,7 @@ from typing import Any
 
 import pytest
 
-from test.ci._fake_gh import install_fake_gh
+from test.ci._fake_gh import FakeGh, install_fake_gh
 from test.ci._scratch_git import (
     BOT_EMAIL,
     BOT_NAME,
@@ -77,13 +77,13 @@ BLOCKING = [
 ]
 
 
-def _ctx(trigger: Any, source_tag: str = "") -> Any:
+def _ctx(trigger: object, source_tag: str = "") -> object:
     return _gate.RunContext(
         trigger=trigger, sha="abc123", actor="octocat", source_tag=source_tag
     )
 
 
-def _bot_tag(name: str = f"publish-{DAY}.1") -> Any:
+def _bot_tag(name: str = f"publish-{DAY}.1") -> object:
     return _gate.Tag(name, True, BOT_NAME, BOT_EMAIL)
 
 
@@ -115,7 +115,8 @@ class _Calls:
         self.waits += 1
         return self.pending
 
-    def decide(self, ctx: Any) -> Any:
+    # The script is loaded at run time, so its Decision has no static type.
+    def decide(self, ctx: object) -> Any:  # noqa: ANN401 - see comment above
         return _gate.decide(
             ctx,
             tags_on_commit=self.tags_on_commit,
@@ -244,7 +245,8 @@ def test_green_main_publishes() -> None:
     calls = _Calls()
     decision = calls.decide(_ctx(Trigger.SCHEDULED))
     assert decision.publish
-    assert calls.issue_reads == 2 and calls.waits == 1
+    assert calls.issue_reads == 2
+    assert calls.waits == 1
 
 
 def _run(
@@ -503,7 +505,8 @@ def test_a_release_run_keeps_the_ci_gate_and_ignores_the_skip_rule() -> None:
     green = _Calls(tags=[_bot_tag()])
     decision = green.decide(_ctx(Trigger.RELEASE, RELEASE))
     assert decision.publish
-    assert green.issue_reads == 2 and green.waits == 1
+    assert green.issue_reads == 2
+    assert green.waits == 1
     assert any(f"publish-{DAY}.1" in note for note in decision.notes)
 
 
@@ -515,7 +518,8 @@ def test_a_manual_ungated_run_skips_the_gate() -> None:
     calls = _Calls(issues=[[(41, "ci:workflow-python-app")]], pending=["UI"])
     decision = calls.decide(_ctx(Trigger.MANUAL_UNGATED))
     assert decision.publish
-    assert calls.issue_reads == 0 and calls.waits == 0
+    assert calls.issue_reads == 0
+    assert calls.waits == 0
 
 
 @pytest.mark.spec("DOCBW-06-020")
@@ -527,7 +531,8 @@ def test_a_rollback_skips_the_gate() -> None:
     )
     decision = calls.decide(_ctx(Trigger.ROLLBACK, f"publish-{DAY}.1"))
     assert decision.publish
-    assert calls.issue_reads == 0 and calls.waits == 0
+    assert calls.issue_reads == 0
+    assert calls.waits == 0
 
 
 @pytest.mark.spec("DOCBW-06-026")
@@ -578,7 +583,8 @@ def test_a_rollback_target_must_carry_the_build_actions(
     _no_github(monkeypatch)
     assert _gate_main(sha=tip, rollback_to="v2024.4.3") == 1
     summary = outputs["summary"].read_text()
-    assert "refused" in summary and "predates the build" in summary
+    assert "refused" in summary
+    assert "predates the build" in summary
     assert not outputs["out"].exists()
 
 
@@ -603,11 +609,13 @@ def test_a_rollback_target_must_carry_the_frozen_draft_serving_step(
     _no_github(monkeypatch)
     assert _gate_main(sha=tip, rollback_to="v2026.10.0") == 1
     summary = outputs["summary"].read_text()
-    assert "refused" in summary and serving in summary
+    assert "refused" in summary
+    assert serving in summary
     assert not outputs["out"].exists()
     assert _gate_main(sha=tip, rollback_to="v2026.11.0") == 0
     out = outputs["out"].read_text()
-    assert "publish=true\n" in out and f"commit={tip}\n" in out
+    assert "publish=true\n" in out
+    assert f"commit={tip}\n" in out
 
 
 @pytest.mark.spec("DOCBW-06-020", "DOCBW-06-013")
@@ -658,11 +666,12 @@ def test_a_rolled_back_commit_is_not_republished(repo: Path) -> None:
     ],
 )
 def test_tag_message_records_trigger_and_actor(
-    trigger: Any, source_tag: str, first_line: str
+    trigger: object, source_tag: str, first_line: str
 ) -> None:
     message = _gate.tag_message(_ctx(trigger, source_tag), RUN_URL)
     assert message.splitlines()[0] == first_line
-    assert "Commit: abc123" in message and f"Run: {RUN_URL}" in message
+    assert "Commit: abc123" in message
+    assert f"Run: {RUN_URL}" in message
 
 
 # --- tagging -----------------------------------------------------------------------
@@ -708,7 +717,8 @@ def test_create_tag_pushes_the_named_annotated_tag(repo: Path) -> None:
     assert name == NAME
     assert list(_remote_tags(repo)) == [NAME]
     tag = _gate.publish_tags_on(sha)
-    assert len(tag) == 1 and tag[0].made_by_workflow
+    assert len(tag) == 1
+    assert tag[0].made_by_workflow
     contents = _git(repo, "tag", "-l", "--format=%(contents)", NAME)
     assert contents.splitlines()[0] == "scheduled publish."
 
@@ -940,7 +950,8 @@ def test_gate_command_writes_its_verdict(
     assert "Skipped" in summary
     assert "blocked by #41 (ci:workflow-ui)" in summary
     out = outputs["out"].read_text()
-    assert "publish=false\n" in out and "trigger=scheduled\n" in out
+    assert "publish=false\n" in out
+    assert "trigger=scheduled\n" in out
     assert "commit=abc123\n" in out
     assert "scheduled publish, by github-actions[bot]." in out
     # A run that does not publish names no tag for a build to print.
@@ -964,10 +975,12 @@ def test_gate_command_skips_the_gate_on_request(
     monkeypatch.setattr(_gate, "release_tag_on", lambda sha: "")
     assert _gate_main(skip_ci_gate="true") == 0
     out = outputs["out"].read_text()
-    assert "publish=true\n" in out and "trigger=manual-ungated\n" in out
+    assert "publish=true\n" in out
+    assert "trigger=manual-ungated\n" in out
     assert "manual publish with the CI gate skipped, by @octocat." in out
     assert f"publish-tag=publish-{DAY}.4\n" in out
-    assert f"publish-date={DAY}\n" in out and "release-tag=\n" in out
+    assert f"publish-date={DAY}\n" in out
+    assert "release-tag=\n" in out
     assert f"tagged `publish-{DAY}.4`" in outputs["summary"].read_text()
 
 
@@ -986,7 +999,8 @@ def test_gate_command_rolls_back_to_a_commit_on_main(
     monkeypatch.setattr(_gate, "_utc_today", lambda: DAY)
     assert _gate_main(sha=tip, rollback_to=f"publish-{DAY}.1") == 0
     out = outputs["out"].read_text()
-    assert "publish=true\n" in out and "trigger=rollback\n" in out
+    assert "publish=true\n" in out
+    assert "trigger=rollback\n" in out
     assert f"commit={old}\n" in out
     assert f"rollback to publish-{DAY}.1, by @octocat." in out
     # The rollback's build names the new publish of the old commit, and the
@@ -1028,7 +1042,7 @@ def test_gate_command_publishes_main_after_a_published_release(
     _no_github(monkeypatch)
     looked_up: list[tuple[str, str]] = []
 
-    def release_state(repo: str, name: str, *, retry: bool = False) -> Any:
+    def release_state(repo: str, name: str, *, retry: bool = False) -> object:
         looked_up.append((repo, name))
         return _gate.ReleaseState(False, ())
 
@@ -1041,7 +1055,8 @@ def test_gate_command_publishes_main_after_a_published_release(
     assert _gate_main(actor=BOT_NAME, release=RELEASE) == 0
     assert looked_up == [("O/R", RELEASE)]
     out = outputs["out"].read_text()
-    assert "publish=true\n" in out and "trigger=release\n" in out
+    assert "publish=true\n" in out
+    assert "trigger=release\n" in out
     assert "commit=abc123\n" in out
     assert f"publish after release {RELEASE}, by {BOT_NAME}." in out
     assert f"publish-tag=publish-{DAY}.2\n" in out
@@ -1057,7 +1072,8 @@ def test_gate_command_refuses_a_release_that_is_not_published(
     )
     assert _gate_main(actor=BOT_NAME, release=RELEASE) == 1
     summary = outputs["summary"].read_text()
-    assert "refused" in summary and RELEASE in summary
+    assert "refused" in summary
+    assert RELEASE in summary
     assert not outputs["out"].exists()
 
 
@@ -1068,7 +1084,7 @@ def test_gate_command_fails_when_the_release_lookup_fails(
     """A lookup that still fails after retry.sh's retries fails the gate."""
     _no_github(monkeypatch)
 
-    def release_state(repo: str, name: str, *, retry: bool = False) -> Any:
+    def release_state(repo: str, name: str, *, retry: bool = False) -> object:
         assert retry, "the gate's release lookup retries"
         raise subprocess.CalledProcessError(1, ["gh"], stderr="HTTP 502")
 
@@ -1095,7 +1111,9 @@ def test_gate_command_refuses_a_release_run_a_person_started(
     "text", ["", "# only a comment\n", "path-without-label\n"]
 )
 def test_parse_blocking_refuses_an_empty_or_malformed_list(text: str) -> None:
-    with pytest.raises(ValueError):
+    with pytest.raises(
+        ValueError, match=r"the blocking list is empty|is not 'path label'"
+    ):
         _gate.parse_blocking(text)
 
 
@@ -1127,8 +1145,8 @@ def test_tag_command_writes_the_tag(
 @pytest.fixture
 def fake_gh_env(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> Callable[..., Any]:
-    def install(**kwargs: Any) -> Any:
+) -> Callable[..., FakeGh]:
+    def install(**kwargs: Any) -> FakeGh:
         gh = install_fake_gh(tmp_path, **kwargs)
         for key, value in gh.env.items():
             monkeypatch.setenv(key, value)
@@ -1138,7 +1156,7 @@ def fake_gh_env(
 
 
 def test_list_failure_issues_reads_the_list_endpoint(
-    fake_gh_env: Callable[..., Any],
+    fake_gh_env: Callable[..., FakeGh],
 ) -> None:
     """The list endpoint, never search (#5105), through the script's own jq."""
     page = [
@@ -1172,7 +1190,9 @@ def test_list_failure_issues_reads_the_list_endpoint(
 
 
 @pytest.mark.spec("DOCBW-06-008")
-def test_an_api_error_fails_the_gate(fake_gh_env: Callable[..., Any]) -> None:
+def test_an_api_error_fails_the_gate(
+    fake_gh_env: Callable[..., FakeGh],
+) -> None:
     """An unreadable issue list never reads as "no issue open"."""
     fake_gh_env(api_fails=True)
     with pytest.raises(subprocess.CalledProcessError):
@@ -1432,7 +1452,8 @@ def test_the_footer_and_the_free_name_are_checked_before_the_upload() -> None:
     assert built < check < upload  # type: ignore[operator]
     step = build_steps[check]  # type: ignore[index]
     assert step["env"] == {"TAG_NAME": "${{ needs.gate.outputs.publish-tag }}"}
-    assert "if" not in step and "continue-on-error" not in step
+    assert "if" not in step
+    assert "continue-on-error" not in step
     run = step["run"]
     assert 'git ls-remote --tags origin "refs/tags/$TAG_NAME"' in run
     assert '">$TAG_NAME</a>" site/index.html' in run
@@ -1548,7 +1569,8 @@ def test_the_tag_job_follows_the_deploy() -> None:
     ]
     tag = _job_steps("tag")[-1]
     assert "publish_gate.py tag" in tag["run"]
-    assert "if" not in tag and "if" not in _job("tag")
+    assert "if" not in tag
+    assert "if" not in _job("tag")
     assert "continue-on-error" not in tag
 
 

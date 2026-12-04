@@ -59,11 +59,11 @@ pytestmark = pytest.mark.usefixtures("fresh_demo_failures")
 class TestPart:
     """A part is the story name of a cast member plus its scenario label."""
 
-    def test_a_part_carries_the_cast_name_and_the_label(self):
+    def test_a_part_carries_the_cast_name_and_the_label(self) -> None:
         """The ``(state, name, label)`` pair, bundled (DEMOMA-17-001)."""
         assert (OWNER.name, OWNER.label) == ("owner", "Owner")
 
-    def test_a_part_is_frozen(self):
+    def test_a_part_is_frozen(self) -> None:
         """A continuation cannot reseat the cast it was handed.
 
         Assigned through ``setattr`` under a variable name, because the field
@@ -75,7 +75,7 @@ class TestPart:
         with pytest.raises(AttributeError):
             setattr(OWNER, field, "someone-else")
 
-    def test_the_reporter_is_the_default_witness_part(self):
+    def test_the_reporter_is_the_default_witness_part(self) -> None:
         """Every scenario of the tree seats its Reporter under that name."""
         assert Part(REPORTER, REPORTER_LABEL) == ods.REPORTER_PART
 
@@ -83,7 +83,7 @@ class TestPart:
 class TestCaseActorParticipant:
     """The CASE_MANAGER's address is read off a replica, never assumed."""
 
-    def test_the_id_comes_from_the_replica_it_is_handed(self):
+    def test_the_id_comes_from_the_replica_it_is_handed(self) -> None:
         """So the check names the actor actually holding CASE_MANAGER.
 
         It takes the client and the case id rather than the story's state: it
@@ -107,7 +107,7 @@ class TestCaseActorParticipant:
             state.case.id_,
         )
 
-    def test_a_replica_naming_no_case_actor_raises_for_its_gate(self):
+    def test_a_replica_naming_no_case_actor_raises_for_its_gate(self) -> None:
         """The Accept would have nowhere to route back to (CM-16-006).
 
         It raises rather than returning ``None``: every caller reads it inside
@@ -146,7 +146,7 @@ class TestAJoinThatNeverLandedStopsTheStory:
     story with the roster's failure as the headline (#5535).
     """
 
-    def test_the_suggestion_is_not_made_without_the_join(self):
+    def test_the_suggestion_is_not_made_without_the_join(self) -> None:
         """A non-participant may suggest nobody (DEMOMA-13-003)."""
         state = neutral_state(joined=False)
 
@@ -167,7 +167,7 @@ class TestAJoinThatNeverLandedStopsTheStory:
 
         suggest.assert_not_called()
 
-    def test_the_case_is_not_offered_without_the_join(self):
+    def test_the_case_is_not_offered_without_the_join(self) -> None:
         """The transferee must be an active participant (DEMOMA-14-010)."""
         state = neutral_state(joined=False)
 

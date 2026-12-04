@@ -71,7 +71,7 @@ class EmitRMGapNoteNode(_CommitCaseManagerNoteBase):
     _BEST_EFFORT = True
     _NOTE_KIND = "rm-anomaly"
 
-    def __init__(self, name: str | None = None):
+    def __init__(self, name: str | None = None) -> None:
         super().__init__(name=name)
         self.sender_actor_id = ""
 

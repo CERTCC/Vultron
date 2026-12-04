@@ -466,7 +466,8 @@ def test_a_nested_object_inside_a_preview_is_its_loose_form() -> None:
 
     (item,) = preview.vulnerability_items or []
     assert isinstance(item, PreviewObject)
-    assert item.id_ is None and item.published is None
+    assert item.id_ is None
+    assert item.published is None
 
 
 @pytest.mark.spec("MV-12-005")
@@ -510,7 +511,8 @@ def test_case_bookkeeping_in_a_preview_is_set_aside() -> None:
     )
 
     dumped = preview.model_dump(by_alias=True, exclude_none=True)
-    assert "genesisHash" not in dumped and "stubSummary" not in dumped
+    assert "genesisHash" not in dumped
+    assert "stubSummary" not in dumped
 
 
 #: A preview a sender cuts as ADR-0217's profile does, with an embargo in

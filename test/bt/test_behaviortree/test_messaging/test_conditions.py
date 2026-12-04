@@ -15,7 +15,14 @@ import unittest
 from typing import ClassVar
 
 import vultron.bt.messaging.conditions as vmc
+from vultron.bt.base.bt_node import ConditionCheck
 from vultron.bt.base.node_status import NodeStatus
+from vultron.bt.messaging.conditions import (
+    IsCSMessage,
+    IsEMMessage,
+    IsGMMessage,
+    IsRMMessage,
+)
 from vultron.bt.messaging.states import MessageTypes
 
 
@@ -64,31 +71,36 @@ _TO_TEST = {
 
 
 class MyTestCase(unittest.TestCase):
-    def _test_is_msg_type_generic(self, cls, msg_type):
+    def _test_is_msg_type_generic(
+        self, cls: type[ConditionCheck], msg_type: MessageTypes
+    ) -> None:
         node = cls()
         node.bb = MockState()
-        node.msg_type = msg_type
+        # The test tags the node with an attribute its class does not declare.
+        node.msg_type = msg_type  # pyright: ignore[reportAttributeAccessIssue]
 
         for mtype in MessageTypes:
             node.bb.current_message.msg_type = mtype
             if mtype == msg_type:
                 with self.subTest(msg_type=mtype):
-                    self.assertEqual(node.tick(), NodeStatus.SUCCESS)
+                    assert node.tick() == NodeStatus.SUCCESS
             else:
                 with self.subTest(msg_type=mtype):
-                    self.assertEqual(node.tick(), NodeStatus.FAILURE)
+                    assert node.tick() == NodeStatus.FAILURE
 
-    def test_is_msg_type(self):
-        self.assertEqual(
-            len(_TO_TEST),
-            len(MessageTypes),
-            msg="Not all message types are tested",
+    def test_is_msg_type(self) -> None:
+        assert len(_TO_TEST) == len(MessageTypes), (
+            "Not all message types are tested"
         )
 
         for msg_type, cls in _TO_TEST.items():
             self._test_is_msg_type_generic(cls, msg_type)
 
-    def _test_msg_type_compound(self, cls, pfx):
+    def _test_msg_type_compound(
+        self,
+        cls: type[IsRMMessage | IsEMMessage | IsCSMessage | IsGMMessage],
+        pfx: str,
+    ) -> None:
         # loop through all message types
         for msg_type in MessageTypes:
             node = cls()
@@ -97,21 +109,21 @@ class MyTestCase(unittest.TestCase):
 
             if msg_type.value.startswith(pfx):
                 # if the message type starts with the prefix, it should succeed
-                self.assertEqual(NodeStatus.SUCCESS, node.tick())
+                assert node.tick() == NodeStatus.SUCCESS
             else:
                 # if the message type does not start with the prefix, it should fail
-                self.assertEqual(NodeStatus.FAILURE, node.tick())
+                assert node.tick() == NodeStatus.FAILURE
 
-    def test_is_rm_msg(self):
+    def test_is_rm_msg(self) -> None:
         self._test_msg_type_compound(vmc.IsRMMessage, "R")
 
-    def test_is_em_msg(self):
+    def test_is_em_msg(self) -> None:
         self._test_msg_type_compound(vmc.IsEMMessage, "E")
 
-    def test_is_cs_msg(self):
+    def test_is_cs_msg(self) -> None:
         self._test_msg_type_compound(vmc.IsCSMessage, "C")
 
-    def test_is_gm_msg(self):
+    def test_is_gm_msg(self) -> None:
         self._test_msg_type_compound(vmc.IsGMMessage, "G")
 
 

@@ -23,7 +23,7 @@ class CvdProtocolMessagingError(CvdProtocolError):
     pass
 
 
-def main():
+def main() -> None:
     pass
 
 

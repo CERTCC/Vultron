@@ -32,7 +32,7 @@ from vultron.core.behaviors.helpers import (
 )
 from vultron.core.participants.authority import resolve_case_manager_id
 from vultron.core.use_cases._helpers import add_activity_to_outbox
-from vultron.errors import INTERNAL_FAULTS, VultronError
+from vultron.errors import VultronRefusalError
 
 
 class ResolveCaseManagerNode(DataLayerActionWithPorts):
@@ -143,9 +143,7 @@ class ConstructActivitiesNode(DataLayerActionWithPorts):
 
         try:
             activity_ids = self._activity_builder(case_manager_id)
-        except INTERNAL_FAULTS:
-            raise  # our own fault, never a refusal (BTND-09-004)
-        except VultronError as exc:
+        except VultronRefusalError as exc:
             self.feedback_message = f"Activity construction failed: {exc}"
             self.logger.error("%s", self.feedback_message)  # noqa: TRY400  # ruff-baseline #3353
             return Status.FAILURE

@@ -539,7 +539,7 @@ def render_example(name: str) -> str:
     return json2md(build_example(name))
 
 
-def main(outdir=None):
+def main(outdir: str | Path | None = None) -> None:
     if outdir is None:
         outdir = Path(__file__).parents[5] / "docs" / "reference" / "examples"
     else:

@@ -69,9 +69,13 @@ from vultron.core.models.case_reference import CaseReference
 from vultron.core.models.embargo_event import EmbargoEvent
 from vultron.core.models.embargo_policy import EmbargoPolicy
 from vultron.core.models.events.case import CreateCaseReceivedEvent
+from vultron.core.models.protocols import PersistableModel
 from vultron.core.models.report import VulnerabilityReport
 from vultron.core.models.report_claims import ClaimOutcome
-from vultron.core.models.use_case_result import HandlerDisposition
+from vultron.core.models.use_case_result import (
+    HandlerDisposition,
+    HandlerResult,
+)
 from vultron.core.models.vulnerability_item import (
     NoteCategory,
     VulnerabilityItem,
@@ -82,6 +86,7 @@ from vultron.core.states.em import EM
 from vultron.core.use_cases.received.case.create import (
     CreateCaseReceivedUseCase,
 )
+from vultron.errors import VultronAlreadyExistsError, VultronBTInternalError
 from vultron.wire.as2.parser import parse_activity
 from vultron.wire.as2.vocab.base.objects.activities.transitive import (
     as_Create,
@@ -345,7 +350,8 @@ def test_the_side_that_converts_the_document_logs_what_it_used(
         if m.startswith("ConvertReportToCaseProposalNode: applied 'name'")
     ]
     assert f'= "{_TITLE}"' in name
-    assert receipt.event.activity_id in name and "finder" in name
+    assert receipt.event.activity_id in name
+    assert "finder" in name
 
 
 @pytest.mark.spec("CP-01-023")
@@ -484,7 +490,8 @@ def test_the_first_vulnerability_report_document_fills_the_case() -> None:
     assert case.name == _TITLE
     assert case.current_status.pxa.state is CS_pxa.pxa
     reading, _ = used_claims(receipt.stored_report(), receipt.readings())
-    assert reading is not None and reading.claims.name == _TITLE
+    assert reading is not None
+    assert reading.claims.name == _TITLE
 
 
 @pytest.mark.spec("CSAF-03-001", "CSAF-03-003")
@@ -779,7 +786,8 @@ def test_each_item_and_reference_is_an_add_entry_after_the_genesis_entry() -> (
         in ("add_vulnerability_item_to_case", "add_case_reference_to_case")
     ]
     items, references = _items(manager, case), _references(manager, case)
-    assert len(items) == 2 and references
+    assert len(items) == 2
+    assert references
     assert [entry.semantic_type for entry in added] == [
         *(["add_vulnerability_item_to_case"] * len(items)),
         *(["add_case_reference_to_case"] * len(references)),
@@ -825,26 +833,58 @@ def test_the_owner_replica_holds_the_items_and_references_it_was_sent() -> (
     assert replica.case_references == _references(manager, case)
 
 
+class _FailingReferenceWrite:
+    """A CASE_MANAGER whose ``CaseReference`` write raises *error*."""
+
+    def __init__(self, error: Exception) -> None:
+        self.receipt = Receipt(csaf(_two_vulnerabilities()))
+        self.receipt.handle()
+        self.manager = CaseManager()
+        self._error = error
+
+    def receive(self) -> HandlerResult:
+        create = self.manager.dl.create
+
+        def refuse_references(obj: PersistableModel) -> None:
+            if obj.type_ == "CaseReference":
+                raise self._error
+            create(obj)
+
+        with patch.object(
+            self.manager.dl, "create", side_effect=refuse_references
+        ):
+            return self.manager.receive(self.receipt.proposal_body())
+
+    def assert_no_case_kept(self) -> None:
+        assert self.manager.cases() == []
+        assert self.manager.dl.list_objects("VulnerabilityItem") == []
+
+
 @pytest.mark.spec("CSAF-03-009")
 def test_a_failed_reference_write_creates_no_case() -> None:
     """The items and references are written in the creation act, so one
     that cannot be written leaves no case and no item behind (ADR-0146)."""
-    receipt = Receipt(csaf(_two_vulnerabilities()))
-    receipt.handle()
-    manager = CaseManager()
-    create = manager.dl.create
+    failing = _FailingReferenceWrite(
+        VultronAlreadyExistsError("refused for the test")
+    )
 
-    def refuse_references(obj: Any) -> None:
-        if obj.type_ == "CaseReference":
-            raise ValueError("refused for the test")
-        create(obj)
-
-    with patch.object(manager.dl, "create", side_effect=refuse_references):
-        result = manager.receive(receipt.proposal_body())
+    result = failing.receive()
 
     assert result.disposition is not HandlerDisposition.APPLIED
-    assert manager.cases() == []
-    assert manager.dl.list_objects("VulnerabilityItem") == []
+    failing.assert_no_case_kept()
+
+
+@pytest.mark.spec("BTND-09-004")
+def test_a_store_fault_writing_a_reference_raises_and_creates_no_case() -> (
+    None
+):
+    """A bare ``ValueError`` from the store is our fault, not a refusal."""
+    failing = _FailingReferenceWrite(ValueError("database is locked"))
+
+    with pytest.raises(VultronBTInternalError, match="database is locked"):
+        failing.receive()
+
+    failing.assert_no_case_kept()
 
 
 # ---------------------------------------------------------------------------
@@ -1201,7 +1241,8 @@ def test_the_receiver_may_change_its_proposal_before_it_is_sent(
         if m.startswith("ConvertReportToCaseProposalNode: applied 'name'")
     ]
     assert f"on report '{REPORT_ID}', taken by proposal '" in name
-    assert " for activity " not in name and "'None'" not in name
+    assert " for activity " not in name
+    assert "'None'" not in name
     manager, case = _created_from(receipt.proposal_body())
     assert case.name == "Owner's name"
     assert [item.name for item in _items(manager, case)] == ["Widget overflow"]

@@ -30,7 +30,7 @@ from vultron.wire.as2.vocab.objects.vulnerability_report import (
 )
 
 
-def test_payload_parses_as_create_vulnerability_report():
+def test_payload_parses_as_create_vulnerability_report() -> None:
     """The rendered payload must parse as a Create wrapping a report.
 
     This is the guard that fails if the wire format changes underneath the
@@ -44,7 +44,7 @@ def test_payload_parses_as_create_vulnerability_report():
     assert activity.object_.content == t.REPORT_CONTENT
 
 
-def test_activity_is_addressed_to_the_vendor():
+def test_activity_is_addressed_to_the_vendor() -> None:
     """The activity must address the vendor's id, or the vendor refuses it
     as an unaddressed copy (HP-01-005)."""
     body = t.create_report_activity_body()
@@ -53,7 +53,7 @@ def test_activity_is_addressed_to_the_vendor():
     assert body["actor"] == t.FINDER_ID
 
 
-def test_vendor_create_body_matches_documented_fields():
+def test_vendor_create_body_matches_documented_fields() -> None:
     body = t.vendor_create_body()
 
     assert body == {
@@ -63,7 +63,7 @@ def test_vendor_create_body_matches_documented_fields():
     }
 
 
-def test_finder_create_body_matches_documented_fields():
+def test_finder_create_body_matches_documented_fields() -> None:
     body = t.finder_create_body()
 
     assert body == {
@@ -73,13 +73,13 @@ def test_finder_create_body_matches_documented_fields():
     }
 
 
-def test_the_finder_is_hosted_on_the_tutorial_server():
+def test_the_finder_is_hosted_on_the_tutorial_server() -> None:
     """The vendor reads the finder's key from the finder's profile, so the
     finder must be an actor the tutorial's server hosts (SIG-02-001)."""
     assert f"{t.API_BASE_URL}/actors/{t.FINDER_SLUG}" == t.FINDER_ID
 
 
-def test_endpoint_paths_are_the_documented_ones():
+def test_endpoint_paths_are_the_documented_ones() -> None:
     assert t.actors_path() == "/api/v2/actors/"
     assert t.inbox_path() == "/api/v2/actors/vendorco/inbox/"
     assert t.outbox_path() == "/api/v2/actors/finn/outbox/"
@@ -87,7 +87,7 @@ def test_endpoint_paths_are_the_documented_ones():
     assert t.health_path() == "/api/v2/health/live"
 
 
-def test_rendered_commands_are_bash_blocks_with_canonical_values():
+def test_rendered_commands_are_bash_blocks_with_canonical_values() -> None:
     create = t.render_create_actor()
     create_finder = t.render_create_finder()
     submit = t.render_submit_report()
@@ -109,7 +109,7 @@ def test_rendered_commands_are_bash_blocks_with_canonical_values():
     assert t.reports_path() in verify
 
 
-def test_rendered_payload_is_deterministic_json():
+def test_rendered_payload_is_deterministic_json() -> None:
     payload = t.render_payload()
 
     assert payload.startswith("```json\n")
@@ -121,7 +121,7 @@ def test_rendered_payload_is_deterministic_json():
     json.loads(inner)
 
 
-def test_submit_command_body_matches_payload_and_is_deterministic():
+def test_submit_command_body_matches_payload_and_is_deterministic() -> None:
     """The posted body must be reproducible and match the displayed payload.
 
     The activity's own ``published``/``updated`` default to build time; if they
@@ -152,7 +152,7 @@ def test_submit_command_body_matches_payload_and_is_deterministic():
     assert "2026-01-01T00:00:00" in t.render_submit_report()
 
 
-def test_render_stored_report_renders_the_pinned_record():
+def test_render_stored_report_renders_the_pinned_record() -> None:
     """The Step 5 store response is rendered verbatim from the pinned record."""
     block = t.render_stored_report()
 

@@ -247,9 +247,8 @@ def test_the_runner_is_the_one_module_held_out_of_the_scan() -> None:
         path.relative_to(_HELPERS_DIR).as_posix() for path in _HELPER_MODULES
     }
     assert _RUNNER_MODULE not in names
-    assert (
-        "invite_chain/chain.py" in names and "workflow/report.py" in names
-    ), sorted(names)
+    assert "invite_chain/chain.py" in names, sorted(names)
+    assert "workflow/report.py" in names, sorted(names)
     # A subpackage's submodules are scanned too: a flat glob would pass over
     # every fragment a split moved, and the checks above would still pass.
     assert any(path.parent != _HELPERS_DIR for path in _HELPER_MODULES), (
@@ -303,8 +302,10 @@ def test_a_scenario_places_no_reach_step_by_hand(
         _reporter_calls(tree) for tree in _scenario_trees(spec)
     )
     offenders = _helper_reporter_calls()
-    assert scenario_calls == 0 and not offenders, (
+    failure = (
         f"{spec.demo_path} makes {scenario_calls} reporter call(s) and the "
         f"helpers make {offenders}; run_story is the only caller of "
         "ScenarioHarness.reach_step (DEMOCI-11-019)."
     )
+    assert scenario_calls == 0, failure
+    assert not offenders, failure

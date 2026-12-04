@@ -213,6 +213,9 @@ select = [
     "RET",  # flake8-return
     "G",    # flake8-logging-format
     "PYI",  # flake8-pyi
+    "ANN",  # flake8-annotations
+    "PT",   # flake8-pytest-style
+    "PERF", # perflint
 ]
 # Every entry states what the rule reports and why it is not enforced
 # (IMPLTS-07-019). Tighten by deleting one line — see notes/lint-tooling.md.
@@ -294,6 +297,14 @@ max-doc-length = 88
 
 [tool.ruff.lint.mccabe]
 max-complexity = 10              # IMPLTS-07-008
+
+[tool.ruff.lint.flake8-annotations]
+# `*args: Any` / `**kwargs: Any` pass through ANN401. A star parameter that a
+# function forwards to another callable takes whatever that callable takes;
+# `object` there makes the forwarding call a type error, and the precise forms
+# (ParamSpec, Unpack[TypedDict]) need the callee's signature at every site. A
+# star parameter the body never reads is annotated `object`, not `Any`.
+allow-star-arg-any = true
 
 [tool.ruff.lint.flake8-bugbear]
 # FastAPI dependency injection is declared as a `Depends()` default; B008 stays

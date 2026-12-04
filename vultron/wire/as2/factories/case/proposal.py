@@ -18,6 +18,7 @@ Spec: ``specs/activity-factories.yaml`` AF-01-001 through AF-04-003.
 """
 
 from datetime import datetime
+from typing import Any
 
 from vultron.core.models.actor import CoreActor
 from vultron.wire.as2.factories._construct import build_activity
@@ -38,7 +39,7 @@ def create_case_proposal_activity(
     to: list[str],
     *,
     at: datetime,
-    **kwargs,
+    **kwargs: Any,
 ) -> as_Create:
     """Build a ``Create(CaseProposal)`` sent by the report receiver.
 
@@ -89,7 +90,7 @@ def accept_case_proposal_activity(
     to: list[str],
     *,
     at: datetime,
-    **kwargs,
+    **kwargs: Any,
 ) -> as_Accept:
     """Build an ``Accept(CaseProposal)`` sent by the case-actor service.
 
@@ -124,7 +125,7 @@ def reject_case_proposal_activity(
     to: list[str],
     *,
     at: datetime,
-    **kwargs,
+    **kwargs: Any,
 ) -> as_Reject:
     """Build a ``Reject(CaseProposal)`` sent by the case-actor service.
 

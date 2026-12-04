@@ -28,7 +28,6 @@ import logging
 import re
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
-from typing import Any
 from urllib.parse import urlparse
 
 import anyio
@@ -475,7 +474,9 @@ def create_isolated_actor_app(
     # the container boundary Docker gets from separate volumes (see node_db_url).
     db_url = node_db_url(base_url)
 
-    def _in_memory_actor_dl(actor_id: str = FastAPIPath(...)):
+    def _in_memory_actor_dl(
+        actor_id: str = FastAPIPath(...),
+    ) -> SqliteDataLayer:
         """Route per actor, in memory.
 
         Overriding with a single fixed DataLayer pinned every actor id to one
@@ -532,7 +533,7 @@ def create_isolated_actor_app(
     )
 
 
-def response_value(response: httpx.Response, method: str, url: str) -> Any:
+def response_value(response: httpx.Response, method: str, url: str) -> object:
     """Return what :meth:`DataLayerClient.call` returns for *response*.
 
     For a :class:`TestClient` standing in for a container.  An error status

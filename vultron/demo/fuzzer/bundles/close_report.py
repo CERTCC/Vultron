@@ -49,8 +49,8 @@ def _stochastic_pre_close_action(name: str) -> py_trees.behaviour.Behaviour:
 
 
 CLOSE_REPORT_STOCHASTIC = CloseReportCallOutBundle(
-    other_close_criteria_factory=_stochastic_other_close_criteria,  # type: ignore[arg-type]
-    pre_close_action_factory=_stochastic_pre_close_action,  # type: ignore[arg-type]
+    other_close_criteria_factory=_stochastic_other_close_criteria,
+    pre_close_action_factory=_stochastic_pre_close_action,
 )
 """Stochastic bundle: all nodes use probabilistic fuzzer classes."""
 

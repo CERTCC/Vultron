@@ -29,7 +29,7 @@ _ZERO_HASH: str = "0" * 64  # arbitrary prev_log_hash for test chains
 
 
 @pytest.fixture
-def datalayer():
+def datalayer() -> SqliteDataLayer:
     """The participant's own replica store (ADR-0073).
 
     These effect nodes apply an announced ledger entry to the replica of the
@@ -42,19 +42,19 @@ def datalayer():
 
 
 @pytest.fixture
-def bridge(datalayer):
+def bridge(datalayer: SqliteDataLayer) -> BTBridge:
     return BTBridge(datalayer=datalayer)
 
 
 @pytest.fixture
-def case_obj(datalayer):
+def case_obj(datalayer: SqliteDataLayer) -> VulnerabilityCase:
     case = make(VulnerabilityCase, id_=CASE_ID, attributed_to=OWNER_ACTOR_ID)
     datalayer.save(case)
     return case
 
 
 @pytest.fixture
-def case_actor(datalayer):
+def case_actor(datalayer: SqliteDataLayer) -> VultronService:
     actor = make(
         VultronService,
         name="Case Actor",

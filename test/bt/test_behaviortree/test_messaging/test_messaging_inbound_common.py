@@ -39,58 +39,59 @@ class MockMsg(BaseModel):
     msg_type: str = "gloop"
 
 
-def _node(node: ActionNode) -> Any:
+# The tests give each node a fake blackboard its type does not declare.
+def _node(node: ActionNode) -> Any:  # noqa: ANN401 - see comment above
     return cast(Any, node)
 
 
 class MyTestCase(unittest.TestCase):
-    def setUp(self):
+    def setUp(self) -> None:
         pass
 
-    def tearDown(self):
+    def tearDown(self) -> None:
         pass
 
-    def test_pop_message_fails_if_current_message_set(self):
+    def test_pop_message_fails_if_current_message_set(self) -> None:
         pm = _node(PopMessage())
-        self.assertIsInstance(pm, ActionNode)
+        assert isinstance(pm, ActionNode)
 
         # fail if current_message is already set
         pm.bb = MockState()
         pm.bb.current_message = 1
-        self.assertIsNotNone(pm.bb.current_message)
-        self.assertEqual(NodeStatus.FAILURE, pm._tick())
+        assert pm.bb.current_message is not None
+        assert pm._tick() == NodeStatus.FAILURE
 
-    def test_pop_message_fails_when_incoming_empty(self):
+    def test_pop_message_fails_when_incoming_empty(self) -> None:
         pm = _node(PopMessage())
-        self.assertIsInstance(pm, ActionNode)
+        assert isinstance(pm, ActionNode)
 
         pm.bb = MockState()
-        self.assertIsNone(pm.bb.current_message)
+        assert pm.bb.current_message is None
         # incoming messages is a deque
         # empty deque evaluates as False
-        self.assertFalse(pm.bb.incoming_messages)
+        assert not pm.bb.incoming_messages
         # ticking pm must therefore fail
-        self.assertEqual(NodeStatus.FAILURE, pm._tick())
+        assert pm._tick() == NodeStatus.FAILURE
 
-    def test_pop_message_succeeds(self):
+    def test_pop_message_succeeds(self) -> None:
         pm = _node(PopMessage())
-        self.assertIsInstance(pm, ActionNode)
+        assert isinstance(pm, ActionNode)
 
         msg = MockMsg()
         pm.bb = MockState()
         pm.bb.incoming_messages.append(msg)
-        self.assertIsNone(pm.bb.current_message)
+        assert pm.bb.current_message is None
         # incoming messages is a deque
         r = pm._tick()
 
         # check for success
-        self.assertEqual(NodeStatus.SUCCESS, r)
+        assert r == NodeStatus.SUCCESS
 
         # check post-conditions
         # message is now current message
-        self.assertEqual(msg, pm.bb.current_message)
+        assert msg == pm.bb.current_message
 
-    def test_pop_message_fifo(self):
+    def test_pop_message_fifo(self) -> None:
         pm = _node(PopMessage())
         pm.bb = MockState()
 
@@ -101,82 +102,78 @@ class MyTestCase(unittest.TestCase):
             pm.bb.current_message = None
 
             r = pm._tick()
-            self.assertEqual(NodeStatus.SUCCESS, r)
-            self.assertEqual(msg, pm.bb.current_message)
+            assert r == NodeStatus.SUCCESS
+            assert msg == pm.bb.current_message
 
-    def test_push_message_succeeds_if_no_current_message(self):
+    def test_push_message_succeeds_if_no_current_message(self) -> None:
         pm = _node(PushMessage())
         pm.bb = MockState()
 
-        self.assertIsNone(pm.bb.current_message)
+        assert pm.bb.current_message is None
         r = pm._tick()
-        self.assertEqual(NodeStatus.SUCCESS, r)
+        assert r == NodeStatus.SUCCESS
 
-    def test_push_message_succeeds_if_current_message(self):
+    def test_push_message_succeeds_if_current_message(self) -> None:
         pm = _node(PushMessage())
         pm.bb = MockState()
 
-        self.assertIsNone(pm.bb.current_message)
-        self.assertEqual(len(pm.bb.incoming_messages), 0)
+        assert pm.bb.current_message is None
+        assert len(pm.bb.incoming_messages) == 0
 
         messages = list("abcdefghijklmnopqrstuvwxyz")
 
         for msg in messages:
             pm.bb.current_message = msg
             r = pm._tick()
-            self.assertEqual(NodeStatus.SUCCESS, r)
-            self.assertIsNone(pm.bb.current_message)
-        self.assertEqual(
-            len(pm.bb.incoming_messages),
-            len(messages),
-            pm.bb.incoming_messages,
+            assert r == NodeStatus.SUCCESS
+            assert pm.bb.current_message is None
+        assert len(pm.bb.incoming_messages) == len(messages), (
+            pm.bb.incoming_messages
         )
 
         # push message puts it back on the queue for next time
         messages.reverse()
         for msg in messages:
             m = pm.bb.incoming_messages.popleft()
-            self.assertEqual(msg, m)
+            assert msg == m
 
-        self.assertEqual(
-            len(pm.bb.incoming_messages), 0, pm.bb.incoming_messages
-        )
+        assert len(pm.bb.incoming_messages) == 0, pm.bb.incoming_messages
 
-    def test_unset_current_msg(self):
+    def test_unset_current_msg(self) -> None:
         node = _node(UnsetCurrentMsg())
         node.bb = MockState()
         msg = MockMsg()
-        self.assertIsNone(node.bb.current_message)
+        assert node.bb.current_message is None
         node.bb.current_message = msg
-        self.assertEqual(msg, node.bb.current_message)
+        assert msg == node.bb.current_message
 
-        self.assertIsNone(node.status)
+        assert node.status is None
 
         node.tick()
 
-        self.assertEqual(NodeStatus.SUCCESS, node.status)
-        self.assertIsNone(node.bb.current_message)
+        assert node.status == NodeStatus.SUCCESS
+        assert node.bb.current_message is None
 
-    def test_log_msg(self):
+    def test_log_msg(self) -> None:
         node = _node(LogMsg())
         node.bb = MockState()
         msg = MockMsg()
-        self.assertIsNone(node.bb.current_message)
+        assert node.bb.current_message is None
         node.bb.current_message = msg
-        self.assertEqual(msg, node.bb.current_message)
+        assert msg == node.bb.current_message
 
-        self.assertEqual(0, len(node.bb.msgs_received_this_tick))
-        self.assertIsNone(node.status)
+        assert len(node.bb.msgs_received_this_tick) == 0
+        assert node.status is None
 
         node.tick()
 
         # node should succeed
-        self.assertEqual(NodeStatus.SUCCESS, node.status)
+        assert node.status == NodeStatus.SUCCESS
         # current message should not change
-        self.assertEqual(msg, node.bb.current_message)
+        assert msg == node.bb.current_message
         # but the message type should be logged
-        self.assertEqual(1, len(node.bb.msgs_received_this_tick))
-        self.assertEqual(msg.msg_type, node.bb.msgs_received_this_tick[-1])
+        assert len(node.bb.msgs_received_this_tick) == 1
+        assert msg.msg_type == node.bb.msgs_received_this_tick[-1]
 
 
 if __name__ == "__main__":

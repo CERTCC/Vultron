@@ -45,7 +45,7 @@ class BehaviorTree:
         self,
         root: BtNode | None = None,
         bbclass: type[Any] | None = None,
-    ):
+    ) -> None:
         """
         Initialize the BehaviorTree object.
 

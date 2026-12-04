@@ -64,7 +64,7 @@ class CaseContentOfferCallOutBundle(CallOutBundle):
     """
 
     admit_offer_factory: CallOutBackendFactory = field(
-        default=always_fail_as(AdmitCaseContentOfferCapability)  # type: ignore[assignment]
+        default=always_fail_as(AdmitCaseContentOfferCapability)
     )
     """AdmitCaseContentOffer (Evaluator): the floor, AlwaysFail (hold).
 
@@ -76,7 +76,7 @@ CASE_CONTENT_OFFER_DETERMINISTIC = CaseContentOfferCallOutBundle()
 """Deterministic bundle: every offer is held for the CASE_MANAGER to decide."""
 
 CASE_CONTENT_OFFER_AUTO_ADMIT = CaseContentOfferCallOutBundle(
-    admit_offer_factory=always_succeed_as(AdmitCaseContentOfferCapability),  # type: ignore[arg-type]
+    admit_offer_factory=always_succeed_as(AdmitCaseContentOfferCapability),
 )
 """Auto-admit bundle: every admissible offer is admitted at once (CM-34-010).
 

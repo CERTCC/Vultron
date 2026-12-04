@@ -7,6 +7,8 @@ Spec: SHD-01-002.
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import pytest
 from streamlit.testing.v1 import AppTest
 
@@ -38,7 +40,9 @@ render(Spy())
 """
 
 
-def test_the_page_asks_for_a_case_before_reading_any(recordings_app):
+def test_the_page_asks_for_a_case_before_reading_any(
+    recordings_app: AppTest,
+) -> None:
     at = recordings_app.run()
     assert not at.exception
     assert texts(at.title) == [TITLE]
@@ -46,7 +50,7 @@ def test_the_page_asks_for_a_case_before_reading_any(recordings_app):
     assert "rv/case-actor.jsonl" in at.selectbox[0].options
 
 
-def test_a_blank_case_is_no_case():
+def test_a_blank_case_is_no_case() -> None:
     at = AppTest.from_string(FAKE_PAGE, default_timeout=TIMEOUT).run()
     at.text_input[0].input("   ").run()
     assert not at.exception
@@ -54,7 +58,7 @@ def test_a_blank_case_is_no_case():
 
 
 @pytest.mark.spec("SHD-01-002")
-def test_the_page_reads_the_case_only_through_read_case():
+def test_the_page_reads_the_case_only_through_read_case() -> None:
     at = AppTest.from_string(_SPY_PAGE, default_timeout=TIMEOUT).run()
     at.text_input[0].input("urn:uuid:case-1").run()
     assert not at.exception
@@ -62,7 +66,7 @@ def test_the_page_reads_the_case_only_through_read_case():
     assert "touched" not in at.session_state
 
 
-def test_a_case_the_reader_refuses_shows_every_reason(tmp_path):
+def test_a_case_the_reader_refuses_shows_every_reason(tmp_path: Path) -> None:
     (tmp_path / "bad.jsonl").write_text("not json\n{}\n")
     at = page_over_file(tmp_path, "bad.jsonl")
     assert not at.exception

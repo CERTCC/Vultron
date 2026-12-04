@@ -86,11 +86,11 @@ def render_coherence(report: ThemeFitReport) -> list[str]:
         "| Tier | Epics | Children | Matching | Coherence |",
         "|---|---:|---:|---:|---:|",
     ]
-    for row in rows:
-        lines.append(
-            f"| {row.tier} | {row.epics} | {row.children} | {row.matching} "
-            f"| {_share(row)} |"
-        )
+    lines.extend(
+        f"| {row.tier} | {row.epics} | {row.children} | {row.matching} "
+        f"| {_share(row)} |"
+        for row in rows
+    )
     return lines
 
 
@@ -156,10 +156,10 @@ def _render(report: ThemeFitReport, per_kind: int | None) -> str:
         "| Kind | Rule | Count |",
         "|---|---|---:|",
     ]
-    for kind in FindingKind:
-        lines.append(
-            f"| {kind.heading} | {kind.rule} | {len(report.of_kind(kind))} |"
-        )
+    lines.extend(
+        f"| {kind.heading} | {kind.rule} | {len(report.of_kind(kind))} |"
+        for kind in FindingKind
+    )
     for kind in FindingKind:
         found = report.of_kind(kind)
         if not found:

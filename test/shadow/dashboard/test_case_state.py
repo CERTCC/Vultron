@@ -14,12 +14,12 @@ from vultron.shadow.dashboard import case_state
 _PXA = ["pxa", "Pxa", "pxA", "PxA", "pXa", "PXa", "pXA", "PXA"]
 
 
-def test_the_notation_spells_the_core_events_in_order():
+def test_the_notation_spells_the_core_events_in_order() -> None:
     assert case_state.VFD_NOTATION == (CSEvent.V, CSEvent.F, CSEvent.D)
     assert case_state.PXA_NOTATION == (CSEvent.P, CSEvent.X, CSEvent.A)
 
 
-def test_each_vendor_fix_path_state_reads_in_words():
+def test_each_vendor_fix_path_state_reads_in_words() -> None:
     """AC-3: a fix path reads as words, never as its compound state's
     name."""
     assert set(case_state.VFD_WORDS) == set(case_state.VFD_STATES)
@@ -31,7 +31,7 @@ def test_each_vendor_fix_path_state_reads_in_words():
 
 
 @pytest.mark.spec("CRD-02-005")
-def test_an_unobservable_fix_path_event_names_each_state_it_allows():
+def test_an_unobservable_fix_path_event_names_each_state_it_allows() -> None:
     assert case_state.vfd_badge(CS.VfdPxa, {CSEvent.F, CSEvent.D}) == (
         "❔ Vendor aware, fix ready or fix deployed"
     )
@@ -43,7 +43,9 @@ def test_an_unobservable_fix_path_event_names_each_state_it_allows():
 
 
 @pytest.mark.spec("CRD-02-005")
-def test_only_an_event_not_yet_read_as_happened_may_have_happened_unseen():
+def test_only_an_event_not_yet_read_as_happened_may_have_happened_unseen() -> (
+    None
+):
     """An unobservable event the reading spells upper-case stays happened:
     nothing the reading states is read as possibly false."""
     events = case_state.PXA_NOTATION
@@ -58,7 +60,9 @@ def test_only_an_event_not_yet_read_as_happened_may_have_happened_unseen():
 
 
 @pytest.mark.spec("CRD-02-005")
-def test_an_unobservable_event_is_unknown_only_while_not_read_as_happened():
+def test_an_unobservable_event_is_unknown_only_while_not_read_as_happened() -> (
+    None
+):
     events = case_state.PXA_NOTATION
     unseen = {CSEvent.P, CSEvent.A}
     assert case_state.unknown_events("pxa", events, unseen) == unseen

@@ -50,6 +50,7 @@ from vultron.core.models.ledger_position import (
     EMPTY_LEDGER_LOG_INDEX,
     LedgerPosition,
 )
+from vultron.core.models.protocols import PersistableModel
 from vultron.core.sync_helpers import at_stored_position, store_ledger_entry
 from vultron.errors import VultronNotFoundError
 from vultron.metadata.wire_context.sync import vultron_property_terms
@@ -242,7 +243,7 @@ def test_the_entry_and_the_move_commit_together(
     entry = _entry(case, 0, case.genesis_hash)
     real_save = SqliteDataLayer.save
 
-    def _save(self: SqliteDataLayer, obj: Any) -> None:
+    def _save(self: SqliteDataLayer, obj: PersistableModel) -> None:
         if obj.type_ == "VulnerabilityCase":
             raise RuntimeError("case write failed")
         real_save(self, obj)

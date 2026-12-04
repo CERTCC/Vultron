@@ -24,7 +24,9 @@ spell each state's parts from its name, independently of the ``CS`` member
 values the parsers now read.
 """
 
+from collections.abc import Callable
 from itertools import product
+from typing import Any
 
 import pytest
 
@@ -60,7 +62,7 @@ _NOT_STATES = [
 ]
 
 
-def test_cs_state_names_exactly_the_legacy_valid_states():
+def test_cs_state_names_exactly_the_legacy_valid_states() -> None:
     accepted = set()
     for spelling in _SPELLINGS:
         try:
@@ -73,14 +75,16 @@ def test_cs_state_names_exactly_the_legacy_valid_states():
 
 @pytest.mark.spec("CSB-17-001")
 @pytest.mark.parametrize("member", list(CS), ids=lambda m: m.name)
-def test_cs_state_returns_the_named_member(member):
+def test_cs_state_returns_the_named_member(member: CS) -> None:
     assert parsing.cs_state(member.name) is member
 
 
 @pytest.mark.spec("CSB-17-001")
 @pytest.mark.parametrize("parser", _PARSERS, ids=lambda f: f.__name__)
 @pytest.mark.parametrize("bad", _NOT_STATES, ids=repr)
-def test_every_parser_refuses_a_string_naming_no_state(parser, bad):
+def test_every_parser_refuses_a_string_naming_no_state(
+    parser: Callable[..., Any], bad: str
+) -> None:
     with pytest.raises(StateValidationError):
         parser(bad)
 
@@ -94,21 +98,21 @@ _NAMES = [member.name for member in CS]
 
 
 @pytest.mark.parametrize("name", _NAMES)
-def test_state_string_to_enums_returns_the_spelled_parts(name):
+def test_state_string_to_enums_returns_the_spelled_parts(name: str) -> None:
     assert parsing.state_string_to_enums(name) == _spelled_parts(name)
 
 
 @pytest.mark.parametrize("name", _NAMES)
-def test_vfd_returns_the_spelled_vf_and_d_parts(name):
+def test_vfd_returns_the_spelled_vf_and_d_parts(name: str) -> None:
     assert parsing.vfd(name) == _spelled_parts(name)[:2]
 
 
 @pytest.mark.parametrize("name", _NAMES)
-def test_pxa_returns_the_spelled_pxa_value(name):
+def test_pxa_returns_the_spelled_pxa_value(name: str) -> None:
     assert parsing.pxa(name) == _spelled_parts(name)[2].value
 
 
 @pytest.mark.parametrize("member", list(CS), ids=lambda m: m.name)
-def test_state_string_to_enum2_spells_the_state(member):
+def test_state_string_to_enum2_spells_the_state(member: CS) -> None:
     parts = parsing.state_string_to_enum2(member.name)
     assert "".join(str(p) for p in parts) == member.name

@@ -139,7 +139,7 @@ class CaseOpenToExternalWritesNode(
     silently refuses the activity.
     """
 
-    def __init__(self, name: str | None = None):
+    def __init__(self, name: str | None = None) -> None:
         super().__init__(name=name or self.__class__.__name__)
         self._case_id: str | None = None
         self._activity: object | None = None

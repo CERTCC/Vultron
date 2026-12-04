@@ -55,8 +55,10 @@ app.mount("/api/v2", app_v2)
 
 
 # Simple HTML landing page
-@app.get("/docs", response_class=HTMLResponse)
-async def custom_docs_home():
+# response_model=None: the return annotation is for pyright only; FastAPI would
+# otherwise validate the page against it.
+@app.get("/docs", response_class=HTMLResponse, response_model=None)
+async def custom_docs_home() -> str:
     return """
     <html>
       <head><title>API Documentation</title></head>
@@ -73,7 +75,7 @@ async def custom_docs_home():
 # root should redirect to docs
 # at least until we have something better to show
 @app.get("/", include_in_schema=False, description="Redirect to API docs")
-async def redirect_root_to_docs():
+async def redirect_root_to_docs() -> RedirectResponse:
     return RedirectResponse(url="/docs")
 
 
@@ -131,7 +133,7 @@ def _print_routes_by_tag(
         print()
 
 
-def main():
+def main() -> None:
     routes_by_tag: dict[str | Enum, list[tuple[APIRoute, str]]] = {}
     _collect_routes(app.routes, routes_by_tag)
     _print_routes_by_tag(routes_by_tag)

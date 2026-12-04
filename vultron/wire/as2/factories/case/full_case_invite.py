@@ -56,7 +56,7 @@ def rm_invite_to_full_case_activity(
     ledger_tail: LedgerPosition,
     *,
     at: datetime,
-    **kwargs,
+    **kwargs: Any,
 ) -> as_Invite:
     """Build an Invite(<case>)[target=<invitee>] — the full-case Invite.
 
@@ -156,7 +156,7 @@ def rm_accept_full_case_invite_activity(
     ledger_tail: LedgerPosition,
     *,
     at: datetime,
-    **kwargs,
+    **kwargs: Any,
 ) -> as_Accept:
     """Build Accept(full-case Invite) — RV, carrying the replier's position.
 
@@ -181,7 +181,7 @@ def rm_tentative_reject_full_case_invite_activity(
     ledger_tail: LedgerPosition,
     *,
     at: datetime,
-    **kwargs,
+    **kwargs: Any,
 ) -> as_Reject:
     """Build TentativeReject(full-case Invite) — RI, carrying the position.
 
@@ -205,7 +205,7 @@ def rm_reject_full_case_invite_activity(
     ledger_tail: LedgerPosition,
     *,
     at: datetime,
-    **kwargs,
+    **kwargs: Any,
 ) -> as_Reject:
     """Build Reject(full-case Invite) — RC, carrying the replier's position.
 

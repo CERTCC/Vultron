@@ -113,7 +113,7 @@ def demo_initialize_participant(
     reporter: as_Actor,
     vendor: as_Actor,
     coordinator: as_Actor,
-):
+) -> None:
     """Demonstrate the standalone CaseParticipant initialization workflow.
 
     Precondition: A canonical VulnerabilityCase exists with vendor

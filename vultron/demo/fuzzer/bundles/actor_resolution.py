@@ -37,7 +37,7 @@ from vultron.core.behaviors.call_out.bundles.actor_resolution import (
 from vultron.demo.fuzzer.actor_resolution import ResolveActorDetails
 
 ACTOR_RESOLUTION_STOCHASTIC = ActorResolutionCallOutBundle(
-    resolve_actor_factory=ResolveActorDetails,  # type: ignore[arg-type]
+    resolve_actor_factory=ResolveActorDetails,
 )
 """Stochastic bundle: resolve_actor uses ResolveActorDetails (p=0.90)."""
 

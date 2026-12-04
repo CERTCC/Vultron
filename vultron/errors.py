@@ -60,7 +60,29 @@ def _render_violations(header: str, violations: Sequence[Violation]) -> str:
 
 
 class VultronError(Exception):
-    """Base class for all Vultron exceptions"""
+    """Base class for all Vultron exceptions.
+
+    A ``VultronError`` that leaves a behavior tree is our own fault unless it
+    is a :class:`VultronRefusalError`: ``BTBridge`` reports any other one as
+    an internal error, as it does an exception of any other type (BTND-09-004,
+    ADR-0223).  Every subclass declares which side it is on, by inheriting
+    :class:`VultronRefusalError` or not, and
+    ``test/architecture/test_error_sides.py`` records the choice.
+    """
+
+
+class VultronRefusalError(VultronError):
+    """Raised when an inbound message, or the assertion it makes, is refused.
+
+    The sender's fault: what it sent is malformed, names something this
+    receiver does not hold, asks for a move the case's state does not allow,
+    or comes from a sender without the standing to make it.  It is the only
+    error ``BTBridge`` reports as a refusal when it leaves a tree, which a
+    received handler answers as ``HandlerDisposition.REFUSED`` and a trigger
+    as the client's error (HP-01-003, BTND-09-004, ADR-0223).  Every other
+    exception is internal, so a class whose cause can be ours does not
+    inherit this one.
+    """
 
 
 class CarriesViolations:
@@ -83,16 +105,21 @@ class CarriesViolations:
         return _render_violations(summary, self.violations)
 
 
-class VultronNotFoundError(VultronError):
-    """Raised when a requested resource cannot be found."""
+class VultronNotFoundError(VultronRefusalError):
+    """Raised when a requested resource cannot be found.
 
-    def __init__(self, resource_type: str, resource_id: str):
+    A refusal: the request named the resource, and this receiver does not
+    hold it.  A read of a record this receiver's own state says must exist
+    raises an internal error instead.
+    """
+
+    def __init__(self, resource_type: str, resource_id: str) -> None:
         self.resource_type = resource_type
         self.resource_id = resource_id
         super().__init__(f"{resource_type} '{resource_id}' not found.")
 
 
-class VultronNotACaseParticipantError(VultronError):
+class VultronNotACaseParticipantError(VultronRefusalError):
     """Raised when an actor asks to read a case it is no active participant of.
 
     The case host serves a case's objects only to the case's active
@@ -101,7 +128,7 @@ class VultronNotACaseParticipantError(VultronError):
     does not authenticate it (HTTP-level request authentication is #509).
     """
 
-    def __init__(self, case_id: str, actor_id: str):
+    def __init__(self, case_id: str, actor_id: str) -> None:
         self.case_id = case_id
         self.actor_id = actor_id
         super().__init__(
@@ -110,7 +137,7 @@ class VultronNotACaseParticipantError(VultronError):
         )
 
 
-class VultronAlreadyExistsError(VultronError, ValueError):
+class VultronAlreadyExistsError(VultronRefusalError, ValueError):
     """Raised when creating a record whose ``id_`` is already present.
 
     The counterpart of :exc:`VultronNotFoundError`, and the *only* cause a
@@ -134,10 +161,10 @@ class VultronAlreadyExistsError(VultronError, ValueError):
     """
 
 
-class VultronInvalidStateTransitionError(VultronError):
+class VultronInvalidStateTransitionError(VultronRefusalError):
     """Raised when an operation requests an invalid state machine transition."""
 
-    def __init__(self, message: str, activity_id: str | None = None):
+    def __init__(self, message: str, activity_id: str | None = None) -> None:
         self.activity_id = activity_id
         super().__init__(message)
 
@@ -158,7 +185,9 @@ class VultronEntryRefusedError(VultronInvalidStateTransitionError):
 VultronConflictError = VultronInvalidStateTransitionError
 
 
-class VultronValidationError(CarriesViolations, VultronError, ValueError):
+class VultronValidationError(
+    CarriesViolations, VultronRefusalError, ValueError
+):
     """Raised when domain validation of a resource or request fails.
 
     When the boundary recognised more than one violation, pass them as
@@ -192,7 +221,7 @@ class VultronValidationError(CarriesViolations, VultronError, ValueError):
         message: str,
         activity_id: str | None = None,
         violations: Iterable[Violation] | None = None,
-    ):
+    ) -> None:
         self.activity_id = activity_id
         self.violations = tuple(violations or ())
         super().__init__(message)
@@ -208,7 +237,7 @@ class VultronNotAnEmbargoError(VultronValidationError):
     the message.
     """
 
-    def __init__(self, embargo_id: str, record_type: str):
+    def __init__(self, embargo_id: str, record_type: str) -> None:
         self.embargo_id = embargo_id
         self.record_type = record_type
         super().__init__(
@@ -216,7 +245,7 @@ class VultronNotAnEmbargoError(VultronValidationError):
         )
 
 
-class VultronProofVerificationError(VultronError):
+class VultronProofVerificationError(VultronRefusalError):
     """Raised when a document's ``proof`` is missing or does not verify.
 
     The error category for a sender-authentication failure (EH-03-005).  The
@@ -269,7 +298,7 @@ class VultronActorProfileFetchError(VultronError):
     """
 
 
-class VultronCanonicalEntryError(VultronError):
+class VultronCanonicalEntryError(VultronRefusalError):
     """Raised when a case-ledger entry violates canonical entry criteria."""
 
 
@@ -303,7 +332,7 @@ class VultronUnverifiedLedgerEntryError(VultronError):
         )
 
 
-class VultronApiHandlerNotFoundError(VultronError, KeyError):
+class VultronApiHandlerNotFoundError(VultronRefusalError, KeyError):
     """Raised when no handler is found for a given activity type."""
 
 
@@ -320,7 +349,7 @@ class VultronOutboxToFieldMissingError(VultronError):
         message: str,
         activity_id: str | None = None,
         activity_type: str | None = None,
-    ):
+    ) -> None:
         self.activity_id = activity_id
         self.activity_type = activity_type
         super().__init__(message)
@@ -344,14 +373,14 @@ class VultronOutboxObjectIntegrityError(VultronError):
         message: str,
         activity_id: str | None = None,
         activity_type: str | None = None,
-    ):
+    ) -> None:
         self.activity_id = activity_id
         self.activity_type = activity_type
         super().__init__(message)
 
 
 class VultronProtocolViolationError(
-    CarriesViolations, VultronError, ValueError
+    CarriesViolations, VultronRefusalError, ValueError
 ):
     """Raised when an inbound protocol message violates a mandatory requirement.
 
@@ -381,7 +410,7 @@ class VultronProtocolViolationError(
         self,
         message: str,
         violations: Iterable[Violation] | None = None,
-    ):
+    ) -> None:
         self.violations = tuple(violations or ())
         super().__init__(message)
 
@@ -403,7 +432,7 @@ class VultronReusedActivityIdError(VultronProtocolViolationError):
         actor_id: The sending actor the delivery names, if any.
     """
 
-    def __init__(self, activity_id: str, actor_id: str | None):
+    def __init__(self, activity_id: str, actor_id: str | None) -> None:
         self.activity_id = activity_id
         self.actor_id = actor_id
         super().__init__(
@@ -434,7 +463,7 @@ class VultronEmbeddedActMisattributedError(VultronProtocolViolationError):
         act_id: str,
         carried_actor: str,
         held_actor: str,
-    ):
+    ) -> None:
         self.activity_id = activity_id
         self.act_id = act_id
         self.carried_actor = carried_actor
@@ -446,7 +475,7 @@ class VultronEmbeddedActMisattributedError(VultronProtocolViolationError):
         )
 
 
-class VultronReferenceResolutionError(VultronError, ValueError):
+class VultronReferenceResolutionError(VultronRefusalError, ValueError):
     """Raised when an IRI reference in an object-only slot cannot be materialised.
 
     VM-06-007 makes ``rehydrate()`` the sole owner of ID-to-object
@@ -533,7 +562,7 @@ class TriggerRegistryError(VultronError):
     """
 
 
-class BtNodePreconditionError(VultronError):
+class BtNodePreconditionError(VultronRefusalError):
     """Raised by a BT node helper when a required precondition is unmet.
 
     BT node helper methods (private methods called from ``update()``) MUST
@@ -558,9 +587,9 @@ class VultronWiringError(VultronError):
     """Raised when a node is missing a DataLayer or port it requires.
 
     That is a deployment or composition fault, never the sender's doing, so
-    ``BTBridge`` flags it as ``internal_error`` even though it is a
-    ``VultronError`` — and a received handler therefore raises rather than
-    reporting the message as ``REFUSED`` (#2255, ADR-0095).
+    it is not a :class:`VultronRefusalError`: ``BTBridge`` flags it as
+    ``internal_error``, and a received handler raises rather than reporting
+    the message as ``REFUSED`` (#2255, ADR-0095).
     """
 
 
@@ -704,8 +733,9 @@ class VultronStaleStoreError(VultronError):
 class VultronBTInternalError(VultronError):
     """Raised when a received-side or trigger-side BT failed on an internal error.
 
-    ``BTBridge`` catches a non-``VultronError`` exception escaping a node and
-    reports it as ``FAILURE`` with ``internal_error=True``.  That is a
+    ``BTBridge`` catches any exception but a :class:`VultronRefusalError`
+    escaping a node and reports it as ``FAILURE`` with
+    ``internal_error=True``.  That is a
     programming error, not a protocol outcome, so a handler MUST NOT report it
     as ``HandlerDisposition.REFUSED`` (ADR-0095): it re-raises it as this
     exception so the inbox pipeline records it as a raised dispatch, traceback
@@ -715,16 +745,19 @@ class VultronBTInternalError(VultronError):
     """
 
 
-#: The ``VultronError`` subclasses that are our own fault, never a protocol
-#: outcome: a composition fault and an internal error carried across a
-#: nested bridge.  ``BTBridge`` flags both as ``internal_error``, so a node
-#: that turns a ``VultronError`` into a refusal re-raises these first: a
-#: refusal is answered to the sender (CLP-05-001), an internal failure never
-#: is (ADR-0095).
-INTERNAL_FAULTS: tuple[type[VultronError], ...] = (
-    VultronWiringError,
-    VultronBTInternalError,
-)
+class VultronLedgerCommitRefusedError(VultronError):
+    """Raised when the case ledger refuses an entry this actor commits.
+
+    ``commit_emitted_activity`` raises it when its nested commit tree ends in
+    a plain ``FAILURE``: a guard in it refused the entry, for example a
+    gapped local prefix (SYNC-10-001), and nothing was committed.
+
+    Not a :class:`VultronRefusalError`: the ledger is the committing actor's
+    own, so a refusal no node expects is that actor's fault.  It leaves a
+    tree as internal, and the act runs again on a redelivery, where a
+    refusal would be final (ADR-0214).  A node that expects the ledger's
+    refusal catches this class by name (BTND-09-004).
+    """
 
 
 class DemoScenarioRegistryError(VultronError):

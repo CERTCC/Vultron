@@ -171,7 +171,9 @@ def _run_received(
 
 
 @pytest.mark.spec("BT-25-006")
-def test_a_tree_carries_its_declaration_and_a_parent_collects_its_childrens():
+def test_a_tree_carries_its_declaration_and_a_parent_collects_its_childrens() -> (
+    None
+):
     inner = declare_inputs(_Probe(), seeded=[CASE_ID])
     root = declare_inputs(_sequence(inner), seeded=[NOTE_ID])
     assert tree_inputs(root).sources == {
@@ -183,25 +185,25 @@ def test_a_tree_carries_its_declaration_and_a_parent_collects_its_childrens():
 
 
 @pytest.mark.spec("BT-25-006")
-def test_an_undeclared_tree_needs_nothing_and_seeds_nothing():
+def test_an_undeclared_tree_needs_nothing_and_seeds_nothing() -> None:
     assert seed_act_inputs(_sequence(_Probe()), _note_event()) == {}
 
 
 @pytest.mark.spec("BTND-03-022")
-def test_a_key_outside_the_vocabulary_cannot_be_declared():
+def test_a_key_outside_the_vocabulary_cannot_be_declared() -> None:
     stray = ActKey(name="case_id", value_type=str, meaning="a lookalike")
     with pytest.raises(TypeError, match="vocabulary"):
         declare_inputs(_Probe(), seeded=[stray])
 
 
 @pytest.mark.spec("BT-25-011")
-def test_one_key_cannot_be_declared_with_both_sources():
+def test_one_key_cannot_be_declared_with_both_sources() -> None:
     with pytest.raises(VultronWiringError, match="/case_id"):
         declare_inputs(_Probe(), seeded=[CASE_ID], published=[CASE_ID])
 
 
 @pytest.mark.spec("BT-25-011")
-def test_two_subtrees_that_give_one_key_different_sources_conflict():
+def test_two_subtrees_that_give_one_key_different_sources_conflict() -> None:
     root = _sequence(
         declare_inputs(_Probe("A"), seeded=[CASE_ID]),
         declare_inputs(_Probe("B"), published=[CASE_ID]),
@@ -213,12 +215,12 @@ def test_two_subtrees_that_give_one_key_different_sources_conflict():
 # --- Which nodes publish a key -----------------------------------------------
 
 
-def test_a_node_publishes_the_vocabulary_keys_its_output_ports_bind():
+def test_a_node_publishes_the_vocabulary_keys_its_output_ports_bind() -> None:
     assert published_act_keys(_PublishesCaseId(name="Lookup")) == {CASE_ID}
     assert published_act_keys(_Probe()) == frozenset()
 
 
-def test_the_case_id_scope_counts_as_a_source_of_case_id():
+def test_the_case_id_scope_counts_as_a_source_of_case_id() -> None:
     assert published_act_keys(with_case_id(_Probe(), _CASE_ID)) == {CASE_ID}
 
 
@@ -231,7 +233,7 @@ class _RelativeBinding:
         return {"case_id": "case_id"}
 
 
-def test_a_relative_binding_publishes_no_flat_key():
+def test_a_relative_binding_publishes_no_flat_key() -> None:
     assert published_act_keys(_RelativeBinding()) == frozenset()
 
 
@@ -255,26 +257,26 @@ class _OddHook:
         return ["/case_id"]
 
 
-def test_an_instance_hook_binding_publishes_its_key():
+def test_an_instance_hook_binding_publishes_its_key() -> None:
     assert act_key_bindings(_InstanceBinding(name="Bound")) == {
         "case_id": CASE_ID.path
     }
     assert published_act_keys(_InstanceBinding(name="Bound")) == {CASE_ID}
 
 
-def test_a_hook_that_returns_no_mapping_binds_nothing():
+def test_a_hook_that_returns_no_mapping_binds_nothing() -> None:
     assert act_key_bindings(_OddHook()) == {}
 
 
 @pytest.mark.spec("BT-25-006")
-def test_declaring_again_adds_to_a_nodes_declaration():
+def test_declaring_again_adds_to_a_nodes_declaration() -> None:
     node = declare_inputs(_Probe(), seeded=[CASE_ID])
     declare_inputs(node, seeded=[NOTE_ID])
     assert declared_inputs(node).seeded == {CASE_ID, NOTE_ID}
 
 
 @pytest.mark.spec("BT-25-011")
-def test_declaring_again_with_the_other_source_conflicts():
+def test_declaring_again_with_the_other_source_conflicts() -> None:
     node = declare_inputs(_Probe(), seeded=[CASE_ID])
     with pytest.raises(VultronWiringError, match=r"'/case_id'.*BT-25-011"):
         declare_inputs(node, published=[CASE_ID])
@@ -284,7 +286,9 @@ def test_declaring_again_with_the_other_source_conflicts():
 
 
 @pytest.mark.spec("BT-25-007")
-def test_a_received_event_seeds_its_same_named_attributes_and_its_sender():
+def test_a_received_event_seeds_its_same_named_attributes_and_its_sender() -> (
+    None
+):
     assert seeding_declaration(AddNoteToCaseReceivedEvent) == {
         CASE_ID: "case_id",
         NOTE_ID: "note_id",
@@ -294,7 +298,9 @@ def test_a_received_event_seeds_its_same_named_attributes_and_its_sender():
 
 
 @pytest.mark.spec("BT-25-007")
-def test_a_trigger_request_seeds_its_case_but_never_its_executing_actor():
+def test_a_trigger_request_seeds_its_case_but_never_its_executing_actor() -> (
+    None
+):
     """``actor_id`` on a request is the executing actor, a run key."""
     assert seeding_declaration(EngageCaseTriggerRequest) == {
         CASE_ID: "case_id"
@@ -336,7 +342,7 @@ def test_an_explicit_entry_renames_or_withholds_and_subclasses_inherit_it() -> (
     assert seeding_declaration(_Narrower) == {REPORT_ID: "widget"}
 
 
-def test_an_explicit_entry_must_name_an_attribute_of_the_type():
+def test_an_explicit_entry_must_name_an_attribute_of_the_type() -> None:
     with pytest.raises(ValueError, match="no attribute 'nothing'"):
         declare_seeds(_Act, {EMBARGO_ID: "nothing"})
     assert seeding_declaration(_Act) == {CASE_ID: "case_id"}
@@ -346,7 +352,7 @@ def test_an_explicit_entry_must_name_an_attribute_of_the_type():
 
 
 @pytest.mark.spec("BT-25-007")
-def test_seeded_keys_are_read_off_the_act():
+def test_seeded_keys_are_read_off_the_act() -> None:
     tree = declare_inputs(_Probe(), seeded=[CASE_ID, NOTE_ID, SENDER_ID])
     assert seed_act_inputs(tree, _note_event()) == {
         "case_id": _CASE_ID,
@@ -356,14 +362,14 @@ def test_seeded_keys_are_read_off_the_act():
 
 
 @pytest.mark.spec("BT-25-008")
-def test_a_seeded_key_the_act_does_not_carry_raises_naming_it():
+def test_a_seeded_key_the_act_does_not_carry_raises_naming_it() -> None:
     tree = declare_inputs(_Probe(), seeded=[EMBARGO_ID])
     with pytest.raises(VultronWiringError, match=r"'/embargo_id'.*BT-25-008"):
         seed_act_inputs(tree, _note_event())
 
 
 @pytest.mark.spec("BT-25-008")
-def test_a_seeded_key_whose_attribute_is_empty_raises_naming_it():
+def test_a_seeded_key_whose_attribute_is_empty_raises_naming_it() -> None:
     tree = declare_inputs(_Probe(), seeded=[CASE_ID])
     with pytest.raises(VultronWiringError, match="'/case_id' has no value"):
         seed_act_inputs(tree, _Act(case_id=None))
@@ -378,7 +384,9 @@ class _UnreadableAct:
 
 
 @pytest.mark.spec("BT-25-008")
-def test_a_seeded_key_whose_attribute_raises_is_a_wiring_fault_naming_it():
+def test_a_seeded_key_whose_attribute_raises_is_a_wiring_fault_naming_it() -> (
+    None
+):
     tree = declare_inputs(_Probe(), seeded=[CASE_ID])
     with pytest.raises(VultronWiringError, match="names no case") as raised:
         seed_act_inputs(tree, _UnreadableAct())
@@ -386,14 +394,16 @@ def test_a_seeded_key_whose_attribute_raises_is_a_wiring_fault_naming_it():
 
 
 @pytest.mark.spec("BTND-03-022")
-def test_a_seeded_value_of_the_wrong_type_raises_naming_the_key():
+def test_a_seeded_value_of_the_wrong_type_raises_naming_the_key() -> None:
     tree = declare_inputs(_Probe(), seeded=[CASE_ID])
     with pytest.raises(VultronWiringError, match="'/case_id' got a int"):
         seed_act_inputs(tree, _Act(case_id=7))  # type: ignore[arg-type]
 
 
 @pytest.mark.spec("BT-25-011")
-def test_a_seeded_key_a_node_also_publishes_fails_the_one_source_check():
+def test_a_seeded_key_a_node_also_publishes_fails_the_one_source_check() -> (
+    None
+):
     tree = declare_inputs(
         _sequence(_PublishesCaseId(name="Lookup"), _Probe()),
         seeded=[CASE_ID],
@@ -403,7 +413,9 @@ def test_a_seeded_key_a_node_also_publishes_fails_the_one_source_check():
 
 
 @pytest.mark.spec("BT-25-011")
-def test_a_seeded_key_under_a_case_id_scope_fails_the_one_source_check():
+def test_a_seeded_key_under_a_case_id_scope_fails_the_one_source_check() -> (
+    None
+):
     tree = declare_inputs(
         _sequence(with_case_id(_Probe(), _CASE_ID)), seeded=[CASE_ID]
     )
@@ -412,7 +424,7 @@ def test_a_seeded_key_under_a_case_id_scope_fails_the_one_source_check():
 
 
 @pytest.mark.spec("BT-25-011")
-def test_a_published_key_with_one_publisher_needs_no_seed():
+def test_a_published_key_with_one_publisher_needs_no_seed() -> None:
     tree = declare_inputs(
         _sequence(_PublishesCaseId(name="Lookup"), _Probe()),
         published=[CASE_ID],
@@ -421,7 +433,7 @@ def test_a_published_key_with_one_publisher_needs_no_seed():
 
 
 @pytest.mark.spec("BT-25-008")
-def test_a_published_key_no_node_publishes_raises_naming_it():
+def test_a_published_key_no_node_publishes_raises_naming_it() -> None:
     tree = declare_inputs(_sequence(_Probe()), published=[CASE_ID])
     with pytest.raises(
         VultronWiringError, match="'/case_id' is published by no"
@@ -430,7 +442,9 @@ def test_a_published_key_no_node_publishes_raises_naming_it():
 
 
 @pytest.mark.spec("BT-25-011")
-def test_a_published_key_two_nodes_publish_fails_the_one_source_check():
+def test_a_published_key_two_nodes_publish_fails_the_one_source_check() -> (
+    None
+):
     tree = declare_inputs(
         _sequence(
             _PublishesCaseId(name="LookupA"),
@@ -443,14 +457,18 @@ def test_a_published_key_two_nodes_publish_fails_the_one_source_check():
 
 
 @pytest.mark.spec("BT-25-011")
-def test_a_declared_key_the_caller_also_passes_fails_the_one_source_check():
+def test_a_declared_key_the_caller_also_passes_fails_the_one_source_check() -> (
+    None
+):
     tree = declare_inputs(_Probe(), seeded=[CASE_ID])
     with pytest.raises(VultronWiringError, match="also passed by the caller"):
         seed_act_inputs(tree, _note_event(), context={"case_id": _CASE_ID})
 
 
 @pytest.mark.spec("BT-25-011")
-def test_a_published_key_the_caller_also_passes_fails_the_one_source_check():
+def test_a_published_key_the_caller_also_passes_fails_the_one_source_check() -> (
+    None
+):
     tree = declare_inputs(
         _sequence(_PublishesCaseId(name="Lookup"), _Probe()),
         published=[CASE_ID],
@@ -460,7 +478,9 @@ def test_a_published_key_the_caller_also_passes_fails_the_one_source_check():
 
 
 @pytest.mark.spec("BT-25-008")
-def test_a_seeded_key_whose_attribute_is_an_empty_string_raises_naming_it():
+def test_a_seeded_key_whose_attribute_is_an_empty_string_raises_naming_it() -> (
+    None
+):
     tree = declare_inputs(_Probe(), seeded=[CASE_ID])
     with pytest.raises(VultronWiringError, match="'/case_id' has no value"):
         seed_act_inputs(tree, _Act(case_id=""))
@@ -473,7 +493,9 @@ class _SlotlessAct:
 
 
 @pytest.mark.spec("BT-25-008")
-def test_a_seeded_key_whose_attribute_is_unset_is_a_wiring_fault_naming_it():
+def test_a_seeded_key_whose_attribute_is_unset_is_a_wiring_fault_naming_it() -> (
+    None
+):
     tree = declare_inputs(_Probe(), seeded=[CASE_ID])
     with pytest.raises(VultronWiringError, match="'/case_id' could not be"):
         seed_act_inputs(tree, _SlotlessAct())
@@ -483,7 +505,7 @@ def test_a_seeded_key_whose_attribute_is_unset_is_a_wiring_fault_naming_it():
 
 
 @pytest.mark.spec("BT-25-007")
-def test_the_received_runner_seeds_each_declared_key_from_the_event():
+def test_the_received_runner_seeds_each_declared_key_from_the_event() -> None:
     probe = _Probe()
     verdict = _run_received(
         declare_inputs(_sequence(probe), seeded=[CASE_ID, NOTE_ID, SENDER_ID])
@@ -510,7 +532,7 @@ class _FailingProbe(_Probe):
 @pytest.mark.parametrize("probe_type", [_Probe, _FailingProbe])
 def test_the_received_runner_restores_the_seeded_keys_after_the_run(
     monkeypatch: pytest.MonkeyPatch, probe_type: type[_Probe]
-):
+) -> None:
     """On success and on failure, a key held before the run gets its value
     back and a key absent before the run is absent again."""
     storage = py_trees.blackboard.Blackboard.storage
@@ -527,7 +549,9 @@ def test_the_received_runner_restores_the_seeded_keys_after_the_run(
 
 
 @pytest.mark.spec("BT-25-008")
-def test_the_received_runner_raises_with_no_node_ticked_on_a_missing_key():
+def test_the_received_runner_raises_with_no_node_ticked_on_a_missing_key() -> (
+    None
+):
     probe = _Probe()
     with pytest.raises(VultronWiringError, match="'/report_id'"):
         _run_received(declare_inputs(_sequence(probe), seeded=[REPORT_ID]))
@@ -535,7 +559,9 @@ def test_the_received_runner_raises_with_no_node_ticked_on_a_missing_key():
 
 
 @pytest.mark.spec("BT-25-011")
-def test_the_received_runner_refuses_a_declared_key_passed_as_context():
+def test_the_received_runner_refuses_a_declared_key_passed_as_context() -> (
+    None
+):
     probe = _Probe()
     with pytest.raises(VultronWiringError, match="BT-25-011"):
         _run_received(
@@ -587,7 +613,7 @@ def _engage() -> EngageCaseTriggerRequest:
 
 
 @pytest.mark.spec("BT-25-007")
-def test_the_trigger_runner_seeds_each_declared_key_from_the_request():
+def test_the_trigger_runner_seeds_each_declared_key_from_the_request() -> None:
     probe = _Probe()
     run_in_act(
         _SeededTrigger(
@@ -599,7 +625,9 @@ def test_the_trigger_runner_seeds_each_declared_key_from_the_request():
 
 
 @pytest.mark.spec("BT-25-008")
-def test_the_trigger_runner_raises_with_no_node_ticked_on_a_missing_key():
+def test_the_trigger_runner_raises_with_no_node_ticked_on_a_missing_key() -> (
+    None
+):
     probe = _Probe()
     trigger = _SeededTrigger(
         _engage(), declare_inputs(_sequence(probe), seeded=[REPORT_ID])
@@ -610,7 +638,9 @@ def test_the_trigger_runner_raises_with_no_node_ticked_on_a_missing_key():
 
 
 @pytest.mark.spec("BT-25-011")
-def test_the_trigger_runner_refuses_a_declared_key_its_context_passes():
+def test_the_trigger_runner_refuses_a_declared_key_its_context_passes() -> (
+    None
+):
     probe = _Probe()
     trigger = _SeededTrigger(
         _engage(),
@@ -629,7 +659,9 @@ class _ClockDecidingTrigger(_SeededTrigger):
 
 
 @pytest.mark.spec("BT-25-011")
-def test_a_seeded_case_id_under_the_clock_decision_stage_has_two_sources():
+def test_a_seeded_case_id_under_the_clock_decision_stage_has_two_sources() -> (
+    None
+):
     """The clock stage still takes its case as a factory argument and seeds
     ``/case_id`` for its own nodes through ``with_case_id``, so a case trigger
     whose tree declares ``/case_id`` seeded meets a second source until that

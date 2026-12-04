@@ -47,7 +47,7 @@ from vultron.errors import VultronReadOnlyViewError
 __all__ = ["ReceivedActivityView", "read_only"]
 
 
-def read_only(value: Any) -> Any:
+def read_only(value: object) -> object:
     """*value* as a reader of a :class:`ReceivedActivityView` sees it.
 
     A model is wrapped in a view, a list, tuple or set becomes an immutable
@@ -87,7 +87,9 @@ class ReceivedActivityView:
     def __init__(self, model: BaseModel) -> None:
         object.__setattr__(self, "_model", model)
 
-    def __getattribute__(self, name: str) -> Any:
+    # The view stands in for any model, so a field read is typed as the
+    # model's own field would be: only ``Any`` lets a reader use it so.
+    def __getattribute__(self, name: str) -> Any:  # noqa: ANN401
         # Every name but a dunder is one of the wrapped model's data
         # attributes, made read-only.  A method is refused: a bound method
         # holds the model (``__self__``) and ``model_copy`` would hand out a
@@ -103,7 +105,7 @@ class ReceivedActivityView:
             )
         return read_only(getattr(model, name))
 
-    def __setattr__(self, name: str, value: Any) -> None:
+    def __setattr__(self, name: str, value: object) -> None:
         raise VultronReadOnlyViewError(
             f"cannot set {name!r} on a received activity's read-only view"
             " (ADR-0149); core changes its own records, not what arrived"

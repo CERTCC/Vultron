@@ -71,7 +71,7 @@ def test_workflow_files_exist(workflow_files: list[Path]) -> None:
     assert len(workflow_files) >= 1
 
 
-@pytest.mark.parametrize("wf,lineno,line", _uses_params())
+@pytest.mark.parametrize(("wf", "lineno", "line"), _uses_params())
 def test_uses_pinned_to_sha(wf: Path, lineno: int, line: str) -> None:
     """CISEC-01-001: every ``uses:`` value MUST be pinned to a 40-char SHA.
 
@@ -91,7 +91,7 @@ def test_uses_pinned_to_sha(wf: Path, lineno: int, line: str) -> None:
     )
 
 
-@pytest.mark.parametrize("wf,lineno,line", _uses_params())
+@pytest.mark.parametrize(("wf", "lineno", "line"), _uses_params())
 def test_uses_has_version_comment(wf: Path, lineno: int, line: str) -> None:
     """CISEC-01-002: every SHA-pinned ``uses:`` line MUST carry a version comment.
 

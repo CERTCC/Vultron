@@ -31,5 +31,5 @@ class NodeStatus(Enum):
     SUCCESS = 1
     RUNNING = 2
 
-    def __str__(self):
+    def __str__(self) -> str:
         return self.name

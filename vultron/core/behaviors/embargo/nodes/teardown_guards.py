@@ -61,11 +61,10 @@ from vultron.core.services.embargo_lifecycle import (
 )
 from vultron.core.states.em import EM
 from vultron.errors import (
-    INTERNAL_FAULTS,
     BtNodePreconditionError,
     VultronEntryRefusedError,
-    VultronError,
     VultronInvalidStateTransitionError,
+    VultronRefusalError,
 )
 
 
@@ -209,9 +208,7 @@ class TerminationIsTimelyNode(DataLayerConditionWithPorts):
             return failure
         try:
             violations = self._violations(case)
-        except INTERNAL_FAULTS:
-            raise  # never a refusal, so never answered (ADR-0095)
-        except VultronError as exc:
+        except VultronRefusalError as exc:
             violations = [str(exc)]
         if not violations:
             return Status.SUCCESS

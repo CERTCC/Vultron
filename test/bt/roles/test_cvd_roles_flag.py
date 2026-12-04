@@ -18,12 +18,12 @@ vultron.bt simulator layer.
 from vultron.bt.roles.enums import CVDRolesFlag, add_role
 
 
-def test_no_role_is_zero():
+def test_no_role_is_zero() -> None:
     """CVDRolesFlag.NO_ROLE must be 0."""
     assert CVDRolesFlag.NO_ROLE.value == 0
 
 
-def test_atomic_role_values_unchanged():
+def test_atomic_role_values_unchanged() -> None:
     """Atomic role values must match the original CVDRoles values."""
     assert CVDRolesFlag.FINDER.value == 1
     assert CVDRolesFlag.REPORTER.value == 2
@@ -33,12 +33,12 @@ def test_atomic_role_values_unchanged():
     assert CVDRolesFlag.OBSERVER.value == 32
 
 
-def test_case_owner_exists():
+def test_case_owner_exists() -> None:
     """CVDRolesFlag.CASE_OWNER must exist."""
     assert hasattr(CVDRolesFlag, "CASE_OWNER")
 
 
-def test_case_owner_is_distinct():
+def test_case_owner_is_distinct() -> None:
     """CVDRolesFlag.CASE_OWNER must be distinct from other atomic roles."""
     other_roles = [
         CVDRolesFlag.FINDER,
@@ -52,7 +52,7 @@ def test_case_owner_is_distinct():
         assert role != CVDRolesFlag.CASE_OWNER
 
 
-def test_bitmask_combination():
+def test_bitmask_combination() -> None:
     """Combination aliases use bitmask OR and membership works via &."""
     combined = CVDRolesFlag.FINDER_REPORTER
     assert bool(combined & CVDRolesFlag.FINDER)
@@ -60,14 +60,14 @@ def test_bitmask_combination():
     assert not bool(combined & CVDRolesFlag.VENDOR)
 
 
-def test_add_role():
+def test_add_role() -> None:
     """add_role returns the bitwise OR of two CVDRolesFlag values."""
     result = add_role(CVDRolesFlag.VENDOR, CVDRolesFlag.DEPLOYER)
     assert bool(result & CVDRolesFlag.VENDOR)
     assert bool(result & CVDRolesFlag.DEPLOYER)
 
 
-def test_frvdc_combination():
+def test_frvdc_combination() -> None:
     """FINDER_REPORTER_VENDOR_DEPLOYER_COORDINATOR combines all five roles."""
     combo = CVDRolesFlag.FINDER_REPORTER_VENDOR_DEPLOYER_COORDINATOR
     for role in (

@@ -53,7 +53,7 @@ logger = logging.getLogger(__name__)
 _BM = TypeVar("_BM", bound=BaseModel)
 
 
-def _to_wire(core_obj: Any, wire_cls: type[_BM]) -> _BM:
+def _to_wire(core_obj: object, wire_cls: type[_BM]) -> _BM:
     """Convert a core domain object to its wire vocabulary counterpart.
 
     Uses ``wire_cls.from_core(core_obj)`` so that a wire class that overrides
@@ -94,7 +94,9 @@ def _held_body(
     return held.received_evidence if isinstance(held, as_Activity) else None
 
 
-def _to_wire_object(core_obj: Any, object_id: str) -> Any:
+def _to_wire_object(
+    core_obj: object, object_id: str
+) -> as_Object | CoreObject:
     """Check that a stored object of any type can be carried, and return it.
 
     For callers that do not know the object's type in advance
@@ -213,7 +215,7 @@ _CARRIED_LIST_FIELDS: frozenset[str] = _AS_LIST_REF_FIELDS | {
 _BOOTSTRAP_INLINE_FIELDS: frozenset[str] = frozenset({"case_participants"})
 
 
-def _require_bootstrap_inline(case: Any, case_id: str) -> None:
+def _require_bootstrap_inline(case: object, case_id: str) -> None:
     """Refuse a bootstrap case that still names a participant by bare id.
 
     The bootstrap ``Create(VulnerabilityCase)`` carries each participant record
@@ -244,7 +246,7 @@ def _require_bootstrap_inline(case: Any, case_id: str) -> None:
 
 
 def _carried_list(
-    dl: CasePersistence, case: Any, case_id: str, field_name: str
+    dl: CasePersistence, case: object, case_id: str, field_name: str
 ) -> list[Any] | None:
     """*field_name*'s items, each carried as the record the store holds now.
 

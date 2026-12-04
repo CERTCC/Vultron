@@ -29,6 +29,7 @@ from vultron.core.models.received_activity_record import (
 )
 from vultron.demo.utils import DataLayerClient, inbox as demo_inbox
 from vultron.wire.as2.factories import add_note_to_case_activity
+from vultron.wire.as2.vocab.base.objects.activities.transitive import as_Add
 from vultron.wire.as2.vocab.base.objects.object_types import as_Note
 
 _CASE = "https://example.org/cases/demo-send"
@@ -36,7 +37,7 @@ _SENDER = "https://example.org/users/finder"
 _RECEIVER = "https://example.org/users/vendor"
 
 
-def _note(**kwargs: Any):
+def _note(**kwargs: Any) -> as_Add:
     return add_note_to_case_activity(
         make(as_Note, id_=f"{_CASE}/notes/1", content="n", context=_CASE),
         target=_CASE,
@@ -46,19 +47,19 @@ def _note(**kwargs: Any):
     )
 
 
-def test_an_unaddressed_activity_is_addressed_to_the_receiver():
+def test_an_unaddressed_activity_is_addressed_to_the_receiver() -> None:
     addressed = demo_inbox._addressed_to(_note(), _RECEIVER)
 
     assert addressed.to == [_RECEIVER]
 
 
-def test_an_activity_addressed_to_the_receiver_is_kept():
+def test_an_activity_addressed_to_the_receiver_is_kept() -> None:
     activity = _note(to=[f"{_RECEIVER}/"])
 
     assert demo_inbox._addressed_to(activity, _RECEIVER) is activity
 
 
-def test_an_activity_addressed_to_others_fails_fast():
+def test_an_activity_addressed_to_others_fails_fast() -> None:
     with pytest.raises(ValueError, match="not to"):
         demo_inbox._addressed_to(
             _note(to=["https://example.org/users/other"]), _RECEIVER
@@ -76,7 +77,7 @@ def test_an_activity_addressed_to_others_fails_fast():
     ],
     ids=["none", "in-handling", "deferred", "archived", "refused"],
 )
-def test_the_wait_ends_at_an_outcome(record: Any, reached: bool):
+def test_the_wait_ends_at_an_outcome(record: object, reached: bool) -> None:
     assert demo_inbox._delivery_outcome_reached(record) is reached
 
 
@@ -91,7 +92,9 @@ def _client(records: dict[str, Any]) -> MagicMock:
 
 
 @pytest.mark.spec("SIG-05-004")
-def test_the_activity_goes_to_the_senders_outbox_unsigned(monkeypatch):
+def test_the_activity_goes_to_the_senders_outbox_unsigned(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     monkeypatch.setattr(
         demo_inbox, "_stamped_as_in_step", lambda client, actor, a: a
     )
@@ -116,7 +119,9 @@ def test_the_activity_goes_to_the_senders_outbox_unsigned(monkeypatch):
     assert "proof" not in body
 
 
-def test_no_outcome_in_time_fails_the_step(monkeypatch):
+def test_no_outcome_in_time_fails_the_step(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     monkeypatch.setattr(
         demo_inbox, "_stamped_as_in_step", lambda client, actor, a: a
     )

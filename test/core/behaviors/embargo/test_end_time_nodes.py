@@ -25,6 +25,7 @@ from typing import cast
 
 import py_trees
 import pytest
+from py_trees.behaviour import Behaviour
 from py_trees.common import Status
 
 from test.core.behaviors.embargo.nodes.conftest import setup_blackboard
@@ -51,7 +52,9 @@ from vultron.wire.as2.vocab.objects.embargo_event import as_EmbargoEvent
 ACTOR = "https://example.org/actors/manager"
 
 
-def _store(end_time=None) -> tuple[SqliteDataLayer, VulnerabilityCase]:
+def _store(
+    end_time: datetime | None = None,
+) -> tuple[SqliteDataLayer, VulnerabilityCase]:
     """A case whose register holds its embargo in force, ending *end_time*.
 
     With no *end_time* the embargo ends far ahead.
@@ -70,7 +73,9 @@ def _store(end_time=None) -> tuple[SqliteDataLayer, VulnerabilityCase]:
     return dl, case
 
 
-def _tick(node, dl, at: datetime | None = None) -> Status:
+def _tick(
+    node: Behaviour, dl: SqliteDataLayer, at: datetime | None = None
+) -> Status:
     setup_blackboard(dl, actor_id=ACTOR)
     tree = py_trees.trees.BehaviourTree(root=node)
     tree.setup()

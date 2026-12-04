@@ -9,8 +9,11 @@ from test.support.act_clock import ACT_AT, CountingClock
 from test.support.act_runner import run_in_act
 from test.support.objects import make
 from vultron.adapters.driven.clock import SystemClock
+from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.core.models._helpers import now_utc
 from vultron.core.models.use_case_result import ActivityResult, OfferResult
+from vultron.core.ports.clock import ClockPort
+from vultron.core.ports.trigger_activity import TriggerActivityPort
 from vultron.core.use_cases.triggers._base import (
     SvcActivityTriggerBase,
     SvcBTTriggerBase,
@@ -29,7 +32,14 @@ _CASE_ID = "https://example.org/cases/c1"
 class _MinimalTrigger(SvcActivityTriggerBase):
     """Simplest concrete subclass: records hook calls and raises nothing."""
 
-    def __init__(self, dl, request, trigger_activity=None, *, clock):
+    def __init__(
+        self,
+        dl: SqliteDataLayer,
+        request: object,
+        trigger_activity: TriggerActivityPort | None = None,
+        *,
+        clock: ClockPort,
+    ) -> None:
         super().__init__(dl, request, trigger_activity, clock=clock)
         self.prepare_called = False
         self.build_tree_called = False
@@ -55,8 +65,14 @@ class _EmbargoTrigger(SvcEmbargoTriggerBase):
     _assertion_semantic_type = "test_embargo_event"
 
     def __init__(
-        self, dl, request, trigger_activity=None, subject=None, *, clock
-    ):
+        self,
+        dl: SqliteDataLayer,
+        request: object,
+        trigger_activity: TriggerActivityPort | None = None,
+        subject: str | None = None,
+        *,
+        clock: ClockPort,
+    ) -> None:
         super().__init__(dl, request, trigger_activity, clock=clock)
         self.log_called = False
         self.tree_built = False
@@ -84,7 +100,7 @@ class _EmbargoTrigger(SvcEmbargoTriggerBase):
 # ---------------------------------------------------------------------------
 
 
-def test_missing_trigger_activity_raises():
+def test_missing_trigger_activity_raises() -> None:
     """execute() raises RuntimeError when trigger_activity is None."""
     uc = _MinimalTrigger(
         dl=MagicMock(),
@@ -96,7 +112,7 @@ def test_missing_trigger_activity_raises():
         run_in_act(uc)
 
 
-def test_missing_trigger_activity_calls_prepare_first():
+def test_missing_trigger_activity_calls_prepare_first() -> None:
     """_prepare() is called before the TriggerActivityPort guard."""
     uc = _MinimalTrigger(
         dl=MagicMock(),
@@ -110,7 +126,7 @@ def test_missing_trigger_activity_calls_prepare_first():
 
 
 @pytest.mark.spec("DL-06-001")
-def test_a_received_read_without_a_trigger_port_is_a_wiring_fault():
+def test_a_received_read_without_a_trigger_port_is_a_wiring_fault() -> None:
     """The trigger port is the loader a trigger reads what it received
     through (ADR-0149); without one the read fails loudly, never empty."""
     uc = _MinimalTrigger(
@@ -123,7 +139,7 @@ def test_a_received_read_without_a_trigger_port_is_a_wiring_fault():
         uc._received_activities  # noqa: B018 - the property raises
 
 
-def test_the_trigger_port_is_the_received_activity_loader():
+def test_the_trigger_port_is_the_received_activity_loader() -> None:
     port = MagicMock()
     uc = _MinimalTrigger(
         dl=MagicMock(),
@@ -139,7 +155,7 @@ def test_the_trigger_port_is_the_received_activity_loader():
 # ---------------------------------------------------------------------------
 
 
-def test_hooks_called_in_order():
+def test_hooks_called_in_order() -> None:
     """Template method calls hooks in the correct sequence."""
     uc = _MinimalTrigger(
         dl=MagicMock(),
@@ -162,7 +178,7 @@ def test_hooks_called_in_order():
     }
 
 
-def test_execute_returns_captured_activity():
+def test_execute_returns_captured_activity() -> None:
     """execute() returns the activity captured by _build_tree's closure."""
 
     class _CapturingTrigger(_MinimalTrigger):
@@ -187,7 +203,9 @@ def test_execute_returns_captured_activity():
 
 
 @pytest.mark.spec("CS-13-002")
-def test_a_trigger_reads_its_instant_inside_the_lock_and_its_tree_sees_it():
+def test_a_trigger_reads_its_instant_inside_the_lock_and_its_tree_sees_it() -> (
+    None
+):
     """The instant is read at execute(), after the lock, not at construction;
     the checks before the tree run inside the lock against it, and the tree
     run carries it as ``/at`` (ADR-0176)."""
@@ -212,7 +230,7 @@ def test_a_trigger_reads_its_instant_inside_the_lock_and_its_tree_sees_it():
             seen["prepare_locked"] = _BT_GLOBAL_LOCK._is_owned()  # type: ignore[attr-defined]
             seen["prepare_at"] = self._at
 
-        def _suppressed_duplicate(self):
+        def _suppressed_duplicate(self) -> None:
             seen["check_locked"] = _BT_GLOBAL_LOCK._is_owned()  # type: ignore[attr-defined]
             seen["check_at"] = self._at
 
@@ -241,7 +259,7 @@ def test_a_trigger_reads_its_instant_inside_the_lock_and_its_tree_sees_it():
     }
 
 
-def test_invalid_result_is_an_internal_error_not_a_validation_error():
+def test_invalid_result_is_an_internal_error_not_a_validation_error() -> None:
     """A result the subtype refuses is a use-case bug, never a client 422.
 
     The routers translate pydantic ``ValidationError`` to 422, so the template
@@ -264,7 +282,7 @@ def test_invalid_result_is_an_internal_error_not_a_validation_error():
         run_in_act(uc)
 
 
-def test_execute_returns_the_subtype_a_generic_subclass_binds():
+def test_execute_returns_the_subtype_a_generic_subclass_binds() -> None:
     """A verb whose body differs binds the generic base to its own subtype."""
 
     class _OfferTrigger(SvcBTTriggerBase[OfferResult]):
@@ -299,7 +317,7 @@ def test_execute_returns_the_subtype_a_generic_subclass_binds():
 # ---------------------------------------------------------------------------
 
 
-def test_embargo_handle_result_raises_when_lifecycle_result_missing():
+def test_embargo_handle_result_raises_when_lifecycle_result_missing() -> None:
     """_handle_result raises RuntimeError when lifecycle_result is absent."""
     uc = _EmbargoTrigger(
         dl=MagicMock(),
@@ -312,7 +330,7 @@ def test_embargo_handle_result_raises_when_lifecycle_result_missing():
         uc._handle_result()
 
 
-def test_embargo_handle_result_raises_for_wrong_type():
+def test_embargo_handle_result_raises_for_wrong_type() -> None:
     """_handle_result raises RuntimeError for a non-EmbargoLifecycleResult."""
     uc = _EmbargoTrigger(
         dl=MagicMock(),
@@ -325,7 +343,7 @@ def test_embargo_handle_result_raises_for_wrong_type():
         uc._handle_result()
 
 
-def test_embargo_handle_result_stores_lifecycle_result_and_delegates():
+def test_embargo_handle_result_stores_lifecycle_result_and_delegates() -> None:
     """_handle_result stores lifecycle_result and calls _log_lifecycle_result."""
     from vultron.core.services.embargo_lifecycle import EmbargoLifecycleResult
     from vultron.core.states.em import EM
@@ -349,7 +367,9 @@ def test_embargo_handle_result_stores_lifecycle_result_and_delegates():
 
 
 @pytest.mark.spec("EP-09-008", "SYNC-11-002")
-def test_embargo_handle_result_records_the_ask_and_skips_the_lifecycle():
+def test_embargo_handle_result_records_the_ask_and_skips_the_lifecycle() -> (
+    None
+):
     """An ask of the CASE_MANAGER is recorded pending; no lifecycle result.
 
     The non-manager arm writes no EM state, so ``lifecycle_result`` is absent
@@ -386,7 +406,7 @@ def test_embargo_handle_result_records_the_ask_and_skips_the_lifecycle():
 
 
 @pytest.mark.spec("SYNC-11-002")
-def test_embargo_duplicate_ask_is_suppressed_before_the_tree_runs():
+def test_embargo_duplicate_ask_is_suppressed_before_the_tree_runs() -> None:
     """A repeat of a pending ask is reported with no activity, not re-sent."""
     from vultron.core.models.pending_assertion import (
         record_pending_assertion,
@@ -413,7 +433,7 @@ def test_embargo_duplicate_ask_is_suppressed_before_the_tree_runs():
     assert not uc.tree_built
 
 
-def test_embargo_ask_about_another_subject_is_not_suppressed():
+def test_embargo_ask_about_another_subject_is_not_suppressed() -> None:
     """Only the same subject is a duplicate; other asks still run."""
     from vultron.core.models.pending_assertion import (
         record_pending_assertion,
@@ -445,7 +465,7 @@ def test_embargo_ask_about_another_subject_is_not_suppressed():
 
 
 @pytest.mark.spec("ARCH-20-004")
-def test_wire_render_port_is_published_to_the_tree():
+def test_wire_render_port_is_published_to_the_tree() -> None:
     """The base hands its port to ``BTBridge``, which publishes it.
 
     Trigger trees commit ledger entries whose snapshots only the port can
@@ -490,7 +510,7 @@ def test_wire_render_port_is_published_to_the_tree():
 # ---------------------------------------------------------------------------
 
 
-def _store_with_case():
+def _store_with_case() -> SqliteDataLayer:
     from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
     from vultron.core.models.case import VulnerabilityCase
 
@@ -509,7 +529,7 @@ def _built_tree(uc: SvcBTTriggerBase) -> py_trees.behaviour.Behaviour:
 
 @pytest.mark.spec("EMB-13-003")
 @pytest.mark.spec("BT-15-001")
-def test_a_case_scoped_trigger_leads_with_the_gated_clock_decisions():
+def test_a_case_scoped_trigger_leads_with_the_gated_clock_decisions() -> None:
     from vultron.core.behaviors.case.nodes.clock_decision_stage import (
         CLOCK_DECISION_GATE_NAME,
         ClockDecisionStage,
@@ -547,7 +567,7 @@ def _stage_decisions(tree: py_trees.behaviour.Behaviour) -> list[str]:
 
 @pytest.mark.spec("CM-28-029")
 @pytest.mark.spec("BT-15-003")
-def test_an_embargo_trigger_adds_the_overdue_invite_sweep():
+def test_an_embargo_trigger_adds_the_overdue_invite_sweep() -> None:
     """An embargo act reads the consent rows, so its stage sweeps them after
     the case-wide decisions (CM-28-015)."""
     from vultron.core.behaviors.embargo.embargo_clock_decisions import (
@@ -572,7 +592,7 @@ def test_an_embargo_trigger_adds_the_overdue_invite_sweep():
 
 @pytest.mark.spec("CM-28-029")
 @pytest.mark.spec("BT-15-003")
-def test_terminate_embargo_takes_the_sweep_alone():
+def test_terminate_embargo_takes_the_sweep_alone() -> None:
     """Terminate-embargo answers for the end-time path itself, so it takes
     no case-wide decision, but it still sweeps overdue invitations."""
     from vultron.core.behaviors.embargo.embargo_clock_decisions import (
@@ -592,7 +612,7 @@ def test_terminate_embargo_takes_the_sweep_alone():
 
 
 @pytest.mark.spec("BT-15-003")
-def test_a_trigger_taking_no_clock_decision_runs_its_own_tree_alone():
+def test_a_trigger_taking_no_clock_decision_runs_its_own_tree_alone() -> None:
     """A case-scoped trigger that opts out of the case-wide decisions and
     adds none of its own gets no empty stage."""
     from vultron.core.use_cases.triggers.request_bodies import (
@@ -612,7 +632,7 @@ def test_a_trigger_taking_no_clock_decision_runs_its_own_tree_alone():
     assert _built_tree(uc).name == "own-tree"
 
 
-def test_a_trigger_naming_no_case_runs_its_own_tree_alone():
+def test_a_trigger_naming_no_case_runs_its_own_tree_alone() -> None:
     uc = _MinimalTrigger(
         dl=_store_with_case(),
         request=object(),
@@ -623,7 +643,7 @@ def test_a_trigger_naming_no_case_runs_its_own_tree_alone():
     assert _built_tree(uc).name == "own-tree"
 
 
-def test_a_trigger_naming_an_unknown_case_runs_its_own_tree_alone():
+def test_a_trigger_naming_an_unknown_case_runs_its_own_tree_alone() -> None:
     """The trigger reports the missing case itself."""
     from vultron.core.use_cases.triggers.request_bodies import (
         CaseTriggerRequest,
@@ -650,7 +670,9 @@ _NO_CASE_CLOCK_DECISION = {
 
 @pytest.mark.spec("EMB-13-003")
 @pytest.mark.spec("BT-15-003")
-def test_every_case_scoped_trigger_takes_the_clock_decisions_or_is_listed():
+def test_every_case_scoped_trigger_takes_the_clock_decisions_or_is_listed() -> (
+    None
+):
     """A case-scoped trigger opts out of the end-time check only by name:
     terminate-embargo, whose own tree takes the end-time path, and the one
     trigger that runs no tree."""

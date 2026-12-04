@@ -30,8 +30,12 @@ Per specs/behavior-tree-node-design.yaml BTND-02-001, BTND-03-001, BTND-04-005
 and GitHub issue #401.
 """
 
+import pytest
+from _pytest.monkeypatch import MonkeyPatch
+
 from test.support.act_runner import run_tree
 from test.support.objects import make
+from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.core.behaviors.case.nodes import (
     UpdateActorOutbox,
 )
@@ -91,7 +95,9 @@ class TestActorConfigCaseActorServiceUrl:
         assert cfg.case_actor_service_url is not None
         assert "case-actor" in str(cfg.case_actor_service_url)
 
-    def test_roundtrip_through_env_var(self, monkeypatch) -> None:
+    def test_roundtrip_through_env_var(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         """VULTRON_ACTOR__CASE_ACTOR_SERVICE_URL sets case_actor_service_url."""
         from vultron.config.app import reload_config
 
@@ -133,7 +139,9 @@ class TestEnsureCaseActorHostedNode:
 
     _VENDOR_ID = "http://vendor:7999/api/v2/actors/vendor"
 
-    def _run(self, monkeypatch, case_actor_service_url: str):
+    def _run(
+        self, monkeypatch: MonkeyPatch, case_actor_service_url: str
+    ) -> tuple[SqliteDataLayer, str]:
         from py_trees.common import Status
 
         from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
@@ -168,7 +176,9 @@ class TestEnsureCaseActorHostedNode:
         assert case_actor_id is not None
         return dl, case_actor_id
 
-    def test_delegating_container_publishes_no_case_actor(self, monkeypatch):
+    def test_delegating_container_publishes_no_case_actor(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         dl, case_actor_id = self._run(
             monkeypatch, "http://case-actor:7999/api/v2"
         )
@@ -183,7 +193,9 @@ class TestEnsureCaseActorHostedNode:
         assert (peer.name, peer.published, peer.updated) == (None, None, None)
         assert (peer.inbox, peer.outbox) == (None, None)
 
-    def test_self_hosting_container_publishes_it(self, monkeypatch):
+    def test_self_hosting_container_publishes_it(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         """Guard the guard: the same node does publish a co-located one."""
         dl, case_actor_id = self._run(monkeypatch, "http://vendor:7999/api/v2")
 

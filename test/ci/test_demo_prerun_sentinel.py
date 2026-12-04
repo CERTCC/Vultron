@@ -96,7 +96,8 @@ def test_sentinel_records_a_runner_that_never_started(
     assert sentinel["caseId"] is None
     assert sentinel["ledgerFileCount"] == 0
     assert sentinel["targetCount"] == 0
-    assert isinstance(sentinel["reason"], str) and sentinel["reason"]
+    assert isinstance(sentinel["reason"], str)
+    assert sentinel["reason"]
     assert sentinel["actors"] == []
     assert sentinel["unreplicatedActors"] == []
 

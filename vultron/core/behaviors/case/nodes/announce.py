@@ -31,8 +31,6 @@ The composite tree factory is in ``announce_case_received_tree.py`` at
 the process-area root per BTND-07-003.
 """
 
-from typing import Any
-
 from py_trees.common import Status
 
 from vultron.core.behaviors.helpers import DataLayerActionWithPorts
@@ -41,6 +39,7 @@ from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.events.actor import (
     AnnounceVulnerabilityCaseReceivedEvent,
 )
+from vultron.core.ports.case_persistence import CasePersistence
 from vultron.core.services.carried_embargo import store_carried_embargo
 from vultron.core.services.case_replica_seeding import (
     link_report_case_links,
@@ -49,15 +48,14 @@ from vultron.core.services.case_replica_seeding import (
 )
 from vultron.core.services.genesis_reject_limit import forget_genesis_rejects
 from vultron.errors import (
-    INTERNAL_FAULTS,
-    VultronError,
     VultronNotFoundError,
+    VultronRefusalError,
     VultronValidationError,
 )
 
 
 def announced_case_id(
-    request: AnnounceVulnerabilityCaseReceivedEvent, case_obj: Any
+    request: AnnounceVulnerabilityCaseReceivedEvent, case_obj: object
 ) -> str:
     """The id of the case *request* announces as *case_obj*.
 
@@ -83,7 +81,9 @@ def announced_case_id(
     return case_id
 
 
-def _store_embedded_reports(case_obj, datalayer) -> None:
+def _store_embedded_reports(
+    case_obj: VulnerabilityCase, datalayer: CasePersistence
+) -> None:
     """Persist full VulnerabilityReport objects embedded in *case_obj*.
 
     Per AKM-02-004: receiving handlers store domain objects by iterating
@@ -126,7 +126,7 @@ class SeedAnnouncedCaseNode(DataLayerActionWithPorts, StateWriteCapable):
     with ``FAILURE`` and nothing saved (EMB-18-003).
 
     Returns ``SUCCESS`` in both paths, ``FAILURE`` on such a refusal, a
-    first seed refused with a ``VultronError``, or a missing DataLayer.  A
+    first seed refused with a ``VultronRefusalError``, or a missing DataLayer.  A
     store failure on either path rolls the act back and raises
     (BTND-09-004).
     """
@@ -208,9 +208,7 @@ class SeedAnnouncedCaseNode(DataLayerActionWithPorts, StateWriteCapable):
                 self._request.actor_id,
             )
             return Status.SUCCESS
-        except INTERNAL_FAULTS:
-            raise  # our own fault, never a refusal (BTND-09-004)
-        except VultronError as exc:
+        except VultronRefusalError as exc:
             self.feedback_message = str(exc)
             self.logger.error(  # noqa: TRY400  # ruff-baseline #3353
                 "%s: failed to seed case '%s': %s",

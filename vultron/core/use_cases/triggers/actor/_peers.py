@@ -21,7 +21,6 @@ No HTTP framework imports permitted here.
 """
 
 import logging
-from typing import Any
 from urllib.parse import urlparse
 
 from py_trees.common import Status
@@ -38,6 +37,7 @@ from vultron.core.behaviors.call_out.capabilities.actor_resolution import (
     RESOLVED_ACTOR_KEY,
 )
 from vultron.core.models.actor import CoreActor
+from vultron.core.ports.case_persistence import CasePersistence
 from vultron.errors import (
     VultronValidationError,
 )
@@ -68,7 +68,7 @@ def _require_deliverable_actor_uri(actor_id: str, field: str) -> None:
 
 
 def _record_named_peer(
-    dl: Any,
+    dl: CasePersistence,
     actor_id: str,
     field: str,
     acting_actor_id: str,

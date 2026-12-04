@@ -141,7 +141,7 @@ def _FakeActivity(
 
 
 @pytest.fixture
-def _seeded_scenario(bt_scenario: BTTestScenario) -> BTTestScenario:
+def seeded_scenario(bt_scenario: BTTestScenario) -> BTTestScenario:
     """BTTestScenario pre-seeded with a case and CASE_MANAGER participant."""
     _seed_case_with_manager(bt_scenario)
     return bt_scenario
@@ -150,7 +150,7 @@ def _seeded_scenario(bt_scenario: BTTestScenario) -> BTTestScenario:
 @pytest.mark.spec("CM-02-009")
 @pytest.mark.executes_as(MANAGER_ACTOR_ID)
 def test_guarded_commit_tree_entry_has_non_empty_hash(
-    _seeded_scenario: BTTestScenario,
+    seeded_scenario: BTTestScenario,
 ) -> None:
     """CaseLedgerEntry committed by CaseActor MUST have a non-empty entry_hash.
 
@@ -161,14 +161,14 @@ def test_guarded_commit_tree_entry_has_non_empty_hash(
 
     activity = _FakeActivity()
     tree = create_guarded_commit_case_ledger_entry_tree(case_id=CASE_ID)
-    result = _seeded_scenario.run(
+    result = seeded_scenario.run(
         tree, actor_id=MANAGER_ACTOR_ID, activity=activity
     )
     assert result.status == Status.SUCCESS
 
     entries = [
         e
-        for e in _seeded_scenario.dl.list_objects("CaseLedgerEntry")
+        for e in seeded_scenario.dl.list_objects("CaseLedgerEntry")
         if isinstance(e, CaseLedgerEntry) and e.context == CASE_ID
     ]
     assert len(entries) >= 1
@@ -180,7 +180,7 @@ def test_guarded_commit_tree_entry_has_non_empty_hash(
 @pytest.mark.spec("CM-02-009")
 @pytest.mark.executes_as(MANAGER_ACTOR_ID)
 def test_guarded_commit_tree_entry_has_utc_received_at(
-    _seeded_scenario: BTTestScenario,
+    seeded_scenario: BTTestScenario,
 ) -> None:
     """CaseLedgerEntry committed by CaseActor MUST have a UTC received_at timestamp.
 
@@ -191,14 +191,14 @@ def test_guarded_commit_tree_entry_has_utc_received_at(
 
     activity = _FakeActivity()
     tree = create_guarded_commit_case_ledger_entry_tree(case_id=CASE_ID)
-    result = _seeded_scenario.run(
+    result = seeded_scenario.run(
         tree, actor_id=MANAGER_ACTOR_ID, activity=activity
     )
     assert result.status == Status.SUCCESS
 
     entries = [
         e
-        for e in _seeded_scenario.dl.list_objects("CaseLedgerEntry")
+        for e in seeded_scenario.dl.list_objects("CaseLedgerEntry")
         if isinstance(e, CaseLedgerEntry) and e.context == CASE_ID
     ]
     assert len(entries) >= 1
@@ -211,7 +211,7 @@ def test_guarded_commit_tree_entry_has_utc_received_at(
 @pytest.mark.spec("CM-02-002")
 @pytest.mark.executes_as(MANAGER_ACTOR_ID)
 def test_guarded_commit_tree_entry_references_correct_case_id(
-    _seeded_scenario: BTTestScenario,
+    seeded_scenario: BTTestScenario,
 ) -> None:
     """CaseLedgerEntry committed by CaseActor MUST reference the correct case_id.
 
@@ -222,14 +222,14 @@ def test_guarded_commit_tree_entry_references_correct_case_id(
 
     activity = _FakeActivity()
     tree = create_guarded_commit_case_ledger_entry_tree(case_id=CASE_ID)
-    result = _seeded_scenario.run(
+    result = seeded_scenario.run(
         tree, actor_id=MANAGER_ACTOR_ID, activity=activity
     )
     assert result.status == Status.SUCCESS
 
     entries = [
         e
-        for e in _seeded_scenario.dl.list_objects("CaseLedgerEntry")
+        for e in seeded_scenario.dl.list_objects("CaseLedgerEntry")
         if isinstance(e, CaseLedgerEntry) and e.context == CASE_ID
     ]
     assert len(entries) >= 1

@@ -20,9 +20,9 @@ Reporter opens (DEMOCI-11-017).
 """
 
 import contextlib
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from types import SimpleNamespace
-from typing import cast
+from typing import Never, cast
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -65,7 +65,7 @@ def _opening_stubs(
     case: MagicMock,
     *,
     reread: MagicMock | None = None,
-    roster=None,
+    roster: Callable[..., None] | Callable[..., Never] | None = None,
 ) -> Iterator[SimpleNamespace]:
     """Stub every collaborator of :func:`the_reporter_tells_the_vendor`.
 
@@ -120,7 +120,7 @@ def _opening_stubs(
 class TestTheReporterTellsTheVendor:
     """The opening all four vendor-first scenarios share."""
 
-    def test_the_reporter_submits_through_its_own_container(self):
+    def test_the_reporter_submits_through_its_own_container(self) -> None:
         """The receiver is the Vendor, which then runs the RM triage.
 
         A report is submitted from the Reporter's own session into the
@@ -144,7 +144,7 @@ class TestTheReporterTellsTheVendor:
         assert triage_kwargs["offer"] is stubs.submit.return_value[1]
         assert not gate_failures(), gate_failures()
 
-    def test_the_triage_runs_on_the_familys_one_budget(self):
+    def test_the_triage_runs_on_the_familys_one_budget(self) -> None:
         """The four scenarios share one copy, so they share one budget.
 
         The ``rvcv`` pair set the value — 60 s for a run that brings five
@@ -166,7 +166,7 @@ class TestTheReporterTellsTheVendor:
         )
 
     @pytest.mark.spec("DEMOMA-23-003")
-    def test_the_case_is_recorded_before_the_roster_gate(self):
+    def test_the_case_is_recorded_before_the_roster_gate(self) -> None:
         """ISSUE-2239: the dump is armed at the first instant it can be.
 
         The triage returning the case is that instant, and the roster gate
@@ -191,7 +191,9 @@ class TestTheReporterTellsTheVendor:
         )
 
     @pytest.mark.spec("DEMOMA-23-003")
-    def test_a_roster_that_never_fills_still_leaves_the_dump_armed(self):
+    def test_a_roster_that_never_fills_still_leaves_the_dump_armed(
+        self,
+    ) -> None:
         """The failing gate is the reason the dump is armed above it.
 
         The harness runs the dump on the way out whether or not a step failed
@@ -201,7 +203,7 @@ class TestTheReporterTellsTheVendor:
         state = story_state(*SEATED)
         case = mock_case()
 
-        def _timeout(**_kwargs):
+        def _timeout(**_kwargs: object) -> Never:
             raise AssertionError("timed out polling for the roster")
 
         with _opening_stubs(case, roster=_timeout):
@@ -215,7 +217,9 @@ class TestTheReporterTellsTheVendor:
         assert gate_failures(), _demo_failures
 
     @pytest.mark.spec("DEMOCI-01-011")
-    def test_the_roster_gate_holds_everything_that_presupposes_it(self):
+    def test_the_roster_gate_holds_everything_that_presupposes_it(
+        self,
+    ) -> None:
         """A roster that never arrived skips the three steps behind it.
 
         The Reporter and the Vendor both being seated is what every later
@@ -230,7 +234,7 @@ class TestTheReporterTellsTheVendor:
         state = story_state(*SEATED)
         case = mock_case()
 
-        def _timeout(**_kwargs):
+        def _timeout(**_kwargs: object) -> Never:
             raise AssertionError("timed out polling for the roster")
 
         with _opening_stubs(case, roster=_timeout) as stubs:
@@ -247,7 +251,7 @@ class TestTheReporterTellsTheVendor:
         assert gate_failures(), _demo_failures
 
     @pytest.mark.spec("CLP-08-005")
-    def test_the_reporter_holds_the_case_inside_the_same_gate(self):
+    def test_the_reporter_holds_the_case_inside_the_same_gate(self) -> None:
         """Bug #2135: a later step broadcasts the ledger to the Reporter.
 
         A Reporter without the case has no genesis hash to anchor the chain
@@ -266,7 +270,7 @@ class TestTheReporterTellsTheVendor:
             family.CASE_REPLICA_TIMEOUT
         )
 
-    def test_the_case_is_re_read_from_the_vendors_own_store(self):
+    def test_the_case_is_re_read_from_the_vendors_own_store(self) -> None:
         """The triage and the seating have moved on since the trigger.
 
         The re-read goes through ``restate_case``, not ``open_case``: the
@@ -297,7 +301,7 @@ class TestTheReporterTellsTheVendor:
         )
         assert state.kept(family.THE_VENDORS_CASE) == str(case.id_)
 
-    def test_a_re_read_of_a_different_case_is_refused(self):
+    def test_a_re_read_of_a_different_case_is_refused(self) -> None:
         """No act of a scenario changes a case's id (CM-21-002, #5535).
 
         A different id means the fragment read the wrong record, and taking
@@ -327,7 +331,7 @@ class TestTheNamedPrefixes:
 
     def test_the_opening_prefix_is_the_reporters_choice_then_the_submission(
         self,
-    ):
+    ) -> None:
         """One assertion for the whole prefix, so a reordering shows.
 
         Named rather than assembled from the fragment at each call site,
@@ -343,13 +347,13 @@ class TestTheNamedPrefixes:
             family.the_reporter_tells_the_vendor,
         )
 
-    def test_the_opening_prefix_walks_the_reporters_one_step(self):
+    def test_the_opening_prefix_walks_the_reporters_one_step(self) -> None:
         """The path is read off the choices, not typed beside them."""
         assert family.REPORTER_TELLS_THE_VENDOR.path == (
             ("reporter-whom-to-tell", "vendor"),
         )
 
-    def test_the_answer_prefix_nests_the_opening_one(self):
+    def test_the_answer_prefix_nests_the_opening_one(self) -> None:
         """Identity of the shared stretch, not a matching sequence.
 
         All four scenarios share one copy of the report submission and the
@@ -369,7 +373,7 @@ class TestTheNamedPrefixes:
         ):
             assert mine is theirs
 
-    def test_the_answer_prefix_adds_only_the_note_thread(self):
+    def test_the_answer_prefix_adds_only_the_note_thread(self) -> None:
         """It stops where the Vendor's ``vendor-after-answer`` decision falls.
 
         That decision follows the Vendor's own answer in the thread, so the
@@ -394,7 +398,7 @@ class TestTheReporterAsksAboutTheWorkaround:
     """One thread: the Reporter asks, the Vendor answers, both are kept."""
 
     @pytest.mark.spec("DEMOCI-01-011")
-    def test_a_roster_that_never_filled_stops_the_story_first(self):
+    def test_a_roster_that_never_filled_stops_the_story_first(self) -> None:
         """No note is posted into a case the owner cannot vouch for.
 
         The fragment reads the roster prop before it acts, so the story stops
@@ -413,7 +417,7 @@ class TestTheReporterAsksAboutTheWorkaround:
 
     def test_the_reporter_asks_from_its_own_session_and_the_vendor_answers(
         self,
-    ):
+    ) -> None:
         """The shared question and the Vendor's shared answer (DEMOCI-11-017).
 
         Both notes are the ones every sibling posts, because the four
@@ -450,7 +454,7 @@ class TestTheReporterAsksAboutTheWorkaround:
             )
         ]
 
-    def test_both_notes_are_kept_for_the_continuations(self):
+    def test_both_notes_are_kept_for_the_continuations(self) -> None:
         """The question *and* the answer, not only the last note.
 
         ``rv``'s final case check names both, and every sibling's joiners
@@ -470,7 +474,7 @@ class TestTheReporterAsksAboutTheWorkaround:
         assert state.kept(family.VENDORS_ANSWER) is answer
 
     @pytest.mark.spec("DEMOCI-01-011")
-    def test_a_thread_whose_gate_failed_keeps_neither_note(self):
+    def test_a_thread_whose_gate_failed_keeps_neither_note(self) -> None:
         """A failed gate posts nothing at all, so there is nothing to keep.
 
         Fewer notes than props is the recorded-failure case: the fragments
@@ -486,7 +490,7 @@ class TestTheReporterAsksAboutTheWorkaround:
             with pytest.raises(DemoStoryError):
                 state.kept(prop)
 
-    def test_a_failed_answer_keeps_the_question_it_did_post(self):
+    def test_a_failed_answer_keeps_the_question_it_did_post(self) -> None:
         """A failed post reads back as ``None`` beside the ones that landed.
 
         It is kept per note rather than all-or-nothing, so ``rv``'s case

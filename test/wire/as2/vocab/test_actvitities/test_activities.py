@@ -22,20 +22,20 @@ from vultron.wire.as2.vocab.objects.case_participant import as_CaseParticipant
 
 
 class MyTestCase(unittest.TestCase):
-    def setUp(self):
+    def setUp(self) -> None:
         pass
 
-    def tearDown(self):
+    def tearDown(self) -> None:
         pass
 
-    def test_something(self):
+    def test_something(self) -> None:
         pass
 
 
 class TestAddParticipantToCaseName(unittest.TestCase):
     """_AddParticipantToCaseActivity's name should identify the record added to the case."""
 
-    def setUp(self):
+    def setUp(self) -> None:
         self.actor_id = "https://vultron.example/organizations/vendorco"
         self.case_id = "https://vultron.example/cases/1"
         self.attributed_to = "https://vultron.example/users/finndervul"
@@ -54,27 +54,27 @@ class TestAddParticipantToCaseName(unittest.TestCase):
             context=self.case_id,
         )
 
-    def test_name_contains_case_participant_type(self):
+    def test_name_contains_case_participant_type(self) -> None:
         """Name must include 'as_CaseParticipant' to distinguish from creating an actor."""
         assert self.activity.name is not None
         assert "CaseParticipant" in self.activity.name
 
-    def test_name_contains_participant_id(self):
+    def test_name_contains_participant_id(self) -> None:
         """Name must include the participant's ID."""
         assert self.activity.name is not None
         assert self.participant.id_ in self.activity.name
 
-    def test_name_contains_attributed_to(self):
+    def test_name_contains_attributed_to(self) -> None:
         """Name must include the actor the participant is attributed to."""
         assert self.activity.name is not None
         assert self.attributed_to in self.activity.name
 
-    def test_name_contains_actor(self):
+    def test_name_contains_actor(self) -> None:
         """Name must include the adding actor."""
         assert self.activity.name is not None
         assert self.actor_id in self.activity.name
 
-    def test_name_names_the_case(self):
+    def test_name_names_the_case(self) -> None:
         """Name must name the case whose participant list the record joins."""
         assert self.activity.name is not None
         assert self.activity.name.endswith(f"to {self.case_id}")

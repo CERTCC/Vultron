@@ -12,6 +12,9 @@
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
 """The factory stamp of a sender's ledger position (SYNC-18-001, SYNC-18-002)."""
 
+from collections.abc import Callable
+from typing import Any
+
 import pytest
 
 from test.support.act_clock import ACT_AT
@@ -32,7 +35,10 @@ from vultron.wire.as2.factories import (
     update_case_activity,
 )
 from vultron.wire.as2.factories.sync import add_log_entry_activity
-from vultron.wire.as2.vocab.base.objects.activities.transitive import as_Remove
+from vultron.wire.as2.vocab.base.objects.activities.transitive import (
+    as_Add,
+    as_Remove,
+)
 from vultron.wire.as2.vocab.base.objects.actors import as_Organization
 from vultron.wire.as2.vocab.base.objects.object_types import as_Note
 from vultron.wire.as2.vocab.objects.case_ledger_entry import as_CaseLedgerEntry
@@ -49,7 +55,7 @@ _ACTOR = "https://example.org/users/vendor"
 _TAIL = LedgerPosition(log_index=4, entry_hash="ab" * 32)
 
 
-def _note():
+def _note() -> as_Add:
     return add_note_to_case_activity(
         make(as_Note, id_=f"{_CASE}/notes/1", content="n", context=_CASE),
         target=_CASE,
@@ -182,7 +188,7 @@ def test_a_stub_invite_and_its_reply_name_the_case_their_object_names() -> (
     ids=["announce-entry", "announce-case", "create-case", "update-case"],
 )
 def test_an_activity_whose_object_states_its_position_names_no_case(
-    build,
+    build: Callable[..., Any],
 ) -> None:
     activity = build()
 

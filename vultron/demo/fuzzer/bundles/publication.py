@@ -83,14 +83,14 @@ def _stochastic_submit_advisory(name: str) -> py_trees.behaviour.Behaviour:
 
 
 PUBLICATION_STOCHASTIC = PublicationCallOutBundle(
-    prioritize_publication_intents_factory=_stochastic_prioritize_intents,  # type: ignore[arg-type]
-    prepare_exploit_factory=_stochastic_prepare_exploit,  # type: ignore[arg-type]
-    prepare_fix_factory=_stochastic_prepare_fix,  # type: ignore[arg-type]
-    prepare_report_factory=_stochastic_prepare_report,  # type: ignore[arg-type]
-    draft_advisory_artifact_factory=_stochastic_draft_advisory,  # type: ignore[arg-type]
-    review_advisory_draft_factory=_stochastic_review_advisory,  # type: ignore[arg-type]
-    revise_advisory_draft_factory=_stochastic_revise_advisory,  # type: ignore[arg-type]
-    submit_advisory_artifact_factory=_stochastic_submit_advisory,  # type: ignore[arg-type]
+    prioritize_publication_intents_factory=_stochastic_prioritize_intents,
+    prepare_exploit_factory=_stochastic_prepare_exploit,
+    prepare_fix_factory=_stochastic_prepare_fix,
+    prepare_report_factory=_stochastic_prepare_report,
+    draft_advisory_artifact_factory=_stochastic_draft_advisory,
+    review_advisory_draft_factory=_stochastic_review_advisory,
+    revise_advisory_draft_factory=_stochastic_revise_advisory,
+    submit_advisory_artifact_factory=_stochastic_submit_advisory,
 )
 """Stochastic bundle: all nodes use probabilistic fuzzer classes."""
 

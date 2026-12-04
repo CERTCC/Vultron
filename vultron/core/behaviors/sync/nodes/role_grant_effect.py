@@ -50,6 +50,7 @@ from vultron.core.predicates.addressing import (
     snapshot_actor_id,
 )
 from vultron.enums.roles import CVDRole, validate_roles
+from vultron.errors import VultronValidationError
 
 logger = logging.getLogger(__name__)
 
@@ -80,7 +81,7 @@ def role_and_target_from_accept_snapshot(
         return None
     try:
         roles = validate_roles([raw_role])
-    except TypeError, ValueError, KeyError:
+    except VultronValidationError:
         return None
     if not roles:
         return None

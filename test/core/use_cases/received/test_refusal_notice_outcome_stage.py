@@ -57,7 +57,7 @@ from .test_embargo_relay_replay import _owner_decides
 @pytest.mark.spec("CLP-05-001")
 @pytest.mark.spec("CLP-10-018")
 @pytest.mark.spec("CLP-10-073")
-def test_the_notice_embeds_the_body_and_the_stub_replaces_it():
+def test_the_notice_embeds_the_body_and_the_stub_replaces_it() -> None:
     """One delivery: the ``Reject`` carries the body, the record keeps none."""
     net = LedgerNetwork("https://example.org/cases/notice-then-stub")
     embargo_id, invite_id = _invited(net, BYSTANDER, "notice-then-stub")

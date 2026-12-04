@@ -113,11 +113,11 @@ FAILS: dict[tuple[str, str], frozenset[str]] = {
 
 
 @pytest.mark.parametrize("pathology", PATHOLOGIES, ids=lambda p: p.name)
-def test_each_pathology_has_a_case_that_tests_it(pathology: Pathology):
+def test_each_pathology_has_a_case_that_tests_it(pathology: Pathology) -> None:
     assert any(pathology.witness(c, truth(c)) for c in ALL_CASES)
 
 
-def test_a_case_has_an_empty_harm_free_band():
+def test_a_case_has_an_empty_harm_free_band() -> None:
     """P6's second half: the harm-free band can be empty."""
     facts = truth(NO_HARM_FREE)
     assert NO_HARM_FREE.moves
@@ -128,7 +128,7 @@ def test_a_case_has_an_empty_harm_free_band():
 @pytest.mark.parametrize("method", sorted(METHODS))
 def test_each_method_fails_only_its_recorded_cases(
     method: str, pathology: Pathology
-):
+) -> None:
     advise = METHODS[method]
     failed = {
         case.name: lines

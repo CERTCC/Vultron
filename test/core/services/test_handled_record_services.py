@@ -60,7 +60,7 @@ def dl() -> SqliteDataLayer:
     return SqliteDataLayer("sqlite:///:memory:", actor_id=RECEIVER)
 
 
-def _handled(dl, activity_id: str) -> ReceivedActivityRecord:
+def _handled(dl: SqliteDataLayer, activity_id: str) -> ReceivedActivityRecord:
     """Record *activity_id* as a re-run's intake leaves it."""
     record = ReceivedActivityRecord(
         activity_id=activity_id,
@@ -73,7 +73,9 @@ def _handled(dl, activity_id: str) -> ReceivedActivityRecord:
 
 
 @pytest.mark.spec("IO-03-009")
-def test_holding_a_handled_record_makes_it_held_and_owing(dl):
+def test_holding_a_handled_record_makes_it_held_and_owing(
+    dl: SqliteDataLayer,
+) -> None:
     """``HANDLED`` never owes a replay, so the hold moves it back to ``HELD``."""
     activity_id = _aid("handled-hold")
     _handled(dl, activity_id)
@@ -90,7 +92,9 @@ def test_holding_a_handled_record_makes_it_held_and_owing(dl):
 
 
 @pytest.mark.spec("SYNC-21-010")
-def test_holding_an_unjudged_handled_record_makes_it_held_and_owing(dl):
+def test_holding_an_unjudged_handled_record_makes_it_held_and_owing(
+    dl: SqliteDataLayer,
+) -> None:
     activity_id = _aid("handled-unjudged")
     _handled(dl, activity_id)
 
@@ -101,7 +105,7 @@ def test_holding_an_unjudged_handled_record_makes_it_held_and_owing(dl):
 
 
 @pytest.mark.spec("SYNC-14-013")
-def test_discarding_a_handled_record_deletes_it(dl):
+def test_discarding_a_handled_record_deletes_it(dl: SqliteDataLayer) -> None:
     activity_id = _aid("handled-discard")
     _handled(dl, activity_id)
 
@@ -111,7 +115,7 @@ def test_discarding_a_handled_record_deletes_it(dl):
 
 
 @pytest.mark.spec("CLP-10-073")
-def test_an_applied_rerun_is_archived(dl):
+def test_an_applied_rerun_is_archived(dl: SqliteDataLayer) -> None:
     activity_id = _aid("handled-applied")
     _handled(dl, activity_id)
 
@@ -123,7 +127,7 @@ def test_an_applied_rerun_is_archived(dl):
 
 
 @pytest.mark.spec("CLP-10-018")
-def test_a_refused_rerun_leaves_a_receipt_stub(dl):
+def test_a_refused_rerun_leaves_a_receipt_stub(dl: SqliteDataLayer) -> None:
     activity_id = _aid("handled-refused")
     _handled(dl, activity_id)
 
@@ -139,7 +143,9 @@ def test_a_refused_rerun_leaves_a_receipt_stub(dl):
 
 
 @pytest.mark.spec("SYNC-14-001")
-def test_a_handled_announce_still_has_its_body_to_hold(dl):
+def test_a_handled_announce_still_has_its_body_to_hold(
+    dl: SqliteDataLayer,
+) -> None:
     activity_id = _aid("handled-announce")
     _handled(dl, activity_id)
 
@@ -149,7 +155,9 @@ def test_a_handled_announce_still_has_its_body_to_hold(dl):
 
 
 @pytest.mark.spec("CLP-10-074")
-def test_records_left_in_holding_are_the_unsettled_ones_oldest_first(dl):
+def test_records_left_in_holding_are_the_unsettled_ones_oldest_first(
+    dl: SqliteDataLayer,
+) -> None:
     """``HELD`` and ``HANDLED`` owing nothing; never a wait or a settled one."""
     later = _record(dl, _aid("left-held"))
     earlier = _handled(dl, _aid("left-handled"))

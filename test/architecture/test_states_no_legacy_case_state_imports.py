@@ -104,7 +104,9 @@ _IN_STATES = "vultron.core.states"
         ),
     ],
 )
-def test_the_detector_catches_each_import_shape(source, package):
+def test_the_detector_catches_each_import_shape(
+    source: str, package: str
+) -> None:
     assert _imports_legacy(_corpus.parse_inline(source), package)
 
 
@@ -122,12 +124,14 @@ def test_the_detector_catches_each_import_shape(source, package):
         ),
     ],
 )
-def test_the_detector_ignores_near_misses(source, package):
+def test_the_detector_ignores_near_misses(source: str, package: str) -> None:
     assert not _imports_legacy(_corpus.parse_inline(source), package)
 
 
 @pytest.mark.parametrize("package", _GUARDED)
-def test_no_guarded_module_imports_the_legacy_case_state_package(package):
+def test_no_guarded_module_imports_the_legacy_case_state_package(
+    package: str,
+) -> None:
     root = _root(package)
     trees = list(_corpus.all_trees(root))
     assert trees, f"found no modules under {root}"
@@ -141,8 +145,8 @@ def test_no_guarded_module_imports_the_legacy_case_state_package(package):
 
 @pytest.mark.parametrize("package", _GUARDED)
 def test_importing_a_guarded_package_loads_no_legacy_case_state_module(
-    package,
-):
+    package: str,
+) -> None:
     """Indirect imports count too, so ask a fresh interpreter, which
     imports every module under the package."""
     modules = _modules(package)

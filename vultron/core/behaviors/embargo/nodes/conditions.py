@@ -39,7 +39,7 @@ class ValidateCaseExistsNode(DataLayerConditionWithPorts):
     Returns FAILURE otherwise, halting the parent Sequence.
     """
 
-    def __init__(self, case_id: str, name: str | None = None):
+    def __init__(self, case_id: str, name: str | None = None) -> None:
         super().__init__(name=name or self.__class__.__name__)
         self.case_id = case_id
 
@@ -63,7 +63,9 @@ class IsActiveEmbargoNode(DataLayerConditionWithPorts):
     halting the parent Sequence so the teardown path is skipped.
     """
 
-    def __init__(self, case_id: str, embargo_id: str, name: str | None = None):
+    def __init__(
+        self, case_id: str, embargo_id: str, name: str | None = None
+    ) -> None:
         super().__init__(name=name or self.__class__.__name__)
         self.case_id = case_id
         self.embargo_id = embargo_id
@@ -115,7 +117,7 @@ class IsAnswerableEmbargoNode(DataLayerConditionWithPorts):
         embargo_id: str,
         *,
         name: str | None = None,
-    ):
+    ) -> None:
         super().__init__(name=name or self.__class__.__name__)
         self.case_id = case_id
         self.embargo_id = embargo_id
@@ -154,7 +156,7 @@ class LookupParticipantNode(DataLayerConditionWithPorts):
         self,
         case_id: str,
         name: str | None = None,
-    ):
+    ) -> None:
         super().__init__(name=name or self.__class__.__name__)
         self.case_id = case_id
 

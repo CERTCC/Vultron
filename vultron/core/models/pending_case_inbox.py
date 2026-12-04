@@ -25,7 +25,7 @@ from __future__ import annotations
 
 import urllib.parse
 from datetime import datetime
-from typing import Any, Literal
+from typing import Literal
 
 from pydantic import Field, model_validator
 
@@ -49,7 +49,7 @@ class VultronPendingCaseInbox(CoreRecord):
     (``invite_accepted``); until then a later stub Invite replaces it.
     """
 
-    type_: Literal["PendingCaseInbox"] = Field(  # type: ignore[assignment]
+    type_: Literal["PendingCaseInbox"] = Field(
         default="PendingCaseInbox",
         validation_alias="type",
         serialization_alias="type",
@@ -103,7 +103,7 @@ class VultronPendingCaseInbox(CoreRecord):
 
     @model_validator(mode="before")
     @classmethod
-    def _set_id(cls, data: Any) -> Any:
+    def _set_id(cls, data: object) -> object:
         """Compute ``id_`` deterministically from ``case_id``."""
         if isinstance(data, dict):
             case_id = data.get("case_id")

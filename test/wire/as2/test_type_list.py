@@ -27,7 +27,7 @@ from typing import Any, ClassVar, Literal
 from unittest.mock import patch
 
 import pytest
-from pydantic import Field, ValidationError
+from pydantic import BaseModel, Field, ValidationError
 
 from test.support.as2_ontology import (
     ONTOLOGY_ROOTS,
@@ -94,7 +94,7 @@ def ext() -> Iterator[SimpleNamespace]:
         class as_TestDecline(as_Reject):
             _vocab_ns: ClassVar[VocabNamespace] = VocabNamespace.VULTRON
             _as2_core_supertype = as_Reject
-            type_: Literal["TestDecline"] = Field(  # type: ignore[assignment]  # pyright: ignore[reportIncompatibleVariableOverride]
+            type_: Literal["TestDecline"] = Field(
                 default="TestDecline",
                 validation_alias="type",
                 serialization_alias="type",
@@ -103,7 +103,7 @@ def ext() -> Iterator[SimpleNamespace]:
         class as_TestMemo(as_Note):
             _vocab_ns: ClassVar[VocabNamespace] = VocabNamespace.VULTRON
             _as2_core_supertype = as_Note
-            type_: Literal["TestMemo"] = Field(  # type: ignore[assignment]  # pyright: ignore[reportIncompatibleVariableOverride]
+            type_: Literal["TestMemo"] = Field(
                 default="TestMemo",
                 validation_alias="type",
                 serialization_alias="type",
@@ -112,7 +112,7 @@ def ext() -> Iterator[SimpleNamespace]:
         yield SimpleNamespace(Decline=as_TestDecline, Memo=as_TestMemo)
 
 
-def _decline(ext: SimpleNamespace) -> Any:
+def _decline(ext: SimpleNamespace) -> as_Reject:
     return ext.Decline(
         actor=ACTOR,
         object_="https://example.org/notes/1",
@@ -121,7 +121,7 @@ def _decline(ext: SimpleNamespace) -> Any:
     )
 
 
-def _wire(obj: Any) -> dict[str, Any]:
+def _wire(obj: as_Object) -> dict[str, Any]:
     """The JSON a sender writes for *obj*."""
     wire: dict[str, Any] = json.loads(obj.to_json())
     return wire
@@ -142,13 +142,17 @@ def _activity_body(type_value: object, **extra: Any) -> dict[str, Any]:
 class TestOutboundTypeList:
     """An extension type is sent with its core type (VM-03-005)."""
 
-    def test_the_wire_type_is_the_list_of_own_type_then_core_type(self, ext):
+    def test_the_wire_type_is_the_list_of_own_type_then_core_type(
+        self, ext: SimpleNamespace
+    ) -> None:
         decline = _decline(ext)
 
         assert _wire(decline)["type"] == ["TestDecline", "Reject"]
         assert decline.to_dict()["type"] == ["TestDecline", "Reject"]
 
-    def test_type_inside_stays_the_extension_type(self, ext):
+    def test_type_inside_stays_the_extension_type(
+        self, ext: SimpleNamespace
+    ) -> None:
         decline = _decline(ext)
 
         assert decline.type_ == "TestDecline"
@@ -156,12 +160,14 @@ class TestOutboundTypeList:
         assert decline.model_dump()["type_"] == "TestDecline"
         assert decline.model_dump(mode="json")["type_"] == "TestDecline"
 
-    def test_a_dump_without_its_type_gains_none(self, ext):
+    def test_a_dump_without_its_type_gains_none(
+        self, ext: SimpleNamespace
+    ) -> None:
         dumped = _decline(ext).model_dump(by_alias=True, exclude={"type_"})
 
         assert "type" not in dumped
 
-    def test_a_class_with_no_core_supertype_keeps_a_string(self):
+    def test_a_class_with_no_core_supertype_keeps_a_string(self) -> None:
         reject = make(
             as_Reject,
             actor=ACTOR,
@@ -172,7 +178,9 @@ class TestOutboundTypeList:
 
         assert _wire(reject)["type"] == "Reject"
 
-    def test_an_inline_extension_object_is_sent_with_the_list(self, ext):
+    def test_an_inline_extension_object_is_sent_with_the_list(
+        self, ext: SimpleNamespace
+    ) -> None:
         memo = ext.Memo(content="x", published=PUBLISHED, updated=PUBLISHED)
         create = make(
             as_Create,
@@ -184,7 +192,9 @@ class TestOutboundTypeList:
 
         assert _wire(create)["object"]["type"] == ["TestMemo", "Note"]
 
-    def test_the_list_validates_back_to_the_same_class(self, ext):
+    def test_the_list_validates_back_to_the_same_class(
+        self, ext: SimpleNamespace
+    ) -> None:
         wire = _wire(_decline(ext))
 
         rebuilt = ext.Decline.model_validate(wire)
@@ -192,13 +202,17 @@ class TestOutboundTypeList:
         assert type(rebuilt) is ext.Decline
         assert rebuilt.type_ == "TestDecline"
 
-    def test_the_parser_reads_the_list_back_to_the_same_class(self, ext):
+    def test_the_parser_reads_the_list_back_to_the_same_class(
+        self, ext: SimpleNamespace
+    ) -> None:
         parsed = parse_activity(_wire(_decline(ext)))
 
         assert type(parsed) is ext.Decline
         assert parsed.type_ == "TestDecline"
 
-    def test_an_inline_extension_object_parses_back_to_its_class(self, ext):
+    def test_an_inline_extension_object_parses_back_to_its_class(
+        self, ext: SimpleNamespace
+    ) -> None:
         memo = ext.Memo(content="x", published=PUBLISHED, updated=PUBLISHED)
         create = make(
             as_Create,
@@ -213,7 +227,9 @@ class TestOutboundTypeList:
         assert isinstance(parsed, as_TransitiveActivity)
         assert type(parsed.object_) is ext.Memo
 
-    def test_a_stored_copy_reads_back_as_the_same_class(self, ext):
+    def test_a_stored_copy_reads_back_as_the_same_class(
+        self, ext: SimpleNamespace
+    ) -> None:
         dl = SqliteDataLayer(
             "sqlite:///:memory:",
             actor_id="https://test.example/api/v2/actors/test-actor",
@@ -232,7 +248,9 @@ class TestOutboundTypeList:
         assert stored.type_ == "TestDecline"
 
     @pytest.mark.spec("VM-08-002")
-    def test_the_received_evidence_keeps_the_list(self, ext):
+    def test_the_received_evidence_keeps_the_list(
+        self, ext: SimpleNamespace
+    ) -> None:
         parsed = parse_activity(_wire(_decline(ext)))
 
         assert parsed.received_evidence is not None
@@ -247,29 +265,31 @@ class TestCoreSupertypeDeclaration:
         with patch.dict(WIRE_TYPE_MAP), patch.dict(VOCABULARY):
             yield
 
-    def test_the_supertype_must_be_an_ancestor(self):
+    def test_the_supertype_must_be_an_ancestor(self) -> None:
         with pytest.raises(TypeError, match="must be a superclass"):
 
             class as_TestStray(as_Reject):
                 _vocab_ns: ClassVar[VocabNamespace] = VocabNamespace.VULTRON
                 _as2_core_supertype = as_Note
-                type_: Literal["TestStray"] = "TestStray"  # type: ignore[assignment]  # pyright: ignore[reportIncompatibleVariableOverride]
+                type_: Literal["TestStray"] = "TestStray"
 
-    def test_the_supertype_must_be_an_as2_class(self, ext):
+    def test_the_supertype_must_be_an_as2_class(
+        self, ext: SimpleNamespace
+    ) -> None:
         with pytest.raises(TypeError, match="AS2 core class"):
 
             class as_TestDeeper(ext.Decline):
                 _as2_core_supertype = ext.Decline
-                type_: Literal["TestDeeper"] = "TestDeeper"  # type: ignore[assignment]  # pyright: ignore[reportIncompatibleVariableOverride]
+                type_: Literal["TestDeeper"] = "TestDeeper"
 
-    def test_the_class_must_be_a_vultron_extension(self):
+    def test_the_class_must_be_a_vultron_extension(self) -> None:
         with pytest.raises(TypeError, match="Vultron extension class"):
 
             class as_TestPlain(as_Reject):
                 _as2_core_supertype = as_Reject
-                type_: Literal["TestPlain"] = "TestPlain"  # type: ignore[assignment]  # pyright: ignore[reportIncompatibleVariableOverride]
+                type_: Literal["TestPlain"] = "TestPlain"
 
-    def test_a_refused_declaration_registers_nothing(self):
+    def test_a_refused_declaration_registers_nothing(self) -> None:
         before = (dict(WIRE_TYPE_MAP), dict(VOCABULARY))
 
         with pytest.raises(TypeError):
@@ -277,25 +297,25 @@ class TestCoreSupertypeDeclaration:
             class as_TestSame(as_Reject):
                 _vocab_ns: ClassVar[VocabNamespace] = VocabNamespace.VULTRON
                 _as2_core_supertype = as_Reject
-                type_: Literal["Reject"] = "Reject"  # type: ignore[assignment]  # pyright: ignore[reportIncompatibleVariableOverride]
+                type_: Literal["Reject"] = "Reject"
 
         assert (dict(WIRE_TYPE_MAP), dict(VOCABULARY)) == before
 
-    def test_the_class_must_name_its_own_type(self):
+    def test_the_class_must_name_its_own_type(self) -> None:
         with pytest.raises(TypeError, match="shares the wire type"):
 
             class as_TestSame(as_Reject):
                 _vocab_ns: ClassVar[VocabNamespace] = VocabNamespace.VULTRON
                 _as2_core_supertype = as_Reject
-                type_: Literal["Reject"] = "Reject"  # type: ignore[assignment]  # pyright: ignore[reportIncompatibleVariableOverride]
+                type_: Literal["Reject"] = "Reject"
 
-    def test_the_supertype_must_be_a_wire_class(self):
+    def test_the_supertype_must_be_a_wire_class(self) -> None:
         with pytest.raises(TypeError, match="must be a wire class"):
 
             class as_TestOdd(as_Reject):
                 _vocab_ns: ClassVar[VocabNamespace] = VocabNamespace.VULTRON
                 _as2_core_supertype = "Reject"  # type: ignore[assignment]
-                type_: Literal["TestOdd"] = "TestOdd"  # type: ignore[assignment]  # pyright: ignore[reportIncompatibleVariableOverride]
+                type_: Literal["TestOdd"] = "TestOdd"
 
 
 @pytest.mark.spec("VM-03-006")
@@ -307,28 +327,30 @@ class TestInboundTypeList:
         [["TestDecline", "Reject"], ["Reject", "TestDecline"], "TestDecline"],
     )
     def test_any_order_resolves_to_the_most_specific_class(
-        self, ext, type_value
-    ):
+        self, ext: SimpleNamespace, type_value: list[str] | str
+    ) -> None:
         assert resolve_wire_type(type_value) is ext.Decline
         assert type(parse_activity(_activity_body(type_value))) is ext.Decline
 
-    def test_a_term_the_vocabulary_does_not_know_is_ignored(self):
+    def test_a_term_the_vocabulary_does_not_know_is_ignored(self) -> None:
         assert resolve_wire_type(["Foo", "Reject"]) is as_Reject
         assert type(parse_activity(_activity_body(["Foo", "Reject"]))) is (
             as_Reject
         )
 
-    def test_a_non_string_term_is_ignored(self):
+    def test_a_non_string_term_is_ignored(self) -> None:
         assert resolve_wire_type([7, None, "Reject"]) is as_Reject
 
     @pytest.mark.spec("VM-03-007")
-    def test_two_unrelated_known_types_are_refused(self):
+    def test_two_unrelated_known_types_are_refused(self) -> None:
         with pytest.raises(AmbiguousWireTypeError):
             resolve_wire_type(["Reject", "Accept"])
         with pytest.raises(VultronParseUnknownTypeError, match="subtype"):
             parse_activity(_activity_body(["Reject", "Accept"]))
 
-    def test_an_inline_list_naming_no_known_type_is_kept_as_an_object(self):
+    def test_an_inline_list_naming_no_known_type_is_kept_as_an_object(
+        self,
+    ) -> None:
         """An inline object of unknown type is left to its parent field, as
         it is for an unknown string (MV-04-004)."""
         body = _activity_body(
@@ -346,7 +368,7 @@ class TestInboundTypeList:
         assert parsed.object_.type_ == "Foo"
 
     @pytest.mark.spec("VM-03-007")
-    def test_two_unrelated_known_types_are_refused_inline(self):
+    def test_two_unrelated_known_types_are_refused_inline(self) -> None:
         body = _activity_body(
             "Create",
             object={
@@ -360,7 +382,9 @@ class TestInboundTypeList:
             parse_activity(body)
 
     @pytest.mark.parametrize("type_value", [[], ["Foo"], ["Foo", "Bar"]])
-    def test_a_list_with_no_known_type_is_unknown(self, type_value):
+    def test_a_list_with_no_known_type_is_unknown(
+        self, type_value: list[str]
+    ) -> None:
         with pytest.raises(KeyError):
             resolve_wire_type(type_value)
         with pytest.raises(VultronParseUnknownTypeError):
@@ -368,12 +392,12 @@ class TestInboundTypeList:
 
     @pytest.mark.parametrize("type_value", [0, {}, None, ("Reject",)])
     def test_a_value_that_is_neither_string_nor_list_is_unknown(
-        self, type_value
-    ):
+        self, type_value: object
+    ) -> None:
         with pytest.raises(KeyError):
             resolve_wire_type(type_value)
 
-    def test_an_inline_list_resolves_to_a_core_class(self):
+    def test_an_inline_list_resolves_to_a_core_class(self) -> None:
         body = _activity_body(
             "Create",
             object={
@@ -391,7 +415,7 @@ class TestInboundTypeList:
         assert parsed.object_.type_ == "VulnerabilityReport"
         assert parsed.received_evidence == body
 
-    def test_the_core_fallback_follows_include_core(self):
+    def test_the_core_fallback_follows_include_core(self) -> None:
         core_only = next(
             name for name in CORE_TYPE_MAP if name not in WIRE_TYPE_MAP
         )
@@ -403,7 +427,7 @@ class TestInboundTypeList:
             is CORE_TYPE_MAP[core_only]
         )
 
-    def test_a_fetched_body_with_a_type_list_parses(self):
+    def test_a_fetched_body_with_a_type_list_parses(self) -> None:
         document = {
             "type": ["Foo", "Note"],
             "id": "https://example.org/objects/fetched-1",
@@ -417,7 +441,7 @@ class TestInboundTypeList:
 
         assert type(parsed) is as_Note
 
-    def test_a_client_item_with_a_type_list_builds_its_class(self):
+    def test_a_client_item_with_a_type_list_builds_its_class(self) -> None:
         item = {
             "type": ["Foo", "Note"],
             "content": "x",
@@ -427,7 +451,7 @@ class TestInboundTypeList:
 
         assert type(obj_from_item(item)) is as_Note
 
-    def test_a_case_reference_list_is_a_case_reference(self):
+    def test_a_case_reference_list_is_a_case_reference(self) -> None:
         assert (
             resolve_inline_class(
                 {
@@ -459,8 +483,8 @@ class TestAs2SubtypeOutsideTheClassHierarchy:
     )
     @pytest.mark.parametrize("subtype_first", [True, False])
     def test_a_document_subtype_with_document_resolves_to_the_subtype(
-        self, subtype, cls, subtype_first
-    ):
+        self, subtype: str, cls: type[BaseModel], subtype_first: bool
+    ) -> None:
         terms = [subtype, "Document"]
         type_value = terms if subtype_first else terms[::-1]
 
@@ -477,11 +501,15 @@ class TestAs2SubtypeOutsideTheClassHierarchy:
             ["Page", "Image"],
         ],
     )
-    def test_types_unrelated_in_as2_are_still_refused(self, type_value):
+    def test_types_unrelated_in_as2_are_still_refused(
+        self, type_value: list[str]
+    ) -> None:
         with pytest.raises(AmbiguousWireTypeError):
             resolve_wire_type(type_value)
 
-    def test_an_inline_page_listed_with_document_parses_as_a_page(self):
+    def test_an_inline_page_listed_with_document_parses_as_a_page(
+        self,
+    ) -> None:
         body = _activity_body(
             "Create",
             object={
@@ -499,7 +527,9 @@ class TestAs2SubtypeOutsideTheClassHierarchy:
         assert type(parsed.object_) is as_Page
         assert parsed.object_.type_ == "Page"
 
-    def test_a_report_attachment_listed_with_document_is_its_file_class(self):
+    def test_a_report_attachment_listed_with_document_is_its_file_class(
+        self,
+    ) -> None:
         report = {
             "type": "VulnerabilityReport",
             "id": "https://example.org/reports/1",
@@ -534,7 +564,7 @@ class TestAs2SubtypeOutsideTheClassHierarchy:
             class as_TestWebPage(as_Page):
                 _vocab_ns: ClassVar[VocabNamespace] = VocabNamespace.VULTRON
                 _as2_core_supertype = as_Page
-                type_: Literal["TestWebPage"] = Field(  # type: ignore[assignment]  # pyright: ignore[reportIncompatibleVariableOverride]
+                type_: Literal["TestWebPage"] = Field(
                     default="TestWebPage",
                     validation_alias="type",
                     serialization_alias="type",
@@ -547,7 +577,7 @@ class TestAs2SubtypeOutsideTheClassHierarchy:
             )
 
     @pytest.mark.parametrize("subtype", sorted(AS2_SUPERTYPES))
-    def test_each_declared_supertype_is_needed(self, subtype):
+    def test_each_declared_supertype_is_needed(self, subtype: str) -> None:
         """An entry names two registered types whose classes are unrelated:
         a pair the class hierarchy already relates needs no entry."""
         supertype = AS2_SUPERTYPES[subtype]
@@ -555,7 +585,7 @@ class TestAs2SubtypeOutsideTheClassHierarchy:
         assert supertype in WIRE_TYPE_MAP
         assert not issubclass(cls, WIRE_TYPE_MAP[supertype])
 
-    def test_the_table_has_no_cycle(self):
+    def test_the_table_has_no_cycle(self) -> None:
         """Following declared supertypes from any entry ends: a cycle would
         make :func:`is_as2_subtype` recurse without end."""
         for subtype in AS2_SUPERTYPES:
@@ -565,7 +595,7 @@ class TestAs2SubtypeOutsideTheClassHierarchy:
                 assert supertype not in seen, [*seen, supertype]
                 seen.append(supertype)
 
-    def test_the_ontology_reader_finds_every_named_supertype(self):
+    def test_the_ontology_reader_finds_every_named_supertype(self) -> None:
         """Every ontology class but the roots yields a supertype, so a pair
         written in a form the reader does not know fails here, not silently
         in the ratchet below."""
@@ -585,8 +615,8 @@ class TestAs2SubtypeOutsideTheClassHierarchy:
         sorted(RECOMMENDATION_OVER_PINNED_ONTOLOGY.items()),
     )
     def test_each_recorded_ontology_departure_still_departs(
-        self, pinned, recommended
-    ):
+        self, pinned: tuple[str, str], recommended: str
+    ) -> None:
         """A departure stays recorded only while the pinned ontology still
         states its pair and not the Recommendation's: a refreshed copy that
         agrees makes the entry stale, and this fails."""
@@ -596,7 +626,7 @@ class TestAs2SubtypeOutsideTheClassHierarchy:
         assert pinned_supertype in named
         assert recommended not in named
 
-    def test_every_registered_as2_subtype_pair_resolves(self):
+    def test_every_registered_as2_subtype_pair_resolves(self) -> None:
         """Each AS2 subtype pair, beside its supertype, resolves to the
         subtype when the vocabulary registers both."""
         pairs = [
@@ -627,7 +657,9 @@ class TestAs2SubtypeOutsideTheClassHierarchy:
 class TestResolverHelpers:
     """The name and narrowing helpers answer what the resolver answers."""
 
-    def test_the_name_is_the_term_of_the_most_specific_class(self, ext):
+    def test_the_name_is_the_term_of_the_most_specific_class(
+        self, ext: SimpleNamespace
+    ) -> None:
         assert resolved_wire_type_name(["Reject", "TestDecline"]) == (
             "TestDecline"
         )
@@ -635,7 +667,9 @@ class TestResolverHelpers:
         assert resolved_wire_type_name(["Foo"]) is None
         assert resolved_wire_type_name(["Reject", "Accept"]) is None
 
-    def test_narrowing_replaces_only_a_list(self, ext):
+    def test_narrowing_replaces_only_a_list(
+        self, ext: SimpleNamespace
+    ) -> None:
         listed = {"type": ["Reject", "TestDecline"], "id": "x"}
         named = {"type_": "Reject"}
 
@@ -643,11 +677,11 @@ class TestResolverHelpers:
         assert listed["type"] == ["Reject", "TestDecline"]
         assert narrow_type_list(named) is named
 
-    def test_narrowing_refuses_an_unresolvable_list(self):
+    def test_narrowing_refuses_an_unresolvable_list(self) -> None:
         with pytest.raises(KeyError):
             narrow_type_list({"type": ["Foo"]})
 
-    def test_a_list_naming_no_known_type_reads_as_its_first_term(self):
+    def test_a_list_naming_no_known_type_reads_as_its_first_term(self) -> None:
         """As a string naming no known type is kept (MV-04-004)."""
         obj = as_Object.model_validate(
             {
@@ -660,20 +694,22 @@ class TestResolverHelpers:
 
         assert obj.type_ == "Foo"
 
-    def test_a_list_with_no_string_term_is_refused(self):
+    def test_a_list_with_no_string_term_is_refused(self) -> None:
         with pytest.raises(ValidationError, match="names no type"):
             as_Object.model_validate({"type": [7], "content": "x"})
 
-    def test_a_class_refuses_two_unrelated_known_types(self):
+    def test_a_class_refuses_two_unrelated_known_types(self) -> None:
         with pytest.raises(ValidationError, match="subtype"):
             as_Object.model_validate({"type": ["Note", "Accept"]})
 
-    def test_narrowing_reads_the_python_key_too(self, ext):
+    def test_narrowing_reads_the_python_key_too(
+        self, ext: SimpleNamespace
+    ) -> None:
         assert narrow_type_list({"type_": ["Reject", "TestDecline"]}) == {
             "type_": "TestDecline"
         }
 
-    def test_outbox_logs_name_the_resolved_type(self):
+    def test_outbox_logs_name_the_resolved_type(self) -> None:
         assert _activity_type({"type": ["Foo", "Reject"]}) == "Reject"
         assert _activity_type({}) == "Activity"
         assert _activity_type({"type": "Unheard"}) == "Unheard"
@@ -694,28 +730,36 @@ class TestAClassReadsAListNamingItsOwnType:
     of them reads the list as that type (ADR-0196): an ancestor re-reading a
     subtype's wire dump, as the semantic coercion of a stored row does."""
 
-    def test_the_core_supertype_reads_the_subtypes_dump(self, ext):
+    def test_the_core_supertype_reads_the_subtypes_dump(
+        self, ext: SimpleNamespace
+    ) -> None:
         read = as_Reject.model_validate(_wire(_decline(ext)))
 
         assert type(read) is as_Reject
         assert read.type_ == "Reject"
 
-    def test_a_class_inheriting_the_supertypes_type_reads_it(self, ext):
+    def test_a_class_inheriting_the_supertypes_type_reads_it(
+        self, ext: SimpleNamespace
+    ) -> None:
         read = _RejectReading.model_validate(_wire(_decline(ext)))
 
         assert read.type_ == "Reject"
 
-    def test_the_subtype_still_reads_its_own_dump_as_itself(self, ext):
+    def test_the_subtype_still_reads_its_own_dump_as_itself(
+        self, ext: SimpleNamespace
+    ) -> None:
         read = ext.Decline.model_validate(_wire(_decline(ext)))
 
         assert read.type_ == "TestDecline"
 
-    def test_two_unrelated_known_types_are_refused_even_naming_its_own(self):
+    def test_two_unrelated_known_types_are_refused_even_naming_its_own(
+        self,
+    ) -> None:
         with pytest.raises(ValidationError, match="subtype"):
             as_Reject.model_validate(_activity_body(["Reject", "Note"]))
 
 
-def test_an_unknown_list_keeps_a_core_only_term():
+def test_an_unknown_list_keeps_a_core_only_term() -> None:
     """A core-only name in a list is kept, as the same string is (VM-06-008)."""
     core_only = next(
         name for name in sorted(CORE_TYPE_MAP) if name not in WIRE_TYPE_MAP
@@ -732,7 +776,9 @@ def test_an_unknown_list_keeps_a_core_only_term():
     assert obj.type_ == core_only
 
 
-def test_a_core_activity_reads_an_embedded_list_as_its_own_type(ext):
+def test_a_core_activity_reads_an_embedded_list_as_its_own_type(
+    ext: SimpleNamespace,
+) -> None:
     """A dump this implementation wrote names its own type first (VM-03-005),
     so a core activity embedding one reads it as that type."""
     from vultron.core.models.activity import VultronActivity
@@ -753,7 +799,7 @@ def test_a_core_activity_reads_an_embedded_list_as_its_own_type(ext):
     assert getattr(inner, "type_", None) == "TestDecline"
 
 
-def test_inline_expansion_narrows_only_the_type_it_resolved():
+def test_inline_expansion_narrows_only_the_type_it_resolved() -> None:
     """A stray ``type_`` list on an inline object is not read as its type:
     the class is resolved from ``type`` and only ``type`` is narrowed."""
     body = _activity_body(

@@ -23,6 +23,7 @@ import gc
 import sqlite3
 import threading
 import warnings
+from pathlib import Path
 
 import pytest
 from sqlalchemy.exc import OperationalError
@@ -68,7 +69,7 @@ def _unclosed_database_warnings() -> list[warnings.WarningMessage]:
     ]
 
 
-def test_disposal_fails_the_test_that_reused_a_disposed_memory_store():
+def test_disposal_fails_the_test_that_reused_a_disposed_memory_store() -> None:
     _reuse_after_disposal("sqlite:///:memory:")
 
     with pytest.raises(OrphanStoreConnectionError) as raised:
@@ -79,7 +80,7 @@ def test_disposal_fails_the_test_that_reused_a_disposed_memory_store():
     assert "_reuse_after_disposal" in message
 
 
-def test_the_orphan_connection_is_closed_before_the_failure():
+def test_the_orphan_connection_is_closed_before_the_failure() -> None:
     _reuse_after_disposal("sqlite:///:memory:")
 
     with pytest.raises(OrphanStoreConnectionError):
@@ -88,7 +89,7 @@ def test_the_orphan_connection_is_closed_before_the_failure():
     assert _unclosed_database_warnings() == []
 
 
-def test_an_orphan_left_unclosed_does_warn_when_collected():
+def test_an_orphan_left_unclosed_does_warn_when_collected() -> None:
     # Control for the test above: with the guard's close skipped, the same
     # connection reaches the collector and warns, so "no warning" there is
     # the close's doing, not a reference that kept the connection alive.
@@ -98,7 +99,9 @@ def test_an_orphan_left_unclosed_does_warn_when_collected():
     assert len(_unclosed_database_warnings()) == 1
 
 
-def test_an_orphan_whose_thread_still_runs_is_kept_open(monkeypatch):
+def test_an_orphan_whose_thread_still_runs_is_kept_open(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     # Closing a connection under another thread's read segfaults the worker
     # (#6148), so a live thread's orphan is kept referenced, never closed.
     kept: list[OrphanConnection] = []
@@ -125,7 +128,7 @@ def test_an_orphan_whose_thread_still_runs_is_kept_open(monkeypatch):
     orphan.dbapi_connection.close()
 
 
-def test_a_close_that_fails_still_closes_and_reports_the_rest():
+def test_a_close_that_fails_still_closes_and_reports_the_rest() -> None:
     class _Unclosable:
         def close(self) -> None:
             raise sqlite3.ProgrammingError("cannot close")
@@ -145,7 +148,9 @@ def test_a_close_that_fails_still_closes_and_reports_the_rest():
     assert _unclosed_database_warnings() == []
 
 
-def test_a_leaked_timer_and_an_orphan_both_reach_the_failure(monkeypatch):
+def test_a_leaked_timer_and_an_orphan_both_reach_the_failure(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     monkeypatch.setattr(
         hold_timers, "running_sender_sequence_hold_timers", lambda: [object()]
     )
@@ -161,7 +166,7 @@ def test_a_leaked_timer_and_an_orphan_both_reach_the_failure(monkeypatch):
     assert _unclosed_database_warnings() == []
 
 
-def test_installing_the_watch_again_records_each_connection_once():
+def test_installing_the_watch_again_records_each_connection_once() -> None:
     install_orphan_connection_watch()
     install_orphan_connection_watch()
     _reuse_after_disposal("sqlite:///:memory:")
@@ -170,7 +175,7 @@ def test_installing_the_watch_again_records_each_connection_once():
         close_orphan_connections()
 
 
-def test_disposal_passes_when_no_disposed_store_was_reused():
+def test_disposal_passes_when_no_disposed_store_was_reused() -> None:
     SqliteDataLayer("sqlite:///:memory:", actor_id=_ACTOR)
 
     dispose_actor_stores_between_tests()
@@ -178,7 +183,9 @@ def test_disposal_passes_when_no_disposed_store_was_reused():
     close_orphan_connections()
 
 
-def test_a_file_store_reused_after_disposal_is_not_an_orphan(tmp_path):
+def test_a_file_store_reused_after_disposal_is_not_an_orphan(
+    tmp_path: Path,
+) -> None:
     # A file store's pool closes each connection when its session ends, so
     # reusing it after disposal leaks nothing.
     db_url = f"sqlite:///{tmp_path / 'store.db'}"

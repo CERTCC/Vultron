@@ -3,6 +3,7 @@ citations (SR-04-008) and phantom symbols (MS-15-004, MS-15-005).
 """
 
 import re
+from pathlib import Path
 
 import pytest
 
@@ -16,7 +17,9 @@ from vultron.metadata.specs.lint import lint
 # ---------------------------------------------------------------------------
 
 
-def test_phantom_spec_id_unknown_in_vultron_is_hard_error(tmp_path, capsys):
+def test_phantom_spec_id_unknown_in_vultron_is_hard_error(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
     """A .py file under vultron/ citing an unknown spec ID is a hard error."""
     spec_dir = tmp_path / "specs"
     spec_dir.mkdir()
@@ -31,7 +34,9 @@ def test_phantom_spec_id_unknown_in_vultron_is_hard_error(tmp_path, capsys):
     assert "XX-99-001" in captured.err
 
 
-def test_phantom_spec_id_known_id_no_error(tmp_path, capsys):
+def test_phantom_spec_id_known_id_no_error(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
     """A .py file under vultron/ citing a known spec ID returns 0."""
     spec_dir = tmp_path / "specs"
     spec_dir.mkdir()
@@ -48,7 +53,9 @@ def test_phantom_spec_id_known_id_no_error(tmp_path, capsys):
     assert "[ERROR]" not in captured.err
 
 
-def test_phantom_spec_id_allowlisted_dir_no_error(tmp_path, capsys):
+def test_phantom_spec_id_allowlisted_dir_no_error(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
     """Files under test/metadata/specs/ citing synthetic IDs are not flagged."""
     spec_dir = tmp_path / "specs"
     spec_dir.mkdir()
@@ -65,7 +72,7 @@ def test_phantom_spec_id_allowlisted_dir_no_error(tmp_path, capsys):
     assert "[ERROR]" not in captured.err
 
 
-def test_phantom_spec_id_no_ids_in_file_no_error(tmp_path):
+def test_phantom_spec_id_no_ids_in_file_no_error(tmp_path: Path) -> None:
     """A .py file with no spec ID tokens returns 0."""
     spec_dir = tmp_path / "specs"
     spec_dir.mkdir()
@@ -77,7 +84,9 @@ def test_phantom_spec_id_no_ids_in_file_no_error(tmp_path):
     assert lint(spec_dir) == 0
 
 
-def test_phantom_spec_id_unknown_in_test_dir_is_hard_error(tmp_path, capsys):
+def test_phantom_spec_id_unknown_in_test_dir_is_hard_error(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
     """A .py file under a non-allowlisted test/ subdir citing an unknown spec ID is a hard error."""
     spec_dir = tmp_path / "specs"
     spec_dir.mkdir()
@@ -99,7 +108,9 @@ def test_phantom_spec_id_unknown_in_test_dir_is_hard_error(tmp_path, capsys):
 # ---------------------------------------------------------------------------
 
 
-def test_lint_phantom_symbol_is_hard_error(tmp_path, capsys):
+def test_lint_phantom_symbol_is_hard_error(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
     """A statement naming a SCREAMING_SNAKE symbol absent from the tree fails."""
     _, spec_dir = _repo_with_specs(tmp_path)
     data = _minimal_spec()
@@ -115,7 +126,7 @@ def test_lint_phantom_symbol_is_hard_error(tmp_path, capsys):
     assert "RETIRED_PATTERN_TABLE" in captured.err
 
 
-def test_lint_phantom_symbol_existing_symbol_passes(tmp_path):
+def test_lint_phantom_symbol_existing_symbol_passes(tmp_path: Path) -> None:
     """A statement naming a symbol defined under vultron/ is accepted."""
     repo, spec_dir = _repo_with_specs(tmp_path)
     (repo / "vultron" / "registry.py").write_text(
@@ -130,7 +141,7 @@ def test_lint_phantom_symbol_existing_symbol_passes(tmp_path):
     assert lint(spec_dir) == 0
 
 
-def test_lint_phantom_symbol_resolves_from_test_tree(tmp_path):
+def test_lint_phantom_symbol_resolves_from_test_tree(tmp_path: Path) -> None:
     """A symbol that only exists under test/ still resolves (MS-15-004)."""
     repo, spec_dir = _repo_with_specs(tmp_path)
     (repo / "test" / "test_thing.py").write_text("KNOWN_VIOLATIONS = ()\n")
@@ -143,7 +154,9 @@ def test_lint_phantom_symbol_resolves_from_test_tree(tmp_path):
     assert lint(spec_dir) == 0
 
 
-def test_lint_phantom_symbol_in_verification_is_hard_error(tmp_path, capsys):
+def test_lint_phantom_symbol_in_verification_is_hard_error(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
     """The verification field is scanned for phantom symbols too."""
     _, spec_dir = _repo_with_specs(tmp_path)
     data = _minimal_spec()
@@ -158,7 +171,7 @@ def test_lint_phantom_symbol_in_verification_is_hard_error(tmp_path, capsys):
     assert "GONE_REGISTRY" in captured.err
 
 
-def test_lint_phantom_symbol_rationale_not_scanned(tmp_path):
+def test_lint_phantom_symbol_rationale_not_scanned(tmp_path: Path) -> None:
     """rationale may name a removed symbol as the problem it prevents."""
     _, spec_dir = _repo_with_specs(tmp_path)
     data = _minimal_spec()
@@ -170,7 +183,9 @@ def test_lint_phantom_symbol_rationale_not_scanned(tmp_path):
     assert lint(spec_dir) == 0
 
 
-def test_lint_phantom_symbol_suppress(tmp_path, capsys):
+def test_lint_phantom_symbol_suppress(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
     """lint_suppress: [phantom_symbol_ref] allows a deliberate mention (MS-15-005)."""
     _, spec_dir = _repo_with_specs(tmp_path)
     data = _minimal_spec(extra={"lint_suppress": ["phantom_symbol_ref"]})
@@ -186,8 +201,8 @@ def test_lint_phantom_symbol_suppress(tmp_path, capsys):
 
 
 def test_lint_phantom_symbol_linter_own_source_excluded_from_corpus(
-    tmp_path, capsys
-):
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
     """A symbol appearing only under `vultron/metadata/specs/` is not live.
 
     The linter's own modules quote retired symbol names in docstrings and error
@@ -212,7 +227,9 @@ def test_lint_phantom_symbol_linter_own_source_excluded_from_corpus(
     assert "RETIRED_TABLE" in captured.err
 
 
-def test_lint_phantom_symbol_linter_sibling_still_in_corpus(tmp_path):
+def test_lint_phantom_symbol_linter_sibling_still_in_corpus(
+    tmp_path: Path,
+) -> None:
     """A symbol defined only in a sibling of lint.py (e.g. schema.py) resolves.
 
     The corpus exclusion is scoped to ``lint.py`` itself, not the whole
@@ -236,8 +253,8 @@ def test_lint_phantom_symbol_linter_sibling_still_in_corpus(tmp_path):
 
 
 def test_lint_phantom_symbol_test_fixture_dir_excluded_from_corpus(
-    tmp_path, capsys
-):
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
     """Symbol names invented by the linter's own tests are not live either."""
     repo, spec_dir = _repo_with_specs(tmp_path)
     fixture_dir = repo / "test" / "metadata" / "specs"
@@ -257,7 +274,9 @@ def test_lint_phantom_symbol_test_fixture_dir_excluded_from_corpus(
     assert "INVENTED_TABLE" in captured.err
 
 
-def test_lint_phantom_symbol_single_word_token_not_checked(tmp_path):
+def test_lint_phantom_symbol_single_word_token_not_checked(
+    tmp_path: Path,
+) -> None:
     """Underscore-free tokens (`MUST`, `RS`, `SIGNATORY`) are not symbols."""
     _, spec_dir = _repo_with_specs(tmp_path)
     data = _minimal_spec()
@@ -269,7 +288,9 @@ def test_lint_phantom_symbol_single_word_token_not_checked(tmp_path):
     assert lint(spec_dir) == 0
 
 
-def test_lint_phantom_symbol_dotted_reference_not_checked(tmp_path):
+def test_lint_phantom_symbol_dotted_reference_not_checked(
+    tmp_path: Path,
+) -> None:
     """A dotted member reference is not a bare SCREAMING_SNAKE token."""
     _, spec_dir = _repo_with_specs(tmp_path)
     data = _minimal_spec()
@@ -292,7 +313,7 @@ def test_lint_phantom_symbol_dotted_reference_not_checked(tmp_path):
         "MUST RS FOO_V2 FOO_bar",
     ],
 )
-def test_source_symbol_re_matches_the_word_bounded_form(text):
+def test_source_symbol_re_matches_the_word_bounded_form(text: str) -> None:
     """The lookbehind spelling finds exactly what the ``\\b`` form does."""
     plain = re.compile(r"\b[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+\b")
 

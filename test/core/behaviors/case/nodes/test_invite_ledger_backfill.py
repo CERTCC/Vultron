@@ -13,13 +13,15 @@
 
 """The join-time ledger backfill: its sync port and what it sends."""
 
+from unittest.mock import MagicMock
+
 import pytest
 from py_trees.common import Status
 
 from test.support.act_runner import run_tree
 from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.adapters.driven.wire_render.as2 import As2WireRenderAdapter
-from vultron.core.behaviors.bridge import BTBridge
+from vultron.core.behaviors.bridge import BTBridge, BTExecutionResult
 from vultron.core.behaviors.case.nodes.invite_ledger_backfill import (
     BackfillCanonicalLedgerToInviteeNode,
 )
@@ -31,7 +33,7 @@ INVITEE_ID = "https://example.org/actors/invitee"
 
 @pytest.mark.spec("SYNC-02-003")
 @pytest.mark.spec("BT-14-001")
-def test_backfill_without_a_sync_port_is_a_wiring_fault():
+def test_backfill_without_a_sync_port_is_a_wiring_fault() -> None:
     """The same wiring-fault type the fan-out raises, not a soft FAILURE."""
     dl = SqliteDataLayer("sqlite:///:memory:", actor_id=CASE_MANAGER_ID)
     bridge = BTBridge(datalayer=dl, wire_render_port=As2WireRenderAdapter())
@@ -50,7 +52,9 @@ def test_backfill_without_a_sync_port_is_a_wiring_fault():
     assert dl.outbox_list() == []
 
 
-def _backfill(bridge, invitee_id: str, sync_port):
+def _backfill(
+    bridge: BTBridge, invitee_id: str, sync_port: MagicMock
+) -> BTExecutionResult:
     from test.core.behaviors.sync.nodes._embargo_gate_support import (
         MANAGER_ID,
     )
@@ -68,7 +72,7 @@ def _backfill(bridge, invitee_id: str, sync_port):
 
 @pytest.mark.spec("CM-17-004")
 @pytest.mark.spec("CLP-07-015")
-def test_backfill_sends_the_whole_ledger_in_order_and_keeps_no_state():
+def test_backfill_sends_the_whole_ledger_in_order_and_keeps_no_state() -> None:
     """An inert joiner gets every entry, its Accept's own included.
 
     The Accept entry's fan-out skipped the invitee while it was inert, so the
@@ -102,7 +106,7 @@ def test_backfill_sends_the_whole_ledger_in_order_and_keeps_no_state():
 
 
 @pytest.mark.spec("CLP-07-015")
-def test_backfill_of_an_empty_ledger_sends_nothing():
+def test_backfill_of_an_empty_ledger_sends_nothing() -> None:
     from unittest.mock import MagicMock
 
     from test.core.behaviors.sync.nodes._embargo_gate_support import (

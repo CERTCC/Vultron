@@ -13,8 +13,9 @@
 """Tests for actor invitation received use cases."""
 
 import json
+from collections.abc import Callable
 from typing import Any, cast
-from unittest.mock import MagicMock
+from unittest.mock import MagicMock, patch
 
 import pytest
 
@@ -35,7 +36,7 @@ from test.support.future_dates import days_from_now
 from test.support.ledger import ledger_entries
 from test.support.ledger_records import with_ledger_records
 from test.support.objects import authored_at, make
-from test.support.received import case_stub, settle_as_the_inbox
+from test.support.received import MakePayload, case_stub, settle_as_the_inbox
 from vultron.adapters.driven.clock import SystemClock
 from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.adapters.driven.sync_activity_adapter import SyncActivityAdapter
@@ -43,25 +44,53 @@ from vultron.adapters.driven.trigger_activity_adapter import (
     TriggerActivityAdapter,
 )
 from vultron.adapters.driven.wire_render.as2 import As2WireRenderAdapter
+from vultron.core.behaviors.bridge import BTExecutionResult
 from vultron.core.models._helpers import _as_id
 from vultron.core.models.case import VulnerabilityCase
-from vultron.core.models.use_case_result import HandlerDisposition
+from vultron.core.models.case_ledger_entry import CaseLedgerEntry
+from vultron.core.models.case_participant import CaseParticipant
+from vultron.core.models.events.actor import (
+    AcceptInviteActorToCaseReceivedEvent,
+)
+from vultron.core.models.use_case_result import (
+    HandlerDisposition,
+    HandlerResult,
+)
 from vultron.core.services.received_activity import sealed_body_of
 from vultron.core.use_cases.received.actor.invite import (
     AcceptInviteActorToCaseReceivedUseCase,
     InviteActorToCaseReceivedUseCase,
     RejectInviteActorToCaseReceivedUseCase,
 )
-from vultron.errors import VultronBTInternalError, VultronValidationError
+from vultron.errors import (
+    VultronBTInternalError,
+    VultronLedgerCommitRefusedError,
+    VultronValidationError,
+)
 from vultron.wire.as2.factories import (
     rm_accept_invite_to_case_activity,
     rm_invite_to_case_activity,
     rm_reject_invite_to_case_activity,
 )
+from vultron.wire.as2.vocab.base.objects.activities.transitive import (
+    as_Accept,
+    as_Invite,
+    as_Reject,
+)
 from vultron.wire.as2.vocab.base.objects.actors import as_Actor
 
+_REJECT_CASE_ID = "https://example.org/cases/d-rj2-with-record"
 
-def _addressed_to_inviter(invite, also_to: tuple[str, ...]) -> list[str]:
+#: Where the Reject's closing-status commit is looked up when it runs.
+_REJECT_STATUS_COMMIT = (
+    "vultron.core.behaviors.case.nodes.invite_reject_participant"
+    ".commit_participant_status_added"
+)
+
+
+def _addressed_to_inviter(
+    invite: as_Invite, also_to: tuple[str, ...]
+) -> list[str]:
     """The answer's ``to``: the inviter, as the trigger adapter derives it.
 
     ``accept_case_invite`` / ``reject_case_invite`` address the answer to the
@@ -69,13 +98,17 @@ def _addressed_to_inviter(invite, also_to: tuple[str, ...]) -> list[str]:
     what a non-CASE_MANAGER does with its copy gets past the addressee door
     (HP-01-005).
     """
+    assert invite.actor is not None
     inviter = (
         invite.actor if isinstance(invite.actor, str) else invite.actor.id_
     )
+    assert inviter is not None
     return [inviter, *also_to]
 
 
-def _accept_invite(invite, *, actor: str, also_to: tuple[str, ...] = ()):
+def _accept_invite(
+    invite: as_Invite, *, actor: str, also_to: tuple[str, ...] = ()
+) -> as_Accept:
     """``Accept(Invite)`` addressed as the trigger adapter sends it."""
     return rm_accept_invite_to_case_activity(
         invite,
@@ -85,7 +118,9 @@ def _accept_invite(invite, *, actor: str, also_to: tuple[str, ...] = ()):
     )
 
 
-def _reject_invite(invite, *, actor: str, also_to: tuple[str, ...] = ()):
+def _reject_invite(
+    invite: as_Invite, *, actor: str, also_to: tuple[str, ...] = ()
+) -> as_Reject:
     """``Reject(Invite)`` addressed as the trigger adapter sends it."""
     return rm_reject_invite_to_case_activity(
         invite,
@@ -95,7 +130,7 @@ def _reject_invite(invite, *, actor: str, also_to: tuple[str, ...] = ()):
     )
 
 
-def _outbound_blob(activity) -> str:
+def _outbound_blob(activity: as_Invite) -> str:
     """The sealed body the real adapter returns alongside the activity id."""
     return str(
         activity.model_dump_json(
@@ -105,13 +140,13 @@ def _outbound_blob(activity) -> str:
 
 
 def _seed_ledger_entry(
-    dl,
+    dl: SqliteDataLayer,
     case_id: str,
     object_id: str,
     semantic_type: str,
     actor_id: str,
     payload_snapshot: dict | None = None,
-):
+) -> CaseLedgerEntry:
     """Test-only helper: commit a ledger entry directly, bypassing BT validation.
 
     Replicates the chain-building logic from the now-deleted
@@ -217,7 +252,7 @@ def _seed_late_joiner_case() -> dict[str, Any]:
         payload_snapshot={"index": 1},
     )
 
-    def _store_full_case_invite(**kwargs):
+    def _store_full_case_invite(**kwargs: Any) -> tuple[str, str]:
         activity = rm_invite_to_full_case_activity(
             invitee=kwargs["invitee_id"],
             case=case_stub(kwargs["case_id"]),
@@ -257,9 +292,9 @@ _INVITEE_ID = "https://example.org/actors/invitee"
 
 
 def _deliver_invite_to_invitee(
-    make_payload: Any,
+    make_payload: MakePayload,
     *,
-    target: Any,
+    target: VulnerabilityCase,
     sender: str,
     invite_id: str,
 ) -> SqliteDataLayer:
@@ -329,7 +364,9 @@ def _seed_pcr708_exchange(*, receiver_id: str) -> tuple[SqliteDataLayer, Any]:
     return dl, _accept_invite(invite, actor=_PCR708_INVITEE)
 
 
-def _run_accept(dl: SqliteDataLayer, event: Any) -> Any:
+def _run_accept(
+    dl: SqliteDataLayer, event: AcceptInviteActorToCaseReceivedEvent
+) -> HandlerResult:
     """Run ``AcceptInviteActorToCaseReceivedUseCase`` over *event* in *dl*."""
     return run_in_act(
         AcceptInviteActorToCaseReceivedUseCase(
@@ -347,7 +384,9 @@ class TestInviteActorUseCases:
     and reject_invite_actor_to_case."""
 
     @pytest.mark.spec("CLP-10-017")
-    def test_invite_actor_to_case_archives_invite(self, make_payload):
+    def test_invite_actor_to_case_archives_invite(
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """The invitee's use case stores the Invite only through intake.
 
         Intake is the use case's only store of a received activity
@@ -396,8 +435,10 @@ class TestInviteActorUseCases:
         assert dl.get(invite.type_.value, invite.id_) is None
 
     def test_invite_receipt_logged_in_narrative_form(
-        self, make_payload, caplog
-    ):
+        self,
+        make_payload: Callable[..., Any],
+        caplog: pytest.LogCaptureFixture,
+    ) -> None:
         """The invitee logs the invite receipt at INFO (SL-04-001, AC-17)."""
         import logging
 
@@ -446,7 +487,11 @@ class TestInviteActorUseCases:
             f" for '{case_id}' from '{sender_id}'"
         )
 
-    def test_invite_stub_awaiting_line_is_debug(self, make_payload, caplog):
+    def test_invite_stub_awaiting_line_is_debug(
+        self,
+        make_payload: Callable[..., Any],
+        caplog: pytest.LogCaptureFixture,
+    ) -> None:
         """The "Awaiting AnnounceVulnerabilityCase" note is DEBUG detail."""
         import logging
 
@@ -487,7 +532,9 @@ class TestInviteActorUseCases:
         assert all(r.levelno == logging.DEBUG for r in awaiting)
 
     @pytest.mark.spec("PCR-03-004")
-    def test_invite_invitee_path_stores_trust_anchor(self, make_payload):
+    def test_invite_invitee_path_stores_trust_anchor(
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """InviteActorToCaseReceivedUseCase invitee path stores a trust anchor.
 
         PCR-03-004 AC-2: after processing an InviteActorToCase on the invitee
@@ -519,7 +566,9 @@ class TestInviteActorUseCases:
         )
 
     @pytest.mark.spec("MV-10-004")
-    def test_a_received_stub_invite_stores_no_case(self, make_payload):
+    def test_a_received_stub_invite_stores_no_case(
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """MV-10-004: the invitee keeps the stub's anchor, never a case from it.
 
         The stub Invite is processed (its trust anchor is written, so the
@@ -548,8 +597,8 @@ class TestInviteActorUseCases:
 
     @pytest.mark.spec("PCR-03-004")
     def test_an_accepted_invite_anchor_refuses_another_case_actor(
-        self, make_payload
-    ):
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """Once the invitee accepts, an Invite naming another CaseActor is refused.
 
         AC-3 (PCR-03-010): the accepted anchor is never overwritten.
@@ -638,8 +687,8 @@ class TestInviteActorUseCases:
     @pytest.mark.spec("HP-01-016")
     @pytest.mark.spec("HP-01-003")
     def test_invite_actor_to_case_redelivery_is_skipped_not_refused(
-        self, make_payload
-    ):
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """A duplicate Invite reports SKIPPED and writes nothing new."""
         from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
         from vultron.core.models.pending_case_inbox import (
@@ -689,8 +738,8 @@ class TestInviteActorUseCases:
 
     @pytest.mark.spec("PCR-03-004")
     def test_invite_misaddressed_to_different_actor_is_refused(
-        self, make_payload
-    ):
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """An Invite whose object is not the receiving actor is REFUSED; no anchor.
 
         AC-1 (PCR-03-007): the trust anchor node refuses to record a
@@ -738,8 +787,8 @@ class TestInviteActorUseCases:
     @pytest.mark.spec("CLP-10-005")
     @pytest.mark.spec("CLP-10-013")
     def test_invite_runs_one_tree_under_the_resolved_receiver(
-        self, make_payload, monkeypatch
-    ):
+        self, make_payload: Callable[..., Any], monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         """``execute()`` runs one tree, once, as the resolved receiving actor."""
         from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
         from vultron.core.behaviors.bridge import BTBridge
@@ -758,7 +807,9 @@ class TestInviteActorUseCases:
         calls: list[dict[str, Any]] = []
         real = BTBridge.execute_with_setup
 
-        def _spy(self, *args, **kwargs):
+        def _spy(
+            self: BTBridge, *args: Any, **kwargs: Any
+        ) -> BTExecutionResult:
             calls.append(kwargs)
             return real(self, *args, **kwargs)
 
@@ -780,8 +831,8 @@ class TestInviteActorUseCases:
     @pytest.mark.spec("CM-17-026")
     @pytest.mark.spec("CLP-10-017")
     def test_case_actors_own_invite_at_its_inbox_is_refused(
-        self, make_payload
-    ):
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """An Invite at the CASE_MANAGER's inbox is judged as an Owner's Invite.
 
         The CASE_MANAGER emits and commits its own stub Invite and is never
@@ -871,8 +922,8 @@ class TestInviteActorUseCases:
         assert record.activity_id == invite.id_
 
     def test_reject_invite_actor_to_case_commits_ledger_entry(
-        self, make_payload
-    ):
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """RejectInviteActorToCaseReceivedUseCase commits a CaseLedgerEntry (AC-3).
 
         Reject(Invite(VulnerabilityCase preview)[target=Actor]) carries the case reference
@@ -997,8 +1048,8 @@ class TestInviteActorUseCases:
         )
 
     def test_accept_invite_actor_to_case_adds_participant(
-        self, monkeypatch, make_payload
-    ):
+        self, monkeypatch: pytest.MonkeyPatch, make_payload: Callable[..., Any]
+    ) -> None:
         """AcceptInviteActorToCaseReceivedUseCase creates a as_CaseParticipant and adds them to the case."""
         from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
         from vultron.enums.roles import CVDRole
@@ -1058,8 +1109,8 @@ class TestInviteActorUseCases:
 
     @pytest.mark.spec("CM-11-001")
     def test_accept_invite_actor_to_case_records_active_embargo(
-        self, monkeypatch, make_payload
-    ):
+        self, monkeypatch: pytest.MonkeyPatch, make_payload: Callable[..., Any]
+    ) -> None:
         """AcceptInviteActorToCaseReceivedUseCase records the active embargo ID.
 
         The ID goes on the new participant (CM-10-001).
@@ -1137,8 +1188,8 @@ class TestInviteActorUseCases:
 
     @pytest.mark.spec("CM-11-001")
     def test_accept_invite_participant_recorded_at_rm_received(
-        self, make_payload
-    ):
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """Accepted invite records the participant at RM.RECEIVED only.
 
         CM-11-001: Accept(Invite) signals willingness to join; the CaseActor
@@ -1208,7 +1259,9 @@ class TestInviteActorUseCases:
         assert latest_status.rm.state == RM.RECEIVED
 
     @pytest.mark.spec("PCR-07-008")
-    def test_the_accept_is_applied_at_the_case_manager(self, make_payload):
+    def test_the_accept_is_applied_at_the_case_manager(
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """PCR-07-008: the CASE_MANAGER is the actor that processes the Accept.
 
         The Case Owner is a *different* actor in this fixture, which is what
@@ -1230,7 +1283,9 @@ class TestInviteActorUseCases:
 
     @pytest.mark.spec("PCR-07-008")
     @pytest.mark.spec("HP-01-005")
-    def test_the_accept_is_refused_at_the_case_owner(self, make_payload):
+    def test_the_accept_is_refused_at_the_case_owner(
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """The Case Owner is not the Accept's addressee, so it applies nothing.
 
         The refusal is pinned to its reason rather than to a bare ``REFUSED``:
@@ -1254,7 +1309,9 @@ class TestInviteActorUseCases:
 
     @pytest.mark.spec("PCR-07-009")
     @pytest.mark.spec("PCR-08-010")
-    def test_accept_invite_no_identity_spoofing(self, make_payload):
+    def test_accept_invite_no_identity_spoofing(
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """PCR-07-009: AcceptInviteActorToCaseReceivedUseCase MUST NOT emit
         RmEngageCaseActivity (Join) with actor=invitee_id from the Case Actor
         context.  The BT records RM.RECEIVED for the invitee without spoofing
@@ -1350,11 +1407,13 @@ class TestInviteActorUseCases:
         # Counted, not just truthiness-checked: a list of unreadable rows is
         # truthy, so `assert emitted` alone would pass with every subject
         # silently dropped (#5535).
-        assert len(emitted) == len(queued) and emitted, (
+        failure = (
             "the Accept must emit the join cascade (CM-11-008, CM-11-010) and"
             f" every queued activity must be readable; {len(emitted)} of"
             f" {len(queued)} read back"
         )
+        assert len(emitted) == len(queued), failure
+        assert emitted, failure
         # The precondition, not a second assertion: "every sender is the
         # processing actor" only excludes the invitee while the two are
         # distinct actors, and both are fixture literals.  Asserting
@@ -1392,8 +1451,8 @@ class TestInviteActorUseCases:
         )
 
     def test_accept_invite_actor_to_case_records_case_event(
-        self, monkeypatch, make_payload
-    ):
+        self, monkeypatch: pytest.MonkeyPatch, make_payload: Callable[..., Any]
+    ) -> None:
         """AcceptInviteActorToCaseReceivedUseCase commits a canonical
         as_CaseLedgerEntry with semantic_type 'accept_invite_actor_to_case'
         (CM-02-009).
@@ -1491,8 +1550,8 @@ class TestInviteActorUseCases:
     @pytest.mark.spec("CM-17-004")
     @pytest.mark.spec("CM-17-012")
     def test_accept_invite_backfills_canonical_ledger_from_genesis(
-        self, make_payload
-    ):
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """An inert invitee's first Accept joins it and backfills it."""
         from vultron.core.models.case_participant import CaseParticipant
 
@@ -1553,8 +1612,8 @@ class TestInviteActorUseCases:
     @pytest.mark.spec("SYNC-09-002")
     @pytest.mark.spec("CLP-07-013")
     def test_the_full_case_invite_is_recorded_after_the_accepts_entries(
-        self, make_payload, monkeypatch
-    ):
+        self, make_payload: Callable[..., Any], monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         """A consequent send follows the act's entries and is its own act (AC-5).
 
         The invitee's ``Accept`` is the act: its entry comes first, then the
@@ -1603,8 +1662,8 @@ class TestInviteActorUseCases:
     @pytest.mark.spec("CM-11-010")
     @pytest.mark.spec("CLP-07-015")
     def test_a_full_case_invite_whose_commit_failed_keeps_nothing_of_the_join(
-        self, make_payload
-    ):
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """The join and its full-case Invite are one act (CLP-07-015).
 
         The first run queues the Invite and its commit fails: the act keeps
@@ -1620,7 +1679,7 @@ class TestInviteActorUseCases:
         ledger_before = {e.id_ for e in dl.list_objects("CaseLedgerEntry")}
         accept = _accept_invite(invite, actor=invitee_id)
 
-        def _accept(event) -> None:
+        def _accept(event: AcceptInviteActorToCaseReceivedEvent) -> None:
             run_in_act(
                 AcceptInviteActorToCaseReceivedUseCase(
                     dl,
@@ -1651,7 +1710,9 @@ class TestInviteActorUseCases:
 
         # The inbox routes the redelivery as the copy intake archived
         # (IE-10-001), not as the resent body.
-        _accept(archived_redelivery(dl, accept.id_))
+        redelivery = archived_redelivery(dl, accept.id_)
+        assert isinstance(redelivery, AcceptInviteActorToCaseReceivedEvent)
+        _accept(redelivery)
 
         assert dl.outbox_list().count(invite_id) == 1
         recorded = [
@@ -1663,8 +1724,8 @@ class TestInviteActorUseCases:
 
     @pytest.mark.spec("CM-17-009")
     def test_accept_invite_seeds_the_case_before_any_ledger_entry_reaches_the_invitee(
-        self, make_payload
-    ):
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """CM-17-004 (5) then (6): Announce(VulnerabilityCase) precedes every
         Add(CaseLedgerEntry) addressed to the invitee.
 
@@ -1712,8 +1773,8 @@ class TestInviteActorUseCases:
 
     @pytest.mark.spec("CLP-07-015")
     def test_a_backfill_that_fails_part_way_keeps_nothing_of_the_join(
-        self, make_payload
-    ):
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """A join backfill commits with its Accept or not at all (CLP-07-015).
 
         The inert invitee's backfill fails after its second entry: the act's
@@ -1784,8 +1845,8 @@ class TestInviteActorUseCases:
     @pytest.mark.spec("SYNC-03-009")
     @pytest.mark.spec("CLP-07-015")
     def test_a_backfill_held_back_at_a_broken_entry_keeps_nothing_of_the_join(
-        self, make_payload
-    ):
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """A join backfill that holds back an entry fails its Accept whole.
 
         The second stored entry no longer reproduces its hash, so the
@@ -1835,8 +1896,8 @@ class TestInviteActorUseCases:
         assert record.joined is False
 
     def test_accept_invite_backfill_runs_when_the_announce_cannot_be_sent(
-        self, make_payload
-    ):
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
         from vultron.wire.as2.vocab.base.objects.actors import (
             as_Organization,
@@ -1958,14 +2019,14 @@ class TestInviteActorUseCases:
 
 
 def _assert_a_duplicate_answer(
-    result,
-    dl,
+    result: HandlerResult,
+    dl: SqliteDataLayer,
     *,
     case_id: str,
-    record_before,
-    ledger_before,
-    sync_port,
-    trigger,
+    record_before: CaseParticipant,
+    ledger_before: list[str],
+    sync_port: MagicMock,
+    trigger: MagicMock,
 ) -> None:
     """The CM-17-012 duplicate answer: SKIPPED, and nothing written or sent."""
     from vultron.core.models.case_ledger_entry import CaseLedgerEntry
@@ -1998,8 +2059,12 @@ class TestJoinedOrRemovedStubAcceptIsADuplicate:
     """
 
     def _accept_over(
-        self, make_payload, *, removed: bool, joined: bool = True
-    ):
+        self,
+        make_payload: Callable[..., Any],
+        *,
+        removed: bool,
+        joined: bool = True,
+    ) -> None:
         """Run the Accept over the late-joiner case's invitee record."""
         from vultron.core.models.case_ledger_entry import CaseLedgerEntry
         from vultron.core.models.case_participant import CaseParticipant
@@ -2044,8 +2109,8 @@ class TestJoinedOrRemovedStubAcceptIsADuplicate:
         )
 
     def test_a_joined_participant_with_no_replication_state(
-        self, make_payload
-    ):
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """A participant seated without a replication state: a duplicate.
 
         Before #5074 the missing state read as "no join backfill yet", and
@@ -2053,11 +2118,15 @@ class TestJoinedOrRemovedStubAcceptIsADuplicate:
         """
         self._accept_over(make_payload, removed=False)
 
-    def test_a_removed_participant(self, make_payload):
+    def test_a_removed_participant(
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """A removed participant is sent nothing until reinstated (CM-31-013)."""
         self._accept_over(make_payload, removed=True)
 
-    def test_a_participant_removed_before_it_joined(self, make_payload):
+    def test_a_participant_removed_before_it_joined(
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """Removal alone makes the Accept a duplicate, joined or not.
 
         Before #5074 an inert record that was removed could still join
@@ -2067,8 +2136,8 @@ class TestJoinedOrRemovedStubAcceptIsADuplicate:
 
     @pytest.mark.spec("CM-10-005")
     def test_a_joined_participant_with_an_embargo_pause_state(
-        self, make_payload
-    ):
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """A joined non-signatory paused by the embargo gate: a duplicate.
 
         The fan-out wrote a pause into its replication state (CM-10-005).
@@ -2189,7 +2258,9 @@ class TestJoinedOrRemovedStubAcceptIsADuplicate:
 class TestAcceptInviteRolesAC4:
     """AC-4: the inert record the stub Invite created carries the Invite's roles."""
 
-    def test_roles_from_invite_set_on_participant(self, make_payload):
+    def test_roles_from_invite_set_on_participant(
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """AC-4: Accept(Invite) activates the record, which keeps the Invite's roles."""
         from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
         from vultron.enums.roles import CVDRole
@@ -2253,7 +2324,9 @@ class TestAcceptInviteRolesAC4:
 
     @pytest.mark.spec("CM-11-049")
     @pytest.mark.spec("CM-11-019")
-    def test_no_roles_invite_refused_not_applied(self, make_payload):
+    def test_no_roles_invite_refused_not_applied(
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """CM-11-019: Accept of a no-roles Invite is REFUSED, no participant created.
 
         A stub Invite with no roles is refused at send time, so no inert record
@@ -2319,12 +2392,12 @@ class TestInviteDispositions:
 
     def _dl(
         self, actor_id: str = "https://test.example/api/v2/actors/test-actor"
-    ):
+    ) -> SqliteDataLayer:
         from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 
         return SqliteDataLayer("sqlite:///:memory:", actor_id=actor_id)
 
-    def _invite(self, case_id: str, issuer: str | None = None):
+    def _invite(self, case_id: str, issuer: str | None = None) -> as_Invite:
         from vultron.enums.roles import CVDRole
 
         return rm_invite_to_case_activity(
@@ -2337,13 +2410,15 @@ class TestInviteDispositions:
             at=authored_at(),
         )
 
-    def _recorded_invite(self, dl, case_id: str):
+    def _recorded_invite(self, dl: SqliteDataLayer, case_id: str) -> as_Invite:
         """The stub Invite the CASE_MANAGER sent and recorded (CM-11-017)."""
         invite = self._invite(case_id, issuer=dl.actor_id)
         dl.create(invite)
         return invite
 
-    def _seed_case(self, dl, case_id: str, manager_id: str | None = None):
+    def _seed_case(
+        self, dl: SqliteDataLayer, case_id: str, manager_id: str | None = None
+    ) -> VulnerabilityCase:
         from vultron.enums.roles import CVDRole
         from vultron.wire.as2.vocab.objects.case_participant import (
             as_CaseParticipant,
@@ -2373,7 +2448,9 @@ class TestInviteDispositions:
         return case
 
     @pytest.mark.spec("HP-01-003")
-    def test_invitee_path_redelivery_is_skipped(self, make_payload):
+    def test_invitee_path_redelivery_is_skipped(
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         # dl owner must match the invitee so the AC-1 trust-anchor check passes.
         dl = self._dl(actor_id=self._INVITEE)
         event = make_payload(
@@ -2403,7 +2480,9 @@ class TestInviteDispositions:
 
     @pytest.mark.spec("HP-01-003")
     @pytest.mark.spec("HP-01-005")
-    def test_reject_invite_at_non_case_manager_is_refused(self, make_payload):
+    def test_reject_invite_at_non_case_manager_is_refused(
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """Only the CASE_MANAGER records a declined invite; others refuse (#3752)."""
         case_id = "https://example.org/cases/d-rj1"
         dl = self._dl()
@@ -2426,11 +2505,14 @@ class TestInviteDispositions:
         )
 
         assert result.disposition == HandlerDisposition.REFUSED
-        assert result.reason is not None and "CASE_MANAGER" in result.reason
+        assert result.reason is not None
+        assert "CASE_MANAGER" in result.reason
 
     @pytest.mark.spec("BT-17-001")
     @pytest.mark.spec("HP-01-005")
-    def test_accept_invite_at_non_case_manager_is_refused(self, make_payload):
+    def test_accept_invite_at_non_case_manager_is_refused(
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """Admitting the invitee is the CASE_MANAGER's; a copy-holder refuses.
 
         The receiving store's owner is not the case's CASE_MANAGER, so the
@@ -2462,13 +2544,16 @@ class TestInviteDispositions:
         )
 
         assert result.disposition == HandlerDisposition.REFUSED
-        assert result.reason is not None and "CASE_MANAGER" in result.reason
+        assert result.reason is not None
+        assert "CASE_MANAGER" in result.reason
         reloaded = cast(Any, dl.read(case.id_))
         assert self._INVITEE not in reloaded.actor_participant_index
         assert dl.outbox_list() == []
 
     @pytest.mark.spec("HP-01-003")
-    def test_reject_invite_for_unknown_case_is_refused(self, make_payload):
+    def test_reject_invite_for_unknown_case_is_refused(
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         dl = self._dl()
         event = make_payload(
             _reject_invite(
@@ -2499,8 +2584,8 @@ class TestInviteDispositions:
 
     @pytest.mark.spec("CM-11-018")
     def test_reject_invite_at_case_manager_refused_when_no_inert_record(
-        self, make_payload
-    ):
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """CM-11-018: Reject refused when no inert participant record exists.
 
         The CASE_MANAGER must refuse a Reject(Invite) when it holds no
@@ -2536,15 +2621,13 @@ class TestInviteDispositions:
             f"Refusal reason should mention participant record, got: {result.reason!r}"
         )
 
-    @pytest.mark.spec("HP-01-003")
-    @pytest.mark.spec("RF-08-005")
-    def test_reject_invite_at_case_manager_is_applied_with_inert_record(
-        self, make_payload
-    ):
-        """With an inert record present, Reject(Invite) is APPLIED (CM-11-007).
+    def _reject_with_inert_record(
+        self, make_payload: Callable[..., Any]
+    ) -> tuple[SqliteDataLayer, Any, RejectInviteActorToCaseReceivedUseCase]:
+        """A CASE_MANAGER holding the invitee's inert record, and its Reject.
 
         This is the normal path: invite was sent → inert record created →
-        invitee rejects → record closed to RM.CLOSED.
+        invitee rejects → the use case closes the record to RM.CLOSED.
         """
         from vultron.core.models.case_participant import CaseParticipant
         from vultron.core.models.dimensions import RmDimension
@@ -2552,15 +2635,16 @@ class TestInviteDispositions:
         from vultron.core.states.rm import RM
         from vultron.enums.roles import CVDRole
 
-        case_id = "https://example.org/cases/d-rj2-with-record"
         dl = self._dl(actor_id=self._OWNER)
-        self._seed_case(dl, case_id, manager_id=self._OWNER)
+        self._seed_case(dl, _REJECT_CASE_ID, manager_id=self._OWNER)
 
         # Seed the inert participant record the reject will close.
-        inert_id = f"{case_id}/participants/{self._INVITEE.split('/')[-1]}"
+        inert_id = (
+            f"{_REJECT_CASE_ID}/participants/{self._INVITEE.split('/')[-1]}"
+        )
         inert_status = make(
             ParticipantStatus,
-            context=case_id,
+            context=_REJECT_CASE_ID,
             attributed_to=self._INVITEE,
             rm=RmDimension(state=RM.RECEIVED),
             cvd_role=[CVDRole.VENDOR],
@@ -2569,12 +2653,12 @@ class TestInviteDispositions:
             CaseParticipant,
             id_=inert_id,
             attributed_to=self._INVITEE,
-            context=case_id,
+            context=_REJECT_CASE_ID,
             case_roles=[CVDRole.VENDOR],
             participant_statuses=[inert_status],
             joined=False,
         )
-        _case = dl.read(case_id)
+        _case = dl.read(_REJECT_CASE_ID)
         assert isinstance(_case, VulnerabilityCase)
         _case.case_participants.append(inert.id_)
         _case.actor_participant_index[self._INVITEE] = inert.id_
@@ -2583,33 +2667,78 @@ class TestInviteDispositions:
 
         event = make_payload(
             _reject_invite(
-                self._recorded_invite(dl, case_id), actor=self._INVITEE
+                self._recorded_invite(dl, _REJECT_CASE_ID),
+                actor=self._INVITEE,
             ),
             receiving_actor_id=self._OWNER,
             at=dl,
         )
-
-        result = run_in_act(
-            RejectInviteActorToCaseReceivedUseCase(
-                dl,
-                event,
-                wire_render_port=As2WireRenderAdapter(),
-                sync_port=SyncActivityAdapter(dl),
-                trigger_activity=TriggerActivityAdapter(dl),
-            )
+        use_case = RejectInviteActorToCaseReceivedUseCase(
+            dl,
+            event,
+            wire_render_port=As2WireRenderAdapter(),
+            sync_port=SyncActivityAdapter(dl),
+            trigger_activity=TriggerActivityAdapter(dl),
         )
+        return dl, event, use_case
+
+    @pytest.mark.spec("HP-01-003")
+    @pytest.mark.spec("RF-08-005")
+    def test_reject_invite_at_case_manager_is_applied_with_inert_record(
+        self, make_payload: Callable[..., Any]
+    ) -> None:
+        """With an inert record present, Reject(Invite) is APPLIED (CM-11-007)."""
+        dl, event, use_case = self._reject_with_inert_record(make_payload)
+
+        result = run_in_act(use_case)
 
         assert result.disposition == HandlerDisposition.APPLIED
         # The closing status names the Reject that caused it (RF-08-005).
         closing = [
             e.payload_snapshot
-            for e in ledger_entries(dl, case_id)
+            for e in ledger_entries(dl, _REJECT_CASE_ID)
             if e.semantic_type == "add_participant_status_to_participant"
         ]
         assert [c["inReplyTo"] for c in closing] == [event.activity_id]
 
+    @pytest.mark.spec("BTND-09-004")
+    def test_a_ledger_that_refuses_the_closing_status_refuses_the_reject(
+        self, make_payload: Callable[..., Any]
+    ) -> None:
+        """The ledger refusing the closing status's entry is a refusal."""
+        _dl, _event, use_case = self._reject_with_inert_record(make_payload)
+
+        with patch(
+            _REJECT_STATUS_COMMIT,
+            side_effect=VultronLedgerCommitRefusedError("ledger refused"),
+        ):
+            result = run_in_act(use_case)
+
+        assert result.disposition == HandlerDisposition.REFUSED
+
+    @pytest.mark.spec("BTND-09-004")
     @pytest.mark.spec("HP-01-003")
-    def test_accept_invite_without_invitee_is_refused(self):
+    def test_a_store_fault_committing_the_closing_status_raises(
+        self, make_payload: Callable[..., Any]
+    ) -> None:
+        """A store fault raising ``RuntimeError`` in the commit is internal.
+
+        It is our own fault, never the sender's, so the use case raises
+        instead of reporting the Reject as refused (ADR-0223).
+        """
+        _dl, _event, use_case = self._reject_with_inert_record(make_payload)
+
+        with (
+            patch(
+                _REJECT_STATUS_COMMIT,
+                side_effect=RuntimeError("database is locked"),
+            ),
+            pytest.raises(VultronBTInternalError, match="database is locked"),
+        ):
+            run_in_act(use_case)
+
+    @pytest.mark.spec("HP-01-003")
+    def test_accept_invite_without_invitee_is_refused(self) -> None:
         dl = self._dl()
         event = MagicMock(
             case_id="https://example.org/cases/d-ac0",
@@ -2630,7 +2759,9 @@ class TestInviteDispositions:
         assert result.disposition == HandlerDisposition.REFUSED
 
     @pytest.mark.spec("HP-01-003")
-    def test_accept_invite_for_unknown_case_is_refused(self, make_payload):
+    def test_accept_invite_for_unknown_case_is_refused(
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         dl = self._dl()
         event = make_payload(
             _accept_invite(
@@ -2662,8 +2793,8 @@ class TestInviteDispositions:
     @pytest.mark.spec("CM-11-052")
     @pytest.mark.spec("CM-11-021")
     def test_accept_invite_refused_when_no_participant_record(
-        self, make_payload
-    ):
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """CM-11-021: an Accept never creates a participant.
 
         The CASE_MANAGER recorded the stub Invite but holds no participant
@@ -2709,7 +2840,9 @@ class TestInviteDispositions:
         sync_port.send_add_log_entry.assert_not_called()
 
     @pytest.mark.spec("HP-01-003")
-    def test_accept_invite_redelivery_is_skipped(self, make_payload):
+    def test_accept_invite_redelivery_is_skipped(
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """A second Accept once the invitee has fully joined is a duplicate."""
         case_id = "https://example.org/cases/d-ac1"
         dl = self._dl()

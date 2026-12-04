@@ -46,7 +46,7 @@ from vultron.core.models.case import VulnerabilityCase
 from vultron.core.participants.role_predicate import has_role
 from vultron.core.ports.case_persistence import CasePersistence
 from vultron.enums.roles import CVDRole, serialize_roles
-from vultron.errors import VultronError, VultronWiringError
+from vultron.errors import VultronRefusalError, VultronWiringError
 
 #: The Case Owner's two answers to an ``Offer(CaseParticipant)``.
 OfferAnswerVerb = Literal["Accept", "Reject"]
@@ -73,7 +73,7 @@ class RecordedOfferAnswer:
     roles: tuple[str, ...] = ()
 
 
-class UnrecordedOfferAnswerError(VultronError):
+class UnrecordedOfferAnswerError(VultronRefusalError):
     """An answer names an Offer or recommendation this store never recorded.
 
     The message completes "``<verb>(Offer(CaseParticipant))`` names ...".

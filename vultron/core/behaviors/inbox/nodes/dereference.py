@@ -45,7 +45,7 @@ from vultron.core.models.object_fetch import (
 )
 from vultron.core.ports.object_dereference import ObjectDereferencePort
 from vultron.core.services.dereference import with_fetched_object
-from vultron.errors import INTERNAL_FAULTS, VultronError
+from vultron.errors import VultronRefusalError
 
 
 class DereferenceCheckNode(_InboxNodeWithPorts):
@@ -94,15 +94,13 @@ class DereferenceCheckNode(_InboxNodeWithPorts):
         }
 
     def update(self) -> Status:
-        try:
-            event: VultronEvent = self.get_input("inbox_event_in")
-        except (KeyError, NoDataAvailable) as exc:
-            return self._reject(f"Missing blackboard key: {exc}")
+        # A required port: a failed read is a wiring bug (BTND-09-004).
+        event: VultronEvent = self.get_input("inbox_event_in")
         try:
             port: ObjectDereferencePort | None = self.get_input(
                 KEY_DEREFERENCE
             )
-        except NotImplementedError, NoDataAvailable, KeyError:
+        except NotImplementedError, NoDataAvailable:
             port = None
         if port is None:
             return Status.SUCCESS
@@ -156,9 +154,7 @@ class DereferenceCheckNode(_InboxNodeWithPorts):
         try:
             fetched = port.fetched_object(fetch)
             return with_fetched_object(event, reference, fetched)
-        except INTERNAL_FAULTS:
-            raise  # our own fault, never an unfit fetch (BTND-09-004)
-        except VultronError as exc:
+        except VultronRefusalError as exc:
             self.logger.warning(
                 "%s: activity_id=%s goes on without '%s': the fetched object"
                 " is unfit (%s)",

@@ -64,9 +64,13 @@ from vultron.core.models.case_ledger_entry import CaseLedgerEntry
 from vultron.core.models.case_participant import CaseParticipant
 from vultron.core.models.case_status import CaseStatus
 from vultron.core.models.embargo_event import EmbargoEvent
+from vultron.core.models.events.base import VultronEvent
 from vultron.core.models.pending_assertion import registry as pending_assertion
 from vultron.core.models.report import VulnerabilityReport
-from vultron.core.models.use_case_result import HandlerDisposition
+from vultron.core.models.use_case_result import (
+    HandlerDisposition,
+    HandlerResult,
+)
 from vultron.core.participants.authority import resolve_case_manager_id
 from vultron.core.services.sender_sequence_order import (
     queue_due_sender_sequence_replays,
@@ -98,8 +102,11 @@ _REPLAYED_CREATION_ENTRIES: frozenset[str] = frozenset(
 
 
 def run_use_case(
-    dl: SqliteDataLayer, event: Any, *, without: frozenset[str] = frozenset()
-) -> Any:
+    dl: SqliteDataLayer,
+    event: VultronEvent,
+    *,
+    without: frozenset[str] = frozenset(),
+) -> HandlerResult:
     """Run the use case for an extracted *event* against *dl*.
 
     It is composed with the ports it accepts, as the inbox composes it, minus
@@ -152,7 +159,7 @@ def replay_inbox(
 
 def receive_into(
     dl: SqliteDataLayer, body: dict[str, Any], receiver: str
-) -> Any:
+) -> HandlerResult:
     """Route the delivered *body* into *receiver*'s store as the inbox does.
 
     *body* is routed as given, so it carries whatever proof its caller gave

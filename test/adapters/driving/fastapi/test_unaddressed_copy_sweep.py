@@ -31,6 +31,7 @@ copy of it keeps nothing but the receipt stub (HP-10-001).
 """
 
 from collections import Counter
+from collections.abc import Iterator
 from typing import Any
 
 import pytest
@@ -155,7 +156,7 @@ def _deliver(dl: SqliteDataLayer, body: dict[str, Any]) -> InboxOutcome:
 
 
 @pytest.fixture
-def bystander_dl():
+def bystander_dl() -> Iterator[SqliteDataLayer]:
     """The store of an actor no example names as its sender or recipient."""
     dl = SqliteDataLayer("sqlite:///:memory:", actor_id=_BYSTANDER)
     yield dl

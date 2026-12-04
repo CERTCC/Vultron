@@ -197,7 +197,8 @@ def test_the_workflow_checks_out_what_the_comparison_reads() -> None:
     for watched in WATCHED_SCHEMA_DIRS:
         assert f"{watched}**" in head
     for path in (str(PROFILES_FILE), str(TESTCASES_FILE)):
-        assert path in head and path in pinned
+        assert path in head
+        assert path in pinned
 
 
 def test_the_workflow_opens_the_issue_only_on_a_reported_change() -> None:

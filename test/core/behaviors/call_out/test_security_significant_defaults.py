@@ -110,7 +110,7 @@ def _core_deterministic_singletons() -> dict[str, Any]:
     return out
 
 
-def test_at_least_the_known_bundles_are_discovered():
+def test_at_least_the_known_bundles_are_discovered() -> None:
     """Sanity: discovery finds the status + embargo bundles it must classify."""
     names = set(_core_deterministic_singletons())
     assert "STATUS_AUTHORIZATION_DETERMINISTIC" in names
@@ -119,7 +119,9 @@ def test_at_least_the_known_bundles_are_discovered():
 
 @pytest.mark.spec("RSH-07-001")
 @pytest.mark.spec("BT-23-012")
-def test_conservative_default_set_is_exactly_the_status_adoption_gate():
+def test_conservative_default_set_is_exactly_the_status_adoption_gate() -> (
+    None
+):
     """Only the received-side status adoption gate defaults to RequireCaseOwnerApproval.
 
     Polices the security-significant conservative default specifically —
@@ -140,7 +142,7 @@ def test_conservative_default_set_is_exactly_the_status_adoption_gate():
 
 
 @pytest.mark.spec("RSH-07-001")
-def test_status_adoption_gate_conservative_default_blocks():
+def test_status_adoption_gate_conservative_default_blocks() -> None:
     """Conservative path: the status adoption gate ticks FAILURE by default (block).
 
     Pins the *interim* blocking-stub mechanism. RSH-07-004 (ADR-0080) replaces
@@ -158,7 +160,7 @@ def test_status_adoption_gate_conservative_default_blocks():
 
 @pytest.mark.spec("EMB-15-001")
 @pytest.mark.spec("EMB-14-002")
-def test_embargo_lookalike_gates_stay_permissive():
+def test_embargo_lookalike_gates_stay_permissive() -> None:
     """Permissive path: the two spec-mandated look-alike gates tick SUCCESS.
 
     Locks in the #2676 finding that these must NOT be flipped conservative

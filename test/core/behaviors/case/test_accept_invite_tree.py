@@ -459,7 +459,7 @@ def test_accept_tree_has_no_participant_creating_node() -> None:
 
 
 @pytest.mark.spec("BT-17-001")
-def test_every_accept_invite_effect_is_inside_the_case_manager_gate():
+def test_every_accept_invite_effect_is_inside_the_case_manager_gate() -> None:
     """No participant write, emit, or backfill is reachable without the gate.
 
     The gate is the sanctioned composite (BTND-07-005) and follows the receipt
@@ -523,7 +523,9 @@ def test_every_accept_invite_effect_is_inside_the_case_manager_gate():
 @pytest.mark.spec("CM-17-009")
 @pytest.mark.spec("CM-17-004")
 @pytest.mark.spec("CM-31-041")
-def test_case_announce_and_backfill_precede_the_first_committing_effect():
+def test_case_announce_and_backfill_precede_the_first_committing_effect() -> (
+    None
+):
     """Effect order: seed the invitee's case before any ledger entry reaches it.
 
     The full-case Invite is the first effect after the join that commits an

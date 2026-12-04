@@ -18,6 +18,9 @@ case in ``context``; a receiver reads the participant or case from the
 history and the case from ``context``, with no shim for the old forms.
 """
 
+from collections.abc import Callable
+from typing import Any
+
 import pytest
 
 from test.support.objects import make
@@ -43,7 +46,7 @@ _PARTICIPANT = "https://vultron.example/cases/1/participants/vendor"
 
 
 @pytest.mark.spec("VAM-08-004")
-def test_a_participant_status_names_its_history_and_case():
+def test_a_participant_status_names_its_history_and_case() -> None:
     activity = add_status_to_participant().model_copy(
         update={"ledger_position": _TAIL}
     )
@@ -58,7 +61,7 @@ def test_a_participant_status_names_its_history_and_case():
 
 
 @pytest.mark.spec("VAM-08-002")
-def test_a_case_status_names_its_history_and_case():
+def test_a_case_status_names_its_history_and_case() -> None:
     activity = add_status_to_case().model_copy(
         update={"ledger_position": _TAIL}
     )
@@ -73,7 +76,7 @@ def test_a_case_status_names_its_history_and_case():
 @pytest.mark.parametrize(
     "example", [add_status_to_case, add_status_to_participant]
 )
-def test_the_old_form_has_no_semantics(example):
+def test_the_old_form_has_no_semantics(example: Callable[..., Any]) -> None:
     """A status added to the record itself, not its history, has no
     context and so matches no status pattern: there is no shim."""
     old = as_Add.model_validate(
@@ -86,7 +89,7 @@ def test_the_old_form_has_no_semantics(example):
     }
 
 
-def test_a_participant_status_to_a_record_reads_no_participant():
+def test_a_participant_status_to_a_record_reads_no_participant() -> None:
     """A target that is no status history names no participant, so the
     received tree refuses the Add as incomplete."""
     activity = add_status_to_participant()
@@ -109,7 +112,7 @@ def _activity_class(semantics: MessageSemantics) -> type:
 
 
 @pytest.mark.parametrize(
-    "target,context,reason",
+    ("target", "context", "reason"),
     [
         (_PARTICIPANT, _CASE, "must be a status history"),
         (_HISTORY, None, "must name its one case"),
@@ -120,7 +123,9 @@ def _activity_class(semantics: MessageSemantics) -> type:
         ),
     ],
 )
-def test_a_participant_status_add_refuses_a_bad_shape(target, context, reason):
+def test_a_participant_status_add_refuses_a_bad_shape(
+    target: str, context: list[str] | str | None, reason: str
+) -> None:
     from pydantic import ValidationError
 
     _AddStatusToParticipantActivity = _activity_class(
@@ -137,7 +142,7 @@ def test_a_participant_status_add_refuses_a_bad_shape(target, context, reason):
         )
 
 
-def test_a_case_status_add_refuses_another_cases_history():
+def test_a_case_status_add_refuses_another_cases_history() -> None:
     from pydantic import ValidationError
 
     _AddStatusToCaseActivity = _activity_class(

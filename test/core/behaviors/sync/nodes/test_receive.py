@@ -14,12 +14,15 @@ from test.core.behaviors.sync.nodes.conftest import (
 )
 from test.support.act_runner import run_tree
 from test.support.inbox_replay import archive_event
+from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
+from vultron.core.behaviors.bridge import BTBridge
 from vultron.core.behaviors.sync.nodes import (
     BufferOutOfOrderEntryNode,
     CheckHashMatchesNode,
     CheckHashOrRejectOnMismatchNode,
     SendRejectLogEntryNode,
 )
+from vultron.core.models.actor import VultronService
 from vultron.core.ports.sync_activity import SyncActivityPort
 from vultron.core.services.held_ledger_announces import held_ledger_announces
 
@@ -27,7 +30,9 @@ _ZERO_HASH: str = "0" * 64  # arbitrary hash for test chains
 
 
 @pytest.mark.spec("SYNC-03-001")
-def test_check_hash_or_reject_on_mismatch_is_selector_with_condition_and_action():
+def test_check_hash_or_reject_on_mismatch_is_selector_with_condition_and_action() -> (
+    None
+):
     tree = CheckHashOrRejectOnMismatchNode(name="CheckHashOrRejectOnMismatch")
     assert tree.name == "CheckHashOrRejectOnMismatch"
     assert len(tree.children) == 2
@@ -44,8 +49,8 @@ def test_check_hash_or_reject_on_mismatch_is_selector_with_condition_and_action(
 
 @pytest.mark.spec("SYNC-03-001")
 def test_check_hash_matches_node_succeeds_when_hash_matches(
-    bridge, case_actor
-):
+    bridge: BTBridge, case_actor: VultronService
+) -> None:
     entry = _make_entry(0)
     event = _make_event(entry, actor_id=case_actor.id_)
 
@@ -62,7 +67,9 @@ def test_check_hash_matches_node_succeeds_when_hash_matches(
 
 @pytest.mark.spec("SYNC-03-001")
 @pytest.mark.spec("RF-08-004")
-def test_send_reject_log_entry_node_sends_reject(bridge, case_actor):
+def test_send_reject_log_entry_node_sends_reject(
+    bridge: BTBridge, case_actor: VultronService
+) -> None:
     entry = _make_entry(1, "deadbeef" * 8)
     event = _make_event(entry, actor_id=case_actor.id_)
     sync_port = MagicMock(spec=SyncActivityPort)
@@ -85,8 +92,8 @@ def test_send_reject_log_entry_node_sends_reject(bridge, case_actor):
 
 @pytest.mark.spec("RF-08-004")
 def test_send_reject_log_entry_node_refuses_an_announce_with_no_id(
-    bridge, case_actor
-):
+    bridge: BTBridge, case_actor: VultronService
+) -> None:
     """With no Announce id there is nothing for ``inReplyTo`` to name."""
     entry = _make_entry(1, "deadbeef" * 8)
     event = _make_event(entry, actor_id=case_actor.id_).model_copy(
@@ -109,7 +116,9 @@ def test_send_reject_log_entry_node_refuses_an_announce_with_no_id(
 
 
 @pytest.mark.spec("SYNC-03-001")
-def test_check_hash_or_reject_on_mismatch_sends_reject(bridge, case_actor):
+def test_check_hash_or_reject_on_mismatch_sends_reject(
+    bridge: BTBridge, case_actor: VultronService
+) -> None:
     entry = _make_entry(1, "deadbeef" * 8)
     event = _make_event(entry, actor_id=case_actor.id_)
     sync_port = MagicMock(spec=SyncActivityPort)
@@ -131,8 +140,8 @@ def test_check_hash_or_reject_on_mismatch_sends_reject(bridge, case_actor):
 
 @pytest.mark.spec("SYNC-03-001")
 def test_check_hash_or_reject_on_mismatch_short_circuits_on_match(
-    bridge, case_actor
-):
+    bridge: BTBridge, case_actor: VultronService
+) -> None:
     entry = _make_entry(0)
     event = _make_event(entry, actor_id=case_actor.id_)
     sync_port = MagicMock(spec=SyncActivityPort)
@@ -158,8 +167,11 @@ class TestBufferOutOfOrderEntryNode:
     @pytest.mark.spec("SYNC-14-001")
     @pytest.mark.spec("SYNC-14-002")
     def test_holds_the_announce_of_a_genuine_forward_gap(
-        self, bridge, datalayer, case_actor
-    ):
+        self,
+        bridge: BTBridge,
+        datalayer: SqliteDataLayer,
+        case_actor: VultronService,
+    ) -> None:
         """An entry two indices ahead of the tail is a forward gap: its
         received Announce is held → SUCCESS."""
         # tail_index=0; entry at log_index=2 is a forward gap (> tail+1).
@@ -180,7 +192,12 @@ class TestBufferOutOfOrderEntryNode:
         assert held.activity_id == event.activity_id
 
     @pytest.mark.spec("SYNC-14-001")
-    def test_does_not_hold_at_tail_entry(self, bridge, datalayer, case_actor):
+    def test_does_not_hold_at_tail_entry(
+        self,
+        bridge: BTBridge,
+        datalayer: SqliteDataLayer,
+        case_actor: VultronService,
+    ) -> None:
         """An entry at log_index == tail_index + 1 is not a forward gap — FAILURE."""
         # tail_index=0; entry at log_index=1 is the expected next, not a gap.
         entry = _make_entry(1, "deadbeef" * 8)
@@ -200,8 +217,11 @@ class TestBufferOutOfOrderEntryNode:
 
     @pytest.mark.spec("SYNC-14-005")
     def test_returns_failure_when_no_tail_index(
-        self, bridge, datalayer, case_actor
-    ):
+        self,
+        bridge: BTBridge,
+        datalayer: SqliteDataLayer,
+        case_actor: VultronService,
+    ) -> None:
         """Without a tail index on the blackboard there is no gap to measure."""
         entry = _make_entry(5, "deadbeef" * 8)
         event = _make_event(entry, actor_id=case_actor.id_)

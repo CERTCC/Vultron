@@ -14,6 +14,8 @@
 #  Carnegie Mellon®, CERT® and CERT Coordination Center® are registered in the
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
 
+from typing import Any
+
 from vultron.core.case_states.patterns.base import compile_patterns
 from vultron.core.case_states.patterns.cvss31 import cvss_31 as cvss
 from vultron.core.case_states.patterns.embargo import embargo_viability
@@ -45,7 +47,12 @@ INFO = compile_patterns(_INFO)
 
 
 @ensure_valid_pattern
-def info(state, include_ssvc=True, include_cvss=True, include_vep=True):
+def info(
+    state: str,
+    include_ssvc: bool = True,
+    include_cvss: bool = True,
+    include_vep: bool = True,
+) -> list[Any]:
     information = []
     for _re, inf in INFO.items():
         if _re.match(state):
@@ -62,7 +69,7 @@ def info(state, include_ssvc=True, include_cvss=True, include_vep=True):
     return unique_enum_list(information)
 
 
-def main():
+def main() -> None:
     for state in valid_states():
         print(f"# {state} #")
 

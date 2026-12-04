@@ -12,7 +12,7 @@ from test.support.case_owner import (
 from test.support.embargo_register import register
 from test.support.objects import make
 from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
-from vultron.core.behaviors.bridge import BTBridge
+from vultron.core.behaviors.bridge import BTBridge, BTExecutionResult
 from vultron.core.behaviors.case.nodes.carried_snapshot import (
     HoldCarriedEmbargoNode,
     StoreEmbeddedParticipantsNode,
@@ -49,11 +49,15 @@ def _participant() -> as_CaseParticipant:
     )
 
 
-def _run(dl, node: py_trees.behaviour.Behaviour):
+def _run(
+    dl: SqliteDataLayer, node: py_trees.behaviour.Behaviour
+) -> BTExecutionResult:
     return run_tree(BTBridge(datalayer=dl), tree=node, actor_id=_RECEIVER)
 
 
-def test_inline_participants_are_stored_as_their_own_records(dl):
+def test_inline_participants_are_stored_as_their_own_records(
+    dl: SqliteDataLayer,
+) -> None:
     participant = _participant()
     case = as_VulnerabilityCase.model_construct(
         **CONSTRUCTED_CASE_OWNERSHIP,
@@ -68,7 +72,9 @@ def test_inline_participants_are_stored_as_their_own_records(dl):
     assert dl.read(participant.id_) is not None
 
 
-def test_a_case_naming_an_unheld_embargo_is_refused(dl):
+def test_a_case_naming_an_unheld_embargo_is_refused(
+    dl: SqliteDataLayer,
+) -> None:
     case = make(
         as_VulnerabilityCase,
         attributed_to=CASE_OWNER_ID,
@@ -84,7 +90,7 @@ def test_a_case_naming_an_unheld_embargo_is_refused(dl):
     assert "EMB-18-003" in node.feedback_message
 
 
-def test_a_case_naming_no_embargo_passes(dl):
+def test_a_case_naming_no_embargo_passes(dl: SqliteDataLayer) -> None:
     case = make(
         as_VulnerabilityCase,
         attributed_to=CASE_OWNER_ID,
@@ -101,7 +107,7 @@ def _node_types(tree: py_trees.behaviour.Behaviour) -> list[type]:
     return [type(n) for n in tree.iterate()]
 
 
-def test_engage_tree_reads_no_snapshot():
+def test_engage_tree_reads_no_snapshot() -> None:
     """A Join names its case and carries no snapshot (ADR-0165).
 
     So the Engage tree has no node that checks, holds or stores anything

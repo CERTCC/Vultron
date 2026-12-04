@@ -30,6 +30,7 @@ from __future__ import annotations
 
 import ast
 import time
+from collections.abc import Iterator
 from datetime import timedelta
 from pathlib import Path
 
@@ -136,7 +137,7 @@ def _written(*keys: str) -> dict[str, object]:
 
 
 @pytest.fixture(autouse=True)
-def _clean_blackboard():
+def _clean_blackboard() -> Iterator[None]:
     py_trees.blackboard.Blackboard.clear()
     yield
     py_trees.blackboard.Blackboard.clear()

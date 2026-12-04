@@ -53,8 +53,8 @@ def advice_app() -> AppTest:
 
 
 def test_the_bands_are_shown_in_order_with_the_unhelpful_one_collapsed(
-    advice_app,
-):
+    advice_app: AppTest,
+) -> None:
     """AC-1: harm-free, trade-off, then the unhelpful band as a closed
     group the analyst can open."""
     at = advice_app
@@ -75,7 +75,9 @@ def test_the_bands_are_shown_in_order_with_the_unhelpful_one_collapsed(
     assert headings == ["Move advice", "Moves with no band"]
 
 
-def test_each_shaded_band_is_filled_by_layer_and_marks_top_moves(advice_app):
+def test_each_shaded_band_is_filled_by_layer_and_marks_top_moves(
+    advice_app: AppTest,
+) -> None:
     """AC-2: the harm-free and trade-off rows carry their shades; the
     unhelpful band has neither shade nor mark."""
     at = advice_app
@@ -90,7 +92,9 @@ def test_each_shaded_band_is_filled_by_layer_and_marks_top_moves(advice_app):
     assert not unhelpful.HasField("styler")
 
 
-def test_the_page_shows_the_marks_help_text_and_harm_note(advice_app):
+def test_the_page_shows_the_marks_help_text_and_harm_note(
+    advice_app: AppTest,
+) -> None:
     """AC-3, AC-4, AC-5: the leading mark, the help text and the note on
     negative shifts, each vendor's harm, and the domination message."""
     at = advice_app
@@ -104,7 +108,9 @@ def test_the_page_shows_the_marks_help_text_and_harm_note(advice_app):
 
 
 @pytest.mark.spec("SHD-03-003", "SHD-03-004")
-def test_each_shaded_band_shows_a_legend_in_its_rows_shades(advice_app):
+def test_each_shaded_band_shows_a_legend_in_its_rows_shades(
+    advice_app: AppTest,
+) -> None:
     """#6673 AC-1, AC-2: one legend under each shaded band's title, labelled
     at both ends, its cells the band's own layer shades and holding each
     row's shade; the help text is shown and no caption says "darkest"."""
@@ -123,16 +129,20 @@ def test_each_shaded_band_shows_a_legend_in_its_rows_shades(advice_app):
     }
     for heading in ("Harm-free", "Trade-off"):
         legend = markdowns[markdowns.index(f"**{heading}**") + 1]
-        assert LEGEND_BETTER in legend and LEGEND_DOMINATED in legend
+        assert LEGEND_BETTER in legend
+        assert LEGEND_DOMINATED in legend
         assert legend.index(LEGEND_BETTER) < legend.index(LEGEND_DOMINATED)
         cells = BACKGROUND.findall(legend)
         assert cells == [s.background for s in expected[heading].legend]
         styles = page_frame(at, heading).proto.arrow_data.styler.styles
         row_backgrounds = set(BACKGROUND.findall(styles))
-        assert row_backgrounds and row_backgrounds <= set(cells)
+        assert row_backgrounds
+        assert row_backgrounds <= set(cells)
 
 
-def test_the_moves_with_no_band_are_listed_with_why(advice_app):
+def test_the_moves_with_no_band_are_listed_with_why(
+    advice_app: AppTest,
+) -> None:
     """AC-6: each unbanded move, with its reason."""
     unbanded = page_table(advice_app, "Moves with no band")
     assert CHANCE_EVENT in unbanded["Why no band"].tolist()

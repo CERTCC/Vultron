@@ -134,7 +134,7 @@ class _ThreatTerminationSkipConditionNode(DataLayerConditionWithPorts):
         case_id: str | None,
         name: str | None = None,
         use_datalayer_fallback: bool = False,
-    ):
+    ) -> None:
         super().__init__(name=name or self.__class__.__name__)
         self.status_obj = status_obj
         self.case_id = case_id
@@ -150,10 +150,7 @@ class _ThreatTerminationSkipConditionNode(DataLayerConditionWithPorts):
         case_obj = self.datalayer.read_case(self.case_id)
         if case_obj is None:
             return None
-        try:
-            return case_obj.current_status
-        except ValueError, IndexError:
-            return None
+        return case_obj.current_status_or_none
 
     def _threat_present(self) -> bool:
         """Return True if pxa state has at least one of P, X, or A set."""
@@ -229,7 +226,7 @@ class ThreatTerminationBranchNode(py_trees.composites.Selector):
         case_id: str | None,
         name: str | None = None,
         use_datalayer_fallback: bool = False,
-    ):
+    ) -> None:
         super().__init__(name=name or self.__class__.__name__, memory=False)
         result_out: dict[str, object] = {}
         # The signals of the triggering status when it names them; else the

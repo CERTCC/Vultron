@@ -118,13 +118,13 @@ class TestRegistration:
     """The scenario is discoverable, in the PR set, and where the spec says."""
 
     @pytest.mark.spec("DEMOMA-20-004")
-    def test_registered_as_rcv_embargo_in_the_pr_set(self):
+    def test_registered_as_rcv_embargo_in_the_pr_set(self) -> None:
         registered = {s.name: s for s in discover_scenarios()}
         assert "rcv-embargo" in registered
         assert registered["rcv-embargo"].in_pr_set is True
 
     @pytest.mark.spec("DEMOMA-20-015")
-    def test_roles_follow_the_scenario_role_naming(self):
+    def test_roles_follow_the_scenario_role_naming(self) -> None:
         assert [r.name for r in demo.ROLES] == [
             "reporter",
             "coordinator",
@@ -133,13 +133,13 @@ class TestRegistration:
         ]
 
     @pytest.mark.spec("DEMOMA-20-001")
-    def test_module_lives_at_the_specified_path(self):
+    def test_module_lives_at_the_specified_path(self) -> None:
         assert demo.__file__.endswith(
             "vultron/demo/scenario/rcv_embargo_demo.py"
         )
 
     @pytest.mark.spec("DEMOCI-11-019")
-    def test_the_registered_path_is_read_off_the_story(self):
+    def test_the_registered_path_is_read_off_the_story(self) -> None:
         """The registry holds the path this scenario's story chooses.
 
         Compared against the story object rather than against a literal, which
@@ -155,11 +155,13 @@ class TestStoryPath:
 
     @pytest.mark.spec("DEMOCI-11-019")
     @pytest.mark.spec("DEMOMA-17-002")
-    def test_the_story_walks_the_path_the_scenario_declared(self):
+    def test_the_story_walks_the_path_the_scenario_declared(self) -> None:
         assert demo.STORY.path == EXPECTED_PATH
 
     @pytest.mark.spec("DEMOMA-17-001", "DEMOMA-17-003")
-    def test_the_story_opens_with_the_shared_prefix_objects_items(self):
+    def test_the_story_opens_with_the_shared_prefix_objects_items(
+        self,
+    ) -> None:
         """The opening is the prefix *object*, not a copy of its steps.
 
         Identity of the whole shared stretch, item by item: a sibling that
@@ -174,7 +176,7 @@ class TestStoryPath:
 
     @pytest.mark.spec("DEMOMA-20-007")
     @pytest.mark.spec("DEMOMA-20-008")
-    def test_the_fragments_run_in_the_specified_order(self):
+    def test_the_fragments_run_in_the_specified_order(self) -> None:
         """DEMOMA-20-007's order, with its EM assertion after each act.
 
         Each ``embargo_*`` fragment is the assertion DEMOMA-20-008 asks for
@@ -216,7 +218,7 @@ class TestCliOptionSurface:
             "--vendor-id",
         ],
     )
-    def test_the_option_is_offered(self, option: str):
+    def test_the_option_is_offered(self, option: str) -> None:
         result = CliRunner().invoke(demo_cli, ["rcv-embargo", "--help"])
         assert result.exit_code == 0, result.output
         assert option in result.output
@@ -236,7 +238,7 @@ class TestTheSharedEmbargoOpening:
 
     @pytest.mark.spec("EP-04-001")
     @pytest.mark.spec("DEMOMA-20-008")
-    def test_the_case_opens_under_the_default_embargo(self):
+    def test_the_case_opens_under_the_default_embargo(self) -> None:
         """EM.ACTIVE before anyone proposes, read on the canonical case."""
         state = _opened_state()
 
@@ -255,7 +257,7 @@ class TestTheSharedEmbargoOpening:
     @pytest.mark.spec("EP-09-001")
     @pytest.mark.spec("DEMOMA-20-014")
     @pytest.mark.spec("DEMOMA-20-008")
-    def test_the_reporters_proposal_revises_the_default_embargo(self):
+    def test_the_reporters_proposal_revises_the_default_embargo(self) -> None:
         """The relayed proposal takes effect, and the revision is kept.
 
         ``EM.ACTIVE`` alone cannot tell the revision from the embargo it
@@ -296,7 +298,7 @@ class TestTheSharedEmbargoOpening:
         assert not _demo_failures
 
     @pytest.mark.spec("DEMOMA-20-008")
-    def test_a_proposal_that_took_no_effect_keeps_nothing(self):
+    def test_a_proposal_that_took_no_effect_keeps_nothing(self) -> None:
         """An unchanged embargo is a recorded failure, not a revision.
 
         The fragment keeps nothing, which is how the fragments that end the
@@ -319,7 +321,7 @@ class TestTheSharedEmbargoOpening:
             state.kept(PROPOSED_EMBARGO)
 
     @pytest.mark.spec("DEMOCI-01-003")
-    def test_a_missed_em_state_is_recorded_not_raised(self):
+    def test_a_missed_em_state_is_recorded_not_raised(self) -> None:
         """A failed EM assertion lands in the accumulator, not as a raise."""
         state = _opened_state()
 
@@ -342,7 +344,7 @@ class TestTheDeliberateTermination:
     """The fix leaves the embargo alone; the Coordinator then ends it."""
 
     @pytest.mark.spec("DEMOMA-20-008")
-    def test_the_fix_being_ready_leaves_the_embargo_active(self):
+    def test_the_fix_being_ready_leaves_the_embargo_active(self) -> None:
         state = _opened_state()
 
         with patch.object(embargo_story, "wait_for_case_em_state") as em_wait:
@@ -353,7 +355,7 @@ class TestTheDeliberateTermination:
 
     @pytest.mark.spec("DEMOMA-20-003")
     @pytest.mark.spec("DEMOMA-20-008")
-    def test_the_coordinator_ends_the_embargo_in_force(self):
+    def test_the_coordinator_ends_the_embargo_in_force(self) -> None:
         """The owner terminates, and canonical plus replicas read EM.EXITED."""
         state = _opened_state()
         state.keep(PROPOSED_EMBARGO, "urn:embargo:revised")
@@ -383,7 +385,7 @@ class TestTheDeliberateTermination:
         assert not _demo_failures
 
     @pytest.mark.spec("DEMOCI-01-007")
-    def test_ending_an_embargo_no_fragment_kept_raises(self):
+    def test_ending_an_embargo_no_fragment_kept_raises(self) -> None:
         """Without the revision there is nothing to end, so the story stops.
 
         This is what the old nested ``demo_gate`` did: a failed proposal
@@ -405,7 +407,7 @@ class TestTheDeliberateTermination:
         em_wait.assert_not_called()
 
     @pytest.mark.spec("DEMOMA-20-008")
-    def test_publication_keeps_the_embargo_exited(self):
+    def test_publication_keeps_the_embargo_exited(self) -> None:
         state = _opened_state()
 
         with patch.object(embargo_story, "wait_for_case_em_state") as em_wait:
@@ -414,7 +416,7 @@ class TestTheDeliberateTermination:
         assert _states_asserted(em_wait) == [EM.EXITED]
 
     @pytest.mark.spec("DEMOMA-20-008")
-    def test_closure_keeps_the_embargo_exited(self):
+    def test_closure_keeps_the_embargo_exited(self) -> None:
         state = _opened_state()
 
         with patch.object(embargo_story, "wait_for_case_em_state") as em_wait:
@@ -426,7 +428,7 @@ class TestTheDeliberateTermination:
 class TestTheScenarioRunsItsOwnStory:
     """``run_rcv_embargo_demo`` hands ``run_story`` its name and its story."""
 
-    def test_the_run_plays_this_scenarios_story(self):
+    def test_the_run_plays_this_scenarios_story(self) -> None:
         played: list[tuple[str, object]] = []
 
         with patch.object(

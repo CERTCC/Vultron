@@ -23,6 +23,8 @@ True multi-container isolation is validated by the acceptance test runnable via:
 
 import importlib
 import json
+from collections.abc import Iterator
+from typing import Any
 from unittest.mock import MagicMock
 
 import pytest
@@ -51,7 +53,7 @@ def base(client: TestClient) -> str:
 
 
 @pytest.fixture(scope="module", autouse=True)
-def patch_datalayer_call(client: TestClient, base: str):
+def patch_datalayer_call(client: TestClient, base: str) -> Iterator[None]:
     """Patch DataLayerClient.call at the class level for all tests in this module."""
     mp = MonkeyPatch()
     try:
@@ -72,7 +74,7 @@ def patch_datalayer_call(client: TestClient, base: str):
 class TestSeedContainersRcv:
     """Test that seeding creates actors on all three containers."""
 
-    def test_seed_creates_all_three_actors(self, base: str):
+    def test_seed_creates_all_three_actors(self, base: str) -> None:
         reporter, coordinator, vendor = seeding.seed_containers_rcv(
             reporter_client=make_client(base),
             coordinator_client=make_client(base),
@@ -85,7 +87,7 @@ class TestSeedContainersRcv:
         assert vendor.id_ is not None
         assert vendor.name == "Vendor"
 
-    def test_seed_registers_cross_container_peers(self, base: str):
+    def test_seed_registers_cross_container_peers(self, base: str) -> None:
         reporter_client = make_client(base)
 
         seeding.seed_containers_rcv(
@@ -100,7 +102,7 @@ class TestSeedContainersRcv:
         assert "Coordinator" in actor_names
         assert "Vendor" in actor_names
 
-    def test_seed_with_deterministic_ids(self, base: str):
+    def test_seed_with_deterministic_ids(self, base: str) -> None:
         reporter_id = f"{base}/actors/reporter-rcv-det-test"
         coordinator_id = f"{base}/actors/coordinator-rcv-det-test"
         vendor_id = f"{base}/actors/vendor-rcv-det-test"
@@ -148,7 +150,9 @@ class TestFindCaseInviteForActor:
     CASE_ID = "urn:uuid:case-1"
     INVITEE_ID = "http://vendor:7999/api/v2/actors/vendor"
 
-    def _invite(self, case, invitee):
+    def _invite(
+        self, case: dict[str, str] | str, invitee: dict[str, str] | str
+    ) -> dict[str, Any]:
         """``Invite(<case preview>)[target=<invitee>]`` (ADR-0205); *case*
         is the case's id, or a mapping carrying it."""
         case_id = case["id"] if isinstance(case, dict) else case
@@ -167,7 +171,7 @@ class TestFindCaseInviteForActor:
             "target": invitee,
         }
 
-    def test_matches_invite_with_an_inline_invitee(self):
+    def test_matches_invite_with_an_inline_invitee(self) -> None:
         client = MagicMock()
         client.get.return_value = _archived(
             {
@@ -184,7 +188,7 @@ class TestFindCaseInviteForActor:
         )
         assert result == "urn:uuid:invite-1"
 
-    def test_matches_invite_naming_its_invitee_by_uri(self):
+    def test_matches_invite_naming_its_invitee_by_uri(self) -> None:
         client = MagicMock()
         client.get.return_value = _archived(
             {"urn:uuid:invite-2": self._invite(self.CASE_ID, self.INVITEE_ID)}
@@ -197,7 +201,7 @@ class TestFindCaseInviteForActor:
         )
         assert result == "urn:uuid:invite-2"
 
-    def test_ignores_invite_for_other_case(self):
+    def test_ignores_invite_for_other_case(self) -> None:
         client = MagicMock()
         client.get.return_value = _archived(
             {
@@ -215,7 +219,7 @@ class TestFindCaseInviteForActor:
                 poll_interval=0.05,
             )
 
-    def test_ignores_invite_for_other_actor(self):
+    def test_ignores_invite_for_other_actor(self) -> None:
         client = MagicMock()
         client.get.return_value = _archived(
             {
@@ -233,7 +237,7 @@ class TestFindCaseInviteForActor:
                 poll_interval=0.05,
             )
 
-    def test_ignores_non_invite_activities(self):
+    def test_ignores_non_invite_activities(self) -> None:
         client = MagicMock()
         client.get.return_value = _archived(
             {
@@ -262,42 +266,42 @@ class TestFindCaseInviteForActor:
 class TestRcvCliCommand:
     """Test that the 'rcv' CLI sub-command is registered and reachable."""
 
-    def test_rcv_command_exists(self):
+    def test_rcv_command_exists(self) -> None:
         runner = CliRunner()
         result = runner.invoke(main, ["rcv", "--help"])
         assert result.exit_code == 0, result.output
 
-    def test_rcv_command_skip_health_check_option(self):
+    def test_rcv_command_skip_health_check_option(self) -> None:
         runner = CliRunner()
         result = runner.invoke(main, ["rcv", "--help"])
         assert "--skip-health-check" in result.output
 
-    def test_rcv_command_reporter_url_option(self):
+    def test_rcv_command_reporter_url_option(self) -> None:
         runner = CliRunner()
         result = runner.invoke(main, ["rcv", "--help"])
         assert "--reporter-url" in result.output
 
-    def test_rcv_command_coordinator_url_option(self):
+    def test_rcv_command_coordinator_url_option(self) -> None:
         runner = CliRunner()
         result = runner.invoke(main, ["rcv", "--help"])
         assert "--coordinator-url" in result.output
 
-    def test_rcv_command_vendor_url_option(self):
+    def test_rcv_command_vendor_url_option(self) -> None:
         runner = CliRunner()
         result = runner.invoke(main, ["rcv", "--help"])
         assert "--vendor-url" in result.output
 
-    def test_rcv_command_reporter_id_option(self):
+    def test_rcv_command_reporter_id_option(self) -> None:
         runner = CliRunner()
         result = runner.invoke(main, ["rcv", "--help"])
         assert "--reporter-id" in result.output
 
-    def test_rcv_command_coordinator_id_option(self):
+    def test_rcv_command_coordinator_id_option(self) -> None:
         runner = CliRunner()
         result = runner.invoke(main, ["rcv", "--help"])
         assert "--coordinator-id" in result.output
 
-    def test_rcv_command_vendor_id_option(self):
+    def test_rcv_command_vendor_id_option(self) -> None:
         runner = CliRunner()
         result = runner.invoke(main, ["rcv", "--help"])
         assert "--vendor-id" in result.output

@@ -52,14 +52,14 @@ _CONFIRMATION = [
 ]
 
 
-def test_case_status_scope_allows_a_participant_confirmation():
+def test_case_status_scope_allows_a_participant_confirmation() -> None:
     assert (
         status_entry_faults(_CONFIRMATION, repeat_types=CASE_STATUS_TYPES)
         == []
     )
 
 
-def test_demo_scope_flags_a_participant_confirmation():
+def test_demo_scope_flags_a_participant_confirmation() -> None:
     faults = status_entry_faults(
         iter(_CONFIRMATION), repeat_types=STATUS_SEMANTIC_TYPES
     )

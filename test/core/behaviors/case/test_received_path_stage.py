@@ -106,7 +106,9 @@ _RULE = SenderRule.to_case_manager(SenderEntitlementKind.CASE_OWNER)
 _CONTEXT = SenderCheckContext(sender_id=OWNER_ID, case_id=CASE_ID)
 
 
-def _participant(suffix: str, actor_id: str, *roles: CVDRole):
+def _participant(
+    suffix: str, actor_id: str, *roles: CVDRole
+) -> CaseParticipant:
     return make(
         CaseParticipant,
         id_=f"{CASE_ID}/participants/{suffix}",

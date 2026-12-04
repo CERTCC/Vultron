@@ -41,10 +41,12 @@ Regression coverage:
 Per issue #758 AC-1, AC-3; issue #4851.
 """
 
-from typing import cast
+from collections.abc import Callable
+from typing import Any, cast
 
 import py_trees
 import pytest
+from py_trees.behaviour import Behaviour
 from py_trees.common import Status
 
 from test.core.use_cases.received.conftest import (
@@ -66,7 +68,7 @@ from vultron.adapters.driven.trigger_activity_adapter import (
 from vultron.adapters.driven.wire_render.as2 import As2WireRenderAdapter
 from vultron.core.behaviors.act_key_scope import with_act_keys
 from vultron.core.behaviors.act_keys import CASE_ID as CASE_KEY
-from vultron.core.behaviors.bridge import BTBridge
+from vultron.core.behaviors.bridge import BTBridge, BTExecutionResult
 from vultron.core.behaviors.case.nodes.carried_object_case import (
     CarriedObjectInTargetCaseNode,
 )
@@ -127,6 +129,7 @@ from vultron.wire.as2.factories import (
     add_log_entry_activity,
     add_status_to_case_activity,
 )
+from vultron.wire.as2.vocab.base.objects.activities.transitive import as_Add
 from vultron.wire.as2.vocab.objects.case_ledger_entry import (
     as_CaseLedgerEntry as WireCaseLedgerEntry,
 )
@@ -178,7 +181,7 @@ def _from_manager(
     status: as_CaseStatus,
     target: str | as_VulnerabilityCase = CASE_ID,
     replica_id: str = ACTOR_ID,
-):
+) -> as_Add:
     """The CASE_MANAGER's ``Add(CaseStatus)``, addressed to *replica_id*."""
     return add_status_to_case_activity(
         status,
@@ -193,7 +196,7 @@ def _run_at_replica(
     dl: SqliteDataLayer,
     event: AddCaseStatusToCaseReceivedEvent,
     tree: py_trees.behaviour.Behaviour | None = None,
-):
+) -> tuple[BTExecutionResult, Behaviour]:
     """Run *tree* (default: the AddCaseStatus tree for *event*) at the replica.
 
     Returns ``(result, tree)``.
@@ -231,13 +234,13 @@ def _status_ids(dl: SqliteDataLayer) -> list[str | None]:
 
 
 @pytest.fixture
-def dl():
+def dl() -> SqliteDataLayer:
     # The node-level tests below run as ACTOR_ID, so this is ACTOR_ID's store.
     return SqliteDataLayer("sqlite:///:memory:", actor_id=ACTOR_ID)
 
 
 @pytest.fixture
-def bridge(dl):
+def bridge(dl: SqliteDataLayer) -> BTBridge:
     return BTBridge(
         datalayer=dl,
         wire_render_port=As2WireRenderAdapter(),
@@ -246,7 +249,7 @@ def bridge(dl):
 
 
 @pytest.fixture
-def case():
+def case() -> VulnerabilityCase:
     # ACTOR_ID's replica of a case the CASE_MANAGER holds; attributed_to
     # seeds the CLP-08 genesis.
     return make(
@@ -258,12 +261,14 @@ def case():
 
 
 @pytest.fixture
-def status_obj():
+def status_obj() -> CaseStatus:
     return make(as_CaseStatus, id_=STATUS_ID, context=CASE_ID)
 
 
 @pytest.fixture
-def populated_dl(dl, case, status_obj):
+def populated_dl(
+    dl: SqliteDataLayer, case: VulnerabilityCase, status_obj: CaseStatus
+) -> SqliteDataLayer:
     seed_case_manager_participant(dl, case, CASE_MANAGER_ID)
     seed_case_participant(dl, case, ACTOR_ID)
     dl.create(case)
@@ -272,7 +277,7 @@ def populated_dl(dl, case, status_obj):
 
 
 @pytest.fixture
-def populated_bridge(populated_dl):
+def populated_bridge(populated_dl: SqliteDataLayer) -> BTBridge:
     return BTBridge(
         datalayer=populated_dl,
         wire_render_port=As2WireRenderAdapter(),
@@ -286,7 +291,7 @@ def populated_bridge(populated_dl):
 
 
 class TestCheckCaseStatusIdempotencyNode:
-    def test_new_status_succeeds(self, populated_bridge):
+    def test_new_status_succeeds(self, populated_bridge: BTBridge) -> None:
         """Status not yet in case → SUCCESS, Sequence should continue."""
         node = CheckCaseStatusIdempotencyNode(
             case_id=CASE_ID, status_id=STATUS_ID
@@ -294,11 +299,14 @@ class TestCheckCaseStatusIdempotencyNode:
         result = run_tree(populated_bridge, tree=node, actor_id=ACTOR_ID)
         assert result.status == Status.SUCCESS
 
-    def test_duplicate_status_fails_as_repeat(self, populated_dl):
+    def test_duplicate_status_fails_as_repeat(
+        self, populated_dl: SqliteDataLayer
+    ) -> None:
         """Status already present → FAILURE that the guard reports a repeat."""
         # Pre-load the status onto the case
         case = cast(as_VulnerabilityCase, populated_dl.read(CASE_ID))
         status = populated_dl.read(STATUS_ID)
+        assert isinstance(status, CaseStatus)
         case.case_statuses.append(status)
         populated_dl.save(case)
 
@@ -314,7 +322,7 @@ class TestCheckCaseStatusIdempotencyNode:
         assert result.status == Status.FAILURE
         assert node.failed_as_repeat
 
-    def test_case_not_found_fails(self, bridge):
+    def test_case_not_found_fails(self, bridge: BTBridge) -> None:
         """Case not in DataLayer → FAILURE (not idempotent sentinel)."""
         node = CheckCaseStatusIdempotencyNode(
             case_id="https://example.org/cases/nonexistent",
@@ -340,7 +348,7 @@ class TestCheckCaseStatusAcceptableNodeBug2704:
     a ledger entry for a status that could never be applied (CLP-10-009).
     """
 
-    def _build_dl(self):
+    def _build_dl(self) -> SqliteDataLayer:
         """Return a DataLayer with a case that has one CaseStatus already present."""
         from vultron.enums.roles import CVDRole
 
@@ -369,7 +377,7 @@ class TestCheckCaseStatusAcceptableNodeBug2704:
         return dl
 
     @pytest.mark.spec("CLP-10-009")
-    def test_guard_fails_when_status_unresolvable(self):
+    def test_guard_fails_when_status_unresolvable(self) -> None:
         """Guard returns FAILURE when status not in DL and fallback is None (#2704).
 
         This test FAILS on pre-fix code where the guard returned SUCCESS.
@@ -392,7 +400,9 @@ class TestCheckCaseStatusAcceptableNodeBug2704:
         )
 
     @pytest.mark.spec("CLP-10-009")
-    def test_unresolvable_status_produces_no_ledger_entry(self, make_payload):
+    def test_unresolvable_status_produces_no_ledger_entry(
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """Full tree: an unresolvable status fails a precondition guard
         before GuardedCommit → zero CaseLedgerEntries (#2704).
 
@@ -441,14 +451,16 @@ class TestCheckCaseStatusAcceptableNodeAbsentCaseId:
     """Guard returns SUCCESS immediately when case_id is absent (ARCH-15-001)."""
 
     @pytest.mark.spec("ARCH-15-001")
-    def test_none_case_id_returns_success(self, bridge):
+    def test_none_case_id_returns_success(self, bridge: BTBridge) -> None:
         """None case_id → SUCCESS (no case to look up; nothing to filter)."""
         node = CheckCaseStatusAcceptableNode(case_id=None, status_id=STATUS_ID)
         result = run_tree(bridge, tree=node, actor_id=ACTOR_ID)
         assert result.status == Status.SUCCESS
 
     @pytest.mark.spec("ARCH-15-001")
-    def test_empty_string_case_id_returns_success(self, bridge):
+    def test_empty_string_case_id_returns_success(
+        self, bridge: BTBridge
+    ) -> None:
         """Empty-string case_id → SUCCESS (no case to look up; nothing to filter)."""
         node = CheckCaseStatusAcceptableNode(case_id="", status_id=STATUS_ID)
         result = run_tree(bridge, tree=node, actor_id=ACTOR_ID)
@@ -463,7 +475,13 @@ class TestCheckCaseStatusAcceptableNodeAbsentCaseId:
 class TestCheckCaseStatusAcceptableNode:
     """The node accepts a CaseStatus as sent or refuses all of it."""
 
-    def _run(self, bridge, dl, case, asserted):
+    def _run(
+        self,
+        bridge: BTBridge,
+        dl: SqliteDataLayer,
+        case: VulnerabilityCase,
+        asserted: CaseStatus,
+    ) -> tuple[Status, str]:
         dl.create(case)
         dl.create(asserted)
         node = CheckCaseStatusAcceptableNode(
@@ -474,8 +492,8 @@ class TestCheckCaseStatusAcceptableNode:
 
     @pytest.mark.spec("RSH-09-005")
     def test_the_first_case_status_with_the_cases_em_is_accepted(
-        self, bridge, dl
-    ):
+        self, bridge: BTBridge, dl: SqliteDataLayer
+    ) -> None:
         """A case holding no status yet has no P/X/A to regress from."""
         case = make(
             as_VulnerabilityCase,
@@ -496,8 +514,8 @@ class TestCheckCaseStatusAcceptableNode:
 
     @pytest.mark.spec("RSH-09-005")
     def test_the_first_case_status_must_still_carry_the_cases_em(
-        self, bridge, dl
-    ):
+        self, bridge: BTBridge, dl: SqliteDataLayer
+    ) -> None:
         """The EM rule needs no prior status: the register derives it."""
         case = make(
             as_VulnerabilityCase,
@@ -518,7 +536,9 @@ class TestCheckCaseStatusAcceptableNode:
         assert "em: ACTIVE differs from the case's NONE" in message
 
     @pytest.mark.spec("RSH-09-005")
-    def test_the_cases_em_with_a_forward_pxa_is_accepted(self, bridge, dl):
+    def test_the_cases_em_with_a_forward_pxa_is_accepted(
+        self, bridge: BTBridge, dl: SqliteDataLayer
+    ) -> None:
         case = make(
             VulnerabilityCase,
             id_=CASE_ID,
@@ -536,7 +556,9 @@ class TestCheckCaseStatusAcceptableNode:
         assert status == Status.SUCCESS
 
     @pytest.mark.spec("RSH-09-005", "EH-07-001")
-    def test_every_refused_rule_is_named(self, bridge, dl):
+    def test_every_refused_rule_is_named(
+        self, bridge: BTBridge, dl: SqliteDataLayer
+    ) -> None:
         case = make(
             VulnerabilityCase,
             id_=CASE_ID,
@@ -568,7 +590,9 @@ class TestPxaRegressionRefusedWhole:
     """A P/X/A regression refuses the whole CaseStatus (RSH-09-005)."""
 
     @pytest.mark.spec("RSH-09-005", "CLP-10-009")
-    def test_a_pxa_regression_is_refused_whole(self, make_payload):
+    def test_a_pxa_regression_is_refused_whole(
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """A P/X/A regression with the case's EM refuses the whole status:
         the tree fails before GuardedCommit and nothing is committed.
 
@@ -617,8 +641,11 @@ class TestAddCaseStatusTreeSenderRule:
     @pytest.mark.spec("RSH-04-005")
     @pytest.mark.spec("HP-01-006")
     def test_a_participants_status_is_refused_at_a_replica(
-        self, populated_dl, make_payload, status_obj
-    ):
+        self,
+        populated_dl: SqliteDataLayer,
+        make_payload: Callable[..., Any],
+        status_obj: CaseStatus,
+    ) -> None:
         peer = "https://example.org/actors/peer"
         case = cast(VulnerabilityCase, populated_dl.read(CASE_ID))
         seed_case_participant(populated_dl, case, peer)
@@ -642,8 +669,8 @@ class TestAddCaseStatusTreeSenderRule:
     @pytest.mark.spec("PCR-03-001")
     @pytest.mark.spec("HP-01-006")
     def test_a_replica_with_no_case_manager_refuses_every_sender(
-        self, make_payload
-    ):
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """With no CASE_MANAGER on its case there is nobody to admit it from,
         so even a stranger's public-awareness status is refused by the sender
         guard, with nothing appended, committed or sent."""
@@ -681,7 +708,9 @@ class TestAddCaseStatusTreeSenderRule:
 
     @pytest.mark.spec("RSH-04-005")
     @pytest.mark.spec("HP-01-006")
-    def test_a_status_sent_to_the_case_manager_is_refused(self, make_payload):
+    def test_a_status_sent_to_the_case_manager_is_refused(
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """Not even the CASE_MANAGER's own: no sender is entitled at the
         CASE_MANAGER, so nothing is appended or committed."""
         case = make(
@@ -720,7 +749,9 @@ class TestAddCaseStatusTreeSenderRule:
 
     @pytest.mark.spec("RSH-04-005")
     @pytest.mark.spec("RSH-03-004")
-    def test_the_tree_has_no_effects(self, populated_dl, make_payload):
+    def test_the_tree_has_no_effects(
+        self, populated_dl: SqliteDataLayer, make_payload: Callable[..., Any]
+    ) -> None:
         """No append, teardown or CSB-18 note: a replica takes the status from
         the ledger fan-out (RSH-08-003) and the CASE_MANAGER declared it, so
         nothing is asked (RSH-03-004)."""
@@ -742,8 +773,11 @@ class TestAddCaseStatusTree:
     @pytest.mark.spec("RSH-04-005")
     @pytest.mark.spec("RSH-08-003")
     def test_happy_path_is_admitted_and_writes_nothing(
-        self, populated_dl, make_payload, status_obj
-    ):
+        self,
+        populated_dl: SqliteDataLayer,
+        make_payload: Callable[..., Any],
+        status_obj: CaseStatus,
+    ) -> None:
         """Full Sequence at a replica: the CASE_MANAGER's new status passes
         every guard, and the replica appends nothing — it takes the status
         from the ledger fan-out (RSH-08-003, PCR-03-001)."""
@@ -757,8 +791,12 @@ class TestAddCaseStatusTree:
 
     @pytest.mark.spec("HP-01-014")
     def test_idempotent_duplicate_reads_as_skipped(
-        self, populated_dl, make_payload, case, status_obj
-    ):
+        self,
+        populated_dl: SqliteDataLayer,
+        make_payload: Callable[..., Any],
+        case: VulnerabilityCase,
+        status_obj: CaseStatus,
+    ) -> None:
         """Duplicate status → BT FAILURE read as a repeat, so SKIPPED."""
         # Pre-load the status onto the case (use wire types for DL save)
         stored = cast(VulnerabilityCase, populated_dl.read(CASE_ID))
@@ -784,7 +822,9 @@ class TestAddCaseStatusTree:
         )
 
     @pytest.mark.spec("RSH-09-005")
-    def test_status_moving_em_alone_is_refused(self, make_payload):
+    def test_status_moving_em_alone_is_refused(
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """A status whose EM differs from the case's → refused; not appended.
 
         EM is derived from the embargo register and no status moves it
@@ -802,7 +842,7 @@ class TestAddCaseStatusTree:
             context=CASE_ID,
             em=EmDimension(state=EM.NONE),
         )
-        case.case_statuses.append(initial)  # type: ignore[arg-type]
+        case.case_statuses.append(initial)
         dl = _replica_store(case)
 
         bad_status = make(
@@ -826,7 +866,9 @@ class TestAddCaseStatusTree:
         assert updated_case.em_state == EM.NONE
 
     @pytest.mark.spec("CSB-17-012")
-    def test_px_ephemeral_a_event_rejected_no_ledger_write(self, make_payload):
+    def test_px_ephemeral_a_event_rejected_no_ledger_write(
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """Full tree rejects A-event from pX state; no ledger write (CSB-17-012, ISSUE-2524).
 
         When the current PXA state is pXa (exploit public, public unaware),
@@ -864,8 +906,8 @@ class TestAddCaseStatusTree:
 
     @pytest.mark.spec("RSH-09-005")
     def test_em_move_with_pxa_advance_refuses_the_whole_status(
-        self, make_payload
-    ):
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """EM move (NONE→PROPOSED) with a PXA advance → refused whole.
 
         A status never moves EM (ADR-0122), and accepting only its P/X/A
@@ -911,8 +953,10 @@ class TestAddCaseStatusTree:
 
     @pytest.mark.spec("RSH-09-005")
     def test_status_carrying_the_cases_em_passes_it(
-        self, make_payload, caplog
-    ):
+        self,
+        make_payload: Callable[..., Any],
+        caplog: pytest.LogCaptureFixture,
+    ) -> None:
         """An asserted EM identical to the case's is not refused (RSH-09-005)."""
         import logging
 
@@ -949,8 +993,10 @@ class TestAddCaseStatusTree:
     @pytest.mark.spec("RSH-09-005")
     @pytest.mark.spec("SL-03-001")
     def test_pxa_refusal_warning_names_case_id_not_status_id(
-        self, make_payload, caplog
-    ):
+        self,
+        make_payload: Callable[..., Any],
+        caplog: pytest.LogCaptureFixture,
+    ) -> None:
         """The refusal WARNING reports the case ID, with the status ID labelled.
 
         Bug #3039: the PXA refusal once filled the ``for case '%s'``
@@ -1017,9 +1063,9 @@ def _replica_with_status(
         attributed_to=CASE_MANAGER_ID,
     )
     if initial is not None:
-        case.case_statuses.append(initial)  # type: ignore[arg-type]
+        case.case_statuses.append(initial)
     if preload:
-        case.case_statuses.append(status_obj)  # type: ignore[arg-type]
+        case.case_statuses.append(status_obj)
     dl = _replica_store(case)
     dl.create(status_obj)
     return dl
@@ -1029,8 +1075,8 @@ class TestAddCaseStatusToCaseReceivedUseCase:
     @pytest.mark.spec("RSH-04-005")
     @pytest.mark.spec("RSH-08-003")
     def test_use_case_admits_the_managers_status_and_writes_nothing(
-        self, make_payload
-    ):
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """The CASE_MANAGER's status is admitted at a replica, which appends
         nothing: it takes the status from the ledger fan-out."""
         status_obj = make(as_CaseStatus, id_=STATUS_ID, context=CASE_ID)
@@ -1049,7 +1095,11 @@ class TestAddCaseStatusToCaseReceivedUseCase:
         assert STATUS_ID not in _status_ids(dl)
         assert dl.outbox_list() == []
 
-    def test_use_case_idempotent_logs_info(self, make_payload, caplog):
+    def test_use_case_idempotent_logs_info(
+        self,
+        make_payload: Callable[..., Any],
+        caplog: pytest.LogCaptureFixture,
+    ) -> None:
         """Duplicate status → SKIPPED; use case logs at INFO not WARNING."""
         import logging
 
@@ -1080,7 +1130,11 @@ class TestAddCaseStatusToCaseReceivedUseCase:
             "Should not WARNING for idempotent duplicate"
         )
 
-    def test_use_case_invalid_em_logs_warning(self, make_payload, caplog):
+    def test_use_case_invalid_em_logs_warning(
+        self,
+        make_payload: Callable[..., Any],
+        caplog: pytest.LogCaptureFixture,
+    ) -> None:
         """A status moving EM alone → REFUSED by the guards; WARNING logged."""
         import logging
 
@@ -1121,8 +1175,10 @@ class TestAddCaseStatusToCaseReceivedUseCase:
         assert STATUS_ID not in _status_ids(dl)
 
     def test_use_case_missing_status_id_logs_warning(
-        self, make_payload, caplog
-    ):
+        self,
+        make_payload: Callable[..., Any],
+        caplog: pytest.LogCaptureFixture,
+    ) -> None:
         """Missing status_id → the incomplete-activity tree refuses it.
 
         The check is the tree's guard, after the doors and intake, never a
@@ -1168,8 +1224,8 @@ class TestAddCaseStatusToCaseReceivedUseCase:
         ],
     )
     def test_a_case_status_added_to_another_history_is_refused(
-        self, make_payload, target
-    ):
+        self, make_payload: Callable[..., Any], target: str
+    ) -> None:
         """ADR-0204: the status joins its context case's own history.
 
         A delivered ``Add(CaseStatus)`` that names its case in ``context``
@@ -1221,8 +1277,11 @@ class TestThreatTerminationBranchNode:
         )
 
     def _setup_dl_with_embargo(
-        self, dl, pxa_state: CS_pxa, manager_id: str = ACTOR_ID
-    ):
+        self,
+        dl: SqliteDataLayer,
+        pxa_state: CS_pxa,
+        manager_id: str = ACTOR_ID,
+    ) -> CaseStatus:
         """Seed a case under active embargo whose CASE_MANAGER is *manager_id*.
 
         By default the executing actor holds the role: teardown writes shared
@@ -1260,7 +1319,7 @@ class TestThreatTerminationBranchNode:
         dl.create(status_obj)
         return status_obj
 
-    def test_skips_when_pxa_all_lowercase(self, dl):
+    def test_skips_when_pxa_all_lowercase(self, dl: SqliteDataLayer) -> None:
         """pxa (no threat flags) → skip teardown → SUCCESS."""
         status_obj = self._setup_dl_with_embargo(dl, CS_pxa.pxa)
         bridge = BTBridge(
@@ -1274,7 +1333,7 @@ class TestThreatTerminationBranchNode:
         result = run_tree(bridge, tree=node, actor_id=ACTOR_ID)
         assert result.status == Status.SUCCESS
 
-    def test_skips_when_no_active_embargo(self, dl):
+    def test_skips_when_no_active_embargo(self, dl: SqliteDataLayer) -> None:
         """CS.P set but no active embargo → skip teardown → SUCCESS."""
         case = make(
             as_VulnerabilityCase,
@@ -1296,7 +1355,7 @@ class TestThreatTerminationBranchNode:
         result = run_tree(bridge, tree=node, actor_id=ACTOR_ID)
         assert result.status == Status.SUCCESS
 
-    def test_skips_when_status_obj_none(self, dl):
+    def test_skips_when_status_obj_none(self, dl: SqliteDataLayer) -> None:
         """status_obj=None → no pxa info → skip teardown → SUCCESS."""
         bridge = BTBridge(
             datalayer=dl,
@@ -1307,7 +1366,7 @@ class TestThreatTerminationBranchNode:
         result = run_tree(bridge, tree=node, actor_id=ACTOR_ID)
         assert result.status == Status.SUCCESS
 
-    def test_skips_when_case_id_none(self, dl):
+    def test_skips_when_case_id_none(self, dl: SqliteDataLayer) -> None:
         """case_id=None → no TerminateEmbargoBT built → SUCCESS via skip."""
         status_obj = self._make_status_with_pxa(CS_pxa.Pxa)
         bridge = BTBridge(
@@ -1333,7 +1392,9 @@ class TestThreatTerminationBranchNode:
             CS_pxa.PXA,
         ],
     )
-    def test_triggers_teardown_on_threat_pxa_states(self, dl, pxa_state):
+    def test_triggers_teardown_on_threat_pxa_states(
+        self, dl: SqliteDataLayer, pxa_state: CS_pxa
+    ) -> None:
         """All CS_pxa states except pxa trigger embargo teardown.
 
         The public, exploit or attack fact is what ends the embargo, whenever
@@ -1365,7 +1426,9 @@ class TestThreatTerminationBranchNode:
         assert updated.active_embargo is None
 
     @pytest.mark.spec("CLP-07-013")
-    def test_a_teardown_that_cannot_be_committed_writes_nothing(self, dl):
+    def test_a_teardown_that_cannot_be_committed_writes_nothing(
+        self, dl: SqliteDataLayer
+    ) -> None:
         """No broadcast factory: the ``Remove`` cannot be built, so it is
         never committed and the embargo stays in force (#4653, #4714)."""
         from vultron.core.models.case import VulnerabilityCase
@@ -1389,7 +1452,7 @@ class TestThreatTerminationBranchNode:
         assert updated.active_embargo is not None
 
     @pytest.mark.spec("RSH-03-002")
-    def test_no_sender_role_gate(self, dl):
+    def test_no_sender_role_gate(self, dl: SqliteDataLayer) -> None:
         """RSH-03-002: a sender holding no role still triggers the teardown.
 
         Sender authorization was handled at StatusAdoptionGate, and the node
@@ -1415,7 +1478,9 @@ class TestThreatTerminationBranchNode:
         updated = cast(VulnerabilityCase, dl.read(CASE_ID))
         assert updated.current_status.em.state == EM.EXITED
 
-    def _run_replica(self, dl, status_obj) -> py_trees.common.Status:
+    def _run_replica(
+        self, dl: SqliteDataLayer, status_obj: CaseStatus
+    ) -> py_trees.common.Status:
         from vultron.adapters.driven.trigger_activity_adapter import (
             TriggerActivityAdapter,
         )
@@ -1432,7 +1497,9 @@ class TestThreatTerminationBranchNode:
         return run_tree(bridge, tree=node, actor_id=ACTOR_ID).status
 
     @pytest.mark.spec("EP-09-008")
-    def test_a_non_manager_running_the_branch_asks_the_manager(self, dl):
+    def test_a_non_manager_running_the_branch_asks_the_manager(
+        self, dl: SqliteDataLayer
+    ) -> None:
         """Run off the CASE_MANAGER, the branch asks rather than tears down.
 
         No received tree runs it there (RSH-03-004); this pins the node's
@@ -1449,7 +1516,9 @@ class TestThreatTerminationBranchNode:
         assert [a.to for a in queued] == [[CASE_MANAGER_ID]]
 
     @pytest.mark.spec("EP-09-008")
-    def test_non_manager_receiver_asks_instead_of_tearing_down(self, dl):
+    def test_non_manager_receiver_asks_instead_of_tearing_down(
+        self, dl: SqliteDataLayer
+    ) -> None:
         """A receiver that is not the CASE_MANAGER writes no EM state.
 
         It asks the manager to end the embargo (here the ask fails: no
@@ -1487,7 +1556,9 @@ class TestThreatTerminationBranchNode:
             at=now_utc(),
         )
 
-    def _announce_managers_teardown_entry(self, dl, ask_id: str) -> None:
+    def _announce_managers_teardown_entry(
+        self, dl: SqliteDataLayer, ask_id: str
+    ) -> None:
         """Deliver the manager's committed entry for *ask_id* to the replica.
 
         The manager's received commit records the inbound ask, so the entry's
@@ -1523,7 +1594,9 @@ class TestThreatTerminationBranchNode:
 
     @pytest.mark.spec("EP-09-008")
     @pytest.mark.spec("SYNC-11-002")
-    def test_the_cascade_ask_is_recorded_keyed_by_the_ended_embargo(self, dl):
+    def test_the_cascade_ask_is_recorded_keyed_by_the_ended_embargo(
+        self, dl: SqliteDataLayer
+    ) -> None:
         """AC-1: one pending assertion per ask, keyed by the ended embargo."""
         status_obj = self._setup_dl_with_embargo(
             dl, CS_pxa.Pxa, manager_id=CASE_MANAGER_ID
@@ -1537,7 +1610,9 @@ class TestThreatTerminationBranchNode:
         assert pending.object_id == ask_id
 
     @pytest.mark.spec("SYNC-11-002")
-    def test_a_repeat_signal_inside_the_window_queues_no_second_ask(self, dl):
+    def test_a_repeat_signal_inside_the_window_queues_no_second_ask(
+        self, dl: SqliteDataLayer
+    ) -> None:
         """AC-2: the embargo is still in force here, so only the pending
         assertion stands between a repeat P/X/A signal and a second ask."""
         status_obj = self._setup_dl_with_embargo(
@@ -1551,7 +1626,9 @@ class TestThreatTerminationBranchNode:
         assert len(dl.outbox_list()) == 1
 
     @pytest.mark.spec("SYNC-11-003")
-    def test_the_managers_committed_entry_clears_the_ask(self, dl):
+    def test_the_managers_committed_entry_clears_the_ask(
+        self, dl: SqliteDataLayer
+    ) -> None:
         """AC-3: once the manager's entry arrives, a later signal asks anew."""
         status_obj = self._setup_dl_with_embargo(
             dl, CS_pxa.Pxa, manager_id=CASE_MANAGER_ID
@@ -1640,7 +1717,7 @@ class TestThreatTerminationBranchNodeProposedEm:
 
     @pytest.mark.spec("EMB-16-001")
     @pytest.mark.spec("EP-09-008")
-    def test_as_the_case_manager_em_returns_to_none(self):
+    def test_as_the_case_manager_em_returns_to_none(self) -> None:
         dl, bridge, node = self._setup(CASE_MANAGER_ID)
 
         result = run_tree(bridge, tree=node, actor_id=CASE_MANAGER_ID)
@@ -1651,7 +1728,7 @@ class TestThreatTerminationBranchNodeProposedEm:
         assert updated.proposed_embargo_ids == []
 
     @pytest.mark.spec("EMB-16-002")
-    def test_a_non_manager_writes_and_sends_nothing(self):
+    def test_a_non_manager_writes_and_sends_nothing(self) -> None:
         """A non-manager neither abandons the open proposal nor asks."""
         dl, bridge, node = self._setup(ACTOR_ID)
 
@@ -1681,7 +1758,9 @@ class TestRegressionCSPTeardownPath:
     AC #8 from issue #1844.
     """
 
-    def _build_dl_with_active_embargo(self, manager_id: str = CASE_MANAGER_ID):
+    def _build_dl_with_active_embargo(
+        self, manager_id: str = CASE_MANAGER_ID
+    ) -> SqliteDataLayer:
         """Return a fresh DataLayer with a case in ACTIVE embargo.
 
         *manager_id* names both the case manager and the store.
@@ -1715,7 +1794,7 @@ class TestRegressionCSPTeardownPath:
         dl.create(embargo)
         return dl
 
-    def test_csp_teardown_reaches_exited(self):
+    def test_csp_teardown_reaches_exited(self) -> None:
         """CS.P with an active embargo: EM=EXITED and active_embargo=None.
 
         The node delegates to terminate_embargo_bt, which commits the
@@ -1783,8 +1862,8 @@ class TestCaseLedgerEntryCreation:
 
     @pytest.mark.spec("CLP-10-009")
     def test_invalid_em_transition_produces_no_ledger_entry(
-        self, make_payload
-    ):
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """An invalid EM transition is rejected in precondition_guards → zero
         CaseLedgerEntries (CLP-10-009: validators run before GuardedCommit).
         """
@@ -1835,7 +1914,7 @@ EMIT_PARTICIPANT_ID = f"{CASE_ID}/participants/emit-node-actor"
 class TestEmitCaseStatusUpdateNodePromotion:
     """AC-1 / SM-09-003: EmitCaseStatusUpdateNode promotes pX states before write."""
 
-    def _build_dl(self):
+    def _build_dl(self) -> SqliteDataLayer:
         from vultron.enums.roles import CVDRole
 
         dl = SqliteDataLayer("sqlite:///:memory:", actor_id=EMIT_ACTOR_ID)
@@ -1857,7 +1936,7 @@ class TestEmitCaseStatusUpdateNodePromotion:
         dl.create(participant)
         return dl
 
-    def test_pXa_promoted_to_PXa_by_emit_node(self):
+    def test_pXa_promoted_to_PXa_by_emit_node(self) -> None:
         """AC-1 / SM-09-003: pXa in case.current_status is promoted to PXa."""
         from vultron.core.behaviors.case_status_snapshot import (
             EmitCaseStatusUpdateNode,
@@ -1915,7 +1994,7 @@ class TestCheckCaseStatusAcceptableNodeMissingCase:
     a ledger write for an unresolvable case.
     """
 
-    def test_missing_case_returns_failure(self, bridge):
+    def test_missing_case_returns_failure(self, bridge: BTBridge) -> None:
         """case_id set but case not in DataLayer → FAILURE."""
         node = CheckCaseStatusAcceptableNode(
             case_id=CASE_ID, status_id=STATUS_ID
@@ -1923,7 +2002,9 @@ class TestCheckCaseStatusAcceptableNodeMissingCase:
         result = run_tree(bridge, tree=node, actor_id=ACTOR_ID)
         assert result.status == Status.FAILURE
 
-    def test_missing_case_feedback_message_names_case(self, bridge):
+    def test_missing_case_feedback_message_names_case(
+        self, bridge: BTBridge
+    ) -> None:
         """FAILURE feedback_message includes the missing case_id."""
         node = CheckCaseStatusAcceptableNode(
             case_id=CASE_ID, status_id=STATUS_ID
@@ -2035,7 +2116,7 @@ class TestReplicaLeavesManagerDeclaredTeardownToItsEntry:
         return dl
 
     @pytest.mark.spec("RSH-03-004")
-    def test_the_managers_declaration_asks_nothing_at_a_replica(self):
+    def test_the_managers_declaration_asks_nothing_at_a_replica(self) -> None:
         dl = self._run(sender=DIAG_CM_ID)
 
         updated = cast(VulnerabilityCase, dl.read(DIAG_CASE_ID))
@@ -2046,7 +2127,7 @@ class TestReplicaLeavesManagerDeclaredTeardownToItsEntry:
     @pytest.mark.spec("PCR-03-001")
     @pytest.mark.spec("HP-01-006")
     @pytest.mark.spec("RSH-04-005")
-    def test_a_peers_declaration_is_refused_at_a_replica(self):
+    def test_a_peers_declaration_is_refused_at_a_replica(self) -> None:
         """Even from a participant: only the CASE_MANAGER emits it."""
         dl = self._run(sender=PEER_ID, expected=Status.FAILURE)
 
@@ -2070,7 +2151,7 @@ class TestAddCaseStatusTreeNoCaseId:
 
     @pytest.mark.spec("BT-17-008")
     @pytest.mark.spec("CLP-10-018")
-    def test_tree_builds_without_case_id(self):
+    def test_tree_builds_without_case_id(self) -> None:
         request = AddCaseStatusToCaseReceivedEvent(
             ledger_position=TEST_SENDER_POSITION,
             activity_id="a1",

@@ -60,7 +60,7 @@ class CaseReferenceEditNode(DataLayerActionWithPorts, StateWriteCapable):
         ref_id: str,
         case_id: str | None,
         name: str | None = None,
-    ):
+    ) -> None:
         super().__init__(name=name or self.__class__.__name__)
         self.ref_id = ref_id
         self.case_id = case_id
@@ -129,7 +129,7 @@ class CaseReferenceEditPendingNode(
         field: ReferenceField | None,
         attach: bool,
         name: str | None = None,
-    ):
+    ) -> None:
         super().__init__(name=name or self.__class__.__name__)
         self.ref_id = ref_id
         self.case_id = case_id
@@ -182,6 +182,6 @@ class AttachReportToCaseNode(CaseReferenceEditNode):
         report_id: str,
         case_id: str | None,
         name: str | None = None,
-    ):
+    ) -> None:
         super().__init__(ref_id=report_id, case_id=case_id, name=name)
         self.report_id = report_id

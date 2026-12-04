@@ -70,6 +70,10 @@ These describe unbuilt work. Each one ends when the issues it tracks close.
 - **`cvd-recipe-injects.md`** · `plan`
   CERT Guide to CVD recipes classified as demo injects, by implementability tier.
   **Load when**: designing a failure-path demo or checking whether a recipe is tracked.
+- **`defensive-case-facts.md`** · `plan`
+  Mitigation, detection and fix-published facts from tagged case references, and
+  every desideratum read as "B does not come first" (ADR-0227, ADR-0228).
+  **Load when**: building the defensive facts, their desiderata, or the ordering reading.
 - **`demo-future-ideas.md`** · `plan`
   The planned-scenario register (DEMOCI-11-010) and unspecified scenario ideas.
   **Load when**: adding or retiring a planned demo scenario, or designing a new one.

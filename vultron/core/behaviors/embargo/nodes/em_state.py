@@ -39,10 +39,9 @@ from vultron.core.models._helpers import _as_id
 from vultron.core.ports.case_persistence import CasePersistence
 from vultron.core.states.em import EM, is_em_embargo_active, is_em_exited
 from vultron.errors import (
-    INTERNAL_FAULTS,
     BtNodePreconditionError,
-    VultronError,
     VultronInvalidStateTransitionError,
+    VultronRefusalError,
     VultronValidationError,
 )
 
@@ -97,9 +96,7 @@ class ReadEmStateNode(DataLayerConditionWithPorts):
 
         try:
             em_state = case.em_state
-        except INTERNAL_FAULTS:
-            raise  # our own fault, never a refusal (BTND-09-004)
-        except VultronError:
+        except VultronRefusalError:
             # A register that breaks its invariants derives no EM
             # (``derive_em``).  Any other error is a bug and leaves the
             # tree (BTND-09-004).

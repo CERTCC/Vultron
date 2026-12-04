@@ -21,6 +21,8 @@ genesis anchor, a successor with no replay port, a port that refuses the
 replay, and a release that fails after the replay was queued.
 """
 
+from typing import Never
+
 import pytest
 from py_trees.common import Status
 
@@ -37,12 +39,17 @@ from test.support.inbox_replay import (
     held_depth,
     hold_received,
 )
+from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.adapters.driven.inbox_replay_adapter import InboxReplayAdapter
+from vultron.core.behaviors.bridge import BTBridge, BTExecutionResult
 from vultron.core.behaviors.case_id_scope import with_case_id
 from vultron.core.behaviors.sync.nodes import (
     ReplayHeldSuccessorNode,
     replay_held as replay_held_mod,
 )
+from vultron.core.models.case import VulnerabilityCase
+from vultron.core.models.held_ledger_announce import HeldLedgerAnnounce
+from vultron.core.ports.case_persistence import CasePersistence
 from vultron.core.services.received_holding import (
     discard_holding,
     owes_replay,
@@ -55,7 +62,10 @@ def replay() -> RecordingInboxReplay:
     return RecordingInboxReplay()
 
 
-def _run(bridge, replay):
+def _run(
+    bridge: BTBridge,
+    replay: RecordingInboxReplay | _RefusingInboxReplay | InboxReplayAdapter,
+) -> BTExecutionResult:
     return run_tree(
         bridge,
         tree=with_case_id(ReplayHeldSuccessorNode(), CASE_ID),
@@ -65,7 +75,9 @@ def _run(bridge, replay):
 
 
 @pytest.mark.spec("SYNC-14-009")
-def test_no_genesis_anchor_replays_nothing(bridge, datalayer, replay):
+def test_no_genesis_anchor_replays_nothing(
+    bridge: BTBridge, datalayer: SqliteDataLayer, replay: RecordingInboxReplay
+) -> None:
     """With the case not stored, no held Add can extend the chain."""
     hold_received(datalayer, _make_event(_make_entry(0), CASE_MANAGER_ID))
 
@@ -77,7 +89,9 @@ def test_no_genesis_anchor_replays_nothing(bridge, datalayer, replay):
 
 
 @pytest.mark.spec("SYNC-14-009")
-def test_nothing_held_replays_nothing(bridge, case_obj, replay):
+def test_nothing_held_replays_nothing(
+    bridge: BTBridge, case_obj: VulnerabilityCase, replay: RecordingInboxReplay
+) -> None:
     result = _run(bridge, replay)
 
     assert result.status == Status.SUCCESS
@@ -86,8 +100,11 @@ def test_nothing_held_replays_nothing(bridge, case_obj, replay):
 
 @pytest.mark.spec("SYNC-14-009")
 def test_no_successor_of_the_tail_replays_nothing(
-    bridge, datalayer, case_obj, replay
-):
+    bridge: BTBridge,
+    datalayer: SqliteDataLayer,
+    case_obj: VulnerabilityCase,
+    replay: RecordingInboxReplay,
+) -> None:
     """A held Add that does not extend the tail stays held."""
     hold_received(
         datalayer, _make_event(_make_entry(3, "ab" * 32), CASE_MANAGER_ID)
@@ -102,8 +119,8 @@ def test_no_successor_of_the_tail_replays_nothing(
 
 @pytest.mark.spec("SYNC-14-009")
 def test_successor_with_no_replay_port_is_a_wiring_error(
-    bridge, datalayer, case_obj
-):
+    bridge: BTBridge, datalayer: SqliteDataLayer, case_obj: VulnerabilityCase
+) -> None:
     """A successor with no port to replay it is a composition fault, and the
     Announce stays held."""
     hold_received(
@@ -127,8 +144,11 @@ def test_successor_with_no_replay_port_is_a_wiring_error(
 
 @pytest.mark.spec("SYNC-14-009")
 def test_successor_is_replayed_then_released(
-    bridge, datalayer, case_obj, replay
-):
+    bridge: BTBridge,
+    datalayer: SqliteDataLayer,
+    case_obj: VulnerabilityCase,
+    replay: RecordingInboxReplay,
+) -> None:
     """The node replays the held Add by its own id, then drops the
     index row."""
     event = _make_event(
@@ -146,8 +166,12 @@ def test_successor_is_replayed_then_released(
 @pytest.mark.spec("SYNC-14-002")
 @pytest.mark.spec("SYNC-14-009")
 def test_successor_with_no_held_body_is_dropped_not_wedged(
-    bridge, datalayer, case_obj, replay, caplog
-):
+    bridge: BTBridge,
+    datalayer: SqliteDataLayer,
+    case_obj: VulnerabilityCase,
+    replay: RecordingInboxReplay,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
     """An index row that owes no replay can never replay: the node drops it
     with a warning instead of failing every later drain of the case."""
     event = _make_event(
@@ -177,8 +201,8 @@ class _RefusingInboxReplay:
 
 @pytest.mark.spec("SYNC-14-009")
 def test_a_port_that_refuses_the_replay_leaves_the_announce_held(
-    bridge, datalayer, case_obj
-):
+    bridge: BTBridge, datalayer: SqliteDataLayer, case_obj: VulnerabilityCase
+) -> None:
     """The index row is dropped only once the port has queued the replay:
     a port that raises leaves the Announce held for a later drain."""
     hold_received(
@@ -198,8 +222,11 @@ def test_a_port_that_refuses_the_replay_leaves_the_announce_held(
 @pytest.mark.spec("SYNC-14-006")
 @pytest.mark.spec("SYNC-14-009")
 def test_a_failed_release_unqueues_the_replay(
-    bridge, datalayer, case_obj, monkeypatch
-):
+    bridge: BTBridge,
+    datalayer: SqliteDataLayer,
+    case_obj: VulnerabilityCase,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """Queueing the replay and dropping the index row commit together: a
     release that fails also un-queues the replay, so the Announce stays held
     rather than leaving a row keyed on a tail the replay moved past."""
@@ -208,7 +235,9 @@ def test_a_failed_release_unqueues_the_replay(
     )
     hold_received(datalayer, event)
 
-    def _failing_release(dl, held):
+    def _failing_release(
+        dl: CasePersistence, held: HeldLedgerAnnounce
+    ) -> Never:
         dl.delete("HeldLedgerAnnounce", held.id_)
         raise RuntimeError("release failed")
 

@@ -26,8 +26,6 @@ The node reports what it did through :attr:`outcome` so the handler reports
 implementation of idempotent store (CS-22-001).
 """
 
-from typing import Any
-
 from py_trees.common import Status
 
 from vultron.core.behaviors.helpers import (
@@ -35,6 +33,7 @@ from vultron.core.behaviors.helpers import (
     PortInformation,
 )
 from vultron.core.models.events.base import VultronEvent
+from vultron.core.models.protocols import PersistableModel
 from vultron.core.models.use_case_result import HandlerResult
 from vultron.core.services.idempotent_store import idempotent_store
 
@@ -64,7 +63,7 @@ class StoreReceivedObjectNode(DataLayerActionWithPorts):
         self,
         type_key: str | None,
         id_key: str | None,
-        obj: Any,
+        obj: PersistableModel | None,
         label: str,
         name: str | None = None,
     ) -> None:

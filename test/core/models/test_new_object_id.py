@@ -25,16 +25,16 @@ _UUID_PATTERN = re.compile(
 
 class TestNewObjectId:
     @pytest.mark.spec("OID-01-001")
-    def test_default_is_urn_uuid_with_a_version_4_uuid(self):
+    def test_default_is_urn_uuid_with_a_version_4_uuid(self) -> None:
         id_ = new_object_id()
         assert id_.startswith(URN_UUID_PREFIX)
         assert _UUID_PATTERN.fullmatch(id_.removeprefix(URN_UUID_PREFIX))
 
     @pytest.mark.spec("OID-01-001")
-    def test_default_is_not_a_bare_uuid(self):
+    def test_default_is_not_a_bare_uuid(self) -> None:
         assert not _UUID_PATTERN.fullmatch(new_object_id())
 
-    def test_prefix_form_appends_the_uuid_after_a_slash(self):
+    def test_prefix_form_appends_the_uuid_after_a_slash(self) -> None:
         prefix = "https://example.org/objects"
         id_ = new_object_id(prefix=prefix)
         head, _, tail = id_.rpartition("/")

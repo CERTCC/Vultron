@@ -100,7 +100,7 @@ def _rules(reading: CaseReading, entry_id: str) -> list[str]:
 
 @pytest.mark.spec("CRD-03-001")
 @pytest.mark.spec("CRD-01-003")
-def test_the_active_embargoed_case_translates_by_its_rows():
+def test_the_active_embargoed_case_translates_by_its_rows() -> None:
     reading = translate(ACTIVE)
     assert _reached(reading) == {
         CERT: (RM.ACCEPTED, COORDINATOR_ROLES),  # RM-01, RM-02
@@ -134,7 +134,7 @@ def test_the_active_embargoed_case_translates_by_its_rows():
 
 
 @pytest.mark.spec("CRD-03-001")
-def test_the_inactive_published_case_translates_by_its_rows():
+def test_the_inactive_published_case_translates_by_its_rows() -> None:
     reading = translate(INACTIVE)
     assert _reached(reading) == {
         CERT: (RM.CLOSED, COORDINATOR_ROLES),  # CA-03
@@ -157,7 +157,7 @@ def test_the_inactive_published_case_translates_by_its_rows():
 
 
 @pytest.mark.spec("CRD-03-001")
-def test_the_unknown_values_case_translates_by_its_rows():
+def test_the_unknown_values_case_translates_by_its_rows() -> None:
     reading = translate(UNKNOWN)
     assert _reached(reading) == {
         CERT: (RM.ACCEPTED, COORDINATOR_ROLES),
@@ -175,7 +175,9 @@ def test_the_unknown_values_case_translates_by_its_rows():
 
 @pytest.mark.spec("CRD-03-001")
 @pytest.mark.parametrize("stem", CASES)
-def test_every_vul_and_post_with_a_counterpart_is_translated(stem):
+def test_every_vul_and_post_with_a_counterpart_is_translated(
+    stem: str,
+) -> None:
     reading = translate(stem)
     raw = reads(stem)
     items = records(reading, "VulnerabilityItem")
@@ -195,7 +197,7 @@ def test_every_vul_and_post_with_a_counterpart_is_translated(stem):
 
 
 @pytest.mark.spec("CRD-01-006")
-def test_each_entry_credits_the_participant_who_acted():
+def test_each_entry_credits_the_participant_who_acted() -> None:
     reading = translate(ACTIVE)
     by_name = actors_by_name(reading)
     alpha, cert = by_name["Synthetic Vendor Alpha"], by_name[CERT]
@@ -204,9 +206,8 @@ def test_each_entry_credits_the_participant_who_acted():
         for entry in reading.ledger
         if "VINCE-RM-05" in _rules(reading, entry.id_)
     ]
-    assert affected and {e.payload_snapshot["actor"] for e in affected} == {
-        alpha
-    }
+    assert affected
+    assert {e.payload_snapshot["actor"] for e in affected} == {alpha}
     (alpha_post,) = [
         note
         for note in records(reading, "Note")
@@ -222,7 +223,7 @@ def test_each_entry_credits_the_participant_who_acted():
 @pytest.mark.spec("VAM-08-004")
 @pytest.mark.spec("VAM-08-002")
 @pytest.mark.parametrize("stem", [ACTIVE, INACTIVE])
-def test_each_status_is_added_to_its_named_history(stem):
+def test_each_status_is_added_to_its_named_history(stem: str) -> None:
     """ADR-0204: a participant status joins <participant>/statuses and a
     case status <case>/statuses, each with context the case."""
     reading = translate(stem)
@@ -260,7 +261,9 @@ def _exits(reading: CaseReading) -> list[Any]:
 @pytest.mark.parametrize(
     "as_of", [AT_DUE_DATE, AT_DUE_DATE + timedelta(days=30)]
 )
-def test_the_embargo_ends_at_due_date_once_the_reading_reaches_it(as_of):
+def test_the_embargo_ends_at_due_date_once_the_reading_reaches_it(
+    as_of: datetime,
+) -> None:
     reading = translate(ACTIVE, as_of=as_of)
     _, reached = projected(reading)
     assert list(reached.embargo_register.values()) == [
@@ -277,7 +280,7 @@ def test_the_embargo_ends_at_due_date_once_the_reading_reaches_it(as_of):
     assert _reached(reading) == _reached(translate(ACTIVE))
 
 
-def test_the_exit_carries_the_end_time_as_its_cause():
+def test_the_exit_carries_the_end_time_as_its_cause() -> None:
     reading = translate(ACTIVE, as_of=AT_DUE_DATE)
     (exit_,) = _exits(reading)
     entry = reading.ledger[exit_.log_index]
@@ -295,7 +298,7 @@ def test_the_exit_carries_the_end_time_as_its_cause():
 @pytest.mark.parametrize(
     "as_of", [AS_OF[ACTIVE], AT_DUE_DATE - timedelta(microseconds=1)]
 )
-def test_the_embargo_stays_active_before_due_date(as_of):
+def test_the_embargo_stays_active_before_due_date(as_of: datetime) -> None:
     reading = translate(ACTIVE, as_of=as_of)
     _, reached = projected(reading)
     assert list(reached.embargo_register.values()) == [
@@ -305,7 +308,7 @@ def test_the_embargo_stays_active_before_due_date(as_of):
     assert "VINCE-EM-03" not in {i.rule_id for i in reading.inferences}
 
 
-def test_the_time_of_reading_compares_across_offsets():
+def test_the_time_of_reading_compares_across_offsets() -> None:
     later = AT_DUE_DATE.astimezone(timezone(timedelta(hours=-5)))
     assert later.tzinfo is not UTC
     assert len(_exits(translate(ACTIVE, as_of=later))) == 1
@@ -317,7 +320,9 @@ def test_the_time_of_reading_compares_across_offsets():
 @pytest.mark.spec("CRD-03-005")
 @pytest.mark.spec("CRD-02-002")
 @pytest.mark.parametrize(("stem", "as_of"), READINGS)
-def test_every_inference_names_a_crosswalk_row_and_its_caveat(stem, as_of):
+def test_every_inference_names_a_crosswalk_row_and_its_caveat(
+    stem: str, as_of: datetime
+) -> None:
     reading = translate(stem, as_of=as_of)
     rows, caveats = crosswalk_rows(), crosswalk_caveats()
     assert reading.inferences
@@ -327,7 +332,7 @@ def test_every_inference_names_a_crosswalk_row_and_its_caveat(stem, as_of):
 
 
 @pytest.mark.spec("CRD-03-005")
-def test_the_inferred_rows_are_the_crosswalk_s_inferred_rows():
+def test_the_inferred_rows_are_the_crosswalk_s_inferred_rows() -> None:
     rows, caveats = crosswalk_rows(), crosswalk_caveats()
     inferred = {row for row, cells in rows.items() if cells[3] == "Inferred"}
     assert set(INFERRED_ROWS) == inferred
@@ -335,7 +340,7 @@ def test_the_inferred_rows_are_the_crosswalk_s_inferred_rows():
 
 
 @pytest.mark.spec("CRD-03-005")
-def test_the_fixtures_exercise_every_inferred_row():
+def test_the_fixtures_exercise_every_inferred_row() -> None:
     used = {
         inference.rule_id
         for stem, as_of in READINGS
@@ -344,7 +349,7 @@ def test_the_fixtures_exercise_every_inferred_row():
     assert used == set(INFERRED_ROWS)
 
 
-def test_vince_rm_07_names_the_received_entry_of_vince_rm_04():
+def test_vince_rm_07_names_the_received_entry_of_vince_rm_04() -> None:
     reading = translate(ACTIVE)
     (entry_id,) = [
         i.entry_id for i in reading.inferences if i.rule_id == "VINCE-RM-07"
@@ -358,7 +363,9 @@ def test_vince_rm_07_names_the_received_entry_of_vince_rm_04():
 @pytest.mark.spec("CRD-03-003")
 @pytest.mark.spec("CRD-03-004")
 @pytest.mark.spec("CRD-02-003")
-def test_unknown_values_come_back_untranslated_with_the_rest_translated():
+def test_unknown_values_come_back_untranslated_with_the_rest_translated() -> (
+    None
+):
     reading = translate(UNKNOWN)
     assert _untranslated(reading) == {
         ("case/999903/", "status = Pending", Reason.UNKNOWN_VALUE),
@@ -372,7 +379,7 @@ def test_unknown_values_come_back_untranslated_with_the_rest_translated():
 
 
 @pytest.mark.spec("CRD-02-003")
-def test_a_statement_dated_before_its_vendor_is_a_rule_conflict():
+def test_a_statement_dated_before_its_vendor_is_a_rule_conflict() -> None:
     assert _untranslated(translate(INACTIVE)) == {
         (
             "case/999902/vendors/vuls/[0]",
@@ -391,7 +398,7 @@ def test_a_statement_dated_before_its_vendor_is_a_rule_conflict():
 
 @pytest.mark.spec("CRD-01-005")
 @pytest.mark.spec("CRD-02-003")
-def test_a_post_from_no_participant_has_no_counterpart():
+def test_a_post_from_no_participant_has_no_counterpart() -> None:
     reading = translate(ACTIVE)
     assert _untranslated(reading) == {
         (
@@ -409,12 +416,14 @@ def test_a_post_from_no_participant_has_no_counterpart():
 @pytest.mark.spec("CRD-02-004")
 @pytest.mark.spec("CRD-02-001")
 @pytest.mark.parametrize("stem", CASES)
-def test_every_reading_carries_the_vince_unobservable_declaration(stem):
+def test_every_reading_carries_the_vince_unobservable_declaration(
+    stem: str,
+) -> None:
     assert translate(stem).unobservable == VINCE_UNOBSERVABLE
 
 
 @pytest.mark.spec("CRD-02-004")
-def test_the_declaration_is_the_crosswalk_s_unobservable_table():
+def test_the_declaration_is_the_crosswalk_s_unobservable_table() -> None:
     from test.adapters.connectors.vince._support import CROSSWALK
 
     text = CROSSWALK.read_text(encoding="utf-8").replace("`", "")
@@ -424,7 +433,9 @@ def test_the_declaration_is_the_crosswalk_s_unobservable_table():
 
 
 @pytest.mark.spec("CRD-02-005")
-def test_the_declaration_names_fix_readiness_and_deployment_as_events():
+def test_the_declaration_names_fix_readiness_and_deployment_as_events() -> (
+    None
+):
     """So a standing over a VINCE case reads F and D as unknown (#6563)."""
     assert translate(CASES[0]).unobservable_events == {
         CSEvent.F,
@@ -435,7 +446,7 @@ def test_the_declaration_names_fix_readiness_and_deployment_as_events():
 # -- AC-5: every time is a VINCE time, and no clock is read ----------------
 
 
-def _vince_times(raw: Any) -> set[datetime]:
+def _vince_times(raw: object) -> set[datetime]:
     """Every time the VINCE records state."""
     found: set[datetime] = set()
     if isinstance(raw, dict):
@@ -455,7 +466,7 @@ def _vince_times(raw: Any) -> set[datetime]:
 _TIME_KEYS = {"published", "updated", "startTime", "endTime"}
 
 
-def _payload_times(node: Any) -> list[datetime]:
+def _payload_times(node: object) -> list[datetime]:
     if isinstance(node, list):
         return [t for item in node for t in _payload_times(item)]
     if not isinstance(node, dict):
@@ -472,7 +483,9 @@ def _payload_times(node: Any) -> list[datetime]:
 
 @pytest.mark.spec("CRD-02-006")
 @pytest.mark.parametrize(("stem", "as_of"), READINGS)
-def test_every_time_in_the_reading_is_a_vince_record_time(stem, as_of):
+def test_every_time_in_the_reading_is_a_vince_record_time(
+    stem: str, as_of: datetime
+) -> None:
     times = _vince_times(reads(stem))
     reading = translate(stem, as_of=as_of)
     for entry in reading.ledger:
@@ -486,7 +499,9 @@ def test_every_time_in_the_reading_is_a_vince_record_time(stem, as_of):
 
 @pytest.mark.spec("CRD-02-006")
 @pytest.mark.parametrize(("stem", "as_of"), READINGS)
-def test_translation_reads_no_clock_and_repeats_exactly(stem, as_of):
+def test_translation_reads_no_clock_and_repeats_exactly(
+    stem: str, as_of: datetime
+) -> None:
     with recorded_clock_reads() as clock_reads:
         first = translate(stem, as_of=as_of)
     with no_clock():
@@ -495,14 +510,14 @@ def test_translation_reads_no_clock_and_repeats_exactly(stem, as_of):
     assert first == second
 
 
-def test_the_entries_are_in_time_order():
+def test_the_entries_are_in_time_order() -> None:
     for stem, as_of in READINGS:
         reading = translate(stem, as_of=as_of)
         stamps = [entry.published for entry in reading.ledger]
         assert stamps == sorted(stamps)
 
 
-def test_a_naive_time_of_reading_is_refused():
+def test_a_naive_time_of_reading_is_refused() -> None:
     with pytest.raises(ValueError, match="aware"):
         translate(ACTIVE, as_of=AS_OF[ACTIVE].replace(tzinfo=None))
 
@@ -512,7 +527,9 @@ def test_a_naive_time_of_reading_is_refused():
 
 @pytest.mark.spec("CRD-03-002")
 @pytest.mark.parametrize("stem", CASES)
-def test_each_case_carries_one_issue_tracking_reference_to_its_vince_url(stem):
+def test_each_case_carries_one_issue_tracking_reference_to_its_vince_url(
+    stem: str,
+) -> None:
     reading = translate(stem)
     case = VinceCase.model_validate(reads(stem)["case"])
     (genesis,) = records(reading, "VulnerabilityCase")
@@ -527,7 +544,7 @@ def test_each_case_carries_one_issue_tracking_reference_to_its_vince_url(stem):
 
 @pytest.mark.spec("CRD-01-004")
 @pytest.mark.parametrize("stem", CASES)
-def test_every_citation_names_a_record_present_in_the_input(stem):
+def test_every_citation_names_a_record_present_in_the_input(stem: str) -> None:
     raw = reads(stem)
     vuid = raw["case"]["vuid"]
     reading = translate(stem)

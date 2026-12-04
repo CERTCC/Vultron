@@ -63,7 +63,8 @@ def test_an_actor_inside_a_preview_is_read_whole() -> None:
     """An actor is named by its own profile (AKM-05-017), never cut."""
     whole = inline_class(PERSON)
 
-    assert whole is not None and not is_preview_form(whole)
+    assert whole is not None
+    assert not is_preview_form(whole)
     assert inline_class(PERSON, in_preview=True) is whole
 
 

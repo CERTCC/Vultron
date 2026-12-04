@@ -103,11 +103,11 @@ class _ShouldPublishArtifactGate(BehaviourWithPortHooks):
     #: Attribute name on :class:`PublicationIntentDecision` this gate reads.
     _intent_field: str = ""
 
-    logger: logging.Logger  # type: ignore[assignment]
+    logger: logging.Logger
 
     def __init__(self, name: str | None = None) -> None:
         super().__init__(name=name or self.__class__.__name__)
-        self.logger = node_logger(self)  # type: ignore[assignment]
+        self.logger = node_logger(self)
 
     # data_type=object: accept any value; isinstance check in update()
     # handles the type contract (avoid TypeError from get_input).
@@ -131,7 +131,7 @@ class _ShouldPublishArtifactGate(BehaviourWithPortHooks):
         """
         try:
             decision = self.get_input(INTENT_DECISION_KEY)
-        except KeyError, NoDataAvailable, NotImplementedError:
+        except NoDataAvailable, NotImplementedError:
             self.logger.debug(
                 "%s: no %s on blackboard — treating as 'do not publish'",
                 self.name,
