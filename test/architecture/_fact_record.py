@@ -59,7 +59,7 @@ import json
 import multiprocessing
 import os
 import sys
-from collections.abc import Iterable, Iterator, Mapping, Sequence
+from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 from types import ModuleType
@@ -476,3 +476,130 @@ def any_uses_record(modules: Iterable[ModuleType]) -> bool:
             if owner is not None and owner not in seen:
                 pending.append(owner)
     return False
+
+
+# ---------------------------------------------------------------------------
+# Questions the ratchets ask of the record.
+# ---------------------------------------------------------------------------
+def facts_of_source(source: str, package: str) -> FileFacts:
+    """The facts of inline *source*, as if a module of *package*.
+
+    For a ratchet's control: the check it runs over the record, run over a
+    sample that breaks its rule.
+    """
+    return facts_of_tree(_corpus.parse_inline(source), package)
+
+
+def names_in(
+    names: Iterable[str], module: str, *, below_only: bool = False
+) -> tuple[str, ...]:
+    """The names in *names* that are *module* or one of its submodules,
+    sorted; ``vultron.wire`` matches ``vultron.wire.x``, never
+    ``vultron.wirex``.  With *below_only* the module itself is left out:
+    ``from p import m`` names ``p.m`` exactly as ``import p.m`` does, so
+    only a name below ``p.m`` tells an import of what ``m`` holds from an
+    import of ``m`` for its side effects.
+    """
+    prefix = module + "."
+    return tuple(
+        sorted(
+            name
+            for name in names
+            if name.startswith(prefix) or (name == module and not below_only)
+        )
+    )
+
+
+def imports_module(
+    facts: FileFacts, module: str, *, below_only: bool = False
+) -> bool:
+    """Whether a file imports *module* or a submodule, at any depth.
+
+    Read from :attr:`FileFacts.imports`, which is what
+    :func:`_corpus.imported_modules` finds: a deferred import inside a
+    function counts, a relative one is resolved, ``from m import n`` names
+    ``m.n`` too, and a call whose first argument is a module-name literal
+    (``import_module("m")``) counts as an import of ``m``.  *below_only*
+    is as for :func:`names_in`.
+    """
+    return bool(names_in(facts.imports, module, below_only=below_only))
+
+
+def importers_of(
+    module: str,
+    files: Iterable[tuple[Path, FileFacts]],
+    *,
+    below_only: bool = False,
+) -> Iterator[Path]:
+    """The paths in *files* (``(path, facts)`` pairs, such as
+    :func:`facts_under` gives) whose file imports *module* or a
+    submodule; *below_only* is as for :func:`names_in`."""
+    for path, facts in files:
+        if imports_module(facts, module, below_only=below_only):
+            yield path
+
+
+def importers_where(
+    violates: Callable[[str], bool], files: Iterable[tuple[Path, FileFacts]]
+) -> Iterator[Path]:
+    """The paths in *files* whose file imports a module *violates* holds
+    for.
+
+    The record's imports are the names :func:`_corpus.import_sites`
+    reads, so these are exactly the files with such a site: a ratchet that
+    reports lines parses only them.
+    """
+    for path, facts in files:
+        if any(violates(name) for name in facts.imports):
+            yield path
+
+
+def callers_of(
+    names: Iterable[str], files: Iterable[tuple[Path, FileFacts]]
+) -> Iterator[Path]:
+    """The paths in *files* whose file calls any of *names*, by a callee's
+    trailing name (``m.f()`` calls ``f``).
+
+    The files a ratchet about those calls must parse: a file that only
+    imports or defines a name is not among them.
+    """
+    wanted = frozenset(names)
+    for path, facts in files:
+        if wanted.intersection(facts.calls):
+            yield path
+
+
+def relative_importers(
+    module: str,
+    *,
+    under: Path,
+    files: Iterable[tuple[Path, FileFacts]] | None = None,
+    below_only: bool = False,
+) -> frozenset[str]:
+    """Repo-relative paths of the files under *under* that import *module*
+    or a submodule: an import-boundary ratchet's whole scan.
+
+    *files* defaults to the run's record of *under*, which must hold a
+    file, so a moved root fails rather than passing on nothing; a ratchet's
+    control passes sample facts instead (:func:`facts_of_source`).
+    *below_only* is as for :func:`names_in`.
+    """
+    if files is None:
+        files = list(facts_under(under))
+        assert files, f"the fact record holds no file under {under}"
+    return frozenset(
+        path.relative_to(_corpus.REPO_ROOT).as_posix()
+        for path in importers_of(module, files, below_only=below_only)
+        if path.is_relative_to(under)
+    )
+
+
+def facts_of_paths(paths: Iterable[Path]) -> Iterator[tuple[Path, FileFacts]]:
+    """``(path, facts)`` for each of *paths* the record holds, in order: a
+    file that does not parse is left out, as every tree query leaves it
+    out."""
+    record = fact_record()
+    for path in paths:
+        facts = record.get(path)
+        if facts is not None:
+            yield path, facts

@@ -26,43 +26,63 @@ Enforces the bottom-of-stack constraints from
   ``vultron.adapters``.
 """
 
-import ast
+from collections.abc import Iterable
 from pathlib import Path
 
 import pytest
 
-from test.architecture import _corpus
+from test.architecture import _corpus, _fact_record
+from test.architecture._fact_record import FileFacts
+
+
+def _forbidden_imports(
+    source_dir: Path,
+    forbidden_prefix: str,
+    files: Iterable[tuple[Path, FileFacts]] | None = None,
+) -> list[str]:
+    """``path: imports name`` for each import under *source_dir* of
+    *forbidden_prefix* or a submodule.
+
+    Read from the fact record, so a deferred import counts too; *files*
+    replaces the record, for the control below.
+    """
+    scanned = _fact_record.facts_under(source_dir) if files is None else files
+    return [
+        f"{path.relative_to(source_dir.parent)}: imports {name}"
+        for path, facts in scanned
+        for name in _fact_record.names_in(facts.imports, forbidden_prefix)
+    ]
 
 
 def _assert_no_forbidden_imports(
     source_dir: Path, layer: str, forbidden_prefix: str
 ) -> None:
     """Raise AssertionError if any .py file under *source_dir* imports from *forbidden_prefix*."""
-    violations: list[str] = []
-    for py_file, tree in _corpus.files_mentioning(
-        forbidden_prefix, under=source_dir
-    ):
-        for node in ast.walk(tree):
-            if isinstance(node, (ast.Import, ast.ImportFrom)):
-                module = (
-                    node.module if isinstance(node, ast.ImportFrom) else None
-                )
-                if module and module.startswith(forbidden_prefix):
-                    violations.append(
-                        f"{py_file.relative_to(source_dir.parent)}: "
-                        f"imports from {module}"
-                    )
-                if isinstance(node, ast.Import):
-                    violations.extend(
-                        f"{py_file.relative_to(source_dir.parent)}: "
-                        f"imports {alias.name}"
-                        for alias in node.names
-                        if alias.name.startswith(forbidden_prefix)
-                    )
+    assert any(_fact_record.facts_under(source_dir)), (
+        f"the fact record holds no file under {source_dir}"
+    )
+    violations = _forbidden_imports(source_dir, forbidden_prefix)
     assert not violations, (
         f"{layer} MUST NOT import from {forbidden_prefix}:\n"
         + "\n".join(violations)
     )
+
+
+def test_the_scan_names_each_forbidden_import() -> None:
+    """Control: a deferred import of the forbidden layer is named, and a
+    module that only shares its prefix is not."""
+    enums = _corpus.REPO_ROOT / "vultron" / "enums"
+    facts = _fact_record.facts_of_source(
+        "import vultron.core_lookalike\n"
+        "def f():\n    from vultron.core.models import case\n",
+        "vultron.enums",
+    )
+    assert _forbidden_imports(
+        enums, "vultron.core", [(enums / "sample.py", facts)]
+    ) == [
+        "enums/sample.py: imports vultron.core.models",
+        "enums/sample.py: imports vultron.core.models.case",
+    ]
 
 
 class TestEnumsLayerImportGraph:

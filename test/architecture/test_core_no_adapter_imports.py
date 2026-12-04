@@ -38,9 +38,11 @@ Remove entries from ``KNOWN_VIOLATIONS`` one by one as each violation is
 fixed.  When the set is empty the boundary is completely clean.
 """
 
-import ast
+from collections.abc import Iterable
+from pathlib import Path
 
-from test.architecture import _corpus
+from test.architecture import _corpus, _fact_record
+from test.architecture._fact_record import FileFacts
 
 _ADAPTERS_MODULE = "vultron.adapters"
 _ADAPTERS_PATH = "vultron/adapters"
@@ -48,38 +50,40 @@ _ADAPTERS_PATH = "vultron/adapters"
 _CORE_ROOT = _corpus.REPO_ROOT / "vultron" / "core"
 
 
-def _imports_from_adapters(tree: ast.AST) -> bool:
-    """Return True if *tree* contains any import from vultron.adapters.
+def _collect_violations(
+    files: Iterable[tuple[Path, FileFacts]] | None = None,
+) -> frozenset[str]:
+    """Return repo-relative paths of core files that import from adapters.
 
-    Detects both top-level and deferred (local) imports, catching violations
-    like ``from vultron.adapters.driven.sync_activity_adapter import ...``
-    placed inside a function body.
+    Read from the fact record, so a deferred (local) import inside a
+    function body counts too (``_fact_record.imports_module``).  *files*
+    replaces the record, for the control below.
     """
-    for node in ast.walk(tree):
-        if isinstance(node, ast.ImportFrom):
-            module = node.module or ""
-            if module == _ADAPTERS_MODULE or module.startswith(
-                _ADAPTERS_MODULE + "."
-            ):
-                return True
-        elif isinstance(node, ast.Import):
-            for alias in node.names:
-                if alias.name == _ADAPTERS_MODULE or alias.name.startswith(
-                    _ADAPTERS_MODULE + "."
-                ):
-                    return True
-    return False
+    return _fact_record.relative_importers(
+        _ADAPTERS_MODULE, under=_CORE_ROOT, files=files
+    )
 
 
-def _collect_violations() -> frozenset[str]:
-    """Return repo-relative paths of core files that import from adapters."""
-    violations: set[str] = set()
-    for py_file, tree in _corpus.files_mentioning(
-        _ADAPTERS_MODULE, under=_CORE_ROOT
-    ):
-        if _imports_from_adapters(tree):
-            violations.add(py_file.relative_to(_corpus.REPO_ROOT).as_posix())
-    return frozenset(violations)
+def test_the_scan_flags_a_deferred_import() -> None:
+    """Control: a file importing from ``vultron.adapters`` inside a function
+    is a violation, and a module that only shares its prefix is not."""
+    package = "vultron.core.sample"
+    files = [
+        (
+            _CORE_ROOT / "sample.py",
+            _fact_record.facts_of_source(
+                "def f():\n    from vultron.adapters.driven import name\n",
+                package,
+            ),
+        ),
+        (
+            _CORE_ROOT / "clean.py",
+            _fact_record.facts_of_source(
+                "import vultron.adapters_lookalike\n", package
+            ),
+        ),
+    ]
+    assert _collect_violations(files) == {"vultron/core/sample.py"}
 
 
 # ---------------------------------------------------------------------------
