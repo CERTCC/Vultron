@@ -25,7 +25,7 @@ from vultron.metadata.csaf.pin import load_pin
 from vultron.metadata.generated_files import write_generated
 
 #: The first line of the package docstring, for ``--help``.
-_DESCRIPTION = "Say whether the CSAF 2.1 draft upstream changes what the models depend on."
+_DESCRIPTION = "Say whether the CSAF 2.1 draft upstream has a new stage or changes what the models depend on."
 
 #: Exit status when upstream changes the draft stage, or what the models,
 #: profiles or test list depend on.

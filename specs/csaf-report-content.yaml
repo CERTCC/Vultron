@@ -1018,17 +1018,15 @@ groups:
     priority: MUST
     kind: process
     statement: >-
-      A scheduled job MUST open an issue when an upstream change to the CSAF 2.1
-      draft would change the generated models, the profile text or the list of
-      mandatory tests, or when the upstream draft names an OASIS stage other than
-      the pinned stage.
+      A scheduled job MUST open an issue when upstream CSAF 2.1 names a new stage
+      or would change the generated models, profiles or mandatory tests.
     rationale: >-
       CSAF 2.1 is a draft that its Technical Committee can still change. Most
       upstream commits change neither the schema nor the profiles, so a filter on
       what the models and profiles depend on keeps the job from reporting them. A
-      new stage can leave all of those unchanged, as the move from CSD04 to CS01
-      did, and the pin and every document that names the stage would then go
-      stale without an issue.
+      new stage, an OASIS stage other than the pinned one, can leave all of those
+      unchanged, as the move from CSD04 to CS01 did, and the pin and every
+      document that names the stage would then go stale without an issue.
     verification: >-
       `test/metadata/test_csaf_draft_watch.py::test_a_description_only_revision_reports_no_change`
       and `test_a_revision_that_changes_a_property_reports_a_change` in the same

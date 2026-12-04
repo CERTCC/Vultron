@@ -36,6 +36,10 @@ _STAGES: tuple[tuple[re.Pattern[str], str], ...] = (
 )
 
 
+#: A Markdown heading line of any level; ``#tag`` with no space is not one.
+_HEADING = re.compile(r"#{1,6}(\s|$)")
+
+
 class UnknownStageError(ValueError):
     """The front matter names no stage the mapping knows."""
 
@@ -60,7 +64,7 @@ def _stage_heading(text: str) -> str:
     for line in lines:
         if line.startswith("## "):
             return line[3:].strip()
-        if line.startswith("#"):
+        if _HEADING.match(line):
             break
     raise UnknownStageError("it has no `##` stage heading after the title")
 
@@ -102,7 +106,9 @@ def compare_stage(
     except UnknownStageError as exc:
         return (
             None,
-            f"`{FRONTMATTER_FILE}` names no stage the pin can follow: {exc}",
+            f"`{FRONTMATTER_FILE}` names no stage the pin can follow: {exc}; "
+            "add the heading to `_STAGES` in "
+            "`vultron/metadata/csaf/draft_watch/stage.py`",
         )
     if stage == pinned_stage:
         return None, ""

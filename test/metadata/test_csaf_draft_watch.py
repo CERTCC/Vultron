@@ -635,6 +635,12 @@ def test_the_stand_in_front_matter_names_the_pinned_stage(
     assert stage_of(_PINNED_FRONTMATTER)[0] == pin.draft_stage
 
 
+def test_a_tag_line_before_the_stage_heading_is_not_a_heading() -> None:
+    text = "# CSAF 2.1\n\n#csaf\n\n## Committee Specification 01\n"
+
+    assert stage_of(text) == ("CS01", "Committee Specification 01")
+
+
 @pytest.mark.parametrize(
     ("heading", "stage"),
     [
@@ -661,6 +667,10 @@ def test_a_stage_heading_maps_to_its_abbreviation(
         ("## Committee Specification 01\n", "no `#` title"),
         ("# CSAF 2.1\n\nNo heading.\n", "no `##` stage heading"),
         ("# CSAF 2.1\n\n### Committee Specification 01\n", "no `##` stage"),
+        (
+            "# CSAF 2.1\n\n#\n\n## Committee Specification 01\n",
+            "no `##` stage",
+        ),
     ],
 )
 def test_a_front_matter_with_no_known_stage_raises(
@@ -777,4 +787,5 @@ def test_main_exits_3_on_an_unknown_stage_heading(
     body = report.read_text(encoding="utf-8")
     inputs = body.split("## Inputs the pin cannot follow", 1)[1]
     assert "`## OASIS Standard` is not one the watch can map" in inputs
+    assert "add the heading to `_STAGES`" in inputs
     assert "## Draft stage" not in body
