@@ -110,13 +110,18 @@ A participant's consent answer is not judged here. None of this is built yet.
   before.** Proposing or accepting it is good then, and rejecting it is bad.
   Reason: it does what VP-14-008 asks. Before every fix is ready, an earlier end
   could cut a vendor's time, or the vendor may be nearly done.
-- **While several proposals are open, the shortest one should be accepted.**
-  So rejecting the shorter one while some vendor's fix is not ready yet is bad,
-  and rejecting the longer one gets no mark. Reason: participants should accept
-  the shortest open proposal and propose the rest as revisions
-  (`docs/topics/process_models/em/defaults.md`, "Resolving Proposals and
-  Revisions"); once every vendor's fix is ready, either rejection is good
-  (VP-14-007).
+- **Several open proposals are worked through as the docs order them.** Sort
+  them by end date. The shortest is judged as a first proposal (or, with an
+  embargo in force, as an extension or shortening of it). Each later proposal is
+  judged as an extension of the current candidate, the latest one accepted, and
+  each accept moves the current end date. Reason: this is the procedure in
+  `docs/topics/process_models/em/defaults.md` § "Resolving Proposals and
+  Revisions" (EP-08-001, EP-08-005), so the existing rows mark every step and no
+  row is needed for several proposals. A Case Owner that accepts a longer
+  proposal before the shortest is judged as accepting an extension of the
+  shortest. The docs stop at the first rejected revision, since the later,
+  longer ones would be rejected too; a later one that is still decided is marked
+  against the current candidate.
 - **Terms that end more than one year after the decision are bad at any time.**
   Proposing or accepting them is bad, and rejecting them is good. Reason:
   VP-05-002 states the limit, so the mark needs no context. The year counts from
@@ -133,6 +138,9 @@ any participant can do. "Not ready" means some vendor of the case is not at
 `VF` at the decision; "ready" means every vendor is. "Past one year" means the
 terms end more than one year after the decision. "The threshold" is the
 extension threshold, 30 days in this codebase.
+While several proposals are open, each is marked against the current candidate,
+as § "Rulings and Their Reasons" describes: the shortest first, and each later
+one as an extension of the latest one accepted.
 
 | Decision | Not ready | Ready |
 |---|---|---|
@@ -142,8 +150,6 @@ extension threshold, 30 days in this codebase.
 | Reject an extension | no mark | good if it adds more than the threshold |
 | Propose or accept a shortening | no mark | good |
 | Reject a shortening | no mark | bad |
-| Reject a proposal while a shorter one stays open | no mark | good |
-| Reject the shorter proposal while a longer one stays open | bad | good |
 | Propose or accept terms past one year | bad | bad |
 | Reject terms past one year | good | good |
 | Anything not listed | no mark | no mark |

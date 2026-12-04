@@ -77,6 +77,7 @@ The decision has five parts.
    While some vendor's fix is not ready yet, rejecting the only proposal is bad and accepting it is good, because any embargo is better than none.
    Once every vendor's fix is ready, rejecting the only proposal is good (VP-14-007), a shortening is good and rejecting one is bad (VP-14-008), and an extension that adds more than an extension threshold is bad.
    The extension threshold is a parameter, and having one is the requirement: its value depends on the community, and this codebase sets it.
+   Several open proposals are worked through in the docs' order (EP-08-001, EP-08-005): the shortest first, and each later one as an extension of the latest one accepted, so no mark is needed for several proposals as such.
    Terms that end more than one year after the decision are bad at any time (VP-05-002).
    VP-05-002 counts the year from acceptance, so for a proposal its own time stands in for the acceptance.
    The current marks, and the threshold's value, are in the specs and notes that cite this record.
