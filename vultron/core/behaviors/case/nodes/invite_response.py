@@ -36,7 +36,7 @@ from vultron.core.behaviors.act_key_ports import (
     act_key_remappings,
     act_value,
 )
-from vultron.core.behaviors.act_keys import LEDGER_POSITION
+from vultron.core.behaviors.act_keys import REPLIER_LEDGER_POSITION
 from vultron.core.behaviors.helpers.emit import _EmitSingleActivityBase
 from vultron.core.models.ledger_position import LedgerPosition
 
@@ -113,7 +113,7 @@ class _EmitFullCaseInviteReplyNode(_EmitSingleActivityBase):
     """Create a reply to the full-case Invite and queue it in the outbox.
 
     The reply carries the replier's own ledger position (CM-11-034), read
-    from ``/ledger_position``, which the position lookup ahead of this node
+    from ``/replier_ledger_position``, which the position lookup ahead of this node
     publishes (BTND-01-008, BT-25-009); the factory derives the recipient
     from the persisted Invite.  Subclasses name the ``TriggerActivityPort``
     method that builds their reply.
@@ -123,14 +123,14 @@ class _EmitFullCaseInviteReplyNode(_EmitSingleActivityBase):
 
     INPUT_PORTS: dict[str, PortInformation] = {
         **_EmitSingleActivityBase.INPUT_PORTS,
-        **act_key_ports(LEDGER_POSITION),
+        **act_key_ports(REPLIER_LEDGER_POSITION),
     }
 
     @classmethod
     def _domain_port_remappings(cls) -> dict[str, str]:
         return {
             **super()._domain_port_remappings(),
-            **act_key_remappings(LEDGER_POSITION),
+            **act_key_remappings(REPLIER_LEDGER_POSITION),
         }
 
     def __init__(
@@ -145,7 +145,7 @@ class _EmitFullCaseInviteReplyNode(_EmitSingleActivityBase):
     def _call_factory(self) -> tuple[str, str]:
         assert self.trigger_activity_factory is not None
         assert self.actor_id is not None
-        position = act_value(self, LEDGER_POSITION, LedgerPosition)
+        position = act_value(self, REPLIER_LEDGER_POSITION, LedgerPosition)
         build = getattr(self.trigger_activity_factory, self.factory_method)
         self._position = position
         return cast(

@@ -34,8 +34,13 @@ import py_trees
 from py_trees.common import Status
 from py_trees.ports import PortInformation
 
+from vultron.core.behaviors.act_key_ports import (
+    act_key_ports,
+    act_key_remappings,
+    act_value,
+)
+from vultron.core.behaviors.act_keys import PEER_ACTOR_ID
 from vultron.core.behaviors.call_out.capabilities.actor_resolution import (
-    PEER_ACTOR_ID_KEY,
     RESOLVED_ACTOR_KEY,
 )
 from vultron.core.behaviors.call_out.protocol import CallOutBackendFactory
@@ -94,9 +99,7 @@ PEER_KNOWN_KEY: Final[str] = "peer_known"
 #: The ``outcome`` key :class:`RequireDeliverablePeerNode` puts its refusal in.
 PEER_REFUSAL_KEY: Final[str] = "peer_refusal"
 
-_PEER_PORT: dict[str, PortInformation] = {
-    PEER_ACTOR_ID_KEY: PortInformation(data_type=str, required=True),
-}
+_PEER_PORT: dict[str, PortInformation] = act_key_ports(PEER_ACTOR_ID)
 
 
 class PeerIsKnownNode(DataLayerConditionWithPorts):
@@ -122,13 +125,13 @@ class PeerIsKnownNode(DataLayerConditionWithPorts):
 
     @classmethod
     def _domain_port_remappings(cls) -> dict[str, str]:
-        return {PEER_ACTOR_ID_KEY: f"/{PEER_ACTOR_ID_KEY}"}
+        return act_key_remappings(PEER_ACTOR_ID)
 
     def update(self) -> Status:
         if (f := self._require_datalayer()) is not None:
             return f
         assert self.datalayer is not None
-        if self.datalayer.read(self.get_input(PEER_ACTOR_ID_KEY)) is None:
+        if self.datalayer.read(act_value(self, PEER_ACTOR_ID, str)) is None:
             return Status.FAILURE
         self._outcome[PEER_KNOWN_KEY] = True
         return Status.SUCCESS
@@ -160,10 +163,10 @@ class RequireDeliverablePeerNode(_OptionalPortRead, BehaviourWithPortHooks):
 
     @classmethod
     def _domain_port_remappings(cls) -> dict[str, str]:
-        return {PEER_ACTOR_ID_KEY: f"/{PEER_ACTOR_ID_KEY}"}
+        return act_key_remappings(PEER_ACTOR_ID)
 
     def update(self) -> Status:
-        peer = self.get_input(PEER_ACTOR_ID_KEY)
+        peer = act_value(self, PEER_ACTOR_ID, str)
         parsed = urlparse(peer)
         if parsed.scheme in ("http", "https") and parsed.netloc:
             return Status.SUCCESS

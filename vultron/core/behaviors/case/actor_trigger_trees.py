@@ -203,7 +203,7 @@ def full_case_invite_reply_trigger_bt(
 
     Emits the reply (RV, RI or RC, by *emit_node*) from the participant's
     identity, carrying its own ledger position (CM-11-034), which the
-    trigger's position lookup publishes on ``/ledger_position`` ahead of
+    trigger's position lookup publishes on ``/replier_ledger_position`` ahead of
     this tree (BT-25-009); the factory derives the recipient from the
     persisted Invite.
 

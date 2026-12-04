@@ -19,7 +19,7 @@ A reply to the full-case Invite carries the replier's own ledger position
 store holds that copy.  So the position is a per-act value a lookup node
 finds (BT-25-009): :class:`FindReplyLedgerPositionNode` refuses the reply
 until the copy is contiguous from genesis and has reached the Invite's
-floor (SYNC-10-004, CM-11-012), and publishes ``/ledger_position`` for the
+floor (SYNC-10-004, CM-11-012), and publishes ``/replier_ledger_position`` for the
 emit node (BTND-01-008).
 """
 
@@ -29,7 +29,7 @@ from vultron.core.behaviors.act_key_ports import act_value
 from vultron.core.behaviors.act_keys import (
     CASE_ID,
     INVITE_FLOOR,
-    LEDGER_POSITION,
+    REPLIER_LEDGER_POSITION,
 )
 from vultron.core.behaviors.trigger_lookups import TriggerLookupNode
 from vultron.core.models.ledger_position import LedgerPosition
@@ -59,7 +59,7 @@ class FindReplyLedgerPositionNode(TriggerLookupNode):
     """
 
     READS = (CASE_ID, INVITE_FLOOR)
-    PUBLISHED = (LEDGER_POSITION,)
+    PUBLISHED = (REPLIER_LEDGER_POSITION,)
 
     def update(self) -> Status:
         if (f := self._require_datalayer()) is not None:
@@ -70,7 +70,7 @@ class FindReplyLedgerPositionNode(TriggerLookupNode):
             position = self._caught_up_position(case_id, floor)
         except VultronInvalidStateTransitionError as exc:
             return self._refuse(exc)
-        self._set_output(LEDGER_POSITION.name, position)
+        self._set_output(REPLIER_LEDGER_POSITION.name, position)
         return Status.SUCCESS
 
     def _caught_up_position(

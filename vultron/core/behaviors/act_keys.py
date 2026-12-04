@@ -77,7 +77,7 @@ __all__ = [
     "INVITEE_ID",
     "INVITE_FLOOR",
     "INVITE_ID",
-    "LEDGER_POSITION",
+    "REPLIER_LEDGER_POSITION",
     "NOTE_ID",
     "OBJECT_ID",
     "OFFER_ID",
@@ -85,6 +85,7 @@ __all__ = [
     "PARTICIPANT_ACTOR_ID",
     "PARTICIPANT_ID",
     "PAYLOAD_SNAPSHOT",
+    "PEER_ACTOR_ID",
     "PROPOSAL_ID",
     "REFUSED_ACTIVITY_ID",
     "REFUSAL_REASON",
@@ -224,11 +225,18 @@ INVITE_FLOOR = _act_key(
     " must reach: the replier's own copy of the ledger is caught up to it"
     " before the reply is sent (SYNC-10-004, CM-11-012).",
 )
-LEDGER_POSITION = _act_key(
-    "ledger_position",
+REPLIER_LEDGER_POSITION = _act_key(
+    "replier_ledger_position",
     LedgerPosition,
     "The replier's own ledger position a reply to the full-case Invite"
     " carries: the tail of its copy of the case's ledger (CM-11-034).",
+)
+
+PEER_ACTOR_ID = _act_key(
+    "peer_actor_id",
+    str,
+    "The URI of a peer actor a trigger names, which the executing actor"
+    " records as a peer it knows and may ask its details of (AKM-05-002).",
 )
 
 REFUSED_ACTIVITY_ID = _act_key(

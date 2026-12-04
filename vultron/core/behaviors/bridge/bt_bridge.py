@@ -398,6 +398,11 @@ class BTBridge(_BridgeSetup, _BridgeExecution):
                 # later run whose lookup refuses before it publishes must find
                 # no earlier run's report, or its report nodes would act on it.
                 "report_id",
+                # Published by ``FindReplyLedgerPositionNode`` as an output
+                # port: the replier's own position a full-case Invite reply
+                # carries (BT-25-009).  A later run whose lookup refuses
+                # before it publishes must find no earlier run's position.
+                "replier_ledger_position",
                 "announce_id",
                 # The CASE_MANAGER's actor id, the one key for it
                 # (BTND-03-022).  Published by ``FindCaseActorNode`` (replay),
