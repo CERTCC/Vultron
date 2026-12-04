@@ -35,8 +35,9 @@ the two apart on the wire, and a plain CSAF branch has no ``parsed``.
 
 from typing import Literal, Self
 
-from pydantic import BaseModel, ConfigDict, model_validator
+from pydantic import ConfigDict, model_validator
 
+from vultron.core.models.base.record import ValidatedAssignmentMixin
 from vultron.core.models.csaf import Category6
 from vultron.core.models.package_identifiers import (
     canonical_vers,
@@ -46,7 +47,7 @@ from vultron.core.models.package_identifiers import (
 from vultron.primitives import NonEmptyString
 
 
-class _ReportedVersionRange(BaseModel):
+class _ReportedVersionRange(ValidatedAssignmentMixin):
     """A ``product_version_range`` step read from a reporter's document."""
 
     model_config = ConfigDict(extra="forbid", frozen=True)
