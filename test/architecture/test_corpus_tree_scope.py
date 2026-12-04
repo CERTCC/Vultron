@@ -139,3 +139,23 @@ def test_a_one_pass_read_reuses_a_tree_already_cached() -> None:
         _corpus.files_mentioning("def release_trees", under=_FILE, keep=False)
     )
     assert found[_FILE] is held
+
+
+def test_definition_at_reads_the_module_parse() -> None:
+    """A definition named by place is the node in the module's shared tree,
+    so a ratchet that keeps a place parses nothing a second time."""
+    line = _corpus.release_trees.__code__.co_firstlineno
+    node = _corpus.definition_at(_FILE, line)
+    assert node.name == "release_trees"
+    assert any(n is node for n in ast.walk(_corpus.tree_of(_FILE)))
+    with pytest.raises(KeyError):
+        _corpus.definition_at(_FILE, 1)
+
+
+def test_modules_under_leaves_out_package_inits() -> None:
+    """``modules_under`` lists paths, never an ``__init__.py``."""
+    under = _corpus.REPO_ROOT / "test" / "architecture"
+    modules = _corpus.modules_under(under)
+    assert _FILE in modules
+    assert all(path.name != "__init__.py" for path in modules)
+    assert set(modules) < set(_corpus.paths_under(under))

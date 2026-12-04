@@ -146,16 +146,6 @@ def _keyword(call: ast.Call, name: str) -> ast.expr | None:
 _HANDOFF_FUNCTIONS = _handoff_functions()
 
 
-def _handoff_node(path: Path, line: int) -> ast.FunctionDef:
-    """The handoff's definition, from the corpus parse of *path*."""
-    (node,) = [
-        node
-        for node in ast.walk(_corpus.tree_of(path))
-        if isinstance(node, ast.FunctionDef) and node.lineno == line
-    ]
-    return node
-
-
 def _identifiers(node: ast.expr | None) -> set[str]:
     """Every identifier *node* mentions, however deeply."""
     if node is None:
@@ -169,7 +159,9 @@ def _identifiers(node: ast.expr | None) -> set[str]:
     return names
 
 
-def _transfer_ledger_waits(phase: ast.FunctionDef) -> list[ast.Call]:
+def _transfer_ledger_waits(
+    phase: ast.FunctionDef | ast.AsyncFunctionDef,
+) -> list[ast.Call]:
     """Return the ledger waits in *phase* that name the transfer semantic type."""
     calls = []
     for node in ast.walk(phase):
@@ -248,7 +240,7 @@ def test_a_handoff_verifies_the_transfer_reached_a_non_party_replica(
     handoff_name: str, path: Path, line: int
 ) -> None:
     """A handoff must gate on a non-party actor's own ledger replica."""
-    waits = _transfer_ledger_waits(_handoff_node(path, line))
+    waits = _transfer_ledger_waits(_corpus.definition_at(path, line))
     assert waits, (
         f"{handoff_name} never waits for a {TRANSFER_SEMANTIC_TYPE!r} ledger"
         " entry. ADR-0053's validation criterion is that an actor outside the"

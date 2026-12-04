@@ -180,6 +180,17 @@ def paths_under(under: Path) -> Iterator[Path]:
     return _paths_under(under)
 
 
+def modules_under(under: Path) -> tuple[Path, ...]:
+    """:func:`paths_under` without package ``__init__.py`` files.
+
+    A tuple of paths, not trees, so a ratchet can keep it as a module global
+    or a ``parametrize`` value (#6944).
+    """
+    return tuple(
+        path for path in _paths_under(under) if path.name != "__init__.py"
+    )
+
+
 def in_repo(paths: Iterable[Path]) -> tuple[Path, ...]:
     """Return *paths*, asserting each lies under :data:`REPO_ROOT`.
 
@@ -615,6 +626,19 @@ def _definitions_in(
                     pending.extend(children)
         _definitions[path] = index
     return _definitions[path]
+
+
+def definition_at(
+    path: Path, line: int
+) -> ast.FunctionDef | ast.AsyncFunctionDef:
+    """The function definition in corpus file *path* that starts on *line*.
+
+    For a ratchet that names a definition by place (a module global or a
+    ``parametrize`` value, which must not hold a node, #6944) and reads the
+    node in the test.  *line* is the ``def`` line or the first decorator's.
+    ``KeyError`` if no definition starts there.
+    """
+    return _definitions_in(path)[line]
 
 
 def function_definition(

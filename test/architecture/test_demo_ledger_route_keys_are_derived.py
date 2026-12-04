@@ -57,14 +57,8 @@ _SCENARIO_DIR = _corpus.REPO_ROOT / "vultron" / "demo" / "scenario"
 _ALLOWED_LITERAL_KEYS = frozenset({"case-actor"})
 
 #: Scenario paths from the shared corpus (TB-13-003), listed at import time
-#: so ``parametrize`` can enumerate the scenarios by name.  Paths, not trees:
-#: a module global lives for the process, and the corpus holds a tree only
-#: for the test module that parsed it (#6944).
-_SCENARIOS = tuple(
-    path
-    for path in _corpus.paths_under(_SCENARIO_DIR)
-    if path.name != "__init__.py"
-)
+#: so ``parametrize`` can enumerate the scenarios by name.
+_SCENARIOS = _corpus.modules_under(_SCENARIO_DIR)
 
 
 def _route_key_arg(call: ast.Call) -> ast.expr | None:
