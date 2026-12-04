@@ -1154,15 +1154,19 @@ groups:
     priority: MUST
     kind: project
     statement: >-
-      While the case holds no products, a CSAF projection MUST be of category
-      `csaf_base` and MUST pass the pinned CSAF 2.1 schema.
+      A CSAF projection MUST pass the pinned CSAF 2.1 schema. Its category MUST
+      be the first of `csaf_security_advisory` and `csaf_vulnerability_report`
+      whose profile requirements it meets, else `csaf_base`.
     rationale: >-
-      The case holds no products (ADR-0187), and the Vulnerability Report and
-      Security Advisory profiles require a product tree and product status. The
-      call site passes the category, so a later category for a case that holds
-      products replaces this requirement rather than contradicting it.
+      Both profiles need a product tree and product status, which a case has
+      once a vendor's record holds products and statuses (ADR-0220). Every call
+      site takes the category from one selection, so the call sites cannot
+      disagree. A requirement the selection cannot show is met counts as
+      unmet, so a projection falls back to a lower category rather than claim
+      a profile it may break.
     adr:
     - ADR-0219
+    - ADR-0220
     lint_suppress:
     # the category and the schema together say what a valid projection is
     - compound_statement
@@ -1171,9 +1175,20 @@ groups:
       validates a projection cut by each profile against the pinned local copy of
       the CSAF 2.1 schema and checks its category;
       `::test_the_schema_check_is_not_vacuous` checks that the same validator
-      refuses an invalid document. Both call sites take the category from one
-      selection: `::test_the_shared_selection_gives_csaf_base_while_no_case_holds_products`
-      checks it, and
+      refuses an invalid document, and
+      `::test_the_shared_selection_gives_csaf_base_while_no_case_holds_products`
+      that a case with no products gives `csaf_base`.
+      `test/wire/csaf/test_projection_products.py::test_a_projection_that_meets_the_security_advisory_profile_is_one`
+      checks a Security Advisory by each profile,
+      `::test_a_fixed_product_with_no_affected_version_is_no_advisory` a
+      Vulnerability Report, and
+      `::test_without_known_affected_the_projection_is_csaf_base`,
+      `::test_a_vul_item_with_no_identifier_gives_csaf_base` and
+      `::test_a_report_without_its_summary_note_is_no_vulnerability_report`
+      the fall back to `csaf_base`; `::test_a_category_the_projection_does_not_meet_is_refused`
+      checks that the renderer refuses a category the projection does not meet.
+      `test/wire/csaf/test_profiles.py` checks each profile requirement on its
+      own. Both call sites take the category from the one selection:
       `test/core/behaviors/report/test_publication_draft_projection.py::test_the_draft_takes_its_category_from_the_shared_selection`
       and
       `test/adapters/driving/fastapi/routers/test_case_csaf_route.py::test_the_endpoint_takes_its_category_from_the_shared_selection`
@@ -1203,6 +1218,9 @@ groups:
       different identifier, and
       `::test_the_default_credit_adds_no_digest_but_caller_credit_does` checks
       that only a caller's credit adds a digest.
+      `test/wire/csaf/test_projection_products.py::test_the_bumped_profile_name_changes_the_tracking_id`
+      checks that the profile versions bumped when products began to render
+      give each profile's projection another identifier.
   - id: CSAF-06-006
     priority: MUST
     kind: project
@@ -1395,3 +1413,141 @@ groups:
       and outbox queues before and after a request, and
       `::test_the_write_check_is_not_vacuous` checks that the comparison sees a
       write.
+  - id: CSAF-06-014
+    priority: MUST
+    kind: project
+    statement: >-
+      The public projection profile MUST show only the vendor's and the
+      projecting actor's own product statuses, and the joined profile MUST show
+      every author's.
+    rationale: >-
+      A vendor's record holds every author's statements about its products side
+      by side (ADR-0220). A public projection that showed another
+      participant's statement would name that participant in public, which
+      ADR-0218 leaves to the publisher's choice of credit; the coordination
+      document a joined participant sees holds them all.
+    adr:
+    - ADR-0220
+    - ADR-0218
+    lint_suppress:
+    # one rule: each profile names whose statements it shows
+    - compound_statement
+    verification: >-
+      `test/core/models/test_case_projection_profile.py::test_the_public_cut_shows_only_the_vendors_and_projectors_statuses`
+      and `::test_the_joined_cut_shows_every_authors_statuses` check each cut,
+      and `::test_the_public_cut_shows_a_vendor_record_by_its_products_alone`
+      that the public cut shows of a vendor record only its products and those
+      statuses;
+      `test/wire/csaf/test_projection_products.py::test_the_public_projection_shows_only_the_vendors_and_projectors_statuses`
+      checks that a public document names no other participant, and
+      `::test_the_joined_projection_shows_every_authors_statuses` the joined
+      one.
+  - id: CSAF-06-015
+    priority: MUST
+    kind: project
+    statement: >-
+      A CSAF projection MUST give each vendor record that holds products one
+      `vendor` branch of its `product_tree`. The products MUST sit below that
+      branch by their branch paths, and each combined product MUST be a
+      `product_paths` entry.
+    rationale: >-
+      A product is a CSAF full product name on its vendor's record, its path
+      below the vendor (CM-36-003), so the tree is the records' products
+      with the vendor branch each record implies. The document assigns each
+      product its `product_id`, a token that names a product inside one
+      document only, and a combined product names its parts by those tokens
+      (CM-36-004).
+    adr:
+    - ADR-0220
+    lint_suppress:
+    # one rule: the tree is the vendor records' products
+    - compound_statement
+    verification: >-
+      `test/wire/csaf/test_projection_products.py::test_each_vendor_record_is_one_vendor_branch_with_its_product_paths`
+      checks the tree a projection cut by each profile gives,
+      `::test_a_combined_product_is_a_product_path_of_its_parts_tokens` and
+      `::test_a_combination_of_a_combination_waits_for_its_part` the product
+      paths, and `::test_a_product_identification_helper_renders_on_its_full_product_name`
+      a product's helpers. `::test_a_path_that_fails_a_branch_test_leaves_its_product_out`
+      checks that a path failing mandatory test 6.1.57, 6.1.58, 6.1.34, 6.1.31,
+      6.1.50 or 6.1.59 leaves its product out,
+      `::test_a_helper_field_a_mandatory_test_refuses_is_left_out` that a helper
+      field failing one is left out, `::test_a_withheld_combination_is_left_out` and
+      `::test_a_wholly_withheld_path_leaves_its_product_out` the same of a
+      withheld path, and `::test_a_combined_product_two_records_hold_is_defined_once`
+      that no product id is defined twice;
+      `test/wire/csaf/test_conformance.py` checks each branch, name and helper
+      test.
+  - id: CSAF-06-016
+    priority: MUST
+    kind: project
+    statement: >-
+      A CSAF projection MUST give a product one status per vulnerability: the
+      vendor's own statement, else the projecting actor's, else the most recent
+      shown. Every other shown statement MUST be a note that names its author.
+    rationale: >-
+      Authors may disagree about a product, and CSAF mandatory test 6.1.6
+      (contradicting product status) refuses a document that puts one product
+      in two status groups for one vulnerability. The vendor answers for its
+      own products, and the publisher for its document, so their statements
+      come first; a note keeps every other statement. A statement that would
+      fail a mandatory test on its flags or remediations is a note too. A
+      shown statement is an author's current one (CM-37-002).
+    adr:
+    - ADR-0220
+    lint_suppress:
+    # the status and the notes are one rule: each statement shown once
+    - compound_statement
+    verification: >-
+      `test/wire/csaf/test_projection_products.py::test_the_vendors_own_statement_is_the_products_status`,
+      `::test_without_the_vendors_statement_the_projectors_is_the_status` and
+      `::test_else_the_most_recent_shown_statement_is_the_status` check the
+      order of choice and the notes, `::test_an_authors_later_status_supersedes_its_earlier_one`
+      the current statement, and
+      `::test_disagreeing_statements_pass_the_schema_and_test_6_1_6` renders
+      disagreeing statements by each profile and checks the schema, test 6.1.6
+      and that every product id the document names it defines;
+      `::test_the_6_1_6_check_is_not_vacuous` checks that the 6.1.6 check sees
+      a contradiction. `::test_a_vendor_statement_csaf_cannot_hold_is_a_note`
+      and `::test_a_product_with_no_statement_csaf_can_hold_has_only_notes`
+      check that a statement failing mandatory test 6.1.33, 6.1.35 or 6.1.36
+      is never chosen, and `test/wire/csaf/test_conformance.py` checks each of
+      those tests.
+  - id: CSAF-06-017
+    priority: MUST_NOT
+    kind: project
+    statement: >-
+      A CSAF projection MUST NOT be of category `csaf_vulnerability_report`
+      without acknowledgments unless its caller says that no one is credited.
+    rationale: >-
+      In the Vulnerability Report profile, a document with no acknowledgments
+      states that the discoverer does not want public credit (ADR-0218). A
+      projection whose caller supplies no credit, at a call site whose default
+      credits no one, has no basis for that statement, so it stays
+      `csaf_base`.
+    adr:
+    - ADR-0218
+    verification: >-
+      `test/wire/csaf/test_projection_products.py::test_a_vulnerability_report_has_no_unstated_absence_of_credit`
+      renders the same case with no credit stated, with a caller that credits
+      no one, with the call site's default credit and with the caller's
+      credit, and checks the category of each.
+  - id: CSAF-06-018
+    priority: MUST
+    kind: project
+    statement: >-
+      A CSAF projection MUST render the CSAF product status lists,
+      `remediations` and `flags` of a product's chosen statement as held, adding
+      only each entry's `product_ids`.
+    rationale: >-
+      A product status already holds CSAF's own record format (CM-37-004), so
+      a translation table could only lose what its author stated. A
+      remediation or flag in a status names no products, as the status is
+      about its own product; the document names that product by its token.
+    adr:
+    - ADR-0220
+    verification: >-
+      `test/wire/csaf/test_projection_products.py::test_lists_remediations_and_flags_render_as_held_with_the_products_token`
+      checks each list, remediation and flag of the chosen statements, and
+      `::test_a_statement_note_names_its_remediations_and_flags` the note an
+      unchosen statement with no list becomes.

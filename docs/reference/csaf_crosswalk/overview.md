@@ -131,8 +131,20 @@ The `involvement` timeline of a projection is a filtered view of the case ledger
 For example, an embargo invitation with no answer is an `outstanding` action, and a deferred report is a `deferred` action.
 That agrees with the CSAF design, in which the issuing party selects the events that its audience needs.
 Both places take the CSAF category from one selection over the preview.
-The case holds no product data, so the selection gives a CSAF Base document (`csaf_base`), not a Security Advisory, a VEX document, or a Vulnerability Report.
-Issue [#5134](https://github.com/CERTCC/Vultron/issues/5134){:target="_blank"} planned these rules.
+The selection gives the most specific category whose profile requirements the projection meets:
+
+| Category | When a projection has it |
+|---|---|
+| Security Advisory (`csaf_security_advisory`) | A vendor record holds products, and each vulnerability has an identifier, notes, and a product status with at least one known affected product. Each fixed product also has an affected version of the same product. |
+| Vulnerability Report (`csaf_vulnerability_report`) | A vendor record holds products, and each vulnerability has an identifier, a product status with at least one known affected product, and a note with the title `Vulnerability Summary` or `CVE Description`. The projection also has acknowledgments, or its caller says that no one gets credit ([ADR-0218](../../adr/0218-whether-a-case-records-public-credit.md)). |
+| CSAF Base (`csaf_base`) | Any other projection, for example a case with no products. |
+
+A projection does not use the VEX profile or the other profiles.
+The products and their statuses come from the participant records of the vendors ([ADR-0220](../../adr/0220-affected-products-live-on-the-vendors-participant-record-as-authored-status-claims-and-fix-readiness-stays-binary.md)).
+The public profile shows only the statuses that the vendor and the publisher stated, and the joined profile shows the statuses of all authors.
+Each product has one status for each vulnerability: the statement of the vendor, else that of the publisher, else the most recent one.
+Each other statement becomes a note that names its author.
+Issue [#5134](https://github.com/CERTCC/Vultron/issues/5134){:target="_blank"} planned these rules, and issue [#6785](https://github.com/CERTCC/Vultron/issues/6785){:target="_blank"} added the products.
 
 ---
 

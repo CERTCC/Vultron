@@ -35,7 +35,8 @@ the two cannot cut or date a projection differently.
 - **The default credit is the call site's to choose.**  The operator's
   joined document credits the case's ``REPORTER`` participants when its
   caller supplies no credit (ADR-0218); the public draft credits no one, as
-  its profile omits the participants (CSAF-06-002, CSAF-06-009).
+  its profile names no participant but the vendors whose records hold
+  products (CSAF-06-002, CSAF-06-009).
 - **It writes nothing.**  No DataLayer write, no ledger entry, no activity:
   a projection is a read of the replica.
 """
@@ -238,7 +239,8 @@ def case_projection(
             reporter_acknowledgments(case) if credit_reporters else ()
         ),
     )
-    return ProjectionCut.of(case, ledger, profile), inputs
+    cut = ProjectionCut.of(case, ledger, profile, projector=actor_id)
+    return cut, inputs
 
 
 def project_case(

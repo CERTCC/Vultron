@@ -65,12 +65,14 @@ For each case field the profile names the operations the protocol permits and th
 `CasePreview.for_projection` cuts a preview for a projection by one of the two profiles in `vultron/core/models/case_projection_profile.py`.
 `ProjectionCut.of` in `vultron/core/models/case_projection.py` pairs that preview with the profile, whose name and Traffic Light Protocol (TLP) label the document takes:
 
-| Field | Public profile (`public-v1`, `CLEAR`) | Joined profile (`joined-v2`, `AMBER+STRICT`) |
+| Field | Public profile (`public-v2`, `CLEAR`) | Joined profile (`joined-v3`, `AMBER+STRICT`) |
 |---|---|---|
 | `id_` | The case's identifier | The case's identifier |
 | `name`, `summary`, `published`, `updated`, `vulnerability_items`, `case_references`, `ledger_position` | The case's values | The case's values |
 | `case_statuses` | The current status alone, cut to its PXA state: no EM state and no author | The current status alone, whole |
-| `content`, `notes`, `vulnerability_reports`, `attributed_to`, `embargo_register`, `case_participants` | Left out | The case's values |
+| `case_participants` | Only each `VENDOR` record that holds products, cut to its actor, name, products and product statuses | The case's values |
+| Product statuses on a vendor record | Only the vendor's own and the projecting actor's own | Every author's |
+| `content`, `notes`, `vulnerability_reports`, `attributed_to`, `embargo_register` | Left out | The case's values |
 | `ledger_entries` | Left out | The entries whose act has a CSAF meaning, each cut to its coordinates and the actor, recipients, time and reply target of its activity, as ids |
 | The other bookkeeping, related cases, `stub_summary` and every other AS2 property | Left out | Left out |
 

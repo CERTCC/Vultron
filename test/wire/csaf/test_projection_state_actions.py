@@ -125,7 +125,12 @@ def _render(
     case = projected_case(
         case_participants=[participant], embargo_register=entries
     )
-    cut = ProjectionCut.of(case, projected_ledger() if ledger else [], profile)
+    cut = ProjectionCut.of(
+        case,
+        projected_ledger() if ledger else [],
+        profile,
+        projector=PROJECTOR.id_,
+    )
     inputs = ProjectionInputs(
         status=PublicationStatus.INTERIM,
         projecting_actor=PROJECTOR,

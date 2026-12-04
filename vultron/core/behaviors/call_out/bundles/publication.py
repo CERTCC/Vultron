@@ -149,8 +149,9 @@ class DraftAdvisoryArtifactByProjection(DraftAdvisoryArtifactCapability):
                 PUBLIC_PROFILE,
                 PublicationStatus.FINAL,
                 port,
-                # The public profile omits the participants, so the draft
-                # names none in its credit (CSAF-06-002, CSAF-06-009).
+                # The public profile names no participant but the vendors
+                # whose records hold products, so the draft credits no one
+                # (CSAF-06-002, CSAF-06-009).
                 credit_reporters=False,
             )
         except PROJECTION_FAILURES as exc:
