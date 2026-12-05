@@ -34,6 +34,14 @@ names.  The leaf nodes are assembled into trigger trees in
 
 from typing import ClassVar
 
+from py_trees.ports import PortInformation
+
+from vultron.core.behaviors.act_key_ports import (
+    act_key_ports,
+    act_key_remappings,
+    act_value,
+)
+from vultron.core.behaviors.act_keys import CASE_ID
 from vultron.core.behaviors.helpers.emit import _EmitSingleActivityBase
 from vultron.core.participants.authority import resolve_case_manager_id
 from vultron.errors import VultronNotFoundError
@@ -47,23 +55,41 @@ class _EmitOwnershipAnswerNode(_EmitSingleActivityBase):
     is
     addressed to the case's CASE_MANAGER, never to the other party: the
     CASE_MANAGER records the reply and broadcasts it (CM-21-006, CM-21-010,
-    CM-21-015).  Subclasses name the port method that builds the activity
-    (:meth:`_build_answer`) and the verb they log.
+    CM-21-015).  The case is the one the Offer names, read from
+    ``/case_id``, which the Offer lookup ahead of this node publishes
+    (BTND-01-008, BT-25-009).  Subclasses name the port method that builds
+    the activity (:meth:`_build_answer`) and the verb they log.
     """
 
     _verb: ClassVar[str]
     """Past-tense verb for the success log line; each subclass sets it."""
 
+    INPUT_PORTS: dict[str, PortInformation] = {
+        **_EmitSingleActivityBase.INPUT_PORTS,
+        **act_key_ports(CASE_ID),
+    }
+
+    @classmethod
+    def _domain_port_remappings(cls) -> dict[str, str]:
+        return {
+            **super()._domain_port_remappings(),
+            **act_key_remappings(CASE_ID),
+        }
+
     def __init__(
         self,
         offer_id: str,
-        case_id: str,
         captured: dict | None = None,
         name: str | None = None,
     ) -> None:
         super().__init__(captured=captured, name=name)
         self.offer_id = offer_id
-        self.case_id = case_id
+        self.case_id = ""
+
+    def initialise(self) -> None:
+        super().initialise()
+        # The case is the act's, read once per tick (BTND-01-008).
+        self.case_id = act_value(self, CASE_ID, str)
 
     def _build_answer(self, to: list[str] | None) -> tuple[str, str]:
         """Build and persist the answer through the trigger-activity port."""

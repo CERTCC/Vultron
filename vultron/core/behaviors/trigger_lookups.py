@@ -59,6 +59,11 @@ from vultron.core.behaviors.helpers import DataLayerConditionWithPorts
 from vultron.core.behaviors.helpers.messages import (
     TRIGGER_FACTORY_UNAVAILABLE,
 )
+from vultron.core.behaviors.helpers.ports_base import (
+    TRIGGER_PORT,
+    TRIGGER_PORT_INPUT,
+    TRIGGER_PORT_REMAPPING,
+)
 from vultron.core.behaviors.node_logger import (
     fail_with_fault,
     fail_with_reason,
@@ -67,6 +72,9 @@ from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.report import VulnerabilityReport
 from vultron.core.participants.authority import resolve_case_manager_id
 from vultron.core.participants.role_predicate import has_role
+from vultron.core.ports.received_activity_loader import (
+    ReceivedActivityLoader,
+)
 from vultron.core.ports.trigger_activity import TriggerActivityPort
 from vultron.core.services.participant_rm_state import (
     current_participant_rm_state,
@@ -81,6 +89,7 @@ from vultron.errors import (
 )
 
 __all__ = [
+    "ReceivedActivityLookupNode",
     "RecordExecutingActorRMStateNode",
     "RequireCaseManagerNode",
     "RequireExecutingActorNode",
@@ -92,10 +101,6 @@ __all__ = [
     "TriggerLookupNode",
     "with_trigger_lookups",
 ]
-
-
-#: The port a lookup that reads through the trigger port binds.
-_TRIGGER_PORT = "trigger_activity_factory"
 
 
 class TriggerLookupNode(DataLayerConditionWithPorts):
@@ -144,15 +149,7 @@ class TriggerLookupNode(DataLayerConditionWithPorts):
         cls.INPUT_PORTS = {
             **DataLayerConditionWithPorts.INPUT_PORTS,
             **act_key_ports(*cls.READS),
-            **(
-                {
-                    _TRIGGER_PORT: PortInformation(
-                        data_type=object, required=False
-                    )
-                }
-                if cls.READS_TRIGGER_PORT
-                else {}
-            ),
+            **(TRIGGER_PORT_INPUT if cls.READS_TRIGGER_PORT else {}),
         }
         cls.OUTPUT_PORTS = {
             key.name: PortInformation(
@@ -177,7 +174,7 @@ class TriggerLookupNode(DataLayerConditionWithPorts):
     def _domain_port_remappings(cls) -> dict[str, str]:
         remappings = act_key_remappings(*cls.READS, *cls.PUBLISHED)
         if cls.READS_TRIGGER_PORT:
-            remappings[_TRIGGER_PORT] = f"/{_TRIGGER_PORT}"
+            remappings.update(TRIGGER_PORT_REMAPPING)
         return remappings
 
     def _trigger_port(self) -> TriggerActivityPort:
@@ -189,7 +186,7 @@ class TriggerLookupNode(DataLayerConditionWithPorts):
                 ``BTBridge`` reports as an internal error.
         """
         port = (
-            self._try_get_input(_TRIGGER_PORT)
+            self._try_get_input(TRIGGER_PORT)
             if self.READS_TRIGGER_PORT
             else None
         )
@@ -246,6 +243,29 @@ class TriggerLookupNode(DataLayerConditionWithPorts):
         if fault:
             return fail_with_fault(self, str(error))
         return fail_with_reason(self, str(error))
+
+
+class ReceivedActivityLookupNode(TriggerLookupNode):
+    """Base of a trigger lookup that reads an activity this actor received.
+
+    A receiver holds a received activity as the body that arrived, and core
+    reads its facts only through the
+    :class:`~vultron.core.ports.received_activity_loader.ReceivedActivityLoader`
+    port (CLP-10-017, ADR-0149).  The trigger port is that loader, so this
+    base sets :attr:`READS_TRIGGER_PORT`, and :meth:`_received_activities`
+    reads the loader through :meth:`_trigger_port`.
+    """
+
+    READS_TRIGGER_PORT = True
+
+    def _received_activities(self) -> ReceivedActivityLoader:
+        """The loader of this actor's received activities.
+
+        Raises:
+            VultronWiringError: The run carries no trigger port, a
+                composition fault (ARCH-20-001).
+        """
+        return self._trigger_port()
 
 
 class RequireExecutingActorNode(TriggerLookupNode):

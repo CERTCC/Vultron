@@ -90,11 +90,11 @@ _RULE = StoreRule(
 )
 
 #: The Tasks that convert the remaining sites (Epic #6549).
-_OWNERS = frozenset({6701, 6975})
+_OWNERS = frozenset({6975})
 
 # Keyed ``<path>::<qualname>::<the expression that uses the store>``.  Delete
 # an entry in the commit that converts it; never add one.
-# owner: #6701, #6975
+# owner: #6975
 KNOWN_TRIGGER_STORE_REACHES: Mapping[str, int] = MappingProxyType(
     {
         # #6975: the embargo answer and terminate triggers, whose store reads
@@ -103,27 +103,6 @@ KNOWN_TRIGGER_STORE_REACHES: Mapping[str, int] = MappingProxyType(
         "vultron/core/use_cases/triggers/embargo/reject.py::SvcRejectEmbargoUseCase._prepare::dl = self._dl": 6975,
         "vultron/core/use_cases/triggers/embargo/terminate.py::SvcTerminateEmbargoUseCase._prepare::dl = self._dl": 6975,
         "vultron/core/use_cases/triggers/embargo/withdraw.py::SvcWithdrawEmbargoUseCase._prepare::dl = self._dl": 6975,
-        # #6701: the ownership and recommendation triggers (rewritten by #6466, #6697).
-        "vultron/core/use_cases/triggers/actor/ownership.py::SvcOfferCaseOwnershipTransferUseCase._prepare::resolve_actor(request.actor_id, self._dl)": 6701,
-        "vultron/core/use_cases/triggers/actor/ownership.py::SvcOfferCaseOwnershipTransferUseCase._prepare::resolve_case(request.case_id, self._dl)": 6701,
-        "vultron/core/use_cases/triggers/actor/ownership.py::SvcOfferCaseOwnershipTransferUseCase._prepare::resolve_case_manager_id(self._case, self._dl)": 6701,
-        "vultron/core/use_cases/triggers/actor/ownership.py::SvcOfferCaseOwnershipTransferUseCase._prepare::why_may_not_act_on_case(self._case, self._dl, normalise_actor_id(request.transferee_id))": 6701,
-        "vultron/core/use_cases/triggers/actor/ownership.py::_SvcOwnershipAnswerBase._prepare::resolve_actor(request.actor_id, self._dl)": 6701,
-        "vultron/core/use_cases/triggers/actor/ownership.py::SvcWithdrawCaseOwnershipTransferUseCase._held_case_id::read_held_activity(self._received_activities, self._dl, offer_id, 'Offer(VulnerabilityCase)')": 6701,
-        "vultron/core/use_cases/triggers/actor/ownership.py::SvcWithdrawCaseOwnershipTransferUseCase._prepare::resolve_case(self._case_id, self._dl)": 6701,
-        "vultron/core/use_cases/triggers/actor/ownership.py::SvcWithdrawCaseOwnershipTransferUseCase._prepare::resolve_case_manager_id(case, self._dl)": 6701,
-        "vultron/core/use_cases/triggers/actor/recommendation.py::_SvcRecommendActorBase._prepare_recommendation::resolve_actor(actor_id, self._dl)": 6701,
-        "vultron/core/use_cases/triggers/actor/recommendation.py::_SvcRecommendActorBase._prepare_recommendation::resolve_case(case_id, self._dl)": 6701,
-        "vultron/core/use_cases/triggers/actor/recommendation.py::SvcSuggestActorToCaseUseCase._prepare::has_role(self._actor_id, self._case.id_, CVDRole.CASE_OWNER, self._dl)": 6701,
-        "vultron/core/use_cases/triggers/actor/recommendation.py::SvcInviteActorToCaseUseCase._prepare::has_role(self._actor_id, self._case.id_, CVDRole.CASE_MANAGER, self._dl)": 6701,
-        "vultron/core/use_cases/triggers/actor/recommendation.py::SvcInviteActorToCaseUseCase._refuse_unaskable_invite::has_role(self._actor_id, case_id, CVDRole.CASE_OWNER, self._dl)": 6701,
-        "vultron/core/use_cases/triggers/actor/recommendation.py::SvcInviteActorToCaseUseCase._refuse_unaskable_invite::has_role(invitee_id, case_id, CVDRole.CASE_MANAGER, self._dl)": 6701,
-        "vultron/core/use_cases/triggers/actor/recommendation.py::SvcInviteActorToCaseUseCase._refuse_unaskable_invite::removed_participant_refusal(self._dl, self._case, invitee_id, case_id)": 6701,
-        "vultron/core/use_cases/triggers/actor/recommendation.py::SvcInviteActorToCaseUseCase._refuse_unaskable_invite::not_invitable_refusal(self._dl, self._case, invitee_id)": 6701,
-        "vultron/core/use_cases/triggers/actor/recommendation.py::SvcInviteActorToCaseUseCase._invitee_report_statements::listed_item(self._dl, case, _as_id(ref) or '')": 6701,
-        "vultron/core/use_cases/triggers/actor/recommendation.py::SvcInviteActorToCaseUseCase._invitee_report_statements::original_report(self._dl, case)": 6701,
-        "vultron/core/use_cases/triggers/actor/recommendation.py::SvcInviteActorToCaseUseCase._invitee_report_statements::report_statement_refusals(self._dl, case, statements, invitee_roles=request.roles or [])": 6701,
-        "vultron/core/use_cases/triggers/actor/recommendation.py::_SvcActorRecommendationAnswerBase._prepare::resolve_actor(request.actor_id, self._dl)": 6701,
     }
 )
 

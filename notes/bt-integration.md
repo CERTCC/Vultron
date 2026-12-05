@@ -309,6 +309,10 @@ leaves subtrees no walk can reach.
   is found by a `TriggerLookupNode`
   (`behaviors/trigger_lookups.py`) from `_input_lookups()`, run ahead of the
   clock decisions; a miss records the trigger's own error and logs at DEBUG.
+  A lookup that reads a received activity subclasses
+  `ReceivedActivityLookupNode`, which sets `READS_TRIGGER_PORT` to read the
+  trigger's loader port, since core reads a received body only through that
+  port (ADR-0149).
   An admission check that reads the store, such as an offer the CASE_MANAGER
   would decline, is a lookup too, keeping its refusal, and a record built from
   the store is built by a node from the seeded request fields
