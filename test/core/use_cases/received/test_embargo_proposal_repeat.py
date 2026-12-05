@@ -21,7 +21,7 @@ the guard's own reading of the register.
 """
 
 import logging
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from datetime import datetime
 from typing import Any, cast
 
@@ -45,6 +45,13 @@ from test.core.use_cases.received.test_embargo_revision_relay import (
 from test.support.future_dates import days_from_now
 from test.support.objects import authored_at, make
 from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
+from vultron.core.behaviors.act_key_scope import with_act_keys
+from vultron.core.behaviors.act_keys import (
+    CASE_ID,
+    EMBARGO,
+    EMBARGO_ID,
+    ActKey,
+)
 from vultron.core.behaviors.case.nodes.received_path import ReceivedPath
 from vultron.core.behaviors.embargo.nodes.proposal_repeat import (
     EmbargoTermsNotHeldNode,
@@ -61,10 +68,16 @@ from vultron.wire.as2.vocab.objects.embargo_event import as_EmbargoEvent
 
 
 def run_node(
-    node: EmbargoTermsNotHeldNode, dl: SqliteDataLayer, *, actor_id: str
+    node: EmbargoTermsNotHeldNode,
+    dl: SqliteDataLayer,
+    *,
+    actor_id: str,
+    keys: Mapping[ActKey, object],
 ) -> Status:
-    """Run *node* alone against *dl* as *actor_id*."""
-    return BTTestScenario(actor_id, dl=dl).run(node).status
+    """Run *node* alone against *dl* as *actor_id*, seeded with *keys*."""
+    return (
+        BTTestScenario(actor_id, dl=dl).run(with_act_keys(node, keys)).status
+    )
 
 
 def _terms(
@@ -273,10 +286,13 @@ def test_the_in_force_terms_during_a_revision_are_a_counter_proposal(
 def _guard_status(
     dl: SqliteDataLayer, case_id: str, terms: EmbargoEvent
 ) -> tuple[Status, bool]:
-    node = EmbargoTermsNotHeldNode(
-        case_id=case_id, embargo_id=terms.id_, embargo=terms
+    node = EmbargoTermsNotHeldNode()
+    status = run_node(
+        node,
+        dl,
+        actor_id=MANAGER,
+        keys={CASE_ID: case_id, EMBARGO_ID: terms.id_, EMBARGO: terms},
     )
-    status = run_node(node, dl, actor_id=MANAGER)
     return status, node.failed_as_repeat
 
 
@@ -305,13 +321,14 @@ def test_the_guard_admits_a_proposal_on_a_case_this_store_lacks() -> None:
     dl, revision = _active_case_with_revision(
         case_id, store_actor=MANAGER, participants=[PROPOSER]
     )
-    node = EmbargoTermsNotHeldNode(
-        case_id="https://example.org/cases/absent",
-        embargo_id=revision.id_,
-        embargo=revision,
-    )
+    node = EmbargoTermsNotHeldNode()
+    keys = {
+        CASE_ID: "https://example.org/cases/absent",
+        EMBARGO_ID: revision.id_,
+        EMBARGO: revision,
+    }
 
-    assert run_node(node, dl, actor_id=MANAGER) == Status.SUCCESS
+    assert run_node(node, dl, actor_id=MANAGER, keys=keys) == Status.SUCCESS
     assert node.failed_as_repeat is False
 
 
@@ -326,14 +343,23 @@ def test_the_guard_reads_stored_terms_when_none_are_inline() -> None:
     in_force = cast(as_EmbargoEvent, dl.read(_active_id(dl, case_id)))
     held = _terms(dl, case_id, "stored", in_force.end_time)
 
-    by_id = EmbargoTermsNotHeldNode(case_id=case_id, embargo_id=held.id_)
-    assert run_node(by_id, dl, actor_id=MANAGER) == Status.FAILURE
+    by_id = EmbargoTermsNotHeldNode()
+    by_id_keys = {CASE_ID: case_id, EMBARGO_ID: held.id_}
+    assert (
+        run_node(by_id, dl, actor_id=MANAGER, keys=by_id_keys)
+        == Status.FAILURE
+    )
     assert by_id.failed_as_repeat is True
 
-    missing = EmbargoTermsNotHeldNode(
-        case_id=case_id, embargo_id=f"{case_id}/embargo_events/missing"
+    missing = EmbargoTermsNotHeldNode()
+    missing_keys = {
+        CASE_ID: case_id,
+        EMBARGO_ID: f"{case_id}/embargo_events/missing",
+    }
+    assert (
+        run_node(missing, dl, actor_id=MANAGER, keys=missing_keys)
+        == Status.SUCCESS
     )
-    assert run_node(missing, dl, actor_id=MANAGER) == Status.SUCCESS
     assert missing.failed_as_repeat is False
 
 

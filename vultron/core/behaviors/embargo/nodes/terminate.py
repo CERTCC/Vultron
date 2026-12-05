@@ -42,7 +42,7 @@ from vultron.core.behaviors.case_id_scope import with_case_id
 from vultron.core.behaviors.chosen_termination import ChosenTermination
 from vultron.core.behaviors.embargo.nodes.chosen_cause import act_termination
 from vultron.core.behaviors.embargo.nodes.emit import (
-    _SendEmbargoActivityForCaseKey,
+    _SendEmbargoActivityBase,
 )
 from vultron.core.behaviors.embargo.nodes.manager_commit import (
     EMBARGO_TEARDOWN_SEMANTIC_TYPE,
@@ -123,7 +123,7 @@ class TeardownAskPendingNode(DataLayerConditionWithPorts):
         return Status.SUCCESS
 
 
-class SendTerminateEmbargoActivityNode(_SendEmbargoActivityForCaseKey):
+class SendTerminateEmbargoActivityNode(_SendEmbargoActivityBase):
     """Ask the CASE_MANAGER to end the embargo: queue its termination ``Update``.
 
     The non-manager arm of ``terminate_embargo_bt`` on the cascades, where no
@@ -166,7 +166,7 @@ class SendTerminateEmbargoActivityNode(_SendEmbargoActivityForCaseKey):
         self._resolved: TerminationRequest | None = None
 
     INPUT_PORTS: dict[str, PortInformation] = {
-        **_SendEmbargoActivityForCaseKey.INPUT_PORTS,
+        **_SendEmbargoActivityBase.INPUT_PORTS,
         **act_key_ports(EMBARGO_ID, CASE_ACTOR_ID, TERMINATION),
     }
 

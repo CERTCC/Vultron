@@ -47,9 +47,10 @@ from vultron.core.behaviors.act_key_scope import with_act_keys
 from vultron.core.behaviors.act_keys import (
     CASE_ID as CASE_ID_KEY,
     EMBARGO as EMBARGO_KEY,
+    EMBARGO_ID as EMBARGO_ID_KEY,
+    INVITE_ID as INVITE_ID_KEY,
 )
 from vultron.core.behaviors.bridge import BTBridge, BTExecutionResult
-from vultron.core.behaviors.case_id_scope import with_case_id
 from vultron.core.behaviors.embargo.nodes import (
     ActivationAppliesNode,
     CommitAndApplyEmbargoActivationNode,
@@ -167,11 +168,16 @@ class TestIsOpenEmbargoProposalNode:
         )
         setup_blackboard(dl, actor_id=MANAGER)
 
-        node = IsOpenEmbargoProposalNode(
-            case_id=case.id_, embargo_id=revision_id
-        )
+        node = IsOpenEmbargoProposalNode()
 
-        assert _tick(node) is Status.SUCCESS
+        assert (
+            _tick(
+                with_act_keys(
+                    node, {CASE_ID_KEY: case.id_, EMBARGO_ID_KEY: revision_id}
+                )
+            )
+            is Status.SUCCESS
+        )
 
     @pytest.mark.parametrize("named", ["active", "unknown"])
     def test_anything_but_an_open_proposal_fails(
@@ -186,21 +192,34 @@ class TestIsOpenEmbargoProposalNode:
             active_id if named == "active" else f"{case.id_}/embargo_events/x"
         )
 
-        node = IsOpenEmbargoProposalNode(
-            case_id=case.id_, embargo_id=embargo_id
-        )
+        node = IsOpenEmbargoProposalNode()
 
-        assert _tick(node) is Status.FAILURE
+        assert (
+            _tick(
+                with_act_keys(
+                    node, {CASE_ID_KEY: case.id_, EMBARGO_ID_KEY: embargo_id}
+                )
+            )
+            is Status.FAILURE
+        )
         assert "not an open proposal" in (node.feedback_message or "")
 
     def test_a_missing_case_fails(self, dl: SqliteDataLayer) -> None:
         setup_blackboard(dl, actor_id=MANAGER)
-        node = IsOpenEmbargoProposalNode(
-            case_id="https://example.org/cases/missing",
-            embargo_id="https://example.org/cases/missing/embargo_events/e",
-        )
+        node = IsOpenEmbargoProposalNode()
 
-        assert _tick(node) is Status.FAILURE
+        assert (
+            _tick(
+                with_act_keys(
+                    node,
+                    {
+                        CASE_ID_KEY: "https://example.org/cases/missing",
+                        EMBARGO_ID_KEY: "https://example.org/cases/missing/embargo_events/e",
+                    },
+                )
+            )
+            is Status.FAILURE
+        )
 
 
 # ---------------------------------------------------------------------------
@@ -378,11 +397,16 @@ class TestOwnerMayActivateEmbargoNode:
         )
         setup_blackboard(dl, actor_id=MANAGER)
 
-        node = OwnerMayActivateEmbargoNode(
-            case_id=case.id_, embargo_id=revision_id
-        )
+        node = OwnerMayActivateEmbargoNode()
 
-        assert _tick(node) is Status.SUCCESS
+        assert (
+            _tick(
+                with_act_keys(
+                    node, {CASE_ID_KEY: case.id_, EMBARGO_ID_KEY: revision_id}
+                )
+            )
+            is Status.SUCCESS
+        )
 
     @pytest.mark.spec("MSM-07-037")
     def test_fails_when_the_owner_declined_the_proposal(
@@ -397,11 +421,16 @@ class TestOwnerMayActivateEmbargoNode:
         )
         setup_blackboard(dl, actor_id=MANAGER)
 
-        node = OwnerMayActivateEmbargoNode(
-            case_id=case.id_, embargo_id=revision_id
-        )
+        node = OwnerMayActivateEmbargoNode()
 
-        assert _tick(node) is Status.FAILURE
+        assert (
+            _tick(
+                with_act_keys(
+                    node, {CASE_ID_KEY: case.id_, EMBARGO_ID_KEY: revision_id}
+                )
+            )
+            is Status.FAILURE
+        )
         assert "MSM-07-037" in (node.feedback_message or "")
         assert "Accept the invitation" in (node.feedback_message or "")
 
@@ -425,11 +454,16 @@ class TestOwnerMayActivateEmbargoNode:
         dl.save(owner)
         setup_blackboard(dl, actor_id=MANAGER)
 
-        node = OwnerMayActivateEmbargoNode(
-            case_id=case.id_, embargo_id=revision_id
-        )
+        node = OwnerMayActivateEmbargoNode()
 
-        assert _tick(node) is Status.FAILURE
+        assert (
+            _tick(
+                with_act_keys(
+                    node, {CASE_ID_KEY: case.id_, EMBARGO_ID_KEY: revision_id}
+                )
+            )
+            is Status.FAILURE
+        )
         assert "not found" in (node.feedback_message or "")
 
     def test_an_internal_fault_is_raised_not_refused(
@@ -451,12 +485,14 @@ class TestOwnerMayActivateEmbargoNode:
         monkeypatch.setattr(
             owner_decision, "assert_owner_has_not_declined", _miswired
         )
-        node = OwnerMayActivateEmbargoNode(
-            case_id=case.id_, embargo_id=revision_id
-        )
+        node = OwnerMayActivateEmbargoNode()
 
         with pytest.raises(VultronWiringError):
-            _tick(node)
+            _tick(
+                with_act_keys(
+                    node, {CASE_ID_KEY: case.id_, EMBARGO_ID_KEY: revision_id}
+                )
+            )
         assert node.status is not Status.FAILURE
 
     @pytest.mark.spec("EMB-02-002")
@@ -468,11 +504,16 @@ class TestOwnerMayActivateEmbargoNode:
         dl.save(case)
         setup_blackboard(dl, actor_id=MANAGER)
 
-        node = OwnerMayActivateEmbargoNode(
-            case_id=case.id_, embargo_id=revision_id
-        )
+        node = OwnerMayActivateEmbargoNode()
 
-        assert _tick(node) is Status.FAILURE
+        assert (
+            _tick(
+                with_act_keys(
+                    node, {CASE_ID_KEY: case.id_, EMBARGO_ID_KEY: revision_id}
+                )
+            )
+            is Status.FAILURE
+        )
         assert "EMB-02-002" in (node.feedback_message or "")
 
 
@@ -492,11 +533,9 @@ class TestCommitAndApplyEmbargoActivationNode:
         setup_blackboard(dl, actor_id=MANAGER)
         result_out: dict[str, object] = {}
 
-        node = with_case_id(
-            CommitAndApplyEmbargoActivationNode(
-                embargo_id=revision_id, result_out=result_out
-            ),
-            case.id_,
+        node = with_act_keys(
+            CommitAndApplyEmbargoActivationNode(result_out=result_out),
+            {CASE_ID_KEY: case.id_, EMBARGO_ID_KEY: revision_id},
         )
 
         assert _tick(node) is Status.SUCCESS
@@ -522,11 +561,9 @@ class TestCommitAndApplyEmbargoActivationNode:
         setup_blackboard(dl, actor_id=MANAGER)
         result_out: dict[str, object] = {}
 
-        node = with_case_id(
-            CommitAndApplyEmbargoActivationNode(
-                embargo_id=active_id, result_out=result_out
-            ),
-            case.id_,
+        node = with_act_keys(
+            CommitAndApplyEmbargoActivationNode(result_out=result_out),
+            {CASE_ID_KEY: case.id_, EMBARGO_ID_KEY: active_id},
         )
 
         assert _tick(node) is Status.FAILURE
@@ -544,11 +581,9 @@ class TestCommitAndApplyEmbargoActivationNode:
         )
         setup_blackboard(dl, actor_id=MANAGER)
 
-        node = with_case_id(
-            CommitAndApplyEmbargoActivationNode(
-                embargo_id=revision_id, result_out={}
-            ),
-            case.id_,
+        node = with_act_keys(
+            CommitAndApplyEmbargoActivationNode(result_out={}),
+            {CASE_ID_KEY: case.id_, EMBARGO_ID_KEY: revision_id},
         )
 
         assert _tick(node) is Status.FAILURE
@@ -574,11 +609,9 @@ class TestCommitAndApplyEmbargoActivationNode:
         setup_blackboard(dl, actor_id=MANAGER)
         result_out: dict[str, object] = {}
 
-        node = with_case_id(
-            CommitAndApplyEmbargoActivationNode(
-                embargo_id=revision_id, result_out=result_out
-            ),
-            case.id_,
+        node = with_act_keys(
+            CommitAndApplyEmbargoActivationNode(result_out=result_out),
+            {CASE_ID_KEY: case.id_, EMBARGO_ID_KEY: revision_id},
         )
 
         assert _tick(node) is Status.FAILURE
@@ -615,13 +648,11 @@ class TestActivationCommitFaults:
             "update",
             lambda self: Status.FAILURE,
         )
-        node = with_case_id(
+        node = with_act_keys(
             CommitAndApplyEmbargoActivationNode(
-                embargo_id=revision_id,
-                result_out={},
-                builder=lambda to: ("urn:accept", "{}"),
+                result_out={}, builder=lambda to: ("urn:accept", "{}")
             ),
-            case.id_,
+            {CASE_ID_KEY: case.id_, EMBARGO_ID_KEY: revision_id},
         )
 
         result = run_tree(_bridge(dl), tree=node, actor_id=dl.actor_id)
@@ -665,11 +696,9 @@ class TestActivationCommitFaults:
         monkeypatch.setattr(
             EmbargoLifecycle, "decide_activation", _with_a_carry_over
         )
-        node = with_case_id(
-            CommitAndApplyEmbargoActivationNode(
-                embargo_id=revision_id, result_out={}
-            ),
-            case.id_,
+        node = with_act_keys(
+            CommitAndApplyEmbargoActivationNode(result_out={}),
+            {CASE_ID_KEY: case.id_, EMBARGO_ID_KEY: revision_id},
         )
 
         result = run_tree(_bridge(dl), tree=node, actor_id=dl.actor_id)
@@ -698,9 +727,16 @@ class TestActivationAppliesNode:
         setup_blackboard(dl, actor_id=MANAGER)
         before = _case(dl, case.id_).model_dump()
 
-        node = ActivationAppliesNode(case_id=case.id_, embargo_id=revision_id)
+        node = ActivationAppliesNode()
 
-        assert _tick(node) is Status.SUCCESS
+        assert (
+            _tick(
+                with_act_keys(
+                    node, {CASE_ID_KEY: case.id_, EMBARGO_ID_KEY: revision_id}
+                )
+            )
+            is Status.SUCCESS
+        )
         assert _case(dl, case.id_).model_dump() == before
         owner_p = cast(CaseParticipant, dl.read(owner_pid))
         assert (
@@ -718,9 +754,16 @@ class TestActivationAppliesNode:
         )
         setup_blackboard(dl, actor_id=MANAGER)
 
-        node = ActivationAppliesNode(case_id=case.id_, embargo_id=revision_id)
+        node = ActivationAppliesNode()
 
-        assert _tick(node) is Status.FAILURE
+        assert (
+            _tick(
+                with_act_keys(
+                    node, {CASE_ID_KEY: case.id_, EMBARGO_ID_KEY: revision_id}
+                )
+            )
+            is Status.FAILURE
+        )
         assert _case(dl, case.id_).proposed_embargo_ids == [revision_id]
 
 
@@ -738,11 +781,16 @@ class TestRejectEmbargoProposalLifecycleNode:
         setup_blackboard(dl, actor_id=MANAGER)
         result_out: dict[str, object] = {}
 
-        node = RejectEmbargoProposalLifecycleNode(
-            case_id=case.id_, embargo_id=revision_id, result_out=result_out
-        )
+        node = RejectEmbargoProposalLifecycleNode(result_out=result_out)
 
-        assert _tick(node) is Status.SUCCESS
+        assert (
+            _tick(
+                with_act_keys(
+                    node, {CASE_ID_KEY: case.id_, EMBARGO_ID_KEY: revision_id}
+                )
+            )
+            is Status.SUCCESS
+        )
         decided = _case(dl, case.id_)
         assert decided.current_status.em.state == EM.ACTIVE
         assert decided.active_embargo_id == active_id
@@ -765,11 +813,16 @@ class TestRejectEmbargoProposalLifecycleNode:
         setup_blackboard(dl, actor_id=MANAGER)
         result_out: dict[str, object] = {}
 
-        node = RejectEmbargoProposalLifecycleNode(
-            case_id=case.id_, embargo_id=revision_id, result_out=result_out
-        )
+        node = RejectEmbargoProposalLifecycleNode(result_out=result_out)
 
-        assert _tick(node) is Status.SUCCESS
+        assert (
+            _tick(
+                with_act_keys(
+                    node, {CASE_ID_KEY: case.id_, EMBARGO_ID_KEY: revision_id}
+                )
+            )
+            is Status.SUCCESS
+        )
         decided = _case(dl, case.id_)
         assert decided.active_embargo_id == active_id
         assert decided.proposed_embargo_ids == []
@@ -830,12 +883,14 @@ def _run(
 INVITE_ID = f"{CASE_ID}/embargo_proposals/relayed"
 
 
-def _send(accept: bool) -> SendOwnerEmbargoDecisionNode:
-    return SendOwnerEmbargoDecisionNode(
-        case_id=CASE_ID,
-        embargo_id=EMBARGO_ID,
-        invite_id=INVITE_ID,
-        accept=accept,
+def _send(accept: bool) -> py_trees.behaviour.Behaviour:
+    return with_act_keys(
+        SendOwnerEmbargoDecisionNode(accept=accept),
+        {
+            CASE_ID_KEY: CASE_ID,
+            EMBARGO_ID_KEY: EMBARGO_ID,
+            INVITE_ID_KEY: INVITE_ID,
+        },
     )
 
 

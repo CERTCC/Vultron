@@ -23,6 +23,8 @@ from test.core.behaviors.embargo.nodes.conftest import (
     setup_blackboard,
 )
 from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
+from vultron.core.behaviors.act_key_scope import with_act_keys
+from vultron.core.behaviors.act_keys import CASE_ID, EMBARGO_ID, INVITE_ID
 from vultron.core.behaviors.embargo.nodes import (
     COMMITTED_ACTIVITY_KEY,
     IndexOwnEmbargoProposalNode,
@@ -93,8 +95,9 @@ def test_index_own_proposal_records_the_committed_proposal() -> None:
     result_out: dict[str, object] = {COMMITTED_ACTIVITY_KEY: proposal_id}
 
     status = _tick(
-        IndexOwnEmbargoProposalNode(
-            case_id=case_id, embargo_id=embargo_id, result_out=result_out
+        with_act_keys(
+            IndexOwnEmbargoProposalNode(result_out=result_out),
+            {CASE_ID: case_id, EMBARGO_ID: embargo_id},
         )
     )
 
@@ -107,10 +110,9 @@ def test_index_own_proposal_records_the_committed_proposal() -> None:
 def test_index_own_proposal_raises_without_a_committed_proposal() -> None:
     """A missing id is a fault in the tree, not a refusal (BT-14-001)."""
     _dl, case_id = _store_with_case("index-missing", EM.PROPOSED)
-    node = IndexOwnEmbargoProposalNode(
-        case_id=case_id,
-        embargo_id=f"{case_id}/embargo_events/e2",
-        result_out={},
+    node = with_act_keys(
+        IndexOwnEmbargoProposalNode(result_out={}),
+        {CASE_ID: case_id, EMBARGO_ID: f"{case_id}/embargo_events/e2"},
     )
     bt = py_trees.trees.BehaviourTree(root=node)
     bt.setup()
@@ -130,8 +132,9 @@ def test_index_received_proposal_records_the_invite() -> None:
     invite_id = f"{case_id}/invites/i3"
 
     status = _tick(
-        IndexReceivedEmbargoProposalNode(
-            case_id=case_id, embargo_id=embargo_id, invite_id=invite_id
+        with_act_keys(
+            IndexReceivedEmbargoProposalNode(),
+            {CASE_ID: case_id, EMBARGO_ID: embargo_id, INVITE_ID: invite_id},
         )
     )
 
@@ -149,10 +152,13 @@ def test_index_received_proposal_tolerates_a_case_not_held() -> None:
 
     _store_with_case("index-recv-none", EM.PROPOSED)
     status = _tick(
-        IndexReceivedEmbargoProposalNode(
-            case_id="https://example.org/cases/not-held",
-            embargo_id="urn:e",
-            invite_id="urn:i",
+        with_act_keys(
+            IndexReceivedEmbargoProposalNode(),
+            {
+                CASE_ID: "https://example.org/cases/not-held",
+                EMBARGO_ID: "urn:e",
+                INVITE_ID: "urn:i",
+            },
         )
     )
     assert status == py_trees.common.Status.SUCCESS
@@ -174,11 +180,18 @@ def test_index_received_proposal_succeeds_without_indexing_a_decided_one() -> (
     assert case is not None
     activate(case, embargo_id)
     dl.save(case)
-    node = IndexReceivedEmbargoProposalNode(
-        case_id=case_id, embargo_id=embargo_id, invite_id="urn:late-invite"
-    )
+    node = IndexReceivedEmbargoProposalNode()
 
-    status = _tick(node)
+    status = _tick(
+        with_act_keys(
+            node,
+            {
+                CASE_ID: case_id,
+                EMBARGO_ID: embargo_id,
+                INVITE_ID: "urn:late-invite",
+            },
+        )
+    )
 
     assert status == py_trees.common.Status.SUCCESS
     assert "not indexed" in (node.feedback_message or "")

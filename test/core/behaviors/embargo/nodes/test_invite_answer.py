@@ -35,6 +35,13 @@ from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.adapters.driven.trigger_activity_adapter import (
     TriggerActivityAdapter,
 )
+from vultron.core.behaviors.act_key_scope import with_act_keys
+from vultron.core.behaviors.act_keys import (
+    CASE_ID as CASE_KEY,
+    EMBARGO_ID as EMBARGO_KEY,
+    INVITE_ID as INVITE_KEY,
+    INVITEE_ID as INVITEE_KEY,
+)
 from vultron.core.behaviors.bridge import BTBridge, BTExecutionResult
 from vultron.core.behaviors.embargo.nodes import (
     CanAnswerEmbargoInviteNode,
@@ -125,16 +132,18 @@ def _queued(dl: SqliteDataLayer) -> list[VultronActivity]:
     return [cast(VultronActivity, dl.read(i)) for i in dl.outbox_list()]
 
 
-def _send(accept: bool) -> SendEmbargoInviteAnswerNode:
-    return SendEmbargoInviteAnswerNode(
-        case_id=CASE_ID, invite_id=INVITE_ID, accept=accept
+def _send(accept: bool) -> py_trees.behaviour.Behaviour:
+    return with_act_keys(
+        SendEmbargoInviteAnswerNode(accept=accept),
+        {CASE_KEY: CASE_ID, INVITE_KEY: INVITE_ID},
     )
 
 
 class TestCanAnswerEmbargoInviteNode:
-    def _node(self) -> CanAnswerEmbargoInviteNode:
-        return CanAnswerEmbargoInviteNode(
-            case_id=CASE_ID, invitee_id=INVITEE, embargo_id=EMBARGO_ID
+    def _node(self) -> py_trees.behaviour.Behaviour:
+        return with_act_keys(
+            CanAnswerEmbargoInviteNode(),
+            {CASE_KEY: CASE_ID, INVITEE_KEY: INVITEE, EMBARGO_KEY: EMBARGO_ID},
         )
 
     @pytest.mark.spec("EP-09-003")
@@ -238,9 +247,11 @@ class TestSendEmbargoInviteAnswerNode:
 @pytest.mark.spec("EP-09-003")
 def test_answering_without_a_store_is_a_wiring_fault() -> None:
     """FAILURE would read as "not answerable" and drop the answer (#3915)."""
-    node = CanAnswerEmbargoInviteNode(
-        case_id=CASE_ID, invitee_id=INVITEE, embargo_id=EMBARGO_ID
-    )
+    node = CanAnswerEmbargoInviteNode()
+    # update() runs without initialise(), so stand in for its key reads.
+    node._case_id = CASE_ID
+    node._invitee_id = INVITEE
+    node._embargo_id = EMBARGO_ID
     node.actor_id = INVITEE
     node.datalayer = None
 

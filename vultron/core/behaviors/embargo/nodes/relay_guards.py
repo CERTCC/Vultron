@@ -29,6 +29,7 @@ from vultron.core.behaviors.act_key_ports import (
     act_value,
     optional_act_value,
 )
+from vultron.core.behaviors.act_key_scope import with_act_keys
 from vultron.core.behaviors.act_keys import CASE_ID, EMBARGO, EMBARGO_ID
 from vultron.core.behaviors.case.nodes.path_branch import OnPaths
 from vultron.core.behaviors.embargo.nodes.em_state import read_case_em_state
@@ -317,8 +318,9 @@ def case_manager_admits_proposal_guard(
     return OnPaths.at_case_manager(
         "AdmitsEmbargoProposalOnManagerPath",
         EmStateAdmitsProposalNode(case_id=case_id),
-        EmbargoTermsNotHeldNode(
-            case_id=case_id, embargo_id=embargo_id, embargo=embargo
+        with_act_keys(
+            EmbargoTermsNotHeldNode(),
+            {CASE_ID: case_id, EMBARGO_ID: embargo_id, EMBARGO: embargo},
         ),
     )
 

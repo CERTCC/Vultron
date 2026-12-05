@@ -45,7 +45,17 @@ from datetime import datetime
 
 from py_trees.common import Status
 
-from vultron.core.behaviors.helpers import DataLayerConditionWithPorts
+from vultron.core.behaviors.act_key_ports import (
+    act_key_ports,
+    act_key_remappings,
+    act_value,
+    optional_act_value,
+)
+from vultron.core.behaviors.act_keys import CASE_ID, EMBARGO, EMBARGO_ID
+from vultron.core.behaviors.helpers import (
+    DataLayerConditionWithPorts,
+    PortInformation,
+)
 from vultron.core.behaviors.idempotency import FlaggedRepeatGuardMixin
 from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.embargo_event import EmbargoEvent
@@ -90,26 +100,41 @@ class EmbargoTermsNotHeldNode(
     so it runs ahead of the guarded commit: in ``precondition_guards`` on the
     received side (CLP-10-006, CLP-10-009), first in the CASE_MANAGER arm on
     the trigger side.
+
+    The case is read from ``/case_id``, the proposed embargo from
+    ``/embargo_id`` and its terms from ``/embargo`` when the act carries
+    them inline (BTND-01-008); otherwise they are read from the store.
     """
 
     _REPEAT_FLAG = "is_repeat"
 
+    INPUT_PORTS: dict[str, PortInformation] = {
+        **DataLayerConditionWithPorts.INPUT_PORTS,
+        **act_key_ports(CASE_ID, EMBARGO_ID, EMBARGO),
+    }
+
     def __init__(
         self,
-        case_id: str,
-        embargo_id: str,
-        embargo: EmbargoEvent | None = None,
         result_out: dict[str, object] | None = None,
         name: str | None = None,
     ) -> None:
         super().__init__(name=name or self.__class__.__name__)
-        self.case_id = case_id
-        self.embargo_id = embargo_id
-        self.embargo = embargo
         self._result_out = result_out
         self.is_repeat = False
         """``True`` when the last run found the terms already held: a
         no-op on the received side, a refusal when *result_out* is given."""
+
+    @classmethod
+    def _domain_port_remappings(cls) -> dict[str, str]:
+        return act_key_remappings(CASE_ID, EMBARGO_ID, EMBARGO)
+
+    def initialise(self) -> None:
+        super().initialise()
+        self.case_id: str = act_value(self, CASE_ID, str)
+        self.embargo_id: str = act_value(self, EMBARGO_ID, str)
+        self.embargo: EmbargoEvent | None = optional_act_value(
+            self, EMBARGO, EmbargoEvent
+        )
 
     def _proposed_end_time(self) -> datetime:
         """The proposal's end time: the inline terms, else the stored ones.

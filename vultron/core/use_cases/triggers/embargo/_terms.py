@@ -93,7 +93,6 @@ class SvcOfferEmbargoTermsBase(SvcEmbargoTriggerBase):
 
         return type(self)._tree_factory(
             case_id=self._case_id,
-            actor_id=self._actor_id,
             embargo=self._embargo,
             result_out=self._result_out,
             activity_builder=_build_activity,

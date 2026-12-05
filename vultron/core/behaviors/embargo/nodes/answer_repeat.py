@@ -31,9 +31,20 @@ Provides:
   received answer tree's ``precondition_guards``.
 """
 
+import py_trees
 from py_trees.common import Status
 
-from vultron.core.behaviors.helpers import DataLayerConditionWithPorts
+from vultron.core.behaviors.act_key_ports import (
+    act_key_ports,
+    act_key_remappings,
+    act_value,
+)
+from vultron.core.behaviors.act_key_scope import with_act_keys
+from vultron.core.behaviors.act_keys import CASE_ID, EMBARGO_ID, SENDER_ID
+from vultron.core.behaviors.helpers import (
+    DataLayerConditionWithPorts,
+    PortInformation,
+)
 from vultron.core.behaviors.idempotency import FlaggedRepeatGuardMixin
 from vultron.core.models.case import VulnerabilityCase
 from vultron.core.services.embargo_lifecycle.pec import (
@@ -56,7 +67,7 @@ class EmbargoAnswerNotRecordedNode(
 ):
     """Guard: the sender's consent row does not already hold this answer.
 
-    SUCCESS when *answering_actor_id*'s row for *embargo_id* is in any state
+    SUCCESS when the answering actor's row for the embargo is in any state
     other than *answer* — the answer is new, or it changes the consent — and
     when the actor has no participant record or no row for the embargo here:
     no earlier answer is recorded, so this is not a repeat, and the effect
@@ -72,16 +83,20 @@ class EmbargoAnswerNotRecordedNode(
     activity id, which a repeat sent under a new id does not share.
 
     Read-only, so it runs in ``precondition_guards`` ahead of the guarded
-    commit (CLP-10-006, CLP-10-009).
+    commit (CLP-10-006, CLP-10-009).  The case is read from ``/case_id``,
+    the embargo from ``/embargo_id`` and the answering actor, the answer's
+    sender, from ``/sender_id`` (BTND-01-008).
     """
 
     _REPEAT_FLAG = "is_repeat"
 
+    INPUT_PORTS: dict[str, PortInformation] = {
+        **DataLayerConditionWithPorts.INPUT_PORTS,
+        **act_key_ports(CASE_ID, EMBARGO_ID, SENDER_ID),
+    }
+
     def __init__(
         self,
-        case_id: str,
-        embargo_id: str,
-        answering_actor_id: str,
         answer: EmbargoConsentState,
         name: str | None = None,
     ) -> None:
@@ -91,13 +106,20 @@ class EmbargoAnswerNotRecordedNode(
                 f" {sorted(ANSWER_STATES)}, not '{answer}'"
             )
         super().__init__(name=name or self.__class__.__name__)
-        self.case_id = case_id
-        self.embargo_id = embargo_id
-        self.answering_actor_id = answering_actor_id
         self.answer = answer
         self.is_repeat = False
         """``True`` when the last run found this answer already recorded: a
         benign no-op, not a refusal."""
+
+    @classmethod
+    def _domain_port_remappings(cls) -> dict[str, str]:
+        return act_key_remappings(CASE_ID, EMBARGO_ID, SENDER_ID)
+
+    def initialise(self) -> None:
+        super().initialise()
+        self.case_id: str = act_value(self, CASE_ID, str)
+        self.embargo_id: str = act_value(self, EMBARGO_ID, str)
+        self.answering_actor_id: str = act_value(self, SENDER_ID, str)
 
     def _recorded_state(self) -> EmbargoConsentState | None:
         """The sender's row state for the embargo, or ``None`` when it has none."""
@@ -139,7 +161,7 @@ def case_manager_admits_embargo_answer_guard(
     embargo_id: str,
     answering_actor_id: str,
     answer: EmbargoConsentState,
-) -> EmbargoAnswerNotRecordedNode:
+) -> py_trees.behaviour.Behaviour:
     """Precondition guard: at the CASE_MANAGER, the answer is not a repeat.
 
     The guard carries no role gate of its own, so the *caller* bounds it to
@@ -162,12 +184,15 @@ def case_manager_admits_embargo_answer_guard(
     announced; a replica is reported as a refusal (HP-01-005) rather than as
     a repeat.
     """
-    return EmbargoAnswerNotRecordedNode(
-        name="EmbargoAnswerNotRecorded",
-        case_id=case_id,
-        embargo_id=embargo_id,
-        answering_actor_id=answering_actor_id,
-        answer=answer,
+    return with_act_keys(
+        EmbargoAnswerNotRecordedNode(
+            name="EmbargoAnswerNotRecorded", answer=answer
+        ),
+        {
+            CASE_ID: case_id,
+            EMBARGO_ID: embargo_id,
+            SENDER_ID: answering_actor_id,
+        },
     )
 
 
