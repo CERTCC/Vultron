@@ -14,7 +14,8 @@ description: >
   spellings that are forbidden, why a tree's shape is fixed by its act and a
   node never runs a tree of its own, how a tree declares its per-act inputs and
   where each is seeded or looked up, how a trigger finds what its request names
-  with lookup nodes ahead of its clock decisions and forks on the CASE_MANAGER
+  and makes its store-reading admission checks with lookup nodes ahead of its
+  clock decisions and forks on the CASE_MANAGER
   role in its tree, why an executing actor only the store can name is found at
   the edge, and how to translate a simulator tree.
 related_specs:
@@ -308,6 +309,11 @@ leaves subtrees no walk can reach.
   is found by a `TriggerLookupNode`
   (`behaviors/trigger_lookups.py`) from `_input_lookups()`, run ahead of the
   clock decisions; a miss records the trigger's own error and logs at DEBUG.
+  An admission check that reads the store, such as an offer the CASE_MANAGER
+  would decline, is a lookup too, keeping its refusal, and a record built from
+  the store is built by a node from the seeded request fields
+  (`case/nodes/content_offer_lookups.py`). Request-shape validation that reads
+  no store stays in `_prepare()`.
   An arm that answers with nothing run, such as a pending repeat, goes in
   `_with_early_answer()`, behind the lookups and ahead of the clock decisions.
   Reason: a pre-run read puts a store call in the use case, and a check behind
