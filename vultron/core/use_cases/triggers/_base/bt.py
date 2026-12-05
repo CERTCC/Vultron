@@ -262,7 +262,8 @@ class SvcBTTriggerBase[TriggerResultT: TriggerResult](ABC):
     def _composed_tree(self) -> py_trees.behaviour.Behaviour:
         """The one tree this trigger runs, in stage order.
 
-        The input lookups (BT-25-009), then any early answer, then the
+        The input lookups (BT-25-009), then the writes that wait only for
+        them (:meth:`_after_lookups`), then any early answer, then the
         CASE_MANAGER-gated case clock decisions (BT-15-003), then the
         trigger's own tree: the clock decisions need the case the lookups
         find, and run before any of the trigger's effects.
@@ -271,7 +272,7 @@ class SvcBTTriggerBase[TriggerResultT: TriggerResult](ABC):
             self._with_early_answer(
                 self._with_case_clock_decisions(self._build_tree())
             ),
-            self._input_lookups(),
+            [*self._input_lookups(), *self._after_lookups()],
         )
 
     @abstractmethod
@@ -283,7 +284,8 @@ class SvcBTTriggerBase[TriggerResultT: TriggerResult](ABC):
         (ADR-0032), and may set further operation-specific attributes from
         the request.  Raise domain exceptions on a request whose shape is
         invalid.  A value only the store holds is found by a lookup node
-        (:meth:`_input_lookups`), never read here (BT-25-009), as
+        (:meth:`_input_lookups`), never read here (BT-25-009), and nothing is
+        written here: every write is a node of the tree (BT-15-001), as
         ``test/architecture/test_trigger_use_cases_reach_no_store.py``
         checks.
         """
@@ -300,6 +302,19 @@ class SvcBTTriggerBase[TriggerResultT: TriggerResult](ABC):
         else runs for a request that names what this store does not hold.
         The default is none: a trigger that still reads the store in
         :meth:`_prepare` declares nothing here.
+        """
+        return []
+
+    def _after_lookups(self) -> list[py_trees.behaviour.Behaviour]:
+        """The nodes that run once every lookup has found its value.
+
+        For a write the request asks for whatever the rest of the tree
+        does, such as recording a peer the request names (AKM-05-001): it
+        runs after every lookup and guard, so a request they refuse writes
+        nothing, and ahead of the early answer, the case clock decisions
+        and the trigger's own tree, so they find what it wrote.  A node
+        here that fails refuses the request as a lookup does.  The default
+        is none.
         """
         return []
 

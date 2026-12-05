@@ -64,6 +64,7 @@ from vultron.core.models.embargo_termination import (
 from vultron.core.models.ledger_position import LedgerPosition
 from vultron.core.models.product import Product
 from vultron.core.models.product_status import ProductStatus
+from vultron.core.models.report import VulnerabilityReport
 from vultron.core.models.report_statements import ReportStatements
 from vultron.core.models.vulnerability_item import VulnerabilityItem
 
@@ -103,6 +104,7 @@ __all__ = [
     "REFUSED_ENTRY",
     "REPLIER_LEDGER_POSITION",
     "REPORT_ID",
+    "REPORT_RECIPIENT_ID",
     "REPORT_STATEMENTS",
     "REQUESTED_TERMINATION",
     "REQUESTING_ACTOR_ID",
@@ -111,6 +113,7 @@ __all__ = [
     "SENDER_PROPOSED_EMBARGO",
     "SENDER_PROPOSED_EMBARGO_DURATION",
     "STATED_PRODUCT_STATUS",
+    "SUBMITTED_REPORT",
     "TERMINATED_AT",
     "TERMINATION",
     "TRANSFEREE_ID",
@@ -443,6 +446,19 @@ OFFERED_RECORD = _act_key(
     " ``offered_fields`` when the trigger's tree runs: a new record in full,"
     " or an update that carries the held record's id and only the fields it"
     " changes (CM-34-001 to CM-34-003, CM-36-005).",
+)
+SUBMITTED_REPORT = _act_key(
+    "submitted_report",
+    VulnerabilityReport,
+    "The report a Reporter's submit-report trigger authors, in full, built"
+    " from its request before the tree runs (CSAF-04-010); the tree stores"
+    " it and offers it.",
+)
+REPORT_RECIPIENT_ID = _act_key(
+    "report_recipient_id",
+    str,
+    "The actor a Reporter's submit-report trigger offers its report to,"
+    " which the report's ReportCaseLink names as the case's creator.",
 )
 STATED_PRODUCT_STATUS = _act_key(
     "stated_product_status",

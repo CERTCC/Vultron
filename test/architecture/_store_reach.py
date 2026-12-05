@@ -50,15 +50,12 @@ class StoreRule:
         init_slot: Whether the first parameter of every ``__init__`` is a
             store whatever it is called (the use-case protocol's
             ``__init__(dl, request)``).
-        unchecked_methods: Store methods this rule leaves to another (a
-            write, where another check owns writes).
     """
 
     package: str
     runner: str
     bridge: str | None = None
     init_slot: bool = False
-    unchecked_methods: frozenset[str] = frozenset()
 
 
 @dataclass(frozen=True)
@@ -358,12 +355,6 @@ def _allowed_use(
         parent is not None
         and _self_attr_targets(parent) is not None
         and getattr(parent, "value", None) is node
-    ):
-        return True
-    if (
-        isinstance(parent, ast.Attribute)
-        and parent.attr in rule.unchecked_methods
-        and isinstance(parents.get(parent), ast.Call)
     ):
         return True
     call = parents.get(parent) if isinstance(parent, ast.keyword) else parent

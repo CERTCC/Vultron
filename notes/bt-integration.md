@@ -15,9 +15,10 @@ description: >
   node never runs a tree of its own, how a tree declares its per-act inputs and
   where each is seeded or looked up, how a trigger finds what its request names
   and makes its store-reading admission checks with lookup nodes ahead of its
-  clock decisions and forks in its tree on the CASE_MANAGER role or the act
-  its lookup found, why an executing actor only the store can name is found
-  at the edge, and how to translate a simulator tree.
+  clock decisions, makes every store write in a node of its tree, and forks in
+  its tree on the CASE_MANAGER role or the act its lookup found, why an
+  executing actor only the store can name is found at the edge, and how to
+  translate a simulator tree.
 related_specs:
   - specs/behavior-tree-integration.yaml
   - specs/behavior-tree-node-design.yaml
@@ -322,8 +323,14 @@ leaves subtrees no walk can reach.
   `_with_early_answer()`, behind the lookups and ahead of the clock decisions.
   Reason: a pre-run read puts a store call in the use case, and a check behind
   the clock decisions lets them commit for a request that is then refused.
-  Pinned by `test/architecture/test_trigger_use_cases_reach_no_store.py`,
-  which fails on any DataLayer use outside the tree.
+  `_prepare()` writes nothing either: a write the request asks for, such as a
+  peer it names, goes in `_after_lookups()`, behind every lookup and guard and
+  ahead of the early answer, and a record the act authors is built in
+  `_prepare()`, seeded with `with_act_keys`, and stored by a node of the tree
+  (BT-15-001). Reason: a refused request then writes nothing, and a write
+  beside the act's emit can share its `ActTransaction` (ADR-0146).
+  Pinned by `test/architecture/test_trigger_use_cases_reach_no_store.py`, which
+  fails on any DataLayer read or write outside the tree.
 - **A trigger whose act depends on a store value forks in its tree**: its
   lookup records the act, and a condition node picks the arm when the tree
   ticks (`behaviors/condition_fork.py`), never a factory chosen before the

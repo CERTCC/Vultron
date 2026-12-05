@@ -31,6 +31,12 @@ from typing import cast
 import py_trees.behaviour
 from pydantic import BaseModel
 
+from vultron.core.behaviors.act_key_scope import with_act_keys
+from vultron.core.behaviors.act_keys import (
+    EMBARGO,
+    REPORT_RECIPIENT_ID,
+    SUBMITTED_REPORT,
+)
 from vultron.core.behaviors.report.nodes.offer_lookup import (
     FindOfferedReportNode,
 )
@@ -51,7 +57,6 @@ from vultron.core.models._helpers import (
 )
 from vultron.core.models.embargo_event import EmbargoEvent
 from vultron.core.models.report import VulnerabilityReport
-from vultron.core.models.report_case_link import VultronReportCaseLink
 from vultron.core.models.use_case_result import OfferResult
 from vultron.core.services.report_case_inputs import (
     StatedReportFields,
@@ -71,7 +76,6 @@ from vultron.core.use_cases.triggers.requests import (
 )
 from vultron.errors import (
     Violation,
-    VultronAlreadyExistsError,
     VultronValidationError,
 )
 
@@ -218,26 +222,28 @@ class SvcRejectReportUseCase(SvcActivityTriggerBase):
 class SvcSubmitReportUseCase(SvcBTTriggerBase[OfferResult]):
     """Create a VulnerabilityReport and offer it to a recipient.
 
-    Stores the report and a VultronReportCaseLink in the actor's DataLayer
-    during ``_prepare()``, then runs ``SubmitReportTriggerBT`` to build
-    and queue the Offer activity.  Returns ``{"offer": <offer_dict>}``
-    rather than the base-class ``{"activity": ...}`` shape to preserve
-    the existing API contract.
+    ``_prepare()`` builds the report from the request, and the tree
+    (``SubmitReportTriggerBT``), after its actor lookup, stores it with a
+    VultronReportCaseLink in the actor's DataLayer and builds and queues the
+    Offer activity, in one transaction.  Returns ``{"offer": <offer_dict>}``
+    rather than the base-class ``{"activity": ...}`` shape to preserve the
+    existing API contract.
 
     When the request states ``proposed_embargo_end_time``, ``_prepare()``
-    also stores the Reporter's proposed ``EmbargoEvent`` — about the report,
-    since no case exists yet (EP-04-009) — and the tree carries it on the
-    Offer as ``proposedEmbargo`` (EP-04-004).  The Reporter keeps the event
-    under the id the Offer names: the CASE_MANAGER keeps that identity when
-    the terms win, so the Reporter can recognise its own terms on the case.
+    also builds the Reporter's proposed ``EmbargoEvent`` — about the report,
+    since no case exists yet (EP-04-009) — which the tree stores and carries
+    on the Offer as ``proposedEmbargo`` (EP-04-004).  The Reporter keeps the
+    event under the id the Offer names: the CASE_MANAGER keeps that identity
+    when the terms win, so the Reporter can recognise its own terms on the
+    case.
 
     When the request carries a CSAF document, ``_prepare()`` refuses it,
-    before anything is stored or sent, when it fails the CSAF 2.1 schema or
-    is not a ``csaf_vulnerability_report`` (CSAF-04-009, CSAF-02-007).  A
-    document it takes is attached to the report as a ``Document``
-    (CSAF-01-001, CSAF-01-002) and fills the report name, summary and
-    proposed embargo end the request leaves out, by the CSAF-03 mapping
-    measured against this act's instant (CSAF-04-010, CSAF-02-004).
+    before the tree runs, when it fails the CSAF 2.1 schema or is not a
+    ``csaf_vulnerability_report`` (CSAF-04-009, CSAF-02-007).  A document it
+    takes is attached to the report as a ``Document`` (CSAF-01-001,
+    CSAF-01-002) and fills the report name, summary and proposed embargo end
+    the request leaves out, by the CSAF-03 mapping measured against this
+    act's instant (CSAF-04-010, CSAF-02-004).
     """
 
     def _prepare(self) -> None:
@@ -245,7 +251,7 @@ class SvcSubmitReportUseCase(SvcBTTriggerBase[OfferResult]):
         self._actor_id = request.actor_id
 
         fields = self._report_fields(request)
-        report = VulnerabilityReport(
+        self._report = VulnerabilityReport(
             name=fields.name,
             summary=fields.summary,
             content=request.report_content,
@@ -258,37 +264,9 @@ class SvcSubmitReportUseCase(SvcBTTriggerBase[OfferResult]):
             ),
             **authored_times(self._at),
         )
-        try:
-            self._dl.create(report)
-        except VultronAlreadyExistsError:
-            logger.warning(
-                "VulnerabilityReport '%s' already exists", report.id_
-            )
-
-        logger.info(
-            "Created VulnerabilityReport '%s' (id: '%s')",
-            report.name,
-            report.id_,
-        )
-
-        try:
-            self._dl.create(
-                VultronReportCaseLink(
-                    report_id=report.id_,
-                    case_creator_id=request.recipient_id,
-                )
-            )
-        except VultronAlreadyExistsError:
-            logger.debug(
-                "SvcSubmitReportUseCase: ReportCaseLink for '%s' already "
-                "exists — preserving existing link (idempotent)",
-                report.id_,
-            )
-
-        self._report_id = report.id_
         self._recipient_id = request.recipient_id
-        self._proposed_embargo_id = self._store_proposed_embargo(
-            report, fields.proposed_embargo_end
+        self._proposal = self._proposed_embargo(
+            self._report, fields.proposed_embargo_end
         )
 
     def _input_lookups(self) -> list[py_trees.behaviour.Behaviour]:
@@ -376,49 +354,65 @@ class SvcSubmitReportUseCase(SvcBTTriggerBase[OfferResult]):
             )
         return fields
 
-    def _store_proposed_embargo(
+    def _proposed_embargo(
         self,
         report: VulnerabilityReport,
         end_time: datetime | None,
-    ) -> str | None:
-        """Persist the Reporter's proposed terms for *report*, if any stated.
+    ) -> EmbargoEvent | None:
+        """The Reporter's proposed terms for *report*, if the request states any.
 
-        Returns the stored ``EmbargoEvent`` id, or ``None`` when the request
-        proposes nothing.  The event names the report as its ``context``
-        (EP-04-009); the case does not exist yet.
+        The event names the report as its ``context`` (EP-04-009); the case
+        does not exist yet.  The tree stores it.
         """
         if end_time is None:
             return None
-        proposal = EmbargoEvent(
+        return EmbargoEvent(
             context=report.id_,
             end_time=end_time,
             **embargo_authored_times(self._at),
         )
-        self._dl.create(proposal)
-        logger.info(
-            "Reporter '%s' proposes embargo '%s' ending %s for report '%s'"
-            " (EP-04-004)",
-            self._actor_id,
-            proposal.id_,
-            proposal.end_time.isoformat(),
-            report.id_,
-        )
-        return proposal.id_
 
     def _build_tree(self) -> py_trees.behaviour.Behaviour:
-        return submit_report_trigger_bt(
-            report_id=self._report_id,
-            recipient_id=self._recipient_id,
-            captured=self._captured,
-            proposed_embargo_id=self._proposed_embargo_id,
+        # The store node reads what the request authored from the act's
+        # keys, seeded here for the tree (BTND-01-008).
+        return with_act_keys(
+            submit_report_trigger_bt(
+                report_id=self._report.id_,
+                recipient_id=self._recipient_id,
+                captured=self._captured,
+                proposed_embargo_id=(
+                    self._proposal.id_ if self._proposal is not None else None
+                ),
+            ),
+            {
+                SUBMITTED_REPORT: self._report,
+                REPORT_RECIPIENT_ID: self._recipient_id,
+                EMBARGO: self._proposal,
+            },
         )
 
     def _handle_result(self) -> None:
+        # Logged once the act has committed, so no line names a write the
+        # act's transaction rolled back.
+        logger.info(
+            "Created VulnerabilityReport '%s' (id: '%s')",
+            self._report.name,
+            self._report.id_,
+        )
         logger.info(
             "Offering report '%s' to '%s'",
-            self._report_id,
+            self._report.id_,
             self._recipient_id,
         )
+        if self._proposal is not None:
+            logger.info(
+                "Reporter '%s' proposes embargo '%s' ending %s for report"
+                " '%s' (EP-04-004)",
+                self._actor_id,
+                self._proposal.id_,
+                self._proposal.end_time.isoformat(),
+                self._report.id_,
+            )
 
     def _build_result(self) -> OfferResult:
         """The body is the captured ``Offer(VulnerabilityReport)`` alone."""
