@@ -19,8 +19,9 @@ and there is no path stage whose answer an arm could read (ADR-0153 governs
 the received side alone).  A trigger whose act differs at the CASE_MANAGER
 reads the role in its tree instead, with :func:`by_case_manager_role`, so its
 tree has one fixed shape whichever actor runs it and the use case reads no
-store before the run (BT-25-009).  The embargo triggers and the add-note
-trigger share it (BT-17-001, EP-09-008).
+store before the run (BT-25-009).  The embargo triggers, the add-note
+trigger and the direct-invite trigger share it (BT-17-001, EP-09-008,
+CM-17-017).
 """
 
 import py_trees

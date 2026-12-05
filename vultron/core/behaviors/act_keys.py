@@ -74,6 +74,7 @@ __all__ = [
     "CASE_ACTOR_ID",
     "CASE_ID",
     "CAUSE_ID",
+    "CSAF_VENDOR_NAMES",
     "EMBARGO",
     "EMBARGO_ID",
     "EMBARGO_PROPOSER_ID",
@@ -87,7 +88,9 @@ __all__ = [
     "OBJECT_ID",
     "OFFERED_FIELDS",
     "OFFERED_RECORD",
+    "OFFERED_ROLES",
     "OFFER_ID",
+    "ORIGINAL_REPORT_CLAIMS_READINGS",
     "OWNER_PROFILE",
     "PARTICIPANT_ACTOR_ID",
     "PARTICIPANT_ID",
@@ -110,6 +113,7 @@ __all__ = [
     "STATED_PRODUCT_STATUS",
     "TERMINATED_AT",
     "TERMINATION",
+    "TRANSFEREE_ID",
     "ActKey",
     "RunKey",
     "require_act_key",
@@ -324,6 +328,12 @@ INVITEE_ID = _act_key(
     str,
     "The id of the actor an invitation names as its invitee.",
 )
+TRANSFEREE_ID = _act_key(
+    "transferee_id",
+    str,
+    "The id of the actor a Case Owner's ownership-transfer Offer names as"
+    " the case's new owner, its ``target`` (CM-21-005).",
+)
 PARTICIPANT_ACTOR_ID = _act_key(
     "participant_actor_id",
     str,
@@ -372,6 +382,29 @@ OWNER_PROFILE = _act_key(
 )
 
 # --- Terms the act carries ----------------------------------------------------
+
+OFFERED_ROLES = _act_key(
+    "offered_roles",
+    list,
+    "The CVD roles an invitation offers its invitee, as the Case Owner"
+    " names them (CM-11-019, CM-17-003).",
+)
+CSAF_VENDOR_NAMES = _act_key(
+    "csaf_vendor_names",
+    list,
+    "The CSAF vendor names a Case Owner says the actor it invites is: the"
+    " products the case's original report names under them ride on its"
+    " Invite (ADR-0220).  Empty when the Invite carries none.",
+)
+ORIGINAL_REPORT_CLAIMS_READINGS = _act_key(
+    "original_report_claims_readings",
+    list,
+    "The wire edge's reading of each CSAF 2.1 document on a case's original"
+    " report, read again from the stored report when a Case Owner's Invite"
+    " names the invitee's vendor names (CSAF-02-008), so core reads them"
+    " without importing wire (ADR-0032).  Not the readings of a report an"
+    " act offers or carries.",
+)
 
 REPORT_STATEMENTS = _act_key(
     "report_statements",

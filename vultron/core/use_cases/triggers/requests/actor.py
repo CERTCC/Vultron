@@ -20,7 +20,11 @@ participant roles and case ownership transfer.
 from pydantic import Field
 
 from vultron.core.behaviors.act_inputs import declare_seeds
-from vultron.core.behaviors.act_keys import CASE_ACTOR_ID
+from vultron.core.behaviors.act_keys import (
+    CASE_ACTOR_ID,
+    OFFERED_ROLES,
+    ORIGINAL_REPORT_CLAIMS_READINGS,
+)
 from vultron.core.models.report_claims import ClaimsReading
 from vultron.core.models.use_case_result import (
     ActivityResult,
@@ -150,6 +154,17 @@ class InviteActorToCaseTriggerRequest(
     """
 
     claims_readings: list[ClaimsReading] = Field(default_factory=list)
+
+
+# The roles the Owner's Invite offers its invitee are its ``roles``, and its
+# ``claims_readings`` are the readings of the case's original report.
+declare_seeds(
+    InviteActorToCaseTriggerRequest,
+    {
+        OFFERED_ROLES: "roles",
+        ORIGINAL_REPORT_CLAIMS_READINGS: "claims_readings",
+    },
+)
 
 
 class OfferCaseParticipantRoleTriggerRequest(

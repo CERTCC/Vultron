@@ -25,8 +25,7 @@ with the received use case in
 """
 
 from types import SimpleNamespace
-from typing import Any, cast
-from unittest.mock import MagicMock
+from typing import Any
 
 import pytest
 
@@ -44,6 +43,7 @@ from vultron.adapters.driven.trigger_activity_adapter import (
 from vultron.adapters.driven.wire_render.as2 import As2WireRenderAdapter
 from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.use_case_result import ActivityResult
+from vultron.core.services.ownership_offer_case import own_offer_case_id
 from vultron.core.use_cases.triggers.actor import (
     SvcWithdrawCaseOwnershipTransferUseCase,
 )
@@ -226,24 +226,19 @@ def test_raises_when_actor_not_found(
     dl, _, _, _, offer = owner_world
 
     with pytest.raises(VultronNotFoundError):
-        _execute(dl, "https://example.org/actors/ghost", offer.id_)
+        _execute(dl, "urn:uuid:no-such-actor", offer.id_)
     assert dl.outbox_list() == []
 
 
 def test_raises_when_proposal_names_no_case() -> None:
     """A held Owner's Offer with no ``object`` yields no case id."""
     actor_id = "https://example.org/actors/owner-nocase"
-    actor = MagicMock()
-    actor.id_ = actor_id
-    offer = MagicMock()
-    offer.type_ = "Offer"
-    offer.actor = actor_id
-    offer.object_ = None
-    dl = MagicMock()
-    dl.read.side_effect = lambda id_: actor if id_ == actor_id else offer
+    offer = SimpleNamespace(type_="Offer", actor=actor_id, object_=None)
 
     with pytest.raises(VultronNotFoundError, match="this actor sent"):
-        _execute(dl, actor_id, "https://example.org/activities/offer-nocase")
+        own_offer_case_id(
+            offer, actor_id, "https://example.org/activities/offer-nocase"
+        )
 
 
 @pytest.mark.spec("TRIG-11-006")
@@ -266,19 +261,11 @@ def test_the_owners_offer_is_recognised_whatever_form_its_type_takes(
         actor=owner_id,
         object_=SimpleNamespace(id_=case_id, type_="VulnerabilityCase"),
     )
-    dl = MagicMock()
-    dl.read.return_value = own_offer
-    use_case = SvcWithdrawCaseOwnershipTransferUseCase.__new__(
-        SvcWithdrawCaseOwnershipTransferUseCase
-    )
-    use_case._dl = dl
-    use_case._actor_id = owner_id
-    # The Offer is one the owner sent, so nothing loads it as received.
-    cast(Any, use_case)._trigger_activity = SimpleNamespace(
-        load_received_activity=lambda _activity_id: None
-    )
 
-    assert use_case._held_case_id("https://example.org/p/1") == case_id
+    assert (
+        own_offer_case_id(own_offer, owner_id, "https://example.org/p/1")
+        == case_id
+    )
 
 
 _HELD_OWNER_ID = "https://example.org/actors/owner-held"
@@ -319,20 +306,10 @@ def test_naming_an_activity_that_is_not_the_owners_offer_is_refused(
 ) -> None:
     """An activity this actor holds that is not its own ownership-transfer
     Offer (an Offer of something else, an Invite of the case, or an Offer
-    naming no sender) is refused before any tree runs."""
-    dl = MagicMock()
-    dl.read.return_value = held
-    use_case = SvcWithdrawCaseOwnershipTransferUseCase.__new__(
-        SvcWithdrawCaseOwnershipTransferUseCase
-    )
-    use_case._dl = dl
-    use_case._actor_id = _HELD_OWNER_ID
-    cast(Any, use_case)._trigger_activity = SimpleNamespace(
-        load_received_activity=lambda _activity_id: None
-    )
-
+    naming no sender) is refused by the Offer lookup, before the withdrawal
+    is built (BT-25-009)."""
     with pytest.raises(VultronNotFoundError, match="this actor sent"):
-        use_case._held_case_id("https://example.org/p/held")
+        own_offer_case_id(held, _HELD_OWNER_ID, "https://example.org/p/held")
 
 
 @pytest.mark.spec("TRIG-11-006")

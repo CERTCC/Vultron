@@ -410,6 +410,12 @@ class BTBridge(_BridgeSetup, _BridgeExecution):
                 # run's termination, or its commit would end another case's
                 # embargo with it.
                 "termination",
+                # Published by ``FindInviteeReportStatementsNode`` as an
+                # output port: what the original report states about a
+                # direct invitee (ADR-0220).  A later Invite that carries no
+                # statements must find none, or the CASE_MANAGER would seat
+                # its invitee with another invitee's products.
+                "report_statements",
                 "announce_id",
                 # The CASE_MANAGER's actor id, the one key for it
                 # (BTND-03-022).  Published by ``FindCaseActorNode`` (replay),

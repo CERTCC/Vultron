@@ -34,17 +34,16 @@ Store *writes* are not this check's: moving a trigger's writes into its tree
 is #6607's, which adds its own check (AC-1 there), so a write method called on
 a store is left to it (:data:`_WRITES`).
 
-:data:`KNOWN_TRIGGER_STORE_REACHES` lists the sites still to convert, each
-tagged with the Task that converts it, and only those Tasks may own one
-(:data:`_OWNERS`).  The list is exact: a site it does not hold fails, and so
-does an entry the scan no longer finds, so a Task deletes its entries as it
-converts them and the emptied list keeps every trigger converted.
+Every trigger is converted (Epic #6549), so the scan must find no site at
+all; there is no list of known sites to add to.  The scan is held to the
+corpus it must cover: every trigger module but the unscanned ones, the
+triggers converted last among them, so an empty result means "none
+reached", never "none read".
 """
 
 import ast
-from collections.abc import Iterator, Mapping
+from collections.abc import Iterator
 from pathlib import Path
-from types import MappingProxyType
 
 import pytest
 
@@ -89,36 +88,11 @@ _RULE = StoreRule(
     unchecked_methods=_WRITES,
 )
 
-#: The Tasks that convert the remaining sites (Epic #6549).
-_OWNERS = frozenset({6701})
-
-# Keyed ``<path>::<qualname>::<the expression that uses the store>``.  Delete
-# an entry in the commit that converts it; never add one.
-# owner: #6701
-KNOWN_TRIGGER_STORE_REACHES: Mapping[str, int] = MappingProxyType(
-    {
-        # #6701: the ownership and recommendation triggers (rewritten by #6466, #6697).
-        "vultron/core/use_cases/triggers/actor/ownership.py::SvcOfferCaseOwnershipTransferUseCase._prepare::resolve_actor(request.actor_id, self._dl)": 6701,
-        "vultron/core/use_cases/triggers/actor/ownership.py::SvcOfferCaseOwnershipTransferUseCase._prepare::resolve_case(request.case_id, self._dl)": 6701,
-        "vultron/core/use_cases/triggers/actor/ownership.py::SvcOfferCaseOwnershipTransferUseCase._prepare::resolve_case_manager_id(self._case, self._dl)": 6701,
-        "vultron/core/use_cases/triggers/actor/ownership.py::SvcOfferCaseOwnershipTransferUseCase._prepare::why_may_not_act_on_case(self._case, self._dl, normalise_actor_id(request.transferee_id))": 6701,
-        "vultron/core/use_cases/triggers/actor/ownership.py::_SvcOwnershipAnswerBase._prepare::resolve_actor(request.actor_id, self._dl)": 6701,
-        "vultron/core/use_cases/triggers/actor/ownership.py::SvcWithdrawCaseOwnershipTransferUseCase._held_case_id::read_held_activity(self._received_activities, self._dl, offer_id, 'Offer(VulnerabilityCase)')": 6701,
-        "vultron/core/use_cases/triggers/actor/ownership.py::SvcWithdrawCaseOwnershipTransferUseCase._prepare::resolve_case(self._case_id, self._dl)": 6701,
-        "vultron/core/use_cases/triggers/actor/ownership.py::SvcWithdrawCaseOwnershipTransferUseCase._prepare::resolve_case_manager_id(case, self._dl)": 6701,
-        "vultron/core/use_cases/triggers/actor/recommendation.py::_SvcRecommendActorBase._prepare_recommendation::resolve_actor(actor_id, self._dl)": 6701,
-        "vultron/core/use_cases/triggers/actor/recommendation.py::_SvcRecommendActorBase._prepare_recommendation::resolve_case(case_id, self._dl)": 6701,
-        "vultron/core/use_cases/triggers/actor/recommendation.py::SvcSuggestActorToCaseUseCase._prepare::has_role(self._actor_id, self._case.id_, CVDRole.CASE_OWNER, self._dl)": 6701,
-        "vultron/core/use_cases/triggers/actor/recommendation.py::SvcInviteActorToCaseUseCase._prepare::has_role(self._actor_id, self._case.id_, CVDRole.CASE_MANAGER, self._dl)": 6701,
-        "vultron/core/use_cases/triggers/actor/recommendation.py::SvcInviteActorToCaseUseCase._refuse_unaskable_invite::has_role(self._actor_id, case_id, CVDRole.CASE_OWNER, self._dl)": 6701,
-        "vultron/core/use_cases/triggers/actor/recommendation.py::SvcInviteActorToCaseUseCase._refuse_unaskable_invite::has_role(invitee_id, case_id, CVDRole.CASE_MANAGER, self._dl)": 6701,
-        "vultron/core/use_cases/triggers/actor/recommendation.py::SvcInviteActorToCaseUseCase._refuse_unaskable_invite::removed_participant_refusal(self._dl, self._case, invitee_id, case_id)": 6701,
-        "vultron/core/use_cases/triggers/actor/recommendation.py::SvcInviteActorToCaseUseCase._refuse_unaskable_invite::not_invitable_refusal(self._dl, self._case, invitee_id)": 6701,
-        "vultron/core/use_cases/triggers/actor/recommendation.py::SvcInviteActorToCaseUseCase._invitee_report_statements::listed_item(self._dl, case, _as_id(ref) or '')": 6701,
-        "vultron/core/use_cases/triggers/actor/recommendation.py::SvcInviteActorToCaseUseCase._invitee_report_statements::original_report(self._dl, case)": 6701,
-        "vultron/core/use_cases/triggers/actor/recommendation.py::SvcInviteActorToCaseUseCase._invitee_report_statements::report_statement_refusals(self._dl, case, statements, invitee_roles=request.roles or [])": 6701,
-        "vultron/core/use_cases/triggers/actor/recommendation.py::_SvcActorRecommendationAnswerBase._prepare::resolve_actor(request.actor_id, self._dl)": 6701,
-    }
+#: The triggers converted last (#6975): a scan that misses them misses the
+#: shape every converted trigger shares.
+_CONVERTED_LAST = frozenset(
+    f"vultron/core/use_cases/triggers/embargo/{name}.py"
+    for name in ("accept", "reject", "terminate", "withdraw")
 )
 
 
@@ -147,53 +121,61 @@ def _site_keys(modules: list[tuple[Path, ast.AST]]) -> set[str]:
 
 
 @pytest.fixture(scope="module")
-def sites() -> set[str]:
-    modules = list(_trigger_modules())
-    assert modules, f"corpus drifted: no module under {_TRIGGERS_ROOT}"
+def modules() -> list[tuple[Path, ast.AST]]:
+    scanned = list(_trigger_modules())
+    assert scanned, f"corpus drifted: no module under {_TRIGGERS_ROOT}"
     assert any(
         isinstance(n, ast.Call)
         and isinstance(n.func, ast.Name)
         and n.func.id == _RULE.runner
-        for _, tree in modules
+        for _, tree in scanned
         for n in ast.walk(tree)
     ), f"corpus drifted: no trigger module calls {_RULE.runner}"
-    return _site_keys(modules)
+    return scanned
 
 
 @pytest.mark.spec("BT-25-009")
 def test_no_trigger_use_case_reaches_the_store_outside_its_tree(
-    sites: set[str],
+    modules: list[tuple[Path, ast.AST]],
 ) -> None:
-    """Every site the scan finds is one a Task already owns."""
-    new = sorted(sites - KNOWN_TRIGGER_STORE_REACHES.keys())
-    assert not new, (
+    """The scan finds no site: every trigger's tree finds what it reads."""
+    sites = sorted(_site_keys(modules))
+    assert not sites, (
         "trigger use cases reaching the store outside their tree: find the"
         " value with a lookup node at the front of the tree (BT-25-009,"
-        " vultron/core/behaviors/trigger_lookups.py) instead of adding an"
-        " entry:\n" + "\n".join(f"  {s}" for s in new)
+        " vultron/core/behaviors/trigger_lookups.py):\n"
+        + "\n".join(f"  {s}" for s in sites)
     )
 
 
 @pytest.mark.spec("BT-25-009")
-def test_every_listed_site_is_still_there(sites: set[str]) -> None:
-    """A converted site's entry is deleted with it."""
-    stale = sorted(KNOWN_TRIGGER_STORE_REACHES.keys() - sites)
-    assert not stale, (
-        "KNOWN_TRIGGER_STORE_REACHES lists sites the scan no longer finds;"
-        " delete them:\n" + "\n".join(f"  {s}" for s in stale)
-    )
+def test_the_scan_reads_the_triggers_converted_last(
+    modules: list[tuple[Path, ast.AST]],
+) -> None:
+    """An empty result is about these modules, not a scan that skipped them."""
+    scanned = {
+        path.relative_to(_corpus.REPO_ROOT).as_posix() for path, _ in modules
+    }
+    missing = sorted(_CONVERTED_LAST - scanned)
+    assert not missing, f"the scan no longer reads: {missing}"
 
 
-def test_every_listed_site_names_a_converting_task() -> None:
-    """Only the Tasks converting the remaining triggers own an entry."""
-    foreign = sorted(
-        f"{site}: #{owner}"
-        for site, owner in KNOWN_TRIGGER_STORE_REACHES.items()
-        if owner not in _OWNERS
+@pytest.mark.spec("BT-25-009")
+def test_the_scan_finds_a_site_in_a_converted_trigger_reverted(
+    modules: list[tuple[Path, ast.AST]],
+) -> None:
+    """Put a pre-run read back into a converted trigger and the scan sees it."""
+    path = _corpus.REPO_ROOT / sorted(_CONVERTED_LAST)[0]
+    reverted = ast.parse(
+        path.read_text(encoding="utf-8")
+        + "\n\nclass _Reverted(SvcAcceptEmbargoUseCase):\n"
+        "    def _prepare(self):\n"
+        "        self._case = self._dl.read(self._request.case_id)\n"
     )
-    assert not foreign, "entries owned by no converting Task:\n" + "\n".join(
-        f"  {f}" for f in foreign
+    sites = _site_keys(
+        [(p, reverted if p == path else tree) for p, tree in modules]
     )
+    assert any("_Reverted._prepare::self._dl.read" in s for s in sites), sites
 
 
 # ---------------------------------------------------------------------------
