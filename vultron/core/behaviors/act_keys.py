@@ -55,13 +55,17 @@ from vultron.core.behaviors.chosen_termination import ChosenTermination
 from vultron.core.behaviors.run_cause import RUN_CAUSE_KEY
 from vultron.core.models.actor import CoreActor
 from vultron.core.models.case_ledger_entry import CaseLedgerEntry
+from vultron.core.models.case_reference import CaseReference
 from vultron.core.models.embargo_event import EmbargoEvent
 from vultron.core.models.embargo_termination import (
     EmbargoTermination,
     ThreatSignalTermination,
 )
 from vultron.core.models.ledger_position import LedgerPosition
+from vultron.core.models.product import Product
+from vultron.core.models.product_status import ProductStatus
 from vultron.core.models.report_statements import ReportStatements
+from vultron.core.models.vulnerability_item import VulnerabilityItem
 
 __all__ = [
     "ACT_KEYS",
@@ -78,8 +82,11 @@ __all__ = [
     "INVITEE_ID",
     "INVITE_FLOOR",
     "INVITE_ID",
+    "ITEM_ID",
     "NOTE_ID",
     "OBJECT_ID",
+    "OFFERED_FIELDS",
+    "OFFERED_RECORD",
     "OFFERED_ROLES",
     "OFFER_ID",
     "ORIGINAL_REPORT_CLAIMS_READINGS",
@@ -88,6 +95,7 @@ __all__ = [
     "PARTICIPANT_ID",
     "PAYLOAD_SNAPSHOT",
     "PEER_ACTOR_ID",
+    "PRODUCT_ID",
     "PROPOSAL_ID",
     "REFUSED_ACTIVITY_ID",
     "REFUSAL_REASON",
@@ -100,6 +108,7 @@ __all__ = [
     "SENDER_ID",
     "SENDER_PROPOSED_EMBARGO",
     "SENDER_PROPOSED_EMBARGO_DURATION",
+    "STATED_PRODUCT_STATUS",
     "TERMINATED_AT",
     "TERMINATION",
     "TRANSFEREE_ID",
@@ -220,6 +229,19 @@ OBJECT_ID = _act_key(
     str,
     "The id of the object the act carries or names.  Every received event"
     " seeds it; a tree reads a narrower key above when one names the value.",
+)
+ITEM_ID = _act_key(
+    "item_id",
+    str,
+    "The id of the vulnerability item the act names, such as the item a"
+    " participant's update offer changes (CM-34-002).",
+)
+PRODUCT_ID = _act_key(
+    "product_id",
+    str,
+    "The id of the product the act names: the product a participant's"
+    " update offer changes (CM-36-005), or the one a product status is of"
+    " (CM-37-007).",
 )
 
 INVITE_FLOOR = _act_key(
@@ -393,6 +415,30 @@ SENDER_PROPOSED_EMBARGO_DURATION = _act_key(
     timedelta,
     "The time left on the Reporter's proposed embargo, measured from the"
     " act's instant (EP-04-003, ADR-0176).",
+)
+
+OFFERED_FIELDS = _act_key(
+    "offered_fields",
+    dict,
+    "The fields of the record a participant's content offer proposes, by"
+    " field name, as its trigger request states them: a new item's,"
+    " reference's or product's content, or only the fields an update"
+    " supplies (CM-34-007, CM-36-007).  A node of the trigger's tree builds"
+    " the offered record from them (``offered_record``).",
+)
+OFFERED_RECORD = _act_key(
+    "offered_record",
+    VulnerabilityItem | CaseReference | Product,
+    "The record a participant's content offer proposes, built from"
+    " ``offered_fields`` when the trigger's tree runs: a new record in full,"
+    " or an update that carries the held record's id and only the fields it"
+    " changes (CM-34-001 to CM-34-003, CM-36-005).",
+)
+STATED_PRODUCT_STATUS = _act_key(
+    "stated_product_status",
+    ProductStatus,
+    "The product status an author's trigger states, in full, built from its"
+    " request before the tree runs (CM-37-007).",
 )
 
 EMBARGO = _act_key(

@@ -468,6 +468,7 @@ class BTBridge(_BridgeSetup, _BridgeExecution):
                 "invitee_vf_status_id",
                 "ledger_position_standing",
                 "new_invite_participant",
+                "offered_record",
                 "protocol_default_embargo_duration",
                 "replay_case_id",
                 "replay_case_ledger_entries",

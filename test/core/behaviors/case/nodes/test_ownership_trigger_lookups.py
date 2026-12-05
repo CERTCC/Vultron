@@ -196,7 +196,9 @@ def test_a_run_with_no_trigger_port_is_a_wiring_fault(
     )
 
     assert result.internal_error
-    assert "TriggerActivityPort" in " ".join(result.errors or [])
+    assert "trigger_activity_factory not available" in " ".join(
+        result.errors or []
+    )
     assert "error" not in out
 
 

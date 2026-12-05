@@ -445,8 +445,8 @@ def test_the_admit_step_itself_refuses_a_record_that_is_not_new(
     held_list = listed(dl, kind)
     monkeypatch.setattr(
         SvcAcceptCaseContentOfferUseCase,
-        "_check_decidable",
-        lambda self, case: None,
+        "_decision_checks",
+        lambda self: [],
     )
 
     with pytest.raises(VultronError):
@@ -496,8 +496,8 @@ def test_a_held_record_unlike_its_ledger_entry_is_not_admitted(
     if not trigger_checks:
         monkeypatch.setattr(
             SvcAcceptCaseContentOfferUseCase,
-            "_check_decidable",
-            lambda self, case: None,
+            "_decision_checks",
+            lambda self: [],
         )
 
     with pytest.raises(VultronError) as raised:
@@ -512,3 +512,29 @@ def test_a_held_record_unlike_its_ledger_entry_is_not_admitted(
     assert semantic_types(dl) == [kind.offer_type]
     assert answers(dl) == []
     assert listed(dl, kind) == []
+
+
+@each_kind
+def test_an_offer_the_port_cannot_read_as_received_keeps_its_refusal(
+    kind: OfferKind, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The port's not-found answer reaches the caller as it is, never as
+    an unexplained tree failure, and nothing is sent."""
+    dl = store(CASE_MANAGER_ID)
+    offer = offer_of(kind)
+    deliver(dl, kind, offer)
+    missing = VultronNotFoundError("Offer", offer.id_)
+
+    def _held_nowhere(self: object, offer_id: str) -> Never:
+        raise missing
+
+    monkeypatch.setattr(
+        TriggerActivityAdapter, "held_offered_content", _held_nowhere
+    )
+
+    with pytest.raises(VultronNotFoundError) as raised:
+        decide(dl, offer.id_, admit=True)
+
+    assert raised.value is missing
+    assert answers(dl) == []
+    assert semantic_types(dl) == [kind.offer_type]
