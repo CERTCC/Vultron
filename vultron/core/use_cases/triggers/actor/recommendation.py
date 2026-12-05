@@ -128,7 +128,9 @@ class _SvcRecommendActorBase(SvcActivityTriggerBase):
         # an actor the *case* does not yet have. Under ADR-0073 its record is in
         # the store of whoever knows it, so demanding one here refused every
         # genuinely remote candidate.  Written here until #6607 moves the
-        # write into the tree.
+        # write into the tree, so it precedes every lookup's refusal: a
+        # request whose actor or case this store does not hold, or that a
+        # lookup refuses, still leaves the peer recorded (ADR-0073).
         _record_named_peer(
             self._dl,
             recommended_id,

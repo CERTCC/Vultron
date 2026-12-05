@@ -56,6 +56,11 @@ from vultron.core.behaviors.act_keys import (
     ActKey,
 )
 from vultron.core.behaviors.helpers import DataLayerConditionWithPorts
+from vultron.core.behaviors.helpers.ports_base import (
+    TRIGGER_PORT,
+    TRIGGER_PORT_INPUT,
+    TRIGGER_PORT_REMAPPING,
+)
 from vultron.core.behaviors.node_logger import (
     fail_with_fault,
     fail_with_reason,
@@ -196,11 +201,6 @@ class TriggerLookupNode(DataLayerConditionWithPorts):
         return fail_with_reason(self, str(error))
 
 
-#: The port a :class:`ReceivedActivityLookupNode` loads a received activity
-#: through: the trigger port, which is also the loader (ADR-0149).
-_LOADER_PORT = "trigger_activity_factory"
-
-
 class ReceivedActivityLookupNode(TriggerLookupNode):
     """Base of a trigger lookup that reads an activity this actor received.
 
@@ -214,16 +214,13 @@ class ReceivedActivityLookupNode(TriggerLookupNode):
 
     def __init_subclass__(cls, **kwargs: Any) -> None:
         super().__init_subclass__(**kwargs)
-        cls.INPUT_PORTS = {
-            **cls.INPUT_PORTS,
-            _LOADER_PORT: PortInformation(data_type=object, required=False),
-        }
+        cls.INPUT_PORTS = {**cls.INPUT_PORTS, **TRIGGER_PORT_INPUT}
 
     @classmethod
     def _domain_port_remappings(cls) -> dict[str, str]:
         return {
             **super()._domain_port_remappings(),
-            _LOADER_PORT: f"/{_LOADER_PORT}",
+            **TRIGGER_PORT_REMAPPING,
         }
 
     def _received_activities(self) -> ReceivedActivityLoader:
@@ -233,7 +230,7 @@ class ReceivedActivityLookupNode(TriggerLookupNode):
             VultronWiringError: The run carries no trigger port, a
                 composition fault (ARCH-20-001).
         """
-        loader = self._try_get_input(_LOADER_PORT)
+        loader = self._try_get_input(TRIGGER_PORT)
         if loader is None:
             raise VultronWiringError(
                 f"{self.name} reads a received activity but the run carries"

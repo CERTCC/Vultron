@@ -36,8 +36,8 @@ from vultron.core.behaviors.trigger_lookups import (
     ReceivedActivityLookupNode,
     TriggerLookupNode,
 )
-from vultron.core.participants.authority import resolve_case_manager_id
 from vultron.core.participants.recipients import why_may_not_act_on_case
+from vultron.core.participants.role_predicate import has_role
 from vultron.core.services.ownership_offer_case import (
     own_offer_case_id,
     received_offer_case_id,
@@ -47,8 +47,9 @@ from vultron.core.services.received_activity import (
     read_held_activity,
     read_received_activity,
 )
+from vultron.enums.roles import CVDRole
 from vultron.errors import VultronNotFoundError, VultronValidationError
-from vultron.primitives import normalise_actor_id, same_actor_id
+from vultron.primitives import normalise_actor_id
 
 __all__ = [
     "FindOwnOwnershipOfferCaseNode",
@@ -88,9 +89,8 @@ class RequireOfferableTransfereeNode(TriggerLookupNode):
         case, failure = self._require_case(case_id)
         if failure is not None:
             return failure
-        case_manager_id = resolve_case_manager_id(case, self.datalayer)
-        if case_manager_id is not None and same_actor_id(
-            transferee_id, case_manager_id
+        if has_role(
+            transferee_id, case_id, CVDRole.CASE_MANAGER, self.datalayer
         ):
             return self._refuse(
                 unofferable_transferee(

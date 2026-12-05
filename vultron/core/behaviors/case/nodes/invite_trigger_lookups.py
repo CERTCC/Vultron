@@ -178,8 +178,9 @@ class FindInviteeReportStatementsNode(TriggerLookupNode):
     The products the case's original report's CSAF document names under the
     vendor names the operator says the invitee is (``/csaf_vendor_names``),
     and the reporter's statuses of them for the case's items, read from the
-    edge's readings of that report (``/original_report_claims_readings``, CSAF-02-008).  The
-    Owner reads the report again; the CASE_MANAGER reads none.  Publishes
+    edge's readings of that report (``/original_report_claims_readings``,
+    CSAF-02-008).  The Owner reads the report again; the CASE_MANAGER reads
+    none.  Publishes
     them on ``/report_statements`` for the CASE_MANAGER's own stub Invite,
     and records them in ``result_out`` under :attr:`RESULT_KEY` for the
     Owner's Invite the use case builds.  Publishes nothing when no vendor

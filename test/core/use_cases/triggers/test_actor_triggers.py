@@ -1751,6 +1751,41 @@ class TestSvcSuggestActorToCaseUseCase:
             "a rejected candidate must not be recorded as a known actor"
         )
 
+    @pytest.mark.spec("AKM-05-001")
+    @pytest.mark.spec("BT-25-009")
+    def test_a_suggestion_for_a_case_not_held_still_records_the_named_peer(
+        self,
+    ) -> None:
+        """The case is a lookup in the tree, so the peer is recorded first.
+
+        The named actor is recorded in ``_prepare()`` until #6607 moves that
+        write into the tree, behind the lookups.  A suggestion for a case
+        this store does not hold is refused, and the record stays.
+        """
+        actor, dl = _make_actor_dl("Coordinator")
+        named = "https://example.org/actors/named-peer"
+        missing_case = "https://example.org/cases/not-held"
+        request = SuggestActorToCaseTriggerRequest(
+            actor_id=actor.id_,
+            case_id=missing_case,
+            suggested_actor_id=named,
+        )
+
+        with pytest.raises(VultronNotFoundError, match="not-held"):
+            run_in_act(
+                SvcSuggestActorToCaseUseCase(
+                    dl,
+                    request,
+                    trigger_activity=TriggerActivityAdapter(dl),
+                    sync_port=SyncActivityAdapter(dl),
+                    wire_render_port=As2WireRenderAdapter(),
+                    clock=SystemClock(),
+                )
+            )
+
+        assert dl.read(named) is not None
+        assert dl.outbox_list() == []
+
     @pytest.mark.spec("CM-17-007")
     def test_suggest_by_the_case_owner_is_refused_before_it_is_sent(
         self,
@@ -2362,6 +2397,28 @@ class TestSvcOfferCaseOwnershipTransferUseCase:
 
         with pytest.raises(VultronValidationError, match="CM-21-021"):
             _offer_ownership(dl, owner, case, transferee_id)
+        assert dl.outbox_list() == []
+
+    @pytest.mark.spec("AKM-05-001")
+    @pytest.mark.spec("BT-25-009")
+    def test_an_offer_a_lookup_refuses_still_records_the_transferee(
+        self,
+    ) -> None:
+        """The transferee is recorded before the tree's lookups refuse it.
+
+        The record is written in ``_prepare()`` until #6607 moves that write
+        into the tree, behind the lookups, so an Offer to an actor off the
+        roster is refused (CM-21-021) and the transferee stays recorded as a
+        peer this actor knows.
+        """
+        owner, dl = _make_actor_dl("Vendor")
+        transferee_id = "https://example.org/actors/off-roster-transferee"
+        case, _ = _seed_managed_case(owner, dl)
+
+        with pytest.raises(VultronValidationError, match="CM-21-021"):
+            _offer_ownership(dl, owner, case, transferee_id)
+
+        assert dl.read(transferee_id) is not None
         assert dl.outbox_list() == []
 
     @pytest.mark.spec("CM-21-021")

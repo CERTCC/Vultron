@@ -63,6 +63,18 @@ _ACTOR_KEY = "/actor_id"
 # The act's instant, placed by the act's outermost run (ADR-0176).
 _AT_KEY = f"/{ACT_INSTANT_KEY}"
 
+#: The trigger port's name and run key.  BTBridge places the
+#: TriggerActivityPort there, which is also the received-activity loader
+#: (ADR-0149); a node that reads it declares :data:`TRIGGER_PORT_INPUT` and
+#: binds it with :data:`TRIGGER_PORT_REMAPPING`.
+TRIGGER_PORT = "trigger_activity_factory"
+#: The trigger port's optional input-port declaration.
+TRIGGER_PORT_INPUT: dict[str, PortInformation] = {
+    TRIGGER_PORT: PortInformation(data_type=object, required=False)
+}
+#: The trigger port's binding to its run key.
+TRIGGER_PORT_REMAPPING: dict[str, str] = {TRIGGER_PORT: f"/{TRIGGER_PORT}"}
+
 
 class PortRemappingHooks:
     """The two hooks a ports node binds its domain ports through.
@@ -276,9 +288,7 @@ class DataLayerActionWithPorts(
     INPUT_PORTS: dict[str, PortInformation] = {
         "datalayer": PortInformation(data_type=object, required=True),
         "actor_id": PortInformation(data_type=str, required=True),
-        "trigger_activity_factory": PortInformation(
-            data_type=object, required=False
-        ),
+        **TRIGGER_PORT_INPUT,
         "wire_render_port": PortInformation(data_type=object, required=False),
         ACT_INSTANT_KEY: PortInformation(data_type=object, required=False),
     }
@@ -290,7 +300,7 @@ class DataLayerActionWithPorts(
             port_remappings={
                 "datalayer": _DL_KEY,
                 "actor_id": _ACTOR_KEY,
-                "trigger_activity_factory": "/trigger_activity_factory",
+                **TRIGGER_PORT_REMAPPING,
                 "wire_render_port": "/wire_render_port",
                 ACT_INSTANT_KEY: _AT_KEY,
                 **self.bound_port_remappings(),
@@ -308,9 +318,7 @@ class DataLayerActionWithPorts(
         except NotImplementedError:
             self.actor_id = None
         try:
-            self.trigger_activity_factory = self.get_input(
-                "trigger_activity_factory"
-            )
+            self.trigger_activity_factory = self.get_input(TRIGGER_PORT)
         except NoDataAvailable, NotImplementedError:
             self.trigger_activity_factory = None
         try:
