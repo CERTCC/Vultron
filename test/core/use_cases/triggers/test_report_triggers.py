@@ -24,6 +24,7 @@ execute() path against a real in-memory DataLayer and asserts:
   3. the documented failure modes the use case is documented to raise.
 """
 
+import logging
 from collections.abc import Iterator
 from datetime import datetime, timedelta
 from typing import Any, cast
@@ -1212,6 +1213,34 @@ class TestSubmitReportProposedEmbargo:
 
         assert "proposedEmbargo" not in offer
         assert list(self.dl.list_objects("EmbargoEvent")) == []
+
+    @pytest.mark.spec("EP-04-004")
+    def test_the_proposal_is_logged_once_the_act_commits(
+        self, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        with caplog.at_level(
+            logging.INFO, logger="vultron.core.use_cases.triggers.report"
+        ):
+            offer = self._submit(proposed_embargo_end_time=days_from_now(10))
+        assert offer.offer is not None
+
+        proposed_id = offer.offer["proposedEmbargo"]["id"]
+        lines = [r.getMessage() for r in caplog.records]
+        assert any(
+            "proposes embargo" in m and proposed_id in m for m in lines
+        ), lines
+
+    def test_no_terms_logs_no_proposal(
+        self, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        with caplog.at_level(
+            logging.INFO, logger="vultron.core.use_cases.triggers.report"
+        ):
+            self._submit()
+
+        lines = [r.getMessage() for r in caplog.records]
+        assert any("Offering report" in m for m in lines), lines
+        assert not any("proposes embargo" in m for m in lines), lines
 
     def test_a_naive_end_is_refused_at_the_request(self) -> None:
         with pytest.raises(ValidationError, match="must be timezone-aware"):

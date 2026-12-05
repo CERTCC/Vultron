@@ -392,9 +392,15 @@ class SvcSubmitReportUseCase(SvcBTTriggerBase[OfferResult]):
         )
 
     def _handle_result(self) -> None:
+        # Logged once the act has committed, so no line names a write the
+        # act's transaction rolled back.
         logger.info(
-            "Created VulnerabilityReport '%s' (id: '%s'); offering it to '%s'",
+            "Created VulnerabilityReport '%s' (id: '%s')",
             self._report.name,
+            self._report.id_,
+        )
+        logger.info(
+            "Offering report '%s' to '%s'",
             self._report.id_,
             self._recipient_id,
         )

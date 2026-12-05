@@ -79,6 +79,7 @@ from vultron.core.behaviors.call_out.capabilities.actor_resolution import (
     RESOLVED_ACTOR_KEY,
 )
 from vultron.core.behaviors.call_out.nodes import AlwaysFail
+from vultron.core.models.actor import CoreActor
 from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.case_participant import CaseParticipant
 from vultron.core.models.use_case_result import (
@@ -1752,8 +1753,11 @@ class TestSvcSuggestActorToCaseUseCase:
         ghost = "https://example.org/actors/ghost"
         stale = py_trees.blackboard.Client(name="stale-writer")
         stale.register_key(RESOLVED_ACTOR_KEY, py_trees.common.Access.WRITE)
+        # A well-typed record of the peer itself: only the clear keeps it
+        # out of the store, not the wrong-type check (BTND-03-021).
         stale.set(
-            RESOLVED_ACTOR_KEY, make(as_Service, id_=ghost, name="Stale")
+            RESOLVED_ACTOR_KEY,
+            CoreActor(id_=ghost, name="Stale", published=None, updated=None),
         )
         try:
             run_in_act(
