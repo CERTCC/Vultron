@@ -36,7 +36,7 @@ value.
 """
 
 from collections.abc import Sequence
-from typing import Any, ClassVar
+from typing import Any, ClassVar, cast
 
 import py_trees
 from py_trees.common import Status
@@ -62,6 +62,9 @@ from vultron.core.behaviors.node_logger import (
 )
 from vultron.core.models.report import VulnerabilityReport
 from vultron.core.participants.authority import resolve_case_manager_id
+from vultron.core.ports.received_activity_loader import (
+    ReceivedActivityLoader,
+)
 from vultron.core.services.participant_rm_state import (
     current_participant_rm_state,
 )
@@ -70,9 +73,11 @@ from vultron.errors import (
     VultronError,
     VultronNotFoundError,
     VultronValidationError,
+    VultronWiringError,
 )
 
 __all__ = [
+    "ReceivedActivityLookupNode",
     "RecordExecutingActorRMStateNode",
     "RequireCaseManagerNode",
     "RequireExecutingActorNode",
@@ -189,6 +194,52 @@ class TriggerLookupNode(DataLayerConditionWithPorts):
         if fault:
             return fail_with_fault(self, str(error))
         return fail_with_reason(self, str(error))
+
+
+#: The port a :class:`ReceivedActivityLookupNode` loads a received activity
+#: through: the trigger port, which is also the loader (ADR-0149).
+_LOADER_PORT = "trigger_activity_factory"
+
+
+class ReceivedActivityLookupNode(TriggerLookupNode):
+    """Base of a trigger lookup that reads an activity this actor received.
+
+    A receiver holds a received activity as the body that arrived, and core
+    reads its facts only through the
+    :class:`~vultron.core.ports.received_activity_loader.ReceivedActivityLoader`
+    port (CLP-10-017, ADR-0149).  The trigger port is that loader, so this
+    base adds one input port bound to the ``trigger_activity_factory`` run
+    key, and :meth:`_received_activities` reads it.
+    """
+
+    def __init_subclass__(cls, **kwargs: Any) -> None:
+        super().__init_subclass__(**kwargs)
+        cls.INPUT_PORTS = {
+            **cls.INPUT_PORTS,
+            _LOADER_PORT: PortInformation(data_type=object, required=False),
+        }
+
+    @classmethod
+    def _domain_port_remappings(cls) -> dict[str, str]:
+        return {
+            **super()._domain_port_remappings(),
+            _LOADER_PORT: f"/{_LOADER_PORT}",
+        }
+
+    def _received_activities(self) -> ReceivedActivityLoader:
+        """The loader of this actor's received activities.
+
+        Raises:
+            VultronWiringError: The run carries no trigger port, a
+                composition fault (ARCH-20-001).
+        """
+        loader = self._try_get_input(_LOADER_PORT)
+        if loader is None:
+            raise VultronWiringError(
+                f"{self.name} reads a received activity but the run carries"
+                " no TriggerActivityPort to load it through (ADR-0149)"
+            )
+        return cast(ReceivedActivityLoader, loader)
 
 
 class RequireExecutingActorNode(TriggerLookupNode):

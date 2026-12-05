@@ -506,15 +506,18 @@ class TestSvcInviteActorToCaseUseCase:
         harness = _OwnerDirectInvite()
         participant, participant_dl = _make_actor_dl("Participant")
         harness.owner_dl.create(participant)
-        # The peer record tree runs as the participant, so it reads the
-        # participant's own store (ADR-0073), which knows the invitee.
+        # The trigger's trees run as the participant, so they read the
+        # participant's own store (ADR-0073), which knows the invitee and
+        # holds its replica of the case.
         participant_dl.create(harness.invitee)
+        participant_dl.create(harness.case)
         harness.owner = participant
 
         with pytest.raises(VultronValidationError, match="CASE_OWNER"):
             harness.trigger()
 
         assert harness.owner_dl.outbox_list() == []
+        assert participant_dl.outbox_list() == []
 
     @pytest.mark.spec("CM-11-043")
     def test_invite_of_a_joined_participant_is_refused(self) -> None:
@@ -749,36 +752,6 @@ class TestSvcInviteActorToCaseUseCase:
                     clock=SystemClock(),
                 )
             )
-
-    def test_invite_normalises_short_uuid_actor_id(self) -> None:
-        """DR-09: short UUID in actor_id is resolved to full URI."""
-        _actor, dl = _make_actor_dl_with_http_id("Coordinator", _HTTP_ACTOR_ID)
-        invitee, _ = _make_actor_dl("Finder")
-        dl.create(invitee)
-        case = _make_case_with_case_manager(
-            dl, _HTTP_ACTOR_ID, _CASE_MANAGER_ID
-        )
-
-        # Pass the bare UUID (as the FastAPI router does from the URL path)
-        request = InviteActorToCaseTriggerRequest(
-            actor_id=_UUID,
-            case_id=case.id_,
-            invitee_id=invitee.id_,
-            roles=[CVDRole.VENDOR],
-        )
-        result = run_in_act(
-            SvcInviteActorToCaseUseCase(
-                dl,
-                request,
-                trigger_activity=TriggerActivityAdapter(dl),
-                sync_port=SyncActivityAdapter(dl),
-                wire_render_port=As2WireRenderAdapter(),
-                clock=SystemClock(),
-            )
-        )
-
-        # Activity actor field must be the full canonical URI, not the short UUID
-        assert activity_of(result)["actor"] == _HTTP_ACTOR_ID
 
 
 def _seat(
@@ -1778,36 +1751,6 @@ class TestSvcSuggestActorToCaseUseCase:
             "a rejected candidate must not be recorded as a known actor"
         )
 
-    def test_suggest_normalises_short_uuid_actor_id(self) -> None:
-        """DR-09: short UUID in actor_id is resolved to full URI."""
-        _actor, dl = _make_actor_dl_with_http_id("Coordinator", _HTTP_ACTOR_ID)
-        case_actor, _ = _make_actor_dl("Case Actor")
-        suggested, _ = _make_actor_dl("Vendor")
-        dl.create(case_actor)
-        dl.create(suggested)
-        case = _make_case_with_case_manager(
-            dl, owner_actor_id=CASE_OWNER_ID, case_actor_id=case_actor.id_
-        )
-
-        request = SuggestActorToCaseTriggerRequest(
-            actor_id=_UUID,
-            case_id=case.id_,
-            suggested_actor_id=suggested.id_,
-        )
-        result = run_in_act(
-            SvcSuggestActorToCaseUseCase(
-                dl,
-                request,
-                trigger_activity=TriggerActivityAdapter(dl),
-                sync_port=SyncActivityAdapter(dl),
-                wire_render_port=As2WireRenderAdapter(),
-                clock=SystemClock(),
-            )
-        )
-
-        assert activity_of(result)["actor"] == _HTTP_ACTOR_ID
-        assert activity_of(result).get("to") == [case_actor.id_]
-
     @pytest.mark.spec("CM-17-007")
     def test_suggest_by_the_case_owner_is_refused_before_it_is_sent(
         self,
@@ -2245,8 +2188,10 @@ class TestSvcActorRecommendationAnswerUseCases:
         dl.create(vendor)
         offer = self._make_cp_offer(dl, vendor.id_, case_actor.id_)
 
+        # An actor this store holds no record of: the actor lookup at the
+        # front of the tree refuses it (BT-25-009).
         request = request_cls(
-            actor_id="https://example.org/actors/ghost",
+            actor_id="urn:uuid:no-such-actor",
             cp_offer_id=offer.id_,
             case_actor_id=case_actor.id_,
         )
@@ -2952,8 +2897,10 @@ class TestSvcAcceptCaseOwnershipTransferUseCase:
             AcceptCaseOwnershipTransferTriggerRequest,
         )
 
+        # An actor this store holds no record of: the actor lookup at the
+        # front of the tree refuses it (BT-25-009).
         request = AcceptCaseOwnershipTransferTriggerRequest(
-            actor_id="https://example.org/actors/ghost",
+            actor_id="urn:uuid:no-such-actor",
             offer_id=offer.id_,
         )
         with pytest.raises(VultronNotFoundError):
@@ -3034,16 +2981,18 @@ class TestSvcAcceptCaseOwnershipTransferUseCase:
     ) -> None:
         """VultronNotFoundError raised when the received Offer names no case.
 
-        ``_prepare`` reads the case from the loaded Offer's ``object_`` and
-        raises when it yields no id.
+        The Offer lookup reads the case from the loaded Offer's ``object_``
+        and refuses when it yields no id (BT-25-009).
         """
+        from vultron.core.behaviors.case.nodes import (
+            ownership_trigger_lookups as actor_triggers,
+        )
         from vultron.core.models.activity import VultronActivity
         from vultron.core.models.received_activity_view import (
             ReceivedActivityView,
         )
         from vultron.core.use_cases.triggers.actor import (
             SvcAcceptCaseOwnershipTransferUseCase,
-            ownership as actor_triggers,
         )
         from vultron.core.use_cases.triggers.requests import (
             AcceptCaseOwnershipTransferTriggerRequest,

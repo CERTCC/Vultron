@@ -308,6 +308,9 @@ leaves subtrees no walk can reach.
   is found by a `TriggerLookupNode`
   (`behaviors/trigger_lookups.py`) from `_input_lookups()`, run ahead of the
   clock decisions; a miss records the trigger's own error and logs at DEBUG.
+  A lookup that reads a received activity subclasses
+  `ReceivedActivityLookupNode`, which binds the trigger's loader port, since
+  core reads a received body only through that port (ADR-0149).
   An arm that answers with nothing run, such as a pending repeat, goes in
   `_with_early_answer()`, behind the lookups and ahead of the clock decisions.
   Reason: a pre-run read puts a store call in the use case, and a check behind
