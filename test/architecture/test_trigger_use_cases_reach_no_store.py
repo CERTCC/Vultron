@@ -43,11 +43,13 @@ adapter's own store (ADR-0149).  It may be kept, handed to the bridge or to
 ``super().__init__``, or asked whether it is there (``is None``), and a
 lookup node loads through the port its run carries
 (``ReceivedActivityLookupNode``).  A builder the tree runs calls it too: a
-function the use case hands its tree, such as the activity builder a
-``sender_side_bt`` calls, is the tree's, never a site
+function the use case hands its tree as ``activity_builder=``, the one
+keyword ``sender_side_bt`` and the embargo trees take a builder through, is
+the tree's, never a site, and so is whatever only such a builder calls
 (:func:`~test.architecture._store_reach.tree_run_functions`).  Every other
-use — a load in ``_prepare``, the port handed to a reader, or kept in a
-local the scan cannot follow — is a site.  A store handed to ``BTBridge``
+use — a load in ``_prepare``, in a ``key=`` lambda or a mapped function
+there, the port handed to a reader, or kept in a local the scan cannot
+follow — is a site.  A store handed to ``BTBridge``
 is never checked further, so a module that runs a second tree is not a
 site here: one tree per act is BT-25-001's rule, held by review.
 
@@ -95,7 +97,7 @@ _PORT_RULE = StoreRule(
     runner=_RULE.runner,
     names=frozenset({"trigger_activity"}),
     annotations=("TriggerActivityPort", "ReceivedActivityLoader"),
-    closures_in_tree=True,
+    builders=frozenset({"activity_builder"}),
 )
 
 #: The store and the port, each checked by its own rule.
@@ -127,7 +129,7 @@ def _trigger_modules() -> Iterator[tuple[Path, ast.AST]]:
 def _site_keys(modules: list[tuple[Path, ast.AST]]) -> set[str]:
     trees = [tree for _, tree in modules]
     definitions = definitions_in(trees)
-    tree_run = tree_run_functions(trees)
+    tree_run = tree_run_functions(trees, _PORT_RULE.builders)
     return {
         f"{path.relative_to(_corpus.REPO_ROOT).as_posix()}"
         f"::{use.function}::{use.shown}"
@@ -507,6 +509,77 @@ _PORT_INIT = (
             "        return sender_side_bt(activity_builder=_build)\n",
             ["UC._build_tree._build::self._trigger_activity.offer"],
             id="a-closure-also-called-before-the-run",
+        ),
+        pytest.param(
+            _PORT_INIT + "    def _prepare(self):\n"
+            "        self._held = sorted(\n"
+            "            self._ids,\n"
+            "            key=lambda i: self._trigger_activity.load_received_activity(i),\n"
+            "        )\n",
+            ["UC._prepare::self._trigger_activity.load_received_activity"],
+            id="a-load-in-a-key-lambda-before-the-run",
+        ),
+        pytest.param(
+            _PORT_INIT + "    def _prepare(self):\n"
+            "        self._held = (lambda: self._trigger_activity.load(self._id))()\n",
+            ["UC._prepare::self._trigger_activity.load"],
+            id="a-lambda-called-on-the-spot",
+        ),
+        pytest.param(
+            _PORT_INIT + "    def _prepare(self):\n"
+            "        def _load(i):\n"
+            "            return self._trigger_activity.load(i)\n"
+            "        self._held = list(map(_load, self._ids))\n",
+            ["UC._prepare._load::self._trigger_activity.load"],
+            id="a-nested-function-mapped-before-the-run",
+        ),
+        pytest.param(
+            _PORT_INIT + "    def _load(self, i):\n"
+            "        return self._trigger_activity.load(i)\n"
+            "    def _prepare(self):\n"
+            "        self._held = list(map(self._load, self._ids))\n",
+            ["UC._load::self._trigger_activity.load"],
+            id="a-method-mapped-before-the-run",
+        ),
+        pytest.param(
+            "def _offer(trigger_activity, manager):\n"
+            "    return trigger_activity.offer(manager)\n"
+            + _PORT_INIT
+            + "    def _build_tree(self):\n"
+            "        def _build(manager):\n"
+            "            return _offer(self._trigger_activity, manager)\n"
+            "        return sender_side_bt(activity_builder=_build)\n",
+            [],
+            id="a-module-helper-only-the-tree-runs",
+        ),
+        pytest.param(
+            "def _offer(trigger_activity, manager):\n"
+            "    return trigger_activity.offer(manager)\n"
+            + _PORT_INIT
+            + "    def _prepare(self):\n"
+            "        self._built = _offer(self._trigger_activity, self._m)\n",
+            ["_offer::trigger_activity.offer"],
+            id="a-module-helper-called-before-the-run",
+        ),
+        pytest.param(
+            _PORT_INIT + "    def _build_tree(self):\n"
+            "        def _build(manager):\n"
+            "            def _inner():\n"
+            "                return self._trigger_activity.offer(manager)\n"
+            "            return _inner()\n"
+            "        return sender_side_bt(activity_builder=_build)\n",
+            [],
+            id="nested-in-a-closure-the-tree-runs",
+        ),
+        pytest.param(
+            _PORT_INIT + "    def _prepare(self):\n"
+            "        def _ping(n):\n"
+            "            return _pong(n) if n else self._trigger_activity.load(n)\n"
+            "        def _pong(n):\n"
+            "            return _ping(n - 1)\n"
+            "        self._held = _ping(2)\n",
+            ["UC._prepare._ping::self._trigger_activity.load"],
+            id="a-call-cycle-hands-nothing-on",
         ),
     ],
 )

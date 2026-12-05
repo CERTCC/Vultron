@@ -29,12 +29,12 @@ A rule may name another port as its store (:attr:`StoreRule.names`,
 :attr:`StoreRule.annotations`), such as the trigger port, whose loader and
 builders read and write through the adapter's own store.  Such a port is
 also called from the builders a use case hands its tree: under
-:attr:`StoreRule.closures_in_tree` a use inside one of those (see
+:attr:`StoreRule.builders` a use inside one of those (see
 :func:`tree_run_functions`) is the tree's, never a site.
 """
 
 import ast
-from collections.abc import Callable, Iterable, Iterator
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 
 from test.architecture import _corpus
@@ -69,9 +69,10 @@ class StoreRule:
             annotation.
         annotations: Substrings of an annotation that mark its parameter
             as the store.
-        closures_in_tree: Whether a use inside a function the use case
-            hands its tree (:func:`tree_run_functions`) is the tree's own,
-            and so no site.
+        builders: The keyword arguments a use case hands its tree a builder
+            through (``activity_builder``): a use inside a function the tree
+            runs (:func:`tree_run_functions`) is the tree's own, and so no
+            site.  Empty, every use outside a node counts.
     """
 
     package: str
@@ -80,7 +81,7 @@ class StoreRule:
     init_slot: bool = False
     names: frozenset[str] = _STORE_NAMES
     annotations: tuple[str, ...] = _STORE_ANNOTATIONS
-    closures_in_tree: bool = False
+    builders: frozenset[str] = frozenset()
 
 
 @dataclass(frozen=True)
@@ -332,104 +333,111 @@ def _inside(
     return False
 
 
-def _calls_of(name: str, scope: ast.AST) -> Iterator[ast.Call]:
-    """Each call of the bare name *name* inside *scope*."""
-    for node in ast.walk(scope):
-        if (
-            isinstance(node, ast.Call)
-            and isinstance(node.func, ast.Name)
-            and node.func.id == name
-        ):
-            yield node
+type _Parents = dict[ast.AST, ast.AST]
+
+#: A name's reference, with the parents of the module it is in.
+type _Reference = tuple[ast.expr, _Parents]
 
 
-def _tree_run(
-    modules: list[tuple[ast.AST, dict[ast.AST, ast.AST]]],
-    handed_on: frozenset[str],
-) -> frozenset[ast.AST]:
-    """The functions of *modules* the tree runs, given the methods
-    *handed_on* (see :func:`tree_run_functions`)."""
-    verdicts: dict[ast.AST, bool] = {}
+def _references(
+    modules: list[tuple[ast.AST, _Parents]],
+) -> dict[ast.AST, list[_Reference]]:
+    """Each named function of *modules*, with every reference to its name.
 
-    def runs(fn: _Function, parents: dict[ast.AST, ast.AST]) -> bool:
-        if fn in verdicts:
-            return verdicts[fn]
-        # A function a call cycle reaches again is not handed on through it.
-        verdicts[fn] = False
-        outer = _enclosing_function(fn, parents)
-        if isinstance(fn, ast.Lambda):
-            verdict = True
-        elif _is_method(fn, parents):
-            verdict = not _is_accessor(fn) and fn.name in handed_on
-        elif outer is None:
-            verdict = False
-        else:
-            verdict = runs(outer, parents) or all(
-                _inside(call, parents, lambda f: runs(f, parents))
-                for call in _calls_of(fn.name, outer)
-            )
-        verdicts[fn] = verdict
-        return verdict
-
+    A method is referenced as ``self.<name>`` in any module, a module-level
+    function by its bare name in its own module, and a nested function by
+    its bare name in the function it is nested in.
+    """
+    methods: dict[str, list[ast.AST]] = {}
+    found: dict[ast.AST, list[_Reference]] = {}
     for tree, parents in modules:
-        for node in ast.walk(tree):
-            if isinstance(
-                node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda)
+        for fn in ast.walk(tree):
+            if not isinstance(fn, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                continue
+            found[fn] = []
+            if _is_method(fn, parents):
+                methods.setdefault(fn.name, []).append(fn)
+                continue
+            scope = _enclosing_function(fn, parents) or tree
+            found[fn] = [
+                (name, parents)
+                for name in ast.walk(scope)
+                if isinstance(name, ast.Name)
+                and isinstance(name.ctx, ast.Load)
+                and name.id == fn.name
+            ]
+    for _, parents in modules:
+        for node in parents:
+            if isinstance(node, ast.Attribute) and _is_self_attr(
+                node, frozenset(methods)
             ):
-                runs(node, parents)
-    return frozenset(fn for fn, verdict in verdicts.items() if verdict)
+                for fn in methods[node.attr]:
+                    found[fn].append((node, parents))
+    return found
 
 
-def tree_run_functions(trees: Iterable[ast.AST]) -> frozenset[ast.AST]:
+def tree_run_functions(
+    trees: Iterable[ast.AST], builders: frozenset[str]
+) -> frozenset[ast.AST]:
     """The functions of *trees* a use case hands its tree, never runs itself.
 
     A builder a node calls, such as the activity builder a trigger hands
     ``sender_side_bt``, runs inside the tree, so what it reads and writes is
-    the tree's.  The tree runs a lambda; a function nested in another that
-    its enclosing function never calls itself (it is handed on), or that is
-    nested in one the tree runs; and a method the scanned modules only hand
-    on (``activity_builder=self._build``) or call only from a function the
-    tree runs.  A method no scanned module names (``execute``), a property,
-    and a template hook the base calls itself (``_prepare``,
-    ``_build_tree``) run outside the tree.
+    the tree's.  A function is handed on when it is the value of a keyword
+    argument named in *builders* (``activity_builder=_build``).  The tree
+    runs a function nested in one it runs, and a function every reference
+    to which hands it on or calls it from a function the tree runs; a
+    lambda only when it is handed on itself.  Any other reference — a call
+    in ``_prepare``, a ``key=`` or ``map`` argument, a lambda called on the
+    spot — runs it outside the tree, and so do a property, a function
+    nothing names (``execute``) and a template hook the base calls itself
+    (``_prepare``, ``_build_tree``).  A call cycle hands nothing on.
     """
     modules = [(tree, parents_of(tree)) for tree in trees]
-    methods = frozenset(
-        node.name
+    references = _references(modules)
+    parents_of_fn = {
+        fn: parents
         for tree, parents in modules
-        for node in ast.walk(tree)
-        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
-        and _is_method(node, parents)
-        and not _is_accessor(node)
-    )
-    # Each method's calls, as (call, parents); a reference that is no call
-    # hands the method on.
-    calls: dict[str, list[tuple[ast.Call, dict[ast.AST, ast.AST]]]] = {}
-    named: set[str] = set()
-    for tree, parents in modules:
-        for node in ast.walk(tree):
-            if not isinstance(node, ast.Attribute) or not _is_self_attr(
-                node, methods
-            ):
-                continue
-            named.add(node.attr)
-            call = parents.get(node)
-            if isinstance(call, ast.Call) and call.func is node:
-                calls.setdefault(node.attr, []).append((call, parents))
-    handed_on: frozenset[str] = frozenset()
-    while True:
-        run = _tree_run(modules, handed_on)
-        grown = handed_on | {
-            name
-            for name in named
-            if all(
-                _inside(call, parents, run.__contains__)
-                for call, parents in calls.get(name, [])
+        for fn in ast.walk(tree)
+        if isinstance(fn, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda))
+    }
+    verdicts: dict[ast.AST, bool] = {}
+
+    def handed_on(node: ast.AST, parents: _Parents) -> bool:
+        keyword = parents.get(node)
+        return (
+            isinstance(keyword, ast.keyword)
+            and keyword.value is node
+            and keyword.arg in builders
+        )
+
+    def runs(fn: _Function) -> bool:
+        if fn in verdicts:
+            return verdicts[fn]
+        verdicts[fn] = False  # a call cycle hands nothing on
+        parents = parents_of_fn[fn]
+        outer = _enclosing_function(fn, parents)
+        if outer is not None and runs(outer):
+            verdict = True
+        elif isinstance(fn, ast.Lambda):
+            verdict = handed_on(fn, parents)
+        elif _is_accessor(fn):
+            verdict = False
+        else:
+            refs = references.get(fn, [])
+            verdict = bool(refs) and all(
+                handed_on(ref, ref_parents)
+                or (
+                    isinstance(call := ref_parents.get(ref), ast.Call)
+                    and call.func is ref
+                    and _inside(call, ref_parents, runs)
+                )
+                for ref, ref_parents in refs
             )
-        }
-        if grown == handed_on:
-            return run
-        handed_on = grown
+        verdicts[fn] = verdict
+        return verdict
+
+    return frozenset(fn for fn in parents_of_fn if runs(fn))
 
 
 def _is_super_init(func: ast.expr) -> bool:
@@ -645,13 +653,16 @@ def store_uses(
     module's alone by default), *known_attributes* the ``self``
     attributes any module there keeps a store in, and *tree_run* the
     functions there the tree runs (:func:`tree_run_functions`, of this
-    module alone by default), read only under
-    :attr:`StoreRule.closures_in_tree`.
+    module alone by default), read only under :attr:`StoreRule.builders`.
     """
     parents = parents_of(tree)
     in_tree: frozenset[ast.AST] = (
-        (tree_run if tree_run is not None else tree_run_functions([tree]))
-        if rule.closures_in_tree
+        (
+            tree_run
+            if tree_run is not None
+            else tree_run_functions([tree], rule.builders)
+        )
+        if rule.builders
         else frozenset()
     )
     allowed = _local_definitions(tree) | _package_imports(tree, package, rule)

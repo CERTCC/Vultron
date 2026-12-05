@@ -226,8 +226,20 @@ def test_reply_fails_closed_until_the_ledger_reaches_the_floor(
 
 
 @pytest.mark.spec("CM-11-011")
+@pytest.mark.parametrize(("use_case", "request_class", "kind"), _CASES)
 def test_reply_to_something_that_is_not_a_full_case_invite_is_refused(
     participant: tuple[as_Service, SqliteDataLayer, str, str],
+    use_case: type[
+        SvcAcceptFullCaseInviteUseCase
+        | SvcRejectFullCaseInviteUseCase
+        | SvcTentativeRejectFullCaseInviteUseCase
+    ],
+    request_class: type[
+        AcceptFullCaseInviteTriggerRequest
+        | RejectFullCaseInviteTriggerRequest
+        | TentativeRejectFullCaseInviteTriggerRequest
+    ],
+    kind: str,
 ) -> None:
     actor, dl, case_id, _genesis = participant
     # A stub Invite names the case through its stub, so it is no full-case
@@ -244,12 +256,48 @@ def test_reply_to_something_that_is_not_a_full_case_invite_is_refused(
 
     with pytest.raises(VultronValidationError, match="full-case Invite"):
         _run(
+            use_case,
+            request_class(actor_id=actor.id_, invite_id=stub_like.id_),
+            dl,
+        )
+    assert dl.outbox_list() == []
+
+
+@pytest.mark.spec("CM-11-031")
+def test_reply_to_an_invite_naming_no_case_is_refused(
+    participant: tuple[as_Service, SqliteDataLayer, str, str],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """An Invite that sets a floor but names no case is no full-case Invite
+    (CM-11-031): refused with a 422, nothing sent."""
+    from vultron.core.behaviors.case.nodes import (
+        reply_position_lookup as module,
+    )
+
+    actor, dl, case_id, genesis = participant
+    invite_id = _hold_invite(
+        dl, actor, case_id, LedgerPosition(log_index=-1, entry_hash=genesis)
+    )
+
+    def _caseless(
+        dl_: ReceivedActivityLoader, activity_id: str, label: str
+    ) -> ReceivedActivityView:
+        held = extract_received_activity(
+            read_received_as_received(dl, activity_id)
+        )
+        return ReceivedActivityView(held.model_copy(update={"object_": None}))
+
+    monkeypatch.setattr(module, "read_received_activity", _caseless)
+
+    with pytest.raises(VultronValidationError, match="names no case"):
+        _run(
             SvcAcceptFullCaseInviteUseCase,
             AcceptFullCaseInviteTriggerRequest(
-                actor_id=actor.id_, invite_id=stub_like.id_
+                actor_id=actor.id_, invite_id=invite_id
             ),
             dl,
         )
+    assert dl.outbox_list() == []
 
 
 @pytest.mark.spec("SYNC-10-004")
