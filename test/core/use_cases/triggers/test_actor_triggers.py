@@ -1757,7 +1757,7 @@ class TestSvcSuggestActorToCaseUseCase:
         # out of the store, not the wrong-type check (BTND-03-021).
         stale.set(
             RESOLVED_ACTOR_KEY,
-            CoreActor(id_=ghost, name="Stale", published=None, updated=None),
+            make(CoreActor, id_=ghost, name="Stale"),
         )
         try:
             run_in_act(
