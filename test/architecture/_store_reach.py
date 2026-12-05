@@ -22,17 +22,32 @@ assigned one.  A use may keep it (``self.<attr> = <store>``) or hand it to
 the rule's runner, ``super().__init__``, or a callable defined in the rule's
 package, whose parameters are checked in turn.  Every other use — a call or
 attribute read on the store, or the store passed to any other callable — is
-a :class:`StoreUse`.
+a :class:`StoreUse`, unless it only asks whether the store is there
+(``<store> is None``), which reads nothing.
+
+A rule may name another port as its store (:attr:`StoreRule.names`,
+:attr:`StoreRule.annotations`), such as the trigger port, whose loader and
+builders read and write through the adapter's own store.  Such a port is
+also called from the builders a use case hands its tree: under
+:attr:`StoreRule.builders` a use inside one of those (see
+:func:`tree_run_functions`) is the tree's, never a site.
 """
 
 import ast
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 
 from test.architecture import _corpus
 
 #: Parameter names that carry the store whatever their annotation.
 _STORE_NAMES = frozenset({"dl", "datalayer"})
+
+#: Annotation substrings that mark a parameter as the store.
+_STORE_ANNOTATIONS = ("Persistence", "DataLayer")
+
+#: Decorators whose method body runs on attribute access, never as a
+#: callable handed on.
+_ACCESSORS = frozenset({"property", "cached_property"})
 
 _Function = ast.FunctionDef | ast.AsyncFunctionDef | ast.Lambda
 
@@ -50,12 +65,23 @@ class StoreRule:
         init_slot: Whether the first parameter of every ``__init__`` is a
             store whatever it is called (the use-case protocol's
             ``__init__(dl, request)``).
+        names: Parameter names that carry the store whatever their
+            annotation.
+        annotations: Substrings of an annotation that mark its parameter
+            as the store.
+        builders: The keyword arguments a use case hands its tree a builder
+            through (``activity_builder``): a use inside a function the tree
+            runs (:func:`tree_run_functions`) is the tree's own, and so no
+            site.  Empty, every use outside a node counts.
     """
 
     package: str
     runner: str
     bridge: str | None = None
     init_slot: bool = False
+    names: frozenset[str] = _STORE_NAMES
+    annotations: tuple[str, ...] = _STORE_ANNOTATIONS
+    builders: frozenset[str] = frozenset()
 
 
 @dataclass(frozen=True)
@@ -74,11 +100,11 @@ class StoreUse:
     shown: str
 
 
-def _is_store_annotation(annotation: ast.expr | None) -> bool:
+def _is_store_annotation(annotation: ast.expr | None, rule: StoreRule) -> bool:
     if annotation is None:
         return False
     text = ast.unparse(annotation)
-    return "Persistence" in text or "DataLayer" in text
+    return any(marker in text for marker in rule.annotations)
 
 
 def store_parameters(fn: _Function, rule: StoreRule) -> frozenset[str]:
@@ -93,7 +119,7 @@ def store_parameters(fn: _Function, rule: StoreRule) -> frozenset[str]:
     names = {
         p.arg
         for p in params
-        if p.arg in _STORE_NAMES or _is_store_annotation(p.annotation)
+        if p.arg in rule.names or _is_store_annotation(p.annotation, rule)
     }
     positional = [*args.posonlyargs, *args.args]
     if (
@@ -165,14 +191,25 @@ def _enclosing_function(
 
 
 def _qualified_name(node: ast.AST, parents: dict[ast.AST, ast.AST]) -> str:
-    """The dotted name of the classes and functions *node* is nested in."""
+    """The dotted name of the classes and functions *node* runs in.
+
+    A function's decorators and default arguments run where its ``def``
+    does (:func:`_runs_in`), so that function is not named.
+    """
     names: list[str] = []
+    path: list[ast.AST] = [node]
     current = parents.get(node)
     while current is not None:
-        if isinstance(
-            current, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)
+        if isinstance(current, ast.ClassDef) or (
+            isinstance(current, (ast.FunctionDef, ast.AsyncFunctionDef))
+            and _evaluated_at_def(current).isdisjoint(path)
         ):
             names.append(current.name)
+        if isinstance(
+            current, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda)
+        ):
+            path = []
+        path.append(current)
         current = parents.get(current)
     return ".".join(reversed(names))
 
@@ -212,13 +249,24 @@ def store_attributes(
     """The ``self`` attributes *tree* keeps a store in.
 
     One is assigned a store parameter, or another store attribute (from
-    *known* or found here), so a copy of a kept store is a store too.
+    *known* or found here), so a copy of a kept store is a store too.  A
+    property that returns one is one as well.
     """
     parents = parents_of(tree)
     attrs: set[str] = set(known)
     while True:
         before = len(attrs)
         for node in ast.walk(tree):
+            if (
+                isinstance(node, ast.Return)
+                and node.value is not None
+                and _is_store_reference(
+                    node.value, parents, frozenset(attrs), rule
+                )
+                and (accessor := _accessor_of(node, parents)) is not None
+            ):
+                attrs.add(accessor.name)
+                continue
             targets = _self_attr_targets(node)
             value = getattr(node, "value", None)
             if targets is None or value is None:
@@ -246,6 +294,284 @@ def corpus_store_attributes(
         if grown == attributes:
             return attributes
         attributes = grown
+
+
+def _accessor_of(
+    node: ast.AST, parents: dict[ast.AST, ast.AST]
+) -> ast.FunctionDef | ast.AsyncFunctionDef | None:
+    """The property *node* sits directly in, or ``None``."""
+    fn = _enclosing_function(node, parents)
+    if (
+        isinstance(fn, (ast.FunctionDef, ast.AsyncFunctionDef))
+        and _is_method(fn, parents)
+        and _is_accessor(fn)
+    ):
+        return fn
+    return None
+
+
+def _is_method(fn: _Function, parents: dict[ast.AST, ast.AST]) -> bool:
+    return isinstance(fn, (ast.FunctionDef, ast.AsyncFunctionDef)) and (
+        isinstance(parents.get(fn), ast.ClassDef)
+    )
+
+
+def _is_accessor(fn: _Function) -> bool:
+    """Whether *fn* is a method whose body runs on attribute access."""
+    return isinstance(fn, (ast.FunctionDef, ast.AsyncFunctionDef)) and any(
+        ast.unparse(d).rpartition(".")[2] in _ACCESSORS
+        for d in fn.decorator_list
+    )
+
+
+def _evaluated_at_def(fn: _Function) -> frozenset[ast.AST]:
+    """The parts of *fn* evaluated where its ``def`` (or ``lambda``) runs,
+    not when it is called: its decorators and default arguments."""
+    args = fn.args
+    parts: list[ast.AST] = [
+        *args.defaults,
+        *(d for d in args.kw_defaults if d is not None),
+    ]
+    if not isinstance(fn, ast.Lambda):
+        parts += fn.decorator_list
+    return frozenset(parts)
+
+
+def _runs_in(
+    node: ast.AST, parents: dict[ast.AST, ast.AST]
+) -> _Function | None:
+    """The function a call of which runs *node*, or ``None`` at module level.
+
+    That is the innermost function *node* sits in, except that a function's
+    decorators and default arguments run where its ``def`` statement does,
+    so in the function around it.
+    """
+    path: list[ast.AST] = [node]
+    current = parents.get(node)
+    while current is not None:
+        if isinstance(
+            current, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda)
+        ):
+            if _evaluated_at_def(current).isdisjoint(path):
+                return current
+            path = []
+        path.append(current)
+        current = parents.get(current)
+    return None
+
+
+def _inside(
+    node: ast.AST,
+    parents: dict[ast.AST, ast.AST],
+    runs: Callable[[_Function], bool],
+) -> bool:
+    """Whether *node* is, or runs in, a function *runs* accepts, or in one
+    nested in such a function."""
+    fn = (
+        node
+        if isinstance(
+            node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda)
+        )
+        else _runs_in(node, parents)
+    )
+    while fn is not None:
+        if runs(fn):
+            return True
+        fn = _runs_in(fn, parents)
+    return False
+
+
+type _Parents = dict[ast.AST, ast.AST]
+
+#: A name's reference, with the parents of the module it is in.
+type _Reference = tuple[ast.AST, _Parents]
+
+
+def _imported_as(tree: ast.AST, name: str) -> frozenset[str]:
+    """The local names *tree* imports a function called *name* under."""
+    return frozenset(
+        alias.asname or alias.name
+        for node in ast.walk(tree)
+        if isinstance(node, ast.ImportFrom)
+        for alias in node.names
+        if alias.name == name
+    )
+
+
+def _getattr_name(node: ast.AST) -> str | None:
+    """The attribute name ``getattr(<object>, "<name>", ...)`` looks up."""
+    if (
+        isinstance(node, ast.Call)
+        and isinstance(node.func, ast.Name)
+        and node.func.id == "getattr"
+        and len(node.args) >= 2
+        and isinstance(node.args[1], ast.Constant)
+        and isinstance(node.args[1].value, str)
+    ):
+        return node.args[1].value
+    return None
+
+
+type _ByName = dict[str, list[ast.AST]]
+
+
+def _named_functions(
+    modules: list[tuple[ast.AST, _Parents]],
+) -> tuple[_ByName, _ByName, dict[ast.AST, list[_Reference]]]:
+    """The methods and module-level functions of *modules* by name, and
+    each named function with the bare-name references in its own scope."""
+    methods: _ByName = {}
+    module_level: _ByName = {}
+    found: dict[ast.AST, list[_Reference]] = {}
+    for tree, parents in modules:
+        for fn in ast.walk(tree):
+            if not isinstance(fn, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                continue
+            found[fn] = []
+            if _is_method(fn, parents):
+                methods.setdefault(fn.name, []).append(fn)
+                continue
+            scope = _enclosing_function(fn, parents)
+            if scope is None:
+                module_level.setdefault(fn.name, []).append(fn)
+                scope = tree
+            found[fn] = [
+                (name, parents)
+                for name in ast.walk(scope)
+                if isinstance(name, ast.Name)
+                and isinstance(name.ctx, ast.Load)
+                and name.id == fn.name
+            ]
+    return methods, module_level, found
+
+
+def _referenced(
+    node: ast.AST,
+    methods: _ByName,
+    module_level: _ByName,
+    imported: dict[str, str],
+) -> list[ast.AST]:
+    """The methods and module-level functions *node* refers to by name."""
+    if isinstance(node, ast.Attribute) and isinstance(node.ctx, ast.Load):
+        return [*methods.get(node.attr, []), *module_level.get(node.attr, [])]
+    if (looked_up := _getattr_name(node)) is not None:
+        return methods.get(looked_up, [])
+    if (
+        isinstance(node, ast.Name)
+        and isinstance(node.ctx, ast.Load)
+        and node.id in imported
+    ):
+        return module_level[imported[node.id]]
+    return []
+
+
+def _references(
+    modules: list[tuple[ast.AST, _Parents]],
+) -> dict[ast.AST, list[_Reference]]:
+    """Each named function of *modules*, with every reference to its name.
+
+    A method is referenced through any object (``self.<name>``,
+    ``super().<name>``, ``type(self).<name>``, ``<Class>.<name>``) or by
+    ``getattr(<object>, "<name>")`` in any module.  A module-level function
+    is referenced by its bare name in its own module, by the name another
+    module imports it under, and as ``<module>.<name>`` anywhere.  A nested
+    function is referenced by its bare name in the function it is nested
+    in.  A name two functions share is a reference to both, which can only
+    make a function count as run outside the tree.
+    """
+    methods, module_level, found = _named_functions(modules)
+    for tree, parents in modules:
+        imported = {
+            local: name
+            for name in module_level
+            for local in _imported_as(tree, name)
+        }
+        for node in parents:
+            for fn in _referenced(node, methods, module_level, imported):
+                found[fn].append((node, parents))
+    return found
+
+
+def tree_run_functions(
+    trees: Iterable[ast.AST], builders: frozenset[str]
+) -> frozenset[ast.AST]:
+    """The functions of *trees* a use case hands its tree, never runs itself.
+
+    A builder a node calls, such as the activity builder a trigger hands
+    ``sender_side_bt``, runs inside the tree, so what it reads and writes is
+    the tree's.  A function is handed on when it is the value of a keyword
+    argument named in *builders* (``activity_builder=_build``) of a call to
+    a function the scanned modules do not define: one they define may call
+    the builder at once.  The tree runs a function nested in one it runs,
+    and a function every reference to which (:func:`_references`) hands it
+    on or calls it from a function the tree runs; a lambda only when it is
+    handed on itself.  Any other reference — a call in ``_prepare``, a
+    ``key=`` or ``map`` argument, a lambda called on the spot, a
+    ``super()`` or ``getattr`` call — runs it outside the tree, and so do a
+    property, a function nothing names (``execute``) and a template hook the
+    base calls itself (``_prepare``, ``_build_tree``).  A function's
+    decorators and default arguments run where its ``def`` does
+    (:func:`_runs_in`).  A call cycle hands nothing on.
+    """
+    modules = [(tree, parents_of(tree)) for tree in trees]
+    references = _references(modules)
+    parents_of_fn = {
+        fn: parents
+        for tree, parents in modules
+        for fn in ast.walk(tree)
+        if isinstance(fn, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda))
+    }
+    defined = frozenset(
+        fn.name
+        for fn in parents_of_fn
+        if isinstance(fn, (ast.FunctionDef, ast.AsyncFunctionDef))
+    )
+    verdicts: dict[ast.AST, bool] = {}
+
+    def to_the_scan(func: ast.expr) -> bool:
+        """Whether *func* names a function the scanned modules define."""
+        return (isinstance(func, ast.Name) and func.id in defined) or (
+            isinstance(func, ast.Attribute) and func.attr in defined
+        )
+
+    def handed_on(node: ast.AST, parents: _Parents) -> bool:
+        keyword = parents.get(node)
+        call = parents.get(keyword) if keyword is not None else None
+        return (
+            isinstance(keyword, ast.keyword)
+            and keyword.value is node
+            and keyword.arg in builders
+            and isinstance(call, ast.Call)
+            and not to_the_scan(call.func)
+        )
+
+    def runs(fn: _Function) -> bool:
+        if fn in verdicts:
+            return verdicts[fn]
+        verdicts[fn] = False  # a call cycle hands nothing on
+        parents = parents_of_fn[fn]
+        outer = _runs_in(fn, parents)
+        if outer is not None and runs(outer):
+            verdict = True
+        elif isinstance(fn, ast.Lambda):
+            verdict = handed_on(fn, parents)
+        elif _is_accessor(fn):
+            verdict = False
+        else:
+            refs = references.get(fn, [])
+            verdict = bool(refs) and all(
+                handed_on(ref, ref_parents)
+                or (
+                    isinstance(call := ref_parents.get(ref), ast.Call)
+                    and call.func is ref
+                    and _inside(call, ref_parents, runs)
+                )
+                for ref, ref_parents in refs
+            )
+        verdicts[fn] = verdict
+        return verdict
+
+    return frozenset(fn for fn in parents_of_fn if runs(fn))
 
 
 def _is_super_init(func: ast.expr) -> bool:
@@ -337,6 +663,18 @@ def _receives_a_store(
     return name in store_parameters(fn, rule)
 
 
+def _is_presence_check(compare: ast.Compare, node: ast.expr) -> bool:
+    """Whether *compare* only asks whether *node* is there (``is None``)."""
+    operands = [compare.left, *compare.comparators]
+    return all(
+        isinstance(op, (ast.Is, ast.IsNot)) for op in compare.ops
+    ) and all(
+        operand is node
+        or (isinstance(operand, ast.Constant) and operand.value is None)
+        for operand in operands
+    )
+
+
 def _allowed_use(
     node: ast.expr,
     parents: dict[ast.AST, ast.AST],
@@ -356,6 +694,12 @@ def _allowed_use(
         and _self_attr_targets(parent) is not None
         and getattr(parent, "value", None) is node
     ):
+        return True
+    if isinstance(parent, ast.Compare) and _is_presence_check(parent, node):
+        return True
+    if isinstance(parent, ast.Return) and _accessor_of(parent, parents):
+        # A property handing out the store is a store attribute itself, so
+        # each of its uses is checked instead (store_attributes).
         return True
     call = parents.get(parent) if isinstance(parent, ast.keyword) else parent
     if not isinstance(call, ast.Call) or node is call.func:
@@ -434,15 +778,27 @@ def store_uses(
     *,
     definitions: Definitions | None = None,
     known_attributes: frozenset[str] = frozenset(),
+    tree_run: frozenset[ast.AST] | None = None,
 ) -> list[StoreUse]:
     """Each store use or bridge reference in *tree* the rule forbids.
 
     *package* is the module's own package (to resolve its relative
     imports), *definitions* the callables in the rule's package (this
-    module's alone by default) and *known_attributes* the ``self``
-    attributes any module there keeps a store in.
+    module's alone by default), *known_attributes* the ``self``
+    attributes any module there keeps a store in, and *tree_run* the
+    functions there the tree runs (:func:`tree_run_functions`, of this
+    module alone by default), read only under :attr:`StoreRule.builders`.
     """
     parents = parents_of(tree)
+    in_tree: frozenset[ast.AST] = (
+        (
+            tree_run
+            if tree_run is not None
+            else tree_run_functions([tree], rule.builders)
+        )
+        if rule.builders
+        else frozenset()
+    )
     allowed = _local_definitions(tree) | _package_imports(tree, package, rule)
     attrs = store_attributes(tree, rule, known_attributes) | known_attributes
     defs = definitions if definitions is not None else definitions_in([tree])
@@ -471,6 +827,8 @@ def store_uses(
             ):
                 add(node, f"names {bridge}")
                 continue
+        if in_tree and _inside(node, parents, in_tree.__contains__):
+            continue
         if isinstance(node, ast.Call) and _store_getattr(node, attrs):
             add(node, ast.unparse(node))
             continue

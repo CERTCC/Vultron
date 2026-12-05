@@ -403,6 +403,12 @@ class BTBridge(_BridgeSetup, _BridgeExecution):
                 # carries (BT-25-009).  A later run whose lookup refuses
                 # before it publishes must find no earlier run's position.
                 "replier_ledger_position",
+                # Published, with ``/case_id``, by
+                # ``FindHeldFullCaseInviteNode`` as an output port: the floor
+                # of the full-case Invite a reply answers (BT-25-009).  A
+                # later run whose lookup refuses before it publishes must find
+                # no earlier run's floor.
+                "invite_floor",
                 # Published by ``ChooseTriggerTerminationNode`` as an output
                 # port: how a terminate-embargo trigger ends the embargo,
                 # chosen at the act's instant (BT-25-009).  A later run whose

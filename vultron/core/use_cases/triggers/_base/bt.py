@@ -53,7 +53,6 @@ from vultron.core.models.pending_assertion import (
 from vultron.core.models.use_case_result import TriggerResult
 from vultron.core.ports.case_outbox import CaseOutboxPersistence
 from vultron.core.ports.clock import ClockPort
-from vultron.core.ports.received_activity_loader import ReceivedActivityLoader
 from vultron.core.ports.sync_activity import SyncActivityPort
 from vultron.core.ports.trigger_activity import TriggerActivityPort
 from vultron.core.ports.wire_render import WireRenderPort
@@ -111,8 +110,9 @@ class SvcBTTriggerBase[TriggerResultT: TriggerResult](ABC):
 
     1. Initialise transient state (``_captured``, ``_result_out``,
        ``_actor_id``).
-    2. Call :meth:`_prepare` (abstract) — subclass resolves domain objects and
-       sets ``self._actor_id``.
+    2. Call :meth:`_prepare` (abstract) — subclass copies the request and
+       sets ``self._actor_id``; it reads nothing through the store or the
+       trigger port (BT-25-009).
     3. Validate that a ``TriggerActivityPort`` was supplied and store it as
        ``self._factory``.
     4. Construct a :class:`~vultron.core.behaviors.bridge.BTBridge`.
@@ -163,24 +163,6 @@ class SvcBTTriggerBase[TriggerResultT: TriggerResult](ABC):
         # (SYNC-02-003): the ``sync-log-entry`` verb's tree, and every
         # embargo trigger the CASE_MANAGER runs (EP-09-008, #4085).
         self._sync_port = sync_port
-
-    @property
-    def _received_activities(self) -> ReceivedActivityLoader:
-        """The port a trigger loads a received activity it answers through.
-
-        The trigger port is also the loader (ADR-0149), so a trigger that
-        reads what it received before its tree runs needs it in
-        :meth:`_prepare` too.
-
-        Raises:
-            VultronWiringError: When no trigger port was supplied.
-        """
-        if self._trigger_activity is None:
-            raise VultronWiringError(
-                f"{type(self).__name__} reads a received activity but has no"
-                " TriggerActivityPort to load it through (ADR-0149)"
-            )
-        return self._trigger_activity
 
     #: This act's instant, read once by :meth:`execute` after it takes the
     #: tree lock — before anything decides anything, and whatever the run
