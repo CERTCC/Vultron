@@ -448,7 +448,8 @@ A live adapter fetches the profile with a `GET` of the actor URL and validates i
 The actor records the profile only when its id is the peer's.
 On *no*, on *error*, or with no source wired, it records the peer's URI alone, which is enough to address it (AKM-05-001).
 A source that has no record of the peer, or cannot be asked, never blocks the request that named it.
-A backend that breaks the call-out contract, or answers after the call-out time budget, is a fault: the request fails as an internal error and records nothing.
+A backend that breaks the call-out contract, or answers after the call-out time budget, is a fault: the request fails as an internal error and records nothing (BT-18-011, BT-18-027).
+The peer is looked up and recorded only after the request passes its own checks, so a request the actor refuses records no peer (BT-15-001).
 
 ```python exec="true" idprefix=""
 from vultron.metadata.docs.capability_catalog import render_capability_table
