@@ -66,7 +66,9 @@ _AT_KEY = f"/{ACT_INSTANT_KEY}"
 #: The trigger port's name and run key.  BTBridge places the
 #: TriggerActivityPort there, which is also the received-activity loader
 #: (ADR-0149); a node that reads it declares :data:`TRIGGER_PORT_INPUT` and
-#: binds it with :data:`TRIGGER_PORT_REMAPPING`.
+#: binds it with :data:`TRIGGER_PORT_REMAPPING`.  The bridge and its setup
+#: spell the same name: this module imports the bridge package, so they
+#: cannot import it from here.
 TRIGGER_PORT = "trigger_activity_factory"
 #: The trigger port's optional input-port declaration.
 TRIGGER_PORT_INPUT: dict[str, PortInformation] = {
