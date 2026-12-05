@@ -74,27 +74,35 @@ class SvcTerminateEmbargoUseCase(SvcFoundEmbargoTriggerBase):
         """How the act ends the embargo, as the lookup chose it."""
         return found_embargo_target(self._result_out, FoundEmbargoTermination)
 
-    def _build_tree(self) -> py_trees.behaviour.Behaviour:
-        def _build_activity(to: list[str] | None) -> tuple[str, str]:
-            found = self._termination
-            if found.embargo_id is None:
-                raise VultronWiringError(
-                    f"{type(self).__name__}: the Update was built for a case"
-                    " the lookup found no embargo in force on"
-                )
-            return self._captured_activity(
-                self._factory.terminate_embargo(
-                    embargo_id=found.embargo_id,
-                    case_id=self._case_id,
-                    actor=self._actor_id,
-                    termination=found.termination,
-                    to=to,
-                    # The actor's own act, by trigger: nothing it answers.
-                    in_reply_to=None,
-                    at=self._at,
-                )
-            )
+    def _termination_activity(self, to: list[str] | None) -> tuple[str, str]:
+        """The termination ``Update`` the tree commits, as ``(id, body)``.
 
+        Built from what the lookup recorded, when the commit node calls it.
+
+        Raises:
+            VultronWiringError: The lookup recorded no embargo in force; the
+                tree's guards should have refused the request first.
+        """
+        found = self._termination
+        if found.embargo_id is None:
+            raise VultronWiringError(
+                f"{type(self).__name__}: the Update was built for a case"
+                " the lookup found no embargo in force on"
+            )
+        return self._captured_activity(
+            self._factory.terminate_embargo(
+                embargo_id=found.embargo_id,
+                case_id=self._case_id,
+                actor=self._actor_id,
+                termination=found.termination,
+                to=to,
+                # The actor's own act, by trigger: nothing it answers.
+                in_reply_to=None,
+                at=self._at,
+            )
+        )
+
+    def _build_tree(self) -> py_trees.behaviour.Behaviour:
         # The end-time path answers an embargo already ended as done; any
         # other request ends it with the termination the lookup chose.
         return unless_already_ended_at_end_time(
@@ -102,7 +110,7 @@ class SvcTerminateEmbargoUseCase(SvcFoundEmbargoTriggerBase):
                 case_id=self._case_id,
                 result_out=self._result_out,
                 termination=None,
-                activity_builder=_build_activity,
+                activity_builder=self._termination_activity,
                 actor_config=self._actor_config,
             ),
             self._result_out,

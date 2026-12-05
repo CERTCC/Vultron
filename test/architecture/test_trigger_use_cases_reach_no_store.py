@@ -38,7 +38,8 @@ Every trigger is converted (Epic #6549), so the scan must find no site at
 all; there is no list of known sites to add to.  The scan is held to the
 corpus it must cover: every trigger module but the unscanned ones, the
 triggers converted last among them, so an empty result means "none
-reached", never "none read".
+reached", never "none read".  The scan follows the DataLayer only: a load
+through the trigger activity port is not yet a site it can see (#7012).
 """
 
 import ast

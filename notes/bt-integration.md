@@ -15,9 +15,9 @@ description: >
   node never runs a tree of its own, how a tree declares its per-act inputs and
   where each is seeded or looked up, how a trigger finds what its request names
   and makes its store-reading admission checks with lookup nodes ahead of its
-  clock decisions and forks on the CASE_MANAGER role in its tree, why an
-  executing actor only the store can name is found at the edge, and how to
-  translate a simulator tree.
+  clock decisions and forks in its tree on the CASE_MANAGER role or the act
+  its lookup found, why an executing actor only the store can name is found
+  at the edge, and how to translate a simulator tree.
 related_specs:
   - specs/behavior-tree-integration.yaml
   - specs/behavior-tree-node-design.yaml
@@ -323,11 +323,15 @@ leaves subtrees no walk can reach.
   Reason: a pre-run read puts a store call in the use case, and a check behind
   the clock decisions lets them commit for a request that is then refused.
   Pinned by `test/architecture/test_trigger_use_cases_reach_no_store.py`,
-  which fails on any store use outside the tree.
+  which fails on any DataLayer use outside the tree.
 - **A trigger whose act depends on a store value forks in its tree**: its
   lookup records the act, and a condition node picks the arm when the tree
   ticks (`behaviors/condition_fork.py`), never a factory chosen before the
-  run. Reason: a tree has one shape for every act (BT-25-007), so the
+  run. So the factories it forks between take no embargo and no act: they
+  read `/embargo_id` or `/termination` from the lookup. The condition reads
+  the lookup's record in the trigger's `result_out`, the record the use case
+  reads after the run, so the fork and the result ask one question. Reason: a
+  tree has one shape for every act (BTND-01-008, BT-25-009, ADR-0207), so the
   embargo accept and reject triggers build the owner's and a participant's
   arms both (`embargo/trigger_lookups.py`).
 - **A trigger whose act differs at the CASE_MANAGER forks in its tree**, with

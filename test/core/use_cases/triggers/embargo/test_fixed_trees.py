@@ -31,19 +31,23 @@ import pytest
 from vultron.adapters.driven.clock import SystemClock
 from vultron.core.behaviors.act_key_scope import unscoped
 from vultron.core.behaviors.embargo.trigger_lookups import (
+    FOUND_EMBARGO_TARGET_KEY,
     ChooseTriggerTerminationNode,
     FindEmbargoAcceptTargetNode,
     FindEmbargoRejectTargetNode,
     FindEmbargoToWithdrawNode,
+    FoundEmbargoTermination,
 )
 from vultron.core.behaviors.trigger_lookups import (
     RequireExecutingActorNode,
     RequireTriggerCaseNode,
 )
 from vultron.core.models.embargo_termination import (
+    EmbargoTermination,
     EndTimeReachedCause,
     FixDeployedCause,
 )
+from vultron.core.models.events.base import MessageSemantics
 from vultron.core.use_cases.triggers._base import SvcFoundEmbargoTriggerBase
 from vultron.core.use_cases.triggers.embargo import (
     SvcAcceptEmbargoUseCase,
@@ -177,7 +181,8 @@ def test_the_use_case_reads_no_store_to_build_its_tree(
     _built_tree(use_case_class, request_)
 
 
-@pytest.mark.spec("BT-25-007")
+@pytest.mark.spec("BTND-01-008")
+@pytest.mark.spec("BT-25-009")
 @pytest.mark.parametrize("trigger", sorted(_REQUESTS))
 def test_every_request_gets_the_same_tree(trigger: str) -> None:
     """Owner or participant, a proposal named or not, early or end time:
@@ -226,7 +231,7 @@ def _forks(root: py_trees.behaviour.Behaviour) -> list[str]:
     ]
 
 
-@pytest.mark.spec("BT-25-007")
+@pytest.mark.spec("BT-25-009")
 @pytest.mark.parametrize("trigger", sorted(_FORK))
 def test_the_owner_and_participant_acts_are_both_in_the_tree(
     trigger: str,
@@ -275,3 +280,28 @@ def test_only_an_answer_names_the_proposal_it_answers() -> None:
         use_case._answering_requested_proposal(
             py_trees.behaviours.Success(name="Lookup")
         )
+
+
+def test_a_termination_built_with_no_embargo_found_is_a_wiring_fault() -> None:
+    """The tree's guards refuse a case with no embargo in force before the
+    commit node builds the ``Update``; reaching the builder without one
+    means the tree is composed wrongly."""
+    use_case_class, requests = _REQUESTS["terminate"]
+    use_case = use_case_class(
+        _UnreadableStore(),  # type: ignore[arg-type]
+        requests[0],
+        trigger_activity=object(),  # type: ignore[arg-type]
+        clock=SystemClock(),
+    )
+    use_case._prepare()
+    use_case._result_out = {
+        FOUND_EMBARGO_TARGET_KEY: FoundEmbargoTermination(
+            asserted_type=MessageSemantics.TERMINATE_EMBARGO_ON_CASE.value,
+            subject_id=None,
+            embargo_id=None,
+            termination=EmbargoTermination.end_time_reached(),
+        )
+    }
+    assert isinstance(use_case, SvcTerminateEmbargoUseCase)
+    with pytest.raises(VultronWiringError, match="no embargo in force"):
+        use_case._termination_activity(None)
