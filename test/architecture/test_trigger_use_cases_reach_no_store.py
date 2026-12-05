@@ -90,11 +90,11 @@ _RULE = StoreRule(
 )
 
 #: The Tasks that convert the remaining sites (Epic #6549).
-_OWNERS = frozenset({6701, 6939, 6975})
+_OWNERS = frozenset({6701, 6975})
 
 # Keyed ``<path>::<qualname>::<the expression that uses the store>``.  Delete
 # an entry in the commit that converts it; never add one.
-# owner: #6701, #6939, #6975
+# owner: #6701, #6975
 KNOWN_TRIGGER_STORE_REACHES: Mapping[str, int] = MappingProxyType(
     {
         # #6975: the embargo answer and terminate triggers, whose store reads
@@ -124,25 +124,6 @@ KNOWN_TRIGGER_STORE_REACHES: Mapping[str, int] = MappingProxyType(
         "vultron/core/use_cases/triggers/actor/recommendation.py::SvcInviteActorToCaseUseCase._invitee_report_statements::original_report(self._dl, case)": 6701,
         "vultron/core/use_cases/triggers/actor/recommendation.py::SvcInviteActorToCaseUseCase._invitee_report_statements::report_statement_refusals(self._dl, case, statements, invitee_roles=request.roles or [])": 6701,
         "vultron/core/use_cases/triggers/actor/recommendation.py::_SvcActorRecommendationAnswerBase._prepare::resolve_actor(request.actor_id, self._dl)": 6701,
-        # #6939: the content-offer, product and participant-move triggers.
-        "vultron/core/use_cases/triggers/case/content_offer.py::_SvcOfferCaseContentBase._prepare::resolve_actor(request.actor_id, self._dl)": 6939,
-        "vultron/core/use_cases/triggers/case/content_offer.py::_SvcOfferCaseContentBase._prepare::resolve_case(request.case_id, self._dl)": 6939,
-        "vultron/core/use_cases/triggers/case/content_offer.py::_SvcOfferCaseContentBase._prepare::may_act_on_case(case, self._dl, self._actor_id)": 6939,
-        "vultron/core/use_cases/triggers/case/content_offer.py::SvcOfferVulnerabilityItemUpdateUseCase._build_record::listed_item(self._dl, case, request.item_id)": 6939,
-        "vultron/core/use_cases/triggers/case/content_offer.py::_SvcCaseContentOfferDecisionBase._prepare::resolve_actor(request.actor_id, self._dl)": 6939,
-        "vultron/core/use_cases/triggers/case/content_offer.py::_SvcCaseContentOfferDecisionBase._prepare::resolve_case(request.case_id, self._dl)": 6939,
-        "vultron/core/use_cases/triggers/case/content_offer.py::_SvcCaseContentOfferDecisionBase._prepare::has_role(self._actor_id, self._case_id, CVDRole.CASE_MANAGER, self._dl)": 6939,
-        "vultron/core/use_cases/triggers/case/content_offer.py::_SvcCaseContentOfferDecisionBase._prepare::recorded_content_offer(self._dl, self._case_id, request.offer_id)": 6939,
-        "vultron/core/use_cases/triggers/case/content_offer.py::SvcAcceptCaseContentOfferUseCase._check_decidable::require_admissible(self._dl, case, self._offer, self._trigger_activity.held_offered_content(self._offer.offer_id))": 6939,
-        "vultron/core/use_cases/triggers/case/participant_move.py::_SvcParticipantMoveUseCase._prepare::resolve_actor(request.actor_id, self._dl)": 6939,
-        "vultron/core/use_cases/triggers/case/participant_move.py::_SvcParticipantMoveUseCase._prepare::resolve_case(request.case_id, self._dl)": 6939,
-        "vultron/core/use_cases/triggers/case/product_offer.py::_require_combinable::combination_refusal(dl, case, product, holder_id)": 6939,
-        "vultron/core/use_cases/triggers/case/product_offer.py::SvcOfferProductToParticipantUseCase._build_record::vendor_record(self._dl, case, request.participant_id)": 6939,
-        "vultron/core/use_cases/triggers/case/product_offer.py::SvcOfferProductUpdateUseCase._build_record::product_holder(self._dl, case, request.product_id)": 6939,
-        "vultron/core/use_cases/triggers/case/product_offer.py::SvcOfferProductUpdateUseCase._build_record::held_product(self._dl, case, request.product_id)": 6939,
-        "vultron/core/use_cases/triggers/case/product_status.py::SvcAddProductStatusUseCase._prepare::resolve_actor(request.actor_id, self._dl)": 6939,
-        "vultron/core/use_cases/triggers/case/product_status.py::SvcAddProductStatusUseCase._prepare::resolve_case(request.case_id, self._dl)": 6939,
-        "vultron/core/use_cases/triggers/case/product_status.py::SvcAddProductStatusUseCase._prepare::product_status_refusals(self._dl, case, status, self._participant_id, self._actor_id)": 6939,
     }
 )
 
