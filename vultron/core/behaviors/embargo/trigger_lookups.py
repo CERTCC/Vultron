@@ -409,7 +409,7 @@ class EmbargoTriggerRepeatIsPendingNode(PendingRepeatNode):
     """
 
     def _repeat_of(self) -> tuple[str, str] | None:
-        found = found_embargo_target(self._result_out, FoundEmbargoTarget)
+        found = found_embargo_target(self._lookups_out(), FoundEmbargoTarget)
         if found.subject_id is None:
             return None
         return found.asserted_type, found.subject_id

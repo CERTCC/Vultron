@@ -86,6 +86,19 @@ class PendingRepeatNode(DataLayerConditionWithPorts):
     def _domain_port_remappings(cls) -> dict[str, str]:
         return act_key_remappings(CASE_ID)
 
+    def _lookups_out(self) -> dict[str, object]:
+        """The ``result_out`` the trigger's lookups wrote, for :meth:`_repeat_of`.
+
+        Raises:
+            VultronWiringError: The node was built with none.
+        """
+        if self._result_out is None:
+            raise VultronWiringError(
+                f"{self.name}: built with no result_out to read the"
+                " trigger's lookups from"
+            )
+        return self._result_out
+
     def _repeat_of(self) -> tuple[str, str] | None:
         """The ``(semantic type, subject)`` a repeat would assert again.
 

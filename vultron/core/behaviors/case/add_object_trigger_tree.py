@@ -155,7 +155,7 @@ class AddIsPendingRepeatNode(PendingRepeatNode):
         }
 
     def _repeat_of(self) -> tuple[str, str]:
-        semantics = self._result_out.get(self.SEMANTICS_KEY)
+        semantics = self._lookups_out().get(self.SEMANTICS_KEY)
         if not isinstance(semantics, MessageSemantics):
             raise VultronWiringError(
                 f"{self.name}: no classified Add to look up a pending repeat"
