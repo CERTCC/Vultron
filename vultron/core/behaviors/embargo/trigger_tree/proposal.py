@@ -23,7 +23,7 @@ import py_trees
 
 from vultron.config.actor import ActorConfig
 from vultron.core.behaviors.act_key_scope import with_act_keys
-from vultron.core.behaviors.act_keys import EMBARGO
+from vultron.core.behaviors.act_keys import CASE_ID, EMBARGO, EMBARGO_ID
 from vultron.core.behaviors.case_id_scope import with_case_id
 from vultron.core.behaviors.embargo.nodes import (
     EMBARGO_INVITE_SEMANTIC_TYPE,
@@ -59,7 +59,6 @@ from vultron.core.models.embargo_event import EmbargoEvent
 def _propose_arms(
     name: str,
     case_id: str,
-    actor_id: str,
     embargo: EmbargoEvent,
     result_out: dict[str, object],
     activity_builder: EmbargoActivityBuilder,
@@ -84,36 +83,33 @@ def _propose_arms(
     runs after the CASE_MANAGER is resolved.  Neither a refused or failed
     proposal nor a failed routing guard leaves an orphan record (BT-19-001).
     """
+    terms = {CASE_ID: case_id, EMBARGO_ID: embargo.id_, EMBARGO: embargo}
     return by_case_manager_role(
         name,
         case_id,
         as_case_manager=[
-            EmbargoTermsNotHeldNode(
-                case_id=case_id,
-                embargo_id=embargo.id_,
-                embargo=embargo,
-                result_out=result_out,
+            with_act_keys(
+                EmbargoTermsNotHeldNode(result_out=result_out), terms
             ),
             # The manager proposes its own terms: it is the proposer the
-            # shared adjudication nodes read (CM-24-002).
-            PublishEmbargoProposerNode(
-                sender_id=actor_id, case_id=case_id, activity_id=embargo.id_
+            # shared adjudication nodes read (CM-24-002).  A trigger names no
+            # sender, so the node publishes the executing actor.
+            with_case_id(
+                PublishEmbargoProposerNode(executing_actor_proposes=True),
+                case_id,
             ),
             CollectEmbargoInviteRecipientsNode(case_id=case_id),
-            ProposeEmbargoLifecycleNode(
-                case_id=case_id,
-                embargo_id=embargo.id_,
-                result_out=result_out,
-                embargo=embargo,
-            ).deciding(),
-            with_case_id(
+            with_act_keys(
+                ProposeEmbargoLifecycleNode(result_out=result_out).deciding(),
+                terms,
+            ),
+            with_act_keys(
                 CommitEmbargoProposalNode(
                     semantic_type=EMBARGO_INVITE_SEMANTIC_TYPE,
                     builder=activity_builder,
-                    embargo=embargo,
                     result_out=result_out,
                 ),
-                case_id,
+                {CASE_ID: case_id, EMBARGO: embargo},
             ),
             _make_emit_node(case_id),
             RelayEmbargoInviteToEachNode(
@@ -128,10 +124,9 @@ def _propose_arms(
                 # CASE_MANAGER's own RSVP window (CM-28-012).
                 actor_config=actor_config,
             ),
-            IndexOwnEmbargoProposalNode(
-                case_id=case_id,
-                embargo_id=embargo.id_,
-                result_out=result_out,
+            with_act_keys(
+                IndexOwnEmbargoProposalNode(result_out=result_out),
+                {CASE_ID: case_id, EMBARGO_ID: embargo.id_},
             ),
         ],
         otherwise=[
@@ -148,7 +143,6 @@ def _propose_arms(
 def propose_embargo_trigger_bt(
     *,
     case_id: str,
-    actor_id: str,
     embargo: EmbargoEvent,
     result_out: dict[str, object],
     activity_builder: EmbargoActivityBuilder,
@@ -170,7 +164,6 @@ def propose_embargo_trigger_bt(
             *_propose_arms(
                 "ProposeEmbargo",
                 case_id,
-                actor_id,
                 embargo,
                 result_out,
                 activity_builder,
@@ -183,7 +176,6 @@ def propose_embargo_trigger_bt(
 def propose_embargo_revision_trigger_bt(
     *,
     case_id: str,
-    actor_id: str,
     embargo: EmbargoEvent,
     result_out: dict[str, object],
     activity_builder: EmbargoActivityBuilder,
@@ -206,7 +198,6 @@ def propose_embargo_revision_trigger_bt(
             *_propose_arms(
                 "ProposeEmbargoRevision",
                 case_id,
-                actor_id,
                 embargo,
                 result_out,
                 activity_builder,

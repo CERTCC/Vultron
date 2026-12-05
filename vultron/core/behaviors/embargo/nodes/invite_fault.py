@@ -27,6 +27,12 @@ emits nothing new (ID-04-004).  A fault is never ledgered (ASK-07-008).
 
 from py_trees.common import Status
 
+from vultron.core.behaviors.act_key_ports import (
+    act_key_ports,
+    act_key_remappings,
+    optional_act_value,
+)
+from vultron.core.behaviors.act_keys import CASE_ID
 from vultron.core.behaviors.emit_capable import EmitCapable
 from vultron.core.behaviors.helpers import (
     DataLayerActionWithPorts,
@@ -48,33 +54,36 @@ class EmitReceivedEmbargoFaultNode(DataLayerActionWithPorts, EmitCapable):
     port nothing can be built: the WARNING says so and the node succeeds, so
     the refusal stands without its fault.  An event naming no id or sender
     has no one to answer and is logged the same way.  Subclasses name what
-    they answer in :attr:`_ANSWERS`, for the log.
+    they answer in :attr:`_ANSWERS`, for the log.  The case the fault names
+    as its context is read from ``/case_id`` when one is seeded
+    (BTND-01-008); a malformed activity may name none.
     """
 
     _ANSWERS = "activity"
 
     INPUT_PORTS: dict[str, PortInformation] = {
         **DataLayerActionWithPorts.INPUT_PORTS,
+        **act_key_ports(CASE_ID),
         "activity": PortInformation(data_type=object, required=False),
     }
 
     @classmethod
     def _domain_port_remappings(cls) -> dict[str, str]:
-        return {"activity": "/activity"}
+        return {**act_key_remappings(CASE_ID), "activity": "/activity"}
 
     def __init__(
         self,
         failure_class: str,
-        case_id: str | None,
         name: str | None = None,
     ) -> None:
         super().__init__(name=name or self.__class__.__name__)
         self._failure_class = failure_class
-        self._case_id = case_id
+        self._case_id: str | None = None
         self._activity: object | None = None
 
     def initialise(self) -> None:
         super().initialise()
+        self._case_id = optional_act_value(self, CASE_ID, str)
         self._activity = self._try_get_input("activity")
 
     def update(self) -> Status:
@@ -96,7 +105,7 @@ class EmitReceivedEmbargoFaultNode(DataLayerActionWithPorts, EmitCapable):
                 failed_activity_id=failed_id,
                 failure_class=self._failure_class,
                 to=[sender_id],
-                case_id=self._case_id or None,
+                case_id=self._case_id,
                 at=self._require_act_instant(),
             )
             self.logger.info(

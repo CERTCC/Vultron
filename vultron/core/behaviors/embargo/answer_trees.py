@@ -44,6 +44,13 @@ import logging
 import py_trees
 
 from vultron.config.actor import ActorConfig
+from vultron.core.behaviors.act_key_scope import with_act_keys
+from vultron.core.behaviors.act_keys import (
+    CASE_ID,
+    EMBARGO_ID,
+    INVITE_ID,
+    SENDER_ID,
+)
 from vultron.core.behaviors.case.intake_only_received_tree import (
     create_incomplete_activity_received_tree,
 )
@@ -257,10 +264,13 @@ def accept_invite_to_embargo_tree(
             ),
         ],
         manager_effects=[
-            RecordParticipantAcceptanceNode(
-                case_id=case_id,
-                embargo_id=embargo_id,
-                accepting_actor_id=accepting_actor_id,
+            with_act_keys(
+                RecordParticipantAcceptanceNode(),
+                {
+                    CASE_ID: case_id,
+                    EMBARGO_ID: embargo_id,
+                    SENDER_ID: accepting_actor_id,
+                },
             ),
             # Accepting the embargo in force can admit the participant after
             # its entry was fanned out; send what the gate withheld
@@ -370,10 +380,13 @@ def reject_invite_to_embargo_tree(
             # IsAnswerableEmbargoNode would refuse it for that instead.
             OnPaths.off_case_manager(
                 "RefuseAnswerOnReplica",
-                ClosePendingEmbargoAskNode(
-                    case_id=case_id,
-                    invite_id=invite_id,
-                    rejecting_actor_id=rejecting_actor_id,
+                with_act_keys(
+                    ClosePendingEmbargoAskNode(),
+                    {
+                        CASE_ID: case_id,
+                        INVITE_ID: invite_id,
+                        SENDER_ID: rejecting_actor_id,
+                    },
                 ),
                 with_case_id(ReplicaRefusalNode(), case_id),
             ),
@@ -408,10 +421,13 @@ def reject_invite_to_embargo_tree(
         manager_effects=[
             # The consent belongs to the actor who rejected, not to the BT
             # execution actor (the CASE_MANAGER, PCR-08).
-            RecordParticipantRejectionNode(
-                case_id=case_id,
-                embargo_id=embargo_id,
-                rejecting_actor_id=rejecting_actor_id,
+            with_act_keys(
+                RecordParticipantRejectionNode(),
+                {
+                    CASE_ID: case_id,
+                    EMBARGO_ID: embargo_id,
+                    SENDER_ID: rejecting_actor_id,
+                },
             ),
         ],
         manager_case_id=case_id,

@@ -39,6 +39,13 @@ from typing import cast
 import py_trees
 from py_trees.common import Status
 
+from vultron.core.behaviors.act_key_ports import (
+    act_key_ports,
+    act_key_remappings,
+    act_value,
+)
+from vultron.core.behaviors.act_key_scope import with_act_keys
+from vultron.core.behaviors.act_keys import CASE_ID, CAUSE_ID, EMBARGO_ID
 from vultron.core.behaviors.call_out.bundles.embargo import (
     EMBARGO_DETERMINISTIC,
     EmbargoCallOutBundle,
@@ -81,26 +88,30 @@ class ManagerHoldsUndecidedEmbargoStakeNode(DataLayerConditionWithPorts):
     besides the container roles ``CASE_MANAGER`` and ``COORDINATOR``, is neither
     the proposer (its row is written by the proposal, ADR-0093) nor the case
     owner (EP-09-005), and its row for the embargo is still ``UNINVITED``.
+    The case is read from ``/case_id`` and the embargo from ``/embargo_id``
+    (BTND-01-008).
     """
 
     INPUT_PORTS: dict[str, PortInformation] = {
         **DataLayerConditionWithPorts.INPUT_PORTS,
         **EMBARGO_PROPOSER_INPUT,
+        **act_key_ports(CASE_ID, EMBARGO_ID),
     }
 
     @classmethod
     def _domain_port_remappings(cls) -> dict[str, str]:
-        return dict(EMBARGO_PROPOSER_REMAPPING)
+        return {
+            **EMBARGO_PROPOSER_REMAPPING,
+            **act_key_remappings(CASE_ID, EMBARGO_ID),
+        }
 
-    def __init__(
-        self,
-        case_id: str,
-        embargo_id: str,
-        name: str | None = None,
-    ) -> None:
+    def __init__(self, name: str | None = None) -> None:
         super().__init__(name=name or self.__class__.__name__)
-        self._case_id = case_id
-        self._embargo_id = embargo_id
+
+    def initialise(self) -> None:
+        super().initialise()
+        self._case_id = act_value(self, CASE_ID, str)
+        self._embargo_id = act_value(self, EMBARGO_ID, str)
 
     def _skip_reason(self) -> str | None:
         """Why the manager writes no row here, or ``None`` when it does.
@@ -168,24 +179,34 @@ class RecordManagerEmbargoConsentNode(
     so the row is committed as the CASE_MANAGER's own
     ``Update(EmbargoConsent)`` entry before it is written, and written by
     copying the entry (ADR-0124, CLP-07-013); every replica copies it from
-    the same entry.  *cause_id* is the proposal the manager answers, which
-    the entry's id derives from, and which it names in ``inReplyTo``: the
-    consent answers it (RF-08-005, CM-24-023).
+    the same entry.  The cause, on ``/cause_id``, is the proposal the
+    manager answers, which the entry's id derives from, and which it names
+    in ``inReplyTo``: the consent answers it (RF-08-005, CM-24-023).  The
+    case is read from ``/case_id`` and the embargo from ``/embargo_id``
+    (BTND-01-008).
     """
 
-    def __init__(
-        self,
-        case_id: str,
-        embargo_id: str,
-        accept: bool,
-        cause_id: str,
-        name: str | None = None,
-    ) -> None:
+    INPUT_PORTS: dict[str, PortInformation] = {
+        **DataLayerActionWithPorts.INPUT_PORTS,
+        **act_key_ports(CASE_ID, EMBARGO_ID, CAUSE_ID),
+    }
+
+    @classmethod
+    def _domain_port_remappings(cls) -> dict[str, str]:
+        return {
+            **super()._domain_port_remappings(),
+            **act_key_remappings(CASE_ID, EMBARGO_ID, CAUSE_ID),
+        }
+
+    def __init__(self, accept: bool, name: str | None = None) -> None:
         super().__init__(name=name or self.__class__.__name__)
-        self._case_id = case_id
-        self._embargo_id = embargo_id
         self._accept = accept
-        self._cause_id = cause_id
+
+    def initialise(self) -> None:
+        super().initialise()
+        self._case_id = act_value(self, CASE_ID, str)
+        self._embargo_id = act_value(self, EMBARGO_ID, str)
+        self._cause_id = act_value(self, CAUSE_ID, str)
 
     def update(self) -> Status:
         if (f := self._require_datalayer_and_actor()) is not None:
@@ -238,14 +259,15 @@ def record_manager_embargo_consent_tree(
     ``AGREE`` or ``DECLINE``.  A failed write raises rather than failing the
     Selector into the decline arm.  *cause_id* is the proposal answered.
     """
+    keys = {CASE_ID: case_id, EMBARGO_ID: embargo_id, CAUSE_ID: cause_id}
     return py_trees.composites.Selector(
         name="RecordManagerEmbargoConsent",
         memory=False,
         children=[
             py_trees.decorators.Inverter(
                 name="ManagerHasNoUndecidedStake",
-                child=ManagerHoldsUndecidedEmbargoStakeNode(
-                    case_id=case_id, embargo_id=embargo_id
+                child=with_act_keys(
+                    ManagerHoldsUndecidedEmbargoStakeNode(), keys
                 ),
             ),
             py_trees.composites.Selector(
@@ -259,21 +281,19 @@ def record_manager_embargo_consent_tree(
                             call_out.evaluate_embargo_proposal_factory(
                                 "EvaluateEmbargoProposalForManager"
                             ),
-                            RecordManagerEmbargoConsentNode(
-                                case_id=case_id,
-                                embargo_id=embargo_id,
-                                accept=True,
-                                cause_id=cause_id,
-                                name="RecordManagerAccept",
+                            with_act_keys(
+                                RecordManagerEmbargoConsentNode(
+                                    accept=True, name="RecordManagerAccept"
+                                ),
+                                keys,
                             ),
                         ],
                     ),
-                    RecordManagerEmbargoConsentNode(
-                        case_id=case_id,
-                        embargo_id=embargo_id,
-                        accept=False,
-                        cause_id=cause_id,
-                        name="RecordManagerDecline",
+                    with_act_keys(
+                        RecordManagerEmbargoConsentNode(
+                            accept=False, name="RecordManagerDecline"
+                        ),
+                        keys,
                     ),
                 ],
             ),

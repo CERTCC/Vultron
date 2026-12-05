@@ -29,6 +29,8 @@ import logging
 
 import py_trees
 
+from vultron.core.behaviors.act_key_scope import with_act_keys
+from vultron.core.behaviors.act_keys import CASE_ID, EMBARGO_ID
 from vultron.core.behaviors.case.nodes.received_path import ReceivedPath
 from vultron.core.behaviors.case.receive_activity_tree import (
     create_receive_activity_tree,
@@ -128,10 +130,11 @@ def withdraw_from_embargo_on_case_tree(
         manager_effects=[
             # The consent belongs to the actor who left, not to the BT
             # execution actor (the CASE_MANAGER, PCR-08).
-            RecordParticipantWithdrawalNode(
-                case_id=case_id,
-                embargo_id=embargo_id,
-                withdrawing_actor_id=withdrawing_actor_id,
+            with_act_keys(
+                RecordParticipantWithdrawalNode(
+                    withdrawing_actor_id=withdrawing_actor_id
+                ),
+                {CASE_ID: case_id, EMBARGO_ID: embargo_id},
             ),
         ],
         manager_case_id=case_id,

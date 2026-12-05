@@ -43,6 +43,12 @@ from typing import Any, cast
 
 from py_trees.common import Status
 
+from vultron.core.behaviors.act_key_ports import (
+    act_key_ports,
+    act_key_remappings,
+    act_value,
+)
+from vultron.core.behaviors.act_keys import CASE_ID, EMBARGO, EMBARGO_ID
 from vultron.core.behaviors.case_manager_commit import (
     _CommitCaseManagerActivityBase,
 )
@@ -61,6 +67,7 @@ from vultron.core.behaviors.embargo.proposal_index import (
 )
 from vultron.core.behaviors.helpers import (
     DataLayerActionWithPorts,
+    PortInformation,
 )
 from vultron.core.behaviors.state_write_capable import StateWriteCapable
 from vultron.core.models.embargo_apply import ConsentRowChange
@@ -164,14 +171,26 @@ class CommitEmbargoProposalNode(CommitEmbargoDecisionNode):
     record is stored as the proposal is built.  The build runs in the node's
     transaction, so a proposal whose entries do not commit, or whose trial
     apply refuses it, leaves no embargo behind either (CLP-07-013,
-    ADR-0146); the failure itself propagates.
+    ADR-0146); the failure itself propagates.  The embargo is read from
+    ``/embargo`` (BTND-01-008).
     """
+
+    INPUT_PORTS: dict[str, PortInformation] = {
+        **CommitEmbargoDecisionNode.INPUT_PORTS,
+        **act_key_ports(EMBARGO),
+    }
+
+    @classmethod
+    def _domain_port_remappings(cls) -> dict[str, str]:
+        return {
+            **super()._domain_port_remappings(),
+            **act_key_remappings(EMBARGO),
+        }
 
     def __init__(
         self,
         semantic_type: str,
         builder: EmbargoActivityBuilder,
-        embargo: EmbargoEvent,
         result_out: dict[str, object],
         name: str | None = None,
     ) -> None:
@@ -182,7 +201,10 @@ class CommitEmbargoProposalNode(CommitEmbargoDecisionNode):
             name=name,
             decision_from=result_out,
         )
-        self._embargo = embargo
+
+    def initialise(self) -> None:
+        super().initialise()
+        self._embargo = act_value(self, EMBARGO, EmbargoEvent)
 
     def _build(self, to: list[str] | None) -> tuple[str, str]:
         assert self.datalayer is not None
@@ -215,23 +237,34 @@ class CommitOwnConsentDecisionNode(
     snapshot of the first ``Update`` is written to ``captured["activity"]``
     when *captured* is given, so the trigger reports the activity it
     committed (TRIG-04-001).  A missing decision, or one whose act carries a
-    register step, is a fault in the tree and raises.
+    register step, is a fault in the tree and raises.  The case is read from
+    ``/case_id`` and the embargo from ``/embargo_id`` (BTND-01-008).
     """
+
+    INPUT_PORTS: dict[str, PortInformation] = {
+        **DataLayerActionWithPorts.INPUT_PORTS,
+        **act_key_ports(CASE_ID, EMBARGO_ID),
+    }
+
+    @classmethod
+    def _domain_port_remappings(cls) -> dict[str, str]:
+        return act_key_remappings(CASE_ID, EMBARGO_ID)
 
     def __init__(
         self,
-        case_id: str,
-        embargo_id: str,
         decision_from: dict[str, object],
         name: str | None = None,
         *,
         captured: dict[str, object] | None = None,
     ) -> None:
         super().__init__(name=name or self.__class__.__name__)
-        self._case_id = case_id
-        self._embargo_id = embargo_id
         self._decision_from = decision_from
         self._captured = captured
+
+    def initialise(self) -> None:
+        super().initialise()
+        self._case_id = act_value(self, CASE_ID, str)
+        self._embargo_id = act_value(self, EMBARGO_ID, str)
 
     def _rows(self) -> tuple[ConsentRowChange, ...]:
         """The rows to commit, the act's own row first."""
@@ -320,20 +353,32 @@ class IndexOwnEmbargoProposalNode(DataLayerActionWithPorts):
     only once every other half of the proposal — EM write, commit, relay —
     has succeeded (ID-04-005).  Reads the proposal id
     :class:`CommitEmbargoDecisionNode` wrote to ``result_out``; a missing id
-    is a fault in the tree, not a refusal, so it raises (BT-14-001).
+    is a fault in the tree, not a refusal, so it raises (BT-14-001).  The
+    case is read from ``/case_id`` and the embargo from ``/embargo_id``
+    (BTND-01-008).
     """
+
+    INPUT_PORTS: dict[str, PortInformation] = {
+        **DataLayerActionWithPorts.INPUT_PORTS,
+        **act_key_ports(CASE_ID, EMBARGO_ID),
+    }
+
+    @classmethod
+    def _domain_port_remappings(cls) -> dict[str, str]:
+        return act_key_remappings(CASE_ID, EMBARGO_ID)
 
     def __init__(
         self,
-        case_id: str,
-        embargo_id: str,
         result_out: dict[str, object],
         name: str | None = None,
     ) -> None:
         super().__init__(name=name or self.__class__.__name__)
-        self._case_id = case_id
-        self._embargo_id = embargo_id
         self._result_out = result_out
+
+    def initialise(self) -> None:
+        super().initialise()
+        self._case_id = act_value(self, CASE_ID, str)
+        self._embargo_id = act_value(self, EMBARGO_ID, str)
 
     def update(self) -> Status:
         if (f := self._require_datalayer()) is not None:
