@@ -33,6 +33,7 @@ from vultron.core.models.case_participant import CaseParticipant
 from vultron.core.models.embargo_apply import EmbargoCaseFile
 from vultron.core.models.embargo_consent_move import owner_declined
 from vultron.core.ports.case_persistence import CasePersistence
+from vultron.core.predicates.case_owner import is_case_owner
 from vultron.core.services.embargo_lifecycle.activation_arm import (
     _ActivationArmMixin,
 )
@@ -146,7 +147,7 @@ def embargo_withdrawal_refusal(
             f" '{case_id}': only the active embargo can be withdrawn from"
             " (MSM-07-036)"
         )
-    if case.attributed_to == actor_id:
+    if is_case_owner(case, actor_id):
         return (
             f"'{actor_id}' is the case owner of '{case_id}': the case owner"
             " ends an embargo by terminating it, not by withdrawing"

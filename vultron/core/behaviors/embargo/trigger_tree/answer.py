@@ -18,7 +18,11 @@
 The accept, reject, withdraw, activate and proposal-rejection triggers share
 the decision arms built here: the CASE_MANAGER decides on a staged store,
 commits, applies and declares; any other participant asks the manager
-(ADR-0124, EP-09-007).
+(ADR-0124, EP-09-007).  Every node reads the embargo from ``/embargo_id``,
+which the trigger's lookup publishes (BT-25-009).  The accept and reject
+triggers run two of these trees as the arms of one, the case owner's
+decision and a participant's own answer, and fork between them when the
+tree ticks (``fork_on_embargo_act``).
 """
 
 from collections.abc import Mapping
@@ -27,7 +31,7 @@ import py_trees
 
 from vultron.config.actor import ActorConfig
 from vultron.core.behaviors.act_key_scope import with_act_keys
-from vultron.core.behaviors.act_keys import CASE_ID, EMBARGO_ID, ActKey
+from vultron.core.behaviors.act_keys import CASE_ID, ActKey
 from vultron.core.behaviors.case.nodes.stub_reissue import (
     ReissueStubInvitesNode,
 )
@@ -185,7 +189,6 @@ def _decision_arms(
 def accept_embargo_trigger_bt(
     *,
     case_id: str,
-    embargo_id: str,
     result_out: dict[str, object],
     activity_builder: EmbargoActivityBuilder,
     actor_config: ActorConfig | None = None,
@@ -202,7 +205,7 @@ def accept_embargo_trigger_bt(
             "AcceptEmbargo",
             case_id,
             AcceptEmbargoLifecycleNode(result_out=result_out),
-            {CASE_ID: case_id, EMBARGO_ID: embargo_id},
+            {CASE_ID: case_id},
             _ACCEPT_SEMANTIC_TYPE,
             result_out,
             activity_builder,
@@ -214,7 +217,6 @@ def accept_embargo_trigger_bt(
 def reject_embargo_trigger_bt(
     *,
     case_id: str,
-    embargo_id: str,
     result_out: dict[str, object],
     activity_builder: EmbargoActivityBuilder,
     own_consent_out: dict[str, object] | None = None,
@@ -240,14 +242,14 @@ def reject_embargo_trigger_bt(
             [
                 _deciding(
                     RejectEmbargoLifecycleNode(result_out=result_out),
-                    {CASE_ID: case_id, EMBARGO_ID: embargo_id},
+                    {CASE_ID: case_id},
                 ),
                 with_act_keys(
                     CommitOwnConsentDecisionNode(
                         decision_from=result_out,
                         captured=own_consent_out,
                     ),
-                    {CASE_ID: case_id, EMBARGO_ID: embargo_id},
+                    {CASE_ID: case_id},
                 ),
             ],
             result_out,
@@ -260,7 +262,6 @@ def reject_embargo_trigger_bt(
 def withdraw_embargo_trigger_bt(
     *,
     case_id: str,
-    embargo_id: str,
     result_out: dict[str, object],
     activity_builder: EmbargoActivityBuilder,
     actor_config: ActorConfig | None = None,
@@ -270,8 +271,9 @@ def withdraw_embargo_trigger_bt(
     ``Leave(EmbargoEvent)`` (MSM-07-010): the actor's own consent ends; it
     moves no register entry.  As the CASE_MANAGER the actor records its own
     withdrawal and commits the Leave; any other participant sends it to the
-    CASE_MANAGER (PCR-08).  The use case refuses an actor that cannot
-    withdraw before this tree is built.
+    CASE_MANAGER (PCR-08).  The embargo is read from ``/embargo_id``, which
+    the trigger's lookup publishes once it has refused an actor that cannot
+    withdraw (``FindEmbargoToWithdrawNode``).
     """
     return py_trees.composites.Sequence(
         name="WithdrawEmbargoTriggerBT",
@@ -279,13 +281,8 @@ def withdraw_embargo_trigger_bt(
         children=_answer_arms(
             "WithdrawEmbargo",
             case_id,
-            WithdrawEmbargoLifecycleNode(
-                case_id=case_id,
-                embargo_id=embargo_id,
-                result_out=result_out,
-            ),
-            # Its values are still constructor arguments (#6579).
-            {},
+            WithdrawEmbargoLifecycleNode(result_out=result_out),
+            {CASE_ID: case_id},
             _WITHDRAW_SEMANTIC_TYPE,
             result_out,
             activity_builder,
@@ -297,7 +294,6 @@ def withdraw_embargo_trigger_bt(
 def activate_embargo_trigger_bt(
     *,
     case_id: str,
-    embargo_id: str,
     result_out: dict[str, object],
     activity_builder: EmbargoActivityBuilder,
     actor_config: ActorConfig | None = None,
@@ -324,11 +320,7 @@ def activate_embargo_trigger_bt(
         children=_decision_arms(
             "ActivateEmbargo",
             case_id,
-            [
-                with_act_keys(
-                    activation, {CASE_ID: case_id, EMBARGO_ID: embargo_id}
-                )
-            ],
+            [with_act_keys(activation, {CASE_ID: case_id})],
             result_out,
             activity_builder,
             actor_config,
@@ -340,7 +332,6 @@ def activate_embargo_trigger_bt(
 def reject_embargo_proposal_trigger_bt(
     *,
     case_id: str,
-    embargo_id: str,
     result_out: dict[str, object],
     activity_builder: EmbargoActivityBuilder,
     actor_config: ActorConfig | None = None,
@@ -361,7 +352,7 @@ def reject_embargo_proposal_trigger_bt(
             "RejectEmbargoProposal",
             case_id,
             RejectEmbargoProposalLifecycleNode(result_out=result_out),
-            {CASE_ID: case_id, EMBARGO_ID: embargo_id},
+            {CASE_ID: case_id},
             EMBARGO_PROPOSAL_REJECTION_SEMANTIC_TYPE,
             result_out,
             activity_builder,

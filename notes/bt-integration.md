@@ -15,8 +15,8 @@ description: >
   node never runs a tree of its own, how a tree declares its per-act inputs and
   where each is seeded or looked up, how a trigger finds what its request names
   and makes its store-reading admission checks with lookup nodes ahead of its
-  clock decisions, makes every store write in a node of its tree, and forks on
-  the CASE_MANAGER role in its tree, why an
+  clock decisions, makes every store write in a node of its tree, and forks in
+  its tree on the CASE_MANAGER role or the act its lookup found, why an
   executing actor only the store can name is found at the edge, and how to
   translate a simulator tree.
 related_specs:
@@ -330,8 +330,17 @@ leaves subtrees no walk can reach.
   (BT-15-001). Reason: a refused request then writes nothing, and a write
   beside the act's emit can share its `ActTransaction` (ADR-0146).
   Pinned by `test/architecture/test_trigger_use_cases_reach_no_store.py`, which
-  counts reads and writes; delete an entry when its trigger moves, never add
-  one.
+  fails on any DataLayer read or write outside the tree.
+- **A trigger whose act depends on a store value forks in its tree**: its
+  lookup records the act, and a condition node picks the arm when the tree
+  ticks (`behaviors/condition_fork.py`), never a factory chosen before the
+  run. So the factories it forks between take no embargo and no act: they
+  read `/embargo_id` or `/termination` from the lookup. The condition reads
+  the lookup's record in the trigger's `result_out`, the record the use case
+  reads after the run, so the fork and the result ask one question. Reason: a
+  tree has one shape for every act (BTND-01-008, BT-25-009, ADR-0207), so the
+  embargo accept and reject triggers build the owner's and a participant's
+  arms both (`embargo/trigger_lookups.py`).
 - **A trigger whose act differs at the CASE_MANAGER forks in its tree**, with
   `by_case_manager_role()` or `skip_at_case_manager()`
   (`behaviors/trigger_role_fork.py`), never on a `has_role` read before the
@@ -357,6 +366,16 @@ leaves subtrees no walk can reach.
   Reason: a scoped copy and the seed can differ (a resolved case id against a
   short id), and tick order would choose between them. Pinned by
   `test_a_seeded_case_id_under_the_clock_decision_stage_has_two_sources`.
+- **A subtree that is an act of its own publishes nothing to its tree.** A
+  `RestoresActKeys` node (`ClockDecision`, or `with_local_act_keys(...)` from
+  `behaviors/local_act_keys.py`) puts back every key its subtree publishes
+  once its tick ends, and the one-source check counts no publisher below it.
+  Wrap a subtree that finds its own embargo or case this way, as the owner's
+  post-disclosure termination in the reject tree does. Reason: its value
+  would otherwise replace the enclosing lookup's for every later node. The
+  clock-decision stage's CASE_MANAGER gate seeds `/case_id` outside its
+  decisions, so the bullet above still holds. Pinned by
+  `test/core/behaviors/test_local_act_keys.py`.
 - **A node moves to its keys before its factory does** (BTND-01-008/009). The
   factory still holds the value, so it seeds the moved node with
   `with_act_keys(node, {KEY: value})` (`behaviors/act_key_scope.py`) until its

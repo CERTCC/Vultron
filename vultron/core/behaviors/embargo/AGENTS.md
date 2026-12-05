@@ -9,8 +9,6 @@ Agent guidance for embargo-related BT nodes and subtrees in this package.
 
 ## Embargo Subtree Idempotency with Blackboard Flag
 
-(ISSUE-750, 2026-06-08)
-
 When a god node is decomposed into a sequence of leaf nodes, the original
 single-pass semantics may break if duplicate-run behavior depended on the
 god node's internal guard. Preserve idempotency explicitly:
@@ -28,8 +26,7 @@ god node's internal guard. Preserve idempotency explicitly:
 
 ## Routing-Gated State Mutation
 
-(BT-19, 2026-06-26; see `specs/behavior-tree-integration.yaml` BT-19-001,
-BT-19-002)
+(BT-19-001, BT-19-002)
 
 A BT Sequence that performs a protocol state-machine transition (EM, RM, or CS)
 and then routes an outbound activity MUST resolve all routing prerequisites
@@ -114,6 +111,8 @@ passes `otherwise_suffix` and is not named `...AskCaseManager`.
   fails on any EM write node (`_EM_WRITES`: an `_EmbargoLifecycleNode` or a
   copy-model commit-and-apply node) outside the gate, and on a new public
   factory that is not listed.
+- The answer, withdraw and terminate factories take no embargo and no act: see
+  `notes/bt-integration.md` § "One Fixed-Shape Tree per Act (ADR-0207)".
 - A test of the manager arm runs in the manager's own store; a test of the
   ask arm needs a replica store whose `actor_id` is the asking participant
   (BT-05-005).

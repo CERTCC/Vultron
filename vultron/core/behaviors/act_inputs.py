@@ -64,6 +64,7 @@ from vultron.errors import VultronWiringError
 __all__ = [
     "KeySource",
     "PublishesActKeys",
+    "RestoresActKeys",
     "TreeInputs",
     "act_key_bindings",
     "declare_inputs",
@@ -72,6 +73,7 @@ __all__ = [
     "published_act_keys",
     "seed_act_inputs",
     "seeding_declaration",
+    "subtree_published_act_keys",
     "tree_inputs",
 ]
 
@@ -243,14 +245,53 @@ def published_act_keys(node: object) -> frozenset[ActKey]:
     )
 
 
+@runtime_checkable
+class RestoresActKeys(Protocol):
+    """A node that puts back the per-act keys its subtree writes.
+
+    Once such a node's tick ends, every key of :meth:`restored_act_keys`
+    holds what it held before, so nothing its subtree published reaches a
+    later node of the tree.  :func:`seed_act_inputs` therefore counts no
+    node below it as a source of those keys (BT-25-011).  A clock decision
+    is one (``ClockDecision``): it decides from the CASE_MANAGER's clock,
+    and what it writes is its own (CLP-10-025).
+    """
+
+    def restored_act_keys(self) -> frozenset[ActKey]:
+        """The per-act keys this node restores when its tick ends."""
+        ...
+
+
+def subtree_published_act_keys(
+    node: py_trees.behaviour.Behaviour,
+) -> frozenset[ActKey]:
+    """Every per-act key *node* or a node below it publishes."""
+    return frozenset(
+        key for n in node.iterate() for key in published_act_keys(n)
+    )
+
+
 def _publishers(
     root: py_trees.behaviour.Behaviour,
 ) -> dict[ActKey, list[str]]:
-    """Each per-act key some node of *root* publishes, with those nodes."""
+    """Each per-act key some node of *root* publishes, with those nodes.
+
+    A key a :class:`RestoresActKeys` node puts back is not counted for the
+    nodes below it: their value never outlives that node's tick.
+    """
     found: dict[ActKey, list[str]] = {}
-    for node in root.iterate():
-        for key in published_act_keys(node):
+
+    def walk(
+        node: py_trees.behaviour.Behaviour, hidden: frozenset[ActKey]
+    ) -> None:
+        for key in published_act_keys(node) - hidden:
             found.setdefault(key, []).append(node.name)
+        if isinstance(node, RestoresActKeys):
+            hidden = hidden | node.restored_act_keys()
+        for child in node.children:
+            walk(child, hidden)
+
+    walk(root, frozenset())
     return found
 
 

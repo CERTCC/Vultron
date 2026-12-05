@@ -285,9 +285,9 @@ class SvcBTTriggerBase[TriggerResultT: TriggerResult](ABC):
         the request.  Raise domain exceptions on a request whose shape is
         invalid.  A value only the store holds is found by a lookup node
         (:meth:`_input_lookups`), never read here (BT-25-009), and nothing is
-        written here: every write is a node of the tree (BT-15-001).  The
-        triggers that still read the store here are listed in
-        ``test/architecture/test_trigger_use_cases_reach_no_store.py``.
+        written here: every write is a node of the tree (BT-15-001), as
+        ``test/architecture/test_trigger_use_cases_reach_no_store.py``
+        checks.
         """
 
     def _input_lookups(self) -> list[py_trees.behaviour.Behaviour]:

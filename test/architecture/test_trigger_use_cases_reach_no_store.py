@@ -38,24 +38,25 @@ defines writes through the store its run carries, not a store parameter, so
 its writes are the tree's.
 
 The scan follows the store, so two things are out of its reach.  A call on
-the TriggerActivityPort writes through the adapter's own store, and is a site
-of no trigger: the port is handed to the bridge, and its builders are called
-from closures a node runs, which no scan of names can tell from a call made
-outside the tree.  A store handed to ``BTBridge`` is never checked further,
-so a module that runs a second tree is not a site here: one tree per act is
-BT-25-001's rule, held by review.
+the TriggerActivityPort reads or writes through the adapter's own store, and
+is a site of no trigger: the port is handed to the bridge, and its builders
+are called from closures a node runs, which no scan of names can tell from a
+call made outside the tree.  A load through the port before the run is still
+a read outside the tree; #7012 makes the scan see one.  A store handed to
+``BTBridge`` is never checked further, so a module that runs a second tree is
+not a site here: one tree per act is BT-25-001's rule, held by review.
 
-:data:`KNOWN_TRIGGER_STORE_REACHES` lists the sites still to convert, each
-tagged with the Task that converts it, and only those Tasks may own one
-(:data:`_OWNERS`).  The list is exact: a site it does not hold fails, and so
-does an entry the scan no longer finds, so a Task deletes its entries as it
-converts them and the emptied list keeps every trigger converted.
+Every trigger is converted (Epic #6549), so the scan must find no read and no
+write at all; there is no list of known sites to add to.  The scan is held to
+the corpus it must cover: every trigger module but the unscanned ones, the
+triggers converted last among them, and a read or a write put back into one
+of those is found, so an empty result means "none reached", never "none
+scanned".
 """
 
 import ast
-from collections.abc import Iterator, Mapping
+from collections.abc import Iterator
 from pathlib import Path
-from types import MappingProxyType
 
 import pytest
 
@@ -81,21 +82,11 @@ _RULE = StoreRule(
     runner="BTBridge",
 )
 
-#: The Tasks that convert the remaining sites (Epic #6549).
-_OWNERS = frozenset({6975})
-
-# Keyed ``<path>::<qualname>::<the expression that uses the store>``.  Delete
-# an entry in the commit that converts it; never add one.
-# owner: #6975
-KNOWN_TRIGGER_STORE_REACHES: Mapping[str, int] = MappingProxyType(
-    {
-        # #6975: the embargo answer and terminate triggers, whose store reads
-        # pick their trees' shape (after #6578's node move).
-        "vultron/core/use_cases/triggers/embargo/accept.py::SvcAcceptEmbargoUseCase._prepare::dl = self._dl": 6975,
-        "vultron/core/use_cases/triggers/embargo/reject.py::SvcRejectEmbargoUseCase._prepare::dl = self._dl": 6975,
-        "vultron/core/use_cases/triggers/embargo/terminate.py::SvcTerminateEmbargoUseCase._prepare::dl = self._dl": 6975,
-        "vultron/core/use_cases/triggers/embargo/withdraw.py::SvcWithdrawEmbargoUseCase._prepare::dl = self._dl": 6975,
-    }
+#: The triggers converted last (#6975): a scan that misses them misses the
+#: shape every converted trigger shares.
+_CONVERTED_LAST = frozenset(
+    f"vultron/core/use_cases/triggers/embargo/{name}.py"
+    for name in ("accept", "reject", "terminate", "withdraw")
 )
 
 
@@ -124,55 +115,80 @@ def _site_keys(modules: list[tuple[Path, ast.AST]]) -> set[str]:
 
 
 @pytest.fixture(scope="module")
-def sites() -> set[str]:
-    modules = list(_trigger_modules())
-    assert modules, f"corpus drifted: no module under {_TRIGGERS_ROOT}"
+def modules() -> list[tuple[Path, ast.AST]]:
+    scanned = list(_trigger_modules())
+    assert scanned, f"corpus drifted: no module under {_TRIGGERS_ROOT}"
     assert any(
         isinstance(n, ast.Call)
         and isinstance(n.func, ast.Name)
         and n.func.id == _RULE.runner
-        for _, tree in modules
+        for _, tree in scanned
         for n in ast.walk(tree)
     ), f"corpus drifted: no trigger module calls {_RULE.runner}"
-    return _site_keys(modules)
+    return scanned
 
 
 @pytest.mark.spec("BT-15-001")
 @pytest.mark.spec("BT-25-009")
 def test_no_trigger_use_case_reaches_the_store_outside_its_tree(
-    sites: set[str],
+    modules: list[tuple[Path, ast.AST]],
 ) -> None:
-    """Every site the scan finds is one a Task already owns."""
-    new = sorted(sites - KNOWN_TRIGGER_STORE_REACHES.keys())
-    assert not new, (
+    """The scan finds no site: every trigger's tree finds what it reads and
+    makes every write."""
+    sites = sorted(_site_keys(modules))
+    assert not sites, (
         "trigger use cases reaching the store outside their tree: find the"
         " value with a lookup node at the front of the tree (BT-25-009,"
         " vultron/core/behaviors/trigger_lookups.py), and make each write a"
-        " node of the tree (BT-15-001), instead of adding an entry:\n"
-        + "\n".join(f"  {s}" for s in new)
+        " node of the tree (BT-15-001):\n" + "\n".join(f"  {s}" for s in sites)
     )
 
 
 @pytest.mark.spec("BT-25-009")
-def test_every_listed_site_is_still_there(sites: set[str]) -> None:
-    """A converted site's entry is deleted with it."""
-    stale = sorted(KNOWN_TRIGGER_STORE_REACHES.keys() - sites)
-    assert not stale, (
-        "KNOWN_TRIGGER_STORE_REACHES lists sites the scan no longer finds;"
-        " delete them:\n" + "\n".join(f"  {s}" for s in stale)
-    )
+def test_the_scan_reads_the_triggers_converted_last(
+    modules: list[tuple[Path, ast.AST]],
+) -> None:
+    """An empty result is about these modules, not a scan that skipped them."""
+    scanned = {
+        path.relative_to(_corpus.REPO_ROOT).as_posix() for path, _ in modules
+    }
+    missing = sorted(_CONVERTED_LAST - scanned)
+    assert not missing, f"the scan no longer reads: {missing}"
 
 
-def test_every_listed_site_names_a_converting_task() -> None:
-    """Only the Tasks converting the remaining triggers own an entry."""
-    foreign = sorted(
-        f"{site}: #{owner}"
-        for site, owner in KNOWN_TRIGGER_STORE_REACHES.items()
-        if owner not in _OWNERS
+@pytest.mark.spec("BT-15-001")
+@pytest.mark.spec("BT-25-009")
+@pytest.mark.parametrize(
+    ("statement", "site"),
+    [
+        pytest.param(
+            "self._case = self._dl.read(self._request.case_id)",
+            "_Reverted._prepare::self._dl.read",
+            id="a-read",
+        ),
+        pytest.param(
+            "self._dl.save(self._request)",
+            "_Reverted._prepare::self._dl.save",
+            id="a-write",
+        ),
+    ],
+)
+def test_the_scan_finds_a_site_in_a_converted_trigger_reverted(
+    modules: list[tuple[Path, ast.AST]], statement: str, site: str
+) -> None:
+    """Put a pre-run read or write back into a converted trigger and the scan
+    sees it."""
+    path = _corpus.REPO_ROOT / sorted(_CONVERTED_LAST)[0]
+    reverted = _corpus.parse_inline(
+        path.read_text(encoding="utf-8")
+        + "\n\nclass _Reverted(SvcAcceptEmbargoUseCase):\n"
+        "    def _prepare(self):\n"
+        f"        {statement}\n"
     )
-    assert not foreign, "entries owned by no converting Task:\n" + "\n".join(
-        f"  {f}" for f in foreign
+    sites = _site_keys(
+        [(p, reverted if p == path else tree) for p, tree in modules]
     )
+    assert any(site in s for s in sites), sites
 
 
 # ---------------------------------------------------------------------------

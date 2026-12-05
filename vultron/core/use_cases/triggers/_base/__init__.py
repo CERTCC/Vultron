@@ -15,7 +15,7 @@
 
 """Abstract base classes for BT-backed trigger use cases.
 
-Three-level hierarchy:
+The hierarchy, one level per class:
 
 - :class:`SvcBTTriggerBase` — top-level template method that owns the
   ``__init__``, the TriggerActivityPort guard, BTBridge construction, BT
@@ -35,15 +35,23 @@ Three-level hierarchy:
   CASE_MANAGER's ``lifecycle_result`` is validated and handed to the
   per-operation ``_log_lifecycle_result()`` hook.
 
-One class per submodule: :mod:`.bt`, :mod:`.activity`, :mod:`.embargo`.
+- :class:`SvcFoundEmbargoTriggerBase` — extends ``SvcEmbargoTriggerBase``
+  for the accept, reject, withdraw and terminate triggers, whose target a
+  lookup node in the tree finds (BT-25-009); a pending repeat is answered
+  in the tree.
+
+One class per submodule: :mod:`.bt`, :mod:`.activity`, :mod:`.embargo`,
+:mod:`.found_embargo`.
 """
 
 from .activity import SvcActivityTriggerBase
 from .bt import SvcBTTriggerBase
 from .embargo import SvcEmbargoTriggerBase
+from .found_embargo import SvcFoundEmbargoTriggerBase
 
 __all__ = [
     "SvcActivityTriggerBase",
     "SvcBTTriggerBase",
     "SvcEmbargoTriggerBase",
+    "SvcFoundEmbargoTriggerBase",
 ]

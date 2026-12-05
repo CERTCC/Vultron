@@ -145,7 +145,7 @@ SEEDING_TABLE: dict[str, str] = {
     "SyncLogEntryTriggerRequest": "case_id object_id",
     "TentativeRejectFullCaseInviteTriggerRequest": "invite_id",
     "TentativeRejectInviteActorToFullCaseReceivedEvent": "case_id invite_id invitee_id object_id sender_id<-actor_id",
-    "TerminateEmbargoTriggerRequest": "case_id",
+    "TerminateEmbargoTriggerRequest": "case_id requested_termination",
     "UndoCaseOwnershipTransferReceivedEvent": "case_id object_id proposal_id sender_id<-actor_id",
     "UndoInviteToEmbargoOnCaseReceivedEvent": "case_id embargo_id invite_id object_id sender_id<-actor_id",
     "UnknownReceivedEvent": "object_id sender_id<-actor_id",

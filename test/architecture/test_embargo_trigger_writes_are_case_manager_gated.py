@@ -90,7 +90,6 @@ _FACTORIES: dict[str, Callable[[], py_trees.behaviour.Behaviour]] = {
     "accept_embargo_trigger_bt": lambda: (
         trigger_tree.accept_embargo_trigger_bt(
             case_id=_CASE,
-            embargo_id="urn:uuid:e",
             result_out={},
             activity_builder=_builder,
         )
@@ -98,7 +97,6 @@ _FACTORIES: dict[str, Callable[[], py_trees.behaviour.Behaviour]] = {
     "withdraw_embargo_trigger_bt": lambda: (
         trigger_tree.withdraw_embargo_trigger_bt(
             case_id=_CASE,
-            embargo_id="urn:uuid:e",
             result_out={},
             activity_builder=_builder,
         )
@@ -106,7 +104,6 @@ _FACTORIES: dict[str, Callable[[], py_trees.behaviour.Behaviour]] = {
     "activate_embargo_trigger_bt": lambda: (
         trigger_tree.activate_embargo_trigger_bt(
             case_id=_CASE,
-            embargo_id="urn:uuid:e",
             result_out={},
             activity_builder=_builder,
         )
@@ -114,7 +111,6 @@ _FACTORIES: dict[str, Callable[[], py_trees.behaviour.Behaviour]] = {
     "reject_embargo_proposal_trigger_bt": lambda: (
         trigger_tree.reject_embargo_proposal_trigger_bt(
             case_id=_CASE,
-            embargo_id="urn:uuid:e",
             result_out={},
             activity_builder=_builder,
         )
@@ -122,7 +118,6 @@ _FACTORIES: dict[str, Callable[[], py_trees.behaviour.Behaviour]] = {
     "reject_embargo_trigger_bt": lambda: (
         trigger_tree.reject_embargo_trigger_bt(
             case_id=_CASE,
-            embargo_id="urn:uuid:e",
             result_out={},
             activity_builder=_builder,
         )

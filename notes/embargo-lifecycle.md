@@ -174,9 +174,12 @@ Statuses and triggers are in `vultron/core/states/embargo_register.py`.
   the path through the terminate trigger with an `END_TIME_REACHED` cause. That trigger
   sets `_takes_case_clock_decisions = False`: it takes the end-time path itself once the
   end time has passed, an early request included, so the lazy check never pre-empts the
-  answer it owes. `termination_timing_violations()` refuses an `END_TIME_REACHED`
-  claimed before the end time — in the trigger's `_prepare`, the lifecycle, the received
-  tree's guard (`TerminationIsTimelyNode`, before the commit) and replica replay.
+  answer it owes. Its tree's lookup (`ChooseTriggerTerminationNode`) chooses the
+  termination at the act's instant, and `unless_already_ended_at_end_time` answers an
+  embargo already ended inside the same tree. `termination_timing_violations()` refuses
+  an `END_TIME_REACHED` claimed before the end time — in that lookup, the lifecycle, the
+  received tree's guard (`TerminationIsTimelyNode`, before the commit) and replica
+  replay.
 
 ---
 

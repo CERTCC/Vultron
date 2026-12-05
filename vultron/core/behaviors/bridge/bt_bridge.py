@@ -403,6 +403,13 @@ class BTBridge(_BridgeSetup, _BridgeExecution):
                 # carries (BT-25-009).  A later run whose lookup refuses
                 # before it publishes must find no earlier run's position.
                 "replier_ledger_position",
+                # Published by ``ChooseTriggerTerminationNode`` as an output
+                # port: how a terminate-embargo trigger ends the embargo,
+                # chosen at the act's instant (BT-25-009).  A later run whose
+                # lookup refuses before it publishes must find no earlier
+                # run's termination, or its commit would end another case's
+                # embargo with it.
+                "termination",
                 # Published by ``FindInviteeReportStatementsNode`` as an
                 # output port: what the original report states about a
                 # direct invitee (ADR-0220).  A later Invite that carries no

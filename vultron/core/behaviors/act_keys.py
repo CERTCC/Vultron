@@ -106,6 +106,7 @@ __all__ = [
     "REPORT_ID",
     "REPORT_RECIPIENT_ID",
     "REPORT_STATEMENTS",
+    "REQUESTED_TERMINATION",
     "REQUESTING_ACTOR_ID",
     "RUN_KEYS",
     "SENDER_ID",
@@ -489,6 +490,16 @@ TERMINATION = _act_key(
     " threat-signal termination resolved from the case at the write, or the"
     " ``ChosenTermination`` a voluntary termination's reason call-out fills"
     " earlier in the same run, read when the node runs (EMB-14-001).",
+)
+
+REQUESTED_TERMINATION = _act_key(
+    "requested_termination",
+    EmbargoTermination,
+    "The termination a terminate-embargo trigger request asks for: the cause"
+    " it names, or OTHER when it names none (EMB-14-001).  The act ends the"
+    " embargo with it unless the embargo's end time has passed, when it ends"
+    " with END_TIME_REACHED instead (EMB-13-003); that termination is"
+    " ``/termination``.",
 )
 
 #: Every per-act key, by name.
