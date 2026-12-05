@@ -46,7 +46,7 @@ from vultron.core.behaviors.embargo.nodes.invite_answer import (
     SendEmbargoInviteAnswerNode,
 )
 from vultron.core.behaviors.embargo.nodes.lifecycle import (
-    _EmbargoLifecycleNode,
+    _CaseEmbargoLifecycleNode,
 )
 from vultron.core.behaviors.helpers import (
     DataLayerConditionWithPorts,
@@ -246,7 +246,7 @@ class OwnerMayActivateEmbargoNode(DataLayerConditionWithPorts):
         return Status.FAILURE
 
 
-class RejectEmbargoProposalLifecycleNode(_EmbargoLifecycleNode):
+class RejectEmbargoProposalLifecycleNode(_CaseEmbargoLifecycleNode):
     """Apply the owner's ``STRICT`` rejection of a proposal (ADR-0122).
 
     ``EmbargoLifecycle.reject_embargo_proposal``: ``REJECT`` the proposal's
@@ -256,33 +256,6 @@ class RejectEmbargoProposalLifecycleNode(_EmbargoLifecycleNode):
     case is read from ``/case_id`` and the embargo from ``/embargo_id``
     (BTND-01-008).
     """
-
-    INPUT_PORTS: dict[str, PortInformation] = {
-        **_EmbargoLifecycleNode.INPUT_PORTS,
-        **act_key_ports(CASE_ID, EMBARGO_ID),
-    }
-
-    @classmethod
-    def _domain_port_remappings(cls) -> dict[str, str]:
-        return {
-            **super()._domain_port_remappings(),
-            **act_key_remappings(CASE_ID, EMBARGO_ID),
-        }
-
-    def __init__(
-        self,
-        result_out: dict[str, object],
-        name: str | None = None,
-    ) -> None:
-        super().__init__(result_out=result_out, name=name)
-
-    def initialise(self) -> None:
-        super().initialise()
-        self._case_id_value = act_value(self, CASE_ID, str)
-        self._embargo_id = act_value(self, EMBARGO_ID, str)
-
-    def _case_id(self) -> str:
-        return self._case_id_value
 
     def _transition(
         self,

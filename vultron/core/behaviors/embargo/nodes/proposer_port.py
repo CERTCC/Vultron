@@ -127,7 +127,11 @@ class PublishEmbargoProposerNode(DataLayerActionWithPorts):
 
     - ``/case_id``: the case the proposal is for;
     - ``/sender_id``: the received proposal's ``actor``.  A trigger has no
-      sender, so the executing actor proposes its own terms;
+      sender: built with *executing_actor_proposes*, the node reads no
+      ``/sender_id`` and the executing actor proposes its own terms.  A
+      received tree never sets it, so a missing sender there is a wiring
+      fault rather than the CASE_MANAGER silently standing in as the
+      proposer (CM-24-002, PCR-08-010);
     - ``/attributed_to``: the proposal's ``attributedTo``, when it names
       one.  With none, the sender is the proposer;
     - ``/invite_id``: the received proposal, which the warnings name, read
@@ -143,8 +147,14 @@ class PublishEmbargoProposerNode(DataLayerActionWithPorts):
         EMBARGO_PROPOSER_KEY: PortInformation(data_type=str, required=True),
     }
 
-    def __init__(self, name: str | None = None) -> None:
+    def __init__(
+        self,
+        name: str | None = None,
+        *,
+        executing_actor_proposes: bool = False,
+    ) -> None:
         super().__init__(name=name or self.__class__.__name__)
+        self._executing_actor_proposes = executing_actor_proposes
 
     @classmethod
     def _domain_port_remappings(cls) -> dict[str, str]:
@@ -156,7 +166,11 @@ class PublishEmbargoProposerNode(DataLayerActionWithPorts):
     def initialise(self) -> None:
         super().initialise()
         self._case_id = act_value(self, CASE_ID, str)
-        self._sender_id = optional_act_value(self, SENDER_ID, str)
+        self._sender_id: str | None = (
+            None
+            if self._executing_actor_proposes
+            else act_value(self, SENDER_ID, str)
+        )
         self._attributed_to = optional_act_value(self, ATTRIBUTED_TO, str)
         self._invite_id = (
             act_value(self, INVITE_ID, str) if self._attributed_to else ""
@@ -169,7 +183,9 @@ class PublishEmbargoProposerNode(DataLayerActionWithPorts):
         assert self.actor_id is not None
         # A trigger proposes as the executing actor; a received proposal
         # names its sender on /sender_id.
-        sender_id = self._sender_id or self.actor_id
+        sender_id = (
+            self.actor_id if self._sender_id is None else self._sender_id
+        )
         proposer_id = attributed_proposer_id(
             self.datalayer,
             sender_id=sender_id,

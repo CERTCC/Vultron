@@ -305,7 +305,11 @@ _NODES: list[tuple[NodeBuild, tuple[ActKey, ...]]] = [
     (RecordParticipantAcceptanceNode, (CASE_ID, EMBARGO_ID, SENDER_ID)),
     (RecordParticipantRejectionNode, (CASE_ID, EMBARGO_ID, SENDER_ID)),
     (EmbargoTermsNotHeldNode, (CASE_ID, EMBARGO_ID)),
-    (PublishEmbargoProposerNode, (CASE_ID,)),
+    (PublishEmbargoProposerNode, (CASE_ID, SENDER_ID)),
+    (
+        lambda: PublishEmbargoProposerNode(executing_actor_proposes=True),
+        (CASE_ID,),
+    ),
 ]
 
 #: Every (node, required act key) pair: each key is left unseeded once, with

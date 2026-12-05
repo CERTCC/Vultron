@@ -68,7 +68,8 @@ _WITHDRAW_SEMANTIC_TYPE = MessageSemantics.WITHDRAW_FROM_EMBARGO_ON_CASE.value
 def _answer_arms(
     name: str,
     case_id: str,
-    lifecycle_node: py_trees.behaviour.Behaviour,
+    lifecycle_node: _EmbargoLifecycleNode,
+    keys: Mapping[ActKey, object],
     semantic_type: str,
     result_out: dict[str, object],
     activity_builder: EmbargoActivityBuilder,
@@ -88,8 +89,9 @@ def _answer_arms(
     commits the act's entry (carrying any register step), then one
     CASE_MANAGER entry per consent row the decision changes, and applies them
     by copying.  *lifecycle_node* is a lifecycle node built with
-    *result_out*, where it leaves the decision, already ``deciding()`` and
-    seeded with its keys (:func:`_deciding`).
+    *result_out*, where it leaves the decision; the arm makes it decide only
+    and seeds it with the act's *keys* (:func:`_deciding`), so no caller can
+    leave it writing state the ledger has not committed.
     *ends_embargo_after_disclosure* is passed to :func:`_decision_arms`.
     """
     commit = CommitEmbargoDecisionNode(
@@ -101,7 +103,7 @@ def _answer_arms(
         name,
         case_id,
         [
-            lifecycle_node,
+            _deciding(lifecycle_node, keys),
             with_case_id(commit, case_id),
         ],
         result_out,
@@ -199,10 +201,8 @@ def accept_embargo_trigger_bt(
         children=_answer_arms(
             "AcceptEmbargo",
             case_id,
-            _deciding(
-                AcceptEmbargoLifecycleNode(result_out=result_out),
-                {CASE_ID: case_id, EMBARGO_ID: embargo_id},
-            ),
+            AcceptEmbargoLifecycleNode(result_out=result_out),
+            {CASE_ID: case_id, EMBARGO_ID: embargo_id},
             _ACCEPT_SEMANTIC_TYPE,
             result_out,
             activity_builder,
@@ -283,7 +283,9 @@ def withdraw_embargo_trigger_bt(
                 case_id=case_id,
                 embargo_id=embargo_id,
                 result_out=result_out,
-            ).deciding(),
+            ),
+            # Its values are still constructor arguments (#6579).
+            {},
             _WITHDRAW_SEMANTIC_TYPE,
             result_out,
             activity_builder,
@@ -358,10 +360,8 @@ def reject_embargo_proposal_trigger_bt(
         children=_answer_arms(
             "RejectEmbargoProposal",
             case_id,
-            _deciding(
-                RejectEmbargoProposalLifecycleNode(result_out=result_out),
-                {CASE_ID: case_id, EMBARGO_ID: embargo_id},
-            ),
+            RejectEmbargoProposalLifecycleNode(result_out=result_out),
+            {CASE_ID: case_id, EMBARGO_ID: embargo_id},
             EMBARGO_PROPOSAL_REJECTION_SEMANTIC_TYPE,
             result_out,
             activity_builder,

@@ -450,7 +450,9 @@ class TestPublishEmbargoProposerNode:
         attributed_to: str | None,
     ) -> str:
         node = with_act_keys(
-            PublishEmbargoProposerNode(),
+            PublishEmbargoProposerNode(
+                executing_actor_proposes=sender is None
+            ),
             {
                 act_keys.SENDER_ID: sender,
                 act_keys.CASE_ID: CASE_ID,
@@ -512,7 +514,8 @@ class TestPublishEmbargoProposerNode:
     def test_with_no_sender_seeded_the_executing_actor_proposes(
         self, bt_scenario: BTTestScenario
     ) -> None:
-        """A trigger seeds no ``/sender_id``: its own actor is the proposer."""
+        """A trigger's node seeds no ``/sender_id`` and is built to name its
+        own actor as the proposer."""
         _seed_case(bt_scenario)
         assert self._published(bt_scenario, None, None) == MANAGER
 

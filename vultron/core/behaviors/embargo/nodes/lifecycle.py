@@ -249,7 +249,42 @@ class _EmbargoLifecycleNode(DataLayerActionWithPorts, StateWriteCapable):
         return Status.SUCCESS
 
 
-class ProposeEmbargoLifecycleNode(_EmbargoLifecycleNode):
+class _CaseEmbargoLifecycleNode(_EmbargoLifecycleNode):
+    """Shared frame: a lifecycle node about one embargo of one case.
+
+    The case is read from ``/case_id`` and the embargo from ``/embargo_id``
+    when the node starts (BTND-01-008); a subclass adds only its transition.
+    """
+
+    INPUT_PORTS: dict[str, PortInformation] = {
+        **_EmbargoLifecycleNode.INPUT_PORTS,
+        **act_key_ports(CASE_ID, EMBARGO_ID),
+    }
+
+    @classmethod
+    def _domain_port_remappings(cls) -> dict[str, str]:
+        return {
+            **super()._domain_port_remappings(),
+            **act_key_remappings(CASE_ID, EMBARGO_ID),
+        }
+
+    def __init__(
+        self,
+        result_out: dict[str, object],
+        name: str | None = None,
+    ) -> None:
+        super().__init__(result_out=result_out, name=name)
+
+    def initialise(self) -> None:
+        super().initialise()
+        self._case_id_value = act_value(self, CASE_ID, str)
+        self._embargo_id = act_value(self, EMBARGO_ID, str)
+
+    def _case_id(self) -> str:
+        return self._case_id_value
+
+
+class ProposeEmbargoLifecycleNode(_CaseEmbargoLifecycleNode):
     """Apply STRICT propose/counter-propose transition.
 
     The proposer is read from the ``embargo_proposer_id`` port an earlier
@@ -268,9 +303,9 @@ class ProposeEmbargoLifecycleNode(_EmbargoLifecycleNode):
     """
 
     INPUT_PORTS: dict[str, PortInformation] = {
-        **_EmbargoLifecycleNode.INPUT_PORTS,
+        **_CaseEmbargoLifecycleNode.INPUT_PORTS,
         **EMBARGO_PROPOSER_INPUT,
-        **act_key_ports(CASE_ID, EMBARGO_ID, EMBARGO),
+        **act_key_ports(EMBARGO),
     }
 
     @classmethod
@@ -278,7 +313,7 @@ class ProposeEmbargoLifecycleNode(_EmbargoLifecycleNode):
         return {
             **super()._domain_port_remappings(),
             **EMBARGO_PROPOSER_REMAPPING,
-            **act_key_remappings(CASE_ID, EMBARGO_ID, EMBARGO),
+            **act_key_remappings(EMBARGO),
         }
 
     def __init__(
@@ -291,8 +326,6 @@ class ProposeEmbargoLifecycleNode(_EmbargoLifecycleNode):
 
     def initialise(self) -> None:
         super().initialise()
-        self._case_id_value = act_value(self, CASE_ID, str)
-        self._embargo_id = act_value(self, EMBARGO_ID, str)
         self._embargo = optional_act_value(self, EMBARGO, EmbargoEvent)
 
     def _proposed_embargo(self) -> EmbargoEvent:
@@ -323,9 +356,6 @@ class ProposeEmbargoLifecycleNode(_EmbargoLifecycleNode):
             kind=RegisterStepKind.PROPOSE, embargo=self._proposed_embargo()
         )
 
-    def _case_id(self) -> str:
-        return self._case_id_value
-
     def _transition(
         self,
         lifecycle: EmbargoLifecycle,
@@ -340,7 +370,7 @@ class ProposeEmbargoLifecycleNode(_EmbargoLifecycleNode):
         )
 
 
-class AcceptEmbargoLifecycleNode(_EmbargoLifecycleNode):
+class AcceptEmbargoLifecycleNode(_CaseEmbargoLifecycleNode):
     """Record the executing actor's ``Accept(Invite(EmbargoEvent))``.
 
     The sender's own consent, the case owner's included (ADR-0122): it moves
@@ -349,33 +379,6 @@ class AcceptEmbargoLifecycleNode(_EmbargoLifecycleNode):
     case is read from ``/case_id`` and the embargo from ``/embargo_id``
     (BTND-01-008).
     """
-
-    INPUT_PORTS: dict[str, PortInformation] = {
-        **_EmbargoLifecycleNode.INPUT_PORTS,
-        **act_key_ports(CASE_ID, EMBARGO_ID),
-    }
-
-    @classmethod
-    def _domain_port_remappings(cls) -> dict[str, str]:
-        return {
-            **super()._domain_port_remappings(),
-            **act_key_remappings(CASE_ID, EMBARGO_ID),
-        }
-
-    def __init__(
-        self,
-        result_out: dict[str, object],
-        name: str | None = None,
-    ) -> None:
-        super().__init__(result_out=result_out, name=name)
-
-    def initialise(self) -> None:
-        super().initialise()
-        self._case_id_value = act_value(self, CASE_ID, str)
-        self._embargo_id = act_value(self, EMBARGO_ID, str)
-
-    def _case_id(self) -> str:
-        return self._case_id_value
 
     def _transition(
         self,
@@ -394,7 +397,7 @@ class AcceptEmbargoLifecycleNode(_EmbargoLifecycleNode):
         )
 
 
-class RejectEmbargoLifecycleNode(_EmbargoLifecycleNode):
+class RejectEmbargoLifecycleNode(_CaseEmbargoLifecycleNode):
     """Record the executing actor's ``Reject(Invite(EmbargoEvent))``.
 
     The sender's own consent, the case owner's included (MSM-07-004,
@@ -406,33 +409,6 @@ class RejectEmbargoLifecycleNode(_EmbargoLifecycleNode):
     case is read from ``/case_id`` and the embargo from ``/embargo_id``
     (BTND-01-008).
     """
-
-    INPUT_PORTS: dict[str, PortInformation] = {
-        **_EmbargoLifecycleNode.INPUT_PORTS,
-        **act_key_ports(CASE_ID, EMBARGO_ID),
-    }
-
-    @classmethod
-    def _domain_port_remappings(cls) -> dict[str, str]:
-        return {
-            **super()._domain_port_remappings(),
-            **act_key_remappings(CASE_ID, EMBARGO_ID),
-        }
-
-    def __init__(
-        self,
-        result_out: dict[str, object],
-        name: str | None = None,
-    ) -> None:
-        super().__init__(result_out=result_out, name=name)
-
-    def initialise(self) -> None:
-        super().initialise()
-        self._case_id_value = act_value(self, CASE_ID, str)
-        self._embargo_id = act_value(self, EMBARGO_ID, str)
-
-    def _case_id(self) -> str:
-        return self._case_id_value
 
     def _transition(
         self,

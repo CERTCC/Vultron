@@ -94,7 +94,10 @@ def _propose_arms(
             # The manager proposes its own terms: it is the proposer the
             # shared adjudication nodes read (CM-24-002).  A trigger names no
             # sender, so the node publishes the executing actor.
-            with_case_id(PublishEmbargoProposerNode(), case_id),
+            with_case_id(
+                PublishEmbargoProposerNode(executing_actor_proposes=True),
+                case_id,
+            ),
             CollectEmbargoInviteRecipientsNode(case_id=case_id),
             with_act_keys(
                 ProposeEmbargoLifecycleNode(result_out=result_out).deciding(),
