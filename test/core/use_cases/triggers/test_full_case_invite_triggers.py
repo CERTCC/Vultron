@@ -18,7 +18,7 @@ position, and fails closed until its ledger copy reaches the Invite's floor
 """
 
 from collections.abc import Iterator
-from typing import Never
+from typing import Never, cast
 
 import pytest
 
@@ -254,7 +254,7 @@ def test_reply_to_something_that_is_not_a_full_case_invite_is_refused(
     )
     archive_received(dl, stub_like)
 
-    with pytest.raises(VultronValidationError, match="full-case Invite"):
+    with pytest.raises(VultronValidationError, match="sets no ledger floor"):
         _run(
             use_case,
             request_class(actor_id=actor.id_, invite_id=stub_like.id_),
@@ -442,18 +442,24 @@ def test_reply_to_an_invite_never_received_is_not_found(
     assert dl.outbox_list() == []
 
 
+class _UntouchableStore:
+    """A store any use of which fails the test: ``_prepare()`` reads none."""
+
+    def __getattr__(self, name: str) -> Never:
+        raise AssertionError(f"_prepare() used the store: .{name}")
+
+
 @pytest.mark.spec("BT-25-009")
-def test_prepare_copies_the_request_and_loads_nothing(
-    participant: tuple[as_Service, SqliteDataLayer, str, str],
-) -> None:
+def test_prepare_copies_the_request_and_reads_nothing() -> None:
     """The Invite is the tree's to load (BT-25-009): ``_prepare()`` runs
-    with no trigger port to load it through."""
-    actor, dl, case_id, _genesis = participant
-    invite_id = f"{case_id}/invitations/full-0"
+    with no trigger port to load it through and a store that fails on any
+    use."""
+    actor_id = "https://example.org/actors/participant"
+    invite_id = "https://example.org/cases/c/invitations/full-0"
     use_case = SvcAcceptFullCaseInviteUseCase(
-        dl,
+        cast(SqliteDataLayer, _UntouchableStore()),
         AcceptFullCaseInviteTriggerRequest(
-            actor_id=actor.id_, invite_id=invite_id
+            actor_id=actor_id, invite_id=invite_id
         ),
         trigger_activity=None,
         clock=SystemClock(),
@@ -461,7 +467,7 @@ def test_prepare_copies_the_request_and_loads_nothing(
 
     use_case._prepare()
 
-    assert use_case._actor_id == actor.id_
+    assert use_case._actor_id == actor_id
     assert use_case._invite_id == invite_id
 
 

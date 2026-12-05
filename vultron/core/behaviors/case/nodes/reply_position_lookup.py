@@ -65,6 +65,15 @@ __all__ = ["FindHeldFullCaseInviteNode", "FindReplyLedgerPositionNode"]
 _INVITE_RESOURCE = "full-case Invite"
 
 
+def _not_a_full_case_invite(
+    invite_id: str, lacks: str
+) -> VultronValidationError:
+    """The 422 for a held activity that *lacks* what a full-case Invite has."""
+    return VultronValidationError(
+        f"'{invite_id}' is not a full-case Invite: it {lacks} (CM-11-031)"
+    )
+
+
 class FindHeldFullCaseInviteNode(ReceivedActivityLookupNode):
     """Publish the case and the floor of the full-case Invite this actor holds.
 
@@ -93,13 +102,14 @@ class FindHeldFullCaseInviteNode(ReceivedActivityLookupNode):
         except VultronNotFoundError as exc:
             return self._refuse(exc)
         floor = stored_invite_floor(held)
-        case_id = _as_id(getattr(held, "object_", None))
-        if floor is None or case_id is None:
+        if floor is None:
             return self._refuse(
-                VultronValidationError(
-                    f"'{invite_id}' is not a full-case Invite: it names no"
-                    " case or carries no ledger position (CM-11-031)"
-                )
+                _not_a_full_case_invite(invite_id, "sets no ledger floor")
+            )
+        case_id = _as_id(getattr(held, "object_", None))
+        if case_id is None:
+            return self._refuse(
+                _not_a_full_case_invite(invite_id, "names no case")
             )
         self._set_output(CASE_ID.name, case_id)
         self._set_output(INVITE_FLOOR.name, floor)

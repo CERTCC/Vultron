@@ -48,8 +48,10 @@ keyword ``sender_side_bt`` and the embargo trees take a builder through, is
 the tree's, never a site, and so is whatever only such a builder calls
 (:func:`~test.architecture._store_reach.tree_run_functions`).  Every other
 use — a load in ``_prepare``, in a ``key=`` lambda or a mapped function
-there, the port handed to a reader, or kept in a local the scan cannot
-follow — is a site.  A store handed to ``BTBridge``
+there, in a builder's decorator or default argument (which run where its
+``def`` does), a handed-on method also called through ``super()``, its
+class or ``getattr``, the port handed to a reader, or kept in a local the
+scan cannot follow — is a site.  A store handed to ``BTBridge``
 is never checked further, so a module that runs a second tree is not a
 site here: one tree per act is BT-25-001's rule, held by review.
 
@@ -374,6 +376,19 @@ _PKG = f"{_RULE.package}.fault"
             "class UC:\n"
             "    def __init__(self, dl, request):\n"
             "        self._dl = dl\n"
+            "    def _prepare(self):\n"
+            "        if self._dl is self._other or self._dl == None:\n"
+            "            raise RuntimeError('a store compared')\n",
+            [
+                "UC._prepare::self._dl == None",
+                "UC._prepare::self._dl is self._other",
+            ],
+            id="a-compare-with-anything-but-none-is-a-site",
+        ),
+        pytest.param(
+            "class UC:\n"
+            "    def __init__(self, dl, request):\n"
+            "        self._dl = dl\n"
             "    def _build_tree(self):\n"
             "        def _build(manager):\n"
             "            return self._dl.read(manager)\n"
@@ -581,6 +596,90 @@ _PORT_INIT = (
             ["UC._prepare._ping::self._trigger_activity.load"],
             id="a-call-cycle-hands-nothing-on",
         ),
+        pytest.param(
+            _PORT_INIT + "    def _ping(self, n):\n"
+            "        return self._pong(n) if n else self._trigger_activity.load(n)\n"
+            "    def _pong(self, n):\n"
+            "        return self._ping(n - 1)\n",
+            ["UC._ping::self._trigger_activity.load"],
+            id="a-cycle-only-its-own-members-call-is-not-the-trees",
+        ),
+        pytest.param(
+            _PORT_INIT + "    @property\n"
+            "    def _build(self):\n"
+            "        return self._trigger_activity.load(self._id)\n"
+            "    def _build_tree(self):\n"
+            "        return sender_side_bt(activity_builder=self._build)\n",
+            ["UC._build::self._trigger_activity.load"],
+            id="a-property-handed-on-runs-before-the-run",
+        ),
+        pytest.param(
+            _PORT_INIT + "    def _prepare(self):\n"
+            "        if self._trigger_activity == None:\n"
+            "            raise RuntimeError('no port')\n",
+            ["UC._prepare::self._trigger_activity == None"],
+            id="an-equality-compare-is-no-presence-check",
+        ),
+        pytest.param(
+            _PORT_INIT + "    def _build_tree(self):\n"
+            "        @wrap(self._trigger_activity.load(self._id))\n"
+            "        def _build(manager):\n"
+            "            return [manager]\n"
+            "        return sender_side_bt(activity_builder=_build)\n",
+            ["UC._build_tree::self._trigger_activity.load"],
+            id="a-builders-decorator-runs-before-the-run",
+        ),
+        pytest.param(
+            _PORT_INIT + "    def _build_tree(self):\n"
+            "        def _build(manager, held=self._trigger_activity.load(self._id)):\n"
+            "            return [manager]\n"
+            "        return sender_side_bt(activity_builder=_build)\n",
+            ["UC._build_tree::self._trigger_activity.load"],
+            id="a-builders-default-runs-before-the-run",
+        ),
+        pytest.param(
+            _PORT_INIT + "    def _build(self, manager):\n"
+            "        return self._trigger_activity.offer(manager)\n"
+            "    def _build_tree(self):\n"
+            "        return sender_side_bt(activity_builder=self._build)\n"
+            "class Sub(UC):\n"
+            "    def _prepare(self):\n"
+            "        self._built = super()._build(self._m)\n",
+            ["UC._build::self._trigger_activity.offer"],
+            id="a-handed-method-also-called-through-super",
+        ),
+        pytest.param(
+            _PORT_INIT + "    def _build(self, manager):\n"
+            "        return self._trigger_activity.offer(manager)\n"
+            "    def _build_tree(self):\n"
+            "        return sender_side_bt(activity_builder=self._build)\n"
+            "    def _prepare(self):\n"
+            "        self._built = getattr(self, '_build')(self._m)\n",
+            ["UC._build::self._trigger_activity.offer"],
+            id="a-handed-method-also-called-through-getattr",
+        ),
+        pytest.param(
+            _PORT_INIT + "    def _build(self, manager):\n"
+            "        return self._trigger_activity.offer(manager)\n"
+            "    def _build_tree(self):\n"
+            "        return sender_side_bt(activity_builder=self._build)\n"
+            "    def _prepare(self):\n"
+            "        self._built = type(self)._build(self, self._m)\n",
+            ["UC._build::self._trigger_activity.offer"],
+            id="a-handed-method-also-called-through-its-class",
+        ),
+        pytest.param(
+            "def _now(activity_builder):\n"
+            "    return activity_builder('manager')\n"
+            + _PORT_INIT
+            + "    def _build_tree(self):\n"
+            "        def _build(manager):\n"
+            "            return self._trigger_activity.offer(manager)\n"
+            "        self._built = _now(activity_builder=_build)\n"
+            "        return sender_side_bt(activity_builder=_build)\n",
+            ["UC._build_tree._build::self._trigger_activity.offer"],
+            id="handed-to-a-helper-in-the-scan-that-runs-it-at-once",
+        ),
     ],
 )
 def test_port_detector(source: str, expected: list[str]) -> None:
@@ -590,3 +689,62 @@ def test_port_detector(source: str, expected: list[str]) -> None:
         f"{use.function}::{use.shown}"
         for use in store_uses(_corpus.parse_inline(source), _PKG, _PORT_RULE)
     ] == expected
+
+
+@pytest.mark.spec("BT-25-009")
+def test_a_module_helper_another_module_calls_before_the_run_is_a_site() -> (
+    None
+):
+    """A helper the tree runs in its own module, imported and called before
+    the run in another, runs outside the tree."""
+    helper = _corpus.parse_inline(
+        "def _offer(trigger_activity, manager):\n"
+        "    return trigger_activity.offer(manager)\n"
+        + _PORT_INIT
+        + "    def _build_tree(self):\n"
+        "        def _build(manager):\n"
+        "            return _offer(self._trigger_activity, manager)\n"
+        "        return sender_side_bt(activity_builder=_build)\n"
+    )
+    caller = _corpus.parse_inline(
+        f"from {_PKG} import _offer\n"
+        + _PORT_INIT
+        + "    def _prepare(self):\n"
+        "        self._built = _offer(self._trigger_activity, self._m)\n"
+    )
+    trees = [helper, caller]
+    tree_run = tree_run_functions(trees, _PORT_RULE.builders)
+    assert [
+        f"{use.function}::{use.shown}"
+        for use in store_uses(
+            helper,
+            _PKG,
+            _PORT_RULE,
+            definitions=definitions_in(trees),
+            tree_run=tree_run,
+        )
+    ] == ["_offer::trigger_activity.offer"]
+    assert store_uses(helper, _PKG, _PORT_RULE) == []
+
+
+@pytest.mark.spec("BT-25-009")
+def test_the_tree_runs_what_is_nested_in_a_function_it_runs() -> None:
+    """A builder's nested function and lambda are the tree's; a lambda in a
+    builder's default argument runs where the builder's ``def`` does."""
+    tree = _corpus.parse_inline(
+        _PORT_INIT + "    def _build_tree(self):\n"
+        "        def _build(manager, pick=lambda m: m):\n"
+        "            def _inner():\n"
+        "                return manager\n"
+        "            return [_inner(), (lambda: manager)()]\n"
+        "        return sender_side_bt(activity_builder=_build)\n"
+    )
+    run = tree_run_functions([tree], _PORT_RULE.builders)
+    named = sorted(
+        fn.name
+        for fn in run
+        if isinstance(fn, (ast.FunctionDef, ast.AsyncFunctionDef))
+    )
+    lambdas = [ast.unparse(fn) for fn in run if isinstance(fn, ast.Lambda)]
+    assert named == ["_build", "_inner"]
+    assert lambdas == ["lambda: manager"]

@@ -191,14 +191,25 @@ def _enclosing_function(
 
 
 def _qualified_name(node: ast.AST, parents: dict[ast.AST, ast.AST]) -> str:
-    """The dotted name of the classes and functions *node* is nested in."""
+    """The dotted name of the classes and functions *node* runs in.
+
+    A function's decorators and default arguments run where its ``def``
+    does (:func:`_runs_in`), so that function is not named.
+    """
     names: list[str] = []
+    path: list[ast.AST] = [node]
     current = parents.get(node)
     while current is not None:
-        if isinstance(
-            current, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)
+        if isinstance(current, ast.ClassDef) or (
+            isinstance(current, (ast.FunctionDef, ast.AsyncFunctionDef))
+            and _evaluated_at_def(current).isdisjoint(path)
         ):
             names.append(current.name)
+        if isinstance(
+            current, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda)
+        ):
+            path = []
+        path.append(current)
         current = parents.get(current)
     return ".".join(reversed(names))
 
@@ -313,42 +324,104 @@ def _is_accessor(fn: _Function) -> bool:
     )
 
 
+def _evaluated_at_def(fn: _Function) -> frozenset[ast.AST]:
+    """The parts of *fn* evaluated where its ``def`` (or ``lambda``) runs,
+    not when it is called: its decorators and default arguments."""
+    args = fn.args
+    parts: list[ast.AST] = [
+        *args.defaults,
+        *(d for d in args.kw_defaults if d is not None),
+    ]
+    if not isinstance(fn, ast.Lambda):
+        parts += fn.decorator_list
+    return frozenset(parts)
+
+
+def _runs_in(
+    node: ast.AST, parents: dict[ast.AST, ast.AST]
+) -> _Function | None:
+    """The function a call of which runs *node*, or ``None`` at module level.
+
+    That is the innermost function *node* sits in, except that a function's
+    decorators and default arguments run where its ``def`` statement does,
+    so in the function around it.
+    """
+    path: list[ast.AST] = [node]
+    current = parents.get(node)
+    while current is not None:
+        if isinstance(
+            current, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda)
+        ):
+            if _evaluated_at_def(current).isdisjoint(path):
+                return current
+            path = []
+        path.append(current)
+        current = parents.get(current)
+    return None
+
+
 def _inside(
     node: ast.AST,
     parents: dict[ast.AST, ast.AST],
     runs: Callable[[_Function], bool],
 ) -> bool:
-    """Whether *node* is, or is nested in, a function *runs* accepts."""
+    """Whether *node* is, or runs in, a function *runs* accepts, or in one
+    nested in such a function."""
     fn = (
         node
         if isinstance(
             node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda)
         )
-        else _enclosing_function(node, parents)
+        else _runs_in(node, parents)
     )
     while fn is not None:
         if runs(fn):
             return True
-        fn = _enclosing_function(fn, parents)
+        fn = _runs_in(fn, parents)
     return False
 
 
 type _Parents = dict[ast.AST, ast.AST]
 
 #: A name's reference, with the parents of the module it is in.
-type _Reference = tuple[ast.expr, _Parents]
+type _Reference = tuple[ast.AST, _Parents]
 
 
-def _references(
+def _imported_as(tree: ast.AST, name: str) -> frozenset[str]:
+    """The local names *tree* imports a function called *name* under."""
+    return frozenset(
+        alias.asname or alias.name
+        for node in ast.walk(tree)
+        if isinstance(node, ast.ImportFrom)
+        for alias in node.names
+        if alias.name == name
+    )
+
+
+def _getattr_name(node: ast.AST) -> str | None:
+    """The attribute name ``getattr(<object>, "<name>", ...)`` looks up."""
+    if (
+        isinstance(node, ast.Call)
+        and isinstance(node.func, ast.Name)
+        and node.func.id == "getattr"
+        and len(node.args) >= 2
+        and isinstance(node.args[1], ast.Constant)
+        and isinstance(node.args[1].value, str)
+    ):
+        return node.args[1].value
+    return None
+
+
+type _ByName = dict[str, list[ast.AST]]
+
+
+def _named_functions(
     modules: list[tuple[ast.AST, _Parents]],
-) -> dict[ast.AST, list[_Reference]]:
-    """Each named function of *modules*, with every reference to its name.
-
-    A method is referenced as ``self.<name>`` in any module, a module-level
-    function by its bare name in its own module, and a nested function by
-    its bare name in the function it is nested in.
-    """
-    methods: dict[str, list[ast.AST]] = {}
+) -> tuple[_ByName, _ByName, dict[ast.AST, list[_Reference]]]:
+    """The methods and module-level functions of *modules* by name, and
+    each named function with the bare-name references in its own scope."""
+    methods: _ByName = {}
+    module_level: _ByName = {}
     found: dict[ast.AST, list[_Reference]] = {}
     for tree, parents in modules:
         for fn in ast.walk(tree):
@@ -358,7 +431,10 @@ def _references(
             if _is_method(fn, parents):
                 methods.setdefault(fn.name, []).append(fn)
                 continue
-            scope = _enclosing_function(fn, parents) or tree
+            scope = _enclosing_function(fn, parents)
+            if scope is None:
+                module_level.setdefault(fn.name, []).append(fn)
+                scope = tree
             found[fn] = [
                 (name, parents)
                 for name in ast.walk(scope)
@@ -366,13 +442,53 @@ def _references(
                 and isinstance(name.ctx, ast.Load)
                 and name.id == fn.name
             ]
-    for _, parents in modules:
+    return methods, module_level, found
+
+
+def _referenced(
+    node: ast.AST,
+    methods: _ByName,
+    module_level: _ByName,
+    imported: dict[str, str],
+) -> list[ast.AST]:
+    """The methods and module-level functions *node* refers to by name."""
+    if isinstance(node, ast.Attribute) and isinstance(node.ctx, ast.Load):
+        return [*methods.get(node.attr, []), *module_level.get(node.attr, [])]
+    if (looked_up := _getattr_name(node)) is not None:
+        return methods.get(looked_up, [])
+    if (
+        isinstance(node, ast.Name)
+        and isinstance(node.ctx, ast.Load)
+        and node.id in imported
+    ):
+        return module_level[imported[node.id]]
+    return []
+
+
+def _references(
+    modules: list[tuple[ast.AST, _Parents]],
+) -> dict[ast.AST, list[_Reference]]:
+    """Each named function of *modules*, with every reference to its name.
+
+    A method is referenced through any object (``self.<name>``,
+    ``super().<name>``, ``type(self).<name>``, ``<Class>.<name>``) or by
+    ``getattr(<object>, "<name>")`` in any module.  A module-level function
+    is referenced by its bare name in its own module, by the name another
+    module imports it under, and as ``<module>.<name>`` anywhere.  A nested
+    function is referenced by its bare name in the function it is nested
+    in.  A name two functions share is a reference to both, which can only
+    make a function count as run outside the tree.
+    """
+    methods, module_level, found = _named_functions(modules)
+    for tree, parents in modules:
+        imported = {
+            local: name
+            for name in module_level
+            for local in _imported_as(tree, name)
+        }
         for node in parents:
-            if isinstance(node, ast.Attribute) and _is_self_attr(
-                node, frozenset(methods)
-            ):
-                for fn in methods[node.attr]:
-                    found[fn].append((node, parents))
+            for fn in _referenced(node, methods, module_level, imported):
+                found[fn].append((node, parents))
     return found
 
 
@@ -384,14 +500,18 @@ def tree_run_functions(
     A builder a node calls, such as the activity builder a trigger hands
     ``sender_side_bt``, runs inside the tree, so what it reads and writes is
     the tree's.  A function is handed on when it is the value of a keyword
-    argument named in *builders* (``activity_builder=_build``).  The tree
-    runs a function nested in one it runs, and a function every reference
-    to which hands it on or calls it from a function the tree runs; a
-    lambda only when it is handed on itself.  Any other reference — a call
-    in ``_prepare``, a ``key=`` or ``map`` argument, a lambda called on the
-    spot — runs it outside the tree, and so do a property, a function
-    nothing names (``execute``) and a template hook the base calls itself
-    (``_prepare``, ``_build_tree``).  A call cycle hands nothing on.
+    argument named in *builders* (``activity_builder=_build``) of a call to
+    a function the scanned modules do not define: one they define may call
+    the builder at once.  The tree runs a function nested in one it runs,
+    and a function every reference to which (:func:`_references`) hands it
+    on or calls it from a function the tree runs; a lambda only when it is
+    handed on itself.  Any other reference — a call in ``_prepare``, a
+    ``key=`` or ``map`` argument, a lambda called on the spot, a
+    ``super()`` or ``getattr`` call — runs it outside the tree, and so do a
+    property, a function nothing names (``execute``) and a template hook the
+    base calls itself (``_prepare``, ``_build_tree``).  A function's
+    decorators and default arguments run where its ``def`` does
+    (:func:`_runs_in`).  A call cycle hands nothing on.
     """
     modules = [(tree, parents_of(tree)) for tree in trees]
     references = _references(modules)
@@ -401,14 +521,28 @@ def tree_run_functions(
         for fn in ast.walk(tree)
         if isinstance(fn, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda))
     }
+    defined = frozenset(
+        fn.name
+        for fn in parents_of_fn
+        if isinstance(fn, (ast.FunctionDef, ast.AsyncFunctionDef))
+    )
     verdicts: dict[ast.AST, bool] = {}
+
+    def to_the_scan(func: ast.expr) -> bool:
+        """Whether *func* names a function the scanned modules define."""
+        return (isinstance(func, ast.Name) and func.id in defined) or (
+            isinstance(func, ast.Attribute) and func.attr in defined
+        )
 
     def handed_on(node: ast.AST, parents: _Parents) -> bool:
         keyword = parents.get(node)
+        call = parents.get(keyword) if keyword is not None else None
         return (
             isinstance(keyword, ast.keyword)
             and keyword.value is node
             and keyword.arg in builders
+            and isinstance(call, ast.Call)
+            and not to_the_scan(call.func)
         )
 
     def runs(fn: _Function) -> bool:
@@ -416,7 +550,7 @@ def tree_run_functions(
             return verdicts[fn]
         verdicts[fn] = False  # a call cycle hands nothing on
         parents = parents_of_fn[fn]
-        outer = _enclosing_function(fn, parents)
+        outer = _runs_in(fn, parents)
         if outer is not None and runs(outer):
             verdict = True
         elif isinstance(fn, ast.Lambda):
