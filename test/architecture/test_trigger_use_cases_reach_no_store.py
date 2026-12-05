@@ -14,25 +14,36 @@
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
 """A trigger use case sets up its tree and hands it and the store to the bridge.
 
-The rule (BT-25-009, ADR-0195, ADR-0207): a trigger use case reads no store
-outside its tree.  What its request names by id — the executing actor, the
-case, a stored object — is found by a lookup node at the front of the tree
+The rule (BT-15-001, BT-25-009, ADR-0195, ADR-0207): a trigger use case
+neither reads nor writes the store outside its tree.  What its request names
+by id — the executing actor, the case, a stored object — is found by a lookup
+node at the front of the tree
 (:mod:`vultron.core.behaviors.trigger_lookups`); the driving adapter has
-already promoted the request's references to full ids (ADR-0032).
+already promoted the request's references to full ids (ADR-0032).  What it
+stores — a report it authors, a peer it names — is written by a node of the
+tree, after the lookups, so a request they refuse writes nothing.
 
 The scan is :mod:`test.architecture._store_reach`'s, shared with the
 received-side check, under :data:`_RULE`: a store under
 ``vultron/core/use_cases/triggers/`` may be kept, handed to ``BTBridge`` (the
 runner, in ``_base/bt.py``), to ``super().__init__``, or to a callable defined
 in the scanned modules whose own store parameters are checked in turn.  Every
-other use is a site.  ``_helpers.py`` is not scanned: it is the triggers'
-reading library, so a store handed to one of its readers is a site of the
-caller, never of the helper.  The request models (``requests/``,
-``request_bodies/``) hold no store.
+other use is a site: a read, a write (``create``, ``save``, ``delete``,
+``transaction`` …), the store kept under a local alias, or the store handed to
+a helper outside the scan, which may write through it.  ``_helpers.py`` is not
+scanned: it is the triggers' reading library, so a store handed to one of its
+readers is a site of the caller, never of the helper.  The request models
+(``requests/``, ``request_bodies/``) hold no store.  A node a trigger module
+defines writes through the store its run carries, not a store parameter, so
+its writes are the tree's.
 
-Store *writes* are not this check's: moving a trigger's writes into its tree
-is #6607's, which adds its own check (AC-1 there), so a write method called on
-a store is left to it (:data:`_WRITES`).
+The scan follows the store, so two things are out of its reach.  A call on
+the TriggerActivityPort writes through the adapter's own store, and is a site
+of no trigger: the port is handed to the bridge, and its builders are called
+from closures a node runs, which no scan of names can tell from a call made
+outside the tree.  A store handed to ``BTBridge`` is never checked further,
+so a module that runs a second tree is not a site here: one tree per act is
+BT-25-001's rule, held by review.
 
 :data:`KNOWN_TRIGGER_STORE_REACHES` lists the sites still to convert, each
 tagged with the Task that converts it, and only those Tasks may own one
@@ -64,29 +75,10 @@ _TRIGGERS_ROOT = (
 #: library and the request models.
 _NOT_SCANNED = ("_helpers.py", "requests", "request_bodies")
 
-#: The store methods that write; #6607 owns moving them into the tree.
-_WRITES = frozenset(
-    {
-        "clear_all",
-        "clear_table",
-        "create",
-        "delete",
-        "inbox_append",
-        "inbox_pop",
-        "outbox_append",
-        "outbox_pop",
-        "save",
-        "save_if_unchanged",
-        "save_many",
-        "update",
-    }
-)
-
 #: A trigger use case hands its store to the bridge, which runs its tree.
 _RULE = StoreRule(
     package="vultron.core.use_cases.triggers",
     runner="BTBridge",
-    unchecked_methods=_WRITES,
 )
 
 #: The Tasks that convert the remaining sites (Epic #6549).
@@ -145,6 +137,7 @@ def sites() -> set[str]:
     return _site_keys(modules)
 
 
+@pytest.mark.spec("BT-15-001")
 @pytest.mark.spec("BT-25-009")
 def test_no_trigger_use_case_reaches_the_store_outside_its_tree(
     sites: set[str],
@@ -154,8 +147,9 @@ def test_no_trigger_use_case_reaches_the_store_outside_its_tree(
     assert not new, (
         "trigger use cases reaching the store outside their tree: find the"
         " value with a lookup node at the front of the tree (BT-25-009,"
-        " vultron/core/behaviors/trigger_lookups.py) instead of adding an"
-        " entry:\n" + "\n".join(f"  {s}" for s in new)
+        " vultron/core/behaviors/trigger_lookups.py), and make each write a"
+        " node of the tree (BT-15-001), instead of adding an entry:\n"
+        + "\n".join(f"  {s}" for s in new)
     )
 
 
@@ -246,8 +240,56 @@ _PKG = f"{_RULE.package}.fault"
             "        self._dl = dl\n"
             "    def _prepare(self):\n"
             "        self._dl.create(self._record)\n",
+            ["UC._prepare::self._dl.create"],
+            id="a-write-before-the-run",
+        ),
+        pytest.param(
+            "class UC:\n"
+            "    def __init__(self, dl, request):\n"
+            "        self._dl = dl\n"
+            "    def _handle_result(self):\n"
+            "        with self._dl.transaction():\n"
+            "            pass\n",
+            ["UC._handle_result::self._dl.transaction"],
+            id="a-transaction-after-the-run",
+        ),
+        pytest.param(
+            "def _record(dl, record):\n"
+            "    dl.save(record)\n"
+            "class UC:\n"
+            "    def __init__(self, dl, request):\n"
+            "        self._dl = dl\n"
+            "    def _prepare(self):\n"
+            "        _record(self._dl, self._record)\n",
+            ["_record::dl.save"],
+            id="a-write-through-a-helper-in-the-package",
+        ),
+        pytest.param(
+            "from vultron.core.services.records import store_record\n"
+            "class UC:\n"
+            "    def __init__(self, dl, request):\n"
+            "        self._dl = dl\n"
+            "    def _prepare(self):\n"
+            "        store_record(self._dl, self._record)\n",
+            ["UC._prepare::store_record(self._dl, self._record)"],
+            id="a-write-through-a-helper-outside-the-scan",
+        ),
+        pytest.param(
+            "class UC:\n"
+            "    def __init__(self, dl, request):\n"
+            "        self._dl = dl\n"
+            "    def _prepare(self):\n"
+            "        store = self._dl\n"
+            "        store.delete(self._id)\n",
+            ["UC._prepare::store = self._dl"],
+            id="a-write-through-a-local-alias",
+        ),
+        pytest.param(
+            "class _Leaf(Node):\n"
+            "    def update(self):\n"
+            "        self.datalayer.save(self._record)\n",
             [],
-            id="a-write-is-left-to-6607",
+            id="a-node-writes-through-its-run",
         ),
         pytest.param(
             "class _Leaf(Node):\n"

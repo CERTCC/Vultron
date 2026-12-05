@@ -29,6 +29,7 @@ from datetime import datetime, timedelta
 from typing import Any, LiteralString, Never, cast
 from unittest.mock import MagicMock
 
+import py_trees
 import pytest
 from py_trees.common import Status
 from pydantic import ValidationError
@@ -74,7 +75,11 @@ from vultron.adapters.outbox_sealed_body import read_sealed_body
 from vultron.config.actor import ActorConfig
 from vultron.core.behaviors.bridge import BTExecutionResult
 from vultron.core.behaviors.call_out.backend import CallOutBackend
+from vultron.core.behaviors.call_out.capabilities.actor_resolution import (
+    RESOLVED_ACTOR_KEY,
+)
 from vultron.core.behaviors.call_out.nodes import AlwaysFail
+from vultron.core.models.actor import CoreActor
 from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.case_participant import CaseParticipant
 from vultron.core.models.use_case_result import (
@@ -621,6 +626,41 @@ class TestSvcInviteActorToCaseUseCase:
         assert dl.outbox_list() == []
 
     @pytest.mark.spec("AKM-05-001")
+    @pytest.mark.spec("CM-17-007")
+    def test_an_invite_a_guard_refuses_records_no_invitee(self) -> None:
+        """The tree records the invitee only after its guards pass.
+
+        An Invite from an actor that is not the Case Owner is refused
+        (CM-17-007), so the invitee is not recorded as a peer it knows.
+        """
+        actor, dl = _make_actor_dl("Coordinator")
+        missing_id = "https://example.org/actors/not-recorded"
+        case = _make_case_with_case_manager(
+            dl, CASE_OWNER_ID, _CASE_MANAGER_ID
+        )
+        request = InviteActorToCaseTriggerRequest(
+            actor_id=actor.id_,
+            case_id=case.id_,
+            invitee_id=missing_id,
+            roles=[CVDRole.VENDOR],
+        )
+
+        with pytest.raises(VultronValidationError, match="CM-17-007"):
+            run_in_act(
+                SvcInviteActorToCaseUseCase(
+                    dl,
+                    request,
+                    trigger_activity=TriggerActivityAdapter(dl),
+                    sync_port=SyncActivityAdapter(dl),
+                    wire_render_port=As2WireRenderAdapter(),
+                    clock=SystemClock(),
+                )
+            )
+
+        assert dl.read(missing_id) is None
+        assert dl.outbox_list() == []
+
+    @pytest.mark.spec("AKM-05-001")
     def test_invite_proceeds_when_invitee_not_in_dl(
         self, caplog: pytest.LogCaptureFixture
     ) -> None:
@@ -684,16 +724,11 @@ class TestSvcInviteActorToCaseUseCase:
         Two layers refuse: an id that is not a URI at all never builds a
         request, because the request derives from the ``UriString``-typed body
         model (validate at the edge, ADR-0032); a URI-shaped id that is not
-        deliverable is refused by the use case.
+        deliverable is refused by the use case's tree, after its lookups and
+        guards, so the inviter is the Case Owner of a case it holds.
         """
         actor, dl = _make_actor_dl("Coordinator")
-        case = make(
-            as_VulnerabilityCase,
-            attributed_to=actor.id_,
-            name="Test Case",
-            content="Content",
-        )
-        dl.create(case)
+        case = _make_case_with_case_manager(dl, actor.id_, _CASE_MANAGER_ID)
 
         if refused_by_model:
             with pytest.raises(ValidationError, match="must be a URI"):
@@ -1697,6 +1732,58 @@ class TestSvcSuggestActorToCaseUseCase:
         # No WARNING with the default DETERMINISTIC bundle (AlwaysSucceed)
         assert "actor resolution returned" not in caplog.text
 
+    @pytest.mark.spec("BTND-03-021")
+    def test_a_record_an_earlier_writer_left_is_never_stored(self) -> None:
+        """The trigger clears ``resolved_actor`` for its run, so a *yes* with
+        no record keeps the minimal peer, not a record another writer left
+        on the blackboard."""
+        from vultron.core.behaviors.call_out.answer import CallOutAnswer
+        from vultron.core.behaviors.call_out.bundles.actor_resolution import (
+            ActorResolutionCallOutBundle,
+        )
+
+        class _YesWithoutRecord(CallOutBackend):
+            def answer(self) -> CallOutAnswer:
+                return CallOutAnswer.yes()
+
+        actor, dl = _make_actor_dl("Coordinator")
+        case_actor, _ = _make_actor_dl("Case Actor")
+        dl.create(case_actor)
+        case = _make_case_with_case_manager(dl, CASE_OWNER_ID, case_actor.id_)
+        ghost = "https://example.org/actors/ghost"
+        stale = py_trees.blackboard.Client(name="stale-writer")
+        stale.register_key(RESOLVED_ACTOR_KEY, py_trees.common.Access.WRITE)
+        # A well-typed record of the peer itself: only the clear keeps it
+        # out of the store, not the wrong-type check (BTND-03-021).
+        stale.set(
+            RESOLVED_ACTOR_KEY,
+            make(CoreActor, id_=ghost, name="Stale"),
+        )
+        try:
+            run_in_act(
+                SvcSuggestActorToCaseUseCase(
+                    dl,
+                    SuggestActorToCaseTriggerRequest(
+                        actor_id=actor.id_,
+                        case_id=case.id_,
+                        suggested_actor_id=ghost,
+                    ),
+                    trigger_activity=TriggerActivityAdapter(dl),
+                    sync_port=SyncActivityAdapter(dl),
+                    wire_render_port=As2WireRenderAdapter(),
+                    call_out=ActorResolutionCallOutBundle(
+                        resolve_actor_factory=_YesWithoutRecord
+                    ),
+                    clock=SystemClock(),
+                )
+            )
+        finally:
+            stale.unregister_key(RESOLVED_ACTOR_KEY, clear=True)
+
+        recorded = dl.read(ghost)
+        assert recorded is not None
+        assert getattr(recorded, "name", None) != "Stale"
+
     @pytest.mark.parametrize(
         ("bad_id", "refused_by_model"),
         [
@@ -1753,14 +1840,13 @@ class TestSvcSuggestActorToCaseUseCase:
 
     @pytest.mark.spec("AKM-05-001")
     @pytest.mark.spec("BT-25-009")
-    def test_a_suggestion_for_a_case_not_held_still_records_the_named_peer(
+    def test_a_suggestion_for_a_case_not_held_records_no_peer(
         self,
     ) -> None:
-        """The case is a lookup in the tree, so the peer is recorded first.
+        """The tree records the named actor only after its lookups pass.
 
-        The named actor is recorded in ``_prepare()`` until #6607 moves that
-        write into the tree, behind the lookups.  A suggestion for a case
-        this store does not hold is refused, and the record stays.
+        A suggestion for a case this store does not hold is refused by the
+        case lookup, so the named actor is not recorded.
         """
         actor, dl = _make_actor_dl("Coordinator")
         named = "https://example.org/actors/named-peer"
@@ -1783,7 +1869,7 @@ class TestSvcSuggestActorToCaseUseCase:
                 )
             )
 
-        assert dl.read(named) is not None
+        assert dl.read(named) is None
         assert dl.outbox_list() == []
 
     @pytest.mark.spec("CM-17-007")
@@ -2401,15 +2487,13 @@ class TestSvcOfferCaseOwnershipTransferUseCase:
 
     @pytest.mark.spec("AKM-05-001")
     @pytest.mark.spec("BT-25-009")
-    def test_an_offer_a_lookup_refuses_still_records_the_transferee(
+    def test_an_offer_a_lookup_refuses_records_no_transferee(
         self,
     ) -> None:
-        """The transferee is recorded before the tree's lookups refuse it.
+        """The tree records the transferee only after its lookups pass.
 
-        The record is written in ``_prepare()`` until #6607 moves that write
-        into the tree, behind the lookups, so an Offer to an actor off the
-        roster is refused (CM-21-021) and the transferee stays recorded as a
-        peer this actor knows.
+        An Offer to an actor off the roster is refused (CM-21-021), so the
+        transferee is not recorded as a peer this actor knows.
         """
         owner, dl = _make_actor_dl("Vendor")
         transferee_id = "https://example.org/actors/off-roster-transferee"
@@ -2418,7 +2502,7 @@ class TestSvcOfferCaseOwnershipTransferUseCase:
         with pytest.raises(VultronValidationError, match="CM-21-021"):
             _offer_ownership(dl, owner, case, transferee_id)
 
-        assert dl.read(transferee_id) is not None
+        assert dl.read(transferee_id) is None
         assert dl.outbox_list() == []
 
     @pytest.mark.spec("CM-21-021")
@@ -2621,8 +2705,9 @@ class TestSvcOfferCaseOwnershipTransferUseCase:
         under per-actor storage that node's record is in *its* store (ADR-0073
         decision 5) — so the old 404 refused exactly the transfers the protocol
         exists to support. Same defect as the invite and recommend paths; all
-        three share ``_record_named_peer`` with the ActorResolutionCallOutBundle
-        seam. With DETERMINISTIC (AlwaysSucceed), no WARNING fires (AKM-05-016).
+        three record it through ``SvcNamedPeerTriggerBase`` and the
+        ActorResolutionCallOutBundle seam. With DETERMINISTIC (AlwaysSucceed),
+        no WARNING fires (AKM-05-016).
         """
         owner, dl = _make_actor_dl("Vendor")
         missing_id = "https://example.org/actors/nobody"
@@ -3486,15 +3571,15 @@ class TestActorResolutionCallOut:
         ] == []
 
     @pytest.mark.spec("BT-18-011")
-    def test_running_backend_degrades_gracefully(
-        self, caplog: pytest.LogCaptureFixture
+    @pytest.mark.spec("BTND-09-004")
+    def test_running_backend_fails_the_trigger_as_an_internal_error(
+        self,
     ) -> None:
-        """A RUNNING backend violates BT-18-011; this procedural path degrades.
+        """A RUNNING backend violates BT-18-011, and the trigger says so.
 
-        The guard rejects a RUNNING return by raising CallOutContractError. In
-        this single-tick, non-BT path there is no tree to busy-loop, so the
-        request must not crash: it records a minimal peer (as with any other
-        non-SUCCESS) and surfaces the offending backend via a WARNING.
+        The guard rejects a RUNNING return by raising CallOutContractError.
+        The peer is recorded in the trigger's own tree, so that fault is the
+        tree's, an internal error: nothing is recorded and nothing queued.
         """
         from py_trees.common import Status
 
@@ -3520,9 +3605,8 @@ class TestActorResolutionCallOut:
             invitee_id=missing_id,
             roles=[CVDRole.VENDOR],
         )
-        with caplog.at_level(logging.WARNING):
-            # Must NOT raise CallOutContractError out of the use case.
-            result = run_in_act(
+        with pytest.raises(VultronBTInternalError, match="BT-18-011"):
+            run_in_act(
                 SvcInviteActorToCaseUseCase(
                     dl,
                     request,
@@ -3534,10 +3618,5 @@ class TestActorResolutionCallOut:
                 )
             )
 
-        assert result is not None
-        # Minimal peer still recorded; the offending backend is named in the log.
-        recorded = dl.read(missing_id)
-        assert recorded is not None
-        assert str(recorded.id_) == missing_id
-        assert "BT-18-011" in caplog.text
-        assert missing_id in caplog.text
+        assert dl.read(missing_id) is None
+        assert dl.outbox_list() == []

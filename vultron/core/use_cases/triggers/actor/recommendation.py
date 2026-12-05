@@ -51,7 +51,9 @@ from vultron.core.ports.clock import ClockPort
 from vultron.core.ports.sync_activity import SyncActivityPort
 from vultron.core.ports.wire_render import WireRenderPort
 from vultron.core.use_cases.triggers._base import SvcActivityTriggerBase
-from vultron.core.use_cases.triggers.actor._peers import _record_named_peer
+from vultron.core.use_cases.triggers.actor._peers import (
+    SvcNamedPeerTriggerBase,
+)
 from vultron.core.use_cases.triggers.requests import (
     AcceptActorRecommendationTriggerRequest,
     InviteActorToCaseTriggerRequest,
@@ -64,7 +66,7 @@ from vultron.errors import VultronValidationError
 logger = logging.getLogger(__name__)
 
 
-class _SvcRecommendActorBase(SvcActivityTriggerBase):
+class _SvcRecommendActorBase(SvcNamedPeerTriggerBase):
     """Shared preparation of the two ways an actor is named for a case.
 
     A participant's suggestion, ``Offer(Actor)[target=VulnerabilityCase]``
@@ -75,40 +77,22 @@ class _SvcRecommendActorBase(SvcActivityTriggerBase):
     SenderSideBT (PCR-08-001).  Neither executes a tree as the CASE_MANAGER
     (CM-24-011, ADR-0109).
 
+    The named actor is a peer by definition — the whole point is to name an
+    actor the *case* does not yet have — so the tree records it after its
+    lookups (:class:`SvcNamedPeerTriggerBase`).
+
     Subclasses implement :meth:`_prepare`, call
     :meth:`_prepare_recommendation` from it, and build their own tree.
     """
-
-    def __init__(
-        self,
-        dl: object,
-        request: object,
-        trigger_activity: object = None,
-        call_out: ActorResolutionCallOutBundle = ACTOR_RESOLUTION_DETERMINISTIC,
-        wire_render_port: WireRenderPort | None = None,
-        sync_port: SyncActivityPort | None = None,
-        *,
-        clock: ClockPort,
-    ) -> None:
-        super().__init__(
-            dl=dl,  # type: ignore[arg-type]
-            request=request,
-            trigger_activity=trigger_activity,  # type: ignore[arg-type]
-            wire_render_port=wire_render_port,
-            sync_port=sync_port,
-            clock=clock,
-        )
-        self._actor_resolution_call_out = call_out
 
     def _prepare_recommendation(
         self,
         actor_id: str,
         case_id: str,
         recommended_id: str,
-        field: str,
         roles: list[CVDRole] | None,
     ) -> None:
-        """Copy the requester and case, and record the named peer.
+        """Copy the requester, the case and the named actor.
 
         The requester and the case are found by lookups at the front of the
         tree (:meth:`_input_lookups`, BT-25-009); the driving adapter has
@@ -118,27 +102,10 @@ class _SvcRecommendActorBase(SvcActivityTriggerBase):
             actor_id: The requesting actor, as the request names it.
             case_id: The case, as the request names it.
             recommended_id: The actor being recommended or invited.
-            field: Name of the request field *recommended_id* came from.
             roles: The roles the requester intends for that actor, if any.
         """
         self._actor_id = actor_id
         self._case_id = case_id
-
-        # The named actor is a peer by definition — the whole point is to name
-        # an actor the *case* does not yet have. Under ADR-0073 its record is in
-        # the store of whoever knows it, so demanding one here refused every
-        # genuinely remote candidate.  Written here until #6607 moves the
-        # write into the tree, so it precedes every lookup's refusal: a
-        # request whose actor or case this store does not hold, or that a
-        # lookup refuses, still leaves the peer recorded (ADR-0073).
-        _record_named_peer(
-            self._dl,
-            recommended_id,
-            field,
-            actor_id,
-            self._actor_resolution_call_out,
-        )
-
         self._recommended_id = recommended_id
         self._suggested_roles = [r.value for r in roles] if roles else None
 
@@ -155,13 +122,14 @@ class SvcSuggestActorToCaseUseCase(_SvcRecommendActorBase):
     its own Invite (:class:`SvcInviteActorToCaseUseCase`, CM-17-007).
     """
 
+    _peer_field = "suggested_actor_id"
+
     def _prepare(self) -> None:
         request = cast(SuggestActorToCaseTriggerRequest, self._request)
         self._prepare_recommendation(
             request.actor_id,
             request.case_id,
             request.suggested_actor_id,
-            "suggested_actor_id",
             request.roles,
         )
 
@@ -237,6 +205,8 @@ class SvcInviteActorToCaseUseCase(_SvcRecommendActorBase):
     the run whichever actor runs it (BT-25-009).
     """
 
+    _peer_field = "invitee_id"
+
     def __init__(
         self,
         dl: object,
@@ -268,7 +238,6 @@ class SvcInviteActorToCaseUseCase(_SvcRecommendActorBase):
             request.actor_id,
             request.case_id,
             request.invitee_id,
-            "invitee_id",
             request.roles,
         )
         # Refused from the request alone: an Invite with no role (CM-11-019,

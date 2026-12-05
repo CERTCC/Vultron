@@ -24,6 +24,7 @@ from vultron.core.behaviors.act_keys import (
     CASE_ACTOR_ID,
     OFFERED_ROLES,
     ORIGINAL_REPORT_CLAIMS_READINGS,
+    PEER_ACTOR_ID,
 )
 from vultron.core.models.report_claims import ClaimsReading
 from vultron.core.models.use_case_result import (
@@ -55,6 +56,12 @@ class SuggestActorToCaseTriggerRequest(
     Emits a RecommendActorActivity addressed to the Case Actor, which then
     autonomously invites the suggested actor.
     """
+
+
+# The suggested actor is the peer the trigger's tree records (AKM-05-001).
+declare_seeds(
+    SuggestActorToCaseTriggerRequest, {PEER_ACTOR_ID: "suggested_actor_id"}
+)
 
 
 class AcceptCaseInviteTriggerRequest(
@@ -163,6 +170,8 @@ declare_seeds(
     {
         OFFERED_ROLES: "roles",
         ORIGINAL_REPORT_CLAIMS_READINGS: "claims_readings",
+        # The invitee is the peer the trigger's tree records (AKM-05-001).
+        PEER_ACTOR_ID: "invitee_id",
     },
 )
 
@@ -186,6 +195,12 @@ class OfferCaseOwnershipTransferTriggerRequest(
     case's CASE_MANAGER, which makes its own Offer to ``transferee_id`` from
     it (TRIG-11-001, ADR-0199).
     """
+
+
+# The transferee is the peer the trigger's tree records (AKM-05-001).
+declare_seeds(
+    OfferCaseOwnershipTransferTriggerRequest, {PEER_ACTOR_ID: "transferee_id"}
+)
 
 
 class AcceptCaseOwnershipTransferTriggerRequest(
