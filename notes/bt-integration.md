@@ -318,8 +318,14 @@ leaves subtrees no walk can reach.
   `_with_early_answer()`, behind the lookups and ahead of the clock decisions.
   Reason: a pre-run read puts a store call in the use case, and a check behind
   the clock decisions lets them commit for a request that is then refused.
-  Pinned by `test/architecture/test_trigger_use_cases_reach_no_store.py`;
-  delete an entry when its trigger moves, never add one.
+  Pinned by `test/architecture/test_trigger_use_cases_reach_no_store.py`,
+  which fails on any store use outside the tree.
+- **A trigger whose act depends on a store value forks in its tree**: its
+  lookup records the act, and a condition node picks the arm when the tree
+  ticks (`behaviors/condition_fork.py`), never a factory chosen before the
+  run. Reason: a tree has one shape for every act (BT-25-007), so the
+  embargo accept and reject triggers build the owner's and a participant's
+  arms both (`embargo/trigger_lookups.py`).
 - **A trigger whose act differs at the CASE_MANAGER forks in its tree**, with
   `by_case_manager_role()` or `skip_at_case_manager()`
   (`behaviors/trigger_role_fork.py`), never on a `has_role` read before the

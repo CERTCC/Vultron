@@ -114,6 +114,14 @@ passes `otherwise_suffix` and is not named `...AskCaseManager`.
   fails on any EM write node (`_EM_WRITES`: an `_EmbargoLifecycleNode` or a
   copy-model commit-and-apply node) outside the gate, and on a new public
   factory that is not listed.
+- The answer, withdraw and terminate factories take no embargo and no act: the
+  trigger's lookup (`trigger_lookups.py`) publishes `/embargo_id` or
+  `/termination`, and the use case forks on the act it recorded when the tree
+  ticks (`fork_on_embargo_act`, `unless_already_ended_at_end_time`). Reason: a
+  tree has one shape for every act, so a store value never picks the tree
+  (BT-25-007, BT-25-009). A subtree that finds its own embargo, such as the
+  termination after an owner's rejection once disclosure happened, is wrapped
+  in `with_local_act_keys` so its value never replaces the lookup's.
 - A test of the manager arm runs in the manager's own store; a test of the
   ask arm needs a replica store whose `actor_id` is the asking participant
   (BT-05-005).

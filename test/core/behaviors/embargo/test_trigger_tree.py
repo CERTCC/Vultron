@@ -201,7 +201,6 @@ class TestAcceptEmbargoTriggerBt:
     ) -> None:
         tree = accept_embargo_trigger_bt(
             case_id=CASE_ID,
-            embargo_id=EMBARGO_ID,
             result_out=result_out,
             activity_builder=activity_builder,
         )
@@ -218,7 +217,6 @@ class TestRejectEmbargoTriggerBt:
     ) -> None:
         tree = reject_embargo_trigger_bt(
             case_id=CASE_ID,
-            embargo_id=EMBARGO_ID,
             result_out=result_out,
             activity_builder=activity_builder,
         )

@@ -56,7 +56,7 @@ from vultron.core.behaviors.embargo.nodes.answer_record import (
     EmbargoDecisionAppliesNode,
 )
 from vultron.core.behaviors.embargo.nodes.lifecycle import (
-    _EmbargoLifecycleNode,
+    _CaseEmbargoLifecycleNode,
 )
 from vultron.core.behaviors.embargo.nodes.proposal import (
     _RecordReceivedConsentNode,
@@ -354,7 +354,7 @@ class RecordParticipantWithdrawalNode(_RecordReceivedConsentNode):
         return Status.SUCCESS
 
 
-class WithdrawEmbargoLifecycleNode(_EmbargoLifecycleNode):
+class WithdrawEmbargoLifecycleNode(_CaseEmbargoLifecycleNode):
     """Record the executing actor's own withdrawal (the trigger's manager arm).
 
     A CASE_MANAGER that is a signatory and not the case owner withdraws:
@@ -363,22 +363,9 @@ class WithdrawEmbargoLifecycleNode(_EmbargoLifecycleNode):
     each row it declines as its own ``Update(EmbargoConsent)`` entry, and
     applies them by copying (ADR-0124).  Any other participant sends the
     Leave to the CASE_MANAGER and writes nothing (EP-09-017).  Moves no
-    register entry (MSM-07-010).
+    register entry (MSM-07-010).  The case is read from ``/case_id`` and
+    the embargo from ``/embargo_id`` (BTND-01-008).
     """
-
-    def __init__(
-        self,
-        case_id: str,
-        embargo_id: str,
-        result_out: dict[str, object],
-        name: str | None = None,
-    ) -> None:
-        super().__init__(result_out=result_out, name=name)
-        self._case_id_value = case_id
-        self._embargo_id = embargo_id
-
-    def _case_id(self) -> str:
-        return self._case_id_value
 
     def _transition(
         self,

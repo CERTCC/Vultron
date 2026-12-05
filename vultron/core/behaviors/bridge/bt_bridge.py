@@ -403,6 +403,13 @@ class BTBridge(_BridgeSetup, _BridgeExecution):
                 # carries (BT-25-009).  A later run whose lookup refuses
                 # before it publishes must find no earlier run's position.
                 "replier_ledger_position",
+                # Published by ``ChooseTriggerTerminationNode`` as an output
+                # port: how a terminate-embargo trigger ends the embargo,
+                # chosen at the act's instant (BT-25-009).  A later run whose
+                # lookup refuses before it publishes must find no earlier
+                # run's termination, or its commit would end another case's
+                # embargo with it.
+                "termination",
                 "announce_id",
                 # The CASE_MANAGER's actor id, the one key for it
                 # (BTND-03-022).  Published by ``FindCaseActorNode`` (replay),

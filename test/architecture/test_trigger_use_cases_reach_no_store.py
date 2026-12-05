@@ -90,19 +90,13 @@ _RULE = StoreRule(
 )
 
 #: The Tasks that convert the remaining sites (Epic #6549).
-_OWNERS = frozenset({6701, 6975})
+_OWNERS = frozenset({6701})
 
 # Keyed ``<path>::<qualname>::<the expression that uses the store>``.  Delete
 # an entry in the commit that converts it; never add one.
-# owner: #6701, #6975
+# owner: #6701
 KNOWN_TRIGGER_STORE_REACHES: Mapping[str, int] = MappingProxyType(
     {
-        # #6975: the embargo answer and terminate triggers, whose store reads
-        # pick their trees' shape (after #6578's node move).
-        "vultron/core/use_cases/triggers/embargo/accept.py::SvcAcceptEmbargoUseCase._prepare::dl = self._dl": 6975,
-        "vultron/core/use_cases/triggers/embargo/reject.py::SvcRejectEmbargoUseCase._prepare::dl = self._dl": 6975,
-        "vultron/core/use_cases/triggers/embargo/terminate.py::SvcTerminateEmbargoUseCase._prepare::dl = self._dl": 6975,
-        "vultron/core/use_cases/triggers/embargo/withdraw.py::SvcWithdrawEmbargoUseCase._prepare::dl = self._dl": 6975,
         # #6701: the ownership and recommendation triggers (rewritten by #6466, #6697).
         "vultron/core/use_cases/triggers/actor/ownership.py::SvcOfferCaseOwnershipTransferUseCase._prepare::resolve_actor(request.actor_id, self._dl)": 6701,
         "vultron/core/use_cases/triggers/actor/ownership.py::SvcOfferCaseOwnershipTransferUseCase._prepare::resolve_case(request.case_id, self._dl)": 6701,

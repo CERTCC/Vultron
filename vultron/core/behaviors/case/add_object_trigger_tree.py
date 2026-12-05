@@ -49,14 +49,16 @@ from vultron.core.behaviors.act_key_ports import (
 from vultron.core.behaviors.act_keys import CASE_ID, OBJECT_ID
 from vultron.core.behaviors.helpers import (
     DataLayerActionWithPorts,
-    DataLayerConditionWithPorts,
 )
 from vultron.core.behaviors.node_logger import (
     fail_with_fault,
     fail_with_reason,
 )
+from vultron.core.behaviors.pending_repeat import (
+    PendingRepeatNode,
+    answer_if_pending,
+)
 from vultron.core.models.events.base import MessageSemantics
-from vultron.core.models.pending_assertion import suppressed_repeat_reason
 from vultron.errors import (
     VultronActivityConstructionError,
     VultronNotFoundError,
@@ -127,53 +129,39 @@ class ClassifyAddedObjectNode(DataLayerActionWithPorts):
         return fail_with_reason(self, str(error))
 
 
-class AddIsPendingRepeatNode(DataLayerConditionWithPorts):
+class AddIsPendingRepeatNode(PendingRepeatNode):
     """SUCCESS when this actor's same ``Add`` is still pending (SYNC-11-002).
 
     Adding the same object to the same case again while the CASE_MANAGER has
     not announced the first is answered with no activity: the Selector above
-    stops here, so nothing is sent.  FAILURE (send) when nothing is pending,
-    the entry was cleared by the announced commit (SYNC-11-003), or it timed
-    out (SYNC-11-005), judged against the act's instant (#5591).
+    stops here, so nothing is sent.  The ``Add`` is keyed by the semantics
+    :class:`ClassifyAddedObjectNode` recorded and the object on
+    ``/object_id``; the rest is :class:`PendingRepeatNode`'s.
     """
 
     INPUT_PORTS: dict[str, PortInformation] = {
-        **DataLayerConditionWithPorts.INPUT_PORTS,
-        **act_key_ports(CASE_ID, OBJECT_ID),
+        **PendingRepeatNode.INPUT_PORTS,
+        **act_key_ports(OBJECT_ID),
     }
 
     #: Where the semantics this node keys the check by is read from.
     SEMANTICS_KEY: ClassVar[str] = SEMANTICS_KEY
 
-    def __init__(
-        self, result_out: dict[str, object], name: str | None = None
-    ) -> None:
-        super().__init__(name=name or type(self).__name__)
-        self._result_out = result_out
-
     @classmethod
     def _domain_port_remappings(cls) -> dict[str, str]:
-        return act_key_remappings(CASE_ID, OBJECT_ID)
+        return {
+            **super()._domain_port_remappings(),
+            **act_key_remappings(OBJECT_ID),
+        }
 
-    def update(self) -> Status:
+    def _repeat_of(self) -> tuple[str, str]:
         semantics = self._result_out.get(self.SEMANTICS_KEY)
-        if not self.actor_id or not isinstance(semantics, MessageSemantics):
+        if not isinstance(semantics, MessageSemantics):
             raise VultronWiringError(
-                f"{self.name}: no executing actor or classified Add to look"
-                " up a pending repeat by; ClassifyAddedObjectNode runs first"
+                f"{self.name}: no classified Add to look up a pending repeat"
+                " by; ClassifyAddedObjectNode runs first"
             )
-        reason = suppressed_repeat_reason(
-            self.actor_id,
-            act_value(self, CASE_ID, str),
-            semantics.value,
-            act_value(self, OBJECT_ID, str),
-            at=self._require_act_instant(),
-        )
-        if reason is None:
-            return Status.FAILURE
-        self.feedback_message = reason
-        self.logger.info("%s: %s", self.name, reason)
-        return Status.SUCCESS
+        return semantics.value, act_value(self, OBJECT_ID, str)
 
 
 def unless_pending_repeat(
@@ -193,8 +181,6 @@ def unless_pending_repeat(
     Returns:
         The ``SendUnlessPendingRepeat`` Selector.
     """
-    return py_trees.composites.Selector(
-        name="SendUnlessPendingRepeat",
-        memory=True,
-        children=[AddIsPendingRepeatNode(result_out), tree],
+    return answer_if_pending(
+        "SendUnlessPendingRepeat", AddIsPendingRepeatNode(result_out), tree
     )

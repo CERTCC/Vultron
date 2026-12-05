@@ -61,6 +61,9 @@ from vultron.core.behaviors.embargo.nodes.em_state import read_case_em_state
 from vultron.core.behaviors.embargo.nodes.manager_commit import (
     EmbargoActivityBuilder,
 )
+from vultron.core.behaviors.embargo.trigger_lookups import (
+    TerminationEndsAtEndTimeNode,
+)
 from vultron.core.behaviors.embargo.trigger_tree import terminate_embargo_bt
 from vultron.core.behaviors.helpers import (
     DataLayerConditionWithPorts,
@@ -224,6 +227,46 @@ def end_embargo_at_end_time_bt(
     )
 
 
+def unless_already_ended_at_end_time(
+    tree: py_trees.behaviour.Behaviour, result_out: dict[str, object]
+) -> py_trees.behaviour.Behaviour:
+    """*tree*, unless the act ends the embargo at an end time already reached.
+
+    The terminate trigger's one tree (BT-25): its lookup
+    (``ChooseTriggerTerminationNode``) publishes on ``/termination`` the
+    requested cause, or ``END_TIME_REACHED`` once the end time has passed
+    (EMB-13-003).  An end-time termination of an embargo that has already
+    ended is answered as already done, with nothing committed, as
+    :func:`end_embargo_at_end_time_bt` answers it; every other request runs
+    *tree*, the termination with that cause.  So the trigger's own tree
+    takes the end-time path, and answers for it (BT-15-003)::
+
+        EndEmbargoUnlessAlreadyEnded (Selector)
+        ├─ AnsweredAsAlreadyEnded (Sequence)
+        │  ├─ TerminationEndsAtEndTimeNode   # /termination is END_TIME_REACHED
+        │  └─ EmbargoAlreadyEndedNode        # EM EXITED: already done
+        └─ <tree>                            # ends it with /termination
+
+    Both nodes read their keys from the run: ``/termination`` from the
+    lookup, ``/case_id`` from the trigger's context (BTND-01-008).
+    """
+    return py_trees.composites.Selector(
+        name="EndEmbargoUnlessAlreadyEnded",
+        memory=False,
+        children=[
+            py_trees.composites.Sequence(
+                name="AnsweredAsAlreadyEnded",
+                memory=False,
+                children=[
+                    TerminationEndsAtEndTimeNode(),
+                    EmbargoAlreadyEndedNode(result_out=result_out),
+                ],
+            ),
+            tree,
+        ],
+    )
+
+
 def end_time_clock_decision(
     *, case_id: str | None
 ) -> py_trees.behaviour.Behaviour:
@@ -283,4 +326,5 @@ __all__ = [
     "EmbargoEndTimePassedNode",
     "end_embargo_at_end_time_bt",
     "end_time_clock_decision",
+    "unless_already_ended_at_end_time",
 ]
