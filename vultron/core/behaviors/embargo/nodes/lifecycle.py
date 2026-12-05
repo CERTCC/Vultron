@@ -268,13 +268,6 @@ class _CaseEmbargoLifecycleNode(_EmbargoLifecycleNode):
             **act_key_remappings(CASE_ID, EMBARGO_ID),
         }
 
-    def __init__(
-        self,
-        result_out: dict[str, object],
-        name: str | None = None,
-    ) -> None:
-        super().__init__(result_out=result_out, name=name)
-
     def initialise(self) -> None:
         super().initialise()
         self._case_id_value = act_value(self, CASE_ID, str)
