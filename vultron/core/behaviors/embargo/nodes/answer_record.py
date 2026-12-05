@@ -29,13 +29,24 @@ take is refused before it is committed, and no replica is sent an entry it
 could not apply (ADR-0124, SYNC-12-001).
 """
 
+import py_trees
 from py_trees.common import Status
 
+from vultron.core.behaviors.act_key_ports import (
+    act_key_ports,
+    act_key_remappings,
+    act_value,
+)
+from vultron.core.behaviors.act_key_scope import with_act_keys
+from vultron.core.behaviors.act_keys import CASE_ID, EMBARGO_ID, SENDER_ID
 from vultron.core.behaviors.embargo.decided_entries import (
     EmbargoDecision,
     decide_embargo_act,
 )
-from vultron.core.behaviors.helpers import DataLayerConditionWithPorts
+from vultron.core.behaviors.helpers import (
+    DataLayerConditionWithPorts,
+    PortInformation,
+)
 from vultron.core.models.embargo_apply import ConsentRowChange
 from vultron.core.ports.case_persistence import CasePersistence
 from vultron.core.services.embargo_lifecycle import EmbargoLifecycle
@@ -87,12 +98,25 @@ class EmbargoDecisionAppliesNode(DataLayerConditionWithPorts):
     refused before it is committed (ADR-0124, SYNC-12-001).  A subclass
     names the decision (:meth:`_decide`) and the act (:meth:`_act`).  A
     decision fault or a composition fault (any error but a refusal) raises: it
-    is no refusal, so it is never answered with the refusal notice.
+    is no refusal, so it is never answered with the refusal notice.  The
+    case is read from ``/case_id`` (BTND-01-008).
     """
 
-    def __init__(self, case_id: str, name: str | None = None) -> None:
+    INPUT_PORTS: dict[str, PortInformation] = {
+        **DataLayerConditionWithPorts.INPUT_PORTS,
+        **act_key_ports(CASE_ID),
+    }
+
+    def __init__(self, name: str | None = None) -> None:
         super().__init__(name=name or self.__class__.__name__)
-        self.case_id = case_id
+
+    @classmethod
+    def _domain_port_remappings(cls) -> dict[str, str]:
+        return act_key_remappings(CASE_ID)
+
+    def initialise(self) -> None:
+        super().initialise()
+        self.case_id: str = act_value(self, CASE_ID, str)
 
     def _decide(self, datalayer: CasePersistence) -> EmbargoDecision:
         """The act's decision on *datalayer*, staged; raises on a refusal."""
@@ -124,21 +148,31 @@ class EmbargoAnswerAppliesNode(EmbargoDecisionAppliesNode):
     Runs :func:`decide_answer` and writes nothing.  FAILURE, so the answer is
     refused before its entry is committed, when the lifecycle refuses it or
     when the row it states cannot be written (no register entry, a final
-    one, no participant record).  A decision fault raises.
+    one, no participant record).  A decision fault raises.  The embargo is
+    read from ``/embargo_id`` and the answering actor, the answer's sender,
+    from ``/sender_id`` (BTND-01-008).
     """
 
-    def __init__(
-        self,
-        case_id: str,
-        embargo_id: str,
-        answering_actor_id: str,
-        accept: bool,
-        name: str | None = None,
-    ) -> None:
-        super().__init__(case_id, name=name)
-        self.embargo_id = embargo_id
-        self.answering_actor_id = answering_actor_id
+    INPUT_PORTS: dict[str, PortInformation] = {
+        **EmbargoDecisionAppliesNode.INPUT_PORTS,
+        **act_key_ports(EMBARGO_ID, SENDER_ID),
+    }
+
+    def __init__(self, accept: bool, name: str | None = None) -> None:
+        super().__init__(name=name)
         self.accept = accept
+
+    @classmethod
+    def _domain_port_remappings(cls) -> dict[str, str]:
+        return {
+            **super()._domain_port_remappings(),
+            **act_key_remappings(EMBARGO_ID, SENDER_ID),
+        }
+
+    def initialise(self) -> None:
+        super().initialise()
+        self.embargo_id: str = act_value(self, EMBARGO_ID, str)
+        self.answering_actor_id: str = act_value(self, SENDER_ID, str)
 
     def _decide(self, datalayer: CasePersistence) -> EmbargoDecision:
         return decide_answer(
@@ -158,7 +192,7 @@ class EmbargoAnswerAppliesNode(EmbargoDecisionAppliesNode):
 
 def case_manager_admits_answer_change_guard(
     case_id: str, embargo_id: str, answering_actor_id: str, *, accept: bool
-) -> EmbargoAnswerAppliesNode:
+) -> py_trees.behaviour.Behaviour:
     """Precondition guard: at the CASE_MANAGER, the answer records a change.
 
     The guard carries no role gate of its own, so the *caller* bounds it to
@@ -178,12 +212,13 @@ def case_manager_admits_answer_change_guard(
     reads that replica's own consent rows.  Only the CASE_MANAGER records the
     act (BT-17-001).
     """
-    return EmbargoAnswerAppliesNode(
-        name="EmbargoAnswerApplies",
-        case_id=case_id,
-        embargo_id=embargo_id,
-        answering_actor_id=answering_actor_id,
-        accept=accept,
+    return with_act_keys(
+        EmbargoAnswerAppliesNode(name="EmbargoAnswerApplies", accept=accept),
+        {
+            CASE_ID: case_id,
+            EMBARGO_ID: embargo_id,
+            SENDER_ID: answering_actor_id,
+        },
     )
 
 

@@ -163,7 +163,8 @@ re-derive its row changes by hand: run it on a staged store and let
 `decided_entries.py` turn what it would have written into the entries. A
 lifecycle node takes `.deciding()` (the arm's `CommitEmbargoDecisionNode`,
 given `decision_from=result_out`, commits the act first) or
-`.applying_after(cause_id)` (a received act's guarded commit ran first);
+`.applying_after()` (a received act's guarded commit ran first, the cause
+read from `/cause_id`);
 other nodes call `decide_commit_and_apply()`. A received answer's entry is
 committed before its effects, so its tree runs the same decision among its
 guards (`EmbargoAnswerAppliesNode`, `nodes/answer_record.py`) and refuses an

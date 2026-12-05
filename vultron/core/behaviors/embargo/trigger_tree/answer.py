@@ -21,9 +21,13 @@ commits, applies and declares; any other participant asks the manager
 (ADR-0124, EP-09-007).
 """
 
+from collections.abc import Mapping
+
 import py_trees
 
 from vultron.config.actor import ActorConfig
+from vultron.core.behaviors.act_key_scope import with_act_keys
+from vultron.core.behaviors.act_keys import CASE_ID, EMBARGO_ID, ActKey
 from vultron.core.behaviors.case.nodes.stub_reissue import (
     ReissueStubInvitesNode,
 )
@@ -64,7 +68,7 @@ _WITHDRAW_SEMANTIC_TYPE = MessageSemantics.WITHDRAW_FROM_EMBARGO_ON_CASE.value
 def _answer_arms(
     name: str,
     case_id: str,
-    lifecycle_node: _EmbargoLifecycleNode,
+    lifecycle_node: py_trees.behaviour.Behaviour,
     semantic_type: str,
     result_out: dict[str, object],
     activity_builder: EmbargoActivityBuilder,
@@ -83,9 +87,10 @@ def _answer_arms(
     lifecycle node only decides, on a staged store, and the commit node
     commits the act's entry (carrying any register step), then one
     CASE_MANAGER entry per consent row the decision changes, and applies them
-    by copying.  *lifecycle_node* is built with *result_out*, where it leaves
-    the decision.  *ends_embargo_after_disclosure* is passed to
-    :func:`_decision_arms`.
+    by copying.  *lifecycle_node* is a lifecycle node built with
+    *result_out*, where it leaves the decision, already ``deciding()`` and
+    seeded with its keys (:func:`_deciding`).
+    *ends_embargo_after_disclosure* is passed to :func:`_decision_arms`.
     """
     commit = CommitEmbargoDecisionNode(
         semantic_type=semantic_type,
@@ -96,7 +101,7 @@ def _answer_arms(
         name,
         case_id,
         [
-            lifecycle_node.deciding(),
+            lifecycle_node,
             with_case_id(commit, case_id),
         ],
         result_out,
@@ -105,6 +110,13 @@ def _answer_arms(
         act_of=commit,
         ends_embargo_after_disclosure=ends_embargo_after_disclosure,
     )
+
+
+def _deciding(
+    node: _EmbargoLifecycleNode, keys: Mapping[ActKey, object]
+) -> py_trees.behaviour.Behaviour:
+    """*node*, deciding only, with the act's *keys* seeded for its tick."""
+    return with_act_keys(node.deciding(), keys)
 
 
 def _decision_arms(
@@ -187,10 +199,9 @@ def accept_embargo_trigger_bt(
         children=_answer_arms(
             "AcceptEmbargo",
             case_id,
-            AcceptEmbargoLifecycleNode(
-                case_id=case_id,
-                embargo_id=embargo_id,
-                result_out=result_out,
+            _deciding(
+                AcceptEmbargoLifecycleNode(result_out=result_out),
+                {CASE_ID: case_id, EMBARGO_ID: embargo_id},
             ),
             _ACCEPT_SEMANTIC_TYPE,
             result_out,
@@ -227,16 +238,16 @@ def reject_embargo_trigger_bt(
             "RejectEmbargo",
             case_id,
             [
-                RejectEmbargoLifecycleNode(
-                    case_id=case_id,
-                    embargo_id=embargo_id,
-                    result_out=result_out,
-                ).deciding(),
-                CommitOwnConsentDecisionNode(
-                    case_id=case_id,
-                    embargo_id=embargo_id,
-                    decision_from=result_out,
-                    captured=own_consent_out,
+                _deciding(
+                    RejectEmbargoLifecycleNode(result_out=result_out),
+                    {CASE_ID: case_id, EMBARGO_ID: embargo_id},
+                ),
+                with_act_keys(
+                    CommitOwnConsentDecisionNode(
+                        decision_from=result_out,
+                        captured=own_consent_out,
+                    ),
+                    {CASE_ID: case_id, EMBARGO_ID: embargo_id},
                 ),
             ],
             result_out,
@@ -272,7 +283,7 @@ def withdraw_embargo_trigger_bt(
                 case_id=case_id,
                 embargo_id=embargo_id,
                 result_out=result_out,
-            ),
+            ).deciding(),
             _WITHDRAW_SEMANTIC_TYPE,
             result_out,
             activity_builder,
@@ -302,7 +313,6 @@ def activate_embargo_trigger_bt(
     ``Update`` (CM-31-030, ADR-0203).
     """
     activation = CommitAndApplyEmbargoActivationNode(
-        embargo_id=embargo_id,
         result_out=result_out,
         builder=activity_builder,
     )
@@ -312,7 +322,11 @@ def activate_embargo_trigger_bt(
         children=_decision_arms(
             "ActivateEmbargo",
             case_id,
-            [with_case_id(activation, case_id)],
+            [
+                with_act_keys(
+                    activation, {CASE_ID: case_id, EMBARGO_ID: embargo_id}
+                )
+            ],
             result_out,
             activity_builder,
             actor_config,
@@ -344,10 +358,9 @@ def reject_embargo_proposal_trigger_bt(
         children=_answer_arms(
             "RejectEmbargoProposal",
             case_id,
-            RejectEmbargoProposalLifecycleNode(
-                case_id=case_id,
-                embargo_id=embargo_id,
-                result_out=result_out,
+            _deciding(
+                RejectEmbargoProposalLifecycleNode(result_out=result_out),
+                {CASE_ID: case_id, EMBARGO_ID: embargo_id},
             ),
             EMBARGO_PROPOSAL_REJECTION_SEMANTIC_TYPE,
             result_out,

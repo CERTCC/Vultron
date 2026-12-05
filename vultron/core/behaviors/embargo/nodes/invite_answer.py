@@ -24,8 +24,23 @@ when the CASE_MANAGER commits the answer and the replica replays that entry
 
 from py_trees.common import Status
 
+from vultron.core.behaviors.act_key_ports import (
+    act_key_ports,
+    act_key_remappings,
+    act_value,
+)
+from vultron.core.behaviors.act_keys import (
+    CASE_ID,
+    EMBARGO_ID,
+    INVITE_ID,
+    INVITEE_ID,
+    SENDER_ID,
+)
 from vultron.core.behaviors.embargo.nodes.emit import _SendEmbargoActivityBase
-from vultron.core.behaviors.helpers import DataLayerConditionWithPorts
+from vultron.core.behaviors.helpers import (
+    DataLayerConditionWithPorts,
+    PortInformation,
+)
 from vultron.core.behaviors.speaks_for_executing_actor import (
     SpeaksForExecutingActor,
 )
@@ -64,19 +79,28 @@ class CanAnswerEmbargoInviteNode(
     :class:`~vultron.core.behaviors.speaks_for_executing_actor.SpeaksForExecutingActor`:
     it is BT-17-008's second arm, so the emit behind it needs no recorded
     exemption.
+
+    The case is read from ``/case_id``, the invitee from ``/invitee_id`` and
+    the embargo from ``/embargo_id`` (BTND-01-008).
     """
 
-    def __init__(
-        self,
-        case_id: str,
-        invitee_id: str,
-        embargo_id: str,
-        name: str | None = None,
-    ) -> None:
+    INPUT_PORTS: dict[str, PortInformation] = {
+        **DataLayerConditionWithPorts.INPUT_PORTS,
+        **act_key_ports(CASE_ID, INVITEE_ID, EMBARGO_ID),
+    }
+
+    def __init__(self, name: str | None = None) -> None:
         super().__init__(name=name or self.__class__.__name__)
-        self._case_id = case_id
-        self._invitee_id = invitee_id
-        self._embargo_id = embargo_id
+
+    @classmethod
+    def _domain_port_remappings(cls) -> dict[str, str]:
+        return act_key_remappings(CASE_ID, INVITEE_ID, EMBARGO_ID)
+
+    def initialise(self) -> None:
+        super().initialise()
+        self._case_id = act_value(self, CASE_ID, str)
+        self._invitee_id = act_value(self, INVITEE_ID, str)
+        self._embargo_id = act_value(self, EMBARGO_ID, str)
 
     def update(self) -> Status:
         if self.actor_id != self._invitee_id:
@@ -130,18 +154,26 @@ class OwnerMayAutoAcceptEmbargoNode(DataLayerConditionWithPorts):
     nothing to bound the proposal against, so nothing is auto-accepted.
     Every other case — above all a revision Invite while an embargo is active
     or being revised — is left for the owner, or its policy call-out, to
-    answer (EP-09-005).
+    answer (EP-09-005).  The case is read from ``/case_id`` and the embargo
+    from ``/embargo_id`` (BTND-01-008).
     """
 
-    def __init__(
-        self,
-        case_id: str,
-        embargo_id: str,
-        name: str | None = None,
-    ) -> None:
+    INPUT_PORTS: dict[str, PortInformation] = {
+        **DataLayerConditionWithPorts.INPUT_PORTS,
+        **act_key_ports(CASE_ID, EMBARGO_ID),
+    }
+
+    def __init__(self, name: str | None = None) -> None:
         super().__init__(name=name or self.__class__.__name__)
-        self._case_id = case_id
-        self._embargo_id = embargo_id
+
+    @classmethod
+    def _domain_port_remappings(cls) -> dict[str, str]:
+        return act_key_remappings(CASE_ID, EMBARGO_ID)
+
+    def initialise(self) -> None:
+        super().initialise()
+        self._case_id = act_value(self, CASE_ID, str)
+        self._embargo_id = act_value(self, EMBARGO_ID, str)
 
     def update(self) -> Status:
         if self.datalayer is None:
@@ -196,9 +228,11 @@ class SendEmbargoInviteAnswerNode(_SendEmbargoActivityBase):
     """Queue an ``Accept`` or ``Reject`` of a stored embargo Invite.
 
     Addressed to the case's CASE_MANAGER (EP-09-003, PCR-08-001) and built by
-    the trigger-activity port from the stored Invite.  A ``recipient_id``
-    overrides the CASE_MANAGER for an answer that goes elsewhere: the
-    CASE_MANAGER's ``Reject`` to the actor whose proposal or Accept it refuses.
+    the trigger-activity port from the stored Invite.  With *to_sender* the
+    answer goes to the received activity's sender instead: the
+    CASE_MANAGER's ``Reject`` to the actor whose Accept it refuses.  The
+    case is read from ``/case_id``, the Invite from ``/invite_id`` and, with
+    *to_sender*, the sender from ``/sender_id`` (BTND-01-008).
 
     **Fails by raising, never by returning FAILURE.**  The node is the action
     of an arm in the EMB-15 response Selector, so a FAILURE from the accept
@@ -210,19 +244,35 @@ class SendEmbargoInviteAnswerNode(_SendEmbargoActivityBase):
     turns any non-SUCCESS into the raise.
     """
 
+    INPUT_PORTS: dict[str, PortInformation] = {
+        **_SendEmbargoActivityBase.INPUT_PORTS,
+        **act_key_ports(INVITE_ID, SENDER_ID),
+    }
+
     def __init__(
         self,
-        case_id: str,
-        invite_id: str,
         *,
         accept: bool,
-        recipient_id: str | None = None,
+        to_sender: bool = False,
         name: str | None = None,
     ) -> None:
-        super().__init__(case_id=case_id, name=name)
-        self._invite_id = invite_id
+        super().__init__(name=name)
         self._accept = accept
-        self._recipient_id = recipient_id
+        self._to_sender = to_sender
+
+    @classmethod
+    def _domain_port_remappings(cls) -> dict[str, str]:
+        return {
+            **super()._domain_port_remappings(),
+            **act_key_remappings(INVITE_ID, SENDER_ID),
+        }
+
+    def initialise(self) -> None:
+        super().initialise()
+        self._invite_id = act_value(self, INVITE_ID, str)
+        self._recipient_id: str | None = (
+            act_value(self, SENDER_ID, str) if self._to_sender else None
+        )
 
     @property
     def _verb(self) -> str:

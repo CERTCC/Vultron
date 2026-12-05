@@ -27,6 +27,7 @@ from test.core.behaviors.embargo.nodes.conftest import (
     setup_blackboard,
 )
 from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
+from vultron.core.behaviors.case_id_scope import with_case_id
 from vultron.core.behaviors.embargo.nodes.emit import _SendEmbargoActivityBase
 from vultron.core.states.em import EM
 from vultron.errors import VultronValidationError, VultronWiringError
@@ -62,7 +63,7 @@ def _make_concrete(
                 raise call_result
             return call_result
 
-    return _ConcreteNode(case_id=CASE_ID, name="_ConcreteNode")
+    return _ConcreteNode(name="_ConcreteNode")
 
 
 def _setup_with_factory(dl: SqliteDataLayer, factory: MagicMock) -> None:
@@ -85,7 +86,7 @@ class TestSendEmbargoActivityBaseContract:
         _setup_with_factory(dl, factory)
 
         node = _make_concrete()
-        bt = py_trees.trees.BehaviourTree(root=node)
+        bt = py_trees.trees.BehaviourTree(root=with_case_id(node, CASE_ID))
         bt.setup()
         bt.tick()
 
@@ -104,7 +105,7 @@ class TestSendEmbargoActivityBaseContract:
             setup_blackboard(dl, actor_id=ACTOR_ID)
 
             node = _make_concrete(factory_missing_returns=expected)
-            bt = py_trees.trees.BehaviourTree(root=node)
+            bt = py_trees.trees.BehaviourTree(root=with_case_id(node, CASE_ID))
             bt.setup()
             bt.tick()
 
@@ -117,7 +118,7 @@ class TestSendEmbargoActivityBaseContract:
         _setup_with_factory(dl, factory)
 
         node = _make_concrete(resolve_result=Status.FAILURE)
-        bt = py_trees.trees.BehaviourTree(root=node)
+        bt = py_trees.trees.BehaviourTree(root=with_case_id(node, CASE_ID))
         bt.setup()
         bt.tick()
 
@@ -131,7 +132,7 @@ class TestSendEmbargoActivityBaseContract:
         _setup_with_factory(dl, factory)
 
         node = _make_concrete(resolve_result=Status.SUCCESS)
-        bt = py_trees.trees.BehaviourTree(root=node)
+        bt = py_trees.trees.BehaviourTree(root=with_case_id(node, CASE_ID))
         bt.setup()
         bt.tick()
 
@@ -145,7 +146,7 @@ class TestSendEmbargoActivityBaseContract:
         _setup_with_factory(dl, factory)
 
         node = _make_concrete(call_result=VultronValidationError("refused"))
-        bt = py_trees.trees.BehaviourTree(root=node)
+        bt = py_trees.trees.BehaviourTree(root=with_case_id(node, CASE_ID))
         bt.setup()
         bt.tick()
 
@@ -162,7 +163,7 @@ class TestSendEmbargoActivityBaseContract:
             _setup_with_factory(dl, MagicMock())
 
             node = _make_concrete(call_result=fault)
-            bt = py_trees.trees.BehaviourTree(root=node)
+            bt = py_trees.trees.BehaviourTree(root=with_case_id(node, CASE_ID))
             bt.setup()
             with pytest.raises(type(fault)):
                 bt.tick()
@@ -178,7 +179,7 @@ class TestSendEmbargoActivityBaseContract:
             "vultron.core.behaviors.embargo.nodes.emit.add_activity_to_outbox"
         )
         node = _make_concrete()
-        bt = py_trees.trees.BehaviourTree(root=node)
+        bt = py_trees.trees.BehaviourTree(root=with_case_id(node, CASE_ID))
         bt.setup()
 
         with (
@@ -198,7 +199,7 @@ class TestSendEmbargoActivityBaseContract:
         bb.trigger_activity_factory = MagicMock()
 
         node = _make_concrete()
-        bt = py_trees.trees.BehaviourTree(root=node)
+        bt = py_trees.trees.BehaviourTree(root=with_case_id(node, CASE_ID))
         bt.setup()
         bt.tick()
 

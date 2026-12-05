@@ -38,7 +38,7 @@ from test.support.future_dates import days_from_now
 from test.support.objects import make
 from vultron.config.actor import ActorConfig
 from vultron.core.behaviors import act_keys
-from vultron.core.behaviors.act_key_scope import with_act_keys
+from vultron.core.behaviors.act_key_scope import unscoped, with_act_keys
 from vultron.core.behaviors.bridge import BTBridge, BTExecutionResult
 from vultron.core.behaviors.case.nodes.path_branch import OnPaths
 from vultron.core.behaviors.case.nodes.received_path import ReceivedPath
@@ -426,7 +426,7 @@ class TestCaseManagerAdmitsProposalGuard:
         em_check, terms_check = declared.children
         assert isinstance(em_check, EmStateAdmitsProposalNode)
         # EP-09-032: the terms repeat check runs on the same path.
-        assert isinstance(terms_check, EmbargoTermsNotHeldNode)
+        assert isinstance(unscoped(terms_check), EmbargoTermsNotHeldNode)
 
     @pytest.mark.executes_as(MANAGER)
     def test_the_manager_is_refused_at_exited(
@@ -445,13 +445,18 @@ class TestPublishEmbargoProposerNode:
 
     @staticmethod
     def _published(
-        scenario: BTTestScenario, sender: str, attributed_to: str | None
+        scenario: BTTestScenario,
+        sender: str | None,
+        attributed_to: str | None,
     ) -> str:
-        node = PublishEmbargoProposerNode(
-            sender_id=sender,
-            case_id=CASE_ID,
-            activity_id=f"{CASE_ID}/embargo_proposals/p1",
-            attributed_to=attributed_to,
+        node = with_act_keys(
+            PublishEmbargoProposerNode(),
+            {
+                act_keys.SENDER_ID: sender,
+                act_keys.CASE_ID: CASE_ID,
+                act_keys.INVITE_ID: f"{CASE_ID}/embargo_proposals/p1",
+                act_keys.ATTRIBUTED_TO: attributed_to,
+            },
         )
         seen: list[object] = []
 
@@ -501,6 +506,38 @@ class TestPublishEmbargoProposerNode:
     ) -> None:
         _seed_case(bt_scenario, participants={OTHER_A: None})
         assert self._published(bt_scenario, PROPOSER, OTHER_A) == PROPOSER
+
+    @pytest.mark.executes_as(MANAGER)
+    @pytest.mark.spec("CM-24-002")
+    def test_with_no_sender_seeded_the_executing_actor_proposes(
+        self, bt_scenario: BTTestScenario
+    ) -> None:
+        """A trigger seeds no ``/sender_id``: its own actor is the proposer."""
+        _seed_case(bt_scenario)
+        assert self._published(bt_scenario, None, None) == MANAGER
+
+    @pytest.mark.executes_as(MANAGER)
+    @pytest.mark.spec("BTND-01-008")
+    def test_an_attributed_proposal_with_no_invite_seeded_is_a_wiring_fault(
+        self, bt_scenario: BTTestScenario
+    ) -> None:
+        """The relay's Invite is read only to check an attribution, so it is
+        required exactly when ``/attributed_to`` is seeded."""
+        _seed_case(bt_scenario, participants={OTHER_A: None})
+        node = with_act_keys(
+            PublishEmbargoProposerNode(),
+            {
+                act_keys.SENDER_ID: MANAGER,
+                act_keys.CASE_ID: CASE_ID,
+                act_keys.ATTRIBUTED_TO: OTHER_A,
+            },
+        )
+        result = bt_scenario.run(node)
+
+        assert result.internal_error is True
+        assert any(
+            act_keys.INVITE_ID.path in error for error in result.errors or []
+        ), result
 
     @pytest.mark.executes_as(MANAGER)
     @pytest.mark.spec("CM-24-002")

@@ -66,6 +66,7 @@ from vultron.core.models.report_statements import ReportStatements
 __all__ = [
     "ACT_KEYS",
     "ANNOUNCE_ID",
+    "ATTRIBUTED_TO",
     "CASE_ACTOR_ID",
     "CASE_ID",
     "CAUSE_ID",
@@ -320,6 +321,14 @@ EMBARGO_PROPOSER_ID = _act_key(
     str,
     "The id of the actor who proposed the embargo the act answers"
     " (CM-24-002).",
+)
+ATTRIBUTED_TO = _act_key(
+    "attributed_to",
+    str,
+    "The actor a received activity names as its ``attributedTo``, in its"
+    " canonical spelling (OID-01-006): on an embargo proposal the"
+    " CASE_MANAGER relayed, the proposer whose terms it carries (CM-24-001,"
+    " CM-24-002).  Unset when the activity names none.",
 )
 REQUESTING_ACTOR_ID = _act_key(
     "requesting_actor_id",

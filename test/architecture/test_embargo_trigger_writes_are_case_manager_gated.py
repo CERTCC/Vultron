@@ -60,7 +60,6 @@ from vultron.core.models.embargo_termination import (
 )
 
 _CASE = "https://example.org/cases/ratchet-case"
-_ACTOR = "https://example.org/actors/ratchet-actor"
 
 
 def _builder(_to: list[str] | None) -> tuple[str, str]:
@@ -75,7 +74,6 @@ _FACTORIES: dict[str, Callable[[], py_trees.behaviour.Behaviour]] = {
     "propose_embargo_trigger_bt": lambda: (
         trigger_tree.propose_embargo_trigger_bt(
             case_id=_CASE,
-            actor_id=_ACTOR,
             embargo=_embargo(),
             result_out={},
             activity_builder=_builder,
@@ -84,7 +82,6 @@ _FACTORIES: dict[str, Callable[[], py_trees.behaviour.Behaviour]] = {
     "propose_embargo_revision_trigger_bt": lambda: (
         trigger_tree.propose_embargo_revision_trigger_bt(
             case_id=_CASE,
-            actor_id=_ACTOR,
             embargo=_embargo(),
             result_out={},
             activity_builder=_builder,

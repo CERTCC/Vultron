@@ -32,7 +32,16 @@ from datetime import datetime
 
 from py_trees.common import Status
 
-from vultron.core.behaviors.helpers import DataLayerActionWithPorts
+from vultron.core.behaviors.act_key_ports import (
+    act_key_ports,
+    act_key_remappings,
+    act_value,
+)
+from vultron.core.behaviors.act_keys import CASE_ID, INVITE_ID, SENDER_ID
+from vultron.core.behaviors.helpers import (
+    DataLayerActionWithPorts,
+    PortInformation,
+)
 from vultron.core.models.events.base import MessageSemantics
 from vultron.core.models.pending_assertion import get_pending_assertion_store
 from vultron.core.participants.role_predicate import has_role
@@ -112,23 +121,28 @@ class ClosePendingEmbargoAskNode(DataLayerActionWithPorts):
     duplicate suppressor, not case state (CLP-06-002), so the write is no
     effect of the act.
 
-    Args:
-        case_id: The case the Reject names.
-        invite_id: The Invite the Reject names.
-        rejecting_actor_id: The Reject's sender.
+    It reads the case the Reject names from ``/case_id``, the Invite it
+    names from ``/invite_id`` and the rejecting actor, the Reject's sender,
+    from ``/sender_id`` (BTND-01-008).
     """
 
-    def __init__(
-        self,
-        case_id: str,
-        invite_id: str,
-        rejecting_actor_id: str,
-        name: str | None = None,
-    ) -> None:
+    INPUT_PORTS: dict[str, PortInformation] = {
+        **DataLayerActionWithPorts.INPUT_PORTS,
+        **act_key_ports(CASE_ID, INVITE_ID, SENDER_ID),
+    }
+
+    @classmethod
+    def _domain_port_remappings(cls) -> dict[str, str]:
+        return act_key_remappings(CASE_ID, INVITE_ID, SENDER_ID)
+
+    def __init__(self, name: str | None = None) -> None:
         super().__init__(name=name or self.__class__.__name__)
-        self._case_id = case_id
-        self._invite_id = invite_id
-        self._rejecting_actor_id = rejecting_actor_id
+
+    def initialise(self) -> None:
+        super().initialise()
+        self._case_id = act_value(self, CASE_ID, str)
+        self._invite_id = act_value(self, INVITE_ID, str)
+        self._rejecting_actor_id = act_value(self, SENDER_ID, str)
 
     def update(self) -> Status:
         if (f := self._require_datalayer_and_actor()) is not None:

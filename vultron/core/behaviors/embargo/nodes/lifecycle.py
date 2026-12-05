@@ -20,6 +20,18 @@ from typing import Self, cast
 
 from py_trees.common import Status
 
+from vultron.core.behaviors.act_key_ports import (
+    act_key_ports,
+    act_key_remappings,
+    act_value,
+    optional_act_value,
+)
+from vultron.core.behaviors.act_keys import (
+    CASE_ID,
+    CAUSE_ID,
+    EMBARGO,
+    EMBARGO_ID,
+)
 from vultron.core.behaviors.embargo.decided_entries import (
     EMBARGO_DECISION_KEY,
     commit_and_apply_decision,
@@ -86,8 +98,17 @@ class _EmbargoLifecycleNode(DataLayerActionWithPorts, StateWriteCapable):
     :meth:`deciding` hands it to ``CommitEmbargoDecisionNode`` in
     ``result_out[EMBARGO_DECISION_KEY]``; :meth:`applying_after` commits the
     rows and applies here, for a received act whose guarded commit already
-    committed its entry.
+    committed its entry.  That act is read from ``/cause_id`` (BTND-01-008).
     """
+
+    INPUT_PORTS: dict[str, PortInformation] = {
+        **DataLayerActionWithPorts.INPUT_PORTS,
+        **act_key_ports(CAUSE_ID),
+    }
+
+    @classmethod
+    def _domain_port_remappings(cls) -> dict[str, str]:
+        return act_key_remappings(CAUSE_ID)
 
     def __init__(
         self, result_out: dict[str, object], name: str | None = None
@@ -97,19 +118,26 @@ class _EmbargoLifecycleNode(DataLayerActionWithPorts, StateWriteCapable):
         self._copy_mode: _CopyMode | None = None
         self._cause_id: str | None = None
 
+    def initialise(self) -> None:
+        super().initialise()
+        self._cause_id = (
+            act_value(self, CAUSE_ID, str)
+            if self._copy_mode is _CopyMode.APPLY
+            else None
+        )
+
     def deciding(self) -> Self:
         """Decide only, for a commit node that commits the act first."""
         self._copy_mode = _CopyMode.DECIDE
         return self
 
-    def applying_after(self, cause_id: str) -> Self:
-        """Decide, commit the rows, apply; *cause_id* is the committed act.
+    def applying_after(self) -> Self:
+        """Decide, commit the rows, apply, after the act on ``/cause_id``.
 
-        The act is a received one, so each row's entry also names it in
-        ``inReplyTo`` (ADR-0204, CM-24-023).
+        The act is a received one whose entry is already committed, so each
+        row's entry also names it in ``inReplyTo`` (ADR-0204, CM-24-023).
         """
         self._copy_mode = _CopyMode.APPLY
-        self._cause_id = cause_id
         return self
 
     def _case_id(self) -> str:
@@ -233,33 +261,42 @@ class ProposeEmbargoLifecycleNode(_EmbargoLifecycleNode):
     (ADR-0093) — belongs to the participant that proposed, never to the
     manager (CM-24-002).  On the trigger side the executing actor publishes
     itself.
+
+    The case is read from ``/case_id``, the embargo from ``/embargo_id``
+    and its terms from ``/embargo`` when the act carries them inline
+    (BTND-01-008); otherwise they are read from the store.
     """
 
     INPUT_PORTS: dict[str, PortInformation] = {
-        **DataLayerActionWithPorts.INPUT_PORTS,
+        **_EmbargoLifecycleNode.INPUT_PORTS,
         **EMBARGO_PROPOSER_INPUT,
+        **act_key_ports(CASE_ID, EMBARGO_ID, EMBARGO),
     }
 
     @classmethod
     def _domain_port_remappings(cls) -> dict[str, str]:
-        return dict(EMBARGO_PROPOSER_REMAPPING)
+        return {
+            **super()._domain_port_remappings(),
+            **EMBARGO_PROPOSER_REMAPPING,
+            **act_key_remappings(CASE_ID, EMBARGO_ID, EMBARGO),
+        }
 
     def __init__(
         self,
-        case_id: str,
-        embargo_id: str,
         result_out: dict[str, object],
         name: str | None = None,
-        *,
-        embargo: EmbargoEvent | None = None,
     ) -> None:
         super().__init__(result_out=result_out, name=name)
-        self._case_id_value = case_id
-        self._embargo_id = embargo_id
-        self._embargo = embargo
+        self._embargo: EmbargoEvent | None = None
+
+    def initialise(self) -> None:
+        super().initialise()
+        self._case_id_value = act_value(self, CASE_ID, str)
+        self._embargo_id = act_value(self, EMBARGO_ID, str)
+        self._embargo = optional_act_value(self, EMBARGO, EmbargoEvent)
 
     def _proposed_embargo(self) -> EmbargoEvent:
-        """The proposed embargo: *embargo*, or the stored one, read once.
+        """The proposed embargo: the inline terms, or the stored ones, read once.
 
         The register step and the transition both carry it, so the stored
         record is read on the first call and kept for the second.
@@ -308,19 +345,34 @@ class AcceptEmbargoLifecycleNode(_EmbargoLifecycleNode):
 
     The sender's own consent, the case owner's included (ADR-0122): it moves
     no register entry.  The owner's activation is
-    ``CommitAndApplyEmbargoActivationNode`` (``activation_commit.py``).
+    ``CommitAndApplyEmbargoActivationNode`` (``activation_commit.py``).  The
+    case is read from ``/case_id`` and the embargo from ``/embargo_id``
+    (BTND-01-008).
     """
+
+    INPUT_PORTS: dict[str, PortInformation] = {
+        **_EmbargoLifecycleNode.INPUT_PORTS,
+        **act_key_ports(CASE_ID, EMBARGO_ID),
+    }
+
+    @classmethod
+    def _domain_port_remappings(cls) -> dict[str, str]:
+        return {
+            **super()._domain_port_remappings(),
+            **act_key_remappings(CASE_ID, EMBARGO_ID),
+        }
 
     def __init__(
         self,
-        case_id: str,
-        embargo_id: str,
         result_out: dict[str, object],
         name: str | None = None,
     ) -> None:
         super().__init__(result_out=result_out, name=name)
-        self._case_id_value = case_id
-        self._embargo_id = embargo_id
+
+    def initialise(self) -> None:
+        super().initialise()
+        self._case_id_value = act_value(self, CASE_ID, str)
+        self._embargo_id = act_value(self, EMBARGO_ID, str)
 
     def _case_id(self) -> str:
         return self._case_id_value
@@ -350,19 +402,34 @@ class RejectEmbargoLifecycleNode(_EmbargoLifecycleNode):
     from the embargo in force — that is ``WithdrawEmbargoLifecycleNode``
     (MSM-07-010).  It moves no register entry;
     the owner's rejection of a proposal is
-    ``RejectEmbargoProposalLifecycleNode`` (``owner_decision.py``).
+    ``RejectEmbargoProposalLifecycleNode`` (``owner_decision.py``).  The
+    case is read from ``/case_id`` and the embargo from ``/embargo_id``
+    (BTND-01-008).
     """
+
+    INPUT_PORTS: dict[str, PortInformation] = {
+        **_EmbargoLifecycleNode.INPUT_PORTS,
+        **act_key_ports(CASE_ID, EMBARGO_ID),
+    }
+
+    @classmethod
+    def _domain_port_remappings(cls) -> dict[str, str]:
+        return {
+            **super()._domain_port_remappings(),
+            **act_key_remappings(CASE_ID, EMBARGO_ID),
+        }
 
     def __init__(
         self,
-        case_id: str,
-        embargo_id: str,
         result_out: dict[str, object],
         name: str | None = None,
     ) -> None:
         super().__init__(result_out=result_out, name=name)
-        self._case_id_value = case_id
-        self._embargo_id = embargo_id
+
+    def initialise(self) -> None:
+        super().initialise()
+        self._case_id_value = act_value(self, CASE_ID, str)
+        self._embargo_id = act_value(self, EMBARGO_ID, str)
 
     def _case_id(self) -> str:
         return self._case_id_value
