@@ -94,20 +94,25 @@ class SvcOfferCaseParticipantRoleUseCase:
             raise RuntimeError(
                 "SvcOfferCaseParticipantRoleUseCase requires a TriggerActivityPort"
             )
-        factory = self._trigger_activity
+        # Kept on the use case, not in a local: only the builder the tree
+        # runs calls the port, and the trigger store scan follows it there
+        # (BT-25-009).
+        self._factory: TriggerActivityPort = self._trigger_activity
         req = self._request
         case_id = req.case_id
         built: dict[str, str] = {}
         result_out: dict[str, object] = {}
 
         def _build_offer(case_manager_id: str) -> list[str]:
-            activity_id, activity_dict = factory.offer_case_participant_role(
-                case_id=case_id,
-                role=req.role,
-                target_actor_id=req.target_actor_id,
-                actor=req.actor_id,
-                to=[case_manager_id],
-                at=at,
+            activity_id, activity_dict = (
+                self._factory.offer_case_participant_role(
+                    case_id=case_id,
+                    role=req.role,
+                    target_actor_id=req.target_actor_id,
+                    actor=req.actor_id,
+                    to=[case_manager_id],
+                    at=at,
+                )
             )
             built.update(
                 activity_id=activity_id,
@@ -131,7 +136,7 @@ class SvcOfferCaseParticipantRoleUseCase:
             ],
         )
         result = BTBridge(
-            datalayer=self._dl, trigger_activity=factory
+            datalayer=self._dl, trigger_activity=self._factory
         ).execute_with_setup(tree, actor_id=req.actor_id, at=at)
         raise_for_failed_trigger_run(
             "SvcOfferCaseParticipantRoleUseCase", tree, result, result_out

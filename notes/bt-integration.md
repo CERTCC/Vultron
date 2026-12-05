@@ -15,7 +15,8 @@ description: >
   node never runs a tree of its own, how a tree declares its per-act inputs and
   where each is seeded or looked up, how a trigger finds what its request names
   and makes its store-reading admission checks with lookup nodes ahead of its
-  clock decisions, makes every store write in a node of its tree, and forks in
+  clock decisions, loads through the trigger port only in its tree, makes every
+  store write in a node of its tree, and forks in
   its tree on the CASE_MANAGER role or the act its lookup found, why an
   executing actor only the store can name is found at the edge, and how to
   translate a simulator tree.
@@ -330,7 +331,11 @@ leaves subtrees no walk can reach.
   (BT-15-001). Reason: a refused request then writes nothing, and a write
   beside the act's emit can share its `ActTransaction` (ADR-0146).
   Pinned by `test/architecture/test_trigger_use_cases_reach_no_store.py`, which
-  fails on any DataLayer read or write outside the tree.
+  fails on any DataLayer read or write outside the tree, and on any call of the
+  trigger port there: its loader and builders read and write the adapter's
+  store. A builder the tree runs, a closure or a method handed to a node, calls
+  the port inside the tree. So the port is kept on the use case, never in a
+  local the scan cannot follow.
 - **A trigger whose act depends on a store value forks in its tree**: its
   lookup records the act, and a condition node picks the arm when the tree
   ticks (`behaviors/condition_fork.py`), never a factory chosen before the

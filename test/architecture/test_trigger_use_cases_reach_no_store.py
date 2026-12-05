@@ -37,21 +37,26 @@ readers is a site of the caller, never of the helper.  The request models
 defines writes through the store its run carries, not a store parameter, so
 its writes are the tree's.
 
-The scan follows the store, so two things are out of its reach.  A call on
-the TriggerActivityPort reads or writes through the adapter's own store, and
-is a site of no trigger: the port is handed to the bridge, and its builders
-are called from closures a node runs, which no scan of names can tell from a
-call made outside the tree.  A load through the port before the run is still
-a read outside the tree; #7012 makes the scan see one.  A store handed to
-``BTBridge`` is never checked further, so a module that runs a second tree is
-not a site here: one tree per act is BT-25-001's rule, held by review.
+The trigger port is a store too, under :data:`_PORT_RULE`: its loader
+reads the received archive and its builders read and write through the
+adapter's own store (ADR-0149).  It may be kept, handed to the bridge or to
+``super().__init__``, or asked whether it is there (``is None``), and a
+lookup node loads through the port its run carries
+(``ReceivedActivityLookupNode``).  A builder the tree runs calls it too: a
+function the use case hands its tree, such as the activity builder a
+``sender_side_bt`` calls, is the tree's, never a site
+(:func:`~test.architecture._store_reach.tree_run_functions`).  Every other
+use — a load in ``_prepare``, the port handed to a reader, or kept in a
+local the scan cannot follow — is a site.  A store handed to ``BTBridge``
+is never checked further, so a module that runs a second tree is not a
+site here: one tree per act is BT-25-001's rule, held by review.
 
 Every trigger is converted (Epic #6549), so the scan must find no read and no
 write at all; there is no list of known sites to add to.  The scan is held to
 the corpus it must cover: every trigger module but the unscanned ones, the
-triggers converted last among them, and a read or a write put back into one
-of those is found, so an empty result means "none reached", never "none
-scanned".
+triggers converted last among them, and a read, a write or a port load put
+back into one of those is found, so an empty result means "none reached",
+never "none scanned".
 """
 
 import ast
@@ -66,6 +71,7 @@ from test.architecture._store_reach import (
     corpus_store_attributes,
     definitions_in,
     store_uses,
+    tree_run_functions,
 )
 
 _TRIGGERS_ROOT = (
@@ -82,11 +88,32 @@ _RULE = StoreRule(
     runner="BTBridge",
 )
 
-#: The triggers converted last (#6975): a scan that misses them misses the
-#: shape every converted trigger shares.
+#: The trigger port, followed as a store: a load or a build through it
+#: outside the tree reads or writes the adapter's store (ADR-0149).
+_PORT_RULE = StoreRule(
+    package=_RULE.package,
+    runner=_RULE.runner,
+    names=frozenset({"trigger_activity"}),
+    annotations=("TriggerActivityPort", "ReceivedActivityLoader"),
+    closures_in_tree=True,
+)
+
+#: The store and the port, each checked by its own rule.
+_RULES = (_RULE, _PORT_RULE)
+
+#: The module the reverted-trigger cases put a site back into.
+_REVERTED = "vultron/core/use_cases/triggers/embargo/accept.py"
+
+#: The triggers converted last (#6975, #7012): a scan that misses them
+#: misses the shape every converted trigger shares.
 _CONVERTED_LAST = frozenset(
-    f"vultron/core/use_cases/triggers/embargo/{name}.py"
-    for name in ("accept", "reject", "terminate", "withdraw")
+    {
+        *(
+            f"vultron/core/use_cases/triggers/embargo/{name}.py"
+            for name in ("accept", "reject", "terminate", "withdraw")
+        ),
+        "vultron/core/use_cases/triggers/full_case_invite.py",
+    }
 )
 
 
@@ -98,18 +125,22 @@ def _trigger_modules() -> Iterator[tuple[Path, ast.AST]]:
 
 
 def _site_keys(modules: list[tuple[Path, ast.AST]]) -> set[str]:
-    definitions = definitions_in(tree for _, tree in modules)
-    attributes = corpus_store_attributes((tree for _, tree in modules), _RULE)
+    trees = [tree for _, tree in modules]
+    definitions = definitions_in(trees)
+    tree_run = tree_run_functions(trees)
     return {
         f"{path.relative_to(_corpus.REPO_ROOT).as_posix()}"
         f"::{use.function}::{use.shown}"
+        for rule in _RULES
+        for attributes in [corpus_store_attributes(trees, rule)]
         for path, tree in modules
         for use in store_uses(
             tree,
             _corpus.package_of(path),
-            _RULE,
+            rule,
             definitions=definitions,
             known_attributes=attributes,
+            tree_run=tree_run,
         )
     }
 
@@ -133,8 +164,8 @@ def modules() -> list[tuple[Path, ast.AST]]:
 def test_no_trigger_use_case_reaches_the_store_outside_its_tree(
     modules: list[tuple[Path, ast.AST]],
 ) -> None:
-    """The scan finds no site: every trigger's tree finds what it reads and
-    makes every write."""
+    """The scan finds no site: every trigger's tree finds what it reads,
+    through the store or the trigger port, and makes every write."""
     sites = sorted(_site_keys(modules))
     assert not sites, (
         "trigger use cases reaching the store outside their tree: find the"
@@ -171,14 +202,25 @@ def test_the_scan_reads_the_triggers_converted_last(
             "_Reverted._prepare::self._dl.save",
             id="a-write",
         ),
+        pytest.param(
+            "self._held = self._trigger_activity.load_received_activity("
+            "self._request.invite_id)",
+            "_Reverted._prepare::self._trigger_activity.load_received_activity",
+            id="a-trigger-port-load",
+        ),
+        pytest.param(
+            "self._held = read_received_activity(self._factory, 'x')",
+            "_Reverted._prepare::read_received_activity(self._factory, 'x')",
+            id="the-trigger-port-handed-to-a-reader",
+        ),
     ],
 )
 def test_the_scan_finds_a_site_in_a_converted_trigger_reverted(
     modules: list[tuple[Path, ast.AST]], statement: str, site: str
 ) -> None:
-    """Put a pre-run read or write back into a converted trigger and the scan
-    sees it."""
-    path = _corpus.REPO_ROOT / sorted(_CONVERTED_LAST)[0]
+    """Put a pre-run read, write or port load back into a converted trigger
+    and the scan sees it."""
+    path = _corpus.REPO_ROOT / _REVERTED
     reverted = _corpus.parse_inline(
         path.read_text(encoding="utf-8")
         + "\n\nclass _Reverted(SvcAcceptEmbargoUseCase):\n"
@@ -316,10 +358,162 @@ _PKG = f"{_RULE.package}.fault"
             [],
             id="a-constructor-first-parameter-is-no-store",
         ),
+        pytest.param(
+            "class UC:\n"
+            "    def __init__(self, dl, request):\n"
+            "        self._dl = dl\n"
+            "    def _prepare(self):\n"
+            "        if self._dl is None:\n"
+            "            raise RuntimeError('no store')\n",
+            [],
+            id="a-presence-check-reads-nothing",
+        ),
+        pytest.param(
+            "class UC:\n"
+            "    def __init__(self, dl, request):\n"
+            "        self._dl = dl\n"
+            "    def _build_tree(self):\n"
+            "        def _build(manager):\n"
+            "            return self._dl.read(manager)\n"
+            "        return sender_side_bt(activity_builder=_build)\n",
+            ["UC._build_tree._build::self._dl.read"],
+            id="a-closure-reading-the-store-is-still-a-site",
+        ),
     ],
 )
 def test_detector(source: str, expected: list[str]) -> None:
     assert [
         f"{use.function}::{use.shown}"
         for use in store_uses(_corpus.parse_inline(source), _PKG, _RULE)
+    ] == expected
+
+
+_PORT_INIT = (
+    "class UC:\n"
+    "    def __init__(self, dl, request, trigger_activity=None):\n"
+    "        self._trigger_activity = trigger_activity\n"
+)
+
+
+@pytest.mark.spec("BT-25-009")
+@pytest.mark.parametrize(
+    ("source", "expected"),
+    [
+        pytest.param(
+            _PORT_INIT + "    def execute(self):\n"
+            "        if self._trigger_activity is None:\n"
+            "            raise RuntimeError('no port')\n"
+            "        self._factory = self._trigger_activity\n"
+            "        BTBridge(trigger_activity=self._factory)\n",
+            [],
+            id="kept-checked-and-handed-to-the-bridge",
+        ),
+        pytest.param(
+            "class UC(Base):\n"
+            "    def __init__(self, dl, request, trigger_activity=None):\n"
+            "        super().__init__(dl, request, trigger_activity)\n"
+            "class Base:\n"
+            "    def __init__(self, dl, request, trigger_activity=None):\n"
+            "        self._trigger_activity = trigger_activity\n",
+            [],
+            id="handed-to-a-base-in-the-package",
+        ),
+        pytest.param(
+            _PORT_INIT + "    def _prepare(self):\n"
+            "        self._held = self._trigger_activity.load_received_activity(\n"
+            "            self._request.invite_id\n"
+            "        )\n",
+            ["UC._prepare::self._trigger_activity.load_received_activity"],
+            id="a-load-before-the-run",
+        ),
+        pytest.param(
+            "from vultron.core.services.received_activity import (\n"
+            "    read_received_activity,\n"
+            ")\n" + _PORT_INIT + "    def _prepare(self):\n"
+            "        self._held = read_received_activity(\n"
+            "            self._trigger_activity, self._id\n"
+            "        )\n",
+            [
+                "UC._prepare::read_received_activity(self._trigger_activity, self._id)"
+            ],
+            id="handed-to-a-reader-outside-the-scan",
+        ),
+        pytest.param(
+            _PORT_INIT + "    def _execute_act(self):\n"
+            "        factory = self._trigger_activity\n"
+            "        def _build(manager):\n"
+            "            return factory.offer(manager)\n"
+            "        return sender_side_bt(activity_builder=_build)\n",
+            ["UC._execute_act::factory = self._trigger_activity"],
+            id="aliased-in-a-local",
+        ),
+        pytest.param(
+            _PORT_INIT + "    @property\n"
+            "    def _loader(self):\n"
+            "        return self._trigger_activity\n"
+            "    def _prepare(self):\n"
+            "        self._held = read_received_activity(self._loader, self._id)\n",
+            ["UC._prepare::read_received_activity(self._loader, self._id)"],
+            id="handed-out-by-a-property-and-loaded-before-the-run",
+        ),
+        pytest.param(
+            _PORT_INIT + "    def _build_tree(self):\n"
+            "        def _build(manager):\n"
+            "            return self._trigger_activity.offer(manager)\n"
+            "        return sender_side_bt(activity_builder=_build)\n",
+            [],
+            id="a-build-in-a-closure-the-tree-runs",
+        ),
+        pytest.param(
+            _PORT_INIT + "    def _build_tree(self):\n"
+            "        return sender_side_bt(\n"
+            "            activity_builder=lambda m: self._trigger_activity.offer(m)\n"
+            "        )\n",
+            [],
+            id="a-build-in-a-lambda-the-tree-runs",
+        ),
+        pytest.param(
+            _PORT_INIT + "    def _build(self, manager):\n"
+            "        return self._trigger_activity.offer(manager)\n"
+            "    def _build_tree(self):\n"
+            "        return sender_side_bt(activity_builder=self._build)\n",
+            [],
+            id="a-build-in-a-method-handed-to-the-tree",
+        ),
+        pytest.param(
+            _PORT_INIT
+            + "    def _build_act(self, port: TriggerActivityPort, m):\n"
+            "        return port.offer(m)\n"
+            "    def _build_tree(self):\n"
+            "        def _build(manager):\n"
+            "            return self._build_act(self._trigger_activity, manager)\n"
+            "        return sender_side_bt(activity_builder=_build)\n",
+            [],
+            id="handed-to-a-method-only-the-tree-runs",
+        ),
+        pytest.param(
+            _PORT_INIT + "    def _build(self, manager):\n"
+            "        return self._trigger_activity.offer(manager)\n"
+            "    def _prepare(self):\n"
+            "        self._built = self._build(self._request.manager)\n",
+            ["UC._build::self._trigger_activity.offer"],
+            id="a-build-in-a-method-called-before-the-run",
+        ),
+        pytest.param(
+            _PORT_INIT + "    def _build_tree(self):\n"
+            "        def _build(manager):\n"
+            "            return self._trigger_activity.offer(manager)\n"
+            "        self._built = _build(self._request.manager)\n"
+            "        return sender_side_bt(activity_builder=_build)\n",
+            ["UC._build_tree._build::self._trigger_activity.offer"],
+            id="a-closure-also-called-before-the-run",
+        ),
+    ],
+)
+def test_port_detector(source: str, expected: list[str]) -> None:
+    """The trigger port is followed as a store, and only the functions the
+    tree runs may call it."""
+    assert [
+        f"{use.function}::{use.shown}"
+        for use in store_uses(_corpus.parse_inline(source), _PKG, _PORT_RULE)
     ] == expected

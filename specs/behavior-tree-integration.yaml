@@ -3552,7 +3552,8 @@ groups:
       `test/architecture/test_received_use_cases_reach_no_store.py` fails on any
       DataLayer or `BTBridge` call or argument in a received use case
       (HP-01-044). `test/architecture/test_trigger_use_cases_reach_no_store.py`
-      fails on any trigger use case that uses the DataLayer outside its tree.
+      fails on any trigger use case that uses the DataLayer, or calls the trigger
+      port (whose loader reads the received archive), outside its tree.
       Lookup-node tests assert that each lookup node publishes the key it found or
       refuses with the trigger's result.
     relationships:
