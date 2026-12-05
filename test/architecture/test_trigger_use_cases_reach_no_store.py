@@ -166,7 +166,7 @@ def test_the_scan_finds_a_site_in_a_converted_trigger_reverted(
 ) -> None:
     """Put a pre-run read back into a converted trigger and the scan sees it."""
     path = _corpus.REPO_ROOT / sorted(_CONVERTED_LAST)[0]
-    reverted = ast.parse(
+    reverted = _corpus.parse_inline(
         path.read_text(encoding="utf-8")
         + "\n\nclass _Reverted(SvcAcceptEmbargoUseCase):\n"
         "    def _prepare(self):\n"
