@@ -64,7 +64,10 @@ from vultron.core.models.product import Product
 from vultron.core.models.vulnerability_item import VulnerabilityItem
 from vultron.core.participants.recipients import may_act_on_case
 from vultron.core.services.case_content import listed_item
-from vultron.core.services.case_content_offer import recorded_content_offer
+from vultron.core.services.case_content_offer import (
+    RecordedContentOffer,
+    recorded_content_offer,
+)
 from vultron.core.services.content_offer_admission import require_admissible
 from vultron.errors import (
     VultronInvalidStateTransitionError,
@@ -272,7 +275,35 @@ class BuildItemUpdateOfferNode(BuildOfferedRecordNode):
         )
 
 
-class FindOpenContentOfferNode(TriggerLookupNode):
+class _RecordedContentOfferLookupNode(TriggerLookupNode):
+    """A lookup of the content offer ``/offer_id`` names in the case ledger.
+
+    Reads ``/case_id`` and ``/offer_id``, both seeded by the trigger for the
+    node's tick.
+    """
+
+    READS = (CASE_ID, OFFER_ID)
+
+    def _recorded_offer(self, case_id: str) -> RecordedContentOffer | Status:
+        """The offer the ledger of *case_id* records, or the failure to return.
+
+        A ledger that records no such offer is the request refused with
+        ``VultronNotFoundError`` (HTTP 404); a recorded offer that names no
+        sender or record is the ledger contradicting itself, refused with
+        ``VultronValidationError`` (HTTP 422) as a fault (SL-03-001).
+        """
+        assert self.datalayer is not None
+        try:
+            return recorded_content_offer(
+                self.datalayer, case_id, act_value(self, OFFER_ID, str)
+            )
+        except VultronNotFoundError as exc:
+            return self._refuse(exc)
+        except VultronValidationError as exc:
+            return self._refuse(exc, fault=True)
+
+
+class FindOpenContentOfferNode(_RecordedContentOfferLookupNode):
     """Find the content offer ``/offer_id`` names, open, in the case ledger.
 
     The CASE_MANAGER decides an offer the ledger records, never one the
@@ -287,25 +318,17 @@ class FindOpenContentOfferNode(TriggerLookupNode):
     node's tick.
     """
 
-    READS = (CASE_ID, OFFER_ID)
-
     def update(self) -> Status:
         if (f := self._require_datalayer()) is not None:
             return f
-        assert self.datalayer is not None
         case_id = act_value(self, CASE_ID, str)
-        offer_id = act_value(self, OFFER_ID, str)
-        try:
-            offer = recorded_content_offer(self.datalayer, case_id, offer_id)
-        except VultronNotFoundError as exc:
-            return self._refuse(exc)
-        except VultronValidationError as exc:
-            # The ledger's own entry names no sender or record (SL-03-001).
-            return self._refuse(exc, fault=True)
+        offer = self._recorded_offer(case_id)
+        if isinstance(offer, Status):
+            return offer
         if offer.answer is not None:
             return self._refuse(
                 VultronInvalidStateTransitionError(
-                    f"content offer '{offer_id}' in case '{case_id}' is"
+                    f"content offer '{offer.offer_id}' in case '{case_id}' is"
                     " already answered by"
                     f" '{offer.answer.log_object_id}'; an offer is"
                     " decided once (ASK-02-002)"
@@ -315,7 +338,7 @@ class FindOpenContentOfferNode(TriggerLookupNode):
         return Status.SUCCESS
 
 
-class RequireAdmissibleContentOfferNode(TriggerLookupNode):
+class RequireAdmissibleContentOfferNode(_RecordedContentOfferLookupNode):
     """Refuse to admit a content offer the case cannot take.
 
     Asks ``require_admissible`` of the offer the ledger records and the
@@ -325,12 +348,16 @@ class RequireAdmissibleContentOfferNode(TriggerLookupNode):
     this store holds.  A refusal is the trigger's
     ``VultronInvalidStateTransitionError`` (HTTP 409), or its
     ``VultronValidationError`` (HTTP 422) when the record as received is
-    not the one the ledger names.  The admit subtree asks the same question
-    again, for an automatic admission too.  Reads ``/case_id`` and
-    ``/offer_id``, as :class:`FindOpenContentOfferNode` does.
+    not the one the ledger names.  The port's ``VultronNotFoundError``
+    (HTTP 404), when this store holds no offer as received under the
+    ledger's id, and its ``VultronValidationError`` (HTTP 422), when the
+    offer it holds carries no record, are refused as they are.  The ledger
+    read is :class:`FindOpenContentOfferNode`'s, with its refusals.  The
+    admit subtree asks the same question again, for an automatic admission
+    too.  Reads ``/case_id`` and ``/offer_id``, as
+    :class:`FindOpenContentOfferNode` does.
     """
 
-    READS = (CASE_ID, OFFER_ID)
     READS_TRIGGER_PORT = True
 
     def update(self) -> Status:
@@ -341,10 +368,10 @@ class RequireAdmissibleContentOfferNode(TriggerLookupNode):
         if failure is not None:
             return failure
         port = self._trigger_port()
+        offer = self._recorded_offer(case.id_)
+        if isinstance(offer, Status):
+            return offer
         try:
-            offer = recorded_content_offer(
-                self.datalayer, case.id_, act_value(self, OFFER_ID, str)
-            )
             record = port.held_offered_content(offer.offer_id)
             require_admissible(self.datalayer, case, offer, record)
         except (

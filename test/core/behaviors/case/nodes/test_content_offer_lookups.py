@@ -31,6 +31,7 @@ from vultron.core.behaviors.case.nodes import content_offer_lookups
 from vultron.core.behaviors.case.nodes.content_offer_lookups import (
     BuildOfferedItemNode,
     FindOpenContentOfferNode,
+    RequireAdmissibleContentOfferNode,
 )
 from vultron.core.models.case import VulnerabilityCase
 from vultron.errors import VultronValidationError
@@ -75,13 +76,18 @@ def test_a_record_its_own_rules_refuse_is_refused(
 
 
 @pytest.mark.spec("SL-03-001")
+@pytest.mark.parametrize(
+    "lookup", [FindOpenContentOfferNode, RequireAdmissibleContentOfferNode]
+)
 def test_a_ledger_entry_that_contradicts_itself_is_a_fault(
+    lookup: type[FindOpenContentOfferNode | RequireAdmissibleContentOfferNode],
     bt_scenario: BTTestScenario,
     case: VulnerabilityCase,
     monkeypatch: pytest.MonkeyPatch,
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    """A recorded offer naming no sender is refused, and logged at WARNING."""
+    """A recorded offer naming no sender is refused, and logged at WARNING,
+    by each lookup that reads the offer from the ledger."""
 
     def _contradicts_itself(*_args: object) -> None:
         raise VultronValidationError("the recorded offer names no sender")
@@ -93,7 +99,7 @@ def test_a_ledger_entry_that_contradicts_itself_is_a_fault(
 
     with caplog.at_level(logging.DEBUG, logger="vultron"):
         result = bt_scenario.run(
-            FindOpenContentOfferNode(out),
+            lookup(out),
             case_id=case.id_,
             offer_id=f"{case.id_}/offers/o-1",
         )
@@ -103,6 +109,6 @@ def test_a_ledger_entry_that_contradicts_itself_is_a_fault(
     assert [
         r.getMessage()
         for r in caplog.records
-        if r.name.endswith(".FindOpenContentOfferNode")
+        if r.name.endswith(f".{lookup.__name__}")
         and r.levelno >= logging.WARNING
     ] != []
