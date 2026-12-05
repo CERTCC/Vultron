@@ -43,6 +43,7 @@ import logging
 
 import py_trees
 
+from vultron.core.behaviors.act_transaction import ActTransaction
 from vultron.core.behaviors.report.nodes.close_conditions import (
     CheckReportClosable,
     CheckReportHasNoCase,
@@ -56,6 +57,9 @@ from vultron.core.behaviors.report.nodes.emit import (
 from vultron.core.behaviors.report.nodes.rm_transitions import (
     TransitionRMtoClosed,
     TransitionRMtoInvalid,
+)
+from vultron.core.behaviors.report.nodes.submitted_report import (
+    StoreSubmittedReportNode,
 )
 
 logger = logging.getLogger(__name__)
@@ -222,31 +226,39 @@ def submit_report_trigger_bt(
 ) -> py_trees.behaviour.Behaviour:
     """Create the BT for the submit-report trigger workflow.
 
-    Emits ``Offer(VulnerabilityReport)`` addressed to *recipient_id* and
-    queues the offer ID in the actor's outbox.  When *proposed_embargo_id*
-    names the Reporter's stored ``EmbargoEvent`` for the report, the Offer
+    Stores the report the trigger authored, its ``VultronReportCaseLink`` and
+    any embargo terms it proposes, then emits ``Offer(VulnerabilityReport)``
+    addressed to *recipient_id* and queues the offer ID in the actor's
+    outbox, all in one transaction: when the Offer cannot be queued, the
+    report is not kept either (ADR-0146).  When *proposed_embargo_id* names
+    the Reporter's proposed ``EmbargoEvent`` for the report, the Offer
     carries it as ``proposedEmbargo`` (EP-04-004).
+
+    The store node reads the report, the recipient and the terms from the
+    act's keys, which the trigger seeds for the tree
+    (:class:`~vultron.core.behaviors.report.nodes.submitted_report.StoreSubmittedReportNode`).
 
     Structure::
 
-        SubmitReportTriggerBT (Sequence)
-        └─ EmitSubmitReportActivity  # emit offer + queue in outbox
+        SubmitReportTriggerBT (ActTransaction)
+        ├─ StoreSubmittedReportNode   # report, case link, proposed terms
+        └─ EmitSubmitReportActivity   # emit offer + queue in outbox
 
     Args:
-        report_id: ID of the already-persisted VulnerabilityReport.
+        report_id: ID of the VulnerabilityReport the tree stores.
         recipient_id: Actor URI to send the offer to.
         captured: Optional dict; ``captured["offer"]`` is set to the
             serialised offer dict on success.
-        proposed_embargo_id: ID of the Reporter's stored ``EmbargoEvent``
-            proposing terms for the report, or ``None`` for no proposal.
+        proposed_embargo_id: ID of the Reporter's ``EmbargoEvent`` proposing
+            terms for the report, or ``None`` for no proposal.
 
     Returns:
-        Root node of the ``SubmitReportTriggerBT`` Sequence.
+        Root node of the ``SubmitReportTriggerBT`` transaction.
     """
-    root = py_trees.composites.Sequence(
+    root = ActTransaction(
         name="SubmitReportTriggerBT",
-        memory=False,
         children=[
+            StoreSubmittedReportNode(),
             EmitSubmitReportActivity(
                 report_id=report_id,
                 recipient_id=recipient_id,

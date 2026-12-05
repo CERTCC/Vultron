@@ -71,6 +71,7 @@ from vultron.core.use_cases.triggers.requests import (
 )
 from vultron.enums.roles import CVDRole
 from vultron.errors import (
+    VultronBTInternalError,
     VultronInvalidStateTransitionError,
     VultronNotFoundError,
     VultronValidationError,
@@ -1041,13 +1042,17 @@ class TestSvcSubmitReportUseCase:
 
     # --- AC-3: failure modes -----------------------------------------------
 
+    @pytest.mark.spec("BT-15-001")
+    @pytest.mark.spec("BT-25-009")
     def test_submit_report_raises_when_actor_not_found(self) -> None:
-        """VultronNotFoundError raised when actor_id is unknown."""
+        """VultronNotFoundError raised when actor_id is unknown, and nothing
+        is stored: the tree writes only after its actor lookup."""
         request = SubmitReportTriggerRequest(
             actor_id="urn:uuid:no-such-actor",
             report_name="CVE-TEST",
             report_content="content",
             recipient_id=self.vendor.id_,
+            proposed_embargo_end_time=days_from_now(10),
         )
         with pytest.raises(VultronNotFoundError):
             run_in_act(
@@ -1058,6 +1063,42 @@ class TestSvcSubmitReportUseCase:
                     clock=SystemClock(),
                 )
             )
+
+        for kind in ("VulnerabilityReport", "ReportCaseLink", "EmbargoEvent"):
+            assert list(self.dl.list_objects(kind)) == [], kind
+        assert self.dl.outbox_list() == []
+
+    @pytest.mark.spec("CLP-07-016")
+    def test_an_offer_that_cannot_be_queued_keeps_no_report(self) -> None:
+        """The report, its link and its terms commit with the Offer, in one
+        transaction, so a failed Offer leaves none of them (ADR-0146)."""
+
+        class _Failing(TriggerActivityAdapter):
+            def submit_report(
+                self, *args: Any, **kwargs: Any
+            ) -> tuple[str, str]:
+                raise RuntimeError("offer factory down")
+
+        request = SubmitReportTriggerRequest(
+            actor_id=self.finder.id_,
+            report_name="CVE-TEST",
+            report_content="content",
+            recipient_id=self.vendor.id_,
+            proposed_embargo_end_time=days_from_now(10),
+        )
+        with pytest.raises(VultronBTInternalError, match="offer factory down"):
+            run_in_act(
+                SvcSubmitReportUseCase(
+                    self.dl,
+                    request,
+                    trigger_activity=_Failing(self.dl),
+                    clock=SystemClock(),
+                )
+            )
+
+        for kind in ("VulnerabilityReport", "ReportCaseLink", "EmbargoEvent"):
+            assert list(self.dl.list_objects(kind)) == [], kind
+        assert self.dl.outbox_list() == []
 
     def test_submit_report_requires_trigger_activity_port(self) -> None:
         """RuntimeError raised when trigger_activity port is not supplied."""

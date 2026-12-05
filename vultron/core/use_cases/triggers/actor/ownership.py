@@ -24,10 +24,6 @@ from typing import ClassVar, cast
 
 import py_trees.behaviour
 
-from vultron.core.behaviors.call_out.bundles.actor_resolution import (
-    ACTOR_RESOLUTION_DETERMINISTIC,
-    ActorResolutionCallOutBundle,
-)
 from vultron.core.behaviors.case.actor_trigger_trees import (
     accept_case_ownership_transfer_trigger_bt,
     offer_case_ownership_transfer_trigger_bt,
@@ -46,12 +42,11 @@ from vultron.core.behaviors.trigger_lookups import (
     TriggerLookupNode,
 )
 from vultron.core.models._helpers import require_future_aware
-from vultron.core.ports.clock import ClockPort
-from vultron.core.ports.sync_activity import SyncActivityPort
-from vultron.core.ports.wire_render import WireRenderPort
 from vultron.core.services.ownership_offer_case import unofferable_transferee
 from vultron.core.use_cases.triggers._base import SvcActivityTriggerBase
-from vultron.core.use_cases.triggers.actor._peers import _record_named_peer
+from vultron.core.use_cases.triggers.actor._peers import (
+    SvcNamedPeerTriggerBase,
+)
 from vultron.core.use_cases.triggers.requests import (
     AcceptCaseOwnershipTransferTriggerRequest,
     OfferCaseOwnershipTransferTriggerRequest,
@@ -63,7 +58,7 @@ from vultron.primitives import same_actor_id
 logger = logging.getLogger(__name__)
 
 
-class SvcOfferCaseOwnershipTransferUseCase(SvcActivityTriggerBase):
+class SvcOfferCaseOwnershipTransferUseCase(SvcNamedPeerTriggerBase):
     """Offer case ownership to another actor (trigger-side path).
 
     The Case Owner sends its own ``Offer(VulnerabilityCase)``, ``target``
@@ -79,26 +74,7 @@ class SvcOfferCaseOwnershipTransferUseCase(SvcActivityTriggerBase):
     the Owner's Offer, which the owner names to withdraw it (TRIG-11-006).
     """
 
-    def __init__(
-        self,
-        dl: object,
-        request: object,
-        trigger_activity: object = None,
-        call_out: ActorResolutionCallOutBundle = ACTOR_RESOLUTION_DETERMINISTIC,
-        wire_render_port: WireRenderPort | None = None,
-        sync_port: SyncActivityPort | None = None,
-        *,
-        clock: ClockPort,
-    ) -> None:
-        super().__init__(
-            dl=dl,  # type: ignore[arg-type]
-            request=request,
-            trigger_activity=trigger_activity,  # type: ignore[arg-type]
-            wire_render_port=wire_render_port,
-            sync_port=sync_port,
-            clock=clock,
-        )
-        self._actor_resolution_call_out = call_out
+    _peer_field = "transferee_id"
 
     def _prepare(self) -> None:
         request = cast(OfferCaseOwnershipTransferTriggerRequest, self._request)
@@ -113,24 +89,13 @@ class SvcOfferCaseOwnershipTransferUseCase(SvcActivityTriggerBase):
                 request.transferee_id, "the offering Case Owner itself"
             )
         # The answer deadline is in the future at this act's instant
-        # (TRIG-11-007, ADR-0176), judged before the peer record is written.
+        # (TRIG-11-007, ADR-0176).
         end_time = require_future_aware(request.end_time, at=self._at)
 
-        # A transferee is a peer named by URI — the same reasoning as an invitee
-        # or a recommended actor; see ``_record_named_peer``. Handing ownership
-        # to an actor on another node is the normal case, and that node's record
-        # will never be in this store.  The record is written here until #6607
-        # moves the write into the tree, so it precedes the store-backed
-        # refusals the lookups make: an actor named to it is a peer it knows
-        # (ADR-0073).
-        _record_named_peer(
-            self._dl,
-            request.transferee_id,
-            "transferee_id",
-            self._actor_id,
-            self._actor_resolution_call_out,
-        )
-
+        # A transferee is a peer named by URI, as an invitee or a recommended
+        # actor is: handing ownership to an actor on another node is the
+        # normal case, and that node's record will never be in this store.
+        # The tree records it after its lookups (SvcNamedPeerTriggerBase).
         self._transferee_id = request.transferee_id
         self._content = request.content
         self._end_time = end_time

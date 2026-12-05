@@ -1,10 +1,11 @@
-"""``_record_named_peer`` runs a real discovery backend with its ports wired.
+"""The peer-record subtree runs a real discovery backend with its ports wired.
 
-A backend that reads ``self.datalayer`` in ``update()`` needs ``setup()`` and
-``initialise()`` to have run; ticking it bare left that attribute ``None``
-(#2707).  Running it through a ``BTBridge`` also means a backend that raises no
-longer crashes the request: it degrades to a minimal peer, like any other
-non-SUCCESS, and the bridge logs the internal error.
+:func:`~vultron.core.behaviors.actor_resolution_tree.create_peer_record_tree`
+is composed into each trigger that names a peer, so a backend that reads
+``self.datalayer`` in ``update()`` has had ``setup()`` and ``initialise()``
+run (#2707).  A source that gives no record, a *no* or an *error*, leaves
+the minimal peer (AKM-05-001); any other fault of the backend is an internal
+error of the run, and nothing is recorded (BT-18-011, BTND-09-004).
 """
 
 import asyncio
@@ -29,12 +30,13 @@ from vultron.adapters.driven.http_actor_profile_fetch import (
     HttpActorProfileFetchAdapter,
 )
 from vultron.core.behaviors.actor_resolution_tree import (
-    create_actor_resolution_tree,
+    create_peer_record_tree,
 )
-from vultron.core.behaviors.bridge import BTBridge
+from vultron.core.behaviors.bridge import BTBridge, BTExecutionResult
 from vultron.core.behaviors.call_out.answer import CallOutAnswer
 from vultron.core.behaviors.call_out.backend import CallOutBackend
 from vultron.core.behaviors.call_out.bundles.actor_resolution import (
+    ACTOR_RESOLUTION_DETERMINISTIC,
     ActorResolutionCallOutBundle,
     actor_resolution_bundle,
 )
@@ -45,9 +47,12 @@ from vultron.core.behaviors.helpers.ports_base import (
     DataLayerConditionWithPorts,
 )
 from vultron.core.models.actor import CoreActor, VultronOrganization
-from vultron.core.use_cases.triggers.actor._peers import _record_named_peer
+from vultron.core.use_cases.triggers._base.bt import (
+    raise_for_failed_trigger_run,
+)
 from vultron.errors import (
     VultronActorProfileFetchError,
+    VultronBTInternalError,
     VultronValidationError,
 )
 
@@ -83,15 +88,41 @@ def _directory_backend(
     return _DirectoryBackend
 
 
+def _record_peer(
+    dl: SqliteDataLayer,
+    peer: str,
+    bundle: ActorResolutionCallOutBundle = ACTOR_RESOLUTION_DETERMINISTIC,
+) -> BTExecutionResult:
+    """Run the subtree as a trigger's tree runs it, raising its refusal.
+
+    The runner seeds ``/peer_actor_id`` and clears ``resolved_actor``
+    (``SvcNamedPeerTriggerBase``).
+    """
+    result_out: dict[str, object] = {}
+    tree = create_peer_record_tree(
+        bundle.resolve_actor_factory, "peer_id", result_out
+    )
+    result = run_tree(
+        BTBridge(datalayer=dl),
+        tree,
+        actor_id=ACTING,
+        max_iterations=1,
+        peer_actor_id=peer,
+        resolved_actor=None,
+    )
+    raise_for_failed_trigger_run("test", tree, result, result_out)
+    return result
+
+
 def _record(dl: SqliteDataLayer, factory: object, peer: str = PEER) -> None:
     bundle = ActorResolutionCallOutBundle(
         resolve_actor_factory=factory  # type: ignore[arg-type]
     )
-    _record_named_peer(dl, peer, "peer_id", ACTING, bundle)
+    _record_peer(dl, peer, bundle)
 
 
 @pytest.mark.spec("AKM-05-002")
-def test_real_backend_has_its_ports_when_record_named_peer_ticks_it(
+def test_real_backend_has_its_ports_when_the_peer_record_tree_ticks_it(
     dl: SqliteDataLayer,
 ) -> None:
     seen: list[tuple[object, str | None]] = []
@@ -176,43 +207,39 @@ def test_unknown_peer_is_resolved_before_it_is_recorded(
     assert isinstance(dl.read(PEER), CoreActor)
 
 
-def test_raising_backend_degrades_to_minimal_peer(
+@pytest.mark.spec("BTND-09-004")
+def test_a_raising_backend_is_an_internal_error_and_records_nothing(
     dl: SqliteDataLayer, caplog: pytest.LogCaptureFixture
 ) -> None:
+    """A raise that is no *error* answer is the backend's fault, not a
+    missing record, so it fails the run as an internal error."""
+
     class _Broken(CallOutBackend):
         def answer(self) -> CallOutAnswer:
             raise AttributeError("directory client not configured")
 
-    with caplog.at_level(logging.WARNING):
+    with (
+        caplog.at_level(logging.WARNING),
+        pytest.raises(VultronBTInternalError, match="AttributeError"),
+    ):
         _record(dl, _Broken)
 
-    assert isinstance(dl.read(PEER), CoreActor)
-    errors = [r for r in caplog.records if r.levelno == logging.ERROR]
-    assert any("AttributeError" in r.getMessage() for r in errors)
-    warnings = [r for r in caplog.records if r.levelno == logging.WARNING]
-    assert any(
-        "actor resolution returned FAILURE" in r.getMessage()
-        and "AttributeError" in r.getMessage()
-        for r in warnings
-    )
+    assert dl.read(PEER) is None
+    assert "actor resolution returned" not in caplog.text
 
 
 @pytest.mark.spec("BT-18-011")
-def test_running_backend_logs_internal_error_then_warning(
-    dl: SqliteDataLayer, caplog: pytest.LogCaptureFixture
+def test_a_running_backend_is_an_internal_error_and_records_nothing(
+    dl: SqliteDataLayer,
 ) -> None:
     class _Running(CallOutBackend):
         def update(self) -> Status:
             return Status.RUNNING
 
-    with caplog.at_level(logging.WARNING):
+    with pytest.raises(VultronBTInternalError, match="BT-18-011"):
         _record(dl, _Running)
 
-    assert isinstance(dl.read(PEER), CoreActor)
-    levels = {
-        r.levelno for r in caplog.records if "BT-18-011" in r.getMessage()
-    }
-    assert levels == {logging.ERROR, logging.WARNING}
+    assert dl.read(PEER) is None
 
 
 # --- ResolveActorDetails through ActorResolutionPort (#6306) -------------
@@ -244,11 +271,9 @@ def _peer_profile(actor_id: str = PEER) -> VultronOrganization:
 
 
 def _record_through(dl: SqliteDataLayer, port: object) -> None:
-    _record_named_peer(
+    _record_peer(
         dl,
         PEER,
-        "peer_id",
-        ACTING,
         actor_resolution_bundle(port),  # type: ignore[arg-type]
     )
 
@@ -340,7 +365,7 @@ def test_the_deterministic_default_records_the_minimal_peer_quietly(
     dl: SqliteDataLayer, caplog: pytest.LogCaptureFixture
 ) -> None:
     with caplog.at_level(logging.WARNING):
-        _record_named_peer(dl, PEER, "peer_id", ACTING)
+        _record_peer(dl, PEER)
 
     assert _is_minimal(dl.read(PEER))
     assert not [r for r in caplog.records if r.levelno >= logging.WARNING]
@@ -417,41 +442,44 @@ def test_a_slow_live_peer_is_an_error_answer_not_an_overrun(
     )
 
 
-def test_a_port_that_raises_otherwise_records_the_minimal_peer(
-    dl: SqliteDataLayer, caplog: pytest.LogCaptureFixture
+@pytest.mark.spec("BTND-09-004")
+def test_a_port_that_raises_otherwise_fails_the_run(
+    dl: SqliteDataLayer,
 ) -> None:
-    """A raise that is not a fetch error is an adapter fault: the bridge
-    logs it at ERROR, and the peer is still recorded by its URI."""
+    """A raise that is not a fetch error is an adapter fault: the run fails
+    as an internal error naming it, and nothing is recorded."""
     port = _Port(error=RuntimeError("adapter bug"))
 
-    with caplog.at_level(logging.WARNING):
+    with pytest.raises(VultronBTInternalError, match="adapter bug"):
         _record_through(dl, port)
 
-    assert _is_minimal(dl.read(PEER))
-    errors = [r for r in caplog.records if r.levelno == logging.ERROR]
-    assert any("adapter bug" in r.getMessage() for r in errors)
-    assert "actor resolution returned FAILURE" in caplog.text
+    assert dl.read(PEER) is None
 
 
 @pytest.mark.spec("BTND-03-021")
 def test_a_wrong_typed_resolved_actor_fails_the_whole_run(
     dl: SqliteDataLayer,
 ) -> None:
-    kept: dict[str, CoreActor] = {}
-    bundle = ActorResolutionCallOutBundle(
-        resolve_actor_factory=_counting_backend([])
+    class _WrongTyped(CallOutBackend):
+        def answer(self) -> CallOutAnswer:
+            return CallOutAnswer.yes()
+
+    bundle = ActorResolutionCallOutBundle(resolve_actor_factory=_WrongTyped)
+    result_out: dict[str, object] = {}
+    tree = create_peer_record_tree(
+        bundle.resolve_actor_factory, "peer_id", result_out
     )
-    tree = create_actor_resolution_tree(bundle.resolve_actor_factory, kept)
 
     result = run_tree(
         BTBridge(datalayer=dl),
         tree,
         actor_id=ACTING,
         max_iterations=1,
+        peer_actor_id=PEER,
         resolved_actor="not an actor",
     )
 
     assert result.status == Status.FAILURE
     assert result.internal_error is True
     assert "CoreActor" in (result.feedback_message or "")
-    assert kept == {}
+    assert dl.read(PEER) is None
