@@ -29,6 +29,7 @@ from datetime import datetime, timedelta
 from typing import Any, LiteralString, Never, cast
 from unittest.mock import MagicMock
 
+import py_trees
 import pytest
 from py_trees.common import Status
 from pydantic import ValidationError
@@ -74,6 +75,9 @@ from vultron.adapters.outbox_sealed_body import read_sealed_body
 from vultron.config.actor import ActorConfig
 from vultron.core.behaviors.bridge import BTExecutionResult
 from vultron.core.behaviors.call_out.backend import CallOutBackend
+from vultron.core.behaviors.call_out.capabilities.actor_resolution import (
+    RESOLVED_ACTOR_KEY,
+)
 from vultron.core.behaviors.call_out.nodes import AlwaysFail
 from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.case_participant import CaseParticipant
@@ -1726,6 +1730,55 @@ class TestSvcSuggestActorToCaseUseCase:
         assert result is not None
         # No WARNING with the default DETERMINISTIC bundle (AlwaysSucceed)
         assert "actor resolution returned" not in caplog.text
+
+    @pytest.mark.spec("BTND-03-021")
+    def test_a_record_an_earlier_writer_left_is_never_stored(self) -> None:
+        """The trigger clears ``resolved_actor`` for its run, so a *yes* with
+        no record keeps the minimal peer, not a record another writer left
+        on the blackboard."""
+        from vultron.core.behaviors.call_out.answer import CallOutAnswer
+        from vultron.core.behaviors.call_out.bundles.actor_resolution import (
+            ActorResolutionCallOutBundle,
+        )
+
+        class _YesWithoutRecord(CallOutBackend):
+            def answer(self) -> CallOutAnswer:
+                return CallOutAnswer.yes()
+
+        actor, dl = _make_actor_dl("Coordinator")
+        case_actor, _ = _make_actor_dl("Case Actor")
+        dl.create(case_actor)
+        case = _make_case_with_case_manager(dl, CASE_OWNER_ID, case_actor.id_)
+        ghost = "https://example.org/actors/ghost"
+        stale = py_trees.blackboard.Client(name="stale-writer")
+        stale.register_key(RESOLVED_ACTOR_KEY, py_trees.common.Access.WRITE)
+        stale.set(
+            RESOLVED_ACTOR_KEY, make(as_Service, id_=ghost, name="Stale")
+        )
+        try:
+            run_in_act(
+                SvcSuggestActorToCaseUseCase(
+                    dl,
+                    SuggestActorToCaseTriggerRequest(
+                        actor_id=actor.id_,
+                        case_id=case.id_,
+                        suggested_actor_id=ghost,
+                    ),
+                    trigger_activity=TriggerActivityAdapter(dl),
+                    sync_port=SyncActivityAdapter(dl),
+                    wire_render_port=As2WireRenderAdapter(),
+                    call_out=ActorResolutionCallOutBundle(
+                        resolve_actor_factory=_YesWithoutRecord
+                    ),
+                    clock=SystemClock(),
+                )
+            )
+        finally:
+            stale.unregister_key(RESOLVED_ACTOR_KEY, clear=True)
+
+        recorded = dl.read(ghost)
+        assert recorded is not None
+        assert getattr(recorded, "name", None) != "Stale"
 
     @pytest.mark.parametrize(
         ("bad_id", "refused_by_model"),

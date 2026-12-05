@@ -7,8 +7,8 @@ description: >
   access, this codebase's full-inline-object rule for outbound activities (a
   prototype shortcut, not a protocol rule, except for the bootstrap `Create`'s
   case and participant records, CBT-01-007), the outbox last-resort guard, and
-  the use-case-level actor-resolution seam, and how an actor known only by URI
-  travels (AKM-05, AKM-02-006).
+  the peer-record subtree a trigger's tree runs to resolve and record a peer it
+  names, and how an actor known only by URI travels (AKM-05, AKM-02-006).
 related_specs:
   - specs/actor-knowledge-model.yaml
   - specs/testability.yaml

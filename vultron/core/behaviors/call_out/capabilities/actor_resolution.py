@@ -57,8 +57,10 @@ class ResolveActorDetailsCapability(RetrieverCapability):
     *Yes* carries the peer's own record, as its profile states it.  *No*
     means the source holds no record for that peer; *error* means the source
     could not be asked.  The tree records only a record whose id is the
-    peer's, and otherwise the peer's URI alone, so resolution never blocks
-    the request (AKM-05-001, AKM-02-006).
+    peer's, and otherwise the peer's URI alone, so neither a *no* nor an
+    *error* blocks the request (AKM-05-001, AKM-02-006).  A backend that
+    breaks the contract or overruns its budget fails the run (BT-18-011,
+    BT-18-027).
 
     Store-held answer (BT-18-039): **can** — the actor's own store holds the
     record of every peer it knows, so the tree reads the store first and

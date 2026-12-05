@@ -447,7 +447,8 @@ A static adapter returns a profile declared up front, for demos and tests.
 A live adapter fetches the profile with a `GET` of the actor URL and validates it.
 The actor records the profile only when its id is the peer's.
 On *no*, on *error*, or with no source wired, it records the peer's URI alone, which is enough to address it (AKM-05-001).
-Resolution never blocks the request that named the peer.
+A source that has no record of the peer, or cannot be asked, never blocks the request that named it.
+A backend that breaks the call-out contract, or answers after the call-out time budget, is a fault: the request fails as an internal error and records nothing.
 
 ```python exec="true" idprefix=""
 from vultron.metadata.docs.capability_catalog import render_capability_table

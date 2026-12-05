@@ -322,8 +322,15 @@ leaves subtrees no walk can reach.
   `_with_early_answer()`, behind the lookups and ahead of the clock decisions.
   Reason: a pre-run read puts a store call in the use case, and a check behind
   the clock decisions lets them commit for a request that is then refused.
-  Pinned by `test/architecture/test_trigger_use_cases_reach_no_store.py`;
-  delete an entry when its trigger moves, never add one.
+  `_prepare()` writes nothing either: a write the request asks for, such as a
+  peer it names, goes in `_after_lookups()`, behind every lookup and guard and
+  ahead of the early answer, and a record the act authors is built in
+  `_prepare()`, seeded with `with_act_keys`, and stored by a node of the tree
+  (BT-15-001). Reason: a refused request then writes nothing, and a write
+  beside the act's emit can share its `ActTransaction` (ADR-0146).
+  Pinned by `test/architecture/test_trigger_use_cases_reach_no_store.py`, which
+  counts reads and writes; delete an entry when its trigger moves, never add
+  one.
 - **A trigger whose act differs at the CASE_MANAGER forks in its tree**, with
   `by_case_manager_role()` or `skip_at_case_manager()`
   (`behaviors/trigger_role_fork.py`), never on a `has_role` read before the

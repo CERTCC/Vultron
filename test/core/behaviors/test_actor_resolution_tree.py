@@ -30,6 +30,7 @@ from vultron.adapters.driven.http_actor_profile_fetch import (
     HttpActorProfileFetchAdapter,
 )
 from vultron.core.behaviors.actor_resolution_tree import (
+    UnresolvedPeerFailsNode,
     create_peer_record_tree,
 )
 from vultron.core.behaviors.bridge import BTBridge, BTExecutionResult
@@ -43,6 +44,8 @@ from vultron.core.behaviors.call_out.bundles.actor_resolution import (
 from vultron.core.behaviors.call_out.capabilities.actor_resolution import (
     RESOLVED_ACTOR_KEY,
 )
+from vultron.core.behaviors.call_out.errors import CallOutBackendError
+from vultron.core.behaviors.call_out.guard import TimeBoundedCallOut
 from vultron.core.behaviors.helpers.ports_base import (
     DataLayerConditionWithPorts,
 )
@@ -240,6 +243,70 @@ def test_a_running_backend_is_an_internal_error_and_records_nothing(
         _record(dl, _Running)
 
     assert dl.read(PEER) is None
+
+
+class _Stopwatch:
+    def __init__(self) -> None:
+        self.now = 100.0
+
+    def seconds(self) -> float:
+        return self.now
+
+
+@pytest.mark.spec("BT-18-027")
+def test_a_budget_overrun_is_an_internal_error_and_records_nothing(
+    dl: SqliteDataLayer, caplog: pytest.LogCaptureFixture
+) -> None:
+    """An overrun is a ``CallOutBackendError`` but not the source's *error*
+    answer: the late answer is discarded and the run fails, so no minimal
+    peer stands in for the record the source was still giving."""
+    stopwatch = _Stopwatch()
+
+    class _Late(CallOutBackend):
+        def answer(self) -> CallOutAnswer:
+            stopwatch.now += 1.0
+            return CallOutAnswer.yes()
+
+    def _factory(name: str) -> py_trees.behaviour.Behaviour:
+        return TimeBoundedCallOut(
+            _Late(name),
+            budget=timedelta(milliseconds=100),
+            stopwatch=stopwatch,
+        )
+
+    with (
+        caplog.at_level(logging.WARNING),
+        pytest.raises(VultronBTInternalError, match="over its call-out time"),
+    ):
+        _record(dl, _factory)
+
+    assert dl.read(PEER) is None
+    assert "recording minimal peer" not in caplog.text
+
+
+@pytest.mark.spec("AKM-05-016")
+def test_a_caught_error_answer_closes_the_decorator_as_failed() -> None:
+    """The decorator closes itself on the error it catches, as
+    ``Decorator.tick`` does after ``update()``, so its ``terminate`` runs."""
+
+    class _Unreachable(py_trees.behaviour.Behaviour):
+        def update(self) -> Status:
+            raise CallOutBackendError(self.name, "profile host unreachable")
+
+    terminated: list[Status] = []
+
+    class _Recording(UnresolvedPeerFailsNode):
+        def terminate(self, new_status: Status) -> None:
+            terminated.append(new_status)
+
+    node = _Recording(_Unreachable("ResolveActorDetails"), "peer_id")
+
+    for _ in node.tick():
+        pass
+
+    assert node.status == Status.FAILURE
+    assert terminated == [Status.FAILURE]
+    assert "profile host unreachable" in node.feedback_message
 
 
 # --- ResolveActorDetails through ActorResolutionPort (#6306) -------------

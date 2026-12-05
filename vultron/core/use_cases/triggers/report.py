@@ -393,10 +393,20 @@ class SvcSubmitReportUseCase(SvcBTTriggerBase[OfferResult]):
 
     def _handle_result(self) -> None:
         logger.info(
-            "Offering report '%s' to '%s'",
+            "Created VulnerabilityReport '%s' (id: '%s'); offering it to '%s'",
+            self._report.name,
             self._report.id_,
             self._recipient_id,
         )
+        if self._proposal is not None:
+            logger.info(
+                "Reporter '%s' proposes embargo '%s' ending %s for report"
+                " '%s' (EP-04-004)",
+                self._actor_id,
+                self._proposal.id_,
+                self._proposal.end_time.isoformat(),
+                self._report.id_,
+            )
 
     def _build_result(self) -> OfferResult:
         """The body is the captured ``Offer(VulnerabilityReport)`` alone."""

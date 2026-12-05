@@ -37,6 +37,14 @@ readers is a site of the caller, never of the helper.  The request models
 defines writes through the store its run carries, not a store parameter, so
 its writes are the tree's.
 
+The scan follows the store, so two things are out of its reach.  A call on
+the TriggerActivityPort writes through the adapter's own store, and is a site
+of no trigger: the port is handed to the bridge, and its builders are called
+from closures a node runs, which no scan of names can tell from a call made
+outside the tree.  A store handed to ``BTBridge`` is never checked further,
+so a module that runs a second tree is not a site here: one tree per act is
+BT-25-001's rule, held by review.
+
 :data:`KNOWN_TRIGGER_STORE_REACHES` lists the sites still to convert, each
 tagged with the Task that converts it, and only those Tasks may own one
 (:data:`_OWNERS`).  The list is exact: a site it does not hold fails, and so

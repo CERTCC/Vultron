@@ -40,7 +40,6 @@ from vultron.core.behaviors.helpers import DataLayerActionWithPorts
 from vultron.core.models.embargo_event import EmbargoEvent
 from vultron.core.models.report import VulnerabilityReport
 from vultron.core.models.report_case_link import VultronReportCaseLink
-from vultron.errors import VultronAlreadyExistsError
 
 _KEYS = (SUBMITTED_REPORT, REPORT_RECIPIENT_ID, EMBARGO)
 
@@ -52,8 +51,8 @@ class StoreSubmittedReportNode(DataLayerActionWithPorts):
     ``/report_recipient_id``, and the Reporter's proposed terms on
     ``/embargo`` when the request proposes any: an ``EmbargoEvent`` whose
     ``context`` is the report, since no case exists yet (EP-04-009).  The
-    three land together, inside the act's transaction.  A report or link
-    already held is kept as it is (idempotent).
+    three land together, inside the act's transaction.  The report's id is
+    minted for the act, so a report or link already held is a fault.
     """
 
     INPUT_PORTS: dict[str, PortInformation] = {
@@ -75,39 +74,25 @@ class StoreSubmittedReportNode(DataLayerActionWithPorts):
         report = act_value(self, SUBMITTED_REPORT, VulnerabilityReport)
         recipient_id = act_value(self, REPORT_RECIPIENT_ID, str)
         proposal = optional_act_value(self, EMBARGO, EmbargoEvent)
-        try:
-            self.datalayer.create(report)
-        except VultronAlreadyExistsError:
-            self.logger.warning(
-                "VulnerabilityReport '%s' already exists", report.id_
+        # The report's id is minted for this act, so neither it nor its link
+        # can be held already: a clash is a fault, and fails the run.
+        self.datalayer.create(report)
+        self.datalayer.create(
+            VultronReportCaseLink(
+                report_id=report.id_, case_creator_id=recipient_id
             )
-        self.logger.info(
-            "Created VulnerabilityReport '%s' (id: '%s')",
-            report.name,
-            report.id_,
         )
-        try:
-            self.datalayer.create(
-                VultronReportCaseLink(
-                    report_id=report.id_, case_creator_id=recipient_id
-                )
-            )
-        except VultronAlreadyExistsError:
-            self.logger.debug(
-                "ReportCaseLink for '%s' already exists — preserving existing"
-                " link (idempotent)",
-                report.id_,
-            )
         if proposal is not None:
             self.datalayer.create(proposal)
-            self.logger.info(
-                "Reporter '%s' proposes embargo '%s' ending %s for report"
-                " '%s' (EP-04-004)",
-                self.actor_id,
-                proposal.id_,
-                proposal.end_time.isoformat(),
-                report.id_,
-            )
+        # DEBUG: the act's transaction may still roll these back; the trigger
+        # logs the submission once the act has committed.
+        self.logger.debug(
+            "wrote report '%s', its link to '%s' and proposal %s in the act's"
+            " transaction",
+            report.id_,
+            recipient_id,
+            f"'{proposal.id_}'" if proposal is not None else "none",
+        )
         return Status.SUCCESS
 
 

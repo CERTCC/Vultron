@@ -187,7 +187,8 @@ class UnresolvedPeerFailsNode(py_trees.decorators.Decorator):
             raise
         except CallOutBackendError as exc:
             self._unresolved(f"{type(exc).__name__}: {exc}")
-            self.status = Status.FAILURE
+            # Close the node as ``Decorator.tick`` does after ``update()``.
+            self.stop(Status.FAILURE)
             yield self
 
     def update(self) -> Status:
