@@ -549,7 +549,6 @@ KNOWN_PER_ACT_PARAMETERS: Mapping[str, int] = MappingProxyType(
         "vultron/core/behaviors/sender_check_context.py::embargo_sender_context::sender_id": 6582,
         "vultron/core/behaviors/sender_entitlement/addressee.py::_case_and_manager::case_id": 6582,
         "vultron/core/behaviors/sender_entitlement/case_owner.py::_holds_case_owner_role::actor_id": 6582,
-        "vultron/core/behaviors/sender_entitlement/case_owner.py::is_case_owner::actor_id": 6582,
         "vultron/core/behaviors/sender_guard/doors.py::case_owner_guard::case_id": 6582,
         "vultron/core/behaviors/sender_guard/doors.py::case_owner_guard::sender_id": 6582,
         "vultron/core/behaviors/sender_guard/doors.py::closed_sender_door::case_id": 6582,

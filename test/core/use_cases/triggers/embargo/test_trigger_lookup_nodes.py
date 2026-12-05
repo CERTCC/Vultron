@@ -23,7 +23,7 @@ of the proposal (ADR-0122).  The trigger use-case tests run them end to end;
 these run each node alone, in the requesting actor's own store.
 """
 
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from datetime import datetime, timedelta
 from typing import cast
 
@@ -33,6 +33,7 @@ from py_trees.common import Status
 
 from test.core.behaviors.bt_harness import BlackboardKeyProbe
 from test.support.act_runner import run_tree
+from test.support.objects import make
 from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.adapters.driven.trigger_activity_adapter import (
     TriggerActivityAdapter,
@@ -68,12 +69,14 @@ from vultron.core.models.case_participant import CaseParticipant
 from vultron.core.models.embargo_consent import EmbargoConsent
 from vultron.core.models.embargo_termination import EmbargoTermination
 from vultron.core.models.events.base import MessageSemantics
+from vultron.core.models.note import VultronNote
 from vultron.core.states.participant_embargo_consent import (
     EmbargoConsentState,
 )
 from vultron.errors import (
     VultronInvalidStateTransitionError,
     VultronNotFoundError,
+    VultronValidationError,
 )
 from vultron.wire.as2.vocab.base.objects.actors import as_Service
 
@@ -400,3 +403,138 @@ def _end_time(dl: SqliteDataLayer, case: VulnerabilityCase) -> datetime:
     end_time = getattr(embargo, "end_time", None)
     assert end_time is not None
     return end_time
+
+
+# --- A stored embargo record the act needs ----------------------------------------
+
+
+def _forget(dl: SqliteDataLayer, embargo_id: str) -> None:
+    assert dl.delete("EmbargoEvent", embargo_id)
+    assert dl.read(embargo_id) is None
+
+
+@pytest.mark.spec("BT-25-009")
+def test_an_accept_of_an_embargo_this_store_lacks_is_refused(
+    finder_actor_and_dl: tuple[as_Service, SqliteDataLayer],
+) -> None:
+    """The accept moves that embargo's row, so it needs the record."""
+    finder, dl = finder_actor_and_dl
+    owner = _persist_actor(dl, "Vendor Co")
+    case, proposal_id = _case_with_open_proposal(dl, owner.id_)
+    _add_participant(dl, case.id_, finder.id_)
+    _forget(dl, case.proposed_embargo_ids[0])
+    out: dict[str, object] = {}
+
+    result, published = _run(
+        dl,
+        finder.id_,
+        FindEmbargoAcceptTargetNode(out),
+        {CASE_ID: case.id_, PROPOSAL_ID: proposal_id},
+        EMBARGO_ID.name,
+    )
+
+    assert result.status == Status.FAILURE
+    assert isinstance(out["error"], VultronValidationError)
+    assert "Could not resolve EmbargoEvent" in str(out["error"])
+    assert published is None
+
+
+@pytest.mark.spec("BT-25-009")
+def test_a_reject_needs_no_stored_embargo_record(
+    finder_actor_and_dl: tuple[as_Service, SqliteDataLayer],
+) -> None:
+    """A participant's reject only names the Invite it answers."""
+    finder, dl = finder_actor_and_dl
+    owner = _persist_actor(dl, "Vendor Co")
+    case, proposal_id = _case_with_open_proposal(dl, owner.id_)
+    _add_participant(dl, case.id_, finder.id_)
+    embargo_id = case.proposed_embargo_ids[0]
+    _forget(dl, embargo_id)
+    out: dict[str, object] = {}
+
+    result, published = _run(
+        dl,
+        finder.id_,
+        FindEmbargoRejectTargetNode(out),
+        {CASE_ID: case.id_, PROPOSAL_ID: proposal_id},
+        EMBARGO_ID.name,
+    )
+
+    assert result.status == Status.SUCCESS, result.feedback_message
+    assert published == embargo_id
+
+
+def _stored_as_another_type(dl: SqliteDataLayer, object_id: str) -> None:
+    _forget(dl, object_id)
+    dl.create(make(VultronNote, id_=object_id, content="not an embargo"))
+
+
+@pytest.mark.spec("BT-25-009")
+@pytest.mark.parametrize(
+    ("replace", "error"),
+    [
+        (_forget, VultronNotFoundError),
+        (_stored_as_another_type, VultronValidationError),
+    ],
+)
+def test_a_termination_of_an_unstored_embargo_is_refused(
+    owner_actor_and_dl: tuple[as_Service, SqliteDataLayer],
+    replace: Callable[[SqliteDataLayer, str], None],
+    error: type[Exception],
+) -> None:
+    owner, dl = owner_actor_and_dl
+    finder = _persist_actor(dl, "Finder Co")
+    case, _, _ = _build_active_embargo_case(dl, owner.id_, finder.id_)
+    assert case.active_embargo_id is not None
+    replace(dl, case.active_embargo_id)
+    out: dict[str, object] = {}
+
+    result, published = _run(
+        dl,
+        owner.id_,
+        ChooseTriggerTerminationNode(out),
+        {
+            CASE_ID: case.id_,
+            REQUESTED_TERMINATION: EmbargoTermination.other(),
+        },
+        TERMINATION.name,
+    )
+
+    assert result.status == Status.FAILURE
+    assert isinstance(out["error"], error)
+    assert published is None
+
+
+@pytest.mark.spec("BT-25-009")
+@pytest.mark.spec("EP-09-013")
+@pytest.mark.parametrize(
+    ("replace", "error"),
+    [
+        (_forget, VultronNotFoundError),
+        (_stored_as_another_type, VultronValidationError),
+    ],
+)
+def test_a_withdrawal_from_an_unstored_embargo_is_refused(
+    finder_actor_and_dl: tuple[as_Service, SqliteDataLayer],
+    replace: Callable[[SqliteDataLayer, str], None],
+    error: type[Exception],
+) -> None:
+    finder, dl = finder_actor_and_dl
+    owner = _persist_actor(dl, "Vendor Co")
+    case, _, _ = _build_active_embargo_case(dl, owner.id_, finder.id_)
+    _agree(dl, case.actor_participant_index[finder.id_], case)
+    assert case.active_embargo_id is not None
+    replace(dl, case.active_embargo_id)
+    out: dict[str, object] = {}
+
+    result, published = _run(
+        dl,
+        finder.id_,
+        FindEmbargoToWithdrawNode(out),
+        {CASE_ID: case.id_},
+        EMBARGO_ID.name,
+    )
+
+    assert result.status == Status.FAILURE
+    assert isinstance(out["error"], error)
+    assert published is None

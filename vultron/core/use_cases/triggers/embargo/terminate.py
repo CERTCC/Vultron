@@ -18,10 +18,10 @@
 An early cause (``OTHER`` when none is named, the default) ends the embargo
 in force on the actor's own decision.  An ``END_TIME_REACHED`` cause is an
 outside request to end it at its end time, such as a Sentinel monitoring
-embargo timers sends: it runs the same idempotent path as the CASE_MANAGER's
-lazy check
-(:func:`~vultron.core.behaviors.embargo.end_time_tree.end_embargo_at_end_time_bt`),
-is refused before the end time, and is answered as already done — no
+embargo timers sends: it takes the idempotent end-time path inside the
+trigger's own tree, shaped as the CASE_MANAGER's lazy check
+(:func:`~vultron.core.behaviors.embargo.end_time_tree.end_embargo_at_end_time_bt`)
+is, is refused before the end time, and is answered as already done — no
 activity — once the embargo has ended (ADR-0122).  An early request made
 once the end time has passed takes that path too, so the embargo is recorded
 as ending at its end time (EMB-13-003).

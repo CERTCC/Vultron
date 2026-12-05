@@ -35,6 +35,7 @@ from vultron.core.predicates.addressing import (
     distinct_recipients,
     normalise_actor_id,
 )
+from vultron.core.predicates.case_owner import is_case_owner
 from vultron.core.services.embargo_lifecycle import (
     embargo_withdrawal_refusal,
 )
@@ -66,11 +67,6 @@ __all__ = [
 ]
 
 logger = logging.getLogger(__name__)
-
-
-def _is_case_owner(case: VulnerabilityCase, actor_id: str) -> bool:
-    """Whether *actor_id* is *case*'s attributed owner (ADR-0122)."""
-    return _as_id(case.attributed_to) == actor_id
 
 
 def find_embargo_proposal_id(
@@ -227,7 +223,7 @@ def _resolve_invite_to_embargo_in_force(
     # The case owner's answer is its decision for the case (ADR-0122), and
     # the embargo in force is already decided: there is nothing to activate
     # or reject.
-    if _is_case_owner(case, actor_id):
+    if is_case_owner(case, actor_id):
         raise VultronNotFoundError(
             resource,
             f"{invite_id} answerable by {actor_id} (the case owner decided"
@@ -283,7 +279,7 @@ def resolve_embargo_to_withdraw(
     # The owner's refusal (CM-02-005) names the reason, so it is decided by
     # the predicate below whether or not the owner holds a record.
     if (
-        not _is_case_owner(case, actor_id)
+        not is_case_owner(case, actor_id)
         and find_actor_participant(dl, case, actor_id) is None
     ):
         raise VultronNotFoundError(

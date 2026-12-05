@@ -355,6 +355,16 @@ leaves subtrees no walk can reach.
   Reason: a scoped copy and the seed can differ (a resolved case id against a
   short id), and tick order would choose between them. Pinned by
   `test_a_seeded_case_id_under_the_clock_decision_stage_has_two_sources`.
+- **A subtree that is an act of its own publishes nothing to its tree.** A
+  `RestoresActKeys` node (`ClockDecision`, or `with_local_act_keys(...)` from
+  `behaviors/local_act_keys.py`) puts back every key its subtree publishes
+  once its tick ends, and the one-source check counts no publisher below it.
+  Wrap a subtree that finds its own embargo or case this way, as the owner's
+  post-disclosure termination in the reject tree does. Reason: its value
+  would otherwise replace the enclosing lookup's for every later node. The
+  clock-decision stage's CASE_MANAGER gate seeds `/case_id` outside its
+  decisions, so the bullet above still holds. Pinned by
+  `test/core/behaviors/test_local_act_keys.py`.
 - **A node moves to its keys before its factory does** (BTND-01-008/009). The
   factory still holds the value, so it seeds the moved node with
   `with_act_keys(node, {KEY: value})` (`behaviors/act_key_scope.py`) until its

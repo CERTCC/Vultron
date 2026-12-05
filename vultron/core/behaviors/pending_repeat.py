@@ -56,13 +56,16 @@ class PendingRepeatNode(DataLayerConditionWithPorts):
     FAILURE (go on) when the request names nothing to compare, nothing is
     pending, the entry was cleared by the announced commit (SYNC-11-003), or
     it timed out (SYNC-11-005), judged against the act's instant (#5591).
-    On SUCCESS the reason is recorded in ``result_out`` under
-    :data:`PENDING_REPEAT_KEY`.  The case is read from ``/case_id``
-    (BTND-01-008).
+    On SUCCESS the reason is recorded in ``result_out``, when there is one,
+    under :data:`PENDING_REPEAT_KEY`.  The case is read from ``/case_id``
+    (BTND-01-008).  Raises :class:`VultronWiringError` when the executing
+    actor is unknown: a FAILURE there would read as "not pending" and send
+    the ask anyway.
 
     Args:
         result_out: The trigger's output dict, where its lookups recorded
-            what the request is about.
+            what the request is about; ``None`` for a tree no use case
+            reads back (the cascades' teardown ask).
         name: Node name; defaults to the class name.
     """
 
@@ -72,7 +75,9 @@ class PendingRepeatNode(DataLayerConditionWithPorts):
     }
 
     def __init__(
-        self, result_out: dict[str, object], name: str | None = None
+        self,
+        result_out: dict[str, object] | None = None,
+        name: str | None = None,
     ) -> None:
         super().__init__(name=name or type(self).__name__)
         self._result_out = result_out
@@ -107,11 +112,15 @@ class PendingRepeatNode(DataLayerConditionWithPorts):
             act_value(self, CASE_ID, str),
             semantic_type,
             subject_id,
+            # The act's instant (ADR-0176): the check reads no clock, so a
+            # read whose occurrence depends on the store moves no later
+            # timestamp (#5591).
             at=self._require_act_instant(),
         )
         if reason is None:
             return Status.FAILURE
-        self._result_out[PENDING_REPEAT_KEY] = reason
+        if self._result_out is not None:
+            self._result_out[PENDING_REPEAT_KEY] = reason
         self.feedback_message = reason
         self.logger.info("%s: %s", self.name, reason)
         return Status.SUCCESS

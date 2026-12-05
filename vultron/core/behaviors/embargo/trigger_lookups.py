@@ -235,8 +235,8 @@ class _FindEmbargoTargetNode(TriggerLookupNode):
         raise NotImplementedError
 
     def _published(self, found: FoundEmbargoTarget) -> dict[ActKey, object]:
-        """The value of each key of :attr:`PUBLISHED`, from *found*."""
-        return {}
+        """The value of each key of :attr:`PUBLISHED`: *found*'s same-named field."""
+        return {key: getattr(found, key.name) for key in self.PUBLISHED}
 
 
 class _FindEmbargoAnswerTargetNode(_FindEmbargoTargetNode):
@@ -248,9 +248,8 @@ class _FindEmbargoAnswerTargetNode(_FindEmbargoTargetNode):
     none, the earliest-expiring open proposal is answered (EP-08-002).
     Publishes ``/embargo_id`` for the answer's nodes.  Refuses with the
     trigger's not-found or validation result when no Invite can be
-    answered (:func:`resolve_embargo_answer_target`) or the embargo it
-    proposes is not stored.  A subclass names the semantic type the act
-    asserts (:meth:`_asserted_type`).
+    answered (:func:`resolve_embargo_answer_target`).  A subclass names
+    the semantic type the act asserts (:meth:`_asserted_type`).
     """
 
     READS = (CASE_ID, PROPOSAL_ID)
@@ -267,10 +266,6 @@ class _FindEmbargoAnswerTargetNode(_FindEmbargoTargetNode):
             self.datalayer,
             self._trigger_port(),
         )
-        if self.datalayer.read(target.embargo_id) is None:
-            raise VultronValidationError(
-                f"Could not resolve EmbargoEvent '{target.embargo_id}'."
-            )
         return FoundEmbargoAnswer(
             asserted_type=self._asserted_type(case, target.embargo_id),
             subject_id=target.invite_id,
@@ -282,9 +277,6 @@ class _FindEmbargoAnswerTargetNode(_FindEmbargoTargetNode):
         """The semantic type the executing actor's answer asserts."""
         raise NotImplementedError
 
-    def _published(self, found: FoundEmbargoTarget) -> dict[ActKey, object]:
-        return {EMBARGO_ID: found.embargo_id}
-
 
 class FindEmbargoAcceptTargetNode(_FindEmbargoAnswerTargetNode):
     """The accept trigger's lookup: the answered Invite, and which act it is.
@@ -294,12 +286,19 @@ class FindEmbargoAcceptTargetNode(_FindEmbargoAnswerTargetNode):
     activation of the proposal, ``Update(EmbargoEvent{status: ACTIVE})``
     (ADR-0180), unless its row for the proposal reads ``DECLINED``: the
     CASE_MANAGER refuses an activation from a decline (MSM-07-037), so its
-    accept changes its answer first and a later one activates.
+    accept changes its answer first and a later one activates.  An accept
+    whose embargo this store does not hold is refused (a validation result).
     """
 
     def _asserted_type(self, case: VulnerabilityCase, embargo_id: str) -> str:
         assert self.datalayer is not None
         assert self.actor_id is not None
+        # An accept moves the row of an embargo this store holds; a reject
+        # needs no stored record to send its answer.
+        if self.datalayer.read(embargo_id) is None:
+            raise VultronValidationError(
+                f"Could not resolve EmbargoEvent '{embargo_id}'."
+            )
         if is_case_owner(case, self.actor_id) and not owner_declined_embargo(
             self.datalayer, case, embargo_id
         ):
@@ -346,9 +345,6 @@ class FindEmbargoToWithdrawNode(_FindEmbargoTargetNode):
             subject_id=embargo_id,
             embargo_id=embargo_id,
         )
-
-    def _published(self, found: FoundEmbargoTarget) -> dict[ActKey, object]:
-        return {EMBARGO_ID: found.embargo_id}
 
 
 class ChooseTriggerTerminationNode(_FindEmbargoTargetNode):
@@ -401,10 +397,6 @@ class ChooseTriggerTerminationNode(_FindEmbargoTargetNode):
             embargo_id=embargo_id,
             termination=termination,
         )
-
-    def _published(self, found: FoundEmbargoTarget) -> dict[ActKey, object]:
-        assert isinstance(found, FoundEmbargoTermination)
-        return {TERMINATION: found.termination}
 
 
 class EmbargoTriggerRepeatIsPendingNode(PendingRepeatNode):
