@@ -93,7 +93,7 @@ from vultron.core.use_cases.triggers.requests import (
     RejectCaseContentOfferTriggerRequest,
     RemoveParticipantTriggerRequest,
 )
-from vultron.errors import VultronNotFoundError
+from vultron.errors import VultronNotFoundError, VultronWiringError
 
 _OFFER_ID = f"{CASE_ID}/offers/item"
 _MOVED_ID = "https://example.org/actors/moved"
@@ -344,3 +344,21 @@ def test_an_update_request_offers_only_the_fields_it_supplies(
 ) -> None:
     """The seeded ``/offered_fields`` name nothing the request left out."""
     assert request_of().offered_fields == expected
+
+
+@pytest.mark.parametrize(
+    ("trigger", "read"),
+    [
+        ("offer-item", "_offered_record"),
+        ("accept-offer", "_recorded_offer"),
+    ],
+)
+def test_a_result_read_with_nothing_found_is_a_wiring_fault(
+    trigger: str, read: str
+) -> None:
+    """Only a run whose tree found the record or offer reads it."""
+    use_case = _use_case(trigger, _UnreadableStore())
+    _built_tree(use_case)
+
+    with pytest.raises(VultronWiringError, match="the tree"):
+        getattr(use_case, read)()

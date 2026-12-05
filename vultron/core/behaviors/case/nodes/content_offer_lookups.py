@@ -60,6 +60,7 @@ from vultron.core.behaviors.trigger_lookups import TriggerLookupNode
 from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.case_content_offer import OfferedContent
 from vultron.core.models.case_reference import CaseReference
+from vultron.core.models.product import Product
 from vultron.core.models.vulnerability_item import VulnerabilityItem
 from vultron.core.participants.recipients import may_act_on_case
 from vultron.core.services.case_content import listed_item
@@ -80,6 +81,7 @@ __all__ = [
     "FindOpenContentOfferNode",
     "RequireActiveOffererNode",
     "RequireAdmissibleContentOfferNode",
+    "validated_offered_record",
 ]
 
 #: The ``result_out`` key :class:`FindOpenContentOfferNode` records the
@@ -175,10 +177,17 @@ class BuildOfferedRecordNode(TriggerLookupNode):
         }
 
 
-def _validated[T: VulnerabilityItem | CaseReference](
-    kind: type[T], label: str, fields: dict[str, object]
+def validated_offered_record[T: VulnerabilityItem | CaseReference | Product](
+    kind: type[T], refusal: str, fields: dict[str, object]
 ) -> T:
     """A *kind* from *fields*, or the refusal of an invalid one.
+
+    Args:
+        kind: The record's class.
+        refusal: What the refusal says the offered record is not, after
+            "the offered", such as "product is not a valid CSAF full product
+            name".
+        fields: The record's fields, by field name.
 
     Raises:
         VultronValidationError: *fields* break a rule of *kind*.
@@ -186,9 +195,7 @@ def _validated[T: VulnerabilityItem | CaseReference](
     try:
         return kind.model_validate(fields)
     except ValidationError as exc:
-        raise VultronValidationError(
-            f"the offered {label} is not valid: {exc}"
-        ) from exc
+        raise VultronValidationError(f"the offered {refusal}: {exc}") from exc
 
 
 class BuildOfferedItemNode(BuildOfferedRecordNode):
@@ -200,9 +207,9 @@ class BuildOfferedItemNode(BuildOfferedRecordNode):
         fields: dict[str, object],
         at: datetime,
     ) -> VulnerabilityItem:
-        return _validated(
+        return validated_offered_record(
             VulnerabilityItem,
-            "vulnerability item",
+            "vulnerability item is not valid",
             {**fields, **self._authored(case, at)},
         )
 
@@ -216,9 +223,9 @@ class BuildOfferedReferenceNode(BuildOfferedRecordNode):
         fields: dict[str, object],
         at: datetime,
     ) -> CaseReference:
-        return _validated(
+        return validated_offered_record(
             CaseReference,
-            "case reference",
+            "case reference is not valid",
             {**fields, **self._authored(case, at)},
         )
 
@@ -253,9 +260,9 @@ class BuildItemUpdateOfferNode(BuildOfferedRecordNode):
                 f"case '{case.id_}' holds no vulnerability item"
                 f" '{item_id}' to update (CM-34-008)"
             )
-        return _validated(
+        return validated_offered_record(
             VulnerabilityItem,
-            "vulnerability item update",
+            "vulnerability item update is not valid",
             {
                 **fields,
                 "id_": held.id_,
@@ -333,13 +340,15 @@ class RequireAdmissibleContentOfferNode(TriggerLookupNode):
         case, failure = self._found_case()
         if failure is not None:
             return failure
-        offer = recorded_content_offer(
-            self.datalayer, case.id_, act_value(self, OFFER_ID, str)
-        )
-        record = self._trigger_port().held_offered_content(offer.offer_id)
+        port = self._trigger_port()
         try:
+            offer = recorded_content_offer(
+                self.datalayer, case.id_, act_value(self, OFFER_ID, str)
+            )
+            record = port.held_offered_content(offer.offer_id)
             require_admissible(self.datalayer, case, offer, record)
         except (
+            VultronNotFoundError,
             VultronValidationError,
             VultronInvalidStateTransitionError,
         ) as exc:

@@ -56,6 +56,9 @@ from vultron.core.behaviors.act_keys import (
     ActKey,
 )
 from vultron.core.behaviors.helpers import DataLayerConditionWithPorts
+from vultron.core.behaviors.helpers.messages import (
+    TRIGGER_FACTORY_UNAVAILABLE,
+)
 from vultron.core.behaviors.node_logger import (
     fail_with_fault,
     fail_with_reason,
@@ -192,8 +195,7 @@ class TriggerLookupNode(DataLayerConditionWithPorts):
         )
         if port is None:
             raise VultronWiringError(
-                f"{self.name}: this run carries no TriggerActivityPort to"
-                " read through"
+                f"{self.name}: {TRIGGER_FACTORY_UNAVAILABLE}"
             )
         return cast(TriggerActivityPort, port)
 

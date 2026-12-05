@@ -45,6 +45,7 @@ from vultron.core.behaviors.act_keys import (
 )
 from vultron.core.behaviors.case.nodes.content_offer_lookups import (
     BuildOfferedRecordNode,
+    validated_offered_record,
 )
 from vultron.core.behaviors.trigger_lookups import TriggerLookupNode
 from vultron.core.models.case import VulnerabilityCase
@@ -76,12 +77,9 @@ def _product(fields: dict[str, object]) -> Product:
             CSAF structure, such as a ``vendor`` branch (CM-36-003,
             CM-36-004).
     """
-    try:
-        return Product.model_validate(fields)
-    except ValidationError as exc:
-        raise VultronValidationError(
-            f"the offered product is not a valid CSAF full product name: {exc}"
-        ) from exc
+    return validated_offered_record(
+        Product, "product is not a valid CSAF full product name", fields
+    )
 
 
 def _held_with_holder(

@@ -15,9 +15,9 @@ description: >
   node never runs a tree of its own, how a tree declares its per-act inputs and
   where each is seeded or looked up, how a trigger finds what its request names
   and makes its store-reading admission checks with lookup nodes ahead of its
-  clock decisions and forks on the CASE_MANAGER
-  role in its tree, why an executing actor only the store can name is found at
-  the edge, and how to translate a simulator tree.
+  clock decisions and forks on the CASE_MANAGER role in its tree, why an
+  executing actor only the store can name is found at the edge, and how to
+  translate a simulator tree.
 related_specs:
   - specs/behavior-tree-integration.yaml
   - specs/behavior-tree-node-design.yaml
