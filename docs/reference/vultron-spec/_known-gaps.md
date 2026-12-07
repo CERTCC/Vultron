@@ -6,6 +6,15 @@ Each requirement below has tests, and every one of them is held by a strict expe
 So a test shows that `main` does not yet meet the requirement.
 The requirements are grouped by the issues that the held tests cite.
 
+### Tracked by [#1164](https://github.com/CERTCC/Vultron/issues/1164)
+
+```python exec="true" idprefix=""
+from vultron.metadata.specs.docs_render import requirement_callout
+print(requirement_callout(
+    "ENC-02-002",
+))
+```
+
 ### Tracked by [#1184](https://github.com/CERTCC/Vultron/issues/1184)
 
 ```python exec="true" idprefix=""
@@ -219,15 +228,6 @@ print(requirement_callout(
 from vultron.metadata.specs.docs_render import requirement_callout
 print(requirement_callout(
     "HTTP-03-010",
-))
-```
-
-### Tracked by [#5388](https://github.com/CERTCC/Vultron/issues/5388)
-
-```python exec="true" idprefix=""
-from vultron.metadata.specs.docs_render import requirement_callout
-print(requirement_callout(
-    "ENC-02-002",
 ))
 ```
 
