@@ -31,10 +31,15 @@ from vultron.core.behaviors.case.nodes.invite_received import (
 )
 from vultron.core.behaviors.case.nodes.invite_reject_participant import (
     ApplyInviteRejectToParticipantNode,
+    CheckInviteRejectNode,
+    InviteeIsVendorNode,
 )
 from vultron.core.behaviors.case.nodes.owner_invite import (
     case_manager_admits_owner_invite_guard,
     owner_decided_stub_invite,
+)
+from vultron.core.behaviors.case.nodes.participant.status import (
+    CreateParticipantStatusNode,
 )
 from vultron.core.behaviors.case.nodes.path_branch import OnPaths
 from vultron.core.behaviors.case.nodes.received_path import (
@@ -43,13 +48,73 @@ from vultron.core.behaviors.case.nodes.received_path import (
 from vultron.core.behaviors.case.receive_activity_tree import (
     create_receive_activity_tree,
 )
+from vultron.core.behaviors.condition_fork import fork_on
 from vultron.core.behaviors.sender_entitlement import SenderRule
 from vultron.core.behaviors.sender_guard import (
     ClosedSenderCheck,
     SenderCheckContext,
 )
+from vultron.core.states.cs import CS_vf
+from vultron.core.states.rm import RM
 
 logger = logging.getLogger(__name__)
+
+
+def _close_writer(
+    name: str, vf_state: CS_vf | None
+) -> CreateParticipantStatusNode:
+    """The RM ``CLOSED`` writer for the invitee on ``/invitee_id``."""
+    return CreateParticipantStatusNode(
+        actor_id="",
+        rm_state=RM.CLOSED,
+        vf_state=vf_state,
+        d_state=None,
+        pxa_state=None,
+        subject_key=INVITEE_ID.name,
+        name=name,
+    )
+
+
+def close_rejecting_invitee(
+    name: str = "CloseRejectingInvitee",
+) -> py_trees.composites.Sequence:
+    """Move the rejecting invitee's record to RM ``CLOSED``, before the record.
+
+    CM-11-007: RM ``RECEIVED`` → ``CLOSED``; CM-11-009: VF ``Vf`` too for a
+    VENDOR invitee, whose record alone has the VF dimension::
+
+        <name> (Sequence)
+        ├── CheckInviteRejectNode             # CLP-15-008, CM-11-018
+        └── <name>.VendorOrNot (fork_on InviteeIsVendorNode)
+            ├── CreateParticipantStatus.CLOSED+Vf   # VENDOR
+            └── CreateParticipantStatus.CLOSED      # otherwise
+
+    Every node reads the case and the invitee from ``/case_id`` and
+    ``/invitee_id``, which the factory seeds, and the writers run as
+    children of the act's tree in the CASE_MANAGER's store (BT-25-001,
+    BT-25-003).  :class:`ApplyInviteRejectToParticipantNode` follows it.
+    """
+    return py_trees.composites.Sequence(
+        name=name,
+        memory=False,
+        children=[
+            CheckInviteRejectNode(name=f"{name}.Check"),
+            fork_on(
+                f"{name}.VendorOrNot",
+                lambda node_name: InviteeIsVendorNode(name=node_name),
+                [
+                    _close_writer(
+                        f"{name}.CreateParticipantStatus.CLOSEDVf", CS_vf.Vf
+                    )
+                ],
+                [
+                    _close_writer(
+                        f"{name}.CreateParticipantStatus.CLOSED", None
+                    )
+                ],
+            ),
+        ],
+    )
 
 
 def create_reject_invite_actor_to_case_received_tree(
@@ -91,11 +156,19 @@ def create_reject_invite_actor_to_case_received_tree(
     """
     manager_effects: list[py_trees.behaviour.Behaviour] = []
     if invitee_id:
-        manager_effects.append(
-            ApplyInviteRejectToParticipantNode(
-                case_id=case_id,
-                invitee_id=invitee_id,
-            )
+        manager_effects.extend(
+            [
+                # RM CLOSED (+ VF Vf for a VENDOR) through the status writer,
+                # a child of this tree (BT-25-001).
+                with_act_keys(
+                    close_rejecting_invitee(),
+                    {CASE_ID: case_id, INVITEE_ID: invitee_id},
+                ),
+                ApplyInviteRejectToParticipantNode(
+                    case_id=case_id,
+                    invitee_id=invitee_id,
+                ),
+            ]
         )
 
     return create_receive_activity_tree(

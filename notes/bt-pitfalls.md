@@ -707,9 +707,9 @@ never calls `create_case_manager_gated_tree` itself.
   marked node outside every `CaseManagerGate` must be in the pinned
   `REPLICA_STATE_WRITES` set. A class reaching a state-write seam (`dl.save`,
   `EmbargoLifecycle`, `apply_pec_transition`, directly or via a helper) carries the
-  marker or is pinned in `WRITES_NO_CASE_STATE` with its reason; a leaf that
-  builds and ticks a writer itself (`RMClosureWriter`) carries the marker, since
-  the walk cannot see the inner write. Move a write into `manager_effects` only
-  after its replay slot exists (RSH-08-004).
+  marker or is pinned in `WRITES_NO_CASE_STATE` with its reason. Compose a
+  writer as a child, never tick it from a leaf (BT-25-001): the walk then sees
+  the writer itself, as it sees `RMClosureWriter`'s. Move a write into
+  `manager_effects` only after its replay slot exists (RSH-08-004).
 - **Ratchets**: `test/architecture/test_received_tree_case_manager_gate.py`
   (ARCH-18-001, ARCH-18-005).

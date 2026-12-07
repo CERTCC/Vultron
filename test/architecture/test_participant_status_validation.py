@@ -206,8 +206,10 @@ _RM_FORCE_QUARANTINE: dict[str, int] = {
     # (issue #3206 — routed through CreateParticipantStatusNode, bypassing
     # the adjacency rule for the first write as allowed by BTND-10-001).
     # Relocated (not added) from case_proposal_received_tree.py by #3457, which
-    # moved AddReporterParticipantNode into the nodes/ subpackage (BTND-07-003).
-    "vultron/core/behaviors/case/nodes/proposal_reporter.py": 1,
+    # moved AddReporterParticipantNode into the nodes/ subpackage (BTND-07-003);
+    # its writer, composed as a child (BT-25-001), sits in the tree's
+    # registration steps (#6553).
+    "vultron/core/behaviors/case/case_proposal_received_tree/registration.py": 1,
 }
 
 

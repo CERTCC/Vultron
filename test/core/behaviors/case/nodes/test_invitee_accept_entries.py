@@ -286,3 +286,66 @@ def test_the_joiners_case_copy_names_the_accept() -> None:
         and json.loads(body.body).get("type") == "Announce"
     ]
     assert [a["inReplyTo"] for a in announces] == [ACCEPT.activity_id]
+
+
+@pytest.mark.spec("BT-25-001")
+def test_an_internal_error_in_the_vf_writer_is_the_acts(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The VF writer is a child of the act's tree, so its crash is the act's.
+
+    Run through a nested bridge, the crash came back to the node as a plain
+    ``FAILURE``, which no caller could tell from a refusal.
+    """
+    from vultron.core.behaviors.case.nodes.participant.status import (
+        CreateParticipantStatusNode,
+    )
+
+    s = _scenario([CVDRole.VENDOR], embargo=False)
+
+    def _broken(*_args: object, **_kwargs: object) -> None:
+        raise RuntimeError("VF writer broke")
+
+    monkeypatch.setattr(
+        CreateParticipantStatusNode, "_persist_status", _broken
+    )
+    result = s.run(
+        AdvanceInviteeVFToVendorAwareNode(
+            case_id=CASE_ID, invitee_id=INVITEE_ID
+        ),
+        activity=ACCEPT,
+    )
+
+    assert result.internal_error
+    s.assert_failure(result, reason="VF writer broke", allow_internal=True)
+    assert all(
+        ps.vf is None or ps.vf.state is CS_vf.vf
+        for ps in _record(s).participant_statuses
+    )
+
+
+@pytest.mark.spec("CLP-07-013")
+def test_a_vf_write_that_reports_no_status_id_fails_the_advance(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A Vf write the advance cannot name fails, never publishes ``""``.
+
+    The id is what the accept commit ledgers, so a write without one would
+    be a state change no entry records.
+    """
+    from vultron.core.behaviors.case.nodes.participant.status import (
+        CreateParticipantStatusNode,
+    )
+
+    s = _scenario([CVDRole.VENDOR], embargo=False)
+    monkeypatch.setattr(
+        CreateParticipantStatusNode, "update", lambda _self: Status.SUCCESS
+    )
+    result = s.run(
+        AdvanceInviteeVFToVendorAwareNode(
+            case_id=CASE_ID, invitee_id=INVITEE_ID
+        ),
+        activity=ACCEPT,
+    )
+
+    s.assert_failure(result, reason="reported no status id")
