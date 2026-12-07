@@ -239,12 +239,10 @@ that does not depend on them; stop only when every path needs the user.
 
   Count each question toward that PR's `Questions:` line as asked. Deferrals
   get no question: fix in the PR or hold the PR.
-- **Editor diagnostic:** the editor's language server is rooted at the
-  session's launch directory, so it checks a file in another worktree against
-  that checkout's code. Treat a diagnostic on such a file as unverified until
-  `PYTHONPATH= uv run pyright-changed`, run in that file's worktree, reports it
-  (it checks the files that worktree's branch changed). Report only what
-  pyright confirms
+- **Editor diagnostic:** the editor checks every file against the launch
+  checkout. Treat a diagnostic on a worktree's file as unverified until
+  `PYTHONPATH= uv run pyright-changed`, run in that worktree, reports it, and
+  pass on only what it confirms
   ([devcontainer-tooling](../../../notes/devcontainer-tooling.md)).
 - **Sonnet fails or stalls:** stop it and hand the worktree to an Opus agent
   that decides whether to keep or reset the work. Park if Opus also fails.
@@ -270,9 +268,10 @@ refused mid-run, or failed. Pass the report's summary:
 bash .agents/skills/shared/release-epic.sh <EPIC> "<summary>"
 ```
 
-Then leave your worktree (`ExitWorktree` with `keep`) and remove it with
-`git worktree remove /tmp/wt-epic-<EPIC>`. Running the skill again claims the
-Epic again and resumes from the status file.
+Then leave your worktree (`ExitWorktree` with `keep`, if you entered with it)
+and remove it with `git worktree remove /tmp/wt-epic-<EPIC>`. If git refuses
+(local changes), keep the worktree and report it. Running the skill again
+claims the Epic again and resumes from the status file.
 
 List completed (PR, merge), parked, queued, excluded, taken elsewhere, plan changes,
 and new issues (type, producing task, blocking or not). Add the run's net issues per

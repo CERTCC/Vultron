@@ -2,8 +2,7 @@
 name: orient-agent
 description: >
   Load the always-required baseline context before any implementation,
-  planning, or documentation work. Reports a launch checkout left on a merged
-  branch, reads the glossary term index, loads the
+  planning, or documentation work. Reads the glossary term index, loads the
   spec map (topic/group index, not the requirements), reads AGENTS.md, the
   completeness doctrine, and the incoming-learnings index, and queries Project
   #24 for Schedule=Now items. Run this at the start of every workflow skill

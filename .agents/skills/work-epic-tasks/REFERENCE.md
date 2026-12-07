@@ -50,9 +50,8 @@ keep their worktrees until resolved.
 Your own worktree, `/tmp/wt-epic-<EPIC>`, is detached at `origin/main`:
 `git worktree add --detach` in step 3, `git checkout --detach origin/main`
 after each merge in step 4, removed in step 6. A detached checkout moves no
-branch and refuses to overwrite local changes. The editor's language server
-is rooted at the session's launch directory, so step 5's diagnostic rule
-holds in every worktree (#7060).
+branch and refuses to overwrite local changes. The editor stays rooted at the
+launch checkout, so step 5's diagnostic rule applies to every worktree (#7060).
 
 ## Report sections
 

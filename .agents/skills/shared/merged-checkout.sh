@@ -11,7 +11,7 @@
 # working tree is clean, and a merged pull request has that branch as its head
 # with HEAD's commit as its head commit (so a reused branch name, or a fork's
 # PR of the same name, is not taken for this branch). Silent otherwise: a
-# detached HEAD, main, local changes, or no such merged PR.
+# detached HEAD, main, an unborn branch, local changes, or no such merged PR.
 #
 # Exit codes: 0 when the check ran (a report is stdout, not an error);
 #             2 not a git checkout, or a git or PR lookup failed (reason on
@@ -35,7 +35,9 @@ if [ -n "$STATUS" ]; then
   exit 0
 fi
 
-SHA=$(git rev-parse HEAD)
+if ! SHA=$(git rev-parse --verify --quiet HEAD); then
+  exit 0  # an unborn branch: nothing has merged
+fi
 if ! PR=$(gh pr list --repo CERTCC/Vultron --head "$BRANCH" --state merged \
   --json url,headRefOid \
   --jq "[.[] | select(.headRefOid == \"$SHA\")][0].url // empty"); then

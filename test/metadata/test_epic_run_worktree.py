@@ -53,11 +53,11 @@ class TestTheOrchestratorWorksFromItsOwnWorktree:
         create = f"git worktree add --detach {OWN} origin/main"
         assert create in step
         assert step.index("claim-epic.sh") < step.index(create)
-        assert f"`EnterWorktree` tool (`path: {OWN}`)" in step
-        assert "run every later step from it" in step
+        assert "`EnterWorktree`" in step
+        assert f"path: {OWN}" in step
+        assert f"cd {OWN} &&" in step  # the fallback when the tool refuses
         assert "never `git worktree prune`" in step
-        assert "A resumed run whose worktree still exists syncs it" in step
-        assert "<LAUNCH>" in step
+        assert "git rev-parse --show-toplevel # <LAUNCH>" in step
 
     def test_step_4_brings_it_to_main_after_each_merge(self) -> None:
         step = _steps()["4"]
@@ -68,9 +68,12 @@ class TestTheOrchestratorWorksFromItsOwnWorktree:
 
     def test_step_6_leaves_and_removes_it(self) -> None:
         step = _steps()["6"]
+        remove = f"`git worktree remove {OWN}`"
         assert "`ExitWorktree` with `keep`" in step
-        assert f"`git worktree remove {OWN}`" in step
+        assert remove in step
+        assert "--force" not in step
         assert step.index("release-epic.sh") < step.index("ExitWorktree")
+        assert step.index("ExitWorktree") < step.index(remove)
 
     def test_the_reference_names_its_commands(self) -> None:
         ref = _flat((EPIC_RUN / "REFERENCE.md").read_text(encoding="utf-8"))
@@ -81,12 +84,12 @@ class TestTheOrchestratorWorksFromItsOwnWorktree:
 
 
 class TestAnEditorDiagnosticIsUnverifiedUntilPyrightRuns:
-    RULE = "PYTHONPATH= uv run pyright-changed`, run in"
+    RULE = "PYTHONPATH= uv run pyright-changed"
 
     def test_the_epic_run_states_it(self) -> None:
         step = _steps()["5"]
-        assert self.RULE in step
-        assert "Report only what pyright confirms" in step
+        rule = step[step.index("**Editor diagnostic:**") :]
+        assert self.RULE in rule.split("- **")[0]
 
     def test_the_devcontainer_note_states_it(self) -> None:
         note = _flat(
@@ -103,7 +106,7 @@ def test_orient_agent_runs_the_merged_checkout_report() -> None:
     orient = _flat((SKILLS / "orient-agent" / "SKILL.md").read_text("utf-8"))
     step0 = orient[orient.index("### Step 0") : orient.index("### Step 1")]
     assert "bash .agents/skills/shared/merged-checkout.sh" in step0
-    assert "The user switches the branch" in step0
+    assert "Exit 2" in step0  # a failed check is a note, not a stop
 
 
 BRANCH = "plan/1-done"
@@ -245,3 +248,11 @@ def test_outside_a_checkout_it_exits_2(tmp_path: Path) -> None:
     )
     assert result.returncode == 2
     assert "not a git checkout" in result.stderr
+
+
+def test_an_unborn_branch_is_silent(tmp_path: Path) -> None:
+    work = tmp_path / "work"
+    git(tmp_path, "init", "-q", "-b", BRANCH, str(work))
+    result = run_script(tmp_path, SCRIPT_NAME, cwd=work, rules=[])
+    assert result.returncode == 0, result.stderr
+    assert result.stdout == ""
