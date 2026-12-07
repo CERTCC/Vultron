@@ -33,7 +33,7 @@ from vultron.core.participants.ownership_offer import (
     ownership_offer_id,
     recorded_ownership_offer,
 )
-from vultron.errors import VultronNotFoundError
+from vultron.errors import VultronNotFoundError, VultronOwnRecordMissingError
 from vultron.wire.as2.factories import offer_case_ownership_transfer_activity
 from vultron.wire.as2.vocab.base.objects.activities.transitive import as_Offer
 from vultron.wire.as2.vocab.objects.vulnerability_case import (
@@ -162,7 +162,7 @@ def test_ledgered_offer_naming_no_transferee_is_not_found(
 ) -> None:
     _ledger(dl, 0, _OFFER_ID, "offer_case_ownership_transfer", _T0, None)
 
-    with pytest.raises(VultronNotFoundError):
+    with pytest.raises(VultronOwnRecordMissingError):
         recorded_ownership_offer(dl, _CASE_ID, _OFFER_ID)
 
 

@@ -55,8 +55,8 @@ from vultron.core.behaviors.helpers import (
 from vultron.core.models.case import VulnerabilityCase
 from vultron.core.participants.recipients import invitation_recipients
 from vultron.errors import (
-    BtNodePreconditionError,
     VultronError,
+    VultronOwnStateError,
 )
 
 if TYPE_CHECKING:
@@ -211,12 +211,12 @@ class RelayCreationTimeRevisionNode(RelayEmbargoInviteToEachNode):
         """The revision the registration left open on *case*.
 
         Raises:
-            BtNodePreconditionError: the case does not hold the registered
+            VultronOwnStateError: the case does not hold the registered
                 revision as an open proposal.
         """
         revision_id = candidate.embargo.id_
         if revision_id not in case.proposed_embargo_ids:
-            raise BtNodePreconditionError(
+            raise VultronOwnStateError(
                 f"case '{case.id_}' holds no open proposal '{revision_id}',"
                 " though this act registered it (EP-04-003)"
             )
@@ -268,7 +268,7 @@ class RelayCreationTimeRevisionNode(RelayEmbargoInviteToEachNode):
         if not self._recipients:
             # EP-04-027 says MUST relay; a registered revision whose Invite is
             # never sent is a revision nobody can answer.
-            raise BtNodePreconditionError(
+            raise VultronOwnStateError(
                 f"winning party '{winner_id}' is not an invitation recipient"
                 f" on case '{case.id_}' (proposer '{self._proposer_id}')"
             )

@@ -59,6 +59,18 @@ def test_a_carried_object_of_the_target_case_passes(
 
 
 @pytest.mark.spec("HP-08-007")
+def test_a_carried_object_whose_context_is_a_one_entry_array_passes(
+    dl: SqliteDataLayer,
+) -> None:
+    """A received note keeps its ``context`` as sent (#6565); a one-entry
+    array names the same case as the entry does (JSON-LD)."""
+    _, status = _run(
+        dl, make(VultronNote, id_=NOTE_ID, content="x", context=[CASE_ID])
+    )
+    assert status == Status.SUCCESS
+
+
+@pytest.mark.spec("HP-08-007")
 @pytest.mark.parametrize("context", [OTHER_CASE_ID, None])
 def test_a_carried_object_of_another_case_or_none_is_refused(
     dl: SqliteDataLayer, context: str | None

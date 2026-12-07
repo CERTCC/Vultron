@@ -44,7 +44,7 @@ from vultron.core.behaviors.act_key_ports import (
 from vultron.core.behaviors.act_keys import CASE_ID
 from vultron.core.behaviors.helpers.emit import _EmitSingleActivityBase
 from vultron.core.participants.authority import resolve_case_manager_id
-from vultron.errors import VultronNotFoundError
+from vultron.errors import VultronOwnRecordMissingError
 
 
 class _EmitOwnershipAnswerNode(_EmitSingleActivityBase):
@@ -182,7 +182,7 @@ class EmitWithdrawCaseOwnershipTransferNode(_EmitOwnershipAnswerNode):
             # withdrawal goes to the CASE_MANAGER or nowhere (CM-21-036,
             # PCR-08-011).  The trigger refuses this case before the tree
             # runs; the check here keeps the node safe on its own.
-            raise VultronNotFoundError(
+            raise VultronOwnRecordMissingError(
                 "CASE_MANAGER", f"(for case '{self.case_id}')"
             )
         return self.trigger_activity_factory.withdraw_case_ownership_transfer(

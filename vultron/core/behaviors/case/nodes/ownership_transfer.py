@@ -69,7 +69,10 @@ from vultron.core.models.protocol_pair import (
 from vultron.core.participants.authority import resolve_case_manager_id
 from vultron.core.participants.ownership_offer import ownership_offer_id
 from vultron.core.ports.case_outbox import CaseOutboxPersistence
-from vultron.errors import VultronNotFoundError, VultronWiringError
+from vultron.errors import (
+    VultronOwnRecordMissingError,
+    VultronWiringError,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -122,7 +125,7 @@ class EmitProposeCaseOwnershipTransferNode(_EmitSingleActivityBase):
             else None
         )
         if not cm_id:
-            raise VultronNotFoundError(
+            raise VultronOwnRecordMissingError(
                 "CASE_MANAGER", f"(for case '{self.case_id}')"
             )
         return self.trigger_activity_factory.offer_case_ownership_transfer(

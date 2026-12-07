@@ -6,6 +6,15 @@ Each requirement below has tests, and every one of them is held by a strict expe
 So a test shows that `main` does not yet meet the requirement.
 The requirements are grouped by the issues that the held tests cite.
 
+### Tracked by [#424](https://github.com/CERTCC/Vultron/issues/424)
+
+```python exec="true" idprefix=""
+from vultron.metadata.specs.docs_render import requirement_callout
+print(requirement_callout(
+    "EP-03-002",
+))
+```
+
 ### Tracked by [#1184](https://github.com/CERTCC/Vultron/issues/1184)
 
 ```python exec="true" idprefix=""
@@ -274,6 +283,7 @@ print(requirement_callout(
 ```python exec="true" idprefix=""
 from vultron.metadata.specs.docs_render import requirement_callout
 print(requirement_callout(
+    "RMB-01-002",
     "VP-03-002",
 ))
 ```
@@ -283,6 +293,7 @@ print(requirement_callout(
 ```python exec="true" idprefix=""
 from vultron.metadata.specs.docs_render import requirement_callout
 print(requirement_callout(
+    "RMB-13-001",
     "VP-02-003",
     "VP-03-001",
 ))
@@ -344,6 +355,7 @@ print(requirement_callout(
 ```python exec="true" idprefix=""
 from vultron.metadata.specs.docs_render import requirement_callout
 print(requirement_callout(
+    "CSB-14-003",
     "VP-06-001",
 ))
 ```
@@ -530,8 +542,6 @@ from vultron.metadata.specs.docs_render import requirement_callout
 print(requirement_callout(
     "AKM-01-002",
     "AKM-02-001",
-    "MSM-01-004",
-    "MSM-01-005",
     "MV-03-001",
     "MV-04-002",
     "MV-05-002",
@@ -548,19 +558,6 @@ print(requirement_callout(
 ```python exec="true" idprefix=""
 from vultron.metadata.specs.docs_render import requirement_callout
 print(requirement_callout(
-    "CSB-04-001",
-    "CSB-04-002",
-    "CSB-04-003",
-    "CSB-04-004",
-    "CSB-04-005",
-    "CSB-05-001",
-    "CSB-05-002",
-    "CSB-05-003",
-    "CSB-05-004",
-    "CSB-05-005",
-    "CSB-05-006",
-    "CSB-06-004",
-    "CSB-06-006",
     "CSB-07-001",
     "CSB-08-001",
     "CSB-09-001",
@@ -569,8 +566,6 @@ print(requirement_callout(
     "CSB-10-002",
     "CSB-11-001",
     "CSB-12-003",
-    "CSB-13-001",
-    "CSB-14-003",
     "CSB-14-004",
     "DUR-01-001",
     "DUR-01-003",
@@ -591,26 +586,18 @@ print(requirement_callout(
     "EMB-01-004",
     "EMB-01-005",
     "EMB-02-003",
-    "EMB-04-001",
     "EMB-08-001",
     "EMB-09-001",
     "EMB-10-001",
     "EMB-10-002",
     "EMB-11-002",
-    "EMB-11-003",
     "EMB-11-004",
     "EMB-11-005",
     "EMB-12-001",
-    "EMB-12-002",
     "EMB-12-003",
-    "EMB-13-002",
-    "EMB-19-002",
     "EP-01-006",
     "EP-01-007",
     "EP-03-001",
-    "EP-03-002",
-    "EP-06-001",
-    "RMB-01-002",
     "RMB-01-003",
     "RMB-01-004",
     "RMB-02-001",
@@ -628,17 +615,13 @@ print(requirement_callout(
     "RMB-08-001",
     "RMB-08-002",
     "RMB-09-002",
-    "RMB-10-002",
     "RMB-10-003",
     "RMB-10-004",
     "RMB-11-004",
     "RMB-12-002",
     "RMB-12-003",
-    "RMB-13-001",
     "RMB-13-003",
     "RMB-14-003",
-    "SM-10-001",
-    "SM-10-002",
 ))
 ```
 

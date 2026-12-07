@@ -23,3 +23,11 @@ def test_as_id_reads_id_from_a_read_only_mapping() -> None:
 def test_as_id_keeps_string_and_none_behavior() -> None:
     assert _as_id("urn:uuid:3") == "urn:uuid:3"
     assert _as_id(None) is None
+
+
+def test_as_id_reads_the_first_id_from_a_reference_array() -> None:
+    """An AS2 reference slot may hold an array; it never reads as a repr."""
+    assert _as_id(["urn:uuid:5"]) == "urn:uuid:5"
+    assert _as_id(({"id": "urn:uuid:6"}, "urn:uuid:7")) == "urn:uuid:6"
+    assert _as_id([None, "urn:uuid:8"]) == "urn:uuid:8"
+    assert _as_id([]) is None

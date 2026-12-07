@@ -2493,6 +2493,7 @@ class TestClosureRMBoundary:
     )
     @pytest.mark.spec("CM-23-038")
     @pytest.mark.spec("RMB-14-009")
+    @pytest.mark.spec("RMB-10-002")
     def test_leave_from_valid_is_recorded_through_deferred(
         self, leaver_id: str
     ) -> None:

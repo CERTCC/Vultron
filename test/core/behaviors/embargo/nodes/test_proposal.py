@@ -56,6 +56,7 @@ from vultron.core.states.em import EM
 from vultron.core.states.participant_embargo_consent import (
     EmbargoConsentState,
 )
+from vultron.errors import VultronOwnRecordMissingError
 from vultron.wire.as2.vocab.objects.case_participant import as_CaseParticipant
 from vultron.wire.as2.vocab.objects.embargo_event import as_EmbargoEvent
 
@@ -340,16 +341,17 @@ class TestRecordParticipantAcceptanceNode:
             revision_id: EmbargoConsentState.UNINVITED,
         }
 
-    def test_missing_case_fails(self, dl: SqliteDataLayer) -> None:
+    def test_a_missing_case_is_internal(self, dl: SqliteDataLayer) -> None:
+        """The path door read the case first, so a miss here is our own
+        fault: it leaves the node, never a FAILURE read as a refusal
+        (#6922)."""
         setup_blackboard(dl, dl.actor_id, commits=True, activity=_ANSWER)
         node = RecordParticipantAcceptanceNode()
 
-        assert (
+        with pytest.raises(VultronOwnRecordMissingError):
             _tick(
                 node,
                 case_id="https://example.org/cases/missing",
                 embargo_id="https://example.org/cases/missing/embargo_events/e",
                 sender_id=OWNER,
             )
-            == py_trees.common.Status.FAILURE
-        )

@@ -64,7 +64,6 @@ from vultron.core.states.participant_embargo_consent import PEC_Trigger
 from vultron.errors import (
     VultronEntryRefusedError,
     VultronLedgerCommitRefusedError,
-    VultronNotFoundError,
 )
 
 
@@ -135,10 +134,10 @@ class _CommitConsentRowDecisionNode(
         if (f := self._require_datalayer_and_actor()) is not None:
             return f
         dl = cast(CaseOutboxPersistence, self.datalayer)
-        try:
-            before = read_embargo_case_file(dl, self._case_id)
-        except VultronNotFoundError as exc:
-            return self._fail(str(exc))
+        # Every caller read this case first (the path door, or the expiry
+        # step's own case read): a miss is our own fault and leaves the tree
+        # as an internal error (#6922).
+        before = read_embargo_case_file(dl, self._case_id)
         if self._REQUIRES_PARTICIPANT and (
             self._invitee_id not in before.participants
         ):

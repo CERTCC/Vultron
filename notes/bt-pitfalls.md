@@ -98,6 +98,17 @@ BT node helper methods MUST complete or raise a domain exception (e.g.
 returns `FAILURE`. A helper returning `None` fails silently with no
 `feedback_message` (ADR-0032).
 
+When a helper raises for an unmet precondition, choose the class by where the
+failing value came from. If the sender's message or a client's request named it,
+raise a refusal (`BtNodePreconditionError`, `VultronNotFoundError`). If this
+actor's own state holds it (its case, ledger or stored records, or a key an
+earlier node of the run set), raise `VultronOwnStateError`, or
+`VultronOwnRecordMissingError` for a missing record. Otherwise our own defect
+reaches the sender as a refusal, with a refusal notice that blames it, and
+`BTBridge` never reports the bug as internal (BTND-09-004, #6922). When a shared
+lookup serves both kinds of caller, keep it on `VultronNotFoundError`, and wrap
+each call whose id is our own in `own_record_expected()`.
+
 `update()` catches only the specific error types that say its condition is
 unmet, plus the parser's validation error at a node that validates received data.
 Every other error leaves the tree. Only an escaping `VultronRefusalError` is a
@@ -696,9 +707,9 @@ never calls `create_case_manager_gated_tree` itself.
   marked node outside every `CaseManagerGate` must be in the pinned
   `REPLICA_STATE_WRITES` set. A class reaching a state-write seam (`dl.save`,
   `EmbargoLifecycle`, `apply_pec_transition`, directly or via a helper) carries the
-  marker or is pinned in `WRITES_NO_CASE_STATE` with its reason; a leaf that
-  builds and ticks a writer itself (`RMClosureWriter`) carries the marker, since
-  the walk cannot see the inner write. Move a write into `manager_effects` only
-  after its replay slot exists (RSH-08-004).
+  marker or is pinned in `WRITES_NO_CASE_STATE` with its reason. Compose a
+  writer as a child, never tick it from a leaf (BT-25-001): the walk then sees
+  the writer itself, as it sees `RMClosureWriter`'s. Move a write into
+  `manager_effects` only after its replay slot exists (RSH-08-004).
 - **Ratchets**: `test/architecture/test_received_tree_case_manager_gate.py`
   (ARCH-18-001, ARCH-18-005).

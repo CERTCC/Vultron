@@ -237,8 +237,10 @@ class OwnerMayActivateEmbargoNode(DataLayerConditionWithPorts):
                     owner_case_file(self.datalayer, case), self._embargo_id
                 )
             except VultronRefusalError as exc:
-                # The decline, or a missing owner row (ADR-0122), refuses
-                # the activation as ActivationAppliesNode does.
+                # The owner's decline refuses the activation as
+                # ActivationAppliesNode does.  A missing owner row is our
+                # own defect (ADR-0122, CM-18-005): its
+                # VultronOwnRecordMissingError leaves the tree (#6922).
                 self.feedback_message = str(exc)
             else:
                 return Status.SUCCESS

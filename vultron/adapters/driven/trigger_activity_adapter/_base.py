@@ -39,6 +39,7 @@ from vultron.errors import (
     VultronActivityConstructionError,
     VultronAlreadyExistsError,
     VultronNotFoundError,
+    VultronOwnRecordMissingError,
     VultronValidationError,
 )
 from vultron.wire.as2.vocab.base.objects.activities.base import as_Activity
@@ -60,11 +61,12 @@ def _to_wire(core_obj: object, wire_cls: type[_BM]) -> _BM:
     ``from_core`` applies its own conversion logic.
 
     Raises:
-        VultronNotFoundError: when *core_obj* is ``None`` (dl.read returned
-            no match for the requested ID).
+        VultronOwnRecordMissingError: when *core_obj* is ``None`` (dl.read returned
+            no match for the requested ID).  Every caller reads an id this
+            actor's own state or a trigger lookup resolved (#6922).
     """
     if core_obj is None:
-        raise VultronNotFoundError(
+        raise VultronOwnRecordMissingError(
             wire_cls.__name__,
             "object not found in DataLayer",
         )

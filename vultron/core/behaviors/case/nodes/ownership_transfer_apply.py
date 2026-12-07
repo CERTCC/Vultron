@@ -49,7 +49,9 @@ from vultron.errors import (
     VultronBTInternalError,
     VultronLedgerCommitRefusedError,
     VultronNotFoundError,
+    VultronOwnRecordMissingError,
     VultronRefusalError,
+    own_record_expected,
 )
 from vultron.primitives import normalise_actor_id
 
@@ -419,12 +421,15 @@ class AcceptRecordedOwnershipOfferNode(_TransferCaseOwnershipNode):
     def _new_owner_id(self) -> str:
         assert self.datalayer is not None
         if self.offer_id is None or self.actor_id is None:
-            raise VultronNotFoundError(
+            raise VultronOwnRecordMissingError(
                 "Ownership-transfer Offer", str(self.offer_id)
             )
-        return recorded_ownership_offer(
-            self.datalayer, self.case_id, self.offer_id
-        ).transferee_id
+        # The guards found the Offer recorded earlier in this run, so a miss
+        # on this re-read is this actor's own (#6922).
+        with own_record_expected():
+            return recorded_ownership_offer(
+                self.datalayer, self.case_id, self.offer_id
+            ).transferee_id
 
     def _cause_id(self) -> str:
         # _new_owner_id already refused an Accept naming no Offer.

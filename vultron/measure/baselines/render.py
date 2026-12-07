@@ -20,6 +20,14 @@ are always the ones this package computes, never a hand-copied table.
 from collections.abc import Iterable
 from fractions import Fraction
 
+from vultron.measure.baselines.consent import (
+    REVISION_MODEL,
+    SEATED_INVITEE_MODEL,
+    STUB_INVITEE_MODEL,
+    ConsentModel,
+    WalkEvent,
+    path_counts,
+)
 from vultron.measure.baselines.desiderata import (
     EXTENDED,
     NEAR_EQUAL_RATIO,
@@ -27,6 +35,14 @@ from vultron.measure.baselines.desiderata import (
     Desideratum,
     baseline,
     implications,
+)
+from vultron.measure.baselines.joint import ONE_VENDOR_MODEL, Event, EventKind
+from vultron.measure.baselines.walk import (
+    ChanceModel,
+    ChanceValues,
+    OrderingQuery,
+    WalkPrefix,
+    model_size,
 )
 
 _SHORT_DENOMINATOR = 10_000
@@ -111,4 +127,73 @@ def implication_table() -> str:
             )
             for i in implications()
         ),
+    )
+
+
+#: The consent models of ``path_preference_chance.md``, each with its name.
+_CONSENT_MODELS: tuple[tuple[str, ConsentModel], ...] = (
+    ("Revisions split", REVISION_MODEL),
+    ("Revisions split, seated invitee", SEATED_INVITEE_MODEL),
+    ("Revisions split, invitee with a stub Invite", STUB_INVITEE_MODEL),
+)
+
+
+def _embargo_chance(model: ConsentModel) -> Fraction:
+    """The chance that a walk on *model* starts an embargo."""
+    started: OrderingQuery[WalkEvent] = OrderingQuery(
+        (), frozenset({Event(EventKind.EMBARGO_START)})
+    )
+    values = ChanceValues(model, started)
+    return values.reading(WalkPrefix(model.initial)).entered
+
+
+def _size_cells[S, E](model: ChanceModel[S, E]) -> tuple[str, str, str]:
+    size = model_size(model)
+    return str(size.states), str(size.steps), str(size.largest_cycle)
+
+
+def consent_model_table() -> str:
+    """Each consent model's size, and the expected path counts it gives.
+
+    The one-vendor model comes first, as the size each extension adds to.
+    """
+    dash = "—"
+    rows = [
+        (
+            "One vendor (ADR-0182)",
+            *_size_cells(ONE_VENDOR_MODEL),
+            dash,
+            dash,
+            dash,
+            dash,
+            dash,
+        )
+    ]
+    for name, model in _CONSENT_MODELS:
+        counts = path_counts(model)
+        share = counts.answered_share
+        rows.append(
+            (
+                name,
+                *_size_cells(model),
+                _decimal(counts.answered) if counts.answered else dash,
+                _decimal(counts.timed_out) if counts.timed_out else dash,
+                dash if share is None else _exact(share),
+                _exact(counts.revisions),
+                _exact(counts.revisions / _embargo_chance(model)),
+            )
+        )
+    return _table(
+        (
+            "Model",
+            "States",
+            "Steps",
+            "Largest cycle",
+            "Answered",
+            "Timed out",
+            "Answered share",
+            "Revisions",
+            "Revisions, given an embargo",
+        ),
+        rows,
     )

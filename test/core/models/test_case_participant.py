@@ -33,7 +33,7 @@ from vultron.core.states.rm import RM
 from vultron.enums.roles import CVDRole, validate_roles
 from vultron.errors import (
     VultronInvalidStateTransitionError,
-    VultronNotFoundError,
+    VultronOwnRecordMissingError,
     VultronValidationError,
 )
 
@@ -473,14 +473,14 @@ class TestConsentFor:
     @pytest.mark.spec("CM-18-021")
     def test_missing_row_raises(self) -> None:
         """A missing row is a defect, never "not asked" (ADR-0122)."""
-        with pytest.raises(VultronNotFoundError):
+        with pytest.raises(VultronOwnRecordMissingError):
             _make().consent_for(_EMBARGO)
 
     def test_reads_the_row_for_that_embargo_only(self) -> None:
         p = _with_rows(**{_EMBARGO: S.AGREED, _OTHER: S.DECLINED})
         assert p.consent_for(_EMBARGO) is S.AGREED
         assert p.consent_for(_OTHER) is S.DECLINED
-        with pytest.raises(VultronNotFoundError):
+        with pytest.raises(VultronOwnRecordMissingError):
             p.consent_for("urn:unknown")
 
     def test_rows_round_trip_serialization(self) -> None:
@@ -637,7 +637,7 @@ class TestApplyPecTransition:
     @pytest.mark.spec("CM-18-005")
     def test_missing_row_raises_and_writes_nothing(self) -> None:
         p = _make()
-        with pytest.raises(VultronNotFoundError):
+        with pytest.raises(VultronOwnRecordMissingError):
             p.apply_pec_transition(_EMBARGO, T.INVITE, entry_status=_ACTIVE)
         assert p.embargo_consents == []
 
@@ -771,7 +771,7 @@ class TestIsSignatory:
         assert p.is_signatory(_EMBARGO) is False
 
     def test_missing_row_for_the_active_embargo_raises(self) -> None:
-        with pytest.raises(VultronNotFoundError):
+        with pytest.raises(VultronOwnRecordMissingError):
             _make().is_signatory(_EMBARGO)
 
 
