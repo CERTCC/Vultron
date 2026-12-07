@@ -239,7 +239,9 @@ def _outlive(
         return None
     start = report.committed_at
     exit_ = _exit_of(history, report.embargo_id, report.log_index)
-    as_of = history.last_committed_at or start
+    as_of = history.last_committed_at
+    if as_of is None:  # CaseEventHistory refuses this; narrowed for typing
+        raise ValueError("a signal report with no ledger end to measure to")
     cut = close if exit_ is None else None
     if exit_ is not None:
         form, stop = IntervalForm.DONE, exit_.committed_at

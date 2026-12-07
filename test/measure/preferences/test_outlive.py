@@ -44,11 +44,14 @@ from vultron.core.models.events.base import MessageSemantics
 from vultron.core.states.cs_invariants import CSEvent
 from vultron.demo.recordings.layout import recording_path
 from vultron.measure.history import (
+    CaseEventHistory,
     EventKind,
+    GapLabel,
     IntervalForm,
     SignalReport,
     read_case_event_histories,
 )
+from vultron.measure.ledger import LedgerSource
 from vultron.measure.preferences import (
     ALLOWANCE_SIGNALS,
     EMBARGO_OUTLIVE_ALLOWANCE,
@@ -58,6 +61,9 @@ from vultron.measure.preferences import (
 )
 
 _THREAT = {"kind": "THREAT_SIGNAL", "signals": ["P"]}
+
+
+_TICK = timedelta(microseconds=1)
 
 
 def _at(second: int) -> datetime:
@@ -159,6 +165,7 @@ def test_an_embargo_ended_more_than_a_day_after_p_does_not_meet_it() -> None:
 
 
 @pytest.mark.spec("CEH-08-001")
+@pytest.mark.spec("CEH-08-002")
 def test_the_allowance_starts_at_the_first_report_not_the_adoption() -> None:
     """Maintainer on #6899: the allowance starts at the commit stamp of the
     first status that reports the signal."""
@@ -196,6 +203,62 @@ def test_an_embargo_still_in_force_at_the_ledgers_end_does_not_meet_it() -> (
     assert reading.met is False
 
 
+@pytest.mark.spec("CEH-08-005")
+def test_an_exit_exactly_at_the_allowance_meets_it() -> None:
+    """The allowance is inclusive: an exit at exactly the limit is met."""
+    ledger = _case_with_vendor()
+    _report(ledger, "Pxa")
+    publish(ledger, "Pxa")
+    exit_embargo(ledger, _THREAT)
+    delta = _only(ledger).delta
+    assert delta > timedelta(0)
+    assert _only(ledger, outlive_allowance=delta).met is True
+    assert _only(ledger, outlive_allowance=delta - _TICK).met is False
+
+
+@pytest.mark.spec("CEH-08-001")
+def test_an_end_time_exit_carries_its_gap_label() -> None:
+    """The delta stays on commit stamps; the exit's label rides along."""
+    ledger = _case_with_vendor()
+    _report(ledger, "pxA")
+    exit_embargo(ledger, {"kind": "END_TIME_REACHED"})
+    reading = _only(ledger)
+    assert reading.form is IntervalForm.DONE
+    assert reading.gaps == (GapLabel.STAMPED_WHEN_NEXT_HANDLED,)
+
+
+@pytest.mark.spec("CEH-08-001")
+def test_a_threat_signal_exit_and_an_open_reading_carry_no_gap() -> None:
+    ledger = _case_with_vendor()
+    _report(ledger, "Pxa")
+    assert _only(ledger).gaps == ()
+    exit_embargo(ledger, _THREAT)
+    assert _only(ledger).gaps == ()
+
+
+@pytest.mark.spec("CEH-08-001")
+def test_an_unreadable_last_entry_still_moves_the_ledgers_end() -> None:
+    """An open reading runs to the last stamped entry, read or not."""
+    ledger = _case_with_vendor()
+    _report(ledger, "Pxa")
+    last = ledger.add("not_a_semantic_type", "Note", OWNER)
+    history = ledger.history()
+    assert [u.log_index for u in history.unreadable_entries] == [last]
+    reading = _only(ledger)
+    assert reading.form is IntervalForm.OPEN
+    assert reading.as_of == _at(last * 2 + 1)
+
+
+def test_a_history_with_a_signal_report_names_its_ledger_end() -> None:
+    with pytest.raises(ValidationError, match="last commit stamp"):
+        CaseEventHistory(
+            case_id="urn:uuid:case",
+            source=LedgerSource.COMPLETE_COPY,
+            end_confirmed=True,
+            signal_reports=[_signal_report(CSEvent.P)],
+        )
+
+
 @pytest.mark.spec("CEH-08-001")
 def test_a_close_with_the_embargo_in_force_cuts_the_reading_off() -> None:
     ledger = _case_with_vendor()
@@ -207,6 +270,7 @@ def test_a_close_with_the_embargo_in_force_cuts_the_reading_off() -> None:
     assert reading.close is not None
     assert reading.close.log_index == close
     assert reading.delta == _at(close * 2 + 1) - _at(report * 2 + 1)
+    assert reading.gaps == tuple(reading.close.gaps)
     assert reading.met is False
 
 

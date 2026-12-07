@@ -52,6 +52,12 @@ from vultron.primitives import NonEmptyString
 
 _TICK = timedelta(microseconds=1)
 
+
+def _ratio(part: timedelta, whole: timedelta) -> Fraction:
+    """*part* over *whole*, exactly, counted in microseconds."""
+    return Fraction(part // _TICK, whole // _TICK)
+
+
 #: The protocol default allowance: an embargo in force when public awareness
 #: or a public exploit is first reported meets the outlive goal when it ends
 #: within this time after the report (ADR-0226, CEH-08-002).  A caller passes
@@ -238,14 +244,7 @@ class EmbargoDuration(BaseModel):
             or self.last_fix is None
         ):
             return None
-        return Fraction(
-            (self.end - self.start) // _TICK,
-            (self.last_fix - self.start) // _TICK,
-        )
-
-
-def _ratio(part: timedelta, whole: timedelta) -> Fraction:
-    return Fraction(part // _TICK, whole // _TICK)
+        return _ratio(self.end - self.start, self.last_fix - self.start)
 
 
 class EmbargoOutlive(BaseModel):

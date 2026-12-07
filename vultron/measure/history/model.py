@@ -295,8 +295,9 @@ class SignalReport(BaseModel):
             of the commit stamp (CEH-03-008).
         embargo_id: The embargo in force when the entry was read, or
             ``None`` when none was.
-        embargo_end_time: That embargo's end time as the ledger last stated
-            it, or ``None`` when no embargo was in force or none is stated.
+        embargo_end_time: That embargo's end time as the ledger stated it up
+            to and including the reporting entry, or ``None`` when no
+            embargo was in force or none is stated by then.
     """
 
     model_config = ConfigDict(frozen=True, extra="forbid")
@@ -393,9 +394,11 @@ class CaseEventHistory(BaseModel):
         signal_reports: The first status reporting each of ``P``, ``X`` and
             ``A``, in that order, for each signal some status reported
             (:class:`SignalReport`).
-        last_committed_at: The commit stamp of the last entry read, or
-            ``None`` when no entry was readable: the ledger's end, which a
-            reading of an embargo still in force measures to.
+        last_committed_at: The commit stamp of the last stamped entry,
+            read or reported unreadable, or ``None`` when no entry carried
+            one: the ledger's end, which a reading of an embargo still in
+            force measures to.  Set whenever :attr:`signal_reports` is not
+            empty.
     """
 
     model_config = ConfigDict(frozen=True, extra="forbid")
@@ -413,6 +416,15 @@ class CaseEventHistory(BaseModel):
     last_committed_at: datetime | None = None
 
     _serialize_times = timestamp_serializer("last_committed_at")
+
+    @model_validator(mode="after")
+    def _reports_have_a_ledger_end(self) -> CaseEventHistory:
+        """Refuse a signal report with no ledger end to measure to."""
+        if self.signal_reports and self.last_committed_at is None:
+            raise ValueError(
+                "a history with signal reports names its last commit stamp"
+            )
+        return self
 
     def of_kind(self, *kinds: CaseEventKind) -> list[CaseEvent]:
         """The events of any of *kinds*, in history order."""

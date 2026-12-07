@@ -1637,7 +1637,10 @@ groups:
       `test/measure/preferences/test_outlive.py::test_an_embargo_ended_more_than_a_day_after_p_does_not_meet_it`
       that an exit more than 24 hours after P is not, and
       `test/measure/preferences/test_outlive.py::test_an_embargo_still_in_force_at_the_ledgers_end_does_not_meet_it`
-      that an embargo still in force at the ledger's end is not.
+      that an embargo still in force at the ledger's end is not, and
+      `test/measure/preferences/test_outlive.py::test_an_exit_exactly_at_the_allowance_meets_it`
+      that an exit exactly at the allowance is met and one a microsecond later
+      is not.
     relationships:
     - rel_type: refines
       spec_id: CEH-08-001

@@ -232,7 +232,7 @@ class _Deriver:
     closed: bool = False
     #: The first status reporting each public-state signal (ADR-0226).
     signal_reports: dict[CSEvent, SignalReport] = field(default_factory=dict)
-    #: The commit stamp of the last entry read.
+    #: The commit stamp of the last stamped entry, read or unreadable.
     last_committed_at: datetime | None = None
     #: The signals the entry being read reports first, with the participant
     #: whose status reports each; :meth:`_keep_reports` dates them.
@@ -307,17 +307,19 @@ class _Deriver:
         self, entry: Mapping[str, Any], log_index: int, creation: bool
     ) -> _Entry | None:
         """Read the shared fields of *entry*, or report it unreadable."""
+        committed_at, claimed_at = entry_times(entry)
+        if committed_at is not None:
+            # The ledger's end moves with every stamped entry, read or not.
+            self.last_committed_at = committed_at
         raw_type = first_present(entry, "semanticType", "semantic_type")
         semantic_type = member_of(MessageSemantics, raw_type)
         if semantic_type is None:
             self._unreadable(log_index, f"unknown semantic type {raw_type!r}")
             return None
-        committed_at, claimed_at = entry_times(entry)
         if committed_at is None:
             self._unreadable(log_index, "no commit stamp")
             return None
         payload = payload_of(entry)
-        self.last_committed_at = committed_at
         return _Entry(
             log_index=log_index,
             semantic_type=semantic_type,
