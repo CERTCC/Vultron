@@ -122,7 +122,11 @@ class CreationStore(SqliteDataLayer):
     def outbox_append(self, activity_id: str) -> bool:
         activity = self.read(activity_id)
         carried = getattr(activity, "object_", None)
-        if self.at_create is None and isinstance(carried, VulnerabilityCase):
+        if (
+            self.at_create is None
+            and getattr(activity, "type_", None) == "Create"
+            and isinstance(carried, VulnerabilityCase)
+        ):
             self.at_create = self._state_at(activity_id, carried.id_)
         return super().outbox_append(activity_id)
 
