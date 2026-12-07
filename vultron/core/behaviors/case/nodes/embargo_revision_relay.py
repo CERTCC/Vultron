@@ -16,7 +16,7 @@
 ``InitializeCreationEmbargoNode`` registers the shortest-wins loser as a
 pending revision inside ``InitializeDefaultEmbargoNode``.
 :class:`RelayCreationTimeRevisionNode` sends the revision like any other
-(EP-09, ADR-0113) once the case tree has finished its initialization sequence
+(EP-09, ADR-0113) once the case tree has finished initializing the case
 (CM-14-014), and indexes it so the owner's default selection reaches it
 (EP-08-002).
 
@@ -76,7 +76,7 @@ class RelayCreationTimeRevisionNode(RelayEmbargoInviteToEachNode):
     exists at creation, and #4099's replay recognises the entry as a relayed
     Invite (EP-09-007).  The losing party is the proposer and is not invited
     (EP-09-002).  The case tree places this node after its ledger commit, so
-    no modification is initiated before the initialization sequence is
+    no modification is initiated before case initialization is
     complete (CM-14-014).
 
     **What it relays.**  ``ResolveCreationTimeRevisionNode`` publishes the

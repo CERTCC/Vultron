@@ -120,7 +120,7 @@ def test_initialization_commits_the_ledger_and_fans_it_out_to_all() -> None:
     case = creation.case()
 
     committed = [entry.id_ for entry in ledger_entries(creation.dl, case.id_)]
-    assert committed, "step 6 commits at least one ledger entry"
+    assert committed, "initialization commits at least one ledger entry"
 
     recipients_by_entry: dict[str, set[str]] = {}
     for activity_id in creation.dl.outbox_list():

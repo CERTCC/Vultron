@@ -1447,7 +1447,7 @@ groups:
     statement: >-
       The CASE_MANAGER MUST share case content only with active participants, never
       with an inert one. A participant is active when three conditions hold. First,
-      the case initialization sequence seated it (CM-14-001: the Case Owner, the
+      case initialization seated it (CM-14-001: the Case Owner, the
       CASE_MANAGER and the reporter), or it accepted the stub Invite
       (`Accept(Invite(VulnerabilityCase preview)[target=Actor])`). Second, it has not
       been
@@ -3039,7 +3039,7 @@ groups:
       sequence completes exactly 6 ordered steps (CM-14-008 through CM-14-013) and that no step
       is skipped or reordered.
     note: >-
-      The CASE_MANAGER runs this sequence when it accepts a `Create(CaseProposal)`
+      The CASE_MANAGER initializes the case when it accepts a `Create(CaseProposal)`
       (CP-09, ADR-0041), so it creates the case even when another actor received the
       report. The report receiver stays the case's `attributed_to` (CM-14-008,
       CP-09-001), and the `Create(VulnerabilityCase)` is addressed by whether the
@@ -3069,9 +3069,9 @@ groups:
   - id: CM-14-003
     priority: MUST
     kind: protocol
-    statement: When the case initialization sequence creates a default embargo, the Case
-      Owner MUST be seeded as a signatory on that embargo immediately after the embargo
-      reaches `EM.ACTIVE` state
+    statement: >-
+      When case initialization creates a default embargo, the Case Owner MUST be seeded
+      as a signatory on that embargo once the embargo reaches `EM.ACTIVE` state
     rationale: The Case Owner initiated the embargo by accepting the default policy on
       behalf of the case. Requiring a separate accept step would leave the Case Owner as
       a non-signatory on their own active embargo.
@@ -3111,10 +3111,9 @@ groups:
     kind: protocol
     statement: >-
       An actor MUST NOT invite an additional participant to a case until the case's
-      initialization sequence (CM-14-001), with any applicable conditional steps, is
-      complete.
+      initialization (CM-14-001) is complete.
     rationale: >-
-      The initialization sequence establishes the minimum valid case state: a case
+      Case initialization establishes the minimum valid case state: a case
       object, an owner, an optional embargo and a reporter. An Invite to a third party
       before this baseline is in place causes race conditions and protocol violations.
     verification: >-
@@ -3135,10 +3134,9 @@ groups:
     kind: protocol
     statement: >-
       An actor MUST NOT initiate an embargo modification on a case until the case's
-      initialization sequence (CM-14-001), with any applicable conditional steps, is
-      complete.
+      initialization (CM-14-001) is complete.
     rationale: >-
-      The initialization sequence establishes the embargo that later changes modify. A
+      Case initialization establishes the embargo that later changes modify. A
       modification before this baseline is in place causes race conditions and
       protocol violations.
     verification: >-
@@ -3216,9 +3214,9 @@ groups:
     kind: protocol
     statement: >-
       Case initialization MUST queue a `Create(VulnerabilityCase)` activity. When the
-      CASE_MANAGER is the report receiver, the activity goes to the reporter (CBT-01-001).
-      Otherwise it goes to the report receiver, the CASE_OWNER, only (CM-22-006,
-      CBT-01-010).
+      CASE_MANAGER is the report receiver, the activity goes to the reporter
+      (CBT-01-001). Otherwise it goes to the report receiver, the CASE_OWNER, only
+      (CM-22-006, CBT-01-010).
     rationale: >-
       Each recipient must hold the case object before any
       `Add(CaseLedgerEntry)` fan-out that references it. The reporter trusts
@@ -4512,8 +4510,8 @@ groups:
       from an invitee whose participant record is already joined, or removed,
       it MUST treat the Accept as a duplicate: it commits no ledger entry,
       changes no participant record or consent row, and sends no case snapshot,
-      backfill or full-case Invite. A participant is joined when the case
-      initialization sequence seated it or it has already accepted the stub
+      backfill or full-case Invite. A participant is joined when case
+      initialization seated it or it has already accepted the stub
       Invite (CM-10-004). The test is the participant record alone, not any
       replication state the CASE_MANAGER holds for that participant.
     rationale: >-
@@ -4979,7 +4977,7 @@ groups:
     priority: MUST
     kind: project
     statement: >-
-      The case-initialization sequence MUST establish the default embargo before seeding each
+      Case initialization MUST establish the default embargo before seeding each
       participant's consent row for it, so that the participant record written at initialization
       carries its true post-initialization rows.
     rationale: >-
@@ -5015,7 +5013,7 @@ groups:
     priority: MUST
     kind: project
     statement: >-
-      The case initialization sequence MUST commit exactly one
+      Case initialization MUST commit exactly one
       `add_participant_status_to_participant` ledger entry per participant, never a
       placeholder entry followed by a corrective entry.
     rationale: >-
@@ -11612,8 +11610,8 @@ groups:
     priority: MUST
     kind: protocol
     statement: >-
-      The CASE_MANAGER MUST skip the reporter steps of case initialization (CM-14-011,
-      CM-14-012) when it initializes a child case.
+      The CASE_MANAGER MUST skip CM-14-011 and CM-14-012 of case initialization when
+      it initializes a child case.
     rationale: >-
       The child has no outside reporter; the Owner wrote its description.
     verification: >-
