@@ -76,10 +76,10 @@ def _walk(
     """The prefix *events* reach, an embargo starting as ``ACTIVE``."""
     prefix: WalkPrefix[JointState, Event] = WalkPrefix(model.initial)
     for event in events:
-        move: Event | Step[JointState, Event] = event
+        option: Event | Step[JointState, Event] = event
         if event.kind is _K.EMBARGO_START:
-            move = _active_start(model, prefix.state)
-        prefix = prefix.then(take_step(model, prefix.state, move))
+            option = _active_start(model, prefix.state)
+        prefix = prefix.then(take_step(model, prefix.state, option))
     return prefix
 
 
@@ -124,13 +124,13 @@ def test_a_two_vendor_mid_case_value_by_hand() -> None:
     assert values[VendorDesideratum(_V_BEFORE_F_J, 2, 1)] == 1
 
 
-def test_a_moves_expected_change_is_after_minus_before_for_each_vendor() -> (
+def test_a_steps_expected_change_is_after_minus_before_for_each_vendor() -> (
     None
 ):
     prefix = _walk(TWO_VENDOR_MODEL, _MID_CASE)
     fix = expected_change(prefix, Event(_K.F, 2))
     assert fix[VendorDesideratum(_F_BEFORE_P, 2)] == 1 - Fraction(1, 3)
-    # Vendor 2's fix is no move in vendor 1's one-vendor projection.
+    # Vendor 2's fix is no option in vendor 1's one-vendor projection.
     assert fix[VendorDesideratum(_F_BEFORE_P, 1)] == 0
     public = expected_change(prefix, Event(_K.P))
     assert public[VendorDesideratum(_F_BEFORE_P, 2)] == -Fraction(1, 3)
@@ -356,10 +356,10 @@ def test_a_step_that_keeps_a_scope_in_reach_changes_by_its_outcomes() -> None:
     the plain difference of expected outcomes."""
     prefix = replay(ONE_VENDOR_MODEL, _INVALID)
     key = VendorDesideratum(_VA_BEFORE_P, 1)
-    move = Event(_K.VALIDATED, 1)
-    after = replay(ONE_VENDOR_MODEL, [*_INVALID, move])
+    option = Event(_K.VALIDATED, 1)
+    after = replay(ONE_VENDOR_MODEL, [*_INVALID, option])
     assert scope_chances(after)[key] == 1
     assert (
-        outcome_change(prefix, move)[key]
+        outcome_change(prefix, option)[key]
         == expected_outcomes(after)[key] - expected_outcomes(prefix)[key]
     )

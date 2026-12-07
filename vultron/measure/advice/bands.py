@@ -11,10 +11,10 @@
 #  Carnegie Mellon®, CERT® and CERT Coordination Center® are registered in the
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
 
-"""Bands, dominance, layers and marks over the open moves (ADR-0200).
+"""Bands, dominance, layers and marks over the open options (ADR-0200).
 
 Every function here reads only the outcome shifts
-(:mod:`vultron.measure.advice.shifts`), so it works on any move type: a
+(:mod:`vultron.measure.advice.shifts`), so it works on any option type: a
 :class:`~vultron.measure.baselines.Step` of the joint model, or a synthetic
 label in a test.
 """
@@ -28,7 +28,7 @@ from vultron.measure.advice.shifts import ScopeShift
 
 
 class Band(StrEnum):
-    """The band an open move falls in, set only by its own outcome shifts."""
+    """The band an open option falls in, set only by its own outcome shifts."""
 
     HARM_FREE = "harm-free"
     TRADE_OFF = "trade-off"
@@ -63,7 +63,7 @@ def _above(
 def deciding_parts(
     shift: ScopeShift, threshold: Fraction = Fraction(0)
 ) -> tuple[Part, tuple[Fraction, ...]]:
-    """The parts that decide a move's band: the end parts, or the embargo
+    """The parts that decide an option's band: the end parts, or the embargo
     parts when every end part is zero.
 
     A part of size at most *threshold* counts as zero (:func:`band`).
@@ -75,7 +75,7 @@ def deciding_parts(
 
 
 def band(shift: ScopeShift, threshold: Fraction = Fraction(0)) -> Band:
-    """The band of a move with outcome shift *shift* (ADR-0200).
+    """The band of an option with outcome shift *shift* (ADR-0200).
 
     The sign test is strict: any non-zero deciding part counts.  A
     *threshold* above zero counts a part as zero when its size is at most
@@ -102,10 +102,10 @@ def _pareto(x: Sequence[Fraction], y: Sequence[Fraction]) -> bool:
 
 
 def dominates(x: ScopeShift, y: ScopeShift) -> bool:
-    """Whether a move with shift *x* dominates one with shift *y* (ADR-0200).
+    """Whether an option with shift *x* dominates one with shift *y* (ADR-0200).
 
     The end parts decide; when every end part is equal, the embargo parts
-    do.  Two moves that trade off against each other do not dominate each
+    do.  Two options that trade off against each other do not dominate each
     other.
 
     Raises:
@@ -121,10 +121,10 @@ def dominates(x: ScopeShift, y: ScopeShift) -> bool:
 
 
 def layers[M](shifts: Mapping[M, ScopeShift]) -> dict[M, int]:
-    """Each move's depth in the dominance order (ADR-0200).
+    """Each option's depth in the dominance order (ADR-0200).
 
-    Layer 1 holds the moves no move of *shifts* dominates; layer 2 those
-    that only layer-1 moves dominate; and so on.
+    Layer 1 holds the options no option of *shifts* dominates; layer 2 those
+    that only layer-1 options dominate; and so on.
     """
     remaining = dict(shifts)
     found: dict[M, int] = {}
@@ -136,21 +136,21 @@ def layers[M](shifts: Mapping[M, ScopeShift]) -> dict[M, int]:
             for m, s in remaining.items()
             if not any(dominates(t, s) for n, t in remaining.items() if n != m)
         ]
-        for move in layer:
-            found[move] = depth
-            del remaining[move]
+        for option in layer:
+            found[option] = depth
+            del remaining[option]
     return found
 
 
 def deepest_layer(depths: Iterable[int | None]) -> int:
-    """The deepest of *depths*, the layers of a case's open moves, which
-    every shaded band's legend runs to; 1 when none has a layer.  A move
+    """The deepest of *depths*, the layers of a case's open options, which
+    every shaded band's legend runs to; 1 when none has a layer.  An option
     with no layer, an unhelpful one, is skipped."""
     return max((d for d in depths if d is not None), default=1)
 
 
 class Harm(NamedTuple):
-    """One negative part of a move's shift, with its vendor and size."""
+    """One negative part of an option's shift, with its vendor and size."""
 
     vendor: int
     part: Part
@@ -172,50 +172,50 @@ def harms(shift: ScopeShift) -> tuple[Harm, ...]:
     return tuple(found)
 
 
-class MoveAdvice[M](NamedTuple):
-    """What the page shows for one open move."""
+class OptionAdvice[M](NamedTuple):
+    """What the page shows for one open option."""
 
-    move: M
+    option: M
     shift: ScopeShift
     band: Band
     layer: int
     top: bool
-    """A harm-free or trade-off move in layer 1."""
+    """A harm-free or trade-off option in layer 1."""
     leading_among_yours: bool
-    """The coordinator's harm-free or trade-off move that none of the
-    coordinator's other open moves dominates."""
+    """The coordinator's harm-free or trade-off option that none of the
+    coordinator's other open options dominates."""
     harms: tuple[Harm, ...]
 
 
 def advise[M](
     shifts: Mapping[M, ScopeShift], yours: Callable[[M], bool]
-) -> dict[M, MoveAdvice[M]]:
-    """Each open move's band, layer, marks and harms (ADR-0200).
+) -> dict[M, OptionAdvice[M]]:
+    """Each open option's band, layer, marks and harms (ADR-0200).
 
-    *shifts* holds every open move of the case and its outcome shift;
+    *shifts* holds every open option of the case and its outcome shift;
     *yours* tells which of them the coordinator makes.
     """
     depth = layers(shifts)
     mine = {m: s for m, s in shifts.items() if yours(m)}
-    found: dict[M, MoveAdvice[M]] = {}
-    for move, shift in shifts.items():
+    found: dict[M, OptionAdvice[M]] = {}
+    for option, shift in shifts.items():
         moved = band(shift)
         helps = moved is not Band.UNHELPFUL
         leading = (
             helps
-            and move in mine
+            and option in mine
             and not any(
                 dominates(other, shift)
                 for n, other in mine.items()
-                if n != move
+                if n != option
             )
         )
-        found[move] = MoveAdvice(
-            move,
+        found[option] = OptionAdvice(
+            option,
             shift,
             moved,
-            depth[move],
-            helps and depth[move] == 1,
+            depth[option],
+            helps and depth[option] == 1,
             leading,
             harms(shift),
         )

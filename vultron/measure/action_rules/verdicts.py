@@ -10,24 +10,24 @@
 #  ("Third Party Software"). See LICENSE.md for more details.
 #  Carnegie Mellon®, CERT® and CERT Coordination Center® are registered in the
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
-"""Move advice for one vendor: each allowed move's band in that vendor's scope
+"""Case advice for one vendor: each allowed option's band in that vendor's scope
 alone (ADR-0216, SHD-05-007).
 
-A move's **band for one vendor** is ADR-0200's band over that vendor's parts
+An option's **band for one vendor** is ADR-0200's band over that vendor's parts
 only: harm-free when its deciding part (its end part, or its embargo part
 when the end part is zero) is positive, unhelpful when it is not.  The parts
 come from the standing record's own changes (:func:`.scope_shift`) and the
-band from :func:`.band`, so no move is scored a second time.
+band from :func:`.band`, so no option is scored a second time.
 
-Two readings give each vendor's moves:
+Two readings give each vendor's options:
 
 * :func:`case_points` reads a live case's
   :class:`~vultron.measure.standing.StandingRecord`, so each vendor's band
   comes from the case's own outcome shifts and its own history (ADR-0216,
   SHD-05-011).
 * :func:`vendor_points` walks the one-vendor joint model and gives every
-  valid position of one vendor, each with the moves the state machines allow
-  there, scored as move advice scores them (ADR-0216, SHD-05-007).  Move
+  valid position of one vendor, each with the options the state machines allow
+  there, scored as case advice scores them (ADR-0216, SHD-05-007).  Option
   advice reads a position's history as well as its states, but only through
   which desiderata are still open: one already met or broken changes by
   nothing.  So the walk gives one point for each position and each set of
@@ -59,12 +59,12 @@ from vultron.enums.roles import CVDRole
 from vultron.measure.action_rules.model import (
     Machine,
     Position,
+    case_advice_desiderata,
     desideratum_name,
     machine_of,
-    move_advice_desiderata,
 )
 from vultron.measure.advice.bands import Band, Part, band, deciding_parts
-from vultron.measure.advice.case import AllowedMove, unbanded_reason
+from vultron.measure.advice.case import AllowedOption, unbanded_reason
 from vultron.measure.advice.shifts import scope_shift
 from vultron.measure.baselines import (
     ONE_VENDOR_MODEL,
@@ -74,13 +74,13 @@ from vultron.measure.baselines import (
     desideratum_by_notation,
 )
 from vultron.measure.standing import (
-    CSMove,
-    ScoredMove,
+    CSOption,
+    ScoredOption,
     StandingRecord,
-    cs_moves,
-    em_moves,
-    rm_moves,
-    scored_move,
+    cs_options,
+    em_options,
+    rm_options,
+    scored_option,
 )
 from vultron.measure.standing.joint import CasePrefix
 from vultron.primitives import NonEmptyString
@@ -92,7 +92,7 @@ VENDOR = "vendor"
 
 
 class VendorScore(BaseModel):
-    """A move's band for one vendor, and what decides it.
+    """An option's band for one vendor, and what decides it.
 
     Fields:
         band: Harm-free or unhelpful: one vendor's band is never a
@@ -100,7 +100,7 @@ class VendorScore(BaseModel):
         deciding_part: The vendor's end part, or its embargo part when the
             end part is zero.
         deciding_size: That part's size.
-        changes: The vendor's change in each desideratum of the move-advice
+        changes: The vendor's change in each desideratum of the case-advice
             list, by plain name.
     """
 
@@ -116,22 +116,22 @@ class VendorScore(BaseModel):
         expected = Band.HARM_FREE if self.deciding_size > 0 else Band.UNHELPFUL
         if self.band is not expected:
             raise ValueError(
-                f"a deciding part of {self.deciding_size} puts a move in the"
+                f"a deciding part of {self.deciding_size} puts an option in the"
                 f" {expected} band for one vendor, not {self.band}"
             )
         return self
 
 
-class MoveVerdict(BaseModel):
-    """One allowed move, as it bears on one vendor.
+class OptionVerdict(BaseModel):
+    """One allowed option, as it bears on one vendor.
 
     Fields:
-        move: The move, naming the participant who can make it.
+        option: The option, naming the participant who can make it.
         roles: The roles that participant holds.
-        forced: Whether the move's event is the one the vendor's ephemeral
+        forced: Whether the option's event is the one the vendor's ephemeral
             state forces next (CSB-17-009, CSB-17-012), so it comes whatever
             anyone does.
-        score: The move's band for the vendor, for a move move advice
+        score: The option's band for the vendor, for an option case advice
             scores.
         unscored: Why it has no band: it keeps every state, it is a chance
             event, or the joint model holds no step for it.  Exactly one of
@@ -140,14 +140,14 @@ class MoveVerdict(BaseModel):
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
-    move: AllowedMove
+    option: AllowedOption
     roles: frozenset[CVDRole]
     forced: bool = False
     score: VendorScore | None = None
     unscored: NonEmptyString | None = None
 
     @model_validator(mode="after")
-    def _scored_or_says_why_not(self) -> MoveVerdict:
+    def _scored_or_says_why_not(self) -> OptionVerdict:
         if (self.score is None) == (self.unscored is None):
             raise ValueError(
                 "a verdict holds a band or the reason it has none"
@@ -156,15 +156,15 @@ class MoveVerdict(BaseModel):
 
 
 class VendorPoint(BaseModel):
-    """One vendor's position and the verdict on each move it allows.
+    """One vendor's position and the verdict on each option it allows.
 
     Fields:
         position: The vendor's position.
-        verdicts: Each allowed move that bears on the vendor: its own RM and
-            CS moves, and every participant's EM moves, in the record's
+        verdicts: Each allowed option that bears on the vendor: its own RM and
+            CS options, and every participant's EM options, in the record's
             order.
         open_desiderata: For a point of :func:`vendor_points`, the
-            move-advice desiderata still open there, by plain name, in
+            case-advice desiderata still open there, by plain name, in
             catalog order; ``None`` for a live case's point, which reads the
             case's own history.
     """
@@ -172,12 +172,12 @@ class VendorPoint(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
 
     position: Position
-    verdicts: tuple[MoveVerdict, ...] = ()
+    verdicts: tuple[OptionVerdict, ...] = ()
     open_desiderata: tuple[NonEmptyString, ...] | None = None
 
 
-def vendor_score(scored: ScoredMove, vendor: str) -> VendorScore | None:
-    """*scored*'s band for *vendor* alone; ``None`` for a move move advice
+def vendor_score(scored: ScoredOption, vendor: str) -> VendorScore | None:
+    """*scored*'s band for *vendor* alone; ``None`` for an option case advice
     gives no band (:func:`.unbanded_reason`)."""
     if unbanded_reason(scored) is not None or scored.changes is None:
         return None
@@ -188,7 +188,7 @@ def vendor_score(scored: ScoredMove, vendor: str) -> VendorScore | None:
     }
     shift = scope_shift(readings, 1)
     part, (size,) = deciding_parts(shift)
-    listed = move_advice_desiderata()
+    listed = case_advice_desiderata()
     changes = {name: Fraction(0) for name in listed} | {
         desideratum_name(key.desideratum): reading
         for key, reading in readings.items()
@@ -202,53 +202,55 @@ def vendor_score(scored: ScoredMove, vendor: str) -> VendorScore | None:
     )
 
 
-def _forced(move: AllowedMove, state: CS) -> bool:
-    return isinstance(move, CSMove) and move.event in required_next_cs_events(
-        state
-    )
+def _forced(option: AllowedOption, state: CS) -> bool:
+    return isinstance(
+        option, CSOption
+    ) and option.event in required_next_cs_events(state)
 
 
 def _verdict(
-    scored: ScoredMove, vendor: str, roles: frozenset[CVDRole], state: CS
-) -> MoveVerdict:
-    forced = _forced(scored.move, state)
+    scored: ScoredOption, vendor: str, roles: frozenset[CVDRole], state: CS
+) -> OptionVerdict:
+    forced = _forced(scored.option, state)
     score = vendor_score(scored, vendor)
     if score is not None:
-        return MoveVerdict(
-            move=scored.move, roles=roles, forced=forced, score=score
+        return OptionVerdict(
+            option=scored.option, roles=roles, forced=forced, score=score
         )
     reason = unbanded_reason(scored)
-    assert reason is not None, "a move with no score has a reason"
-    return MoveVerdict(
-        move=scored.move, roles=roles, forced=forced, unscored=reason
+    assert reason is not None, "an option with no score has a reason"
+    return OptionVerdict(
+        option=scored.option, roles=roles, forced=forced, unscored=reason
     )
 
 
-def _bears_on(move: AllowedMove, vendor: str) -> bool:
-    """An EM move bears on every vendor; an RM or CS move on the vendor whose
+def _bears_on(option: AllowedOption, vendor: str) -> bool:
+    """An EM option bears on every vendor; an RM or CS option on the vendor whose
     state it moves."""
-    return machine_of(move.name) is Machine.EM or move.participant == vendor
+    return (
+        machine_of(option.name) is Machine.EM or option.participant == vendor
+    )
 
 
 def vendor_verdicts(
-    scored: Iterable[ScoredMove],
+    scored: Iterable[ScoredOption],
     vendor: str,
     roles: Mapping[str, frozenset[CVDRole]],
     state: CS,
-) -> tuple[MoveVerdict, ...]:
+) -> tuple[OptionVerdict, ...]:
     """The verdict on each of *scored* that bears on *vendor*, whose compound
     case state is *state*.
 
-    *roles* gives each participant's roles, which an EM move's participant
+    *roles* gives each participant's roles, which an EM option's participant
     holds.
 
     Raises:
-        KeyError: A move's participant is not in *roles*.
+        KeyError: An option's participant is not in *roles*.
     """
     return tuple(
-        _verdict(s, vendor, roles[s.move.participant], state)
+        _verdict(s, vendor, roles[s.option.participant], state)
         for s in scored
-        if _bears_on(s.move, vendor)
+        if _bears_on(s.option, vendor)
     )
 
 
@@ -256,7 +258,7 @@ def case_points(record: StandingRecord) -> tuple[VendorPoint, ...]:
     """Each vendor's position in the case *record* reads, and its verdicts.
 
     A vendor not yet notified stands at no fix and no deployment beside the
-    case's public state, and the record lists no case-state move for it.
+    case's public state, and the record lists no case-state option for it.
     Its vendor awareness is its report receipt, one step of the joint model,
     so its ``cs.vendor_becomes_aware`` takes the verdict of its
     ``rm.receive`` (:func:`_unnotified_awareness`).  The record holds no
@@ -278,7 +280,7 @@ def case_points(record: StandingRecord) -> tuple[VendorPoint, ...]:
         position = Position(
             vendor=vendor, rm=standing.rm, cs=state, em=record.case.em
         )
-        verdicts = vendor_verdicts(record.moves, vendor, roles, state)
+        verdicts = vendor_verdicts(record.options, vendor, roles, state)
         if standing.case_state is None:
             verdicts += _unnotified_awareness(position, verdicts)
         points.append(VendorPoint(position=position, verdicts=verdicts))
@@ -286,22 +288,22 @@ def case_points(record: StandingRecord) -> tuple[VendorPoint, ...]:
 
 
 def _unnotified_awareness(
-    position: Position, verdicts: Sequence[MoveVerdict]
-) -> tuple[MoveVerdict, ...]:
+    position: Position, verdicts: Sequence[OptionVerdict]
+) -> tuple[OptionVerdict, ...]:
     """The ``cs.vendor_becomes_aware`` of a vendor with no case-state
     sequence, with the verdict of its ``rm.receive``: the joint model's one
     step for both (``RM START → RECEIVED`` is vendor awareness)."""
     aware = [
         m
-        for m in cs_moves(position.vendor, position.cs, position.rm)
+        for m in cs_options(position.vendor, position.cs, position.rm)
         if m.event is CSEvent.V
     ]
-    receipts = [v for v in verdicts if v.move.name == _RECEIVE]
+    receipts = [v for v in verdicts if v.option.name == _RECEIVE]
     return tuple(
         receipt.model_copy(
-            update={"move": move, "forced": _forced(move, position.cs)}
+            update={"option": option, "forced": _forced(option, position.cs)}
         )
-        for move in aware
+        for option in aware
         for receipt in receipts
     )
 
@@ -311,17 +313,17 @@ def _had(prefix: CasePrefix) -> frozenset[Event]:
 
 
 def open_desiderata(prefix: CasePrefix) -> tuple[str, ...]:
-    """The move-advice desiderata still open at *prefix*, by plain name.
+    """The case-advice desiderata still open at *prefix*, by plain name.
 
     A desideratum ``a ≺ b`` is open while neither ``a`` nor ``b`` has
-    occurred; once either has, it is met or broken and stays so, so no move
+    occurred; once either has, it is met or broken and stays so, so no option
     changes it.  Both models' orderings name the walk's own events (a
     six-event one names vendor 1's), so each is read against the walk's
     history.  In catalog order.
     """
     had = _had(prefix)
     found = []
-    for name, desideratum in move_advice_desiderata().items():
+    for name, desideratum in case_advice_desiderata().items():
         (ordering,) = desideratum.query.orderings
         if ordering.before not in had and ordering.after not in had:
             found.append(name)
@@ -363,13 +365,13 @@ def _point(prefix: CasePrefix) -> VendorPoint:
     (path,) = state.vendors
     cs = cs_from_dimensions(path.vf, path.d, state.pxa)
     every_role = frozenset(CVDRole)
-    moves: Sequence[AllowedMove] = (
-        *rm_moves(VENDOR, path.rm, path.vf, path.d),
-        *cs_moves(VENDOR, cs, path.rm),
-        *em_moves(VENDOR, every_role, state.em, state.pxa),
+    options: Sequence[AllowedOption] = (
+        *rm_options(VENDOR, path.rm, path.vf, path.d),
+        *cs_options(VENDOR, cs, path.rm),
+        *em_options(VENDOR, every_role, state.em, state.pxa),
     )
     numbers = {VENDOR: 1}
-    scored = [scored_move(prefix, numbers, move) for move in moves]
+    scored = [scored_option(prefix, numbers, option) for option in options]
     return VendorPoint(
         position=Position(vendor=VENDOR, rm=path.rm, cs=cs, em=state.em),
         verdicts=vendor_verdicts(scored, VENDOR, {VENDOR: every_role}, cs),
@@ -380,10 +382,10 @@ def _point(prefix: CasePrefix) -> VendorPoint:
 @cache
 def vendor_points() -> tuple[VendorPoint, ...]:
     """Every valid position of one vendor, once for each set of desiderata a
-    history can leave open there, with the verdict on each move it allows
+    history can leave open there, with the verdict on each option it allows
     (ADR-0216, SHD-05-007).
 
-    The vendor holds every role, so every EM move is listed for it.  A
+    The vendor holds every role, so every EM option is listed for it.  A
     position holds no consent state: the chance model has none (ADR-0216,
     SHD-06-007).  In the order a breadth-first walk first reaches each.
     """

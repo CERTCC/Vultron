@@ -22,11 +22,11 @@ reads is tested without a browser.  :mod:`~vultron.shadow.dashboard.page`
 lays the rows out.
 
 A state reads as an icon and a short label, so the page reads at a glance
-(ADR-0192).  The open moves are read from the case's
+(ADR-0192).  The open options are read from the case's
 :class:`~vultron.measure.advice.CaseAdvice` (ADR-0200): each band in its
-order, each move shaded by its layer and marked as the advice marks it, and
+order, each option shaded by its layer and marked as the advice marks it, and
 each vendor's harm on its own.  No column combines the vendors' numbers into
-one score, and nothing here reorders a move (SHD-03-002).
+one score, and nothing here reorders an option (SHD-03-002).
 
 The case narrative reads one row per ledger entry
 (:func:`narrative_rows`), each with its state changes in words, and a
@@ -40,8 +40,8 @@ Each concern has its own module, and every name is imported from here:
 * :mod:`~vultron.shadow.dashboard.view.standing` — the case's public state,
   the participants table, and the holes that keep a standing from showing.
 * :mod:`~vultron.shadow.dashboard.view.desiderata` — the Desiderata table.
-* :mod:`~vultron.shadow.dashboard.view.bands` — the move advice's bands.
-* :mod:`~vultron.shadow.dashboard.view.shades` — each move's shade and a
+* :mod:`~vultron.shadow.dashboard.view.bands` — the case advice's bands.
+* :mod:`~vultron.shadow.dashboard.view.shades` — each option's shade and a
   band's legend.
 * :mod:`~vultron.shadow.dashboard.view.action_rules` — the authored action
   rules beside the bands, compared with them (ADR-0216).
@@ -73,7 +73,7 @@ from vultron.shadow.dashboard.view.bands import (
     BandView,
     band_views,
     harm_text,
-    move_label,
+    option_label,
     size_text,
     unbanded_rows,
 )
@@ -209,7 +209,7 @@ __all__ = [
     "missing_entry_text",
     "mark_shades",
     "marked_narrative_rows",
-    "move_label",
+    "option_label",
     "shade",
     "signed_text",
     "unbanded_rows",

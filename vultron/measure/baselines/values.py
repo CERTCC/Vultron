@@ -41,7 +41,7 @@ Valid, and is ``None`` once no walk can enter it.  :func:`scope_chances`
 gives the chance the scope is entered, and :func:`expected_outcomes` combines
 the two, counting a scope never entered as met; :func:`outcome_change` is a
 step's change in it, ``0`` for a desideratum whose scope the step takes out
-of reach.  Move advice reads that change.
+of reach.  Case advice reads that change.
 
 At the model's start, every value equals the desideratum's :func:`.baseline`.
 The solved tables are kept for the life of the process, so repeated lookups
@@ -75,7 +75,7 @@ from vultron.measure.baselines.joint import (
 )
 from vultron.measure.baselines.walk import (
     ChanceReading,
-    Move,
+    StepRef,
     WalkPrefix,
     difference,
     take_step,
@@ -209,8 +209,8 @@ def _case_state_reading(
 def _readings(prefix: CasePrefix) -> Mapping[VendorDesideratum, ChanceReading]:
     """Each vendor's reading of each desideratum from *prefix*.
 
-    Kept for the most recent prefixes: a move's advice reads the prefix
-    before the move once for each move from it (:func:`outcome_change`).
+    Kept for the most recent prefixes: a step's advice reads the prefix
+    before the step once for each step from it (:func:`outcome_change`).
     """
     keys = vendor_desiderata(len(prefix.state.vendors))
     return MappingProxyType({key: _reading(key, prefix) for key in keys})
@@ -227,7 +227,7 @@ def desiderata_values(prefix: CasePrefix) -> Values:
     is the case's own outcome.
 
     The history is taken as given, not replayed against the state: a caller
-    that holds only the moves uses :func:`.replay` or
+    that holds only the steps uses :func:`.replay` or
     :meth:`.WalkPrefix.then` to build the prefix.
 
     Raises:
@@ -260,7 +260,7 @@ def expected_outcomes(prefix: CasePrefix) -> Outcomes:
     a case is not marked down for not taking a path that would have put a
     desideratum in scope.  So a validation-scoped desideratum of a report
     that can no longer be validated reads ``1``, where
-    :func:`desiderata_values` reads ``None``.  This is the reading a move's
+    :func:`desiderata_values` reads ``None``.  This is the reading a step's
     advice is scored on; call it rather than combining
     :func:`scope_chances` and :func:`desiderata_values` by hand.
 
@@ -285,53 +285,55 @@ def case_model(vendor_count: int) -> JointModel:
     return shared.get(vendor_count) or JointModel(vendor_count)
 
 
-def _after(prefix: CasePrefix, move: Move[JointState, Event]) -> CasePrefix:
-    """*prefix* extended by the step *move* names in the case's joint model."""
+def _after(
+    prefix: CasePrefix, step_ref: StepRef[JointState, Event]
+) -> CasePrefix:
+    """*prefix* extended by the step *step_ref* names in the case's joint model."""
     model = case_model(len(prefix.state.vendors))
-    return prefix.then(take_step(model, prefix.state, move))
+    return prefix.then(take_step(model, prefix.state, step_ref))
 
 
 def expected_change(
-    prefix: CasePrefix, move: Move[JointState, Event]
+    prefix: CasePrefix, step_ref: StepRef[JointState, Event]
 ) -> Values:
-    """Each vendor's expected change in each desideratum from the step *move* names.
+    """Each vendor's expected change in each desideratum from the step *step_ref* names.
 
     The value after the step minus the value before it
     (:func:`desiderata_values`): positive when the step makes the
     desideratum likelier to hold than leaving the case to chance from
-    *prefix*.  ``None`` where either value is undefined.  *move* is an
+    *prefix*.  ``None`` where either value is undefined.  *step_ref* is an
     event, or the :class:`.Step` itself where the event alone is ambiguous,
     as accepting an embargo proposal is (it can start the embargo as
     ``ACTIVE`` or as ``REVISE``).
 
     Raises:
         ValueError: ``prefix.state`` holds no vendor.
-        VultronInvalidStateTransitionError: *move* is not one allowed step
+        VultronInvalidStateTransitionError: *step_ref* is not one allowed step
             from the prefix's state in the case's joint model, or is an
             event that names more than one (:func:`.take_step`).
     """
-    after = desiderata_values(_after(prefix, move))
+    after = desiderata_values(_after(prefix, step_ref))
     before = desiderata_values(prefix)
     return {key: difference(after[key], before[key]) for key in before}
 
 
 def outcome_change(
-    prefix: CasePrefix, move: Move[JointState, Event]
+    prefix: CasePrefix, step_ref: StepRef[JointState, Event]
 ) -> Outcomes:
-    """Each vendor's change in expected outcome from the step *move* names.
+    """Each vendor's change in expected outcome from the step *step_ref* names.
 
     The :func:`expected_outcomes` after the step minus those before it,
     never ``None``.  A step that takes a desideratum's scope out of reach,
     so the chance it is entered is above ``0`` before the step and ``0``
-    after it, changes that desideratum by ``0``: the move neither gains by
-    leaving the scope nor harms by it.  Move advice reads this change; a
+    after it, changes that desideratum by ``0``: the step neither gains by
+    leaving the scope nor harms by it.  Case advice reads this change; a
     case's score still counts a scope never entered as met.
 
     Raises:
         ValueError: ``prefix.state`` holds no vendor.
         VultronInvalidStateTransitionError: as for :func:`expected_change`.
     """
-    after = _readings(_after(prefix, move))
+    after = _readings(_after(prefix, step_ref))
     before = _readings(prefix)
     return {key: _change(before[key], after[key]) for key in before}
 

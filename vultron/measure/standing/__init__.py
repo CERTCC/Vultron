@@ -11,17 +11,17 @@
 #  Carnegie Mellon®, CERT® and CERT Coordination Center® are registered in the
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
 
-"""Where a case stands: its states, its desiderata, its moves (ADR-0190).
+"""Where a case stands: its states, its desiderata, its options (ADR-0190).
 
 The first level of the shadow's insights reads a case ledger as it stands:
 each participant's states, the desiderata each vendor's case has met, broken
 or left open (or cannot know, where its source cannot observe an event, or
-cannot score, where the vendor's walk cannot go on), and the moves the state
+cannot score, where the vendor's walk cannot go on), and the options the state
 machines allow from here.  It reads a
 ledger through the layers below it and adds no rule of its own.
 
-* :mod:`~vultron.measure.standing.moves` — the allowed moves, one typed
-  class per machine; a case-state move extends a history a measure can
+* :mod:`~vultron.measure.standing.options` — the allowed options, one typed
+  class per machine; a case-state option extends a history a measure can
   score.
 * :mod:`~vultron.measure.standing.desiderata` — each desideratum of a
   vendor's scope and its status, read from the vendor's score.
@@ -29,12 +29,12 @@ ledger through the layers below it and adds no rule of its own.
   actions each participant's case state makes possible, and the gap a ledger
   with a hole yields in its place.
 * :mod:`~vultron.measure.standing.joint` — the standing as a point of the
-  case's joint walk, and the joint step each move takes there.
+  case's joint walk, and the joint step each option takes there.
 * :mod:`~vultron.measure.standing.margins` — each desideratum's margin,
   read from the interval query (CEH-07): how long, never whether that was
   good.
 * :mod:`~vultron.measure.standing.read` — :func:`case_standing`, each
-  allowed move with each vendor's change in expected outcome (#6449).
+  allowed option with each vendor's change in expected outcome (#6449).
 """
 
 from vultron.measure.standing.desiderata import (
@@ -63,51 +63,51 @@ from vultron.measure.standing.model import (
     CaseStanding,
     DesideratumChange,
     ParticipantStanding,
-    ScoredMove,
+    ScoredOption,
     StandingGap,
     StandingRecord,
     action_advice,
 )
-from vultron.measure.standing.moves import (
-    CSMove,
-    EMMove,
-    RMMove,
-    cs_moves,
-    em_moves,
-    rm_moves,
+from vultron.measure.standing.options import (
+    CSOption,
+    EMOption,
+    RMOption,
+    cs_options,
+    em_options,
+    rm_options,
 )
-from vultron.measure.standing.read import case_standing, scored_move
+from vultron.measure.standing.read import case_standing, scored_option
 
 __all__ = [
     "ActionAdvice",
-    "CSMove",
+    "CSOption",
     "CaseStanding",
     "DesideratumChange",
     "DesideratumMargin",
     "DesideratumStanding",
     "DesideratumStatus",
-    "EMMove",
+    "EMOption",
     "MarginForm",
     "MissingEntry",
     "NoJointStep",
     "ParticipantStanding",
-    "RMMove",
-    "ScoredMove",
+    "RMOption",
+    "ScoredOption",
     "StandingGap",
     "StandingRecord",
     "action_advice",
     "case_prefix",
     "embargo_end",
     "case_standing",
-    "cs_moves",
+    "cs_options",
     "desiderata_margins",
     "desiderata_standing",
     "desideratum_margin",
-    "em_moves",
+    "em_options",
     "joint_step",
     "missing_entries",
-    "rm_moves",
-    "scored_move",
+    "rm_options",
+    "scored_option",
     "scored_vendors",
     "vendor_numbers",
 ]

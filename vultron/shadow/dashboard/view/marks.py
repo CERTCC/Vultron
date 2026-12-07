@@ -36,7 +36,7 @@ from vultron.measure.advice.hindsight import (
     owns_state,
 )
 from vultron.measure.history import NarrativeLine
-from vultron.shadow.dashboard.view.bands import move_label
+from vultron.shadow.dashboard.view.bands import option_label
 from vultron.shadow.dashboard.view.labels import Row, actor_label
 from vultron.shadow.dashboard.view.narrative import narrative_rows
 from vultron.shadow.dashboard.view.shades import Shade, band_legend_shades
@@ -74,11 +74,11 @@ def mark_note(mark: NarrativeMark, names: Mapping[str, str]) -> str:
     case's state, the same step whoever made it.
     """
     parts: list[str] = []
-    if mark.move is not None:
-        machine, label = move_label(mark.move)
+    if mark.option is not None:
+        machine, label = option_label(mark.option)
         moved = f"{machine} {label}"
-        if owns_state(mark.move):
-            moved += f" ({actor_label(mark.move.participant, names)})"
+        if owns_state(mark.option):
+            moved += f" ({actor_label(mark.option.participant, names)})"
         parts.append(moved)
     if mark.note is not None:
         parts.append(mark.note)

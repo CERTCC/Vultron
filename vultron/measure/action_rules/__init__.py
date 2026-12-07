@@ -17,7 +17,7 @@
   authored rule with its roles, action and desiderata.
 * :mod:`.authored` — the authored table: each ``CS_ACTION_RULES`` pair
   carried over, narrowed where another machine changes what it is.
-* :mod:`.verdicts` — each move's band for one vendor, read from move advice:
+* :mod:`.verdicts` — each option's band for one vendor, read from case advice:
   for a live case's vendors, and for every valid position of one vendor.
 * :mod:`.generated` — those bands grouped into generated rules.
 * :mod:`.compare` — the comparison, position by position, and its five
@@ -48,7 +48,7 @@ from vultron.measure.action_rules.compare import (
     compare_point,
     compare_points,
     resolve_action,
-    rule_move,
+    rule_option,
 )
 from vultron.measure.action_rules.generated import (
     ConditionalBranch,
@@ -59,11 +59,11 @@ from vultron.measure.action_rules.generated import (
     conditionals_from,
     generated_rules,
     group_positions,
-    move_role,
+    option_role,
     rules_from,
 )
 from vultron.measure.action_rules.model import (
-    ACTION_MOVES,
+    ACTION_OPTIONS,
     ANY_ROLE,
     NO_STATE_ACTIONS,
     SCORED_MACHINES,
@@ -77,18 +77,18 @@ from vultron.measure.action_rules.model import (
     RuleNumbers,
     RulePattern,
     SourcePair,
+    case_advice_desiderata,
     cs_action_pairs,
     desideratum_name,
     machine_of,
-    move_advice_desiderata,
-    move_names,
+    option_names,
     rule_label,
     rule_number,
     trigger_of,
 )
 from vultron.measure.action_rules.verdicts import (
     VENDOR,
-    MoveVerdict,
+    OptionVerdict,
     VendorPoint,
     VendorScore,
     case_points,
@@ -101,7 +101,7 @@ from vultron.measure.action_rules.verdicts import (
 )
 
 __all__ = [
-    "ACTION_MOVES",
+    "ACTION_OPTIONS",
     "ANY_ROLE",
     "AuthoredRule",
     "ConditionalBranch",
@@ -113,7 +113,7 @@ __all__ = [
     "GeneratedRule",
     "Machine",
     "MatchStatus",
-    "MoveVerdict",
+    "OptionVerdict",
     "NON_VENDOR",
     "NOT_MEASURED",
     "NOT_THE_OWNER",
@@ -145,15 +145,15 @@ __all__ = [
     "group_positions",
     "machine_of",
     "trigger_of",
-    "move_advice_desiderata",
-    "move_names",
-    "move_role",
+    "case_advice_desiderata",
+    "option_names",
+    "option_role",
     "open_desiderata",
     "point_at",
     "point_prefix",
     "resolve_action",
     "rule_label",
-    "rule_move",
+    "rule_option",
     "rule_number",
     "rules_from",
     "vendor_points",

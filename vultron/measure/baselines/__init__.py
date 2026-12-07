@@ -30,7 +30,7 @@ the protocol, and writes nothing (CEH-01-001, CEH-01-002).
   invariants.
 * :mod:`~vultron.measure.baselines.desiderata` — every desideratum with its
   model, its baseline, and the implication pairs; and the desiderata of a
-  vendor's scope (:func:`scope_desiderata`), the one list move advice, the
+  vendor's scope (:func:`scope_desiderata`), the one list case advice, the
   case scores and the case shadow tool all read.
 * :mod:`~vultron.measure.baselines.values` — each vendor's desiderata
   values from any point of a joint walk (:func:`desiderata_values`), and a
@@ -91,10 +91,10 @@ from vultron.measure.baselines.walk import (
     ChanceModel,
     ChanceReading,
     ChanceValues,
-    Move,
     Ordering,
     OrderingQuery,
     Step,
+    StepRef,
     WalkNeverEndsError,
     WalkPrefix,
     expected_outcome,
@@ -129,7 +129,7 @@ __all__ = [
     "JointModel",
     "JointState",
     "ModelName",
-    "Move",
+    "StepRef",
     "Ordering",
     "OrderingQuery",
     "Step",

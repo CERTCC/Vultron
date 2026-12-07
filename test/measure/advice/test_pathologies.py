@@ -35,7 +35,7 @@ from vultron.measure.advice import Band
 
 _EVERY = frozenset(c.name for c in ALL_CASES)
 _EMBARGO = frozenset(c.name for c in ALL_CASES if c.embargo)
-_THREE = "ready-unready embargo, three coordinator moves"
+_THREE = "ready-unready embargo, three coordinator options"
 _WITH_UNAWARE = frozenset(
     {
         "ready-unready-unaware embargo",
@@ -60,7 +60,7 @@ _MEAN_LIKE = {
     # Notifying a vendor dominates the embargo proposal but scores lower.
     "P4": _UNAWARE_NO_EMBARGO,
     # The embargo revision changes nothing, so it is unhelpful, and it
-    # still outscores every other coordinator move.
+    # still outscores every other coordinator option.
     "P6": frozenset({"unready-unready embargo", _THREE}),
     # Notifying a vendor scores below ending the embargo, even early.
     "P7": _WITH_UNAWARE,
@@ -78,7 +78,7 @@ FAILS: dict[tuple[str, str], frozenset[str]] = {
     ("maximin", "P3"): _EVERY,
     ("maximin", "P5"): _EMBARGO,
     # A fix or a notice for one vendor leaves the lowest vendor where it
-    # was, so it does not beat an embargo move that raises them all.
+    # was, so it does not beat an embargo option that raises them all.
     ("maximin", "P4"): frozenset(
         {
             "ready-unready no-embargo",
@@ -120,8 +120,10 @@ def test_each_pathology_has_a_case_that_tests_it(pathology: Pathology) -> None:
 def test_a_case_has_an_empty_harm_free_band() -> None:
     """P6's second half: the harm-free band can be empty."""
     facts = truth(NO_HARM_FREE)
-    assert NO_HARM_FREE.moves
-    assert all(facts.band(m) is not Band.HARM_FREE for m in NO_HARM_FREE.moves)
+    assert NO_HARM_FREE.options
+    assert all(
+        facts.band(m) is not Band.HARM_FREE for m in NO_HARM_FREE.options
+    )
 
 
 @pytest.mark.parametrize("pathology", PATHOLOGIES, ids=lambda p: p.name)
