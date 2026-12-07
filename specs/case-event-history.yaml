@@ -1715,3 +1715,26 @@ groups:
     relationships:
     - rel_type: extends
       spec_id: CEH-08-001
+  - id: CEH-08-006
+    priority: MUST
+    kind: project
+    statement: >-
+      A measure run and the case shadow tool MUST be able to set the outlive
+      allowance through a parameter passed to their entry points, with the protocol
+      default of 24 hours used when none is set.
+    rationale: >-
+      The 24-hour allowance is a protocol default chosen for the goal (#6899), but
+      an analyst may need a different threshold for their measurement context. The
+      default remains 24 hours, applied when the caller passes no value.
+    verification: >-
+      `test/measure/preferences/test_allowance_configurable.py::test_path_preferences_accepts_outlive_allowance`
+      asserts `path_preferences()` accepts the parameter;
+      `test/measure/preferences/test_allowance_configurable.py::test_case_standing_accepts_outlive_allowance`
+      asserts `case_standing()` accepts it;
+      `test/measure/preferences/test_allowance_configurable.py::test_shadow_analyse_accepts_outlive_allowance`
+      asserts the shadow tool's `analyse()` accepts it; and
+      `test/measure/preferences/test_allowance_configurable.py::test_default_allowance_is_24_hours`
+      asserts the default is 24 hours.
+    relationships:
+    - rel_type: refines
+      spec_id: CEH-08-002

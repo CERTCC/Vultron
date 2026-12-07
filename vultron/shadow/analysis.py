@@ -47,7 +47,7 @@ Nothing here is written anywhere: the rows live only for the request
 from __future__ import annotations
 
 from collections.abc import Callable, Sequence
-from datetime import datetime
+from datetime import datetime, timedelta
 from functools import partial
 from pathlib import Path
 
@@ -79,6 +79,7 @@ from vultron.measure.ledger import (
     collect_actor_names,
     payload_of,
 )
+from vultron.measure.preferences import EMBARGO_OUTLIVE_ALLOWANCE
 from vultron.measure.standing import (
     DesideratumMargin,
     MissingEntry,
@@ -199,13 +200,25 @@ def _margins(
     return margins, tuple(missing)
 
 
-def analyse(reading: CaseReading) -> CaseAnalysis:
+def analyse(
+    reading: CaseReading,
+    *,
+    outlive_allowance: timedelta = EMBARGO_OUTLIVE_ALLOWANCE,
+) -> CaseAnalysis:
     """Read *reading*'s standing record (ADR-0190, level 1).
 
     Each case-state event the reading declares unobservable is read as
     unknown, never as not happened (CRD-02-005): a desideratum that orders
     one is unknown, its margin too, and an option whose change rests on one
     carries a reason instead of a number.
+
+    Args:
+        reading: The case reading to analyse.
+        outlive_allowance: The time after the first report of public
+            awareness, a public exploit or observed attacks within which an
+            embargo in force must end to meet the outlive goal; the protocol
+            default is :data:`~vultron.measure.preferences.EMBARGO_OUTLIVE_ALLOWANCE`
+            (CEH-08-002).
     """
     ledger = reading_ledger(reading)
     if ledger is None:
@@ -215,7 +228,10 @@ def analyse(reading: CaseReading) -> CaseAnalysis:
     history, steps = derive_case_steps(ledger)
     unobservable = reading.unobservable_events
     standing = case_standing(
-        ledger, unobservable, derived=(history, steps[-1])
+        ledger,
+        unobservable,
+        derived=(history, steps[-1]),
+        outlive_allowance=outlive_allowance,
     )
     narrative = case_narrative(ledger, derived=(history, steps))
     margins, missing = _margins(history, standing, narrative, unobservable)
@@ -270,20 +286,36 @@ def count_through(reading: CaseReading, log_index: int) -> int:
     raise ValueError(f"The reading holds no ledger entry at {log_index}")
 
 
-def analyse_prefix(reading: CaseReading, count: int) -> CaseAnalysis:
+def analyse_prefix(
+    reading: CaseReading,
+    count: int,
+    *,
+    outlive_allowance: timedelta = EMBARGO_OUTLIVE_ALLOWANCE,
+) -> CaseAnalysis:
     """The analysis of *reading*'s first *count* entries alone.
 
     The same computation as :func:`analyse`, over
     :func:`reading_prefix`: the standing is where the case stood just after
     its *count*-th entry, read from those entries only, and a hole after
     them does not reach it.  A *count* of 0 is the reading before its first
+
+    Args:
+        reading: The case reading to analyse.
+        count: The number of entries to include.
+        outlive_allowance: The time after the first report of public
+            awareness, a public exploit or observed attacks within which an
+            embargo in force must end to meet the outlive goal; the protocol
+            default is :data:`~vultron.measure.preferences.EMBARGO_OUTLIVE_ALLOWANCE`
+            (CEH-08-002).
     entry, which has no standing.
 
     Raises:
         ValueError: When *count* is negative or more than the reading's
             entries.
     """
-    return analyse(reading_prefix(reading, count))
+    return analyse(
+        reading_prefix(reading, count), outlive_allowance=outlive_allowance
+    )
 
 
 def point_analysis(analysis: CaseAnalysis, log_index: int) -> CaseAnalysis:
@@ -298,13 +330,19 @@ def point_analysis(analysis: CaseAnalysis, log_index: int) -> CaseAnalysis:
         ValueError: When no entry of the reading has *log_index*.
     """
     reading = analysis.reading
-    at_point = analyse_prefix(reading, count_through(reading, log_index))
+    at_point = analyse_prefix(
+        reading,
+        count_through(reading, log_index),
+        outlive_allowance=EMBARGO_OUTLIVE_ALLOWANCE,
+    )
     return at_point.model_copy(update={"actor_names": analysis.actor_names})
 
 
 def ledger_advice(
     entries: Sequence[CaseLedgerEntry],
     unobservable: frozenset[CSEvent] = frozenset(),
+    *,
+    outlive_allowance: timedelta = EMBARGO_OUTLIVE_ALLOWANCE,
 ) -> CaseAdvice | None:
     """The case advice open at the last of *entries* (ADR-0200).
 
@@ -315,6 +353,15 @@ def ledger_advice(
     standing, read without the narrative or the actors' names.  Entries
     with a hole yield only the hole.
 
+    Args:
+        entries: The case ledger entries.
+        unobservable: The case-state events the ledger's source cannot observe.
+        outlive_allowance: The time after the first report of public
+            awareness, a public exploit or observed attacks within which an
+            embargo in force must end to meet the outlive goal; the protocol
+            default is :data:`~vultron.measure.preferences.EMBARGO_OUTLIVE_ALLOWANCE`
+            (CEH-08-002).
+
     Returns:
         The advice, or ``None`` when there is no entry, which leaves no
         standing to advise from.
@@ -322,15 +369,33 @@ def ledger_advice(
     ledger = _ledger_of(entries)
     if ledger is None:
         return None
-    return case_advice(case_standing(ledger, unobservable))
+    return case_advice(
+        case_standing(
+            ledger, unobservable, outlive_allowance=outlive_allowance
+        )
+    )
 
 
-def prefix_advice(reading: CaseReading, count: int) -> CaseAdvice | None:
+def prefix_advice(
+    reading: CaseReading,
+    count: int,
+    *,
+    outlive_allowance: timedelta = EMBARGO_OUTLIVE_ALLOWANCE,
+) -> CaseAdvice | None:
     """The case advice open just after *reading*'s *count*-th entry.
 
     The advice of :func:`analyse_prefix`'s standing (ADR-0200), so the options
     open before an entry are ``prefix_advice(reading, i)`` for the entry at
     position *i* (from 0).  A prefix with a hole yields only the hole.
+
+    Args:
+        reading: The case reading.
+        count: The number of entries to include.
+        outlive_allowance: The time after the first report of public
+            awareness, a public exploit or observed attacks within which an
+            embargo in force must end to meet the outlive goal; the protocol
+            default is :data:`~vultron.measure.preferences.EMBARGO_OUTLIVE_ALLOWANCE`
+            (CEH-08-002).
 
     Returns:
         The advice, or ``None`` for the prefix that holds no entry, which
@@ -341,7 +406,11 @@ def prefix_advice(reading: CaseReading, count: int) -> CaseAdvice | None:
             entries.
     """
     prefix = reading_prefix(reading, count)
-    return ledger_advice(prefix.ledger, prefix.unobservable_events)
+    return ledger_advice(
+        prefix.ledger,
+        prefix.unobservable_events,
+        outlive_allowance=outlive_allowance,
+    )
 
 
 #: Gives the case advice open at the last of a reading's first entries, as

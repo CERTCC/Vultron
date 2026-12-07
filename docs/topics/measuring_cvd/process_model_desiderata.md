@@ -333,6 +333,10 @@ So the measure starts at the commit stamp of the first status that reports the s
 Observed attacks are judged against the same 24-hour allowance as public awareness and a public exploit.
 For each signal, the measure also reports the time as a share of the time that was left, which shows whether the discovery of attacks meaningfully shortened the embargo.
 
+The 24-hour allowance is configurable.
+A measure run sets it by passing `outlive_allowance` to :func:`~vultron.measure.preferences.path_preferences`, and the case shadow tool by passing it to :func:`~vultron.shadow.analysis.analyze`.
+Both default to :data:`~vultron.measure.preferences.EMBARGO_OUTLIVE_ALLOWANCE` (24 hours) when the parameter is omitted.
+
 ---
 
 ## Conformance orderings
