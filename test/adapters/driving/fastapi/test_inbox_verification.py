@@ -133,12 +133,17 @@ def _published(actor_id: str) -> str:
 def test_the_stage_returns_the_proof_it_verified_and_its_key() -> None:
     verified = asyncio.run(_verifier().verify(signed_body(_note())))
 
-    assert verified == (
-        VerifiedProof(
-            author_id=AUTHOR,
-            verification_method=f"{AUTHOR}#main-key",
-            public_key_multibase=_published(AUTHOR),
-        ),
+    # The activity's proof, then its note's own (SIG-01-005).
+    assert (
+        verified
+        == (
+            VerifiedProof(
+                author_id=AUTHOR,
+                verification_method=f"{AUTHOR}#main-key",
+                public_key_multibase=_published(AUTHOR),
+            ),
+        )
+        * 2
     )
 
 
@@ -150,9 +155,13 @@ def test_a_relayed_entry_returns_the_managers_proof_then_the_authors() -> None:
 
     assert [
         (proof.author_id, proof.verification_method) for proof in verified
-    ] == [(MANAGER, f"{MANAGER}#main-key"), (AUTHOR, f"{AUTHOR}#main-key")]
+    ] == [(MANAGER, f"{MANAGER}#main-key")] * 2 + [
+        (AUTHOR, f"{AUTHOR}#main-key")
+    ] * 2, "the Add's and its entry's, then the snapshot's and its note's"
     assert [proof.public_key_multibase for proof in verified] == [
         _published(MANAGER),
+        _published(MANAGER),
+        _published(AUTHOR),
         _published(AUTHOR),
     ]
 

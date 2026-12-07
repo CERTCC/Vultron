@@ -2,7 +2,9 @@
 
 ## Status file
 
-`.claude/work-epic-<EPIC>.json` (gitignored). It records only what GitHub
+`<LAUNCH>/.claude/work-epic-<EPIC>.json` (gitignored): under the session's
+launch checkout, not your worktree, so step 6's removal keeps it and a resumed
+run finds it. It records only what GitHub
 cannot: the posted plan, each task's model and wave, parked and queued questions,
 and worktree paths. Update it at every state change. On re-invocation for the same
 Epic, load it and compare with GitHub (issue, PR, branch state). **GitHub
@@ -44,6 +46,12 @@ leaving that to the agent, so a refused `gh pr merge` is the rule working
 Created by you, removed by explicit `git worktree remove <path>` after the
 merge. If removal is not clean, report it; do not force or prune. Parked tasks
 keep their worktrees until resolved.
+
+Your own worktree, `/tmp/wt-epic-<EPIC>`, is detached at `origin/main`:
+`git worktree add --detach` in step 3, `git checkout --detach origin/main`
+after each merge in step 4, removed in step 6. A detached checkout moves no
+branch and refuses to overwrite local changes. The editor stays rooted at the
+launch checkout, so step 5's diagnostic rule applies to every worktree (#7060).
 
 ## Report sections
 

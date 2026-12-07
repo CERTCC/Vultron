@@ -56,6 +56,7 @@ from vultron.core.models.verified_proof import VerifiedProof
 from vultron.errors import VultronActorProfileFetchError
 from vultron.primitives import normalise_actor_id
 from vultron.wire.as2 import signing
+from vultron.wire.as2.embedded_acts import own_objects
 
 #: The ``created`` time of every proof a test makes unless it names another.
 TEST_PROOF_CREATED = "2026-01-01T00:00:00Z"
@@ -85,11 +86,17 @@ def signed_body(
 
     *author* defaults to the body's ``actor`` (:func:`author_of`); name it to
     sign a body with no actor, or to sign with another actor's key on
-    purpose.  *body* is left unchanged.  A body that already carries a proof
-    is refused, as the signing module refuses it: use :func:`resigned`.
+    purpose.  Each object the signer wrote at the body's own level is signed
+    first with the same key, as the outbox signs it (SIG-01-005,
+    ``embedded_acts.own_objects``).  *body* is left unchanged.  A body that
+    already carries a proof is refused, as the signing module refuses it:
+    use :func:`resigned`.
     """
-    key = signing.seeded_signing_key(author or author_of(body))
-    return signing.sign(body, key, created=created)
+    signer = author or author_of(body)
+    key = signing.seeded_signing_key(signer)
+    unsigned = copy.deepcopy(dict(body))
+    signing.sign_objects_in_place(own_objects(unsigned, signer), key, created)
+    return signing.sign(unsigned, key, created=created)
 
 
 def resigned(

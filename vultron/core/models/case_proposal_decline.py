@@ -51,14 +51,12 @@ class CaseProposalDeclineRecord(CoreRecord):
             the stable key component for ``build_id()``.
         case_actor_id: URI of the case actor service that made the decision.
         proposer_uri: URI of the proposing actor owed the ``Reject``.
-        reason: Optional human-readable reason, surfaced to the proposer as the
-            ``Reject``'s ``summary`` when present (CP-06-004). Absent when the
-            admission backend supplied none; a decline is never blocked on
-            having a reason to give. The closed-case decline writes one
-            (CP-05-014, CP-05-018). The admission call-out point does not yet:
-            it signals refusal by returning FAILURE and BT-18-002 defines
-            blackboard outputs only for the SUCCESS case, so a refusal has no
-            sanctioned channel for a payload. Tracked in #3446.
+        reason: Human-readable reason, surfaced to the proposer as the
+            ``Reject``'s ``summary`` (CP-06-004).  Every decline writes one:
+            the closed-case decline its fixed reason (CP-05-014, CP-05-018),
+            the admission decline the reason of the admission backend's *no*
+            (ADR-0183).  Optional only so that a record stored without one
+            still reads; its ``Reject`` then carries no ``summary``.
         reject_activity_id: URI of the ``Reject`` this service queued for the
             proposer, set by the emit in the transaction that writes the
             record.  ``None`` only until that emit runs.

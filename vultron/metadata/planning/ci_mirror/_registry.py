@@ -30,6 +30,9 @@ the mirror's former median 824 seconds on every push, and the required
 ``CI gate`` judges the jobs that run them, so dropping them locally leaves no
 check unenforced (PAD-18-031). pyright is mirrored on the branch's changed
 files only, and CI's job checks the whole project (PAD-18-026, PAD-18-027).
+One cheap step of the site job is mirrored all the same: the recorded-page
+check reads the commit's tree, not ``site/``, answers in about a second, and
+used to cost a CI round on many pull requests that add a page (PAD-18-035).
 """
 
 from __future__ import annotations
@@ -99,14 +102,18 @@ _UI = "ui.yml::ui::"
 #: The ``Check site publication`` steps that read the built site, by their
 #: step label. Named here rather than inline in :data:`EXCLUSIONS` so a test
 #: can pin every one of them against this list: pinning a representative left
-#: four of the five covered by nothing (PAD-18-023).
+#: all but one covered by nothing (PAD-18-023).
 SITE_READERS = (
     "Check withheld artifacts are unpublished",
     "Check published URLs still resolve",
     "Check internal references resolve",
     "Check reading-path boxes",
-    "Check every built page is recorded",
 )
+
+#: The ``Check site publication`` step that sits beside :data:`SITE_READERS`
+#: but reads only the commit's tree and ``mkdocs.yml``, never ``site/``, so
+#: the mirror runs it (PAD-18-035).
+RECORDED_PAGES_STEP = "Check every built page is recorded"
 
 #: The step-key prefix :data:`SITE_READERS` labels hang off, so a test can
 #: rebuild the exclusion keys without restating the workflow and job.
@@ -301,6 +308,7 @@ MIRROR_CHECKS: tuple[MirrorCheck, ...] = (
             ),
         )
     ),
+    MirrorCheck("docs-recorded", _SITE + RECORDED_PAGES_STEP),
     MirrorCheck(
         "ui-install", _UI + "Install dependencies", group="ui", tool="npm"
     ),

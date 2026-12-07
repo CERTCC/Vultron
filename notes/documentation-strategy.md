@@ -22,6 +22,7 @@ related_notes:
 related_specs:
   - specs/diataxis-requirements.yaml
   - specs/docs-build-workflow.yaml
+  - specs/parallel-development.yaml
   - specs/spec-registry.yaml
 relevant_packages:
   - vultron/bt
@@ -213,6 +214,8 @@ a URL an earlier build served and this one dropped. `uv run docs-legacy-urls`
   next deploy after it merges, whatever triggers that deploy. Every
   site-building workflow fails until each page the commit builds is recorded
   (DOCBW-03-012): commit the page, run `--snapshot HEAD`, commit the baseline.
+  The check reads git, never `site/`, so `prepush-ci-mirror` runs it before
+  each push and a missed entry fails locally, not a CI round later (PAD-18-035).
   The check reuses the snapshot's definition of a built page, so the two cannot
   disagree, and `_`-prefixed fragments count, because they build as pages too.
 - **A snapshot records what the ref built, not what it held** — it applies that

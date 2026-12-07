@@ -33,6 +33,7 @@ from vultron.adapters.outbox_sealed_body import (
     seal_outbound_body,
     sealed_body_id,
 )
+from vultron.core.models._helpers.inbound import nested_without_proofs
 from vultron.errors import VultronValidationError
 from vultron.wire.as2 import signing
 from vultron.wire.as2.errors import (
@@ -80,8 +81,14 @@ def _published_key(actor_id: str) -> str:
 
 
 def _unsigned(body: dict) -> dict:
-    """*body* as it was before signing: no proof, its own ``@context``."""
-    unsigned = {k: v for k, v in body.items() if k != "proof"}
+    """*body* as it was before signing: no proof, its own ``@context``.
+
+    Each object its actor wrote, signed first (SIG-01-005), is read as
+    unsigned too.
+    """
+    unsigned = nested_without_proofs(
+        {k: v for k, v in body.items() if k != "proof"}
+    )
     unsigned["@context"] = [
         entry
         for entry in body["@context"]
