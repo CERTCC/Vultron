@@ -130,7 +130,8 @@ The page shows the case as it stands at its last ledger entry, unless you pick a
   The table leaves out the other one, that every Vendor is aware before any fix is ready, because case advice does not use it.
   The margin column shows how long from the desideratum's first event to its second, by each ledger entry's commit stamp, as [Timing Metrics Within a Case](../topics/measuring_cvd/timing_metrics.md) defines the margin.
   The margin is positive when the first event came first and negative when the second did.
-  When only one event is seen, the column shows a bound instead: at least (≥) the time since the first event, or at most minus (≤ −) the time since the second.
+  When only one event is seen, the column shows a bound instead: at least (≥) the time since the first event, or at most (≤) minus the time since the second.
+  Commit stamps can go back between two entries, so the sign follows the stamps: such a margin or bound is shown as it is, for example ≥ −1h.
   A bound runs to the commit stamp of the last entry that the page shows, or to the report close or case close that stopped the other event from being recorded, which the cell names.
   A dash (—) means that neither event is seen, and a question mark (?) means that the source cannot observe an event.
   A margin says how long, not whether that was good.
