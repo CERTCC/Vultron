@@ -38,12 +38,13 @@ from __future__ import annotations
 
 import ast
 import textwrap
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from pathlib import Path
 
 import pytest
 
-from test.architecture import _corpus
+from test.architecture import _corpus, _fact_record
+from test.architecture._fact_record import FileFacts
 from vultron.adapters.connectors.base import CONNECTOR_PORTS
 
 _CONNECTORS = "vultron.adapters.connectors"
@@ -98,27 +99,62 @@ def _violations(
     ]
 
 
+def _scan(
+    root: Path,
+    violates: Callable[[str], bool],
+    files: Iterable[tuple[Path, FileFacts]] | None = None,
+) -> list[str]:
+    """Each violating import site under *root*.
+
+    The fact record picks the files that hold one, and only those are
+    parsed, for the lines; *files* replaces the record, for the controls.
+    """
+    scanned = _fact_record.files_or_record(root, files)
+    found: list[str] = []
+    chosen = _fact_record.importers_where(violates, scanned)
+    for path, tree in _corpus.trees_of(chosen):
+        found += _violations(path, tree, violates)
+    return found
+
+
 @pytest.mark.spec("ARCH-05-001")
 def test_core_imports_no_connector_module() -> None:
-    found: list[str] = []
-    for path, tree in _corpus.files_mentioning("connectors", under=_CORE_ROOT):
-        found += _violations(path, tree, _core_violation)
-    assert found == []
+    assert _scan(_CORE_ROOT, _core_violation) == []
 
 
 @pytest.mark.spec("ARCH-05-002")
 def test_connectors_import_only_what_translation_needs() -> None:
-    found: list[str] = []
-    for path, tree in _corpus.all_trees(_CONNECTORS_ROOT):
-        found += _violations(path, tree, _connector_violation)
-    assert found == []
+    assert _scan(_CONNECTORS_ROOT, _connector_violation) == []
 
 
 def test_the_connector_scan_reads_the_connector_modules() -> None:
     scanned = {
-        path.name for path, _tree in _corpus.all_trees(_CONNECTORS_ROOT)
+        path.name for path, _ in _fact_record.facts_under(_CONNECTORS_ROOT)
     }
     assert {"base.py", "loader.py", "reader.py", "translate.py"} <= scanned
+
+
+def test_the_record_picks_only_a_file_with_a_violating_import() -> None:
+    """Control for the narrowing: of two files, the record hands the scan
+    only the one whose imports cross the boundary."""
+    files = [
+        (
+            _CORE_ROOT / "a.py",
+            _fact_record.facts_of_source(
+                "def f():\n    import vultron.adapters.connectors.base\n",
+                "vultron.core",
+            ),
+        ),
+        (
+            _CORE_ROOT / "b.py",
+            _fact_record.facts_of_source(
+                "import vultron.adapters.connectorsx\n", "vultron.core"
+            ),
+        ),
+    ]
+    assert list(_fact_record.importers_where(_core_violation, files)) == [
+        _CORE_ROOT / "a.py"
+    ]
 
 
 def _flags(

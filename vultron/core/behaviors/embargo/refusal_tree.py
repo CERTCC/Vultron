@@ -57,7 +57,12 @@ The ``Reject`` is queued by a node of the tree, never by the use case's ``execut
 import py_trees
 
 from vultron.core.behaviors.act_key_scope import with_act_keys
-from vultron.core.behaviors.act_keys import EMBARGO
+from vultron.core.behaviors.act_keys import (
+    CASE_ID,
+    EMBARGO,
+    INVITE_ID,
+    SENDER_ID,
+)
 from vultron.core.behaviors.case.nodes.diversion_stage import (
     Diversion,
 )
@@ -144,11 +149,9 @@ def pxa_invite_refusal(
         _answer(
             case_id,
             invite_id,
-            SendEmbargoProposalRefusalNode(
-                case_id=case_id,
-                invite_id=invite_id,
-                sender_id=sender_id,
-                name="SendEmbargoRefusal",
+            with_act_keys(
+                SendEmbargoProposalRefusalNode(name="SendEmbargoRefusal"),
+                {CASE_ID: case_id, INVITE_ID: invite_id, SENDER_ID: sender_id},
             ),
         )
     )
@@ -195,12 +198,17 @@ def pxa_accept_refusal(
             _answer(
                 case_id,
                 invite_id,
-                SendEmbargoInviteAnswerNode(
-                    case_id=case_id,
-                    invite_id=invite_id,
-                    accept=False,
-                    recipient_id=accepting_actor_id,
-                    name="SendEmbargoRefusal",
+                with_act_keys(
+                    SendEmbargoInviteAnswerNode(
+                        accept=False,
+                        to_sender=True,
+                        name="SendEmbargoRefusal",
+                    ),
+                    {
+                        CASE_ID: case_id,
+                        INVITE_ID: invite_id,
+                        SENDER_ID: accepting_actor_id,
+                    },
                 ),
             )
         ),

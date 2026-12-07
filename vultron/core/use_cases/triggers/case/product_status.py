@@ -17,8 +17,9 @@
 ``add-product-status`` (:class:`SvcAddProductStatusUseCase`) states this
 actor's status of a vendor's product for one of the case's vulnerability
 items, and sends it to the case's CASE_MANAGER alone, which admits it whole
-or refuses it whole.  A status the CASE_MANAGER would refuse is refused
-here, before anything is built, on the same checks (RSH-09).
+or refuses it whole.  A status the CASE_MANAGER would refuse is refused by a
+lookup at the front of the trigger's tree, before anything is sent, on the
+same checks (RSH-09, BT-25-009).
 
 No HTTP framework imports permitted here.
 """
@@ -29,16 +30,14 @@ from typing import cast
 
 import py_trees.behaviour
 
+from vultron.core.behaviors.act_key_scope import with_act_keys
+from vultron.core.behaviors.act_keys import STATED_PRODUCT_STATUS
+from vultron.core.behaviors.case.nodes.product_status_lookup import (
+    RequireAdmissibleProductStatusNode,
+)
 from vultron.core.behaviors.sender.send_tree import sender_side_bt
 from vultron.core.models.product_status import ProductStatus
-from vultron.core.services.case_product_statuses import (
-    product_status_refusals,
-)
 from vultron.core.use_cases.triggers._base import SvcActivityTriggerBase
-from vultron.core.use_cases.triggers._helpers import (
-    resolve_actor,
-    resolve_case,
-)
 from vultron.core.use_cases.triggers.requests import (
     AddProductStatusTriggerRequest,
 )
@@ -55,15 +54,16 @@ class SvcAddProductStatusUseCase(SvcActivityTriggerBase):
     its target and the case as its ``context``, to the case's CASE_MANAGER
     only (PCR-08-001).  The sender changes nothing on its own replica: an
     admitted status reaches it from the ledger (CM-23-016).  A status that
-    breaks a rule of its CSAF format (CM-37-004, CM-37-005), or that the
-    CASE_MANAGER would refuse, is refused before anything is built.
+    breaks a rule of its CSAF format (CM-37-004, CM-37-005) is refused before
+    the tree runs, from the request alone; one the CASE_MANAGER would refuse
+    is refused by :class:`RequireAdmissibleProductStatusNode`, after the
+    actor and case lookups, before anything is sent.
     """
 
     def _prepare(self) -> None:
         request = cast(AddProductStatusTriggerRequest, self._request)
-        self._actor_id = resolve_actor(request.actor_id, self._dl).id_
-        case = resolve_case(request.case_id, self._dl)
-        self._case_id = case.id_
+        self._actor_id = request.actor_id
+        self._case_id = request.case_id
         self._participant_id = request.participant_id
         try:
             status = ProductStatus(
@@ -81,15 +81,18 @@ class SvcAddProductStatusUseCase(SvcActivityTriggerBase):
             raise VultronValidationError(
                 f"the product status is not a valid CSAF statement: {exc}"
             ) from exc
-        refusals = product_status_refusals(
-            self._dl, case, status, self._participant_id, self._actor_id
-        )
-        if refusals:
-            raise VultronValidationError(
-                f"the CASE_MANAGER of case '{self._case_id}' would refuse"
-                f" product status '{status.id_}': " + "; ".join(refusals)
-            )
         self._status = status
+
+    def _input_lookups(self) -> list[py_trees.behaviour.Behaviour]:
+        return [
+            *self._case_trigger_lookups(),
+            with_act_keys(
+                self._seeded_with_case(
+                    RequireAdmissibleProductStatusNode(self._result_out)
+                ),
+                {STATED_PRODUCT_STATUS: self._status},
+            ),
+        ]
 
     def _build_tree(self) -> py_trees.behaviour.Behaviour:
         def _build_activities(case_manager_id: str) -> list[str]:

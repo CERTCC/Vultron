@@ -1596,9 +1596,10 @@ class TestEmitOwnershipTransferNodes:
             {"id": _accept_id, "type": "Accept", "to": [_OT_CASE_ACTOR_ID]},
         )
 
+        # The case is the act's: the trigger's Offer lookup publishes it
+        # (BTND-01-008, BT-25-009).
         node = EmitAcceptCaseOwnershipTransferNode(
             offer_id="https://example.org/activities/ot-offer-01",
-            case_id=_OT_CASE_ID,
         )
         bridge = BTBridge(
             datalayer=dl,
@@ -1606,7 +1607,11 @@ class TestEmitOwnershipTransferNodes:
             wire_render_port=As2WireRenderAdapter(),
             sync_port=SyncActivityAdapter(dl),
         )
-        result = run_tree(bridge, tree=node, actor_id=_OT_TRANSFEREE_ID)
+        result = run_tree(
+            bridge,
+            tree=with_act_keys(node, {CASE_ID_KEY: _OT_CASE_ID}),
+            actor_id=_OT_TRANSFEREE_ID,
+        )
 
         assert result.status == Status.SUCCESS, (
             f"EmitAcceptCaseOwnershipTransferNode must succeed; feedback: {node.feedback_message}"

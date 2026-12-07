@@ -327,7 +327,7 @@ _NO_CAUSE_EXEMPTIONS: dict[str, str] = {
         "a participant's own ask to end the embargo, made by its trigger"
     ),
     "vultron/core/use_cases/triggers/embargo/terminate.py"
-    "::SvcTerminateEmbargoUseCase._build_tree._build_activity": (
+    "::SvcTerminateEmbargoUseCase._termination_activity": (
         "the actor's own termination, made by its trigger"
     ),
 }

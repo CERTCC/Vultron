@@ -24,6 +24,9 @@ from test.support.act_runner import run_in_act
 from test.support.objects import make
 from vultron.adapters.driven.clock import SystemClock
 from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
+from vultron.adapters.driven.trigger_activity_adapter import (
+    TriggerActivityAdapter,
+)
 from vultron.core.models.case import VulnerabilityCase
 from vultron.core.use_cases.triggers.actor import (
     SvcOfferCaseOwnershipTransferUseCase,
@@ -52,6 +55,9 @@ def test_delegated_trigger_fails_when_no_case_manager_holds_the_role() -> None:
     with pytest.raises(VultronNotFoundError, match="CASE_MANAGER"):
         run_in_act(
             SvcOfferCaseOwnershipTransferUseCase(
-                dl, request, clock=SystemClock()
+                dl,
+                request,
+                trigger_activity=TriggerActivityAdapter(dl),
+                clock=SystemClock(),
             )
         )

@@ -37,7 +37,7 @@ from types import ModuleType
 
 import pytest
 
-from test.architecture import _corpus
+from test.architecture import _corpus, _fact_record
 from test.support.core_vocab import import_all_core_models
 from vultron.subclasses import all_subclasses
 from vultron.wire.as2.vocab.base.base import as_Base
@@ -90,14 +90,25 @@ def _validator_functions(cls: type[as_Base]) -> list[object]:
 
 
 def _imported_modules(module: ModuleType) -> set[str]:
-    tree = _corpus.tree_of(Path(inspect.getfile(module)))
-    names: set[str] = set()
-    for node in ast.walk(tree):
-        if isinstance(node, ast.Import):
-            names.update(alias.name for alias in node.names)
-        elif isinstance(node, ast.ImportFrom) and node.module:
-            names.add(node.module)
-    return names
+    """Every module name *module*'s file imports, at any depth, from the
+    fact record (``FileFacts.imports``): parsed by nobody here."""
+    path = _corpus.in_repo([Path(inspect.getfile(module))])[0]
+    return set(_fact_record.facts_of(path).imports)
+
+
+def test_the_import_reading_sees_a_deferred_stateful_import() -> None:
+    """Control: a validator module importing the store inside a function,
+    or through its parent package, is seen."""
+    facts = _fact_record.facts_of_source(
+        "from vultron import core\n"
+        "def check(value):\n"
+        "    from vultron.core.ports.datalayer import DataLayer\n",
+        "vultron.wire.as2",
+    )
+    assert {"vultron.core", "vultron.core.ports.datalayer"} <= set(
+        facts.imports
+    )
+    assert any(name.startswith(_STATEFUL_PACKAGES) for name in facts.imports)
 
 
 def _names_in(func: object) -> set[str]:

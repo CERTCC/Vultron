@@ -35,6 +35,7 @@ local ``reason`` variable); it cannot invent one.
 """
 
 import ast
+import functools
 from pathlib import Path
 
 import pytest
@@ -168,14 +169,18 @@ def _sites_in(tree: ast.AST, rel: str) -> set[str]:
     return found
 
 
-def _live_sites() -> set[str]:
+@functools.cache
+def _live_sites() -> frozenset[str]:
+    """Every node site that logs its failure reason by hand, found once per
+    process: a summary three tests read, where the trees are not kept
+    (#6959)."""
     found: set[str] = set()
     for path, tree in _corpus.files_mentioning(
         "feedback_message", under=_BEHAVIORS
     ):
         rel = Path(path).relative_to(_corpus.REPO_ROOT).as_posix()
         found |= _sites_in(tree, rel)
-    return found
+    return frozenset(found)
 
 
 @pytest.mark.spec("SL-03-003", "SL-03-001")

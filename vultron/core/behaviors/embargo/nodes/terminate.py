@@ -42,27 +42,24 @@ from vultron.core.behaviors.case_id_scope import with_case_id
 from vultron.core.behaviors.chosen_termination import ChosenTermination
 from vultron.core.behaviors.embargo.nodes.chosen_cause import act_termination
 from vultron.core.behaviors.embargo.nodes.emit import (
-    _SendEmbargoActivityForCaseKey,
+    _SendEmbargoActivityBase,
 )
 from vultron.core.behaviors.embargo.nodes.manager_commit import (
     EMBARGO_TEARDOWN_SEMANTIC_TYPE,
 )
 from vultron.core.behaviors.helpers import (
-    DataLayerConditionWithPorts,
     PortInformation,
 )
+from vultron.core.behaviors.pending_repeat import PendingRepeatNode
 from vultron.core.models.embargo_termination import (
     EmbargoTermination,
     TerminationRequest,
 )
-from vultron.core.models.pending_assertion import (
-    record_pending_assertion,
-    suppressed_repeat_reason,
-)
+from vultron.core.models.pending_assertion import record_pending_assertion
 from vultron.errors import VultronWiringError
 
 
-class TeardownAskPendingNode(DataLayerConditionWithPorts):
+class TeardownAskPendingNode(PendingRepeatNode):
     """SUCCESS when this actor already asked for this embargo's teardown.
 
     The guard ahead of :class:`SendTerminateEmbargoActivityNode` in the
@@ -70,60 +67,35 @@ class TeardownAskPendingNode(DataLayerConditionWithPorts):
     a P/X/A signal repeated inside the pending window — the same status
     arriving twice, or a second threat dimension — would otherwise queue a
     second termination ``Update(EmbargoEvent)`` for an embargo the CASE_MANAGER has not
-    answered yet (SYNC-11-002).  The trigger path makes the same check in
-    ``SvcEmbargoTriggerBase._suppressed_duplicate()``; both go through
+    answered yet (SYNC-11-002).  The terminate trigger makes the same check
+    in its tree (``EmbargoTriggerRepeatIsPendingNode``); both go through
     ``suppressed_repeat_reason()``, so an ask from either path suppresses a
     repeat from the other.
 
     FAILURE (ask) when nothing is pending, the entry was cleared by the
     manager's announced commit (SYNC-11-003), or it timed out (SYNC-11-005).
-    Raises :class:`VultronWiringError` when the executing actor is unknown:
-    a FAILURE there would read as "not pending" and send the ask anyway.
 
-    The case is read from ``/case_id`` (BTND-01-008).
+    The case and the embargo are read from ``/case_id`` and ``/embargo_id``
+    (BTND-01-008).
     """
 
     INPUT_PORTS: dict[str, PortInformation] = {
-        **DataLayerConditionWithPorts.INPUT_PORTS,
-        **act_key_ports(CASE_ID, EMBARGO_ID),
+        **PendingRepeatNode.INPUT_PORTS,
+        **act_key_ports(EMBARGO_ID),
     }
 
     def __init__(self, name: str | None = None) -> None:
-        super().__init__(name=name or self.__class__.__name__)
+        super().__init__(name=name)
 
     @classmethod
     def _domain_port_remappings(cls) -> dict[str, str]:
         return act_key_remappings(CASE_ID, EMBARGO_ID)
 
-    def initialise(self) -> None:
-        super().initialise()
-        self._case_id: str = act_value(self, CASE_ID, str)
-        self.embargo_id: str = act_value(self, EMBARGO_ID, str)
-
-    def update(self) -> Status:
-        if not self.actor_id:
-            raise VultronWiringError(
-                f"{self.name}: no executing actor to look up a pending"
-                f" teardown ask on case '{self._case_id}'"
-            )
-        reason = suppressed_repeat_reason(
-            self.actor_id,
-            self._case_id,
-            EMBARGO_TEARDOWN_SEMANTIC_TYPE,
-            self.embargo_id,
-            # The act's instant (ADR-0176): the check reads no clock, so a
-            # read whose occurrence depends on the store moves no later
-            # timestamp (#5591).
-            at=self._require_act_instant(),
-        )
-        if reason is None:
-            return Status.FAILURE
-        self.feedback_message = reason
-        self.logger.info("%s: %s", self.name, reason)
-        return Status.SUCCESS
+    def _repeat_of(self) -> tuple[str, str]:
+        return EMBARGO_TEARDOWN_SEMANTIC_TYPE, act_value(self, EMBARGO_ID, str)
 
 
-class SendTerminateEmbargoActivityNode(_SendEmbargoActivityForCaseKey):
+class SendTerminateEmbargoActivityNode(_SendEmbargoActivityBase):
     """Ask the CASE_MANAGER to end the embargo: queue its termination ``Update``.
 
     The non-manager arm of ``terminate_embargo_bt`` on the cascades, where no
@@ -166,7 +138,7 @@ class SendTerminateEmbargoActivityNode(_SendEmbargoActivityForCaseKey):
         self._resolved: TerminationRequest | None = None
 
     INPUT_PORTS: dict[str, PortInformation] = {
-        **_SendEmbargoActivityForCaseKey.INPUT_PORTS,
+        **_SendEmbargoActivityBase.INPUT_PORTS,
         **act_key_ports(EMBARGO_ID, CASE_ACTOR_ID, TERMINATION),
     }
 

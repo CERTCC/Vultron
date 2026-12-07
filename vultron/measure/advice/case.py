@@ -78,8 +78,8 @@ COORDINATOR_ROLES: frozenset[CVDRole] = frozenset(
 """The roles whose moves are "yours" to the analyst: the coordinator's."""
 
 HELP_TEXT = (
-    "Prefer the harm-free band; inside a band, moves at the 'better' end are"
-    " dominated by no other move."
+    "Prefer the harm-free band; inside a band, options at the 'better' end"
+    " are dominated by no other option."
 )
 """The page's advice on reading the bands and their legends (SHD-03-004)."""
 
@@ -90,13 +90,13 @@ HARM_NOTE = (
 """What a negative part means (ADR-0200)."""
 
 DOMINATED_BY_HARM_FREE = (
-    "A harm-free move does at least as well on every vendor's end desiderata."
+    "A harm-free option does at least as well on every vendor's end"
+    " desiderata."
 )
 """Why a trade-off move that a harm-free move dominates is not top."""
 
 KEEPS_EVERY_STATE = (
-    "The move keeps every state, so it shifts no outcome: it is advice, not"
-    " a step."
+    "It keeps every state, so it shifts no outcome: it is advice, not a step."
 )
 """Why a move that keeps every state has no band."""
 

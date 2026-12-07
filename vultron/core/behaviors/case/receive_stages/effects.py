@@ -22,6 +22,7 @@ inside the CASE_MANAGER gate the factory builds here.  Split out of
 
 import py_trees
 
+from vultron.core.behaviors.act_key_scope import unscoped
 from vultron.core.behaviors.case.nodes.path_branch import PathBranch
 from vultron.core.behaviors.case.nodes.received_path import ReceivedPath
 from vultron.core.behaviors.case.nodes.role_gates import (
@@ -56,7 +57,8 @@ def _skips_unless_the_subject(node: py_trees.behaviour.Behaviour) -> bool:
     the Selector stops there and no later arm runs.  The ``Inverter`` is
     accepted bare or wrapped in a one-child ``Sequence``, which is how
     :func:`~vultron.core.behaviors.case.nodes.role_gates.create_case_manager_gated_tree`
-    spells its own skip arm.
+    spells its own skip arm.  A leaf whose keys a factory seeds is read
+    through its seeding scope (:func:`unscoped`).
     """
     if (
         isinstance(node, py_trees.composites.Sequence)
@@ -64,7 +66,7 @@ def _skips_unless_the_subject(node: py_trees.behaviour.Behaviour) -> bool:
     ):
         node = node.children[0]
     return isinstance(node, py_trees.decorators.Inverter) and isinstance(
-        node.decorated, SpeaksForExecutingActor
+        unscoped(node.decorated), SpeaksForExecutingActor
     )
 
 
@@ -81,7 +83,7 @@ def _subject_guard_cut(
     """
     if parent is None or isinstance(parent, py_trees.composites.Sequence):
         for index, child in enumerate(children):
-            if isinstance(child, SpeaksForExecutingActor):
+            if isinstance(unscoped(child), SpeaksForExecutingActor):
                 return index
     if isinstance(parent, py_trees.composites.Selector) and (
         children and _skips_unless_the_subject(children[0])

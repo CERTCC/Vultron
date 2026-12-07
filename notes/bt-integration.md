@@ -14,8 +14,12 @@ description: >
   spellings that are forbidden, why a tree's shape is fixed by its act and a
   node never runs a tree of its own, how a tree declares its per-act inputs and
   where each is seeded or looked up, how a trigger finds what its request names
-  with lookup nodes ahead of its clock decisions, and how to translate a
-  simulator tree.
+  and makes its store-reading admission checks with lookup nodes ahead of its
+  clock decisions, loads through the trigger port only in its tree, makes every
+  store write in a node of its tree, and forks in
+  its tree on the CASE_MANAGER role or the act its lookup found, why an
+  executing actor only the store can name is found at the edge, and how to
+  translate a simulator tree.
 related_specs:
   - specs/behavior-tree-integration.yaml
   - specs/behavior-tree-node-design.yaml
@@ -303,15 +307,57 @@ leaves subtrees no walk can reach.
   `test_received_readers_return_no_refusal.py`.
 - **A trigger use case only sets up and starts its tree** (BT-25-009).
   `_prepare()` copies the request. Each value it names by id (the actor, the
-  case, a stored object, an Offer's report) is found by a `TriggerLookupNode`
+  case, its CASE_MANAGER, a stored object, an Offer's report, a held Invite)
+  is found by a `TriggerLookupNode`
   (`behaviors/trigger_lookups.py`) from `_input_lookups()`, run ahead of the
   clock decisions; a miss records the trigger's own error and logs at DEBUG.
+  A lookup that reads a received activity subclasses
+  `ReceivedActivityLookupNode`, which sets `READS_TRIGGER_PORT` to read the
+  trigger's loader port, since core reads a received body only through that
+  port (ADR-0149).
+  An admission check that reads the store, such as an offer the CASE_MANAGER
+  would decline, is a lookup too, keeping its refusal, and a record built from
+  the store is built by a node from the seeded request fields
+  (`case/nodes/content_offer_lookups.py`). Request-shape validation that reads
+  no store stays in `_prepare()`.
   An arm that answers with nothing run, such as a pending repeat, goes in
   `_with_early_answer()`, behind the lookups and ahead of the clock decisions.
   Reason: a pre-run read puts a store call in the use case, and a check behind
   the clock decisions lets them commit for a request that is then refused.
-  Pinned by `test/architecture/test_trigger_use_cases_reach_no_store.py`;
-  delete an entry when its trigger moves, never add one.
+  `_prepare()` writes nothing either: a write the request asks for, such as a
+  peer it names, goes in `_after_lookups()`, behind every lookup and guard and
+  ahead of the early answer, and a record the act authors is built in
+  `_prepare()`, seeded with `with_act_keys`, and stored by a node of the tree
+  (BT-15-001). Reason: a refused request then writes nothing, and a write
+  beside the act's emit can share its `ActTransaction` (ADR-0146).
+  Pinned by `test/architecture/test_trigger_use_cases_reach_no_store.py`, which
+  fails on any DataLayer read or write outside the tree, and on any call of the
+  trigger port there: its loader and builders read and write the adapter's
+  store. A builder the tree runs, a closure or a method handed to a node, calls
+  the port inside the tree. So the port is kept on the use case, never in a
+  local the scan cannot follow.
+- **A trigger whose act depends on a store value forks in its tree**: its
+  lookup records the act, and a condition node picks the arm when the tree
+  ticks (`behaviors/condition_fork.py`), never a factory chosen before the
+  run. So the factories it forks between take no embargo and no act: they
+  read `/embargo_id` or `/termination` from the lookup. The condition reads
+  the lookup's record in the trigger's `result_out`, the record the use case
+  reads after the run, so the fork and the result ask one question. Reason: a
+  tree has one shape for every act (BTND-01-008, BT-25-009, ADR-0207), so the
+  embargo accept and reject triggers build the owner's and a participant's
+  arms both (`embargo/trigger_lookups.py`).
+- **A trigger whose act differs at the CASE_MANAGER forks in its tree**, with
+  `by_case_manager_role()` or `skip_at_case_manager()`
+  (`behaviors/trigger_role_fork.py`), never on a `has_role` read before the
+  run. Reason: the role is a store fact, so a pre-run fork is a store read in
+  the use case, and the in-tree fork asks it once (BT-25-009, ARCH-24-008).
+- **An executing actor that only the store can name is found by the driving
+  adapter** and carried on the request, as the sync-log-entry committer is
+  (`routers/demo_triggers/case_authority.py`, `committing_actor_id`). Reason:
+  the runner needs the executing actor before the tree exists, since the
+  tree's store follows it (BT-05-005), so no lookup node can find it; the edge
+  already promotes references to full ids (ADR-0032), and the core use case
+  still reads no store (BT-25-009).
 - **Declare a key only once the composed tree has one source for it**
   (BT-25-011). The check counts every publisher in the tree, scopes included.
   So a case trigger cannot declare `/case_id` seeded while the clock-decision
@@ -325,6 +371,16 @@ leaves subtrees no walk can reach.
   Reason: a scoped copy and the seed can differ (a resolved case id against a
   short id), and tick order would choose between them. Pinned by
   `test_a_seeded_case_id_under_the_clock_decision_stage_has_two_sources`.
+- **A subtree that is an act of its own publishes nothing to its tree.** A
+  `RestoresActKeys` node (`ClockDecision`, or `with_local_act_keys(...)` from
+  `behaviors/local_act_keys.py`) puts back every key its subtree publishes
+  once its tick ends, and the one-source check counts no publisher below it.
+  Wrap a subtree that finds its own embargo or case this way, as the owner's
+  post-disclosure termination in the reject tree does. Reason: its value
+  would otherwise replace the enclosing lookup's for every later node. The
+  clock-decision stage's CASE_MANAGER gate seeds `/case_id` outside its
+  decisions, so the bullet above still holds. Pinned by
+  `test/core/behaviors/test_local_act_keys.py`.
 - **A node moves to its keys before its factory does** (BTND-01-008/009). The
   factory still holds the value, so it seeds the moved node with
   `with_act_keys(node, {KEY: value})` (`behaviors/act_key_scope.py`) until its
