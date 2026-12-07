@@ -31,6 +31,7 @@ from test.support.received import delivered, peer_position, received_event
 from test.support.signing import signed_body
 from vultron.adapters.driven.clock import SystemClock
 from vultron.adapters.driven.sync_activity_adapter import SyncActivityAdapter
+from vultron.adapters.driven.wire_render.as2 import As2WireRenderAdapter
 from vultron.adapters.driving.fastapi.inbox_handler import (
     handle_inbox_item,
 )
@@ -422,6 +423,7 @@ def test_sync_predecessor_mismatch_reject_and_replay(
                 case_actor_dl,
                 reject_for_case_actor,
                 sync_port=SyncActivityAdapter(case_actor_dl),
+                wire_render_port=As2WireRenderAdapter(),
             )
         )
 

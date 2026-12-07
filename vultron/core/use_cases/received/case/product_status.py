@@ -69,8 +69,9 @@ class AddProductStatusToParticipantReceivedUseCase:
         dl: CasePersistence,
         request: AddProductStatusToParticipantReceivedEvent,
         trigger_activity: TriggerActivityPort | None = None,
-        sync_port: SyncActivityPort | None = None,
-        wire_render_port: WireRenderPort | None = None,
+        *,
+        sync_port: SyncActivityPort,
+        wire_render_port: WireRenderPort,
     ) -> None:
         self._dl = dl
         self._request = request

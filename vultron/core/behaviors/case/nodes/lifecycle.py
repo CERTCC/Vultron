@@ -277,10 +277,10 @@ class CommitCaseLedgerEntryNode(DataLayerActionWithPorts):
             datalayer=cast(CaseOutboxPersistence, self.datalayer),
             sync_port=self._sync_port,
         ).execute_with_setup(tree=tree, actor_id=self.actor_id)
-        # Carry the nested bridge's classification across the hop: a missing
-        # sync port (RequireSyncPortNode) or a crash in the commit tree is our
-        # fault, so the outer bridge must flag it too rather than let the
-        # received verdict read it as a refusal (ADR-0095, #4113).
+        # Carry the nested bridge's classification across the hop: a crash
+        # in the commit tree is our fault, so the outer bridge must flag it
+        # too rather than let the received verdict read it as a refusal
+        # (ADR-0095, #4113).
         result.raise_if_internal(
             f"{self.name}: nested ledger commit for case '{case_id}'"
         )

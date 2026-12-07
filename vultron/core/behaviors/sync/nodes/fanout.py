@@ -47,9 +47,12 @@ from vultron.core.behaviors.act_key_ports import (
 )
 from vultron.core.behaviors.act_keys import CASE_ID
 from vultron.core.behaviors.helpers import (
+    SYNC_PORT_INPUT,
+    SYNC_PORT_REMAPPING,
     DataLayerActionWithPorts,
     DataLayerConditionWithPorts,
     PortInformation,
+    read_sync_port,
 )
 from vultron.core.behaviors.sync.nodes.embargo_pause import (
     backfill_admitted_peers,
@@ -71,7 +74,6 @@ from vultron.errors import (
     VultronError,
     VultronRefusalError,
     VultronUnverifiedLedgerEntryError,
-    VultronWiringError,
 )
 
 logger = logging.getLogger(__name__)
@@ -193,21 +195,23 @@ class SendLogEntryToEachNode(DataLayerActionWithPorts):
     ``fanout_withheld``, because the collector filters peers (RM.CLOSED)
     before it gates.
 
-    A missing sync port is a wiring fault and raises ``VultronWiringError``.
-    It used to skip at DEBUG and return ``SUCCESS``, which committed an entry
-    no replica would ever receive (SYNC-02-003, BT-14-001; #4113).
+    The sync port is a required input: every use case and trigger is built
+    with it (HP-01-001, #4187), so a run without it raises
+    ``NoDataAvailable`` and the commit's transaction keeps nothing
+    (SYNC-02-003, BT-14-001).
     """
+
+    _sync_port: SyncActivityPort
 
     def __init__(self, name: str | None = None) -> None:
         super().__init__(name=name or self.__class__.__name__)
-        self._sync_port: SyncActivityPort | None = None
 
     INPUT_PORTS: dict[str, PortInformation] = {
         **DataLayerActionWithPorts.INPUT_PORTS,
         "log_entry": PortInformation(data_type=CaseLedgerEntry, required=True),
         "fanout_recipients": PortInformation(data_type=object, required=True),
         "fanout_withheld": PortInformation(data_type=object, required=False),
-        "sync_port": PortInformation(data_type=object, required=False),
+        **SYNC_PORT_INPUT,
     }
 
     @classmethod
@@ -216,11 +220,12 @@ class SendLogEntryToEachNode(DataLayerActionWithPorts):
             "log_entry": "/log_entry",
             "fanout_recipients": "/fanout_recipients",
             "fanout_withheld": "/fanout_withheld",
-            "sync_port": "/sync_port",
+            **SYNC_PORT_REMAPPING,
         }
 
     def initialise(self) -> None:
         super().initialise()
+        self._sync_port = read_sync_port(self)
         self.log_entry = self.get_input("log_entry")
         self.fanout_recipients: list = self.get_input("fanout_recipients")
         try:
@@ -229,12 +234,6 @@ class SendLogEntryToEachNode(DataLayerActionWithPorts):
             )
         except NoDataAvailable, NotImplementedError:
             self.fanout_withheld = []
-        try:
-            self._sync_port = cast(
-                SyncActivityPort, self.get_input("sync_port")
-            )
-        except NoDataAvailable, NotImplementedError:
-            self._sync_port = None
 
     def _pause_and_backfill(
         self,
@@ -283,12 +282,6 @@ class SendLogEntryToEachNode(DataLayerActionWithPorts):
 
         entry = cast(CaseLedgerEntry, self.log_entry)
         recipients = cast(list[str], self.fanout_recipients)
-        if self._sync_port is None:
-            raise VultronWiringError(
-                f"{self.name}: sync_port must be injected to fan out"
-                f" log entry '{entry.id_}' (SYNC-02-003)"
-            )
-
         held_back: list[str] = []
         if self.datalayer is not None:
             # Read outside the gate's except: a missing instant is a wiring

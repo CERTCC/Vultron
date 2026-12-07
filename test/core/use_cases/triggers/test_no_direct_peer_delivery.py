@@ -30,6 +30,7 @@ import pytest
 from test.core.use_cases.triggers.conftest import ActorStore
 from test.support.act_runner import run_in_act
 from test.support.objects import make
+from test.support.use_case_ports import use_case_ports
 from vultron.adapters.driven.clock import SystemClock
 from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.adapters.driven.trigger_activity_adapter import (
@@ -129,6 +130,7 @@ def _add_note(roster: _Roster) -> None:
             ),
             trigger_activity=TriggerActivityAdapter(roster.dl),
             clock=SystemClock(),
+            **use_case_ports(roster.dl),
         )
     )
 
@@ -144,6 +146,7 @@ def _add_status(roster: _Roster) -> None:
             ),
             trigger_activity=TriggerActivityAdapter(roster.dl),
             clock=SystemClock(),
+            **use_case_ports(roster.dl),
         )
     )
 

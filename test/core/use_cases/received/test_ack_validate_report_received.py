@@ -34,6 +34,7 @@ from test.support.future_dates import days_from_now
 from test.support.objects import authored_at, make
 from test.support.received import with_evidence
 from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
+from vultron.adapters.driven.sync_activity_adapter import SyncActivityAdapter
 from vultron.adapters.driven.trigger_activity_adapter import (
     TriggerActivityAdapter,
 )
@@ -117,7 +118,10 @@ class TestAckReportNoStandaloneStatus:
         )
         result = run_in_act(
             AckReportReceivedUseCase(
-                dl, event, wire_render_port=As2WireRenderAdapter()
+                dl,
+                event,
+                wire_render_port=As2WireRenderAdapter(),
+                sync_port=SyncActivityAdapter(dl),
             )
         )
 
@@ -269,6 +273,7 @@ class TestFullReportFlow:
                 dl,
                 make_payload(activity, at=dl),
                 wire_render_port=As2WireRenderAdapter(),
+                sync_port=SyncActivityAdapter(dl),
             )
         )
 
@@ -335,6 +340,7 @@ class TestFullReportFlow:
                 self._make_submit_event(),
                 trigger_activity=TriggerActivityAdapter(dl),
                 wire_render_port=As2WireRenderAdapter(),
+                sync_port=SyncActivityAdapter(dl),
             )
         )
 
@@ -359,6 +365,7 @@ class TestFullReportFlow:
                 self._make_submit_event(),
                 trigger_activity=TriggerActivityAdapter(dl),
                 wire_render_port=As2WireRenderAdapter(),
+                sync_port=SyncActivityAdapter(dl),
             )
         )
         cases_after_submit = set(dl.by_type("VulnerabilityCase").keys())
@@ -368,6 +375,7 @@ class TestFullReportFlow:
                 dl,
                 self._make_validate_event(),
                 wire_render_port=As2WireRenderAdapter(),
+                sync_port=SyncActivityAdapter(dl),
             )
         )
         cases_after_validate = set(dl.by_type("VulnerabilityCase").keys())
@@ -404,6 +412,7 @@ class TestFullReportFlow:
                 self._make_submit_event(),
                 trigger_activity=TriggerActivityAdapter(dl),
                 wire_render_port=As2WireRenderAdapter(),
+                sync_port=SyncActivityAdapter(dl),
             )
         )
         self._deliver_case_replica(dl, make_payload)
@@ -412,6 +421,7 @@ class TestFullReportFlow:
                 dl,
                 self._make_validate_event(),
                 wire_render_port=As2WireRenderAdapter(),
+                sync_port=SyncActivityAdapter(dl),
             )
         )
         # Not the CASE_MANAGER the Accept is for, so refused (HP-01-005).
@@ -458,6 +468,7 @@ class TestFullReportFlow:
                 self._make_submit_event(),
                 trigger_activity=TriggerActivityAdapter(dl),
                 wire_render_port=As2WireRenderAdapter(),
+                sync_port=SyncActivityAdapter(dl),
             )
         )
         result = run_in_act(
@@ -465,6 +476,7 @@ class TestFullReportFlow:
                 dl,
                 self._make_validate_event(),
                 wire_render_port=As2WireRenderAdapter(),
+                sync_port=SyncActivityAdapter(dl),
             )
         )
         # No local case yet: refused, not reported as applied (#2255).
@@ -495,6 +507,7 @@ class TestFullReportFlow:
                 self._make_submit_event(),
                 trigger_activity=TriggerActivityAdapter(dl),
                 wire_render_port=As2WireRenderAdapter(),
+                sync_port=SyncActivityAdapter(dl),
             )
         )
 
@@ -531,6 +544,7 @@ class TestFullReportFlow:
                 self._make_submit_event(),
                 trigger_activity=TriggerActivityAdapter(dl),
                 wire_render_port=As2WireRenderAdapter(),
+                sync_port=SyncActivityAdapter(dl),
             )
         )
         self._deliver_case_replica(dl, make_payload)
@@ -539,6 +553,7 @@ class TestFullReportFlow:
                 dl,
                 self._make_validate_event(),
                 wire_render_port=As2WireRenderAdapter(),
+                sync_port=SyncActivityAdapter(dl),
             )
         )
 
@@ -610,7 +625,10 @@ class TestValidateReportReceivedGuardedCommit:
         )
         run_in_act(
             ValidateReportReceivedUseCase(
-                dl, event, wire_render_port=As2WireRenderAdapter()
+                dl,
+                event,
+                wire_render_port=As2WireRenderAdapter(),
+                sync_port=SyncActivityAdapter(dl),
             )
         )
         # No assertion on ledger (case lookup returns None in this minimal
@@ -637,7 +655,10 @@ class TestValidateReportReceivedGuardedCommit:
         with caplog.at_level(logging.DEBUG):
             run_in_act(
                 ValidateReportReceivedUseCase(
-                    dl, event, wire_render_port=As2WireRenderAdapter()
+                    dl,
+                    event,
+                    wire_render_port=As2WireRenderAdapter(),
+                    sync_port=SyncActivityAdapter(dl),
                 )
             )
 
@@ -665,7 +686,10 @@ class TestValidateReportReceivedGuardedCommit:
 
         result = run_in_act(
             ValidateReportReceivedUseCase(
-                dl, event, wire_render_port=As2WireRenderAdapter()
+                dl,
+                event,
+                wire_render_port=As2WireRenderAdapter(),
+                sync_port=SyncActivityAdapter(dl),
             )
         )
 
@@ -734,7 +758,10 @@ class TestValidateReportReceivedGuardedCommit:
 
         run_in_act(
             ValidateReportReceivedUseCase(
-                dl, event, wire_render_port=As2WireRenderAdapter()
+                dl,
+                event,
+                wire_render_port=As2WireRenderAdapter(),
+                sync_port=SyncActivityAdapter(dl),
             )
         )
 

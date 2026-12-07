@@ -26,6 +26,7 @@ from vultron.adapters.driven.sync_activity_adapter import SyncActivityAdapter
 from vultron.adapters.driven.trigger_activity_adapter import (
     TriggerActivityAdapter,
 )
+from vultron.adapters.driven.wire_render.as2 import As2WireRenderAdapter
 from vultron.adapters.outbox_sealed_body import (
     dump_outbound_body,
     read_sealed_body_dict,
@@ -2749,6 +2750,7 @@ class TestAnnounceTreeEmitImpossibleStateFault:
                 event,
                 sync_port=MagicMock(spec=SyncActivityPort),
                 trigger_activity=TriggerActivityAdapter(datalayer),
+                wire_render_port=As2WireRenderAdapter(),
             )
         )
 
@@ -2916,7 +2918,10 @@ def test_seeding_the_case_clears_the_genesis_reject_record(
     py_trees.blackboard.Blackboard.storage.clear()
     seeded = run_in_act(
         AnnounceVulnerabilityCaseReceivedUseCase(
-            datalayer, seed, sync_port=SyncActivityAdapter(datalayer)
+            datalayer,
+            seed,
+            sync_port=SyncActivityAdapter(datalayer),
+            wire_render_port=As2WireRenderAdapter(),
         )
     )
     assert seeded.disposition == HandlerDisposition.APPLIED
@@ -2953,6 +2958,7 @@ def test_an_unheld_early_entry_inside_the_interval_names_the_withheld_reject(
             _make_event(second, actor_id=CASE_ACTOR_ACTOR_ID),
             sync_port=SyncActivityAdapter(datalayer),
             trigger_activity=TriggerActivityAdapter(datalayer),
+            wire_render_port=As2WireRenderAdapter(),
         ),
         at=helpers_clock.now_utc(),
     )
@@ -2986,6 +2992,7 @@ def test_an_unheld_early_entry_names_the_genesis_reject_it_sent(
             _make_event(first, actor_id=CASE_ACTOR_ACTOR_ID),
             sync_port=SyncActivityAdapter(datalayer),
             trigger_activity=TriggerActivityAdapter(datalayer),
+            wire_render_port=As2WireRenderAdapter(),
         ),
         at=helpers_clock.now_utc(),
     )

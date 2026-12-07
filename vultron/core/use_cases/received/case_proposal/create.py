@@ -39,7 +39,6 @@ from vultron.core.behaviors.case.received_run import (
     node_succeeded,
     run_received_tree,
 )
-from vultron.core.behaviors.helpers import WIRE_RENDER_PORT_UNAVAILABLE
 from vultron.core.behaviors.sender_entitlement import (
     SenderEntitlementKind,
     SenderRule,
@@ -61,7 +60,6 @@ from vultron.core.services.report_case_inputs import StatedReportFields
 from vultron.core.use_cases.received._sender_embargo_proposal import (
     sender_embargo_proposal_inputs,
 )
-from vultron.errors import VultronWiringError
 
 if TYPE_CHECKING:
     from vultron.core.behaviors.call_out.bundles.case_proposal import (
@@ -145,10 +143,11 @@ class CreateCaseProposalReceivedUseCase:
         dl: CaseOutboxPersistence,
         request: CreateCaseProposalReceivedEvent,
         actor_config: ActorConfig | None = None,
-        wire_render_port: WireRenderPort | None = None,
         trigger_activity: TriggerActivityPort | None = None,
         call_out: CaseProposalCallOutBundle | None = None,
-        sync_port: SyncActivityPort | None = None,
+        *,
+        wire_render_port: WireRenderPort,
+        sync_port: SyncActivityPort,
     ) -> None:
         self._dl = dl
         self._request: CreateCaseProposalReceivedEvent = request
@@ -224,10 +223,8 @@ class CreateCaseProposalReceivedUseCase:
         # inline (CP-05-003, CP-05-009).  The subject handed to the port is the
         # core-branch ``VultronActivity`` the extractor built; its ``object`` is
         # the CaseProposal as it arrived.  Core renders nothing itself
-        # (ARCH-20-001): the port is the only route to the AS2 shape, so a
-        # proposal cannot be handled without it.  A missing port is this
-        # actor's composition fault, never the sender's, so it raises rather
-        # than refusing the proposal (#2255, ADR-0095).
+        # (ARCH-20-001): the port is the only route to the AS2 shape, so the
+        # use case is built with it (HP-01-001).
         #
         # The render keeps the proposal's inline ``object_`` — the vulnerability
         # report — because ``VultronActivity.object_`` is typed ``Any`` and so is
@@ -244,8 +241,6 @@ class CreateCaseProposalReceivedUseCase:
             and activity_obj is not None
             and hasattr(getattr(activity_obj, "object_", None), "model_dump")
         ):
-            if self._wire_render_port is None:
-                raise VultronWiringError(WIRE_RENDER_PORT_UNAVAILABLE)
             rendered = self._wire_render_port.render(activity_obj).get(
                 "object"
             )

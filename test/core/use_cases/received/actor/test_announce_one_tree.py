@@ -30,6 +30,7 @@ from test.support.act_clock import ACT_AT
 from test.support.act_runner import run_in_act
 from test.support.case_owner import CASE_OWNER_ID
 from test.support.objects import authored_at, make
+from test.support.use_case_ports import use_case_ports
 from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.core.models.events.actor import (
     AnnounceVulnerabilityCaseReceivedEvent,
@@ -133,7 +134,11 @@ def test_incomplete_announce_is_refused_in_one_tree(
     )
     event = event.model_copy(update={"activity": activity})
 
-    result = run_in_act(AnnounceVulnerabilityCaseReceivedUseCase(dl, event))
+    result = run_in_act(
+        AnnounceVulnerabilityCaseReceivedUseCase(
+            dl, event, **use_case_ports(dl)
+        )
+    )
 
     assert result.disposition == HandlerDisposition.REFUSED
     if activity is None:
@@ -153,7 +158,11 @@ def test_untrusted_sender_is_refused_by_the_tree_guard(
     event: AnnounceVulnerabilityCaseReceivedEvent,
     tree_runs: list[Behaviour],
 ) -> None:
-    result = run_in_act(AnnounceVulnerabilityCaseReceivedUseCase(dl, event))
+    result = run_in_act(
+        AnnounceVulnerabilityCaseReceivedUseCase(
+            dl, event, **use_case_ports(dl)
+        )
+    )
 
     assert result.disposition == HandlerDisposition.REFUSED
     assert result.reason is not None
@@ -174,7 +183,11 @@ def test_admitted_announce_runs_one_tree(
 ) -> None:
     _anchor(dl)
 
-    result = run_in_act(AnnounceVulnerabilityCaseReceivedUseCase(dl, event))
+    result = run_in_act(
+        AnnounceVulnerabilityCaseReceivedUseCase(
+            dl, event, **use_case_ports(dl)
+        )
+    )
 
     assert result.disposition == HandlerDisposition.APPLIED
     assert len(tree_runs) == 1

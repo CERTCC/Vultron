@@ -46,6 +46,7 @@ from test.support.received import (
 )
 from test.support.refusal_notice import assert_refusal_notice
 from test.support.signing import resigned, signed_body
+from test.support.use_case_ports import use_case_ports
 from vultron.adapters.driven.trigger_activity_adapter import (
     TriggerActivityAdapter,
 )
@@ -955,7 +956,11 @@ def test_a_notice_naming_no_case_is_refused() -> None:
     assert routed.case_id is None
 
     verdict = run_in_act(
-        RefusalNoticeReceivedUseCase(net.stores[BYSTANDER], routed)
+        RefusalNoticeReceivedUseCase(
+            net.stores[BYSTANDER],
+            routed,
+            **use_case_ports(net.stores[BYSTANDER]),
+        )
     )
 
     assert verdict.disposition is HandlerDisposition.REFUSED

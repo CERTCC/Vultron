@@ -24,6 +24,7 @@ import pytest
 from test.support.act_runner import run_in_act
 from test.support.objects import authored_at, make
 from test.support.trigger_results import activity_of
+from test.support.use_case_ports import use_case_ports
 from vultron.adapters.driven.clock import SystemClock
 from vultron.adapters.driven.datalayer_sqlite import (
     SqliteDataLayer,
@@ -106,6 +107,7 @@ class _Fixture:
                 ),
                 trigger_activity=TriggerActivityAdapter(store),
                 clock=SystemClock(),
+                **use_case_ports(store),
             )
         )
 

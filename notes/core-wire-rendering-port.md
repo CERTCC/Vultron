@@ -8,7 +8,7 @@ description: >
   instead. Under ADR-0211 the port is the `CoreObject`'s own `by_alias` dump;
   core logic never dumps `by_alias` itself (ARCH-20-001, empty baseline in
   `test_core_by_alias_dumps.py`), and every received use case and trigger is
-  given the port. Also: why `extra="forbid"` is the only guard for dropped flat
+  given the port as a required argument. Also: why `extra="forbid"` is the only guard for dropped flat
   fields, why persisted rows are unaffected, and why no wire class subclasses a
   core root.
 related_specs:
@@ -20,6 +20,7 @@ related_specs:
     CLP-07-013, CLP-07-020, CLP-09-002)
   - status-dimension-objects.yaml (SDO-03-003, SDO-03-005, SDO-03-008, SDO-03-009)
   - datalayer.yaml (DL-05-001)
+  - handler-protocol.yaml (HP-01-001)
   - sync-ledger-replication.yaml (SYNC-02-003)
 related_notes:
   - notes/wire-core-boundary.md
@@ -69,15 +70,19 @@ A driven port, per ARCH-01-004 and the `SyncActivityPort` precedent.
   `alias_generator=to_camel`, `@context` from its `by_alias` serializer, in
   exactly one place (VM-10).
 - **Injection**: `BTBridge(wire_render_port=...)` publishes it to the blackboard,
-  as `sync_port` is. A `DataLayerActionWithPorts` node calls
-  `_require_wire_render_port()`, which raises `VultronWiringError` if absent.
+  as `sync_port` is. A node that renders declares `WIRE_RENDER_PORT_INPUT`
+  (required) and reads it with `read_wire_render_port()` in `initialise()`
+  (BTND-03-011); it never checks for
+  the port by hand (`helpers/ports_base.py`, #4187).
 - **Reach**: every received use case gets the port, because a received tree may
   write and commit records the CASE_MANAGER authors (CLP-07-013). The inbox
   dispatcher wraps each port factory with `with_received_baseline_ports()`
   (`inbox_port_factories.py`), which also supplies `SyncActivityPort`
   (SYNC-02-003). Triggers get it through `RegistryTriggerDispatcher` and
-  `SvcBTTriggerBase` (#3930). A use case without one fails closed at its first
-  commit.
+  `SvcBTTriggerBase` (#3930). Both ports are required keyword arguments of
+  every received use case and BT trigger, never `X | None` (HP-01-001,
+  ARCH-10-001), so pyright refuses a construction without them; a test passes
+  `**use_case_ports(dl)` (`test/support/use_case_ports.py`).
 
 `render()` raises `VultronValidationError` only when the object is not a
 `CoreObject` (a bare `CoreRecord` has no AS2 spelling, ARCH-20-003). **Never add a

@@ -32,6 +32,7 @@ from test.support.misrouted_invite import readdressed
 from test.support.objects import authored_at, make
 from test.support.owner_decision import SEEDED_PROPOSAL_ID
 from test.support.received import MakePayload, assert_held_only_as_received
+from test.support.use_case_ports import use_case_ports
 from vultron.adapters.driven.clock import SystemClock
 from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.adapters.driven.sync_activity_adapter import SyncActivityAdapter
@@ -136,7 +137,10 @@ class TestEmbargoProposalLifecycle:
 
         result = run_in_act(
             InviteToEmbargoOnCaseReceivedUseCase(
-                dl, event, trigger_activity=TriggerActivityAdapter(dl)
+                dl,
+                event,
+                trigger_activity=TriggerActivityAdapter(dl),
+                **use_case_ports(dl),
             )
         )
         assert result.disposition is HandlerDisposition.APPLIED
@@ -487,9 +491,12 @@ class TestEmbargoProposalLifecycle:
         # identity and applying the message to a scratch store (ARCH-15-001).
         # Unreachable in production: the inbox adapter always sets
         # receiving_actor_id, and a real DataLayer always knows its own actor.
+        dl = MagicMock()
         with pytest.raises(VultronValidationError, match="receiving actor"):
             run_in_act(
-                RejectInviteToEmbargoOnCaseReceivedUseCase(MagicMock(), event)
+                RejectInviteToEmbargoOnCaseReceivedUseCase(
+                    dl, event, **use_case_ports(dl)
+                )
             )
 
     def test_evaluate_embargo_raises_invalid_state_transition_when_em_state_invalid(
@@ -579,6 +586,7 @@ class TestEmbargoProposalLifecycle:
                     request,
                     trigger_activity=TriggerActivityAdapter(dl),
                     clock=SystemClock(),
+                    **use_case_ports(dl),
                 )
             )
 
@@ -713,7 +721,11 @@ class TestInviteToEmbargoReceivedPxaGuard:
         )
 
         event = make_payload(proposal, receiving_actor_id=self.COORD_ID, at=dl)
-        result = run_in_act(InviteToEmbargoOnCaseReceivedUseCase(dl, event))
+        result = run_in_act(
+            InviteToEmbargoOnCaseReceivedUseCase(
+                dl, event, **use_case_ports(dl)
+            )
+        )
         assert result.disposition is HandlerDisposition.REFUSED
         assert "EMB-01-002" in (result.reason or "")
 
@@ -751,7 +763,10 @@ class TestInviteToEmbargoReceivedPxaGuard:
         event = make_payload(proposal, receiving_actor_id=self.COORD_ID, at=dl)
         result = run_in_act(
             InviteToEmbargoOnCaseReceivedUseCase(
-                dl, event, trigger_activity=trigger_activity
+                dl,
+                event,
+                trigger_activity=trigger_activity,
+                **use_case_ports(dl),
             )
         )
         assert result.disposition is HandlerDisposition.REFUSED
@@ -799,7 +814,10 @@ class TestInviteToEmbargoReceivedPxaGuard:
         event = make_payload(proposal, receiving_actor_id=self.COORD_ID, at=dl)
         result = run_in_act(
             InviteToEmbargoOnCaseReceivedUseCase(
-                dl, event, trigger_activity=TriggerActivityAdapter(dl)
+                dl,
+                event,
+                trigger_activity=TriggerActivityAdapter(dl),
+                **use_case_ports(dl),
             )
         )
 
@@ -934,7 +952,9 @@ class TestAcceptInviteToEmbargoReceivedPxaGuard:
         )
         event = make_payload(accept, receiving_actor_id=self.COORD_ID, at=dl)
         result = run_in_act(
-            AcceptInviteToEmbargoOnCaseReceivedUseCase(dl, event)
+            AcceptInviteToEmbargoOnCaseReceivedUseCase(
+                dl, event, **use_case_ports(dl)
+            )
         )
         assert result.disposition is HandlerDisposition.REFUSED
         assert "EMB-02-004" in (result.reason or "")
@@ -976,7 +996,10 @@ class TestAcceptInviteToEmbargoReceivedPxaGuard:
         event = make_payload(accept, receiving_actor_id=self.COORD_ID, at=dl)
         result = run_in_act(
             AcceptInviteToEmbargoOnCaseReceivedUseCase(
-                dl, event, trigger_activity=trigger_activity
+                dl,
+                event,
+                trigger_activity=trigger_activity,
+                **use_case_ports(dl),
             )
         )
         assert result.disposition is HandlerDisposition.REFUSED
@@ -1101,7 +1124,10 @@ class TestPxaRejectionAttribution:
         )
         run_in_act(
             InviteToEmbargoOnCaseReceivedUseCase(
-                dl, event, trigger_activity=TriggerActivityAdapter(dl)
+                dl,
+                event,
+                trigger_activity=TriggerActivityAdapter(dl),
+                **use_case_ports(dl),
             )
         )
 
@@ -1137,7 +1163,10 @@ class TestPxaRejectionAttribution:
         )
         result = run_in_act(
             InviteToEmbargoOnCaseReceivedUseCase(
-                dl, event, trigger_activity=TriggerActivityAdapter(dl)
+                dl,
+                event,
+                trigger_activity=TriggerActivityAdapter(dl),
+                **use_case_ports(dl),
             )
         )
 
@@ -1187,7 +1216,10 @@ class TestPxaRejectionAttribution:
         )
         run_in_act(
             AcceptInviteToEmbargoOnCaseReceivedUseCase(
-                dl, event, trigger_activity=TriggerActivityAdapter(dl)
+                dl,
+                event,
+                trigger_activity=TriggerActivityAdapter(dl),
+                **use_case_ports(dl),
             )
         )
 

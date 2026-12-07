@@ -40,12 +40,14 @@ from test.support.ledger_rebuild import run_use_case
 from test.support.objects import authored_at, make
 from test.support.received import received_event
 from test.support.signing import signed_body
+from test.support.use_case_ports import use_case_ports
 from vultron.adapters.driven.clock import SystemClock
 from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.adapters.driven.sync_activity_adapter import SyncActivityAdapter
 from vultron.adapters.driven.trigger_activity_adapter import (
     TriggerActivityAdapter,
 )
+from vultron.adapters.driven.wire_render.as2 import As2WireRenderAdapter
 from vultron.adapters.driving.fastapi.inbox_handler import make_dispatcher
 from vultron.adapters.driving.fastapi.inbox_orchestration import (
     FastAPIDispatchAdapter,
@@ -196,6 +198,7 @@ def test_case_manager_does_not_ledger_a_divergence_fault() -> None:
                 CreateProcessingFaultReceivedEvent,
                 received_event(activity, at=dl),
             ),
+            **use_case_ports(dl),
         )
     )
 
@@ -230,6 +233,7 @@ def test_case_diverged_fault_from_a_non_participant_is_refused() -> None:
                 CreateProcessingFaultReceivedEvent,
                 received_event(activity, at=dl),
             ),
+            **use_case_ports(dl),
         )
     )
 
@@ -367,6 +371,7 @@ def _announce(
                 received_event(activity, receiving_actor_id=receiver, at=dl),
             ),
             sync_port=SyncActivityAdapter(dl) if with_sync_port else None,
+            wire_render_port=As2WireRenderAdapter(),
         )
     )
 
@@ -423,6 +428,7 @@ def test_a_copy_behind_the_replica_chain_is_skipped() -> None:
                 AnnounceVulnerabilityCaseReceivedEvent,
                 received_event(activity, at=dl),
             ),
+            **use_case_ports(dl),
         )
     )
 

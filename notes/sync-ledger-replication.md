@@ -229,24 +229,26 @@ again from the receipt stub, and the gap would never fill. Stop a duplicate by
 not sending it, as above and as the position answer does for an activity already
 judged in order (SYNC-18-007, SYNC-21-018).
 
-## A Missing Sync Port Is a Wiring Fault
+## The Sync Port Is a Required Argument
 
-`SendLogEntryToEachNode` (`sync/nodes/fanout.py`), the reject sender and the
-replay sender raise `VultronWiringError` when `/sync_port` is absent, and
-`RequireSyncPortNode` (`port_guard.py`) raises before any entry is minted. A
-committed entry that is never announced breaks SYNC-02-003; skipping and
-reporting success masks a delivery failure (BT-14-001, #4113).
+Every received use case and BT-backed trigger takes `sync_port` as a required
+keyword argument, never `X | None` (HP-01-001, ARCH-10-001, #4187). A committed
+entry that is never announced breaks SYNC-02-003, so the port must reach every
+commit; the type makes pyright refuse a construction that leaves it out.
 
-**Rule**: wherever a ledger commit can run, the sync port must reach it.
+**Rule**: a node that sends through the port declares `SYNC_PORT_INPUT`
+(required) and reads it with `read_sync_port()` in `initialise()`
+(BTND-03-011). No node checks for the port by hand; a hand-built tree without
+it raises `NoDataAvailable`, an internal error.
 
 - The inbox dispatcher gives every semantic the port via
   `with_received_baseline_ports()` (`inbox_port_factories.py`).
-- Every received use case passes it to the `BTBridge` constructor, never as an
-  `execute_with_setup` kwarg
-  (`test/architecture/test_received_use_cases_fan_out_commits.py`).
-- Tests that reach a commit inject `SyncActivityAdapter(dl)`, or
-  `MagicMock(spec=SyncActivityPort)` when not about fan-out. `BTTestScenario`
-  injects the real adapter.
+- Every received use case passes it to the `BTBridge` constructor through
+  `run_received_tree`, which requires it, never as an `execute_with_setup`
+  kwarg (`test/architecture/test_use_cases_require_ports.py`).
+- Tests that build a use case pass `**use_case_ports(dl)`
+  (`test/support/use_case_ports.py`), or `MagicMock(spec=SyncActivityPort)`
+  when not about fan-out. `BTTestScenario` injects the real adapter.
 
 A missing port inside a nested commit is re-raised by `CommitCaseLedgerEntryNode`
 as `VultronBTInternalError`, so the handler raises instead of reporting `REFUSED`
