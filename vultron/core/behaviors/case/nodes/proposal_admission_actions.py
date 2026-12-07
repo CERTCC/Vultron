@@ -46,7 +46,7 @@ from vultron.core.models.case_proposal_decline import (
     CaseProposalDeclineRecord,
 )
 from vultron.core.ports.datalayer import DataLayer
-from vultron.errors import VultronValidationError
+from vultron.errors import VultronValidationError, VultronWiringError
 
 logger = logging.getLogger(__name__)
 
@@ -182,8 +182,10 @@ class RecordProposalDeclineNode(DataLayerActionWithPorts):
     *no* can never become a reasonless permanent decline.
 
     Raises:
-        ValueError: At build, when neither or both of *reason* and
-            *reason_key* are given.
+        VultronWiringError: At build, when neither or both of *reason* and
+            *reason_key* are given; at tick, when *reason_key* holds no
+            reason.  Both are composition faults, so ``BTBridge`` reports
+            the run as an internal error and nothing is recorded.
     """
 
     INPUT_PORTS: dict[str, PortInformation] = {
@@ -201,7 +203,7 @@ class RecordProposalDeclineNode(DataLayerActionWithPorts):
     ) -> None:
         super().__init__(name=name or self.__class__.__name__)
         if (reason is None) == (reason_key is None):
-            raise ValueError(
+            raise VultronWiringError(
                 f"{self.name}: a decline states its reason as a fixed reason"
                 " or the key a call-out seam writes it to, exactly one of"
                 f" the two; got reason={reason!r}, reason_key={reason_key!r}"
@@ -222,7 +224,7 @@ class RecordProposalDeclineNode(DataLayerActionWithPorts):
             return self._reason
         reason = self._try_get_input(_DECLINE_REASON_PORT)
         if not isinstance(reason, str) or not reason:
-            raise RuntimeError(
+            raise VultronWiringError(
                 f"{self.name}: no decline reason for '{self._proposal_id}';"
                 " the admission decision did not answer no, so the decline"
                 " cannot be recorded; failing the tree rather than admitting"

@@ -825,7 +825,7 @@ class TestADeclineWithNoReasonFailsTheTree:
     def test_a_decline_takes_exactly_one_reason_source(
         self, sources: dict[str, str]
     ) -> None:
-        with pytest.raises(ValueError, match="exactly one"):
+        with pytest.raises(VultronWiringError, match="exactly one"):
             RecordProposalDeclineNode(
                 proposal_id=_PROPOSAL_URI, proposer_uri=_VENDOR_URI, **sources
             )

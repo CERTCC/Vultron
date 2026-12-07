@@ -11,6 +11,7 @@ description: >
   canonical case in exchange demos.
 related_specs:
   - specs/case-proposal.yaml
+  - specs/behavior-tree-integration.yaml
   - specs/multi-actor-demo.yaml
   - specs/configuration.yaml
   - specs/case-management.yaml
@@ -70,7 +71,8 @@ The service decides at one call-out point, `EvaluateCaseProposal` (Evaluator,
 `CaseProposalCallOutBundle`). The DETERMINISTIC default admits (BT-23-011). The adapter
 injects the bundle in `inbox_port_factories._case_proposal_port_factory`, so the seam
 is reachable in production, not only in tests. Four invariants keep a refusal safe;
-the general form of each is in [bt-pitfalls](bt-pitfalls.md).
+the general form of the first three is in [bt-pitfalls](bt-pitfalls.md), and of the
+fourth in [call-out-configuration](call-out-configuration.md).
 
 1. **A failed refusal fails the tree.** `RecordProposalDeclineNode` and
    `EmitRejectCaseProposalNode` run in one `RefusalActTransaction`, which rolls both
