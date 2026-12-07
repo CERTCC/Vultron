@@ -25,20 +25,27 @@ from typing import NamedTuple
 
 import pytest
 
+from test.measure.baselines.walk_steps import active_start
 from vultron.core.states.cs import CS_d, CS_vf
-from vultron.core.states.cs_invariants import CSEvent, cs_from_dimensions
-from vultron.core.states.em import EM, EM_EMBARGO_ACTIVE
+from vultron.core.states.cs_invariants import (
+    CSEvent,
+    cs_from_dimensions,
+    cs_happened_events,
+)
+from vultron.core.states.em import EM_EMBARGO_ACTIVE
 from vultron.measure.baselines.desiderata import (
     JOINT_TO_CS,
     ORIGINAL,
     Desideratum,
     ModelName,
+    desideratum_by_notation,
 )
 from vultron.measure.baselines.joint import (
     ONE_VENDOR_MODEL,
     TWO_VENDOR_MODEL,
     Event,
     EventKind,
+    JointModel,
     JointState,
 )
 from vultron.measure.baselines.walk import (
@@ -123,39 +130,42 @@ def _kept(before: Event, after: Event) -> OrderingQuery[Event]:
     return OrderingQuery((Ordering(before, after),), frozenset({_EX_OWN}))
 
 
-def _start_active(
-    prefix: WalkPrefix[JointState, Event],
-) -> Step[JointState, Event]:
-    """The step that starts the embargo as ``ACTIVE`` from *prefix*."""
-    (step,) = [
-        s
-        for s in ONE_VENDOR_MODEL.steps(prefix.state)
-        if s.event == _E and s.state.em is EM.ACTIVE
-    ]
-    return step
-
-
 def _happened(state: JointState, event: CSEvent) -> bool:
     """Whether vendor 1's case-state *event* has occurred in *state*."""
     vendor = state.vendors[0]
-    projection = cs_from_dimensions(vendor.vf, vendor.d, state.pxa)
-    return projection.name["VFDPXA".index(event.value)].isupper()
+    return event in cs_happened_events(
+        cs_from_dimensions(vendor.vf, vendor.d, state.pxa)
+    )
 
 
 def _open_prefixes(
-    desideratum: Desideratum,
+    model: JointModel, before: CSEvent, after: CSEvent
 ) -> list[WalkPrefix[JointState, Event]]:
-    """A prefix at each reachable one-vendor state where neither ordered event has occurred.
+    """A prefix at each reachable state of *model* where vendor 1 has neither event yet.
 
     The history is empty, which is exact there: the query remembers only
     its ordered events, and neither has occurred.
     """
-    (order,) = desideratum.query.orderings
-    events = (JOINT_TO_CS[order.before], JOINT_TO_CS[order.after])
     return [
         WalkPrefix(state)
-        for state in reachable_states(ONE_VENDOR_MODEL)
-        if not any(_happened(state, e) for e in events)
+        for state in reachable_states(model)
+        if not (_happened(state, before) or _happened(state, after))
+    ]
+
+
+def _embargo_changes(
+    model: JointModel,
+    query: OrderingQuery[Event],
+    before: CSEvent,
+    after: CSEvent,
+) -> list[Fraction | None]:
+    """The change of *query* from each embargo step at each open prefix of *model*."""
+    values = ChanceValues(model, query)
+    return [
+        values.change(prefix, step)
+        for prefix in _open_prefixes(model, before, after)
+        for step in model.steps(prefix.state)
+        if step.event.kind in _EM_KINDS
     ]
 
 
@@ -164,10 +174,8 @@ def test_happened_reads_the_vendor_projection() -> None:
     prefix = replay(ONE_VENDOR_MODEL, _FIX_READY)
     assert prefix.state.vendors[0].vf is CS_vf.VF
     assert prefix.state.vendors[0].d is CS_d.d
-    assert _happened(prefix.state, CSEvent.V)
-    assert _happened(prefix.state, CSEvent.F)
-    assert not _happened(prefix.state, CSEvent.D)
-    assert not _happened(prefix.state, CSEvent.P)
+    happened = {e for e in CSEvent if _happened(prefix.state, e)}
+    assert happened == {CSEvent.V, CSEvent.F}
 
 
 @pytest.mark.parametrize(
@@ -181,67 +189,72 @@ def test_no_embargo_step_changes_a_case_state_ordering(
     The embargo never changes which vendor or public steps are allowed, so
     it never changes their chance.
     """
-    values = ChanceValues(ONE_VENDOR_MODEL, desideratum.query)
-    checked = 0
-    for prefix in _open_prefixes(desideratum):
-        for step in ONE_VENDOR_MODEL.steps(prefix.state):
-            if step.event.kind in _EM_KINDS:
-                checked += 1
-                assert values.change(prefix, step) == 0, (prefix, step)
-    assert checked > 0
+    (order,) = desideratum.query.orderings
+    changes = _embargo_changes(
+        ONE_VENDOR_MODEL,
+        desideratum.query,
+        JOINT_TO_CS[order.before],
+        JOINT_TO_CS[order.after],
+    )
+    assert changes
+    assert set(changes) == {0}
 
 
 def test_no_embargo_step_changes_d_before_p_for_two_vendors() -> None:
     """The two-vendor model gives each embargo step a change of zero in ``D_1 ≺ P``."""
-    values = ChanceValues(TWO_VENDOR_MODEL, ordering(_D, _P))
-    checked = 0
-    for state in reachable_states(TWO_VENDOR_MODEL):
-        if _happened(state, CSEvent.D) or _happened(state, CSEvent.P):
-            continue
-        for step in TWO_VENDOR_MODEL.steps(state):
-            if step.event.kind in _EM_KINDS:
-                checked += 1
-                assert values.change(WalkPrefix(state), step) == 0, (
-                    state,
-                    step,
-                )
-    assert checked > 0
+    changes = _embargo_changes(
+        TWO_VENDOR_MODEL, ordering(_D, _P), CSEvent.D, CSEvent.P
+    )
+    assert changes
+    assert set(changes) == {0}
 
 
-def test_move_advice_reads_d_before_p_from_a_model_with_no_embargo() -> None:
-    """``D ≺ P`` takes its chance from the six-event model, which has no embargo."""
-    (d_before_p,) = [
-        d for d in ORIGINAL if d.query.orderings == (Ordering(_D, _P),)
-    ]
-    assert d_before_p.model is ModelName.CASE_STATE
+def test_case_advice_reads_d_before_p_from_a_model_with_no_embargo() -> None:
+    """``D ≺ P`` takes its chance from the six-event model, which has no embargo.
+
+    The report-handling desiderata of the end part take theirs from the
+    one-vendor model, which has the embargo.
+    """
+    assert (
+        desideratum_by_notation(r"$\evD \prec \evP$").model
+        is ModelName.CASE_STATE
+    )
+    assert (
+        desideratum_by_notation(r"$\evAc_i \prec \evP$").model
+        is ModelName.ONE_VENDOR
+    )
 
 
 @pytest.mark.parametrize(
-    ("history", "plain", "kept"),
+    ("history", "rejected_value", "kept_value"),
     [
         (_FIX_READY, Fraction(1, 3), Fraction(4, 9)),
         (_FIX_NOT_READY, Fraction(1, 9), Fraction(1, 6)),
     ],
     ids=["fix ready", "fix not ready"],
 )
-def test_a_kept_embargo_protects_d_before_p(
-    history: tuple[Event, ...], plain: Fraction, kept: Fraction
+def test_starting_and_keeping_the_embargo_beats_rejecting_it(
+    history: tuple[Event, ...], rejected_value: Fraction, kept_value: Fraction
 ) -> None:
-    """Read among the walks that keep it, an embargo start raises ``D ≺ P``.
+    """``D ≺ P`` if the embargo starts and is kept, against if it is rejected.
 
-    Unread that way, starting the embargo and rejecting it give the same
-    value.  The walk keeps the embargo one time in five.
+    Without the condition, starting the embargo and rejecting it give the
+    same value.  After the start, the walk keeps the embargo one time in five.
     """
     prefix = replay(ONE_VENDOR_MODEL, history)
-    started = prefix.then(_start_active(prefix))
+    started = prefix.then(active_start(ONE_VENDOR_MODEL, prefix.state))
     rejected = prefix.then(
         next(s for s in ONE_VENDOR_MODEL.steps(prefix.state) if s.event == _ER)
     )
     values = ChanceValues(ONE_VENDOR_MODEL, ordering(_D, _P))
-    assert values.at(started) == values.at(rejected) == plain
+    assert values.at(rejected) == rejected_value
+    assert values.at(started) == rejected_value
 
     reading = ChanceValues(ONE_VENDOR_MODEL, _kept(_D, _P)).reading(started)
-    assert reading.value == kept
+    assert reading.value == kept_value
+    kept, plain = reading.value, values.at(rejected)
+    assert kept is not None
+    assert plain is not None
     assert kept > plain
     assert reading.entered == Fraction(1, 5)
 
@@ -256,7 +269,7 @@ def test_a_revision_buys_nothing_even_when_the_embargo_is_kept(
 ) -> None:
     """The walk has no clock, so a revision cannot give the vendor more time."""
     prefix = replay(ONE_VENDOR_MODEL, _FIX_NOT_READY)
-    active = prefix.then(_start_active(prefix))
+    active = prefix.then(active_start(ONE_VENDOR_MODEL, prefix.state))
     assert ChanceValues(ONE_VENDOR_MODEL, query).change(active, _RP) == 0
 
 
@@ -274,7 +287,9 @@ def test_a_slowed_publication_credits_the_embargo() -> None:
     """
     model = _SlowedPublication(2)
     prefix = _slowed_prefix(_FIX_READY)
-    plain_start = _start_active(replay(ONE_VENDOR_MODEL, _FIX_READY))
+    plain_start = active_start(
+        ONE_VENDOR_MODEL, replay(ONE_VENDOR_MODEL, _FIX_READY).state
+    )
     start = Step(plain_start.event, _Tagged(plain_start.state, 0))
     values = ChanceValues(model, ordering(_D, _P))
     assert values.change(prefix, start) == Fraction(4, 187)
@@ -297,8 +312,8 @@ def test_a_slowed_publication_raises_the_kept_embargo_baseline(
     assert frequency(model, ordering(_EX_OWN, _P)) == baseline
 
 
-def test_a_slowed_publication_leaves_e_before_p_alone() -> None:
+@pytest.mark.parametrize("slowdown", [1, 2, 4])
+def test_a_slowed_publication_leaves_e_before_p_alone(slowdown: int) -> None:
     """Before an embargo starts, nothing is slowed, so ``E ≺ P`` keeps its baseline."""
-    assert frequency(_SlowedPublication(2), ordering(_E, _P)) == frequency(
-        ONE_VENDOR_MODEL, ordering(_E, _P)
-    )
+    model = _SlowedPublication(slowdown)
+    assert frequency(model, ordering(_E, _P)) == Fraction(2, 23)

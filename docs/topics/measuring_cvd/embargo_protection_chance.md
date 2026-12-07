@@ -32,7 +32,15 @@ At each step of the walk, each step that the rules allow is equally likely.
 Thus an active embargo does not make public awareness ($\evP$) less likely.
 
 [ADR-0200](../../adr/0200-move-advice-puts-moves-in-bands-by-outcome-shift-not-by-one-case-score.md) puts the options of a case in bands by their outcome shifts.
-In the option-bands spike, a proposed revision of an active embargo has a shift of zero for every vendor.
+This is case advice.
+Each option has two parts for each vendor.
+The end part holds the fix desiderata, such as $\evD \prec \evP$, and the report-handling desiderata.
+The embargo part holds the embargo desiderata, such as $\evE \prec \evP$.
+The embargo part sets the band only when each end part is zero.
+
+In the option-bands spike, an embargo proposal gets a positive embargo part, so case advice puts it in the harm-free band.
+But an embargo option does not change the fix desiderata of the end part.
+In the same spike, a proposed revision of an active embargo has a shift of zero in both parts, for every vendor.
 Thus the bands mark an embargo extension as unhelpful, when a vendor's fix is not ready.
 An analyst expects the extension to help, because it gives the vendor more time.
 
@@ -58,6 +66,7 @@ The number $k$ is its slowdown, and $k = 1$ is the indifference walk.
 In the kept reading, the embargo ends on its own terms.
 Thus no public awareness occurs while the embargo is active.
 The walks that the kept reading counts are the walks in which $\evExOwn \prec \evP$ holds.
+The kept reading compares two plans from one point of the case: start the embargo and keep it, or reject the embargo.
 
 ---
 
@@ -66,12 +75,22 @@ The walks that the kept reading counts are the walks in which $\evExOwn \prec \e
 Each row starts from one vendor whose report is accepted, with an embargo proposed.
 The "change" is the value of $\evD \prec \evP$ after the option, minus its value before the option.
 
-| Start | Option | Indifference walk | Slowed walk, $k = 2$ | Kept reading |
-|---|---|---|---|---|
-| Fix ready | Start the embargo | change 0 | change $+4/187$ | 1/3 becomes 4/9 |
-| Fix ready | Reject the embargo | change 0 | change $-4/561$ | (no embargo to keep) |
-| Fix not ready | Start the embargo | change 0 | not computed | 1/9 becomes 1/6 |
-| Fix not ready, embargo active | Propose a revision | change 0 | not computed | change 0 |
+| Start | Option | Indifference walk | Slowed walk, $k = 2$ |
+|---|---|---|---|
+| Fix ready | Start the embargo | change 0 | change $+4/187$ |
+| Fix ready | Reject the embargo | change 0 | change $-4/561$ |
+| Fix not ready | Start the embargo | change 0 | not computed |
+| Fix not ready, embargo active | Propose a revision | change 0 | not computed |
+
+The kept reading gives the value of $\evD \prec \evP$ for each of the two plans:
+
+| Start | Reject the embargo | Start the embargo and keep it |
+|---|---|---|
+| Fix ready | 1/3 | 4/9 |
+| Fix not ready | 1/9 | 1/6 |
+
+Without the condition, the value after the start is the same as the value after the rejection: 1/3 when the fix is ready, and 1/9 when it is not.
+After the start, the indifference walk keeps the embargo in one walk of five.
 
 The baselines of two embargo desiderata, from the start of the walk:
 
@@ -124,7 +143,11 @@ The one-vendor model already follows this principle: no rule that the protocol s
 Rule 2 of ADR-0182 takes each desideratum's chance from the smallest model that holds its events.
 $\evD \prec \evP$ is one of the twelve case-state desiderata, so its model is the six-event model.
 The six-event model has no embargo.
-Thus no change to the embargo in the one-vendor model changes the outcome shifts that move advice reads for $\evD \prec \evP$.
+Thus no change to the embargo in the one-vendor model changes the outcome shifts that case advice reads for the twelve case-state desiderata.
+
+The report-handling desiderata of the end part are different.
+They take their chance from the one-vendor model, which has the embargo.
+Thus a slowdown would change their shifts too, and the reasons above apply to them.
 
 ### The walk has no clock
 
@@ -138,26 +161,29 @@ Thus no walk over orderings can show that an extension helps, kept or not.
 ## What the walk can show
 
 The kept reading shows the protection without a new number and without a new baseline.
-When the fix is ready, an embargo start raises $\evD \prec \evP$ from 1/3 to 4/9, among the walks that keep the embargo.
-When the fix is not ready, it raises $\evD \prec \evP$ from 1/9 to 1/6.
+When the fix is ready, the plan "start the embargo and keep it" gives $\evD \prec \evP$ the value 4/9.
+The plan "reject the embargo" gives it 1/3.
+When the fix is not ready, the two plans give 1/6 and 1/9.
 
 The kept reading is not a chance baseline.
 It is a chance value with a stated condition: the parties keep the embargo.
 The condition is the skill, and the condition has a name.
-After an embargo starts in these two states, the indifference walk keeps it in one walk of five.
-Thus the measure of $\evExOwn \prec \evP$ stays as it is.
+The kept reading changes no baseline, so the baseline of $\evExOwn \prec \evP$ stays 2/115.
 
 ---
 
-## Recommendation for move advice
+## Recommendation for case advice
+
+Case advice is a practical guide.
+It answers this question for the analyst: from where the case is now, which options align with more desiderata met, and with desiderata of higher quality?
 
 1. Keep the indifference walk as the one chance model.
    Do not slow public awareness under an embargo.
 2. Keep the option bands as they are.
    The bands compare options with chance, and chance does not see the protection.
-3. If an analyst needs to see the protection, show the kept reading beside the bands, with its condition.
-   For example: "If the embargo is kept, $\evD \prec \evP$ is 4/9, not 1/3."
-   The kept reading must not set a band, because it is not a shift from chance.
+3. Show the kept reading beside the bands, with its condition, so that the analyst sees what an embargo option serves.
+   For example: "If the embargo is started and kept, $\evD \prec \evP$ is 4/9. If the embargo is rejected, it is 1/3."
+   The kept reading does not set a band, because it is not a shift from chance.
 4. An extension needs a model with time.
    No walk over orderings can give an extension a value.
 
