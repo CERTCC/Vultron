@@ -47,6 +47,8 @@ from vultron.core.models.case import VulnerabilityCase
 ACTOR_ID = "https://example.org/actors/vendor"
 CASE_ID = "https://example.org/cases/case-001"
 PARTICIPANT_ID = "https://example.org/participants/p-001"
+PARTICIPANT_A = "https://example.org/actors/participant-a"
+PARTICIPANT_B = "https://example.org/actors/participant-b"
 
 
 # ---------------------------------------------------------------------------
@@ -187,7 +189,24 @@ class TestBroadcastCaseUpdateNodePorts:
         def _refuse(*_args: object, **_kwargs: object) -> None:
             raise VultronRefusalError("report not in this store")
 
-        monkeypatch.setattr(update_nodes, "broadcast_case_update", _refuse)
+        # Two recipients, the second refused: neither is announced, since
+        # every Announce is built before any is queued (ADR-0232).
+        built: list[str] = []
+
+        def _build_to(_node: object, recipient: str) -> tuple[str, str]:
+            if built:
+                _refuse()
+            built.append(recipient)
+            return f"urn:uuid:announce-{len(built)}", ""
+
+        monkeypatch.setattr(
+            update_nodes,
+            "case_content_recipients",
+            lambda *_a, **_k: [PARTICIPANT_A, PARTICIPANT_B],
+        )
+        monkeypatch.setattr(
+            update_nodes.BroadcastCaseUpdateNode, "_build_to", _build_to
+        )
         bt_scenario.seed(
             make(
                 VulnerabilityCase,
@@ -203,7 +222,5 @@ class TestBroadcastCaseUpdateNodePorts:
             excluded_actor_ids=set(),
         )
 
-        bt_scenario.assert_failure(
-            result, reason=f"could not broadcast case '{CASE_ID}'"
-        )
+        bt_scenario.assert_failure(result, reason="report not in this store")
         assert bt_scenario.dl.outbox_list() == [], "nothing was announced"

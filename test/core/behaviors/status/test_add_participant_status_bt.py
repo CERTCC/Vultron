@@ -698,6 +698,7 @@ class TestAppendParticipantStatusSubtree:
         result = run_tree(populated_bridge, tree=tree, actor_id=ACTOR_ID)
         assert result.status == Status.FAILURE
 
+    @pytest.mark.spec("CM-04-007")
     def test_terminal_closed_duplicate_is_rejected_and_not_appended(
         self,
         populated_dl: SqliteDataLayer,

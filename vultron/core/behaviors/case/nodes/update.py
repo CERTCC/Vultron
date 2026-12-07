@@ -19,18 +19,19 @@ from __future__ import annotations
 
 from py_trees.common import Status
 
-from vultron.core.behaviors.case.update_support import (
-    broadcast_case_update,
-    find_excluded_actor_ids,
-)
-from vultron.core.behaviors.emit_capable import EmitCapable
+from vultron.core.behaviors.case.update_support import find_excluded_actor_ids
 from vultron.core.behaviors.helpers import (
-    DataLayerActionWithPorts,
     DataLayerConditionWithPorts,
     PortInformation,
 )
+from vultron.core.behaviors.helpers.emit import _EmitToEachRecipientBase
 from vultron.core.behaviors.received_request import ReceivedRequestInputMixin
-from vultron.errors import VultronRefusalError
+from vultron.core.models.activity_ids import derived_activity_id
+from vultron.core.models.case import VulnerabilityCase
+from vultron.core.participants.recipients import case_content_recipients
+
+#: The kind label of the derived case-copy ``Announce`` id (ID-04-004).
+CASE_UPDATE_ANNOUNCE_KIND = "case-update-announce"
 
 
 class CaptureCaseUpdateBroadcastExclusionsNode(DataLayerConditionWithPorts):
@@ -65,9 +66,9 @@ class CaptureCaseUpdateBroadcastExclusionsNode(DataLayerConditionWithPorts):
 
 
 class BroadcastCaseUpdateNode(
-    ReceivedRequestInputMixin, DataLayerActionWithPorts, EmitCapable
+    ReceivedRequestInputMixin, _EmitToEachRecipientBase
 ):
-    """Broadcast the updated case to eligible participants (CM-06-001).
+    """Send the updated case to each eligible participant (CM-06-001).
 
     MUST be wrapped in a ``CheckIsCaseManagerNode`` gate: only the case's
     ``CASE_MANAGER`` may announce canonical case state, and this node authors
@@ -75,14 +76,22 @@ class BroadcastCaseUpdateNode(
     places it in the factory's CASE_MANAGER-gated ``manager_effects``.  The
     ``Announce`` names the act it follows in its thread in ``inReplyTo``
     (RF-08-005, CM-24-023).
+
+    Every message is point to point (ADR-0232): each participant the shared
+    selection names (CM-10-004, CM-10-007) gets its own
+    ``Announce(VulnerabilityCase)``, addressed to it alone, with an id
+    derived from the act it follows and that participant
+    (:meth:`announce_id`).  A case with no eligible participant sends
+    nothing and succeeds.
     """
 
     def __init__(self, case_id: str, name: str | None = None) -> None:
         super().__init__(name=name or self.__class__.__name__)
         self.case_id = case_id
+        self._case: VulnerabilityCase | None = None
 
     INPUT_PORTS: dict[str, PortInformation] = {
-        **DataLayerActionWithPorts.INPUT_PORTS,
+        **_EmitToEachRecipientBase.INPUT_PORTS,
         "excluded_actor_ids": PortInformation(data_type=object, required=True),
     }
 
@@ -97,40 +106,73 @@ class BroadcastCaseUpdateNode(
         super().initialise()
         self.excluded_actor_ids: set = self.get_input("excluded_actor_ids")
 
+    @staticmethod
+    def announce_id(sender: str, cause: str, recipient: str) -> str:
+        """The id of *sender*'s case copy caused by *cause*, to *recipient*.
+
+        One ``Announce`` per sender, cause and participant (ID-04-004): a
+        re-run of the act rebuilds the same copy for each, so the outbox
+        queues each once (OX-06-002), and two CASE_MANAGERs announcing
+        after one act, across a handoff, never share an id.  *cause* is
+        the act the copy follows, or the act's instant when it follows none.
+        That fallback is stable only across a replay of the stored act, which
+        keeps its instant; every tree that runs this node today follows an
+        act, so none reaches it.
+        """
+        return derived_activity_id(
+            CASE_UPDATE_ANNOUNCE_KIND, sender, cause, recipient
+        )
+
     def update(self) -> Status:
         if (f := self._require_datalayer_and_actor()) is not None:
             return f
-        assert self.datalayer is not None
-        assert self.actor_id is not None
-
         case, failure = self._require_case(self.case_id)
         if failure is not None:
             return failure  # Regime 1: case must exist (ADR-0087)
-        if (f := self._require_factory()) is not None:
-            self.logger.error("%s: %s", self.name, self.feedback_message)
-            return f
-        assert self.trigger_activity_factory is not None
+        self._case = case
+        return super().update()
 
-        try:
-            broadcast_case_update(
-                self.datalayer,
-                self.case_id,
-                case,
-                self.actor_id,
-                self.trigger_activity_factory,
-                excluded_actor_ids=self.excluded_actor_ids,
-                in_reply_to=self._followed_act_id(),
-                at=self._require_act_instant(),
+    def _recipients(self) -> list[str]:
+        assert self.datalayer is not None
+        assert self._case is not None
+        return case_content_recipients(
+            self._case, self.datalayer, excluding=self.excluded_actor_ids
+        )
+
+    def _no_recipient(self) -> list[tuple[str, str]]:
+        self.logger.debug(
+            "%s: no eligible participants in case '%s' — nothing to announce",
+            self.name,
+            self.case_id,
+        )
+        return []
+
+    def _build_to(self, recipient: str) -> tuple[str, str]:
+        assert self.actor_id is not None
+        assert self.trigger_activity_factory is not None
+        followed = self._followed_act_id()
+        at = self._require_act_instant()
+        cause = followed if followed is not None else at.isoformat()
+        activity_id = (
+            self.trigger_activity_factory.announce_vulnerability_case(
+                case_id=self.case_id,
+                actor=self.actor_id,
+                context_id=self.case_id,
+                to=[recipient],
+                in_reply_to=followed,
+                at=at,
+                id_=self.announce_id(self.actor_id, cause, recipient),
             )
-        except VultronRefusalError as exc:
-            # The adapter refuses to build an Announce it cannot complete —
-            # e.g. a report the case names that this store does not hold
-            # (AKM-02-004).  That is a reported outcome of this node, not a
-            # fault in the service (BT-HELPER-01).
-            self.feedback_message = (
-                f"{self.name}: could not broadcast case '{self.case_id}':"
-                f" {exc}"
-            )
-            self.logger.warning("%s", self.feedback_message)
-            return Status.FAILURE
-        return Status.SUCCESS
+        )
+        # The port returns the id alone; no captured dict on this node, so
+        # the seam needs no body.
+        return activity_id, ""
+
+    def _on_success(self, activity_id: str, activity_blob: str) -> None:
+        self.logger.info(
+            "%s: CASE_MANAGER '%s' announced case '%s' as '%s' (CM-06-001)",
+            self.name,
+            self.actor_id,
+            self.case_id,
+            activity_id,
+        )

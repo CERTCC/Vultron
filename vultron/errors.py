@@ -355,6 +355,22 @@ class VultronOutboxToFieldMissingError(VultronError):
         super().__init__(message)
 
 
+class VultronOutboundAddressingError(VultronError):
+    """Raised when an outbound activity is not addressed to one actor alone.
+
+    Every message is point to point, with the CASE_MANAGER as the hub: an
+    outbound activity names one actor in ``to`` and nothing in ``cc``,
+    ``bto``, ``bcc`` or ``audience`` (ADR-0232, OX-08-005, OX-08-006).  A
+    message to several actors is several activities.  Raised where the
+    outbound body is sealed, before it can be queued; it is a defect of the
+    sender, never repaired.
+    """
+
+    def __init__(self, message: str, activity_id: str | None = None) -> None:
+        self.activity_id = activity_id
+        super().__init__(message)
+
+
 class VultronOutboxObjectIntegrityError(VultronError):
     """Raised when an outbound activity's object_ is a bare string URI or
     Link reference instead of the required inline domain object.
