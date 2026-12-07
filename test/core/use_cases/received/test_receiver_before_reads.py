@@ -145,4 +145,4 @@ def test_no_resolvable_receiver_raises_before_any_store_read(
 ) -> None:
     store = _UnreadableOwnerlessStore()
     with pytest.raises(VultronValidationError, match="receiving actor"):
-        run_in_act(use_case(store, request_, **use_case_ports(store)))
+        run_in_act(use_case(store, request_, **use_case_ports(store)))  # type: ignore[arg-type]

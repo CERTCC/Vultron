@@ -36,6 +36,8 @@ Usage::
 from typing import Any, Protocol
 
 from vultron.core.models.use_case_result import UseCaseResult
+from vultron.core.ports.sync_activity import SyncActivityPort
+from vultron.core.ports.wire_render import WireRenderPort
 
 
 class UseCase(Protocol):
@@ -45,6 +47,10 @@ class UseCase(Protocol):
 
     * Accept ``dl`` (a ``DataLayer``) and ``request`` (a domain event or
       trigger request model) in ``__init__`` and validate the request there.
+    * Take ``sync_port`` and ``wire_render_port`` as required keyword
+      arguments (HP-01-001). Every received use case and every
+      ``SvcBTTriggerBase`` subclass does; a trigger that runs no tree takes
+      no ports, so it is not this protocol's.
     * Return a ``UseCaseResult`` subtype from ``execute()`` (UCORG-05-001,
       UCORG-05-003): ``HandlerResult`` on the received side, reporting what
       the handler did with its activity. There is no fire-and-forget
@@ -54,6 +60,13 @@ class UseCase(Protocol):
 
     # Each use case narrows ``dl`` and ``request`` to its own port and event
     # type; a parameter is contravariant, so only ``Any`` admits them all.
-    def __init__(self, dl: Any, request: Any) -> None: ...  # noqa: ANN401
+    def __init__(
+        self,
+        dl: Any,  # noqa: ANN401
+        request: Any,  # noqa: ANN401
+        *,
+        sync_port: SyncActivityPort,
+        wire_render_port: WireRenderPort,
+    ) -> None: ...
 
     def execute(self) -> UseCaseResult: ...

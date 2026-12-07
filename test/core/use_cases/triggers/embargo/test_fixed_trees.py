@@ -146,7 +146,7 @@ def _built_tree(
         request,
         trigger_activity=object(),  # type: ignore[arg-type]
         clock=SystemClock(),
-        **use_case_ports(store),
+        **use_case_ports(store),  # type: ignore[arg-type]
     )
     use_case._at = datetime(2026, 12, 5, tzinfo=UTC)
     use_case._captured = {}
@@ -281,7 +281,7 @@ def test_only_an_answer_names_the_proposal_it_answers() -> None:
         requests[0],
         trigger_activity=object(),  # type: ignore[arg-type]
         clock=SystemClock(),
-        **use_case_ports(store),
+        **use_case_ports(store),  # type: ignore[arg-type]
     )
     with pytest.raises(VultronWiringError, match="accept or reject"):
         use_case._answering_requested_proposal(
@@ -300,7 +300,7 @@ def test_a_termination_built_with_no_embargo_found_is_a_wiring_fault() -> None:
         requests[0],
         trigger_activity=object(),  # type: ignore[arg-type]
         clock=SystemClock(),
-        **use_case_ports(store),
+        **use_case_ports(store),  # type: ignore[arg-type]
     )
     use_case._prepare()
     use_case._result_out = {

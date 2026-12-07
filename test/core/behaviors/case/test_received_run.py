@@ -957,7 +957,7 @@ def test_the_runner_raises_when_no_receiver_can_be_resolved() -> None:
             dl=receiver_dl,  # type: ignore[arg-type]
             request=_event(None),
             label="ProbeBT",
-            **use_case_ports(receiver_dl),
+            **use_case_ports(receiver_dl),  # type: ignore[arg-type]
         )
     assert probe.ticks == 0
 
@@ -1192,6 +1192,6 @@ def test_the_runner_raises_before_building_when_no_receiver_resolves() -> None:
             dl=receiver_dl,  # type: ignore[arg-type]
             request=_event(None),
             label="ProbeBT",
-            **use_case_ports(receiver_dl),
+            **use_case_ports(receiver_dl),  # type: ignore[arg-type]
         )
     assert built == []

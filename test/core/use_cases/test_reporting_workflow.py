@@ -106,7 +106,7 @@ def dl() -> Iterator[SqliteDataLayer]:
 def _call_use_case(
     activity: as_Activity,
     use_case_class: Callable[..., Any],
-    dl: SqliteDataLayer | None = None,
+    dl: SqliteDataLayer,
     expected: HandlerDisposition = HandlerDisposition.APPLIED,
 ) -> None:
     from test.support.received import received_event
