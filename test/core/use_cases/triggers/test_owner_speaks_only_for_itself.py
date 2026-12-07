@@ -29,6 +29,7 @@ import pytest
 
 from test.support.act_runner import run_in_act
 from test.support.objects import make
+from test.support.participant_status import advance_participant_rm
 from vultron.adapters.driven.clock import SystemClock
 from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.adapters.driven.datalayer_sqlite.engine import fresh_memory_url
@@ -38,9 +39,7 @@ from vultron.adapters.driven.trigger_activity_adapter import (
 )
 from vultron.adapters.driven.wire_render.as2 import As2WireRenderAdapter
 from vultron.adapters.outbox_sealed_body import read_sealed_body_dict
-from vultron.core.models.dimensions import RmDimension
 from vultron.core.models.events.base import MessageSemantics
-from vultron.core.models.participant_status import ParticipantStatus
 from vultron.core.states.cs import CS_vf
 from vultron.core.states.rm import RM
 from vultron.core.use_cases.triggers._base import SvcBTTriggerBase
@@ -94,14 +93,7 @@ def _participant(
         case_roles=roles,
     )
     for state in rm:
-        participant.add_participant_status(
-            make(
-                ParticipantStatus,
-                context=case_id,
-                attributed_to=actor_id,
-                rm=RmDimension(state=state),
-            )
-        )
+        assert advance_participant_rm(participant, state, actor_id, case_id)
     return participant
 
 

@@ -137,33 +137,32 @@ def test_the_sent_message_has_the_form_and_reads_as_its_semantic(
 @pytest.mark.spec("VAM-03-003")
 @pytest.mark.spec("VAM-03-004")
 @pytest.mark.parametrize(
-    ("build", "verb", "not_semantics"),
+    ("build", "verb", "read_as"),
     [
-        (_engage, "Ignore", MessageSemantics.ENGAGE_CASE),
-        (_defer, "Join", MessageSemantics.DEFER_CASE),
+        (_engage, "Ignore", MessageSemantics.DEFER_CASE),
+        (_defer, "Join", MessageSemantics.ENGAGE_CASE),
     ],
     ids=["engage-as-ignore", "defer-as-join"],
 )
-def test_the_other_verb_on_the_case_is_not_the_semantic(
+def test_the_other_verb_on_the_case_is_the_other_semantic(
     build: Callable[[], as_Activity],
     verb: str,
-    not_semantics: MessageSemantics,
+    read_as: MessageSemantics,
 ) -> None:
-    """Engage and defer differ by activity type alone (VAM-03-003 rationale)."""
+    """Engage and defer differ by activity type alone (VAM-03-003 rationale):
+    the same message with the other verb reads as the other answer."""
     body = {**delivered_body(build()), "type": verb}
 
-    assert find_matching_semantics(parse_activity(body)) is not not_semantics
+    assert find_matching_semantics(parse_activity(body)) is read_as
 
 
 @pytest.mark.spec("VAM-03-005")
-def test_an_add_of_a_report_with_no_case_target_is_not_add_report_to_case() -> (
-    None
-):
+def test_an_add_of_a_report_with_no_case_target_matches_no_semantic() -> None:
     """Without the case as ``target`` the receiver cannot tell where it goes."""
     body = delivered_body(_add_report())
     del body["target"]
 
     assert (
         find_matching_semantics(parse_activity(body))
-        is not MessageSemantics.ADD_REPORT_TO_CASE
+        is MessageSemantics.UNKNOWN
     )

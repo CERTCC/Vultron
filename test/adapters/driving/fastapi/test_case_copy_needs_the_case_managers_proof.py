@@ -49,7 +49,11 @@ from vultron.core.states.cs import CS_pxa
 pytestmark = pytest.mark.integration
 
 CASE_ID = "https://example.org/cases/case-copy-proof"
-_OWNER_INBOX = "/api/v2/actors/vendor-a/inbox/"
+#: The served Owner's inbox route; the app takes the actor's short name
+#: under its own users base (``LedgerNetwork``'s actors).
+_OWNER_INBOX = (
+    f"/api/v2/actors/{OWNER.removeprefix('https://example.org/users/')}/inbox/"
+)
 
 
 @pytest.fixture

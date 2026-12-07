@@ -25,6 +25,7 @@ from fastapi import status
 from fastapi.encoders import jsonable_encoder
 from fastapi.testclient import TestClient
 
+from test.support.addressing import ADDRESSING_FIELDS
 from test.support.objects import make
 from test.support.signing import signed_body
 from vultron.adapters.utils import strip_id_prefix
@@ -32,7 +33,6 @@ from vultron.wire.as2.vocab.base.objects.activities.transitive import as_Create
 from vultron.wire.as2.vocab.base.objects.object_types import as_Note
 
 _PARTICIPANTS = "https://example.org/cases/liberal-accept-case/participants"
-_ADDRESSING_FIELDS = ("to", "cc", "bto", "bcc")
 
 
 def _post(
@@ -49,7 +49,7 @@ def _post(
     )
     payload = signed_body(jsonable_encoder(activity, exclude_none=True))
     # The body posted carries exactly the addressing under test.
-    for field in _ADDRESSING_FIELDS:
+    for field in ADDRESSING_FIELDS:
         assert payload.get(field) == addressing.get(field), field
     return client.post(
         f"/actors/{strip_id_prefix(receiver_id)}/inbox/", json=payload
@@ -69,7 +69,7 @@ def test_an_activity_with_no_addressing_is_accepted(
 
 
 @pytest.mark.spec("IE-11-002")
-@pytest.mark.parametrize("field", _ADDRESSING_FIELDS)
+@pytest.mark.parametrize("field", ADDRESSING_FIELDS)
 def test_an_activity_addressed_only_to_a_collection_is_accepted(
     client_actors: TestClient, created_actors: list[Any], field: str
 ) -> None:
@@ -88,7 +88,7 @@ def test_an_activity_naming_the_collection_in_every_field_is_accepted(
     client_actors: TestClient, created_actors: list[Any]
 ) -> None:
     receiver, sender = created_actors[0], created_actors[1]
-    addressing = {field: [_PARTICIPANTS] for field in _ADDRESSING_FIELDS}
+    addressing = {field: [_PARTICIPANTS] for field in ADDRESSING_FIELDS}
 
     code = _post(client_actors, receiver.id_, sender.id_, **addressing)
 

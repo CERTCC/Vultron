@@ -29,6 +29,7 @@ from typing import Any, cast
 import pytest
 
 from test.support.act_runner import run_in_act
+from test.support.addressing import addressees
 from test.support.future_dates import days_from_now
 from test.support.objects import authored_at, make
 from vultron.adapters.driven.clock import SystemClock
@@ -73,8 +74,6 @@ from vultron.wire.as2.vocab.objects.vulnerability_report import (
 )
 
 from ._ledger_network import BYSTANDER, MANAGER, OWNER, LedgerNetwork
-
-_ADDRESS_FIELDS = ("to", "cc", "bto", "bcc")
 
 #: The trigger an Owner runs against its own store, built from that store.
 type OwnerTrigger = Callable[[SqliteDataLayer, str], SvcBTTriggerBase[Any]]
@@ -221,19 +220,6 @@ def _case_file(dl: SqliteDataLayer, case_id: str) -> dict[str, Any]:
     }
 
 
-def _addresses(body: dict[str, Any]) -> set[str]:
-    """Every actor id any addressing field of *body* names."""
-    named: set[str] = set()
-    for field in _ADDRESS_FIELDS:
-        value = body.get(field)
-        for item in value if isinstance(value, list) else [value]:
-            if item is not None:
-                named.add(
-                    str(item.get("id") if isinstance(item, dict) else item)
-                )
-    return named
-
-
 def _new_bodies(dl: SqliteDataLayer, before: set[str]) -> list[dict[str, Any]]:
     """The sealed bodies of the outbox items *dl* queued since *before*."""
     bodies = []
@@ -291,8 +277,8 @@ def test_the_owner_asks_the_case_manager_and_leaves_its_own_copy_alone(
     assert _case_file(dl, net.case_id) == before
     sent = _new_bodies(dl, queued_before)
     assert sent, "the trigger sent the CASE_MANAGER nothing to record"
-    assert all(_addresses(body) == {MANAGER} for body in sent), [
-        _addresses(body) for body in sent
+    assert all(set(addressees(body)) == {MANAGER} for body in sent), [
+        set(addressees(body)) for body in sent
     ]
 
 
@@ -330,7 +316,7 @@ def test_a_peer_learns_of_the_owners_note_only_from_the_ledger_broadcast() -> (
     note_id = _owner_note_reaches_the_case_manager(net)
 
     owner_sent = _new_bodies(owner_dl, queued_before)
-    assert [_addresses(body) for body in owner_sent] == [{MANAGER}]
+    assert [set(addressees(body)) for body in owner_sent] == [{MANAGER}]
     assert note_id not in [str(_as_id(n)) for n in net.case(BYSTANDER).notes]
     assert net.stores[BYSTANDER].read(note_id) is None
 
@@ -418,7 +404,7 @@ def test_the_case_manager_carries_inline_what_a_peer_was_never_sent() -> None:
     to_bystander = [
         body
         for body in _new_bodies(manager_dl, queued_before)
-        if BYSTANDER in _addresses(body)
+        if BYSTANDER in set(addressees(body))
     ]
     assert to_bystander, "the CASE_MANAGER sent the bystander nothing"
     for body in to_bystander:

@@ -31,6 +31,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
+from test.support.addressing import addressees
 from test.support.call_out import no as call_out_no
 from test.support.case_creation import (
     MANAGER,
@@ -38,12 +39,16 @@ from test.support.case_creation import (
     PROPOSAL,
     CreationOrderStore,
     accept_case_proposal,
+    case_proposal_event,
 )
 from vultron.adapters.driven.http_delivery import HttpDeliveryAdapter
 from vultron.adapters.driving.fastapi import outbox_handler as oh
 from vultron.adapters.outbox_sealed_body import sealed_body_id
 from vultron.core.behaviors.call_out.bundles.case_proposal import (
     CaseProposalCallOutBundle,
+)
+from vultron.core.models.events.case_proposal import (
+    CreateCaseProposalReceivedEvent,
 )
 from vultron.core.models.use_case_result import HandlerDisposition
 
@@ -57,8 +62,6 @@ _ANSWERS = [
         id="declined",
     ),
 ]
-
-_ADDRESSING = ("to", "cc", "bto", "bcc")
 
 
 def _object_id(value: object) -> object:
@@ -82,23 +85,13 @@ def _answer_of(
     disposition: HandlerDisposition,
     *,
     dl: CreationOrderStore | None = None,
-    activity_id: str | None = None,
+    event: CreateCaseProposalReceivedEvent | None = None,
 ) -> tuple[CreationOrderStore, Any]:
-    creation = accept_case_proposal(
-        call_out=call_out, dl=dl, activity_id=activity_id
-    )
+    creation = accept_case_proposal(call_out=call_out, dl=dl, event=event)
     assert creation.result.disposition is disposition
     (answer,) = _answers(creation.dl)
     assert str(answer.type_) == verb
     return creation.dl, answer
-
-
-def _addressees(activity: object) -> list[str]:
-    return [
-        recipient
-        for field in _ADDRESSING
-        for recipient in (getattr(activity, field, None) or [])
-    ]
 
 
 @pytest.mark.spec("RF-06-002")
@@ -111,7 +104,7 @@ def test_the_answer_is_addressed_to_the_proposer_not_the_receiving_inbox(
     _, answer = _answer_of(call_out, verb, disposition)
 
     assert answer.to == [OWNER]
-    assert MANAGER not in _addressees(answer)
+    assert MANAGER not in addressees(answer)
 
 
 @pytest.mark.spec("RF-06-001")
@@ -148,17 +141,14 @@ def test_a_redelivered_proposal_gets_the_same_answer_once(
     verb: str,
     disposition: HandlerDisposition,
 ) -> None:
-    """The same ``Create(CaseProposal)`` twice leaves one answer, unchanged."""
-    activity_id = "https://example.org/activities/proposal-sent-twice"
-    dl, first = _answer_of(
-        call_out, verb, disposition, activity_id=activity_id
-    )
+    """The same ``Create(CaseProposal)``, byte for byte, delivered twice
+    leaves one answer, unchanged, and queues nothing more."""
+    event = case_proposal_event()
+    dl, first = _answer_of(call_out, verb, disposition, event=event)
     queued = dl.outbox_list()
     sealed = _sealed_body(dl, first.id_)
 
-    creation = accept_case_proposal(
-        call_out=call_out, dl=dl, activity_id=activity_id
-    )
+    creation = accept_case_proposal(call_out=call_out, dl=dl, event=event)
 
     (answer,) = _answers(creation.dl)
     assert answer.id_ == first.id_

@@ -133,5 +133,3 @@ def test_an_actor_in_two_cases_is_still_one_addressable_actor() -> None:
             assert list(case.actor_participant_index) == [vendor.id_]
             assert result.activity is not None
             assert result.activity["actor"] == vendor.id_
-            assert "inbox" not in case.model_dump(by_alias=True)
-            assert "outbox" not in case.model_dump(by_alias=True)

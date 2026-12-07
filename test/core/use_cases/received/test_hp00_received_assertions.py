@@ -42,12 +42,10 @@ import pytest
 from test.support.ledger import ledger_entries
 from test.support.objects import authored_at, make
 from test.support.owner_decision import seeded_activation
+from test.support.participant_status import advance_participant_rm
 from vultron.adapters.outbox_sealed_body import dump_outbound_body
 from vultron.core.models.activity import VultronActivity
-from vultron.core.models.case import VulnerabilityCase
-from vultron.core.models.case_participant import CaseParticipant
 from vultron.core.models.dimensions import RmDimension
-from vultron.core.models.participant_status import ParticipantStatus
 from vultron.core.models.use_case_result import (
     HandlerDisposition,
     HandlerResult,
@@ -101,21 +99,15 @@ def _rm(net: LedgerNetwork, holder: str, member: str) -> RM:
     return status.rm.state
 
 
-def _set_rm(net: LedgerNetwork, member: str, rm: RM) -> None:
-    """Record *member* at *rm* in every store, as the ledger already had it."""
-    for dl in net.stores.values():
-        case = cast(VulnerabilityCase, dl.read(net.case_id))
-        participant = cast(
-            CaseParticipant, dl.read(case.actor_participant_index[member])
-        )
-        participant.add_participant_status(
-            make(
-                ParticipantStatus,
-                context=net.case_id,
-                attributed_to=member,
-                rm=RmDimension(state=rm),
-            )
-        )
+def _seat_at_valid(net: LedgerNetwork, member: str) -> None:
+    """Record *member* at RM VALID in every store, as the ledger already
+    had it: RECEIVED, then VALID, each step checked."""
+    for holder, dl in net.stores.items():
+        participant = net.record(holder, member)
+        for state in (RM.RECEIVED, RM.VALID):
+            assert advance_participant_rm(
+                participant, state, member, net.case_id
+            ), (holder, member, state)
         dl.save(participant)
 
 
@@ -134,7 +126,7 @@ def _engaging_network(name: str) -> LedgerNetwork:
         f"https://example.org/cases/hp00-{name}", em_state=EM.NONE
     )
     for member in (OWNER, BYSTANDER):
-        _set_rm(net, member, RM.VALID)
+        _seat_at_valid(net, member)
     return net
 
 
@@ -173,41 +165,58 @@ def test_an_engagement_decision_moves_only_its_senders_record(
     assert set(queued) <= set(BROADCAST), queued
 
 
-@pytest.mark.spec("HP-00-001")
-def test_a_sender_cannot_move_another_participants_record() -> None:
-    """An ``Add(ParticipantStatus)`` from the bystander naming the owner's
-    record is not obeyed as an order: the bystander holds no standing over
-    the owner's record, so the CASE_MANAGER refuses it, the owner's RM does
-    not move and no entry is committed.
-    """
-    net = _engaging_network("third-party")
-    owner_record = net.record(MANAGER, OWNER)
+def _owner_status_from(net: LedgerNetwork, sender: str) -> as_Activity:
+    """*sender*'s ``Add(ParticipantStatus)`` putting the owner's record at
+    DEFERRED."""
     status = make(
         as_ParticipantStatus,
         context=net.case_id,
         attributed_to=OWNER,
         rm=RmDimension(state=RM.DEFERRED),
     )
-
-    verdict = _deliver(
-        net,
-        add_status_to_participant_activity(
-            status,
-            participant=make(
-                as_CaseParticipant,
-                id_=owner_record.id_,
-                context=net.case_id,
-                attributed_to=OWNER,
-            ),
-            actor=BYSTANDER,
-            to=[MANAGER],
-            at=authored_at(),
+    return add_status_to_participant_activity(
+        status,
+        participant=make(
+            as_CaseParticipant,
+            id_=net.record(MANAGER, OWNER).id_,
+            context=net.case_id,
+            attributed_to=OWNER,
         ),
+        actor=sender,
+        to=[MANAGER],
+        at=authored_at(),
     )
 
+
+@pytest.mark.spec("HP-00-001")
+def test_a_sender_cannot_move_another_participants_record() -> None:
+    """An ``Add(ParticipantStatus)`` from the bystander naming the owner's
+    record is not obeyed as an order: the bystander holds no standing over
+    the owner's record, so the CASE_MANAGER refuses it for that reason
+    (HP-01-006), the owner's RM does not move and no entry is committed.
+    """
+    net = _engaging_network("third-party")
+
+    verdict = _deliver(net, _owner_status_from(net, BYSTANDER))
+
     assert verdict.disposition is HandlerDisposition.REFUSED, verdict.reason
+    assert verdict.reason is not None
+    assert "holds none of the standings" in verdict.reason
+    assert "HP-01-006" in verdict.reason
     assert _rm(net, MANAGER, OWNER) is RM.VALID
     assert ledger_entries(net.stores[MANAGER], net.case_id) == []
+
+
+@pytest.mark.spec("HP-00-001")
+def test_the_owner_moves_its_own_record_with_the_same_activity() -> None:
+    """Control for the refusal above: the same activity from the owner,
+    about its own record, is applied, so the refusal turns on who sent it."""
+    net = _engaging_network("own-record")
+
+    verdict = _deliver(net, _owner_status_from(net, OWNER))
+
+    assert verdict.disposition is HandlerDisposition.APPLIED, verdict.reason
+    assert _rm(net, MANAGER, OWNER) is RM.DEFERRED
 
 
 @pytest.mark.spec("HP-00-001")
