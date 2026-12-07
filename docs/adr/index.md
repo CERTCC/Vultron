@@ -296,7 +296,7 @@ General information about architectural decision records is available at <https:
 - [ADR-0219 A CSAF Projection Is a Case Preview Cut by Its Call Site's Profile, Then Rendered to CSAF](0219-a-csaf-projection-is-a-case-preview-cut-by-its-call-sites-profile-then-rendered-to-csaf.md) *(provisional)*
 - [ADR-0220 Affected Products Live on the Vendor's Participant Record as Authored Status Claims, and Fix Readiness Stays Binary](0220-affected-products-live-on-the-vendors-participant-record-as-authored-status-claims-and-fix-readiness-stays-binary.md) *(provisional)*
 - [ADR-0221 Local Checks Run on What a Change Touches, and CI Runs Everything](0221-local-checks-run-on-what-a-change-touches-and-ci-runs-everything.md) *(provisional)* — supersedes 0094-ruff-replaces-flake8-isort-black.md, 0209-which-checks-run-locally-which-run-only-in-ci-and-when-to-merge-the-base-branch.md
-- [ADR-0222 An Embedded Act Travels Exactly as Its Author Sent It, or by Its Id](0222-an-embedded-act-travels-exactly-as-its-author-sent-it-or-by-its-id.md) *(revision 3)* *(provisional)*
+- [ADR-0222 An Embedded Act or Object Travels Exactly as Its Author Signed It, or by Its Id](0222-an-embedded-act-travels-exactly-as-its-author-sent-it-or-by-its-id.md) *(revision 3)* *(provisional)*
 - [ADR-0223 A Behavior Tree Node Catches Only the Errors It Expects, and Every Other Error Escapes the Tree](0223-a-behavior-tree-node-catches-only-the-errors-it-expects-and-every-other-error-escapes-the-tree.md) *(provisional)*
 - [ADR-0224 A Received Activity Is Routed and Handled as Its Sender Sent It](0224-a-received-activity-is-routed-and-handled-as-its-sender-sent-it.md) *(revision 2)* *(provisional)*
 

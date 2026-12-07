@@ -8,7 +8,6 @@ tracks:
   - "#2841"
   - "#3477"
   - "#5387"
-  - "#6843"
 description: >
   Implementation notes for actor signing (object-level proofs from seeded keys,
   ADR-0164) and the open design of message encryption using keys published in
