@@ -2,8 +2,11 @@
 status: accepted-provisional
 date: 2026-12-04
 created: 2026-12-04
-updated: 2026-12-04
+updated: 2026-12-07
 revision: 1
+status_override: >-
+  The maintainer approved this record on 2026-12-07, in the #6510 epic run, as
+  restated in positive form and Simplified Technical English.
 deciders: Allen D. Householder
 consulted: >-
   Claude Opus 5.5; the #6510 epic run (2026-12-04), where #6483 found an
