@@ -42,6 +42,7 @@ from vultron.core.behaviors.helpers import (
     DataLayerActionWithPorts,
     DataLayerConditionWithPorts,
 )
+from vultron.core.behaviors.helpers.case_resolution import peek_case
 from vultron.core.behaviors.node_logger import fail_with_reason
 from vultron.core.behaviors.report.nodes.report_key import (
     ReportIdInputPortMixin,
@@ -153,20 +154,17 @@ class ParticipantAlreadyValidNode(_ParticipantStepBase):
     The guard of the participant write: a restated VALID is a confirmation,
     recorded once (RSH-08-002).  In a store with no link to latch, the link
     check cannot short-circuit, so without it a redelivery appends a rung.
-    Without a sender, or for a participant the case does not hold, it fails
-    and the write runs and reports the outcome itself.
+    Without a sender, ``/case_id`` or the case, or for a participant the
+    case does not hold, it fails and the write runs and reports the outcome
+    once itself (ADR-0087 Regime 1; :func:`peek_case`).
     """
 
     def update(self) -> Status:
-        if (f := self._require_datalayer()) is not None:
-            return f
+        case_id = self._case_id
+        case = peek_case(self, case_id)
+        if case is None:
+            return fail_with_reason(self, "no case to read the RM state in")
         assert self.datalayer is not None
-        case_id = self._resolve_case_id()
-        if case_id is None:
-            return Status.FAILURE
-        case, failure = self._require_case(case_id)
-        if failure is not None:
-            return failure
         sender_actor_id = self._owner.sender_actor_id
         participant_id = (
             None

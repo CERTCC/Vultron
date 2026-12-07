@@ -48,6 +48,7 @@ from vultron.core.behaviors.case.nodes.participant.status import (
 )
 from vultron.core.behaviors.case_id_scope import with_case_id
 from vultron.core.behaviors.helpers import DataLayerConditionWithPorts
+from vultron.core.behaviors.helpers.case_resolution import peek_case
 from vultron.core.behaviors.helpers.emit import _EmitSingleActivityBase
 from vultron.core.behaviors.named_subtree import NamedSubtree
 from vultron.core.behaviors.node_logger import fail_with_reason
@@ -74,21 +75,17 @@ class _VendorAlreadyAwareNode(
     record in the case passes, so the ``VF`` write that follows reports the
     missing record.  The case is read from ``/case_id`` and the actor is the
     executing one (BT-25-003).
+
+    It reports nothing of its own: with no actor, no ``/case_id`` or no case
+    it passes too, and the ``VF`` write reports what is missing once
+    (ADR-0087 Regime 1; :func:`peek_case`).
     """
 
     def update(self) -> Status:
-        if (f := self._require_datalayer_and_actor()) is not None:
-            return f
+        case = peek_case(self, self._case_id)
+        if case is None or self.actor_id is None:
+            return Status.SUCCESS
         assert self.datalayer is not None
-        assert self.actor_id is not None
-        case_id = self._resolve_case_id()
-        if case_id is None:
-            return Status.FAILURE
-        # Regime 1 (ADR-0087, #3101): fix development coordinates an
-        # *existing* case, so a vanished case is an anomaly, not a skip.
-        case, failure = self._require_case(case_id)
-        if failure is not None:
-            return failure
         participant_id = case.actor_participant_index.get(self.actor_id)
         if participant_id is None:
             return Status.SUCCESS

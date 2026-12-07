@@ -25,6 +25,7 @@ Covers all acceptance criteria from issue #1812:
 - AC-8: Tree root is a Fallback; guards short-circuit before inner Sequence
 """
 
+import logging
 from typing import cast
 
 import py_trees
@@ -34,6 +35,7 @@ from py_trees.common import Status
 from test.core.behaviors.bt_harness import BTTestScenario
 from test.support.call_out import tick_call_out
 from test.support.case_owner import CASE_OWNER_ID
+from test.support.missing_case_log import missing_case_errors
 from test.support.objects import make
 from vultron.core.behaviors.act_key_scope import with_act_keys
 from vultron.core.behaviors.act_keys import CASE_ID as CASE_KEY
@@ -613,6 +615,21 @@ class TestTransitionCStoFixReady:
         )
         assert result.status == Status.FAILURE
 
+    @pytest.mark.spec("SL-03-002")
+    def test_a_missing_case_is_reported_once(
+        self,
+        bt_scenario: BTTestScenario,
+        caplog: pytest.LogCaptureFixture,
+    ) -> None:
+        """The Vf guard reads the case quietly; the VF write reports it."""
+        caplog.set_level(logging.ERROR)
+        result = bt_scenario.run(
+            TransitionCStoFixReady(case_id=CASE_ID, actor_id=VENDOR_ACTOR_ID),
+            actor_id=VENDOR_ACTOR_ID,
+        )
+        assert result.status == Status.FAILURE
+        assert missing_case_errors(caplog) == 1
+
     def test_failure_when_actor_has_no_participant_record(
         self, bt_scenario: BTTestScenario
     ) -> None:
@@ -657,8 +674,9 @@ class TestTransitionCStoFixReady:
         bare ``FAILURE`` (BTND-09-004, ADR-0223, ADR-0207).
         """
         _seed_rm_state(bt_scenario, CASE_ID, VENDOR_ACTOR_ID, RM.ACCEPTED)
+        result_out: dict = {}
         node = TransitionCStoFixReady(
-            case_id=CASE_ID, actor_id=VENDOR_ACTOR_ID, result_out={}
+            case_id=CASE_ID, actor_id=VENDOR_ACTOR_ID, result_out=result_out
         )
         assert getattr(node, writer) in list(node.iterate())
 
@@ -672,6 +690,8 @@ class TestTransitionCStoFixReady:
         assert result.status == Status.FAILURE
         assert result.internal_error is True
         assert "store is gone" in result.feedback_message
+        # The Vf step may be stored, but no step list reaches the emitter.
+        assert "status_ids" not in result_out
 
     def test_a_vendor_already_aware_stores_the_fix_ready_step_alone(
         self,

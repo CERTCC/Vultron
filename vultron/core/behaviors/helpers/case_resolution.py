@@ -136,3 +136,20 @@ def resolve_case_replica(
         )
         return None
     return case
+
+
+def peek_case(
+    node: py_trees.behaviour.Behaviour, case_id: str | None
+) -> VulnerabilityCase | None:
+    """Read the case if it is there, and log nothing either way.
+
+    For a guard that only decides whether a write is needed: when it cannot
+    read the case it answers "not skipped", and the write that follows, a
+    Regime 1 node, reports the missing case once (:func:`require_case`,
+    ADR-0087).  Reporting it in the guard as well logs one anomaly twice.
+    """
+    datalayer = getattr(node, "datalayer", None)
+    if datalayer is None or not case_id:
+        return None
+    case = datalayer.read_case(case_id)
+    return case if isinstance(case, VulnerabilityCase) else None

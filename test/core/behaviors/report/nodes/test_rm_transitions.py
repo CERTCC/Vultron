@@ -15,6 +15,7 @@
 
 """Unit tests for report RM transition nodes."""
 
+import logging
 from typing import Any
 
 import pytest
@@ -23,6 +24,7 @@ from py_trees.composites import Sequence
 from sqlalchemy.exc import OperationalError
 
 from test.core.behaviors.bt_harness import BTTestScenario
+from test.support.missing_case_log import missing_case_errors
 from test.support.objects import make
 from test.support.participant_status import advance_participant_rm
 from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
@@ -333,6 +335,34 @@ def test_transition_rm_to_valid_without_case_fails_without_updating_link(
             "TransitionRMtoValid updated ReportCaseLink.rm_state to RM.VALID even"
             " though the case-participant half of the transition never ran (ISSUE-2548)"
         )
+
+
+@pytest.mark.spec("SL-03-002")
+def test_transition_rm_to_valid_reports_a_missing_case_once(
+    bt_scenario: BTTestScenario,
+    actor: VultronService,
+    report: VulnerabilityReport,
+    offer: VultronOffer,
+    report_case_link: VultronReportCaseLink,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """A ``/case_id`` naming no stored case is one ERROR, the writer's.
+
+    The already-VALID guard only decides whether the write runs, so it
+    reads the case quietly and leaves the report to the writer.
+    """
+    caplog.set_level(logging.ERROR)
+    result = bt_scenario.run(
+        with_act_keys(
+            TransitionRMtoValid(offer_id=offer.id_, sender_actor_id=actor.id_),
+            {REPORT_ID: report.id_},
+        ),
+        actor_id=actor.id_,
+        case_id="urn:uuid:no-such-case",
+    )
+
+    bt_scenario.assert_failure(result)
+    assert missing_case_errors(caplog) == 1
 
 
 def test_transition_rm_to_valid_without_participant_fails_without_updating_link(
