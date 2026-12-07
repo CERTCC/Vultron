@@ -443,13 +443,11 @@ def test_each_extension_adds_states_and_the_invitee_widens_the_cycles() -> (
 ):
     """The size claims of ``path_preference_chance.md``."""
     sizes = [
-        model_size(m)
-        for m in (
-            ONE_VENDOR_MODEL,
-            REVISION_MODEL,
-            SEATED_INVITEE_MODEL,
-            STUB_INVITEE_MODEL,
-        )
+        model_size(ONE_VENDOR_MODEL),
+        *(
+            model_size(m)
+            for m in (REVISION_MODEL, SEATED_INVITEE_MODEL, STUB_INVITEE_MODEL)
+        ),
     ]
     states = [size.states for size in sizes]
     assert states == sorted(set(states))
