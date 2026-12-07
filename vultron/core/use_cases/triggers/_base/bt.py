@@ -33,7 +33,7 @@ from pydantic import ValidationError
 from vultron.core.behaviors.act_inputs import seed_act_inputs
 from vultron.core.behaviors.act_key_scope import with_act_keys
 from vultron.core.behaviors.act_keys import CASE_ID
-from vultron.core.behaviors.bridge import BTBridge
+from vultron.core.behaviors.bridge import BTBridge, BTExecutionResult
 from vultron.core.behaviors.bridge.act_instant import open_act
 from vultron.core.behaviors.case.case_clock_decisions import (
     case_clock_decisions,
@@ -53,18 +53,51 @@ from vultron.core.models.pending_assertion import (
 from vultron.core.models.use_case_result import TriggerResult
 from vultron.core.ports.case_outbox import CaseOutboxPersistence
 from vultron.core.ports.clock import ClockPort
-from vultron.core.ports.received_activity_loader import ReceivedActivityLoader
 from vultron.core.ports.sync_activity import SyncActivityPort
 from vultron.core.ports.trigger_activity import TriggerActivityPort
 from vultron.core.ports.wire_render import WireRenderPort
-from vultron.core.use_cases.triggers._helpers import resolve_case
 from vultron.core.use_cases.triggers.request_bodies import CaseTriggerRequest
 from vultron.errors import (
     VultronBTInternalError,
-    VultronNotFoundError,
     VultronValidationError,
     VultronWiringError,
 )
+
+
+def raise_for_failed_trigger_run(
+    name: str,
+    tree: py_trees.behaviour.Behaviour,
+    result: BTExecutionResult,
+    result_out: dict[str, Any],
+) -> None:
+    """Raise the exception a trigger tree's failed run stands for.
+
+    Nothing happens on ``SUCCESS``.  Otherwise, in order: the refusal a node
+    recorded under ``result_out["error"]`` (a lookup's not-found, say), an
+    internal error for a bug or a composition fault such as a missing port,
+    which is never reported as the client's error (ARCH-20-001), and else a
+    ``VultronValidationError`` naming the tree's failure reason (BT-13-001).
+    The received side classifies an internal error the same way
+    (``read_outcome`` in ``core/behaviors/case/received_run/``).
+
+    Args:
+        name: The use case, for the messages.
+        tree: The tree that ran, for its failure reason.
+        result: What the bridge returned.
+        result_out: The dict the tree's nodes record into.
+    """
+    if result.status == Status.SUCCESS:
+        return
+    error = result_out.get("error")
+    if isinstance(error, Exception):
+        raise error
+    if result.internal_error:
+        raise VultronBTInternalError(
+            f"{name} failed on an internal error: {result.feedback_message}"
+        )
+    raise VultronValidationError(
+        f"{name} failed: {BTBridge.get_failure_reason(tree)}"
+    )
 
 
 class SvcBTTriggerBase[TriggerResultT: TriggerResult](ABC):
@@ -77,8 +110,9 @@ class SvcBTTriggerBase[TriggerResultT: TriggerResult](ABC):
 
     1. Initialise transient state (``_captured``, ``_result_out``,
        ``_actor_id``).
-    2. Call :meth:`_prepare` (abstract) — subclass resolves domain objects and
-       sets ``self._actor_id``.
+    2. Call :meth:`_prepare` (abstract) — subclass copies the request and
+       sets ``self._actor_id``; it reads nothing through the store or the
+       trigger port (BT-25-009).
     3. Validate that a ``TriggerActivityPort`` was supplied and store it as
        ``self._factory``.
     4. Construct a :class:`~vultron.core.behaviors.bridge.BTBridge`.
@@ -129,24 +163,6 @@ class SvcBTTriggerBase[TriggerResultT: TriggerResult](ABC):
         # (SYNC-02-003): the ``sync-log-entry`` verb's tree, and every
         # embargo trigger the CASE_MANAGER runs (EP-09-008, #4085).
         self._sync_port = sync_port
-
-    @property
-    def _received_activities(self) -> ReceivedActivityLoader:
-        """The port a trigger loads a received activity it answers through.
-
-        The trigger port is also the loader (ADR-0149), so a trigger that
-        reads what it received before its tree runs needs it in
-        :meth:`_prepare` too.
-
-        Raises:
-            VultronWiringError: When no trigger port was supplied.
-        """
-        if self._trigger_activity is None:
-            raise VultronWiringError(
-                f"{type(self).__name__} reads a received activity but has no"
-                " TriggerActivityPort to load it through (ADR-0149)"
-            )
-        return self._trigger_activity
 
     #: This act's instant, read once by :meth:`execute` after it takes the
     #: tree lock — before anything decides anything, and whatever the run
@@ -208,23 +224,9 @@ class SvcBTTriggerBase[TriggerResultT: TriggerResult](ABC):
             **seeds,
         )
 
-        if result.status != Status.SUCCESS:
-            error = self._result_out.get("error")
-            if isinstance(error, Exception):
-                raise error
-            if result.internal_error:
-                # A bug or a composition fault (a missing port), not a refused
-                # request: never reported as the client's error (ARCH-20-001).
-                # The received side classifies it the same way
-                # (read_outcome in core/behaviors/case/received_run/).
-                raise VultronBTInternalError(
-                    f"{type(self).__name__} failed on an internal error:"
-                    f" {result.feedback_message}"
-                )
-            raise VultronValidationError(
-                f"{type(self).__name__} failed:"
-                f" {BTBridge.get_failure_reason(tree)}"
-            )
+        raise_for_failed_trigger_run(
+            type(self).__name__, tree, result, self._result_out
+        )
 
         self._handle_result()
 
@@ -242,7 +244,8 @@ class SvcBTTriggerBase[TriggerResultT: TriggerResult](ABC):
     def _composed_tree(self) -> py_trees.behaviour.Behaviour:
         """The one tree this trigger runs, in stage order.
 
-        The input lookups (BT-25-009), then any early answer, then the
+        The input lookups (BT-25-009), then the writes that wait only for
+        them (:meth:`_after_lookups`), then any early answer, then the
         CASE_MANAGER-gated case clock decisions (BT-15-003), then the
         trigger's own tree: the clock decisions need the case the lookups
         find, and run before any of the trigger's effects.
@@ -251,7 +254,7 @@ class SvcBTTriggerBase[TriggerResultT: TriggerResult](ABC):
             self._with_early_answer(
                 self._with_case_clock_decisions(self._build_tree())
             ),
-            self._input_lookups(),
+            [*self._input_lookups(), *self._after_lookups()],
         )
 
     @abstractmethod
@@ -263,9 +266,10 @@ class SvcBTTriggerBase[TriggerResultT: TriggerResult](ABC):
         (ADR-0032), and may set further operation-specific attributes from
         the request.  Raise domain exceptions on a request whose shape is
         invalid.  A value only the store holds is found by a lookup node
-        (:meth:`_input_lookups`), never read here (BT-25-009); the triggers
-        that still read one here are listed in
-        ``test/architecture/test_trigger_use_cases_reach_no_store.py``.
+        (:meth:`_input_lookups`), never read here (BT-25-009), and nothing is
+        written here: every write is a node of the tree (BT-15-001), as
+        ``test/architecture/test_trigger_use_cases_reach_no_store.py``
+        checks.
         """
 
     def _input_lookups(self) -> list[py_trees.behaviour.Behaviour]:
@@ -280,6 +284,19 @@ class SvcBTTriggerBase[TriggerResultT: TriggerResult](ABC):
         else runs for a request that names what this store does not hold.
         The default is none: a trigger that still reads the store in
         :meth:`_prepare` declares nothing here.
+        """
+        return []
+
+    def _after_lookups(self) -> list[py_trees.behaviour.Behaviour]:
+        """The nodes that run once every lookup has found its value.
+
+        For a write the request asks for whatever the rest of the tree
+        does, such as recording a peer the request names (AKM-05-001): it
+        runs after every lookup and guard, so a request they refuse writes
+        nothing, and ahead of the early answer, the case clock decisions
+        and the trigger's own tree, so they find what it wrote.  A node
+        here that fails refuses the request as a lookup does.  The default
+        is none.
         """
         return []
 
@@ -394,21 +411,22 @@ class SvcBTTriggerBase[TriggerResultT: TriggerResult](ABC):
         ahead of its own tree (BT-15-001, BT-15-003, CLP-10-005).  A decision
         whose commit is refused is logged and the trigger's own tree still
         runs, and judges the case
-        as it stands (CLP-10-025).  What :meth:`_prepare` read before the
-        decision may be stale by then, so a trigger's tree re-reads the case
-        state it acts on in its nodes: the register and the lifecycle refuse
-        a change the decision forbade, such as activating a revision the
-        termination cancelled.  Unchanged when the trigger takes no clock
-        decision (:meth:`_clock_decisions`), names no case, or names one
-        this store does not hold, which the trigger reports itself.
+        as it stands (CLP-10-025).  What a lookup found before the decision
+        may be stale by then, so a trigger's tree re-reads the case state it
+        acts on in its nodes: the register and the lifecycle refuse a change
+        the decision forbade, such as activating a revision the termination
+        cancelled.  Unchanged when the trigger takes no clock decision
+        (:meth:`_clock_decisions`) or names no case.
         """
         request = self._request
         if not isinstance(request, CaseTriggerRequest):
             return tree
-        try:
-            case_id = resolve_case(request.case_id, self._dl).id_
-        except VultronNotFoundError:
-            return tree
+        # The driving adapter promoted the case reference to the case's full
+        # id (ADR-0032), so the stage is keyed on it with nothing read here
+        # (BT-25-009): the case lookup ahead of the stage refuses a case this
+        # store does not hold, and on a case the CASE_MANAGER gate finds no
+        # role for, the stage is skipped.
+        case_id = request.case_id
         decisions = self._clock_decisions(case_id)
         if not decisions:
             return tree

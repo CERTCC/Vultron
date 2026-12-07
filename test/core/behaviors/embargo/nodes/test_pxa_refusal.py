@@ -170,9 +170,13 @@ class TestSendEmbargoProposalRefusalNodeRecipient:
             f"er-to-{executing_actor.rsplit('/', 1)[-1]}",
             store_actor_id=store_actor,
         )
-        node = SendEmbargoProposalRefusalNode(
-            case_id=case.id_, invite_id=_INVITE, sender_id=_PROPOSER
-        )
+        node = SendEmbargoProposalRefusalNode()
+        # The resolver runs without initialise(), so stand in for its reads
+        # of /case_id, /invite_id and /sender_id.
+        node._case_id = case.id_
+        node._invite_id = _INVITE
+        node._recipient_id = None
+        node._sender_id = _PROPOSER
         node.datalayer = dl
         node.actor_id = executing_actor
         resolved = node._resolve_embargo_and_manager()

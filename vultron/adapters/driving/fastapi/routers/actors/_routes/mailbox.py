@@ -55,6 +55,7 @@ from vultron.adapters.outbox_sealed_body import seal_outbound_body
 from vultron.core.behaviors.bridge.act_instant import stamp_arrival
 from vultron.core.ports.clock import ClockPort
 from vultron.core.ports.datalayer import DataLayer
+from vultron.errors import VultronOutboundAddressingError
 from vultron.wire.as2.errors import VultronUnsignableJsonError
 
 logger = logging.getLogger("uvicorn.error")
@@ -243,8 +244,9 @@ def post_actor_outbox(
 
     # No clone: the injected DataLayer already is this actor's store.
     actor_dl = cast(Any, dl)
-    # Sealing signs the body (SIG-01-001); one the signer refuses is answered
-    # 422 and, the transaction rolled back, leaves nothing stored or queued.
+    # Sealing signs the body (SIG-01-001) and refuses one not addressed to
+    # one actor alone (ADR-0232); either refusal is answered 422 and, the
+    # transaction rolled back, leaves nothing stored or queued.
     try:
         with actor_dl.transaction():
             # A case activity states this actor's ledger tail and, sent to the
@@ -258,7 +260,10 @@ def post_actor_outbox(
             # of the record (VM-08-003).
             seal_outbound_body(actor_dl, activity)
             actor_dl.outbox_append(activity.id_)
-    except VultronUnsignableJsonError as error:
+    except (
+        VultronUnsignableJsonError,
+        VultronOutboundAddressingError,
+    ) as error:
         raise unsignable_http_exception(str(error)) from error
 
     emitter = getattr(request.app.state, "emitter", None)

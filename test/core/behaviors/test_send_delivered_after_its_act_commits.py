@@ -35,13 +35,9 @@ from typing import cast
 import py_trees
 import pytest
 
-from test.core.behaviors.embargo.nodes.conftest import (
-    CASE_MANAGER_ACTOR,
-    make_case_with_manager,
-)
 from test.support.act_runner import run_tree
 from test.support.ledger import fail_commits
-from test.support.objects import authored_at, make
+from test.support.objects import make
 from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.adapters.driven.sync_activity_adapter import SyncActivityAdapter
 from vultron.adapters.driven.trigger_activity_adapter import (
@@ -57,53 +53,15 @@ from vultron.core.behaviors.case.nodes.owner_invite import (
 from vultron.core.behaviors.case.nodes.suggest_actor.emit import (
     EmitOfferCaseParticipantToOwnerNode,
 )
-from vultron.core.behaviors.case_id_scope import with_case_id
-from vultron.core.behaviors.case_manager_commit import (
-    _CommitCaseManagerActivityBase,
-)
 from vultron.core.behaviors.sync import commit_tree
 from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.case_ledger_entry import CaseLedgerEntry
 from vultron.core.models.case_participant import CaseParticipant
-from vultron.core.models.events.base import MessageSemantics
 from vultron.enums.roles import CVDRole
 
 _OWNER = "https://example.org/actors/owner"
 _INVITEE = "https://example.org/actors/invitee"
 _RECOMMENDER = "https://example.org/actors/recommender"
-
-
-class _AddressedCaseManagerNote(_CommitCaseManagerActivityBase):
-    """A CASE_MANAGER act addressed to the case's other participants.
-
-    The shape of every ``_CommitCaseManagerActivityBase`` send
-    (``notify_participants=True``): queued, then committed.
-    """
-
-    def __init__(self) -> None:
-        super().__init__(
-            semantic_type=MessageSemantics.ADD_NOTE_TO_CASE.value,
-            notify_participants=True,
-        )
-
-    def _build(self, to: list[str] | None) -> tuple[str, str]:
-        factory = self.trigger_activity_factory
-        assert factory is not None
-        assert self.actor_id is not None
-        note_id, _ = factory.create_note(
-            name="addressed note",
-            content="sent to every other participant",
-            context_id=self._act_case_id(),
-            attributed_to=self.actor_id,
-            at=authored_at(),
-        )
-        return factory.add_note_to_case(
-            note_id=note_id,
-            case_id=self._act_case_id(),
-            actor=self.actor_id,
-            to=to,
-            at=authored_at(),
-        )
 
 
 @dataclass
@@ -115,17 +73,6 @@ class _Setup:
     case_id: str
     node: Callable[[], py_trees.behaviour.Behaviour]
     semantic_type: str
-
-
-def _case_manager_act() -> _Setup:
-    case, _cm, dl = make_case_with_manager("ox-03-002")
-    return _Setup(
-        dl=dl,
-        actor_id=CASE_MANAGER_ACTOR,
-        case_id=case.id_,
-        node=lambda: with_case_id(_AddressedCaseManagerNote(), case.id_),
-        semantic_type=MessageSemantics.ADD_NOTE_TO_CASE.value,
-    )
 
 
 def _stub_invite() -> _Setup:
@@ -200,7 +147,6 @@ def _participant_offer() -> _Setup:
 
 
 SENDERS: dict[str, Callable[[], _Setup]] = {
-    "CASE_MANAGER act (_CommitCaseManagerActivityBase)": _case_manager_act,
     "stub Invite (_EmitSingleActivityBase._record_sent)": _stub_invite,
     "Offer(CaseParticipant) to the Case Owner": _participant_offer,
 }

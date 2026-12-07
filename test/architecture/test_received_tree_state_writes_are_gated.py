@@ -292,9 +292,16 @@ _HELD_ANNOUNCE = (
     " its replay, the receiver's inbox bookkeeping, never a ledger entry or"
     " a record of the case (SYNC-14-001, SYNC-14-005, SYNC-14-009)"
 )
+_PEER_RECORD = (
+    "records a peer actor the acting actor has been told about, in its own"
+    " store, an Actor Knowledge Model record and not a record of the case"
+    " (AKM-05-001, ADR-0073)"
+)
 _B = "vultron.core.behaviors"
 # permanent: RSH-08-003 (writes that are not participant or case state)
 WRITES_NO_CASE_STATE: dict[tuple[str, str], str] = {
+    (f"{_B}.actor_resolution_tree", "StoreMinimalPeerNode"): _PEER_RECORD,
+    (f"{_B}.actor_resolution_tree", "StoreResolvedPeerNode"): _PEER_RECORD,
     (
         f"{_B}.case.accept_case_proposal_received_tree",
         "RecordCaseActorAcceptanceNode",
@@ -362,6 +369,10 @@ WRITES_NO_CASE_STATE: dict[tuple[str, str], str] = {
     ): _ARCHIVE,
     (f"{_B}.case.nodes.replica_bootstrap", "BindReportCaseLinkNode"): _LOCAL,
     (
+        f"{_B}.report.nodes.submitted_report",
+        "StoreSubmittedReportNode",
+    ): _LOCAL,
+    (
         f"{_B}.case.nodes.store_received_object",
         "StoreReceivedObjectNode",
     ): _ARCHIVE,
@@ -395,7 +406,6 @@ WRITES_NO_CASE_STATE: dict[tuple[str, str], str] = {
     ): _PROPOSAL_INDEX,
     (f"{_B}.helpers.object_nodes", "CreateObject"): _ARCHIVE,
     (f"{_B}.note.nodes.storage", "SaveNoteNode"): _ARCHIVE,
-    (f"{_B}.report.nodes.case_creation", "CreateCaseActivity"): _ARCHIVE,
     (f"{_B}.report.nodes.storage", "StoreReportNode"): _ARCHIVE,
     (f"{_B}.sync.nodes.chain", "PersistLogEntryNode"): _LEDGER,
     (f"{_B}.sync.nodes.chain", "UpdateReplicationStateNode"): (_REPLICATION),

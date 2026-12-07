@@ -16,7 +16,7 @@
 
 """The case narrative on the page: one line per ledger entry, naming who
 did what, when, and which states it changed, each with its hindsight mark:
-the step it took, graded against the move advice open just before it
+the step it took, graded against the case advice open just before it
 (#6672).
 """
 
@@ -43,19 +43,21 @@ NARRATIVE_NOTE = (
     " where it differs. A state shown as ? is one the source never records."
 )
 
-#: How the narrative's hindsight marks read (#6672).
+#: How the narrative's hindsight marks read (#6672, #6888).
 HINDSIGHT_NOTE = (
-    "Hindsight grades each step against the move advice open just before"
-    " it: ⭐ best, 👍 good, ⚠️ sub-optimal, ➖ neutral, 👎 bad. 🎲 is an"
-    " event no participant chooses and 💬 an act that is not a move; neither"
-    " is graded. A best, good or sub-optimal mark takes its layer's shade on"
-    " its band's legend."
+    "Hindsight grades each step by the option it took, against the case"
+    " advice open just before it: ⭐ best, 👍 good, ⚠️ sub-optimal,"
+    " ➖ neutral, 👎 bad. An entry that changes no state is ➖ neutral."
+    " 🎲 chance is an event no participant chooses, and 🔘 not graded a"
+    " state change the case advice does not grade; the Hindsight note says"
+    " why. A best, good or sub-optimal mark takes its layer's shade on its"
+    " option band's legend."
 )
 
 #: What the page says while it grades the narrative's steps.
-GRADING_NOTE = "Grading each step against the move advice open before it…"
+GRADING_NOTE = "Grading each step against the case advice open before it…"
 
-#: How many ledger prefixes' move advice the page keeps across draws.
+#: How many ledger prefixes' case advice the page keeps across draws.
 _ADVICE_CACHE_ENTRIES = 1024
 
 
@@ -70,7 +72,7 @@ _ADVICE_CACHE_ENTRIES = 1024
 def _advice_of(
     entries: tuple[CaseLedgerEntry, ...], unobservable: frozenset[CSEvent]
 ) -> CaseAdvice | None:
-    """The move advice at the last of *entries*, kept for the next draw."""
+    """The case advice at the last of *entries*, kept for the next draw."""
     return ledger_advice(entries, unobservable)
 
 

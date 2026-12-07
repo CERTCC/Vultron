@@ -18,7 +18,7 @@ position, and fails closed until its ledger copy reaches the Invite's floor
 """
 
 from collections.abc import Iterator
-from typing import Never
+from typing import Never, cast
 
 import pytest
 
@@ -37,6 +37,11 @@ from vultron.adapters.driven.trigger_activity_adapter import (
 )
 from vultron.adapters.driven.wire_render.as2 import As2WireRenderAdapter
 from vultron.adapters.received_archive import read_received_as_received
+from vultron.core.behaviors.act_inputs import KeySource, tree_inputs
+from vultron.core.behaviors.act_keys import CASE_ID, INVITE_FLOOR, INVITE_ID
+from vultron.core.behaviors.case.nodes.reply_position_lookup import (
+    FindHeldFullCaseInviteNode,
+)
 from vultron.core.models.ledger_position import LedgerPosition
 from vultron.core.models.received_activity_view import ReceivedActivityView
 from vultron.core.models.use_case_result import ActivityResult
@@ -53,6 +58,7 @@ from vultron.core.use_cases.triggers.requests import (
 )
 from vultron.errors import (
     VultronInvalidStateTransitionError,
+    VultronNotFoundError,
     VultronValidationError,
 )
 from vultron.semantic_registry import extract_received_activity
@@ -220,8 +226,20 @@ def test_reply_fails_closed_until_the_ledger_reaches_the_floor(
 
 
 @pytest.mark.spec("CM-11-011")
+@pytest.mark.parametrize(("use_case", "request_class", "kind"), _CASES)
 def test_reply_to_something_that_is_not_a_full_case_invite_is_refused(
     participant: tuple[as_Service, SqliteDataLayer, str, str],
+    use_case: type[
+        SvcAcceptFullCaseInviteUseCase
+        | SvcRejectFullCaseInviteUseCase
+        | SvcTentativeRejectFullCaseInviteUseCase
+    ],
+    request_class: type[
+        AcceptFullCaseInviteTriggerRequest
+        | RejectFullCaseInviteTriggerRequest
+        | TentativeRejectFullCaseInviteTriggerRequest
+    ],
+    kind: str,
 ) -> None:
     actor, dl, case_id, _genesis = participant
     # A stub Invite names the case through its stub, so it is no full-case
@@ -236,14 +254,84 @@ def test_reply_to_something_that_is_not_a_full_case_invite_is_refused(
     )
     archive_received(dl, stub_like)
 
-    with pytest.raises(VultronValidationError, match="full-case Invite"):
+    with pytest.raises(VultronValidationError, match="sets no ledger floor"):
+        _run(
+            use_case,
+            request_class(actor_id=actor.id_, invite_id=stub_like.id_),
+            dl,
+        )
+    assert dl.outbox_list() == []
+
+
+@pytest.mark.spec("CM-11-031")
+def test_reply_to_an_invite_naming_no_case_is_refused(
+    participant: tuple[as_Service, SqliteDataLayer, str, str],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """An Invite that sets a floor but names no case is no full-case Invite
+    (CM-11-031): refused with a 422, nothing sent."""
+    from vultron.core.behaviors.case.nodes import (
+        reply_position_lookup as module,
+    )
+
+    actor, dl, case_id, genesis = participant
+    invite_id = _hold_invite(
+        dl, actor, case_id, LedgerPosition(log_index=-1, entry_hash=genesis)
+    )
+
+    def _caseless(
+        dl_: ReceivedActivityLoader, activity_id: str, label: str
+    ) -> ReceivedActivityView:
+        held = extract_received_activity(
+            read_received_as_received(dl, activity_id)
+        )
+        return ReceivedActivityView(held.model_copy(update={"object_": None}))
+
+    monkeypatch.setattr(module, "read_received_activity", _caseless)
+
+    with pytest.raises(VultronValidationError, match="names no case"):
         _run(
             SvcAcceptFullCaseInviteUseCase,
             AcceptFullCaseInviteTriggerRequest(
-                actor_id=actor.id_, invite_id=stub_like.id_
+                actor_id=actor.id_, invite_id=invite_id
             ),
             dl,
         )
+    assert dl.outbox_list() == []
+
+
+@pytest.mark.spec("SYNC-10-004")
+def test_reply_fails_closed_with_409_when_the_ledger_has_a_gap(
+    participant: tuple[as_Service, SqliteDataLayer, str, str],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A copy not contiguous from genesis has not caught up, whatever its
+    tail (SYNC-10-004): the reply is refused before anything is sent."""
+    from vultron.core.behaviors.case.nodes import (
+        reply_position_lookup as module,
+    )
+
+    actor, dl, case_id, genesis = participant
+    invite_id = _hold_invite(
+        dl, actor, case_id, LedgerPosition(log_index=-1, entry_hash=genesis)
+    )
+
+    def _gapped(*_args: object, **_kwargs: object) -> tuple[bool, str]:
+        return False, "not contiguous from genesis"
+
+    monkeypatch.setattr(module, "is_ledger_fresh_for_case", _gapped)
+
+    with pytest.raises(
+        VultronInvalidStateTransitionError, match="not contiguous"
+    ):
+        _run(
+            SvcAcceptFullCaseInviteUseCase,
+            AcceptFullCaseInviteTriggerRequest(
+                actor_id=actor.id_, invite_id=invite_id
+            ),
+            dl,
+        )
+    assert dl.outbox_list() == []
 
 
 @pytest.mark.spec("SYNC-10-004")
@@ -252,7 +340,9 @@ def test_reply_fails_closed_with_409_when_the_tail_cannot_be_read(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """An unreadable ledger tail is a retryable refusal, never a 422."""
-    from vultron.core.use_cases.triggers import full_case_invite as module
+    from vultron.core.behaviors.case.nodes import (
+        reply_position_lookup as module,
+    )
 
     actor, dl, case_id, genesis = participant
     invite_id = _hold_invite(
@@ -286,7 +376,9 @@ def test_reply_names_the_case_by_uri_when_the_held_invite_carries_it_inline(
     the case id off a mapping as ``str(<mapping>)`` made the ledger look
     empty and the reply failed closed with a 409 (#4051).
     """
-    from vultron.core.use_cases.triggers import full_case_invite as module
+    from vultron.core.behaviors.case.nodes import (
+        reply_position_lookup as module,
+    )
 
     actor, dl, case_id, genesis = participant
     floor = LedgerPosition(log_index=-1, entry_hash=genesis)
@@ -318,3 +410,76 @@ def test_reply_names_the_case_by_uri_when_the_held_invite_carries_it_inline(
     )
 
     assert activity_of(result)["type"] == "Accept"
+
+
+@pytest.mark.spec("BT-25-009")
+@pytest.mark.parametrize(("use_case", "request_class", "kind"), _CASES)
+def test_reply_to_an_invite_never_received_is_not_found(
+    participant: tuple[as_Service, SqliteDataLayer, str, str],
+    use_case: type[
+        SvcAcceptFullCaseInviteUseCase
+        | SvcRejectFullCaseInviteUseCase
+        | SvcTentativeRejectFullCaseInviteUseCase
+    ],
+    request_class: type[
+        AcceptFullCaseInviteTriggerRequest
+        | RejectFullCaseInviteTriggerRequest
+        | TentativeRejectFullCaseInviteTriggerRequest
+    ],
+    kind: str,
+) -> None:
+    """The tree's Invite lookup refuses an Invite this actor does not hold
+    with a 404 naming it, and nothing is sent."""
+    actor, dl, case_id, _genesis = participant
+    missing = f"{case_id}/invitations/never-sent"
+
+    with pytest.raises(VultronNotFoundError, match="full-case Invite"):
+        _run(
+            use_case,
+            request_class(actor_id=actor.id_, invite_id=missing),
+            dl,
+        )
+    assert dl.outbox_list() == []
+
+
+class _UntouchableStore:
+    """A store any use of which fails the test: ``_prepare()`` reads none."""
+
+    def __getattr__(self, name: str) -> Never:
+        raise AssertionError(f"_prepare() used the store: .{name}")
+
+
+@pytest.mark.spec("BT-25-009")
+def test_prepare_copies_the_request_and_reads_nothing() -> None:
+    """The Invite is the tree's to load (BT-25-009): ``_prepare()`` runs
+    with no trigger port to load it through and a store that fails on any
+    use."""
+    actor_id = "https://example.org/actors/participant"
+    invite_id = "https://example.org/cases/c/invitations/full-0"
+    use_case = SvcAcceptFullCaseInviteUseCase(
+        cast(SqliteDataLayer, _UntouchableStore()),
+        AcceptFullCaseInviteTriggerRequest(
+            actor_id=actor_id, invite_id=invite_id
+        ),
+        trigger_activity=None,
+        clock=SystemClock(),
+    )
+
+    use_case._prepare()
+
+    assert use_case._actor_id == actor_id
+    assert use_case._invite_id == invite_id
+
+
+@pytest.mark.spec("BT-25-011")
+def test_the_invite_lookup_is_the_one_source_of_the_case_and_the_floor() -> (
+    None
+):
+    """The runner seeds ``/invite_id`` from the request; the case and the
+    floor come from the Invite the lookup loads, never from a seed."""
+    sources = tree_inputs(FindHeldFullCaseInviteNode({})).sources
+    assert sources == {
+        INVITE_ID: KeySource.SEEDED,
+        CASE_ID: KeySource.PUBLISHED,
+        INVITE_FLOOR: KeySource.PUBLISHED,
+    }

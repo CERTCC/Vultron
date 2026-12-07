@@ -17,7 +17,7 @@ ADR-0200's sign test is strict.  These tests record which bands rest on very
 small parts: counting each part of at most a small threshold as zero
 changes the band of publication now and of ending the embargo on its own
 terms, and of no other move.  The research page
-``docs/topics/measuring_cvd/move_bands.md`` reports the sizes.
+``docs/topics/measuring_cvd/option_bands.md`` reports the sizes.
 """
 
 from fractions import Fraction

@@ -30,7 +30,8 @@ from py_trees.ports import NoDataAvailable, PortInformation
 from vultron.core.behaviors.emit_capable import EmitCapable
 from vultron.core.behaviors.helpers.ports_base import DataLayerActionWithPorts
 from vultron.core.ports.case_outbox import CaseOutboxPersistence
-from vultron.errors import VultronRefusalError
+from vultron.core.predicates.addressing import distinct_recipients
+from vultron.errors import VultronRefusalError, VultronValidationError
 
 
 class _EmitSingleActivityBase(DataLayerActionWithPorts, EmitCapable):
@@ -88,9 +89,10 @@ class _EmitSingleActivityBase(DataLayerActionWithPorts, EmitCapable):
         """Build every activity this node sends: by default the one of
         :meth:`_call_factory`.
 
-        A node that sends one activity to each of several recipients, every
-        message being point to point, overrides this to build one per
-        recipient; ``update()`` queues, records and reports each.
+        A node that sends to several recipients builds one activity to each,
+        every message being point to point (ADR-0232):
+        :class:`_EmitToEachRecipientBase` is that override, and no other
+        emit overrides it.  ``update()`` queues, records and reports each.
         """
         return [self._call_factory()]
 
@@ -202,6 +204,64 @@ class _EmitSingleActivityBase(DataLayerActionWithPorts, EmitCapable):
         for activity_id, activity_blob in built:
             self._on_success(activity_id, activity_blob)
         return Status.SUCCESS
+
+
+class _EmitToEachRecipientBase(_EmitSingleActivityBase):
+    """An emit that sends one activity to each of its recipients (ADR-0232).
+
+    Every message is point to point, with the CASE_MANAGER as the hub: a
+    message that reaches several actors is several activities, each
+    addressed to one recipient alone in ``to``, so no recipient learns who
+    else was told.  An emit node with several recipients subclasses this,
+    never a loop of its own; the embargo relay and the ledger fan-out, which
+    commit or check each send as they go, keep their own per-recipient
+    loops.  A subclass names its recipients in :meth:`_recipients` and builds
+    the activity to one of them in :meth:`_build_to`, with an id derived from
+    the act and that recipient (ID-04-004), so a re-run of the act rebuilds
+    the same activity for each and the outbox queues each once (OX-06-002,
+    HP-01-014).  Every activity is built before any is queued, so a refused
+    build queues none (:meth:`_EmitSingleActivityBase.update`).
+    """
+
+    def _recipients(self) -> list[str]:
+        """The actors this node sends to; subclasses implement it."""
+        raise NotImplementedError
+
+    def _build_to(self, recipient: str) -> tuple[str, str]:
+        """Build and store the activity to *recipient* alone; subclasses
+        implement it.
+
+        Returns:
+            ``(activity_id, activity_json)``
+        """
+        raise NotImplementedError
+
+    def _no_recipient(self) -> list[tuple[str, str]]:
+        """What a run with no recipient sends: by default, it is refused.
+
+        A subclass for which no recipient is a legitimate no-op overrides
+        this to return ``[]``, and the node succeeds having sent nothing.
+
+        Raises:
+            VultronValidationError: No recipient is named.
+        """
+        raise VultronValidationError(f"{self.name}: names no recipient")
+
+    def _call_factory(self) -> tuple[str, str]:
+        raise TypeError(
+            f"{self.name}: a per-recipient emit builds through _build_to"
+        )
+
+    def _build_all(self) -> list[tuple[str, str]]:
+        """One activity to each recipient, a recipient named twice once.
+
+        Two spellings of one actor that differ only by a trailing slash
+        count once (:func:`distinct_recipients`).
+        """
+        recipients = distinct_recipients(self._recipients())
+        if not recipients:
+            return self._no_recipient()
+        return [self._build_to(r) for r in recipients]
 
 
 class UpdateActorOutbox(DataLayerActionWithPorts, EmitCapable):

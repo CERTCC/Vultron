@@ -7,13 +7,15 @@ description: >
   access, this codebase's full-inline-object rule for outbound activities (a
   prototype shortcut, not a protocol rule, except for the bootstrap `Create`'s
   case and participant records, CBT-01-007), the outbox last-resort guard, and
-  the use-case-level actor-resolution seam, and how an actor known only by URI
-  travels (AKM-05, AKM-02-006).
+  the peer-record subtree a trigger's tree runs to resolve and record a peer it
+  names, and how an actor known only by URI travels (AKM-05, AKM-02-006).
 related_specs:
   - specs/actor-knowledge-model.yaml
   - specs/testability.yaml
   - specs/case-bootstrap-trust.yaml
   - specs/message-validation.yaml
+  - specs/behavior-tree-node-design.yaml
+  - specs/behavior-tree-integration.yaml
 relevant_packages:
   - vultron/wire/as2
   - vultron/wire/as2/factories
@@ -132,18 +134,21 @@ downstream to fill in a bare ID. If the error fires, fix the activity builder.
   profile carries both (ISSUE-3616). A peer record built with no endpoints
   states `published=None, updated=None` too: the base class requires both and
   reads no clock for them (ADR-0176).
-- **Actor resolution is the `ResolveActorDetails` Retriever (AKM-05-002).** With no
-  local record, `_record_named_peer` (`vultron/core/use_cases/triggers/actor/_peers.py`)
-  puts the peer's URI on `peer_actor_id` and asks the injected
-  `ActorResolutionCallOutBundle`. On *yes* the capability writes the peer's record
-  to its `resolved_actor: CoreActor` output port, and the caller stores it only when
-  its id is the peer's. Otherwise, on *no*, *error*, a raise or a record of another
-  actor, it stores a minimal `CoreActor` holding only the id (AKM-05-001,
-  AKM-02-006). Reason: a record of another actor under the peer's id is an invented
-  value. The DETERMINISTIC default is `always_succeed_as` the declaration: its
-  placeholder record names no peer, so it yields the minimal record and logs at INFO.
-  A failing backend logs a WARNING, after the bridge's ERROR for an *error* or a
-  raise.
+- **Actor resolution is the `ResolveActorDetails` Retriever (AKM-05-002).** A
+  trigger that names a peer by URI runs the peer-record subtree in its own tree,
+  after its lookups and guards (`create_peer_record_tree`,
+  `vultron/core/behaviors/actor_resolution_tree.py`; ADR-0207). Reason: a request
+  they refuse then records nothing. With no local record, the subtree asks the
+  injected `ActorResolutionCallOutBundle` with the peer's URI on `peer_actor_id`.
+  On *yes* the capability writes the peer's record to its `resolved_actor:
+  CoreActor` output port, and the tree stores it only when its id is the peer's.
+  Otherwise, on *no*, *error* or a record of another actor, it stores a minimal
+  `CoreActor` holding only the id (AKM-05-001, AKM-02-006). Reason: a record of
+  another actor under the peer's id is an invented value. Any other raise, or a
+  `RUNNING` return, is the backend's fault and fails the trigger as an internal
+  error (BTND-09-004, BT-18-011). The DETERMINISTIC default is `always_succeed_as`
+  the declaration: its placeholder record names no peer, so it yields the minimal
+  record and logs at INFO. A *no* or an *error* logs a WARNING (AKM-05-016).
 - **A source answers through `ActorResolutionPort` (`vultron/core/ports/`).** Give it
   a peer id and it returns that peer's profile, or `None` for *no*.
   `actor_resolution_bundle(port)` builds the bundle. The static adapter returns a

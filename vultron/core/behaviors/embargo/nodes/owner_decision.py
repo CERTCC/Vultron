@@ -41,12 +41,12 @@ from vultron.core.behaviors.act_key_ports import (
     act_key_remappings,
     act_value,
 )
-from vultron.core.behaviors.act_keys import CASE_ID, EMBARGO
+from vultron.core.behaviors.act_keys import CASE_ID, EMBARGO, EMBARGO_ID
 from vultron.core.behaviors.embargo.nodes.invite_answer import (
     SendEmbargoInviteAnswerNode,
 )
 from vultron.core.behaviors.embargo.nodes.lifecycle import (
-    _EmbargoLifecycleNode,
+    _CaseEmbargoLifecycleNode,
 )
 from vultron.core.behaviors.helpers import (
     DataLayerConditionWithPorts,
@@ -74,14 +74,26 @@ class IsOpenEmbargoProposalNode(DataLayerConditionWithPorts):
     decided or cancelled, an embargo the case never saw — has nothing left to
     decide, so the decision is refused before the commit and no replica is
     sent an entry it cannot replay (CLP-10-009, SYNC-12-001).  Read-only.
+    The case is read from ``/case_id`` and the embargo from ``/embargo_id``
+    (BTND-01-008).
     """
 
-    def __init__(
-        self, case_id: str, embargo_id: str, name: str | None = None
-    ) -> None:
+    INPUT_PORTS: dict[str, PortInformation] = {
+        **DataLayerConditionWithPorts.INPUT_PORTS,
+        **act_key_ports(CASE_ID, EMBARGO_ID),
+    }
+
+    def __init__(self, name: str | None = None) -> None:
         super().__init__(name=name or self.__class__.__name__)
-        self._case_id = case_id
-        self._embargo_id = embargo_id
+
+    @classmethod
+    def _domain_port_remappings(cls) -> dict[str, str]:
+        return act_key_remappings(CASE_ID, EMBARGO_ID)
+
+    def initialise(self) -> None:
+        super().initialise()
+        self._case_id = act_value(self, CASE_ID, str)
+        self._embargo_id = act_value(self, EMBARGO_ID, str)
 
     def update(self) -> Status:
         if (f := self._require_datalayer()) is not None:
@@ -186,15 +198,26 @@ class OwnerMayActivateEmbargoNode(DataLayerConditionWithPorts):
     activation agrees for it (MSM-07-028).  Read-only and ahead of the
     commit, so a refused activation is never ledgered: a replica copies
     the entry's step and does not re-check either condition (CLP-10-009,
-    SYNC-12-001, CM-23-016).
+    SYNC-12-001, CM-23-016).  The case is read from ``/case_id`` and the
+    embargo from ``/embargo_id`` (BTND-01-008).
     """
 
-    def __init__(
-        self, case_id: str, embargo_id: str, name: str | None = None
-    ) -> None:
+    INPUT_PORTS: dict[str, PortInformation] = {
+        **DataLayerConditionWithPorts.INPUT_PORTS,
+        **act_key_ports(CASE_ID, EMBARGO_ID),
+    }
+
+    def __init__(self, name: str | None = None) -> None:
         super().__init__(name=name or self.__class__.__name__)
-        self._case_id = case_id
-        self._embargo_id = embargo_id
+
+    @classmethod
+    def _domain_port_remappings(cls) -> dict[str, str]:
+        return act_key_remappings(CASE_ID, EMBARGO_ID)
+
+    def initialise(self) -> None:
+        super().initialise()
+        self._case_id = act_value(self, CASE_ID, str)
+        self._embargo_id = act_value(self, EMBARGO_ID, str)
 
     def update(self) -> Status:
         if (f := self._require_datalayer()) is not None:
@@ -223,28 +246,16 @@ class OwnerMayActivateEmbargoNode(DataLayerConditionWithPorts):
         return Status.FAILURE
 
 
-class RejectEmbargoProposalLifecycleNode(_EmbargoLifecycleNode):
+class RejectEmbargoProposalLifecycleNode(_CaseEmbargoLifecycleNode):
     """Apply the owner's ``STRICT`` rejection of a proposal (ADR-0122).
 
     ``EmbargoLifecycle.reject_embargo_proposal``: ``REJECT`` the proposal's
     register entry and write no consent.  With P/X/A set, a rejection of the
     last revision is followed in the same act by the CASE_MANAGER's
-    termination (``end_embargo_outliving_disclosure_bt``, EMB-04-002).
+    termination (``end_embargo_outliving_disclosure_bt``, EMB-04-002).  The
+    case is read from ``/case_id`` and the embargo from ``/embargo_id``
+    (BTND-01-008).
     """
-
-    def __init__(
-        self,
-        case_id: str,
-        embargo_id: str,
-        result_out: dict[str, object],
-        name: str | None = None,
-    ) -> None:
-        super().__init__(result_out=result_out, name=name)
-        self._case_id_value = case_id
-        self._embargo_id = embargo_id
-
-    def _case_id(self) -> str:
-        return self._case_id_value
 
     def _transition(
         self,
@@ -271,25 +282,31 @@ class SendOwnerEmbargoDecisionNode(SendEmbargoInviteAnswerNode):
     it is sent as an ``Update`` of the ``EmbargoEvent`` setting its status
     to ``ACTIVE`` or ``REJECTED`` (ADR-0199), never as an answer to the
     Invite.  Both name, in ``inReplyTo``, the proposer's own Invite behind
-    the received one, *invite_id* (RF-08-001, #6626).  Addressing and the
-    raise-on-failure contract are :class:`SendEmbargoInviteAnswerNode`'s:
+    the received one, on ``/invite_id`` (RF-08-001, #6626).  Addressing and
+    the raise-on-failure contract are :class:`SendEmbargoInviteAnswerNode`'s:
     the node is an arm's action in the EMB-15 response Selector, so a
-    FAILURE must never fall through to the opposite answer.
+    FAILURE must never fall through to the opposite answer.  The embargo is
+    read from ``/embargo_id`` (BTND-01-008).
     """
 
-    def __init__(
-        self,
-        case_id: str,
-        embargo_id: str,
-        invite_id: str,
-        *,
-        accept: bool,
-        name: str | None = None,
-    ) -> None:
-        super().__init__(
-            case_id=case_id, invite_id=invite_id, accept=accept, name=name
-        )
-        self._embargo_id = embargo_id
+    INPUT_PORTS: dict[str, PortInformation] = {
+        **SendEmbargoInviteAnswerNode.INPUT_PORTS,
+        **act_key_ports(EMBARGO_ID),
+    }
+
+    @classmethod
+    def _domain_port_remappings(cls) -> dict[str, str]:
+        return {
+            **super()._domain_port_remappings(),
+            **act_key_remappings(EMBARGO_ID),
+        }
+
+    def __init__(self, *, accept: bool, name: str | None = None) -> None:
+        super().__init__(accept=accept, name=name)
+
+    def initialise(self) -> None:
+        super().initialise()
+        self._embargo_id = act_value(self, EMBARGO_ID, str)
 
     @property
     def _verb(self) -> str:

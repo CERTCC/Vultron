@@ -47,6 +47,7 @@ from test.support.embargo_register import (
     write_consent_rows,
 )
 from test.support.objects import authored_at, make
+from test.support.trigger_results import activity_of
 from vultron.adapters.driven.clock import SystemClock
 from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.adapters.driven.sync_activity_adapter import SyncActivityAdapter
@@ -57,11 +58,13 @@ from vultron.adapters.driven.wire_render.as2 import As2WireRenderAdapter
 from vultron.core.models._helpers import now_utc
 from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.embargo_consent import EmbargoConsent
+from vultron.core.services.embargo_answer_target import (
+    find_embargo_proposal_id,
+)
 from vultron.core.states.em import EM
 from vultron.core.states.participant_embargo_consent import (
     EmbargoConsentState,
 )
-from vultron.core.use_cases.triggers._helpers import find_embargo_proposal_id
 from vultron.core.use_cases.triggers.embargo import (
     SvcAcceptEmbargoUseCase,
     SvcRejectEmbargoUseCase,
@@ -202,8 +205,8 @@ def test_default_selection_picks_the_earliest_expiring_proposal(
 ) -> None:
     """An accept that names no proposal must resolve to the shortest embargo.
 
-    Asserted through the use case's own resolution step rather than the helper,
-    because the fix changes the helper's signature.
+    Asserted through the Invite the use case's accept answers, because the
+    trigger's tree finds it (BT-25-009) and the answer names it.
     """
     finder, finder_dl = finder_actor_and_dl
     owner = _persist_actor(finder_dl, "Vendor Co")
@@ -223,9 +226,7 @@ def test_default_selection_picks_the_earliest_expiring_proposal(
         wire_render_port=As2WireRenderAdapter(),
         clock=SystemClock(),
     )
-    use_case._prepare()
-
-    resolved = use_case._proposal_id
+    resolved = activity_of(run_in_act(use_case))["object"]["id"]
     assert resolved != later_proposal_id, (
         "resolved the later-expiring proposal, which is the superseded one "
         "when a counter-proposal is open"
@@ -254,9 +255,8 @@ def test_default_selection_takes_open_revisions_earliest_expiring_first(
         wire_render_port=As2WireRenderAdapter(),
         clock=SystemClock(),
     )
-    use_case._prepare()
-
-    assert use_case._proposal_id == earlier_proposal_id
+    answered = activity_of(run_in_act(use_case))["object"]["id"]
+    assert answered == earlier_proposal_id
 
 
 def _build_case_with_one_open_proposal(

@@ -12,143 +12,125 @@
 #  ("Third Party Software"). See LICENSE.md for more details.
 #  Carnegie Mellon®, CERT® and CERT Coordination Center® are registered in the
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
-"""The corpus holds a parsed tree for one test module, not for the session.
+"""The corpus keeps no parsed tree past the call that parsed it (#6959).
 
-An xdist worker lives for the whole run, and ``--dist loadgroup`` hands it
-tests from nearly every module, so a tree cache held for the session grew a
-worker past its memory budget (#6944).  The root ``conftest.py`` releases the
-trees when each module ends; inside a module the tests share one parse
-(TB-13-004).
+An xdist worker lives for the whole run, and a tree cache, even one held
+for a single test module, was most of a busy worker's peak memory (#6944).
+Each tree query now parses on demand and keeps nothing, so a tree lives
+only as long as the caller holds it; what outlives a call is the fact
+record (``_fact_record.py``) or a path.
 
-Spec: TB-14-012 (``specs/testability.yaml``).
+Spec: TB-13-014, TB-14-012 (``specs/testability.yaml``).
 """
 
 import ast
-import sys
-from collections.abc import Callable, Iterator
+import weakref
+from collections.abc import Callable
 
 import pytest
 
-from test import conftest
 from test.architecture import _corpus
-
-_FIXTURE = "_release_corpus_trees_after_each_module"
 
 #: A corpus file every checkout has.
 _FILE = _corpus.REPO_ROOT / "test" / "architecture" / "_corpus.py"
 
+#: A fragment ``_FILE`` contains, for the prefiltered query.
+_FRAGMENT = "def tree_of"
 
-def test_a_module_shares_one_parse() -> None:
-    """Two reads before a release get the same tree object."""
-    assert _corpus.tree_of(_FILE) is _corpus.tree_of(_FILE)
-
-
-def test_release_drops_every_tree_and_definition() -> None:
-    """After a release the cache holds nothing, and the next read parses
-    the file again into an equal tree."""
-    before = _corpus.tree_of(_FILE)
-    assert _corpus.function_definition(_corpus.release_trees) is not None
-
-    _corpus.release_trees()
-
-    assert not _corpus._ast_cache
-    assert not _corpus._definitions
-    after = _corpus.tree_of(_FILE)
-    assert after is not before
-    assert ast.dump(after) == ast.dump(before)
+#: Each tree query, asked of :data:`_FILE`, giving one tree or node.
+_QUERIES: dict[str, Callable[[], ast.AST]] = {
+    "tree_of": lambda: _corpus.tree_of(_FILE),
+    "files_mentioning": lambda: dict(
+        _corpus.files_mentioning(_FRAGMENT, under=_FILE)
+    )[_FILE],
+    "all_trees": lambda: dict(_corpus.all_trees(_FILE))[_FILE],
+    "trees_of": lambda: dict(_corpus.trees_of([_FILE]))[_FILE],
+    "definition_at": lambda: _corpus.definition_at(
+        _FILE, _corpus.tree_of.__code__.co_firstlineno
+    ),
+    "function_definition": lambda: _function_definition(_corpus.tree_of),
+}
 
 
-@pytest.fixture
-def root_release(
-    request: pytest.FixtureRequest,
-) -> Callable[[], Iterator[None]]:
-    """The root conftest's registered release fixture, checked for scope.
-
-    Read through pytest's fixture manager, a private API with no public
-    equivalent (``test_sender_sequence_hold_timer_lifetime.py`` does the
-    same): a pytest upgrade that changes it fails this fixture loudly.
-    """
-    assert _FIXTURE in request.fixturenames, "the release is not autouse"
-    fixture_defs = request._fixturemanager.getfixturedefs(
-        _FIXTURE, request.node
-    )
-    assert fixture_defs is not None
-    (fixture_def,) = fixture_defs
-    assert fixture_def.scope == "module"
-    return fixture_def.func
+def _function_definition(fn: object) -> ast.AST:
+    node = _corpus.function_definition(fn)
+    assert node is not None
+    return node
 
 
-def test_the_root_conftest_releases_the_trees_when_a_module_ends(
-    root_release: Callable[[], Iterator[None]],
-) -> None:
-    """The fixture pytest runs at each module's end empties the cache."""
-    _corpus.tree_of(_FILE)
-    steps = root_release()
-    next(steps)
-    assert _corpus._ast_cache, "the release ran at setup, not at teardown"
-    with pytest.raises(StopIteration):
-        next(steps)
-    assert not _corpus._ast_cache
+def _held_trees() -> list[str]:
+    """The names of corpus globals that hold a tree or a node, directly or
+    in a container."""
+    held = []
+    for name, value in vars(_corpus).items():
+        values = (
+            list(value.values())
+            if isinstance(value, dict)
+            else list(value)
+            if isinstance(value, (list, set, tuple, frozenset))
+            else [value]
+        )
+        if any(isinstance(item, ast.AST) for item in values):
+            held.append(name)
+    return held
 
 
-def test_the_release_imports_no_corpus_that_is_not_loaded(
-    root_release: Callable[[], Iterator[None]],
+@pytest.mark.spec("TB-13-014", "TB-14-012")
+@pytest.mark.parametrize("query", _QUERIES.values(), ids=_QUERIES)
+def test_a_tree_query_keeps_no_tree(query: Callable[[], ast.AST]) -> None:
+    """The tree a query gives is freed once its caller drops it, and the
+    next ask parses again.  A tree holds no cycle, so dropping the last
+    reference frees it at once, with no collection."""
+    first = query()
+    assert isinstance(first, ast.AST)
+    gone = weakref.ref(first)
+    dump = ast.dump(first)
+    del first
+    assert gone() is None, "the corpus still holds the tree it parsed"
+    again = query()
+    assert ast.dump(again) == dump
+
+
+@pytest.mark.spec("TB-13-014", "TB-14-012")
+def test_no_corpus_global_holds_a_tree() -> None:
+    """After every query has run, no corpus global holds a tree or a node,
+    so no other cache has taken the old one's place."""
+    for query in _QUERIES.values():
+        query()
+    assert _held_trees() == []
+
+
+def test_the_global_scan_sees_a_held_tree(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """A run that never loaded the corpus ends a module without importing it.
-
-    The release looks the module up and does nothing when it is absent.
-    """
-    held = _corpus.tree_of(_FILE)
-    monkeypatch.delitem(sys.modules, "test.architecture._corpus")
-    steps = root_release()
-    next(steps)
-    with pytest.raises(StopIteration):
-        next(steps)
-    assert "test.architecture._corpus" not in sys.modules
-    assert _corpus._ast_cache[_FILE] is held
-
-
-def test_collection_end_releases_the_trees_parsed_at_import(
-    request: pytest.FixtureRequest,
-) -> None:
-    """Trees parsed while test modules were imported do not wait for the
-    first module's end."""
-    _corpus.tree_of(_FILE)
-    conftest.pytest_collection_finish(request.session)
-    assert not _corpus._ast_cache
-
-
-def test_a_one_pass_read_caches_nothing() -> None:
-    """``keep=False`` parses a file without holding its tree."""
-    _corpus.release_trees()
-    tree = _corpus.tree_of(_FILE, keep=False)
-    assert isinstance(tree, ast.Module)
-    assert _FILE not in _corpus._ast_cache
-    scanned = dict(_corpus.all_trees(_FILE, keep=False))
-    assert _FILE in scanned
-    assert not _corpus._ast_cache
-
-
-def test_a_one_pass_read_reuses_a_tree_already_cached() -> None:
-    """``keep=False`` never parses twice what the module already holds."""
-    held = _corpus.tree_of(_FILE)
-    assert _corpus.tree_of(_FILE, keep=False) is held
-    found = dict(
-        _corpus.files_mentioning("def release_trees", under=_FILE, keep=False)
+    """Control: a tree cache in the corpus is what the check above finds."""
+    monkeypatch.setattr(
+        _corpus, "_tree_cache", {_FILE: _corpus.tree_of(_FILE)}, raising=False
     )
-    assert found[_FILE] is held
+    assert _held_trees() == ["_tree_cache"]
 
 
-def test_definition_at_reads_the_module_parse() -> None:
-    """A definition named by place is the node in the module's shared tree,
-    so a ratchet that keeps a place parses nothing a second time."""
-    line = _corpus.release_trees.__code__.co_firstlineno
+def test_definition_at_finds_a_definition_by_its_lines() -> None:
+    """A definition named by place is found by its ``def`` line, or its
+    first decorator's; any other line is a ``KeyError``."""
+    line = _corpus.tree_of.__code__.co_firstlineno
     node = _corpus.definition_at(_FILE, line)
-    assert node.name == "release_trees"
-    assert any(n is node for n in ast.walk(_corpus.tree_of(_FILE)))
+    assert node.name == "tree_of"
+    decorated = _corpus._cached_path.__wrapped__.__code__.co_firstlineno
+    assert _corpus.definition_at(_FILE, decorated).name == "_cached_path"
     with pytest.raises(KeyError):
         _corpus.definition_at(_FILE, 1)
+
+
+def test_trees_of_parses_only_the_paths_it_is_given() -> None:
+    """``trees_of`` yields the named files, in order, and skips a path that
+    does not parse."""
+    other = _corpus.REPO_ROOT / "test" / "architecture" / "_fact_record.py"
+    missing = _corpus.REPO_ROOT / "test" / "architecture" / "no_such_file.py"
+    assert [path for path, _ in _corpus.trees_of([other, missing, _FILE])] == [
+        other,
+        _FILE,
+    ]
 
 
 def test_modules_under_leaves_out_package_inits() -> None:
@@ -158,3 +140,17 @@ def test_modules_under_leaves_out_package_inits() -> None:
     assert _FILE in modules
     assert all(path.name != "__init__.py" for path in modules)
     assert set(modules) < set(_corpus.paths_under(under))
+
+
+def test_function_place_names_a_definition_without_a_parse() -> None:
+    """A live function's place is its file and first line, and the per-file
+    index holds its node there; a prefilter the file fails gives ``None``."""
+    place = _corpus.function_place(_corpus.tree_of)
+    assert place == (_FILE, _corpus.tree_of.__code__.co_firstlineno)
+    assert place is not None
+    path, line = place
+    assert _corpus.definitions_by_line(path)[line].name == "tree_of"
+    assert (
+        _corpus.function_place(_corpus.tree_of, ("no such fragment here",))
+        is None
+    )

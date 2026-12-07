@@ -174,9 +174,12 @@ Statuses and triggers are in `vultron/core/states/embargo_register.py`.
   the path through the terminate trigger with an `END_TIME_REACHED` cause. That trigger
   sets `_takes_case_clock_decisions = False`: it takes the end-time path itself once the
   end time has passed, an early request included, so the lazy check never pre-empts the
-  answer it owes. `termination_timing_violations()` refuses an `END_TIME_REACHED`
-  claimed before the end time — in the trigger's `_prepare`, the lifecycle, the received
-  tree's guard (`TerminationIsTimelyNode`, before the commit) and replica replay.
+  answer it owes. Its tree's lookup (`ChooseTriggerTerminationNode`) chooses the
+  termination at the act's instant, and `unless_already_ended_at_end_time` answers an
+  embargo already ended inside the same tree. `termination_timing_violations()` refuses
+  an `END_TIME_REACHED` claimed before the end time — in that lookup, the lifecycle, the
+  received tree's guard (`TerminationIsTimelyNode`, before the commit) and replica
+  replay.
 
 ---
 
@@ -508,16 +511,18 @@ CASE_MANAGER's commit and announcement; no EK message exists or is to be built
 **A trigger writes shared EM state only as the CASE_MANAGER (EP-09-008,
 EP-09-014).** Each
 tree in `vultron/core/behaviors/embargo/trigger_tree/` ends in two exclusive
-arms built by `_by_role()` (`trigger_tree/_arms.py`, BT-17-001). Ratchet:
+arms built by `by_case_manager_role()` (`behaviors/trigger_role_fork.py`,
+BT-17-001). Ratchet:
 `test/architecture/test_embargo_trigger_writes_are_case_manager_gated.py`.
 
 - **As the CASE_MANAGER**: the `*EmbargoLifecycleNode` write runs `STRICT`, then
-  `CommitEmbargoDecisionNode` commits the decision's sealed blob and only then
-  queues it. Nothing is addressed to the manager itself (CLP-10-032): an
-  `Accept`/`Reject` is only committed, its own proposal is relayed as one Invite
-  per other participant, its teardown goes to every other participant
-  (EMB-19-003). `EmitCaseStatusUpdateNode` follows, because RSH-04-002 requires a
-  `CaseStatus` write after every EM mutation on a trigger path.
+  `CommitEmbargoDecisionNode` commits the decision's sealed blob, addressed to
+  nobody: every replica learns it from the ledger fan-out (ADR-0232). Nothing is
+  addressed to the manager itself (CLP-10-032): its own proposal is relayed as
+  one Invite per other participant, and its teardown is one `Announce` to each
+  other participant (EMB-19-003). `EmitCaseStatusUpdateNode` follows, because
+  RSH-04-002 requires a `CaseStatus` write after every EM mutation on a trigger
+  path.
 - **As anyone else**: the tree writes and declares no EM state; it queues the
   activity to the CASE_MANAGER and `SvcEmbargoTriggerBase` records it with
   `record_pending_assertion()` (SYNC-11-002), keyed by `subject_id`, so a repeat

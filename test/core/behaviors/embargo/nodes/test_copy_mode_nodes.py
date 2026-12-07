@@ -33,6 +33,14 @@ from test.core.behaviors.embargo.nodes.conftest import (
 from test.support.future_dates import days_from_now
 from test.support.ledger import committed_semantic_types
 from test.support.objects import make
+from vultron.core.behaviors.act_key_scope import with_act_keys
+from vultron.core.behaviors.act_keys import (
+    CASE_ID,
+    CAUSE_ID,
+    EMBARGO,
+    EMBARGO_ID,
+    SENDER_ID,
+)
 from vultron.core.behaviors.case_id_scope import with_case_id
 from vultron.core.behaviors.embargo.decided_entries import EMBARGO_DECISION_KEY
 from vultron.core.behaviors.embargo.nodes import lifecycle, withdrawal
@@ -80,12 +88,10 @@ def test_a_refused_decision_fails_and_leaves_no_decision(
     )
 
     result = bt_scenario.run(
-        ProposeEmbargoLifecycleNode(
-            case_id=case_id,
-            embargo_id=embargo.id_,
-            result_out=result_out,
-            embargo=embargo,
-        ).deciding(),
+        with_act_keys(
+            ProposeEmbargoLifecycleNode(result_out=result_out).deciding(),
+            {CASE_ID: case_id, EMBARGO_ID: embargo.id_, EMBARGO: embargo},
+        ),
         embargo_proposer_id=CASE_MANAGER_ACTOR,
     )
 
@@ -109,9 +115,14 @@ def test_applying_after_a_case_that_changed_fails_without_a_write(
     monkeypatch.setattr(lifecycle, "commit_and_apply_decision", _refuse)
     result_out: dict[str, object] = {}
     result = bt_scenario.run(
-        AcceptEmbargoLifecycleNode(
-            case_id=case_id, embargo_id=embargo_id, result_out=result_out
-        ).applying_after(cause_id="https://example.org/activities/accept")
+        with_act_keys(
+            AcceptEmbargoLifecycleNode(result_out=result_out).applying_after(),
+            {
+                CASE_ID: case_id,
+                EMBARGO_ID: embargo_id,
+                CAUSE_ID: "https://example.org/activities/accept",
+            },
+        )
     )
 
     bt_scenario.assert_failure(result, reason="the case moved")
@@ -149,10 +160,13 @@ def test_an_answer_node_with_no_received_answer_raises(
     case_id = _seed(bt_scenario, "copy-no-answer", EM.PROPOSED)
 
     result = bt_scenario.run(
-        RecordParticipantAcceptanceNode(
-            case_id=case_id,
-            embargo_id=f"{case_id}/embargo_events/e1",
-            accepting_actor_id=OTHER_PARTICIPANT_ACTOR,
+        with_act_keys(
+            RecordParticipantAcceptanceNode(),
+            {
+                CASE_ID: case_id,
+                EMBARGO_ID: f"{case_id}/embargo_events/e1",
+                SENDER_ID: OTHER_PARTICIPANT_ACTOR,
+            },
         )
     )
 
@@ -170,10 +184,13 @@ def test_an_answer_node_records_the_row_on_the_answers_own_entry(
     before = committed_semantic_types(bt_scenario.dl, case_id)
 
     result = bt_scenario.run(
-        RecordParticipantAcceptanceNode(
-            case_id=case_id,
-            embargo_id=f"{case_id}/embargo_events/e1",
-            accepting_actor_id=OTHER_PARTICIPANT_ACTOR,
+        with_act_keys(
+            RecordParticipantAcceptanceNode(),
+            {
+                CASE_ID: case_id,
+                EMBARGO_ID: f"{case_id}/embargo_events/e1",
+                SENDER_ID: OTHER_PARTICIPANT_ACTOR,
+            },
         ),
         activity=SimpleNamespace(
             activity_id="https://example.org/activities/accept"
@@ -198,10 +215,12 @@ def test_the_withdrawal_guard_refuses_what_the_lifecycle_refuses(
     before = committed_semantic_types(bt_scenario.dl, case_id)
 
     result = bt_scenario.run(
-        EmbargoWithdrawalAppliesNode(
-            case_id=case_id,
-            embargo_id=f"{case_id}/embargo_events/e1",
-            withdrawing_actor_id=OTHER_PARTICIPANT_ACTOR,
+        with_case_id(
+            EmbargoWithdrawalAppliesNode(
+                embargo_id=f"{case_id}/embargo_events/e1",
+                withdrawing_actor_id=OTHER_PARTICIPANT_ACTOR,
+            ),
+            case_id,
         )
     )
 
@@ -221,10 +240,12 @@ def test_the_withdrawal_guard_raises_on_a_decision_fault(
 
     monkeypatch.setattr(withdrawal, "decide_embargo_act", _fault)
     result = bt_scenario.run(
-        EmbargoWithdrawalAppliesNode(
-            case_id=case_id,
-            embargo_id=f"{case_id}/embargo_events/e1",
-            withdrawing_actor_id=OTHER_PARTICIPANT_ACTOR,
+        with_case_id(
+            EmbargoWithdrawalAppliesNode(
+                embargo_id=f"{case_id}/embargo_events/e1",
+                withdrawing_actor_id=OTHER_PARTICIPANT_ACTOR,
+            ),
+            case_id,
         )
     )
 
@@ -242,10 +263,11 @@ def test_a_withdrawal_effect_whose_decision_is_refused_writes_nothing(
     before = committed_semantic_types(bt_scenario.dl, case_id)
 
     result = bt_scenario.run(
-        RecordParticipantWithdrawalNode(
-            case_id=case_id,
-            embargo_id=f"{case_id}/embargo_events/e1",
-            withdrawing_actor_id=OTHER_PARTICIPANT_ACTOR,
+        with_act_keys(
+            RecordParticipantWithdrawalNode(
+                withdrawing_actor_id=OTHER_PARTICIPANT_ACTOR
+            ),
+            {CASE_ID: case_id, EMBARGO_ID: f"{case_id}/embargo_events/e1"},
         ),
         activity=SimpleNamespace(
             activity_id="https://example.org/activities/leave"

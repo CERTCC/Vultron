@@ -26,9 +26,11 @@ related_notes:
   - notes/case-ledger-authority.md
   - notes/demo-scenario-authoring.md
   - notes/event-driven-control-flow.md
+  - notes/bt-integration.md
 relevant_packages:
   - vultron/core/behaviors/case/nodes/
   - vultron/core/use_cases/received/actor/
+  - vultron/core/use_cases/triggers/actor/
   - vultron/demo/exchange/transfer_ownership_demo.py
   - vultron/demo/scenario/rvcv_handoff_demo.py
   - vultron/demo/helpers/owner_decision_story/
@@ -74,6 +76,9 @@ the Offer the transferee answers (ADR-0148, ADR-0199).
 Case Owner calls trigger: offer-case-ownership-transfer
   → SvcOfferCaseOwnershipTransferUseCase._prepare() sets:
       self._actor_id = owner_id               ← the owner sends its own Offer
+  → lookups at the front of its tree         ← BT-25-009, no pre-run read
+      the case, its CASE_MANAGER, a transferee that is neither the
+      CASE_MANAGER nor inactive (CM-21-021, CM-21-026)
   → EmitProposeCaseOwnershipTransferNode
       constructs: Offer(VulnerabilityCase), target=Actor(transferee),
                   context=case_id, end_time?

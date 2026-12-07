@@ -45,44 +45,50 @@ Follows the ARCH-18 bidirectional-equality pattern used by
 ``test/architecture/test_core_no_wire_imports.py``.
 """
 
-import ast
+from collections.abc import Iterable
+from pathlib import Path
 
-from test.architecture import _corpus
+from test.architecture import _corpus, _fact_record
+from test.architecture._fact_record import FileFacts
 
 _BT_MODULE = "vultron.bt"
 
 _DEMO_ROOT = _corpus.REPO_ROOT / "vultron" / "demo"
 
 
-def _imports_from_bt(tree: ast.AST) -> bool:
-    """Return True if *tree* contains any import from vultron.bt.
+def _collect_violations(
+    files: Iterable[tuple[Path, FileFacts]] | None = None,
+) -> frozenset[str]:
+    """Return repo-relative paths of demo files that import from vultron.bt.
 
-    Detects both top-level and deferred (local) imports, catching violations
-    like ``import vultron.bt.base.demo.pacman`` placed inside a function body.
+    Read from the fact record, so a deferred (local) import inside a
+    function body counts too (``_fact_record.imports_module``).  *files*
+    replaces the record, for the control below.
     """
-    for node in ast.walk(tree):
-        if isinstance(node, ast.ImportFrom):
-            module = node.module or ""
-            if module == _BT_MODULE or module.startswith(_BT_MODULE + "."):
-                return True
-        elif isinstance(node, ast.Import):
-            for alias in node.names:
-                if alias.name == _BT_MODULE or alias.name.startswith(
-                    _BT_MODULE + "."
-                ):
-                    return True
-    return False
+    return _fact_record.relative_importers(
+        _BT_MODULE, under=_DEMO_ROOT, files=files
+    )
 
 
-def _collect_violations() -> frozenset[str]:
-    """Return repo-relative paths of demo files that import from vultron.bt."""
-    violations: set[str] = set()
-    for py_file, tree in _corpus.files_mentioning(
-        _BT_MODULE, under=_DEMO_ROOT
-    ):
-        if _imports_from_bt(tree):
-            violations.add(py_file.relative_to(_corpus.REPO_ROOT).as_posix())
-    return frozenset(violations)
+def test_the_scan_flags_a_deferred_import() -> None:
+    """Control: a file importing from ``vultron.bt`` inside a function
+    is a violation, and a module that only shares its prefix is not."""
+    package = "vultron.demo.sample"
+    files = [
+        (
+            _DEMO_ROOT / "sample.py",
+            _fact_record.facts_of_source(
+                "def f():\n    from vultron.bt.base import name\n", package
+            ),
+        ),
+        (
+            _DEMO_ROOT / "clean.py",
+            _fact_record.facts_of_source(
+                "import vultron.bt_lookalike\n", package
+            ),
+        ),
+    ]
+    assert _collect_violations(files) == {"vultron/demo/sample.py"}
 
 
 # ---------------------------------------------------------------------------

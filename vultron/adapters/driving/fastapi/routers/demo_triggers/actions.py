@@ -33,6 +33,9 @@ from vultron.adapters.driving.fastapi.deps import (
     outbox_store,
 )
 from vultron.adapters.driving.fastapi.errors import domain_error_translation
+from vultron.adapters.driving.fastapi.routers.demo_triggers.case_authority import (
+    committing_actor_id,
+)
 from vultron.adapters.driving.fastapi.routers.demo_triggers.vf_ladder import (
     vf_steps_to,
 )
@@ -291,11 +294,16 @@ def demo_sync_log_entry(
         TRIG-06-001, TRIG-06-002, SYNC-02-001, SYNC-02-003, TRIG-12-001
     """
     try:
+        with domain_error_translation():
+            committer = committing_actor_id(
+                actor_id, body.case_id, body.object_id, actor_dl
+            )
         return run_trigger(
             SyncLogEntryTriggerRequest(
                 actor_id=actor_id,
                 case_id=body.case_id,
                 object_id=body.object_id,
+                committing_actor_id=committer,
             ),
             dispatcher=dispatcher,
             dl=actor_dl,
@@ -303,8 +311,8 @@ def demo_sync_log_entry(
         )
     except VultronCanonicalEntryError:
         # The commit did not persist.  An unhosted CASE_MANAGER is refused
-        # before any tree runs, and the ledger-authority guard raises rather
-        # than declining (CLP-10-014, ADR-0109).  Kept as the
+        # here, at the edge, before any tree runs, and the ledger-authority
+        # guard raises rather than declining (CLP-10-014, ADR-0109).  Kept as the
         # 500 this route has always answered; ``domain_error_translation()``
         # has no mapping for it because it is neither a client fault nor a
         # state conflict.

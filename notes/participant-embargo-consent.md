@@ -497,13 +497,13 @@ A participant whose row for that embargo is still `INVITED` or `TIMED_OUT` still
 answers it, because the receive side marks the row of whatever embargo the
 `Accept(Invite(EmbargoEvent))` names, active or not (MSM-07-003, EMB-17-002).
 
-`_resolve_embargo_proposal` (`vultron/core/use_cases/triggers/_helpers.py`) looks
-in the open-proposal index first, then reads a named id as the actor's received
-Invite (`read_received_activity`). It accepts only an `Invite` whose sole `to`
-recipient is the actor (EP-09-010), whose object is the active embargo, and for
-which the actor's row is `INVITED` or `TIMED_OUT`. Anything else raises
-`VultronNotFoundError`. The answer wraps the archived Invite; no copy under the
-sender's id is needed or kept (DL-06-006).
+`resolve_embargo_answer_target` (`vultron/core/services/embargo_answer_target.py`,
+run by the trigger tree's lookup node) looks in the open-proposal index first, then
+reads a named id as the actor's received Invite (`read_received_activity`). It
+accepts only an `Invite` whose sole `to` recipient is the actor (EP-09-010), whose
+object is the active embargo, and for which the actor's row is `INVITED` or
+`TIMED_OUT`. Anything else raises `VultronNotFoundError`. The answer wraps the
+archived Invite; no copy under the sender's id is needed or kept (DL-06-006).
 
 - The answer goes through the relayed `Invite(EmbargoEvent)`, never the
   full-case Invite, whose replies move only RM state (CM-11-011).
@@ -519,7 +519,7 @@ sender's id is needed or kept (DL-06-006).
   `Leave(EmbargoEvent)` (EP-09-013, MSM-07-010), which needs no Invite: the
   withdraw-embargo trigger (EP-09-016) resolves the embargo from the case's
   active embargo (`resolve_embargo_to_withdraw`, beside
-  `_resolve_embargo_proposal` in the same module), so a signatory made by
+  `resolve_embargo_answer_target` in the same module), so a signatory made by
   seeding or joining can leave too. The reject trigger never withdraws
   (MSM-07-014; ADR-0212).
 

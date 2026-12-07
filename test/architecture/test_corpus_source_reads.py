@@ -117,14 +117,11 @@ def test_a_listed_file_that_cannot_be_read_is_tried_once(
     assert _LISTED in _corpus.paths_under(_LISTED.parent)
     assert _LISTED not in dict(_corpus.all_sources(_LISTED.parent))
     assert not list(_corpus.sources_mentioning("def ", under=_LISTED))
-    monkeypatch.delitem(_corpus._ast_cache, _LISTED, raising=False)
-    assert _corpus.function_definition(_corpus.release_trees) is None
+    assert _corpus.function_definition(_corpus.tree_of) is None
     # With a prefilter the unread text is never searched: without the
     # guard, ``in None`` raises ``TypeError``.
     assert (
-        _corpus.function_definition(
-            _corpus.release_trees, mentioning=("def ",)
-        )
+        _corpus.function_definition(_corpus.tree_of, mentioning=("def ",))
         is None
     )
 
@@ -145,17 +142,18 @@ def test_a_one_pass_parse_keeps_neither_text_nor_tree(
 ) -> None:
     """``parse_once`` parses a listed file and caches nothing."""
     monkeypatch.delitem(_corpus._source_cache, _LISTED, raising=False)
-    monkeypatch.delitem(_corpus._ast_cache, _LISTED, raising=False)
     tree = _corpus.parse_once(_LISTED)
     assert isinstance(tree, ast.Module)
     assert _LISTED not in _corpus._source_cache
-    assert _LISTED not in _corpus._ast_cache
 
 
-def test_a_one_pass_parse_reuses_a_held_tree() -> None:
-    """A tree the module already holds is returned, not parsed again."""
-    held = _corpus.tree_of(_LISTED)
-    assert _corpus.parse_once(_LISTED) is held
+def test_a_one_pass_parse_reuses_held_text(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Text the process already holds is parsed, not read again."""
+    _corpus.source_of(_LISTED)
+    monkeypatch.setattr(_corpus, "_read_into", None)
+    assert isinstance(_corpus.parse_once(_LISTED), ast.Module)
 
 
 @pytest.mark.parametrize("text", [None, "def broken(:\n"])
@@ -163,6 +161,5 @@ def test_a_one_pass_parse_skips_what_does_not_read_or_parse(
     text: str | None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """An unreadable file and one that does not parse both give ``None``."""
-    monkeypatch.delitem(_corpus._ast_cache, _LISTED, raising=False)
     monkeypatch.setattr(_corpus, "read_once", lambda path: text)
     assert _corpus.parse_once(_LISTED) is None

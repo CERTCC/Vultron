@@ -29,19 +29,14 @@ from vultron.core.behaviors.note.add_note_trigger_tree import (
     add_note_to_case_trigger_bt,
     case_manager_add_note_trigger_bt,
 )
+from vultron.core.behaviors.trigger_role_fork import by_case_manager_role
 from vultron.core.models.events.base import MessageSemantics
 from vultron.core.models.pending_assertion import ASSERTED_ACTIVITY_KEY
 from vultron.core.models.use_case_result import NoteResult
-from vultron.core.participants.role_predicate import has_role
 from vultron.core.use_cases.triggers._base import SvcBTTriggerBase
-from vultron.core.use_cases.triggers._helpers import (
-    resolve_actor,
-    resolve_case,
-)
 from vultron.core.use_cases.triggers.requests import (
     AddNoteToCaseTriggerRequest,
 )
-from vultron.enums.roles import CVDRole
 
 logger = logging.getLogger(__name__)
 
@@ -78,24 +73,19 @@ class SvcAddNoteToCaseUseCase(SvcBTTriggerBase[NoteResult]):
 
     def _prepare(self) -> None:
         request = cast(AddNoteToCaseTriggerRequest, self._request)
-        actor = resolve_actor(request.actor_id, self._dl)
-        self._actor_id = actor.id_
-        case = resolve_case(request.case_id, self._dl)
-        self._case_id = case.id_
-        self._is_case_manager = has_role(
-            self._actor_id, self._case_id, CVDRole.CASE_MANAGER, self._dl
-        )
+        self._actor_id = request.actor_id
+        self._case_id = request.case_id
+
+    def _input_lookups(self) -> list[py_trees.behaviour.Behaviour]:
+        return self._case_trigger_lookups()
 
     def _build_tree(self) -> py_trees.behaviour.Behaviour:
+        """One tree whichever actor runs it: the role fork picks the arm.
+
+        The CASE_MANAGER commits the note as its own entry; any other
+        participant sends the ``Add(Note)`` (BT-17-001, BT-25-009).
+        """
         request = cast(AddNoteToCaseTriggerRequest, self._request)
-        if self._is_case_manager:
-            return case_manager_add_note_trigger_bt(
-                case_id=self._case_id,
-                note_name=request.note_name,
-                note_content=request.note_content,
-                in_reply_to=request.in_reply_to,
-                result_out=self._result_out,
-            )
 
         def _build_activities(case_manager_id: str) -> list[str]:
             note_id = str(self._result_out["note_id"])
@@ -110,22 +100,45 @@ class SvcAddNoteToCaseUseCase(SvcBTTriggerBase[NoteResult]):
             self._result_out[ASSERTED_ACTIVITY_KEY] = add_id
             return [add_id]
 
-        return add_note_to_case_trigger_bt(
-            case_id=self._case_id,
-            note_name=request.note_name,
-            note_content=request.note_content,
-            in_reply_to=request.in_reply_to,
-            result_out=self._result_out,
-            activity_builder=_build_activities,
+        return py_trees.composites.Sequence(
+            name="AddNoteToCaseByRoleTriggerBT",
+            memory=False,
+            children=by_case_manager_role(
+                "AddNoteToCase",
+                self._case_id,
+                as_case_manager=[
+                    case_manager_add_note_trigger_bt(
+                        case_id=self._case_id,
+                        note_name=request.note_name,
+                        note_content=request.note_content,
+                        in_reply_to=request.in_reply_to,
+                        result_out=self._result_out,
+                    )
+                ],
+                otherwise=[
+                    add_note_to_case_trigger_bt(
+                        case_id=self._case_id,
+                        note_name=request.note_name,
+                        note_content=request.note_content,
+                        in_reply_to=request.in_reply_to,
+                        result_out=self._result_out,
+                        activity_builder=_build_activities,
+                    )
+                ],
+                otherwise_suffix="SendToCaseManager",
+                as_one_act=False,
+            ),
         )
 
     def _handle_result(self) -> None:
         self._captured["note"] = self._result_out.get("note_dict")
-        if self._is_case_manager:
+        # The CASE_MANAGER arm commits the note's entry and writes its sealed
+        # Add here; the other arm sends one and writes none.
+        blob = self._result_out.get("activity_blob")
+        if blob is not None:
             # The CASE_MANAGER keeps no pending assertion for its own case:
             # its commit is the authoritative write (SYNC-11-004).
-            blob = cast(str, self._result_out["activity_blob"])
-            self._captured["activity"] = json.loads(blob)
+            self._captured["activity"] = json.loads(cast(str, blob))
         note_id = self._result_out.get("note_id", "")
         logger.info(
             "Actor '%s' added note '%s' to case '%s'",

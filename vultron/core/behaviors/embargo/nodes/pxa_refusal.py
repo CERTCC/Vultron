@@ -31,6 +31,8 @@ sealed but never queued is queued again (EMB-01-007, ID-04-005).
 
 from py_trees.common import Status
 
+from vultron.core.behaviors.act_key_ports import act_value
+from vultron.core.behaviors.act_keys import SENDER_ID
 from vultron.core.behaviors.embargo.nodes.invite_answer import (
     SendEmbargoInviteAnswerNode,
 )
@@ -183,21 +185,16 @@ class SendEmbargoProposalRefusalNode(SendEmbargoInviteAnswerNode):
     actor answers the CASE_MANAGER, never a peer (EP-09-003, PCR-08-001).
     The recipient is resolved when the node runs, from the case's
     CASE_MANAGER, which is never unfilled (CM-02-014): a case naming none
-    fails the node, and like every answer it then raises.
+    fails the node, and like every answer it then raises.  The proposer is
+    the Invite's sender, read from ``/sender_id`` (BTND-01-008).
     """
 
-    def __init__(
-        self,
-        case_id: str,
-        invite_id: str,
-        *,
-        sender_id: str,
-        name: str | None = None,
-    ) -> None:
-        super().__init__(
-            case_id=case_id, invite_id=invite_id, accept=False, name=name
-        )
-        self._sender_id = sender_id
+    def __init__(self, name: str | None = None) -> None:
+        super().__init__(accept=False, name=name)
+
+    def initialise(self) -> None:
+        super().initialise()
+        self._sender_id = act_value(self, SENDER_ID, str)
 
     def _resolve_embargo_and_manager(self) -> tuple[str, str] | Status:
         resolved = super()._resolve_embargo_and_manager()

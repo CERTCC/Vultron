@@ -61,6 +61,7 @@ from vultron.core.behaviors.case.nodes.addressee import (
 from vultron.core.behaviors.case.receive_activity_tree import (
     create_receive_activity_tree,
 )
+from vultron.core.behaviors.case_id_scope import with_case_id
 from vultron.core.behaviors.embargo.announce_teardown_tree import (
     invite_to_embargo_on_case_tree,
 )
@@ -136,8 +137,9 @@ def embargo_invite_fault_tree(
         addressee_exemption=None if addressed else MISROUTED_EMBARGO_INVITE,
         precondition_guards=[],
         replica_effects=[
-            EmitEmbargoInviteFaultNode(
-                failure_class=failure_class, case_id=case_id
+            with_case_id(
+                EmitEmbargoInviteFaultNode(failure_class=failure_class),
+                case_id,
             )
         ],
         replica_emit_exemption=EMBARGO_INVITE_FAULT,

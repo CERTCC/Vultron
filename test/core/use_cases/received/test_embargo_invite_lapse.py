@@ -65,6 +65,8 @@ from vultron.adapters.driven.trigger_activity_adapter import (
 )
 from vultron.adapters.driven.wire_render.as2 import As2WireRenderAdapter
 from vultron.adapters.outbox_sealed_body import read_sealed_body_dict
+from vultron.core.behaviors.act_key_scope import seeded_value
+from vultron.core.behaviors.act_keys import SENDER_ID
 from vultron.core.behaviors.bridge import BTBridge, BTExecutionResult
 from vultron.core.behaviors.embargo.expiry_tree import (
     create_commit_and_record_expiry_tree,
@@ -1263,7 +1265,9 @@ class TestInviteeIsTheAddressee:
         assert recorders, (
             "no RecordParticipantRejectionNode in the reject tree"
         )
-        assert all(node.rejecting_actor_id == _INVITEE for node in recorders)
+        assert all(
+            seeded_value(node, SENDER_ID) == _INVITEE for node in recorders
+        )
 
     @pytest.mark.spec("MSM-07-014")
     @pytest.mark.spec("CM-18-003")

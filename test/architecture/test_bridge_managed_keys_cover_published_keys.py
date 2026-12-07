@@ -155,8 +155,7 @@ _NOT_RESTORED: dict[str, str] = {
     ),
     "/activity_id": (
         f"{_FIRST}: _BuildCreateCaseActivityNode -> UpdateActorOutbox, its"
-        " next sibling in the create-case trigger tree; the other writer,"
-        " CreateCaseActivity, is in no tree"
+        " next sibling in the create-case trigger tree"
     ),
     "/participant": (
         "no node reads /participant; LookupParticipantNode publishes it, and"
