@@ -27,6 +27,7 @@ import pytest
 from test.support.act_runner import run_in_act
 from test.support.case_owner import CASE_OWNER_ID
 from test.support.objects import make
+from test.support.rm_paths import RM_PATH_TO
 from vultron.adapters.driven.clock import SystemClock
 from vultron.adapters.driven.datalayer_sqlite import (
     SqliteDataLayer,
@@ -54,13 +55,6 @@ CASE_MANAGER_ID = "https://example.org/actors/case-manager"
 CASE_ID = "https://example.org/cases/cm-03-007"
 REPORT_ID = "https://example.org/reports/cm-03-007"
 
-#: The RM history leading to each source state, oldest first.
-_HISTORY: dict[RM, tuple[RM, ...]] = {
-    RM.VALID: (RM.RECEIVED, RM.VALID),
-    RM.ACCEPTED: (RM.RECEIVED, RM.VALID, RM.ACCEPTED),
-    RM.DEFERRED: (RM.RECEIVED, RM.VALID, RM.DEFERRED),
-}
-
 
 @pytest.fixture
 def dl() -> Iterator[SqliteDataLayer]:
@@ -85,7 +79,7 @@ def _seed(dl: SqliteDataLayer, source: RM) -> None:
                 cvd_role=[CVDRole.COORDINATOR],
                 rm=RmDimension(state=rm),
             )
-            for rm in _HISTORY[source]
+            for rm in RM_PATH_TO[source]
         ],
     )
     manager = make(
