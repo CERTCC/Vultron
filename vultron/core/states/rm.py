@@ -327,6 +327,9 @@ class RMRule(StrEnum):
       :func:`classify_rm_declaration`, which also admits a non-adjacent
       forward move (RSH-06-001, RSH-06-006).  Adjacency-only validation is
       never the receive-side rule.
+
+    Under both rules a restated ``CLOSED`` is refused at the write, not kept
+    as a confirmation: ``CLOSED`` is terminal (CM-04-007, CM-04-011).
     """
 
     TRANSITION = auto()

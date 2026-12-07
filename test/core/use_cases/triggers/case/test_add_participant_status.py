@@ -1753,7 +1753,8 @@ class TestValidateTriggerTransitions:
     AC-1: Invalid VF jump → VultronValidationError, no record persisted.
     AC-2: Invalid RM transition → VultronValidationError, no record persisted.
     AC-3: Backward PXA → VultronValidationError, no record persisted.
-    AC-4: Same-state write → SUCCESS, record persisted.
+    AC-4: Same-state write → SUCCESS, record persisted; a restated
+    RM.CLOSED is the exception, refused as terminal (CM-04-007).
     AC-5: None target → SUCCESS, record persisted.
     AC-6: Trigger path (end-to-end through use case) rejects invalid VF jump.
 
@@ -1955,6 +1956,23 @@ class TestValidateTriggerTransitions:
         # START → START is a same-state write (initial RM state).
         self._execute(rm_state=RM.START)
         assert self._status_snapshot() == _one_more_stored(before)
+
+    @pytest.mark.spec("CM-04-007")
+    def test_repeated_close_raises_and_persists_and_sends_nothing(
+        self,
+    ) -> None:
+        """A ``CLOSED`` request for a participant already at ``CLOSED`` is
+        refused as terminal, not taken as a same-state confirmation: no
+        status is stored and none is sent (CM-04-007, CM-04-011)."""
+        from vultron.errors import VultronValidationError
+
+        self._seed(rm=RM.CLOSED)
+        before = self._status_snapshot()
+        outbox_before = list(self.dl.outbox_list())
+        with pytest.raises(VultronValidationError, match="terminal"):
+            self._execute(rm_state=RM.CLOSED)
+        assert self._status_snapshot() == before
+        assert list(self.dl.outbox_list()) == outbox_before
 
     def test_ac5_none_target_skips_validation_and_succeeds(self) -> None:
         """AC-5: All-None request skips all validation and stores a snapshot."""

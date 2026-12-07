@@ -35,7 +35,7 @@ from vultron.core.states.cs import CS_d, CS_pxa, CS_vf
 from vultron.core.states.participant_transitions import (
     participant_transition_violations,
 )
-from vultron.core.states.rm import RM
+from vultron.core.states.rm import RM, RMRule
 from vultron.enums.roles import CVDRole
 from vultron.errors import Violation
 
@@ -403,6 +403,45 @@ class TestNonVendorCannotOpenAVendorPath:
             )
             == []
         )
+
+
+class TestClosedIsTerminal:
+    """CM-04-007: ``CLOSED`` is terminal before the same-state shortcut."""
+
+    @pytest.mark.spec("CM-04-007")
+    @pytest.mark.parametrize("rm_rule", list(RMRule))
+    def test_a_repeated_close_is_refused_as_terminal(
+        self, rm_rule: RMRule
+    ) -> None:
+        """A ``CLOSED -> CLOSED`` write is not a confirmation under either
+        RM rule: the participant has closed, so nothing it restates is a
+        new status (CM-04-011)."""
+        (violation,) = _violations(
+            current_rm=RM.CLOSED, requested_rm=RM.CLOSED, rm_rule=rm_rule
+        )
+        assert violation.dimensions == ("rm",)
+        assert "terminal" in violation.message
+        assert "CM-04-007" in violation.message
+
+    @pytest.mark.parametrize("rm_rule", list(RMRule))
+    def test_other_same_state_writes_stay_confirmations(
+        self, rm_rule: RMRule
+    ) -> None:
+        """Only ``CLOSED`` is the exception; every other restated RM state
+        is still a status confirmation (BTND-10-001, RMB-15-001)."""
+        for state in (s for s in RM if s is not RM.CLOSED):
+            assert (
+                _violations(
+                    current_rm=state, requested_rm=state, rm_rule=rm_rule
+                )
+                == []
+            ), state
+
+    def test_an_rm_silent_write_from_closed_asserts_nothing_about_rm(
+        self,
+    ) -> None:
+        """A write that requests no RM state states no RM move."""
+        assert _violations(current_rm=RM.CLOSED, requested_rm=None) == []
 
 
 class TestRmRuleQuarantine:

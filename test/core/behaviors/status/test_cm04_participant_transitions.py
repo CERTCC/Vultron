@@ -36,6 +36,7 @@ CM-04-007.
 from dataclasses import dataclass
 
 import pytest
+from py_trees.common import Status
 
 from test.support.act_runner import run_in_act, run_tree
 from test.support.embargo_register import (
@@ -503,22 +504,14 @@ class TestParticipantTransitionLeavesCaseLevelState:
 
 class TestClosedIsTerminalBeforeSameState:
     @pytest.mark.spec("CM-04-007")
-    @pytest.mark.xfail(
-        strict=True,
-        raises=AssertionError,
-        reason="CM-04-007: the participant-status write rule takes"
-        " CLOSED -> CLOSED as a same-state confirmation before any terminal"
-        " check, so CreateParticipantStatusNode appends a duplicate CLOSED"
-        " status. Tracked by #6978.",
-    )
     def test_a_duplicate_close_write_appends_no_status(self) -> None:
         """The status writer every local RM move goes through treats
         ``CLOSED`` as terminal: a ``CLOSED`` write for a participant already
         at ``CLOSED`` appends nothing.  Its RM check
         (``participant_transition_violations`` under ``RMRule.TRANSITION``)
-        passes a same-state write before it asks whether the state is
-        terminal, and the writer then records the restated ``CLOSED`` as a
-        new status."""
+        asks whether the state is terminal before it takes a same-state
+        write as a confirmation, so the writer refuses the restated
+        ``CLOSED`` rather than record it as a new status (CM-04-011)."""
         dl = _seed_case(embargoed=False)
         closed = _status(
             f"{REPORTER.participant_id}/statuses/closed", rm=RM.CLOSED
@@ -531,7 +524,7 @@ class TestClosedIsTerminalBeforeSameState:
         assert _latest(dl, REPORTER).rm.state == RM.CLOSED
         histories = _status_histories(dl)
 
-        run_tree(
+        result = run_tree(
             BTBridge(datalayer=dl),
             tree=CreateParticipantStatusNode(
                 actor_id=REPORTER_ID,
@@ -544,4 +537,6 @@ class TestClosedIsTerminalBeforeSameState:
             case_id=CASE_ID,
         )
 
+        assert result.status == Status.FAILURE
+        assert "terminal" in (result.feedback_message or "")
         assert _status_histories(dl) == histories
