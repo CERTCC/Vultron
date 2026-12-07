@@ -61,6 +61,10 @@ from vultron.primitives import NonEmptyString
 SHADOW_NODE_URL_ENV_VAR = env_var_name(("shadow", "node_url"))
 #: The environment variable that names the CASE_MANAGER it reads as.
 SHADOW_NODE_ACTOR_ID_ENV_VAR = env_var_name(("shadow", "node_actor_id"))
+#: The environment variable that sets the outlive allowance.
+SHADOW_OUTLIVE_ALLOWANCE_ENV_VAR = env_var_name(
+    ("shadow", "outlive_allowance")
+)
 #: The connector the outside-system source reads through when
 #: ``connector`` is unset: VINCE's, by its entry-point name.
 VINCE_CONNECTOR = "vince"
