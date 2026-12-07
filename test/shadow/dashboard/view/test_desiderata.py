@@ -23,6 +23,7 @@ from vultron.measure.advice import scope_shift
 from vultron.measure.baselines import (
     EXTENDED,
     ORIGINAL,
+    EventKind as JointKind,
     ModelName,
     VendorDesideratum,
     desideratum_by_notation,
@@ -35,6 +36,7 @@ from vultron.measure.standing import (
     DesideratumMargin,
     DesideratumStatus,
     MarginForm,
+    MissingEntry,
     ParticipantStanding,
     desiderata_margins,
     desideratum_margin,
@@ -466,3 +468,42 @@ def test_margins_for_other_desiderata_are_refused() -> None:
 def test_the_as_of_time_needs_a_stamped_entry() -> None:
     with pytest.raises(ValueError, match="no entry of the reading"):
         margin_as_of([narrative_line()])
+
+
+@pytest.mark.spec("SHD-07-010")
+def test_an_exploit_public_with_no_public_awareness_flags_its_margins() -> (
+    None
+):
+    """A ledger the protocol writes records P with X (CSB-13-001); one that
+    lacks it is in error, and each margin over P says so."""
+    p_x = desideratum_by_notation(r"$\evP \prec \evX$")
+    missing = (
+        MissingEntry(kind=JointKind.P, log_index=2, implied_by=CSEvent.X),
+    )
+    margin = desideratum_margin(
+        [_event(CSEvent.X, 2)],
+        p_x,
+        VENDOR,
+        as_of=_AS_OF + timedelta(hours=5),
+        missing=missing,
+    )
+    assert view.margin_cell(margin) == (
+        f"≤ −3h {view.MISSING_ENTRY_MARK}: Public Awareness"
+    )
+    assert view.missing_entry_text(missing[0]) == (
+        "Expected entry missing: Public Awareness (implied by Exploit Public"
+        " at log index 2)"
+    )
+
+
+@pytest.mark.spec("SHD-07-010")
+def test_a_recorded_vultron_case_has_no_missing_entry() -> None:
+    """The protocol records P with X, so its own ledger flags nothing."""
+    analysis = recording_analysis()
+    assert analysis.margins
+    assert analysis.missing == ()
+    for margins in analysis.margins.values():
+        assert all(m.missing == () for m in margins)
+        assert not any(
+            view.MISSING_ENTRY_MARK in view.margin_cell(m) for m in margins
+        )

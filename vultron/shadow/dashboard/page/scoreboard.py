@@ -90,6 +90,10 @@ def _show_standing(analysis: CaseAnalysis, past_point: bool) -> None:
     if desiderata:
         st.caption(view.DESIDERATA_NOTE)
         st.caption(view.MARGIN_NOTE)
+    if analysis.missing:
+        st.error(view.MISSING_ENTRIES_NOTE)
+        for entry in analysis.missing:
+            st.markdown(f"- {view.missing_entry_text(entry)}")
     _show_advice(case_advice(standing), names)
     _show_action_rules(standing, names)
 

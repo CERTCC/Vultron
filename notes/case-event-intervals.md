@@ -118,6 +118,13 @@ SHD-07).
   so a margin can read P as not seen beside a status scored as if P had
   happened. Reason: the interval query reads the events it is passed and
   infers none (CEH-07-005).
+- **A missing implied entry is flagged as a ledger error** (SHD-07-010): a
+  margin over public awareness that the scoring places at an exploit going
+  public, where the ledger records none there, says the entry is missing.
+  Reason: a ledger the protocol writes records P with X (CSB-13-001), so the
+  status and the margin should never disagree silently. Only P is checked: no
+  rule puts an embargo exit or a forced vendor awareness in the entry where
+  the scoring places it.
 - **The shadow tool's as-of time is the commit stamp of the last entry the
   reading holds**, for a followed node, a recorded file and a past step alike,
   never the wall clock (#6891, `CONTEXT.md` § Margin). Reason: a followed case's

@@ -28,6 +28,7 @@ from collections import Counter
 from collections.abc import Mapping, Sequence
 from datetime import timedelta
 
+from vultron.core.states.cs_invariants import CSEvent
 from vultron.measure.baselines import EventKind
 from vultron.measure.history import EventKind as RecordKind
 from vultron.measure.standing import (
@@ -35,6 +36,7 @@ from vultron.measure.standing import (
     DesideratumStanding,
     DesideratumStatus,
     MarginForm,
+    MissingEntry,
     ParticipantStanding,
     scored_vendors,
 )
@@ -157,11 +159,33 @@ def signed_text(length: timedelta, *, plus: bool = False) -> str:
     return f"+{text}" if plus else text
 
 
-def margin_cell(margin: DesideratumMargin) -> str:
-    """*margin* as its cell: ``+2d 3h``, ``≥ 5m``, ``≤ −1h``, ``—`` or ``?``.
+#: Marks a margin cell, and heads the page's list, for an event the
+#: scoring places where the ledger records none.
+MISSING_ENTRY_MARK = "⚠️ expected entry missing"
 
-    A bound a close cut off names that close.  No cell judges a margin.
-    """
+#: Why the page lists the missing entries: the ledger data, not the
+#: measure, is in error.
+MISSING_ENTRIES_NOTE = (
+    "The ledger is in error: it lacks an entry that another entry implies."
+    "  A ledger the protocol writes records the implied event in the same"
+    " entry (CSB-13-001).  The status column places each implied event"
+    " where it is implied; the margin column reads only recorded events."
+)
+
+
+def missing_entry_text(entry: MissingEntry) -> str:
+    """*entry* in words: ``Expected entry missing: Public Awareness
+    (implied by Exploit Public at log index 3)``."""
+    event = DESIDERATUM_EVENT_LABELS[entry.kind]
+    implied_by = EVENT_LABELS[CSEvent(entry.implied_by)]
+    return (
+        f"Expected entry missing: {event} (implied by {implied_by} at log"
+        f" index {entry.log_index})"
+    )
+
+
+def _measured_cell(margin: DesideratumMargin) -> str:
+    """*margin*'s length or bound, with the close that cut a bound off."""
     if margin.form is MarginForm.NOT_SEEN:
         return NOT_SEEN_CELL
     if margin.form is MarginForm.UNKNOWN or margin.length is None:
@@ -172,6 +196,22 @@ def margin_cell(margin: DesideratumMargin) -> str:
     cell = f"{relation} {signed_text(margin.length)}"
     if margin.close is not None:
         cell += f", cut off by {CLOSE_LABELS[RecordKind(margin.close.kind)]}"
+    return cell
+
+
+def margin_cell(margin: DesideratumMargin) -> str:
+    """*margin* as its cell: ``+2d 3h``, ``≥ 5m``, ``≤ −1h``, ``—`` or ``?``.
+
+    A bound a close cut off names that close.  A margin one of whose events
+    the scoring places where the ledger records none carries
+    :data:`MISSING_ENTRY_MARK` and the event.  No cell judges a margin.
+    """
+    cell = _measured_cell(margin)
+    if margin.missing:
+        events = ", ".join(
+            DESIDERATUM_EVENT_LABELS[entry.kind] for entry in margin.missing
+        )
+        cell += f" {MISSING_ENTRY_MARK}: {events}"
     return cell
 
 
@@ -296,6 +336,8 @@ __all__ = [
     "DESIDERATUM_BADGES",
     "DESIDERATUM_EVENT_LABELS",
     "MARGIN_NOTE",
+    "MISSING_ENTRIES_NOTE",
+    "MISSING_ENTRY_MARK",
     "NOT_SEEN_CELL",
     "UNKNOWN_CELL",
     "desiderata_rows",
@@ -303,5 +345,6 @@ __all__ = [
     "desideratum_label",
     "duration_text",
     "margin_cell",
+    "missing_entry_text",
     "signed_text",
 ]

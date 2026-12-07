@@ -83,6 +83,8 @@ from vultron.shadow.dashboard.view.desiderata import (
     DESIDERATUM_BADGES,
     DESIDERATUM_EVENT_LABELS,
     MARGIN_NOTE,
+    MISSING_ENTRIES_NOTE,
+    MISSING_ENTRY_MARK,
     NOT_SEEN_CELL,
     UNKNOWN_CELL,
     desiderata_rows,
@@ -90,6 +92,7 @@ from vultron.shadow.dashboard.view.desiderata import (
     desideratum_label,
     duration_text,
     margin_cell,
+    missing_entry_text,
     signed_text,
 )
 from vultron.shadow.dashboard.view.labels import (
@@ -162,6 +165,8 @@ __all__ = [
     "DESIDERATUM_BADGES",
     "DESIDERATUM_EVENT_LABELS",
     "MARGIN_NOTE",
+    "MISSING_ENTRIES_NOTE",
+    "MISSING_ENTRY_MARK",
     "NOT_SEEN_CELL",
     "UNKNOWN_CELL",
     "HINDSIGHT_COLUMN",
@@ -201,6 +206,7 @@ __all__ = [
     "mark_label",
     "mark_note",
     "margin_cell",
+    "missing_entry_text",
     "mark_shades",
     "marked_narrative_rows",
     "move_label",

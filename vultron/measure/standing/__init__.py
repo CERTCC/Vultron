@@ -52,8 +52,10 @@ from vultron.measure.standing.joint import (
 from vultron.measure.standing.margins import (
     DesideratumMargin,
     MarginForm,
+    MissingEntry,
     desiderata_margins,
     desideratum_margin,
+    missing_entries,
     scored_vendors,
 )
 from vultron.measure.standing.model import (
@@ -86,6 +88,7 @@ __all__ = [
     "DesideratumStatus",
     "EMMove",
     "MarginForm",
+    "MissingEntry",
     "NoJointStep",
     "ParticipantStanding",
     "RMMove",
@@ -102,6 +105,7 @@ __all__ = [
     "desideratum_margin",
     "em_moves",
     "joint_step",
+    "missing_entries",
     "rm_moves",
     "scored_move",
     "scored_vendors",

@@ -31,12 +31,20 @@ from vultron.measure.baselines import (
     desideratum_by_notation,
     scope_desiderata,
 )
-from vultron.measure.history import CaseEvent, CaseEventKind, EventKind
+from vultron.measure.history import (
+    CaseEvent,
+    CaseEventHistory,
+    CaseEventKind,
+    EventKind,
+)
+from vultron.measure.ledger import LedgerSource
 from vultron.measure.standing import (
     DesideratumMargin,
     MarginForm,
+    MissingEntry,
     desiderata_margins,
     desideratum_margin,
+    missing_entries,
 )
 
 VENDOR = "https://example.org/actors/vendor"
@@ -309,3 +317,71 @@ def test_two_exit_ends_are_refused() -> None:
     )
     with pytest.raises(ValueError, match="two different ends"):
         _margin([], exits)
+
+
+def _history(events: list[CaseEvent]) -> CaseEventHistory:
+    return CaseEventHistory(
+        case_id="https://example.org/cases/case",
+        source=LedgerSource.COMPLETE_COPY,
+        end_confirmed=False,
+        events=events,
+    )
+
+
+def _aware(log_index: int) -> CaseEvent:
+    return _event(CSEvent.V, log_index, participant=VENDOR)
+
+
+def test_an_exploit_public_with_no_public_awareness_is_a_missing_entry() -> (
+    None
+):
+    """The scoring places P at X; the ledger records no P, which a ledger
+    the protocol writes never lacks (CSB-13-001), so the margin says so."""
+    events = [_aware(1), _event(CSEvent.X, 2)]
+    missing = missing_entries(_history(events), VENDOR)
+    assert missing == (
+        MissingEntry(kind=JointKind.P, log_index=2, implied_by=CSEvent.X),
+    )
+    p_x = desideratum_by_notation(r"$\evP \prec \evX$")
+    margin = desideratum_margin(
+        events, p_x, VENDOR, as_of=_at(5), missing=missing
+    )
+    assert margin.missing == missing
+    assert margin.form is MarginForm.AT_MOST
+    unflagged = desideratum_margin(
+        events, F_P, VENDOR, as_of=_at(5), missing=missing
+    )
+    assert unflagged.missing == missing
+    f_x = desideratum_by_notation(r"$\evF \prec \evX$")
+    assert (
+        desideratum_margin(
+            events, f_x, VENDOR, as_of=_at(5), missing=missing
+        ).missing
+        == ()
+    )
+
+
+def test_public_awareness_recorded_with_the_exploit_is_no_missing_entry() -> (
+    None
+):
+    events = [_aware(1), _public(2), _event(CSEvent.X, 2)]
+    assert missing_entries(_history(events), VENDOR) == ()
+
+
+def test_public_awareness_recorded_after_the_exploit_is_a_missing_entry() -> (
+    None
+):
+    """P recorded later than X: the scoring still places it at X."""
+    events = [_aware(1), _event(CSEvent.X, 2), _public(4)]
+    (entry,) = missing_entries(_history(events), VENDOR)
+    assert (entry.kind, entry.log_index) == (JointKind.P, 2)
+
+
+def test_an_unobservable_event_is_never_a_missing_entry() -> None:
+    events = [_aware(1), _event(CSEvent.X, 2)]
+    assert (
+        missing_entries(
+            _history(events), VENDOR, unobservable=frozenset({CSEvent.P})
+        )
+        == ()
+    )

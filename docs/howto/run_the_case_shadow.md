@@ -136,6 +136,8 @@ The page shows the case as it stands at its last ledger entry, unless you pick a
   A dash (—) means that neither event is seen, and a question mark (?) means that the source cannot observe an event.
   A margin says how long, not whether that was good.
   At a picked narrative line, the margins are those of the case just after that entry.
+  When the ledger records an exploit going public with no public awareness in that entry, the page reports a ledger error, and each margin over public awareness is marked "⚠️ expected entry missing".
+  A ledger that Vultron writes always records public awareness with the exploit going public, so this happens only with data that another system wrote.
 - **Case advice** puts each open option in one of three option bands, by the method that [Move Bands Against Pathology Cases](../topics/measuring_cvd/move_bands.md) tests.
   An option's band is set by its end desiderata, or by its embargo desiderata when it changes no end desideratum.
   A **Harm-free** option raises at least one Vendor above the chance value and lowers none.

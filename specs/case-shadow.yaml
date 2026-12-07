@@ -1158,3 +1158,23 @@ groups:
       asserts a point's margins differ from the end's, and
       `test/shadow/dashboard/page/test_points.py::test_the_full_desiderata_table_follows_the_picked_point`
       that the page shows the point's margins.
+  - id: SHD-07-010
+    priority: MUST
+    kind: project
+    statement: >-
+      A margin cell MUST flag an event that the scoring places where the ledger
+      records none, as a missing entry. The flagged event is public awareness
+      implied by an exploit going public.
+    rationale: >-
+      A ledger the protocol writes records public awareness in the entry that
+      records the exploit going public (CSB-13-001), so a ledger that lacks it is
+      in error. The status places the implied event and the margin reads only
+      recorded events, so without a flag the two disagree silently.
+    relationships:
+    - rel_type: depends_on
+      spec_id: CSB-13-001
+    verification: >-
+      `test/shadow/dashboard/view/test_desiderata.py::test_an_exploit_public_with_no_public_awareness_flags_its_margins`
+      asserts the flagged cell and its text, and
+      `test/shadow/dashboard/view/test_desiderata.py::test_a_recorded_vultron_case_has_no_missing_entry`
+      that a ledger the protocol wrote flags nothing.

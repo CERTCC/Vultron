@@ -81,9 +81,11 @@ from vultron.measure.ledger import (
 )
 from vultron.measure.standing import (
     DesideratumMargin,
+    MissingEntry,
     StandingRecord,
     case_standing,
     desiderata_margins,
+    missing_entries,
     scored_vendors,
 )
 
@@ -135,6 +137,9 @@ class CaseAnalysis(BaseModel):
         margins: Each scored vendor's margin for each desideratum of its
             scope, by actor id, in the order of its desiderata standing;
             empty when there is no standing or it has a gap.
+        missing: Each event the scoring places where the ledger records
+            none, for any scored vendor, once each: an error in the ledger
+            data (CSB-13-001); empty when there is none to score.
     """
 
     model_config = ConfigDict(frozen=True, extra="forbid")
@@ -146,6 +151,7 @@ class CaseAnalysis(BaseModel):
     margins: dict[str, tuple[DesideratumMargin, ...]] = Field(
         default_factory=dict
     )
+    missing: tuple[MissingEntry, ...] = ()
 
 
 def margin_as_of(narrative: Sequence[NarrativeLine]) -> datetime:
@@ -170,22 +176,27 @@ def _margins(
     standing: StandingRecord,
     narrative: Sequence[NarrativeLine],
     unobservable: frozenset[CSEvent],
-) -> dict[str, tuple[DesideratumMargin, ...]]:
+) -> tuple[dict[str, tuple[DesideratumMargin, ...]], tuple[MissingEntry, ...]]:
     """Each scored vendor's desiderata margins, read from the interval
-    query over the events the reading holds (CEH-07)."""
+    query over the events the reading holds (CEH-07), and every event the
+    scoring places where the ledger records none, once each."""
     scored = [p.participant for p in scored_vendors(standing.participants)]
     if not scored:
-        return {}
+        return {}, ()
     as_of = margin_as_of(narrative)
-    return {
-        participant: desiderata_margins(
+    margins: dict[str, tuple[DesideratumMargin, ...]] = {}
+    missing: dict[MissingEntry, None] = {}
+    for participant in scored:
+        own = missing_entries(history, participant, unobservable=unobservable)
+        missing.update(dict.fromkeys(own))
+        margins[participant] = desiderata_margins(
             history.events,
             participant,
             as_of=as_of,
             unobservable=unobservable,
+            missing=own,
         )
-        for participant in scored
-    }
+    return margins, tuple(missing)
 
 
 def analyse(reading: CaseReading) -> CaseAnalysis:
@@ -207,12 +218,14 @@ def analyse(reading: CaseReading) -> CaseAnalysis:
         ledger, unobservable, derived=(history, steps[-1])
     )
     narrative = case_narrative(ledger, derived=(history, steps))
+    margins, missing = _margins(history, standing, narrative, unobservable)
     return CaseAnalysis(
         reading=reading,
         standing=standing,
         actor_names=collect_actor_names({ledger.case_id: ledger.entries}),
         narrative=narrative,
-        margins=_margins(history, standing, narrative, unobservable),
+        margins=margins,
+        missing=missing,
     )
 
 

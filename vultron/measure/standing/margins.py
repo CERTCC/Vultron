@@ -29,17 +29,19 @@ from datetime import datetime, timedelta
 from enum import StrEnum
 from typing import NamedTuple
 
-from pydantic import BaseModel, ConfigDict, model_validator
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from vultron.core.states.cs_invariants import CSEvent
 from vultron.measure.baselines import (
     Desideratum,
     EmbargoEnd,
+    Event,
     EventKind,
     scope_desiderata,
 )
 from vultron.measure.history import (
     CaseEvent,
+    CaseEventHistory,
     CaseEventInterval,
     CaseEventKind,
     EventKind as RecordKind,
@@ -50,7 +52,8 @@ from vultron.measure.history import (
     case_event_interval,
     scope_of,
 )
-from vultron.measure.scoring import exit_end
+from vultron.measure.scoring import CaseRecord, exit_end
+from vultron.measure.sequences import case_state_sequences
 from vultron.measure.standing.model import ParticipantStanding
 from vultron.primitives import NonEmptyString
 
@@ -69,6 +72,29 @@ class MarginForm(StrEnum):
     NOT_SEEN = "not_seen"
     #: An event is one the source cannot observe.
     UNKNOWN = "unknown"
+
+
+class MissingEntry(BaseModel):
+    """An event the scoring places where the ledger records none: an error
+    in the ledger data.
+
+    A recorded event can imply another the ledger must also hold, such as
+    an exploit going public, which brings public awareness with it
+    (CSB-13-001).  The scoring places the implied event at the recorded one
+    (CEH-05-009), but a margin reads only recorded events, so the two
+    disagree; this names the gap so they never disagree silently.
+
+    Fields:
+        kind: The implied case event, as the desiderata order it.
+        log_index: Where the scoring places it: the entry that implies it.
+        implied_by: The recorded event at that entry that implies it.
+    """
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    kind: EventKind
+    log_index: int = Field(ge=0)
+    implied_by: CaseEventKind
 
 
 class DesideratumMargin(BaseModel):
@@ -90,6 +116,9 @@ class DesideratumMargin(BaseModel):
             time.  Set only on a bound.
         interval: The interval query's answer the margin is read from;
             ``None`` exactly when neither event is recorded.
+        missing: Each of the desideratum's events the scoring places where
+            the ledger records none; the margin still reads the recorded
+            events only.
     """
 
     model_config = ConfigDict(frozen=True, extra="forbid")
@@ -99,6 +128,7 @@ class DesideratumMargin(BaseModel):
     length: timedelta | None = None
     close: CaseEvent | None = None
     interval: CaseEventInterval | None = None
+    missing: tuple[MissingEntry, ...] = ()
 
     @model_validator(mode="after")
     def _fields_match_form(self) -> DesideratumMargin:
@@ -154,6 +184,12 @@ _RECORDED: dict[EventKind, _End] = {
 }
 
 
+#: The events a ledger the protocol writes records in the entry of the
+#: event that implies them: public awareness with an exploit going public
+#: (CSB-13-001).
+_IMPLIED_IN_ONE_WRITE: tuple[EventKind, ...] = (EventKind.P,)
+
+
 def _recorded(kind: EventKind) -> _End:
     """The recorded kind *kind* reads as.
 
@@ -204,6 +240,7 @@ def desideratum_margin(
     *,
     as_of: datetime,
     unobservable: AbstractSet[CaseEventKind] = frozenset(),
+    missing: Sequence[MissingEntry] = (),
 ) -> DesideratumMargin:
     """*participant*'s margin for *desideratum* over *events*.
 
@@ -214,7 +251,9 @@ def desideratum_margin(
     record, such as public awareness at an exploit going public, the
     margin still reads that event as not seen.  *unobservable* is
     the set of kinds the source cannot observe: an end of one is unknown,
-    seen or not.  The interval is on commit stamps (CEH-07-007).
+    seen or not.  *missing* is :func:`missing_entries`' answer for
+    *participant*; the margin carries those of its two events.  The
+    interval is on commit stamps (CEH-07-007).
 
     Raises:
         ValueError: *desideratum* orders an event the history does not
@@ -237,13 +276,91 @@ def desideratum_margin(
         unobservable=unobservable,
     )
     notation = desideratum.notation
+    ends = {ordering.before.kind, ordering.after.kind}
+    own = tuple(entry for entry in missing if entry.kind in ends)
     if interval is None:
         unseen = {a.kind, b.kind} & unobservable
         return DesideratumMargin(
             notation=notation,
             form=MarginForm.UNKNOWN if unseen else MarginForm.NOT_SEEN,
+            missing=own,
         )
-    return _signed(notation, interval)
+    return _signed(notation, interval).model_copy(update={"missing": own})
+
+
+def _first_recorded(
+    events: Sequence[CaseEvent], end: _End, participant: str
+) -> int | None:
+    """The log index of the first event *end* reads as, or ``None``."""
+    scope = _interval_end(end, participant).participant
+    for event in events:
+        if (
+            event.kind == end.kind
+            and event.participant == scope
+            and (end.cause is None or exit_end(event) is end.cause)
+        ):
+            return event.log_index
+    return None
+
+
+def _implying_event(history: CaseEventHistory, log_index: int) -> CaseEvent:
+    """The event recorded at *log_index* that implies an event placed
+    there: a case-state event, which is the only kind the scoring places
+    another event at.
+
+    Raises:
+        ValueError: The entry at *log_index* records no case-state event.
+    """
+    for event in history.events:
+        if event.log_index == log_index and isinstance(event.kind, CSEvent):
+            return event
+    raise ValueError(
+        f"the entry at log index {log_index} records no case-state event"
+    )
+
+
+def missing_entries(
+    history: CaseEventHistory,
+    participant: str,
+    *,
+    unobservable: AbstractSet[CaseEventKind] = frozenset(),
+) -> tuple[MissingEntry, ...]:
+    """Each event the scoring places before the ledger records it, or
+    where it records none, of those a ledger the protocol writes records
+    with the event that implies them.
+
+    Only public awareness is such an event: an exploit going public brings
+    it in the same write (CSB-13-001), and the scoring places it there
+    (CEH-05-009), so a ledger that lacks it there is in error.  The
+    scoring's other placements are not checked: an embargo exit at a
+    public event (CSB-18-002) and a vendor's forced awareness have no rule
+    that puts them in the entry they are placed at, so their absence there
+    is no error.  An event the source cannot observe is never
+    missing: the source cannot record it.
+
+    Raises:
+        KeyError: *participant* has no case-state sequence to score.
+    """
+    record = CaseRecord(history, case_state_sequences(history).sequences)
+    found: list[MissingEntry] = []
+    for kind in _IMPLIED_IN_ONE_WRITE:
+        end = _RECORDED[kind]
+        if end.kind in unobservable:
+            continue
+        placed = record.position(Event(kind), (participant,))
+        if placed is None:
+            continue
+        recorded = _first_recorded(history.events, end, participant)
+        if recorded is not None and recorded <= placed:
+            continue
+        found.append(
+            MissingEntry(
+                kind=kind,
+                log_index=placed,
+                implied_by=_implying_event(history, placed).kind,
+            )
+        )
+    return tuple(found)
 
 
 def _signed(notation: str, interval: CaseEventInterval) -> DesideratumMargin:
@@ -282,10 +399,12 @@ def desiderata_margins(
     *,
     as_of: datetime,
     unobservable: AbstractSet[CaseEventKind] = frozenset(),
+    missing: Sequence[MissingEntry] = (),
 ) -> tuple[DesideratumMargin, ...]:
     """*participant*'s margin for each desideratum of a vendor's scope, in
     the order of :func:`~vultron.measure.baselines.scope_desiderata`, the
-    order of the vendor's desiderata standing."""
+    order of the vendor's desiderata standing; *missing* is
+    :func:`missing_entries`' answer for *participant*."""
     return tuple(
         desideratum_margin(
             events,
@@ -293,6 +412,7 @@ def desiderata_margins(
             participant,
             as_of=as_of,
             unobservable=unobservable,
+            missing=missing,
         )
         for desideratum in scope_desiderata()
     )
@@ -301,7 +421,9 @@ def desiderata_margins(
 __all__ = [
     "DesideratumMargin",
     "MarginForm",
+    "MissingEntry",
     "desiderata_margins",
     "desideratum_margin",
+    "missing_entries",
     "scored_vendors",
 ]

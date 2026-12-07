@@ -29,6 +29,7 @@ from vultron.shadow.dashboard.view import (
     DESIDERATA_NOTE,
     EM_BADGES,
     MARGIN_NOTE,
+    MISSING_ENTRIES_NOTE,
     RM_BADGES,
     desiderata_rows,
 )
@@ -82,6 +83,8 @@ def test_a_recorded_case_shows_its_states_desiderata_and_moves(
     for column in ("Vendor margin", "Vendor2 margin"):
         assert desiderata[column].tolist() == [r[column] for r in expected]
     assert MARGIN_NOTE in texts(at.caption)
+    # A ledger the protocol wrote records P with X: no missing entry.
+    assert MISSING_ENTRIES_NOTE not in texts(at.error)
     moves = page_table(at, "Harm-free")
     assert len(moves) > 0
     assert set(moves["Machine"]) <= {"RM", "CS", "EM"}
