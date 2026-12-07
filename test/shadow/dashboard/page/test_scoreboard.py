@@ -1,6 +1,6 @@
 """The page's scoreboard, run headless with Streamlit's ``AppTest``: the
 real script over a committed recording shows the case's states,
-desiderata and open moves (AC-1), each state on its machine's map
+desiderata and open options (AC-1), each state on its machine's map
 (#6674), and a reading with no entry or a ledger with a hole says so.
 
 Spec: CRD-02-005.
@@ -56,10 +56,10 @@ render(Empty())
 """
 
 
-def test_a_recorded_case_shows_its_states_desiderata_and_moves(
+def test_a_recorded_case_shows_its_states_desiderata_and_options(
     recordings_app: AppTest,
 ) -> None:
-    """AC-1: entering a case shows its states, desiderata and open moves."""
+    """AC-1: entering a case shows its states, desiderata and open options."""
     at = recordings_app.run()
     at.selectbox[0].select("rcvv-embargo/case-actor.jsonl").run()
     assert not at.exception
@@ -72,7 +72,7 @@ def test_a_recorded_case_shows_its_states_desiderata_and_moves(
     desiderata = page_table(at, "Desiderata")
     assert len(desiderata) == len(scope_desiderata())
     assert {"Vendor", "Vendor2"} <= set(desiderata.columns)
-    # The pair desideratum move advice leaves out is named, not just absent.
+    # The pair desideratum case advice leaves out is named, not just absent.
     assert DESIDERATA_NOTE in texts(at.caption)
     # #6891: each vendor's margins, under the caption that names the clock.
     analysis = recording_analysis()
@@ -85,15 +85,15 @@ def test_a_recorded_case_shows_its_states_desiderata_and_moves(
     assert MARGIN_NOTE in texts(at.caption)
     # A ledger the protocol wrote records P with X: no missing entry.
     assert MISSING_ENTRIES_NOTE not in texts(at.error)
-    moves = page_table(at, "Harm-free")
-    assert len(moves) > 0
-    assert set(moves["Machine"]) <= {"RM", "CS", "EM"}
+    options = page_table(at, "Harm-free")
+    assert len(options) > 0
+    assert set(options["Machine"]) <= {"RM", "CS", "EM"}
     assert set(page_table(at, "Options with no band")["Machine"]) <= {
         "RM",
         "CS",
         "EM",
     }
-    # No move of this recording trades off or is unhelpful: each band says
+    # No option of this recording trades off or is unhelpful: each band says
     # so, the unhelpful one inside its closed group.
     assert BAND_EMPTY[Band.TRADE_OFF] in texts(at.caption)
     (unhelpful,) = [

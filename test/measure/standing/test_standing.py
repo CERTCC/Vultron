@@ -15,7 +15,7 @@
 
 The committed recordings are read whole and cut short: whole, every one ends
 with the embargo exited and every report closed; cut short, the case still
-stands mid-way, with an embargo revision open and moves left to make.
+stands mid-way, with an embargo revision open and options left to make.
 """
 
 import json
@@ -198,7 +198,7 @@ def test_a_refused_invitee_stands_closed_though_it_never_joined() -> None:
     invitee = record.for_participant(_actor("actor1"))
     assert invitee is not None
     assert (invitee.rm, invitee.joined) == (RM.CLOSED, False)
-    assert invitee.rm_moves == ()
+    assert invitee.rm_options == ()
     assert invitee.score is None
     assert invitee.unscored is not None
     assert invitee.unscored.reason is UnprojectableReason.NO_CASE_STATE_EVENTS
@@ -410,7 +410,7 @@ def test_publication_before_the_fix_breaks_what_it_precedes() -> None:
     assert by_order["XA"] is DesideratumStatus.OPEN
 
 
-def test_a_vendors_moves_are_the_state_machines_from_its_states(
+def test_a_vendors_options_are_the_state_machines_from_its_states(
     tmp_path: Path,
 ) -> None:
     """AC-3: rcv-embargo cut before the vendor's fix is ready."""
@@ -420,19 +420,19 @@ def test_a_vendors_moves_are_the_state_machines_from_its_states(
     assert vendor is not None
     assert vendor.rm is RM.ACCEPTED
     assert vendor.case_state is CS.Vfdpxa
-    assert [m.destination for m in vendor.rm_moves] == [
+    assert [m.destination for m in vendor.rm_options] == [
         dest for dest in RM if is_valid_rm_transition(RM.ACCEPTED, dest)
     ]
-    assert {m.destination for m in vendor.cs_moves} == set(
+    assert {m.destination for m in vendor.cs_options} == set(
         next_cs_states(CS.Vfdpxa)
     )
-    assert [m.event for m in vendor.cs_moves] == [
+    assert [m.event for m in vendor.cs_options] == [
         cs_transition_event(CS.Vfdpxa, dest)
         for dest in (CS.VFdpxa, CS.VfdPxa, CS.VfdpXa, CS.VfdpxA)
     ]
     assert vendor.case_state_prefix == (CSEvent.V,)
-    for move in vendor.cs_moves:
-        assert score_prefix(move.extend(vendor.case_state_prefix))
+    for option in vendor.cs_options:
+        assert score_prefix(option.extend(vendor.case_state_prefix))
 
 
 def test_a_case_cut_mid_revision_stands_in_revise(tmp_path: Path) -> None:
@@ -442,19 +442,19 @@ def test_a_case_cut_mid_revision_stands_in_revise(tmp_path: Path) -> None:
     assert record.case == CaseStanding(em=EM.REVISE, pxa=record.case.pxa)
     owner = record.for_participant(_actor("actor2"))
     assert owner is not None
-    assert {m.trigger for m in owner.em_moves} == set(EM_Trigger)
+    assert {m.trigger for m in owner.em_options} == set(EM_Trigger)
     vendor = record.for_participant(_actor("actor1"))
     assert vendor is not None
-    assert {m.trigger for m in vendor.em_moves} == {EM_Trigger.PROPOSE}
+    assert {m.trigger for m in vendor.em_options} == {EM_Trigger.PROPOSE}
     after = case_standing(_cut("rcv-embargo", 34, tmp_path))
     assert after.case is not None
     assert after.case.em is EM.ACTIVE
 
 
-def test_a_finished_case_allows_no_move() -> None:
+def test_a_finished_case_allows_no_option() -> None:
     record = case_standing(_ledger(recording_path("rv")))
-    assert all(p.em_moves == () for p in record.participants)
-    assert all(p.rm_moves == () for p in record.participants)
+    assert all(p.em_options == () for p in record.participants)
+    assert all(p.rm_options == () for p in record.participants)
 
 
 def test_a_hand_built_case_stands_as_its_entries_state() -> None:
@@ -470,7 +470,7 @@ def test_a_hand_built_case_stands_as_its_entries_state() -> None:
     vendor = record.for_participant(VENDOR)
     assert vendor is not None
     assert (vendor.rm, vendor.case_state) == (RM.RECEIVED, CS.Vfdpxa)
-    assert [m.event for m in vendor.cs_moves] == [
+    assert [m.event for m in vendor.cs_options] == [
         CSEvent.P,
         CSEvent.X,
         CSEvent.A,
@@ -697,7 +697,7 @@ def test_an_unscored_participant_keeps_the_projections_reason() -> None:
     assert deployer is not None
     assert deployer.unscored is not None
     assert deployer.unscored.reason is UnprojectableReason.NO_VENDOR_AWARENESS
-    assert deployer.cs_moves == ()
+    assert deployer.cs_options == ()
     assert deployer.case_state is None
 
 
@@ -711,7 +711,7 @@ def test_a_participant_with_no_event_is_unscored_for_that_reason() -> None:
     assert invitee.unscored is not None
     assert invitee.unscored.reason is UnprojectableReason.NO_CASE_STATE_EVENTS
     assert "no event" in invitee.unscored.detail
-    assert [m.destination for m in invitee.rm_moves] == [RM.RECEIVED]
+    assert [m.destination for m in invitee.rm_options] == [RM.RECEIVED]
 
 
 def test_the_reason_given_must_be_the_participants_own() -> None:
@@ -726,17 +726,21 @@ def test_the_reason_given_must_be_the_participants_own() -> None:
         )
 
 
-def test_every_move_names_the_participant_whose_state_it_moves(
+def test_every_option_names_the_participant_whose_state_it_moves(
     tmp_path: Path,
 ) -> None:
-    """AC-3 (#6368): every move is labelled with its participant."""
+    """AC-3 (#6368): every option is labelled with its participant."""
     record = case_standing(_cut("rcv-embargo", 32, tmp_path))
     for standing in record.participants:
-        moves = (*standing.rm_moves, *standing.cs_moves, *standing.em_moves)
-        assert moves
-        for move in moves:
-            assert move.participant == standing.participant
-    assert any(p.cs_moves for p in record.participants)
+        options = (
+            *standing.rm_options,
+            *standing.cs_options,
+            *standing.em_options,
+        )
+        assert options
+        for option in options:
+            assert option.participant == standing.participant
+    assert any(p.cs_options for p in record.participants)
 
 
 def test_after_a_handoff_only_the_new_owner_may_end_the_embargo(
@@ -752,8 +756,8 @@ def test_after_a_handoff_only_the_new_owner_may_end_the_embargo(
     assert "CASE_OWNER" not in old.roles
     assert new is not None
     assert "CASE_OWNER" in new.roles
-    assert EM_Trigger.TERMINATE in {m.trigger for m in new.em_moves}
-    assert {m.trigger for m in old.em_moves} == {EM_Trigger.PROPOSE}
+    assert EM_Trigger.TERMINATE in {m.trigger for m in new.em_options}
+    assert {m.trigger for m in old.em_options} == {EM_Trigger.PROPOSE}
 
 
 def test_every_participant_stands_in_the_cases_own_state() -> None:

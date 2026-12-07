@@ -22,7 +22,7 @@ from vultron.measure.advice import (
     BAND_ORDER,
     Band,
     Harm,
-    MoveAdvice,
+    OptionAdvice,
     Part,
     ScopeParts,
     ScopeShift,
@@ -109,7 +109,7 @@ def test_dominance_takes_the_ends_first_then_the_embargo() -> None:
     assert not dominates(_shift((0, 1), (0, 1)), _shift((0, 1), (0, 1)))
 
 
-def test_two_moves_that_trade_off_do_not_dominate_each_other() -> None:
+def test_two_options_that_trade_off_do_not_dominate_each_other() -> None:
     x, y = _shift((1, 0), (-1, 0)), _shift((-1, 0), (1, 0))
     assert not dominates(x, y)
     assert not dominates(y, x)
@@ -133,13 +133,13 @@ def test_a_layer_is_the_depth_in_the_dominance_order() -> None:
 @pytest.mark.parametrize(
     ("depths", "deepest"),
     [([1, 3, None, 2], 3), ([None, None], 1), ([], 1)],
-    ids=["the deepest layer", "only unhelpful moves", "no move"],
+    ids=["the deepest layer", "only unhelpful options", "no option"],
 )
-def test_the_deepest_layer_skips_moves_with_none(
+def test_the_deepest_layer_skips_options_with_none(
     depths: list[int | None] | list[None], deepest: int
 ) -> None:
-    """Every shaded legend runs to the deepest layer of any open move; an
-    unhelpful move has no layer, and a case with none runs to layer 1."""
+    """Every shaded legend runs to the deepest layer of any open option; an
+    unhelpful option has no layer, and a case with none runs to layer 1."""
     assert deepest_layer(depths) == deepest
 
 
@@ -150,7 +150,7 @@ def test_every_negative_part_is_a_harm_with_its_vendor_and_size() -> None:
     )
 
 
-def test_marks_go_only_to_harm_free_and_trade_off_moves() -> None:
+def test_marks_go_only_to_harm_free_and_trade_off_options() -> None:
     shifts = {
         "fix": _shift((1, 0), (0, 0)),
         "publish": _shift((2, 0), (-1, 0)),
@@ -170,7 +170,7 @@ def test_marks_go_only_to_harm_free_and_trade_off_moves() -> None:
     assert advice["publish"].harms == (Harm(2, Part.END, Fraction(-1)),)
 
 
-def test_leading_among_yours_ignores_moves_that_are_not_yours() -> None:
+def test_leading_among_yours_ignores_options_that_are_not_yours() -> None:
     shifts = {
         "theirs": _shift((2, 0), (2, 0)),
         "yours": _shift((1, 0), (1, 0)),
@@ -197,7 +197,7 @@ _SMALL_SHIFTS = [
 """Every two-vendor shift with parts in -1, 0, 1."""
 
 
-def test_a_move_that_dominates_a_harm_free_move_is_harm_free() -> None:
+def test_an_option_that_dominates_a_harm_free_option_is_harm_free() -> None:
     """P4, over every small shift rather than the cases alone."""
     for x in _SMALL_SHIFTS:
         for y in _SMALL_SHIFTS:
@@ -221,9 +221,9 @@ def test_equal_ends_with_traded_embargo_parts_do_not_dominate() -> None:
 
 
 def test_the_advice_gives_no_combined_score() -> None:
-    """SHD-03-002: a move's advice holds its shift by vendor and no case score."""
-    assert set(MoveAdvice._fields) == {
-        "move",
+    """SHD-03-002: an option's advice holds its shift by vendor and no case score."""
+    assert set(OptionAdvice._fields) == {
+        "option",
         "shift",
         "band",
         "layer",
@@ -233,8 +233,8 @@ def test_the_advice_gives_no_combined_score() -> None:
     }
 
 
-def test_a_higher_vendor_sum_does_not_put_a_move_first() -> None:
-    """SHD-03-002: the harm-free move comes first though its sum is lower."""
+def test_a_higher_vendor_sum_does_not_put_an_option_first() -> None:
+    """SHD-03-002: the harm-free option comes first though its sum is lower."""
     shifts = {
         "big sum": _shift((3, 0), (-1, 0)),
         "small sum": _shift((1, 0), (0, 0)),

@@ -19,10 +19,10 @@
 :func:`render` asks the analyst for a case, reads it through the one
 :class:`~vultron.core.ports.case_reader.CaseReader` it is given, and shows
 the case's level 1 standing as a scoreboard, each state on a small map of
-its state machine (#6674), with its open moves in the bands of the case's
-move advice (ADR-0200), and the case narrative: one line per ledger entry,
+its state machine (#6674), with its open options in the bands of the case's
+case advice (ADR-0200), and the case narrative: one line per ledger entry,
 naming who did what, when, and which states it changed, each line with its
-hindsight mark: the step it took, graded against the move advice open just
+hindsight mark: the step it took, graded against the case advice open just
 before it (#6672).  Beside the analysis it always
 shows the facts the reader could not translate, the states it inferred, and
 what its source never records (SHD-01-004, CRD-02-005).
@@ -30,9 +30,9 @@ what its source never records (SHD-01-004, CRD-02-005).
 Above the scoreboard the analyst can pick a narrative line: the scoreboard
 then shows the case as it stood just after that entry, worked out from the
 entries up to it alone (:func:`~vultron.shadow.analysis.point_analysis`),
-so they can ask whether a better move was open earlier (#6671).  Everything
+so they can ask whether a better option was open earlier (#6671).  Everything
 the scoreboard draws follows the pick: its states and their maps, its
-participants, desiderata, move bands with their legends, and the
+participants, desiderata, option bands with their legends, and the
 authored action rules that match each vendor's position there (ADR-0216).  The pick
 is kept in session state by the entry's log index, so a followed case's new
 entries add narrative lines without moving it.
@@ -69,7 +69,7 @@ here:
 * :mod:`~vultron.shadow.dashboard.page.points` — the point picker.
 * :mod:`~vultron.shadow.dashboard.page.scoreboard` — the standing, with its
   state maps, participants and desiderata.
-* :mod:`~vultron.shadow.dashboard.page.advice` — the move bands and their
+* :mod:`~vultron.shadow.dashboard.page.advice` — the option bands and their
   legends.
 * :mod:`~vultron.shadow.dashboard.page.action_rules` — the authored action
   rules beside the bands, with each rule disagreement flagged.

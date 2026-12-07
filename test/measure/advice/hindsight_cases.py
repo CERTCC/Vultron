@@ -11,7 +11,7 @@
 #  Carnegie Mellon®, CERT® and CERT Coordination Center® are registered in the
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
 
-"""What the hindsight-mark tests share: the moves, advice and states each
+"""What the hindsight-mark tests share: the options, advice and states each
 test grades an entry by (#6672).
 
 Each test builds the advice open before one entry by hand, with the states
@@ -30,7 +30,7 @@ from vultron.core.states.rm import RM
 from vultron.measure.advice import (
     BAND_ORDER,
     DOMINATED_BY_HARM_FREE,
-    AdvisedMove,
+    AdvisedOption,
     BandAdvice,
     CaseAdvice,
     NarrativeMark,
@@ -41,15 +41,15 @@ from vultron.measure.advice import (
     harms,
     hindsight_mark,
 )
-from vultron.measure.advice.case import AllowedMove, UnbandedMove
+from vultron.measure.advice.case import AllowedOption, UnbandedOption
 from vultron.measure.history import (
     ReachedParticipant,
     ReachedState,
 )
 from vultron.measure.standing import (
-    CSMove,
-    EMMove,
-    RMMove,
+    CSOption,
+    EMOption,
+    RMOption,
 )
 
 _VENDOR = "https://example.org/actors/vendor"
@@ -58,32 +58,34 @@ _OWNER = "https://example.org/actors/owner"
 _EMBARGO = "urn:uuid:embargo-1"
 _EMBARGO_2 = "urn:uuid:embargo-2"
 
-_ACCEPT = RMMove(participant=_VENDOR, source=RM.VALID, destination=RM.ACCEPTED)
-_FIX = CSMove(
+_ACCEPT = RMOption(
+    participant=_VENDOR, source=RM.VALID, destination=RM.ACCEPTED
+)
+_FIX = CSOption(
     participant=_VENDOR,
     event=CSEvent.F,
     source=CS.Vfdpxa,
     destination=CS.VFdpxa,
 )
-_PUBLISH = CSMove(
+_PUBLISH = CSOption(
     participant=_VENDOR,
     event=CSEvent.P,
     source=CS.Vfdpxa,
     destination=CS.VfdPxa,
 )
-_EXPLOIT = CSMove(
+_EXPLOIT = CSOption(
     participant=_VENDOR,
     event=CSEvent.X,
     source=CS.Vfdpxa,
     destination=CS.VfdpXa,
 )
-_START = EMMove(
+_START = EMOption(
     participant=_OWNER,
     trigger=EM_Trigger.ACCEPT,
     source=EM.PROPOSED,
     destination=EM.ACTIVE,
 )
-_PROPOSE_AGAIN = EMMove(
+_PROPOSE_AGAIN = EMOption(
     participant=_VENDOR,
     trigger=EM_Trigger.PROPOSE,
     source=EM.PROPOSED,
@@ -94,18 +96,18 @@ _Parts = tuple[int, int]
 
 
 def _advised(
-    move: AllowedMove,
+    option: AllowedOption,
     parts: Sequence[_Parts],
     layer: int | None,
     top: bool = False,
     dominated: bool = False,
-) -> AdvisedMove:
-    """*move*, with each vendor's (end, embargo) part, in the band its
+) -> AdvisedOption:
+    """*option*, with each vendor's (end, embargo) part, in the band its
     parts set."""
     shift = tuple(ScopeParts(Fraction(e), Fraction(m)) for e, m in parts)
     vendors = (_VENDOR, _VENDOR_2)
-    return AdvisedMove(
-        move=move,
+    return AdvisedOption(
+        option=option,
         shift=tuple(
             VendorShift(vendor=v, end=p.end, embargo=p.embargo)
             for v, p in zip(vendors, shift, strict=True)
@@ -123,13 +125,13 @@ def _advised(
 
 
 def _advice(
-    *moves: AdvisedMove, unbanded: Sequence[UnbandedMove] = ()
+    *options: AdvisedOption, unbanded: Sequence[UnbandedOption] = ()
 ) -> CaseAdvice:
     return CaseAdvice(
         case_id="urn:uuid:case-1",
         end_confirmed=False,
         vendors=(_VENDOR, _VENDOR_2),
-        bands=tuple(BandAdvice.of(b, moves) for b in BAND_ORDER),
+        bands=tuple(BandAdvice.of(b, options) for b in BAND_ORDER),
         unbanded=tuple(unbanded),
     )
 
@@ -177,7 +179,7 @@ def _mark(
     )
 
 
-#: A harm-free move in layer 1, so harm-free is the first band with moves.
+#: A harm-free option in layer 1, so harm-free is the first band with options.
 _TOP_HARM_FREE = _advised(_FIX, [(1, 0), (0, 0)], layer=1, top=True)
 
 

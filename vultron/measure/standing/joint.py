@@ -10,7 +10,7 @@
 #  ("Third Party Software"). See LICENSE.md for more details.
 #  Carnegie Mellon®, CERT® and CERT Coordination Center® are registered in the
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
-"""Where a case stands in its joint model, and the step each move takes there.
+"""Where a case stands in its joint model, and the step each option takes there.
 
 The expected desiderata outcomes are read from a point of the case's joint
 walk (:mod:`vultron.measure.baselines.values`, #6449), so a standing is mapped
@@ -30,15 +30,15 @@ else (:func:`case_prefix`).
 * **The history** is one step per event, in the order the case reached them:
   each vendor's ``V``, ``F`` and ``D`` and the case's ``P``, ``X`` and ``A``
   where the vendor's sequence places them (CEH-05-009), each vendor's other
-  report-management moves, and each embargo start, revision and exit.  The
+  report-management options, and each embargo start, revision and exit.  The
   history records no embargo proposal; no desideratum reads one.
 
-A move is scored by the joint step it names (:func:`joint_step`): the step
-whose event the move's event or report-management move is, or, for an EM
-move, the step to the move's EM state.  An embargo end is an own-terms exit
+An option is scored by the joint step it names (:func:`joint_step`): the step
+whose event the option's event or report-management option is, or, for an EM
+option, the step to the option's EM state.  An embargo end is an own-terms exit
 once every vendor has its fix ready, and an ``OTHER`` exit before that.  A
-move by a participant that is not a vendor, an EM move that keeps the EM
-state, and a move the joint model does not allow from here name no joint
+option by a participant that is not a vendor, an EM option that keeps the EM
+state, and an option the joint model does not allow from here name no joint
 step, and :class:`NoJointStep` says which.
 """
 
@@ -74,7 +74,7 @@ from vultron.measure.history import (
     EventKind as HistoryKind,
 )
 from vultron.measure.sequences import CaseStateSequence, Placement
-from vultron.measure.standing.moves import CSMove, EMMove, RMMove
+from vultron.measure.standing.options import CSOption, EMOption, RMOption
 
 type CasePrefix = WalkPrefix[JointState, Event]
 
@@ -94,7 +94,7 @@ _END_OF_CAUSE: dict[TerminationCauseKind, EmbargoEnd] = {
 
 
 class NoJointStep(ValueError):
-    """A move the case's joint model holds no step for; the message says
+    """An option the case's joint model holds no step for; the message says
     why."""
 
 
@@ -108,7 +108,7 @@ def vendor_numbers(
     return {participant: n for n, participant in enumerate(order, start=1)}
 
 
-#: The history kind of each report-management move, by the state it enters.
+#: The history kind of each report-management option, by the state it enters.
 _RM_OF_KIND: dict[HistoryKind, RM] = {
     kind: rm for rm, kind in RM_EVENT_KINDS.items()
 }
@@ -306,9 +306,9 @@ def case_prefix(
 def joint_step(
     prefix: CasePrefix,
     numbers: dict[str, int],
-    move: RMMove | CSMove | EMMove,
+    option: RMOption | CSOption | EMOption,
 ) -> Step[JointState, Event]:
-    """The joint step *move* names from *prefix*'s state.
+    """The joint step *option* names from *prefix*'s state.
 
     An embargo end is the joint model's own-terms exit when every vendor has
     its fix ready (``process_model_desiderata.md`` § "Splitting embargo exit
@@ -316,19 +316,19 @@ def joint_step(
     exit before that.
 
     Raises:
-        NoJointStep: when the joint model holds no step for *move*: an EM
-            move that keeps the EM state, a non-vendor's report-management
-            or case-state move, or a step the joint model does not allow
+        NoJointStep: when the joint model holds no step for *option*: an EM
+            option that keeps the EM state, a non-vendor's report-management
+            or case-state option, or a step the joint model does not allow
             from here (as in an ephemeral state, where only the event it
             requires may come next).
     """
     state = prefix.state
     steps = case_model(len(state.vendors)).steps(state)
-    if isinstance(move, EMMove):
-        if move.destination is move.source:
-            raise NoJointStep(f"{move.name} keeps the case's EM state")
+    if isinstance(option, EMOption):
+        if option.destination is option.source:
+            raise NoJointStep(f"{option.name} keeps the case's EM state")
         wanted_end = None
-        if move.destination is EM.EXITED:
+        if option.destination is EM.EXITED:
             fixes_ready = all(v.vf is CS_vf.VF for v in state.vendors)
             wanted_end = (
                 EmbargoEnd.OWN_TERMS if fixes_ready else EmbargoEnd.OTHER
@@ -336,34 +336,34 @@ def joint_step(
         matches = [
             s
             for s in steps
-            if s.state.em is move.destination
+            if s.state.em is option.destination
             and s.state.vendors == state.vendors
             and s.state.pxa is state.pxa
             and s.state.embargo_end is wanted_end
         ]
     else:
-        vendor = numbers.get(move.participant)
+        vendor = numbers.get(option.participant)
         if vendor is None:
             raise NoJointStep(
-                f"{move.name} by {move.participant} changes no vendor's state"
+                f"{option.name} by {option.participant} changes no vendor's state"
                 " in the case's joint model"
             )
-        if isinstance(move, RMMove):
-            wanted = Event(RM_EVENTS[move.destination], vendor)
+        if isinstance(option, RMOption):
+            wanted = Event(RM_EVENTS[option.destination], vendor)
         else:
-            case_wide = move.event in _CASE_WIDE
+            case_wide = option.event in _CASE_WIDE
             wanted = Event(
-                EventKind(move.event.value), None if case_wide else vendor
+                EventKind(option.event.value), None if case_wide else vendor
             )
         matches = [s for s in steps if s.event == wanted]
     if not matches:
         raise NoJointStep(
-            f"the case's joint model allows no {move.name} by"
-            f" {move.participant} from here"
+            f"the case's joint model allows no {option.name} by"
+            f" {option.participant} from here"
         )
     if len(matches) > 1:
         raise LookupError(
-            f"{move.name} by {move.participant} names {len(matches)} joint"
+            f"{option.name} by {option.participant} names {len(matches)} joint"
             " steps; an option names at most one"
         )
     return matches[0]
