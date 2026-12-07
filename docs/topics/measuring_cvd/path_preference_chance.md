@@ -29,7 +29,7 @@ Read these pages first:
 
 A path preference is a preference about the shape of a case history, not about the order of two events.
 [ADR-0182](../../adr/0182-cvd-measures-take-chance-from-the-smallest-model-holding-each-desideratum.md) makes each path preference a count or a ratio.
-A count has no chance value, so it has no outcome shift.
+ADR-0182 gives a count no chance value, so the count has no outcome shift.
 Thus the option bands cannot see a participant with no vendor path, such as a reporter or a coordinator.
 
 The spike asks one question for each path preference.
@@ -144,11 +144,11 @@ from vultron.measure.baselines.render import consent_model_table
 print(consent_model_table())
 ```
 
-The split more than doubles the states of the one-vendor model.
+Each extension adds states, and the test suite checks that each row of the table has more states than the row above it.
+The split adds few states, because the state marks how a revision settled only until the next step.
 The seated invitee adds states only where terms are pending or in force, because only there does it hold rows.
-Its rows can move back and forth, for example from `AGREED` to `DECLINED` and back, so its largest cycle is ten times larger.
+Its rows can move back and forth, for example from `AGREED` to `DECLINED` and back, so its largest cycle is larger.
 The invitee with a Stub Invite adds the most states, because it also has states outside the case.
-Each invitee model takes some seconds to solve.
 
 Neither extension changes a desideratum's chance value.
 The invitee's steps never change the state of the one-vendor model.
@@ -172,7 +172,9 @@ Thus each open Invite is answered two times as often as it times out.
 Other steps can end the Invite without a count, but these steps remove the same share from the answers and from the timeouts.
 
 This argument does not use the rest of the model.
-Thus the share is 2/3 in any model that obeys the PEC table, whatever the model holds.
+It needs only one condition: while an Invite is open, the three PEC steps are its only counted ends, and each is one step.
+Thus the share is 2/3 in any model that meets this condition, whatever else the model holds.
+A model that adds another counted end, such as a carry-over that answers for the participant (EP-05-003), changes the share.
 The test suite checks the share from every state that the walk can reach, in both invitee models.
 
 The expected number of counted Invites does depend on the model.

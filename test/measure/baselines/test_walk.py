@@ -19,7 +19,7 @@ from typing import NamedTuple
 
 import pytest
 
-import vultron.measure.baselines.walk as walk_module
+import vultron.measure.baselines.walk.solver as solver_module
 from vultron.core.states.cs import CS_d, CS_pxa, CS_vf
 from vultron.core.states.em import EM
 from vultron.core.states.rm import RM
@@ -212,7 +212,9 @@ def test_a_cycle_whose_exit_was_solved_earlier_reads_it(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     starts: list[object] = []
-    search: Callable[..., list[list[object]]] = walk_module._strongly_connected
+    search: Callable[..., list[list[object]]] = (
+        solver_module._strongly_connected
+    )
 
     def counting(
         start: object, successors: Callable[[object], list[object]]
@@ -226,13 +228,13 @@ def test_a_cycle_whose_exit_was_solved_earlier_reads_it(
                 n.state
                 for c in components
                 for n in c
-                if isinstance(n, walk_module._Node)
+                if isinstance(n, solver_module._Node)
             }
             assert "u" in reached
             assert "w" not in reached
         return components
 
-    monkeypatch.setattr(walk_module, "_strongly_connected", counting)
+    monkeypatch.setattr(solver_module, "_strongly_connected", counting)
     values = ChanceValues(_TWO_CYCLES, ordering("x", "y"))
     # From u: y ends at once (x met first, so 1), or into w, whose x ends
     # it (1) — every walk from u meets x ≺ y.
@@ -277,7 +279,9 @@ def test_values_are_kept_between_lookups(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     searches: list[object] = []
-    search: Callable[..., list[list[object]]] = walk_module._strongly_connected
+    search: Callable[..., list[list[object]]] = (
+        solver_module._strongly_connected
+    )
 
     def counting(
         start: object, successors: Callable[[object], list[object]]
@@ -285,7 +289,7 @@ def test_values_are_kept_between_lookups(
         searches.append(start)
         return search(start, successors)
 
-    monkeypatch.setattr(walk_module, "_strongly_connected", counting)
+    monkeypatch.setattr(solver_module, "_strongly_connected", counting)
     values = ChanceValues(_LOOP, ordering("x", "y"))
     values.at(WalkPrefix("s"))
     # t is reachable from s, so it was solved with it.
@@ -463,3 +467,11 @@ def test_a_model_size_counts_its_states_steps_and_largest_cycle() -> None:
     size = model_size(_LOOP)
     assert (size.states, size.steps, size.largest_cycle) == (4, 4, 2)
     assert model_size(_FORK).largest_cycle == 1
+
+
+@pytest.mark.parametrize("scores", [(1, 0), ()], ids=["more", "fewer"])
+def test_expected_counts_refuse_a_scorer_of_the_wrong_width(
+    scores: tuple[int, ...],
+) -> None:
+    with pytest.raises(ValueError, match="not 1"):
+        expected_counts(_LOOP, lambda _step: scores, width=1)

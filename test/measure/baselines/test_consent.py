@@ -52,6 +52,7 @@ from vultron.measure.baselines.render import consent_model_table
 from vultron.measure.baselines.walk import (
     OrderingQuery,
     frequency,
+    model_size,
     ordering,
     reachable_states,
     replay,
@@ -435,3 +436,30 @@ def test_the_page_table_has_a_row_for_each_model() -> None:
     assert len(rows) == 1 + 4
     assert sum("2/3" in row for row in rows) == 2
     assert all("7/920" in row for row in rows[2:])
+
+
+def test_each_extension_adds_states_and_the_invitee_widens_the_cycles() -> (
+    None
+):
+    """The size claims of ``path_preference_chance.md``."""
+    sizes = [
+        model_size(m)
+        for m in (
+            ONE_VENDOR_MODEL,
+            REVISION_MODEL,
+            SEATED_INVITEE_MODEL,
+            STUB_INVITEE_MODEL,
+        )
+    ]
+    states = [size.states for size in sizes]
+    assert states == sorted(set(states))
+    assert sizes[2].largest_cycle > sizes[1].largest_cycle
+
+
+def test_a_settlement_mark_lasts_one_step() -> None:
+    """From ACTIVE no revision settles, so every step clears the mark."""
+    marked = _state(EM.ACTIVE, revision=RevisionOutcome.REJECTED)
+    assert REVISION_MODEL.steps(marked)
+    assert all(
+        step.state.revision is None for step in REVISION_MODEL.steps(marked)
+    )

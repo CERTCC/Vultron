@@ -24,8 +24,9 @@ those models on a :class:`~.joint.JointModel`, the spike of #6462:
   because the EM table reaches ``ACTIVE`` by an accept and by a reject alike.
   :class:`ConsentModel` splits that step into an activation and a rejection,
   two steps equally likely by indifference, as the joint model splits an
-  embargo's exit by its cause.  The state remembers how the last revision
-  settled, so the two steps reach two distinct states.
+  embargo's exit by its cause.  The state a settlement reaches marks how it
+  settled, so the two steps reach two distinct states, and the next step
+  clears the mark, so no state after them is doubled.
 * **The answered-Invite ratio** reads one participant's embargo Invites.
   :class:`ConsentModel` adds one invitee with no vendor path, such as a
   reporter or a coordinator: whether it has joined the case, its consent row
@@ -100,7 +101,7 @@ class Join(StrEnum):
 
 
 class RevisionOutcome(StrEnum):
-    """How the last settled revision settled."""
+    """How a revision settled, marked on the state the settlement reaches."""
 
     ACTIVATED = "ACTIVATED"
     REJECTED = "REJECTED"
@@ -120,7 +121,12 @@ class Invitee(NamedTuple):
 
 
 class ConsentState(NamedTuple):
-    """A joint state, with the invitee and how the last revision settled."""
+    """A joint state, with the invitee.
+
+    ``revision`` is set only on the state a settled revision reaches, so the
+    activation and the rejection are distinct steps; every other step clears
+    it.
+    """
 
     base: JointState
     invitee: Invitee | None = None
@@ -295,7 +301,7 @@ class ConsentModel:
             found.append(
                 Step(
                     step.event,
-                    state._replace(base=step.state, invitee=invitee),
+                    ConsentState(step.state, invitee),
                     frozenset(step.also),
                 )
             )
@@ -351,7 +357,7 @@ class ConsentModel:
                 found.append(
                     Step(
                         ConsentEvent(kind, row),
-                        state._replace(invitee=moved),
+                        ConsentState(state.base, moved),
                         _ended_invite(current, trigger, row),
                     )
                 )
@@ -361,26 +367,27 @@ class ConsentModel:
         self, state: ConsentState, invitee: Invitee
     ) -> list[ConsentStep]:
         """Joining, refusing, and the timeout of a re-issued stub's deadline."""
-        em = state.base.em
         row = invitee.active
+        # An open stub holds a row exactly while an embargo is in force: the
+        # row is set when the stub is re-issued at an activation and dropped
+        # at the exit (CM-11-016).  So joining agrees to that row, and with
+        # no row there is no embargo to agree to (CM-11-001).
         joined = Invitee(
             Join.JOINED,
-            active=(
-                consent_after(row or _PEC.UNINVITED, PEC_Trigger.AGREE)
-                if _in_force(em)
-                else None
-            ),
-            pending=_PEC.INVITED if _pending(em) else None,
+            active=None
+            if row is None
+            else consent_after(row, PEC_Trigger.AGREE),
+            pending=_PEC.INVITED if _pending(state.base.em) else None,
         )
         found: list[ConsentStep] = [
             Step(
                 ConsentEvent(ConsentKind.JOIN),
-                state._replace(invitee=joined),
+                ConsentState(state.base, joined),
                 _ended_invite(row, PEC_Trigger.AGREE, Row.ACTIVE),
             ),
             Step(
                 ConsentEvent(ConsentKind.REFUSE),
-                state._replace(invitee=Invitee(Join.REFUSED)),
+                ConsentState(state.base, Invitee(Join.REFUSED)),
                 _ended_invite(row, PEC_Trigger.DECLINE, Row.ACTIVE),
             ),
         ]
@@ -388,8 +395,8 @@ class ConsentModel:
             found.append(
                 Step(
                     ConsentEvent(ConsentKind.TIME_OUT, Row.ACTIVE),
-                    state._replace(
-                        invitee=invitee._replace(active=_PEC.TIMED_OUT)
+                    ConsentState(
+                        state.base, invitee._replace(active=_PEC.TIMED_OUT)
                     ),
                     _ended_invite(row, PEC_Trigger.TIME_OUT, Row.ACTIVE),
                 )
