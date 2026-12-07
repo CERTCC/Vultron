@@ -28,8 +28,7 @@
 
 Every node reads the case from ``/case_id`` and the decision nodes read the
 offer from ``/offer_id`` (BTND-01-008), then read the offer itself from its
-ledger entry
-(:func:`~vultron.core.services.case_content_offer.recorded_content_offer`),
+ledger entry (:func:`~vultron.core.services.case_content_offer.recorded_content_offer`),
 so the same nodes serve the received tree and the CASE_MANAGER's triggers.
 """
 
@@ -67,7 +66,7 @@ from vultron.core.services.case_content import (
 )
 from vultron.core.services.case_content_offer import (
     RecordedContentOffer,
-    recorded_content_offer,
+    own_recorded_content_offer,
 )
 from vultron.core.services.case_products import (
     attach_product,
@@ -81,7 +80,6 @@ from vultron.core.services.content_offer_admission import (
 from vultron.errors import (
     VultronInvalidStateTransitionError,
     VultronWiringError,
-    own_record_expected,
 )
 
 #: The per-act keys every decision node reads.
@@ -139,12 +137,8 @@ class _OfferKeysMixin:
                 f"{type(self).__name__}: no datalayer to read offer"
                 f" '{self.offer_id}' from"
             )
-        # An earlier node of the run found the offer, or the received offer
-        # was committed, so a miss here is this actor's own (#6922).
-        with own_record_expected():
-            return recorded_content_offer(
-                datalayer, self.case_id, self.offer_id
-            )
+        offer_id = self.offer_id
+        return own_recorded_content_offer(datalayer, self.case_id, offer_id)
 
 
 class _AnswerCaseContentOfferNode(

@@ -101,9 +101,9 @@ class IndexReceivedEmbargoProposalNode(DataLayerActionWithPorts):
         if (f := self._require_datalayer()) is not None:
             return f
         assert self.datalayer is not None
-        if self.datalayer.read_case(self._case_id) is None:
+        if self._resolve_case_replica(self._case_id) is None:
             # The Invite names the case; a replica that does not hold it
-            # skips (Regime 2).
+            # skips (Regime 2, ADR-0087).
             self.feedback_message = (
                 f"case '{self._case_id}' not held here — proposal"
                 f" '{self._invite_id}' not indexed"
