@@ -36,19 +36,21 @@ References
 
 import logging
 
+import py_trees
 from py_trees.common import Status
 
-from vultron.core.behaviors.bridge import BTBridge
+from vultron.core.behaviors.case.nodes.case_lookup import CaseIdInputPortMixin
 from vultron.core.behaviors.case.nodes.participant.common import (
     resolve_participant_state_from_dl,
 )
 from vultron.core.behaviors.case.nodes.participant.status import (
     CreateParticipantStatusNode,
 )
-from vultron.core.behaviors.helpers import (
-    DataLayerActionWithPorts,
-)
+from vultron.core.behaviors.case_id_scope import with_case_id
+from vultron.core.behaviors.helpers import DataLayerConditionWithPorts
 from vultron.core.behaviors.helpers.emit import _EmitSingleActivityBase
+from vultron.core.behaviors.named_subtree import NamedSubtree
+from vultron.core.behaviors.node_logger import fail_with_reason
 from vultron.core.behaviors.report.nodes.develop_fix_conditions import (
     CheckCSFixNotYetReady,
     CheckIsVendorRoleNode,
@@ -61,7 +63,69 @@ from vultron.errors import VultronRefusalError
 logger = logging.getLogger(__name__)
 
 
-class TransitionCStoFixReady(DataLayerActionWithPorts, StateWriteCapable):
+class _VendorAlreadyAwareNode(
+    CaseIdInputPortMixin, DataLayerConditionWithPorts
+):
+    """SUCCESS when the executing actor needs no ``vf → Vf`` step first.
+
+    The guard of the ``Vf`` write in :class:`TransitionCStoFixReady`: it
+    fails, so the write runs, only while the actor's VF dimension is unset
+    or ``vf`` (CSB-16-001 strict adjacency).  An actor with no participant
+    record in the case passes, so the ``VF`` write that follows reports the
+    missing record.  The case is read from ``/case_id`` and the actor is the
+    executing one (BT-25-003).
+
+    It reports nothing of its own: with no actor, no ``/case_id`` or no case
+    it passes too, and the ``VF`` write reports what is missing once
+    (ADR-0087 Regime 1; :meth:`_peek_case`).
+    """
+
+    def update(self) -> Status:
+        case = self._peek_case()
+        if case is None or self.actor_id is None:
+            return Status.SUCCESS
+        assert self.datalayer is not None
+        participant_id = case.actor_participant_index.get(self.actor_id)
+        if participant_id is None:
+            return Status.SUCCESS
+        _, current_vf, _ = resolve_participant_state_from_dl(
+            self.datalayer, participant_id
+        )
+        if current_vf in (None, CS_vf.vf):
+            return fail_with_reason(
+                self,
+                f"actor '{self.actor_id}' is not yet vendor-aware"
+                f" (vf={current_vf!r}); vf → Vf comes first",
+            )
+        return Status.SUCCESS
+
+
+class _RecordStoredStepsNode(py_trees.behaviour.Behaviour):
+    """Write the ids of the steps stored this run to ``result_out``.
+
+    The last child of :class:`TransitionCStoFixReady`'s sequence, so it runs
+    only once every write has succeeded.  ``result_out["status_ids"]`` lists
+    the stored steps in order, for :class:`EmitCFActivity` to send each.
+    """
+
+    def __init__(
+        self,
+        result_out: dict,
+        written: tuple[list[str], ...],
+        name: str,
+    ) -> None:
+        super().__init__(name=name)
+        self._result_out = result_out
+        self._written = written
+
+    def update(self) -> Status:
+        self._result_out["status_ids"] = [
+            step for ids in self._written for step in ids
+        ]
+        return Status.SUCCESS
+
+
+class TransitionCStoFixReady(NamedSubtree, StateWriteCapable):
     """Store the VF=VF ParticipantStatus snapshot the actor reports.
 
     Validates the move of the actor's VF dimension to ``CS_vf.VF`` (fix
@@ -73,8 +137,23 @@ class TransitionCStoFixReady(DataLayerActionWithPorts, StateWriteCapable):
     (RSH-08-003, CLP-07-013, CM-23-016).  ``result_out["status_ids"]`` lists
     the stored steps in order, for :class:`EmitCFActivity` to send each.
 
-    Per AC-7 (issue #1812); follows the ``CreateParticipantStatusNode``
-    pattern (``vultron/core/behaviors/case/nodes/participant/status.py``).
+    The node is one fixed subtree, its writers composed as children
+    (BT-25-001, ADR-0089)::
+
+        TransitionCStoFixReady
+        └── [/case_id seeded]
+            └── <name>Steps (Sequence)
+                ├── <name>._VendorAwareFirst (Selector)
+                │   ├── _VendorAlreadyAwareNode       # skip the Vf step
+                │   └── <name>._VendorAware           # vf → Vf write
+                ├── <name>._Create                    # Vf → VF write
+                └── <name>._RecordSteps               # result_out["status_ids"]
+
+    Each writer reads the case from ``/case_id`` and the actor from the
+    run's ``actor_id`` (BT-25-003).
+    The constructor's *actor_id* names the same actor, the one the tree
+    runs as; the node uses it only in its log line, and it goes with the
+    rest of the family's per-act parameters (#6581).
     """
 
     def __init__(
@@ -85,16 +164,13 @@ class TransitionCStoFixReady(DataLayerActionWithPorts, StateWriteCapable):
         name: str | None = None,
     ) -> None:
         _name = name or self.__class__.__name__
-        super().__init__(name=_name)
         self._case_id = case_id
         self._actor_id = actor_id
         self._result_out = result_out if result_out is not None else {}
-        # Pre-build status nodes (BTND-10-004: no construction in update()).
-        # BTBridge seeds case_id on the blackboard so CaseIdInputPortMixin reads it.
         self._vendor_aware_ids: list[str] = []
         self._fix_ready_ids: list[str] = []
         self._vendor_aware_node = CreateParticipantStatusNode(
-            actor_id=actor_id,
+            actor_id="",
             rm_state=None,
             vf_state=CS_vf.Vf,
             d_state=None,
@@ -105,7 +181,7 @@ class TransitionCStoFixReady(DataLayerActionWithPorts, StateWriteCapable):
             attach=False,
         )
         self._fix_ready_node = CreateParticipantStatusNode(
-            actor_id=actor_id,
+            actor_id="",
             rm_state=None,
             vf_state=CS_vf.VF,
             d_state=None,
@@ -116,63 +192,43 @@ class TransitionCStoFixReady(DataLayerActionWithPorts, StateWriteCapable):
             attach=False,
             follows=self._vendor_aware_ids,
         )
-
-    def _ensure_vendor_aware(self) -> Status:
-        """Advance actor to VF=Vf if still at initial state (CSB-16-001 strict adjacency)."""
-        assert self.datalayer is not None
-        # Regime 1 (ADR-0087, #3101): fix development coordinates an *existing*
-        # case — there is no create path here — so a vanished case is an
-        # anomaly, not a routine skip. Previously this returned SUCCESS and let
-        # update() proceed into status creation against a missing case.
-        case, failure = self._require_case(self._case_id)
-        if failure is not None:
-            return failure
-        participant_id = case.actor_participant_index.get(self._actor_id)
-        if participant_id is None:
-            return Status.SUCCESS
-        _, current_vf, _ = resolve_participant_state_from_dl(
-            self.datalayer, participant_id
+        steps = py_trees.composites.Sequence(
+            name=f"{_name}Steps",
+            memory=False,
+            children=[
+                py_trees.composites.Selector(
+                    name=f"{_name}._VendorAwareFirst",
+                    memory=False,
+                    children=[
+                        _VendorAlreadyAwareNode(
+                            name=f"{_name}._VendorAlreadyAware"
+                        ),
+                        self._vendor_aware_node,
+                    ],
+                ),
+                self._fix_ready_node,
+                _RecordStoredStepsNode(
+                    self._result_out,
+                    (self._vendor_aware_ids, self._fix_ready_ids),
+                    name=f"{_name}._RecordSteps",
+                ),
+            ],
         )
-        if current_vf not in (None, CS_vf.vf):
-            return Status.SUCCESS
-        return self._run_status_write(self._vendor_aware_node, "vf → Vf")
+        super().__init__(child=with_case_id(steps, case_id), name=_name)
 
-    def _run_status_write(
-        self, node: CreateParticipantStatusNode, step: str
-    ) -> Status:
-        """Run one nested status write; pass an internal error on.
+    def initialise(self) -> None:
+        """Start each run with no ``Vf`` step stored.
 
-        No catch: the nested bridge returns every error as a result, and an
-        internal one is raised so the outer bridge flags it too
-        (BTND-09-004, ADR-0223).
+        The ``Vf`` writer clears its own list only when it runs; a run that
+        skips it must not hand the ``VF`` write, or ``result_out``, a step
+        stored by an earlier run.
         """
-        assert self.datalayer is not None
-        result = BTBridge(datalayer=self.datalayer).execute_with_setup(
-            tree=node,
-            actor_id=self._actor_id,
-            case_id=self._case_id,
-        )
-        result.raise_if_internal(
-            f"{self.name}: nested {step} status write for actor"
-            f" '{self._actor_id}' in case '{self._case_id}'"
-        )
-        return result.status
+        super().initialise()
+        self._vendor_aware_ids.clear()
 
     def update(self) -> Status:
-        if (f := self._require_datalayer()) is not None:
-            return f
-        assert self.datalayer is not None
-
-        self._vendor_aware_ids.clear()
-        if self._ensure_vendor_aware() != Status.SUCCESS:
-            return Status.FAILURE
-
-        status = self._run_status_write(self._fix_ready_node, "Vf → VF")
+        status = super().update()
         if status == Status.SUCCESS:
-            self._result_out["status_ids"] = [
-                *self._vendor_aware_ids,
-                *self._fix_ready_ids,
-            ]
             self.logger.debug(
                 "%s: VF → VF for actor '%s' in case '%s'",
                 self.name,

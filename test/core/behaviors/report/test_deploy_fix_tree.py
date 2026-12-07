@@ -641,22 +641,24 @@ class TestTransitionCStoFixDeployed:
         assert result.status == Status.FAILURE
 
     @pytest.mark.spec("BTND-09-004")
-    def test_a_crash_in_the_nested_status_write_is_internal(
+    @pytest.mark.spec("BT-25-001")
+    def test_a_crash_in_the_writer_is_the_acts_internal_error(
         self,
         bt_scenario: BTTestScenario,
         case_with_deployer: VulnerabilityCase,
         monkeypatch: pytest.MonkeyPatch,
     ) -> None:
-        """A crash inside the nested write reaches the outer bridge as internal.
+        """A crash inside the composed writer is the act's internal error.
 
-        The node passes the nested run's internal error on rather than
-        returning its bare ``FAILURE``, so a caller never reads the crash as
-        a protocol outcome (BTND-09-004, ADR-0223).
+        The writer is a child of the node's own subtree, not a nested run,
+        so its error leaves the act's one tree with nothing turning it into a
+        bare ``FAILURE`` (BTND-09-004, ADR-0223, ADR-0207).
         """
         _seed_status(bt_scenario, CASE_ID, DEPLOYER_ACTOR_ID, vf=CS_vf.VF)
         node = TransitionCStoFixDeployed(
             case_id=CASE_ID, actor_id=DEPLOYER_ACTOR_ID, result_out={}
         )
+        assert node._fix_deployed_node in list(node.iterate())
 
         def crash() -> Status:
             raise RuntimeError("store is gone")
@@ -667,7 +669,6 @@ class TestTransitionCStoFixDeployed:
 
         assert result.status == Status.FAILURE
         assert result.internal_error is True
-        assert "nested d → D status write" in result.feedback_message
         assert "store is gone" in result.feedback_message
 
     @pytest.mark.spec("BT-07-003")

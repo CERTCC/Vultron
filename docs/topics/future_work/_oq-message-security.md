@@ -20,13 +20,13 @@
     Signing has a design.
     The prototype has the module that makes and checks proofs, and each actor profile publishes its public key as a `Multikey` under `assertionMethod`.
     The outbox of each actor signs each activity before it seals the body, so the delivered body and the ledger snapshot carry the same proof.
+    Before it signs the activity, the outbox also signs each object that the actor wrote, so a receiver can check the object outside the activity that carries it.
     The prototype can also find the key that a proof names.
     It always fetches the author's profile from the author's own URL, and it never reads a key from a stored copy or from an actor profile that a received activity embeds.
     The inbox of each actor verifies the proof on each activity before it parses the activity.
-    It also checks the proof of each act that a received activity embeds, such as the `Invite` inside an `Accept` or the author's act inside a ledger entry, against the key of the author of that act ([ADR-0222](../../adr/0222-an-embedded-act-travels-exactly-as-its-author-sent-it-or-by-its-id.md)).
-    An activity that embeds the act of another actor carries that act exactly as its author sent it, or names the act by its id only.
-    An object that another actor wrote is carried the same way: exactly as the signed act that carried it had it, or by its id only.
-    A later change gives each object a proof by its own author, so a receiver can check an object outside the activity that carries it.
+    It also checks the proof of each act and each object that a received activity embeds, such as the `Invite` inside an `Accept` or the report inside a case, against the key of the author that signed it ([ADR-0222](../../adr/0222-an-embedded-act-travels-exactly-as-its-author-sent-it-or-by-its-id.md)).
+    An activity that embeds the act or the object of another actor carries it exactly as its author signed it, or names it by its id only.
+    An act or object without its own proof is covered by the proof of the signed level around it, so it must be by the same author.
     `specs/signing.yaml` (SIG-01 through SIG-05) puts a proof inside each activity that an actor sends ([ADR-0164](../../adr/0164-actors-sign-content-with-object-level-proofs-from-seeded-keys.md)).
     The proof uses the FEP-8b32 `eddsa-jcs-2022` form.
     It thus stays in the activity when the CASE_MANAGER relays the activity or records it in the case ledger.

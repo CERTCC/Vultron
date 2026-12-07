@@ -12,9 +12,10 @@
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
 """The path-preference counts of one case (ADR-0182).
 
-Each count describes the case and compares it with nothing: no count has a
-chance value, so none is a score (ADR-0182).  A preference about a
-participant's own acts is counted for each participant, every role
+Each count describes the case and compares it with nothing, so none is a
+score (ADR-0182).  The chance values a count can be compared with are in
+:mod:`vultron.measure.baselines.consent`, which reads no case.  A preference
+about a participant's own acts is counted for each participant, every role
 included, so a reporter or a coordinator has counts though it has no score
 (:class:`ParticipantPathCounts`).  A preference about the embargo is counted
 for the case, because the embargo belongs to the case
