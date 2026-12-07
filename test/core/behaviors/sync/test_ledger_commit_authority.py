@@ -188,6 +188,7 @@ def _deliver(
             dl,
             event,
             sync_port=SyncActivityAdapter(dl),
+            wire_render_port=As2WireRenderAdapter(),
             trigger_activity=TriggerActivityAdapter(dl),
         )
     )
