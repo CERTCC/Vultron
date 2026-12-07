@@ -778,8 +778,10 @@ groups:
       difficult. High-churn large files are especially prone to merge conflicts. The 500-line threshold is a practical signal,
       not a hard language constraint — a coherent single-responsibility module MAY exceed it if all concerns are tightly related.
       The key signal is mixed responsibility.
-    verification: 'Any production source file exceeding 500 lines SHOULD be reviewed for mixed-responsibility concerns. A
-      codebase scan MAY flag such files for triage. Applies to all layers: core, wire, adapters, use cases, and demo.'
+    verification: >-
+      `test/architecture/test_module_size_ratchet.py` flags every production source file
+      over 500 lines, in every layer, for triage: a reviewer either splits it
+      (CS-18-005) or pins it as one responsibility with its reason.
   - id: CS-18-005
     priority: MUST
     kind: project
@@ -792,9 +794,12 @@ groups:
       touches one small file. Review, tests and merges then deal with less unrelated
       code.
     verification: >-
-      A codebase scan lists each production source file over 500 lines (`git ls-files
-      'vultron/*.py' | xargs wc -l`); a reviewer confirms that each listed file that
-      mixes responsibilities is split into a subpackage.
+      `test/architecture/test_module_size_ratchet.py` fails each `vultron/` module over
+      500 lines that is in neither the to-split baseline nor the pinned exemption set
+      of `test/architecture/_oversize_modules.py`, each pinned module stating why it
+      holds one responsibility; it also fails a stale entry, and a pull request that
+      grows a baseline module. Whether a module mixes responsibilities stays a
+      reviewer's judgment, recorded by pinning it or leaving it in the baseline.
     relationships:
     - rel_type: extends
       spec_id: CS-18-001
