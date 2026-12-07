@@ -342,11 +342,13 @@ class _AugmentedWalk[S: Hashable, E: Hashable]:
 
 
 class _Absorption[S: Hashable, E: Hashable]:
-    """Expected terminal values of the walk from any node, each exact, solved on demand.
+    """Expected values of the walk from any node, each exact, solved on demand.
 
     *terminal_values* scores an ended walk from its remembered events and met
-    orderings; a node's value is the probability-weighted sum over every way
-    the walk can end from it.
+    orderings.  *step_values*, when given, scores each step the walk takes,
+    and the walk adds those scores up on its way to the end.  A node's value
+    is the probability-weighted sum, over every way the walk can go on from
+    it, of the step scores it adds and the score of the end it reaches.
     """
 
     def __init__(
@@ -356,11 +358,26 @@ class _Absorption[S: Hashable, E: Hashable]:
         terminal_values: Callable[
             [frozenset[E], frozenset[int]], tuple[int, ...]
         ],
+        step_values: Callable[[Step[S, E]], tuple[int, ...]] | None = None,
     ) -> None:
         self.walk = _AugmentedWalk(model, query)
+        self._model = model
         self._terminal_values = terminal_values
+        self._step_values = step_values
         self._width = len(terminal_values(frozenset(), frozenset()))
         self._value: dict[_Node[S, E], tuple[Fraction, ...]] = {}
+
+    def _mean_step_value(self, node: _Node[S, E]) -> tuple[Fraction, ...]:
+        """The expected score of the next step from *node*; zero with no scorer."""
+        if self._step_values is None:
+            return (Fraction(0),) * self._width
+        steps = self._model.steps(node.state)
+        share = Fraction(1, len(steps))
+        scores = [self._step_values(step) for step in steps]
+        return tuple(
+            share * sum(score[k] for score in scores)
+            for k in range(self._width)
+        )
 
     def value(self, node: _Node[S, E]) -> tuple[Fraction, ...]:
         """The expected terminal values of the walk from *node*."""
@@ -400,8 +417,10 @@ class _Absorption[S: Hashable, E: Hashable]:
             )
             return
         share = Fraction(1, len(nexts))
+        reward = self._mean_step_value(node)
         self._value[node] = tuple(
-            share * sum((self._value[n][k] for n in nexts), Fraction(0))
+            reward[k]
+            + share * sum((self._value[n][k] for n in nexts), Fraction(0))
             for k in range(self._width)
         )
 
@@ -415,6 +434,7 @@ class _Absorption[S: Hashable, E: Hashable]:
             nexts = self.walk.successors(node)
             matrix[row][row] += 1
             share = Fraction(1, len(nexts))
+            rhs[row] = list(self._mean_step_value(node))
             for n in nexts:
                 if n in order:
                     matrix[row][order[n]] -= share
@@ -547,6 +567,68 @@ def difference(
     return after - before
 
 
+class ExpectedCounts[S: Hashable, E: Hashable]:
+    """The expected totals of some counts, added up step by step to the walk's end.
+
+    *counts* scores one step: how much the step adds to each count, such as
+    one embargo Invite answered.  The value from a state is the expected
+    total each count adds from there until the walk ends, exact under the
+    indifference walk.  A step's score depends on the step alone, so the
+    expected rest of a walk depends on its state alone, and :meth:`at` takes
+    a state, not a :class:`WalkPrefix`: what a prefix has already counted is
+    the caller's to add.
+
+    Values are solved on first lookup and kept, as :class:`ChanceValues`
+    keeps them.
+    """
+
+    def __init__(
+        self,
+        model: ChanceModel[S, E],
+        counts: Callable[[Step[S, E]], tuple[int, ...]],
+        width: int,
+    ) -> None:
+        if width < 1:
+            raise ValueError(
+                f"expected counts need one count or more, not {width}"
+            )
+        self._model = model
+        no_orderings: OrderingQuery[E] = OrderingQuery(())
+
+        self._absorption = _Absorption(
+            model,
+            no_orderings,
+            lambda _seen, _met: (0,) * width,
+            step_values=counts,
+        )
+
+    @property
+    def model(self) -> ChanceModel[S, E]:
+        """The model the counts are solved over."""
+        return self._model
+
+    def at(self, state: S) -> tuple[Fraction, ...]:
+        """The expected total of each count from *state* to the walk's end.
+
+        Raises:
+            WalkNeverEndsError: the walk from *state* can circulate forever.
+        """
+        return self._absorption.value(_Node(state, frozenset(), frozenset()))
+
+
+def expected_counts[S: Hashable, E: Hashable](
+    model: ChanceModel[S, E],
+    counts: Callable[[Step[S, E]], tuple[int, ...]],
+    width: int,
+) -> tuple[Fraction, ...]:
+    """The expected total of each count over a whole walk on *model*.
+
+    Raises:
+        WalkNeverEndsError: the model lets the walk circulate forever.
+    """
+    return ExpectedCounts(model, counts, width).at(model.initial)
+
+
 def frequency[S: Hashable, E: Hashable](
     model: ChanceModel[S, E], query: OrderingQuery[E]
 ) -> Fraction:
@@ -606,6 +688,50 @@ def reachable_ends[S: Hashable, E: Hashable](
                 seen_nodes.add(n)
                 pending.append(n)
     return frozenset(ends)
+
+
+def reachable_states[S: Hashable, E: Hashable](
+    model: ChanceModel[S, E],
+) -> frozenset[S]:
+    """Every state a walk on *model* can reach, its start included."""
+    seen = {model.initial}
+    pending = [model.initial]
+    while pending:
+        for step in model.steps(pending.pop()):
+            if step.state not in seen:
+                seen.add(step.state)
+                pending.append(step.state)
+    return frozenset(seen)
+
+
+class ModelSize(NamedTuple):
+    """What solving a model costs: its states, its steps, its largest cycle.
+
+    Fields:
+        states: The states a walk can reach.
+        steps: The allowed steps out of those states.
+        largest_cycle: The most states in one strongly connected component,
+            the size of the largest linear system the walk solves.
+    """
+
+    states: int
+    steps: int
+    largest_cycle: int
+
+
+def model_size[S: Hashable, E: Hashable](
+    model: ChanceModel[S, E],
+) -> ModelSize:
+    """The size of *model*, as the walk sees it (:class:`ModelSize`)."""
+    states = reachable_states(model)
+    components = _strongly_connected(
+        model.initial, lambda state: [s.state for s in model.steps(state)]
+    )
+    return ModelSize(
+        states=len(states),
+        steps=sum(len(model.steps(state)) for state in states),
+        largest_cycle=max(len(c) for c in components),
+    )
 
 
 def implies[S: Hashable, E: Hashable](

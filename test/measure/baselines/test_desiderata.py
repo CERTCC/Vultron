@@ -284,6 +284,7 @@ def test_the_groups_are_the_pages_groups() -> None:
         ("process_model_desiderata.md", "extended_baseline_table"),
         ("process_model_desiderata.md", "implication_table"),
         ("random_walk.md", "original_baseline_table"),
+        ("path_preference_chance.md", "consent_model_table"),
     ],
 )
 def test_the_pages_print_the_computed_tables(page: str, renderer: str) -> None:

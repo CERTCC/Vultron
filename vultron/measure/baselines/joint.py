@@ -64,7 +64,8 @@ equally likely by indifference.
 No rule that the protocol states only as a SHOULD constrains the walk: the
 desiderata measure exactly those preferences, so chance must be free to break
 them.  The models leave out Participant Embargo Consent and joining, because
-no ordering desideratum names those events.
+no ordering desideratum names those events; :mod:`.consent` adds them for the
+path preferences.
 """
 
 from enum import StrEnum
@@ -274,7 +275,7 @@ class JointModel:
             *self._pxa_steps(state),
             *self._em_steps(state),
         ]
-        required = self._required(state)
+        required = self.required(state)
         if required:
             candidates = [s for s in candidates if s.event in required]
         found: dict[JointState, Step[JointState, Event]] = {}
@@ -299,8 +300,13 @@ class JointModel:
         """
         return find_step(self, state, event).state
 
-    def _required(self, state: JointState) -> frozenset[Event]:
-        """The events an ephemeral vendor projection requires next."""
+    def required(self, state: JointState) -> frozenset[Event]:
+        """The events an ephemeral vendor projection requires next.
+
+        Empty when no projection is ephemeral.  Otherwise only a step whose
+        event is one of these is allowed from *state*, so a model built on
+        this one blocks its own steps there too (:mod:`.consent`).
+        """
         required: set[Event] = set()
         for number, vendor in enumerate(state.vendors, start=1):
             for cs_event in required_next_cs_events(
