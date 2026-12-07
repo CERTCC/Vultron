@@ -27,6 +27,8 @@ from vultron.core.models._helpers import (
 from vultron.core.models.base import NonEmptyString
 from vultron.core.models.embargo_termination import (
     CASE_MANAGER_ONLY_CAUSE_KINDS,
+    EmbargoTermination,
+    OtherCause,
     TerminationCause,
 )
 from vultron.core.use_cases.triggers.request_bodies._base import (
@@ -122,6 +124,16 @@ class TerminateEmbargoRequest(CaseTriggerRequest):
     """
 
     cause: TerminationCause | None = None
+
+    @property
+    def requested_termination(self) -> EmbargoTermination:
+        """The termination this request asks for: its cause, else ``OTHER``.
+
+        A request that names no cause is recorded as ``OTHER`` (EMB-14-001).
+        It seeds ``/requested_termination`` for the trigger's tree
+        (BT-25-007).
+        """
+        return EmbargoTermination(cause=self.cause or OtherCause())
 
     @model_validator(mode="after")
     def _cause_fits_request(self) -> TerminateEmbargoRequest:

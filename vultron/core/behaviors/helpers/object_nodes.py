@@ -27,6 +27,7 @@ from pydantic import BaseModel
 
 from vultron.core.behaviors.helpers.base import DataLayerAction
 from vultron.core.behaviors.helpers.ports_base import (
+    TRIGGER_PORT_REMAPPING,
     DataLayerActionWithPorts,
     DataLayerConditionWithPorts,
 )
@@ -153,7 +154,7 @@ class UpdateObject(DataLayerActionWithPorts):
             port_remappings={
                 "datalayer": "/datalayer",
                 "actor_id": "/actor_id",
-                "trigger_activity_factory": "/trigger_activity_factory",
+                **TRIGGER_PORT_REMAPPING,
                 **self.bound_port_remappings(),
             },
             logger=port_wiring_logger(),

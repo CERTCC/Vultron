@@ -49,6 +49,11 @@ from vultron.adapters.driven.trigger_activity_adapter import (
     TriggerActivityAdapter,
 )
 from vultron.adapters.outbox_sealed_body import read_sealed_body_dict
+from vultron.core.behaviors.act_key_scope import with_act_keys
+from vultron.core.behaviors.act_keys import (
+    CASE_ID as CASE_KEY,
+    EMBARGO_ID as EMBARGO_KEY,
+)
 from vultron.core.behaviors.bridge import BTBridge
 from vultron.core.behaviors.embargo.nodes.accept_availability import (
     CaseHoldsAvailableTermsNode,
@@ -83,9 +88,13 @@ def _run(
     actor_id: str = CASE_MANAGER_ACTOR,
     *,
     with_factory: bool = False,
+    case_id: str | None = None,
+    embargo_id: str | None = None,
 ) -> Status:
+    """Run *node*, seeding ``/case_id`` and ``/embargo_id`` when given."""
+    child = with_act_keys(node, {CASE_KEY: case_id, EMBARGO_KEY: embargo_id})
     tree = py_trees.composites.Sequence(
-        name="Probe", memory=False, children=[node]
+        name="Probe", memory=False, children=[child]
     )
     run_tree(
         BTBridge(
@@ -225,16 +234,6 @@ def _invited_embargo_ids(dl: SqliteDataLayer) -> list[str]:
 def _reinvite(case: VulnerabilityCase) -> ReinviteRefusedAccepterNode:
     return ReinviteRefusedAccepterNode(
         case_id=case.id_, invitee_id=OTHER_PARTICIPANT_ACTOR
-    )
-
-
-def _is(
-    case: VulnerabilityCase, embargo_id: str, availability: EmbargoAvailability
-) -> EmbargoAvailabilityIsNode:
-    return EmbargoAvailabilityIsNode(
-        case_id=case.id_,
-        embargo_id=embargo_id,
-        availability=availability,
     )
 
 
@@ -385,7 +384,7 @@ def test_a_case_with_no_active_or_proposed_embargo_holds_no_terms(
 
     assert available_terms(dl, case, _NOW) is None
     assert (
-        _run(dl, CaseHoldsAvailableTermsNode(case_id=case.id_))
+        _run(dl, CaseHoldsAvailableTermsNode(), case_id=case.id_)
         is Status.FAILURE
     )
 
@@ -416,9 +415,10 @@ def test_the_condition_holds_only_for_the_embargos_availability(
     }
 
     for found, embargo_id in named.items():
-        node = _is(case, embargo_id, availability)
+        node = EmbargoAvailabilityIsNode(availability)
         expected = Status.SUCCESS if found is availability else Status.FAILURE
-        assert _run(dl, node) is expected, (found, availability)
+        status = _run(dl, node, case_id=case.id_, embargo_id=embargo_id)
+        assert status is expected, (found, availability)
 
 
 @pytest.mark.spec("MSM-07-012")
@@ -438,9 +438,13 @@ def test_the_refusal_reason_names_why_the_embargo_is_unavailable(
         ("ended", _NOW - timedelta(days=1)),
         rejected=("old",),
     )
-    node = _is(case, ids["ended" if ended else "old"], _A.UNAVAILABLE)
+    node = EmbargoAvailabilityIsNode(_A.UNAVAILABLE)
+    embargo_id = ids["ended" if ended else "old"]
 
-    assert _run(dl, node) is Status.SUCCESS
+    assert (
+        _run(dl, node, case_id=case.id_, embargo_id=embargo_id)
+        is Status.SUCCESS
+    )
     assert detail in node.feedback_message
     assert "MSM-07-012" in node.feedback_message
 
@@ -448,9 +452,13 @@ def test_the_refusal_reason_names_why_the_embargo_is_unavailable(
 @pytest.mark.spec("MSM-07-039")
 def test_the_never_held_reason_names_the_fault() -> None:
     case, dl = _case("avail-reason-never")
-    node = _is(case, f"{case.id_}/embargo_events/x", _A.NEVER_HELD)
+    node = EmbargoAvailabilityIsNode(_A.NEVER_HELD)
+    embargo_id = f"{case.id_}/embargo_events/x"
 
-    assert _run(dl, node) is Status.SUCCESS
+    assert (
+        _run(dl, node, case_id=case.id_, embargo_id=embargo_id)
+        is Status.SUCCESS
+    )
     assert "never held" in node.feedback_message
     assert "MSM-07-039" in node.feedback_message
 
@@ -460,7 +468,7 @@ def test_the_terms_condition_holds_when_the_case_holds_terms() -> None:
     case, dl = _case("terms-node", EM.PROPOSED)
 
     assert (
-        _run(dl, CaseHoldsAvailableTermsNode(case_id=case.id_))
+        _run(dl, CaseHoldsAvailableTermsNode(), case_id=case.id_)
         is Status.SUCCESS
     )
 

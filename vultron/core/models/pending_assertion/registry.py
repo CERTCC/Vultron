@@ -105,9 +105,9 @@ def suppressed_repeat_reason(
     """Why a repeat ask about *subject_id* is suppressed, or ``None``.
 
     The one check every asker makes before sending (SYNC-11-002): the embargo
-    triggers' ``SvcEmbargoTriggerBase._suppressed_duplicate()`` and the
-    cascade's ``TeardownAskPendingNode`` read the same store with the same
-    key, so an ask from either path suppresses a repeat from the other.
+    triggers' in-tree ``PendingRepeatNode`` checks and the cascade's
+    ``TeardownAskPendingNode`` read the same store with the same key, so an
+    ask from either path suppresses a repeat from the other.
     ``None`` means nothing is pending: never asked, cleared by the announced
     commit (SYNC-11-003), or timed out (SYNC-11-005) — judged against *at*,
     the instant of the act the asker is performing, so this check reads no

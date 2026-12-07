@@ -58,8 +58,8 @@ from vultron.core.behaviors.act_key_ports import (
 from vultron.core.behaviors.act_keys import CASE_ID
 from vultron.core.behaviors.case_id_scope import with_case_id
 from vultron.core.behaviors.embargo.nodes.em_state import read_case_em_state
-from vultron.core.behaviors.embargo.nodes.manager_commit import (
-    EmbargoActivityBuilder,
+from vultron.core.behaviors.embargo.trigger_lookups import (
+    TerminationEndsAtEndTimeNode,
 )
 from vultron.core.behaviors.embargo.trigger_tree import terminate_embargo_bt
 from vultron.core.behaviors.helpers import (
@@ -191,11 +191,25 @@ class EmbargoEndTimePassedNode(DataLayerConditionWithPorts):
         return Status.SUCCESS
 
 
+def _unless_already_ended(
+    name: str,
+    already_ended: py_trees.behaviour.Behaviour,
+    tree: py_trees.behaviour.Behaviour,
+) -> py_trees.composites.Selector:
+    """*tree*, unless *already_ended* answers the act as already done.
+
+    The one shape of the idempotent end-time path (ADR-0122): an embargo the
+    end time already ended commits nothing; otherwise *tree* ends it.
+    """
+    return py_trees.composites.Selector(
+        name=name, memory=False, children=[already_ended, tree]
+    )
+
+
 def end_embargo_at_end_time_bt(
     *,
     case_id: str | None,
     result_out: dict[str, object],
-    activity_builder: EmbargoActivityBuilder | None = None,
     actor_config: ActorConfig | None = None,
 ) -> py_trees.behaviour.Behaviour:
     """The one idempotent end-time termination path (ADR-0122).
@@ -203,24 +217,57 @@ def end_embargo_at_end_time_bt(
     An embargo already ended answers as already done and commits nothing;
     otherwise ``terminate_embargo_bt`` ends it with ``END_TIME_REACHED``
     claimed at the act's instant — refused before the embargo's end time —
-    and runs the full cascade.  *activity_builder* is the trigger's own builder; ``None``
-    lets the commit node build the ``Update`` (the lazy check).
+    and runs the full cascade.  The commit node builds the ``Update``
+    itself: the lazy check has no use case to build it.  The terminate
+    trigger takes the same path inside its own tree
+    (:func:`unless_already_ended_at_end_time`).
     """
-    return py_trees.composites.Selector(
-        name="EndEmbargoAtEndTimeBT",
-        memory=False,
-        children=[
-            with_case_id(
-                EmbargoAlreadyEndedNode(result_out=result_out), case_id
-            ),
-            terminate_embargo_bt(
-                case_id=case_id,
-                result_out=result_out,
-                termination=EmbargoTermination.end_time_reached(),
-                activity_builder=activity_builder,
-                actor_config=actor_config,
-            ),
-        ],
+    return _unless_already_ended(
+        "EndEmbargoAtEndTimeBT",
+        with_case_id(EmbargoAlreadyEndedNode(result_out=result_out), case_id),
+        terminate_embargo_bt(
+            case_id=case_id,
+            result_out=result_out,
+            termination=EmbargoTermination.end_time_reached(),
+            actor_config=actor_config,
+        ),
+    )
+
+
+def unless_already_ended_at_end_time(
+    tree: py_trees.behaviour.Behaviour, result_out: dict[str, object]
+) -> py_trees.behaviour.Behaviour:
+    """*tree*, unless the act ends the embargo at an end time already reached.
+
+    The terminate trigger's one tree (BT-25): its lookup
+    (``ChooseTriggerTerminationNode``) publishes on ``/termination`` the
+    requested cause, or ``END_TIME_REACHED`` once the end time has passed
+    (EMB-13-003).  An end-time termination of an embargo that has already
+    ended is answered as already done, with nothing committed, on the same
+    path :func:`end_embargo_at_end_time_bt` takes; every other request runs
+    *tree*, the termination with that cause.  So the trigger's own tree
+    takes the end-time path, and answers for it (BT-15-003)::
+
+        EndEmbargoUnlessAlreadyEnded (Selector)
+        ├─ AnsweredAsAlreadyEnded (Sequence)
+        │  ├─ TerminationEndsAtEndTimeNode   # /termination is END_TIME_REACHED
+        │  └─ EmbargoAlreadyEndedNode        # EM EXITED: already done
+        └─ <tree>                            # ends it with /termination
+
+    Both nodes read their keys from the run: ``/termination`` from the
+    lookup, ``/case_id`` from the trigger's context (BTND-01-008).
+    """
+    return _unless_already_ended(
+        "EndEmbargoUnlessAlreadyEnded",
+        py_trees.composites.Sequence(
+            name="AnsweredAsAlreadyEnded",
+            memory=False,
+            children=[
+                TerminationEndsAtEndTimeNode(),
+                EmbargoAlreadyEndedNode(result_out=result_out),
+            ],
+        ),
+        tree,
     )
 
 
@@ -283,4 +330,5 @@ __all__ = [
     "EmbargoEndTimePassedNode",
     "end_embargo_at_end_time_bt",
     "end_time_clock_decision",
+    "unless_already_ended_at_end_time",
 ]

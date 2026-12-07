@@ -138,7 +138,7 @@ The page shows the case as it stands at its last ledger entry, unless you pick a
   At a picked narrative line, the margins are those of the case just after that entry.
   When the ledger records an exploit going public with no public awareness in that entry, the page reports a ledger error, and each margin over public awareness is marked "⚠️ expected entry missing".
   A ledger that Vultron writes always records public awareness with the exploit going public, so this happens only with data that another system wrote.
-- **Case advice** puts each open option in one of three option bands, by the method that [Move Bands Against Pathology Cases](../topics/measuring_cvd/move_bands.md) tests.
+- **Case advice** puts each open option in one of three option bands, by the method that [Option Bands Against Pathology Cases](../topics/measuring_cvd/option_bands.md) tests.
   An option's band is set by its end desiderata, or by its embargo desiderata when it changes no end desideratum.
   A **Harm-free** option raises at least one Vendor above the chance value and lowers none.
   A **Trade-off** option raises one Vendor at another's cost.
@@ -165,7 +165,7 @@ The page shows the case as it stands at its last ledger entry, unless you pick a
 - **Rules with no number**, a closed group below the action rules, lists the rules that no band can check, with the reason: an action that changes no state, a step that happens anyway, or a rule that names no desideratum.
   A rule that reads a Vendor's consent to an embargo, which the reading does not hold, shows as undecided (❔).
   A rule never removes an option from the bands.
-  [Action Rules Against Move Advice](../topics/measuring_cvd/action_rule_comparison.md) gives the same comparison at every position of one Vendor.
+  [Action Rules Against Case Advice](../topics/measuring_cvd/action_rule_comparison.md) gives the same comparison at every position of one Vendor.
 
 A ledger with a missing entry shows the missing entry instead of a standing, because a measure over a history with a gap is wrong.
 

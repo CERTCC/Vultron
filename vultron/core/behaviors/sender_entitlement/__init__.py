@@ -184,8 +184,8 @@ Nodes
 
 Helper predicate
 ----------------
-``is_case_owner(case, actor_id)`` — pure boolean predicate; merged from
-``_is_case_owner`` in ``vultron.core.use_cases.triggers._helpers``.
+``is_case_owner(case, actor_id)`` — pure boolean predicate, defined in
+``vultron.core.predicates.case_owner`` and re-exported here.
 
 Submodules
 ----------

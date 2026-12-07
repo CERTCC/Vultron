@@ -71,7 +71,6 @@ from vultron.core.models.embargo_termination import EmbargoTermination
 from vultron.wire.as2.vocab.objects.embargo_event import as_EmbargoEvent
 
 CASE_ID = "https://example.org/cases/case-trigger-tree"
-ACTOR_ID = "https://example.org/actors/proposer"
 EMBARGO_ID = "https://example.org/cases/case-trigger-tree/embargos/e1"
 
 
@@ -159,7 +158,6 @@ class TestProposeEmbargoTriggerBt:
     ) -> None:
         tree = propose_embargo_trigger_bt(
             case_id=CASE_ID,
-            actor_id=ACTOR_ID,
             embargo=dummy_embargo,
             result_out=result_out,
             activity_builder=activity_builder,
@@ -182,7 +180,6 @@ class TestProposeEmbargoRevisionTriggerBt:
     ) -> None:
         tree = propose_embargo_revision_trigger_bt(
             case_id=CASE_ID,
-            actor_id=ACTOR_ID,
             embargo=dummy_embargo,
             result_out=result_out,
             activity_builder=activity_builder,
@@ -204,7 +201,6 @@ class TestAcceptEmbargoTriggerBt:
     ) -> None:
         tree = accept_embargo_trigger_bt(
             case_id=CASE_ID,
-            embargo_id=EMBARGO_ID,
             result_out=result_out,
             activity_builder=activity_builder,
         )
@@ -221,7 +217,6 @@ class TestRejectEmbargoTriggerBt:
     ) -> None:
         tree = reject_embargo_trigger_bt(
             case_id=CASE_ID,
-            embargo_id=EMBARGO_ID,
             result_out=result_out,
             activity_builder=activity_builder,
         )
