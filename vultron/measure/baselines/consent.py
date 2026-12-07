@@ -13,7 +13,7 @@
 
 """Embargo consent and joining, added to a joint model, for the path preferences.
 
-A path preference is a count or ratio, not an ordering (ADR-0182 rule 5,
+A path preference is a count or ratio, not an ordering (ADR-0182,
 ``reward_functions.md``).  Its chance value is the count's expected total
 under the indifference walk (:class:`~.walk.ExpectedCounts`), solved over the
 smallest model that holds the events the count reads.  This module builds
