@@ -189,16 +189,17 @@ Also, if the service refused by default, no unconfigured deployment could ever o
 The default is also not the conservative-default case that BT-23-012 governs.
 Accepting creates a *new* case in which the proposer becomes the owner, and no other party's agreed state changes.
 
-The reason for a refusal is a separate matter.
-CP-06-004 requires the proposer to surface one where present.
-Nothing yet carries a reason from the admission decision onto the wire.
-
 An admission backend answers *yes*, *no* or *error* ([ADR-0183](../../../adr/0183-a-call-out-backend-answers-yes-no-or-error-and-the-seam-turns-the-answer-into-tree-behaviour.md)).
-A *no* carries a reason, but the decline record does not read it yet, so the `Reject` carries no `summary` and a proposer records the refusal without an explanation ([#6077](https://github.com/CERTCC/Vultron/issues/6077)).
+A *no* is a decision, and it always carries a reason.
+The service stores that reason on the decline record for the proposal.
+The `Reject` carries the reason as its `summary`, so the proposer can show why it was refused (CP-06-004).
+A decline for a fully closed case carries a fixed reason in the same way.
 
 A backend whose policy service is unreachable answers *error*.
-The proposal is then not judged: it stays in holding, and the next delivery decides it.
-A backend that answers *no* for an outage instead produces a permanent refusal.
+The proposal is then not judged.
+The service writes no decline record and sends no `Reject`.
+The proposal stays in holding, and a later run decides it when the policy service answers.
+A backend that answers *no* for an outage produces a permanent refusal instead, so an outage must be an *error*.
 
 An already-answered proposal is never re-adjudicated.
 A duplicate delivery of the *same* proposal reuses the existing case and does not decide again.

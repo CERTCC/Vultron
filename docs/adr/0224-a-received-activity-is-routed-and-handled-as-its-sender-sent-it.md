@@ -2,8 +2,11 @@
 status: accepted-provisional
 date: 2026-11-30
 created: 2026-11-30
-updated: 2026-12-03
-revision: 2
+updated: 2026-12-07
+revision: 3
+status_override: >-
+  The maintainer approved on 2026-12-07, in the #6510 epic run, updating its
+  embedded-object rule now that objects carry their own proofs (#6843).
 deciders: Allen D. Householder
 consulted: >-
   Claude Opus 5.5; ADR-0198; ADR-0205; ADR-0214; ADR-0222; the #6510 epic
@@ -59,7 +62,7 @@ Chosen option: "Route the parsed activity, with references resolved in place", b
    Its author's proof was verified at the inbox before the delivery was parsed (SIG-03-006, ADR-0222), so the carried copy is authentic.
    A delivery whose embedded act carries no valid proof of its author's is refused there, so it reaches no handler.
    An act's id names one act, so a delivery that embeds an act under an id the receiver holds as an act of a different actor is refused at ingress (IE-10-006); only the two actors are compared, never the content.
-   An inline object that is not an act carries no proof of its own yet, so until objects do (#6843), it is the sender's content and the proof of the act that carries it covers it.
+   An inline object that is not an act is read as sent when its own author's proof verifies (ADR-0222).
 3. **References are rehydrated or retrieved, and nothing else is resolved.**
    A bare id is rehydrated from the receiver's held record.
    A bare id the receiver does not hold goes on as its bare id, so the activity routes as an unresolvable object.

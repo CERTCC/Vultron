@@ -10,23 +10,23 @@
 #  ("Third Party Software"). See LICENSE.md for more details.
 #  Carnegie Mellon®, CERT® and CERT Coordination Center® are registered in the
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
-"""The move advice for one case, as the case shadow tool shows it (ADR-0200).
+"""The case advice for one case, as the case shadow tool shows it (ADR-0200).
 
 :func:`case_advice` reads a :class:`~vultron.measure.standing.StandingRecord`
-and puts each of its open moves in a band, with its layer, its marks and its
+and puts each of its open options in a band, with its layer, its marks and its
 negative parts by vendor.  The record it returns holds everything the page
 shows: the bands in page order, a named colour map for each shaded band, the
 help text and the note on negative shifts, so the page can render it without
 recomputing anything (#6369, AC-5 as reworded for Epic #6367).
 
-An *open move* is an allowed move that is a step of the case's joint model,
+An *open option* is an allowed option that is a step of the case's joint model,
 so it has an outcome shift for each vendor.  The bands, layers and marks come
 from :mod:`vultron.measure.advice.bands`; the shifts are the standing
 record's changes in expected outcome summed into each vendor's scope
 (:func:`~vultron.measure.advice.shifts.scope_shift`).  Every other allowed
-move is listed as :class:`UnbandedMove`, with the reason it has no band.
+option is listed as :class:`UnbandedOption`, with the reason it has no band.
 
-The advice writes nothing: no move it weighs is written to a ledger or a
+The advice writes nothing: no option it weighs is written to a ledger or a
 store (CEH-01-002).
 """
 
@@ -42,7 +42,7 @@ from vultron.enums.roles import CVDRole
 from vultron.measure.advice.bands import (
     BAND_ORDER,
     Band,
-    MoveAdvice,
+    OptionAdvice,
     Part,
     advise,
     band as band_of,
@@ -61,21 +61,21 @@ from vultron.measure.baselines import (
     desideratum_by_notation,
 )
 from vultron.measure.standing import (
-    CSMove,
-    EMMove,
-    RMMove,
-    ScoredMove,
+    CSOption,
+    EMOption,
+    RMOption,
+    ScoredOption,
     StandingGap,
     StandingRecord,
 )
 from vultron.primitives import NonEmptyString
 
-type AllowedMove = RMMove | CSMove | EMMove
+type AllowedOption = RMOption | CSOption | EMOption
 
 COORDINATOR_ROLES: frozenset[CVDRole] = frozenset(
     {CVDRole.CASE_OWNER, CVDRole.CASE_MANAGER}
 )
-"""The roles whose moves are "yours" to the analyst: the coordinator's."""
+"""The roles whose options are "yours" to the analyst: the coordinator's."""
 
 HELP_TEXT = (
     "Prefer the harm-free band; inside a band, options at the 'better' end"
@@ -93,12 +93,12 @@ DOMINATED_BY_HARM_FREE = (
     "A harm-free option does at least as well on every vendor's end"
     " desiderata."
 )
-"""Why a trade-off move that a harm-free move dominates is not top."""
+"""Why a trade-off option that a harm-free option dominates is not top."""
 
 KEEPS_EVERY_STATE = (
     "It keeps every state, so it shifts no outcome: it is advice, not a step."
 )
-"""Why a move that keeps every state has no band."""
+"""Why an option that keeps every state has no band."""
 
 CHANCE_EVENT = (
     "No participant chooses this event; the chance value already counts it."
@@ -127,7 +127,7 @@ none: it is not shaded."""
 
 
 class VendorShift(BaseModel):
-    """One vendor's end part and embargo part of a move's outcome shift.
+    """One vendor's end part and embargo part of an option's outcome shift.
 
     Fields:
         vendor: The vendor whose scope the parts sum.
@@ -143,12 +143,12 @@ class VendorShift(BaseModel):
 
 
 class VendorHarm(BaseModel):
-    """One negative part of a move's outcome shift, with its vendor.
+    """One negative part of an option's outcome shift, with its vendor.
 
     Fields:
         vendor: The vendor whose part it is.
         part: The end part or the embargo part.
-        size: The part, below zero: how far the move leaves the vendor below
+        size: The part, below zero: how far the option leaves the vendor below
             the chance value.
     """
 
@@ -165,28 +165,28 @@ class VendorHarm(BaseModel):
         return self
 
 
-class AdvisedMove(BaseModel):
-    """One open move, as the page shows it in its band.
+class AdvisedOption(BaseModel):
+    """One open option, as the page shows it in its band.
 
     Fields:
-        move: The move, naming the participant who can make it.
+        option: The option, naming the participant who can make it.
         shift: Each vendor's end and embargo part, in the record's vendor
             order.
         band: The band its own shift sets.
-        layer: Its depth in the dominance order over every open move, layer
+        layer: Its depth in the dominance order over every open option, layer
             1 better; ``None`` in the unhelpful band, which is not shaded.
-        top: A harm-free or trade-off move in layer 1; the page marks it
+        top: A harm-free or trade-off option in layer 1; the page marks it
             with an icon.
-        leading_among_yours: A coordinator's harm-free or trade-off move that
-            none of the coordinator's other open moves dominates.
+        leading_among_yours: A coordinator's harm-free or trade-off option that
+            none of the coordinator's other open options dominates.
         harms: Each negative end and embargo part, by vendor.
-        dominated_by_harm_free: For a trade-off move that a harm-free move
+        dominated_by_harm_free: For a trade-off option that a harm-free option
             dominates, the message that says why it is not top.
     """
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
-    move: AllowedMove
+    option: AllowedOption
     shift: tuple[VendorShift, ...]
     band: Band
     layer: int | None
@@ -196,24 +196,24 @@ class AdvisedMove(BaseModel):
     dominated_by_harm_free: NonEmptyString | None = None
 
     @model_validator(mode="after")
-    def _marks_fit_the_band(self) -> AdvisedMove:
+    def _marks_fit_the_band(self) -> AdvisedOption:
         problems: list[str] = []
         shaded = self.band is not Band.UNHELPFUL
         if shaded and (self.layer is None or self.layer < 1):
             problems.append(
-                "a harm-free or trade-off move has a layer of 1 up"
+                "a harm-free or trade-off option has a layer of 1 up"
             )
         if not shaded and self.layer is not None:
-            problems.append("an unhelpful move has no layer")
+            problems.append("an unhelpful option has no layer")
         if self.top and (not shaded or self.layer != 1):
-            problems.append("a top move is a shaded move in layer 1")
+            problems.append("a top option is a shaded option in layer 1")
         if self.leading_among_yours and not shaded:
-            problems.append("an unhelpful move is never leading among yours")
+            problems.append("an unhelpful option is never leading among yours")
         if self.dominated_by_harm_free is not None and (
             self.band is not Band.TRADE_OFF or self.top
         ):
             problems.append(
-                "only a trade-off move that is not top says a harm-free move"
+                "only a trade-off option that is not top says a harm-free option"
                 " dominates it"
             )
         problems.extend(self._agrees_with_its_shift())
@@ -237,17 +237,17 @@ class AdvisedMove(BaseModel):
         return problems
 
 
-class UnbandedMove(BaseModel):
-    """An allowed move that is not an open move, so it has no band.
+class UnbandedOption(BaseModel):
+    """An allowed option that is not an open option, so it has no band.
 
     Fields:
-        move: The move.
+        option: The option.
         reason: Why it has no outcome shift.
     """
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
-    move: AllowedMove
+    option: AllowedOption
     reason: NonEmptyString
 
 
@@ -256,12 +256,12 @@ class BandAdvice(BaseModel):
 
     Fields:
         band: The band.
-        colour_map: The map that shades its moves by layer; ``None`` for the
+        colour_map: The map that shades its options by layer; ``None`` for the
             unhelpful band.
         collapsed: Whether the page shows it as a closed group the analyst
             can open: only the unhelpful band.
-        moves: Its moves, in no order of merit (ADR-0200).  Empty when
-            no open move falls in it.
+        options: Its options, in no order of merit (ADR-0200).  Empty when
+            no open option falls in it.
     """
 
     model_config = ConfigDict(frozen=True, extra="forbid")
@@ -269,7 +269,7 @@ class BandAdvice(BaseModel):
     band: Band
     colour_map: ColourMap | None
     collapsed: bool
-    moves: tuple[AdvisedMove, ...] = ()
+    options: tuple[AdvisedOption, ...] = ()
 
     @model_validator(mode="after")
     def _shaded_unless_unhelpful(self) -> BandAdvice:
@@ -280,8 +280,8 @@ class BandAdvice(BaseModel):
         if self.collapsed != unhelpful:
             problems.append("only the unhelpful band is collapsed")
         problems.extend(
-            f"{m.move.name} is a {m.band} move, not a {self.band} one"
-            for m in self.moves
+            f"{m.option.name} is a {m.band} option, not a {self.band} one"
+            for m in self.options
             if m.band is not self.band
         )
         if problems:
@@ -289,18 +289,18 @@ class BandAdvice(BaseModel):
         return self
 
     @classmethod
-    def of(cls, band: Band, moves: Sequence[AdvisedMove]) -> BandAdvice:
-        """*band*, holding those of *moves* that fall in it."""
+    def of(cls, band: Band, options: Sequence[AdvisedOption]) -> BandAdvice:
+        """*band*, holding those of *options* that fall in it."""
         return cls(
             band=band,
             colour_map=BAND_COLOUR_MAPS.get(band),
             collapsed=band is Band.UNHELPFUL,
-            moves=tuple(m for m in moves if m.band is band),
+            options=tuple(m for m in options if m.band is band),
         )
 
 
 class CaseAdvice(BaseModel):
-    """The move advice for one case (ADR-0200), ready for the page.
+    """The case advice for one case (ADR-0200), ready for the page.
 
     Fields:
         case_id: The case.
@@ -308,11 +308,11 @@ class CaseAdvice(BaseModel):
             entry (:attr:`StandingRecord.end_confirmed`).
         gap: The holes that keep the ledger from a reading, or ``None``.  A
             record with a gap advises nothing.
-        vendors: The vendors, one scope each, in the order each move's
-            :attr:`AdvisedMove.shift` lists them.
+        vendors: The vendors, one scope each, in the order each option's
+            :attr:`AdvisedOption.shift` lists them.
         bands: The harm-free, trade-off and unhelpful bands, in that order;
             empty when *gap* is set.
-        unbanded: Every allowed move that is not an open move, with why.
+        unbanded: Every allowed option that is not an open option, with why.
     """
 
     model_config = ConfigDict(frozen=True, extra="forbid")
@@ -322,7 +322,7 @@ class CaseAdvice(BaseModel):
     gap: StandingGap | None = None
     vendors: tuple[NonEmptyString, ...] = ()
     bands: tuple[BandAdvice, ...] = ()
-    unbanded: tuple[UnbandedMove, ...] = ()
+    unbanded: tuple[UnbandedOption, ...] = ()
 
     @computed_field
     @property
@@ -353,10 +353,10 @@ class CaseAdvice(BaseModel):
         if len(vendors) != len(self.vendors):
             problems.append("a vendor is listed more than once")
         problems.extend(
-            f"{m.move.name} by {m.move.participant} has a shift for another"
+            f"{m.option.name} by {m.option.participant} has a shift for another"
             " set of vendors"
             for b in self.bands
-            for m in b.moves
+            for m in b.options
             if tuple(s.vendor for s in m.shift) != self.vendors
         )
         if problems:
@@ -375,19 +375,19 @@ class CaseAdvice(BaseModel):
         raise KeyError(f"advice for {self.case_id} holds no {band} band")
 
     @property
-    def moves(self) -> tuple[AdvisedMove, ...]:
-        """Every open move, band by band."""
-        return tuple(m for b in self.bands for m in b.moves)
+    def options(self) -> tuple[AdvisedOption, ...]:
+        """Every open option, band by band."""
+        return tuple(m for b in self.bands for m in b.options)
 
 
-def _shift(scored: ScoredMove, numbers: Mapping[str, int]) -> ScopeShift:
+def _shift(scored: ScoredOption, numbers: Mapping[str, int]) -> ScopeShift:
     """*scored*'s changes summed into each vendor's scope.
 
     Raises:
         ValueError: A change names a desideratum or a vendor the case does
             not hold.
     """
-    assert scored.changes is not None, "only a scored move has a shift"
+    assert scored.changes is not None, "only a scored option has a shift"
     readings: dict[VendorDesideratum, Fraction] = {}
     for change in scored.changes:
         try:
@@ -408,15 +408,18 @@ def _shift(scored: ScoredMove, numbers: Mapping[str, int]) -> ScopeShift:
     return scope_shift(readings, len(numbers))
 
 
-def unbanded_reason(scored: ScoredMove) -> str | None:
-    """Why *scored* is not an open move, so it has no band; ``None`` for an
-    open move."""
+def unbanded_reason(scored: ScoredOption) -> str | None:
+    """Why *scored* is not an open option, so it has no band; ``None`` for an
+    open option."""
     if scored.advice:
         return KEEPS_EVERY_STATE
     if scored.unscored is not None:
         return scored.unscored
-    move = scored.move
-    if isinstance(move, CSMove) and EventKind(move.event) in CHANCE_EVENTS:
+    option = scored.option
+    if (
+        isinstance(option, CSOption)
+        and EventKind(option.event) in CHANCE_EVENTS
+    ):
         return CHANCE_EVENT
     return None
 
@@ -430,14 +433,14 @@ def _coordinators(record: StandingRecord) -> frozenset[str]:
 
 
 def _advised(
-    advice: MoveAdvice[int],
-    move: AllowedMove,
+    advice: OptionAdvice[int],
+    option: AllowedOption,
     vendors: Sequence[str],
     dominated: bool,
-) -> AdvisedMove:
+) -> AdvisedOption:
     shaded = advice.band is not Band.UNHELPFUL
-    return AdvisedMove(
-        move=move,
+    return AdvisedOption(
+        option=option,
         shift=tuple(
             VendorShift(vendor=v, end=p.end, embargo=p.embargo)
             for v, p in zip(vendors, advice.shift, strict=True)
@@ -455,19 +458,19 @@ def _advised(
 
 
 def case_advice(record: StandingRecord) -> CaseAdvice:
-    """The move advice for the case *record* reads (ADR-0200).
+    """The case advice for the case *record* reads (ADR-0200).
 
     Args:
         record: Where the case stands
             (:func:`~vultron.measure.standing.case_standing`).
 
     Returns:
-        Each open move in its band, with its layer, its marks and its
-        negative parts by vendor, and every other allowed move with the
+        Each open option in its band, with its layer, its marks and its
+        negative parts by vendor, and every other allowed option with the
         reason it has no band.  A record with a gap yields only the gap.
 
     Raises:
-        ValueError: A move's changes name a desideratum or a vendor the case
+        ValueError: An option's changes name a desideratum or a vendor the case
             does not hold.
     """
     if record.gap is not None:
@@ -478,36 +481,38 @@ def case_advice(record: StandingRecord) -> CaseAdvice:
         )
     vendors = tuple(record.vendors)
     numbers = {vendor: n for n, vendor in enumerate(vendors, start=1)}
-    unbanded: list[UnbandedMove] = []
-    open_moves: list[ScoredMove] = []
-    for scored in record.moves:
+    unbanded: list[UnbandedOption] = []
+    open_options: list[ScoredOption] = []
+    for scored in record.options:
         reason = unbanded_reason(scored)
         if reason is None:
-            open_moves.append(scored)
+            open_options.append(scored)
         else:
-            unbanded.append(UnbandedMove(move=scored.move, reason=reason))
-    shifts = {i: _shift(m, numbers) for i, m in enumerate(open_moves)}
+            unbanded.append(
+                UnbandedOption(option=scored.option, reason=reason)
+            )
+    shifts = {i: _shift(m, numbers) for i, m in enumerate(open_options)}
     coordinators = _coordinators(record)
     advice = advise(
-        shifts, lambda i: open_moves[i].move.participant in coordinators
+        shifts, lambda i: open_options[i].option.participant in coordinators
     )
     harm_free = [
         s for i, s in shifts.items() if advice[i].band is Band.HARM_FREE
     ]
-    moves = [
+    options = [
         _advised(
             advice[i],
-            scored.move,
+            scored.option,
             vendors,
             advice[i].band is Band.TRADE_OFF
             and any(dominates(s, shifts[i]) for s in harm_free),
         )
-        for i, scored in enumerate(open_moves)
+        for i, scored in enumerate(open_options)
     ]
     return CaseAdvice(
         case_id=record.case_id,
         end_confirmed=record.end_confirmed,
         vendors=vendors,
-        bands=tuple(BandAdvice.of(band, moves) for band in BAND_ORDER),
+        bands=tuple(BandAdvice.of(band, options) for band in BAND_ORDER),
         unbanded=tuple(unbanded),
     )

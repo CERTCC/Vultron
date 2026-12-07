@@ -47,7 +47,21 @@
             "pkg:generic/example/widget@2.4.1?arch=arm64"
           ]
         },
-        "subpaths": []
+        "subpaths": [],
+        "@context": [
+          "https://w3id.org/security/data-integrity/v2"
+        ],
+        "proof": {
+          "@context": [
+            "https://w3id.org/security/data-integrity/v2"
+          ],
+          "type": "DataIntegrityProof",
+          "cryptosuite": "eddsa-jcs-2022",
+          "verificationMethod": "https://vultron.example/organizations/vendorco#main-key",
+          "proofPurpose": "assertionMethod",
+          "created": "2026-06-01T19:12:00.000000+00:00",
+          "proofValue": "z2RBpoeQPkmad6Qfu54aJTSeYx5wMf9Kete6vA6ngqY3mxidENG7KH2rty1ujKCY8FLghGEvqYwDMLEWQYQutAND8"
+        }
       }
     },
     "@context": [
@@ -62,7 +76,7 @@
       "verificationMethod": "https://vultron.example/organizations/vendorco#main-key",
       "proofPurpose": "assertionMethod",
       "created": "2026-06-01T19:12:00.000000+00:00",
-      "proofValue": "z4R57kepJYKN9eAwsabqjkifdXsyg2bX1cpEfU1X96HkL39j96YgdmuJU5L3zFv2mxxcTmW3vxHqBD4wbvJmJePka"
+      "proofValue": "z5PfkktYSaMuLQz4xeEuco7EsbUzRhrx2kwcbeXsdaDMr3XF7vhkNTtkCzwdWJQmFvyLbRyGP9vyjXD5ZRz7bBSuK"
     }
   },
   "proof": {
@@ -76,6 +90,6 @@
     "verificationMethod": "https://vultron.example/case-actors/vendorco-case-actor#main-key",
     "proofPurpose": "assertionMethod",
     "created": "2026-06-01T19:12:00.000000+00:00",
-    "proofValue": "z3J2jG1vsxwwfweVC1tpcNkS7MZmn85BXb5R2cLKs9mf4aE2F7BLfUZ9FRgkF1D18bbdt71ByXsFeUTKKov8MZQ9X"
+    "proofValue": "z4nuXMbZw3nFNUyPdqVhasmq7NmwvU3Q8qTPctCreNjxw86EEKGnFMTbrxkHqSUXDtFKokxhiCbjBLDjXyLcA8rbe"
   }
 }

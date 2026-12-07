@@ -55,7 +55,7 @@ def _cut_page(tmp_path: Path, recording: Path, count: int) -> AppTest:
 def test_picking_a_narrative_line_shows_the_case_just_after_it(
     recordings_app: AppTest, tmp_path: Path, log_index: int
 ) -> None:
-    """#6671 AC-1: the states, desiderata and move bands at line N are the
+    """#6671 AC-1: the states, desiderata and option bands at line N are the
     ones a reading of entries up to N alone shows; the narrative stays
     whole."""
     at = recordings_app.run()
@@ -89,7 +89,7 @@ def test_the_full_desiderata_table_follows_the_picked_point(
     recordings_app: AppTest,
 ) -> None:
     """#6669 with #6671: at a picked point the desiderata table still holds
-    every desideratum move advice sums, under its caption, and an embargo
+    every desideratum case advice sums, under its caption, and an embargo
     desideratum reads as it stood then: ExOwn ≺ P is open just after entry
     #30 of this recording and broken at its end."""
     log_index = 30
@@ -142,7 +142,7 @@ def test_the_state_maps_and_band_legends_follow_the_picked_point(
     standing, not from where the case stands now.
 
     At entry #57 of this recording the harm-free band has two layers and
-    the trade-off band has moves, where at its end the harm-free band has
+    the trade-off band has options, where at its end the harm-free band has
     one layer and the trade-off band none.
     """
     log_index = 57

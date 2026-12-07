@@ -149,7 +149,7 @@ _show_action_rules(
 
 @pytest.mark.spec("SHD-06-003")
 def test_a_misplaced_rule_is_flagged_on_the_page() -> None:
-    """A rule naming a move neither vendor may make here is flagged."""
+    """A rule naming an option neither vendor may make here is flagged."""
     at = AppTest.from_string(_MISPLACED_PAGE, default_timeout=TIMEOUT).run()
     assert not at.exception
     results = [r["Result"] for r in _rule_tables(at)["checked"]]

@@ -10,7 +10,7 @@
 #  ("Third Party Software"). See LICENSE.md for more details.
 #  Carnegie Mellon®, CERT® and CERT Coordination Center® are registered in the
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
-"""``set-board-field.sh`` against a stand-in ``gh`` (PAD-02-001, PAD-16-001).
+"""``set-board-field.sh`` against a stand-in ``gh`` (PAD-02-042, PAD-16-001).
 
 A board automation can add a new issue to Project #24 before the script does;
 GitHub then refuses ``addProjectV2ItemById`` with "Content already exists in
@@ -37,7 +37,7 @@ pytestmark = [
     pytest.mark.skipif(
         shutil.which("jq") is None, reason="set-board-field.sh needs jq"
     ),
-    pytest.mark.spec("PAD-02-001", "PAD-16-001"),
+    pytest.mark.spec("PAD-02-042", "PAD-16-001"),
 ]
 
 _NODE_ID_RULE = {

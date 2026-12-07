@@ -14,7 +14,7 @@
 (SHD-05-008, SHD-06-004, SHD-06-005; ADR-0216).
 
 ``uv run action-rules-docs --write`` rebuilds three Markdown fragments from
-the current move advice and the authored table:
+the current case advice and the authored table:
 
 * :data:`GENERATED_RULES` — the generated action rules and the conditional
   verdicts, for the measuring-CVD page ``action_rule_comparison.md``;
@@ -47,11 +47,11 @@ from vultron.measure.action_rules.generated import (
     generated_rules,
 )
 from vultron.measure.action_rules.model import (
-    ACTION_MOVES,
+    ACTION_OPTIONS,
     AuthoredRule,
     RulePattern,
     action_words,
-    move_advice_desiderata,
+    case_advice_desiderata,
     rule_label,
 )
 from vultron.measure.action_rules.report import (
@@ -129,7 +129,7 @@ def generated_rules_markdown(
     """The generated rules, then the conditional verdicts, as Markdown."""
     rule_rows = [
         (
-            f"`{r.move}`",
+            f"`{r.option}`",
             _role(r.role),
             str(r.band),
             "forced: happens anyway" if r.forced else "",
@@ -138,7 +138,7 @@ def generated_rules_markdown(
         for r in rules
     ]
     conditional_rows = [
-        (f"`{c.move}`", _role(c.role), _position(c.position), c.caveat)
+        (f"`{c.option}`", _role(c.role), _position(c.position), c.caveat)
         for c in conditionals
     ]
     return (
@@ -198,11 +198,11 @@ def _result_rows(
 
 def comparison_markdown(report: ComparisonReport) -> str:
     """The comparison, as Markdown: the flagged results, every result by
-    rule, then the unclaimed moves."""
+    rule, then the unclaimed options."""
     header = ("Rule", "Roles", "Action", "Result", "Where")
     unclaimed_rows = [
         (
-            f"`{u.move}`",
+            f"`{u.option}`",
             "<br/>".join(
                 [_pattern(p) for p in u.patterns]
                 + [
@@ -238,17 +238,17 @@ def _authored_pattern(rule: AuthoredRule) -> str:
 
 
 def _desiderata(rule: AuthoredRule) -> str:
-    catalog = move_advice_desiderata()
+    catalog = case_advice_desiderata()
     return ", ".join(catalog[d].notation for d in rule.desiderata) or _NONE
 
 
-def _move(rule: AuthoredRule) -> str:
-    """The move *rule* names, or the move its action is the first time its
+def _option(rule: AuthoredRule) -> str:
+    """The option *rule* names, or the option its action is the first time its
     event happens."""
     if isinstance(rule.action, str):
         return f"`{rule.action}`"
-    move = ACTION_MOVES.get(rule.action)
-    return _NONE if move is None else f"`{move}`, the first time"
+    option = ACTION_OPTIONS.get(rule.action)
+    return _NONE if option is None else f"`{option}`, the first time"
 
 
 def _carried_words(rule: AuthoredRule) -> str:
@@ -262,7 +262,7 @@ def _carried_words(rule: AuthoredRule) -> str:
 def authored_table_markdown(rules: Sequence[AuthoredRule]) -> str:
     """One row for each carried-over rule of *rules*, numbered by its place
     in *rules*: its pattern, its source pattern, roles, action, reason,
-    desiderata and move (SHD-06-005)."""
+    desiderata and option (SHD-06-005)."""
     rows = [
         (
             str(number),
@@ -272,7 +272,7 @@ def authored_table_markdown(rules: Sequence[AuthoredRule]) -> str:
             _carried_words(rule),
             rule.reason,
             _desiderata(rule),
-            _move(rule),
+            _option(rule),
         )
         for number, rule in enumerate(rules, start=1)
         if (source := rule.source) is not None
@@ -293,7 +293,7 @@ def authored_table_markdown(rules: Sequence[AuthoredRule]) -> str:
 @cache
 def built_fragments() -> Mapping[Path, str]:
     """Each fragment, by its path from the repository root, as the command
-    builds it from the current move advice and authored table."""
+    builds it from the current case advice and authored table."""
     rules = authored_rules()
     return {
         GENERATED_RULES: generated_rules_markdown(

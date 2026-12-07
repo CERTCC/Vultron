@@ -13,7 +13,7 @@
 """Each desideratum of a vendor's scope, and whether its case has met it.
 
 :func:`desiderata_standing` reads one status for each desideratum of
-:func:`~vultron.measure.baselines.scope_desiderata`, the list move advice
+:func:`~vultron.measure.baselines.scope_desiderata`, the list case advice
 sums too: an original desideratum's from the case-state sequence's
 completions, an extended one's from its term in the vendor's case score
 (:mod:`~vultron.measure.scoring.extended`).  Each status agrees with the
@@ -55,7 +55,7 @@ class DesideratumStatus(StrEnum):
     #: Nothing left can meet it: no valid completion, or no reachable end,
     #: meets it.
     BROKEN = "broken"
-    #: Some completions or ends meet it and some do not: the moves still to
+    #: Some completions or ends meet it and some do not: the options still to
     #: come decide it.
     OPEN = "open"
     #: It orders an event the case's source cannot observe, so the case

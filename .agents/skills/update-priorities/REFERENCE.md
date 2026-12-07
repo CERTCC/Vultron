@@ -75,7 +75,9 @@ gh api graphql -f query="mutation {
 
 Add the issue and set its Schedule in one call via the shared helper, which is
 the single source of truth for the project / field / option IDs (accepts
-`Focus | Now | Next | Later | Someday`, default `Someday`):
+`Focus | Now | Next | Later | Someday`, default `Someday`). For a non-Epic, pass
+its nearest Epic's tier, never the default (PAD-02-042; `SKILL.md` § "Add Issue
+to Board"):
 
 ```bash
 bash .agents/skills/shared/add-to-project.sh "${ISSUE_NUMBER}" "${SCHEDULE:-Someday}"
@@ -95,7 +97,7 @@ that inline duplication is exactly how the option IDs drifted stale.
 ### Item Not on Board
 
 If an issue referenced by the user is not in Project #24, offer to add it
-with `Schedule=Someday` first.
+first: an Epic with `Schedule=Someday`, a non-Epic with its Epic's `Schedule`.
 
 ### API Authentication
 

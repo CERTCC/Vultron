@@ -212,21 +212,21 @@ def test_a_fact_that_names_no_event_leaves_the_standing_as_it_was() -> None:
 
 
 @pytest.mark.spec("CRD-02-005")
-def test_a_move_that_rests_on_an_unobservable_event_has_a_reason_not_a_number() -> (
+def test_an_option_that_rests_on_an_unobservable_event_has_a_reason_not_a_number() -> (
     None
 ):
     plain = analyse(_recorded_with()).standing
     unseen = analyse(_recorded_with(_NO_FIX)).standing
     assert plain is not None
     assert unseen is not None
-    pairs = list(zip(plain.moves, unseen.moves, strict=True))
+    pairs = list(zip(plain.options, unseen.options, strict=True))
     newly = [
         u for p, u in pairs if p.changes is not None and u.changes is None
     ]
     assert newly
-    for move in newly:
-        assert move.unscored is not None
-        assert "cannot observe" in move.unscored
+    for option in newly:
+        assert option.unscored is not None
+        assert "cannot observe" in option.unscored
 
 
 def _cut_reading(tmp_path: Path, count: int) -> CaseReading:
