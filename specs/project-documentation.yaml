@@ -382,8 +382,9 @@ groups:
       belongs to as a sub-issue.
     rationale: >-
       The Epic's `Schedule` tier is the authority (PD-06-004, PAD-02-042), so a
-      non-Epic issue gets its priority from its Epic. An issue that is not a sub-issue of an Epic has no
-      priority that a reader can trace, and nobody can tell which theme it advances.
+      non-Epic issue gets its priority from its Epic. An issue that is not a
+      sub-issue of an Epic has no priority that a reader can trace, and nobody
+      can tell which theme it advances.
       PAD-01-007 makes the wiring mandatory for every open non-Epic issue.
 - id: PD-09
   title: Task Granularity and GitHub Issues Coordination
