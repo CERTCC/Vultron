@@ -555,4 +555,52 @@ def test_an_own_unsigned_object_is_vouched_for_by_the_level_around_it() -> (
 
     proofs = _verify(signed_body(body))
 
-    assert _proof_authors(proofs)[0] == OWNER
+    # The activity, the case and the report: the case status is not checked.
+    assert _proof_authors(proofs) == [OWNER, OWNER, REPORTER]
+
+
+@pytest.mark.spec("SIG-03-006")
+def test_an_actor_key_on_a_report_does_not_make_it_an_act() -> None:
+    """A report naming an ``actor`` is still the reporter's object: the
+    Owner's proof on the case does not vouch for it."""
+    with pytest.raises(VultronProofVerificationError, match=REPORTER):
+        _verify(signed_body(_snapshot(_report(actor=OWNER))))
+
+
+@pytest.mark.spec("SIG-03-006")
+def test_an_actor_key_does_not_stand_in_for_the_reports_author() -> None:
+    """A report the Owner signed, naming the Owner as its ``actor``, still
+    names the reporter as its author and is refused."""
+    resigned_report = signed_body(_report(actor=OWNER), author=OWNER)
+
+    with pytest.raises(VultronProofVerificationError, match="author"):
+        _verify(signed_body(_snapshot(resigned_report)))
+
+
+@pytest.mark.spec("SIG-03-006")
+@pytest.mark.parametrize(
+    "attributed_to",
+    [
+        [REPORTER, OWNER],
+        [],
+        {"type": "Person", "name": "No id"},
+        "",
+    ],
+    ids=["two-authors", "empty-list", "object-without-id", "empty-string"],
+)
+def test_a_report_naming_no_single_author_is_refused(
+    attributed_to: object,
+) -> None:
+    """A report whose ``attributedTo`` names no one author by id cannot be
+    checked against an author's proof, so the delivery is refused."""
+    with pytest.raises(VultronProofVerificationError, match="single author"):
+        _verify(signed_body(_snapshot(_report(attributedTo=attributed_to))))
+
+
+@pytest.mark.spec("SIG-03-006")
+def test_a_one_item_author_list_names_that_author() -> None:
+    report = signed_body(_report(attributedTo=[REPORTER]), author=REPORTER)
+
+    proofs = _verify(signed_body(_snapshot(report)))
+
+    assert REPORTER in _proof_authors(proofs)

@@ -43,7 +43,12 @@ from pydantic import BaseModel
 
 from vultron.core.models.base.core_object import CoreObject
 from vultron.errors import VultronValidationError
-from vultron.wire.as2.embedded_acts import Slot, carried_at, embedded_acts
+from vultron.wire.as2.embedded_acts import (
+    Slot,
+    carried_at,
+    embedded_acts,
+    signed_by_its_author,
+)
 from vultron.wire.as2.errors import VultronParseError, VultronProofInvalidError
 from vultron.wire.as2.parser import parse_inline_object
 from vultron.wire.as2.vocab.base.objects.activities.base import as_Activity
@@ -230,14 +235,17 @@ def embed_carried_objects(
 
     Raises:
         VultronValidationError: The recorded slot holds another object than
-            the one embedded, or another version of it.
+            the one embedded, or another version of it, or a copy its
+            author did not sign.
     """
     try:
         levels = embedded_acts(document)
     except VultronProofInvalidError as exc:
-        logger.debug(
-            "embed_carried_objects: %s names no signer at some level (%s);"
-            " nothing is embedded as carried",
+        # The body is still sealed, and every receiver refuses it for the
+        # same reason; the sender's log says why (SIG-03-006).
+        logger.warning(
+            "embed_carried_objects: the walk of %s fails (%s); nothing is"
+            " embedded as carried, and a receiver refuses the body",
             document.get("id"),
             exc,
         )
@@ -263,6 +271,14 @@ def embed_carried_objects(
                 f"the {_path(slot)} its index names does not hold version"
                 f" {version[:12]} of {obj['id']!r}, so it cannot be embedded"
                 " as its author signed it (SIG-01-004)"
+            )
+        # The version digest covers ``attributedTo``, so the copy names the
+        # same author; it must also carry that author's proof.
+        if not signed_by_its_author(carried):
+            raise VultronValidationError(
+                f"the {_path(slot)} its index names holds {obj['id']!r} not"
+                f" signed by its author {embedded.author!r}, so it cannot be"
+                " embedded as its author signed it (SIG-01-004)"
             )
         obj.clear()
         obj.update(json.loads(json.dumps(carried)))

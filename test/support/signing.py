@@ -95,10 +95,7 @@ def signed_body(
     signer = author or author_of(body)
     key = signing.seeded_signing_key(signer)
     unsigned = copy.deepcopy(dict(body))
-    for obj in own_objects(unsigned, signer):
-        signed_obj = signing.sign(obj, key, created=created)
-        obj.clear()
-        obj.update(signed_obj)
+    signing.sign_objects_in_place(own_objects(unsigned, signer), key, created)
     return signing.sign(unsigned, key, created=created)
 
 

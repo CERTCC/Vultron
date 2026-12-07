@@ -573,11 +573,11 @@ def sign_as_author(
     owner = require_own_document(document, owner_id)
     key = seeded_signing_key(owner)
     created = authored_time(document)
-    _sign_in_place(own_objects, key, created)
+    sign_objects_in_place(own_objects, key, created)
     return sign(document, key, created=created)
 
 
-def _sign_in_place(
+def sign_objects_in_place(
     objects: Sequence[dict[str, Any]], key: SigningKey, created: str
 ) -> None:
     """Replace each of *objects* with itself signed by *key* at *created*."""
@@ -629,8 +629,9 @@ def sign_docs_example_object(
     example that embeds another actor's object shows it as that author
     sent it, with the author's own proof (SIG-01-004).  The caller names
     the author from the object's own ``attributedTo``
-    (``embedded_acts.objects_needing_a_proof``).  The proof's ``created`` is
-    the object's ``published`` (:func:`authored_time`).
+    (``EmbeddedAct.author`` from ``embedded_acts.acts_needing_a_proof``).
+    The proof's ``created`` is the object's ``published``
+    (:func:`authored_time`).
 
     Raises:
         VultronUnsignableJsonError: *document* has no authored time, or
@@ -814,6 +815,7 @@ __all__ = [
     "sign",
     "sign_as_author",
     "sign_docs_example",
+    "sign_objects_in_place",
     "sign_docs_example_object",
     "verify",
     "with_context",

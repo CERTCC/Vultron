@@ -576,7 +576,11 @@ _OWN_OBJECT_FACTORIES = frozenset(
 
 #: Factories whose object is the embedding actor's own version, signed by
 #: it (ADR-0222): a CASE_MANAGER's or owner's version of an embargo or an
-#: item is its own new object (SIG-01-005).
+#: item is its own new object (SIG-01-005).  This table and the profile
+#: table below are checked by behaviour in the trigger adapter's sealed-body
+#: audit (``test_an_embedded_act_is_sealed_as_its_author_sent_it``): a body
+#: that carries another author's report, note or case proposal without that
+#: author's proof fails it, whichever table its factory is in.
 _OWN_VERSION_FACTORIES = frozenset(
     {
         "activate_embargo_activity",

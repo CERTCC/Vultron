@@ -27,6 +27,7 @@ import pytest
 from test.support.act_clock import ACT_AT
 from test.support.objects import authored_at, make
 from test.support.received import delivered_body
+from test.support.signing import TEST_PROOF_CREATED
 from vultron.adapters.carried_object_index import (
     CarriedObjectLocation,
     location_id,
@@ -39,11 +40,14 @@ from vultron.adapters.outbox_sealed_body import read_sealed_body_dict
 from vultron.core.models.product import Product
 from vultron.core.models.received_activity_record import (
     ReceivedActivityRecord,
+    ReceivedStage,
 )
 from vultron.core.models.vulnerability_item import (
     VulnerabilityItem,
     VulnerabilityItemId,
 )
+from vultron.core.services.received_outcome import write_receipt_stub
+from vultron.errors import VultronValidationError
 from vultron.wire.as2 import signing
 from vultron.wire.as2.errors import VultronProofInvalidError
 from vultron.wire.as2.factories import (
@@ -282,9 +286,62 @@ def _held_offer_of(
                 delivered_body(offer)
             ).received_evidence_json,
             received_at=ACT_AT,
+            stage=ReceivedStage.HELD,
         )
     )
     return offer
+
+
+def _announced_report(
+    adapter: TriggerActivityAdapter,
+    dl: SqliteDataLayer,
+    report: as_VulnerabilityReport,
+) -> dict[str, Any]:
+    """The report the CASE_MANAGER's sealed case snapshot carries."""
+    dl.create(report)
+    dl.create(
+        make(
+            as_VulnerabilityCase,
+            id_=_CASE,
+            name="Case",
+            attributed_to=STORE_OWNER,
+            vulnerability_reports=[str(report.id_)],
+        )
+    )
+    activity_id = adapter.announce_vulnerability_case(
+        case_id=_CASE,
+        actor=STORE_OWNER,
+        context_id=_CASE,
+        to=[_PEER],
+        in_reply_to=None,
+        at=authored_at(),
+    )
+    body = read_sealed_body_dict(dl, activity_id)
+    assert body is not None
+    [embedded] = body["object"]["vulnerabilityReports"]
+    assert isinstance(embedded, dict)
+    return embedded
+
+
+def _row_of(
+    dl: SqliteDataLayer, report: as_VulnerabilityReport
+) -> CarriedObjectLocation:
+    row = dl.read(location_id(report.id_, object_version(report)))
+    assert isinstance(row, CarriedObjectLocation)
+    return row
+
+
+def _stub(dl: SqliteDataLayer, offer: as_Activity) -> None:
+    write_receipt_stub(
+        dl,
+        offer.id_,
+        sender_id=_PEER,
+        reason="refused for the test",
+        received_at=ACT_AT,
+    )
+    stub = dl.read(ReceivedActivityRecord.build_id(offer.id_))
+    assert isinstance(stub, ReceivedActivityRecord)
+    assert not stub.received_body
 
 
 @pytest.mark.spec("SIG-01-006")
@@ -310,31 +367,141 @@ def test_a_case_snapshot_embeds_the_report_as_its_reporter_signed_it(
     key verifies it apart from the activity."""
     report = make(as_VulnerabilityReport, name="Report", attributed_to=_PEER)
     _held_offer_of(dl, report)
-    dl.create(report)
-    dl.create(
-        make(
-            as_VulnerabilityCase,
-            id_=_CASE,
-            name="Case",
-            attributed_to=STORE_OWNER,
-            vulnerability_reports=[str(report.id_)],
-        )
-    )
 
-    activity_id = adapter.announce_vulnerability_case(
-        case_id=_CASE,
-        actor=STORE_OWNER,
-        context_id=_CASE,
-        to=[_PEER],
-        in_reply_to=None,
-        at=authored_at(),
-    )
+    embedded = _announced_report(adapter, dl, report)
 
-    body = read_sealed_body_dict(dl, activity_id)
-    assert body is not None
-    [embedded] = body["object"]["vulnerabilityReports"]
     assert embedded["proof"]["verificationMethod"] == signing.key_id_for(_PEER)
     signing.verify(embedded, _reporters_key())
     forged = {**embedded, "content": "not what the reporter wrote"}
     with pytest.raises(VultronProofInvalidError):
         signing.verify(forged, _reporters_key())
+
+
+@pytest.mark.spec("SIG-01-006")
+def test_the_first_live_carrier_keeps_its_row(dl: SqliteDataLayer) -> None:
+    report = make(as_VulnerabilityReport, name="Report", attributed_to=_PEER)
+    first = _held_offer_of(dl, report)
+    _held_offer_of(dl, report)
+
+    assert _row_of(dl, report).message_id == first.id_
+
+
+@pytest.mark.spec("SIG-01-006")
+def test_a_row_naming_a_stub_is_replaced_by_the_next_carrier(
+    dl: SqliteDataLayer,
+) -> None:
+    """A refused delivery keeps no body, so the next message that carries
+    the same version names it."""
+    report = make(as_VulnerabilityReport, name="Report", attributed_to=_PEER)
+    first = _held_offer_of(dl, report)
+    _stub(dl, first)
+
+    second = _held_offer_of(dl, report)
+
+    assert _row_of(dl, report).message_id == second.id_
+
+
+@pytest.mark.spec("SIG-01-006")
+def test_an_unindexed_report_is_embedded_without_a_proof(
+    adapter: TriggerActivityAdapter, dl: SqliteDataLayer
+) -> None:
+    """No held body carries the report as signed, so it goes out as stored,
+    and a receiver refuses it (SIG-03-006)."""
+    report = make(as_VulnerabilityReport, name="Report", attributed_to=_PEER)
+
+    assert "proof" not in _announced_report(adapter, dl, report)
+
+
+@pytest.mark.spec("SIG-01-006")
+def test_a_report_whose_carrier_is_a_stub_is_embedded_without_a_proof(
+    adapter: TriggerActivityAdapter, dl: SqliteDataLayer
+) -> None:
+    report = make(as_VulnerabilityReport, name="Report", attributed_to=_PEER)
+    _stub(dl, _held_offer_of(dl, report))
+
+    assert "proof" not in _announced_report(adapter, dl, report)
+
+
+@pytest.mark.spec("SIG-01-006")
+def test_a_row_is_read_only_from_the_record_kind_it_names(
+    adapter: TriggerActivityAdapter, dl: SqliteDataLayer
+) -> None:
+    """A row naming a sealed body is not answered by a received record
+    with the same message id."""
+    report = make(as_VulnerabilityReport, name="Report", attributed_to=_PEER)
+    _held_offer_of(dl, report)
+    dl.save(_row_of(dl, report).model_copy(update={"source": "sealed"}))
+
+    assert "proof" not in _announced_report(adapter, dl, report)
+
+
+@pytest.mark.spec("SIG-01-004")
+def test_a_slot_holding_another_version_is_refused_at_the_seal(
+    adapter: TriggerActivityAdapter, dl: SqliteDataLayer
+) -> None:
+    report = make(as_VulnerabilityReport, name="Report", attributed_to=_PEER)
+    _held_offer_of(dl, report)
+    dl.save(_row_of(dl, report).model_copy(update={"slot": ["actor"]}))
+
+    with pytest.raises(VultronValidationError, match="does not hold"):
+        _announced_report(adapter, dl, report)
+
+
+@pytest.mark.spec("SIG-01-004")
+def test_a_copy_its_author_did_not_sign_is_refused_at_the_seal(
+    adapter: TriggerActivityAdapter, dl: SqliteDataLayer
+) -> None:
+    """A row naming a copy of the report signed by another actor never puts
+    that copy in an outbound body."""
+    report = make(as_VulnerabilityReport, name="Report", attributed_to=_PEER)
+    offer = rm_submit_report_activity(
+        report, to=STORE_OWNER, actor=_PEER, at=authored_at()
+    )
+    body = delivered_body(offer)
+    unsigned = {k: v for k, v in body["object"].items() if k != "proof"}
+    body["object"] = signing.sign(
+        unsigned,
+        signing.seeded_signing_key(STORE_OWNER),
+        created=TEST_PROOF_CREATED,
+    )
+    dl.create(
+        ReceivedActivityRecord(
+            activity_id=offer.id_,
+            received_body=json.dumps(body),
+            received_at=ACT_AT,
+        )
+    )
+    version = object_version(report)
+    assert dl.read(location_id(report.id_, version)) is None
+    dl.save(
+        CarriedObjectLocation(
+            id_=location_id(report.id_, version),
+            object_id=report.id_,
+            version=version,
+            message_id=offer.id_,
+            slot=["object"],
+            source="received",
+        )
+    )
+
+    with pytest.raises(VultronValidationError, match="not signed by"):
+        _announced_report(adapter, dl, report)
+
+
+@pytest.mark.spec("SIG-01-006")
+def test_a_body_saved_with_others_is_indexed_in_that_save(
+    dl: SqliteDataLayer,
+) -> None:
+    report = make(as_VulnerabilityReport, name="Report", attributed_to=_PEER)
+    offer = rm_submit_report_activity(
+        report, to=STORE_OWNER, actor=_PEER, at=authored_at()
+    )
+    record = ReceivedActivityRecord(
+        activity_id=offer.id_,
+        received_body=json.dumps(delivered_body(offer)),
+        received_at=ACT_AT,
+    )
+
+    dl.save_many([report, record])
+
+    assert _row_of(dl, report).message_id == offer.id_

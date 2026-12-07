@@ -300,7 +300,7 @@ def held_body_finder(dl: SealStore) -> CarriedObjectFinder:
         row = dl.read(location_id(object_id, version))
         if not isinstance(row, CarriedObjectLocation):
             return None
-        body = _held_body_text(dl, row.message_id)
+        body = _held_body_text(dl, row)
         if body is None:
             return None
         document = json.loads(body)
@@ -311,12 +311,18 @@ def held_body_finder(dl: SealStore) -> CarriedObjectFinder:
     return find
 
 
-def _held_body_text(dl: SealStore, message_id: str) -> str | None:
-    """The body *message_id* has as this actor holds it, received or sent."""
-    record = dl.read(ReceivedActivityRecord.build_id(message_id))
-    if isinstance(record, ReceivedActivityRecord) and record.received_body:
-        return record.received_body
-    sealed = read_sealed_body(dl, message_id)
+def _held_body_text(dl: SealStore, row: CarriedObjectLocation) -> str | None:
+    """The body *row*'s message has as this actor holds it.
+
+    Read only from the kind of record *row* names, so a received message
+    that shares a sealed message's id cannot stand in for it.
+    """
+    if row.source == "received":
+        record = dl.read(ReceivedActivityRecord.build_id(row.message_id))
+        if isinstance(record, ReceivedActivityRecord) and record.received_body:
+            return record.received_body
+        return None
+    sealed = read_sealed_body(dl, row.message_id)
     return sealed.body if sealed is not None else None
 
 

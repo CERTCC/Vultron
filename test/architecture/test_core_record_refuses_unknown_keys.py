@@ -104,6 +104,7 @@ _SAMPLES: dict[str, dict[str, Any]] = {
         "version": "0" * 64,
         "message_id": f"{_URI}/offer",
         "slot": ["object"],
+        "source": "received",
     },
     "VultronOfferRecord": {
         "offer_id": f"{_URI}/offer",

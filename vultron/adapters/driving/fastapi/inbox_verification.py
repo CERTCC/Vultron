@@ -29,8 +29,8 @@ checks the activity's proof against the key its ``actor`` publishes
 embeds, at any depth, by the key of its own signer, and refuses the whole
 delivery when one fails or when an embedded act or object of another actor
 carries none (:func:`embedded_acts`, SIG-03-006): an embedded act or object
-travels exactly as its author sent it (SIG-01-004, ADR-0222).  An ``Add(CaseLedgerEntry)``'s
-``payloadSnapshot`` is such an act, and needs its own proof whoever wrote it
+travels exactly as its author sent it (SIG-01-004, ADR-0222).  An
+``Add(CaseLedgerEntry)``'s ``payloadSnapshot`` is such an act, and needs its own proof whoever wrote it
 (SIG-04-002).  The proofs are read from the body as received: the parser
 sets ``proof`` aside, so no parsed copy carries one.
 
@@ -115,13 +115,14 @@ def _refuse_beyond_the_caps(author: str, to_check: list[EmbeddedAct]) -> None:
     """Refuse a delivery past either cap, before any key is fetched.
 
     Raises:
-        VultronProofVerificationError: The delivery embeds more acts to
-            verify than :data:`MAX_EMBEDDED_PROOFS`, or names more distinct
+        VultronProofVerificationError: The delivery embeds more acts and
+            objects to verify than :data:`MAX_EMBEDDED_PROOFS`, or names more distinct
             authors than :data:`MAX_PROOF_AUTHORS`.
     """
     if len(to_check) > MAX_EMBEDDED_PROOFS:
         raise VultronProofVerificationError(
-            f"the activity embeds {len(to_check)} acts whose proofs must be"
+            f"the activity embeds {len(to_check)} acts and objects whose"
+            " proofs must be"
             f" verified, more than the {MAX_EMBEDDED_PROOFS} a delivery may"
             " carry, so the whole delivery is refused (SIG-03-006)"
         )
@@ -159,20 +160,22 @@ class ProfileKeyProofVerifier:
         """Return what verified when *document*'s proofs do; raise if not.
 
         The activity's proof is checked against its ``actor``'s key.  So is
-        the proof of every act it embeds, at any depth, against the key of
-        that act's own ``actor`` (:func:`embedded_acts`): an embedded act
-        travels exactly as its author sent it, proof included (SIG-01-004,
-        SIG-03-006).  An embedded act of another actor than the one whose
-        proof covers it must carry its own proof, and so must an
+        the proof of every act and object it embeds, at any depth, against
+        the key of its own signer: an act's ``actor``, an object's proof's
+        key, which must be the author a report, note or case proposal names
+        (:func:`embedded_acts`).  An embedded act or object travels exactly
+        as its author signed it, proof included (SIG-01-004, SIG-03-006).
+        An embedded act or object of another actor than the one whose proof
+        covers it must carry its own proof, and so must an
         ``Add(CaseLedgerEntry)``'s ``payloadSnapshot``: the CASE_MANAGER's
         for a native entry, the author's for a relayed act (SIG-04-002).
         An embedded act naming no actor is refused.  Every key is walked, so
         the check covers every spelling the parser accepts.
 
         Returns one :class:`VerifiedProof` per proof checked, the
-        activity's first, then each embedded act's, outermost first, naming
-        the key each verified against as fetched, for the delivery's
-        archived record (SIG-03-004).
+        activity's first, then each embedded act's or object's, outermost
+        first, naming the key each verified against as fetched, for the
+        delivery's archived record (SIG-03-004).
 
         Raises:
             VultronProofVerificationError: A proof is missing or does not

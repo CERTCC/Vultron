@@ -49,6 +49,13 @@ LEDGER_ENTRY_TYPE = "CaseLedgerEntry"
 #: ``context`` would otherwise be one key, and an act under ``context`` would
 #: never be checked.
 _NOT_CONTENT = frozenset({"@context", "proof"})
+
+
+def _is_content_key(key: str) -> bool:
+    """Whether *key* holds content: neither ``@context`` nor any ``proof``."""
+    return key not in _NOT_CONTENT and normalise(key) != "proof"
+
+
 _SNAPSHOT = normalise("payloadSnapshot")
 
 #: The types whose ``attributedTo`` names the actor that wrote the object
@@ -126,18 +133,34 @@ def names_an_actor(document: Mapping[str, Any]) -> bool:
     return bool(spelled(document, "actor"))
 
 
+def is_authored(document: Mapping[str, Any]) -> bool:
+    """Whether *document* is of an :data:`AUTHORED_TYPES` type."""
+    return any(has_type(document, name) for name in AUTHORED_TYPES)
+
+
+def is_act(document: Mapping[str, Any]) -> bool:
+    """Whether the walk reads *document* as an act, signed by its ``actor``.
+
+    An object of an :data:`AUTHORED_TYPES` type is an object even when it
+    names an ``actor``: its signer must be the author it names
+    (:func:`named_author`), and an ``actor`` key cannot replace that author.
+    """
+    return names_an_actor(document) and not is_authored(document)
+
+
 def named_author(document: Mapping[str, Any]) -> str | None:
     """The author an object of an :data:`AUTHORED_TYPES` type names, if any.
 
-    Its ``attributedTo``, under any spelling the parser accepts, as an id
-    or an inline object with one.  ``None`` for any other type, or when the
-    object names no single author.
+    Its ``attributedTo``, under any spelling the parser accepts: one id, one
+    inline object with an id, or a list of exactly one of these.  ``None``
+    for any other type, or when the object has no ``attributedTo``.
 
     Raises:
         VultronProofInvalidError: *document* spells ``attributedTo`` more
-            than once, so no one author can be read from it.
+            than once, or its ``attributedTo`` names no single author by
+            id, so no one author's proof can be checked.
     """
-    if not any(has_type(document, name) for name in AUTHORED_TYPES):
+    if not is_authored(document):
         return None
     values = spelled(document, "attributedTo")
     if len(values) > 1:
@@ -148,9 +171,17 @@ def named_author(document: Mapping[str, Any]) -> str | None:
     if not values:
         return None
     author = values[0]
+    if isinstance(author, list) and len(author) == 1:
+        author = author[0]
     if isinstance(author, Mapping):
         author = author.get("id")
-    return author if isinstance(author, str) and author else None
+    if isinstance(author, str) and author:
+        return author
+    raise VultronProofInvalidError(
+        f"{document.get('id')!r} names no single author by id in its"
+        " attributedTo, so no one author's proof can be checked"
+        " (SIG-03-006)"
+    )
 
 
 def proof_signer(document: Mapping[str, Any]) -> str:
@@ -323,10 +354,25 @@ def carried_at(
     return node if isinstance(node, Mapping) else None
 
 
+def signed_by_its_author(obj: Mapping[str, Any]) -> bool:
+    """Whether *obj*, an authored type, is signed by the author it names.
+
+    An object whose proof or author cannot be read is not its author's.
+    """
+    if not is_authored(obj):
+        return False
+    try:
+        author = named_author(obj)
+        signer = proof_signer(obj)
+    except VultronProofInvalidError:
+        return False
+    return author is not None and _same_actor(author, signer)
+
+
 def signed_authored_objects(
     document: Mapping[str, Any],
 ) -> list[tuple[Slot, Mapping[str, Any]]]:
-    """Every object of an :data:`AUTHORED_TYPES` type that carries a proof.
+    """Every object of an :data:`AUTHORED_TYPES` type signed by its author.
 
     Each with its field path in *document*, at any depth, document order
     first: the objects another actor can later embed exactly as signed
@@ -351,19 +397,19 @@ def signed_authored_objects(
             slot
             and "proof" in value
             and isinstance(value.get("id"), str)
-            and any(has_type(value, name) for name in AUTHORED_TYPES)
+            and signed_by_its_author(value)
         ):
             found.append((slot, value))
         pending.extend(
             ((*slot, key), item)
             for key, item in reversed(list(value.items()))
-            if key not in _NOT_CONTENT and normalise(key) != "proof"
+            if _is_content_key(key)
         )
     return found
 
 
 def acts_needing_a_proof(document: Mapping[str, Any]) -> Iterator[EmbeddedAct]:
-    """The acts *document* embeds that must carry their own proof."""
+    """The acts and objects *document* embeds that must carry their own proof."""
     return (act for act in embedded_acts(document) if act.proof_required)
 
 
@@ -393,7 +439,7 @@ class _Children:
     def expand(self, found: list[EmbeddedAct]) -> list[_Step]:
         steps: list[_Step] = []
         for key, value in self.node.items():
-            if key in _NOT_CONTENT or normalise(key) == "proof":
+            if not _is_content_key(key):
                 continue
             name = normalise(key)
             path = f"{self.where}.{key}" if self.where else key
@@ -431,7 +477,7 @@ class _Value:
         # A ledger entry's snapshot needs its own proof wherever the entry
         # sits: in an Add, a Reject, a Read or nested deeper (SIG-04-002).
         is_ledger_entry = has_type(value, LEDGER_ENTRY_TYPE)
-        if names_an_actor(value):
+        if is_act(value):
             return [
                 _Record(
                     value,
@@ -607,7 +653,7 @@ def own_objects(
             continue
         if not isinstance(value, dict) or "proof" in value:
             continue
-        if names_an_actor(value):
+        if is_act(value):
             if _same_actor(author_of(value, "act"), owner_id):
                 pending.append(_content(value))
             continue
@@ -625,11 +671,7 @@ def own_objects(
 
 def _content(document: Mapping[str, Any]) -> list[Any]:
     """The values of *document*'s keys that can hold content."""
-    return [
-        value
-        for key, value in document.items()
-        if key not in _NOT_CONTENT and normalise(key) != "proof"
-    ]
+    return [value for key, value in document.items() if _is_content_key(key)]
 
 
 __all__ = [
@@ -642,8 +684,11 @@ __all__ = [
     "embedded_acts",
     "carried_at",
     "has_type",
+    "is_act",
+    "is_authored",
     "named_author",
     "names_an_actor",
+    "signed_by_its_author",
     "own_objects",
     "proof_signer",
     "Slot",
