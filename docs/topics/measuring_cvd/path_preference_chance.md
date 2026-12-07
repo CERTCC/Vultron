@@ -242,6 +242,7 @@ Which answer is better is a question of embargo consent, which issue [#6677](htt
 The term belongs to the embargo part of the scope, because an Invite is about an embargo.
 Rule 5 of ADR-0200 reads the embargo parts only when every end part is zero.
 Thus an answer can set a move's band only when the move does not change any vendor's end part.
+Issue [#7043](https://github.com/CERTCC/Vultron/issues/7043) tracks the amendment of ADR-0200 that adds this scope.
 
 ### Few revisions do not become a scope
 
