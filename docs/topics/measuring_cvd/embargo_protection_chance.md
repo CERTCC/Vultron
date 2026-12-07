@@ -1,0 +1,185 @@
+---
+stakeholder_type: [process-researcher]
+level: 500
+page_type: explanation
+subject: neutral
+description: >
+  A spike that asks if a chance model can show that an active embargo protects the fix desiderata, and finds that a chance baseline cannot.
+---
+
+# Can a Chance Model See an Embargo's Protection?
+
+{% include-markdown "../../includes/not_normative.md" %}
+
+This page records a spike for people who study the Coordinated Vulnerability Disclosure (CVD) process.
+An embargo gives the vendors time to make a fix ready and deployed before the vul is public.
+The spike asks if a chance model can show this protection and still be a chance baseline.
+The answer is no.
+The page gives the reasons, the numbers, and what the walk can show in place of a baseline.
+
+Read these pages first:
+
+- [A Random Walk through CVD States](random_walk.md) gives the indifference walk.
+- [Desiderata from the Process Models](process_model_desiderata.md) gives the one-vendor model and the embargo desiderata.
+- [Option Bands Against Pathology Cases](option_bands.md) defines an outcome shift, and gives the case that this spike studies.
+
+---
+
+## The question
+
+[ADR-0182](../../adr/0182-cvd-measures-take-chance-from-the-smallest-model-holding-each-desideratum.md) takes chance from the indifference walk.
+At each step of the walk, each step that the rules allow is equally likely.
+Thus an active embargo does not make public awareness ($\evP$) less likely.
+
+[ADR-0200](../../adr/0200-move-advice-puts-moves-in-bands-by-outcome-shift-not-by-one-case-score.md) puts the options of a case in bands by their outcome shifts.
+In the option-bands spike, a proposed revision of an active embargo has a shift of zero for every vendor.
+Thus the bands mark an embargo extension as unhelpful, when a vendor's fix is not ready.
+An analyst expects the extension to help, because it gives the vendor more time.
+
+The spike asks one question.
+Can a chance model let an active embargo lower the chance of public awareness, and still be a chance baseline?
+
+---
+
+## Three walks
+
+The spike compares three walks on the one-vendor model.
+The one-vendor model holds one vendor, the public events, and the embargo.
+
+| Walk | What it does |
+|---|---|
+| Indifference walk | Each allowed step is equally likely. This is the walk of ADR-0182. |
+| Slowed walk | While the embargo is active, public awareness is $k$ times less likely than each other step. Each other step stays equally likely. |
+| Kept reading | The indifference walk, read only among the walks in which the embargo ends on its own terms ($\evExOwn$). |
+
+The slowed walk is the change that the question names.
+The number $k$ is its slowdown, and $k = 1$ is the indifference walk.
+
+In the kept reading, the embargo ends on its own terms.
+Thus no public awareness occurs while the embargo is active.
+The walks that the kept reading counts are the walks in which $\evExOwn \prec \evP$ holds.
+
+---
+
+## The numbers
+
+Each row starts from one vendor whose report is accepted, with an embargo proposed.
+The "change" is the value of $\evD \prec \evP$ after the option, minus its value before the option.
+
+| Start | Option | Indifference walk | Slowed walk, $k = 2$ | Kept reading |
+|---|---|---|---|---|
+| Fix ready | Start the embargo | change 0 | change $+4/187$ | 1/3 becomes 4/9 |
+| Fix ready | Reject the embargo | change 0 | change $-4/561$ | (no embargo to keep) |
+| Fix not ready | Start the embargo | change 0 | not computed | 1/9 becomes 1/6 |
+| Fix not ready, embargo active | Propose a revision | change 0 | not computed | change 0 |
+
+The baselines of two embargo desiderata, from the start of the walk:
+
+| Desideratum | $k = 1$ | $k = 2$ | $k = 4$ |
+|---|---|---|---|
+| $\evExOwn \prec \evP$ | 2/115 | 4/207 | 8/391 |
+| $\evE \prec \evP$ | 2/23 | 2/23 | 2/23 |
+
+The baseline of $\evE \prec \evP$ does not change, because no step is slowed before an embargo starts.
+
+The test `test/measure/baselines/test_embargo_protection.py` checks each number on this page.
+
+---
+
+## The answer: a chance baseline cannot show the protection
+
+### The indifference walk does not see the embargo
+
+The embargo does not change which vendor steps or public steps the rules allow.
+Public awareness ends an active embargo, but public awareness stays allowed.
+Thus each embargo step has a change of zero for each of the twelve case-state desiderata.
+The test checks this claim for every embargo step of the one-vendor model, from each state where the desideratum is still open.
+It also checks $\evD \prec \evP$ for every embargo step of the two-vendor model.
+
+### Public awareness must stay allowed
+
+A chance model under rule 1 of ADR-0182 has one lever: the set of allowed steps.
+The protocol cannot stop public awareness during an embargo.
+A party can leak the vul, and a person outside the embargo can find it.
+Thus the model cannot remove public awareness from the allowed steps.
+
+### A slowdown is a free number
+
+The slowed walk needs a number $k$, and the state model does not give it.
+Each $k$ gives a different baseline for $\evExOwn \prec \evP$.
+ADR-0182 chose the indifference walk because its baselines are exact and fixed.
+A baseline that depends on a chosen $k$ is not fixed.
+
+### A slowdown builds in the skill that the measures must find
+
+The slowdown stands for the parties of the embargo: they do not publish while the embargo is active.
+That behavior is the preference that $\evExOwn \prec \evP$ measures.
+The slowed walk raises the baseline of $\evExOwn \prec \evP$, from 2/115 at $k = 1$ to 8/391 at $k = 4$.
+A higher baseline gives a case that keeps its embargo a lower skill score.
+Thus the slowed walk puts the skill into chance, and the measure can see less of it.
+The one-vendor model already follows this principle: no rule that the protocol states only as a SHOULD constrains the walk.
+
+### The fix desiderata come from a model with no embargo
+
+Rule 2 of ADR-0182 takes each desideratum's chance from the smallest model that holds its events.
+$\evD \prec \evP$ is one of the twelve case-state desiderata, so its model is the six-event model.
+The six-event model has no embargo.
+Thus no change to the embargo in the one-vendor model changes the outcome shifts that move advice reads for $\evD \prec \evP$.
+
+### The walk has no clock
+
+An extension gives the vendor more time.
+The walk counts steps and orders events, but it has no time and no end date.
+In the kept reading, a revision has a change of zero.
+Thus no walk over orderings can show that an extension helps, kept or not.
+
+---
+
+## What the walk can show
+
+The kept reading shows the protection without a new number and without a new baseline.
+When the fix is ready, an embargo start raises $\evD \prec \evP$ from 1/3 to 4/9, among the walks that keep the embargo.
+When the fix is not ready, it raises $\evD \prec \evP$ from 1/9 to 1/6.
+
+The kept reading is not a chance baseline.
+It is a chance value with a stated condition: the parties keep the embargo.
+The condition is the skill, and the condition has a name.
+After an embargo starts in these two states, the indifference walk keeps it in one walk of five.
+Thus the measure of $\evExOwn \prec \evP$ stays as it is.
+
+---
+
+## Recommendation for move advice
+
+1. Keep the indifference walk as the one chance model.
+   Do not slow public awareness under an embargo.
+2. Keep the option bands as they are.
+   The bands compare options with chance, and chance does not see the protection.
+3. If an analyst needs to see the protection, show the kept reading beside the bands, with its condition.
+   For example: "If the embargo is kept, $\evD \prec \evP$ is 4/9, not 1/3."
+   The kept reading must not set a band, because it is not a shift from chance.
+4. An extension needs a model with time.
+   No walk over orderings can give an extension a value.
+
+The authored action rule that proposes an extension to serve $\evD \prec \evP$ keeps its rule disagreement.
+The disagreement shows this limit of the chance model, as issue [#6492](https://github.com/CERTCC/Vultron/issues/6492) records.
+
+---
+
+## Limits
+
+- The spike computes the slowed walk and the kept reading for one vendor only.
+  For two vendors, it checks only that the indifference walk gives each embargo step a change of zero in $\evD \prec \evP$.
+- The spike tests one slowdown pattern: public awareness alone is slowed, while the embargo is active.
+  The reasons above apply to each pattern that makes public awareness less likely under an embargo.
+- The kept reading uses $\evExOwn$, which in the walk can occur at any step.
+  The walk does not know the end date or the fix status that the embargo terms name.
+
+---
+
+## Further reading
+
+- [Option Bands Against Pathology Cases](option_bands.md) — the spike that found the extension case.
+- [Chance Values for Path Preferences](path_preference_chance.md) — a spike that adds embargo consent and joining to the walk.
+- [Desiderata from the Process Models](process_model_desiderata.md) — the one-vendor model and the embargo desiderata.
+- [A Random Walk through CVD States](random_walk.md) — the principle of indifference and the walk.

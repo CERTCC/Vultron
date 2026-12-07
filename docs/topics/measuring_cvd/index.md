@@ -49,6 +49,7 @@ The Foundations group comes after the main pages.
 - [Desiderata from the Process Models](process_model_desiderata.md) — Ordering preferences beyond the original twelve, distilled from the report, embargo, consent, and multi-party process models.
 - [Option Bands Against Pathology Cases](option_bands.md) — A spike that tests option bands, and five scalar aggregates, against pathology cases written first.
 - [Chance Values for Path Preferences](path_preference_chance.md) — A spike that adds embargo Invites, their answers, and joining to the indifference walk, and finds which path preferences get a chance value.
+- [Can a Chance Model See an Embargo's Protection?](embargo_protection_chance.md) — A spike that asks if a chance model can show that an active embargo protects the fix desiderata, and finds that a chance baseline cannot.
 - [Action Rules Against Case Advice](action_rule_comparison.md) — The action rules that case advice gives one vendor, and where the authored action rules agree or disagree with them.
 - [Timing Metrics Within a Case](timing_metrics.md) — Intervals, dwell times, margins, and spreads that the case ledger's timestamps make measurable within one case.
 - [Open Questions](open_questions.md) — What measuring CVD still leaves open, from transition probabilities and the order of histories to fairness across vendors.
