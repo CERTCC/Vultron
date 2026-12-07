@@ -1282,3 +1282,674 @@ groups:
       asserts the flagged cell and its text, and
       `test/shadow/dashboard/view/test_desiderata.py::test_a_recorded_vultron_case_has_no_missing_entry`
       that a ledger the protocol wrote flags nothing.
+- id: SHD-08
+  title: Case Narrative
+  specs:
+  - id: SHD-08-001
+    priority: MUST
+    kind: project
+    statement: >-
+      The case shadow tool's case narrative MUST hold one line for each ledger
+      entry of the reading, in log-index order.
+    rationale: >-
+      An Auditor replays a case one entry at a time. A missing, doubled or
+      reordered line would grade a step out of its place, or hide one.
+    verification: >-
+      `test/measure/history/test_narrative.py::test_each_entry_has_one_line_in_log_index_order`
+      asserts one line per entry in log-index order, and
+      `test/shadow/dashboard/page/test_narrative.py::test_a_recorded_case_shows_its_narrative_one_line_per_entry`
+      asserts the page shows one row per entry of a recorded case, in that order.
+    stories:
+    - story_2026_105
+  - id: SHD-08-002
+    priority: MUST
+    kind: project
+    statement: >-
+      The case shadow tool MUST read each case narrative line from the reading's
+      own ledger.
+    rationale: >-
+      A line that a person writes, or that the tool reads from another source,
+      can disagree with the record it describes. A line read from the ledger
+      tells only what the ledger holds.
+    verification: >-
+      `test/shadow/test_analysis.py::test_the_narrative_is_the_one_the_bridged_ledger_reads`
+      asserts the narrative is the one the reading's own ledger yields, a line
+      for each of its entries.
+    stories:
+    - story_2026_105
+  - id: SHD-08-003
+    priority: MUST
+    kind: project
+    statement: >-
+      A case narrative line MUST show the time its entry's activity claims.
+    rationale: >-
+      The claimed time is when the actor says it acted, which is the time an
+      Auditor reads a step by.
+    verification: >-
+      `test/shadow/dashboard/view/test_narrative.py::test_a_row_shows_the_commit_stamp_only_where_it_differs`
+      asserts the Time column holds the claimed time, and a placeholder when the
+      activity claims none, and
+      `test/measure/history/test_narrative.py::test_a_line_keeps_the_claimed_time_and_the_commit_stamp_apart`
+      asserts a line never copies the commit stamp into the claimed time.
+    stories:
+    - story_2026_105
+  - id: SHD-08-004
+    priority: MUST
+    kind: project
+    statement: >-
+      A case narrative line MUST show its entry's commit stamp only where the
+      stamp differs from the claimed time.
+    rationale: >-
+      The two times are usually equal, so a second copy of each would hide the
+      lines where the CASE_MANAGER's clock and the sender's disagree. A line
+      whose activity claims no time shows the stamp, since the two differ.
+    relationships:
+    - rel_type: depends_on
+      spec_id: SHD-08-003
+    verification: >-
+      `test/shadow/dashboard/view/test_narrative.py::test_a_row_shows_the_commit_stamp_only_where_it_differs`
+      asserts an empty Committed cell where the times are equal, and the stamp
+      where they differ or no time is claimed.
+    stories:
+    - story_2026_105
+  - id: SHD-08-005
+    priority: MUST
+    kind: project
+    statement: >-
+      A case narrative line MUST list every state change its entry caused.
+    rationale: >-
+      The changes are what a hindsight mark grades, so an Auditor needs them
+      beside the mark. They cover each participant's RM and VFD states and the
+      case's EM and PXA states.
+    verification: >-
+      `test/measure/history/test_narrative.py::test_a_line_lists_every_state_change_its_entry_caused`
+      asserts a line's RM, EM, VFD and PXA changes, and
+      `test/shadow/dashboard/view/test_narrative.py::test_every_state_change_reads_in_words_with_its_participant`
+      asserts the page shows each one with its participant.
+    stories:
+    - story_2026_105
+  - id: SHD-08-006
+    priority: MUST
+    kind: project
+    statement: >-
+      A case narrative line whose entry the case shadow tool could not read in
+      full MUST say what it could not read.
+    rationale: >-
+      The line stays, so the narrative keeps one line per entry (SHD-08-001).
+      Without a note it would read as a complete account of its entry.
+    verification: >-
+      `test/measure/history/test_narrative.py::test_an_entry_the_walk_cannot_read_keeps_its_line_and_says_why`
+      asserts the line stays and names what it could not read, and
+      `test/shadow/dashboard/view/test_narrative.py::test_a_line_that_could_not_read_its_entry_says_why_in_notes`
+      asserts the page shows it under Notes.
+    stories:
+    - story_2026_105
+- id: SHD-09
+  title: Hindsight Marks
+  specs:
+  - id: SHD-09-001
+    priority: MUST
+    kind: project
+    statement: >-
+      The case shadow tool MUST give each case narrative line exactly one
+      hindsight mark.
+    rationale: >-
+      An Auditor scans the marks for the step where a better option was open.
+      A line with no mark reads as a step nobody checked.
+    verification: >-
+      `test/measure/advice/test_hindsight.py::test_every_kind_of_line_gets_a_mark_with_its_reason`
+      asserts each kind of line gets a mark, and
+      `test/shadow/dashboard/page/test_narrative.py::test_every_line_has_a_mark_and_none_calls_an_activity_not_a_move`
+      asserts every line of a recorded case shows one of the seven marks.
+    stories:
+    - story_2026_105
+  - id: SHD-09-002
+    priority: MUST
+    kind: project
+    statement: >-
+      A hindsight mark MUST grade its entry's step against the case advice open
+      just before that entry.
+    rationale: >-
+      The participants chose from the options open then. Advice read after the
+      entry would grade the step against options it created or closed.
+    verification: >-
+      `test/shadow/test_analysis.py::test_each_line_is_graded_by_the_advice_for_the_entries_before_it`
+      asserts each line's advice reads only the entries before it.
+    stories:
+    - story_2026_105
+  - id: SHD-09-003
+    priority: MUST
+    kind: project
+    statement: >-
+      An entry that changes several states MUST be graded by the first it
+      changes, in the order public state, fix path, embargo, report state.
+    rationale: >-
+      One entry gets one mark, so one change must decide it. A case-state
+      event drives the embargo and the report states, not the reverse, so the
+      earlier state in the order names the step.
+    verification: >-
+      `test/measure/advice/test_hindsight.py::test_an_entry_that_changes_several_machines_is_graded_by_its_first`
+      asserts a publication that also ends the embargo is graded as the
+      publication, and
+      `test/measure/advice/test_hindsight.py::test_a_first_change_no_option_makes_is_never_passed_over`
+      asserts a later state's option never grades the entry.
+    stories:
+    - story_2026_105
+  - id: SHD-09-004
+    priority: MUST
+    kind: project
+    statement: >-
+      A step that takes a layer-1 option of the first shaded band holding any
+      option MUST be marked best. The harm-free band comes before the trade-off
+      band.
+    rationale: >-
+      No open option beats a layer-1 option of the best band open. When no
+      harm-free option is open, a top trade-off option was the best choice.
+    relationships:
+    - rel_type: uses_definition
+      spec_id: SHD-03-002
+    verification: >-
+      `test/measure/advice/test_hindsight.py::test_a_layer_1_option_of_the_first_band_with_options_is_best`
+      asserts a layer-1 harm-free option is best, and
+      `test/measure/advice/test_hindsight.py::test_a_trade_off_option_with_no_harm_free_option_open_is_best`
+      asserts a layer-1 trade-off option is best when no harm-free option is
+      open.
+    stories:
+    - story_2026_105
+  - id: SHD-09-005
+    priority: MUST
+    kind: project
+    statement: >-
+      A step that takes a harm-free option that is not best MUST be marked
+      good.
+    rationale: >-
+      The option harmed no vendor, but an open option beat it.
+    verification: >-
+      `test/measure/advice/test_hindsight.py::test_a_harm_free_option_that_is_not_best_is_good`
+      asserts a deeper-layer harm-free option is good.
+    stories:
+    - story_2026_105
+  - id: SHD-09-006
+    priority: MUST
+    kind: project
+    statement: >-
+      A step that takes a trade-off option that is not best MUST be marked
+      sub-optimal.
+    rationale: >-
+      The option raised one vendor at another's cost while a better option was
+      open.
+    verification: >-
+      `test/measure/advice/test_hindsight.py::test_a_layer_1_trade_off_option_beside_a_harm_free_one_is_sub_optimal`
+      asserts a layer-1 trade-off option beside a harm-free option is
+      sub-optimal.
+    stories:
+    - story_2026_105
+  - id: SHD-09-007
+    priority: MUST
+    kind: project
+    statement: >-
+      A sub-optimal mark whose option a harm-free option dominated MUST say that
+      a harm-free option did as well.
+    rationale: >-
+      This is the case an Auditor looks for: a step that harmed a vendor while
+      an option that harmed none was open.
+    relationships:
+    - rel_type: refines
+      spec_id: SHD-09-006
+    verification: >-
+      `test/measure/advice/test_hindsight.py::test_a_sub_optimal_option_a_harm_free_option_dominated_says_one_did_as_well`
+      asserts the note, and
+      `test/shadow/dashboard/view/test_marks.py::test_a_sub_optimal_line_a_harm_free_option_dominated_says_so`
+      asserts the page shows it.
+    stories:
+    - story_2026_105
+  - id: SHD-09-008
+    priority: MUST
+    kind: project
+    statement: >-
+      A step that takes an unhelpful option that changes no vendor's values MUST
+      be marked neutral.
+    rationale: >-
+      The option neither helped nor harmed any vendor.
+    verification: >-
+      `test/measure/advice/test_hindsight.py::test_an_unhelpful_option_with_every_part_zero_is_neutral`
+      asserts the neutral mark.
+    stories:
+    - story_2026_105
+  - id: SHD-09-009
+    priority: MUST
+    kind: project
+    statement: >-
+      A step that takes an option that keeps every state MUST be marked
+      neutral.
+    rationale: >-
+      An option such as a second embargo proposal moves no state, so it shifts
+      no outcome.
+    verification: >-
+      `test/measure/advice/test_hindsight.py::test_an_option_that_keeps_every_state_is_neutral`
+      asserts the neutral mark.
+    stories:
+    - story_2026_105
+  - id: SHD-09-010
+    priority: MUST
+    kind: project
+    statement: >-
+      An entry that changes no state and no participant's embargo consent MUST
+      be marked neutral.
+    rationale: >-
+      An entry such as a note moves no state, so its shift is zero.
+    verification: >-
+      `test/measure/advice/test_hindsight.py::test_a_step_that_changes_no_state_is_neutral_and_reads_no_advice`
+      asserts the neutral mark and its note, and
+      `test/measure/advice/test_hindsight_chance.py::test_a_later_publication_changes_no_state_and_is_neutral`
+      asserts a second publication is neutral.
+    stories:
+    - story_2026_105
+  - id: SHD-09-011
+    priority: MUST
+    kind: project
+    statement: >-
+      A step that takes an unhelpful option that leaves a vendor below the
+      chance value MUST be marked bad.
+    rationale: >-
+      The option harmed a vendor and helped none.
+    verification: >-
+      `test/measure/advice/test_hindsight.py::test_an_unhelpful_option_with_a_vendors_part_negative_is_bad`
+      asserts the bad mark.
+    stories:
+    - story_2026_105
+  - id: SHD-09-012
+    priority: MUST
+    kind: project
+    statement: >-
+      An entry that makes an exploit public or attacks observed MUST be marked
+      chance, whatever case advice is open before it.
+    rationale: >-
+      No participant chooses these events, so grading them would blame a
+      participant for what happened to the case.
+    verification: >-
+      `test/measure/advice/test_hindsight_chance.py::test_an_exploit_made_public_is_chance`
+      and
+      `test/measure/advice/test_hindsight_chance.py::test_attacks_the_advice_lists_no_option_for_are_still_chance`
+      assert both events are chance, and
+      `test/measure/advice/test_hindsight_chance.py::test_chance_is_chance_whatever_advice_is_open`
+      asserts they are chance with open advice, with none and after a gap.
+    stories:
+    - story_2026_105
+  - id: SHD-09-013
+    priority: MUST
+    kind: project
+    statement: >-
+      An entry that makes the public aware of the vul after or together with a
+      public exploit MUST be marked chance.
+    rationale: >-
+      A public exploit makes the public aware, so no participant chose that
+      awareness.
+    verification: >-
+      `test/measure/advice/test_hindsight_chance.py::test_public_awareness_a_public_exploit_forced_is_chance`
+      asserts awareness after a public exploit is chance, and
+      `test/measure/advice/test_hindsight_chance.py::test_chance_is_chance_whatever_advice_is_open`
+      asserts awareness in the entry that makes the exploit public is chance.
+    stories:
+    - story_2026_105
+  - id: SHD-09-014
+    priority: MUST
+    kind: project
+    statement: >-
+      An entry that makes the public aware of the vul MUST be marked chance. The
+      exception is an entry at or after an embargo's end on its own terms, unless
+      SHD-09-013 applies.
+    see_also:
+    - spec_id: SHD-09-013
+      reason: >-
+        Awareness that a public exploit forced stays chance after any embargo
+        end.
+    rationale: >-
+      The ledger records that the case became public, not whether a
+      participant published or the vul leaked. An embargo that ended at its
+      end time, or because a fix was ready or deployed, makes a publication
+      the expected next step.
+    verification: >-
+      `test/measure/advice/test_hindsight_chance.py::test_the_vul_becoming_public_with_no_known_publisher_is_chance`,
+      `test/measure/advice/test_hindsight_chance.py::test_publication_with_no_embargo_is_chance`
+      and
+      `test/measure/advice/test_hindsight_chance.py::test_publication_after_an_early_terminated_embargo_is_chance`
+      assert the chance mark with no embargo, and after an early end, and
+      `test/measure/advice/test_hindsight_chance.py::test_an_embargo_ended_on_its_own_terms_counts_from_its_own_entry`
+      asserts an own-terms end counts from its own entry.
+    stories:
+    - story_2026_105
+  - id: SHD-09-015
+    priority: MUST
+    kind: project
+    statement: >-
+      An entry at or after an embargo's end on its own terms MUST grade public
+      awareness as a participant's publication, by the rules for any other
+      step. SHD-09-013 takes precedence.
+    rationale: >-
+      After such an end, publishing is a step the participants choose, so the
+      mark says whether the case advice favoured it then.
+    relationships:
+    - rel_type: depends_on
+      spec_id: SHD-09-014
+    see_also:
+    - spec_id: SHD-09-013
+      reason: >-
+        Awareness that a public exploit forced stays chance after any embargo
+        end.
+    verification: >-
+      `test/measure/advice/test_hindsight_chance.py::test_public_awareness_a_public_exploit_forced_is_chance`
+      asserts forced awareness stays chance after an own-terms end,
+      `test/measure/advice/test_hindsight_chance.py::test_publication_after_an_embargo_ended_on_its_own_terms_is_graded`
+      asserts the publication is graded after an end at its end time and after
+      a fix was ready, and
+      `test/measure/advice/test_hindsight_chance.py::test_the_vul_becoming_public_where_the_embargo_ended_is_graded_so`
+      asserts the same when the end and the publication share one entry.
+    stories:
+    - story_2026_105
+  - id: SHD-09-016
+    priority: MUST
+    kind: project
+    statement: >-
+      An entry that changes only a participant's embargo consent MUST be marked
+      not graded.
+    rationale: >-
+      The case advice weighs no consent, such as an answer to an embargo
+      invitation, so it has no option to grade the entry by.
+    verification: >-
+      `test/measure/advice/test_hindsight.py::test_a_step_that_changes_only_consent_is_not_graded_and_reads_no_advice`
+      asserts the mark and its note, and
+      `test/measure/advice/test_hindsight.py::test_a_consent_change_beside_a_graded_change_is_graded_by_the_other`
+      asserts a consent change beside another change is graded by the other.
+    stories:
+    - story_2026_105
+  - id: SHD-09-017
+    priority: MUST
+    kind: project
+    statement: >-
+      An entry whose change no single option of the case advice makes MUST be
+      marked not graded, unless SHD-09-012, SHD-09-013 or SHD-09-014 marks it
+      chance.
+    rationale: >-
+      With no option to compare, any grade would be a guess.
+    see_also:
+    - spec_id: SHD-09-012
+      reason: >-
+        A chance rule that takes precedence over this one.
+    - spec_id: SHD-09-013
+      reason: >-
+        A chance rule that takes precedence over this one.
+    - spec_id: SHD-09-014
+      reason: >-
+        A chance rule that takes precedence over this one.
+    verification: >-
+      `test/measure/advice/test_hindsight.py::test_a_change_no_listed_option_makes_is_not_graded`
+      asserts the mark and its note.
+    stories:
+    - story_2026_105
+  - id: SHD-09-018
+    priority: MUST
+    kind: project
+    statement: >-
+      A step that takes an option with no band MUST be marked not graded,
+      unless SHD-09-009 marks it neutral or SHD-09-012, SHD-09-013 or
+      SHD-09-014 marks it chance.
+    rationale: >-
+      An option with no band has no place in the bands to grade it from.
+    see_also:
+    - spec_id: SHD-09-009
+      reason: >-
+        An option that keeps every state has no band but is neutral.
+    - spec_id: SHD-09-012
+      reason: >-
+        A chance event has no band but is chance.
+    - spec_id: SHD-09-013
+      reason: >-
+        A chance rule that takes precedence over this one.
+    - spec_id: SHD-09-014
+      reason: >-
+        A chance rule that takes precedence over this one.
+    verification: >-
+      `test/measure/advice/test_hindsight.py::test_an_option_with_no_band_is_not_graded_and_says_why`
+      asserts the mark.
+    stories:
+    - story_2026_105
+  - id: SHD-09-019
+    priority: MUST
+    kind: project
+    statement: >-
+      An entry that changes a state the case advice weighs, with no case advice
+      open before it, MUST be marked not graded. SHD-09-012, SHD-09-013 and
+      SHD-09-014 take precedence.
+    rationale: >-
+      No advice is open before the case's first entry, nor after a gap in the
+      ledger, such as a missing entry. A grade there would rest on nothing. An
+      entry that changes no such state is neutral or not graded without any
+      advice (SHD-09-010, SHD-09-016).
+    see_also:
+    - spec_id: SHD-09-012
+      reason: >-
+        A chance rule that takes precedence over this one.
+    - spec_id: SHD-09-013
+      reason: >-
+        A chance rule that takes precedence over this one.
+    - spec_id: SHD-09-014
+      reason: >-
+        A chance rule that takes precedence over this one.
+    verification: >-
+      `test/measure/advice/test_hindsight.py::test_the_first_entry_has_no_advice_to_be_graded_by`
+      and
+      `test/measure/advice/test_hindsight.py::test_an_entry_after_a_missing_entry_has_no_advice_to_be_graded_by`
+      assert the mark at the first entry and after a missing entry, and
+      `test/measure/advice/test_hindsight.py::test_the_gap_reason_names_every_hole`
+      asserts the note names each gap.
+    stories:
+    - story_2026_105
+  - id: SHD-09-020
+    priority: MUST
+    kind: project
+    statement: >-
+      An entry graded by its embargo change (SHD-09-003) MUST be marked not
+      graded when that change leaves the embargo register with no EM state.
+    see_also:
+    - spec_id: SHD-09-003
+      reason: >-
+        Decides when an entry is graded by its embargo change.
+    rationale: >-
+      With no EM state after the entry, no embargo option can be the step it
+      took.
+    verification: >-
+      `test/measure/advice/test_hindsight.py::test_an_entry_that_breaks_the_embargo_register_says_so`
+      asserts the mark and its note.
+    stories:
+    - story_2026_105
+  - id: SHD-09-021
+    priority: MUST
+    kind: project
+    statement: >-
+      A chance or not-graded line MUST say why it grades nothing.
+    rationale: >-
+      A line that grades nothing gives the Auditor no option to read, so the
+      reason is all it tells.
+    verification: >-
+      `test/measure/advice/test_hindsight.py::test_a_mark_that_does_not_fit_its_kind_is_refused`
+      asserts a mark with no option and no reason is refused,
+      `test/measure/advice/test_hindsight.py::test_an_option_with_no_band_is_not_graded_and_says_why`
+      asserts a no-band line names why the option has no band,
+      `test/shadow/dashboard/view/test_marks.py::test_a_line_that_is_not_graded_says_why`
+      asserts the page shows the reason, and
+      `test/shadow/dashboard/page/test_narrative.py::test_each_narrative_line_carries_its_hindsight_mark_in_its_shade`
+      asserts every chance and not-graded line of a recorded case has a note.
+    stories:
+    - story_2026_105
+  - id: SHD-09-022
+    priority: MUST
+    kind: project
+    statement: >-
+      A best, good or sub-optimal mark MUST take the shade its option's layer
+      has on its band's legend.
+    rationale: >-
+      The shade ties the mark to the band legend of SHD-03-003, so the Auditor
+      reads a line's layer as the bands show it.
+    relationships:
+    - rel_type: uses_definition
+      spec_id: SHD-03-003
+    verification: >-
+      `test/shadow/dashboard/view/test_marks.py::test_a_shaded_mark_takes_its_layers_shade_on_its_bands_legend`
+      asserts the shade, and
+      `test/shadow/dashboard/page/test_narrative.py::test_each_narrative_line_carries_its_hindsight_mark_in_its_shade`
+      asserts only those marks' cells are shaded, each from a band legend.
+    stories:
+    - story_2026_105
+  - id: SHD-09-023
+    priority: MUST
+    kind: project
+    statement: >-
+      Each hindsight mark MUST have an icon of its own shape.
+    rationale: >-
+      An analyst who cannot tell the shades apart can still tell the marks
+      apart.
+    verification: >-
+      `test/shadow/dashboard/view/test_marks.py::test_every_hindsight_mark_has_an_icon_of_its_own_shape`
+      asserts seven distinct icons.
+    stories:
+    - story_2026_105
+- id: SHD-10
+  title: Point-in-Time View
+  specs:
+  - id: SHD-10-001
+    priority: MUST
+    kind: project
+    statement: >-
+      At a picked case narrative line, the case shadow tool MUST work out the
+      scoreboard only from the entries up to and including that line's.
+    rationale: >-
+      An Auditor checks what the participants could see when they chose. A
+      scoreboard that read a later entry would show options that were not
+      open then.
+    verification: >-
+      `test/shadow/dashboard/page/test_points.py::test_picking_a_narrative_line_shows_the_case_just_after_it`
+      asserts the scoreboard at a picked line equals that of a reading cut
+      after it,
+      `test/shadow/dashboard/page/test_points.py::test_the_state_maps_and_band_legends_follow_the_picked_point`
+      asserts the state maps and band legends follow the pick, and
+      `test/shadow/test_analysis.py::test_a_point_reads_its_prefix_and_keeps_the_whole_readings_names`
+      asserts a point reads its prefix alone.
+    stories:
+    - story_2026_105
+  - id: SHD-10-002
+    priority: MUST
+    kind: project
+    statement: >-
+      At a picked case narrative line, the case narrative MUST still list every
+      ledger entry of the reading.
+    rationale: >-
+      The Auditor picks the next point from the narrative, so it must not
+      shrink to the picked point.
+    verification: >-
+      `test/shadow/dashboard/page/test_points.py::test_picking_a_narrative_line_shows_the_case_just_after_it`
+      asserts the narrative keeps one row per entry at a picked line.
+    stories:
+    - story_2026_105
+  - id: SHD-10-003
+    priority: MUST
+    kind: project
+    statement: >-
+      At a picked case narrative line, the case shadow tool MUST show a note
+      that names the picked entry.
+    rationale: >-
+      Without the note, a scoreboard at an earlier point reads as the case as
+      it stands now.
+    verification: >-
+      `test/shadow/dashboard/view/test_points.py::test_the_point_note_names_the_entry_and_how_many_entries_it_reads`
+      asserts the note's text, and
+      `test/shadow/dashboard/page/test_points.py::test_picking_now_shows_where_the_case_stands_again`
+      asserts the page shows it at a pick and drops it at Now.
+    stories:
+    - story_2026_105
+  - id: SHD-10-004
+    priority: MUST
+    kind: project
+    statement: >-
+      Picking a point in one case MUST drop the pick kept for any other case.
+    rationale: >-
+      The tool keeps one pick at a time, so a pick never follows the analyst
+      into a case where it was not made.
+    verification: >-
+      `test/shadow/dashboard/page/test_points.py::test_the_tool_keeps_one_pick_and_a_pick_in_another_case_drops_it`
+      asserts a pick in a second case leaves the first case at Now.
+    stories:
+    - story_2026_105
+  - id: SHD-10-005
+    priority: MUST
+    kind: project
+    statement: >-
+      Viewing another case without picking a point in it MUST keep the first
+      case's pick, so the first case shows it again on return.
+    rationale: >-
+      An Auditor may look at another case and come back to the point they were
+      reading.
+    verification: >-
+      `test/shadow/dashboard/page/test_points.py::test_the_tool_keeps_one_pick_and_a_pick_in_another_case_drops_it`
+      asserts the other case shows Now and the first shows its pick again, and
+      `test/shadow/dashboard/page/test_points.py::test_a_pick_this_reading_cannot_show_leaves_the_case_as_it_stands`
+      asserts a pick of another case is kept.
+    stories:
+    - story_2026_105
+  - id: SHD-10-006
+    priority: MUST
+    kind: project
+    statement: >-
+      Choosing another source MUST drop the pick.
+    rationale: >-
+      A case read from one source is never shown under another, nor at a
+      point picked in it.
+    verification: >-
+      `test/shadow/dashboard/test_source_menu.py::test_switching_sources_drops_the_case_and_its_kept_reading`
+      asserts a source switch drops the kept pick.
+    stories:
+    - story_2026_105
+  - id: SHD-10-007
+    priority: MUST
+    kind: project
+    statement: >-
+      Picking Now MUST drop the pick.
+    rationale: >-
+      The analyst needs one step back to where the case stands.
+    verification: >-
+      `test/shadow/dashboard/page/test_points.py::test_picking_now_shows_where_the_case_stands_again`
+      asserts the pick is dropped.
+    stories:
+    - story_2026_105
+  - id: SHD-10-008
+    priority: MUST
+    kind: project
+    statement: >-
+      A point before a missing ledger entry MUST have a standing with no gap,
+      even when the whole reading's standing has one.
+    rationale: >-
+      The entries before a gap are complete, so the case as it stood then can
+      be measured, and the Auditor can still replay the case up to the gap.
+    verification: >-
+      `test/shadow/test_analysis.py::test_a_prefix_before_a_hole_has_a_standing_and_one_past_it_has_none`
+      asserts a standing with no gap before the gap, and a gap in the standing
+      past it and in the whole reading's.
+    stories:
+    - story_2026_105
+  - id: SHD-10-009
+    priority: MUST
+    kind: project
+    statement: >-
+      With no pick kept for the case, the scoreboard MUST show the case at its
+      last ledger entry.
+    rationale: >-
+      Where the case stands now is the view an analyst opens a case to see; an
+      earlier point is shown only on request.
+    verification: >-
+      `test/shadow/dashboard/page/test_points.py::test_picking_now_shows_where_the_case_stands_again`
+      asserts the scoreboard before any pick is the one a reading of every
+      entry shows, and that Now shows it again, and
+      `test/shadow/dashboard/page/test_points.py::test_a_pick_this_reading_cannot_show_leaves_the_case_as_it_stands`
+      asserts a case with no pick of its own shows that scoreboard.
+    stories:
+    - story_2026_105

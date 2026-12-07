@@ -43,6 +43,7 @@ The `demo` service in `docker/docker-compose.yml` sets it to the server's own AP
 
 ```shell
 cd docker
+cp .env.example .env  # once: the .env file names the Compose project
 docker compose up api-dev demo
 ```
 
