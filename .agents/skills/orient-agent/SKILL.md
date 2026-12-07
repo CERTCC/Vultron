@@ -26,6 +26,7 @@ From the session's launch directory, run
 `bash .agents/skills/shared/merged-checkout.sh`. When it prints a report (its
 branch's PR has merged and its tree is clean), pass the report and its
 recommendation to the user. The user switches the branch; you keep it as it is.
+Exit 2 says why the check could not run: tell the user, and go on.
 The editor checks every file against this checkout, so a merged branch left
 here produces false diagnostics (#7060).
 

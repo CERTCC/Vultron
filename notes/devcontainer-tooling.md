@@ -7,7 +7,7 @@ description: >
   run under `uv run`, why the image exports no `PYTHONPATH` and what to do in
   a container built before that fix, the `UV_NO_SYNC=1`
   workaround for a root-owned venv, why an editor diagnostic on another
-  worktree's file is unverified until `pyright` runs there, running `ruff`
+  worktree's file is unverified until `pyright-changed` runs there, running `ruff`
   bare, why every heavy local
   check goes through the per-host `run-heavy.py` lock and where its slots file
   lives, the hanging

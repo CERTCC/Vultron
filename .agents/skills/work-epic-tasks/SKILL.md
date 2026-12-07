@@ -102,20 +102,24 @@ step 6's release.
 
 Then move into your own worktree on `origin/main`, and run every later step
 from it (never `git worktree prune`). The launch checkout keeps whatever
-branch it had at launch, which may have merged long ago:
+branch it had at launch, which may have merged long ago. Note its absolute
+path first as `<LAUNCH>`: the status file stays under it.
 
 ```bash
+git rev-parse --show-toplevel   # <LAUNCH>
 git fetch origin main
 git worktree add --detach /tmp/wt-epic-<EPIC> origin/main
 ```
 
 A resumed run whose worktree still exists syncs it as in step 4 instead. Enter
 it with the harness's `EnterWorktree` tool (`path: /tmp/wt-epic-<EPIC>`).
-Without that tool, start every command with `cd /tmp/wt-epic-<EPIC> &&`.
+If the tool is missing or refuses the path, start every command with
+`cd /tmp/wt-epic-<EPIC> &&`.
 
 ### 4. Execute
 
-Write the status file, then run up to the agent cap at once. Per task:
+Write the status file (`<LAUNCH>/.claude/work-epic-<EPIC>.json`), then run up
+to the agent cap at once. Per task:
 
 1. Create `/tmp/wt-<issue>` from `origin/main` (never `git worktree prune`).
 2. Spawn the build agent in that worktree. A Task gets

@@ -21,13 +21,15 @@ files against that code and two false diagnostics reached the maintainer
 
 from __future__ import annotations
 
-import os
+import json
+import shutil
 import subprocess
 from pathlib import Path
 
 import pytest
 
 from test.metadata._agent_docs import skill_steps
+from test.metadata._script_sandbox import commit, git, run_script
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 SKILLS = REPO_ROOT / ".agents" / "skills"
@@ -54,6 +56,8 @@ class TestTheOrchestratorWorksFromItsOwnWorktree:
         assert f"`EnterWorktree` tool (`path: {OWN}`)" in step
         assert "run every later step from it" in step
         assert "never `git worktree prune`" in step
+        assert "A resumed run whose worktree still exists syncs it" in step
+        assert "<LAUNCH>" in step
 
     def test_step_4_brings_it_to_main_after_each_merge(self) -> None:
         step = _steps()["4"]
@@ -65,13 +69,15 @@ class TestTheOrchestratorWorksFromItsOwnWorktree:
     def test_step_6_leaves_and_removes_it(self) -> None:
         step = _steps()["6"]
         assert "`ExitWorktree` with `keep`" in step
+        assert f"`git worktree remove {OWN}`" in step
         assert step.index("release-epic.sh") < step.index("ExitWorktree")
 
     def test_the_reference_names_its_commands(self) -> None:
         ref = _flat((EPIC_RUN / "REFERENCE.md").read_text(encoding="utf-8"))
         assert f"Your own worktree, `{OWN}`" in ref
         assert "`git checkout --detach origin/main`" in ref
-        assert "in the session's launch checkout" in ref
+        assert "`<LAUNCH>/.claude/work-epic-<EPIC>.json`" in ref
+        assert "`<LAUNCH>/.claude/work-epic-<EPIC>.json`" in _steps()["4"]
 
 
 class TestAnEditorDiagnosticIsUnverifiedUntilPyrightRuns:
@@ -100,88 +106,96 @@ def test_orient_agent_runs_the_merged_checkout_report() -> None:
     assert "The user switches the branch" in step0
 
 
-def _git(*args: str, cwd: Path) -> None:
-    subprocess.run(
-        ["git", "-c", "user.email=t@t", "-c", "user.name=t", *args],
-        cwd=cwd,
-        check=True,
-        capture_output=True,
-    )
+BRANCH = "plan/1-done"
+PR = "https://github.com/CERTCC/Vultron/pull/1"
+SCRIPT_NAME = SCRIPT.name
+
+needs_jq = pytest.mark.skipif(
+    shutil.which("jq") is None, reason="the stand-in gh applies --jq with jq"
+)
 
 
 class Checkout:
-    """A clone whose ``gh`` answers the merged-PR lookup from a fixed reply."""
+    """A clone of a bare origin, on a branch, with a stand-in ``gh``."""
 
     def __init__(self, root: Path) -> None:
         self.root = root
+        self.origin = root / "origin.git"
         self.work = root / "work"
-        origin = root / "origin.git"
-        _git("init", "-q", "--bare", "-b", "main", str(origin), cwd=root)
-        _git("init", "-q", "-b", "main", str(self.work), cwd=root)
-        (self.work / "README").write_text("x")
-        _git("add", "-A", cwd=self.work)
-        _git("commit", "-qm", "base", cwd=self.work)
-        _git("remote", "add", "origin", str(origin), cwd=self.work)
-        _git("push", "-q", "origin", "main", cwd=self.work)
-        _git("fetch", "-q", "origin", cwd=self.work)
-        self.bin = root / "bin"
-        self.bin.mkdir()
-        self.answer("")
+        git(root, "init", "-q", "--bare", "-b", "main", str(self.origin))
+        git(root, "init", "-q", "-b", "main", str(self.work))
+        commit(self.work, "README", "x", "base")
+        git(self.work, "remote", "add", "origin", str(self.origin))
+        git(self.work, "push", "-q", "origin", "main")
+        git(self.work, "fetch", "-q", "origin")
+        git(self.work, "switch", "-q", "-c", BRANCH)
+        commit(self.work, "done", "y", "the merged work")
+        self.prs: list[dict[str, str]] = [
+            {"url": PR, "headRefOid": git(self.work, "rev-parse", "HEAD")}
+        ]
+        self.gh_fails = False
 
-    def answer(self, url: str, *, fail: bool = False) -> None:
-        """Make ``gh pr list`` print *url* (the merged PR), or fail."""
-        body = "exit 1" if fail else f"printf '%s' '{url}'"
-        gh = self.bin / "gh"
-        gh.write_text(f"#!/bin/sh\n{body}\n")
-        gh.chmod(0o755)
+    def advance_main(self) -> None:
+        """Land one commit on origin's ``main`` from another clone."""
+        other = self.root / "other"
+        git(self.root, "clone", "-q", str(self.origin), str(other))
+        commit(other, "later", "z", "later on main")
+        git(other, "push", "-q", "origin", "main")
 
     def run(self) -> subprocess.CompletedProcess[str]:
-        env = {
-            **os.environ,
-            "PATH": f"{self.bin}{os.pathsep}{os.environ['PATH']}",
+        rule: dict[str, object] = {
+            "match": ["pr list", "--head", BRANCH, "--state merged"],
+            "stdout": json.dumps(self.prs),
         }
-        return subprocess.run(
-            ["bash", str(SCRIPT)],
-            cwd=self.work,
-            env=env,
-            capture_output=True,
-            text=True,
-            check=False,
-        )
+        if self.gh_fails:
+            rule["exit"] = 1
+        return run_script(self.root, SCRIPT_NAME, cwd=self.work, rules=[rule])
 
-
-PR = "https://github.com/CERTCC/Vultron/pull/1"
+    def head_branch(self) -> str:
+        return git(self.work, "symbolic-ref", "--short", "HEAD")
 
 
 @pytest.fixture
 def checkout(tmp_path: Path) -> Checkout:
-    box = Checkout(tmp_path)
-    _git("switch", "-q", "-c", "plan/1-done", cwd=box.work)
-    box.answer(PR)
-    return box
+    return Checkout(tmp_path)
 
 
+@needs_jq
 class TestMergedCheckoutReport:
     def test_a_clean_checkout_on_a_merged_branch_is_reported(
         self, checkout: Checkout
     ) -> None:
         result = checkout.run()
         assert result.returncode == 0, result.stderr
-        assert f"is on plan/1-done, whose PR {PR} has merged" in result.stdout
+        assert f"is on {BRANCH}, whose PR {PR} has merged" in result.stdout
+        assert "0 commits behind origin/main" in result.stdout
         assert "switch main" in result.stdout
+
+    def test_the_behind_count_is_read_after_a_fetch(
+        self, checkout: Checkout
+    ) -> None:
+        checkout.advance_main()
+        assert "1 commits behind origin/main" in checkout.run().stdout
+
+    def test_an_unreadable_count_prints_a_question_mark(
+        self, checkout: Checkout
+    ) -> None:
+        git(checkout.work, "remote", "remove", "origin")
+        assert "? commits behind origin/main" in checkout.run().stdout
 
     def test_it_reports_and_leaves_the_branch_checked_out(
         self, checkout: Checkout
     ) -> None:
         checkout.run()
-        head = subprocess.run(
-            ["git", "symbolic-ref", "--short", "HEAD"],
-            cwd=checkout.work,
-            capture_output=True,
-            text=True,
-            check=True,
-        ).stdout.strip()
-        assert head == "plan/1-done"
+        assert checkout.head_branch() == BRANCH
+
+    def test_a_merged_pr_on_another_commit_is_not_this_branch(
+        self, checkout: Checkout
+    ) -> None:
+        # A reused branch name, or a fork's PR of the same name, merged a
+        # different head commit.
+        checkout.prs = [{"url": PR, "headRefOid": "0" * 40}]
+        assert checkout.run().stdout == ""
 
     def test_local_changes_keep_it_silent(self, checkout: Checkout) -> None:
         (checkout.work / "README").write_text("edited")
@@ -190,35 +204,44 @@ class TestMergedCheckoutReport:
     def test_a_branch_with_no_merged_pr_is_silent(
         self, checkout: Checkout
     ) -> None:
-        checkout.answer("")
+        checkout.prs = []
         assert checkout.run().stdout == ""
 
     def test_main_is_silent(self, checkout: Checkout) -> None:
-        _git("switch", "-q", "main", cwd=checkout.work)
+        git(checkout.work, "switch", "-q", "main")
         assert checkout.run().stdout == ""
 
     def test_a_detached_head_is_silent(self, checkout: Checkout) -> None:
-        _git("checkout", "-q", "--detach", "origin/main", cwd=checkout.work)
+        git(checkout.work, "checkout", "-q", "--detach", "origin/main")
         assert checkout.run().stdout == ""
 
     def test_a_failed_lookup_exits_2_with_its_reason(
         self, checkout: Checkout
     ) -> None:
-        checkout.answer("", fail=True)
+        checkout.gh_fails = True
         result = checkout.run()
         assert result.returncode == 2
-        assert "could not look up merged PRs for plan/1-done" in result.stderr
+        assert f"could not look up merged PRs for {BRANCH}" in result.stderr
+        assert result.stdout == ""
+
+    def test_a_failed_git_status_exits_2(self, checkout: Checkout) -> None:
+        # A corrupt index makes `git status` fail; it must not read as clean.
+        (checkout.work / ".git" / "index").write_bytes(b"not an index")
+        result = checkout.run()
+        assert result.returncode == 2
+        assert "git status failed" in result.stderr
         assert result.stdout == ""
 
 
 def test_outside_a_checkout_it_exits_2(tmp_path: Path) -> None:
-    result = subprocess.run(
-        ["bash", str(SCRIPT)],
-        cwd=tmp_path,
-        env={**os.environ, "GIT_CEILING_DIRECTORIES": str(tmp_path.parent)},
-        capture_output=True,
-        text=True,
-        check=False,
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    result = run_script(
+        tmp_path,
+        SCRIPT_NAME,
+        cwd=outside,
+        rules=[],
+        env={"GIT_CEILING_DIRECTORIES": str(tmp_path)},
     )
     assert result.returncode == 2
     assert "not a git checkout" in result.stderr
