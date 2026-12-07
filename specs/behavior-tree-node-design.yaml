@@ -1177,12 +1177,14 @@ groups:
     - order: 2
       actor: write_node
       action: >-
-        If target == current, proceed (status confirmation). If
+        If target == current, proceed (status confirmation), except a restated
+        RM.CLOSED (CM-04-007), which returns Status.FAILURE. If
         is_valid_*_transition(current, target) is True, proceed. Otherwise
         return Status.FAILURE with a feedback_message identifying the illegal
         source→target pair.
-      expected: Only valid forward transitions or same-state writes reach the
-        DataLayer persist step; invalid jumps return FAILURE.
+      expected: Only valid forward transitions or same-state writes other than a
+        restated RM.CLOSED reach the DataLayer persist step; invalid jumps return
+        FAILURE.
     postconditions:
     - description: No ParticipantStatus record with an illegal state jump is persisted
     verification: >-
