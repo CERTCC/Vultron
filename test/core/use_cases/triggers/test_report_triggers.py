@@ -24,6 +24,7 @@ execute() path against a real in-memory DataLayer and asserts:
   3. the documented failure modes the use case is documented to raise.
 """
 
+import logging
 from collections.abc import Iterator
 from datetime import datetime, timedelta
 from typing import Any, cast
@@ -71,6 +72,7 @@ from vultron.core.use_cases.triggers.requests import (
 )
 from vultron.enums.roles import CVDRole
 from vultron.errors import (
+    VultronBTInternalError,
     VultronInvalidStateTransitionError,
     VultronNotFoundError,
     VultronValidationError,
@@ -1041,13 +1043,17 @@ class TestSvcSubmitReportUseCase:
 
     # --- AC-3: failure modes -----------------------------------------------
 
+    @pytest.mark.spec("BT-15-001")
+    @pytest.mark.spec("BT-25-009")
     def test_submit_report_raises_when_actor_not_found(self) -> None:
-        """VultronNotFoundError raised when actor_id is unknown."""
+        """VultronNotFoundError raised when actor_id is unknown, and nothing
+        is stored: the tree writes only after its actor lookup."""
         request = SubmitReportTriggerRequest(
             actor_id="urn:uuid:no-such-actor",
             report_name="CVE-TEST",
             report_content="content",
             recipient_id=self.vendor.id_,
+            proposed_embargo_end_time=days_from_now(10),
         )
         with pytest.raises(VultronNotFoundError):
             run_in_act(
@@ -1058,6 +1064,42 @@ class TestSvcSubmitReportUseCase:
                     clock=SystemClock(),
                 )
             )
+
+        for kind in ("VulnerabilityReport", "ReportCaseLink", "EmbargoEvent"):
+            assert list(self.dl.list_objects(kind)) == [], kind
+        assert self.dl.outbox_list() == []
+
+    @pytest.mark.spec("CLP-07-016")
+    def test_an_offer_that_cannot_be_queued_keeps_no_report(self) -> None:
+        """The report, its link and its terms commit with the Offer, in one
+        transaction, so a failed Offer leaves none of them (ADR-0146)."""
+
+        class _Failing(TriggerActivityAdapter):
+            def submit_report(
+                self, *args: Any, **kwargs: Any
+            ) -> tuple[str, str]:
+                raise RuntimeError("offer factory down")
+
+        request = SubmitReportTriggerRequest(
+            actor_id=self.finder.id_,
+            report_name="CVE-TEST",
+            report_content="content",
+            recipient_id=self.vendor.id_,
+            proposed_embargo_end_time=days_from_now(10),
+        )
+        with pytest.raises(VultronBTInternalError, match="offer factory down"):
+            run_in_act(
+                SvcSubmitReportUseCase(
+                    self.dl,
+                    request,
+                    trigger_activity=_Failing(self.dl),
+                    clock=SystemClock(),
+                )
+            )
+
+        for kind in ("VulnerabilityReport", "ReportCaseLink", "EmbargoEvent"):
+            assert list(self.dl.list_objects(kind)) == [], kind
+        assert self.dl.outbox_list() == []
 
     def test_submit_report_requires_trigger_activity_port(self) -> None:
         """RuntimeError raised when trigger_activity port is not supplied."""
@@ -1171,6 +1213,34 @@ class TestSubmitReportProposedEmbargo:
 
         assert "proposedEmbargo" not in offer
         assert list(self.dl.list_objects("EmbargoEvent")) == []
+
+    @pytest.mark.spec("EP-04-004")
+    def test_the_proposal_is_logged_once_the_act_commits(
+        self, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        with caplog.at_level(
+            logging.INFO, logger="vultron.core.use_cases.triggers.report"
+        ):
+            offer = self._submit(proposed_embargo_end_time=days_from_now(10))
+        assert offer.offer is not None
+
+        proposed_id = offer.offer["proposedEmbargo"]["id"]
+        lines = [r.getMessage() for r in caplog.records]
+        assert any(
+            "proposes embargo" in m and proposed_id in m for m in lines
+        ), lines
+
+    def test_no_terms_logs_no_proposal(
+        self, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        with caplog.at_level(
+            logging.INFO, logger="vultron.core.use_cases.triggers.report"
+        ):
+            self._submit()
+
+        lines = [r.getMessage() for r in caplog.records]
+        assert any("Offering report" in m for m in lines), lines
+        assert not any("proposes embargo" in m for m in lines), lines
 
     def test_a_naive_end_is_refused_at_the_request(self) -> None:
         with pytest.raises(ValidationError, match="must be timezone-aware"):

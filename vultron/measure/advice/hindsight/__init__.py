@@ -26,13 +26,18 @@ that makes the same change, and grades that move by its band and layer:
   keeps every state, which is advice, not a step;
 * **bad**: unhelpful with some vendor's part negative.
 
+An entry that changes no state, such as a note, is also **neutral**: its
+shift is zero.
+
 Two marks grade nothing.  **Chance** marks an event no participant chooses,
 whatever the advice: an exploit made public or attacks observed (X, A), and
 the public becoming aware of the vul, unless an embargo ended on its own
-terms before it.  **Not a move** marks every other entry: one that changes
-no state the advice weighs, such as a note or a consent answer (PEC moves
-are not advised yet), one whose change no advised move makes, one whose move
-has no band, and an entry with no advice before it.
+terms before it.  **Not graded** marks every other state change: one that
+changes only a participant's embargo consent, which the advice does not
+weigh, one whose change no single listed option makes, one whose option has
+no band, and one with no advice open before it, at the case's first entry
+or after a gap in the ledger.  Every line has a mark, and every line that
+grades nothing gives its reason.
 
 The case public state P means the public is aware the vul exists, not that
 anyone published: a public exploit forces it, and so may a leak.  The ledger
@@ -69,9 +74,12 @@ here:
 from vultron.measure.advice.hindsight.chance import (
     embargo_ended_on_own_terms,
 )
-from vultron.measure.advice.hindsight.grade import hindsight_mark
+from vultron.measure.advice.hindsight.grade import (
+    consent_entries,
+    hindsight_mark,
+)
 from vultron.measure.advice.hindsight.mark import (
-    ADVICE_GAP,
+    CONSENT_ONLY,
     DID_AS_WELL,
     FORCED_BY_EXPLOIT,
     GRADED,
@@ -84,6 +92,7 @@ from vultron.measure.advice.hindsight.mark import (
     UNLISTED_CHANCE,
     HindsightMark,
     NarrativeMark,
+    advice_gap,
     no_band,
 )
 from vultron.measure.advice.hindsight.taken import (
@@ -94,7 +103,7 @@ from vultron.measure.advice.hindsight.taken import (
 )
 
 __all__ = [
-    "ADVICE_GAP",
+    "CONSENT_ONLY",
     "DID_AS_WELL",
     "FORCED_BY_EXPLOIT",
     "GRADED",
@@ -108,6 +117,8 @@ __all__ = [
     "UNLISTED_CHANCE",
     "HindsightMark",
     "NarrativeMark",
+    "advice_gap",
+    "consent_entries",
     "embargo_ended_on_own_terms",
     "hindsight_mark",
     "no_band",

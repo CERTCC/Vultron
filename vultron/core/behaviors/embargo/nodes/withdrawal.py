@@ -44,8 +44,10 @@ Each check calls the shared predicates in
 refusal also calls, so the guard and the write cannot drift.
 """
 
+import py_trees
 from py_trees.common import Status
 
+from vultron.core.behaviors.case_id_scope import with_case_id
 from vultron.core.behaviors.embargo.decided_entries import (
     EmbargoDecision,
     decide_embargo_act,
@@ -54,7 +56,7 @@ from vultron.core.behaviors.embargo.nodes.answer_record import (
     EmbargoDecisionAppliesNode,
 )
 from vultron.core.behaviors.embargo.nodes.lifecycle import (
-    _EmbargoLifecycleNode,
+    _CaseEmbargoLifecycleNode,
 )
 from vultron.core.behaviors.embargo.nodes.proposal import (
     _RecordReceivedConsentNode,
@@ -246,17 +248,17 @@ class EmbargoWithdrawalAppliesNode(EmbargoDecisionAppliesNode):
     Runs :func:`decide_withdrawal` and writes nothing, so a Leave the
     lifecycle would refuse, or whose row entries would not apply, is refused
     before the guarded commit (ADR-0122: for a received act the trial runs
-    among its guards).  A decision fault raises.
+    among its guards).  A decision fault raises.  The case is read from
+    ``/case_id`` (BTND-01-008).
     """
 
     def __init__(
         self,
-        case_id: str,
         embargo_id: str,
         withdrawing_actor_id: str,
         name: str | None = None,
     ) -> None:
-        super().__init__(case_id, name=name)
+        super().__init__(name=name)
         self.embargo_id = embargo_id
         self.withdrawing_actor_id = withdrawing_actor_id
 
@@ -277,18 +279,20 @@ class EmbargoWithdrawalAppliesNode(EmbargoDecisionAppliesNode):
 
 def case_manager_admits_withdrawal_guard(
     case_id: str, embargo_id: str, withdrawing_actor_id: str
-) -> EmbargoWithdrawalAppliesNode:
+) -> py_trees.behaviour.Behaviour:
     """Precondition guard: at the CASE_MANAGER, the withdrawal applies.
 
     Bare, with no role gate of its own: the withdrawal tree declares the
     CASE_MANAGER path alone (HP-01-038), so the path stage has already
     refused every other receiver (HP-01-005).
     """
-    return EmbargoWithdrawalAppliesNode(
-        name="EmbargoWithdrawalApplies",
-        case_id=case_id,
-        embargo_id=embargo_id,
-        withdrawing_actor_id=withdrawing_actor_id,
+    return with_case_id(
+        EmbargoWithdrawalAppliesNode(
+            name="EmbargoWithdrawalApplies",
+            embargo_id=embargo_id,
+            withdrawing_actor_id=withdrawing_actor_id,
+        ),
+        case_id,
     )
 
 
@@ -309,16 +313,16 @@ class RecordParticipantWithdrawalNode(_RecordReceivedConsentNode):
     refuses the withdrawal or the case is not found.  The decision and the
     commit's trial run on the same store in one tick, so the trial cannot
     refuse what the decision wrote.  A failed commit raises (BT-14-001).
+    The case is read from ``/case_id`` and the embargo from ``/embargo_id``
+    (BTND-01-008).
     """
 
     def __init__(
         self,
-        case_id: str,
-        embargo_id: str,
         withdrawing_actor_id: str,
         name: str | None = None,
     ) -> None:
-        super().__init__(case_id=case_id, embargo_id=embargo_id, name=name)
+        super().__init__(name=name)
         self.withdrawing_actor_id = withdrawing_actor_id
 
     def _decide(self, actor_id: str) -> EmbargoDecision:
@@ -350,7 +354,7 @@ class RecordParticipantWithdrawalNode(_RecordReceivedConsentNode):
         return Status.SUCCESS
 
 
-class WithdrawEmbargoLifecycleNode(_EmbargoLifecycleNode):
+class WithdrawEmbargoLifecycleNode(_CaseEmbargoLifecycleNode):
     """Record the executing actor's own withdrawal (the trigger's manager arm).
 
     A CASE_MANAGER that is a signatory and not the case owner withdraws:
@@ -359,22 +363,9 @@ class WithdrawEmbargoLifecycleNode(_EmbargoLifecycleNode):
     each row it declines as its own ``Update(EmbargoConsent)`` entry, and
     applies them by copying (ADR-0124).  Any other participant sends the
     Leave to the CASE_MANAGER and writes nothing (EP-09-017).  Moves no
-    register entry (MSM-07-010).
+    register entry (MSM-07-010).  The case is read from ``/case_id`` and
+    the embargo from ``/embargo_id`` (BTND-01-008).
     """
-
-    def __init__(
-        self,
-        case_id: str,
-        embargo_id: str,
-        result_out: dict[str, object],
-        name: str | None = None,
-    ) -> None:
-        super().__init__(result_out=result_out, name=name)
-        self._case_id_value = case_id
-        self._embargo_id = embargo_id
-
-    def _case_id(self) -> str:
-        return self._case_id_value
 
     def _transition(
         self,

@@ -340,6 +340,7 @@ For embargo times, the measure connects the embargo register and the consent row
     The command fails with an error when a file is missing, when the files it is given hold no ledger entry, or when they do not hold the case it is asked for.
     The same walk gives the case narrative (`vultron/measure/history/narrative.py`), which the case shadow tool shows.
     The narrative has one line for each entry, with its two times, its actor, its object, its phrase, and each state that the entry changed.
+    The interval query (`vultron/measure/history/intervals.py`) gives the time between any two events of the history, as [Timing Metrics Within a Case](timing_metrics.md#computing-an-interval) describes.
     From the history, the measure layer builds one case-state sequence for each participant that has a vendor-awareness event (`vultron/measure/sequences/`).
     Each sequence holds that vendor's fix-path and deployment events and the case's public-state events, in log order, and must replay as a valid start of a case history.
     The model counts the public as aware once an exploit is published, and the vendor as aware once the public is.
@@ -352,24 +353,24 @@ For embargo times, the measure connects the embargo register and the consent row
     It gives each participant's report-management state, and each vendor's case state and score.
     It gives the case's embargo-management state, which it derives from the embargo register that the ledger's steps rebuild, and the case's public state.
     For each vendor, it marks each desideratum of the vendor's scope as met, broken or open.
-    The scope holds the twelve original desiderata, the report-handling desiderata and the embargo desiderata, with each group of equivalent desiderata once, the same list that move advice weighs.
+    The scope holds the twelve original desiderata, the report-handling desiderata and the embargo desiderata, with each group of equivalent desiderata once, the same list that case advice weighs.
     An original desideratum is met when every history that the vendor's sequence can still become meets it, and broken when none of them does.
     An extended desideratum is met when every end that the vendor's walk can still reach meets it or never enters its scope, and broken when none of them does.
     A desideratum that orders an event the case's source cannot observe is unknown instead, because the sequence cannot say whether that event happened.
     When the vendor's case stands in no state of the one-vendor model, its extended desiderata are not scored.
-    The record lists the moves that the state machines allow from each state, and names each move by its machine and its trigger.
-    Each move names the participant who can make it.
+    The record lists the steps that the state machines allow from each state, and names each step by its machine and its trigger.
+    Each step that a participant chooses names the participant who can take it.
     In the record, any participant can propose an embargo, and only the Case Owner can accept, reject or end one.
-    For each move that changes a state, the record gives each vendor's change in the expected outcome of each desideratum if that move came next (`vultron/measure/baselines/values.py`).
-    A move that is an unobservable event, or that changes a desideratum over one, gives the reason instead of a number.
+    For each step that changes a state, the record gives each vendor's change in the expected outcome of each desideratum if that step came next (`vultron/measure/baselines/values.py`).
+    A step that is an unobservable event, or that changes a desideratum over one, gives the reason instead of a number.
     A desideratum whose scope the case never enters counts as met.
-    A move that takes a desideratum's scope out of reach changes that desideratum by 0.
+    A step that takes a desideratum's scope out of reach changes that desideratum by 0.
     A vendor that the case has not yet notified, at RM Start, is a vendor of the record too, so its notice has a number.
-    A move that changes no state is listed as advice, with no number.
+    A step that changes no state is listed as advice, with no number.
     The record also lists the CVD actions that each vendor's case state makes possible (`vultron/core/states/cs_actions.py`).
     For example, before attacks are observed, the record lists monitoring for attacks.
     These actions change no state, so each one is advice, with no number.
-    The move advice puts each move that has a number in a band, as [Move Bands Against Pathology Cases](move_bands.md) describes (`vultron/measure/advice/`).
+    Case advice puts each open option that has a number in an option band, as [Option Bands Against Pathology Cases](option_bands.md) describes (`vultron/measure/advice/`).
     The record also gives the path-preference counts of [Reward Functions](reward_functions.md#the-path-preferences) (`vultron/measure/preferences/`).
     For each participant, the counts give the embargo Invites answered before their RSVP deadline, the Invites that timed out at the deadline, and the Invites that the case's close timed out before the deadline.
     For the case, the counts give the embargo revisions, and whether a negotiated embargo replaced the default embargo.

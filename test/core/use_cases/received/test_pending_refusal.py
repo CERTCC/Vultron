@@ -34,6 +34,8 @@ from test.support.objects import authored_at, make
 from test.support.received import received_event
 from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.adapters.driven.wire_render.as2 import As2WireRenderAdapter
+from vultron.core.behaviors.act_key_scope import with_act_keys
+from vultron.core.behaviors.act_keys import CASE_ID, INVITE_ID, SENDER_ID
 from vultron.core.behaviors.bridge import BTBridge
 from vultron.core.behaviors.embargo.nodes.pending_refusal import (
     ClosePendingEmbargoAskNode,
@@ -227,13 +229,17 @@ def test_the_close_node_succeeds_either_way_and_says_which(
     """The node decides nothing: it succeeds whoever sent the Reject, and its
     message says whether it closed the ask."""
     dl, case, proposal = _proposer_with_pending_proposal()
-    node = ClosePendingEmbargoAskNode(
-        case_id=case.id_,
-        invite_id=proposal.id_,
-        rejecting_actor_id=rejecting_actor_id,
+    node = ClosePendingEmbargoAskNode()
+    seeded = with_act_keys(
+        node,
+        {
+            CASE_ID: case.id_,
+            INVITE_ID: proposal.id_,
+            SENDER_ID: rejecting_actor_id,
+        },
     )
 
-    result = run_tree(BTBridge(datalayer=dl), tree=node, actor_id=_PROPOSER)
+    result = run_tree(BTBridge(datalayer=dl), tree=seeded, actor_id=_PROPOSER)
 
     assert result.status is Status.SUCCESS
     assert says in node.feedback_message

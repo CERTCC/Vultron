@@ -902,10 +902,11 @@ module or session keeps adds to every worker. To find the growth, run one
 process over the directory (`-n 0`) and read the resident set at the end of
 each module. Then give each cache that grows a scope that ends:
 
-- **A parsed tree lives for one test module.** The root `conftest.py` calls
-  `_corpus.release_trees()` when each module ends. A process-wide cache, a
-  module global or a `parametrize` value holds a path or a summary, never a
-  tree, because pytest keeps every parameter for the whole session.
+- **A parsed tree lives for one call.** The ratchet corpus keeps no tree
+  (TB-13-014, #6959). A process-wide cache, a module global or a `parametrize`
+  value holds a path or a summary, never a tree, because pytest keeps every
+  parameter for the whole session; see
+  [architecture-ratchet-corpus](architecture-ratchet-corpus.md).
 - **State the scope and the reason** in the cache's docstring or comment, so
   that the next author does not widen it again.
 

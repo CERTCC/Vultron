@@ -66,7 +66,6 @@ from vultron.core.behaviors.case.nodes.suggest_actor.accept_offer import (
     EmitRejectCaseParticipantOfferNode,
 )
 from vultron.core.behaviors.sender.send_tree import sender_side_bt
-from vultron.core.models.ledger_position import LedgerPosition
 
 logger = logging.getLogger(__name__)
 
@@ -105,8 +104,12 @@ def case_manager_invite_actor_trigger_bt(
     :func:`~vultron.core.behaviors.case.nodes.owner_invite_stub.owner_decided_stub_invite`
     the CASE_MANAGER runs on another Owner's Invite.  The Invite, its ledger
     entry and the inert participant's are one act (CLP-07-015, ADR-0146).
-    The caller seeds ``/case_id`` and ``/invitee_id`` with the values it
-    resolved (:func:`~vultron.core.behaviors.act_key_scope.with_act_keys`).
+    The nodes read ``/case_id``, ``/invitee_id`` and, when the Invite
+    carries them, ``/report_statements``: the direct-invite trigger seeds the
+    case for this subtree
+    (:func:`~vultron.core.behaviors.act_key_scope.with_act_keys`), the
+    runner seeds the invitee, and its report-statements lookup publishes the
+    statements (BT-25-009).
 
     Args:
         offered_roles: The roles the Owner named; never empty (CM-11-019).
@@ -198,19 +201,19 @@ def full_case_invite_reply_trigger_bt(
         | EmitRejectFullCaseInviteNode
     ],
     invite_id: str,
-    position: LedgerPosition,
     captured: dict | None = None,
 ) -> py_trees.behaviour.Behaviour:
     """Return the trigger-side BT for a reply to the full-case Invite.
 
     Emits the reply (RV, RI or RC, by *emit_node*) from the participant's
-    identity, carrying its own ledger *position* (CM-11-034); the factory
-    derives the recipient from the persisted Invite.
+    identity, carrying its own ledger position (CM-11-034), which the
+    trigger's position lookup publishes on ``/replier_ledger_position`` ahead of
+    this tree (BT-25-009); the factory derives the recipient from the
+    persisted Invite.
 
     Args:
         emit_node: The emit node class naming the reply.
         invite_id: ID of the full-case Invite being answered.
-        position: The participant's own ledger position.
         captured: Optional dict; ``captured["activity"]`` is set on success.
 
     Returns:
@@ -219,11 +222,7 @@ def full_case_invite_reply_trigger_bt(
     root = py_trees.composites.Sequence(
         name=f"{emit_node.__name__}TriggerBT",
         memory=False,
-        children=[
-            emit_node(
-                invite_id=invite_id, position=position, captured=captured
-            )
-        ],
+        children=[emit_node(invite_id=invite_id, captured=captured)],
     )
     logger.debug("Created %s for invite=%s", root.name, invite_id)
     return root
@@ -372,37 +371,34 @@ def _ownership_answer_trigger_bt(
         ]
     ),
     offer_id: str,
-    case_id: str,
     captured: dict | None,
 ) -> py_trees.behaviour.Behaviour:
     """The trigger-side tree shared by every reply to an ownership Offer.
 
-    The transferee's Accept and Reject, and the offerer's withdrawal.
+    The transferee's Accept and Reject, and the offerer's withdrawal.  The
+    emit node reads the case from ``/case_id``, which the trigger's Offer
+    lookup publishes ahead of this tree (BT-25-009).
     """
     root = py_trees.composites.Sequence(
         name=name,
         memory=False,
-        children=[
-            emit_node(offer_id=offer_id, case_id=case_id, captured=captured),
-        ],
+        children=[emit_node(offer_id=offer_id, captured=captured)],
     )
-    logger.debug("Created %s for offer=%s case=%s", name, offer_id, case_id)
+    logger.debug("Created %s for offer=%s", name, offer_id)
     return root
 
 
 def accept_case_ownership_transfer_trigger_bt(
     offer_id: str,
-    case_id: str,
     captured: dict | None = None,
 ) -> py_trees.behaviour.Behaviour:
     """Return the trigger-side BT for the accept-case-ownership-transfer workflow.
 
     Emits ``Accept(Offer(VulnerabilityCase))`` addressed to the CaseActor
-    (TRIG-11-002, CM-21-006).
+    (TRIG-11-002, CM-21-006), for the case on ``/case_id``.
 
     Args:
         offer_id: ID of the ``_OfferCaseOwnershipTransferActivity`` being accepted.
-        case_id: ID of the VulnerabilityCase; used to resolve the CaseActor.
         captured: Optional dict; ``captured["activity"]`` is set on success.
 
     Returns:
@@ -412,25 +408,21 @@ def accept_case_ownership_transfer_trigger_bt(
         "AcceptCaseOwnershipTransferTriggerBT",
         EmitAcceptCaseOwnershipTransferNode,
         offer_id,
-        case_id,
         captured,
     )
 
 
 def reject_case_ownership_transfer_trigger_bt(
     offer_id: str,
-    case_id: str,
     captured: dict | None = None,
 ) -> py_trees.behaviour.Behaviour:
     """Return the trigger-side BT for the reject-case-ownership-transfer workflow.
 
     Emits ``Reject(Offer(VulnerabilityCase))`` addressed to the case's
-    CASE_MANAGER (TRIG-11-005, CM-21-010).
+    CASE_MANAGER (TRIG-11-005, CM-21-010), for the case on ``/case_id``.
 
     Args:
         offer_id: ID of the ``_OfferCaseOwnershipTransferActivity`` declined.
-        case_id: ID of the VulnerabilityCase; used to resolve the
-            CASE_MANAGER.
         captured: Optional dict; ``captured["activity"]`` is set on success.
 
     Returns:
@@ -440,14 +432,12 @@ def reject_case_ownership_transfer_trigger_bt(
         "RejectCaseOwnershipTransferTriggerBT",
         EmitRejectCaseOwnershipTransferNode,
         offer_id,
-        case_id,
         captured,
     )
 
 
 def withdraw_case_ownership_transfer_trigger_bt(
     offer_id: str,
-    case_id: str,
     captured: dict | None = None,
 ) -> py_trees.behaviour.Behaviour:
     """Return the trigger-side BT for the withdraw-case-ownership-transfer workflow.
@@ -455,13 +445,11 @@ def withdraw_case_ownership_transfer_trigger_bt(
     Emits ``Undo(Offer(VulnerabilityCase))`` from the Case Owner, addressed
     to the case's CASE_MANAGER (TRIG-11-006, CM-21-015): the owner withdraws
     its own Offer, and the CASE_MANAGER the Offer it made from it
-    (CM-21-037, ADR-0199).
+    (CM-21-037, ADR-0199).  The case is the one on ``/case_id``.
 
     Args:
         offer_id: ID of the owner's own ``_OfferCaseOwnershipTransferActivity``
             withdrawn.
-        case_id: ID of the VulnerabilityCase; used to resolve the
-            CASE_MANAGER.
         captured: Optional dict; ``captured["activity"]`` is set on success.
 
     Returns:
@@ -471,6 +459,5 @@ def withdraw_case_ownership_transfer_trigger_bt(
         "WithdrawCaseOwnershipTransferTriggerBT",
         EmitWithdrawCaseOwnershipTransferNode,
         offer_id,
-        case_id,
         captured,
     )

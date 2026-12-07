@@ -9,8 +9,6 @@ Agent guidance for embargo-related BT nodes and subtrees in this package.
 
 ## Embargo Subtree Idempotency with Blackboard Flag
 
-(ISSUE-750, 2026-06-08)
-
 When a god node is decomposed into a sequence of leaf nodes, the original
 single-pass semantics may break if duplicate-run behavior depended on the
 god node's internal guard. Preserve idempotency explicitly:
@@ -28,8 +26,7 @@ god node's internal guard. Preserve idempotency explicitly:
 
 ## Routing-Gated State Mutation
 
-(BT-19, 2026-06-26; see `specs/behavior-tree-integration.yaml` BT-19-001,
-BT-19-002)
+(BT-19-001, BT-19-002)
 
 A BT Sequence that performs a protocol state-machine transition (EM, RM, or CS)
 and then routes an outbound activity MUST resolve all routing prerequisites
@@ -80,20 +77,20 @@ cascade call sites use the shared factory directly (BT-19-002, PR #1263).
 
 (EP-09-008, #3962, #4085, #4112)
 
-Every embargo trigger tree in `trigger_tree/` ends in `_by_role()`'s two
-mutually exclusive arms. Add a new embargo write to the **CASE_MANAGER arm**
-only, and build it on the copy model (§ "Converting an Arm to the Copy
-Model" below): decide, commit, then apply, then `EmitCaseStatusUpdateNode`.
-For a lifecycle node that is `*EmbargoLifecycleNode(...).deciding()`
-(`STRICT`, on a staged store) → `CommitEmbargoDecisionNode(decision_from=result_out)`
+Every embargo trigger tree in `trigger_tree/` ends in the two mutually exclusive
+arms of `by_case_manager_role()` (`behaviors/trigger_role_fork.py`). Add a new
+embargo write to the **CASE_MANAGER arm** only, and build it on the copy model
+(§ "Converting an Arm to the Copy Model" below): decide, commit, then apply,
+then `EmitCaseStatusUpdateNode`. For a lifecycle node that is
+`*EmbargoLifecycleNode(...).deciding()` (`STRICT`, on a staged store) →
+`CommitEmbargoDecisionNode(decision_from=result_out)`
 (`nodes/manager_commit.py`; a decision it sends is queued before it is
 committed, SYNC-09-002, and applied only after its entries commit). The
-other arm writes no EM state:
-it queues to the manager through `sender_side_bt` with `_asserting()`, which
-writes `result_out[ASSERTED_ACTIVITY_KEY]` for the pending-assertion record.
-The one exception is `reject_proposed_embargo_bt` (the P/X/A abandonment):
-its other arm sends nothing at all (EMB-16-002), so it passes
-`otherwise_suffix` and is not named `...AskCaseManager`.
+other arm writes no EM state: it queues to the manager through `sender_side_bt`
+with `_asserting()`, which writes `result_out[ASSERTED_ACTIVITY_KEY]` for the
+pending-assertion record. The one exception is `reject_proposed_embargo_bt`
+(the P/X/A abandonment): its other arm sends nothing at all (EMB-16-002), so it
+passes `otherwise_suffix` and is not named `...AskCaseManager`.
 
 - A CASE_MANAGER decision (`Accept`/`Reject`, a teardown) is addressed to
   nobody: replicas learn it from the fan-out; anyone it misses gets one
@@ -114,6 +111,8 @@ its other arm sends nothing at all (EMB-16-002), so it passes
   fails on any EM write node (`_EM_WRITES`: an `_EmbargoLifecycleNode` or a
   copy-model commit-and-apply node) outside the gate, and on a new public
   factory that is not listed.
+- The answer, withdraw and terminate factories take no embargo and no act: see
+  `notes/bt-integration.md` § "One Fixed-Shape Tree per Act (ADR-0207)".
 - A test of the manager arm runs in the manager's own store; a test of the
   ask arm needs a replica store whose `actor_id` is the asking participant
   (BT-05-005).
@@ -163,7 +162,7 @@ re-derive its row changes by hand: run it on a staged store and let
 `decided_entries.py` turn what it would have written into the entries. A
 lifecycle node takes `.deciding()` (the arm's `CommitEmbargoDecisionNode`,
 given `decision_from=result_out`, commits the act first) or
-`.applying_after(cause_id)` (a received act's guarded commit ran first);
+`.applying_after()` (a received act's guarded commit, named on `/cause_id`, ran first);
 other nodes call `decide_commit_and_apply()`. A received answer's entry is
 committed before its effects, so its tree runs the same decision among its
 guards (`EmbargoAnswerAppliesNode`, `nodes/answer_record.py`) and refuses an

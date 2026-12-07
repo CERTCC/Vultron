@@ -72,7 +72,7 @@ def test_the_bands_are_shown_in_order_with_the_unhelpful_one_collapsed(
     (inside,) = unhelpful.dataframe
     assert inside.value.columns.tolist() == COLUMNS["Unhelpful"]
     headings = texts(at.subheader)
-    assert headings == ["Move advice", "Moves with no band"]
+    assert headings == ["Case advice", "Options with no band"]
 
 
 def test_each_shaded_band_is_filled_by_layer_and_marks_top_moves(
@@ -144,5 +144,5 @@ def test_the_moves_with_no_band_are_listed_with_why(
     advice_app: AppTest,
 ) -> None:
     """AC-6: each unbanded move, with its reason."""
-    unbanded = page_table(advice_app, "Moves with no band")
+    unbanded = page_table(advice_app, "Options with no band")
     assert CHANCE_EVENT in unbanded["Why no band"].tolist()

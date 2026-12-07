@@ -35,38 +35,18 @@ from vultron.core.behaviors.sender_entitlement.base import (
 from vultron.core.behaviors.sender_entitlement.declarations import (
     SenderEntitlementKind,
 )
-from vultron.core.models._helpers import _as_id
 from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.case_participant import CaseParticipant
 from vultron.core.ports.case_persistence import CasePersistence
 from vultron.core.predicates.addressing import (
     participant_id_for_actor,
 )
+from vultron.core.predicates.case_owner import is_case_owner
 from vultron.core.predicates.roles import has_case_owner_role
 
-# ---------------------------------------------------------------------------
-# Pure-predicate helper
-# ---------------------------------------------------------------------------
-
-
-def is_case_owner(case: object | None, actor_id: str) -> bool:
-    """Return ``True`` when *actor_id* matches the case's attributed owner.
-
-    Consolidated from ``_is_case_owner`` in
-    ``vultron.core.use_cases.triggers._helpers`` (ADR-0115, AC-2).
-
-    Args:
-        case: The ``VulnerabilityCase`` object (or ``None``).
-        actor_id: The actor ID to test.
-
-    Returns:
-        ``True`` when the case's ``attributed_to`` matches *actor_id*;
-        ``False`` when the case is ``None`` or the owner does not match.
-    """
-    if case is None:
-        return False
-    owner_id = _as_id(getattr(case, "attributed_to", None))
-    return owner_id is not None and owner_id == actor_id
+# The pure predicate lives in ``vultron.core.predicates.case_owner``, where a
+# service can ask it too; it is re-exported here, where nodes import it.
+__all__ = ["SenderIsCaseOwnerNode", "is_case_owner"]
 
 
 def _holds_case_owner_role(

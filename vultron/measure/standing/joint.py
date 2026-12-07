@@ -345,7 +345,7 @@ def joint_step(
         vendor = numbers.get(move.participant)
         if vendor is None:
             raise NoJointStep(
-                f"{move.name} by {move.participant} moves no vendor's state"
+                f"{move.name} by {move.participant} changes no vendor's state"
                 " in the case's joint model"
             )
         if isinstance(move, RMMove):
@@ -364,6 +364,6 @@ def joint_step(
     if len(matches) > 1:
         raise LookupError(
             f"{move.name} by {move.participant} names {len(matches)} joint"
-            " steps; a move names at most one"
+            " steps; an option names at most one"
         )
     return matches[0]

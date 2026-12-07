@@ -246,7 +246,7 @@ def test_raises_when_actor_not_found(
     dl, _, _, _, offer = transferee_world
 
     with pytest.raises(VultronNotFoundError):
-        _execute(dl, "https://example.org/actors/ghost", offer.id_)
+        _execute(dl, "urn:uuid:no-such-actor", offer.id_)
     assert dl.outbox_list() == []
 
 
@@ -258,8 +258,8 @@ def test_raises_when_offer_names_no_case(
     The parse of an archived Offer requires an object, so the loaded view
     is stood in for to reach the guard.
     """
-    from vultron.core.use_cases.triggers.actor import (
-        ownership as actor_triggers,
+    from vultron.core.behaviors.case.nodes import (
+        ownership_trigger_lookups as actor_triggers,
     )
 
     actor_id = "https://example.org/actors/transferee-nocase"

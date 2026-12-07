@@ -36,6 +36,7 @@ from test.support.owner_decision import owner_decision_body
 from test.support.received import extract_stamped, received_activity
 from test.support.signing import signed_body
 from vultron.adapters.outbox_sealed_body import dump_outbound_body
+from vultron.core.behaviors.act_key_scope import unscoped
 from vultron.core.behaviors.bridge import BTBridge
 from vultron.core.behaviors.case.received_run import find_node
 from vultron.core.behaviors.embargo.answer_trees import (
@@ -43,6 +44,7 @@ from vultron.core.behaviors.embargo.answer_trees import (
 )
 from vultron.core.behaviors.embargo.nodes.answer_repeat import (
     EmbargoAnswerNotRecordedNode,
+    case_manager_admits_embargo_answer_guard,
 )
 from vultron.core.models.case_ledger_entry import CaseLedgerEntry
 from vultron.core.models.case_participant import CaseParticipant
@@ -340,12 +342,7 @@ def test_a_repeat_accept_on_a_public_case_sends_no_refusal() -> None:
 def test_the_repeat_guard_takes_only_an_answer_state() -> None:
     """Only AGREED and DECLINED are answers (CM-18-003)."""
     with pytest.raises(VultronWiringError):
-        EmbargoAnswerNotRecordedNode(
-            case_id="https://example.org/cases/c",
-            embargo_id="https://example.org/cases/c/embargo_events/e",
-            answering_actor_id=BYSTANDER,
-            answer=EmbargoConsentState.INVITED,
-        )
+        EmbargoAnswerNotRecordedNode(answer=EmbargoConsentState.INVITED)
 
 
 @pytest.mark.spec("CM-13-005")
@@ -474,14 +471,13 @@ def _guard(
     embargo_id: str,
     answer: EmbargoConsentState,
 ) -> tuple[EmbargoAnswerNotRecordedNode, Status]:
-    node = EmbargoAnswerNotRecordedNode(
-        case_id=net.case_id,
-        embargo_id=embargo_id,
-        answering_actor_id=actor,
-        answer=answer,
+    guard = case_manager_admits_embargo_answer_guard(
+        net.case_id, embargo_id, actor, answer
     )
+    node = unscoped(guard)
+    assert isinstance(node, EmbargoAnswerNotRecordedNode)
     result = run_tree(
-        BTBridge(datalayer=net.stores[MANAGER]), tree=node, actor_id=MANAGER
+        BTBridge(datalayer=net.stores[MANAGER]), tree=guard, actor_id=MANAGER
     )
     return node, result.status
 

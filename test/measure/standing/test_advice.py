@@ -138,7 +138,7 @@ def test_a_non_vendors_move_names_why_it_has_no_number() -> None:
     move = _scored(record, OWNER, "rm.validate")
     assert move.changes is None
     assert move.unscored is not None
-    assert "moves no vendor's state" in move.unscored
+    assert "changes no vendor's state" in move.unscored
 
 
 @pytest.mark.spec("CRD-02-005")
@@ -325,7 +325,7 @@ def test_a_move_the_joint_model_holds_no_step_for_says_why() -> None:
     )
     with pytest.raises(NoJointStep, match=r"allows no rm\.validate by"):
         joint_step(prefix, {VENDOR: 1}, validate)
-    with pytest.raises(NoJointStep, match="moves no vendor's state"):
+    with pytest.raises(NoJointStep, match="changes no vendor's state"):
         joint_step(prefix, {}, validate)
     keep = EMMove(
         participant=OWNER,

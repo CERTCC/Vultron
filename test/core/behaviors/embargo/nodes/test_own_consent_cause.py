@@ -80,11 +80,11 @@ def test_the_own_row_names_the_proposal_and_later_rows_name_it(
             rows=("own", "other"),  # type: ignore[arg-type]
         )
     }
-    node = CommitOwnConsentDecisionNode(
-        case_id="urn:case",
-        embargo_id=_EMBARGO,
-        decision_from=decision_from,
-    )
+    node = CommitOwnConsentDecisionNode(decision_from=decision_from)
+    # What ``initialise()`` reads from the act's keys, set directly: the
+    # test calls ``update()`` without a tick.
+    node._case_id = "urn:case"
+    node._embargo_id = _EMBARGO
     case = SimpleNamespace(
         pending_embargo_proposal_index={_EMBARGO: _PROPOSAL}
     )

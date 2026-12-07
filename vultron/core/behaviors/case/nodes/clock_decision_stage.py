@@ -60,6 +60,8 @@ from collections.abc import Iterator
 import py_trees
 from py_trees.common import Status
 
+from vultron.core.behaviors.act_inputs import subtree_published_act_keys
+from vultron.core.behaviors.act_keys import ActKey
 from vultron.core.behaviors.blackboard_scope import (
     restore_keys,
     snapshot_keys,
@@ -69,6 +71,7 @@ from vultron.core.behaviors.case.nodes.role_gates import (
     CaseManagerGate,
     create_case_manager_gated_tree,
 )
+from vultron.core.behaviors.local_act_keys import published_keys_restored
 from vultron.core.behaviors.node_logger import node_logger
 from vultron.core.behaviors.run_cause import own_run_cause
 
@@ -95,7 +98,10 @@ class ClockDecision(py_trees.decorators.Decorator):
     from the activity (CLP-10-025), so its first act names nothing, and what
     follows that act names it, never the received activity (RF-08-005,
     ADR-0204).  ``/activity`` and the run's cause record are put back once
-    the decision has ticked, on every outcome.
+    the decision has ticked, on every outcome, and so is every per-act key
+    the decision publishes (:meth:`restored_act_keys`): what it found, such
+    as the embargo it ended, is its own, and never replaces a value the
+    tree's own lookups published (BT-25-011).
 
     ``SUCCESS`` when the decision recorded nothing or committed its entry.
     When the decision fails — typically its commit was refused — the failure
@@ -104,16 +110,20 @@ class ClockDecision(py_trees.decorators.Decorator):
     is not caught, so an internal error still ends the tree (ADR-0095).
     """
 
+    def restored_act_keys(self) -> frozenset[ActKey]:
+        """Every per-act key the decision publishes, put back after its tick."""
+        return subtree_published_act_keys(self.decorated)
+
     def tick(self) -> Iterator[py_trees.behaviour.Behaviour]:
         storage = py_trees.blackboard.Blackboard.storage
-        saved = snapshot_keys(storage, [_RECEIVED_ACTIVITY_KEY])
-        for alias in saved:
+        hidden = snapshot_keys(storage, [_RECEIVED_ACTIVITY_KEY])
+        for alias in hidden:
             storage.pop(alias, None)
         try:
-            with own_run_cause():
+            with own_run_cause(), published_keys_restored(self.decorated):
                 yield from super().tick()
         finally:
-            restore_keys(storage, saved)
+            restore_keys(storage, hidden)
 
     def update(self) -> Status:
         child = self.decorated

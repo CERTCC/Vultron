@@ -36,7 +36,7 @@ from pathlib import Path
 
 import pytest
 
-from test.architecture import _corpus
+from test.architecture import _corpus, _fact_record
 
 _MEASURE = "vultron.measure"
 
@@ -78,24 +78,25 @@ def _measure_imports(tree: ast.AST, package: str) -> list[int]:
 _SAMPLE_PACKAGE = "vultron.core.sample"
 
 
-@pytest.mark.parametrize(
-    "source",
-    [
-        "import vultron.measure",
-        "import vultron.measure.ledger as ledger",
-        "from vultron.measure.ledger import read_case_ledgers",
-        "from vultron import measure",
-        "def f():\n    from vultron.measure import ledger\n",
-        "import importlib\nimportlib.import_module('vultron.measure.ledger')",
-        "__import__('vultron.measure')",
-        "from importlib import import_module as im\nim('vultron.measure')",
-        "import importlib\nimportlib.import_module(name='vultron.measure')",
-        "import importlib\nimportlib.import_module('.measure', 'vultron')",
-        "from ... import measure",
-        "from ...measure import ledger",
-        "from ...measure.ledger import read_case_ledgers",
-    ],
-)
+#: Every shape of an import of the measure layer the detector catches.
+_IMPORT_SHAPES = [
+    "import vultron.measure",
+    "import vultron.measure.ledger as ledger",
+    "from vultron.measure.ledger import read_case_ledgers",
+    "from vultron import measure",
+    "def f():\n    from vultron.measure import ledger\n",
+    "import importlib\nimportlib.import_module('vultron.measure.ledger')",
+    "__import__('vultron.measure')",
+    "from importlib import import_module as im\nim('vultron.measure')",
+    "import importlib\nimportlib.import_module(name='vultron.measure')",
+    "import importlib\nimportlib.import_module('.measure', 'vultron')",
+    "from ... import measure",
+    "from ...measure import ledger",
+    "from ...measure.ledger import read_case_ledgers",
+]
+
+
+@pytest.mark.parametrize("source", _IMPORT_SHAPES)
 def test_the_import_detector_catches_each_shape(source: str) -> None:
     assert _measure_imports(_corpus.parse_inline(source), _SAMPLE_PACKAGE)
 
@@ -124,12 +125,22 @@ def test_a_module_package_is_its_directory() -> None:
     )
 
 
+@pytest.mark.parametrize("source", _IMPORT_SHAPES)
+def test_the_record_picks_each_importing_shape(source: str) -> None:
+    """Control for the narrowing: the fact record names every shape the
+    tree detector catches, so the scan below parses each such file."""
+    facts = _fact_record.facts_of_source(source, _SAMPLE_PACKAGE)
+    assert _fact_record.imports_module(facts, _MEASURE)
+
+
 @pytest.mark.spec("CEH-01-001")
 def test_no_protocol_path_module_imports_the_measure_layer() -> None:
     violations = sorted(
         f"{path.relative_to(_corpus.REPO_ROOT).as_posix()}:{line}"
         for root in _PROTOCOL_ROOTS
-        for path, tree in _corpus.files_mentioning("measure", under=root)
+        for path, tree in _corpus.trees_of(
+            _fact_record.importers_of(_MEASURE, _fact_record.facts_under(root))
+        )
         for line in _measure_imports(tree, _corpus.package_of(path))
     )
     assert not violations, (

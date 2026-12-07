@@ -14,7 +14,7 @@
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
 
 
-"""The move advice's bands as the page lays them out (ADR-0200): each band
+"""The case advice's bands as the page lays them out (ADR-0200): each band
 in its order, each move shaded by its layer and marked as the advice marks
 it, each vendor's harm on its own, and the allowed moves with no band.
 
@@ -53,7 +53,7 @@ def _move_cells(move: AllowedMove, names: Mapping[str, str]) -> Row:
     return {
         "Who": actor_label(move.participant, names),
         "Machine": machine,
-        "Move": label,
+        "Option": label,
         "From → to": f"{move.source.name} → {move.destination.name}",
     }
 
@@ -65,11 +65,11 @@ BAND_TITLES: Mapping[Band, str] = {
     Band.UNHELPFUL: "Unhelpful",
 }
 
-#: Each band's caption when no open move falls in it.
+#: Each band's caption when no open option falls in it.
 BAND_EMPTY: Mapping[Band, str] = {
-    Band.HARM_FREE: "No open move helps a vendor and harms none.",
-    Band.TRADE_OFF: "No open move helps one vendor at another's cost.",
-    Band.UNHELPFUL: "No open move is unhelpful.",
+    Band.HARM_FREE: "No open option helps a vendor and harms none.",
+    Band.TRADE_OFF: "No open option helps one vendor at another's cost.",
+    Band.UNHELPFUL: "No open option is unhelpful.",
 }
 
 #: The icon a top move carries: a harm-free or trade-off move in layer 1.
@@ -96,7 +96,7 @@ def harm_text(move: AdvisedMove, names: Mapping[str, str]) -> str:
 
 
 class BandView(BaseModel):
-    """One band of the move advice, as the page lays it out.
+    """One band of the case advice, as the page lays it out.
 
     Fields:
         band: The band.
@@ -160,7 +160,7 @@ class BandView(BaseModel):
 
 
 def _layer(move: AdvisedMove) -> int:
-    assert move.layer is not None, "a move in a shaded band has a layer"
+    assert move.layer is not None, "an option in a shaded band has a layer"
     return move.layer
 
 

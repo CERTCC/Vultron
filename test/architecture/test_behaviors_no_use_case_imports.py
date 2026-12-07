@@ -38,47 +38,51 @@ Remove entries from ``KNOWN_VIOLATIONS`` one by one as each violation is fixed.
 When the set is empty the boundary is completely clean.
 """
 
-import ast
+from collections.abc import Iterable
+from pathlib import Path
 
-from test.architecture import _corpus
+from test.architecture import _corpus, _fact_record
+from test.architecture._fact_record import FileFacts
 
 _USE_CASES_MODULE = "vultron.core.use_cases"
 
 _BEHAVIORS_ROOT = _corpus.REPO_ROOT / "vultron" / "core" / "behaviors"
 
 
-def _imports_from_use_cases(tree: ast.AST) -> bool:
-    """Return True if *tree* contains any import from vultron.core.use_cases.
+def _collect_violations(
+    files: Iterable[tuple[Path, FileFacts]] | None = None,
+) -> frozenset[str]:
+    """Return repo-relative paths of behaviors files that import from use_cases.
 
-    Detects both top-level and deferred (local) imports, catching violations
-    like the former ``from vultron.core.use_cases.received.case._helpers import
-    _ensure_reporter_participant`` placed inside ``update()`` method bodies.
+    Read from the fact record, so a deferred (local) import inside a
+    function body counts too (``_fact_record.imports_module``).  *files*
+    replaces the record, for the control below.
     """
-    for node in ast.walk(tree):
-        if isinstance(node, ast.ImportFrom):
-            module = node.module or ""
-            if module == _USE_CASES_MODULE or module.startswith(
-                _USE_CASES_MODULE + "."
-            ):
-                return True
-        elif isinstance(node, ast.Import):
-            for alias in node.names:
-                if alias.name == _USE_CASES_MODULE or alias.name.startswith(
-                    _USE_CASES_MODULE + "."
-                ):
-                    return True
-    return False
+    return _fact_record.relative_importers(
+        _USE_CASES_MODULE, under=_BEHAVIORS_ROOT, files=files
+    )
 
 
-def _collect_violations() -> frozenset[str]:
-    """Return repo-relative paths of behaviors files that import from use_cases."""
-    violations: set[str] = set()
-    for py_file, tree in _corpus.files_mentioning(
-        _USE_CASES_MODULE, under=_BEHAVIORS_ROOT
-    ):
-        if _imports_from_use_cases(tree):
-            violations.add(py_file.relative_to(_corpus.REPO_ROOT).as_posix())
-    return frozenset(violations)
+def test_the_scan_flags_a_deferred_import() -> None:
+    """Control: a file importing from ``vultron.core.use_cases`` inside a function
+    is a violation, and a module that only shares its prefix is not."""
+    package = "vultron.core.behaviors.sample"
+    files = [
+        (
+            _BEHAVIORS_ROOT / "sample.py",
+            _fact_record.facts_of_source(
+                "def f():\n    from vultron.core.use_cases.received import name\n",
+                package,
+            ),
+        ),
+        (
+            _BEHAVIORS_ROOT / "clean.py",
+            _fact_record.facts_of_source(
+                "import vultron.core.use_cases_lookalike\n", package
+            ),
+        ),
+    ]
+    assert _collect_violations(files) == {"vultron/core/behaviors/sample.py"}
 
 
 # ---------------------------------------------------------------------------

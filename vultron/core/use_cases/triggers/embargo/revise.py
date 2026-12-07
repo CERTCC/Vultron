@@ -37,7 +37,7 @@ class SvcProposeEmbargoRevisionUseCase(SvcOfferEmbargoTermsBase):
             " (EM %s → %s)",
             self._actor_id,
             self._embargo.id_,
-            self._case.id_,
+            self._case_id,
             lr.em_before,
             lr.em_after,
         )
