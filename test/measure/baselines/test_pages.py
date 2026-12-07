@@ -72,6 +72,22 @@ def test_the_check_names_a_stale_or_missing_fragment(
     assert str(THEME_FRAGMENTS[Theme.DEFENSE]) not in err
 
 
+def test_the_check_names_a_fragment_the_command_no_longer_builds(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A fragment a renamed theme left behind is named, though no page
+    includes it and the docs build skips it."""
+    main(["--write", "--root", str(tmp_path)])
+    capsys.readouterr()
+    old = CATALOG.parent / "_desiderata_multi_party.md"
+    (tmp_path / old).write_text("old\n", encoding="utf-8")
+    assert main(["--check", "--root", str(tmp_path)]) == 1
+    err = capsys.readouterr().err
+    assert f"leftover: {old}; no longer built, delete it" in err
+    assert "stale:" not in err
+    assert stale_fragments(tmp_path) == [old]
+
+
 def test_the_committed_fragments_are_current() -> None:
     """The committed fragments equal what the command builds from the
     current catalog; run the command if not."""

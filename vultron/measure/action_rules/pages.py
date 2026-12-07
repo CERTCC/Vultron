@@ -25,9 +25,10 @@ the current case advice and the authored table:
   authored rule.
 
 ``--check`` exits 1 when a committed fragment differs from what the command
-builds (SHD-05-009); both come from :mod:`vultron.measure.fragments`.  Building them walks the one-vendor chance model, which
-takes seconds, so the docs build only includes the committed fragments and
-never computes them.  Nobody edits a fragment by hand.
+builds (SHD-05-009); both come from :mod:`vultron.measure.fragments`.
+Building them walks the one-vendor chance model, which takes seconds, so
+the docs build only includes the committed fragments and never computes
+them.  Nobody edits a fragment by hand.
 """
 
 from __future__ import annotations
@@ -309,11 +310,6 @@ def stale_fragments(root: Path = ROOT) -> list[Path]:
     return fragments.stale_fragments(built_fragments(), root)
 
 
-def rebuild_fragments(root: Path = ROOT) -> list[Path]:
-    """Write every fragment under *root*; return the paths written."""
-    return fragments.write_fragments(built_fragments(), root)
-
-
 def main(argv: list[str] | None = None) -> int:
     """``uv run action-rules-docs --check | --write [--root DIR]``."""
     return fragments.fragments_main(
@@ -336,5 +332,4 @@ __all__ = [
     "generated_rules_markdown",
     "main",
     "stale_fragments",
-    "rebuild_fragments",
 ]

@@ -372,8 +372,8 @@ class VendorScore(BaseModel):
     Its score has two parts (ADR-0200).  The end part adds up the
     twelve original desiderata, scored on its case-state sequence, and the
     extended desiderata of every theme but Embargo; the embargo part is
-    the Embargo theme's desiderata, ``F_i ≺ Ex_own`` included.  The original twelve and the
-    extended desiderata take chance from different models, each the
+    the Embargo theme's desiderata, ``F_i ≺ Ex_own`` included.  The
+    original twelve and the extended desiderata take chance from different models, each the
     smallest that holds its desiderata (ADR-0182), so the end part's best
     and worst add up each one's: a bound on what the vendor can still
     reach, not a score it can reach, because the walks share the vendor's

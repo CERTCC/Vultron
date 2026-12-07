@@ -30,9 +30,9 @@ the protocol, and writes nothing (CEH-01-001, CEH-01-002).
   joint models, built from the RM, CS and EM tables and the composite
   invariants.
 * :mod:`~vultron.measure.baselines.desiderata` — every desideratum with its
-  theme, its model, its baseline, and the implication pairs; and the desiderata of a
-  vendor's scope (:func:`scope_desiderata`), the one list case advice, the
-  case scores and the case shadow tool all read.
+  theme, its model, its baseline, and the implication pairs; and the
+  desiderata of a vendor's scope (:func:`scope_desiderata`), the one list
+  case advice, the case scores and the case shadow tool all read.
 * :mod:`~vultron.measure.baselines.values` — each vendor's desiderata
   values from any point of a joint walk (:func:`desiderata_values`), and a
   step's expected change (:func:`expected_change`); the chance each scope is

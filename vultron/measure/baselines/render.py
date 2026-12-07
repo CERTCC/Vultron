@@ -74,7 +74,8 @@ def markdown_table(
     return "\n".join(lines) + "\n"
 
 
-def _scope(desideratum: Desideratum) -> str:
+def measured_over(desideratum: Desideratum) -> str:
+    """What *desideratum* is measured over: its scope, or every case."""
     return desideratum.scope or "every case"
 
 
@@ -86,7 +87,7 @@ def extended_baseline_table() -> str:
             (
                 d.theme.value,
                 d.notation,
-                _scope(d),
+                measured_over(d),
                 d.model.value,
                 _decimal(baseline(d)),
                 _exact(baseline(d)),

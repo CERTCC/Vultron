@@ -48,6 +48,24 @@ def stale_fragments(built: Fragments, root: Path = ROOT) -> list[Path]:
     ]
 
 
+def leftover_fragments(
+    built: Fragments, owned: str | None, root: Path = ROOT
+) -> list[Path]:
+    """Each file under *root* matching the glob *owned* that *built* does not
+    hold: a fragment the command once built and no longer does.
+
+    The command owns every file the glob matches, so a leftover is one a
+    rename left behind; nothing includes it, and ``--check`` names it.
+    """
+    if owned is None:
+        return []
+    return sorted(
+        path
+        for path in (p.relative_to(root) for p in root.glob(owned))
+        if path not in built
+    )
+
+
 def write_fragments(built: Fragments, root: Path = ROOT) -> list[Path]:
     """Write every fragment of *built* under *root*; return the paths
     written."""
@@ -66,12 +84,14 @@ def fragments_main(
     description: str,
     write_command: str,
     build: Callable[[], Fragments],
+    owned: str | None = None,
 ) -> int:
     """``--check | --write [--root DIR]`` over the fragments *build* returns.
 
     ``--write`` writes them and prints each path; ``--check`` names each
-    stale one with *write_command*, the command that rebuilds it, and exits 1
-    if any is stale.
+    stale one with *write_command*, the command that rebuilds it, and each
+    leftover the glob *owned* matches (:func:`leftover_fragments`), and exits
+    1 if there is any.
     """
     parser = argparse.ArgumentParser(description=description)
     mode = parser.add_mutually_exclusive_group(required=True)
@@ -97,16 +117,21 @@ def fragments_main(
         for path in write_fragments(build(), args.root):
             print(f"wrote {path}")
         return 0
-    stale = stale_fragments(build(), args.root)
+    built = build()
+    stale = stale_fragments(built, args.root)
     for path in stale:
         print(f"stale: {path}; run {write_command}", file=sys.stderr)
-    return 1 if stale else 0
+    leftover = leftover_fragments(built, owned, args.root)
+    for path in leftover:
+        print(f"leftover: {path}; no longer built, delete it", file=sys.stderr)
+    return 1 if stale or leftover else 0
 
 
 __all__ = [
     "ROOT",
     "Fragments",
     "fragments_main",
+    "leftover_fragments",
     "stale_fragments",
     "write_fragments",
 ]

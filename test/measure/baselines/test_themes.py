@@ -99,7 +99,7 @@ def test_every_theme_has_a_desideratum() -> None:
     assert {d.theme for d in (*ORIGINAL, *EXTENDED)} == set(Theme)
 
 
-def test_the_twelve_come_from_the_2021_report_and_the_rest_from_the_process_models() -> (
+def test_the_twelve_come_from_2021_and_the_rest_from_the_process_models() -> (
     None
 ):
     assert {d.origin for d in ORIGINAL} == {Origin.REPORT_2021}
@@ -114,7 +114,7 @@ def test_the_contested_desideratum_is_v_i_before_f_j() -> None:
     assert {d.notation for d in CONTESTED} == {r"$\evV_i \prec \evF_j$"}
 
 
-def _reads_origin(node: ast.expr) -> bool:
+def _is_origin(node: ast.AST) -> bool:
     """Whether *node* is ``<x>.origin`` or a member of :class:`Origin`."""
     if not isinstance(node, ast.Attribute):
         return False
@@ -123,18 +123,42 @@ def _reads_origin(node: ast.expr) -> bool:
     )
 
 
+def _reads_origin(node: ast.AST) -> bool:
+    """Whether *node*, or any expression inside it, reads an origin:
+    ``d.origin.value`` and ``Origin.REPORT_2021.name`` count."""
+    return any(_is_origin(n) for n in ast.walk(node))
+
+
+def _decides_on(node: ast.AST) -> list[ast.expr]:
+    """The parts of *node* whose value decides what runs or what is picked:
+    a comparison's sides, a test, a ``match`` subject, a lookup key, and a
+    ``key=`` argument."""
+    if isinstance(node, ast.Compare):
+        return [node.left, *node.comparators]
+    if isinstance(node, (ast.If, ast.While, ast.IfExp, ast.Assert)):
+        return [node.test]
+    if isinstance(node, ast.comprehension):
+        return list(node.ifs)
+    if isinstance(node, ast.Match):
+        return [node.subject]
+    if isinstance(node, ast.Subscript):
+        return [node.slice]
+    if isinstance(node, ast.Call):
+        return [k.value for k in node.keywords if k.arg == "key"]
+    return []
+
+
 def _origin_branches(source: str) -> list[int]:
-    """The line of each comparison or ``match`` in *source* that reads a
-    desideratum's origin."""
-    lines = []
-    for node in ast.walk(ast.parse(source)):
-        if isinstance(node, ast.Compare):
-            sides = (node.left, *node.comparators)
-            if any(_reads_origin(side) for side in sides):
-                lines.append(node.lineno)
-        elif isinstance(node, ast.Match) and _reads_origin(node.subject):
-            lines.append(node.lineno)
-    return lines
+    """The line of each place in *source* that decides on a desideratum's
+    origin."""
+    return sorted(
+        {
+            part.lineno
+            for node in ast.walk(ast.parse(source))
+            for part in _decides_on(node)
+            if _reads_origin(part)
+        }
+    )
 
 
 @pytest.mark.parametrize(
@@ -145,14 +169,29 @@ def _origin_branches(source: str) -> list[int]:
         "x = Origin.REPORT_2021 == d.origin",
         "x = d.origin in {Origin.REPORT_2021}",
         "match d.origin:\n    case _: pass",
+        'x = d.origin.value == "2021 report"',
+        "x = Origin.REPORT_2021.value == d.origin.value",
+        "x = {Origin.REPORT_2021: 1}[d.origin]",
+        "x = sorted(ds, key=lambda d: d.origin)",
+        "if d.origin: pass",
+        "x = 1 if d.origin else 2",
+        "x = [d for d in ds if d.origin]",
     ],
 )
 def test_the_detector_finds_a_branch_on_origin(source: str) -> None:
     assert _origin_branches(source) == [1]
 
 
-def test_the_detector_lets_a_rendering_read_origin() -> None:
-    assert _origin_branches("cell = d.origin.value") == []
+@pytest.mark.parametrize(
+    "source",
+    [
+        "cell = d.origin.value",
+        "row = (d.notation, d.origin.value)",
+        'text = f"{d.origin}"',
+    ],
+)
+def test_the_detector_lets_a_rendering_read_origin(source: str) -> None:
+    assert _origin_branches(source) == []
 
 
 def _desiderata_readers() -> list[Path]:

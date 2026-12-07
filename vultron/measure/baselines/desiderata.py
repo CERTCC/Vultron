@@ -88,8 +88,10 @@ class Theme(StrEnum):
 
     Almost every desideratum orders a protection before one of the exposure
     events ``P``, ``X`` and ``A``; its theme is the protection that comes
-    first.  The measures group desiderata by theme alone: the scopes, the
-    end and embargo parts of a score, and the docs catalog all read it.
+    first.  The measures group desiderata by theme alone: the end and
+    embargo parts of a score and the docs catalog read it, and no measure
+    groups them by :class:`Origin`.  A vendor's scope is every theme, less
+    the :data:`CONTESTED` desiderata.
     """
 
     #: A fix is ready or deployed before the exposure.
@@ -241,7 +243,10 @@ V_I_BEFORE_F_J = _extended(
     "vendor $i$ whose report reaches Valid, and every other vendor $j$",
     ModelName.TWO_VENDOR,
 )
-"""Every vendor aware before any fix is ready: contested, so outside every scope (#6502)."""
+"""Every vendor aware before any fix is ready.
+
+Contested, so outside every scope (#6502).
+"""
 
 EXTENDED: tuple[Desideratum, ...] = (
     _extended(r"$\evE \prec \evP$", Theme.EMBARGO, _one(_E, _P)),
