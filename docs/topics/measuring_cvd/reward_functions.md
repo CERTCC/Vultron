@@ -41,6 +41,7 @@ The table below gives each path preference, its measure, and the events that the
 | A case revises its embargo few times | The number of embargo revisions that the Case Owner activates, not counting the replacement of a default embargo | The case | The revision proposal's `Invite(EmbargoEvent)` and the Case Owner's `Update(EmbargoEvent)` that activates it |
 | An embargo is as short as the fixes allow | The embargo duration, divided by the time until the last vendor's fix is ready | The case | Embargo start ($\evE$), embargo exit ($\evEx$), and fix readiness ($\evF_i$) of each vendor |
 | A report is judged correctly | Correct validation decisions out of the decisions whose correctness is known | Each participant | Report validation ($\evVa_i$), the participant's status update to Invalid, and fix readiness ($\evF_i$) |
+| The embargo does not outlive public awareness, a public exploit or observed attacks | For each of the three signals whose first report finds an embargo in force: the time from that report to the embargo exit, and that time as a share of the time the embargo had left; for public awareness and a public exploit, whether the exit came within an allowance of 24 hours | The case | The first status that reports the signal, the embargo exit ($\evEx$), the case-close entry, and the embargo's end time |
 
 ### Invitations answered before their deadline
 
@@ -148,6 +149,36 @@ The ratio is not defined in these conditions:
 
 After the case closes, a vendor whose report reached Valid and that has no fix is a vendor without a fix.
 The measure reports each such vendor beside the ratio, and computes the ratio over the vendors with a fix.
+
+### The embargo does not outlive public awareness, a public exploit or observed attacks
+
+Public awareness makes an embargo moot, and a public exploit implies public awareness, so the protocol ends the embargo then.
+Observed attacks should end the embargo, but a case may keep it ([ADR-0226](../../adr/0226-how-an-embargo-ends-is-judged-by-what-made-it-end-and-a-public-state-claim-states-its-basis.md)).
+The protocol states the rule as instantaneous, but a case lags the world.
+A participant's status that reports the signal is recorded on receipt.
+By default the CASE_MANAGER waits for the Case Owner's authorization before it adopts the signal into the case status, and the adoption starts the teardown.
+
+For each of the three signals, the measure starts at the commit stamp of the entry that records the first status that reports the signal.
+The measure applies only when an embargo was in force at that entry.
+It runs to the commit stamp of the first embargo exit after the report.
+A revision continues the embargo, so the exit can end a later revision.
+With no exit, the measure runs to the case's close, and without a close it runs to the last entry, so the time is a lower bound.
+
+Beside the time, the measure records the time the embargo had left at the report: its end time less the report's commit stamp.
+It also gives the time as a share of the time left.
+A share near 1 shows an embargo that ran on as scheduled, and a share near 0 shows an embargo that the signal cut short.
+
+For public awareness and a public exploit, the goal is met when the exit comes within an allowance after the report.
+The allowance is a protocol default of 24 hours.
+An embargo still in force at the last entry has not met the goal, however short the time.
+
+Observed attacks have no allowance.
+The question for them is whether the discovery of attacks meaningfully shortened the embargo (the maintainer, on Issue #6899).
+So the measure reports the share of the time left for observed attacks, and gives no met or not-met verdict.
+
+The measure reads the ledger as it happened.
+The chance walk instead ends an embargo in force at once when one of the three signals arrives, because this codebase ends the embargo in the act that adopts the signal.
+A log from an implementation that waits would read as an immediate end through that step.
 
 ### Validation correctness where known
 

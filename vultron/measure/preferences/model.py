@@ -18,7 +18,10 @@ participant's own acts is counted for each participant, every role
 included, so a reporter or a coordinator has counts though it has no score
 (:class:`ParticipantPathCounts`).  A preference about the embargo is counted
 for the case, because the embargo belongs to the case
-(:class:`CasePathCounts`).
+(:class:`CasePathCounts`).  How long an embargo outlived public awareness, a
+public exploit or observed attacks is read for the case too
+(:class:`EmbargoOutlive`): a path preference, since the chance models hold no
+time, so case advice does not band it (ADR-0226).
 """
 
 from __future__ import annotations
@@ -36,9 +39,28 @@ from pydantic import (
 )
 
 from vultron.core.models._helpers import timestamp_serializer
+from vultron.core.states.cs_invariants import CSEvent
+from vultron.measure.history import (
+    THREAT_SIGNALS,
+    CaseEvent,
+    EventKind,
+    GapLabel,
+    IntervalForm,
+    SignalReport,
+)
 from vultron.primitives import NonEmptyString
 
 _TICK = timedelta(microseconds=1)
+
+#: The protocol default allowance: an embargo in force when public awareness
+#: or a public exploit is first reported meets the outlive goal when it ends
+#: within this time after the report (ADR-0226, CEH-08-002).  A caller passes
+#: another to :func:`~vultron.measure.preferences.path_preferences`.
+EMBARGO_OUTLIVE_ALLOWANCE = timedelta(hours=24)
+
+#: The signals the allowance judges.  Observed attacks are read against the
+#: time the embargo had left, with no threshold yet (CEH-08-004).
+ALLOWANCE_SIGNALS: frozenset[CSEvent] = frozenset({CSEvent.P, CSEvent.X})
 
 
 class ParticipantPathCounts(BaseModel):
@@ -222,6 +244,132 @@ class EmbargoDuration(BaseModel):
         )
 
 
+def _ratio(part: timedelta, whole: timedelta) -> Fraction:
+    return Fraction(part // _TICK, whole // _TICK)
+
+
+class EmbargoOutlive(BaseModel):
+    """How long an embargo in force at a public-state signal outlived it.
+
+    Read from the ledger as it happened (ADR-0226): the time delta runs on
+    commit stamps from the entry recording the first status that reports
+    the signal to the embargo's exit (done), to the case's close when the
+    close came with no exit (cut off), or to the ledger's last entry while
+    the embargo is still in force (open), the forms of the case event
+    interval query (CEH-07-002).  A revision continues the embargo, so the
+    exit is the first after the report, whichever revision it ends.
+
+    Fields:
+        report: The first status reporting the signal.
+        form: Done, cut off or open; never unknown, since every commit
+            stamp is known.
+        exit: The embargo exit; set exactly when done.
+        close: The case close that cut the reading off; set exactly then.
+        as_of: The ledger's last commit stamp, which an open delta runs to.
+        delta: The time from the report to the exit, the close or
+            :attr:`as_of`.  Open, it is a lower bound.
+        time_left: The time the embargo had left at the report, its end
+            time less the report's commit stamp; ``None`` when the ledger
+            states no end time.  Negative when the end time had already
+            passed with the embargo still in force.
+        allowance: The allowance the goal is judged against, for public
+            awareness and a public exploit; ``None`` for observed attacks,
+            which have no threshold yet.
+        gaps: The data-gap labels of the exit or close, in enumeration
+            order (CEH-07-008).
+    """
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    report: SignalReport
+    form: IntervalForm
+    exit: CaseEvent | None = None
+    close: CaseEvent | None = None
+    as_of: datetime
+    delta: timedelta
+    time_left: timedelta | None = None
+    allowance: timedelta | None = None
+    gaps: tuple[GapLabel, ...] = ()
+
+    _serialize_times = timestamp_serializer("as_of")
+
+    @model_validator(mode="after")
+    def _fields_match_form(self) -> EmbargoOutlive:
+        """Refuse a field missing for, or foreign to, the reading's form."""
+        problems: list[str] = []
+        if self.report.embargo_id is None:
+            problems.append("the report names no embargo in force")
+        shape = {
+            IntervalForm.DONE: (True, False),
+            IntervalForm.CUT_OFF: (False, True),
+            IntervalForm.OPEN: (False, False),
+        }.get(self.form)
+        if shape is None:
+            problems.append(f"an outlive reading is never {self.form}")
+        elif shape != (self.exit is not None, self.close is not None):
+            problems.append(
+                f"a {self.form} reading names "
+                f"{'its exit' if shape[0] else 'no exit'} and "
+                f"{'its close' if shape[1] else 'no close'}"
+            )
+        if (
+            self.exit is not None
+            and self.exit.kind is not EventKind.EMBARGO_EXIT
+        ):
+            problems.append("the exit is not an embargo exit")
+        if (
+            self.close is not None
+            and self.close.kind is not EventKind.CASE_CLOSED
+        ):
+            problems.append("the close is not the case close")
+        if self.delta < timedelta(0):
+            problems.append("the delta is negative")
+        judged = self.report.signal in ALLOWANCE_SIGNALS
+        if judged != (self.allowance is not None):
+            problems.append(
+                f"a {self.report.signal} reading "
+                f"{'has' if judged else 'has no'} allowance"
+            )
+        if self.allowance is not None and self.allowance < timedelta(0):
+            problems.append("the allowance is negative")
+        if problems:
+            raise ValueError("; ".join(problems))
+        return self
+
+    @computed_field
+    @property
+    def signal(self) -> CSEvent:
+        """The signal: ``P``, ``X`` or ``A``."""
+        return self.report.signal
+
+    @computed_field
+    @property
+    def met(self) -> bool | None:
+        """Whether the embargo ended within the allowance after the report.
+
+        ``False`` while it is still in force or a close cut it off, however
+        short the delta (CEH-08-001).  ``None`` for observed attacks, which
+        have no allowance (CEH-08-004).
+        """
+        if self.allowance is None:
+            return None
+        return self.form is IntervalForm.DONE and self.delta <= self.allowance
+
+    @computed_field
+    @property
+    def share_of_time_left(self) -> Fraction | None:
+        """The delta over the time the embargo had left at the report.
+
+        Near 1, the embargo ran on as scheduled; near 0, the signal cut it
+        short.  For observed attacks it answers whether their discovery
+        meaningfully shortened the embargo (CEH-08-004).  ``None`` when no
+        time was left or none is known.
+        """
+        if self.time_left is None or self.time_left <= timedelta(0):
+            return None
+        return _ratio(self.delta, self.time_left)
+
+
 class CasePathCounts(BaseModel):
     """The case's embargo revisions and its embargo duration.
 
@@ -234,6 +382,9 @@ class CasePathCounts(BaseModel):
             (EP-09-005).  A low count is the preference; a reader weighs it
             with :attr:`duration`, since a trailing vendor can need one.
         duration: The embargo duration against the time until the last fix.
+        outlive: For each of public awareness, a public exploit and
+            observed attacks whose first report found an embargo in force,
+            how long that embargo outlived it, in that order (CEH-08-001).
     """
 
     model_config = ConfigDict(frozen=True, extra="forbid")
@@ -241,6 +392,16 @@ class CasePathCounts(BaseModel):
     default_replaced: bool = False
     revisions: int = Field(default=0, ge=0)
     duration: EmbargoDuration
+    outlive: list[EmbargoOutlive] = Field(default_factory=list)
+
+    @model_validator(mode="after")
+    def _one_reading_per_signal(self) -> CasePathCounts:
+        signals = [reading.signal for reading in self.outlive]
+        if signals != [s for s in THREAT_SIGNALS if s in signals]:
+            raise ValueError(
+                "the outlive readings are one per signal, in P, X, A order"
+            )
+        return self
 
 
 class PathPreferences(BaseModel):

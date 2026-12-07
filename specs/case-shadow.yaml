@@ -971,6 +971,29 @@ groups:
       event as forced.
     stories:
     - story_2026_106
+  - id: SHD-05-031
+    priority: MUST
+    kind: project
+    adr:
+    - ADR-0226
+    statement: >-
+      The authored rules that end the embargo once public awareness, a public
+      exploit or observed attacks is seen MUST name the outlive goal in their
+      reason, and MUST name no desideratum.
+    rationale: >-
+      Ending the embargo then serves the goal that the embargo does not outlive P,
+      X or A (ADR-0226). The goal is a path preference read from the ledger, not a
+      case-advice desideratum, so the comparison still gives these rules an
+      unscored-rule result (SHD-05-004, SHD-05-028).
+    verification: >-
+      `test/measure/action_rules/test_compare.py::test_the_end_the_embargo_rules_name_the_outlive_goal`
+      asserts each such rule's reason names the goal and the rule names no
+      desideratum, and
+      `test/measure/action_rules/test_compare.py::test_the_end_the_embargo_rule_is_unscored_with_the_goal`
+      that the comparison gives it an unscored-rule result with that reason.
+    relationships:
+    - rel_type: refines
+      spec_id: SHD-05-028
 - id: SHD-06
   title: Action Rules on the Page
   specs:

@@ -34,6 +34,7 @@ except the command of :mod:`.pages`, which writes only the docs fragments.
 from vultron.measure.action_rules.authored import (
     NON_VENDOR,
     NOT_THE_OWNER,
+    OUTLIVE_GOAL,
     authored_rules,
 )
 from vultron.measure.action_rules.compare import (
@@ -119,6 +120,7 @@ __all__ = [
     "NOT_THE_OWNER",
     "NO_STATE_ACTIONS",
     "NO_STATE_CHANGE",
+    "OUTLIVE_GOAL",
     "PatternMatch",
     "PointComparison",
     "Position",

@@ -57,6 +57,7 @@ from vultron.core.states.participant_embargo_consent import (
 from vultron.core.states.rm import RM, RMDeclaration, classify_rm_declaration
 from vultron.measure.history.model import (
     RM_EVENT_KINDS,
+    THREAT_SIGNALS,
     CaseEvent,
     CaseEventHistories,
     CaseEventHistory,
@@ -64,6 +65,7 @@ from vultron.measure.history.model import (
     EventKind,
     ExcludedState,
     GapLabel,
+    SignalReport,
     UnreadableEntry,
 )
 from vultron.measure.history.reached import ReachedParticipant, ReachedState
@@ -228,6 +230,10 @@ class _Deriver:
     started: set[str] = field(default_factory=set)
     exited: set[str] = field(default_factory=set)
     closed: bool = False
+    #: The first status reporting each public-state signal (ADR-0226).
+    signal_reports: dict[CSEvent, SignalReport] = field(default_factory=dict)
+    #: The commit stamp of the last entry read.
+    last_committed_at: datetime | None = None
     #: Each embargo register entry's status as the ledger's steps leave it.
     register: RebuiltRegister = field(default_factory=RebuiltRegister)
 
@@ -280,6 +286,7 @@ class _Deriver:
             self._unreadable(log_index, "no commit stamp")
             return None
         payload = payload_of(entry)
+        self.last_committed_at = committed_at
         return _Entry(
             log_index=log_index,
             semantic_type=semantic_type,
@@ -723,6 +730,9 @@ class _Deriver:
                 return
             self.seen_statuses.add(status_id)
         tracker.roles |= roles_of(first_present(status, "cvdRole", "cvd_role"))
+        reported = first_present(status, "caseStatus", "case_status")
+        if isinstance(reported, Mapping):
+            self._report_signals(context, tracker.actor, reported)
         self._rm(context, tracker, status)
         vf = dimension_state([dict(status)], Dimension.VF)
         if vf is not None and (_VENDOR in tracker.roles or not tracker.roles):
@@ -816,10 +826,46 @@ class _Deriver:
             if status_id in self.seen_case_statuses:
                 return
             self.seen_case_statuses.add(status_id)
+        self._report_signals(context, None, case_status)
         pxa = dimension_state([dict(case_status)], Dimension.PXA)
         if pxa is not None:
             self.pxa = self._flag_change(
                 context, None, Dimension.PXA, pxa, self.pxa, _PXA_FLAGS
+            )
+
+    def _report_signals(
+        self,
+        context: _Entry,
+        participant: str | None,
+        case_status: Mapping[str, Any],
+    ) -> None:
+        """Keep the first status reporting each raised public-state flag.
+
+        A participant's status reports the signals its case status raises,
+        and is ledgered on receipt; a case status reports them too, so a
+        case that adopts a signal no participant reported starts there
+        (ADR-0226).  An unreadable spelling reports nothing here: the case
+        status's own reading reports it unreadable.
+        """
+        raw = dimension_state([dict(case_status)], Dimension.PXA)
+        named = None if raw is None else _flags(raw, _PXA_FLAGS)
+        if named is None:
+            return
+        embargo_id = self.active_embargo
+        for (_, signal), raised in zip(_PXA_FLAGS, named, strict=True):
+            if not raised or signal in self.signal_reports:
+                continue
+            self.signal_reports[signal] = SignalReport(
+                signal=signal,
+                participant=participant,
+                semantic_type=context.semantic_type,
+                log_index=context.log_index,
+                committed_at=context.committed_at,
+                claimed_at=context.claimed_at,
+                embargo_id=embargo_id,
+                embargo_end_time=None
+                if embargo_id is None
+                else self.end_times.get(embargo_id),
             )
 
 
@@ -987,6 +1033,12 @@ def derive_case_steps(
         events=deriver.events,
         excluded=deriver.excluded,
         unreadable_entries=deriver.unreadable,
+        signal_reports=[
+            deriver.signal_reports[signal]
+            for signal in THREAT_SIGNALS
+            if signal in deriver.signal_reports
+        ],
+        last_committed_at=deriver.last_committed_at,
     )
     return history, steps
 

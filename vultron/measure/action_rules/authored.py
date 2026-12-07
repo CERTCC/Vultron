@@ -36,7 +36,9 @@ rule by rule, on #6676 (D1 to D17 there):
   (D10, D11).  The reasons quote the legacy table where it has one.
 * Ending the embargo once the public knows, an exploit is public or attacks
   are seen stays as a rule: Vultron ends it then, but the protocol only says
-  it should (D8, #6709).
+  it should (D8, #6709).  Its reason names the outlive goal
+  (:data:`OUTLIVE_GOAL`, ADR-0226), a path preference, so the rule names no
+  desideratum.
 * The embargo rules carry the documentation's advice on terms: accept the
   shortest proposal, propose a revision to extend, propose shorter terms,
   and reject rarely (D14, ``docs/topics/process_models/em/defaults.md``).
@@ -106,6 +108,11 @@ _REJECT_REASON = (
     f"Coordination; rejection is rarely the advised answer: {_TERMS_ADVICE}"
 )
 
+#: The goal the end-the-embargo rules serve (ADR-0226, SHD-05-031).  It is a
+#: path preference, not a case-advice desideratum, so the rules name none
+#: and the comparison gives them an unscored-rule result (SHD-05-028).
+OUTLIVE_GOAL = "the goal: the embargo does not outlive P, X or A"
+
 #: What a participant's consent-answer rule adds: case advice weighs no
 #: consent state, so the rule is unscored.
 _UNSCORED_ANSWER = (
@@ -143,6 +150,11 @@ def _carry(
     )
 
 
+def _exit_reason(event: str, *, ask: bool = False) -> str:
+    ask_owner = "; ask the case owner to end the embargo" if ask else ""
+    return f"Exit criteria met: {event}{ask_owner}; {OUTLIVE_GOAL}"
+
+
 def _terminate(source: str, event: str) -> AuthoredRule:
     return _carry(
         source,
@@ -150,7 +162,7 @@ def _terminate(source: str, event: str) -> AuthoredRule:
         action="em.terminate",
         roles=_OWNER,
         em=_IN_FORCE,
-        reason=f"Exit criteria met: {event}",
+        reason=_exit_reason(event),
     )
 
 
@@ -164,17 +176,14 @@ def _ask_to_terminate(
             action="em.terminate",
             roles=_OWNER,
             em=_IN_FORCE,
-            reason=f"Exit criteria met: {event}",
+            reason=_exit_reason(event),
         ),
         _carry(
             source,
             Actions.INITIATE_EMBARGO_TERMINATION,
             roles=NOT_THE_OWNER,
             em=_IN_FORCE,
-            reason=(
-                f"Exit criteria met: {event}; ask the case owner to end the"
-                " embargo"
-            ),
+            reason=_exit_reason(event, ask=True),
         ),
     )
 

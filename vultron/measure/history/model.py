@@ -270,6 +270,62 @@ class CaseEvent(BaseModel):
         return problems
 
 
+#: The public-state signals a status can report (ADR-0226).
+THREAT_SIGNALS: tuple[CSEvent, ...] = (CSEvent.P, CSEvent.X, CSEvent.A)
+
+
+class SignalReport(BaseModel):
+    """The first status that reports one public-state signal (ADR-0226).
+
+    It is not an event: the case-level ``P``, ``X`` or ``A`` event is
+    stamped when the CASE_MANAGER adopts it (CEH-03-012), while a
+    participant's status reporting it is ledgered on receipt, possibly
+    earlier.  The embargo-outlive path preference starts its allowance here
+    (CEH-08-001).
+
+    Fields:
+        signal: ``P``, ``X`` or ``A``.
+        participant: The participant whose status reported it; ``None``
+            when the first to report it is a case status, as when the
+            CASE_MANAGER adopts it with no participant status before.
+        semantic_type: The semantic type of the reporting entry.
+        log_index: The reporting entry's log index.
+        committed_at: Its commit stamp (CEH-03-006).
+        claimed_at: The time its activity claims, or ``None``; never a copy
+            of the commit stamp (CEH-03-008).
+        embargo_id: The embargo in force when the entry was read, or
+            ``None`` when none was.
+        embargo_end_time: That embargo's end time as the ledger last stated
+            it, or ``None`` when no embargo was in force or none is stated.
+    """
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    signal: CSEvent
+    participant: NonEmptyString | None = None
+    semantic_type: MessageSemantics
+    log_index: int = Field(ge=0)
+    committed_at: datetime
+    claimed_at: datetime | None = None
+    embargo_id: NonEmptyString | None = None
+    embargo_end_time: datetime | None = None
+
+    _serialize_times = timestamp_serializer(
+        "committed_at", "claimed_at", "embargo_end_time"
+    )
+
+    @model_validator(mode="after")
+    def _a_signal_and_its_embargo(self) -> SignalReport:
+        problems: list[str] = []
+        if self.signal not in THREAT_SIGNALS:
+            problems.append(f"{self.signal} is not a public-state signal")
+        if self.embargo_id is None and self.embargo_end_time is not None:
+            problems.append("an end time needs the embargo it belongs to")
+        if problems:
+            raise ValueError("; ".join(problems))
+        return self
+
+
 class ExcludedState(BaseModel):
     """A state an entry named behind the state already reached (CEH-04-016).
 
@@ -334,6 +390,12 @@ class CaseEventHistory(BaseModel):
             (CEH-04-016).
         unreadable_entries: Every entry, or record in one, left out because
             it lacked a field the derivation needs.
+        signal_reports: The first status reporting each of ``P``, ``X`` and
+            ``A``, in that order, for each signal some status reported
+            (:class:`SignalReport`).
+        last_committed_at: The commit stamp of the last entry read, or
+            ``None`` when no entry was readable: the ledger's end, which a
+            reading of an embargo still in force measures to.
     """
 
     model_config = ConfigDict(frozen=True, extra="forbid")
@@ -347,6 +409,10 @@ class CaseEventHistory(BaseModel):
     events: list[CaseEvent] = Field(default_factory=list)
     excluded: list[ExcludedState] = Field(default_factory=list)
     unreadable_entries: list[UnreadableEntry] = Field(default_factory=list)
+    signal_reports: list[SignalReport] = Field(default_factory=list)
+    last_committed_at: datetime | None = None
+
+    _serialize_times = timestamp_serializer("last_committed_at")
 
     def of_kind(self, *kinds: CaseEventKind) -> list[CaseEvent]:
         """The events of any of *kinds*, in history order."""

@@ -40,6 +40,7 @@ from vultron.measure.action_rules import (
     FORCED_STEP,
     NO_STATE_CHANGE,
     NOT_MEASURED,
+    OUTLIVE_GOAL,
     AuthoredRule,
     ConsentReading,
     PointComparison,
@@ -630,3 +631,48 @@ def test_a_result_whose_fields_do_not_fit_its_kind_is_refused(
         fields["rule"] = _no_state()
     with pytest.raises(ValueError, match=message):
         RuleResult.model_validate({"vendor": "v", **fields})
+
+
+# --- SHD-05-031: the end-the-embargo rules name the outlive goal ---
+
+
+def _ends_the_embargo(rule: AuthoredRule) -> bool:
+    return rule.source is not None and rule.source.action in (
+        Actions.TERMINATE_ANY_EXISTING_EMBARGO,
+        Actions.INITIATE_EMBARGO_TERMINATION,
+    )
+
+
+@pytest.mark.spec("SHD-05-031")
+def test_the_end_the_embargo_rules_name_the_outlive_goal() -> None:
+    rules = [r for r in authored_rules() if _ends_the_embargo(r)]
+    assert len(rules) == 7
+    for rule in rules:
+        assert rule.reason.endswith(OUTLIVE_GOAL), rule.reason
+        assert rule.desiderata == ()
+
+
+@pytest.mark.spec("SHD-05-031")
+@pytest.mark.spec("SHD-05-028")
+def test_the_end_the_embargo_rule_is_unscored_with_the_goal() -> None:
+    """The one-vendor model ends an embargo at P, X or A at once, so no
+    model position matches the rule; its terms, its CS part and source
+    left out, are compared where the embargo is active, and show the goal with no number.
+    """
+    (owner_rule,) = [
+        r
+        for r in authored_rules()
+        if _ends_the_embargo(r) and r.pattern.cs == ".....A"
+    ]
+    rule = owner_rule.model_copy(
+        update={
+            "pattern": RulePattern(em=owner_rule.pattern.em),
+            "source": None,
+        }
+    )
+    result = _only(compare_point(_point(*_EXTENSION), [rule]), rule)
+    assert result.kind is _K.UNSCORED_RULE
+    assert result.band is None
+    assert result.reason is not None
+    assert result.reason.endswith(rule.reason)
+    assert rule.reason.endswith(OUTLIVE_GOAL)
