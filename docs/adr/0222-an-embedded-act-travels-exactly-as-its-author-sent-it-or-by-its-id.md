@@ -11,6 +11,7 @@ status_override: >-
   versions, how a composite carries other authors' objects, and that a carried-object
   index (not a store of copied bytes) records where each signed version is held. The
   maintainer approves this rewrite at review.
+  The maintainer approved revision 3 on 2026-12-07, in the #6510 epic run, after the crypto review the ADR-0164 carve-out requires.
 deciders: Allen D. Householder
 consulted: >-
   Claude Opus 5.5; FEP-8b32 (Object Integrity Proofs); ADR-0164; ADR-0149;
