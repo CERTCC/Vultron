@@ -37,13 +37,12 @@ Editing the list: one entry per line, grouped by Task, sorted by path inside
 each group, a blank line between groups, so parallel PRs edit separate lines.
 """
 
-from collections.abc import Iterator, Mapping
+from collections.abc import Mapping
 from dataclasses import dataclass
 from types import MappingProxyType
 
 import pytest
 
-from test.architecture import _corpus
 from test.architecture._nested_tree_runs import (
     BEHAVIORS_ROOT,
     CORE_ROOT,
@@ -193,11 +192,10 @@ class _Walk:
 
 
 @pytest.fixture(scope="module")
-def walk() -> Iterator[_Walk]:
+def walk() -> _Walk:
     corpus = build_nested_run_corpus()
     reached, entered = corpus.nested_run_sites(BEHAVIORS_ROOT)
-    yield _Walk(reached, entered, corpus.run_writers(CORE_ROOT))
-    _corpus.release_trees()
+    return _Walk(reached, entered, corpus.run_writers(CORE_ROOT))
 
 
 def _diff(found: Sites, known: Mapping[str, int]) -> str:
