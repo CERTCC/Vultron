@@ -269,6 +269,30 @@ def test_a_posted_activity_that_cannot_be_signed_is_refused_422(
     assert dl.outbox_list() == []
 
 
+@pytest.mark.spec("OX-08-005")
+@pytest.mark.spec("OX-08-008")
+def test_a_posted_activity_addressed_to_two_actors_is_refused_422(
+    actor_dl: tuple[as_Service, SqliteDataLayer],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The seal's addressing refusal is the client's content, so 422; nothing
+    is stored, sealed or queued (ADR-0232)."""
+    actor, dl = actor_dl
+    case = _case_with_manager(dl, actor)
+    note = _note_to_manager(case, actor, "two-addressees").model_copy(
+        update={"to": [_MANAGER, "https://example.org/actors/bystander"]}
+    )
+
+    response = _post(dl, actor, note, monkeypatch)
+
+    assert response.status_code == 422, response.text
+    assert response.json()["detail"]["error"] == "ValidationError"
+    assert "ADR-0232" in response.text
+    assert dl.read(note.id_) is None
+    assert read_sealed_body_dict(dl, note.id_) is None
+    assert dl.outbox_list() == []
+
+
 @pytest.mark.spec("SIG-05-004")
 def test_a_posted_activity_another_actor_wrote_is_refused_400(
     actor_dl: tuple[as_Service, SqliteDataLayer],

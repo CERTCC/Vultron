@@ -57,29 +57,22 @@ from vultron.core.behaviors.helpers import (
 from vultron.core.behaviors.helpers.emit import _EmitSingleActivityBase
 from vultron.core.behaviors.run_cause import declare_cause
 from vultron.core.behaviors.sync.commit_tree import commit_emitted_activity
-from vultron.core.models.case import VulnerabilityCase
-from vultron.core.participants.recipients import case_content_recipients
 from vultron.core.ports.case_outbox import CaseOutboxPersistence
 from vultron.errors import VultronWiringError
 
 
 class _CommitCaseManagerActivityBase(_EmitSingleActivityBase):
-    """Build → (queue) → commit one activity the CASE_MANAGER decides on.
+    """Build → commit one activity the CASE_MANAGER decides on.
 
-    Subclasses supply :meth:`_build`.  With ``notify_participants`` the
-    activity is addressed to every case-content recipient except the
-    executing actor, queued when that audience is not empty, and committed
-    once queued (ADR-0119); otherwise it is addressed to nobody and only
-    committed.  The whole act, from the build through :meth:`_record`, runs
-    in one transaction (:meth:`_one_act`): a commit that fails rolls the
-    queued activity back with everything else the act wrote, and a drain
-    woken by the queue write sees nothing until the act commits
-    (OX-03-002, OX-09-001, ADR-0146).
-
-    The queue write goes through the shared emit seam
-    (:meth:`_EmitSingleActivityBase._emit_through_seam`, OX-14-001); unlike
-    that base's ``update()``, this one catches nothing (see the module
-    docstring).
+    Subclasses supply :meth:`_build`.  The activity is addressed to nobody
+    and only committed: one decision is one activity, and every replica
+    learns it from the ledger entry's fan-out, one ``Add(CaseLedgerEntry)``
+    to each (ADR-0232).  Addressing it to the participants would put them
+    all in one ``to``, which the outbox seal refuses (OX-08-005).  The whole
+    act, from the build through :meth:`_record`, runs in one transaction
+    (:meth:`_one_act`): a commit that fails rolls back everything else the
+    act wrote (ADR-0146).  Unlike the base's ``update()``, this one catches
+    nothing (see the module docstring).
 
     The case the act is about is read from ``/case_id`` (BTND-01-008),
     through :meth:`_act_case_id`; a tree that names it at build time seeds
@@ -107,18 +100,21 @@ class _CommitCaseManagerActivityBase(_EmitSingleActivityBase):
     def __init__(
         self,
         semantic_type: str,
-        notify_participants: bool = False,
         name: str | None = None,
     ) -> None:
         super().__init__(name=name or self.__class__.__name__)
         self._case_id: str | None = None
         self._semantic_type = semantic_type
-        self._notify_participants = notify_participants
         #: The ids of the activities the last :meth:`update` committed.
         self.committed_activity_ids: list[str] = []
 
     def _build(self, to: list[str] | None) -> tuple[str, str]:
-        """Return ``(activity_id, sealed_blob)`` for an activity sent *to*."""
+        """Return ``(activity_id, sealed_blob)`` for an activity sent *to*.
+
+        The base always passes ``None``: the decision is addressed to
+        nobody.  The parameter is the builder's, shared with the trigger
+        arm that sends a participant's ask to the CASE_MANAGER alone.
+        """
         raise NotImplementedError
 
     def initialise(self) -> None:
@@ -137,15 +133,6 @@ class _CommitCaseManagerActivityBase(_EmitSingleActivityBase):
         if self._case_id is not None:
             return self._case_id
         return act_value(self, CASE_ID, str)
-
-    def _audience_case(self, case: VulnerabilityCase) -> VulnerabilityCase:
-        """The case whose recipients the activity is addressed to.
-
-        The stored *case* by default.  An act committed before it is applied
-        (ADR-0124) returns the case as the act leaves it, so the audience is
-        the one the act's own effect admits.
-        """
-        return case
 
     def _ledger_object_id(self, activity_id: str) -> str:
         """The entry's ``log_object_id``: the activity itself, by default."""
@@ -170,7 +157,7 @@ class _CommitCaseManagerActivityBase(_EmitSingleActivityBase):
                 f"{self.name}: {TRIGGER_FACTORY_UNAVAILABLE} to build the"
                 f" '{self._semantic_type}' activity of case '{case_id}'"
             )
-        case, failure = self._require_case(case_id)
+        _case, failure = self._require_case(case_id)
         if failure is not None:
             # Regime 1 (ADR-0087).  A FAILURE, unlike the missing factory
             # above: every arm that composes this node has already read the
@@ -180,23 +167,11 @@ class _CommitCaseManagerActivityBase(_EmitSingleActivityBase):
         actor_id = cast(str, self.actor_id)
         dl = cast(CaseOutboxPersistence, self.datalayer)
 
-        to = (
-            case_content_recipients(
-                self._audience_case(case), dl, excluding={actor_id}
-            )
-            if self._notify_participants
-            else []
-        )
-        # One decision is one activity.
-        activity_id, blob = self._build(to or None)
+        # One decision is one activity, addressed to nobody (ADR-0232).
+        activity_id, blob = self._build(None)
 
         def _send_and_commit() -> None:
-            # Sent before it is recorded: the entry records a completed act
-            # (ADR-0119).  Both are in the act's transaction, so a failed
-            # commit takes the queued activity back and the failure
-            # propagates (BT-14-001).
-            if to:
-                self._emit_through_seam(activity_id, blob)
+            # A failed commit propagates and the act rolls back (BT-14-001).
             # A nested commit inherits the outer execution's ``/sync_port``,
             # so the entry is announced to every participant replica
             # (SYNC-02-001, SYNC-02-003).
@@ -217,8 +192,7 @@ class _CommitCaseManagerActivityBase(_EmitSingleActivityBase):
         declare_cause(actor_id, activity_id)
         self.feedback_message = (
             f"CASE_MANAGER committed '{self._semantic_type}' entry for"
-            f" {activity_id!r} on case"
-            f" '{case_id}' ({len(to)} participant(s) addressed)"
+            f" {activity_id!r} on case '{case_id}'"
         )
         self.logger.info("%s: %s", self.name, self.feedback_message)
         return Status.SUCCESS

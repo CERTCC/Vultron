@@ -8,7 +8,7 @@ tracks:
   - "#6907"   # a reference implying a public state agrees with its sender's status
   - "#6908"   # the event history emits the five defensive facts
   - "#6909"   # the defensive desiderata and their optional events
-  - "#6910"   # move advice and the defensive action rules
+  - "#6910"   # case advice and the defensive action rules
   - "#6932"   # a public-state claim comes with evidence; unsupported may be declined
   - "#6968"   # epic: desiderata grade a fix above a mitigation above no defense
 description: >
@@ -96,7 +96,7 @@ yet.
 2. #6908 (the event history) and #6907 (the consistency check) follow #6906;
    #6932 (evidence with a claim) follows the public-state basis of ADR-0226 (#6895).
 3. #6909 (the desiderata) follows #6905 and #6908.
-4. #6910 (move advice and the action rules) follows #6907 and #6909.
+4. #6910 (case advice and the action rules) follows #6907 and #6909.
 
 ## Open Follow-ups
 

@@ -3395,10 +3395,12 @@ groups:
       verdict unless each site carries it across by hand, and it hides its subtree
       from a walk over the tree, so nothing can release or inspect it whole.
     verification: >-
-      An architecture test finds every `execute_with_setup` call, `BehaviourTree`
-      construction, and `tick()` or `tick_once()` call on a behaviour other than the
-      node's own children, reached from a node, and fails on one not in its list of
-      known sites. The list only shrinks and ends empty.
+      `test/architecture/test_nodes_run_no_nested_tree.py` walks the calls from every
+      node's `update()` and `tick()` and finds every `execute_with_setup` call,
+      `BehaviourTree` construction, and `tick()` or `tick_once()` call on a behaviour
+      other than the node's own children. It fails on a site not in
+      `KNOWN_NESTED_TREE_RUN_SITES` and on a listed site it no longer finds, so the
+      list only shrinks and ends empty.
     relationships:
     - rel_type: extends
       spec_id: CLP-10-005
@@ -3415,9 +3417,9 @@ groups:
       The tree keeps one shape whatever the count, so no node builds a tree while a
       tree runs.
     verification: >-
-      Tests of the loop composite assert it ticks its subtree once per work-list item
-      with that item on the blackboard, stops on the first failure, and succeeds on an
-      empty list.
+      `test/core/behaviors/test_work_list_loop.py` asserts that `WorkListLoop` ticks
+      its subtree once per work-list item with that item on the blackboard, stops on
+      the first failure, and succeeds on an empty list.
     relationships:
     - rel_type: refines
       spec_id: BT-25-001

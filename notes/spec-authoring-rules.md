@@ -16,7 +16,8 @@ description: >
   no link when no type fits but listing the citation in `see_also` (SR-13-017,
   SR-13-018, SR-13-022); `adr:`
   versus `references:`; reading the item format off its fields (ADR-0101); the
-  PR-only marker-coverage guard and the strict-xfail pattern; priority tiers
+  PR-only marker-coverage guards (an added untested requirement, and an edit
+  to an untested one, SR-05-019) and the strict-xfail pattern; priority tiers
   (MS-02-003/004); the `verification_debt` ratchet and its growth guard
   (MS-10-005 to MS-10-009, MS-10-016); one
   obligation per requirement in plain sentences, and how to split a compound
@@ -384,6 +385,18 @@ inherited behavior are not written yet (#4513).
 `spec-coverage` reports `protocol` and `foundation` IDs only, so an AC reading
 "`spec-coverage` shows `<ID>` covered" cannot be met for any other kind. Write
 it as "a test carries `@pytest.mark.spec("<ID>")`" and check with `grep`.
+
+### Editing an Untested Requirement Requires a Same-PR Marker Test
+
+A PR that changes the statement, priority or verification of a `protocol` or
+`foundation` requirement untested at the merge base gives it a marker in the
+same PR (SR-05-019), because its author has just read it closely and it is the
+cheapest one to test. The guard is
+`test_no_pr_edits_an_untested_implementer_spec`, beside the one above, and
+`spec-lint --changed-since` reports the same IDs (SR-05-021). A rationale-only
+edit, a rewrap, a retirement or a relabel out of both kinds needs no test; a new
+requirement is the guard above's to judge. The marker can sit on a strict
+`xfail` that asserts the real behavior (next section), not on a placeholder.
 
 ### Use a Strict `xfail` for Not-Yet-Implemented Specs
 

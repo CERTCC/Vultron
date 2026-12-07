@@ -147,7 +147,7 @@ groups:
       An import test asserts that no module outside the case shadow tool's package
       imports `streamlit`.
 - id: SHD-03
-  title: Move Advice
+  title: Case Advice
   specs:
   - id: SHD-03-001
     priority: MUST
@@ -155,12 +155,12 @@ groups:
     adr:
     - ADR-0200
     statement: >-
-      The case shadow tool's move advice MUST give each open move one outcome shift
+      The case shadow tool's case advice MUST give each open option one outcome shift
       for each vendor of the case, notified or not, each read from that vendor's
       own projection of the case onto each desideratum's smallest model, so that
       the advice never joins several vendors' sequences into one (CEH-05-006).
     rationale: >-
-      A vendor's scope is the unit of move advice. Each vendor's values come from
+      A vendor's scope is the unit of case advice. Each vendor's values come from
       its own projection, so the advice reads several vendors as the
       event-history layer exposes them. A vendor not yet notified is a scope
       too: the spike of #6450 shows that a score over the notified vendors alone
@@ -172,7 +172,7 @@ groups:
         it is not a case of that rule.
     verification: >-
       `test/measure/advice/test_shifts.py::test_notifying_a_vendor_raises_only_that_vendors_end_part`
-      asserts a notice moves only the notified vendor's scope, and
+      asserts a notice changes only the notified vendor's scope, and
       `test/measure/advice/test_shifts.py::test_a_vendors_own_fix_changes_no_other_vendors_scope`
       asserts a vendor's own fix leaves every other vendor's scope unchanged.
   - id: SHD-03-002
@@ -181,25 +181,25 @@ groups:
     adr:
     - ADR-0200
     statement: >-
-      The case shadow tool's move advice MUST NOT put the open moves in order by one
+      The case shadow tool's case advice MUST NOT put the open options in order by one
       score that combines the vendors' scores.
     rationale: >-
       In the spike of #6450, each of five scalar aggregates (median, mean,
       maximin, mean then spread, Nash product) fails pathology cases that the
       bands pass: a scalar names no vendor's harm, and four of the five rank an
-      embargo move above notifying a vendor.
+      embargo option above notifying a vendor.
     verification: >-
       `test/measure/advice/test_bands.py::test_the_advice_gives_no_combined_score`
-      asserts a move's advice holds no case score, and
+      asserts an option's advice holds no case score, and
       `test/measure/advice/test_bands.py::test_a_higher_vendor_sum_does_not_put_a_move_first`
-      asserts a harm-free move comes before a trade-off move with a higher sum.
+      asserts a harm-free option comes before a trade-off option with a higher sum.
   - id: SHD-03-003
     priority: MUST
     kind: project
     adr:
     - ADR-0200
     statement: >-
-      Each shaded band of the case shadow tool's move advice MUST show a colour
+      Each shaded option band of the case shadow tool's case advice MUST show a colour
       legend strip drawn from that band's own colour map, with one cell per
       layer in the shade that layer's rows take, labelled from better (layer 1)
       to dominated (deeper layers).
@@ -220,9 +220,9 @@ groups:
     adr:
     - ADR-0200
     statement: >-
-      The case shadow tool's move advice help text MUST tell the analyst,
+      The case shadow tool's case advice help text MUST tell the analyst,
       without naming a colour, to prefer the harm-free band and that, inside a
-      band, the moves at the legend's better end are dominated by no other move.
+      band, the options at the legend's better end are dominated by no other option.
     rationale: >-
       The help text reads the bands and the legend as one piece of advice, in
       terms of dominance rather than a colour the analyst must match by eye.
@@ -337,10 +337,10 @@ groups:
       An action rule MUST read one vendor's position. The position is the vendor's
       RM, CS and PEC states and the case's EM state.
     rationale: >-
-      Move advice scores each move for one vendor's scope, read from that
+      Case advice scores each option for one vendor's scope, read from that
       vendor's own projection (SHD-03-001). A rule that reads the same position
-      can be checked against that advice. A rule over CS alone cannot say that a
-      move suits an RM or EM state. The PEC states are the vendor's consent to
+      can be checked against that advice. A rule over CS alone cannot say that an
+      option suits an RM or EM state. The PEC states are the vendor's consent to
       the embargo in force and to an open proposal.
     verification: >-
       A test builds a rule for each part of the position (RM, CS, EM, PEC for
@@ -388,7 +388,7 @@ groups:
     statement: >-
       Each action rule MUST name its roles, one action and its reason, and the
       desiderata the action serves where its reason is one. Its roles are a set
-      of CVD roles, or any role. Each desideratum comes from the move-advice
+      of CVD roles, or any role. Each desideratum comes from the case-advice
       desiderata list.
     rationale: >-
       A rule always has a reason, but not every reason is a desideratum:
@@ -401,7 +401,7 @@ groups:
     verification: >-
       A test constructs a rule with no role and no any-role mark, with an empty
       role set, with no action, with two actions, with no reason, with an empty
-      reason, with a desideratum outside the move-advice desiderata list, and
+      reason, with a desideratum outside the case-advice desiderata list, and
       with a desideratum named twice, and asserts each is refused; a second
       test asserts that a rule with a reason and no desideratum is accepted,
       and that every desideratum each authored rule names is in that list.
@@ -411,15 +411,17 @@ groups:
     adr:
     - ADR-0216
     statement: >-
-      An action rule whose action is a move MUST name the move as move advice
-      names it, by its state machine and its trigger.
+      An action rule whose action makes one option at every position it matches
+      MUST name its action as case advice names that option, by its state
+      machine and its trigger.
     rationale: >-
-      The comparison joins a rule and the advice for the same move on one name.
-      A second name for a move would leave the two unjoined, and the rule would
+      The comparison joins a rule and the advice for the same option on one name.
+      A second name for an option would leave the two unjoined, and the rule would
       read as unscored.
     verification: >-
-      A test asserts that the move name of each authored rule whose action is a
-      move is the name of a move that move advice can list.
+      A test asserts that the action name of each authored rule whose action
+      makes one option at every position it matches is the name of an option
+      that case advice can list.
   - id: SHD-05-006
     priority: MUST
     kind: project
@@ -433,7 +435,7 @@ groups:
       The CS action rules are held equal to the legacy test oracle over the 32
       valid compound states (CSB-17-001). An authored table that drops or adds
       a source pair would give advice that the oracle no longer checks. The
-      Vulnerabilities Equities Process is a US government policy, not a move of
+      Vulnerabilities Equities Process is a US government policy, not a step of
       the protocol, so its rule does not carry over.
     verification: >-
       A test compares the set of source pairs that the carried-over authored
@@ -447,8 +449,8 @@ groups:
     adr:
     - ADR-0216
     statement: >-
-      Each generated action rule MUST take its verdict from move advice as the
-      move's band for one vendor. The band is read at a position with the
+      Each generated action rule MUST take its verdict from case advice as the
+      option's band for one vendor. The band is read at a position with the
       desiderata still open there. It is harm-free when the vendor's deciding
       part is positive, and unhelpful otherwise.
     rationale: >-
@@ -456,12 +458,12 @@ groups:
       against. A second scorer could drift from the advice. The deciding part is
       the vendor's end part, or its embargo part when the end part is zero, as
       the bands use, and the band combines no vendors' scores (SHD-03-002).
-      A desideratum already met or broken changes by nothing, so one move can
+      A desideratum already met or broken changes by nothing, so one option can
       get two bands at one position from two histories (#6676, D6).
     verification: >-
       A test asserts that the generated verdict at each valid position of one
       vendor, for each set of desiderata a history can leave open there, equals
-      the band that move advice gives the move in a case where that vendor is
+      the band that case advice gives the option in a case where that vendor is
       the only scope, reached by such a history.
   - id: SHD-05-008
     priority: MUST
@@ -484,12 +486,12 @@ groups:
     - ADR-0216
     statement: >-
       A check MUST fail when the committed generated action rules or their docs
-      page differ from what the command builds from the current move advice.
+      page differ from what the command builds from the current case advice.
     relationships:
     - rel_type: depends_on
       spec_id: SHD-05-008
     rationale: >-
-      A change to move advice that leaves the generated rules unchanged would
+      A change to case advice that leaves the generated rules unchanged would
       compare the authored rules with advice that no longer holds.
     verification: >-
       A currency test builds the generated rules and the page and asserts they
@@ -504,15 +506,15 @@ groups:
       position. The result is agreement, rule disagreement, misplaced rule or
       unscored rule.
     rationale: >-
-      An agreement is an authored claim on a move that is harm-free for the
-      vendor, and a rule disagreement one on a move that is unhelpful for it. A
-      misplaced rule names a move the state machines do not allow there, or one
-      that the rule's role may not make. An unscored rule names an action with
-      no band. Each result tells the analyst something different, so none may
-      fold into another.
+      An agreement is an authored claim on an option that is harm-free for the
+      vendor, and a rule disagreement one on an option that is unhelpful for it.
+      A misplaced rule names an action whose option the state machines do not
+      allow there, or that the rule's role may not take. An unscored rule names
+      an action with no band. Each result tells the analyst something different,
+      so none may fold into another.
     verification: >-
       A test builds one position for each of the four results, and a second
-      misplaced rule whose role may not make its move, and asserts the
+      misplaced rule whose role may not take its action, and asserts the
       comparison gives that result there.
   - id: SHD-05-011
     priority: MUST
@@ -520,19 +522,19 @@ groups:
     adr:
     - ADR-0216
     statement: >-
-      The comparison MUST join an authored rule to move advice on the move name
-      and on the participant the move is for.
+      The comparison MUST join an authored rule to case advice on the option name
+      and on the participant the option is for.
     rationale: >-
-      A move name carries no participant. For an RM or CS move the participant
-      is the matched vendor whose state the move changes; for an EM move it is
-      the participant in the rule's role that move advice lists as able to make
-      it. Without the participant, a rule about one vendor could join the advice
-      for another.
+      An option name carries no participant. For an RM or CS option the
+      participant is the matched vendor whose state the option changes; for an
+      EM option it is the participant in the rule's role that case advice lists
+      as able to take it. Without the participant, a rule about one vendor could
+      join the advice for another.
     verification: >-
-      A test gives a case with two vendors the same move for each, with
+      A test gives a case with two vendors the same option for each, with
       different bands, and asserts each rule joins the band of its own vendor.
-      A second test gives an EM-move rule a case in which two participants may
-      make the move, and asserts the rule joins the advice of the participant in
+      A second test gives an EM-option rule a case in which two participants may
+      take the option, and asserts the rule joins the advice of the participant in
       its role.
   - id: SHD-05-012
     priority: MUST
@@ -544,7 +546,7 @@ groups:
       the vendor's shift and the change in each desideratum the rule names.
     rationale: >-
       The verdict is a band from all of the vendor's desiderata. A rule that
-      names an end desideratum can agree with a move whose band comes from its
+      names an end desideratum can agree with an option whose band comes from its
       embargo part only, and these two values let the analyst see that.
     verification: >-
       A test asserts that an agreement and a rule disagreement each carry the
@@ -580,15 +582,15 @@ groups:
     verification: >-
       A test pins the embargo-extension disagreement of #6492: an authored rule
       that serves `D ≺ P` by an extension, citing #6492, against the unhelpful
-      band move advice gives it, and asserts the disagreement carries #6492.
+      band case advice gives it, and asserts the disagreement carries #6492.
   - id: SHD-05-015
     priority: MUST
     kind: project
     adr:
     - ADR-0216
     statement: >-
-      The generated action rules MUST group, for each move, the valid positions
-      of one vendor where the move always gets the same band. Always means for
+      The generated action rules MUST group, for each option, the valid positions
+      of one vendor where the option always gets the same band. Always means for
       every set of desiderata a history can leave open there. Each group is
       written as one or more patterns in the pattern language of the authored
       rules.
@@ -596,16 +598,16 @@ groups:
     - rel_type: depends_on
       spec_id: SHD-05-007
     rationale: >-
-      A generated rule states move advice in the language a person writes rules
+      A generated rule states case advice in the language a person writes rules
       in, so the two can be read side by side and compared position by
       position. A pattern that covered a position of the other band would state
-      advice that move advice does not give. A position where the band depends
+      advice that case advice does not give. A position where the band depends
       on the history is not in any group; SHD-05-029 states it as a
       conditional verdict.
     verification: >-
       A test expands each generated rule's patterns into positions and asserts,
-      for each move and band, that the union equals the set of valid positions
-      of one vendor at which move advice gives the move that band for every
+      for each option and band, that the union equals the set of valid positions
+      of one vendor at which case advice gives the option that band for every
       set of desiderata a history can leave open there.
   - id: SHD-05-016
     priority: MUST
@@ -613,17 +615,17 @@ groups:
     adr:
     - ADR-0216
     statement: >-
-      Each generated action rule MUST carry the role that move advice gives its
-      move. For an RM or CS move, that role is the vendor. For an EM move, it is
-      the role that `EM_TRIGGER_ROLES` gives the trigger, or any role when that
-      table names none.
+      Each generated action rule MUST carry the role that case advice gives its
+      option. For an RM or CS option, that role is the vendor. For an EM option, it is
+      the role that `EM_TRIGGER_ROLES` gives the trigger, or any role when that table
+      names none.
     rationale: >-
-      An RM or CS move names the vendor whose state it moves, and an EM move
-      the participant who may make it. A generated rule with another role
+      An RM or CS option names the vendor whose state it changes, and an EM
+      option the participant who may take it. A generated rule with another role
       would not join the authored rules for the same participant.
     verification: >-
-      A test asserts that each generated rule for an RM or CS move names the
-      vendor role, and that each generated rule for an EM move names the role
+      A test asserts that each generated rule for an RM or CS option names the
+      vendor role, and that each generated rule for an EM option names the role
       `EM_TRIGGER_ROLES` gives its trigger.
   - id: SHD-05-017
     priority: MUST_NOT
@@ -631,50 +633,51 @@ groups:
     adr:
     - ADR-0216
     statement: >-
-      The command of SHD-05-008 MUST NOT generate a rule for a move that move
+      The command of SHD-05-008 MUST NOT generate a rule for an option that case
       advice does not score.
     relationships:
     - rel_type: depends_on
       spec_id: SHD-05-008
     rationale: >-
-      A move with no band has no verdict to group, such as a PEC move while
-      move advice has no PEC moves (#6677). An authored rule for such a move is
-      an unscored rule, never an agreement.
+      An option with no band has no verdict to group, such as a PEC option while
+      case advice has no PEC options (#6677). An authored rule for such an option is an
+      unscored rule, never an agreement.
     verification: >-
-      A test asserts that the move of each generated rule is a move that move
-      advice lists with a band, and that no generated rule names a PEC move.
+      A test asserts that the option of each generated rule is an option that
+      case advice lists with a band, and that no generated rule names a PEC
+      option.
   - id: SHD-05-018
     priority: MUST
     kind: project
     adr:
     - ADR-0216
     statement: >-
-      An action rule whose action is not a move at every position it matches
-      MUST name the action by its member of `Actions`.
+      An action rule whose action does not make one option at every position it
+      matches MUST name the action by its member of `Actions`.
     rationale: >-
-      A CVD action such as monitoring for attacks has no move and no band, and
-      a publication is a move only where its event has not yet happened
-      (SHD-05-024), so the legacy action name is the one name that holds at
-      every position.
+      A CVD action such as monitoring for attacks makes no option and has no
+      band, and a publication makes an option only where its event has not yet happened
+      (SHD-05-024), so the legacy action name is the one name that holds at every
+      position.
     verification: >-
-      A test asserts that the action of each authored rule is either a move
-      name that move advice can list or a member of `Actions`, and that each
-      rule naming a move matches only positions at which move advice can list
-      that move.
+      A test asserts that the action of each authored rule is either an option
+      name that case advice can list or a member of `Actions`, and that each
+      rule naming an option matches only positions at which case advice can
+      list that option.
   - id: SHD-05-019
     priority: MUST
     kind: project
     adr:
     - ADR-0216
     statement: >-
-      This codebase MUST hold one mapping that gives the move name for each
+      This codebase MUST hold one mapping that gives the option name for each
       member of `Actions` that changes state.
     rationale: >-
       The carried-over CS rules name their actions by `Actions` member. One
-      mapping turns each state-changing member into the move name that move
+      mapping turns each state-changing member into the option name that case
       advice uses, so a second copy cannot drift from it.
     verification: >-
-      A test asserts that each mapped name is a move that move advice can list,
+      A test asserts that each mapped name is an option that case advice can list,
       that each publication member maps to `cs.public_becomes_aware`,
       `PUBLISH_EXPLOIT_CODE` to `cs.exploit_made_public` and `CLOSE_CASE` to
       `rm.close`, and that no member of `Actions` used by a carried-over rule
@@ -701,15 +704,15 @@ groups:
     adr:
     - ADR-0216
     statement: >-
-      The comparison MUST give an unclaimed-move result for each harm-free
+      The comparison MUST give an unclaimed-option result for each harm-free
       verdict at a position that no authored rule matching there names.
     rationale: >-
-      A harm-free move that no rule names is advice the authored table misses.
-      An unhelpful move that no rule names needs no result, because no rule
-      claims it and move advice does not recommend it.
+      A harm-free option that no rule names is advice the authored table misses.
+      An unhelpful option that no rule names needs no result, because no rule
+      claims it and case advice does not recommend it.
     verification: >-
-      A test builds a position with a harm-free move that no rule names and an
-      unhelpful move that no rule names, and asserts one unclaimed-move result
+      A test builds a position with a harm-free option that no rule names and an
+      unhelpful option that no rule names, and asserts one unclaimed-option result
       for the first and no result for the second.
   - id: SHD-05-022
     priority: MUST
@@ -763,21 +766,21 @@ groups:
       A test compares a publish-vulnerability rule at a position where P has
       happened and asserts an unscored-rule result, not a misplaced rule, and
       at a position where P has not happened asserts that the rule joins the
-      `cs.public_becomes_aware` move.
+      `cs.public_becomes_aware` option.
   - id: SHD-05-025
     priority: MUST_NOT
     kind: project
     adr:
     - ADR-0216
     statement: >-
-      The case shadow tool MUST NOT drop a move from the moves it shows because
+      The case shadow tool MUST NOT drop an option from the options it shows because
       of an authored action rule.
     rationale: >-
-      An action rule suggests an action and never forbids one. A move that no
-      rule names stays open, and a move that a rule shows to be costly, such as
+      An action rule suggests an action and never forbids one. An option that
+      no rule names stays open, and an option that a rule shows to be costly, such as
       publishing before the vendor is aware, is shown with its cost.
     verification: >-
-      A test builds the moves the page shows at each position of a recorded
+      A test builds the options the page shows at each position of a recorded
       case with and without the authored table, and asserts the two sets are
       equal.
   - id: SHD-05-026
@@ -786,8 +789,8 @@ groups:
     adr:
     - ADR-0216
     statement: >-
-      A carried-over authored rule whose action is an EM move MUST match only
-      EM states from which that move exists.
+      A carried-over authored rule whose action makes an EM option MUST match
+      only EM states from which that option exists.
     relationships:
     - rel_type: depends_on
       spec_id: SHD-05-022
@@ -797,8 +800,8 @@ groups:
       the case owner or a participant's answer to the proposal; a termination
       exists only while an embargo is in force.
     verification: >-
-      A test asserts, for each carried-over rule whose action is an EM move,
-      that every EM state its EM part matches is a source state of that move's
+      A test asserts, for each carried-over rule whose action makes an EM option,
+      that every EM state its EM part matches is a source state of that option's
       trigger in `EM_TRANSITIONS`.
   - id: SHD-05-027
     priority: MUST
@@ -809,8 +812,8 @@ groups:
       A carried-over close-case rule MUST name `rm.close` and match only a
       participant whose RM state is not CLOSED.
     rationale: >-
-      Closing the case is the RM move each participant makes for itself, so it
-      is scored as an RM move and disappears once that participant has closed.
+      Closing the case is the RM option each participant takes for itself, so it
+      is scored as an RM option and disappears once that participant has closed.
       A condition such as "unless monitoring for attacks" stays reason text.
     verification: >-
       A test asserts that each carried-over rule whose source action is
@@ -831,8 +834,8 @@ groups:
       reason and no number, it reads as the suggestion it is (user decision on
       #6676, D10, D16).
     verification: >-
-      A test compares a rule that names a scored move and no desideratum at a
-      position where that move is unhelpful, and asserts an unscored-rule
+      A test compares a rule that names a scored option and no desideratum at a
+      position where that option is unhelpful, and asserts an unscored-rule
       result that carries the rule's reason.
   - id: SHD-05-029
     priority: MUST
@@ -841,7 +844,7 @@ groups:
     - ADR-0216
     statement: >-
       The generated action rules MUST state each band of a conditional verdict
-      with the desiderata whose state gives it. A conditional verdict is a move
+      with the desiderata whose state gives it. A conditional verdict is an option
       at one valid position of one vendor that gets different bands for
       different sets of open desiderata.
     relationships:
@@ -865,7 +868,7 @@ groups:
     adr:
     - ADR-0216
     statement: >-
-      The comparison MUST NOT join an authored rule to move advice at a position
+      The comparison MUST NOT join an authored rule to case advice at a position
       where the state model forces the CS event of the rule's action next.
     rationale: >-
       A forced step comes next whatever anyone does: at `vfdP..` the vendor
@@ -892,7 +895,7 @@ groups:
     - ADR-0216
     statement: >-
       The case shadow tool MUST show the authored rules that match each vendor's
-      position beside the move bands. The position is the one at the point the
+      position beside the option bands. The position is the one at the point the
       analyst looks at.
     rationale: >-
       The analyst reads a person's claim beside the model's evidence. A rule that
@@ -906,17 +909,18 @@ groups:
     adr:
     - ADR-0216
     statement: >-
-      The case shadow tool MUST compare each rule it shows with the move's band
-      for the matched vendor, read from the case's own outcome shifts.
+      The case shadow tool MUST compare each rule it shows with the band of the
+      option its action makes for the matched vendor, read from the case's own
+      outcome shifts.
     relationships:
     - rel_type: depends_on
       spec_id: SHD-05-007
     rationale: >-
-      A live case can have vendors that a move helps and vendors that it harms.
-      Comparing with the matched vendor's own band shows a trade-off move as an
+      A live case can have vendors that an option helps and vendors that it
+      harms. Comparing with the matched vendor's own band shows a trade-off option as an
       agreement for one vendor and a rule disagreement for another.
     verification: >-
-      A dashboard test opens a two-vendor case with a trade-off move that a rule
+      A dashboard test opens a two-vendor case with a trade-off option that a rule
       claims for both vendors, and asserts one agreement and one rule
       disagreement.
   - id: SHD-06-003
@@ -934,8 +938,8 @@ groups:
     verification: >-
       A dashboard test opens a case at the #6492 extension position and asserts
       the page flags the rule disagreement. A second opens a case at a position
-      where a known rule names a move the state machines do not allow, and
-      asserts the page flags the misplaced rule.
+      where a known rule names an action whose option the state machines do not allow,
+      and asserts the page flags the misplaced rule.
   - id: SHD-06-004
     priority: MUST
     kind: project
@@ -946,12 +950,12 @@ groups:
       action rules and the comparison's result at every valid position of one
       vendor.
     rationale: >-
-      The page states move advice as rules that a person can review one by one,
+      The page states case advice as rules that a person can review one by one,
       and shows every disagreement in one place, not only the ones a live case
       reaches. The command of SHD-05-008 builds it.
     verification: >-
       A test asserts that the page the command builds holds a result row for
-      each open move at each valid position of one vendor, and one entry for
+      each open option at each valid position of one vendor, and one entry for
       each generated rule. The currency test of SHD-05-009 asserts the committed
       page equals the one the command builds, and a test asserts the page is in
       the `mkdocs.yml` nav.
@@ -1016,3 +1020,165 @@ groups:
       A test builds the page with an authored rule that has a PEC part and
       asserts the page shows that rule as undecided at each position its other
       parts match.
+- id: SHD-07
+  title: Desiderata Margins
+  specs:
+  - id: SHD-07-001
+    priority: MUST
+    kind: project
+    statement: >-
+      For each scored vendor, the Desiderata table MUST show the signed margin
+      of each ordering desideratum whose two events the reading holds. The
+      margin is read on the CASE_MANAGER's commit stamps.
+    rationale: >-
+      The status says whether a desideratum was met or broken; the margin says by
+      how long. Commit stamps come from one clock for every entry, while the two
+      events of most desiderata are sent by different participants
+      (`timing_metrics.md` § "Which clock to use").
+    relationships:
+    - rel_type: depends_on
+      spec_id: CEH-03-006
+    verification: >-
+      `test/shadow/dashboard/view/test_desiderata.py::test_each_margin_reads_as_its_own_cell`
+      asserts a met, a broken and a tied margin, and
+      `test/shadow/dashboard/page/test_scoreboard.py::test_a_recorded_case_shows_its_states_desiderata_and_moves`
+      asserts the page shows each vendor's margin column.
+  - id: SHD-07-002
+    priority: MUST
+    kind: project
+    adr:
+    - ADR-0176
+    statement: >-
+      A desideratum with only one of its events seen MUST show a bound. The bound
+      runs from that event to the commit stamp of the last entry the reading
+      holds, never to the wall clock.
+    rationale: >-
+      An interval to an event that has not happened is censored, not missing. A
+      bound to the last entry moves only when an entry arrives, so a recorded case
+      reads the same on every run.
+    relationships:
+    - rel_type: depends_on
+      spec_id: CEH-07-002
+    verification: >-
+      `test/shadow/dashboard/view/test_desiderata.py::test_each_margin_reads_as_its_own_cell`
+      asserts both bounds, and
+      `test/shadow/dashboard/view/test_desiderata.py::test_a_bound_runs_to_the_last_entrys_commit_stamp_not_the_clock`
+      asserts a bound of a recorded case runs to its last entry's commit stamp.
+  - id: SHD-07-003
+    priority: MUST
+    kind: project
+    statement: >-
+      A bound whose interval a close cut off MUST name that close and run to it,
+      not to the last entry. The close is a report close or the case close.
+    rationale: >-
+      Once a close has stopped the other event from being recorded, the bound no
+      longer grows, and naming the close says which close ended the wait.
+    relationships:
+    - rel_type: depends_on
+      spec_id: CEH-07-011
+    verification: >-
+      `test/shadow/dashboard/view/test_desiderata.py::test_a_bound_a_close_cut_off_names_that_close`
+      asserts a bound cut off by a report close and one cut off by the case close.
+  - id: SHD-07-004
+    priority: MUST
+    kind: project
+    statement: >-
+      A desideratum with neither event seen MUST show no length.
+    rationale: >-
+      With neither event seen there is no time to measure from.
+    verification: >-
+      `test/shadow/dashboard/view/test_desiderata.py::test_each_margin_reads_as_its_own_cell`
+      asserts the not-seen cell.
+  - id: SHD-07-008
+    priority: MUST
+    kind: project
+    statement: >-
+      A desideratum that orders an event the source cannot observe MUST show its
+      margin as unknown.
+    rationale: >-
+      A number for an event the source cannot observe would read as a
+      measurement.
+    relationships:
+    - rel_type: depends_on
+      spec_id: CRD-02-005
+    verification: >-
+      `test/shadow/dashboard/view/test_desiderata.py::test_an_unobservable_event_reads_as_unknown`
+      asserts the unknown cell, seen or not.
+  - id: SHD-07-005
+    priority: MUST
+    kind: project
+    statement: >-
+      The case shadow tool MUST read each margin and bound from the case event
+      interval query.
+    rationale: >-
+      One query finds the events, measures the time and names a close, so the
+      table and any later timing metric cannot disagree about an interval.
+    relationships:
+    - rel_type: depends_on
+      spec_id: CEH-07-001
+    verification: >-
+      `test/measure/standing/test_margins.py::test_both_events_seen_give_the_signed_margin`
+      asserts a margin carries the query's interval, and
+      `test/shadow/dashboard/view/test_desiderata.py::test_a_bound_runs_to_the_last_entrys_commit_stamp_not_the_clock`
+      that each bound on the page is its interval's length to the as-of time.
+  - id: SHD-07-006
+    priority: MUST_NOT
+    kind: project
+    statement: >-
+      A margin cell MUST NOT judge its margin good or bad.
+    rationale: >-
+      No service-level expectation is declared yet, so a judgment would ship
+      numbers cases are judged by.
+    relationships:
+    - rel_type: depends_on
+      spec_id: CEH-07-010
+    verification: >-
+      `test/shadow/dashboard/view/test_desiderata.py::test_no_margin_cell_judges_the_margin`
+      asserts no margin cell holds a status or a judgment.
+  - id: SHD-07-009
+    priority: MUST
+    kind: project
+    statement: >-
+      The Desiderata table's caption MUST state the clock the margins are read on.
+    rationale: >-
+      Commit stamps can differ from subtracting the claimed times the narrative
+      shows, so the caption says which clock it is.
+    verification: >-
+      `test/shadow/dashboard/view/test_desiderata.py::test_no_margin_cell_judges_the_margin`
+      asserts the caption names commit stamps, and
+      `test/shadow/dashboard/page/test_scoreboard.py::test_a_recorded_case_shows_its_states_desiderata_and_moves`
+      that the page shows it.
+  - id: SHD-07-007
+    priority: MUST
+    kind: project
+    statement: >-
+      At a picked narrative line, the Desiderata table MUST show the margins and
+      bounds as they stood just after that line's entry.
+    rationale: >-
+      The rest of the scoreboard shows the case at the picked point, and a margin
+      read to a later entry would disagree with the status beside it.
+    verification: >-
+      `test/shadow/dashboard/view/test_desiderata.py::test_an_earlier_point_shows_its_own_margins`
+      asserts a point's margins differ from the end's, and
+      `test/shadow/dashboard/page/test_points.py::test_the_full_desiderata_table_follows_the_picked_point`
+      that the page shows the point's margins.
+  - id: SHD-07-010
+    priority: MUST
+    kind: project
+    statement: >-
+      A margin cell MUST flag an event that the scoring places where the ledger
+      records none, as a missing entry. The flagged event is public awareness
+      implied by an exploit going public.
+    rationale: >-
+      A ledger the protocol writes records public awareness in the entry that
+      records the exploit going public (CSB-13-001), so a ledger that lacks it is
+      in error. The status places the implied event and the margin reads only
+      recorded events, so without a flag the two disagree silently.
+    relationships:
+    - rel_type: depends_on
+      spec_id: CSB-13-001
+    verification: >-
+      `test/shadow/dashboard/view/test_desiderata.py::test_an_exploit_public_with_no_public_awareness_flags_its_margins`
+      asserts the flagged cell and its text, and
+      `test/shadow/dashboard/view/test_desiderata.py::test_a_recorded_vultron_case_has_no_missing_entry`
+      that a ledger the protocol wrote flags nothing.

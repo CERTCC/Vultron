@@ -25,8 +25,7 @@ Offer(VulnerabilityReport) wire activity:
 - ``report_id``: the URI of the embedded ``VulnerabilityReport``
 - ``offer_actor_id``: the URI of the actor that submitted the report (used for
   fallback addressing when no case is found)
-- ``offer_to``: the original ``to`` field of the Offer (used to compute
-  ``CreateCaseActivity`` addressees)
+- ``offer_to``: the original ``to`` field of the Offer
 
 The record is keyed deterministically by ``offer_id`` via :meth:`build_id`,
 so core can look it up given only the offer ID.

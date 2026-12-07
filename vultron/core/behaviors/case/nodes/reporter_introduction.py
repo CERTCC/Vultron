@@ -27,22 +27,23 @@ from py_trees.common import Status
 from vultron.core.behaviors.helpers import (
     resolve_case_replica,
 )
-from vultron.core.behaviors.helpers.emit import _EmitSingleActivityBase
+from vultron.core.behaviors.helpers.emit import _EmitToEachRecipientBase
+from vultron.core.models.activity_ids import derived_activity_id
 from vultron.core.models.case import VulnerabilityCase
 from vultron.core.participants.authority import resolve_case_manager_id
 from vultron.core.participants.recipients import (
     reporter_introduction_recipients,
 )
 from vultron.core.participants.role_predicate import has_role
-from vultron.core.services.case_replica_seeding import (
-    find_case_create_sent_by,
-)
 from vultron.enums.roles import CVDRole
 from vultron.errors import VultronRefusalError
 from vultron.primitives import same_actor_id
 
+#: The kind label of the derived introduction id (ID-04-004).
+REPORTER_INTRODUCTION_KIND = "reporter-introduction"
 
-class IntroduceCaseManagerToReporterNode(_EmitSingleActivityBase):
+
+class IntroduceCaseManagerToReporterNode(_EmitToEachRecipientBase):
     """The report receiver introduces the CASE_MANAGER to the reporter.
 
     After the report receiver (the Case Owner) accepts the CASE_MANAGER's
@@ -66,8 +67,11 @@ class IntroduceCaseManagerToReporterNode(_EmitSingleActivityBase):
     - the snapshot names no CASE_MANAGER, so there is nobody to introduce;
     - no active reporter is on the roster (CM-10-004).
 
-    When this actor already stored a ``Create`` for the case, the node
-    queues that same activity again instead of building a new one.  The
+    Each reporter gets its own ``Create``, addressed to it alone, with an id
+    derived from the case and that reporter (ADR-0232,
+    :meth:`introduction_id`).  When this actor already stored the
+    introduction to a reporter, the node queues that same activity again
+    instead of building a new one.  The
     outbox does not queue an id that is still pending (OX-06-002), and the
     reporter discards a redelivered id (ID-02-001), so the reporter gets one
     introduction.  This is what makes the redelivery route retry an
@@ -89,14 +93,12 @@ class IntroduceCaseManagerToReporterNode(_EmitSingleActivityBase):
         super().__init__(name=name or self.__class__.__name__)
         self.case_id = case_id
         self.retry = retry
-        self._recipients: list[str] = []
-        self._sent_id: str | None = None
+        self._reporters: list[str] = []
 
     def _skip_reason(self, case: VulnerabilityCase) -> str | None:
         """Why no introduction is owed, or ``None`` when one is.
 
-        Sets ``_sent_id`` when an introduction was already stored, and
-        ``_recipients`` when a new one is to be built.
+        Sets ``_reporters`` when an introduction is owed.
         """
         assert self.datalayer is not None
         assert self.actor_id is not None
@@ -137,33 +139,36 @@ class IntroduceCaseManagerToReporterNode(_EmitSingleActivityBase):
             self.datalayer,
         ):
             return "the case owner is the CASE_MANAGER (CBT-02-001)"
-        self._sent_id = find_case_create_sent_by(
-            self.datalayer, self.actor_id, self.case_id
-        )
-        if self._sent_id is not None:
-            return None
-        self._recipients = reporter_introduction_recipients(
+        self._reporters = reporter_introduction_recipients(
             case, self.datalayer, excluding={self.actor_id, manager_id}
         )
-        if not self._recipients:
+        if not self._reporters:
             return "no active reporter to introduce (CM-10-004)"
         return None
 
-    def _call_factory(self) -> tuple[str, str]:
-        if self._sent_id is not None:
-            # No captured dict on this node, so the seam needs no body.
-            return self._sent_id, ""
-        assert self.trigger_activity_factory is not None
+    def introduction_id(self, reporter: str) -> str:
+        """The id of this owner's introduction of the case to *reporter*.
+
+        One ``Create`` per case and reporter (ADR-0232), so the id is derived
+        from both (ID-04-004): a redelivery names the same introduction for
+        each reporter, and two reporters never share one.
+        """
         assert self.actor_id is not None
-        return self.trigger_activity_factory.create_case(
-            case_id=self.case_id,
-            actor=self.actor_id,
-            to=self._recipients,
-            at=self._require_act_instant(),
+        return derived_activity_id(
+            REPORTER_INTRODUCTION_KIND, self.actor_id, self.case_id, reporter
         )
 
-    def _on_success(self, activity_id: str, activity_blob: str) -> None:
-        if self._sent_id is not None:
+    def _recipients(self) -> list[str]:
+        return self._reporters
+
+    def _build_to(self, recipient: str) -> tuple[str, str]:
+        assert self.datalayer is not None
+        assert self.trigger_activity_factory is not None
+        assert self.actor_id is not None
+        activity_id = self.introduction_id(recipient)
+        if self.datalayer.read(activity_id) is not None:
+            # Already made: queued again under the same id.  No captured
+            # dict on this node, so the seam needs no body.
             self.logger.info(
                 "%s: introduction '%s' of case '%s' was already made;"
                 " queued it again (OX-06-002, ID-02-001)",
@@ -171,13 +176,21 @@ class IntroduceCaseManagerToReporterNode(_EmitSingleActivityBase):
                 activity_id,
                 self.case_id,
             )
-            return
+            return activity_id, ""
+        return self.trigger_activity_factory.create_case(
+            case_id=self.case_id,
+            actor=self.actor_id,
+            to=[recipient],
+            id_=activity_id,
+            at=self._require_act_instant(),
+        )
+
+    def _on_success(self, activity_id: str, activity_blob: str) -> None:
         self.logger.info(
-            "%s: introduced case '%s' and its CASE_MANAGER to %s with"
+            "%s: introduced case '%s' and its CASE_MANAGER with"
             " Create(VulnerabilityCase) '%s' (CBT-01-001, ADR-0132)",
             self.name,
             self.case_id,
-            self._recipients,
             activity_id,
         )
 
@@ -197,8 +210,7 @@ class IntroduceCaseManagerToReporterNode(_EmitSingleActivityBase):
     def update(self) -> Status:
         if (f := self._require_datalayer_and_actor()) is not None:
             return f
-        self._recipients = []
-        self._sent_id = None
+        self._reporters = []
         case, failure = self._resolve_case()
         if failure is not None:
             return failure

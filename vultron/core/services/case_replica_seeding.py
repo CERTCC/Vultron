@@ -280,25 +280,6 @@ def expected_case_creators(dl: CasePersistence, case_id: str) -> list[str]:
     return creators
 
 
-def find_case_create_sent_by(
-    dl: CasePersistence, actor_id: str, case_id: str
-) -> str | None:
-    """Return the id of a stored ``Create`` of *case_id* by *actor_id*, if any.
-
-    The report receiver's introduction of the CASE_MANAGER to the reporter
-    is such a ``Create`` (CBT-01-001, ADR-0132); finding it tells the
-    receiver it already made the introduction.
-    """
-    for obj in dl.list_objects("Create"):
-        if (
-            getattr(obj, "type_", None) == "Create"
-            and _as_id(getattr(obj, "actor", None)) == actor_id
-            and _as_id(getattr(obj, "object_", None)) == case_id
-        ):
-            return _as_id(obj)
-    return None
-
-
 def _project_to_core_participant(
     participant_ref: object, pid: str
 ) -> CaseParticipant | None:

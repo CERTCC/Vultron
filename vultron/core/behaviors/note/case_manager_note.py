@@ -111,7 +111,6 @@ class _CommitCaseManagerNoteBase(
     def __init__(self, name: str | None = None) -> None:
         super().__init__(
             semantic_type=MessageSemantics.ADD_NOTE_TO_CASE.value,
-            notify_participants=False,
             name=name,
         )
         self._composed: CaseManagerNote | None = None
