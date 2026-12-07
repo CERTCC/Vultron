@@ -2,14 +2,28 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Iterator, Mapping
+from contextlib import contextmanager
 from dataclasses import dataclass, field
+from pathlib import Path
 
 from vultron.metadata.planning.ask_check import (
     ModelAnswer,
     ModelCallError,
     ModelRequest,
 )
+from vultron.metadata.planning.ask_check.main_tree import MainTree
+
+#: Where :func:`fake_main_tree` says ``main`` is, and at which commit.
+MAIN_PATH = Path("/main-snapshot")
+MAIN_REVISION = "0123456789abcdef0123456789abcdef01234567"
+
+
+@contextmanager
+def fake_main_tree() -> Iterator[MainTree]:
+    """A :data:`MainTreeSource` that makes no snapshot: no test runs git here."""
+    yield MainTree(MAIN_PATH, MAIN_REVISION)
+
 
 Scripted = Mapping[str, object] | Exception
 

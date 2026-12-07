@@ -261,7 +261,7 @@ def _assert_full_cascade(
     assert entry.status is S.TERMINATED
     (teardown,) = world.teardown_entries()
     # Stored as the ledgered Update states it (EMB-13-010).
-    stated = termination.stated(teardown.log_object_id)
+    stated = termination.stated()
     assert entry.termination == stated
     assert case.embargo_termination == stated
     assert case.embargo_register_status(world.revision.id_) is S.CANCELLED
