@@ -40,7 +40,10 @@ from py_trees.common import Status
 from py_trees.ports import NoDataAvailable, PortInformation
 
 from vultron.core.behaviors.helpers import DataLayerConditionWithPorts
-from vultron.core.participants.role_predicate import has_role
+from vultron.core.participants.role_predicate import (
+    has_role,
+    require_indexed_record_readable,
+)
 from vultron.enums.roles import CVDRole
 from vultron.errors import VultronWiringError
 
@@ -72,6 +75,10 @@ class ActorHoldsRoleInCaseNode(DataLayerConditionWithPorts):
 
     Raises:
         VultronWiringError: *role* is ``CVDRole.CASE_MANAGER``.
+        VultronOwnRecordMissingError: when ticked, the case's index names a
+            record for *actor_id* that the store cannot supply.  The fault is
+            this actor's own, so it is internal, not a FAILURE a tree would
+            read as "holds no role" (#4097, BTND-09-004).
     """
 
     def __init__(
@@ -127,6 +134,13 @@ class ActorHoldsRoleInCaseNode(DataLayerConditionWithPorts):
                 self._role.name,
             )
             return Status.FAILURE
+        # A tree picks a branch on this answer (the Leave arms), so a record
+        # the index names but the store lacks raises rather than reading as
+        # "holds no role" (#4097).
+        if (case := self.datalayer.read_case(case_id)) is not None:
+            require_indexed_record_readable(
+                self._actor_id, case, self.datalayer
+            )
         if has_role(self._actor_id, case_id, self._role, self.datalayer):
             self.logger.debug(
                 "%s: executing at '%s', '%s' holds %s in case '%s'",

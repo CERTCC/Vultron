@@ -1141,6 +1141,50 @@ class TestOwnersInviteAtCaseManager:
             case_id=self._CASE_ID,
         )
 
+    @pytest.mark.spec("CM-17-027")
+    @pytest.mark.spec("BTND-09-004")
+    def test_the_owners_offer_with_an_unreadable_owner_record_is_not_forwarded(
+        self,
+        make_payload: Callable[..., Any],
+        seed_case_manager: Callable[
+            [SqliteDataLayer, VulnerabilityCase, str], CaseParticipant
+        ],
+    ) -> None:
+        """A lookup fault on the Owner's record never reads as "not the Owner".
+
+        The case's own index names the Owner's record, so a store that
+        cannot supply it is this actor's fault: the run is an internal error.
+        It commits nothing, forwards no ``Offer(CaseParticipant)`` to the
+        Owner, and sends no refusal notice (#4097, BTND-09-004).
+        """
+        dl = self._setup_dl(seed_case_manager)
+        assert dl.delete(
+            "CaseParticipant", f"{self._CASE_ID}/participants/owner"
+        )
+        activity = recommend_actor_activity(
+            make(as_Actor, id_=self._INVITEE_ID),
+            target=_case_ref(self._CASE_ID),
+            actor=self._OWNER_ID,
+            to=[TEST_ACTOR_ID],
+            roles=["vendor"],
+            at=authored_at(),
+        )
+        event = make_payload(activity, receiving_actor_id=TEST_ACTOR_ID, at=dl)
+
+        result = run_in_act(
+            OfferActorToCaseReceivedUseCase(
+                dl,
+                event,
+                trigger_activity=TriggerActivityAdapter(dl),
+                wire_render_port=As2WireRenderAdapter(),
+                sync_port=SyncActivityAdapter(dl),
+            )
+        )
+
+        assert result.disposition is not HandlerDisposition.APPLIED
+        assert list(dl.list_objects("CaseLedgerEntry")) == []
+        assert self._sealed_bodies(dl) == []
+
     @pytest.mark.spec("CM-17-018")
     def test_owner_is_not_asked_to_decide(
         self,
