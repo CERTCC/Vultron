@@ -77,7 +77,6 @@ groups:
   - id: AKM-02-001
     priority: MUST_NOT
     kind: protocol
-    verification_debt: '#3612'
     statement: >-
       An Actor MUST NOT assume that a recipient has knowledge of any object that has not been
       explicitly included in a prior activity sent to that recipient.
@@ -85,6 +84,13 @@ groups:
       A recipient holds only what it has been sent. An activity that relies on an object
       the recipient never received cannot be processed, or is processed against a guess,
       so a sender must reason from what it has actually delivered to that recipient.
+    verification: >-
+      An integration test in
+      `test/core/use_cases/received/test_replica_writes_through_the_case_manager.py` has
+      the CASE_MANAGER relay the Case Owner's note to a bystander that was never sent
+      it. It asserts that each activity sent to the bystander carries its `object`
+      inline unless the bystander already holds it, and that the bystander then holds
+      the note without fetching it.
     stories:
     - story_2022_053
   - id: AKM-02-002

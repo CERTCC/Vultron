@@ -652,9 +652,16 @@ groups:
       (ADR-0108), and the EM state is derived from the append-only register, with
       `CaseStatus.em` only a stamped copy (ADR-0122). The acceptances of other
       participants stay in their own consent rows (CM-04-008).
-    verification: Integration tests in `test/demo/` confirm that an embargo-accept from
-      the Case Owner activates the embargo's entry in the CASE_MANAGER's embargo
-      register, so the derived EM state advances.
+    verification: >-
+      An integration test in
+      `test/core/use_cases/received/test_cm_embargo_acceptance.py` delivers the Case
+      Owner's `Update(EmbargoEvent{status: ACTIVE})` for a proposed revision to the
+      CASE_MANAGER and asserts the revision's register entry becomes `ACTIVE`, the prior
+      embargo `SUPERSEDED`, the derived EM state `EM.ACTIVE`, and an
+      `activate_embargo_on_case` ledger entry is committed. It then asserts a bystander
+      that receives only the CASE_MANAGER's ledger broadcast reaches the same register.
+      An owner's `Accept(Invite)` is consent only (ADR-0122), so it is not the message
+      tested.
     adr:
     - ADR-0108
     - ADR-0212
@@ -754,8 +761,19 @@ groups:
     rationale: >-
       If the validator checks for equality first, a duplicate close retry can flow into
       the later append and broadcast paths as a fresh state change.
-    verification: A unit test confirms that a `RM.CLOSED -> RM.CLOSED` duplicate close attempt
-      is handled as a terminal no-op without appending a new `ParticipantStatus` record.
+    verification: >-
+      Unit tests in `test/core/states/test_participant_transitions.py` and
+      `test/core/states/test_rm_declaration.py` give the RM transition rule a `RM.CLOSED
+      -> RM.CLOSED` write and assert it is refused as terminal, not accepted as a
+      same-state confirmation.
+      `test/core/behaviors/status/test_add_participant_status_bt.py` and
+      `test/core/behaviors/status/test_cm04_participant_transitions.py` run the
+      participant-status writers for a participant already at `RM.CLOSED` and assert no
+      `ParticipantStatus` is appended, and
+      `test/core/use_cases/triggers/case/test_add_participant_status.py` asserts a
+      repeated close trigger raises, stores no status and sends nothing. A received
+      duplicate close is refused earlier by the sender check (CM-23-018), so it does not
+      reach RM validation and no received-path test is named here.
     relationships:
     - rel_type: supersedes
       spec_id: BTND-10-001
@@ -880,7 +898,6 @@ groups:
   - id: CM-05-002
     priority: MUST_NOT
     kind: protocol
-    verification_debt: '#3612'
     statement: >-
       A `VulnerabilityCase` MUST NOT exist without a reference to at least one
       `VulnerabilityReport`.
@@ -889,6 +906,13 @@ groups:
       no report has nothing to coordinate and gives participants nothing to act on.
       Also, a participant that joins later reads the report to learn what the case is
       about.
+    verification: >-
+      Unit tests in `test/core/models/test_cm_case_state_model.py` build a
+      `VulnerabilityCase` with one report reference and assert it is valid, and try to
+      build one with no report reference and assert construction raises
+      `ValidationError`. The second test is a strict `xfail` until #6979 makes the
+      report reference required, so the prohibition is held by a test that fails loudly
+      once it is enforced.
     stories:
     - story_2022_102
   - id: CM-05-003
@@ -982,7 +1006,6 @@ groups:
   - id: CM-05-008
     priority: MUST_NOT
     kind: protocol
-    verification_debt: '#3612'
     statement: >-
       An actor MUST NOT interpret the value of a vulnerability identifier, nor restrict
       vulnerability identifiers to the CVE namespace or any other one namespace.
@@ -992,6 +1015,16 @@ groups:
       or admits only one namespace, would refuse valid identifiers. A field that is
       CVE-typed on purpose may still check the CVE ID format (CM-05-019), because it
       chose its namespace up front (ADR-0187).
+    verification: >-
+      Unit tests in `test/wire/as2/vocab/test_vulnerability_item.py` validate
+      `VulnerabilityItem` IDs whose text looks like a CVE ID, a VU# ID, free text or
+      whitespace under a non-CVE system and assert each identifier is kept exactly as
+      written, and that only the `CVE` system's text is format-checked (CM-05-019).
+      `test/wire/csaf/test_reader.py` and `test/core/models/test_report_claims.py`
+      assert the same of CSAF tracking IDs and claimed IDs, and
+      `test/core/use_cases/received/test_case_from_csaf_report.py` creates a case from a
+      CSAF report and asserts a `VU#` identifier reaches the case's item unchanged,
+      never read as a CVE ID.
     adr:
     - ADR-0187
     stories:
@@ -1438,9 +1471,14 @@ groups:
     statement: Embargo acceptances MUST be timestamped by the CASE_MANAGER at the time of receipt, not using the participant's
       claimed timestamp
     rationale: The CASE_MANAGER applies the only trusted timestamp; the participant's reported time cannot be verified
-    verification: Integration tests in `test/demo/` confirm that the CASE_MANAGER's own clock
-      timestamp is stored on embargo acceptance records, not the participant's claimed
-      timestamp.
+    verification: >-
+      An integration test in
+      `test/core/use_cases/received/test_cm_embargo_acceptance.py` delivers an embargo
+      `Accept` to the CASE_MANAGER half an hour after the `published` time it claims,
+      and asserts the ledger entry that records the acceptance has `received_at` and
+      `published` both set to the CASE_MANAGER's receipt instant, while the claimed time
+      is kept only inside the entry's payload snapshot. Consent rows carry no time, so
+      the entry is where the stamp is checked.
     relationships:
     - rel_type: refines
       spec_id: CM-02-009
@@ -2842,8 +2880,13 @@ groups:
       the case records anything else about it. The CM-14-001 order makes sure that an
       existing participant creates the embargo, and that the reporter has the case
       before any entry about the case arrives.
-    verification: Integration tests in `test/demo/` confirm that case creation produces exactly
-      two initial `CaseParticipant` records ordered as defined by CM-14-001.
+    verification: >-
+      Integration tests in `test/core/behaviors/case/test_cm12_case_creation_timing.py`
+      have the CASE_MANAGER accept a `Create(CaseProposal)` in one act, read the case as
+      it stood when its `Create(VulnerabilityCase)` was queued, and assert it holds the
+      Case Owner's record (`CASE_OWNER`, `RM.RECEIVED`) and the reporter's (`REPORTER`,
+      `RM.ACCEPTED`) beside the CASE_MANAGER's own (ADR-0041). They also assert the
+      `Create` carries both records inline with those roles and RM states.
     relationships:
     - rel_type: uses_definition
       spec_id: CM-14-001
@@ -3031,9 +3074,14 @@ groups:
       CM-14-011 is flushed before the reporter is added in CM-14-012 so each recipient
       of that `Create` holds the case object before any subsequent
       Add(CaseLedgerEntry) fan-out that references it.
-    verification: Integration tests in `test/demo/` confirm that the case initialization
-      sequence completes exactly 6 ordered steps (CM-14-008 through CM-14-013) and that no step
-      is skipped or reordered.
+    verification: >-
+      Integration tests in
+      `test/core/behaviors/case/test_cm14_case_initialization_sequence.py` have the
+      CASE_MANAGER accept a `Create(CaseProposal)` for an embargo-eligible case in one
+      act and read the case as it stood when its `Create(VulnerabilityCase)` was queued.
+      They assert it holds the Case Owner's and the reporter's records and the active
+      default embargo with both of them as signatories, and that the `Create`'s sealed
+      body carries the same case, the same records and that embargo's register entry.
     note: >-
       The CASE_MANAGER runs this sequence when it accepts a `Create(CaseProposal)`
       (CP-09, ADR-0041), so it creates the case even when another actor received the
@@ -3159,8 +3207,13 @@ groups:
       modification before this baseline is in place causes race conditions and
       protocol violations.
     verification: >-
-      Integration tests in `test/demo/` confirm that no embargo modification is emitted
-      until all 6 initialization steps have completed.
+      Integration tests in
+      `test/core/behaviors/case/test_case_proposal_received_tree.py` run a case proposal
+      whose terms differ from the Case Owner's default, so the CASE_MANAGER relays an
+      embargo revision `Invite` while it creates the case. They assert the
+      `Invite(EmbargoEvent)` is queued after the case's `Create(VulnerabilityCase)`, and
+      that the `Create`'s sealed body carries no pending-proposal entry for the
+      revision, so no embargo modification goes out before the initialized case does.
     relationships:
     - rel_type: extends
       spec_id: CM-14-007
@@ -3176,8 +3229,13 @@ groups:
       with the receiving actor set as `attributed_to`.
     rationale: Creating the case object first establishes the anchor to which all subsequent
       initialization steps (participants, embargo, ledger) are attached.
-    verification: Integration tests in `test/demo/` confirm that step 1 of case initialization
-      creates the `VulnerabilityCase` with `attributed_to` set to the receiving actor.
+    verification: >-
+      An integration test in
+      `test/core/behaviors/case/test_cm14_case_initialization_sequence.py` has the
+      CASE_MANAGER accept a report receiver's `Create(CaseProposal)` and asserts the
+      created case's `attributed_to` is the report receiver, not the CASE_MANAGER, both
+      in the store when the `Create(VulnerabilityCase)` is queued and in the `Create` it
+      carries.
     relationships:
     - rel_type: part_of
       spec_id: CM-14-001
@@ -3191,8 +3249,12 @@ groups:
       `CaseParticipant` with `RM.RECEIVED` and the `CASE_OWNER` role.
     rationale: The Case Owner's participant must exist before the default embargo can be
       initialized, so that the embargo is always associated with an existing participant.
-    verification: Integration tests in `test/demo/` confirm that step 2 creates the Case
-      Owner's `CaseParticipant` with `RM.RECEIVED` and `CVDRole.CASE_OWNER`.
+    verification: >-
+      Integration tests in
+      `test/core/behaviors/case/test_case_proposal_received_tree.py`
+      (`TestADR0041OwnerParticipant`) run the received tree for a `Create(CaseProposal)`
+      and assert the created case indexes the report receiver's `CaseParticipant`, whose
+      RM state is `RM.RECEIVED` and whose roles include `CVDRole.CASE_OWNER`.
     relationships:
     - rel_type: part_of
       spec_id: CM-14-001
@@ -3213,10 +3275,14 @@ groups:
       Amended by ADR-0096. The step was previously conditional on a configured default embargo
       policy; EP-04-019 now supplies a bounded protocol default when none is
       configured, so the only condition is embargo-eligibility (EP-04-008).
-    verification: Integration tests in `test/demo/` confirm that step 3 sets the default
-      embargo to `EM.ACTIVE` and seeds the Case Owner as a signatory both when an actor
-      default policy is configured and when none is, and that it is skipped when the
-      case is not embargo-eligible.
+    verification: >-
+      Integration tests in `test/core/behaviors/case/test_cm12_case_creation_timing.py`
+      accept a `Create(CaseProposal)` for an embargo-eligible case, with and without an
+      actor default embargo policy, and assert that when the `Create(VulnerabilityCase)`
+      is queued the case is at `EM.ACTIVE` under an embargo whose end comes from the
+      actor default, or else the protocol default, with the Case Owner as a signatory,
+      and that the `Create` carries its register entry. For a case whose exploit is
+      public at creation they assert no embargo is created under either default.
     relationships:
     - rel_type: part_of
       spec_id: CM-14-001
@@ -3277,9 +3343,13 @@ groups:
       flushed (CM-14-011) so that the case object is on its way to the reporter,
       directly or through the report receiver's introduction, before the fan-out of
       the ledger entry that records their participation.
-    verification: Integration tests in `test/demo/` confirm that step 5 adds the reporter as a
-      `CaseParticipant` with `RM.ACCEPTED` and seeds them as a signatory (an `AGREED` row)
-      on any active embargo.
+    verification: >-
+      Integration tests in
+      `test/core/behaviors/case/test_case_proposal_received_tree.py`
+      (`TestADR0041ReporterParticipant`) run the received tree for a
+      `Create(CaseProposal)` and assert the reporter's `CaseParticipant` is at
+      `RM.ACCEPTED` with the `REPORTER` role, and that it holds an `AGREED` row for the
+      case's active embargo, so it is a signatory.
     relationships:
     - rel_type: part_of
       spec_id: CM-14-001
@@ -3294,8 +3364,13 @@ groups:
       triggering `Add(CaseLedgerEntry)` fan-out to all participants.
     rationale: The ledger entry commits the completed initialization as a single
       protocol-significant event and notifies all participants atomically.
-    verification: Integration tests in `test/demo/` confirm that step 6 commits a case ledger
-      entry that triggers `Add(CaseLedgerEntry)` fan-out to all participants.
+    verification: >-
+      An integration test in
+      `test/core/behaviors/case/test_cm14_case_initialization_sequence.py` has the
+      CASE_MANAGER accept a `Create(CaseProposal)` and asserts initialization commits at
+      least one case ledger entry, and that each committed entry is queued as an
+      `Add(CaseLedgerEntry)` to every participant other than the CASE_MANAGER: the Case
+      Owner and the reporter.
     relationships:
     - rel_type: part_of
       spec_id: CM-14-001
@@ -3808,13 +3883,19 @@ groups:
   - id: CM-16-017
     priority: MUST_NOT
     kind: protocol
-    verification_debt: '#3612'
     statement: >-
       When a second `Offer(Actor)[target=VulnerabilityCase]` for Actor X arrives while a
       pending decision for Actor X is still outstanding, the CASE_MANAGER MUST NOT send
       a second transformed `Offer(CaseParticipant)` to the Case Owner.
     rationale: Sending a duplicate transformed Offer would create a second pending decision
       for the same actor, leading to conflicting state if the Case Owner responds to both.
+    verification: >-
+      An integration test in
+      `test/core/use_cases/received/test_case_manager_note_replay.py` delivers two
+      `Offer(Actor)[target=VulnerabilityCase]` recommendations of the same actor to the
+      CASE_MANAGER before the Case Owner decides, and asserts exactly one transformed
+      `Offer` is queued to the Case Owner: the second recommendation reaches the owner's
+      replica only as a "Duplicate actor recommendation" note.
     stories:
     - story_2026_014
   - id: CM-16-018
@@ -4074,7 +4155,6 @@ groups:
   - id: CM-17-005
     priority: MUST_NOT
     kind: protocol
-    verification_debt: '#3612'
     statement: >-
       Presence in the case participant list MUST NOT be treated as acceptance of the
       invitation or as entitlement to case content. An invitee is in the list from the
@@ -4087,6 +4167,15 @@ groups:
       reads membership as "accepted" would hand case content to an actor that has not
       consented. The preview is the one exception, and it is cut from the case by a
       fixed profile, so what an invitee sees does not depend on who reads the list.
+    verification: >-
+      Unit tests in `test/core/behaviors/case/nodes/test_idempotency_guards.py` seed an
+      invitee that is in the participant list but inert and assert the Accept guard lets
+      its first `Accept` proceed, so presence is not read as acceptance; a joined or
+      removed invitee is the duplicate. `test/wire/as2/factories/test_case_factories.py`
+      builds the stub `Invite` for a listed invitee and asserts each case-content field
+      the case holds travels only as a `Redacted` marker, with the case's text absent
+      from the serialized stub, so presence in the list carries no entitlement to
+      content.
     relationships:
     - rel_type: uses_definition
       spec_id: CM-10-004
@@ -4853,7 +4942,6 @@ groups:
   - id: CM-18-004
     priority: MUST_NOT
     kind: protocol
-    verification_debt: '#3612'
     statement: >-
       A participant's consent row MUST NOT move from `AGREED` to `INVITED` directly. The only paths
       back to `INVITED` from a resolved row are `DECLINED → INVITED` (re-invite after explicit
@@ -4865,6 +4953,13 @@ groups:
       active embargo is bound by it; only replacing that embargo with longer terms (which lapses the
       participant by derivation — ADR-0093, ADR-0122) or the participant's own withdrawal (`DECLINE`)
       ends that position.
+    verification: >-
+      Unit tests in `test/core/services/embargo_lifecycle/test_cm18_reinvite_paths.py`
+      apply a re-invite to an `AGREED` consent row and assert it is refused with the row
+      unchanged; drive every resolved state and trigger pair and assert only `DECLINED`
+      and `TIMED_OUT` reach `INVITED`, by a re-invite; and re-invite a lapsed
+      participant and assert the new embargo's row becomes `INVITED` while its `AGREED`
+      row for the old embargo is left alone.
     relationships:
     - rel_type: derives_from
       spec_id: CM-18-003

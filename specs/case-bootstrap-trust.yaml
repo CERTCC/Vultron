@@ -363,7 +363,6 @@ groups:
   - id: CBT-01-009
     priority: MUST
     kind: protocol
-    verification_debt: '#3612'
     statement: >-
       The CASE_MANAGER MUST generate its `Create(VulnerabilityCase)` only after the
       `VulnerabilityCase` is fully initialized, so the activity records a completed
@@ -377,6 +376,12 @@ groups:
       snapshot is incomplete, every replica is permanently wrong. Sequencing
       the activity after initialization is the structural guarantee that the
       bootstrap snapshot is always accurate.
+    verification: >-
+      Integration tests in
+      `test/core/behaviors/case/test_case_proposal_received_tree.py::TestADR0041ReporterParticipant`
+      run the full `Create(CaseProposal)` received tree and assert that the case it
+      creates holds the reporter's record at `RM.ACCEPTED` with the `REPORTER` role
+      beside the owner's.
     stories:
     - story_2026_011
   - id: CBT-01-019
@@ -497,7 +502,6 @@ groups:
   - id: CBT-02-002
     priority: MUST_NOT
     kind: protocol
-    verification_debt: '#3612'
     statement: Transport authentication or encrypted direct messaging alone MUST NOT be treated as establishing authority to
       trust a previously unknown CASE_MANAGER; the explicit bootstrap trust handoff is required.
     rationale: >-
@@ -505,6 +509,13 @@ groups:
       that the actor may manage the case. Only a Trust Anchor the receiver wrote,
       from a relationship it had before the case arrived, ties the case to a
       CASE_MANAGER (CBT-01-005, CBT-04-001).
+    verification: >-
+      Integration tests in
+      `test/adapters/driving/fastapi/test_bootstrap_trust_ingress.py` deliver a case
+      `Announce` or `Create` whose proof verifies as its sender's, from an actor no
+      trust anchor names. They assert that the receiver refuses it under the trust rule,
+      stores no case and trusts no CASE_MANAGER, and that the same signed `Announce`
+      seeds the case once the receiver holds a trust anchor for that actor.
     stories:
     - story_2026_030
   - id: CBT-02-003
@@ -551,13 +562,19 @@ groups:
   - id: CBT-03-002
     priority: MUST_NOT
     kind: protocol
-    verification_debt: '#3612'
     statement: A pre-bootstrap CASE_MANAGER message MUST NOT update local case state before the corresponding trust-establishing
       bootstrap message has been validated.
     rationale: >-
       Before the bootstrap is validated, the receiver cannot know that the sender is
       the CASE_MANAGER. A state change from that message can come from any actor,
       and the receiver would then hold case state that no trusted source sent.
+    verification: >-
+      An integration test in
+      `test/adapters/driving/fastapi/test_bootstrap_trust_ingress.py` delivers the
+      CASE_MANAGER's `Announce` and a ledger `Add` before the report receiver's
+      introduction. It asserts that the first is refused and the second held, that no
+      case state, note or trusted CASE_MANAGER is stored, and that both apply only after
+      the introduction is validated.
     relationships:
     - rel_type: refines
       spec_id: PCR-06-003

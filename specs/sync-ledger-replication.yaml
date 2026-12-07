@@ -1399,7 +1399,6 @@ groups:
   - id: SYNC-10-005
     priority: MUST_NOT
     kind: protocol
-    verification_debt: '#3612'
     statement: >-
       The catch-up gate MUST NOT require the actor's acknowledged tip to equal the CASE_MANAGER's
       current ledger tip; lagging behind the leader tip is allowed if the actor's own
@@ -1409,6 +1408,10 @@ groups:
       CASE_MANAGER. If the gate required the latest tip, an active case would block
       almost every action. A contiguous prefix is enough to make the actor's own view
       consistent, and the later entries reach it in time.
+    verification: >-
+      A unit test in `test/core/behaviors/sync/nodes/test_conditions.py` runs
+      `CheckLedgerFreshnessNode` over a local ledger that holds no entry, a prefix
+      behind any CASE_MANAGER tip, and asserts that the gate succeeds.
     stories:
     - story_2026_005
 - id: SYNC-11
@@ -1890,13 +1893,18 @@ groups:
   - id: SYNC-14-007
     priority: MUST_NOT
     kind: protocol
-    verification_debt: '#3612'
     statement: The drain path MUST NOT re-apply effects for an entry already present in the local ledger (SYNC-12-003).
     rationale: Re-applying effects for a previously committed entry would cause duplicate state transitions and violate
       the idempotency guarantee established by SYNC-12-003.
       A replayed Add reaches the same already-stored check as any delivery
       (SYNC-14-008), so an entry committed between its hold and its replay is
       skipped, not applied again.
+    verification: >-
+      An integration test in `test/adapters/driving/fastapi/test_held_entry_effects.py`
+      holds an entry, queues its replay, then has a second delivery of the same entry
+      apply it before the replay runs. It asserts that the replay finds the entry stored
+      and applies nothing: the entry's effects ran once and the case holds one copy of
+      each note.
     stories:
     - story_2026_014
     relationships:
@@ -2164,34 +2172,46 @@ groups:
   - id: SYNC-15-002
     priority: MUST_NOT
     kind: protocol
-    verification_debt: '#3612'
     statement: A participant MUST NOT persist a `CaseLedgerEntry` when the per-case genesis hash is unavailable.
     rationale: >-
       Without the genesis hash, the replica cannot check that the entry belongs to this
       case's chain. A stored entry also means that its effects were applied
       (SYNC-13-001). Storing an unchecked entry would put an entry in the ledger that
       may not be canonical, and its effects would never apply.
+    verification: >-
+      An integration test in `test/core/use_cases/received/test_sync.py` delivers an
+      `Add(CaseLedgerEntry)` to a participant that holds no case, so no genesis hash,
+      and asserts that the entry is not stored and that a `Reject` is queued instead.
     stories:
     - story_2026_005
   - id: SYNC-15-006
     priority: MUST_NOT
     kind: protocol
-    verification_debt: '#3612'
     statement: A `CaseLedgerEntry` received when the per-case genesis hash is unavailable MUST NOT be treated as
       committed.
     rationale: Treating a pre-genesis entry as committed would populate the already-stored gate (SYNC-12-003)
       prematurely, causing effects to be skipped when the entry is later drained after the genesis is seeded.
+    verification: >-
+      An integration test in `test/adapters/driving/fastapi/test_held_entry_effects.py`
+      delivers an entry before its case and asserts that the entry is held, not stored
+      in the local ledger. Once the case is seeded, the test asserts that the drain runs
+      the entry's effect with the entry not yet stored, so the already-stored check did
+      not skip it.
     stories:
     - story_2026_005
   - id: SYNC-15-007
     priority: MUST_NOT
     kind: protocol
-    verification_debt: '#3612'
     statement: The domain effects of a `CaseLedgerEntry` received when the per-case genesis hash is unavailable MUST
       NOT be applied (SYNC-12-001).
     rationale: Applying effects before the genesis hash is known means the effects cannot be attributed to a
       verified chain position; if the genesis hash later reveals the entry is a fork, already-applied effects
       cannot be rolled back.
+    verification: >-
+      An integration test in `test/adapters/driving/fastapi/test_held_entry_effects.py`
+      delivers two entries before their case and asserts that both are held, that no
+      effect ran, and that neither the case nor either note the effects would write is
+      stored.
     stories:
     - story_2026_005
     see_also:

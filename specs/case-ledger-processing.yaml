@@ -38,7 +38,6 @@ groups:
   - id: CLP-01-002
     priority: MUST
     kind: protocol
-    verification_debt: '#3612'
     statement: >-
       A receiver MUST read a participant's ordinary activity in a case or proto-case
       flow as an assertion from the sender's role and the message's path alone; the
@@ -48,6 +47,14 @@ groups:
       activity is an assertion. A separate marker adds a field that every sender must
       set and every receiver must check, and a missing marker would then change the
       meaning of an ordinary message.
+    verification: >-
+      An integration test in
+      `test/core/use_cases/received/test_participant_assertion_intake.py` delivers the
+      same sealed `Join(VulnerabilityCase)` body to the CASE_MANAGER and to the Case
+      Owner's replica. It asserts that the body carries no key beyond the factory's own
+      dump except the ledger, sequence and proof stamps, and none naming an assertion
+      mode, and that the CASE_MANAGER admits and ledgers it while the replica refuses
+      it, so the receiver's role alone decides how it is read.
     stories:
     - story_2026_011
   - id: CLP-01-003
@@ -69,7 +76,6 @@ groups:
   - id: CLP-01-004
     priority: MUST_NOT
     kind: protocol
-    verification_debt: '#3612'
     statement: Participant replicas MUST NOT project shared case state directly from
       peer assertions
     rationale: >-
@@ -77,6 +83,12 @@ groups:
       replica that applies it directly can hold state that the ledger never records, so
       it drifts from every other replica. Replicas stay equal only when each change
       comes from a ledger entry.
+    verification: >-
+      Integration tests in `test/core/use_cases/received/test_replica_projection.py`
+      deliver a peer's `Add(Note)` and a peer's `Join(VulnerabilityCase)` straight to
+      the Case Owner's replica and assert that each is refused, that the replica
+      attaches no note, moves no RM state and writes no ledger entry, and that the same
+      change reaches the replica only through the ledger entry the CASE_MANAGER commits.
     stories:
     - story_2026_002
 - id: CLP-02
@@ -266,12 +278,17 @@ groups:
   - id: CLP-02-009
     priority: MUST_NOT
     kind: protocol
-    verification_debt: '#3612'
     statement: The `log_index` field of a `CaseLedgerEntry` MUST NOT be assigned by
       external parties.
     rationale: Allowing external parties to set log_index would enable index spoofing,
       enabling forked or replayed ledger entries that corrupt the canonical append-only
       history.
+    verification: >-
+      Integration tests in `test/core/behaviors/sync/test_ledger_commit_authority.py`
+      have a participant announce a forged `CaseLedgerEntry` with an index of its
+      choosing, to the CASE_MANAGER and to a replica, and assert that each refuses it
+      and writes no ledger entry; the replica stores the same entry only when the
+      CASE_MANAGER announces it.
     stories:
     - story_2026_023
   - id: CLP-02-007
@@ -1151,11 +1168,15 @@ groups:
   - id: CLP-07-012
     priority: MUST_NOT
     kind: protocol
-    verification_debt: '#3612'
     statement: The `payloadSnapshot` of a `CaseLedgerEntry` MUST NOT be empty.
     rationale: An empty payload snapshot breaks deterministic
       replay and makes it impossible for replica nodes to reconstruct the case state
       from the canonical log.
+    verification: >-
+      A unit test in `test/core/behaviors/sync/nodes/test_canonical_entry.py` passes an
+      empty `payloadSnapshot` to the canonical-entry validation the commit runs and
+      asserts that it raises `VultronCanonicalEntryError`, so no entry with an empty
+      snapshot is built.
     adr:
     - ADR-0019
     stories:
@@ -1857,12 +1878,19 @@ groups:
   - id: CLP-08-007
     priority: MUST_NOT
     kind: protocol
-    verification_debt: '#3612'
     statement: Implementations MUST NOT use sequentially predictable or human-chosen
       path segments in the case URI when origin-binding integrity is required.
     rationale: Predictable or human-chosen path segments allow an attacker to pre-compute
       a valid genesis hash and construct a forged chain. See `notes/case-ledger-authority.md`
       for future improvement paths (secret nonce, CASE_MANAGER keypairs).
+    verification: >-
+      Integration tests in
+      `test/core/use_cases/triggers/case/test_case_origin_binding.py` create several
+      cases in a row and assert that each case URI ends in its own random version-4
+      UUID, with no step of one between successive segments and no shared prefix. They
+      also send a create-case request that names its own case URI under `id`, `id_` or
+      `case_id`, and assert that the case gets a minted URI and nothing is stored at the
+      chosen one.
     stories:
     - story_2026_023
 - id: CLP-09
@@ -4296,7 +4324,6 @@ groups:
   - id: CLP-14-001
     priority: MUST
     kind: protocol
-    verification_debt: '#3612'
     statement: >-
       A case ledger MUST record entries in the order the CASE_MANAGER observes them. So
       if it observes event A before event B, log_index(A) is less than log_index(B). The
@@ -4306,6 +4333,10 @@ groups:
       A single-writer regime produces a total order by construction, so no distributed
       consensus mechanism is needed. ADR-0079 formalises this design intent as a normative
       requirement; DEMOMA-22-005 depends on it.
+    verification: >-
+      A unit test in `test/core/models/test_clp_14_15_invariants.py` appends two entries
+      to a `CaseLedger` in turn and asserts that the first one appended has the lower
+      `log_index`.
     adr:
     - ADR-0079
     relationships:
@@ -4316,7 +4347,6 @@ groups:
   - id: CLP-14-002
     priority: MUST
     kind: protocol
-    verification_debt: '#3612'
     statement: >-
       The `published` timestamp on the `CaseLedgerEntry` envelope MUST be non-null. This
       is the CASE_MANAGER's commit stamp, as distinct from the claimed
@@ -4327,6 +4357,14 @@ groups:
       the envelope stamp that is applied to the claimed stamp, or the reverse, gives a
       check that never fires or that refuses valid entries, so the rule names its
       field.
+    verification: >-
+      Unit tests in `test/core/models/test_clp_14_15_invariants.py` and
+      `test/wire/as2/test_nested_timestamps.py` assert that a `CaseLedgerEntry` with a
+      null `published` fails validation and that a received entry without `published` is
+      refused at parse. `test/core/behaviors/sync/nodes/test_chain.py` asserts that the
+      committed entry's envelope carries the commit stamp while its snapshot keeps the
+      claimed time, and the invariant checks in `test/ci/invariants/test_common.py`
+      report an entry with no `published`.
     adr:
     - ADR-0079
     stories:
@@ -4386,11 +4424,13 @@ groups:
   - id: CLP-14-004
     priority: MUST
     kind: protocol
-    verification_debt: '#3612'
     statement: >-
       All entries in a single case ledger MUST name the same case in their `context`.
     rationale: A ledger mixing entries from multiple cases makes causal comparisons
       meaningless and breaks hash-chain verification (which is scoped per case).
+    verification: >-
+      A unit test in `test/core/models/test_clp_14_15_invariants.py` appends an entry to
+      a `CaseLedger` and asserts that the entry names the ledger's own case.
     adr:
     - ADR-0079
     stories:
@@ -4423,12 +4463,16 @@ groups:
   - id: CLP-14-005
     priority: MUST
     kind: protocol
-    verification_debt: '#3612'
     statement: log_index values MUST be unique within a single case ledger. No two
       entries for the same case may share a log_index value.
     rationale: Duplicate indices would make it impossible to identify which entry
       is causal-order position N, breaking any test or consumer that relies on log_index
       to determine ordering.
+    verification: >-
+      A unit test in `test/core/models/test_clp_14_15_invariants.py` appends two entries
+      to a `CaseLedger` and asserts that their `log_index` values differ, and
+      `test/ci/invariants/test_common.py` asserts that the ledger invariant check
+      reports two entries that share a `log_index`.
     adr:
     - ADR-0079
     relationships:
@@ -4749,7 +4793,6 @@ groups:
   - id: CLP-15-005
     priority: MUST
     kind: protocol
-    verification_debt: '#3612'
     statement: >-
       The CASE_MANAGER MUST record the sequence it observed in the order it received it.
       It never reorders that sequence to reconstruct a participant's internal causal
@@ -4763,6 +4806,14 @@ groups:
       entries based on payload timestamps would require trusting externally-supplied
       data to override the CASE_MANAGER's own observation — a violation of the single-writer
       authority model.
+    verification: >-
+      Unit tests in `test/core/models/test_clp_14_15_invariants.py`,
+      `test/core/behaviors/sync/nodes/test_canonical_entry.py` and
+      `test/core/behaviors/sync/nodes/test_chain_timestamp_guard.py` give the
+      CASE_MANAGER an entry whose claimed time is earlier than the same participant's
+      previous one. They assert that the entry is committed and the regression is only
+      reported, and that entries are indexed in the order they were appended, not by
+      their claimed times.
     adr:
     - ADR-0079
     stories:

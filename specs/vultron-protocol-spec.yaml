@@ -121,20 +121,37 @@ groups:
       Accepted is the RM state in which a participant has committed to work on the
       report. Drawing others into a case from an earlier state would commit them to
       coordination the initiator has not itself agreed to pursue.
-    verification_debt: '#3612'
+    verification: >-
+      A unit test in `test/core/use_cases/triggers/test_inviter_rm_accepted.py` runs the
+      Case Owner's invite trigger from RM Received, Invalid, Valid, Deferred and Closed
+      and asserts that each Invite is refused and that nothing is queued, so a
+      participant draws another actor into the case only from RM Accepted.
     stories:
     - story_2022_006
     - story_2022_013
   - id: VP-02-004
     priority: MUST_NOT
     kind: protocol
-    verification_debt: '#3612'
     statement: Participants MUST NOT close cases or reports from the Valid state
     rationale: >-
       Valid means the report is real and in scope but no engage-or-defer decision has
       been made. Closing straight from Valid would let a confirmed vul be dropped
       without that prioritization decision ever being taken or announced, so the report
       must pass through Accepted or Deferred first.
+    verification: >-
+      Unit tests drive a close from RM Valid and assert that no `V -> C` step is
+      taken. `test/core/states/test_rm_close_from_received.py` asserts that RM has
+      no close edge from Valid and that a Leave from Valid is recorded as
+      `V -> D -> C`. `test/core/behaviors/report/test_nodes.py` asserts that
+      `TransitionRMtoClosed` fails from Valid and that `CheckReportClosable` fails
+      there. `test/core/use_cases/triggers/test_report_triggers.py` and
+      `test/core/behaviors/report/test_trigger_report_trees.py` assert that a hard
+      reject from Valid is refused and sends no Reject.
+      `test/core/behaviors/case/nodes/participant/test_rm_closure.py` asserts that
+      the closure writes refuse and report a `V -> C` step, and
+      `test/core/use_cases/received/test_close_case_role_semantics.py` asserts that
+      a received Leave from Valid is recorded as `VALID -> DEFERRED`, then
+      `DEFERRED -> CLOSED`.
     stories:
     - story_2022_086
   - id: VP-02-005
@@ -548,7 +565,11 @@ groups:
       If receiving a report did not set it, the case would understate what the vendor
       knows, and every later CS-based decision, including embargo eligibility and fix
       tracking, would start from a wrong state.
-    verification_debt: '#3612'
+    verification: >-
+      A unit test in `test/core/behaviors/case/test_vendor_aware_on_report_receipt.py`
+      runs the CASE_MANAGER's `Create(CaseProposal)` received tree for a Vendor that
+      received a new report and asserts that the Vendor's first status in the new case
+      records VF `Vf` (Vendor Aware).
     stories:
     - story_2022_002
     - story_2022_038
@@ -890,7 +911,12 @@ groups:
       Participants need to know from what moment they are bound. Starting the embargo at
       acceptance leaves no gap in which a participant has agreed but is not yet bound,
       and no future start that could be read as permission to disclose now.
-    verification_debt: '#3612'
+    verification: >-
+      A unit test in
+      `test/core/use_cases/triggers/embargo/test_embargo_begins_at_acceptance.py` has
+      the Case Owner accept an embargo proposal one day after it was authored and
+      asserts that the embargo in force is `ACTIVE` with a `start_time` equal to the
+      acceptance instant, not the proposal's.
     stories:
     - story_2026_087
     - story_2022_074
@@ -904,7 +930,13 @@ groups:
       Cases often need new vendors or coordinators after an embargo is in place. If
       telling them counted as release, no one could be added without ending the embargo;
       requiring that they accept the terms keeps the information inside it.
-    verification_debt: '#3612'
+    verification: >-
+      An integration test in
+      `test/core/use_cases/received/actor/test_joining_keeps_the_embargo.py` has an
+      invited vendor accept the stub Invite on a case under an `ACTIVE` embargo and
+      asserts that the vendor is a signatory, that EM stays `ACTIVE` under the same
+      embargo with the register unchanged, that the case stays public-unaware, and that
+      no committed entry ends the embargo or reports the case public.
     stories:
     - story_2022_013
     - story_2022_052
@@ -1125,7 +1157,6 @@ groups:
   - id: VP-06-001
     priority: MUST_NOT
     kind: protocol
-    verification_debt: '#3612'
     statement: >-
       CVD Participants MUST NOT propose or accept a new embargo negotiation when information
       about the vulnerability is already known to the public ($q^{cs} \in \cdots P \cdots$),
@@ -1135,6 +1166,13 @@ groups:
       Once the vul is public, an exploit is public, or attacks are under way, secrecy
       protects no one: attackers already have what they need and defenders need the
       information. An embargo at that point only delays defenders.
+    verification: >-
+      Unit tests in
+      `test/core/use_cases/triggers/embargo/test_negotiation_refused_at_pxa.py` set P, X
+      or A on the acting participant's copy of the case and drive the propose and accept
+      triggers of the CASE_MANAGER, the Case Owner and a non-manager participant. Each
+      asserts that the trigger is refused and leaves no embargo, no EM move and no
+      queued activity.
     stories:
     - story_2022_007
     - story_2022_018
@@ -1227,7 +1265,13 @@ groups:
       Sending the report while a proposal is pending shows the sender is willing to
       share under those terms. Treating the submission as acceptance avoids a report
       being shared with no embargo in force.
-    verification_debt: '#3612'
+    verification: >-
+      A unit test in
+      `test/core/behaviors/case/test_report_submission_embargo_defaults.py` runs the
+      CASE_MANAGER's `Create(CaseProposal)` received tree for a report that carries no
+      terms while the Case Owner's published default is pending, and asserts that the
+      Reporter, which sent no Accept, holds an `AGREED` consent row for the embargo the
+      case runs under.
     stories:
     - story_2026_081
     - story_2022_002
@@ -1384,7 +1428,11 @@ groups:
       avoid, and reaching it through mutual silence is the least deliberate way to arrive
       there. The bounded protocol default replaces it; `EM.NONE` survives only behind the
       embargo-eligibility guard.
-    verification_debt: '#3612'
+    verification: >-
+      A unit test in `test/core/behaviors/case/test_case_proposal_received_tree.py`
+      (`TestADR0041EmbargoInit`) creates a case from a proposal with no sender terms and
+      no actor default, under a configured protocol default duration, and asserts that
+      the case's active embargo ends at that duration from creation (EP-04-005).
     relationships:
     - rel_type: uses_definition
       spec_id: EP-04-005
@@ -1429,7 +1477,12 @@ groups:
       A published default tells reporters what to expect. Treating it as a proposal
       makes it a real negotiating position without either side having to send a first
       message.
-    verification_debt: '#3612'
+    verification: >-
+      A unit test in
+      `test/core/behaviors/case/test_report_submission_embargo_defaults.py` runs the
+      CASE_MANAGER's `Create(CaseProposal)` received tree with the Case Owner's profile
+      carrying a default embargo and asserts that the register step that brings the
+      default into the case is `PROPOSE`.
     stories:
     - story_2022_004
     - story_2022_009
@@ -1445,7 +1498,13 @@ groups:
       A sender that knows the receiver's published default and offers nothing else has
       agreed to it in effect. Treating it as accepted puts an embargo in force at once,
       rather than leaving the case unprotected while waiting for a formal reply.
-    verification_debt: '#3612'
+    verification: >-
+      A unit test in
+      `test/core/behaviors/case/test_report_submission_embargo_defaults.py` runs the
+      CASE_MANAGER's `Create(CaseProposal)` received tree for a report that carries no
+      terms, with the Case Owner's profile carrying a default, and asserts that the
+      register step after the default's `PROPOSE` is `ACTIVATE`, so the default becomes
+      the active embargo.
     stories:
     - story_2022_005
     - story_2022_079
@@ -1459,7 +1518,12 @@ groups:
       The receiver's shorter default is acceptable to both sides: the receiver published
       it and the sender asked for at least that much time. Accepting it puts an embargo
       in force at once, and the longer request stays open as a revision.
-    verification_debt: '#3612'
+    verification: >-
+      A unit test in `test/core/behaviors/case/test_case_proposal_received_tree.py`
+      (`TestEP04SenderProposalAtCaseCreation`) creates a case from a proposal whose
+      sender terms end later than the Case Owner's default, and asserts that the default
+      is the active embargo and the sender's terms are the case's one open revision,
+      with EM at `REVISE`.
     stories:
     - story_2022_005
     - story_2022_079
@@ -1474,7 +1538,12 @@ groups:
       and the receiver's default allows at least that much time. Accepting it puts an
       embargo in force at once, and the receiver's longer default stays open as a
       revision.
-    verification_debt: '#3612'
+    verification: >-
+      A unit test in `test/core/behaviors/case/test_case_proposal_received_tree.py`
+      (`TestEP04SenderProposalAtCaseCreation`) creates a case from a proposal whose
+      sender terms end earlier than the Case Owner's default, and asserts that the
+      sender's terms are the active embargo and the default is the case's one open
+      revision, with EM at `REVISE`.
     stories:
     - story_2022_005
     - story_2022_079
@@ -1586,7 +1655,13 @@ groups:
       A newcomer must know which embargo binds the case before it sees case information.
       Proposing the existing embargo is how it learns the terms and is asked to keep
       them.
-    verification_debt: '#3612'
+    verification: >-
+      A unit test in
+      `test/core/use_cases/triggers/test_invite_proposes_existing_embargo.py` invites a
+      participant to a case under an active embargo and asserts that the sealed body of
+      the stub Invite names that embargo, with its end time and `ACTIVE` status, in the
+      case preview's embargo register, and that the invitee's consent row for it reads
+      `INVITED`.
     stories:
     - story_2022_013
     - story_2022_052
@@ -1854,7 +1929,11 @@ groups:
       Once the vul or its exploit is public, secrecy protects no one: attackers already
       have the information and defenders need it. Holding to the embargo would only stop
       participants from helping users respond.
-    verification_debt: '#3612'
+    verification: >-
+      A unit test in `test/core/behaviors/status/test_add_participant_status_bt.py`
+      (`TestAdoptedThreatTeardown`) has the Case Owner report P or X under an `ACTIVE`
+      or `REVISE` embargo and asserts that the same act sets the bit and ends the
+      embargo: EM is `EXITED`, with no active embargo and no open proposal.
     stories:
     - story_2022_015
     - story_2022_020
@@ -2070,7 +2149,15 @@ groups:
       keep an embargo once the public/exploit condition is canonical: adopting the value
       is the one authorization, and the act that adopts it ends the embargo (ADR-0210,
       RSH-03-001, CSB-12-001, CSB-13-002).
-    verification_debt: '#3612'
+    verification: >-
+      Unit tests assert that termination authority under a public vul or exploit rests
+      with the Case Owner.
+      `test/core/behaviors/status/test_add_participant_status_bt.py`
+      (`TestAdoptedThreatTeardown`) asserts that the Case Owner's P or X report ends the
+      embargo, and that a non-owner's unauthorized report ends nothing.
+      `test/core/use_cases/received/test_sender_entitlement.py` seeds a case at P or X
+      under an active embargo and asserts that a non-owner's termination is refused with
+      the embargo untouched, while the Case Owner's is applied.
     stories:
     - story_2022_007
     - story_2022_018
@@ -2086,7 +2173,11 @@ groups:
     rationale: >-
       Other participants may not have seen the public information. Initiating
       termination makes sure the case learns of it and the embargo ends promptly.
-    verification_debt: '#3612'
+    verification: >-
+      A unit test in `test/core/use_cases/triggers/case/test_add_participant_status.py`
+      has a non-manager participant enter P, X or A under an active embargo and asserts
+      that it reports the CS change to the CASE_MANAGER, the actor that ends the
+      embargo, and sends nothing else.
     stories:
     - story_2022_008
     - story_2022_019
@@ -2419,7 +2510,13 @@ groups:
       One participant's exit must not end protection for those still working on fixes.
       Otherwise any participant could end the embargo for everyone by closing or
       deferring.
-    verification_debt: '#3612'
+    verification: >-
+      An integration test in
+      `test/core/use_cases/received/case/test_closure_keeps_the_embargo.py` has one of
+      two engaged participants close (`Leave`) or defer (`Ignore`) its report under an
+      `ACTIVE` or `REVISE` embargo, and asserts that its own RM state moves while EM,
+      the embargo register and the Case Owner's signature stay as they were, with no
+      committed entry ending the embargo.
     stories:
     - story_2022_067
   - id: VP-13-010
@@ -2784,7 +2881,6 @@ groups:
   - id: VP-16-001
     priority: MUST_NOT
     kind: protocol
-    verification_debt: '#3612'
     statement: >-
       Vulnerability details MUST NOT appear in embargo representation data (e.g., embargo
       scheduling or notification messages)
@@ -2792,6 +2888,13 @@ groups:
       Embargo data, such as calendar entries and schedule notices, spreads further and
       with less care than case content. Keeping vul details out of it stops embargo
       scheduling from leaking the vul.
+    verification: >-
+      Unit tests in
+      `test/core/use_cases/triggers/embargo/test_embargo_messages_carry_no_vul_details.py`
+      have the CASE_MANAGER propose an embargo revision and terminate the embargo on a
+      case that holds vul details, and assert that no queued `Invite(EmbargoEvent)` or
+      termination `Announce` body contains the case's or the report's name, summary or
+      content.
     stories:
     - story_2022_023
     - story_2022_070
@@ -2849,7 +2952,6 @@ groups:
   - id: VP-17-002
     priority: MUST_NOT
     kind: protocol
-    verification_debt: '#3612'
     statement: >-
       A participant MUST NOT update its local case replica by direct mutation from an
       inbound protocol message.
@@ -2859,6 +2961,11 @@ groups:
       and create divergence from the canonical case state.
       This path is distinct from VP-17-001 and is not a bypass of the CASE_MANAGER
       write constraint.
+    verification: >-
+      A unit test in `test/core/use_cases/received/test_embargo_ending_notices.py`
+      delivers the CASE_MANAGER's termination `Announce` to an active replica and
+      asserts that the replica reports `SKIPPED`, writes nothing and keeps its active
+      embargo, so the change reaches the replica only through the ledger entry.
     relationships:
     - rel_type: derives_from
       spec_id: VP-17-001
@@ -2918,7 +3025,6 @@ groups:
   - id: VP-18-002
     priority: MUST_NOT
     kind: protocol
-    verification_debt: '#3612'
     statement: >-
       A participant MUST NOT deliver messages directly to another participant's inbox.
       The RK that RMB-08-003 requires an addressee of the reporter's Offer to send to
@@ -2926,6 +3032,11 @@ groups:
     rationale: >-
       Direct peer-to-peer delivery bypasses the case ledger, removing the audit trail
       and broadcast idempotency guarantees.
+    verification: >-
+      A unit test in `test/core/use_cases/triggers/test_no_direct_peer_delivery.py` runs
+      a participant's case-scoped triggers on a case whose roster also holds a reporter
+      and a second vendor, and asserts that every queued activity is addressed to the
+      CASE_MANAGER alone, with no other participant in `to`, `cc`, `bto` or `bcc`.
     relationships:
     - rel_type: refines
       spec_id: VP-18-001

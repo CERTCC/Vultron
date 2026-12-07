@@ -58,7 +58,6 @@ groups:
   - id: PCR-01-003
     priority: MUST
     kind: protocol
-    verification_debt: '#3612'
     statement: >-
       The protocol MUST work the same whether every Actor runs on one host or on many.
       Actor co-location is an implementation choice.
@@ -67,6 +66,14 @@ groups:
       waits for a side channel, works only while two Actors share a host. Per-actor
       stores (ADR-0073) prevent direct reads and writes, but not code that expects the
       case to be visible early.
+    verification: >-
+      An integration test,
+      `test/core/behaviors/case/test_offer_provenance_on_proposal.py::TestCaseActorCommitsTheProvenance`,
+      runs the CaseActor's received tree on a store of its own that holds none of the
+      report receiver's records, and asserts that the report's Offer provenance still
+      reaches the canonical ledger entry, carried by the `Create(CaseProposal)` alone.
+      The CaseActor thus needs nothing from the receiver's store, which a separate host
+      would not give it.
     adr:
     - ADR-0073
     stories:
@@ -74,13 +81,21 @@ groups:
   - id: PCR-01-004
     priority: MUST
     kind: protocol
-    verification_debt: '#3612'
     statement: >-
       Actors MUST exchange information only through protocol messages.
     rationale: >-
       A protocol message is the one channel every deployment shares. Information that
       passes any other way works only while two Actors share a host, so the protocol
       would then depend on where the Actors run (PCR-01-003).
+    verification: >-
+      An integration test in
+      `test/core/behaviors/case/test_case_proposal_received_tree.py`
+      (`TestADR0041EmbargoInit::test_a_policy_in_the_case_managers_store_is_not_the_actor_default`)
+      puts a record of the Case Owner's profile, with an embargo policy, in the
+      CASE_MANAGER's own store, sends a proposal whose inline profile carries no policy,
+      and asserts that the case's embargo takes the protocol default: the CASE_MANAGER
+      reads the Case Owner's information from the message, not from a store the message
+      did not carry.
     relationships:
     - rel_type: implements
       spec_id: PCR-01-003
@@ -318,7 +333,6 @@ groups:
   - id: PCR-03-002
     priority: MUST_NOT
     kind: protocol
-    verification_debt: '#3612'
     statement: The Case Owner actor MUST NOT write directly to its own local case copy.
     rationale: >-
       When the Case Owner is not the CASE_MANAGER, its copy of the case is a replica
@@ -326,6 +340,14 @@ groups:
       change and recorded it in the ledger. A direct write skips both steps, so the
       other replicas never learn of the change and the owner's copy then disagrees with
       the canonical case.
+    verification: >-
+      An integration test,
+      `test/core/use_cases/received/test_replica_writes_through_the_case_manager.py::test_the_owner_asks_the_case_manager_and_leaves_its_own_copy_alone`,
+      runs each case-changing trigger of a Case Owner that is not the CASE_MANAGER, one
+      store per actor, and asserts that the Owner's case file is unchanged and that
+      everything the trigger sent is addressed to the CASE_MANAGER alone. The add-note
+      and set-stub-summary triggers still write the Owner's own copy; their cases are
+      strict xfails tracked by #7055.
     stories:
     - story_2026_002
     relationships:
@@ -544,7 +566,6 @@ groups:
   - id: PCR-04-003
     priority: MUST
     kind: protocol
-    verification_debt: '#3612'
     statement: >-
       A participant actor MUST be the only externally-addressable entity that receives
       case-scoped messages for the cases it takes part in. It has no separate per-case
@@ -554,6 +575,12 @@ groups:
       separate inbox for each case would be a second address that senders must
       discover and trust for every case, and a message sent to the wrong address would
       not reach the replica.
+    verification: >-
+      A unit test,
+      `test/adapters/driving/fastapi/test_one_actor_one_inbox.py::test_the_only_receiving_endpoint_is_the_actors_inbox`,
+      walks every `POST` route the app mounts and asserts that the only route that takes
+      an activity in is the actor inbox, whose path names the actor and no case, so no
+      per-case inbox exists.
     stories:
     - story_2026_062
 - id: PCR-05
@@ -609,7 +636,6 @@ groups:
   - id: PCR-06-001
     priority: MUST_NOT
     kind: protocol
-    verification_debt: '#3612'
     statement: >-
       When a participant actor receives an activity whose `context` field does not match any
       known local case replica, the actor MUST NOT silently discard the activity.
@@ -619,6 +645,13 @@ groups:
       has no reason to send the activity again, and a discarded activity is lost.
       Keeping it, or reporting the drop, keeps the participant from losing a case
       change without a record.
+    verification: >-
+      An integration test,
+      `test/adapters/driving/fastapi/test_unknown_case_context_is_held.py::test_an_activity_for_an_unknown_case_is_kept_with_its_body`,
+      delivers case-scoped activities whose `context` names a case the receiver holds no
+      replica of, through the inbox pipeline, and asserts that the pipeline does not
+      dispatch them and does not drop them: each is kept, awaiting its case with a
+      replay owed, with the body as received.
     stories:
     - story_2026_005
   - id: PCR-06-002
@@ -640,7 +673,6 @@ groups:
   - id: PCR-06-003
     priority: MUST_NOT
     kind: protocol
-    verification_debt: '#3612'
     statement: >-
       Activities with unknown case context MUST NOT update any local state until a valid case
       replica has been established.
@@ -652,6 +684,13 @@ groups:
     note: >-
       The stub Invite is the one exception: it precedes its case by design, and PCR-06-005
       bounds what it may write.
+    verification: >-
+      An integration test,
+      `test/adapters/driving/fastapi/test_unknown_case_context_is_held.py::test_an_activity_for_an_unknown_case_changes_no_local_state`,
+      delivers case-scoped activities for a case the receiver holds no replica of and
+      asserts that no handler runs, that the store outside the inbox's holding records
+      is unchanged field for field, that no case is written and nothing is queued, and
+      that the activity is still held.
     stories:
     - story_2026_030
   - id: PCR-06-005
@@ -774,7 +813,6 @@ groups:
   - id: PCR-08-002
     priority: MUST_NOT
     kind: protocol
-    verification_debt: '#3612'
     statement: >-
       A participant actor MUST NOT assume that other participants will receive its case-scoped
       messages through any channel other than the CASE_MANAGER's `Add(CaseLedgerEntry)` broadcast.
@@ -785,6 +823,14 @@ groups:
       case ledger holds. A participant that sends its message to other participants as
       well gives them a change that the CASE_MANAGER has not yet checked or recorded,
       and they may act on a change that the CASE_MANAGER later refuses.
+    verification: >-
+      An integration test,
+      `test/core/use_cases/received/test_replica_writes_through_the_case_manager.py::test_a_peer_learns_of_the_owners_note_only_from_the_ledger_broadcast`,
+      runs a Case Owner, a CASE_MANAGER and a bystander participant on separate stores.
+      It asserts that the Owner's note is addressed to the CASE_MANAGER alone in every
+      addressing field, that the bystander's replica lacks the note until the
+      CASE_MANAGER's `Add(CaseLedgerEntry)` is delivered, and that this broadcast is
+      what adds it.
     stories:
     - story_2026_002
   - id: PCR-08-003
@@ -988,7 +1034,6 @@ groups:
   - id: PCR-08-014
     priority: MUST_NOT
     kind: protocol
-    verification_debt: '#3612'
     statement: >-
       The Case Owner MUST NOT author or emit any RM state-change activity on behalf of
       the invitee.
@@ -998,6 +1043,13 @@ groups:
       declares it. An RM change that the Case Owner emits for the invitee records a
       decision the invitee never made, and the case then shows the invitee engaged when
       it is not.
+    verification: >-
+      An integration test,
+      `test/core/use_cases/triggers/test_owner_speaks_only_for_itself.py::test_nothing_the_owner_sends_moves_an_invitees_rm_state`,
+      runs the Case Owner's invite and on-behalf awareness triggers and reads each
+      queued activity by its semantics. It asserts that none is an RM transition, that
+      each names the Owner as `actor`, that a status for the invitee states the
+      invitee's RM as it stands, and that no invitee's RM state changes.
     relationships:
     - rel_type: refines
       spec_id: PCR-08-010

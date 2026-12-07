@@ -1819,11 +1819,17 @@ groups:
   - id: CP-09-008
     priority: MUST_NOT
     kind: protocol
-    verification_debt: '#3612'
     statement: Additional CVD roles for the report receiver MUST NOT be inferred.
     rationale: >-
       Inferring roles (e.g. hard-coding `CVDRole.VENDOR`) mislabels coordinators
       and causes VFD fix-lifecycle checks to demand a fix they never produce.
+    verification: >-
+      An integration test,
+      `test/core/behaviors/case/test_case_proposal_received_tree.py::TestOwnerRolesComeFromTheProposal`,
+      runs the CaseActor's proposal tree with a coordinator's proposal, with no stated
+      roles, and with a CaseActor configured with `VENDOR`, and asserts that the owner's
+      roles are only `CASE_OWNER` plus those the proposal states: no `VENDOR` role
+      appears that the proposal did not state.
     stories:
     - story_2022_063
     relationships:
