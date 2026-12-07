@@ -2,12 +2,16 @@
 status: accepted-provisional
 date: 2026-11-18
 created: 2026-11-18
-updated: 2026-12-04
-revision: 1
+updated: 2026-12-07
+revision: 2
 status_override: >-
   The maintainer approved this consolidated record on 2026-12-04, in the #6510
   epic run, and on the same day asked for its text to be restated in positive
-  form and Simplified Technical English, with no change in meaning.
+  form and Simplified Technical English, with no change in meaning. Revision 2
+  edits it in place, not superseded, for Idea #6615 (PR #6646, ADR-0215), whose
+  decision the maintainer approved on 2026-11-18: consent is a table on each
+  participant status, and the register gives "not asked".
+  The maintainer approved the re-applied text of this revision on 2026-12-07, in the #6510 epic run.
 deciders: Allen D. Householder
 consulted: >-
   Claude Opus 5.5; ADR-0122, ADR-0130, ADR-0180, ADR-0202, ADR-0203 (the records
@@ -15,7 +19,8 @@ consulted: >-
   ADR-0199, ADR-0201, ADR-0222, ADR-0224; specs/case-management.yaml CM-10,
   CM-18, CM-31; specs/message-semantics-mapping.yaml MSM-07;
   specs/embargo-policy.yaml EP-05, EP-08, EP-09; specs/em-behavior.yaml EMB-13, EMB-16, EMB-17, EMB-18, EMB-19;
-  issues #6481, #6482, #6483, #6510, #6625, #6626, #6421, #6663
+  issues #6481, #6482, #6483, #6510, #6625, #6626, #6421, #6663; Idea #6615 and
+  ADR-0215 (for revision 2)
 informed: []
 supersedes:
   - 0122-per-embargo-participant-consent.md
@@ -74,7 +79,7 @@ What records hold the embargoes of a case and the consent of each participant to
 
 ## Considered Options
 
-1. **Embargoes carry their own status in an ordered register on the case; every consent row is written; EM is computed from the register under the EM transition table; the Case Owner's decisions and an embargo's end are each an `Update` of the embargo.**
+1. **Embargoes carry their own status in an ordered register on the case; the consent of each participant is a table on its status, and the register gives "not asked"; EM is computed from the register under the EM transition table; the Case Owner's decisions and an embargo's end are each an `Update` of the embargo.**
 2. **Keep the hybrid**: a scalar consent state plus a list of accepted embargoes, with reconciliation rules.
 3. **Make the accepted-embargo list authoritative** and drop the scalar.
 4. **Consent rows with "not asked" as a missing row, and EM as its own machine** (ADR-0122 revision 1).
@@ -154,17 +159,20 @@ In option 1, EM, "signatory" and "lapsed" are reads that cannot disagree with wh
    `CaseStatus` keeps an EM field as a copy that the case stamps from the register.
    A received status can only report EM, and the case refuses a status that asserts a different EM (RSH-09-005).
 
-3. **Every participant holds one consent row per embargo, and every row is written.**
-   A participant record holds one `EmbargoConsent` row for each embargo in the register (CM-18-001).
-   When an embargo is proposed, every current participant gets an `UNINVITED` row for it.
-   When a participant record is created, it gets an `UNINVITED` row for every embargo already in the register (CM-18-019, CM-18-020).
-   A missing row is a defect, and a read of a missing row raises an error (CM-18-021).
+3. **Each participant holds one consent row for each embargo that it was asked about, in a table on each of its statuses.**
+   Each `ParticipantStatus` carries the consent table of its participant (CM-18-001, ADR-0215).
+   The table holds one row for each embargo that the participant was invited to, answered or carried over to.
+   A row holds the id of the embargo, the consent state and an RSVP deadline.
+   Each new status copies the table forward from the previous status, so the latest status holds the whole consent of the participant.
+   When an embargo is in the register but has no row in the table, the participant was not asked about it, and its consent is `UNINVITED`.
+   The register lists every embargo, so this read is complete.
+   A proposal or a new participant record writes a row only for a participant whose consent it changes.
    A row carries the RSVP deadline of its invitation only while it is `INVITED`.
    So a participant can hold concurrent invitations, each with its own deadline.
 
    | State | Meaning |
    |---|---|
-   | `UNINVITED` | Not asked about this embargo. The start state. |
+   | `UNINVITED` | Not asked about this embargo: the table has no row for it. The start state. |
    | `INVITED` | Asked; no answer yet. |
    | `AGREED` | Agreed: explicitly, as its proposer, by seeding, or by carry-over. |
    | `DECLINED` | Refused it, or withdrew from it. |
@@ -279,15 +287,14 @@ In option 1, EM, "signatory" and "lapsed" are reads that cannot disagree with wh
    A ledger entry records one AS2 activity with its object.
    An act that changes the register is one entry, and the application of that entry performs the whole register step.
    That entry is the only entry for the step, including any supersede or cancel in it.
-   Each consent row that the CASE_MANAGER creates or changes as a consequence of an act gets its own CASE_MANAGER entry after the entry of the act.
-   That entry is `Create(EmbargoConsent)` for a new row and `Update(EmbargoConsent)` for a changed row (MSM-07-023).
-   When the act is the participant's own answer, the entry of the act is the only entry for the row.
-   A consent row is an AS2 object that the entry carries in full.
-   It has `type` `EmbargoConsent`, `attributedTo` the participant actor, `embargoId`, `state`, and `rsvpDeadline` on an `INVITED` row only.
-   Its `id` is derived from the participant actor and the embargo, so no node mints one.
-   It has no `published` or `updated` time, so the construction or copy of a row reads no clock.
+   Each consent change that an act causes is a new `ParticipantStatus` for that participant.
+   The CASE_MANAGER records it as its own `Add(ParticipantStatus)` entry after the entry of the act (MSM-07-023, ADR-0215).
+   One act writes at most one new status for each participant whose consent it changes.
+   The entry of the act, a participant's answer included, records what its author said, and the status entry after it carries the change.
+   The status is attributed to the participant and carries the `published` time of the act, so the consent history has dates.
+   A replica copies the time with the status and reads no clock.
    The CASE_MANAGER and every replica apply each entry through the same function (ADR-0124).
-   The function checks the starting state that the entry implies: a legal register step, a new row that starts `UNINVITED` or is one transition from it, a held row that reaches the carried state by one transition or an `INVITED` row that takes a fresh deadline (CM-28-013), and no change for an embargo in a final status.
+   The function checks the starting state that the entry implies: a legal register step, each consent row that a status changes reaching its carried state by one transition from the row in the previous status (or from `UNINVITED` when that status has no row) or an `INVITED` row that takes a fresh deadline (CM-28-013), and no change for an embargo in a final status.
    The function mints no id, reads no clock or store, and writes no EM.
    The case refuses an entry that does not start where the case is.
    On the CASE_MANAGER, the trial apply stops the act before anything is committed.
@@ -307,7 +314,7 @@ In option 1, EM, "signatory" and "lapsed" are reads that cannot disagree with wh
 - Good, because each message has one meaning: a participant's answer, a withdrawal and the owner's decision for the case are different messages, and the owner's decisions and an embargo's end are each an `Update` of the embargo.
 - Good, because a leftover proposal keeps the consent given to it, and the case can still honour a late answer.
 - Good, because one notice reaches every participant that an embargo may have bound, and carries the act that ended it.
-- Bad, because the rows grow to participants × embargoes per case and the case keeps every row, but at the expected scale this number is small.
+- Bad, because each status repeats the consent table of its participant and the case keeps every status, but at the expected scale the table is small.
 - Bad, because a leftover proposal that nobody pursues keeps the case in `REVISE` until the owner rejects it.
 - Bad, because the owner's activation, rejection and early end share the shape `Update(EmbargoEvent)`, so the patterns that tell them apart read the `status` that the `Update` sets.
 - Bad, because a notice to N recipients is N `Announce` activities, each with its own id derived from the act and the recipient.
@@ -321,16 +328,18 @@ In option 1, EM, "signatory" and "lapsed" are reads that cannot disagree with wh
 - `test/core/states/test_embargo_register.py` and `test/core/models/test_embargo_register.py` hold the register steps and invariants.
 - `test/core/states/test_em_transition_table.py` holds the EM transition table and the check that every register step makes against it.
 - `test/core/models/test_embargo_termination.py` covers the termination and its cause.
-- `test/demo/test_rebuild_from_ledger.py` rebuilds a case, its register and its consent rows from the ledger.
+- `test/demo/test_rebuild_from_ledger.py` rebuilds a case, its register and the consent of its participants, read from their statuses, from the ledger.
 - `test/core/use_cases/received/test_embargo_owner_decision.py` and `test/core/behaviors/embargo/nodes/test_owner_decision.py` cover the Case Owner's activation and rejection `Update`s (detail 5).
 - `test/core/use_cases/received/test_termination_cause.py`, `test/core/use_cases/received/test_embargo_termination_copy.py` and `test/core/use_cases/triggers/embargo/test_end_time_termination.py` cover the end as an `Update` and its copy on a replica (detail 7).
 - `test/core/use_cases/received/test_embargo_ending_notices.py` covers the one-per-recipient `Announce` of the end and of a shorter revision (detail 8).
 
 ## Pros and Cons of the Options
 
-### Embargoes carry their status; written rows; EM computed and checked; status changes are Updates
+### Embargoes carry their status; consent in each status; EM computed and checked; status changes are Updates
 
-- Good, because each answer, including refusals, time-outs and never-asked, is stated once and written.
+- Good, because each answer, including refusals and time-outs, is stated once and written.
+  A reader gets "not asked" from the register, which lists every embargo, so every reader reads consent the same way.
+- Good, because each consent change is a dated status, so the case shows when each participant agreed, declined or timed out.
 - Good, because EM, "signatory" and "lapsed" are reads over stored records.
 - Bad, because every reader of the former records, and the stored case schema, had to change.
 
@@ -375,6 +384,8 @@ Also, a seeded or joining signatory has no `Accept` to undo.
 
 ## More Information
 
+Revision 2 (2026-11-18) moves consent from rows on the participant record into a table on each participant status, and the register gives "not asked" (Idea #6615, ADR-0215).
+
 This record supersedes these five records completely:
 
 - [ADR-0122](archived/0122-per-embargo-participant-consent.md): the register, its statuses, steps and invariants are detail 1; EM derived from the register is detail 2; the consent rows are detail 3; signatory and lapsed are detail 4; the participant messages and withdrawal are detail 5; the threat signal is detail 6; the termination cause kinds and the two end-time requests are detail 7; the ledger shapes and the apply function are detail 9; the retired keys are detail 10.
@@ -405,6 +416,7 @@ Related:
 
 - [ADR-0113](0113-embargo-revision-negotiation-relays-through-the-case-manager.md): embargo proposals relay through the CASE_MANAGER.
 - [ADR-0124](0124-case-is-a-projection-of-its-ledger.md): the case is a projection of its ledger, and replicas copy entries.
+- [ADR-0215](0215-a-replica-changes-state-only-from-the-case-managers-entries-and-consent-is-part-of-a-participants-status.md): consent is part of each participant status, and a replica changes state only from the CASE_MANAGER's entries.
 - [ADR-0175](0175-before-1-0-one-protocol-and-storage-version-so-a-former-field-name-is-an-unknown-key.md): before 1.0, a former field name is an unknown key.
 - [ADR-0199](0199-an-actor-sends-the-decision-it-makes-and-offers-only-what-another-decides.md): an actor sends the decision it makes as the act, which is why the owner's decisions and early end are its own `Update`s.
 - [ADR-0201](0201-an-embargoevent-is-a-vultron-extension-type-and-a-subtype-of-event.md): the embargo's wire type.
