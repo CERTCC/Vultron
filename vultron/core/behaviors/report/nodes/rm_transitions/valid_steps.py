@@ -11,6 +11,7 @@
 #  certain third party source code, object code, documentation and other files
 #  ("Third Party Software"). See LICENSE.md for more details.
 #  Carnegie Mellon®, CERT® and CERT Coordination Center® are registered in the
+#  U.S. Patent and Trademark Office by Carnegie Mellon University
 
 """The steps :class:`~.valid.TransitionRMtoValid` composes (BT-25-001).
 
@@ -123,10 +124,11 @@ class ParticipantMayBecomeValidNode(_ParticipantStepBase):
         sender_actor_id = self._owner.sender_actor_id
         if sender_actor_id is None:
             # One actor path to trace: the trigger names its sender
-            # (BTND-10-005, ADR-0089); no blackboard actor fallback.
-            return fail_with_reason(
-                self, "no sender_actor_id to check the move for"
-            )
+            # (BTND-10-005, ADR-0089); no blackboard actor fallback.  A
+            # trigger that names none is a wiring defect, so ERROR.
+            self.feedback_message = "no sender_actor_id to check the move for"
+            self.logger.error("%s: %s", self.name, self.feedback_message)
+            return Status.FAILURE
         case_id = self._resolve_case_id()
         if case_id is None:
             return Status.FAILURE

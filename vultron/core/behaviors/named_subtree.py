@@ -11,6 +11,7 @@
 #  certain third party source code, object code, documentation and other files
 #  ("Third Party Software"). See LICENSE.md for more details.
 #  Carnegie Mellon®, CERT® and CERT Coordination Center® are registered in the
+#  U.S. Patent and Trademark Office by Carnegie Mellon University
 
 """A node that is one fixed subtree under its own name (BT-25-001).
 
@@ -42,8 +43,10 @@ class NamedSubtree(py_trees.decorators.Decorator):
     The node's status is the child's.  On a failure its
     ``feedback_message`` is the reason of the step that failed, which
     ``BTBridge.get_failure_reason`` finds below the subtree's composites, so
-    a run of the node alone reports what a run of the old leaf did.  A subclass builds its subtree in ``__init__`` and hands it to
-    this constructor; it adds no branching of its own, which lives in the
+    a run of the node alone reports what a run of the old leaf did.
+
+    A subclass builds its subtree in ``__init__`` and hands it to this
+    constructor; it adds no branching of its own, which lives in the
     subtree's composites.
 
     Args:

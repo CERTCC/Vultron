@@ -367,6 +367,28 @@ def test_transition_rm_to_valid_without_participant_fails_without_updating_link(
         )
 
 
+def test_transition_rm_to_valid_names_the_writers_reason(
+    bt_scenario: BTTestScenario,
+    actor: VultronService,
+    report: VulnerabilityReport,
+    offer: VultronOffer,
+    case: VulnerabilityCase,
+    report_case_link: VultronReportCaseLink,
+) -> None:
+    """A failed participant write reports the writer's own reason."""
+    result = bt_scenario.run(
+        with_act_keys(
+            TransitionRMtoValid(offer_id=offer.id_, sender_actor_id=actor.id_),
+            {REPORT_ID: report.id_},
+        ),
+        actor_id=actor.id_,
+        case_id=case.id_,
+    )
+
+    bt_scenario.assert_failure(result)
+    assert "No participant record" in result.feedback_message
+
+
 @pytest.mark.spec("BT-03-004")
 def test_transition_rm_to_valid_absent_link_advances_without_latching(
     bt_scenario: BTTestScenario,

@@ -252,6 +252,9 @@ class TransitionCStoFixDeployed(NamedSubtree, StateWriteCapable):
 
     The writer reads the case from ``/case_id`` and the actor from the run's
     ``actor_id`` (BT-25-003).
+    The constructor's *actor_id* names the same actor, the one the tree
+    runs as; the node uses it only in its log line, and it goes with the
+    rest of the family's per-act parameters (#6581).
 
     Per AC-5 (issue #1825); follows the ``TransitionCStoFixReady`` pattern from
     ``develop_fix.py`` but targets the d→D transition.

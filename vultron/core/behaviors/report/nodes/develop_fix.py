@@ -155,6 +155,9 @@ class TransitionCStoFixReady(NamedSubtree, StateWriteCapable):
 
     Each writer reads the case from ``/case_id`` and the actor from the
     run's ``actor_id`` (BT-25-003).
+    The constructor's *actor_id* names the same actor, the one the tree
+    runs as; the node uses it only in its log line, and it goes with the
+    rest of the family's per-act parameters (#6581).
     """
 
     def __init__(
