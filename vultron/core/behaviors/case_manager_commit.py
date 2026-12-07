@@ -21,7 +21,7 @@ takes from local policy or the clock, is committed as its own entry
 trigger-activity factory builds and seals, verbatim (VM-08-003): never a
 snapshot dict assembled in core, which would record an activity nobody sent.
 
-:class:`_CommitCaseManagerActivityBase` is the one frame for that: build the
+:class:`_CaseManagerActivityBase` is the one frame for that: build the
 activity as the executing actor, queue it when it has an audience, and
 commit the sealed blob.  A sent activity is committed after it is queued,
 because a ledger entry records a completed act (ADR-0119), and the build, the
@@ -29,9 +29,12 @@ queue write and the commits are one transaction, so the activity is not
 delivered before its entry commits and a failed commit queues nothing
 (OX-03-002, ADR-0146).  An act every
 replica learns from the entry alone is addressed to nobody and only
-committed, as soon as it is decided; the ledger fan-out is its delivery.  The embargo decisions (``embargo/nodes/manager_commit.py``), the
-case closure (``case/nodes/leave/fully_closed.py``) and the CASE_MANAGER's own
-notes (``note/case_manager_note.py``) all subclass it.
+committed, as soon as it is decided; the ledger fan-out is its delivery.  The
+CASE_MANAGER's own notes (``note/case_manager_note.py``) commit through
+:class:`_ComposedCaseManagerActivityBase`, which holds the commit subtree as
+its child (BT-25-001); the embargo decisions
+(``embargo/nodes/manager_commit.py``), which commit several entries in one
+act, through :class:`_CommitCaseManagerActivityBase` until #6552.
 
 Like the relay node, it catches nothing: a missing factory, a failed factory
 call or a failed commit is not a protocol refusal, so the exception escapes to
@@ -56,23 +59,30 @@ from vultron.core.behaviors.helpers import (
 )
 from vultron.core.behaviors.helpers.emit import _EmitSingleActivityBase
 from vultron.core.behaviors.run_cause import declare_cause
-from vultron.core.behaviors.sync.commit_tree import commit_emitted_activity
+from vultron.core.behaviors.sync.commit_tree import (
+    ComposesLedgerCommit,
+    commit_emitted_activity,
+)
 from vultron.core.ports.case_outbox import CaseOutboxPersistence
 from vultron.errors import VultronWiringError
 
 
-class _CommitCaseManagerActivityBase(_EmitSingleActivityBase):
-    """Build → commit one activity the CASE_MANAGER decides on.
+class _CaseManagerActivityBase(_EmitSingleActivityBase):
+    """Build one activity the CASE_MANAGER decides on; the commit is a subclass's.
 
-    Subclasses supply :meth:`_build`.  The activity is addressed to nobody
-    and only committed: one decision is one activity, and every replica
-    learns it from the ledger entry's fan-out, one ``Add(CaseLedgerEntry)``
-    to each (ADR-0232).  Addressing it to the participants would put them
-    all in one ``to``, which the outbox seal refuses (OX-08-005).  The whole
-    act, from the build through :meth:`_record`, runs in one transaction
-    (:meth:`_one_act`): a commit that fails rolls back everything else the
-    act wrote (ADR-0146).  Unlike the base's ``update()``, this one catches
-    nothing (see the module docstring).
+    The frame both commit paths share: the ports, the build, and the
+    bookkeeping once the act is recorded.  The activity is addressed to
+    nobody and only committed: one decision is one activity, and every
+    replica learns it from the ledger entry's fan-out, one
+    ``Add(CaseLedgerEntry)`` to each (ADR-0232).  Addressing it to the
+    participants would put them all in one ``to``, which the outbox seal
+    refuses (OX-08-005).  It catches nothing (see the module docstring).
+
+    - :class:`_ComposedCaseManagerActivityBase` commits the act's one entry
+      through the commit subtree it holds as its child (BT-25-001).
+    - :class:`_CommitCaseManagerActivityBase` runs the commit nested, for
+      the embargo decisions that commit several entries in one act, until
+      #6552 makes those a work-list loop.
 
     The case the act is about is read from ``/case_id`` (BTND-01-008),
     through :meth:`_act_case_id`; a tree that names it at build time seeds
@@ -81,8 +91,8 @@ class _CommitCaseManagerActivityBase(_EmitSingleActivityBase):
     """
 
     #: Whether the commit refuses a gapped local ledger prefix
-    #: (SYNC-10-001/002); see :func:`~vultron.core.behaviors.sync.commit_tree
-    #: .create_commit_log_entry_tree`.
+    #: (SYNC-10-001/002); see :class:`~vultron.core.behaviors.sync
+    #: .ledger_entry_input.LedgerEntryToCommit`.
     _CHECK_LEDGER_FRESHNESS: bool = True
 
     INPUT_PORTS: dict[str, PortInformation] = {
@@ -138,16 +148,12 @@ class _CommitCaseManagerActivityBase(_EmitSingleActivityBase):
         """The entry's ``log_object_id``: the activity itself, by default."""
         return activity_id
 
-    def update(self) -> Status:
-        if (f := self._require_datalayer_and_actor()) is not None:
-            return f
-        # The build stores the activity, so it joins the act's transaction
-        # with the queue write and the commits (ADR-0146).
-        with self._one_act():
-            return self._update_in_act()
+    def _build_act(self) -> tuple[str, str] | Status:
+        """Build the act's activity; ``(activity_id, blob)``, or a failure.
 
-    def _update_in_act(self) -> Status:
-        """Build, queue and record the act; run inside :meth:`_one_act`."""
+        Raises:
+            VultronWiringError: the run carries no trigger-activity factory.
+        """
         case_id = self._act_case_id()
         if self.trigger_activity_factory is None:
             # A composition fault, not a refusal: a FAILURE here can be read
@@ -164,11 +170,98 @@ class _CommitCaseManagerActivityBase(_EmitSingleActivityBase):
             # case (the owner-close arm through its Case Owner guard), so a
             # case missing here cannot pass for a guard that did not pass.
             return failure
+        # One decision is one activity, addressed to nobody (ADR-0232).
+        return self._build(None)
+
+    def _finish_act(self, activity_id: str) -> Status:
+        """Report the act whose activity *activity_id* is now recorded."""
+        self.committed_activity_ids = [activity_id]
+        # The nodes after this one follow the act it committed, so each names
+        # it as its immediate cause (RF-08-005).
+        declare_cause(cast(str, self.actor_id), activity_id)
+        self.feedback_message = (
+            f"CASE_MANAGER committed '{self._semantic_type}' entry for"
+            f" {activity_id!r} on case '{self._act_case_id()}'"
+        )
+        self.logger.info("%s: %s", self.name, self.feedback_message)
+        return Status.SUCCESS
+
+
+class _ComposedCaseManagerActivityBase(
+    ComposesLedgerCommit, _CaseManagerActivityBase
+):
+    """Build → commit one activity the CASE_MANAGER decides on, in the act's tree.
+
+    The commit is the node's child (:class:`ComposesLedgerCommit`): the
+    build and the commit run in one transaction, a commit the ledger
+    refuses raises :class:`~vultron.errors.VultronLedgerCommitRefusedError`
+    and rolls back everything the act wrote, and a crash in the commit is
+    the act's internal error (ADR-0146, BT-25-001).  A subclass that writes
+    once its entry commits overrides :meth:`_recorded`.
+    """
+
+    def __init__(
+        self,
+        semantic_type: str,
+        name: str | None = None,
+    ) -> None:
+        super().__init__(semantic_type, name=name)
+        self._committing: str | None = None
+
+    def update(self) -> Status:
+        if (f := self._require_datalayer_and_actor()) is not None:
+            return f
+        built = self._build_act()
+        if isinstance(built, Status):
+            return built
+        activity_id, blob = built
+        self._publish_sent_activity(
+            case_id=self._act_case_id(),
+            activity_id=self._ledger_object_id(activity_id),
+            activity_blob=blob,
+            semantic_type=self._semantic_type,
+            check_freshness=self._CHECK_LEDGER_FRESHNESS,
+        )
+        self._committing = activity_id
+        return Status.SUCCESS
+
+    def _recorded(self, activity_id: str) -> None:
+        """Write what follows the act's committed entry; default: nothing."""
+
+    def _after_commit(self) -> Status:
+        activity_id = cast(str, self._committing)
+        self._recorded(activity_id)
+        return self._finish_act(activity_id)
+
+
+class _CommitCaseManagerActivityBase(_CaseManagerActivityBase):
+    """Build → commit one activity the CASE_MANAGER decides on, nested.
+
+    For the embargo decisions that commit the act's entry and the entries
+    that follow it in one act (:meth:`_record`); #6552 converts them to the
+    commit subtree under a work-list loop.  The whole act, from the build
+    through :meth:`_record`, runs in one transaction (:meth:`_one_act`): a
+    commit that fails rolls back everything else the act wrote (ADR-0146).
+    Unlike the base's ``update()``, this one catches nothing (see the module
+    docstring).
+    """
+
+    def update(self) -> Status:
+        if (f := self._require_datalayer_and_actor()) is not None:
+            return f
+        # The build stores the activity, so it joins the act's transaction
+        # with the queue write and the commits (ADR-0146).
+        with self._one_act():
+            return self._update_in_act()
+
+    def _update_in_act(self) -> Status:
+        """Build, queue and record the act; run inside :meth:`_one_act`."""
+        built = self._build_act()
+        if isinstance(built, Status):
+            return built
+        activity_id, blob = built
         actor_id = cast(str, self.actor_id)
         dl = cast(CaseOutboxPersistence, self.datalayer)
-
-        # One decision is one activity, addressed to nobody (ADR-0232).
-        activity_id, blob = self._build(None)
 
         def _send_and_commit() -> None:
             # A failed commit propagates and the act rolls back (BT-14-001).
@@ -178,7 +271,7 @@ class _CommitCaseManagerActivityBase(_EmitSingleActivityBase):
             commit_emitted_activity(
                 datalayer=dl,
                 actor_id=actor_id,
-                case_id=case_id,
+                case_id=self._act_case_id(),
                 activity_id=self._ledger_object_id(activity_id),
                 activity_blob=blob,
                 semantic_type=self._semantic_type,
@@ -186,16 +279,7 @@ class _CommitCaseManagerActivityBase(_EmitSingleActivityBase):
             )
 
         self._record(activity_id, _send_and_commit)
-        self.committed_activity_ids = [activity_id]
-        # The nodes after this one follow the act it committed, so each names
-        # it as its immediate cause (RF-08-005).
-        declare_cause(actor_id, activity_id)
-        self.feedback_message = (
-            f"CASE_MANAGER committed '{self._semantic_type}' entry for"
-            f" {activity_id!r} on case '{case_id}'"
-        )
-        self.logger.info("%s: %s", self.name, self.feedback_message)
-        return Status.SUCCESS
+        return self._finish_act(activity_id)
 
     def _record(
         self, activity_id: str, send_and_commit: Callable[[], None]
@@ -209,4 +293,8 @@ class _CommitCaseManagerActivityBase(_EmitSingleActivityBase):
         send_and_commit()
 
 
-__all__ = ["_CommitCaseManagerActivityBase"]
+__all__ = [
+    "_CaseManagerActivityBase",
+    "_CommitCaseManagerActivityBase",
+    "_ComposedCaseManagerActivityBase",
+]

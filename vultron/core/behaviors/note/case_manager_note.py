@@ -42,7 +42,6 @@ and its id is minted.
 """
 
 import json
-from collections.abc import Callable
 from dataclasses import dataclass
 from typing import ClassVar, cast
 
@@ -50,13 +49,13 @@ from py_trees.common import Status
 from py_trees.ports import PortInformation
 
 from vultron.core.behaviors.case_manager_commit import (
-    _CommitCaseManagerActivityBase,
+    _ComposedCaseManagerActivityBase,
 )
 from vultron.core.behaviors.note.attach import attach_note
 from vultron.core.behaviors.state_write_capable import StateWriteCapable
 from vultron.core.models.activity_ids import derived_object_id
 from vultron.core.models.events.base import MessageSemantics, VultronEvent
-from vultron.errors import VultronLedgerCommitRefusedError, VultronWiringError
+from vultron.errors import VultronWiringError
 
 
 @dataclass(frozen=True)
@@ -69,14 +68,14 @@ class CaseManagerNote:
 
 
 class _CommitCaseManagerNoteBase(
-    _CommitCaseManagerActivityBase, StateWriteCapable
+    _ComposedCaseManagerActivityBase, StateWriteCapable
 ):
     """Commit the CASE_MANAGER's own note as ``add_note_to_case``, then attach it.
 
     Subclasses supply :meth:`_compose`, which returns the note the case is
     owed, or ``None`` when none is (the node then succeeds and writes
-    nothing).  The commit follows the base class: a failed commit raises and
-    the note is not attached (CLP-07-013).
+    nothing).  The commit follows the base class: it is the node's child, a
+    refused commit raises and the note is not attached (CLP-07-013).
 
     A state writer: the attach changes the case's ``notes``.  Its own entry
     records that change, so the factory admits it as a refusal effect, the
@@ -100,7 +99,7 @@ class _CommitCaseManagerNoteBase(
     _NOTE_KIND: ClassVar[str | None] = None
 
     INPUT_PORTS: dict[str, PortInformation] = {
-        **_CommitCaseManagerActivityBase.INPUT_PORTS,
+        **_ComposedCaseManagerActivityBase.INPUT_PORTS,
         "activity": PortInformation(data_type=object, required=False),
     }
 
@@ -116,7 +115,6 @@ class _CommitCaseManagerNoteBase(
         self._composed: CaseManagerNote | None = None
         self._note_id: str | None = None
         self._note_blob: str | None = None
-        self._entry_committed = False
         self._answers: object | None = None
 
     def initialise(self) -> None:
@@ -155,24 +153,19 @@ class _CommitCaseManagerNoteBase(
     def update(self) -> Status:
         if (f := self._require_datalayer_and_actor()) is not None:
             return f
-        self._entry_committed = False
         self._composed = self._compose()
         if self._composed is None:
             return Status.SUCCESS
-        if not self._BEST_EFFORT:
-            return super().update()
-        if self.trigger_activity_factory is None:
+        if self._BEST_EFFORT and self.trigger_activity_factory is None:
             return self._skip("no TriggerActivityPort")
-        try:
-            return super().update()
-        except VultronLedgerCommitRefusedError as exc:
-            if self._entry_committed:
-                # A later commit failed, not the note's own, so this is no
-                # refusal to log as "not recorded": the act rolls back and
-                # the BT bridge reports it as internal.
-                raise
-            # The ledger refused the commit, so nothing was attached.
-            return self._skip(str(exc))
+        return super().update()
+
+    def _on_commit_refused(self, reason: str) -> Status:
+        if not self._BEST_EFFORT:
+            return super()._on_commit_refused(reason)
+        # The ledger refused the commit; the act is rolled back, so nothing
+        # was attached.
+        return self._skip(reason)
 
     def _skip(self, reason: str) -> Status:
         """Log that the SHOULD-level note was not recorded, and succeed."""
@@ -210,13 +203,9 @@ class _CommitCaseManagerNoteBase(
             at=self._require_act_instant(),
         )
 
-    def _record(
-        self, activity_id: str, send_and_commit: Callable[[], None]
-    ) -> None:
+    def _recorded(self, activity_id: str) -> None:
         # Attached once its entry commits, as a replica attaches it from the
         # entry (CLP-07-013, ADR-0124).
-        send_and_commit()
-        self._entry_committed = True
         assert self.datalayer is not None
         case, failure = self._require_case(self._act_case_id())
         if failure is not None:

@@ -1548,7 +1548,6 @@ class TestInviteRetrySendsOnce:
         retried step is the CASE_MANAGER's tree for the owner's Invite.
         """
         from test.support.ledger import fail_commits
-        from vultron.core.behaviors.sync import commit_tree
 
         harness = _OwnerDirectInvite()
         offer = harness.trigger(roles=[CVDRole.VENDOR])
@@ -1559,7 +1558,6 @@ class TestInviteRetrySendsOnce:
         with pytest.MonkeyPatch.context() as mp:
             failed = fail_commits(
                 mp,
-                commit_tree,
                 when=lambda kw: (
                     kw["semantic_type"] == "invite_actor_to_case"
                     and kw["object_id"] != offer["id"]

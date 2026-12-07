@@ -1925,9 +1925,8 @@ class TestEmitRMGapNoteNode:
         Nothing is attached, because the attach follows the commit.
         """
         from test.support.ledger import fail_commits
-        from vultron.core.behaviors.sync import commit_tree
 
-        refused = fail_commits(monkeypatch, commit_tree)
+        refused = fail_commits(monkeypatch)
         bridge = self._bridge_with_factory(populated_dl)
         node = with_case_id(
             with_act_keys(EmitRMGapNoteNode(), {SENDER_KEY: ACTOR_ID}), CASE_ID

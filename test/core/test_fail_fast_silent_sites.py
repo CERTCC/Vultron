@@ -24,13 +24,12 @@ Reference: specs/architecture.yaml ARCH-15-001 and ARCH-15-002,
            notes/domain-validation.md, GitHub issue #1377.
 """
 
-from unittest.mock import patch
-
 import pytest
 from py_trees.common import Status
 
 from test.support.act_runner import run_tree
 from test.support.case_owner import CASE_OWNER_ID
+from test.support.ledger_commit import stub_commit_of
 from test.support.objects import make
 from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.core.behaviors.act_key_scope import with_act_keys
@@ -41,11 +40,6 @@ from vultron.core.models.actor import VultronService
 from vultron.wire.as2.vocab.objects.vulnerability_case import (
     as_VulnerabilityCase,
 )
-
-_FACTORY_PATH = (
-    "vultron.core.behaviors.case.nodes.lifecycle.create_commit_log_entry_tree"
-)
-_INNER_BRIDGE_PATH = "vultron.core.behaviors.case.nodes.lifecycle.BTBridge"
 
 ACTOR_ID = "https://example.org/actors/vendor"
 CASE_ID = "https://example.org/cases/case-001"
@@ -87,44 +81,38 @@ class TestCommitCaseLedgerEntryNodeFailFast:
     def test_no_case_id_on_blackboard_returns_failure(
         self, bridge: BTBridge
     ) -> None:
-        """No case_id in blackboard → FAILURE, inner tree never built."""
+        """No case_id in blackboard → FAILURE, the commit never runs."""
         node = CommitCaseLedgerEntryNode()
-        with (
-            patch(_FACTORY_PATH) as mock_factory,
-            patch(_INNER_BRIDGE_PATH) as mock_bridge,
-        ):
-            result = run_tree(
-                bridge, tree=node, actor_id=ACTOR_ID, activity=None
-            )
+        commit = stub_commit_of(node)
+        result = run_tree(bridge, tree=node, actor_id=ACTOR_ID, activity=None)
         assert result.status == Status.FAILURE
-        mock_factory.assert_not_called()
-        mock_bridge.assert_not_called()
+        assert commit.entries == []
 
     def test_none_case_id_returns_failure(self, bridge: BTBridge) -> None:
         """The /case_id port holds None → FAILURE (not SUCCESS no-op)."""
         node = CommitCaseLedgerEntryNode()
-        with patch(_FACTORY_PATH) as mock_factory:
-            result = run_tree(
-                bridge,
-                tree=node,
-                actor_id=ACTOR_ID,
-                activity=None,
-                case_id=None,
-            )
+        commit = stub_commit_of(node)
+        result = run_tree(
+            bridge,
+            tree=node,
+            actor_id=ACTOR_ID,
+            activity=None,
+            case_id=None,
+        )
         assert result.status == Status.FAILURE
-        mock_factory.assert_not_called()
+        assert commit.entries == []
 
     def test_empty_string_case_id_returns_failure(
         self, bridge: BTBridge
     ) -> None:
         """Empty string case_id → FAILURE (falsy value treated as absent)."""
         node = CommitCaseLedgerEntryNode()
-        with patch(_FACTORY_PATH) as mock_factory:
-            result = run_tree(
-                bridge, tree=node, actor_id=ACTOR_ID, activity=None, case_id=""
-            )
+        commit = stub_commit_of(node)
+        result = run_tree(
+            bridge, tree=node, actor_id=ACTOR_ID, activity=None, case_id=""
+        )
         assert result.status == Status.FAILURE
-        mock_factory.assert_not_called()
+        assert commit.entries == []
 
 
 # ---------------------------------------------------------------------------

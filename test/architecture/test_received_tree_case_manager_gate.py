@@ -214,16 +214,15 @@ LEDGER_REPLICATION_SENDERS: frozenset[tuple[str, str]] = frozenset(
             "CommitParticipantStatusEntriesNode",
         ),
         (
-            "vultron.core.behaviors.case.nodes.lifecycle",
-            "CommitCaseLedgerEntryNode",
-        ),
-        (
             "vultron.core.behaviors.case.nodes.proposal_ledger",
             "CommitNativeLedgerEntriesNode",
         ),
+        # Builds the one commit subtree as its node's child (BT-25-001): its
+        # only send is the entry's Add(CaseLedgerEntry) fan-out, gated by
+        # ledger authority.  Every committing node mixes it in.
         (
-            "vultron.core.behaviors.case_status_snapshot",
-            "EmitCaseStatusUpdateNode",
+            "vultron.core.behaviors.sync.commit_tree",
+            "ComposesLedgerCommit",
         ),
         (
             "vultron.core.behaviors.sync.nodes.embargo_backfill",

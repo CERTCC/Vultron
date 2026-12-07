@@ -2189,7 +2189,6 @@ class TestAssessAndRecordInviteExpiry:
         )
         fail_commits(
             monkeypatch,
-            commit_tree,
             when=lambda kw: (
                 kw["semantic_type"] == UPDATE_EMBARGO_CONSENT_SEMANTIC_TYPE
             ),

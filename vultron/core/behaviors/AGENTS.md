@@ -140,9 +140,9 @@ then return here), then apply these BT-specific checks
    | Domain | Base class | File |
    |--------|-----------|------|
    | Report | `_EmitCaseActorReportActivityBase` | `report/nodes/emit.py` |
-   | Embargo (send); CASE_MANAGER's own act (build → queue if addressed → commit sealed blob, in one transaction: embargo decisions, case closure, CASE_MANAGER notes) | `_SendEmbargoActivityBase` (reads `/case_id`); `_CommitCaseManagerActivityBase` | `embargo/nodes/emit.py`; `case_manager_commit.py` |
+   | Embargo (send); CASE_MANAGER's own act (build → queue if addressed → commit sealed blob, in one transaction) | `_SendEmbargoActivityBase` (reads `/case_id`); `_ComposedCaseManagerActivityBase` for one entry (CASE_MANAGER notes, the demo log entry; commit composed as the node's child), `_CommitCaseManagerActivityBase` only for the multi-entry embargo commits until #6552 | `embargo/nodes/emit.py`; `case_manager_commit.py` |
    | Participant-status | `_EmitParticipantStatusActivityBase` | `report/nodes/develop_fix.py` |
-   | Single-activity (invite, ownership, other case domains) | `_EmitSingleActivityBase` | `helpers/emit.py` |
+   | Single-activity (invite, ownership, other case domains) | `_EmitSingleActivityBase`; `EmitsWithComposedCommit` when the send commits one ledger entry | `helpers/emit.py`; `sync/commit_tree.py` |
 
    **If no base exists for your domain: create it first, then write the
    concrete node.** Do not implement `update()` inline in a concrete node

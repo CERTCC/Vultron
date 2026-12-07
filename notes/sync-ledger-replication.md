@@ -248,10 +248,12 @@ reporting success masks a delivery failure (BT-14-001, #4113).
   `MagicMock(spec=SyncActivityPort)` when not about fan-out. `BTTestScenario`
   injects the real adapter.
 
-A missing port inside a nested commit is re-raised by `CommitCaseLedgerEntryNode`
-as `VultronBTInternalError`, so the handler raises instead of reporting `REFUSED`
-(ADR-0095). See [bt-pitfalls.md](bt-pitfalls.md) § "…And That Idiom Is Why
-`internal_error` Cannot See a Nested Crash".
+A missing port is `RequireSyncPortNode`'s `VultronWiringError`. A node that holds
+the commit as its child (`ComposesLedgerCommit`) lets it reach the outer run as an
+internal error, so the handler raises instead of reporting `REFUSED` (ADR-0095);
+a commit still run as a nested tree must call `raise_if_internal()`. See
+[bt-pitfalls.md](bt-pitfalls.md) § "…And That Idiom Is Why `internal_error`
+Cannot See a Nested Crash".
 
 ## Fan-Out Recipients and the Embargo Gate (CM-10-005, CM-10-006)
 
