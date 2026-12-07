@@ -55,6 +55,7 @@ from vultron.core.states.participant_embargo_consent import (
 from vultron.errors import (
     VultronInvalidStateTransitionError,
     VultronNotFoundError,
+    VultronOwnRecordMissingError,
     VultronValidationError,
 )
 
@@ -230,11 +231,14 @@ def _resolve_invite_to_embargo_in_force(
             f" the embargo in force; EP-09-012)",
         )
     participant_id = resolve_case_participant_id_for_actor(case, actor_id, dl)
-    participant = dl.read(participant_id) if participant_id else None
-    if not isinstance(participant, CaseParticipant):
+    if participant_id is None:
         raise VultronNotFoundError(
             "CaseParticipant", f"{actor_id} on case {case.id_}"
         )
+    participant = dl.read(participant_id)
+    if not isinstance(participant, CaseParticipant):
+        # The case names the record, so its absence is this actor's (#6922).
+        raise VultronOwnRecordMissingError("CaseParticipant", participant_id)
     state = participant.consent_for(embargo_id)
     if state not in _ANSWERABLE_IN_FORCE:
         raise VultronNotFoundError(
@@ -272,6 +276,8 @@ def resolve_embargo_to_withdraw(
     Raises:
         VultronNotFoundError: The actor has no participant record on the
             case, as when resolving an answer (HTTP 404).
+        VultronOwnRecordMissingError: The case indexes the actor's record, but the
+            store does not hold it (#6922).
         VultronInvalidStateTransitionError: No embargo is in force, the
             actor's row for it is not ``AGREED``, or the actor is the case
             owner (HTTP 409).
@@ -282,6 +288,10 @@ def resolve_embargo_to_withdraw(
         not is_case_owner(case, actor_id)
         and find_actor_participant(dl, case, actor_id) is None
     ):
+        indexed_id = case.actor_participant_index.get(actor_id)
+        if indexed_id is not None:
+            # The case indexes a record it does not hold: ours (#6922).
+            raise VultronOwnRecordMissingError("CaseParticipant", indexed_id)
         raise VultronNotFoundError(
             "CaseParticipant", f"{actor_id} on case {case.id_}"
         )

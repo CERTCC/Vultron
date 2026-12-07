@@ -54,9 +54,10 @@ from vultron.core.behaviors.report.nodes.develop_fix_conditions import (
     CheckIsVendorRoleNode,
 )
 from vultron.core.behaviors.state_write_capable import StateWriteCapable
+from vultron.core.models.participant_status import ParticipantStatus
 from vultron.core.participants.authority import resolve_case_manager_id
 from vultron.core.states.cs import CS_vf
-from vultron.errors import VultronRefusalError
+from vultron.errors import VultronOwnRecordMissingError, VultronRefusalError
 
 logger = logging.getLogger(__name__)
 
@@ -158,6 +159,25 @@ class TransitionCStoFixReady(DataLayerActionWithPorts, StateWriteCapable):
         )
         return result.status
 
+    def _require_written_statuses(self) -> None:
+        """Check the Vf statuses this node wrote are stored.
+
+        The VF write follows them, and its lookup would read a missing one
+        as the sender's refusal; they are this node's own writes, so a
+        missing one is this actor's fault (#6922).
+
+        Raises:
+            VultronOwnRecordMissingError: a status this node wrote is gone.
+        """
+        assert self.datalayer is not None
+        for status_id in self._vendor_aware_ids:
+            if not isinstance(
+                self.datalayer.read(status_id), ParticipantStatus
+            ):
+                raise VultronOwnRecordMissingError(
+                    "ParticipantStatus", status_id
+                )
+
     def update(self) -> Status:
         if (f := self._require_datalayer()) is not None:
             return f
@@ -166,6 +186,7 @@ class TransitionCStoFixReady(DataLayerActionWithPorts, StateWriteCapable):
         self._vendor_aware_ids.clear()
         if self._ensure_vendor_aware() != Status.SUCCESS:
             return Status.FAILURE
+        self._require_written_statuses()
 
         status = self._run_status_write(self._fix_ready_node, "Vf → VF")
         if status == Status.SUCCESS:

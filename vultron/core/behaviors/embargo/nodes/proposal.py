@@ -101,20 +101,21 @@ class IndexReceivedEmbargoProposalNode(DataLayerActionWithPorts):
         if (f := self._require_datalayer()) is not None:
             return f
         assert self.datalayer is not None
-        try:
-            indexed = record_embargo_proposal_index(
-                self.datalayer,
-                self._case_id,
-                self._embargo_id,
-                self._invite_id,
-            )
-        except VultronNotFoundError:
+        if self.datalayer.read_case(self._case_id) is None:
+            # The Invite names the case; a replica that does not hold it
+            # skips (Regime 2).
             self.feedback_message = (
                 f"case '{self._case_id}' not held here — proposal"
                 f" '{self._invite_id}' not indexed"
             )
             self.logger.info("%s: %s", self.name, self.feedback_message)
             return Status.SUCCESS
+        indexed = record_embargo_proposal_index(
+            self.datalayer,
+            self._case_id,
+            self._embargo_id,
+            self._invite_id,
+        )
         self.feedback_message = (
             f"Indexed proposal '{self._invite_id}' for embargo"
             f" '{self._embargo_id}' on case '{self._case_id}'"

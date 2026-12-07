@@ -73,11 +73,11 @@ from vultron.core.states.participant_embargo_consent import (
     EmbargoConsentState,
 )
 from vultron.errors import (
-    BtNodePreconditionError,
     VultronError,
     VultronInvalidStateTransitionError,
     VultronMissingActInstantError,
     VultronValidationError,
+    VultronWiringError,
 )
 
 ACTOR_ID = "https://example.org/actors/vendor"
@@ -493,7 +493,7 @@ class TestCaseNotEmbargoEligibleNode:
         """No store to read is an unanswerable guard, not "eligible"."""
         node = CaseNotEmbargoEligibleNode()
         assert node.datalayer is None
-        with pytest.raises(BtNodePreconditionError, match="DataLayer"):
+        with pytest.raises(VultronWiringError, match="DataLayer"):
             node.update()
 
     def test_missing_case_fails_the_whole_subtree(
@@ -1245,14 +1245,14 @@ class TestCaseEmbargoAlreadyInitializedNode:
         )
 
         assert result.status == Status.FAILURE
-        assert "BtNodePreconditionError" in result.feedback_message
+        assert "VultronOwnStateError" in result.feedback_message
         assert "cannot read the EM state" in result.feedback_message
         assert absent in result.feedback_message
 
     def test_missing_datalayer_raises_rather_than_admitting(self) -> None:
         node = CaseEmbargoAlreadyInitializedNode()
         assert node.datalayer is None
-        with pytest.raises(BtNodePreconditionError, match="DataLayer"):
+        with pytest.raises(VultronWiringError, match="DataLayer"):
             node.update()
 
     def test_unreadable_em_state_raises_and_creates_nothing(
@@ -1289,7 +1289,7 @@ class TestCaseEmbargoAlreadyInitializedNode:
         )
 
         assert result.status == Status.FAILURE
-        assert "BtNodePreconditionError" in result.feedback_message
+        assert "VultronOwnStateError" in result.feedback_message
         assert "invalid em_state value" in result.feedback_message
         assert list(bt_scenario.dl.list_objects("EmbargoEvent")) == []
         assert _em_state(bt_scenario) == EM.NONE

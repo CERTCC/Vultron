@@ -57,7 +57,7 @@ from vultron.core.models.vulnerability_item import (
 from vultron.core.states.participant_embargo_consent import (
     EmbargoConsentState,
 )
-from vultron.errors import VultronNotFoundError
+from vultron.errors import VultronOwnRecordMissingError
 from vultron.wire.as2.vocab.base.registry import (
     resolve_wire_type,
     resolved_wire_type_name,
@@ -653,7 +653,7 @@ def test_a_genesis_record_with_nothing_built_raises(
     adapter: TriggerActivityAdapter, case: VulnerabilityCase
 ) -> None:
     """No sealed ``Create`` under the id: the genesis has nothing to record."""
-    with pytest.raises(VultronNotFoundError):
+    with pytest.raises(VultronOwnRecordMissingError):
         adapter.record_case_created(create_activity_id=GENESIS_ID)
 
 

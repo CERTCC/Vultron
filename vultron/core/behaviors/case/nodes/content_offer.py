@@ -81,6 +81,7 @@ from vultron.core.services.content_offer_admission import (
 from vultron.errors import (
     VultronInvalidStateTransitionError,
     VultronWiringError,
+    own_record_expected,
 )
 
 #: The per-act keys every decision node reads.
@@ -138,7 +139,12 @@ class _OfferKeysMixin:
                 f"{type(self).__name__}: no datalayer to read offer"
                 f" '{self.offer_id}' from"
             )
-        return recorded_content_offer(datalayer, self.case_id, self.offer_id)
+        # An earlier node of the run found the offer, or the received offer
+        # was committed, so a miss here is this actor's own (#6922).
+        with own_record_expected():
+            return recorded_content_offer(
+                datalayer, self.case_id, self.offer_id
+            )
 
 
 class _AnswerCaseContentOfferNode(

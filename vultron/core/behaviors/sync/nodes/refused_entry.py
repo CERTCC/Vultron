@@ -53,7 +53,11 @@ from vultron.core.behaviors.received_request import (
 from vultron.core.models._helpers import _as_id
 from vultron.core.models.case_ledger_entry import CaseLedgerEntry
 from vultron.core.ports.case_persistence import CasePersistence
-from vultron.errors import VultronNotFoundError, VultronWiringError
+from vultron.errors import (
+    VultronNotFoundError,
+    VultronOwnRecordMissingError,
+    VultronWiringError,
+)
 from vultron.primitives import same_actor_id
 
 __all__ = [
@@ -79,6 +83,9 @@ def announced_ledger_entry(
     Raises:
         VultronNotFoundError: This store holds no ``Add`` of a
             ``CaseLedgerEntry`` by *announcer_id* under *announce_id*.
+        VultronOwnRecordMissingError: The ``Add`` *announcer_id* sent names
+            its entry by an id this store no longer holds: the store is this
+            actor's own (#6922).
     """
     activity = datalayer.read(announce_id)
     sender = _as_id(getattr(activity, "actor", None))
@@ -90,7 +97,10 @@ def announced_ledger_entry(
         raise VultronNotFoundError("Add(CaseLedgerEntry)", announce_id)
     entry: object = getattr(activity, "object_", None)
     if isinstance(entry, str):
-        entry = datalayer.read(entry)
+        entry_id = entry
+        entry = datalayer.read(entry_id)
+        if entry is None:
+            raise VultronOwnRecordMissingError("CaseLedgerEntry", entry_id)
     if not isinstance(entry, CaseLedgerEntry):
         raise VultronNotFoundError("Add(CaseLedgerEntry)", announce_id)
     return entry

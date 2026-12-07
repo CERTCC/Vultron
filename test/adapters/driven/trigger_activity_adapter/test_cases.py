@@ -42,6 +42,7 @@ from vultron.core.models.vulnerability_item import VulnerabilityItemId
 from vultron.errors import (
     VultronActivityConstructionError,
     VultronNotFoundError,
+    VultronOwnRecordMissingError,
     VultronValidationError,
 )
 from vultron.wire.as2.vocab.base.objects.activities.transitive import (
@@ -1042,14 +1043,14 @@ class TestAnnounceVulnerabilityCaseEmbedsEveryReport:
         return case
 
     @pytest.mark.spec("AKM-02-004")
-    def test_a_report_the_store_lacks_refuses_the_announce(
+    def test_a_report_the_store_lacks_fails_the_announce(
         self, adapter: TriggerActivityAdapter, dl: SqliteDataLayer
     ) -> None:
         case = self._case_naming(
             dl, ["https://example.org/reports/not-in-this-store"]
         )
 
-        with pytest.raises(VultronNotFoundError):
+        with pytest.raises(VultronOwnRecordMissingError):
             adapter.announce_vulnerability_case(
                 case_id=case.id_,
                 actor=_ACTOR,

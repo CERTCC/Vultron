@@ -36,7 +36,7 @@ from vultron.core.models.activity_ids import derived_activity_id
 from vultron.core.models.fault_classes import (
     VULTRON_FAILURE_STATUS_ASSERTION_REFUSED,
 )
-from vultron.errors import VultronActivityConstructionError
+from vultron.errors import VultronUnembeddableActivityError
 from vultron.wire.as2.vocab.examples.status import (
     add_fix_readiness_to_participant,
 )
@@ -273,7 +273,7 @@ class TestRefusalNotice:
     ) -> None:
         refused = resigned(self._refused(), alter=lambda b: b.pop("id"))
 
-        with pytest.raises(VultronActivityConstructionError):
+        with pytest.raises(VultronUnembeddableActivityError):
             adapter.refusal_notice(
                 case_id=None,
                 actor=_ACTOR,

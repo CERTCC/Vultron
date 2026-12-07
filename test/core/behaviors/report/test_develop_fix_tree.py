@@ -649,6 +649,39 @@ class TestTransitionCStoFixReady:
         assert f"nested {step} status write" in result.feedback_message
         assert "store is gone" in result.feedback_message
 
+    @pytest.mark.spec("BTND-09-004")
+    def test_a_written_status_that_is_gone_is_internal(
+        self,
+        bt_scenario: BTTestScenario,
+        case_with_vendor: VulnerabilityCase,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        """A Vf status this node wrote and cannot read back is its own fault.
+
+        The VF write would read the missing status as the sender's refusal,
+        so the node raises an internal error before it (#6922).
+        """
+        _seed_rm_state(bt_scenario, CASE_ID, VENDOR_ACTOR_ID, RM.ACCEPTED)
+        node = TransitionCStoFixReady(
+            case_id=CASE_ID, actor_id=VENDOR_ACTOR_ID, result_out={}
+        )
+        gone = "https://example.org/statuses/never-stored"
+
+        def wrote_a_missing_status() -> Status:
+            node._vendor_aware_ids.append(gone)
+            return Status.SUCCESS
+
+        monkeypatch.setattr(
+            node, "_ensure_vendor_aware", wrote_a_missing_status
+        )
+
+        result = bt_scenario.run(node, actor_id=VENDOR_ACTOR_ID)
+
+        assert result.status == Status.FAILURE
+        assert result.internal_error is True
+        assert "VultronOwnRecordMissingError" in result.feedback_message
+        assert gone in result.feedback_message
+
     @pytest.mark.spec("BT-07-003")
     def test_fix_ready_logged_in_narrative_form(
         self,

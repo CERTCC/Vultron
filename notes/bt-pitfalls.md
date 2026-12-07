@@ -98,6 +98,14 @@ BT node helper methods MUST complete or raise a domain exception (e.g.
 returns `FAILURE`. A helper returning `None` fails silently with no
 `feedback_message` (ADR-0032).
 
+The helper picks the side by whose state is at fault. A precondition on what the
+sender sent or named raises a refusal (`BtNodePreconditionError`,
+`VultronNotFoundError`). One on this actor's own state raises
+`VultronOwnStateError`, or `VultronOwnRecordMissingError` for a missing record.
+The reason: our own fault must not reach the sender as a refusal (#6922). A shared
+lookup that also serves a sender's reference keeps `VultronNotFoundError`, and the
+caller whose id is its own wraps the call in `own_record_expected()`.
+
 `update()` catches only the specific error types that say its condition is
 unmet, plus the parser's validation error at a node that validates received data.
 Every other error leaves the tree. Only an escaping `VultronRefusalError` is a

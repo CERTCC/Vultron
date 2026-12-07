@@ -423,7 +423,8 @@ to each bound signatory the ledger no longer reaches (CM-31-009; see
    `BtNodePreconditionError` when the case cannot be read (BT-HELPER-01): catch
    it in `update()` and return `FAILURE`, except in a refusal arm of a Selector,
    which lets it propagate (`notes/bt-pitfalls.md` § "A Refusal Arm in a
-   Selector Fails Toward 'Admit'").
+   Selector Fails Toward 'Admit'"). A caller whose case is its own re-raises it
+   as `VultronOwnStateError`, so the fault is internal, not a refusal (#6922).
 
 ---
 

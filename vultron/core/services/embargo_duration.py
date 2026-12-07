@@ -35,7 +35,7 @@ from pydantic import BaseModel, ConfigDict
 from vultron.core.models.actor import CoreActor
 from vultron.core.ports.case_persistence import CasePersistence
 from vultron.core.services.embargo_ordering import earliest_ending
-from vultron.errors import VultronNotFoundError
+from vultron.errors import VultronOwnRecordMissingError
 
 
 class EmbargoDurationSource(StrEnum):
@@ -77,13 +77,13 @@ def stored_actor_profile(store: CasePersistence, actor_id: str) -> CoreActor:
     """Return *actor_id*'s own actor record from *store*.
 
     Raises:
-        VultronNotFoundError: when *store* holds no actor record for
-            *actor_id* — an actor default is read from a profile, so there is
+        VultronOwnRecordMissingError: when *store* holds no actor record for
+            *actor_id*, the actor's own (#6922) — an actor default is read from a profile, so there is
             nothing to read it from.
     """
     record = store.read(actor_id)
     if not isinstance(record, CoreActor):
-        raise VultronNotFoundError("Actor", actor_id)
+        raise VultronOwnRecordMissingError("Actor", actor_id)
     return record
 
 
