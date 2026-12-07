@@ -324,6 +324,7 @@ The preferences come from the criteria for reward functions over RM and EM histo
 Order desiderata and path preferences need different measures.
 An order desideratum fits the skill coefficient ($\alpha_d$), which counts how often the order holds.
 A path preference is not an order of two events, so it has a count or ratio of its own instead.
+[Chance Values for Path Preferences](./path_preference_chance.md) gives the chance value of each count or ratio that the walk can give.
 
 The embargo-outlive goal is a path preference because the chance models hold no time, so case advice does not band it.
 It is read from the ledger as it happened, not through the step of the chance models that ends the embargo at once.
@@ -376,6 +377,7 @@ Thus one table serves every case, whatever its number of participants.
 The one-vendor model holds one vendor's RM state and fix path, the case's public awareness, exploit, and attack events, and the embargo.
 The two-vendor model holds two vendors with the same shared events and embargo.
 The models do not hold embargo consent or joining, because no ordering desideratum on this page names those events.
+[Chance Values for Path Preferences](./path_preference_chance.md) adds them for the path preferences, and the extension changes no baseline on this page.
 
 The walk obeys every rule that the protocol enforces:
 

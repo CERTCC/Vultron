@@ -124,6 +124,20 @@ def node_succeeded(
     return _any_with_status(tree, node_type, Status.SUCCESS)
 
 
+def find_succeeded(
+    tree: py_trees.behaviour.Behaviour | _HasRoot, node_type: type[_N]
+) -> _N | None:
+    """Return the first node of *node_type* that returned ``SUCCESS``.
+
+    For a node type on several branches whose winner carries data the
+    verdict reads, such as the reason of the decline that ran.
+    """
+    for node in _root(tree).iterate():
+        if isinstance(node, node_type) and node.status == Status.SUCCESS:
+            return node
+    return None
+
+
 def door_guards_admitted(
     tree: py_trees.behaviour.Behaviour | _HasRoot,
 ) -> bool:

@@ -23,6 +23,7 @@ A measure of an embargo is a count or ratio for the case, because the embargo be
 
 This page defines no combined reward function ([ADR-0182](../../adr/0182-cvd-measures-take-chance-from-the-smallest-model-holding-each-desideratum.md)).
 Each count or ratio stays separate, so a reader can see which preference a case met and which it did not.
+[Chance Values for Path Preferences](./path_preference_chance.md) gives the value that chance gives each count or ratio, where the walk can give one.
 
 The page uses the events and symbols of [What a Case Records](./what_a_case_records.md).
 The table below repeats these events:

@@ -59,20 +59,31 @@ from vultron.adapters.driven.trigger_activity_adapter import (
 from vultron.adapters.driven.wire_render.as2 import As2WireRenderAdapter
 from vultron.adapters.outbox_sealed_body import read_sealed_body_dict
 from vultron.core.behaviors.bridge import BTBridge, BTExecutionResult
-from vultron.core.behaviors.call_out.answer import CallOutAnswer
+from vultron.core.behaviors.call_out.answer import (
+    REFUSAL_REASON_KEY,
+    CallOutAnswer,
+)
 from vultron.core.behaviors.call_out.backend import CallOutBackend
 from vultron.core.behaviors.call_out.bundles.case_proposal import (
     CASE_PROPOSAL_DETERMINISTIC,
     CaseProposalCallOutBundle,
+)
+from vultron.core.behaviors.call_out.capabilities.case_management import (
+    CASE_PROPOSAL_DECLINE_REASON_KEY,
+    EvaluateCaseProposalCapability,
 )
 from vultron.core.behaviors.case.case_proposal_received_tree import (
     CLOSED_CASE_DECLINE_REASON,
     create_case_proposal_received_tree,
     factory as case_proposal_factory,
 )
+from vultron.core.behaviors.case.case_proposal_received_tree.arms import (
+    decline_proposal_arm,
+)
 from vultron.core.behaviors.case.nodes import proposal_case_lookup
 from vultron.core.behaviors.case.nodes.proposal_admission_actions import (
     EmitRejectCaseProposalNode,
+    RecordProposalDeclineNode,
 )
 from vultron.core.behaviors.case.nodes.proposal_admission_conditions import (
     CheckProposalCaseFullyClosedNode,
@@ -679,25 +690,194 @@ def test_stochastic_backend_declares_its_blackboard_output() -> None:
     }
 
 
-@pytest.mark.spec("CP-06-004")
-class TestDeclineReasonReachesTheProposer:
-    """The reason travels on the decline record, not as a call argument.
+_POLICY_REASON = "this service admits proposals only from enrolled vendors"
 
-    The ``Reject`` reads its summary from the record its decision wrote.  The
-    admission backend's *no* reason reaches the blackboard (ADR-0183), but the
-    decline record does not read it yet (#6077), while the closed-case decline
-    records its reason (``TestTheOwnersNewProposalForAClosedCaseIsDeclined``
-    below).
+
+@pytest.mark.spec("CP-06-004")
+@pytest.mark.spec("CP-05-004")
+class TestDeclineReasonReachesTheProposer:
+    """The admission backend's *no* reason reaches the record and the wire.
+
+    The seam writes the reason to the capability's own refusal key; the
+    decline record stores it, and the ``Reject`` reads its ``summary`` from
+    that record (ADR-0183).  Nothing here seeds a record by hand.
     """
 
-    def test_reject_carries_no_summary_when_no_reason_was_recorded(
+    def _decline(self, dl: SqliteDataLayer) -> Status:
+        return _run_tree(
+            dl,
+            call_out=_spy_bundle([], CallOutAnswer.no(_POLICY_REASON)),
+        )
+
+    def test_the_decline_record_holds_the_backends_reason(
         self, dl: SqliteDataLayer
     ) -> None:
-        """A decline is never blocked on having an explanation to give."""
-        _run_tree(dl, call_out=_declining_bundle([]))
+        assert self._decline(dl) == Status.SUCCESS
+
+        record = dl.read(CaseProposalDeclineRecord.build_id(_PROPOSAL_URI))
+        assert isinstance(record, CaseProposalDeclineRecord)
+        assert record.reason == _POLICY_REASON
+
+    def test_the_reject_carries_the_reason_as_its_summary(
+        self, dl: SqliteDataLayer
+    ) -> None:
+        self._decline(dl)
 
         (reject,) = _outbox_activities(dl)
-        assert getattr(reject, "summary", None) is None
+        assert str(getattr(reject, "type_", "")) == "Reject"
+        assert getattr(reject, "summary", None) == _POLICY_REASON
+
+    def test_a_redelivery_keeps_the_first_reason(
+        self, dl: SqliteDataLayer
+    ) -> None:
+        """The decision stands, so a later policy's reason does not replace
+        it."""
+        self._decline(dl)
+        _run_tree(
+            dl,
+            call_out=_spy_bundle([], CallOutAnswer.no("a different reason")),
+        )
+
+        record = dl.read(CaseProposalDeclineRecord.build_id(_PROPOSAL_URI))
+        assert isinstance(record, CaseProposalDeclineRecord)
+        assert record.reason == _POLICY_REASON
+
+    def test_the_capability_names_its_own_reason_key(self) -> None:
+        """Another call-out point's refusal cannot overwrite the reason."""
+        contract = EvaluateCaseProposalCapability.contract
+        assert contract.refusal_reason_key == CASE_PROPOSAL_DECLINE_REASON_KEY
+        assert contract.refusal_reason_key != REFUSAL_REASON_KEY
+
+    def test_a_bound_backends_reason_reaches_the_reject(
+        self, dl: SqliteDataLayer
+    ) -> None:
+        """A backend bound to the capability writes the reason to the
+        capability's own key, and the decline reads that key."""
+
+        class _BoundNo(EvaluateCaseProposalCapability, CallOutBackend):
+            def answer(self) -> CallOutAnswer:
+                return CallOutAnswer.no(_POLICY_REASON)
+
+        _run_tree(
+            dl,
+            call_out=CaseProposalCallOutBundle(
+                evaluate_proposal_factory=_BoundNo
+            ),
+        )
+
+        (reject,) = _outbox_activities(dl)
+        assert getattr(reject, "summary", None) == _POLICY_REASON
+
+    def test_a_tree_built_without_the_seam_is_a_wiring_error(self) -> None:
+        """A bundle that is not a CallOutBundle hands out no seam, so there
+        is no *no* reason to record and no *error* to hold on."""
+        unguarded = SimpleNamespace(
+            evaluate_proposal_factory=lambda name: _SpyBackend(
+                name, [], CallOutAnswer.no(_POLICY_REASON)
+            )
+        )
+
+        with pytest.raises(VultronWiringError, match="not a call-out seam"):
+            decline_proposal_arm(
+                proposal_id=_PROPOSAL_URI,
+                proposer_uri=_VENDOR_URI,
+                proposal_dict=None,
+                bundle=cast(CaseProposalCallOutBundle, unguarded),
+            )
+
+
+@pytest.mark.spec("CP-05-002")
+class TestADeclineWithNoReasonFailsTheTree:
+    """A FAILURE that was not a *no* never becomes a permanent decline.
+
+    The seam fails only on a *no*, which always writes its reason, so a
+    decline that finds no reason was reached some other way.  The node
+    raises, and the run is an internal error that writes no record.
+    """
+
+    def test_no_reason_raises_and_records_nothing(
+        self, dl: SqliteDataLayer
+    ) -> None:
+        node = RecordProposalDeclineNode(
+            proposal_id=_PROPOSAL_URI,
+            proposer_uri=_VENDOR_URI,
+            reason_key=CASE_PROPOSAL_DECLINE_REASON_KEY,
+        )
+
+        result = run_tree(
+            BTBridge(datalayer=dl, wire_render_port=As2WireRenderAdapter()),
+            tree=node,
+            actor_id=_CASE_ACTOR_URI,
+        )
+
+        assert result.status == Status.FAILURE
+        assert result.internal_error is True
+        assert "no decline reason" in (result.feedback_message or "")
+        assert (
+            dl.read(CaseProposalDeclineRecord.build_id(_PROPOSAL_URI)) is None
+        )
+
+    @pytest.mark.parametrize(
+        "sources",
+        [{}, {"reason": "fixed", "reason_key": "decline_reason_key"}],
+        ids=["neither", "both"],
+    )
+    def test_a_decline_takes_exactly_one_reason_source(
+        self, sources: dict[str, str]
+    ) -> None:
+        with pytest.raises(VultronWiringError, match="exactly one"):
+            RecordProposalDeclineNode(
+                proposal_id=_PROPOSAL_URI, proposer_uri=_VENDOR_URI, **sources
+            )
+
+    def test_a_fixed_reason_needs_no_call_out(
+        self, dl: SqliteDataLayer
+    ) -> None:
+        node = RecordProposalDeclineNode(
+            proposal_id=_PROPOSAL_URI,
+            proposer_uri=_VENDOR_URI,
+            reason=CLOSED_CASE_DECLINE_REASON,
+        )
+
+        result = run_tree(
+            BTBridge(datalayer=dl, wire_render_port=As2WireRenderAdapter()),
+            tree=node,
+            actor_id=_CASE_ACTOR_URI,
+        )
+
+        assert result.status == Status.SUCCESS
+        record = dl.read(CaseProposalDeclineRecord.build_id(_PROPOSAL_URI))
+        assert isinstance(record, CaseProposalDeclineRecord)
+        assert record.reason == CLOSED_CASE_DECLINE_REASON
+        assert node.recorded_reason == CLOSED_CASE_DECLINE_REASON
+
+    def test_an_existing_record_reports_its_own_reason(
+        self, dl: SqliteDataLayer
+    ) -> None:
+        """A record already present stands, and the node reports the reason
+        that record states, not the one it was given (CP-05-004)."""
+        dl.create(
+            CaseProposalDeclineRecord(
+                proposal_id=_PROPOSAL_URI,
+                case_actor_id=_CASE_ACTOR_URI,
+                proposer_uri=_VENDOR_URI,
+                reason="the first reason",
+            )
+        )
+        node = RecordProposalDeclineNode(
+            proposal_id=_PROPOSAL_URI,
+            proposer_uri=_VENDOR_URI,
+            reason=CLOSED_CASE_DECLINE_REASON,
+        )
+
+        result = run_tree(
+            BTBridge(datalayer=dl, wire_render_port=As2WireRenderAdapter()),
+            tree=node,
+            actor_id=_CASE_ACTOR_URI,
+        )
+
+        assert result.status == Status.SUCCESS
+        assert node.recorded_reason == "the first reason"
 
 
 # ---------------------------------------------------------------------------
