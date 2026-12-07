@@ -11,6 +11,7 @@ status_override: >-
   edits it in place, not superseded, for Idea #6615 (PR #6646, ADR-0215), whose
   decision the maintainer approved on 2026-11-18: consent is a table on each
   participant status, and the register gives "not asked".
+  The maintainer approved the re-applied text of this revision on 2026-12-07, in the #6510 epic run.
 deciders: Allen D. Householder
 consulted: >-
   Claude Opus 5.5; ADR-0122, ADR-0130, ADR-0180, ADR-0202, ADR-0203 (the records

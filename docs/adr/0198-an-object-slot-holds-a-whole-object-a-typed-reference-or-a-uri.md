@@ -9,6 +9,7 @@ status_override: >-
   approval on 2026-11-17 (Issue #6456, PR #6611). It records the maintainer's ruling that a
   case stub (until it travels only as a case reference's preview, ADR-0205) and an embargo
   consent row are exempt from the received-time rule, beside actor profiles and collections.
+  The maintainer approved the re-applied text of this revision on 2026-12-07, in the #6510 epic run.
 date: 2026-11-13
 created: 2026-11-13
 updated: 2026-12-04

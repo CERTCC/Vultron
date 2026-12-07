@@ -1,9 +1,13 @@
 ---
-status: proposed
+status: accepted-provisional
 date: 2026-11-18
 created: 2026-11-18
-updated: 2026-11-18
+updated: 2026-12-07
 revision: 1
+status_override: >-
+  The maintainer approved this record on 2026-12-07, in the #6510 epic run, as
+  re-applied on current main and restated in positive form and Simplified
+  Technical English; the decision is the 2026-11-18 planning interview for #6615.
 deciders: Allen D. Householder
 consulted: >-
   Claude Opus 5.5; Idea #6615, Issue #6456, PR #6611, Issue #6330; ADR-0033,

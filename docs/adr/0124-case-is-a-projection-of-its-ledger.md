@@ -11,6 +11,7 @@ status_override: >-
   decision the maintainer approved on 2026-11-18: an entry that a participant or the
   Case Owner authored is a record, and a replica changes its state only from the
   CASE_MANAGER's entries.
+  The maintainer approved the re-applied text of this revision on 2026-12-07, in the #6510 epic run.
 date: 2026-10-07
 created: 2026-10-07
 updated: 2026-12-04
