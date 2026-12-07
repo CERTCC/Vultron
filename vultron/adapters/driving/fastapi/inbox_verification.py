@@ -30,9 +30,9 @@ embeds, at any depth, by the key of its own signer, and refuses the whole
 delivery when one fails or when an embedded act or object of another actor
 carries none (:func:`embedded_acts`, SIG-03-006): an embedded act or object
 travels exactly as its author sent it (SIG-01-004, ADR-0222).  An
-``Add(CaseLedgerEntry)``'s ``payloadSnapshot`` is such an act, and needs its own proof whoever wrote it
-(SIG-04-002).  The proofs are read from the body as received: the parser
-sets ``proof`` aside, so no parsed copy carries one.
+``Add(CaseLedgerEntry)``'s ``payloadSnapshot`` is such an act, and needs its
+own proof whoever wrote it (SIG-04-002).  The proofs are read from the body
+as received: the parser sets ``proof`` aside, so no parsed copy carries one.
 
 No key is derived from a seed here (SIG-05-002).
 """

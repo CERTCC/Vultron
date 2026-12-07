@@ -32,6 +32,7 @@ from pydantic.fields import FieldInfo
 from vultron.core.models._helpers.clock import (
     _datetime_type,
 )
+from vultron.core.models.wire_keys import wire_key
 from vultron.primitives import normalise_actor_id
 
 
@@ -312,7 +313,9 @@ DATA_INTEGRITY_CONTEXT = "https://w3id.org/security/data-integrity/v2"
 
 #: Keys whose value is kept as received, proofs included: a ledger entry's
 #: snapshot is its author's act byte for byte (SIG-04-001).
-_KEPT_AS_RECEIVED = frozenset({"payloadSnapshot", "payload_snapshot"})
+_KEPT_AS_RECEIVED = frozenset(
+    {wire_key("payload_snapshot"), "payload_snapshot"}
+)
 
 
 def without_proofs(data: dict[str, Any]) -> dict[str, Any]:
