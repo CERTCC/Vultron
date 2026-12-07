@@ -86,9 +86,10 @@ groups:
     verification: >-
       Integration tests in `test/core/use_cases/received/test_replica_projection.py`
       deliver a peer's `Add(Note)` and a peer's `Join(VulnerabilityCase)` straight to
-      the Case Owner's replica and assert that each is refused, that the replica
-      attaches no note, moves no RM state and writes no ledger entry, and that the same
-      change reaches the replica only through the ledger entry the CASE_MANAGER commits.
+      the Case Owner's replica and assert that each is refused, and that the replica
+      attaches no note, moves no RM state and writes no ledger entry. The note test then
+      replays the ledger entry the CASE_MANAGER commits and asserts that the note
+      reaches the replica only through it.
     stories:
     - story_2026_002
 - id: CLP-02
@@ -4334,9 +4335,12 @@ groups:
       consensus mechanism is needed. ADR-0079 formalises this design intent as a normative
       requirement; DEMOMA-22-005 depends on it.
     verification: >-
-      A unit test in `test/core/models/test_clp_14_15_invariants.py` appends two entries
-      to a `CaseLedger` in turn and asserts that the first one appended has the lower
-      `log_index`.
+      A unit test in `test/core/behaviors/sync/test_ledger_commit_authority.py`
+      (`test_every_committed_entry_carries_its_log_index`) has the CASE_MANAGER commit
+      three entries in turn through its commit chain and asserts that their `log_index`
+      values are 0, 1 and 2 in the order they were committed, on the wire as in the
+      store. `test/core/models/test_clp_14_15_invariants.py` asserts the same of two
+      entries appended to the `CaseLedger` model.
     adr:
     - ADR-0079
     relationships:
@@ -4469,10 +4473,12 @@ groups:
       is causal-order position N, breaking any test or consumer that relies on log_index
       to determine ordering.
     verification: >-
-      A unit test in `test/core/models/test_clp_14_15_invariants.py` appends two entries
-      to a `CaseLedger` and asserts that their `log_index` values differ, and
-      `test/ci/invariants/test_common.py` asserts that the ledger invariant check
-      reports two entries that share a `log_index`.
+      The invariant check in `test/ci/invariants/universal_harness.py`
+      (`test_invariant_clp14_timestamp_invariants`) runs over the real ledgers each demo
+      scenario produces and fails on two entries for one case that share a `log_index`;
+      `test/ci/invariants/test_common.py` asserts that the check reports such a pair. A
+      unit test in `test/core/models/test_clp_14_15_invariants.py` appends two entries
+      to a `CaseLedger` and asserts that their `log_index` values differ.
     adr:
     - ADR-0079
     relationships:
@@ -4807,13 +4813,13 @@ groups:
       data to override the CASE_MANAGER's own observation — a violation of the single-writer
       authority model.
     verification: >-
-      Unit tests in `test/core/models/test_clp_14_15_invariants.py`,
-      `test/core/behaviors/sync/nodes/test_canonical_entry.py` and
+      Unit tests in `test/core/behaviors/sync/nodes/test_canonical_entry.py` and
       `test/core/behaviors/sync/nodes/test_chain_timestamp_guard.py` give the
-      CASE_MANAGER an entry whose claimed time is earlier than the same participant's
-      previous one. They assert that the entry is committed and the regression is only
-      reported, and that entries are indexed in the order they were appended, not by
-      their claimed times.
+      CASE_MANAGER's commit an entry whose claimed time is earlier than the same
+      participant's previous one, and assert that the entry is committed and the
+      regression is only reported, not refused or reordered.
+      `test/core/models/test_clp_14_15_invariants.py` asserts that entries appended to
+      the `CaseLedger` model are indexed in the order they were appended.
     adr:
     - ADR-0079
     stories:

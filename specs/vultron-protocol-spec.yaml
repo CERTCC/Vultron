@@ -125,7 +125,8 @@ groups:
       A unit test in `test/core/use_cases/triggers/test_inviter_rm_accepted.py` runs the
       Case Owner's invite trigger from RM Received, Invalid, Valid, Deferred and Closed
       and asserts that each Invite is refused and that nothing is queued, so a
-      participant draws another actor into the case only from RM Accepted.
+      participant draws another actor into the case only from RM Accepted. The test is a
+      strict xfail tracked by #6987.
     stories:
     - story_2022_006
     - story_2022_013
@@ -568,8 +569,8 @@ groups:
     verification: >-
       A unit test in `test/core/behaviors/case/test_vendor_aware_on_report_receipt.py`
       runs the CASE_MANAGER's `Create(CaseProposal)` received tree for a Vendor that
-      received a new report and asserts that the Vendor's first status in the new case
-      records VF `Vf` (Vendor Aware).
+      received a new report and asserts that the Vendor's statuses in the new case
+      record VF `Vf` (Vendor Aware). The test is a strict xfail tracked by #6986.
     stories:
     - story_2022_002
     - story_2022_038
@@ -916,7 +917,8 @@ groups:
       `test/core/use_cases/triggers/embargo/test_embargo_begins_at_acceptance.py` has
       the Case Owner accept an embargo proposal one day after it was authored and
       asserts that the embargo in force is `ACTIVE` with a `start_time` equal to the
-      acceptance instant, not the proposal's.
+      acceptance instant, not the proposal's. The test is a strict xfail tracked by
+      #6985.
     stories:
     - story_2026_087
     - story_2022_074
@@ -1169,10 +1171,11 @@ groups:
     verification: >-
       Unit tests in
       `test/core/use_cases/triggers/embargo/test_negotiation_refused_at_pxa.py` set P, X
-      or A on the acting participant's copy of the case and drive the propose and accept
-      triggers of the CASE_MANAGER, the Case Owner and a non-manager participant. Each
-      asserts that the trigger is refused and leaves no embargo, no EM move and no
-      queued activity.
+      or A on the acting actor's copy of the case. For the CASE_MANAGER's propose
+      trigger and the Case Owner's accept trigger they assert that the trigger is
+      refused and leaves no embargo, no EM move and no queued activity. For a
+      non-manager participant's propose and accept triggers they assert that the trigger
+      is refused and queues nothing; those two cases are strict xfails tracked by #6984.
     stories:
     - story_2022_007
     - story_2022_018
@@ -2893,8 +2896,8 @@ groups:
       `test/core/use_cases/triggers/embargo/test_embargo_messages_carry_no_vul_details.py`
       have the CASE_MANAGER propose an embargo revision and terminate the embargo on a
       case that holds vul details, and assert that no queued `Invite(EmbargoEvent)` or
-      termination `Announce` body contains the case's or the report's name, summary or
-      content.
+      termination `Announce` body contains the case's name, summary or content, or the
+      report's name or content.
     stories:
     - story_2022_023
     - story_2022_070
@@ -2962,10 +2965,11 @@ groups:
       This path is distinct from VP-17-001 and is not a bypass of the CASE_MANAGER
       write constraint.
     verification: >-
-      A unit test in `test/core/use_cases/received/test_embargo_ending_notices.py`
-      delivers the CASE_MANAGER's termination `Announce` to an active replica and
-      asserts that the replica reports `SKIPPED`, writes nothing and keeps its active
-      embargo, so the change reaches the replica only through the ledger entry.
+      An integration test in
+      `test/core/use_cases/received/test_embargo_ending_notices.py` delivers the
+      CASE_MANAGER's termination `Announce` to an active replica and asserts that the
+      replica reports `SKIPPED`, that its embargo state is unchanged and that its outbox
+      stays empty, so the change reaches the replica only through the ledger entry.
     relationships:
     - rel_type: derives_from
       spec_id: VP-17-001
@@ -3034,9 +3038,10 @@ groups:
       and broadcast idempotency guarantees.
     verification: >-
       A unit test in `test/core/use_cases/triggers/test_no_direct_peer_delivery.py` runs
-      a participant's case-scoped triggers on a case whose roster also holds a reporter
-      and a second vendor, and asserts that every queued activity is addressed to the
-      CASE_MANAGER alone, with no other participant in `to`, `cc`, `bto` or `bcc`.
+      a participant's add-note and add-participant-status triggers on a case whose
+      roster also holds a reporter and a second vendor, and asserts that every queued
+      activity is addressed to the CASE_MANAGER alone, with no other participant in
+      `to`, `cc`, `bto` or `bcc`.
     relationships:
     - rel_type: refines
       spec_id: VP-18-001

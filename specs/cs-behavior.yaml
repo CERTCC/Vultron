@@ -427,8 +427,8 @@ groups:
     verification: >-
       An integration test in
       `test/core/behaviors/status/test_received_pxa_transitions.py` delivers the Case
-      Owner's CP to the CASE_MANAGER with EM Proposed and CS ···p·· and asserts that
-      every open proposal is abandoned and the EM state is None.
+      Owner's CP to the CASE_MANAGER with EM Proposed and CS ···p·· and asserts that no
+      proposal is left open and the EM state is None.
     testable: true
 
     stories:
@@ -738,7 +738,7 @@ groups:
       An integration test in
       `test/core/behaviors/status/test_received_pxa_transitions.py` delivers the Case
       Owner's CX to the CASE_MANAGER on a ···px· case with EM Proposed and asserts that
-      every open proposal is abandoned and the EM state is None.
+      no proposal is left open and the EM state is None.
     testable: true
 
     stories:
@@ -1078,7 +1078,7 @@ groups:
       An integration test in
       `test/core/behaviors/status/test_received_pxa_transitions.py` delivers the Case
       Owner's CA to the CASE_MANAGER on a ···p·a case with EM Proposed and asserts that
-      every open proposal is abandoned and the EM state is None.
+      no proposal is left open and the EM state is None.
     testable: true
 
     stories:
@@ -2014,7 +2014,7 @@ groups:
       has the CASE_MANAGER adopt the Case Owner's A report on a case with no embargo and
       asserts that entering A stores no `EmbargoEvent` and queues no embargo Invite, and
       that a later propose-embargo trigger is refused with nothing stored or sent. The
-      participant's side is held by a strict `xfail` in the same file.
+      participant's side is a strict xfail in the same file, tracked by #6984.
     testable: false
     preconditions:
     - cs_pattern: ".....A"
@@ -3189,11 +3189,10 @@ groups:
       guards at original receipt would produce false violations whenever the
       predecessor CS entry has not yet arrived.
     verification: >-
-      Integration tests in `test/core/use_cases/received/test_sync.py` hold out-of-order
-      ledger Announces. One delivers a run held in the order 4, 2, 3, 1 and asserts that
-      the drain replays them one at a time in `log_index` order, so the CS guards run on
-      the causal-order replay. Another delivers a held CS status entry whose payload
-      would fail its apply and asserts that it is `DEFERRED`, not refused, at receipt.
+      An integration test in `test/core/use_cases/received/test_sync.py` delivers a run
+      of ledger Announces held in the order 4, 2, 3, 1 and asserts that the drain
+      replays them one at a time in `log_index` order, so the CS guards run on the
+      causal-order replay.
     adr:
     - ADR-0037
     - ADR-0079

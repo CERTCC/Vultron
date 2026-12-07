@@ -343,11 +343,12 @@ groups:
     verification: >-
       An integration test,
       `test/core/use_cases/received/test_replica_writes_through_the_case_manager.py::test_the_owner_asks_the_case_manager_and_leaves_its_own_copy_alone`,
-      runs each case-changing trigger of a Case Owner that is not the CASE_MANAGER, one
-      store per actor, and asserts that the Owner's case file is unchanged and that
-      everything the trigger sent is addressed to the CASE_MANAGER alone. The add-note
-      and set-stub-summary triggers still write the Owner's own copy; their cases are
-      strict xfails tracked by #7055.
+      runs seven case-changing triggers of a Case Owner that is not the CASE_MANAGER
+      (add note, add participant status, add report, remove participant, revise embargo,
+      terminate embargo, set stub summary), one store per actor, and asserts that the
+      Owner's case file is unchanged and that everything the trigger sent is addressed
+      to the CASE_MANAGER alone. The add-note and set-stub-summary triggers still write
+      the Owner's own copy; their cases are strict xfails tracked by #7055.
     stories:
     - story_2026_002
     relationships:
@@ -578,9 +579,9 @@ groups:
     verification: >-
       A unit test,
       `test/adapters/driving/fastapi/test_one_actor_one_inbox.py::test_the_only_receiving_endpoint_is_the_actors_inbox`,
-      walks every `POST` route the app mounts and asserts that the only route that takes
-      an activity in is the actor inbox, whose path names the actor and no case, so no
-      per-case inbox exists.
+      walks every `POST` route the app mounts and asserts that each route whose path
+      ends in `inbox` is served by the actor inbox endpoint, that the endpoint is
+      mounted, and that its path names the actor as its only parameter and no case.
     stories:
     - story_2026_062
 - id: PCR-05

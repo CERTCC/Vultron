@@ -1824,12 +1824,13 @@ groups:
       Inferring roles (e.g. hard-coding `CVDRole.VENDOR`) mislabels coordinators
       and causes VFD fix-lifecycle checks to demand a fix they never produce.
     verification: >-
-      An integration test,
-      `test/core/behaviors/case/test_case_proposal_received_tree.py::TestOwnerRolesComeFromTheProposal`,
-      runs the CaseActor's proposal tree with a coordinator's proposal, with no stated
-      roles, and with a CaseActor configured with `VENDOR`, and asserts that the owner's
-      roles are only `CASE_OWNER` plus those the proposal states: no `VENDOR` role
-      appears that the proposal did not state.
+      Integration tests in
+      `test/core/behaviors/case/test_case_proposal_received_tree.py`
+      (`TestOwnerRolesComeFromTheProposal`) run the CaseActor's proposal tree. With no
+      stated roles they assert that the owner's roles are exactly `CASE_OWNER`; with a
+      coordinator's proposal they assert that `COORDINATOR` is among the owner's roles
+      and `VENDOR` is not; with a CaseActor configured with `VENDOR` they assert that
+      the owner gets no `VENDOR` role the proposal did not state.
     stories:
     - story_2022_063
     relationships:

@@ -111,10 +111,12 @@ groups:
       to the proposer) whose sealed `object` is the Invite's id, and EM and consent do
       not move; an unaddressed copy, a `cc` copy and a peer's Invite are refused with no
       `Reject` queued; a bare-URI Invite gets its `Reject` only after its terms are
-      fetched, and is not refused outside P/X/A; a re-delivery is refused with no second
-      `Reject`. `test/core/use_cases/received/test_arrival_order.py` and
-      `test/core/use_cases/received/test_embargo_door_check.py` hold the re-delivery and
-      unaddressed-copy cases at the door,
+      fetched, and is not refused outside P/X/A; a re-delivery is refused at the
+      seen-before door with no second `Reject`.
+      `test/core/use_cases/received/test_arrival_order.py` asserts that a re-delivery
+      after the refusal is skipped by the answered-Invite guard with only one `Reject`
+      queued, `test/core/use_cases/received/test_embargo_door_check.py` holds the
+      unaddressed-copy case at the door,
       `test/core/services/embargo_lifecycle/test_creation.py` asserts that a proposal at
       P/X/A is refused before any write, and the unit tests in
       `test/core/behaviors/embargo/nodes/test_pxa_refusal.py` assert that any one P, X
@@ -3467,15 +3469,14 @@ groups:
     verification: >-
       Integration tests drive an Accept of terms that are neither the Active Embargo nor
       an open proposal.
-      `test/core/use_cases/received/test_embargo_invite_lapse.py`
-      (`test_late_accept_reinvite_when_stale_embargo`)
+      `test/core/use_cases/received/test_embargo_invite_lapse.py::TestLateAcceptHandling::test_late_accept_reinvite_when_stale_embargo`
       delivers the Accept to the CASE_MANAGER and asserts that it is refused with a
       `SUPERSEDED` refusal notice and that the accepter's row for the current embargo is
       `INVITED` by a fresh re-invite, not `AGREED`.
       `test/core/services/embargo_lifecycle/test_answers.py`
-      (`test_a_late_answer_naming_a_final_entry_records_nothing`)
-      asserts at the lifecycle service that a late Accept of a superseded or rejected
-      entry changes no row and makes no signatory.
+      (`test_a_late_answer_naming_a_final_entry_records_nothing`) asserts at the
+      lifecycle service that a late Accept of a superseded or rejected entry changes no
+      row and makes no signatory.
     relationships:
     - rel_type: extends
       spec_id: EMB-17-003

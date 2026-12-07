@@ -514,8 +514,8 @@ groups:
       `test/adapters/driving/fastapi/test_bootstrap_trust_ingress.py` deliver a case
       `Announce` or `Create` whose proof verifies as its sender's, from an actor no
       trust anchor names. They assert that the receiver refuses it under the trust rule,
-      stores no case and trusts no CASE_MANAGER, and that the same signed `Announce`
-      seeds the case once the receiver holds a trust anchor for that actor.
+      stores no case and trusts no CASE_MANAGER, and that an `Announce` built the same
+      way seeds the case once the receiver holds a trust anchor for that actor.
     stories:
     - story_2026_030
   - id: CBT-02-003
@@ -572,9 +572,9 @@ groups:
       An integration test in
       `test/adapters/driving/fastapi/test_bootstrap_trust_ingress.py` delivers the
       CASE_MANAGER's `Announce` and a ledger `Add` before the report receiver's
-      introduction. It asserts that the first is refused and the second held, that no
-      case state, note or trusted CASE_MANAGER is stored, and that both apply only after
-      the introduction is validated.
+      introduction. It asserts that the `Announce` is refused and never applied and the
+      `Add` is held, that no case state, note or trusted CASE_MANAGER is stored, and
+      that once the introduction is validated the introduction and the held `Add` apply.
     relationships:
     - rel_type: refines
       spec_id: PCR-06-003

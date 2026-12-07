@@ -200,6 +200,7 @@ def _deliver(
 
 
 @pytest.mark.spec("CLP-02-006")
+@pytest.mark.spec("CLP-14-001")
 def test_every_committed_entry_carries_its_log_index(
     manager_dl: SqliteDataLayer,
 ) -> None:
