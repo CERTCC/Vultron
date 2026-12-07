@@ -30,6 +30,7 @@ import logging
 import py_trees
 from py_trees.common import Status
 
+from vultron.core.behaviors.bridge import BTBridge
 from vultron.core.behaviors.node_logger import node_logger
 
 __all__ = ["NamedSubtree"]
@@ -38,9 +39,10 @@ __all__ = ["NamedSubtree"]
 class NamedSubtree(py_trees.decorators.Decorator):
     """Run *child*, a fixed subtree, and answer with its status.
 
-    The node's status and ``feedback_message`` are the child's, so
-    ``BTBridge.get_failure_reason`` reads the reason of the step that
-    failed.  A subclass builds its subtree in ``__init__`` and hands it to
+    The node's status is the child's.  On a failure its
+    ``feedback_message`` is the reason of the step that failed, which
+    ``BTBridge.get_failure_reason`` finds below the subtree's composites, so
+    a run of the node alone reports what a run of the old leaf did.  A subclass builds its subtree in ``__init__`` and hands it to
     this constructor; it adds no branching of its own, which lives in the
     subtree's composites.
 
@@ -58,5 +60,10 @@ class NamedSubtree(py_trees.decorators.Decorator):
         self.logger = node_logger(self)
 
     def update(self) -> Status:
-        self.feedback_message = self.decorated.feedback_message
-        return self.decorated.status
+        status = self.decorated.status
+        self.feedback_message = (
+            BTBridge.get_failure_reason(self.decorated)
+            if status == Status.FAILURE
+            else self.decorated.feedback_message
+        )
+        return status

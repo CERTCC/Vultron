@@ -613,6 +613,31 @@ class TestTransitionCStoFixReady:
         )
         assert result.status == Status.FAILURE
 
+    def test_failure_when_actor_has_no_participant_record(
+        self, bt_scenario: BTTestScenario
+    ) -> None:
+        """The Vf guard passes an unknown actor on; the VF write refuses it."""
+        bt_scenario.seed(
+            make(
+                VulnerabilityCase,
+                attributed_to=CASE_OWNER_ID,
+                id_=CASE_ID,
+                name="Case without the vendor",
+            )
+        )
+        result_out: dict = {}
+        result = bt_scenario.run(
+            TransitionCStoFixReady(
+                case_id=CASE_ID,
+                actor_id=VENDOR_ACTOR_ID,
+                result_out=result_out,
+            ),
+            actor_id=VENDOR_ACTOR_ID,
+        )
+        assert result.status == Status.FAILURE
+        assert "No participant record" in result.feedback_message
+        assert "status_ids" not in result_out
+
     @pytest.mark.spec("BTND-09-004")
     @pytest.mark.spec("BT-25-001")
     @pytest.mark.parametrize(

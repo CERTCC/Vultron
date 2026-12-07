@@ -608,6 +608,72 @@ def test_transition_rm_to_valid_writer_crash_is_the_acts_internal_error(
     assert link.rm_state != RM.VALID
 
 
+@pytest.mark.spec("RSH-08-002")
+def test_transition_rm_to_valid_records_a_restated_valid_once(
+    bt_scenario: BTTestScenario,
+    actor: VultronService,
+    report: VulnerabilityReport,
+    offer: VultronOffer,
+    case_with_participant: VulnerabilityCase,
+) -> None:
+    """A second run on a participant already at VALID appends no rung.
+
+    With no link in the store the link check cannot short-circuit, so the
+    already-recorded guard is what skips the write (RSH-08-002).
+    """
+
+    def run() -> None:
+        bt_scenario.assert_success(
+            bt_scenario.run(
+                with_act_keys(
+                    TransitionRMtoValid(
+                        offer_id=offer.id_, sender_actor_id=actor.id_
+                    ),
+                    {REPORT_ID: report.id_},
+                ),
+                actor_id=actor.id_,
+                case_id=case_with_participant.id_,
+            )
+        )
+
+    def rungs() -> int:
+        participant = bt_scenario.dl.read(
+            case_with_participant.actor_participant_index[actor.id_]
+        )
+        assert isinstance(participant, CaseParticipant)
+        return len(participant.participant_statuses)
+
+    run()
+    after_first = rungs()
+
+    run()
+
+    assert rungs() == after_first
+
+
+@pytest.mark.spec("RSH-08-006")
+def test_transition_rm_to_valid_check_only_needs_a_sender(
+    bt_scenario: BTTestScenario,
+    actor: VultronService,
+    report: VulnerabilityReport,
+    offer: VultronOffer,
+    case_with_participant: VulnerabilityCase,
+    report_case_link: VultronReportCaseLink,
+) -> None:
+    """The trigger side checks the named sender's move; no sender fails it."""
+    result = bt_scenario.run(
+        with_act_keys(
+            TransitionRMtoValid(offer_id=offer.id_, record_participant=False),
+            {REPORT_ID: report.id_},
+        ),
+        actor_id=actor.id_,
+        case_id=case_with_participant.id_,
+    )
+
+    bt_scenario.assert_failure(result)
+    assert "no sender_actor_id" in result.feedback_message
+
+
 @pytest.mark.spec("BTND-09-004")
 def test_transition_rm_to_invalid_store_fault_is_internal(
     bt_scenario: BTTestScenario,
