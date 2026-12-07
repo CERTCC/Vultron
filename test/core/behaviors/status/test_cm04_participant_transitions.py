@@ -514,10 +514,11 @@ class TestClosedIsTerminalBeforeSameState:
     def test_a_duplicate_close_write_appends_no_status(self) -> None:
         """The status writer every local RM move goes through treats
         ``CLOSED`` as terminal: a ``CLOSED`` write for a participant already
-        at ``CLOSED`` appends nothing.  Its RM check (``participant_transition_violations``
-        under ``RMRule.TRANSITION``) passes a same-state write before it asks
-        whether the state is terminal, and the writer then records the
-        restated ``CLOSED`` as a new status."""
+        at ``CLOSED`` appends nothing.  Its RM check
+        (``participant_transition_violations`` under ``RMRule.TRANSITION``)
+        passes a same-state write before it asks whether the state is
+        terminal, and the writer then records the restated ``CLOSED`` as a
+        new status."""
         dl = _seed_case(embargoed=False)
         closed = _status(
             f"{REPORTER.participant_id}/statuses/closed", rm=RM.CLOSED
