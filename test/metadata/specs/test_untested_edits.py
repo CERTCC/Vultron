@@ -350,6 +350,38 @@ class TestBaseReads:
         assert _edits(repo).ids == {"TST-01-001"}
         assert reads == []
 
+    def test_no_edit_reads_no_head_tests(
+        self, repo: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """With no obligation edited, the head's ``test/`` is not read."""
+        calls: list[object] = []
+
+        def spy(*args: object, **kwargs: object) -> frozenset[str]:
+            calls.append(args)
+            return frozenset()
+
+        monkeypatch.setattr(untested_edits, "marked_ids", spy)
+        _edit(repo, "TST-01-001", rationale="Explained anew.")
+        assert _edits(repo).ids == frozenset()
+        assert calls == []
+
+    def test_both_phases_read_one_base_commit(
+        self, repo: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """The ``test/`` phase reads the commit the ``specs/`` phase read."""
+        refs: list[object] = []
+        real = untested_edits.compare_with_base
+
+        def spy(*args: object, **kwargs: object) -> object:
+            refs.append(kwargs["base_ref"])
+            return real(*args, **kwargs)  # type: ignore[arg-type]
+
+        monkeypatch.setattr(untested_edits, "compare_with_base", spy)
+        _edit(repo, "TST-01-001", statement="TST-01-001 states it anew")
+        _write_tests(repo, "TST-01-002", "TST-01-003")
+        edits = _edits(repo)
+        assert refs == ["base", edits.base]
+
 
 @pytest.mark.spec("SR-05-020")
 class TestFailureMessage:

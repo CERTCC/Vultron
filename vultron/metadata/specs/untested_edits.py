@@ -27,10 +27,11 @@ rationale, the tags, a behavioral requirement's steps), a marker added, a
 relabel out of both kinds and a retirement each pass, and a new requirement is
 SR-05-005's to judge.
 
-The comparison reads as little of the base as it can. It first compares the
-records of ``specs/`` alone, which costs nothing when the branch left
-``specs/`` alone. Only when an edited requirement is untested at the head does
-it read the base's ``test/``, to drop one that was tested there.
+The comparison reads as little as it can. It first compares the records of
+``specs/`` alone, which reads no base tree when the branch left ``specs/``
+alone. Only when a requirement was edited does it read the head's markers, and
+only when an edited requirement is untested at the head does it read the
+base's ``test/``, to drop one that was tested there.
 
 Two callers run the same comparison and report the same IDs (SR-05-021):
 ``test_no_pr_edits_an_untested_implementer_spec`` under ``test/architecture/``
@@ -57,8 +58,8 @@ from vultron.metadata.specs.registry import load_registry
 from vultron.metadata.specs.schema import Spec
 
 
-def _collapsed(text: str | None) -> str | None:
-    return None if text is None else " ".join(text.split())
+def _collapsed(text: str | None) -> str:
+    return " ".join((text or "").split())
 
 
 def obligation_record(spec: Spec) -> str:
@@ -69,9 +70,9 @@ def obligation_record(spec: Spec) -> str:
     """
     return "\n".join(
         (
-            _collapsed(spec.statement) or "",
+            _collapsed(spec.statement),
             spec.priority.value,
-            _collapsed(spec.verification) or "",
+            _collapsed(spec.verification),
         )
     )
 
@@ -161,8 +162,12 @@ def untested_edits_since(
 
     Raises:
         BaseUnavailableError: The base cannot be resolved and *require_base*
-            holds.
+            holds, or, once the base resolved and an edited requirement is
+            untested at the head, the base's ``test/`` cannot be read from
+            git (whatever *require_base* says: a guard that cannot compare
+            does not pass).
         BaseExtractionError: The merge-base tree could not be read.
+        SyntaxError: A test file with ``mark.spec`` text does not parse.
     """
     specs = compare_with_base(
         implementer_obligations,
@@ -173,19 +178,24 @@ def untested_edits_since(
     )
     if specs.base_value is None:
         return UntestedEdits(None, frozenset(), skipped=specs.skipped)
+    edited = edited_ids(specs.base_value, specs.head_value)
+    if not edited:
+        return UntestedEdits(specs.base, frozenset())
     head_marked = marked_ids(repo_root, test_sources)
-    candidates = edited_ids(specs.base_value, specs.head_value) - head_marked
+    candidates = edited - head_marked
     if not candidates:
         return UntestedEdits(specs.base, frozenset())
     tests = compare_with_base(
         base_marked_ids,
         repo_root=repo_root,
         paths=("test",),
-        base_ref=base_ref,
+        base_ref=specs.base,  # the commit the specs/ phase read, not the ref
         head=head_marked,
         require_base=True,
     )
-    if tests.base_value is None:  # require_base raises first; never a pass
+    # Type narrowing only: require_base=True raises before a skip, so this
+    # never runs; if it did, it must not read as a pass.
+    if tests.base_value is None:
         raise BaseUnavailableError(tests.skipped or "base test/ not read")
     return UntestedEdits(specs.base, candidates - tests.base_value)
 

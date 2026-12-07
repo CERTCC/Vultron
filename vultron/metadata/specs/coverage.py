@@ -248,8 +248,9 @@ def marked_ids(
 ) -> frozenset[str]:
     """The marked IDs of *test_sources*, or of ``test/`` under *repo_root*.
 
-    The one reading of *marked* behind every untested set: the SR-05-005
-    guard's, the report's and the SR-05-019 check's.
+    The reading of *marked* behind the SR-05-005 guard's and the SR-05-019
+    check's untested sets; the coverage report reads the same per-file
+    ``spec_ids`` through :func:`read_marked_file`.
     """
     if test_sources is None:
         return _marked_ids_under(repo_root / "test")

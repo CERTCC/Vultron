@@ -982,7 +982,9 @@ groups:
       shrink. A requirement that an author is editing is the cheapest one to test,
       because the author has just read it closely. The marker can sit on a passing test
       or on a strict `xfail` that asserts the real behavior. The rationale explains an
-      obligation and does not change it, so an edit to it alone needs no test.
+      obligation and does not change it, so an edit to it alone needs no test. Nor
+      does a change to whitespace alone, such as a rewrap or a change of YAML block
+      chomping: it changes the loaded text but not the obligation.
     verification: >-
       `test/architecture/test_spec_coverage_ratchet.py::test_no_pr_edits_an_untested_implementer_spec`
       fails on each such requirement and runs in CI with full history, and
