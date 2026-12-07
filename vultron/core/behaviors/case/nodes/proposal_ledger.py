@@ -27,7 +27,7 @@ entry sequence (BTND-07-003).
 
 import json
 import logging
-from typing import Any, cast
+from typing import cast
 
 from py_trees.common import Status
 from py_trees.ports import NoDataAvailable, PortInformation
@@ -47,6 +47,7 @@ from vultron.core.behaviors.run_cause import declare_cause
 from vultron.core.behaviors.sync.commit_tree import (
     create_commit_log_entry_tree,
 )
+from vultron.core.behaviors.sync.ledger_entry_input import LedgerEntryToCommit
 from vultron.core.models._helpers import _as_id
 from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.case_participant import CaseParticipant
@@ -221,17 +222,17 @@ class CommitNativeLedgerEntriesNode(
         """
         assert self.datalayer is not None
         assert self.actor_id is not None
-        snapshot: dict[str, Any] = json.loads(activity[1])
-        if (
-            _find_equivalent_recorded_entry(
-                case_id=case_id,
-                object_id=object_id,
-                semantic_type=semantic_type,
-                payload_snapshot=snapshot,
-                dl=cast(CaseOutboxPersistence, self.datalayer),
-            )
-            is not None
-        ):
+        entry = LedgerEntryToCommit(
+            case_id=case_id,
+            object_id=object_id,
+            semantic_type=semantic_type,
+            payload_snapshot=json.loads(activity[1]),
+        )
+        dl = cast(CaseOutboxPersistence, self.datalayer)
+        held = _find_equivalent_recorded_entry(
+            **entry.model_dump(exclude={"check_freshness"}), dl=dl
+        )
+        if held is not None:
             # Already committed and fanned out by an earlier delivery.  The
             # commit tree would reuse the entry and announce nothing again
             # (FanOutLogEntryNode), so skipping saves only the rebuild
@@ -243,15 +244,12 @@ class CommitNativeLedgerEntriesNode(
                 object_id,
             )
             return
-        tree = create_commit_log_entry_tree(
-            case_id=case_id,
-            object_id=object_id,
-            semantic_type=semantic_type,
-            payload_snapshot=snapshot,
+        result = BTBridge(datalayer=dl).execute_with_setup(
+            tree=create_commit_log_entry_tree(),
+            actor_id=self.actor_id,
+            ledger_entry_to_commit=entry,
         )
-        result = BTBridge(
-            datalayer=cast(CaseOutboxPersistence, self.datalayer)
-        ).execute_with_setup(tree=tree, actor_id=self.actor_id)
+        result.raise_if_internal(f"{self.name}: {semantic_type} commit")
         if result.status != Status.SUCCESS:
             raise _EntryNotCommitted(
                 f"could not commit the '{semantic_type}' entry for"

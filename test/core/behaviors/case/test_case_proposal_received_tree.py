@@ -2804,7 +2804,6 @@ class TestADR0041GenesisCommitFailure:
 
         from vultron.core.behaviors.case.nodes import (
             CommitNativeLedgerEntriesNode,
-            proposal_ledger,
         )
 
         dl = SqliteDataLayer(
@@ -2813,7 +2812,7 @@ class TestADR0041GenesisCommitFailure:
         )
         _seed_report(dl)
         case = self._case_with_no_entries(make_payload, dl, monkeypatch)
-        fail_commits(monkeypatch, proposal_ledger)
+        fail_commits(monkeypatch)
 
         node = CommitNativeLedgerEntriesNode(report_id=_REPORT_URI)
         node.datalayer = dl
@@ -2896,14 +2895,13 @@ class TestADR0041GenesisCommitFailure:
         from vultron.adapters.driven.sync_activity_adapter import (
             SyncActivityAdapter,
         )
-        from vultron.core.behaviors.case.nodes import proposal_ledger
         from vultron.core.use_cases.received.case_proposal import (
             CreateCaseProposalReceivedUseCase,
         )
 
         dl = SqliteDataLayer("sqlite:///:memory:", actor_id=_CASE_ACTOR_URI)
         _seed_report(dl)
-        attempted = fail_commits(monkeypatch, proposal_ledger, allowed=1)
+        attempted = fail_commits(monkeypatch, allowed=1)
 
         result = run_in_act(
             CreateCaseProposalReceivedUseCase(
@@ -2935,7 +2933,6 @@ class TestADR0041GenesisCommitFailure:
         committed before the failed one.
         """
         from test.support.ledger import creation_entry_sequence
-        from vultron.core.behaviors.case.nodes import proposal_ledger
 
         reference = SqliteDataLayer(
             "sqlite:///:memory:", actor_id=_CASE_ACTOR_URI
@@ -2956,7 +2953,7 @@ class TestADR0041GenesisCommitFailure:
             )
             _seed_report(dl)
             with monkeypatch.context() as patch:
-                fail_commits(patch, proposal_ledger, allowed=allowed)
+                fail_commits(patch, allowed=allowed)
                 result = _run_full_bt(make_payload, dl)
             assert result.disposition is not HandlerDisposition.APPLIED, (
                 semantic_type
@@ -2978,12 +2975,11 @@ class TestADR0041GenesisCommitFailure:
             creation_entry_sequence,
             ledger_entries,
         )
-        from vultron.core.behaviors.case.nodes import proposal_ledger
 
         dl = SqliteDataLayer("sqlite:///:memory:", actor_id=_CASE_ACTOR_URI)
         _seed_report(dl)
         with monkeypatch.context() as patch:
-            fail_commits(patch, proposal_ledger, allowed=1)
+            fail_commits(patch, allowed=1)
             first = _run_full_bt(make_payload, dl)
         assert first.disposition is not HandlerDisposition.APPLIED
         _assert_nothing_of_the_case_is_left(dl)
@@ -3014,7 +3010,11 @@ class TestADR0041GenesisCommitFailure:
 
         from vultron.core.behaviors.case.nodes import (
             CommitNativeLedgerEntriesNode,
-            proposal_ledger,
+        )
+        from vultron.core.behaviors.sync.ledger_entry_input import (
+            LedgerEntryScope,
+            consume_ledger_entry,
+            held_ledger_entry,
         )
 
         dl = SqliteDataLayer("sqlite:///:memory:", actor_id=_CASE_ACTOR_URI)
@@ -3027,13 +3027,15 @@ class TestADR0041GenesisCommitFailure:
         # only thing that can stop it is the missing record.
         attempted: list[str] = []
 
-        def _accept(*_args: object, **kwargs: Any) -> Behaviour:
-            attempted.append(kwargs["semantic_type"])
-            return py_trees.behaviours.Success(name="AcceptedCommit")
+        def _accept(self: LedgerEntryScope) -> Iterator[Behaviour]:
+            entry = held_ledger_entry()
+            assert entry is not None
+            attempted.append(entry.semantic_type)
+            consume_ledger_entry()
+            self.stop(Status.SUCCESS)
+            yield self
 
-        monkeypatch.setattr(
-            proposal_ledger, "create_commit_log_entry_tree", _accept
-        )
+        monkeypatch.setattr(LedgerEntryScope, "tick", _accept)
         node = CommitNativeLedgerEntriesNode(report_id=_REPORT_URI)
         node.datalayer = dl
         node.actor_id = _CASE_ACTOR_URI
@@ -4610,7 +4612,6 @@ def test_a_genesis_commit_failure_queues_neither_accept_nor_create(
     from vultron.adapters.driven.sync_activity_adapter import (
         SyncActivityAdapter,
     )
-    from vultron.core.behaviors.case.nodes import proposal_ledger
     from vultron.core.use_cases.received.case_proposal import (
         CreateCaseProposalReceivedUseCase,
     )
@@ -4633,7 +4634,7 @@ def test_a_genesis_commit_failure_queues_neither_accept_nor_create(
         )
 
     with pytest.MonkeyPatch.context() as patch_ctx:
-        fail_commits(patch_ctx, proposal_ledger)
+        fail_commits(patch_ctx)
         result = _execute()
 
     assert result.disposition is not HandlerDisposition.APPLIED, (

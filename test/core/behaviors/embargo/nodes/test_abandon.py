@@ -423,11 +423,9 @@ def _fail_commits_after(monkeypatch: pytest.MonkeyPatch, allowed: int) -> None:
     The stand-in is the commit tree itself, so the real
     ``commit_emitted_activity`` sees a failed commit and raises.
     """
-    from vultron.core.behaviors.sync import commit_tree
 
     fail_commits(
         monkeypatch,
-        commit_tree,
         allowed=allowed,
         when=lambda kw: kw.get("semantic_type") in _ABANDONMENT_TYPES,
     )

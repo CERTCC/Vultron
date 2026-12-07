@@ -240,11 +240,9 @@ class TestTerminateEmbargoBT:
         trigger and cascade alike (OX-03-002, ADR-0146).
         """
         from test.support.ledger import fail_commits
-        from vultron.core.behaviors.sync import commit_tree
 
         failed = fail_commits(
             monkeypatch,
-            commit_tree,
             when=lambda kw: (
                 kw["semantic_type"] == EMBARGO_TEARDOWN_SEMANTIC_TYPE
             ),

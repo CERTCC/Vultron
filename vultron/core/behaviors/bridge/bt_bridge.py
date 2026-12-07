@@ -478,6 +478,9 @@ class BTBridge(_BridgeSetup, _BridgeExecution):
                 "initial_embargo_duration",
                 "invitee_vf_status_id",
                 "invitee_vf_status_subjects",
+                # The entry the commit subtree records (BT-25-003): written by
+                # the node ahead of it, consumed by its tick.
+                "ledger_entry_to_commit",
                 "ledger_position_standing",
                 "new_invite_participant",
                 "offered_record",

@@ -58,6 +58,7 @@ from vultron.core.behaviors.state_write_capable import StateWriteCapable
 from vultron.core.behaviors.sync.commit_tree import (
     create_commit_log_entry_tree,
 )
+from vultron.core.behaviors.sync.ledger_entry_input import LedgerEntryToCommit
 from vultron.core.models.case_participant import CaseParticipant
 from vultron.core.models.events.base import MessageSemantics
 from vultron.core.models.participant_status import (
@@ -326,14 +327,15 @@ class CommitParticipantStatusEntriesNode(
         result = BTBridge(
             datalayer=cast(CaseOutboxPersistence, self.datalayer)
         ).execute_with_setup(
-            tree=create_commit_log_entry_tree(
+            tree=create_commit_log_entry_tree(),
+            actor_id=self.actor_id,
+            ledger_entry_to_commit=LedgerEntryToCommit(
                 case_id=self._case_id,
                 object_id=status.id_,
                 semantic_type=ADD_PARTICIPANT_STATUS_SEMANTIC_TYPE,
                 payload_snapshot=json.loads(blob),
                 check_freshness=self.check_freshness,
             ),
-            actor_id=self.actor_id,
         )
         # A crash in the nested commit is our fault, not a refusal: carry the
         # nested bridge's classification across the hop (#4113).

@@ -448,7 +448,22 @@ def test_accept_tree_has_no_participant_creating_node() -> None:
         invite_id=f"{_CM21_CASE_ID}/invitations/1",
         sender_rule=_ACCEPT_INVITE_RULE,
     )
-    names = {type(n).__name__ for n in tree.iterate()}
+    from vultron.core.behaviors.sync.ledger_entry_input import (
+        LedgerEntryScope,
+    )
+
+    def _in_ledger_commit(node: py_trees.behaviour.Behaviour) -> bool:
+        # The ledger-entry commit a node composes creates an entry, not a
+        # participant.
+        while node.parent is not None:
+            if isinstance(node.parent, LedgerEntryScope):
+                return True
+            node = node.parent
+        return False
+
+    names = {
+        type(n).__name__ for n in tree.iterate() if not _in_ledger_commit(n)
+    }
     assert "InviteeHasParticipantRecordNode" in names
     # The status writer is a child now (BT-25-001); it writes a status on an
     # existing record, never a participant.

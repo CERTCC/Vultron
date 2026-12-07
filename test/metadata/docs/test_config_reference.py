@@ -216,6 +216,7 @@ def test_printed_env_var_sets_its_field(path: tuple[str, ...]) -> None:
             "shadow.ledger_dir": ("/srv/ledgers", None),
             "shadow.node_url": ("http://case-actor:7999/api/v2", None),
             "shadow.node_actor_id": ("case-actor", None),
+            "shadow.outlive_allowance": ("PT48H", timedelta(hours=48)),
         }
         raw, expected = overrides[setting.yaml_key]
         if expected is None:
