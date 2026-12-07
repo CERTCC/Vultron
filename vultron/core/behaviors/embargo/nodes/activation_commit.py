@@ -139,7 +139,6 @@ class CommitAndApplyEmbargoActivationNode(
     ) -> None:
         super().__init__(
             semantic_type=EMBARGO_ACTIVATION_SEMANTIC_TYPE,
-            notify_participants=False,
             name=name,
         )
         self._result_out = result_out

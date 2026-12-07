@@ -77,6 +77,15 @@ def _addressed_activity(
     )
 
 
+def _addressees(activity: as_Announce) -> list[str]:
+    """The ids *activity* names in ``to``, one per entry."""
+    to = activity.to
+    entries = to if isinstance(to, list) else [] if to is None else [to]
+    return [
+        e if isinstance(e, str) else str(getattr(e, "id_", e)) for e in entries
+    ]
+
+
 class TestEngageDeferCaseBTFailureReason:
     """Regression tests for BUG-471.6.
 
@@ -581,10 +590,16 @@ class TestEngageCaseLedgerCommit:
         )
 
         announces = self._queued_announces(seeded_dl)
-        assert len(announces) == 1
-        assert announces[0].actor == self._CASE_MANAGER_ID
-        # The case copy names the received Join it follows (RF-08-005).
-        assert announces[0].in_reply_to == event.activity_id
+        # One case copy to each participant sent content, addressed to it
+        # alone (OX-08-005, ADR-0232).
+        assert len(announces) >= 1
+        recipients = [_addressees(a) for a in announces]
+        assert all(len(to) == 1 for to in recipients), recipients
+        assert len({a.id_ for a in announces}) == len(announces)
+        for announce in announces:
+            assert announce.actor == self._CASE_MANAGER_ID
+            # The case copy names the received Join it follows (RF-08-005).
+            assert announce.in_reply_to == event.activity_id
 
     @pytest.mark.spec("CM-10-004")
     @pytest.mark.spec("PCR-02-006")
@@ -627,11 +642,13 @@ class TestEngageCaseLedgerCommit:
             )
 
         announces = self._queued_announces(seeded_dl)
-        assert len(announces) == 1
-        # The broadcast is the case copy, Announce(VulnerabilityCase).
-        announced = announces[0].object_
-        assert getattr(announced, "id_", announced) == self._CASE_ID
-        recipients = set(announces[0].to or [])
+        # The broadcast is one case copy, Announce(VulnerabilityCase), to
+        # each participant sent content (ADR-0232).
+        for announce in announces:
+            announced = announce.object_
+            assert getattr(announced, "id_", announced) == self._CASE_ID
+            assert len(_addressees(announce)) == 1
+        recipients = {r for a in announces for r in _addressees(a)}
         assert self._SENDER_ID in recipients
         assert inert_actor_id not in recipients
         withheld = [

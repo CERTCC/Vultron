@@ -11,7 +11,9 @@
   "inReplyTo": "urn:uuid:e54656f1-e9c8-4ec5-9a69-6cbf725e510a/embargo_proposals/2",
   "published": "2026-06-01T19:12:00.000000+00:00",
   "updated": "2026-06-01T19:12:00.000000+00:00",
-  "to": "https://vultron.example/cases/1/participants",
+  "to": [
+    "https://vultron.example/case-actors/vendorco-case-actor"
+  ],
   "actor": "https://vultron.example/organizations/vendorco",
   "object": {
     "type": "Invite",
@@ -53,6 +55,6 @@
     "verificationMethod": "https://vultron.example/organizations/vendorco#main-key",
     "proofPurpose": "assertionMethod",
     "created": "2026-06-01T19:12:00.000000+00:00",
-    "proofValue": "z2VVRHnYdcCD2ssk48FypCxc21MvSGVou7kaSBDjWpzkCrS1VJLvezaFCbEtaph2iB8Xxo6admHrfpXw4p8z8atQi"
+    "proofValue": "zFkyarPiLUa9jHjZvqmYuvepnVewnfmzN7mBFGLGeMNsC1B5eioMNUvNL2YTUtB5V1xK2N1Y9dwceK2HHDzDQH8u"
   }
 }
