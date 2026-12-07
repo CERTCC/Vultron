@@ -21,11 +21,14 @@ same time, so the check takes as long as the slower one.
 from __future__ import annotations
 
 from concurrent.futures import ThreadPoolExecutor
-from pathlib import Path
 from typing import Literal, Self
 
 from pydantic import BaseModel, ConfigDict, ValidationError, model_validator
 
+from vultron.metadata.planning.ask_check.main_tree import (
+    MainTreeError,
+    MainTreeSource,
+)
 from vultron.metadata.planning.ask_check.model_call import (
     DEFAULT_TIMEOUT_SECONDS,
     ModelCall,
@@ -145,23 +148,30 @@ def run_premise_checker(
     text: str,
     kind: ItemKind,
     model_call: ModelCall,
-    repo_root: Path,
+    main_tree: MainTreeSource,
     *,
     timeout: float = DEFAULT_TIMEOUT_SECONDS,
 ) -> ReaderOutcome:
-    """Check each factual claim in ``text`` against the repository at ``repo_root``."""
-    request = ModelRequest(
-        system=PREMISE_CHECKER_SYSTEM,
-        prompt=premise_checker_prompt(text, kind),
-        schema=PREMISE_CHECKER_SCHEMA,
-        tools=PREMISE_CHECKER_TOOLS,
-        cwd=repo_root,
-        timeout=timeout,
-    )
+    """Check each factual claim in ``text`` against a snapshot of ``main``.
+
+    The reader runs in the directory ``main_tree`` makes, never in a working
+    tree, so a checkout behind ``main`` cannot make a true premise look
+    false (#6866). A snapshot that cannot be made fails the reader.
+    """
     try:
-        answer = model_call(request)
+        with main_tree() as tree:
+            request = ModelRequest(
+                system=PREMISE_CHECKER_SYSTEM,
+                prompt=premise_checker_prompt(text, kind, tree.revision),
+                schema=PREMISE_CHECKER_SCHEMA,
+                tools=PREMISE_CHECKER_TOOLS,
+                cwd=tree.path,
+                timeout=timeout,
+            )
+            answer = model_call(request)
+            warning = tree.warning
         parsed = _PremiseAnswer.model_validate(answer.data)
-    except (ModelCallError, ValidationError) as exc:
+    except (MainTreeError, ModelCallError, ValidationError) as exc:
         return _failed(ReaderName.PREMISE_CHECKER, exc)
     return ReaderOutcome(
         reader=ReaderName.PREMISE_CHECKER,
@@ -175,6 +185,7 @@ def run_premise_checker(
             for claim in parsed.claims
             if claim.status in _BLOCKING_STATUS
         ),
+        warning=warning,
         models=answer.models,
     )
 
@@ -184,7 +195,7 @@ def check_text(
     kind: ItemKind,
     *,
     model_call: ModelCall,
-    repo_root: Path,
+    main_tree: MainTreeSource,
     timeout: float = DEFAULT_TIMEOUT_SECONDS,
 ) -> CheckReport:
     """Run the cold reader and the premise checker on ``text`` at the same time.
@@ -203,7 +214,7 @@ def check_text(
             text,
             kind,
             model_call,
-            repo_root,
+            main_tree,
             timeout=timeout,
         )
         return CheckReport(

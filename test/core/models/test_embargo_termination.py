@@ -62,14 +62,12 @@ def test_end_time_reached_is_a_cause_kind_like_the_others() -> None:
 def test_a_termination_declares_no_separate_reason() -> None:
     """The END_TIME_REACHED/EARLY what is folded into the cause (ADR-0203).
 
-    Beside the cause it holds only the causing act and the human reason
-    (ADR-0202).
+    Beside the cause it holds only the human reason (ADR-0202).  It names
+    no act: the ledgered ``Update`` that carries it is what ended the
+    embargo, and that ``Update``'s ``inReplyTo`` names its cause
+    (RF-08-005).
     """
-    assert set(EmbargoTermination.model_fields) == {
-        "cause",
-        "caused_by",
-        "summary",
-    }
+    assert set(EmbargoTermination.model_fields) == {"cause", "summary"}
     with pytest.raises(ValidationError, match="reason"):
         EmbargoTermination.model_validate(
             {"reason": "EARLY", "cause": {"kind": "OTHER"}}
@@ -119,7 +117,6 @@ def test_a_threat_cause_refuses_empty_repeated_or_unordered_signals(
             EmbargoTermination.threat([ThreatSignal.X]),
             {
                 "cause": {"kind": "THREAT_SIGNAL", "signals": ["X"]},
-                "causedBy": None,
                 "summary": None,
             },
         ),
@@ -127,24 +124,21 @@ def test_a_threat_cause_refuses_empty_repeated_or_unordered_signals(
             EmbargoTermination.end_time_reached(),
             {
                 "cause": {"kind": "END_TIME_REACHED"},
-                "causedBy": None,
                 "summary": None,
             },
         ),
         (
             EmbargoTermination(
                 cause=OtherCause(),
-                caused_by="https://example.org/acts/1",
                 summary="The vendor shipped early.",
             ),
             {
                 "cause": {"kind": "OTHER"},
-                "causedBy": "https://example.org/acts/1",
                 "summary": "The vendor shipped early.",
             },
         ),
     ],
-    ids=["threat", "end-time", "other-with-act-and-reason"],
+    ids=["threat", "end-time", "other-with-reason"],
 )
 def test_the_termination_round_trips_through_its_wire_spelling(
     termination: EmbargoTermination,
@@ -165,16 +159,10 @@ def test_a_stored_termination_requires_its_cause() -> None:
         EmbargoTermination.model_validate({"cause": None})
 
 
-_ACT = "https://example.org/activities/ends"
-_OTHER_ACT = "https://example.org/activities/ended-before"
-
-
 @pytest.mark.spec("EMB-13-010")
 @pytest.mark.parametrize("kind", list(TerminationCauseKind))
-def test_stated_names_the_act_and_the_default_reason(
-    kind: TerminationCauseKind,
-) -> None:
-    """The sender states its Update as causedBy and the kind's reason."""
+def test_stated_gives_the_default_reason(kind: TerminationCauseKind) -> None:
+    """The termination as every node stores it gives the kind's reason."""
     cause = {
         TerminationCauseKind.END_TIME_REACHED: EndTimeReachedCause(),
         TerminationCauseKind.THREAT_SIGNAL: ThreatSignalCause(
@@ -187,44 +175,26 @@ def test_stated_names_the_act_and_the_default_reason(
         TerminationCauseKind.OTHER: OtherCause(),
     }[kind]
 
-    stated = EmbargoTermination(cause=cause).stated(_ACT)
-
-    assert stated.cause == cause
-    assert stated.caused_by == _ACT
-    assert stated.summary == DEFAULT_TERMINATION_SUMMARY[kind]
-
-
-@pytest.mark.spec("EMB-13-010")
-def test_stated_keeps_a_given_act_and_reason() -> None:
-    given = EmbargoTermination(
-        cause=OtherCause(), caused_by=_OTHER_ACT, summary="The vendor left."
-    )
-
-    assert given.stated(_ACT) == given
-
-
-@pytest.mark.spec("EMB-13-010")
-def test_ledgered_names_the_update_and_the_default_reason() -> None:
-    """The ledgered Update is causedBy, and a missing reason is defaulted."""
-    filled = EmbargoTermination.other().ledgered(_ACT)
-
-    assert filled == EmbargoTermination(
-        cause=OtherCause(),
-        caused_by=_ACT,
-        summary=DEFAULT_TERMINATION_SUMMARY[TerminationCauseKind.OTHER],
+    assert EmbargoTermination(cause=cause).stated() == EmbargoTermination(
+        cause=cause, summary=DEFAULT_TERMINATION_SUMMARY[kind]
     )
 
 
 @pytest.mark.spec("EMB-13-010")
-def test_ledgered_overrides_a_named_act_and_keeps_a_given_reason() -> None:
-    """``causedBy`` is the ledgered Update whatever act the sender named."""
-    given = EmbargoTermination(
-        cause=FixDeployedCause(), caused_by=_OTHER_ACT, summary="Out."
-    )
+def test_stated_keeps_a_given_reason() -> None:
+    given = EmbargoTermination(cause=OtherCause(), summary="The vendor left.")
 
-    assert given.ledgered(_ACT) == EmbargoTermination(
-        cause=FixDeployedCause(), caused_by=_ACT, summary="Out."
-    )
+    assert given.stated() == given
+
+
+@pytest.mark.spec("EMB-13-010")
+def test_a_termination_naming_an_act_is_refused() -> None:
+    """The retired ``causedBy`` is refused, never read (ADR-0175): the act
+    that caused an end is its ``Update``'s ``inReplyTo`` (RF-08-005)."""
+    with pytest.raises(ValidationError, match="causedBy"):
+        EmbargoTermination.model_validate(
+            {"cause": {"kind": "OTHER"}, "causedBy": "urn:uuid:an-act"}
+        )
 
 
 @pytest.mark.spec("EMB-13-014")
@@ -240,11 +210,10 @@ def test_a_participant_asks_other_for_a_threat_signal() -> None:
     assert EmbargoTermination(cause=cause).participant_cause == cause
 
 
-@pytest.mark.parametrize("field", ["causedBy", "summary"])
-def test_a_termination_refuses_a_blank_act_or_reason(field: str) -> None:
+def test_a_termination_refuses_a_blank_reason() -> None:
     with pytest.raises(ValidationError):
         EmbargoTermination.model_validate(
-            {"cause": {"kind": "OTHER"}, field: ""}
+            {"cause": {"kind": "OTHER"}, "summary": ""}
         )
 
 

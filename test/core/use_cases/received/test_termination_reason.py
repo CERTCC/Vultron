@@ -224,10 +224,8 @@ def test_case_manager_records_an_early_termination_as_early(
     assert result.disposition is HandlerDisposition.APPLIED
     ended = cast(VulnerabilityCase, dl.read(case.id_))
     assert ended.em_state is EM.EXITED
-    # Stored as the owner's Update states it, naming it (EMB-13-010).
-    assert ended.embargo_termination == EmbargoTermination.other().stated(
-        activity.id_
-    )
+    # Stored as the owner's Update states it (EMB-13-010).
+    assert ended.embargo_termination == EmbargoTermination.other().stated()
 
 
 @pytest.mark.spec("EMB-13-003")
@@ -255,16 +253,14 @@ def test_case_manager_records_an_end_time_termination_after_the_end_time(
     assert recorded is not None
     assert recorded.cause == EndTimeReachedCause()
     # Past the end time, the CASE_MANAGER's own end-time check ends the
-    # embargo first, so its termination names the CASE_MANAGER's Update.
-    # The received Update is ledgered too, as the owner's own message
-    # (EMB-13-003); the termination names the other one.
-    (own,) = [
+    # embargo first, with an Update of its own.  The received Update is
+    # ledgered too, as the owner's own message (EMB-13-003).
+    (_own,) = [
         e
         for e in _ledger(dl, case.id_)
         if e.semantic_type == MessageSemantics.TERMINATE_EMBARGO_ON_CASE.value
         and e.log_object_id != activity.id_
     ]
-    assert recorded.caused_by == own.log_object_id
 
 
 @pytest.mark.spec("EMB-13-003")
@@ -395,10 +391,10 @@ def test_replica_replay_records_the_end_time_the_update_carries() -> None:
 
     assert status == Status.SUCCESS
     ended = cast(VulnerabilityCase, dl.read(case.id_))
-    # The replica names the ledgered Update as causedBy, as the
-    # CASE_MANAGER does (EMB-13-010).
+    # The replica stores the termination as the CASE_MANAGER does
+    # (EMB-13-010).
     assert ended.embargo_termination == (
-        EmbargoTermination.end_time_reached().ledgered(_update_id(case.id_))
+        EmbargoTermination.end_time_reached().stated()
     )
 
 
@@ -455,9 +451,10 @@ def test_replica_replay_copies_the_cause_the_entry_carries() -> None:
 
     assert status == Status.SUCCESS
     ended = cast(VulnerabilityCase, dl.read(case.id_))
-    assert ended.embargo_termination == EmbargoTermination.threat(
-        [ThreatSignal.X]
-    ).ledgered(_update_id(case.id_))
+    assert (
+        ended.embargo_termination
+        == EmbargoTermination.threat([ThreatSignal.X]).stated()
+    )
 
 
 @pytest.mark.spec("EMB-13-005")

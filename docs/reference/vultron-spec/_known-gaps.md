@@ -288,6 +288,24 @@ print(requirement_callout(
 ))
 ```
 
+### Tracked by [#7052](https://github.com/CERTCC/Vultron/issues/7052)
+
+```python exec="true" idprefix=""
+from vultron.metadata.specs.docs_render import requirement_callout
+print(requirement_callout(
+    "MV-05-001",
+))
+```
+
+### Tracked by [#7054](https://github.com/CERTCC/Vultron/issues/7054)
+
+```python exec="true" idprefix=""
+from vultron.metadata.specs.docs_render import requirement_callout
+print(requirement_callout(
+    "MV-05-002",
+))
+```
+
 ## Requirements a test shows `main` meets only in part
 
 Each requirement below has tests that pass and at least one test that is held by a strict expected failure (`xfail`) or a skip.
@@ -346,6 +364,29 @@ print(requirement_callout(
 from vultron.metadata.specs.docs_render import requirement_callout
 print(requirement_callout(
     "SYNC-08-004",
+))
+```
+
+### Tracked by [#7048](https://github.com/CERTCC/Vultron/issues/7048)
+
+```python exec="true" idprefix=""
+from vultron.metadata.specs.docs_render import requirement_callout
+print(requirement_callout(
+    "DUR-02-001",
+    "DUR-02-002",
+    "DUR-04-001",
+    "DUR-04-002",
+    "DUR-04-003",
+    "DUR-04-004",
+))
+```
+
+### Tracked by [#7055](https://github.com/CERTCC/Vultron/issues/7055)
+
+```python exec="true" idprefix=""
+from vultron.metadata.specs.docs_render import requirement_callout
+print(requirement_callout(
+    "PCR-03-002",
 ))
 ```
 
@@ -520,15 +561,7 @@ print(requirement_callout(
 ```python exec="true" idprefix=""
 from vultron.metadata.specs.docs_render import requirement_callout
 print(requirement_callout(
-    "AKM-01-002",
-    "AKM-02-001",
-    "MV-03-001",
     "MV-04-002",
-    "MV-05-002",
-    "VAM-01-008",
-    "VAM-03-003",
-    "VAM-03-004",
-    "VAM-03-005",
     "VM-09-001",
 ))
 ```
@@ -547,21 +580,9 @@ print(requirement_callout(
     "CSB-11-001",
     "CSB-12-003",
     "CSB-14-004",
-    "DUR-01-001",
-    "DUR-01-003",
-    "DUR-02-001",
-    "DUR-02-002",
     "DUR-03-001",
     "DUR-03-002",
     "DUR-03-003",
-    "DUR-04-001",
-    "DUR-04-002",
-    "DUR-04-003",
-    "DUR-04-004",
-    "DUR-06-001",
-    "DUR-06-002",
-    "DUR-06-003",
-    "DUR-07-001",
     "DUR-07-002",
     "EMB-01-004",
     "EMB-01-005",
@@ -630,16 +651,6 @@ print(requirement_callout(
     "CLP-02-007",
     "CLP-04-005",
     "CLP-06-001",
-    "PCR-01-001",
-    "PCR-03-002",
-    "PCR-03-003",
-    "PCR-04-002",
-    "PCR-04-003",
-    "PCR-05-001",
-    "PCR-06-001",
-    "PCR-06-003",
-    "PCR-08-002",
-    "PCR-08-014",
     "SYNC-06-001",
     "SYNC-10-003",
 ))
@@ -650,14 +661,9 @@ print(requirement_callout(
 ```python exec="true" idprefix=""
 from vultron.metadata.specs.docs_render import requirement_callout
 print(requirement_callout(
-    "EDF-03-004",
-    "HP-00-001",
-    "HP-00-002",
     "RF-03-002",
     "RF-04-002",
     "RF-05-001",
-    "RF-06-002",
-    "RF-09-001",
 ))
 ```
 
@@ -667,17 +673,5 @@ print(requirement_callout(
 from vultron.metadata.specs.docs_render import requirement_callout
 print(requirement_callout(
     "ENC-02-001",
-    "IE-11-002",
-))
-```
-
-### Inherited Requirements
-
-```python exec="true" idprefix=""
-from vultron.metadata.specs.docs_render import requirement_callout
-print(requirement_callout(
-    "MV-05-001",
-    "OID-01-002",
-    "RF-06-001",
 ))
 ```

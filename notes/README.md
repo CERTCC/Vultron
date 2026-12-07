@@ -92,8 +92,8 @@ These describe unbuilt work. Each one ends when the issues it tracks close.
 - **`embargo-ending-basis.md`** · `plan`
   A public-state claim states who made it public; measures of breaches and of an
   embargo outliving P, X or A (ADR-0226).
-  **Load when**: building the status basis, the teardown's caused-by link, the
-  embargo-ending measures, or a demo's publish step.
+  **Load when**: building the status basis, the embargo-ending measures, or a
+  demo's publish step.
 - **`embargo-terms.md`** · `plan`
   Marking the Case Owner's decision on an embargo proposal, and each proposal,
   by its terms when it is made: the marks table, `VF` as "every fix ready", the

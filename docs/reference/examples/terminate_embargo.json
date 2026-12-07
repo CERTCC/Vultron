@@ -32,7 +32,6 @@
       "cause": {
         "kind": "FIX_DEPLOYED"
       },
-      "causedBy": "urn:uuid:4a6c1e39-2a7a-493c-8d53-3330b3ae1c1e",
       "summary": "The embargo ended early: the fix is deployed."
     },
     "@context": [
@@ -47,7 +46,7 @@
       "verificationMethod": "https://vultron.example/organizations/vendorco#main-key",
       "proofPurpose": "assertionMethod",
       "created": "2026-06-01T19:12:00.000000+00:00",
-      "proofValue": "z33DyRoN22TbvTYjy3TEhhL6QGSFcMdJg4KDTBxJiDqrc9Q31C4jW35dcEoKC6wT3GETyRbR76K3XzMyjrr64VT9a"
+      "proofValue": "z3YrQRKCTE1nfmhoz7Mvaa37sSuVc8SfpjiHvPfdgAqRebvJLZNYtQcExX5fmFC9GDhGGCiMHNP654EvRPoDsG5P8"
     }
   },
   "proof": {
@@ -61,6 +60,6 @@
     "verificationMethod": "https://vultron.example/organizations/vendorco#main-key",
     "proofPurpose": "assertionMethod",
     "created": "2026-06-01T19:12:00.000000+00:00",
-    "proofValue": "z5HQtWPzd6DCTMLrzmjrDExZSWkP4Aa4qw2DKpUSWDak8QutFJPusbLFAxyNWiV3w5Rr8U5fBjQW3QUWwHpNTXDvn"
+    "proofValue": "zFdhGSCC8YPoEUxfN87Sx2nejhYgbRBQJSPiy7kqBywqFkjYWm1MooG7AmHXvCTB58oqQ4S5rynMMsJDjtjzkxEM"
   }
 }

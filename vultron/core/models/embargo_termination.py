@@ -30,13 +30,14 @@ cause but :class:`EndTimeReachedCause` ends an embargo before its end time.
 The termination is stored on the terminated embargo itself (ADR-0202), and
 the ``Update(EmbargoEvent{status: TERMINATED})`` that ends it carries it
 inline, its cause required, so an end that names no cause is refused at the
-parse edge (EMB-13-005, EMB-13-012, ADR-0203).  The sender states the
-termination's ``causedBy`` (the ``Update`` itself) and ``summary``
-(:meth:`EmbargoTermination.stated`); a node recording the ledgered
-``Update`` stores its termination naming that ``Update`` as ``causedBy``
-(:meth:`EmbargoTermination.ledgered`), and a paused signatory's direct
-notice carries the termination the CASE_MANAGER stored, so every node
-stores the same termination (EMB-13-010).  A replica copies the termination from
+parse edge (EMB-13-005, EMB-13-012, ADR-0203).  The termination names no
+act: the ``Update`` that carries it is what ended the embargo, and that
+``Update`` names its own cause in ``inReplyTo`` (RF-08-005, EMB-13-010).
+The sender states the termination's ``summary``
+(:meth:`EmbargoTermination.stated`), every node recording the ledgered
+``Update`` stores it so stated, and a paused signatory's direct notice
+carries the termination the CASE_MANAGER stored, so every node stores the
+same termination (EMB-13-010).  A replica copies the termination from
 the ledger entry and never works a cause out itself.
 
 :func:`end_time_violations` is the end-time rule every node applies before
@@ -277,9 +278,10 @@ class EmbargoTermination(ValidatedAssignmentMixin, BaseModel):
     """How one embargo ended, stored on the embargo (ADR-0202, ADR-0203).
 
     ``cause`` is required: end time reached is a cause like the others.
-    ``caused_by`` is the id of the act that caused the end, the ledgered
-    ``Update(EmbargoEvent{status: TERMINATED})``, and ``summary`` the human
-    reason, when given (EMB-13-010).
+    ``summary`` is the human reason, when given.  It names no act: the
+    ledgered ``Update(EmbargoEvent{status: TERMINATED})`` that carries it
+    ended the embargo, and that ``Update``'s ``inReplyTo`` names its cause
+    (RF-08-005, EMB-13-010).
     """
 
     model_config = _FROZEN
@@ -293,13 +295,6 @@ class EmbargoTermination(ValidatedAssignmentMixin, BaseModel):
             PropertyValueKind.PLAIN,
         ),
     )
-    caused_by: NonEmptyString | None = Field(
-        default=None,
-        json_schema_extra=vultron_property(
-            "The id of the act that caused an embargo to end, when known",
-            PropertyValueKind.IRI,
-        ),
-    )
     #: The human reason the embargo ended, when one is given (ADR-0203).
     summary: NonEmptyString | None = None
 
@@ -308,35 +303,17 @@ class EmbargoTermination(ValidatedAssignmentMixin, BaseModel):
         """Whether the embargo ended at its end time, not early."""
         return self.cause.kind == TerminationCauseKind.END_TIME_REACHED
 
-    def stated(self, act_id: str) -> EmbargoTermination:
-        """This termination as the ``Update`` *act_id* that ends the embargo states it.
+    def stated(self) -> EmbargoTermination:
+        """This termination as every node stores it.
 
-        The sender's side: ``causedBy`` names the act, unless this names
-        one already, and ``summary`` gives the cause kind's default reason
+        ``summary`` gives the cause kind's default reason
         (:data:`DEFAULT_TERMINATION_SUMMARY`) unless this gives one.  The
-        sender stores what it sends, so every node stores the same
+        sender stores what it sends and every receiver stores what the
+        ledgered ``Update`` carries, so every node stores the same
         termination (EMB-13-010).
         """
         return type(self)(
             cause=self.cause,
-            caused_by=self.caused_by or act_id,
-            summary=self.summary
-            or DEFAULT_TERMINATION_SUMMARY[self.cause.kind],
-        )
-
-    def ledgered(self, act_id: str) -> EmbargoTermination:
-        """This termination as the ledgered ``Update`` *act_id* records it.
-
-        The receiver's side, for the ``Update`` the ledger holds: the
-        CASE_MANAGER admitting the Case Owner's ``Update``, and a replica
-        copying the entry.  ``causedBy`` is that ``Update``, whatever act the
-        sender named, and ``summary`` is the one given, else the cause
-        kind's default reason, as :meth:`stated` gives it.  Every node that
-        records the entry so stores the same termination (EMB-13-010).
-        """
-        return type(self)(
-            cause=self.cause,
-            caused_by=act_id,
             summary=self.summary
             or DEFAULT_TERMINATION_SUMMARY[self.cause.kind],
         )

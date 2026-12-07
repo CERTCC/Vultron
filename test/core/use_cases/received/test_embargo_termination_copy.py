@@ -359,7 +359,6 @@ class TestReplicaCopiesTheTermination:
         assert recorded is not None
         assert recorded.cause == OtherCause()
         # Stored as its committed Update states it (EMB-13-010).
-        assert recorded.caused_by is not None
         assert recorded.summary
         self._replay_and_compare(net)
 
@@ -373,7 +372,6 @@ class TestReplicaCopiesTheTermination:
         recorded = net.case(MANAGER).embargo_termination
         assert recorded is not None
         assert recorded.cause == EndTimeReachedCause()
-        assert recorded.caused_by is not None
         assert recorded.summary
         self._replay_and_compare(net)
 
