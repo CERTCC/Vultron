@@ -16,7 +16,7 @@
 (so the check cannot trigger itself), no ``CLAUDE.md``, no auto-memory and no
 session history. The cold reader gets no tools and runs in an empty temporary
 directory, so the item's text is all it sees. The premise checker gets the
-read-only file tools and runs in the repository root.
+read-only file tools and runs in a snapshot of ``origin/main``.
 
 The model is the ``opus`` alias. It resolved to ``us.anthropic.claude-opus-5-5``
 when #6836 was built; every answer reports the model ids that served it

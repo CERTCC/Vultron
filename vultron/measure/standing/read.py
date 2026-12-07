@@ -23,6 +23,7 @@ counts from :func:`~vultron.measure.preferences.path_preferences`.
 from __future__ import annotations
 
 import logging
+from datetime import timedelta
 
 from vultron.core.states.cs_invariants import CSEvent
 from vultron.core.states.rm import RM
@@ -40,7 +41,10 @@ from vultron.measure.history import (
     derive_case,
 )
 from vultron.measure.ledger import CaseLedger
-from vultron.measure.preferences import path_preferences
+from vultron.measure.preferences import (
+    EMBARGO_OUTLIVE_ALLOWANCE,
+    path_preferences,
+)
 from vultron.measure.scoring import CaseScoreSummary, score_case
 from vultron.measure.sequences import (
     UnprojectableParticipant,
@@ -216,6 +220,7 @@ def case_standing(
     unobservable: frozenset[CSEvent] = frozenset(),
     *,
     derived: tuple[CaseEventHistory, ReachedState] | None = None,
+    outlive_allowance: timedelta = EMBARGO_OUTLIVE_ALLOWANCE,
 ) -> StandingRecord:
     """Where the case *ledger* records stands at its last entry.
 
@@ -228,6 +233,11 @@ def case_standing(
             reason instead of a number (CRD-02-005).
         derived: :func:`~vultron.measure.history.derive_case` of *ledger*,
             when the caller has walked it already; walked here otherwise.
+        outlive_allowance: The time after the first report of public
+            awareness, a public exploit or observed attacks within which an
+            embargo in force must end to meet the outlive goal; the protocol
+            default is :data:`~vultron.measure.preferences.EMBARGO_OUTLIVE_ALLOWANCE`
+            (CEH-08-002).
 
     Returns:
         Each participant's states, the desiderata each vendor's case has met,
@@ -268,5 +278,7 @@ def case_standing(
             for p in participants
             for option in _options_of(p)
         ],
-        path_preferences=path_preferences(history),
+        path_preferences=path_preferences(
+            history, outlive_allowance=outlive_allowance
+        ),
     )

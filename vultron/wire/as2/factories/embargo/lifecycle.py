@@ -38,7 +38,6 @@ from vultron.wire.as2.vocab.base.objects.activities.transitive import (
     as_Leave,
     as_Update,
 )
-from vultron.wire.as2.vocab.base.utils import generate_new_id
 from vultron.wire.as2.vocab.objects.embargo_event import (
     as_EmbargoEvent,
 )
@@ -223,16 +222,16 @@ def terminate_embargo_activity(
     The embargo is carried with its terms as given, its ``status`` set to
     ``TERMINATED`` and *termination* as this ``Update`` states it
     (:meth:`~vultron.core.models.embargo_termination.EmbargoTermination.stated`):
-    its cause, ``END_TIME_REACHED`` included, ``causedBy`` naming this
-    ``Update`` unless *termination* names another act, and ``summary``
-    giving the cause kind's default reason unless *termination* gives one
-    (EMB-13-010).  The ``Update``'s id is minted here, or taken from an
-    ``id_`` argument, so the termination can name it.
+    its cause, ``END_TIME_REACHED`` included, and ``summary`` giving the
+    cause kind's default reason unless *termination* gives one
+    (EMB-13-010).  The termination names no act: this ``Update`` is what
+    ended the embargo, and its ``inReplyTo`` names the act that caused it
+    (RF-08-005).
 
     Args:
         embargo: The ``as_EmbargoEvent`` that ends, carried inline.
-        termination: How it ends: its cause, and the act and reason when
-            the caller knows them.
+        termination: How it ends: its cause, and the reason when the
+            caller gives one.
         context: The ``VulnerabilityCase`` (or its URI) the embargo is on.
         **kwargs: Optional AS2 fields forwarded to the constructor
             (e.g. ``actor``, ``to``, ``in_reply_to``).
@@ -243,13 +242,11 @@ def terminate_embargo_activity(
     Raises:
         VultronActivityConstructionError: If Pydantic validation fails.
     """
-    activity_id = kwargs.pop("id_", None) or generate_new_id()
     return build_activity(
         "terminate_embargo_activity",
         _TerminateEmbargoActivity,
         at,
         lambda: {
-            "id_": activity_id,
             # Validated first, so an argument that is no embargo is
             # reported as a construction failure (AF-04-001).
             "object_": as_EmbargoEvent.model_validate(
@@ -257,7 +254,7 @@ def terminate_embargo_activity(
             ).with_register_state(
                 EmbargoRegisterStatus.TERMINATED,
                 replaces=embargo.replaces,
-                termination=termination.stated(activity_id),
+                termination=termination.stated(),
             ),
             "context": case_target_ref(context),
             **kwargs,

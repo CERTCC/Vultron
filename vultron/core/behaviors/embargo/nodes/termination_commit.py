@@ -29,8 +29,7 @@ copy model (ADR-0124, #4294):
    trial-applies the ``TERMINATE`` step through the one apply function,
    commits the ``Update(EmbargoEvent{status: TERMINATED})`` entry that
    carries it (ADR-0203), and only then saves the result.  The termination
-   it stores is the one the ``Update`` states, its ``causedBy`` naming the
-   ``Update`` and its ``summary`` set
+   it stores is the one the ``Update`` states, its ``summary`` set
    (:meth:`~vultron.core.models.embargo_termination.EmbargoTermination.stated`),
    so a replica copying the entry stores the same one (EMB-13-010).
 
@@ -170,18 +169,18 @@ class CommitAndApplyEmbargoTerminationNode(
     ) -> None:
         """Commit the built ``Update`` *activity_id*, then apply its step.
 
-        The step's termination is stored as the ``Update`` states it, naming
-        *activity_id* as ``causedBy`` (EMB-13-010).  The helper repeats the
-        trial on a fresh read, so a case changed since the decision is still
-        refused before the commit.  A commit that fails raises past this: it
-        is not a refusal (BT-14-001), and nothing has been written by then.
+        The step's termination is stored as the ``Update`` states it
+        (EMB-13-010).  The helper repeats the trial on a fresh read, so a
+        case changed since the decision is still refused before the commit.
+        A commit that fails raises past this: it is not a refusal
+        (BT-14-001), and nothing has been written by then.
         """
         assert self._step is not None  # decided before the commit runs
         recorded = cast(EmbargoTermination, self._step.termination)
         stated = RegisterStep(
             kind=self._step.kind,
             embargo=self._step.embargo,
-            termination=recorded.stated(activity_id),
+            termination=recorded.stated(),
         )
         self._applied = commit_and_apply_embargo_entries(
             cast(CasePersistence, self.datalayer),

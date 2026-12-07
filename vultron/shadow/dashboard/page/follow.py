@@ -22,6 +22,8 @@ state, shows a refusal above it, and marks it once the follow ends
 
 from __future__ import annotations
 
+from datetime import timedelta
+
 import streamlit as st
 
 from vultron.core.models.case_reading import CaseReading
@@ -58,7 +60,12 @@ NO_ENTRY_NOTE = (
 HEARTBEAT_KEY = "follow_heartbeats"
 
 
-def _follow(follower: CaseFollower, case_id: str, case_log: CaseLog) -> None:
+def _follow(
+    follower: CaseFollower,
+    case_id: str,
+    case_log: CaseLog,
+    outlive_allowance: timedelta,
+) -> None:
     """Show *case_id*'s standing anew after each reading the follow yields.
 
     The script runs for as long as the follow does.  Each accepted reading
@@ -66,7 +73,8 @@ def _follow(follower: CaseFollower, case_id: str, case_log: CaseLog) -> None:
     above the last accepted reading, which stays; once the follow ends, the
     reading is marked as no longer live (SHD-04-005).  A rerun of the page
     for the same case shows the kept reading until the follow's replay
-    reaches it, so the standing never steps back.
+    reaches it, so the standing never steps back.  Each reading's outlive
+    goal is judged against *outlive_allowance* (CEH-08-006).
     """
     notice = st.empty()
     problem = st.empty()
@@ -79,7 +87,9 @@ def _follow(follower: CaseFollower, case_id: str, case_log: CaseLog) -> None:
         case_log.withhold(kept_reading)
         notice.info(RECONNECTING_NOTE)
         with body.container():
-            _show_reading(kept_reading, case_id)
+            _show_reading(
+                kept_reading, case_id, outlive_allowance=outlive_allowance
+            )
     else:
         st.session_state.pop(LAST_READING_KEY, None)
         notice.info(WAITING_NOTE)
@@ -113,7 +123,9 @@ def _follow(follower: CaseFollower, case_id: str, case_log: CaseLog) -> None:
             problem.empty()
             refused = False
             with body.container():
-                _show_reading(item, case_id, draws)
+                _show_reading(
+                    item, case_id, draws, outlive_allowance=outlive_allowance
+                )
             draws += 1
         else:
             refused = True
