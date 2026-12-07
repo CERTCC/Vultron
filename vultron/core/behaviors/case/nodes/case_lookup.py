@@ -314,6 +314,21 @@ class CaseIdInputPortMixin:
         if isinstance(value, str) and value:
             self._case_id = value
 
+    def _peek_case(self) -> VulnerabilityCase | None:
+        """The case on ``/case_id`` if the store holds it; logs nothing.
+
+        For a guard that only decides whether a write runs: when it cannot
+        read the case it answers "not skipped", and the write that follows,
+        a Regime 1 node, reports what is missing once (``require_case``,
+        ADR-0087).  Reporting it in the guard as well logs one anomaly
+        twice.
+        """
+        datalayer = getattr(self, "datalayer", None)
+        if datalayer is None or self._case_id is None:
+            return None
+        case = datalayer.read_case(self._case_id)
+        return case if isinstance(case, VulnerabilityCase) else None
+
     def _resolve_case_id(self) -> str | None:
         """Return the blackboard ``case_id``, or ``None`` after logging why not.
 

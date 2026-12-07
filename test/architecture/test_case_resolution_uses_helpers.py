@@ -254,6 +254,14 @@ KNOWN_ALLOWLIST: frozenset[tuple[str, str]] = frozenset(
             "vultron/core/behaviors/embargo/proposal_index.py",
             "record_embargo_proposal_index",
         ),
+        # lenient — a write's skip guard: when it cannot read the case it
+        # answers "not skipped", and the Regime 1 write that follows reports
+        # the missing case once; reporting it in the guard too logged it twice
+        # (ADR-0087, #6553).
+        (
+            "vultron/core/behaviors/case/nodes/case_lookup.py",
+            "CaseIdInputPortMixin._peek_case",
+        ),
         # lenient — sender-verification gate: a missing/unseeded case is the
         # bootstrap window and MUST pass through (SUCCESS) rather than FAIL, so
         # it reads leniently instead of via Regime 1 _require_case. Authority is
