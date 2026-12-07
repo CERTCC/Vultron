@@ -124,7 +124,7 @@ def test_the_page_states_each_rules_results_and_flags_disagreements() -> None:
     assert flagged
     assert all(r[3].startswith("⚠️") for r in flagged)
     assert any("blind spot #6492" in r[3] for r in flagged)
-    unclaimed = _rows(text, "Unclaimed moves")
+    unclaimed = _rows(text, "Unclaimed options")
     assert [r[0] for r in unclaimed] == [
         f"`{u.move}`" for u in report.unclaimed
     ]

@@ -1119,7 +1119,7 @@ groups:
       `test/measure/sequences/test_project.py::test_public_awareness_recorded_after_publication_is_placed_at_the_exploit`
       and
       `test/measure/sequences/test_project.py::test_an_exploit_with_no_public_awareness_recorded_implies_it`
-      assert each move and the implied event;
+      assert each reordering and the implied event;
       `test/measure/sequences/test_project.py::test_every_recorded_order_projects_a_valid_prefix`
       asserts every one-vendor recorded order projects;
       `test/measure/sequences/test_model.py::test_a_misplaced_event_is_refused` asserts
