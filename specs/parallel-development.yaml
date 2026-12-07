@@ -146,8 +146,9 @@ groups:
           moving it to a separate Epic, or with the `needs-info` hold
           (PAD-16-004).
         verification: >-
-          Inspection: `sync-epic-schedules.sh` reports no open descendant of a
-          scheduled Epic below its Epic's tier.
+          Inspection: a dry run of `sync-epic-schedules.sh --tiers "Focus Now
+          Next Later"` prints no line, so no open descendant of an Epic at one
+          of those tiers carries a `Schedule` that differs from its Epic's.
         relationships:
         - rel_type: derives_from
           spec_id: PAD-03-001

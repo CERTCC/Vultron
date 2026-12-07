@@ -381,8 +381,8 @@ groups:
       Every non-Epic issue on GitHub Project #24 SHOULD be wired to the Epic it
       belongs to as a sub-issue.
     rationale: >-
-      Only Epics carry a `Schedule` tier (PD-06-004), so a non-Epic issue gets its
-      priority from its Epic. An issue that is not a sub-issue of an Epic has no
+      The Epic's `Schedule` tier is the authority (PD-06-004, PAD-02-042), so a
+      non-Epic issue gets its priority from its Epic. An issue that is not a sub-issue of an Epic has no
       priority that a reader can trace, and nobody can tell which theme it advances.
       PAD-01-007 makes the wiring mandatory for every open non-Epic issue.
 - id: PD-09
