@@ -51,11 +51,9 @@ from vultron.core.behaviors.case.stub_invite_lifetime import (
     recorded_stub_invites,
 )
 from vultron.core.behaviors.inbox import InboxOutcome, process_payload
+from vultron.core.models._helpers import _as_id
 from vultron.core.models.received_activity_record import (
     ReceivedActivityRecord,
-)
-from vultron.core.services.case_replica_seeding import (
-    find_case_create_sent_by,
 )
 from vultron.wire.as2.factories import rm_invite_to_case_activity
 from vultron.wire.as2.vocab.base.objects.activities.base import as_Activity
@@ -208,15 +206,22 @@ def test_a_received_create_under_the_proposal_derived_id_is_not_one_sent(
 def test_a_received_create_whose_actor_names_the_receiver_is_not_one_sent(
     receiver_dl: SqliteDataLayer,
 ) -> None:
-    """``find_case_create_sent_by`` matches on the unsigned ``actor`` (#2841)."""
+    """A received ``Create`` naming the receiver as ``actor`` is not stored
+    under its id, so the reporter introduction, which reads its own
+    introduction by id, never takes it for one it sent (#2841)."""
     activity = _create_case(_RECEIVER_URI)
 
     _deliver(receiver_dl, activity)
 
     _assert_not_under_its_id(receiver_dl, activity.id_)
-    assert (
-        find_case_create_sent_by(receiver_dl, _RECEIVER_URI, _CASE_ID) is None
-    )
+    # The "did I send it" scan: no stored Create of the case names the
+    # receiver as its actor.
+    assert [
+        create
+        for create in receiver_dl.list_objects("Create")
+        if _as_id(getattr(create, "actor", None)) == _RECEIVER_URI
+        and _as_id(getattr(create, "object_", None)) == _CASE_ID
+    ] == []
 
 
 @pytest.mark.spec("DL-06-006", "CM-11-017")

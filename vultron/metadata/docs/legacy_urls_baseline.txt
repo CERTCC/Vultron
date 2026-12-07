@@ -240,6 +240,7 @@ adr/0228-mitigations-detections-and-published-fixes-are-case-facts-read-from-tag
 adr/0229-a-close-is-judged-against-the-closers-completion-events.md
 adr/0230-an-embargo-proposal-and-its-answer-are-judged-by-their-terms.md
 adr/0231-agents-queue-only-the-decisions-they-filled-in.md
+adr/0232-every-message-is-point-to-point.md
 adr/0233-each-model-compiles-its-validation-once-and-a-field-typed-as-it-reuses-that-code.md
 adr/_adr-template.md
 adr/archived/0015-create-case-at-report-receipt.md

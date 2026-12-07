@@ -516,12 +516,13 @@ BT-17-001). Ratchet:
 `test/architecture/test_embargo_trigger_writes_are_case_manager_gated.py`.
 
 - **As the CASE_MANAGER**: the `*EmbargoLifecycleNode` write runs `STRICT`, then
-  `CommitEmbargoDecisionNode` commits the decision's sealed blob and only then
-  queues it. Nothing is addressed to the manager itself (CLP-10-032): an
-  `Accept`/`Reject` is only committed, its own proposal is relayed as one Invite
-  per other participant, its teardown goes to every other participant
-  (EMB-19-003). `EmitCaseStatusUpdateNode` follows, because RSH-04-002 requires a
-  `CaseStatus` write after every EM mutation on a trigger path.
+  `CommitEmbargoDecisionNode` commits the decision's sealed blob, addressed to
+  nobody: every replica learns it from the ledger fan-out (ADR-0232). Nothing is
+  addressed to the manager itself (CLP-10-032): its own proposal is relayed as
+  one Invite per other participant, and its teardown is one `Announce` to each
+  other participant (EMB-19-003). `EmitCaseStatusUpdateNode` follows, because
+  RSH-04-002 requires a `CaseStatus` write after every EM mutation on a trigger
+  path.
 - **As anyone else**: the tree writes and declares no EM state; it queues the
   activity to the CASE_MANAGER and `SvcEmbargoTriggerBase` records it with
   `record_pending_assertion()` (SYNC-11-002), keyed by `subject_id`, so a repeat

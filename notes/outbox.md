@@ -3,7 +3,8 @@ title: Outbox Notes
 status: active
 kind: guidance
 description: >
-  Rules for outbox addressing enforcement (OX-08), the structure of
+  Rules for outbox addressing enforcement (OX-08: one actor in `to`, refused
+  at the seal, ADR-0232), the structure of
   `handle_outbox_item`, and the test coverage every delivery change carries.
 related_specs:
   - specs/outbox.yaml
@@ -15,6 +16,7 @@ related_notes:
 relevant_packages:
   - fastapi
   - vultron/adapters/driving/fastapi
+  - vultron/adapters/outbox_sealed_body.py
 ---
 
 # Outbox Notes
@@ -22,14 +24,20 @@ relevant_packages:
 Delivery ordering, retry, and dead-lettering are in
 [outbox-delivery-reliability](outbox-delivery-reliability.md).
 
-## Addressing Is `to:` Only (OX-08)
+## Addressing Is One Actor in `to:` (OX-08)
 
-Every outbound Vultron activity is a direct message and MUST carry a non-empty `to:`
-(OX-08-001/002); an empty list is as bad as `None`. `handle_outbox_item` refuses one
-without it with `VultronOutboxToFieldMissingError` (`vultron/errors.py`). Any
-`cc`/`bto`/`bcc` logs a WARNING with no exemption, including a copy naming the sender:
-the emitting tree commits its own entry, so no outbound activity addresses its own
-sender (OX-08-004, ADR-0109).
+Every outbound Vultron activity is a direct message to one actor: `to:` names exactly
+one actor, never a collection, and `cc`/`bto`/`bcc`/`audience` stay empty (OX-08-005,
+OX-08-006, ADR-0232). A message for several actors is one activity to each, under an
+id derived from the act and the recipient, built by `_EmitToEachRecipientBase` in
+`vultron/core/behaviors/helpers/emit.py` (OX-08-007). `seal_outbound_body` raises
+`VultronOutboundAddressingError` on any other addressing, before signing or storing,
+so the check covers every sender (OX-08-008).
+
+The seal does not refuse an empty `to:`; delivery does. `handle_outbox_item` refuses
+it with `VultronOutboxToFieldMissingError` (OX-08-001/002; an empty list is as bad
+as `None`). Its WARNING on `cc`/`bto`/`bcc` (OX-08-004, ADR-0109) is a backstop for a
+body that skipped the seal.
 
 ---
 

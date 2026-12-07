@@ -116,7 +116,6 @@ class CommitEmbargoDecisionNode(
         self,
         semantic_type: str,
         builder: EmbargoActivityBuilder,
-        notify_participants: bool = False,
         result_out: dict[str, object] | None = None,
         name: str | None = None,
         *,
@@ -124,7 +123,6 @@ class CommitEmbargoDecisionNode(
     ) -> None:
         super().__init__(
             semantic_type=semantic_type,
-            notify_participants=notify_participants,
             name=name,
         )
         self._builder = builder

@@ -128,6 +128,10 @@ _SIDES: dict[str, tuple[Side, str]] = {
         "internal",
         "an outbound activity this actor built carries a bare reference",
     ),
+    "VultronOutboundAddressingError": (
+        "internal",
+        "an outbound activity this actor built is not addressed to one actor",
+    ),
     "CvdStateModelError": ("internal", "the CVD state model simulator's own"),
     "CVDmodelError": ("internal", "the CVD state model simulator's own"),
     "ScoringError": ("internal", "the CVD state model simulator's own"),

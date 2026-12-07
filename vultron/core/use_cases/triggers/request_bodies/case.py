@@ -16,7 +16,15 @@
 
 """Request bodies for the case trigger verbs."""
 
-from pydantic import BaseModel, ConfigDict, field_validator, model_validator
+from typing import Annotated
+
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    field_validator,
+    model_validator,
+)
 
 from vultron.core.models.base import NonEmptyString, UriString
 from vultron.core.models.participant_status import TrackingIdSet
@@ -56,9 +64,12 @@ class CreateCaseRequest(BaseModel):
     """Request body for the create-case trigger endpoint.
 
     The actor creates a local VulnerabilityCase and queues a
-    CreateCaseActivity in their outbox for delivery to the actors named in
+    CreateCaseActivity in their outbox for delivery to the actor named in
     ``to``.  With no ``to`` the case is created locally and nothing is
-    queued (OX-08-001); a blank ``to`` entry is refused (CS-08-002).
+    queued (OX-08-001); a blank ``to`` entry is refused (CS-08-002).  ``to``
+    names at most one actor: the ``Create`` is the case's genesis act, one
+    activity, and every message is point to point (OX-08-005, ADR-0232), so
+    a request naming more is refused here, at the edge.
 
     TRIG-03-002: Unknown fields are silently ignored (extra="ignore").
     """
@@ -68,7 +79,7 @@ class CreateCaseRequest(BaseModel):
     name: NonEmptyString
     content: NonEmptyString
     report_id: NonEmptyString | None = None
-    to: list[NonEmptyString] | None = None
+    to: Annotated[list[NonEmptyString], Field(max_length=1)] | None = None
 
 
 class AddReportToCaseRequest(CaseTriggerRequest):

@@ -4,7 +4,6 @@ status: draft
 kind: plan
 tracks:
   - "#6717"   # idea: when B comes before A, A follows within a bounded time
-  - "#6891"   # the shadow tool's Margin column reads the query
   - "#6967"   # idea: a service-level expectation judges an interval
   - "#6887"   # epic: options, marks and margins in the shadow tool
   - "#6892"   # epic: timing metrics with chance values
@@ -13,7 +12,7 @@ description: >
   event kinds of the case event history, read from the event times it already
   records, as done, open at an as-of time, cut off by the close that stopped
   the second event from being recorded, or unknown. The case shadow tool's
-  Margin column (#6891) reads its margins and bounds from the query. Judging an
+  Margin column reads its margins and bounds from the query (SHD-07). Judging an
   interval good or bad (a service-level expectation) is left for later. Holds
   each ruling with its reason, the order of the work and the requirement text
   each Task adds.
@@ -41,8 +40,9 @@ relevant_packages:
 
 The measures keep only the sign of a desideratum's margin
 (`docs/topics/measuring_cvd/timing_metrics.md`); this plan adds its size. The
-query is built (`case_event_interval` in `vultron.measure.history`, CEH-07);
-the display (#6891) is not.
+query is built (`case_event_interval` in `vultron.measure.history`, CEH-07),
+and so is the display (`desiderata_margins` in `vultron.measure.standing`,
+SHD-07).
 
 ## Rulings and Their Reasons
 
@@ -113,6 +113,18 @@ the display (#6891) is not.
   reading declares (`CaseReading.unobservable_events`). Reason: a VINCE export
   cannot show some events, and the shadow tool already marks their desiderata
   unknown, not met or broken.
+- **A margin reads only recorded events**, never where the scoring places an
+  event the ledger does not record, such as P at an X that arrives without it;
+  so a margin can read P as not seen beside a status scored as if P had
+  happened. Reason: the interval query reads the events it is passed and
+  infers none (CEH-07-005).
+- **A missing implied entry is flagged as a ledger error** (SHD-07-010): a
+  margin over public awareness that the scoring places at an exploit going
+  public, where the ledger records none there, says the entry is missing.
+  Reason: a ledger the protocol writes records P with X (CSB-13-001), so the
+  status and the margin should never disagree silently. Only P is checked: no
+  rule puts an embargo exit or a forced vendor awareness in the entry where
+  the scoring places it.
 - **The shadow tool's as-of time is the commit stamp of the last entry the
   reading holds**, for a followed node, a recorded file and a past step alike,
   never the wall clock (#6891, `CONTEXT.md` § Margin). Reason: a followed case's
@@ -122,9 +134,12 @@ the display (#6891) is not.
 
 - **The query is built** (`case_event_interval`, CEH-07). It reads the case
   event history and the set of unobservable event kinds the caller passes.
-- **The shadow tool's Margin column (#6891) reads the query.** A desideratum's
+- **The shadow tool's Margin column reads the query** (SHD-07). A desideratum's
   margin is the query's interval, signed by which event came first; a cut-off
-  interval adds a form to that column's bounds, naming the close.
+  interval adds a form to that column's bounds, naming the close. An exit by
+  cause, such as `ExOwn`, is the first embargo exit whose cause the scoring
+  reads as that cause (`exit_end`), so a later timing metric over exits by
+  cause reads the same events.
 - **The embargo-outlive goal (#6899) does not call the query.** Its allowance
   starts at the entry recording the first status that reports the signal, by
   its commit stamp, and ends at the embargo's exit (ADR-0226). That entry
@@ -142,15 +157,8 @@ IDs are proposals; each Task takes the next free ID in the named group.
 Landed as group CEH-07 in `specs/case-event-history.yaml`; the spec is the
 requirement text.
 
-### The display (case-shadow)
+### The display (case-shadow, SHD-07 "Desiderata Margins")
 
-The Margin column's requirement text is #6891's. This plan adds one item to
-it:
-
-- A bound whose interval a close cut off MUST show the close that cut it off,
-  a report close or the case close, measured to that close, not to the last
-  entry.
-
-`CONTEXT.md` § Margin measures a bound to the last entry the reading holds; the
-Margin column's Task (#6891) extends it with the bound a close cut off, measured
-to that close.
+Landed as group SHD-07 in `specs/case-shadow.yaml`, with the cut-off bound as
+SHD-07-003; the spec is the requirement text. `CONTEXT.md` § Margin names the
+bound a close cut off.

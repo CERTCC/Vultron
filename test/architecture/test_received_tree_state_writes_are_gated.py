@@ -406,7 +406,6 @@ WRITES_NO_CASE_STATE: dict[tuple[str, str], str] = {
     ): _PROPOSAL_INDEX,
     (f"{_B}.helpers.object_nodes", "CreateObject"): _ARCHIVE,
     (f"{_B}.note.nodes.storage", "SaveNoteNode"): _ARCHIVE,
-    (f"{_B}.report.nodes.case_creation", "CreateCaseActivity"): _ARCHIVE,
     (f"{_B}.report.nodes.storage", "StoreReportNode"): _ARCHIVE,
     (f"{_B}.sync.nodes.chain", "PersistLogEntryNode"): _LEDGER,
     (f"{_B}.sync.nodes.chain", "UpdateReplicationStateNode"): (_REPLICATION),

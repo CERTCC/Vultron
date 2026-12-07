@@ -15,7 +15,7 @@
 Each test builds a throwaway git repository whose ``base`` branch is the merge
 base, then edits the working tree, which is the head side.
 
-Specs: MS-10-011, PD-10-005, PAD-20-003.
+Specs: MS-10-011, PD-10-005, PAD-20-003, SR-05-021.
 """
 
 from __future__ import annotations
@@ -34,9 +34,11 @@ from vultron.metadata.specs.branch_checks import (
     changed_since,
     check_added_yaml_lines,
     check_branch,
+    check_untested_edits,
 )
 from vultron.metadata.specs.growth_guard import BaseUnavailableError
 from vultron.metadata.specs.registry import load_registry
+from vultron.metadata.specs.untested_edits import untested_edits_since
 
 _UNMARKED = "`test/test_unmarked.py` checks it."
 _LONG = "statement words " * 8
@@ -72,6 +74,11 @@ def _errors(root: Path) -> list[str]:
     return check_branch(load_registry(root / "specs"), root, "base").errors
 
 
+def _errors_of(root: Path, rule: str) -> list[str]:
+    """The errors that cite *rule*; the fixture's specs break several."""
+    return [e for e in _errors(root) if f"({rule})" in e]
+
+
 @pytest.mark.spec("MS-10-027")
 class TestChangedMarkers:
     def test_an_untouched_requirement_is_not_reported(
@@ -87,7 +94,7 @@ class TestChangedMarkers:
                 _row("TST-01-002", _UNMARKED),
             ],
         )
-        (error,) = _errors(repo)
+        (error,) = _errors_of(repo, "MS-10-011")
         assert error.startswith("TST-01-001: no test file")
         assert changed_since(repo, "base") == {"TST-01-001"}
 
@@ -130,6 +137,52 @@ class TestChangedMarkers:
             ],
         )
         assert _errors(repo) == []
+
+
+@pytest.mark.spec("SR-05-021")
+class TestUntestedEdits:
+    def test_an_edited_untested_requirement_is_reported(
+        self, repo: Path
+    ) -> None:
+        _write_specs(
+            repo,
+            [
+                _row("TST-01-001", _UNMARKED + " Reworded."),
+                _row("TST-01-002", _UNMARKED),
+            ],
+        )
+        (error,) = _errors_of(repo, "SR-05-019")
+        assert error.startswith("TST-01-001: the branch changes")
+        assert untested_edits_since(repo, base_ref="base").ids == {
+            "TST-01-001"
+        }
+
+    def test_a_new_marker_clears_it(self, repo: Path) -> None:
+        (repo / "test" / "test_marked.py").write_text(
+            'import pytest\n\n\n@pytest.mark.spec("TST-01-001")\n'
+            "def test_it():\n    pass\n",
+            encoding="utf-8",
+        )
+        _write_specs(
+            repo,
+            [
+                _row("TST-01-001", _UNMARKED + " Reworded."),
+                _row("TST-01-002", _UNMARKED),
+            ],
+        )
+        assert _errors_of(repo, "SR-05-019") == []
+
+    def test_a_branch_that_changes_no_requirement_reads_no_base(
+        self, repo: Path
+    ) -> None:
+        """With no changed requirement, not even a bad ref is read."""
+        assert check_untested_edits(repo, "no-such-ref", frozenset()) == []
+
+    def test_a_changed_requirement_needs_the_base(self, repo: Path) -> None:
+        with pytest.raises(BaseUnavailableError):
+            check_untested_edits(
+                repo, "no-such-ref", frozenset({"TST-01-001"})
+            )
 
 
 @pytest.mark.spec("PD-10-005")

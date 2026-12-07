@@ -64,7 +64,10 @@ def conflict_http_exception(
 
 
 def unsignable_http_exception(message: str) -> HTTPException:
-    """A 422 for a body the outbox's signer refuses (EH-05-001).
+    """A 422 for a body the outbox refuses to seal (EH-05-001).
+
+    The signer refuses a body it cannot sign, and the seal refuses one not
+    addressed to one actor alone (ADR-0232).
 
     For the outbox POST: the client must change the content, and the server
     is not at fault.  The outbox decodes its body as the inbox does, so a

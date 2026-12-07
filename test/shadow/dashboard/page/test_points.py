@@ -37,6 +37,8 @@ from vultron.shadow.dashboard.view import (
     DESIDERATUM_BADGES,
     LATEST_POINT,
     LEGEND_BETTER,
+    MARGIN_NOTE,
+    margin_cell,
 )
 
 
@@ -109,6 +111,17 @@ def test_the_full_desiderata_table_follows_the_picked_point(
     )
     assert _vendor_status(at_point, "ExOwn ≺ P") == open_
     assert _vendor_status(now, "ExOwn ≺ P") == broken
+    # #6891 AC-3: the margins are the picked point's, under their caption.
+    assert MARGIN_NOTE in captions
+    point = point_analysis(recording_analysis(), log_index)
+    assert point.standing is not None
+    vendor = next(p for p in point.standing.participants if p.desiderata)
+    assert table["Vendor margin"] == [
+        margin_cell(m) for m in point.margins[vendor.participant]
+    ]
+    now_table = now["Desideratum"]
+    assert isinstance(now_table, dict)
+    assert now_table["Vendor margin"] != table["Vendor margin"]
 
 
 def _legend_cells(at: AppTest) -> dict[str, list[str]]:

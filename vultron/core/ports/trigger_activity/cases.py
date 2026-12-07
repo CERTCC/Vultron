@@ -146,6 +146,7 @@ class TriggerCasesPort(Protocol):
         *,
         in_reply_to: str | None,
         at: datetime,
+        id_: str | None = None,
     ) -> str:
         """Create and persist an ``Announce(VulnerabilityCase)`` activity.
 
@@ -155,7 +156,9 @@ class TriggerCasesPort(Protocol):
         *in_reply_to* names the received act the copy follows from, such as
         the joiner's ``Accept`` or a position statement it answers, or the
         act that started the run's thread; ``None`` only when the copy starts
-        it (RF-08-005, ADR-0204).
+        it (RF-08-005, ADR-0204).  *id_*, when given, is the activity's
+        id: a sender that announces one update to several participants
+        derives one for each (ADR-0232, ID-04-004).
 
         Returns the activity ID.
         """

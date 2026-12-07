@@ -10,8 +10,10 @@ description: >
   (EP-09, ADR-0113), where ledger entries carry state but never ask; the
   delegated-message pattern; case-content entitlement is derived, not a
   self-reported flag (CM-31-018); and identity-spoofing antipatterns, including
-  reading the CASE_MANAGER gate as a sender check (HP-01-006, ADR-0115).
+  reading the CASE_MANAGER gate as a sender check (HP-01-006, ADR-0115);
+  every message is point to point, one actor in `to` (OX-08-005, ADR-0232).
 related_specs:
+  - specs/outbox.yaml
   - specs/architecture.yaml
   - specs/embargo-policy.yaml
   - specs/participant-case-replica.yaml
@@ -55,7 +57,8 @@ relevant_packages:
 
 # Case Communication Model
 
-Requirements: PCR-08, CM-24, HP-01. Decisions: ADR-0021, ADR-0088, ADR-0113, ADR-0115.
+Requirements: PCR-08, CM-24, HP-01, OX-08. Decisions: ADR-0021, ADR-0088, ADR-0113,
+ADR-0115, ADR-0232.
 
 ---
 
@@ -94,6 +97,26 @@ the log, so replicas cannot be rebuilt from it, the hash chain is incomplete, an
 CASE_MANAGER cannot validate or order it.
 
 ---
+
+## Every Message Is Point to Point (OX-08-005, ADR-0232)
+
+Every activity names exactly one actor in `to`, and nothing in `cc`, `bto`, `bcc` or
+`audience` (OX-08-005, OX-08-006). A message for several actors is several
+activities, one to each, each with an id derived from the act and its recipient
+(OX-08-007). Reason: a recipient that sees the other addressees learns who else was
+told, which a removed or closed participant must not (#6483).
+
+- An emit with several recipients subclasses `_EmitToEachRecipientBase`
+  (`core/behaviors/helpers/emit.py`): it names `_recipients()` and builds one in
+  `_build_to()`. Never a loop of your own, never a `to` list from a recipient
+  helper (CS-22-001).
+- `seal_outbound_body` raises `VultronOutboundAddressingError` on any other
+  addressing (OX-08-008), so the defect shows as the sender's internal error, not
+  as a leak.
+- Several addressees in `to` is a sign that a requirement is missing: find who each
+  recipient is and why, then send each its own activity.
+- A receiver stays liberal: named in `to`, it processes the activity whatever else
+  `to` names, and answers the sender alone (HP-01-005, ADR-0232).
 
 ## Antipattern: the Whole Roster as Recipient List
 

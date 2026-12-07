@@ -243,10 +243,15 @@ def _marked_ids_under(test_root: Path) -> frozenset[str]:
     )
 
 
-def _marked_ids(
-    repo_root: Path, test_sources: Iterable[str] | None
+def marked_ids(
+    repo_root: Path, test_sources: Iterable[str] | None = None
 ) -> frozenset[str]:
-    """The marked IDs of *test_sources*, or of ``test/`` under *repo_root*."""
+    """The marked IDs of *test_sources*, or of ``test/`` under *repo_root*.
+
+    The reading of *marked* behind the SR-05-005 guard's and the SR-05-019
+    check's untested sets; the coverage report reads the same per-file
+    ``spec_ids`` through :func:`read_marked_file`.
+    """
     if test_sources is None:
         return _marked_ids_under(repo_root / "test")
     return marked_ids_in(test_sources)
@@ -271,7 +276,8 @@ def collect_marked_ids(test_root: Path) -> frozenset[str]:
     return _marked_ids_under(test_root)
 
 
-def _implementer_specs(registry: SpecRegistry) -> dict[str, Spec]:
+def implementer_specs(registry: SpecRegistry) -> dict[str, Spec]:
+    """The ``protocol`` and ``foundation`` requirements of *registry*."""
     return {
         spec_id: spec
         for spec_id, spec in registry.all_specs.items()
@@ -335,7 +341,7 @@ def classify_requirements(
                 state=_state(spec_id, marked_ids, by_id.get(spec_id, [])),
                 xfail_tests=_xfail_tests(by_id.get(spec_id, [])),
             )
-            for spec_id, spec in sorted(_implementer_specs(registry).items())
+            for spec_id, spec in sorted(implementer_specs(registry).items())
         )
     )
 
@@ -386,8 +392,8 @@ def uncovered_implementer_ids(
             reading ``test/`` — the architecture suite passes its shared
             ``test/architecture/_corpus.py`` sources here.
     """
-    implementer = _implementer_specs(load_registry(repo_root / "specs"))
-    return frozenset(implementer) - _marked_ids(repo_root, test_sources)
+    implementer = implementer_specs(load_registry(repo_root / "specs"))
+    return frozenset(implementer) - marked_ids(repo_root, test_sources)
 
 
 @dataclass(frozen=True)
@@ -408,7 +414,7 @@ def kinds_and_markers(
     :func:`vultron.metadata.specs.growth_guard.compare_with_base`. Arguments
     are as :func:`uncovered_implementer_ids` documents.
     """
-    marked = _marked_ids(repo_root, test_sources)
+    marked = marked_ids(repo_root, test_sources)
     registry = load_registry(repo_root / "specs")
     return {
         spec_id: KindAndMarker(spec.kind, spec_id in marked)
