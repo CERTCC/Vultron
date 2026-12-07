@@ -137,7 +137,9 @@ def test_an_owner_not_yet_accepted_cannot_invite(
         roles=[CVDRole.VENDOR],
     )
 
-    with pytest.raises(VultronValidationError):
+    # The refusal names the RM state the inviter lacks, so an Invite
+    # refused for another reason does not pass this test.
+    with pytest.raises(VultronValidationError, match=r"(?i)\baccepted\b"):
         run_in_act(
             SvcInviteActorToCaseUseCase(
                 owner_store.dl,

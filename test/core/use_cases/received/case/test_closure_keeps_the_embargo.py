@@ -14,12 +14,13 @@
 """One participant's closure or deferral leaves the embargo in force (VP-13-009).
 
 The CASE_MANAGER holds a case under an embargo that remains active, EM
-``ACTIVE`` or ``REVISE`` (a revision open beside the embargo in force), with
-two engaged participants: the Case Owner and a vendor, both at RM ``ACCEPTED`` and both
-signatories.  The vendor closes (``Leave``, RM → ``CLOSED``) or defers
-(``Ignore``, RM → ``DEFERRED``) its report.  Its own RM state moves, and the
-embargo does not: EM stays where it was under the same embargo, the register is
-as it was, nothing ends the embargo, and the Case Owner is still bound by it.
+``ACTIVE`` or ``REVISE`` (a revision open beside the embargo in force),
+with two engaged participants: the Case Owner and a vendor, both at RM
+``ACCEPTED`` and both signatories.  The vendor closes (``Leave``, RM →
+``CLOSED``) or defers (``Ignore``, RM → ``DEFERRED``) its report.  Its own
+RM state moves, and the embargo does not: EM stays where it was under the
+same embargo, the register is as it was, nothing ends the embargo, and the
+Case Owner is still bound by it.
 """
 
 from collections.abc import Callable, Iterator

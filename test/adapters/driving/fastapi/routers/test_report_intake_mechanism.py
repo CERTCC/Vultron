@@ -113,9 +113,9 @@ def test_a_report_offer_from_an_unknown_actor_is_taken_as_a_submission(
     client_actors: TestClient, monkeypatch: MonkeyPatch
 ) -> None:
     """An actor the Coordinator has never met posts a report ``Offer`` to
-    the inbox: it is accepted (202) and put on the processing path, and the
-    pipeline routes it to report receipt, whose sender rule admits any
-    actor before a case exists."""
+    the inbox: it is accepted (202) and scheduled for processing.  The
+    ``Offer``'s semantics map to report receipt, whose sender rule admits
+    any actor before a case exists."""
     _store_coordinator()
     scheduled = _record_scheduled_pipelines(monkeypatch)
     offer = rm_submit_report_activity(

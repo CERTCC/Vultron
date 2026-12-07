@@ -85,4 +85,6 @@ def test_a_vendor_recipient_of_a_new_report_is_vendor_aware() -> None:
         for status in participant.participant_statuses
         if status.vf is not None
     ]
+    if not vf_states:
+        raise LookupError(f"{_VENDOR_URI} has no status with a VF state")
     assert CS_vf.Vf in vf_states, vf_states

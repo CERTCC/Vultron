@@ -195,7 +195,7 @@ def test_a_participant_does_not_propose_an_embargo_at_pxa(
     case, _, _ = _build_active_embargo_case(dl, owner.id_, finder.id_)
     _set_pxa(dl, case.id_, pxa)
 
-    with pytest.raises(VultronInvalidStateTransitionError):
+    with pytest.raises(VultronInvalidStateTransitionError, match=_PXA_REFUSAL):
         _propose(dl, finder.id_, case.id_)
 
     assert dl.outbox_list() == []
@@ -224,7 +224,7 @@ def test_a_participant_does_not_accept_an_embargo_at_pxa(
     proposal, _ = _open_revision(dl, case.id_, owner.id_, participant_id)
     _set_pxa(dl, case.id_, pxa)
 
-    with pytest.raises(VultronInvalidStateTransitionError):
+    with pytest.raises(VultronInvalidStateTransitionError, match=_PXA_REFUSAL):
         _accept(dl, finder.id_, case.id_, proposal.id_)
 
     assert dl.outbox_list() == []

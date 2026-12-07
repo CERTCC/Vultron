@@ -1601,6 +1601,45 @@ _TERMINATION_AUTHORITY_STATES = pytest.mark.parametrize(
 )
 
 
+def _terminate_as(
+    cm_store: SqliteDataLayer,
+    case: VulnerabilityCase,
+    make_payload: Callable[..., Any],
+    *,
+    sender: str,
+    pxa: CS_pxa,
+) -> tuple[str, HandlerDisposition, str | None]:
+    """Seed *case* at *pxa* under an active embargo; *sender* terminates it.
+
+    The use case gets the CASE_MANAGER's trigger port, which sends both the
+    end's announcement (ADR-0203) and a refusal notice (CLP-05-010).
+    Returns the embargo id and the handler's disposition and reason.
+    """
+    case.current_status.pxa.state = pxa
+    embargo = _embargo_case(cm_store, case, em_state=EM.ACTIVE, active=True)
+    event = make_payload(
+        terminate_embargo_activity(
+            embargo,
+            EmbargoTermination.other(),
+            context=case.id_,
+            actor=sender,
+            to=[_CASE_MANAGER_ID],
+            at=authored_at(),
+        ),
+        receiving_actor_id=_CASE_MANAGER_ID,
+        at=cm_store,
+    )
+    result = run_in_act(
+        TerminateEmbargoOnCaseReceivedUseCase(
+            cm_store,
+            event,
+            trigger_activity=TriggerActivityAdapter(cm_store),
+            **_embargo_ports(cm_store),
+        )
+    )
+    return embargo.id_, result.disposition, result.reason
+
+
 @pytest.mark.spec("EP-09-005")
 @pytest.mark.spec("HP-01-006")
 @pytest.mark.spec("VP-11-012")
@@ -1616,40 +1655,17 @@ def test_embargo_termination_from_a_non_owner_is_refused(
     Its termination is refused, the embargo stays in force with nothing
     committed, and the sender is told why and nothing else is sent
     (CLP-05-010)."""
-    owned_case.current_status.pxa.state = pxa
-    embargo = _embargo_case(
-        cm_store, owned_case, em_state=EM.ACTIVE, active=True
-    )
-    event = make_payload(
-        terminate_embargo_activity(
-            embargo,
-            EmbargoTermination.other(),
-            context=owned_case.id_,
-            actor=_BYSTANDER_ID,
-            to=[_CASE_MANAGER_ID],
-            at=authored_at(),
-        ),
-        receiving_actor_id=_CASE_MANAGER_ID,
-        at=cm_store,
+    embargo_id, disposition, reason = _terminate_as(
+        cm_store, owned_case, make_payload, sender=_BYSTANDER_ID, pxa=pxa
     )
 
-    result = run_in_act(
-        TerminateEmbargoOnCaseReceivedUseCase(
-            cm_store,
-            event,
-            # The refusal notice goes out through the CASE_MANAGER's outbox.
-            trigger_activity=TriggerActivityAdapter(cm_store),
-            **_embargo_ports(cm_store),
-        )
-    )
-
-    assert result.disposition is HandlerDisposition.REFUSED
-    assert "CASE_OWNER" in (result.reason or "")
+    assert disposition is HandlerDisposition.REFUSED
+    assert "CASE_OWNER" in (reason or "")
     _assert_embargo_untouched(
         cm_store,
         owned_case.id_,
         em_state=EM.ACTIVE,
-        embargo_id=embargo.id_,
+        embargo_id=embargo_id,
         active=True,
         notified=_BYSTANDER_ID,
     )
@@ -1665,39 +1681,16 @@ def test_embargo_termination_from_the_owner_is_applied(
     make_payload: Callable[..., Any],
     pxa: CS_pxa,
 ) -> None:
-    """The Case Owner's termination still reaches the CASE_MANAGER's tree."""
-    owned_case.current_status.pxa.state = pxa
-    embargo = _embargo_case(
-        cm_store, owned_case, em_state=EM.ACTIVE, active=True
-    )
-    event = make_payload(
-        terminate_embargo_activity(
-            embargo,
-            EmbargoTermination.other(),
-            context=owned_case.id_,
-            actor=_OWNER_ID,
-            to=[_CASE_MANAGER_ID],
-            at=authored_at(),
-        ),
-        receiving_actor_id=_CASE_MANAGER_ID,
-        at=cm_store,
+    """The Case Owner's termination still reaches the CASE_MANAGER's tree,
+    which ends the embargo on the Owner's authority."""
+    _, disposition, reason = _terminate_as(
+        cm_store, owned_case, make_payload, sender=_OWNER_ID, pxa=pxa
     )
 
-    result = run_in_act(
-        TerminateEmbargoOnCaseReceivedUseCase(
-            cm_store,
-            event,
-            # The CASE_MANAGER announces the end (ADR-0203), so it can emit.
-            trigger_activity=TriggerActivityAdapter(cm_store),
-            **_embargo_ports(cm_store),
-        )
-    )
-
-    assert result.disposition is HandlerDisposition.APPLIED
-    assert (
-        _reload_case(cm_store, owned_case.id_).current_status.em.state
-        == EM.EXITED
-    )
+    assert disposition is HandlerDisposition.APPLIED, reason
+    case = _reload_case(cm_store, owned_case.id_)
+    assert case.current_status.em.state == EM.EXITED
+    assert case.active_embargo_id is None
 
 
 @pytest.mark.spec("EP-09-003")
