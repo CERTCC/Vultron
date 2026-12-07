@@ -39,7 +39,10 @@ question (HP-01-037) and the gate's (BT-17-001); nothing else asks it.
 from py_trees.common import Status
 from py_trees.ports import NoDataAvailable, PortInformation
 
-from vultron.core.behaviors.helpers import DataLayerConditionWithPorts
+from vultron.core.behaviors.helpers import (
+    DataLayerConditionWithPorts,
+    resolve_case_replica,
+)
 from vultron.core.participants.role_predicate import (
     has_role,
     require_indexed_record_readable,
@@ -136,8 +139,9 @@ class ActorHoldsRoleInCaseNode(DataLayerConditionWithPorts):
             return Status.FAILURE
         # A tree picks a branch on this answer (the Leave arms), so a record
         # the index names but the store lacks raises rather than reading as
-        # "holds no role" (#4097).
-        if (case := self.datalayer.read_case(case_id)) is not None:
+        # "holds no role" (#4097).  No replica of the case is not a fault:
+        # has_role answers False for it (Regime 2, ADR-0087).
+        if (case := resolve_case_replica(self, case_id)) is not None:
             require_indexed_record_readable(
                 self._actor_id, case, self.datalayer
             )

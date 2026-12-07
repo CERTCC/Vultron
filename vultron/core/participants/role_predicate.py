@@ -77,6 +77,7 @@ def has_role(
     so a broken store also answers ``False``.  Where that ``False`` admits an
     act or picks a branch, call :func:`require_indexed_record_readable`
     first; otherwise the fault runs the act on the wrong branch (#4097).
+    Whether this function should raise on the fault itself is #7090.
 
     Ids are compared with
     :func:`~vultron.primitives.same_actor_id`, which absorbs a trailing

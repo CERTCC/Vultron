@@ -620,11 +620,15 @@ Rules for the arm:
   guard that cannot answer has no safe status — FAILURE and SUCCESS both admit —
   so it must raise; `BTBridge` turns that into whole-tree FAILURE. This inverts
   BT-HELPER-01 for these nodes.
-- **A role guard whose "no" admits checks the record before it asks.** When
-  `has_role`'s `False` passes a guard or picks a branch (sender is not the Case
-  Owner, owner vs. non-owner Leave arm), call `require_indexed_record_readable`
-  first: `has_role` skips a record the store cannot supply, so a broken store
-  otherwise reads as "holds no role" and admits the act (#4097).
+- **Call `require_indexed_record_readable` before you act on `has_role`'s
+  `False`.** Do this in every guard or condition where "holds no role" passes
+  the act or picks a branch, such as "the sender is not the Case Owner" or the
+  owner vs. non-owner Leave arm. Give it the same actor and case as `has_role`.
+  If you omit it, a record that the case's index names but the store cannot
+  supply reads as "holds no role": the tree admits the act or runs the wrong
+  branch, for example it closes the Owner as an ordinary leaver (#4097). Until
+  #7090 decides whether `has_role` raises on this fault itself, each caller
+  makes the check.
 - **An "already answered" guard covers every state the permissive path leaves
   behind**, probing the earliest durable evidence that it began, not its last
   step.

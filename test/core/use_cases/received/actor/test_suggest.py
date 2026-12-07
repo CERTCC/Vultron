@@ -64,6 +64,7 @@ from vultron.core.use_cases.received.actor.invite import (
 from vultron.core.use_cases.received.actor.suggest import (
     OfferActorToCaseReceivedUseCase,
 )
+from vultron.errors import VultronBTInternalError
 from vultron.wire.as2.factories import (
     recommend_actor_activity,
     rm_invite_to_case_activity,
@@ -1141,22 +1142,14 @@ class TestOwnersInviteAtCaseManager:
             case_id=self._CASE_ID,
         )
 
-    @pytest.mark.spec("CM-17-027")
-    @pytest.mark.spec("BTND-09-004")
-    def test_the_owners_offer_with_an_unreadable_owner_record_is_not_forwarded(
+    def _owners_offer_with_unreadable_record(
         self,
         make_payload: Callable[..., Any],
         seed_case_manager: Callable[
             [SqliteDataLayer, VulnerabilityCase, str], CaseParticipant
         ],
-    ) -> None:
-        """A lookup fault on the Owner's record never reads as "not the Owner".
-
-        The case's own index names the Owner's record, so a store that
-        cannot supply it is this actor's fault: the run is an internal error.
-        It commits nothing, forwards no ``Offer(CaseParticipant)`` to the
-        Owner, and sends no refusal notice (#4097, BTND-09-004).
-        """
+    ) -> tuple[SqliteDataLayer, OfferActorToCaseReceivedUseCase]:
+        """The Owner's Offer(Actor), with the Owner's indexed record deleted."""
         dl = self._setup_dl(seed_case_manager)
         assert dl.delete(
             "CaseParticipant", f"{self._CASE_ID}/participants/owner"
@@ -1170,19 +1163,67 @@ class TestOwnersInviteAtCaseManager:
             at=authored_at(),
         )
         event = make_payload(activity, receiving_actor_id=TEST_ACTOR_ID, at=dl)
+        use_case = OfferActorToCaseReceivedUseCase(
+            dl,
+            event,
+            trigger_activity=TriggerActivityAdapter(dl),
+            wire_render_port=As2WireRenderAdapter(),
+            sync_port=SyncActivityAdapter(dl),
+        )
+        return dl, use_case
 
-        result = run_in_act(
-            OfferActorToCaseReceivedUseCase(
-                dl,
-                event,
-                trigger_activity=TriggerActivityAdapter(dl),
-                wire_render_port=As2WireRenderAdapter(),
-                sync_port=SyncActivityAdapter(dl),
-            )
+    @pytest.mark.spec("CM-17-027")
+    @pytest.mark.spec("BTND-09-004")
+    def test_the_owners_offer_with_an_unreadable_owner_record_is_not_forwarded(
+        self,
+        make_payload: Callable[..., Any],
+        seed_case_manager: Callable[
+            [SqliteDataLayer, VulnerabilityCase, str], CaseParticipant
+        ],
+    ) -> None:
+        """A lookup fault on the Owner's record never forwards the Offer.
+
+        The delivery commits nothing and forwards no
+        ``Offer(CaseParticipant)`` to the Owner (#4097).  Today the sender
+        guard runs first and refuses the Offer as "not a participant", so
+        this test does not reach the owner guard: the owner guard's raise is
+        pinned in ``test_case_owner_standing_lookup_fault.py``, and the
+        sender guard's refusal is #7090.
+        """
+        dl, use_case = self._owners_offer_with_unreadable_record(
+            make_payload, seed_case_manager
+        )
+        try:
+            result = run_in_act(use_case)
+        except VultronBTInternalError:
+            pass  # #7090 fixed: the sender guard raises too
+        else:
+            assert result.disposition is not HandlerDisposition.APPLIED
+        assert list(dl.list_objects("CaseLedgerEntry")) == []
+        assert self._sealed_bodies(dl) == []
+
+    @pytest.mark.spec("BTND-09-004")
+    @pytest.mark.xfail(
+        strict=True,
+        reason=(
+            "#7090: SenderIsParticipantNode reads the unreadable record as"
+            " 'not a participant' and refuses the Owner"
+        ),
+    )
+    def test_the_owners_offer_with_an_unreadable_owner_record_is_internal(
+        self,
+        make_payload: Callable[..., Any],
+        seed_case_manager: Callable[
+            [SqliteDataLayer, VulnerabilityCase, str], CaseParticipant
+        ],
+    ) -> None:
+        """Our own broken record is an internal error, with no refusal notice."""
+        dl, use_case = self._owners_offer_with_unreadable_record(
+            make_payload, seed_case_manager
         )
 
-        assert result.disposition is not HandlerDisposition.APPLIED
-        assert list(dl.list_objects("CaseLedgerEntry")) == []
+        with pytest.raises(VultronBTInternalError):
+            run_in_act(use_case)
         assert self._sealed_bodies(dl) == []
 
     @pytest.mark.spec("CM-17-018")

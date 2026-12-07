@@ -22,6 +22,8 @@ Each check therefore raises an internal error when the case's own index names
 a record for the actor that the store does not hold (BTND-09-004).
 """
 
+from collections.abc import Iterator
+
 import py_trees
 import pytest
 from py_trees.common import Status
@@ -29,6 +31,7 @@ from py_trees.common import Status
 from test.support.act_runner import run_tree
 from test.support.objects import make
 from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
+from vultron.adapters.driven.datalayer_sqlite.engine import fresh_memory_url
 from vultron.core.behaviors.act_key_scope import with_act_keys
 from vultron.core.behaviors.act_keys import CASE_ID as CASE_ID_KEY, SENDER_ID
 from vultron.core.behaviors.bridge import BTBridge
@@ -76,9 +79,19 @@ def _case(*, inline_owner: bool = False) -> VulnerabilityCase:
     )
 
 
-def _store(*, owner_record_stored: bool) -> SqliteDataLayer:
-    """A store whose case indexes the Owner's record, held or not."""
-    dl = SqliteDataLayer("sqlite:///:memory:", actor_id=MANAGER_ID)
+@pytest.fixture
+def dl() -> Iterator[SqliteDataLayer]:
+    """An empty store: one actor's ``:memory:`` handles share rows."""
+    with SqliteDataLayer(
+        fresh_memory_url("owner-lookup-fault"), actor_id=MANAGER_ID
+    ) as store:
+        yield store
+
+
+def _store(
+    dl: SqliteDataLayer, *, owner_record_stored: bool
+) -> SqliteDataLayer:
+    """Seed *dl* with a case that indexes the Owner's record, held or not."""
     if owner_record_stored:
         dl.create(_owner_record())
     dl.create(_case())
@@ -108,9 +121,12 @@ def _owner_guard(
 )
 def test_an_unreadable_owner_record_is_an_internal_error(
     node_type: type[RecommenderIsNotCaseOwnerNode | InviterHoldsCaseOwnerNode],
+    dl: SqliteDataLayer,
 ) -> None:
     """Neither guard reads the fault as "not the Owner"."""
-    result = _run(_owner_guard(node_type), _store(owner_record_stored=False))
+    result = _run(
+        _owner_guard(node_type), _store(dl, owner_record_stored=False)
+    )
 
     assert result.status is Status.FAILURE
     assert result.internal_error is True
@@ -118,13 +134,13 @@ def test_an_unreadable_owner_record_is_an_internal_error(
 
 
 @pytest.mark.spec("CM-17-027")
-def test_the_owners_offer_is_still_refused_when_its_record_is_readable() -> (
-    None
-):
+def test_the_owners_offer_is_still_refused_when_its_record_is_readable(
+    dl: SqliteDataLayer,
+) -> None:
     """The guard's answer on a sound store is unchanged: a refusal."""
     result = _run(
         _owner_guard(RecommenderIsNotCaseOwnerNode),
-        _store(owner_record_stored=True),
+        _store(dl, owner_record_stored=True),
     )
 
     assert result.status is Status.FAILURE
@@ -133,49 +149,53 @@ def test_the_owners_offer_is_still_refused_when_its_record_is_readable() -> (
 
 
 @pytest.mark.spec("CM-17-027")
-def test_a_case_the_store_does_not_hold_is_refused_not_admitted() -> None:
+@pytest.mark.parametrize(
+    "node_type", [RecommenderIsNotCaseOwnerNode, InviterHoldsCaseOwnerNode]
+)
+def test_a_case_the_store_does_not_hold_is_refused_not_admitted(
+    node_type: type[RecommenderIsNotCaseOwnerNode | InviterHoldsCaseOwnerNode],
+    dl: SqliteDataLayer,
+) -> None:
     """A missing case is refused (Regime 1), never read as "not the Owner"."""
-    dl = SqliteDataLayer("sqlite:///:memory:", actor_id=MANAGER_ID)
-
-    result = _run(_owner_guard(RecommenderIsNotCaseOwnerNode), dl)
+    result = _run(_owner_guard(node_type), dl)
 
     assert result.status is Status.FAILURE
+    assert result.internal_error is False
+    assert "not found" in (result.feedback_message or "")
 
 
 @pytest.mark.spec("BTND-09-004")
-def test_the_role_condition_raises_on_an_unreadable_record() -> None:
+def test_the_role_condition_raises_on_an_unreadable_record(
+    dl: SqliteDataLayer,
+) -> None:
     """The Leave arms pick owner or non-owner on this node (CM-23-002/003)."""
     node = with_case_id(
         ActorHoldsRoleInCaseNode(actor_id=OWNER_ID, role=CVDRole.CASE_OWNER),
         CASE_ID,
     )
 
-    result = _run(node, _store(owner_record_stored=False))
+    result = _run(node, _store(dl, owner_record_stored=False))
 
     assert result.status is Status.FAILURE
     assert result.internal_error is True
     assert "VultronOwnRecordMissingError" in (result.feedback_message or "")
 
 
-def test_an_inline_bootstrap_copy_supplies_the_indexed_record() -> None:
+def test_an_inline_bootstrap_copy_supplies_the_indexed_record(
+    dl: SqliteDataLayer,
+) -> None:
     """``iter_case_participants`` reads an inline record in its place."""
-    dl = SqliteDataLayer("sqlite:///:memory:", actor_id=MANAGER_ID)
-
     require_indexed_record_readable(OWNER_ID, _case(inline_owner=True), dl)
 
 
-def test_an_actor_the_index_does_not_name_passes() -> None:
+def test_an_actor_the_index_does_not_name_passes(dl: SqliteDataLayer) -> None:
     """ "Not a participant" is the sender guard's question, not this one."""
-    dl = SqliteDataLayer("sqlite:///:memory:", actor_id=MANAGER_ID)
-
     require_indexed_record_readable(
         "https://example.org/actors/stranger", _case(), dl
     )
 
 
-def test_a_record_the_store_lacks_raises() -> None:
-    dl = SqliteDataLayer("sqlite:///:memory:", actor_id=MANAGER_ID)
-
+def test_a_record_the_store_lacks_raises(dl: SqliteDataLayer) -> None:
     with pytest.raises(VultronOwnRecordMissingError) as raised:
         require_indexed_record_readable(OWNER_ID, _case(), dl)
 
