@@ -16,9 +16,10 @@
 A participant initiates CVD with another actor, and passes it the case's
 report, by inviting it to the case: the Case Owner's
 ``Invite(<case preview>)[target=<invitee>]``, the existing-case counterpart
-of the Report Submission a Reporter sends before a case exists.  VP-02-003
-and VP-03-001 require the sender to be in RM Accepted, so an Owner still at
-Received or Valid is refused before anything is queued.
+of the Report Submission a Reporter sends before a case exists.  VP-02-003,
+VP-03-001 and RMB-13-001 (constraint C-04) require the sender to be in RM
+Accepted, so an Owner still at Received or Valid is refused before anything
+is queued.
 """
 
 from dataclasses import dataclass
@@ -116,12 +117,13 @@ def owner_store(
 
 @pytest.mark.spec("VP-02-003")
 @pytest.mark.spec("VP-03-001")
+@pytest.mark.spec("RMB-13-001")
 @pytest.mark.xfail(
     strict=True,
     raises=pytest.fail.Exception,
     reason=(
-        "VP-02-003, VP-03-001: the invite trigger checks the inviter's role,"
-        " never its RM state, so a Case Owner at RM Received or Valid can"
+        "VP-02-003, VP-03-001, RMB-13-001: the invite trigger checks the"
+        " inviter's role, never its RM state, so a Case Owner at RM Received or Valid can"
         " draw another actor into the case. Tracked by"
         " #6987."
     ),
