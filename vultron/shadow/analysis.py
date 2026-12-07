@@ -47,7 +47,7 @@ Nothing here is written anywhere: the rows live only for the request
 from __future__ import annotations
 
 from collections.abc import Callable, Sequence
-from datetime import datetime
+from datetime import datetime, timedelta
 from functools import partial
 from pathlib import Path
 
@@ -79,6 +79,7 @@ from vultron.measure.ledger import (
     collect_actor_names,
     payload_of,
 )
+from vultron.measure.preferences import EMBARGO_OUTLIVE_ALLOWANCE
 from vultron.measure.standing import (
     DesideratumMargin,
     MissingEntry,
@@ -140,6 +141,9 @@ class CaseAnalysis(BaseModel):
         missing: Each event the scoring places where the ledger records
             none, for any scored vendor, once each: an error in the ledger
             data (CSB-13-001); empty when there is none to score.
+        outlive_allowance: The allowance the standing's outlive goal was
+            judged against (CEH-08-006), so an analysis at an earlier point
+            is judged against the same one.
     """
 
     model_config = ConfigDict(frozen=True, extra="forbid")
@@ -152,6 +156,7 @@ class CaseAnalysis(BaseModel):
         default_factory=dict
     )
     missing: tuple[MissingEntry, ...] = ()
+    outlive_allowance: timedelta = EMBARGO_OUTLIVE_ALLOWANCE
 
 
 def margin_as_of(narrative: Sequence[NarrativeLine]) -> datetime:
@@ -199,23 +204,36 @@ def _margins(
     return margins, tuple(missing)
 
 
-def analyse(reading: CaseReading) -> CaseAnalysis:
+def analyse(
+    reading: CaseReading,
+    *,
+    outlive_allowance: timedelta = EMBARGO_OUTLIVE_ALLOWANCE,
+) -> CaseAnalysis:
     """Read *reading*'s standing record (ADR-0190, level 1).
 
     Each case-state event the reading declares unobservable is read as
     unknown, never as not happened (CRD-02-005): a desideratum that orders
     one is unknown, its margin too, and an option whose change rests on one
-    carries a reason instead of a number.
+    carries a reason instead of a number.  The outlive goal is judged
+    against *outlive_allowance*, as
+    :func:`~vultron.measure.standing.case_standing` takes it (CEH-08-006).
     """
     ledger = reading_ledger(reading)
     if ledger is None:
-        return CaseAnalysis(reading=reading, standing=None)
+        return CaseAnalysis(
+            reading=reading,
+            standing=None,
+            outlive_allowance=outlive_allowance,
+        )
     # One walk of the ledger serves the standing, the narrative and the
     # margins.
     history, steps = derive_case_steps(ledger)
     unobservable = reading.unobservable_events
     standing = case_standing(
-        ledger, unobservable, derived=(history, steps[-1])
+        ledger,
+        unobservable,
+        derived=(history, steps[-1]),
+        outlive_allowance=outlive_allowance,
     )
     narrative = case_narrative(ledger, derived=(history, steps))
     margins, missing = _margins(history, standing, narrative, unobservable)
@@ -226,6 +244,7 @@ def analyse(reading: CaseReading) -> CaseAnalysis:
         narrative=narrative,
         margins=margins,
         missing=missing,
+        outlive_allowance=outlive_allowance,
     )
 
 
@@ -270,20 +289,28 @@ def count_through(reading: CaseReading, log_index: int) -> int:
     raise ValueError(f"The reading holds no ledger entry at {log_index}")
 
 
-def analyse_prefix(reading: CaseReading, count: int) -> CaseAnalysis:
+def analyse_prefix(
+    reading: CaseReading,
+    count: int,
+    *,
+    outlive_allowance: timedelta = EMBARGO_OUTLIVE_ALLOWANCE,
+) -> CaseAnalysis:
     """The analysis of *reading*'s first *count* entries alone.
 
     The same computation as :func:`analyse`, over
     :func:`reading_prefix`: the standing is where the case stood just after
     its *count*-th entry, read from those entries only, and a hole after
     them does not reach it.  A *count* of 0 is the reading before its first
-    entry, which has no standing.
+    entry, which has no standing.  The outlive goal is judged against
+    *outlive_allowance*, as :func:`analyse` judges it.
 
     Raises:
         ValueError: When *count* is negative or more than the reading's
             entries.
     """
-    return analyse(reading_prefix(reading, count))
+    return analyse(
+        reading_prefix(reading, count), outlive_allowance=outlive_allowance
+    )
 
 
 def point_analysis(analysis: CaseAnalysis, log_index: int) -> CaseAnalysis:
@@ -292,13 +319,18 @@ def point_analysis(analysis: CaseAnalysis, log_index: int) -> CaseAnalysis:
     The standing and narrative are :func:`analyse_prefix`'s, over the
     entries up to and including that one.  The actors keep the names the
     whole reading gives them, so a participant an earlier entry names only
-    by its id reads as the rest of the page names it (DRPT-03-007).
+    by its id reads as the rest of the page names it (DRPT-03-007), and the
+    outlive goal is judged against *analysis*'s allowance (CEH-08-006).
 
     Raises:
         ValueError: When no entry of the reading has *log_index*.
     """
     reading = analysis.reading
-    at_point = analyse_prefix(reading, count_through(reading, log_index))
+    at_point = analyse_prefix(
+        reading,
+        count_through(reading, log_index),
+        outlive_allowance=analysis.outlive_allowance,
+    )
     return at_point.model_copy(update={"actor_names": analysis.actor_names})
 
 
