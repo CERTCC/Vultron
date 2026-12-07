@@ -779,9 +779,10 @@ groups:
       not a hard language constraint — a coherent single-responsibility module MAY exceed it if all concerns are tightly related.
       The key signal is mixed responsibility.
     verification: >-
-      `test/architecture/test_module_size_ratchet.py` flags every production source file
-      over 500 lines, in every layer, for triage: a reviewer either splits it
-      (CS-18-005) or pins it as one responsibility with its reason.
+      `test/architecture/test_module_size_ratchet.py` fails on every production source
+      file over 500 lines, in every layer, that is in neither the to-split baseline nor
+      the pinned exemption set; a reviewer splits such a file (CS-18-005) or pins it as
+      one responsibility with its reason.
   - id: CS-18-005
     priority: MUST
     kind: project
@@ -811,7 +812,10 @@ groups:
       A submodule over 500 lines that mixes responsibilities is then split again.
     rationale: Splitting a god module into a package does not eliminate the problem if individual submodules re-accumulate
       size. A recursive constraint closes this loophole.
-    verification: After any split, confirm that each resulting submodule is below 500 lines or has a single well-defined responsibility.
+    verification: >-
+      `test/architecture/test_module_size_ratchet.py` fails a submodule of a split
+      subpackage that is over 500 lines and in neither the to-split baseline nor the
+      pinned exemption set, so each submodule is split again or pinned with its reason.
     relationships:
     - rel_type: refines
       spec_id: CS-18-001

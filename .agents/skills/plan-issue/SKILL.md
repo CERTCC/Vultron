@@ -221,9 +221,10 @@ which files to update per type.
   only), route the pitfall per
   [`notes/agents-md-structure.md`](../../../notes/agents-md-structure.md): the
   write-up goes in the nearest `notes/` or per-directory `AGENTS.md`, and root's
-  **Common Pitfalls** index gets *at most* an extended table cell. Do **not**
-  append to root — it sits at exactly its 400-line budget and
-  `test/metadata/test_agents_md_size_ratchet.py` fails CI on line 401.
+  **Common Pitfalls** index gets *at most* an extended table cell, paid for by
+  trimming at least as many bytes. Do **not** append to root — it is at its
+  line and byte budgets, and `test/metadata/test_agents_md_size_ratchet.py`
+  fails CI on line 401 and on any PR that grows root in bytes.
 - **ADR** — Draft `docs/adr/NNNN-<slug>.md` if the ADR determination
   recommended one. Before you draft it, read the bodies of the records whose
   titles in `docs/adr/index.md` touch the same choice. Their considered

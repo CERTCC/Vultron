@@ -59,6 +59,13 @@ class TestMeasures:
             "a.py": 3
         }
 
+    def test_a_non_utf8_subject_has_no_size(self, tmp_path: Path) -> None:
+        _write(tmp_path, "a.py", _lines(3))
+        (tmp_path / "binary.py").write_bytes(b"\xff\xfe\n")
+        assert measured(tmp_path, ["a.py", "binary.py"], line_count) == {
+            "a.py": 3
+        }
+
 
 class TestGrown:
     def test_only_a_larger_file_on_both_sides_grew(self) -> None:

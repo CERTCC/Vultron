@@ -64,7 +64,11 @@ def line_count(text: str) -> int:
 
 
 def byte_size(text: str) -> int:
-    """The UTF-8 bytes in *text*."""
+    """The UTF-8 bytes in *text*.
+
+    Callers read *text* with ``Path.read_text``, which turns ``\r\n`` into
+    ``\n``, so a file's size here is its size with ``\n`` line endings.
+    """
     return len(text.encode("utf-8"))
 
 
@@ -74,7 +78,8 @@ def measured(
     """*measure* of each repository-relative path in *subjects* under *root*.
 
     A subject that is no file under *root*, or that is not UTF-8, is left
-    out: a deleted or renamed file has no size to compare.
+    out: a deleted or renamed file has no size to compare.  Text is read
+    with ``Path.read_text``, so line endings count as ``\n``.
     """
     sizes: dict[str, int] = {}
     for rel in subjects:
