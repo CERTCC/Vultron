@@ -112,12 +112,101 @@ def test_a_main_with_local_commits_is_not_a_fast_forward(
     assert (origin_repos.work / "local.txt").exists()
 
 
-def test_a_merge_in_progress_refuses_the_move(origin_repos: Repos) -> None:
+@pytest.mark.parametrize(
+    "marker", ["MERGE_HEAD", "CHERRY_PICK_HEAD", "REVERT_HEAD"]
+)
+def test_an_operation_in_progress_refuses_the_move(
+    origin_repos: Repos, marker: str
+) -> None:
     origin_repos.push_new_commit()
-    (origin_repos.work / ".git" / "MERGE_HEAD").write_text(
+    (origin_repos.work / ".git" / marker).write_text(
         head_sha(origin_repos.work) + "\n"
     )
-    _refused(origin_repos, "in progress (MERGE_HEAD)")
+    _refused(origin_repos, f"in progress ({marker})")
+
+
+def test_an_ignored_file_main_starts_tracking_is_not_overwritten(
+    origin_repos: Repos,
+) -> None:
+    (origin_repos.work / ".git" / "info" / "exclude").write_text("local.env\n")
+    (origin_repos.work / "local.env").write_text("mine")
+    origin_repos.push_new_commit("local.env")
+    before = head_sha(origin_repos.work)
+    result = _sync(origin_repos.work)
+    assert not result.moved
+    assert head_sha(origin_repos.work) == before
+    assert (origin_repos.work / "local.env").read_text() == "mine"
+    assert result.message is not None
+    assert "was not synced" in result.message
+
+
+def test_an_untracked_file_main_starts_tracking_is_not_overwritten(
+    origin_repos: Repos,
+) -> None:
+    (origin_repos.work / "scratch.txt").write_text("mine")
+    origin_repos.push_new_commit("scratch.txt")
+    before = head_sha(origin_repos.work)
+    result = _sync(origin_repos.work)
+    assert not result.moved
+    assert head_sha(origin_repos.work) == before
+    assert (origin_repos.work / "scratch.txt").read_text() == "mine"
+
+
+def test_a_slow_sync_does_not_start_the_merge(
+    origin_repos: Repos, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Too late to finish inside the hook's timeout: a kill mid-merge would
+    # leave index.lock behind.
+    monkeypatch.setattr(main_checkout, "MERGE_START_BUDGET_SECONDS", -1.0)
+    origin_repos.push_new_commit()
+    _refused(origin_repos, "too slow")
+
+
+def test_git_runs_with_no_gc_no_optional_locks_and_no_stdin(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    seen: dict[str, object] = {}
+
+    def fake_run(
+        argv: list[str], **kwargs: object
+    ) -> subprocess.CompletedProcess[str]:
+        seen.update(kwargs, argv=argv)
+        return subprocess.CompletedProcess(argv, 0, "", "")
+
+    monkeypatch.setattr(main_checkout.subprocess, "run", fake_run)
+    main_checkout.run_git(tmp_path, "status")
+    assert seen["argv"] == [
+        "git",
+        "-c",
+        "gc.auto=0",
+        "-c",
+        "maintenance.auto=false",
+        "status",
+    ]
+    env = seen["env"]
+    assert isinstance(env, dict)
+    assert env["GIT_OPTIONAL_LOCKS"] == "0"
+    assert env["GIT_TERMINAL_PROMPT"] == "0"
+    assert seen["stdin"] is subprocess.DEVNULL
+
+
+def test_a_fetch_that_times_out_warns_and_never_raises(
+    origin_repos: Repos, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    real_run = subprocess.run
+
+    def slow_fetch(argv: list[str], **kwargs: object) -> object:
+        if "fetch" in argv:
+            raise subprocess.TimeoutExpired(
+                argv, main_checkout.FETCH_TIMEOUT_SECONDS
+            )
+        return real_run(argv, **kwargs)  # type: ignore[call-overload]
+
+    monkeypatch.setattr(main_checkout.subprocess, "run", slow_fetch)
+    result = _sync(origin_repos.work)
+    assert not result.moved
+    assert result.message is not None
+    assert "could not fetch origin/main" in result.message
 
 
 def test_main_checked_out_in_another_worktree_is_not_moved(
@@ -244,3 +333,65 @@ def test_the_ask_check_hooks_keep_the_sync_off_their_json_stdout(
     first, rest = command.split(";", 1)
     assert "--quiet >&2" in first
     assert "ask_check hook" in rest
+
+
+def _project_with_script(origin_repos: Repos) -> Path:
+    # The hooks run the script from the project they sync; give the work
+    # clone an untracked copy, which never blocks a fast-forward.
+    target = origin_repos.work / "vultron" / "metadata" / SCRIPT.name
+    target.parent.mkdir(parents=True)
+    target.write_text(SCRIPT.read_text())
+    return origin_repos.work
+
+
+def _run_first_command(
+    event: str, project: Path, cwd: Path, path: str
+) -> subprocess.CompletedProcess[str]:
+    (command,) = _commands(event)
+    return subprocess.run(
+        ["/bin/sh", "-c", command.split(";")[0]],
+        cwd=cwd,
+        env={
+            "CLAUDE_PROJECT_DIR": str(project),
+            "PATH": path,
+            "HOME": str(cwd),
+        },
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+
+@pytest.mark.parametrize(
+    "event", ["SessionStart", "UserPromptSubmit", "Stop", "PreToolUse"]
+)
+def test_each_hook_command_syncs_from_any_working_directory(
+    event: str, origin_repos: Repos, tmp_path: Path
+) -> None:
+    project = _project_with_script(origin_repos)
+    elsewhere = tmp_path / "elsewhere"
+    elsewhere.mkdir()
+    new = origin_repos.push_new_commit()
+    path = f"{Path(sys.executable).parent}:/usr/bin:/bin"
+    proc = _run_first_command(event, project, elsewhere, path)
+    assert proc.returncode == 0, proc.stderr
+    assert head_sha(origin_repos.work) == new
+    if event in ("Stop", "PreToolUse"):
+        # The ask_check hook after it owns stdout, which must stay JSON.
+        assert proc.stdout == ""
+        assert "fast-forwarded" in proc.stderr
+
+
+@pytest.mark.parametrize(
+    "event", ["SessionStart", "UserPromptSubmit", "Stop", "PreToolUse"]
+)
+def test_a_hook_with_no_python_still_exits_zero(
+    event: str, origin_repos: Repos, tmp_path: Path
+) -> None:
+    # A venv mid-update can leave no `python3` on the PATH.
+    empty = tmp_path / "no-python"
+    empty.mkdir()
+    proc = _run_first_command(
+        event, _project_with_script(origin_repos), tmp_path, str(empty)
+    )
+    assert proc.returncode == 0, proc.stderr

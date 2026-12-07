@@ -37,11 +37,9 @@ just edited a metadata file and got it wrong, so **error messages are the produc
 
 Shared helpers live in `base.py`, `markdown_tables.py`, `git_runner.py` (`GitRunner`,
 the `git` seam), `file_loading.py` ([MS-17](#loader-failure-attribution-ms-17)) and
-`text_cache.py` (per-file reads kept on disk, #5880). **Do not re-derive any of them.**
-One exception: `main_checkout.py`, which fast-forwards the launch checkout to
-`origin/main` from `.claude/settings.json` hooks (#6866). The hooks run it by path
-with `python3 -I`, before any venv sync, so it imports only the standard library and
-keeps its own `run_git` (with a timeout and no credential prompt).
+`text_cache.py` (per-file reads kept on disk, #5880). **Do not re-derive any of them**,
+except in `main_checkout.py`: hooks run it as `python3 -I` before any venv sync, so it
+is stdlib-only, with its own `run_git` (#6866).
 
 `base.py` — cross-subpackage primitives:
 
@@ -68,12 +66,9 @@ opener's run length and character, delimiter rows, escaped pipes. Four
 consumers grew their own regex before #3451 and #3685; if you are about to
 write `re.compile(r"^\|")` or `re.compile(r"^\s*(```|~~~)")`, use this instead.
 
-`repo_root` had six near-identical copies before #3450. Five were private
-`_find_repo_root`; the sixth, `specs/registry.py:find_repo_root`, was public and
-so survived the first sweep. All six are now aliases of the shared helper, kept
-only because other modules and tests import them by their old names. **A grep for
-the private spelling will not find a public duplicate** — search for the behaviour
-(`pyproject.toml` walked upward), not the name.
+Old `repo_root` copies (`_find_repo_root`, `specs/registry.py:find_repo_root`) are
+aliases of the shared helper (#3450). **A grep for the private spelling will not find
+a public duplicate** — search for the behaviour (`pyproject.toml` walked upward).
 
 ## Generate vs. Check
 

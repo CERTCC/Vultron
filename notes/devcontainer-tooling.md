@@ -69,7 +69,9 @@ nothing but these hooks moves (#6866). `.claude/settings.json` runs
 before each `ask_check` hook. It fast-forwards only a checkout that is on `main`,
 has no staged or unstaged change and no merge in progress, whose `main` no other
 worktree has checked out (the host may share `.git`), and that `origin/main`
-contains; otherwise it prints why and changes nothing. A checkout on another
+contains; otherwise it prints why and changes nothing. It never overwrites an
+untracked or ignored file, and runs `git` with no automatic `gc`, which would run
+`git worktree prune` on the shared `.git`. A checkout on another
 branch is never moved: `orient-agent` reports one whose PR has merged, and the user
 switches it. A `main-checkout: ... was not moved` line means the checkout is still
 behind: read `git show origin/main:<path>` or a worktree instead, and tell the user

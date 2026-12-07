@@ -26,8 +26,11 @@ rebase, cherry-pick or revert in progress, no other worktree has ``main``
 checked out (the ``.git`` directory may be shared with the host, whose
 checkout must not see its branch move under it), and ``HEAD`` is an ancestor
 of ``origin/main``. It never resets, stashes, rebases or switches. Untracked
-files stay: ``git merge --ff-only`` refuses to overwrite one. It never fails
-its caller: every problem becomes one line of output and exit status 0.
+and ignored files stay: ``git merge --ff-only --no-overwrite-ignore``
+refuses to overwrite either. It never fails its caller: every problem
+becomes one line of output and exit status 0. It runs ``git`` with no
+automatic ``gc`` (which would prune the host's worktrees) and no optional
+``index.lock``.
 
 The module uses only the standard library, so a hook can run it by path with
 ``python3 -I`` before ``uv`` has synced any environment.
@@ -45,11 +48,25 @@ from pathlib import Path
 #: Seconds after a fetch during which another fetch is skipped.
 FETCH_INTERVAL_SECONDS = 60.0
 
-#: Seconds one ``git fetch`` may take before it is abandoned.
-FETCH_TIMEOUT_SECONDS = 20.0
+#: Seconds one ``git fetch`` may take before it is abandoned. A prompt waits
+#: on it, so a hung network costs at most this, once per ``FETCH_INTERVAL``.
+FETCH_TIMEOUT_SECONDS = 10.0
 
 #: Seconds any other ``git`` call may take.
-GIT_TIMEOUT_SECONDS = 20.0
+GIT_TIMEOUT_SECONDS = 10.0
+
+#: Seconds the sync may have spent and still start the ``git merge``. With
+#: the merge's own timeout it ends inside the hooks' 60 s, so a hook is never
+#: killed part-way through a merge, which would leave ``index.lock`` behind.
+MERGE_START_BUDGET_SECONDS = 30.0
+
+#: Set on every ``git`` call. No automatic ``gc``, because ``gc --auto`` runs
+#: ``git worktree prune`` on a ``.git`` that may be shared with the host.
+_GIT_CONFIG = ("-c", "gc.auto=0", "-c", "maintenance.auto=false")
+
+#: Set in every ``git`` call's environment. No credential prompt, and no
+#: optional ``index.lock``, so ``git status`` never fails a user's own command.
+_GIT_ENV = {"GIT_TERMINAL_PROMPT": "0", "GIT_OPTIONAL_LOCKS": "0"}
 
 #: The branch the launch checkout follows, and the ref it follows.
 MAIN = "main"
@@ -80,13 +97,17 @@ class SyncResult:
 
 
 def run_git(
-    root: Path, *args: str, timeout: float = GIT_TIMEOUT_SECONDS
+    root: Path,
+    *args: str,
+    timeout: float = GIT_TIMEOUT_SECONDS,
 ) -> str:
-    env = {**os.environ, "GIT_TERMINAL_PROMPT": "0"}
+    """Run ``git *args`` in ``root``; raise :class:`GitFailed` on any failure."""
+    env = {**os.environ, **_GIT_ENV}
     try:
         proc = subprocess.run(  # nosec B603 B607 - fixed git argv
-            ["git", *args],
+            ["git", *_GIT_CONFIG, *args],
             cwd=root,
+            stdin=subprocess.DEVNULL,
             capture_output=True,
             text=True,
             env=env,
@@ -134,10 +155,9 @@ def fetch_main(
     """Fetch ``origin``'s ``main`` unless a fetch ran in the last ``interval`` s.
 
     Returns a one-line warning when the fetch failed, else ``None``; the
-    caller goes on with the
-    ``origin/main`` it already has. A skipped fetch is not a failure: any
-    fetch from any worktree of this repository, which shares
-    ``origin/main``, counts.
+    caller goes on with the ``origin/main`` it already has. A skipped fetch
+    is not a failure. The stamp and ``FETCH_HEAD`` are per worktree, so only
+    an earlier fetch from this same checkout throttles this one.
     """
     current = time.time() if now is None else now
     if current - _last_fetch(root) < interval:
@@ -218,6 +238,7 @@ def sync(
 
 
 def _sync(root: Path, *, interval: float, now: float | None) -> SyncResult:
+    started = time.monotonic()
     try:
         warning = fetch_main(root, interval=interval, now=now)
         prefix = f"{warning}; " if warning else ""
@@ -233,7 +254,21 @@ def _sync(root: Path, *, interval: float, now: float | None) -> SyncResult:
                 f"{prefix}{root} is {behind} commits behind {UPSTREAM} and"
                 f" was not moved: {refusal}.",
             )
-        run_git(root, "merge", "--ff-only", "--quiet", UPSTREAM)
+        if time.monotonic() - started > MERGE_START_BUDGET_SECONDS:
+            return SyncResult(
+                False,
+                f"{prefix}{root} is {behind} commits behind {UPSTREAM} and"
+                " was not moved: git was too slow to finish in the hook's time.",
+            )
+        # An ignored file may be the user's own: never overwrite one.
+        run_git(
+            root,
+            "merge",
+            "--ff-only",
+            "--no-overwrite-ignore",
+            "--quiet",
+            UPSTREAM,
+        )
         return SyncResult(
             True,
             f"{prefix}{root} fast-forwarded {behind} commits to {UPSTREAM}.",

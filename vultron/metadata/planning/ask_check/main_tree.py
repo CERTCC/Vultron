@@ -25,6 +25,7 @@ from __future__ import annotations
 import subprocess  # nosec B404 - runs fixed git commands only
 import tarfile
 import tempfile
+import threading
 from collections.abc import Callable, Iterator
 from contextlib import AbstractContextManager, contextmanager
 from dataclasses import dataclass
@@ -36,6 +37,9 @@ from vultron.metadata.main_checkout import (
     fetch_main,
     run_git,
 )
+
+#: Seconds ``git archive`` may take to stream ``origin/main`` (about 1 s).
+ARCHIVE_TIMEOUT_SECONDS = 60.0
 
 
 class MainTreeError(RuntimeError):
@@ -77,22 +81,34 @@ def main_snapshot(root: Path) -> Iterator[MainTree]:
 
 
 def _unpack(root: Path, revision: str, into: Path) -> None:
-    archive = into / ".archive.tar"
+    """Stream ``git archive`` of ``revision`` into ``into``, never via a file.
+
+    A ``git archive`` still running after :data:`ARCHIVE_TIMEOUT_SECONDS` is
+    killed, which ends the stream and fails the snapshot.
+    """
+    proc = subprocess.Popen(  # nosec B603 B607 - fixed git argv
+        ["git", "archive", "--format=tar", revision],
+        cwd=root,
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+    )
+    timer = threading.Timer(ARCHIVE_TIMEOUT_SECONDS, proc.kill)
+    timer.start()
+    error: Exception | None = None
     try:
-        with archive.open("wb") as out:
-            proc = subprocess.run(  # nosec B603 B607 - fixed git argv
-                ["git", "archive", "--format=tar", revision],
-                cwd=root,
-                stdout=out,
-                stderr=subprocess.PIPE,
-                check=False,
-            )
-        if proc.returncode != 0:
-            detail = proc.stderr.decode("utf-8", errors="replace").strip()
-            raise MainTreeError(f"git archive {revision}: {detail}")
-        with tarfile.open(archive) as tar:
+        with tarfile.open(fileobj=proc.stdout, mode="r|") as tar:
             tar.extractall(into, filter="data")
     except (OSError, tarfile.TarError) as exc:
-        raise MainTreeError(f"cannot unpack {revision}: {exc}") from exc
+        error = exc
+        proc.kill()
     finally:
-        archive.unlink(missing_ok=True)
+        timer.cancel()
+        _, stderr = proc.communicate()
+    detail = stderr.decode("utf-8", errors="replace").strip()
+    if proc.returncode != 0 and detail:
+        raise MainTreeError(f"git archive {revision}: {detail}") from error
+    if error is not None:
+        raise MainTreeError(f"cannot unpack {revision}: {error}") from error
+    if proc.returncode != 0:
+        raise MainTreeError(f"git archive {revision}: exit {proc.returncode}")

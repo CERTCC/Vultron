@@ -20,6 +20,7 @@ import pytest
 
 from test.metadata._git_repo import git, head_sha
 from test.metadata._origin_repos import Repos
+from vultron.metadata.planning.ask_check import main_tree
 from vultron.metadata.planning.ask_check.main_tree import (
     MainTreeError,
     main_snapshot,
@@ -73,3 +74,23 @@ def test_no_origin_main_is_an_error_not_a_fallback(tmp_path: Path) -> None:
     with pytest.raises(MainTreeError, match="origin/main"):
         with main_snapshot(tmp_path):
             pass  # pragma: no cover - the snapshot is never made
+
+
+def test_a_failed_git_archive_is_an_error_naming_git(
+    origin_repos: Repos, tmp_path: Path
+) -> None:
+    with pytest.raises(MainTreeError, match=r"git archive .*not a tree"):
+        main_tree._unpack(origin_repos.work, "0" * 40, tmp_path)
+
+
+def test_a_tar_that_cannot_be_read_is_an_error(
+    origin_repos: Repos, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def broken(*args: object, **kwargs: object) -> object:
+        raise main_tree.tarfile.ReadError("truncated")
+
+    monkeypatch.setattr(main_tree.tarfile, "open", broken)
+    with pytest.raises(MainTreeError, match=r"cannot unpack .*truncated"):
+        main_tree._unpack(
+            origin_repos.work, head_sha(origin_repos.seed), tmp_path
+        )
