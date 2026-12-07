@@ -243,6 +243,9 @@ REPLICA_STATE_WRITES: dict[_Write, str] = {
             "AddOwnerParticipantNode",
             "AddReporterParticipantNode",
             "CreateCaseFromProposalNode",
+            # The bootstrap statuses the three Add*ParticipantNode steps
+            # write, as children of the tree (BT-25-001).
+            "CreateParticipantStatusNode",
             "InitializeCreationEmbargoNode",
             "RelayCreationTimeRevisionNode",
             "SeedReporterSignatoryNode",
@@ -695,7 +698,5 @@ def test_the_seam_scan_follows_helpers_and_hidden_nodes() -> None:
         (f"{_B}.embargo.nodes.proposal", "IndexReceivedEmbargoProposalNode"),
         # ticking a CreateParticipantStatusNode it builds itself
         (f"{_B}.report.nodes.develop_fix", "TransitionCStoFixReady"),
-        # through RMClosureWriter, a helper class that ticks one
-        (f"{_B}.case.nodes.leave.advance", "AdvanceParticipantToRMClosedNode"),
     ):
         assert site in found, site

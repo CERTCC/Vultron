@@ -14,23 +14,25 @@
 """``RMClosureWriter`` closes an RM state by ordinary transitions (RMB-14-005).
 
 The writer is the closure path shared by the Leave nodes and the replica
-close fan-out.  These tests pin its contract directly: the path it writes,
-the no-op at ``RM.CLOSED``, the refusal it reports when a step is not an RM
-transition (no override hides it) and the refusal for a status that is not
-core-shaped.
+close fan-out.  These tests pin its contract directly, ticking it after a
+node that publishes the closing actor's path, as the Leave nodes compose it
+(BT-25-001): the path it writes, the no-op at ``RM.CLOSED``, the refusal it
+reports when a step is not an RM transition (no override hides it), the
+refusal for a status that is not core-shaped, and an internal error in a
+step's writer surfacing as the act's internal error.
 """
-
-from typing import Any
 
 import py_trees
 import pytest
 from py_trees.common import Status
 
 from test.core.behaviors.bt_harness import BTTestScenario
-from test.support.act_runner import in_act
 from test.support.objects import make
+from vultron.core.behaviors.act_keys import CASE_ID, PARTICIPANT_ACTOR_ID
+from vultron.core.behaviors.bridge import BTBridge, BTExecutionResult
 from vultron.core.behaviors.case.nodes.participant import rm_closure
 from vultron.core.behaviors.case.nodes.participant.rm_closure import (
+    RMClosurePathNode,
     RMClosureWriter,
 )
 from vultron.core.models.case import VulnerabilityCase
@@ -84,14 +86,42 @@ def _rm_history(bt_scenario: BTTestScenario, participant_id: str) -> list[RM]:
     ]
 
 
-def _close(writer: RMClosureWriter, *args: Any, **kwargs: Any) -> Status:
-    """``writer.close(...)`` inside one act: each step's status takes its time."""
-    with in_act():
-        return writer.close(*args, **kwargs)
+class _PublishPathNode(RMClosurePathNode):
+    """Publish the path of the closing actor's record, whatever its state."""
+
+    def update(self) -> Status:
+        assert self.datalayer is not None
+        case = self.datalayer.read_case(self._case_id)
+        assert case is not None
+        return self._publish_path(
+            case.actor_participant_index[self._closing_actor_id]
+        )
 
 
-def _probe() -> py_trees.behaviour.Behaviour:
-    return py_trees.behaviours.Success(name="ClosureProbe")
+def _closure_tree(writer: RMClosureWriter) -> py_trees.behaviour.Behaviour:
+    """The path node, then *writer*: the shape a Leave node composes."""
+    return py_trees.composites.Sequence(
+        name="Closure",
+        memory=False,
+        children=[_PublishPathNode(name="PublishPath"), writer],
+    )
+
+
+def _close(
+    bt_scenario: BTTestScenario,
+    tree: py_trees.behaviour.Behaviour,
+    case_id: str,
+    actor_id: str,
+) -> tuple[BTExecutionResult, str]:
+    """Run the closure *tree* for *actor_id*, in one act.
+
+    Returns the result and the run's failure reason, ``""`` on success.
+    """
+    result = bt_scenario.run(
+        tree,
+        **{CASE_ID.name: case_id, PARTICIPANT_ACTOR_ID.name: actor_id},
+    )
+    return result, BTBridge.get_failure_reason(tree)
 
 
 @pytest.mark.spec("RMB-14-005")
@@ -116,15 +146,13 @@ def test_close_writes_the_closure_path(
     participant_id = participants[ACTOR_A].id_
     before = _rm_history(bt_scenario, participant_id)
 
-    status = _close(
-        RMClosureWriter(name="Close"),
-        _probe(),
-        bt_scenario.dl,
-        participant_id,
+    result, _ = _close(
+        bt_scenario,
+        _closure_tree(RMClosureWriter(name="Close", steps_out=[])),
         case.id_,
-        actor_id=ACTOR_A,
-        steps_out=[],
+        ACTOR_A,
     )
+    status = result.status
 
     assert status == Status.SUCCESS
     assert _rm_history(bt_scenario, participant_id) == [*before, *written]
@@ -147,15 +175,13 @@ def test_close_reports_each_step_it_writes(
     before = len(_rm_history(bt_scenario, participant_id))
     steps: list[str] = []
 
-    status = _close(
-        RMClosureWriter(name="Close"),
-        _probe(),
-        bt_scenario.dl,
-        participant_id,
+    result, _ = _close(
+        bt_scenario,
+        _closure_tree(RMClosureWriter(name="Close", steps_out=steps)),
         case.id_,
-        actor_id=ACTOR_A,
-        steps_out=steps,
+        ACTOR_A,
     )
+    status = result.status
 
     assert status == Status.SUCCESS
     stored = bt_scenario.dl.read(participant_id)
@@ -171,18 +197,11 @@ def test_one_writer_closes_each_actor_it_is_given(
     case, participants = _seed_case(
         bt_scenario, {ACTOR_A: RM.VALID, ACTOR_B: RM.RECEIVED}
     )
-    writer = RMClosureWriter(name="Close")
+    tree = _closure_tree(RMClosureWriter(name="Close", steps_out=[]))
 
     for actor_id in (ACTOR_A, ACTOR_B):
-        status = _close(
-            writer,
-            _probe(),
-            bt_scenario.dl,
-            participants[actor_id].id_,
-            case.id_,
-            actor_id=actor_id,
-            steps_out=[],
-        )
+        result, _ = _close(bt_scenario, tree, case.id_, actor_id)
+        status = result.status
         assert status == Status.SUCCESS, actor_id
 
     assert _rm_history(bt_scenario, participants[ACTOR_A].id_)[-3:] == [
@@ -210,20 +229,17 @@ def test_a_step_off_the_rm_table_is_refused_not_forced(
     participant_id = participants[ACTOR_A].id_
     before = _rm_history(bt_scenario, participant_id)
     monkeypatch.setattr(rm_closure, "rm_closure_path", lambda _s: (RM.CLOSED,))
-    probe = _probe()
 
-    status = _close(
-        RMClosureWriter(name="Close"),
-        probe,
-        bt_scenario.dl,
-        participant_id,
+    result, reason = _close(
+        bt_scenario,
+        _closure_tree(RMClosureWriter(name="Close", steps_out=[])),
         case.id_,
-        actor_id=ACTOR_A,
-        steps_out=[],
+        ACTOR_A,
     )
+    status = result.status
 
     assert status == Status.FAILURE
-    assert "VALID -> CLOSED refused" in probe.feedback_message
+    assert "Invalid RM transition <RM.VALID: 'VALID'> → <RM.CLOSED" in reason
     assert _rm_history(bt_scenario, participant_id) == before
 
 
@@ -240,35 +256,20 @@ def test_a_failed_step_keeps_the_rungs_written_and_a_retry_resumes(
     case, participants = _seed_case(bt_scenario, {ACTOR_A: RM.VALID})
     participant_id = participants[ACTOR_A].id_
     before = _rm_history(bt_scenario, participant_id)
-    writer = RMClosureWriter(name="Close")
+    writer = RMClosureWriter(name="Close", steps_out=[])
+    tree = _closure_tree(writer)
     closed_step = writer._writers[RM.CLOSED]
-    probe = _probe()
 
     with monkeypatch.context() as patch:
         patch.setattr(closed_step, "update", lambda: Status.FAILURE)
-        status = _close(
-            writer,
-            probe,
-            bt_scenario.dl,
-            participant_id,
-            case.id_,
-            actor_id=ACTOR_A,
-            steps_out=[],
-        )
+        result, _ = _close(bt_scenario, tree, case.id_, ACTOR_A)
+        status = result.status
 
     assert status == Status.FAILURE
-    assert "DEFERRED -> CLOSED refused" in probe.feedback_message
     assert _rm_history(bt_scenario, participant_id) == [*before, RM.DEFERRED]
 
-    status = _close(
-        writer,
-        _probe(),
-        bt_scenario.dl,
-        participant_id,
-        case.id_,
-        actor_id=ACTOR_A,
-        steps_out=[],
-    )
+    result, _ = _close(bt_scenario, tree, case.id_, ACTOR_A)
+    status = result.status
 
     assert status == Status.SUCCESS
     assert _rm_history(bt_scenario, participant_id) == [
@@ -293,20 +294,17 @@ def test_unreadable_status_is_reported_as_failure(
     monkeypatch.setattr(
         rm_closure, "resolve_participant_state_from_dl", _raise
     )
-    probe = _probe()
 
-    status = _close(
-        RMClosureWriter(name="Close"),
-        probe,
-        bt_scenario.dl,
-        participant_id,
+    result, reason = _close(
+        bt_scenario,
+        _closure_tree(RMClosureWriter(name="Close", steps_out=[])),
         case.id_,
-        actor_id=ACTOR_A,
-        steps_out=[],
+        ACTOR_A,
     )
+    status = result.status
 
     assert status == Status.FAILURE
-    assert "not core-shaped" in probe.feedback_message
+    assert "not core-shaped" in reason
     assert _rm_history(bt_scenario, participant_id) == before
 
 
@@ -319,25 +317,109 @@ def test_a_step_that_reports_no_status_id_fails_the_closure(
     The CASE_MANAGER commits one ledger entry per reported id, so a step
     written without one would be a transition no entry records.
     """
-    case, participants = _seed_case(bt_scenario, {ACTOR_A: RM.ACCEPTED})
-    participant_id = participants[ACTOR_A].id_
-    writer = RMClosureWriter(name="Close")
+    case, _ = _seed_case(bt_scenario, {ACTOR_A: RM.ACCEPTED})
+    steps: list[str] = []
+    writer = RMClosureWriter(name="Close", steps_out=steps)
+    tree = _closure_tree(writer)
     monkeypatch.setattr(
         writer._writers[RM.CLOSED], "update", lambda: Status.SUCCESS
     )
-    probe = _probe()
-    steps: list[str] = []
 
-    status = _close(
-        writer,
-        probe,
-        bt_scenario.dl,
-        participant_id,
-        case.id_,
-        actor_id=ACTOR_A,
-        steps_out=steps,
-    )
+    result, reason = _close(bt_scenario, tree, case.id_, ACTOR_A)
+    status = result.status
 
     assert status == Status.FAILURE
-    assert "reported no status id" in probe.feedback_message
+    assert "reported no status id" in reason
     assert steps == []
+
+
+@pytest.mark.spec("BT-25-001")
+@pytest.mark.parametrize("node_type", ["participant", "case_actor"])
+def test_an_internal_error_in_a_step_writer_is_the_acts(
+    bt_scenario: BTTestScenario,
+    monkeypatch: pytest.MonkeyPatch,
+    node_type: str,
+) -> None:
+    """Each Leave advance writes its steps as children of the act's tree.
+
+    A step writer's crash reaches the run as an internal error, where the
+    nested run it replaced reported it as a plain ``FAILURE``.
+    """
+    from vultron.core.behaviors.case.nodes.leave import (
+        AdvanceCaseActorToRMClosedNode,
+        AdvanceParticipantToRMClosedNode,
+    )
+    from vultron.core.behaviors.case.nodes.participant.status import (
+        CreateParticipantStatusNode,
+    )
+
+    case, participants = _seed_case(bt_scenario, {ACTOR_A: RM.VALID})
+    participant_id = participants[ACTOR_A].id_
+    before = _rm_history(bt_scenario, participant_id)
+
+    def _broken(*_args: object, **_kwargs: object) -> None:
+        raise RuntimeError("closure writer broke")
+
+    monkeypatch.setattr(
+        CreateParticipantStatusNode, "_persist_status", _broken
+    )
+    steps: list[str] = []
+    node = (
+        AdvanceParticipantToRMClosedNode(
+            leaving_actor_id=ACTOR_A, case_id=case.id_, closure_steps=steps
+        )
+        if node_type == "participant"
+        else AdvanceCaseActorToRMClosedNode(
+            case_actor_id=ACTOR_A, case_id=case.id_, closure_steps=steps
+        )
+    )
+
+    result = bt_scenario.run(node)
+
+    bt_scenario.assert_failure(
+        result, reason="closure writer broke", allow_internal=True
+    )
+    assert steps == []
+    assert _rm_history(bt_scenario, participant_id) == before
+
+
+@pytest.mark.spec("RMB-14-005")
+@pytest.mark.spec("CM-23-022")
+@pytest.mark.parametrize("node_type", ["participant", "case_actor"])
+def test_each_leave_advance_writes_and_reports_the_closure_path(
+    bt_scenario: BTTestScenario, node_type: str
+) -> None:
+    """``V → D → C`` from Valid, each step's id reported in order; a second
+    tick writes nothing more."""
+    from vultron.core.behaviors.case.nodes.leave import (
+        AdvanceCaseActorToRMClosedNode,
+        AdvanceParticipantToRMClosedNode,
+    )
+
+    case, participants = _seed_case(bt_scenario, {ACTOR_A: RM.VALID})
+    participant_id = participants[ACTOR_A].id_
+    before = _rm_history(bt_scenario, participant_id)
+    steps: list[str] = []
+    node = (
+        AdvanceParticipantToRMClosedNode(
+            leaving_actor_id=ACTOR_A, case_id=case.id_, closure_steps=steps
+        )
+        if node_type == "participant"
+        else AdvanceCaseActorToRMClosedNode(
+            case_actor_id=ACTOR_A, case_id=case.id_, closure_steps=steps
+        )
+    )
+
+    bt_scenario.assert_success(bt_scenario.run(node))
+    assert _rm_history(bt_scenario, participant_id) == [
+        *before,
+        RM.DEFERRED,
+        RM.CLOSED,
+    ]
+    stored = bt_scenario.dl.read(participant_id)
+    assert isinstance(stored, CaseParticipant)
+    assert steps == [ps.id_ for ps in stored.participant_statuses[-2:]]
+
+    bt_scenario.assert_success(bt_scenario.run(node))
+    assert steps == []
+    assert len(_rm_history(bt_scenario, participant_id)) == len(before) + 2

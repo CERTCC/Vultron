@@ -4641,3 +4641,51 @@ def test_a_genesis_commit_failure_queues_neither_accept_nor_create(
     # Positive control: the same callback is woken once a creation commits.
     assert _execute().disposition is HandlerDisposition.APPLIED
     assert woken, "a committed creation wakes delivery"
+
+
+class _WriterFault(RuntimeError):
+    """An internal error raised inside one named status writer."""
+
+
+@pytest.mark.spec("BT-25-001")
+@pytest.mark.parametrize(
+    "writer",
+    [
+        "AddCaseActorParticipantNode.CreateParticipantStatus.RECEIVED",
+        "AddCaseActorParticipantNode.CreateParticipantStatus.ACCEPTED",
+        "AddOwnerParticipantNode.CreateParticipantStatus.RECEIVED",
+        "AddReporterParticipantNode.CreateParticipantStatus.ACCEPTED",
+    ],
+)
+def test_an_internal_error_in_a_bootstrap_status_writer_is_the_acts(
+    make_payload: MakePayload, monkeypatch: pytest.MonkeyPatch, writer: str
+) -> None:
+    """The writers are children of the act's tree, not a nested run.
+
+    A nested run reported the writer's crash to its parent as a plain
+    ``FAILURE``, which the parent turned into its own refusal.  As a child,
+    the crash reaches the act's runner, which raises it rather than refusing
+    the sender, and the act keeps none of the case (CLP-07-015).
+    """
+    from vultron.core.behaviors.case.nodes.participant.status import (
+        CreateParticipantStatusNode,
+    )
+
+    original = CreateParticipantStatusNode._persist_status
+
+    def _persist(
+        self: CreateParticipantStatusNode, *args: Any, **kwargs: Any
+    ) -> None:
+        if self.name == writer:
+            raise _WriterFault(f"{writer} broke")
+        original(self, *args, **kwargs)
+
+    monkeypatch.setattr(
+        CreateParticipantStatusNode, "_persist_status", _persist
+    )
+    dl = SqliteDataLayer("sqlite:///:memory:", actor_id=_CASE_ACTOR_URI)
+    _seed_report(dl)
+
+    with pytest.raises(VultronBTInternalError, match=f"{writer} broke"):
+        _run_full_bt(make_payload, dl)
+    _assert_nothing_of_the_case_is_left(dl)

@@ -15,10 +15,9 @@
 
 """Regression: a pre-built CreateParticipantStatusNode is actor-scoped per tick.
 
-Issue #3268: nodes such as ``CreateOwnerInitialStatusNode`` and
-``AddCaseActorParticipantNode`` build one ``CreateParticipantStatusNode`` in
-``__init__`` (BTND-10-004) and run it through ``BTBridge.execute_with_setup``
-for whichever actor is executing.  ``initialise`` latches ``_actor_id`` from the
+Issue #3268: a node built once (BTND-10-004) with an empty ``actor_id``
+records whichever actor is executing, as ``AddCaseActorParticipantNode``'s
+bootstrap writers did when it ran them through ``BTBridge.execute_with_setup``.  ``initialise`` latches ``_actor_id`` from the
 port only while it is empty, so before the fix the *first* actor's id stuck and
 a second execution wrote to the first actor's participant.  ``stop`` now restores
 the constructor value after every tick, making ``_actor_id`` execution-scoped.

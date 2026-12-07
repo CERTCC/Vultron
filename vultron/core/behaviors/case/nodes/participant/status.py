@@ -29,6 +29,7 @@ composed rule set via :func:`~vultron.core.behaviors.case.nodes.participant\
 from typing import NamedTuple
 
 from py_trees.common import Status
+from py_trees.ports import PortInformation
 
 from vultron.core.behaviors.case.nodes.case_lookup import CaseIdInputPortMixin
 from vultron.core.behaviors.case.nodes.participant.common import (
@@ -67,7 +68,11 @@ from vultron.core.states.cs import (
     is_pxa_public_aware,
 )
 from vultron.core.states.rm import RM, RMRule
-from vultron.errors import VultronAlreadyExistsError
+from vultron.errors import VultronAlreadyExistsError, VultronWiringError
+
+#: The input port a blackboard-read subject comes through; each instance
+#: built with a ``subject_key`` binds it to ``/<subject_key>``.
+_SUBJECT_PORT = "status_subject"
 
 
 class _EffectiveStates(NamedTuple):
@@ -92,6 +97,11 @@ class CreateParticipantStatusNode(
 ):
     """Create a ParticipantStatus snapshot and append it to the participant."""
 
+    INPUT_PORTS: dict[str, PortInformation] = {
+        **DataLayerActionWithPorts.INPUT_PORTS,
+        _SUBJECT_PORT: PortInformation(data_type=object, required=False),
+    }
+
     def __init__(
         self,
         actor_id: str,
@@ -107,6 +117,7 @@ class CreateParticipantStatusNode(
         attach: bool = True,
         follows: list[str] | None = None,
         tracking_ids: list[ParticipantTrackingId] | None = None,
+        subject_key: str | None = None,
     ) -> None:
         """Create the node.
 
@@ -166,7 +177,28 @@ class CreateParticipantStatusNode(
                 status, replacing the previous set; ``[]`` clears it.
                 ``None`` (the default) keeps the set of the status the write
                 follows (CM-35-004, CM-35-005).
+            subject_key: The bare blackboard key the subject is read from
+                on every tick, instead of *actor_id*, which must then be
+                empty (BT-25-003).  A parent that composes the writer as a
+                child and finds the subject at run time publishes it there:
+                a :class:`~vultron.core.behaviors.work_list_loop
+                .WorkListLoop` item key, or a per-act key a scope seeds.
+                An absent or empty value fails the write.
+
+        Raises:
+            VultronWiringError: *subject_key* is given with a non-empty
+                *actor_id* (two channels for one value, BTND-01-007), or is
+                empty or ``/``-prefixed.
         """
+        if subject_key is not None and (
+            actor_id or not subject_key.strip() or subject_key.startswith("/")
+        ):
+            raise VultronWiringError(
+                f"{name or type(self).__name__}: a subject_key must be a"
+                " non-empty bare key, given with an empty actor_id, got"
+                f" subject_key={subject_key!r}, actor_id={actor_id!r}"
+                " (BTND-01-007)"
+            )
         super().__init__(name=name or self.__class__.__name__)
         self._actor_id = actor_id
         # The value handed to the constructor is the execution-scoped baseline.
@@ -184,26 +216,39 @@ class CreateParticipantStatusNode(
         self._attach = attach
         self._follows = follows
         self._tracking_ids = tracking_ids
+        self._subject_key = subject_key
+
+    def _instance_port_remappings(self) -> dict[str, str]:
+        if self._subject_key is None:
+            return super()._instance_port_remappings()
+        return {
+            **super()._instance_port_remappings(),
+            _SUBJECT_PORT: f"/{self._subject_key}",
+        }
 
     def initialise(self) -> None:
         super().initialise()
         if self._written_ids is not None:
             self._written_ids.clear()
-        if not self._actor_id:
+        if self._subject_key is not None:
+            subject = self._try_get_input(_SUBJECT_PORT)
+            self._actor_id = subject if isinstance(subject, str) else ""
+        elif not self._actor_id:
             self._actor_id = self.actor_id or ""
 
     def stop(self, new_status: Status = Status.INVALID) -> None:
         """Reset the execution-scoped actor id after each tick.
 
-        ``_actor_id`` is latched from the ``actor_id`` port on the first
-        ``initialise`` when the constructor left it empty — the pre-built
-        pattern of ``AddCaseActorParticipantNode``, which builds the node once in
-        ``__init__`` and runs it through ``BTBridge.execute_with_setup``
-        (BTND-10-004, ADR-0089).  Without this reset the first execution's
-        actor would persist, so re-using a pre-built node for a second actor
-        would silently write to the first (issue #3268).  Restoring the
-        constructor value makes the actor id execution-scoped: the next
-        ``initialise`` re-reads it from the port.
+        ``_actor_id`` is latched on ``initialise`` when the constructor left
+        it empty: from the ``subject_key`` port when the node has one, else
+        from the ``actor_id`` port — the executing actor, which is the
+        subject when a CASE_MANAGER records its own status, as
+        ``AddCaseActorParticipantNode``'s writers do (BTND-10-004,
+        ADR-0089).  Without this reset the first execution's actor would
+        persist, so a node ticked again for a second actor would silently
+        write to the first (issue #3268).  Restoring the constructor value
+        makes the actor id execution-scoped: the next ``initialise``
+        re-reads it from the port.
         """
         self._actor_id = self._initial_actor_id
         super().stop(new_status)
@@ -279,6 +324,13 @@ class CreateParticipantStatusNode(
         self, case_id: str
     ) -> tuple[VulnerabilityCase, str] | None:
         """Return (case, participant_id), or None after reporting a failure."""
+        if self._subject_key is not None and not self._actor_id:
+            self.feedback_message = (
+                f"no subject on '/{self._subject_key}' for the status write"
+                f" in case '{case_id}'"
+            )
+            self.logger.error("%s: %s", self.name, self.feedback_message)
+            return None
         # Regime 1 (ADR-0087): a case must exist to attach a ParticipantStatus.
         case, failure = self._require_case(case_id)
         if failure is not None:

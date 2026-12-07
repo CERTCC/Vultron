@@ -98,6 +98,7 @@ KNOWN_NESTED_TREE_RUN_SITES: Mapping[str, int] = MappingProxyType(
         # #6552: the multi-entry ledger commits (work-list loop).
         "vultron/core/behaviors/case/nodes/invite_inert_participant.py::_SeatInertInviteeBase.update": 6552,
         "vultron/core/behaviors/case/nodes/invite_participant_persist.py::CommitInviteeAcceptEntriesNode.update": 6552,
+        "vultron/core/behaviors/case/nodes/invite_reject_participant.py::ApplyInviteRejectToParticipantNode.update": 6552,
         "vultron/core/behaviors/case/nodes/invite_reject_participant.py::_commit_latest_status": 6552,
         "vultron/core/behaviors/case/nodes/participant/status_entries.py::CommitParticipantStatusEntriesNode._commit_status": 6552,
         "vultron/core/behaviors/case/nodes/participant/status_entries.py::CommitParticipantStatusEntriesNode._record": 6552,
@@ -114,13 +115,6 @@ KNOWN_NESTED_TREE_RUN_SITES: Mapping[str, int] = MappingProxyType(
         "vultron/core/behaviors/embargo/nodes/invitation_expiry.py::ExpireInvitationsNode._expire": 6552,
         "vultron/core/behaviors/embargo/nodes/invitation_expiry.py::ExpireInvitationsNode.update": 6552,
         # #6553: the state-writer nodes.
-        "vultron/core/behaviors/case/nodes/invite_inert_participant.py::AdvanceInviteeVFToVendorAwareNode.update": 6553,
-        "vultron/core/behaviors/case/nodes/invite_reject_participant.py::ApplyInviteRejectToParticipantNode.update": 6553,
-        "vultron/core/behaviors/case/nodes/participant/rm_closure.py::RMClosureWriter.close": 6553,
-        "vultron/core/behaviors/case/nodes/proposal_participants.py::AddCaseActorParticipantNode._register_participant": 6553,
-        "vultron/core/behaviors/case/nodes/proposal_participants.py::AddCaseActorParticipantNode.update": 6553,
-        "vultron/core/behaviors/case/nodes/proposal_participants.py::AddOwnerParticipantNode.update": 6553,
-        "vultron/core/behaviors/case/nodes/proposal_reporter.py::AddReporterParticipantNode.update": 6553,
         "vultron/core/behaviors/report/nodes/deploy_fix.py::TransitionCStoFixDeployed.update": 6553,
         "vultron/core/behaviors/report/nodes/develop_fix.py::TransitionCStoFixReady._ensure_vendor_aware": 6553,
         "vultron/core/behaviors/report/nodes/develop_fix.py::TransitionCStoFixReady._run_status_write": 6553,
