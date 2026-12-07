@@ -49,8 +49,8 @@ class UseCase(Protocol):
       trigger request model) in ``__init__`` and validate the request there.
     * Take ``sync_port`` and ``wire_render_port`` as required keyword
       arguments (HP-01-001). Every received use case and every
-      ``SvcBTTriggerBase`` subclass does; a trigger that runs no tree takes
-      no ports, so it is not this protocol's.
+      ``SvcBTTriggerBase`` subclass does. A trigger outside that base
+      takes no ports, so it is outside this protocol.
     * Return a ``UseCaseResult`` subtype from ``execute()`` (UCORG-05-001,
       UCORG-05-003): ``HandlerResult`` on the received side, reporting what
       the handler did with its activity. There is no fire-and-forget

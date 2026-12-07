@@ -28,15 +28,26 @@ All use-case classes MUST follow this structure:
 
 ```python
 class CreateReportReceivedUseCase:
-    def __init__(self, dl: DataLayer, request: CreateReportReceivedEvent) -> None:
+    def __init__(
+        self,
+        dl: CaseOutboxPersistence,
+        request: CreateReportReceivedEvent,
+        *,
+        sync_port: SyncActivityPort,
+        wire_render_port: WireRenderPort,
+    ) -> None:
         self._dl = dl
         self._request = request
+        self._sync_port = sync_port
+        self._wire_render_port = wire_render_port
 
     def execute(self) -> HandlerResult:
         ...
 ```
 
-- Accept `(dl, request)` in `__init__`; `execute()` takes no arguments and returns
+- Accept `(dl, request)` in `__init__`, plus `sync_port` and `wire_render_port`
+  as required keywords (every received use case and `SvcBTTriggerBase` subclass,
+  HP-01-001, #4187); `execute()` takes no arguments and returns
   a `UseCaseResult` subtype (`HandlerResult` received-side), never `None`
   (HP-01-001, UCORG-05-001, ADR-0095); ratcheted in `test/architecture/`
 - Report a `HandlerDisposition`, never `InboxOutcome` (HP-01-004); write with

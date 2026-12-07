@@ -21,10 +21,16 @@ missing port at run time.
 
 The dispatchers build each use case as ``use_case_class(dl, request,
 **ports)``, which pyright cannot follow, so this test reads each
-constructor's signature: each port is a parameter with no default, typed as
-the port itself.
+constructor's signature: each port is a keyword-only parameter with no
+default, typed as the port itself.
+
+The runner hands both ports on to the ``BTBridge`` that runs the tree.  The
+bridge's ports stay optional (a nested bridge inherits the blackboard's), so
+the type checker does not see a runner that drops one; the last two checks
+read the runner's source for that link.
 """
 
+import ast
 import inspect
 from annotationlib import ForwardRef
 from collections.abc import Callable
@@ -32,6 +38,7 @@ from typing import Any
 
 import pytest
 
+from test.architecture import _corpus
 from test.support.signatures import signature_of
 from vultron.core.behaviors.case.received_run.runner import run_received_tree
 from vultron.core.ports.sync_activity import SyncActivityPort
@@ -63,6 +70,8 @@ def _port_faults(target: Callable[..., Any]) -> list[str]:
         if param is None:
             faults.append(f"takes no {name}")
             continue
+        if param.kind is not inspect.Parameter.KEYWORD_ONLY:
+            faults.append(f"{name} is not keyword-only ({param.kind.name})")
         if param.default is not inspect.Parameter.empty:
             faults.append(f"{name} has a default ({param.default!r})")
         if not _annotation_names(param.annotation, port):
@@ -114,3 +123,60 @@ def test_each_bt_trigger_requires_both_ports(trigger: type) -> None:
 def test_the_received_tree_runner_requires_both_ports() -> None:
     """The runner is the link between a use case and its tree's bridge."""
     assert _port_faults(run_received_tree) == []
+
+
+_RUNNER = (
+    _corpus.REPO_ROOT
+    / "vultron"
+    / "core"
+    / "behaviors"
+    / "case"
+    / "received_run"
+    / "runner.py"
+)
+
+
+def _runner_calls(callee: str) -> list[ast.Call]:
+    return [
+        node
+        for node in ast.walk(_corpus.tree_of(_RUNNER))
+        if isinstance(node, ast.Call)
+        and _corpus.callee_name(node.func) == callee
+    ]
+
+
+def _keyword(call: ast.Call, name: str) -> ast.keyword | None:
+    return next((kw for kw in call.keywords if kw.arg == name), None)
+
+
+@pytest.mark.spec("SYNC-02-003")
+@pytest.mark.spec("ARCH-20-001")
+@pytest.mark.parametrize("port", sorted(_PORTS))
+def test_the_runner_hands_each_port_to_its_bridge(port: str) -> None:
+    """The runner's one ``BTBridge(...)`` passes its own parameter on."""
+    (bridge,) = _runner_calls("BTBridge")
+    kw = _keyword(bridge, port)
+    assert kw is not None, f"the runner's BTBridge is given no {port}"
+    assert isinstance(kw.value, ast.Name)
+    assert kw.value.id == port
+
+
+@pytest.mark.parametrize("port", sorted(_PORTS))
+def test_no_port_travels_as_tree_context(port: str) -> None:
+    """A port goes to the ``BTBridge`` constructor, never as tree context.
+
+    A context keyword is written to the blackboard as given, which skips
+    the bridge's per-store rebinding (``port_for_store``), and a second
+    idiom is a second place for the port to go missing.
+    """
+    runs = _runner_calls("execute_with_setup")
+    assert runs, "the runner runs no tree"
+    offenders = [
+        f"runner.py:{call.lineno}"
+        for call in runs
+        if _keyword(call, port) is not None
+    ]
+    assert offenders == [], (
+        f"pass {port} to BTBridge(...), not execute_with_setup(...):"
+        f" {offenders}"
+    )

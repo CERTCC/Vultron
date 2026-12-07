@@ -40,6 +40,7 @@ from test.support.case_owner import CASE_OWNER_ID
 from test.support.future_dates import days_from_now
 from test.support.objects import authored_at, make
 from test.support.received import delivered_body
+from test.support.use_case_ports import use_case_ports
 from vultron.adapters.driven.clock import SystemClock
 from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.adapters.driving.fastapi.inbox_orchestration import (
@@ -466,7 +467,12 @@ def test_real_handler_refusal_reaches_inbox_outcome(
             MessageSemantics.ANNOUNCE_VULNERABILITY_CASE: (
                 AnnounceVulnerabilityCaseReceivedUseCase
             )
-        }
+        },
+        port_factories={
+            MessageSemantics.ANNOUNCE_VULNERABILITY_CASE: (
+                lambda _store: dict(use_case_ports(dl))
+            )
+        },
     )
 
     outcome = _process(dl, announce_body, dispatcher)
@@ -535,10 +541,7 @@ def test_a_received_case_manager_act_is_recognized_and_unhandled(
     case found" (SE-05-002) rather than an unrecognized activity, and the
     inbox leaves the stored case, the ledger and the outbox as they were.
     """
-    from vultron.semantic_registry import (
-        find_matching_semantics,
-        use_case_map,
-    )
+    from vultron.semantic_registry import find_matching_semantics
     from vultron.wire.as2.vocab.objects.vulnerability_case import (
         as_VulnerabilityCase,
     )
@@ -558,9 +561,7 @@ def test_a_received_case_manager_act_is_recognized_and_unhandled(
     assert find_matching_semantics(activity) is semantics
     body = delivered_body(activity)
 
-    outcome = _process(
-        dl, body, DirectActivityDispatcher(use_case_map=use_case_map())
-    )
+    outcome = _process(dl, body, _real_dispatcher())
 
     assert outcome.status is InboxOutcomeStatus.REJECTED
     assert outcome.unhandled is True
@@ -711,10 +712,7 @@ def test_received_create_of_a_case_record_is_refused_case_unchanged(
     the ledger and the outbox as they were, and storing nothing from the
     inline object (#3763).
     """
-    from vultron.semantic_registry import (
-        find_matching_semantics,
-        use_case_map,
-    )
+    from vultron.semantic_registry import find_matching_semantics
     from vultron.wire.as2.vocab.objects.vulnerability_case import (
         as_VulnerabilityCase,
     )
@@ -734,7 +732,7 @@ def test_received_create_of_a_case_record_is_refused_case_unchanged(
     outcome = _process(
         dl,
         activity_body,
-        DirectActivityDispatcher(use_case_map=use_case_map()),
+        _real_dispatcher(),
     )
 
     assert outcome.status is InboxOutcomeStatus.REJECTED
@@ -799,10 +797,12 @@ def _self_managed_case() -> VulnerabilityCase:
     return _case_with(_IMPOSTER_CASE_ID, "imposter", [participant])
 
 
-def _real_dispatcher() -> DirectActivityDispatcher:
-    from vultron.semantic_registry import use_case_map
+def _real_dispatcher() -> ActivityDispatcher:
+    """The inbox's own dispatcher: the registry's use cases, with the ports
+    each requires (HP-01-001)."""
+    from vultron.adapters.driving.fastapi.inbox_handler import make_dispatcher
 
-    return DirectActivityDispatcher(use_case_map=use_case_map())
+    return make_dispatcher()
 
 
 def _wire_body(activity: BaseModel) -> dict[str, Any]:

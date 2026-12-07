@@ -151,9 +151,9 @@ class AcceptInviteActorToCaseReceivedUseCase:
         self,
         dl: CaseOutboxPersistence,
         request: AcceptInviteActorToCaseReceivedEvent,
-        sync_port: SyncActivityPort,
         trigger_activity: TriggerActivityPort | None = None,
         *,
+        sync_port: SyncActivityPort,
         wire_render_port: WireRenderPort,
     ) -> None:
         self._dl = dl

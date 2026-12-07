@@ -45,10 +45,14 @@ class DispatcherBase:
     supplied routing table, instantiates it with ``dl``, calls ``execute()``,
     and returns the handler's ``HandlerResult`` (UCORG-05-010).
 
-    Optional *port_factories* allow driven ports to be injected for specific
-    semantic types.  Each factory receives the ``DataLayer`` and returns a
-    dict of keyword arguments to pass to the use-case constructor.  Use cases
-    whose constructors do not accept these kwargs are unaffected.
+    *port_factories* inject driven ports for specific semantic types.  Each
+    factory receives the ``DataLayer`` and returns a dict of keyword
+    arguments to pass to the use-case constructor.  Every received use case
+    requires ``sync_port`` and ``wire_render_port`` (HP-01-001), so a
+    dispatcher that routes to one needs a factory giving both: the inbox's
+    ``make_dispatcher`` gives them to every semantic type.  Core builds no
+    adapter, so the factories stay optional here, for routing tables of
+    test doubles that take no ports.
     """
 
     def __init__(

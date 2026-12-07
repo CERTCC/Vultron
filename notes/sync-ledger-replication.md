@@ -240,6 +240,10 @@ commit; the type makes pyright refuse a construction that leaves it out.
 (required) and reads it with `read_sync_port()` in `initialise()`
 (BTND-03-011). No node checks for the port by hand; a hand-built tree without
 it raises `NoDataAvailable`, an internal error.
+A node that only hands the port on to a nested commit
+(`CommitCaseLedgerEntryNode`, the embargo relays, `commit_emitted_activity`)
+reads it as optional: the nested `BTBridge` inherits the tree's port, and the
+fan-out node inside that commit is the one that requires it.
 
 - The inbox dispatcher gives every semantic the port via
   `with_received_baseline_ports()` (`inbox_port_factories.py`).

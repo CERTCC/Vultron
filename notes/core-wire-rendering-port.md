@@ -8,9 +8,9 @@ description: >
   instead. Under ADR-0211 the port is the `CoreObject`'s own `by_alias` dump;
   core logic never dumps `by_alias` itself (ARCH-20-001, empty baseline in
   `test_core_by_alias_dumps.py`), and every received use case and trigger is
-  given the port as a required argument. Also: why `extra="forbid"` is the only guard for dropped flat
-  fields, why persisted rows are unaffected, and why no wire class subclasses a
-  core root.
+  given the port as a required argument. Also: why `extra="forbid"` is the
+  only guard for dropped flat fields, why persisted rows are unaffected, and
+  why no wire class subclasses a core root.
 related_specs:
   - architecture.yaml (ARCH-01-004, ARCH-12-001, ARCH-12-002, ARCH-12-003,
     ARCH-20-001, ARCH-20-002, ARCH-20-003, ARCH-20-005, ARCH-20-006, ARCH-21-002,

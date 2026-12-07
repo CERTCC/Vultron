@@ -20,10 +20,10 @@ documentation structure guidance.
 - Pipeline: FastAPI inbox → AS2 parser → semantic extraction
   (`vultron/wire/as2/extractor/`) → dispatcher → use-case callable
   (`vultron/core/use_cases/`).
-- Use-Case Protocol: `__init__(dl, request)` + `execute() -> HandlerResult`
-  (received, ADR-0095) or the verb's `TriggerResult` subtype (trigger, ADR-0110),
-  both in `core/models/use_case_result.py`; routing via `use_case_map()` key
-  lookup. `DispatchNode` maps the verdict onto `InboxOutcome.status`.
+- Use-Case Protocol: `__init__(dl, request, *, sync_port, wire_render_port)` +
+  `execute() -> HandlerResult` (received, ADR-0095) or the verb's `TriggerResult`
+  subtype (ADR-0110), both in `core/models/use_case_result.py`; routing via
+  `use_case_map()`. `DispatchNode` maps the verdict onto `InboxOutcome.status`.
 - ASGI entrypoint: `vultron.adapters.driving.fastapi.main:app`.
 <!-- markdownlint-disable-next-line MD013 -->
 - Tests: one gate, always targeted — `logs="/tmp/vultron-$(basename "$(git rev-parse --show-toplevel)")"; git fetch -q origin main || { echo "fetch failed — stop and report"; exit 1; }; gate=$(PYTHONPATH= uv run targeted-tests --base origin/main --pytest); rc=$?; [ "$rc" -eq 0 ] && { eval "$gate" > "$logs-gate.log" 2>&1; rc=$?; tail -20 "$logs-gate.log"; }; echo "exit: $rc"; (exit $rc)`
