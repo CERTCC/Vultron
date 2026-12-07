@@ -23,6 +23,7 @@ from datetime import datetime
 
 from pydantic import BaseModel, ConfigDict, model_validator
 
+from vultron.core.models._helpers import timestamp_serializer
 from vultron.core.models.base import (
     NonEmptyString,
     ValidatedAssignmentMixin,
@@ -55,6 +56,7 @@ class RegisterChange(ValidatedAssignmentMixin, BaseModel):
     #: ``ACTIVATE`` only, and required there: the moment the embargo was
     #: accepted, which the activated embargo stores as its start (VP-05-003).
     start_time: datetime | None = None
+    _serialize_start_time = timestamp_serializer("start_time")
 
     @model_validator(mode="after")
     def _trigger_fields_agree(self) -> RegisterChange:

@@ -25,7 +25,7 @@ from enum import StrEnum, auto
 
 from pydantic import BaseModel, ConfigDict, model_validator
 
-from vultron.core.models._helpers import _as_id
+from vultron.core.models._helpers import _as_id, timestamp_serializer
 from vultron.core.models.base import NonEmptyString, ValidatedAssignmentMixin
 from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.embargo_consent import EmbargoConsent
@@ -89,6 +89,7 @@ class RegisterStep(ValidatedAssignmentMixin, BaseModel):
     embargo: NonEmptyString | EmbargoEvent
     termination: EmbargoTermination | None = None
     start_time: datetime | None = None
+    _serialize_start_time = timestamp_serializer("start_time")
 
     @model_validator(mode="after")
     def _fields_fit_the_kind(self) -> RegisterStep:
