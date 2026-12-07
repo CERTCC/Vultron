@@ -19,7 +19,7 @@ from typing import NamedTuple
 
 import pytest
 
-import vultron.measure.baselines.walk as walk_module
+import vultron.measure.baselines.walk.solver as solver_module
 from vultron.core.states.cs import CS_d, CS_pxa, CS_vf
 from vultron.core.states.em import EM
 from vultron.core.states.rm import RM
@@ -36,18 +36,22 @@ from vultron.measure.baselines.joint import (
 from vultron.measure.baselines.walk import (
     ChanceReading,
     ChanceValues,
+    ExpectedCounts,
     Ordering,
     OrderingQuery,
     Step,
     WalkNeverEndsError,
     WalkPrefix,
     difference,
+    expected_counts,
     expected_outcome,
     find_step,
     frequency,
     implies,
+    model_size,
     ordering,
     reachable_ends,
+    reachable_states,
     replay,
     take_step,
 )
@@ -208,7 +212,9 @@ def test_a_cycle_whose_exit_was_solved_earlier_reads_it(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     starts: list[object] = []
-    search: Callable[..., list[list[object]]] = walk_module._strongly_connected
+    search: Callable[..., list[list[object]]] = (
+        solver_module._strongly_connected
+    )
 
     def counting(
         start: object, successors: Callable[[object], list[object]]
@@ -222,13 +228,13 @@ def test_a_cycle_whose_exit_was_solved_earlier_reads_it(
                 n.state
                 for c in components
                 for n in c
-                if isinstance(n, walk_module._Node)
+                if isinstance(n, solver_module._Node)
             }
             assert "u" in reached
             assert "w" not in reached
         return components
 
-    monkeypatch.setattr(walk_module, "_strongly_connected", counting)
+    monkeypatch.setattr(solver_module, "_strongly_connected", counting)
     values = ChanceValues(_TWO_CYCLES, ordering("x", "y"))
     # From u: y ends at once (x met first, so 1), or into w, whose x ends
     # it (1) — every walk from u meets x ≺ y.
@@ -273,7 +279,9 @@ def test_values_are_kept_between_lookups(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     searches: list[object] = []
-    search: Callable[..., list[list[object]]] = walk_module._strongly_connected
+    search: Callable[..., list[list[object]]] = (
+        solver_module._strongly_connected
+    )
 
     def counting(
         start: object, successors: Callable[[object], list[object]]
@@ -281,7 +289,7 @@ def test_values_are_kept_between_lookups(
         searches.append(start)
         return search(start, successors)
 
-    monkeypatch.setattr(walk_module, "_strongly_connected", counting)
+    monkeypatch.setattr(solver_module, "_strongly_connected", counting)
     values = ChanceValues(_LOOP, ordering("x", "y"))
     values.at(WalkPrefix("s"))
     # t is reachable from s, so it was solved with it.
@@ -402,3 +410,68 @@ def test_reachable_ends_from_the_start_decide_implies() -> None:
     model, _, _, ex_own, p = _end_states()
     assert implies(model, ordering(ex_own, p), ordering(ex_own, p))
     assert not implies(model, ordering(p, ex_own), ordering(ex_own, p))
+
+
+def _count_of(*names: str) -> Callable[[Step[str, str]], tuple[int, ...]]:
+    """One count per name: 1 for a step whose event is that name."""
+    return lambda step: tuple(int(step.event == name) for name in names)
+
+
+def test_an_expected_count_is_solved_exactly_through_a_cycle() -> None:
+    # g = E[go] from s: g = 1/2 (1 + g_t), g_t = 1/2 g  =>  g = 2/3.
+    # b = E[back] from s: b = 1/2 b_t, b_t = 1/2 (1 + b)  =>  b = 1/3.
+    assert expected_counts(_LOOP, _count_of("go"), width=1) == (
+        Fraction(2, 3),
+    )
+    assert expected_counts(_LOOP, _count_of("go", "back"), width=2) == (
+        Fraction(2, 3),
+        Fraction(1, 3),
+    )
+
+
+def test_an_expected_count_from_a_state_is_the_rest_of_the_walk() -> None:
+    values = ExpectedCounts(_LOOP, _count_of("go"), width=1)
+    assert values.at("t") == (Fraction(1, 3),)
+    assert values.at("done") == (Fraction(0),)
+    assert values.model is _LOOP
+
+
+def test_an_acyclic_expected_count_adds_each_branch_once() -> None:
+    # Every walk on the fork takes a and b once each.
+    assert expected_counts(_FORK, _count_of("a", "b"), width=2) == (
+        Fraction(1),
+        Fraction(1),
+    )
+
+
+def test_expected_counts_need_a_count() -> None:
+    with pytest.raises(ValueError, match="one count or more"):
+        ExpectedCounts(_FORK, _count_of(), width=0)
+
+
+def test_expected_counts_refuse_a_walk_that_never_ends() -> None:
+    model = _Graph(
+        "s",
+        {
+            "s": (("go", "t", _NONE), ("x", "done", _NONE)),
+            "t": (("back", "u", _NONE),),
+            "u": (("again", "t", _NONE),),
+        },
+    )
+    with pytest.raises(WalkNeverEndsError):
+        expected_counts(model, _count_of("go"), width=1)
+
+
+def test_a_model_size_counts_its_states_steps_and_largest_cycle() -> None:
+    assert reachable_states(_LOOP) == {"s", "t", "done", "done-y"}
+    size = model_size(_LOOP)
+    assert (size.states, size.steps, size.largest_cycle) == (4, 4, 2)
+    assert model_size(_FORK).largest_cycle == 1
+
+
+@pytest.mark.parametrize("scores", [(1, 0), ()], ids=["more", "fewer"])
+def test_expected_counts_refuse_a_scorer_of_the_wrong_width(
+    scores: tuple[int, ...],
+) -> None:
+    with pytest.raises(ValueError, match="not 1"):
+        expected_counts(_LOOP, lambda _step: scores, width=1)
