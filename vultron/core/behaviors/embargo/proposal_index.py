@@ -28,7 +28,7 @@ operation (BT-15-002).
 """
 
 from vultron.core.ports.case_persistence import CasePersistence
-from vultron.errors import VultronNotFoundError
+from vultron.errors import VultronOwnRecordMissingError
 
 
 def record_embargo_proposal_index(
@@ -51,11 +51,13 @@ def record_embargo_proposal_index(
         ``True`` when the index changed and the case was saved.
 
     Raises:
-        VultronNotFoundError: If *case_id* does not resolve to a case.
+        VultronOwnRecordMissingError: If *case_id* does not resolve to a
+            case.  Every caller names a case it holds; one that may not hold
+            the case checks first (#6922).
     """
     case = dl.read_case(case_id)
     if case is None:
-        raise VultronNotFoundError("VulnerabilityCase", case_id)
+        raise VultronOwnRecordMissingError("VulnerabilityCase", case_id)
     if not case.undecided_proposals({embargo_id: proposal_id}):
         return False
     current = case.pending_embargo_proposal_index.get(embargo_id)

@@ -35,7 +35,7 @@ from vultron.core.models.vulnerability_item import VulnerabilityItem
 from vultron.core.ports.case_persistence import CasePersistence
 from vultron.core.ports.trigger_activity import TriggerActivityPort
 from vultron.core.sync_helpers import recorded_entries_for_case
-from vultron.errors import VultronError, VultronNotFoundError
+from vultron.errors import VultronError, VultronOwnRecordMissingError
 
 logger = logging.getLogger(__name__)
 
@@ -83,7 +83,7 @@ def genesis_record(
         )
     try:
         return port.record_case_created(create_activity_id=create_activity_id)
-    except VultronNotFoundError as exc:
+    except VultronOwnRecordMissingError as exc:
         raise _EntryNotCommitted(
             f"the Create(VulnerabilityCase) '{create_activity_id}' built for"
             f" case '{case_id}' is not sealed: {exc}"

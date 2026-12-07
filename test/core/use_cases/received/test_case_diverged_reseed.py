@@ -51,6 +51,7 @@ from vultron.core.models.use_case_result import (
 from vultron.core.states.participant_embargo_consent import (
     EmbargoConsentState,
 )
+from vultron.errors import VultronOwnRecordMissingError
 from vultron.wire.as2.factories import create_processing_fault_activity
 from vultron.wire.as2.vocab.base.objects.activities.transitive import as_Add
 from vultron.wire.as2.vocab.objects.processing_fault import as_ProcessingFault
@@ -794,7 +795,6 @@ def test_an_announce_of_an_entry_this_store_lacks_names_none() -> None:
     from vultron.core.behaviors.sync.nodes.refused_entry import (
         announced_ledger_entry,
     )
-    from vultron.errors import VultronNotFoundError
 
     net, announce_id = _diverged("reseed-entry-unresolved")
     by_ref = _stored_announce(net, announce_id).model_copy(
@@ -806,7 +806,7 @@ def test_an_announce_of_an_entry_this_store_lacks_names_none() -> None:
     net.stores[MANAGER].save(by_ref)
     assert isinstance(_stored_announce(net, by_ref.id_).object_, str)
 
-    with pytest.raises(VultronNotFoundError):
+    with pytest.raises(VultronOwnRecordMissingError):
         announced_ledger_entry(net.stores[MANAGER], by_ref.id_, MANAGER)
 
 

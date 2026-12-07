@@ -31,12 +31,14 @@ shift is zero.
 
 Two marks grade nothing.  **Chance** marks an event no participant chooses,
 whatever the advice: an exploit made public or attacks observed (X, A), and
-the public becoming aware of the vul, unless an embargo ended on its own
-terms before it.  **Not graded** marks every other state change: one that
-changes only a participant's embargo consent, which the advice does not
-weigh, one whose change no single listed option makes, one whose option has
-no band, and one with no advice open before it, at the case's first entry
-or after a gap in the ledger.  Every line has a mark, and every line that
+the public becoming aware of the vul, unless the embargo ended on its own
+terms at or before that entry and no exploit was public before it.  **Not
+graded** marks every other state change: one that changes only a
+participant's embargo consent, which the advice does not weigh, one whose
+change no single listed option makes, one whose option has no band, an
+embargo change that leaves the register with no EM state, and one with no
+advice open before it, at the case's first entry or after a gap in the
+ledger.  Every line has a mark, and every line that
 grades nothing gives its reason.
 
 The case public state P means the public is aware the vul exists, not that

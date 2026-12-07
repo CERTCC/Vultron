@@ -60,6 +60,15 @@ The `demo` container depends on the `api-dev` container. Docker Compose starts
 both automatically and waits until the API server is healthy before launching
 the demo shell.
 
+First, create the `.env` file that Docker Compose reads, if you have not created it yet:
+
+```bash
+cp docker/.env.example docker/.env
+```
+
+The `.env` file names the Compose project, and the build stops with an error without it.
+Then start the demo container:
+
 ```bash
 docker compose -f docker/docker-compose.yml run --rm demo
 ```

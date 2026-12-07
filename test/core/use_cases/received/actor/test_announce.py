@@ -1386,5 +1386,5 @@ class TestFirstSeedStatesLedgerPosition:
         )
 
         assert result.status is Status.FAILURE
-        assert "VultronNotFoundError" in result.feedback_message
+        assert "VultronOwnRecordMissingError" in result.feedback_message
         port.send_read_ledger.assert_not_called()

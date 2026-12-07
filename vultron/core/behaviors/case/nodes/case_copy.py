@@ -49,7 +49,7 @@ from vultron.core.services.case_copy import (
     CaseCopyVerdict,
     judge_case_copy,
 )
-from vultron.errors import VultronNotFoundError
+from vultron.errors import VultronOwnRecordMissingError
 
 #: Blackboard key: whether the announced copy replaces a case this replica
 #: already holds, written by :class:`CaseCopyNotStaleNode` and read by
@@ -357,7 +357,9 @@ class StateSeededLedgerPositionNode(DataLayerActionWithPorts):
         case = self._resolve_case_replica(self.case_id)
         if case is None:
             # The seed before this node stores the case (BT-HELPER-01).
-            raise VultronNotFoundError("VulnerabilityCase", self.case_id)
+            raise VultronOwnRecordMissingError(
+                "VulnerabilityCase", self.case_id
+            )
         manager_id = position_statement_recipient(
             case, self.datalayer, self.actor_id
         )

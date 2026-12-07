@@ -68,6 +68,7 @@ from vultron.core.use_cases.received.embargo import (
     RejectInviteToEmbargoOnCaseReceivedUseCase,
     WithdrawFromEmbargoOnCaseReceivedUseCase,
 )
+from vultron.errors import VultronBTInternalError
 from vultron.wire.as2.factories import (
     em_propose_embargo_activity,
     em_reject_embargo_activity,
@@ -563,10 +564,11 @@ def test_an_unaddressed_copy_of_a_leave_is_refused_uncommitted(
 
 
 @pytest.mark.spec("MSM-07-010")
-def test_a_leave_from_a_record_with_no_row_is_refused_uncommitted(
+def test_a_leave_from_a_record_with_no_row_is_internal_and_uncommitted(
     make_payload: Callable[..., Any],
 ) -> None:
-    """A missing row is a defect in the store; the guard refuses with it."""
+    """A missing row is our own defect (ADR-0122, CM-18-005): the run fails
+    as an internal error, not a refusal of the sender (#6922)."""
     dl = _store()
     finder = dl.read(_case(dl).actor_participant_index[_FINDER])
     assert isinstance(finder, CaseParticipant)
@@ -575,8 +577,6 @@ def test_a_leave_from_a_record_with_no_row_is_refused_uncommitted(
     ]
     dl.save(finder)
 
-    result = _withdraw(dl, make_payload)
-
-    assert result.disposition is HandlerDisposition.REFUSED
-    assert "EmbargoConsent" in (result.reason or "")
+    with pytest.raises(VultronBTInternalError, match="EmbargoConsent"):
+        _withdraw(dl, make_payload)
     assert _ledger(dl) == []

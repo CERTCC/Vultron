@@ -107,7 +107,11 @@ from vultron.core.states.participant_embargo_consent import (
     EmbargoConsentState,
 )
 from vultron.core.use_cases.received.fault import RefusalNoticeReceivedUseCase
-from vultron.errors import VultronValidationError
+from vultron.errors import (
+    VultronRefusalError,
+    VultronUnembeddableActivityError,
+    VultronValidationError,
+)
 from vultron.wire.as2.factories import (
     add_status_to_participant_activity,
     em_accept_embargo_activity,
@@ -691,13 +695,23 @@ class _RanAfterNotice(EmitCapable, py_trees.behaviour.Behaviour):
 
 
 @pytest.mark.spec("CLP-10-045")
+@pytest.mark.parametrize(
+    "error",
+    [
+        VultronValidationError("cannot render the refused activity"),
+        # The refused body will not embed: the sender's fault, so the
+        # notice fails and the refusal stands (#6922).
+        VultronUnembeddableActivityError("the refused body has no id"),
+    ],
+    ids=["validation", "unembeddable-body"],
+)
 def test_a_notice_that_cannot_be_built_does_not_stop_the_next_effect(
-    monkeypatch: pytest.MonkeyPatch,
+    monkeypatch: pytest.MonkeyPatch, error: VultronRefusalError
 ) -> None:
     """Each refusal effect is best-effort on its own (the RSH-06-004 note)."""
 
     def _broken(self: EmitRefusalNoticeNode) -> tuple[str, str]:
-        raise VultronValidationError("cannot render the refused activity")
+        raise error
 
     monkeypatch.setattr(EmitRefusalNoticeNode, "_call_factory", _broken)
     net, _, invite_id = _network("best-effort")

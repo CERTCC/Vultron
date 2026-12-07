@@ -20,21 +20,30 @@ two events, so it is a count or a ratio, never a score against chance
   for each participant and one for the case.
 * :mod:`~vultron.measure.preferences.count` — :func:`path_preferences`, which
   reads them from a :class:`~vultron.measure.history.CaseEventHistory`.
+
+One is judged against a limit: the outlive goal (ADR-0226,
+:class:`EmbargoOutlive`), whether an embargo in force at public awareness, a
+public exploit or observed attacks ended within the protocol default allowance
+(:data:`EMBARGO_OUTLIVE_ALLOWANCE`) after the first status reporting it.
 """
 
 from vultron.measure.preferences.count import path_preferences
 from vultron.measure.preferences.model import (
+    EMBARGO_OUTLIVE_ALLOWANCE,
     CasePathCounts,
     DurationUndefined,
     EmbargoDuration,
+    EmbargoOutlive,
     ParticipantPathCounts,
     PathPreferences,
 )
 
 __all__ = [
+    "EMBARGO_OUTLIVE_ALLOWANCE",
     "CasePathCounts",
     "DurationUndefined",
     "EmbargoDuration",
+    "EmbargoOutlive",
     "ParticipantPathCounts",
     "PathPreferences",
     "path_preferences",

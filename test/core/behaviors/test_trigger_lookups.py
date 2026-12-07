@@ -175,16 +175,19 @@ def test_a_case_naming_its_case_manager_passes(
 
 
 @pytest.mark.spec("PCR-08-011")
-def test_a_case_naming_no_case_manager_is_not_found(
+def test_a_held_case_naming_no_case_manager_is_internal(
     bt_scenario: BTTestScenario, case: VulnerabilityCase
 ) -> None:
+    """Our own case breaks CM-02-014: an internal error, not the client's
+    404, and no refusal recorded for the trigger to re-raise (#6922)."""
     out: dict[str, object] = {}
     result = bt_scenario.run(RequireCaseManagerNode(out), case_id=case.id_)
-    bt_scenario.assert_failure(result)
-    error = out["error"]
-    assert isinstance(error, VultronNotFoundError)
-    assert "CASE_MANAGER" in str(error)
-    assert case.id_ in str(error)
+    bt_scenario.assert_failure(
+        result, reason="VultronOwnStateError", allow_internal=True
+    )
+    assert result.internal_error is True
+    assert case.id_ in (result.feedback_message or "")
+    assert "error" not in out
 
 
 def test_a_case_gone_since_the_case_lookup_is_a_failure_not_a_refusal(
@@ -634,23 +637,23 @@ def test_another_type_under_the_record_id_is_refused(
 
 
 @pytest.mark.spec("BT-25-009")
-def test_a_record_naming_no_stored_report_is_not_found(
-    bt_scenario: BTTestScenario, caplog: pytest.LogCaptureFixture
+def test_a_record_naming_no_stored_report_is_an_internal_error(
+    bt_scenario: BTTestScenario,
 ) -> None:
-    """Our own record naming nothing stored is a fault, logged at WARNING."""
+    """Our own record naming nothing stored is our fault: internal (#6922)."""
     record = _offer_record("https://example.org/reports/gone")
     bt_scenario.seed(record)
     out: dict[str, object] = {}
 
-    with caplog.at_level(logging.DEBUG, logger="vultron"):
-        result = bt_scenario.run(
-            FindOfferedReportNode("ack-report", out), offer_id=record.offer_id
-        )
+    result = bt_scenario.run(
+        FindOfferedReportNode("ack-report", out), offer_id=record.offer_id
+    )
 
-    bt_scenario.assert_failure(result)
-    assert isinstance(out["error"], VultronNotFoundError)
-    assert "VulnerabilityReport" in str(out["error"])
-    assert _warnings_of(caplog, "FindOfferedReportNode") == 1
+    bt_scenario.assert_failure(
+        result, reason="VultronOwnRecordMissingError", allow_internal=True
+    )
+    assert "VulnerabilityReport" in result.feedback_message
+    assert "error" not in out
 
 
 def test_a_record_naming_a_non_report_is_refused(
@@ -720,7 +723,7 @@ def test_an_actor_the_offer_was_not_sent_to_is_refused(
 
 
 @pytest.mark.spec("CM-11-020")
-def test_a_missing_report_is_refused_before_the_addressee(
+def test_a_missing_report_fails_before_the_addressee(
     bt_scenario: BTTestScenario,
 ) -> None:
     """The record and its report are found first, then the addressee."""
@@ -732,6 +735,7 @@ def test_a_missing_report_is_refused_before_the_addressee(
         FindOfferedReportNode("ack-report", out), offer_id=record.offer_id
     )
 
-    bt_scenario.assert_failure(result)
-    assert isinstance(out["error"], VultronNotFoundError)
-    assert "VulnerabilityReport" in str(out["error"])
+    bt_scenario.assert_failure(
+        result, reason="VultronOwnRecordMissingError", allow_internal=True
+    )
+    assert "VulnerabilityReport" in result.feedback_message

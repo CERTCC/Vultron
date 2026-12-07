@@ -86,8 +86,8 @@ from vultron.core.services.embargo_lifecycle import (
     ParticipantConsentChange,
 )
 from vultron.errors import (
-    BtNodePreconditionError,
     VultronError,
+    VultronOwnStateError,
     VultronRefusalError,
     VultronWiringError,
 )
@@ -162,11 +162,11 @@ class CommitAndApplyEmbargoActivationNode(
         """Queue and commit the activation: the base frame's ``update()``.
 
         Raises:
-            BtNodePreconditionError: the frame returned FAILURE (the case
+            VultronOwnStateError: the frame returned FAILURE (the case
                 vanished after the decision), so the entry did not commit.
         """
         if super().update() != Status.SUCCESS:
-            raise BtNodePreconditionError(
+            raise VultronOwnStateError(
                 f"{self.name}: the activation of embargo '{self._embargo_id}' on"
                 f" case '{self._act_case_id()}' did not commit:"
                 f" {self.feedback_message}"
