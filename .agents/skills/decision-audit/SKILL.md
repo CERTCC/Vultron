@@ -212,7 +212,7 @@ approves the correction and disposition.
 1. Create a `type:Concern` issue capturing the wrong premise, the evidence, and
    the open question, via `create-issue` (reason `planned`, user present). It
    picks the theme, routes the Concern to a same-theme Epic, and adds it to
-   Project #24; the Concern takes its Epic's tier (PAD-02-001).
+   Project #24; the Concern takes its Epic's tier (PAD-02-042).
 
 **Always — archive a history entry** per resolved landmine via
 `archive-history`:

@@ -8,8 +8,8 @@
 # The one place a claim is announced (PAD-04-002/005/006, PAD-19-001): claim-issue.sh
 # calls it after the lock is taken, claim-epic.sh calls it as the Epic claim.
 #   - non-Epic: assign @me, comment, set Status = In Progress
-#   - Epic, --epic-run: assign @me and comment (an Epic has no Status,
-#     PAD-16-012)
+#   - Epic, --epic-run: assign @me and comment (an Epic's Status is not a
+#     claim signal, PAD-19-007)
 #   - Epic otherwise (plan-issue planning it): comment only — an Epic's
 #     assignee means an epic run, and nothing would ever release it
 set -euo pipefail

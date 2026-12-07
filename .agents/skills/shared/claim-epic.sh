@@ -3,7 +3,7 @@
 # Usage: bash .agents/skills/shared/claim-epic.sh <EPIC_NUMBER>
 #
 # The claim is the Epic's assignee plus a comment — no label, branch, or board
-# field (an Epic carries no Status, PAD-16-012). While it holds, the Epic's open
+# field (PAD-19-007). While it holds, the Epic's open
 # Tasks and Features are held for this run (epic-hold.sh, bundle-fit).
 #
 # The assignee check and the assignment are two calls, not one atomic step, so

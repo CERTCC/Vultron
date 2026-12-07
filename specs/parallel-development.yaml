@@ -5,8 +5,9 @@ description: >-
   GitHub Issues. Defines the issue hierarchy, label taxonomy, task claiming protocol,
   size labeling, orphan recovery, bundle selection and execution, and revised workflows
   for the build, plan-issue, review-priorities, and update-plan skills, and the
-  two paths through GitHub Project #24: Schedule on Epics, and a Status path for
-  every other Issue and a ship stage for PRs, both mirrored from facts, and where
+  two paths through GitHub Project #24: Schedule set on Epics and mirrored onto
+  their Issues, and a Status path for every non-Epic Issue and a ship stage for
+  PRs, both mirrored from facts, and where
   the build-to-merge pipeline places its local test gates.
 scope:
   - prototype
@@ -61,7 +62,7 @@ groups:
         statement: >-
           Task Issues MUST be sub-issues of their parent Epic.
         rationale: >-
-          A Task takes its priority tier from its Epic (PAD-02-001), and GitHub shows
+          A Task takes its priority tier from its Epic (PAD-02-042), and GitHub shows
           and queries that link only as a sub-issue relationship.
         relationships:
         - rel_type: part_of
@@ -99,8 +100,8 @@ groups:
           Epic ancestor. A non-Epic Issue with no Epic ancestor is untriaged,
           and triage consists of routing it to an Epic.
         rationale: >-
-          A non-Epic Issue carries no `Schedule` value of its own (PAD-02-001),
-          so its only priority signal is its Epic's tier. Without an Epic
+          A non-Epic Issue takes its priority tier from its nearest Epic
+          (PAD-02-042), so its only priority signal is its Epic's. Without an Epic
           ancestor it is invisible to every tier-ordered selector. Small work
           that belongs to no thematic group goes under a long-lived catch-all
           Epic, whose tier is set like any other Epic's.
@@ -129,21 +130,25 @@ groups:
   - id: PAD-02
     title: Label Taxonomy
     specs:
-      - id: PAD-02-001
-        priority: MUST_NOT
+      - id: PAD-02-042
+        priority: SHOULD
         kind: process
-        verification_debt: '#2571'
         statement: >-
-          A non-Epic Issue on GitHub Project #24 MUST NOT carry a `Schedule`
-          value. Its priority tier is the `Schedule` value of its nearest Epic
-          ancestor.
+          A non-Epic Issue on GitHub Project #24 SHOULD carry the `Schedule`
+          value of its nearest Epic ancestor. Its priority tier is that Epic's
+          `Schedule` value, whatever value it carries itself.
         rationale: >-
-          A child's own `Schedule` value could only restate its Epic's or
-          silently differ from it, and skills could not tell deliberate from
-          drifted. Holding back one member of an active Epic is done by moving
-          it to a separate Epic, or with the `needs-info` hold (PAD-16-004), not
-          with a per-issue tier. Priority grouping is by Epic sub-issue
-          relationships, not by `group:` labels.
+          A Task that shows its Epic's tier can be sorted and filtered on the
+          board with no lookup of its parent. The Epic's value stays the
+          authority, so a Task value that differs is drift to correct, not a
+          second tier. `sync-epic-schedules.sh` copies the Epic's tier onto its
+          descendants. Holding back one member of an active Epic is done by
+          moving it to a separate Epic, or with the `needs-info` hold
+          (PAD-16-004).
+        verification: >-
+          Inspection: a dry run of `sync-epic-schedules.sh --tiers "Focus Now
+          Next Later"` prints no line, so no open descendant of an Epic at one
+          of those tiers carries a `Schedule` that differs from its Epic's.
         relationships:
         - rel_type: derives_from
           spec_id: PAD-03-001
@@ -208,7 +213,7 @@ groups:
         rationale: >-
           A group with several open leaves needs one place that holds their shared
           priority tier and shows their progress. With two Epics for one group, the same
-          work can have two tiers. With no Epic, the leaves have no tier (PAD-02-001).
+          work can have two tiers. With no Epic, the leaves have no tier (PAD-02-042).
       - id: PAD-02-009
         priority: MUST
         kind: process
@@ -725,7 +730,7 @@ groups:
           A proposal to fuse Epics at different Schedule tiers MUST state the
           tier the fused Epic takes.
         rationale: >-
-          Leaves take their Epic's tier (PAD-02-001), so fusing a Someday Epic
+          Leaves take their Epic's tier (PAD-02-042), so fusing a Someday Epic
           into a Next one moves every child it brings to Next. Stated, the
           change is the user's to accept; unstated, the children are promoted
           or buried without anyone deciding it.
@@ -919,9 +924,9 @@ groups:
           An agent that claims an Epic this way, to plan it, MUST NOT assign
           the Epic or set its `Status`.
         rationale: >-
-          An Epic carries no `Status` (PAD-16-012). Its assignee is the epic-run
-          claim (PAD-19-001), so it shows that an epic run holds the Epic. A planning
-          claim must not set that signal.
+          An Epic's assignee is the epic-run claim (PAD-19-001), so it shows that
+          an epic run holds the Epic, and an Epic's `Status` is not a claim signal.
+          A planning claim must not set either.
         verification: >-
           `test/metadata/test_claim_scripts.py`: a claim on an Epic only
           comments, with no assignment and no `Status`.
@@ -1654,18 +1659,15 @@ groups:
         verification_debt: '#2571'
         statement: >-
           `plan-issue` MUST add the Issue to GitHub Project #24 as a sub-issue
-          of an Epic (PAD-01-007), with no `Schedule` value (PAD-02-001).
+          of an Epic (PAD-01-007).
         rationale: >-
-          The Epic ancestor gives the Issue its tier, so selection can reach it. A
-          `Schedule` value of its own would only restate or contradict its Epic's
-          (PAD-02-001).
+          The Epic ancestor gives the Issue its tier, so selection can reach it.
+          A `Schedule` value on the Issue only mirrors its Epic's (PAD-02-042).
         relationships:
         - rel_type: extends
           spec_id: PAD-09-002
         - rel_type: refines
           spec_id: PAD-01-007
-        - rel_type: refines
-          spec_id: PAD-02-001
       - id: PAD-09-003
         priority: MUST_NOT
         kind: process
@@ -1905,9 +1907,8 @@ groups:
         verification_debt: '#2571'
         statement: >-
           Issues created by `update-plan` MUST be added to GitHub Project #24
-          as sub-issues of an Epic (PAD-01-007), with no `Schedule` value
-          (PAD-02-001) and the initial `size:` label derived from the AC count
-          per PAD-05-001.
+          as sub-issues of an Epic (PAD-01-007). Each carries the initial `size:`
+          label derived from the AC count per PAD-05-001.
         rationale: >-
           An Issue outside an Epic has no tier, so no selector reaches it (PAD-01-007).
           The size estimate lets bundle selection weigh it before any diff exists
@@ -1915,8 +1916,6 @@ groups:
         relationships:
         - rel_type: refines
           spec_id: PAD-01-007
-        - rel_type: refines
-          spec_id: PAD-02-001
         - rel_type: uses_definition
           spec_id: PAD-05-001
 
@@ -2076,10 +2075,11 @@ groups:
         statement: >-
           Bundle selection MUST order candidates by their governing Project #24
           `Schedule` tier per PAD-03-001. That tier is the tier of the
-          candidate's nearest Epic ancestor (PAD-02-001).
+          candidate's nearest Epic ancestor (PAD-02-042).
         rationale: >-
-          The `Schedule` field is the authoritative priority signal (PAD-03-001), and
-          only Epics carry it, so a candidate's priority is its Epic's tier.
+          The `Schedule` field is the authoritative priority signal (PAD-03-001),
+          and the Epic's value is the one that counts (PAD-02-042), so a
+          candidate's priority is its Epic's tier.
         verification: >-
           `test/metadata/test_bundle_fit.py::TestScheduleTier` asserts tier
           ordering (including that `Focus` outranks `Now`), and that the Epic's
@@ -2093,15 +2093,15 @@ groups:
         - rel_type: refines
           spec_id: PAD-03-001
         - rel_type: uses_definition
-          spec_id: PAD-02-001
+          spec_id: PAD-02-042
       - id: PAD-15-013
         priority: MUST_NOT
         kind: process
         statement: >-
           Bundle selection MUST NOT read a leaf's own `Schedule` value.
         rationale: >-
-          Only Epics carry `Schedule` (PAD-02-001), so a value on a leaf is always
-          drift.
+          The Epic's `Schedule` is the authority (PAD-02-042). A leaf's own value
+          only mirrors it, so where the two differ the leaf's is drift.
         verification: >-
           Not met today: `effective_schedule` in
           `vultron/metadata/planning/bundle_fit/select.py` lets an explicit leaf
@@ -2315,10 +2315,9 @@ groups:
           PAD-16-008, PAD-16-004/PAD-16-005, and PAD-16-011 whose condition
           holds.
         rationale: >-
-          `Schedule` answers "which body of work matters now" and lives on
-          Epics. `Status` answers "where does this piece of work stand" and
-          lives on everything else, so the two paths never describe the same
-          item.
+          `Schedule` answers "which body of work matters now" and is set on
+          Epics. `Status` answers "where does this piece of work stand", so
+          every non-Epic Issue needs one.
         verification: >-
           Inspection: every open non-Epic item on Project #24 has a `Status`
           value, and it is the one the listed conditions select.
@@ -2531,18 +2530,6 @@ groups:
           spec_id: PAD-16-004
         - rel_type: uses_definition
           spec_id: PAD-16-005
-      - id: PAD-16-012
-        priority: MUST_NOT
-        kind: process
-        statement: >-
-          An Epic Issue MUST NOT carry a `Status` value.
-        rationale: >-
-          An Epic is a container, not work that is claimed, reviewed, and
-          merged. Its progress is the sub-issue progress GitHub already shows,
-          and an Epic that still needs planning is identified by its
-          `needs-planning` label.
-        verification: >-
-          Inspection: no Epic item on Project #24 has a `Status` value.
 
   - id: PAD-17
     title: Pull Request Ship Stage
@@ -3448,8 +3435,8 @@ groups:
           An epic run's claim MUST NOT use a label, a branch, or a Project #24
           field.
         rationale: >-
-          An Epic carries no `Status` (PAD-16-012) and no claim branch, and the
-          assignee is a fact GitHub keeps rather than a marker someone must
+          An Epic has no claim branch, its `Status` is not a claim signal, and
+          the assignee is a fact GitHub keeps rather than a marker someone must
           maintain.
         verification: >-
           `test/metadata/test_claim_scripts.py::TestEpicClaim`: `claim-epic.sh`
