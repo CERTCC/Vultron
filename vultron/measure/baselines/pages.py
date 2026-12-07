@@ -24,7 +24,9 @@
   theme's page to ``include-markdown``.
 
 ``--check`` exits 1 when a committed fragment differs from what the command
-builds (:mod:`vultron.measure.fragments`).  Nobody edits a fragment by hand.
+builds, or when a ``_desiderata_*.md`` file it no longer builds is left
+behind (:data:`OWNED`; :mod:`vultron.measure.fragments`).  Nobody edits a
+fragment by hand.
 """
 
 from __future__ import annotations
@@ -137,10 +139,7 @@ def built_fragments() -> Mapping[Path, str]:
 def stale_fragments(root: Path = ROOT) -> list[Path]:
     """Each fragment under *root* that is missing or differs from what the
     command builds, then each leftover the command no longer builds."""
-    built = built_fragments()
-    return fragments.stale_fragments(
-        built, root
-    ) + fragments.leftover_fragments(built, OWNED, root)
+    return fragments.outdated_fragments(built_fragments(), OWNED, root)
 
 
 def main(argv: list[str] | None = None) -> int:

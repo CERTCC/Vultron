@@ -91,7 +91,8 @@ class Theme(StrEnum):
     first.  The measures group desiderata by theme alone: the end and
     embargo parts of a score and the docs catalog read it, and no measure
     groups them by :class:`Origin`.  A vendor's scope is every theme, less
-    the :data:`CONTESTED` desiderata.
+    the :data:`CONTESTED` desiderata, with equivalent desiderata counted
+    once (:func:`scope_desiderata`).
     """
 
     #: A fix is ready or deployed before the exposure.

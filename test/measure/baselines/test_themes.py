@@ -115,7 +115,10 @@ def test_the_contested_desideratum_is_v_i_before_f_j() -> None:
 
 
 def _is_origin(node: ast.AST) -> bool:
-    """Whether *node* is ``<x>.origin`` or a member of :class:`Origin`."""
+    """Whether *node* is ``<x>.origin``, a member of :class:`Origin`, or a
+    class pattern that matches on ``origin=``."""
+    if isinstance(node, ast.MatchClass):
+        return "origin" in node.kwd_attrs
     if not isinstance(node, ast.Attribute):
         return False
     return node.attr == "origin" or (
@@ -129,10 +132,12 @@ def _reads_origin(node: ast.AST) -> bool:
     return any(_is_origin(n) for n in ast.walk(node))
 
 
-def _decides_on(node: ast.AST) -> list[ast.expr]:
+def _decides_on(node: ast.AST) -> list[ast.expr | ast.pattern]:
     """The parts of *node* whose value decides what runs or what is picked:
-    a comparison's sides, a test, a ``match`` subject, a lookup key, and a
-    ``key=`` argument."""
+    a comparison's sides, a test, a ``match`` subject, a ``case`` pattern
+    and guard, a lookup key (``[k]`` or ``.get(k)``), and a ``key=``
+    argument.  A key function passed by position (``groupby(ds, f)``) is
+    not seen: no call in the scanned code passes one."""
     if isinstance(node, ast.Compare):
         return [node.left, *node.comparators]
     if isinstance(node, (ast.If, ast.While, ast.IfExp, ast.Assert)):
@@ -141,10 +146,17 @@ def _decides_on(node: ast.AST) -> list[ast.expr]:
         return list(node.ifs)
     if isinstance(node, ast.Match):
         return [node.subject]
+    if isinstance(node, ast.match_case):
+        return [node.pattern, *([node.guard] if node.guard else [])]
     if isinstance(node, ast.Subscript):
         return [node.slice]
     if isinstance(node, ast.Call):
-        return [k.value for k in node.keywords if k.arg == "key"]
+        keys: list[ast.expr | ast.pattern] = [
+            k.value for k in node.keywords if k.arg == "key"
+        ]
+        if isinstance(node.func, ast.Attribute) and node.func.attr == "get":
+            keys.extend(node.args[:1])
+        return keys
     return []
 
 
@@ -176,10 +188,25 @@ def _origin_branches(source: str) -> list[int]:
         "if d.origin: pass",
         "x = 1 if d.origin else 2",
         "x = [d for d in ds if d.origin]",
+        "while d.origin: pass",
+        "assert d.origin",
+        "x = LABELS.get(d.origin)",
     ],
 )
 def test_the_detector_finds_a_branch_on_origin(source: str) -> None:
     assert _origin_branches(source) == [1]
+
+
+@pytest.mark.parametrize(
+    "source",
+    [
+        "match d:\n    case Desideratum(origin=Origin.REPORT_2021): pass",
+        "match x:\n    case Origin.REPORT_2021: pass",
+        "match x:\n    case _ if d.origin: pass",
+    ],
+)
+def test_the_detector_finds_a_case_on_origin(source: str) -> None:
+    assert _origin_branches(source) == [2]
 
 
 @pytest.mark.parametrize(

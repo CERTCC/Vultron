@@ -15,7 +15,8 @@
 A measure whose numbers a docs page prints builds the page's Markdown
 fragments from the code (ADR-0128): one command rebuilds them with
 ``--write``, and ``--check`` exits 1 when a committed fragment differs from
-what the command builds, so a test fails on a stale page (SHD-05-009).  The
+what the command builds, so a test fails on a stale page (SHD-05-009), or
+when a file the command owns is one it no longer builds (a leftover).  The
 docs build only includes the committed fragments and never computes them.
 Nobody edits a fragment by hand.
 
@@ -66,6 +67,17 @@ def leftover_fragments(
     )
 
 
+def outdated_fragments(
+    built: Fragments, owned: str | None, root: Path = ROOT
+) -> list[Path]:
+    """Each stale fragment of *built* (:func:`stale_fragments`), then each
+    leftover the glob *owned* matches (:func:`leftover_fragments`): what
+    ``--check`` names."""
+    return stale_fragments(built, root) + leftover_fragments(
+        built, owned, root
+    )
+
+
 def write_fragments(built: Fragments, root: Path = ROOT) -> list[Path]:
     """Write every fragment of *built* under *root*; return the paths
     written."""
@@ -98,7 +110,7 @@ def fragments_main(
     mode.add_argument(
         "--check",
         action="store_true",
-        help="exit 1 if a committed fragment is stale",
+        help="exit 1 if a committed fragment is stale or left over",
     )
     mode.add_argument(
         "--write",
@@ -132,6 +144,7 @@ __all__ = [
     "Fragments",
     "fragments_main",
     "leftover_fragments",
+    "outdated_fragments",
     "stale_fragments",
     "write_fragments",
 ]
