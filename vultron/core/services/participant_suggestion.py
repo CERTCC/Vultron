@@ -40,7 +40,7 @@ from vultron.core.ports.participant_suggestion import (
     ParticipantSuggestionPort,
 )
 from vultron.core.services.held_references import read_held
-from vultron.errors import VultronNotFoundError
+from vultron.errors import VultronOwnRecordMissingError
 
 logger = logging.getLogger(__name__)
 
@@ -55,8 +55,8 @@ def suggestion_context(
     changed.
 
     Raises:
-        VultronNotFoundError: A report or participant the case names is not
-            in *dl*.
+        VultronOwnRecordMissingError: A report or participant the case names
+            is not in *dl*.
         VultronValidationError: A participant names no actor.
     """
     inline = case.model_copy(
@@ -83,8 +83,8 @@ def suggest_case_participants(
     that context alone (BT-24-002).  The answer may be empty (BT-24-004).
 
     Raises:
-        VultronNotFoundError: A report or participant the case names is not
-            in *dl*.
+        VultronOwnRecordMissingError: A report or participant the case names
+            is not in *dl*.
         VultronValidationError: A participant names no actor.
         VultronError: The adapter could not answer.
         TypeError: The adapter answered with something other than
@@ -126,8 +126,9 @@ def suggest_participants_for_case_id(
     Sentinel do.
 
     Raises:
-        VultronNotFoundError: *dl* holds no case *case_id*, or a report or
-            participant the case names.
+        VultronOwnRecordMissingError: *dl* holds no case *case_id*, which
+            the caller's own run names, or a report or participant the case
+            names (#6922).
         VultronValidationError: A participant names no actor.
         VultronError: The adapter could not answer.
         TypeError: The adapter answered with something other than
@@ -135,7 +136,7 @@ def suggest_participants_for_case_id(
     """
     case = dl.read_case(case_id)
     if case is None:
-        raise VultronNotFoundError("VulnerabilityCase", case_id)
+        raise VultronOwnRecordMissingError("VulnerabilityCase", case_id)
     return suggest_case_participants(case, port, dl)
 
 

@@ -48,6 +48,8 @@ from vultron.core.states.em import EM
 from vultron.errors import (
     BtNodePreconditionError,
     VultronInvalidStateTransitionError,
+    VultronOwnStateError,
+    VultronWiringError,
 )
 
 
@@ -63,7 +65,7 @@ def _refusal_arm_case_id(
     § "A Refusal Arm in a Selector Fails Toward 'Admit'").
     """
     if node.datalayer is None:
-        raise BtNodePreconditionError(
+        raise VultronWiringError(
             f"{node.name}: DataLayer not available; cannot {purpose}"
         )
     case_id = node._try_get_input("case_id")
@@ -128,7 +130,9 @@ class CaseEmbargoAlreadyInitializedNode(DataLayerConditionWithPorts):
         try:
             em_state = read_case_em_state(self.datalayer, case_id)
         except BtNodePreconditionError as exc:
-            raise BtNodePreconditionError(
+            # The case is the one this delivery creates or reuses, so it is
+            # this actor's own: an unreadable one is an internal fault (#6922).
+            raise VultronOwnStateError(
                 f"{self.name}: cannot read the EM state of case '{case_id}'"
                 f" ({exc}); the creation-time embargo cannot be initialized"
                 " for a case that cannot be read"

@@ -23,6 +23,7 @@ from vultron.errors import (
     VultronBTInternalError,
     VultronConfigError,
     VultronError,
+    VultronOwnStateError,
     VultronProjectionError,
     VultronWiringError,
 )
@@ -32,6 +33,7 @@ NON_REFUSAL_VULTRON_ERRORS: tuple[type[VultronError], ...] = (
     VultronBTInternalError,
     VultronConfigError,
     VultronProjectionError,
+    VultronOwnStateError,
 )
 
 __all__ = ["NON_REFUSAL_VULTRON_ERRORS"]

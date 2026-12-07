@@ -39,13 +39,17 @@ authority keeps exactly one implementation (ARCH-24-001, ARCH-24-006).
 """
 
 from vultron.core.models._helpers import _as_id
+from vultron.core.models.case import VulnerabilityCase
+from vultron.core.models.case_participant import CaseParticipant
 from vultron.core.participants._lookup import iter_case_participants
 from vultron.core.participants.authority import resolve_case_manager_id
 from vultron.core.ports.case_persistence import CasePersistence
+from vultron.core.predicates.addressing import participant_id_for_actor
 from vultron.enums.roles import CVDRole
+from vultron.errors import VultronOwnRecordMissingError
 from vultron.primitives import same_actor_id
 
-__all__ = ["has_role"]
+__all__ = ["has_role", "require_indexed_record_readable"]
 
 
 def has_role(
@@ -68,6 +72,12 @@ def has_role(
     an actor that does not hold the case holds no role in it.  Role stacking
     is a union over the actor's participant records (CM-26-001), so any
     record of *actor_id* that holds *role* answers ``True``.
+
+    A record the case's index names but the store cannot supply is skipped,
+    so a broken store also answers ``False``.  Where that ``False`` admits an
+    act or picks a branch, call :func:`require_indexed_record_readable`
+    first; otherwise the fault runs the act on the wrong branch (#4097).
+    Whether this function should raise on the fault itself is #7090.
 
     Ids are compared with
     :func:`~vultron.primitives.same_actor_id`, which absorbs a trailing
@@ -118,3 +128,41 @@ def has_role(
         if participant.has_role(role):
             return True
     return False
+
+
+def require_indexed_record_readable(
+    actor_id: str, case: VulnerabilityCase, dl: CasePersistence
+) -> None:
+    """Raise when *case*'s index names a record for *actor_id* that is gone.
+
+    Call it before :func:`has_role` where a ``False`` answer admits the act
+    or picks a branch, such as "the sender is not the Case Owner".
+    :func:`has_role` skips a record the store cannot supply, so without this
+    check a broken store reads as "holds no role", and the act runs on the
+    wrong branch (#4097, AGENTS.md: refusal arms fail toward admit).
+
+    An actor the index does not name passes: "not a participant" is the
+    sender guard's question, not this one.  An inline ``CaseParticipant`` in
+    ``case_participants`` with the indexed id also passes, because
+    :func:`~vultron.core.participants._lookup.iter_case_participants` reads
+    it in place of the stored record during bootstrap.
+
+    Raises:
+        VultronOwnRecordMissingError: the index names a record for
+            *actor_id* that the store does not hold or holds as another type.
+            The id comes from this actor's own case, so the fault is internal,
+            never the sender's (BTND-09-004, #6922).
+    """
+    participant_id = participant_id_for_actor(
+        case.actor_participant_index, actor_id
+    )
+    if participant_id is None:
+        return
+    if isinstance(dl.read(participant_id), CaseParticipant):
+        return
+    if any(
+        isinstance(ref, CaseParticipant) and ref.id_ == participant_id
+        for ref in case.case_participants
+    ):
+        return
+    raise VultronOwnRecordMissingError("CaseParticipant", participant_id)

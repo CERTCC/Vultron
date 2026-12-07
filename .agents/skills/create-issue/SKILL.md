@@ -136,7 +136,8 @@ gh api graphql -f query='{repository(owner:"CERTCC",name:"Vultron"){
         ... on ProjectV2ItemFieldSingleSelectValue{name}}}}}}}}' \
   --jq '.data.repository.issues.nodes[] | select(.issueType.name=="Epic")
     | select(.projectItems.nodes | any(.isArchived == false))
-    | "\(.number) [\(.projectItems.nodes[0].fieldValueByName.name)] \(.title)"'
+    | "\(.number) [\([.projectItems.nodes[] | select(.isArchived == false)
+        | .fieldValueByName.name // "none"][0])] \(.title)"'
 ```
 
 **Discovered work does not join Focus or Now by default (PAD-02-041).** When
@@ -226,13 +227,19 @@ EOF
 
 ### Phase 8 — Board and Report
 
-Add a new issue to Project #24 with **no** `Schedule` (PAD-02-001): its tier
-is its Epic's.
+Add a new issue to Project #24 with its Epic's `Schedule` (PAD-02-042): its
+tier is its Epic's, and the board value mirrors it.
 
 ```bash
-gh project item-add 24 --owner CERTCC \
-  --url "https://github.com/CERTCC/Vultron/issues/${NUM}"
+bash .agents/skills/shared/add-to-project.sh "${NUM}" "${EPIC_SCHEDULE}"
 ```
+
+`EPIC_SCHEDULE` is the parent's tier: the bracketed value the Phase 5 query
+printed for it (read from its live board item), or, for an Epic calved in
+Phase 5, the tier it was created at. When that value is `none` (a live item
+with no `Schedule`), add the issue with `gh project item-add 24 --owner CERTCC
+--url <issue URL>` and set no `Schedule`; never pass an empty value, which
+`add-to-project.sh` turns into `Someday`.
 
 Return the issue number to a calling skill, and print one line:
 

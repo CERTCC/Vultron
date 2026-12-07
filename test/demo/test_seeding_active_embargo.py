@@ -43,7 +43,7 @@ from vultron.core.models.embargo_policy import EmbargoPolicy
 from vultron.core.states.em import EM
 from vultron.core.states.participant_embargo_consent import EmbargoConsentState
 from vultron.demo.helpers.seeding import seed_case_participants_for_demo
-from vultron.errors import VultronNotFoundError
+from vultron.errors import VultronOwnRecordMissingError
 
 _TOLERANCE = timedelta(seconds=2)
 
@@ -174,10 +174,13 @@ def test_seeded_embargo_uses_the_owners_policy_not_the_store_actors() -> None:
 def test_seeding_without_the_owners_profile_raises(
     owner_and_dl: tuple[VultronService, SqliteDataLayer],
 ) -> None:
-    """No owner record means no profile to read the default from: raise."""
+    """No owner record means no profile to read the default from: raise.
+
+    The owner is the seeding actor's own record, so the miss is internal
+    (#6922)."""
     _, dl = owner_and_dl
     stranger = make(VultronService, name="Not stored")
-    with pytest.raises(VultronNotFoundError):
+    with pytest.raises(VultronOwnRecordMissingError):
         _seed(stranger, dl)
 
 

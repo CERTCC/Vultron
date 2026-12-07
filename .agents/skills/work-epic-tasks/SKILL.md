@@ -100,9 +100,26 @@ bash .agents/skills/shared/claim-epic.sh <EPIC>
 If it fails, start nothing and report why. From here on, every exit path runs
 step 6's release.
 
+Then move into your own worktree on `origin/main`, and run every later step
+from it (never `git worktree prune`). The launch checkout keeps whatever
+branch it had at launch, which may have merged long ago. Note its absolute
+path first as `<LAUNCH>`: the status file stays under it.
+
+```bash
+git rev-parse --show-toplevel   # <LAUNCH>
+git fetch origin main
+git worktree add --detach /tmp/wt-epic-<EPIC> origin/main
+```
+
+A resumed run whose worktree still exists syncs it as in step 4 instead. Enter
+it with the harness's `EnterWorktree` tool (`path: /tmp/wt-epic-<EPIC>`).
+If the tool is missing or refuses the path, start every command with
+`cd /tmp/wt-epic-<EPIC> &&`.
+
 ### 4. Execute
 
-Write the status file, then run up to the agent cap at once. Per task:
+Write the status file (`<LAUNCH>/.claude/work-epic-<EPIC>.json`), then run up
+to the agent cap at once. Per task:
 
 1. Create `/tmp/wt-<issue>` from `origin/main` (never `git worktree prune`).
 2. Spawn the build agent in that worktree. A Task gets
@@ -189,7 +206,13 @@ Write the status file, then run up to the agent cap at once. Per task:
    when its own turn to merge comes; a PR still in `pr-ship` needs no nudge,
    because its execute phase merges `main` itself on a conflict and
    `pr-verify` re-reads the live merge state.
-5. Remove that worktree by explicit path.
+5. Remove that worktree by explicit path, then bring your own worktree to the
+   new `main`:
+
+   ```bash
+   git -C /tmp/wt-epic-<EPIC> fetch origin main
+   git -C /tmp/wt-epic-<EPIC> checkout --detach origin/main
+   ```
 
 Parked tasks (waiting on the user) do not use a slot. Keep running everything
 that does not depend on them; stop only when every path needs the user.
@@ -216,6 +239,11 @@ that does not depend on them; stop only when every path needs the user.
 
   Count each question toward that PR's `Questions:` line as asked. Deferrals
   get no question: fix in the PR or hold the PR.
+- **Editor diagnostic:** the editor checks every file against the launch
+  checkout. Treat a diagnostic on a worktree's file as unverified until
+  `PYTHONPATH= uv run pyright-changed`, run in that worktree, reports it, and
+  pass on only what it confirms
+  ([devcontainer-tooling](../../../notes/devcontainer-tooling.md)).
 - **Sonnet fails or stalls:** stop it and hand the worktree to an Opus agent
   that decides whether to keep or reset the work. Park if Opus also fails.
 - **Plan was wrong:** reorder, serialize, split or merge bundles yourself (that
@@ -240,7 +268,10 @@ refused mid-run, or failed. Pass the report's summary:
 bash .agents/skills/shared/release-epic.sh <EPIC> "<summary>"
 ```
 
-Running the skill again claims the Epic again and resumes from the status file.
+Then leave your worktree (`ExitWorktree` with `keep`, if you entered with it)
+and remove it with `git worktree remove /tmp/wt-epic-<EPIC>`. If git refuses
+(local changes), keep the worktree and report it. Running the skill again
+claims the Epic again and resumes from the status file.
 
 List completed (PR, merge), parked, queued, excluded, taken elsewhere, plan changes,
 and new issues (type, producing task, blocking or not). Add the run's net issues per

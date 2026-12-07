@@ -29,6 +29,7 @@ from vultron.metadata.planning.ci_mirror import _run
 from vultron.metadata.planning.ci_mirror._registry import (
     EXCLUSIONS,
     MIRROR_CHECKS,
+    RECORDED_PAGES_STEP,
     RUN_IF_CHANGED,
     SITE_READER_PREFIX,
     SITE_READERS,
@@ -56,6 +57,7 @@ from vultron.metadata.planning.ci_mirror._workflows import (
     WorkflowStep,
     matches_filter,
     pull_request_steps,
+    pull_request_workflows,
 )
 from vultron.metadata.planning.heavy_lock import HEAVY_LOCK, HEAVY_LOCK_SCRIPT
 
@@ -226,8 +228,8 @@ def test_a_builder_with_nothing_to_read_is_not_triggered() -> None:
 
 
 #: Every CI step PAD-18-023 makes CI's, by the exclusion key that names it.
-#: All of them, not a representative of each kind: the five built-site readers
-#: are one kind, and pinning one left the other four covered by nothing, so a
+#: All of them, not a representative of each kind: the built-site readers
+#: are one kind, and pinning one left the others covered by nothing, so a
 #: reader moved back into the mirror with its exclusion deleted passed both
 #: this test and the parity test. Named, not counted: a renamed CI step must
 #: fail here, and the parity test (PAD-18-022) refuses a key naming no step,
@@ -243,14 +245,14 @@ _CI_OWNED_STEPS = (
 @pytest.mark.spec("PAD-18-023")
 def test_the_pin_covers_every_built_site_reader() -> None:
     """Non-vacuity: the pin is built from the registry's own label list, so a
-    sixth reader joins it without an edit here — and a shortened list cannot
+    new reader joins it without an edit here — and a shortened list cannot
     quietly drop one.
     """
     pinned = {s for s in _CI_OWNED_STEPS if s.startswith(SITE_READER_PREFIX)}
     assert pinned == {
         k for k in EXCLUSIONS if k.startswith(SITE_READER_PREFIX)
     }
-    assert len(pinned) == len(SITE_READERS) >= 5
+    assert len(pinned) == len(SITE_READERS) >= 4
 
 
 @pytest.mark.spec("PAD-18-023")
@@ -261,6 +263,55 @@ def test_the_mirror_leaves_cis_expensive_checks_to_ci(step: str) -> None:
     reason = EXCLUSIONS[step]
     assert "CI" in reason, reason
     assert "PAD-18-023" in reason, reason
+
+
+_RECORDED_KEY = SITE_READER_PREFIX + RECORDED_PAGES_STEP
+
+
+def _plan_recorded_check(changed: tuple[str, ...]) -> PlannedCheck:
+    """The real registry's recorded-page check, planned on the real workflows."""
+    [check] = [c for c in MIRROR_CHECKS if c.step == _RECORDED_KEY]
+    [planned] = plan(
+        [check],
+        pull_request_steps(REPO_ROOT, ci_mirror.opaque_actions(EXCLUSIONS)),
+        pull_request_workflows(REPO_ROOT),
+        CheckContext({"base": "main", "pr": ""}, changed, REPO_ROOT),
+        base="main",
+    )
+    return planned
+
+
+@pytest.mark.spec("PAD-18-035")
+def test_the_mirror_runs_the_recorded_page_check_verbatim() -> None:
+    """CI's own ``run:`` script, so the local check cannot drift from CI's,
+    and no exclusion covers it: it reads git and ``mkdocs.yml``, not site/.
+    """
+    [check] = [c for c in MIRROR_CHECKS if c.step == _RECORDED_KEY]
+    assert check.command is None
+    assert RECORDED_PAGES_STEP not in SITE_READERS
+    assert _RECORDED_KEY not in EXCLUSIONS
+    step = pull_request_steps(REPO_ROOT, ci_mirror.opaque_actions(EXCLUSIONS))[
+        _RECORDED_KEY
+    ]
+    assert step.run is not None
+    assert "docs-legacy-urls --require-recorded" in step.run
+
+
+@pytest.mark.spec("PAD-18-035")
+def test_a_diff_adding_an_adr_plans_the_recorded_page_check() -> None:
+    planned = _plan_recorded_check(("docs/adr/9999-a-new-decision.md",))
+
+    assert planned.status is None, planned.reason
+    assert planned.argv is not None
+    assert "docs-legacy-urls --require-recorded" in planned.argv[-1]
+
+
+@pytest.mark.spec("PAD-18-035")
+def test_a_diff_the_site_build_ignores_skips_the_recorded_page_check() -> None:
+    """Non-vacuity: the check follows the docs workflow's path filter."""
+    planned = _plan_recorded_check(("notes/a-note.md",))
+
+    assert planned.status is CheckStatus.NOT_TRIGGERED
 
 
 @pytest.mark.spec("PAD-18-026")

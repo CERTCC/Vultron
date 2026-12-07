@@ -57,6 +57,7 @@ from vultron.core.states.participant_embargo_consent import (
 from vultron.core.states.rm import RM, RMDeclaration, classify_rm_declaration
 from vultron.measure.history.model import (
     RM_EVENT_KINDS,
+    THREAT_SIGNALS,
     CaseEvent,
     CaseEventHistories,
     CaseEventHistory,
@@ -64,6 +65,7 @@ from vultron.measure.history.model import (
     EventKind,
     ExcludedState,
     GapLabel,
+    SignalReport,
     UnreadableEntry,
 )
 from vultron.measure.history.reached import ReachedParticipant, ReachedState
@@ -228,6 +230,13 @@ class _Deriver:
     started: set[str] = field(default_factory=set)
     exited: set[str] = field(default_factory=set)
     closed: bool = False
+    #: The first status reporting each public-state signal (ADR-0226).
+    signal_reports: dict[CSEvent, SignalReport] = field(default_factory=dict)
+    #: The commit stamp of the last stamped entry, read or unreadable.
+    last_committed_at: datetime | None = None
+    #: The signals the entry being read reports first, with the participant
+    #: whose status reports each; :meth:`_keep_reports` dates them.
+    pending_reports: dict[CSEvent, str | None] = field(default_factory=dict)
     #: Each embargo register entry's status as the ledger's steps leave it.
     register: RebuiltRegister = field(default_factory=RebuiltRegister)
 
@@ -240,6 +249,7 @@ class _Deriver:
         context = self._context(entry, log_index, creation)
         if context is None:
             return
+        in_force_before = self.active_embargo
         self._acts(context)
         records = snapshot_records(context.payload)
         for _ in range(records.nameless_participants):
@@ -265,17 +275,47 @@ class _Deriver:
             self._consent_row(context, row, None)
         for register_entry in records.register_entries:
             self._register_entry(context, register_entry)
+        self._keep_reports(context, in_force_before)
+
+    def _keep_reports(
+        self, context: _Entry, in_force_before: str | None
+    ) -> None:
+        """Date the signals the entry reports first (CEH-04-019).
+
+        The embargo in force at the report is the one in force before the
+        entry, so an exit the same entry records still finds it; with none,
+        an embargo the same entry starts, as a case created already public
+        with its default embargo does.
+        """
+        embargo_id = in_force_before or self.active_embargo
+        for signal, participant in self.pending_reports.items():
+            self.signal_reports[signal] = SignalReport(
+                signal=signal,
+                participant=participant,
+                semantic_type=context.semantic_type,
+                log_index=context.log_index,
+                committed_at=context.committed_at,
+                claimed_at=context.claimed_at,
+                embargo_id=embargo_id,
+                embargo_end_time=None
+                if embargo_id is None
+                else self.end_times.get(embargo_id),
+            )
+        self.pending_reports.clear()
 
     def _context(
         self, entry: Mapping[str, Any], log_index: int, creation: bool
     ) -> _Entry | None:
         """Read the shared fields of *entry*, or report it unreadable."""
+        committed_at, claimed_at = entry_times(entry)
+        if committed_at is not None:
+            # The ledger's end moves with every stamped entry, read or not.
+            self.last_committed_at = committed_at
         raw_type = first_present(entry, "semanticType", "semantic_type")
         semantic_type = member_of(MessageSemantics, raw_type)
         if semantic_type is None:
             self._unreadable(log_index, f"unknown semantic type {raw_type!r}")
             return None
-        committed_at, claimed_at = entry_times(entry)
         if committed_at is None:
             self._unreadable(log_index, "no commit stamp")
             return None
@@ -723,6 +763,9 @@ class _Deriver:
                 return
             self.seen_statuses.add(status_id)
         tracker.roles |= roles_of(first_present(status, "cvdRole", "cvd_role"))
+        reported = first_present(status, "caseStatus", "case_status")
+        if isinstance(reported, Mapping):
+            self._report_signals(context, tracker.actor, reported)
         self._rm(context, tracker, status)
         vf = dimension_state([dict(status)], Dimension.VF)
         if vf is not None and (_VENDOR in tracker.roles or not tracker.roles):
@@ -816,11 +859,44 @@ class _Deriver:
             if status_id in self.seen_case_statuses:
                 return
             self.seen_case_statuses.add(status_id)
+        self._report_signals(context, None, case_status)
         pxa = dimension_state([dict(case_status)], Dimension.PXA)
         if pxa is not None:
             self.pxa = self._flag_change(
                 context, None, Dimension.PXA, pxa, self.pxa, _PXA_FLAGS
             )
+
+    def _report_signals(
+        self,
+        context: _Entry,
+        participant: str | None,
+        case_status: Mapping[str, Any],
+    ) -> None:
+        """Keep the first status reporting each raised public-state flag.
+
+        A participant's status reports the signals its case status raises,
+        and is ledgered on receipt; a case status reports them too, so a
+        case that adopts a signal no participant reported starts there
+        (ADR-0226).  An unreadable spelling reports nothing.  A participant
+        status's is reported unreadable here, since nothing else reads a
+        case status embedded in one; a case status's own reading reports
+        its own (:meth:`_flag_change`).
+        """
+        raw = dimension_state([dict(case_status)], Dimension.PXA)
+        if raw is None:
+            return
+        named = _flags(raw, _PXA_FLAGS)
+        if named is None:
+            if participant is not None:
+                self._unreadable(
+                    context.log_index,
+                    f"a participant status reports an unreadable "
+                    f"{Dimension.PXA.value} state {raw!r}",
+                )
+            return
+        for (_, signal), raised in zip(_PXA_FLAGS, named, strict=True):
+            if raised and signal not in self.signal_reports:
+                self.pending_reports.setdefault(signal, participant)
 
 
 def _pxa_of(flags: tuple[bool, ...]) -> CS_pxa:
@@ -987,6 +1063,12 @@ def derive_case_steps(
         events=deriver.events,
         excluded=deriver.excluded,
         unreadable_entries=deriver.unreadable,
+        signal_reports=[
+            deriver.signal_reports[signal]
+            for signal in THREAT_SIGNALS
+            if signal in deriver.signal_reports
+        ],
+        last_committed_at=deriver.last_committed_at,
     )
     return history, steps
 

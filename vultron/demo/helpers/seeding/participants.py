@@ -203,7 +203,8 @@ def _seed_active_embargo(
     duration (EP-04-010, #3404), so this is stated here rather than inherited.
 
     Raises:
-        VultronNotFoundError: when *dl* holds no actor record for the owner.
+        VultronOwnRecordMissingError: when *dl* holds no actor record for
+            the owner.
     """
     at = wall_clock.now()  # one read for this step (ADR-0176)
     case_id = case_obj.id_

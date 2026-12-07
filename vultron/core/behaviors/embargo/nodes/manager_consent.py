@@ -74,7 +74,7 @@ from vultron.core.states.participant_embargo_consent import (
     PEC_Trigger,
 )
 from vultron.enums.roles import CVDRole
-from vultron.errors import BtNodePreconditionError, VultronWiringError
+from vultron.errors import VultronOwnRecordMissingError, VultronWiringError
 
 #: Roles of a case container that holds no embargo stake of its own: the
 #: manager role, and the coordinator role a manager SHOULD also hold (CBT-01-015).
@@ -126,8 +126,8 @@ class ManagerHoldsUndecidedEmbargoStakeNode(DataLayerConditionWithPorts):
         assert self.actor_id is not None
         case, failure = self._require_case(self._case_id)
         if failure is not None:
-            raise BtNodePreconditionError(
-                f"{self.name}: case '{self._case_id}' not found"
+            raise VultronOwnRecordMissingError(
+                "VulnerabilityCase", self._case_id
             )
         # The proposer an earlier node of the run published (CM-24-002).
         if self.actor_id == read_embargo_proposer(self):

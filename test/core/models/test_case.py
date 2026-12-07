@@ -32,7 +32,7 @@ from vultron.core.models.case_status import CaseStatus
 from vultron.core.models.registry import CORE_VOCABULARY
 from vultron.core.states.cs import CS_pxa
 from vultron.core.states.em import EM
-from vultron.errors import VultronValidationError
+from vultron.errors import VultronOwnRecordMissingError, VultronValidationError
 from vultron.primitives import NonEmptyString
 
 _ACTOR = "https://example.org/actor"
@@ -553,11 +553,10 @@ def test_add_participant_reports_a_row_for_a_later_register_entry() -> None:
 
 def test_embargo_register_status_raises_for_an_unregistered_embargo() -> None:
     from vultron.core.states.embargo_register import EmbargoRegisterStatus
-    from vultron.errors import VultronNotFoundError
 
     case = _case_with_register()
     assert case.embargo_register_status(_E1) is EmbargoRegisterStatus.ACTIVE
-    with pytest.raises(VultronNotFoundError):
+    with pytest.raises(VultronOwnRecordMissingError):
         case.embargo_register_status("https://example.org/embargoes/none")
 
 

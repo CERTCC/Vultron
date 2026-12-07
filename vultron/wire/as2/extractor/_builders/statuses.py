@@ -111,6 +111,11 @@ def _received_cvd_roles(raw: object) -> list[CVDRole]:
 def _build_case_status_object(obj: object) -> dict[str, Any]:
     object_id = _get_id(obj)
     case_context = _get_id(getattr(obj, "context", None))
+    if object_id and case_context and isinstance(obj, CaseStatus):
+        # Already the core class (ARCH-25-003, ADR-0099): kept whole, so
+        # every field its sender put on it reaches core (ARCH-25-009, #6565).
+        _required_published(obj)
+        return {"object_": obj.model_copy(deep=True)}
     attributed_to = _get_id(getattr(obj, "attributed_to", None))
     if object_id and case_context:
         return {

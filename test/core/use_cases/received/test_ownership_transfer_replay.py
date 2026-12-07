@@ -20,14 +20,12 @@ object in full (CLP-07-021, ADR-0124), and a replica copies what each entry
 carries (CM-23-016), so its roles and owner equal the CASE_MANAGER's.
 """
 
-import json
 from typing import Any, cast
 
 import pytest
 
 from test.support.case_owner import CASE_OWNER_ID
 from test.support.objects import authored_at, make
-from vultron.adapters.outbox_sealed_body import dump_outbound_body
 from vultron.core.models.case_ledger_entry import CaseLedgerEntry
 from vultron.core.models.case_participant import CaseParticipant
 from vultron.core.models.events.base import MessageSemantics
@@ -35,14 +33,12 @@ from vultron.core.models.participant_semantic_types import (
     UPDATE_CASE_OWNER_SEMANTIC_TYPE,
     UPDATE_CASE_PARTICIPANT_SEMANTIC_TYPE,
 )
-from vultron.core.models.use_case_result import HandlerDisposition
 from vultron.core.participants.ownership_offer import ownership_offer_id
 from vultron.enums.roles import CVDRole
 from vultron.wire.as2.factories import (
     accept_case_ownership_transfer_activity,
     offer_case_ownership_transfer_activity,
 )
-from vultron.wire.as2.vocab.base.objects.activities.base import as_Activity
 from vultron.wire.as2.vocab.base.objects.actors import as_Service
 from vultron.wire.as2.vocab.objects.vulnerability_case import (
     as_VulnerabilityCase,
@@ -51,12 +47,6 @@ from vultron.wire.as2.vocab.objects.vulnerability_case import (
 from ._ledger_network import BYSTANDER, MANAGER, OWNER, LedgerNetwork
 
 _ACCEPT = MessageSemantics.ACCEPT_CASE_OWNERSHIP_TRANSFER.value
-
-
-def _send(net: LedgerNetwork, activity: as_Activity) -> None:
-    """Deliver *activity* to the CASE_MANAGER, as its sender's outbox would."""
-    verdict = net.receive(MANAGER, json.loads(dump_outbound_body(activity)))
-    assert verdict.disposition is HandlerDisposition.APPLIED, verdict.reason
 
 
 def _transferred(case_id: str) -> LedgerNetwork:
@@ -77,13 +67,12 @@ def _transferred(case_id: str) -> LedgerNetwork:
         id_=f"{case_id}/proposals/1",
         at=authored_at(),
     )
-    _send(net, proposal)
+    net.send(proposal)
     offer = net.stores[MANAGER].read(
         ownership_offer_id(MANAGER, case_id, proposal.id_, OWNER)
     )
     assert offer is not None
-    _send(
-        net,
+    net.send(
         accept_case_ownership_transfer_activity(
             cast(Any, offer), actor=BYSTANDER, to=[MANAGER], at=authored_at()
         ),

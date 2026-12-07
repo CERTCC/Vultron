@@ -69,6 +69,7 @@ from vultron.enums.roles import CVDRole
 from vultron.errors import (
     VultronActivityConstructionError,
     VultronNotFoundError,
+    VultronOwnRecordMissingError,
     VultronProjectionError,
     VultronValidationError,
     VultronWiringError,
@@ -81,6 +82,7 @@ from vultron.primitives import same_actor_id
 #: these alike: the projection could not be made (ADR-0219).
 PROJECTION_FAILURES: tuple[type[Exception], ...] = (
     VultronNotFoundError,
+    VultronOwnRecordMissingError,
     VultronProjectionError,
     VultronValidationError,
     VultronActivityConstructionError,
@@ -131,7 +133,7 @@ def case_held_whole(
                 list(case.case_statuses), CaseStatus, dl
             ),
         }
-    except VultronNotFoundError as exc:
+    except VultronOwnRecordMissingError as exc:
         raise VultronProjectionError(
             f"case '{case.id_}' names an object this replica does not hold,"
             f" so it cannot be projected: {exc}"
@@ -220,7 +222,8 @@ def case_projection(
             call site chooses.
 
     Raises:
-        VultronNotFoundError: *dl* holds no case *case_id*.
+        VultronOwnRecordMissingError: *dl* holds no case *case_id*.  Every
+            caller passes a case it already resolved or holds (#6922).
         VultronProjectionError: The replica lacks an object the case names,
             or the ledger entry at its position.
         VultronActivityConstructionError: A profile substitution cannot be
@@ -228,7 +231,7 @@ def case_projection(
     """
     stored = dl.read_case(case_id)
     if stored is None:
-        raise VultronNotFoundError("VulnerabilityCase", case_id)
+        raise VultronOwnRecordMissingError("VulnerabilityCase", case_id)
     case = case_held_whole(stored, dl)
     ledger = sorted_case_ledger_entries(dl, case.id_)
     inputs = ProjectionInputs(
@@ -260,7 +263,7 @@ def project_case(
     Raises:
         VultronWiringError: *port* is no :class:`CaseProjectionPort`,
             checked before anything is read.
-        VultronNotFoundError: *dl* holds no case *case_id*.
+        VultronOwnRecordMissingError: *dl* holds no case *case_id*.
         VultronProjectionError: The replica cannot be projected.
     """
     renderer = require_projection_port(port)

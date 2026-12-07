@@ -410,7 +410,7 @@ findings, 1 with any, and 2 when the catalog or `gh` fails.
   leaf-theme-count finding.
 
 - **Coherence** is the share of children that match their Epic: a child is an
-  open non-Epic Issue in its nearest Epic's tier (PAD-02-001), and it matches
+  open non-Epic Issue in its nearest Epic's tier (PAD-02-042), and it matches
   when it carries exactly one theme and its Epic carries that theme. Use
   `--coherence` for the table alone, `--json` for the whole report, and
   `--max-chars 65536` to cut the finding and untriaged lists so the report fits

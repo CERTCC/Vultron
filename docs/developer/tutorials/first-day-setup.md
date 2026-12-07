@@ -60,9 +60,10 @@ Notice that the maintainer docs under `docs/developer/` are available locally.
 
 ## Step 5: optional Docker docs path
 
-If you prefer containerized docs development, run:
+If you prefer containerized docs development, create the `.env` file that Docker Compose reads, if you have not created it yet, then start the `docs` service:
 
 ```bash
+cp docker/.env.example docker/.env
 docker compose -f docker/docker-compose.yml up docs
 ```
 

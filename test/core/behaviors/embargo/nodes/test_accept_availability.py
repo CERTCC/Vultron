@@ -55,6 +55,7 @@ from vultron.core.behaviors.act_keys import (
     EMBARGO_ID as EMBARGO_KEY,
 )
 from vultron.core.behaviors.bridge import BTBridge
+from vultron.core.behaviors.bridge.result import BTExecutionResult
 from vultron.core.behaviors.embargo.nodes.accept_availability import (
     CaseHoldsAvailableTermsNode,
     EmbargoAvailabilityIsNode,
@@ -92,11 +93,32 @@ def _run(
     embargo_id: str | None = None,
 ) -> Status:
     """Run *node*, seeding ``/case_id`` and ``/embargo_id`` when given."""
+    _run_result(
+        dl,
+        node,
+        actor_id,
+        with_factory=with_factory,
+        case_id=case_id,
+        embargo_id=embargo_id,
+    )
+    return node.status
+
+
+def _run_result(
+    dl: SqliteDataLayer,
+    node: py_trees.behaviour.Behaviour,
+    actor_id: str = CASE_MANAGER_ACTOR,
+    *,
+    with_factory: bool = False,
+    case_id: str | None = None,
+    embargo_id: str | None = None,
+) -> BTExecutionResult:
+    """Run *node* as :func:`_run` does, and return the bridge's result."""
     child = with_act_keys(node, {CASE_KEY: case_id, EMBARGO_KEY: embargo_id})
     tree = py_trees.composites.Sequence(
         name="Probe", memory=False, children=[child]
     )
-    run_tree(
+    return run_tree(
         BTBridge(
             datalayer=dl,
             trigger_activity=TriggerActivityAdapter(dl)
@@ -111,7 +133,6 @@ def _run(
         # clock-skew tolerance on a slow run (CLP-14-013).
         at=datetime.now(tz=UTC),
     )
-    return node.status
 
 
 def _case(
@@ -511,22 +532,21 @@ class TestReinviteRefusedAccepterNode:
 
     @pytest.mark.spec("EMB-17-003")
     @pytest.mark.spec("EMB-17-007")
-    def test_no_terms_to_invite_to_is_a_failure(
-        self, caplog: pytest.LogCaptureFixture
-    ) -> None:
+    def test_no_terms_to_invite_to_is_an_internal_error(self) -> None:
         """EM ``EXITED``: the tree never sends a refused Accept here (ARCH-15).
 
         Reaching the re-invite with no terms is a routing bug, so the node
-        reports it as a FAILURE rather than a silent SUCCESS, and sends no
+        reports it as an internal error rather than a silent SUCCESS, and sends no
         invitation (EMB-17-007).
         """
         case, dl = _case("reinvite-none", EM.EXITED)
 
-        with caplog.at_level("ERROR"):
-            status = _run(dl, _reinvite(case), with_factory=True)
+        result = _run_result(dl, _reinvite(case), with_factory=True)
 
-        assert status is Status.FAILURE
-        assert "no terms to invite" in caplog.text
+        # A fault in the CASE_MANAGER's own records is internal (#6922).
+        assert result.internal_error is True
+        assert "VultronOwnStateError" in result.feedback_message
+        assert "no terms to invite" in result.feedback_message
         assert dl.outbox_list() == []
 
     @pytest.mark.spec("EMB-17-003")
@@ -582,9 +602,7 @@ class TestReinviteRefusedAccepterNode:
         assert record.consent_for(proposal_id) == EmbargoConsentState.INVITED
 
     @pytest.mark.spec("EMB-17-003")
-    def test_an_accepter_with_no_record_is_a_failure(
-        self, caplog: pytest.LogCaptureFixture
-    ) -> None:
+    def test_an_accepter_with_no_record_is_an_internal_error(self) -> None:
         """The manager holds its own roster (Regime 1, ADR-0087): no guess."""
         case, dl = _case("reinvite-norecord", EM.PROPOSED)
         node = ReinviteRefusedAccepterNode(
@@ -592,12 +610,12 @@ class TestReinviteRefusedAccepterNode:
             invitee_id="https://example.org/actors/stranger",
         )
 
-        with caplog.at_level("ERROR"):
-            status = _run(dl, node, with_factory=True)
+        result = _run_result(dl, node, with_factory=True)
 
-        assert status is Status.FAILURE
-        assert "CaseParticipant" in node.feedback_message
-        assert "stranger" in caplog.text
+        # A fault in the CASE_MANAGER's own roster is internal (#6922).
+        assert result.internal_error is True
+        assert "VultronOwnRecordMissingError" in result.feedback_message
+        assert "stranger" in result.feedback_message
         assert dl.outbox_list() == []
 
     @pytest.mark.spec("EMB-17-003")

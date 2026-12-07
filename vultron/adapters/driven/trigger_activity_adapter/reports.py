@@ -21,7 +21,10 @@ from datetime import datetime
 from vultron.adapters.received_archive import read_held_as_received
 from vultron.core.models.offer_record import VultronOfferRecord
 from vultron.core.ports.case_outbox import CaseOutboxPersistence
-from vultron.errors import VultronAlreadyExistsError, VultronNotFoundError
+from vultron.errors import (
+    VultronAlreadyExistsError,
+    VultronOwnRecordMissingError,
+)
 from vultron.wire.as2.factories import (
     rm_close_report_activity,
     rm_invalidate_report_activity,
@@ -133,6 +136,8 @@ class _ReportsMixin:
 
         Raises:
             VultronNotFoundError: when this actor holds no such Offer.
+            VultronOwnRecordMissingError: when it holds another record under the id the
+                trigger's lookup found as an Offer (#6922).
         """
         offer = read_held_as_received(
             self._dl, offer_id, "Offer(VulnerabilityReport)"
@@ -140,7 +145,9 @@ class _ReportsMixin:
         if not isinstance(offer, as_Offer):
             # A held record under this id that is not an Offer is no Offer
             # this actor holds.
-            raise VultronNotFoundError("Offer(VulnerabilityReport)", offer_id)
+            raise VultronOwnRecordMissingError(
+                "Offer(VulnerabilityReport)", offer_id
+            )
         return offer
 
     def validate_report(

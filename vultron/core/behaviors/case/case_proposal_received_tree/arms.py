@@ -34,6 +34,11 @@ from vultron.core.behaviors.act_transaction import (
     RefusalActTransaction,
 )
 from vultron.core.behaviors.call_out.guard import SynchronousCallOut
+from vultron.core.behaviors.case.case_proposal_received_tree.registration import (
+    case_actor_registration,
+    owner_registration,
+    reporter_registration,
+)
 from vultron.core.behaviors.case.embargo_tree import (
     InitializeDefaultEmbargoNode,
 )
@@ -190,15 +195,19 @@ def create_case_from_proposal_act(
                 inline_report=inline_report,
             ),
             # ADR-0041: register CaseActor as COORDINATOR + CASE_MANAGER
-            AddCaseActorParticipantNode(),
+            case_actor_registration(AddCaseActorParticipantNode()),
             # ADR-0041 AC-1: add the report receiver as CASE_OWNER at RM.RECEIVED
-            AddOwnerParticipantNode(
-                owner_uri=proposer_uri,
-                report_id=report_id,
-                proposer_case_roles=proposer_case_roles,
+            owner_registration(
+                AddOwnerParticipantNode(
+                    owner_uri=proposer_uri,
+                    report_id=report_id,
+                    proposer_case_roles=proposer_case_roles,
+                )
             ),
             # ADR-0041 AC-2: add reporter at RM.ACCEPTED
-            AddReporterParticipantNode(report_id=report_id),
+            reporter_registration(
+                AddReporterParticipantNode(report_id=report_id)
+            ),
             # ADR-0041 AC-3: initialize default embargo.  Its
             # InitializeCreationEmbargoNode seeds the case owner — the
             # CASE_OWNER this case is attributed to — as a signatory

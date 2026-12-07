@@ -54,7 +54,7 @@ from vultron.core.predicates.roles import (
     is_sole_observer,
 )
 from vultron.enums.roles import CVDRole
-from vultron.errors import VultronNotFoundError
+from vultron.errors import VultronNotFoundError, VultronOwnRecordMissingError
 
 logger = logging.getLogger(__name__)
 
@@ -67,8 +67,13 @@ class ActorNotInCaseError(VultronNotFoundError):
         self.case_id = case_id
 
 
-class ParticipantRecordUnreadableError(VultronNotFoundError):
-    """The index names a participant record that is missing or mistyped."""
+class ParticipantRecordUnreadableError(VultronOwnRecordMissingError):
+    """The index names a participant record that is missing or mistyped.
+
+    Internal, not a refusal: the id comes from this actor's own case
+    (``actor_participant_index``), so a missing record is a broken store,
+    never the sender's fault (#6922).
+    """
 
     def __init__(self, participant_id: str, actor_id: str) -> None:
         super().__init__("CaseParticipant", participant_id)

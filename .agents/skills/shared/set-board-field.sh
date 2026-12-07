@@ -2,7 +2,8 @@
 # set-board-field.sh — put an issue on Project #24 and set one single-select field.
 # Usage: bash .agents/skills/shared/set-board-field.sh <ISSUE_NUMBER> <schedule|status> <OPTION>
 #   ISSUE_NUMBER  GitHub issue number
-#   FIELD         schedule (Epics, PAD-02-001) or status (non-Epics, PAD-16-001)
+#   FIELD         schedule (Epics, PAD-01-003; mirrored on others, PAD-02-042)
+#                 or status (non-Epics, PAD-16-001)
 #   OPTION        option name, e.g. Now, or "In Progress"
 #
 # Adding an item that is already on the board returns the existing item, and an

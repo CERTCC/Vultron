@@ -48,15 +48,12 @@ _SIDES: dict[str, tuple[Side, str]] = {
     "VultronRefusalError": ("refusal", "the refusal side itself"),
     "VultronNotFoundError": (
         "refusal",
-        "the request named a resource this receiver does not hold",
+        "the request named a resource this receiver does not hold; a record"
+        " our own state names is VultronOwnRecordMissingError (#6922)",
     ),
     "VultronNotACaseParticipantError": (
         "refusal",
         "the requester is no active participant of the case it asks for",
-    ),
-    "VultronAlreadyExistsError": (
-        "refusal",
-        "the record a received act would create is already held",
     ),
     "VultronInvalidStateTransitionError": (
         "refusal",
@@ -108,9 +105,27 @@ _SIDES: dict[str, tuple[Side, str]] = {
     ),
     "BtNodePreconditionError": (
         "refusal",
-        "a node's precondition on the received act is unmet",
+        "a node's precondition on the received act is unmet; one on our own"
+        " state is VultronOwnStateError (#6922)",
+    ),
+    "VultronUnembeddableActivityError": (
+        "refusal",
+        "the sender's activity body will not rebuild inline in ours (#6922)",
     ),
     # --- vultron/errors.py: internal ------------------------------------
+    "VultronOwnStateError": (
+        "internal",
+        "this actor's own records or run state break a precondition (#6922)",
+    ),
+    "VultronOwnRecordMissingError": (
+        "internal",
+        "a record this actor's own state names is missing (#6922)",
+    ),
+    "VultronAlreadyExistsError": (
+        "internal",
+        "the store holds the id already; callers expecting it catch it by"
+        " name, and the store cannot tell whose id it is (#6922)",
+    ),
     "VultronActorProfileFetchError": (
         "internal",
         "a fetch failed; the verification path names the sender's part as"
@@ -154,7 +169,8 @@ _SIDES: dict[str, tuple[Side, str]] = {
     ),
     "VultronActivityConstructionError": (
         "internal",
-        "a factory was called with arguments it cannot build from: a misuse",
+        "a factory was called with arguments it cannot build from: a misuse;"
+        " a sender's body is VultronUnembeddableActivityError (#6922)",
     ),
     "RegistryOrderError": ("internal", "an import-time registry fault"),
     "TriggerRegistryError": ("internal", "an import-time registry fault"),
@@ -250,7 +266,11 @@ _SIDES: dict[str, tuple[Side, str]] = {
     ),
     "VultronMultikeyError": (
         "refusal",
-        "a Multikey read from a profile is not a base58btc Ed25519 key",
+        "a Multikey read from a peer's profile is not a base58btc Ed25519 key",
+    ),
+    "VultronSecretKeyError": (
+        "internal",
+        "this actor's own secret key does not decode (#6922)",
     ),
     "ActivityVocabularyError": ("base", "groups the AS2 vocabulary errors"),
     "SerializationError": (
@@ -308,8 +328,8 @@ _SIDES: dict[str, tuple[Side, str]] = {
     ),
     "ActorNotInCaseError": ("refusal", "the actor has no place in the case"),
     "ParticipantRecordUnreadableError": (
-        "refusal",
-        "a VultronNotFoundError: the participant the act names is unreadable",
+        "internal",
+        "our own case indexes a participant record we cannot read (#6922)",
     ),
     "NoStandingError": (
         "refusal",
