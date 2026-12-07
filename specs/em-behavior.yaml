@@ -1932,7 +1932,8 @@ groups:
       with its structured cause.
       Beside the cause, the termination holds the id of the act that caused it
       (`causedBy`), which is the id of the ledgered `Update(EmbargoEvent)` that
-      ended the embargo, and a human reason (`summary`) when one is given.
+      ended the embargo, or the status update that started a threat-signal
+      teardown (EMB-13-018), and a human reason (`summary`) when one is given.
       The cause is required, an object discriminated on `kind`, whose details
       depend on the kind.
       One kind is `END_TIME_REACHED`: the embargo reached its end time.
@@ -2157,7 +2158,8 @@ groups:
       A replica MUST store, on its `TERMINATED` embargo, the termination that the
       termination's ledgered `Update(EmbargoEvent)` carries: its cause as given,
       its `summary` as given or else the cause kind's default reason, and as
-      `causedBy` the id of that ledgered `Update`.
+      `causedBy` the id of that ledgered `Update`, or for a `THREAT_SIGNAL`
+      cause the `causedBy` it carries (EMB-13-019).
     rationale: >-
       One ledger entry is one activity, and the termination's entry is the whole
       `TERMINATE` register step (ADR-0124), so the why reaches a replica replaying the
@@ -2198,6 +2200,65 @@ groups:
     - testable_without_steps
     adr:
     - ADR-0212
+    relationships:
+    - rel_type: extends
+      spec_id: EMB-13-016
+    stories:
+    - story_2022_080
+    - story_2022_026
+  - id: EMB-13-018
+    priority: MUST
+    kind: protocol
+    statement: >-
+      A `THREAT_SIGNAL` termination that the CASE_MANAGER commits in the teardown
+      a received status update starts, by the P, X or A the case adopts from it,
+      MUST set `causedBy` to the id of that status update (EMB-13-010).
+    rationale: >-
+      An automatic teardown is a cascade of CASE_MANAGER entries started by the
+      status update that set P, X or A, so the reason for the teardown is on that
+      status update, and a measure reads what ended the embargo from the
+      termination itself (ADR-0226).
+    verification: >-
+      `test/core/use_cases/received/test_threat_termination_caused_by.py`
+      (`test_the_threat_termination_names_the_status_update_that_started_it`)
+      drives a status update through the received tree and asserts the stored
+      termination and the announced `Update` name it;
+      (`test_a_teardown_no_status_update_started_names_its_update`) keeps the
+      `Update` as `causedBy` when no status update started the teardown.
+    testable: true
+    lint_suppress:
+    - testable_without_steps
+    adr:
+    - ADR-0226
+    relationships:
+    - rel_type: extends
+      spec_id: EMB-13-010
+    stories:
+    - story_2022_080
+    - story_2022_026
+  - id: EMB-13-019
+    priority: MUST
+    kind: protocol
+    statement: >-
+      A replica MUST store the `causedBy` of a `THREAT_SIGNAL` termination as the
+      termination's ledger entry carries it (EMB-13-016).
+    rationale: >-
+      Only the CASE_MANAGER names a `THREAT_SIGNAL` cause (EMB-13-014), and the
+      status update it names as `causedBy` is not the `Update` that carries it,
+      so a replica that named the `Update` would disagree with the CASE_MANAGER's
+      `TERMINATED` embargo (CLP-07-013).
+    verification: >-
+      `test/core/use_cases/received/test_threat_termination_caused_by.py`
+      (`test_a_replica_stores_the_caused_by_its_entry_carries`) replays the
+      teardown at each replica and asserts its `TERMINATED` embargo equals the
+      CASE_MANAGER's; `test/core/models/test_embargo_termination.py`
+      (`test_ledgered_keeps_the_status_update_a_threat_termination_carries`)
+      covers the copy.
+    testable: true
+    lint_suppress:
+    - testable_without_steps
+    adr:
+    - ADR-0226
     relationships:
     - rel_type: extends
       spec_id: EMB-13-016

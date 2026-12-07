@@ -227,6 +227,44 @@ def test_ledgered_overrides_a_named_act_and_keeps_a_given_reason() -> None:
     )
 
 
+@pytest.mark.spec("EMB-13-019")
+def test_ledgered_keeps_the_status_update_a_threat_termination_carries() -> (
+    None
+):
+    """A ``THREAT_SIGNAL`` termination's carried ``causedBy`` names the
+    status update that started the teardown, so it is kept as carried."""
+    carried = EmbargoTermination(
+        cause=ThreatSignalCause(signals=[ThreatSignal.P]),
+        caused_by=_OTHER_ACT,
+        summary="Public.",
+    )
+
+    assert carried.ledgered(_ACT) == carried
+
+
+@pytest.mark.spec("EMB-13-010")
+def test_ledgered_names_the_update_on_a_threat_termination_naming_none() -> (
+    None
+):
+    """A ``THREAT_SIGNAL`` termination that names no act is caused by the
+    ledgered Update, as every other cause is."""
+    assert EmbargoTermination.threat([ThreatSignal.X]).ledgered(
+        _ACT
+    ).caused_by == (_ACT)
+
+
+@pytest.mark.spec("EMB-13-018")
+def test_stated_keeps_the_status_update_a_threat_teardown_names() -> None:
+    """The CASE_MANAGER's ``Update`` states the status update that started
+    the teardown as ``causedBy``, not itself."""
+    resolved = ThreatSignalTermination(caused_by_received_status=True).resolve(
+        CS_pxa.Pxa, caused_by=_OTHER_ACT
+    )
+
+    assert resolved.caused_by == _OTHER_ACT
+    assert resolved.stated(_ACT).caused_by == _OTHER_ACT
+
+
 @pytest.mark.spec("EMB-13-014")
 def test_a_participant_asks_other_for_a_threat_signal() -> None:
     """Every termination Update names a cause, and only the CASE_MANAGER

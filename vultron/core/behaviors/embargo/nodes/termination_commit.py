@@ -30,7 +30,8 @@ copy model (ADR-0124, #4294):
    commits the ``Update(EmbargoEvent{status: TERMINATED})`` entry that
    carries it (ADR-0203), and only then saves the result.  The termination
    it stores is the one the ``Update`` states, its ``causedBy`` naming the
-   ``Update`` and its ``summary`` set
+   ``Update`` (or, for a threat teardown a received status update started,
+   that status update, EMB-13-018) and its ``summary`` set
    (:meth:`~vultron.core.models.embargo_termination.EmbargoTermination.stated`),
    so a replica copying the entry stores the same one (EMB-13-010).
 
@@ -71,7 +72,11 @@ from vultron.core.behaviors.node_logger import fail_with_error
 from vultron.core.behaviors.received_request import ReceivedRequestInputMixin
 from vultron.core.behaviors.state_write_capable import StateWriteCapable
 from vultron.core.models.embargo_apply import EmbargoCaseFile, RegisterStep
-from vultron.core.models.embargo_termination import EmbargoTermination
+from vultron.core.models.embargo_termination import (
+    EmbargoTermination,
+    TerminationRequest,
+    ThreatSignalTermination,
+)
 from vultron.core.ports.case_persistence import CasePersistence
 from vultron.core.services.embargo_lifecycle import (
     EmbargoLifecycleResult,
@@ -82,6 +87,7 @@ from vultron.errors import (
     VultronEntryRefusedError,
     VultronError,
     VultronRefusalError,
+    VultronWiringError,
 )
 
 
@@ -170,10 +176,12 @@ class CommitAndApplyEmbargoTerminationNode(
         """Commit the built ``Update`` *activity_id*, then apply its step.
 
         The step's termination is stored as the ``Update`` states it, naming
-        *activity_id* as ``causedBy`` (EMB-13-010).  The helper repeats the
-        trial on a fresh read, so a case changed since the decision is still
-        refused before the commit.  A commit that fails raises past this: it
-        is not a refusal (BT-14-001), and nothing has been written by then.
+        *activity_id* as ``causedBy`` unless it already names the status
+        update that started a threat teardown (EMB-13-010, EMB-13-018).
+        The helper repeats the trial on a fresh read, so a case changed since
+        the decision is still refused before the commit.  A commit that fails
+        raises past this: it is not a refusal (BT-14-001), and nothing has
+        been written by then.
         """
         assert self._step is not None  # decided before the commit runs
         recorded = cast(EmbargoTermination, self._step.termination)
@@ -205,6 +213,33 @@ class CommitAndApplyEmbargoTerminationNode(
             )
         return self._applied
 
+    def _status_update_cause(
+        self, termination: TerminationRequest
+    ) -> str | None:
+        """The received status update a threat teardown names as ``causedBy``.
+
+        A teardown that the received status update started, by the P, X or A
+        the case adopted from it, names that status update (EMB-13-018).
+        Every other termination names none here, and its ``Update`` names
+        itself (:meth:`~vultron.core.models.embargo_termination.EmbargoTermination.stated`).
+
+        Raises:
+            VultronWiringError: the teardown says a received status update
+                started it, but the run carries no received activity.
+        """
+        if not (
+            isinstance(termination, ThreatSignalTermination)
+            and termination.caused_by_received_status
+        ):
+            return None
+        status_update_id = self._received_request_id()
+        if status_update_id is None:
+            raise VultronWiringError(
+                f"{self.name}: a teardown started by a received status"
+                " update runs with no received activity on '/activity'"
+            )
+        return status_update_id
+
     def _refuse(self, exc: VultronError) -> Status:
         self._result_out["error"] = exc
         return fail_with_error(self, exc)
@@ -226,9 +261,13 @@ class CommitAndApplyEmbargoTerminationNode(
         # Read outside the refusal handler: an unchosen cause is a wiring
         # fault, not a refusal (VultronWiringError escapes update()).
         termination = act_termination(self)
+        caused_by = self._status_update_cause(termination)
         try:
             step = decide_termination(
-                case, termination, self._require_act_instant()
+                case,
+                termination,
+                self._require_act_instant(),
+                caused_by=caused_by,
             )
         except VultronRefusalError as exc:
             return self._refuse(exc)

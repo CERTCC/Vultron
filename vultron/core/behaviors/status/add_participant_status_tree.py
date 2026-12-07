@@ -447,6 +447,10 @@ def add_participant_status_tree(
                             case_id=tree_case_id,
                             name="ThreatTerminationBranch",
                             use_datalayer_fallback=True,
+                            # The received status update started the
+                            # teardown, so the termination names it as
+                            # causedBy (EMB-13-018).
+                            caused_by_received_status=True,
                         ),
                     ),
                     # The CSB-18 note is the CASE_MANAGER's own act, committed and

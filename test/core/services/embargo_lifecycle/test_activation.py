@@ -577,3 +577,51 @@ def test_decide_termination_refuses(
 
     with pytest.raises(VultronInvalidStateTransitionError):
         decide_termination(case, request, now_utc())
+
+
+@pytest.mark.spec("EMB-13-018")
+def test_decide_termination_names_the_status_update_a_threat_names(
+    owner_and_dl: tuple[as_Service, SqliteDataLayer],
+) -> None:
+    """A threat teardown's ``caused_by`` is the termination's ``causedBy``."""
+    from vultron.core.models.embargo_termination import (
+        ThreatSignal,
+        ThreatSignalTermination,
+    )
+    from vultron.core.services.embargo_lifecycle import decide_termination
+
+    owner, dl = owner_and_dl
+    case, _ = _make_case(dl, owner.id_)
+    activate(case, _make_embargo(dl, case.id_))
+
+    step = decide_termination(
+        case,
+        ThreatSignalTermination(signals=[ThreatSignal.P]),
+        None,
+        caused_by="https://example.org/acts/status-1",
+    )
+
+    assert step.termination == EmbargoTermination.threat(
+        [ThreatSignal.P], caused_by="https://example.org/acts/status-1"
+    )
+
+
+def test_decide_termination_refuses_a_cause_act_for_another_termination(
+    owner_and_dl: tuple[as_Service, SqliteDataLayer],
+) -> None:
+    """Only a threat teardown names a status update; any other request
+    naming one is a wiring fault, never silently dropped."""
+    from vultron.core.services.embargo_lifecycle import decide_termination
+    from vultron.errors import VultronWiringError
+
+    owner, dl = owner_and_dl
+    case, _ = _make_case(dl, owner.id_)
+    activate(case, _make_embargo(dl, case.id_))
+
+    with pytest.raises(VultronWiringError, match="threat-signal"):
+        decide_termination(
+            case,
+            EmbargoTermination.other(),
+            None,
+            caused_by="https://example.org/acts/status-1",
+        )

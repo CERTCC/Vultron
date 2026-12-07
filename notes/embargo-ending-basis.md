@@ -52,8 +52,8 @@ relevant_packages:
 
 The measures judge an embargo by what made it end (ADR-0226). A planned
 disclosure follows a normal end; a P, X or A that arrives while the embargo is
-active is a bad end, and the status that raised it says why. None of this is
-built yet.
+active is a bad end, and the status that raised it says why. Only the
+caused-by link is built so far.
 
 ## Rulings and Their Reasons
 
@@ -178,10 +178,10 @@ IDs are proposals; each Task takes the next free ID in the named group.
 
 ### The caused-by link (em-behavior, EMB-13)
 
-- A `THREAT_SIGNAL` termination the CASE_MANAGER commits MUST set `causedBy` to
-  the id of the status update whose P, X or A started the teardown (EMB-13-010).
-- A replica MUST store that `causedBy` as the termination's ledger entry carries
-  it (EMB-13-016).
+Built as EMB-13-018 and EMB-13-019 (#6897): the status update that starts a
+teardown is `causedBy`, and a replica keeps it as carried. A threat-signal
+termination no received status update starts (the owner's rejection of a
+revision after disclosure) still names its own `Update`.
 
 ### The measures (case-event-history)
 

@@ -236,6 +236,7 @@ If the CASE_MANAGER refuses the termination, it commits neither entry.
   `END_TIME_REACHED` means the embargo reached its end time.
   Every other cause means the embargo ended early (EMB-13-004, EMB-13-011).
   The `termination` also holds `causedBy`, the id of the ledgered `Update` that ended the embargo, and `summary`, a human-readable reason that the protocol does not read.
+  A `THREAT_SIGNAL` termination that a received status update started names that status update as `causedBy` instead, and a replica keeps it as carried (EMB-13-018, EMB-13-019).
   A receiver does not read the activity's own `content` or `summary` as what ended the embargo (EMB-13-009).
   A receiver refuses an `Update` with no cause, an unknown `kind`, or a missing or malformed detail (EMB-13-012).
 - **Who decides:** the Case Owner sends its own `Update` to the CASE_MANAGER.

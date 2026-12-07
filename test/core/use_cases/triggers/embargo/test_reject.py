@@ -407,7 +407,7 @@ def test_manager_reject_after_disclosure_with_a_refused_termination_commits_neit
     )
     before = committed_semantic_types(dl, case.id_)
 
-    def _refuse(*_args: object) -> NoReturn:
+    def _refuse(*_args: object, **_kwargs: object) -> NoReturn:
         raise VultronInvalidStateTransitionError("termination refused")
 
     monkeypatch.setattr(termination_commit, "decide_termination", _refuse)

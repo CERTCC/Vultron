@@ -31,10 +31,13 @@ The termination is stored on the terminated embargo itself (ADR-0202), and
 the ``Update(EmbargoEvent{status: TERMINATED})`` that ends it carries it
 inline, its cause required, so an end that names no cause is refused at the
 parse edge (EMB-13-005, EMB-13-012, ADR-0203).  The sender states the
-termination's ``causedBy`` (the ``Update`` itself) and ``summary``
+termination's ``causedBy`` (the ``Update`` itself, or the received
+status update that started a threat-signal teardown, EMB-13-018) and
+``summary``
 (:meth:`EmbargoTermination.stated`); a node recording the ledgered
-``Update`` stores its termination naming that ``Update`` as ``causedBy``
-(:meth:`EmbargoTermination.ledgered`), and a paused signatory's direct
+``Update`` stores its termination naming that ``Update`` as ``causedBy``,
+a threat signal's carried ``causedBy`` excepted (EMB-13-019,
+:meth:`EmbargoTermination.ledgered`), and a paused signatory's direct
 notice carries the termination the CASE_MANAGER stored, so every node
 stores the same termination (EMB-13-010).  A replica copies the termination from
 the ledger entry and never works a cause out itself.
@@ -278,8 +281,9 @@ class EmbargoTermination(ValidatedAssignmentMixin, BaseModel):
 
     ``cause`` is required: end time reached is a cause like the others.
     ``caused_by`` is the id of the act that caused the end, the ledgered
-    ``Update(EmbargoEvent{status: TERMINATED})``, and ``summary`` the human
-    reason, when given (EMB-13-010).
+    ``Update(EmbargoEvent{status: TERMINATED})`` (EMB-13-010), or, for a
+    ``THREAT_SIGNAL`` termination a received status update started, that
+    status update (EMB-13-018); ``summary`` is the human reason, when given.
     """
 
     model_config = _FROZEN
@@ -317,9 +321,13 @@ class EmbargoTermination(ValidatedAssignmentMixin, BaseModel):
         sender stores what it sends, so every node stores the same
         termination (EMB-13-010).
         """
+        return self._recorded(self.caused_by or act_id)
+
+    def _recorded(self, caused_by: str) -> EmbargoTermination:
+        """This termination naming *caused_by*, its ``summary`` defaulted."""
         return type(self)(
             cause=self.cause,
-            caused_by=self.caused_by or act_id,
+            caused_by=caused_by,
             summary=self.summary
             or DEFAULT_TERMINATION_SUMMARY[self.cause.kind],
         )
@@ -330,16 +338,19 @@ class EmbargoTermination(ValidatedAssignmentMixin, BaseModel):
         The receiver's side, for the ``Update`` the ledger holds: the
         CASE_MANAGER admitting the Case Owner's ``Update``, and a replica
         copying the entry.  ``causedBy`` is that ``Update``, whatever act the
-        sender named, and ``summary`` is the one given, else the cause
+        sender named, except on a ``THREAT_SIGNAL`` termination: only the
+        CASE_MANAGER names that cause (EMB-13-014), and the ``causedBy`` it
+        carries, the status update that started the teardown, is kept as
+        carried (EMB-13-019).  ``summary`` is the one given, else the cause
         kind's default reason, as :meth:`stated` gives it.  Every node that
         records the entry so stores the same termination (EMB-13-010).
         """
-        return type(self)(
-            cause=self.cause,
-            caused_by=act_id,
-            summary=self.summary
-            or DEFAULT_TERMINATION_SUMMARY[self.cause.kind],
+        carried = (
+            self.caused_by
+            if self.cause.kind in CASE_MANAGER_ONLY_CAUSE_KINDS
+            else None
         )
+        return self._recorded(carried or act_id)
 
     @classmethod
     def end_time_reached(cls) -> EmbargoTermination:
@@ -347,9 +358,17 @@ class EmbargoTermination(ValidatedAssignmentMixin, BaseModel):
         return cls(cause=EndTimeReachedCause())
 
     @classmethod
-    def threat(cls, signals: list[ThreatSignal]) -> EmbargoTermination:
-        """An early termination caused by the threat *signals*."""
-        return cls(cause=ThreatSignalCause(signals=signals))
+    def threat(
+        cls, signals: list[ThreatSignal], *, caused_by: str | None = None
+    ) -> EmbargoTermination:
+        """An early termination caused by the threat *signals*.
+
+        *caused_by* is the act that caused it, when known: the status update
+        that started the teardown (EMB-13-018).
+        """
+        return cls(
+            cause=ThreatSignalCause(signals=signals), caused_by=caused_by
+        )
 
     @classmethod
     def other(cls) -> EmbargoTermination:
@@ -385,6 +404,11 @@ class ThreatSignalTermination(ValidatedAssignmentMixin, BaseModel):
     #: The signals that ended the embargo; ``None`` (distinct from any list,
     #: which must name at least one) reads them from the case at the write.
     signals: list[ThreatSignal] | None = None
+    #: Whether the received status update whose P, X or A the case adopted
+    #: started this teardown, so the termination names it as ``causedBy``
+    #: (EMB-13-018).  False for a teardown no received status started; its
+    #: ``causedBy`` is then the ``Update`` that ends the embargo.
+    caused_by_received_status: bool = False
 
     @model_validator(mode="after")
     def _signals_form_a_cause(self) -> ThreatSignalTermination:
@@ -402,8 +426,15 @@ class ThreatSignalTermination(ValidatedAssignmentMixin, BaseModel):
         """
         return OtherCause()
 
-    def resolve(self, pxa: CS_pxa) -> EmbargoTermination:
+    def resolve(
+        self, pxa: CS_pxa, *, caused_by: str | None = None
+    ) -> EmbargoTermination:
         """The termination this names, reading *pxa* when no signals are given.
+
+        *caused_by* is the id of the act that caused the end, when the
+        caller knows it: the received status update that started the
+        teardown (EMB-13-018).  ``None`` leaves it to the ``Update`` that
+        ends the embargo (:meth:`EmbargoTermination.stated`).
 
         Raises:
             ValueError: no signal is given and *pxa* carries none, so nothing
@@ -419,7 +450,7 @@ class ThreatSignalTermination(ValidatedAssignmentMixin, BaseModel):
                 "a threat-signal termination needs P, X or A set, but the"
                 f" case is at {pxa.name}"
             )
-        return EmbargoTermination.threat(signals)
+        return EmbargoTermination.threat(signals, caused_by=caused_by)
 
 
 #: What a terminate operation is given: the termination itself, or a threat

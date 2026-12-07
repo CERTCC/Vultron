@@ -384,7 +384,8 @@ semantic type `TERMINATE_EMBARGO_ON_CASE` (`TerminateEmbargoOnCasePattern`, the
 (`vultron/wire/as2/factories/embargo/lifecycle.py`) and received by
 `terminate_embargo_on_case_tree`. The termination's cause is required, so an
 `Update` with none is refused at the parse edge (EMB-13-011, EMB-13-012). The
-CASE_MANAGER's own ends store `causedBy` as that `Update`'s id; the Owner's early
+CASE_MANAGER's own ends store `causedBy` as that `Update`'s id, or as the status
+update that started a threat-signal teardown (EMB-13-018); the Owner's early
 end is admitted as the ledger entry, or refused for a `THREAT_SIGNAL` cause or a
 non-Owner sender (EMB-13-013, EMB-13-014). A replica stores the termination the
 ledgered `Update` carries (EMB-13-016).

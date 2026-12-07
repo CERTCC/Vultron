@@ -239,7 +239,8 @@ class ApplyEmbargoTeardownNode(ApplyEmbargoChangeFromLedgerNode):
     stores the termination the ``Update`` carries as the ledgered ``Update``
     records it (``EmbargoTermination.ledgered``): its cause
     (``END_TIME_REACHED`` included) copied as the entry states it, its
-    ``summary`` given or defaulted, and ``causedBy`` naming the ``Update``,
+    ``summary`` given or defaulted, and ``causedBy`` naming the ``Update``
+    (a ``THREAT_SIGNAL`` cause's carried ``causedBy`` kept, EMB-13-019),
     as the CASE_MANAGER stores it: a replica never works a cause out from
     its own case state (EMB-13-010, EMB-13-016, EMB-13-017, ADR-0202).
 

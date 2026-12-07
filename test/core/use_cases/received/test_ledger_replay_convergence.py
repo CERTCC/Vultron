@@ -443,7 +443,7 @@ def test_a_refused_termination_commits_neither_entry(
     _report_pxa(net, CS_pxa.Pxa, monkeypatch)
     ledger_before = _ledger(net, MANAGER)
 
-    def _refuse(*_args: object) -> NoReturn:
+    def _refuse(*_args: object, **_kwargs: object) -> NoReturn:
         raise VultronInvalidStateTransitionError("termination refused")
 
     monkeypatch.setattr(termination_commit, "decide_termination", _refuse)
