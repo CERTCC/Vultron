@@ -10,14 +10,16 @@
 #  ("Third Party Software"). See LICENSE.md for more details.
 #  Carnegie Mellon®, CERT® and CERT Coordination Center® are registered in the
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
-"""An Invite's own ``end_time`` sets its expiry, not the receiver's window (CM-28-002).
+"""An Invite's ``end_time`` sets its expiry, not the receiver's window (CM-28-002).
 
 The receiver measures an ``Invite(EmbargoEvent)``'s deadline as it extracts
 the Invite, with its configured policy window
-(``ActorConfig.default_rsvp_window``, CM-18-023), passed to extraction.  When the Invite carries an
-``end_time``, that value is the deadline whether it falls before or after the
-window would; it is still clamped down to the embargo's own end (EP-07-006,
-EP-07-011).
+(``ActorConfig.default_rsvp_window``, CM-18-023) passed to extraction.  When
+the Invite carries an ``end_time``, that value is the deadline whether it
+falls before or after the window would.  ``test_extractor.py`` carries
+CM-28-002's other two halves: the window applies when the Invite names no
+deadline, and an ``end_time`` past the embargo's own end is clamped down to
+it (EP-07-006, EP-07-011).
 """
 
 from datetime import UTC, datetime, timedelta
@@ -86,39 +88,3 @@ def test_the_invites_end_time_is_the_deadline_over_the_local_window(
 
     assert deadline == end_time
     assert deadline != _PUBLISHED + _LOCAL_WINDOW
-
-
-@pytest.mark.spec("CM-28-002")
-def test_without_an_end_time_the_local_window_sets_the_deadline() -> None:
-    """The window applies only when the Invite names no deadline itself."""
-    invite = em_propose_embargo_activity(
-        _embargo(),
-        context=_CASE,
-        at=_PUBLISHED,
-        actor=_MANAGER,
-        to=[_INVITEE],
-    )
-    assert invite.end_time is None
-
-    assert _received_deadline(invite) == _PUBLISHED + _LOCAL_WINDOW
-
-
-@pytest.mark.spec("CM-28-002")
-def test_an_end_time_past_the_embargo_end_is_clamped_to_that_end() -> None:
-    """Authoritative over the window, but not over the EP-07-006 ceiling.
-
-    The outbound factory refuses such a deadline (EP-07-006), so the Invite
-    is built directly, as a sender that broke the rule would send it.
-    """
-    invite = make(
-        as_Invite,
-        object_=_embargo(),
-        context=_CASE,
-        actor=_MANAGER,
-        to=[_INVITEE],
-        target=_INVITEE,
-        published=_PUBLISHED,
-        end_time=_EMBARGO_END + timedelta(days=15),
-    )
-
-    assert _received_deadline(invite) == _EMBARGO_END

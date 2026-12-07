@@ -104,7 +104,6 @@ def test_an_accepted_proposal_walks_received_valid_accepted() -> None:
     )
 
 
-@pytest.mark.spec("CM-23-006")
 @pytest.mark.spec("CM-23-008")
 def test_a_declined_proposal_never_reaches_valid() -> None:
     """A proposal the CASE_MANAGER declines is not actionable by it.

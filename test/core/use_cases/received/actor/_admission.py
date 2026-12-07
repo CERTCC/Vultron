@@ -84,7 +84,6 @@ from vultron.wire.as2.vocab.base.objects.activities.transitive import (
     as_Offer,
 )
 from vultron.wire.as2.vocab.base.objects.actors import as_Actor, as_Service
-from vultron.wire.as2.vocab.objects.case_participant import as_CaseParticipant
 from vultron.wire.as2.vocab.objects.embargo_event import as_EmbargoEvent
 from vultron.wire.as2.vocab.objects.vulnerability_case import (
     as_VulnerabilityCase,
@@ -98,13 +97,23 @@ CASE_ID = "https://example.org/cases/admission"
 EMBARGO_ID = f"{CASE_ID}/embargo/e1"
 
 
-def _case_ref() -> as_VulnerabilityCase:
-    """The case inline, as the inbox rehydrates a bare ``target`` id."""
+#: What the stub Invite tells an invitee about the case (CM-11-013).
+_STUB_SUMMARY = "Security issue — details shared after acceptance"
+
+
+def case_object(*, stored: bool = False) -> as_VulnerabilityCase:
+    """The case, as a message carries it inline, or as a store holds it.
+
+    Inline, it is what the inbox rehydrates a bare ``target`` or
+    ``context`` id to; *stored* adds the stub summary the CASE_MANAGER's
+    stub Invite reads.
+    """
     return make(
         as_VulnerabilityCase,
         id_=CASE_ID,
         name="Admission",
         attributed_to=OWNER_ID,
+        **({"stub_summary": _STUB_SUMMARY} if stored else {}),
     )
 
 
@@ -129,13 +138,7 @@ class Admission:
         self.dl = SqliteDataLayer(
             fresh_memory_url("admission"), actor_id=MANAGER_ID
         )
-        case = make(
-            as_VulnerabilityCase,
-            id_=CASE_ID,
-            name="Admission",
-            attributed_to=OWNER_ID,
-            stub_summary="Security issue — details shared after acceptance",
-        )
+        case = case_object(stored=True)
         seed_case_manager_participant(self.dl, case, MANAGER_ID)
         seed_case_owner_participant(self.dl, case, OWNER_ID)
         seed_case_participant(self.dl, case, MEMBER_ID, self.member_roles)
@@ -229,7 +232,7 @@ class Admission:
         """*recommender*'s ``Offer(Actor)`` of *suggested_id*, as it sends it."""
         return recommend_actor_activity(
             make(as_Actor, id_=suggested_id),
-            target=_case_ref(),
+            target=case_object(),
             actor=recommender,
             to=[MANAGER_ID],
             roles=roles,
@@ -263,7 +266,7 @@ class Admission:
         """The Case Owner's ``Accept`` of the forwarded Offer arrives."""
         accept = accept_case_participant_offer_activity(
             self.forwarded_offer(),
-            target=_case_ref(),
+            target=case_object(),
             actor=OWNER_ID,
             to=[MANAGER_ID],
             at=authored_at(),
@@ -332,29 +335,12 @@ def replica(actor_id: str, member_roles: list[CVDRole]) -> SqliteDataLayer:
     *member_roles*, as :class:`Admission` does; *actor_id* is one of them.
     A trigger run on it is that actor's send (PCR-08-001).
     """
-    dl = SqliteDataLayer("sqlite:///:memory:", actor_id=actor_id)
+    dl = SqliteDataLayer(fresh_memory_url("replica"), actor_id=actor_id)
     for known in (MANAGER_ID, OWNER_ID, MEMBER_ID):
         dl.create(make(as_Service, id_=known, name=known))
-    case = make(
-        as_VulnerabilityCase,
-        id_=CASE_ID,
-        name="Admission",
-        attributed_to=OWNER_ID,
-        stub_summary="Security issue — details shared after acceptance",
-    )
-    for seated, roles in (
-        (MANAGER_ID, [CVDRole.CASE_MANAGER]),
-        (OWNER_ID, [CVDRole.CASE_OWNER]),
-        (MEMBER_ID, member_roles),
-    ):
-        participant = make(
-            as_CaseParticipant,
-            id_=f"{CASE_ID}/participants/{seated.rsplit('/', 1)[-1]}",
-            attributed_to=seated,
-            context=CASE_ID,
-            case_roles=roles,
-        )
-        case.add_participant(participant)
-        dl.create(participant)
+    case = case_object(stored=True)
+    seed_case_manager_participant(dl, case, MANAGER_ID)
+    seed_case_owner_participant(dl, case, OWNER_ID)
+    seed_case_participant(dl, case, MEMBER_ID, member_roles)
     dl.create(case)
     return dl

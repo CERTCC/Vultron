@@ -15,9 +15,10 @@
 Each test admits the Observer through the use cases the inbox dispatcher
 runs (:class:`~test.core.use_cases.received.actor._admission.Admission`):
 the CASE_MANAGER's stub Invite, then the Observer's ``Accept`` of it.  An
-Observer and a Vendor admitted the same way are compared message for
-message, so a reduced or extra delivery tier for the Observer shows up as
-a difference.
+Observer and a Vendor admitted the same way are compared on the kinds of
+message and the case keys they are sent, and each must be sent its case's
+whole ledger, so a reduced or extra delivery tier for the Observer shows up
+as a difference.
 """
 
 from dataclasses import dataclass
@@ -31,6 +32,7 @@ from test.core.use_cases.received.actor._admission import (
     MANAGER_ID,
     OWNER_ID,
     Admission,
+    case_object,
     replica,
 )
 from test.core.use_cases.received.conftest import queued_bodies
@@ -59,9 +61,6 @@ from vultron.errors import VultronValidationError
 from vultron.wire.as2.factories import add_status_to_participant_activity
 from vultron.wire.as2.vocab.objects.case_participant import as_CaseParticipant
 from vultron.wire.as2.vocab.objects.case_status import as_ParticipantStatus
-from vultron.wire.as2.vocab.objects.vulnerability_case import (
-    as_VulnerabilityCase,
-)
 
 OBSERVER_ID = "https://example.org/actors/cm25-observer"
 VENDOR_ID = "https://example.org/actors/cm25-vendor"
@@ -96,12 +95,7 @@ def _send_rm(admission: Admission, actor_id: str, rm: RM) -> None:
         ),
         actor=actor_id,
         to=[MANAGER_ID],
-        context=make(
-            as_VulnerabilityCase,
-            id_=CASE_ID,
-            name="Admission",
-            attributed_to=OWNER_ID,
-        ),
+        context=case_object(),
         at=authored_at(),
     )
     result = admission.run(

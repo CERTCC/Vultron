@@ -32,7 +32,10 @@ from datetime import datetime, timedelta
 from test.support.act_runner import run_in_act
 from test.support.objects import authored_at, make
 from test.support.received import received_event
-from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
+from vultron.adapters.driven.datalayer_sqlite import (
+    SqliteDataLayer,
+    fresh_memory_url,
+)
 from vultron.adapters.driven.sync_activity_adapter import SyncActivityAdapter
 from vultron.adapters.driven.trigger_activity_adapter import (
     TriggerActivityAdapter,
@@ -85,7 +88,9 @@ class CreationOrderStore(SqliteDataLayer):
     """
 
     def __init__(self, actor_id: str = MANAGER) -> None:
-        super().__init__("sqlite:///:memory:", actor_id=actor_id)
+        # A fresh store each: in-memory stores for one actor share an
+        # engine (DL-07-004), so two creations would meet in one.
+        super().__init__(fresh_memory_url("case-creation"), actor_id=actor_id)
         self.order: list[str] = []
 
     def _note(self, step: str) -> None:

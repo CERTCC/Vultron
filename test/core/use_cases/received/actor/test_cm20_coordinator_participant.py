@@ -195,28 +195,33 @@ def _admitted_coordinator(path: str) -> CaseParticipant:
 @pytest.mark.spec("CM-20-001")
 @pytest.mark.spec("CM-20-004")
 @pytest.mark.spec("CM-20-005")
-@pytest.mark.parametrize("path", ADMISSION_PATHS)
+@pytest.mark.parametrize(
+    "path",
+    [
+        pytest.param("owner-invite", id="owner-invite"),
+        # CM-20-002: the suggested Coordinator the Case Owner approves.
+        pytest.param(
+            "approved-suggestion",
+            id="approved-suggestion",
+            marks=pytest.mark.spec("CM-20-002"),
+        ),
+    ],
+)
 def test_a_coordinator_admitted_as_a_participant_is_a_coordinator_only(
     path: str,
 ) -> None:
     """The Coordinator's record holds ``COORDINATOR`` and neither authority
-    role; the CASE_MANAGER stays the only holder of ``CASE_MANAGER``."""
+    role; the CASE_MANAGER stays the only holder of ``CASE_MANAGER``.
+
+    On the approved-suggestion path this is CM-20-002: the Coordinator
+    suggested by ``Offer(Actor)`` and approved by the Case Owner's
+    ``Accept`` is seated with ``COORDINATOR``.
+    """
     record = _admitted_coordinator(path)
 
     assert CVDRole.COORDINATOR in record.case_roles
     assert CVDRole.CASE_MANAGER not in record.case_roles
     assert CVDRole.CASE_OWNER not in record.case_roles
-
-
-@pytest.mark.spec("CM-20-002")
-def test_an_approved_suggested_coordinator_holds_the_coordinator_role() -> (
-    None
-):
-    """A Coordinator suggested by ``Offer(Actor)`` and approved by the Case
-    Owner's ``Accept`` is seated with ``COORDINATOR``."""
-    record = _admitted_coordinator("approved-suggestion")
-
-    assert CVDRole.COORDINATOR in record.case_roles
 
 
 @pytest.mark.spec("CM-20-005")
