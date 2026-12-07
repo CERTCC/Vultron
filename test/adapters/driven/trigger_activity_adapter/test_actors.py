@@ -43,6 +43,7 @@ from vultron.core.services.received_activity import sealed_body_of
 from vultron.errors import (
     VultronActivityConstructionError,
     VultronNotFoundError,
+    VultronOwnRecordMissingError,
     VultronValidationError,
 )
 from vultron.wire.as2.factories import (
@@ -393,7 +394,9 @@ def test_invite_actor_to_full_case_refuses_a_case_it_does_not_hold(
     before = {
         kind: len(dl.list_objects(kind)) for kind in ("Invite", "Activity")
     }
-    with pytest.raises(VultronNotFoundError, match="VulnerabilityCase"):
+    with pytest.raises(
+        VultronOwnRecordMissingError, match="VulnerabilityCase"
+    ):
         adapter.invite_actor_to_full_case(
             invitee_id=_INVITEE,
             case_id="https://example.org/cases/not-held",
@@ -757,7 +760,7 @@ class TestAnnounceAdmittedAct:
     ) -> None:
         case = _make_case(dl)
 
-        with pytest.raises(VultronNotFoundError):
+        with pytest.raises(VultronOwnRecordMissingError):
             adapter.announce_admitted_act(
                 admitted_act_id=_ADMITTED,
                 case_id=case.id_,

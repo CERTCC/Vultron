@@ -574,37 +574,55 @@ _OWN_OBJECT_FACTORIES = frozenset(
     }
 )
 
-#: Factories that can embed another actor's object and do not yet carry it
-#: as it was received: case snapshots, other actors' embargo events, actor
-#: profiles and revised versions.  Each is held to the rule by #6843; this list may only
-#: shrink.
-_NOT_YET_AS_CARRIED = frozenset(
+#: Factories whose object is the embedding actor's own version, signed by
+#: it (ADR-0222): a CASE_MANAGER's or owner's version of an embargo or an
+#: item is its own new object (SIG-01-005).  This table and the profile
+#: table below are checked by behaviour in the trigger adapter's sealed-body
+#: audit (``test_an_embedded_act_is_sealed_as_its_author_sent_it``): a body
+#: that carries another author's report, note or case proposal without that
+#: author's proof fails it, whichever table its factory is in.
+_OWN_VERSION_FACTORIES = frozenset(
     {
         "activate_embargo_activity",
-        "announce_vulnerability_case_activity",
-        "carried_actor",
-        "create_case_activity",
         "create_embargo_event_activity",
-        "offer_case_ownership_transfer_activity",
-        "offer_case_participant_activity",
-        "offer_case_participant_role_activity",
-        "recommend_actor_activity",
-        "reinstate_participant_activity",
         "reject_embargo_proposal_activity",
-        "remove_participant_activity",
         "terminate_embargo_activity",
+        "update_product_activity",
+        "update_vulnerability_item_activity",
+        "withdraw_from_embargo_activity",
+    }
+)
+
+#: Factories that carry a case, the CASE_MANAGER's own object.  Each report
+#: in it is embedded as its reporter signed it when the outbox seals the body
+#: (``factories.embed_carried_objects``, SIG-01-006), which the trigger
+#: adapter's sealed body audit checks in every body it seals
+#: (``test_an_embedded_act_is_sealed_as_its_author_sent_it``).
+_CASE_SNAPSHOT_FACTORIES = frozenset(
+    {
+        "announce_vulnerability_case_activity",
+        "create_case_activity",
+        "offer_case_ownership_transfer_activity",
+        "offer_case_participant_role_activity",
+        "reinstate_participant_activity",
+        "remove_participant_activity",
         "rm_close_case_activity",
         "rm_defer_case_activity",
         "rm_engage_case_activity",
         "rm_invite_to_case_activity",
         "rm_invite_to_full_case_activity",
         "update_case_activity",
-        # The CASE_MANAGER's revised version of an item another actor may
-        # have written: who signs a new version is #6843's question.
-        "update_vulnerability_item_activity",
-        # Likewise the CASE_MANAGER's revised version of a product (#6843).
-        "update_product_activity",
-        "withdraw_from_embargo_activity",
+    }
+)
+
+#: Factories that carry another actor's profile: the sender's assertion,
+#: vouched for by the sender's proof, from which no key is read
+#: (SIG-02-003, SIG-02-004, ADR-0222).
+_PROFILE_FACTORIES = frozenset(
+    {
+        "carried_actor",
+        "offer_case_participant_activity",
+        "recommend_actor_activity",
     }
 )
 
@@ -638,18 +656,22 @@ def _object_factories() -> set[str]:
 @pytest.mark.spec("SIG-01-004")
 def test_every_object_embedding_factory_is_classified() -> None:
     """A factory taking an object is checked below, embeds only its own
-    actor's objects, or is on the shrinking list #6843 owns."""
+    actor's objects or versions, carries a case whose reports the adapter
+    embeds as signed, or carries a profile."""
     tables = (
         set(_OBJECT_EMBEDDERS),
         set(_OWN_OBJECT_FACTORIES),
-        set(_NOT_YET_AS_CARRIED),
+        set(_OWN_VERSION_FACTORIES),
+        set(_CASE_SNAPSHOT_FACTORIES),
+        set(_PROFILE_FACTORIES),
     )
-    assert not set.intersection(*tables[:2]), (
-        "a factory is in more than one table"
-    )
-    assert not ((tables[0] | tables[1]) & tables[2]), (
-        "a factory is in more than one table"
-    )
+    overlaps = {
+        name
+        for index, table in enumerate(tables)
+        for other in tables[index + 1 :]
+        for name in table & other
+    }
+    assert not overlaps, f"in more than one table: {sorted(overlaps)}"
     discovered = _object_factories()
     classified = set().union(*tables)
     assert discovered == classified, (

@@ -72,6 +72,7 @@ from vultron.core.behaviors.case.nodes.proposal_announcement import (
     create_case_activity_id,
 )
 from vultron.core.models._helpers import _as_id
+from vultron.core.models._helpers.inbound import without_proofs
 from vultron.core.models.activity import VultronActivity
 from vultron.core.models.actor import CoreActor
 from vultron.core.models.case import VulnerabilityCase
@@ -95,11 +96,12 @@ from vultron.errors import (
     VultronActivityConstructionError,
     VultronBTInternalError,
 )
+
+# imported for vocabulary registration side-effect
+from vultron.wire.as2 import signing
 from vultron.wire.as2.vocab.base.objects.activities.transitive import (
     as_TransitiveActivity,
 )
-
-# imported for vocabulary registration side-effect
 from vultron.wire.as2.vocab.objects.case_proposal import as_CaseProposal
 from vultron.wire.as2.vocab.objects.vulnerability_case import (  # noqa: F401
     as_VulnerabilityCase,
@@ -189,7 +191,9 @@ def _assert_entry_carries_rows_not_status_consent(
     ``ParticipantStatus`` it carries has a retired consent key.
     """
     carried = CaseParticipant.model_validate(
-        with_times(CaseParticipant, entry.payload_snapshot["object"])
+        with_times(
+            CaseParticipant, without_proofs(entry.payload_snapshot["object"])
+        )
     )
     assert carried.id_ == participant.id_
     assert carried.embargo_consents == participant.embargo_consents, (
@@ -495,9 +499,12 @@ class TestEmitCreateVulnerabilityCaseNode:
         assert "@context" in body, "the Create itself carries the context"
         carried = body["object"]
         (report,) = carried["vulnerabilityReports"]
-        assert "@context" not in carried
+        # A signed object adds only the data-integrity context its own proof
+        # needs (SIG-01-005), never the Create's (VM-10-004).
+        own_proof_only = [signing.DATA_INTEGRITY_CONTEXT]
+        assert carried.get("@context", own_proof_only) == own_proof_only
         assert isinstance(report, dict), report
-        assert "@context" not in report
+        assert report.get("@context", own_proof_only) == own_proof_only
 
     @pytest.mark.spec("AKM-02-004")
     @pytest.mark.spec("VM-10-001")
@@ -647,7 +654,7 @@ class TestEmitCreateVulnerabilityCaseNode:
         activity = VultronCreateCaseActivity.model_validate(
             with_times(
                 VultronCreateCaseActivity,
-                {key: value for key, value in body.items() if key != "proof"},
+                without_proofs(body),
             )
         )
         assert activity.context == case_id
@@ -4641,3 +4648,51 @@ def test_a_genesis_commit_failure_queues_neither_accept_nor_create(
     # Positive control: the same callback is woken once a creation commits.
     assert _execute().disposition is HandlerDisposition.APPLIED
     assert woken, "a committed creation wakes delivery"
+
+
+class _WriterFault(RuntimeError):
+    """An internal error raised inside one named status writer."""
+
+
+@pytest.mark.spec("BT-25-001")
+@pytest.mark.parametrize(
+    "writer",
+    [
+        "AddCaseActorParticipantNode.CreateParticipantStatus.RECEIVED",
+        "AddCaseActorParticipantNode.CreateParticipantStatus.ACCEPTED",
+        "AddOwnerParticipantNode.CreateParticipantStatus.RECEIVED",
+        "AddReporterParticipantNode.CreateParticipantStatus.ACCEPTED",
+    ],
+)
+def test_an_internal_error_in_a_bootstrap_status_writer_is_the_acts(
+    make_payload: MakePayload, monkeypatch: pytest.MonkeyPatch, writer: str
+) -> None:
+    """The writers are children of the act's tree, not a nested run.
+
+    A nested run reported the writer's crash to its parent as a plain
+    ``FAILURE``, which the parent turned into its own refusal.  As a child,
+    the crash reaches the act's runner, which raises it rather than refusing
+    the sender, and the act keeps none of the case (CLP-07-015).
+    """
+    from vultron.core.behaviors.case.nodes.participant.status import (
+        CreateParticipantStatusNode,
+    )
+
+    original = CreateParticipantStatusNode._persist_status
+
+    def _persist(
+        self: CreateParticipantStatusNode, *args: Any, **kwargs: Any
+    ) -> None:
+        if self.name == writer:
+            raise _WriterFault(f"{writer} broke")
+        original(self, *args, **kwargs)
+
+    monkeypatch.setattr(
+        CreateParticipantStatusNode, "_persist_status", _persist
+    )
+    dl = SqliteDataLayer("sqlite:///:memory:", actor_id=_CASE_ACTOR_URI)
+    _seed_report(dl)
+
+    with pytest.raises(VultronBTInternalError, match=f"{writer} broke"):
+        _run_full_bt(make_payload, dl)
+    _assert_nothing_of_the_case_is_left(dl)

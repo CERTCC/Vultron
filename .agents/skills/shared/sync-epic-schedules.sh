@@ -4,18 +4,20 @@
 # sync-epic-schedules.sh — raise an Epic's open descendants to the Epic's
 # Schedule tier on Project #24.
 #
-# New issues default to Someday even when they are filed under a scheduled
-# Epic, so a Now-tier Epic's children can quietly sit in Triage. This finds
-# every open descendant (sub-issues, recursively) ranked below its Epic and
-# raises it to the Epic's tier.
+# A non-Epic issue should carry its Epic's Schedule (PAD-02-042), but an issue
+# added before that rule, or added off-board, can sit at Someday or with no
+# value under a scheduled Epic. This finds every open descendant (sub-issues,
+# recursively) whose value differs from its Epic's and copies the Epic's tier
+# onto the un-prioritized ones.
 #
 # Rules:
-#   - Raise only, never lower: a child ranked above its Epic was prioritized
-#     deliberately and is reported, not touched.
+#   - Raise only, never lower: a child ranked above its Epic, or at Later
+#     under an earlier Epic, is drift (the Epic's tier is the authority), but
+#     correcting it may mean re-tiering the Epic or moving the child to
+#     another Epic, so it is reported for a human, not touched.
 #   - Only the un-prioritized states are raised: Someday, on-board with no
-#     Schedule (UNSET), and off-board (added to the board). Later is a
-#     deliberate deferral and any other value (e.g. Completed) is not a tier:
-#     both are reported, not touched.
+#     Schedule (UNSET), and off-board (added to the board). Any other value
+#     (e.g. Completed) is not a tier and is reported, not touched.
 #   - A descendant's own tier, after raising, is the tier its children follow.
 #   - A closed descendant is skipped with its whole subtree.
 #   - An Epic nested under another Epic being synced is walked once, as a

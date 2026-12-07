@@ -27,7 +27,7 @@ from vultron.core.behaviors.embargo.rsvp_stamp import (
     stamp_invite_rsvp_deadline,
 )
 from vultron.core.models.embargo_event import EmbargoEvent
-from vultron.errors import VultronNotFoundError
+from vultron.errors import VultronOwnRecordMissingError
 from vultron.wire.as2.vocab.objects.embargo_event import as_EmbargoEvent
 
 CASE_ID = "https://example.org/cases/rsvp-stamp"
@@ -105,7 +105,7 @@ def test_the_deadline_never_passes_the_embargo_end(
 
 
 def test_a_missing_embargo_raises(dl: SqliteDataLayer) -> None:
-    with pytest.raises(VultronNotFoundError):
+    with pytest.raises(VultronOwnRecordMissingError):
         stamp_invite_rsvp_deadline(dl, f"{CASE_ID}/embargo_events/none", AT)
 
 

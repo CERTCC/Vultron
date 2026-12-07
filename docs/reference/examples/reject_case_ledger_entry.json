@@ -14,7 +14,7 @@
   "actor": "https://vultron.example/organizations/vendorco",
   "ledgerPosition": {
     "logIndex": 0,
-    "entryHash": "34c2b3a867f7fb4f03a595109d29ee99ba09e9080091b8543b072e3509ed9ddf"
+    "entryHash": "722b72f1e9672124f8eba8edece0b52d541475030f0192609bc557d4b7742d9d"
   },
   "object": {
     "id": "urn:uuid:e54656f1-e9c8-4ec5-9a69-6cbf725e510a/log/2",
@@ -55,9 +55,23 @@
         "proofValue": "zAvc7eAJiDbF6seQHDDT61bX1qoUg9PuP791mNTTAjAGunzf4s48qzw8YuzQmmhfhhiTED4Q8nPwBHtzWKaNeuTX"
       }
     },
-    "prevLogHash": "489df3dcb3e8bbce86ffbf741253d61e6f03bea6600cb56e050d86e470da9675",
-    "entryHash": "7464c1cc93a6114d92bf17b838aad9d60f13303a659c0427ce5ec22bb6be8bb5",
-    "receivedAt": "2024-01-01T12:00:00.000000+00:00"
+    "prevLogHash": "37020904393f0c2367ef46330088f17a8888e38493c0a5834e0995eaab286c2d",
+    "entryHash": "4d4e7d8d5d9bb1bf056003d7f08ab3c55b3391c20fc81bc0a7b012b1b186e29b",
+    "receivedAt": "2024-01-01T12:00:00.000000+00:00",
+    "@context": [
+      "https://w3id.org/security/data-integrity/v2"
+    ],
+    "proof": {
+      "@context": [
+        "https://w3id.org/security/data-integrity/v2"
+      ],
+      "type": "DataIntegrityProof",
+      "cryptosuite": "eddsa-jcs-2022",
+      "verificationMethod": "https://vultron.example/organizations/vendorco#main-key",
+      "proofPurpose": "assertionMethod",
+      "created": "2026-06-01T19:12:00.000000+00:00",
+      "proofValue": "z5Q79N22QzMEv9WLeWFq31oH2FukL1JaZrWWV2hwmqAo7BYxHvwva76LfzQiK3WTxDYNXdqaYsVdqQwFwsHmFxYHL"
+    }
   },
   "proof": {
     "@context": [
@@ -70,6 +84,6 @@
     "verificationMethod": "https://vultron.example/organizations/vendorco#main-key",
     "proofPurpose": "assertionMethod",
     "created": "2026-06-01T19:12:00.000000+00:00",
-    "proofValue": "z5qxgKbFs44HxDDJjEYd3DU4uFL8us5FGXsePaVzwqYr5ZYcdpYACQmSre3zpw2Fd7bwCC597ecU4xuBzeQ1iQYrb"
+    "proofValue": "zryi5gnuX5JEiqf2KCJrxm4sEp9xgui2gPyfhhf3SdxqjzzKujyvgNxaFGwXbosWvcy8ro85u3Nx6SWNJtC5GFiF"
   }
 }

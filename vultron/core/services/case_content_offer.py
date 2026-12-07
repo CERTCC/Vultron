@@ -45,6 +45,7 @@ from vultron.core.sync_helpers.recorded_entries import (
 from vultron.errors import (
     VultronNotFoundError,
     VultronValidationError,
+    own_record_expected,
 )
 from vultron.primitives import normalise_actor_id
 
@@ -250,10 +251,28 @@ def require_offered_record(
     return record
 
 
+def own_recorded_content_offer(
+    dl: CasePersistence, case_id: str, offer_id: str
+) -> RecordedContentOffer:
+    """:func:`recorded_content_offer` for an offer this actor's run found.
+
+    For a node after the offer was found by an earlier node of the run, or
+    after the received offer was committed: a miss here is this actor's own
+    fault, not the sender's (#6922).
+
+    Raises:
+        VultronOwnRecordMissingError: The ledger no longer holds the offer.
+        VultronValidationError: As :func:`recorded_content_offer`.
+    """
+    with own_record_expected():
+        return recorded_content_offer(dl, case_id, offer_id)
+
+
 __all__ = [
     "RecordedContentOffer",
     "has_offered_record",
     "offer_is_answered",
+    "own_recorded_content_offer",
     "recorded_content_offer",
     "require_offered_record",
 ]

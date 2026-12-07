@@ -42,7 +42,7 @@ from vultron.core.models.embargo_event import EmbargoEvent
 from vultron.core.models.rsvp_deadline import resolve_rsvp_deadline
 from vultron.core.models.wire_keys import wire_key
 from vultron.core.ports.case_persistence import CasePersistence
-from vultron.errors import VultronNotFoundError
+from vultron.errors import VultronOwnRecordMissingError
 
 
 def invite_rsvp_deadline(invite: Mapping[str, Any]) -> datetime | None:
@@ -93,12 +93,12 @@ def stamp_invite_rsvp_deadline(
             ``ActorConfig`` defaults.
 
     Raises:
-        VultronNotFoundError: If the store holds no ``EmbargoEvent`` for
+        VultronOwnRecordMissingError: If the store holds no ``EmbargoEvent`` for
             *embargo_id* — the Invite would have nothing to stamp against.
     """
     embargo = dl.read(embargo_id)
     if not isinstance(embargo, EmbargoEvent):
-        raise VultronNotFoundError("EmbargoEvent", embargo_id)
+        raise VultronOwnRecordMissingError("EmbargoEvent", embargo_id)
     return stamp_rsvp_deadline(embargo.end_time, published, actor_config)
 
 

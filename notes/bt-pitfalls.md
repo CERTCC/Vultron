@@ -98,6 +98,17 @@ BT node helper methods MUST complete or raise a domain exception (e.g.
 returns `FAILURE`. A helper returning `None` fails silently with no
 `feedback_message` (ADR-0032).
 
+When a helper raises for an unmet precondition, choose the class by where the
+failing value came from. If the sender's message or a client's request named it,
+raise a refusal (`BtNodePreconditionError`, `VultronNotFoundError`). If this
+actor's own state holds it (its case, ledger or stored records, or a key an
+earlier node of the run set), raise `VultronOwnStateError`, or
+`VultronOwnRecordMissingError` for a missing record. Otherwise our own defect
+reaches the sender as a refusal, with a refusal notice that blames it, and
+`BTBridge` never reports the bug as internal (BTND-09-004, #6922). When a shared
+lookup serves both kinds of caller, keep it on `VultronNotFoundError`, and wrap
+each call whose id is our own in `own_record_expected()`.
+
 `update()` catches only the specific error types that say its condition is
 unmet, plus the parser's validation error at a node that validates received data.
 Every other error leaves the tree. Only an escaping `VultronRefusalError` is a
@@ -361,7 +372,7 @@ node's own `FAILURE`, and most nodes running a subtree discard the inner
 `internal_error`, so a crash inside a subtree is invisible in the outer result.
 A node that runs a subtree calls `result.raise_if_internal(what)` on the nested
 result, which raises `VultronBTInternalError` that the bridge classifies as
-internal (ADR-0095); `CommitCaseLedgerEntryNode` and `TransitionCStoFixReady` do.
+internal (ADR-0095); `CommitCaseLedgerEntryNode` does.
 Call it at any other nested site, and never wrap the nested run in a catch: the
 bridge already returns every error as a result. Until the flag is propagated
 everywhere (CONCERN-3019), do not branch on `internal_error is False` as proof a
@@ -498,9 +509,11 @@ call sites reach write nodes with no guard (BTND-10-001, BTND-10-003).
 
 A node constructed inside another's `update()` never gets `setup()`, so its
 DataLayer and blackboard wiring are empty, and a surrounding `try/except` swallows
-the result. Pre-build the sub-node in `__init__` and run it via
-`BTBridge.execute_with_setup(self._status_node, **context)` (BTND-10-004);
-enforced by `test/architecture/test_participant_status_validation.py`.
+the result. Build it in `__init__` and compose it as a child of the node's own
+subtree, never a nested `BTBridge.execute_with_setup` run (BTND-10-004,
+BT-25-001); `TransitionCStoFixReady` is the pattern. Enforced by
+`test/architecture/test_participant_status_validation.py` and
+`test/architecture/test_nodes_run_no_nested_tree.py`.
 
 ## A Tick-Time `case_id` Comes Only Through the Port
 
@@ -607,6 +620,15 @@ Rules for the arm:
   guard that cannot answer has no safe status — FAILURE and SUCCESS both admit —
   so it must raise; `BTBridge` turns that into whole-tree FAILURE. This inverts
   BT-HELPER-01 for these nodes.
+- **Call `require_indexed_record_readable` before you act on `has_role`'s
+  `False`.** Do this in every guard or condition where "holds no role" passes
+  the act or picks a branch, such as "the sender is not the Case Owner" or the
+  owner vs. non-owner Leave arm. Give it the same actor and case as `has_role`.
+  If you omit it, a record that the case's index names but the store cannot
+  supply reads as "holds no role": the tree admits the act or runs the wrong
+  branch, for example it closes the Owner as an ordinary leaver (#4097). Until
+  #7090 decides whether `has_role` raises on this fault itself, each caller
+  makes the check.
 - **An "already answered" guard covers every state the permissive path leaves
   behind**, probing the earliest durable evidence that it began, not its last
   step.
@@ -694,9 +716,9 @@ never calls `create_case_manager_gated_tree` itself.
   marked node outside every `CaseManagerGate` must be in the pinned
   `REPLICA_STATE_WRITES` set. A class reaching a state-write seam (`dl.save`,
   `EmbargoLifecycle`, `apply_pec_transition`, directly or via a helper) carries the
-  marker or is pinned in `WRITES_NO_CASE_STATE` with its reason; a leaf that
-  builds and ticks a writer itself (`RMClosureWriter`) carries the marker, since
-  the walk cannot see the inner write. Move a write into `manager_effects` only
-  after its replay slot exists (RSH-08-004).
+  marker or is pinned in `WRITES_NO_CASE_STATE` with its reason. Compose a
+  writer as a child, never tick it from a leaf (BT-25-001): the walk then sees
+  the writer itself, as it sees `RMClosureWriter`'s. Move a write into
+  `manager_effects` only after its replay slot exists (RSH-08-004).
 - **Ratchets**: `test/architecture/test_received_tree_case_manager_gate.py`
   (ARCH-18-001, ARCH-18-005).

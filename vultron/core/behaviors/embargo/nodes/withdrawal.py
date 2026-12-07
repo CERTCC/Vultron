@@ -111,12 +111,11 @@ class _EmbargoRefusalGuardNode(DataLayerConditionWithPorts):
         if failure is not None:
             return failure  # Regime 1 (ADR-0087)
 
-        try:
-            refusal = self._refusal(self.datalayer, case)
-        except VultronNotFoundError as exc:
-            # A participant holds a row for every register entry (ADR-0122),
-            # so a missing one is a defect in this store; refuse with it.
-            refusal = str(exc)
+        # A participant holds a row for every register entry (ADR-0122), so
+        # a missing one is this store's own defect: its
+        # VultronOwnRecordMissingError leaves the tree, never a refusal
+        # (#6922).
+        refusal = self._refusal(self.datalayer, case)
         if refusal is None:
             return Status.SUCCESS
         self.feedback_message = refusal

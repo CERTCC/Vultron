@@ -32,7 +32,7 @@ from vultron.core.models.received_activity_record import (
 )
 from vultron.core.ports.case_persistence import CasePersistence
 from vultron.core.ports.datalayer import DataLayer
-from vultron.errors import VultronNotFoundError
+from vultron.errors import VultronNotFoundError, own_record_expected
 from vultron.wire.as2.vocab.base.base import as_Base
 from vultron.wire.as2.vocab.base.objects.activities.base import as_Activity
 from vultron.wire.as2.vocab.base.objects.activities.transitive import as_Offer
@@ -87,25 +87,30 @@ def _received_offers(datalayer: DataLayer) -> dict[str, as_Activity]:
     that reads a held body (:func:`read_received_as_received`), so the list
     and the single-Offer reads answer one received Offer the same way
     (CLP-10-017, ADR-0149).  The record is listed before it is read, so the
-    read cannot miss.
+    read cannot miss: a miss is this actor's own fault (#6922).
     """
-    return {
-        record.activity_id: read_received_as_received(
-            cast(CasePersistence, datalayer), record.activity_id, _OFFER_TYPE
-        )
-        for record in datalayer.list_objects(ReceivedActivityRecord.__name__)
-        if isinstance(record, ReceivedActivityRecord)
-        # Archived only: a body still held for a replay has not been
-        # received into this actor's records yet (ADR-0154), and the
-        # delivery that routes it may still refuse it.
-        and record.stage is ReceivedStage.ARCHIVED
-        and record.received_body is not None
-        # As received: a peer may send a type list (ADR-0196).
-        and resolved_wire_type_name(
-            json.loads(record.received_body).get("type")
-        )
-        == _OFFER_TYPE
-    }
+    with own_record_expected():
+        return {
+            record.activity_id: read_received_as_received(
+                cast(CasePersistence, datalayer),
+                record.activity_id,
+                _OFFER_TYPE,
+            )
+            for record in datalayer.list_objects(
+                ReceivedActivityRecord.__name__
+            )
+            if isinstance(record, ReceivedActivityRecord)
+            # Archived only: a body still held for a replay has not been
+            # received into this actor's records yet (ADR-0154), and the
+            # delivery that routes it may still refuse it.
+            and record.stage is ReceivedStage.ARCHIVED
+            and record.received_body is not None
+            # As received: a peer may send a type list (ADR-0196).
+            and resolved_wire_type_name(
+                json.loads(record.received_body).get("type")
+            )
+            == _OFFER_TYPE
+        }
 
 
 def _serve_stored(obj: PersistableModel) -> AS2JSONResponse | dict[str, Any]:

@@ -71,7 +71,7 @@ AUDITED_SITES: list[tuple[str, str]] = sorted(
     [
         # PROTECTED — CreateParticipantStatusNode validates its own writes.
         # One site per dimension, each constructed from the single
-        # `_EffectiveStates` derivation that validation also read, so the node
+        # `EffectiveStates` derivation that validation also read, so the node
         # cannot validate one value and persist another.  Was 3 VfDimension and
         # 2 DDimension before #3050 removed the dead vf half of
         # `_build_dimensions` and folded `_build_d_dimension` into the effective

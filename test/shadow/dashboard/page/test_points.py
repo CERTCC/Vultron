@@ -182,11 +182,13 @@ def test_the_state_maps_and_band_legends_follow_the_picked_point(
 
 
 def test_picking_now_shows_where_the_case_stands_again(
-    recordings_app: AppTest,
+    recordings_app: AppTest, tmp_path: Path
 ) -> None:
     at = recordings_app.run()
     at.selectbox[0].select("rcvv-embargo/case-actor.jsonl").run()
     now = scoreboard(at)
+    whole = len(recording_rows(RCVV))
+    assert now == scoreboard(_cut_page(tmp_path, RCVV, whole))
     point_picker(at).select(3).run()
     assert scoreboard(at) != now
     point_picker(at).select(LATEST_POINT).run()
@@ -210,6 +212,32 @@ def test_a_past_point_does_not_hedge_that_the_case_may_have_moved_on() -> None:
     point_picker(at).select(first).run()
     assert not at.exception
     assert END_UNCONFIRMED_NOTE not in texts(at.caption)
+
+
+@pytest.mark.spec("SHD-10-004", "SHD-10-005")
+def test_the_tool_keeps_one_pick_and_a_pick_in_another_case_drops_it(
+    recordings_app: AppTest,
+) -> None:
+    """SHD-10-004, SHD-10-005: viewing another case shows it as it stands
+    and keeps the first case's pick, so coming back shows that pick again;
+    picking a point in the other case drops the first case's pick."""
+    first, other = "rcvv-embargo/case-actor.jsonl", "rv/case-actor.jsonl"
+    at = recordings_app.run()
+    at.selectbox[0].select(first).run()
+    point_picker(at).select(3).run()
+    at.selectbox[0].select(other).run()
+    assert not at.exception
+    assert point_picker(at).value == LATEST_POINT
+    assert at.session_state[POINT_KEY] == (first, 3)
+    at.selectbox[0].select(first).run()
+    assert point_picker(at).value == 3
+    at.selectbox[0].select(other).run()
+    point_picker(at).select(2).run()
+    assert at.session_state[POINT_KEY] == (other, 2)
+    at.selectbox[0].select(first).run()
+    assert not at.exception
+    assert point_picker(at).value == LATEST_POINT
+    assert not any("just after entry" in i for i in texts(at.info))
 
 
 @pytest.mark.parametrize(

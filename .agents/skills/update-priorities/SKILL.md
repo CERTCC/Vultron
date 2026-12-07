@@ -22,10 +22,12 @@ The skill will:
 
 1. Query Project #24 for all items and their current Schedule tiers
 2. Present options:
-   - **Move item(s) to a different tier** (Now / Next / Later / Someday)
+   - **Move item(s) to a different tier** (Now / Next / Later / Someday); a
+     non-Epic moves only with its Epic, or by moving it to another Epic
+     (PAD-02-042)
    - **Promote Triage items** (Someday items to a schedule tier)
    - **Add an issue to the board** (an Epic gets a Schedule; a non-Epic gets
-     none, PAD-02-001)
+     its Epic's, PAD-02-042)
    - **Sync Epic children to their Epic's tier** (raise Someday/off-board
      descendants of scheduled Epics)
    - **Archive a completed Epic** (close issue + history entry)
@@ -98,12 +100,30 @@ helper (single source of truth for board/field/option IDs; accepts
 bash .agents/skills/shared/add-to-project.sh "${ISSUE_NUMBER}" "${SCHEDULE:-Someday}"
 ```
 
-Add a **non-Epic** with no Schedule: its tier is its Epic's (PAD-02-001).
+Add a **non-Epic** with its Epic's Schedule: its tier is its Epic's, and the
+board value mirrors it (PAD-02-042). Never clear a non-Epic's Schedule that
+matches its Epic's. Read the nearest Epic's tier from its live (non-archived)
+board item first:
 
 ```bash
-gh project item-add 24 --owner CERTCC \
-  --url "https://github.com/CERTCC/Vultron/issues/${ISSUE_NUMBER}"
+EPIC_SCHEDULE=$(gh api graphql -F n="${EPIC_NUMBER}" -f query='
+  query($n:Int!){repository(owner:"CERTCC",name:"Vultron"){issue(number:$n){
+    projectItems(first:5,includeArchived:true){nodes{isArchived
+      fieldValueByName(name:"Schedule"){
+        ... on ProjectV2ItemFieldSingleSelectValue{name}}}}}}}' \
+  --jq '[.data.repository.issue.projectItems.nodes[]
+    | select(.isArchived == false) | .fieldValueByName.name // empty][0] // empty')
+if [ -n "${EPIC_SCHEDULE}" ]; then
+  bash .agents/skills/shared/add-to-project.sh "${ISSUE_NUMBER}" "${EPIC_SCHEDULE}"
+else
+  gh project item-add 24 --owner CERTCC \
+    --url "https://github.com/CERTCC/Vultron/issues/${ISSUE_NUMBER}"
+fi
 ```
+
+An empty `EPIC_SCHEDULE` means the Epic has no live tier: add the issue with no
+`Schedule` and schedule the Epic, never pass the empty value, which
+`add-to-project.sh` would turn into `Someday`.
 
 To **re-tier an item already on the board**, resolve its existing project item
 ID and set the Schedule field directly (resolve every ID by name via
@@ -128,9 +148,12 @@ bash .agents/skills/shared/sync-epic-schedules.sh --tiers "Focus Now Next Later"
 The script only raises, never lowers, and only raises the un-prioritized
 states: Someday, on-board with no Schedule, and off-board. It reports but does
 not touch the rest, which need a human call: a child ranked **above** its Epic
-(deliberate prioritization), a child at **Later** (deliberate deferral, unlike
-the Someday default), and any non-tier value such as `Completed`
-(`SKIP-OTHER`). Present those to the user rather than changing them.
+(`SKIP-ABOVE`), a child at **Later** under an earlier Epic (`SKIP-LATER`), and
+any non-tier value such as `Completed` (`SKIP-OTHER`). The first two are drift,
+because the Epic's tier is the authority (PAD-02-042). Present each to the user
+with the fix: set the child to its Epic's tier, or, when the child really
+belongs at another tier, move it to an Epic at that tier (or hold it with
+`needs-info`).
 
 ### Archive a Completed Epic
 

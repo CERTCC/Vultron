@@ -16,7 +16,21 @@
     "type": "EmbargoConsent",
     "attributedTo": "https://vultron.example/organizations/vendorco",
     "embargoId": "urn:uuid:e54656f1-e9c8-4ec5-9a69-6cbf725e510a/embargo_events/2026-08-30T00:00:00+00:00",
-    "state": "TIMED_OUT"
+    "state": "TIMED_OUT",
+    "@context": [
+      "https://w3id.org/security/data-integrity/v2"
+    ],
+    "proof": {
+      "@context": [
+        "https://w3id.org/security/data-integrity/v2"
+      ],
+      "type": "DataIntegrityProof",
+      "cryptosuite": "eddsa-jcs-2022",
+      "verificationMethod": "https://vultron.example/case-actors/vendorco-case-actor#main-key",
+      "proofPurpose": "assertionMethod",
+      "created": "2026-06-01T19:12:00.000000+00:00",
+      "proofValue": "z27rNDTZKep4suNjBGcG1RC3dknJiAbQgHgAkHLhRbcJCLC2LcWy8vS8W7swWiMgr2cbCnJo8m2DAoHvnvfpD6QSz"
+    }
   },
   "proof": {
     "@context": [
@@ -29,6 +43,6 @@
     "verificationMethod": "https://vultron.example/case-actors/vendorco-case-actor#main-key",
     "proofPurpose": "assertionMethod",
     "created": "2026-06-01T19:12:00.000000+00:00",
-    "proofValue": "z5b81wLDQxggaZ5YwB4GMB8oDNuGDDzQh4VQnVdEQ547ydZF82XKuyaXhSNLCNg9uWhvuVSqwiqzdxqZbw8EAqRHN"
+    "proofValue": "z49bF81Gdu3TegtRvfTwtarxe3voviVDVBPjKdc6t3BYaYoWVgCpDEHFFVQSvu2ekzBtYm7xyCrU7dVRsGUPx6HMG"
   }
 }

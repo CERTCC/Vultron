@@ -136,6 +136,13 @@ the completions and the baselines under the same chance model (ADR-0182). Its jo
 models obey only enforced rules — a SHOULD never constrains them, because the
 desiderata measure exactly those preferences.
 
+Take a path preference's chance value from `vultron.measure.baselines.consent`
+(`path_counts`, an expected count solved by `ExpectedCounts`), never from a second
+walk or a hand-copied number. Reason: its models are the one-vendor model with
+consent and joining added, and they leave every desideratum's baseline unchanged, so
+one chance model serves the desiderata and the counts (ADR-0182,
+`docs/topics/measuring_cvd/path_preference_chance.md`).
+
 Read each vendor's desiderata values from where a case stands, and a step's expected
 change, through `desiderata_values` and `expected_change`, never a whole-case walk:
 they project the case onto each desideratum's own model, so a value from the start is

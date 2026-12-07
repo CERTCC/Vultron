@@ -26,6 +26,7 @@ from vultron.adapters.received_archive import (
 )
 from vultron.core.models._helpers import _as_id
 from vultron.core.ports.case_outbox import CaseOutboxPersistence
+from vultron.errors import own_record_expected
 from vultron.wire.as2.factories.case import (
     accept_case_ownership_transfer_activity,
     offer_case_ownership_transfer_activity,
@@ -157,10 +158,15 @@ class _OwnershipMixin:
         held under its own id (TRIG-11-006, CM-21-015, ADR-0199).  The Undo
         goes to *to*, the CASE_MANAGER; there is no fallback, since the
         Offer's ``actor`` is this actor itself.
+
+        Raises:
+            VultronOwnRecordMissingError: The Offer the trigger's lookup
+                found is gone: this actor's own fault (#6922).
         """
-        own_offer = read_held_as_received(
-            self._dl, offer_id, "Offer(VulnerabilityCase)"
-        )
+        with own_record_expected():
+            own_offer = read_held_as_received(
+                self._dl, offer_id, "Offer(VulnerabilityCase)"
+            )
         activity = undo_case_ownership_transfer_activity(
             offer=cast(as_Offer, own_offer), actor=actor, to=to, at=at
         )

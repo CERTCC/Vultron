@@ -48,6 +48,7 @@ from vultron.core.states.participant_embargo_consent import (
 from vultron.errors import (
     VultronInvalidStateTransitionError,
     VultronNotFoundError,
+    VultronOwnRecordMissingError,
 )
 
 from .conftest import (
@@ -153,7 +154,7 @@ def test_a_missing_row_for_the_replaced_embargo_raises() -> None:
         participants={**case_file.participants, signatory_id: stripped},
     )
 
-    with pytest.raises(VultronNotFoundError):
+    with pytest.raises(VultronOwnRecordMissingError):
         carry_over_changes(
             case_file,
             previous_embargo_id=active,

@@ -27,12 +27,40 @@
       "published": "2026-06-01T19:12:00.000000+00:00",
       "updated": "2026-06-01T19:12:00.000000+00:00",
       "content": "I found a vulnerability!",
-      "attributedTo": "https://vultron.example/users/finndervul"
+      "attributedTo": "https://vultron.example/users/finndervul",
+      "@context": [
+        "https://w3id.org/security/data-integrity/v2"
+      ],
+      "proof": {
+        "@context": [
+          "https://w3id.org/security/data-integrity/v2"
+        ],
+        "type": "DataIntegrityProof",
+        "cryptosuite": "eddsa-jcs-2022",
+        "verificationMethod": "https://vultron.example/users/finndervul#main-key",
+        "proofPurpose": "assertionMethod",
+        "created": "2026-06-01T19:12:00.000000+00:00",
+        "proofValue": "zmruQttV1BkGtfuvcJ2tMWVDB5xwMoLcxBfBCWxT1C4wgAMzS52jySznJMYR95CRvoTRdSJ3b9uCEA8bkV7uWfje"
+      }
     },
     "target": "https://example.org/case-actors/alpha",
     "proposerCaseRoles": [
       "vendor"
-    ]
+    ],
+    "@context": [
+      "https://w3id.org/security/data-integrity/v2"
+    ],
+    "proof": {
+      "@context": [
+        "https://w3id.org/security/data-integrity/v2"
+      ],
+      "type": "DataIntegrityProof",
+      "cryptosuite": "eddsa-jcs-2022",
+      "verificationMethod": "https://vultron.example/organizations/vendorco#main-key",
+      "proofPurpose": "assertionMethod",
+      "created": "2026-06-01T19:12:00.000000+00:00",
+      "proofValue": "z2Dzidu53SYTAg4t16M2KCqeSGoFpymJPS8PVahgArdt21BqBcotQkN1wPkV5U6w4MoziLivShLUPFPjFkc8SbWsR"
+    }
   },
   "proof": {
     "@context": [
@@ -45,6 +73,6 @@
     "verificationMethod": "https://example.org/case-actors/alpha#main-key",
     "proofPurpose": "assertionMethod",
     "created": "2026-06-01T19:12:00.000000+00:00",
-    "proofValue": "zN3xfMUyUj4HJidFK3EDCxHXXwevY7GdFYAF5yR9pvLgRNtsystAnyCdRU3eoYu4a8dxc61LWH8DS5NNgtg4hF9r"
+    "proofValue": "z2Qu63UaYZNpU9E4sih4ZavrTsuUVKJrK6wgBNnsyogCrmcA7pEkn7PXnmGJKHbD7oWVKMKa9qrJoYH3asefGUdSm"
   }
 }
