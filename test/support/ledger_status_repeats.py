@@ -20,7 +20,8 @@ holds on every run, so every caller checks it (:data:`CASE_STATUS_TYPES`).
 
 A participant may confirm a state it already holds: a same-state
 ``ParticipantStatus`` is valid protocol behaviour (BTND-10-001, CSB-16-001),
-and the CASE_MANAGER ledgers it.  So an unchanged ``ParticipantStatus``
+and the CASE_MANAGER ledgers it.  A restated ``RM.CLOSED`` is the exception:
+the write refuses it as terminal (CM-04-007), so it is never ledgered.  So an unchanged ``ParticipantStatus``
 entry is a fault only in a scenario known never to confirm, such as the
 in-process exchange demos, where it is a step sent that was not needed
 (#5125).  Only those callers pass :data:`STATUS_SEMANTIC_TYPES`.

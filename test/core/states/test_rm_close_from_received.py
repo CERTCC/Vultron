@@ -136,8 +136,8 @@ def test_rm_closed_is_terminal_no_valid_transitions_out(target: RM) -> None:
 
     RMB-14-006 forbids any outbound transition from RM.CLOSED.
     ``is_valid_rm_transition(CLOSED, X)`` MUST return False for every X,
-    including CLOSED itself (same-state is a write-permitted confirmation,
-    not a state-machine edge).
+    including CLOSED itself (same-state is not a state-machine edge; the
+    participant-status write refuses a restated CLOSED, CM-04-007).
     """
     assert not is_valid_rm_transition(RM.CLOSED, target), (
         f"Expected no valid transition from RM.CLOSED to {target!s}"
