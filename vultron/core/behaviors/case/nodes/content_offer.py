@@ -52,7 +52,7 @@ from vultron.core.behaviors.helpers.emit import _EmitSingleActivityBase
 from vultron.core.behaviors.received_request import ReceivedRequestInputMixin
 from vultron.core.behaviors.run_cause import declare_cause
 from vultron.core.behaviors.state_write_capable import StateWriteCapable
-from vultron.core.behaviors.sync.commit_tree import commit_emitted_activity
+from vultron.core.behaviors.sync.commit_tree import ComposesLedgerCommit
 from vultron.core.models.activity_ids import derived_activity_id
 from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.case_content_offer import OfferedContent
@@ -142,7 +142,10 @@ class _OfferKeysMixin:
 
 
 class _AnswerCaseContentOfferNode(
-    _OfferKeysMixin, ReceivedRequestInputMixin, _EmitSingleActivityBase
+    ComposesLedgerCommit,
+    _OfferKeysMixin,
+    ReceivedRequestInputMixin,
+    _EmitSingleActivityBase,
 ):
     """Queue the CASE_MANAGER's answer to a content offer, then commit it.
 
@@ -195,11 +198,10 @@ class _AnswerCaseContentOfferNode(
         )
 
     def _record_sent(self, activity_id: str, activity_blob: str) -> None:
-        # Exact blob as snapshot (VM-08-003); the factory sets context.
+        # Exact blob as snapshot (VM-08-003); the factory sets context.  The
+        # commit is this node's child, and runs once the answer is queued.
         assert self.actor_id is not None
-        commit_emitted_activity(
-            datalayer=cast(CaseOutboxPersistence, self.datalayer),
-            actor_id=self.actor_id,
+        self._publish_sent_activity(
             case_id=self.case_id,
             activity_id=activity_id,
             activity_blob=activity_blob,
@@ -276,6 +278,7 @@ class EmitRejectCaseContentOfferNode(_AnswerCaseContentOfferNode):
 
 
 class ApplyAdmittedCaseContentNode(
+    ComposesLedgerCommit,
     _OfferKeysMixin,
     ReceivedRequestInputMixin,
     DataLayerActionWithPorts,
@@ -301,6 +304,12 @@ class ApplyAdmittedCaseContentNode(
 
     def __init__(self, name: str | None = None) -> None:
         super().__init__(name=name or self.__class__.__name__)
+        #: What this tick's commit admits, applied once it lands.
+        self._admitted: tuple[
+            RecordedContentOffer,
+            OfferedContent,
+            VulnerabilityItem | Product | None,
+        ]
 
     def update(self) -> Status:
         if (f := self._require_datalayer_and_actor()) is not None:
@@ -324,14 +333,21 @@ class ApplyAdmittedCaseContentNode(
             else None
         )
         activity_id, blob = self._record_change(port, offer, record, revised)
-        commit_emitted_activity(
-            datalayer=dl,
-            actor_id=self.actor_id,
+        # The commit is this node's child; the change is applied after it.
+        self._publish_sent_activity(
             case_id=self.case_id,
             activity_id=activity_id,
             activity_blob=blob,
             semantic_type=offer.kind.change.value,
         )
+        self._admitted = (offer, record, revised)
+        return Status.SUCCESS
+
+    def _after_commit(self) -> Status:
+        """Apply the admitted change once its entry commits (CM-34-005)."""
+        assert self.datalayer is not None
+        dl = cast(CaseOutboxPersistence, self.datalayer)
+        offer, record, revised = self._admitted
         # Read after the commit, which moved the case's ledger position, so
         # a save of the case keeps it (SYNC-16-005).
         case, failure = self._require_case(self.case_id)

@@ -33,7 +33,7 @@ against: a snapshot that changes neither EM nor PXA is not committed
 
 import json
 import logging
-from typing import Any, cast
+from typing import Any
 
 from py_trees.common import Status
 
@@ -43,26 +43,22 @@ from vultron.core.behaviors.act_key_ports import (
     optional_act_value,
 )
 from vultron.core.behaviors.act_keys import CASE_ID, OBJECT_ID
-from vultron.core.behaviors.bridge import BTBridge
 from vultron.core.behaviors.helpers import (
     DataLayerActionWithPorts,
     PortInformation,
 )
 from vultron.core.behaviors.received_request import ReceivedRequestInputMixin
 from vultron.core.behaviors.state_write_capable import StateWriteCapable
-from vultron.core.behaviors.sync.commit_tree import (
-    create_commit_log_entry_tree,
-)
+from vultron.core.behaviors.sync.commit_tree import ComposesLedgerCommit
+from vultron.core.behaviors.sync.ledger_entry_input import LedgerEntryToCommit
 from vultron.core.models._helpers import _as_id, stamp_after
 from vultron.core.models.case_status import CaseStatus
 from vultron.core.models.dimensions import EmDimension, PxaDimension
 from vultron.core.models.events.base import MessageSemantics
 from vultron.core.models.participant_status import ParticipantStatus
-from vultron.core.ports.case_outbox import CaseOutboxPersistence
 from vultron.core.ports.case_persistence import CasePersistence
 from vultron.core.states.cs import CS_pxa
 from vultron.core.sync_helpers import (
-    at_stored_position,
     case_status_from_snapshot,
     sorted_case_ledger_entries,
 )
@@ -170,7 +166,7 @@ def changes_case_status(
 
 
 class EmitCaseStatusUpdateNode(
-    ReceivedRequestInputMixin, DataLayerActionWithPorts, StateWriteCapable
+    ReceivedRequestInputMixin, ComposesLedgerCommit, StateWriteCapable
 ):
     """Snapshot the post-mutation CaseStatus, commit a CaseLedgerEntry, and fan out.
 
@@ -186,7 +182,10 @@ class EmitCaseStatusUpdateNode(
        nothing (CLP-07-013, ADR-0152).
     3. Builds the CASE_MANAGER's ``Add(CaseStatus)`` through the
        trigger-activity port and commits its sealed blob as a CaseLedgerEntry
-       via ``create_commit_log_entry_tree`` (VM-08-003).
+       through the commit subtree it holds as its child (VM-08-003,
+       ``ComposesLedgerCommit``): a missing sync port or a crash in the
+       commit is the act's internal error, and a refused commit this node's
+       ``FAILURE``.
     4. Persists the CaseStatus and appends it to ``case.case_statuses``.
     5. FanOutLogEntryNode (inside the commit tree) announces to participants
        when a ``sync_port`` is available on the blackboard.
@@ -229,6 +228,8 @@ class EmitCaseStatusUpdateNode(
         self.case_id: str | None = None
         self.reported_status_id: str | None = None
         self._committed_status_id: str | None = None
+        #: The snapshot this tick's commit records, persisted once it lands.
+        self._pending_status: CaseStatus | None = None
 
     def initialise(self) -> None:
         super().initialise()
@@ -395,27 +396,29 @@ class EmitCaseStatusUpdateNode(
         )
         payload: dict[str, Any] = json.loads(blob)
 
-        commit_tree = create_commit_log_entry_tree(
-            case_id=self.case_id,
-            object_id=new_status.id_,
-            semantic_type=MessageSemantics.ADD_CASE_STATUS_TO_CASE.value,
-            payload_snapshot=payload,
-        )
-        result = BTBridge(
-            datalayer=cast(CaseOutboxPersistence, self.datalayer)
-        ).execute_with_setup(tree=commit_tree, actor_id=self.actor_id)
-        if result.status != Status.SUCCESS:
-            self.feedback_message = (
-                f"Ledger commit failed for CaseStatus '{new_status.id_}'"
-                f" in case '{self.case_id}': {result.feedback_message}"
+        self._publish_entry(
+            LedgerEntryToCommit(
+                case_id=self.case_id,
+                object_id=new_status.id_,
+                semantic_type=MessageSemantics.ADD_CASE_STATUS_TO_CASE.value,
+                payload_snapshot=payload,
             )
-            self.logger.error("%s: %s", self.name, self.feedback_message)
-            return Status.FAILURE
+        )
+        self._pending_status = new_status
+        return Status.SUCCESS
 
-        # Persist only after the ledger commit succeeds to avoid phantom state.
+    def _after_commit(self) -> Status:
+        """Persist the status once its entry commits, so no phantom state."""
+        assert self.datalayer is not None
+        assert self.case_id is not None
+        new_status = self._pending_status
+        assert new_status is not None
+        self._pending_status = None
         self.datalayer.save(new_status)
         # The commit moved the stored case's ledger position (SYNC-16-005).
-        case = at_stored_position(case, self.datalayer)
+        case, failure = self._require_case(self.case_id)
+        if failure is not None:
+            return failure  # Regime 1 (ADR-0087)
         case.add_case_status(new_status)
         self.datalayer.save(case)
 
@@ -429,3 +432,13 @@ class EmitCaseStatusUpdateNode(
             self.case_id,
         )
         return Status.SUCCESS
+
+    def _on_commit_refused(self, reason: str) -> Status:
+        status_id = self._pending_status.id_ if self._pending_status else ""
+        self._pending_status = None
+        self.feedback_message = (
+            f"Ledger commit failed for CaseStatus '{status_id}'"
+            f" in case '{self.case_id}': {reason}"
+        )
+        self.logger.error("%s: %s", self.name, self.feedback_message)
+        return Status.FAILURE

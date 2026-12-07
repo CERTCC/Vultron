@@ -1985,11 +1985,8 @@ class TestLeaveCommitsEachClosureStep:
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         """V → D commits, D → C does not: the act keeps neither step."""
-        from vultron.core.behaviors.case.nodes.participant import (
-            status_entries,
-        )
 
-        calls = fail_commits(monkeypatch, status_entries, allowed=1)
+        calls = fail_commits(monkeypatch, allowed=1)
         dl = _make_full_dl()
         _seed_rm(dl, VENDOR_ID, RM.VALID)
         before = _participant_rm_states(dl, VENDOR_ID)
@@ -3118,9 +3115,6 @@ class TestCaseActorRMClosedRecordingFailsClosed:
         monkeypatch: MonkeyPatch, dl: SqliteDataLayer
     ) -> None:
         """Fail only the commits of the CaseActor's own closure steps."""
-        from vultron.core.behaviors.case.nodes.participant import (
-            status_entries,
-        )
 
         def _case_actors(kwargs: dict) -> bool:
             status = dl.read(kwargs["object_id"])
@@ -3129,7 +3123,7 @@ class TestCaseActorRMClosedRecordingFailsClosed:
                 and status.attributed_to == CASE_ACTOR_ID
             )
 
-        fail_commits(monkeypatch, status_entries, when=_case_actors)
+        fail_commits(monkeypatch, when=_case_actors)
 
     @pytest.fixture
     def rm_closed_node_without_port(

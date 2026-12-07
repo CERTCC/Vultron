@@ -17,7 +17,6 @@
 
 import json
 from typing import Any
-from unittest.mock import patch
 
 import py_trees
 import pytest
@@ -25,21 +24,22 @@ from py_trees.common import Status
 
 from test.support.act_clock import ACT_AT
 from test.support.act_runner import run_tree
+from test.support.ledger_commit import StubCommit, stub_commit_of
 from test.support.objects import make
 from test.support.signing import author_of, signed_body
 from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
-from vultron.core.behaviors.bridge import BTBridge, BTExecutionResult
+from vultron.core.behaviors.bridge import BTBridge
 from vultron.core.behaviors.case.nodes import CommitCaseLedgerEntryNode
 from vultron.core.behaviors.case_id_scope import with_case_id
+from vultron.core.behaviors.sync.ledger_entry_input import (
+    LedgerEntryScope,
+    LedgerEntryToCommit,
+)
 from vultron.core.models.actor import VultronService
+from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.case_ledger_entry import CaseLedgerEntry
 from vultron.core.models.events.base import MessageSemantics, VultronEvent
 from vultron.primitives import same_actor_id
-
-_FACTORY_PATH = (
-    "vultron.core.behaviors.case.nodes.lifecycle.create_commit_log_entry_tree"
-)
-_INNER_BRIDGE_PATH = "vultron.core.behaviors.case.nodes.lifecycle.BTBridge"
 
 ACTOR_ID = "https://example.org/actors/vendor"
 CASE_ID = "https://example.org/cases/case-001"
@@ -120,6 +120,17 @@ def _received(
     )
 
 
+def _commit_node(
+    case_id: str | None,
+    status: Status = Status.SUCCESS,
+    feedback: str = "",
+) -> tuple[py_trees.behaviour.Behaviour, StubCommit]:
+    """The node, its case seeded when *case_id* is given, and its stub commit."""
+    node = CommitCaseLedgerEntryNode()
+    stub = stub_commit_of(node, status, feedback)
+    return (node if case_id is None else with_case_id(node, case_id)), stub
+
+
 # ---------------------------------------------------------------------------
 # Structure tests
 # ---------------------------------------------------------------------------
@@ -142,46 +153,32 @@ def test_no_case_id_returns_failure_without_building_inner_tree(
     bridge: BTBridge,
 ) -> None:
     """Node returns FAILURE when no case_id is available (ARCH-15-001)."""
-    node = CommitCaseLedgerEntryNode()
-    with (
-        patch(_FACTORY_PATH) as mock_factory,
-        patch(_INNER_BRIDGE_PATH) as mock_bridge,
-    ):
-        result = run_tree(bridge, tree=node, actor_id=ACTOR_ID, activity=None)
+    node, stub = _commit_node(None)
+    result = run_tree(bridge, tree=node, actor_id=ACTOR_ID, activity=None)
     assert result.status == Status.FAILURE
-    mock_factory.assert_not_called()
-    mock_bridge.assert_not_called()
+    assert stub.entries == []
 
 
 def test_seeded_case_id_builds_inner_commit_tree(bridge: BTBridge) -> None:
     """Node composes CommitLogEntryBT when the tree seeds its case port."""
     activity = _received()
-    node = with_case_id(CommitCaseLedgerEntryNode(), CASE_ID)
-    with (
-        patch(_FACTORY_PATH) as mock_factory,
-        patch(_INNER_BRIDGE_PATH) as mock_bridge_cls,
-    ):
-        mock_bridge_cls.return_value.execute_with_setup.return_value = (
-            BTExecutionResult(status=Status.SUCCESS)
+    node, stub = _commit_node(CASE_ID)
+    run_tree(bridge, tree=node, actor_id=ACTOR_ID, activity=activity)
+    assert stub.entries == [
+        LedgerEntryToCommit(
+            case_id=CASE_ID,
+            object_id=ACTIVITY_ID,
+            semantic_type=MessageSemantics.CREATE_CASE.value,
+            payload_snapshot=_CREATE_BODY,
         )
-        run_tree(bridge, tree=node, actor_id=ACTOR_ID, activity=activity)
-    mock_factory.assert_called_once_with(
-        case_id=CASE_ID,
-        object_id=ACTIVITY_ID,
-        semantic_type=MessageSemantics.CREATE_CASE.value,
-        payload_snapshot=_CREATE_BODY,
-    )
-    execute_kwargs = (
-        mock_bridge_cls.return_value.execute_with_setup.call_args.kwargs
-    )
-    assert execute_kwargs["actor_id"] == ACTOR_ID
+    ]
 
 
 def test_blackboard_case_id_builds_inner_commit_tree(
     bridge: BTBridge, datalayer: SqliteDataLayer
 ) -> None:
     """Node reads case_id from blackboard written by a prior node."""
-    node = CommitCaseLedgerEntryNode()  # no constructor param
+    node, stub = _commit_node(None)  # no constructor param
     activity = _received()
 
     # Manually write case_id to the blackboard via a helper sequence node
@@ -205,21 +202,16 @@ def test_blackboard_case_id_builds_inner_commit_tree(
         name="TestSeq", memory=False, children=[_WriteCaseId(), node]
     )
 
-    with (
-        patch(_FACTORY_PATH) as mock_factory,
-        patch(_INNER_BRIDGE_PATH) as mock_bridge_cls,
-    ):
-        mock_bridge_cls.return_value.execute_with_setup.return_value = (
-            BTExecutionResult(status=Status.SUCCESS)
-        )
-        run_tree(bridge, tree=seq, actor_id=ACTOR_ID, activity=activity)
+    run_tree(bridge, tree=seq, actor_id=ACTOR_ID, activity=activity)
 
-    mock_factory.assert_called_once_with(
-        case_id=CASE_ID,
-        object_id=ACTIVITY_ID,
-        semantic_type=MessageSemantics.CREATE_CASE.value,
-        payload_snapshot=_CREATE_BODY,
-    )
+    assert stub.entries == [
+        LedgerEntryToCommit(
+            case_id=CASE_ID,
+            object_id=ACTIVITY_ID,
+            semantic_type=MessageSemantics.CREATE_CASE.value,
+            payload_snapshot=_CREATE_BODY,
+        )
+    ]
 
 
 def test_activity_on_blackboard_semantics_become_the_entry_semantic_type(
@@ -227,21 +219,16 @@ def test_activity_on_blackboard_semantics_become_the_entry_semantic_type(
 ) -> None:
     """The entry's semantic_type is derived from activity.semantic_type.value."""
     activity = _received()
-    node = with_case_id(CommitCaseLedgerEntryNode(), CASE_ID)
-    with (
-        patch(_FACTORY_PATH) as mock_factory,
-        patch(_INNER_BRIDGE_PATH) as mock_bridge_cls,
-    ):
-        mock_bridge_cls.return_value.execute_with_setup.return_value = (
-            BTExecutionResult(status=Status.SUCCESS)
+    node, stub = _commit_node(CASE_ID)
+    run_tree(bridge, tree=node, actor_id=ACTOR_ID, activity=activity)
+    assert stub.entries == [
+        LedgerEntryToCommit(
+            case_id=CASE_ID,
+            object_id=ACTIVITY_ID,
+            semantic_type=MessageSemantics.CREATE_CASE.value,
+            payload_snapshot=_CREATE_BODY,
         )
-        run_tree(bridge, tree=node, actor_id=ACTOR_ID, activity=activity)
-    mock_factory.assert_called_once_with(
-        case_id=CASE_ID,
-        object_id=ACTIVITY_ID,
-        semantic_type=MessageSemantics.CREATE_CASE.value,
-        payload_snapshot=_CREATE_BODY,
-    )
+    ]
 
 
 @pytest.mark.spec("CLP-07-011")
@@ -262,23 +249,16 @@ def test_received_body_is_forwarded_as_payload_snapshot_unchanged(
         "object": "https://example.org/notes/held",
         "unknownExtension": {"kept": True},
     }
-    node = with_case_id(CommitCaseLedgerEntryNode(), CASE_ID)
-    with (
-        patch(_FACTORY_PATH) as mock_factory,
-        patch(_INNER_BRIDGE_PATH) as mock_bridge_cls,
-    ):
-        mock_bridge_cls.return_value.execute_with_setup.return_value = (
-            BTExecutionResult(status=Status.SUCCESS)
+    node, stub = _commit_node(CASE_ID)
+    run_tree(bridge, tree=node, actor_id=ACTOR_ID, activity=_received(body))
+    assert stub.entries == [
+        LedgerEntryToCommit(
+            case_id=CASE_ID,
+            object_id=ACTIVITY_ID,
+            semantic_type=MessageSemantics.CREATE_CASE.value,
+            payload_snapshot=signed_body(body, author=ACTOR_ID),
         )
-        run_tree(
-            bridge, tree=node, actor_id=ACTOR_ID, activity=_received(body)
-        )
-    mock_factory.assert_called_once_with(
-        case_id=CASE_ID,
-        object_id=ACTIVITY_ID,
-        semantic_type=MessageSemantics.CREATE_CASE.value,
-        payload_snapshot=signed_body(body, author=ACTOR_ID),
-    )
+    ]
 
 
 @pytest.mark.spec("VM-08-002")
@@ -297,14 +277,13 @@ def test_an_unrecorded_event_without_evidence_is_refused_not_recorded(
         activity_id=ACTIVITY_ID,
         actor_id=ACTOR_ID,
     )
-    node = with_case_id(CommitCaseLedgerEntryNode(), CASE_ID)
-    with patch(_FACTORY_PATH) as mock_factory:
-        result = run_tree(bridge, tree=node, actor_id=ACTOR_ID, activity=event)
+    node, stub = _commit_node(CASE_ID)
+    result = run_tree(bridge, tree=node, actor_id=ACTOR_ID, activity=event)
 
     assert result.status == Status.FAILURE
     assert result.internal_error is False
     assert "carries no received body" in (result.feedback_message or "")
-    mock_factory.assert_not_called()
+    assert stub.entries == []
 
 
 @pytest.mark.spec("VM-08-002")
@@ -337,14 +316,11 @@ def test_a_recorded_resend_without_evidence_reuses_its_first_entry(
         activity_id=ACTIVITY_ID,
         actor_id=ACTOR_ID,
     )
-    node = with_case_id(CommitCaseLedgerEntryNode(), CASE_ID)
-    with patch(_FACTORY_PATH) as mock_factory:
-        result = run_tree(
-            bridge, tree=node, actor_id=ACTOR_ID, activity=resend
-        )
+    node, stub = _commit_node(CASE_ID)
+    result = run_tree(bridge, tree=node, actor_id=ACTOR_ID, activity=resend)
 
     assert result.status == Status.SUCCESS
-    mock_factory.assert_not_called()
+    assert stub.entries == []
 
 
 @pytest.mark.spec("ID-04-004")
@@ -373,14 +349,13 @@ def test_a_recorded_activity_with_its_body_commits_no_second_entry(
             published=ACT_AT,
         )
     )
-    node = with_case_id(CommitCaseLedgerEntryNode(), CASE_ID)
-    with patch(_FACTORY_PATH) as mock_factory:
-        result = run_tree(
-            bridge, tree=node, actor_id=ACTOR_ID, activity=_received()
-        )
+    node, stub = _commit_node(CASE_ID)
+    result = run_tree(
+        bridge, tree=node, actor_id=ACTOR_ID, activity=_received()
+    )
 
     assert result.status == Status.SUCCESS
-    mock_factory.assert_not_called()
+    assert stub.entries == []
 
 
 @pytest.mark.spec("CLP-07-013")
@@ -414,16 +389,13 @@ def test_a_resend_whose_id_is_recorded_as_another_activity_is_refused(
         activity_id=ACTIVITY_ID,
         actor_id=ACTOR_ID,
     )
-    node = with_case_id(CommitCaseLedgerEntryNode(), CASE_ID)
-    with patch(_FACTORY_PATH) as mock_factory:
-        result = run_tree(
-            bridge, tree=node, actor_id=ACTOR_ID, activity=resend
-        )
+    node, stub = _commit_node(CASE_ID)
+    result = run_tree(bridge, tree=node, actor_id=ACTOR_ID, activity=resend)
 
     assert result.status == Status.FAILURE
     assert result.internal_error is False
     assert "as another activity" in (result.feedback_message or "")
-    mock_factory.assert_not_called()
+    assert stub.entries == []
 
 
 @pytest.mark.spec("ARCH-15-001")
@@ -436,47 +408,70 @@ def test_blackboard_activity_that_is_not_an_event_is_a_wiring_fault(
         activity_id = ACTIVITY_ID
         semantic_type = MessageSemantics.CREATE_CASE
 
-    node = with_case_id(CommitCaseLedgerEntryNode(), CASE_ID)
-    with patch(_FACTORY_PATH) as mock_factory:
-        result = run_tree(
-            bridge, tree=node, actor_id=ACTOR_ID, activity=_NotAnEvent()
-        )
+    node, stub = _commit_node(CASE_ID)
+    result = run_tree(
+        bridge, tree=node, actor_id=ACTOR_ID, activity=_NotAnEvent()
+    )
 
     assert result.status == Status.FAILURE
     assert result.internal_error is True
     assert "is not a received event" in (result.feedback_message or "")
-    mock_factory.assert_not_called()
+    assert stub.entries == []
 
 
 def test_no_activity_returns_failure(bridge: BTBridge) -> None:
     """When no activity on blackboard, node returns FAILURE with a warning log."""
-    node = with_case_id(CommitCaseLedgerEntryNode(), CASE_ID)
-    with (
-        patch(_FACTORY_PATH) as mock_factory,
-        patch(_INNER_BRIDGE_PATH) as mock_bridge_cls,
-    ):
-        mock_bridge_cls.return_value.execute_with_setup.return_value = (
-            BTExecutionResult(status=Status.SUCCESS)
-        )
-        result = run_tree(bridge, tree=node, actor_id=ACTOR_ID, activity=None)
+    node, stub = _commit_node(CASE_ID)
+    result = run_tree(bridge, tree=node, actor_id=ACTOR_ID, activity=None)
     assert result.status == Status.FAILURE
-    mock_factory.assert_not_called()
+    assert stub.entries == []
 
 
-def test_inner_commit_bt_failure_propagates(bridge: BTBridge) -> None:
-    node = with_case_id(CommitCaseLedgerEntryNode(), CASE_ID)
-    with (
-        patch(_FACTORY_PATH) as mock_factory,
-        patch(_INNER_BRIDGE_PATH) as mock_bridge_cls,
-    ):
-        mock_factory.return_value = object()
-        mock_bridge_cls.return_value.execute_with_setup.return_value = (
-            BTExecutionResult(
-                status=Status.FAILURE, feedback_message="commit failed"
-            )
-        )
-        result = run_tree(bridge, tree=node, actor_id=ACTOR_ID)
+def test_a_refused_commit_is_the_node_s_failure(bridge: BTBridge) -> None:
+    """The ledger's refusal fails the node, as a refusal, not an internal error."""
+    node, stub = _commit_node(CASE_ID, Status.FAILURE, "commit failed")
+    result = run_tree(
+        bridge, tree=node, actor_id=ACTOR_ID, activity=_received()
+    )
     assert result.status == Status.FAILURE
+    assert result.internal_error is False
+    assert len(stub.entries) == 1
+
+
+@pytest.mark.spec("BT-25-001")
+@pytest.mark.spec("SYNC-02-003")
+def test_the_commit_is_the_node_s_child(bridge: BTBridge) -> None:
+    """The node holds the one commit subtree as its child (#6551)."""
+    node = CommitCaseLedgerEntryNode()
+    (commit,) = node.children
+    assert isinstance(commit, LedgerEntryScope)
+    assert commit.parent is node
+
+
+@pytest.mark.spec("BT-25-001")
+@pytest.mark.spec("SYNC-02-003")
+def test_a_missing_sync_port_is_the_outer_run_s_internal_error(
+    bridge: BTBridge, datalayer: SqliteDataLayer
+) -> None:
+    """The commit runs in the act's own tree: nothing carries a flag across.
+
+    With no ``/sync_port`` the commit's port guard raises, and the run the
+    node is part of reports it as an internal error, never a refusal, with
+    no entry written (ADR-0095, #4113).
+    """
+    datalayer.save(
+        make(VulnerabilityCase, id_=CASE_ID, attributed_to=ACTOR_ID)
+    )
+    tree = with_case_id(CommitCaseLedgerEntryNode(), CASE_ID)
+
+    result = run_tree(
+        bridge, tree=tree, actor_id=ACTOR_ID, activity=_received()
+    )
+
+    assert result.status == Status.FAILURE
+    assert result.internal_error is True
+    assert "sync_port" in (result.feedback_message or "")
+    assert datalayer.list_objects("CaseLedgerEntry") == []
 
 
 # ---------------------------------------------------------------------------
@@ -523,14 +518,11 @@ def test_actor_identity_mismatch_returns_failure(bridge: BTBridge) -> None:
         semantic_type=MessageSemantics.ADD_NOTE_TO_CASE,
         actor_id=ACTOR_ID,
     )
-    node = with_case_id(CommitCaseLedgerEntryNode(), CASE_ID_CLP)
-    with patch(_FACTORY_PATH) as mock_factory, patch(_INNER_BRIDGE_PATH):
-        result = run_tree(
-            bridge, tree=node, actor_id=ACTOR_ID, activity=activity
-        )
+    node, stub = _commit_node(CASE_ID_CLP)
+    result = run_tree(bridge, tree=node, actor_id=ACTOR_ID, activity=activity)
     assert result.status == Status.FAILURE
     assert "CLP-07-003" in (result.feedback_message or "")
-    mock_factory.assert_not_called()
+    assert stub.entries == []
 
 
 @pytest.mark.spec("CLP-07-003")
@@ -557,19 +549,12 @@ def test_case_manager_as_participant_commits_without_error(
         semantic_type=MessageSemantics.ADD_NOTE_TO_CASE,
         actor_id=CASE_MANAGER_ID,
     )
-    node = with_case_id(CommitCaseLedgerEntryNode(), CASE_ID_CLP)
-    with (
-        patch(_FACTORY_PATH) as mock_factory,
-        patch(_INNER_BRIDGE_PATH) as mock_bridge_cls,
-    ):
-        mock_bridge_cls.return_value.execute_with_setup.return_value = (
-            BTExecutionResult(status=Status.SUCCESS)
-        )
-        result = run_tree(
-            bridge, tree=node, actor_id=CASE_MANAGER_ID, activity=activity
-        )
+    node, stub = _commit_node(CASE_ID_CLP)
+    result = run_tree(
+        bridge, tree=node, actor_id=CASE_MANAGER_ID, activity=activity
+    )
     assert result.status == Status.SUCCESS
-    mock_factory.assert_called_once()
+    assert len(stub.entries) == 1
 
 
 def _note_payload(actor: str, note_id: str) -> dict:
@@ -597,19 +582,10 @@ def test_slash_spelled_snapshot_actor_commits(bridge: BTBridge) -> None:
         semantic_type=MessageSemantics.ADD_NOTE_TO_CASE,
         actor_id=ACTOR_ID,
     )
-    node = with_case_id(CommitCaseLedgerEntryNode(), CASE_ID_CLP)
-    with (
-        patch(_FACTORY_PATH) as mock_factory,
-        patch(_INNER_BRIDGE_PATH) as mock_bridge_cls,
-    ):
-        mock_bridge_cls.return_value.execute_with_setup.return_value = (
-            BTExecutionResult(status=Status.SUCCESS)
-        )
-        result = run_tree(
-            bridge, tree=node, actor_id=ACTOR_ID, activity=activity
-        )
+    node, stub = _commit_node(CASE_ID_CLP)
+    result = run_tree(bridge, tree=node, actor_id=ACTOR_ID, activity=activity)
     assert result.status == Status.SUCCESS
-    mock_factory.assert_called_once()
+    assert len(stub.entries) == 1
 
 
 @pytest.mark.spec("CLP-07-017")
@@ -621,14 +597,11 @@ def test_slash_spelled_different_actor_still_refused(bridge: BTBridge) -> None:
         semantic_type=MessageSemantics.ADD_NOTE_TO_CASE,
         actor_id=ACTOR_ID,
     )
-    node = with_case_id(CommitCaseLedgerEntryNode(), CASE_ID_CLP)
-    with patch(_FACTORY_PATH) as mock_factory, patch(_INNER_BRIDGE_PATH):
-        result = run_tree(
-            bridge, tree=node, actor_id=ACTOR_ID, activity=activity
-        )
+    node, stub = _commit_node(CASE_ID_CLP)
+    result = run_tree(bridge, tree=node, actor_id=ACTOR_ID, activity=activity)
     assert result.status == Status.FAILURE
     assert "CLP-07-003" in (result.feedback_message or "")
-    mock_factory.assert_not_called()
+    assert stub.entries == []
 
 
 @pytest.mark.spec("OID-01-006")
@@ -646,19 +619,10 @@ def test_inline_slash_spelled_snapshot_actor_passes_the_identity_check(
         semantic_type=MessageSemantics.ADD_NOTE_TO_CASE,
         actor_id=ACTOR_ID,
     )
-    node = with_case_id(CommitCaseLedgerEntryNode(), CASE_ID_CLP)
-    with (
-        patch(_FACTORY_PATH) as mock_factory,
-        patch(_INNER_BRIDGE_PATH) as mock_bridge_cls,
-    ):
-        mock_bridge_cls.return_value.execute_with_setup.return_value = (
-            BTExecutionResult(status=Status.SUCCESS)
-        )
-        result = run_tree(
-            bridge, tree=node, actor_id=ACTOR_ID, activity=activity
-        )
+    node, stub = _commit_node(CASE_ID_CLP)
+    result = run_tree(bridge, tree=node, actor_id=ACTOR_ID, activity=activity)
     assert result.status == Status.SUCCESS
-    mock_factory.assert_called_once()
+    assert len(stub.entries) == 1
 
 
 @pytest.mark.spec("OID-01-006")
@@ -673,14 +637,11 @@ def test_snapshot_actor_naming_no_id_is_refused(bridge: BTBridge) -> None:
         semantic_type=MessageSemantics.ADD_NOTE_TO_CASE,
         actor_id=ACTOR_ID,
     )
-    node = with_case_id(CommitCaseLedgerEntryNode(), CASE_ID_CLP)
-    with patch(_FACTORY_PATH) as mock_factory, patch(_INNER_BRIDGE_PATH):
-        result = run_tree(
-            bridge, tree=node, actor_id=ACTOR_ID, activity=activity
-        )
+    node, stub = _commit_node(CASE_ID_CLP)
+    result = run_tree(bridge, tree=node, actor_id=ACTOR_ID, activity=activity)
     assert result.status == Status.FAILURE
     assert "CLP-07-003" in (result.feedback_message or "")
-    mock_factory.assert_not_called()
+    assert stub.entries == []
 
 
 @pytest.mark.spec("SE-02-001")
@@ -736,14 +697,11 @@ def test_the_node_refuses_an_unlabelled_event_as_an_internal_error(
         actor_id=ACTOR_ID,
         received_evidence=json.dumps(_CREATE_BODY),
     )
-    node = with_case_id(CommitCaseLedgerEntryNode(), CASE_ID)
-    with patch(_FACTORY_PATH) as mock_factory:
-        result = run_tree(
-            bridge, tree=node, actor_id=ACTOR_ID, activity=activity
-        )
+    node, stub = _commit_node(CASE_ID)
+    result = run_tree(bridge, tree=node, actor_id=ACTOR_ID, activity=activity)
 
     assert result.status == Status.FAILURE
     assert result.internal_error is True
     assert "no MessageSemantics" in (result.feedback_message or "")
-    mock_factory.assert_not_called()
+    assert stub.entries == []
     assert not is_ledgered_activity(datalayer, CASE_ID, ACTIVITY_ID)

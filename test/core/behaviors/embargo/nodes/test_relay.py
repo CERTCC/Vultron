@@ -847,12 +847,10 @@ class TestRelayEmbargoInviteToEachNode:
         out with it, so no participant is sent an Invite the ledger does not
         record."""
         from test.support.ledger import fail_commits
-        from vultron.core.behaviors.sync import commit_tree
 
         _seed_case(bt_scenario, relayed=True, participants={OTHER_A: None})
         failed = fail_commits(
             monkeypatch,
-            commit_tree,
             when=lambda kw: (
                 kw["semantic_type"] == EMBARGO_INVITE_SEMANTIC_TYPE
             ),

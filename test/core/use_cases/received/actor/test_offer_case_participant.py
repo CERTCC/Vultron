@@ -2327,12 +2327,10 @@ class TestActorSuggestionAnswersAreSentOnceOnRetry:
         semantic_type: str,
     ) -> str:
         from test.support.ledger import fail_commits
-        from vultron.core.behaviors.sync import commit_tree
 
         with pytest.MonkeyPatch.context() as mp:
             failed = fail_commits(
                 mp,
-                commit_tree,
                 when=lambda kw: kw["semantic_type"] == semantic_type,
             )
             # The answer is queued, so the failed commit escapes rather than
@@ -2422,7 +2420,6 @@ class TestAFailedAnswerCommitDoesNotFallThrough:
             seed_case_participant,
         )
         from test.support.ledger import fail_commits
-        from vultron.core.behaviors.sync import commit_tree
         from vultron.core.use_cases.received.actor.suggest import (
             OfferActorToCaseReceivedUseCase,
         )
@@ -2436,7 +2433,6 @@ class TestAFailedAnswerCommitDoesNotFallThrough:
         with pytest.MonkeyPatch.context() as mp:
             failed = fail_commits(
                 mp,
-                commit_tree,
                 when=lambda kw: (
                     kw["semantic_type"] == "accept_actor_recommendation"
                 ),

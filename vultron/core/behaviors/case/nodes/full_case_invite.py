@@ -23,7 +23,6 @@ Composed by ``full_case_invite_trees`` (BTND-07-003).
 """
 
 import logging
-from typing import cast
 
 from py_trees.common import Status
 
@@ -37,14 +36,13 @@ from vultron.core.behaviors.node_logger import (
     fail_with_reason,
 )
 from vultron.core.behaviors.received_request import ReceivedRequestInputMixin
-from vultron.core.behaviors.sync.commit_tree import commit_emitted_activity
+from vultron.core.behaviors.sync.commit_tree import ComposesLedgerCommit
 from vultron.core.models._helpers import _as_id
 from vultron.core.models.activity_ids import derived_activity_id
 from vultron.core.models.case_participant import CaseParticipant
 from vultron.core.models.case_preview import previewed_case_id
 from vultron.core.models.events.base import MessageSemantics
 from vultron.core.models.ledger_position import LedgerPosition
-from vultron.core.ports.case_outbox import CaseOutboxPersistence
 from vultron.core.sync_helpers import (
     ledger_position_refusal,
     ledger_tail_position,
@@ -208,7 +206,7 @@ class CheckFullCaseReplyNode(DataLayerCondition):
 
 
 class EmitInviteActorToFullCaseNode(
-    ReceivedRequestInputMixin, _EmitSingleActivityBase
+    ComposesLedgerCommit, ReceivedRequestInputMixin, _EmitSingleActivityBase
 ):
     """Create the full-case Invite, queue it in the outbox, and commit it.
 
@@ -306,11 +304,8 @@ class EmitInviteActorToFullCaseNode(
         )
 
     def _record_sent(self, activity_id: str, activity_blob: str) -> None:
-        assert self.datalayer is not None
-        assert self.actor_id is not None
-        commit_emitted_activity(
-            datalayer=cast(CaseOutboxPersistence, self.datalayer),
-            actor_id=self.actor_id,
+        # The commit is this node's child, run once the Invite is queued.
+        self._publish_sent_activity(
             case_id=self.case_id,
             activity_id=activity_id,
             activity_blob=activity_blob,

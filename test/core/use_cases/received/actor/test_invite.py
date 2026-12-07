@@ -1672,7 +1672,6 @@ class TestInviteActorUseCases:
         and records the Invite once.
         """
         from test.support.ledger import fail_commits
-        from vultron.core.behaviors.sync import commit_tree
 
         lj = _seed_late_joiner_case()
         dl, invitee_id, invite = lj["dl"], lj["invitee_id"], lj["invite"]
@@ -1693,7 +1692,6 @@ class TestInviteActorUseCases:
         with pytest.MonkeyPatch.context() as mp:
             failed = fail_commits(
                 mp,
-                commit_tree,
                 when=lambda kw: (
                     kw["semantic_type"] == "invite_actor_to_full_case"
                 ),

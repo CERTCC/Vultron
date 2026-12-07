@@ -315,9 +315,8 @@ class TestDuplicateRecommendationNoteAddressesTheCaseOwner:
         absorbed: the run fails as an internal error and nothing is attached.
         """
         from test.support.ledger import fail_commits
-        from vultron.core.behaviors.sync import commit_tree
 
-        fail_commits(monkeypatch, commit_tree)
+        fail_commits(monkeypatch)
         _seed_case_actor_store(case_actor_dl)
 
         result = run_tree(

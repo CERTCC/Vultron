@@ -47,6 +47,7 @@ from vultron.core.behaviors.run_cause import declare_cause
 from vultron.core.behaviors.sync.commit_tree import (
     create_commit_log_entry_tree,
 )
+from vultron.core.behaviors.sync.ledger_entry_input import LedgerEntryToCommit
 from vultron.core.models._helpers import _as_id
 from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.case_participant import CaseParticipant
@@ -243,15 +244,18 @@ class CommitNativeLedgerEntriesNode(
                 object_id,
             )
             return
-        tree = create_commit_log_entry_tree(
-            case_id=case_id,
-            object_id=object_id,
-            semantic_type=semantic_type,
-            payload_snapshot=snapshot,
-        )
         result = BTBridge(
             datalayer=cast(CaseOutboxPersistence, self.datalayer)
-        ).execute_with_setup(tree=tree, actor_id=self.actor_id)
+        ).execute_with_setup(
+            tree=create_commit_log_entry_tree(),
+            actor_id=self.actor_id,
+            ledger_entry_to_commit=LedgerEntryToCommit(
+                case_id=case_id,
+                object_id=object_id,
+                semantic_type=semantic_type,
+                payload_snapshot=snapshot,
+            ),
+        )
         if result.status != Status.SUCCESS:
             raise _EntryNotCommitted(
                 f"could not commit the '{semantic_type}' entry for"

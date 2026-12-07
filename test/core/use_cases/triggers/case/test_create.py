@@ -836,9 +836,8 @@ class TestCreateCaseTriggerLedger:
         included, are rolled back with the entry that failed, and the
         trigger raises with that entry's reason.
         """
-        from vultron.core.behaviors.case.nodes import proposal_ledger
 
-        fail_commits(monkeypatch, proposal_ledger, allowed=allowed)
+        fail_commits(monkeypatch, allowed=allowed)
 
         with pytest.raises(VultronValidationError, match=failing) as raised:
             self._create(to=[_RECIPIENT])
@@ -859,11 +858,10 @@ class TestCreateCaseTriggerLedger:
         commits (DL-02-004), so a failed genesis cannot race delivery into
         sending a case the CASE_MANAGER then does not hold (#4653).
         """
-        from vultron.core.behaviors.case.nodes import proposal_ledger
 
         woken: list[str] = []
         self.dl.set_enqueue_callback(woken.append)
-        fail_commits(monkeypatch, proposal_ledger)
+        fail_commits(monkeypatch)
 
         with pytest.raises(VultronValidationError):
             self._create(to=[_RECIPIENT])

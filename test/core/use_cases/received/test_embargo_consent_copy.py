@@ -33,7 +33,6 @@ from vultron.adapters.driven.trigger_activity_adapter import (
 )
 from vultron.adapters.outbox_sealed_body import read_sealed_body_dict
 from vultron.core.behaviors.embargo import copy_commit
-from vultron.core.behaviors.sync import commit_tree
 from vultron.core.models.activity_ids import derived_activity_id
 from vultron.core.models.case_participant import CaseParticipant
 from vultron.core.models.embargo_consent_semantic_types import (
@@ -139,7 +138,6 @@ class TestCaseManagerCommitsThenApplies:
         queued = dl.outbox_list()
         failed = fail_commits(
             monkeypatch,
-            commit_tree,
             allowed=1,
             when=lambda kw: (
                 kw["semantic_type"] == UPDATE_EMBARGO_CONSENT_SEMANTIC_TYPE
@@ -240,7 +238,7 @@ class TestCaseManagerCommitsThenApplies:
         net = _net("cc-fail-first")
         dl = net.stores[MANAGER]
         held = _rows(net.record(MANAGER, BYSTANDER))
-        fail_commits(monkeypatch, commit_tree)
+        fail_commits(monkeypatch)
 
         with pytest.raises(VultronLedgerCommitRefusedError):
             commit_entries_in_act(

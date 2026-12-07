@@ -46,7 +46,6 @@ from vultron.adapters.driven.wire_render.as2 import As2WireRenderAdapter
 from vultron.core.behaviors.bridge import BTBridge
 from vultron.core.behaviors.embargo.nodes import EMBARGO_TEARDOWN_SEMANTIC_TYPE
 from vultron.core.behaviors.embargo.trigger_tree import terminate_embargo_bt
-from vultron.core.behaviors.sync import commit_tree
 from vultron.core.models._helpers import now_utc
 from vultron.core.models.activity import VultronActivity
 from vultron.core.models.case import VulnerabilityCase
@@ -236,7 +235,7 @@ class TestCaseManagerCommitsFirst:
                 em_at_commit.append(net.case(MANAGER).em_state)
             return False  # observe only; every commit runs
 
-        fail_commits(monkeypatch, commit_tree, when=_record)
+        fail_commits(monkeypatch, when=_record)
         run = _trigger if path == "trigger" else _cascade
         assert run(net) == py_trees.common.Status.SUCCESS
 
@@ -268,7 +267,6 @@ class TestCaseManagerCommitsFirst:
         register, rows = net.register(MANAGER), _rows(net, MANAGER)
         failed = fail_commits(
             monkeypatch,
-            commit_tree,
             when=lambda kw: (
                 kw["semantic_type"] == EMBARGO_TEARDOWN_SEMANTIC_TYPE
             ),
