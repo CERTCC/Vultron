@@ -943,8 +943,10 @@ groups:
       The layer MUST keep, for each of public awareness, a public exploit and
       observed attacks, the first status that reports it: a participant status
       whose case status raises it, or a case status that does. It MUST keep that
-      entry's log index and both clocks, and the embargo in force when the entry
-      was read with that embargo's end time.
+      entry's log index and both clocks, and the embargo in force at the entry
+      with that embargo's end time: the one in force before the entry, or, with
+      none, one the entry starts. An unreadable reported state MUST be reported as
+      an unreadable entry.
     rationale: >-
       A participant's status is ledgered on receipt, while the case-level event is
       stamped at adoption (CEH-03-012), which can wait for the Case Owner
@@ -955,7 +957,9 @@ groups:
       asserts a participant's report before the adoption is kept with its clocks
       and embargo, a later report adds nothing, and the history holds no event for
       it; `test/measure/history/test_derive.py::test_an_unreadable_reported_public_state_reports_nothing`
-      asserts an unreadable spelling reports nothing.
+      asserts an unreadable spelling reports nothing and is an unreadable entry;
+      `test/measure/preferences/test_outlive.py::test_a_case_created_public_with_its_default_embargo_is_read`
+      asserts an embargo the reporting entry starts is in force at the report.
     relationships:
     - rel_type: depends_on
       spec_id: CEH-03-012
@@ -1573,10 +1577,12 @@ groups:
       The path preferences MUST record, for each of public awareness, a public
       exploit and observed attacks whose first report found an embargo in force,
       the time delta from the commit stamp of the entry recording that first
-      report to the embargo's exit. With no exit the delta runs to the case's
-      close, cut off, or to the last entry's commit stamp, open. For public
-      awareness and a public exploit, the goal is met only when the exit is
-      recorded within the allowance.
+      report to the first exit, at or after it, of that embargo or of the
+      revision that last replaced it. With no exit the delta runs to the case's
+      close, cut off, or to the last entry's commit stamp, open. An embargo that
+      starts after the first report is not read. For public awareness and a
+      public exploit, the goal is met only when the exit is recorded within the
+      allowance.
     rationale: >-
       The teardown rule is instantaneous logic (VP-09-001), but adoption waits for
       the Case Owner by default (RSH-07-001), so the goal is read from the ledger as
@@ -1592,7 +1598,11 @@ groups:
       `test/measure/preferences/test_outlive.py::test_an_embargo_still_in_force_at_the_ledgers_end_does_not_meet_it`
       that an embargo still in force at the ledger's end is not, and
       `test/measure/preferences/test_outlive.py::test_the_allowance_starts_at_the_first_report_not_the_adoption`
-      that the delta starts at the first report.
+      that the delta starts at the first report;
+      `test/measure/preferences/test_outlive.py::test_an_exit_of_a_replaced_embargo_is_not_its_end`
+      that an exit of a replaced embargo is not the end, and
+      `test/measure/preferences/test_outlive.py::test_a_signal_with_no_embargo_in_force_has_no_reading`
+      that an embargo starting after the report is not read.
     relationships:
     - rel_type: depends_on
       spec_id: CEH-04-019
@@ -1632,7 +1642,9 @@ groups:
     verification: >-
       `test/measure/preferences/test_outlive.py::test_the_same_act_cascade_meets_the_goal`
       asserts the delta is the distance between the report's and the exit's
-      commit stamps, and the over-24-hours test that a later exit is not met.
+      commit stamps, and
+      `test/measure/preferences/test_outlive.py::test_an_embargo_ended_more_than_a_day_after_p_does_not_meet_it`
+      that a later exit is not met.
     relationships:
     - rel_type: refines
       spec_id: CEH-08-001
@@ -1659,8 +1671,10 @@ groups:
       allowance or verdict;
       `test/measure/preferences/test_outlive.py::test_p_and_x_carry_the_time_left_beside_their_verdict`
       asserts a public-awareness reading carries both; and
-      `test/measure/preferences/test_outlive.py::test_no_time_left_or_none_known_gives_no_share`
-      asserts no share when the end time had passed.
+      `test/measure/preferences/test_outlive.py::test_no_time_left_gives_no_share`
+      asserts no share when the end time had passed, and
+      `test/measure/preferences/test_outlive.py::test_no_end_time_stated_gives_no_time_left_and_no_share`
+      no time left and no share when no end time is stated.
     relationships:
     - rel_type: extends
       spec_id: CEH-08-001

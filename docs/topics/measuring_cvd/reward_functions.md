@@ -160,8 +160,9 @@ By default the CASE_MANAGER waits for the Case Owner's authorization before it a
 
 For each of the three signals, the measure starts at the commit stamp of the entry that records the first status that reports the signal.
 The measure applies only when an embargo was in force at that entry.
-It runs to the commit stamp of the first embargo exit after the report.
-A revision continues the embargo, so the exit can end a later revision.
+It runs to the commit stamp of the first embargo exit at or after the report.
+A revision continues the embargo, so the exit can end a later revision, but an exit of an embargo that a revision already replaced is not its end.
+An embargo that starts after the first report is not measured.
 With no exit, the measure runs to the case's close, and without a close it runs to the last entry, so the time is a lower bound.
 
 Beside the time, the measure records the time the embargo had left at the report: its end time less the report's commit stamp.
@@ -173,7 +174,7 @@ The allowance is a protocol default of 24 hours.
 An embargo still in force at the last entry has not met the goal, however short the time.
 
 Observed attacks have no allowance.
-The question for them is whether the discovery of attacks meaningfully shortened the embargo (the maintainer, on Issue #6899).
+The question for them is whether the discovery of attacks meaningfully shortened the embargo.
 So the measure reports the share of the time left for observed attacks, and gives no met or not-met verdict.
 
 The measure reads the ledger as it happened.

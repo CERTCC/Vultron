@@ -1383,6 +1383,11 @@ def test_the_first_status_reporting_each_signal_is_kept() -> None:
 def test_an_unreadable_reported_public_state_reports_nothing() -> None:
     ledger = Ledger()
     ledger.standard_genesis()
-    ledger.add_status(OWNER, _reported(OWNER, "owner-bad", "P?a"))
+    bad = ledger.add_status(OWNER, _reported(OWNER, "owner-bad", "P?a"))
+    later = ledger.add_status(OWNER, _reported(OWNER, "owner-p", "Pxa"))
     history = ledger.history()
-    assert history.signal_reports == []
+    (report,) = history.signal_reports
+    assert report.log_index == later
+    (unreadable,) = history.unreadable_entries
+    assert unreadable.log_index == bad
+    assert "'P?a'" in unreadable.reason

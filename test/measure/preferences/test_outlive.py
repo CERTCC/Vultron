@@ -34,6 +34,7 @@ from test.measure.history.builders import (
     case_status,
     embargo,
     exit_embargo,
+    participant,
     publish,
     seat_vendor,
     stamp,
@@ -43,6 +44,7 @@ from vultron.core.models.events.base import MessageSemantics
 from vultron.core.states.cs_invariants import CSEvent
 from vultron.demo.recordings.layout import recording_path
 from vultron.measure.history import (
+    EventKind,
     IntervalForm,
     SignalReport,
     read_case_event_histories,
@@ -139,6 +141,7 @@ def test_a_recorded_cascade_meets_the_goal_with_no_delta() -> None:
 
 
 @pytest.mark.spec("CEH-08-001")
+@pytest.mark.spec("CEH-08-003")
 def test_an_embargo_ended_more_than_a_day_after_p_does_not_meet_it() -> None:
     """Adoption waited 25 hours for the Case Owner (RSH-07-001)."""
     ledger = _case_with_vendor()
@@ -219,13 +222,66 @@ def test_a_revision_continues_the_embargo_to_its_own_exit() -> None:
 
 @pytest.mark.spec("CEH-08-001")
 def test_a_signal_with_no_embargo_in_force_has_no_reading() -> None:
+    """Nor does an embargo that starts after the first report: it did not
+    find the signal in force, so the goal does not read it."""
     ledger = _case_with_vendor()
     exit_embargo(ledger)
-    _report(ledger, "Pxa")
+    _report(ledger, "pxA")
+    ledger.add("activate_embargo_on_case", "Add", OWNER, embargo(EMBARGO_2))
     history = ledger.history()
     (report,) = history.signal_reports
     assert report.embargo_id is None
+    assert history.of_kind(EventKind.EMBARGO_START)[-1].embargo_id == EMBARGO_2
     assert path_preferences(history).case.outlive == []
+
+
+@pytest.mark.spec("CEH-08-001")
+def test_an_exit_of_a_replaced_embargo_is_not_its_end() -> None:
+    """A terminate naming the embargo a revision replaced ends nothing in
+    force; the revision is still in force at the ledger's end."""
+    ledger = _case_with_vendor()
+    _report(ledger, "Pxa")
+    ledger.add("activate_embargo_on_case", "Add", OWNER, embargo(EMBARGO_2))
+    exit_embargo(ledger, _THREAT, embargo_id=EMBARGO)
+    reading = _only(ledger)
+    assert reading.form is IntervalForm.OPEN
+    assert reading.exit is None
+    assert reading.met is False
+
+
+@pytest.mark.spec("CEH-08-001")
+@pytest.mark.spec("CEH-04-019")
+def test_a_case_created_public_with_its_default_embargo_is_read() -> None:
+    """One entry raises P and starts the embargo: the embargo is in force
+    at the report."""
+    ledger = Ledger()
+    ledger.genesis(
+        [participant(OWNER, [status("owner-r", OWNER, "RECEIVED")])],
+        pxa="Pxa",
+    )
+    exit_ = exit_embargo(ledger, _THREAT)
+    reading = _only(ledger)
+    assert (reading.report.log_index, reading.report.embargo_id) == (
+        0,
+        EMBARGO,
+    )
+    assert reading.exit is not None
+    assert reading.exit.log_index == exit_
+
+
+@pytest.mark.spec("CEH-08-001")
+def test_a_close_before_the_report_cuts_the_reading_off_at_zero() -> None:
+    """A foreign log closing with the embargo active (CM-23-011) and a
+    status arriving after: no time to outlive in, never a negative delta."""
+    ledger = _case_with_vendor()
+    close = ledger.leave(OWNER)
+    _report(ledger, "Pxa")
+    reading = _only(ledger)
+    assert reading.form is IntervalForm.CUT_OFF
+    assert reading.close is not None
+    assert reading.close.log_index == close
+    assert reading.delta == timedelta(0)
+    assert reading.met is False
 
 
 @pytest.mark.spec("CEH-08-001")
@@ -299,7 +355,7 @@ def test_p_and_x_carry_the_time_left_beside_their_verdict() -> None:
 
 
 @pytest.mark.spec("CEH-08-004")
-def test_no_time_left_or_none_known_gives_no_share() -> None:
+def test_no_time_left_gives_no_share() -> None:
     ledger = _case_with_vendor()
     _report(ledger, "pxA")
     _delay(ledger, 0, timedelta(days=5))  # past the embargo's end time
@@ -307,6 +363,20 @@ def test_no_time_left_or_none_known_gives_no_share() -> None:
     assert reading.time_left is not None
     assert reading.time_left < timedelta(0)
     assert reading.share_of_time_left is None
+
+
+@pytest.mark.spec("CEH-08-004")
+def test_no_end_time_stated_gives_no_time_left_and_no_share() -> None:
+    ledger = _case_with_vendor()
+    del ledger.entries[0]["payloadSnapshot"]["object"]["embargoRegister"][0][
+        "endTime"
+    ]
+    _report(ledger, "pxA")
+    exit_embargo(ledger, _THREAT)
+    reading = _only(ledger)
+    assert reading.report.embargo_end_time is None
+    assert (reading.time_left, reading.share_of_time_left) == (None, None)
+    assert reading.form is IntervalForm.DONE
 
 
 # ---------------------------------------------------------------------------

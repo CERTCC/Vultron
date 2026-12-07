@@ -257,7 +257,8 @@ class EmbargoOutlive(BaseModel):
     close came with no exit (cut off), or to the ledger's last entry while
     the embargo is still in force (open), the forms of the case event
     interval query (CEH-07-002).  A revision continues the embargo, so the
-    exit is the first after the report, whichever revision it ends.
+    exit is the first at or after the report that ends it or a revision
+    replacing it.  An embargo that starts after the report is not read.
 
     Fields:
         report: The first status reporting the signal.
@@ -312,16 +313,7 @@ class EmbargoOutlive(BaseModel):
                 f"{'its exit' if shape[0] else 'no exit'} and "
                 f"{'its close' if shape[1] else 'no close'}"
             )
-        if (
-            self.exit is not None
-            and self.exit.kind is not EventKind.EMBARGO_EXIT
-        ):
-            problems.append("the exit is not an embargo exit")
-        if (
-            self.close is not None
-            and self.close.kind is not EventKind.CASE_CLOSED
-        ):
-            problems.append("the close is not the case close")
+        problems.extend(self._end_problems())
         if self.delta < timedelta(0):
             problems.append("the delta is negative")
         judged = self.report.signal in ALLOWANCE_SIGNALS
@@ -335,6 +327,21 @@ class EmbargoOutlive(BaseModel):
         if problems:
             raise ValueError("; ".join(problems))
         return self
+
+    def _end_problems(self) -> list[str]:
+        """The exit and close are what they stand for, after the report."""
+        problems: list[str] = []
+        if self.exit is not None:
+            if self.exit.kind is not EventKind.EMBARGO_EXIT:
+                problems.append("the exit is not an embargo exit")
+            if self.exit.log_index < self.report.log_index:
+                problems.append("the exit comes before the report")
+        if (
+            self.close is not None
+            and self.close.kind is not EventKind.CASE_CLOSED
+        ):
+            problems.append("the close is not the case close")
+        return problems
 
     @computed_field
     @property

@@ -234,6 +234,9 @@ class _Deriver:
     signal_reports: dict[CSEvent, SignalReport] = field(default_factory=dict)
     #: The commit stamp of the last entry read.
     last_committed_at: datetime | None = None
+    #: The signals the entry being read reports first, with the participant
+    #: whose status reports each; :meth:`_keep_reports` dates them.
+    pending_reports: dict[CSEvent, str | None] = field(default_factory=dict)
     #: Each embargo register entry's status as the ledger's steps leave it.
     register: RebuiltRegister = field(default_factory=RebuiltRegister)
 
@@ -246,6 +249,7 @@ class _Deriver:
         context = self._context(entry, log_index, creation)
         if context is None:
             return
+        in_force_before = self.active_embargo
         self._acts(context)
         records = snapshot_records(context.payload)
         for _ in range(records.nameless_participants):
@@ -271,6 +275,33 @@ class _Deriver:
             self._consent_row(context, row, None)
         for register_entry in records.register_entries:
             self._register_entry(context, register_entry)
+        self._keep_reports(context, in_force_before)
+
+    def _keep_reports(
+        self, context: _Entry, in_force_before: str | None
+    ) -> None:
+        """Date the signals the entry reports first (CEH-04-019).
+
+        The embargo in force at the report is the one in force before the
+        entry, so an exit the same entry records still finds it; with none,
+        an embargo the same entry starts, as a case created already public
+        with its default embargo does.
+        """
+        embargo_id = in_force_before or self.active_embargo
+        for signal, participant in self.pending_reports.items():
+            self.signal_reports[signal] = SignalReport(
+                signal=signal,
+                participant=participant,
+                semantic_type=context.semantic_type,
+                log_index=context.log_index,
+                committed_at=context.committed_at,
+                claimed_at=context.claimed_at,
+                embargo_id=embargo_id,
+                embargo_end_time=None
+                if embargo_id is None
+                else self.end_times.get(embargo_id),
+            )
+        self.pending_reports.clear()
 
     def _context(
         self, entry: Mapping[str, Any], log_index: int, creation: bool
@@ -844,29 +875,26 @@ class _Deriver:
         A participant's status reports the signals its case status raises,
         and is ledgered on receipt; a case status reports them too, so a
         case that adopts a signal no participant reported starts there
-        (ADR-0226).  An unreadable spelling reports nothing here: the case
-        status's own reading reports it unreadable.
+        (ADR-0226).  An unreadable spelling reports nothing.  A participant
+        status's is reported unreadable here, since nothing else reads a
+        case status embedded in one; a case status's own reading reports
+        its own (:meth:`_flag_change`).
         """
         raw = dimension_state([dict(case_status)], Dimension.PXA)
-        named = None if raw is None else _flags(raw, _PXA_FLAGS)
-        if named is None:
+        if raw is None:
             return
-        embargo_id = self.active_embargo
+        named = _flags(raw, _PXA_FLAGS)
+        if named is None:
+            if participant is not None:
+                self._unreadable(
+                    context.log_index,
+                    f"a participant status reports an unreadable "
+                    f"{Dimension.PXA.value} state {raw!r}",
+                )
+            return
         for (_, signal), raised in zip(_PXA_FLAGS, named, strict=True):
-            if not raised or signal in self.signal_reports:
-                continue
-            self.signal_reports[signal] = SignalReport(
-                signal=signal,
-                participant=participant,
-                semantic_type=context.semantic_type,
-                log_index=context.log_index,
-                committed_at=context.committed_at,
-                claimed_at=context.claimed_at,
-                embargo_id=embargo_id,
-                embargo_end_time=None
-                if embargo_id is None
-                else self.end_times.get(embargo_id),
-            )
+            if raised and signal not in self.signal_reports:
+                self.pending_reports.setdefault(signal, participant)
 
 
 def _pxa_of(flags: tuple[bool, ...]) -> CS_pxa:

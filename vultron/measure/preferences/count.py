@@ -198,6 +198,30 @@ def _duration(
     )
 
 
+def _exit_of(
+    history: CaseEventHistory, embargo_id: str, from_index: int
+) -> CaseEvent | None:
+    """The first exit, at or after *from_index*, of the embargo in force:
+    *embargo_id*, or the revision that last replaced it.
+
+    An exit of an embargo a revision already replaced ends nothing in force,
+    so it is not this embargo's end.
+    """
+    in_force = embargo_id
+    for event in history.events:
+        if event.log_index < from_index:
+            continue
+        if (
+            event.kind is _K.EMBARGO_START
+            and event.replaces_embargo_id == in_force
+            and event.embargo_id is not None
+        ):
+            in_force = event.embargo_id
+        elif event.kind is _K.EMBARGO_EXIT and event.embargo_id == in_force:
+            return event
+    return None
+
+
 def _outlive(
     history: CaseEventHistory,
     report: SignalReport,
@@ -207,21 +231,14 @@ def _outlive(
     """How long the embargo in force at *report* outlived it, or ``None``
     when no embargo was in force (ADR-0226).
 
-    The exit is the first at or after the report's entry: one embargo is in
-    force at a time and a revision continues it.  With no exit, a case close
+    The exit is the first at or after the report's entry that ends the
+    embargo or a revision continuing it (:func:`_exit_of`).  With no exit, a case close
     cuts the reading off, and without one it runs to the ledger's end.
     """
     if report.embargo_id is None:
         return None
     start = report.committed_at
-    exit_ = next(
-        (
-            e
-            for e in history.of_kind(_K.EMBARGO_EXIT)
-            if e.log_index >= report.log_index
-        ),
-        None,
-    )
+    exit_ = _exit_of(history, report.embargo_id, report.log_index)
     as_of = history.last_committed_at or start
     cut = close if exit_ is None else None
     if exit_ is not None:
