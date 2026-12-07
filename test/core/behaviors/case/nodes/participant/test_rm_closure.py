@@ -311,18 +311,22 @@ def test_unreadable_status_is_reported_as_failure(
     assert _rm_history(bt_scenario, participant_id) == before
 
 
+@pytest.mark.parametrize(
+    "item", [RM.ACCEPTED, "CLOSED"], ids=["not-a-closure-rung", "bare-string"]
+)
 def test_a_path_item_that_names_no_rung_fails_the_closure(
-    bt_scenario: BTTestScenario, monkeypatch: pytest.MonkeyPatch
+    bt_scenario: BTTestScenario,
+    monkeypatch: pytest.MonkeyPatch,
+    item: object,
 ) -> None:
     """An item no arm writes fails the step; it never passes having written
-    nothing."""
+    nothing.  A bare string equal to a rung is such an item: the arms match
+    an RM member by identity."""
     case, participants = _seed_case(bt_scenario, {ACTOR_A: RM.ACCEPTED})
     participant_id = participants[ACTOR_A].id_
     before = _rm_history(bt_scenario, participant_id)
     steps: list[str] = []
-    monkeypatch.setattr(
-        rm_closure, "rm_closure_path", lambda _s: (RM.ACCEPTED,)
-    )
+    monkeypatch.setattr(rm_closure, "rm_closure_path", lambda _s: (item,))
 
     result, reason = _close(
         bt_scenario,
@@ -333,7 +337,7 @@ def test_a_path_item_that_names_no_rung_fails_the_closure(
 
     assert result.status == Status.FAILURE
     assert not result.internal_error
-    assert "RM.ACCEPTED" in reason
+    assert repr(item) in reason
     assert "names no closure rung" in reason
     assert steps == []
     assert _rm_history(bt_scenario, participant_id) == before

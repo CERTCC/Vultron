@@ -200,7 +200,9 @@ class _RequireClosureRungNode(DataLayerActionWithPorts):
 
     def update(self) -> Status:
         rung = self._try_get_input(RM_CLOSURE_RUNG_KEY)
-        if rung in RM_CLOSURE_RUNGS:
+        # An RM member, as the arms match by identity: a bare string equal
+        # to a rung would pass a membership test and then match no arm.
+        if isinstance(rung, RM) and rung in RM_CLOSURE_RUNGS:
             return Status.SUCCESS
         return fail_with_fault(
             self, f"RM closure step {rung!r} names no closure rung"

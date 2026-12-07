@@ -143,7 +143,10 @@ def _closure_walk(
     return py_trees.composites.Sequence(
         name=f"{name}.Walk",
         memory=False,
-        children=[decide, RMClosureWriter(name=name, steps_out=closure_steps)],
+        children=[
+            decide,
+            RMClosureWriter(name=f"{name}.Close", steps_out=closure_steps),
+        ],
     )
 
 

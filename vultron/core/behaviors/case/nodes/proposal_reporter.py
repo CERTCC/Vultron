@@ -20,27 +20,21 @@ Adds the reporter as a participant at RM.ACCEPTED during CaseActor-native
 initialization (ADR-0041 AC-2). Split from ``proposal_participants.py`` to
 keep both modules under the BTND-07-004 line cap. Composed by
 ``create_case_proposal_received_tree`` (BTND-07-003) through
-:func:`reporter_registration`: the node seats the record and publishes the
-reporter, and the step's writer records RM.ACCEPTED as a child of the act's
-tree (BT-25-001).
+``reporter_registration`` (``case_proposal_received_tree/registration.py``):
+the node seats the record and publishes the reporter, and the step's writer
+records RM.ACCEPTED as a child of the act's tree (BT-25-001).
 """
 
 import logging
 
-import py_trees
 from py_trees.common import Status
 from py_trees.ports import NoDataAvailable, PortInformation
 
 from vultron.core.behaviors.case.nodes.participant.common import (
     _create_and_attach_participant,
 )
-from vultron.core.behaviors.case.nodes.participant.status import (
-    CreateParticipantStatusNode,
-)
 from vultron.core.behaviors.case.nodes.participant.status_subjects import (
-    STATUS_SUBJECT_KEY,
     STATUS_SUBJECTS_PORT,
-    for_each_status_subject,
     status_subjects_output,
 )
 from vultron.core.behaviors.case.report_author import report_author_id
@@ -49,7 +43,6 @@ from vultron.core.behaviors.state_write_capable import StateWriteCapable
 from vultron.core.models._helpers import authored_times
 from vultron.core.models.case_participant import CaseParticipant
 from vultron.core.predicates.addressing import participant_id_for_actor
-from vultron.core.states.rm import RM
 from vultron.enums.roles import CVDRole
 from vultron.errors import BtNodePreconditionError, VultronNotFoundError
 
@@ -220,7 +213,7 @@ class AddReporterParticipantNode(DataLayerActionWithPorts, StateWriteCapable):
         # RM.ACCEPTED is written by the step's writer, in the CaseActor's
         # store, for the subject published here (BT-25-003).
         self._set_output(STATUS_SUBJECTS_PORT, [reporter_uri])
-        logger.debug(
+        self.logger.debug(
             "%s: Adding reporter '%s' as REPORTER at RM.ACCEPTED"
             " in case '%s' (ADR-0041 AC-2)",
             self.name,
@@ -228,31 +221,3 @@ class AddReporterParticipantNode(DataLayerActionWithPorts, StateWriteCapable):
             case_id,
         )
         return Status.SUCCESS
-
-
-def reporter_registration(
-    node: AddReporterParticipantNode,
-) -> py_trees.composites.Sequence:
-    """*node*, then the reporter's RM.ACCEPTED status as its write.
-
-    The reporter's first status is at RM.ACCEPTED, a rung other than
-    ``RECEIVED``, so the writer pins the bootstrap override
-    (``force_rm_state``; ``test_participant_status_validation.py``).  It
-    reads the subject *node* published (BT-25-003) and runs as a child of
-    the act's tree (BT-25-001).
-    """
-    return for_each_status_subject(
-        node,
-        CreateParticipantStatusNode(
-            actor_id="",
-            rm_state=RM.ACCEPTED,
-            vf_state=None,
-            d_state=None,
-            pxa_state=None,
-            force_rm_state=True,
-            subject_key=STATUS_SUBJECT_KEY,
-            name=f"{node.name}.CreateParticipantStatus.ACCEPTED",
-        ),
-        work_list_key=REPORTER_STATUS_SUBJECTS_KEY,
-        name=f"{node.name}Step",
-    )

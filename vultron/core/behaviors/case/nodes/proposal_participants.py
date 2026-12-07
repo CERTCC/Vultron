@@ -20,8 +20,8 @@ Register the CaseActor (COORDINATOR + CASE_MANAGER) and the report receiver
 (CASE_OWNER) as case participants during CaseActor-native initialization
 (ADR-0041). The reporter participant node lives in ``proposal_reporter.py``
 (BTND-07-004 headroom). Composed by ``create_case_proposal_received_tree``
-(BTND-07-003), each through its registration step
-(:func:`case_actor_registration`, :func:`owner_registration`): the node
+(BTND-07-003), each through its registration step in
+``case_proposal_received_tree/registration.py``: the node
 seats the record and publishes the subject, and the step's status writers
 record the bootstrap statuses as children of the act's tree (BT-25-001).
 """
@@ -29,20 +29,14 @@ record the bootstrap statuses as children of the act's tree (BT-25-001).
 import logging
 from collections.abc import Sequence
 
-import py_trees
 from py_trees.common import Status
 from py_trees.ports import NoDataAvailable, PortInformation
 
 from vultron.core.behaviors.case.nodes.participant.common import (
     _create_and_attach_participant,
 )
-from vultron.core.behaviors.case.nodes.participant.status import (
-    CreateParticipantStatusNode,
-)
 from vultron.core.behaviors.case.nodes.participant.status_subjects import (
-    STATUS_SUBJECT_KEY,
     STATUS_SUBJECTS_PORT,
-    for_each_status_subject,
     status_subjects_output,
 )
 from vultron.core.behaviors.case.nodes.proposal_case_inputs import (
@@ -64,7 +58,6 @@ from vultron.core.services.report_case_inputs import ReportCaseInputs
 from vultron.core.services.report_statements import (
     statements_from_proposed,
 )
-from vultron.core.states.rm import RM
 from vultron.enums.roles import CVDRole
 from vultron.errors import BtNodePreconditionError, VultronNotFoundError
 from vultron.primitives import normalise_actor_id
@@ -75,9 +68,6 @@ logger = logging.getLogger(__name__)
 CASE_ACTOR_STATUS_SUBJECTS_KEY = "case_actor_status_subjects"
 #: Where :class:`AddOwnerParticipantNode` publishes its subjects.
 OWNER_STATUS_SUBJECTS_KEY = "owner_status_subjects"
-
-#: The CaseActor's bootstrap RM lifecycle, in order (CM-23-005, ADR-0051).
-_CASE_ACTOR_BOOTSTRAP: tuple[RM, ...] = (RM.RECEIVED, RM.VALID, RM.ACCEPTED)
 
 
 def _effective_case_roles(
@@ -169,7 +159,7 @@ class AddCaseActorParticipantNode(DataLayerActionWithPorts, StateWriteCapable):
         # RECEIVED → VALID → ACCEPTED are written by the step's writers, the
         # sole status writer composed as children (ADR-0089, BT-25-001).
         self._set_output(STATUS_SUBJECTS_PORT, [self.actor_id])
-        logger.debug(
+        self.logger.debug(
             "%s: Registering CaseActor '%s' as CASE_MANAGER for case '%s'"
             " with bootstrap RM lifecycle (RM.RECEIVED → RM.VALID →"
             " RM.ACCEPTED) per CM-23-005/ADR-0051",
@@ -203,38 +193,6 @@ class AddCaseActorParticipantNode(DataLayerActionWithPorts, StateWriteCapable):
             return Status.SUCCESS
 
         return self._register_participant(case_id)
-
-
-def case_actor_registration(
-    node: AddCaseActorParticipantNode,
-) -> py_trees.composites.Sequence:
-    """*node*, then the CaseActor's three bootstrap statuses as its writes.
-
-    The writers are the sole status writer, built once with no actor of
-    their own: each reads the subject *node* published (BT-25-003), so an
-    internal error in one is the act's (BT-25-001).
-    """
-    return for_each_status_subject(
-        node,
-        py_trees.composites.Sequence(
-            name=f"{node.name}.BootstrapStatuses",
-            memory=False,
-            children=[
-                CreateParticipantStatusNode(
-                    actor_id="",
-                    rm_state=rm_state,
-                    vf_state=None,
-                    d_state=None,
-                    pxa_state=None,
-                    subject_key=STATUS_SUBJECT_KEY,
-                    name=f"{node.name}.CreateParticipantStatus.{rm_state.name}",
-                )
-                for rm_state in _CASE_ACTOR_BOOTSTRAP
-            ],
-        ),
-        work_list_key=CASE_ACTOR_STATUS_SUBJECTS_KEY,
-        name=f"{node.name}Step",
-    )
 
 
 class AddOwnerParticipantNode(DataLayerActionWithPorts, StateWriteCapable):
@@ -482,7 +440,7 @@ class AddOwnerParticipantNode(DataLayerActionWithPorts, StateWriteCapable):
 
         # RM.RECEIVED is written by the step's writer (owner_registration).
         self._set_output(STATUS_SUBJECTS_PORT, [self._owner_uri])
-        logger.debug(
+        self.logger.debug(
             "%s: Adding report receiver '%s' with roles %s at RM.RECEIVED"
             " in case '%s', with %d product(s) and %d reporter status(es)"
             " from its report (ADR-0041 AC-1, ADR-0220)",
@@ -494,27 +452,3 @@ class AddOwnerParticipantNode(DataLayerActionWithPorts, StateWriteCapable):
             len(product_statuses),
         )
         return Status.SUCCESS
-
-
-def owner_registration(
-    node: AddOwnerParticipantNode,
-) -> py_trees.composites.Sequence:
-    """*node*, then the Case Owner's RM.RECEIVED status as its write.
-
-    The writer reads the subject *node* published (BT-25-003) and runs as a
-    child of the act's tree, in the CaseActor's store (BT-25-001).
-    """
-    return for_each_status_subject(
-        node,
-        CreateParticipantStatusNode(
-            actor_id="",
-            rm_state=RM.RECEIVED,
-            vf_state=None,
-            d_state=None,
-            pxa_state=None,
-            subject_key=STATUS_SUBJECT_KEY,
-            name=f"{node.name}.CreateParticipantStatus.RECEIVED",
-        ),
-        work_list_key=OWNER_STATUS_SUBJECTS_KEY,
-        name=f"{node.name}Step",
-    )

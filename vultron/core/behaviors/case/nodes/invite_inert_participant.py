@@ -46,13 +46,13 @@ from typing import cast
 import py_trees
 from py_trees.common import Status
 
-from vultron.core.behaviors.act_key_ports import (
-    act_key_ports,
-    act_key_remappings,
-    act_value,
-)
 from vultron.core.behaviors.act_key_scope import with_act_keys
 from vultron.core.behaviors.act_keys import CASE_ID, INVITEE_ID
+from vultron.core.behaviors.case.nodes.invitee_vf_advance import (
+    INVITEE_VF_STATUS_SUBJECTS_KEY,
+    _DecideInviteeVFAdvanceNode,
+    _PublishInviteeVFStatusNode,
+)
 from vultron.core.behaviors.case.nodes.participant.common import (
     _create_and_attach_participant,
 )
@@ -61,9 +61,7 @@ from vultron.core.behaviors.case.nodes.participant.status import (
 )
 from vultron.core.behaviors.case.nodes.participant.status_subjects import (
     STATUS_SUBJECT_KEY,
-    STATUS_SUBJECTS_PORT,
     for_each_status_subject,
-    status_subjects_output,
 )
 from vultron.core.behaviors.case.participant_ledger import (
     commit_case_participant_added,
@@ -71,7 +69,6 @@ from vultron.core.behaviors.case.participant_ledger import (
 from vultron.core.behaviors.case.stub_invite_lifetime import invitee_record
 from vultron.core.behaviors.helpers import (
     DataLayerActionWithPorts,
-    PortInformation,
 )
 from vultron.core.behaviors.named_subtree import NamedSubtree
 from vultron.core.behaviors.received_request import ReceivedRequestInputMixin
@@ -96,9 +93,6 @@ from vultron.errors import (
 )
 
 logger = logging.getLogger(__name__)
-
-#: Where the VF advance's deciding node publishes its subjects.
-INVITEE_VF_STATUS_SUBJECTS_KEY = "invitee_vf_status_subjects"
 
 
 def validated_invitee_roles(raw: list | tuple | None) -> list[CVDRole]:
@@ -350,129 +344,6 @@ class _SeatInertInviteeBase(
         return Status.SUCCESS
 
 
-class _InviteeKeysReader(DataLayerActionWithPorts):
-    """Reads the case and the invitee from the keys its composite seeds."""
-
-    INPUT_PORTS: dict[str, PortInformation] = {
-        **DataLayerActionWithPorts.INPUT_PORTS,
-        **act_key_ports(CASE_ID, INVITEE_ID),
-    }
-    OUTPUT_PORTS: dict[str, PortInformation] = {
-        "invitee_vf_status_id": PortInformation(data_type=str, required=False),
-    }
-
-    @classmethod
-    def _domain_port_remappings(cls) -> dict[str, str]:
-        return {
-            **act_key_remappings(CASE_ID, INVITEE_ID),
-            "invitee_vf_status_id": "/invitee_vf_status_id",
-        }
-
-    def initialise(self) -> None:
-        super().initialise()
-        self._case_id: str = act_value(self, CASE_ID, str)
-        self._invitee_id: str = act_value(self, INVITEE_ID, str)
-
-    def _participant_id(self) -> str:
-        return (
-            f"{self._case_id}/participants/{self._invitee_id.split('/')[-1]}"
-        )
-
-
-class _DecideInviteeVFAdvanceNode(_InviteeKeysReader):
-    """Publish the invitee as the VF writer's subject when it needs ``Vf``.
-
-    Publishes ``[]`` — nothing to write — when the record is missing, the
-    invitee holds no VENDOR role, or it is already vendor-aware (a repeated
-    Accept): a second ``Vf`` status would be a second state change to ledger.
-    """
-
-    OUTPUT_PORTS: dict[str, PortInformation] = {
-        **_InviteeKeysReader.OUTPUT_PORTS,
-        **status_subjects_output(),
-    }
-
-    @classmethod
-    def _domain_port_remappings(cls) -> dict[str, str]:
-        return {
-            **super()._domain_port_remappings(),
-            STATUS_SUBJECTS_PORT: f"/{INVITEE_VF_STATUS_SUBJECTS_KEY}",
-        }
-
-    def _skip(self) -> Status:
-        self._set_output(STATUS_SUBJECTS_PORT, [])
-        return Status.SUCCESS
-
-    def update(self) -> Status:
-        if (f := self._require_datalayer_and_actor()) is not None:
-            return f
-        assert self.datalayer is not None
-        # Always written, so a value left by an earlier execution is not read
-        # as this Accept's (the blackboard is process-global).
-        self._set_output("invitee_vf_status_id", "")
-
-        participant_id = self._participant_id()
-        participant = self.datalayer.read(participant_id)
-        if not isinstance(participant, CaseParticipant):
-            self.logger.warning(
-                "%s: invitee participant '%s' not found — skipping VF advance",
-                self.name,
-                participant_id,
-            )
-            return self._skip()
-
-        if CVDRole.VENDOR not in participant.case_roles:
-            self.logger.debug(
-                "%s: invitee '%s' is not a VENDOR — VF advance is a no-op",
-                self.name,
-                self._invitee_id,
-            )
-            return self._skip()
-
-        latest = (
-            participant.participant_statuses[-1]
-            if participant.participant_statuses
-            else None
-        )
-        if (
-            latest is not None
-            and latest.vf is not None
-            and latest.vf.state is not CS_vf.vf
-        ):
-            self.logger.debug(
-                "%s: invitee '%s' is already vendor-aware — VF advance is a"
-                " no-op",
-                self.name,
-                self._invitee_id,
-            )
-            return self._skip()
-
-        self._set_output(STATUS_SUBJECTS_PORT, [self._invitee_id])
-        return Status.SUCCESS
-
-
-class _PublishInviteeVFStatusNode(_InviteeKeysReader):
-    """Publish the id of the ``Vf`` status the writer before it wrote."""
-
-    def update(self) -> Status:
-        if (f := self._require_datalayer()) is not None:
-            return f
-        assert self.datalayer is not None
-        # The new status is a state change; CommitInviteeAcceptEntriesNode
-        # ledgers it after the announce and the backfill (ADR-0114, #2898).
-        stored = self.datalayer.read(self._participant_id())
-        if isinstance(stored, CaseParticipant) and stored.participant_statuses:
-            self._set_output(
-                "invitee_vf_status_id", stored.participant_statuses[-1].id_
-            )
-        self.logger.info(
-            "%s: advanced VF to Vf for VENDOR invitee '%s' (CM-11-009)",
-            self.name,
-            self._invitee_id,
-        )
-        return Status.SUCCESS
-
-
 class AdvanceInviteeVFToVendorAwareNode(NamedSubtree):
     """Record VF ``Vf`` (vendor aware) on a VENDOR invitee after a stub reply.
 
@@ -505,6 +376,7 @@ class AdvanceInviteeVFToVendorAwareNode(NamedSubtree):
         _name = name or self.__class__.__name__
         self.case_id = case_id
         self.invitee_id = invitee_id
+        written: list[str] = []
         step = for_each_status_subject(
             _DecideInviteeVFAdvanceNode(name=f"{_name}.Decide"),
             py_trees.composites.Sequence(
@@ -518,9 +390,12 @@ class AdvanceInviteeVFToVendorAwareNode(NamedSubtree):
                         d_state=None,
                         pxa_state=None,
                         subject_key=STATUS_SUBJECT_KEY,
+                        written_ids=written,
                         name=f"{_name}.CreateParticipantStatus.Vf",
                     ),
-                    _PublishInviteeVFStatusNode(name=f"{_name}.Published"),
+                    _PublishInviteeVFStatusNode(
+                        written, name=f"{_name}.Published"
+                    ),
                 ],
             ),
             work_list_key=INVITEE_VF_STATUS_SUBJECTS_KEY,

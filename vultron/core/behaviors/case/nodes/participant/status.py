@@ -26,8 +26,6 @@ composed rule set via :func:`~vultron.core.behaviors.case.nodes.participant\
 .common.validate_participant_status_write` (BTND-10-002, ADR-0086).
 """
 
-from typing import NamedTuple
-
 from py_trees.common import Status
 from py_trees.ports import PortInformation
 
@@ -37,6 +35,10 @@ from vultron.core.behaviors.case.nodes.participant.common import (
     context_after_followed,
     resolve_transition_context_or_report,
     validate_participant_status_write,
+)
+from vultron.core.behaviors.case.nodes.participant.status_effective import (
+    EffectiveStates,
+    effective_states,
 )
 from vultron.core.behaviors.helpers import DataLayerActionWithPorts
 from vultron.core.behaviors.narrative_log import (
@@ -65,7 +67,6 @@ from vultron.core.states.cs import (
     CS_d,
     CS_pxa,
     CS_vf,
-    is_pxa_public_aware,
 )
 from vultron.core.states.rm import RM, RMRule
 from vultron.errors import VultronAlreadyExistsError, VultronWiringError
@@ -73,23 +74,6 @@ from vultron.errors import VultronAlreadyExistsError, VultronWiringError
 #: The input port a blackboard-read subject comes through; each instance
 #: built with a ``subject_key`` binds it to ``/<subject_key>``.
 _SUBJECT_PORT = "status_subject"
-
-
-class _EffectiveStates(NamedTuple):
-    """The CS dimension values this node persists.
-
-    Each is the requested value when one was asserted and the participant's
-    current value otherwise, with the SM-09-003 promotions applied.  The
-    promotions run *after* validation deliberately — they are a forced
-    correction at the write boundary, not something the caller asked for — so
-    ``vf`` and ``pxa`` can differ from what the evaluator saw.  ``d`` is never
-    promoted, and this is the single derivation of it, so validation and
-    persistence cannot disagree about the deployer path.
-    """
-
-    vf: CS_vf | None
-    d: CS_d | None
-    pxa: CS_pxa
 
 
 class CreateParticipantStatusNode(
@@ -293,43 +277,6 @@ class CreateParticipantStatusNode(
         )
         return coerce_cvd_roles(participant_roles)
 
-    def _apply_ac1_promotions(
-        self,
-        eff_vf: CS_vf | None,
-        eff_pxa: CS_pxa,
-    ) -> tuple[CS_vf | None, CS_pxa]:
-        """Apply SM-09-003 pX→PX and vP→VP promotions to the actor's own state."""
-        if self._pxa_state is None:
-            return eff_vf, eff_pxa
-        if eff_pxa is CS_pxa.pXa:
-            eff_pxa = CS_pxa.PXa
-        elif eff_pxa is CS_pxa.pXA:
-            eff_pxa = CS_pxa.PXA
-        if eff_vf is CS_vf.vf and is_pxa_public_aware(eff_pxa):
-            eff_vf = CS_vf.Vf
-        return eff_vf, eff_pxa
-
-    def _effective_states(
-        self, context: ParticipantTransitionContext
-    ) -> _EffectiveStates:
-        """Return the post-promotion CS dimension values to persist."""
-        eff_vf = (
-            self._vf_state
-            if self._vf_state is not None
-            else context.current_vf
-        )
-        eff_d = (
-            self._d_state if self._d_state is not None else context.current_d
-        )
-        eff_pxa = (
-            self._pxa_state
-            if self._pxa_state is not None
-            else context.current_pxa
-        )
-        # AC-1: pX → PX and vP → VP forced promotions (SM-09-003)
-        eff_vf, eff_pxa = self._apply_ac1_promotions(eff_vf, eff_pxa)
-        return _EffectiveStates(vf=eff_vf, d=eff_d, pxa=eff_pxa)
-
     def _resolve_target(
         self, case_id: str
     ) -> tuple[VulnerabilityCase, str] | None:
@@ -358,7 +305,7 @@ class CreateParticipantStatusNode(
         self,
         case: VulnerabilityCase,
         context: ParticipantTransitionContext,
-        effective: _EffectiveStates,
+        effective: EffectiveStates,
         case_id: str,
     ) -> ParticipantStatus:
         """Return the ParticipantStatus snapshot for this write."""
@@ -444,7 +391,12 @@ class CreateParticipantStatusNode(
         if failure is not None:
             return failure
 
-        effective = self._effective_states(context)
+        effective = effective_states(
+            context,
+            vf_state=self._vf_state,
+            d_state=self._d_state,
+            pxa_state=self._pxa_state,
+        )
 
         status = self._build_status(case, context, effective, case_id)
         self._persist_status(dl, participant_id, status)
@@ -468,7 +420,7 @@ class CreateParticipantStatusNode(
     def _log_transitions(
         self,
         context: ParticipantTransitionContext,
-        effective: _EffectiveStates,
+        effective: EffectiveStates,
         case_id: str,
     ) -> None:
         """Emit narrative INFO lines for the dimensions this node advanced."""

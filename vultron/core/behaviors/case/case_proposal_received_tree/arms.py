@@ -33,6 +33,11 @@ from vultron.core.behaviors.act_transaction import (
     ActTransaction,
     RefusalActTransaction,
 )
+from vultron.core.behaviors.case.case_proposal_received_tree.registration import (
+    case_actor_registration,
+    owner_registration,
+    reporter_registration,
+)
 from vultron.core.behaviors.case.embargo_tree import (
     InitializeDefaultEmbargoNode,
 )
@@ -73,12 +78,9 @@ from vultron.core.behaviors.case.nodes.proposal_ledger import (
 from vultron.core.behaviors.case.nodes.proposal_participants import (
     AddCaseActorParticipantNode,
     AddOwnerParticipantNode,
-    case_actor_registration,
-    owner_registration,
 )
 from vultron.core.behaviors.case.nodes.proposal_reporter import (
     AddReporterParticipantNode,
-    reporter_registration,
 )
 from vultron.core.models.case_proposal import ProposedCaseInputs
 from vultron.core.models.report import VulnerabilityReport
