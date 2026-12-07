@@ -1308,6 +1308,30 @@ def test_paused_replica_starts_an_adopted_revision_as_the_notice_states() -> (
     assert ended.start_time == accepted_at
 
 
+def test_paused_replica_refuses_to_adopt_a_revision_that_states_no_start() -> (
+    None
+):
+    """With no start to copy, the moment of acceptance is unknown: refused.
+
+    The replica's embargo state is left as it was (VP-05-003, #6985).
+    """
+    replica = _Replica(REMOVED)
+    before = replica.embargo_state()
+    unstarted = make(
+        as_EmbargoEvent,
+        id_=REVISION_ID,
+        context=CASE_ID,
+        start_time=None,
+        end_time=days_from_now(90),
+    )
+
+    result = replica.receive(_termination_of(unstarted, to=REMOVED))
+
+    assert result.disposition is HandlerDisposition.REFUSED
+    assert "states no start" in (result.reason or "")
+    assert replica.embargo_state() == before
+
+
 def _ended_revision(
     cause: TerminationCause, *, end_in_days: int, to: str = REMOVED
 ) -> as_Announce:
