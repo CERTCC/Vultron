@@ -1632,8 +1632,7 @@ groups:
       embargo still in force has not ended, so it has not met the goal, and its
       delta is a lower bound. Observed attacks are judged too, though the
       protocol only says they SHOULD end the embargo (VP-09-003): the
-      maintainer's answer on #6899, "Yes, keep A's 24h pass/fail" (ADR-0226 part
-      6).
+      maintainer's answer on #6899, "Yes, keep A's 24h pass/fail" (ADR-0226).
     verification: >-
       `test/measure/preferences/test_outlive.py::test_the_same_act_cascade_meets_the_goal`
       asserts this codebase's cascade is met,
