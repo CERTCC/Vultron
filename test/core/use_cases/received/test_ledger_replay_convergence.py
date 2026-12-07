@@ -649,6 +649,7 @@ def _reported_basis(
 
 
 @pytest.mark.spec("RSH-09-016")
+@pytest.mark.spec("RSH-09-018")
 @pytest.mark.spec("RSH-09-010")
 @pytest.mark.spec("SDO-03-004")
 @pytest.mark.spec("TB-06-007")

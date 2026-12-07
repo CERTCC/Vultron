@@ -112,7 +112,7 @@ def _exploit_public_basis() -> list[PublicStateBasis]:
 
     As the sender states it, the "who" is ``SENDER`` (SDO-03-012); on the
     case status the CASE_MANAGER adopts from it, the sender is named by
-    actor id (RSH-09-016, :meth:`PublicStateBasis.naming_sender`).
+    actor id (RSH-09-018, :meth:`PublicStateBasis.naming_sender`).
     """
     return [
         PublicStateBasis(
@@ -165,7 +165,7 @@ def _add_case_status(
 ) -> as_Add:
     """The CASE_MANAGER's ``Add(CaseStatus)`` recording *pxa* as the case's
     adopted public state, sent to a participant (RSH-04-001, RSH-04-005).
-    *basis* is the basis of the report it adopted (RSH-09-016)."""
+    *basis* is the basis of the report it adopted (RSH-09-018)."""
     return add_status_to_case_activity(
         case_status(pxa, number, basis),
         actor=case_actor().id_,

@@ -330,12 +330,12 @@ class ParticipantStatus(CoreObject):
     @model_validator(mode="after")
     def _basis_names_no_sender(self) -> ParticipantStatus:
         """Refuse an embedded basis naming this status's author as a
-        participant: the author states ``SENDER`` (SDO-03-012).
+        participant: the author states ``SENDER`` (SDO-03-016).
 
         The rule binds a participant's claim, so it is checked here, against
         the participant status's author, and not on ``CaseStatus``: a case
         status the CASE_MANAGER adopts may name the CASE_MANAGER itself
-        (RSH-09-016).
+        (RSH-09-018).
         """
         if self.case_status is None or self.attributed_to is None:
             return self

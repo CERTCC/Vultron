@@ -1177,7 +1177,7 @@ groups:
       one from any other sender. A participant reports public awareness, a public exploit
       or observed attacks in its own participant status instead. The case status carries the
       `publicStateBasis` of the report it adopted, as received, except that a basis whose
-      `madePublicBy` is `SENDER` names the reporter as a `PARTICIPANT` by actor id (RSH-09-016).
+      `madePublicBy` is `SENDER` names the reporter as a `PARTICIPANT` by actor id (RSH-09-018).
     seen_in: []
     example: add_public_awareness_to_case
   - anchor: exploit-public
@@ -1197,7 +1197,7 @@ groups:
       one from any other sender. A participant reports public awareness, a public exploit
       or observed attacks in its own participant status instead. The case status carries the
       `publicStateBasis` of the report it adopted, as received, except that a basis whose
-      `madePublicBy` is `SENDER` names the reporter as a `PARTICIPANT` by actor id (RSH-09-016).
+      `madePublicBy` is `SENDER` names the reporter as a `PARTICIPANT` by actor id (RSH-09-018).
     seen_in: []
     example: add_exploit_public_to_case
   - anchor: attacks-observed
@@ -1217,7 +1217,7 @@ groups:
       one from any other sender. A participant reports public awareness, a public exploit
       or observed attacks in its own participant status instead. The case status carries the
       `publicStateBasis` of the report it adopted, as received, except that a basis whose
-      `madePublicBy` is `SENDER` names the reporter as a `PARTICIPANT` by actor id (RSH-09-016).
+      `madePublicBy` is `SENDER` names the reporter as a `PARTICIPANT` by actor id (RSH-09-018).
     seen_in: []
     example: add_attacks_observed_to_case
   - anchor: vendor-awareness

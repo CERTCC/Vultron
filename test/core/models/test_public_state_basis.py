@@ -14,9 +14,9 @@
 
 A ``CaseStatus`` may carry one basis per raised flag: who made it public (P
 and X only), a ``summary`` and evidence as case references (SDO-03-011 to
-SDO-03-013).  The parse edge refuses a malformed basis (RSH-09-014), and a
+SDO-03-016).  The parse edge refuses a malformed basis (RSH-09-014), and a
 raised flag with no basis reads as made public by an unknown party
-(RSH-09-015).
+(RSH-09-015, RSH-09-017).
 """
 
 from typing import Any
@@ -99,7 +99,7 @@ def test_a_basis_is_optional() -> None:
     assert _status(CS_pxa.Pxa).public_state_basis == []
 
 
-@pytest.mark.spec("SDO-03-011")
+@pytest.mark.spec("SDO-03-014")
 def test_a_status_states_one_basis_per_flag() -> None:
     basis = PublicStateBasis(
         signal=ThreatSignal.P, made_public_by=MadePublicBy.OUTSIDE
@@ -108,7 +108,7 @@ def test_a_status_states_one_basis_per_flag() -> None:
         _status(CS_pxa.Pxa, basis, basis)
 
 
-@pytest.mark.spec("SDO-03-011")
+@pytest.mark.spec("SDO-03-014")
 @pytest.mark.parametrize(
     ("pxa", "signal"),
     [
@@ -133,7 +133,7 @@ def test_a_basis_for_p_or_x_states_who_made_it_public(
         PublicStateBasis(signal=signal)
 
 
-@pytest.mark.spec("SDO-03-012")
+@pytest.mark.spec("SDO-03-015")
 @pytest.mark.parametrize(
     "who",
     [MadePublicBy.SENDER, MadePublicBy.OUTSIDE, MadePublicBy.UNKNOWN],
@@ -147,7 +147,7 @@ def test_only_a_participant_basis_names_a_participant(
         )
 
 
-@pytest.mark.spec("SDO-03-012")
+@pytest.mark.spec("SDO-03-015")
 def test_a_participant_basis_names_the_participant() -> None:
     with pytest.raises(ValidationError, match="must name the participant"):
         PublicStateBasis(
@@ -155,7 +155,7 @@ def test_a_participant_basis_names_the_participant() -> None:
         )
 
 
-@pytest.mark.spec("SDO-03-012")
+@pytest.mark.spec("SDO-03-015")
 def test_a_participant_basis_names_it_by_a_normalised_actor_id() -> None:
     with pytest.raises(ValidationError, match="not normalised"):
         PublicStateBasis(
@@ -165,7 +165,7 @@ def test_a_participant_basis_names_it_by_a_normalised_actor_id() -> None:
         )
 
 
-@pytest.mark.spec("SDO-03-012")
+@pytest.mark.spec("SDO-03-016")
 def test_a_participant_status_basis_never_names_its_sender() -> None:
     case_status = _status(
         CS_pxa.Pxa,
@@ -225,7 +225,7 @@ def test_a_flag_the_status_does_not_raise_has_no_basis_to_read() -> None:
         _status(CS_pxa.Pxa).basis_for(ThreatSignal.X)
 
 
-@pytest.mark.spec("RSH-09-016")
+@pytest.mark.spec("RSH-09-018")
 def test_naming_the_sender_writes_it_as_a_named_participant() -> None:
     basis = PublicStateBasis(
         signal=ThreatSignal.P, made_public_by=MadePublicBy.SENDER
@@ -242,7 +242,7 @@ def test_naming_the_sender_writes_it_as_a_named_participant() -> None:
     assert outside.naming_sender(SENDER) is outside
 
 
-@pytest.mark.spec("RSH-09-016")
+@pytest.mark.spec("RSH-09-018")
 def test_naming_the_sender_refuses_an_unnormalised_actor_id() -> None:
     basis = PublicStateBasis(
         signal=ThreatSignal.P, made_public_by=MadePublicBy.SENDER
@@ -384,7 +384,7 @@ def test_the_parse_edge_refuses_a_malformed_basis(
         parse_activity(signed_body(body))
 
 
-@pytest.mark.spec("RSH-09-015")
+@pytest.mark.spec("RSH-09-017")
 def test_the_parse_edge_admits_a_raised_flag_with_no_basis() -> None:
     body = _add_body(CS_pxa.PXA, [])
     del body["object"]["caseStatus"]["publicStateBasis"]

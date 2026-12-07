@@ -37,21 +37,21 @@ This implementation's inbox refuses either one as an unrecognized activity and c
 
 ## Public-state basis
 
-A case status that raises `P`, `X` or `A` may say why, in its `publicStateBasis`: one basis for each flag it raises, and none for a flag it does not raise (SDO-03-011, [ADR-0226](../../adr/0226-how-an-embargo-ends-is-judged-by-what-made-it-end-and-a-public-state-claim-states-its-basis.md)).
+A case status that raises `P`, `X` or `A` may say why, in its `publicStateBasis`: one basis for each flag it raises, and none for a flag it does not raise (SDO-03-011, SDO-03-014, [ADR-0226](../../adr/0226-how-an-embargo-ends-is-judged-by-what-made-it-end-and-a-public-state-claim-states-its-basis.md)).
 Each basis has these fields:
 
 | Field | Meaning |
 |---|---|
 | `signal` | The flag it explains: `P`, `X` or `A`. |
 | `madePublicBy` | For `P` and `X` only, and required there: `SENDER`, `PARTICIPANT`, `OUTSIDE` or `UNKNOWN` (SDO-03-012). A basis for `A` has none, because attacks are observed, not published (SDO-03-013). |
-| `participant` | The actor id of the participant that made it public. Only a `PARTICIPANT` basis has one. In a participant status it never names that status's sender, who states `SENDER` instead. |
+| `participant` | The actor id of the participant that made it public. Only a `PARTICIPANT` basis has one (SDO-03-015). In a participant status it never names that status's sender, who states `SENDER` instead (SDO-03-016). |
 | `summary` | Optional. A human account the protocol does not read. |
 | `evidence` | Optional. Evidence links, each a `CaseReference` whose Link carries the CVE reference tags as its `rel`. |
 
 The receiver refuses a malformed basis at the parse edge (RSH-09-014).
-A raised flag with no basis reads as made public by an unknown party, and the status is not refused for it (RSH-09-015).
+A raised flag with no basis reads as made public by an unknown party, and the status is not refused for it (RSH-09-015, RSH-09-017).
 The CASE_MANAGER records the participant status with its basis as received.
-The case status it adopts from that report carries the same basis, except that `SENDER` becomes `PARTICIPANT` with the reporter's actor id, so the case status does not read as the CASE_MANAGER's own publication (RSH-09-016).
+The case status it adopts from that report carries the same basis, except that `SENDER` becomes `PARTICIPANT` with the reporter's actor id, so the case status does not read as the CASE_MANAGER's own publication (RSH-09-016, RSH-09-018).
 
 ```json
 "caseStatus": {

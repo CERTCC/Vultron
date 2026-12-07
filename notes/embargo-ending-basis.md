@@ -52,7 +52,7 @@ relevant_packages:
 The measures judge an embargo by what made it end (ADR-0226). A planned
 disclosure follows a normal end; a P, X or A that arrives while the embargo is
 active is a bad end, and the status that raised it says why. The status basis
-is built (SDO-03-011 to SDO-03-013, RSH-09-014 to RSH-09-016); the rest is not.
+is built (SDO-03-011 to SDO-03-016, RSH-09-014 to RSH-09-018); the rest is not.
 
 ## Rulings and Their Reasons
 
@@ -156,7 +156,7 @@ IDs are proposals; each Task takes the next free ID in the named group.
 
 ### The basis (status-dimension-objects, received-status-handling)
 
-- Now SDO-03-011 to SDO-03-013 and RSH-09-014 to RSH-09-016; the model is
+- Now SDO-03-011 to SDO-03-016 and RSH-09-014 to RSH-09-018; the model is
   `vultron/core/models/public_state_basis.py`. The parts below build on it.
 
 ### Lifting evidence (case-management, beside CM-34)

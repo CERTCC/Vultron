@@ -69,7 +69,7 @@ SIGNALS_MADE_PUBLIC: frozenset[ThreatSignal] = frozenset(
 
 
 class PublicStateBasis(ValidatedAssignmentMixin, BaseModel):
-    """Why a status raises one of P, X or A (SDO-03-011 to SDO-03-013).
+    """Why a status raises one of P, X or A (SDO-03-011 to SDO-03-016).
 
     ``made_public_by`` is required for P and X and absent for A.
     ``participant`` names, by actor id, the participant that made it public,
@@ -177,7 +177,7 @@ class PublicStateBasis(ValidatedAssignmentMixin, BaseModel):
 
         The CASE_MANAGER carries a received basis onto the case status it
         adopts, where it, not the reporter, is the sender, so "the sender"
-        becomes the reporter named by actor id (RSH-09-016).  Any other basis
+        becomes the reporter named by actor id (RSH-09-018).  Any other basis
         is returned unchanged.
 
         Raises:
@@ -204,8 +204,8 @@ def public_state_basis_violations(
     """Why *bases* cannot be stated by a status at *pxa* from *sender_id*.
 
     A status states at most one basis per flag, only for a flag it raises,
-    and a ``PARTICIPANT`` basis never names the sender (SDO-03-011,
-    SDO-03-012).  With no *sender_id* known the last rule is not checked.
+    and a ``PARTICIPANT`` basis never names the sender (SDO-03-014,
+    SDO-03-016).  With no *sender_id* known the last rule is not checked.
     Every fault is named (EH-07-001); an empty list means they fit.
     """
     faults: list[str] = []

@@ -187,7 +187,7 @@ class EmitCaseStatusUpdateNode(
        With ``adopts_reported_status``, the ``pxa`` also sets every P/X/A
        latch the adopted ``ParticipantStatus`` reports, clearing none
        (RSH-01-003), and carries the basis it states, "the sender" named
-       by actor id (RSH-09-016).  A snapshot whose EM and PXA equal the last committed
+       by actor id (RSH-09-018).  A snapshot whose EM and PXA equal the last committed
        status's is no change: the node returns ``SUCCESS`` having written
        nothing (CLP-07-013, ADR-0152).
     3. Builds the CASE_MANAGER's ``Add(CaseStatus)`` through the
@@ -276,7 +276,7 @@ class EmitCaseStatusUpdateNode(
 
         Carried as received, but "the sender" is written as the reporter's
         actor id, since the adopted status is the CASE_MANAGER's
-        (RSH-09-016).  The reporter is the received activity's sender, else
+        (RSH-09-018).  The reporter is the received activity's sender, else
         the status's author.
 
         Raises:

@@ -379,7 +379,7 @@ class TestEmitCaseStatusUpdateNode:
             )
         ]
 
-    @pytest.mark.spec("RSH-09-016")
+    @pytest.mark.spec("RSH-09-018")
     def test_the_adopted_status_names_the_received_sender(
         self, dl: SqliteDataLayer, case: VulnerabilityCase
     ) -> None:
@@ -392,7 +392,7 @@ class TestEmitCaseStatusUpdateNode:
         assert status == Status.SUCCESS
         assert self._adopted_basis(dl) == self._named(sender)
 
-    @pytest.mark.spec("RSH-09-016")
+    @pytest.mark.spec("RSH-09-018")
     def test_the_adopted_status_names_the_reports_author_as_the_sender(
         self, dl: SqliteDataLayer, case: VulnerabilityCase
     ) -> None:
@@ -402,7 +402,7 @@ class TestEmitCaseStatusUpdateNode:
         assert self._adopt_basis(dl, case, author) == Status.SUCCESS
         assert self._adopted_basis(dl) == self._named(author)
 
-    @pytest.mark.spec("RSH-09-016")
+    @pytest.mark.spec("RSH-09-018")
     def test_a_basis_naming_no_sender_is_carried_with_no_sender_known(
         self, dl: SqliteDataLayer, case: VulnerabilityCase
     ) -> None:
@@ -416,7 +416,7 @@ class TestEmitCaseStatusUpdateNode:
             )
         ]
 
-    @pytest.mark.spec("RSH-09-016")
+    @pytest.mark.spec("RSH-09-018")
     def test_a_sender_basis_with_no_sender_known_adopts_nothing(
         self, dl: SqliteDataLayer, case: VulnerabilityCase
     ) -> None:

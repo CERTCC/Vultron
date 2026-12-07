@@ -109,7 +109,7 @@ _CASE_PXA_NOTES = (
     "observed attacks in its own participant status instead. The case "
     "status carries the `publicStateBasis` of the report it adopted, as "
     "received, except that a basis whose `madePublicBy` is `SENDER` names "
-    "the reporter as a `PARTICIPANT` by actor id (RSH-09-016)."
+    "the reporter as a `PARTICIPANT` by actor id (RSH-09-018)."
 )
 
 

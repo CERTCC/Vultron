@@ -67,12 +67,12 @@ class CaseStatus(CoreObject):
 
     ``public_state_basis`` says why the status raises P, X or A: at most one
     :class:`PublicStateBasis` per raised flag, and never one for a flag it
-    does not raise (SDO-03-011).  A raised flag with none reads as made
+    does not raise (SDO-03-014).  A raised flag with none reads as made
     public by an unknown party (:meth:`basis_for`, RSH-09-015).  That a
     basis never names its sender is checked on the ``ParticipantStatus``
-    that sends the claim (SDO-03-012): a case status the CASE_MANAGER adopts
+    that sends the claim (SDO-03-016): a case status the CASE_MANAGER adopts
     carries the reporter's basis, which may name the CASE_MANAGER itself
-    (RSH-09-016).
+    (RSH-09-018).
     """
 
     type_: Literal["CaseStatus"] = Field(
@@ -134,7 +134,7 @@ class CaseStatus(CoreObject):
     )
 
     # Optional: a raised flag with no basis reads as unknown, so a peer that
-    # sends none is not refused (RSH-09-015, ADR-0226).
+    # sends none is not refused (RSH-09-017, ADR-0226).
     public_state_basis: list[PublicStateBasis] = Field(
         default_factory=list,
         json_schema_extra=vultron_property(
@@ -159,7 +159,7 @@ class CaseStatus(CoreObject):
 
     @model_validator(mode="after")
     def _basis_fits_the_status(self) -> CaseStatus:
-        """Refuse a basis this status cannot state (SDO-03-011).
+        """Refuse a basis this status cannot state (SDO-03-014).
 
         One per flag, and only for a flag ``pxa`` raises.  Every fault is
         named (EH-07-001).
