@@ -236,14 +236,20 @@ keyword argument, never `X | None` (HP-01-046, ARCH-10-001, #4187). A committed
 entry that is never announced breaks SYNC-02-003, so the port must reach every
 commit; the type makes pyright refuse a construction that leaves it out.
 
-**Rule**: a node that sends through the port declares `SYNC_PORT_INPUT`
-(required) and reads it with `read_sync_port()` in `initialise()`
-(BTND-03-011). No node checks for the port by hand; a hand-built tree without
-it raises `NoDataAvailable`, an internal error.
-A node that only hands the port on to a nested commit
-(`CommitCaseLedgerEntryNode`, the embargo relays, `commit_emitted_activity`)
-reads it as optional: the nested `BTBridge` inherits the tree's port, and the
-fan-out node inside that commit is the one that requires it.
+**Rule**: when a node sends through the sync port, declare `SYNC_PORT_INPUT`
+(required) and read the port with `read_sync_port()` in `initialise()`
+(BTND-03-011). Do not check for the port by hand. A run without it then raises
+`NoDataAvailable` when the node starts, and `BTBridge` reports an internal error;
+a hand-written check is a second place to skip the send and report success
+(BT-14-001).
+
+**Rule**: when a node only hands the port on to a nested commit's `BTBridge`
+(`CommitCaseLedgerEntryNode`, the embargo relays, `commit_emitted_activity`,
+`copy_commit`), declare the input optional and pass the value on unchanged. Do
+not branch on it. The fan-out node inside the nested commit requires the port,
+so a commit that sends still fails fast. A required read here fails a tree that
+sends nothing for want of a port it never uses (a reinvite with no trigger
+port, #4187).
 
 - The inbox dispatcher gives every semantic the port via
   `with_received_baseline_ports()` (`inbox_port_factories.py`).

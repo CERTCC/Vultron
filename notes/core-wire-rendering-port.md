@@ -70,10 +70,12 @@ A driven port, per ARCH-01-004 and the `SyncActivityPort` precedent.
   `alias_generator=to_camel`, `@context` from its `by_alias` serializer, in
   exactly one place (VM-10).
 - **Injection**: `BTBridge(wire_render_port=...)` publishes it to the blackboard,
-  as `sync_port` is. A node that renders declares `WIRE_RENDER_PORT_INPUT`
-  (required) and reads it with `read_wire_render_port()` in `initialise()`
-  (BTND-03-011); it never checks for
-  the port by hand (`helpers/ports_base.py`, #4187).
+  as `sync_port` is. When a node renders, declare `WIRE_RENDER_PORT_INPUT`
+  (required) and read the port with `read_wire_render_port()` in
+  `initialise()` (BTND-03-011). Do not check for the port by hand: a run
+  without it raises `NoDataAvailable` when the node starts, which `BTBridge`
+  reports as an internal error, never a fallback (`helpers/ports_base.py`,
+  #4187).
 - **Reach**: every received use case gets the port, because a received tree may
   write and commit records the CASE_MANAGER authors (CLP-07-013). The inbox
   dispatcher wraps each port factory with `with_received_baseline_ports()`
