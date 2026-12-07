@@ -117,6 +117,23 @@ def case_object(*, stored: bool = False) -> as_VulnerabilityCase:
     )
 
 
+def _seated_case(
+    dl: SqliteDataLayer, member_roles: list[CVDRole]
+) -> as_VulnerabilityCase:
+    """The stored case, seating the CASE_MANAGER, the Case Owner and the
+    member with *member_roles* in *dl*.
+
+    :class:`Admission` and :func:`replica` both seat their case here, so the
+    CASE_MANAGER's store and a participant's replica hold the same roster.
+    The case itself is not yet created in *dl*: the caller adds to it first.
+    """
+    case = case_object(stored=True)
+    seed_case_manager_participant(dl, case, MANAGER_ID)
+    seed_case_owner_participant(dl, case, OWNER_ID)
+    seed_case_participant(dl, case, MEMBER_ID, member_roles)
+    return case
+
+
 @dataclass
 class Admission:
     """The CASE_MANAGER's store for one case, and the messages it receives.
@@ -138,10 +155,7 @@ class Admission:
         self.dl = SqliteDataLayer(
             fresh_memory_url("admission"), actor_id=MANAGER_ID
         )
-        case = case_object(stored=True)
-        seed_case_manager_participant(self.dl, case, MANAGER_ID)
-        seed_case_owner_participant(self.dl, case, OWNER_ID)
-        seed_case_participant(self.dl, case, MEMBER_ID, self.member_roles)
+        case = _seated_case(self.dl, self.member_roles)
         if self.embargoed:
             embargo = make(
                 as_EmbargoEvent,
@@ -332,15 +346,12 @@ def replica(actor_id: str, member_roles: list[CVDRole]) -> SqliteDataLayer:
     """*actor_id*'s own store, holding its replica of the case.
 
     The replica seats the CASE_MANAGER, the Case Owner and the member with
-    *member_roles*, as :class:`Admission` does; *actor_id* is one of them.
+    *member_roles*, seated as :class:`Admission` seats them; *actor_id* is
+    one of them.
     A trigger run on it is that actor's send (PCR-08-001).
     """
     dl = SqliteDataLayer(fresh_memory_url("replica"), actor_id=actor_id)
     for known in (MANAGER_ID, OWNER_ID, MEMBER_ID):
         dl.create(make(as_Service, id_=known, name=known))
-    case = case_object(stored=True)
-    seed_case_manager_participant(dl, case, MANAGER_ID)
-    seed_case_owner_participant(dl, case, OWNER_ID)
-    seed_case_participant(dl, case, MEMBER_ID, member_roles)
-    dl.create(case)
+    dl.create(_seated_case(dl, member_roles))
     return dl

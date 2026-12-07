@@ -198,13 +198,17 @@ def _admitted_coordinator(path: str) -> CaseParticipant:
 @pytest.mark.parametrize(
     "path",
     [
-        pytest.param("owner-invite", id="owner-invite"),
         # CM-20-002: the suggested Coordinator the Case Owner approves.
         pytest.param(
-            "approved-suggestion",
-            id="approved-suggestion",
-            marks=pytest.mark.spec("CM-20-002"),
-        ),
+            path,
+            id=path,
+            marks=(
+                pytest.mark.spec("CM-20-002")
+                if path == "approved-suggestion"
+                else ()
+            ),
+        )
+        for path in ADMISSION_PATHS
     ],
 )
 def test_a_coordinator_admitted_as_a_participant_is_a_coordinator_only(
