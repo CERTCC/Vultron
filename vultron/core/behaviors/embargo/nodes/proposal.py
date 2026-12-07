@@ -101,20 +101,21 @@ class IndexReceivedEmbargoProposalNode(DataLayerActionWithPorts):
         if (f := self._require_datalayer()) is not None:
             return f
         assert self.datalayer is not None
-        try:
-            indexed = record_embargo_proposal_index(
-                self.datalayer,
-                self._case_id,
-                self._embargo_id,
-                self._invite_id,
-            )
-        except VultronNotFoundError:
+        if self._resolve_case_replica(self._case_id) is None:
+            # The Invite names the case; a replica that does not hold it
+            # skips (Regime 2, ADR-0087).
             self.feedback_message = (
                 f"case '{self._case_id}' not held here — proposal"
                 f" '{self._invite_id}' not indexed"
             )
             self.logger.info("%s: %s", self.name, self.feedback_message)
             return Status.SUCCESS
+        indexed = record_embargo_proposal_index(
+            self.datalayer,
+            self._case_id,
+            self._embargo_id,
+            self._invite_id,
+        )
         self.feedback_message = (
             f"Indexed proposal '{self._invite_id}' for embargo"
             f" '{self._embargo_id}' on case '{self._case_id}'"
@@ -284,8 +285,9 @@ class RecordParticipantAcceptanceNode(_RecordParticipantAnswerNode):
         try:
             self._record(self.answering_actor_id)
         except (VultronNotFoundError, VultronEntryRefusedError) as exc:
-            # The case itself is missing, or it changed under the decision:
-            # consent reads no embargo record (ADR-0122).
+            # The answer names an embargo record this store does not hold,
+            # or the case changed under the decision.  A missing case or
+            # consent row is our own fault and leaves the tree (#6922).
             self.feedback_message = str(exc)
             self.logger.warning("%s: %s", self.name, self.feedback_message)
             return Status.FAILURE

@@ -663,6 +663,8 @@ def _make_pxa_case(
     case.case_participants.append(manager.id_)
     case.actor_participant_index[coordinator_id] = manager.id_
     dl.create(case)
+    # Every participant holds a row for every register entry (ADR-0122).
+    write_consent_rows(dl, case)
     dl.create(embargo)
     dl.create(proposal)
     return case, embargo, proposal

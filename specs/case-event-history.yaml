@@ -8,8 +8,9 @@ description: >-
   ledger copy it reads, the fields of one event record, how each event is derived,
   the per-participant case-state sequences it projects, the data-gap labels it
   carries, and test requirements. The measures computed from the history are research
-  material and are not specified here. Each `verification:` field states the criterion
-  a test must meet; the implementation names the test that meets it.
+  material and are not specified here, except the path preferences of CEH-08. Each
+  `verification:` field states the criterion a test must meet; the implementation
+  names the test that meets it.
 scope:
 - prototype
 tags:
@@ -934,6 +935,53 @@ groups:
     relationships:
     - rel_type: depends_on
       spec_id: CM-23-002
+  - id: CEH-04-019
+    priority: MUST
+    kind: project
+    adr:
+    - ADR-0226
+    statement: >-
+      The layer MUST keep the first status that reports each public-state signal,
+      with its entry's log index and clocks and the embargo then in force. It
+      keeps that embargo's end time too. A status reports a signal when it is a
+      participant status whose case status raises the flag, or a case status that
+      raises it. The embargo in force is the one in force before the entry or, with
+      none, one that the entry starts.
+    rationale: >-
+      A participant's status is ledgered on receipt, while the case-level event is
+      stamped at adoption (CEH-03-012), which can wait for the Case Owner
+      (RSH-07-001). The outlive goal starts at the first report (maintainer on
+      #6899), so the history keeps it beside the events, not as one. A case created
+      already public starts its default embargo in the same entry.
+    verification: >-
+      `test/measure/history/test_derive.py::test_the_first_status_reporting_each_signal_is_kept`
+      asserts a participant's report before the adoption is kept with its clocks
+      and embargo, a later report adds nothing, and the history holds no event for
+      it;
+      `test/measure/preferences/test_outlive.py::test_a_case_created_public_with_its_default_embargo_is_read`
+      asserts an embargo the reporting entry starts is in force at the report.
+    relationships:
+    - rel_type: depends_on
+      spec_id: CEH-03-012
+  - id: CEH-04-020
+    priority: MUST
+    kind: project
+    adr:
+    - ADR-0226
+    statement: >-
+      The layer MUST report an unreadable public state in a participant status's
+      case status as an unreadable entry.
+    rationale: >-
+      Nothing else reads a case status embedded in a participant status, so a
+      dropped spelling would move the first report to a later status with no trace
+      (EH-07-001).
+    verification: >-
+      `test/measure/history/test_derive.py::test_an_unreadable_reported_public_state_reports_nothing`
+      asserts the unreadable spelling reports no signal, is an unreadable entry,
+      and that a later status becomes the first report.
+    relationships:
+    - rel_type: refines
+      spec_id: CEH-04-019
 - id: CEH-05
   title: Per-Participant Case-State Sequences
   specs:
@@ -1536,3 +1584,134 @@ groups:
     verification: >-
       `test/measure/history/test_intervals.py::test_the_query_takes_no_limit_and_returns_no_verdict`
       asserts the query takes no limit and its result carries no verdict.
+- id: CEH-08
+  title: Path Preferences
+  specs:
+  - id: CEH-08-001
+    priority: MUST
+    kind: project
+    adr:
+    - ADR-0226
+    statement: >-
+      For each signal whose first report found an embargo in force, the path
+      preferences MUST record the delta from that report to the embargo's exit.
+      Both ends are commit stamps. The exit is the first, at or after the report, of that
+      embargo or of the revision that last replaced it. With no exit the delta
+      runs to the case's close, cut off, or to the last entry, open. An embargo
+      that starts after the first report is not read.
+    rationale: >-
+      The teardown rule is instantaneous logic (VP-09-001), but adoption waits for
+      the Case Owner by default (RSH-07-001), so the goal is read from the ledger as
+      it happened. The maintainer settled the start on #6899: the commit stamp of
+      the first status that reports the signal, since a record that a message
+      arrived is not held back. Commit stamps share one clock (CLP-14-003).
+    verification: >-
+      `test/measure/preferences/test_outlive.py::test_the_allowance_starts_at_the_first_report_not_the_adoption`
+      asserts the delta starts at the first report;
+      `test/measure/preferences/test_outlive.py::test_a_revision_continues_the_embargo_to_its_own_exit`
+      that a revision's exit ends it;
+      `test/measure/preferences/test_outlive.py::test_an_exit_of_a_replaced_embargo_is_not_its_end`
+      that an exit of a replaced embargo does not;
+      `test/measure/preferences/test_outlive.py::test_a_close_with_the_embargo_in_force_cuts_the_reading_off`
+      the cut-off form; and
+      `test/measure/preferences/test_outlive.py::test_a_signal_with_no_embargo_in_force_has_no_reading`
+      that an embargo starting after the report is not read.
+    relationships:
+    - rel_type: depends_on
+      spec_id: CEH-04-019
+  - id: CEH-08-005
+    priority: MUST
+    kind: project
+    adr:
+    - ADR-0226
+    statement: >-
+      Each reading, of public awareness, a public exploit or observed attacks, MUST
+      be met only when the embargo's exit is recorded within the allowance.
+    rationale: >-
+      A small gap between the signal and the end is close enough (ADR-0226). An
+      embargo still in force has not ended, so it has not met the goal, and its
+      delta is a lower bound. Observed attacks are judged too, though the
+      protocol only says they SHOULD end the embargo (VP-09-003): the
+      maintainer's answer on #6899, "Yes, keep A's 24h pass/fail" (ADR-0226).
+    verification: >-
+      `test/measure/preferences/test_outlive.py::test_the_same_act_cascade_meets_the_goal`
+      asserts this codebase's cascade is met,
+      `test/measure/preferences/test_outlive.py::test_an_embargo_ended_more_than_a_day_after_p_does_not_meet_it`
+      that an exit more than 24 hours after P is not, and
+      `test/measure/preferences/test_outlive.py::test_an_embargo_still_in_force_at_the_ledgers_end_does_not_meet_it`
+      that an embargo still in force at the ledger's end is not, and
+      `test/measure/preferences/test_outlive.py::test_an_exit_exactly_at_the_allowance_meets_it`
+      that an exit exactly at the allowance is met and one a microsecond later
+      is not;
+      `test/measure/preferences/test_outlive.py::test_attacks_are_judged_like_p_and_x_beside_the_time_left`
+      asserts an attacks reading carries the allowance and is met, and
+      `test/measure/preferences/test_outlive.py::test_attacks_kept_more_than_a_day_do_not_meet_the_goal`
+      that an attacks reading whose exit comes more than 24 hours later is not.
+    relationships:
+    - rel_type: refines
+      spec_id: CEH-08-001
+  - id: CEH-08-002
+    priority: MUST
+    kind: project
+    adr:
+    - ADR-0226
+    statement: >-
+      The allowance MUST be one named parameter whose protocol default is 24
+      hours.
+    rationale: >-
+      One named parameter lets a caller pass another value, so the allowance can be
+      made configurable without a second definition.
+    verification: >-
+      `test/measure/preferences/test_outlive.py::test_the_allowance_is_one_named_24_hour_default`
+      asserts the default is 24 hours and that a negative allowance is refused;
+      `test/measure/preferences/test_outlive.py::test_the_allowance_starts_at_the_first_report_not_the_adoption`
+      asserts a smaller allowance passed in changes the verdict.
+    relationships:
+    - rel_type: refines
+      spec_id: CEH-08-005
+  - id: CEH-08-003
+    priority: MUST_NOT
+    kind: project
+    adr:
+    - ADR-0226
+    statement: >-
+      The outlive goal MUST NOT be read through the chance walk's folded step, which
+      ends an embargo at a threat signal at once.
+    rationale: >-
+      This codebase's CASE_MANAGER ends the embargo in the act that adopts the
+      signal, so the walk folds the two into one step. A log from an
+      implementation that waits would read as an immediate end through the fold.
+    verification: >-
+      `test/measure/preferences/test_outlive.py::test_the_same_act_cascade_meets_the_goal`
+      asserts the delta is the distance between the report's and the exit's
+      commit stamps, and
+      `test/measure/preferences/test_outlive.py::test_an_embargo_ended_more_than_a_day_after_p_does_not_meet_it`
+      that a later exit is not met.
+    relationships:
+    - rel_type: refines
+      spec_id: CEH-08-001
+  - id: CEH-08-004
+    priority: MUST
+    kind: project
+    adr:
+    - ADR-0226
+    statement: >-
+      Each outlive reading MUST record the time the embargo had left at the first
+      report and the delta as a share of it.
+    rationale: >-
+      The maintainer's answer on #6899: "the question we're trying to answer is
+      'was the embargo meaningfully shortened by the discovery of attacks
+      occurring?'" Keeping an embargo three months after attacks is worse than a
+      few days, so the delta reads against the time left.
+    verification: >-
+      `test/measure/preferences/test_outlive.py::test_attacks_are_judged_like_p_and_x_beside_the_time_left`
+      asserts an attacks reading carries the time left and the share;
+      `test/measure/preferences/test_outlive.py::test_p_and_x_carry_the_time_left_beside_their_verdict`
+      asserts a public-awareness reading carries both;
+      `test/measure/preferences/test_outlive.py::test_no_time_left_gives_no_share`
+      asserts no share when the end time had passed; and
+      `test/measure/preferences/test_outlive.py::test_no_end_time_stated_gives_no_time_left_and_no_share`
+      no time left and no share when no end time is stated.
+    relationships:
+    - rel_type: extends
+      spec_id: CEH-08-001

@@ -1096,7 +1096,8 @@ def check_status_entries_record_changes(
     and times, records a change that changes nothing, which is not committed
     (CLP-07-013, ADR-0152; #5123).  A ``CaseStatus`` label must name its own
     states (#5124).  ``ParticipantStatus`` repeats are not checked here: a
-    same-state confirmation is valid on any run (BTND-10-001, CSB-16-001).
+    same-state confirmation is valid on any run (BTND-10-001, CSB-16-001),
+    except a restated ``RM.CLOSED``, which the write refuses (CM-04-007).
     Read from the authoritative log; every replica holds a prefix of it.
 
     Returns one violation string per faulty entry.

@@ -36,7 +36,6 @@ from py_trees.common import Status
 
 from vultron.core.behaviors.case.nodes.vfd_role_guards import (
     ActorNotInCaseError,
-    ParticipantRecordUnreadableError,
     _read_indexed_participant,
     _resolve_actor_roles,
 )
@@ -76,14 +75,14 @@ def on_behalf_required_roles(
 class _OnBehalfGuardNode(DataLayerConditionWithPorts):
     """Shared refusal frame for the on-behalf guards."""
 
-    def _refuse(self, message: str, level: int = logging.WARNING) -> Status:
+    def _refuse(self, message: str) -> Status:
         """Record *message* as the failure reason, log it, return FAILURE.
 
-        A policy refusal logs at WARNING; a broken store passes
-        ``logging.ERROR``.
+        A policy refusal logs at WARNING.  A broken store is no refusal: it
+        raises past the guard as an internal error (#6922).
         """
         self.feedback_message = message
-        self.logger.log(level, "%s: %s", self.name, message)
+        self.logger.warning("%s: %s", self.name, message)
         return Status.FAILURE
 
 
@@ -153,7 +152,9 @@ class CheckOnBehalfTargetIsParticipantNode(_OnBehalfGuardNode):
       ``DEPLOYER`` for ``d→D`` (PRM-06-004).  Every missing role is named
       (EH-07-001).
 
-    Returns ``SUCCESS`` otherwise.
+    Returns ``SUCCESS`` otherwise.  An indexed participant record that
+    cannot be read raises ``ParticipantRecordUnreadableError``: this actor's
+    own store is broken, which is an internal error, not a refusal (#6922).
     """
 
     def __init__(
@@ -192,13 +193,6 @@ class CheckOnBehalfTargetIsParticipantNode(_OnBehalfGuardNode):
                 f" participant in case '{self._case_id}' — an on-behalf"
                 f" status assertion never creates a participant; invite the"
                 f" actor to the case first (PRM-06-006, ADR-0121)"
-            )
-        except ParticipantRecordUnreadableError as exc:
-            return self._refuse(
-                f"On-behalf target '{self._target_actor_id}' is indexed in"
-                f" case '{self._case_id}' but its participant record"
-                f" '{exc.resource_id}' could not be read",
-                level=logging.ERROR,
             )
 
         missing = [

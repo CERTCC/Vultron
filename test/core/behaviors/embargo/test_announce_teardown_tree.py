@@ -93,6 +93,22 @@ def _carried(case: VulnerabilityCase, embargo_id: str) -> EmbargoEvent:
     return _terminated(held)
 
 
+def _teardown_tree(
+    case: VulnerabilityCase, embargo_id: str
+) -> py_trees.behaviour.Behaviour:
+    """The CASE_MANAGER's received-termination tree for *embargo_id*, an early
+    end for an ``OTHER`` cause."""
+    return terminate_embargo_on_case_tree(
+        sender_rule=_REMOVE_RULE,
+        case_id=case.id_,
+        embargo_id=embargo_id,
+        termination=EmbargoTermination.other(),
+        embargo=_carried(case, embargo_id),
+        sender_actor_id=CASE_MANAGER_ACTOR,
+        terminated_at=None,
+    )
+
+
 def _make_factory(
     announce_id: str = "https://example.org/activities/ann1",
 ) -> MagicMock:
@@ -163,15 +179,7 @@ class TestTerminateEmbargoOnCaseTreeAnnounce:
         dl.create(embargo)
         factory = _make_factory()
 
-        tree = terminate_embargo_on_case_tree(
-            sender_rule=_REMOVE_RULE,
-            case_id=case.id_,
-            embargo_id=embargo.id_,
-            termination=EmbargoTermination.other(),
-            embargo=_carried(case, embargo.id_),
-            sender_actor_id=CASE_MANAGER_ACTOR,
-            terminated_at=None,
-        )
+        tree = _teardown_tree(case, embargo.id_)
         bridge = BTBridge(
             datalayer=dl,
             trigger_activity=factory,
@@ -212,15 +220,7 @@ class TestTerminateEmbargoOnCaseTreeAnnounce:
         case, _, dl = make_case_with_manager("atrt1c", em_state=EM.ACTIVE)
         embargo_id = cast(str, case.active_embargo_id)
         dl.create(make_case_and_embargo("atrt1c")[1])
-        tree = terminate_embargo_on_case_tree(
-            sender_rule=_REMOVE_RULE,
-            case_id=case.id_,
-            embargo_id=embargo_id,
-            termination=EmbargoTermination.other(),
-            embargo=_carried(case, embargo_id),
-            sender_actor_id=CASE_MANAGER_ACTOR,
-            terminated_at=None,
-        )
+        tree = _teardown_tree(case, embargo_id)
         bridge = BTBridge(
             datalayer=dl,
             trigger_activity=_make_factory(),
@@ -260,15 +260,7 @@ class TestTerminateEmbargoOnCaseTreeAnnounce:
         assert case.proposed_embargo_ids == [embargo.id_]
         factory = _make_factory()
 
-        tree = terminate_embargo_on_case_tree(
-            sender_rule=_REMOVE_RULE,
-            case_id=case.id_,
-            embargo_id=embargo.id_,
-            termination=EmbargoTermination.other(),
-            embargo=_carried(case, embargo.id_),
-            sender_actor_id=CASE_MANAGER_ACTOR,
-            terminated_at=None,
-        )
+        tree = _teardown_tree(case, embargo.id_)
         bridge = BTBridge(
             datalayer=dl,
             trigger_activity=factory,
@@ -301,15 +293,7 @@ class TestTerminateEmbargoOnCaseTreeAnnounce:
         _, embargo = make_case_and_embargo("atrt3")
         dl.create(embargo)
 
-        tree = terminate_embargo_on_case_tree(
-            sender_rule=_REMOVE_RULE,
-            case_id=case.id_,
-            embargo_id=embargo.id_,
-            termination=EmbargoTermination.other(),
-            embargo=_carried(case, embargo.id_),
-            sender_actor_id=CASE_MANAGER_ACTOR,
-            terminated_at=None,
-        )
+        tree = _teardown_tree(case, embargo.id_)
         bridge = BTBridge(
             datalayer=dl,
             wire_render_port=As2WireRenderAdapter(),
@@ -351,15 +335,7 @@ class TestEmbargoTerminationAnnouncedOnlyByTheCaseManager:
                 wire_render_port=As2WireRenderAdapter(),
                 sync_port=SyncActivityAdapter(dl),
             ),
-            tree=terminate_embargo_on_case_tree(
-                sender_rule=_REMOVE_RULE,
-                case_id=case.id_,
-                embargo_id=embargo.id_,
-                termination=EmbargoTermination.other(),
-                embargo=_carried(case, embargo.id_),
-                sender_actor_id=CASE_MANAGER_ACTOR,
-                terminated_at=None,
-            ),
+            tree=_teardown_tree(case, embargo.id_),
             actor_id=executing_actor,
             activity=_make_termination_event(
                 case,
@@ -441,15 +417,7 @@ class TestEmbargoTerminationTeardownFailuresSurface:
         dl.create(embargo)
         factory = _make_factory()
 
-        tree = terminate_embargo_on_case_tree(
-            sender_rule=_REMOVE_RULE,
-            case_id=case.id_,
-            embargo_id=embargo.id_,
-            termination=EmbargoTermination.other(),
-            embargo=_carried(case, embargo.id_),
-            sender_actor_id=CASE_MANAGER_ACTOR,
-            terminated_at=None,
-        )
+        tree = _teardown_tree(case, embargo.id_)
         bridge = BTBridge(
             datalayer=dl,
             trigger_activity=factory,
@@ -477,15 +445,7 @@ class TestEmbargoTerminationTeardownFailuresSurface:
         dl.create(embargo)
         factory = _make_factory()
 
-        tree = terminate_embargo_on_case_tree(
-            sender_rule=_REMOVE_RULE,
-            case_id=case.id_,
-            embargo_id=embargo.id_,
-            termination=EmbargoTermination.other(),
-            embargo=_carried(case, embargo.id_),
-            sender_actor_id=CASE_MANAGER_ACTOR,
-            terminated_at=None,
-        )
+        tree = _teardown_tree(case, embargo.id_)
         bridge = BTBridge(
             datalayer=dl,
             trigger_activity=factory,

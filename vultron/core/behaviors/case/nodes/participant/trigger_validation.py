@@ -129,7 +129,8 @@ class ValidateTriggerTransitionsNode(DataLayerCondition):
     itself.  In summary:
 
     - ``None`` target → that dimension asserts nothing and is skipped (AC-5).
-    - ``target == current`` → same-state confirmation, always valid (AC-4).
+    - ``target == current`` → same-state confirmation, valid (AC-4), except
+      a restated ``RM.CLOSED``, which is refused as terminal (CM-04-007).
     - An illegal adjacent step in RM, VF, D or PXA (AC-1/2/3).
     - The VENDOR gate on the vendor path and the DEPLOYER gate on the deployer
       path (CSB-15-001, CSB-15-002, ADR-0075).

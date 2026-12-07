@@ -1,10 +1,9 @@
 ---
 status: accepted-provisional
 status_override: >-
-  Revision 4 edited in place while the ADR was days old and had no dependents but
-  this change (maintainer, PR #7046, 2026-12-07): the teardown names its cause in
-  the termination Update's inReplyTo, and the termination carries no caused-by
-  field.
+  Revision 4 edited in place while the ADR was days old (maintainer, PR #7046,
+  2026-12-07): the teardown names its cause in the termination Update's
+  inReplyTo, and the termination carries no caused-by field.
 date: 2026-12-03
 created: 2026-12-03
 updated: 2026-12-07

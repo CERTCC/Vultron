@@ -33,7 +33,7 @@ from typing import Any
 
 from pydantic import ValidationError
 
-from vultron.errors import VultronActivityConstructionError
+from vultron.errors import VultronActivityConstructionError, VultronError
 
 logger = logging.getLogger(__name__)
 
@@ -43,24 +43,31 @@ def guarded_build[T](
     build: Callable[[], T],
     *,
     also: tuple[type[Exception], ...] = (),
+    error: type[VultronError] = VultronActivityConstructionError,
 ) -> T:
     """Return ``build()``, reporting its validation failure for *label*.
 
     For a part of an activity that is not itself an activity (a
-    ``LedgerPosition``); an activity is built by :func:`build_activity`.
+    ``LedgerPosition``, or a received body an outbound activity embeds); an
+    activity is built by :func:`build_activity`.
+
+    Args:
+        error: The class raised for the failure.  The default is internal:
+            the arguments are this actor's own.  Pass
+            ``VultronUnembeddableActivityError`` when *build* rebuilds a
+            received body, whose failure is the sender's (#6922).
 
     Raises:
         VultronActivityConstructionError: When *build* raises
-            ``ValidationError`` or one of *also*.
+            ``ValidationError`` or one of *also*, unless *error* names
+            another class.
     """
     caught: tuple[type[Exception], ...] = (ValidationError, *also)
     try:
         return build()
     except caught as exc:
         logger.warning("%s: invalid arguments: %s", label, exc)
-        raise VultronActivityConstructionError(
-            f"{label}: invalid arguments"
-        ) from exc
+        raise error(f"{label}: invalid arguments") from exc
 
 
 def build_activity[A](

@@ -41,10 +41,16 @@ def test_classification_matches_the_shared_table(
 
 @pytest.mark.spec("RSH-06-006")
 @pytest.mark.spec("BTND-10-003")
+@pytest.mark.spec("CM-04-007")
 @pytest.mark.parametrize("case", all_cases())
-def test_declaration_rule_refuses_exactly_the_regressions(
+def test_declaration_rule_refuses_the_regressions_and_a_restated_close(
     case: RMDeclarationCase,
 ) -> None:
+    """The write refuses what the rule classifies as a regression, and also
+    a restated ``CLOSED``: the rule calls that a confirmation, but ``CLOSED``
+    is terminal before any same-state shortcut at the write (CM-04-007), so a
+    closed participant's repeat close records nothing (CM-04-011)."""
+    restated_close = case.current is RM.CLOSED and case.declared is RM.CLOSED
     violations = participant_transition_violations(
         current_rm=case.current,
         current_vf=None,
@@ -54,7 +60,7 @@ def test_declaration_rule_refuses_exactly_the_regressions(
         rm_rule=RMRule.DECLARATION,
     )
     rm_violations = [v for v in violations if "rm" in v.dimensions]
-    assert bool(rm_violations) is (not case.accepted)
+    assert bool(rm_violations) is (not case.accepted or restated_close)
 
 
 @pytest.mark.spec("CSB-16-001")

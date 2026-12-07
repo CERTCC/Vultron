@@ -47,7 +47,7 @@ from vultron.core.services.participant_suggestion import (
     suggestion_context,
 )
 from vultron.enums import CVDRole
-from vultron.errors import VultronNotFoundError
+from vultron.errors import VultronOwnRecordMissingError
 
 _OWNER = "https://example.org/actors/owner"
 _VENDOR = "https://example.org/actors/vendor"
@@ -189,9 +189,9 @@ def test_a_reference_the_store_lacks_is_refused(
         missing,
     )
     port = _RecordingPort([])
-    with pytest.raises(VultronNotFoundError, match=missing):
+    with pytest.raises(VultronOwnRecordMissingError, match=missing):
         suggestion_context(case, dl)
-    with pytest.raises(VultronNotFoundError):
+    with pytest.raises(VultronOwnRecordMissingError):
         suggest_case_participants(case, port, dl)
     assert port.asked == []
 

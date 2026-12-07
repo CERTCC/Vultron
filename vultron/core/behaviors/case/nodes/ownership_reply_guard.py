@@ -48,7 +48,11 @@ from vultron.core.participants.ownership_offer import (
 )
 from vultron.core.participants.recipients import why_may_not_act_on_case
 from vultron.core.ports.case_persistence import CasePersistence
-from vultron.errors import VultronBTInternalError, VultronNotFoundError
+from vultron.errors import (
+    VultronBTInternalError,
+    VultronNotFoundError,
+    VultronOwnRecordMissingError,
+)
 
 
 class OfferParty(Enum):
@@ -82,11 +86,12 @@ def _named_offer(
     """The Offer a reply names, as the CASE_MANAGER recorded it.
 
     Raises:
-        VultronNotFoundError: The reply names no Offer, or the CASE_MANAGER
-            recorded no such Offer.
+        VultronOwnRecordMissingError: The reply names no Offer, though a guard found
+            it (#6922).
+        VultronNotFoundError: The CASE_MANAGER recorded no such Offer.
     """
     if offer_id is None:
-        raise VultronNotFoundError(
+        raise VultronOwnRecordMissingError(
             "ownership-transfer Offer", f"None (case '{case_id}')"
         )
     return recorded_ownership_offer(datalayer, case_id, offer_id)

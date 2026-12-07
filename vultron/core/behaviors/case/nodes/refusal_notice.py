@@ -84,7 +84,7 @@ from vultron.core.behaviors.helpers.emit import _EmitSingleActivityBase
 from vultron.core.models.events.base import VultronEvent
 from vultron.core.models.refusal_wording import without_refusal_group
 from vultron.core.services.received_activity import held_received_body
-from vultron.errors import VultronActivityConstructionError, VultronWiringError
+from vultron.errors import VultronWiringError
 from vultron.primitives import NonEmptyString
 
 __all__ = [
@@ -183,9 +183,11 @@ class EmitRefusalNoticeNode(CaseIdInputPortMixin, _EmitSingleActivityBase):
     Reads the received event from ``/activity`` and the refusing guard's
     reason from the enclosing
     :class:`~vultron.core.behaviors.case.nodes.refusal_stage.PreconditionGuardStage`.
-    Returns ``FAILURE`` when either is missing or the notice cannot be built;
-    the refusal stage logs that at WARNING and the delivery is still refused
-    for the guard's reason.
+    Returns ``FAILURE`` when either is missing or the refused body cannot be
+    embedded (``VultronUnembeddableActivityError``, #6922); the refusal stage
+    logs that at WARNING and the delivery is still refused for the guard's
+    reason.  A notice whose own arguments do not build is this actor's fault
+    and leaves the tree as an internal error.
 
     A diversion that refuses the delivery as part of its own answer, beside
     an act of the CASE_MANAGER's that a refusal effect may not make
@@ -201,11 +203,6 @@ class EmitRefusalNoticeNode(CaseIdInputPortMixin, _EmitSingleActivityBase):
         **DataLayerActionWithPorts.INPUT_PORTS,
         "activity": PortInformation(data_type=object, required=True),
     }
-
-    #: The refused body is the sender's, and one the refusal turned away may
-    #: not rebuild as the notice's inline activity: the notice then fails,
-    #: and the delivery is still refused for the guard's reason (CLP-10-022).
-    _EXPECTED_BUILD_ERRORS = (VultronActivityConstructionError,)
 
     @classmethod
     def _domain_port_remappings(cls) -> dict[str, str]:

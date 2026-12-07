@@ -3348,6 +3348,8 @@ class TestSvcOfferCaseParticipantRoleUseCase:
 
     @pytest.mark.spec("PCR-08-011")
     def test_raises_before_sending_when_no_case_manager_resolves(self) -> None:
+        """A held case with no CASE_MANAGER is our own fault (CM-02-014):
+        internal, not the client's 404 (#6922)."""
         actor, dl = _make_actor_dl("Vendor")
         target, _ = _make_actor_dl("Coordinator")
         case = make(
@@ -3358,7 +3360,9 @@ class TestSvcOfferCaseParticipantRoleUseCase:
         )
         dl.create(case)
 
-        with pytest.raises(VultronNotFoundError):
+        with pytest.raises(
+            VultronBTInternalError, match="names no CASE_MANAGER"
+        ):
             self._execute(actor, target, dl, case)
         assert dl.outbox_list() == []
 

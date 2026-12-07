@@ -53,7 +53,7 @@ from vultron.core.services.embargo_duration import (
     EmbargoDurationSource,
     InitialEmbargoDuration,
 )
-from vultron.errors import BtNodePreconditionError
+from vultron.errors import VultronOwnStateError
 
 logger = logging.getLogger(__name__)
 
@@ -76,13 +76,14 @@ def creation_revision_parties(
     attributed to it (EP-04-024), so both read it here.
 
     Raises:
-        BtNodePreconditionError: If *report_id* is missing, or the report
-            names no author.
+        VultronOwnStateError: If *report_id* is missing: the tree was built
+            for a revision with no report to name the reporter.
+        BtNodePreconditionError: If the report names no author.
         VultronNotFoundError: If no report is stored under *report_id*.
     """
     owner_id = case.attributed_to
     if not report_id:
-        raise BtNodePreconditionError(
+        raise VultronOwnStateError(
             "no report id, so the reporter cannot be resolved"
         )
     reporter_id = report_author_id(dl, report_id)
@@ -198,7 +199,7 @@ class ResolveCreationTimeRevisionNode(DataLayerActionWithPorts):
                 # The duration was compared but the event it was read from is
                 # missing: selecting nothing here would report SUCCESS for a
                 # revision that never happened (BT-HELPER-01).
-                raise BtNodePreconditionError(
+                raise VultronOwnStateError(
                     f"{self.name}: sender_proposed_embargo_duration is on the"
                     " blackboard but sender_proposed_embargo is not; the"
                     " losing proposal cannot be registered (EP-04-003)"
@@ -221,12 +222,9 @@ class ResolveCreationTimeRevisionNode(DataLayerActionWithPorts):
             self.logger.error("%s", self.feedback_message)
             return Status.FAILURE
 
-        try:
-            loser = self._losing_candidate(case_id, resolved)
-        except BtNodePreconditionError as exc:
-            self.feedback_message = str(exc)
-            self.logger.error("%s", self.feedback_message)  # noqa: TRY400  # ruff-baseline #3353
-            return Status.FAILURE
+        # A missing losing proposal is this run's own blackboard fault, so
+        # its VultronOwnStateError leaves the tree as internal (#6922).
+        loser = self._losing_candidate(case_id, resolved)
         if loser is None:
             return Status.SUCCESS
 

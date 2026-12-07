@@ -75,7 +75,7 @@ from vultron.core.ports.case_persistence import CasePersistence
 from vultron.core.predicates.addressing import normalise_actor_id
 from vultron.core.services.embargo_lifecycle.pec import find_actor_participant
 from vultron.enums.roles import CVDRole
-from vultron.errors import VultronNotFoundError
+from vultron.errors import VultronNotFoundError, own_record_expected
 
 #: Roles a removal or a reinstatement may not name (CM-31-004, CM-31-036):
 #: the CASE_MANAGER role is never unfilled (CM-02-014), and ownership is
@@ -310,12 +310,10 @@ class ParticipantMoveEffectNode(
         case, failure = self._require_case(self.case_id)
         if failure is not None:
             return failure  # Regime 1: case must exist (ADR-0087)
-        try:
+        # The guards found the record earlier in this run, so a miss here is
+        # this actor's own and leaves the tree as internal (#6922).
+        with own_record_expected():
             record = self._named_record(case)
-        except VultronNotFoundError as exc:
-            self.feedback_message = str(exc)
-            self.logger.exception("%s: %s", self.name, self.feedback_message)
-            return Status.FAILURE
         if self._apply(record):
             self.datalayer.save(record)
         self._log_applied(record)

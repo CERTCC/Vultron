@@ -44,6 +44,7 @@ from vultron.wire.as2.errors import (
     VultronMultikeyError,
     VultronProofInvalidError,
     VultronRefusedJsonError,
+    VultronSecretKeyError,
     VultronUnsignableJsonError,
 )
 from vultron.wire.as2.factories.sync import add_log_entry_activity
@@ -296,8 +297,21 @@ def test_a_signing_key_needs_a_key_id() -> None:
 
 
 def test_a_secret_key_with_the_public_codec_is_refused() -> None:
-    with pytest.raises(VultronMultikeyError, match="multicodec prefix"):
+    with pytest.raises(VultronSecretKeyError, match="multicodec prefix"):
         signing.SigningKey.from_secret_multibase(VECTOR_PUBLIC_KEY, FEP_KEY_ID)
+
+
+def test_a_malformed_own_secret_key_is_internal_not_a_refusal() -> None:
+    """The secret key is this actor's own, so its fault is not the sender's
+    (#6922): the error is no refusal, unlike a peer's bad public key."""
+    from vultron.errors import VultronRefusalError
+
+    with pytest.raises(VultronSecretKeyError) as raised:
+        signing.SigningKey.from_secret_multibase("not-a-key", FEP_KEY_ID)
+    assert not isinstance(raised.value, VultronRefusalError)
+    with pytest.raises(VultronMultikeyError) as peer:
+        signing.decode_public_key_multibase("not-a-key")
+    assert isinstance(peer.value, VultronRefusalError)
 
 
 # --- Signing --------------------------------------------------------------------

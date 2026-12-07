@@ -21,7 +21,7 @@ from py_trees.common import Status
 from test.support.act_clock import ACT_AT
 from test.support.act_runner import run_in_act
 from test.support.clock_decisions import run_end_time_check
-from test.support.embargo_register import activate
+from test.support.embargo_register import activate, write_consent_rows
 from test.support.objects import authored_at, make
 from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.adapters.driven.sync_activity_adapter import SyncActivityAdapter
@@ -83,6 +83,8 @@ def _case_with_embargo(
     stored = cast(VulnerabilityCase, dl.read(case.id_))
     activate(stored, embargo)
     dl.save(stored)
+    # Every participant holds a row for every register entry (ADR-0122).
+    write_consent_rows(dl, stored)
     return dl, stored, embargo
 
 
