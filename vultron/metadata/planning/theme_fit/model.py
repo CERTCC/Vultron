@@ -419,7 +419,7 @@ class TierCoherence:
     """How many children in one ``Schedule`` tier match their Epic's theme.
 
     A child is a non-Epic open Issue; its tier is its nearest Epic's
-    (PAD-02-001). It matches when it carries exactly one theme and its Epic
+    (PAD-02-042). It matches when it carries exactly one theme and its Epic
     carries that theme.
     """
 

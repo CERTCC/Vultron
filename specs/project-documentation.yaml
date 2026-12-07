@@ -362,7 +362,7 @@ groups:
     verification_debt: '#2571'
     statement: >-
       Priority ordering is the sole responsibility of the `Schedule` field
-      (Focus/Now/Next/Later/Someday) on Epics in GitHub Project #24 (PAD-02-001);
+      (Focus/Now/Next/Later/Someday) on Epics in GitHub Project #24 (PAD-02-042);
       a non-Epic issue takes its nearest Epic's tier. GitHub Issue titles MUST NOT
       encode priority information as numeric prefixes or rely on ordering to imply
       priority.
@@ -373,7 +373,7 @@ groups:
       cannot tell which one is correct.
     relationships:
     - rel_type: uses_definition
-      spec_id: PAD-02-001
+      spec_id: PAD-02-042
   - id: PD-06-005
     priority: SHOULD
     kind: process

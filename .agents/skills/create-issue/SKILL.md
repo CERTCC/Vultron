@@ -226,13 +226,16 @@ EOF
 
 ### Phase 8 — Board and Report
 
-Add a new issue to Project #24 with **no** `Schedule` (PAD-02-001): its tier
-is its Epic's.
+Add a new issue to Project #24 with its Epic's `Schedule` (PAD-02-042): its
+tier is its Epic's, and the board value mirrors it.
 
 ```bash
-gh project item-add 24 --owner CERTCC \
-  --url "https://github.com/CERTCC/Vultron/issues/${NUM}"
+bash .agents/skills/shared/add-to-project.sh "${NUM}" "${EPIC_SCHEDULE}"
 ```
+
+`EPIC_SCHEDULE` is the parent's tier from the Phase 5 query. When the parent
+has none, add the issue with `gh project item-add 24 --owner CERTCC --url
+<issue URL>` and set no `Schedule`.
 
 Return the issue number to a calling skill, and print one line:
 

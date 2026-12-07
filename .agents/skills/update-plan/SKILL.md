@@ -129,8 +129,8 @@ refuses one without a same-theme `--parent`. `create-issue` picks the gap's
 theme from its own content, then routes it with the **`calve-epics`** routing
 mode among the Epics that carry that theme:
 
-- A clear match becomes the parent. The issue takes that Epic's Schedule tier
-  and carries no `Schedule` value itself (PAD-02-001).
+- A clear match becomes the parent. The issue takes that Epic's Schedule tier,
+  and its own `Schedule` value mirrors the Epic's (PAD-02-042).
 - An ambiguous match (two or more plausible Epics) is presented to the user to
   choose.
 - A gap with **no** plausible same-theme Epic is a **calving candidate**:

@@ -25,7 +25,7 @@ The skill will:
    - **Move item(s) to a different tier** (Now / Next / Later / Someday)
    - **Promote Triage items** (Someday items to a schedule tier)
    - **Add an issue to the board** (an Epic gets a Schedule; a non-Epic gets
-     none, PAD-02-001)
+     its Epic's, PAD-02-042)
    - **Sync Epic children to their Epic's tier** (raise Someday/off-board
      descendants of scheduled Epics)
    - **Archive a completed Epic** (close issue + history entry)
@@ -98,11 +98,12 @@ helper (single source of truth for board/field/option IDs; accepts
 bash .agents/skills/shared/add-to-project.sh "${ISSUE_NUMBER}" "${SCHEDULE:-Someday}"
 ```
 
-Add a **non-Epic** with no Schedule: its tier is its Epic's (PAD-02-001).
+Add a **non-Epic** with its Epic's Schedule: its tier is its Epic's, and the
+board value mirrors it (PAD-02-042). Never clear a non-Epic's Schedule that
+matches its Epic's.
 
 ```bash
-gh project item-add 24 --owner CERTCC \
-  --url "https://github.com/CERTCC/Vultron/issues/${ISSUE_NUMBER}"
+bash .agents/skills/shared/add-to-project.sh "${ISSUE_NUMBER}" "${EPIC_SCHEDULE}"
 ```
 
 To **re-tier an item already on the board**, resolve its existing project item
