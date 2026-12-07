@@ -71,7 +71,7 @@ from ._ledger_network import (
     PROPOSER,
     LedgerNetwork,
 )
-from .test_case_manager_note_replay import RECOMMENDED, _notes, _set_rm
+from .test_case_manager_note_replay import RECOMMENDED, _notes
 
 
 def _event_for(net: LedgerNetwork, activity: as_Activity) -> AnyReceivedEvent:
@@ -115,7 +115,7 @@ def test_a_rerun_rm_gap_records_no_second_note() -> None:
     net = LedgerNetwork(
         "https://example.org/cases/note-rerun-rm-gap", em_state=EM.NONE
     )
-    _set_rm(net, BYSTANDER, RM.RECEIVED)
+    net.set_rm(BYSTANDER, RM.RECEIVED)
     event = _event_for(
         net,
         rm_engage_case_activity(
@@ -160,7 +160,7 @@ def test_a_rerun_rm_regression_records_no_second_note() -> None:
     net = LedgerNetwork(
         "https://example.org/cases/note-rerun-rm-regression", em_state=EM.NONE
     )
-    _set_rm(net, BYSTANDER, RM.ACCEPTED)
+    net.set_rm(BYSTANDER, RM.ACCEPTED)
     event = _regression_event(net)
 
     rerun = rerun_from_holding(net.stores[MANAGER], event)
@@ -189,7 +189,7 @@ def test_a_rerun_that_reaches_the_refusal_effects_records_no_second_note(
         "https://example.org/cases/note-rerun-refusal-effect",
         em_state=EM.NONE,
     )
-    _set_rm(net, BYSTANDER, RM.ACCEPTED)
+    net.set_rm(BYSTANDER, RM.ACCEPTED)
     event = _regression_event(net)
 
     rerun = rerun_from_holding(net.stores[MANAGER], event)
