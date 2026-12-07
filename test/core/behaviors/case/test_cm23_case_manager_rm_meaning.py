@@ -36,7 +36,6 @@ from test.support.ledger import fail_commits
 from vultron.core.behaviors.call_out.bundles.case_proposal import (
     CaseProposalCallOutBundle,
 )
-from vultron.core.behaviors.case.nodes import proposal_ledger
 from vultron.core.models.case_participant import CaseParticipant
 from vultron.core.models.case_proposal_admission import (
     CaseProposalAdmissionRecord,
@@ -138,7 +137,7 @@ def test_a_failed_creation_never_reaches_accepted(
     """
     dl = CreationOrderStore()
     with monkeypatch.context() as patch:
-        fail_commits(patch, proposal_ledger)
+        fail_commits(patch)
         failed = accept_case_proposal(dl=dl)
 
     assert failed.result.disposition is not HandlerDisposition.APPLIED
