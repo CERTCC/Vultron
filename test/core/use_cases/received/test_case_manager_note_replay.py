@@ -37,7 +37,6 @@ from test.support.failed_teardown import fail_pxa_teardown
 from test.support.objects import authored_at, make
 from vultron.adapters.outbox_sealed_body import dump_outbound_body
 from vultron.core.models._helpers import _as_id
-from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.case_participant import CaseParticipant
 from vultron.core.models.dimensions import (
     RmDimension,
@@ -67,24 +66,6 @@ from ._ledger_network import (
 )
 
 RECOMMENDED = "https://example.org/users/vendor-c"
-
-
-def _set_rm(net: LedgerNetwork, member: str, rm: RM) -> None:
-    """Record *member* at *rm* in every store, as the ledger already had it."""
-    for dl in net.stores.values():
-        case = cast(VulnerabilityCase, dl.read(net.case_id))
-        participant = cast(
-            CaseParticipant, dl.read(case.actor_participant_index[member])
-        )
-        participant.add_participant_status(
-            make(
-                ParticipantStatus,
-                context=net.case_id,
-                attributed_to=member,
-                rm=RmDimension(state=rm),
-            )
-        )
-        dl.save(participant)
 
 
 def _to_manager(net: LedgerNetwork, activity: as_Activity) -> HandlerResult:
@@ -159,7 +140,7 @@ def test_rm_gap_note_reaches_the_declaring_participants_replica() -> None:
     net = LedgerNetwork(
         "https://example.org/cases/manager-note-rm-gap", em_state=EM.NONE
     )
-    _set_rm(net, BYSTANDER, RM.RECEIVED)
+    net.set_rm(BYSTANDER, RM.RECEIVED)
 
     verdict = _to_manager(
         net,
@@ -186,7 +167,7 @@ def test_rm_regression_note_reaches_the_declaring_participants_replica() -> (
         "https://example.org/cases/manager-note-rm-regression",
         em_state=EM.NONE,
     )
-    _set_rm(net, BYSTANDER, RM.ACCEPTED)
+    net.set_rm(BYSTANDER, RM.ACCEPTED)
 
     verdict = _declare_rm(net, BYSTANDER, RM.VALID)
 

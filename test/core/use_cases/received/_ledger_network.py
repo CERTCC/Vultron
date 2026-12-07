@@ -73,7 +73,11 @@ from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.case_ledger_entry import CaseLedgerEntry
 from vultron.core.models.case_participant import CaseParticipant
 from vultron.core.models.case_status import CaseStatus
-from vultron.core.models.dimensions import EmDimension, PxaDimension
+from vultron.core.models.dimensions import (
+    EmDimension,
+    PxaDimension,
+    RmDimension,
+)
 from vultron.core.models.embargo_apply import (
     ConsentRowChange,
     ConsentRowVerb,
@@ -94,6 +98,7 @@ from vultron.core.states.em import EM
 from vultron.core.states.participant_embargo_consent import (
     EmbargoConsentState,
 )
+from vultron.core.states.rm import RM
 from vultron.enums.roles import CVDRole
 from vultron.wire.as2.factories import add_status_to_participant_activity
 from vultron.wire.as2.parser import parse_activity
@@ -597,6 +602,30 @@ class LedgerNetwork:
             CaseParticipant,
             self.stores[holder].read(case.actor_participant_index[actor_id]),
         )
+
+    def rm(self, holder: str, actor_id: str) -> RM:
+        """*actor_id*'s RM state as *holder*'s copy of its record states it."""
+        status = self.record(holder, actor_id).participant_status
+        assert status is not None, (holder, actor_id)
+        return status.rm.state
+
+    def set_rm(self, actor_id: str, rm: RM) -> None:
+        """Record *actor_id* at *rm* in every store, as the ledger had it."""
+        for dl in self.stores.values():
+            case = cast(VulnerabilityCase, dl.read(self.case_id))
+            participant = cast(
+                CaseParticipant,
+                dl.read(case.actor_participant_index[actor_id]),
+            )
+            participant.add_participant_status(
+                make(
+                    ParticipantStatus,
+                    context=self.case_id,
+                    attributed_to=actor_id,
+                    rm=RmDimension(state=rm),
+                )
+            )
+            dl.save(participant)
 
     def drop_consent_row(self, holder: str, actor_id: str) -> None:
         """Make *holder*'s copy of *actor_id*'s record lose its consent row.

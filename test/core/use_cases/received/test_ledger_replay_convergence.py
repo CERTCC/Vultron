@@ -69,14 +69,12 @@ from vultron.core.models.case_status import CaseStatus
 from vultron.core.models.dimensions import (
     EmDimension,
     PxaDimension,
-    RmDimension,
 )
 from vultron.core.models.embargo_termination import (
     EmbargoTermination,
     ThreatSignal,
     ThreatSignalCause,
 )
-from vultron.core.models.participant_status import ParticipantStatus
 from vultron.core.models.pending_assertion import get_pending_assertion_store
 from vultron.core.models.use_case_result import (
     ActivityResult,
@@ -188,34 +186,6 @@ def _consent(
     )
     assert isinstance(participant, CaseParticipant)
     return participant.consent_for(embargo_id)
-
-
-def _rm(net: LedgerNetwork, store_of: str, member: str) -> RM:
-    participant = net.stores[store_of].read(
-        net.case(store_of).actor_participant_index[member]
-    )
-    assert isinstance(participant, CaseParticipant)
-    status = participant.participant_status
-    assert status is not None
-    return status.rm.state
-
-
-def _set_rm(net: LedgerNetwork, member: str, rm: RM) -> None:
-    """Record *member* at *rm* in every store, as the ledger already had it."""
-    for dl in net.stores.values():
-        case = cast(VulnerabilityCase, dl.read(net.case_id))
-        participant = cast(
-            CaseParticipant, dl.read(case.actor_participant_index[member])
-        )
-        participant.add_participant_status(
-            make(
-                ParticipantStatus,
-                context=net.case_id,
-                attributed_to=member,
-                rm=RmDimension(state=rm),
-            )
-        )
-        dl.save(participant)
 
 
 @pytest.mark.spec("RSH-08-004")
@@ -645,8 +615,8 @@ def test_a_replica_follows_a_participants_engagement_decision(
     net = LedgerNetwork(
         f"https://example.org/cases/replay-{semantic_type}", em_state=EM.NONE
     )
-    _set_rm(net, BYSTANDER, RM.VALID)
-    owner_before = {s: _rm(net, s, OWNER) for s in (MANAGER, OWNER)}
+    net.set_rm(BYSTANDER, RM.VALID)
+    owner_before = {s: net.rm(s, OWNER) for s in (MANAGER, OWNER)}
     _send(
         net,
         factory(
@@ -661,8 +631,8 @@ def test_a_replica_follows_a_participants_engagement_decision(
     for store_of in (MANAGER, OWNER):
         # The sender is the subject (RSH-08-001) in every store: the
         # replica's own participant does not move.
-        assert _rm(net, store_of, BYSTANDER) == target, store_of
-        assert _rm(net, store_of, OWNER) == owner_before[store_of], store_of
+        assert net.rm(store_of, BYSTANDER) == target, store_of
+        assert net.rm(store_of, OWNER) == owner_before[store_of], store_of
 
 
 def _create_note(net: LedgerNetwork, note_id: str) -> as_Create:

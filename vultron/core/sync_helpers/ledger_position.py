@@ -39,7 +39,9 @@ def store_ledger_entry(
     position as idempotent no-ops (SYNC-16-023): the entry is stored and the
     case stays at the copy's position, which already reflects it.  An entry
     at the position's index with another hash is refused, not stored: the
-    chain would name one entry there and the case another.
+    chain would name one entry there and the case another.  So is a
+    different entry under the id of one already stored, at any index: a
+    stored entry never changes (SYNC-08-001).
 
     Returns:
         The case as stored, at its new position.
@@ -48,7 +50,8 @@ def store_ledger_entry(
         VultronNotFoundError: *dl* holds no case for the entry; a ledger entry
             belongs to a stored case, whose genesis hash anchors it.
         VultronEntryRefusedError: *entry* is at the index the case's position
-            names, with another hash (SYNC-16-025).
+            names, with another hash (SYNC-16-025), or differs from the entry
+            already stored under its id (SYNC-08-001).
     """
     with dl.transaction():
         case = dl.read_case(entry.context)
@@ -64,6 +67,16 @@ def store_ledger_entry(
                 f" with hash {entry.entry_hash:.16}…, but case"
                 f" '{entry.context}' names {held.entry_hash:.16}… there: the"
                 " chains conflict (SYNC-16-025)"
+            )
+        stored = dl.read(entry.id_)
+        if (
+            isinstance(stored, CaseLedgerEntry)
+            and stored.entry_hash != entry.entry_hash
+        ):
+            raise VultronEntryRefusedError(
+                f"ledger entry '{entry.id_}' with hash {entry.entry_hash:.16}…"
+                f" would replace the stored entry {stored.entry_hash:.16}…:"
+                " a stored entry is never changed (SYNC-08-001)"
             )
         dl.save(entry)
         if entry.log_index <= held.log_index:
