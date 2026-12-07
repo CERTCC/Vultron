@@ -44,7 +44,7 @@ Each basis has these fields:
 |---|---|
 | `signal` | The flag it explains: `P`, `X` or `A`. |
 | `madePublicBy` | For `P` and `X` only, and required there: `SENDER`, `PARTICIPANT`, `OUTSIDE` or `UNKNOWN` (SDO-03-012). A basis for `A` has none, because attacks are observed, not published (SDO-03-013). |
-| `participant` | The actor id of the participant that made it public. Only a `PARTICIPANT` basis has one, and it never names the status's own sender, who states `SENDER` instead. |
+| `participant` | The actor id of the participant that made it public. Only a `PARTICIPANT` basis has one. In a participant status it never names that status's sender, who states `SENDER` instead. |
 | `summary` | Optional. A human account the protocol does not read. |
 | `evidence` | Optional. Evidence links, each a `CaseReference` whose Link carries the CVE reference tags as its `rel`. |
 

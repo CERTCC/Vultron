@@ -22,6 +22,7 @@ Per issue #758 AC-1, AC-3.
 """
 
 from datetime import datetime, timedelta
+from types import SimpleNamespace
 
 import py_trees
 import pytest
@@ -317,10 +318,17 @@ class TestEmitCaseStatusUpdateNode:
         assert snapshot_object["pxaState"] == expected.name
 
     def _adopt_basis(
-        self, dl: SqliteDataLayer, case: VulnerabilityCase, author: str | None
+        self,
+        dl: SqliteDataLayer,
+        case: VulnerabilityCase,
+        author: str | None,
+        *,
+        who: MadePublicBy = MadePublicBy.SENDER,
+        received_from: str | None = None,
     ) -> Status:
-        """Adopt a ``Pxa`` report whose P basis states the sender, authored
-        by *author*, outside any received run (no ``/activity``)."""
+        """Adopt a ``Pxa`` report whose P basis states *who*, authored by
+        *author*, received from *received_from* (``None``: outside any
+        received run, so no ``/activity``)."""
         dl.create(case)
         report = make(
             ParticipantStatus,
@@ -331,10 +339,7 @@ class TestEmitCaseStatusUpdateNode:
                 context=CASE_ID,
                 pxa=PxaDimension(state=CS_pxa.Pxa),
                 public_state_basis=[
-                    PublicStateBasis(
-                        signal=ThreatSignal.P,
-                        made_public_by=MadePublicBy.SENDER,
-                    )
+                    PublicStateBasis(signal=ThreatSignal.P, made_public_by=who)
                 ],
             ),
         )
@@ -352,7 +357,40 @@ class TestEmitCaseStatusUpdateNode:
             ),
             tree=node,
             actor_id=ACTOR_ID,
+            activity=(
+                None
+                if received_from is None
+                else SimpleNamespace(actor_id=received_from)
+            ),
         ).status
+
+    def _adopted_basis(self, dl: SqliteDataLayer) -> list[PublicStateBasis]:
+        stored = dl.read(CASE_ID)
+        assert isinstance(stored, CoreCase)
+        return stored.current_status.public_state_basis
+
+    @staticmethod
+    def _named(participant: str) -> list[PublicStateBasis]:
+        return [
+            PublicStateBasis(
+                signal=ThreatSignal.P,
+                made_public_by=MadePublicBy.PARTICIPANT,
+                participant=participant,
+            )
+        ]
+
+    @pytest.mark.spec("RSH-09-016")
+    def test_the_adopted_status_names_the_received_sender(
+        self, dl: SqliteDataLayer, case: VulnerabilityCase
+    ) -> None:
+        """ "The sender" is who sent the status, not who it names as author."""
+        sender = "https://example.org/users/coordinator"
+        author = "https://example.org/users/finder"
+
+        status = self._adopt_basis(dl, case, author, received_from=sender)
+
+        assert status == Status.SUCCESS
+        assert self._adopted_basis(dl) == self._named(sender)
 
     @pytest.mark.spec("RSH-09-016")
     def test_the_adopted_status_names_the_reports_author_as_the_sender(
@@ -362,14 +400,19 @@ class TestEmitCaseStatusUpdateNode:
         author = "https://example.org/users/finder"
 
         assert self._adopt_basis(dl, case, author) == Status.SUCCESS
+        assert self._adopted_basis(dl) == self._named(author)
 
-        stored = dl.read(CASE_ID)
-        assert isinstance(stored, CoreCase)
-        assert stored.current_status.public_state_basis == [
+    @pytest.mark.spec("RSH-09-016")
+    def test_a_basis_naming_no_sender_is_carried_with_no_sender_known(
+        self, dl: SqliteDataLayer, case: VulnerabilityCase
+    ) -> None:
+        """A basis that does not say SENDER needs no sender to carry."""
+        status = self._adopt_basis(dl, case, None, who=MadePublicBy.OUTSIDE)
+
+        assert status == Status.SUCCESS
+        assert self._adopted_basis(dl) == [
             PublicStateBasis(
-                signal=ThreatSignal.P,
-                made_public_by=MadePublicBy.PARTICIPANT,
-                participant=author,
+                signal=ThreatSignal.P, made_public_by=MadePublicBy.OUTSIDE
             )
         ]
 

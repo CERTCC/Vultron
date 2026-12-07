@@ -332,8 +332,10 @@ class ParticipantStatus(CoreObject):
         """Refuse an embedded basis naming this status's author as a
         participant: the author states ``SENDER`` (SDO-03-012).
 
-        The embedded ``CaseStatus`` checks its own author; this checks the
-        participant status's, which is who sends the claim.
+        The rule binds a participant's claim, so it is checked here, against
+        the participant status's author, and not on ``CaseStatus``: a case
+        status the CASE_MANAGER adopts may name the CASE_MANAGER itself
+        (RSH-09-016).
         """
         if self.case_status is None or self.attributed_to is None:
             return self

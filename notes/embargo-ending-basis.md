@@ -117,6 +117,12 @@ is built (SDO-03-011 to SDO-03-013, RSH-09-014 to RSH-09-016); the rest is not.
 - **A basis is optional.** A raised flag with none reads as unknown, so a peer
   that sends none is not refused (receive liberally, as RSH-09-003 does for an
   omitted dimension).
+- **Only the adopting case status carries a basis.** Later snapshots (an EM
+  change, a teardown) carry none, and a report that only adds a basis for a flag
+  the case already holds commits no case status (RSH-04-009). Reason: a case
+  status is not changed after it is appended. So a measure reads each flag's
+  basis from the status that first raised it, in the history, or from the
+  received participant status, never from the current case status (#6898).
 - **The CASE_MANAGER carries the basis as received** on the status it records
   (RSH-09-010). On the case status it adopts from it, "the sender" becomes the
   sender's actor id, so the case status does not read as the CASE_MANAGER's own

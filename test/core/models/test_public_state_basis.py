@@ -242,6 +242,15 @@ def test_naming_the_sender_writes_it_as_a_named_participant() -> None:
     assert outside.naming_sender(SENDER) is outside
 
 
+@pytest.mark.spec("RSH-09-016")
+def test_naming_the_sender_refuses_an_unnormalised_actor_id() -> None:
+    basis = PublicStateBasis(
+        signal=ThreatSignal.P, made_public_by=MadePublicBy.SENDER
+    )
+    with pytest.raises(ValidationError, match="not normalised"):
+        basis.naming_sender(f"{SENDER}/")
+
+
 # --- AC-2: the parse edge -------------------------------------------------
 
 
@@ -298,15 +307,24 @@ def test_the_parse_edge_reads_a_well_formed_basis() -> None:
 
 @pytest.mark.spec("RSH-09-014")
 @pytest.mark.parametrize(
-    ("pxa", "basis"),
+    ("pxa", "basis", "reason"),
     [
-        (CS_pxa.Pxa, [{"signal": "Q", "madePublicBy": "OUTSIDE"}]),
-        (CS_pxa.Pxa, [{"signal": "P", "madePublicBy": "LEAKER"}]),
-        (CS_pxa.Pxa, [{"signal": "P"}]),
-        (CS_pxa.Pxa, [{"signal": "P", "madePublicBy": "PARTICIPANT"}]),
+        (CS_pxa.Pxa, [{"signal": "Q", "madePublicBy": "OUTSIDE"}], "signal"),
+        (
+            CS_pxa.Pxa,
+            [{"signal": "P", "madePublicBy": "LEAKER"}],
+            "madePublicBy|made_public_by",
+        ),
+        (CS_pxa.Pxa, [{"signal": "P"}], "must state who"),
+        (
+            CS_pxa.Pxa,
+            [{"signal": "P", "madePublicBy": "PARTICIPANT"}],
+            "must name the participant",
+        ),
         (
             CS_pxa.Pxa,
             [{"signal": "P", "madePublicBy": "OUTSIDE", "participant": OTHER}],
+            "only a PARTICIPANT basis",
         ),
         (
             CS_pxa.Pxa,
@@ -317,17 +335,31 @@ def test_the_parse_edge_reads_a_well_formed_basis() -> None:
                     "participant": SENDER,
                 }
             ],
+            "names its own sender",
         ),
-        (CS_pxa.Pxa, [{"signal": "X", "madePublicBy": "OUTSIDE"}]),
-        (CS_pxa.pxA, [{"signal": "A", "madePublicBy": "OUTSIDE"}]),
+        (
+            CS_pxa.Pxa,
+            [{"signal": "X", "madePublicBy": "OUTSIDE"}],
+            "does not raise",
+        ),
+        (
+            CS_pxa.pxA,
+            [{"signal": "A", "madePublicBy": "OUTSIDE"}],
+            "attacks are observed",
+        ),
         (
             CS_pxa.Pxa,
             [
                 {"signal": "P", "madePublicBy": "OUTSIDE"},
                 {"signal": "P", "madePublicBy": "SENDER"},
             ],
+            "one basis per flag",
         ),
-        (CS_pxa.Pxa, {"signal": "P", "madePublicBy": "OUTSIDE"}),
+        (
+            CS_pxa.Pxa,
+            {"signal": "P", "madePublicBy": "OUTSIDE"},
+            "publicStateBasis|public_state_basis",
+        ),
     ],
     ids=[
         "unknown-signal",
@@ -343,12 +375,12 @@ def test_the_parse_edge_reads_a_well_formed_basis() -> None:
     ],
 )
 def test_the_parse_edge_refuses_a_malformed_basis(
-    pxa: CS_pxa, basis: object
+    pxa: CS_pxa, basis: object, reason: str
 ) -> None:
     body = _add_body(pxa, [])
     body["object"]["caseStatus"]["publicStateBasis"] = basis
 
-    with pytest.raises(VultronParseValidationError):
+    with pytest.raises(VultronParseValidationError, match=reason):
         parse_activity(signed_body(body))
 
 

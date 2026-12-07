@@ -71,6 +71,7 @@ from vultron.core.sync_helpers import (
     sorted_case_ledger_entries,
 )
 from vultron.errors import VultronNotFoundError, VultronValidationError
+from vultron.primitives import normalise_actor_id
 
 logger = logging.getLogger(__name__)
 
@@ -293,7 +294,9 @@ class EmitCaseStatusUpdateNode(
                     " public, but names no sender"
                 )
             return list(bases)
-        return [basis.naming_sender(sender) for basis in bases]
+        return [
+            basis.naming_sender(normalise_actor_id(sender)) for basis in bases
+        ]
 
     def _adopted_pxa(
         self, current: CaseStatus, reported: CaseStatus | None

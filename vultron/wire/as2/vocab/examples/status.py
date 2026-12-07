@@ -187,8 +187,10 @@ def add_exploit_public_to_case() -> as_Add:
     invariant), so the state is ``PXa`` rather than ``pXa``.
     """
     # The Finder's own report (add_exploit_public_to_participant), adopted.
-    sender_id = "https://vultron.example/organizations/finder"
-    adopted = [b.naming_sender(sender_id) for b in _exploit_public_basis()]
+    adopted = [
+        b.naming_sender(_organization_id("finder"))
+        for b in _exploit_public_basis()
+    ]
     return _add_case_status(CS_pxa.PXa, 3, adopted)
 
 
@@ -211,6 +213,11 @@ def participant_status() -> as_ParticipantStatus:
     return status
 
 
+def _organization_id(slug: str) -> str:
+    """The actor id of the example organization *slug*."""
+    return f"https://vultron.example/organizations/{slug}"
+
+
 def _add_participant_status(
     number: int,
     slug: str,
@@ -228,7 +235,7 @@ def _add_participant_status(
     participant sees it, carried in the status's embedded case status,
     with *basis* saying why it raises P, X or A (SDO-03-011).
     """
-    sender_id = f"https://vultron.example/organizations/{slug}"
+    sender_id = _organization_id(slug)
     participant_id = f"https://vultron.example/cases/1/participants/{slug}"
     pstatus = as_ParticipantStatus(
         id_=f"{participant_id}/status/{number}",

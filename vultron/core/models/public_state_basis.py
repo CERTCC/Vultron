@@ -179,14 +179,20 @@ class PublicStateBasis(ValidatedAssignmentMixin, BaseModel):
         adopts, where it, not the reporter, is the sender, so "the sender"
         becomes the reporter named by actor id (RSH-09-016).  Any other basis
         is returned unchanged.
+
+        Raises:
+            pydantic.ValidationError: *sender_id* is not a normalised actor id.
         """
         if self.made_public_by is not MadePublicBy.SENDER:
             return self
-        return self.model_copy(
-            update={
-                "made_public_by": MadePublicBy.PARTICIPANT,
-                "participant": sender_id,
-            }
+        # Built, not ``model_copy``-ed, so *sender_id* is validated as a
+        # normalised actor id like any named participant (OID-01-006).
+        return type(self)(
+            signal=self.signal,
+            made_public_by=MadePublicBy.PARTICIPANT,
+            participant=sender_id,
+            summary=self.summary,
+            evidence=self.evidence,
         )
 
 
@@ -205,10 +211,10 @@ def public_state_basis_violations(
     faults: list[str] = []
     raised = set(threat_signals_of(pxa))
     signals = [basis.signal for basis in bases]
-    repeated = sorted({s for s in signals if signals.count(s) > 1})
+    repeated = sorted({str(s) for s in signals if signals.count(s) > 1})
     if repeated:
         faults.append(f"a status states one basis per flag; {repeated} repeat")
-    unraised = sorted({s for s in signals if s not in raised})
+    unraised = sorted({str(s) for s in signals if s not in raised})
     if unraised:
         faults.append(
             f"a basis for {unraised} names a flag the status at {pxa.name}"

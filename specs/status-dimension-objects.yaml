@@ -449,13 +449,14 @@ groups:
       A public-state basis for P or X MUST state who made the information public:
       the sender, another participant of the case that it names, someone outside
       the case, or unknown. A basis that names a participant MUST name it by actor
-      id, and MUST NOT name the sender. Any other basis MUST NOT name a
-      participant.
+      id. A basis in a `ParticipantStatus` MUST NOT name that status's sender as
+      the participant. Any other basis MUST NOT name a participant.
     rationale: >-
       The measures split bad embargo endings by who made the vul public, so a
       participant's breach is told apart from an outside leak (ADR-0226). The
       sender names itself by stating the sender, so the two forms never mean the
-      same thing.
+      same thing. A case status the CASE_MANAGER adopts carries the reporter's
+      basis, which may name the CASE_MANAGER itself (RSH-09-016).
     verification: >-
       `test/core/models/test_public_state_basis.py::test_a_basis_for_p_or_x_states_who_made_it_public`,
       `test_only_a_participant_basis_names_a_participant`,
