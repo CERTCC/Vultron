@@ -1150,7 +1150,7 @@ groups:
       (current_state → target_state) is permitted before it constructs or saves the new
       dimension object. This applies to a snapshot with a non-None VFD, RM or PXA
       state. A same-state write (target == current) is permitted as a status
-      confirmation.
+      confirmation, except a restated `RM.CLOSED` (CM-04-007).
     rationale: >-
       The `transition()` methods of the dimension objects (SDO-02-002) and the
       `is_valid_*_transition()` helpers in `vultron/core/states/` enforce forward-only
@@ -1161,7 +1161,9 @@ groups:
       validates, an illegal transition fails closed, whether a guard ran or not.
       Same-state writes are permitted. A ParticipantStatus snapshot records the current
       state, and a confirmation such as "still at VFd" is a correct protocol
-      observation, not a transition error.
+      observation, not a transition error. A restated `RM.CLOSED` is the exception.
+      `CLOSED` is terminal, so a repeated close is not a new observation, and a record
+      of it would give every replica a second close that never happened (CM-04-011).
     testable: true
     preconditions:
     - description: A non-None target VFD, RM, or PXA state is passed to the write node

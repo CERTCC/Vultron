@@ -1674,7 +1674,8 @@ groups:
       helper MUST check the transition with is_valid_rm_transition().
       The check confirms that the RM state machine permits (current_rm_state →
       target_rm_state).
-      A same-state write is permitted (status confirmation).
+      A same-state write is permitted (status confirmation), except a restated
+      `RM.CLOSED` (CM-04-007).
     note: >-
       This is the emit-side and write-boundary rule. On the receive side the
       CASE_MANAGER adjudicates a peer's RM declaration under RSH-06-006 instead: a
@@ -1689,7 +1690,8 @@ groups:
       SDO-02-002. The BT guards before the write node are necessary but not sufficient.
       A weak or missing guard lets an incorrect RM jump reach the write node with no
       check. A check at the write boundary refuses an incorrect RM transition, whatever
-      the guards do.
+      the guards do. A restated `RM.CLOSED` is not a confirmation: `CLOSED` is terminal,
+      so a repeated close records nothing (CM-04-011).
     testable: true
     preconditions:
     - description: A non-None RM target state is passed to a ParticipantStatus write node

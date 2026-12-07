@@ -756,6 +756,11 @@ groups:
       the later append and broadcast paths as a fresh state change.
     verification: A unit test confirms that a `RM.CLOSED -> RM.CLOSED` duplicate close attempt
       is handled as a terminal no-op without appending a new `ParticipantStatus` record.
+    relationships:
+    - rel_type: constrains
+      spec_id: BTND-10-001
+    - rel_type: constrains
+      spec_id: RMB-15-001
     stories:
     - story_2022_066
   - id: CM-04-011

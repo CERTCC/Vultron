@@ -409,6 +409,8 @@ class TestClosedIsTerminal:
     """CM-04-007: ``CLOSED`` is terminal before the same-state shortcut."""
 
     @pytest.mark.spec("CM-04-007")
+    @pytest.mark.spec("BTND-10-001")
+    @pytest.mark.spec("RMB-15-001")
     @pytest.mark.parametrize("rm_rule", list(RMRule))
     def test_a_repeated_close_is_refused_as_terminal(
         self, rm_rule: RMRule
@@ -423,6 +425,8 @@ class TestClosedIsTerminal:
         assert "terminal" in violation.message
         assert "CM-04-007" in violation.message
 
+    @pytest.mark.spec("BTND-10-001")
+    @pytest.mark.spec("RMB-15-001")
     @pytest.mark.parametrize("rm_rule", list(RMRule))
     def test_other_same_state_writes_stay_confirmations(
         self, rm_rule: RMRule
