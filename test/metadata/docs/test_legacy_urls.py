@@ -506,6 +506,22 @@ def test_cli_require_recorded_names_each_unrecorded_page(
     assert SNAPSHOT_FIX in err
 
 
+@pytest.mark.spec("PAD-18-035")
+def test_cli_require_recorded_needs_no_built_site(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The check reads git and ``mkdocs.yml`` only, so the pre-push mirror
+    runs it without a site build: an unrecorded ADR fails with no ``site/``.
+    """
+    repo = tmp_path / "repo"
+    _git_repo(repo, ["docs/index.md", "docs/adr/9999-new.md"])
+    assert not (repo / "site").exists()
+    with pytest.raises(SystemExit) as exc:
+        _require_recorded(repo, _baseline(tmp_path, ["index.md"]))
+    assert exc.value.code == 1
+    assert "adr/9999-new.md is built but not in" in capsys.readouterr().err
+
+
 @pytest.mark.spec("DOCBW-03-012")
 def test_cli_require_recorded_passes_when_every_page_is_recorded(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]

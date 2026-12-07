@@ -3417,6 +3417,33 @@ groups:
         relationships:
         - rel_type: refines
           spec_id: PAD-18-033
+      - id: PAD-18-035
+        adr:
+        - ADR-0221
+        priority: MUST
+        kind: process
+        statement: >-
+          `prepush-ci-mirror` MUST run the DOCBW-03-012 check that every page
+          the commit builds is recorded, without building the site.
+        rationale: >-
+          The check reads the commit's tree and `mkdocs.yml`, not the built
+          site, and answers in about a second. It ran only beside CI's site
+          build, which the mirror leaves to CI, so a new page missing from the
+          record, most often an ADR, cost a push and a CI round on many pull
+          requests. It is not one of the checks that read the built site, so
+          the mirror can run it.
+        verification: >-
+          Test: `test/metadata/test_ci_mirror.py` checks that the registry
+          mirrors the `Check every built page is recorded` step by its own
+          `run:` script, that no exclusion covers it, and that a diff adding a
+          `docs/` page plans it to run.
+          `test/metadata/docs/test_legacy_urls.py` checks that
+          `--require-recorded` fails on an unrecorded page with no `site/`.
+        relationships:
+        - rel_type: extends
+          spec_id: PAD-18-021
+        - rel_type: uses_definition
+          spec_id: DOCBW-03-012
 
   - id: PAD-19
     title: Epic Claim for an Epic Run

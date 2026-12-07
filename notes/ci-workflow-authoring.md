@@ -65,8 +65,10 @@ runs the step's own `run:` script when it needs no GitHub expression. Or add an
 `EXCLUSIONS` entry saying why it is CI's — it cannot run locally, or it answers
 no sooner there than here. PAD-18-023 names the second kind: whole-project
 pyright, the spec-corpus suite, the guard tests, the site build and the checks
-that read the built site. Without an entry either way the mirror would silently fall
-behind CI, the gap it closes (PAD-18-022, ADR-0221).
+that read the built site. A cheap step inside one of those jobs is still
+mirrored on its own key, as the recorded-page check is (PAD-18-035). Without
+an entry either way the mirror would silently fall behind CI, the gap it closes
+(PAD-18-022, ADR-0221).
 
 ## A Check Moved From a Local Gate to CI Needs an Unfiltered Job
 
