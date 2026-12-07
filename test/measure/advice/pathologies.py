@@ -287,7 +287,8 @@ def p6_unhelpful_options_get_no_mark(
 def p7_an_end_gain_dominates_an_embargo_only_option(
     case: Case, advice: Advice, facts: Truth
 ) -> list[str]:
-    """P7: an option that raises an end part and lowers none is above every embargo-only option."""
+    """P7: an option that raises an end part and lowers none is above every
+    embargo-only option."""
     return [
         f"{x.event} is not shown above the embargo-only {y.event}"
         for x in case.options
