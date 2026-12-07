@@ -1597,7 +1597,13 @@ groups:
     kind: project
     statement: >-
       An entry that makes the public aware of the vul MUST be marked chance. The
-      exception is an entry at or after the end of an embargo on its own terms.
+      exception is an entry at or after an embargo's end on its own terms, unless
+      SHD-09-013 applies.
+    see_also:
+    - spec_id: SHD-09-013
+      reason: >-
+        Awareness that a public exploit forced stays chance after any embargo
+        end.
     rationale: >-
       The ledger records that the case became public, not whether a
       participant published or the vul leaked. An embargo that ended at its
@@ -1617,15 +1623,22 @@ groups:
     priority: MUST
     kind: project
     statement: >-
-      An entry at or after an embargo's end on its own terms MUST grade the
-      public becoming aware of the vul as a participant's publication.
+      An entry at or after an embargo's end on its own terms MUST grade public
+      awareness as a participant's publication. SHD-09-013 takes precedence.
     rationale: >-
       After such an end, publishing is a step the participants choose, so the
       mark says whether the case advice favoured it then.
     relationships:
     - rel_type: depends_on
       spec_id: SHD-09-014
+    see_also:
+    - spec_id: SHD-09-013
+      reason: >-
+        Awareness that a public exploit forced stays chance after any embargo
+        end.
     verification: >-
+      `test/measure/advice/test_hindsight_chance.py::test_public_awareness_a_public_exploit_forced_is_chance`
+      asserts forced awareness stays chance after an own-terms end,
       `test/measure/advice/test_hindsight_chance.py::test_publication_after_an_embargo_ended_on_its_own_terms_is_graded`
       asserts the publication is graded after an end at its end time and after
       a fix was ready, and
@@ -1654,13 +1667,20 @@ groups:
     kind: project
     statement: >-
       An entry whose change no single option of the case advice makes MUST be
-      marked not graded, unless SHD-09-012 marks it chance.
+      marked not graded, unless SHD-09-012, SHD-09-013 or SHD-09-014 marks it
+      chance.
     rationale: >-
       With no option to compare, any grade would be a guess.
     see_also:
     - spec_id: SHD-09-012
       reason: >-
-        The chance rule that takes precedence over this one.
+        A chance rule that takes precedence over this one.
+    - spec_id: SHD-09-013
+      reason: >-
+        A chance rule that takes precedence over this one.
+    - spec_id: SHD-09-014
+      reason: >-
+        A chance rule that takes precedence over this one.
     verification: >-
       `test/measure/advice/test_hindsight.py::test_a_change_no_listed_option_makes_is_not_graded`
       asserts the mark and its note.
@@ -1670,12 +1690,10 @@ groups:
     priority: MUST
     kind: project
     statement: >-
-      A step that takes an option with no band MUST be marked not graded, and
-      name why the option has no band. SHD-09-009 and SHD-09-012 take
-      precedence.
+      A step that takes an option with no band MUST be marked not graded,
+      unless SHD-09-009 marks it neutral or SHD-09-012 marks it chance.
     rationale: >-
-      An option with no band has no place to grade it from, and the reason
-      tells the Auditor why.
+      An option with no band has no place in the bands to grade it from.
     see_also:
     - spec_id: SHD-09-009
       reason: >-
@@ -1685,22 +1703,31 @@ groups:
         A chance event has no band but is chance.
     verification: >-
       `test/measure/advice/test_hindsight.py::test_an_option_with_no_band_is_not_graded_and_says_why`
-      asserts the mark and the option's reason.
+      asserts the mark.
     stories:
     - story_2026_105
   - id: SHD-09-019
     priority: MUST
     kind: project
     statement: >-
-      An entry with no case advice open before it MUST be marked not graded,
-      unless SHD-09-012 marks it chance.
+      An entry that changes a state the case advice weighs, with no case advice
+      open before it, MUST be marked not graded. SHD-09-012, SHD-09-013 and
+      SHD-09-014 take precedence.
     rationale: >-
       No advice is open before the case's first entry, nor after a gap in the
-      ledger, such as a missing entry. A grade there would rest on nothing.
+      ledger, such as a missing entry. A grade there would rest on nothing. An
+      entry that changes no such state is neutral or not graded without any
+      advice (SHD-09-010, SHD-09-016).
     see_also:
     - spec_id: SHD-09-012
       reason: >-
-        The chance rule that takes precedence over this one.
+        A chance rule that takes precedence over this one.
+    - spec_id: SHD-09-013
+      reason: >-
+        A chance rule that takes precedence over this one.
+    - spec_id: SHD-09-014
+      reason: >-
+        A chance rule that takes precedence over this one.
     verification: >-
       `test/measure/advice/test_hindsight.py::test_the_first_entry_has_no_advice_to_be_graded_by`
       and
@@ -1714,8 +1741,12 @@ groups:
     priority: MUST
     kind: project
     statement: >-
-      An entry that leaves the embargo register with no EM state MUST be marked
-      not graded.
+      An entry graded by its embargo change (SHD-09-003) MUST be marked not
+      graded when that change leaves the embargo register with no EM state.
+    see_also:
+    - spec_id: SHD-09-003
+      reason: >-
+        Decides when an entry is graded by its embargo change.
     rationale: >-
       With no EM state after the entry, no embargo option can be the step it
       took.
@@ -1735,6 +1766,8 @@ groups:
     verification: >-
       `test/measure/advice/test_hindsight.py::test_a_mark_that_does_not_fit_its_kind_is_refused`
       asserts a mark with no option and no reason is refused,
+      `test/measure/advice/test_hindsight.py::test_an_option_with_no_band_is_not_graded_and_says_why`
+      asserts a no-band line names why the option has no band,
       `test/shadow/dashboard/view/test_marks.py::test_a_line_that_is_not_graded_says_why`
       asserts the page shows the reason, and
       `test/shadow/dashboard/page/test_narrative.py::test_each_narrative_line_carries_its_hindsight_mark_in_its_shade`
@@ -1815,7 +1848,7 @@ groups:
     kind: project
     statement: >-
       At a picked case narrative line, the case shadow tool MUST show a note
-      above the scoreboard that names the picked entry.
+      that names the picked entry.
     rationale: >-
       Without the note, a scoreboard at an earlier point reads as the case as
       it stands now.
@@ -1872,21 +1905,36 @@ groups:
     priority: MUST
     kind: project
     statement: >-
-      Picking Now MUST drop the pick and show the case at its last entry.
+      Picking Now MUST drop the pick.
     rationale: >-
       The analyst needs one step back to where the case stands.
     verification: >-
       `test/shadow/dashboard/page/test_points.py::test_picking_now_shows_where_the_case_stands_again`
-      asserts the pick is dropped and the scoreboard is the one before the
-      pick.
+      asserts the pick is dropped.
+    stories:
+    - story_2026_105
+  - id: SHD-10-009
+    priority: MUST
+    kind: project
+    statement: >-
+      With no pick kept for the case, the scoreboard MUST show the case at its
+      last ledger entry.
+    rationale: >-
+      Where the case stands now is the view an analyst opens a case to see; an
+      earlier point is shown only on request.
+    verification: >-
+      `test/shadow/dashboard/page/test_points.py::test_picking_now_shows_where_the_case_stands_again`
+      asserts the scoreboard after Now is the one before any pick, and
+      `test/shadow/dashboard/page/test_points.py::test_a_pick_this_reading_cannot_show_leaves_the_case_as_it_stands`
+      asserts a case with no pick of its own shows that scoreboard.
     stories:
     - story_2026_105
   - id: SHD-10-008
     priority: MUST
     kind: project
     statement: >-
-      A point before a missing ledger entry MUST have a standing, even when the
-      whole reading has none.
+      A point before a missing ledger entry MUST have a standing with no gap,
+      even when the whole reading's standing has one.
     rationale: >-
       The entries before a gap are complete, so the case as it stood then can
       be measured, and the Auditor can still replay the case up to the gap.

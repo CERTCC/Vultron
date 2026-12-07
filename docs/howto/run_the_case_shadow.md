@@ -196,7 +196,7 @@ The tool reads each line from the ledger; nobody writes it by hand.
 | ⚠️ sub-optimal | Any other trade-off option. |
 | ➖ neutral | An unhelpful option that changes no Vendor's values, an option that keeps every state, such as a second embargo proposal, or an entry that changes no state, such as a note. |
 | 👎 bad | An unhelpful option that leaves a Vendor below the chance value. |
-| 🎲 chance | An event no participant chooses: an exploit made public, attacks observed, or the public becoming aware of the vul, unless the embargo ended on its own terms at or before that entry. |
+| 🎲 chance | An event no participant chooses: an exploit made public, attacks observed, or the public becoming aware of the vul, unless the embargo ended on its own terms at or before that entry and no exploit was public before it. |
 | 🔘 not graded | A state change the case advice does not grade: a change to a participant's consent to an embargo alone, such as its answer to an embargo invitation; a change no single listed option makes; an option with no band; an embargo change that leaves the embargo register with no EM state; or a change with no case advice open before it, at the case's first entry or after a gap in the ledger, such as a missing entry. |
 
 The icons differ in shape, so you can read them without color.
