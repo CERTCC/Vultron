@@ -191,12 +191,16 @@ def _note_as_core(note: as_Note) -> VultronNote:
     ``attributedTo`` to the actor's id, and ``url`` to one IRI.
     """
     carried = note.model_copy(deep=True)
+    # The fields the sender set; the JSON-LD ``@context`` is the document's,
+    # not the note's.
     fields: dict[str, Any] = {
         name: getattr(carried, name)
         for name in carried.model_fields_set
         if name != "context_"
     }
     fields.update(
+        # Always carried: an id its own default supplied is still the note's.
+        id_=note.id_,
         type_=str(note.type_),
         attributed_to=_get_id(note.attributed_to),
         url=_one_iri(note.url),
