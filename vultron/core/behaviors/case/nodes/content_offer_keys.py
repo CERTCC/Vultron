@@ -31,7 +31,7 @@ from vultron.core.behaviors.act_key_ports import (
 from vultron.core.behaviors.act_keys import CASE_ID, OFFER_ID
 from vultron.core.services.case_content_offer import (
     RecordedContentOffer,
-    recorded_content_offer,
+    own_recorded_content_offer,
 )
 from vultron.errors import VultronWiringError
 
@@ -90,4 +90,5 @@ class _OfferKeysMixin:
                 f"{type(self).__name__}: no datalayer to read offer"
                 f" '{self.offer_id}' from"
             )
-        return recorded_content_offer(datalayer, self.case_id, self.offer_id)
+        offer_id = self.offer_id
+        return own_recorded_content_offer(datalayer, self.case_id, offer_id)

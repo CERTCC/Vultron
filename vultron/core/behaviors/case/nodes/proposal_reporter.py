@@ -19,7 +19,10 @@
 Adds the reporter as a participant at RM.ACCEPTED during CaseActor-native
 initialization (ADR-0041 AC-2). Split from ``proposal_participants.py`` to
 keep both modules under the BTND-07-004 line cap. Composed by
-``create_case_proposal_received_tree`` (BTND-07-003).
+``create_case_proposal_received_tree`` (BTND-07-003) through
+``reporter_registration`` (``case_proposal_received_tree/registration.py``):
+the node seats the record and publishes the reporter, and the step's writer
+records RM.ACCEPTED as a child of the act's tree (BT-25-001).
 """
 
 import logging
@@ -27,12 +30,12 @@ import logging
 from py_trees.common import Status
 from py_trees.ports import NoDataAvailable, PortInformation
 
-from vultron.core.behaviors.bridge import BTBridge
 from vultron.core.behaviors.case.nodes.participant.common import (
     _create_and_attach_participant,
 )
-from vultron.core.behaviors.case.nodes.participant.status import (
-    CreateParticipantStatusNode,
+from vultron.core.behaviors.case.nodes.participant.status_subjects import (
+    STATUS_SUBJECTS_PORT,
+    status_subjects_output,
 )
 from vultron.core.behaviors.case.report_author import report_author_id
 from vultron.core.behaviors.helpers import DataLayerActionWithPorts
@@ -40,11 +43,13 @@ from vultron.core.behaviors.state_write_capable import StateWriteCapable
 from vultron.core.models._helpers import authored_times
 from vultron.core.models.case_participant import CaseParticipant
 from vultron.core.predicates.addressing import participant_id_for_actor
-from vultron.core.states.rm import RM
 from vultron.enums.roles import CVDRole
 from vultron.errors import BtNodePreconditionError, VultronNotFoundError
 
 logger = logging.getLogger(__name__)
+
+#: Where :class:`AddReporterParticipantNode` publishes its subjects.
+REPORTER_STATUS_SUBJECTS_KEY = "reporter_status_subjects"
 
 
 class AddReporterParticipantNode(DataLayerActionWithPorts, StateWriteCapable):
@@ -70,7 +75,10 @@ class AddReporterParticipantNode(DataLayerActionWithPorts, StateWriteCapable):
     these three name it in their warnings so a reader lands on the cause rather
     than on the third symptom.
 
-    Reads ``case_id`` from the blackboard.
+    Reads ``case_id`` from the blackboard.  Seats the record and publishes
+    the reporter as the one subject of :func:`reporter_registration`'s
+    writer; publishes ``[]`` whenever it adds no participant, so no status
+    is written.
     """
 
     def __init__(
@@ -81,23 +89,23 @@ class AddReporterParticipantNode(DataLayerActionWithPorts, StateWriteCapable):
         super().__init__(name=name or self.__class__.__name__)
         self._report_id = report_id
 
-        self._reporter_status_node = CreateParticipantStatusNode(
-            actor_id="",
-            rm_state=RM.ACCEPTED,
-            vf_state=None,
-            d_state=None,
-            pxa_state=None,
-            force_rm_state=True,
-        )
-
     INPUT_PORTS: dict[str, PortInformation] = {
         **DataLayerActionWithPorts.INPUT_PORTS,
         "case_id": PortInformation(data_type=str, required=False),
     }
+    OUTPUT_PORTS: dict[str, PortInformation] = status_subjects_output()
 
     @classmethod
     def _domain_port_remappings(cls) -> dict[str, str]:
-        return {"case_id": "/case_id"}
+        return {
+            "case_id": "/case_id",
+            STATUS_SUBJECTS_PORT: f"/{REPORTER_STATUS_SUBJECTS_KEY}",
+        }
+
+    def _skip(self) -> Status:
+        """Add no participant: publish no subject, and succeed."""
+        self._set_output(STATUS_SUBJECTS_PORT, [])
+        return Status.SUCCESS
 
     def initialise(self) -> None:
         super().initialise()
@@ -167,7 +175,7 @@ class AddReporterParticipantNode(DataLayerActionWithPorts, StateWriteCapable):
             logger.debug(
                 "%s: no report_id — skipping reporter participant", self.name
             )
-            return Status.SUCCESS
+            return self._skip()
 
         case_id = self._case_id_bb
         if not isinstance(case_id, str):
@@ -176,10 +184,10 @@ class AddReporterParticipantNode(DataLayerActionWithPorts, StateWriteCapable):
 
         reporter_uri = self._resolve_reporter_uri(self._report_id)
         if reporter_uri is None:
-            return Status.SUCCESS
+            return self._skip()
 
         if self._already_has_participant(case_id, reporter_uri):
-            return Status.SUCCESS
+            return self._skip()
 
         participant = CaseParticipant(
             attributed_to=reporter_uri,
@@ -202,20 +210,11 @@ class AddReporterParticipantNode(DataLayerActionWithPorts, StateWriteCapable):
 
         self.datalayer.save(updated_case)
 
-        # Pre-set the actor_id so execute_with_setup can use actor_id=self.actor_id
-        # (the CaseActor's store) without polluting the outer BT's blackboard.
-        self._reporter_status_node._actor_id = reporter_uri
-        result = BTBridge(datalayer=self.datalayer).execute_with_setup(
-            self._reporter_status_node,
-            actor_id=self.actor_id,
-            case_id=case_id,
-        )
-        if result.status != Status.SUCCESS:
-            self.feedback_message = f"Initial RM.ACCEPTED write failed for reporter '{reporter_uri}'"
-            return Status.FAILURE
-
-        logger.info(
-            "%s: Added reporter '%s' as REPORTER at RM.ACCEPTED"
+        # RM.ACCEPTED is written by the step's writer, in the CaseActor's
+        # store, for the subject published here (BT-25-003).
+        self._set_output(STATUS_SUBJECTS_PORT, [reporter_uri])
+        self.logger.debug(
+            "%s: Adding reporter '%s' as REPORTER at RM.ACCEPTED"
             " in case '%s' (ADR-0041 AC-2)",
             self.name,
             reporter_uri,

@@ -113,15 +113,26 @@ def test_making_the_vul_public_is_graded_as_the_option_it_is() -> None:
     [(CS_pxa.pXa, CS_pxa.PXa), (CS_pxa.pXA, CS_pxa.PXA)],
     ids=["after an exploit", "after an exploit and attacks"],
 )
+@pytest.mark.parametrize(
+    "ended_on_own_terms",
+    [False, True],
+    ids=["no own-terms end", "after an own-terms end"],
+)
 def test_public_awareness_a_public_exploit_forced_is_chance(
-    before: CS_pxa, after: CS_pxa
+    before: CS_pxa, after: CS_pxa, ended_on_own_terms: bool
 ) -> None:
     """X forces P: the public is aware the vul exists, and no participant
-    chose it, even where the advice lists a public-awareness option."""
+    chose it, even where the advice lists a public-awareness option, and
+    even after an embargo that ended on its own terms (SHD-09-013 before
+    SHD-09-015)."""
 
     no_advice_wanted = _no_advice_wanted("a forced event reads no advice")
     mark = hindsight_mark(
-        3, _state(pxa=before), _state(pxa=after), no_advice_wanted
+        3,
+        _state(pxa=before),
+        _state(pxa=after),
+        no_advice_wanted,
+        ended_on_own_terms=ended_on_own_terms,
     )
     assert (mark.mark, mark.note) == (HindsightMark.CHANCE, FORCED_BY_EXPLOIT)
     assert mark.option is None

@@ -94,9 +94,9 @@ class _ConsentOperationsMixin(_PecEffectsMixin):
             invitee's row change, empty when ``INVITE`` did not apply.
 
         Raises:
-            VultronNotFoundError: If *case_id* does not resolve to a case,
-                *invitee_id* has no participant record on it, or the register
-                has no entry for *embargo_id*.
+            VultronOwnRecordMissingError: If *case_id* does not resolve to
+                a case, *invitee_id* has no participant record on it, or the
+                register has no entry for *embargo_id*.
         """
         case = self._read_case(case_id)
         em_state = case.em_state
@@ -166,7 +166,8 @@ class _ConsentOperationsMixin(_PecEffectsMixin):
             actor's row change, if any.
 
         Raises:
-            VultronNotFoundError: If *case_id* does not resolve to a case.
+            VultronOwnRecordMissingError: If *case_id* does not resolve to a
+                case.
             VultronValidationError: If *embargo_id* is neither the active
                 embargo nor an open proposal of the case, or the Reject names
                 the embargo in force and the actor's row for it is
@@ -215,7 +216,8 @@ class _ConsentOperationsMixin(_PecEffectsMixin):
             row the withdrawal declined.
 
         Raises:
-            VultronNotFoundError: If *case_id* does not resolve to a case.
+            VultronOwnRecordMissingError: If *case_id* does not resolve to a
+                case.
             VultronValidationError: If *embargo_id* is not the embargo in
                 force, the actor has no participant record or its row for the
                 embargo is not ``AGREED``, or the actor is the case owner.
@@ -314,7 +316,8 @@ class _ConsentOperationsMixin(_PecEffectsMixin):
         ineligible case (EP-04-008).
 
         Raises:
-            VultronNotFoundError: If *case_id* does not resolve to a case.
+            VultronOwnRecordMissingError: If *case_id* does not resolve to a
+                case.
             VultronInvalidStateTransitionError: When any of P/X/A is set.
         """
         case = self._read_case(case_id)

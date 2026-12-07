@@ -25,7 +25,10 @@ from vultron.adapters.driven.trigger_activity_adapter import (
 )
 from vultron.core.models.activity_ids import derived_activity_id
 from vultron.core.models.note import VultronNote
-from vultron.errors import VultronAlreadyExistsError, VultronNotFoundError
+from vultron.errors import (
+    VultronAlreadyExistsError,
+    VultronOwnRecordMissingError,
+)
 from vultron.wire.as2.vocab.base.objects.object_types import as_Note
 
 _ACTOR = "https://example.org/actors/reporter"
@@ -252,7 +255,7 @@ class TestStoredNoteCarriedAsWireNote:
         self, adapter: TriggerActivityAdapter
     ) -> None:
         missing = "https://example.org/notes/missing"
-        with pytest.raises(VultronNotFoundError):
+        with pytest.raises(VultronOwnRecordMissingError):
             adapter.add_note_to_case(
                 note_id=missing,
                 case_id=_CASE_ID,

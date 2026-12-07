@@ -29,7 +29,11 @@ from vultron.adapters.received_archive import (
 )
 from vultron.core.models._helpers import _as_id
 from vultron.core.ports.case_outbox import CaseOutboxPersistence
-from vultron.errors import VultronNotFoundError, VultronValidationError
+from vultron.errors import (
+    VultronOwnRecordMissingError,
+    VultronValidationError,
+    own_record_expected,
+)
 from vultron.wire.as2.factories import (
     accept_actor_recommendation_activity,
     accept_case_participant_offer_activity,
@@ -367,12 +371,14 @@ class _ParticipantsMixin:
         every build under the same id embeds the same act (OX-06-002).
 
         Raises:
-            VultronNotFoundError: This actor holds no activity
-                *admitted_act_id*.
+            VultronOwnRecordMissingError: This actor holds no activity
+                *admitted_act_id*, the act it just received and admitted
+                (#6922).
             VultronValidationError: What it holds under that id is not an
                 activity.
         """
-        held = read_held_as_received(self._dl, admitted_act_id, "Activity")
+        with own_record_expected():
+            held = read_held_as_received(self._dl, admitted_act_id, "Activity")
         if not isinstance(held, as_Activity):
             raise VultronValidationError(
                 f"admitted act '{admitted_act_id}' is held as"
@@ -396,7 +402,7 @@ class _ParticipantsMixin:
         target=<participant>/statuses)``."""
         raw = self._dl.read(status_id)
         if raw is None:
-            raise VultronNotFoundError(
+            raise VultronOwnRecordMissingError(
                 "ParticipantStatus",
                 f"status '{status_id}' not found",
             )

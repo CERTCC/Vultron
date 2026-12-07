@@ -28,8 +28,7 @@
 
 Every node reads the case from ``/case_id`` and the decision nodes read the
 offer from ``/offer_id`` (BTND-01-008), then read the offer itself from its
-ledger entry
-(:func:`~vultron.core.services.case_content_offer.recorded_content_offer`),
+ledger entry (:func:`~vultron.core.services.case_content_offer.recorded_content_offer`),
 so the same nodes serve the received tree and the CASE_MANAGER's triggers.
 """
 

@@ -339,19 +339,36 @@ def test_a_carried_embargo_of_another_case_is_refused(
 @pytest.mark.spec("RSH-08-004")
 @pytest.mark.spec("EP-08-001")
 @pytest.mark.parametrize(
-    ("em_before", "em_after"), [(EM.PROPOSED, EM.NONE), (EM.REVISE, EM.ACTIVE)]
+    ("em_before", "em_after"),
+    [
+        (EM.PROPOSED, EM.NONE),
+        # EJ of the last open revision, P/X/A unset: back to Active under the
+        # embargo in force, and the entry is the EK (EMB-04-001).
+        pytest.param(
+            EM.REVISE, EM.ACTIVE, marks=pytest.mark.spec("EMB-04-001")
+        ),
+    ],
 )
 def test_the_rejection_entry_rejects_the_proposal_on_the_replica(
     bridge: BTBridge, datalayer: SqliteDataLayer, em_before: EM, em_after: EM
 ) -> None:
-    _seed(datalayer, em_before, owner_participant=True)
+    seeded = _seed(datalayer, em_before, owner_participant=True)
+    assert seeded.current_status.pxa.state == CS_pxa.pxa
 
     result = _apply(bridge, _embargo_snapshot("REJECTED"), accept=False)
 
-    assert result.status == Status.SUCCESS
+    assert result.status == Status.SUCCESS, result.feedback_message
     case = _case(datalayer)
     assert case.em_state == em_after
     assert case.proposed_embargo_ids == []
+    # Rejected, not withdrawn or cancelled.
+    assert case.embargo_register_status(EMBARGO_ID) is (
+        EmbargoRegisterStatus.REJECTED
+    )
+    if em_after is EM.ACTIVE:
+        assert case.active_embargo_id == PRIOR_EMBARGO_ID
+    # The replica copies the entry and sends nothing of its own.
+    assert datalayer.outbox_list() == []
     # The owner's decision writes no consent (ADR-0122).
     owner = datalayer.read(f"{CASE_ID}/participants/owner")
     assert isinstance(owner, CaseParticipant)

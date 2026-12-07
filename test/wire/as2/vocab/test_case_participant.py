@@ -35,7 +35,7 @@ from vultron.core.models.embargo_consent import EmbargoConsent
 from vultron.core.states.participant_embargo_consent import (
     EmbargoConsentState,
 )
-from vultron.errors import VultronNotFoundError
+from vultron.errors import VultronOwnRecordMissingError
 from vultron.wire.as2.vocab.objects.case_participant import (
     CoordinatorParticipant,
     ReporterParticipant,
@@ -79,7 +79,7 @@ class TestCaseParticipantEmbargoConsents(unittest.TestCase):
         missing row is a defect, never "not asked".
         """
         assert self.participant.embargo_consents == []
-        with pytest.raises(VultronNotFoundError):
+        with pytest.raises(VultronOwnRecordMissingError):
             self.participant.consent_for(self.embargo_id_1)
 
     def test_embargo_consents_can_be_set_at_creation(self) -> None:

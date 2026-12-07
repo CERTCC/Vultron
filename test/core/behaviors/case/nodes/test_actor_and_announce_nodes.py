@@ -1562,7 +1562,9 @@ class TestEmitOwnershipTransferNodes:
         result = run_tree(bridge, tree=node, actor_id=_OT_OWNER_ID)
 
         assert result.status == Status.FAILURE
-        assert "CASE_MANAGER" in node.feedback_message
+        # Our own case lacks its CASE_MANAGER: an internal error (#6922).
+        assert result.internal_error is True
+        assert "CASE_MANAGER" in result.feedback_message
         assert dl.outbox_list() == []
 
     @pytest.mark.spec("CM-21-006")

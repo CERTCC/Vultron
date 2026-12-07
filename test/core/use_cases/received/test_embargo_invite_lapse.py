@@ -2298,7 +2298,7 @@ class TestAssessAndRecordInviteExpiry:
         assert result.status is py_trees.common.Status.FAILURE
         # The error escaped the node rather than being returned as FAILURE.
         assert result.feedback_message.startswith("BT execution failed")
-        assert "VultronNotFoundError" in result.feedback_message
+        assert "VultronOwnRecordMissingError" in result.feedback_message
         assert committed_semantic_types(dl, case_id) == before
 
 

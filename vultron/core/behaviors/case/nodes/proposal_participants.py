@@ -14,13 +14,16 @@
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
 
 
-"""CaseActor and CASE_OWNER participant-registration leaf nodes.
+"""CaseActor and CASE_OWNER participant-registration nodes.
 
 Register the CaseActor (COORDINATOR + CASE_MANAGER) and the report receiver
 (CASE_OWNER) as case participants during CaseActor-native initialization
 (ADR-0041). The reporter participant node lives in ``proposal_reporter.py``
 (BTND-07-004 headroom). Composed by ``create_case_proposal_received_tree``
-(BTND-07-003).
+(BTND-07-003), each through its registration step in
+``case_proposal_received_tree/registration.py``: the node
+seats the record and publishes the subject, and the step's status writers
+record the bootstrap statuses as children of the act's tree (BT-25-001).
 """
 
 import logging
@@ -29,12 +32,12 @@ from collections.abc import Sequence
 from py_trees.common import Status
 from py_trees.ports import NoDataAvailable, PortInformation
 
-from vultron.core.behaviors.bridge import BTBridge
 from vultron.core.behaviors.case.nodes.participant.common import (
     _create_and_attach_participant,
 )
-from vultron.core.behaviors.case.nodes.participant.status import (
-    CreateParticipantStatusNode,
+from vultron.core.behaviors.case.nodes.participant.status_subjects import (
+    STATUS_SUBJECTS_PORT,
+    status_subjects_output,
 )
 from vultron.core.behaviors.case.nodes.proposal_case_inputs import (
     REPORT_CASE_INPUTS_KEY,
@@ -55,12 +58,20 @@ from vultron.core.services.report_case_inputs import ReportCaseInputs
 from vultron.core.services.report_statements import (
     statements_from_proposed,
 )
-from vultron.core.states.rm import RM
 from vultron.enums.roles import CVDRole
-from vultron.errors import BtNodePreconditionError, VultronNotFoundError
+from vultron.errors import (
+    BtNodePreconditionError,
+    VultronNotFoundError,
+    VultronOwnStateError,
+)
 from vultron.primitives import normalise_actor_id
 
 logger = logging.getLogger(__name__)
+
+#: Where :class:`AddCaseActorParticipantNode` publishes its subjects.
+CASE_ACTOR_STATUS_SUBJECTS_KEY = "case_actor_status_subjects"
+#: Where :class:`AddOwnerParticipantNode` publishes its subjects.
+OWNER_STATUS_SUBJECTS_KEY = "owner_status_subjects"
 
 
 def _effective_case_roles(
@@ -83,7 +94,8 @@ class AddCaseActorParticipantNode(DataLayerActionWithPorts, StateWriteCapable):
     can locate it later (e.g. add-note-to-case, send_tree).
 
     Per CM-23-005 and ADR-0051, the CaseActor MUST have a full RM lifecycle.
-    Three bootstrap ParticipantStatus records are emitted at creation:
+    Three bootstrap ParticipantStatus records are written at creation by the
+    writers of :func:`case_actor_registration`, which compose this node:
       - RM.RECEIVED  = CaseProposal received and being evaluated
       - RM.VALID     = CaseProposal validated; case creation begun
       - RM.ACCEPTED  = VulnerabilityCase successfully created and coordinated
@@ -91,43 +103,27 @@ class AddCaseActorParticipantNode(DataLayerActionWithPorts, StateWriteCapable):
     These statuses are later committed as CaseLedgerEntries by
     CommitNativeLedgerEntriesNode (CM-23-007).
 
-    Reads ``case_id`` from the blackboard.  No-ops if the CaseActor is
-    already in ``actor_participant_index`` (idempotent on duplicate delivery).
+    Reads ``case_id`` from the blackboard.  Seats the record and publishes
+    the CaseActor as the one subject of the writers; publishes ``[]`` if the
+    CaseActor is already in ``actor_participant_index`` (idempotent on
+    duplicate delivery), so no status is written.
     """
 
     def __init__(self, name: str | None = None) -> None:
         super().__init__(name=name or self.__class__.__name__)
-        # Pre-build bootstrap status nodes (BTND-10-004, ADR-0089)
-        self._received_node = CreateParticipantStatusNode(
-            actor_id="",
-            rm_state=RM.RECEIVED,
-            vf_state=None,
-            d_state=None,
-            pxa_state=None,
-        )
-        self._valid_node = CreateParticipantStatusNode(
-            actor_id="",
-            rm_state=RM.VALID,
-            vf_state=None,
-            d_state=None,
-            pxa_state=None,
-        )
-        self._accepted_node = CreateParticipantStatusNode(
-            actor_id="",
-            rm_state=RM.ACCEPTED,
-            vf_state=None,
-            d_state=None,
-            pxa_state=None,
-        )
 
     INPUT_PORTS: dict[str, PortInformation] = {
         **DataLayerActionWithPorts.INPUT_PORTS,
         "case_id": PortInformation(data_type=str, required=False),
     }
+    OUTPUT_PORTS: dict[str, PortInformation] = status_subjects_output()
 
     @classmethod
     def _domain_port_remappings(cls) -> dict[str, str]:
-        return {"case_id": "/case_id"}
+        return {
+            "case_id": "/case_id",
+            STATUS_SUBJECTS_PORT: f"/{CASE_ACTOR_STATUS_SUBJECTS_KEY}",
+        }
 
     def initialise(self) -> None:
         super().initialise()
@@ -138,7 +134,7 @@ class AddCaseActorParticipantNode(DataLayerActionWithPorts, StateWriteCapable):
             pass
 
     def _register_participant(self, case_id: str) -> Status:
-        """Create the participant and apply bootstrap statuses via the writer."""
+        """Create the participant and publish the CaseActor as the subject."""
         assert self.datalayer is not None
         assert self.actor_id is not None
 
@@ -164,26 +160,11 @@ class AddCaseActorParticipantNode(DataLayerActionWithPorts, StateWriteCapable):
 
         self.datalayer.save(updated_case)
 
-        # Apply RECEIVED → VALID → ACCEPTED via the composed writer (ADR-0089)
-        bridge = BTBridge(datalayer=self.datalayer)
-        for node in (
-            self._received_node,
-            self._valid_node,
-            self._accepted_node,
-        ):
-            result = bridge.execute_with_setup(
-                node,
-                actor_id=self.actor_id,
-                case_id=case_id,
-            )
-            if result.status != Status.SUCCESS:
-                self.feedback_message = (
-                    f"Bootstrap status write failed for '{case_id}'"
-                )
-                return Status.FAILURE
-
-        logger.info(
-            "%s: Registered CaseActor '%s' as CASE_MANAGER for case '%s'"
+        # RECEIVED → VALID → ACCEPTED are written by the step's writers, the
+        # sole status writer composed as children (ADR-0089, BT-25-001).
+        self._set_output(STATUS_SUBJECTS_PORT, [self.actor_id])
+        self.logger.debug(
+            "%s: Registering CaseActor '%s' as CASE_MANAGER for case '%s'"
             " with bootstrap RM lifecycle (RM.RECEIVED → RM.VALID →"
             " RM.ACCEPTED) per CM-23-005/ADR-0051",
             self.name,
@@ -212,6 +193,7 @@ class AddCaseActorParticipantNode(DataLayerActionWithPorts, StateWriteCapable):
             stored_case is not None
             and self.actor_id in stored_case.actor_participant_index
         ):
+            self._set_output(STATUS_SUBJECTS_PORT, [])
             return Status.SUCCESS
 
         return self._register_participant(case_id)
@@ -235,6 +217,9 @@ class AddOwnerParticipantNode(DataLayerActionWithPorts, StateWriteCapable):
     downstream VFD fix-lifecycle guards demand a fix it will never produce.
 
     Reads ``case_id`` from the blackboard (written by ResolveCaseIdSelector).
+    Seats the record and publishes the owner as the one subject of
+    :func:`owner_registration`'s RM.RECEIVED writer; publishes ``[]``
+    whenever it adds no participant, so no status is written.
     Adds nothing when *owner_uri* is not the case's ``attributed_to``: a
     redelivered proposal resolves to the case its stored ``Accept`` names
     (CP-05-006), and after an ownership transfer its proposer is a former
@@ -252,16 +237,6 @@ class AddOwnerParticipantNode(DataLayerActionWithPorts, StateWriteCapable):
         self._owner_uri = owner_uri
         self._report_id = report_id
         self._case_roles = tuple(proposer_case_roles)
-        # Pre-build the initial status node (BTND-10-004, ADR-0089).
-        # actor_id is set here so execute_with_setup can use actor_id=self.actor_id
-        # (the CaseActor's store) without BTBridge cloning an empty owner store.
-        self._status_node = CreateParticipantStatusNode(
-            actor_id=owner_uri,
-            rm_state=RM.RECEIVED,
-            vf_state=None,
-            d_state=None,
-            pxa_state=None,
-        )
 
     INPUT_PORTS: dict[str, PortInformation] = {
         **DataLayerActionWithPorts.INPUT_PORTS,
@@ -270,12 +245,14 @@ class AddOwnerParticipantNode(DataLayerActionWithPorts, StateWriteCapable):
             data_type=ReportCaseInputs, required=False
         ),
     }
+    OUTPUT_PORTS: dict[str, PortInformation] = status_subjects_output()
 
     @classmethod
     def _domain_port_remappings(cls) -> dict[str, str]:
         return {
             "case_id": "/case_id",
             REPORT_CASE_INPUTS_KEY: f"/{REPORT_CASE_INPUTS_KEY}",
+            STATUS_SUBJECTS_PORT: f"/{OWNER_STATUS_SUBJECTS_KEY}",
         }
 
     def initialise(self) -> None:
@@ -305,7 +282,7 @@ class AddOwnerParticipantNode(DataLayerActionWithPorts, StateWriteCapable):
         *reporter_id*, whose statuses they are.
 
         Raises:
-            BtNodePreconditionError: The case lists a different number of
+            VultronOwnStateError: The case lists a different number of
                 items than the inputs it was built from this run.
         """
         inputs = self._try_get_input(REPORT_CASE_INPUTS_KEY)
@@ -326,7 +303,7 @@ class AddOwnerParticipantNode(DataLayerActionWithPorts, StateWriteCapable):
             return [], []
         item_ids = [_as_id(ref) or "" for ref in case.vulnerability_items]
         if len(item_ids) != len(inputs.proposed_items):
-            raise BtNodePreconditionError(
+            raise VultronOwnStateError(
                 f"case '{case.id_}' lists {len(item_ids)} item(s) but was"
                 f" built from {len(inputs.proposed_items)}"
             )
@@ -396,6 +373,7 @@ class AddOwnerParticipantNode(DataLayerActionWithPorts, StateWriteCapable):
                 case_id,
                 stored_case.attributed_to,
             )
+            self._set_output(STATUS_SUBJECTS_PORT, [])
             return Status.SUCCESS
         # Skip if the owner already has a participant in this case.
         if (
@@ -412,6 +390,7 @@ class AddOwnerParticipantNode(DataLayerActionWithPorts, StateWriteCapable):
                 self._owner_uri,
                 case_id,
             )
+            self._set_output(STATUS_SUBJECTS_PORT, [])
             return Status.SUCCESS
 
         # Roles come from the proposal (CP-09-007, ADR-0133) so role guards
@@ -463,20 +442,10 @@ class AddOwnerParticipantNode(DataLayerActionWithPorts, StateWriteCapable):
 
         self.datalayer.save(updated_case)
 
-        result = BTBridge(datalayer=self.datalayer).execute_with_setup(
-            self._status_node,
-            actor_id=self.actor_id,
-            case_id=case_id,
-        )
-        if result.status != Status.SUCCESS:
-            self.feedback_message = (
-                "Initial RM.RECEIVED write failed for report receiver "
-                f"'{self._owner_uri}'"
-            )
-            return Status.FAILURE
-
-        logger.info(
-            "%s: Added report receiver '%s' with roles %s at RM.RECEIVED"
+        # RM.RECEIVED is written by the step's writer (owner_registration).
+        self._set_output(STATUS_SUBJECTS_PORT, [self._owner_uri])
+        self.logger.debug(
+            "%s: Adding report receiver '%s' with roles %s at RM.RECEIVED"
             " in case '%s', with %d product(s) and %d reporter status(es)"
             " from its report (ADR-0041 AC-1, ADR-0220)",
             self.name,

@@ -2737,6 +2737,35 @@ class TestInviteDispositions:
         ):
             run_in_act(use_case)
 
+    @pytest.mark.spec("BT-25-001")
+    @pytest.mark.spec("CM-11-007")
+    def test_an_internal_error_in_the_closing_writer_is_the_acts(
+        self, make_payload: Callable[..., Any]
+    ) -> None:
+        """The closing status writer is a child of the act's tree.
+
+        Its crash raises out of the use case, as the commit's does, instead
+        of coming back from a nested run as a plain ``FAILURE`` that read as
+        the Reject's refusal (ADR-0223).
+        """
+        from vultron.core.behaviors.case.nodes.participant.status import (
+            CreateParticipantStatusNode,
+        )
+
+        _dl, _event, use_case = self._reject_with_inert_record(make_payload)
+
+        with (
+            patch.object(
+                CreateParticipantStatusNode,
+                "_persist_status",
+                side_effect=RuntimeError("closing writer broke"),
+            ),
+            pytest.raises(
+                VultronBTInternalError, match="closing writer broke"
+            ),
+        ):
+            run_in_act(use_case)
+
     @pytest.mark.spec("HP-01-003")
     def test_accept_invite_without_invitee_is_refused(self) -> None:
         dl = self._dl()

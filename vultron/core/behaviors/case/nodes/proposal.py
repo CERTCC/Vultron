@@ -74,7 +74,7 @@ from vultron.core.services.report_case_proposal import (
     used_claims,
 )
 from vultron.errors import (
-    VultronNotFoundError,
+    VultronOwnRecordMissingError,
     VultronRefusalError,
 )
 
@@ -109,12 +109,15 @@ class _ReceivedReportNode(DataLayerActionWithPorts):
         """The report *report_id* as this store holds it.
 
         Raises:
-            VultronNotFoundError: when it is not held as a report.
+            VultronOwnRecordMissingError: when it is not held as a report; an earlier
+                node of the run stored it (#6922).
         """
         assert self.datalayer is not None
         report = self.datalayer.read(report_id)
         if not isinstance(report, VulnerabilityReport):
-            raise VultronNotFoundError("VulnerabilityReport", report_id)
+            raise VultronOwnRecordMissingError(
+                "VulnerabilityReport", report_id
+            )
         return report
 
 
@@ -138,7 +141,9 @@ class ConvertReportToCaseProposalNode(
 
     Writes the proposal to ``case_proposal`` and nothing to the store.
     Returns ``FAILURE`` when the DataLayer or ``actor_id`` is unavailable,
-    ``case_actor_service_url`` is not configured, or the report is not held.
+    ``case_actor_service_url`` is not configured.  A report that is not held
+    raises ``VultronOwnRecordMissingError``: an earlier node of the received
+    run stores it, so the miss is this actor's own (#6922).
     """
 
     INPUT_PORTS: dict[str, PortInformation] = {

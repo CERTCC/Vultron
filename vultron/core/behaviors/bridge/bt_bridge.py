@@ -355,15 +355,12 @@ class BTBridge(_BridgeSetup, _BridgeExecution):
                 # its own tree was executing as (#3516).
                 #
                 # Reconciliation makes `self.datalayer.actor_id` and `/actor_id`
-                # the same actor, and the sites that pass the store's own actor
-                # to a nested call (`case/nodes/participant/rm_closure.py`,
-                # reached from `case/nodes/leave/advance.py` twice) usually pass
-                # the value already on the blackboard.  Where a nested call runs
-                # as another actor, `OwnerLeaveSeq`
-                # (`case/receive_close_case_tree/closure_effects.py`) ticks the ledger-committing
-                # sibling downstream of `AdvanceParticipantToRMClosedNode`, and a
-                # leaked actor would reach `payloadSnapshot.actor`: a CLP-07-003
-                # identity fault in a canonical entry.
+                # the same actor, so a nested call that passes the store's own
+                # actor usually passes the value already on the blackboard.
+                # One that runs as another actor would leak it to a later
+                # sibling, and a ledger-committing sibling would carry it into
+                # `payloadSnapshot.actor`: a CLP-07-003 identity fault in a
+                # canonical entry.
                 #
                 # Restoring is safe, not merely safer: the restore runs in the
                 # *inner* call's own `finally`, after its tree has finished, and
@@ -469,6 +466,7 @@ class BTBridge(_BridgeSetup, _BridgeExecution):
                 "actor_default_embargo_duration",
                 "append_status_participant",
                 "append_status_status_obj",
+                "case_actor_status_subjects",
                 "case_copy_replaces",
                 "default_embargo",
                 "default_embargo_initialized",
@@ -479,17 +477,21 @@ class BTBridge(_BridgeSetup, _BridgeExecution):
                 "fanout_withheld",
                 "initial_embargo_duration",
                 "invitee_vf_status_id",
+                "invitee_vf_status_subjects",
                 # The entry the commit subtree records (BT-25-003): written by
                 # the node ahead of it, consumed by its tick.
                 "ledger_entry_to_commit",
                 "ledger_position_standing",
                 "new_invite_participant",
                 "offered_record",
+                "owner_status_subjects",
                 "protocol_default_embargo_duration",
                 "replay_case_id",
                 "replay_case_ledger_entries",
                 "replay_from_index",
                 "replay_peer_id",
+                "reporter_status_subjects",
+                "rm_closure_path",
                 # A key a node publishes and this list leaves out is listed,
                 # with the reason no later run can read its value, in the
                 # architecture test that fails on a published key in neither

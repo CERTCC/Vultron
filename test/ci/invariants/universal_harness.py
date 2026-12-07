@@ -336,7 +336,8 @@ def make_universal_invariant_tests(  # noqa: C901  # C901 counts every nested te
     ) -> None:
         """No ``CaseStatus`` entry repeats the previous one unchanged
         (CLP-07-013).  A same-state ``ParticipantStatus`` is allowed
-        (BTND-10-001), so it is not checked here."""
+        (BTND-10-001), so it is not checked here; a restated ``RM.CLOSED``
+        is refused at the write (CM-04-007)."""
         replicas = request.getfixturevalue(replicas_fixture)
         violations = check_status_entries_record_changes(replicas)
         assert not violations, (

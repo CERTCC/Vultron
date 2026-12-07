@@ -465,7 +465,14 @@ def test_accept_tree_has_no_participant_creating_node() -> None:
         type(n).__name__ for n in tree.iterate() if not _in_ledger_commit(n)
     }
     assert "InviteeHasParticipantRecordNode" in names
-    assert not {n for n in names if n.startswith(("Create", "Persist"))}
+    # The status writer is a child now (BT-25-001); it writes a status on an
+    # existing record, never a participant.
+    assert not {
+        n
+        for n in names
+        if n.startswith(("Create", "Persist"))
+        and n != "CreateParticipantStatusNode"
+    }
 
 
 # ---------------------------------------------------------------------------

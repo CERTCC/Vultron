@@ -21,8 +21,8 @@ from vultron.adapters.outbox_sealed_body import requeue_if_sealed
 from vultron.core.models.activity_ids import derived_activity_id
 from vultron.core.ports.case_outbox import CaseOutboxPersistence
 from vultron.errors import (
-    VultronActivityConstructionError,
     VultronAlreadyExistsError,
+    VultronUnembeddableActivityError,
 )
 from vultron.wire.as2.factories.fault import (
     create_processing_fault_activity,
@@ -150,12 +150,15 @@ class _FaultMixin:
         (SYNC-21-015).
 
         Raises:
-            VultronActivityConstructionError: *refused_activity* has no id or
-                does not parse as an activity.
+            VultronUnembeddableActivityError: *refused_activity* has no id or
+                does not parse as an activity: the asserter's body is at
+                fault, so the notice fails as a refusal (#6922).
+            VultronActivityConstructionError: the notice's own arguments do
+                not build.
         """
         refused_id = refused_activity.get("id")
         if not isinstance(refused_id, str) or not refused_id:
-            raise VultronActivityConstructionError(
+            raise VultronUnembeddableActivityError(
                 "refusal_notice: the refused activity has no id"
             )
         context: dict[str, Any] = (

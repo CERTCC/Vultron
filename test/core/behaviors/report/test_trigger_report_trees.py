@@ -349,6 +349,7 @@ class TestRejectReportTriggerTree:
 
     @pytest.mark.spec("RMB-14-004")
     @pytest.mark.spec("VP-02-004")
+    @pytest.mark.spec("RMB-10-002")
     def test_reject_from_valid_is_refused_before_emit(
         self,
         scenario: BTTestScenario,

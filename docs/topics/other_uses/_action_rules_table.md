@@ -5,21 +5,21 @@ Do not edit by hand: change the authored action rules, then re-run the command.
 
 | # | Pattern | Carried over from | Roles | Action | Reason | Desiderata | Option |
 |---|---|---|---|---|---|---|---|
-| 1 | $\cdot \cdot \cdot P\cdot \cdot$<br/>EM ACTIVE, REVISE | $\cdot \cdot \cdot P\cdot \cdot$ | CASE_OWNER | Terminate any existing embargo | Exit criteria met: the public is aware | — | `em.terminate` |
+| 1 | $\cdot \cdot \cdot P\cdot \cdot$<br/>EM ACTIVE, REVISE | $\cdot \cdot \cdot P\cdot \cdot$ | CASE_OWNER | Terminate any existing embargo | Exit criteria met: the public is aware; the goal: the embargo does not outlive P, X or A | — | `em.terminate` |
 | 2 | $\cdot \cdot \cdot P\cdot \cdot$ | $\cdot \cdot \cdot P\cdot \cdot$ | any | Publish vulnerability | Defense; a record for future reference | — | `cs.public_becomes_aware`, the first time |
-| 3 | $\cdot \cdot \cdot \cdot X\cdot$<br/>EM ACTIVE, REVISE | $\cdot \cdot \cdot \cdot X\cdot$ | CASE_OWNER | Terminate any existing embargo | Exit criteria met: an exploit is public | — | `em.terminate` |
+| 3 | $\cdot \cdot \cdot \cdot X\cdot$<br/>EM ACTIVE, REVISE | $\cdot \cdot \cdot \cdot X\cdot$ | CASE_OWNER | Terminate any existing embargo | Exit criteria met: an exploit is public; the goal: the embargo does not outlive P, X or A | — | `em.terminate` |
 | 4 | $\cdot \cdot \cdot \cdot X\cdot$ | $\cdot \cdot \cdot \cdot X\cdot$ | any | Publish vulnerability | Defense | — | `cs.public_becomes_aware`, the first time |
 | 5 | $\cdot \cdot \cdot \cdot X\cdot$ | $\cdot \cdot \cdot \cdot X\cdot$ | any | Publicize published exploits | SA: draw attention to the published exploit | — | `cs.public_becomes_aware`, the first time |
 | 6 | $\cdot \cdot \cdot \cdot X\cdot$ | $\cdot \cdot \cdot \cdot X\cdot$ | any | Monitor for exploit refinement | SA | $\evF \prec \evA$ | — |
 | 7 | $\cdot \cdot \cdot \cdot X\cdot$ | $\cdot \cdot \cdot \cdot X\cdot$ | any | Publish detection for exploits | Detection | — | `cs.public_becomes_aware`, the first time |
-| 8 | $\cdot \cdot \cdot \cdot \cdot A$<br/>EM ACTIVE, REVISE | $\cdot \cdot \cdot \cdot \cdot A$ | CASE_OWNER | Terminate any existing embargo | Exit criteria met: attacks are observed | — | `em.terminate` |
+| 8 | $\cdot \cdot \cdot \cdot \cdot A$<br/>EM ACTIVE, REVISE | $\cdot \cdot \cdot \cdot \cdot A$ | CASE_OWNER | Terminate any existing embargo | Exit criteria met: attacks are observed; the goal: the embargo does not outlive P, X or A | — | `em.terminate` |
 | 9 | $\cdot \cdot \cdot \cdot \cdot A$ | $\cdot \cdot \cdot \cdot \cdot A$ | any | Publish vulnerability | Defense | — | `cs.public_becomes_aware`, the first time |
 | 10 | $\cdot \cdot \cdot \cdot \cdot A$ | $\cdot \cdot \cdot \cdot \cdot A$ | any | Monitor for additional attacks | SA | — | — |
 | 11 | $\cdot \cdot \cdot \cdot \cdot A$ | $\cdot \cdot \cdot \cdot \cdot A$ | any | Publish detection for attacks | Detection | — | `cs.public_becomes_aware`, the first time |
-| 12 | $VfdpX\cdot$<br/>EM ACTIVE, REVISE | $VfdpX\cdot$ | CASE_OWNER | Initiate embargo termination | Exit criteria met: an exploit is public | — | `em.terminate` |
-| 13 | $VfdpX\cdot$<br/>EM ACTIVE, REVISE | $VfdpX\cdot$ | REPORTER, VENDOR, DEPLOYER, COORDINATOR | Initiate embargo termination | Exit criteria met: an exploit is public; ask the case owner to end the embargo | — | — |
-| 14 | $Vfdp\cdot A$<br/>EM ACTIVE, REVISE | $Vfdp\cdot A$ | CASE_OWNER | Initiate embargo termination | Exit criteria met: attacks are observed | — | `em.terminate` |
-| 15 | $Vfdp\cdot A$<br/>EM ACTIVE, REVISE | $Vfdp\cdot A$ | REPORTER, VENDOR, DEPLOYER, COORDINATOR | Initiate embargo termination | Exit criteria met: attacks are observed; ask the case owner to end the embargo | — | — |
+| 12 | $VfdpX\cdot$<br/>EM ACTIVE, REVISE | $VfdpX\cdot$ | CASE_OWNER | Initiate embargo termination | Exit criteria met: an exploit is public; the goal: the embargo does not outlive P, X or A | — | `em.terminate` |
+| 13 | $VfdpX\cdot$<br/>EM ACTIVE, REVISE | $VfdpX\cdot$ | REPORTER, VENDOR, DEPLOYER, COORDINATOR | Initiate embargo termination | Exit criteria met: an exploit is public; ask the case owner to end the embargo; the goal: the embargo does not outlive P, X or A | — | — |
+| 14 | $Vfdp\cdot A$<br/>EM ACTIVE, REVISE | $Vfdp\cdot A$ | CASE_OWNER | Initiate embargo termination | Exit criteria met: attacks are observed; the goal: the embargo does not outlive P, X or A | — | `em.terminate` |
+| 15 | $Vfdp\cdot A$<br/>EM ACTIVE, REVISE | $Vfdp\cdot A$ | REPORTER, VENDOR, DEPLOYER, COORDINATOR | Initiate embargo termination | Exit criteria met: attacks are observed; ask the case owner to end the embargo; the goal: the embargo does not outlive P, X or A | — | — |
 | 16 | $\cdot \cdot \cdot \cdot x\cdot$ | $\cdot \cdot \cdot \cdot x\cdot$ | any | Monitor for exploit publication | SA | $\evF \prec \evX$, $\evD \prec \evX$ | — |
 | 17 | $\cdot \cdot \cdot \cdot \cdot a$ | $\cdot \cdot \cdot \cdot \cdot a$ | any | Monitor for attacks | SA | $\evF \prec \evA$, $\evD \prec \evA$ | — |
 | 18 | $vfdP\cdot \cdot$ | $vfdP\cdot \cdot$ | VENDOR | Pay attention to public reports | SA | $\evV \prec \evX$, $\evV \prec \evA$ | `cs.vendor_becomes_aware` |

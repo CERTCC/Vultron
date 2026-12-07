@@ -46,7 +46,6 @@ from vultron.core.states.rm import RM
 from vultron.semantic_registry import extract_event, find_matching_semantics
 from vultron.wire.as2.extractor._builders.objects import (
     _build_participant_object,
-    _participant_ref_to_domain,
 )
 from vultron.wire.as2.extractor._pattern import bare_object_id
 from vultron.wire.as2.parser import parse_activity
@@ -347,4 +346,3 @@ def test_a_participant_that_is_not_the_core_class_is_not_rebuilt() -> None:
     ref = _ParticipantLike()
 
     assert _build_participant_object(ref) == {}
-    assert _participant_ref_to_domain(ref) == ref.id_

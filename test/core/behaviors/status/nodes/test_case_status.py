@@ -774,7 +774,7 @@ class TestEmitCaseStatusUpdateNode:
         populated_bridge: BTBridge,
         reported_status_id: str,
     ) -> None:
-        """No ``ParticipantStatus`` at ``reported_status_id`` → FAILURE.
+        """No ``ParticipantStatus`` at ``reported_status_id`` → an internal error.
 
         The append step stores the report before this node runs, so a missing
         one is a broken store.  Snapshotting the case's own P/X/A instead
@@ -791,7 +791,9 @@ class TestEmitCaseStatusUpdateNode:
         result = run_tree(populated_bridge, tree=node, actor_id=ACTOR_ID)
 
         assert result.status == Status.FAILURE
-        assert reported_status_id in node.feedback_message
+        # The append step's own record is missing: internal (#6922).
+        assert result.internal_error is True
+        assert reported_status_id in result.feedback_message
         case_after = populated_dl.read(CASE_ID)
         assert isinstance(case_after, CoreCase)
         assert len(case_after.case_statuses) == initial_count

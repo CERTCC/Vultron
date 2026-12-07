@@ -52,7 +52,7 @@ from test.architecture._nested_tree_runs import (
 )
 
 #: The Tasks of Epic #6644 that convert the remaining sites.
-_OWNERS = frozenset({6552, 6553, 6700})
+_OWNERS = frozenset({6552, 6700})
 
 # Keyed ``<path>::<qualname>``.  Delete an entry in the commit that converts
 # it; never add one.
@@ -63,6 +63,7 @@ KNOWN_NESTED_TREE_RUN_SITES: Mapping[str, int] = MappingProxyType(
         "vultron/core/behaviors/case/nodes/embargo_revision_relay.py::RelayCreationTimeRevisionNode.update": 6552,
         "vultron/core/behaviors/case/nodes/invite_inert_participant.py::_SeatInertInviteeBase.update": 6552,
         "vultron/core/behaviors/case/nodes/invite_participant_persist.py::CommitInviteeAcceptEntriesNode.update": 6552,
+        "vultron/core/behaviors/case/nodes/invite_reject_participant.py::ApplyInviteRejectToParticipantNode.update": 6552,
         "vultron/core/behaviors/case/nodes/invite_reject_participant.py::_commit_latest_status": 6552,
         "vultron/core/behaviors/case/nodes/invite_revision_relay.py::RelayOpenProposalsToJoinerNode.update": 6552,
         "vultron/core/behaviors/case/nodes/participant/status_entries.py::CommitParticipantStatusEntriesNode._commit_status": 6552,
@@ -104,14 +105,6 @@ KNOWN_NESTED_TREE_RUN_SITES: Mapping[str, int] = MappingProxyType(
         "vultron/core/behaviors/embargo/nodes/termination_commit.py::CommitAndApplyEmbargoTerminationNode._commit_update": 6552,
         "vultron/core/behaviors/embargo/nodes/termination_commit.py::CommitAndApplyEmbargoTerminationNode.update": 6552,
         "vultron/core/behaviors/embargo/nodes/withdrawal.py::RecordParticipantWithdrawalNode.update": 6552,
-        # #6553: the state-writer nodes.
-        "vultron/core/behaviors/case/nodes/invite_inert_participant.py::AdvanceInviteeVFToVendorAwareNode.update": 6553,
-        "vultron/core/behaviors/case/nodes/invite_reject_participant.py::ApplyInviteRejectToParticipantNode.update": 6553,
-        "vultron/core/behaviors/case/nodes/participant/rm_closure.py::RMClosureWriter.close": 6553,
-        "vultron/core/behaviors/case/nodes/proposal_participants.py::AddCaseActorParticipantNode._register_participant": 6553,
-        "vultron/core/behaviors/case/nodes/proposal_participants.py::AddCaseActorParticipantNode.update": 6553,
-        "vultron/core/behaviors/case/nodes/proposal_participants.py::AddOwnerParticipantNode.update": 6553,
-        "vultron/core/behaviors/case/nodes/proposal_reporter.py::AddReporterParticipantNode.update": 6553,
         # #6700: ownership transfer, actor suggestion, the stub Invite, and
         # commit_emitted_activity() itself.
         "vultron/core/behaviors/case/nodes/invite_actor_emit.py::_StubInviteEmitBase._record_sent": 6700,
