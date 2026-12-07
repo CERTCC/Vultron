@@ -13,9 +13,12 @@
 
 """The case narrative's hindsight marks as rows: icon, note and shade (#6672)."""
 
+from typing import Any
+
 import pytest
 
 from test.shadow.dashboard.view._support import NAMES, VENDOR, narrative_line
+from test.shadow.wording import MARK_ICONS
 from vultron.core.states.cs import CS
 from vultron.core.states.cs_invariants import CSEvent
 from vultron.core.states.rm import RM
@@ -25,7 +28,11 @@ from vultron.measure.advice import (
     HindsightMark,
     NarrativeMark,
 )
-from vultron.measure.advice.hindsight import DID_AS_WELL, NO_STATE_CHANGE
+from vultron.measure.advice.hindsight import (
+    CONSENT_ONLY,
+    DID_AS_WELL,
+    NO_STATE_CHANGE,
+)
 from vultron.measure.standing import CSMove, RMMove
 from vultron.shadow.dashboard import view
 from vultron.shadow.dashboard.view import marks
@@ -41,7 +48,7 @@ _PUBLISH = CSMove(
 )
 
 
-def _marked(**fields) -> NarrativeMark:
+def _marked(**fields: Any) -> NarrativeMark:
     return NarrativeMark(**{"log_index": 0, **fields})
 
 
@@ -55,16 +62,26 @@ _SUB_OPTIMAL = _marked(
 )
 
 
-def test_every_hindsight_mark_has_an_icon_of_its_own_shape():
+def test_every_hindsight_mark_has_an_icon_of_its_own_shape() -> None:
     """The icons differ in shape, so a mark reads without its shade."""
     assert set(marks.HINDSIGHT_ICONS) == set(HindsightMark)
     assert len(set(marks.HINDSIGHT_ICONS.values())) == len(HindsightMark)
     assert marks.HINDSIGHT_ICONS[HindsightMark.BEST] == "⭐"
     assert marks.HINDSIGHT_ICONS[HindsightMark.CHANCE] == "🎲"
-    assert marks.HINDSIGHT_ICONS[HindsightMark.NOT_A_MOVE] == "💬"
+    assert marks.HINDSIGHT_ICONS[HindsightMark.NEUTRAL] == "➖"
+    assert marks.HINDSIGHT_ICONS[HindsightMark.NOT_GRADED] == "🔘"
 
 
-def test_a_marked_row_carries_its_mark_beside_its_log_index():
+def test_every_mark_label_is_one_of_the_seven_and_none_is_empty() -> None:
+    """#6888 AC-1: every line's mark is one of ⭐ 👍 ⚠️ ➖ 👎 🎲 🔘, and no
+    label says "not a move"."""
+    assert set(marks.HINDSIGHT_ICONS.values()) == MARK_ICONS
+    assert all(
+        mark.value and "move" not in mark.value for mark in HindsightMark
+    )
+
+
+def test_a_marked_row_carries_its_mark_beside_its_log_index() -> None:
     (row,) = marks.marked_narrative_rows(
         [narrative_line()], NAMES, [_SUB_OPTIMAL]
     )
@@ -72,7 +89,7 @@ def test_a_marked_row_carries_its_mark_beside_its_log_index():
     assert row[marks.HINDSIGHT_COLUMN] == "⚠️ sub-optimal"
 
 
-def test_a_sub_optimal_line_a_harm_free_move_dominated_says_so():
+def test_a_sub_optimal_line_a_harm_free_move_dominated_says_so() -> None:
     """AC-3: the dominated-by-harm-free note shows on the ⚠️ line."""
     (row,) = marks.marked_narrative_rows(
         [narrative_line()], NAMES, [_SUB_OPTIMAL]
@@ -81,7 +98,7 @@ def test_a_sub_optimal_line_a_harm_free_move_dominated_says_so():
     assert note == f"RM Accept (Vendor): {DID_AS_WELL}"
 
 
-def test_a_case_wide_move_names_no_participant_in_its_note():
+def test_a_case_wide_move_names_no_participant_in_its_note() -> None:
     """A publication moves the case's state, whoever's move it is."""
     mark = _marked(
         mark=HindsightMark.BEST,
@@ -93,22 +110,29 @@ def test_a_case_wide_move_names_no_participant_in_its_note():
     assert marks.mark_note(mark, NAMES) == "CS Public becomes aware"
 
 
-def test_a_line_that_is_not_graded_says_why():
-    mark = _marked(mark=HindsightMark.NOT_A_MOVE, note=NO_STATE_CHANGE)
+def test_a_line_that_is_not_graded_says_why() -> None:
+    mark = _marked(mark=HindsightMark.NOT_GRADED, note=CONSENT_ONLY)
     (row,) = marks.marked_narrative_rows([narrative_line()], NAMES, [mark])
-    assert row[marks.HINDSIGHT_COLUMN] == "💬 not a move"
+    assert row[marks.HINDSIGHT_COLUMN] == "🔘 not graded"
+    assert row[marks.HINDSIGHT_NOTE_COLUMN] == CONSENT_ONLY
+
+
+def test_a_line_that_changes_no_state_is_neutral_and_says_why() -> None:
+    mark = _marked(mark=HindsightMark.NEUTRAL, note=NO_STATE_CHANGE)
+    (row,) = marks.marked_narrative_rows([narrative_line()], NAMES, [mark])
+    assert row[marks.HINDSIGHT_COLUMN] == "➖ neutral"
     assert row[marks.HINDSIGHT_NOTE_COLUMN] == NO_STATE_CHANGE
 
 
-def test_a_marked_row_keeps_every_narrative_column_in_order():
-    mark = _marked(mark=HindsightMark.NOT_A_MOVE, note=NO_STATE_CHANGE)
+def test_a_marked_row_keeps_every_narrative_column_in_order() -> None:
+    mark = _marked(mark=HindsightMark.NEUTRAL, note=NO_STATE_CHANGE)
     (plain,) = view.narrative_rows([narrative_line()], NAMES)
     (row,) = marks.marked_narrative_rows([narrative_line()], NAMES, [mark])
     assert [c for c in row if not c.startswith("Hindsight")] == list(plain)
     assert list(row)[-1] == marks.HINDSIGHT_NOTE_COLUMN
 
 
-def test_marks_that_are_not_one_per_line_are_refused():
+def test_marks_that_are_not_one_per_line_are_refused() -> None:
     with pytest.raises(ValueError, match="one per narrative line"):
         marks.marked_narrative_rows(
             [narrative_line(), narrative_line(log_index=1)],
@@ -117,7 +141,7 @@ def test_marks_that_are_not_one_per_line_are_refused():
         )
 
 
-def test_a_shaded_mark_takes_its_layers_shade_on_its_bands_legend():
+def test_a_shaded_mark_takes_its_layers_shade_on_its_bands_legend() -> None:
     """⭐, 👍 and ⚠️ take the shade their layer has on the legend of the
     advice they were graded by; no other mark is shaded."""
     best = _marked(

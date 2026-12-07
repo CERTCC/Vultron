@@ -193,6 +193,8 @@ def _scanned(path: Path) -> bool:
 
 
 def _reads() -> Iterator[ClockRead]:
+    # The reads are a summary, cached below, so no tree of the thousand-odd
+    # files scanned outlives its own read (#6944).
     for path, tree in _corpus.files_mentioning(*_FRAGMENTS, under=_SCAN_ROOT):
         if not _scanned(path):
             continue

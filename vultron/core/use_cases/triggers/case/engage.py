@@ -15,7 +15,7 @@
 
 import json
 import logging
-from typing import cast
+from typing import Any, cast
 
 import py_trees.behaviour
 
@@ -23,14 +23,13 @@ from vultron.core.behaviors.case.engage_defer_trigger_tree import (
     engage_case_trigger_bt,
 )
 from vultron.core.behaviors.narrative_log import log_case_engagement
-from vultron.core.states.rm import RM
-from vultron.core.use_cases._helpers import current_participant_rm_state
-from vultron.core.use_cases.triggers._base import SvcActivityTriggerBase
-from vultron.core.use_cases.triggers._helpers import (
-    resolve_actor,
-    resolve_case,
+from vultron.core.behaviors.trigger_lookups import (
+    RecordExecutingActorRMStateNode,
 )
+from vultron.core.states.rm import RM
+from vultron.core.use_cases.triggers._base import SvcActivityTriggerBase
 from vultron.core.use_cases.triggers.requests import EngageCaseTriggerRequest
+from vultron.errors import VultronWiringError
 
 logger = logging.getLogger(__name__)
 
@@ -46,15 +45,19 @@ class SvcEngageCaseUseCase(SvcActivityTriggerBase):
 
     def _prepare(self) -> None:
         request = cast(EngageCaseTriggerRequest, self._request)
-        actor = resolve_actor(request.actor_id, self._dl)
-        self._actor_id = actor.id_
-        case = resolve_case(request.case_id, self._dl)
-        self._case_id = case.id_
-        # Captured before the BT runs so the narrative log can report the
-        # actual RM transition rather than only the target state (SL-04-006).
-        self._rm_before = current_participant_rm_state(
-            case, self._actor_id, self._dl
-        )
+        self._actor_id = request.actor_id
+        self._case_id = request.case_id
+
+    def _input_lookups(self) -> list[py_trees.behaviour.Behaviour]:
+        # The RM state the actor starts from, read before the tree moves it,
+        # so the narrative log reports the actual transition rather than only
+        # the target state (SL-04-006).
+        return [
+            *self._case_trigger_lookups(),
+            self._seeded_with_case(
+                RecordExecutingActorRMStateNode(self._result_out)
+            ),
+        ]
 
     def _build_tree(self) -> py_trees.behaviour.Behaviour:
         def _build_activities(case_manager_id: str) -> list[str]:
@@ -74,8 +77,25 @@ class SvcEngageCaseUseCase(SvcActivityTriggerBase):
             result_out=self._result_out,
         )
 
-    def _extra_execute_kwargs(self) -> dict:
+    def _extra_execute_kwargs(self) -> dict[str, Any]:
         return {"case_id": self._case_id}
+
+    def _rm_before(self) -> RM:
+        """The RM state the lookup recorded before the move.
+
+        Raises:
+            VultronWiringError: The run succeeded without the lookup
+                recording one; the tree is miswired.
+        """
+        state = self._result_out.get(
+            RecordExecutingActorRMStateNode.RESULT_KEY
+        )
+        if not isinstance(state, RM):
+            raise VultronWiringError(
+                f"{type(self).__name__}: the tree recorded no RM state"
+                " before the move"
+            )
+        return state
 
     def _handle_result(self) -> None:
         # The engagement the actor sent; an actor already at ACCEPTED sends a
@@ -85,6 +105,6 @@ class SvcEngageCaseUseCase(SvcActivityTriggerBase):
             logger,
             self._actor_id,
             self._case_id,
-            self._rm_before,
+            self._rm_before(),
             RM.ACCEPTED,
         )

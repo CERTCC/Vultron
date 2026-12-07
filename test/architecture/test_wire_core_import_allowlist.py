@@ -61,7 +61,7 @@ import ast
 
 import pytest
 
-from test.architecture import _corpus
+from test.architecture import _corpus, _fact_record
 
 _CORE_MODULE = "vultron.core"
 
@@ -197,16 +197,34 @@ def _core_modules_imported(tree: ast.AST) -> set[str]:
     return modules
 
 
+def _may_violate(module: str) -> bool:
+    """A recorded import name that may be a disallowed core import.
+
+    The record names every module an import names, ``vultron.core`` for
+    ``from vultron.core import models`` too, so its names hold every module
+    :func:`_core_modules_imported` can report: the files it picks are a
+    superset of the violating ones, and the tree decides.
+    """
+    return _is_core(module) and not _is_allowed(module)
+
+
 def _collect_violations() -> list[str]:
-    """Return ``path: imports module`` lines for every disallowed core import."""
+    """Return ``path: imports module`` lines for every disallowed core import.
+
+    Only the wire files the fact record shows naming a disallowed core
+    module are parsed (:func:`_may_violate`).
+    """
     violations: list[str] = []
-    for py_file, tree in _corpus.files_mentioning(
-        _CORE_MODULE, "vultron import core", under=_WIRE_ROOT
-    ):
+    candidates = _fact_record.importers_where(
+        _may_violate, _fact_record.facts_under(_WIRE_ROOT)
+    )
+    for py_file, tree in _corpus.trees_of(candidates):
         rel = py_file.relative_to(_corpus.REPO_ROOT).as_posix()
-        for module in sorted(_core_modules_imported(tree)):
-            if not _is_allowed(module):
-                violations.append(f"{rel}: imports {module}")
+        violations.extend(
+            f"{rel}: imports {module}"
+            for module in sorted(_core_modules_imported(tree))
+            if not _is_allowed(module)
+        )
     return violations
 
 
@@ -282,6 +300,9 @@ def test_detector_flags_disallowed_import(source: str) -> None:
 
     assert modules, f"detector saw no core import in:\n{source}"
     assert not any(_is_allowed(module) for module in modules)
+    # The record picks the file, so the scan parses it.
+    facts = _fact_record.facts_of_source(source, "vultron.wire.sample")
+    assert any(map(_may_violate, facts.imports)), facts.imports
 
 
 @pytest.mark.parametrize(

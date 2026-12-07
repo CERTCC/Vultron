@@ -77,7 +77,9 @@ _REGISTRY_VERBS = sorted(
 DATA_INTEGRITY = signing.DATA_INTEGRITY_CONTEXT
 
 
-def _nested_objects(value: Any, *, top: bool = True) -> list[dict[str, Any]]:
+def _nested_objects(
+    value: object, *, top: bool = True
+) -> list[dict[str, Any]]:
     """Every object (a dict with a ``type``) below the top level of ``value``."""
     found: list[dict[str, Any]] = []
     if isinstance(value, dict):
@@ -105,12 +107,12 @@ def _report() -> VulnerabilityReport:
     )
 
 
-def test_the_default_context_constant_is_as2_then_vultron():
+def test_the_default_context_constant_is_as2_then_vultron() -> None:
     """The shared default both layers emit is the VM-10-001 list."""
     assert list(DEFAULT_JSONLD_CONTEXT) == _DEFAULT_CONTEXT
 
 
-def test_examples_cover_every_registry_verb():
+def test_examples_cover_every_registry_verb() -> None:
     """Every verb a registry pattern matches has an example to render."""
     rendered = {
         t for body in _BODIES.values() for t in type_terms(body["type"])
@@ -118,14 +120,16 @@ def test_examples_cover_every_registry_verb():
     assert set(_REGISTRY_VERBS) <= rendered
 
 
-def test_examples_include_nested_objects():
+def test_examples_include_nested_objects() -> None:
     """The nested check below has objects to inspect, so it cannot pass empty."""
     assert any(_nested_objects(body) for body in _BODIES.values())
 
 
 @pytest.mark.spec("VM-10-001")
 @pytest.mark.parametrize("example", _EXAMPLE_NAMES)
-def test_outbound_activity_cites_as2_then_the_vultron_context(example: str):
+def test_outbound_activity_cites_as2_then_the_vultron_context(
+    example: str,
+) -> None:
     """Each outbound activity's top-level ``@context`` is the two-entry list."""
     assert _BODIES[example]["@context"] == _DEFAULT_CONTEXT
 
@@ -163,7 +167,7 @@ def _without(body: dict[str, Any], path: str) -> dict[str, Any]:
 @pytest.mark.spec("VM-10-004")
 @pytest.mark.spec("VM-10-005")
 @pytest.mark.parametrize("example", _EXAMPLE_NAMES)
-def test_nested_objects_do_not_restate_the_context(example: str):
+def test_nested_objects_do_not_restate_the_context(example: str) -> None:
     """An object the implementation nests in an activity carries no ``@context``.
 
     The activity's context already applies to every object inside it.  An
@@ -179,7 +183,7 @@ def test_nested_objects_do_not_restate_the_context(example: str):
 
 @pytest.mark.spec("VM-10-004")
 @pytest.mark.parametrize("example", sorted(_RECEIVED_EMBEDS))
-def test_an_embedded_received_document_keeps_its_context(example: str):
+def test_an_embedded_received_document_keeps_its_context(example: str) -> None:
     """A received document carried inline keeps the context it arrived with."""
     embedded = _at(_BODIES[example], _RECEIVED_EMBEDS[example])
 
@@ -188,7 +192,7 @@ def test_an_embedded_received_document_keeps_its_context(example: str):
 
 
 @pytest.mark.spec("VM-10-001")
-def test_a_stand_alone_core_object_carries_the_context():
+def test_a_stand_alone_core_object_carries_the_context() -> None:
     """A core object dumped on its own is a top-level document."""
     dumped = _report().model_dump(by_alias=True, exclude_none=True)
 
@@ -196,7 +200,7 @@ def test_a_stand_alone_core_object_carries_the_context():
 
 
 @pytest.mark.spec("VM-10-001")
-def test_a_stand_alone_wire_object_carries_the_context():
+def test_a_stand_alone_wire_object_carries_the_context() -> None:
     """A wire object dumped on its own is a top-level document."""
     activity = parse_activity(_offer_body())
 
@@ -212,7 +216,9 @@ def test_a_stand_alone_wire_object_carries_the_context():
     ],
     ids=["vultron-string", "default-list", "reordered-list"],
 )
-def test_inbound_activity_parses_any_context_form(context: Any):
+def test_inbound_activity_parses_any_context_form(
+    context: str | list[str],
+) -> None:
     """Receive stays permissive: a string or a list ``@context`` parses.
 
     The activity keeps the context it arrived with, so it dumps that context
@@ -230,7 +236,7 @@ def test_inbound_activity_parses_any_context_form(context: Any):
 
 
 @pytest.mark.spec("VM-10-005")
-def test_inbound_nested_object_keeps_its_own_context():
+def test_inbound_nested_object_keeps_its_own_context() -> None:
     """A received nested object with a context of its own keeps it."""
     body = _offer_body()
     body["object"] = {**body["object"], "@context": VULTRON_CONTEXT_URI}
@@ -240,7 +246,7 @@ def test_inbound_nested_object_keeps_its_own_context():
     assert parsed.to_dict()["object"]["@context"] == VULTRON_CONTEXT_URI
 
 
-def test_the_default_context_round_trips_as_absent():
+def test_the_default_context_round_trips_as_absent() -> None:
     """A core object read back from its AS2 dump equals the original (ARCH-23-005)."""
     report = _report()
 
@@ -252,7 +258,7 @@ def test_the_default_context_round_trips_as_absent():
     assert again == report
 
 
-def test_a_signed_outbound_body_lists_every_context_and_parses():
+def test_a_signed_outbound_body_lists_every_context_and_parses() -> None:
     """Signing appends the data-integrity context to the default list."""
     body = _offer_body()
     key = signing.seeded_signing_key(body["actor"])
@@ -280,7 +286,7 @@ def _signed_example(example: str) -> dict[str, Any]:
 @pytest.mark.spec("VM-10-001")
 @pytest.mark.spec("SIG-01-001")
 @pytest.mark.parametrize("example", _EXAMPLE_NAMES)
-def test_signing_only_appends_the_data_integrity_context(example: str):
+def test_signing_only_appends_the_data_integrity_context(example: str) -> None:
     """The sealed body keeps the activity's own context list, first.
 
     Signing adds the data-integrity context after it at the top level, and

@@ -42,13 +42,23 @@ _INERT_TEST_SUFFIXES = (".md",)
 GATE_CEILING = ("timeout", "-k", "30", "1800")
 
 
+#: The gate's marker expression. It replaces the ``-m 'not integration and
+#: not ci_only'`` in ``addopts`` (pytest keeps the last ``-m``): the
+#: integration tier runs, so an integration-marked test among the selected
+#: files is not dropped (PAD-18-011), and the ``ci_only`` tier, the tests
+#: that cannot fit their time or memory budget, stays CI's (#6855,
+#: ``test/support/budgets.py``). CI's test parts pass ``-m ""`` and run both.
+GATE_MARKERS = "not ci_only"
+
+
 #: The gate command: in one of the host's heavy-check slots, then under
 #: :data:`GATE_CEILING`, so time spent waiting for a slot is not charged
 #: to the run (#5947).
 PYTEST_BASE = under_heavy_lock(
     (
         *GATE_CEILING,
-        *("uv", "run", "pytest", "-n", "auto", "--tb=short", "-m", ""),
+        *("uv", "run", "pytest", "-n", "auto", "--tb=short"),
+        *("-m", GATE_MARKERS),
     )
 )
 
@@ -170,10 +180,11 @@ def select_tests(
 def pytest_argv(selection: Selection) -> list[str]:
     """The pytest command for *selection*, integration marker enabled.
 
-    ``-m ""`` replaces the ``-m 'not integration'`` in ``addopts``: pytest
-    keeps the last ``-m``, so marker-bearing tests among the selected files
-    are not deselected (PAD-18-011). It runs in a heavy-check slot, then
-    under :data:`GATE_CEILING`.
+    ``-m`` :data:`GATE_MARKERS` replaces the default in ``addopts``: pytest
+    keeps the last ``-m``, so integration-marked tests among the selected
+    files are not deselected (PAD-18-011), and ``ci_only`` ones are, as CI
+    runs them (#6855). It runs in a heavy-check slot, then under
+    :data:`GATE_CEILING`.
 
     Raises:
         ValueError: when *selection* names no test. A path-free command runs

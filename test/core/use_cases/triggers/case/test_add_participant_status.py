@@ -16,7 +16,7 @@
 """Unit tests for SvcAddParticipantStatusUseCase and CreateParticipantStatusNode.
 
 Covers:
-- ``_resolve_current_participant_state()`` / ``resolve_participant_state_from_dl``
+- ``resolve_participant_state_from_dl``
   helper that extracts the latest ``(RM, CS_vf | None, CS_d | None)`` triple from
   a participant record.
 - ``CreateParticipantStatusNode`` BT node (BT-15-001: status record creation
@@ -24,7 +24,9 @@ Covers:
 - ``SvcAddParticipantStatusUseCase.execute()`` full integration path.
 """
 
-from typing import NamedTuple, cast
+from collections.abc import Iterator
+from logging import LogRecord
+from typing import Any, NamedTuple, cast
 
 import pytest
 from py_trees.common import Status
@@ -33,10 +35,24 @@ from test.support.act_runner import run_in_act, run_tree
 from test.support.case_owner import CASE_OWNER_ID
 from test.support.objects import make
 from vultron.adapters.driven.clock import SystemClock
+from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
+from vultron.core.behaviors.bridge import BTExecutionResult
+from vultron.core.behaviors.case.nodes.participant import (
+    resolve_participant_state_from_dl,
+)
 from vultron.core.models.dimensions import DDimension, RmDimension, VfDimension
+from vultron.core.models.protocols import PersistableModel
+from vultron.core.models.use_case_result import StatusResult
+from vultron.core.ports.case_outbox import CaseOutboxPersistence
 from vultron.core.states.cs import CS_d, CS_pxa, CS_vf
+from vultron.core.states.em import EM
 from vultron.core.states.rm import RM
+from vultron.core.use_cases.triggers.case import SvcAddParticipantStatusUseCase
 from vultron.errors import VultronValidationError
+from vultron.wire.as2.vocab.base.objects.activities.transitive import (
+    as_TransitiveActivity,
+)
+from vultron.wire.as2.vocab.base.objects.actors import as_Service
 
 # ---------------------------------------------------------------------------
 # Test stubs
@@ -79,36 +95,18 @@ class _FakeParticipantNoStatuses:
 class _FakeDL:
     """Minimal DataLayer stub — only ``read()`` is needed here."""
 
-    def __init__(self, stored=None) -> None:
+    def __init__(self, stored: object = None) -> None:
         self._stored = stored
 
-    def read(self, obj_id: str):
+    def read(self, obj_id: str) -> object:
         return self._stored
 
 
-def _as_persistence(dl: _FakeDL):
+def _as_persistence(dl: _FakeDL) -> CaseOutboxPersistence:
     """Cast the stub to CaseOutboxPersistence so pyright is satisfied."""
     from vultron.core.ports.case_outbox import CaseOutboxPersistence
 
     return cast(CaseOutboxPersistence, dl)
-
-
-def _make_use_case(dl: _FakeDL):
-    """Return a SvcAddParticipantStatusUseCase backed by the given stub DL."""
-    from vultron.core.use_cases.triggers.case import (
-        SvcAddParticipantStatusUseCase,
-    )
-    from vultron.core.use_cases.triggers.requests import (
-        AddParticipantStatusTriggerRequest,
-    )
-
-    request = AddParticipantStatusTriggerRequest(
-        actor_id="https://example.org/actor",
-        case_id="https://example.org/case",
-    )
-    return SvcAddParticipantStatusUseCase(
-        _as_persistence(dl), request, clock=SystemClock()
-    )
 
 
 # ---------------------------------------------------------------------------
@@ -128,7 +126,9 @@ class _StatusSnapshot(NamedTuple):
     record_ids: list[str]
 
 
-def _status_snapshot(dl, participant_id: str) -> _StatusSnapshot:
+def _status_snapshot(
+    dl: SqliteDataLayer, participant_id: str
+) -> _StatusSnapshot:
     """What a trigger write may change: stored statuses, never the record."""
     from vultron.core.models.case_participant import CaseParticipant
 
@@ -149,7 +149,7 @@ def _one_more_stored(before: _StatusSnapshot) -> _StatusSnapshot:
 
 
 def _seed_copied_status(
-    dl,
+    dl: SqliteDataLayer,
     participant_id: str,
     *,
     rm: RM = RM.START,
@@ -193,20 +193,19 @@ def _seed_copied_status(
 
 
 # ---------------------------------------------------------------------------
-# _resolve_current_participant_state tests
+# resolve_participant_state_from_dl tests
 # ---------------------------------------------------------------------------
 
 
-def test_resolve_participant_state_returns_tuple_of_rm_cs_vf_cs_d():
+def test_resolve_participant_state_returns_tuple_of_rm_cs_vf_cs_d() -> None:
     """Return type is tuple[RM, CS_vf | None, CS_d | None]."""
     status = _FakeParticipantStatus(
         RM.ACCEPTED, vf_state=CS_vf.Vf, d_state=CS_d.D
     )
     participant = _FakeParticipantWithStatuses([status])
     dl = _FakeDL(stored=participant)
-    use_case = _make_use_case(dl)
 
-    rm, vf, d = use_case._resolve_current_participant_state(
+    rm, vf, d = resolve_participant_state_from_dl(
         _as_persistence(dl), "any-id"
     )
 
@@ -215,15 +214,14 @@ def test_resolve_participant_state_returns_tuple_of_rm_cs_vf_cs_d():
     assert isinstance(d, CS_d)
 
 
-def test_resolve_participant_state_returns_latest_statuses():
+def test_resolve_participant_state_returns_latest_statuses() -> None:
     """Returns RM, CS_vf, CS_d values from the last entry in participant_statuses."""
     earlier = _FakeParticipantStatus(RM.RECEIVED, vf_state=None, d_state=None)
     later = _FakeParticipantStatus(RM.ACCEPTED, vf_state=None, d_state=CS_d.D)
     participant = _FakeParticipantWithStatuses([earlier, later])
     dl = _FakeDL(stored=participant)
-    use_case = _make_use_case(dl)
 
-    rm, vf, d = use_case._resolve_current_participant_state(
+    rm, vf, d = resolve_participant_state_from_dl(
         _as_persistence(dl), "any-id"
     )
 
@@ -232,13 +230,12 @@ def test_resolve_participant_state_returns_latest_statuses():
     assert d == CS_d.D
 
 
-def test_resolve_participant_state_defaults_when_no_statuses():
+def test_resolve_participant_state_defaults_when_no_statuses() -> None:
     """Returns (RM.START, None, None) when participant_statuses is empty."""
     participant = _FakeParticipantNoStatuses()
     dl = _FakeDL(stored=participant)
-    use_case = _make_use_case(dl)
 
-    rm, vf, d = use_case._resolve_current_participant_state(
+    rm, vf, d = resolve_participant_state_from_dl(
         _as_persistence(dl), "any-id"
     )
 
@@ -247,12 +244,13 @@ def test_resolve_participant_state_defaults_when_no_statuses():
     assert d is None
 
 
-def test_resolve_participant_state_defaults_when_participant_not_found():
+def test_resolve_participant_state_defaults_when_participant_not_found() -> (
+    None
+):
     """Returns (RM.START, None, None) when dl.read() returns None."""
     dl = _FakeDL(stored=None)
-    use_case = _make_use_case(dl)
 
-    rm, vf, d = use_case._resolve_current_participant_state(
+    rm, vf, d = resolve_participant_state_from_dl(
         _as_persistence(dl), "missing-id"
     )
 
@@ -261,7 +259,7 @@ def test_resolve_participant_state_defaults_when_participant_not_found():
     assert d is None
 
 
-def test_resolve_participant_state_raises_when_invalid_rm_type():
+def test_resolve_participant_state_raises_when_invalid_rm_type() -> None:
     """Raises when the latest status carries an unusable RM state.
 
     This previously fell back to ``RM.START``, which silently reset the
@@ -282,15 +280,12 @@ def test_resolve_participant_state_raises_when_invalid_rm_type():
 
     participant = _FakeParticipantWithStatuses([_BadStatus()])
     dl = _FakeDL(stored=participant)
-    use_case = _make_use_case(dl)
 
     with pytest.raises(VultronValidationError, match="no valid RM state"):
-        use_case._resolve_current_participant_state(
-            _as_persistence(dl), "any-id"
-        )
+        resolve_participant_state_from_dl(_as_persistence(dl), "any-id")
 
 
-def test_resolve_participant_state_raises_when_invalid_vf_type():
+def test_resolve_participant_state_raises_when_invalid_vf_type() -> None:
     """Raises when the latest status carries an unusable VF state.
 
     The VF counterpart of
@@ -311,12 +306,9 @@ def test_resolve_participant_state_raises_when_invalid_vf_type():
 
     participant = _FakeParticipantWithStatuses([_BadStatus()])
     dl = _FakeDL(stored=participant)
-    use_case = _make_use_case(dl)
 
     with pytest.raises(VultronValidationError, match="'vf' dimension"):
-        use_case._resolve_current_participant_state(
-            _as_persistence(dl), "any-id"
-        )
+        resolve_participant_state_from_dl(_as_persistence(dl), "any-id")
 
 
 # ---------------------------------------------------------------------------
@@ -329,12 +321,12 @@ class TestSvcAddParticipantStatusExecuteUpdatesSenderRecord:
 
     ``execute()`` stores the status and queues it for the CASE_MANAGER; the
     sender's record gains it only when the CASE_MANAGER's ledger entry is
-    copied (RSH-08-003, CM-23-016).  ``_resolve_current_participant_state``
+    copied (RSH-08-003, CM-23-016).  ``resolve_participant_state_from_dl``
     then reads the copied status, not the bootstrap seed (#624).
     """
 
     @pytest.fixture(autouse=True)
-    def setup(self):
+    def setup(self) -> Iterator[None]:
         from vultron.adapters.driven.datalayer_sqlite import (
             SqliteDataLayer,
             reset_datalayer,
@@ -404,7 +396,9 @@ class TestSvcAddParticipantStatusExecuteUpdatesSenderRecord:
             reset_datalayer(actor_id)
             reset_datalayer(self.case_actor.id_)
 
-    def _to_ids(self, activity) -> list[str]:
+    def _to_ids(
+        self, activity: PersistableModel | as_TransitiveActivity
+    ) -> list[str]:
         to = getattr(activity, "to", None)
         if isinstance(to, list):
             return [
@@ -420,11 +414,8 @@ class TestSvcAddParticipantStatusExecuteUpdatesSenderRecord:
         return []
 
     @pytest.mark.spec("PCR-08-001")
-    def test_outbox_activity_addressed_to_case_actor(self):
+    def test_outbox_activity_addressed_to_case_actor(self) -> None:
         """Activity queued by execute() is addressed to the Case Actor only (PCR-08-001)."""
-        from vultron.core.use_cases.triggers.case import (
-            SvcAddParticipantStatusUseCase,
-        )
         from vultron.core.use_cases.triggers.requests import (
             AddParticipantStatusTriggerRequest,
         )
@@ -474,9 +465,6 @@ class TestSvcAddParticipantStatusExecuteUpdatesSenderRecord:
     ) -> tuple[str, list]:
         """Run the trigger; return the sent status's id and tracking IDs."""
         from vultron.core.models.participant_status import ParticipantStatus
-        from vultron.core.use_cases.triggers.case import (
-            SvcAddParticipantStatusUseCase,
-        )
         from vultron.core.use_cases.triggers.requests import (
             AddParticipantStatusTriggerRequest,
         )
@@ -504,7 +492,9 @@ class TestSvcAddParticipantStatusExecuteUpdatesSenderRecord:
         return sent.id_, list(sent.tracking_ids)
 
     @pytest.mark.spec("CM-35-005")
-    def test_each_requested_tracking_id_list_is_the_whole_set_sent(self):
+    def test_each_requested_tracking_id_list_is_the_whole_set_sent(
+        self,
+    ) -> None:
         """The request's list is the set the sent status holds, each in turn,
         and an empty list clears it."""
         for supplied in (
@@ -527,7 +517,9 @@ class TestSvcAddParticipantStatusExecuteUpdatesSenderRecord:
             )
 
     @pytest.mark.spec("CM-35-004")
-    def test_a_request_without_tracking_ids_sends_the_previous_set(self):
+    def test_a_request_without_tracking_ids_sends_the_previous_set(
+        self,
+    ) -> None:
         """No list in the request keeps the set the record holds."""
         _seed_copied_status(
             self.dl,
@@ -539,7 +531,7 @@ class TestSvcAddParticipantStatusExecuteUpdatesSenderRecord:
         assert self._sent_tracking_values(None) == ["SEC-1234"]
 
     @pytest.mark.spec("CM-35-004")
-    def test_a_later_step_keeps_the_set_of_the_step_it_follows(self):
+    def test_a_later_step_keeps_the_set_of_the_step_it_follows(self) -> None:
         """A step sent after another, with no list, keeps the earlier step's
         set: that step is not on the record yet (RSH-08-003)."""
         first_id, _ = self._send([{"value": "SEC-1234"}])
@@ -552,14 +544,11 @@ class TestSvcAddParticipantStatusExecuteUpdatesSenderRecord:
     @pytest.mark.spec("CSB-15-003")
     @pytest.mark.spec("RSH-04-007")
     @pytest.mark.spec("CSB-15-011")
-    def test_notify_published_status_is_its_declared_occasion(self):
+    def test_notify_published_status_is_its_declared_occasion(self) -> None:
         """The status the notify-published trigger sends (CSB-15-003)
         carries the public-awareness occasion's distinguisher (#4569), and
         claims P only: no vf or d dimension rides along."""
         from vultron.core.models.participant_status import ParticipantStatus
-        from vultron.core.use_cases.triggers.case import (
-            SvcAddParticipantStatusUseCase,
-        )
         from vultron.core.use_cases.triggers.requests import (
             AddParticipantStatusTriggerRequest,
         )
@@ -621,8 +610,8 @@ class TestSvcAddParticipantStatusExecuteUpdatesSenderRecord:
     )
     @pytest.mark.parametrize("revising", [False, True], ids=["A", "R"])
     def test_a_threat_under_an_active_embargo_is_reported_not_ended(
-        self, reported, revising
-    ):
+        self, reported: CS_pxa, revising: bool
+    ) -> None:
         """A non-manager Participant that enters P, X or A while an embargo
         is active reports the CS change to the CASE_MANAGER and sends
         nothing else: no ET, and the embargo stays in force in its store
@@ -633,9 +622,6 @@ class TestSvcAddParticipantStatusExecuteUpdatesSenderRecord:
         from vultron.core.models.case import VulnerabilityCase
         from vultron.core.models.participant_status import ParticipantStatus
         from vultron.core.states.em import EM
-        from vultron.core.use_cases.triggers.case import (
-            SvcAddParticipantStatusUseCase,
-        )
         from vultron.core.use_cases.triggers.requests import (
             AddParticipantStatusTriggerRequest,
         )
@@ -697,7 +683,9 @@ class TestSvcAddParticipantStatusExecuteUpdatesSenderRecord:
     @pytest.mark.spec("RSH-08-003")
     @pytest.mark.spec("RSH-08-006")
     @pytest.mark.spec("RSH-08-013")
-    def test_execute_stores_status_without_appending_to_sender_record(self):
+    def test_execute_stores_status_without_appending_to_sender_record(
+        self,
+    ) -> None:
         """execute() stores the status and queues it, leaving the record alone.
 
         The CASE_MANAGER appends the status when it accepts the activity, and
@@ -706,9 +694,6 @@ class TestSvcAddParticipantStatusExecuteUpdatesSenderRecord:
         """
         from vultron.core.models.participant_status import ParticipantStatus
         from vultron.core.states.rm import RM
-        from vultron.core.use_cases.triggers.case import (
-            SvcAddParticipantStatusUseCase,
-        )
         from vultron.core.use_cases.triggers.requests import (
             AddParticipantStatusTriggerRequest,
         )
@@ -751,7 +736,7 @@ class TestSvcAddParticipantStatusExecuteUpdatesSenderRecord:
 
     @pytest.mark.spec("RSH-08-006")
     @pytest.mark.spec("RSH-08-012")
-    def test_a_followed_status_of_another_actor_is_refused(self):
+    def test_a_followed_status_of_another_actor_is_refused(self) -> None:
         """``follows_status_id`` naming another actor's status sends nothing.
 
         The step is validated as the one after the followed status only when
@@ -760,9 +745,6 @@ class TestSvcAddParticipantStatusExecuteUpdatesSenderRecord:
         """
         from vultron.core.models.participant_status import ParticipantStatus
         from vultron.core.states.rm import RM
-        from vultron.core.use_cases.triggers.case import (
-            SvcAddParticipantStatusUseCase,
-        )
         from vultron.core.use_cases.triggers.requests import (
             AddParticipantStatusTriggerRequest,
         )
@@ -798,8 +780,10 @@ class TestSvcAddParticipantStatusExecuteUpdatesSenderRecord:
         assert _status_snapshot(self.dl, self.actor_participant.id_) == before
 
     @pytest.mark.spec("CM-23-016")
-    def test_resolve_current_state_returns_emitted_rm_once_copied(self):
-        """_resolve_current_participant_state reads the copied emitted status.
+    def test_resolve_current_state_returns_emitted_rm_once_copied(
+        self,
+    ) -> None:
+        """The sender's record reads the emitted status once it is copied.
 
         The M6 bug (#624): a sender whose record never gains its emitted
         status reports RM.START on the next call, which the vendor rejects
@@ -810,9 +794,6 @@ class TestSvcAddParticipantStatusExecuteUpdatesSenderRecord:
         from vultron.core.models.case_participant import CaseParticipant
         from vultron.core.models.participant_status import ParticipantStatus
         from vultron.core.states.rm import RM
-        from vultron.core.use_cases.triggers.case import (
-            SvcAddParticipantStatusUseCase,
-        )
         from vultron.core.use_cases.triggers.requests import (
             AddParticipantStatusTriggerRequest,
         )
@@ -830,7 +811,7 @@ class TestSvcAddParticipantStatusExecuteUpdatesSenderRecord:
         )
         result = run_in_act(use_case)
 
-        rm, *_ = use_case._resolve_current_participant_state(
+        rm, *_ = resolve_participant_state_from_dl(
             self.dl, self.actor_participant.id_
         )
         assert rm == RM.START, (
@@ -846,12 +827,12 @@ class TestSvcAddParticipantStatusExecuteUpdatesSenderRecord:
         participant.participant_statuses.append(stored)
         self.dl.save(participant)
 
-        rm, *_ = use_case._resolve_current_participant_state(
+        rm, *_ = resolve_participant_state_from_dl(
             self.dl, self.actor_participant.id_
         )
         assert rm == RM.RECEIVED, (
             f"After execute() with rm_state=RM.RECEIVED, "
-            f"_resolve_current_participant_state must return RM.RECEIVED; "
+            f"the sender's record must read RM.RECEIVED; "
             f"got {rm!r} once the entry is copied (#624)"
         )
 
@@ -870,7 +851,7 @@ class TestCreateParticipantStatusNode:
     """
 
     @pytest.fixture(autouse=True)
-    def setup(self):
+    def setup(self) -> Iterator[None]:
         import py_trees
 
         from vultron.adapters.driven.datalayer_sqlite import (
@@ -947,7 +928,9 @@ class TestCreateParticipantStatusNode:
             reset_datalayer(actor_id)
             reset_datalayer(self.case_actor.id_)
 
-    def _run_node(self, **kwargs):
+    def _run_node(
+        self, **kwargs: Any
+    ) -> tuple[BTExecutionResult, dict[Any, Any]]:
         """Build and execute a tree containing only CreateParticipantStatusNode."""
         from vultron.core.behaviors.case.nodes.participant import (
             CreateParticipantStatusNode,
@@ -1012,7 +995,7 @@ class TestCreateParticipantStatusNode:
             participant.add_participant_status(seed)
             self.dl.save(participant)
 
-    def test_node_succeeds_and_populates_result_out(self):
+    def test_node_succeeds_and_populates_result_out(self) -> None:
         """CreateParticipantStatusNode returns SUCCESS and sets result_out keys."""
         from py_trees.common import Status
 
@@ -1026,7 +1009,7 @@ class TestCreateParticipantStatusNode:
         assert "participant_id" in result_out
         assert result_out["participant_id"] == self.actor_participant.id_
 
-    def test_node_persists_status_with_explicit_rm_state(self):
+    def test_node_persists_status_with_explicit_rm_state(self) -> None:
         """CreateParticipantStatusNode persists ParticipantStatus with given RM.
 
         ``RM.RECEIVED`` is the only legal step from the participant's baseline
@@ -1047,7 +1030,7 @@ class TestCreateParticipantStatusNode:
         assert isinstance(stored, ParticipantStatus)
         assert stored.rm.state == RM.RECEIVED
 
-    def test_node_appends_status_to_participant(self):
+    def test_node_appends_status_to_participant(self) -> None:
         """CreateParticipantStatusNode appends the status to participant_statuses."""
         from vultron.core.states.rm import RM
 
@@ -1064,7 +1047,7 @@ class TestCreateParticipantStatusNode:
             f" to participant_statuses. Got: {status_ids}"
         )
 
-    def test_node_fails_when_actor_not_in_case(self):
+    def test_node_fails_when_actor_not_in_case(self) -> None:
         """CreateParticipantStatusNode returns FAILURE for unknown actor."""
         from py_trees.common import Status
 
@@ -1088,7 +1071,7 @@ class TestCreateParticipantStatusNode:
         assert bt_result.status == Status.FAILURE
         assert "status_id" not in result_out
 
-    def test_node_uses_current_state_when_rm_none(self):
+    def test_node_uses_current_state_when_rm_none(self) -> None:
         """CreateParticipantStatusNode uses existing RM state when rm_state=None."""
         from vultron.core.models.participant_status import ParticipantStatus
         from vultron.core.states.rm import RM
@@ -1115,7 +1098,7 @@ class TestCreateParticipantStatusNode:
     @pytest.mark.spec("CM-35-004")
     def test_a_status_written_without_tracking_ids_keeps_the_previous_set(
         self,
-    ):
+    ) -> None:
         """A status sent for an RM move keeps the participant's tracking IDs."""
         _seed_copied_status(
             self.dl,
@@ -1130,7 +1113,7 @@ class TestCreateParticipantStatusNode:
         assert self._latest_tracking_values(result_out) == ["SEC-1234"]
 
     @pytest.mark.spec("CM-35-005")
-    def test_a_supplied_tracking_id_list_replaces_the_set(self):
+    def test_a_supplied_tracking_id_list_replaces_the_set(self) -> None:
         """Each supplied list is the whole set, and an empty list clears it."""
         for supplied in (
             ["ID1"],
@@ -1148,7 +1131,9 @@ class TestCreateParticipantStatusNode:
 
             assert self._latest_tracking_values(result_out) == supplied
 
-    def _cs_narrative_records(self, caplog):
+    def _cs_narrative_records(
+        self, caplog: pytest.LogCaptureFixture
+    ) -> list[LogRecord]:
         """Return INFO-level CS narrative records emitted during the run."""
         import logging
 
@@ -1158,7 +1143,9 @@ class TestCreateParticipantStatusNode:
             if " CS: " in r.getMessage() and r.levelno == logging.INFO
         ]
 
-    def test_vf_transition_logged_at_info(self, caplog):
+    def test_vf_transition_logged_at_info(
+        self, caplog: pytest.LogCaptureFixture
+    ) -> None:
         """A VF advance emits the SL-04-006 CS narrative line at INFO."""
         import logging
 
@@ -1175,7 +1162,9 @@ class TestCreateParticipantStatusNode:
         assert "(vendor aware)" in message
         assert f"for case '{self.case.id_}'" in message
 
-    def test_pxa_transition_logged_at_info(self, caplog):
+    def test_pxa_transition_logged_at_info(
+        self, caplog: pytest.LogCaptureFixture
+    ) -> None:
         """A PXA advance emits the SL-04-006 CS narrative line at INFO."""
         import logging
 
@@ -1201,7 +1190,9 @@ class TestCreateParticipantStatusNode:
         assert f"Actor '{self.actor.id_}' CS: pxa → Pxa" in message
         assert "(publicly known)" in message
 
-    def test_no_cs_line_when_no_cs_dimension_changes(self, caplog):
+    def test_no_cs_line_when_no_cs_dimension_changes(
+        self, caplog: pytest.LogCaptureFixture
+    ) -> None:
         """An RM-only snapshot emits no CS narrative line (SL-04-007)."""
         import logging
 
@@ -1220,7 +1211,9 @@ class TestCreateParticipantStatusNode:
         assert bt_result.status == Status.SUCCESS, bt_result.feedback_message
         assert not self._cs_narrative_records(caplog)
 
-    def test_no_cs_line_when_vf_state_unchanged(self, caplog):
+    def test_no_cs_line_when_vf_state_unchanged(
+        self, caplog: pytest.LogCaptureFixture
+    ) -> None:
         """Re-asserting the current VF state is not a transition."""
         import logging
 
@@ -1235,7 +1228,9 @@ class TestCreateParticipantStatusNode:
 
         assert not self._cs_narrative_records(caplog)
 
-    def test_created_participantstatus_line_is_debug(self, caplog):
+    def test_created_participantstatus_line_is_debug(
+        self, caplog: pytest.LogCaptureFixture
+    ) -> None:
         """The "Created ParticipantStatus" bookkeeping line is DEBUG."""
         import logging
 
@@ -1252,7 +1247,9 @@ class TestCreateParticipantStatusNode:
         assert created, "Expected the ParticipantStatus creation line"
         assert all(r.levelno == logging.DEBUG for r in created)
 
-    def test_repeat_pxa_write_emits_no_second_cs_line(self, caplog):
+    def test_repeat_pxa_write_emits_no_second_cs_line(
+        self, caplog: pytest.LogCaptureFixture
+    ) -> None:
         """The same public-disclosure milestone is not re-logged.
 
         The before-state must come from the participant's own latest
@@ -1282,7 +1279,9 @@ class TestCreateParticipantStatusNode:
             " public-disclosure milestone"
         )
 
-    def _rm_narrative_records(self, caplog):
+    def _rm_narrative_records(
+        self, caplog: pytest.LogCaptureFixture
+    ) -> list[LogRecord]:
         import logging
 
         return [
@@ -1291,7 +1290,9 @@ class TestCreateParticipantStatusNode:
             if " RM: " in r.getMessage() and r.levelno == logging.INFO
         ]
 
-    def test_rm_transition_logged_at_info(self, caplog):
+    def test_rm_transition_logged_at_info(
+        self, caplog: pytest.LogCaptureFixture
+    ) -> None:
         """AC-12: this node is a second per-participant RM write path.
 
         ``update_participant_rm_state()`` is not the only RM writer — this node
@@ -1317,7 +1318,9 @@ class TestCreateParticipantStatusNode:
         assert f"Actor '{self.actor.id_}' RM: START → RECEIVED" in message
         assert f"for case '{self.case.id_}'" in message
 
-    def test_no_rm_line_when_rm_state_unchanged(self, caplog):
+    def test_no_rm_line_when_rm_state_unchanged(
+        self, caplog: pytest.LogCaptureFixture
+    ) -> None:
         """Re-asserting the current RM state is not a transition."""
         import logging
 
@@ -1333,7 +1336,9 @@ class TestCreateParticipantStatusNode:
 
         assert not self._rm_narrative_records(caplog)
 
-    def test_no_rm_line_when_rm_state_not_requested(self, caplog):
+    def test_no_rm_line_when_rm_state_not_requested(
+        self, caplog: pytest.LogCaptureFixture
+    ) -> None:
         """A CS-only snapshot emits no RM narrative line."""
         import logging
 
@@ -1355,7 +1360,7 @@ class TestCreateParticipantStatusNode:
 
     @pytest.mark.spec("CSB-16-003")
     @pytest.mark.spec("CSB-16-006")
-    def test_invalid_vf_jump_blocked_at_write_node(self):
+    def test_invalid_vf_jump_blocked_at_write_node(self) -> None:
         """CSB-16-003: illegal multi-step VF jump is rejected at the write boundary.
 
         vf → VF skips Vf; CreateParticipantStatusNode must return FAILURE
@@ -1375,7 +1380,7 @@ class TestCreateParticipantStatusNode:
         assert "status_id" not in result_out
 
     @pytest.mark.spec("CSB-16-003")
-    def test_same_state_vf_write_allowed_at_write_node(self):
+    def test_same_state_vf_write_allowed_at_write_node(self) -> None:
         """CSB-16-003: same-state VF write (no actual transition) is allowed.
 
         Uses CS_vf.Vf because VENDOR participants cannot hold CS_vf.vf
@@ -1392,7 +1397,7 @@ class TestCreateParticipantStatusNode:
         assert bt_result.status == Status.SUCCESS
         assert "status_id" in result_out
 
-    def test_vendor_aware_vf_requires_vendor_role_at_write_node(self):
+    def test_vendor_aware_vf_requires_vendor_role_at_write_node(self) -> None:
         """ADR-0075 / #2862: Vf target is blocked when the actor has no VENDOR role.
 
         The adjacent transition vf → Vf is structurally valid; the node must
@@ -1423,7 +1428,7 @@ class TestCreateParticipantStatusNode:
     @pytest.mark.spec("CSB-15-006")
     @pytest.mark.spec("CSB-15-002")
     @pytest.mark.spec("CSB-15-009")
-    def test_deploy_requires_deployer_role_at_write_node(self):
+    def test_deploy_requires_deployer_role_at_write_node(self) -> None:
         """CSB-15-002: D target is blocked when the actor has no DEPLOYER role.
 
         The actor holds VENDOR but not DEPLOYER; attempting d → D must be
@@ -1440,7 +1445,7 @@ class TestCreateParticipantStatusNode:
         assert "CSB-15-002" in bt_result.feedback_message
 
     @pytest.mark.spec("CSB-15-006")
-    def test_d_not_deployed_requires_deployer_role_at_write_node(self):
+    def test_d_not_deployed_requires_deployer_role_at_write_node(self) -> None:
         """#2963: d=d (not deployed) target is blocked when the actor has no DEPLOYER role.
 
         The bug: `if self._d_state == CS_d.D:` only guards the deployed state.
@@ -1464,7 +1469,7 @@ class TestCreateParticipantStatusNode:
 
     @pytest.mark.spec("CSB-13-006")
     @pytest.mark.spec("CSB-17-002")
-    def test_ephemeral_pxa_pXa_promoted_before_write(self):
+    def test_ephemeral_pxa_pXa_promoted_before_write(self) -> None:
         """AC-1 / SM-09-003: pXa is promoted to PXa before writing, so the
         stored status sets P and X together (CSB-13-006)."""
         from py_trees.common import Status
@@ -1482,7 +1487,7 @@ class TestCreateParticipantStatusNode:
         assert stored.case_status is not None
         assert stored.case_status.pxa.state is CS_pxa.PXa
 
-    def test_ephemeral_pxa_pXA_promoted_before_write(self):
+    def test_ephemeral_pxa_pXA_promoted_before_write(self) -> None:
         """AC-1 / SM-09-003: pXA is promoted to PXA before writing.
 
         pXA is reachable from pxA via the X event.  The test seeds pxA as the
@@ -1509,7 +1514,7 @@ class TestCreateParticipantStatusNode:
         assert stored.case_status.pxa.state is CS_pxa.PXA
 
     @pytest.mark.spec("CSB-17-002")
-    def test_ephemeral_vP_promotes_vf_when_writing_pxa(self):
+    def test_ephemeral_vP_promotes_vf_when_writing_pxa(self) -> None:
         """AC-1 / SM-09-003: vP compound state forces VF promotion to Vf.
 
         When writing PXA=Pxa (P fires) while VF is still vf, the resulting
@@ -1539,7 +1544,7 @@ class TestCreateParticipantStatusNode:
     # AC-3: compound CS transition validation at write boundary (SM-09-002)
     # ------------------------------------------------------------------
 
-    def test_compound_transition_rejected_when_two_dims_change(self):
+    def test_compound_transition_rejected_when_two_dims_change(self) -> None:
         """AC-3 / SM-09-002: simultaneous VF+PXA change is rejected.
 
         A single CS event changes exactly one of the six dimensions.
@@ -1562,7 +1567,7 @@ class TestCreateParticipantStatusNode:
         assert bt_result.status == Status.FAILURE
         assert "status_id" not in result_out
 
-    def test_single_vf_step_passes_compound_check(self):
+    def test_single_vf_step_passes_compound_check(self) -> None:
         """AC-3 / SM-09-002: a valid single-dimension VF advance is accepted."""
         from py_trees.common import Status
 
@@ -1577,7 +1582,7 @@ class TestCreateParticipantStatusNode:
         assert bt_result.status == Status.SUCCESS
         assert "status_id" in result_out
 
-    def test_validate_transitions_reports_all_dimension_errors(self):
+    def test_validate_transitions_reports_all_dimension_errors(self) -> None:
         """#2112: the write node collects all dimension failures.
 
         When VF and D are simultaneously invalid (actor lacks both VENDOR and
@@ -1620,7 +1625,7 @@ class TestCreateParticipantStatusNode:
 
     @pytest.mark.spec("BTND-10-010")
     @pytest.mark.spec("BTND-10-007")
-    def test_write_node_validates_without_the_trigger_guard(self):
+    def test_write_node_validates_without_the_trigger_guard(self) -> None:
         """AC-3: constructed directly, the write node still refuses and reports.
 
         Production call sites reach this node without passing through
@@ -1642,7 +1647,9 @@ class TestCreateParticipantStatusNode:
         assert "Invalid RM transition" in bt_result.feedback_message
         assert "Invalid PXA transition" in bt_result.feedback_message
 
-    def test_write_node_publishes_structured_violations_to_result_out(self):
+    def test_write_node_publishes_structured_violations_to_result_out(
+        self,
+    ) -> None:
         """AC-4/AC-6: the aggregate error is data, not just a message string."""
         bt_result, result_out = self._run_node(
             rm_state=RM.CLOSED,
@@ -1661,7 +1668,7 @@ class TestCreateParticipantStatusNode:
             f" root violations: {[v.message for v in error.violations]}"
         )
 
-    def test_force_rm_state_exempts_only_the_rm_rule(self):
+    def test_force_rm_state_exempts_only_the_rm_rule(self) -> None:
         """The ``force_rm_state`` override advances RM past the ladder.
 
         Closure no longer uses it (RMB-14-005, ADR-0114); the bootstrap write
@@ -1693,7 +1700,7 @@ class TestCreateParticipantStatusNode:
             f" bypass. Got: {bt_result.feedback_message!r}"
         )
 
-    def test_force_rm_state_permits_the_closure_stamp(self):
+    def test_force_rm_state_permits_the_closure_stamp(self) -> None:
         """The exempted write itself succeeds.
 
         Closure no longer uses the override (RMB-14-005); the bootstrap writes
@@ -1744,7 +1751,7 @@ class TestValidateTriggerTransitions:
     """
 
     @pytest.fixture(autouse=True)
-    def setup(self):
+    def setup(self) -> Iterator[None]:
         from vultron.adapters.driven.datalayer_sqlite import (
             SqliteDataLayer,
             reset_datalayer,
@@ -1808,11 +1815,12 @@ class TestValidateTriggerTransitions:
             reset_datalayer(self.case_actor.id_)
 
     def _execute(
-        self, rm_state=None, vf_state=None, d_state=None, pxa_state=None
-    ):
-        from vultron.core.use_cases.triggers.case import (
-            SvcAddParticipantStatusUseCase,
-        )
+        self,
+        rm_state: RM | None = None,
+        vf_state: CS_vf | None = None,
+        d_state: CS_d | None = None,
+        pxa_state: CS_pxa | None = None,
+    ) -> StatusResult:
         from vultron.core.use_cases.triggers.requests import (
             AddParticipantStatusTriggerRequest,
         )
@@ -1837,7 +1845,7 @@ class TestValidateTriggerTransitions:
     def _status_snapshot(self) -> _StatusSnapshot:
         return _status_snapshot(self.dl, self.actor_participant.id_)
 
-    def _seed(self, **dimensions) -> None:
+    def _seed(self, **dimensions: Any) -> None:
         _seed_copied_status(self.dl, self.actor_participant.id_, **dimensions)
 
     @pytest.mark.spec("CM-04-005")
@@ -1845,7 +1853,7 @@ class TestValidateTriggerTransitions:
     @pytest.mark.spec("CSB-16-003")
     @pytest.mark.spec("CSB-16-005")
     @pytest.mark.spec("CSB-16-006")
-    def test_ac1_invalid_vf_jump_raises_and_persists_nothing(self):
+    def test_ac1_invalid_vf_jump_raises_and_persists_nothing(self) -> None:
         """AC-1: vf → VF (skips Vf) raises VultronValidationError; no record written.
 
         The record is seeded at vf=CS_vf.vf, as a copy of the CASE_MANAGER's
@@ -1859,7 +1867,9 @@ class TestValidateTriggerTransitions:
             self._execute(vf_state=CS_vf.VF)
         assert self._status_snapshot() == before
 
-    def test_ac2_invalid_rm_transition_raises_and_persists_nothing(self):
+    def test_ac2_invalid_rm_transition_raises_and_persists_nothing(
+        self,
+    ) -> None:
         """AC-2: START → CLOSED (non-adjacent) raises VultronValidationError; no record written."""
         from vultron.errors import VultronValidationError
 
@@ -1873,7 +1883,7 @@ class TestValidateTriggerTransitions:
     @pytest.mark.spec("CSB-16-004")
     @pytest.mark.spec("CSB-16-007")
     @pytest.mark.spec("CSB-16-008")
-    def test_ac3_backward_pxa_raises_and_persists_nothing(self):
+    def test_ac3_backward_pxa_raises_and_persists_nothing(self) -> None:
         """AC-3: Pxa → pxa (backward) raises VultronValidationError; no record written.
 
         Seeds the record at Pxa (as a copied entry would leave it; a trigger's
@@ -1894,7 +1904,7 @@ class TestValidateTriggerTransitions:
     @pytest.mark.spec("CSB-16-001")
     @pytest.mark.spec("CSB-16-003")
     @pytest.mark.spec("CSB-16-005")
-    def test_backward_d_raises_and_persists_nothing(self):
+    def test_backward_d_raises_and_persists_nothing(self) -> None:
         """D → d (backward) on the deployer path raises; no record written.
 
         The participant holds DEPLOYER so the role gate (CSB-15-002) passes
@@ -1924,7 +1934,7 @@ class TestValidateTriggerTransitions:
             self._execute(d_state=CS_d.d)
         assert self._status_snapshot() == before
 
-    def test_ac4_same_state_write_succeeds(self):
+    def test_ac4_same_state_write_succeeds(self) -> None:
         """AC-4: Same-state write (target == current) is a valid confirmation.
 
         The status is stored; the record is left to the CASE_MANAGER's entry
@@ -1935,7 +1945,7 @@ class TestValidateTriggerTransitions:
         self._execute(rm_state=RM.START)
         assert self._status_snapshot() == _one_more_stored(before)
 
-    def test_ac5_none_target_skips_validation_and_succeeds(self):
+    def test_ac5_none_target_skips_validation_and_succeeds(self) -> None:
         """AC-5: All-None request skips all validation and stores a snapshot."""
         before = self._status_snapshot()
         self._execute(
@@ -1943,7 +1953,7 @@ class TestValidateTriggerTransitions:
         )
         assert self._status_snapshot() == _one_more_stored(before)
 
-    def test_ac6_trigger_path_rejects_invalid_vf_end_to_end(self):
+    def test_ac6_trigger_path_rejects_invalid_vf_end_to_end(self) -> None:
         """AC-6: The add-participant-status trigger path rejects invalid VF via use case.
 
         Confirms the guard is wired into add_participant_status_trigger_bt
@@ -1957,13 +1967,13 @@ class TestValidateTriggerTransitions:
         with pytest.raises(VultronValidationError, match="VF"):
             self._execute(vf_state=CS_vf.VF)
 
-    def test_valid_adjacent_vf_step_succeeds(self):
+    def test_valid_adjacent_vf_step_succeeds(self) -> None:
         """Valid adjacent VF step (vf → Vf) is accepted and the status stored."""
         before = self._status_snapshot()
         self._execute(vf_state=CS_vf.Vf)
         assert self._status_snapshot() == _one_more_stored(before)
 
-    def test_valid_adjacent_rm_step_succeeds(self):
+    def test_valid_adjacent_rm_step_succeeds(self) -> None:
         """Valid adjacent RM step (START → RECEIVED) is accepted; status stored."""
         before = self._status_snapshot()
         self._execute(rm_state=RM.RECEIVED)
@@ -1974,7 +1984,9 @@ class TestValidateTriggerTransitions:
     # ------------------------------------------------------------------
 
     @pytest.mark.spec("BTND-10-010")
-    def test_trigger_path_reports_every_violation_and_persists_nothing(self):
+    def test_trigger_path_reports_every_violation_and_persists_nothing(
+        self,
+    ) -> None:
         """AC-4/AC-10: two illegal dimensions, both reported, nothing written.
 
         The fix-one-resubmit loop ISSUE-2112 reported: the caller used to be
@@ -1992,7 +2004,7 @@ class TestValidateTriggerTransitions:
         assert "Invalid PXA transition" in rendered, rendered
         assert self._status_snapshot() == before, "the batch must be rejected"
 
-    def test_trigger_path_error_carries_structured_violations(self):
+    def test_trigger_path_error_carries_structured_violations(self) -> None:
         """AC-6/AC-7: the aggregate error reaches the caller as data.
 
         ``ValidateTriggerTransitionsNode`` writes it to ``result_out['error']``
@@ -2012,7 +2024,7 @@ class TestValidateTriggerTransitions:
         # event) but reads pxa, so it is reported as a consequence.
         assert any(v.classification == "derived" for v in violations)
 
-    def test_trigger_path_labels_a_derived_violation(self):
+    def test_trigger_path_labels_a_derived_violation(self) -> None:
         """AC-5/AC-10: the entailment is derived once vf itself is faulted.
 
         ``vf → VF`` skips ``Vf``, and the RM↔VF entailment it also trips reads
@@ -2052,7 +2064,7 @@ class TestSoleObserverVfdGuard:
     """
 
     @pytest.fixture(autouse=True)
-    def setup(self):
+    def setup(self) -> Iterator[None]:
         from vultron.adapters.driven.datalayer_sqlite import (
             SqliteDataLayer,
             reset_datalayer,
@@ -2116,11 +2128,12 @@ class TestSoleObserverVfdGuard:
             reset_datalayer(self.case_actor.id_)
 
     def _execute(
-        self, rm_state=None, vf_state=None, d_state=None, pxa_state=None
-    ):
-        from vultron.core.use_cases.triggers.case import (
-            SvcAddParticipantStatusUseCase,
-        )
+        self,
+        rm_state: RM | None = None,
+        vf_state: CS_vf | None = None,
+        d_state: CS_d | None = None,
+        pxa_state: CS_pxa | None = None,
+    ) -> StatusResult:
         from vultron.core.use_cases.triggers.requests import (
             AddParticipantStatusTriggerRequest,
         )
@@ -2146,7 +2159,7 @@ class TestSoleObserverVfdGuard:
         return _status_snapshot(self.dl, self.actor_participant.id_)
 
     @pytest.mark.spec("CM-25-005")
-    def test_sole_observer_vf_transition_blocked_end_to_end(self):
+    def test_sole_observer_vf_transition_blocked_end_to_end(self) -> None:
         """CM-25-005: sole-OBSERVER actor attempting v→V raises VultronValidationError."""
         from vultron.errors import VultronValidationError
 
@@ -2155,7 +2168,7 @@ class TestSoleObserverVfdGuard:
             self._execute(vf_state=CS_vf.Vf)
         assert self._status_snapshot() == before
 
-    def test_sole_observer_none_vf_request_succeeds(self):
+    def test_sole_observer_none_vf_request_succeeds(self) -> None:
         """Sole-OBSERVER actor with no VF override bypasses guard; status stored."""
         before = self._status_snapshot()
         self._execute(
@@ -2182,7 +2195,7 @@ class TestVendorVfdRoleGuard:
     """
 
     @pytest.fixture(autouse=True)
-    def setup(self):
+    def setup(self) -> Iterator[None]:
         from vultron.adapters.driven.datalayer_sqlite import (
             SqliteDataLayer,
             reset_datalayer,
@@ -2246,26 +2259,37 @@ class TestVendorVfdRoleGuard:
         self.case.actor_participant_index[self.case_manager_actor.id_] = (
             self.case_manager_participant.id_
         )
-        self.dl.create(self.case)
-        self.dl.create(self.vendor_participant)
-        self.dl.create(self.coord_participant)
-        self.dl.create(self.case_manager_participant)
+        # The coordinator triggers from its own store, which holds its own
+        # record and its replica of the case (ADR-0073).
+        self.coord_dl = self.dl.clone_for_actor(self.coord_actor.id_)
+        self.coord_dl.clear_all()
+        self.coord_dl.create(self.coord_actor)
+        for store in (self.dl, self.coord_dl):
+            store.create(self.case)
+            store.create(self.vendor_participant)
+            store.create(self.coord_participant)
+            store.create(self.case_manager_participant)
         self.trigger_activity = TriggerActivityAdapter(self.dl)
+        self.coord_trigger_activity = TriggerActivityAdapter(self.coord_dl)
         yield
         try:
             self.dl.clear_all()
+            self.coord_dl.clear_all()
         finally:
             self.dl.close()
+            self.coord_dl.close()
             reset_datalayer(vendor_id)
             reset_datalayer(self.coord_actor.id_)
             reset_datalayer(self.case_manager_actor.id_)
 
     def _execute_as(
-        self, actor, rm_state=None, vf_state=None, d_state=None, pxa_state=None
-    ):
-        from vultron.core.use_cases.triggers.case import (
-            SvcAddParticipantStatusUseCase,
-        )
+        self,
+        actor: as_Service,
+        rm_state: RM | None = None,
+        vf_state: CS_vf | None = None,
+        d_state: CS_d | None = None,
+        pxa_state: CS_pxa | None = None,
+    ) -> StatusResult:
         from vultron.core.use_cases.triggers.requests import (
             AddParticipantStatusTriggerRequest,
         )
@@ -2278,19 +2302,26 @@ class TestVendorVfdRoleGuard:
             d_state=d_state,
             pxa_state=pxa_state,
         )
+        as_coordinator = actor is self.coord_actor
         return run_in_act(
             SvcAddParticipantStatusUseCase(
-                self.dl,
+                self.coord_dl if as_coordinator else self.dl,
                 request,
-                trigger_activity=self.trigger_activity,
+                trigger_activity=(
+                    self.coord_trigger_activity
+                    if as_coordinator
+                    else self.trigger_activity
+                ),
                 clock=SystemClock(),
             )
         )
 
-    def _status_snapshot(self, participant_id: str) -> _StatusSnapshot:
-        return _status_snapshot(self.dl, participant_id)
+    def _status_snapshot(
+        self, participant_id: str, store: SqliteDataLayer | None = None
+    ) -> _StatusSnapshot:
+        return _status_snapshot(store or self.dl, participant_id)
 
-    def test_vendor_actor_can_emit_vendor_aware_vf(self):
+    def test_vendor_actor_can_emit_vendor_aware_vf(self) -> None:
         """VENDOR actor submitting vf_state=Vf (v→V) succeeds (ADR-0075)."""
         before = self._status_snapshot(self.vendor_participant.id_)
         self._execute_as(self.vendor_actor, vf_state=CS_vf.Vf)
@@ -2298,14 +2329,19 @@ class TestVendorVfdRoleGuard:
             self.vendor_participant.id_
         ) == _one_more_stored(before)
 
-    def test_non_vendor_coordinator_blocked_for_vendor_aware_vf(self):
+    def test_non_vendor_coordinator_blocked_for_vendor_aware_vf(self) -> None:
         """COORDINATOR (non-VENDOR) submitting vf_state=Vf is blocked (ADR-0075, #2862)."""
         from vultron.errors import VultronValidationError
 
-        before = self._status_snapshot(self.coord_participant.id_)
+        before = self._status_snapshot(
+            self.coord_participant.id_, self.coord_dl
+        )
         with pytest.raises(VultronValidationError):
             self._execute_as(self.coord_actor, vf_state=CS_vf.Vf)
-        assert self._status_snapshot(self.coord_participant.id_) == before
+        assert (
+            self._status_snapshot(self.coord_participant.id_, self.coord_dl)
+            == before
+        )
 
 
 # ---------------------------------------------------------------------------
@@ -2329,7 +2365,7 @@ class TestCrossMachineEntailments:
     """
 
     @pytest.fixture(autouse=True)
-    def setup(self):
+    def setup(self) -> Iterator[None]:
         from vultron.adapters.driven.datalayer_sqlite import (
             SqliteDataLayer,
             reset_datalayer,
@@ -2393,11 +2429,12 @@ class TestCrossMachineEntailments:
             reset_datalayer(self.case_actor.id_)
 
     def _execute(
-        self, rm_state=None, vf_state=None, d_state=None, pxa_state=None
-    ):
-        from vultron.core.use_cases.triggers.case import (
-            SvcAddParticipantStatusUseCase,
-        )
+        self,
+        rm_state: RM | None = None,
+        vf_state: CS_vf | None = None,
+        d_state: CS_d | None = None,
+        pxa_state: CS_pxa | None = None,
+    ) -> StatusResult:
         from vultron.core.use_cases.triggers.requests import (
             AddParticipantStatusTriggerRequest,
         )
@@ -2422,12 +2459,12 @@ class TestCrossMachineEntailments:
     def _status_snapshot(self) -> _StatusSnapshot:
         return _status_snapshot(self.dl, self.actor_participant.id_)
 
-    def _seed(self, **dimensions) -> None:
+    def _seed(self, **dimensions: Any) -> None:
         _seed_copied_status(self.dl, self.actor_participant.id_, **dimensions)
 
     # --- CSB-18-001: RM ↔ VF entailment ---
 
-    def test_csb18_001_vf_fix_ready_with_rm_received_raises(self):
+    def test_csb18_001_vf_fix_ready_with_rm_received_raises(self) -> None:
         """CSB-18-001: Vf → VF while RM is RECEIVED raises (RCV motivating case).
 
         The actor advances to vendor-aware (Vf) while still at RM.RECEIVED,
@@ -2444,7 +2481,7 @@ class TestCrossMachineEntailments:
             self._execute(vf_state=CS_vf.VF)
         assert self._status_snapshot() == before
 
-    def test_csb18_001_vf_fix_ready_with_current_rm_valid_raises(self):
+    def test_csb18_001_vf_fix_ready_with_current_rm_valid_raises(self) -> None:
         """CSB-18-001: Vf → VF when actor is at RM.VALID raises.
 
         After advancing to RM.VALID and Vf, the actor must not assert VF
@@ -2458,14 +2495,14 @@ class TestCrossMachineEntailments:
             self._execute(vf_state=CS_vf.VF)
         assert self._status_snapshot() == before
 
-    def test_csb18_001_vf_fix_ready_with_rm_accepted_succeeds(self):
+    def test_csb18_001_vf_fix_ready_with_rm_accepted_succeeds(self) -> None:
         """CSB-18-001: Vf → VF when actor is at RM.ACCEPTED is valid."""
         self._seed(rm=RM.ACCEPTED, vf=CS_vf.Vf)
         before = self._status_snapshot()
         self._execute(vf_state=CS_vf.VF)
         assert self._status_snapshot() == _one_more_stored(before)
 
-    def test_csb18_001_vf_fix_deployed_with_rm_accepted_succeeds(self):
+    def test_csb18_001_vf_fix_deployed_with_rm_accepted_succeeds(self) -> None:
         """CSB-18-001: VF + d→D when actor is at RM.ACCEPTED is valid.
 
         DEPLOYER role is required for the d→D dimension; the participant is
@@ -2491,7 +2528,7 @@ class TestCrossMachineEntailments:
         self._execute(d_state=CS_d.D)
         assert self._status_snapshot() == _one_more_stored(before)
 
-    def test_csb18_001_vf_vendor_aware_with_rm_received_succeeds(self):
+    def test_csb18_001_vf_vendor_aware_with_rm_received_succeeds(self) -> None:
         """CSB-18-001: vf → Vf when actor is at RM.RECEIVED is valid.
 
         The V bit (vendor aware) has no RM constraint; only F/D bits do.
@@ -2500,7 +2537,7 @@ class TestCrossMachineEntailments:
         self._execute(rm_state=RM.RECEIVED, vf_state=CS_vf.Vf)
         assert self._status_snapshot() == _one_more_stored(before)
 
-    def test_pxa_public_aware_succeeds(self):
+    def test_pxa_public_aware_succeeds(self) -> None:
         """Asserting Pxa (P bit) is valid — PXA is an actor-level attribute."""
         from vultron.core.states.cs import CS_pxa
 
@@ -2508,7 +2545,7 @@ class TestCrossMachineEntailments:
         self._execute(pxa_state=CS_pxa.Pxa)
         assert self._status_snapshot() == _one_more_stored(before)
 
-    def test_csb17_001_vf_not_ready_and_d_deployed_rejected(self):
+    def test_csb17_001_vf_not_ready_and_d_deployed_rejected(self) -> None:
         """CSB-17-001: vf != VF with d=D is structurally impossible — trigger rejects it.
 
         The compound *fD* state (fix deployed but fix not ready) is forbidden.
@@ -2552,14 +2589,14 @@ class TestViolationPxaEmEntailment:
     maintainers have a baseline when adding the receive-path guard.
     """
 
-    def _check(self, pxa, em):
+    def _check(self, pxa: CS_pxa, em: EM) -> str | None:
         from vultron.core.states.composite_state_invariants import (
             violation_pxa_em_entailment,
         )
 
         return violation_pxa_em_entailment(pxa, em)
 
-    def test_p_bit_with_active_embargo_returns_error(self):
+    def test_p_bit_with_active_embargo_returns_error(self) -> None:
         """CSB-18-002: P bit (public aware) with EM.ACTIVE is a violation."""
         from vultron.core.states.cs import CS_pxa
         from vultron.core.states.em import EM
@@ -2568,7 +2605,7 @@ class TestViolationPxaEmEntailment:
         assert result is not None
         assert "P bit" in result
 
-    def test_x_bit_with_active_embargo_returns_error(self):
+    def test_x_bit_with_active_embargo_returns_error(self) -> None:
         """CSB-18-003: X bit (exploit public) with EM.ACTIVE is a violation.
 
         Uses pXa (X set, P not set) to isolate the X-bit check from the P-bit
@@ -2581,7 +2618,7 @@ class TestViolationPxaEmEntailment:
         assert result is not None
         assert "X bit" in result
 
-    def test_a_bit_with_active_embargo_returns_error(self):
+    def test_a_bit_with_active_embargo_returns_error(self) -> None:
         """CSB-18-004: A bit (attacks observed) with EM.ACTIVE is a violation."""
         from vultron.core.states.cs import CS_pxa
         from vultron.core.states.em import EM
@@ -2590,7 +2627,7 @@ class TestViolationPxaEmEntailment:
         assert result is not None
         assert "A bit" in result
 
-    def test_p_bit_with_revise_embargo_returns_error(self):
+    def test_p_bit_with_revise_embargo_returns_error(self) -> None:
         """CSB-18-002: P bit with EM.REVISE (also active) is a violation."""
         from vultron.core.states.cs import CS_pxa
         from vultron.core.states.em import EM
@@ -2598,14 +2635,14 @@ class TestViolationPxaEmEntailment:
         result = self._check(CS_pxa.Pxa, EM.REVISE)
         assert result is not None
 
-    def test_pxa_no_bits_with_active_embargo_returns_none(self):
+    def test_pxa_no_bits_with_active_embargo_returns_none(self) -> None:
         """No bit set with EM.ACTIVE — no entailment violated."""
         from vultron.core.states.cs import CS_pxa
         from vultron.core.states.em import EM
 
         assert self._check(CS_pxa.pxa, EM.ACTIVE) is None
 
-    def test_p_bit_without_active_embargo_returns_none(self):
+    def test_p_bit_without_active_embargo_returns_none(self) -> None:
         """P bit with EM.NONE — no embargo, no constraint."""
         from vultron.core.states.cs import CS_pxa
         from vultron.core.states.em import EM
@@ -2624,7 +2661,7 @@ class TestCreateParticipantStatusNodeCrossMachineOnBypassPath:
     """
 
     @pytest.fixture(autouse=True)
-    def setup(self):
+    def setup(self) -> Iterator[None]:
         import py_trees
 
         from vultron.adapters.driven.datalayer_sqlite import (
@@ -2695,7 +2732,9 @@ class TestCreateParticipantStatusNodeCrossMachineOnBypassPath:
             reset_datalayer(actor_id)
             reset_datalayer(self.case_actor.id_)
 
-    def _run_node(self, **kwargs):
+    def _run_node(
+        self, **kwargs: Any
+    ) -> tuple[BTExecutionResult, dict[Any, Any]]:
         from vultron.core.behaviors.case.nodes.participant import (
             CreateParticipantStatusNode,
         )
@@ -2711,7 +2750,7 @@ class TestCreateParticipantStatusNodeCrossMachineOnBypassPath:
         )
         return bt_result, result_out
 
-    def test_vf_fix_ready_with_rm_start_rejected_by_write_node(self):
+    def test_vf_fix_ready_with_rm_start_rejected_by_write_node(self) -> None:
         """CSB-18-001 bypass guard (#3100): write node refuses VF=VF when RM=START.
 
         CreateParticipantStatusNode now calls composite_state_violations() so a
@@ -2728,7 +2767,9 @@ class TestCreateParticipantStatusNodeCrossMachineOnBypassPath:
         assert "status_id" not in result_out
 
 
-def test_validate_trigger_returns_failure_on_corrupt_participant_status():
+def test_validate_trigger_returns_failure_on_corrupt_participant_status() -> (
+    None
+):
     """#3103: VultronValidationError from resolve_participant_state_from_dl is caught.
 
     Before the fix, a participant with a non-core-shaped status let
@@ -2764,10 +2805,10 @@ def test_validate_trigger_returns_failure_on_corrupt_participant_status():
         case_participants: list = []
 
     class _StubDL:
-        def read_case(self, case_id: str):
+        def read_case(self, case_id: str) -> _StubCase:
             return _StubCase()
 
-        def read(self, id_: str):
+        def read(self, id_: str) -> _CorruptParticipant:
             return _CorruptParticipant()
 
     node = ValidateTriggerTransitionsNode(
@@ -2785,84 +2826,3 @@ def test_validate_trigger_returns_failure_on_corrupt_participant_status():
 
     assert result == Status.FAILURE
     assert "core-shaped" in node.feedback_message
-
-
-# ---------------------------------------------------------------------------
-# vf_steps_to: the steps notify-fix-ready still sends (#5125)
-# ---------------------------------------------------------------------------
-
-
-@pytest.mark.spec("DEMOMA-07-001")
-@pytest.mark.parametrize(
-    ("current", "expected"),
-    [
-        (None, [CS_vf.Vf, CS_vf.VF]),
-        (CS_vf.vf, [CS_vf.Vf, CS_vf.VF]),
-        (CS_vf.Vf, [CS_vf.VF]),
-        (CS_vf.VF, []),
-    ],
-    ids=["no-vf", "vf", "Vf", "VF"],
-)
-def test_vf_steps_to_starts_after_the_current_vf(current, expected):
-    """A step the actor has taken is not sent again (#5125)."""
-    from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
-    from vultron.core.models.case import VulnerabilityCase
-    from vultron.core.models.case_participant import CaseParticipant
-    from vultron.core.models.participant_status import ParticipantStatus
-    from vultron.core.use_cases.triggers.case.add_participant_status import (
-        vf_steps_to,
-    )
-    from vultron.wire.as2.vocab.base.objects.actors import as_Service
-
-    actor = make(as_Service, name="Vendor")
-    dl = SqliteDataLayer("sqlite:///:memory:", actor_id=actor.id_)
-    dl.create(actor)
-    case = make(
-        VulnerabilityCase, attributed_to=CASE_OWNER_ID, name="VF-STEPS"
-    )
-    participant = make(
-        CaseParticipant,
-        attributed_to=actor.id_,
-        context=case.id_,
-        participant_statuses=[
-            make(
-                ParticipantStatus,
-                attributed_to=actor.id_,
-                context=case.id_,
-                rm=RmDimension(state=RM.ACCEPTED),
-                vf=None if current is None else VfDimension(state=current),
-            )
-        ],
-    )
-    case.case_participants.append(participant.id_)
-    case.actor_participant_index[actor.id_] = participant.id_
-    dl.create(case)
-    dl.create(participant)
-
-    steps = vf_steps_to(
-        dl,
-        actor_id=actor.id_,
-        case_id=case.id_,
-        target=CS_vf.VF,
-    )
-
-    assert steps == expected
-
-
-@pytest.mark.spec("DEMOMA-07-001")
-def test_vf_steps_to_leaves_an_unknown_case_to_the_trigger():
-    """The whole ladder: the first trigger run refuses it and says why."""
-    from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
-    from vultron.core.use_cases.triggers.case.add_participant_status import (
-        vf_steps_to,
-    )
-
-    dl = SqliteDataLayer("sqlite:///:memory:", actor_id="urn:test:actor")
-    steps = vf_steps_to(
-        dl,
-        actor_id="urn:test:actor",
-        case_id="urn:uuid:no-such-case",
-        target=CS_vf.VF,
-    )
-
-    assert steps == [CS_vf.Vf, CS_vf.VF]

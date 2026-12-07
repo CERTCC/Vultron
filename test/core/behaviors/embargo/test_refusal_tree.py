@@ -24,8 +24,10 @@ import pytest
 
 from test.support.future_dates import days_from_now
 from test.support.objects import make
-from vultron.core.behaviors.act_key_scope import unscoped
+from vultron.core.behaviors.act_key_scope import seeded_value, unscoped
+from vultron.core.behaviors.act_keys import SENDER_ID
 from vultron.core.behaviors.case.nodes.diversion_stage import (
+    Diversion,
     DiversionStage,
 )
 from vultron.core.behaviors.case.nodes.received_path import ReceivedPath
@@ -59,7 +61,7 @@ _INVITEE = "https://example.org/actors/invitee"
 _SENDER = "https://example.org/actors/sender"
 
 
-def _invite_refusal(embargo: EmbargoEvent | None = None):
+def _invite_refusal(embargo: EmbargoEvent | None = None) -> Diversion:
     return pxa_invite_refusal(
         case_id=_CASE,
         invite_id=_INVITE,
@@ -111,14 +113,15 @@ def test_the_accept_refusal_answers_the_accepter() -> None:
     )
 
     assert refusal.name == PXA_ACCEPT_REFUSAL
-    assert [type(n) for n in refusal.effects] == [
+    assert [type(unscoped(n)) for n in refusal.effects] == [
         RefusalFactoryAvailableNode,
         EmbargoInviteNotYetRefusedNode,
         SendEmbargoInviteAnswerNode,
     ]
-    send = refusal.effects[-1]
+    send = unscoped(refusal.effects[-1])
     assert isinstance(send, SendEmbargoInviteAnswerNode)
-    assert send._recipient_id == _SENDER
+    assert send._to_sender
+    assert seeded_value(send, SENDER_ID) == _SENDER
 
 
 @pytest.mark.spec("CLP-10-026")
@@ -145,7 +148,7 @@ def test_the_accept_refusal_answers_the_accepter() -> None:
     ],
 )
 def test_the_factory_builds_each_refusal_in_place(
-    refusal, paths, expected: str
+    refusal: Diversion, paths: set[ReceivedPath], expected: str
 ) -> None:
     """Each refusal builds in a tree declaring the paths its host declares.
 

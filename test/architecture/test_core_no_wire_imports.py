@@ -45,12 +45,14 @@ Remove entries from ``KNOWN_VIOLATIONS`` one by one as each violation is
 fixed.  When the set is empty the boundary is completely clean.
 """
 
-import ast
 import types
 import typing
+from collections.abc import Iterable
+from pathlib import Path
 
 import vultron.core.models.events  # noqa: F401 — registers every event subclass
-from test.architecture import _corpus
+from test.architecture import _corpus, _fact_record
+from test.architecture._fact_record import FileFacts
 from vultron.core.models.activity import VultronActivity
 from vultron.core.models.events import CreateReportReceivedEvent
 from vultron.core.models.events.base import VultronEvent
@@ -61,36 +63,40 @@ _WIRE_MODULE = "vultron.wire"
 _CORE_ROOT = _corpus.REPO_ROOT / "vultron" / "core"
 
 
-def _imports_from_wire(tree: ast.AST) -> bool:
-    """Return True if *tree* contains any import from vultron.wire.
+def _collect_violations(
+    files: Iterable[tuple[Path, FileFacts]] | None = None,
+) -> frozenset[str]:
+    """Return repo-relative paths of core files that import from wire.
 
-    Detects both top-level and deferred (local) imports, catching violations
-    like ``from vultron.wire.as2.factories import ...`` placed inside a
-    function body.
+    Read from the fact record, so a deferred (local) import inside a
+    function body counts too (``_fact_record.imports_module``).  *files*
+    replaces the record, for the control below.
     """
-    for node in ast.walk(tree):
-        if isinstance(node, ast.ImportFrom):
-            module = node.module or ""
-            if module == _WIRE_MODULE or module.startswith(_WIRE_MODULE + "."):
-                return True
-        elif isinstance(node, ast.Import):
-            for alias in node.names:
-                if alias.name == _WIRE_MODULE or alias.name.startswith(
-                    _WIRE_MODULE + "."
-                ):
-                    return True
-    return False
+    return _fact_record.relative_importers(
+        _WIRE_MODULE, under=_CORE_ROOT, files=files
+    )
 
 
-def _collect_violations() -> frozenset[str]:
-    """Return repo-relative paths of core files that import from wire."""
-    violations: set[str] = set()
-    for py_file, tree in _corpus.files_mentioning(
-        _WIRE_MODULE, under=_CORE_ROOT
-    ):
-        if _imports_from_wire(tree):
-            violations.add(py_file.relative_to(_corpus.REPO_ROOT).as_posix())
-    return frozenset(violations)
+def test_the_scan_flags_a_deferred_import() -> None:
+    """Control: a file importing from ``vultron.wire`` inside a function
+    is a violation, and a module that only shares its prefix is not."""
+    package = "vultron.core.sample"
+    files = [
+        (
+            _CORE_ROOT / "sample.py",
+            _fact_record.facts_of_source(
+                "def f():\n    from vultron.wire.as2.factories import name\n",
+                package,
+            ),
+        ),
+        (
+            _CORE_ROOT / "clean.py",
+            _fact_record.facts_of_source(
+                "import vultron.wire_lookalike\n", package
+            ),
+        ),
+    ]
+    assert _collect_violations(files) == {"vultron/core/sample.py"}
 
 
 # ---------------------------------------------------------------------------
@@ -101,7 +107,7 @@ def _collect_violations() -> frozenset[str]:
 KNOWN_VIOLATIONS: frozenset[str] = frozenset()
 
 
-def test_core_does_not_import_wire():
+def test_core_does_not_import_wire() -> None:
     """vultron/core/ must not import from vultron/wire/ at any code path.
 
     Spec: ARCH-01-001
@@ -155,7 +161,7 @@ def _member_types(hint: object) -> frozenset[object]:
     return frozenset({hint})
 
 
-def test_vultron_event_activity_is_the_core_activity_type():
+def test_vultron_event_activity_is_the_core_activity_type() -> None:
     """HP-04-001: ``VultronEvent.activity`` resolves to the core ``VultronActivity``.
 
     Optional on the base (subclasses that always carry one narrow it to
@@ -170,7 +176,7 @@ def test_vultron_event_activity_is_the_core_activity_type():
     assert not VultronActivity.__name__.startswith("as_")
 
 
-def test_every_event_subclass_carries_a_core_activity():
+def test_every_event_subclass_carries_a_core_activity() -> None:
     """HP-04-001: no subclass re-types ``activity`` as a wire class.
 
     A subclass may drop the ``None`` branch (an activity it always carries)

@@ -33,6 +33,7 @@ from pathlib import Path
 
 import py_trees
 import pytest
+from py_trees.behaviour import Behaviour
 from py_trees.common import Access, Status
 
 import vultron.demo.fuzzer.bundles as stochastic_pkg
@@ -47,6 +48,7 @@ from test.support.call_out import (
 )
 from test.support.fuzzer_nodes import capability_subclasses
 from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
+from vultron.core.behaviors.bridge import BTExecutionResult
 from vultron.core.behaviors.bridge.bt_bridge import BTBridge
 from vultron.core.behaviors.call_out.actuator import (
     ActuationRequest,
@@ -65,6 +67,7 @@ from vultron.core.behaviors.call_out.bundles.base import CallOutBundle
 from vultron.core.behaviors.call_out.bundles.publication import (
     PublicationCallOutBundle,
 )
+from vultron.core.behaviors.call_out.capability import ActuatorCapability
 from vultron.core.behaviors.call_out.errors import (
     CallOutBackendError,
     CallOutContractError,
@@ -76,7 +79,10 @@ from vultron.core.behaviors.call_out.guard import (
     guard_call_out_factory,
     unwrap_call_out,
 )
-from vultron.core.behaviors.call_out.nodes import AlwaysSucceed, NoOpActuator
+from vultron.core.behaviors.call_out.nodes import (
+    AlwaysSucceed,
+    NoOpActuator,
+)
 from vultron.core.behaviors.case.leave_case_trigger_tree import (
     create_leave_case_trigger_tree,
 )
@@ -194,7 +200,7 @@ _TREES: dict[str, functools.partial[py_trees.behaviour.Behaviour]] = {
 }
 
 
-def test_actuators_are_found():
+def test_actuators_are_found() -> None:
     assert len(_ACTUATORS) > 1
     assert len(_ACTUATOR_FIELDS) > 1
 
@@ -206,7 +212,9 @@ def test_actuators_are_found():
 
 @pytest.mark.spec("BT-18-041")
 @pytest.mark.parametrize("actuator", _ACTUATORS, ids=lambda c: c.__qualname__)
-def test_every_fuzzer_actuator_is_an_actuator_backend(actuator):
+def test_every_fuzzer_actuator_is_an_actuator_backend(
+    actuator: type[ActuatorCapability],
+) -> None:
     assert issubclass(actuator, ActuatorBackend)
     assert isinstance(actuator.contract, ActuatorContract)
 
@@ -218,8 +226,8 @@ def test_every_fuzzer_actuator_is_an_actuator_backend(actuator):
     ids=[f"{type(b).__qualname__}.{f}" for b, f in _ACTUATOR_FIELDS],
 )
 def test_every_bundle_actuator_field_places_an_actuator_backend(
-    bundle, field_name
-):
+    bundle: CallOutBundle, field_name: str
+) -> None:
     """Both the STOCHASTIC and the DETERMINISTIC default take a target."""
     for source in (bundle, type(bundle)()):
         node = actuator_call(
@@ -231,7 +239,7 @@ def test_every_bundle_actuator_field_places_an_actuator_backend(
         assert backend.target == CASE_ID
 
 
-def test_every_deterministic_actuator_default_is_the_no_op_actuator():
+def test_every_deterministic_actuator_default_is_the_no_op_actuator() -> None:
     """The default acts on nothing, so a repeat repeats nothing (BT-18-044)."""
     for bundle, field_name in _ACTUATOR_FIELDS:
         backend = unwrap_call_out(getattr(type(bundle)(), field_name)("x"))
@@ -244,7 +252,7 @@ def test_every_deterministic_actuator_default_is_the_no_op_actuator():
 
 @pytest.mark.spec("BT-18-041")
 @pytest.mark.parametrize("tree_name", sorted(_TREES))
-def test_every_tree_binds_each_actuator_to_one_target(tree_name):
+def test_every_tree_binds_each_actuator_to_one_target(tree_name: str) -> None:
     actuators = _actuators_in(_TREES[tree_name]())
     assert actuators, f"{tree_name} places no Actuator"
     for backend in actuators:
@@ -254,7 +262,9 @@ def test_every_tree_binds_each_actuator_to_one_target(tree_name):
 @pytest.mark.spec("BT-18-042")
 @pytest.mark.spec("BT-18-043")
 @pytest.mark.parametrize("tree_name", sorted(_TREES))
-def test_no_two_actuators_in_a_tree_share_an_idempotency_id(tree_name):
+def test_no_two_actuators_in_a_tree_share_an_idempotency_id(
+    tree_name: str,
+) -> None:
     """One act runs the whole tree, so each call needs its own name or target."""
     calls = [
         (backend.name, backend.target)
@@ -264,7 +274,7 @@ def test_no_two_actuators_in_a_tree_share_an_idempotency_id(tree_name):
 
 
 @pytest.mark.spec("BT-18-041")
-def test_core_trees_place_actuators_only_through_actuator_call():
+def test_core_trees_place_actuators_only_through_actuator_call() -> None:
     """No core tree calls an Actuator field's factory itself.
 
     A direct call would place the Actuator with no target; ``actuator_call``
@@ -287,7 +297,7 @@ def test_core_trees_place_actuators_only_through_actuator_call():
 
 
 @pytest.mark.spec("BT-18-041")
-def test_every_module_that_places_an_actuator_has_a_tree_checked():
+def test_every_module_that_places_an_actuator_has_a_tree_checked() -> None:
     """A new tree that places an Actuator joins ``_TREES``."""
     placing = {
         path.stem
@@ -303,20 +313,20 @@ def test_every_module_that_places_an_actuator_has_a_tree_checked():
 
 
 @pytest.mark.spec("BT-18-041")
-def test_actuator_ticked_without_a_target_raises():
+def test_actuator_ticked_without_a_target_raises() -> None:
     seam = guard_call_out_factory(NoOpActuator)("Unbound")
     with pytest.raises(CallOutContractError, match="no target"):
         seam.tick_once()
 
 
 @pytest.mark.spec("BT-18-041")
-def test_a_non_actuator_backend_is_refused_as_an_actuator():
+def test_a_non_actuator_backend_is_refused_as_an_actuator() -> None:
     with pytest.raises(CallOutContractError, match="not an ActuatorBackend"):
         actuator_call(AlwaysSucceed, "NotAnActuator", target=CASE_ID)
 
 
 @pytest.mark.spec("BT-18-041")
-def test_an_actuator_call_is_bound_to_one_target():
+def test_an_actuator_call_is_bound_to_one_target() -> None:
     backend = unwrap_call_out(actuator_call(acts, "Once", target="urn:a"))
     assert isinstance(backend, ActuatorBackend)
     for again in ("urn:a", "urn:b"):
@@ -324,12 +334,12 @@ def test_an_actuator_call_is_bound_to_one_target():
             backend.bind_target(again)
 
 
-def test_actuator_contract_refuses_outputs():
+def test_actuator_contract_refuses_outputs() -> None:
     with pytest.raises(ValueError, match="BT-18-028"):
         ActuatorContract(outputs={"artifact": str})
 
 
-def test_actuator_that_overrides_answer_is_refused():
+def test_actuator_that_overrides_answer_is_refused() -> None:
     with refused_class("act\\(request\\)"):
 
         class _Answers(ActuatorBackend):
@@ -337,7 +347,7 @@ def test_actuator_that_overrides_answer_is_refused():
                 return CallOutAnswer.yes()
 
 
-def test_actuator_that_inherits_another_answer_is_refused():
+def test_actuator_that_inherits_another_answer_is_refused() -> None:
     """A base listed before ActuatorBackend cannot supply answer() either."""
     with refused_class("act\\(request\\)"):
 
@@ -345,7 +355,7 @@ def test_actuator_that_inherits_another_answer_is_refused():
             pass
 
 
-def test_a_refused_class_does_not_corrupt_a_bound_default():
+def test_a_refused_class_does_not_corrupt_a_bound_default() -> None:
     """A refused class is collected, so it cannot poison ABC caches (#6303).
 
     Left in ``ActuatorBackend.__subclasses__()`` with ``AlwaysSucceed``'s
@@ -370,14 +380,14 @@ def test_a_refused_class_does_not_corrupt_a_bound_default():
     assert isinstance(node, AlwaysSucceed)
 
 
-def test_actuator_that_declares_another_contract_is_refused():
+def test_actuator_that_declares_another_contract_is_refused() -> None:
     with refused_class("ActuatorContract"):
 
         class _Binary(ActuatorBackend):
             contract = CallOutContract()
 
 
-def test_actuator_with_no_act_names_act():
+def test_actuator_with_no_act_names_act() -> None:
     class _Bare(ActuatorBackend):
         pass
 
@@ -393,7 +403,7 @@ def test_actuator_with_no_act_names_act():
 
 
 @pytest.mark.spec("BT-18-042")
-def test_publication_tree_makes_one_actuator_call_per_artifact():
+def test_publication_tree_makes_one_actuator_call_per_artifact() -> None:
     targets = [
         b.target for b in _actuators_in(create_publication_tree(CASE_ID))
     ]
@@ -439,7 +449,7 @@ def _request_in_run(
 
 
 @pytest.mark.spec("BT-18-043")
-def test_idempotency_id_is_derived_from_the_act_and_the_target():
+def test_idempotency_id_is_derived_from_the_act_and_the_target() -> None:
     first = _request_in_run("urn:a", _received("urn:act:1"))[0]
     assert first.target == "urn:a"
     assert first.idempotency_id == actuation_id(
@@ -459,7 +469,7 @@ def test_idempotency_id_is_derived_from_the_act_and_the_target():
 
 
 @pytest.mark.spec("BT-18-043")
-def test_a_trigger_act_mints_its_own_id_once():
+def test_a_trigger_act_mints_its_own_id_once() -> None:
     """No received activity: each call mints its act's id once.
 
     Both calls run as one actor, on one target, under one name, so only the
@@ -473,7 +483,7 @@ def test_a_trigger_act_mints_its_own_id_once():
 
 
 @pytest.mark.spec("BT-18-043")
-def test_a_received_act_with_no_actor_is_refused():
+def test_a_received_act_with_no_actor_is_refused() -> None:
     """A received act's id is shared by every receiver, so the actor is required."""
     run = py_trees.blackboard.Client(name="actuation-test-run")
     run.register_key("activity", Access.WRITE)
@@ -525,7 +535,7 @@ class _SubmitToPlatform(ActuatorBackend):
         return CallOutAnswer.yes()
 
 
-def _publication_tree(platform: _AdvisoryPlatform):
+def _publication_tree(platform: _AdvisoryPlatform) -> Behaviour:
     every_artifact = PublicationIntentDecision(
         publish_exploit=True, publish_fix=True, publish_report=True
     )
@@ -548,7 +558,9 @@ def _publication_tree(platform: _AdvisoryPlatform):
     )
 
 
-def _deliver(platform: _AdvisoryPlatform, activity: VultronEvent):
+def _deliver(
+    platform: _AdvisoryPlatform, activity: VultronEvent
+) -> BTExecutionResult:
     """Process *activity* once: a delivery, or its re-run from holding."""
     dl = SqliteDataLayer("sqlite:///:memory:", actor_id=ACTOR_ID)
     return run_tree(
@@ -561,7 +573,9 @@ def _deliver(platform: _AdvisoryPlatform, activity: VultronEvent):
 
 @pytest.mark.spec("BT-18-043")
 @pytest.mark.spec("BT-18-044")
-def test_rerun_from_holding_after_an_error_on_the_second_target_repeats_no_side_effect():
+def test_rerun_from_holding_after_an_error_on_the_second_target_repeats_no_side_effect() -> (
+    None
+):
     exploit, fix, report = (
         advisory_target(CASE_ID, label)
         for label in ("Exploit", "Fix", "Report")
@@ -638,7 +652,9 @@ def _timed_call(
 
 @pytest.mark.spec("BT-18-027")
 @pytest.mark.spec("BT-18-041")
-def test_a_time_bounded_actuator_acts_once_per_tick_within_its_budget():
+def test_a_time_bounded_actuator_acts_once_per_tick_within_its_budget() -> (
+    None
+):
     node, backend = _timed_call(took=timedelta(milliseconds=10))
     assert isinstance(node, TimeBoundedCallOut)
     node.tick_once()
@@ -647,7 +663,7 @@ def test_a_time_bounded_actuator_acts_once_per_tick_within_its_budget():
 
 
 @pytest.mark.spec("BT-18-027")
-def test_an_actuator_past_its_budget_acts_once_and_raises():
+def test_an_actuator_past_its_budget_acts_once_and_raises() -> None:
     node, backend = _timed_call(took=timedelta(milliseconds=250))
     with pytest.raises(CallOutBudgetExceededError):
         node.tick_once()
@@ -660,7 +676,9 @@ def test_an_actuator_past_its_budget_acts_once_and_raises():
 
 
 @pytest.mark.spec("BT-18-040")
-def test_unconfirmed_side_effect_answers_error_and_leaves_the_act_unjudged():
+def test_unconfirmed_side_effect_answers_error_and_leaves_the_act_unjudged() -> (
+    None
+):
     fix = advisory_target(CASE_ID, "Fix")
     platform = _AdvisoryPlatform()
     platform.unconfirmed.add(fix)
@@ -678,7 +696,7 @@ def test_unconfirmed_side_effect_answers_error_and_leaves_the_act_unjudged():
 
 
 @pytest.mark.spec("BT-18-040")
-def test_rejected_credential_answers_error_not_no():
+def test_rejected_credential_answers_error_not_no() -> None:
     platform = _AdvisoryPlatform()
     platform.credential_rejected = True
     backend = _SubmitToPlatform("SubmitAdvisoryArtifact", platform)

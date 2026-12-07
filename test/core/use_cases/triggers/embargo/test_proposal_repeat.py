@@ -35,6 +35,7 @@ from vultron.adapters.driven.trigger_activity_adapter import (
     TriggerActivityAdapter,
 )
 from vultron.adapters.driven.wire_render.as2 import As2WireRenderAdapter
+from vultron.core.behaviors.act_key_scope import unscoped
 from vultron.core.behaviors.embargo.nodes.proposal_repeat import (
     EmbargoTermsNotHeldNode,
 )
@@ -46,6 +47,7 @@ from vultron.core.behaviors.embargo.trigger_tree.proposal import (
 )
 from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.embargo_event import EmbargoEvent
+from vultron.core.models.use_case_result import ActivityResult
 from vultron.core.states.em import EM
 from vultron.core.use_cases.triggers.embargo import (
     SvcProposeEmbargoRevisionUseCase,
@@ -67,7 +69,9 @@ from .conftest import (
 OTHER = "https://example.org/actors/other-vendor"
 
 
-def _propose(dl: SqliteDataLayer, actor_id: str, case_id: str, end_time):
+def _propose(
+    dl: SqliteDataLayer, actor_id: str, case_id: str, end_time: datetime
+) -> ActivityResult:
     return run_in_act(
         SvcProposeEmbargoUseCase(
             dl,
@@ -82,7 +86,9 @@ def _propose(dl: SqliteDataLayer, actor_id: str, case_id: str, end_time):
     )
 
 
-def _revise(dl: SqliteDataLayer, actor_id: str, case_id: str, end_time):
+def _revise(
+    dl: SqliteDataLayer, actor_id: str, case_id: str, end_time: datetime
+) -> ActivityResult:
     return run_in_act(
         SvcProposeEmbargoRevisionUseCase(
             dl,
@@ -198,7 +204,6 @@ def test_the_trigger_and_received_paths_share_one_terms_comparison() -> None:
     result_out: dict[str, object] = {}
     trigger = propose_embargo_trigger_bt(
         case_id=case_id,
-        actor_id="https://example.org/actors/a",
         embargo=embargo,
         result_out=result_out,
         activity_builder=lambda to: ("id", "{}"),
@@ -211,7 +216,9 @@ def test_the_trigger_and_received_paths_share_one_terms_comparison() -> None:
         n for n in trigger.iterate() if isinstance(n, EmbargoTermsNotHeldNode)
     ]
     received_guards = [
-        n for n in received.children if isinstance(n, EmbargoTermsNotHeldNode)
+        guard
+        for n in received.children
+        if isinstance(guard := unscoped(n), EmbargoTermsNotHeldNode)
     ]
 
     assert len(trigger_guards) == 1

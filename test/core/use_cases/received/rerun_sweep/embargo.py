@@ -17,8 +17,8 @@ Each CASE_MANAGER scenario runs on a ``LedgerNetwork`` and reuses the
 embargo test harness (``test_embargo_relay_replay``,
 ``test_embargo_answer_idempotency``, ``test_embargo_refusal_notice``), so
 the delivery is the one those tests already prove applied or refused.
-The ``Announce(EmbargoEvent)`` is received by a paused replica, the one
-receiver that applies it (CM-31-010).
+The CASE_MANAGER's ``Announce`` of an embargo's activation or end is
+received by a paused replica, the one receiver that applies it (CM-31-010).
 """
 
 import json
@@ -41,7 +41,6 @@ from vultron.core.models.embargo_termination import (
 )
 from vultron.core.models.events.base import MessageSemantics
 from vultron.wire.as2.factories import (
-    announce_embargo_activity,
     em_propose_embargo_activity,
     terminate_embargo_activity,
     withdraw_from_embargo_activity,
@@ -62,7 +61,9 @@ from ..test_embargo_ending_notices import (
     MANAGER as _PAUSED_MANAGER,
     REMOVED as _PAUSED_REPLICA,
     REVISION_ID as _PAUSED_REVISION,
+    _announced_activation,
     _Replica,
+    _termination_from,
 )
 from ..test_embargo_refusal_notice import _decided
 from ..test_embargo_relay_replay import _propose
@@ -316,8 +317,8 @@ def _revision_adopted(dl: SqliteDataLayer) -> str | None:
     return "the paused replica did not adopt the announced revision"
 
 
-@applied(MessageSemantics.ANNOUNCE_EMBARGO_EVENT_TO_CASE)
-def announce_embargo_to_a_paused_replica() -> Scenario:
+@applied(MessageSemantics.ANNOUNCE_EMBARGO_ACTIVATION)
+def announce_embargo_activation_to_a_paused_replica() -> Scenario:
     """The CASE_MANAGER announces a shorter revision to a paused replica.
 
     The replica applies it (CM-31-010): a state write, nothing committed
@@ -330,14 +331,30 @@ def announce_embargo_to_a_paused_replica() -> Scenario:
         context=_PAUSED_CASE_ID,
         end_time=days_from_now(30),
     )
-    activity = announce_embargo_activity(
-        revision,
-        context=_PAUSED_CASE_ID,
-        actor=_PAUSED_MANAGER,
-        to=[replica.actor_id],
-        at=authored_at(),
-    )
+    activity = _announced_activation(revision, _PAUSED_MANAGER, replica)
     event = received_event(activity, at=replica.dl).model_copy(
         update={"receiving_actor_id": replica.actor_id}
     )
     return Scenario(dl=replica.dl, event=event, reached=_revision_adopted)
+
+
+def _embargo_ended(dl: SqliteDataLayer) -> str | None:
+    case = cast(Any, dl.read(_PAUSED_CASE_ID))
+    if case is not None and case.active_embargo_id is None:
+        return None
+    return "the paused replica did not end the announced embargo"
+
+
+@applied(MessageSemantics.ANNOUNCE_EMBARGO_TERMINATION)
+def announce_embargo_termination_to_a_paused_replica() -> Scenario:
+    """The CASE_MANAGER announces the end of the embargo to a paused replica.
+
+    The replica applies it (CM-31-010): a state write, nothing committed
+    or sent, so the scenario names the write it checks.
+    """
+    replica = _Replica(_PAUSED_REPLICA)
+    activity = _termination_from(_PAUSED_MANAGER, replica.dl, replica.actor_id)
+    event = received_event(activity, at=replica.dl).model_copy(
+        update={"receiving_actor_id": replica.actor_id}
+    )
+    return Scenario(dl=replica.dl, event=event, reached=_embargo_ended)

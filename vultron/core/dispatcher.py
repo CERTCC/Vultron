@@ -61,7 +61,7 @@ class DispatcherBase:
             ]
             | None
         ) = None,
-    ):
+    ) -> None:
         self._use_case_map = use_case_map
         self._port_factories = port_factories or {}
 

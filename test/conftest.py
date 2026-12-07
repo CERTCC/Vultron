@@ -29,19 +29,26 @@ Guardrail".
 """
 
 import os
+import sys
 from collections.abc import Iterator
 from pathlib import Path
+from types import ModuleType
+from typing import Protocol
 
 from test.support.objects import make
+from vultron.core.models.case_participant import CaseParticipant
 
 # Set VULTRON_DATABASE__DB_URL BEFORE any vultron module imports so that
 # get_config().database.db_url returns the in-memory value.
 # The legacy VULTRON_DB_URL is also cleared to avoid confusion.
 os.environ.setdefault("VULTRON_DATABASE__DB_URL", "sqlite:///:memory:")
 
+from collections.abc import Iterable
+
 import py_trees
 import pytest
 
+from test.support import run_directory
 from test.support.malloc_arenas import (
     ARENAS_AT_CAP,
     cap_malloc_arenas,
@@ -55,11 +62,18 @@ from test.support.xdist_workers import agents_per_container, worker_count
 from vultron.adapters.driven.datalayer_sqlite import (
     reset_datalayer,
 )
+from vultron.core.models.case import VulnerabilityCase
+from vultron.core.models.protocols import PersistableModel
+from vultron.core.ports.datalayer import DataLayer
 from vultron.metadata.specs import (
     load_registry,
     warn_spec_registry_unavailable,
     warn_unknown_spec_id,
 )
+
+#: Per-test time and memory budgets, ``--budget-report`` and the CI-only
+#: marker (#6855).
+pytest_plugins = ("test.support.budgets",)
 
 #: The actor a test uses when it does not model actor identity at all.
 #:
@@ -97,7 +111,7 @@ TEST_ACTOR_ID = "https://test.example/api/v2/actors/test-actor"
 INTEGRATION_TIMEOUT_SECONDS = 120
 
 
-def pytest_configure(config):
+def pytest_configure(config: pytest.Config) -> None:
     """Register the ``spec`` marker (SR-05-001), check the agent count, cap arenas.
 
     The agent-count check makes a malformed ``VULTRON_AGENTS_PER_CONTAINER``
@@ -109,6 +123,10 @@ def pytest_configure(config):
     kept the pages a test freed, and an in-process demo worker grew by tens of
     MiB per test until a loaded gate's memory killer took it (#6727).  The
     arenas held at that moment are stashed, since the cap cannot shrink them.
+
+    It also names this run's shared directory, which every xdist worker
+    resolves to the same path, for what is built once per run (#6959,
+    ``test/support/run_directory.py``).
     """
     config.addinivalue_line(
         "markers",
@@ -117,6 +135,12 @@ def pytest_configure(config):
     _require_agent_count()
     if cap_malloc_arenas():
         config.stash[ARENAS_AT_CAP] = malloc_arena_count()
+    run_directory.use(config)
+
+
+def pytest_unconfigure(config: pytest.Config) -> None:
+    """Forget the run directory :func:`pytest_configure` named."""
+    run_directory.clear(config)
 
 
 def _require_agent_count() -> int:
@@ -143,7 +167,15 @@ def pytest_xdist_auto_num_workers(config: pytest.Config) -> int | None:
     return worker_count(agents=_require_agent_count())
 
 
-def apply_integration_timeout(items):
+class MarkableItem(Protocol):
+    """The two marker operations :func:`apply_integration_timeout` uses."""
+
+    def get_closest_marker(self, name: str) -> pytest.Mark | None: ...
+
+    def add_marker(self, marker: pytest.MarkDecorator) -> None: ...
+
+
+def apply_integration_timeout(items: Iterable[MarkableItem]) -> int:
     """Give ``integration``-marked tests the integration-tier timeout.
 
     Applied to every item marked ``integration`` that does not already carry
@@ -180,7 +212,9 @@ _REGISTRY_LOAD_ERRORS = (ValueError, OSError)
 # directory hooks such as ``test/demo/conftest.py`` add, so it must run after
 # them whatever order the conftests register in (#3604).
 @pytest.hookimpl(trylast=True)
-def pytest_collection_modifyitems(session, config, items):
+def pytest_collection_modifyitems(
+    session: pytest.Session, config: pytest.Config, items: list[pytest.Item]
+) -> None:
     """Apply the integration timeout, then warn for unknown spec IDs.
 
     Spec-ID warnings (SR-05-002) emit
@@ -225,7 +259,7 @@ def pytest_collection_modifyitems(session, config, items):
 
 
 @pytest.fixture(scope="session", autouse=True)
-def cleanup_test_datalayer():
+def cleanup_test_datalayer() -> Iterator[None]:
     """Reset all cached DataLayer instances before and after the session.
 
     Ensures no stale in-memory database state leaks between test modules.
@@ -236,6 +270,43 @@ def cleanup_test_datalayer():
     reset_datalayer()
     yield
     reset_datalayer()
+
+
+#: The ratchet fact record's module name, looked up rather than imported.
+_FACT_RECORD_MODULE = "test.architecture._fact_record"
+
+
+def build_fact_record_for(items: Iterable[pytest.Item]) -> bool:
+    """Build the run's ratchet fact record if a test in *items* uses it.
+
+    The record (``test/architecture/_fact_record.py``) takes about 13.5 s
+    of CPU to build, over TB-13-004's 10 s tier, so its one build per run
+    runs at collection, never inside a test: here, unless a ratchet module
+    read the record while it was imported (a ``parametrize`` value), which
+    built it first.  Under xdist each worker collects: the first to ask
+    builds, with child processes, while the others wait on its lock, idle
+    until every worker has collected anyway.
+    The record module is looked up in ``sys.modules``, not imported, so a
+    run whose collection never loaded it builds nothing; ``True`` when this
+    call built it.
+    """
+    record = sys.modules.get(_FACT_RECORD_MODULE)
+    if record is None:
+        return False
+    modules = {
+        module
+        for item in items
+        if isinstance(module := getattr(item, "module", None), ModuleType)
+    }
+    if not record.any_uses_record(modules):
+        return False
+    return bool(record.ensure_run_record())
+
+
+def pytest_collection_finish(session: pytest.Session) -> None:
+    """Build the fact record before the first test, when one uses it
+    (:func:`build_fact_record_for`)."""
+    build_fact_record_for(session.items)
 
 
 @pytest.fixture(autouse=True)
@@ -252,7 +323,7 @@ def _reset_test_sender_numbers_between_tests() -> Iterator[None]:
 
 
 @pytest.fixture(autouse=True)
-def _dispose_actor_stores_between_tests():
+def _dispose_actor_stores_between_tests() -> Iterator[None]:
     """Drop every per-actor store after each test (ADR-0073).
 
     In-memory stores are **named** — ``actor_db_url`` maps an actor to
@@ -332,7 +403,7 @@ def _no_app_config_hold_outlives_its_test() -> Iterator[None]:
 
 
 @pytest.fixture(autouse=True)
-def _reset_pending_assertion_stores_between_tests():
+def _reset_pending_assertion_stores_between_tests() -> Iterator[None]:
     """Drop every per-actor pending-assertion store after each test.
 
     The stores are process-global and in-memory (SYNC-11-002).  An embargo
@@ -349,7 +420,7 @@ def _reset_pending_assertion_stores_between_tests():
 
 
 @pytest.fixture(autouse=True)
-def _restore_third_party_log_levels_between_tests():
+def _restore_third_party_log_levels_between_tests() -> Iterator[None]:
     """Undo third-party log-level suppression after each test (TB-06-003).
 
     ``suppress_third_party_info_noise()`` records each noisy logger's original
@@ -392,7 +463,7 @@ def clear_py_trees_blackboard() -> Iterator[None]:
 
 
 @pytest.fixture
-def isolated_core_registries():
+def isolated_core_registries() -> Iterator[None]:
     """Restore ``CORE_VOCABULARY`` and ``CORE_TYPE_MAP`` after the test.
 
     Request this fixture from any test that defines a local ``CoreObject`` or
@@ -409,7 +480,12 @@ def isolated_core_registries():
         yield
 
 
-def seed_case_actor_replica(dl, case_actor_id, case, *extra):
+def seed_case_actor_replica(
+    dl: DataLayer,
+    case_actor_id: str,
+    case: VulnerabilityCase,
+    *extra: PersistableModel,
+) -> DataLayer:
     """Give the CaseActor its own replica of *case*, and return its store.
 
     A delegated emit (CM-24-001) is authored as the CaseActor and committed to the
@@ -430,7 +506,9 @@ def seed_case_actor_replica(dl, case_actor_id, case, *extra):
     return case_actor_dl
 
 
-def seed_case_owner_participant(dl, case):
+def seed_case_owner_participant(
+    dl: DataLayer, case: VulnerabilityCase
+) -> CaseParticipant:
     """Seed the CASE_OWNER participant of *case* — the actor ``attributed_to``
     names (CM-02-008) — and index it on *case*; return the participant.
 

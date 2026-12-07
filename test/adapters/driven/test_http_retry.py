@@ -66,7 +66,7 @@ def _run(answers: list[object]) -> tuple[object, AsyncMock, list[float]]:
 
 
 @pytest.mark.spec("SYNC-05-001")
-def test_a_success_after_failures_returns_its_value_and_attempt():
+def test_a_success_after_failures_returns_its_value_and_attempt() -> None:
     outcome, sleep, delays = _run([RuntimeError("a"), RuntimeError("b"), "ok"])
 
     assert outcome == ("ok", 3)
@@ -75,7 +75,7 @@ def test_a_success_after_failures_returns_its_value_and_attempt():
 
 
 @pytest.mark.spec("OX-13-005")
-def test_a_terminal_failure_is_not_retried():
+def test_a_terminal_failure_is_not_retried() -> None:
     terminal = TerminalAttemptError(ValueError("4xx"))
 
     outcome, sleep, _ = _run([RuntimeError("a"), terminal])
@@ -86,7 +86,7 @@ def test_a_terminal_failure_is_not_retried():
 
 
 @pytest.mark.spec("AKM-05-008")
-def test_exhausted_retries_carry_the_last_failure():
+def test_exhausted_retries_carry_the_last_failure() -> None:
     last = RuntimeError("c")
 
     outcome, _, _ = _run([RuntimeError("a"), RuntimeError("b"), last])
@@ -97,7 +97,7 @@ def test_exhausted_retries_carry_the_last_failure():
 
 
 @pytest.mark.spec("SYNC-05-001")
-def test_a_retry_without_a_hook_still_backs_off_and_succeeds():
+def test_a_retry_without_a_hook_still_backs_off_and_succeeds() -> None:
     with (
         patch("asyncio.sleep", new_callable=AsyncMock) as sleep,
         patch("random.uniform", return_value=0.0),
@@ -110,6 +110,6 @@ def test_a_retry_without_a_hook_still_backs_off_and_succeeds():
     sleep.assert_awaited_once_with(1.0)
 
 
-def test_at_least_one_attempt_is_required():
+def test_at_least_one_attempt_is_required() -> None:
     with pytest.raises(ValueError, match="at least 1"):
         Backoff(attempts=0, initial_delay=0, multiplier=1, max_delay=0)

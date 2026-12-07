@@ -13,8 +13,9 @@
 #  Carnegie Mellon®, CERT® and CERT Coordination Center® are registered in the
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
 
-"""The end-time and termination-cascade nodes read their per-act values from
-act keys (BTND-01-008, #6505).
+"""The end-time, termination-cascade, proposal, answer, consent and
+owner-decision nodes read their per-act values from act keys (BTND-01-008,
+#6505, #6578).
 
 Each node takes only configuration in its constructor.  A node ticked with no
 seed for a key it requires is a composition fault: the shared read
@@ -37,6 +38,7 @@ from vultron.core.behaviors.act_keys import (
     CAUSE_ID,
     EMBARGO,
     EMBARGO_ID,
+    INVITE_ID,
     INVITEE_ID,
     SENDER_ID,
     TERMINATION,
@@ -52,6 +54,23 @@ from vultron.core.behaviors.embargo.end_time_tree import (
     EmbargoAlreadyEndedNode,
     EmbargoEndTimePassedNode,
 )
+from vultron.core.behaviors.embargo.nodes import (
+    EMBARGO_INVITE_SEMANTIC_TYPE,
+)
+from vultron.core.behaviors.embargo.nodes.accept_availability import (
+    CaseHoldsAvailableTermsNode,
+    EmbargoAvailabilityIsNode,
+)
+from vultron.core.behaviors.embargo.nodes.activation_commit import (
+    ActivationAppliesNode,
+    CommitAndApplyEmbargoActivationNode,
+)
+from vultron.core.behaviors.embargo.nodes.answer_record import (
+    EmbargoAnswerAppliesNode,
+)
+from vultron.core.behaviors.embargo.nodes.answer_repeat import (
+    EmbargoAnswerNotRecordedNode,
+)
 from vultron.core.behaviors.embargo.nodes.cascade import (
     PersistEmbargoEventNode,
 )
@@ -59,10 +78,9 @@ from vultron.core.behaviors.embargo.nodes.chosen_cause import (
     ChooseTerminationCauseNode,
     ChosenTermination,
 )
-from vultron.core.behaviors.embargo.nodes.emit import _SendEmbargoActivityBase
 from vultron.core.behaviors.embargo.nodes.ending_notice import (
+    AnnounceEmbargoChangeNode,
     CaptureActiveEmbargoNode,
-    SendEmbargoEndingNoticesNode,
 )
 from vultron.core.behaviors.embargo.nodes.ending_notice_replica import (
     AdoptEndedEmbargoRevisionNode,
@@ -78,9 +96,50 @@ from vultron.core.behaviors.embargo.nodes.expiry_commit import (
 from vultron.core.behaviors.embargo.nodes.invitation_expiry import (
     ExpireOverdueInvitesNode,
 )
+from vultron.core.behaviors.embargo.nodes.invite_answer import (
+    CanAnswerEmbargoInviteNode,
+    OwnerMayAutoAcceptEmbargoNode,
+    SendEmbargoInviteAnswerNode,
+)
+from vultron.core.behaviors.embargo.nodes.lifecycle import (
+    AcceptEmbargoLifecycleNode,
+    ProposeEmbargoLifecycleNode,
+    RejectEmbargoLifecycleNode,
+)
+from vultron.core.behaviors.embargo.nodes.manager_commit import (
+    CommitEmbargoProposalNode,
+    CommitOwnConsentDecisionNode,
+    IndexOwnEmbargoProposalNode,
+)
+from vultron.core.behaviors.embargo.nodes.manager_consent import (
+    ManagerHoldsUndecidedEmbargoStakeNode,
+    RecordManagerEmbargoConsentNode,
+)
+from vultron.core.behaviors.embargo.nodes.owner_decision import (
+    IsOpenEmbargoProposalNode,
+    OwnerMayActivateEmbargoNode,
+    RejectEmbargoProposalLifecycleNode,
+    SendOwnerEmbargoDecisionNode,
+)
+from vultron.core.behaviors.embargo.nodes.pending_refusal import (
+    ClosePendingEmbargoAskNode,
+)
+from vultron.core.behaviors.embargo.nodes.proposal import (
+    IndexReceivedEmbargoProposalNode,
+    RecordParticipantAcceptanceNode,
+    RecordParticipantRejectionNode,
+)
+from vultron.core.behaviors.embargo.nodes.proposal_repeat import (
+    EmbargoTermsNotHeldNode,
+)
+from vultron.core.behaviors.embargo.nodes.proposer_port import (
+    PublishEmbargoProposerNode,
+)
+from vultron.core.behaviors.embargo.nodes.pxa_refusal import (
+    SendEmbargoProposalRefusalNode,
+)
 from vultron.core.behaviors.embargo.nodes.teardown import (
     ClearActiveEmbargoNode,
-    SendAnnounceEmbargoEventNode,
 )
 from vultron.core.behaviors.embargo.nodes.teardown_guards import (
     HasEmbargoActiveNode,
@@ -99,7 +158,10 @@ from vultron.core.behaviors.embargo.nodes.termination_commit import (
 from vultron.core.models.embargo_termination import (
     TerminationCauseKind,
 )
-from vultron.errors import VultronWiringError
+from vultron.core.services.embargo_availability import EmbargoAvailability
+from vultron.core.states.participant_embargo_consent import (
+    EmbargoConsentState,
+)
 
 #: Each moved node, built from configuration alone, and the act keys it
 #: cannot run without.  Its optional keys (``/terminated_at``, ``/embargo``,
@@ -116,9 +178,7 @@ _NODES: list[tuple[NodeBuild, tuple[ActKey, ...]]] = [
     ),
     (CaptureActiveEmbargoNode, (CASE_ID,)),
     (
-        lambda: SendEmbargoEndingNoticesNode(
-            capture=CaptureActiveEmbargoNode()
-        ),
+        lambda: AnnounceEmbargoChangeNode(capture=CaptureActiveEmbargoNode()),
         (CASE_ID,),
     ),
     (AwaitsEmbargoEndingNoticeNode, (CASE_ID,)),
@@ -139,7 +199,6 @@ _NODES: list[tuple[NodeBuild, tuple[ActKey, ...]]] = [
         (CASE_ID, EMBARGO_ID, TERMINATION),
     ),
     (HasEmbargoActiveNode, (CASE_ID,)),
-    (SendAnnounceEmbargoEventNode, (CASE_ID, EMBARGO_ID)),
     (
         TerminationIsTimelyNode,
         (CASE_ID, TERMINATION),
@@ -160,6 +219,95 @@ _NODES: list[tuple[NodeBuild, tuple[ActKey, ...]]] = [
         # As above, /termination is read after the case
         # (test_terminate_active_embargo_tree.py pins that read).
         lambda: CommitAndApplyEmbargoTerminationNode(result_out={}),
+        (CASE_ID,),
+    ),
+    # #6578: the proposal, answer, consent and owner-decision nodes.
+    (
+        lambda: EmbargoAvailabilityIsNode(EmbargoAvailability.AVAILABLE),
+        (CASE_ID, EMBARGO_ID),
+    ),
+    (CaseHoldsAvailableTermsNode, (CASE_ID,)),
+    (ActivationAppliesNode, (CASE_ID, EMBARGO_ID)),
+    (
+        lambda: CommitAndApplyEmbargoActivationNode(result_out={}),
+        (EMBARGO_ID,),
+    ),
+    (
+        lambda: EmbargoAnswerAppliesNode(accept=True),
+        (CASE_ID, EMBARGO_ID, SENDER_ID),
+    ),
+    (
+        lambda: EmbargoAnswerNotRecordedNode(
+            answer=EmbargoConsentState.AGREED
+        ),
+        (CASE_ID, EMBARGO_ID, SENDER_ID),
+    ),
+    (CanAnswerEmbargoInviteNode, (CASE_ID, INVITEE_ID, EMBARGO_ID)),
+    (OwnerMayAutoAcceptEmbargoNode, (CASE_ID, EMBARGO_ID)),
+    (
+        lambda: SendEmbargoInviteAnswerNode(accept=True),
+        (CASE_ID, INVITE_ID),
+    ),
+    (
+        lambda: SendEmbargoInviteAnswerNode(accept=False, to_sender=True),
+        (CASE_ID, INVITE_ID, SENDER_ID),
+    ),
+    (SendEmbargoProposalRefusalNode, (CASE_ID, INVITE_ID, SENDER_ID)),
+    (
+        lambda: ProposeEmbargoLifecycleNode(result_out={}),
+        (CASE_ID, EMBARGO_ID),
+    ),
+    (
+        lambda: ProposeEmbargoLifecycleNode(result_out={}).applying_after(),
+        (CASE_ID, EMBARGO_ID, CAUSE_ID),
+    ),
+    (
+        lambda: AcceptEmbargoLifecycleNode(result_out={}),
+        (CASE_ID, EMBARGO_ID),
+    ),
+    (
+        lambda: RejectEmbargoLifecycleNode(result_out={}),
+        (CASE_ID, EMBARGO_ID),
+    ),
+    (
+        lambda: CommitEmbargoProposalNode(
+            semantic_type=EMBARGO_INVITE_SEMANTIC_TYPE,
+            builder=lambda to: ("id", "{}"),
+            result_out={},
+        ),
+        (EMBARGO,),
+    ),
+    (
+        lambda: CommitOwnConsentDecisionNode(decision_from={}),
+        (CASE_ID, EMBARGO_ID),
+    ),
+    (
+        lambda: IndexOwnEmbargoProposalNode(result_out={}),
+        (CASE_ID, EMBARGO_ID),
+    ),
+    (ManagerHoldsUndecidedEmbargoStakeNode, (CASE_ID, EMBARGO_ID)),
+    (
+        lambda: RecordManagerEmbargoConsentNode(accept=True),
+        (CASE_ID, EMBARGO_ID, CAUSE_ID),
+    ),
+    (IsOpenEmbargoProposalNode, (CASE_ID, EMBARGO_ID)),
+    (OwnerMayActivateEmbargoNode, (CASE_ID, EMBARGO_ID)),
+    (
+        lambda: RejectEmbargoProposalLifecycleNode(result_out={}),
+        (CASE_ID, EMBARGO_ID),
+    ),
+    (
+        lambda: SendOwnerEmbargoDecisionNode(accept=True),
+        (CASE_ID, INVITE_ID, EMBARGO_ID),
+    ),
+    (ClosePendingEmbargoAskNode, (CASE_ID, INVITE_ID, SENDER_ID)),
+    (IndexReceivedEmbargoProposalNode, (CASE_ID, EMBARGO_ID, INVITE_ID)),
+    (RecordParticipantAcceptanceNode, (CASE_ID, EMBARGO_ID, SENDER_ID)),
+    (RecordParticipantRejectionNode, (CASE_ID, EMBARGO_ID, SENDER_ID)),
+    (EmbargoTermsNotHeldNode, (CASE_ID, EMBARGO_ID)),
+    (PublishEmbargoProposerNode, (CASE_ID, SENDER_ID)),
+    (
+        lambda: PublishEmbargoProposerNode(executing_actor_proposes=True),
         (CASE_ID,),
     ),
 ]
@@ -184,20 +332,6 @@ def test_a_node_ticked_without_its_key_seeded_raises_naming_the_key(
 ) -> None:
     with restored_act_keys():
         assert_unseeded_key_raises(build, key, keys)
-
-
-@pytest.mark.spec("BTND-01-008")
-def test_a_base_built_with_no_case_and_no_case_port_is_a_wiring_fault() -> (
-    None
-):
-    """``case_id=None`` is only for a subclass that reads ``/case_id``."""
-
-    # A name of its own: py_trees registers port classes by name.
-    no_case_port = type(
-        "_NoCasePortSendEmbargo", (_SendEmbargoActivityBase,), {}
-    )
-    with pytest.raises(VultronWiringError, match="/case_id"):
-        no_case_port(case_id=None)
 
 
 @pytest.mark.spec("BTND-01-008")

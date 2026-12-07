@@ -25,10 +25,10 @@ from vultron.metadata.csaf.pin import load_pin
 from vultron.metadata.generated_files import write_generated
 
 #: The first line of the package docstring, for ``--help``.
-_DESCRIPTION = "Say whether the CSAF 2.1 draft upstream changes what the models depend on."
+_DESCRIPTION = "Say whether upstream CSAF 2.1 has a new stage or changes what the models depend on."
 
-#: Exit status when upstream changes what the models, profiles or test list
-#: depend on.
+#: Exit status when upstream changes the draft stage, or what the models,
+#: profiles or test list depend on.
 EXIT_CHANGED = 3
 
 
@@ -67,7 +67,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     change = compare(pin, args.baseline, args.upstream)
     if not change.changed:
         print(
-            "No change to what the CSAF models, profiles or tests depend on."
+            "No change to the draft stage or to what the CSAF models, "
+            "profiles or tests depend on."
         )
         return 0
     body = render_issue(change, pin, args.upstream_commit)

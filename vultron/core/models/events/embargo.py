@@ -8,6 +8,7 @@ from pydantic import field_validator
 
 from vultron.core.models._helpers import timestamp_serializer
 from vultron.core.models.activity import VultronActivity
+from vultron.core.models.base import CoreObject
 from vultron.core.models.events.base import (
     LedgerPositionedEvent,
     MessageSemantics,
@@ -149,28 +150,105 @@ class TerminateEmbargoOnCaseReceivedEvent(_EmbargoStatusUpdateEvent):
         return self._required("stated_termination", self.embargo.termination)
 
 
-class AnnounceEmbargoEventToCaseReceivedEvent(LedgerPositionedEvent):
-    """Actor announced an EmbargoEvent to a VulnerabilityCase."""
+class _AnnouncedEmbargoUpdateEvent(LedgerPositionedEvent):
+    """The CASE_MANAGER's ``Announce`` of an ``Update`` of an embargo (ADR-0203).
 
-    semantic_type: Literal[MessageSemantics.ANNOUNCE_EMBARGO_EVENT_TO_CASE] = (
-        MessageSemantics.ANNOUNCE_EMBARGO_EVENT_TO_CASE
+    ``Announce(Update(EmbargoEvent))[context=VulnerabilityCase]``: the act
+    that changed the embargo's status, inline as it was ledgered, with its
+    own author and id.  The embargo it carries is the inner object.
+    """
+
+    required_slots: ClassVar[tuple[str, ...]] = (
+        "announced_act",
+        "embargo_id",
+        "embargo",
+        "case_id",
     )
 
     @property
-    def embargo_id(self) -> str | None:
-        return self.object_id
+    def announced_act(self) -> CoreObject:
+        """The announced ``Update``: its id, type and ``published`` time."""
+        value = None if isinstance(self.object_, str) else self.object_
+        return self._required("announced_act", value)
 
     @property
-    def embargo(self) -> EmbargoEvent | None:
-        return cast("EmbargoEvent | None", self.object_)
+    def announced_act_id(self) -> str:
+        return self.announced_act.id_
 
     @property
-    def case_id(self) -> str | None:
-        return self.context_id
+    def embargo_id(self) -> str:
+        return self._required("embargo_id", self.inner_object_id)
+
+    @property
+    def embargo(self) -> EmbargoEvent:
+        """The embargo the announced ``Update`` carries inline."""
+        value = (
+            None if isinstance(self.inner_object, str) else self.inner_object
+        )
+        return self._required("embargo", cast("EmbargoEvent | None", value))
+
+    @property
+    def case_id(self) -> str:
+        return self._required("case_id", self.context_id)
 
     @property
     def case(self) -> VulnerabilityCase | None:
         return cast("VulnerabilityCase | None", self.context)
+
+
+class AnnounceEmbargoTerminationReceivedEvent(_AnnouncedEmbargoUpdateEvent):
+    """The CASE_MANAGER announced the end of an embargo (ADR-0203).
+
+    ``Announce(Update(EmbargoEvent{status: TERMINATED}))``: the ledgered
+    termination ``Update``, sent to every participant the embargo may have
+    bound (EMB-19-003, CM-31-009).
+    """
+
+    semantic_type: Literal[MessageSemantics.ANNOUNCE_EMBARGO_TERMINATION] = (
+        MessageSemantics.ANNOUNCE_EMBARGO_TERMINATION
+    )
+    required_slots: ClassVar[tuple[str, ...]] = (
+        *_AnnouncedEmbargoUpdateEvent.required_slots,
+        "stated_termination",
+        "terminated_at",
+    )
+
+    @property
+    def stated_termination(self) -> EmbargoTermination:
+        """The termination the ended embargo carries, as the ``Update`` states it."""
+        return self._required("stated_termination", self.embargo.termination)
+
+    @property
+    def termination(self) -> EmbargoTermination:
+        """The termination as the ledger entry carrying the ``Update`` records it.
+
+        Its ``causedBy`` names the announced ``Update``, so a paused replica
+        stores what a replica copying the entry stores and a later replay
+        changes nothing (EMB-13-016, CM-31-033).  Seeds ``/termination``.
+        """
+        return self.stated_termination.ledgered(self.announced_act_id)
+
+    @property
+    def terminated_at(self) -> datetime:
+        """The announced ``Update``'s ``published`` time, as received.
+
+        Required: the ledgered act states its own instant, and a receiver
+        never substitutes its clock for a missing one (CLP-15-008).
+        """
+        return self._required("terminated_at", self.announced_act.published)
+
+
+class AnnounceEmbargoActivationReceivedEvent(_AnnouncedEmbargoUpdateEvent):
+    """The CASE_MANAGER announced a shorter revision now in force (CM-31-030).
+
+    ``Announce(Update(EmbargoEvent{status: ACTIVE}))``: the ledgered act that
+    activated the revision, sent to the signatories the ledger fan-out no
+    longer reaches (ADR-0203).
+    """
+
+    semantic_type: Literal[MessageSemantics.ANNOUNCE_EMBARGO_ACTIVATION] = (
+        MessageSemantics.ANNOUNCE_EMBARGO_ACTIVATION
+    )
 
 
 class InviteToEmbargoOnCaseReceivedEvent(LedgerPositionedEvent):

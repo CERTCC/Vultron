@@ -26,6 +26,7 @@ Covers:
 - AC-4: Vendor-implies-V invariant blocks a joined vendor from asserting vf.
 """
 
+from collections.abc import Iterator
 from typing import NamedTuple
 
 import pytest
@@ -47,6 +48,8 @@ from vultron.core.models.dimensions import (
     VfDimension,
 )
 from vultron.core.models.participant_status import ParticipantStatus
+from vultron.core.models.protocols import PersistableModel
+from vultron.core.models.use_case_result import StatusResult
 from vultron.core.states.cs import CS_d, CS_vf
 from vultron.core.states.rm import RM
 from vultron.core.use_cases.triggers.case import (
@@ -81,7 +84,7 @@ def _make_actor_dl(name: str) -> tuple[as_Service, SqliteDataLayer]:
     return actor, dl
 
 
-def _to_ids(activity) -> list[str]:
+def _to_ids(activity: PersistableModel) -> list[str]:
     to = getattr(activity, "to", None)
     if isinstance(to, list):
         return [
@@ -170,7 +173,9 @@ def _store_state(dl: SqliteDataLayer, case_id: str) -> _StoreState:
     )
 
 
-def _run(dl: SqliteDataLayer, request: AddOnBehalfStatusTriggerRequest):
+def _run(
+    dl: SqliteDataLayer, request: AddOnBehalfStatusTriggerRequest
+) -> StatusResult:
     return run_in_act(
         SvcAddOnBehalfStatusUseCase(
             dl,
@@ -181,7 +186,9 @@ def _run(dl: SqliteDataLayer, request: AddOnBehalfStatusTriggerRequest):
     )
 
 
-def _last_status(dl: SqliteDataLayer, case_id: str, actor_id: str):
+def _last_status(
+    dl: SqliteDataLayer, case_id: str, actor_id: str
+) -> tuple[CaseParticipant, ParticipantStatus]:
     case = dl.read_case(case_id)
     assert case is not None
     participant = dl.read(case.actor_participant_index[actor_id])
@@ -208,7 +215,7 @@ class TestAddOnBehalfStatusVtoV:
     """PRM-06-003: Case Manager asserts v→V for an existing vendor participant."""
 
     @pytest.fixture(autouse=True)
-    def setup(self):
+    def setup(self) -> Iterator[None]:
         self.cm_actor, self.dl = _make_actor_dl("CaseManager")
         self.vendor_actor = _make_actor("Vendor Co")
         self.case = _make_base_case(self.dl, self.cm_actor.id_)
@@ -225,7 +232,7 @@ class TestAddOnBehalfStatusVtoV:
         )
 
     @pytest.mark.spec("PRM-06-006")
-    def test_refuses_non_participant_vendor_and_creates_nothing(self):
+    def test_refuses_non_participant_vendor_and_creates_nothing(self) -> None:
         """A status update is never a way into a case (PRM-06-006)."""
         before = _store_state(self.dl, self.case.id_)
 
@@ -241,7 +248,7 @@ class TestAddOnBehalfStatusVtoV:
     @pytest.mark.spec("PRM-06-003")
     @pytest.mark.spec("PRM-06-007")
     @pytest.mark.spec("RSH-08-006")
-    def test_changes_only_vf_of_an_inert_vendor_invitee(self):
+    def test_changes_only_vf_of_an_inert_vendor_invitee(self) -> None:
         """v→V moves VF only; the invitee's RM stays at RECEIVED.
 
         The status is stored and queued for the CASE_MANAGER; the invitee's
@@ -260,8 +267,10 @@ class TestAddOnBehalfStatusVtoV:
         result = _run(self.dl, self._request())
 
         status = _queued_status(self.dl, result.status_id)
-        assert status.vf is not None and status.vf.state == CS_vf.Vf
-        assert status.rm is not None and status.rm.state == RM.RECEIVED
+        assert status.vf is not None
+        assert status.vf.state == CS_vf.Vf
+        assert status.rm is not None
+        assert status.rm.state == RM.RECEIVED
         assert status.d is None
         participant, last = _last_status(
             self.dl, self.case.id_, self.vendor_actor.id_
@@ -269,7 +278,8 @@ class TestAddOnBehalfStatusVtoV:
         assert [s.id_ for s in participant.participant_statuses] == [
             s.id_ for s in participant_before.participant_statuses
         ]
-        assert last.vf is not None and last.vf.state == CS_vf.vf
+        assert last.vf is not None
+        assert last.vf.state == CS_vf.vf
         assert participant.roles == [CVDRole.VENDOR]
         after = _store_state(self.dl, self.case.id_)
         assert (after.roster, after.participants) == (
@@ -278,7 +288,7 @@ class TestAddOnBehalfStatusVtoV:
         )
 
     @pytest.mark.spec("CM-35-004")
-    def test_keeps_the_vendor_s_tracking_ids(self):
+    def test_keeps_the_vendor_s_tracking_ids(self) -> None:
         """An on-behalf status supplies no tracking IDs, so it keeps the
         set the vendor's own status holds."""
         tracking_ids = [{"value": "SEC-1234", "tracker": "PSIRT"}]
@@ -299,7 +309,7 @@ class TestAddOnBehalfStatusVtoV:
             e.model_dump(exclude_none=True) for e in status.tracking_ids
         ] == tracking_ids
 
-    def test_queues_outbox_activity_addressed_to_case_manager(self):
+    def test_queues_outbox_activity_addressed_to_case_manager(self) -> None:
         _add_participant(
             self.dl,
             self.case,
@@ -323,7 +333,7 @@ class TestAddOnBehalfStatusVtoV:
         )
 
     @pytest.mark.spec("PRM-06-003")
-    def test_refuses_target_without_vendor_role(self):
+    def test_refuses_target_without_vendor_role(self) -> None:
         """v→V is asserted on behalf of a Vendor-role participant only."""
         _add_participant(
             self.dl,
@@ -341,7 +351,7 @@ class TestAddOnBehalfStatusVtoV:
         assert "does not hold vendor" in str(excinfo.value)
         assert _store_state(self.dl, self.case.id_) == before
 
-    def test_refuses_target_whose_indexed_record_is_missing(self):
+    def test_refuses_target_whose_indexed_record_is_missing(self) -> None:
         """An index entry with no stored record is refused, not repaired."""
         self.case.actor_participant_index[self.vendor_actor.id_] = (
             "https://example.org/participants/missing"
@@ -359,7 +369,7 @@ class TestAddOnBehalfStatusVtoV:
         assert "is not a participant" not in message
         assert _store_state(self.dl, self.case.id_) == before
 
-    def test_blocked_when_asserting_actor_not_cm_or_co(self):
+    def test_blocked_when_asserting_actor_not_cm_or_co(self) -> None:
         """Non-CM/CO actor cannot make an on-behalf assertion (PRM-06-003)."""
         _add_participant(
             self.dl,
@@ -370,8 +380,6 @@ class TestAddOnBehalfStatusVtoV:
             CS_vf.vf,
         )
         coordinator_actor = _make_actor("Coordinator")
-        # Register coordinator in the same DL so resolve_actor succeeds
-        self.dl.create(coordinator_actor)
         coord_participant = make(
             as_CaseParticipant,
             attributed_to=coordinator_actor.id_,
@@ -384,7 +392,17 @@ class TestAddOnBehalfStatusVtoV:
         self.case.case_participants.append(coord_participant.id_)
         self.dl.save(self.case)
         self.dl.create(coord_participant)
-        before = _store_state(self.dl, self.case.id_)
+        # The coordinator triggers from its own store, holding its record and
+        # its replica of the case (ADR-0073).
+        coord_dl = self.dl.clone_for_actor(coordinator_actor.id_)
+        coord_dl.clear_all()
+        coord_dl.create(coordinator_actor)
+        coord_dl.create(self.case)
+        for participant_id in self.case.actor_participant_index.values():
+            participant = self.dl.read(participant_id)
+            assert participant is not None
+            coord_dl.create(participant)
+        before = _store_state(coord_dl, self.case.id_)
 
         request = AddOnBehalfStatusTriggerRequest(
             actor_id=coordinator_actor.id_,
@@ -392,16 +410,20 @@ class TestAddOnBehalfStatusVtoV:
             target_actor_id=self.vendor_actor.id_,
             vf_state=CS_vf.Vf,
         )
-        with pytest.raises(VultronValidationError):
-            _run(self.dl, request)
-        assert _store_state(self.dl, self.case.id_) == before
+        try:
+            with pytest.raises(VultronValidationError):
+                _run(coord_dl, request)
+            assert _store_state(coord_dl, self.case.id_) == before
+        finally:
+            coord_dl.clear_all()
+            coord_dl.close()
 
 
 class TestAddOnBehalfStatusDtoD:
     """PRM-06-004: d→D on behalf of an existing deployer participant."""
 
     @pytest.fixture(autouse=True)
-    def setup(self):
+    def setup(self) -> Iterator[None]:
         self.cm_actor, self.dl = _make_actor_dl("CaseManager")
         self.vendor_actor = _make_actor("Vendor Co")
         self.deployer_actor = _make_actor("Deployer Inc")
@@ -432,7 +454,7 @@ class TestAddOnBehalfStatusDtoD:
     @pytest.mark.spec("PRM-06-008")
     def test_succeeds_for_deployer_at_rm_consistent_with_deployment(
         self, rm: RM
-    ):
+    ) -> None:
         """The stored, queued status carries D at the deployer's RM.
 
         The deployer's record is unchanged until the CASE_MANAGER's entry for
@@ -445,8 +467,10 @@ class TestAddOnBehalfStatusDtoD:
         result = _run(self.dl, self._request())
 
         status = _queued_status(self.dl, result.status_id)
-        assert status.d is not None and status.d.state == CS_d.D
-        assert status.rm is not None and status.rm.state == rm
+        assert status.d is not None
+        assert status.d.state == CS_d.D
+        assert status.rm is not None
+        assert status.rm.state == rm
         participant, last = _last_status(
             self.dl, self.case.id_, self.deployer_actor.id_
         )
@@ -461,7 +485,7 @@ class TestAddOnBehalfStatusDtoD:
     @pytest.mark.parametrize("rm", [RM.RECEIVED, RM.INVALID, RM.VALID])
     @pytest.mark.spec("PRM-06-008")
     @pytest.mark.spec("RSH-08-012")
-    def test_refused_by_entailment_at_any_other_rm(self, rm: RM):
+    def test_refused_by_entailment_at_any_other_rm(self, rm: RM) -> None:
         """D entails RM ∈ {ACCEPTED, DEFERRED, CLOSED}; nothing is written."""
         _add_participant(
             self.dl, self.case, self.deployer_actor.id_, [CVDRole.DEPLOYER], rm
@@ -474,11 +498,14 @@ class TestAddOnBehalfStatusDtoD:
         assert excinfo.value.violations, "the entailment names its rule"
         assert _store_state(self.dl, self.case.id_) == before
         _, last = _last_status(self.dl, self.case.id_, self.deployer_actor.id_)
-        assert last.rm is not None and last.rm.state == rm
+        assert last.rm is not None
+        assert last.rm.state == rm
         assert last.d is None or last.d.state == CS_d.d
 
     @pytest.mark.spec("PRM-06-006")
-    def test_refuses_non_participant_deployer_and_creates_nothing(self):
+    def test_refuses_non_participant_deployer_and_creates_nothing(
+        self,
+    ) -> None:
         before = _store_state(self.dl, self.case.id_)
 
         with pytest.raises(VultronValidationError) as excinfo:
@@ -489,7 +516,7 @@ class TestAddOnBehalfStatusDtoD:
         assert _store_state(self.dl, self.case.id_) == before
 
     @pytest.mark.spec("PRM-06-004")
-    def test_refuses_target_without_deployer_role(self):
+    def test_refuses_target_without_deployer_role(self) -> None:
         """d→D on behalf of the vendor (no DEPLOYER role) is refused."""
         before = _store_state(self.dl, self.case.id_)
         request = AddOnBehalfStatusTriggerRequest(
@@ -516,7 +543,7 @@ class TestAddOnBehalfStatusCombined:
     """
 
     @pytest.fixture(autouse=True)
-    def setup(self):
+    def setup(self) -> Iterator[None]:
         self.cm_actor, self.dl = _make_actor_dl("CaseManager")
         self.fix_vendor = _make_actor("Fix Vendor")
         self.target = _make_actor("Vendor Deployer")
@@ -546,7 +573,7 @@ class TestAddOnBehalfStatusCombined:
     @pytest.mark.spec("PRM-06-004", "BTND-10-002")
     def test_target_holding_both_roles_passes_guard_then_entailment_refuses(
         self,
-    ):
+    ) -> None:
         """A vendor-deployer passes the target guard, but V and D together
         are an impossible compound state (D entails VF, CSB-17-001), so the
         composed evaluator refuses the one write and nothing is stored."""
@@ -570,7 +597,7 @@ class TestAddOnBehalfStatusCombined:
         assert _store_state(self.dl, self.case.id_) == before
 
     @pytest.mark.spec("PRM-06-004")
-    def test_target_holding_only_vendor_is_refused(self):
+    def test_target_holding_only_vendor_is_refused(self) -> None:
         _add_participant(
             self.dl,
             self.case,
@@ -591,7 +618,7 @@ class TestAddOnBehalfStatusCombined:
         assert _store_state(self.dl, self.case.id_) == before
 
     @pytest.mark.spec("PRM-06-003", "PRM-06-004", "EH-07-001")
-    def test_target_holding_neither_role_names_both(self):
+    def test_target_holding_neither_role_names_both(self) -> None:
         _add_participant(
             self.dl,
             self.case,
@@ -611,7 +638,7 @@ class TestAddOnBehalfStatusCombined:
 class TestAddOnBehalfRequestValidation:
     """AC-3 / PRM-06-005: CS_vf.VF (f→F) rejected at request boundary."""
 
-    def test_vf_state_VF_raises_at_request_construction(self):
+    def test_vf_state_VF_raises_at_request_construction(self) -> None:
         with pytest.raises(ValueError, match="f→F"):
             AddOnBehalfStatusTriggerRequest(
                 actor_id="https://example.org/cm",
@@ -620,7 +647,7 @@ class TestAddOnBehalfRequestValidation:
                 vf_state=CS_vf.VF,
             )
 
-    def test_vf_state_Vf_accepted(self):
+    def test_vf_state_Vf_accepted(self) -> None:
         req = AddOnBehalfStatusTriggerRequest(
             actor_id="https://example.org/cm",
             case_id="https://example.org/case",
@@ -629,7 +656,7 @@ class TestAddOnBehalfRequestValidation:
         )
         assert req.vf_state == CS_vf.Vf
 
-    def test_vf_state_none_accepted_when_d_state_provided(self):
+    def test_vf_state_none_accepted_when_d_state_provided(self) -> None:
         req = AddOnBehalfStatusTriggerRequest(
             actor_id="https://example.org/cm",
             case_id="https://example.org/case",
@@ -639,7 +666,7 @@ class TestAddOnBehalfRequestValidation:
         assert req.vf_state is None
         assert req.d_state == CS_d.D
 
-    def test_vf_state_vf_lower_rung_raises(self):
+    def test_vf_state_vf_lower_rung_raises(self) -> None:
         """PRM-06-003 permits v→V only; recording unawareness is refused."""
         with pytest.raises(ValueError, match="only v→V"):
             AddOnBehalfStatusTriggerRequest(
@@ -649,7 +676,7 @@ class TestAddOnBehalfRequestValidation:
                 vf_state=CS_vf.vf,
             )
 
-    def test_d_state_d_lower_rung_raises(self):
+    def test_d_state_d_lower_rung_raises(self) -> None:
         """PRM-06-004 permits d→D only; recording non-deployment is refused."""
         with pytest.raises(ValueError, match="only d→D"):
             AddOnBehalfStatusTriggerRequest(
@@ -659,7 +686,7 @@ class TestAddOnBehalfRequestValidation:
                 d_state=CS_d.d,
             )
 
-    def test_all_none_raises(self):
+    def test_all_none_raises(self) -> None:
         with pytest.raises(ValueError, match="at least one"):
             AddOnBehalfStatusTriggerRequest(
                 actor_id="https://example.org/cm",
@@ -672,7 +699,7 @@ class TestVendorImpliesVInvariant:
     """AC-4: A joined vendor cannot self-report CS_vf.vf (PRM-06-002)."""
 
     @pytest.fixture(autouse=True)
-    def setup(self):
+    def setup(self) -> Iterator[None]:
         self.vendor_actor, self.dl = _make_actor_dl("Vendor Co")
         self.cm_actor = _make_actor("Case Manager")
         self.case = _make_base_case(self.dl, self.cm_actor.id_)
@@ -709,7 +736,7 @@ class TestVendorImpliesVInvariant:
         self.dl.clear_all()
         reset_datalayer(self.vendor_actor.id_)
 
-    def test_vendor_cannot_self_report_vf_unaware(self):
+    def test_vendor_cannot_self_report_vf_unaware(self) -> None:
         """A joined vendor cannot assert CS_vf.vf (vendor-unaware) via self-report."""
         request = AddParticipantStatusTriggerRequest(
             actor_id=self.vendor_actor.id_,

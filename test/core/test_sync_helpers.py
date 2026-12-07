@@ -52,7 +52,7 @@ _ZERO_HASH: str = "0" * 64  # arbitrary hash for non-genesis test chains
 
 
 @pytest.fixture
-def dl():
+def dl() -> SqliteDataLayer:
     return SqliteDataLayer(
         "sqlite:///:memory:",
         actor_id="https://test.example/api/v2/actors/test-actor",
@@ -89,7 +89,7 @@ def _store(dl: SqliteDataLayer, entry: CaseLedgerEntry) -> CaseLedgerEntry:
 
 @pytest.mark.spec("CLP-04-008")
 class TestEmptyLedger:
-    def test_empty_ledger_is_fresh(self, dl):
+    def test_empty_ledger_is_fresh(self, dl: SqliteDataLayer) -> None:
         """SYNC-10-005: empty prefix is trivially contiguous."""
         fresh, reason = is_ledger_fresh_for_case(CASE_ID, dl)
         assert fresh is True
@@ -98,7 +98,9 @@ class TestEmptyLedger:
 
 @pytest.mark.spec("CLP-04-008")
 class TestReconstructTailHash:
-    def test_empty_log_with_case_returns_genesis(self, dl):
+    def test_empty_log_with_case_returns_genesis(
+        self, dl: SqliteDataLayer
+    ) -> None:
         """CLP-08-005: empty ledger returns per-case genesis hash."""
         case = _make_case()
         dl.save(case)
@@ -107,14 +109,16 @@ class TestReconstructTailHash:
         assert len(tail_hash) == 64
         assert tail_index == -1
 
-    def test_empty_log_no_case_raises(self, dl):
+    def test_empty_log_no_case_raises(self, dl: SqliteDataLayer) -> None:
         """CLP-08-005 fail-closed: no case in DataLayer raises VultronValidationError."""
         with pytest.raises(VultronValidationError, match="genesis hash"):
             reconstruct_tail_hash(CASE_ID, dl)
 
 
 @pytest.mark.spec("CLP-08-005")
-def test_an_empty_ledgers_stated_position_starts_from_genesis(dl):
+def test_an_empty_ledgers_stated_position_starts_from_genesis(
+    dl: SqliteDataLayer,
+) -> None:
     """A requester holding no entry states the genesis hash (CLP-08-005).
 
     The position it stamps on a request names the case-specific genesis hash
@@ -131,14 +135,14 @@ def test_an_empty_ledgers_stated_position_starts_from_genesis(dl):
 
 @pytest.mark.spec("CLP-04-008")
 class TestContiguousChain:
-    def test_single_genesis_entry_is_fresh(self, dl):
+    def test_single_genesis_entry_is_fresh(self, dl: SqliteDataLayer) -> None:
         case = _make_case()
         dl.save(case)
         _store(dl, _entry(0, case.genesis_hash))
         fresh, reason = is_ledger_fresh_for_case(CASE_ID, dl)
         assert fresh is True, reason
 
-    def test_two_entry_chain_is_fresh(self, dl):
+    def test_two_entry_chain_is_fresh(self, dl: SqliteDataLayer) -> None:
         case = _make_case()
         dl.save(case)
         e0 = _store(dl, _entry(0, case.genesis_hash))
@@ -146,7 +150,7 @@ class TestContiguousChain:
         fresh, reason = is_ledger_fresh_for_case(CASE_ID, dl)
         assert fresh is True, reason
 
-    def test_three_entry_chain_is_fresh(self, dl):
+    def test_three_entry_chain_is_fresh(self, dl: SqliteDataLayer) -> None:
         case = _make_case()
         dl.save(case)
         e0 = _store(dl, _entry(0, case.genesis_hash))
@@ -155,7 +159,9 @@ class TestContiguousChain:
         fresh, reason = is_ledger_fresh_for_case(CASE_ID, dl)
         assert fresh is True, reason
 
-    def test_per_case_genesis_hash_chain_is_fresh(self, dl):
+    def test_per_case_genesis_hash_chain_is_fresh(
+        self, dl: SqliteDataLayer
+    ) -> None:
         """CLP-08-004: chain anchored to per-case genesis hash is accepted as fresh.
 
         Positive path: with a VulnerabilityCase in the DataLayer, the genesis
@@ -169,7 +175,9 @@ class TestContiguousChain:
         fresh, reason = is_ledger_fresh_for_case(CASE_ID, dl)
         assert fresh is True, reason
 
-    def test_only_checks_entries_for_requested_case(self, dl):
+    def test_only_checks_entries_for_requested_case(
+        self, dl: SqliteDataLayer
+    ) -> None:
         """Other cases' entries do not affect freshness of the requested case."""
         # Store entries for another case
         other_e0 = _store(dl, _entry(0, _ZERO_HASH, case_id=OTHER_CASE_ID))
@@ -181,7 +189,7 @@ class TestContiguousChain:
 
 @pytest.mark.spec("CLP-04-008")
 class TestMissingGenesisEntry:
-    def test_missing_genesis_is_stale(self, dl):
+    def test_missing_genesis_is_stale(self, dl: SqliteDataLayer) -> None:
         """SYNC-10-004: a real gap (hash mismatch) is stale.
 
         Stores e0 and e2 where e2's prev_log_hash points to a missing entry
@@ -210,7 +218,9 @@ class TestMissingGenesisEntry:
         assert "hash mismatch" in reason
         assert e0  # used for setup — suppress unused warning
 
-    def test_no_case_in_dl_with_entries_is_stale(self, dl):
+    def test_no_case_in_dl_with_entries_is_stale(
+        self, dl: SqliteDataLayer
+    ) -> None:
         """Fail-closed: entries present but case not in DataLayer → stale.
 
         CLP-08-004: genesis hash is unavailable when the case record is
@@ -221,7 +231,7 @@ class TestMissingGenesisEntry:
         assert fresh is False
         assert "genesis hash unavailable" in reason
 
-    def test_non_zero_first_index_is_stale(self, dl):
+    def test_non_zero_first_index_is_stale(self, dl: SqliteDataLayer) -> None:
         """Actor has no genesis entry; its first stored entry has index > 0."""
         # Create a single entry at index 1 (skipping genesis)
         e = make(
@@ -244,7 +254,7 @@ class TestMissingGenesisEntry:
 
 @pytest.mark.spec("CLP-04-008")
 class TestHashMismatch:
-    def test_wrong_prev_log_hash_is_stale(self, dl):
+    def test_wrong_prev_log_hash_is_stale(self, dl: SqliteDataLayer) -> None:
         """SYNC-10-004: hash mismatch at any link is stale."""
         case = _make_case()
         dl.save(case)
@@ -268,7 +278,9 @@ class TestHashMismatch:
         assert fresh is False
         assert "hash mismatch" in reason
 
-    def test_wrong_genesis_prev_hash_is_stale(self, dl):
+    def test_wrong_genesis_prev_hash_is_stale(
+        self, dl: SqliteDataLayer
+    ) -> None:
         """Genesis entry prev_log_hash must match the per-case genesis hash."""
         case = _make_case()
         dl.save(case)
@@ -292,7 +304,7 @@ class TestHashMismatch:
 
 @pytest.mark.spec("CLP-04-008")
 class TestIndexGap:
-    def test_gap_in_middle_is_stale(self, dl):
+    def test_gap_in_middle_is_stale(self, dl: SqliteDataLayer) -> None:
         """A genuine missing entry (broken hash chain) is stale.
 
         Entries 0, 1, 3 where entry 3 points to a hash that doesn't match
@@ -322,7 +334,9 @@ class TestIndexGap:
         assert "hash mismatch" in reason
         assert e1  # used for setup — suppress unused warning
 
-    def test_sequential_index_with_valid_chain_is_fresh(self, dl):
+    def test_sequential_index_with_valid_chain_is_fresh(
+        self, dl: SqliteDataLayer
+    ) -> None:
         """Entries 0, 1, 3 where 3 chains correctly to 1 is fresh.
 
         This is the AC-3 regression test for issue #3053: previously, the
@@ -381,7 +395,7 @@ class TestEquivalentRecordedEntry:
             "target": "https://example.org/participants/p-0/statuses",
         }
 
-    def _record(self, dl, snapshot: dict) -> CaseLedgerEntry:
+    def _record(self, dl: SqliteDataLayer, snapshot: dict) -> CaseLedgerEntry:
         entry = make(
             CaseLedgerEntry,
             context=CASE_ID,
@@ -397,7 +411,9 @@ class TestEquivalentRecordedEntry:
         dl.save(entry)
         return entry
 
-    def _find(self, dl, snapshot: dict):
+    def _find(
+        self, dl: SqliteDataLayer, snapshot: dict
+    ) -> CaseLedgerEntry | None:
         return _find_equivalent_recorded_entry(
             case_id=CASE_ID,
             object_id=self._OBJECT_ID,
@@ -406,7 +422,9 @@ class TestEquivalentRecordedEntry:
             dl=dl,
         )
 
-    def test_a_rebuilt_snapshot_still_matches(self, dl):
+    def test_a_rebuilt_snapshot_still_matches(
+        self, dl: SqliteDataLayer
+    ) -> None:
         """The regression: a retry re-stamps only the snapshot's build time.
 
         Byte equality made this a coin flip on whether the retry read the
@@ -423,7 +441,9 @@ class TestEquivalentRecordedEntry:
         )
         assert found.log_index == 0
 
-    def test_a_different_carried_time_is_a_new_assertion(self, dl):
+    def test_a_different_carried_time_is_a_new_assertion(
+        self, dl: SqliteDataLayer
+    ) -> None:
         """An embedded object's own time is part of what the entry asserts.
 
         Core objects carry the time they were authored or received with, and
@@ -440,7 +460,7 @@ class TestEquivalentRecordedEntry:
 
         assert found is None
 
-    def test_a_real_difference_still_misses(self, dl):
+    def test_a_real_difference_still_misses(self, dl: SqliteDataLayer) -> None:
         """The dedup must stay a dedup: a changed state is a new assertion.
 
         Timestamps are dropped from the comparison, not the whole payload — if
@@ -495,8 +515,8 @@ def _asserted(
     ],
 )
 def test_prev_actor_published_is_one_stream_whatever_the_spelling(
-    dl, recorded_actor: object, candidate_actor: str
-):
+    dl: SqliteDataLayer, recorded_actor: object, candidate_actor: str
+) -> None:
     """The snapshots keep each sender's spelling; one actor's assertions are
     one stream however each spelled its id (CLP-15-003)."""
     earlier = _asserted(0, recorded_actor, "2026-10-01T12:00:00+00:00", "n1")
@@ -516,7 +536,9 @@ def test_prev_actor_published_is_one_stream_whatever_the_spelling(
 
 
 @pytest.mark.spec("CLP-15-003")
-def test_prev_actor_published_ignores_another_actor(dl):
+def test_prev_actor_published_ignores_another_actor(
+    dl: SqliteDataLayer,
+) -> None:
     earlier = _asserted(
         0,
         "https://example.org/actors/finder/",
@@ -545,24 +567,32 @@ def test_prev_actor_published_ignores_another_actor(dl):
 class TestFirstCaseWithLedger:
     """Which named case's ledger a sender holds, to state its tail."""
 
-    def test_a_held_case_is_found_past_ids_that_name_no_case(self, dl):
+    def test_a_held_case_is_found_past_ids_that_name_no_case(
+        self, dl: SqliteDataLayer
+    ) -> None:
         dl.create(_make_case())
         note_id = "https://example.org/notes/1"
 
         assert first_case_with_ledger([note_id, CASE_ID], dl) == CASE_ID
 
-    def test_a_chain_without_its_case_is_held(self, dl):
+    def test_a_chain_without_its_case_is_held(
+        self, dl: SqliteDataLayer
+    ) -> None:
         _store(dl, _entry(0, _ZERO_HASH))
 
         assert first_case_with_ledger([OTHER_CASE_ID, CASE_ID], dl) == CASE_ID
 
-    def test_a_stored_case_wins_over_an_earlier_chain_only_id(self, dl):
+    def test_a_stored_case_wins_over_an_earlier_chain_only_id(
+        self, dl: SqliteDataLayer
+    ) -> None:
         dl.create(_make_case())
         _store(dl, _entry(0, _ZERO_HASH, case_id=OTHER_CASE_ID))
 
         assert first_case_with_ledger([OTHER_CASE_ID, CASE_ID], dl) == CASE_ID
 
-    def test_the_first_chain_only_id_wins_when_no_case_is_stored(self, dl):
+    def test_the_first_chain_only_id_wins_when_no_case_is_stored(
+        self, dl: SqliteDataLayer
+    ) -> None:
         _store(dl, _entry(0, _ZERO_HASH))
         _store(dl, _entry(0, _ZERO_HASH, case_id=OTHER_CASE_ID))
 
@@ -570,12 +600,12 @@ class TestFirstCaseWithLedger:
             OTHER_CASE_ID
         )
 
-    def test_no_case_and_no_chain_is_none(self, dl):
+    def test_no_case_and_no_chain_is_none(self, dl: SqliteDataLayer) -> None:
         _store(dl, _entry(0, _ZERO_HASH, case_id=OTHER_CASE_ID))
 
         assert first_case_with_ledger([CASE_ID], dl) is None
 
-    def test_no_candidates_is_none(self, dl):
+    def test_no_candidates_is_none(self, dl: SqliteDataLayer) -> None:
         assert first_case_with_ledger([], dl) is None
 
 
@@ -585,19 +615,29 @@ class TestHoldsLedgerPosition:
     """Whether a ledger holds a stated position (SYNC-18-005, CM-11-012)."""
 
     @pytest.fixture
-    def chain(self, dl):
+    def chain(
+        self, dl: SqliteDataLayer
+    ) -> tuple[VulnerabilityCase, CaseLedgerEntry, CaseLedgerEntry]:
         case = _make_case()
         dl.create(case)
         first = _store(dl, _entry(0, case.genesis_hash))
         second = _store(dl, _entry(1, first.entry_hash))
         return case, first, second
 
-    def test_an_entry_it_holds_is_held(self, dl, chain):
+    def test_an_entry_it_holds_is_held(
+        self,
+        dl: SqliteDataLayer,
+        chain: tuple[VulnerabilityCase, CaseLedgerEntry, CaseLedgerEntry],
+    ) -> None:
         _case, first, _second = chain
         position = LedgerPosition(log_index=0, entry_hash=first.entry_hash)
         assert holds_ledger_position(CASE_ID, dl, position)
 
-    def test_the_genesis_position_is_held(self, dl, chain):
+    def test_the_genesis_position_is_held(
+        self,
+        dl: SqliteDataLayer,
+        chain: tuple[VulnerabilityCase, CaseLedgerEntry, CaseLedgerEntry],
+    ) -> None:
         case, _first, _second = chain
         position = LedgerPosition(log_index=-1, entry_hash=case.genesis_hash)
         assert holds_ledger_position(CASE_ID, dl, position)
@@ -611,10 +651,19 @@ class TestHoldsLedgerPosition:
         ],
         ids=["another-hash", "another-genesis", "past-the-tail"],
     )
-    def test_a_position_it_never_had_is_not_held(self, dl, chain, position):
+    def test_a_position_it_never_had_is_not_held(
+        self,
+        dl: SqliteDataLayer,
+        chain: tuple[VulnerabilityCase, CaseLedgerEntry, CaseLedgerEntry],
+        position: LedgerPosition,
+    ) -> None:
         assert not holds_ledger_position(CASE_ID, dl, position)
 
-    def test_another_cases_entry_is_not_held(self, dl, chain):
+    def test_another_cases_entry_is_not_held(
+        self,
+        dl: SqliteDataLayer,
+        chain: tuple[VulnerabilityCase, CaseLedgerEntry, CaseLedgerEntry],
+    ) -> None:
         _case, first, _second = chain
         position = LedgerPosition(log_index=0, entry_hash=first.entry_hash)
         assert not holds_ledger_position(OTHER_CASE_ID, dl, position)
@@ -631,6 +680,8 @@ class TestHoldsLedgerPosition:
     ],
     ids=["none", "empty-ledger", "an-entry"],
 )
-def test_the_accepted_hash_of_a_position(position, expected):
+def test_the_accepted_hash_of_a_position(
+    position: LedgerPosition | None, expected: str
+) -> None:
     """An empty ledger accepted no entry, so a replay starts at the first."""
     assert accepted_entry_hash(position) == expected

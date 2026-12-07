@@ -30,6 +30,18 @@ from typing import cast
 from py_trees.common import Status
 from py_trees.ports import BehaviourWithPorts, PortInformation
 
+from vultron.core.behaviors.act_key_ports import (
+    act_key_ports,
+    act_key_remappings,
+    act_value,
+    optional_act_value,
+)
+from vultron.core.behaviors.act_keys import (
+    ATTRIBUTED_TO,
+    CASE_ID,
+    INVITE_ID,
+    SENDER_ID,
+)
 from vultron.core.behaviors.helpers import DataLayerActionWithPorts
 from vultron.core.participants.role_predicate import has_role
 from vultron.core.ports.case_persistence import CasePersistence
@@ -111,16 +123,25 @@ class PublishEmbargoProposerNode(DataLayerActionWithPorts):
     """Publish whose terms the proposal carries, for the adjudication.
 
     Always SUCCESS: the proposer is a fact the adjudication reads, not a
-    verdict.  With no *attributed_to* the sender is the proposer, as on the
-    trigger side, where the executing actor proposes its own terms.
+    verdict.  It reads, as per-act keys (BTND-01-008):
 
-    Args:
-        sender_id: The proposal's ``actor``.
-        case_id: The case the proposal is for.
-        activity_id: The proposal, for the logs.
-        attributed_to: The proposal's ``attributedTo`` in its canonical
-            spelling (OID-01-006), or ``None`` when it names none.
+    - ``/case_id``: the case the proposal is for;
+    - ``/sender_id``: the received proposal's ``actor``.  A trigger has no
+      sender: built with *executing_actor_proposes*, the node reads no
+      ``/sender_id`` and the executing actor proposes its own terms.  A
+      received tree never sets it, so a missing sender there is a wiring
+      fault rather than the CASE_MANAGER silently standing in as the
+      proposer (CM-24-002, PCR-08-010);
+    - ``/attributed_to``: the proposal's ``attributedTo``, when it names
+      one.  With none, the sender is the proposer;
+    - ``/invite_id``: the received proposal, which the warnings name, read
+      only for a proposal that attributes its terms.
     """
+
+    INPUT_PORTS: dict[str, PortInformation] = {
+        **DataLayerActionWithPorts.INPUT_PORTS,
+        **act_key_ports(CASE_ID, SENDER_ID, ATTRIBUTED_TO, INVITE_ID),
+    }
 
     OUTPUT_PORTS: dict[str, PortInformation] = {
         EMBARGO_PROPOSER_KEY: PortInformation(data_type=str, required=True),
@@ -128,33 +149,49 @@ class PublishEmbargoProposerNode(DataLayerActionWithPorts):
 
     def __init__(
         self,
-        sender_id: str,
-        case_id: str,
-        activity_id: str,
-        *,
-        attributed_to: str | None = None,
         name: str | None = None,
+        *,
+        executing_actor_proposes: bool = False,
     ) -> None:
         super().__init__(name=name or self.__class__.__name__)
-        self._sender_id = sender_id
-        self._case_id = case_id
-        self._activity_id = activity_id
-        self._attributed_to = attributed_to
+        self._executing_actor_proposes = executing_actor_proposes
 
     @classmethod
     def _domain_port_remappings(cls) -> dict[str, str]:
-        return dict(EMBARGO_PROPOSER_REMAPPING)
+        return {
+            **EMBARGO_PROPOSER_REMAPPING,
+            **act_key_remappings(CASE_ID, SENDER_ID, ATTRIBUTED_TO, INVITE_ID),
+        }
+
+    def initialise(self) -> None:
+        super().initialise()
+        self._case_id = act_value(self, CASE_ID, str)
+        self._sender_id: str | None = (
+            None
+            if self._executing_actor_proposes
+            else act_value(self, SENDER_ID, str)
+        )
+        self._attributed_to = optional_act_value(self, ATTRIBUTED_TO, str)
+        self._invite_id = (
+            act_value(self, INVITE_ID, str) if self._attributed_to else ""
+        )
 
     def update(self) -> Status:
-        if (f := self._require_datalayer()) is not None:
+        if (f := self._require_datalayer_and_actor()) is not None:
             return f
         assert self.datalayer is not None
+        assert self.actor_id is not None
+        # A trigger proposes as the executing actor; a received proposal
+        # names its sender on /sender_id.
+        sender_id = (
+            self.actor_id if self._sender_id is None else self._sender_id
+        )
         proposer_id = attributed_proposer_id(
             self.datalayer,
-            sender_id=self._sender_id,
+            sender_id=sender_id,
             attributed_to=self._attributed_to,
             case_id=self._case_id,
-            activity_id=self._activity_id,
+            activity_id=self._invite_id,
         )
         self._set_output(EMBARGO_PROPOSER_KEY, proposer_id)
         self.feedback_message = f"the proposer is '{proposer_id}'"

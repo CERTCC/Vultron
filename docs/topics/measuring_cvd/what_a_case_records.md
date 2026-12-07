@@ -47,7 +47,7 @@ The table below shows which kind each part of the case state is.
 | State | Belongs to | Held by |
 |---|---|---|
 | Public awareness, public exploit, attacks observed (PXA) | The case | Every case, once (SDO-03-001) |
-| Embargo Management (EM) | The case | Every case, once, derived from its embargo register (ADR-0122) |
+| Embargo Management (EM) | The case | Every case, once, derived from its embargo register (ADR-0212) |
 | Report Management (RM) | Each participant | Every participant (SDO-03-002) |
 | Vendor fix path: vendor awareness and fix readiness (VF) | Each vendor | Every participant with the Vendor role (SDO-03-002) |
 | Fix deployment (D) | Each deployer | Every participant with the Deployer role (SDO-03-002) |
@@ -56,7 +56,7 @@ The table below shows which kind each part of the case state is.
 !!! note "Embargo register and consent rows"
 
     The embargo register is the list of every embargo that anyone proposed for the case.
-    Each embargo in the register stores its own status, such as proposed, active, or ended (ADR-0202).
+    Each embargo in the register stores its own status, such as proposed, active, or ended (ADR-0212).
     The case derives its EM state from the statuses in the register.
 
     A consent row records the answer of one participant to one embargo in the register.
@@ -340,6 +340,7 @@ For embargo times, the measure connects the embargo register and the consent row
     The command fails with an error when a file is missing, when the files it is given hold no ledger entry, or when they do not hold the case it is asked for.
     The same walk gives the case narrative (`vultron/measure/history/narrative.py`), which the case shadow tool shows.
     The narrative has one line for each entry, with its two times, its actor, its object, its phrase, and each state that the entry changed.
+    The interval query (`vultron/measure/history/intervals.py`) gives the time between any two events of the history, as [Timing Metrics Within a Case](timing_metrics.md#computing-an-interval) describes.
     From the history, the measure layer builds one case-state sequence for each participant that has a vendor-awareness event (`vultron/measure/sequences/`).
     Each sequence holds that vendor's fix-path and deployment events and the case's public-state events, in log order, and must replay as a valid start of a case history.
     The model counts the public as aware once an exploit is published, and the vendor as aware once the public is.

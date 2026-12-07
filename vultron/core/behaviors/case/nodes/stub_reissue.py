@@ -133,7 +133,8 @@ class ReissueStubInvitesNode(
     def update(self) -> Status:
         if (f := self._require_datalayer_and_actor()) is not None:
             return f
-        assert self.datalayer is not None and self.actor_id is not None
+        assert self.datalayer is not None
+        assert self.actor_id is not None
         case, failure = self._require_case(self.case_id)
         if failure is not None:
             return failure  # Regime 1 (ADR-0087)

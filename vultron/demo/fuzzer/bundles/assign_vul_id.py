@@ -47,8 +47,8 @@ def _stochastic_in_scope(name: str) -> py_trees.behaviour.Behaviour:
 
 
 ASSIGN_VUL_ID_STOCHASTIC = AssignVulIdCallOutBundle(
-    id_assignable_factory=_stochastic_id_assignable,  # type: ignore[arg-type]
-    in_scope_factory=_stochastic_in_scope,  # type: ignore[arg-type]
+    id_assignable_factory=_stochastic_id_assignable,
+    in_scope_factory=_stochastic_in_scope,
 )
 """Stochastic bundle: all nodes use probabilistic fuzzer classes."""
 

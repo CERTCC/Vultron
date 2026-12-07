@@ -33,6 +33,8 @@ status code, since the bug produced a 404 that a working route also produces.
 Issue: #2238
 """
 
+from collections.abc import Iterator
+
 import pytest
 from fastapi.testclient import TestClient
 
@@ -42,6 +44,7 @@ from vultron.adapters.driven.datalayer_sqlite import (
     get_datalayer,
     reset_datalayer,
 )
+from vultron.adapters.driven.datalayer_sqlite.datalayer import SqliteDataLayer
 from vultron.adapters.driving.fastapi.main import app
 from vultron.wire.as2.vocab.base.objects.actors import as_Service
 
@@ -50,7 +53,7 @@ ACTOR_ID = canonical_actor_uri(ACTOR_SEGMENT)
 
 
 @pytest.fixture
-def hosted_actor_store():
+def hosted_actor_store() -> Iterator[SqliteDataLayer]:
     """An in-memory store for an actor addressable by short path segment."""
     reset_datalayer(ACTOR_ID)
     dl = get_datalayer(ACTOR_ID, db_url="sqlite:///:memory:")
@@ -62,7 +65,7 @@ def hosted_actor_store():
 
 
 @pytest.fixture
-def client(hosted_actor_store):
+def client(hosted_actor_store: SqliteDataLayer) -> Iterator[TestClient]:
     with TestClient(app) as c:
         yield c
 
@@ -77,7 +80,9 @@ def client(hosted_actor_store):
 _SHADOWED_DETAIL = "Actor not found."
 
 
-def test_datalayer_key_route_is_not_shadowed_by_actor_path_route(client):
+def test_datalayer_key_route_is_not_shadowed_by_actor_path_route(
+    client: TestClient,
+) -> None:
     """A datalayer read for a missing key 404s *as the datalayer route*.
 
     The actor exists, so ``Actor not found.`` can only mean the request was
@@ -95,13 +100,17 @@ def test_datalayer_key_route_is_not_shadowed_by_actor_path_route(client):
     )
 
 
-def test_datalayer_contents_route_is_not_shadowed(client, hosted_actor_store):
+def test_datalayer_contents_route_is_not_shadowed(
+    client: TestClient, hosted_actor_store: SqliteDataLayer
+) -> None:
     """The whole-store read is reachable too, not just the keyed read."""
     resp = client.get(f"/api/v2/actors/{ACTOR_SEGMENT}/datalayer/")
     assert resp.status_code == 200, resp.text
 
 
-def test_actor_profile_route_still_reachable(client, hosted_actor_store):
+def test_actor_profile_route_still_reachable(
+    client: TestClient, hosted_actor_store: SqliteDataLayer
+) -> None:
     """Reordering must not shadow the actors router in the other direction.
 
     ``/profile`` has no ``/datalayer/`` segment, so the narrower datalayer
@@ -113,8 +122,8 @@ def test_actor_profile_route_still_reachable(client, hosted_actor_store):
 
 
 def test_datalayer_read_answers_from_the_addressed_actors_store(
-    client, hosted_actor_store
-):
+    client: TestClient, hosted_actor_store: SqliteDataLayer
+) -> None:
     """End-to-end: the reachable route serves the addressed actor's own rows.
 
     Guards the reachability fix against a regression that keeps the route

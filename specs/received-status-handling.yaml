@@ -142,14 +142,16 @@ groups:
     kind: protocol
     statement: >
       The CASE_MANAGER MUST trigger embargo teardown when the canonical
-      CaseStatus carries CS.P (public awareness), CS.X (exploit public), or CS.A
-      (attacks observed).
+      CaseStatus carries CS.P (public awareness) or CS.X (exploit public).
     rationale: >
-      All three flags signal a breach of the conditions that justify an active
-      embargo. Covering only CS.P (as the prior `PublicDisclosureBranchNode`
-      did) leaves exploit and attack signals without a teardown trigger.
+      Public awareness makes an active embargo moot, because what it keeps from
+      the public is already public, and a public exploit implies public awareness
+      (CSB-17-003). Covering only CS.P (as the prior `PublicDisclosureBranchNode`
+      did) leaves exploit signals without a teardown trigger. Observed attacks do
+      not imply public awareness, so the protocol says only that they SHOULD end
+      an embargo (VP-09-003); this codebase's teardown at CS.A is RSH-03-007.
     verification: Unit tests in `test/core/behaviors/status/test_add_case_status_bt.py` confirm `ThreatTerminationBranchNode`
-      triggers embargo teardown when `CaseStatus` carries CS.P, CS.X, or CS.A.
+      triggers embargo teardown when `CaseStatus` carries CS.P or CS.X.
       `test/core/behaviors/status/test_add_participant_status_bt.py` drives it
       from an adopted report.
     stories:
@@ -231,10 +233,12 @@ groups:
       (RSH-03-001) was declared by the CASE_MANAGER; it waits for the CASE_MANAGER's
       committed teardown entry (EP-09-007).
     rationale: >-
-      The CASE_MANAGER does the teardown when it detects P, X or A itself. It commits
-      the teardown and records the new status, each as a ledger entry that it announces
-      to every participant. If a replica asks it to terminate an embargo that it
-      terminated already, the only result is a refusal and more messages. An open
+      The CASE_MANAGER does the teardown when it detects P, X or A itself; for A
+      the protocol only recommends it (VP-09-003), and this codebase does it
+      (RSH-03-007). It commits the teardown and records the new status, each as a
+      ledger entry that it announces to every participant. If a replica asks it to
+      terminate an embargo that it terminated already, the only result is a refusal
+      and more messages. An open
       proposal raises no ask in either case (EMB-16-002). The CSB-18 diagnostic note
       raises no such false alarm, because `PxaEmInvariantDiagnosticNode` runs only at
       the CASE_MANAGER.
@@ -263,6 +267,26 @@ groups:
     see_also:
     - spec_id: EP-09-007
       reason: 'context for the reader'
+  - id: RSH-03-007
+    priority: MUST
+    kind: project
+    statement: >
+      In this codebase, the CASE_MANAGER MUST trigger embargo teardown when the
+      canonical CaseStatus carries CS.A (attacks observed).
+    rationale: >-
+      Attacks can be observed while the vulnerability is not public, so CS.A does
+      not make an embargo moot, and the protocol says only that an embargo SHOULD
+      end when attacks are observed (VP-09-003). This codebase ends it as best
+      practice, stricter than the protocol: an embargo that stays active after
+      attacks holds back the information that defenders need while the attacks go
+      on (CSB-18-004, #6709).
+    verification: >
+      Unit tests in `test/core/behaviors/status/test_add_case_status_bt.py`
+      confirm `ThreatTerminationBranchNode` triggers embargo teardown when
+      `CaseStatus` carries CS.A.
+    relationships:
+    - rel_type: refines
+      spec_id: VP-09-003
 - id: RSH-04
   title: CaseStatus Emission Authority and Outbound Emit Invariant
   description: >
@@ -992,7 +1016,7 @@ groups:
       sender's participant reaches the target RM state and the receiving actor's participant is unchanged.
     adr:
     - ADR-0108
-    - ADR-0114
+    - ADR-0213
     stories:
     - story_2022_062
     see_also:
@@ -1125,7 +1149,7 @@ groups:
       carries the marker or is pinned as writing no case state.
     adr:
     - ADR-0108
-    - ADR-0116
+    - ADR-0213
     see_also:
     - spec_id: BT-17-001
       reason: 'context for the reader'
@@ -1594,7 +1618,7 @@ groups:
     - story_2026_039
     adr:
     - ADR-0107
-    - ADR-0122
+    - ADR-0212
   - id: RSH-09-006
     priority: MUST_NOT
     kind: protocol

@@ -40,6 +40,7 @@ node with an act-key port.
 """
 
 import ast
+import functools
 import re
 from collections.abc import Iterator
 from pathlib import Path
@@ -78,10 +79,12 @@ _PER_ACT_SUFFIX = re.compile(r"_(?:id|ids|uri|obj|content)$")
 #: (``offered_role``, ``carried_role``, ``granted_role``), a recommendation's
 #: roles (``suggested_roles``, ``injected_roles``), a proposer's
 #: (``proposer_case_roles``) and the roles an on-behalf status's states
-#: require (``on_behalf_roles``).  A participant's roles a helper reads from
-#: the store at tick time (``recorded_roles``) are neither.  Nor is the act's
-#: instant (``at``, ``published``), a run key every node reads from the run
-#: (ADR-0176).
+#: require (``on_behalf_roles``).  So are the report statements an Invite
+#: carries (``report_statements``) and the Case Owner's vendor name a
+#: proposal states (``owner_vendor``).  A participant's roles a helper
+#: reads from the store at tick time (``recorded_roles``) are neither.  Nor
+#: is the act's instant (``at``, ``published``), a run key every node reads
+#: from the run (ADR-0176).
 _PER_ACT_NAMES: frozenset[str] = frozenset(
     {
         "activity",
@@ -107,11 +110,13 @@ _PER_ACT_NAMES: frozenset[str] = frozenset(
         "offered_role",
         "offered_roles",
         "on_behalf_roles",
+        "owner_vendor",
         "position",
         "proposal_dict",
         "proposer_case_roles",
         "refused_entry",
         "rejection_reason",
+        "report_statements",
         "request",
         "requested_by",
         "snapshot",
@@ -178,12 +183,16 @@ def _relative(path: Path) -> str:
     return path.relative_to(_corpus.REPO_ROOT).as_posix()
 
 
-def _head_sites() -> set[str]:
+@functools.cache
+def _head_sites() -> frozenset[str]:
+    """Every per-act parameter site under the behaviors tree, found once per
+    process: a summary two tests read, where the trees are not kept
+    (#6959)."""
     found: set[str] = set()
     for path, tree in _corpus.all_trees(_BEHAVIORS):
         assert isinstance(tree, ast.Module)
         found |= per_act_sites_in(tree, _relative(path))
-    return found
+    return frozenset(found)
 
 
 @pytest.mark.spec("BTND-01-008")
@@ -240,9 +249,11 @@ def test_the_scan_reads_the_behaviors_tree() -> None:
     Asserted on definitions that take no per-act value, so it holds once
     the list is empty too.
     """
+    expected = [_BEHAVIORS / "act_inputs.py", _BEHAVIORS / "act_key_scope.py"]
+    assert set(expected) <= set(_corpus.paths_under(_BEHAVIORS))
     read = {
         f"{_relative(path)}::{qualname}"
-        for path, tree in _corpus.all_trees(_BEHAVIORS)
+        for path, tree in _corpus.trees_of(expected)
         if isinstance(tree, ast.Module)
         for qualname, _ in _definitions(tree)
     }

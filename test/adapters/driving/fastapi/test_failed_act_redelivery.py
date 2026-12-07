@@ -27,6 +27,7 @@ the bodies the CASE_MANAGER's outbox delivers (TB-06-007).
 
 import json
 import logging
+from collections.abc import Iterator
 from typing import Any, cast
 
 import pytest
@@ -74,7 +75,9 @@ _AS2_OBJECT_ENVELOPE = {"@context", "id", "type", "published", "updated"}
 
 
 @pytest.fixture
-def served_manager():
+def served_manager() -> Iterator[
+    tuple[TestClient, LedgerNetwork, RecordingEmitter]
+]:
     """The CASE_MANAGER's store served by a real app, plus its network."""
     net = LedgerNetwork("https://example.org/cases/failed-act-redelivery")
     with served_store(net.stores[MANAGER], MANAGER, "Coordinator") as (
@@ -170,8 +173,9 @@ def _fail_the_relay(client: TestClient, body: dict[str, Any]) -> None:
 @pytest.mark.spec("ASK-07-018")
 @pytest.mark.spec("ASK-07-006")
 def test_a_failed_proposal_is_applied_when_posted_again(
-    served_manager, caplog: pytest.LogCaptureFixture
-):
+    served_manager: tuple[TestClient, LedgerNetwork, RecordingEmitter],
+    caplog: pytest.LogCaptureFixture,
+) -> None:
     """The first two posts fail, keep nothing and are answered with one
     fault; the third applies the act."""
     client, net, emitter = served_manager
@@ -275,8 +279,9 @@ def test_a_failed_proposal_is_applied_when_posted_again(
 @pytest.mark.spec("IE-10-001")
 @pytest.mark.spec("ID-04-004")
 def test_a_committed_proposal_posted_again_is_skipped(
-    served_manager, caplog: pytest.LogCaptureFixture
-):
+    served_manager: tuple[TestClient, LedgerNetwork, RecordingEmitter],
+    caplog: pytest.LogCaptureFixture,
+) -> None:
     """The redelivery of an applied act commits and sends nothing new."""
     client, net, emitter = served_manager
     body, _revision_id = _proposal_body(net)

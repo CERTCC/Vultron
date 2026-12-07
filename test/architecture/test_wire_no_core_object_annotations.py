@@ -32,7 +32,6 @@ spelling, and it MUST NOT carry a field that cannot go on the wire.
 """
 
 import re
-import typing
 
 import pytest
 
@@ -43,7 +42,7 @@ from vultron.core.models.registry import CORE_VOCABULARY
 from vultron.errors import VultronValidationError
 
 
-def _hint_contains_core_object(hint: typing.Any) -> bool:
+def _hint_contains_core_object(hint: object) -> bool:
     """Return True if *hint* is or transitively contains a CoreObject subclass."""
     if isinstance(hint, type) and issubclass(hint, CoreObject):
         return True

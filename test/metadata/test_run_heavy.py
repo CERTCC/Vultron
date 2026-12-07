@@ -36,7 +36,8 @@ WAIT_LINE = "heavy-check slots on this host are busy; waiting"
 
 def _load() -> ModuleType:
     spec = importlib.util.spec_from_file_location("run_heavy", SCRIPT)
-    assert spec is not None and spec.loader is not None
+    assert spec is not None
+    assert spec.loader is not None
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
@@ -108,7 +109,7 @@ def _holder(where: Path, name: str, status: int, release: Path) -> str:
 
 def test_a_third_check_waits_until_one_of_two_slots_frees(
     tmp_path: Path, env: dict[str, str]
-):
+) -> None:
     release_a, release_b = tmp_path / "go-a", tmp_path / "go-b"
     a = _start(env, BASH, "-c", _holder(tmp_path, "a", 3, release_a))
     b = _start(env, BASH, "-c", _holder(tmp_path, "b", 4, release_b))
@@ -135,7 +136,9 @@ def test_a_third_check_waits_until_one_of_two_slots_frees(
     assert f"pid {a.pid} on " in c_done.stderr
 
 
-def test_a_killed_holder_frees_its_slot(lock_dir: Path, env: dict[str, str]):
+def test_a_killed_holder_frees_its_slot(
+    lock_dir: Path, env: dict[str, str]
+) -> None:
     (lock_dir / "slots").write_text("1\n")
     started = lock_dir.parent / "started"
     # Not captured: the orphaned command would hold the pipes open.
@@ -179,7 +182,7 @@ def _gone(pid: int, seconds: float = 20.0) -> bool:
 @pytest.mark.parametrize("ceiling", [(), ("timeout", "60")])
 def test_a_command_ends_when_its_wrapper_is_killed(
     lock_dir: Path, env: dict[str, str], ceiling: tuple[str, ...]
-):
+) -> None:
     # A SIGKILLed wrapper frees its slot at once, so the command must not
     # run on beside the next holder; under GNU timeout (a group of its own)
     # the SIGTERM is passed on to the command.
@@ -206,7 +209,7 @@ def test_a_command_ends_when_its_wrapper_is_killed(
 @pytest.mark.parametrize("draw", ["low", "high"])
 def test_a_waiters_pause_is_jittered_within_bounds(
     monkeypatch: pytest.MonkeyPatch, draw: str
-):
+) -> None:
     def uniform(low: float, high: float) -> float:
         assert (low, high) == (
             0.5 * run_heavy.POLL_SECONDS,
@@ -222,7 +225,7 @@ def test_a_waiters_pause_is_jittered_within_bounds(
 
 def test_a_waiters_pause_never_passes_the_deadline(
     monkeypatch: pytest.MonkeyPatch,
-):
+) -> None:
     monkeypatch.setattr(run_heavy.random, "uniform", lambda _lo, hi: hi)
 
     assert run_heavy._pause(0.1) == 0.1
@@ -230,7 +233,7 @@ def test_a_waiters_pause_never_passes_the_deadline(
 
 def test_a_waiter_sleeps_only_until_its_deadline(
     lock_dir: Path, monkeypatch: pytest.MonkeyPatch
-):
+) -> None:
     # A fake clock: every slot is taken, and each pause is the longest draw.
     clock = [100.0]
     pauses: list[float] = []
@@ -252,7 +255,7 @@ def test_a_waiter_sleeps_only_until_its_deadline(
 
 def test_off_linux_the_command_gets_no_death_signal(
     monkeypatch: pytest.MonkeyPatch,
-):
+) -> None:
     monkeypatch.setattr(run_heavy.sys, "platform", "darwin")
 
     assert run_heavy._die_with_wrapper(os.getpid()) is None
@@ -260,11 +263,16 @@ def test_off_linux_the_command_gets_no_death_signal(
 
 def test_a_terminated_wrapper_stops_its_command_first(
     lock_dir: Path, env: dict[str, str]
-):
+) -> None:
     # SIGTERM reaches the command, so the slot frees once the command ends.
+    # The trap ends the background `sleep` too: left running, it held the
+    # captured output open, and the test waited out its 5 s (#6855).
     where = lock_dir.parent
     started, survived = where / "started", where / "survived"
-    script = f"trap 'exit 9' TERM; touch {started}; sleep 5 & wait; touch {survived}"
+    script = (
+        f"trap 'kill $!; exit 9' TERM; touch {started}; "
+        f"sleep 5 & wait; touch {survived}"
+    )
     holder = _start(env, BASH, "-c", script)
     _await(started)
 
@@ -278,7 +286,7 @@ def test_a_terminated_wrapper_stops_its_command_first(
 @pytest.mark.skipif(shutil.which("timeout") is None, reason="needs timeout")
 def test_ctrl_c_stops_a_command_in_a_process_group_of_its_own(
     lock_dir: Path, env: dict[str, str]
-):
+) -> None:
     # GNU timeout leaves the wrapper's group, so a terminal's Ctrl-C (SIGINT
     # to the wrapper's group) reaches it only through the wrapper.
     #
@@ -317,11 +325,11 @@ def test_ctrl_c_stops_a_command_in_a_process_group_of_its_own(
     assert time.monotonic() - began < 30
 
 
-def test_a_command_in_the_wrappers_group_shares_it():
+def test_a_command_in_the_wrappers_group_shares_it() -> None:
     assert run_heavy._shares_group(os.getpid())
 
 
-def test_an_ended_command_counts_as_sharing_the_group():
+def test_an_ended_command_counts_as_sharing_the_group() -> None:
     proc = subprocess.Popen(["true"])
     proc.wait()
 
@@ -330,7 +338,7 @@ def test_an_ended_command_counts_as_sharing_the_group():
 
 def test_a_waiting_check_runs_when_a_slot_frees_in_time(
     lock_dir: Path, env: dict[str, str]
-):
+) -> None:
     (lock_dir / "slots").write_text("1\n")
     where = lock_dir.parent
     holder = _start(env, BASH, "-c", _holder(where, "h", 0, where / "go"))
@@ -348,7 +356,7 @@ def test_a_waiting_check_runs_when_a_slot_frees_in_time(
 
 def test_a_check_that_waits_too_long_gives_up_unrun(
     lock_dir: Path, env: dict[str, str]
-):
+) -> None:
     (lock_dir / "slots").write_text("1\n")
     where = lock_dir.parent
     marker = where / "ran"
@@ -368,7 +376,7 @@ def test_a_check_that_waits_too_long_gives_up_unrun(
 
 def test_an_uncontested_check_prints_nothing_and_keeps_its_status(
     env: dict[str, str],
-):
+) -> None:
     result = _run(env, BASH, "-c", "echo out; exit 7")
 
     assert (result.returncode, result.stdout, result.stderr) == (
@@ -378,11 +386,13 @@ def test_an_uncontested_check_prints_nothing_and_keeps_its_status(
     )
 
 
-def test_a_command_ended_by_a_signal_exits_128_plus_it(env: dict[str, str]):
+def test_a_command_ended_by_a_signal_exits_128_plus_it(
+    env: dict[str, str],
+) -> None:
     assert _run(env, BASH, "-c", "kill -KILL $$").returncode == 128 + 9
 
 
-def test_a_missing_command_exits_127(env: dict[str, str]):
+def test_a_missing_command_exits_127(env: dict[str, str]) -> None:
     result = _run(env, "no-such-command-5947")
 
     assert result.returncode == 127
@@ -391,7 +401,7 @@ def test_a_missing_command_exits_127(env: dict[str, str]):
 
 def test_a_check_inside_a_check_takes_no_second_slot(
     lock_dir: Path, env: dict[str, str]
-):
+) -> None:
     (lock_dir / "slots").write_text("1\n")
     nested = f"{sys.executable} {SCRIPT} --wait 2 -- true; echo nested=$?"
 
@@ -402,7 +412,7 @@ def test_a_check_inside_a_check_takes_no_second_slot(
 
 def test_an_unusable_lock_directory_runs_without_a_slot(
     tmp_path: Path, env: dict[str, str]
-):
+) -> None:
     blocker = tmp_path / "file"
     blocker.write_text("")
     env = {**env, "VULTRON_HEAVY_LOCK_DIR": str(blocker / "locks")}
@@ -419,7 +429,7 @@ def test_an_unusable_lock_directory_runs_without_a_slot(
 )
 def test_the_slot_count_comes_from_the_slots_file(
     tmp_path: Path, content: str | None, expected: int
-):
+) -> None:
     if content is not None:
         (tmp_path / "slots").write_text(content)
 
@@ -431,7 +441,7 @@ def test_the_slot_count_comes_from_the_slots_file(
 )
 def test_a_malformed_call_is_a_usage_error(
     args: list[str], env: dict[str, str]
-):
+) -> None:
     result = subprocess.run(
         [sys.executable, str(SCRIPT), *args],
         env=env,
@@ -444,7 +454,7 @@ def test_a_malformed_call_is_a_usage_error(
     assert result.stderr.startswith("run-heavy: ")
 
 
-def test_the_wait_has_a_default_limit():
+def test_the_wait_has_a_default_limit() -> None:
     # A gate behind a holder that never ends still ends (TB-14-005).
     wait, command = run_heavy.parse_args(["true"])
 
@@ -452,7 +462,7 @@ def test_the_wait_has_a_default_limit():
     assert run_heavy.WAIT_EXPIRED == WAIT_EXPIRED
 
 
-def test_the_python_tools_run_the_script_through_uv():
+def test_the_python_tools_run_the_script_through_uv() -> None:
     assert HEAVY_LOCK == ("uv", "run", "python", HEAVY_LOCK_SCRIPT)
     assert SCRIPT.is_file()
 
@@ -488,7 +498,7 @@ def _function(name: str) -> str:
 )
 def test_start_dev_derives_the_slot_count(
     vm_cpus: str, slot_cpus: str, heavy_slots: str, expected: str
-):
+) -> None:
     script = (
         f"_vm_cpus='{vm_cpus}'; SLOT_CPUS='{slot_cpus}'; "
         f"HEAVY_SLOTS='{heavy_slots}'\n{_function('_heavy_slots_invalid')}"
@@ -506,7 +516,7 @@ def test_start_dev_derives_the_slot_count(
     assert ("is not a positive whole number" in result.stderr) is warned
 
 
-def test_start_dev_writes_the_slot_count_on_create_and_on_attach():
+def test_start_dev_writes_the_slot_count_on_create_and_on_attach() -> None:
     text = START_DEV.read_text(encoding="utf-8")
     writer = _function("_write_heavy_slots")
     attach = text[
@@ -516,9 +526,8 @@ def test_start_dev_writes_the_slot_count_on_create_and_on_attach():
     ]
     create = text[text.index('docker run -d "${DOCKER_ARGS[@]}"') :]
 
-    assert (
-        '"$dir/slots"' in writer and "dir=/home/vscode/.data/locks" in writer
-    )
+    assert '"$dir/slots"' in writer
+    assert "dir=/home/vscode/.data/locks" in writer
     # Each writer has its own temp file in the shared directory.
     assert 'mktemp "$dir/slots.XXXXXX"' in writer
     assert "_write_heavy_slots" in attach
@@ -527,7 +536,7 @@ def test_start_dev_writes_the_slot_count_on_create_and_on_attach():
 
 def test_an_unopenable_slot_file_is_skipped(
     lock_dir: Path, env: dict[str, str]
-):
+) -> None:
     # A slot file the wrapper cannot open does not switch the limit off.
     (lock_dir / "heavy-0.lock").mkdir()
 
@@ -540,7 +549,7 @@ def test_an_unopenable_slot_file_is_skipped(
 
 def test_no_openable_slot_file_runs_without_a_slot(
     lock_dir: Path, env: dict[str, str]
-):
+) -> None:
     (lock_dir / "heavy-0.lock").mkdir()
     (lock_dir / "heavy-1.lock").mkdir()
 
@@ -552,7 +561,7 @@ def test_no_openable_slot_file_runs_without_a_slot(
 
 def test_a_command_that_is_not_executable_exits_126(
     tmp_path: Path, env: dict[str, str]
-):
+) -> None:
     script = tmp_path / "not-executable"
     script.write_text("#!/bin/sh\nexit 0\n")
     script.chmod(0o644)
@@ -565,7 +574,7 @@ def test_a_command_that_is_not_executable_exits_126(
 
 def test_a_holder_record_that_cannot_be_written_still_runs(
     lock_dir: Path, env: dict[str, str]
-):
+) -> None:
     # The record only names the holder in a wait line; losing it is harmless.
     (lock_dir / "heavy-0.holder").mkdir()
 

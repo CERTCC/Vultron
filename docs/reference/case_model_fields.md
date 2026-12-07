@@ -31,7 +31,7 @@ Defined in `vultron/core/models/case/vulnerability_case.py`.
 | `case_references` | The case's `CaseReference` entries (objects or URIs). Empty by default ([CM-05-021](vultron-spec/requirements/case-management.md#cm-05-021)) |
 | `case_statuses` | Append-only history of `CaseStatus` snapshots |
 | `notes` | URIs of notes attached to the case |
-| `embargo_register` | The ordered list of every embargo ever proposed on the case, appended and never removed, each an `EmbargoEvent` held whole. Each embargo stores its own `status` (`PROPOSED`, `ACTIVE`, `REJECTED`, `SUPERSEDED`, `CANCELLED` or `TERMINATED`), the embargo an activated revision `replaces`, and, once terminated, its `termination` (ADR-0202). The case's Embargo Management (EM) state, its active embargo and its open proposals are all read from it (ADR-0122) |
+| `embargo_register` | The ordered list of every embargo ever proposed on the case, appended and never removed, each an `EmbargoEvent` held whole. Each embargo stores its own `status` (`PROPOSED`, `ACTIVE`, `REJECTED`, `SUPERSEDED`, `CANCELLED` or `TERMINATED`), the embargo an activated revision `replaces`, and, once terminated, its `termination`. The case's Embargo Management (EM) state, its active embargo and its open proposals are all read from it (ADR-0212) |
 | `pending_embargo_proposal_index` | Map: embargo URI → the proposal activity that offered it, for open proposals only |
 | `genesis_hash` | SHA-256 hash binding the ledger to this case's origin identity: the case id, creation time and owner (`attributed_to`), computed when the case is created; a replica keeps the hash it receives, or derives the same value from the carried case when none arrives ([CLP-08-002](vultron-spec/requirements/ledger-replication.md#clp-08-002)) |
 | `ledger_position` | The ledger position the case file is a projection of: the `log_index` and `entry_hash` of the last ledger entry applied to it, or `log_index` -1 with `genesis_hash` before any. Every case has one, since every case has an owner and so a genesis hash. Committing an entry, or a replica storing one, moves it to that entry, and it travels with the case on the wire as `ledgerPosition` ([SYNC-16-005](vultron-spec/requirements/ledger-replication.md#sync-16-005)) |
@@ -65,12 +65,14 @@ For each case field the profile names the operations the protocol permits and th
 `CasePreview.for_projection` cuts a preview for a projection by one of the two profiles in `vultron/core/models/case_projection_profile.py`.
 `ProjectionCut.of` in `vultron/core/models/case_projection.py` pairs that preview with the profile, whose name and Traffic Light Protocol (TLP) label the document takes:
 
-| Field | Public profile (`public-v1`, `CLEAR`) | Joined profile (`joined-v2`, `AMBER+STRICT`) |
+| Field | Public profile (`public-v2`, `CLEAR`) | Joined profile (`joined-v3`, `AMBER+STRICT`) |
 |---|---|---|
 | `id_` | The case's identifier | The case's identifier |
 | `name`, `summary`, `published`, `updated`, `vulnerability_items`, `case_references`, `ledger_position` | The case's values | The case's values |
 | `case_statuses` | The current status alone, cut to its PXA state: no EM state and no author | The current status alone, whole |
-| `content`, `notes`, `vulnerability_reports`, `attributed_to`, `embargo_register`, `case_participants` | Left out | The case's values |
+| `case_participants` | Only each `VENDOR` record that holds products, cut to its actor, name, products and product statuses | The case's values |
+| Product statuses on a vendor record | Only the vendor's own and the projecting actor's own | Every author's |
+| `content`, `notes`, `vulnerability_reports`, `attributed_to`, `embargo_register` | Left out | The case's values |
 | `ledger_entries` | Left out | The entries whose act has a CSAF meaning, each cut to its coordinates and the actor, recipients, time and reply target of its activity, as ids |
 | The other bookkeeping, related cases, `stub_summary` and every other AS2 property | Left out | Left out |
 
@@ -85,9 +87,9 @@ Defined in `vultron/core/models/case_participant/participant.py`.
 | `participant_statuses` | Append-only history of `ParticipantStatus` snapshots |
 | `products` | `list[Product]` — a vendor's products, each a CSAF 2.1 full product name (its `name`, the `branches` below the vendor, its `product_identification_helper`, and for a combined product a CSAF product path), plus its own id. Empty by default; only a `VENDOR`'s record holds any (CM-36-001, CM-36-002, ADR-0220) |
 | `product_statuses` | `list[ProductStatus]` — every author's statuses of the record's products, oldest first: each names its author, its product and one vulnerability item, and states CSAF product status lists, remediations and flags. An author's last status for a product and item is its current one; another author's statuses sit beside it. Only a status of a product the record holds (CM-37-002, CM-37-006, ADR-0220) |
-| `embargo_consents` | `list[EmbargoConsent]` — one Participant Embargo Consent (PEC) row for every embargo in the case's embargo register, each holding the embargo URI, one of `UNINVITED`, `INVITED`, `AGREED`, `DECLINED` or `TIMED_OUT`, and, on an `INVITED` row only, that invitation's `rsvp_deadline` (ADR-0122). A row is written `UNINVITED` when an embargo is proposed and when the participant joins the case; a missing row is a defect. Each row is an AS2 object of type `EmbargoConsent`, attributed to the participant's actor (`attributedTo`) under an id derived from that actor and the embargo, so the `CASE_MANAGER` can commit a changed row as its own ledger entry and every replica copies it. "Signatory" and "lapsed" are read from these rows and the register, never stored |
-| `joined` | Whether the participant has joined the case: it was seated by case initialization or accepted its stub Invite. Defaults to `true`. One input to `VulnerabilityCase.is_active_participant`, which decides whether the participant is sent case content (CM-10-004, ADR-0114) |
-| `removal_activity` | The removal fact: the id of the Case Owner's `Remove(<Actor>)` activity that took this participant out of active participation, or `None` when it is not removed. The record stays on the roster. One input to `VulnerabilityCase.is_active_participant`: a removed participant is inert whatever its embargo consent (CM-31-001, ADR-0116) |
+| `embargo_consents` | `list[EmbargoConsent]` — one Participant Embargo Consent (PEC) row for every embargo in the case's embargo register, each holding the embargo URI, one of `UNINVITED`, `INVITED`, `AGREED`, `DECLINED` or `TIMED_OUT`, and, on an `INVITED` row only, that invitation's `rsvp_deadline` (ADR-0212). A row is written `UNINVITED` when an embargo is proposed and when the participant joins the case; a missing row is a defect. Each row is an AS2 object of type `EmbargoConsent`, attributed to the participant's actor (`attributedTo`) under an id derived from that actor and the embargo, so the `CASE_MANAGER` can commit a changed row as its own ledger entry and every replica copies it. "Signatory" and "lapsed" are read from these rows and the register, never stored |
+| `joined` | Whether the participant has joined the case: it was seated by case initialization or accepted its stub Invite. Defaults to `true`. One input to `VulnerabilityCase.is_active_participant`, which decides whether the participant is sent case content (CM-10-004, ADR-0213) |
+| `removal_activity` | The removal fact: the id of the Case Owner's `Remove(<Actor>)` activity that took this participant out of active participation, or `None` when it is not removed. The record stays on the roster. One input to `VulnerabilityCase.is_active_participant`: a removed participant is inert whatever its embargo consent (CM-31-001, ADR-0213) |
 
 Role-specific subclasses (`VendorParticipant`, `CoordinatorParticipant`, `ObserverParticipant`, `CaseActorParticipant`, and others) set `case_roles` for convenience.
 All of them share the same `type_` value, `"CaseParticipant"`.
@@ -99,7 +101,7 @@ Stored in `VulnerabilityCase.case_statuses`.
 
 | Field | Description |
 |---|---|
-| `em` | `EmDimension` — the Embargo Management (EM) state (None / Proposed / Active / Revise / eXited). On a case's status this is a read-only copy the case stamps from its `embargo_register`, so it never disagrees with the register (ADR-0122). Assigning it, or its `state`, raises (SDO-03-006) |
+| `em` | `EmDimension` — the Embargo Management (EM) state (None / Proposed / Active / Revise / eXited). On a case's status this is a read-only copy the case stamps from its `embargo_register`, so it never disagrees with the register (ADR-0212). Assigning it, or its `state`, raises (SDO-03-006) |
 | `pxa` | `PxaDimension` — the Publication/eXploit/Active-attacks (PXA) state |
 | `context` | The URI of the case this status belongs to |
 | `attributed_to` | The actor who reported this status (optional) |
@@ -216,6 +218,6 @@ classDiagram
 - [The CASE_MANAGER and the Case Ledger](../topics/case_lifecycle/case_manager_and_ledger.md) — who writes the case history
 - ADR-0036: Per-Machine Dimension Objects for `CaseStatus` and `ParticipantStatus`
 - ADR-0051: CaseActor Has Its Own RM Lifecycle Tracked via CaseParticipant
-- ADR-0122: Participant embargo consent is recorded per (participant, embargo)
+- ADR-0212: How embargo status and participant consent are recorded
 - ADR-0057: Observer role (`CVDRole.OBSERVER`)
 - ADR-0078: Retire `CVDRole.FINDER` — Reporter Is the Protocol-Salient Role

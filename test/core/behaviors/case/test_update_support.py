@@ -51,7 +51,9 @@ def _stub_recipients(
 
 @pytest.mark.spec("CM-06-001")
 @pytest.mark.spec("RF-08-005")
-def test_announces_to_the_selected_recipients_and_queues_it(monkeypatch):
+def test_announces_to_the_selected_recipients_and_queues_it(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     _stub_recipients(monkeypatch, [PARTICIPANT_ID])
     dl = MagicMock()
     port = MagicMock()
@@ -80,7 +82,9 @@ def test_announces_to_the_selected_recipients_and_queues_it(monkeypatch):
 
 
 @pytest.mark.spec("CM-10-004")
-def test_no_active_participant_means_no_announce(monkeypatch):
+def test_no_active_participant_means_no_announce(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     _stub_recipients(monkeypatch, [])
     dl = MagicMock()
     port = MagicMock()
@@ -99,7 +103,9 @@ def test_no_active_participant_means_no_announce(monkeypatch):
     dl.outbox_append.assert_not_called()
 
 
-def test_omitted_exclusions_exclude_nobody(monkeypatch):
+def test_omitted_exclusions_exclude_nobody(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """CS-21: an omitted ``excluded_actor_ids`` is the empty set, not ``None``."""
     seen = _stub_recipients(monkeypatch, [])
 
@@ -116,7 +122,9 @@ def test_omitted_exclusions_exclude_nobody(monkeypatch):
     assert seen == [set()]
 
 
-def test_given_exclusions_reach_the_selection(monkeypatch):
+def test_given_exclusions_reach_the_selection(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     seen = _stub_recipients(monkeypatch, [])
 
     broadcast_case_update(

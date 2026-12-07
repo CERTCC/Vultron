@@ -33,20 +33,21 @@ The ``Create`` emit tests verify that
 
 import asyncio
 import logging
-from collections.abc import Mapping
+from collections.abc import Callable, Iterator, Mapping
 from datetime import UTC, datetime, timedelta
-from typing import Any, cast
+from typing import Any, Never, cast
 from unittest.mock import patch
 
 import py_trees
 import pytest
+from py_trees.behaviour import Behaviour
 
 from test.support.act_runner import run_in_act, run_tree
 from test.support.case_owner import CASE_OWNER_ID
 from test.support.embargo_register import register, terminate
 from test.support.ledger import fail_commits
 from test.support.objects import authored_at, make, with_times
-from test.support.received import received_event
+from test.support.received import MakePayload, received_event
 from test.support.signing import resigned
 from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.adapters.driven.sync_activity_adapter import SyncActivityAdapter
@@ -56,6 +57,7 @@ from vultron.adapters.driven.trigger_activity_adapter import (
 from vultron.adapters.driven.wire_render.as2 import As2WireRenderAdapter
 from vultron.adapters.driving.fastapi import outbox_handler as oh
 from vultron.adapters.outbox_sealed_body import read_sealed_body_dict
+from vultron.config.actor import ActorConfig
 from vultron.core.behaviors.act_key_scope import with_act_keys
 from vultron.core.behaviors.act_keys import (
     CASE_ID as CASE_KEY,
@@ -71,17 +73,25 @@ from vultron.core.behaviors.case.nodes.proposal_announcement import (
 )
 from vultron.core.models._helpers import _as_id
 from vultron.core.models._helpers.inbound import without_proofs
+from vultron.core.models.activity import VultronActivity
 from vultron.core.models.actor import CoreActor
 from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.case_ledger_entry import CaseLedgerEntry
 from vultron.core.models.case_participant import CaseParticipant
+from vultron.core.models.embargo_event import EmbargoEvent
+from vultron.core.models.embargo_register import RegisterChange
 from vultron.core.models.embargo_termination import EmbargoTermination
+from vultron.core.models.events.case_proposal import (
+    CreateCaseProposalReceivedEvent,
+)
+from vultron.core.models.participant_status import ParticipantStatus
 from vultron.core.models.use_case_result import (
     HandlerDisposition,
     HandlerResult,
 )
 from vultron.core.models.vulnerability_item import VulnerabilityItemId
 from vultron.core.states.em import EM
+from vultron.core.states.rm import RM
 from vultron.errors import (
     VultronActivityConstructionError,
     VultronBTInternalError,
@@ -89,6 +99,9 @@ from vultron.errors import (
 
 # imported for vocabulary registration side-effect
 from vultron.wire.as2 import signing
+from vultron.wire.as2.vocab.base.objects.activities.transitive import (
+    as_TransitiveActivity,
+)
 from vultron.wire.as2.vocab.objects.case_proposal import as_CaseProposal
 from vultron.wire.as2.vocab.objects.vulnerability_case import (  # noqa: F401
     as_VulnerabilityCase,
@@ -96,7 +109,7 @@ from vultron.wire.as2.vocab.objects.vulnerability_case import (  # noqa: F401
 
 
 @pytest.fixture
-def make_payload():
+def make_payload() -> MakePayload:
     """Return a helper that extracts the received event for an AS2 activity."""
     return received_event
 
@@ -309,7 +322,7 @@ class TestEmitCreateVulnerabilityCaseNode:
     def _dl(self) -> SqliteDataLayer:
         return SqliteDataLayer("sqlite:///:memory:", actor_id=_CASE_ACTOR_URI)
 
-    def test_queues_the_create_from_the_case_manager(self):
+    def test_queues_the_create_from_the_case_manager(self) -> None:
         """The Create is queued, sent by the CASE_MANAGER."""
         dl = self._dl()
         assert self._run_node(dl) == py_trees.common.Status.SUCCESS
@@ -317,14 +330,14 @@ class TestEmitCreateVulnerabilityCaseNode:
         assert body["type"] == "Create"
         assert body["actor"] == _CASE_ACTOR_URI
 
-    def test_the_create_is_named_for_the_proposal(self):
+    def test_the_create_is_named_for_the_proposal(self) -> None:
         """The Create's id derives from the proposal, so a redelivery names
         the activity the first delivery announced (#4146)."""
         dl = self._dl()
         self._run_node(dl)
         assert _queued_create(dl)["id"] == _CREATE_ID
 
-    def test_an_already_stored_create_is_not_queued_again(self):
+    def test_an_already_stored_create_is_not_queued_again(self) -> None:
         """A stored Create for this proposal means the case was announced:
         the node succeeds and queues nothing (#4146)."""
         dl = self._dl()
@@ -337,8 +350,8 @@ class TestEmitCreateVulnerabilityCaseNode:
         "already_stored", [False, True], ids=["built-now", "already-stored"]
     )
     def test_publishes_the_create_the_genesis_entry_records(
-        self, already_stored
-    ):
+        self, already_stored: bool
+    ) -> None:
         """The node names its Create for the genesis commit, whether it built
         it now or found it already stored under the derived id."""
         dl = self._dl()
@@ -351,7 +364,9 @@ class TestEmitCreateVulnerabilityCaseNode:
         )
         assert observed["id"] == _CREATE_ID
 
-    def test_a_create_announcing_another_case_fails_loudly(self, caplog):
+    def test_a_create_announcing_another_case_fails_loudly(
+        self, caplog: pytest.LogCaptureFixture
+    ) -> None:
         """A sender that reuses a proposal id for a new case finds the old
         case's Create under the derived id.  Reporting SUCCESS would leave the
         new case never announced, so the node fails and says why."""
@@ -367,7 +382,7 @@ class TestEmitCreateVulnerabilityCaseNode:
             for r in caplog.records
         )
 
-    def test_a_non_create_under_the_derived_id_fails(self):
+    def test_a_non_create_under_the_derived_id_fails(self) -> None:
         """Something other than a Create under the derived id announces no
         case; the node fails rather than taking it as announced."""
         dl = self._dl()
@@ -378,7 +393,7 @@ class TestEmitCreateVulnerabilityCaseNode:
         assert dl.outbox_list() == []
 
     @pytest.mark.spec("CBT-01-002")
-    def test_the_creation_copy_is_delivered_in_the_create(self):
+    def test_the_creation_copy_is_delivered_in_the_create(self) -> None:
         """The bootstrap ``Create`` carries the creation copy inline.
 
         The case's first copy travels in the ``Create(VulnerabilityCase)``
@@ -420,7 +435,7 @@ class TestEmitCreateVulnerabilityCaseNode:
         return body
 
     @pytest.mark.spec("CSAF-03-008", "CSAF-03-009", "CLP-07-013", "VM-10-005")
-    def test_the_items_and_references_travel_inline(self):
+    def test_the_items_and_references_travel_inline(self) -> None:
         """The Create carries each item and reference the case lists by id
         in full, so the owner's replica can read them (CLP-07-013)."""
         from vultron.core.models.case_reference import CaseReference
@@ -458,7 +473,9 @@ class TestEmitCreateVulnerabilityCaseNode:
     @pytest.mark.parametrize(
         "field", ["vulnerability_items", "case_references"]
     )
-    def test_an_unreadable_item_or_reference_queues_no_create(self, field):
+    def test_an_unreadable_item_or_reference_queues_no_create(
+        self, field: str
+    ) -> None:
         """The CASE_MANAGER stored every item and reference with the case, so
         one it cannot read is a fault, not an id to send (CLP-07-013)."""
         dl = self._dl()
@@ -475,7 +492,7 @@ class TestEmitCreateVulnerabilityCaseNode:
 
     @pytest.mark.spec("VM-10-004")
     @pytest.mark.spec("VM-10-005")
-    def test_the_carried_case_and_reports_restate_no_context(self):
+    def test_the_carried_case_and_reports_restate_no_context(self) -> None:
         """The case and its inlined reports are rendered inside the Create,
         so the Create's own ``@context`` applies to them (#6046)."""
         body = self._run_with_report()
@@ -491,7 +508,7 @@ class TestEmitCreateVulnerabilityCaseNode:
 
     @pytest.mark.spec("AKM-02-004")
     @pytest.mark.spec("VM-10-001")
-    def test_the_reports_travel_inline_under_their_wire_name(self):
+    def test_the_reports_travel_inline_under_their_wire_name(self) -> None:
         """The inlined reports sit under ``vulnerabilityReports``, the only
         spelling of the field on the wire; no snake_case key rides beside it
         (#6046)."""
@@ -503,7 +520,7 @@ class TestEmitCreateVulnerabilityCaseNode:
         assert report["name"] == "FDR-1"
 
     @pytest.mark.spec("EMB-18-003")
-    def test_the_create_carries_the_active_embargo_inline(self):
+    def test_the_create_carries_the_active_embargo_inline(self) -> None:
         """The Create a recipient seeds from carries the embargo record."""
         from test.support.future_dates import days_from_now
         from vultron.core.models.embargo_event import EmbargoEvent
@@ -535,7 +552,9 @@ class TestEmitCreateVulnerabilityCaseNode:
         assert carried["status"] == "ACTIVE"
 
     @pytest.mark.spec("CP-09-004")
-    def test_unreadable_participant_fails_and_queues_nothing(self, caplog):
+    def test_unreadable_participant_fails_and_queues_nothing(
+        self, caplog: pytest.LogCaptureFixture
+    ) -> None:
         """The Create carries every participant inline, so a case naming one
         this store lacks is never sent with a bare id."""
         dl = self._dl()
@@ -562,7 +581,9 @@ class TestEmitCreateVulnerabilityCaseNode:
 
     @pytest.mark.spec("CP-09-004")
     @pytest.mark.spec("CP-01-004")
-    def test_unreadable_report_is_sent_as_its_id_with_a_warning(self, caplog):
+    def test_unreadable_report_is_sent_as_its_id_with_a_warning(
+        self, caplog: pytest.LogCaptureFixture
+    ) -> None:
         """A report this store lacks arises only from a proposal that did not
         inline it (CP-01-004); the case is still made (ADR-0041 AC-2), so the
         Create is queued with the report's id and a WARNING, not refused."""
@@ -592,7 +613,7 @@ class TestEmitCreateVulnerabilityCaseNode:
             for r in caplog.records
         )
 
-    def test_the_create_uses_case_id_as_context(self):
+    def test_the_create_uses_case_id_as_context(self) -> None:
         """AC-1 (ADR-0045): Create(VulnerabilityCase) carries context=case_uri.
 
         CP-05-003 requires context = case URI for inbox deferral routing.  The
@@ -613,7 +634,7 @@ class TestEmitCreateVulnerabilityCaseNode:
         )
 
     @pytest.mark.spec("ARCH-20-001")
-    def test_the_create_is_the_ports_rendering(self):
+    def test_the_create_is_the_ports_rendering(self) -> None:
         """The queued body is the port's AS2 rendering, not a core dump.
 
         ``@context`` comes only from a by-alias dump of a ``CoreObject``, and the
@@ -671,21 +692,21 @@ class TestEmitCreateVulnerabilityCaseNode:
         assert status == py_trees.common.Status.SUCCESS
         assert _queued_create(dl)["to"] == [_VENDOR_URI]
 
-    def test_fails_when_case_id_missing(self):
+    def test_fails_when_case_id_missing(self) -> None:
         """FAILURE returned when case_id is absent from blackboard."""
         dl = self._dl()
         status = self._run_node(dl, case_id=None)
         assert status == py_trees.common.Status.FAILURE
         assert dl.outbox_list() == []
 
-    def test_fails_when_accept_activity_id_missing(self):
+    def test_fails_when_accept_activity_id_missing(self) -> None:
         """FAILURE returned when accept_activity_id is absent from blackboard."""
         dl = self._dl()
         status = self._run_node(dl, accept_id=None)
         assert status == py_trees.common.Status.FAILURE
         assert dl.outbox_list() == []
 
-    def test_fails_when_the_create_cannot_be_built(self):
+    def test_fails_when_the_create_cannot_be_built(self) -> None:
         """FAILURE returned when the adapter refuses the prepared Create."""
         dl = self._dl()
         with patch.object(
@@ -697,21 +718,21 @@ class TestEmitCreateVulnerabilityCaseNode:
         assert status == py_trees.common.Status.FAILURE
         assert dl.outbox_list() == []
 
-    def test_fails_when_the_case_is_not_stored(self):
+    def test_fails_when_the_case_is_not_stored(self) -> None:
         """The CaseActor created the case upstream, so a missing one fails
         the node rather than being skipped (ADR-0087)."""
         dl = self._dl()
         assert self._run_node(dl, seed=False) == py_trees.common.Status.FAILURE
         assert dl.outbox_list() == []
 
-    def test_fails_without_a_trigger_activity_port(self):
+    def test_fails_without_a_trigger_activity_port(self) -> None:
         """With no port to build the Create through, nothing is queued."""
         dl = self._dl()
         status = self._run_node(dl, with_factory=False)
         assert status == py_trees.common.Status.FAILURE
         assert dl.outbox_list() == []
 
-    def test_fails_when_the_outbox_refuses_the_create(self):
+    def test_fails_when_the_outbox_refuses_the_create(self) -> None:
         """An enqueue failure fails the node, so the creation act rolls
         back instead of committing an Accept with no Create (ADR-0146)."""
         dl = self._dl()
@@ -748,7 +769,9 @@ class _FailFirstCreateEmitter:
 class TestCreateCaseProposalReceivedBTCreateWiring:
     """End-to-end queueing and delivery of the Create via the full BT tree."""
 
-    def _make_event(self, make_payload):
+    def _make_event(
+        self, make_payload: MakePayload
+    ) -> CreateCaseProposalReceivedEvent:
         """Build a CreateCaseProposalReceivedEvent for the full tree."""
         from vultron.wire.as2.vocab.base.objects.activities.transitive import (
             as_Create,
@@ -764,7 +787,9 @@ class TestCreateCaseProposalReceivedBTCreateWiring:
         event = make_payload(activity)
         return event.model_copy(update={"receiving_actor_id": _CASE_ACTOR_URI})
 
-    def _execute(self, dl: SqliteDataLayer, make_payload) -> HandlerResult:
+    def _execute(
+        self, dl: SqliteDataLayer, make_payload: MakePayload
+    ) -> HandlerResult:
         from vultron.core.use_cases.received.case_proposal import (
             CreateCaseProposalReceivedUseCase,
         )
@@ -779,7 +804,9 @@ class TestCreateCaseProposalReceivedBTCreateWiring:
             )
         )
 
-    def test_full_success_queues_the_create(self, make_payload):
+    def test_full_success_queues_the_create(
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """The committed act leaves the Create in the durable outbox."""
         dl = SqliteDataLayer("sqlite:///:memory:", actor_id=_CASE_ACTOR_URI)
         self._execute(dl, make_payload)
@@ -790,8 +817,8 @@ class TestCreateCaseProposalReceivedBTCreateWiring:
     @pytest.mark.spec("OX-13-001")
     @pytest.mark.spec("CP-05-011")
     def test_a_failed_first_delivery_of_the_create_is_retried_by_the_outbox(
-        self, make_payload, monkeypatch
-    ):
+        self, make_payload: Callable[..., Any], monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         """AC-5 (#5013): after the commit the outbox, not a marker, retries.
 
         The creation act commits with the Create queued.  The first attempt
@@ -820,7 +847,9 @@ class TestCreateCaseProposalReceivedBTCreateWiring:
         assert dl.dead_letter_list() == []
 
     @pytest.mark.spec("CLP-07-013")
-    def test_a_failed_create_emit_rolls_back_the_accept(self, make_payload):
+    def test_a_failed_create_emit_rolls_back_the_accept(
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """A ``Create`` that cannot be queued leaves no ``Accept`` behind.
 
         The creation is one act (ADR-0146): the ``Accept`` and the case roll
@@ -849,12 +878,12 @@ _REPORTER_URI = "https://example.org/actors/reporter-01"
 
 
 def _make_full_event(
-    make_payload,
+    make_payload: MakePayload,
     *,
     report_id: str | None = _REPORT_URI,
     actor: str | CoreActor | None = None,
     proposer_case_roles: list | None = None,
-):
+) -> CreateCaseProposalReceivedEvent:
     """Build a CreateCaseProposalReceivedEvent with an optional report URI.
 
     ``actor`` is the Create's ``actor``: the proposing actor's full profile
@@ -921,9 +950,9 @@ def _seed_report(dl: SqliteDataLayer) -> None:
 
 
 def _run_full_bt(
-    make_payload,
+    make_payload: MakePayload,
     dl: SqliteDataLayer,
-    actor_config=None,
+    actor_config: ActorConfig | None = None,
     *,
     actor: str | CoreActor | None = None,
     proposer_case_roles: list | None = None,
@@ -976,7 +1005,9 @@ class TestADR0041OwnerParticipant:
     ``CreateCaseOwnerParticipant`` composite that formerly carried the marker.
     """
 
-    def test_owner_participant_created(self, make_payload):
+    def test_owner_participant_created(
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         from vultron.core.models.case import VulnerabilityCase
 
         dl = SqliteDataLayer(
@@ -995,7 +1026,9 @@ class TestADR0041OwnerParticipant:
             "The report receiver must be in actor_participant_index as CASE_OWNER (AC-1)"
         )
 
-    def test_owner_participant_rm_received(self, make_payload):
+    def test_owner_participant_rm_received(
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         from vultron.core.models.case import VulnerabilityCase
         from vultron.core.states.rm import RM
 
@@ -1022,7 +1055,9 @@ class TestADR0041OwnerParticipant:
             f"Owner must be at RM.RECEIVED, got {rm_state}"
         )
 
-    def test_owner_has_case_owner_role(self, make_payload):
+    def test_owner_has_case_owner_role(
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         from vultron.core.models.case import VulnerabilityCase
         from vultron.enums.roles import CVDRole
 
@@ -1048,7 +1083,7 @@ class TestADR0041OwnerParticipant:
         )
 
 
-def _object_type(activity: Any) -> str | None:
+def _object_type(activity: object) -> str | None:
     """Return the ``type`` of *activity*'s object, inline dict or model."""
     obj = getattr(activity, "object_", None)
     if isinstance(obj, dict):
@@ -1057,7 +1092,7 @@ def _object_type(activity: Any) -> str | None:
 
 
 def _run_proposal_to_case(
-    make_payload,
+    make_payload: Callable[..., Any],
 ) -> tuple[SqliteDataLayer, VulnerabilityCase]:
     """Run the full proposal tree in the case actor's store; return the case."""
     dl = SqliteDataLayer("sqlite:///:memory:", actor_id=_CASE_ACTOR_URI)
@@ -1070,7 +1105,9 @@ def _run_proposal_to_case(
     return dl, case
 
 
-def _created_case_activity(dl: SqliteDataLayer) -> Any:
+def _created_case_activity(
+    dl: SqliteDataLayer,
+) -> as_TransitiveActivity | VultronActivity:
     """Return the one queued ``Create(VulnerabilityCase)``."""
     creates = []
     for activity_id in dl.outbox_list():
@@ -1093,16 +1130,16 @@ class TestCP09001CaseAttributedToOwner:
     """The CASE_MANAGER creates the case; the proposer owns it."""
 
     def test_stored_case_is_attributed_to_the_proposing_actor(
-        self, make_payload
-    ):
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         _, case = _run_proposal_to_case(make_payload)
         assert case.attributed_to == _VENDOR_URI
         assert case.attributed_to != _CASE_ACTOR_URI
 
     @pytest.mark.spec("CM-02-017")
     def test_owner_field_and_case_owner_participant_name_the_same_actor(
-        self, make_payload
-    ):
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         from vultron.core.models.case_participant import CaseParticipant
         from vultron.enums.roles import CVDRole
 
@@ -1113,8 +1150,8 @@ class TestCP09001CaseAttributedToOwner:
 
     @pytest.mark.spec("CP-09-006")
     def test_the_create_carries_the_participants_written_before_it(
-        self, make_payload
-    ):
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """The participant records exist before the Create is emitted.
 
         The sealed Create carries the case as stored when it was queued, so
@@ -1127,8 +1164,8 @@ class TestCP09001CaseAttributedToOwner:
 
     @pytest.mark.spec("CP-09-011")
     def test_create_is_by_the_case_manager_about_an_owner_attributed_case(
-        self, make_payload
-    ):
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """AS2 carries authorship on the activity, ownership on the object."""
         dl, _case = _run_proposal_to_case(make_payload)
         create = _created_case_activity(dl)
@@ -1152,7 +1189,9 @@ class TestCLP08002GenesisHashAnchoredToTheOwner:
     itself, and the owner's replica keeps that hash rather than redoing it.
     """
 
-    def test_proposal_path_hash_is_anchored_to_the_owner(self, make_payload):
+    def test_proposal_path_hash_is_anchored_to_the_owner(
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         from vultron.core.models.case_ledger import compute_genesis_hash
 
         _, case = _run_proposal_to_case(make_payload)
@@ -1168,7 +1207,9 @@ class TestCLP08002GenesisHashAnchoredToTheOwner:
             owner_actor_id=_CASE_ACTOR_URI,
         )
 
-    def test_self_created_and_proposal_created_cases_agree(self, make_payload):
+    def test_self_created_and_proposal_created_cases_agree(
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """Same ``(case_id, created_at, owner)``, same hash, either creator."""
         _, case = _run_proposal_to_case(make_payload)
         self_created = make(
@@ -1181,8 +1222,8 @@ class TestCLP08002GenesisHashAnchoredToTheOwner:
 
     @pytest.mark.parametrize("tamper", [False, True])
     def test_owner_replica_carries_the_sender_hash_unchanged(
-        self, make_payload, tamper
-    ):
+        self, make_payload: Callable[..., Any], tamper: bool
+    ) -> None:
         """The replica built from ``Create(VulnerabilityCase)`` is not rehashed.
 
         With ``tamper`` the sent hash is one the receiver would never derive
@@ -1223,8 +1264,8 @@ class TestCLP08002GenesisHashAnchoredToTheOwner:
 @pytest.mark.spec("CM-21-002")
 @pytest.mark.spec("CM-21-003")
 def test_ownership_transfer_moves_the_owner_of_a_proposal_created_case(
-    make_payload,
-):
+    make_payload: Callable[..., Any],
+) -> None:
     """A transfer rewrites ``attributed_to`` and moves CASE_OWNER with it.
 
     It strips CASE_OWNER from whoever ``attributed_to`` names, so the
@@ -1275,7 +1316,7 @@ def test_ownership_transfer_moves_the_owner_of_a_proposal_created_case(
 
 
 def _proposed_case_with_open_revision(
-    make_payload,
+    make_payload: Callable[..., Any],
 ) -> tuple[SqliteDataLayer, VulnerabilityCase, str]:
     """A case the CASE_MANAGER created from a proposal, with a revision open.
 
@@ -1315,8 +1356,8 @@ class TestOwnerChecksOnACaseTheCaseActorCreated:
     """
 
     def test_owner_activating_a_revision_records_the_owners_agreement(
-        self, make_payload
-    ):
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """activation.py, and pec_activation.py's owner agreement (ADR-0122)."""
         from vultron.core.services.embargo_lifecycle import EmbargoLifecycle
 
@@ -1335,7 +1376,9 @@ class TestOwnerChecksOnACaseTheCaseActorCreated:
         assert isinstance(owner, CaseParticipant)
         assert owner.is_signatory(revision_id)
 
-    def test_case_actor_accepting_a_revision_only_consents(self, make_payload):
+    def test_case_actor_accepting_a_revision_only_consents(
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         from vultron.core.services.embargo_lifecycle import EmbargoLifecycle
 
         dl, case, revision_id = _proposed_case_with_open_revision(make_payload)
@@ -1355,8 +1398,8 @@ class TestOwnerChecksOnACaseTheCaseActorCreated:
         [(_VENDOR_URI, "FAILURE"), (_CASE_ACTOR_URI, "SUCCESS")],
     )
     def test_only_the_owners_decline_blocks_its_activation(
-        self, make_payload, decliner, expected
-    ):
+        self, make_payload: Callable[..., Any], decliner: str, expected: str
+    ) -> None:
         """The owner's own decline blocks its activation; the case actor's not.
 
         An owner that declined accepts the invitation first, then activates
@@ -1364,6 +1407,8 @@ class TestOwnerChecksOnACaseTheCaseActorCreated:
         participant's answer and refuses nothing.
         """
         from test.core.behaviors.bt_harness import BTTestScenario
+        from vultron.core.behaviors.act_key_scope import with_act_keys
+        from vultron.core.behaviors.act_keys import CASE_ID, EMBARGO_ID
         from vultron.core.behaviors.embargo.nodes import (
             OwnerMayActivateEmbargoNode,
         )
@@ -1386,8 +1431,9 @@ class TestOwnerChecksOnACaseTheCaseActorCreated:
         scenario = BTTestScenario(actor_id=_CASE_ACTOR_URI, dl=dl)
 
         result = scenario.run(
-            OwnerMayActivateEmbargoNode(
-                case_id=case.id_, embargo_id=revision_id
+            with_act_keys(
+                OwnerMayActivateEmbargoNode(),
+                {CASE_ID: case.id_, EMBARGO_ID: revision_id},
             )
         )
 
@@ -1398,8 +1444,8 @@ class TestOwnerChecksOnACaseTheCaseActorCreated:
         [(_VENDOR_URI, "SUCCESS"), (_CASE_ACTOR_URI, "FAILURE")],
     )
     def test_only_the_owner_may_decide_a_revision(
-        self, make_payload, sender, expected
-    ):
+        self, make_payload: Callable[..., Any], sender: str, expected: str
+    ) -> None:
         """The owner-decision trees' sender guard admits the CASE_OWNER only."""
         from test.core.behaviors.bt_harness import BTTestScenario
         from vultron.core.behaviors.sender_entitlement import (
@@ -1444,7 +1490,9 @@ class TestOwnerRolesComeFromTheProposal:
         _seed_report(dl)
         return dl
 
-    def test_vendor_proposal_yields_vendor_role(self, make_payload):
+    def test_vendor_proposal_yields_vendor_role(
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         from vultron.enums.roles import CVDRole
 
         dl = self._dl()
@@ -1455,8 +1503,8 @@ class TestOwnerRolesComeFromTheProposal:
         assert CVDRole.VENDOR in roles
 
     def test_coordinator_proposal_does_not_yield_vendor_role(
-        self, make_payload
-    ):
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         from vultron.enums.roles import CVDRole
 
         dl = self._dl()
@@ -1471,7 +1519,9 @@ class TestOwnerRolesComeFromTheProposal:
             f"a coordinator must not be labelled VENDOR, got {roles}"
         )
 
-    def test_case_actor_config_does_not_supply_owner_roles(self, make_payload):
+    def test_case_actor_config_does_not_supply_owner_roles(
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """The CaseActor's own configuration says nothing about the proposer."""
         from vultron.config.actor import ActorConfig
         from vultron.enums.roles import CVDRole
@@ -1490,7 +1540,9 @@ class TestOwnerRolesComeFromTheProposal:
         )
         assert CVDRole.COORDINATOR in roles
 
-    def test_no_stated_roles_yields_case_owner_only(self, make_payload):
+    def test_no_stated_roles_yields_case_owner_only(
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         from vultron.enums.roles import CVDRole
 
         dl = self._dl()
@@ -1506,7 +1558,9 @@ class TestOwnerRolesComeFromTheProposal:
 class TestADR0041ReporterParticipant:
     """ADR-0041 AC-2: reporter added as REPORTER at RM.ACCEPTED."""
 
-    def test_reporter_participant_created(self, make_payload):
+    def test_reporter_participant_created(
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         from vultron.core.models.case import VulnerabilityCase
 
         dl = SqliteDataLayer(
@@ -1526,7 +1580,9 @@ class TestADR0041ReporterParticipant:
 
     @pytest.mark.spec("CM-14-012")
     @pytest.mark.spec("CBT-01-018")
-    def test_reporter_participant_rm_accepted(self, make_payload):
+    def test_reporter_participant_rm_accepted(
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         from vultron.core.models.case import VulnerabilityCase
         from vultron.core.models.case_participant import CaseParticipant
         from vultron.core.states.rm import RM
@@ -1559,7 +1615,9 @@ class TestADR0041ReporterParticipant:
             "Reporter must carry the REPORTER role (CM-14-012)"
         )
 
-    def test_no_reporter_when_report_absent(self, make_payload):
+    def test_no_reporter_when_report_absent(
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """AC-2 graceful degradation: no reporter if report not in DataLayer."""
         from vultron.core.models.case import VulnerabilityCase
 
@@ -1582,7 +1640,9 @@ class TestADR0041ReporterParticipant:
 class TestADR0041EmbargoInit:
     """ADR-0041 AC-3: default embargo initialized."""
 
-    def test_active_embargo_set(self, make_payload):
+    def test_active_embargo_set(
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         from vultron.core.models.case import VulnerabilityCase
 
         dl = SqliteDataLayer(
@@ -1600,7 +1660,9 @@ class TestADR0041EmbargoInit:
             "Case must have an active embargo after initialization (AC-3)"
         )
 
-    def test_embargo_event_stored(self, make_payload):
+    def test_embargo_event_stored(
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         from vultron.core.models.case import VulnerabilityCase
         from vultron.core.models.embargo_event import EmbargoEvent
 
@@ -1625,8 +1687,8 @@ class TestADR0041EmbargoInit:
 
     @pytest.mark.spec("EP-04-005")
     def test_configured_protocol_default_sets_the_embargo_end(
-        self, make_payload
-    ):
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """The tree hands ``actor_config`` to the embargo subtree (EP-04-005)."""
         from datetime import datetime, timedelta
 
@@ -1664,8 +1726,8 @@ class TestADR0041EmbargoInit:
     @pytest.mark.spec("CP-01-016")
     @pytest.mark.spec("EP-04-001")
     def test_inline_actor_profile_policy_is_the_actor_default(
-        self, make_payload
-    ):
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """The inline ``actor`` profile's policy is the actor default (CP-01-009).
 
         The proposing actor's profile travels inline as the Create's ``actor``,
@@ -1726,8 +1788,8 @@ class TestADR0041EmbargoInit:
     @pytest.mark.spec("CP-01-018")
     @pytest.mark.spec("AKM-05-015")
     def test_a_profile_named_by_reference_and_not_fetched_is_refused(
-        self, make_payload
-    ):
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """A profile id still on the event at dispatch is a fetch that failed:
         no actor default can be read, so the proposal is refused and no case
         is created."""
@@ -1744,8 +1806,8 @@ class TestADR0041EmbargoInit:
     @pytest.mark.spec("CP-01-016")
     @pytest.mark.spec("PCR-01-004")
     def test_a_policy_in_the_case_managers_store_is_not_the_actor_default(
-        self, make_payload
-    ):
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """A record of the owner's profile in the CASE_MANAGER's own store —
         with a policy the inline profile does not carry — is never read."""
         from vultron.config.actor import ActorConfig
@@ -1779,8 +1841,8 @@ class TestADR0041EmbargoInit:
 
     @pytest.mark.spec("CP-01-017")
     def test_a_policy_on_one_proposal_is_not_the_default_for_the_next(
-        self, make_payload
-    ):
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """Three proposals from the same vendor carry different policies: each
         case takes its own proposal's policy — the shorter earlier one does
         not win for the longer later one, and the last, with none, takes the
@@ -1869,15 +1931,15 @@ class TestADR0041EmbargoInit:
     @pytest.mark.spec("EP-04-008")
     @pytest.mark.spec("EP-04-020")
     def test_ineligible_case_is_created_without_an_embargo(
-        self, make_payload, monkeypatch
-    ):
+        self, make_payload: Callable[..., Any], monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         """P/X/A refusal: case created at EM.NONE, no embargo, tree succeeds."""
         from vultron.core.models.case import VulnerabilityCase
         from vultron.core.services.embargo_lifecycle import EmbargoLifecycle
         from vultron.core.states.em import EM
         from vultron.errors import VultronInvalidStateTransitionError
 
-        def _pxa_set(self, **_):
+        def _pxa_set(self: EmbargoLifecycle, **_: object) -> Never:
             raise VultronInvalidStateTransitionError("P/X/A is set")
 
         monkeypatch.setattr(
@@ -1893,7 +1955,9 @@ class TestADR0041EmbargoInit:
         assert case.current_status.em.state == EM.NONE
         assert list(dl.list_objects("EmbargoEvent")) == []
 
-    def test_vendor_owner_seeded_as_signatory(self, make_payload):
+    def test_vendor_owner_seeded_as_signatory(
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """CM-13: vendor (CASE_OWNER) is a signatory of the active embargo.
 
         ``InitializeDefaultEmbargoNode``'s ``InitializeCreationEmbargoNode``
@@ -1931,7 +1995,12 @@ class TestADR0041EmbargoInit:
 class TestCM14005ReporterSignatory:
     """CM-14-005: reporter seeded as embargo signatory at case initialization."""
 
-    def _get_reporter_participant(self, dl):
+    def _get_reporter_participant(
+        self, dl: SqliteDataLayer
+    ) -> (
+        tuple[None, VulnerabilityCase]
+        | tuple[CaseParticipant, VulnerabilityCase]
+    ):
         from vultron.core.models.case import VulnerabilityCase
         from vultron.core.models.case_participant import CaseParticipant
 
@@ -1947,7 +2016,9 @@ class TestCM14005ReporterSignatory:
         return participant, case
 
     @pytest.mark.spec("CM-14-012")
-    def test_reporter_seeded_as_signatory(self, make_payload):
+    def test_reporter_seeded_as_signatory(
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """AC-1: reporter is a signatory after initialization."""
 
         dl = SqliteDataLayer(
@@ -1965,7 +2036,9 @@ class TestCM14005ReporterSignatory:
             f" {participant.embargo_consents!r}"
         )
 
-    def test_reporter_has_agreed_row_for_active_embargo(self, make_payload):
+    def test_reporter_has_agreed_row_for_active_embargo(
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """AC-2: reporter holds an AGREED row for the active embargo."""
         from vultron.core.states.participant_embargo_consent import (
             EmbargoConsentState,
@@ -1989,7 +2062,7 @@ class TestCM14005ReporterSignatory:
             " (CM-14-005 AC-2)"
         )
 
-    def test_no_active_embargo_reporter_gets_no_consent_row(self):
+    def test_no_active_embargo_reporter_gets_no_consent_row(self) -> None:
         """AC-3: SeedReporterSignatoryNode no-ops gracefully when no active embargo."""
         from vultron.core.behaviors.case.nodes import (
             SeedReporterSignatoryNode,
@@ -2053,8 +2126,8 @@ class TestCM14005ReporterSignatory:
     @pytest.mark.spec("CLP-07-013")
     @pytest.mark.spec("CM-18-007")
     def test_reporter_creation_entry_carries_rows_not_status_consent(
-        self, make_payload
-    ):
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """AC-4: the reporter's record carries its rows; its status, none.
 
         The reporter's ``add_case_participant_to_case`` entry carries the record
@@ -2077,8 +2150,8 @@ class TestCM14005ReporterSignatory:
         _assert_entry_carries_rows_not_status_consent(entry, participant)
 
     def test_no_report_reporter_seeding_does_not_fail_sequence(
-        self, make_payload
-    ):
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """Reporter seeding skips gracefully when report is absent."""
         from vultron.core.models.case import VulnerabilityCase
 
@@ -2102,8 +2175,8 @@ class TestADR0041LedgerEntries:
 
     @pytest.mark.spec("CLP-07-013")
     def test_commits_the_creation_sequence_the_trigger_commits(
-        self, make_payload
-    ):
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """The proposal path's entries follow the one creation rule (#4440).
 
         ``creation_entry_sequence`` reads the sequence off the resulting case
@@ -2135,7 +2208,9 @@ class TestADR0041LedgerEntries:
 
     @pytest.mark.spec("RF-08-005")
     @pytest.mark.spec("CM-24-023")
-    def test_each_creation_record_names_the_create(self, make_payload):
+    def test_each_creation_record_names_the_create(
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """The case's ``Create`` causes every opening record, so each names it,
         its immediate cause, not the proposal that caused the ``Create``
         (RF-08-005, ADR-0204); a report's ``Add`` names the report's Offer
@@ -2173,7 +2248,9 @@ class TestADR0041LedgerEntries:
         assert set(named.values()) == {genesis.payload_snapshot["id"]}
         assert genesis.payload_snapshot["id"] != event.activity_id
 
-    def test_create_case_ledger_entry_present(self, make_payload):
+    def test_create_case_ledger_entry_present(
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         from vultron.core.models.case import VulnerabilityCase
 
         dl = SqliteDataLayer(
@@ -2209,7 +2286,9 @@ class TestADR0041LedgerEntries:
                 f"create_case actor must be CaseActor, got {snapshot.get('actor')}"
             )
 
-    def test_add_report_to_case_entry_present(self, make_payload):
+    def test_add_report_to_case_entry_present(
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """add_report_to_case ledger entry must be committed with actor=CaseActor (AC-4)."""
         dl = SqliteDataLayer(
             "sqlite:///:memory:",
@@ -2238,7 +2317,9 @@ class TestADR0041LedgerEntries:
                 f"add_report_to_case actor must be CaseActor, got {snapshot.get('actor')}"
             )
 
-    def test_add_participant_status_entries_present(self, make_payload):
+    def test_add_participant_status_entries_present(
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """The CASE_MANAGER's later RM statuses are status entries (CM-23-007)."""
         dl = SqliteDataLayer(
             "sqlite:///:memory:",
@@ -2254,7 +2335,9 @@ class TestADR0041LedgerEntries:
         )
 
     @pytest.mark.spec("SIG-05-005")
-    def test_add_case_status_is_signed_by_the_case_actor(self, make_payload):
+    def test_add_case_status_is_signed_by_the_case_actor(
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """The genesis add_case_status_to_case names its signer as actor.
 
         The CaseActor builds and signs the record, so it is the ``actor``;
@@ -2286,7 +2369,9 @@ class TestCM18007InitLedgerEntries:
 
     @pytest.mark.spec("CLP-07-013")
     @pytest.mark.spec("CM-23-007")
-    def test_exactly_one_creation_entry_per_participant(self, make_payload):
+    def test_exactly_one_creation_entry_per_participant(
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """Each seated record is created once; only the CaseActor moves on.
 
         One ``add_case_participant_to_case`` entry per record, in roster order
@@ -2328,8 +2413,8 @@ class TestCM18007InitLedgerEntries:
     @pytest.mark.spec("CLP-07-013")
     @pytest.mark.spec("CM-18-007")
     def test_vendor_case_owner_creation_entry_carries_its_rows(
-        self, make_payload
-    ):
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """The vendor (CASE_OWNER) record is created in the ledger with its
         signatory row (CM-14-003, CM-18-007), and no status it carries has a
         consent key: consent is per-embargo on the record (ADR-0122)."""
@@ -2354,7 +2439,9 @@ class TestCM18007InitLedgerEntries:
 class TestADR0041InlineParticipantsPayload:
     """ADR-0041 AC-5: Create(VulnerabilityCase) embeds inline participant objects."""
 
-    def test_create_payload_has_inline_participants(self, make_payload):
+    def test_create_payload_has_inline_participants(
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """The queued Create must embed participants as objects, not IDs."""
         from vultron.core.use_cases.received.case_proposal import (
             CreateCaseProposalReceivedUseCase,
@@ -2394,7 +2481,9 @@ class TestADR0041InlineParticipantsPayload:
                 f"caseParticipants entries must be inline dicts, got {type(p).__name__!r}"
             )
 
-    def test_vendor_participant_inline_in_payload(self, make_payload):
+    def test_vendor_participant_inline_in_payload(
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """Vendor participant must appear as inline object in Create payload."""
         from vultron.core.use_cases.received.case_proposal import (
             CreateCaseProposalReceivedUseCase,
@@ -2444,8 +2533,8 @@ class TestADR0041Idempotency:
     """
 
     def test_duplicate_proposal_no_duplicate_participants_or_entries(
-        self, make_payload
-    ):
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         dl = SqliteDataLayer(
             "sqlite:///:memory:",
             actor_id=_CASE_ACTOR_URI,
@@ -2498,8 +2587,8 @@ class TestADR0041Idempotency:
         )
 
     def test_idempotent_even_when_the_clock_moves_between_deliveries(
-        self, make_payload, monkeypatch
-    ):
+        self, make_payload: Callable[..., Any], monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         """The same guarantee, with the timing coincidence removed.
 
         The test above does not pin the clock.  ``as_Base`` stamps
@@ -2600,8 +2689,8 @@ class TestARedeliveryAnnouncesTheCaseOnce:
     @pytest.mark.spec("CP-05-005")
     @pytest.mark.spec("CP-05-006")
     def test_a_redelivery_after_a_late_failure_announces_the_case_once(
-        self, make_payload, monkeypatch
-    ):
+        self, make_payload: Callable[..., Any], monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         from py_trees.common import Status
 
         from vultron.core.behaviors.case.nodes import (
@@ -2630,8 +2719,8 @@ class TestARedeliveryAnnouncesTheCaseOnce:
 
     @pytest.mark.spec("CP-05-006")
     def test_a_redelivered_proposal_queues_no_second_create(
-        self, make_payload
-    ):
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         dl = SqliteDataLayer("sqlite:///:memory:", actor_id=_CASE_ACTOR_URI)
         _seed_report(dl)
         _run_full_bt(make_payload, dl)
@@ -2646,8 +2735,8 @@ class TestARedeliveryAnnouncesTheCaseOnce:
     @pytest.mark.spec("CP-05-006")
     @pytest.mark.spec("CP-05-012")
     def test_a_redelivered_proposal_resends_the_same_accept(
-        self, make_payload
-    ):
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         dl = SqliteDataLayer("sqlite:///:memory:", actor_id=_CASE_ACTOR_URI)
         _seed_report(dl)
         _run_full_bt(make_payload, dl)
@@ -2668,7 +2757,11 @@ class TestADR0041GenesisCommitFailure:
     """The genesis create_case commit failure must not be masked."""
 
     @staticmethod
-    def _case_with_no_entries(make_payload, dl, monkeypatch):
+    def _case_with_no_entries(
+        make_payload: Callable[..., Any],
+        dl: SqliteDataLayer,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> VulnerabilityCase:
         """Run the tree with the creation commit skipped; return the case.
 
         Every record is written and nothing is committed, so the commit node
@@ -2693,8 +2786,8 @@ class TestADR0041GenesisCommitFailure:
         return case
 
     def test_genesis_create_case_failure_aborts(
-        self, make_payload, monkeypatch
-    ):
+        self, make_payload: Callable[..., Any], monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         """A failed genesis create_case commit returns FAILURE (not SUCCESS).
 
         The genesis entry is the root of the CaseActor's hash chain; a
@@ -2748,8 +2841,12 @@ class TestADR0041GenesisCommitFailure:
         ],
     )
     def test_a_genesis_with_no_sealed_create_fails(
-        self, make_payload, monkeypatch, create_id, reason
-    ):
+        self,
+        make_payload: Callable[..., Any],
+        monkeypatch: pytest.MonkeyPatch,
+        create_id: str | None,
+        reason: str,
+    ) -> None:
         """No genesis entry is committed from a Create that is not there.
 
         The genesis entry is the built ``Create(VulnerabilityCase)`` itself
@@ -2782,8 +2879,8 @@ class TestADR0041GenesisCommitFailure:
 
     @pytest.mark.spec("CLP-07-013")
     def test_a_failed_later_entry_fails_and_stops_the_sequence(
-        self, make_payload, monkeypatch
-    ):
+        self, make_payload: Callable[..., Any], monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         """After genesis every entry is required too (#4442).
 
         The first entry that fails to commit stops the sequence, so no later
@@ -2821,8 +2918,8 @@ class TestADR0041GenesisCommitFailure:
     @pytest.mark.spec("CP-09-009")
     @pytest.mark.spec("CM-14-007")
     def test_each_creation_entry_that_fails_leaves_nothing_of_the_case(
-        self, make_payload, monkeypatch
-    ):
+        self, make_payload: Callable[..., Any], monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         """AC-1, AC-3: no record of the case outlives a failed entry (#4442).
 
         Each creation entry in turn is made to fail, genesis first.  The
@@ -2865,8 +2962,8 @@ class TestADR0041GenesisCommitFailure:
     @pytest.mark.spec("CLP-07-013")
     @pytest.mark.spec("CP-05-008")
     def test_a_redelivery_after_a_failed_later_entry_creates_the_case(
-        self, make_payload, monkeypatch
-    ):
+        self, make_payload: Callable[..., Any], monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         """A rolled-back creation leaves nothing to finish: redelivery redoes it.
 
         The ledger then holds the sequence an uninterrupted creation commits.
@@ -2900,8 +2997,8 @@ class TestADR0041GenesisCommitFailure:
 
     @pytest.mark.spec("CLP-07-013")
     def test_a_seated_record_missing_from_the_store_stops_the_sequence(
-        self, make_payload, monkeypatch
-    ):
+        self, make_payload: Callable[..., Any], monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         """A record the case seats but the store lacks has no entry to carry it.
 
         No replica could learn of it, so the creation entries stop there and
@@ -2924,7 +3021,7 @@ class TestADR0041GenesisCommitFailure:
         # only thing that can stop it is the missing record.
         attempted: list[str] = []
 
-        def _accept(*_args, **kwargs):
+        def _accept(*_args: object, **kwargs: Any) -> Behaviour:
             attempted.append(kwargs["semantic_type"])
             return py_trees.behaviours.Success(name="AcceptedCommit")
 
@@ -2938,13 +3035,15 @@ class TestADR0041GenesisCommitFailure:
         node._case_id_bb = case.id_
         node._create_activity_id_bb = _CREATE_ID
         # Updated by hand, outside a tree run: the act's instant is stated here.
-        node._require_act_instant = authored_at  # type: ignore[method-assign]
+        node._require_act_instant = authored_at
 
         assert node.update() == Status.FAILURE
         assert missing in node.feedback_message
         assert "add_case_participant_to_case" not in attempted
 
-    def test_case_not_found_is_best_effort_success(self, make_payload):
+    def test_case_not_found_is_best_effort_success(
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """case-not-found in the ledger node is best-effort SUCCESS."""
         from py_trees.common import Status
 
@@ -2976,7 +3075,9 @@ class TestCaseActorRMLifecycleBootstrap:
     """CM-23-005/007: CaseActor emits 3 bootstrap ParticipantStatus records."""
 
     @pytest.mark.spec("CM-02-014")
-    def test_bootstrap_statuses_created_on_case_init(self, make_payload):
+    def test_bootstrap_statuses_created_on_case_init(
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """Three bootstrap ParticipantStatus records exist after initialization.
 
         CM-23-005: CaseActor MUST track its own RM lifecycle via a
@@ -3033,7 +3134,9 @@ class TestCaseActorRMLifecycleBootstrap:
 
     @pytest.mark.spec("CM-23-007")
     @pytest.mark.spec("CLP-07-013")
-    def test_bootstrap_statuses_produce_ledger_entries(self, make_payload):
+    def test_bootstrap_statuses_produce_ledger_entries(
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """Three RM transitions are represented in the canonical ledger.
 
         CM-23-007: the CaseActor's RM.RECEIVED, RM.VALID and RM.ACCEPTED are
@@ -3076,7 +3179,9 @@ class TestCaseActorRMLifecycleBootstrap:
             " (CM-23-007)"
         )
 
-    def test_bootstrap_statuses_idempotent_on_duplicate(self, make_payload):
+    def test_bootstrap_statuses_idempotent_on_duplicate(
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """Duplicate proposal does not add extra CaseActor statuses.
 
         The idempotency guard in AddCaseActorParticipantNode returns SUCCESS
@@ -3135,7 +3240,9 @@ class TestCaseActorRMLifecycleBootstrap:
 class TestAllParticipantsRMClosedIncludesCaseActor:
     """ADR-0051: CASE_MANAGER skip removed; CaseActor RM.CLOSED is required."""
 
-    def _make_case_with_participants(self, dl):
+    def _make_case_with_participants(
+        self, dl: SqliteDataLayer
+    ) -> VulnerabilityCase:
         """Seed a case with vendor (CASE_OWNER) and case-actor (CASE_MANAGER)."""
         from vultron.core.models.case import VulnerabilityCase
         from vultron.core.models.case_participant import CaseParticipant
@@ -3144,7 +3251,7 @@ class TestAllParticipantsRMClosedIncludesCaseActor:
         from vultron.core.states.rm import RM
         from vultron.enums.roles import CVDRole
 
-        def _mk_ps(actor_uri, rm_state):
+        def _mk_ps(actor_uri: str, rm_state: RM) -> ParticipantStatus:
             ps = make(
                 ParticipantStatus,
                 context=_CASE_URI,
@@ -3187,7 +3294,7 @@ class TestAllParticipantsRMClosedIncludesCaseActor:
         dl.save(case)
         return case
 
-    def test_returns_failure_when_case_actor_not_closed(self):
+    def test_returns_failure_when_case_actor_not_closed(self) -> None:
         """FAILURE when CaseActor is at RM.ACCEPTED, not RM.CLOSED.
 
         ADR-0051: the CASE_MANAGER skip was removed so that the CaseActor's
@@ -3216,7 +3323,9 @@ class TestAllParticipantsRMClosedIncludesCaseActor:
             " not yet at RM.CLOSED (ADR-0051 — CASE_MANAGER skip removed)"
         )
 
-    def test_returns_success_when_all_including_case_actor_closed(self):
+    def test_returns_success_when_all_including_case_actor_closed(
+        self,
+    ) -> None:
         """SUCCESS when every participant (including CaseActor) is RM.CLOSED."""
         from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
         from vultron.core.behaviors.status.nodes.conditions import (
@@ -3287,20 +3396,22 @@ class TestCreateCaseProposalReceivedBTCaseActorRecords:
     """
 
     @pytest.fixture
-    def vendor_dl(self):
+    def vendor_dl(self) -> Iterator[SqliteDataLayer]:
         """The vendor's own store — must stay empty of the case actor's writes."""
         dl = SqliteDataLayer("sqlite:///:memory:", actor_id=_VENDOR_URI)
         yield dl
         dl.close()
 
-    def _run(self, make_payload, case_actor_dl):
+    def _run(
+        self, make_payload: MakePayload, case_actor_dl: SqliteDataLayer
+    ) -> None:
         """Run the full BT against *case_actor_dl*; seed report there too."""
         _seed_report(case_actor_dl)
         _run_full_bt(make_payload, case_actor_dl)
 
     def test_vulnerability_case_not_visible_to_vendor(
-        self, make_payload, vendor_dl
-    ):
+        self, make_payload: Callable[..., Any], vendor_dl: SqliteDataLayer
+    ) -> None:
         """VulnerabilityCase is written to the case actor's store only (AC-1)."""
         case_actor_dl = SqliteDataLayer(
             "sqlite:///:memory:",
@@ -3322,8 +3433,8 @@ class TestCreateCaseProposalReceivedBTCaseActorRecords:
         )
 
     def test_case_participants_not_visible_to_vendor(
-        self, make_payload, vendor_dl
-    ):
+        self, make_payload: Callable[..., Any], vendor_dl: SqliteDataLayer
+    ) -> None:
         """CaseParticipant records land in the case actor's store only."""
         case_actor_dl = SqliteDataLayer(
             "sqlite:///:memory:",
@@ -3346,8 +3457,8 @@ class TestCreateCaseProposalReceivedBTCaseActorRecords:
         )
 
     def test_ledger_entries_not_visible_to_vendor(
-        self, make_payload, vendor_dl
-    ):
+        self, make_payload: Callable[..., Any], vendor_dl: SqliteDataLayer
+    ) -> None:
         """CaseLedgerEntry records land in the case actor's store only."""
         case_actor_dl = SqliteDataLayer(
             "sqlite:///:memory:",
@@ -3369,8 +3480,8 @@ class TestCreateCaseProposalReceivedBTCaseActorRecords:
         )
 
     def test_vendor_participant_index_lives_in_the_case_actor_store(
-        self, make_payload, vendor_dl
-    ):
+        self, make_payload: Callable[..., Any], vendor_dl: SqliteDataLayer
+    ) -> None:
         """The vendor is indexed on the case in the *case actor's* store.
 
         The sharpest guard of the four: a node that wrote the case to some other
@@ -3433,7 +3544,9 @@ def _proposal_with_inline_report() -> as_CaseProposal:
     )
 
 
-def test_store_proposal_report_keeps_the_reporter(caplog):
+def test_store_proposal_report_keeps_the_reporter(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
     """#2482: the report is stored *with* its ``attributed_to``.
 
     The reporter is the whole point of storing the report: three downstream
@@ -3488,7 +3601,9 @@ def test_store_proposal_report_keeps_the_reporter(caplog):
     assert stored.content == "the vulnerability the proposal is about"
 
 
-def test_store_proposal_report_falls_back_to_the_wire_dict(caplog):
+def test_store_proposal_report_falls_back_to_the_wire_dict(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
     """Without a pre-converted report the node still stores what it can.
 
     Paths that do not come through the received-side use case (replay, CLI)
@@ -3548,7 +3663,9 @@ class TestCaseActorIsOneParticipantDistinctFromTheOwner:
     that collapse would also merge two stores that must stay separate.
     """
 
-    def _bootstrap_case(self, make_payload):
+    def _bootstrap_case(
+        self, make_payload: Callable[..., Any]
+    ) -> VulnerabilityCase:
         from vultron.core.models.case import VulnerabilityCase
 
         dl = SqliteDataLayer(
@@ -3567,7 +3684,7 @@ class TestCaseActorIsOneParticipantDistinctFromTheOwner:
         self._dl = dl
         return cases[0]
 
-    def _managers(self, case) -> list[str]:
+    def _managers(self, case: VulnerabilityCase) -> list[str]:
         """Return the actor ids of the participants holding CASE_MANAGER."""
         from vultron.core.models.case_participant import CaseParticipant
         from vultron.enums.roles import CVDRole
@@ -3583,7 +3700,9 @@ class TestCaseActorIsOneParticipantDistinctFromTheOwner:
 
     @pytest.mark.spec("PCR-01-002")
     @pytest.mark.spec("CBT-01-014")
-    def test_exactly_one_participant_holds_case_manager(self, make_payload):
+    def test_exactly_one_participant_holds_case_manager(
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """CM-02-001, read as the role rather than as a ``Service`` record.
 
         Two managers would mean two actors each entitled to write the canonical
@@ -3593,7 +3712,9 @@ class TestCaseActorIsOneParticipantDistinctFromTheOwner:
         assert self._managers(case) == [_CASE_ACTOR_URI]
 
     @pytest.mark.spec("CBT-01-015")
-    def test_the_case_manager_also_holds_coordinator(self, make_payload):
+    def test_the_case_manager_also_holds_coordinator(
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """The participant holding CASE_MANAGER also carries COORDINATOR."""
         from vultron.core.models.case_participant import CaseParticipant
         from vultron.enums.roles import CVDRole
@@ -3605,7 +3726,9 @@ class TestCaseActorIsOneParticipantDistinctFromTheOwner:
         assert CVDRole.COORDINATOR in manager.roles
 
     @pytest.mark.spec("CBT-01-016")
-    def test_the_case_manager_is_not_the_case_owner(self, make_payload):
+    def test_the_case_manager_is_not_the_case_owner(
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """CM-02-019: when two actors enact the roles, their IDs are distinct.
 
         If these ever coincided, the CaseActor's replication to the owner would
@@ -3648,7 +3771,7 @@ class TestEP04SenderProposalAtCaseCreation:
     _ACTOR_DEFAULT = timedelta(days=30)
 
     @pytest.fixture(autouse=True)
-    def _inside_an_act(self):
+    def _inside_an_act(self) -> Iterator[None]:
         """The inbox handles each delivery inside an act (ADR-0176), and the
         Reporter's terms are measured from its instant."""
         from vultron.core.behaviors.bridge.act_instant import (
@@ -3664,13 +3787,13 @@ class TestEP04SenderProposalAtCaseCreation:
 
     def _event_with_terms(
         self,
-        make_payload,
+        make_payload: MakePayload,
         *,
         sender_days: int,
         terms_context: str = _REPORT_URI,
         proposal_id: str = _PROPOSAL_URI,
-        terms: Any = None,
-    ):
+        terms: EmbargoEvent | None = None,
+    ) -> tuple[Any, EmbargoEvent]:
         from datetime import datetime
 
         from vultron.core.models.embargo_event import EmbargoEvent
@@ -3741,12 +3864,12 @@ class TestEP04SenderProposalAtCaseCreation:
 
     def _execute(
         self,
-        make_payload,
+        make_payload: MakePayload,
         dl: SqliteDataLayer,
         *,
         sender_days: int,
-        **terms_kwargs,
-    ):
+        **terms_kwargs: Any,
+    ) -> EmbargoEvent:
         """Deliver the proposal with the sender's terms; return the terms."""
         from vultron.core.use_cases.received.case_proposal import (
             CreateCaseProposalReceivedUseCase,
@@ -3768,12 +3891,12 @@ class TestEP04SenderProposalAtCaseCreation:
 
     def _run(
         self,
-        make_payload,
+        make_payload: MakePayload,
         dl: SqliteDataLayer,
         *,
         sender_days: int,
-        **terms_kwargs,
-    ):
+        **terms_kwargs: Any,
+    ) -> tuple[VulnerabilityCase, EmbargoEvent]:
         terms = self._execute(
             make_payload, dl, sender_days=sender_days, **terms_kwargs
         )
@@ -3795,8 +3918,8 @@ class TestEP04SenderProposalAtCaseCreation:
     @pytest.mark.spec("EP-04-007")
     @pytest.mark.spec("EP-04-017")
     def test_a_lone_sender_proposal_becomes_the_active_embargo_about_the_case(
-        self, make_payload
-    ):
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """No actor default: the sender's terms win outright, at their stated
         length (shorter than nothing competes with, EP-04-007), and the event
         the Reporter sent is the case's embargo with its context rewritten."""
@@ -3818,8 +3941,8 @@ class TestEP04SenderProposalAtCaseCreation:
     @pytest.mark.spec("EP-04-003")
     @pytest.mark.spec("EP-04-016")
     def test_shorter_sender_proposal_wins_and_the_actor_default_is_a_revision(
-        self, make_payload
-    ):
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         from vultron.core.models.embargo_event import EmbargoEvent
 
         dl = self._store()
@@ -3840,8 +3963,8 @@ class TestEP04SenderProposalAtCaseCreation:
     @pytest.mark.spec("EP-04-003")
     @pytest.mark.spec("CP-09-001")
     def test_the_case_actors_own_policy_is_not_the_actor_default(
-        self, make_payload
-    ):
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """The CASE_MANAGER creates the case but its policy never competes.
 
         A five-day CaseActor policy would beat the sender's ten days; the
@@ -3874,8 +3997,8 @@ class TestEP04SenderProposalAtCaseCreation:
     @pytest.mark.spec("EP-04-004")
     @pytest.mark.spec("EP-04-016")
     def test_shorter_actor_default_wins_and_the_sender_proposal_is_a_revision(
-        self, make_payload
-    ):
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         from vultron.core.models.embargo_event import EmbargoEvent
 
         dl = self._store()
@@ -3982,8 +4105,8 @@ class TestEP04SenderProposalAtCaseCreation:
     @pytest.mark.spec("EP-04-026")
     @pytest.mark.spec("EP-04-027")
     def test_the_owners_losing_default_is_relayed_to_the_reporter(
-        self, make_payload
-    ):
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """The Reporter's shorter terms won: the CASE_MANAGER relays the
         owner's longer default to the Reporter on the owner's behalf, under
         the id derived from the case proposal (OX-06-002), commits it, and
@@ -4005,8 +4128,8 @@ class TestEP04SenderProposalAtCaseCreation:
     @pytest.mark.spec("EP-04-026")
     @pytest.mark.spec("EP-04-027")
     def test_the_reporters_losing_terms_are_relayed_to_the_owner(
-        self, make_payload
-    ):
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """The owner's shorter default won: the Reporter's longer terms go to
         the owner, attributed to the Reporter; the Reporter is not invited
         to its own proposal (EP-09-002)."""
@@ -4017,7 +4140,9 @@ class TestEP04SenderProposalAtCaseCreation:
         self._assert_relayed(dl, case, loser=_REPORTER_URI, winner=_VENDOR_URI)
 
     @pytest.mark.spec("EP-04-011")
-    def test_a_tie_relays_nothing(self, make_payload):
+    def test_a_tie_relays_nothing(
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """Equal terms leave nothing contested, so there is nothing to relay.
 
         The sender's remaining time is measured from the act's instant, so
@@ -4047,8 +4172,8 @@ class TestEP04SenderProposalAtCaseCreation:
 
     @pytest.mark.spec("EP-04-011")
     def test_a_failed_relay_is_an_internal_error_not_a_refusal(
-        self, make_payload, monkeypatch
-    ):
+        self, make_payload: Callable[..., Any], monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         """By the relay the proposal is accepted and the case initialized, so
         a revision the manager cannot relay is its own fault: the handler
         raises rather than refusing the sender (ADR-0095).  The relay is part
@@ -4078,8 +4203,8 @@ class TestEP04SenderProposalAtCaseCreation:
     @pytest.mark.spec("CLP-07-015")
     @pytest.mark.spec("IE-10-001")
     def test_a_redelivery_after_a_failed_relay_processes_the_proposal_fresh(
-        self, make_payload, monkeypatch
-    ):
+        self, make_payload: Callable[..., Any], monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         """The failed relay rolled the whole creation back, so the inbox's
         redelivery — the copy intake archived (IE-10-001) — creates the case,
         registers the revision and relays it in one act, exactly once."""
@@ -4096,7 +4221,9 @@ class TestEP04SenderProposalAtCaseCreation:
             make_payload, sender_days=self._SENDER_END_DAYS
         )
 
-        def _execute(delivered: Any) -> HandlerResult:
+        def _execute(
+            delivered: CreateCaseProposalReceivedEvent,
+        ) -> HandlerResult:
             return run_in_act(
                 CreateCaseProposalReceivedUseCase(
                     dl,
@@ -4120,6 +4247,7 @@ class TestEP04SenderProposalAtCaseCreation:
             event.activity_id,
             receiving_actor_id=event.receiving_actor_id,
         )
+        assert isinstance(redelivery, CreateCaseProposalReceivedEvent)
         result = _execute(redelivery)
 
         assert result.disposition is HandlerDisposition.APPLIED, result.reason
@@ -4130,20 +4258,20 @@ class TestEP04SenderProposalAtCaseCreation:
         ]
         self._assert_relayed(dl, case, loser=_VENDOR_URI, winner=_REPORTER_URI)
 
-        _execute(
-            archived_redelivery(
-                dl,
-                event.activity_id,
-                receiving_actor_id=event.receiving_actor_id,
-            )
+        again = archived_redelivery(
+            dl,
+            event.activity_id,
+            receiving_actor_id=event.receiving_actor_id,
         )
+        assert isinstance(again, CreateCaseProposalReceivedEvent)
+        _execute(again)
         assert len(self._invites(dl)) == 1
 
     @pytest.mark.spec("EP-04-011")
     @pytest.mark.spec("EP-04-012")
     def test_a_redelivered_proposal_relays_no_second_invite(
-        self, make_payload
-    ):
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """Initialization runs once per case (EP-04-012), so a redelivered
         proposal registers no revision and relays no second Invite."""
         dl = self._store()
@@ -4172,8 +4300,8 @@ class TestEP04SenderProposalAtCaseCreation:
     @pytest.mark.spec("EP-04-016")
     @pytest.mark.spec("EP-04-029")
     def test_a_second_proposal_for_the_same_report_registers_no_second_revision(
-        self, make_payload
-    ):
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """The same Offer re-delivered makes the vendor propose again under a
         new proposal id; the CaseActor reuses the case and must leave its
         creation-time embargo alone — one active, one pending, no orphan.
@@ -4210,8 +4338,8 @@ class TestEP04SenderProposalAtCaseCreation:
     @pytest.mark.spec("EP-04-012")
     @pytest.mark.spec("CP-05-006")
     def test_a_redelivery_after_the_embargo_exited_initializes_nothing(
-        self, make_payload
-    ):
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """The same proposal redelivered after the case's embargo has ended
         reuses the case and is answered, and the terms it carries are not
         reconciled against the case: EM stays ``EXITED``, no embargo is
@@ -4268,8 +4396,8 @@ class TestEP04SenderProposalAtCaseCreation:
     @pytest.mark.spec("EP-04-012")
     @pytest.mark.spec("CP-05-006")
     def test_a_redelivery_after_a_failed_activation_creates_the_case(
-        self, make_payload, monkeypatch
-    ):
+        self, make_payload: Callable[..., Any], monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         """AC-2 of #4123 through the whole received tree.
 
         The first delivery fails between PROPOSE and ACTIVATE.  The creation
@@ -4283,7 +4411,12 @@ class TestEP04SenderProposalAtCaseCreation:
 
         apply_step = EmbargoLifecycle._apply_register_step
 
-        def _refuse_activate(self, case, changes, **kwargs):
+        def _refuse_activate(
+            self: EmbargoLifecycle,
+            case: VulnerabilityCase,
+            changes: list[RegisterChange],
+            **kwargs: Any,
+        ) -> bool:
             if any(c.trigger is RegisterTrigger.ACTIVATE for c in changes):
                 raise VultronInvalidStateTransitionError("forced failure")
             return apply_step(self, case, changes, **kwargs)
@@ -4310,7 +4443,9 @@ class TestEP04SenderProposalAtCaseCreation:
         assert again.active_embargo_id == terms.id_
 
     @pytest.mark.spec("EP-04-004")
-    def test_an_expired_proposal_is_no_proposal(self, make_payload):
+    def test_an_expired_proposal_is_no_proposal(
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """Terms that have already run out do not stop the case; the owner's
         default applies and nothing is registered as a revision."""
         dl = self._store()
@@ -4323,8 +4458,8 @@ class TestEP04SenderProposalAtCaseCreation:
     @pytest.mark.spec("EP-04-003")
     @pytest.mark.spec("CM-14-005")
     def test_contested_creation_leaves_vendor_and_reporter_as_signatories(
-        self, make_payload
-    ):
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """Consent is seeded to the active terms even though a revision is
         pending: CM-14-005 seeds an AGREED row for the *active* embargo, and the
         revision registered inside ``InitializeDefaultEmbargoNode`` precedes
@@ -4350,8 +4485,10 @@ class TestEP04SenderProposalAtCaseCreation:
 
     @pytest.mark.spec("EP-04-009")
     def test_terms_about_another_subject_are_no_proposal(
-        self, make_payload, caplog
-    ):
+        self,
+        make_payload: Callable[..., Any],
+        caplog: pytest.LogCaptureFixture,
+    ) -> None:
         """A proposal whose context is not this report is not terms for it:
         the case is created under the owner's default and nothing is
         registered, with the reason logged."""
@@ -4394,7 +4531,9 @@ def _outbox_labels(dl: SqliteDataLayer) -> list[str]:
 @pytest.mark.spec("CP-09-009")
 @pytest.mark.spec("CM-14-011")
 @pytest.mark.spec("CP-05-003")
-def test_accept_and_create_are_queued_before_any_ledger_fanout(make_payload):
+def test_accept_and_create_are_queued_before_any_ledger_fanout(
+    make_payload: Callable[..., Any],
+) -> None:
     """Accept, then Create(VulnerabilityCase), then the ledger fan-out.
 
     The outbox is FIFO (OX-01-002), so enqueue order is wire order.  If the
@@ -4449,8 +4588,8 @@ def test_accept_and_create_are_queued_before_any_ledger_fanout(make_payload):
 @pytest.mark.spec("CP-05-005")
 @pytest.mark.spec("DL-02-004")
 def test_a_genesis_commit_failure_queues_neither_accept_nor_create(
-    make_payload,
-):
+    make_payload: Callable[..., Any],
+) -> None:
     """A failed genesis commit withholds the ``Accept`` and the ``Create``.
 
     The commit runs after the emits (CP-09-009), so the fan-out queues behind
@@ -4474,7 +4613,7 @@ def test_a_genesis_commit_failure_queues_neither_accept_nor_create(
     dl.set_enqueue_callback(woken.append)
     event = _make_full_event(make_payload)
 
-    def _execute():
+    def _execute() -> HandlerResult:
         return run_in_act(
             CreateCaseProposalReceivedUseCase(
                 dl,

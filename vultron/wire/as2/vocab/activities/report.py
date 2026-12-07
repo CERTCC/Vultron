@@ -18,7 +18,10 @@ VulnerabilityReports.
 
 from pydantic import Field
 
-from vultron.wire.as2.vocab.activities.base import RepliesToObject
+from vultron.wire.as2.vocab.activities.base import (
+    DeferredBuild,
+    RepliesToObject,
+)
 from vultron.wire.as2.vocab.base.objects.activities.transitive import (
     as_Accept,
     as_Create,
@@ -32,7 +35,7 @@ from vultron.wire.as2.vocab.objects.vulnerability_report import (
 )
 
 
-class _RmCreateReportActivity(as_Create):
+class _RmCreateReportActivity(DeferredBuild, as_Create):
     """The actor is creating a report."""
 
     object_: as_VulnerabilityReport = Field(
@@ -40,7 +43,7 @@ class _RmCreateReportActivity(as_Create):
     )
 
 
-class _RmSubmitReportActivity(as_Offer):
+class _RmSubmitReportActivity(DeferredBuild, as_Offer):
     """The actor is submitting a report to another actor
     This corresponds to the Vultron RS message type when no case exists.
     See also _RmInviteToCaseActivity for the scenario when a case already exists.
@@ -55,7 +58,7 @@ class _RmSubmitReportActivity(as_Offer):
     )
 
 
-class _RmReadReportActivity(as_Read):
+class _RmReadReportActivity(DeferredBuild, as_Read):
     """The actor acknowledges receipt of a submitted report (RK).
     This corresponds to the Vultron Message Type RK when no case exists.
     Wire form: Read(Offer(VulnerabilityReport)) per MSM-01-008, VAM-02-003.
@@ -70,7 +73,7 @@ class _RmReadReportActivity(as_Read):
     )
 
 
-class _RmValidateReportActivity(RepliesToObject, as_Accept):
+class _RmValidateReportActivity(DeferredBuild, RepliesToObject, as_Accept):
     """The actor has validated a report.
     Corresponds to the Vultron Message Type RV when no case exists.
     This should be followed by a Create(VulnerabilityCase) activity.
@@ -85,7 +88,9 @@ class _RmValidateReportActivity(RepliesToObject, as_Accept):
     )
 
 
-class _RmInvalidateReportActivity(RepliesToObject, as_TentativeReject):
+class _RmInvalidateReportActivity(
+    DeferredBuild, RepliesToObject, as_TentativeReject
+):
     """The actor has invalidated a report.
     Corresponds to the Vultron Message Type RI when no case exists.
     See also _RmRejectInviteToCaseActivity for the scenario when a case already exists.
@@ -100,7 +105,7 @@ class _RmInvalidateReportActivity(RepliesToObject, as_TentativeReject):
     )
 
 
-class _RmCloseReportActivity(RepliesToObject, as_Reject):
+class _RmCloseReportActivity(DeferredBuild, RepliesToObject, as_Reject):
     """The actor is closing the report.
     This corresponds to the Vultron Message Type RC when no case exists.
     It can only be emitted when the report is in the RM.INVALID state, because anything past that will

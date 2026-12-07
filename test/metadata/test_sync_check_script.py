@@ -101,7 +101,9 @@ _SUCCEEDING = 'echo "manage-worktree: synced" >&2\nexit 0\n'
 @pytest.mark.parametrize(
     "script_body", [None, _REFUSING], ids=["absent", "refuses"]
 )
-def test_fallback_passes_a_synced_clone(clone, tmp_path, script_body):
+def test_fallback_passes_a_synced_clone(
+    clone: Path, tmp_path: Path, script_body: str | None
+) -> None:
     """With no host script, or one that refuses the repo, an in-sync clone
     passes the fallback check."""
     result = _run(clone, _home(tmp_path, script_body))
@@ -112,7 +114,9 @@ def test_fallback_passes_a_synced_clone(clone, tmp_path, script_body):
 @pytest.mark.parametrize(
     "script_body", [None, _REFUSING], ids=["absent", "refuses"]
 )
-def test_fallback_refuses_a_clone_behind_origin(clone, tmp_path, script_body):
+def test_fallback_refuses_a_clone_behind_origin(
+    clone: Path, tmp_path: Path, script_body: str | None
+) -> None:
     """The fallback check counts the commits the clone lacks and aborts."""
     _advance_origin(clone)
 
@@ -123,7 +127,9 @@ def test_fallback_refuses_a_clone_behind_origin(clone, tmp_path, script_body):
     assert _REFUSAL not in result.stderr
 
 
-def test_any_other_host_failure_is_reported_not_bypassed(clone, tmp_path):
+def test_any_other_host_failure_is_reported_not_bypassed(
+    clone: Path, tmp_path: Path
+) -> None:
     """A host-script failure for another reason fails the check with the
     host's message, even on an in-sync clone."""
     result = _run(clone, _home(tmp_path, _FAILING))
@@ -132,7 +138,9 @@ def test_any_other_host_failure_is_reported_not_bypassed(clone, tmp_path):
     assert "worktree diverged" in result.stderr
 
 
-def test_host_success_is_trusted_and_its_output_shown(clone, tmp_path):
+def test_host_success_is_trusted_and_its_output_shown(
+    clone: Path, tmp_path: Path
+) -> None:
     """A succeeding host script decides; its stderr is passed through."""
     _advance_origin(clone)
 

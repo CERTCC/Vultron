@@ -25,6 +25,10 @@ from test.support.received import (
     case_stub,
 )
 from test.support.signing import signed_body
+from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
+from vultron.adapters.driven.trigger_activity_adapter import (
+    TriggerActivityAdapter,
+)
 from vultron.core.models.actor import CoreActor, VultronOrganization
 from vultron.core.models.case_proposal import CaseProposal, ProposedCaseInputs
 from vultron.core.models.embargo_policy import EmbargoPolicy
@@ -57,7 +61,7 @@ def _vendor_profile(duration: timedelta) -> VultronOrganization:
     )
 
 
-def _make_report(dl) -> as_VulnerabilityReport:
+def _make_report(dl: SqliteDataLayer) -> as_VulnerabilityReport:
     report = make(
         as_VulnerabilityReport, name="CVE-2025-001", content="PoC details"
     )
@@ -81,8 +85,8 @@ def _proposal(
 class TestCreateCaseProposal:
     @pytest.mark.spec("CP-01-010")
     def test_the_create_carries_the_senders_stored_profile_inline(
-        self, adapter, dl
-    ):
+        self, adapter: TriggerActivityAdapter, dl: SqliteDataLayer
+    ) -> None:
         """The sender's own profile, policy included, is the Create's actor."""
         report = _make_report(dl)
         dl.save(_vendor_profile(timedelta(days=30)))
@@ -100,8 +104,8 @@ class TestCreateCaseProposal:
 
     @pytest.mark.spec("CP-01-010")
     def test_a_sender_with_no_stored_profile_is_refused_and_persists_nothing(
-        self, adapter, dl
-    ):
+        self, adapter: TriggerActivityAdapter, dl: SqliteDataLayer
+    ) -> None:
         """Without a profile the CASE_MANAGER would refuse the proposal, so it
         is not built — and no orphan proposal is left in the store."""
         report = _make_report(dl)
@@ -113,8 +117,8 @@ class TestCreateCaseProposal:
 
     @pytest.mark.spec("CP-01-010")
     def test_a_sender_whose_record_is_not_an_actor_is_refused(
-        self, adapter, dl
-    ):
+        self, adapter: TriggerActivityAdapter, dl: SqliteDataLayer
+    ) -> None:
         """A record under the sender's id that is not an actor profile is a
         fault, not a profile to send, and nothing is persisted."""
         report = _make_report(dl)
@@ -129,8 +133,8 @@ class TestCreateCaseProposal:
 
     @pytest.mark.spec("CP-01-010")
     def test_the_sealed_create_parses_and_extracts_the_senders_policy(
-        self, adapter, dl
-    ):
+        self, adapter: TriggerActivityAdapter, dl: SqliteDataLayer
+    ) -> None:
         """What the sender seals is what the CASE_MANAGER's parse edge
         accepts and hands to core: the profile and its policy survive."""
         report = _make_report(dl)
@@ -155,7 +159,9 @@ class TestCreateCaseProposalCarriesTheHeldOffer:
 
     @pytest.mark.spec("CP-01-008")
     @pytest.mark.spec("DL-06-006")
-    def test_a_received_offer_is_carried_from_its_archive(self, adapter, dl):
+    def test_a_received_offer_is_carried_from_its_archive(
+        self, adapter: TriggerActivityAdapter, dl: SqliteDataLayer
+    ) -> None:
 
         report = _make_report(dl)
         dl.save(_vendor_profile(timedelta(days=30)))
@@ -176,8 +182,8 @@ class TestCreateCaseProposalCarriesTheHeldOffer:
     @pytest.mark.spec("CP-01-008")
     @pytest.mark.spec("DL-06-004")
     def test_the_carried_offer_is_the_body_the_reporter_sent(
-        self, adapter, dl
-    ):
+        self, adapter: TriggerActivityAdapter, dl: SqliteDataLayer
+    ) -> None:
         """The inline Offer is the archived body verbatim, so a ``cc``, an
         ``endTime`` and a key no vocabulary names reach the case-actor as
         the Reporter sent them (ADR-0149)."""
@@ -209,8 +215,11 @@ class TestCreateCaseProposalCarriesTheHeldOffer:
 
     @pytest.mark.spec("CP-01-007")
     def test_a_held_activity_that_is_not_a_report_offer_is_named_by_id(
-        self, adapter, dl, caplog
-    ):
+        self,
+        adapter: TriggerActivityAdapter,
+        dl: SqliteDataLayer,
+        caplog: pytest.LogCaptureFixture,
+    ) -> None:
         """Only the Offer's id travels when the held activity under that id
         is some other kind of activity."""
 
@@ -239,8 +248,11 @@ class TestCreateCaseProposalCarriesTheHeldOffer:
 
     @pytest.mark.spec("CP-01-007")
     def test_an_offer_this_store_does_not_hold_is_named_by_id(
-        self, adapter, dl, caplog
-    ):
+        self,
+        adapter: TriggerActivityAdapter,
+        dl: SqliteDataLayer,
+        caplog: pytest.LogCaptureFixture,
+    ) -> None:
         report = _make_report(dl)
         dl.save(_vendor_profile(timedelta(days=30)))
         offer_id = "https://example.org/activities/offer-not-held"
@@ -263,7 +275,9 @@ class TestCreateCaseProposalRendersTheCoreProposal:
     _FINDER = "https://example.org/actors/finder"
 
     @pytest.mark.spec("CP-01-026")
-    def test_the_case_inputs_travel_as_given(self, adapter, dl):
+    def test_the_case_inputs_travel_as_given(
+        self, adapter: TriggerActivityAdapter, dl: SqliteDataLayer
+    ) -> None:
         report = _make_report(dl)
         dl.save(_vendor_profile(timedelta(days=30)))
         proposal = _proposal(report).model_copy(
@@ -282,8 +296,8 @@ class TestCreateCaseProposalRendersTheCoreProposal:
 
     @pytest.mark.spec("CP-01-008")
     def test_carrying_the_offer_leaves_the_callers_proposal_unchanged(
-        self, adapter, dl
-    ):
+        self, adapter: TriggerActivityAdapter, dl: SqliteDataLayer
+    ) -> None:
         report = _make_report(dl)
         dl.save(_vendor_profile(timedelta(days=30)))
         offer = rm_submit_report_activity(
@@ -298,7 +312,9 @@ class TestCreateCaseProposalRendersTheCoreProposal:
         assert proposal.in_reply_to == offer.id_
 
     @pytest.mark.spec("CP-04-001")
-    def test_it_is_addressed_to_the_proposals_target(self, adapter, dl):
+    def test_it_is_addressed_to_the_proposals_target(
+        self, adapter: TriggerActivityAdapter, dl: SqliteDataLayer
+    ) -> None:
         report = _make_report(dl)
         dl.save(_vendor_profile(timedelta(days=30)))
 

@@ -7,10 +7,10 @@ tracks:
   - "#6781"   # authored product statuses
   - "#6782"   # fix readiness agrees with product statuses
   - "#6783"   # report statements reach vendors' records
-  - "#6785"   # CSAF projection renders products
   - "#6788"   # epic: products and product statuses on the vendor's record
   - "#5413"   # epic: fix states per role
   - "#5130"   # epic: Vultron cases and CSAF 2.1
+  - "#6936"   # PURL and VERS checks at the edge
 description: >
   How this codebase gives a vendor's participant record its products and the
   authored product statuses that participants state about them (ADR-0220): the
@@ -30,10 +30,13 @@ related_notes:
   - notes/vulnerability-items.md
   - notes/csaf-projection.md
   - notes/csaf-case-inputs-on-proposal.md
+  - notes/embargo-terms.md
 relevant_packages:
   - vultron.core.models
   - vultron.core.behaviors
   - vultron.core.use_cases
+  - vultron.core.services
+  - vultron.adapters
   - vultron.wire.as2
   - vultron.wire.csaf
 ---
@@ -43,17 +46,15 @@ relevant_packages:
 A vendor's participant record holds its products, and every participant's
 statements about them, as authored product statuses (ADR-0220). The product and
 its offers are built (CM-36, `vultron/core/models/product.py`), and so are product
-statuses (CM-37, `vultron/core/models/product_status.py`); the rest is not.
+statuses (CM-37, `vultron/core/models/product_status.py`), the original
+report's statements (CSAF-02-008 to CSAF-02-013), and the CSAF projection of
+them (CSAF-06-014 to CSAF-06-018); the rest is not.
 
 ## Order
 
 - **Product first, statuses second, the rest after.** A status names a product
-  and a vulnerability item, so it needs both to exist. The report backfill, the
-  fix-readiness check and the projection each read statuses, and they can be built
-  in parallel once statuses land.
-- **The projection waits for the CSAF Base renderer** (#6705). It adds the product
-  tree and product status to a renderer that exists, and the category choice is
-  made only where a preview meets a category's requirements.
+  and a vulnerability item, so it needs both to exist. The report backfill and the
+  fix-readiness check each read statuses, and they can be built in parallel.
 
 ## The Product
 
@@ -79,6 +80,21 @@ What the later work needs from them:
   would name it through another combination, so a projection may expand parts
   without a visited set. A trigger asks `combination_refusal` for the same rules
   as admission, never a copy of them (CM-36-004, RSH-09).
+- **A product's identifiers are valid by type.** `ProductHelper` and
+  `ProductBranch` (`vultron/core/models/product.py`) refuse a PURL that fails
+  ECMA-427 or its package type's rules and a VERS that is not in normalised
+  canonical form (CSAF 2.1 tests 6.1.13, 6.1.50), with the checks in
+  `vultron/core/models/package_identifiers.py`. Every model that holds a
+  product's content uses them, so a new one does too; each edge decides what an
+  invalid identifier does (CM-36-008, ADR-0032). A vendor's offer is refused
+  naming the field. The CSAF reader keeps the product: it leaves out an invalid
+  PURL (CSAF-02-014), and holds a non-canonical VERS range rewritten into
+  canonical form beside the reporter's text, or as written and marked
+  `parsed: false` when it cannot be read (CSAF-02-015, CSAF-02-016;
+  `vultron/core/models/reported_version_range.py`). A range is never dropped,
+  because the path would then claim every version. The marks are the reader's
+  alone: the CASE_MANAGER declines an offer stating one (CM-36-009), and an
+  update stating a plain range replaces one.
 - **An `Update(Product)` restates the name.** CSAF requires a full product name's
   `name`, so the product class does too; an update carries the held name when it
   changes none, and an equal name changes nothing (CM-36-007).
@@ -102,45 +118,38 @@ The product status, its declaration and its ledger entry are built (CM-37,
   (`vultron/core/services/case_product_statuses.py`) is every reason the
   CASE_MANAGER refuses a status; the trigger asks it too (RSH-09). A new check
   for a status, such as one that reads fix readiness, is a line there.
-- **Report statements arrive by the same write.** A status the CASE_MANAGER puts
-  on a record from the original report (#6783) is appended with
-  `attach_product_status`, authored by the reporter, so a replica copies it as it
-  copies any other.
+- **Report statements arrive on the record they belong to.** A status from the
+  original report is on the record when it is seated, authored by the reporter,
+  so the entry that adds the record carries it and a replica copies it with the
+  record; no `attach_product_status` write follows.
 
 ## Statements From the Original Report
 
-- **At case creation, the reporter's statements about the Case Owner's products.**
-  When the case comes from a report with a CSAF document and the Case Owner holds
-  `VENDOR`, the products the document names under a vendor branch equal to the Case
-  Owner's `name` become products on its record, and each `product_status` entry
-  becomes a status authored by the reporter. Build it into the case inputs the
-  receiver converts (`notes/csaf-case-inputs-on-proposal.md`), beside the
-  vulnerability items of CSAF-03-008.
-- **At invitation, the Case Owner lists the reporter's statements about the
-  invitee.** The Case Owner's trigger reads the original report's CSAF document for
-  the vendor names the operator says the invitee is, converts their products and
-  `product_status` entries with the case-input conversion, and carries them on the
-  Case Owner's Invite (CM-17-007); the Case Owner may change them before sending.
-  When the stub Invite creates the invitee's record (CM-11-006), the CASE_MANAGER
-  checks them as it checks offered products and statuses and puts them on the
-  record, authored by the reporter, reading no document. The Case Owner reads the
-  CSAF, as for the case inputs, so CSAF is read in one place. No vendor name is
-  matched to an invitee by spelling; the Case Owner states the link. At case
-  creation the comparison is with the Case Owner's own `name`, the one CSAF-04-007
-  already makes. Reuse the reader's vendor-by-product map
-  (`vultron/wire/csaf/reader.py`, `_vendors_by_product`); the stored claims reading
-  (`ReportClaims`) holds only `known_affected_vendors` today.
-- **The CASE_MANAGER's fallback is protocol, not code.** The requirement lets the
-  CASE_MANAGER extract the invitee's statements from the original report when the
-  Case Owner's Invite carries none (MAY), so another implementation can serve a
-  Case Owner that does not convert. This codebase does not build it: an Invite that
-  carries none gives the invitee none (#6783).
-- **CSAF-02-002 changes with this code.** One of its clauses forbids changing case
-  data from a CSAF document on a report that already belongs to a case. The general
-  rule replacing that clause: an actor may read the original report again, CSAF or
-  not, when its information becomes relevant. This is still the first report's
-  statement, the one ADR-0184 admits, so the clauses on a document on another
-  activity or of another category stay.
+Built (#6783; CSAF-02-008 to CSAF-02-013). What later work needs from it:
+
+- **One conversion, keyed on the CSAF `product_id`.** The reader holds each full
+  product name below a vendor branch (`ReportClaims.products`) and each
+  vulnerability's statements by product (`VulnerabilityClaims.product_statuses`).
+  Both paths below convert them through `vultron/core/services/report_case_inputs.py`
+  and build them with `vultron/core/services/report_statements.py`, so a new kind
+  of report statement is a field there, not a second conversion.
+- **At case creation, the Case Owner's own `name`.** When the Case Owner holds
+  `VENDOR`, `caseInputs.ownerProducts` and each item's `reporterStatuses` carry
+  the products below the vendor branch equal to its `name`, and the CASE_MANAGER
+  builds them on the Case Owner's record as it creates it, authored by the
+  reporter. `caseInputs` stays all or nothing (CP-01-024): none stated, none
+  given, even when the document names some.
+- **At invitation, the vendor names the operator gives.** The invite route reads
+  the original report again at the edge (`csaf_vendor_names`), the trigger
+  carries the result as the Invite's `reportStatements`, and the CASE_MANAGER
+  asks `report_statement_refusals` before the stub Invite seats the record with
+  them, reading them from the `/report_statements` act key. The CASE_MANAGER
+  reads no CSAF; an Invite with none gives none.
+- **A record is born with them.** The record that adds a participant carries its
+  products and statuses, so the ledger entry and every replica hold them with no
+  separate write. A re-invite keeps the record as it is (CM-11-015).
+- **Matching a name is `same_party_name`.** Case and edge spaces are ignored and
+  nothing else is guessed (`vultron/core/models/report_claims.py`).
 
 ## Fix Readiness Reads Product Statuses
 
@@ -179,45 +188,49 @@ changes them.
 | Vendor-and-deployer D guard (CSB-17-001; `vultron/core/behaviors/report/nodes/deploy_fix.py`) | its own `VF` | F for its fixed products; D per product is #5140 |
 | No new embargo, reject a pending proposal (VP-14-007, CSB-10-001) | case at `VF` | f |
 | Prepare to end an embargo (VP-14-008) | case at `VF` | f |
-| Extensions for trailing vendors (VP-14-009, VP-14-014) | vendors not at `VF` | f: a partly fixed vendor is trailing |
+| Extensions for vendors whose fix is not ready yet (VP-14-009, VP-14-014) | vendors not at `VF` | f: a partly fixed vendor's fix is not ready yet |
 | Fix-ready embargo end and its quorum (VP-09-007, EMB-13-010, EMB-13-013; `vultron/core/behaviors/embargo/nodes/chosen_cause.py`) | vendors at `VF` | policy: show the Case Owner each vendor's tally of statuses and remediations |
 | Develop-fix short-circuit (`vultron/core/behaviors/report/nodes/develop_fix_conditions.py`) | own `VF` | f: work remains |
 | Embargo ended on its own terms (`vultron/measure/standing/joint.py`) | every vendor `VF` | f |
 | F≺P, F≺X, F≺A desiderata and event history (CEH-04-003) | the vendor's `VF` event | f: the full-F time |
+| Embargo terms check (ADR-0230, `notes/embargo-terms.md`) | every vendor `VF` at the decision | f: a partly fixed vendor's fix is not ready yet |
 | Action rules (`vultron/core/states/cs_actions.py`) | the CS position | f; a partial-fix pattern is future work |
 
 ## The Projection
 
-- **Products and statuses get their own profile row.** Add them to the profile
-  table of `notes/csaf-projection.md`, apart from the participant records they sit
-  on: the public profile omits participants, but an advisory needs product status.
-  Each profile substitutes a vendor record with its products and the statuses it
-  shows, and every other field of the record stays as the profile already cuts it.
-- **Whose statements, chosen by the profile.** A profile shows the vendor's and the
-  projecting actor's own statuses only, or every author's; the call site fixes
-  which, as it fixes the TLP.
-  The public profile shows only the vendor's and the projecting actor's own
-  statuses, so it names no other participant, which keeps it within ADR-0218's
-  no-public-credit rule; the joined profile shows every author's.
-- **One status per product per vulnerability.** The status comes from the vendor's
-  own statement, else the projecting actor's, else the most recent shown one. Every
-  other shown statement becomes a `vulnerabilities[].notes` entry naming its author
-  and its status, so CSAF test 6.1.6 (contradicting product status) still passes.
-- **Product tree from the products.** One `vendor` branch per vendor record, its
-  products below by their branch paths; combined products as `product_paths`.
-- **Category by what the preview meets.** A call site renders
-  `csaf_security_advisory` or `csaf_vulnerability_report` when the preview meets that
-  profile's requirements, and `csaf_base` otherwise. The Vulnerability Report rule
-  of ADR-0218 for acknowledgments applies once that category is rendered.
+The CSAF projection renders products and statuses (CSAF-06-004, CSAF-06-014 to
+CSAF-06-018; `vultron/wire/csaf/projection_products.py`). What later work needs
+from it:
+
+- **Whose statements is a profile attribute.** `ProjectionProfile.statement_authors`
+  says whether a cut shows the vendor's and the projecting actor's own statuses or
+  every author's, so a new profile states it, as it states its TLP label. The cut
+  takes the projecting actor's id (`ProjectionCut.of(..., projector=)`).
+- **A projection never copies a reporter's product tree.** It renders the products
+  on the vendors' records; a reporter's claim reaches a record only as a status the
+  reporter authored (#6783).
+- **The models admit what CSAF's mandatory tests refuse.** A product's path may
+  stack branch categories or name a version or a vls range badly, its helper may
+  repeat a hash algorithm, and a status may hold two VEX flags or contradicting
+  remediations; `vultron/wire/csaf/conformance.py` holds those tests, and the
+  renderer leaves such a product or helper field out and makes such a statement
+  a note. The PURL (6.1.13) and VERS (6.1.50) checks are not among them: they
+  live in the product's shared validated types, at the edge, not in the
+  renderer, which never receives an invalid value (CM-36-008). A reporter's
+  range rewritten into canonical form renders as its canonical name, and a
+  product whose path holds one marked unparsed is left out with its statuses,
+  so no invalid VERS is rendered and no status is widened (CSAF-06-019).
+  Moving a test into the model is a CM-36 or CM-37 change.
+- **The category is chosen over the rendered content.** `csaf_category` asks
+  `vultron/wire/csaf/profiles.py` which profile the content meets, and the renderer
+  refuses a category the content does not meet. A requirement the check cannot show,
+  such as a fixed combined product's affected version, counts as unmet.
 
 ## Requirement Text the Implementation Adds
 
 Each lands with the code that tests it, citing ADR-0220. The product's own
 requirements are CM-36, and the product status's are CM-37.
 
-- MAY: An actor MAY read a case's original report again when its information
-  becomes relevant, and take the sender's statements in it as that sender's
-  (replaces CSAF-02-002's clause on a report that already belongs to a case).
 - MUST_NOT: A vendor participant MUST NOT declare `VF` while its own current product
   statuses hold an affected product with neither a `vendor_fix` nor a
   `no_fix_planned` remediation.
@@ -229,9 +242,6 @@ requirements are CM-36, and the product status's are CM-37.
 - MUST: A deployer that does not hold the VENDOR role MUST be permitted d→D when a
   vendor is at `VF` or a vendor's own current product status gives an affected
   product a `vendor_fix` remediation (extends CSB-15-004).
-- MUST: A CSAF projection MUST give a product one status per vulnerability, from
-  the vendor's own statement, else the projecting actor's, else the most recent
-  shown, and render every other shown statement as a note naming its author.
 
 ## Not in This Plan
 

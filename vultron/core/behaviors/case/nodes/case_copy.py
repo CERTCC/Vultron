@@ -247,7 +247,8 @@ class RequestCaseCopyBackfillNode(DataLayerActionWithPorts):
             return Status.SUCCESS
         if (f := self._require_datalayer_and_actor()) is not None:
             return f
-        assert self.datalayer is not None and self.actor_id is not None
+        assert self.datalayer is not None
+        assert self.actor_id is not None
         position = self.case_obj.ledger_position
         judgement = judge_case_copy(self.case_id, position, self.datalayer)
         if position.log_index <= judgement.chain_index:
@@ -365,7 +366,8 @@ class StateSeededLedgerPositionNode(DataLayerActionWithPorts):
             return Status.SUCCESS
         if (f := self._require_datalayer_and_actor()) is not None:
             return f
-        assert self.datalayer is not None and self.actor_id is not None
+        assert self.datalayer is not None
+        assert self.actor_id is not None
         case = self._resolve_case_replica(self.case_id)
         if case is None:
             # The seed before this node stores the case (BT-HELPER-01).

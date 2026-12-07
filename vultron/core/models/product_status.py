@@ -82,6 +82,42 @@ def _csaf_status_list(name: str) -> str:
 #: One CSAF product status list, by its CSAF field name.
 type ProductStatusList = Annotated[str, AfterValidator(_csaf_status_list)]
 
+#: The one declaration of ``productStatus``, ``remediations`` and ``flags``,
+#: shared by the product status and by the statuses a case proposer states,
+#: so each wire name means one thing (VM-10-012).
+PRODUCT_STATUS_LISTS_PROPERTY = vultron_property(
+    (
+        "The CSAF product status lists a product status puts its "
+        "product in, each by its CSAF field name"
+    ),
+    PropertyValueKind.SET,
+)
+REMEDIATIONS_PROPERTY = vultron_property(
+    (
+        "The CSAF remediations a product status states for its "
+        "product, with no product or group ids of their own"
+    ),
+    PropertyValueKind.JSON,
+)
+FLAGS_PROPERTY = vultron_property(
+    (
+        "The CSAF flags a product status states for its product, "
+        "with no product or group ids of their own"
+    ),
+    PropertyValueKind.JSON,
+)
+#: The one declaration of ``reporterStatuses``: the statuses an original
+#: report's sender states of a vendor's products, carried on a case proposal
+#: or on the Case Owner's Invite for the CASE_MANAGER to put on the vendor's
+#: record, each authored by that reporter (ADR-0220).
+REPORTER_STATUSES_PROPERTY = vultron_property(
+    (
+        "The statuses a case's original report states of a vendor's "
+        "products, each authored by that report's sender"
+    ),
+    PropertyValueKind.LIST,
+)
+
 
 def contradicting_groups(lists: list[str]) -> list[str]:
     """The CSAF 6.1.6 groups *lists* puts one product in, when more than one.
@@ -95,6 +131,48 @@ def contradicting_groups(lists: list[str]) -> list[str]:
         if members.intersection(lists)
     ]
     return groups if len(groups) > 1 else []
+
+
+def require_one_statement(
+    product_status: list[str],
+    remediations: list[Remediation],
+    flags: list[Flag],
+) -> None:
+    """Refuse an empty, repeated, contradicting or re-targeted statement.
+
+    A status states at least one list, remediation or flag.  A list is
+    named once.  The lists do not contradict each other (CSAF test 6.1.6,
+    CM-37-005).  A remediation or flag is about the status's own product, so
+    it names no products or groups (CM-37-004).  Shared by the product
+    status and by the statuses a case proposer or a Case Owner's Invite
+    states, which become ones (CP-01-022).
+
+    Raises:
+        ValueError: the statement breaks one of those rules.
+    """
+    if not (product_status or remediations or flags):
+        raise ValueError(
+            "a product status states at least one CSAF product status"
+            " list, remediation or flag (CM-37-004)"
+        )
+    if len(set(product_status)) != len(product_status):
+        raise ValueError(
+            "a product status names each CSAF product status list once:"
+            f" {product_status}"
+        )
+    if groups := contradicting_groups(product_status):
+        raise ValueError(
+            "a product status puts its product in contradicting CSAF"
+            f" product status groups {groups} (CSAF test 6.1.6,"
+            " CM-37-005)"
+        )
+    for kind, entries in (("remediation", remediations), ("flag", flags)):
+        for entry in entries:
+            if entry.product_ids is not None or entry.group_ids is not None:
+                raise ValueError(
+                    f"a product status's {kind} is about its own product,"
+                    " so it names no product_ids or group_ids (CM-37-004)"
+                )
 
 
 class ProductStatus(CoreObject):
@@ -129,7 +207,7 @@ class ProductStatus(CoreObject):
         serialization_alias="type",
     )
     # A product status always names its author and its case (CM-37-001).
-    attributed_to: NonEmptyString  # pyright: ignore[reportIncompatibleVariableOverride, reportGeneralTypeIssues]
+    attributed_to: NonEmptyString  # pyright: ignore[reportGeneralTypeIssues]
     context: NonEmptyString  # pyright: ignore[reportGeneralTypeIssues]
     product: NonEmptyString = Field(
         json_schema_extra=vultron_property(
@@ -145,33 +223,15 @@ class ProductStatus(CoreObject):
     )
     product_status: list[ProductStatusList] = Field(
         default_factory=list,
-        json_schema_extra=vultron_property(
-            (
-                "The CSAF product status lists a product status puts its "
-                "product in, each by its CSAF field name"
-            ),
-            PropertyValueKind.SET,
-        ),
+        json_schema_extra=PRODUCT_STATUS_LISTS_PROPERTY,
     )
     remediations: list[Remediation] = Field(
         default_factory=list,
-        json_schema_extra=vultron_property(
-            (
-                "The CSAF remediations a product status states for its "
-                "product, with no product or group ids of their own"
-            ),
-            PropertyValueKind.JSON,
-        ),
+        json_schema_extra=REMEDIATIONS_PROPERTY,
     )
     flags: list[Flag] = Field(
         default_factory=list,
-        json_schema_extra=vultron_property(
-            (
-                "The CSAF flags a product status states for its product, "
-                "with no product or group ids of their own"
-            ),
-            PropertyValueKind.JSON,
-        ),
+        json_schema_extra=FLAGS_PROPERTY,
     )
 
     @model_validator(mode="after")
@@ -183,35 +243,9 @@ class ProductStatus(CoreObject):
         6.1.6, CM-37-005).  A remediation or flag is about the status's own
         product, so it names no products or groups (CM-37-004).
         """
-        if not (self.product_status or self.remediations or self.flags):
-            raise ValueError(
-                "a product status states at least one CSAF product status"
-                " list, remediation or flag (CM-37-004)"
-            )
-        if len(set(self.product_status)) != len(self.product_status):
-            raise ValueError(
-                "a product status names each CSAF product status list once:"
-                f" {self.product_status}"
-            )
-        if groups := contradicting_groups(self.product_status):
-            raise ValueError(
-                "a product status puts its product in contradicting CSAF"
-                f" product status groups {groups} (CSAF test 6.1.6,"
-                " CM-37-005)"
-            )
-        for kind, entries in (
-            ("remediation", self.remediations),
-            ("flag", self.flags),
-        ):
-            for entry in entries:
-                if (
-                    entry.product_ids is not None
-                    or entry.group_ids is not None
-                ):
-                    raise ValueError(
-                        f"a product status's {kind} is about its own product,"
-                        " so it names no product_ids or group_ids (CM-37-004)"
-                    )
+        require_one_statement(
+            self.product_status, self.remediations, self.flags
+        )
         return self
 
     def states_about(
@@ -227,8 +261,13 @@ class ProductStatus(CoreObject):
 
 __all__ = [
     "CONTRADICTING_STATUS_GROUPS",
+    "FLAGS_PROPERTY",
+    "PRODUCT_STATUS_LISTS_PROPERTY",
+    "REMEDIATIONS_PROPERTY",
+    "REPORTER_STATUSES_PROPERTY",
     "CSAF_STATUS_LISTS",
     "ProductStatus",
     "ProductStatusList",
     "contradicting_groups",
+    "require_one_statement",
 ]

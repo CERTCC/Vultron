@@ -35,7 +35,7 @@ from vultron.wire.as2.vocab.examples import submit_report_tutorial as t
 
 
 @pytest.mark.spec("SIG-03-002")
-def test_tutorial_flow_creates_submits_and_stores_report():
+def test_tutorial_flow_creates_submits_and_stores_report() -> None:
     """The tutorial's report reaches the vendor signed and verified.
 
     The finder's outbox signs the report, and the vendor's inbox fetches the
@@ -50,12 +50,12 @@ def test_tutorial_flow_creates_submits_and_stores_report():
     # The finder's outbox delivers to the vendor through the router, as the
     # reference server delivers to its own inbox over HTTP.
     previous_emitter = get_default_emitter()
-    configure_default_emitter(router)  # type: ignore[arg-type]
+    configure_default_emitter(router)
     try:
         with iso.client as client:
             result = t.run_end_to_end(client)
     finally:
-        configure_default_emitter(previous_emitter)  # type: ignore[arg-type]
+        configure_default_emitter(previous_emitter)
         iso.close()
 
     create, create_finder, submit, reports = (

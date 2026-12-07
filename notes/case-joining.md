@@ -6,7 +6,7 @@ description: >
   Rules for how an actor goes from invited to participating: the stub-Invite
   flow, the one "active participant" predicate, authority to act, edge cases
   (expiry, refusals, re-invite, supersede), and removal and reinstatement, which
-  withdraw and restore entitlement without touching membership (ADR-0116).
+  withdraw and restore entitlement without touching membership (ADR-0213).
 related_specs:
   - specs/case-management.yaml
   - specs/participant-role-management.yaml
@@ -55,8 +55,8 @@ relevant_packages:
 
 # Joining a Case — Stub Invite, Inert Participant, Full-Case Invite
 
-Decisions: ADR-0114 (joining, inert participants, the stub type), ADR-0121 (judging
-the case), ADR-0116 (removal and reinstatement). The participant-facing flow is in
+Decisions: ADR-0213 (joining, inert participants, removal and reinstatement),
+ADR-0121 (judging the case). The participant-facing flow is in
 `docs/reference/vultron-spec/_participant-lifecycle.md`.
 
 ## The flow
@@ -200,7 +200,7 @@ from its role (CLP-09).
   named; `Reject` of it is honoured. The check compares each stub's embargo with the
   one a new stub would carry, so it runs after any step that may change the embargo,
   and does nothing while a proposal is open. Retracting with `Undo` was rejected
-  (ADR-0114).
+  (ADR-0213).
 - **Joining while a proposal is open (EP-09-011).** The admission ends by inviting the
   joiner to each open proposal, attributed to the proposer and ledgered; otherwise a
   longer revision lapses the joiner unasked.
@@ -209,14 +209,14 @@ from its role (CLP-09).
 
 ## Removal and reinstatement
 
-Removal withdraws entitlement; it does not delete the record (ADR-0116, CM-31).
+Removal withdraws entitlement; it does not delete the record (ADR-0213, CM-31).
 
 | Step | Message | Ledger | Effect |
 |---|---|---|---|
 | 1 | Case Owner sends its own `Remove(<Actor>, origin=<case>)` to the CASE_MANAGER (`remove-participant` trigger) | the received `Remove` is the one entry | removal fact set; participant leaves `activeParticipants` |
 | 2 | CASE_MANAGER sends the removed actor `Announce(<the Owner's Remove>)` | not ledgered | notice only; the replica records it and writes nothing |
 | 3 | Removal entry fans out, the removed party included | — | each replica applies the fact by replay; it is the removed party's last entry |
-| 4 | Embargo terminated or shortened while it is removed | not sent to it | direct termination `Update(EmbargoEvent)` or `Announce(EmbargoEvent)`; its paused replica applies it |
+| 4 | Embargo terminated or shortened while it is removed | not sent to it | `Announce(<the termination or activating Update>)`; its paused replica applies it (ADR-0212) |
 | 5 | Case Owner sends its own `Add(<Actor>, target=<case>)` (`reinstate-participant` trigger, CM-31-011) | the received `Add` is the one entry | fact cleared; backfill from the removal entry on (CM-10-006); `Announce(<the Owner's Add>)` to the actor |
 
 - **Only the Case Owner decides, and names the actor.** The act names the actor as a
@@ -249,7 +249,7 @@ Removal withdraws entitlement; it does not delete the record (ADR-0116, CM-31).
   a participant not removed or never joined. An acceptance of a stub Invite adds no
   record (CM-31-012): the record was added when the Invite went out (CM-11-023), and
   replicas learn of the new member from the entries for the messages exchanged
-  (ADR-0114).
+  (ADR-0213).
 - **Catch-up follows the active check.** The reinstatement entry is withheld while the
   participant is still removed and recorded in its pause (`embargo_paused_from_index`);
   `BackfillAdmittedParticipantsNode` then sends every entry from that index, so the
@@ -259,13 +259,15 @@ Removal withdraws entitlement; it does not delete the record (ADR-0116, CM-31).
   re-invite and reinstatement Invites check their recipient; both suggest-actor trees
   refuse it before the commit; a replayed `Accept(Invite)` from it is a silent skip
   (CM-17-012).
-- **Embargo-ending notices.** Recipients are `embargo_ending_notice_recipients`; the
-  decision is `embargo_ending_notice` (termination before the agreed end owes ET; a
-  revision ending no later owes `Announce(EmbargoEvent)`; a longer revision or expiry
-  owes nothing). Every CASE_MANAGER path that ends or replaces the embargo brackets its
+- **Embargo-ending notices.** The decision is `embargo_ending_notice`: every
+  termination, the end time included, owes `Announce(<the Update>)` to
+  `embargo_end_recipients`; a revision ending no later owes `Announce(<the activating
+  Update>)` to `embargo_ending_notice_recipients`; a longer revision owes nothing
+  (ADR-0212). Every CASE_MANAGER path that ends or replaces the embargo brackets its
   EM write with the `embargo_ending_notice_nodes` pair, under the manager gate. One
-  activity per recipient, never ledgered. A withheld replica bound by no embargo
-  archives the teardown `Announce`, never applies it.
+  `Announce` per act and recipient, addressed to that recipient alone (every message
+  is point to point), its id derived from both, never ledgered. A withheld replica
+  bound by no embargo records the `Announce` and applies nothing.
 
 ### Entries on the stub Invite path
 

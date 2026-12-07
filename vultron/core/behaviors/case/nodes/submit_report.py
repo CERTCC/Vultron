@@ -52,7 +52,6 @@ from vultron.core.behaviors.helpers import (
     DataLayerConditionWithPorts,
 )
 from vultron.core.behaviors.received_request import ReceivedRequestInputMixin
-from vultron.core.models.actor import CoreActor
 from vultron.core.models.events.report import SubmitReportReceivedEvent
 from vultron.core.models.offer_record import VultronOfferRecord
 from vultron.core.models.report_claims import (
@@ -62,6 +61,7 @@ from vultron.core.models.report_claims import (
     claim_text,
 )
 from vultron.core.services.report_case_inputs import claims_signals
+from vultron.core.services.report_case_proposal import receiver_name
 from vultron.errors import VultronAlreadyExistsError
 
 
@@ -160,9 +160,9 @@ class LogReportClaimsNode(ReceivedRequestInputMixin, DataLayerActionWithPorts):
     def _receiver_name(self) -> str | None:
         """The receiving actor's ``name``, which a vendor name is compared
         with (CSAF-04-007); ``None`` when its record names none."""
-        assert self.datalayer is not None and self.actor_id is not None
-        actor = self.datalayer.read(self.actor_id)
-        return actor.name if isinstance(actor, CoreActor) else None
+        assert self.datalayer is not None
+        assert self.actor_id is not None
+        return receiver_name(self.datalayer, self.actor_id)
 
     def _where(self, reading: ClaimsReading) -> str:
         """The document, activity and sender one log line is about."""
@@ -279,7 +279,8 @@ class CheckOfferNamesReceiverInToNode(DataLayerConditionWithPorts):
         self.not_named_in_to = False
         if (f := self._require_datalayer_and_actor()) is not None:
             return f
-        assert self.datalayer is not None and self.actor_id is not None
+        assert self.datalayer is not None
+        assert self.actor_id is not None
         if self._event is None:
             self.feedback_message = (
                 "no received event on the blackboard to read the Offer's to"

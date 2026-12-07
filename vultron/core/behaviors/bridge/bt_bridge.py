@@ -102,7 +102,7 @@ class BTBridge(_BridgeSetup, _BridgeExecution):
         sync_port: SyncActivityPort | None = None,
         wire_render_port: WireRenderPort | None = None,
         case_projection_port: CaseProjectionPort | None = None,
-    ):
+    ) -> None:
         """
         Initialize BT bridge with DataLayer access and optional leadership guard.
 
@@ -178,7 +178,7 @@ class BTBridge(_BridgeSetup, _BridgeExecution):
         self,
         tree: py_trees.behaviour.Behaviour,
         actor_id: str,
-        activity: Any = None,
+        activity: object = None,
         max_iterations: int = 100,
         *,
         at: datetime | None = None,
@@ -393,6 +393,35 @@ class BTBridge(_BridgeSetup, _BridgeExecution):
                 # entry must find none, or the miss guard would admit it and
                 # its refusal would lose its BT-25-010 reason.
                 "refused_entry",
+                # Published by ``FindOfferedReportNode`` as an output port:
+                # the report a report trigger's Offer carries (BT-25-009).  A
+                # later run whose lookup refuses before it publishes must find
+                # no earlier run's report, or its report nodes would act on it.
+                "report_id",
+                # Published by ``FindReplyLedgerPositionNode`` as an output
+                # port: the replier's own position a full-case Invite reply
+                # carries (BT-25-009).  A later run whose lookup refuses
+                # before it publishes must find no earlier run's position.
+                "replier_ledger_position",
+                # Published, with ``/case_id``, by
+                # ``FindHeldFullCaseInviteNode`` as an output port: the floor
+                # of the full-case Invite a reply answers (BT-25-009).  A
+                # later run whose lookup refuses before it publishes must find
+                # no earlier run's floor.
+                "invite_floor",
+                # Published by ``ChooseTriggerTerminationNode`` as an output
+                # port: how a terminate-embargo trigger ends the embargo,
+                # chosen at the act's instant (BT-25-009).  A later run whose
+                # lookup refuses before it publishes must find no earlier
+                # run's termination, or its commit would end another case's
+                # embargo with it.
+                "termination",
+                # Published by ``FindInviteeReportStatementsNode`` as an
+                # output port: what the original report states about a
+                # direct invitee (ADR-0220).  A later Invite that carries no
+                # statements must find none, or the CASE_MANAGER would seat
+                # its invitee with another invitee's products.
+                "report_statements",
                 "announce_id",
                 # The CASE_MANAGER's actor id, the one key for it
                 # (BTND-03-022).  Published by ``FindCaseActorNode`` (replay),
@@ -452,6 +481,7 @@ class BTBridge(_BridgeSetup, _BridgeExecution):
                 "invitee_vf_status_id",
                 "ledger_position_standing",
                 "new_invite_participant",
+                "offered_record",
                 "protocol_default_embargo_duration",
                 "replay_case_id",
                 "replay_case_ledger_entries",

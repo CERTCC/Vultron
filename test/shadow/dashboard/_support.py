@@ -14,7 +14,10 @@ from vultron.shadow.analysis import CaseAnalysis, analyse
 from vultron.shadow.readers import VultronCaseReader
 
 if TYPE_CHECKING:
+    from collections.abc import Iterable
     from pathlib import Path
+
+    from streamlit.testing.v1.element_tree import Element
 
 #: Seconds one script run may take; the first run imports the measures.
 TIMEOUT = 60
@@ -28,7 +31,7 @@ RCVV = RECORDINGS_DIR / "rcvv-embargo" / "case-actor.jsonl"
 VENDOR = "https://vendor.example/actors/vendor"
 
 
-def texts(elements) -> list[str]:
+def texts(elements: Iterable[Element]) -> list[str]:
     """Each page element's value, as text."""
     return [str(element.value) for element in elements]
 

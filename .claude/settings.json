@@ -1,0 +1,27 @@
+{
+  "hooks": {
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "cd \"$CLAUDE_PROJECT_DIR\" && PYTHONPATH= uv run -q python -m vultron.metadata.planning.ask_check hook stop",
+            "timeout": 600
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "AskUserQuestion",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "cd \"$CLAUDE_PROJECT_DIR\" && PYTHONPATH= uv run -q python -m vultron.metadata.planning.ask_check hook ask-user-question",
+            "timeout": 600
+          }
+        ]
+      }
+    ]
+  }
+}

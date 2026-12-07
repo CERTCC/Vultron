@@ -33,7 +33,9 @@ uv run ruff check --fix && uv run ruff format
 logs="/tmp/vultron-$(basename "$(git rev-parse --show-toplevel)")"
 git fetch -q origin main || { echo "fetch failed — stop and report"; exit 1; }; gate=$(PYTHONPATH= uv run targeted-tests --base origin/main --pytest); rc=$?
 [ "$rc" -eq 0 ] && { eval "$gate" > "$logs-gate.log" 2>&1; rc=$?; tail -20 "$logs-gate.log"; }; echo "exit: $rc"; (exit $rc)
+```
 
+```bash
 # Single test file (faster feedback)
 uv run pytest test/test_semantic_activity_patterns.py -v
 
@@ -102,11 +104,12 @@ For the single-run rule and the gate's shape, see **`AGENTS.md`**
 § Agent Quickstart and § Commit Workflow.
 
 **No local gate runs the whole suite** (PAD-18-003, PAD-18-008, PAD-18-015).
-The default `pytest` run omits `@pytest.mark.integration` tests, but the gate
-command carries `-m ""`, so an integration-marked test among the selected
-files still runs (PAD-18-011). The reach beyond the selected files is CI's:
-it runs both suites on every push, and GitHub's required `CI gate` refuses
-the merge until that run passes.
+The default `pytest` run omits `@pytest.mark.integration` and
+`@pytest.mark.ci_only` tests, but the gate command carries `-m 'not ci_only'`,
+so an integration-marked test among the selected files still runs
+(PAD-18-011); a `ci_only` test runs in CI only (TB-14-013, TB-14-014). The
+reach beyond the selected files is CI's: it runs both suites on every push,
+and GitHub's required `CI gate` refuses the merge until that run passes.
 
 A change under `vultron/demo/` or `test/demo/` is no exception. That standing
 requirement for a full local run is retired: CI runs those tests and the

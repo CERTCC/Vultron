@@ -56,7 +56,7 @@ _SMOKE_SCENARIO = "rv"
 
 
 @pytest.mark.timeout(600)
-def test_the_recorder_records_a_scenario():
+def test_the_recorder_records_a_scenario() -> None:
     spec = next(s for s in discover_scenarios() if s.name == _SMOKE_SCENARIO)
 
     run = record_scenario(spec)
@@ -93,7 +93,7 @@ def test_the_recorder_records_a_scenario():
 
 @pytest.mark.timeout(900)
 @pytest.mark.spec("DEMOCI-11-055")
-def test_two_runs_of_one_unchanged_tree_compare_equal():
+def test_two_runs_of_one_unchanged_tree_compare_equal() -> None:
     """The determinism the comparison rests on, against real runs.
 
     ``compare-demo-runs`` with no directory option records each selected
@@ -151,7 +151,9 @@ class _AttributedRecordingClock:
 
 @pytest.mark.timeout(600)
 @pytest.mark.spec("CS-13-002")
-def test_each_act_reads_the_recording_clock_once(monkeypatch):
+def test_each_act_reads_the_recording_clock_once(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """Under a counting clock, every read in a recorded run is an act's one read.
 
     The recording clock steps once per read, so a read anywhere else (a

@@ -21,6 +21,8 @@ verifying state mutation, outbox effect, and error handling.
 Spec: specs/triggerable-behaviors.yaml TRIG-10-002.
 """
 
+from collections.abc import Iterator
+
 import pytest
 
 from test.support.act_runner import run_in_act
@@ -45,6 +47,7 @@ from vultron.core.models.pending_assertion import (
     get_pending_assertion_store,
     reset_pending_assertion_stores,
 )
+from vultron.core.models.use_case_result import ActivityResult
 from vultron.core.use_cases.triggers.case import (
     SvcAddObjectToCaseUseCase,
     SvcAddReportToCaseUseCase,
@@ -66,7 +69,7 @@ from vultron.wire.as2.vocab.objects.vulnerability_report import (
 # ---------------------------------------------------------------------------
 
 
-def _make_actor_dl(actor_name: str):
+def _make_actor_dl(actor_name: str) -> tuple[as_Service, SqliteDataLayer]:
     """Create an as_Service actor and a matching per-actor SqliteDataLayer."""
     actor = make(as_Service, name=actor_name)
     actor_id = actor.id_
@@ -77,12 +80,14 @@ def _make_actor_dl(actor_name: str):
     return actor, dl
 
 
-def _activity_in_outbox(actor, dl: SqliteDataLayer) -> bool:
+def _activity_in_outbox(actor: as_Service, dl: SqliteDataLayer) -> bool:
     """Check if actor's outbox has any items queued."""
     return len(dl.outbox_list()) > 0
 
 
-def _get_outbox_activity_id(actor, dl: SqliteDataLayer) -> str | None:
+def _get_outbox_activity_id(
+    actor: as_Service, dl: SqliteDataLayer
+) -> str | None:
     """Return the first activity ID in actor's outbox."""
     items = dl.outbox_list()
     return items[0] if items else None
@@ -97,7 +102,7 @@ class TestSvcAddReportToCaseUseCase:
     """SvcAddReportToCaseUseCase adds a report to a case and queues activity."""
 
     @pytest.fixture(autouse=True)
-    def setup(self):
+    def setup(self) -> Iterator[None]:
         """Set up actor and in-memory DataLayer."""
         self.actor, self.dl = _make_actor_dl("Vendor Co")
         self.case = make_case_with_case_manager(self.dl)
@@ -106,7 +111,9 @@ class TestSvcAddReportToCaseUseCase:
         reset_datalayer(self.actor.id_)
         reset_pending_assertion_stores()
 
-    def _execute(self, report_id: str, case_id: str | None = None):
+    def _execute(
+        self, report_id: str, case_id: str | None = None
+    ) -> ActivityResult:
         request = AddReportToCaseTriggerRequest(
             actor_id=self.actor.id_,
             case_id=case_id or self.case.id_,
@@ -121,7 +128,7 @@ class TestSvcAddReportToCaseUseCase:
             )
         )
 
-    def test_add_report_to_case_happy_path(self):
+    def test_add_report_to_case_happy_path(self) -> None:
         """SvcAddReportToCaseUseCase adds a report to a case."""
         # Create a report
         report = make(
@@ -155,7 +162,7 @@ class TestSvcAddReportToCaseUseCase:
         assert activity_dict.get("type") == "Add"
 
     @pytest.mark.spec("PCR-08-005", "PCR-08-018")
-    def test_add_report_to_case_addresses_case_manager_alone(self):
+    def test_add_report_to_case_addresses_case_manager_alone(self) -> None:
         """The queued Add goes to the CASE_MANAGER and no one else."""
         report = make(
             as_VulnerabilityReport, name="To-Field Report", content="c"
@@ -169,7 +176,9 @@ class TestSvcAddReportToCaseUseCase:
         assert getattr(activity, "to", None) == [CASE_MANAGER_ID]
 
     @pytest.mark.spec("PCR-08-016")
-    def test_add_report_to_case_without_case_manager_queues_nothing(self):
+    def test_add_report_to_case_without_case_manager_queues_nothing(
+        self,
+    ) -> None:
         """A case with no CASE_MANAGER fails fast with nothing queued."""
         case = make(
             as_VulnerabilityCase,
@@ -186,7 +195,7 @@ class TestSvcAddReportToCaseUseCase:
         assert self.dl.outbox_list() == []
 
     @pytest.mark.spec("SYNC-11-002")
-    def test_add_report_to_case_records_pending_assertion(self):
+    def test_add_report_to_case_records_pending_assertion(self) -> None:
         """The Add is pending under ``add_report_to_case``, the semantic type the
         CASE_MANAGER commits."""
         report = make(as_VulnerabilityReport, name="Pending", content="c")
@@ -202,7 +211,7 @@ class TestSvcAddReportToCaseUseCase:
             at=now_utc(),
         )
 
-    def test_add_report_to_case_raises_when_report_not_found(self):
+    def test_add_report_to_case_raises_when_report_not_found(self) -> None:
         """SvcAddReportToCaseUseCase raises VultronNotFoundError when report
         not found."""
         request = AddReportToCaseTriggerRequest(
@@ -220,7 +229,7 @@ class TestSvcAddReportToCaseUseCase:
                 )
             )
 
-    def test_add_report_to_case_raises_when_report_wrong_type(self):
+    def test_add_report_to_case_raises_when_report_wrong_type(self) -> None:
         """SvcAddReportToCaseUseCase raises VultronValidationError when report_id
         is not a VulnerabilityReport."""
         # Create a wrong type object (as_VulnerabilityCase instead)
@@ -248,7 +257,7 @@ class TestSvcAddReportToCaseUseCase:
                 )
             )
 
-    def test_add_report_to_case_raises_when_case_not_found(self):
+    def test_add_report_to_case_raises_when_case_not_found(self) -> None:
         """SvcAddReportToCaseUseCase raises VultronNotFoundError when case
         not found."""
         report = make(
@@ -273,7 +282,9 @@ class TestSvcAddReportToCaseUseCase:
                 )
             )
 
-    def test_add_report_to_case_activity_queued_in_delivery_queue(self):
+    def test_add_report_to_case_activity_queued_in_delivery_queue(
+        self,
+    ) -> None:
         """SvcAddReportToCaseUseCase queues activity in delivery queue for
         outbox_handler."""
         report = make(
@@ -309,7 +320,7 @@ class TestSvcAddReportToCaseUseCase:
         )
 
     @pytest.mark.spec("TRIG-10-002")
-    def test_add_report_to_case_delegates_to_add_object(self):
+    def test_add_report_to_case_delegates_to_add_object(self) -> None:
         """SvcAddReportToCaseUseCase validates report type then delegates to
         SvcAddObjectToCaseUseCase."""
         assert issubclass(SvcAddReportToCaseUseCase, SvcAddObjectToCaseUseCase)
@@ -339,7 +350,7 @@ class TestSvcAddReportToCaseUseCase:
         assert activity_dict.get("type") == "Add"
 
     @pytest.mark.spec("CM-05-017")
-    def test_add_multiple_reports_to_case(self):
+    def test_add_multiple_reports_to_case(self) -> None:
         """SvcAddReportToCaseUseCase can add multiple reports (called multiple times)."""
         report1 = make(
             as_VulnerabilityReport,

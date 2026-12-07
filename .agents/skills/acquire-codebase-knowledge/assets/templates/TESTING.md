@@ -6,7 +6,13 @@
 
 - Primary test framework: [NAME + VERSION]
 - Assertion/mocking tools: [TOOLS]
-- Commands:
+- Commands. If the project states one canonical test gate command, copy it
+  exactly from where the project defines it, in a code block of its own: a
+  command after it in the same block would replace its exit status.
+
+```bash
+[the project's canonical test gate, if it has one]
+```
 
 ```bash
 [run all tests]

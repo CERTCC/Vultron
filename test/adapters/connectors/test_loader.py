@@ -155,7 +155,9 @@ def _refused(
 
 
 @pytest.mark.spec("ARCH-05-003")
-def test_the_loader_discovers_an_installed_entry_point(install: Install):
+def test_the_loader_discovers_an_installed_entry_point(
+    install: Install,
+) -> None:
     install({"installed": ":Reader", "vince-again": _VINCE})
 
     plugins = load_connectors()
@@ -166,7 +168,7 @@ def test_the_loader_discovers_an_installed_entry_point(install: Install):
 
 
 @pytest.mark.spec("ARCH-05-003")
-def test_vultron_declares_the_vince_case_reader_as_a_connector():
+def test_vultron_declares_the_vince_case_reader_as_a_connector() -> None:
     """``pyproject.toml`` declares one connector, the VINCE case reader,
     and the loader finds it among the installed entry points."""
     pyproject = tomllib.loads(
@@ -181,14 +183,14 @@ def test_vultron_declares_the_vince_case_reader_as_a_connector():
     assert ports_implemented_by(plugins["vince"]) == (CaseReader,)
 
 
-def test_no_entry_points_load_no_connectors():
+def test_no_entry_points_load_no_connectors() -> None:
     assert load_connectors([]) == {}
 
 
 @pytest.mark.spec("ARCH-05-006")
 def test_an_entry_point_that_is_not_a_connector_plugin_is_refused_by_name(
     install: Install,
-):
+) -> None:
     dist = install(
         {"nameless": ":NoName", "blank": ":BlankName", "number": ":NumberName"}
     )
@@ -200,13 +202,14 @@ def test_an_entry_point_that_is_not_a_connector_plugin_is_refused_by_name(
     assert set(refused) == {"nameless", "blank", "number"}
     assert all("not a connector plugin" in r for r in refused.values())
     message = str(excinfo.value)
-    assert all(name in message for name in refused) and dist in message
+    assert all(name in message for name in refused)
+    assert dist in message
 
 
 @pytest.mark.spec("ARCH-05-006")
 def test_an_entry_point_implementing_no_core_port_is_refused_by_name(
     install: Install,
-):
+) -> None:
     dist = install({"portless": ":NameOnly"})
 
     with pytest.raises(ConnectorRefusedError) as excinfo:
@@ -221,7 +224,7 @@ def test_an_entry_point_implementing_no_core_port_is_refused_by_name(
 @pytest.mark.spec("ARCH-05-006")
 def test_one_refusal_refuses_the_whole_load_and_names_every_bad_entry(
     install: Install,
-):
+) -> None:
     dist = install(
         {
             "good": ":Reader",
@@ -240,7 +243,9 @@ def test_one_refusal_refuses_the_whole_load_and_names_every_bad_entry(
     assert "TypeError" in refused["needs-args"]
 
 
-def test_a_plugin_whose_name_raises_is_refused_by_name(install: Install):
+def test_a_plugin_whose_name_raises_is_refused_by_name(
+    install: Install,
+) -> None:
     dist = install({"raising": ":RaisingName"})
 
     with pytest.raises(ConnectorRefusedError) as excinfo:
@@ -251,7 +256,7 @@ def test_a_plugin_whose_name_raises_is_refused_by_name(install: Install):
 
 def test_a_load_failure_logs_its_traceback(
     install: Install, caplog: pytest.LogCaptureFixture
-):
+) -> None:
     dist = install({"needs-args": ":NeedsArguments"})
 
     with (
@@ -266,7 +271,7 @@ def test_a_load_failure_logs_its_traceback(
     assert record.exc_info[0] is TypeError
 
 
-def test_an_entry_point_whose_module_is_missing_is_refused_by_name():
+def test_an_entry_point_whose_module_is_missing_is_refused_by_name() -> None:
     entry = EntryPoint(
         name="ghost",
         value="no_such_module_5610:Reader",
@@ -280,7 +285,7 @@ def test_an_entry_point_whose_module_is_missing_is_refused_by_name():
     assert "ModuleNotFoundError" in _refused(excinfo)["ghost"]
 
 
-def test_two_entry_points_sharing_a_name_are_both_refused():
+def test_two_entry_points_sharing_a_name_are_both_refused() -> None:
     entries = [
         EntryPoint(name="vince", value=_VINCE, group=ENTRY_POINT_GROUP),
         EntryPoint(name="vince", value=_VINCE, group=ENTRY_POINT_GROUP),
@@ -296,7 +301,7 @@ def test_two_entry_points_sharing_a_name_are_both_refused():
     assert all("shares the name" in r.reason for r in excinfo.value.refusals)
 
 
-def test_a_refused_load_is_a_configuration_fault():
+def test_a_refused_load_is_a_configuration_fault() -> None:
     entry = EntryPoint(
         name="ghost",
         value="no_such_module_5610:Reader",
@@ -307,7 +312,9 @@ def test_a_refused_load_is_a_configuration_fault():
         load_connectors([entry])
 
 
-def test_two_entry_points_with_one_plugin_name_both_load(install: Install):
+def test_two_entry_points_with_one_plugin_name_both_load(
+    install: Install,
+) -> None:
     dist = install({"first": ":Reader", "second": ":Reader"})
 
     plugins = load_connectors(_own(dist))

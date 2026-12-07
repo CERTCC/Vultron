@@ -785,7 +785,7 @@ groups:
       `vultron/core/states/embargo_register.py`);
       `test/core/models/test_embargo_register.py` asserts both refusals.
     adr:
-    - ADR-0122
+    - ADR-0212
     stories:
     - story_2026_087
   - id: VP-04-003
@@ -2548,7 +2548,7 @@ groups:
       and the CASE_MANAGER, the single writer of case state, carries it out.
     verification: >-
       `test/core/use_cases/received/test_embargo_ending_notices.py`
-      (`test_owner_termination_sends_et_to_each_unreached_signatory`) confirms
+      (`test_owner_termination_announces_to_each_unreached_signatory`) confirms
       the CASE_MANAGER carries out the Case Owner's termination, with departed
       signatories among those it notifies.
     stories:
@@ -2636,11 +2636,12 @@ groups:
     priority: SHOULD
     kind: protocol
     statement: >-
-      Participants SHOULD accept reasonable extension proposals to allow trailing Vendors
-      to catch up before publication when possible
+      Participants SHOULD accept reasonable extension proposals to allow Vendors whose
+      fixes are not ready yet to catch up before publication when possible
     rationale: >-
-      Publishing before all vendors are ready leaves the trailing vendors' users
-      exposed. A reasonable extension can let everyone release together.
+      Publishing before all vendors are ready leaves the users of vendors whose fixes
+      are not ready yet exposed. A reasonable extension can let everyone release
+      together.
     stories:
     - story_2022_104
   - id: VP-14-010
@@ -2697,12 +2698,12 @@ groups:
     priority: MAY
     kind: protocol
     statement: >-
-      In MPCVD cases where some Vendors reach Fix Ready before others, Participants MAY propose
-      an embargo extension to allow trailing Vendors to catch up before publication
+      When some Vendors reach Fix Ready before others, Participants MAY propose an embargo
+      extension so the others can catch up before publication
     rationale: >-
       When some vendors are ready earlier, publishing at once would leave the other
       vendors' users exposed. An extension proposal lets participants choose to give the
-      trailing vendors time.
+      other vendors time.
     stories:
     - story_2022_080
     - story_2022_105
@@ -2876,7 +2877,7 @@ groups:
       replicas consistent with canonical case state, in the ledger's order.
     verification: >-
       `test/core/use_cases/received/test_embargo_ending_notices.py`
-      (`test_active_replica_takes_a_termination_from_the_ledger_not_the_update`)
+      (`test_active_replica_takes_a_termination_from_the_ledger_not_the_announce`)
       confirms an active replica keeps its embargo on the direct termination `Update`
       and takes the
       teardown from the ledger entry.

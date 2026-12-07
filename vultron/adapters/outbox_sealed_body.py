@@ -118,7 +118,7 @@ class SealedOutboundBody(CoreRecord):
             what core records as ``payloadSnapshot``.
     """
 
-    type_: Literal["SealedOutboundBody"] = Field(  # type: ignore[assignment]
+    type_: Literal["SealedOutboundBody"] = Field(
         default="SealedOutboundBody",
         validation_alias="type",
         serialization_alias="type",
@@ -213,6 +213,8 @@ def signed_outbound_body(
             *owner_id*.
     """
     document = signing.load_json(dump_outbound_body(activity))
+    # A model dump is always a JSON object.
+    assert isinstance(document, dict)
     # The author is checked first, so nothing of another actor's activity
     # is read from the store (SIG-05-004).
     signing.require_own_document(document, owner_id)

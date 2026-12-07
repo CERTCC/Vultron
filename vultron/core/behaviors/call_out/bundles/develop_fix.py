@@ -46,7 +46,7 @@ class DevelopFixCallOutBundle(CallOutBundle):
     """
 
     create_fix_factory: CallOutBackendFactory = field(
-        default=always_succeed_as(CreateFixCapability)  # type: ignore[assignment]
+        default=always_succeed_as(CreateFixCapability)
     )
 
 

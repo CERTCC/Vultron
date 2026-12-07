@@ -44,6 +44,9 @@ pyright is the project's only type checker.
 A run over a few files takes seconds.
 Add `--list` to see the selected files, or `--base <branch>` when your branch targets another base.
 
+pyright also fails on a `# type: ignore` that suppresses nothing (`reportUnnecessaryTypeIgnoreComment` in `pyrightconfig.json`).
+Delete such a comment: an unneeded ignore can hide a later error on its line.
+
 Run it after formatting, never before.
 The formatter can wrap a line that ends in a `# type: ignore` or `# pyright: ignore`, which leaves the pragma on a different line from the code it suppressed.
 

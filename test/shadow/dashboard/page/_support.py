@@ -5,7 +5,7 @@ styles, what its scoreboard shows and its point picker."""
 from __future__ import annotations
 
 import re
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from streamlit.testing.v1 import AppTest
 
@@ -16,6 +16,9 @@ from vultron.shadow.dashboard.page import END_UNCONFIRMED_NOTE
 
 if TYPE_CHECKING:
     from pathlib import Path
+
+    from pandas import DataFrame
+    from streamlit.testing.v1.element_tree import Dataframe, Selectbox
 
 #: The page over the fake case reader's one case.
 FAKE_PAGE = """
@@ -52,7 +55,7 @@ COLUMNS = {
         "Mark",
         "Who",
         "Machine",
-        "Move",
+        "Option",
         "From → to",
         "Yours",
         "Harms by vendor",
@@ -62,17 +65,17 @@ COLUMNS = {
         "Mark",
         "Who",
         "Machine",
-        "Move",
+        "Option",
         "From → to",
         "Yours",
         "Harms by vendor",
         "Dominated by",
     ],
-    "Unhelpful": ["Who", "Machine", "Move", "From → to", "Harms by vendor"],
-    "Moves with no band": [
+    "Unhelpful": ["Who", "Machine", "Option", "From → to", "Harms by vendor"],
+    "Options with no band": [
         "Who",
         "Machine",
-        "Move",
+        "Option",
         "From → to",
         "Why no band",
     ],
@@ -96,10 +99,10 @@ COLUMNS = {
 BACKGROUND = re.compile(r"background-color: (#[0-9a-f]{6})")
 
 #: The tables a scoreboard draws, which follow the picked point.
-SCOREBOARD = ("Participants", "Harm-free", "Trade-off", "Moves with no band")
+SCOREBOARD = ("Participants", "Harm-free", "Trade-off", "Options with no band")
 
 
-def page_frame(at: AppTest, heading: str):
+def page_frame(at: AppTest, heading: str) -> Dataframe:
     """The dataframe element drawn under *heading*, told apart by its
     columns.
 
@@ -118,7 +121,7 @@ def page_frame(at: AppTest, heading: str):
     raise AssertionError(f"no {heading!r} table on the page")
 
 
-def page_table(at: AppTest, heading: str):
+def page_table(at: AppTest, heading: str) -> DataFrame:
     """The table drawn under *heading*, as a data frame."""
     return page_frame(at, heading).value
 
@@ -148,7 +151,7 @@ def scoreboard(at: AppTest) -> dict[str, object]:
     return shown
 
 
-def point_picker(at: AppTest):
+def point_picker(at: AppTest) -> Selectbox[Any]:
     """The page's point picker."""
     (picker,) = [box for box in at.selectbox if box.label.startswith("Show")]
     return picker

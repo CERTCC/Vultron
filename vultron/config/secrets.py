@@ -51,13 +51,13 @@ from vultron.errors import VultronConfigError, VultronSecretInConfigFileError
 _SECRET_TYPES: tuple[type, ...] = (SecretStr, SecretBytes, Secret)
 
 
-def _is_secret_type(member: Any) -> bool:
+def _is_secret_type(member: object) -> bool:
     """Return whether *member* is a pydantic secret type, ``Secret[X]`` too."""
     origin = get_origin(member) or member
     return isinstance(origin, type) and issubclass(origin, _SECRET_TYPES)
 
 
-def is_secret_annotation(annotation: Any) -> bool:
+def is_secret_annotation(annotation: object) -> bool:
     """Return whether a field typed *annotation* holds a secret directly.
 
     ``SecretStr`` and ``SecretStr | None`` do, as do ``SecretBytes`` and
@@ -67,7 +67,7 @@ def is_secret_annotation(annotation: Any) -> bool:
     return any(_is_secret_type(m) for m in annotation_members(annotation))
 
 
-def _contains_secret(annotation: Any, seen: set[type[BaseModel]]) -> bool:
+def _contains_secret(annotation: object, seen: set[type[BaseModel]]) -> bool:
     """Return whether *annotation* holds a secret type at any depth."""
     if _is_secret_type(annotation):
         return True

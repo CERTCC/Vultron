@@ -17,12 +17,12 @@ Which model classes a declared field admits, so the hydration pipeline can
 tell whether a referenced object may be expanded into that slot.
 """
 
-from typing import Any, get_args
+from typing import get_args
 
 from pydantic import BaseModel
 
 
-def field_admits_object(obj: Any, field_name: str) -> bool:
+def field_admits_object(obj: object, field_name: str) -> bool:
     """True when *field_name* on *obj* can legitimately hold a nested object.
 
     :func:`object_ref_fields` names fields that are *usually* references, but the
@@ -64,9 +64,11 @@ def _field_model_classes(cls: type, field_name: str) -> list[type] | None:
     models: list[type] = []
     for candidate in get_args(field.annotation) or (field.annotation,):
         # Unwrap one more level for containers such as ``Ref[as_Foo]``.
-        for part in get_args(candidate) or (candidate,):
-            if isinstance(part, type) and issubclass(part, BaseModel):
-                models.append(part)
+        models.extend(
+            part
+            for part in get_args(candidate) or (candidate,)
+            if isinstance(part, type) and issubclass(part, BaseModel)
+        )
     return models
 
 

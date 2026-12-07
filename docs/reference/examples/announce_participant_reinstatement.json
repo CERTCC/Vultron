@@ -5,7 +5,7 @@
     "https://w3id.org/security/data-integrity/v2"
   ],
   "type": "Announce",
-  "id": "urn:uuid:fbf95a8e-f2d5-5bdc-a54c-31c58416cac4",
+  "id": "urn:uuid:6e5dbf93-7b02-55af-98ce-4ae3903eab54",
   "name": "https://vultron.example/case-actors/vendorco-case-actor Announce https://vultron.example/organizations/vendorco Add https://vultron.example/organizations/coordinator to urn:uuid:e54656f1-e9c8-4ec5-9a69-6cbf725e510a",
   "context": "urn:uuid:e54656f1-e9c8-4ec5-9a69-6cbf725e510a",
   "inReplyTo": "urn:uuid:20bf7ac1-2142-48e0-acbb-f9ef76b6a4f0",
@@ -58,6 +58,6 @@
     "verificationMethod": "https://vultron.example/case-actors/vendorco-case-actor#main-key",
     "proofPurpose": "assertionMethod",
     "created": "2026-06-01T19:12:00.000000+00:00",
-    "proofValue": "zPUXaqhsd2cUcSLWiLUE6bdMfGjFwBEgrGg7pD3CabX39WZkvPZK56VYGGLDouW22X8k2ceH9AaUDgBJUS578CpU"
+    "proofValue": "z46SStUuRhBVfqiKTaRqfck6f81Fee4FahAYMghofyQomVeWDLphLCCKcM7P3cjCCgQGrcWmDGQ8MB6FXWxJ5sHSu"
   }
 }

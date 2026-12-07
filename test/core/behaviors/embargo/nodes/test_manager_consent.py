@@ -36,6 +36,7 @@ from test.support.ledger import (
     ledger_entries,
 )
 from test.support.objects import make
+from vultron.core.behaviors.bridge import BTExecutionResult
 from vultron.core.behaviors.call_out.bundles.embargo import (
     EmbargoCallOutBundle,
 )
@@ -63,9 +64,7 @@ PROPOSAL_ID = f"{CASE_ID}/proposals/the-proposal"
 
 
 def _declining_bundle() -> EmbargoCallOutBundle:
-    return EmbargoCallOutBundle(
-        evaluate_embargo_proposal_factory=call_out_no  # type: ignore[arg-type]
-    )
+    return EmbargoCallOutBundle(evaluate_embargo_proposal_factory=call_out_no)
 
 
 def _seed(
@@ -123,7 +122,7 @@ def _run(
     proposer_id: str = PROPOSER,
     call_out: EmbargoCallOutBundle | None = None,
     received: object = None,
-):
+) -> BTExecutionResult:
     kwargs = {"call_out": call_out} if call_out is not None else {}
     return scenario.run(
         record_manager_embargo_consent_tree(

@@ -332,7 +332,7 @@ class SqliteDataLayer:
                     f"Object at {case_id!r} is not a VulnerabilityCase"
                 )
             return None
-        return result  # type: ignore[return-value]
+        return result
 
     def get(
         self, table: str | None = None, id_: str | None = None

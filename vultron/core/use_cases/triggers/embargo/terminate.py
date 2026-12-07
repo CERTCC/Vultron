@@ -18,52 +18,43 @@
 An early cause (``OTHER`` when none is named, the default) ends the embargo
 in force on the actor's own decision.  An ``END_TIME_REACHED`` cause is an
 outside request to end it at its end time, such as a Sentinel monitoring
-embargo timers sends: it runs the same idempotent path as the CASE_MANAGER's
-lazy check
-(:func:`~vultron.core.behaviors.embargo.end_time_tree.end_embargo_at_end_time_bt`),
-is refused before the end time, and is answered as already done — no
+embargo timers sends: it takes the idempotent end-time path inside the
+trigger's own tree, shaped as the CASE_MANAGER's lazy check
+(:func:`~vultron.core.behaviors.embargo.end_time_tree.end_embargo_at_end_time_bt`)
+is, is refused before the end time, and is answered as already done — no
 activity — once the embargo has ended (ADR-0122).  An early request made
 once the end time has passed takes that path too, so the embargo is recorded
 as ending at its end time (EMB-13-003).
+
+The trigger reads no store before its tree runs (BT-25-009).  The tree's
+lookup (``ChooseTriggerTerminationNode``) chooses the termination at the
+act's instant, and the tree takes the end-time path or the early one on it
+when it ticks (``unless_already_ended_at_end_time``).
 """
 
-import json
 import logging
-from typing import ClassVar, cast
+from typing import Any, ClassVar
 
 import py_trees.behaviour
 
 from vultron.core.behaviors.embargo.end_time_tree import (
     EMBARGO_ALREADY_ENDED_KEY,
-    end_embargo_at_end_time_bt,
+    unless_already_ended_at_end_time,
+)
+from vultron.core.behaviors.embargo.trigger_lookups import (
+    ChooseTriggerTerminationNode,
+    FoundEmbargoTermination,
+    found_embargo_target,
 )
 from vultron.core.behaviors.embargo.trigger_tree import terminate_embargo_bt
-from vultron.core.models.embargo_termination import (
-    EmbargoTermination,
-    EndTimeReachedCause,
-    OtherCause,
-    TerminationCause,
-)
 from vultron.core.models.events.base import MessageSemantics
-from vultron.core.services.embargo_lifecycle import (
-    embargo_end_time_passed,
-    termination_timing_violations,
-)
-from vultron.core.use_cases.triggers._base import SvcEmbargoTriggerBase
-from vultron.core.use_cases.triggers._helpers import (
-    _coerce_embargo_event,
-    resolve_actor,
-    resolve_case,
-)
-from vultron.core.use_cases.triggers.requests import (
-    TerminateEmbargoTriggerRequest,
-)
-from vultron.errors import VultronInvalidStateTransitionError
+from vultron.core.use_cases.triggers._base import SvcFoundEmbargoTriggerBase
+from vultron.errors import VultronWiringError
 
 logger = logging.getLogger(__name__)
 
 
-class SvcTerminateEmbargoUseCase(SvcEmbargoTriggerBase):
+class SvcTerminateEmbargoUseCase(SvcFoundEmbargoTriggerBase):
     _assertion_semantic_type: ClassVar[str] = (
         MessageSemantics.TERMINATE_EMBARGO_ON_CASE.value
     )
@@ -72,99 +63,62 @@ class SvcTerminateEmbargoUseCase(SvcEmbargoTriggerBase):
     # the request it would answer (ADR-0122, ADR-0135).
     _takes_case_clock_decisions: ClassVar[bool] = False
 
-    def _prepare(self) -> None:
-        request = cast(TerminateEmbargoTriggerRequest, self._request)
-        dl = self._dl
-
-        actor = resolve_actor(request.actor_id, dl)
-        self._actor_id = actor.id_
-        self._case = resolve_case(request.case_id, dl)
-        # This act's instant, read once by ``execute()`` before anything
-        # decides anything (#5591); the end-time claim and the clock
-        # decisions judge against the same one.
-        self._now = self._at
-
-        # Resolve embargo_id only when active_embargo is set; when it is None
-        # the HasActiveEmbargoNode BT precondition will halt the tree with a
-        # typed VultronInvalidStateTransitionError before activity construction.
-        embargo_id = self._case.active_embargo_id
-        if embargo_id is not None:
-            _coerce_embargo_event(dl.read(embargo_id), embargo_id)
-        self._embargo_id = embargo_id or ""
-
-        # The termination this request asks for: the cause the requester
-        # names, OTHER when it names none (EMB-14-001).  The Update carries
-        # it, and the CASE_MANAGER records it on its TERMINATED embargo
-        # (EMB-13-005).
-        requested = request.cause or OtherCause()
-        self._cause: TerminationCause = requested
-
-        # Once the end time has passed, the embargo ends with
-        # END_TIME_REACHED whatever was asked (EMB-13-003): this trigger runs
-        # the end-time path itself, so it takes no case-wide end-time check.
-        if (
-            not self._termination.is_end_time_reached
-            and embargo_end_time_passed(self._case, self._now)
-        ):
-            logger.info(
-                "Actor '%s': embargo on case '%s' has reached its end time —"
-                " ending it with END_TIME_REACHED, not the requested early"
-                " cause %s",
-                self._actor_id,
-                self._case.id_,
-                requested.kind,
-            )
-            self._cause = EndTimeReachedCause()
-
-        # An end-time request before the end time is refused on every actor,
-        # so a participant never asks the CASE_MANAGER for one (ADR-0122).
-        violations = termination_timing_violations(
-            self._case,
-            self._termination,
-            self._now,
-        )
-        if violations:
-            raise VultronInvalidStateTransitionError(
-                f"Case '{self._case.id_}': " + "; ".join(violations)
-            )
+    def _target_lookup(self) -> py_trees.behaviour.Behaviour:
+        # The termination this request asks for, or END_TIME_REACHED once
+        # the end time has passed (EMB-13-003); an end-time request before
+        # the end time is refused on every actor (ADR-0122).
+        return ChooseTriggerTerminationNode(self._result_out)
 
     @property
-    def _termination(self) -> EmbargoTermination:
-        """The termination this request ends the embargo with: its cause."""
-        return EmbargoTermination(cause=self._cause)
+    def _termination(self) -> FoundEmbargoTermination:
+        """How the act ends the embargo, as the lookup chose it."""
+        return found_embargo_target(self._result_out, FoundEmbargoTermination)
 
-    def _assertion_subject(self) -> str | None:
-        return self._embargo_id or None
+    def _termination_activity(self, to: list[str] | None) -> tuple[str, str]:
+        """The termination ``Update`` the tree commits, as ``(id, body)``.
 
-    def _build_tree(self) -> py_trees.behaviour.Behaviour:
-        def _build_activity(to: list[str] | None) -> tuple[str, str]:
-            update_id, update_blob = self._factory.terminate_embargo(
-                embargo_id=self._embargo_id,
-                case_id=self._case.id_,
+        Built from what the lookup recorded, when the commit node calls it.
+
+        Raises:
+            VultronWiringError: The lookup recorded no embargo in force; the
+                tree's guards should have refused the request first.
+        """
+        found = self._termination
+        if found.embargo_id is None:
+            raise VultronWiringError(
+                f"{type(self).__name__}: the Update was built for a case"
+                " the lookup found no embargo in force on"
+            )
+        return self._captured_activity(
+            self._factory.terminate_embargo(
+                embargo_id=found.embargo_id,
+                case_id=self._case_id,
                 actor=self._actor_id,
-                termination=self._termination,
+                termination=found.termination,
                 to=to,
                 # The actor's own act, by trigger: nothing it answers.
                 in_reply_to=None,
                 at=self._at,
             )
-            self._captured["activity"] = json.loads(update_blob)
-            return update_id, update_blob
-
-        if self._termination.is_end_time_reached:
-            return end_embargo_at_end_time_bt(
-                case_id=self._case.id_,
-                result_out=self._result_out,
-                activity_builder=_build_activity,
-                actor_config=self._actor_config,
-            )
-        return terminate_embargo_bt(
-            case_id=self._case.id_,
-            result_out=self._result_out,
-            termination=self._termination,
-            activity_builder=_build_activity,
-            actor_config=self._actor_config,
         )
+
+    def _build_tree(self) -> py_trees.behaviour.Behaviour:
+        # The end-time path answers an embargo already ended as done; any
+        # other request ends it with the termination the lookup chose.
+        return unless_already_ended_at_end_time(
+            terminate_embargo_bt(
+                case_id=self._case_id,
+                result_out=self._result_out,
+                termination=None,
+                activity_builder=self._termination_activity,
+                actor_config=self._actor_config,
+            ),
+            self._result_out,
+        )
+
+    def _extra_execute_kwargs(self) -> dict[str, Any]:
+        # The end-time path's nodes read the case from the run (BTND-01-008).
+        return {"case_id": self._case_id}
 
     def _handle_result(self) -> None:
         if self._result_out.get(EMBARGO_ALREADY_ENDED_KEY):
@@ -173,19 +127,20 @@ class SvcTerminateEmbargoUseCase(SvcEmbargoTriggerBase):
                 "Actor '%s': embargo on case '%s' had already ended —"
                 " end-time request answered as already done",
                 self._actor_id,
-                self._case.id_,
+                self._case_id,
             )
             return
         super()._handle_result()
 
     def _log_lifecycle_result(self) -> None:
         lr = self._lifecycle_result
+        found = self._termination
         logger.info(
             "Actor '%s' terminated embargo '%s' on case '%s' (%s; EM %s → %s)",
             self._actor_id,
-            self._embargo_id,
-            self._case.id_,
-            self._cause.kind,
+            found.embargo_id,
+            self._case_id,
+            found.termination.cause.kind,
             lr.em_before,
             lr.em_after,
         )

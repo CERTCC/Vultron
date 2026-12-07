@@ -5,31 +5,63 @@
     "https://w3id.org/security/data-integrity/v2"
   ],
   "type": "Announce",
-  "id": "urn:uuid:1dbd4608-ec99-4fbc-9b55-caf8512cd9b8",
-  "name": "https://vultron.example/case-actors/vendorco-case-actor Announce Embargo for VendorCo Case #20260601",
+  "id": "urn:uuid:09e1af95-b826-5ad8-8984-f9b6a5e5656c",
+  "name": "https://vultron.example/case-actors/vendorco-case-actor Announce https://vultron.example/organizations/vendorco Update Embargo for VendorCo Case #20260601",
   "context": "urn:uuid:e54656f1-e9c8-4ec5-9a69-6cbf725e510a",
+  "inReplyTo": "urn:uuid:1dbd4608-ec99-4fbc-9b55-caf8512cd9b8",
   "published": "2026-06-01T19:12:00.000000+00:00",
   "updated": "2026-06-01T19:12:00.000000+00:00",
   "to": [
-    "https://vultron.example/organizations/vendorco",
-    "https://vultron.example/organizations/coordinator",
     "https://vultron.example/users/finndervul"
   ],
   "actor": "https://vultron.example/case-actors/vendorco-case-actor",
   "object": {
-    "id": "urn:uuid:e54656f1-e9c8-4ec5-9a69-6cbf725e510a/embargo_events/2026-08-30T00:00:00+00:00",
-    "type": [
-      "EmbargoEvent",
-      "Event"
-    ],
-    "name": "Embargo for VendorCo Case #20260601",
+    "type": "Update",
+    "id": "urn:uuid:1dbd4608-ec99-4fbc-9b55-caf8512cd9b8",
+    "name": "https://vultron.example/organizations/vendorco Update Embargo for VendorCo Case #20260601",
     "context": "urn:uuid:e54656f1-e9c8-4ec5-9a69-6cbf725e510a",
-    "startTime": "2026-06-01T19:12:00.000000+00:00",
-    "endTime": "2026-08-30T00:00:00.000000+00:00",
     "published": "2026-06-01T19:12:00.000000+00:00",
     "updated": "2026-06-01T19:12:00.000000+00:00",
-    "content": "We propose to embargo VendorCo Case #20260601 for 90 days.",
-    "status": "PROPOSED",
+    "to": [
+      "https://vultron.example/case-actors/vendorco-case-actor"
+    ],
+    "actor": "https://vultron.example/organizations/vendorco",
+    "object": {
+      "id": "urn:uuid:e54656f1-e9c8-4ec5-9a69-6cbf725e510a/embargo_events/2026-08-30T00:00:00+00:00",
+      "type": [
+        "EmbargoEvent",
+        "Event"
+      ],
+      "name": "Embargo for VendorCo Case #20260601",
+      "context": "urn:uuid:e54656f1-e9c8-4ec5-9a69-6cbf725e510a",
+      "startTime": "2026-06-01T19:12:00.000000+00:00",
+      "endTime": "2026-08-30T00:00:00.000000+00:00",
+      "published": "2026-06-01T19:12:00.000000+00:00",
+      "updated": "2026-06-01T19:12:00.000000+00:00",
+      "content": "We propose to embargo VendorCo Case #20260601 for 90 days.",
+      "status": "TERMINATED",
+      "termination": {
+        "cause": {
+          "kind": "FIX_DEPLOYED"
+        },
+        "causedBy": "urn:uuid:1dbd4608-ec99-4fbc-9b55-caf8512cd9b8",
+        "summary": "The embargo ended early: the fix is deployed."
+      },
+      "@context": [
+        "https://w3id.org/security/data-integrity/v2"
+      ],
+      "proof": {
+        "@context": [
+          "https://w3id.org/security/data-integrity/v2"
+        ],
+        "type": "DataIntegrityProof",
+        "cryptosuite": "eddsa-jcs-2022",
+        "verificationMethod": "https://vultron.example/organizations/vendorco#main-key",
+        "proofPurpose": "assertionMethod",
+        "created": "2026-06-01T19:12:00.000000+00:00",
+        "proofValue": "z5WQbMTySHqoKDiawYv1ekkz8ZsihKaaGPbwE845skNcasWsxL3p9qqZUghrgkGcFb9FFppih6bpiWP4dwSdWduVq"
+      }
+    },
     "@context": [
       "https://w3id.org/security/data-integrity/v2"
     ],
@@ -39,10 +71,10 @@
       ],
       "type": "DataIntegrityProof",
       "cryptosuite": "eddsa-jcs-2022",
-      "verificationMethod": "https://vultron.example/case-actors/vendorco-case-actor#main-key",
+      "verificationMethod": "https://vultron.example/organizations/vendorco#main-key",
       "proofPurpose": "assertionMethod",
       "created": "2026-06-01T19:12:00.000000+00:00",
-      "proofValue": "z4rSAsyoPkMjMETrQrRu5KxAY5HGVAbsPZjRJ14d1wWXYmmhAiiwnFHZKw6sW3U4vvhTkDLTboYujXh3CPotDGsM4"
+      "proofValue": "z54duREDQWfpXSSFecScQimmwamKsnmZSfdFonFAedHSKd8vGaD6Yx2qiHvsY7pFEFTG9D46dZaGWU9rwEE8rFdRn"
     }
   },
   "proof": {
@@ -56,6 +88,6 @@
     "verificationMethod": "https://vultron.example/case-actors/vendorco-case-actor#main-key",
     "proofPurpose": "assertionMethod",
     "created": "2026-06-01T19:12:00.000000+00:00",
-    "proofValue": "zFyQiPKdHCbv8UtqZaQUUi5NLU5ibXzQgwLrDJEaXkoJucsRRtqbhAQa4sjiS1QvCoz6auiJMwpj45K85PXAWp5m"
+    "proofValue": "z5iLPWD7xW2ix43QNgqeGkhJp7r9NWa5T1J8bkhkwNoyY5mbLmLjkVHJoj3tgggLk95Nec4edrKg39niLVWaewR14"
   }
 }

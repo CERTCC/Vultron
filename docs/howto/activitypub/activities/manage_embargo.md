@@ -58,7 +58,7 @@ flowchart TB
         TerminateEmbargoOnCase["Embargo Termination (ET)<br/>Update(EmbargoEvent{status: TERMINATED})"]
     end
     subgraph as:Announce
-        AnnounceEmbargo["Announce the embargo terms<br/>Announce(EmbargoEvent)"]
+        AnnounceEmbargoTermination["The CASE_MANAGER announces the end<br/>Announce(Update(EmbargoEvent{status: TERMINATED}))"]
     end
     start([Start]) --> t{Terminate?}
     t -->|n| p{Propose?}
@@ -73,8 +73,8 @@ flowchart TB
     ActivateEmbargo --> t
     RejectEmbargoProposal --> t
     t -->|y| TerminateEmbargoOnCase
-    TerminateEmbargoOnCase --> AnnounceEmbargo
-    AnnounceEmbargo --> exited([EM.EXITED])
+    TerminateEmbargoOnCase --> AnnounceEmbargoTermination
+    AnnounceEmbargoTermination --> exited([EM.EXITED])
 ```
 
 ---
@@ -101,14 +101,16 @@ An initial proposal, Embargo Proposal (EP), uses the same activity.
 3. When you judge that the revision has carried, send Embargo Revision Acceptance (EC), `Update(EmbargoEvent{status: ACTIVE})`, as Case Owner, with the revised `EmbargoEvent` as its `object`, its `status` set to `ACTIVE`, and the case as its `context`.
    Keep the terms of the revision as proposed, because the CASE_MANAGER refuses an `Update` that changes a term.
    Name the proposer's own `Invite(EmbargoEvent)` for the revision in `inReplyTo`.
-   Then send `Announce(EmbargoEvent)`.
    The revision replaces the active embargo.
    Your own consent to the revision is recorded too.
    If the revision ends no later than the embargo it replaces, every participant that agreed to the old terms is bound by the new ones too.
 
     {% include-markdown "../../../reference/messages/_occasions/embeds/embargo-revision-acceptance.md" %}
 
-    {% include-markdown "../../../reference/messages/_occasions/embeds/announce-embargo.md" %}
+   If the revision ends no later than the embargo it replaces, the CASE_MANAGER announces your `Update` to each signatory the ledger no longer reaches, such as a removed participant (CM-31-030).
+   Such a signatory takes the change from that announcement.
+
+    {% include-markdown "../../../reference/messages/_occasions/embeds/announce-embargo-revision.md" %}
 
 A revision uses the same activities as an initial proposal.
 The receiver uses the EM state of the case to distinguish a revision from an initial proposal.
@@ -118,7 +120,7 @@ To keep the current terms, send Embargo Revision Rejection (EJ), `Update(Embargo
 The case returns to `EM.ACTIVE` under the original terms.
 The consent of every participant stays the same.
 The embargo does not lapse because a revision failed.
-One exception applies: if the case is public, an exploit is public, or attacks are observed when you reject the last open revision, the CASE_MANAGER also ends the embargo in the same act (EMB-04-002).
+One exception applies: if the case is public, an exploit is public, or attacks are observed when you reject the last open revision, the CASE_MANAGER also ends the embargo in the same act (EMB-04-002; for observed attacks, RSH-03-007).
 
 {% include-markdown "../../../reference/messages/_occasions/embeds/embargo-revision-rejection.md" %}
 
@@ -169,19 +171,18 @@ Only the CASE_MANAGER changes the case's EM state (EP-09-008).
 If you are the Case Owner and not the CASE_MANAGER, address the `Update` to the CASE_MANAGER.
 The CASE_MANAGER admits your `Update` as the ledger entry, or refuses it with a refusal notice.
 It sends no `Accept` and no `Update` of its own (ADR-0199).
-If you are the CASE_MANAGER, address the `Update` to every other participant and never to yourself (EMB-19-001).
-
-{% include-markdown "../../../reference/messages/_occasions/embeds/embargo-termination-notice.md" %}
+If you are the CASE_MANAGER, address the `Update` to nobody: you commit it to the case ledger yourself.
 
 The CASE_MANAGER commits the termination to the case ledger and sends the entry to every participant.
 Your own copy of the case moves to `EM.EXITED` when the CASE_MANAGER's ledger entry for the termination reaches you.
 Your copy does not move when you send.
 
-When the CASE_MANAGER admits a Case Owner's termination that arrives before the end time, it then sends `Announce(EmbargoEvent)` naming the terminated embargo.
-It sends this announcement to every other active participant except a Closed Participant, the Case Owner included (EMB-19-001, CM-23-004).
-A termination the CASE_MANAGER starts itself sends no `Announce(EmbargoEvent)`.
-The CASE_MANAGER also sends no `Announce(EmbargoEvent)` for a Case Owner's termination that arrives after the end time.
-In that case, the CASE_MANAGER's own end-time check has already ended the embargo when the Case Owner's `Update` arrives.
+After the termination commits, the CASE_MANAGER sends `Announce(Update(EmbargoEvent{status: TERMINATED}))`, with the ledgered `Update` inline (EMB-19-001, ADR-0212).
+It sends this announcement to every active participant and to every signatory the ledger no longer reaches, such as a removed participant or a Closed Participant (EMB-19-003, CM-31-009).
+It never sends the announcement to itself.
+It sends the announcement on every termination, the end time included.
+A participant that the ledger still reaches takes the end from the ledger entry and changes nothing when the announcement arrives.
+A signatory that the ledger no longer reaches applies the end from the announcement (CM-31-010).
 
 {% include-markdown "../../../reference/messages/_occasions/embeds/announce-embargo-termination.md" %}
 

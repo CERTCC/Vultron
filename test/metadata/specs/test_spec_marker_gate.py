@@ -45,8 +45,12 @@ the ordering and, in a real sub-session, the behaviour it produces.
 
 import contextlib
 import warnings
+from collections.abc import Callable, Iterator, Sequence
+from pathlib import Path
+from typing import Any, Never
 
 import pytest
+from _pytest.monkeypatch import MonkeyPatch
 
 from test import conftest as root_conftest
 from vultron.metadata.file_loading import MetadataLoadError
@@ -62,32 +66,36 @@ pytest_plugins = ["pytester"]
 class SpecMarkedItem:
     """Minimal stand-in for a pytest ``Item`` carrying a ``spec`` marker."""
 
-    def __init__(self, *spec_ids):
+    def __init__(self, *spec_ids: Any) -> None:
         self.spec_ids = tuple(i for i in spec_ids if i is not None)
 
-    def get_closest_marker(self, name):
+    def get_closest_marker(self, name: str) -> pytest.Mark | None:
         return next(iter(self.iter_markers(name)), None)
 
-    def iter_markers(self, name=None):
+    def iter_markers(self, name: str | None = None) -> Iterator[pytest.Mark]:
         if name in (None, "spec") and self.spec_ids:
             return iter([pytest.mark.spec(*self.spec_ids).mark])
         return iter([])
 
-    def add_marker(self, marker):  # pragma: no cover - no marker is added
+    def add_marker(
+        self, marker: object
+    ) -> Never:  # pragma: no cover - no marker is added
         raise AssertionError("the spec gate must not add markers")
 
 
-def _raise_on_load(exc):
+def _raise_on_load(
+    exc: MetadataLoadError | OSError | ValueError | AttributeError,
+) -> Callable[[Any], Never]:
     """Return a ``load_registry`` replacement that raises *exc*."""
 
-    def _fail(spec_dir):
+    def _fail(spec_dir: Path) -> Never:
         raise exc
 
     return _fail
 
 
 @contextlib.contextmanager
-def _escalated(*categories):
+def _escalated(*categories: Any) -> Iterator[None]:
     """Turn *categories* into errors for the duration of the block.
 
     Used to assert a warning is **not** emitted. ``pytest.warns`` cannot express
@@ -100,12 +108,19 @@ def _escalated(*categories):
         yield
 
 
-def _run_gate(items=()):
+def _run_gate(items: Sequence[SpecMarkedItem] = ()) -> None:
     """Invoke the hook under test with *items*."""
-    root_conftest.pytest_collection_modifyitems(None, None, list(items))
+    # The hook reads only the items' markers: stand-ins, and no session.
+    root_conftest.pytest_collection_modifyitems(
+        None,  # pyright: ignore[reportArgumentType]
+        None,  # pyright: ignore[reportArgumentType]
+        list(items),  # pyright: ignore[reportArgumentType]
+    )
 
 
-def _redirect_spec_dir(monkeypatch, tmp_path, *, corpus_exists):
+def _redirect_spec_dir(
+    monkeypatch: MonkeyPatch, tmp_path: Path, *, corpus_exists: bool
+) -> Path:
     """Point the hook's hard-coded ``specs/`` lookup into *tmp_path*.
 
     The hook derives ``spec_dir`` inline from ``Path(__file__)``, so there is no
@@ -139,8 +154,11 @@ class TestNoCorpusStaysSilent:
         "corpus_exists", [False, True], ids=["absent-dir", "empty-dir"]
     )
     def test_no_warning_and_no_validation(
-        self, monkeypatch, tmp_path, corpus_exists
-    ):
+        self,
+        monkeypatch: pytest.MonkeyPatch,
+        tmp_path: Path,
+        corpus_exists: bool,
+    ) -> None:
         _redirect_spec_dir(monkeypatch, tmp_path, corpus_exists=corpus_exists)
 
         with _escalated(UnknownSpecIdWarning, SpecRegistryUnavailableWarning):
@@ -166,7 +184,11 @@ class TestUnloadableCorpusIsVisible:
         ],
         ids=["yaml-syntax", "duplicate-id", "unreadable-file"],
     )
-    def test_load_failure_emits_the_warning(self, monkeypatch, exc):
+    def test_load_failure_emits_the_warning(
+        self,
+        monkeypatch: pytest.MonkeyPatch,
+        exc: MetadataLoadError | OSError | ValueError,
+    ) -> None:
         monkeypatch.setattr(
             root_conftest, "load_registry", _raise_on_load(exc)
         )
@@ -175,8 +197,8 @@ class TestUnloadableCorpusIsVisible:
             _run_gate()
 
     def test_real_yaml_syntax_fault_emits_the_warning(
-        self, monkeypatch, tmp_path
-    ):
+        self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+    ) -> None:
         """End to end: the real loader on a corrupt corpus, no stand-in.
 
         A syntax fault used to escape ``load_registry`` as a bare
@@ -194,7 +216,9 @@ class TestUnloadableCorpusIsVisible:
 
         assert "specs/broken.yaml:2:" in str(record[0].message)
 
-    def test_warning_names_the_cause_and_the_requirement(self, monkeypatch):
+    def test_warning_names_the_cause_and_the_requirement(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         """A reader must be able to act on it without instrumenting anything."""
         monkeypatch.setattr(
             root_conftest,
@@ -210,8 +234,8 @@ class TestUnloadableCorpusIsVisible:
         assert "SR-05-002" in message
 
     def test_no_marker_warnings_when_the_registry_is_unavailable(
-        self, monkeypatch
-    ):
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         """The gate really is off — the warning is the only signal there is.
 
         Pinning this keeps the warning honest. If a later change validated
@@ -226,7 +250,9 @@ class TestUnloadableCorpusIsVisible:
             with _escalated(UnknownSpecIdWarning):
                 _run_gate([SpecMarkedItem("BOGUS-99-999")])
 
-    def test_timeout_half_of_the_hook_still_runs(self, monkeypatch):
+    def test_timeout_half_of_the_hook_still_runs(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         """The early return must not cost integration tests their timeout.
 
         ``apply_integration_timeout`` runs before the registry load, so a
@@ -254,7 +280,9 @@ class TestUnexpectedFailureStillSurfaces:
     """A bug in the loader is not a bad spec file and MUST NOT degrade."""
 
     @pytest.mark.spec("SR-05-013")
-    def test_unexpected_exception_type_propagates(self, monkeypatch):
+    def test_unexpected_exception_type_propagates(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         monkeypatch.setattr(
             root_conftest,
             "load_registry",
@@ -265,7 +293,7 @@ class TestUnexpectedFailureStillSurfaces:
             _run_gate()
 
     @pytest.mark.spec("SR-05-014")
-    def test_the_catch_is_not_blanket(self):
+    def test_the_catch_is_not_blanket(self) -> None:
         """Bare ``Exception`` here is the defect; keep the tuple narrow.
 
         Deliberately not an exact-set assertion: which concrete types belong in
@@ -290,20 +318,22 @@ class TestHealthyCorpusStillValidates:
     them on a specs-only PR, which is the gap that marker exists to close.
     """
 
-    def test_unknown_marker_id_is_reported_against_the_real_corpus(self):
+    def test_unknown_marker_id_is_reported_against_the_real_corpus(
+        self,
+    ) -> None:
         with pytest.warns(UnknownSpecIdWarning, match="BOGUS-99-999"):
             _run_gate([SpecMarkedItem("BOGUS-99-999")])
 
-    def test_every_id_of_a_multi_id_marker_is_checked(self):
+    def test_every_id_of_a_multi_id_marker_is_checked(self) -> None:
         """An unknown ID after a known one is still reported (#4649)."""
         with pytest.warns(UnknownSpecIdWarning, match="BOGUS-99-998"):
             _run_gate([SpecMarkedItem("SR-05-002", "BOGUS-99-998")])
 
-    def test_known_marker_id_is_accepted_against_the_real_corpus(self):
+    def test_known_marker_id_is_accepted_against_the_real_corpus(self) -> None:
         with _escalated(UnknownSpecIdWarning, SpecRegistryUnavailableWarning):
             _run_gate([SpecMarkedItem("SR-05-002")])
 
-    def test_real_corpus_emits_no_unavailable_warning(self):
+    def test_real_corpus_emits_no_unavailable_warning(self) -> None:
         """Guards against the new warning firing on every healthy session."""
         with _escalated(SpecRegistryUnavailableWarning):
             _run_gate()
@@ -331,14 +361,18 @@ class TestWarningIsNotEscalated:
     _ENTRY = "always::vultron.metadata.specs.SpecRegistryUnavailableWarning"
 
     @staticmethod
-    def _filters(pytestconfig):
+    def _filters(pytestconfig: pytest.Config) -> list[Any]:
         return list(pytestconfig.getini("filterwarnings"))
 
-    def test_unavailable_warning_has_an_always_entry(self, pytestconfig):
+    def test_unavailable_warning_has_an_always_entry(
+        self, pytestconfig: pytest.Config
+    ) -> None:
         assert self._ENTRY in self._filters(pytestconfig)
 
     @pytest.mark.spec("SR-05-015")
-    def test_the_always_entry_outranks_the_error_rule(self, pytestconfig):
+    def test_the_always_entry_outranks_the_error_rule(
+        self, pytestconfig: pytest.Config
+    ) -> None:
         """Later entries win, so the exemption must come *after* ``error``."""
         filters = self._filters(pytestconfig)
 
@@ -354,8 +388,11 @@ class TestWarningIsNotEscalated:
         ids=["registry-unavailable", "unknown-spec-id"],
     )
     def test_the_error_rule_does_not_escalate_the_warning(
-        self, pytester, pytestconfig, dotted_path
-    ):
+        self,
+        pytester: pytest.Pytester,
+        pytestconfig: pytest.Config,
+        dotted_path: str,
+    ) -> None:
         """The behavioural half: a real sub-session under the real ini filters.
 
         Every other warning assertion in this file runs inside
@@ -383,7 +420,9 @@ class TestWarningIsNotEscalated:
 
         result.assert_outcomes(passed=1, warnings=1)
 
-    def test_error_rule_is_still_in_force(self, pytestconfig):
+    def test_error_rule_is_still_in_force(
+        self, pytestconfig: pytest.Config
+    ) -> None:
         """Guard against 'fixing' this by dropping the strict rule entirely."""
         assert "error" in self._filters(pytestconfig)
 
@@ -393,10 +432,10 @@ class TestWarningIsNotEscalated:
 class TestWarnSpecRegistryUnavailable:
     """Unit-level contract for the warning helper."""
 
-    def test_is_a_user_warning(self):
+    def test_is_a_user_warning(self) -> None:
         assert issubclass(SpecRegistryUnavailableWarning, UserWarning)
 
-    def test_is_distinct_from_the_unknown_id_warning(self):
+    def test_is_distinct_from_the_unknown_id_warning(self) -> None:
         """Two different faults; a filter must be able to target one alone."""
         assert not issubclass(
             SpecRegistryUnavailableWarning, UnknownSpecIdWarning
@@ -405,7 +444,9 @@ class TestWarnSpecRegistryUnavailable:
             UnknownSpecIdWarning, SpecRegistryUnavailableWarning
         )
 
-    def test_emits_with_the_directory_and_the_cause(self, tmp_path):
+    def test_emits_with_the_directory_and_the_cause(
+        self, tmp_path: Path
+    ) -> None:
         with pytest.warns(SpecRegistryUnavailableWarning) as record:
             warn_spec_registry_unavailable(tmp_path, ValueError("bad enum"))
 

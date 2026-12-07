@@ -2,6 +2,9 @@
 lint_suppress, and missing_story_reference (SR-11).
 """
 
+from pathlib import Path
+from typing import Any
+
 import pytest
 
 from test.metadata.specs._helpers import write_yaml
@@ -17,7 +20,9 @@ from vultron.metadata.specs.schema import RFC2119Priority, SpecKind
 # ---------------------------------------------------------------------------
 
 
-def test_lint_advisory_testable_without_steps(tmp_path, capsys):
+def test_lint_advisory_testable_without_steps(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
     data = _minimal_spec(extra={"testable": False})
     write_yaml(tmp_path, data)
     result = lint(tmp_path)
@@ -27,7 +32,9 @@ def test_lint_advisory_testable_without_steps(tmp_path, capsys):
     assert "testable=false" in captured.out
 
 
-def test_lint_advisory_rationale_too_long(tmp_path, capsys):
+def test_lint_advisory_rationale_too_long(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
     data = _minimal_spec(extra={"rationale": "x" * 501})
     write_yaml(tmp_path, data)
     result = lint(tmp_path)
@@ -37,7 +44,9 @@ def test_lint_advisory_rationale_too_long(tmp_path, capsys):
     assert "rationale" in captured.out
 
 
-def test_lint_advisory_missing_tags(tmp_path, capsys):
+def test_lint_advisory_missing_tags(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
     data = _minimal_spec()
     del data["groups"][0]["specs"][0]["tags"]
     write_yaml(tmp_path, data)
@@ -53,7 +62,9 @@ def test_lint_advisory_missing_tags(tmp_path, capsys):
 # ---------------------------------------------------------------------------
 
 
-def test_lint_suppress_testable_without_steps(tmp_path, capsys):
+def test_lint_suppress_testable_without_steps(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
     data = _minimal_spec(
         extra={
             "testable": False,
@@ -67,7 +78,9 @@ def test_lint_suppress_testable_without_steps(tmp_path, capsys):
     assert "testable=false" not in captured.out
 
 
-def test_lint_suppress_rationale_too_long(tmp_path, capsys):
+def test_lint_suppress_rationale_too_long(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
     data = _minimal_spec(
         extra={
             "rationale": "x" * 501,
@@ -81,7 +94,9 @@ def test_lint_suppress_rationale_too_long(tmp_path, capsys):
     assert "rationale exceeds" not in captured.out
 
 
-def test_lint_suppress_missing_tags(tmp_path, capsys):
+def test_lint_suppress_missing_tags(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
     data = _minimal_spec()
     del data["groups"][0]["specs"][0]["tags"]
     data["groups"][0]["specs"][0]["lint_suppress"] = ["missing_tags"]
@@ -92,7 +107,9 @@ def test_lint_suppress_missing_tags(tmp_path, capsys):
     assert "no tags" not in captured.out
 
 
-def test_protocol_must_no_stories_is_hard_error(tmp_path, capsys):
+def test_protocol_must_no_stories_is_hard_error(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
     """kind=protocol + priority=MUST + no stories: is a hard error (SR-11-003)."""
     write_yaml(tmp_path, _minimal_spec_no_stories(priority="MUST"))
     result = lint(tmp_path)
@@ -103,7 +120,9 @@ def test_protocol_must_no_stories_is_hard_error(tmp_path, capsys):
     assert "missing_story_reference" in captured.err
 
 
-def test_protocol_must_with_stories_passes(tmp_path, capsys):
+def test_protocol_must_with_stories_passes(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
     """kind=protocol + priority=MUST with a stories: entry does not hard-error."""
     data = _minimal_spec_no_stories(priority="MUST")
     data["groups"][0]["specs"][0]["stories"] = ["story_2022_001"]
@@ -117,8 +136,8 @@ def test_protocol_must_with_stories_passes(tmp_path, capsys):
 @pytest.mark.parametrize("priority", ["MUST", "MUST_NOT"])
 @pytest.mark.spec("SR-11-007")
 def test_protocol_must_suppress_missing_story_reference(
-    tmp_path, capsys, priority
-):
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], priority: str
+) -> None:
     """lint_suppress: [missing_story_reference] silences the SR-11-003 hard error."""
     data = _minimal_spec_no_stories(priority=priority)
     data["groups"][0]["specs"][0]["lint_suppress"] = [
@@ -131,7 +150,9 @@ def test_protocol_must_suppress_missing_story_reference(
     assert "SR-11-003" not in captured.err
 
 
-def test_non_protocol_must_no_stories_no_hard_error(tmp_path, capsys):
+def test_non_protocol_must_no_stories_no_hard_error(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
     """kind=architecture + priority=MUST with no stories does NOT hard-error."""
     write_yaml(
         tmp_path,
@@ -143,7 +164,9 @@ def test_non_protocol_must_no_stories_no_hard_error(tmp_path, capsys):
     assert "SR-11-003" not in captured.err
 
 
-def test_protocol_should_no_stories_is_advisory(tmp_path, capsys):
+def test_protocol_should_no_stories_is_advisory(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
     """kind=protocol + priority=SHOULD + no stories emits advisory [WARN] (SR-11-004)."""
     write_yaml(tmp_path, _minimal_spec_no_stories(priority="SHOULD"))
     result = lint(tmp_path)
@@ -153,7 +176,9 @@ def test_protocol_should_no_stories_is_advisory(tmp_path, capsys):
     assert "missing_story_reference" in captured.out
 
 
-def test_protocol_may_no_stories_is_advisory(tmp_path, capsys):
+def test_protocol_may_no_stories_is_advisory(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
     """kind=protocol + priority=MAY + no stories emits advisory [WARN] (SR-11-004)."""
     write_yaml(tmp_path, _minimal_spec_no_stories(priority="MAY"))
     result = lint(tmp_path)
@@ -164,7 +189,9 @@ def test_protocol_may_no_stories_is_advisory(tmp_path, capsys):
 
 
 @pytest.mark.spec("SR-11-004")
-def test_protocol_should_not_no_stories_is_advisory(tmp_path, capsys):
+def test_protocol_should_not_no_stories_is_advisory(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
     """kind=protocol + priority=SHOULD_NOT + no stories emits advisory [WARN]
     (SR-11-004 — SHOULD_NOT is the SHOULD tier, MS-02-003)."""
     write_yaml(tmp_path, _minimal_spec_no_stories(priority="SHOULD_NOT"))
@@ -190,7 +217,9 @@ def _without_suppression_totals(out: str) -> str:
 
 
 @pytest.mark.spec("SR-11-003")
-def test_protocol_must_not_no_stories_is_hard_error(tmp_path, capsys):
+def test_protocol_must_not_no_stories_is_hard_error(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
     """SR-11-003 covers the whole MUST tier (MS-02-003), so a story-less
     protocol MUST_NOT is a hard error too."""
     write_yaml(tmp_path, _minimal_spec_no_stories(priority="MUST_NOT"))
@@ -203,7 +232,9 @@ def test_protocol_must_not_no_stories_is_hard_error(tmp_path, capsys):
 
 
 @pytest.mark.spec("SR-11-003")
-def test_protocol_must_not_with_stories_passes(tmp_path, capsys):
+def test_protocol_must_not_with_stories_passes(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
     """A protocol MUST_NOT with a stories: entry does not hard-error."""
     data = _minimal_spec_no_stories(priority="MUST_NOT")
     data["groups"][0]["specs"][0]["stories"] = ["story_2022_001"]
@@ -228,8 +259,8 @@ def test_protocol_must_not_with_stories_passes(tmp_path, capsys):
 )
 @pytest.mark.spec("SR-11-003")
 def test_sr_11_003_gate_applies_selects_protocol_must_tier(
-    kind, priority, expected
-):
+    kind: str, priority: str, expected: bool
+) -> None:
     """The gate's scope is the protocol MUST tier, MUST and MUST_NOT alike."""
     assert (
         sr_11_003_gate_applies(SpecKind(kind), RFC2119Priority(priority))
@@ -237,7 +268,9 @@ def test_sr_11_003_gate_applies_selects_protocol_must_tier(
     )
 
 
-def test_protocol_should_with_stories_no_story_warn(tmp_path, capsys):
+def test_protocol_should_with_stories_no_story_warn(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
     """kind=protocol + priority=SHOULD with stories: does not emit advisory."""
     data = _minimal_spec_no_stories(priority="SHOULD")
     data["groups"][0]["specs"][0]["stories"] = ["story_2022_042"]
@@ -251,7 +284,9 @@ def test_protocol_should_with_stories_no_story_warn(tmp_path, capsys):
 
 
 @pytest.mark.spec("SR-11-008")
-def test_protocol_should_suppress_advisory_story_warn(tmp_path, capsys):
+def test_protocol_should_suppress_advisory_story_warn(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
     """lint_suppress: [missing_story_reference] silences the SHOULD advisory."""
     data = _minimal_spec_no_stories(priority="SHOULD")
     data["groups"][0]["specs"][0]["lint_suppress"] = [
@@ -271,7 +306,9 @@ def test_protocol_should_suppress_advisory_story_warn(tmp_path, capsys):
 # ---------------------------------------------------------------------------
 
 
-def _story_less_spec(spec_id, kind, stories=None):
+def _story_less_spec(
+    spec_id: str, kind: str, stories: list[str] | None = None
+) -> dict[str, Any]:
     """One SHOULD requirement of *kind*, citing *stories* when given."""
     spec = {
         "id": spec_id,
@@ -286,7 +323,7 @@ def _story_less_spec(spec_id, kind, stories=None):
     return spec
 
 
-def _spec_file(file_id, *specs):
+def _spec_file(file_id: str, *specs: Any) -> dict[str, Any]:
     return {
         "id": file_id,
         "title": f"{file_id} File",
@@ -298,12 +335,14 @@ def _spec_file(file_id, *specs):
     }
 
 
-def _advisory_lines(out):
+def _advisory_lines(out: str) -> list[str]:
     return [ln for ln in out.splitlines() if "no_project_process_story" in ln]
 
 
 @pytest.mark.spec("SR-11-009")
-def test_project_no_story_advisory_per_file(tmp_path, capsys):
+def test_project_no_story_advisory_per_file(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
     """One summary line per file, counting only its story-less
     project/process requirements (SR-11-009)."""
     write_yaml(
@@ -332,7 +371,9 @@ def test_project_no_story_advisory_per_file(tmp_path, capsys):
 
 
 @pytest.mark.spec("SR-11-009")
-def test_project_no_story_advisory_list_ids_opt_in(tmp_path, capsys):
+def test_project_no_story_advisory_list_ids_opt_in(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
     """The opt-in flag lists the IDs under the summary line (SR-11-009)."""
     write_yaml(
         tmp_path,
@@ -351,7 +392,9 @@ def test_project_no_story_advisory_list_ids_opt_in(tmp_path, capsys):
 
 
 @pytest.mark.spec("SR-11-009")
-def test_project_no_story_advisory_ids_hidden_by_default(tmp_path, capsys):
+def test_project_no_story_advisory_ids_hidden_by_default(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
     """Without the opt-in flag the IDs do not appear (SR-11-009)."""
     write_yaml(
         tmp_path, _spec_file("TST", _story_less_spec("TST-01-001", "project"))
@@ -365,8 +408,8 @@ def test_project_no_story_advisory_ids_hidden_by_default(tmp_path, capsys):
 @pytest.mark.spec("SR-11-009")
 @pytest.mark.parametrize("kind", ["protocol", "architecture"])
 def test_protocol_architecture_excluded_from_project_story_advisory(
-    tmp_path, capsys, kind
-):
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], kind: str
+) -> None:
     """Story-less protocol and architecture requirements are not counted
     (SR-11-009)."""
     write_yaml(
@@ -377,7 +420,9 @@ def test_protocol_architecture_excluded_from_project_story_advisory(
 
 
 @pytest.mark.spec("SR-11-009")
-def test_project_process_story_advisory_exit_code_unaffected(tmp_path, capsys):
+def test_project_process_story_advisory_exit_code_unaffected(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
     """The exit code stays 0 when only this advisory fires (SR-11-009)."""
     write_yaml(
         tmp_path, _spec_file("TST", _story_less_spec("TST-01-001", "project"))
@@ -391,8 +436,8 @@ def test_project_process_story_advisory_exit_code_unaffected(tmp_path, capsys):
 
 @pytest.mark.spec("SR-11-009")
 def test_project_no_story_advisory_silent_when_stories_present(
-    tmp_path, capsys
-):
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
     """No advisory line when every project/process requirement cites a
     story (SR-11-009)."""
     write_yaml(

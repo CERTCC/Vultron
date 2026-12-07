@@ -50,6 +50,15 @@ These describe unbuilt work. Each one ends when the issues it tracks close.
 - **`case-actor-cluster.md`** · `plan`
   A Raft-replicated CaseActor cluster for high-availability CASE_MANAGER writes.
   **Load when**: working on CASE_MANAGER availability or multi-node ledger writes.
+- **`case-completion.md`** · `plan`
+  When a close is good: each closer's completion events, no time limit, attacks
+  after a close as a fact, and the "breaks no goal" rule claim (ADR-0229).
+  **Load when**: building the completion goal, the close rules or the hindsight
+  indicators of attacks after a close.
+- **`case-event-intervals.md`** · `plan`
+  The time between two case events on demand: done, open, cut off by a close, unknown.
+  **Load when**: building case timing measures, their display or a service-level
+  expectation.
 - **`case-ledger-genesis-hardening.md`** · `plan`
   Closing the targeted-DoS gap of a computable genesis hash: nonce or manager key.
   **Load when**: changing how the per-case genesis hash is computed or verified.
@@ -85,6 +94,13 @@ These describe unbuilt work. Each one ends when the issues it tracks close.
   embargo outliving P, X or A (ADR-0226).
   **Load when**: building the status basis, the teardown's caused-by link, the
   embargo-ending measures, or a demo's publish step.
+- **`embargo-terms.md`** · `plan`
+  Marking the Case Owner's decision on an embargo proposal, and each proposal,
+  by its terms when it is made: the marks table, `VF` as "every fix ready", the
+  one-year limit and the 30-day extension threshold (ADR-0230). Not a
+  participant's consent answer.
+  **Load when**: building the terms check, the proposal events it reads, or the
+  Case Owner's reject rules' reason.
 - **`encryption.md`** · `plan`
   How to build actor signing (ADR-0164), plus open options for message encryption.
   **Load when**: building signing or verification (#1156), or designing encryption.
@@ -267,12 +283,7 @@ These describe unbuilt work. Each one ends when the issues it tracks close.
 - **`case-ledger-parsing.md`** · `guidance`
   Reading case-ledger JSONL: every nesting layer, tolerant rows, per-case partition.
   **Load when**: writing any consumer of case-ledger JSONL.
-- **`case-completion.md`** · `plan`
-  When a close is good: each closer's completion events, no time limit, attacks
-  after a close as a fact, and the "breaks no goal" rule claim (ADR-0229).
-  **Load when**: building the completion goal, the close rules or the hindsight
-  indicators of attacks after a close.
-- **`case-event-history.md`** · `plan`
+- **`case-event-history.md`** · `guidance`
   Deriving CVD events from a ledger: state comparison, two clocks, four gap labels.
   **Load when**: building or consuming the case event history for measurement.
 - **`sync-ledger-replication.md`** · `guidance`

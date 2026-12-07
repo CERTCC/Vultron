@@ -118,14 +118,14 @@ class ActorResolutionCallOutBundle(CallOutBundle):
     """
 
     resolve_actor_factory: CallOutBackendFactory = field(
-        default=always_succeed_as(ResolveActorDetailsCapability)  # type: ignore[assignment]
+        default=always_succeed_as(ResolveActorDetailsCapability)
     )
     """ResolveActorDetails (Retriever): p=0.90 → the bound ceiling.
 
     Store-held answer (BT-18-039): **can**.  The actor's own store holds the
-    record of every peer it knows, so the caller reads the store first and
+    record of every peer it knows, so the tree reads the store first and
     does not call this Retriever for a peer it already holds
-    (:func:`~vultron.core.use_cases.triggers.actor._peers._record_named_peer`).
+    (:func:`~vultron.core.behaviors.actor_resolution_tree.create_peer_record_tree`).
     """
 
 

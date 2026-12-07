@@ -37,7 +37,9 @@ def _status(**fields: object) -> ParticipantStatus:
 
 
 @pytest.mark.spec("CM-35-001")
-def test_a_status_carries_a_list_of_value_and_optional_tracker_entries():
+def test_a_status_carries_a_list_of_value_and_optional_tracker_entries() -> (
+    None
+):
     status = _status(
         tracking_ids=[
             {"value": "SEC-1234", "tracker": "PSIRT Jira"},
@@ -55,7 +57,7 @@ def test_a_status_carries_a_list_of_value_and_optional_tracker_entries():
 
 
 @pytest.mark.spec("CM-35-002")
-def test_a_tracking_id_value_and_tracker_are_kept_as_sent():
+def test_a_tracking_id_value_and_tracker_are_kept_as_sent() -> None:
     status = _status(
         tracking_ids=[{"value": "  odd/#value::7  ", "tracker": "Any Name 9"}]
     )
@@ -65,7 +67,7 @@ def test_a_tracking_id_value_and_tracker_are_kept_as_sent():
 
 
 @pytest.mark.spec("CM-35-003")
-def test_a_status_with_two_entries_sharing_a_value_is_refused():
+def test_a_status_with_two_entries_sharing_a_value_is_refused() -> None:
     # Two distinct values are a valid set, so the refusal below is about the
     # shared value and not about the field being unknown.
     _status(
@@ -84,7 +86,7 @@ def test_a_status_with_two_entries_sharing_a_value_is_refused():
 
 
 @pytest.mark.spec("CM-35-006")
-def test_a_status_keeps_its_tracking_ids_through_the_wire_form():
+def test_a_status_keeps_its_tracking_ids_through_the_wire_form() -> None:
     status = _status(tracking_ids=[{"value": "SEC-1234", "tracker": "PSIRT"}])
 
     received = ParticipantStatus.model_validate(
@@ -95,7 +97,9 @@ def test_a_status_keeps_its_tracking_ids_through_the_wire_form():
 
 
 @pytest.mark.spec("CM-35-007")
-def test_a_tracking_id_and_a_vulnerability_id_never_parse_as_each_other():
+def test_a_tracking_id_and_a_vulnerability_id_never_parse_as_each_other() -> (
+    None
+):
     tracking = ParticipantTrackingId(value="SEC-1234", tracker="PSIRT")
     vul_id = VulnerabilityItemId(system_name="VINCE", identifier="VU#123456")
 
@@ -118,7 +122,7 @@ def test_a_tracking_id_and_a_vulnerability_id_never_parse_as_each_other():
 
 @pytest.mark.spec("CM-35-004")
 @pytest.mark.spec("CM-35-005")
-def test_the_one_rule_keeps_or_replaces_the_previous_set():
+def test_the_one_rule_keeps_or_replaces_the_previous_set() -> None:
     previous = _status(tracking_ids=[{"value": "SEC-1234"}])
     new = [ParticipantTrackingId(value="48812")]
 

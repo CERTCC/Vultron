@@ -51,6 +51,8 @@ from typing import TYPE_CHECKING
 
 import py_trees
 
+from vultron.core.behaviors.act_key_scope import with_act_keys
+from vultron.core.behaviors.act_keys import CASE_ID, EMBARGO_ID
 from vultron.core.behaviors.act_transaction import ActTransaction
 from vultron.core.behaviors.case.nodes.diversion_stage import Diversion
 from vultron.core.behaviors.case.nodes.refusal_notice import (
@@ -105,15 +107,18 @@ def never_held_embargo_fault(*, case_id: str, embargo_id: str) -> Diversion:
         # The Accept is answered, never recorded: refused for the
         # condition's reason (HP-01-003).
         refuses=True,
-        condition=EmbargoAvailabilityIsNode(
-            case_id=case_id,
-            embargo_id=embargo_id,
-            availability=EmbargoAvailability.NEVER_HELD,
+        condition=with_act_keys(
+            EmbargoAvailabilityIsNode(
+                availability=EmbargoAvailability.NEVER_HELD
+            ),
+            {CASE_ID: case_id, EMBARGO_ID: embargo_id},
         ),
         effects=(
-            EmitEmbargoAcceptFaultNode(
-                failure_class=VULTRON_FAILURE_ACCEPT_OF_EMBARGO_NEVER_HELD,
-                case_id=case_id,
+            with_case_id(
+                EmitEmbargoAcceptFaultNode(
+                    failure_class=VULTRON_FAILURE_ACCEPT_OF_EMBARGO_NEVER_HELD
+                ),
+                case_id,
             ),
         ),
     )
@@ -143,10 +148,11 @@ def unavailable_embargo_refusal(
             redelivery rebuilds the same Invite (OX-06-002).
         actor_config: The CASE_MANAGER's configuration (RSVP window).
     """
-    condition = EmbargoAvailabilityIsNode(
-        case_id=case_id,
-        embargo_id=embargo_id,
-        availability=EmbargoAvailability.UNAVAILABLE,
+    condition = with_act_keys(
+        EmbargoAvailabilityIsNode(
+            availability=EmbargoAvailability.UNAVAILABLE
+        ),
+        {CASE_ID: case_id, EMBARGO_ID: embargo_id},
     )
     reinvite_where_terms_held = py_trees.composites.Selector(
         name="ReinviteWhereTermsHeld",
@@ -154,7 +160,7 @@ def unavailable_embargo_refusal(
         children=[
             py_trees.decorators.Inverter(
                 name="NoAvailableTerms",
-                child=CaseHoldsAvailableTermsNode(case_id=case_id),
+                child=with_case_id(CaseHoldsAvailableTermsNode(), case_id),
             ),
             ReinviteRefusedAccepterNode(
                 case_id=case_id,

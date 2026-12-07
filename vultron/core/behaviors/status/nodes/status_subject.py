@@ -184,24 +184,26 @@ def on_behalf_status_violations(
             "PXA: carries a case status; P, X and A are only the"
             " participant's own to assert"
         )
-    for violation in (
-        _move_violation(
-            "VF",
-            current_vf,
-            _asserted_vf(asserted),
-            (CS_vf.vf, CS_vf.Vf),
-            "PRM-06-003, PRM-06-005",
-        ),
-        _move_violation(
-            "D",
-            current_d,
-            _asserted_d(asserted),
-            (CS_d.d, CS_d.D),
-            "PRM-06-004",
-        ),
-    ):
-        if violation is not None:
-            violations.append(violation)
+    violations.extend(
+        violation
+        for violation in (
+            _move_violation(
+                "VF",
+                current_vf,
+                _asserted_vf(asserted),
+                (CS_vf.vf, CS_vf.Vf),
+                "PRM-06-003, PRM-06-005",
+            ),
+            _move_violation(
+                "D",
+                current_d,
+                _asserted_d(asserted),
+                (CS_d.d, CS_d.D),
+                "PRM-06-004",
+            ),
+        )
+        if violation is not None
+    )
     if on_behalf_status_roles(asserted) is None:
         violations.append(
             "asserts neither v→V nor d→D, the only moves a CASE_MANAGER or"

@@ -12,6 +12,7 @@ from collections.abc import Mapping
 from typing import Any, TypeVar, cast
 
 from pydantic import BaseModel, ValidationError
+from pydantic_core import ErrorDetails
 
 from vultron.core.models._helpers import MissingClaimedTimeError
 from vultron.core.models._helpers.inbound import (
@@ -240,7 +241,7 @@ def _slots(slots: set[str]) -> str:
     return ", ".join(repr(slot) for slot in sorted(slots))
 
 
-def _is_union_alternative(error: Any) -> bool:
+def _is_union_alternative(error: ErrorDetails) -> bool:
     """Whether *error* only says a value is not one member of a union.
 
     Pydantic reports each union member a value failed, so a status in a

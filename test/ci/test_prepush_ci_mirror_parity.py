@@ -24,13 +24,13 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 
 
 @pytest.mark.spec("PAD-18-022")
-def test_every_pull_request_step_is_mirrored_or_excluded():
+def test_every_pull_request_step_is_mirrored_or_excluded() -> None:
     problems = parity_problems(REPO_ROOT, MIRROR_CHECKS, EXCLUSIONS)
     assert not problems, "\n".join(problems)
 
 
 @pytest.mark.spec("PAD-18-022")
-def test_the_registry_mirrors_something():
+def test_the_registry_mirrors_something() -> None:
     # A parse that found no workflow would make the parity check vacuous.
     assert sum(1 for c in MIRROR_CHECKS if c.step is not None) >= 20
 
@@ -58,7 +58,9 @@ jobs:
 
 
 @pytest.mark.spec("PAD-18-022")
-def test_a_new_step_neither_mirrored_nor_excluded_fails(tmp_path: Path):
+def test_a_new_step_neither_mirrored_nor_excluded_fails(
+    tmp_path: Path,
+) -> None:
     _workflow(tmp_path, "ci.yml", _WORKFLOW)
     checks = [MirrorCheck("lint", "ci.yml::check::Lint")]
     exclusions = {"uses:actions/checkout": "the checkout itself"}
@@ -72,7 +74,9 @@ def test_a_new_step_neither_mirrored_nor_excluded_fails(tmp_path: Path):
 
 
 @pytest.mark.spec("PAD-18-022")
-def test_a_workflow_without_a_pull_request_trigger_is_ignored(tmp_path: Path):
+def test_a_workflow_without_a_pull_request_trigger_is_ignored(
+    tmp_path: Path,
+) -> None:
     _workflow(
         tmp_path, "cron.yml", _WORKFLOW.replace("pull_request", "schedule")
     )
@@ -127,7 +131,7 @@ def test_registry_breaches_are_reported(
     checks: list[MirrorCheck],
     exclusions: dict[str, str],
     expected: str,
-):
+) -> None:
     _workflow(tmp_path, "ci.yml", _WORKFLOW)
 
     assert expected in parity_problems(tmp_path, checks, exclusions)
@@ -136,7 +140,7 @@ def test_registry_breaches_are_reported(
 @pytest.mark.spec("PAD-18-022")
 def test_a_verbatim_check_of_a_step_using_an_expression_is_refused(
     tmp_path: Path,
-):
+) -> None:
     _workflow(
         tmp_path,
         "ci.yml",
@@ -152,7 +156,7 @@ def test_a_verbatim_check_of_a_step_using_an_expression_is_refused(
 
 
 @pytest.mark.spec("PAD-18-022")
-def test_a_step_inside_a_local_action_is_its_own_step(tmp_path: Path):
+def test_a_step_inside_a_local_action_is_its_own_step(tmp_path: Path) -> None:
     action = tmp_path / ".github" / "actions" / "gate"
     action.mkdir(parents=True)
     (action / "action.yml").write_text(
@@ -174,7 +178,7 @@ def test_a_step_inside_a_local_action_is_its_own_step(tmp_path: Path):
 
 
 @pytest.mark.spec("PAD-18-022")
-def test_two_steps_with_one_label_are_both_counted(tmp_path: Path):
+def test_two_steps_with_one_label_are_both_counted(tmp_path: Path) -> None:
     _workflow(
         tmp_path,
         "ci.yml",
@@ -190,7 +194,7 @@ def test_two_steps_with_one_label_are_both_counted(tmp_path: Path):
 
 
 @pytest.mark.spec("PAD-18-022")
-def test_a_reusable_workflow_job_is_a_step(tmp_path: Path):
+def test_a_reusable_workflow_job_is_a_step(tmp_path: Path) -> None:
     _workflow(
         tmp_path,
         "ci.yml",
@@ -206,7 +210,7 @@ def test_a_reusable_workflow_job_is_a_step(tmp_path: Path):
 
 
 @pytest.mark.spec("PAD-18-022")
-def test_a_pull_request_target_workflow_is_counted(tmp_path: Path):
+def test_a_pull_request_target_workflow_is_counted(tmp_path: Path) -> None:
     _workflow(
         tmp_path,
         "ci.yml",
@@ -219,7 +223,7 @@ def test_a_pull_request_target_workflow_is_counted(tmp_path: Path):
 @pytest.mark.spec("PAD-18-022")
 def test_an_expression_in_step_env_needs_an_override_or_a_reason(
     tmp_path: Path,
-):
+) -> None:
     _workflow(
         tmp_path,
         "ci.yml",

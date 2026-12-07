@@ -43,7 +43,8 @@ _SUBMODULES = (
 #: one private helper a test imports by that path.
 _FORMER_EXPORTS = (
     "AcceptInviteToEmbargoOnCaseReceivedUseCase",
-    "AnnounceEmbargoEventToCaseReceivedUseCase",
+    "AnnounceEmbargoActivationReceivedUseCase",
+    "AnnounceEmbargoTerminationReceivedUseCase",
     "InviteToEmbargoOnCaseReceivedUseCase",
     "RejectInviteToEmbargoOnCaseReceivedUseCase",
     "TerminateEmbargoOnCaseReceivedUseCase",

@@ -69,14 +69,14 @@ def _assert_seeded(nodes: list) -> None:
 
 
 @pytest.mark.spec("BTND-01-006")
-def test_post_close_stage_seeds_the_guard_with_the_tree_case():
+def test_post_close_stage_seeds_the_guard_with_the_tree_case() -> None:
     (stage,) = post_close_stage("T", CASE, None, [])
     assert isinstance(unscoped(stage), CaseOpenToExternalWritesNode)
     _assert_seeded(_all_of(stage, CaseOpenToExternalWritesNode))
 
 
 @pytest.mark.spec("BTND-01-006")
-def test_post_close_stage_with_no_case_leaves_the_guard_unseeded():
+def test_post_close_stage_with_no_case_leaves_the_guard_unseeded() -> None:
     (stage,) = post_close_stage("T", None, None, [])
     assert isinstance(stage, CaseOpenToExternalWritesNode)
     assert seeded_case_id(stage) is None
@@ -93,7 +93,9 @@ def test_post_close_stage_with_no_case_leaves_the_guard_unseeded():
         ),
     ],
 )
-def test_sender_guard_seeds_the_membership_node(kind, cls):
+def test_sender_guard_seeds_the_membership_node(
+    kind: SenderEntitlementKind, cls: type[py_trees.behaviour.Behaviour]
+) -> None:
     guard = compose_sender_guard(
         SenderRule(
             at_case_manager=frozenset({kind}),
@@ -107,7 +109,7 @@ def test_sender_guard_seeds_the_membership_node(kind, cls):
 
 
 @pytest.mark.spec("BTND-01-006")
-def test_refusal_notice_is_seeded_with_its_case():
+def test_refusal_notice_is_seeded_with_its_case() -> None:
     notice = refusal_notice(CASE)
     assert isinstance(unscoped(notice), EmitRefusalNoticeNode)
     _assert_seeded(_all_of(notice, EmitRefusalNoticeNode))
@@ -115,14 +117,14 @@ def test_refusal_notice_is_seeded_with_its_case():
 
 @pytest.mark.spec("BTND-01-006")
 @pytest.mark.spec("SYNC-21-001")
-def test_sender_sequence_stage_seeds_its_case_scoped_nodes():
+def test_sender_sequence_stage_seeds_its_case_scoped_nodes() -> None:
     stage = create_sender_sequence_stage(CASE, SENDER)
     _assert_seeded(_all_of(stage, ClassifySequenceNumberNode))
     _assert_seeded(_all_of(stage, EmitSequenceRefusalNoticeNode))
 
 
 @pytest.mark.spec("BTND-01-006")
-def test_refusal_stage_admits_a_seeded_emitter():
+def test_refusal_stage_admits_a_seeded_emitter() -> None:
     """The emit-capable check reads the node inside the scope (#6500)."""
     stage = refusal_stage(
         "T",
@@ -135,7 +137,7 @@ def test_refusal_stage_admits_a_seeded_emitter():
 
 
 @pytest.mark.spec("BTND-01-006")
-def test_refusal_stage_names_the_seeded_node_it_refuses():
+def test_refusal_stage_names_the_seeded_node_it_refuses() -> None:
     """A scoped non-emitter is refused by its own type, not the scope's."""
     with pytest.raises(VultronWiringError, match="Success"):
         refusal_stage(
@@ -152,7 +154,7 @@ def test_refusal_stage_names_the_seeded_node_it_refuses():
 
 
 @pytest.mark.spec("BTND-01-006")
-def test_an_unseeded_sequence_classifier_is_a_wiring_fault():
+def test_an_unseeded_sequence_classifier_is_a_wiring_fault() -> None:
     """The stage builder always seeds the port; a node it did not seed
     names the missing seed rather than judging a number on no case."""
     node = ClassifySequenceNumberNode()

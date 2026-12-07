@@ -27,6 +27,7 @@ from test.core.behaviors.embargo.nodes.conftest import (
     setup_blackboard,
 )
 from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
+from vultron.core.behaviors.case_id_scope import with_case_id
 from vultron.core.behaviors.embargo.nodes.emit import _SendEmbargoActivityBase
 from vultron.core.states.em import EM
 from vultron.errors import VultronValidationError, VultronWiringError
@@ -62,7 +63,7 @@ def _make_concrete(
                 raise call_result
             return call_result
 
-    return _ConcreteNode(case_id=CASE_ID, name="_ConcreteNode")
+    return _ConcreteNode(name="_ConcreteNode")
 
 
 def _setup_with_factory(dl: SqliteDataLayer, factory: MagicMock) -> None:
@@ -78,20 +79,20 @@ def _setup_with_factory(dl: SqliteDataLayer, factory: MagicMock) -> None:
 class TestSendEmbargoActivityBaseContract:
     """Contract tests for _SendEmbargoActivityBase dispatch skeleton."""
 
-    def test_success_path_calls_factory_and_queues(self):
+    def test_success_path_calls_factory_and_queues(self) -> None:
         """Happy-path: factory called and activity queued to outbox."""
         _, _, dl = make_case_with_manager("emit1", em_state=EM.ACTIVE)
         factory = MagicMock()
         _setup_with_factory(dl, factory)
 
         node = _make_concrete()
-        bt = py_trees.trees.BehaviourTree(root=node)
+        bt = py_trees.trees.BehaviourTree(root=with_case_id(node, CASE_ID))
         bt.setup()
         bt.tick()
 
         assert node.status == Status.SUCCESS
 
-    def test_factory_unavailable_delegates_to_hook(self):
+    def test_factory_unavailable_delegates_to_hook(self) -> None:
         """When factory is None, _on_factory_unavailable determines the status."""
         dl = SqliteDataLayer(
             "sqlite:///:memory:",
@@ -104,55 +105,55 @@ class TestSendEmbargoActivityBaseContract:
             setup_blackboard(dl, actor_id=ACTOR_ID)
 
             node = _make_concrete(factory_missing_returns=expected)
-            bt = py_trees.trees.BehaviourTree(root=node)
+            bt = py_trees.trees.BehaviourTree(root=with_case_id(node, CASE_ID))
             bt.setup()
             bt.tick()
 
             assert node.status == expected
 
-    def test_resolve_failure_propagated(self):
+    def test_resolve_failure_propagated(self) -> None:
         """When _resolve_embargo_and_manager returns FAILURE, update() returns FAILURE."""
         _, _, dl = make_case_with_manager("emit2", em_state=EM.ACTIVE)
         factory = MagicMock()
         _setup_with_factory(dl, factory)
 
         node = _make_concrete(resolve_result=Status.FAILURE)
-        bt = py_trees.trees.BehaviourTree(root=node)
+        bt = py_trees.trees.BehaviourTree(root=with_case_id(node, CASE_ID))
         bt.setup()
         bt.tick()
 
         assert node.status == Status.FAILURE
         factory.assert_not_called()
 
-    def test_resolve_success_skip_propagated(self):
+    def test_resolve_success_skip_propagated(self) -> None:
         """When _resolve_embargo_and_manager returns SUCCESS (graceful skip), no factory call."""
         _, _, dl = make_case_with_manager("emit3", em_state=EM.ACTIVE)
         factory = MagicMock()
         _setup_with_factory(dl, factory)
 
         node = _make_concrete(resolve_result=Status.SUCCESS)
-        bt = py_trees.trees.BehaviourTree(root=node)
+        bt = py_trees.trees.BehaviourTree(root=with_case_id(node, CASE_ID))
         bt.setup()
         bt.tick()
 
         assert node.status == Status.SUCCESS
         factory.assert_not_called()
 
-    def test_factory_refusal_returns_failure(self):
+    def test_factory_refusal_returns_failure(self) -> None:
         """When _call_factory refuses with a VultronError, update() returns FAILURE."""
         _, _, dl = make_case_with_manager("emit4", em_state=EM.ACTIVE)
         factory = MagicMock()
         _setup_with_factory(dl, factory)
 
         node = _make_concrete(call_result=VultronValidationError("refused"))
-        bt = py_trees.trees.BehaviourTree(root=node)
+        bt = py_trees.trees.BehaviourTree(root=with_case_id(node, CASE_ID))
         bt.setup()
         bt.tick()
 
         assert node.status == Status.FAILURE
 
     @pytest.mark.spec("BTND-09-004")
-    def test_factory_fault_leaves_the_tree(self):
+    def test_factory_fault_leaves_the_tree(self) -> None:
         """Any other factory error is our own fault: it escapes update()."""
         for n, fault in enumerate(
             (RuntimeError("factory boom"), VultronWiringError("no instant"))
@@ -162,13 +163,13 @@ class TestSendEmbargoActivityBaseContract:
             _setup_with_factory(dl, MagicMock())
 
             node = _make_concrete(call_result=fault)
-            bt = py_trees.trees.BehaviourTree(root=node)
+            bt = py_trees.trees.BehaviourTree(root=with_case_id(node, CASE_ID))
             bt.setup()
             with pytest.raises(type(fault)):
                 bt.tick()
 
     @pytest.mark.spec("BTND-09-004")
-    def test_outbox_write_failure_leaves_the_tree(self):
+    def test_outbox_write_failure_leaves_the_tree(self) -> None:
         """A failed outbox write is a store fault: it escapes update()."""
         _, _, dl = make_case_with_manager("emit5", em_state=EM.ACTIVE)
         factory = MagicMock()
@@ -178,7 +179,7 @@ class TestSendEmbargoActivityBaseContract:
             "vultron.core.behaviors.embargo.nodes.emit.add_activity_to_outbox"
         )
         node = _make_concrete()
-        bt = py_trees.trees.BehaviourTree(root=node)
+        bt = py_trees.trees.BehaviourTree(root=with_case_id(node, CASE_ID))
         bt.setup()
 
         with (
@@ -187,7 +188,7 @@ class TestSendEmbargoActivityBaseContract:
         ):
             bt.tick()
 
-    def test_missing_datalayer_returns_failure(self):
+    def test_missing_datalayer_returns_failure(self) -> None:
         """FAILURE when blackboard has no datalayer."""
         py_trees.blackboard.Blackboard.enable_activity_stream()
         bb = py_trees.blackboard.Client(name="test-no-dl")
@@ -198,7 +199,7 @@ class TestSendEmbargoActivityBaseContract:
         bb.trigger_activity_factory = MagicMock()
 
         node = _make_concrete()
-        bt = py_trees.trees.BehaviourTree(root=node)
+        bt = py_trees.trees.BehaviourTree(root=with_case_id(node, CASE_ID))
         bt.setup()
         bt.tick()
 

@@ -17,8 +17,16 @@
 participant roles and case ownership transfer.
 """
 
+from pydantic import Field
+
 from vultron.core.behaviors.act_inputs import declare_seeds
-from vultron.core.behaviors.act_keys import CASE_ACTOR_ID
+from vultron.core.behaviors.act_keys import (
+    CASE_ACTOR_ID,
+    OFFERED_ROLES,
+    ORIGINAL_REPORT_CLAIMS_READINGS,
+    PEER_ACTOR_ID,
+)
+from vultron.core.models.report_claims import ClaimsReading
 from vultron.core.models.use_case_result import (
     ActivityResult,
     RoleOfferResult,
@@ -48,6 +56,12 @@ class SuggestActorToCaseTriggerRequest(
     Emits a RecommendActorActivity addressed to the Case Actor, which then
     autonomously invites the suggested actor.
     """
+
+
+# The suggested actor is the peer the trigger's tree records (AKM-05-001).
+declare_seeds(
+    SuggestActorToCaseTriggerRequest, {PEER_ACTOR_ID: "suggested_actor_id"}
+)
 
 
 class AcceptCaseInviteTriggerRequest(
@@ -139,7 +153,27 @@ class InviteActorToCaseTriggerRequest(
     addressed to the CASE_MANAGER, which sends the stub Invite to the invitee
     (CM-17-007, ADR-0199); an Owner that is the CASE_MANAGER sends the stub
     Invite itself.
+
+    ``claims_readings`` are the edge's readings of the CSAF documents on the
+    case's original report, read again from the stored report when
+    ``csaf_vendor_names`` names a vendor (CSAF-02-008, CSAF-04-015), so core
+    reads them without importing wire (ARCH-01-001, ADR-0032).
     """
+
+    claims_readings: list[ClaimsReading] = Field(default_factory=list)
+
+
+# The roles the Owner's Invite offers its invitee are its ``roles``, and its
+# ``claims_readings`` are the readings of the case's original report.
+declare_seeds(
+    InviteActorToCaseTriggerRequest,
+    {
+        OFFERED_ROLES: "roles",
+        ORIGINAL_REPORT_CLAIMS_READINGS: "claims_readings",
+        # The invitee is the peer the trigger's tree records (AKM-05-001).
+        PEER_ACTOR_ID: "invitee_id",
+    },
+)
 
 
 class OfferCaseParticipantRoleTriggerRequest(
@@ -161,6 +195,12 @@ class OfferCaseOwnershipTransferTriggerRequest(
     case's CASE_MANAGER, which makes its own Offer to ``transferee_id`` from
     it (TRIG-11-001, ADR-0199).
     """
+
+
+# The transferee is the peer the trigger's tree records (AKM-05-001).
+declare_seeds(
+    OfferCaseOwnershipTransferTriggerRequest, {PEER_ACTOR_ID: "transferee_id"}
+)
 
 
 class AcceptCaseOwnershipTransferTriggerRequest(

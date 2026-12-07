@@ -67,7 +67,9 @@ def _attach(
         pass
 
 
-def _seed_vendor_participant(case_obj, vendor_actor_id: str, dl) -> None:
+def _seed_vendor_participant(
+    case_obj: VulnerabilityCase, vendor_actor_id: str, dl: CasePersistence
+) -> None:
     at = wall_clock.now()  # one read for this step (ADR-0176)
     case_id = case_obj.id_
     if vendor_actor_id in case_obj.actor_participant_index:
@@ -105,7 +107,9 @@ def _seed_vendor_participant(case_obj, vendor_actor_id: str, dl) -> None:
 
 
 def _seed_reporter_participant(
-    case_obj, reporter_actor_id: str | None, dl
+    case_obj: VulnerabilityCase,
+    reporter_actor_id: str | None,
+    dl: CasePersistence,
 ) -> None:
     case_id = case_obj.id_
     if not reporter_actor_id:
@@ -126,7 +130,9 @@ def _seed_reporter_participant(
     )
 
 
-def _seed_case_actor_participant(case_obj, case_actor_id: str, dl) -> None:
+def _seed_case_actor_participant(
+    case_obj: VulnerabilityCase, case_actor_id: str, dl: CasePersistence
+) -> None:
     at = wall_clock.now()  # one read for this step (ADR-0176)
     case_id = case_obj.id_
     if case_actor_id in case_obj.actor_participant_index:
@@ -182,7 +188,9 @@ def _seed_case_actor_participant(case_obj, case_actor_id: str, dl) -> None:
     )
 
 
-def _seed_active_embargo(case_obj, dl) -> None:
+def _seed_active_embargo(
+    case_obj: VulnerabilityCase, dl: CasePersistence
+) -> None:
     """Seed the active embargo ``InitializeDefaultEmbargoNode`` would have made.
 
     The duration is resolved the way the case-creation tree resolves it

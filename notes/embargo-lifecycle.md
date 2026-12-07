@@ -6,7 +6,7 @@ description: >
   Rules for changing embargo state: the embargo register from which EM is
   derived, changed one checked step at a time along an EM transition, by
   EmbargoLifecycle or, for an arm converted to the copy model, the one apply
-  function (ADR-0122, ADR-0124, ADR-0130); consent versus owner decision; STRICT
+  function (ADR-0212, ADR-0124); consent versus owner decision; STRICT
   versus OBSERVED and the P/X/A guards; the invariant that a case never names
   an embargo its store cannot read (EMB-18-003); late Accepts, expiry, the
   overdue-invitation sweep and the owner-close settle step (EMB-17, CM-28-015,
@@ -76,21 +76,21 @@ An embargo operation touches two records:
 
 1. **The embargo register** (`VulnerabilityCase.embargo_register`) — the
    ordered list of every embargo ever proposed, each held whole and storing
-   its own `status`, `replaces` and `termination` (ADR-0202), appended and
+   its own `status`, `replaces` and `termination` (ADR-0212), appended and
    never removed. EM is *derived* from the statuses (`case.em_state`).
    `active_embargo`, `active_embargo_id` and `proposed_embargo_ids` are views
    of its `ACTIVE` and `PROPOSED` embargoes; a stored `EmbargoEvent` record
    holds only the terms (`with_register_state()`), and two copies of one
    embargo are compared only by `EmbargoEvent.changed_terms`.
 2. **The consent rows** (`CaseParticipant.embargo_consents`) — one per
-   participant per registered embargo (ADR-0122). "Signatory" and "lapsed" are read
+   participant per registered embargo (ADR-0212). "Signatory" and "lapsed" are read
    from the rows, never stored.
 
 A correct operation changes both consistently; EM and the views follow.
 
 ---
 
-## The Embargo Register and the Derived EM (ADR-0122)
+## The Embargo Register and the Derived EM (ADR-0212)
 
 Statuses and triggers are in `vultron/core/states/embargo_register.py`.
 
@@ -104,7 +104,7 @@ Statuses and triggers are in `vultron/core/states/embargo_register.py`.
 - **`derive_em()` reads EM from the statuses**, so rejecting one of two open
   proposals leaves EM `PROPOSED` (or `REVISE`), and a case that has had an
   embargo in force never returns to `NONE` or `PROPOSED`.
-- **The EM state machine still governs EM (ADR-0130).** Each step names an EM
+- **The EM state machine still governs EM (ADR-0212).** Each step names an EM
   trigger, and EM before and after MUST be one of that trigger's transitions
   (EMB-18-005). The table is `EM_TRANSITIONS` in `vultron/core/states/em.py`
   (`is_em_transition()`; `create_em_machine()` / `em_transition_rows()` for
@@ -118,7 +118,7 @@ Statuses and triggers are in `vultron/core/states/embargo_register.py`.
   never the copy. `append_case_status(em=...)` is refused, and a received
   `Add(CaseStatus)` whose EM differs is refused whole (RSH-09-005,
   SDO-03-006).
-- **A termination records its cause, the end time included (ADR-0203, EMB-13-004,
+- **A termination records its cause, the end time included (ADR-0212, EMB-13-004,
   EMB-13-010).** The cause (`vultron/core/models/embargo_termination.py`) is a
   union discriminated on `kind`: `END_TIME_REACHED`, `THREAT_SIGNAL`
   (`P`/`X`/`A`), `FIX_READY` (the quorum's vendors), `FIX_DEPLOYED` and `OTHER`;
@@ -127,7 +127,7 @@ Statuses and triggers are in `vultron/core/states/embargo_register.py`.
   through `is_end_time_reached`, never from `content`, which carries no what
   (EMB-13-009), so no second value can disagree with the cause. It sits on the
   `TERMINATED` embargo as one `EmbargoTermination`, required there and refused
-  elsewhere (ADR-0202). The
+  elsewhere (ADR-0212). The
   cascades pass `ThreatSignalTermination(signals=...)`: the signals of the
   triggering status, or, when unknown at build time, the case's PXA at the
   write. A voluntary termination passes `ChosenTermination`, set by the
@@ -138,7 +138,7 @@ Statuses and triggers are in `vultron/core/states/embargo_register.py`.
   A participant's ask names `OTHER` for a threat signal, the one kind only the
   CASE_MANAGER names (`EmbargoTermination.participant_cause`, EMB-13-014).
   The end is `Update(EmbargoEvent{status: TERMINATED, termination})`
-  `[context=VulnerabilityCase]` (ADR-0203): the embargo inline, terms unchanged,
+  `[context=VulnerabilityCase]` (ADR-0212): the embargo inline, terms unchanged,
   its `termination` checked at the parse edge (EMB-13-005, EMB-13-012), because a
   replica learns the why only from the ledger entry: it stores the termination
   the `Update` carries, never works a cause out from its own PXA
@@ -174,16 +174,19 @@ Statuses and triggers are in `vultron/core/states/embargo_register.py`.
   the path through the terminate trigger with an `END_TIME_REACHED` cause. That trigger
   sets `_takes_case_clock_decisions = False`: it takes the end-time path itself once the
   end time has passed, an early request included, so the lazy check never pre-empts the
-  answer it owes. `termination_timing_violations()` refuses an `END_TIME_REACHED`
-  claimed before the end time — in the trigger's `_prepare`, the lifecycle, the received
-  tree's guard (`TerminationIsTimelyNode`, before the commit) and replica replay.
+  answer it owes. Its tree's lookup (`ChooseTriggerTerminationNode`) chooses the
+  termination at the act's instant, and `unless_already_ended_at_end_time` answers an
+  embargo already ended inside the same tree. `termination_timing_violations()` refuses
+  an `END_TIME_REACHED` claimed before the end time — in that lookup, the lifecycle, the
+  received tree's guard (`TerminationIsTimelyNode`, before the commit) and replica
+  replay.
 
 ---
 
 ## Consent and Decision Are Separate Operations
 
 An answer to an Invite and the owner's decision on a proposal are separate
-messages, so they are separate `EmbargoLifecycle` operations (ADR-0122):
+messages, so they are separate `EmbargoLifecycle` operations (ADR-0212):
 
 - `accept_embargo_invite` / `record_embargo_rejection` record a sender's own
   consent to `Accept`/`Reject(Invite(EmbargoEvent))` — the owner's included —
@@ -198,7 +201,7 @@ messages, so they are separate `EmbargoLifecycle` operations (ADR-0122):
 - An owner whose row is `DECLINED` cannot activate: the CASE_MANAGER refuses
   it before the commit, and the notice tells the owner to accept the Invite
   first, so one activity never both decides the case and changes the owner's
-  answer (MSM-07-037, ADR-0180). From `UNINVITED`, `INVITED` or `TIMED_OUT`
+  answer (MSM-07-037, ADR-0212). From `UNINVITED`, `INVITED` or `TIMED_OUT`
   the activation agrees for the owner (MSM-07-028). The received
   owner-decision trees check P/X/A and the decline with a read-only guard
   ahead of the commit (`OwnerMayActivateEmbargoNode`), because a replica
@@ -508,7 +511,8 @@ CASE_MANAGER's commit and announcement; no EK message exists or is to be built
 **A trigger writes shared EM state only as the CASE_MANAGER (EP-09-008,
 EP-09-014).** Each
 tree in `vultron/core/behaviors/embargo/trigger_tree/` ends in two exclusive
-arms built by `_by_role()` (`trigger_tree/_arms.py`, BT-17-001). Ratchet:
+arms built by `by_case_manager_role()` (`behaviors/trigger_role_fork.py`,
+BT-17-001). Ratchet:
 `test/architecture/test_embargo_trigger_writes_are_case_manager_gated.py`.
 
 - **As the CASE_MANAGER**: the `*EmbargoLifecycleNode` write runs `STRICT`, then
@@ -584,8 +588,8 @@ its persist (SYNC-12-004) and stalls every later entry (SYNC-14-001).
 **The owner's `Update(EmbargoEvent{status: REJECTED})` decides one proposal**; EM stays
 `PROPOSED`/`REVISE` while another is open (EP-08-003). Rejecting the last open
 revision after P/X/A rejects it and then, in the same act, runs the terminate
-path (ET), so the prior terms do not stand when the act ends (EMB-04-002,
-MSM-07-032).
+path (ET), so the prior terms do not stand when the act ends (EMB-04-002 for P
+and X, RSH-03-007 for A, MSM-07-032).
 
 **RSH-04-002 on the relay trees.** These received trees add no
 `EmitCaseStatusUpdateNode`: the guarded commit records the causing activity and
@@ -605,8 +609,8 @@ on the receiver (PCR-03-001, PCR-08-001):
 |---|---|---|
 | `Invite(EmbargoEvent)` | an active participant (CM-10-004), or the CASE_MANAGER itself | the CASE_MANAGER (EP-09-003) |
 | `Accept` / `Reject(Invite)` | the recorded Invite's sole `to` recipient (EP-09-010) | the same, but this rule is reached only when the tree declares the path. The Accept tree declares the CASE_MANAGER path alone, so the path stage refuses a replica before the sender guard runs; the Reject tree declares both paths, so a replica is admitted and the tree's `ClosePendingEmbargoAskNode` closes the participant's pending ask (HP-01-038, EP-09-017, EP-09-019) |
-| termination `Update(EmbargoEvent)` | the Case Owner, or the CASE_MANAGER itself | the CASE_MANAGER |
-| `Announce(EmbargoEvent)` | the CASE_MANAGER | the CASE_MANAGER |
+| termination `Update(EmbargoEvent)` | the Case Owner, or the CASE_MANAGER itself | never received: the path stage refuses it |
+| `Announce(<an embargo Update>)` | never received: the path stage refuses it | the CASE_MANAGER (CM-31-032) |
 
 Each row is the use case's declared `SenderRule`, and the receive-tree factory
 composes the guard from it (HP-01-025, `vultron/core/behaviors/sender_guard/`).

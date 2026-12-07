@@ -12,7 +12,7 @@
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
 """CASE_MANAGER handling of stub- and full-case-Invite replies.
 
-Tests for the case-joining requirements of ADR-0114 and ADR-0121 (CONCERN-4006).
+Tests for the case-joining requirements of ADR-0213 and ADR-0121 (CONCERN-4006).
 Every test starts where CM-11-006 leaves the
 case: the invitee already holds an *inert* participant record at RM
 ``RECEIVED`` (VF ``v`` for a vendor), created when the stub Invite was sent.
@@ -35,6 +35,7 @@ Replies are routed the way the inbox routes them — semantic extraction then
 semantics for a message.  See ``notes/case-joining.md``.
 """
 
+from collections.abc import Iterator
 from dataclasses import dataclass, field
 from typing import Any
 from unittest.mock import MagicMock
@@ -57,6 +58,7 @@ from vultron.adapters.driven.trigger_activity_adapter import (
     TriggerActivityAdapter,
 )
 from vultron.adapters.driven.wire_render.as2 import As2WireRenderAdapter
+from vultron.core.models.case_ledger_entry import CaseLedgerEntry
 from vultron.core.models.case_participant import CaseParticipant
 from vultron.core.models.dimensions import RmDimension, VfDimension
 from vultron.core.models.events import MessageSemantics
@@ -143,7 +145,7 @@ class _JoiningCase:
 
 #: ``route_received``'s default port: the real adapter over the store, as the
 #: inbox wires it.  Pass ``None`` to route with no trigger-activity port.
-REAL_PORT: Any = object()
+REAL_PORT: object = object()
 
 
 def route_received(
@@ -151,9 +153,9 @@ def route_received(
     activity: as_Activity,
     *,
     receiving_actor_id: str,
-    sync_port: Any = None,
-    trigger_activity: Any = REAL_PORT,
-    actor_config: Any = None,
+    sync_port: object = None,
+    trigger_activity: object = REAL_PORT,
+    actor_config: object = None,
 ) -> HandlerResult:
     """Route *activity* as the inbox does: match semantics, run its use case.
 
@@ -193,7 +195,7 @@ def route_received(
 
 
 @pytest.fixture
-def joining_case() -> Any:
+def joining_case() -> Iterator[_JoiningCase]:
     """Seed the CASE_MANAGER's store as CM-11-006 leaves it.
 
     The case has a two-entry ledger, the CASE_MANAGER participant, and an
@@ -278,7 +280,9 @@ def joining_case() -> Any:
 
 
 @pytest.mark.spec("CM-11-007")
-def test_stub_invite_reject_closes_and_keeps_the_record(joining_case) -> None:
+def test_stub_invite_reject_closes_and_keeps_the_record(
+    joining_case: _JoiningCase,
+) -> None:
     """A hard no to joining is ``R → C`` on the record the Invite created.
 
     The record stays (it is the history that the actor was told and
@@ -302,7 +306,7 @@ def test_stub_invite_reject_closes_and_keeps_the_record(joining_case) -> None:
 @pytest.mark.spec("CM-23-018", "ID-05-003")
 @pytest.mark.spec("CM-23-049")
 def test_a_repeated_stub_reject_from_the_closed_invitee_is_skipped(
-    joining_case,
+    joining_case: _JoiningCase,
 ) -> None:
     """The first Reject closed the invitee; a second one changes nothing.
 
@@ -343,7 +347,9 @@ def test_a_repeated_stub_reject_from_the_closed_invitee_is_skipped(
 
 
 @pytest.mark.spec("CM-23-018", "CM-11-015")
-def test_an_accept_from_the_closed_invitee_is_refused(joining_case) -> None:
+def test_an_accept_from_the_closed_invitee_is_refused(
+    joining_case: _JoiningCase,
+) -> None:
     """The Reject closed the invitee; its later Accept does not join it.
 
     RM ``CLOSED`` is terminal and a closed sender may act on nothing
@@ -389,7 +395,9 @@ def test_an_accept_from_the_closed_invitee_is_refused(joining_case) -> None:
 
 @pytest.mark.spec("CM-11-009")
 @pytest.mark.parametrize("reply", ["accept", "reject"])
-def test_stub_invite_reply_marks_vendor_aware(joining_case, reply) -> None:
+def test_stub_invite_reply_marks_vendor_aware(
+    joining_case: _JoiningCase, reply: str
+) -> None:
     """Replying to the stub Invite is evidence the vendor knows of the case."""
     build = {
         "accept": rm_accept_invite_to_case_activity,
@@ -410,7 +418,7 @@ def test_stub_invite_reply_marks_vendor_aware(joining_case, reply) -> None:
 
 @pytest.mark.spec("CM-11-008")
 def test_stub_invite_accept_seeds_case_then_replays_ledger(
-    joining_case,
+    joining_case: _JoiningCase,
 ) -> None:
     """The Accept is the readiness signal: Announce the case, then replay.
 
@@ -488,7 +496,7 @@ def _full_case_invites_to(joining: _JoiningCase) -> list[str]:
 
 @pytest.mark.spec("CM-11-010")
 def test_stub_invite_accept_is_followed_by_full_case_invite(
-    joining_case,
+    joining_case: _JoiningCase,
 ) -> None:
     """The full-case Invite asks the question the stub Accept did not.
 
@@ -511,7 +519,7 @@ def test_stub_invite_accept_is_followed_by_full_case_invite(
 
 @pytest.mark.spec("CM-11-012")
 def test_full_case_invite_reply_without_position_is_refused_at_the_edge(
-    joining_case,
+    joining_case: _JoiningCase,
 ) -> None:
     """A reply that carries no ledger position never reaches the CASE_MANAGER.
 
@@ -554,10 +562,8 @@ def test_full_case_invite_reply_without_position_is_refused_at_the_edge(
     assert participant_status_rm_state(latest) == RM.RECEIVED
 
 
-def _ledger_tail(joining: _JoiningCase) -> list[Any]:
+def _ledger_tail(joining: _JoiningCase) -> list[CaseLedgerEntry]:
     """The CASE_MANAGER's ledger entries for the case, in ``log_index`` order."""
-    from vultron.core.models.case_ledger_entry import CaseLedgerEntry
-
     return sorted(
         (
             entry
@@ -602,7 +608,11 @@ def _full_case_invite_at(
 
 
 def _full_case_reply_at(
-    kind: str, joining: _JoiningCase, invite: as_Invite, *, position: Any
+    kind: str,
+    joining: _JoiningCase,
+    invite: as_Invite,
+    *,
+    position: CaseLedgerEntry,
 ) -> as_Activity:
     """A reply to *invite* carrying the replier's ledger position (CM-11-034)."""
     build = {
@@ -653,7 +663,7 @@ def _rm_history(joining: _JoiningCase) -> list[RM]:
     ],
 )
 def test_full_case_invite_reply_moves_rm_from_received(
-    joining_case, reply: str, expected: RM
+    joining_case: _JoiningCase, reply: str, expected: RM
 ) -> None:
     """Each full-case reply at the Invite's floor is one RM transition.
 
@@ -688,7 +698,11 @@ def test_full_case_invite_reply_moves_rm_from_received(
     ids=["behind-the-floor", "unknown-entry", "beyond-the-floor"],
 )
 def test_full_case_invite_reply_position_is_checked_against_the_floor(
-    joining_case, floor: int, reply_at: int, forge_hash: bool, refused: bool
+    joining_case: _JoiningCase,
+    floor: int,
+    reply_at: int,
+    forge_hash: bool,
+    refused: bool,
 ) -> None:
     """The Invite's position is a floor, not a pin (ADR-0121).
 
@@ -722,7 +736,7 @@ def test_full_case_invite_reply_position_is_checked_against_the_floor(
 
 @pytest.mark.spec("CM-11-003")
 def test_stub_invite_reply_resolves_case_from_the_case_the_stub_names(
-    joining_case,
+    joining_case: _JoiningCase,
 ) -> None:
     """The case is the one the nested Invite's ``object`` names.
 
@@ -753,7 +767,7 @@ def test_stub_invite_reply_resolves_case_from_the_case_the_stub_names(
 @pytest.mark.spec("CM-11-010")
 @pytest.mark.spec("CM-11-011")
 def test_the_join_flow_runs_end_to_end_with_the_as2_invite_forms(
-    joining_case,
+    joining_case: _JoiningCase,
 ) -> None:
     """Stub Invite, its Accept, the full-case Invite and the RV reply.
 
@@ -826,7 +840,7 @@ def _advance_invitee_to(joining: _JoiningCase, state: RM) -> None:
 
 @pytest.mark.spec("CM-11-004", "PCR-08-012", "PCR-08-020")
 def test_joined_participant_is_not_accepted_until_it_sends_join(
-    joining_case,
+    joining_case: _JoiningCase,
 ) -> None:
     """Joining is not committing: only ``Join(VulnerabilityCase)`` is RM.ACCEPTED.
 
@@ -866,7 +880,7 @@ def test_joined_participant_is_not_accepted_until_it_sends_join(
     [("join", RM.ACCEPTED), ("ignore", RM.DEFERRED)],
 )
 def test_valid_participant_engages_or_defers_with_join_or_ignore(
-    joining_case, decision: str, expected: RM
+    joining_case: _JoiningCase, decision: str, expected: RM
 ) -> None:
     """After judging the case valid, ``Join`` engages and ``Ignore`` defers."""
     from vultron.wire.as2.factories import (
@@ -902,7 +916,9 @@ def test_valid_participant_engages_or_defers_with_join_or_ignore(
 
 @pytest.mark.spec("RMB-14-005")
 @pytest.mark.spec("RMB-14-009")
-def test_leave_from_valid_is_recorded_through_deferred(joining_case) -> None:
+def test_leave_from_valid_is_recorded_through_deferred(
+    joining_case: _JoiningCase,
+) -> None:
     """``V → C`` is not in the RM table, so Leave from VALID passes through D."""
     from vultron.wire.as2.factories import rm_close_case_activity
 

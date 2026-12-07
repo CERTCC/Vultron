@@ -11,12 +11,15 @@
 #  Carnegie Mellon®, CERT® and CERT Coordination Center® are registered in the
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
 
-"""Hindsight marks: each step graded by the advice open before it (#6672).
+"""Hindsight marks: each step graded by the advice open before it (#6672,
+#6888).
 
 Each mark of the table, the edge-case rules, which move an entry took (the
 machine order, the register trigger, the actor's own move) and the mark
 model's refusals.  The chance marks are in ``test_hindsight_chance.py``.
 """
+
+from pathlib import Path
 
 import pytest
 from pydantic import ValidationError
@@ -27,6 +30,7 @@ from test.measure.advice.hindsight_cases import (
     _BEFORE,
     _EMBARGO,
     _EMBARGO_2,
+    _EXPLOIT,
     _FIX,
     _OWNER,
     _PROPOSE_AGAIN,
@@ -45,6 +49,7 @@ from vultron.core.states.em import EM, EM_Trigger
 from vultron.core.states.embargo_register import EmbargoRegisterStatus
 from vultron.core.states.rm import RM
 from vultron.measure.advice import (
+    CHANCE_EVENT,
     KEEPS_EVERY_STATE,
     Band,
     CaseAdvice,
@@ -54,23 +59,26 @@ from vultron.measure.advice import (
 )
 from vultron.measure.advice.case import UnbandedMove
 from vultron.measure.advice.hindsight import (
-    ADVICE_GAP,
+    CONSENT_ONLY,
     DID_AS_WELL,
     NO_ADVICE,
     NO_ADVISED_MOVE,
     NO_STATE_CHANGE,
     REGISTER_PROBLEM,
+    advice_gap,
     no_band,
     owns_state,
     register_trigger,
 )
+from vultron.measure.history.model import UnreadableEntry
+from vultron.measure.ledger import UnusableRow
 from vultron.measure.standing import (
     EMMove,
     StandingGap,
 )
 
 
-def test_a_layer_1_move_of_the_first_band_with_moves_is_best():
+def test_a_layer_1_move_of_the_first_band_with_moves_is_best() -> None:
     advised = _advised(_ACCEPT, [(1, 0), (1, 0)], layer=1, top=True)
     mark = _mark(_ACCEPTED, _advice(advised, _TOP_HARM_FREE))
     assert mark.mark is HindsightMark.BEST
@@ -83,7 +91,7 @@ def test_a_layer_1_move_of_the_first_band_with_moves_is_best():
     assert mark.note is None
 
 
-def test_a_harm_free_move_that_is_not_best_is_good():
+def test_a_harm_free_move_that_is_not_best_is_good() -> None:
     advised = _advised(_ACCEPT, [(1, 0), (0, 0)], layer=2)
     best = _advised(_FIX, [(2, 0), (1, 0)], layer=1, top=True)
     mark = _mark(_ACCEPTED, _advice(advised, best))
@@ -91,7 +99,7 @@ def test_a_harm_free_move_that_is_not_best_is_good():
     assert (mark.layer, mark.deepest_layer) == (2, 2)
 
 
-def test_a_trade_off_move_with_no_harm_free_move_open_is_best():
+def test_a_trade_off_move_with_no_harm_free_move_open_is_best() -> None:
     """The first edge-case rule: the trade-off band is then the first band
     holding any move, so its layer-1 moves are best."""
     advised = _advised(_ACCEPT, [(1, 0), (-1, 0)], layer=1, top=True)
@@ -103,7 +111,9 @@ def test_a_trade_off_move_with_no_harm_free_move_open_is_best():
     assert mark.band is Band.TRADE_OFF
 
 
-def test_a_layer_1_trade_off_move_beside_a_harm_free_one_is_sub_optimal():
+def test_a_layer_1_trade_off_move_beside_a_harm_free_one_is_sub_optimal() -> (
+    None
+):
     """No move dominates it, but the harm-free band holds moves: it is top,
     not best."""
     advised = _advised(_ACCEPT, [(2, 0), (-1, 0)], layer=1, top=True)
@@ -112,7 +122,9 @@ def test_a_layer_1_trade_off_move_beside_a_harm_free_one_is_sub_optimal():
     assert mark.note is None
 
 
-def test_a_sub_optimal_move_a_harm_free_move_dominated_says_one_did_as_well():
+def test_a_sub_optimal_move_a_harm_free_move_dominated_says_one_did_as_well() -> (
+    None
+):
     """The second edge-case rule."""
     harm_free = _advised(_FIX, [(1, 0), (0, 0)], layer=1, top=True)
     advised = _advised(_ACCEPT, [(1, 0), (-1, 0)], layer=2, dominated=True)
@@ -121,7 +133,7 @@ def test_a_sub_optimal_move_a_harm_free_move_dominated_says_one_did_as_well():
     assert mark.note == DID_AS_WELL
 
 
-def test_an_unhelpful_move_with_every_part_zero_is_neutral():
+def test_an_unhelpful_move_with_every_part_zero_is_neutral() -> None:
     advised = _advised(_ACCEPT, [(0, 0), (0, 0)], layer=None)
     mark = _mark(_ACCEPTED, _advice(advised, _TOP_HARM_FREE))
     assert mark.mark is HindsightMark.NEUTRAL
@@ -133,14 +145,16 @@ def test_an_unhelpful_move_with_every_part_zero_is_neutral():
     [[(-1, 0), (0, 0)], [(0, 0), (0, -1)]],
     ids=["an end part", "an embargo part"],
 )
-def test_an_unhelpful_move_with_a_vendors_part_negative_is_bad(parts):
+def test_an_unhelpful_move_with_a_vendors_part_negative_is_bad(
+    parts: list[tuple[int, int]],
+) -> None:
     advised = _advised(_ACCEPT, parts, layer=None)
     mark = _mark(_ACCEPTED, _advice(advised, _TOP_HARM_FREE))
     assert mark.mark is HindsightMark.BAD
     assert mark.band is Band.UNHELPFUL
 
 
-def test_a_move_that_keeps_every_state_is_neutral():
+def test_a_move_that_keeps_every_state_is_neutral() -> None:
     """An advice-only move: a second proposal while one is open changes the
     register, not the EM state."""
     advice = _advice(
@@ -159,44 +173,139 @@ def test_a_move_that_keeps_every_state_is_neutral():
     assert mark.band is None
 
 
-def test_a_step_that_changes_no_state_is_not_a_move_and_reads_no_advice():
+def test_a_step_that_changes_no_state_is_neutral_and_reads_no_advice() -> None:
+    """#6888: an entry that changes no state, such as a note, shifts no
+    outcome, so it is neutral, with why on hover."""
     no_advice_wanted = _no_advice_wanted(
         "an entry that changes nothing reads no advice"
     )
     mark = hindsight_mark(3, _BEFORE, _BEFORE, no_advice_wanted)
-    assert mark.mark is HindsightMark.NOT_A_MOVE
+    assert mark.mark is HindsightMark.NEUTRAL
     assert mark.note == NO_STATE_CHANGE
     assert mark.move is None
 
 
-def test_the_first_entry_has_no_advice_to_be_graded_by():
-    assert _mark(_ACCEPTED, None).note == NO_ADVICE
+def test_a_step_that_changes_only_consent_is_not_graded_and_reads_no_advice() -> (
+    None
+):
+    """#6888: a consent answer changes a state the advice does not weigh."""
+    no_advice_wanted = _no_advice_wanted(
+        "an entry that changes only consent reads no advice"
+    )
+    mark = hindsight_mark(
+        3, _BEFORE, _BEFORE, no_advice_wanted, changes_consent=True
+    )
+    assert (mark.mark, mark.note) == (HindsightMark.NOT_GRADED, CONSENT_ONLY)
+    assert mark.move is None
 
 
-def test_an_entry_after_a_hole_has_no_advice_to_be_graded_by():
+def test_a_consent_change_beside_a_graded_change_is_graded_by_the_other() -> (
+    None
+):
+    """Only an entry whose one change is consent is not graded for it."""
+    advised = _advised(_ACCEPT, [(1, 0), (1, 0)], layer=1, top=True)
+    mark = _mark(_ACCEPTED, _advice(advised), changes_consent=True)
+    assert mark.mark is HindsightMark.BEST
+
+
+def test_every_kind_of_line_gets_a_mark_with_its_reason() -> None:
+    """#6888 AC-2: a note is neutral, a consent answer and the first entry
+    that changes a state are not graded with their reasons, and a public
+    exploit is chance."""
+    no_advice_wanted = _no_advice_wanted("these lines read no advice")
+    note = hindsight_mark(1, _BEFORE, _BEFORE, no_advice_wanted)
+    answer = hindsight_mark(
+        2, _BEFORE, _BEFORE, no_advice_wanted, changes_consent=True
+    )
+    first = _mark(_ACCEPTED, None)
+    exploit = _mark(
+        _state(pxa=CS_pxa.pXa),
+        _advice(
+            _TOP_HARM_FREE,
+            unbanded=[UnbandedMove(move=_EXPLOIT, reason=CHANCE_EVENT)],
+        ),
+    )
+    assert [(m.mark, m.note) for m in (note, answer, first, exploit)] == [
+        (HindsightMark.NEUTRAL, NO_STATE_CHANGE),
+        (HindsightMark.NOT_GRADED, CONSENT_ONLY),
+        (HindsightMark.NOT_GRADED, NO_ADVICE),
+        (HindsightMark.CHANCE, CHANCE_EVENT),
+    ]
+
+
+def test_the_first_entry_has_no_advice_to_be_graded_by() -> None:
+    mark = _mark(_ACCEPTED, None)
+    assert (mark.mark, mark.note) == (HindsightMark.NOT_GRADED, NO_ADVICE)
+
+
+def test_an_entry_after_a_missing_entry_has_no_advice_to_be_graded_by() -> (
+    None
+):
+    """#6888: the reason says what is missing."""
+    gap = StandingGap(missing_log_indices=[2])
     gapped = CaseAdvice(
-        case_id="urn:uuid:case-1",
-        end_confirmed=False,
-        gap=StandingGap(missing_log_indices=[2]),
+        case_id="urn:uuid:case-1", end_confirmed=False, gap=gap
     )
     mark = _mark(_ACCEPTED, gapped)
-    assert (mark.mark, mark.note) == (HindsightMark.NOT_A_MOVE, ADVICE_GAP)
+    assert (mark.mark, mark.note) == (
+        HindsightMark.NOT_GRADED,
+        advice_gap(gap),
+    )
+    assert mark.note == (
+        "No case advice is open: in the ledger before this entry, it lacks"
+        " the entry at log index 2."
+    )
 
 
-def test_a_change_no_advised_move_makes_is_not_a_move():
-    """Report management passing two states in one entry is no one move."""
+def test_the_gap_reason_names_every_hole() -> None:
+    gap = StandingGap(
+        missing_log_indices=[2, 3],
+        conflicting_log_indices=[5],
+        unusable_rows=[
+            UnusableRow(path=Path("a.jsonl"), line=4, reason="no log index")
+        ],
+        unreadable_entries=[UnreadableEntry(log_index=6, reason="no stamp")],
+        register_problem="two embargoes are active",
+    )
+    assert advice_gap(gap) == (
+        "No case advice is open: in the ledger before this entry, it lacks"
+        " the entries at log index 2, 3; its copies disagree on the entry at"
+        " log index 5; a row naming the case could not be placed; the entry"
+        " at log index 6 could not be read; its embargo register gives no EM"
+        " state."
+    )
+
+
+def test_the_gap_reason_names_each_entry_once_in_order() -> None:
+    unreadable = [
+        UnreadableEntry(log_index=6, reason="no stamp"),
+        UnreadableEntry(log_index=4, reason="no actor"),
+        UnreadableEntry(log_index=6, reason="no object"),
+    ]
+    gap = StandingGap(unreadable_entries=unreadable)
+    assert "the entries at log index 4, 6 could not be read" in advice_gap(gap)
+
+
+def test_the_gap_reason_counts_several_unplaced_rows() -> None:
+    row = UnusableRow(path=Path("a.jsonl"), line=4, reason="no log index")
+    gap = StandingGap(unusable_rows=[row, row.model_copy(update={"line": 5})])
+    assert "2 rows naming the case could not be placed" in advice_gap(gap)
+
+
+def test_a_change_no_listed_option_makes_is_not_graded() -> None:
+    """Report management passing two states in one entry is no one option."""
     mark = _mark(_state(rm=RM.CLOSED), _advice(_TOP_HARM_FREE))
     assert (mark.mark, mark.note) == (
-        HindsightMark.NOT_A_MOVE,
+        HindsightMark.NOT_GRADED,
         NO_ADVISED_MOVE,
     )
 
 
-def test_a_move_with_no_band_is_not_a_move_and_says_why():
-    reason = "the case has no vendor to score a move for"
+def test_an_option_with_no_band_is_not_graded_and_says_why() -> None:
+    reason = "the case has no vendor to score an option for"
     advice = _advice(unbanded=[UnbandedMove(move=_ACCEPT, reason=reason)])
     mark = _mark(_ACCEPTED, advice)
-    assert mark.mark is HindsightMark.NOT_A_MOVE
+    assert mark.mark is HindsightMark.NOT_GRADED
     assert (mark.move, mark.note) == (_ACCEPT, no_band(reason))
 
 
@@ -208,7 +317,9 @@ _TERMINATE = EMMove(
 )
 
 
-def test_an_entry_that_changes_several_machines_is_graded_by_its_first():
+def test_an_entry_that_changes_several_machines_is_graded_by_its_first() -> (
+    None
+):
     """A publication that also ends the embargo is graded as the
     publication: a case-state event drives the embargo, not the reverse."""
     publish = _advised(_PUBLISH, [(1, 0), (0, 0)], layer=2)
@@ -228,7 +339,7 @@ def test_an_entry_that_changes_several_machines_is_graded_by_its_first():
     assert mark.mark is HindsightMark.GOOD
 
 
-def test_a_first_change_no_move_makes_is_never_passed_over():
+def test_a_first_change_no_move_makes_is_never_passed_over() -> None:
     """The case made public with no publication move listed, beside a
     report-management move that is listed: the public state decides, so
     the line is not graded as the later machine's move."""
@@ -236,13 +347,13 @@ def test_a_first_change_no_move_makes_is_never_passed_over():
     after = _state(rm=RM.ACCEPTED, pxa=CS_pxa.Pxa)
     mark = _mark(after, _advice(accept), ended_on_own_terms=True)
     assert (mark.mark, mark.note) == (
-        HindsightMark.NOT_A_MOVE,
+        HindsightMark.NOT_GRADED,
         NO_ADVISED_MOVE,
     )
     assert mark.move is None
 
 
-def test_an_entry_that_breaks_the_embargo_register_says_so():
+def test_an_entry_that_breaks_the_embargo_register_says_so() -> None:
     """Two embargoes in force give no EM state, so no EM move is the step."""
     after = _state(
         register={
@@ -253,12 +364,14 @@ def test_an_entry_that_breaks_the_embargo_register_says_so():
     before = _state(register={_EMBARGO: EmbargoRegisterStatus.ACTIVE})
     mark = _mark(after, _advice(_TOP_HARM_FREE), before=before)
     assert (mark.mark, mark.note) == (
-        HindsightMark.NOT_A_MOVE,
+        HindsightMark.NOT_GRADED,
         REGISTER_PROBLEM,
     )
 
 
-def test_an_embargo_change_is_graded_as_the_move_its_register_step_names():
+def test_an_embargo_change_is_graded_as_the_move_its_register_step_names() -> (
+    None
+):
     advised = _advised(_START, [(1, 0), (1, 0)], layer=1, top=True)
     after = _state(register={_EMBARGO: EmbargoRegisterStatus.ACTIVE})
     mark = _mark(after, _advice(advised), actor=_OWNER)
@@ -285,15 +398,18 @@ def test_an_embargo_change_is_graded_as_the_move_its_register_step_names():
         ({_EMBARGO: "ACTIVE"}, {_EMBARGO: "ACTIVE"}, None),
     ],
 )
-def test_a_register_step_names_its_em_trigger(before, after, trigger):
-    def statuses(register):
+def test_a_register_step_names_its_em_trigger(
+    before: dict[str, str], after: dict[str, str], trigger: EM_Trigger | None
+) -> None:
+    def statuses(register: dict[str, str]) -> dict[str, EmbargoRegisterStatus]:
         return {k: EmbargoRegisterStatus(v) for k, v in register.items()}
 
     assert register_trigger(statuses(before), statuses(after)) is trigger
 
 
-def test_only_rm_and_fix_path_moves_move_the_participant_they_name():
-    assert owns_state(_ACCEPT) and owns_state(_FIX)
+def test_only_rm_and_fix_path_moves_move_the_participant_they_name() -> None:
+    assert owns_state(_ACCEPT)
+    assert owns_state(_FIX)
     assert not owns_state(_PUBLISH)
     assert not owns_state(_START)
 
@@ -302,8 +418,16 @@ def test_only_rm_and_fix_path_moves_move_the_participant_they_name():
     "fields",
     [
         {"mark": HindsightMark.BEST},
+        {"mark": HindsightMark.NEUTRAL},
+        {"mark": HindsightMark.NEUTRAL, "note": DID_AS_WELL},
+        {
+            "mark": HindsightMark.NEUTRAL,
+            "band": Band.UNHELPFUL,
+            "note": NO_STATE_CHANGE,
+        },
         {"mark": HindsightMark.GOOD, "move": _ACCEPT},
         {"mark": HindsightMark.CHANCE},
+        {"mark": HindsightMark.NOT_GRADED, "move": _ACCEPT},
         {
             "mark": HindsightMark.NEUTRAL,
             "move": _ACCEPT,
@@ -338,9 +462,13 @@ def test_only_rm_and_fix_path_moves_move_the_participant_they_name():
         },
     ],
     ids=[
-        "a best mark with no move",
+        "a best mark with no option",
+        "a neutral mark with no option that does not say why",
+        "a neutral mark with no option for another reason",
+        "a band with no option",
         "a good mark with no layer",
         "a chance mark that does not say why",
+        "a not-graded option that does not say why",
         "a neutral mark with a layer",
         "a layer deeper than its advice's deepest",
         "a layer without its advice's deepest layer",
@@ -348,12 +476,12 @@ def test_only_rm_and_fix_path_moves_move_the_participant_they_name():
         "a best mark with no band",
     ],
 )
-def test_a_mark_that_does_not_fit_its_kind_is_refused(fields):
+def test_a_mark_that_does_not_fit_its_kind_is_refused(fields: dict) -> None:
     with pytest.raises(ValidationError):
         NarrativeMark(log_index=0, **fields)
 
 
-def test_of_two_moves_that_make_one_change_the_actors_own_is_graded():
+def test_of_two_moves_that_make_one_change_the_actors_own_is_graded() -> None:
     """An embargo step is the same joint step whoever may make it, so
     either move would do; the acting participant's own is the one named."""
     owners = _advised(_START, [(1, 0), (1, 0)], layer=1, top=True)

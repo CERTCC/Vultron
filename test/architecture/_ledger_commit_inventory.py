@@ -39,22 +39,24 @@ paths commit an entry:
   defining one never makes a type look committed.
 
 No source is read or parsed outside ``_corpus`` (TB-13-001, TB-13-003): a
-function reached from a live object is found in the shared parse by
-``_corpus.function_definition``.  A text-only fixed point
-(:func:`_names_that_may_commit`) first names every top-level definition that
-could reach a commit, and the precise walk parses only modules mentioning one
-of those names (TB-13-002, TB-13-008); explicit commits are found only on the
-lines that mention ``semantic_type=`` or ``SEMANTIC_TYPE``.  Both derivations pause
-the garbage collector and the combined set is cached per process, so each
-ratchet test stays inside the TB-13-004 budget.
+function reached from a live object is placed by ``_corpus.function_place``,
+and its file is parsed once into a per-file summary (:func:`_named_calls_in`).
+A text-only fixed point (:func:`_names_that_may_commit`) first names every
+top-level definition that could reach a commit, and the precise walk parses
+only modules mentioning one of those names (TB-13-002, TB-13-008); explicit
+commits are found only on the lines that mention ``semantic_type=`` or
+``SEMANTIC_TYPE``. Both derivations pause the garbage collector and the
+combined set is cached per process, so each ratchet test stays inside the
+TB-13-004 budget.
 """
 
 import ast
 import functools
 import importlib
 import inspect
-from collections.abc import Callable, Iterator
-from types import ModuleType
+from collections.abc import Callable, Iterator, Mapping
+from pathlib import Path
+from types import MappingProxyType, ModuleType
 from typing import Any
 
 from test.architecture import _corpus
@@ -81,7 +83,7 @@ def _callee_name(call: ast.Call) -> str | None:
     return None
 
 
-def _resolve(name: str, module: ModuleType) -> Any:
+def _resolve(name: str, module: ModuleType) -> object:
     """Resolve *name* as *module* sees it, or through a module it imported."""
     found = getattr(module, name, None)
     if found is not None:
@@ -112,27 +114,52 @@ def _calls_in(node: ast.AST) -> Iterator[ast.Call]:
     return (n for n in ast.walk(node) if isinstance(n, ast.Call))
 
 
+#: A call by its callee's bare name, and whether it passes a ``case_id``
+#: (:func:`_passes_a_case_id`): all :func:`_call_commits` reads of a call.
+_NamedCall = tuple[str, bool]
+
+
 @functools.cache
-def _named_calls(fn: Callable[..., Any]) -> tuple[ast.Call, ...]:
+def _named_calls(fn: Callable[..., Any]) -> tuple[_NamedCall, ...]:
     """Every call in *fn*'s definition whose callee has a bare name.
 
     Empty, without parsing, unless *fn*'s module mentions a name that may
-    commit (:func:`_names_that_may_commit`); the definition otherwise comes
-    from the shared corpus parse (:func:`_corpus.function_definition`), so no
-    source is re-read or parsed twice (TB-13-001, TB-13-003).
+    commit (:func:`_names_that_may_commit`); otherwise read from the
+    summary of *fn*'s file (:func:`_named_calls_in`), so no source is
+    re-read through ``inspect`` and each file is parsed once (TB-13-001,
+    TB-13-003).
+
+    A summary, not the call nodes: the cache lives for the process, and the
+    corpus keeps no tree (#6959).
     """
     fragments = (
         *_COMMIT_BUILDERS,
         _RECEIVE_FACTORY,
         *_names_that_may_commit(),
     )
-    definition = _corpus.function_definition(fn, mentioning=fragments)
-    if definition is None:
+    place = _corpus.function_place(fn, mentioning=fragments)
+    if place is None:
         return ()
-    return tuple(
-        node
-        for node in _calls_in(definition)
-        if _callee_name(node) is not None
+    path, line = place
+    return _named_calls_in(path).get(line, ())
+
+
+@functools.cache
+def _named_calls_in(path: Path) -> Mapping[int, tuple[_NamedCall, ...]]:
+    """:func:`_named_calls` of every definition in *path*, by start line.
+
+    One parse per file however many of its functions the walk reaches; a
+    summary, kept for the process, where the tree is not.
+    """
+    return MappingProxyType(
+        {
+            line: tuple(
+                (name, _passes_a_case_id(node))
+                for node in _calls_in(definition)
+                if (name := _callee_name(node)) is not None
+            )
+            for line, definition in _corpus.definitions_by_line(path).items()
+        }
     )
 
 
@@ -170,15 +197,14 @@ def _passes_a_case_id(call: ast.Call) -> bool:
 
 
 def _call_commits(
-    call: ast.Call, module: ModuleType, seen: set[Any], depth: int
+    call: _NamedCall, module: ModuleType, seen: set[Any], depth: int
 ) -> bool:
     """True when *call* commits, directly or through the function it names."""
-    name = _callee_name(call)
-    assert name is not None
+    name, passes_a_case_id = call
     if name in _COMMIT_BUILDERS:
         return True
     if name == _RECEIVE_FACTORY:
-        return _passes_a_case_id(call)
+        return passes_a_case_id
     # A call through an alias (``import f as g``, ``g = f``) is in the set
     # too: the fixed point summarises each alias as a call of its original.
     if name not in _names_that_may_commit():
@@ -208,7 +234,7 @@ def received_commit_semantics() -> set[str]:
     return committed
 
 
-def _module_name(path: Any) -> str:
+def _module_name(path: Path) -> str:
     rel = path.relative_to(_corpus.REPO_ROOT).with_suffix("")
     return ".".join(rel.parts)
 
@@ -297,7 +323,7 @@ def _class_attribute_values(
 
 
 def _calls_on_lines_with(
-    path: Any, tree: ast.AST, fragment: str
+    path: Path, tree: ast.AST, fragment: str
 ) -> Iterator[ast.Call]:
     """Every call in *tree* whose source lines include *fragment*.
 
@@ -415,7 +441,7 @@ def _assigned_values(
 
 
 def _semantic_type_keyword_values(
-    path: Any, tree: ast.AST, module: ModuleType
+    path: Path, tree: ast.AST, module: ModuleType
 ) -> Iterator[str]:
     """The value of every ``semantic_type=`` keyword in *tree*.
 
@@ -464,7 +490,7 @@ def _semantic_type_keyword_values(
 
 
 def _semantic_type_positional_values(
-    path: Any, tree: ast.AST, module: ModuleType
+    path: Path, tree: ast.AST, module: ModuleType
 ) -> Iterator[str]:
     """Each ``*SEMANTIC_TYPE`` constant passed as a positional call argument.
 

@@ -34,7 +34,10 @@ from vultron.wire.as2.factories.sync import (
     reject_log_entry_activity,
 )
 from vultron.wire.as2.parser import parse_activity
-from vultron.wire.as2.vocab.base.objects.activities.transitive import as_Read
+from vultron.wire.as2.vocab.base.objects.activities.transitive import (
+    as_Add,
+    as_Read,
+)
 from vultron.wire.as2.vocab.base.objects.object_types import as_Note
 from vultron.wire.as2.vocab.objects.case_ledger_entry import as_CaseLedgerEntry
 
@@ -44,7 +47,7 @@ _TAIL = LedgerPosition(log_index=4, entry_hash="ab" * 32)
 _EMPTY = LedgerPosition(log_index=-1, entry_hash="cd" * 32)
 
 
-def _note(*, positioned: bool = True):
+def _note(*, positioned: bool = True) -> as_Add:
     note = add_note_to_case_activity(
         make(as_Note, id_=f"{_CASE}/notes/1", content="n", context=_CASE),
         target=_CASE,

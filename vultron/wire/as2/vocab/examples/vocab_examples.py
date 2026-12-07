@@ -115,12 +115,11 @@ from vultron.wire.as2.vocab.examples.embargo import (
     accept_embargo_revision,
     activate_embargo,
     activate_embargo_revision,
-    announce_embargo,
+    announce_embargo_revision,
     announce_embargo_termination,
     create_embargo_consent,
     create_embargo_event,
     embargo_event,
-    notify_embargo_termination,
     propose_embargo,
     propose_embargo_revision,
     reject_embargo,
@@ -314,7 +313,6 @@ EXAMPLES: tuple[tuple[Callable[[], BaseModel], str | None], ...] = (
     (reject_embargo_proposal, None),
     (abandon_embargo_proposal, None),
     (activate_embargo, None),
-    (announce_embargo, None),
     (withdraw_from_embargo, None),
     (terminate_embargo, None),
     (undo_embargo_invite, None),
@@ -325,8 +323,8 @@ EXAMPLES: tuple[tuple[Callable[[], BaseModel], str | None], ...] = (
     (reject_embargo_revision, None),
     (reject_embargo_revision_proposal, None),
     (activate_embargo_revision, None),
-    (notify_embargo_termination, None),
     (announce_embargo_termination, None),
+    (announce_embargo_revision, None),
     # case announcement (ANNOUNCE_VULNERABILITY_CASE — after Accept(Invite))
     (announce_case, None),
     # role delegation (ADR-0039) — distinct from the actor-suggestion handshake
@@ -539,7 +537,7 @@ def render_example(name: str) -> str:
     return json2md(build_example(name))
 
 
-def main(outdir=None):
+def main(outdir: str | Path | None = None) -> None:
     if outdir is None:
         outdir = Path(__file__).parents[5] / "docs" / "reference" / "examples"
     else:

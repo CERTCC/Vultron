@@ -41,6 +41,7 @@ import pkgutil
 import re
 import sys
 from collections import Counter
+from collections.abc import Iterator
 from types import ModuleType
 from typing import NamedTuple
 
@@ -62,7 +63,7 @@ from vultron.semantic_registry import SEMANTIC_REGISTRY
 # ---------------------------------------------------------------------------
 
 
-def _received_entries():
+def _received_entries() -> Iterator[tuple[MessageSemantics, type]]:
     """Yield (semantics, use_case_class) for every handled non-UNKNOWN entry.
 
     An entry with no use case is recognized but not handled (SE-05-002), so
@@ -86,12 +87,14 @@ def _received_entries():
 
 
 @pytest.mark.parametrize(
-    "semantics,use_case_class",
+    ("semantics", "use_case_class"),
     list(_received_entries()),
     ids=[semantics.name for semantics, _ in _received_entries()],
 )
 @pytest.mark.spec("SE-03-006")
-def test_use_case_has_sender_entitlement_declared(semantics, use_case_class):
+def test_use_case_has_sender_entitlement_declared(
+    semantics: MessageSemantics, use_case_class: type
+) -> None:
     """Every received use case must declare ``sender_entitlement``."""
     assert hasattr(use_case_class, "sender_entitlement"), (
         f"{use_case_class.__name__} (semantics={semantics.name}) "
@@ -133,7 +136,7 @@ def _import_vultron_behaviors() -> None:
             pass
 
 
-def test_no_sender_condition_node_outside_sender_entitlement_module():
+def test_no_sender_condition_node_outside_sender_entitlement_module() -> None:
     """No SenderEntitlementConditionNode subclass may live outside its package."""
     _import_vultron_behaviors()
 
@@ -191,11 +194,13 @@ OLD_NAMES = [
 
 
 @pytest.mark.parametrize(
-    "module_path,class_name",
+    ("module_path", "class_name"),
     OLD_NAMES,
     ids=[f"{m}.{c}" for m, c in OLD_NAMES],
 )
-def test_old_node_name_removed_from_former_module(module_path, class_name):
+def test_old_node_name_removed_from_former_module(
+    module_path: str, class_name: str
+) -> None:
     """Old sender-check node names must no longer exist in their former module."""
     try:
         mod = importlib.import_module(module_path)
@@ -220,7 +225,7 @@ ANY_ACTOR_USE_CASES = frozenset(
 
 
 @pytest.mark.spec("HP-01-011")
-def test_any_actor_is_declared_only_by_new_report_use_cases():
+def test_any_actor_is_declared_only_by_new_report_use_cases() -> None:
     """``ANY_ACTOR`` declares no check, so it must not spread as an exemption."""
     declaring = {
         use_case_class.__name__
@@ -341,13 +346,47 @@ _COMPOSE = frozenset(
 )
 
 
+def _builders_of(module: ModuleType) -> frozenset[str]:
+    """The private functions *module* defines at its top level.
+
+    A decorated function counts as well: ``functools.cache`` and every
+    ``functools.wraps`` decorator leave the function on ``__wrapped__``
+    (:func:`inspect.unwrap`), so a cached builder is still a builder.  A
+    name bound to a function of another module is not.  A dunder, such as
+    the ``__annotate__`` a module with annotations defines (PEP 649), is no
+    builder.
+    """
+    found: set[str] = set()
+    for name, value in vars(module).items():
+        if not name.startswith("_") or name.startswith("__"):
+            continue
+        if inspect.isclass(value) or not callable(value):
+            continue
+        function = inspect.unwrap(value)
+        if (
+            inspect.isfunction(function)
+            and function.__module__ == module.__name__
+        ):
+            found.add(name)
+    return frozenset(found)
+
+
 def _composer_builders() -> frozenset[str]:
-    """The composer's private builders, which no other module may call."""
+    """The composer's private builders, which no other module may call.
+
+    Read from the imported composer package, as :func:`_sender_node_names`
+    reads the node classes (:func:`_builders_of` each module).  Collection
+    reads no corpus text for it (#6959).
+    """
+    home = importlib.import_module("vultron.core.behaviors.sender_guard")
+    modules = [home] + [
+        importlib.import_module(info.name)
+        for info in pkgutil.walk_packages(
+            home.__path__, f"{home.__name__}.", onerror=_reraise_import_error
+        )
+    ]
     return frozenset(
-        node.name
-        for _path, tree in _corpus.all_trees(_corpus.REPO_ROOT / _COMPOSER)
-        for node in ast.iter_child_nodes(tree)
-        if isinstance(node, ast.FunctionDef) and node.name.startswith("_")
+        name for module in modules for name in _builders_of(module)
     )
 
 
@@ -692,6 +731,41 @@ def test_the_scan_skips_annotations_and_the_sanctioned_callers() -> None:
     )
     for caller in COMPOSE_CALLERS:
         assert not _sender_references(composed, caller)
+
+
+def test_the_composer_builders_are_its_private_functions() -> None:
+    """The builder set holds the composer's private functions and nothing
+    else, so a call of one from outside the composer is a tracked site."""
+    assert {"_any_of", "_or_pass", "_receiver_of"} <= COMPOSER_BUILDERS
+    assert all(
+        name.startswith("_") and not name.startswith("__")
+        for name in COMPOSER_BUILDERS
+    )
+    reached = _corpus.parse_inline(
+        "from vultron.core.behaviors.sender_guard.compose import _any_of\n"
+        "def check(xs):\n    return _any_of(xs)\n"
+    )
+    assert _sender_references(reached, "vultron/x.py")
+
+
+def test_a_decorated_builder_is_a_builder() -> None:
+    """Control: a private function stays a builder under a decorator that
+    wraps it, async or not; a public function, a dunder, a class and a
+    function imported from another module are not builders."""
+    module = ModuleType("vultron.core.behaviors.sender_guard.sample")
+    exec(  # noqa: S102 — a fixed sample module for the control
+        "import functools\n"
+        "from os.path import join as _join\n"
+        "@functools.cache\n"
+        "def _cached():\n    return None\n"
+        "async def _awaited():\n    return None\n"
+        "def _plain():\n    return None\n"
+        "def public():\n    return None\n"
+        "def __dunder__():\n    return None\n"
+        "class _Node:\n    pass\n",
+        vars(module),
+    )
+    assert _builders_of(module) == {"_cached", "_awaited", "_plain"}
 
 
 def test_the_scan_ignores_a_local_helper_named_like_a_builder() -> None:

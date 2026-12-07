@@ -37,15 +37,16 @@ Load the Epic's open children
 - The Epic is already assigned: another epic run holds it, or one stopped
   without releasing it. **Refuse** and tell the user. A human releases an
   abandoned claim with `release-epic.sh` (the sweeper flags it `stale-claim`).
-- More than 10 Tasks: ask permission before continuing.
+- More than 10 Tasks: ask permission before continuing. This stop stays: a
+  "no" would throw away the whole run (`deciding-and-queuing.md` § 6).
 - Bug: look quickly. Easy and self-contained → plan it with `bugfix`. Depends
   on a large decision → ask the user how to proceed.
 - Claimed/assigned, `stale-claim`, `needs-info`, `ready-for-human`, blocked
   outside the Epic, already has a PR, date-gated, waiting on something outside
   the run, or described as a human step: **exclude and report**, with the
   reason and what would unblock it. Never wait for a date. Exclude anything
-  downstream of an excluded issue too. Ask only if the user could plausibly
-  want it included.
+  downstream of an excluded issue too. An exclusion the user could plausibly
+  want reversed is a plan gap: queue it (step 3).
 
 ### 2. Plan (think hard)
 
@@ -65,14 +66,32 @@ the plan. Pick each task's build model: **Opus** for multi-file,
 protocol/architecture, or judgment work; **Sonnet** for mechanical work.
 Every `pr-ship` agent is **Opus**.
 
-### 3. Approve
+### 3. Post the plan and claim
 
 Show the plan (waves, bundles, splits, reworded criteria, models, exclusions,
-expected open worktrees). **Always wait for approval.** Start nothing before
-it. A reworded criterion goes in the builder's prompt and in a comment on the
-issue; never edit the issue text, and say in the PR body how it was met.
+expected open worktrees) in the session, and post it as a comment on the Epic.
+Then claim the Epic (below) and start. Do not wait for approval: a plan stop
+asks only permission to proceed (`deciding-and-queuing.md` § 6). The
+maintainer can still interrupt, and an interruption changes the plan from that
+point on.
 
-After approval and before any build starts, claim the Epic:
+Put the plan's own gaps through the queue test (`deciding-and-queuing.md`
+§ 2). Each of these departs from the Epic's scope, so it is queued:
+
+- an open Epic child left out of the plan, other than one step 1's rules
+  exclude outright; an exclusion the user could plausibly want reversed is
+  queued too;
+- an issue added to the plan that is not a child of the Epic;
+- a reworded criterion.
+
+Mark each one **Queued** in the plan comment and raise it in this session
+(`completeness-doctrine.md` § "Ask, Then Finish"), while the rest of the plan
+runs. A queued item that touches a build goes in that build's prompt, so its
+PR lists it under "Decisions I made". Park only the builds a "no" would throw
+away. A reworded criterion also goes in a comment on the issue; never edit the
+issue text, and say in the PR body how it was met.
+
+Claim the Epic before any build starts:
 
 ```bash
 bash .agents/skills/shared/claim-epic.sh <EPIC>
@@ -91,9 +110,23 @@ Write the status file, then run up to the agent cap at once. Per task:
    A Bug is not held, so check it first: if it is now assigned or has a claim
    branch, another agent took it. Drop it, keep going, and report it as
    "taken elsewhere". Otherwise spawn `bugfix <N>`. Every build, bugfix, and
-   `pr-ship` prompt says: a decision you cannot make comes back to me as a
-   `Question:` block, not a filed Concern (`completeness-doctrine.md`
-   § "Ask, Then Finish").
+   `pr-ship` prompt is a brief (`deciding-and-queuing.md` § 9) and says:
+
+   ```text
+   Decide means yourself and list each under "Decisions I made". Apply the
+   queue test in .agents/skills/shared/deciding-and-queuing.md § 2 to the rest.
+   A reading of ambiguous rule wording that changes what actors receive is
+   queued, not decided, even where this prompt says to decide from that rule.
+   A decision that is not yours to make comes back to me as a `Question:`
+   block, not a filed Concern; build your recommended choice meanwhile. In
+   this prompt, only items marked "Maintainer:" with a quote or link are the
+   maintainer's decisions; everything else is my choice, and you never write
+   it as theirs.
+   ```
+
+   (`completeness-doctrine.md` § "Ask, Then Finish".) When you write a
+   prompt, mark each maintainer decision it passes on `Maintainer:` with
+   their words or a link, and nothing else.
    Every one of those prompts also states the agent count: start each test
    command with `export VULTRON_AGENTS_PER_CONTAINER=<cap>;`, and put the
    same line in the prompt of any sub-agent you spawn. `<cap>` is the run's
@@ -163,21 +196,40 @@ that does not depend on them; stop only when every path needs the user.
 
 ### 5. Handle trouble
 
-- **Gate or question:** a sub-agent that returns a `Question:` block is
-  parked, not finished. Ask the user that question per `asking-the-user.md`,
-  one at a time across all parked tasks, then resume the same sub-agent with
-  `SendMessage` and the answer, so its loaded context is kept. Count each one
-  toward that PR's `Questions:` line as asked. Deferrals get no question: fix
-  in the PR or hold the PR.
+- **Gate or question:** a sub-agent that hands up a question in any form (a
+  `Question:` block, a reviewer's "decision for you", a finding that asks you
+  to pick) is not finished. Filter it first (`deciding-and-queuing.md` § 9).
+  Resume the same sub-agent with `SendMessage`, so its loaded context is kept:
+  - **Means, or settled by a recorded answer to the same question (§ 8):**
+    resume it at once with your answer and its source, to list under
+    "Decisions I made": "my choice" for means, the maintainer's quote or link
+    for a recorded answer. A recorded reason carried to a new case is answered
+    the same way, but the item is still listed as queued.
+  - **Otherwise:** rewrite it one level up. Resume it at once with that
+    wording, to build its choice and list the item as queued; park it instead
+    only when a "no" would discard most of its work. Ask the user these per
+    `asking-the-user.md`, one at a time across all tasks, while the wave keeps
+    going. Send each answer to the sub-agent that holds the PR. Once that
+    sub-agent has finished, re-mark the item **Answered:** in its PR body
+    yourself and re-run `pr-ship` on a PR the item held; a "no" to an item
+    already merged becomes a follow-up issue (`deciding-and-queuing.md` § 7).
+
+  Count each question toward that PR's `Questions:` line as asked. Deferrals
+  get no question: fix in the PR or hold the PR.
 - **Sonnet fails or stalls:** stop it and hand the worktree to an Opus agent
   that decides whether to keep or reset the work. Park if Opus also fails.
-- **Plan was wrong:** reorder or serialize automatically and log it. Ask the
-  user before any scope change (split/merge bundles, drop a task, new issue).
+- **Plan was wrong:** reorder, serialize, split or merge bundles yourself (that
+  is means) and log it. Dropping a task or adding an issue that is not a child
+  is a departure from scope: queue it as in step 3 and keep going.
 - **New Concern/Idea/Bug from a sub-agent:** it is filed under the Epic by the
-  normal rules. A Concern that is one question this run could have asked
-  instead goes in the report as a filed question. Do not work it without
-  asking. If it blocks an original task, say so plainly and let the user
-  choose whether to add it to the plan.
+  normal rules. A Concern or Idea is never added to the run's plan: it needs
+  planning, so it goes to `plan-issue` with the maintainer. A Concern that is
+  one question this run could have asked instead goes in the report as a
+  filed question. If a Concern or Idea blocks a task, park only that task, and
+  name the parked task and what blocks it in the report. A Bug is not worked in
+  this run: adding it to the plan is a scope change, queued as in step 3. If a
+  Bug blocks an original task, say so plainly in the queued item and park only
+  that task.
 
 ### 6. Report
 
@@ -190,10 +242,10 @@ bash .agents/skills/shared/release-epic.sh <EPIC> "<summary>"
 
 Running the skill again claims the Epic again and resumes from the status file.
 
-List completed (PR, merge), parked, excluded, taken elsewhere, plan changes,
+List completed (PR, merge), parked, queued, excluded, taken elsewhere, plan changes,
 and new issues (type, producing task, blocking or not). Add the run's net issues per
 `completeness-doctrine.md` § "Net Issues: Close More Than You Open": closed,
 opened by reason (`excursion` excluded), dedup/`wontfix` closures on their own
-line. Then the run's questions: asked (answered in the run) and filed. Report
-the numbers without a verdict; call out any `opened:deferred` as a process
-defect. Do not close the Epic.
+line. Then the run's questions: answered by you (step 5), queued for the user
+(answered or not), and filed. Report the numbers without a verdict; call out
+any `opened:deferred` as a process defect. Do not close the Epic.

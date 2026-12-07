@@ -37,10 +37,6 @@ from py_trees.common import Status
 
 from vultron.core.models.use_case_result import StatusResult
 from vultron.core.use_cases.triggers._base import SvcBTTriggerBase
-from vultron.core.use_cases.triggers._helpers import (
-    resolve_actor,
-    resolve_case,
-)
 from vultron.core.use_cases.triggers.requests import (
     SetStubSummaryTriggerRequest,
 )
@@ -96,16 +92,17 @@ class SvcSetStubSummaryUseCase(SvcBTTriggerBase[StatusResult]):
 
     def _prepare(self) -> None:
         request = cast(SetStubSummaryTriggerRequest, self._request)
-        actor = resolve_actor(request.actor_id, self._dl)
-        self._actor_id: str = actor.id_
-        case = resolve_case(request.case_id, self._dl)
-        self._case_id: str = case.id_
+        self._actor_id: str = request.actor_id
+        self._case_id: str = request.case_id
         self._stub_summary: str = request.stub_summary
         logger.debug(
             "Actor '%s': seeding stub_summary on case '%s'",
             self._actor_id,
             self._case_id,
         )
+
+    def _input_lookups(self) -> list[py_trees.behaviour.Behaviour]:
+        return self._case_trigger_lookups()
 
     def _build_tree(self) -> py_trees.behaviour.Behaviour:
         return _SetStubSummaryLeaf(

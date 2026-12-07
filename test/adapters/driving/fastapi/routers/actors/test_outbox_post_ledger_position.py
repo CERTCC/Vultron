@@ -15,8 +15,10 @@
 from collections.abc import Iterator
 
 import pytest
+from _pytest.monkeypatch import MonkeyPatch
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
+from httpx2 import Response
 
 from test.support.objects import authored_at, make
 from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
@@ -28,6 +30,7 @@ from vultron.core.models.ledger_position import EMPTY_LEDGER_LOG_INDEX
 from vultron.core.models.report_case_link import VultronReportCaseLink
 from vultron.core.models.sender_sequence import SenderSequenceCounter
 from vultron.wire.as2.factories import add_note_to_case_activity
+from vultron.wire.as2.vocab.base.objects.activities.transitive import as_Add
 from vultron.wire.as2.vocab.base.objects.actors import as_Service
 from vultron.wire.as2.vocab.base.objects.object_types import as_Note
 
@@ -45,7 +48,12 @@ def actor_dl() -> Iterator[tuple[as_Service, SqliteDataLayer]]:
 _MANAGER = "https://example.org/users/manager"
 
 
-def _post(dl: SqliteDataLayer, actor: as_Service, activity, monkeypatch):
+def _post(
+    dl: SqliteDataLayer,
+    actor: as_Service,
+    activity: as_Add,
+    monkeypatch: pytest.MonkeyPatch,
+) -> Response:
     return _post_content(
         dl,
         actor,
@@ -55,8 +63,11 @@ def _post(dl: SqliteDataLayer, actor: as_Service, activity, monkeypatch):
 
 
 def _post_content(
-    dl: SqliteDataLayer, actor: as_Service, content: bytes, monkeypatch
-):
+    dl: SqliteDataLayer,
+    actor: as_Service,
+    content: bytes,
+    monkeypatch: pytest.MonkeyPatch,
+) -> Response:
     # The outbox drain is not this test's subject.
     monkeypatch.setattr(
         "vultron.adapters.driving.fastapi.routers.actors._routes.mailbox"
@@ -89,7 +100,9 @@ def _case_with_manager(
     return case
 
 
-def _note_to_manager(case: VulnerabilityCase, actor: as_Service, tag: str):
+def _note_to_manager(
+    case: VulnerabilityCase, actor: as_Service, tag: str
+) -> as_Add:
     return add_note_to_case_activity(
         make(
             as_Note,
@@ -104,7 +117,12 @@ def _note_to_manager(case: VulnerabilityCase, actor: as_Service, tag: str):
     )
 
 
-def _posted_number(dl, actor, activity, monkeypatch) -> object:
+def _posted_number(
+    dl: SqliteDataLayer,
+    actor: as_Service,
+    activity: as_Add,
+    monkeypatch: MonkeyPatch,
+) -> object:
     response = _post(dl, actor, activity, monkeypatch)
     assert response.status_code == 200, response.text
     body = read_sealed_body_dict(dl, activity.id_)
@@ -115,7 +133,8 @@ def _posted_number(dl, actor, activity, monkeypatch) -> object:
 @pytest.mark.spec("SYNC-21-001")
 @pytest.mark.spec("SYNC-21-002")
 def test_posted_activities_to_the_case_manager_are_numbered_one_up(
-    actor_dl, monkeypatch
+    actor_dl: tuple[as_Service, SqliteDataLayer],
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     actor, dl = actor_dl
     case = _case_with_manager(dl, actor)
@@ -132,7 +151,8 @@ def test_posted_activities_to_the_case_manager_are_numbered_one_up(
 
 @pytest.mark.spec("SYNC-21-002")
 def test_a_posted_number_is_kept_and_never_used_again(
-    actor_dl, monkeypatch
+    actor_dl: tuple[as_Service, SqliteDataLayer],
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     actor, dl = actor_dl
     case = _case_with_manager(dl, actor)
@@ -154,7 +174,8 @@ class _QueueDown(Exception):
 
 @pytest.mark.spec("SYNC-21-003")
 def test_a_post_whose_outbox_append_fails_gives_its_number_back(
-    actor_dl, monkeypatch
+    actor_dl: tuple[as_Service, SqliteDataLayer],
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     actor, dl = actor_dl
     case = _case_with_manager(dl, actor)
@@ -180,7 +201,8 @@ def test_a_post_whose_outbox_append_fails_gives_its_number_back(
 
 @pytest.mark.spec("SYNC-18-001")
 def test_a_posted_case_activity_is_sealed_with_the_actors_tail(
-    actor_dl, monkeypatch
+    actor_dl: tuple[as_Service, SqliteDataLayer],
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     actor, dl = actor_dl
     case = make(VulnerabilityCase, attributed_to=actor.id_)
@@ -221,7 +243,8 @@ def test_a_posted_case_activity_is_sealed_with_the_actors_tail(
 
 @pytest.mark.spec("SIG-01-001")
 def test_a_posted_activity_that_cannot_be_signed_is_refused_422(
-    actor_dl, monkeypatch
+    actor_dl: tuple[as_Service, SqliteDataLayer],
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """The signer's refusal is the client's content, so 422; nothing is kept."""
     from vultron.adapters import outbox_sealed_body
@@ -248,7 +271,8 @@ def test_a_posted_activity_that_cannot_be_signed_is_refused_422(
 
 @pytest.mark.spec("SIG-05-004")
 def test_a_posted_activity_another_actor_wrote_is_refused_400(
-    actor_dl, monkeypatch
+    actor_dl: tuple[as_Service, SqliteDataLayer],
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """An outbox signs only its own actor's activities: a foreign one is 400.
 
@@ -275,7 +299,8 @@ def test_a_posted_activity_another_actor_wrote_is_refused_400(
 
 
 def test_a_posted_activity_keeps_its_object_and_target(
-    actor_dl, monkeypatch
+    actor_dl: tuple[as_Service, SqliteDataLayer],
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """The wire parser reads the body, so its ``object`` and ``target`` are
     sealed as posted; the bare ``as_Activity`` dropped both."""
@@ -304,7 +329,9 @@ def test_a_posted_activity_keeps_its_object_and_target(
     ],
 )
 def test_a_posted_body_that_is_not_json_is_refused_400(
-    actor_dl, monkeypatch, content: bytes
+    actor_dl: tuple[as_Service, SqliteDataLayer],
+    monkeypatch: pytest.MonkeyPatch,
+    content: bytes,
 ) -> None:
     """The outbox decodes its body as the inbox does (RFC 9110)."""
     actor, dl = actor_dl
@@ -325,7 +352,9 @@ def test_a_posted_body_that_is_not_json_is_refused_400(
     ],
 )
 def test_a_posted_body_of_refused_json_is_refused_422(
-    actor_dl, monkeypatch, content: bytes
+    actor_dl: tuple[as_Service, SqliteDataLayer],
+    monkeypatch: pytest.MonkeyPatch,
+    content: bytes,
 ) -> None:
     actor, dl = actor_dl
 

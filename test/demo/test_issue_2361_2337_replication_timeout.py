@@ -54,6 +54,10 @@ where they now live.  Since #6101 the fragment itself lives in
 ``rv-csaf`` share, so the Reporter's own poll is patched there too.
 """
 
+from typing import Any
+
+import pytest
+
 import vultron.demo.helpers.sync.ledger as sync_ledger
 import vultron.demo.helpers.sync.phase as sync_phase
 from test.demo._helpers import gate_failures, mock_case, story_state
@@ -66,6 +70,7 @@ from vultron.demo.helpers.polling import (
     LATE_JOINER_COVERAGE_TIMEOUT,
     LEDGER_COVERAGE_TIMEOUT,
 )
+from vultron.demo.helpers.story import StoryState
 from vultron.demo.helpers.vendor_story import (
     VENDOR,
     continuations as vendor_continuations,
@@ -75,7 +80,7 @@ from vultron.demo.helpers.vendor_story.continuations import (
 )
 from vultron.demo.scenario.rcvcv_demo import C1, C2, V1, V2
 from vultron.demo.scenario.rcvcv_demo.fragments import every_replica_converges
-from vultron.demo.utils import reset_demo_failures
+from vultron.demo.utils import DataLayerClient, reset_demo_failures
 from vultron.demo.utils.failures import _demo_failures
 
 _CASE_ID = "urn:uuid:test-case-2361-0001"
@@ -87,7 +92,7 @@ _RCVCV_CAST = (REPORTER, C1, V1, C2, V2)
 _RV_CAST = (REPORTER, VENDOR)
 
 
-def _rv_state():
+def _rv_state() -> StoryState:
     """A story state for ``rv``'s fix lifecycle, one client per container.
 
     Each client carries its own ``base_url`` so a recorded gate failure names
@@ -99,7 +104,7 @@ def _rv_state():
     return state
 
 
-def _rcvcv_state():
+def _rcvcv_state() -> StoryState:
     """A story state for ``rcvcv``'s sync phase, one client per container.
 
     Each client carries its own ``base_url`` so a recorded gate failure names
@@ -121,8 +126,8 @@ def _rcvcv_state():
 
 
 def test_rv_reporter_timeout_records_single_gate_failure_not_two_check_failures(
-    monkeypatch,
-):
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """A single reporter replication timeout must produce exactly one GATE FAILED.
 
     Before the fix two independent demo_check blocks each polled reporter_client
@@ -154,7 +159,13 @@ def test_rv_reporter_timeout_records_single_gate_failure_not_two_check_failures(
         lambda *a, **kw: None,
     )
 
-    def _vfd_poll(client, case_id, actor_id, expected_states, **kw):
+    def _vfd_poll(
+        client: DataLayerClient,
+        case_id: str,
+        actor_id: str,
+        expected_states: set[object],
+        **kw: object,
+    ) -> None:
         if client is reporter_client:
             raise AssertionError(
                 f"Timed out waiting for vfd_state on {client.base_url}"
@@ -188,7 +199,9 @@ def test_rv_reporter_timeout_records_single_gate_failure_not_two_check_failures(
     )
 
 
-def test_rv_fix_lifecycle_gates_on_rm_accepted(monkeypatch):
+def test_rv_fix_lifecycle_gates_on_rm_accepted(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """The Vendor's RM is polled before notify-fix-ready (ADR-0058/CSB-18-001).
 
     RM ∈ {ACCEPTED, DEFERRED, CLOSED} is the precondition the trigger
@@ -203,7 +216,7 @@ def test_rv_fix_lifecycle_gates_on_rm_accepted(monkeypatch):
     call_order = []
     rm_calls = []
 
-    def _rm_wait(*a, **kw):
+    def _rm_wait(*a: object, **kw: Any) -> None:
         rm_calls.append(kw)
         call_order.append("rm_wait")
 
@@ -237,7 +250,8 @@ def test_rv_fix_lifecycle_gates_on_rm_accepted(monkeypatch):
         c.get("expected_states") == {RM.ACCEPTED, RM.DEFERRED, RM.CLOSED}
         for c in rm_calls
     ), "expected_states must be {ACCEPTED, DEFERRED, CLOSED} (CSB-18-001)"
-    assert "rm_wait" in call_order and "fix_ready" in call_order
+    assert "rm_wait" in call_order
+    assert "fix_ready" in call_order
     assert call_order.index("rm_wait") < call_order.index("fix_ready"), (
         "wait_for_participant_rm_state must precede actor_notifies_fix_ready (ADR-0058)"
     )
@@ -249,8 +263,8 @@ def test_rv_fix_lifecycle_gates_on_rm_accepted(monkeypatch):
 
 
 def test_rcvcv_sync_verification_uses_gate_not_check_for_ledger_coverage(
-    monkeypatch,
-):
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """Ledger coverage failures must say GATE FAILED, not CHECK FAILED.
 
     Before the fix demo_check was used for each replica's ledger coverage;
@@ -276,8 +290,11 @@ def test_rcvcv_sync_verification_uses_gate_not_check_for_ledger_coverage(
     )
 
     def _ledger_coverage(
-        client, case_id, expected_tail_index, timeout_seconds
-    ):
+        client: DataLayerClient,
+        case_id: str,
+        expected_tail_index: int,
+        timeout_seconds: float,
+    ) -> None:
         if client is reporter_client:
             raise AssertionError(
                 f"Timed out waiting for ledger coverage on {client.base_url}"
@@ -317,7 +334,9 @@ def test_rcvcv_sync_verification_uses_gate_not_check_for_ledger_coverage(
     )
 
 
-def test_rcvcv_sync_verification_non_v2_timeout_is_at_least_30s(monkeypatch):
+def test_rcvcv_sync_verification_non_v2_timeout_is_at_least_30s(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """Non-V2 ledger coverage timeout must be at least 30 s.
 
     Before the fix the timeout for Reporter/V1/C2 was 15 s — too tight for CI
@@ -349,8 +368,11 @@ def test_rcvcv_sync_verification_non_v2_timeout_is_at_least_30s(monkeypatch):
     timeouts_by_client_id: dict[int, float] = {}
 
     def _ledger_coverage(
-        client, case_id, expected_tail_index, timeout_seconds
-    ):
+        client: DataLayerClient,
+        case_id: str,
+        expected_tail_index: int,
+        timeout_seconds: float,
+    ) -> None:
         timeouts_by_client_id[id(client)] = timeout_seconds
 
     monkeypatch.setattr(

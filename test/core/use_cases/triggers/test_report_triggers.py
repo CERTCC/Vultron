@@ -24,8 +24,10 @@ execute() path against a real in-memory DataLayer and asserts:
   3. the documented failure modes the use case is documented to raise.
 """
 
+import logging
+from collections.abc import Iterator
 from datetime import datetime, timedelta
-from typing import cast
+from typing import Any, cast
 
 import pytest
 from pydantic import ValidationError
@@ -70,6 +72,7 @@ from vultron.core.use_cases.triggers.requests import (
 )
 from vultron.enums.roles import CVDRole
 from vultron.errors import (
+    VultronBTInternalError,
     VultronInvalidStateTransitionError,
     VultronNotFoundError,
     VultronValidationError,
@@ -202,7 +205,7 @@ class TestSvcValidateReportUseCase:
     """
 
     @pytest.fixture(autouse=True)
-    def setup(self):
+    def setup(self) -> Iterator[None]:
         self.vendor, self.dl = _make_actor_dl("Vendor Co")
         self.finder, self.finder_dl = _make_actor_dl("Finder Co")
         self.case_actor, self.case_actor_dl = _make_actor_dl("Case Actor")
@@ -249,7 +252,7 @@ class TestSvcValidateReportUseCase:
 
     @pytest.mark.spec("TRIG-02-001")
     @pytest.mark.spec("RSH-08-006")
-    def test_validate_report_leaves_the_link_to_the_case_manager(self):
+    def test_validate_report_leaves_the_link_to_the_case_manager(self) -> None:
         """execute() sends the validation and does not latch the report link.
 
         The trigger checks the move and writes nothing of its own: the
@@ -272,15 +275,13 @@ class TestSvcValidateReportUseCase:
 
         assert set(self.dl.outbox_list()) - before
         link = self.dl.read(VultronReportCaseLink.build_id(self.report.id_))
-        assert (
-            isinstance(link, VultronReportCaseLink)
-            and link.rm_state == RM.RECEIVED
-        )
+        assert isinstance(link, VultronReportCaseLink)
+        assert link.rm_state == RM.RECEIVED
 
     @pytest.mark.spec("TRIG-02-001")
     def test_validate_report_leaves_the_participant_to_the_case_manager(
         self,
-    ):
+    ) -> None:
         """execute() writes no participant status of its own (RSH-08-003).
 
         The CASE_MANAGER records RM VALID when it accepts the validation and
@@ -316,7 +317,7 @@ class TestSvcValidateReportUseCase:
 
     @pytest.mark.spec("TRIG-07-001")
     @pytest.mark.spec("TRIG-02-001")
-    def test_validate_report_queues_activity_in_outbox(self):
+    def test_validate_report_queues_activity_in_outbox(self) -> None:
         """execute() enqueues at least one activity in the actor's outbox."""
         request = ValidateReportTriggerRequest(
             actor_id=self.vendor.id_,
@@ -335,7 +336,9 @@ class TestSvcValidateReportUseCase:
         assert len(after - before) >= 1
 
     @pytest.mark.spec("TRIG-07-001")
-    def test_validate_report_outbox_activity_addressed_to_case_actor(self):
+    def test_validate_report_outbox_activity_addressed_to_case_actor(
+        self,
+    ) -> None:
         """Activity queued by execute() is addressed only to the Case Actor
         (PCR-08-001)."""
         request = ValidateReportTriggerRequest(
@@ -379,7 +382,7 @@ class TestSvcValidateReportUseCase:
 
     # --- AC-3: failure modes -----------------------------------------------
 
-    def test_validate_report_raises_when_actor_not_found(self):
+    def test_validate_report_raises_when_actor_not_found(self) -> None:
         """VultronNotFoundError raised when actor_id is unknown."""
         request = ValidateReportTriggerRequest(
             actor_id="urn:uuid:no-such-actor",
@@ -395,7 +398,7 @@ class TestSvcValidateReportUseCase:
                 )
             )
 
-    def test_validate_report_raises_when_offer_not_found(self):
+    def test_validate_report_raises_when_offer_not_found(self) -> None:
         """VultronNotFoundError raised when offer_id is unknown."""
         request = ValidateReportTriggerRequest(
             actor_id=self.vendor.id_,
@@ -411,10 +414,10 @@ class TestSvcValidateReportUseCase:
                 )
             )
 
-    def test_validate_report_raises_when_offer_record_missing(self):
+    def test_validate_report_raises_when_offer_record_missing(self) -> None:
         """VultronNotFoundError raised when no VultronOfferRecord exists for offer_id.
 
-        Per ADR-0035: _resolve_offer_and_report reads VultronOfferRecord, not
+        Per ADR-0035: FindOfferedReportNode reads VultronOfferRecord, not
         the stored wire Offer. If no record was written at offer creation time,
         the lookup returns None → VultronNotFoundError.
         """
@@ -432,7 +435,7 @@ class TestSvcValidateReportUseCase:
                 )
             )
 
-    def test_validate_report_requires_trigger_activity_port(self):
+    def test_validate_report_requires_trigger_activity_port(self) -> None:
         """RuntimeError raised when trigger_activity port is not supplied."""
         request = ValidateReportTriggerRequest(
             actor_id=self.vendor.id_,
@@ -449,7 +452,7 @@ class TestSvcValidateReportUseCase:
             )
 
     @pytest.mark.spec("TRIG-07-001")
-    def test_validate_report_returns_activity_dict(self):
+    def test_validate_report_returns_activity_dict(self) -> None:
         """execute() returns result.activity as Accept(Offer) dict (AC-3, DL-06-001)."""
         request = ValidateReportTriggerRequest(
             actor_id=self.vendor.id_,
@@ -467,7 +470,7 @@ class TestSvcValidateReportUseCase:
         assert result.activity is not None
         assert activity_of(result).get("type") == "Accept"
 
-    def test_validate_report_idempotent_when_already_valid(self):
+    def test_validate_report_idempotent_when_already_valid(self) -> None:
         """Second execute() on an already-VALID report does not re-transition RM."""
         request = ValidateReportTriggerRequest(
             actor_id=self.vendor.id_,
@@ -514,7 +517,7 @@ class _ReportTriggerBase:
     with_case: bool = True
 
     @pytest.fixture(autouse=True)
-    def setup(self):
+    def setup(self) -> Iterator[None]:
         self.vendor, self.dl = _make_actor_dl("Vendor Co")
         self.finder, self.finder_dl = _make_actor_dl("Finder Co")
         self.case_actor, self.case_actor_dl = _make_actor_dl("Case Actor")
@@ -564,7 +567,7 @@ class TestSvcInvalidateReportUseCase(_ReportTriggerBase):
 
     @pytest.mark.spec("TRIG-02-001")
     @pytest.mark.spec("TRIG-07-001")
-    def test_invalidate_report_returns_activity_dict(self):
+    def test_invalidate_report_returns_activity_dict(self) -> None:
         """execute() returns result.activity with type 'TentativeReject' (DL-06-001)."""
         request = InvalidateReportTriggerRequest(
             actor_id=self.vendor.id_,
@@ -584,7 +587,7 @@ class TestSvcInvalidateReportUseCase(_ReportTriggerBase):
 
     @pytest.mark.spec("TRIG-02-001")
     @pytest.mark.spec("TRIG-07-001")
-    def test_invalidate_report_queues_activity_in_outbox(self):
+    def test_invalidate_report_queues_activity_in_outbox(self) -> None:
         """execute() enqueues at least one activity in the actor's outbox."""
         request = InvalidateReportTriggerRequest(
             actor_id=self.vendor.id_,
@@ -602,7 +605,7 @@ class TestSvcInvalidateReportUseCase(_ReportTriggerBase):
         after = set(self.dl.outbox_list())
         assert len(after - before) >= 1
 
-    def test_invalidate_report_raises_when_actor_not_found(self):
+    def test_invalidate_report_raises_when_actor_not_found(self) -> None:
         """Ported from the retired ``TriggerService`` suite (#3833)."""
         request = InvalidateReportTriggerRequest(
             actor_id="urn:uuid:no-such-actor", offer_id=self.offer.id_
@@ -617,7 +620,7 @@ class TestSvcInvalidateReportUseCase(_ReportTriggerBase):
                 )
             )
 
-    def test_invalidate_report_raises_when_offer_not_found(self):
+    def test_invalidate_report_raises_when_offer_not_found(self) -> None:
         """Ported from the retired ``TriggerService`` suite (#3833)."""
         request = InvalidateReportTriggerRequest(
             actor_id=self.vendor.id_, offer_id="urn:uuid:no-such-offer"
@@ -643,7 +646,7 @@ class TestSvcRejectReportUseCase(_ReportTriggerBase):
 
     with_case = False
 
-    def _seed_invalid(self):
+    def _seed_invalid(self) -> None:
         """Pre-seed RM.INVALID so INVALID→CLOSED is a valid transition (BTND-10-001)."""
         self.dl.save(
             VultronReportCaseLink(
@@ -653,7 +656,7 @@ class TestSvcRejectReportUseCase(_ReportTriggerBase):
 
     @pytest.mark.spec("TRIG-02-001")
     @pytest.mark.spec("TRIG-07-001")
-    def test_reject_report_returns_activity_dict(self):
+    def test_reject_report_returns_activity_dict(self) -> None:
         """execute() returns result.activity with type 'Reject' (DL-06-001)."""
         self._seed_invalid()
         request = RejectReportTriggerRequest(
@@ -674,7 +677,7 @@ class TestSvcRejectReportUseCase(_ReportTriggerBase):
 
     @pytest.mark.spec("TRIG-02-001")
     @pytest.mark.spec("TRIG-07-001")
-    def test_reject_report_queues_activity_in_outbox(self):
+    def test_reject_report_queues_activity_in_outbox(self) -> None:
         """execute() enqueues at least one activity in the actor's outbox."""
         self._seed_invalid()
         request = RejectReportTriggerRequest(
@@ -694,7 +697,7 @@ class TestSvcRejectReportUseCase(_ReportTriggerBase):
         assert len(after - before) >= 1
 
     @pytest.mark.spec("RMB-14-004")
-    def test_reject_report_from_received_closes_the_report(self):
+    def test_reject_report_from_received_closes_the_report(self) -> None:
         """A hard reject from RECEIVED is the ``R → C`` transition."""
         request = RejectReportTriggerRequest(
             actor_id=self.vendor.id_,
@@ -716,7 +719,7 @@ class TestSvcRejectReportUseCase(_ReportTriggerBase):
 
     @pytest.mark.spec("RMB-14-004")
     @pytest.mark.spec("VP-02-004")
-    def test_reject_report_from_valid_raises_invalid_transition(self):
+    def test_reject_report_from_valid_raises_invalid_transition(self) -> None:
         """VALID has no close edge: no Reject is sent and the error is a 409."""
         self.dl.save(
             VultronReportCaseLink(report_id=self.report.id_, rm_state=RM.VALID)
@@ -737,7 +740,7 @@ class TestSvcRejectReportUseCase(_ReportTriggerBase):
             )
         assert set(self.dl.outbox_list()) == before
 
-    def test_reject_report_raises_when_actor_not_found(self):
+    def test_reject_report_raises_when_actor_not_found(self) -> None:
         """Ported from the retired ``TriggerService`` suite (#3833)."""
         self._seed_invalid()
         request = RejectReportTriggerRequest(
@@ -755,7 +758,7 @@ class TestSvcRejectReportUseCase(_ReportTriggerBase):
                 )
             )
 
-    def test_reject_report_raises_when_offer_not_found(self):
+    def test_reject_report_raises_when_offer_not_found(self) -> None:
         """Ported from the retired ``TriggerService`` suite (#3833)."""
         request = RejectReportTriggerRequest(
             actor_id=self.vendor.id_,
@@ -778,7 +781,7 @@ class TestSvcRejectReportOnACase(_ReportTriggerBase):
 
     @pytest.mark.spec("CM-23-052")
     @pytest.mark.spec("CM-23-053")
-    def test_reject_report_on_a_case_raises_and_sends_nothing(self):
+    def test_reject_report_on_a_case_raises_and_sends_nothing(self) -> None:
         """The case's owner closes it by ``Leave``, never by a report closure.
 
         No ``Reject(Offer(VulnerabilityReport))`` is sent.
@@ -837,24 +840,40 @@ class TestReportTriggersRefuseAnActorNotSentTheOffer(_ReportTriggerBase):
         ],
     )
     def test_actor_not_sent_the_offer_is_refused_with_a_reason(
-        self, use_case, request_cls, verb
-    ):
-        joiner, _ = _make_actor_dl("Joiner Co")
-        self.dl.create(joiner)
-        before = set(self.dl.outbox_list())
+        self,
+        use_case: type[
+            SvcInvalidateReportUseCase
+            | SvcRejectReportUseCase
+            | SvcValidateReportUseCase
+        ],
+        request_cls: type[
+            InvalidateReportTriggerRequest
+            | RejectReportTriggerRequest
+            | ValidateReportTriggerRequest
+        ],
+        verb: str,
+    ) -> None:
+        # The joiner holds the Offer and its report — it reached the joiner's
+        # store — but the Offer was addressed to the vendor alone.
+        joiner, joiner_dl = _make_actor_dl("Joiner Co")
+        joiner_dl.create(self.report)
+        offer_id = _make_offer(
+            joiner_dl, self.report, self.vendor.id_, actor_id=self.finder.id_
+        ).id_
+        before = set(joiner_dl.outbox_list())
 
         with pytest.raises(VultronValidationError, match=verb) as excinfo:
             run_in_act(
                 use_case(
-                    self.dl,
-                    request_cls(actor_id=joiner.id_, offer_id=self.offer.id_),
-                    trigger_activity=TriggerActivityAdapter(self.dl),
+                    joiner_dl,
+                    request_cls(actor_id=joiner.id_, offer_id=offer_id),
+                    trigger_activity=TriggerActivityAdapter(joiner_dl),
                     clock=SystemClock(),
                 )
             )
 
         assert "full-case Invite" in str(excinfo.value)
-        assert set(self.dl.outbox_list()) == before
+        assert set(joiner_dl.outbox_list()) == before
 
 
 # ---------------------------------------------------------------------------
@@ -870,7 +889,7 @@ class TestSvcSubmitReportUseCase:
     """
 
     @pytest.fixture(autouse=True)
-    def setup(self):
+    def setup(self) -> Iterator[None]:
         self.finder, self.dl = _make_actor_dl("Finder Co")
         self.vendor, self.vendor_dl = _make_actor_dl("Vendor Co")
         yield
@@ -883,7 +902,7 @@ class TestSvcSubmitReportUseCase:
 
     # --- AC-2: RM state / persistence mutations ----------------------------
 
-    def test_submit_report_persists_vulnerability_report(self):
+    def test_submit_report_persists_vulnerability_report(self) -> None:
         """execute() stores a as_VulnerabilityReport in the actor's DataLayer."""
         request = SubmitReportTriggerRequest(
             actor_id=self.finder.id_,
@@ -912,7 +931,7 @@ class TestSvcSubmitReportUseCase:
         assert isinstance(stored, CoreVulnerabilityReport)
         assert stored.name == "CVE-TEST"
 
-    def test_submit_report_persists_report_case_link(self):
+    def test_submit_report_persists_report_case_link(self) -> None:
         """execute() stores a VultronReportCaseLink keyed by report ID."""
         request = SubmitReportTriggerRequest(
             actor_id=self.finder.id_,
@@ -940,7 +959,7 @@ class TestSvcSubmitReportUseCase:
         assert link.case_creator_id == self.vendor.id_
 
     @pytest.mark.spec("TRIG-07-001")
-    def test_submit_report_returns_offer_dict(self):
+    def test_submit_report_returns_offer_dict(self) -> None:
         """execute() returns {'offer': <offer_dict>} with a non-None offer."""
         request = SubmitReportTriggerRequest(
             actor_id=self.finder.id_,
@@ -963,7 +982,7 @@ class TestSvcSubmitReportUseCase:
     # --- AC-2: outbox effect -----------------------------------------------
 
     @pytest.mark.spec("TRIG-07-001")
-    def test_submit_report_queues_offer_in_outbox(self):
+    def test_submit_report_queues_offer_in_outbox(self) -> None:
         """execute() enqueues the offer activity in the actor's outbox."""
         request = SubmitReportTriggerRequest(
             actor_id=self.finder.id_,
@@ -983,7 +1002,7 @@ class TestSvcSubmitReportUseCase:
         after = set(self.dl.outbox_list())
         assert len(after - before) >= 1
 
-    def test_submit_report_offer_addressed_to_recipient(self):
+    def test_submit_report_offer_addressed_to_recipient(self) -> None:
         """Offer activity is addressed to the specified recipient."""
         request = SubmitReportTriggerRequest(
             actor_id=self.finder.id_,
@@ -1024,13 +1043,17 @@ class TestSvcSubmitReportUseCase:
 
     # --- AC-3: failure modes -----------------------------------------------
 
-    def test_submit_report_raises_when_actor_not_found(self):
-        """VultronNotFoundError raised when actor_id is unknown."""
+    @pytest.mark.spec("BT-15-001")
+    @pytest.mark.spec("BT-25-009")
+    def test_submit_report_raises_when_actor_not_found(self) -> None:
+        """VultronNotFoundError raised when actor_id is unknown, and nothing
+        is stored: the tree writes only after its actor lookup."""
         request = SubmitReportTriggerRequest(
             actor_id="urn:uuid:no-such-actor",
             report_name="CVE-TEST",
             report_content="content",
             recipient_id=self.vendor.id_,
+            proposed_embargo_end_time=days_from_now(10),
         )
         with pytest.raises(VultronNotFoundError):
             run_in_act(
@@ -1042,7 +1065,43 @@ class TestSvcSubmitReportUseCase:
                 )
             )
 
-    def test_submit_report_requires_trigger_activity_port(self):
+        for kind in ("VulnerabilityReport", "ReportCaseLink", "EmbargoEvent"):
+            assert list(self.dl.list_objects(kind)) == [], kind
+        assert self.dl.outbox_list() == []
+
+    @pytest.mark.spec("CLP-07-016")
+    def test_an_offer_that_cannot_be_queued_keeps_no_report(self) -> None:
+        """The report, its link and its terms commit with the Offer, in one
+        transaction, so a failed Offer leaves none of them (ADR-0146)."""
+
+        class _Failing(TriggerActivityAdapter):
+            def submit_report(
+                self, *args: Any, **kwargs: Any
+            ) -> tuple[str, str]:
+                raise RuntimeError("offer factory down")
+
+        request = SubmitReportTriggerRequest(
+            actor_id=self.finder.id_,
+            report_name="CVE-TEST",
+            report_content="content",
+            recipient_id=self.vendor.id_,
+            proposed_embargo_end_time=days_from_now(10),
+        )
+        with pytest.raises(VultronBTInternalError, match="offer factory down"):
+            run_in_act(
+                SvcSubmitReportUseCase(
+                    self.dl,
+                    request,
+                    trigger_activity=_Failing(self.dl),
+                    clock=SystemClock(),
+                )
+            )
+
+        for kind in ("VulnerabilityReport", "ReportCaseLink", "EmbargoEvent"):
+            assert list(self.dl.list_objects(kind)) == [], kind
+        assert self.dl.outbox_list() == []
+
+    def test_submit_report_requires_trigger_activity_port(self) -> None:
         """RuntimeError raised when trigger_activity port is not supplied."""
         request = SubmitReportTriggerRequest(
             actor_id=self.finder.id_,
@@ -1060,7 +1119,7 @@ class TestSvcSubmitReportUseCase:
                 )
             )
 
-    def test_submit_report_idempotent_on_duplicate_report(self):
+    def test_submit_report_idempotent_on_duplicate_report(self) -> None:
         """Second execute() with same actor/name still succeeds without error."""
         request = SubmitReportTriggerRequest(
             actor_id=self.finder.id_,
@@ -1101,7 +1160,7 @@ class TestSubmitReportProposedEmbargo:
     """
 
     @pytest.fixture(autouse=True)
-    def setup(self):
+    def setup(self) -> Iterator[None]:
         self.finder, self.dl = _make_actor_dl("Finder Co")
         self.vendor, self.vendor_dl = _make_actor_dl("Vendor Co")
         yield
@@ -1112,7 +1171,7 @@ class TestSubmitReportProposedEmbargo:
         reset_datalayer(self.finder.id_)
         reset_datalayer(self.vendor.id_)
 
-    def _submit(self, **extra) -> OfferResult:
+    def _submit(self, **extra: Any) -> OfferResult:
         request = SubmitReportTriggerRequest(
             actor_id=self.finder.id_,
             report_name="CVE-TEST",
@@ -1132,7 +1191,7 @@ class TestSubmitReportProposedEmbargo:
     @pytest.mark.spec("EP-04-014")
     @pytest.mark.spec("EP-04-004")
     @pytest.mark.spec("EP-04-009")
-    def test_the_offer_carries_the_stored_terms_about_the_report(self):
+    def test_the_offer_carries_the_stored_terms_about_the_report(self) -> None:
         from vultron.core.models.embargo_event import EmbargoEvent
 
         end = days_from_now(10)
@@ -1148,14 +1207,42 @@ class TestSubmitReportProposedEmbargo:
         assert stored.context == report_id
         assert stored.end_time == end
 
-    def test_no_terms_means_no_proposed_embargo_on_the_offer(self):
+    def test_no_terms_means_no_proposed_embargo_on_the_offer(self) -> None:
         offer = self._submit().offer
         assert offer is not None
 
         assert "proposedEmbargo" not in offer
         assert list(self.dl.list_objects("EmbargoEvent")) == []
 
-    def test_a_naive_end_is_refused_at_the_request(self):
+    @pytest.mark.spec("EP-04-004")
+    def test_the_proposal_is_logged_once_the_act_commits(
+        self, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        with caplog.at_level(
+            logging.INFO, logger="vultron.core.use_cases.triggers.report"
+        ):
+            offer = self._submit(proposed_embargo_end_time=days_from_now(10))
+        assert offer.offer is not None
+
+        proposed_id = offer.offer["proposedEmbargo"]["id"]
+        lines = [r.getMessage() for r in caplog.records]
+        assert any(
+            "proposes embargo" in m and proposed_id in m for m in lines
+        ), lines
+
+    def test_no_terms_logs_no_proposal(
+        self, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        with caplog.at_level(
+            logging.INFO, logger="vultron.core.use_cases.triggers.report"
+        ):
+            self._submit()
+
+        lines = [r.getMessage() for r in caplog.records]
+        assert any("Offering report" in m for m in lines), lines
+        assert not any("proposes embargo" in m for m in lines), lines
+
+    def test_a_naive_end_is_refused_at_the_request(self) -> None:
         with pytest.raises(ValidationError, match="must be timezone-aware"):
             SubmitReportTriggerRequest(
                 actor_id=self.finder.id_,
@@ -1172,8 +1259,8 @@ class TestSubmitReportProposedEmbargo:
         ids=["at-the-act", "before-the-act"],
     )
     def test_an_end_not_after_the_act_is_refused_and_nothing_stored(
-        self, offset
-    ):
+        self, offset: timedelta
+    ) -> None:
         """Judged at the act's instant, not a clock read (ADR-0176).
 
         The act runs at :data:`ACT_AT`, months before the wall clock, so an
@@ -1203,7 +1290,7 @@ class TestSubmitReportProposedEmbargo:
     @pytest.mark.spec("CS-13-002")
     def test_an_end_just_after_the_act_is_kept_though_the_clock_is_past_it(
         self,
-    ):
+    ) -> None:
         end = ACT_AT + timedelta(microseconds=1)
         request = SubmitReportTriggerRequest(
             actor_id=self.finder.id_,

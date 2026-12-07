@@ -36,7 +36,7 @@ from vultron.metadata.specs.story_links import removed_story_pages
 
 @pytest.mark.spec_corpus
 @pytest.mark.spec("TRACE-03-002")
-def test_no_pr_removes_a_story_page():
+def test_no_pr_removes_a_story_page() -> None:
     """No story ID with a page at the merge base has lost it at the head."""
     check = removed_story_pages(_corpus.REPO_ROOT)
     if check.skipped:

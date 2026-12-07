@@ -266,18 +266,24 @@ class InlineActivityObjectPattern(ActivityPattern):
 
     It is the most general pattern for its verb, so its registry entry comes
     after every pattern that nests a specific activity (SE-03-002).
+    ``excluded_objects`` names the inline activities a more specific entry
+    owns: an activity carrying one of them is that entry's alone, so a
+    message matches exactly one pattern (SE-08-001).
     """
 
     object_: AOtype | VOtype | ActivityPattern | None = AOtype.ACTIVITY
+    excluded_objects: tuple[ActivityPattern, ...] = ()
 
     def match(self, activity: as_Activity) -> bool:
-        """True if *activity* carries an inline activity."""
+        """True if *activity* carries an inline activity no exclusion matches."""
         if self.activity_ != activity.type_:
             return False
         obj = getattr(activity, "object_", None)
         if not isinstance(obj, as_Activity):
             return False
         if str(obj.type_) not in ACTIVITY_VERBS:
+            return False
+        if any(excluded.match(obj) for excluded in self.excluded_objects):
             return False
         return self._match_qualifiers(activity)
 

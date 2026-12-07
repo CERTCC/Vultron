@@ -18,7 +18,7 @@ The act's own row names the proposal it consents to; each row the consent
 changes after it is caused by that row, so names it.
 """
 
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from datetime import UTC, datetime
 from types import SimpleNamespace
 from typing import Any
@@ -48,7 +48,11 @@ def test_the_own_row_names_the_proposal_and_later_rows_name_it(
     named: list[tuple[object, str | None]] = []
 
     def _entry(
-        *, change: object, in_reply_to: str | None, on_commit: Any, **_: Any
+        *,
+        change: object,
+        in_reply_to: str | None,
+        on_commit: Callable[[dict[str, Any]], None],
+        **_: object,
     ) -> PlannedEmbargoEntry:
         def _commit() -> dict[str, Any]:
             named.append((change, in_reply_to))
@@ -76,11 +80,11 @@ def test_the_own_row_names_the_proposal_and_later_rows_name_it(
             rows=("own", "other"),  # type: ignore[arg-type]
         )
     }
-    node = CommitOwnConsentDecisionNode(
-        case_id="urn:case",
-        embargo_id=_EMBARGO,
-        decision_from=decision_from,
-    )
+    node = CommitOwnConsentDecisionNode(decision_from=decision_from)
+    # What ``initialise()`` reads from the act's keys, set directly: the
+    # test calls ``update()`` without a tick.
+    node._case_id = "urn:case"
+    node._embargo_id = _EMBARGO
     case = SimpleNamespace(
         pending_embargo_proposal_index={_EMBARGO: _PROPOSAL}
     )

@@ -15,7 +15,7 @@
 
 """Invite-time inert-participant creation and reply-effect nodes (AC-1, AC-2, AC-3).
 
-Nodes in this module handle the three lifecycle steps that ADR-0114 adds to
+Nodes in this module handle the three lifecycle steps that ADR-0213 gives
 the stub-Invite workflow:
 
 - :class:`_SeatInertInviteeBase` — at invite-send time, records
@@ -69,6 +69,7 @@ from vultron.core.models.participant_status import (
     ParticipantStatus,
     carried_tracking_ids,
 )
+from vultron.core.models.report_statements import ReportStatements
 from vultron.core.ports.case_outbox import CaseOutboxPersistence
 from vultron.core.states.cs import CS_vf
 from vultron.core.states.participant_embargo_consent import PEC_Trigger
@@ -102,7 +103,7 @@ class _SeatInertInviteeBase(
 ):
     """Create the invitee's inert participant record at invite-send time.
 
-    ADR-0114 / CM-11-006: the CASE_MANAGER records the invitee the moment it
+    ADR-0213 / CM-11-006: the CASE_MANAGER records the invitee the moment it
     sends the stub Invite, before the invitee has had a chance to reply.  The
     record is *inert* (``joined=False``) so it does not receive case content
     through the active-participant filter (CM-10-004).
@@ -145,6 +146,15 @@ class _SeatInertInviteeBase(
     def _resolve_roles(self) -> list[CVDRole]:
         """The roles the record is seated with; empty refuses (CM-11-049)."""
         raise NotImplementedError
+
+    def _report_statements(self) -> ReportStatements | None:
+        """What the original report states about the invitee, if carried.
+
+        The record is seated with its products and the reporter's statuses
+        of them (ADR-0220).  ``None`` by default: only the Case Owner's own
+        Invite carries them.
+        """
+        return None
 
     def _build_initial_status(
         self, roles: list[CVDRole], case_id: str
@@ -235,6 +245,7 @@ class _SeatInertInviteeBase(
         participant_id = (
             f"{self.case_id}/participants/{invitee_id.split('/')[-1]}"
         )
+        statements = self._report_statements()
         participant = CaseParticipant(
             id_=participant_id,
             attributed_to=invitee_id,
@@ -242,6 +253,12 @@ class _SeatInertInviteeBase(
             case_roles=roles,
             participant_statuses=[status],
             joined=False,
+            # ADR-0220: born with the report's statements about it, so the
+            # entry that carries the record carries them (CLP-07-021).
+            products=(list(statements.invitee_products) if statements else []),
+            product_statuses=(
+                list(statements.reporter_statuses) if statements else []
+            ),
             **authored_times(self._require_act_instant()),
         )
 
@@ -303,11 +320,14 @@ class _SeatInertInviteeBase(
 
         self.logger.info(
             "%s: seated inert participant '%s' for invitee '%s' in case '%s'"
-            " (RM.RECEIVED, joined=False, CM-11-026)",
+            " (RM.RECEIVED, joined=False, CM-11-026), with %d product(s) and"
+            " %d reporter status(es) from the original report (ADR-0220)",
             self.name,
             participant_id,
             invitee_id,
             self.case_id,
+            len(participant.products),
+            len(participant.product_statuses),
         )
         return Status.SUCCESS
 

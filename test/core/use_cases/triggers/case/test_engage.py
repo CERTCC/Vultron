@@ -1,5 +1,6 @@
 #!/usr/bin/env python
 
+from collections.abc import Iterator
 from typing import cast
 
 import pytest
@@ -20,13 +21,18 @@ from vultron.core.models.dimensions import (
     RmDimension,
 )
 from vultron.core.models.participant_status import ParticipantStatus
+from vultron.core.models.protocols import PersistableModel
 from vultron.core.states.rm import RM
 from vultron.core.use_cases.triggers.case import (
     EngageCaseTriggerRequest,
     SvcEngageCaseUseCase,
 )
 from vultron.enums.roles import CVDRole
-from vultron.errors import VultronNotFoundError, VultronValidationError
+from vultron.errors import (
+    VultronNotFoundError,
+    VultronValidationError,
+    VultronWiringError,
+)
 from vultron.wire.as2.vocab.base.objects.actors import as_Service
 from vultron.wire.as2.vocab.objects.case_participant import (
     ReporterParticipant,
@@ -51,7 +57,7 @@ def _make_actor_dl(name: str) -> tuple[as_Service, SqliteDataLayer]:
     return actor, dl
 
 
-def _to_ids(activity) -> list[str]:
+def _to_ids(activity: PersistableModel) -> list[str]:
     """Extract the ``to`` field from an activity as a flat list of ID strings."""
     to = getattr(activity, "to", None)
     if isinstance(to, list):
@@ -128,7 +134,7 @@ def _make_case_with_case_manager(
 
 class TestEngageCaseRMTransitionViaBT:
     @pytest.fixture(autouse=True)
-    def setup(self):
+    def setup(self) -> Iterator[None]:
         self.vendor, self.dl = _make_actor_dl("Vendor Co")
         self.finder, _ = _make_actor_dl("Finder Co")
         self.case_actor, _ = _make_actor_dl("Case Actor")
@@ -145,7 +151,7 @@ class TestEngageCaseRMTransitionViaBT:
         reset_datalayer(self.case_actor.id_)
 
     @pytest.mark.spec("RSH-08-006")
-    def test_engage_case_sends_and_leaves_rm_to_the_case_manager(self):
+    def test_engage_case_sends_and_leaves_rm_to_the_case_manager(self) -> None:
         """The decision is sent; the actor writes no status (RSH-08-003).
 
         The CASE_MANAGER records RM ACCEPTED and the replica copies the status
@@ -185,7 +191,9 @@ class TestEngageCaseRMTransitionViaBT:
             f"PCR-08-001: exactly one recipient expected, got {to_ids!r}"
         )
 
-    def test_engage_logged_with_actual_before_state(self, caplog):
+    def test_engage_logged_with_actual_before_state(
+        self, caplog: pytest.LogCaptureFixture
+    ) -> None:
         """Engagement reports the real RM before-state (SL-04-006, AC-15).
 
         The fixture seeds the vendor at RM.VALID, so the narrative line must
@@ -220,7 +228,9 @@ class TestEngageCaseRMTransitionViaBT:
             " (RM VALID → ACCEPTED)"
         )
 
-    def test_repeat_engage_emits_no_engagement_line(self, caplog):
+    def test_repeat_engage_emits_no_engagement_line(
+        self, caplog: pytest.LogCaptureFixture
+    ) -> None:
         """Re-engaging an already-engaged case did not engage it.
 
         The actor's replica already holds the ACCEPTED the CASE_MANAGER
@@ -264,7 +274,7 @@ class TestEngageCaseRMTransitionViaBT:
     @pytest.mark.spec("RSH-08-006")
     @pytest.mark.spec("BTND-10-002")
     @pytest.mark.spec("RSH-08-012")
-    def test_engage_refused_move_sends_nothing(self):
+    def test_engage_refused_move_sends_nothing(self) -> None:
         """A closed participant's engage is refused before anything is sent.
 
         The trigger writes no status (RSH-08-006) but checks the move (RSH-08-012) the
@@ -301,7 +311,9 @@ class TestEngageCaseRMTransitionViaBT:
         assert isinstance(after, CaseParticipant)
         assert after.participant_statuses == statuses_before
 
-    def test_engage_by_an_actor_with_no_participant_sends_nothing(self):
+    def test_engage_by_an_actor_with_no_participant_sends_nothing(
+        self,
+    ) -> None:
         """An actor the case does not index is refused and sends nothing."""
         case_solo = make(
             as_VulnerabilityCase,
@@ -325,7 +337,7 @@ class TestEngageCaseRMTransitionViaBT:
 
         assert set(self.dl.outbox_list()) == before
 
-    def test_engage_case_rm_not_updated_when_no_participant(self):
+    def test_engage_case_rm_not_updated_when_no_participant(self) -> None:
         case_solo = make(
             as_VulnerabilityCase, attributed_to=CASE_OWNER_ID, name="Solo Case"
         )
@@ -348,7 +360,7 @@ class TestEngageCaseRMTransitionViaBT:
                 )
             )
 
-    def test_engage_case_unknown_actor_raises_not_found(self):
+    def test_engage_case_unknown_actor_raises_not_found(self) -> None:
         """Ported from the retired ``TriggerService`` suite (#3833)."""
         request = EngageCaseTriggerRequest(
             actor_id="urn:uuid:no-such-actor", case_id=self.case.id_
@@ -363,7 +375,7 @@ class TestEngageCaseRMTransitionViaBT:
                 )
             )
 
-    def test_engage_case_unknown_case_raises_not_found(self):
+    def test_engage_case_unknown_case_raises_not_found(self) -> None:
         """Ported from the retired ``TriggerService`` suite (#3833)."""
         request = EngageCaseTriggerRequest(
             actor_id=self.vendor.id_, case_id="urn:uuid:no-such-case"
@@ -377,3 +389,20 @@ class TestEngageCaseRMTransitionViaBT:
                     clock=SystemClock(),
                 )
             )
+
+
+def test_a_run_that_recorded_no_rm_before_state_is_a_wiring_fault() -> None:
+    """The narrative log never guesses the state engage moved from."""
+    use_case = SvcEngageCaseUseCase(
+        SqliteDataLayer("sqlite:///:memory:", actor_id="urn:test:actor"),
+        EngageCaseTriggerRequest(
+            actor_id="urn:test:actor", case_id="urn:uuid:case"
+        ),
+        trigger_activity=None,
+        clock=SystemClock(),
+    )
+
+    use_case._result_out = {}  # as a run that never ticked the lookup leaves it
+
+    with pytest.raises(VultronWiringError, match="no RM state"):
+        use_case._rm_before()

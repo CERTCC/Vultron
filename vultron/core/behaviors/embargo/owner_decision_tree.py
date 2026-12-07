@@ -34,7 +34,8 @@ import py_trees
 
 from vultron.config.actor import ActorConfig
 from vultron.core.behaviors.act_inputs import declare_inputs
-from vultron.core.behaviors.act_keys import EMBARGO
+from vultron.core.behaviors.act_key_scope import with_act_keys
+from vultron.core.behaviors.act_keys import CASE_ID, EMBARGO, EMBARGO_ID
 from vultron.core.behaviors.case.nodes.ledgered_repeat import (
     ActivityNotYetLedgeredNode,
 )
@@ -102,7 +103,7 @@ def activate_embargo_on_case_tree(
            └─ ActivateEmbargoOnCaseBTIfCaseManager (CASE_MANAGER gate)
               ├─ CaptureActiveEmbargoNode       # snapshot signatories before
               ├─ CommitAndApplyEmbargoActivationNode  # CARRY_OVER entries, apply
-              ├─ SendEmbargoEndingNoticesNode   # tell dropped signatories (CM-31-009)
+              ├─ AnnounceEmbargoChangeNode      # Announce(<the Update>) (CM-31-030)
               ├─ BackfillAdmittedParticipantsNode  # CM-10-006
               └─ ReissueStubInvitesNode         # CM-11-016
 
@@ -135,12 +136,11 @@ def activate_embargo_on_case_tree(
     Returns:
         Root node of the ``ActivateEmbargoOnCaseBT`` Sequence.
     """
-    # The owner's activation of a shorter revision drops bound signatories the
-    # ledger no longer reaches; capture them before the write, tell them after
-    # (CM-31-030).
-    capture, notices = embargo_ending_notice_nodes(
-        case_id, requested_by=sender_actor_id
-    )
+    # The owner's activation of a shorter revision binds signatories the
+    # ledger no longer reaches; capture the embargo in force before the
+    # write, then announce the owner's Update to them (CM-31-030, ADR-0203).
+    capture, notices = embargo_ending_notice_nodes(case_id)
+    embargo_keys = {CASE_ID: case_id, EMBARGO_ID: embargo_id}
     root = create_receive_activity_tree(
         name="ActivateEmbargoOnCaseBT",
         case_id=case_id,
@@ -160,22 +160,18 @@ def activate_embargo_on_case_tree(
             # A repeat of the applied decision finds the proposal decided, so
             # it is skipped before that guard refuses it (CLP-05-006).
             with_case_id(ActivityNotYetLedgeredNode(), case_id),
-            IsOpenEmbargoProposalNode(case_id=case_id, embargo_id=embargo_id),
+            with_act_keys(IsOpenEmbargoProposalNode(), embargo_keys),
             # The embargo the Update carries is seeded from the act
             # (``/embargo``); it may change no term (ADR-0199).
             with_case_id(OwnerUpdateKeepsEmbargoTermsNode(), case_id),
-            OwnerMayActivateEmbargoNode(
-                case_id=case_id, embargo_id=embargo_id
-            ),
-            ActivationAppliesNode(case_id=case_id, embargo_id=embargo_id),
+            with_act_keys(OwnerMayActivateEmbargoNode(), embargo_keys),
+            with_act_keys(ActivationAppliesNode(), embargo_keys),
         ],
         manager_effects=[
             capture,
-            with_case_id(
-                CommitAndApplyEmbargoActivationNode(
-                    embargo_id=embargo_id, result_out={}
-                ),
-                case_id,
+            with_act_keys(
+                CommitAndApplyEmbargoActivationNode(result_out={}),
+                embargo_keys,
             ),
             notices,
             with_case_id(BackfillAdmittedParticipantsNode(), case_id),
@@ -255,6 +251,7 @@ def reject_embargo_proposal_on_case_tree(
     Returns:
         Root node of the ``RejectEmbargoProposalOnCaseBT`` Sequence.
     """
+    embargo_keys = {CASE_ID: case_id, EMBARGO_ID: embargo_id}
     root = create_receive_activity_tree(
         name="RejectEmbargoProposalOnCaseBT",
         case_id=case_id,
@@ -274,7 +271,7 @@ def reject_embargo_proposal_on_case_tree(
             # A repeat of the applied decision finds the proposal decided, so
             # it is skipped before that guard refuses it (CLP-05-006).
             with_case_id(ActivityNotYetLedgeredNode(), case_id),
-            IsOpenEmbargoProposalNode(case_id=case_id, embargo_id=embargo_id),
+            with_act_keys(IsOpenEmbargoProposalNode(), embargo_keys),
             # The embargo the Update carries is seeded from the act
             # (``/embargo``); it may change no term (ADR-0199).
             with_case_id(OwnerUpdateKeepsEmbargoTermsNode(), case_id),

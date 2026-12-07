@@ -47,7 +47,7 @@ class WireRenderPort(Protocol):
     Per ``specs/architecture.yaml`` ARCH-20-001 through ARCH-20-004.
     """
 
-    def render(self, obj: Any) -> dict[str, Any]:
+    def render(self, obj: object) -> dict[str, Any]:
         """Render a core domain object as wire-shaped JSON.
 
         Args:

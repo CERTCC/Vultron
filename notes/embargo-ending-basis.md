@@ -10,7 +10,7 @@ tracks:
   - "#6899"   # the embargo does not outlive P, X or A (24-hour default)
   - "#6900"   # demos publish only after a normal end
   - "#6901"   # the allowance is configurable
-  - "#6721"   # epic: desiderata beyond event order
+  - "#6721"   # epic: the measures judge how each embargo ended
   - "#5562"   # epic: demos show an embargo ending on schedule
 description: >
   The plan for ADR-0226: a status update that raises P, X or A states its
@@ -35,6 +35,7 @@ related_notes:
   - notes/embargo-lifecycle.md
   - notes/case-event-history.md
   - notes/bt-integration.md
+  - notes/case-event-intervals.md
 related_adrs:
   - docs/adr/0226-how-an-embargo-ends-is-judged-by-what-made-it-end-and-a-public-state-claim-states-its-basis.md
   - docs/adr/0182-cvd-measures-take-chance-from-the-smallest-model-holding-each-desideratum.md
@@ -80,7 +81,7 @@ built yet.
   outside the case, or unknown. A carries evidence only, because attacks are
   observed, not published. Reason: the measures split bad endings by who, so a
   participant's breach is told apart from an outside leak.
-- **A breach is a path preference, not a desideratum.** Reason: move advice
+- **A breach is a path preference, not a desideratum.** Reason: case advice
   already penalizes publishing during an embargo through "the embargo ends on its
   own terms before P", so the new fact adds attribution, which needs no chance
   model.
@@ -95,6 +96,13 @@ built yet.
 - **The rule centers on P.** Reason: X implies P, so it ends the embargo the same
   way, while A does not imply P (attacks can be seen without the vul being
   public), so A SHOULD end the embargo but is not required to (VP-09-003).
+- **The SHOULD for A applies after adoption** (VP-09-003, ADR-0226). A case may
+  declare A and keep its embargo; this codebase ends it in the adopting act as
+  best practice (CSB-18-004, RSH-03-007, both `project`). Reason: A does not
+  make the embargo moot, so declaring it does not contradict an active embargo.
+- **Open: how much embargo is left at A matters.** Keeping an embargo three months
+  after attacks is worse than keeping it a few days; how to measure that is not
+  decided (#6899).
 - **The goal is met within an allowance**, a documented **protocol default of 24
   hours**, made configurable later. Reason: a small gap between the signal and
   the end is close enough.
@@ -120,9 +128,12 @@ built yet.
   ("I received this status") is ledgered on receipt and not held back; any delay
   sits in its consequences (adoption into the case, then the teardown), which is
   what the allowance measures.
-- **The outlive goal shares #6717's mechanism** ("when B comes before A, A
-  follows within a bounded time"): whichever lands first builds it, and the other
-  reuses it.
+- **The outlive goal measures its own interval.** It runs from the entry above
+  to the embargo's exit, so it does not call the case event interval query,
+  whose ends are events of the history: the case-level P, X or A is stamped at
+  adoption (CEH-03-012). It shares that query's clock rule and its open and
+  cut-off forms, and the 24-hour allowance stays a limit of this goal, not of
+  the query (`notes/case-event-intervals.md`).
 
 ## Order
 
@@ -188,7 +199,7 @@ IDs are proposals; each Task takes the next free ID in the named group.
 ### The action rules (case-shadow, SHD-05)
 
 - The authored rules that end the embargo once P, X or A is seen MUST name the
-  outlive goal as their reason. It is not a move-advice desideratum, so the
+  outlive goal as their reason. It is not a case-advice desideratum, so the
   comparison still gives them an unscored-rule result (SHD-05-004, SHD-05-028).
 
 ## Where the Folded Step Stays

@@ -171,10 +171,15 @@ def _semantic_types(net: _Network, actor: str) -> list[str]:
 
 def _deliver_all(net: _Network, to: str) -> None:
     for type_, verdict in net.deliver(MANAGER, to=to):
-        assert verdict.disposition is HandlerDisposition.APPLIED, (
-            type_,
-            verdict.reason,
+        # A replica the ledger reaches takes an embargo's end from the
+        # entry, so the CASE_MANAGER's Announce of it changes nothing there
+        # (HP-01-014, ADR-0203).
+        expected = (
+            HandlerDisposition.SKIPPED
+            if type_ == "Announce"
+            else HandlerDisposition.APPLIED
         )
+        assert verdict.disposition is expected, (type_, verdict.reason)
 
 
 # Integration tier, with the rest of the LedgerNetwork replay group
@@ -183,7 +188,9 @@ def _deliver_all(net: _Network, to: str) -> None:
 @pytest.mark.integration
 @pytest.mark.spec("EP-09-007")
 @pytest.mark.spec("SYNC-12-001")
-def test_a_late_reject_is_refused_uncommitted_and_the_replica_keeps_up():
+def test_a_late_reject_is_refused_uncommitted_and_the_replica_keeps_up() -> (
+    None
+):
     """A Reject of an already-decided revision leaves no entry to stall on."""
     net = _Network("https://example.org/cases/answer-late-reject")
     first = _propose(net, "decided", 90)
@@ -210,7 +217,9 @@ def test_a_late_reject_is_refused_uncommitted_and_the_replica_keeps_up():
 @pytest.mark.integration
 @pytest.mark.spec("EP-08-001")
 @pytest.mark.spec("EP-08-003")
-def test_the_owner_rejecting_one_of_two_revisions_keeps_the_other_open():
+def test_the_owner_rejecting_one_of_two_revisions_keeps_the_other_open() -> (
+    None
+):
     net = _Network("https://example.org/cases/answer-two-open")
     first = _propose(net, "r1", 90)
     second = _propose(net, "r2", 120)
@@ -231,7 +240,9 @@ def test_the_owner_rejecting_one_of_two_revisions_keeps_the_other_open():
 @pytest.mark.spec("EMB-13-005")
 @pytest.mark.spec("TB-06-007")
 @pytest.mark.spec("MSM-07-032")
-def test_the_owner_rejecting_a_revision_after_disclosure_ends_the_embargo():
+def test_the_owner_rejecting_a_revision_after_disclosure_ends_the_embargo() -> (
+    None
+):
     """EJ with P/X/A set ends EXITED in every store, not ACTIVE again.
 
     The owner's ``Update(EmbargoEvent{status: REJECTED})`` of the last open
@@ -300,7 +311,9 @@ def test_the_owner_rejecting_a_revision_after_disclosure_ends_the_embargo():
 @pytest.mark.spec("BT-17-001")
 @pytest.mark.spec("HP-01-005")
 @pytest.mark.parametrize("answer", ["Accept", "Reject"])
-def test_a_participant_handed_an_answer_refuses_it_and_writes_nothing(answer):
+def test_a_participant_handed_an_answer_refuses_it_and_writes_nothing(
+    answer: str,
+) -> None:
     """Only the CASE_MANAGER records an answer; a replica replays it.
 
     The answer is addressed to the CASE_MANAGER, so the bystander's copy is
@@ -340,7 +353,7 @@ def test_a_participant_handed_an_answer_refuses_it_and_writes_nothing(answer):
 @pytest.mark.spec("CM-28-023")
 @pytest.mark.spec("EP-09-007")
 @pytest.mark.spec("CM-28-012")
-def test_the_relay_and_its_replay_record_the_same_rsvp_deadline():
+def test_the_relay_and_its_replay_record_the_same_rsvp_deadline() -> None:
     """The invitee's deadline is the relayed Invite's ``endTime`` everywhere.
 
     The CASE_MANAGER stamps it as the Invite's ``published`` plus its default
@@ -370,7 +383,7 @@ def test_the_relay_and_its_replay_record_the_same_rsvp_deadline():
 @pytest.mark.spec("CM-28-014")
 @pytest.mark.spec("CM-28-009")
 @pytest.mark.spec("TB-06-007")
-def test_the_managers_expiry_is_committed_and_replayed_by_a_replica():
+def test_the_managers_expiry_is_committed_and_replayed_by_a_replica() -> None:
     """A late Accept expires in the manager's store; a replica replays it.
 
     The replica never evaluates the deadline — its own record still holds the
@@ -466,7 +479,9 @@ def _seed_bystander_row(
 @pytest.mark.parametrize(
     "seeded", [EmbargoConsentState.INVITED, EmbargoConsentState.DECLINED]
 )
-def test_a_late_accept_of_an_open_revision_is_honoured(seeded):
+def test_a_late_accept_of_an_open_revision_is_honoured(
+    seeded: EmbargoConsentState,
+) -> None:
     """A late Accept of a still-open proposal is recorded, not dropped.
 
     The revision is open (EM ``REVISE``) and not yet activated, so the case
@@ -490,7 +505,8 @@ def test_a_late_accept_of_an_open_revision_is_honoured(seeded):
     _deliver_all(net, OWNER)
     _seed_bystander_row(net, bystander_pid, revision_id, seeded)
     active_id = net.case(MANAGER).active_embargo_id
-    assert active_id is not None and active_id != revision_id
+    assert active_id is not None
+    assert active_id != revision_id
 
     verdict = net.receive(MANAGER, body)
     assert verdict.disposition is HandlerDisposition.APPLIED, verdict.reason
@@ -561,7 +577,9 @@ def _accept_of_a_rejected_revision(
 @pytest.mark.spec("EMB-17-013")
 @pytest.mark.spec("EMB-17-014")
 @pytest.mark.spec("MSM-07-012")
-def test_the_managers_reinvite_is_committed_and_replayed_by_a_replica():
+def test_the_managers_reinvite_is_committed_and_replayed_by_a_replica() -> (
+    None
+):
     """A late Accept of a rejected embargo is refused and re-invited.
 
     The owner rejected the accepted revision, so it is no longer available:
@@ -662,7 +680,9 @@ def test_the_managers_reinvite_is_committed_and_replayed_by_a_replica():
 @pytest.mark.spec("EMB-17-003")
 @pytest.mark.spec("MSM-07-012")
 @pytest.mark.spec("EMB-17-001")
-def test_an_on_time_accept_of_a_rejected_embargo_is_refused_and_reinvited():
+def test_an_on_time_accept_of_a_rejected_embargo_is_refused_and_reinvited() -> (
+    None
+):
     """Lateness decides nothing: an on-time Accept gets the same answer.
 
     The Invite to the revision is still open, but the owner rejected the
@@ -710,7 +730,9 @@ def test_an_on_time_accept_of_a_rejected_embargo_is_refused_and_reinvited():
 
 @pytest.mark.spec("EMB-17-003")
 @pytest.mark.spec("BT-17-001")
-def test_a_late_accept_of_a_stale_embargo_reinvites_nobody_from_a_replica():
+def test_a_late_accept_of_a_stale_embargo_reinvites_nobody_from_a_replica() -> (
+    None
+):
     """The use case, run on a store that is not the manager, commits nothing."""
     net = _Network("https://example.org/cases/answer-reinvite-replica")
     _propose(net, "replica", 90)
@@ -737,7 +759,9 @@ def test_a_late_accept_of_a_stale_embargo_reinvites_nobody_from_a_replica():
 @pytest.mark.spec("RSH-08-004")
 @pytest.mark.spec("TB-06-007")
 @pytest.mark.spec("EMB-17-018")
-def test_an_honoured_late_accept_is_committed_and_replayed_by_a_replica():
+def test_an_honoured_late_accept_is_committed_and_replayed_by_a_replica() -> (
+    None
+):
     """Late Accept honours into an AGREED row when the embargo is still active.
 
     When the invitee's RSVP deadline has passed and the embargo is still
@@ -905,7 +929,7 @@ def _no_trace(net: _Network) -> tuple[list[str], list[str]]:
 @pytest.mark.spec("EMB-17-016")
 @pytest.mark.spec("EMB-17-017")
 @pytest.mark.spec("MSM-07-012")
-def test_a_late_accept_with_no_terms_gets_the_refusal_notice_alone():
+def test_a_late_accept_with_no_terms_gets_the_refusal_notice_alone() -> None:
     """Late Accept on an exited embargo: the notice, no entry, no row moved.
 
     When a late Accept arrives with EM EXITED on the CASE_MANAGER's store,
@@ -954,8 +978,8 @@ def test_a_late_accept_with_no_terms_gets_the_refusal_notice_alone():
 @pytest.mark.spec("VM-08-002")
 @pytest.mark.parametrize("evidence", ["archived body", "no received body"])
 def test_a_redelivered_late_accept_gets_the_same_result(
-    evidence: str, monkeypatch
-):
+    evidence: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """A redelivery of the refused late Accept is refused again, sending nothing.
 
     The inbox routes a resend either as the body intake archived or with no
@@ -1004,7 +1028,9 @@ def test_a_redelivered_late_accept_gets_the_same_result(
 @pytest.mark.spec("CLP-10-026")
 @pytest.mark.spec("CLP-07-016")
 @pytest.mark.spec("MSM-07-012")
-def test_a_refusal_answer_that_does_not_complete_raises(monkeypatch):
+def test_a_refusal_answer_that_does_not_complete_raises(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """A taken refusal diversion that fails is an internal error, not a verdict.
 
     The tree chose to answer the delivery instead of committing it, so an
@@ -1042,7 +1068,9 @@ def test_a_refusal_answer_that_does_not_complete_raises(monkeypatch):
 @pytest.mark.spec("CLP-07-015")
 @pytest.mark.spec("CLP-07-016")
 @pytest.mark.spec("EMB-17-003")
-def test_a_failed_reinvite_takes_the_queued_notice_back_with_it(monkeypatch):
+def test_a_failed_reinvite_takes_the_queued_notice_back_with_it(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """The notice and the re-invite are one act (CLP-07-015).
 
     The refusal notice is queued first; the re-invite after it then fails.
@@ -1087,7 +1115,7 @@ def test_a_failed_reinvite_takes_the_queued_notice_back_with_it(monkeypatch):
 @pytest.mark.spec("MSM-07-039")
 @pytest.mark.spec("MSM-05-001")
 @pytest.mark.spec("ASK-07-008")
-def test_a_late_accept_of_an_embargo_never_held_gets_a_fault():
+def test_a_late_accept_of_an_embargo_never_held_gets_a_fault() -> None:
     """An Accept naming terms the register never held gets a fault, late or not.
 
     The Invite it answers has passed its deadline, but the embargo it names
@@ -1142,7 +1170,7 @@ def test_a_late_accept_of_an_embargo_never_held_gets_a_fault():
 @pytest.mark.spec("MSM-07-012")
 @pytest.mark.spec("EMB-17-002")
 @pytest.mark.spec("EMB-17-012")
-def test_an_accept_of_an_active_embargo_past_its_end_time_is_refused():
+def test_an_accept_of_an_active_embargo_past_its_end_time_is_refused() -> None:
     """The embargo in force, past its end time, is no longer available.
 
     An Accept of it is refused uncommitted with the refusal notice, on time

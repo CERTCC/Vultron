@@ -24,7 +24,7 @@ recreated, not migrated (ADR-0175).
 
 import logging
 from collections.abc import Mapping
-from typing import Any, Literal, Protocol
+from typing import Literal, Protocol
 
 from pydantic import Field
 
@@ -56,7 +56,7 @@ class CarriedObjectLocation(CoreRecord):
             written, and list positions.
     """
 
-    type_: Literal["CarriedObjectLocation"] = Field(  # type: ignore[assignment]
+    type_: Literal["CarriedObjectLocation"] = Field(
         default="CarriedObjectLocation",
         validation_alias="type",
         serialization_alias="type",
@@ -127,7 +127,7 @@ class _LocationStore(Protocol):
         self, object_id: str, raise_on_missing: bool = False
     ) -> PersistableModel | None: ...
 
-    def create(self, record: Any) -> None: ...
+    def create(self, record: PersistableModel) -> None: ...
 
 
 def index_message_body(dl: _LocationStore, record: object) -> None:

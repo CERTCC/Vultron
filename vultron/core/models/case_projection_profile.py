@@ -29,8 +29,9 @@ operation for every case field, plus what it does with the case ledger, which
 is not a case field.  Each call site uses one fixed profile:
 
 - :data:`PUBLIC_PROFILE`, at the draft step of the publication pipeline:
-  the facts of a public advisory, with no participant, no ledger and no
-  embargo register; its current case status shows only its PXA state.
+  the facts of a public advisory, with no ledger and no embargo register;
+  it names no participant but the vendors whose records hold products, and
+  its current case status shows only its PXA state.
 - :data:`JOINED_PROFILE`, at the operator's request for a document to give a
   party outside Vultron: what a joined participant sees, without the case
   bookkeeping.
@@ -39,6 +40,13 @@ Each profile also names the distribution label of the documents it cuts for
 and its own versioned name, which a document's identity derives from.  The
 version is bumped whenever a change to the profile, or to a renderer, changes
 what a projection holds.
+
+A vendor's products and the authored product statuses about them sit on its
+participant record (ADR-0220), and each profile shows them apart from that
+record: the public profile substitutes each vendor record that holds products
+with the record cut to its products and statuses (:func:`product_records`),
+and both profiles name whose statuses they show (:class:`StatementAuthors`),
+the vendor's and the projecting actor's own or every author's.
 """
 
 from collections.abc import Mapping, Sequence
@@ -49,6 +57,7 @@ from types import MappingProxyType
 from vultron.core.models.base import CoreObject
 from vultron.core.models.case.vulnerability_case import VulnerabilityCase
 from vultron.core.models.case_ledger_entry import CaseLedgerEntry
+from vultron.core.models.case_participant import CaseParticipant
 from vultron.core.models.case_preview_profile import (
     CasePreviewProfile,
     PreviewFieldRule,
@@ -61,6 +70,8 @@ from vultron.core.models.case_preview_profile import (
 from vultron.core.models.events.base import MessageSemantics
 from vultron.core.models.preview_object import PreviewObject, to_loose
 from vultron.core.models.wire_keys import wire_key
+from vultron.enums.roles import CVDRole
+from vultron.primitives import same_actor_id
 
 _OP = PreviewOperation
 _ANY = frozenset(PreviewOperation)
@@ -130,12 +141,54 @@ SHOWN_PAYLOAD_KEYS = (
 _REFERENCE_KEYS = frozenset({"actor", "to", wire_key("in_reply_to")})
 
 
+class StatementAuthors(StrEnum):
+    """Whose authored product statuses a profile shows (ADR-0220).
+
+    A vendor's record holds every author's statuses of its products side by
+    side; a profile names which of them a projection shows, as it names its
+    distribution label.
+    """
+
+    #: The vendor's own statuses and the projecting actor's, so the
+    #: projection names no other participant (ADR-0218).
+    VENDOR_AND_PROJECTOR = "vendor-and-projector"
+    #: Every author's statuses.
+    EVERY_AUTHOR = "every-author"
+
+
+def _shows_statement(
+    record: CaseParticipant, author: str, projector: str
+) -> bool:
+    """Whether *author*'s status on *record* is the vendor's own or the
+    projecting actor's."""
+    vendor = record.attributed_to
+    return (vendor is not None and same_actor_id(author, vendor)) or (
+        same_actor_id(author, projector)
+    )
+
+
+def _vendor_and_projector_statements(
+    record: CaseParticipant, projector: str
+) -> CaseParticipant:
+    """A copy of *record* holding only the product statuses its vendor or
+    *projector* authored."""
+    return record.model_copy(
+        update={
+            "product_statuses": [
+                status
+                for status in record.product_statuses
+                if _shows_statement(record, status.attributed_to, projector)
+            ]
+        }
+    )
+
+
 @dataclass(frozen=True)
 class ProjectionProfile:
     """The profile one call site cuts a case by for a projection (ADR-0219).
 
     Attributes:
-        name: The versioned name, such as ``public-v1``.  A projection's
+        name: The versioned name, such as ``public-v2``.  A projection's
             identity derives from it, so it changes whenever the profile or a
             renderer changes what a projection holds.
         distribution: The label every document cut by this profile is shared
@@ -144,6 +197,9 @@ class ProjectionProfile:
         ledger_acts: The semantic types whose ledger entries the preview
             keeps, each cut to :data:`SHOWN_ENTRY_FIELDS` and
             :data:`SHOWN_PAYLOAD_KEYS`; ``None`` to omit the ledger.
+        statement_authors: Whose authored product statuses a vendor record
+            shows (:meth:`shown_statements`); the vendor's and the projecting
+            actor's own unless the profile says every author's.
 
     Raises:
         ValueError: When *fields* does not name every case field, so a cut
@@ -154,6 +210,7 @@ class ProjectionProfile:
     distribution: DistributionLabel
     fields: CasePreviewProfile
     ledger_acts: frozenset[str] | None = None
+    statement_authors: StatementAuthors = StatementAuthors.VENDOR_AND_PROJECTOR
 
     def __post_init__(self) -> None:
         unclassified = sorted(
@@ -170,6 +227,28 @@ class ProjectionProfile:
         """What the profile does with the ledger list: omit it, or
         substitute the entries it keeps."""
         return _OP.OMIT if self.ledger_acts is None else _OP.SUBSTITUTE
+
+    def shown_statements(
+        self, case: VulnerabilityCase, projector: str
+    ) -> VulnerabilityCase:
+        """A copy of *case* whose vendor records hold only the authored
+        product statuses this profile shows (:attr:`statement_authors`).
+
+        *projector* is the projecting actor's id.  A record the case holds
+        only by id is left as it is: it shows nothing.  *case* is not
+        changed.
+        """
+        if self.statement_authors is StatementAuthors.EVERY_AUTHOR:
+            return case
+        participants = [
+            (
+                _vendor_and_projector_statements(record, projector)
+                if isinstance(record, CaseParticipant)
+                else record
+            )
+            for record in case.case_participants
+        ]
+        return case.model_copy(update={"case_participants": participants})
 
     def cut_ledger(
         self, ledger: Sequence[CaseLedgerEntry]
@@ -240,6 +319,34 @@ def public_status(case: VulnerabilityCase) -> object:
     return [to_loose(held_current_status(case), PUBLIC_STATUS_FIELDS)]
 
 
+#: The fields of a vendor record the public profile shows: the vendor, by
+#: its actor and name, and its products and the statuses the profile shows
+#: (ADR-0220).  Its roles, statuses, consent rows and removal fact are left
+#: out, as the public profile leaves out the participants.
+PRODUCT_RECORD_FIELDS = (
+    "type_",
+    "id_",
+    "attributed_to",
+    "name",
+    "products",
+    "product_statuses",
+)
+
+
+def product_records(case: VulnerabilityCase) -> object:
+    """Each held VENDOR record of *case* that holds products, cut to
+    :data:`PRODUCT_RECORD_FIELDS`; ``None`` when no record holds any, so the
+    field is left out.  A record held only by id names no products."""
+    records = [
+        to_loose(record, PRODUCT_RECORD_FIELDS)
+        for record in case.case_participants
+        if isinstance(record, CaseParticipant)
+        and CVDRole.VENDOR in record.case_roles
+        and record.products
+    ]
+    return records or None
+
+
 def _substitute(substitution: Substitution) -> PreviewFieldRule:
     """A row a projection may cut any way; it applies *substitution*."""
     return PreviewFieldRule(
@@ -306,37 +413,47 @@ def _profile_rows(
     )
 
 
-#: The profile of the publication pipeline's draft step (ADR-0219).
+#: The profile of the publication pipeline's draft step (ADR-0219).  Its
+#: participants are only the vendor records that hold products, each cut to
+#: its products and the vendor's and the projecting actor's own statuses
+#: (ADR-0220).  ``v2``: products and product statuses render.
 PUBLIC_PROFILE = ProjectionProfile(
-    name="public-v1",
+    name="public-v2",
     distribution=DistributionLabel.CLEAR,
     fields=_profile_rows(
         {
             **{name: _OMIT for name in _JOINED_ONLY},
+            "case_participants": _substitute(product_records),
             "case_statuses": _substitute(public_status),
         }
     ),
+    statement_authors=StatementAuthors.VENDOR_AND_PROJECTOR,
 )
 
 #: The profile of the operator's request for a document to give a party
-#: outside Vultron (ADR-0219).
+#: outside Vultron (ADR-0219).  It shows every author's product statuses
+#: (ADR-0220).  ``v3``: products and product statuses render.
 JOINED_PROFILE = ProjectionProfile(
-    name="joined-v2",
+    name="joined-v3",
     distribution=DistributionLabel.AMBER_STRICT,
     fields=_profile_rows({name: _INCLUDE for name in _JOINED_ONLY}),
     ledger_acts=JOINED_LEDGER_ACTS,
+    statement_authors=StatementAuthors.EVERY_AUTHOR,
 )
 
 
 __all__ = [
     "JOINED_LEDGER_ACTS",
     "JOINED_PROFILE",
+    "PRODUCT_RECORD_FIELDS",
     "PUBLIC_PROFILE",
     "PUBLIC_STATUS_FIELDS",
     "SHOWN_ENTRY_FIELDS",
     "SHOWN_PAYLOAD_KEYS",
     "DistributionLabel",
     "ProjectionProfile",
+    "StatementAuthors",
     "named_id",
+    "product_records",
     "public_status",
 ]

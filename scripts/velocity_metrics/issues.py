@@ -4,6 +4,7 @@ Concerns were resolved."""
 from __future__ import annotations
 
 from collections import defaultdict
+from collections.abc import Callable
 from datetime import UTC, date, datetime, timedelta
 
 import pandas as pd
@@ -181,7 +182,9 @@ def opened_reason(issue: dict) -> str | None:
     return None
 
 
-def _net_issues(issues: list[dict], periods: list[str], key) -> list[dict]:
+def _net_issues(
+    issues: list[dict], periods: list[str], key: Callable[[date], str]
+) -> list[dict]:
     """Per-period net issues: closed minus opened, by reason.
 
     ``closed`` counts completed non-Epic issues that are not excursions.
@@ -230,7 +233,7 @@ def closer_branch(issue: dict) -> str | None:
 
 
 def _concern_resolution(
-    issues: list[dict], periods: list[str], key
+    issues: list[dict], periods: list[str], key: Callable[[date], str]
 ) -> list[dict]:
     """Per-period Concern flow: how many were filed and how each was closed.
 

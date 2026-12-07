@@ -311,7 +311,6 @@ _NOT_COMMIT_CAUSED_EXEMPTIONS: dict[str, str] = {
 #: Port methods outside the ledger port that build a commit-caused act.
 _OTHER_COMMIT_CAUSED = frozenset(
     {
-        "announce_embargo",
         "announce_vulnerability_case",
         "invite_actor_to_full_case",
         "terminate_embargo",
@@ -328,7 +327,7 @@ _NO_CAUSE_EXEMPTIONS: dict[str, str] = {
         "a participant's own ask to end the embargo, made by its trigger"
     ),
     "vultron/core/use_cases/triggers/embargo/terminate.py"
-    "::SvcTerminateEmbargoUseCase._build_tree._build_activity": (
+    "::SvcTerminateEmbargoUseCase._termination_activity": (
         "the actor's own termination, made by its trigger"
     ),
 }
@@ -632,6 +631,6 @@ def test_every_received_request_reader_maps_the_run_key() -> None:
     unmapped = sorted(
         cls.__qualname__
         for cls in readers
-        if cls._domain_port_remappings().get("activity") != "/activity"  # type: ignore[attr-defined]
+        if cls._domain_port_remappings().get("activity") != "/activity"
     )
     assert not unmapped, unmapped

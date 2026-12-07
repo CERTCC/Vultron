@@ -54,6 +54,7 @@ sense the docs actually use.
 *[CP]: Public Awareness (CS message)
 *[CPE]: Common Platform Enumeration
 *[CS]: Case State
+*[CS01]: Committee Specification 01, the OASIS stage of CSAF 2.1 this site follows
 *[CSAF]: Common Security Advisory Framework
 *[CSB]: CVD Case State Behavioral Requirements (spec family)
 *[CSET]: Cyber Security Experimentation and Test

@@ -60,7 +60,9 @@ from vultron.core.models.embargo_event import EmbargoEvent
 from vultron.core.models.embargo_policy import EmbargoPolicy
 from vultron.core.models.embargo_register import RegisterChange
 from vultron.core.models.embargo_termination import EmbargoTermination
+from vultron.core.models.protocols import PersistableModel
 from vultron.core.models.report import VulnerabilityReport
+from vultron.core.ports.datalayer import StorableRecord
 from vultron.core.services.embargo_lifecycle import EmbargoLifecycle
 from vultron.core.states.cs import CS_pxa
 from vultron.core.states.em import EM
@@ -406,7 +408,9 @@ def test_protocol_default_is_not_a_minimum(
     ids=["absent", "another-actors-profile", "not-an-actor"],
 )
 def test_no_inline_profile_for_the_owner_fails_and_creates_nothing(
-    bt_scenario: BTTestScenario, case_obj: VulnerabilityCase, profile: Any
+    bt_scenario: BTTestScenario,
+    case_obj: VulnerabilityCase,
+    profile: str | None,
 ) -> None:
     """Without the CASE_OWNER's own inline profile there is no actor default
     to read, and the node fetches none: it fails before creating anything."""
@@ -792,7 +796,8 @@ def test_a_replay_of_the_same_sender_embargo_is_idempotent(
 
     assert status == Status.SUCCESS
     active = _active_embargo(bt_scenario)
-    assert active is not None and active.id_ == event_id
+    assert active is not None
+    assert active.id_ == event_id
 
 
 @pytest.mark.spec("EP-04-003")
@@ -1394,7 +1399,7 @@ class TestCreationTimeEmbargoCommitsItsEffectsWithIt:
             if any(faulty(obj) for obj in objs):
                 raise VultronError("forced store fault")
 
-        def failing_save(obj: Any) -> None:
+        def failing_save(obj: PersistableModel) -> None:
             check([obj])
             save(obj)
 
@@ -1402,7 +1407,7 @@ class TestCreationTimeEmbargoCommitsItsEffectsWithIt:
             check(objs)
             save_many(objs)
 
-        def failing_create(obj: Any) -> None:
+        def failing_create(obj: StorableRecord | PersistableModel) -> None:
             check([obj])
             create(obj)
 
@@ -1553,7 +1558,7 @@ class TestCreationTimeEmbargoCommitsItsEffectsWithIt:
         save, save_many = dl.save, dl.save_many
         writes: list[list[str]] = []
 
-        def recording_save(obj: Any) -> None:
+        def recording_save(obj: PersistableModel) -> None:
             writes.append([type(obj).__name__])
             save(obj)
 

@@ -350,7 +350,7 @@ fix on the PR head instead. The delta run's carry-forward check reads it.
 | `fix-now` | Anything the agent can just do that is not an "also" excursion — fixed inline, no issue filed (the diff is the record) |
 | `fix-now-file` | An "also" excursion, fixed now and filed so the PR closes it (replaces `fix-now-expand-scope`; size is not a constraint) |
 | `defer-ask` | Second-order work too big to finish now — execute files, presents a measured remainder, and asks; on silence, fixes it now (replaces `new-issue-ask`) |
-| `inversion-halt` | Work that inverts an issue/spec/ADR premise — execute explains and asks if/what to file; on silence, halts the PR |
+| `inversion-halt` | Work that inverts an issue/spec/ADR premise — execute rewrites the premise, builds on it and queues it (`deciding-and-queuing.md` § 4), explains it and asks if/what to file; the PR stays in draft until answered, on silence too |
 
 `new-issue-no-ask` is removed — silent deferral does not exist. See
 `.claude/skills/shared/completeness-doctrine.md` § "Filing Is Not Deferring" and

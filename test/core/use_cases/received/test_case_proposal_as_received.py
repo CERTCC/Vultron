@@ -76,7 +76,7 @@ def _handed_on(evidence: dict[str, Any] | None) -> dict[str, Any]:
 )
 def test_the_proposal_is_handed_on_exactly_as_received(
     evidence: dict[str, Any],
-):
+) -> None:
     """The proposal is another actor's object: the reply embeds the JSON
     it had in the signed Create, never the rendering (ADR-0222)."""
     assert _handed_on(evidence) == _RECEIVED
@@ -94,5 +94,5 @@ def test_the_proposal_is_handed_on_exactly_as_received(
 )
 def test_without_the_received_proposal_the_rendering_is_kept(
     evidence: dict[str, Any] | None,
-):
+) -> None:
     assert _handed_on(evidence) == _RENDERED

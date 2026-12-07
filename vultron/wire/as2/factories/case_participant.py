@@ -23,6 +23,7 @@ Spec: ``specs/activity-factories.yaml`` AF-01-001 through AF-04-003.
 """
 
 from datetime import datetime
+from typing import Any
 
 from vultron.core.models._helpers import _as_id
 from vultron.core.models.status_history import status_history_id
@@ -64,7 +65,7 @@ def add_participant_to_case_activity(
     target: as_VulnerabilityCaseRef,
     *,
     at: datetime,
-    **kwargs,
+    **kwargs: Any,
 ) -> as_Add:
     """Build ``Add(CaseParticipant, target=<case>)``, the record in full.
 
@@ -119,7 +120,7 @@ def update_participant_activity(
     participant: as_CaseParticipant,
     *,
     at: datetime,
-    **kwargs,
+    **kwargs: Any,
 ) -> as_Update:
     """Build an Update(CaseParticipant).
 
@@ -152,7 +153,7 @@ def add_status_to_participant_activity(
     participant: as_CaseParticipantRef,
     *,
     at: datetime,
-    **kwargs,
+    **kwargs: Any,
 ) -> as_Add:
     """Build an Add(ParticipantStatus, target=<participant>/statuses).
 
@@ -195,7 +196,7 @@ def reinstate_participant_activity(
     target: as_VulnerabilityCaseRef,
     *,
     at: datetime,
-    **kwargs,
+    **kwargs: Any,
 ) -> as_Add:
     """Build the Case Owner's reinstatement, ``Add(<Actor>, target=<case>)``.
 
@@ -232,7 +233,7 @@ def remove_participant_activity(
     origin: as_VulnerabilityCaseRef,
     *,
     at: datetime,
-    **kwargs,
+    **kwargs: Any,
 ) -> as_Remove:
     """Build the Case Owner's removal, ``Remove(<Actor>, origin=<case>)``.
 
@@ -271,7 +272,7 @@ def announce_admitted_act_activity(
     case: as_VulnerabilityCaseRef,
     *,
     at: datetime,
-    **kwargs,
+    **kwargs: Any,
 ) -> as_Announce:
     """Build the CASE_MANAGER's ``Announce(<the admitted act>)`` (ADR-0199).
 

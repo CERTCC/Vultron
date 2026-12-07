@@ -330,7 +330,7 @@ def _rule_result(
     if refusal is not None:
         return result(ResultKind.MISPLACED_RULE, reason=refusal)
     if machine_of(move) not in SCORED_MACHINES:
-        return unscored(f"move advice does not score {move} (#6677)")
+        return unscored(f"case advice does not score {move}")
     joined = [v for v in point.verdicts if _joins(rule, v, move)]
     if not joined:
         return result(
@@ -415,8 +415,10 @@ def compare_point(
         move = rule_move(rule, point.position)
         if move is not None:
             claimed.add(move)
-        for proposal in match.proposals or (None,):
-            results.append(_rule_result(rule, point, proposal))
+        results.extend(
+            _rule_result(rule, point, proposal)
+            for proposal in match.proposals or (None,)
+        )
     results.extend(_unclaimed(point, claimed))
     return PointComparison(
         position=point.position,

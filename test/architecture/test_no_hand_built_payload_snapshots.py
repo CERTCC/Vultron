@@ -32,7 +32,10 @@ import ast
 from collections import Counter
 from collections.abc import Iterator
 
-from test.architecture import _corpus
+import pytest
+
+from test.architecture import _corpus, _fact_record
+from test.architecture._fact_record import FileFacts
 
 _CORE = _corpus.REPO_ROOT / "vultron" / "core"
 
@@ -75,21 +78,47 @@ def _activity_literals(
         yield from _activity_literals(child, scope)
 
 
+def _may_build_one(facts: FileFacts) -> bool:
+    """Whether a file can hold an activity-shaped literal: a ``{...}`` one
+    spells both keys as string constants, which the fact record keeps, and
+    a ``dict(...)`` one calls ``dict``.  Only these files are parsed."""
+    return _ACTIVITY_KEYS.issubset(facts.strings) or "dict" in facts.calls
+
+
 def _sites() -> Counter[tuple[str, str]]:
     found: Counter[tuple[str, str]] = Counter()
-    for path, tree in _corpus.all_trees(_CORE):
+    for path, tree in _fact_record.trees_where(_may_build_one, under=_CORE):
         rel = path.relative_to(_corpus.REPO_ROOT).as_posix()
         for qualname, _ in _activity_literals(tree):
             found[(rel, qualname)] += 1
     return found
 
 
-def test_the_scan_reads_core():
-    """Guard against a vacuous pass: the scan parses the core tree."""
-    assert any(True for _ in _corpus.all_trees(_CORE))
+def test_the_scan_reads_core() -> None:
+    """Guard against a vacuous pass: the record holds the core tree, and
+    picks a file of it to parse."""
+    assert any(True for _ in _fact_record.facts_under(_CORE))
+    assert any(True for _ in _fact_record.chosen(_may_build_one, under=_CORE))
 
 
-def test_the_scan_sees_a_literal_inside_a_method():
+@pytest.mark.parametrize(
+    "source",
+    [
+        "x = {'type': 'Leave', 'actor': 'urn:a'}\n",
+        "x = dict(type='Leave', actor='urn:a')\n",
+    ],
+    ids=["literal", "dict-call"],
+)
+def test_the_record_picks_a_file_with_either_shape(source: str) -> None:
+    """Control for the narrowing: both shapes the walk flags are in a file
+    the record picks, and a file with neither is not."""
+    assert _may_build_one(_fact_record.facts_of_source(source, "vultron.core"))
+    assert not _may_build_one(
+        _fact_record.facts_of_source("x = {'type': 'Leave'}\n", "vultron.core")
+    )
+
+
+def test_the_scan_sees_a_literal_inside_a_method() -> None:
     tree = _corpus.parse_inline(
         "class Node:\n"
         "    def update(self):\n"
@@ -98,14 +127,14 @@ def test_the_scan_sees_a_literal_inside_a_method():
     assert [q for q, _ in _activity_literals(tree)] == ["Node.update"]
 
 
-def test_the_scan_sees_a_dict_call():
+def test_the_scan_sees_a_dict_call() -> None:
     tree = _corpus.parse_inline(
         "def build():\n    return dict(type='Leave', actor='urn:a')\n"
     )
     assert [q for q, _ in _activity_literals(tree)] == ["build"]
 
 
-def test_core_builds_no_payload_snapshot_by_hand():
+def test_core_builds_no_payload_snapshot_by_hand() -> None:
     """No activity-shaped dict literal remains under core (VM-08-003)."""
     sites = sorted(f"{path}::{qualname}" for path, qualname in _sites())
     assert not sites, (

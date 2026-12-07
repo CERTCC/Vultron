@@ -30,13 +30,13 @@ from vultron.wire.as2 import factories
 from vultron.wire.as2.factories import VultronActivityConstructionError
 
 
-def test_construction_error_is_vultron_error():
+def test_construction_error_is_vultron_error() -> None:
     """VultronActivityConstructionError must inherit from VultronError (EH-01-002)."""
     assert issubclass(VultronActivityConstructionError, VultronError)
 
 
 @pytest.mark.spec("AF-04-002")
-def test_construction_error_reexported_from_package():
+def test_construction_error_reexported_from_package() -> None:
     """The factories package re-exports the class vultron.errors defines (AF-04-002)."""
     assert (
         VultronActivityConstructionError
@@ -45,17 +45,16 @@ def test_construction_error_reexported_from_package():
     assert "VultronActivityConstructionError" in factories.__all__
 
 
-def test_construction_error_can_be_raised_with_cause():
+def test_construction_error_can_be_raised_with_cause() -> None:
     """VultronActivityConstructionError supports chained __cause__ (AF-04-001)."""
     original = ValueError("bad field")
-    try:
-        raise VultronActivityConstructionError("factory failed") from original  # noqa: TRY301  # ruff-baseline #3353
-    except VultronActivityConstructionError as exc:
-        assert str(exc) == "factory failed"
-        assert exc.__cause__ is original
+    with pytest.raises(VultronActivityConstructionError) as exc_info:
+        raise VultronActivityConstructionError("factory failed") from original
+    assert str(exc_info.value) == "factory failed"
+    assert exc_info.value.__cause__ is original
 
 
-def test_construction_error_is_catchable_as_vultron_error():
+def test_construction_error_is_catchable_as_vultron_error() -> None:
     """VultronActivityConstructionError is catchable as VultronError."""
     with pytest.raises(VultronError):
         raise VultronActivityConstructionError("test")

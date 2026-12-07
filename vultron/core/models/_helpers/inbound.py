@@ -86,7 +86,7 @@ def collapse_duplicate_spellings(
     return {k: v for k, v in data.items() if k not in drops}
 
 
-def strip_annotated(annotation: Any) -> Any:
+def strip_annotated(annotation: object) -> object:
     """Return the bare type under an ``Annotated[...]``, else *annotation*.
 
     The IRI branch of every reference union is ``NonEmptyString``, an
@@ -240,7 +240,9 @@ def absent_times_as_none(
     return data
 
 
-def project_wire_snapshot_to_core(cls: type[BaseModel], data: Any) -> Any:
+def project_wire_snapshot_to_core(
+    cls: type[BaseModel], data: object
+) -> object:
     """Rename a wire-rendered snapshot's camelCase keys to *cls*'s field names.
 
     A ledger ``payloadSnapshot`` embeds objects in AS2 wire shape (camelCase,
@@ -339,7 +341,7 @@ def without_proofs(data: dict[str, Any]) -> dict[str, Any]:
     return unsigned
 
 
-def _without_the_proof_context(context: Any) -> Any:
+def _without_the_proof_context(context: object) -> object:
     """*context* without the data-integrity entry, or ``None`` if empty."""
     entries = context if isinstance(context, list) else [context]
     kept = [entry for entry in entries if entry != DATA_INTEGRITY_CONTEXT]
@@ -361,7 +363,7 @@ def nested_without_proofs(data: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def _without_proofs_in(value: Any) -> Any:
+def _without_proofs_in(value: object) -> object:
     if isinstance(value, dict):
         return without_proofs(value)
     if isinstance(value, list):

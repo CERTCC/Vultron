@@ -27,7 +27,7 @@ import py_trees.behaviour
 
 from vultron.config.actor import ActorConfig
 from vultron.core.behaviors.act_key_scope import with_act_keys
-from vultron.core.behaviors.act_keys import CASE_ID, INVITEE_ID
+from vultron.core.behaviors.act_keys import CASE_ID
 from vultron.core.behaviors.call_out.bundles.actor_resolution import (
     ACTOR_RESOLUTION_DETERMINISTIC,
     ActorResolutionCallOutBundle,
@@ -38,21 +38,22 @@ from vultron.core.behaviors.case.actor_trigger_trees import (
     reject_actor_recommendation_trigger_bt,
     suggest_actor_to_case_trigger_bt,
 )
-from vultron.core.behaviors.case.nodes.suggest_actor.admission import (
-    not_invitable_refusal,
-    removed_participant_refusal,
+from vultron.core.behaviors.case.nodes.invite_trigger_lookups import (
+    FindInviteeReportStatementsNode,
+    RefuseOwnerSuggestionNode,
+    RequireAskableInviteNode,
 )
 from vultron.core.behaviors.sender.send_tree import sender_side_bt
-from vultron.core.participants.role_predicate import has_role
+from vultron.core.behaviors.trigger_lookups import RequireExecutingActorNode
+from vultron.core.behaviors.trigger_role_fork import by_case_manager_role
+from vultron.core.models.report_statements import ReportStatements
 from vultron.core.ports.clock import ClockPort
 from vultron.core.ports.sync_activity import SyncActivityPort
 from vultron.core.ports.wire_render import WireRenderPort
 from vultron.core.use_cases.triggers._base import SvcActivityTriggerBase
-from vultron.core.use_cases.triggers._helpers import (
-    resolve_actor,
-    resolve_case,
+from vultron.core.use_cases.triggers.actor._peers import (
+    SvcNamedPeerTriggerBase,
 )
-from vultron.core.use_cases.triggers.actor._peers import _record_named_peer
 from vultron.core.use_cases.triggers.requests import (
     AcceptActorRecommendationTriggerRequest,
     InviteActorToCaseTriggerRequest,
@@ -60,16 +61,12 @@ from vultron.core.use_cases.triggers.requests import (
     SuggestActorToCaseTriggerRequest,
 )
 from vultron.enums.roles import CVDRole
-from vultron.errors import (
-    VultronInvalidStateTransitionError,
-    VultronValidationError,
-)
-from vultron.primitives import same_actor_id
+from vultron.errors import VultronValidationError
 
 logger = logging.getLogger(__name__)
 
 
-class _SvcRecommendActorBase(SvcActivityTriggerBase):
+class _SvcRecommendActorBase(SvcNamedPeerTriggerBase):
     """Shared preparation of the two ways an actor is named for a case.
 
     A participant's suggestion, ``Offer(Actor)[target=VulnerabilityCase]``
@@ -80,66 +77,41 @@ class _SvcRecommendActorBase(SvcActivityTriggerBase):
     SenderSideBT (PCR-08-001).  Neither executes a tree as the CASE_MANAGER
     (CM-24-011, ADR-0109).
 
+    The named actor is a peer by definition — the whole point is to name an
+    actor the *case* does not yet have — so the tree records it after its
+    lookups (:class:`SvcNamedPeerTriggerBase`).
+
     Subclasses implement :meth:`_prepare`, call
     :meth:`_prepare_recommendation` from it, and build their own tree.
     """
-
-    def __init__(
-        self,
-        dl: object,
-        request: object,
-        trigger_activity: object = None,
-        call_out: ActorResolutionCallOutBundle = ACTOR_RESOLUTION_DETERMINISTIC,
-        wire_render_port: WireRenderPort | None = None,
-        sync_port: SyncActivityPort | None = None,
-        *,
-        clock: ClockPort,
-    ) -> None:
-        super().__init__(
-            dl=dl,  # type: ignore[arg-type]
-            request=request,
-            trigger_activity=trigger_activity,  # type: ignore[arg-type]
-            wire_render_port=wire_render_port,
-            sync_port=sync_port,
-            clock=clock,
-        )
-        self._actor_resolution_call_out = call_out
 
     def _prepare_recommendation(
         self,
         actor_id: str,
         case_id: str,
         recommended_id: str,
-        field: str,
         roles: list[CVDRole] | None,
     ) -> None:
-        """Resolve the requester and case, and record the named peer.
+        """Copy the requester, the case and the named actor.
+
+        The requester and the case are found by lookups at the front of the
+        tree (:meth:`_input_lookups`, BT-25-009); the driving adapter has
+        promoted both references to full ids (ADR-0032).
 
         Args:
             actor_id: The requesting actor, as the request names it.
             case_id: The case, as the request names it.
             recommended_id: The actor being recommended or invited.
-            field: Name of the request field *recommended_id* came from.
             roles: The roles the requester intends for that actor, if any.
         """
-        actor = resolve_actor(actor_id, self._dl)
-        self._actor_id = actor.id_
-        self._case = resolve_case(case_id, self._dl)
-
-        # The named actor is a peer by definition — the whole point is to name
-        # an actor the *case* does not yet have. Under ADR-0073 its record is in
-        # the store of whoever knows it, so demanding one here refused every
-        # genuinely remote candidate.
-        _record_named_peer(
-            self._dl,
-            recommended_id,
-            field,
-            actor.id_,
-            self._actor_resolution_call_out,
-        )
-
+        self._actor_id = actor_id
+        self._case_id = case_id
         self._recommended_id = recommended_id
         self._suggested_roles = [r.value for r in roles] if roles else None
+
+    def _input_lookups(self) -> list[py_trees.behaviour.Behaviour]:
+        """The requester, then the case (BT-25-009)."""
+        return self._case_trigger_lookups()
 
 
 class SvcSuggestActorToCaseUseCase(_SvcRecommendActorBase):
@@ -150,32 +122,35 @@ class SvcSuggestActorToCaseUseCase(_SvcRecommendActorBase):
     its own Invite (:class:`SvcInviteActorToCaseUseCase`, CM-17-007).
     """
 
+    _peer_field = "suggested_actor_id"
+
     def _prepare(self) -> None:
         request = cast(SuggestActorToCaseTriggerRequest, self._request)
         self._prepare_recommendation(
             request.actor_id,
             request.case_id,
             request.suggested_actor_id,
-            "suggested_actor_id",
             request.roles,
         )
-        # The Case Owner decides; it does not suggest.  The CASE_MANAGER
-        # refuses its Offer(Actor), so it is not sent (CM-17-007, ADR-0199).
-        if has_role(
-            self._actor_id, self._case.id_, CVDRole.CASE_OWNER, self._dl
-        ):
-            raise VultronValidationError(
-                f"'{self._actor_id}' is the Case Owner of case"
-                f" '{self._case.id_}': it invites an actor with"
-                " invite-actor-to-case, its own Invite, not a suggestion"
-                " (CM-17-007, ADR-0199)"
-            )
+
+    def _input_lookups(self) -> list[py_trees.behaviour.Behaviour]:
+        """The requester and the case, then refuse the Case Owner.
+
+        The Case Owner decides; it does not suggest.  The CASE_MANAGER
+        refuses its Offer(Actor), so it is not sent (CM-17-007, ADR-0199).
+        """
+        return [
+            *super()._input_lookups(),
+            self._seeded_with_case(
+                RefuseOwnerSuggestionNode(self._result_out)
+            ),
+        ]
 
     def _build_tree(self) -> py_trees.behaviour.Behaviour:
         def _build_activities(case_manager_id: str) -> list[str]:
             activity_id, activity_dict = self._factory.suggest_actor_to_case(
                 recommended_id=self._recommended_id,
-                case_id=self._case.id_,
+                case_id=self._case_id,
                 actor=self._actor_id,
                 to=[case_manager_id],
                 roles=self._suggested_roles,
@@ -185,7 +160,7 @@ class SvcSuggestActorToCaseUseCase(_SvcRecommendActorBase):
             return [activity_id]
 
         return suggest_actor_to_case_trigger_bt(
-            case_id=self._case.id_,
+            case_id=self._case_id,
             activity_builder=_build_activities,
         )
 
@@ -194,7 +169,7 @@ class SvcSuggestActorToCaseUseCase(_SvcRecommendActorBase):
             "Actor '%s' suggested actor '%s' for case '%s'",
             self._actor_id,
             self._recommended_id,
-            self._case.id_,
+            self._case_id,
         )
 
 
@@ -224,7 +199,13 @@ class SvcInviteActorToCaseUseCase(_SvcRecommendActorBase):
     or is at ``RM.CLOSED`` (CM-11-043, ADR-0085).  The CASE_MANAGER refuses
     the same Invite for
     the same reasons, for an Invite that arrives from elsewhere.
+
+    Its one tree finds the store's facts with lookups at its front, and
+    forks on the CASE_MANAGER role inside it, so it reads no store before
+    the run whichever actor runs it (BT-25-009).
     """
+
+    _peer_field = "invitee_id"
 
     def __init__(
         self,
@@ -257,90 +238,108 @@ class SvcInviteActorToCaseUseCase(_SvcRecommendActorBase):
             request.actor_id,
             request.case_id,
             request.invitee_id,
-            "invitee_id",
             request.roles,
         )
-        self._refuse_unaskable_invite()
-        self._is_case_manager = has_role(
-            self._actor_id, self._case.id_, CVDRole.CASE_MANAGER, self._dl
-        )
-
-    def _refuse_unaskable_invite(self) -> None:
-        """Refuse an Invite the CASE_MANAGER would refuse, before it is sent.
-
-        Raises:
-            VultronValidationError: The requester is not the Case Owner, or
-                the Invite names no role, or names the Owner or the case's
-                CASE_MANAGER as the invitee.
-            VultronInvalidStateTransitionError: The invitee was removed
-                (CM-31-013), has joined the case, or is at ``RM.CLOSED``,
-                which has no rejoin.
-        """
-        invitee_id = self._recommended_id
-        case_id = self._case.id_
-        if not has_role(self._actor_id, case_id, CVDRole.CASE_OWNER, self._dl):
-            raise VultronValidationError(
-                f"'{self._actor_id}' does not hold CASE_OWNER in case"
-                f" '{case_id}': only the Case Owner invites; a participant"
-                " suggests an actor with suggest-actor-to-case (CM-17-007,"
-                " CM-16-001)"
-            )
+        # Refused from the request alone: an Invite with no role (CM-11-019,
+        # CM-11-050).  What the store refuses it for is a lookup's to judge
+        # (:meth:`_input_lookups`, BT-25-009).
         if not self._suggested_roles:
             raise VultronValidationError(
-                f"the Invite of '{invitee_id}' to case '{case_id}' names no"
-                " role; the Case Owner names at least one (CM-11-019,"
-                " CM-11-050)"
+                f"the Invite of '{self._recommended_id}' to case"
+                f" '{self._case_id}' names no role; the Case Owner names at"
+                " least one (CM-11-019, CM-11-050)"
             )
-        if same_actor_id(invitee_id, self._actor_id) or has_role(
-            invitee_id, case_id, CVDRole.CASE_MANAGER, self._dl
-        ):
-            raise VultronValidationError(
-                f"'{invitee_id}' is the Case Owner or the CASE_MANAGER of"
-                f" case '{case_id}' and is sent no stub Invite (CM-17-015)"
-            )
-        refusal = removed_participant_refusal(
-            self._dl, self._case, invitee_id, case_id
-        ) or not_invitable_refusal(self._dl, self._case, invitee_id)
-        if refusal is not None:
-            raise VultronInvalidStateTransitionError(refusal)
+        # Set by the arm that asks the CASE_MANAGER, when it builds the
+        # Owner's Invite; the CASE_MANAGER's own arm sends the stub itself.
+        self._asked_case_manager = False
+
+    def _input_lookups(self) -> list[py_trees.behaviour.Behaviour]:
+        """The requester and the case, then what the store refuses, then
+        what the original report states about the invitee.
+
+        Refused before anything is queued (TRIG-03, RSH-09), ahead of the
+        case's clock decisions: an Invite the CASE_MANAGER would refuse
+        (:class:`RequireAskableInviteNode`), or whose report statements it
+        would refuse (:class:`FindInviteeReportStatementsNode`, ADR-0220).
+        """
+        return [
+            *super()._input_lookups(),
+            self._seeded_with_case(RequireAskableInviteNode(self._result_out)),
+            self._seeded_with_case(
+                FindInviteeReportStatementsNode(self._result_out)
+            ),
+        ]
+
+    def _report_statements(self) -> ReportStatements | None:
+        """The statements the lookup found, or ``None`` when none ride."""
+        found = self._result_out.get(
+            FindInviteeReportStatementsNode.RESULT_KEY
+        )
+        return found if isinstance(found, ReportStatements) else None
 
     def _build_tree(self) -> py_trees.behaviour.Behaviour:
+        """One tree whichever actor runs it: the role fork picks the arm.
+
+        An Owner that holds the CASE_MANAGER role sends the stub Invite
+        itself; any other Owner sends the CASE_MANAGER its own Invite
+        (CM-17-007, CM-17-017, CM-24-021, BT-25-009).
+        """
         roles = list(self._suggested_roles or [])
-        if self._is_case_manager:
-            return with_act_keys(
-                case_manager_invite_actor_trigger_bt(
-                    offered_roles=roles,
-                    actor_config=self._actor_config,
-                    captured=self._captured,
-                ),
-                {CASE_ID: self._case.id_, INVITEE_ID: self._recommended_id},
-            )
 
         def _build_activities(case_manager_id: str) -> list[str]:
+            self._asked_case_manager = True
+            # The case is read by the port when it builds the preview, at
+            # the act's tick, not before the run (BT-25-009).
             activity_id, activity_blob = self._factory.invite_actor_to_case(
                 invitee_id=self._recommended_id,
-                case_id=self._case.id_,
+                case_id=self._case_id,
                 actor=self._actor_id,
                 to=[case_manager_id],
                 roles=roles,
-                case=self._case,
+                report_statements=self._report_statements(),
                 at=self._at,
             )
             self._captured["activity"] = json.loads(activity_blob)
             return [activity_id]
 
-        return sender_side_bt(
-            case_id=self._case.id_, activity_builder=_build_activities
+        return py_trees.composites.Sequence(
+            name="InviteActorToCaseByRoleTriggerBT",
+            memory=False,
+            children=by_case_manager_role(
+                "InviteActorToCase",
+                self._case_id,
+                as_case_manager=[
+                    # ``/invitee_id`` is the runner's seed and
+                    # ``/report_statements`` the lookup's; the case is seeded
+                    # for this subtree.
+                    with_act_keys(
+                        case_manager_invite_actor_trigger_bt(
+                            offered_roles=roles,
+                            actor_config=self._actor_config,
+                            captured=self._captured,
+                        ),
+                        {CASE_ID: self._case_id},
+                    )
+                ],
+                otherwise=[
+                    sender_side_bt(
+                        case_id=self._case_id,
+                        activity_builder=_build_activities,
+                    )
+                ],
+                otherwise_suffix="SendToCaseManager",
+                as_one_act=False,
+            ),
         )
 
     def _handle_result(self) -> None:
-        if self._is_case_manager:
+        if not self._asked_case_manager:
             logger.info(
                 "Actor '%s', the CASE_MANAGER, invited actor '%s' to case"
                 " '%s'",
                 self._actor_id,
                 self._recommended_id,
-                self._case.id_,
+                self._case_id,
             )
             return
         logger.info(
@@ -348,7 +347,7 @@ class SvcInviteActorToCaseUseCase(_SvcRecommendActorBase):
             " case '%s'",
             self._actor_id,
             self._recommended_id,
-            self._case.id_,
+            self._case_id,
         )
 
 
@@ -369,10 +368,13 @@ class _SvcActorRecommendationAnswerBase(SvcActivityTriggerBase):
             | RejectActorRecommendationTriggerRequest,
             self._request,
         )
-        actor = resolve_actor(request.actor_id, self._dl)
-        self._actor_id = actor.id_
+        self._actor_id = request.actor_id
         self._cp_offer_id = request.cp_offer_id
         self._case_actor_id = request.case_actor_id
+
+    def _input_lookups(self) -> list[py_trees.behaviour.Behaviour]:
+        """The Case Owner answering (BT-25-009)."""
+        return [RequireExecutingActorNode(self._result_out)]
 
     def _handle_result(self) -> None:
         logger.info(

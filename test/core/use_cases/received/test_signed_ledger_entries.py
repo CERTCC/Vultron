@@ -22,6 +22,7 @@ the owner's inbox, served by a real app.
 """
 
 import json
+from collections.abc import Callable
 from typing import Any, cast
 
 import pytest
@@ -100,7 +101,7 @@ def _owner_note_entries(net: LedgerNetwork) -> list[Any]:
 
 
 @pytest.mark.spec("SIG-01-001")
-def test_a_sent_activity_carries_its_authors_proof():
+def test_a_sent_activity_carries_its_authors_proof() -> None:
     net = LedgerNetwork(CASE_ID)
 
     body = _owner_note(net, "https://example.org/notes/signed-1")
@@ -110,7 +111,7 @@ def test_a_sent_activity_carries_its_authors_proof():
 
 
 @pytest.mark.spec("SIG-01-001")
-def test_a_ledger_announce_carries_the_case_managers_proof():
+def test_a_ledger_announce_carries_the_case_managers_proof() -> None:
     net = LedgerNetwork(CASE_ID)
     body = _owner_note(net, "https://example.org/notes/signed-2")
     _commit(net, body)
@@ -126,7 +127,7 @@ def test_a_ledger_announce_carries_the_case_managers_proof():
 
 
 @pytest.mark.spec("SIG-01-002")
-def test_a_sent_proof_names_the_cryptosuite_and_the_authors_key():
+def test_a_sent_proof_names_the_cryptosuite_and_the_authors_key() -> None:
     net = LedgerNetwork(CASE_ID)
 
     proof = _owner_note(net, "https://example.org/notes/signed-3").get("proof")
@@ -140,7 +141,7 @@ def test_a_sent_proof_names_the_cryptosuite_and_the_authors_key():
 
 
 @pytest.mark.spec("SIG-01-001")
-def test_a_sent_proof_verifies_by_the_authors_published_key():
+def test_a_sent_proof_verifies_by_the_authors_published_key() -> None:
     net = LedgerNetwork(CASE_ID)
 
     body = _owner_note(net, "https://example.org/notes/signed-6")
@@ -150,7 +151,9 @@ def test_a_sent_proof_verifies_by_the_authors_published_key():
 
 
 @pytest.mark.spec("SIG-01-001")
-def test_a_ledger_announce_verifies_by_the_case_managers_published_key():
+def test_a_ledger_announce_verifies_by_the_case_managers_published_key() -> (
+    None
+):
     net = LedgerNetwork(CASE_ID)
     body = _owner_note(net, "https://example.org/notes/signed-7")
     _commit(net, body)
@@ -160,7 +163,7 @@ def test_a_ledger_announce_verifies_by_the_case_managers_published_key():
 
 @pytest.mark.spec("SIG-04-001")
 @pytest.mark.spec("VM-08-003")
-def test_a_ledger_snapshot_keeps_the_senders_proof():
+def test_a_ledger_snapshot_keeps_the_senders_proof() -> None:
     """The relayed snapshot is the sender's sealed body, proof unchanged."""
     net = LedgerNetwork(CASE_ID)
     body = _owner_note(net, "https://example.org/notes/signed-4")
@@ -173,7 +176,7 @@ def test_a_ledger_snapshot_keeps_the_senders_proof():
 
 
 @pytest.mark.spec("SIG-04-001")
-def test_a_snapshots_proof_survives_the_stores_rekeying():
+def test_a_snapshots_proof_survives_the_stores_rekeying() -> None:
     """A stored entry, read back after a restart, keeps a proof that verifies.
 
     The store rewrites ``id_``/``type_``/``context_`` keys at every nesting
@@ -212,7 +215,7 @@ _OWNER_INBOX = "/api/v2/actors/owner/inbox/"
 
 
 @pytest.mark.spec("SIG-04-002")
-def test_a_replica_admits_an_entry_whose_proofs_both_verify():
+def test_a_replica_admits_an_entry_whose_proofs_both_verify() -> None:
     """The control: the CASE_MANAGER's relay of the owner's note passes."""
     net = LedgerNetwork(CASE_ID)
     body = _owner_note(net, "https://example.org/notes/signed-4")
@@ -246,8 +249,8 @@ def _drop_entry_proof(announce: dict[str, Any]) -> None:
     ids=["author-proof-missing", "snapshot-altered"],
 )
 def test_a_replica_refuses_an_entry_whose_author_proof_fails(
-    alter: Any,
-):
+    alter: Callable[[dict[str, Any]], None],
+) -> None:
     net = LedgerNetwork(CASE_ID)
     body = _owner_note(net, "https://example.org/notes/signed-5")
     _commit(net, body)
@@ -261,5 +264,6 @@ def test_a_replica_refuses_an_entry_whose_author_proof_fails(
 
     assert status_code == 422, refusal
     assert "ProofVerificationError" in refusal
-    assert "payloadSnapshot" in refusal and OWNER in refusal, refusal
+    assert "payloadSnapshot" in refusal, refusal
+    assert OWNER in refusal, refusal
     assert _owner_note_entries(net) == []

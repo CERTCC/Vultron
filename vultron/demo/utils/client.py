@@ -141,7 +141,7 @@ class DataLayerClient(BaseModel):
         segment = parse_id(actor)["object_id"]
         return f"/actors/{segment}/datalayer/{key}"
 
-    def call(self, method: HTTPMethod, path: str, **kwargs: Any) -> Any:
+    def call(self, method: HTTPMethod, path: str, **kwargs: Any) -> object:
         """Make an HTTP request to the DataLayer API.
 
         Args:

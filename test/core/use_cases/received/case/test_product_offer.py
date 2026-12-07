@@ -22,6 +22,7 @@ product check refuses it (CM-36-006), admits it at once when the deployment
 says so, or holds it for its own decision (CM-34-010).
 """
 
+import json
 from typing import Any
 
 import pytest
@@ -57,19 +58,30 @@ from test.support.received import received_event
 from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.core.behaviors.call_out.bundles.case_content_offer import (
     CASE_CONTENT_OFFER_AUTO_ADMIT,
+    CaseContentOfferCallOutBundle,
 )
 from vultron.core.models.case_participant import CaseParticipant
 from vultron.core.models.product import Product
-from vultron.core.models.use_case_result import HandlerDisposition
+from vultron.core.models.reported_version_range import (
+    RewrittenVersionRange,
+    UnparsedVersionRange,
+)
+from vultron.core.models.use_case_result import (
+    HandlerDisposition,
+    HandlerResult,
+)
 from vultron.core.services.case_products import held_product
 from vultron.core.use_cases.received.case import (
     OfferProductToParticipantReceivedUseCase,
     OfferProductUpdateReceivedUseCase,
 )
+from vultron.wire.as2.errors import VultronParseValidationError
 from vultron.wire.as2.factories import (
     offer_product_to_participant_activity,
     offer_product_update_activity,
 )
+from vultron.wire.as2.parser import parse_activity
+from vultron.wire.as2.vocab.base.objects.activities.transitive import as_Offer
 
 _ADD = "offer_product_to_participant"
 _UPDATE = "offer_product_update"
@@ -86,7 +98,7 @@ def _add_offer(
     record_id: str = VENDOR_RECORD,
     sender: str = OFFERER_ID,
     offer_id: str = f"{CASE_ID}/offers/product",
-) -> Any:
+) -> as_Offer:
     return offer_product_to_participant_activity(
         offered,
         record_id,
@@ -98,7 +110,7 @@ def _add_offer(
     )
 
 
-def _update_offer(update: Product, sender: str = OFFERER_ID) -> Any:
+def _update_offer(update: Product, sender: str = OFFERER_ID) -> as_Offer:
     return offer_product_update_activity(
         update,
         CASE_ID,
@@ -109,7 +121,11 @@ def _update_offer(update: Product, sender: str = OFFERER_ID) -> Any:
     )
 
 
-def _deliver(dl: SqliteDataLayer, offer: Any, call_out: Any = None) -> Any:
+def _deliver(
+    dl: SqliteDataLayer,
+    offer: as_Offer,
+    call_out: CaseContentOfferCallOutBundle | None = None,
+) -> HandlerResult:
     event = received_event(offer, receiving_actor_id=dl.actor_id, at=dl)
     use_case: Any = (
         OfferProductUpdateReceivedUseCase
@@ -130,7 +146,7 @@ def _answer_types(dl: SqliteDataLayer) -> list[str]:
 
 
 @pytest.mark.spec("CM-36-005", "CM-34-010")
-def test_a_product_offer_is_recorded_and_held_unanswered():
+def test_a_product_offer_is_recorded_and_held_unanswered() -> None:
     dl = product_store()
 
     result = _deliver(dl, _add_offer(product()))
@@ -142,7 +158,9 @@ def test_a_product_offer_is_recorded_and_held_unanswered():
 
 
 @pytest.mark.spec("CM-36-005", "CM-36-001", "CLP-07-021", "CM-34-005")
-def test_an_admitted_product_joins_its_vendor_record_after_the_answer():
+def test_an_admitted_product_joins_its_vendor_record_after_the_answer() -> (
+    None
+):
     dl = product_store()
     offer = _add_offer(product())
     _deliver(dl, offer)
@@ -164,7 +182,7 @@ def test_an_admitted_product_joins_its_vendor_record_after_the_answer():
 
 
 @pytest.mark.spec("CM-34-010")
-def test_a_deployment_may_admit_a_product_offer_at_once():
+def test_a_deployment_may_admit_a_product_offer_at_once() -> None:
     dl = product_store()
 
     _deliver(dl, _add_offer(product()), call_out=CASE_CONTENT_OFFER_AUTO_ADMIT)
@@ -179,7 +197,9 @@ def test_a_deployment_may_admit_a_product_offer_at_once():
     [OFFERER_RECORD, f"{CASE_ID}/participants/unknown"],
     ids=["not-a-vendor", "not-a-record"],
 )
-def test_a_product_for_a_record_that_is_not_a_vendors_is_declined(record_id):
+def test_a_product_for_a_record_that_is_not_a_vendors_is_declined(
+    record_id: str,
+) -> None:
     dl = product_store()
 
     _deliver(dl, _add_offer(product(), record_id=record_id))
@@ -190,8 +210,85 @@ def test_a_product_for_a_record_that_is_not_a_vendors_is_declined(record_id):
     assert _record(dl, OFFERER_RECORD).products == []
 
 
+_RANGED = "vers:npm/>=2.0.0|<3.0.0"
+
+
+@pytest.mark.spec("CM-36-008")
+@pytest.mark.parametrize(
+    ("valid", "invalid", "field"),
+    [
+        (HELD_PURL, "pkg:maven/@1.3.4", "purls[0]"),
+        (_RANGED, "vers:npm/<3.0.0|>=2.0.0", "branches"),
+    ],
+    ids=["invalid-purl", "non-canonical-vers"],
+)
+def test_a_received_product_offer_with_an_invalid_identifier_is_refused(
+    valid: str, invalid: str, field: str
+) -> None:
+    """The CASE_MANAGER's inbox parse refuses the offer, naming the field
+    and the CSAF test, as it refuses a product with a vendor branch: no
+    product with the identifier is ever built (ADR-0032)."""
+    offered = product(
+        branches=[
+            {"category": "product_name", "name": "Widget"},
+            {"category": "product_version_range", "name": _RANGED},
+        ]
+    )
+    wire = json.dumps(
+        _add_offer(offered).model_dump(
+            mode="json", by_alias=True, exclude_none=True
+        )
+    )
+    parse_activity(json.loads(wire))  # the valid offer parses
+
+    with pytest.raises(VultronParseValidationError) as raised:
+        parse_activity(json.loads(wire.replace(valid, invalid)))
+
+    assert field in str(raised.value)
+    assert invalid in str(raised.value)
+
+
+@pytest.mark.spec("CM-36-009")
+def test_a_product_offer_stating_a_reported_range_is_declined() -> None:
+    """A range marked as read from a report is the CSAF reader's, never a
+    vendor's own statement, so the CASE_MANAGER declines the offer."""
+    dl = product_store()
+    offered = product(
+        branches=[
+            {"category": "product_name", "name": "Widget"},
+            UnparsedVersionRange(name="vers:npm/>=one"),
+        ]
+    )
+
+    _deliver(dl, _add_offer(offered))
+
+    assert semantic_types(dl) == [_ADD, "reject_product_offer"]
+    assert "CM-36-009" in answers(dl)[0]["summary"]
+    assert _record(dl, VENDOR_RECORD).products == []
+
+
+@pytest.mark.spec("CM-36-009")
+def test_a_product_update_stating_a_reported_range_is_declined() -> None:
+    dl = product_store()
+    hold_product(dl, VENDOR_RECORD, product())
+    update = product(
+        name="Widget 2.1",
+        branches=[
+            RewrittenVersionRange(
+                name="vers:npm/>=1.0.0|<2.0.0",
+                as_written="vers:npm/<2.0.0|>=1.0.0",
+            )
+        ],
+    )
+
+    _deliver(dl, _update_offer(update))
+
+    assert semantic_types(dl) == [_UPDATE, "reject_product_update_offer"]
+    assert "CM-36-009" in answers(dl)[0]["summary"]
+
+
 @pytest.mark.spec("CM-34-009", "CM-36-005")
-def test_a_product_offer_from_a_stranger_is_refused_unanswered():
+def test_a_product_offer_from_a_stranger_is_refused_unanswered() -> None:
     dl = product_store()
 
     result = _deliver(dl, _add_offer(product(), sender=STRANGER_ID))
@@ -202,7 +299,9 @@ def test_a_product_offer_from_a_stranger_is_refused_unanswered():
 
 
 @pytest.mark.spec("CM-34-004")
-def test_the_offerers_second_offer_of_its_admitted_product_is_skipped():
+def test_the_offerers_second_offer_of_its_admitted_product_is_skipped() -> (
+    None
+):
     """It was answered the first time, so this one records nothing."""
     dl = product_store()
     first = _add_offer(product())
@@ -218,7 +317,7 @@ def test_the_offerers_second_offer_of_its_admitted_product_is_skipped():
     assert semantic_types(dl) == recorded
 
 
-def test_another_senders_offer_of_a_held_product_is_declined():
+def test_another_senders_offer_of_a_held_product_is_declined() -> None:
     dl = product_store()
     hold_product(dl, VENDOR_RECORD, product())
 
@@ -243,7 +342,9 @@ def _hold_both_parts(dl: SqliteDataLayer) -> None:
 
 
 @pytest.mark.spec("CM-36-004")
-def test_a_combined_product_of_two_vendors_lands_on_the_beginning_vendor():
+def test_a_combined_product_of_two_vendors_lands_on_the_beginning_vendor() -> (
+    None
+):
     dl = product_store()
     _hold_both_parts(dl)
     offer = _add_offer(combined_product())
@@ -259,7 +360,7 @@ def test_a_combined_product_of_two_vendors_lands_on_the_beginning_vendor():
 
 
 @pytest.mark.spec("CM-36-004")
-def test_a_combined_product_on_another_vendors_record_is_declined():
+def test_a_combined_product_on_another_vendors_record_is_declined() -> None:
     dl = product_store()
     _hold_both_parts(dl)
 
@@ -270,7 +371,7 @@ def test_a_combined_product_on_another_vendors_record_is_declined():
 
 
 @pytest.mark.spec("CM-36-006")
-def test_a_combined_product_naming_an_unheld_product_is_declined():
+def test_a_combined_product_naming_an_unheld_product_is_declined() -> None:
     dl = product_store()
     hold_product(dl, VENDOR_RECORD, product())
 
@@ -296,7 +397,7 @@ def _update(**fields: Any) -> Product:
 
 
 @pytest.mark.spec("CM-36-007", "CM-36-005", "CM-34-005")
-def test_an_admitted_update_replaces_the_name_and_merges_the_helpers():
+def test_an_admitted_update_replaces_the_name_and_merges_the_helpers() -> None:
     dl = product_store()
     hold_product(dl, VENDOR_RECORD, product())
     offer = _update_offer(
@@ -317,13 +418,14 @@ def test_an_admitted_update_replaces_the_name_and_merges_the_helpers():
     held = _record(dl, VENDOR_RECORD).products[0]
     assert held.name == "Widget 2.1.0"
     helper = held.product_identification_helper
-    assert helper is not None and helper.purls is not None
+    assert helper is not None
+    assert helper.purls is not None
     assert [str(p.root) for p in helper.purls] == [HELD_PURL, NEW_PURL]
     assert entries(dl)[-1].payload_snapshot["object"]["name"] == "Widget 2.1.0"
 
 
 @pytest.mark.spec("CM-36-006", "CM-34-006")
-def test_an_update_of_a_product_the_case_does_not_hold_is_declined():
+def test_an_update_of_a_product_the_case_does_not_hold_is_declined() -> None:
     dl = product_store()
 
     _deliver(dl, _update_offer(_update(name="Widget 3")))
@@ -332,7 +434,7 @@ def test_an_update_of_a_product_the_case_does_not_hold_is_declined():
     assert "does not hold" in answers(dl)[0]["summary"]
 
 
-def test_an_update_that_changes_nothing_is_declined():
+def test_an_update_that_changes_nothing_is_declined() -> None:
     dl = product_store()
     hold_product(dl, VENDOR_RECORD, product())
 
@@ -346,7 +448,7 @@ def test_an_update_that_changes_nothing_is_declined():
     assert semantic_types(dl) == [_UPDATE, "reject_product_update_offer"]
 
 
-def test_a_held_product_reads_back_through_the_case():
+def test_a_held_product_reads_back_through_the_case() -> None:
     dl = product_store()
     hold_product(dl, VENDOR_RECORD, product())
     case = dl.read_case(CASE_ID)
@@ -354,7 +456,8 @@ def test_a_held_product_reads_back_through_the_case():
 
     held = held_product(dl, case, PRODUCT_ID)
 
-    assert held is not None and held.name == "Widget 2.1"
+    assert held is not None
+    assert held.name == "Widget 2.1"
 
 
 # ---------------------------------------------------------------------------
@@ -382,7 +485,7 @@ def _combined_update(**fields: Any) -> Product:
 
 
 @pytest.mark.spec("CM-36-004", "CM-36-007")
-def test_an_admitted_update_replaces_a_combined_products_steps():
+def test_an_admitted_update_replaces_a_combined_products_steps() -> None:
     dl = product_store()
     _hold_combined(dl)
     offer = _update_offer(
@@ -405,7 +508,9 @@ def test_an_admitted_update_replaces_a_combined_products_steps():
 
 
 @pytest.mark.spec("CM-36-006", "CM-36-003")
-def test_an_update_giving_a_combined_product_a_branch_path_is_declined():
+def test_an_update_giving_a_combined_product_a_branch_path_is_declined() -> (
+    None
+):
     """The revision would be invalid, so the sender is answered with a
     Reject rather than the run failing (CM-34-004)."""
     dl = product_store()
@@ -426,7 +531,9 @@ def test_an_update_giving_a_combined_product_a_branch_path_is_declined():
 
 
 @pytest.mark.spec("CM-36-004")
-def test_an_update_moving_a_combinations_beginning_vendor_is_declined():
+def test_an_update_moving_a_combinations_beginning_vendor_is_declined() -> (
+    None
+):
     """A combination stays on its beginning product's vendor's record, so a
     new beginning product of another vendor is declined."""
     dl = product_store()
@@ -452,7 +559,7 @@ def test_an_update_moving_a_combinations_beginning_vendor_is_declined():
 
 
 @pytest.mark.spec("CM-36-006")
-def test_an_update_naming_an_unheld_product_is_declined():
+def test_an_update_naming_an_unheld_product_is_declined() -> None:
     dl = product_store()
     _hold_combined(dl)
 
@@ -480,7 +587,9 @@ def test_an_update_naming_an_unheld_product_is_declined():
 
 
 @pytest.mark.spec("CM-36-004", "CM-36-006")
-def test_an_update_combining_a_product_through_its_own_combination_is_declined():
+def test_an_update_combining_a_product_through_its_own_combination_is_declined() -> (
+    None
+):
     """A second combination on the widget's vendor names the first, so a
     first that names the second would name itself through it; a product
     naming itself directly is no valid product at all."""

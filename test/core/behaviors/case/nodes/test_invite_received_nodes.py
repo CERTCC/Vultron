@@ -33,6 +33,7 @@ import pytest
 
 from test.core.behaviors.bt_harness import BTTestScenario
 from test.support.act_clock import ACT_AT, no_clock
+from vultron.core.behaviors.bridge import BTExecutionResult
 from vultron.core.behaviors.case.nodes.invite_received import (
     FixInviteTrustAnchorNode,
     RecordInviteTrustAnchorNode,
@@ -93,7 +94,9 @@ def _anchor_node(
     )
 
 
-def _accept(scenario: BTTestScenario, case_actor_id: str = CASE_ACTOR_ID):
+def _accept(
+    scenario: BTTestScenario, case_actor_id: str = CASE_ACTOR_ID
+) -> BTExecutionResult:
     """The invitee accepts *case_actor_id*'s first Invite."""
     return scenario.run(
         FixInviteTrustAnchorNode(invite_id=_invite_id(case_actor_id))
@@ -104,7 +107,7 @@ def _accept(scenario: BTTestScenario, case_actor_id: str = CASE_ACTOR_ID):
 class TestRecordInviteTrustAnchorNodeAC1:
     """AC-1: invitee_id must equal the receiving actor."""
 
-    def test_ac1_invitee_matches_receiver_writes_anchor(self):
+    def test_ac1_invitee_matches_receiver_writes_anchor(self) -> None:
         """When invitee == receiving actor the anchor is written (happy path)."""
         scenario = BTTestScenario(actor_id=INVITEE_ID)
         result = scenario.run(_anchor_node(invitee_id=INVITEE_ID))
@@ -114,7 +117,7 @@ class TestRecordInviteTrustAnchorNodeAC1:
         assert record.case_actor_id == CASE_ACTOR_ID
 
     @pytest.mark.spec("CS-13-002")
-    def test_a_new_anchor_is_queued_at_the_acts_instant(self):
+    def test_a_new_anchor_is_queued_at_the_acts_instant(self) -> None:
         """``queued_at`` is the act's instant, read from no clock (ADR-0176)."""
         scenario = BTTestScenario(actor_id=INVITEE_ID)
         with no_clock():
@@ -126,7 +129,7 @@ class TestRecordInviteTrustAnchorNodeAC1:
         assert isinstance(record, VultronPendingCaseInbox)
         assert record.queued_at == ACT_AT
 
-    def test_ac1_invitee_differs_from_receiver_returns_failure(self):
+    def test_ac1_invitee_differs_from_receiver_returns_failure(self) -> None:
         """When invitee != receiving actor the node returns FAILURE, no record."""
         different_receiver = "https://example.org/actors/vendor"
         # The node is parameterised with INVITEE_ID but runs as different_receiver.
@@ -137,7 +140,7 @@ class TestRecordInviteTrustAnchorNodeAC1:
             scenario.dl.read(VultronPendingCaseInbox.build_id(CASE_ID)) is None
         )
 
-    def test_ac1_failure_is_not_an_internal_error(self):
+    def test_ac1_failure_is_not_an_internal_error(self) -> None:
         """The misaddressed-invitee FAILURE is a protocol outcome, not a wiring error."""
         different_receiver = "https://example.org/actors/vendor"
         scenario = BTTestScenario(actor_id=different_receiver)
@@ -145,7 +148,9 @@ class TestRecordInviteTrustAnchorNodeAC1:
         assert result.internal_error is False
 
     @pytest.mark.spec("SL-03-003")
-    def test_ac1_failure_logs_its_fact_at_debug(self, caplog):
+    def test_ac1_failure_logs_its_fact_at_debug(
+        self, caplog: pytest.LogCaptureFixture
+    ) -> None:
         """A misaddressed Invite is a DEBUG fact naming the invitee
         (PCR-03-007); the received runner logs the refusal."""
         different_receiver = "https://example.org/actors/vendor"
@@ -161,7 +166,7 @@ class TestRecordInviteTrustAnchorNodeAC1:
         ]
         assert facts, "Expected a DEBUG line naming the mismatched invitee id"
 
-    def test_ac1_failure_no_record_written(self):
+    def test_ac1_failure_no_record_written(self) -> None:
         """No VultronPendingCaseInbox is created when AC-1 fails."""
         different_receiver = "https://example.org/actors/vendor"
         scenario = BTTestScenario(actor_id=different_receiver)
@@ -170,7 +175,7 @@ class TestRecordInviteTrustAnchorNodeAC1:
             scenario.dl.read(VultronPendingCaseInbox.build_id(CASE_ID)) is None
         )
 
-    def test_ac1_trailing_slash_tolerance(self):
+    def test_ac1_trailing_slash_tolerance(self) -> None:
         """Invitee and receiver that differ only by a trailing slash are the same."""
         scenario = BTTestScenario(actor_id=INVITEE_ID + "/")
         result = scenario.run(_anchor_node(invitee_id=INVITEE_ID))
@@ -183,7 +188,7 @@ class TestRecordInviteTrustAnchorNodeAC1:
 class TestRecordInviteTrustAnchorNodeAC2:
     """AC-2: anchor binds to the Invite's actor id; transport sender ignored."""
 
-    def test_ac2_anchor_uses_case_actor_id_not_transport_sender(self):
+    def test_ac2_anchor_uses_case_actor_id_not_transport_sender(self) -> None:
         """The node stores ``case_actor_id`` faithfully as the anchor's actor id.
 
         AC-2's transport-vs-actor guarantee is architectural: the tree factory
@@ -223,13 +228,13 @@ class TestRecordInviteTrustAnchorNodeAC3:
         scenario.assert_success(_accept(scenario))
         return scenario
 
-    def test_ac3_conflicting_second_invite_returns_failure(self):
+    def test_ac3_conflicting_second_invite_returns_failure(self) -> None:
         """A conflicting Invite after the Accept returns FAILURE."""
         scenario = self._accepted_scenario()
         result = scenario.run(_anchor_node(case_actor_id=OTHER_CASE_ACTOR_ID))
         scenario.assert_failure(result)
 
-    def test_ac3_conflicting_second_invite_is_not_internal_error(self):
+    def test_ac3_conflicting_second_invite_is_not_internal_error(self) -> None:
         """The conflict FAILURE is a protocol outcome, not a wiring error."""
         scenario = self._accepted_scenario()
         result = scenario.run(_anchor_node(case_actor_id=OTHER_CASE_ACTOR_ID))
@@ -237,8 +242,8 @@ class TestRecordInviteTrustAnchorNodeAC3:
 
     @pytest.mark.spec("SL-03-003")
     def test_ac3_conflicting_second_invite_logs_its_fact_at_debug(
-        self, caplog
-    ):
+        self, caplog: pytest.LogCaptureFixture
+    ) -> None:
         """The conflict is a DEBUG fact naming both CaseActor ids; the
         received runner logs the refusal."""
         scenario = self._accepted_scenario()
@@ -256,7 +261,7 @@ class TestRecordInviteTrustAnchorNodeAC3:
             "Expected a DEBUG line naming both CaseActor ids (existing and conflicting)"
         )
 
-    def test_ac3_conflicting_second_invite_anchor_unchanged(self):
+    def test_ac3_conflicting_second_invite_anchor_unchanged(self) -> None:
         """The accepted anchor is unchanged after a conflicting Invite."""
         scenario = self._accepted_scenario()
         scenario.run(_anchor_node(case_actor_id=OTHER_CASE_ACTOR_ID))
@@ -277,7 +282,7 @@ class TestRecordInviteTrustAnchorNodeReplacesAnUnacceptedAnchor:
     until signatures (#2841).
     """
 
-    def test_a_later_invite_replaces_the_anchor(self):
+    def test_a_later_invite_replaces_the_anchor(self) -> None:
         scenario = BTTestScenario(actor_id=INVITEE_ID)
         scenario.run(_anchor_node(case_actor_id=OTHER_CASE_ACTOR_ID))
         scenario.assert_success(
@@ -290,7 +295,9 @@ class TestRecordInviteTrustAnchorNodeReplacesAnUnacceptedAnchor:
         assert record.invite_anchored
         assert not record.invite_accepted
 
-    def test_the_replacement_is_logged_at_info_with_both_senders(self, caplog):
+    def test_the_replacement_is_logged_at_info_with_both_senders(
+        self, caplog: pytest.LogCaptureFixture
+    ) -> None:
         scenario = BTTestScenario(actor_id=INVITEE_ID)
         scenario.run(_anchor_node(case_actor_id=OTHER_CASE_ACTOR_ID))
         with caplog.at_level(logging.INFO):
@@ -303,7 +310,7 @@ class TestRecordInviteTrustAnchorNodeReplacesAnUnacceptedAnchor:
             for r in caplog.records
         )
 
-    def test_the_accept_of_a_superseded_invite_fixes_nothing(self):
+    def test_the_accept_of_a_superseded_invite_fixes_nothing(self) -> None:
         scenario = BTTestScenario(actor_id=INVITEE_ID)
         scenario.run(_anchor_node(case_actor_id=OTHER_CASE_ACTOR_ID))
         scenario.run(_anchor_node(case_actor_id=CASE_ACTOR_ID))
@@ -318,7 +325,9 @@ class TestRecordInviteTrustAnchorNodeReplacesAnUnacceptedAnchor:
 class TestFixInviteTrustAnchorNode:
     """The invitee's Accept fixes the anchor its Invite set."""
 
-    def test_the_accept_fixes_the_anchor(self, caplog):
+    def test_the_accept_fixes_the_anchor(
+        self, caplog: pytest.LogCaptureFixture
+    ) -> None:
         scenario = BTTestScenario(actor_id=INVITEE_ID)
         scenario.run(_anchor_node())
         with caplog.at_level(logging.INFO):
@@ -331,14 +340,16 @@ class TestFixInviteTrustAnchorNode:
             for r in caplog.records
         )
 
-    def test_an_accept_with_no_anchor_succeeds_and_writes_nothing(self):
+    def test_an_accept_with_no_anchor_succeeds_and_writes_nothing(
+        self,
+    ) -> None:
         scenario = BTTestScenario(actor_id=INVITEE_ID)
         scenario.assert_success(_accept(scenario))
         assert (
             scenario.dl.read(VultronPendingCaseInbox.build_id(CASE_ID)) is None
         )
 
-    def test_a_repeated_accept_is_idempotent(self):
+    def test_a_repeated_accept_is_idempotent(self) -> None:
         scenario = BTTestScenario(actor_id=INVITEE_ID)
         scenario.run(_anchor_node())
         _accept(scenario)
@@ -347,7 +358,7 @@ class TestFixInviteTrustAnchorNode:
         assert isinstance(record, VultronPendingCaseInbox)
         assert record.invite_accepted
 
-    def test_a_same_sender_reinvite_moves_the_awaited_invite(self):
+    def test_a_same_sender_reinvite_moves_the_awaited_invite(self) -> None:
         scenario = BTTestScenario(actor_id=INVITEE_ID)
         scenario.run(_anchor_node())
         second = _invite_id(CASE_ACTOR_ID, 2)
@@ -365,7 +376,7 @@ class TestFixInviteTrustAnchorNode:
 class TestRecordInviteTrustAnchorNodeIdempotency:
     """Idempotent re-run and pre-bootstrap fill-in paths."""
 
-    def test_duplicate_same_actor_is_idempotent(self):
+    def test_duplicate_same_actor_is_idempotent(self) -> None:
         """Re-running with the same case_actor_id is a SUCCESS (idempotent)."""
         scenario = BTTestScenario(actor_id=INVITEE_ID)
         result_first = scenario.run(_anchor_node(case_actor_id=CASE_ACTOR_ID))
@@ -376,7 +387,7 @@ class TestRecordInviteTrustAnchorNodeIdempotency:
         assert isinstance(record, VultronPendingCaseInbox)
         assert record.case_actor_id == CASE_ACTOR_ID
 
-    def test_fill_in_replaces_none_case_actor(self):
+    def test_fill_in_replaces_none_case_actor(self) -> None:
         """A pre-bootstrap record with case_actor_id=None is filled in."""
         scenario = BTTestScenario(actor_id=INVITEE_ID)
         # Seed a record with no actor yet (as the pre-bootstrap queue creates).
@@ -400,14 +411,14 @@ class TestRecordInviteTrustAnchorNodeMarksTheAnchor:
     anchored one (#4915).
     """
 
-    def test_a_new_anchor_is_marked(self):
+    def test_a_new_anchor_is_marked(self) -> None:
         scenario = BTTestScenario(actor_id=INVITEE_ID)
         scenario.assert_success(scenario.run(_anchor_node()))
         record = scenario.dl.read(VultronPendingCaseInbox.build_id(CASE_ID))
         assert isinstance(record, VultronPendingCaseInbox)
         assert record.invite_anchored
 
-    def test_a_filled_in_anchor_is_marked(self):
+    def test_a_filled_in_anchor_is_marked(self) -> None:
         scenario = BTTestScenario(actor_id=INVITEE_ID)
         scenario.dl.create(
             VultronPendingCaseInbox(
@@ -419,7 +430,9 @@ class TestRecordInviteTrustAnchorNodeMarksTheAnchor:
         assert isinstance(record, VultronPendingCaseInbox)
         assert record.invite_anchored
 
-    def test_a_queue_record_from_the_same_sender_is_marked(self, caplog):
+    def test_a_queue_record_from_the_same_sender_is_marked(
+        self, caplog: pytest.LogCaptureFixture
+    ) -> None:
         """The queue recorded the sender first; the Invite confirms it."""
         caplog.set_level(logging.INFO)
         scenario = BTTestScenario(actor_id=INVITEE_ID)
@@ -442,7 +455,7 @@ class TestRecordInviteTrustAnchorNodeMarksTheAnchor:
             for r in caplog.records
         ), "promoting the queue's sender to the anchor is a state change"
 
-    def test_a_conflicting_invite_leaves_the_anchor(self):
+    def test_a_conflicting_invite_leaves_the_anchor(self) -> None:
         scenario = BTTestScenario(actor_id=INVITEE_ID)
         scenario.dl.create(
             VultronPendingCaseInbox(
@@ -481,7 +494,7 @@ class TestRecordInviteTrustAnchorNodeOverQueueRecordedSender:
         _queue_an_activity(scenario)
         return scenario
 
-    def test_stub_invite_anchors_over_queue_recorded_sender(self):
+    def test_stub_invite_anchors_over_queue_recorded_sender(self) -> None:
         scenario = self._scenario_with_queued_sender()
         scenario.assert_success(scenario.run(_anchor_node()))
         record = scenario.dl.read(VultronPendingCaseInbox.build_id(CASE_ID))
@@ -489,7 +502,7 @@ class TestRecordInviteTrustAnchorNodeOverQueueRecordedSender:
         assert record.case_actor_id == CASE_ACTOR_ID
         assert record.invite_anchored
 
-    def test_the_queued_activities_are_kept(self):
+    def test_the_queued_activities_are_kept(self) -> None:
         scenario = self._scenario_with_queued_sender()
         scenario.run(_anchor_node())
         assert _ids_awaiting_the_case(scenario) == [QUEUED_ACTIVITY_ID]

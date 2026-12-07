@@ -55,44 +55,68 @@ from vultron.core.behaviors.chosen_termination import ChosenTermination
 from vultron.core.behaviors.run_cause import RUN_CAUSE_KEY
 from vultron.core.models.actor import CoreActor
 from vultron.core.models.case_ledger_entry import CaseLedgerEntry
+from vultron.core.models.case_reference import CaseReference
 from vultron.core.models.embargo_event import EmbargoEvent
 from vultron.core.models.embargo_termination import (
     EmbargoTermination,
     ThreatSignalTermination,
 )
+from vultron.core.models.ledger_position import LedgerPosition
+from vultron.core.models.product import Product
+from vultron.core.models.product_status import ProductStatus
+from vultron.core.models.report import VulnerabilityReport
+from vultron.core.models.report_statements import ReportStatements
+from vultron.core.models.vulnerability_item import VulnerabilityItem
 
 __all__ = [
     "ACT_KEYS",
     "ANNOUNCE_ID",
+    "ATTRIBUTED_TO",
     "CASE_ACTOR_ID",
     "CASE_ID",
     "CAUSE_ID",
+    "CSAF_VENDOR_NAMES",
     "EMBARGO",
     "EMBARGO_ID",
     "EMBARGO_PROPOSER_ID",
     "EXPECTED_SENDER_SEQUENCE",
     "FAULT_PUBLISHED",
     "INVITEE_ID",
+    "INVITE_FLOOR",
     "INVITE_ID",
+    "ITEM_ID",
     "NOTE_ID",
     "OBJECT_ID",
+    "OFFERED_FIELDS",
+    "OFFERED_RECORD",
+    "OFFERED_ROLES",
     "OFFER_ID",
+    "ORIGINAL_REPORT_CLAIMS_READINGS",
     "OWNER_PROFILE",
     "PARTICIPANT_ACTOR_ID",
     "PARTICIPANT_ID",
     "PAYLOAD_SNAPSHOT",
+    "PEER_ACTOR_ID",
+    "PRODUCT_ID",
     "PROPOSAL_ID",
     "REFUSED_ACTIVITY_ID",
     "REFUSAL_REASON",
     "REFUSED_ENTRY",
+    "REPLIER_LEDGER_POSITION",
     "REPORT_ID",
+    "REPORT_RECIPIENT_ID",
+    "REPORT_STATEMENTS",
+    "REQUESTED_TERMINATION",
     "REQUESTING_ACTOR_ID",
     "RUN_KEYS",
     "SENDER_ID",
     "SENDER_PROPOSED_EMBARGO",
     "SENDER_PROPOSED_EMBARGO_DURATION",
+    "STATED_PRODUCT_STATUS",
+    "SUBMITTED_REPORT",
     "TERMINATED_AT",
     "TERMINATION",
+    "TRANSFEREE_ID",
     "ActKey",
     "RunKey",
     "require_act_key",
@@ -211,6 +235,40 @@ OBJECT_ID = _act_key(
     "The id of the object the act carries or names.  Every received event"
     " seeds it; a tree reads a narrower key above when one names the value.",
 )
+ITEM_ID = _act_key(
+    "item_id",
+    str,
+    "The id of the vulnerability item the act names, such as the item a"
+    " participant's update offer changes (CM-34-002).",
+)
+PRODUCT_ID = _act_key(
+    "product_id",
+    str,
+    "The id of the product the act names: the product a participant's"
+    " update offer changes (CM-36-005), or the one a product status is of"
+    " (CM-37-007).",
+)
+
+INVITE_FLOOR = _act_key(
+    "invite_floor",
+    LedgerPosition,
+    "The ledger position a full-case Invite names as the floor its reply"
+    " must reach: the replier's own copy of the ledger is caught up to it"
+    " before the reply is sent (SYNC-10-004, CM-11-012).",
+)
+REPLIER_LEDGER_POSITION = _act_key(
+    "replier_ledger_position",
+    LedgerPosition,
+    "The replier's own ledger position a reply to the full-case Invite"
+    " carries: the tail of its copy of the case's ledger (CM-11-034).",
+)
+
+PEER_ACTOR_ID = _act_key(
+    "peer_actor_id",
+    str,
+    "The URI of a peer actor a trigger names, which the executing actor"
+    " records as a peer it knows and may ask its details of (AKM-05-002).",
+)
 
 REFUSED_ACTIVITY_ID = _act_key(
     "refused_activity_id",
@@ -273,6 +331,12 @@ INVITEE_ID = _act_key(
     str,
     "The id of the actor an invitation names as its invitee.",
 )
+TRANSFEREE_ID = _act_key(
+    "transferee_id",
+    str,
+    "The id of the actor a Case Owner's ownership-transfer Offer names as"
+    " the case's new owner, its ``target`` (CM-21-005).",
+)
 PARTICIPANT_ACTOR_ID = _act_key(
     "participant_actor_id",
     str,
@@ -294,6 +358,14 @@ EMBARGO_PROPOSER_ID = _act_key(
     "The id of the actor who proposed the embargo the act answers"
     " (CM-24-002).",
 )
+ATTRIBUTED_TO = _act_key(
+    "attributed_to",
+    str,
+    "The actor a received activity names as its ``attributedTo``, in its"
+    " canonical spelling (OID-01-006): on an embargo proposal the"
+    " CASE_MANAGER relayed, the proposer whose terms it carries (CM-24-001,"
+    " CM-24-002).  Unset when the activity names none.",
+)
 REQUESTING_ACTOR_ID = _act_key(
     "requesting_actor_id",
     str,
@@ -314,6 +386,38 @@ OWNER_PROFILE = _act_key(
 
 # --- Terms the act carries ----------------------------------------------------
 
+OFFERED_ROLES = _act_key(
+    "offered_roles",
+    list,
+    "The CVD roles an invitation offers its invitee, as the Case Owner"
+    " names them (CM-11-019, CM-17-003).",
+)
+CSAF_VENDOR_NAMES = _act_key(
+    "csaf_vendor_names",
+    list,
+    "The CSAF vendor names a Case Owner says the actor it invites is: the"
+    " products the case's original report names under them ride on its"
+    " Invite (ADR-0220).  Empty when the Invite carries none.",
+)
+ORIGINAL_REPORT_CLAIMS_READINGS = _act_key(
+    "original_report_claims_readings",
+    list,
+    "The wire edge's reading of each CSAF 2.1 document on a case's original"
+    " report, read again from the stored report when a Case Owner's Invite"
+    " names the invitee's vendor names (CSAF-02-008), so core reads them"
+    " without importing wire (ADR-0032).  Not the readings of a report an"
+    " act offers or carries.",
+)
+
+REPORT_STATEMENTS = _act_key(
+    "report_statements",
+    ReportStatements,
+    "What a case's original report states about the actor a Case Owner's"
+    " Invite invites: its products and the reporter's statuses of them"
+    " (ADR-0220).  Unset when the Invite carries none, so the record the"
+    " CASE_MANAGER seats holds none.",
+)
+
 SENDER_PROPOSED_EMBARGO = _act_key(
     "sender_proposed_embargo",
     EmbargoEvent,
@@ -324,6 +428,43 @@ SENDER_PROPOSED_EMBARGO_DURATION = _act_key(
     timedelta,
     "The time left on the Reporter's proposed embargo, measured from the"
     " act's instant (EP-04-003, ADR-0176).",
+)
+
+OFFERED_FIELDS = _act_key(
+    "offered_fields",
+    dict,
+    "The fields of the record a participant's content offer proposes, by"
+    " field name, as its trigger request states them: a new item's,"
+    " reference's or product's content, or only the fields an update"
+    " supplies (CM-34-007, CM-36-007).  A node of the trigger's tree builds"
+    " the offered record from them (``offered_record``).",
+)
+OFFERED_RECORD = _act_key(
+    "offered_record",
+    VulnerabilityItem | CaseReference | Product,
+    "The record a participant's content offer proposes, built from"
+    " ``offered_fields`` when the trigger's tree runs: a new record in full,"
+    " or an update that carries the held record's id and only the fields it"
+    " changes (CM-34-001 to CM-34-003, CM-36-005).",
+)
+SUBMITTED_REPORT = _act_key(
+    "submitted_report",
+    VulnerabilityReport,
+    "The report a Reporter's submit-report trigger authors, in full, built"
+    " from its request before the tree runs (CSAF-04-010); the tree stores"
+    " it and offers it.",
+)
+REPORT_RECIPIENT_ID = _act_key(
+    "report_recipient_id",
+    str,
+    "The actor a Reporter's submit-report trigger offers its report to,"
+    " which the report's ReportCaseLink names as the case's creator.",
+)
+STATED_PRODUCT_STATUS = _act_key(
+    "stated_product_status",
+    ProductStatus,
+    "The product status an author's trigger states, in full, built from its"
+    " request before the tree runs (CM-37-007).",
 )
 
 EMBARGO = _act_key(
@@ -349,6 +490,16 @@ TERMINATION = _act_key(
     " threat-signal termination resolved from the case at the write, or the"
     " ``ChosenTermination`` a voluntary termination's reason call-out fills"
     " earlier in the same run, read when the node runs (EMB-14-001).",
+)
+
+REQUESTED_TERMINATION = _act_key(
+    "requested_termination",
+    EmbargoTermination,
+    "The termination a terminate-embargo trigger request asks for: the cause"
+    " it names, or OTHER when it names none (EMB-14-001).  The act ends the"
+    " embargo with it unless the embargo's end time has passed, when it ends"
+    " with END_TIME_REACHED instead (EMB-13-003); that termination is"
+    " ``/termination``.",
 )
 
 #: Every per-act key, by name.

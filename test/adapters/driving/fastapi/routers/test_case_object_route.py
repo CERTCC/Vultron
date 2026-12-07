@@ -18,6 +18,7 @@ from datetime import timedelta
 import pytest
 from fastapi import status
 from fastapi.testclient import TestClient
+from httpx2 import Response
 
 from test.support.case_manager import make_case_with_case_manager
 from test.support.objects import make
@@ -64,7 +65,7 @@ def client(client_actors: TestClient) -> TestClient:
 
 def _get(
     client: TestClient, case_id: str, object_id: str, requester: str | None
-):
+) -> Response:
     headers = {REQUESTER_HEADER: requester} if requester else {}
     return client.get(
         f"/actors/{_SLUG}/cases/{strip_id_prefix(case_id)}/objects",
@@ -74,7 +75,9 @@ def _get(
 
 
 @pytest.mark.spec("AKM-05-006")
-def test_a_participant_gets_an_object_the_case_names(client, host):
+def test_a_participant_gets_an_object_the_case_names(
+    client: TestClient, host: tuple[SqliteDataLayer, VulnerabilityCase]
+) -> None:
     dl, case = host
     embargo = make(
         EmbargoEvent, context=case.id_, end_time=now_utc() + timedelta(days=30)
@@ -94,7 +97,9 @@ def test_a_participant_gets_an_object_the_case_names(client, host):
 
 @pytest.mark.spec("AKM-05-009")
 @pytest.mark.spec("AKM-05-006")
-def test_a_non_participant_is_refused_with_403(client, host):
+def test_a_non_participant_is_refused_with_403(
+    client: TestClient, host: tuple[SqliteDataLayer, VulnerabilityCase]
+) -> None:
     _, case = host
 
     response = _get(client, case.id_, case.id_, _OUTSIDER)
@@ -104,7 +109,9 @@ def test_a_non_participant_is_refused_with_403(client, host):
 
 @pytest.mark.spec("AKM-05-009")
 @pytest.mark.spec("AKM-05-006")
-def test_a_request_naming_no_requester_is_refused_with_401(client, host):
+def test_a_request_naming_no_requester_is_refused_with_401(
+    client: TestClient, host: tuple[SqliteDataLayer, VulnerabilityCase]
+) -> None:
     _, case = host
 
     response = _get(client, case.id_, case.id_, None)
@@ -114,7 +121,9 @@ def test_a_request_naming_no_requester_is_refused_with_401(client, host):
 
 @pytest.mark.spec("AKM-05-009")
 @pytest.mark.spec("AKM-05-006")
-def test_an_object_the_case_does_not_name_is_404(client, host):
+def test_an_object_the_case_does_not_name_is_404(
+    client: TestClient, host: tuple[SqliteDataLayer, VulnerabilityCase]
+) -> None:
     _, case = host
 
     response = _get(client, case.id_, "urn:uuid:not-here", _PARTICIPANT)
@@ -124,7 +133,9 @@ def test_an_object_the_case_does_not_name_is_404(client, host):
 
 @pytest.mark.spec("AKM-05-009")
 @pytest.mark.spec("AKM-05-006")
-def test_a_case_the_host_does_not_hold_is_404(client, host):
+def test_a_case_the_host_does_not_hold_is_404(
+    client: TestClient, host: tuple[SqliteDataLayer, VulnerabilityCase]
+) -> None:
     response = _get(
         client, "https://example.org/cases/unknown", "urn:uuid:x", _PARTICIPANT
     )
@@ -133,7 +144,9 @@ def test_a_case_the_host_does_not_hold_is_404(client, host):
 
 
 @pytest.mark.spec("AKM-05-006")
-def test_the_case_may_be_named_by_its_full_id(client, host):
+def test_the_case_may_be_named_by_its_full_id(
+    client: TestClient, host: tuple[SqliteDataLayer, VulnerabilityCase]
+) -> None:
     _, case = host
 
     response = client.get(
@@ -147,7 +160,9 @@ def test_the_case_may_be_named_by_its_full_id(client, host):
 
 
 @pytest.mark.spec("AKM-05-006")
-def test_a_case_id_with_slashes_is_named_by_its_surrogate_key(client):
+def test_a_case_id_with_slashes_is_named_by_its_surrogate_key(
+    client: TestClient,
+) -> None:
     """A case id under a base URL cannot be one path segment (OID-01-003)."""
     host_id = canonical_actor_uri(_SLUG)
     reset_datalayer(host_id)

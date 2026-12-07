@@ -166,9 +166,11 @@ def live_records(
 def _corpus_texts(root: Path) -> list[str]:
     texts: list[str] = []
     for tree in ("specs", "notes"):
-        for path in sorted((root / tree).rglob("*")):
-            if path.is_file() and path.suffix in _TEXT_SUFFIXES:
-                texts.append(path.read_text(encoding="utf-8"))
+        texts.extend(
+            path.read_text(encoding="utf-8")
+            for path in sorted((root / tree).rglob("*"))
+            if path.is_file() and path.suffix in _TEXT_SUFFIXES
+        )
     return texts
 
 

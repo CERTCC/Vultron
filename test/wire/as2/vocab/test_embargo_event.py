@@ -30,34 +30,34 @@ _START = datetime(2099, 1, 1, tzinfo=UTC)
 class TestWireEmbargoEventBasics:
     """Wire as_EmbargoEvent IS the core EmbargoEvent (ARCH-25-003, ADR-0099)."""
 
-    def test_wire_is_core_identity(self):
+    def test_wire_is_core_identity(self) -> None:
         assert WireEmbargoEvent is CoreEmbargoEvent
 
-    def test_default_type(self):
+    def test_default_type(self) -> None:
         e = make(WireEmbargoEvent, context=_CONTEXT, end_time=_FUTURE)
         assert e.type_ == "EmbargoEvent"
 
-    def test_json_has_camelcase_keys(self):
+    def test_json_has_camelcase_keys(self) -> None:
         e = make(WireEmbargoEvent, context=_CONTEXT, end_time=_FUTURE)
         data = json.loads(e.model_dump_json(exclude_none=True, by_alias=True))
         assert "endTime" in data
         assert "startTime" in data
 
-    def test_set_name_populated(self):
+    def test_set_name_populated(self) -> None:
         """The derived label survives the collapse onto the core class."""
         e = make(WireEmbargoEvent, context=_CONTEXT, end_time=_FUTURE)
         assert e.name is not None
         assert "Embargo for" in e.name
         assert _CONTEXT in e.name
 
-    def test_carried_name_is_kept(self):
+    def test_carried_name_is_kept(self) -> None:
         """A name the sender supplied is not overwritten by the derivation."""
         e = make(
             WireEmbargoEvent, context=_CONTEXT, end_time=_FUTURE, name="mine"
         )
         assert e.name == "mine"
 
-    def test_fields_accessible(self):
+    def test_fields_accessible(self) -> None:
         e = make(WireEmbargoEvent, context=_CONTEXT, end_time=_FUTURE)
         assert e.end_time == _FUTURE
         assert e.context == _CONTEXT
@@ -66,10 +66,10 @@ class TestWireEmbargoEventBasics:
 class TestWireEmbargoEventFromCore:
     """Wire class IS the core class — direct instantiation replaces from_core()."""
 
-    def test_wire_is_core_identity(self):
+    def test_wire_is_core_identity(self) -> None:
         assert WireEmbargoEvent is CoreEmbargoEvent
 
-    def test_direct_instantiation_preserves_times(self):
+    def test_direct_instantiation_preserves_times(self) -> None:
         e = make(
             WireEmbargoEvent,
             context=_CONTEXT,
@@ -79,7 +79,7 @@ class TestWireEmbargoEventFromCore:
         assert e.end_time == _FUTURE
         assert e.start_time == _START
 
-    def test_core_instance_is_wire_instance(self):
+    def test_core_instance_is_wire_instance(self) -> None:
         core = make(CoreEmbargoEvent, context=_CONTEXT, end_time=_FUTURE)
         assert isinstance(core, WireEmbargoEvent)
 
@@ -87,11 +87,11 @@ class TestWireEmbargoEventFromCore:
 class TestWireEmbargoEventToCore:
     """Wire instances ARE core instances — no to_core() conversion needed."""
 
-    def test_wire_instance_is_core_instance(self):
+    def test_wire_instance_is_core_instance(self) -> None:
         wire = make(WireEmbargoEvent, context=_CONTEXT, end_time=_FUTURE)
         assert isinstance(wire, CoreEmbargoEvent)
 
-    def test_fields_directly_accessible(self):
+    def test_fields_directly_accessible(self) -> None:
         wire = make(
             WireEmbargoEvent,
             context=_CONTEXT,
@@ -101,11 +101,11 @@ class TestWireEmbargoEventToCore:
         assert wire.end_time == _FUTURE
         assert wire.start_time == _START
 
-    def test_context_directly_accessible(self):
+    def test_context_directly_accessible(self) -> None:
         wire = make(WireEmbargoEvent, context=_CONTEXT, end_time=_FUTURE)
         assert wire.context == _CONTEXT
 
-    def test_roundtrip_model_dump_validate(self):
+    def test_roundtrip_model_dump_validate(self) -> None:
         core1 = make(
             CoreEmbargoEvent,
             context=_CONTEXT,

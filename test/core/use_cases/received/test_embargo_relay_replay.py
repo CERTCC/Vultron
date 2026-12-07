@@ -46,12 +46,16 @@ from vultron.adapters.outbox_sealed_body import (
     read_sealed_body_dict,
 )
 from vultron.core.behaviors.embargo.nodes import EMBARGO_TEARDOWN_SEMANTIC_TYPE
+from vultron.core.models._helpers import _as_id
 from vultron.core.models.activity import VultronActivity
 from vultron.core.models.case_ledger_entry import CaseLedgerEntry
 from vultron.core.models.case_participant import CaseParticipant
 from vultron.core.models.embargo_event import EmbargoEvent
 from vultron.core.models.events import MessageSemantics
-from vultron.core.models.use_case_result import HandlerDisposition
+from vultron.core.models.use_case_result import (
+    HandlerDisposition,
+    HandlerResult,
+)
 from vultron.core.services.dereference import references_to_fetch
 from vultron.core.states.cs import CS_pxa
 from vultron.core.states.em import EM
@@ -72,6 +76,7 @@ from vultron.core.use_cases.triggers.requests import (
     RejectEmbargoTriggerRequest,
     TerminateEmbargoTriggerRequest,
 )
+from vultron.errors import VultronBTInternalError
 from vultron.wire.as2.factories import em_propose_embargo_activity
 from vultron.wire.as2.parser import parse_activity
 from vultron.wire.as2.rehydration import rehydrate
@@ -113,7 +118,7 @@ def _propose(net: _Network, suffix: str, days: int) -> str:
 
 def _owner_decides(
     net: _Network, embargo_id: str, *, accept: bool = True
-) -> Any:
+) -> HandlerResult:
     """The owner gets its relayed Invite and decides the proposal (ADR-0180).
 
     A revision is the owner's to answer (EP-09-006), so its replica holds
@@ -147,17 +152,22 @@ def _replay_to_bystander(net: _Network) -> None:
     delivered = net.deliver(MANAGER, to=BYSTANDER, type_=BROADCAST)
     assert delivered, "the CASE_MANAGER broadcast no ledger entry"
     for type_, verdict in delivered:
-        assert verdict.disposition is HandlerDisposition.APPLIED, (
-            type_,
-            verdict.reason,
+        # The CASE_MANAGER's Announce of an embargo's end changes nothing at
+        # a replica the ledger reaches (HP-01-014, ADR-0203).
+        expected = (
+            HandlerDisposition.SKIPPED
+            if type_ == "Announce"
+            and "no receiver-side state change" in (verdict.reason or "")
+            else HandlerDisposition.APPLIED
         )
+        assert verdict.disposition is expected, (type_, verdict.reason)
 
 
 @pytest.mark.spec("EP-09-007")
 @pytest.mark.spec("EP-09-025")
 @pytest.mark.spec("RSH-08-004")
 @pytest.mark.spec("TB-06-007")
-def test_a_replica_follows_a_revision_from_proposal_to_activation():
+def test_a_replica_follows_a_revision_from_proposal_to_activation() -> None:
     """ACTIVE → REVISE → ACTIVE in the manager's store and the replica's.
 
     The replayed proposal entry is case state, not an invitation, so the
@@ -191,7 +201,7 @@ def test_a_replica_follows_a_revision_from_proposal_to_activation():
 @pytest.mark.integration
 @pytest.mark.spec("EP-09-007")
 @pytest.mark.spec("SYNC-12-001")
-def test_a_ledger_only_replica_resolves_two_successive_revisions():
+def test_a_ledger_only_replica_resolves_two_successive_revisions() -> None:
     """Proposal A, accept A, proposal B, accept B: both resolve in the replica.
 
     Each revision is shorter than the terms it replaces, so every signatory
@@ -220,7 +230,7 @@ def test_a_ledger_only_replica_resolves_two_successive_revisions():
 
 @pytest.mark.spec("EP-09-007")
 @pytest.mark.spec("RSH-08-004")
-def test_a_participants_rejection_is_fanned_out_and_replayed():
+def test_a_participants_rejection_is_fanned_out_and_replayed() -> None:
     """The CASE_MANAGER's commit of a Reject reaches every other replica."""
     net = _Network("https://example.org/cases/relay-replay-reject")
     revision_id = _propose(net, "rejected", 90)
@@ -273,7 +283,9 @@ def test_a_participants_rejection_is_fanned_out_and_replayed():
 @pytest.mark.spec("CM-13-005")
 @pytest.mark.spec("IE-10-001")
 @pytest.mark.spec("SYNC-21-001")
-def test_a_participants_reject_accept_reject_of_one_invite_records_final_reject():
+def test_a_participants_reject_accept_reject_of_one_invite_records_final_reject() -> (
+    None
+):
     """Three deliberate answers to one Invite land as three distinct activities.
 
     A participant that changes its answer Reject → Accept → Reject sends
@@ -353,7 +365,7 @@ def test_a_participants_reject_accept_reject_of_one_invite_records_final_reject(
 @pytest.mark.spec("EP-09-007")
 @pytest.mark.spec("EP-08-003")
 @pytest.mark.spec("TB-06-007")
-def test_the_owners_rejection_returns_every_store_to_the_prior_terms():
+def test_the_owners_rejection_returns_every_store_to_the_prior_terms() -> None:
     """ACTIVE → REVISE → ACTIVE on the prior embargo when the owner rejects.
 
     The owner's ``Update(EmbargoEvent{status: REJECTED})`` decides the revision
@@ -416,7 +428,9 @@ def _consent_states(
 @pytest.mark.spec("EMB-01-002")
 @pytest.mark.spec("EP-09-003")
 @pytest.mark.spec("TB-06-007")
-def test_a_participant_with_pxa_set_rejects_a_relayed_invite_to_the_case_manager():
+def test_a_participant_with_pxa_set_rejects_a_relayed_invite_to_the_case_manager() -> (
+    None
+):
     """A public case refuses the relayed Invite and answers with a Reject (#4104)."""
     net = _Network("https://example.org/cases/relay-replay-pxa")
     _propose(net, "public", 90)
@@ -428,7 +442,8 @@ def test_a_participant_with_pxa_set_rejects_a_relayed_invite_to_the_case_manager
     ((_, verdict),) = net.deliver(MANAGER, to=OWNER, type_="Invite")
 
     assert verdict.disposition is HandlerDisposition.REFUSED
-    assert verdict.reason is not None and "EMB-01-002" in verdict.reason
+    assert verdict.reason is not None
+    assert "EMB-01-002" in verdict.reason
     (reject,) = net.queued(OWNER, to=MANAGER, type_="Reject")
     assert reject.to == [MANAGER]
     sealed = read_sealed_body_dict(net.stores[OWNER], reject.id_)
@@ -450,7 +465,9 @@ def test_a_participant_with_pxa_set_rejects_a_relayed_invite_to_the_case_manager
 @pytest.mark.spec("VP-11-012")
 @pytest.mark.spec("TB-06-007")
 @pytest.mark.spec("EMB-03-004")
-def test_a_participant_with_pxa_set_answers_a_revision_with_a_reject_never_et():
+def test_a_participant_with_pxa_set_answers_a_revision_with_a_reject_never_et() -> (
+    None
+):
     """A non-owner, non-manager answers a P/X/A revision with a Reject only.
 
     Termination is the case owner's or the delegated CASE_MANAGER's to
@@ -507,7 +524,7 @@ def _bare_uri_invite_at_owner(net: _Network) -> tuple[Any, dict[str, Any]]:
 
 def _receive_rehydrated(
     net: _Network, receiver: str, body: dict[str, Any]
-) -> Any:
+) -> HandlerResult:
     """Route *body* at *receiver* after rehydrating it, as the inbox does."""
     activity = rehydrate(parse_activity(body), net.stores[receiver])
     assert isinstance(activity, as_Activity)
@@ -516,7 +533,7 @@ def _receive_rehydrated(
     )
 
 
-def _receive_after_fetch(net: _Network, body: dict[str, Any]) -> Any:
+def _receive_after_fetch(net: _Network, body: dict[str, Any]) -> HandlerResult:
     """OWNER stores the fetched terms, then rehydrates and routes *body*."""
     terms = net.stores[MANAGER].read(body["object"])
     assert isinstance(terms, EmbargoEvent)
@@ -528,7 +545,9 @@ def _receive_after_fetch(net: _Network, body: dict[str, Any]) -> Any:
 @pytest.mark.spec("MSM-05-001")
 @pytest.mark.spec("SE-01-006")
 @pytest.mark.spec("AKM-05-007")
-def test_a_bare_uri_invite_with_pxa_set_gets_an_er_once_its_terms_are_fetched():
+def test_a_bare_uri_invite_with_pxa_set_gets_an_er_once_its_terms_are_fetched() -> (
+    None
+):
     """Terms held by bare URI only: fetched, then the Reject names the Invite.
 
     The Reject answers the Invite, not the terms (EMB-01-002), but a bare
@@ -545,7 +564,8 @@ def test_a_bare_uri_invite_with_pxa_set_gets_an_er_once_its_terms_are_fetched():
     again = _receive_after_fetch(net, body)
 
     assert verdict.disposition is HandlerDisposition.REFUSED
-    assert verdict.reason is not None and "EMB-01-002" in verdict.reason
+    assert verdict.reason is not None
+    assert "EMB-01-002" in verdict.reason
     # The resend is refused again from the receipt stub, for the first
     # reason, and runs nothing (ADR-0154).
     assert again.disposition is HandlerDisposition.REFUSED
@@ -562,7 +582,9 @@ def test_a_bare_uri_invite_with_pxa_set_gets_an_er_once_its_terms_are_fetched():
 
 @pytest.mark.spec("TB-06-007")
 @pytest.mark.spec("EMB-02-004")
-def test_a_case_manager_with_pxa_set_rejects_a_participants_acceptance():
+def test_a_case_manager_with_pxa_set_rejects_a_participants_acceptance() -> (
+    None
+):
     """A public case at the CASE_MANAGER answers an Accept with a Reject."""
     net = _Network("https://example.org/cases/relay-replay-pxa-accept")
     _propose(net, "public-accept", 90)
@@ -573,7 +595,8 @@ def test_a_case_manager_with_pxa_set_rejects_a_participants_acceptance():
     ((_, verdict),) = net.deliver(BYSTANDER, to=MANAGER, type_="Accept")
 
     assert verdict.disposition is HandlerDisposition.REFUSED
-    assert verdict.reason is not None and "EMB-02-004" in verdict.reason
+    assert verdict.reason is not None
+    assert "EMB-02-004" in verdict.reason
     (reject,) = net.queued(MANAGER, to=BYSTANDER, type_="Reject")
     assert reject.to == [BYSTANDER]
     sealed = read_sealed_body_dict(net.stores[MANAGER], reject.id_)
@@ -587,7 +610,7 @@ def _pxa_invite_body(
     to: str,
     suffix: str,
     cc: list[str] | None = None,
-):
+) -> tuple[str, Any]:
     """An inline ``Invite(EmbargoEvent)`` from *sender* to *to* alone.
 
     *cc* names copy recipients that are not the invitee.
@@ -614,7 +637,7 @@ def _pxa_invite_body(
 @pytest.mark.spec("EMB-01-002")
 @pytest.mark.spec("HP-01-003")
 @pytest.mark.spec("TB-06-007")
-def test_a_redelivered_invite_with_pxa_set_is_refused_once():
+def test_a_redelivered_invite_with_pxa_set_is_refused_once() -> None:
     """A re-delivery was answered on first arrival: no second Reject.
 
     It is refused again from the receipt stub the first refusal left, for
@@ -638,7 +661,9 @@ def test_a_redelivered_invite_with_pxa_set_is_refused_once():
 
 @pytest.mark.spec("EMB-01-002")
 @pytest.mark.spec("HP-01-003")
-def test_an_invite_answered_before_pxa_is_not_contradicted_on_redelivery():
+def test_an_invite_answered_before_pxa_is_not_contradicted_on_redelivery() -> (
+    None
+):
     """An Invite accepted before the case went public gets no later Reject."""
     net = _Network("https://example.org/cases/relay-replay-pxa-late")
     _propose(net, "late", 90)
@@ -659,7 +684,7 @@ def test_an_invite_answered_before_pxa_is_not_contradicted_on_redelivery():
 @pytest.mark.spec("EP-09-003")
 @pytest.mark.spec("PCR-08-001")
 @pytest.mark.spec("HP-01-006")
-def test_a_participant_refuses_a_peers_invite_and_answers_nobody():
+def test_a_participant_refuses_a_peers_invite_and_answers_nobody() -> None:
     """A peer is no CASE_MANAGER: its Invite is refused and draws no Reject.
 
     A participant takes an Invite from the CASE_MANAGER alone (EP-09-003,
@@ -680,7 +705,9 @@ def test_a_participant_refuses_a_peers_invite_and_answers_nobody():
 
 @pytest.mark.spec("EMB-01-002")
 @pytest.mark.spec("HP-01-005")
-def test_an_invite_with_pxa_set_addressed_to_another_actor_gets_no_er(caplog):
+def test_an_invite_with_pxa_set_addressed_to_another_actor_gets_no_er(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
     """An unaddressed copy is refused at the door, and not answered.
 
     EMB-01-002's refusal binds only the addressee (ADR-0118, #4132): a
@@ -697,7 +724,8 @@ def test_an_invite_with_pxa_set_addressed_to_another_actor_gets_no_er(caplog):
     assert verdict.disposition is HandlerDisposition.REFUSED
     assert verdict.reason is not None
     assert "neither the sender nor a recipient" in verdict.reason
-    assert BYSTANDER in verdict.reason and OWNER in verdict.reason
+    assert BYSTANDER in verdict.reason
+    assert OWNER in verdict.reason
     assert net.queued(BYSTANDER, to=MANAGER) == []
     assert net.queued(BYSTANDER, to=OWNER) == []
     assert not any(
@@ -708,7 +736,9 @@ def test_an_invite_with_pxa_set_addressed_to_another_actor_gets_no_er(caplog):
 @pytest.mark.spec("EMB-01-002")
 @pytest.mark.spec("HP-01-005")
 @pytest.mark.spec("HP-10-001")
-def test_a_cc_copy_of_an_invite_with_pxa_set_gets_no_er(caplog):
+def test_a_cc_copy_of_an_invite_with_pxa_set_gets_no_er(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
     """A ``cc`` recipient is not addressed at all: no Reject.
 
     ``cc`` has no handler semantics and the extractor does not carry it into
@@ -735,7 +765,9 @@ def test_a_cc_copy_of_an_invite_with_pxa_set_gets_no_er(caplog):
 
 @pytest.mark.spec("EMB-01-002")
 @pytest.mark.spec("TB-06-007")
-def test_a_case_manager_with_pxa_set_rejects_a_proposal_to_its_proposer():
+def test_a_case_manager_with_pxa_set_rejects_a_proposal_to_its_proposer() -> (
+    None
+):
     """The CASE_MANAGER answers the proposer that sent the Invite."""
     net = _Network("https://example.org/cases/relay-replay-pxa-manager")
     _set_pxa(net, MANAGER)
@@ -793,7 +825,7 @@ def _manager_revises(net: _Network, *, days: int = 90) -> str:
 @pytest.mark.spec("EP-09-008")
 @pytest.mark.spec("RSH-08-004")
 @pytest.mark.spec("TB-06-007")
-def test_a_replica_follows_the_managing_owners_revision_by_trigger():
+def test_a_replica_follows_the_managing_owners_revision_by_trigger() -> None:
     """The owner is the CASE_MANAGER and decides by trigger (#4085).
 
     Its revision and its own acceptance are committed as ledger entries, so a
@@ -840,7 +872,7 @@ def test_a_replica_follows_the_managing_owners_revision_by_trigger():
 @pytest.mark.spec("CM-10-006")
 @pytest.mark.spec("EP-09-002")
 @pytest.mark.spec("TB-06-007")
-def test_a_lapsed_bystander_gets_its_invite_but_no_ledger_entry():
+def test_a_lapsed_bystander_gets_its_invite_but_no_ledger_entry() -> None:
     """Longer terms lapse a silent signatory and pause its ledger stream.
 
     The managing owner activates a revision longer than the terms the
@@ -900,7 +932,9 @@ def test_a_lapsed_bystander_gets_its_invite_but_no_ledger_entry():
 @pytest.mark.spec("EP-09-007")
 @pytest.mark.spec("EP-09-008")
 @pytest.mark.spec("TB-06-007")
-def test_a_replica_follows_the_managing_owners_first_proposal_by_trigger():
+def test_a_replica_follows_the_managing_owners_first_proposal_by_trigger() -> (
+    None
+):
     """NONE → PROPOSED in the manager's store and the replica's (#4085)."""
     net = _managing_owner_network(
         "https://example.org/cases/manager-owner-propose", em_state=EM.NONE
@@ -932,7 +966,7 @@ def test_a_replica_follows_the_managing_owners_first_proposal_by_trigger():
 @pytest.mark.spec("EP-09-007")
 @pytest.mark.spec("EP-09-008")
 @pytest.mark.spec("TB-06-007")
-def test_a_replica_follows_the_managing_owners_rejection_by_trigger():
+def test_a_replica_follows_the_managing_owners_rejection_by_trigger() -> None:
     """ACTIVE → REVISE → ACTIVE on the prior terms when the manager rejects."""
     net = _managing_owner_network(
         "https://example.org/cases/manager-owner-reject"
@@ -963,14 +997,16 @@ def test_a_replica_follows_the_managing_owners_rejection_by_trigger():
 @pytest.mark.spec("VP-11-011")
 @pytest.mark.spec("VM-08-003")
 @pytest.mark.spec("TB-06-007")
-def test_a_replica_follows_the_managing_owners_termination_by_trigger():
+def test_a_replica_follows_the_managing_owners_termination_by_trigger() -> (
+    None
+):
     """ACTIVE → EXITED from the fan-out; the Update is sealed as committed.
 
     The manager commits its own termination ``Update(EmbargoEvent)``, so the
-    sealed body
-    names the case in ``context`` (VM-08-003), the committed snapshot is that
-    body unchanged (OX-07-001), and it is addressed to every other
-    participant, never to the manager itself (EMB-19-001, #4112).
+    sealed body names the case in ``context`` (VM-08-003) and the committed
+    snapshot is that body unchanged (OX-07-001).  The ``Update`` is
+    addressed to nobody; its ``Announce`` goes to every other participant,
+    never to the manager itself (EMB-19-001, #4112, ADR-0203).
     """
     net = _managing_owner_network(
         "https://example.org/cases/manager-owner-terminate"
@@ -987,8 +1023,11 @@ def test_a_replica_follows_the_managing_owners_termination_by_trigger():
         )
     )
     assert net.queued(MANAGER, to=MANAGER) == []
-    (terminate,) = net.queued(MANAGER, to=BYSTANDER, type_="Update")
-    sealed = read_sealed_body_dict(net.stores[MANAGER], terminate.id_)
+    assert net.queued(MANAGER, to=BYSTANDER, type_="Update") == []
+    (announce,) = net.queued(MANAGER, to=BYSTANDER, type_="Announce")
+    terminate_id = _as_id(announce.object_)
+    assert terminate_id is not None
+    sealed = read_sealed_body_dict(net.stores[MANAGER], terminate_id)
     assert sealed is not None
     assert sealed["context"] == net.case_id
     (entry,) = [
@@ -1012,7 +1051,7 @@ def test_a_replica_follows_the_managing_owners_termination_by_trigger():
 @pytest.mark.spec("EMB-17-004")
 @pytest.mark.spec("TB-06-007")
 @pytest.mark.spec("MSM-07-025")
-def test_termination_leaves_nobody_a_signatory_in_every_store():
+def test_termination_leaves_nobody_a_signatory_in_every_store() -> None:
     """Termination writes no consent, yet no record is bound afterwards.
 
     With no embargo in force nobody is a signatory or lapsed, on the manager
@@ -1046,7 +1085,7 @@ def test_termination_leaves_nobody_a_signatory_in_every_store():
             assert not participant.has_lapsed(register), (actor_id, member)
 
 
-def _faults(net: _Network, sender: str, to: str):
+def _faults(net: _Network, sender: str, to: str) -> list[Any]:
     """``Create(ProcessingFault)`` bodies *sender* queued for *to*."""
     bodies = []
     for activity in net.queued(sender, to=to, type_="Create"):
@@ -1062,8 +1101,8 @@ def _faults(net: _Network, sender: str, to: str):
 @pytest.mark.parametrize("recipients", [[OWNER, BYSTANDER], []])
 @pytest.mark.spec("EP-09-026")
 def test_an_invite_with_zero_or_several_recipients_gets_a_processing_fault(
-    recipients,
-):
+    recipients: list[str],
+) -> None:
     """A shape violation is received but not understood: fault, not a Reject."""
     net = _Network("https://example.org/cases/relay-replay-fault")
     _, body = _pxa_invite_body(net, MANAGER, OWNER, "shape")
@@ -1074,7 +1113,8 @@ def test_an_invite_with_zero_or_several_recipients_gets_a_processing_fault(
     again = net.receive(OWNER, body)
 
     assert verdict.disposition is HandlerDisposition.REFUSED
-    assert verdict.reason is not None and "EP-09-010" in verdict.reason
+    assert verdict.reason is not None
+    assert "EP-09-010" in verdict.reason
     assert again.disposition is HandlerDisposition.REFUSED
     (fault,) = _faults(net, OWNER, MANAGER)
     assert fault["object"]["failureClass"].endswith("MisroutedEmbargoInvite")
@@ -1085,7 +1125,7 @@ def test_an_invite_with_zero_or_several_recipients_gets_a_processing_fault(
 @pytest.mark.spec("EMB-02-004")
 @pytest.mark.spec("HP-01-003")
 @pytest.mark.spec("TB-06-007")
-def test_a_redelivered_accept_with_pxa_set_is_answered_once():
+def test_a_redelivered_accept_with_pxa_set_is_answered_once() -> None:
     """The Accept-side refusal answers a repeated Accept once (EMB-02-004).
 
     The repeat is refused again from the receipt stub, for the first reason,
@@ -1124,8 +1164,8 @@ def _refused_invite(net: _Network, suffix: str) -> dict[str, Any]:
 @pytest.mark.spec("EMB-01-006")
 @pytest.mark.spec("EMB-01-007")
 def test_a_refusal_whose_queue_write_failed_is_queued_on_redelivery(
-    monkeypatch,
-):
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """The Reject is sealed before it is queued: a failed queue write loses nothing.
 
     The sealed body is the record that the Reject was sent, so a redelivery that
@@ -1140,7 +1180,7 @@ def test_a_refusal_whose_queue_write_failed_is_queued_on_redelivery(
 
     with monkeypatch.context() as broken:
         broken.setattr(owner_dl, "outbox_append", _outbox_down)
-        with pytest.raises(Exception):  # noqa: B017  # the delivery fails
+        with pytest.raises(VultronBTInternalError, match="outbox unavailable"):
             net.receive(OWNER, body)
     assert net.queued(OWNER, to=MANAGER, type_="Reject") == []
 
@@ -1157,7 +1197,7 @@ def test_a_refusal_whose_queue_write_failed_is_queued_on_redelivery(
 
 @pytest.mark.spec("EMB-01-002")
 @pytest.mark.spec("HP-01-003")
-def test_a_refusal_with_no_trigger_port_keeps_the_pxa_reason():
+def test_a_refusal_with_no_trigger_port_keeps_the_pxa_reason() -> None:
     """The stage declares the refusal though its Reject was never built."""
     case_id = "https://example.org/cases/relay-replay-pxa-no-port-reason"
     net = _Network(case_id)
@@ -1173,7 +1213,9 @@ def test_a_refusal_with_no_trigger_port_keeps_the_pxa_reason():
 
 @pytest.mark.spec("EMB-01-002")
 @pytest.mark.spec("MSM-05-001")
-def test_a_refusal_with_no_trigger_port_stands_without_its_er(caplog):
+def test_a_refusal_with_no_trigger_port_stands_without_its_er(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
     """A receiver composed without the port refuses, says so, and sends no Reject."""
     net = _Network("https://example.org/cases/relay-replay-pxa-no-port")
     body = _refused_invite(net, "no-port")
@@ -1190,13 +1232,14 @@ def test_a_refusal_with_no_trigger_port_stands_without_its_er(caplog):
     owner_dl = net.stores[OWNER]
     assert owner_dl.read(body["id"]) is None
     record = received_record(owner_dl, body["id"])
-    assert record is not None and record.is_receipt_stub
+    assert record is not None
+    assert record.is_receipt_stub
 
 
 @pytest.mark.spec("EP-09-010")
 @pytest.mark.spec("MSM-05-001")
 @pytest.mark.spec("EP-09-026")
-def test_an_invite_naming_no_embargo_gets_a_processing_fault():
+def test_an_invite_naming_no_embargo_gets_a_processing_fault() -> None:
     """An Invite with no embargo is received but not understood: a fault."""
     net = _Network("https://example.org/cases/relay-replay-no-embargo")
     _, body = _pxa_invite_body(net, MANAGER, OWNER, "no-embargo")
@@ -1220,7 +1263,9 @@ def test_an_invite_naming_no_embargo_gets_a_processing_fault():
 @pytest.mark.spec("EMB-01-002")
 @pytest.mark.spec("MV-09-001")
 @pytest.mark.spec("SE-01-006")
-def test_a_bare_uri_invite_on_a_private_case_is_fetched_and_not_answered():
+def test_a_bare_uri_invite_on_a_private_case_is_fetched_and_not_answered() -> (
+    None
+):
     """Outside P/X/A a bare-URI Invite is not refused once its terms arrive."""
     net = _Network("https://example.org/cases/relay-replay-uri-private")
     _propose(net, "uri-private", 90)
@@ -1237,7 +1282,9 @@ def test_a_bare_uri_invite_on_a_private_case_is_fetched_and_not_answered():
 
 @pytest.mark.spec("EMB-02-004")
 @pytest.mark.spec("HP-01-003")
-def test_an_accept_of_an_invite_the_receiver_does_not_hold_sends_no_reject():
+def test_an_accept_of_an_invite_the_receiver_does_not_hold_sends_no_reject() -> (
+    None
+):
     """An Accept naming an Invite this store never saw gets no Reject."""
     net = _Network("https://example.org/cases/relay-replay-pxa-accept-unheld")
     _propose(net, "accept-unheld", 90)

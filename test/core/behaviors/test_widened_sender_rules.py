@@ -80,7 +80,7 @@ from vultron.core.use_cases.received.case_participant import (
     RemoveParticipantFromCaseReceivedUseCase,
 )
 from vultron.core.use_cases.received.embargo.announce import (
-    AnnounceEmbargoEventToCaseReceivedUseCase,
+    AnnounceEmbargoActivationReceivedUseCase,
 )
 from vultron.core.use_cases.received.embargo.invite import (
     InviteToEmbargoOnCaseReceivedUseCase,
@@ -343,7 +343,7 @@ CASES = [
         label="embargo-remove-delegated",
     ),
     *_cases(
-        AnnounceEmbargoEventToCaseReceivedUseCase.sender_entitlement,
+        AnnounceEmbargoActivationReceivedUseCase.sender_entitlement,
         _embargo,
         at_manager=(MANAGER, OWNER),
         at_participant=(MANAGER, OWNER),
@@ -441,7 +441,7 @@ def test_relabelled_declaration_admits_any_listed_participant(
     """Relabelling to ``PARTICIPANT`` changed no admission at the
     CASE_MANAGER: an inert invitee the case lists is still admitted, and an
     unlisted actor still refused."""
-    rule = use_case.sender_entitlement  # type: ignore[attr-defined]
+    rule = use_case.sender_entitlement
     assert rule == SenderRule.at_case_manager_only(Kind.PARTICIPANT)
     assert _admits(rule, _plain, MANAGER, sender) is admitted
 
@@ -496,7 +496,7 @@ def test_relabelled_tree_guard_checks_the_declared_kind(label: str) -> None:
     """The guard the factory composes for the tree checks the kind its use
     case declares, so the declaration and the tree cannot drift apart."""
     use_case, build = _relabelled_trees()[label]
-    rule = use_case.sender_entitlement  # type: ignore[attr-defined]
+    rule = use_case.sender_entitlement
     tree = build()
     kinds = {
         node.guards_kind
@@ -514,7 +514,7 @@ def test_relabelled_tree_guard_checks_the_declared_kind(label: str) -> None:
     [
         InviteToEmbargoOnCaseReceivedUseCase.sender_entitlement,
         TerminateEmbargoOnCaseReceivedUseCase.sender_entitlement,
-        AnnounceEmbargoEventToCaseReceivedUseCase.sender_entitlement,
+        AnnounceEmbargoActivationReceivedUseCase.sender_entitlement,
     ],
     ids=["invite", "remove", "announce"],
 )
@@ -586,7 +586,7 @@ _EMBARGO_RULES = [
         id="remove",
     ),
     pytest.param(
-        AnnounceEmbargoEventToCaseReceivedUseCase.sender_entitlement,
+        AnnounceEmbargoActivationReceivedUseCase.sender_entitlement,
         id="announce",
     ),
 ]

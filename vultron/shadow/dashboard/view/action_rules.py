@@ -61,7 +61,7 @@ RESULT_FLAGS: Mapping[ResultKind, str] = {
     ResultKind.RULE_DISAGREEMENT: "⚠️ rule disagreement",
     ResultKind.MISPLACED_RULE: "⚠️ misplaced rule",
     ResultKind.UNSCORED_RULE: "➖ unscored rule",
-    ResultKind.UNCLAIMED_MOVE: "💡 unclaimed move",
+    ResultKind.UNCLAIMED_MOVE: "💡 unclaimed option",
 }
 
 #: How the page marks a rule undecided at a position (SHD-06-006).
@@ -75,11 +75,12 @@ UNDECIDED_REASON = (
 #: The caption above the action rules.
 ACTION_RULES_NOTE = (
     "Each authored action rule that matches a vendor's position at this"
-    " point, compared with the move's band for that vendor.  A rule"
+    " point, compared with the band its option has for that vendor.  A rule"
     " disagreement or a misplaced rule is flagged: neither the rule nor the"
     " band is ground truth, so the analyst judges which is wrong.  An"
-    " unclaimed move is harm-free for the vendor, and no matching rule names"
-    " it.  A rule never removes a move from the bands."
+    " unclaimed option is harm-free for the vendor, and no matching rule"
+    " names an action that makes it.  A rule never removes an option from"
+    " the bands."
 )
 
 #: What the page says when no rule lacks a number.
@@ -87,8 +88,8 @@ NO_UNNUMBERED_RULE = "None: every matching rule is checked against a band."
 
 #: What the page says when no rule is checked against a band.
 NO_CHECKED_RULE = (
-    "No matching rule names a move with a band here, and no harm-free move"
-    " is unclaimed."
+    "No matching rule names an option with a band here, and no harm-free"
+    " option is unclaimed."
 )
 
 
@@ -158,8 +159,8 @@ def _checked_row(
         "Rule": _rule_name(rule, number),
         "Roles": rule.roles_label if rule is not None else "",
         "Action": rule.action_label if rule is not None else "",
-        "Move": result.move or "",
-        "Who moves": (
+        "Option": result.move or "",
+        "Who": (
             actor_label(result.participant, names)
             if result.participant is not None
             else ""
@@ -209,7 +210,8 @@ def action_rule_rows(
         vendor = comparison.position.vendor
         for result in comparison.results:
             if result.kind is ResultKind.UNSCORED_RULE:
-                assert result.rule is not None and result.reason is not None
+                assert result.rule is not None
+                assert result.reason is not None
                 unnumbered.append(
                     _unnumbered_row(
                         vendor,

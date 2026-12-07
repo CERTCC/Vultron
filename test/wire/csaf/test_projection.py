@@ -41,7 +41,7 @@ from test.support.case_projection import (
     projected_ledger,
 )
 from test.support.objects import make
-from vultron.core.models.case_preview import CasePreview
+from vultron.core.models.case_preview import CasePreview, LedgerPositionPreview
 from vultron.core.models.case_projection import (
     Acknowledgment,
     ProjectingActor,
@@ -58,7 +58,7 @@ from vultron.core.models.case_projection_profile import (
 from vultron.core.models.case_reference import CaseReference, CaseReferenceLink
 from vultron.core.models.events.base import MessageSemantics
 from vultron.core.models.ledger_position import LedgerPosition
-from vultron.core.models.redacted import Redacted
+from vultron.core.models.redacted import Redactable, Redacted
 from vultron.core.models.vulnerability_item import (
     VulnerabilityItem,
     VulnerabilityItemId,
@@ -81,7 +81,9 @@ _STATUS = {
 }
 
 
-def _position(log_index: object, entry_hash: str) -> Any:
+def _position(
+    log_index: object, entry_hash: str
+) -> Redactable[LedgerPositionPreview] | None:
     """A preview's ledger position, as a received preview shows it."""
     return CasePreview.model_validate(
         {"ledgerPosition": {"logIndex": log_index, "entryHash": entry_hash}}
@@ -99,7 +101,10 @@ def _inputs(profile: ProjectionProfile, **fields: Any) -> ProjectionInputs:
 
 def _preview(profile: ProjectionProfile, **case_fields: Any) -> CasePreview:
     return CasePreview.for_projection(
-        projected_case(**case_fields), projected_ledger(), profile
+        projected_case(**case_fields),
+        projected_ledger(),
+        profile,
+        projector=PROJECTOR.id_,
     )
 
 
@@ -121,7 +126,9 @@ def _csaf(
 
 
 def _render(profile: ProjectionProfile, **inputs: Any) -> dict[str, Any]:
-    cut = ProjectionCut.of(projected_case(), projected_ledger(), profile)
+    cut = ProjectionCut.of(
+        projected_case(), projected_ledger(), profile, projector=PROJECTOR.id_
+    )
     rendered: dict[str, Any] = render_csaf(
         cut, _inputs(profile, **inputs), category="csaf_base"
     )
@@ -314,7 +321,7 @@ def test_a_different_log_index_profile_or_credit_gives_another_id() -> None:
         caller_acknowledgments=[Acknowledgment(names=("Sam Finder",))],
     )
     bumped = ProjectionProfile(
-        name="public-v2",
+        name="public-v999",
         distribution=PUBLIC_PROFILE.distribution,
         fields=PUBLIC_PROFILE.fields,
     )
@@ -490,7 +497,10 @@ def test_an_acts_later_entry_joins_its_first() -> None:
     first = ledger_entry(0, MessageSemantics.SUBMIT_REPORT, actor=REPORTER)
     again = first.model_copy(update={"log_index": 1})
     preview = CasePreview.for_projection(
-        projected_case(), [first, again], JOINED_PROFILE
+        projected_case(),
+        [first, again],
+        JOINED_PROFILE,
+        projector=PROJECTOR.id_,
     )
 
     document = _document(
@@ -506,7 +516,7 @@ def test_an_act_with_no_actor_is_left_out() -> None:
     entry = ledger_entry(0, MessageSemantics.SUBMIT_REPORT, actor=REPORTER)
     entry.payload_snapshot.pop("actor")
     preview = CasePreview.for_projection(
-        projected_case(), [entry], JOINED_PROFILE
+        projected_case(), [entry], JOINED_PROFILE, projector=PROJECTOR.id_
     )
 
     document = _document(
@@ -520,7 +530,7 @@ def test_an_act_with_no_claimed_time_is_dated_by_its_commit() -> None:
     entry = ledger_entry(0, MessageSemantics.SUBMIT_REPORT, actor=REPORTER)
     entry.payload_snapshot.pop("published")
     preview = CasePreview.for_projection(
-        projected_case(), [entry], JOINED_PROFILE
+        projected_case(), [entry], JOINED_PROFILE, projector=PROJECTOR.id_
     )
 
     document = _document(
@@ -621,7 +631,10 @@ def test_only_the_joined_projection_dates_the_embargos_end() -> None:
 
 def test_a_case_with_no_vul_items_has_no_vulnerabilities() -> None:
     preview = CasePreview.for_projection(
-        projected_case(vulnerability_items=[]), [], PUBLIC_PROFILE
+        projected_case(vulnerability_items=[]),
+        [],
+        PUBLIC_PROFILE,
+        projector=PROJECTOR.id_,
     )
 
     rendered = _csaf(preview, _inputs(PUBLIC_PROFILE))
@@ -632,7 +645,7 @@ def test_a_case_with_no_vul_items_has_no_vulnerabilities() -> None:
 
 def test_a_case_with_no_name_is_titled_by_its_id() -> None:
     preview = CasePreview.for_projection(
-        projected_case(name=None), [], PUBLIC_PROFILE
+        projected_case(name=None), [], PUBLIC_PROFILE, projector=PROJECTOR.id_
     )
 
     document = _document(_csaf(preview, _inputs(PUBLIC_PROFILE)))
@@ -643,7 +656,10 @@ def test_a_case_with_no_name_is_titled_by_its_id() -> None:
 def test_the_position_is_read_from_the_preview() -> None:
     position = LedgerPosition(log_index=11, entry_hash="99" * 32)
     preview = CasePreview.for_projection(
-        projected_case(ledger_position=position), [], PUBLIC_PROFILE
+        projected_case(ledger_position=position),
+        [],
+        PUBLIC_PROFILE,
+        projector=PROJECTOR.id_,
     )
 
     tracking = _document(_csaf(preview, _inputs(PUBLIC_PROFILE)))["tracking"]
@@ -681,7 +697,10 @@ def test_a_reference_with_no_name_is_summarized_by_its_url() -> None:
         url=CaseReferenceLink(href="https://example.org/advisory"),
     )
     preview = CasePreview.for_projection(
-        projected_case(case_references=[reference]), [], PUBLIC_PROFILE
+        projected_case(case_references=[reference]),
+        [],
+        PUBLIC_PROFILE,
+        projector=PROJECTOR.id_,
     )
 
     references = _document(_csaf(preview, _inputs(PUBLIC_PROFILE)))[
@@ -705,7 +724,10 @@ def test_a_vul_items_own_references_render_on_its_vulnerability() -> None:
         references=[reference, "https://example.org/references/by-id"],
     )
     preview = CasePreview.for_projection(
-        projected_case(vulnerability_items=[item]), [], PUBLIC_PROFILE
+        projected_case(vulnerability_items=[item]),
+        [],
+        PUBLIC_PROFILE,
+        projector=PROJECTOR.id_,
     )
 
     rendered = _csaf(preview, _inputs(PUBLIC_PROFILE))
@@ -888,4 +910,4 @@ def test_an_actor_the_preview_does_not_show_is_an_other_entity() -> None:
 def test_the_shared_selection_gives_csaf_base_while_no_case_holds_products(
     profile: ProjectionProfile,
 ) -> None:
-    assert csaf_category(_preview(profile)) == "csaf_base"
+    assert csaf_category(_preview(profile), _inputs(profile)) == "csaf_base"

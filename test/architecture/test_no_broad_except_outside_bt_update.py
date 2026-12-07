@@ -183,20 +183,20 @@ def test_no_broad_except_in_behaviors() -> None:
             " delete it, or — only at a genuine boundary — add an inline"
             " justification and a _DECLARED_EXCLUSIONS entry:"
         )
-        for p in sorted(new_or_grown):
-            lines.append(
-                f"  {p}: found {actual[p]}, allowed {expected.get(p, 0)}"
-            )
+        lines.extend(
+            f"  {p}: found {actual[p]}, allowed {expected.get(p, 0)}"
+            for p in sorted(new_or_grown)
+        )
     if shrunk:
         lines.append(
             "Fewer broad catches than declared (the record is exact): lower"
             " the file's _DECLARED_EXCLUSIONS count, or drop its entry, in"
             " this change (ARCH-18-002):"
         )
-        for p in sorted(shrunk):
-            lines.append(
-                f"  {p}: found {actual.get(p, 0)}, declared {shrunk[p]}"
-            )
+        lines.extend(
+            f"  {p}: found {actual.get(p, 0)}, declared {shrunk[p]}"
+            for p in sorted(shrunk)
+        )
 
     assert actual == expected, "\n\n" + "\n".join(lines)
 
@@ -395,7 +395,7 @@ def test_no_builtin_catches_in_behaviors() -> None:
         if where not in _DECLARED_BUILTIN_CATCHES
     }
     stale = sorted(set(_DECLARED_BUILTIN_CATCHES) - set(actual))
-    assert not undeclared and not stale, (
+    message = (
         "Built-in exception catches in vultron/core/behaviors/ (BTND-09-004)."
         " Catch the domain's VultronError subtype or a specific subclass, or"
         " raise one at the source; a handler that only re-raises, or raises"
@@ -410,6 +410,8 @@ def test_no_builtin_catches_in_behaviors() -> None:
             else ""
         )
     )
+    assert not undeclared, message
+    assert not stale, message
 
 
 #: The whole domain family: a catch of either takes every refusal, or

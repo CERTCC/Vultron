@@ -72,6 +72,7 @@ from vultron.core.behaviors.sync.nodes.reseed import (
     record_reseed,
     should_reseed,
 )
+from vultron.core.models.events.sync import AddLogEntryReceivedEvent
 from vultron.core.models.genesis_reject_record import GenesisRejectRecord
 from vultron.core.models.invite_resend_record import InviteResendRecord
 from vultron.core.models.ledger_position import LedgerPosition
@@ -368,15 +369,17 @@ def test_a_resend_is_stamped_with_the_acts_instant(
     assert record.last_resent_at == _AT
 
 
-def _early_entry_event() -> Any:
+def _early_entry_event() -> AddLogEntryReceivedEvent:
     """An early entry's Add, built outside any seeded run: building it
     stamps its own times."""
     return _make_event(_make_entry(1), actor_id=OWNER_ACTOR_ID)
 
 
 def _run_genesis_reject(
-    datalayer: SqliteDataLayer, at: datetime, event: Any = None
-) -> Any:
+    datalayer: SqliteDataLayer,
+    at: datetime,
+    event: AddLogEntryReceivedEvent | None = None,
+) -> MagicMock:
     """Run the genesis-Reject node for an early entry, as one act at *at*."""
     sync_port = MagicMock()
     py_trees.blackboard.Blackboard.storage.clear()

@@ -17,7 +17,8 @@ The measures in this section so far are about ordering: whether one event preced
 The case ledger records the time at which the CASE_MANAGER committed each event.
 These times make intervals, durations, and margins measurable within a single case.
 The page is a draft research proposal for people who study the CVD process.
-No part of the page is normative, and no code calculates these metrics today.
+No part of the page is normative.
+One query of the case event history computes the interval between any two events, and [Computing an interval](#computing-an-interval) describes it.
 
 A desideratum is an order of two events that a case should achieve.
 For example, the fix should be ready before the vul is public.
@@ -167,7 +168,7 @@ Embargo Management (EM) is per-case, and Participant Embargo Consent (PEC) is pe
     | RSVP deadline | The time by which an invited participant must answer an embargo Invite |
     | Pocket veto | An embargo Invite that reaches its RSVP deadline without an answer, so the consent row moves to `TIMED_OUT` |
     | Lapse | A participant lapses when it agreed to an earlier embargo, but has not agreed to the revision that is now active |
-    | Threat signal | Public awareness, a public exploit, or observed attacks, each of which ends an active embargo early |
+    | Threat signal | Public awareness, a public exploit, or observed attacks; the first two end an active embargo early, and observed attacks should (VP-09-003) |
 
     The [Glossary](../../reference/glossary.md#embargo-and-timing) defines each term.
 
@@ -199,7 +200,7 @@ The time left at exit of such an embargo is the cost of the threat.
 | Time to deploy | Fix readiness of the first vendor ($\evF$) to fix deployment by deployer $k$ ($\evD_k$), per deployer |
 | Notification spread | Awareness of the first vendor ($\evV$) to awareness of the last vendor ($\evV$) |
 | Fix spread | Fix readiness of the first vendor ($\evF$) to fix readiness of the last vendor ($\evF$) |
-| Trailing-vendor gap | Fix readiness of the last vendor ($\evF$) to $\evEx$; negative when the embargo ended before every fix was ready |
+| Last-fix gap | Fix readiness of the last vendor ($\evF$) to $\evEx$; negative when the embargo ended before every fix was ready |
 
 Time to deploy starts at the first $\evF$ of any vendor in the case.
 The reason is the protocol rule for deployment (CSB-15-004).
@@ -210,8 +211,8 @@ Thus the case cannot give a time to deploy for each vendor.
 The spreads are Multi-Party CVD (MPCVD) measures.
 The Foundations model has one vendor, so it has no spreads.
 [Benchmarking MPCVD](./benchmarking_mpcvd.md) combines the outcomes of all vendors into one score, but does not decide how to combine them.
-The fix spread and the trailing-vendor gap show the cost of the slowest vendor directly.
-The fix spread shows how long the slowest vendor holds the case, and the trailing-vendor gap shows whether the embargo waited for the slowest vendor.
+The fix spread and the last-fix gap show the cost of the slowest vendor directly.
+The fix spread shows how long the slowest vendor holds the case, and the last-fix gap shows whether the embargo waited for the slowest vendor.
 
 ---
 
@@ -308,6 +309,38 @@ Survival-analysis methods, such as a Kaplan–Meier estimate of time to fix, are
 
 ---
 
+## Computing an interval
+
+The `case_event_interval` query in `vultron.measure.history` computes the interval between any two event kinds of the case event history (CEH-07).
+Each end of the interval is the first event of its kind.
+For an event that belongs to a participant, the end is the first such event of one participant that the caller names.
+The caller passes the event history, the as-of time, and the clock.
+The clock is the commit stamp by default, or the claimed time on request, and the two ends always use the same clock.
+The query reads no clock, stores no interval, and does not compare an interval with a limit.
+
+The interval starts at the event that came first by log index, and the result states which event came first.
+When one ledger entry records both events, the interval is a tie with a length of zero.
+The interval has one of four forms:
+
+| Form | When | Length |
+|---|---|---|
+| Done | The ledger records both events | The time of the later event minus the time of the first event |
+| Open | The ledger records one event, and no close stopped the other event | The as-of time minus the time of the first event |
+| Cut off | The ledger records one event, and a close stopped the other event | The time of the close minus the time of the first event, and the result names the close |
+| Unknown | On the claimed-time clock, the first event, the later event or the close has no claimed time, or the source cannot observe the kind of an end | No length |
+
+When the ledger records neither event, the query returns no interval.
+On the claimed-time clock, an interval is negative when the later event or the as-of time comes before the claimed time of the first event.
+The caller passes an as-of time with a time zone, and on the commit-stamp clock the as-of time is no earlier than the last entry of the history.
+
+A close stops an event of a participant when the close is the report close of that participant or the case close, whichever came first.
+A close stops an event of the case, such as $\evX$ or $\evA$, only when the close is the case close.
+When the close came before the first event, the cut-off interval has a length of zero.
+Another sender can report an event for a participant after that participant closed its report, and the interval is then done.
+An interval carries every data gap of its first event and of its later event or close.
+
+---
+
 ## Relation to service level expectations
 
 [Open Questions](./open_questions.md#what-timing-should-a-case-meet) and [Policy Formalization](../other_uses/policy_formalization.md) describe Service Level Expectations (SLEs).
@@ -330,7 +363,7 @@ The table below shows how each group of metrics changes in a two-party case.
 | Intake and triage for the vendor, all embargo metrics, time to fix, closure, process health | No change |
 | Disclosure margins without $\evD$ | No change |
 | Notification spread, fix spread | Always zero, because the case has one vendor |
-| Trailing-vendor gap | The interval from the $\evF$ of the one vendor to $\evEx$ |
+| Last-fix gap | The interval from the $\evF$ of the one vendor to $\evEx$ |
 | Time to deploy, margins with $\evD$, public exposure, exploit exposure | Not available, unless the vendor also has the Deployer role |
 
 The deployment metrics need a participant with a deployment state.
@@ -364,7 +397,7 @@ These metrics include the process-health metrics, the pocket-veto rate, the laps
 |---|---|
 | Intake and triage | Time to validate, accept, judge, join; report to case |
 | Embargo | Decision latency, revisions, planned and actual length, time left at exit, exit cause, response latency, pocket-veto rate |
-| Fix and deployment | Time to fix and deploy; notification spread, fix spread, trailing-vendor gap |
+| Fix and deployment | Time to fix and deploy; notification spread, fix spread, last-fix gap |
 | Disclosure margins | $m(\evF \prec \evP)$, $m(\evD \prec \evP)$, $m(\evP \prec \evX)$, and the margin of every other desideratum |
 | Exposure | Time with $\evP$ or $\evX$ and no $\evD$ |
 | Closure | Case duration, time open after disclosure, embargo Invites timed out at close, transfer latency |

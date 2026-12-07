@@ -14,8 +14,14 @@
 #  Carnegie Mellon®, CERT® and CERT Coordination Center® are registered in the
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
 
+from typing import Self
+
 from pydantic import Field, field_validator, model_validator
 
+from vultron.core.models.report_statements import (
+    REPORT_STATEMENTS_PROPERTY,
+    ReportStatements,
+)
 from vultron.core.models.sender_sequence import SenderSequence
 from vultron.primitives import NonEmptyString
 from vultron.wire.as2.enums import as_TransitiveActivityType as TA_type
@@ -45,7 +51,7 @@ class as_TransitiveActivity(Activity):
     )
 
     @model_validator(mode="after")
-    def set_name(self):
+    def set_name(self) -> Self:
         """Set a default name if none is provided"""
         if self.name is not None:
             return self
@@ -191,6 +197,17 @@ class as_Invite(as_Offer):
     )
     # ``roles`` is inherited from as_Offer: the roles the Invite offers the
     # invitee (CM-17-003).
+    # ADR-0220: what the case's original report states about the invitee,
+    # its products and the reporter's statuses of them, on the Case Owner's
+    # Invite (CM-17-007).  Declared on the base Invite so a received or
+    # stored one keeps it; the core class is its value, as ARCH-25-003 lets
+    # the wire hold a core value.
+    report_statements: ReportStatements | None = Field(
+        default=None,
+        validation_alias="reportStatements",
+        serialization_alias="reportStatements",
+        json_schema_extra=REPORT_STATEMENTS_PROPERTY,
+    )
 
 
 class as_Flag(as_TransitiveActivity):
@@ -457,7 +474,7 @@ class as_Read(as_TransitiveActivity):
     )
 
 
-def main():
+def main() -> None:
     print_activity_examples()
 
 

@@ -142,7 +142,7 @@ class ParticipantSuggestionCallOutBundle(CallOutBundle):
     """
 
     suggest_participants_factory: CallOutBackendFactory = field(
-        default=always_succeed_as(SuggestParticipantsCapability)  # type: ignore[assignment]
+        default=always_succeed_as(SuggestParticipantsCapability)
     )
     """SuggestParticipants (Retriever): p=0.90 → AlwaysSucceed (no suggestions).
 

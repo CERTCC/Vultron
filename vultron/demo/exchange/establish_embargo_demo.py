@@ -65,7 +65,6 @@ from vultron.demo.utils import (  # noqa: F401 — BASE_URL needed for test monk
     setup_demo_logging,
 )
 from vultron.wire.as2.factories import (
-    announce_embargo_activity,
     em_propose_embargo_activity,
 )
 from vultron.wire.as2.vocab.base.objects.actors import as_Actor
@@ -87,8 +86,7 @@ def demo_propose_embargo_accept(
     2. Coordinator proposes embargo (EmProposeEmbargoActivity → vendor inbox)
     3. Vendor, the case owner and CASE_MANAGER, activates the embargo:
        Update(EmbargoEvent{status: ACTIVE}) → vendor inbox (ADR-0199)
-    4. Vendor announces embargo to all participants
-    5. Verify case has ACTIVE embargo
+    4. Verify case has ACTIVE embargo
 
     This follows the accept branch in
     docs/howto/activitypub/activities/establish_embargo.md.
@@ -99,10 +97,10 @@ def demo_propose_embargo_accept(
 
     case = setup_two_participant_case(client, reporter, vendor, coordinator)
 
-    # Steps 3 and 4 act on the EmbargoEvent step 2 made, so they nest inside
-    # it rather than reading a None sentinel after it (ADR-0058, #3038).  Step
-    # 5 verifies their effect and must stay in sequence after them, so it
-    # nests with them.
+    # Step 3 acts on the EmbargoEvent step 2 made, so it nests inside it
+    # rather than reading a None sentinel after it (ADR-0058, #3038).  Step 4
+    # verifies its effect and must stay in sequence after it, so it nests
+    # with it.
     with demo_step("Step 2: Coordinator proposes embargo"):
         embargo = make_embargo_event(
             case, at=case_minted_at(client, case, vendor.id_), days=90
@@ -126,21 +124,7 @@ def demo_propose_embargo_accept(
                 client, vendor, vendor.id_, case, embargo, proposal.id_
             )
 
-        with demo_step("Step 4: Vendor announces embargo to participants"):
-            announce = announce_embargo_activity(
-                embargo,
-                actor=vendor.id_,
-                context=case.id_,
-                # The vendor is addressed too: its own outbox delivers to the
-                # recipients named, and this demo's receiver is the vendor.
-                to=[f"{case.id_}/participants", vendor.id_],
-                summary=f"Embargo for {case.name} is now active.",
-                at=wall_clock.now(),
-            )
-            logger.info("Announcing embargo: %s", logfmt(announce))
-            post_to_inbox_and_wait(client, vendor.id_, announce)
-
-        with demo_step("Step 5: Verify case has active embargo"):
+        with demo_step("Step 4: Verify case has active embargo"):
             with demo_check("Case has active_embargo set"):
                 final_case = log_case_state(
                     client, case.id_, "after embargo acceptance"

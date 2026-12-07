@@ -23,7 +23,6 @@ from __future__ import annotations
 import contextlib
 import pathlib
 from collections.abc import Callable, Iterator
-from typing import Any
 from unittest.mock import MagicMock
 
 import pytest
@@ -139,7 +138,7 @@ class TestRunStory:
         """
         seen: list[object] = []
 
-        def open_cast(harness: Any) -> StoryState:
+        def open_cast(harness: ScenarioHarness) -> StoryState:
             seen.append(harness)
             return make_state(
                 reporter=make_session("urn:test:reporter"),

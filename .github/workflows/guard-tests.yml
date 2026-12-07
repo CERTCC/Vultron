@@ -65,7 +65,8 @@ jobs:
       - name: Set up Python and uv
         uses: ./.github/actions/setup-python-uv
       - name: Run the guard tests
-        # -m "": the unit and integration tiers both, as the mirror ran them.
+        # -m "": every tier (unit, integration and ci_only), as the mirror ran
+        # the first two and as CI runs the third (TB-14-014).
         # -n auto: one xdist worker per runner CPU, sized by test/conftest.py
         # from the cgroup limits (test/support/xdist_workers.py).
         # The list is pinned by test/ci/test_guard_tests_workflow.py, which
@@ -82,6 +83,7 @@ jobs:
           test/metadata/test_agents_md_size_ratchet.py
           test/metadata/test_adr_back_edges.py
           test/metadata/test_gate_ceiling.py
+          test/metadata/test_gate_command_copies.py
           test/metadata/test_draft_pr_wiring.py
           test/metadata/test_execute_artifact.py
           test/metadata/test_no_decision_record_part_citations.py

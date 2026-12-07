@@ -49,8 +49,10 @@ from vultron.wire.as2.factories import (
     remove_participant_activity,
 )
 from vultron.wire.as2.parser import parse_activity
+from vultron.wire.as2.vocab.base.objects.activities.base import as_Activity
 from vultron.wire.as2.vocab.base.objects.activities.transitive import (
     as_Accept,
+    as_Add,
     as_Like,
     as_Remove,
 )
@@ -185,7 +187,7 @@ def _removal_case() -> _RemovalCase:
     return _RemovalCase(dl=dl, case=_seed(dl))
 
 
-def _at_removal_manager(case: _RemovalCase, activity: Any) -> Scenario:
+def _at_removal_manager(case: _RemovalCase, activity: as_Activity) -> Scenario:
     return Scenario(
         dl=case.dl,
         event=received_event(
@@ -195,7 +197,11 @@ def _at_removal_manager(case: _RemovalCase, activity: Any) -> Scenario:
 
 
 def _owner_moves(
-    case: _RemovalCase, factory: Any, actor_id: str, *, tag: str
+    case: _RemovalCase,
+    factory: Callable[..., as_Activity],
+    actor_id: str,
+    *,
+    tag: str,
 ) -> Scenario:
     return _at_removal_manager(
         case,
@@ -302,7 +308,7 @@ def _note(net: LedgerNetwork, author: str, content: str) -> as_Note:
 
 def _note_activity(
     net: LedgerNetwork, author: str, content: str, *, tag: str
-) -> Any:
+) -> as_Add:
     return add_note_to_case_activity(
         _note(net, author, content),
         target=net.case_id,
@@ -424,7 +430,9 @@ def create_processing_fault() -> Scenario:
     )
 
 
-def _assertion_cleared(case_id: str, refused_id: str) -> Any:
+def _assertion_cleared(
+    case_id: str, refused_id: str
+) -> Callable[[SqliteDataLayer], str | None]:
     def _reached(dl: SqliteDataLayer) -> str | None:
         del dl
         if get_pending_assertion_store(BYSTANDER).is_suppressed(

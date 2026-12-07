@@ -15,6 +15,8 @@
 
 """Core trigger requests for the case verbs."""
 
+from vultron.core.behaviors.act_inputs import declare_seeds
+from vultron.core.behaviors.act_keys import OBJECT_ID
 from vultron.core.models.base import NonEmptyString
 from vultron.core.models.use_case_result import (
     ActivityResult,
@@ -129,6 +131,11 @@ class AddReportToCaseTriggerRequest(
     """Trigger request to link a report to an existing case."""
 
 
+# The report is the object the request adds, so the add-object tree's
+# ``/object_id`` is seeded from ``report_id`` too (BT-25-007).
+declare_seeds(AddReportToCaseTriggerRequest, {OBJECT_ID: "report_id"})
+
+
 class AddParticipantStatusTriggerRequest(
     TriggerRequest[StatusResult], ParticipantStatusBody
 ):
@@ -172,7 +179,16 @@ class SyncLogEntryTriggerRequest(
     Commits a canonical ``CaseLedgerEntry`` for ``case_id`` through the BT
     commit path as the case's CASE_MANAGER and fans it out to every
     participant (SYNC-02-001, SYNC-02-003; TRIG-10-004).
+
+    ``committing_actor_id`` is the actor the commit runs as: the case's
+    CASE_MANAGER, or the requester when the case names no authority.  The
+    driving adapter resolves it and checks this container hosts it
+    (``committing_actor_id`` in the demo routes), because the runner needs
+    it before the tree runs and the use case reads no store (BT-25-009,
+    ADR-0032).  It is not a body field.
     """
+
+    committing_actor_id: NonEmptyString
 
 
 class SetStubSummaryTriggerRequest(

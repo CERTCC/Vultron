@@ -24,6 +24,7 @@ import asyncio
 import copy
 import re
 import sys
+from collections.abc import Callable
 from typing import Any
 
 import pytest
@@ -45,6 +46,7 @@ from vultron.wire.as2.factories import (
     rm_invite_to_case_activity,
 )
 from vultron.wire.as2.parser import parse_activity
+from vultron.wire.as2.vocab.base.objects.activities.transitive import as_Invite
 from vultron.wire.as2.vocab.base.objects.actors import as_Organization
 from vultron.wire.as2.vocab.objects.vulnerability_case import (
     as_VulnerabilityCase,
@@ -61,7 +63,7 @@ def _verify(document: dict[str, Any]) -> tuple[VerifiedProof, ...]:
     return asyncio.run(verifier.verify(document))
 
 
-def _invite_as_received() -> Any:
+def _invite_as_received() -> as_Invite:
     """The Owner's case ``Invite`` as the invitee parsed it from its body."""
     invite = rm_invite_to_case_activity(
         invitee=make(as_Organization, id_=INVITEE, name="Invitee"),
@@ -77,7 +79,9 @@ def _invite_as_received() -> Any:
         to=[INVITEE],
         at=authored_at(),
     )
-    return parse_activity(delivered_body(invite))
+    received = parse_activity(delivered_body(invite))
+    assert isinstance(received, as_Invite)
+    return received
 
 
 def _accept_body() -> dict[str, Any]:
@@ -102,7 +106,7 @@ def _proof_authors(proofs: tuple[VerifiedProof, ...]) -> list[str]:
 
 @pytest.mark.spec("SIG-03-006")
 @pytest.mark.spec("SIG-01-004")
-def test_a_reply_embedding_the_act_as_received_is_verified():
+def test_a_reply_embedding_the_act_as_received_is_verified() -> None:
     """Both sides of the exchange verify, each by its own author's key."""
     body = _accept_body()
     assert body["object"]["proof"]["verificationMethod"] == (
@@ -116,7 +120,7 @@ def test_a_reply_embedding_the_act_as_received_is_verified():
 
 
 @pytest.mark.spec("SIG-03-006")
-def test_a_forged_embedded_invite_is_refused():
+def test_a_forged_embedded_invite_is_refused() -> None:
     """``Accept(Invite{id: X, object: B, context: C2})``, signed only by the
     invitee, is refused: the Owner never offered that ``Invite``."""
     body = _accept_body()
@@ -135,7 +139,7 @@ def test_a_forged_embedded_invite_is_refused():
 
 
 @pytest.mark.spec("SIG-03-006")
-def test_an_embedded_act_without_its_authors_proof_is_refused():
+def test_an_embedded_act_without_its_authors_proof_is_refused() -> None:
     body = _accept_body()
     del body["object"]["proof"]
 
@@ -144,7 +148,7 @@ def test_an_embedded_act_without_its_authors_proof_is_refused():
 
 
 @pytest.mark.spec("SIG-03-006")
-def test_an_altered_embedded_act_is_refused():
+def test_an_altered_embedded_act_is_refused() -> None:
     """The embedded act keeps its author's proof but no longer the JSON it
     covers: a re-serialization would differ the same way."""
     body = _accept_body()
@@ -155,7 +159,7 @@ def test_an_altered_embedded_act_is_refused():
 
 
 @pytest.mark.spec("SIG-03-006")
-def test_an_embedded_act_signed_by_another_key_is_refused():
+def test_an_embedded_act_signed_by_another_key_is_refused() -> None:
     body = _accept_body()
     invite = {k: v for k, v in body["object"].items() if k != "proof"}
     body["object"] = signed_body(invite, author=INVITEE)
@@ -164,7 +168,7 @@ def test_an_embedded_act_signed_by_another_key_is_refused():
         _verify(_resigned_by_invitee(body))
 
 
-def _undo(embedded: Any) -> dict[str, Any]:
+def _undo(embedded: object) -> dict[str, Any]:
     return {
         "type": "Undo",
         "id": "https://owner.example/activities/undo",
@@ -185,7 +189,7 @@ def _owners_offer() -> dict[str, Any]:
 
 
 @pytest.mark.spec("SIG-03-006")
-def test_an_own_act_is_covered_by_the_enclosing_proof():
+def test_an_own_act_is_covered_by_the_enclosing_proof() -> None:
     """An embedded act of the actor whose proof covers it needs none."""
     proofs = _verify(signed_body(_undo(_owners_offer())))
 
@@ -193,21 +197,21 @@ def test_an_own_act_is_covered_by_the_enclosing_proof():
 
 
 @pytest.mark.spec("SIG-03-006")
-def test_an_own_act_carrying_its_proof_is_verified_too():
+def test_an_own_act_carrying_its_proof_is_verified_too() -> None:
     proofs = _verify(signed_body(_undo(signed_body(_owners_offer()))))
 
     assert _proof_authors(proofs) == [OWNER, OWNER]
 
 
 @pytest.mark.spec("SIG-03-006")
-def test_a_bare_id_is_not_refused():
+def test_a_bare_id_is_not_refused() -> None:
     proofs = _verify(signed_body(_undo(_owners_offer()["id"]), author=OWNER))
 
     assert _proof_authors(proofs) == [OWNER]
 
 
 @pytest.mark.spec("SIG-03-006")
-def test_an_act_embedded_in_a_list_is_checked():
+def test_an_act_embedded_in_a_list_is_checked() -> None:
     body = _undo(_owners_offer())
     body["actor"] = INVITEE
     body["object"] = [_owners_offer()]
@@ -217,7 +221,9 @@ def test_an_act_embedded_in_a_list_is_checked():
 
 
 @pytest.mark.spec("SIG-03-006")
-def test_an_act_nested_in_an_embedded_act_is_checked_by_its_own_author():
+def test_an_act_nested_in_an_embedded_act_is_checked_by_its_own_author() -> (
+    None
+):
     """Below an embedded act carrying a proof, that act's author is the
     signer, so the Owner's act inside the invitee's act needs its own."""
     inner = _owners_offer()
@@ -254,7 +260,7 @@ def _foreign(**extra: Any) -> dict[str, Any]:
 @pytest.mark.parametrize(
     "slot", ["object", "object_", "context", "target", "inReplyTo"]
 )
-def test_another_actors_act_in_any_slot_is_checked(slot: str):
+def test_another_actors_act_in_any_slot_is_checked(slot: str) -> None:
     """Every key is walked: the AS2 ``context`` is not ``@context``, and the
     field-name spelling the parser accepts is no way around the check."""
     body = _undo(CASE_ID)
@@ -265,7 +271,7 @@ def test_another_actors_act_in_any_slot_is_checked(slot: str):
 
 
 @pytest.mark.spec("SIG-03-006")
-def test_an_act_whose_actor_is_an_inline_object_is_checked():
+def test_an_act_whose_actor_is_an_inline_object_is_checked() -> None:
     body = _undo(_foreign(actor={"type": "Organization", "id": INVITEE}))
 
     with pytest.raises(
@@ -275,7 +281,9 @@ def test_an_act_whose_actor_is_an_inline_object_is_checked():
 
 
 @pytest.mark.spec("SIG-03-006")
-def test_an_act_naming_its_author_with_a_trailing_slash_is_the_same_actor():
+def test_an_act_naming_its_author_with_a_trailing_slash_is_the_same_actor() -> (
+    None
+):
     """Ids are compared normalised (OID-01-006): the Owner's own act is
     covered by the Owner's proof however its id is spelled."""
     proofs = _verify(
@@ -286,7 +294,7 @@ def test_an_act_naming_its_author_with_a_trailing_slash_is_the_same_actor():
 
 
 @pytest.mark.spec("SIG-03-006")
-def test_a_null_proof_is_refused():
+def test_a_null_proof_is_refused() -> None:
     body = _undo(signed_body(_owners_offer()))
     body["object"]["proof"] = None
 
@@ -294,7 +302,7 @@ def test_a_null_proof_is_refused():
         _verify(signed_body(body))
 
 
-def _ledger_add(entry: dict[str, Any], actor: str = OWNER) -> dict[str, Any]:
+def _ledger_add(entry: object, actor: str = OWNER) -> dict[str, Any]:
     return {
         "type": "Add",
         "id": "https://owner.example/activities/add",
@@ -304,7 +312,7 @@ def _ledger_add(entry: dict[str, Any], actor: str = OWNER) -> dict[str, Any]:
     }
 
 
-def _entry(snapshot: Any, **extra: Any) -> dict[str, Any]:
+def _entry(snapshot: object, **extra: Any) -> dict[str, Any]:
     return {
         "type": "CaseLedgerEntry",
         "id": "https://owner.example/entries/0",
@@ -327,7 +335,9 @@ def _entry(snapshot: Any, **extra: Any) -> dict[str, Any]:
         pytest.param([_entry(_owners_offer())], id="object-is-a-list"),
     ],
 )
-def test_a_snapshot_needs_its_own_proof_however_the_entry_is_written(entry):
+def test_a_snapshot_needs_its_own_proof_however_the_entry_is_written(
+    entry: object,
+) -> None:
     """The Owner's own snapshot still needs its proof (SIG-04-002): an entry
     that names an actor, a ``type`` list or an ``object`` list does not
     hide it."""
@@ -336,7 +346,7 @@ def test_a_snapshot_needs_its_own_proof_however_the_entry_is_written(entry):
 
 
 @pytest.mark.spec("SIG-04-002")
-def test_a_ledger_add_named_by_a_type_list_is_checked():
+def test_a_ledger_add_named_by_a_type_list_is_checked() -> None:
     body = {**_ledger_add(_entry(_owners_offer())), "type": ["Add"]}
 
     with pytest.raises(VultronProofVerificationError, match="payloadSnapshot"):
@@ -344,7 +354,7 @@ def test_a_ledger_add_named_by_a_type_list_is_checked():
 
 
 @pytest.mark.spec("SIG-04-002")
-def test_a_ledger_add_embedded_in_an_act_keeps_its_snapshot_rule():
+def test_a_ledger_add_embedded_in_an_act_keeps_its_snapshot_rule() -> None:
     """An ``Add(CaseLedgerEntry)`` relayed inside another act still needs
     its snapshot's own proof."""
     inner = signed_body(_ledger_add(_entry(_owners_offer())))
@@ -356,7 +366,7 @@ def test_a_ledger_add_embedded_in_an_act_keeps_its_snapshot_rule():
 
 
 @pytest.mark.spec("SIG-02-003")
-def test_one_delivery_fetches_each_authors_key_once():
+def test_one_delivery_fetches_each_authors_key_once() -> None:
     """An author whose acts are embedded several times is fetched once."""
     fetcher = PublishedProfileFetcher()
     body = _undo([signed_body(_owners_offer()), signed_body(_owners_offer())])
@@ -368,7 +378,7 @@ def test_one_delivery_fetches_each_authors_key_once():
     assert fetcher.asked == [OWNER]
 
 
-def _at_stack_depth(depth: int, call: Any) -> Any:
+def _at_stack_depth[T](depth: int, call: Callable[[], T]) -> T:
     """*call*'s result, called *depth* frames below this one."""
     if depth == 0:
         return call()
@@ -376,7 +386,9 @@ def _at_stack_depth(depth: int, call: Any) -> Any:
 
 
 @pytest.mark.spec("SIG-03-006")
-def test_a_body_as_deep_as_the_decoder_admits_is_walked_on_a_deep_stack():
+def test_a_body_as_deep_as_the_decoder_admits_is_walked_on_a_deep_stack() -> (
+    None
+):
     """The walk keeps its own stack, so a body the decoder admits is walked
     however deep the caller's stack already is, never a RecursionError."""
     body: dict[str, Any] = _owners_offer()
@@ -393,7 +405,9 @@ def test_a_body_as_deep_as_the_decoder_admits_is_walked_on_a_deep_stack():
 
 @pytest.mark.spec("SIG-04-002")
 @pytest.mark.parametrize("verb", ["Reject", "Read", "Announce"])
-def test_a_snapshot_needs_its_own_proof_wherever_its_entry_sits(verb: str):
+def test_a_snapshot_needs_its_own_proof_wherever_its_entry_sits(
+    verb: str,
+) -> None:
     """Not only an ``Add``: an entry in any act keeps its snapshot rule, so
     the Owner's own snapshot still needs its proof."""
     body = {**_ledger_add(_entry(_owners_offer())), "type": verb}
@@ -403,7 +417,9 @@ def test_a_snapshot_needs_its_own_proof_wherever_its_entry_sits(verb: str):
 
 
 @pytest.mark.spec("SIG-03-006")
-def test_a_delivery_embedding_more_proofs_than_the_cap_is_refused_unfetched():
+def test_a_delivery_embedding_more_proofs_than_the_cap_is_refused_unfetched() -> (
+    None
+):
     fetcher = PublishedProfileFetcher()
     offers = [signed_body(_owners_offer())] * (MAX_EMBEDDED_PROOFS + 1)
     verifier = ProfileKeyProofVerifier(fetcher, RECEIVER)
@@ -414,7 +430,9 @@ def test_a_delivery_embedding_more_proofs_than_the_cap_is_refused_unfetched():
 
 
 @pytest.mark.spec("SIG-03-006")
-def test_a_delivery_naming_more_authors_than_the_cap_is_refused_unfetched():
+def test_a_delivery_naming_more_authors_than_the_cap_is_refused_unfetched() -> (
+    None
+):
     fetcher = PublishedProfileFetcher()
     acts = [
         signed_body(
@@ -434,7 +452,7 @@ def test_a_delivery_naming_more_authors_than_the_cap_is_refused_unfetched():
 
 
 @pytest.mark.spec("SIG-03-006")
-def test_a_delivery_at_the_caps_is_verified():
+def test_a_delivery_at_the_caps_is_verified() -> None:
     acts = [
         signed_body(
             {
@@ -492,14 +510,16 @@ def _signed_report() -> dict[str, Any]:
 
 @pytest.mark.spec("SIG-03-006")
 @pytest.mark.spec("SIG-01-004")
-def test_a_case_snapshot_carrying_the_reporters_signed_report_is_verified():
+def test_a_case_snapshot_carrying_the_reporters_signed_report_is_verified() -> (
+    None
+):
     proofs = _verify(signed_body(_snapshot(_signed_report())))
 
     assert REPORTER in _proof_authors(proofs)
 
 
 @pytest.mark.spec("SIG-03-006")
-def test_a_forged_report_in_a_case_snapshot_is_refused():
+def test_a_forged_report_in_a_case_snapshot_is_refused() -> None:
     forged = {**_signed_report(), "content": "what the reporter never wrote"}
 
     with pytest.raises(VultronProofVerificationError, match="object"):
@@ -507,7 +527,7 @@ def test_a_forged_report_in_a_case_snapshot_is_refused():
 
 
 @pytest.mark.spec("SIG-03-006")
-def test_another_authors_unsigned_report_is_refused():
+def test_another_authors_unsigned_report_is_refused() -> None:
     """Only the reporter's own proof vouches for its report: the Owner's
     proof on the case does not."""
     with pytest.raises(VultronProofVerificationError, match=REPORTER):
@@ -515,7 +535,7 @@ def test_another_authors_unsigned_report_is_refused():
 
 
 @pytest.mark.spec("SIG-03-006")
-def test_a_report_signed_by_another_than_its_author_is_refused():
+def test_a_report_signed_by_another_than_its_author_is_refused() -> None:
     """A report the Owner signed as its own still names the reporter."""
     resigned_report = signed_body(_report(), author=OWNER)
 
@@ -524,7 +544,9 @@ def test_a_report_signed_by_another_than_its_author_is_refused():
 
 
 @pytest.mark.spec("SIG-03-006")
-def test_an_own_unsigned_object_is_vouched_for_by_the_level_around_it():
+def test_an_own_unsigned_object_is_vouched_for_by_the_level_around_it() -> (
+    None
+):
     """The Owner's own case status needs no proof inside the Owner's case."""
     body = _snapshot(_signed_report())
     body["object"]["caseStatuses"] = [

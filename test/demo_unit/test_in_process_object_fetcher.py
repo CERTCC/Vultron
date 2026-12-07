@@ -21,6 +21,7 @@ from fastapi import FastAPI
 from fastapi.responses import JSONResponse, Response
 from fastapi.testclient import TestClient
 
+from vultron.adapters.driven.http_object_fetch import ObjectFetchResult
 from vultron.core.models.object_fetch import (
     ObjectFetchSource,
     ObjectFetchUse,
@@ -62,12 +63,16 @@ def served() -> Iterator[tuple[InProcessRouter, dict[str, Any]]]:
         yield router, answer
 
 
-def _fetch(router: InProcessRouter, actor_id: str = ACTOR) -> Any:
+def _fetch(
+    router: InProcessRouter, actor_id: str = ACTOR
+) -> ObjectFetchResult:
     fetcher = InProcessObjectFetcher(router)
     return asyncio.run(fetcher.fetch(_reference(actor_id), "receiver"))
 
 
-def test_a_profile_is_fetched_from_the_app_that_serves_it(served):
+def test_a_profile_is_fetched_from_the_app_that_serves_it(
+    served: tuple[InProcessRouter, dict[str, Any]],
+) -> None:
     router, answer = served
 
     result = _fetch(router)
@@ -77,46 +82,58 @@ def test_a_profile_is_fetched_from_the_app_that_serves_it(served):
     assert result.attempts == 1
 
 
-def test_a_host_no_app_serves_is_a_failed_fetch(served):
+def test_a_host_no_app_serves_is_a_failed_fetch(
+    served: tuple[InProcessRouter, dict[str, Any]],
+) -> None:
     router, _answer = served
 
     result = _fetch(router, "http://nobody.test/api/v2/actors/author")
 
     assert result.body is None
+    assert result.failure is not None
     assert "no in-process app serves" in result.failure
 
 
-def test_an_error_status_is_a_failed_fetch(served):
+def test_an_error_status_is_a_failed_fetch(
+    served: tuple[InProcessRouter, dict[str, Any]],
+) -> None:
     router, answer = served
     answer["status"] = 404
 
     result = _fetch(router)
 
     assert result.body is None
+    assert result.failure is not None
     assert "HTTP 404" in result.failure
 
 
-def test_a_body_that_is_not_an_object_is_a_failed_fetch(served):
+def test_a_body_that_is_not_an_object_is_a_failed_fetch(
+    served: tuple[InProcessRouter, dict[str, Any]],
+) -> None:
     router, answer = served
     answer["body"] = ["not", "an", "object"]
 
     result = _fetch(router)
 
     assert result.body is None
+    assert result.failure is not None
     assert "no JSON object" in result.failure
 
 
-def test_a_body_that_is_not_json_is_a_failed_fetch(served):
+def test_a_body_that_is_not_json_is_a_failed_fetch(
+    served: tuple[InProcessRouter, dict[str, Any]],
+) -> None:
     router, answer = served
     answer["text"] = "not json"
 
     result = _fetch(router)
 
     assert result.body is None
+    assert result.failure is not None
     assert "no JSON object" in result.failure
 
 
-def test_a_client_whose_app_is_not_running_is_a_failed_fetch():
+def test_a_client_whose_app_is_not_running_is_a_failed_fetch() -> None:
     """A client registered but not entered has no portal to serve from."""
     router = InProcessRouter()
     router.register(BASE, TestClient(FastAPI(), base_url=BASE))
@@ -124,4 +141,5 @@ def test_a_client_whose_app_is_not_running_is_a_failed_fetch():
     result = _fetch(router)
 
     assert result.body is None
+    assert result.failure is not None
     assert "no in-process app serves" in result.failure

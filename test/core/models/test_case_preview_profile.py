@@ -470,7 +470,8 @@ def test_active_embargo_is_the_active_one() -> None:
 
     active = case.active_embargo
 
-    assert active is not None and active.id_ == embargo.id_
+    assert active is not None
+    assert active.id_ == embargo.id_
     assert _case().active_embargo is None
 
 

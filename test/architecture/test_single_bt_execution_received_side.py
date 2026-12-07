@@ -52,8 +52,7 @@ methods under ``vultron/core/use_cases/``.
   both bounds unseen.
 
 **Trigger side** (``test_no_trigger_execute_body_calls_execute_with_setup_twice``)
-  Trigger-side ``execute()`` bodies are governed by BT-15-001, which lets a
-  trigger run ``send_case_actor_activity`` beside its own tree, so helpers are
+  Trigger-side ``execute()`` bodies are governed by BT-15-001, so helpers are
   not followed there; only the calls written in the body itself count.
 
 A received-side use case's ``execute()`` method MUST do exactly three
@@ -117,7 +116,7 @@ def _collect_violations() -> frozenset[str]:
 KNOWN_VIOLATIONS: frozenset[str] = frozenset()
 
 
-def test_received_use_cases_do_not_dispatch_guarded_commit_directly():
+def test_received_use_cases_do_not_dispatch_guarded_commit_directly() -> None:
     """vultron/core/use_cases/ must not import the guarded-commit factory.
 
     Spec: CLP-10-005. Decision record: ADR-0022.

@@ -6,6 +6,7 @@ case's active embargo and needs no Invite; the reject trigger never
 withdraws (MSM-07-014).
 """
 
+from collections.abc import Generator
 from typing import cast
 
 import pytest
@@ -48,6 +49,7 @@ from vultron.errors import (
 from vultron.wire.as2.vocab.base.objects.actors import as_Service
 
 from .conftest import (
+    _actor_and_own_store,
     _add_participant,
     _assert_asked_case_manager,
     _build_active_embargo_case,
@@ -59,7 +61,15 @@ from .conftest import (
 _WITHDRAW = MessageSemantics.WITHDRAW_FROM_EMBARGO_ON_CASE.value
 
 
-def _withdraw(dl: SqliteDataLayer, actor_id: str, case_id: str):
+@pytest.fixture
+def stranger_actor_and_dl() -> Generator[tuple[as_Service, SqliteDataLayer]]:
+    """An actor on no participant record, and its own store."""
+    yield from _actor_and_own_store("Stranger Co")
+
+
+def _withdraw(
+    dl: SqliteDataLayer, actor_id: str, case_id: str
+) -> ActivityResult:
     return run_in_act(
         SvcWithdrawEmbargoUseCase(
             dl,
@@ -220,10 +230,10 @@ def test_a_case_manager_signatory_records_and_commits_its_own_withdrawal(
 @pytest.mark.spec("EP-09-016")
 @pytest.mark.spec("EP-09-028")
 def test_withdrawal_with_no_embargo_in_force_is_refused(
-    owner_actor_and_dl: tuple[as_Service, SqliteDataLayer],
+    finder_actor_and_dl: tuple[as_Service, SqliteDataLayer],
 ) -> None:
-    owner, dl = owner_actor_and_dl
-    finder = _persist_actor(dl, "Finder Co")
+    finder, dl = finder_actor_and_dl
+    owner = _persist_actor(dl, "Vendor Co")
     case, _proposal_id = _case_with_open_proposal(dl, owner.id_)
     _add_participant(dl, case.id_, finder.id_)
 
@@ -271,21 +281,28 @@ def test_the_case_owner_cannot_withdraw(
 
 @pytest.mark.spec("EP-09-013")
 def test_an_actor_with_no_participant_record_cannot_withdraw(
-    finder_actor_and_dl: tuple[as_Service, SqliteDataLayer],
+    stranger_actor_and_dl: tuple[as_Service, SqliteDataLayer],
 ) -> None:
-    """Not on the case, as when answering: not found (HTTP 404)."""
-    finder, dl = finder_actor_and_dl
+    """Not on the case, as when answering: not found (HTTP 404).
+
+    The stranger holds a copy of the case in its own store, which its
+    trigger's tree reads (``_actor_and_own_store``), and is on no
+    participant record of it.
+    """
+    stranger, dl = stranger_actor_and_dl
+    finder = _persist_actor(dl, "Finder Co")
     case, _manager_id, _participant_id, _embargo_id = _seeded_signatory(
         dl, finder.id_
     )
-    stranger = _persist_actor(dl, "Stranger Co")
 
     with pytest.raises(VultronNotFoundError, match="CaseParticipant"):
         _withdraw(dl, stranger.id_, case.id_)
     assert dl.outbox_list() == []
 
 
-def _reject_no_name(dl: SqliteDataLayer, actor_id: str, case_id: str):
+def _reject_no_name(
+    dl: SqliteDataLayer, actor_id: str, case_id: str
+) -> ActivityResult:
     return run_in_act(
         SvcRejectEmbargoUseCase(
             dl,

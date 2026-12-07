@@ -71,10 +71,10 @@ It has no backend; it reads JSON and TypeScript exported from the Python side (`
 # Install all deps (including dev)
 uv sync --dev
 
-# Run unit tests (default — integration tests excluded)
+# Run unit tests (default — integration and ci_only tests excluded)
 uv run pytest --tb=short
 
-# Run ALL tests (unit + integration) on xdist workers. CI runs this command as
+# Run ALL tests (unit, integration and ci_only) on xdist workers. CI runs this command as
 # parallel parts, each over a disjoint slice of test/ (TB-11-002). Reference
 # only: no local gate runs it (PAD-18-003, PAD-18-008, PAD-18-015). The gate
 # an agent runs is `targeted-tests` — see docs/reference/codebase/TESTING.md.
@@ -121,6 +121,7 @@ PYTHONPATH= uv run spec-dump --topic CS --text
 - Secret settings are declared by type alone: any field typed `SecretStr`, `SecretBytes` or `Secret[...]` is found by `secret_setting_paths()` in `vultron/config/secrets.py`, and the YAML source refuses a file that names one (SHD-02-003).
   `vultron/config/env_names.py` derives each setting's `VULTRON_` variable name from its key path (CFG-03-001, CFG-03-002), and `vultron/config/model_walk.py` walks a settings model's sections and leaf fields for both.
 - `XDG_CACHE_HOME` (default `~/.cache`): the spec-marker reader caches its parse of each test file in `$XDG_CACHE_HOME/vultron/`, keyed by the text's SHA-256 and the reader's code version, so every pytest worker and `spec-lint` run shares one parse (`vultron/metadata/text_cache.py`, #5880).
+- `VULTRON_ASK_CHECK_SKIP`: when set, the `ask-check` hooks in `.claude/settings.json` do nothing; the check's own `claude -p` calls set it, so a check never checks itself (`vultron/metadata/planning/ask_check/`, #6836).
 - `.env.example` documents only `PROJECT_NAME` (default `vultron`), which the Docker Compose files use for image names.
 - Deployment/runtime constraints: Python 3.14+; runs via uvicorn as the ASGI app `vultron.adapters.driving.fastapi.main:app`.
 - Containerized multi-actor demo: `docker/docker-compose.yml` and `docker/docker-compose-multi-actor.yml` (single Dockerfile at `docker/Dockerfile`, entrypoint `docker/demo-entrypoint.sh`, seed configs under `docker/seed-configs/`), used by the `demo-integration.yml` CI workflow.

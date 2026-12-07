@@ -73,12 +73,12 @@ from vultron.errors import (
 )
 
 
-def _answered_invite(snapshot: dict[str, Any]) -> Any:
+def _answered_invite(snapshot: dict[str, Any]) -> object:
     """Return the Invite an ``Accept``/``Reject`` snapshot answers."""
     return snapshot.get("object")
 
 
-def _embargo_of_invite(invite: Any) -> Any:
+def _embargo_of_invite(invite: object) -> object:
     """Return the ``EmbargoEvent`` (inline dict or bare id) an Invite carries."""
     if isinstance(invite, dict):
         return invite.get("object")
@@ -89,7 +89,7 @@ class _EmbargoRelayEffectNode(_LedgerEffectNode):
     """Shared frame: resolve the replica case and the embargo the entry names."""
 
     def _resolve(
-        self, embargo_data: Any
+        self, embargo_data: object
     ) -> tuple[VulnerabilityCase, str] | Status:
         """Return ``(case, embargo_id)``, or the ``Status`` to return early.
 
@@ -116,7 +116,7 @@ class _EmbargoRelayEffectNode(_LedgerEffectNode):
             return Status.FAILURE
         return case, embargo_id
 
-    def _store_embargo(self, embargo_data: Any, embargo_id: str) -> bool:
+    def _store_embargo(self, embargo_data: object, embargo_id: str) -> bool:
         """Persist the entry's inline ``EmbargoEvent`` unless already stored.
 
         The canonical entry carries the object inline, so the replica stores
@@ -184,7 +184,7 @@ class _EmbargoRelayEffectNode(_LedgerEffectNode):
 
     def _store_only(
         self,
-        embargo_data: Any,
+        embargo_data: object,
         detail: str = "each consent row it changes follows as its own entry",
     ) -> Status:
         """Store the embargo the entry names; write nothing else.
@@ -209,7 +209,7 @@ class _EmbargoRelayEffectNode(_LedgerEffectNode):
 
 
 def _carried_embargo(
-    datalayer: CasePersistence, case_id: str, embargo_data: Any
+    datalayer: CasePersistence, case_id: str, embargo_data: object
 ) -> EmbargoEvent:
     """The ``EmbargoEvent`` an entry carries, inline or by id.
 
@@ -255,7 +255,7 @@ class _CopiedEmbargoEntryNode(ApplyEmbargoChangeFromLedgerNode):
         super().__init__(name=name)
         self._embargo: EmbargoEvent | None = None
 
-    def _embargo_data(self, snapshot: dict[str, Any]) -> Any:
+    def _embargo_data(self, snapshot: dict[str, Any]) -> object:
         raise NotImplementedError
 
     def _change_for(
@@ -317,7 +317,7 @@ class ApplyEmbargoProposalFromLedgerNode(_CopiedEmbargoEntryNode):
     handling, never patched over (``ApplyEmbargoChangeFromLedgerNode``).
     """
 
-    def _embargo_data(self, snapshot: dict[str, Any]) -> Any:
+    def _embargo_data(self, snapshot: dict[str, Any]) -> object:
         return snapshot.get("object")
 
     def _change_for(
@@ -328,7 +328,8 @@ class ApplyEmbargoProposalFromLedgerNode(_CopiedEmbargoEntryNode):
     def _after_apply(
         self, case: VulnerabilityCase, entry: CaseLedgerEntry
     ) -> None:
-        assert self.datalayer is not None and self._embargo is not None
+        assert self.datalayer is not None
+        assert self._embargo is not None
         proposal_id = _extract_id_from_field(entry.payload_snapshot.get("id"))
         if proposal_id:
             record_embargo_proposal_index(
@@ -355,7 +356,7 @@ class _ApplyEmbargoAnswerFromLedgerNode(_CopiedEmbargoEntryNode):
     #: ``True`` for ``Accept``, ``False`` for ``Reject``.
     _ACCEPT: bool
 
-    def _embargo_data(self, snapshot: dict[str, Any]) -> Any:
+    def _embargo_data(self, snapshot: dict[str, Any]) -> object:
         return _embargo_of_invite(_answered_invite(snapshot))
 
     def _change_for(

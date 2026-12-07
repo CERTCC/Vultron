@@ -255,8 +255,10 @@ def composite_state_violations(
 def violation_pxa_em_entailment(pxa: CS_pxa, em: EM) -> str | None:
     """Return an error string if (pxa, em) violates the disclosure/embargo entailment.
 
-    Public awareness (P), exploit publication (X), or attack observations (A)
-    are logically inconsistent with an active embargo (EM.ACTIVE or EM.REVISE).
+    Public awareness (P) or exploit publication (X) contradicts an active
+    embargo (EM.ACTIVE or EM.REVISE) (CSB-18-002, CSB-18-003).  Attack
+    observations (A) do not, but this codebase forbids them beside an active
+    embargo as best practice (CSB-18-004, VP-09-003).
 
     Returns:
         None when the combination is valid.

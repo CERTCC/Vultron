@@ -99,12 +99,12 @@ def load_mapping(path: Path) -> YamlMapping:
     return data if isinstance(data, dict) else {}
 
 
-def on_block(data: Mapping[Any, Any]) -> Any:
+def on_block(data: Mapping[Any, Any]) -> object:
     """A workflow's ``on:`` value; PyYAML reads a bare ``on:`` key as True."""
     return data.get("on", data.get(True))
 
 
-def _strings(value: Any) -> tuple[str, ...] | None:
+def _strings(value: str | Iterable[object] | None) -> tuple[str, ...] | None:
     if value is None:
         return None
     if isinstance(value, str):

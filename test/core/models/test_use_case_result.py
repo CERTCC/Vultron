@@ -111,7 +111,7 @@ def test_handler_result_is_frozen() -> None:
     """Assignment would bypass the reason rule, so it is refused."""
     result = HandlerResult(disposition=HandlerDisposition.APPLIED)
     with pytest.raises(ValidationError):
-        result.disposition = HandlerDisposition.REFUSED  # type: ignore[misc]
+        result.disposition = HandlerDisposition.REFUSED
 
 
 def test_handler_result_rejects_unknown_fields() -> None:

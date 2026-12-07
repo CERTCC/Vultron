@@ -61,7 +61,7 @@ def _published_key(actor_id: str) -> str:
 
 
 @pytest.mark.spec("SIG-05-003")
-def test_a_signed_body_verifies_against_its_authors_key():
+def test_a_signed_body_verifies_against_its_authors_key() -> None:
     body = _body()
 
     signed = signed_body(body)
@@ -73,11 +73,11 @@ def test_a_signed_body_verifies_against_its_authors_key():
 
 
 @pytest.mark.spec("SIG-05-001")
-def test_signing_the_same_body_twice_gives_the_same_bytes():
+def test_signing_the_same_body_twice_gives_the_same_bytes() -> None:
     assert signed_body(_body()) == signed_body(_body())
 
 
-def test_the_author_is_read_from_an_inline_actor():
+def test_the_author_is_read_from_an_inline_actor() -> None:
     body = _body(actor={"id": AUTHOR, "type": "Person"})
 
     assert author_of(body) == AUTHOR
@@ -85,7 +85,9 @@ def test_the_author_is_read_from_an_inline_actor():
 
 
 @pytest.mark.parametrize("actor", [None, "", {"type": "Person"}])
-def test_a_body_naming_no_actor_needs_an_explicit_author(actor: Any):
+def test_a_body_naming_no_actor_needs_an_explicit_author(
+    actor: object,
+) -> None:
     body = _body(actor=actor)
 
     with pytest.raises(ValueError, match="author="):
@@ -93,7 +95,7 @@ def test_a_body_naming_no_actor_needs_an_explicit_author(actor: Any):
     signing.verify(signed_body(body, author=OTHER), _published_key(OTHER))
 
 
-def test_a_named_author_signs_with_its_own_key():
+def test_a_named_author_signs_with_its_own_key() -> None:
     signed = signed_body(_body(), author=OTHER)
 
     signing.verify(signed, _published_key(OTHER))
@@ -101,13 +103,13 @@ def test_a_named_author_signs_with_its_own_key():
         signing.verify(signed, _published_key(AUTHOR))
 
 
-def test_a_signed_body_is_not_signed_again():
+def test_a_signed_body_is_not_signed_again() -> None:
     with pytest.raises(VultronUnsignableJsonError):
         signed_body(signed_body(_body()))
 
 
 @pytest.mark.spec("SIG-01-003")
-def test_an_altered_copy_is_resigned_in_one_call():
+def test_an_altered_copy_is_resigned_in_one_call() -> None:
     """Same id, different body (IE-10-002), still with a valid proof."""
     first = signed_body(_body())
     frozen = copy.deepcopy(first)
@@ -125,11 +127,11 @@ def test_an_altered_copy_is_resigned_in_one_call():
     assert first == frozen, "the signed original is left unchanged"
 
 
-def test_resigning_an_unsigned_body_signs_it():
+def test_resigning_an_unsigned_body_signs_it() -> None:
     signing.verify(resigned(_body()), _published_key(AUTHOR))
 
 
-def test_a_change_without_resigning_does_not_verify():
+def test_a_change_without_resigning_does_not_verify() -> None:
     """The helper is needed: an edit after signing breaks the proof."""
     changed = signed_body(_body())
     changed["summary"] = "changed after signing"
@@ -147,7 +149,7 @@ class _RecordingClient:
         return "response"
 
 
-def test_post_signed_posts_the_signed_body():
+def test_post_signed_posts_the_signed_body() -> None:
     client = _RecordingClient()
 
     response = post_signed(cast(TestClient, client), "/inbox/", _body())
@@ -158,7 +160,7 @@ def test_post_signed_posts_the_signed_body():
     assert posted == signed_body(_body())
 
 
-def test_the_accepting_verifier_records_each_document():
+def test_the_accepting_verifier_records_each_document() -> None:
     verifier = AcceptingProofVerifier()
     first, second = _body(), signed_body(_body())
 
@@ -168,11 +170,11 @@ def test_the_accepting_verifier_records_each_document():
     assert verifier.verified == [first, second]
 
 
-def test_the_accepting_verifier_conforms_to_the_verification_port():
+def test_the_accepting_verifier_conforms_to_the_verification_port() -> None:
     assert isinstance(AcceptingProofVerifier(), ProofVerificationPort)
 
 
-def test_a_published_profile_lists_the_key_that_verifies_its_author():
+def test_a_published_profile_lists_the_key_that_verifies_its_author() -> None:
     author = "https://example.org/actors/author"
     fetcher = PublishedProfileFetcher([author])
     body = signed_body({**_body(), "actor": author})
@@ -185,7 +187,7 @@ def test_a_published_profile_lists_the_key_that_verifies_its_author():
     signing.verify(body, key.public_key_multibase)
 
 
-def test_an_author_not_named_publishes_no_profile():
+def test_an_author_not_named_publishes_no_profile() -> None:
     fetcher = PublishedProfileFetcher(["https://example.org/actors/a"])
 
     with pytest.raises(VultronActorProfileFetchError):

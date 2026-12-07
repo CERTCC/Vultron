@@ -133,7 +133,7 @@ def _as_client(stub: object) -> DataLayerClient:
 
 
 class TestResolveCaseActorStoreId:
-    def test_returns_the_case_actor_when_co_hosted(self):
+    def test_returns_the_case_actor_when_co_hosted(self) -> None:
         """The co-hosted CaseActor is addressable, so scope reads to it."""
         client = _StoreScopedClient()
 
@@ -142,7 +142,7 @@ class TestResolveCaseActorStoreId:
             == _CASE_ACTOR_ID
         )
 
-    def test_returns_none_when_the_case_has_no_case_actor(self):
+    def test_returns_none_when_the_case_has_no_case_actor(self) -> None:
         """No CaseActor participant: the host actor *is* the authority."""
         client = _StoreScopedClient(case_actor_id=None)
 
@@ -150,7 +150,9 @@ class TestResolveCaseActorStoreId:
             resolve_case_actor_store_id(_as_client(client), _CASE_ID) is None
         )
 
-    def test_returns_none_when_the_case_actor_is_another_container(self):
+    def test_returns_none_when_the_case_actor_is_another_container(
+        self,
+    ) -> None:
         """A CaseActor elsewhere is unreachable through this client.
 
         Scoping to it would 404 on every poll — strictly worse than reading the
@@ -162,7 +164,7 @@ class TestResolveCaseActorStoreId:
             resolve_case_actor_store_id(_as_client(client), _CASE_ID) is None
         )
 
-    def test_returns_none_when_the_client_names_no_actor(self):
+    def test_returns_none_when_the_client_names_no_actor(self) -> None:
         """Without a bound actor there is nothing to compare containers against."""
         client = _StoreScopedClient(actor_id=None)
 
@@ -170,7 +172,7 @@ class TestResolveCaseActorStoreId:
             resolve_case_actor_store_id(_as_client(client), _CASE_ID) is None
         )
 
-    def test_returns_none_when_the_case_is_unreadable(self):
+    def test_returns_none_when_the_case_is_unreadable(self) -> None:
         """A failed case read must not raise out of a resolver used in a gate."""
         client = MagicMock()
         client.get.side_effect = RuntimeError("boom")
@@ -179,7 +181,7 @@ class TestResolveCaseActorStoreId:
 
 
 class TestFetchParticipantHonoursTheStoreScope:
-    def test_unscoped_read_returns_the_hosts_stale_copy(self):
+    def test_unscoped_read_returns_the_hosts_stale_copy(self) -> None:
         """The defect, pinned: no scope means the host's replica, not the truth."""
         client = _StoreScopedClient(host_rm=RM.START, case_actor_rm=RM.VALID)
 
@@ -192,7 +194,7 @@ class TestFetchParticipantHonoursTheStoreScope:
         assert participant.participant_status.rm.state == RM.START
         assert all("/actors/coordinator/" in p for p in client.paths)
 
-    def test_scoped_read_returns_the_case_actors_view(self):
+    def test_scoped_read_returns_the_case_actors_view(self) -> None:
         """With the scope applied, every GET addresses the CaseActor's store."""
         client = _StoreScopedClient(host_rm=RM.START, case_actor_rm=RM.VALID)
 
@@ -211,7 +213,7 @@ class TestFetchParticipantHonoursTheStoreScope:
 
 
 class TestWaitForParticipantRmStatePassesTheScopeThrough:
-    def test_scoped_wait_sees_the_case_actors_state(self):
+    def test_scoped_wait_sees_the_case_actors_state(self) -> None:
         client = _StoreScopedClient(host_rm=RM.START, case_actor_rm=RM.VALID)
 
         wait_for_participant_rm_state(
@@ -223,7 +225,7 @@ class TestWaitForParticipantRmStatePassesTheScopeThrough:
             dl_actor_id=_CASE_ACTOR_ID,
         )
 
-    def test_unscoped_wait_times_out_and_names_the_store_it_read(self):
+    def test_unscoped_wait_times_out_and_names_the_store_it_read(self) -> None:
         """The timeout must say whose store it polled, not just which container.
 
         Both stores live behind one ``base_url``, so the old message —

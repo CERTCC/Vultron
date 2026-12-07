@@ -46,13 +46,13 @@ relevant_packages:
 
 Consent is recorded once, per (participant, embargo): `CaseParticipant.embargo_consents`
 holds one `EmbargoConsent(embargo_id, state, rsvp_deadline)` row for **every entry
-in the case's embargo register** (CM-18, ADR-0122). The machine is in
+in the case's embargo register** (CM-18, ADR-0212). The machine is in
 `vultron/core/states/participant_embargo_consent.py`; the normative transition
 table is CM-18-003.
 
 A note, comment or test that describes `SIGNATORY`, `LAPSED`, `UNBOUND`,
 `ACCEPTED` or `EXPIRED` as a stored consent state, or "no row" as "never asked",
-predates ADR-0122 and is wrong.
+predates the per-embargo consent rows (ADR-0122, now ADR-0212) and is wrong.
 
 ---
 
@@ -128,7 +128,7 @@ and exited are reads; code that writes a row to record one re-creates the second
 record ADR-0122 removed.
 
 `ParticipantStatus` carries no consent and `embargo_adherence` is gone
-(ADR-0122 supersedes ADR-0056). The former wire keys `emConsentState`,
+(ADR-0212; ADR-0056 is retired). The former wire keys `emConsentState`,
 `embargoAdherence`, `embargoConsentState` and `acceptedEmbargoIds` are ordinary
 unknown keys inbound, set aside and reported (MV-11-003, ADR-0175).
 
@@ -199,7 +199,7 @@ and the proposer's Invite in `inReplyTo`, so the trigger adapter follows it
 (`_proposers_invite_id`). Reason: the decision answers the proposal, not the
 CASE_MANAGER's ask made from it. No receiver reads it to decide.
 
-**An owner's decision never rewrites its own answer** (ADR-0180, MSM-07-028,
+**An owner's decision never rewrites its own answer** (ADR-0212, MSM-07-028,
 MSM-07-037). Activation records the owner's `AGREE` only from `UNINVITED`,
 `INVITED` or `TIMED_OUT`, rows that hold no answer it gave; from `DECLINED` it is
 refused, so the order is Reject, Accept, then the activating `Update`. Reason:
@@ -315,7 +315,7 @@ raises `VultronEntryRefusedError` otherwise. It never runs `apply_pec_transition
   entry that would change nothing. So is a refused entry the case file is
   already past (`case_file_is_past()`): a joiner's seed is taken after entries
   it then replays from genesis, so replay moves forward only (CM-23-016,
-  ADR-0114). A missing register entry, participant or row stays a refusal.
+  ADR-0213). A missing register entry, participant or row stays a refusal.
 - **Decide on a stage, record by diff** (#4715). An arm whose decision is an
   existing `EmbargoLifecycle` operation runs it on a `StagedCasePersistence`
   and lets `decided_entries.py` turn what it would have written into the
@@ -323,7 +323,7 @@ raises `VultronEntryRefusedError` otherwise. It never runs `apply_pec_transition
   roster order. The proposal's rows are `Create`s (the proposer's `AGREED`,
   every other `UNINVITED`); a relayed Invite's, the manager's policy
   consent's and a re-issued stub's are `Update`s. A participant's
-  `Accept`/`Reject(Invite(EmbargoEvent))` is the exception ADR-0122 names: its
+  `Accept`/`Reject(Invite(EmbargoEvent))` is the exception ADR-0212 names: its
   own entry carries the row it states (`ConsentRowChange.answer()`), so no
   second entry follows, and a received answer that would record nothing the
   case can take is refused among its guards (`EmbargoAnswerAppliesNode`)
@@ -470,10 +470,10 @@ inbound `end_time` to UTC before comparing (CM-28-006).
 
 ## Embargo Messages Reach Non-Signatories
 
-Embargo meta-protocol messages — proposals, Invites, `Announce(EmbargoEvent)`
-and the responses to them — MUST reach `DECLINED` and lapsed participants, or a
-non-signatory could never accept terms it never sees. Only case content is gated
-on being a signatory (CM-10-004).
+Embargo meta-protocol messages — proposals, Invites, the announcement of an
+embargo's end, and the responses to them — MUST reach `DECLINED` and lapsed
+participants, or a non-signatory could never accept terms it never sees. Only case
+content is gated on being a signatory (CM-10-004).
 
 **Ledger fan-out is case content** (CM-10-005, CM-10-006), gated per participant
 **stream**, not per entry: a payload is hashed into the chain, so it cannot be
@@ -496,13 +496,13 @@ A participant whose row for that embargo is still `INVITED` or `TIMED_OUT` still
 answers it, because the receive side marks the row of whatever embargo the
 `Accept(Invite(EmbargoEvent))` names, active or not (MSM-07-003, EMB-17-002).
 
-`_resolve_embargo_proposal` (`vultron/core/use_cases/triggers/_helpers.py`) looks
-in the open-proposal index first, then reads a named id as the actor's received
-Invite (`read_received_activity`). It accepts only an `Invite` whose sole `to`
-recipient is the actor (EP-09-010), whose object is the active embargo, and for
-which the actor's row is `INVITED` or `TIMED_OUT`. Anything else raises
-`VultronNotFoundError`. The answer wraps the archived Invite; no copy under the
-sender's id is needed or kept (DL-06-006).
+`resolve_embargo_answer_target` (`vultron/core/services/embargo_answer_target.py`,
+run by the trigger tree's lookup node) looks in the open-proposal index first, then
+reads a named id as the actor's received Invite (`read_received_activity`). It
+accepts only an `Invite` whose sole `to` recipient is the actor (EP-09-010), whose
+object is the active embargo, and for which the actor's row is `INVITED` or
+`TIMED_OUT`. Anything else raises `VultronNotFoundError`. The answer wraps the
+archived Invite; no copy under the sender's id is needed or kept (DL-06-006).
 
 - The answer goes through the relayed `Invite(EmbargoEvent)`, never the
   full-case Invite, whose replies move only RM state (CM-11-011).
@@ -518,16 +518,16 @@ sender's id is needed or kept (DL-06-006).
   `Leave(EmbargoEvent)` (EP-09-013, MSM-07-010), which needs no Invite: the
   withdraw-embargo trigger (EP-09-016) resolves the embargo from the case's
   active embargo (`resolve_embargo_to_withdraw`, beside
-  `_resolve_embargo_proposal` in the same module), so a signatory made by
+  `resolve_embargo_answer_target` in the same module), so a signatory made by
   seeding or joining can leave too. The reject trigger never withdraws
-  (MSM-07-014; ADR-0122).
+  (MSM-07-014; ADR-0212).
 
 ---
 
 ## Handlers and Triggers
 
 The owner's decision and each participant's consent are different messages
-(ADR-0122), so no handler branches on the sender to learn what a message means:
+(ADR-0212), so no handler branches on the sender to learn what a message means:
 
 - `AcceptInviteToEmbargoOnCaseReceivedUseCase` (`Accept(Invite(EmbargoEvent))`)
   marks the sender's row for that embargo `AGREED` and moves no register entry.
@@ -543,7 +543,7 @@ The owner's decision and each participant's consent are different messages
   refused (HP-01-003); a new Leave after the withdrawal is still refused.
 - `ActivateEmbargoOnCaseReceivedUseCase` (`Update(EmbargoEvent{status: ACTIVE})`,
   owner only) activates the proposal (EM derives `ACTIVE`, or `REVISE` while
-  another proposal stays open, ADR-0130), marks the owner's row `AGREED` unless it
+  another proposal stays open, ADR-0212), marks the owner's row `AGREED` unless it
   already is, and applies the carry-over above.
 - **Triggers pick the activity by ownership.** The case owner's
   `accept-embargo`/`reject-embargo` send the activating or rejecting

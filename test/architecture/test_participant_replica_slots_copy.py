@@ -69,6 +69,7 @@ from vultron.core.behaviors.sync.nodes.stub_reply_effect import (
     ApplyInviteAcceptFromLedgerNode,
     ApplyInviteRejectFromLedgerNode,
 )
+from vultron.core.models.participant_status import ParticipantStatus
 
 #: What a copying slot must never reach for (CM-23-044): an id or clock of
 #: its own, the RM table or a lifecycle writer, an acceptance rule that
@@ -250,8 +251,10 @@ def test_the_check_sees_a_minted_status() -> None:
     """
 
     class _BuildsAStatus:
-        def update(self, entry: Any, current: Any) -> Any:
-            ParticipantStatus.model_validate(  # type: ignore[name-defined]  # noqa: F821
+        def update(
+            self, entry: ParticipantStatus, current: ParticipantStatus
+        ) -> object:
+            ParticipantStatus.model_validate(
                 {"rm": entry.rm, "vf": current.vf}
             )
             return CaseStatus(published=now_utc())  # type: ignore[name-defined]  # noqa: F821

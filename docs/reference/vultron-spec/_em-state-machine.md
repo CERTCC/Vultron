@@ -26,7 +26,7 @@ In that example, the row is `INVITED` because the participant has been invited t
 
 A case keeps an ordered list of every embargo ever proposed on it, its **embargo register**.
 Each embargo in the register is one **embargo register entry**.
-The embargo stores its own status, and, for an activated revision, the embargo it replaced ([ADR-0202](../../adr/0202-an-embargo-stores-its-own-status-and-the-register-is-the-cases-ordered-list-of-embargoes.md)).
+The embargo stores its own status, and, for an activated revision, the embargo it replaced ([ADR-0212](../../adr/0212-how-embargo-status-and-participant-consent-are-recorded.md)).
 Entries are appended and never removed, so the register is the whole embargo history of the case, including rejected and canceled proposals.
 
 | Status | Meaning |
@@ -183,14 +183,15 @@ from vultron.metadata.specs.docs_render import requirement_callout; print(requir
 ```
 
 **Termination once P, X or A is canonical.**
-The Case Owner uses its authority over this termination when the reported value is adopted, not after.
-Adopting a P, X or A value is the one authorization, and the CASE_MANAGER act that adopts the value also ends the embargo ([§11.3 Status Adoption: One Authorization Gate](interactions.md#113-status-adoption-one-authorization-gate), ADR-0210).
-So the Case Owner cannot keep an embargo once one of these values is canonical, and there is no decision to keep the embargo to record.
-A policy that must delay the termination decides at adoption, by not adopting the value yet.
-Attacks Observed differs from Public Aware and Exploit Public only at adoption: the CASE_MANAGER is recommended, not required, to adopt an A value and end the embargo.
+For P and X, the Case Owner uses its authority over this termination when the reported value is adopted, not after.
+Adopting a P, X or A value is the one authorization, and the CASE_MANAGER act that adopts a P or X value also ends the embargo ([§11.3 Status Adoption: One Authorization Gate](interactions.md#113-status-adoption-one-authorization-gate), ADR-0210).
+So the Case Owner cannot keep an embargo once P or X is canonical, and there is no decision to keep the embargo to record.
+A policy that must delay that termination decides at adoption, by not adopting the value yet.
+Attacks Observed differs: attacks can be seen while the vul is not public, so an adopted A value does not make the embargo moot.
+The CASE_MANAGER is recommended, not required, to end the embargo when it adopts an A value (ADR-0226).
 
 ```python exec="true" idprefix=""
-from vultron.metadata.specs.docs_render import requirement_callout; print(requirement_callout("RSH-03-001", "CSB-12-001", "CSB-13-002", "CSB-14-001"))
+from vultron.metadata.specs.docs_render import requirement_callout; print(requirement_callout("RSH-03-001", "VP-09-003", "CSB-12-001", "CSB-13-002", "CSB-14-001"))
 ```
 
 **Embargo duration selection.**

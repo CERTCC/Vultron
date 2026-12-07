@@ -11,7 +11,11 @@
 #  Carnegie Mellon®, CERT® and CERT Coordination Center® are registered in the
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
 
+from collections.abc import Callable, Iterator
+from typing import Any
+
 import pytest
+from fastapi.testclient import TestClient
 
 from test.demo._helpers import (
     expect_no_inbox_refusals,
@@ -26,7 +30,7 @@ from vultron.demo.exchange import (
 
 
 @pytest.fixture(scope="module")
-def demo_env(client):
+def demo_env(client: TestClient) -> Iterator[None]:
     """Routes the demo's clients at the in-process TestClient."""
     with route_exchange_demo_at_testclient(client, demo, init_demo):
         yield
@@ -37,7 +41,11 @@ def demo_env(client):
     [demo.demo_notes_workflow, demo.demo_status_workflow],
     ids=["notes_workflow", "status_workflow"],
 )
-def test_demo(demo_env, demo_fn, caplog):
+def test_demo(
+    demo_env: None,
+    demo_fn: Callable[..., Any],
+    caplog: pytest.LogCaptureFixture,
+) -> None:
     """
     Tests that the status_updates demo workflows complete successfully.
 

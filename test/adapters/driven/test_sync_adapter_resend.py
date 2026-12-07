@@ -47,7 +47,9 @@ def _seal(dl: SqliteDataLayer) -> None:
 
 
 @pytest.mark.spec("SYNC-20-003")
-def test_an_id_with_no_sealed_body_is_not_resent(dl, caplog) -> None:
+def test_an_id_with_no_sealed_body_is_not_resent(
+    dl: SqliteDataLayer, caplog: pytest.LogCaptureFixture
+) -> None:
     with caplog.at_level("WARNING"):
         outcome = SyncActivityAdapter(dl).resend_sealed_activity(INVITE)
 
@@ -57,7 +59,7 @@ def test_an_id_with_no_sealed_body_is_not_resent(dl, caplog) -> None:
 
 
 @pytest.mark.spec("SYNC-20-004", "OX-06-002")
-def test_an_id_still_pending_is_not_queued_twice(dl) -> None:
+def test_an_id_still_pending_is_not_queued_twice(dl: SqliteDataLayer) -> None:
     _seal(dl)
     dl.outbox_append(INVITE)
 
@@ -68,7 +70,9 @@ def test_an_id_still_pending_is_not_queued_twice(dl) -> None:
 
 
 @pytest.mark.spec("SYNC-20-003")
-def test_a_delivered_id_is_queued_again_with_its_first_body(dl) -> None:
+def test_a_delivered_id_is_queued_again_with_its_first_body(
+    dl: SqliteDataLayer,
+) -> None:
     _seal(dl)
     dl.outbox_append(INVITE)
     assert dl.outbox_pop() == INVITE
@@ -78,4 +82,5 @@ def test_a_delivered_id_is_queued_again_with_its_first_body(dl) -> None:
     assert outcome is ResendOutcome.QUEUED
     assert dl.outbox_list() == [INVITE]
     sealed = read_sealed_body(dl, INVITE)
-    assert sealed is not None and sealed.body == BODY
+    assert sealed is not None
+    assert sealed.body == BODY

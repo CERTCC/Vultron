@@ -90,12 +90,16 @@ def _arenas_in_a_child(tmp_path: Path, mode: str) -> int:
 
 
 @glibc_only
-def test_a_capped_process_shares_its_arenas_across_threads(tmp_path):
+def test_a_capped_process_shares_its_arenas_across_threads(
+    tmp_path: Path,
+) -> None:
     assert _arenas_in_a_child(tmp_path, "cap") <= ARENA_LIMIT
 
 
 @glibc_only
-def test_an_uncapped_process_grows_an_arena_per_busy_thread(tmp_path):
+def test_an_uncapped_process_grows_an_arena_per_busy_thread(
+    tmp_path: Path,
+) -> None:
     """The control: without the cap the same threads spread over more arenas.
 
     So the capped test's bound is the cap's doing, not the workload's.
@@ -104,7 +108,9 @@ def test_an_uncapped_process_grows_an_arena_per_busy_thread(tmp_path):
 
 
 @glibc_only
-def test_this_test_process_runs_under_the_cap(request):
+def test_this_test_process_runs_under_the_cap(
+    request: pytest.FixtureRequest,
+) -> None:
     """The root conftest capped this process (a worker, under ``-n``).
 
     The arenas held when the cap was set stay (under xdist, execnet's own
@@ -119,44 +125,54 @@ def test_this_test_process_runs_under_the_cap(request):
 
 
 @pytest.fixture
-def on_glibc(monkeypatch):
+def on_glibc(monkeypatch: pytest.MonkeyPatch) -> None:
     """Report glibc with no arena limit in the environment."""
     monkeypatch.delenv(ARENA_ENV, raising=False)
     monkeypatch.delenv(TUNABLES_ENV, raising=False)
     monkeypatch.setattr(malloc_arenas, "is_glibc", lambda: True)
 
 
-def test_an_arena_limit_in_the_environment_wins(on_glibc, monkeypatch):
+def test_an_arena_limit_in_the_environment_wins(
+    on_glibc: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
     monkeypatch.setenv(ARENA_ENV, "4")
     assert cap_malloc_arenas() is False
 
 
-def test_an_arena_tunable_in_the_environment_wins(on_glibc, monkeypatch):
+def test_an_arena_tunable_in_the_environment_wins(
+    on_glibc: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
     monkeypatch.setenv(
         TUNABLES_ENV, f"glibc.malloc.tcache_count=0:{ARENA_TUNABLE}=4"
     )
     assert cap_malloc_arenas() is False
 
 
-def test_another_tunable_leaves_the_cap_to_the_conftest(on_glibc, monkeypatch):
+def test_another_tunable_leaves_the_cap_to_the_conftest(
+    on_glibc: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
     monkeypatch.setenv(TUNABLES_ENV, "glibc.malloc.tcache_count=0")
     assert environment_sets_arena_limit() is False
 
 
-def test_another_libc_is_left_alone(monkeypatch):
+def test_another_libc_is_left_alone(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv(ARENA_ENV, raising=False)
     monkeypatch.setattr(malloc_arenas, "is_glibc", lambda: False)
     assert cap_malloc_arenas() is False
 
 
-def test_another_libc_has_no_arena_count(monkeypatch):
+def test_another_libc_has_no_arena_count(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     monkeypatch.setattr(malloc_arenas, "is_glibc", lambda: False)
     with pytest.raises(OSError, match="glibc"):
         malloc_arena_count()
 
 
 @pytest.mark.parametrize("error", [ValueError, OSError])
-def test_a_libc_with_no_gnu_version_is_not_glibc(monkeypatch, error):
+def test_a_libc_with_no_gnu_version_is_not_glibc(
+    monkeypatch: pytest.MonkeyPatch, error: type[OSError | ValueError]
+) -> None:
     def refuse(name: str) -> str:
         raise error(name)
 
@@ -165,7 +181,7 @@ def test_a_libc_with_no_gnu_version_is_not_glibc(monkeypatch, error):
 
 
 @pytest.mark.parametrize("limit", [0, -1])
-def test_a_limit_below_one_is_refused(limit):
+def test_a_limit_below_one_is_refused(limit: int) -> None:
     with pytest.raises(ValueError, match="at least 1"):
         cap_malloc_arenas(limit)
 
@@ -194,21 +210,25 @@ class _FakeLibc:
         self.fclose = _FakeFunction(0)
 
 
-def test_a_refused_cap_raises(on_glibc, monkeypatch):
+def test_a_refused_cap_raises(
+    on_glibc: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
     monkeypatch.setattr(malloc_arenas, "_libc", lambda: _FakeLibc(mallopt=0))
     with pytest.raises(OSError, match="refused"):
         cap_malloc_arenas()
 
 
-def test_an_unopenable_report_raises(on_glibc, monkeypatch):
+def test_an_unopenable_report_raises(
+    on_glibc: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
     monkeypatch.setattr(malloc_arenas, "_libc", lambda: _FakeLibc(fopen=0))
     with pytest.raises(OSError, match="could not open"):
         malloc_arena_count()
 
 
 def test_a_failed_malloc_info_raises_and_closes_the_report(
-    on_glibc, monkeypatch
-):
+    on_glibc: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
     libc = _FakeLibc(malloc_info=-1)
     monkeypatch.setattr(malloc_arenas, "_libc", lambda: libc)
     with pytest.raises(OSError, match="malloc_info failed"):

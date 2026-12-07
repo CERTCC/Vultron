@@ -29,7 +29,7 @@ from vultron.core.models.events.base import VultronEvent
 from vultron.errors import VultronWiringError
 
 
-def _extract_payload_snapshot(activity: Any) -> dict[str, Any]:
+def _extract_payload_snapshot(activity: object) -> dict[str, Any]:
     """The received body *activity* was extracted from, unchanged.
 
     Args:
@@ -50,7 +50,7 @@ def _extract_payload_snapshot(activity: Any) -> dict[str, Any]:
     return activity.received_body()
 
 
-def carries_no_received_body(activity: Any) -> bool:
+def carries_no_received_body(activity: object) -> bool:
     """True for a received event routed without received evidence.
 
     A resend of the held body of an activity still deferred is routed so

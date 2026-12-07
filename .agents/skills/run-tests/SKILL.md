@@ -98,7 +98,7 @@ directory in full. A changed test file inside either one is still selected.
 
 ```bash
 logs="/tmp/vultron-$(basename "$(git rev-parse --show-toplevel)")"  # one set per worktree
-git fetch origin <base> || { echo "fetch failed — stop and report"; exit 1; }
+git fetch -q origin <base> || { echo "fetch failed — stop and report"; exit 1; }
 gate=$(PYTHONPATH= uv run targeted-tests --base origin/<base> --pytest); rc=$?
 [ "$rc" -eq 0 ] && { eval "$gate" > "$logs-gate.log" 2>&1; rc=$?; tail -20 "$logs-gate.log"; }; echo "exit: $rc"; (exit $rc)
 ```
@@ -108,10 +108,20 @@ gate=$(PYTHONPATH= uv run targeted-tests --base origin/<base> --pytest); rc=$?
 and the block's final `(exit $rc)` would report the gate's status — a passing
 `exit:` line over a fetch that did not happen.
 
+This is the one canonical gate command (PAD-18-033). Every skill, `AGENTS.md`
+and docs page that writes it out copies it exactly, apart from layout and the
+base's name, and ends its code block, so nothing after it in the same shell
+command can replace its status. `test/metadata/test_gate_command_copies.py`
+holds the canonical form and fails naming each copy that differs, so change
+the command there first, then each copy it names. A step that fetched the
+base once may derive the gate again without the fetch only where that file
+declares the step, as `pr-execute` Phase 5 Step 3 does (PAD-18-034).
+
 The printed command starts with `run-heavy.py`, so the gate takes one of the
 host's heavy-check slots, and then runs under the wall-clock ceiling. It
-carries `-m ""`, so integration-marked tests among the selected files are not
-deselected by the `addopts` default (PAD-18-011).
+carries `-m 'not ci_only'`, so integration-marked tests among the selected
+files are not deselected by the `addopts` default (PAD-18-011), and the tests
+that cannot fit their time or memory budget are left to CI (TB-14-013).
 
 When no test maps to the diff (a script outside `vultron/`, a module nothing
 imports), the set is empty. `--pytest` then prints an `echo` that says so and
@@ -170,9 +180,10 @@ Do not append it to the printed command: on an empty set that command is an
   passing-looking tail above a non-zero `exit:`. Trust the code.
 - `filterwarnings = ["error"]` in `pyproject.toml` — warnings are test errors; fix root
   cause, do not suppress.
-- Integration tests are excluded from the default interactive run by
-  `addopts = "-m 'not integration'"`. Keep the gate's `-m ""` so
-  integration-marked tests among the selected files still run (PAD-18-011).
+- Integration and `ci_only` tests are excluded from the default interactive run
+  by `addopts = "-m 'not integration and not ci_only'"`. Keep the gate's
+  `-m 'not ci_only'` so integration-marked tests among the selected files still
+  run (PAD-18-011). Re-run a `ci_only` test by hand with `-m ""`.
 - Treat all failures as branch-owned by default; clean-base proof is required before
   classifying as pre-existing.
 - **Never re-run the gate to get more output.** Full pytest output is written

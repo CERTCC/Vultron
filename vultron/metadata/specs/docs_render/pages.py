@@ -79,15 +79,15 @@ def _render_group(
         lines.append(f"*Trigger*: {trigger_type} — `{group.trigger.value}`")
         lines.append("")
     lines.extend(_TABLE_HEADER)
-    for spec in visible:
-        lines.append(
-            render_requirement_row(
-                spec,
-                href,
-                define_anchor=True,
-                not_yet_implemented=not_yet_implemented.get(spec.id),
-            )
+    lines.extend(
+        render_requirement_row(
+            spec,
+            href,
+            define_anchor=True,
+            not_yet_implemented=not_yet_implemented.get(spec.id),
         )
+        for spec in visible
+    )
     lines.append("")
 
 

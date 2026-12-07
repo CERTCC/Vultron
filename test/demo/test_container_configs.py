@@ -30,9 +30,9 @@ This module runs the reporter, vendor and case-actor containers in process
   CaseActor is made to read its own config instead, as it did in #1876.
 """
 
-from collections.abc import Iterator
 from typing import Any
 
+import py_trees
 import pytest
 
 from test.demo.conftest import StartContainers, submit_report_through_reporter
@@ -61,7 +61,7 @@ def _id(slot: ContainerSlot) -> str:
 
 
 @pytest.fixture
-def containers(container_nodes: StartContainers) -> Iterator[ScenarioNodes]:
+def containers(container_nodes: StartContainers) -> ScenarioNodes:
     """The rv cast, each actor created and in the others' address books."""
     nodes = container_nodes(*_SLOTS)
     actor_types = {
@@ -91,7 +91,7 @@ def containers(container_nodes: StartContainers) -> Iterator[ScenarioNodes]:
                 },
             )
             assert resp.status_code in (200, 201), resp.text
-    yield nodes
+    return nodes
 
 
 def _vendor_seat_on_the_case_actor(nodes: ScenarioNodes) -> CaseParticipant:
@@ -170,7 +170,9 @@ def test_a_case_actor_reading_its_own_roles_fails_in_process(
     real_tree = proposal.create_case_proposal_received_tree
     read: list[ActorConfig] = []
 
-    def tree_seating_from_own_config(*args: Any, **kwargs: Any) -> Any:
+    def tree_seating_from_own_config(
+        *args: Any, **kwargs: Any
+    ) -> py_trees.behaviour.Behaviour:
         own = load_actor_config()
         read.append(own)
         kwargs["proposer_case_roles"] = own.default_case_roles

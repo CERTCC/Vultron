@@ -84,7 +84,7 @@ class EvaluateDefaultRolesNode(BehaviourWithPortHooks):
     using an instance-computed remapping.
     """
 
-    logger: logging.Logger  # type: ignore[assignment]
+    logger: logging.Logger
 
     def __init__(
         self,
@@ -98,7 +98,7 @@ class EvaluateDefaultRolesNode(BehaviourWithPortHooks):
         self.suggested_actor_id = suggested_actor_id
         self.case_id = case_id
         self.recommendation_id = recommendation_id
-        self.logger = node_logger(self)  # type: ignore[assignment]
+        self.logger = node_logger(self)
         self._injected_roles = self._coerce_injected_roles(injected_roles)
         self._roles_key = suggested_roles_key(recommendation_id)
 

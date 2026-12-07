@@ -35,6 +35,7 @@ from vultron.core.models.ledger_position import (
 )
 from vultron.errors import VultronValidationError
 from vultron.wire.as2.factories import add_note_to_case_activity
+from vultron.wire.as2.vocab.base.objects.activities.transitive import as_Add
 from vultron.wire.as2.vocab.base.objects.object_types import as_Note
 
 _ACTOR = "https://example.org/users/vendor"
@@ -49,7 +50,7 @@ def dl() -> Iterator[SqliteDataLayer]:
     store.close()
 
 
-def _note():
+def _note() -> as_Add:
     return add_note_to_case_activity(
         make(as_Note, id_=f"{_CASE}/notes/1", content="n", context=_CASE),
         target=_CASE,
@@ -74,7 +75,9 @@ def _entry(log_index: int, prev: str, entry_hash: str) -> CaseLedgerEntry:
 
 
 @pytest.mark.spec("SYNC-18-001")
-def test_a_store_holding_the_case_stamps_its_empty_ledger(dl) -> None:
+def test_a_store_holding_the_case_stamps_its_empty_ledger(
+    dl: SqliteDataLayer,
+) -> None:
     case = make(VulnerabilityCase, id_=_CASE, attributed_to=_ACTOR)
     dl.create(case)
 
@@ -86,7 +89,9 @@ def test_a_store_holding_the_case_stamps_its_empty_ledger(dl) -> None:
 
 
 @pytest.mark.spec("SYNC-18-001")
-def test_a_store_holding_entries_stamps_its_last_entry(dl) -> None:
+def test_a_store_holding_entries_stamps_its_last_entry(
+    dl: SqliteDataLayer,
+) -> None:
     dl.save(_entry(0, "00" * 32, "aa" * 32))
     dl.save(_entry(1, "aa" * 32, "bb" * 32))
 
@@ -98,14 +103,18 @@ def test_a_store_holding_entries_stamps_its_last_entry(dl) -> None:
 
 
 @pytest.mark.spec("SYNC-18-001", "SYNC-18-017")
-def test_a_store_holding_no_ledger_for_the_case_stamps_nothing(dl) -> None:
+def test_a_store_holding_no_ledger_for_the_case_stamps_nothing(
+    dl: SqliteDataLayer,
+) -> None:
     note = _note()
 
     assert with_sender_ledger_position(dl, note) is note
 
 
 @pytest.mark.spec("SYNC-18-001")
-def test_something_that_is_no_activity_passes_through(dl) -> None:
+def test_something_that_is_no_activity_passes_through(
+    dl: SqliteDataLayer,
+) -> None:
     dl.create(make(VulnerabilityCase, id_=_CASE, attributed_to=_ACTOR))
     note = make(as_Note, id_=f"{_CASE}/notes/2", content="n", context=_CASE)
 
@@ -114,7 +123,7 @@ def test_something_that_is_no_activity_passes_through(dl) -> None:
 
 @pytest.mark.spec("SYNC-18-017")
 def test_a_processing_fault_from_a_case_holder_carries_no_position(
-    dl,
+    dl: SqliteDataLayer,
 ) -> None:
     dl.create(make(VulnerabilityCase, id_=_CASE, attributed_to=_ACTOR))
 
@@ -134,7 +143,7 @@ def test_a_processing_fault_from_a_case_holder_carries_no_position(
 
 @pytest.mark.spec("SYNC-18-002")
 def test_the_stored_activity_and_its_sealed_body_carry_one_position(
-    dl,
+    dl: SqliteDataLayer,
 ) -> None:
     dl.create(make(VulnerabilityCase, id_=_CASE, attributed_to=_ACTOR))
     dl.create(
@@ -150,14 +159,17 @@ def test_the_stored_activity_and_its_sealed_body_carry_one_position(
 
     body = read_sealed_body_dict(dl, activity_id)
     stored = dl.read(activity_id)
-    assert body is not None and "ledgerPosition" in body
+    assert body is not None
+    assert "ledgerPosition" in body
     assert getattr(stored, "ledger_position", None) == LedgerPosition(
         **body["ledgerPosition"]
     )
 
 
 @pytest.mark.spec("SYNC-16-027")
-def test_a_read_at_the_empty_chain_states_index_minus_one(dl) -> None:
+def test_a_read_at_the_empty_chain_states_index_minus_one(
+    dl: SqliteDataLayer,
+) -> None:
     """A replica that holds no entry states the empty ledger's position in a
     ``Read`` of the case's ledger, naming what prompted it (ADR-0204)."""
     case = make(VulnerabilityCase, id_=_CASE, attributed_to=_ACTOR)
@@ -191,7 +203,7 @@ def test_a_read_at_the_empty_chain_states_index_minus_one(dl) -> None:
 
 @pytest.mark.spec("SYNC-16-027")
 def test_an_empty_chain_read_repeat_under_another_announce_names_the_first(
-    dl,
+    dl: SqliteDataLayer,
 ) -> None:
     """The ``Read`` answering a copy takes its id from the case and the
     copy's position, not from the Announce: a repeat for the same copy under
@@ -216,7 +228,8 @@ def test_an_empty_chain_read_repeat_under_another_announce_names_the_first(
 
     (read_id,) = dl.outbox_list()
     body = read_sealed_body_dict(dl, read_id)
-    assert body is not None and body["inReplyTo"] == first
+    assert body is not None
+    assert body["inReplyTo"] == first
 
     ask("cd" * 32, "https://example.org/activities/later-announce")
 
@@ -224,7 +237,9 @@ def test_an_empty_chain_read_repeat_under_another_announce_names_the_first(
 
 
 @pytest.mark.spec("SYNC-16-027")
-def test_an_empty_chain_read_needs_the_case_it_names(dl) -> None:
+def test_an_empty_chain_read_needs_the_case_it_names(
+    dl: SqliteDataLayer,
+) -> None:
     """Its position is read from the stored case: a store that does not hold
     it raises before it writes or queues anything (SYNC-18-001)."""
     with pytest.raises(VultronValidationError):
@@ -241,7 +256,7 @@ def test_an_empty_chain_read_needs_the_case_it_names(dl) -> None:
 
 
 @pytest.mark.spec("SYNC-17-001")
-def test_a_read_of_its_own_accord_names_no_cause(dl) -> None:
+def test_a_read_of_its_own_accord_names_no_cause(dl: SqliteDataLayer) -> None:
     dl.create(make(VulnerabilityCase, id_=_CASE, attributed_to=_ACTOR))
 
     SyncActivityAdapter(dl).send_read_ledger(

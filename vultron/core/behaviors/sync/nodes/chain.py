@@ -70,7 +70,7 @@ from vultron.errors import (
 logger = logging.getLogger(__name__)
 
 
-def require_case_id_from_activity(activity: Any, node_name: str) -> str:
+def require_case_id_from_activity(activity: object, node_name: str) -> str:
     entry = getattr(activity, "log_entry", None)
     if entry is None:
         entry = getattr(activity, "rejected_entry", None)

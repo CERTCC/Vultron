@@ -132,7 +132,7 @@ But the Participant that leaves is no longer involved in the case.
     Three narrower audiences fall outside that set.
     Consent Invites reach participants that are not yet sent case content.
     The ledger entries that record a participant's own closure reach that participant.
-    A bound signatory that has left or was removed gets a direct notice when the embargo ends.
+    A bound signatory that has left or was removed is told when the embargo ends, by the CASE_MANAGER's `Announce` of the act that ended it.
     For the per-(participant, embargo) consent state machine, see [Embargo Lifecycle](../../behavior_logic/use-cases/embargo-lifecycle.md).
 
 These points mean that Participants need to track the status of other Participants.

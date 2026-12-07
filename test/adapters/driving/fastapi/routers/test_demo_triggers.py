@@ -23,6 +23,7 @@ Verifies TRIG-09-001 through TRIG-09-005, TRIG-10-003, TRIG-10-004.
 
 import json
 import threading
+from collections.abc import Iterator
 from typing import cast
 
 import pytest
@@ -35,6 +36,7 @@ from test.adapters.driving.fastapi.sse_helpers import (
 )
 from test.support.case_owner import CASE_OWNER_ID
 from test.support.objects import make
+from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.adapters.driving.fastapi.app import create_app
 from vultron.adapters.driving.fastapi.deps import (
     get_ledger_stream_shutdown,
@@ -46,6 +48,9 @@ from vultron.adapters.driving.fastapi.routers import (
 )
 from vultron.adapters.utils import strip_id_prefix
 from vultron.config import config_override
+from vultron.core.models.case import VulnerabilityCase
+from vultron.core.models.case_ledger_entry import CaseLedgerEntry
+from vultron.core.states.cs import CS_vf
 from vultron.enums.roles import CVDRole
 from vultron.errors import VultronWiringError
 from vultron.wire.as2.vocab.base.objects.actors import as_Service
@@ -59,7 +64,9 @@ def _route_key(object_id: str) -> str:
     return strip_id_prefix(object_id)
 
 
-def _add_case_manager(case: as_VulnerabilityCase, dl) -> as_Service:
+def _add_case_manager(
+    case: as_VulnerabilityCase, dl: SqliteDataLayer
+) -> as_Service:
     """Add a CASE_MANAGER participant to *case* and return the case actor."""
     case_actor = make(as_Service, name=f"Case Actor for {case.name}")
     dl.create(case_actor)
@@ -81,7 +88,7 @@ def _add_case_manager(case: as_VulnerabilityCase, dl) -> as_Service:
 
 
 @pytest.fixture
-def actor_and_dl():
+def actor_and_dl() -> Iterator[tuple[as_Service, SqliteDataLayer]]:
     """Create actor + per-actor DataLayer together."""
     from vultron.adapters.driven.datalayer_sqlite import (
         SqliteDataLayer,
@@ -100,19 +107,19 @@ def actor_and_dl():
 
 
 @pytest.fixture
-def actor(actor_and_dl):
+def actor(actor_and_dl: tuple[as_Service, SqliteDataLayer]) -> as_Service:
     actor_obj, _ = actor_and_dl
     return actor_obj
 
 
 @pytest.fixture
-def dl(actor_and_dl):
+def dl(actor_and_dl: tuple[as_Service, SqliteDataLayer]) -> SqliteDataLayer:
     _, actor_dl = actor_and_dl
     return actor_dl
 
 
 @pytest.fixture
-def client_demo(dl):
+def client_demo(dl: SqliteDataLayer) -> Iterator[TestClient]:
     """Test client with only the demo router mounted.
 
     Patches ``get_default_emitter`` with a no-op ``AsyncMock`` so that the
@@ -142,7 +149,7 @@ def client_demo(dl):
 
 
 @pytest.fixture
-def client_trigger_only(dl):
+def client_trigger_only(dl: SqliteDataLayer) -> Iterator[TestClient]:
     """Test client with only general trigger router — no demo routes."""
     app = FastAPI()
     app.include_router(trigger_case_router.router)
@@ -152,7 +159,9 @@ def client_trigger_only(dl):
 
 
 @pytest.fixture
-def case_with_actor(dl, actor):
+def case_with_actor(
+    dl: SqliteDataLayer, actor: as_Service
+) -> VulnerabilityCase:
     """Create a as_VulnerabilityCase listing the actor as a participant."""
     case_obj = make(
         as_VulnerabilityCase,
@@ -172,7 +181,9 @@ def case_with_actor(dl, actor):
     return case_obj
 
 
-def _make_vendor_case(dl, actor, vf=None) -> as_VulnerabilityCase:
+def _make_vendor_case(
+    dl: SqliteDataLayer, actor: as_Service, vf: CS_vf | None = None
+) -> as_VulnerabilityCase:
     """A case where the actor is an engaged VENDOR, at *vf* when given.
 
     The VF hop vf→Vf is role-gated to the Vendor (ADR-0075), and fix readiness
@@ -215,7 +226,7 @@ def _make_vendor_case(dl, actor, vf=None) -> as_VulnerabilityCase:
 
 
 @pytest.fixture
-def vendor_case(dl, actor):
+def vendor_case(dl: SqliteDataLayer, actor: as_Service) -> VulnerabilityCase:
     """A case where the actor is an engaged VENDOR at the initial VF state."""
     return _make_vendor_case(dl, actor)
 
@@ -232,8 +243,12 @@ class TestDemoNotifyFixReady:
     @pytest.mark.spec("TRIG-01-002")
     @pytest.mark.spec("RSH-08-006")
     def test_two_hops_are_sent_in_order_and_left_to_the_case_manager(
-        self, client_demo: TestClient, dl, actor, vendor_case
-    ):
+        self,
+        client_demo: TestClient,
+        dl: SqliteDataLayer,
+        actor: as_Service,
+        vendor_case: VulnerabilityCase,
+    ) -> None:
         """One request sends vf→Vf then Vf→VF; the response is the second
         hop's status, which follows the first.
 
@@ -267,8 +282,12 @@ class TestDemoNotifyFixReady:
 
     @pytest.mark.spec("TRIG-07-001")
     def test_both_hops_are_queued_and_drained(
-        self, client_demo: TestClient, dl, actor, vendor_case
-    ):
+        self,
+        client_demo: TestClient,
+        dl: SqliteDataLayer,
+        actor: as_Service,
+        vendor_case: VulnerabilityCase,
+    ) -> None:
         """Two Add(ParticipantStatus) activities are emitted and the flushes the
         route schedules drain them both."""
         before = set(dl.outbox_list())
@@ -284,8 +303,8 @@ class TestDemoNotifyFixReady:
     @pytest.mark.spec("DEMOMA-07-001")
     @pytest.mark.spec("BTND-10-001")
     def test_a_vendor_already_at_vf_sends_only_the_vf_step(
-        self, client_demo: TestClient, dl, actor
-    ):
+        self, client_demo: TestClient, dl: SqliteDataLayer, actor: as_Service
+    ) -> None:
         """An invited vendor is already at ``Vf``, so only ``Vf → VF`` is
         sent: no no-change ``Vf`` status reaches the ledger (#5125)."""
         from vultron.core.models.participant_status import ParticipantStatus
@@ -315,8 +334,8 @@ class TestDemoNotifyFixReady:
 
     @pytest.mark.spec("DEMOMA-07-001")
     def test_a_vendor_already_at_vf_ready_is_refused(
-        self, client_demo: TestClient, dl, actor
-    ):
+        self, client_demo: TestClient, dl: SqliteDataLayer, actor: as_Service
+    ) -> None:
         """A fix already ready leaves no step to send: 409, nothing sent."""
         from vultron.core.models.participant_status import ParticipantStatus
         from vultron.core.states.cs import CS_vf
@@ -343,8 +362,12 @@ class TestDemoNotifyFixReady:
 
     @pytest.mark.spec("CM-35-005")
     def test_the_body_s_tracking_ids_ride_on_every_hop_sent(
-        self, client_demo: TestClient, dl, actor, vendor_case
-    ):
+        self,
+        client_demo: TestClient,
+        dl: SqliteDataLayer,
+        actor: as_Service,
+        vendor_case: VulnerabilityCase,
+    ) -> None:
         """A ``tracking_ids`` list in the body is the whole set each hop
         sends, so the CASE_MANAGER records it with the status."""
         from vultron.core.models.participant_status import ParticipantStatus
@@ -374,8 +397,12 @@ class TestDemoNotifyFixReady:
 
     @pytest.mark.spec("CM-35-003")
     def test_a_body_with_a_repeated_tracking_id_value_is_refused(
-        self, client_demo: TestClient, dl, actor, vendor_case
-    ):
+        self,
+        client_demo: TestClient,
+        dl: SqliteDataLayer,
+        actor: as_Service,
+        vendor_case: VulnerabilityCase,
+    ) -> None:
         """Two entries with one ``value`` are refused before anything is
         sent."""
         before = len(list(dl.list_objects("ParticipantStatus")))
@@ -394,7 +421,9 @@ class TestDemoNotifyFixReady:
         assert response.status_code == 422, response.text
         assert len(list(dl.list_objects("ParticipantStatus"))) == before
 
-    def test_unknown_case_returns_404(self, client_demo: TestClient, actor):
+    def test_unknown_case_returns_404(
+        self, client_demo: TestClient, actor: as_Service
+    ) -> None:
         response = client_demo.post(
             f"/actors/{actor.id_}/demo/notify-fix-ready",
             json={"case_id": "urn:uuid:no-such-case"},
@@ -406,7 +435,9 @@ class TestDemoNotifyBodiesCarryTrackingIds:
     """Each one-hop ``notify-*`` route sends the body's tracking IDs."""
 
     @pytest.fixture
-    def ready_case(self, dl, actor):
+    def ready_case(
+        self, dl: SqliteDataLayer, actor: as_Service
+    ) -> VulnerabilityCase:
         """The actor is a vendor and deployer whose fix is ready."""
         from vultron.core.models.dimensions import RmDimension, VfDimension
         from vultron.core.states.cs import CS_vf
@@ -448,8 +479,13 @@ class TestDemoNotifyBodiesCarryTrackingIds:
         "verb", ["notify-fix-deployed", "notify-published"]
     )
     def test_the_body_s_tracking_ids_are_the_set_sent(
-        self, client_demo: TestClient, dl, actor, ready_case, verb
-    ):
+        self,
+        client_demo: TestClient,
+        dl: SqliteDataLayer,
+        actor: as_Service,
+        ready_case: VulnerabilityCase,
+        verb: str,
+    ) -> None:
         from vultron.core.models.participant_status import ParticipantStatus
 
         tracking_ids = [{"value": "SEC-1234", "tracker": "PSIRT"}]
@@ -477,8 +513,11 @@ class TestDemoAddNoteToCase:
     """Tests for the demo add-note-to-case endpoint."""
 
     def test_returns_202_on_success(
-        self, client_demo: TestClient, actor, case_with_actor
-    ):
+        self,
+        client_demo: TestClient,
+        actor: as_Service,
+        case_with_actor: VulnerabilityCase,
+    ) -> None:
         """Returns HTTP 202 when request is valid (TRIG-09-001)."""
         response = client_demo.post(
             f"/actors/{actor.id_}/demo/add-note-to-case",
@@ -491,8 +530,11 @@ class TestDemoAddNoteToCase:
         assert response.status_code == status.HTTP_202_ACCEPTED
 
     def test_response_contains_note_and_activity(
-        self, client_demo: TestClient, actor, case_with_actor
-    ):
+        self,
+        client_demo: TestClient,
+        actor: as_Service,
+        case_with_actor: VulnerabilityCase,
+    ) -> None:
         """Response body contains 'note' and 'activity' keys."""
         response = client_demo.post(
             f"/actors/{actor.id_}/demo/add-note-to-case",
@@ -508,8 +550,11 @@ class TestDemoAddNoteToCase:
         assert "activity" in data
 
     def test_missing_note_name_returns_422(
-        self, client_demo: TestClient, actor, case_with_actor
-    ):
+        self,
+        client_demo: TestClient,
+        actor: as_Service,
+        case_with_actor: VulnerabilityCase,
+    ) -> None:
         """Missing note_name returns HTTP 422."""
         response = client_demo.post(
             f"/actors/{actor.id_}/demo/add-note-to-case",
@@ -521,8 +566,11 @@ class TestDemoAddNoteToCase:
         assert response.status_code == 422
 
     def test_missing_note_content_returns_422(
-        self, client_demo: TestClient, actor, case_with_actor
-    ):
+        self,
+        client_demo: TestClient,
+        actor: as_Service,
+        case_with_actor: VulnerabilityCase,
+    ) -> None:
         """Missing note_content returns HTTP 422."""
         response = client_demo.post(
             f"/actors/{actor.id_}/demo/add-note-to-case",
@@ -534,8 +582,11 @@ class TestDemoAddNoteToCase:
         assert response.status_code == 422
 
     def test_extra_fields_ignored(
-        self, client_demo: TestClient, actor, case_with_actor
-    ):
+        self,
+        client_demo: TestClient,
+        actor: as_Service,
+        case_with_actor: VulnerabilityCase,
+    ) -> None:
         """Unknown fields in the request body are silently ignored (TB-03-002)."""
         response = client_demo.post(
             f"/actors/{actor.id_}/demo/add-note-to-case",
@@ -553,8 +604,11 @@ class TestDemoAddNoteToCaseNotAtTriggerPrefix:
     """Verify add-note-to-case is absent from the /trigger/ path (TRIG-10-003)."""
 
     def test_add_note_not_at_trigger_prefix(
-        self, client_trigger_only: TestClient, actor, case_with_actor
-    ):
+        self,
+        client_trigger_only: TestClient,
+        actor: as_Service,
+        case_with_actor: VulnerabilityCase,
+    ) -> None:
         """POST /actors/{id}/trigger/add-note-to-case returns HTTP 404."""
         response = client_trigger_only.post(
             f"/actors/{actor.id_}/trigger/add-note-to-case",
@@ -574,7 +628,7 @@ class TestDemoAddNoteToCaseNotAtTriggerPrefix:
 
 
 @pytest.fixture
-def managed_case(dl, actor):
+def managed_case(dl: SqliteDataLayer, actor: as_Service) -> VulnerabilityCase:
     """A case the demo ``actor`` manages, so its store holds the canonical log.
 
     ``attributed_to`` mints the per-case genesis hash the first commit anchors
@@ -604,8 +658,12 @@ class TestDemoSyncLogEntry:
     @pytest.mark.spec("TRIG-10-004")
     @pytest.mark.spec("SYNC-02-002")
     def test_returns_202_with_the_entry_identity(
-        self, client_demo: TestClient, dl, actor, managed_case
-    ):
+        self,
+        client_demo: TestClient,
+        dl: SqliteDataLayer,
+        actor: as_Service,
+        managed_case: VulnerabilityCase,
+    ) -> None:
         resp = client_demo.post(
             f"/actors/{actor.id_}/demo/sync-log-entry",
             json={
@@ -624,14 +682,14 @@ class TestDemoSyncLogEntry:
         assert body["log_index"] == 0
         assert body["emitting_actor_id"] == actor.id_
         entry = dl.read(body["log_entry_id"])
-        assert entry is not None
+        assert isinstance(entry, CaseLedgerEntry)
         assert entry.entry_hash == body["entry_hash"]
         assert entry.semantic_type == "announce_vulnerability_case"
 
     @pytest.mark.spec("TRIG-01-003")
     def test_unknown_actor_returns_404(
-        self, client_demo: TestClient, managed_case
-    ):
+        self, client_demo: TestClient, managed_case: VulnerabilityCase
+    ) -> None:
         resp = client_demo.post(
             "/actors/nonexistent-actor/demo/sync-log-entry",
             json={
@@ -644,8 +702,12 @@ class TestDemoSyncLogEntry:
 
     @pytest.mark.spec("TRIG-03-002")
     def test_a_caller_supplied_semantic_type_is_ignored(
-        self, client_demo: TestClient, dl, actor, managed_case
-    ):
+        self,
+        client_demo: TestClient,
+        dl: SqliteDataLayer,
+        actor: as_Service,
+        managed_case: VulnerabilityCase,
+    ) -> None:
         """The entry carries the registry's label, never the caller's (#4724)."""
         resp = client_demo.post(
             f"/actors/{actor.id_}/demo/sync-log-entry",
@@ -657,12 +719,15 @@ class TestDemoSyncLogEntry:
         )
         assert resp.status_code == status.HTTP_202_ACCEPTED, resp.text
         entry = dl.read(resp.json()["log_entry_id"])
-        assert entry is not None
+        assert isinstance(entry, CaseLedgerEntry)
         assert entry.semantic_type == "announce_vulnerability_case"
 
     def test_missing_object_id_returns_422(
-        self, client_demo: TestClient, actor, managed_case
-    ):
+        self,
+        client_demo: TestClient,
+        actor: as_Service,
+        managed_case: VulnerabilityCase,
+    ) -> None:
         resp = client_demo.post(
             f"/actors/{actor.id_}/demo/sync-log-entry",
             json={"case_id": managed_case.id_},
@@ -672,8 +737,8 @@ class TestDemoSyncLogEntry:
     @pytest.mark.spec("CM-24-001")
     @pytest.mark.spec("TRIG-07-001")
     def test_requester_that_is_not_the_manager_drains_the_managers_outbox(
-        self, client_demo: TestClient, dl, actor
-    ):
+        self, client_demo: TestClient, dl: SqliteDataLayer, actor: as_Service
+    ) -> None:
         """Single-server shape: the commit runs as a hosted CASE_MANAGER, so
         the flush the route schedules drains *that* actor's outbox."""
         from vultron.adapters.driven.datalayer_sqlite import reset_datalayer
@@ -735,10 +800,10 @@ class TestDemoSyncLogEntry:
             reset_datalayer(cm_actor.id_)
 
     def test_store_without_the_canonical_log_answers_500(
-        self, client_demo: TestClient, dl, actor
-    ):
-        """The case's CASE_MANAGER is elsewhere, so the ledger-authority guard
-        declines the mint and the route keeps its historical 500."""
+        self, client_demo: TestClient, dl: SqliteDataLayer, actor: as_Service
+    ) -> None:
+        """The case's CASE_MANAGER is elsewhere, so the edge refuses before
+        any tree runs and the route keeps its historical 500."""
         foreign_cm = "https://elsewhere.example/actors/other-cm"
         case = make(
             as_VulnerabilityCase, name="Foreign Case", attributed_to=foreign_cm
@@ -782,8 +847,11 @@ class TestDemoGetCaseLedger:
     """Tests for GET /actors/{actor_id}/demo/cases/{case_id}/log."""
 
     def test_returns_200_empty_list_when_no_entries(
-        self, client_demo: TestClient, actor, case_with_actor
-    ):
+        self,
+        client_demo: TestClient,
+        actor: as_Service,
+        case_with_actor: VulnerabilityCase,
+    ) -> None:
         """Returns HTTP 200 and empty array when no log entries exist."""
         response = client_demo.get(
             f"/actors/{actor.id_}/demo/cases/"
@@ -793,8 +861,12 @@ class TestDemoGetCaseLedger:
         assert response.json() == []
 
     def test_returns_entries_sorted_by_log_index(
-        self, client_demo: TestClient, actor, case_with_actor, dl
-    ):
+        self,
+        client_demo: TestClient,
+        actor: as_Service,
+        case_with_actor: VulnerabilityCase,
+        dl: SqliteDataLayer,
+    ) -> None:
         """Returns entries in ascending log_index order."""
         _make_log_entry(dl, case_with_actor.id_, log_index=2)
         _make_log_entry(dl, case_with_actor.id_, log_index=0)
@@ -810,8 +882,12 @@ class TestDemoGetCaseLedger:
         assert [e["logIndex"] for e in entries] == [0, 1, 2]
 
     def test_only_returns_entries_for_requested_case(
-        self, client_demo: TestClient, actor, case_with_actor, dl
-    ):
+        self,
+        client_demo: TestClient,
+        actor: as_Service,
+        case_with_actor: VulnerabilityCase,
+        dl: SqliteDataLayer,
+    ) -> None:
         """Entries from other cases are not included in the response."""
         from vultron.wire.as2.vocab.objects.vulnerability_case import (
             as_VulnerabilityCase,
@@ -835,8 +911,12 @@ class TestDemoGetCaseLedger:
         assert entries[0]["context"] == case_with_actor.id_
 
     def test_ndjson_via_accept_header(
-        self, client_demo: TestClient, actor, case_with_actor, dl
-    ):
+        self,
+        client_demo: TestClient,
+        actor: as_Service,
+        case_with_actor: VulnerabilityCase,
+        dl: SqliteDataLayer,
+    ) -> None:
         """Returns NDJSON when Accept: application/x-ndjson is requested."""
         import json as _json
 
@@ -859,8 +939,12 @@ class TestDemoGetCaseLedger:
         assert parsed[1]["logIndex"] == 1
 
     def test_ndjson_via_format_query_param(
-        self, client_demo: TestClient, actor, case_with_actor, dl
-    ):
+        self,
+        client_demo: TestClient,
+        actor: as_Service,
+        case_with_actor: VulnerabilityCase,
+        dl: SqliteDataLayer,
+    ) -> None:
         """Returns NDJSON when ?format=ndjson query param is set."""
         import json as _json
 
@@ -879,8 +963,8 @@ class TestDemoGetCaseLedger:
         assert parsed["logIndex"] == 0
 
     def test_list_with_http_url_case_id_surrogate_key(
-        self, client_demo: TestClient, actor, dl
-    ):
+        self, client_demo: TestClient, actor: as_Service, dl: SqliteDataLayer
+    ) -> None:
         """Resolves HTTP URL case IDs through their surrogate key."""
         http_case_id = "https://example.org/cases/demo/123"
         case = make(
@@ -912,8 +996,12 @@ class TestDemoGetCaseLedgerEntry:
     """Tests for GET /actors/{actor_id}/demo/cases/{case_id}/log/{index}."""
 
     def test_returns_correct_entry(
-        self, client_demo: TestClient, actor, case_with_actor, dl
-    ):
+        self,
+        client_demo: TestClient,
+        actor: as_Service,
+        case_with_actor: VulnerabilityCase,
+        dl: SqliteDataLayer,
+    ) -> None:
         """Returns HTTP 200 and the correct log entry for a valid index."""
         _make_log_entry(dl, case_with_actor.id_, log_index=0)
         _make_log_entry(dl, case_with_actor.id_, log_index=1)
@@ -929,8 +1017,11 @@ class TestDemoGetCaseLedgerEntry:
         assert data["semanticType"] == "test_event_1"
 
     def test_returns_404_for_missing_index(
-        self, client_demo: TestClient, actor, case_with_actor
-    ):
+        self,
+        client_demo: TestClient,
+        actor: as_Service,
+        case_with_actor: VulnerabilityCase,
+    ) -> None:
         """Returns HTTP 404 when no entry exists at the given index."""
         response = client_demo.get(
             f"/actors/{actor.id_}/demo/cases/"
@@ -939,8 +1030,11 @@ class TestDemoGetCaseLedgerEntry:
         assert response.status_code == status.HTTP_404_NOT_FOUND
 
     def test_negative_index_returns_422(
-        self, client_demo: TestClient, actor, case_with_actor
-    ):
+        self,
+        client_demo: TestClient,
+        actor: as_Service,
+        case_with_actor: VulnerabilityCase,
+    ) -> None:
         """Negative index returns HTTP 422 (Path(ge=0) validation)."""
         response = client_demo.get(
             f"/actors/{actor.id_}/demo/cases/"
@@ -949,8 +1043,8 @@ class TestDemoGetCaseLedgerEntry:
         assert response.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT
 
     def test_single_entry_with_http_url_case_id_surrogate_key(
-        self, client_demo: TestClient, actor, dl
-    ):
+        self, client_demo: TestClient, actor: as_Service, dl: SqliteDataLayer
+    ) -> None:
         """Resolves HTTP URL case IDs through their surrogate key."""
         http_case_id = "https://example.org/cases/demo/456"
         case = make(
@@ -971,8 +1065,12 @@ class TestDemoGetCaseLedgerEntry:
         assert data["context"] == http_case_id
 
     def test_response_uses_camelcase_aliases(
-        self, client_demo: TestClient, actor, case_with_actor, dl
-    ):
+        self,
+        client_demo: TestClient,
+        actor: as_Service,
+        case_with_actor: VulnerabilityCase,
+        dl: SqliteDataLayer,
+    ) -> None:
         """Response uses camelCase serialization aliases (by_alias=True)."""
         _make_log_entry(dl, case_with_actor.id_, log_index=0)
 
@@ -1006,14 +1104,17 @@ class TestDemoStreamCaseLedger:
     integration test in ``test_ledger_stream_live.py``.
     """
 
-    def _url(self, actor, case_id: str) -> str:
+    def _url(self, actor: as_Service, case_id: str) -> str:
         return _STREAM_PATH.format(
             actor_id=actor.id_, case_id=_route_key(case_id)
         )
 
     def test_route_is_reachable_not_parsed_as_an_index(
-        self, client_demo: TestClient, actor, case_with_actor
-    ):
+        self,
+        client_demo: TestClient,
+        actor: as_Service,
+        case_with_actor: VulnerabilityCase,
+    ) -> None:
         """Declared after ``…/log/{index}``, ``stream`` would 422 as an int."""
         response = client_demo.get(self._url(actor, case_with_actor.id_))
         assert response.status_code == status.HTTP_200_OK, response.text
@@ -1021,8 +1122,12 @@ class TestDemoStreamCaseLedger:
         assert response.headers["cache-control"] == "no-cache"
 
     def test_replays_entries_serialized_exactly_like_the_list(
-        self, client_demo: TestClient, actor, case_with_actor, dl
-    ):
+        self,
+        client_demo: TestClient,
+        actor: as_Service,
+        case_with_actor: VulnerabilityCase,
+        dl: SqliteDataLayer,
+    ) -> None:
         for i in (1, 0, 2):
             _make_log_entry(dl, case_with_actor.id_, log_index=i)
         listed = client_demo.get(
@@ -1040,8 +1145,12 @@ class TestDemoStreamCaseLedger:
         assert close == {"event": "close", "data": ""}
 
     def test_only_streams_the_requested_case(
-        self, client_demo: TestClient, actor, case_with_actor, dl
-    ):
+        self,
+        client_demo: TestClient,
+        actor: as_Service,
+        case_with_actor: VulnerabilityCase,
+        dl: SqliteDataLayer,
+    ) -> None:
         other = make(
             as_VulnerabilityCase,
             attributed_to=CASE_OWNER_ID,
@@ -1058,8 +1167,12 @@ class TestDemoStreamCaseLedger:
         ]
 
     def test_since_skips_entries_at_or_below_it(
-        self, client_demo: TestClient, actor, case_with_actor, dl
-    ):
+        self,
+        client_demo: TestClient,
+        actor: as_Service,
+        case_with_actor: VulnerabilityCase,
+        dl: SqliteDataLayer,
+    ) -> None:
         for i in range(4):
             _make_log_entry(dl, case_with_actor.id_, log_index=i)
         events = parse_sse_body(
@@ -1070,8 +1183,12 @@ class TestDemoStreamCaseLedger:
         assert [e.get("id") for e in events[:-1]] == ["2", "3"]
 
     def test_last_event_id_skips_entries_at_or_below_it(
-        self, client_demo: TestClient, actor, case_with_actor, dl
-    ):
+        self,
+        client_demo: TestClient,
+        actor: as_Service,
+        case_with_actor: VulnerabilityCase,
+        dl: SqliteDataLayer,
+    ) -> None:
         for i in range(4):
             _make_log_entry(dl, case_with_actor.id_, log_index=i)
         events = parse_sse_body(
@@ -1083,8 +1200,12 @@ class TestDemoStreamCaseLedger:
         assert [e.get("id") for e in events[:-1]] == ["3"]
 
     def test_reconnect_resumes_from_the_later_of_since_and_last_event_id(
-        self, client_demo: TestClient, actor, case_with_actor, dl
-    ):
+        self,
+        client_demo: TestClient,
+        actor: as_Service,
+        case_with_actor: VulnerabilityCase,
+        dl: SqliteDataLayer,
+    ) -> None:
         for i in range(4):
             _make_log_entry(dl, case_with_actor.id_, log_index=i)
         events = parse_sse_body(
@@ -1097,8 +1218,8 @@ class TestDemoStreamCaseLedger:
         assert [e.get("id") for e in events[:-1]] == ["3"]
 
     def test_http_url_case_id_surrogate_key(
-        self, client_demo: TestClient, actor, dl
-    ):
+        self, client_demo: TestClient, actor: as_Service, dl: SqliteDataLayer
+    ) -> None:
         http_case_id = "https://example.org/cases/demo/stream"
         dl.create(
             make(
@@ -1114,7 +1235,9 @@ class TestDemoStreamCaseLedger:
         )
         assert json.loads(events[0]["data"])["context"] == http_case_id
 
-    def test_unknown_case_returns_404(self, client_demo: TestClient, actor):
+    def test_unknown_case_returns_404(
+        self, client_demo: TestClient, actor: as_Service
+    ) -> None:
         response = client_demo.get(
             _STREAM_PATH.format(actor_id=actor.id_, case_id="no-such-case")
         )
@@ -1122,16 +1245,22 @@ class TestDemoStreamCaseLedger:
         assert response.json()["detail"] == "Case not found."
 
     def test_negative_since_returns_422(
-        self, client_demo: TestClient, actor, case_with_actor
-    ):
+        self,
+        client_demo: TestClient,
+        actor: as_Service,
+        case_with_actor: VulnerabilityCase,
+    ) -> None:
         response = client_demo.get(
             self._url(actor, case_with_actor.id_), params={"since": -1}
         )
         assert response.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT
 
     def test_malformed_last_event_id_returns_422(
-        self, client_demo: TestClient, actor, case_with_actor
-    ):
+        self,
+        client_demo: TestClient,
+        actor: as_Service,
+        case_with_actor: VulnerabilityCase,
+    ) -> None:
         response = client_demo.get(
             self._url(actor, case_with_actor.id_),
             headers={"Last-Event-ID": "not-an-index"},
@@ -1140,8 +1269,11 @@ class TestDemoStreamCaseLedger:
         assert "Last-Event-ID" in response.json()["detail"]
 
     def test_app_without_a_lifespan_refuses_to_start_a_stream(
-        self, dl, actor, case_with_actor
-    ):
+        self,
+        dl: SqliteDataLayer,
+        actor: as_Service,
+        case_with_actor: VulnerabilityCase,
+    ) -> None:
         """No shutdown event means a stream that could hold the server open."""
         app = FastAPI()
         app.include_router(demo_triggers_router.router)
@@ -1160,13 +1292,13 @@ class TestDemoStreamCaseLedgerMounting:
         return set(app.openapi()["paths"])
 
     @pytest.mark.spec("TRIG-09-002")
-    def test_mounted_in_prototype(self):
+    def test_mounted_in_prototype(self) -> None:
         with config_override(VULTRON_MODE="prototype"):
             app = create_app(docs_url=None, openapi_url=None)
         assert self._PATH in self._route_paths(app)
 
     @pytest.mark.spec("TRIG-09-003")
-    def test_absent_in_prod_and_answers_404(self):
+    def test_absent_in_prod_and_answers_404(self) -> None:
         with config_override(VULTRON_MODE="prod"):
             app = create_app(docs_url=None, openapi_url=None)
         assert self._PATH not in self._route_paths(app)

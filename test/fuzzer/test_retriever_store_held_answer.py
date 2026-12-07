@@ -100,7 +100,7 @@ def _assert_states_verdict(doc: str, where: str) -> None:
     assert verdict.startswith(("**can**", "**cannot**")), verdict[:40]
 
 
-def test_retrievers_are_found():
+def test_retrievers_are_found() -> None:
     assert len(_RETRIEVERS) >= 1
     assert (ActorResolutionCallOutBundle, "resolve_actor_factory") in (
         _BUNDLE_FIELDS
@@ -111,7 +111,9 @@ def test_retrievers_are_found():
 @pytest.mark.parametrize(
     "retriever", _RETRIEVERS, ids=lambda c: c.__qualname__
 )
-def test_retriever_docstring_states_its_store_held_answer(retriever):
+def test_retriever_docstring_states_its_store_held_answer(
+    retriever: type[RetrieverCapability],
+) -> None:
     _assert_states_verdict(
         retriever.__doc__ or "",
         f"{retriever.__module__}.{retriever.__qualname__}",
@@ -125,8 +127,8 @@ def test_retriever_docstring_states_its_store_held_answer(retriever):
     ids=[f"{c.__qualname__}.{f}" for c, f in _BUNDLE_FIELDS],
 )
 def test_bundle_retriever_field_states_its_store_held_answer(
-    bundle_cls, field_name
-):
+    bundle_cls: type[CallOutBundle], field_name: str
+) -> None:
     _assert_states_verdict(
         _field_docstring(bundle_cls, field_name),
         f"{bundle_cls.__qualname__}.{field_name}",
@@ -134,7 +136,7 @@ def test_bundle_retriever_field_states_its_store_held_answer(
 
 
 @pytest.mark.spec("BT-18-039")
-def test_actor_resolution_is_classified_as_store_held():
+def test_actor_resolution_is_classified_as_store_held() -> None:
     doc = _field_docstring(
         ActorResolutionCallOutBundle, "resolve_actor_factory"
     )

@@ -73,7 +73,8 @@ import ast
 import re
 from pathlib import Path
 
-from test.architecture import _corpus
+from test.architecture import _corpus, _fact_record
+from test.architecture._fact_record import FileFacts
 from vultron.wire.as2.vocab.base.base import ACTIVITY_STREAMS_NS
 
 _CORE_ROOT = _corpus.REPO_ROOT / "vultron" / "core"
@@ -155,17 +156,42 @@ def _spellings_used(tree: ast.AST) -> set[tuple[int, str]]:
     return used
 
 
+def _may_spell_one(facts: FileFacts) -> bool:
+    """Whether a file holds a string literal shaped like an AS2 spelling.
+
+    The fact record keeps every string literal but docstrings, which
+    :func:`_spellings_used` exempts too, so a file without one needs no
+    parse; the walk then exempts alias declarations.
+    """
+    return any(map(_AS2_SPELLING.match, facts.strings))
+
+
+def test_the_record_picks_a_file_using_a_spelling() -> None:
+    """Control for the narrowing: a spelling used in code is in a file the
+    record picks; one only in a docstring is not."""
+    used = _fact_record.facts_of_source(
+        "def f(d):\n    return d['rmState']\n", "vultron.core"
+    )
+    documented = _fact_record.facts_of_source(
+        'def f():\n    """Reads rmState."""\n', "vultron.core"
+    )
+    assert _may_spell_one(used)
+    assert not _may_spell_one(documented)
+
+
 def _collect_violations() -> frozenset[tuple[str, str]]:
     """Return ``(repo-relative path, spelling)`` for every core-logic AS2 name."""
     violations: set[tuple[str, str]] = set()
-    for py_file, tree in _corpus.all_trees(under=_CORE_ROOT):
+    for py_file, tree in _fact_record.trees_where(
+        _may_spell_one, under=_CORE_ROOT
+    ):
         rel = py_file.relative_to(_corpus.REPO_ROOT).as_posix()
         for _line, spelling in _spellings_used(tree):
             violations.add((rel, spelling))
     return frozenset(violations)
 
 
-def test_core_logic_types_no_as2_spelling():
+def test_core_logic_types_no_as2_spelling() -> None:
     """No module under vultron/core/ uses an AS2 spelling outside an alias.
 
     Spec: ARCH-25-002 (ADR-0099), ARCH-20-001.  Issue #3485 AC-1.
@@ -198,7 +224,7 @@ def test_core_logic_types_no_as2_spelling():
     assert actual == KNOWN_VIOLATIONS, "\n\n" + "\n".join(diff_lines)
 
 
-def test_alias_declarations_are_not_flagged():
+def test_alias_declarations_are_not_flagged() -> None:
     """A field declaring an AS2 alias is a declaration, not a violation.
 
     Guards the discriminator itself: without it the ratchet above could be
@@ -217,7 +243,7 @@ def test_alias_declarations_are_not_flagged():
     assert _spellings_used(tree) == set()
 
 
-def test_core_logic_use_is_flagged():
+def test_core_logic_use_is_flagged() -> None:
     """Each shape the fixed sites had is still caught.
 
     One case per repaired category: the subscript write, the ``.get()`` read,
@@ -241,7 +267,7 @@ def test_core_logic_use_is_flagged():
     }
 
 
-def test_prose_is_not_flagged():
+def test_prose_is_not_flagged() -> None:
     """A spelling inside a sentence is prose; a bare literal is not.
 
     The message string is how CLP-07 and RSH-09 diagnostics name the field they
@@ -259,9 +285,9 @@ def test_prose_is_not_flagged():
     assert _spellings_used(tree) == set()
 
 
-def test_scan_actually_reaches_core_modules():
-    """The corpus walk sees the core tree, so a green result means something."""
-    scanned = [path for path, _tree in _corpus.all_trees(under=_CORE_ROOT)]
+def test_scan_actually_reaches_core_modules() -> None:
+    """The record holds the core tree, so a green result means something."""
+    scanned = [path for path, _ in _fact_record.facts_under(_CORE_ROOT)]
     assert len(scanned) > 100
     assert Path(_CORE_ROOT / "models" / "participant_status.py") in scanned
 
@@ -298,7 +324,7 @@ def test_scan_actually_reaches_core_modules():
 _AS2_NAMESPACE_HOME = "vultron/core/models/base/context.py"
 
 
-def test_core_does_not_reference_the_as2_namespace():
+def test_core_does_not_reference_the_as2_namespace() -> None:
     """No module under vultron/core/ spells the AS2 namespace URI.
 
     Spec: ARCH-01-001, ARCH-20-001.  Issue #3934 item 6.
@@ -321,7 +347,7 @@ def test_core_does_not_reference_the_as2_namespace():
     )
 
 
-def test_the_namespace_scan_can_see_a_violation():
+def test_the_namespace_scan_can_see_a_violation() -> None:
     """The needle is findable, so a green result above means something.
 
     Without this, a misspelled or renamed ``ACTIVITY_STREAMS_NS`` would make

@@ -7,20 +7,14 @@ All helpers are private to the use-cases package (prefix ``_``).
 import hashlib
 import logging
 
-from vultron.core.models._helpers import _as_id
 from vultron.core.models.case import VulnerabilityCase
-from vultron.core.models.case_participant import CaseParticipant
-from vultron.core.models.participant_status import (
-    participant_status_rm_state,
-)
 from vultron.core.participants.authority import (  # noqa: F401  (re-export)
     case_manager_address as _find_case_actor_id,
     resolve_case_manager_id,
 )
 from vultron.core.ports.case_outbox import CaseOutboxPersistence
 from vultron.core.ports.case_persistence import CasePersistence
-from vultron.core.states.rm import RM
-from vultron.errors import VultronNotFoundError, VultronValidationError
+from vultron.errors import VultronNotFoundError
 
 logger = logging.getLogger(__name__)
 
@@ -28,6 +22,12 @@ logger = logging.getLogger(__name__)
 # runner in ``core/behaviors`` shares it (BTND-04-003).  Re-exported here.
 # The held-activity readers live in ``core/services`` so BT nodes may use them
 # too (BTND-04-003).  Re-exported here for every existing importer.
+# The participant readers live in ``core/services`` so the trigger lookup
+# nodes share them (BTND-04-003).  Re-exported here for every importer.
+from vultron.core.services.participant_rm_state import (  # noqa: E402,F401
+    current_participant_rm_state,
+    resolve_case_participant_id_for_actor,
+)
 from vultron.core.services.received_activity import (  # noqa: E402,F401
     holds_activity,
     holds_received_activity,
@@ -39,7 +39,7 @@ from vultron.core.services.receiving_actor import (  # noqa: E402,F401
 )
 
 
-def resolve_case(case_id: str, dl: CasePersistence):
+def resolve_case(case_id: str, dl: CasePersistence) -> VulnerabilityCase:
     """Resolve a VulnerabilityCase by ID; raise domain error if absent or wrong
     type.
 
@@ -51,89 +51,6 @@ def resolve_case(case_id: str, dl: CasePersistence):
     if case_raw is None:
         raise VultronNotFoundError("VulnerabilityCase", case_id)
     return case_raw
-
-
-def current_participant_rm_state(
-    case: VulnerabilityCase, actor_id: str, dl: CasePersistence
-) -> RM:
-    """Return *actor_id*'s latest RM state in *case*, or ``RM.START``.
-
-    Used by narrative logging (SL-04-006) to report the before-state of an RM
-    transition.  Returns ``RM.START`` when the actor is not yet a participant
-    or has no recorded status, which is the RM machine's initial state.
-    """
-    participant_id = resolve_case_participant_id_for_actor(case, actor_id, dl)
-    if participant_id is None:
-        return RM.START
-    participant = dl.read(participant_id)
-    if not isinstance(participant, CaseParticipant):
-        return RM.START
-    statuses = participant.participant_statuses
-    if not statuses:
-        return RM.START
-    # Canonical reader rather than an isinstance-guarded ``RM.START`` fallback:
-    # substituting the initial state for an unreadable one is the #2264 defect,
-    # and ``participant`` is an already-validated core CaseParticipant here, so
-    # its latest status always carries a usable ``rm`` dimension (issue #2232).
-    return participant_status_rm_state(statuses[-1])
-
-
-def resolve_case_participant_id_for_actor(
-    case: VulnerabilityCase,
-    actor_id: str,
-    dl: CasePersistence,
-) -> str | None:
-    """Resolve participant ID from actor ID using ``case_participants`` as truth.
-
-    The lookup canonical source is ``case.case_participants``. The derived
-    ``actor_participant_index`` mapping is validated against that source and
-    any divergence raises :class:`VultronValidationError`.
-    """
-    resolved_ids: list[str] = []
-    for participant_ref in case.case_participants:
-        participant_id = _as_id(participant_ref)
-        if participant_id is None:
-            continue
-        participant_obj = (
-            participant_ref
-            if isinstance(participant_ref, CaseParticipant)
-            else dl.read(participant_id)
-        )
-        if not isinstance(participant_obj, CaseParticipant):
-            continue
-        participant_actor_id = _as_id(participant_obj.attributed_to)
-        if participant_actor_id == actor_id:
-            resolved_ids.append(participant_id)
-
-    unique_ids = sorted(set(resolved_ids))
-    if len(unique_ids) > 1:
-        raise VultronValidationError(
-            "Participant-index divergence: actor "
-            f"'{actor_id}' resolves to multiple participants "
-            f"{unique_ids!r} in case_participants."
-        )
-
-    indexed_id = case.actor_participant_index.get(actor_id)
-    if not unique_ids:
-        if indexed_id is not None:
-            raise VultronValidationError(
-                "Participant-index divergence: actor "
-                f"'{actor_id}' maps to '{indexed_id}' in "
-                "actor_participant_index but has no matching participant in "
-                "case_participants."
-            )
-        return None
-
-    canonical_id = unique_ids[0]
-    if indexed_id is not None and indexed_id != canonical_id:
-        raise VultronValidationError(
-            "Participant-index divergence: actor "
-            f"'{actor_id}' resolves to '{canonical_id}' from "
-            f"case_participants but actor_participant_index maps to "
-            f"'{indexed_id}'."
-        )
-
-    return canonical_id
 
 
 def _log_label(uri: str) -> str:

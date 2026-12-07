@@ -5,9 +5,9 @@ kind: guidance
 description: >
   How the Python lint and format gate is configured and why: ruff as the single
   linter and formatter, scope declared in config and never on the command line,
-  family-level `select` with a short annotated `ignore`, `RUF100` as the
-  baselining ratchet, how to tighten the ruleset, and how to break an import
-  cycle without an ADR.
+  family-level `select` with a short annotated `ignore`, what the `ANN`, `PT`
+  and `PERF` families require, `RUF100` as the baselining ratchet, how to
+  tighten the ruleset, and how to break an import cycle without an ADR.
 related_specs:
   - specs/tech-stack.yaml
   - specs/code-style.yaml
@@ -152,10 +152,56 @@ project-wide: excluding hides future violations too. Baseline instead.
   fails only when the cycle is entered at one particular module, so test
   collection order proves nothing.
   `test/architecture/test_every_module_imports_fresh.py` imports every
-  `vultron/` module as the first of its cycle to load.
+  `vultron/` module as the first of its cycle to load. It is `ci_only`, so run
+  it by hand with `-m ""` (#6855).
 - **`G004` (`logging-f-string`)** and the whole `G` family run with no `ignore`
   entry and no marker: log calls take a literal template plus positional args
   (SL-01-005). See [notes/structured-logging.md](structured-logging.md).
+
+## The `ANN`, `PT` and `PERF` families
+
+All three run on the whole tree, tests included, with no `ignore` entry.
+
+- **`ANN` (flake8-annotations)**: every parameter and return carries a type.
+  Pyright treats an unannotated parameter as unknown and checks nothing done
+  with it, so an unannotated test body is not type-checked; an annotated one is
+  checked like the code it tests (CS-11-001). A fixture parameter takes the
+  type the fixture returns; a yield fixture returns `Iterator[T]`.
+- **`ANN401` (`Any`) stays on.** Write the real type, or `object` for a value
+  the code only passes on or narrows itself. A remaining `Any` carries a line
+  `noqa: ANN401` that says why no narrower type fits.
+- **`allow-star-arg-any`**: `*args: Any` and `**kwargs: Any` pass, because a
+  star parameter forwarded to another callable takes whatever that callable
+  takes. A star parameter the body never reads is `object`.
+- **`PT` (flake8-pytest-style)**: one pytest idiom. Plain `assert`, never the
+  `unittest` methods; `pytest.raises` names the class the code raises, or a
+  `match=` for a builtin such as `ValueError`, because a broad `raises` also
+  passes on the wrong error; tuple `parametrize` names; `usefixtures` for a
+  fixture whose value a test does not read.
+- **`PT012`** allows one statement in a `pytest.raises` block. Where the block
+  must run inside a context manager under test (a transaction, the scenario
+  harness), a line `noqa: PT012` says so; move any other setup out of the block.
+- **`PERF` (perflint)**: build a list or dict with a comprehension, not an
+  `append` loop. It is the faster form and the shorter one. Check ruff's fix
+  for `PERF401` by hand: it puts an `await` inside a generator passed to
+  `extend()`, which makes an async generator that `extend()` cannot consume.
+- **Some tests read annotations at run time.**
+  `test/architecture/_received_tree_builds.py` builds each received-tree
+  factory from arguments it synthesizes from the parameter annotations, so
+  `case_obj: object` there builds a different tree than
+  `case_obj: VulnerabilityCase | object`. Run the architecture ratchets after
+  you change a factory's annotation.
+- **A FastAPI route reads its return annotation at run time** as the response
+  model. A route whose return type is not a `Response` class takes
+  `response_model=None`, so adding the annotation does not change the response.
+
+## `# type: ignore` comments
+
+Pyright reads `# type: ignore` as a blanket suppression of its line, so an
+ignore that suppresses nothing can hide a later error there. CI's pyright sets
+`reportUnnecessaryTypeIgnoreComment`: an ignore that suppresses nothing is an
+error, so delete it. Prefer a fix to an ignore; a needed one names its rule,
+`# pyright: ignore[reportX]`, and says why.
 
 ## Baselining: `RUF100` is the ratchet
 

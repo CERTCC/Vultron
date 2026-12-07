@@ -102,7 +102,6 @@ from vultron.wire.as2.factories.case_participant import (
 )
 from vultron.wire.as2.factories.embargo import (
     activate_embargo_activity,
-    announce_embargo_activity,
     create_embargo_consent_activity,
     create_embargo_event_activity,
     em_accept_embargo_activity,
@@ -199,7 +198,6 @@ __all__ = [
     "update_participant_activity",
     # embargo
     "activate_embargo_activity",
-    "announce_embargo_activity",
     "create_embargo_consent_activity",
     "create_embargo_event_activity",
     "em_accept_embargo_activity",

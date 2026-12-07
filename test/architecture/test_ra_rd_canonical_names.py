@@ -68,7 +68,7 @@ def _docs_pages() -> list[tuple[str, str]]:
     """Every in-scope ``docs/`` page as ``(relative path, text)``.
 
     Routed through the shared corpus rather than globbing, so this ratchet uses
-    the same import-time cache as its siblings (TB-13-003).
+    the same shared cache as its siblings (TB-13-003).
     """
     return [
         (str(path.relative_to(_corpus.REPO_ROOT)), text)
@@ -79,7 +79,7 @@ def _docs_pages() -> list[tuple[str, str]]:
     ]
 
 
-def test_bare_ra_rd_aliases_appear_nowhere_in_docs():
+def test_bare_ra_rd_aliases_appear_nowhere_in_docs() -> None:
     """The deprecated alias must not reappear anywhere under ``docs/``.
 
     The four presence checks above only assert the canonical name is *present*
@@ -102,9 +102,11 @@ def test_bare_ra_rd_aliases_appear_nowhere_in_docs():
         for lineno, line in enumerate(text.split("\n"), 1):
             # "Report/Case Accepted" contains "Case Accepted", never
             # "Report Accepted", so a plain substring test is unambiguous.
-            for alias in ("Report Accepted", "Report Deferred"):
-                if alias in line:
-                    offenders.append(f"  {rel}:{lineno}: {alias}")
+            offenders.extend(
+                f"  {rel}:{lineno}: {alias}"
+                for alias in ("Report Accepted", "Report Deferred")
+                if alias in line
+            )
 
     assert offenders == [], (
         "These pages use a deprecated RA/RD alias. The canonical names are "

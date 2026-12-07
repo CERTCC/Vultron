@@ -10,15 +10,17 @@
 #  ("Third Party Software"). See LICENSE.md for more details.
 #  Carnegie Mellon®, CERT® and CERT Coordination Center® are registered in the
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
-"""Embargo-ending notices to bound signatories the ledger no longer reaches.
+"""The CASE_MANAGER's ``Announce`` of the act that ended or shortened an embargo.
 
-CM-31-009: when the active embargo is terminated or replaced by a revision
-that ends no later, the CASE_MANAGER sends each signatory it no longer
-fans the ledger out to — removed (CM-31-001), or at RM ``CLOSED``
-(CM-23-004) — a direct notice, outside the ledger stream.  CM-31-010: that
-participant's paused replica applies the notice when the CASE_MANAGER sent
-it, and ignores it from anyone else; replaying the ledger entry later
-changes nothing.
+ADR-0203, EMB-19, CM-31-009: when the active embargo is terminated, the
+CASE_MANAGER sends ``Announce(<the termination Update>)`` to every active
+participant and every signatory it no longer fans the ledger out to —
+removed (CM-31-001), or at RM ``CLOSED`` (CM-23-004).  CM-31-030: a revision
+that ends no later is announced as the act that activated it, to those
+signatories alone.  CM-31-010: a paused replica applies the announced act
+when the CASE_MANAGER sent it, and ignores it from anyone else; an active
+replica reports ``SKIPPED``; replaying the ledger entry later changes
+nothing.
 
 The CASE_MANAGER's store holds the manager, a Case Owner, and five vendors:
 
@@ -30,9 +32,9 @@ The CASE_MANAGER's store holds the manager, a Case Owner, and five vendors:
 """
 
 from collections.abc import Callable
-from datetime import timedelta
 from typing import Any, cast
 
+import py_trees
 import pytest
 from py_trees.common import Status
 
@@ -58,9 +60,13 @@ from vultron.adapters.driven.trigger_activity_adapter import (
 from vultron.adapters.driven.wire_render.as2 import As2WireRenderAdapter
 from vultron.adapters.outbox_sealed_body import read_sealed_body_dict
 from vultron.core.behaviors.bridge import BTBridge
+from vultron.core.behaviors.case.nodes.announce_admitted_act import (
+    EmitAnnounceAdmittedActNode,
+)
 from vultron.core.behaviors.embargo.nodes.ending_notice import (
     EmbargoEndingKind,
     embargo_ending_notice,
+    embargo_ending_notice_nodes,
 )
 from vultron.core.behaviors.embargo.trigger_tree import terminate_embargo_bt
 from vultron.core.behaviors.sync.add_log_entry_tree import (
@@ -70,7 +76,7 @@ from vultron.core.behaviors.sync.nodes.chain import _to_persistable_entry
 from vultron.core.behaviors.sync.nodes.participant_removal_effect import (
     REINSTATE_CASE_PARTICIPANT_SEMANTIC_TYPE,
 )
-from vultron.core.models._helpers import _as_id, now_utc
+from vultron.core.models._helpers import _as_id
 from vultron.core.models.activity import VultronActivity
 from vultron.core.models.case_ledger import HashChainLedgerRecord
 from vultron.core.models.case_ledger_entry import CaseLedgerEntry
@@ -97,10 +103,14 @@ from vultron.core.models.use_case_result import (
 )
 from vultron.core.participants.recipients import (
     awaits_embargo_ending_notice,
+    embargo_end_recipients,
     embargo_ending_notice_recipients,
     ledger_stream_paused,
 )
 from vultron.core.services.embargo_lifecycle import EmbargoLifecycle
+from vultron.core.services.embargo_lifecycle.results import (
+    EmbargoLifecycleResult,
+)
 from vultron.core.states.cs import CS_pxa
 from vultron.core.states.em import EM
 from vultron.core.states.embargo_register import EmbargoRegisterStatus
@@ -120,12 +130,17 @@ from vultron.errors import VultronBTInternalError
 from vultron.wire.as2.factories import (
     activate_embargo_activity,
     add_log_entry_activity,
-    announce_embargo_activity,
+    announce_admitted_act_activity,
     em_propose_embargo_activity,
     reinstate_participant_activity,
     reject_embargo_proposal_activity,
     remove_participant_activity,
     terminate_embargo_activity,
+)
+from vultron.wire.as2.vocab.base.objects.activities.base import as_Activity
+from vultron.wire.as2.vocab.base.objects.activities.transitive import (
+    as_Announce,
+    as_Update,
 )
 from vultron.wire.as2.vocab.base.objects.actors import (
     as_Organization,
@@ -222,7 +237,9 @@ def _seed(dl: SqliteDataLayer, *, end_in_days: int = 60) -> None:
     embargo_register.write_consent_rows(dl, case)
 
 
-def _embargo(dl: SqliteDataLayer, embargo_id: str = EMBARGO_ID) -> Any:
+def _embargo(
+    dl: SqliteDataLayer, embargo_id: str = EMBARGO_ID
+) -> as_EmbargoEvent:
     embargo = dl.read(embargo_id)
     assert isinstance(embargo, as_EmbargoEvent)
     return embargo
@@ -250,7 +267,7 @@ class _Manager:
         )
         assert removal.disposition is HandlerDisposition.APPLIED
 
-    def route(self, activity: Any) -> HandlerResult:
+    def route(self, activity: as_Activity) -> HandlerResult:
         # The request a delegated notice names in inReplyTo (CM-24-020).
         self.last_routed_id = activity.id_
         return route_received(
@@ -273,6 +290,59 @@ class _Manager:
                 found.setdefault(cast(str, _as_id(recipient)), []).append(obj)
         return found
 
+    def announces(self) -> dict[str, list[Any]]:
+        """The manager's ``Announce`` activities, keyed by the act each carries."""
+        found: dict[str, list[Any]] = {}
+        for obj in self.dl.list_objects("Announce"):
+            if _as_id(getattr(obj, "actor", None)) != MANAGER:
+                continue
+            act_id = _as_id(getattr(obj, "object_", None))
+            found.setdefault(cast(str, act_id), []).append(obj)
+        return found
+
+    def announce_of(self, act_id: str) -> VultronActivity:
+        """An ``Announce`` of *act_id*, after checking every one is a DM.
+
+        Each recipient gets its own ``Announce``, addressed to it alone in
+        ``to`` (no ``cc``, ``bto`` or ``bcc``), under an id derived from the
+        act and that recipient; the first, in recipient order, is returned.
+        """
+        sent = self.announces()[act_id]
+        assert sent
+        recipients: list[str] = []
+        for announce in sent:
+            (to,) = announce.to
+            recipient = cast(str, _as_id(to))
+            assert not announce.cc
+            assert not announce.bto
+            assert not announce.bcc
+            assert announce.id_ == EmitAnnounceAdmittedActNode.announce_id(
+                act_id, recipient
+            )
+            recipients.append(recipient)
+        assert len(set(recipients)) == len(recipients)
+        return min(sent, key=lambda a: cast(str, _as_id(a.to[0])))
+
+    def announced_to(self, act_id: str) -> set[str]:
+        sent = self.announces().get(act_id, [])
+        return {cast(str, _as_id(t)) for a in sent for t in a.to or []}
+
+    def committed_terminations(self) -> list[str]:
+        """The ledgered termination ``Update`` ids, in commit order."""
+        return [
+            entry.log_object_id
+            for entry in sorted(
+                (
+                    e
+                    for e in self.dl.list_objects("CaseLedgerEntry")
+                    if isinstance(e, CaseLedgerEntry)
+                    and e.context == CASE_ID
+                    and e.semantic_type == "terminate_embargo_on_case"
+                ),
+                key=lambda e: e.log_index,
+            )
+        ]
+
     def ledger_object_ids(self) -> set[str]:
         return {
             entry.log_object_id
@@ -293,7 +363,7 @@ class _Manager:
         )
         assert result.disposition is HandlerDisposition.APPLIED
 
-    def stage_revision(self, *, end_in_days: int) -> Any:
+    def stage_revision(self, *, end_in_days: int) -> as_EmbargoEvent:
         revision = make(
             as_EmbargoEvent,
             id_=REVISION_ID,
@@ -318,50 +388,49 @@ def _unreached_signatories() -> set[str]:
 # ---------------------------------------------------------------------------
 
 
-@pytest.mark.spec("CM-31-009")
-@pytest.mark.spec("CM-24-001")
-@pytest.mark.spec("CM-24-002")
-@pytest.mark.spec("CM-24-020")
-@pytest.mark.spec("VP-13-019")
-def test_owner_termination_sends_et_to_each_unreached_signatory() -> None:
-    """Removed and departed signatories each get one ET, crediting nobody.
+#: Everyone the embargo may have bound: the active participants other than
+#: the CASE_MANAGER, and the unreached signatories (EMB-19-003, CM-31-009).
+_TOLD_OF_THE_END = {OWNER, ACTIVE, DECLINER, REMOVED, DEPARTED}
 
-    The notice is the CASE_MANAGER's own ``Update`` carrying the
-    termination it stored, whose ``causedBy`` names the owner's ledgered
-    ``Update``, the act the notice follows in ``inReplyTo`` (EMB-13-010).
+
+@pytest.mark.spec("CM-31-009")
+@pytest.mark.spec("EMB-19-001")
+@pytest.mark.spec("EMB-19-003")
+@pytest.mark.spec("EMB-19-004")
+@pytest.mark.spec("VP-13-019")
+def test_owner_termination_announces_to_each_unreached_signatory() -> None:
+    """One ``Announce(<the owner's Update>)`` reaches everyone it may have bound.
+
+    The owner's ledgered ``Update`` travels inline exactly as it was
+    received (SIG-01-004), and the ``Announce`` names it in ``inReplyTo``.
+    It is delivery, not a record, and there is no separate direct copy.
     """
     manager = _Manager()
     before = manager.ledger_object_ids()
 
     manager.terminate_as_owner()
 
-    notices = manager.notices("Update", EMBARGO_ID)
-    assert set(notices) == _unreached_signatories()
-    for recipient in _unreached_signatories():
-        assert len(notices[recipient]) == 1
-        notice = notices[recipient][0]
-        # One recipient per notice: no notice names another participant.
-        assert [_as_id(t) for t in notice.to] == [recipient]
-        assert getattr(notice, "attributed_to", None) is None
-        # It follows the owner's Update that ended the embargo.
-        assert _as_id(notice.in_reply_to) == manager.last_routed_id
-        body = read_sealed_body_dict(manager.dl, notice.id_)
-        assert body is not None
-        termination = body["object"]["termination"]
-        assert termination["causedBy"] == manager.last_routed_id
-        # Delivery, not a record: the notice is never ledgered.
-        assert notice.id_ not in manager.ledger_object_ids()
-        assert notice.id_ in manager.dl.outbox_list()
-    # The termination itself is the one new entry.
+    ended_by = manager.last_routed_id
+    announce = manager.announce_of(ended_by)
+    assert manager.announced_to(ended_by) == _TOLD_OF_THE_END
+    assert MANAGER not in manager.announced_to(ended_by)
+    assert _as_id(announce.in_reply_to) == ended_by
+    body = read_sealed_body_dict(manager.dl, announce.id_)
+    assert body is not None
+    assert body["object"]["id"] == ended_by
+    assert body["object"]["actor"] == OWNER
+    # Delivery, not a record: the notice is never ledgered.
+    assert announce.id_ not in manager.ledger_object_ids()
+    assert announce.id_ in manager.dl.outbox_list()
+    # The termination itself is the one new entry, and nothing else is sent.
     assert len(manager.ledger_object_ids() - before) == 1
+    assert manager.notices("Update", EMBARGO_ID) == {}
 
 
 @pytest.mark.spec("CM-31-009")
 @pytest.mark.spec("EMB-13-005")
 def test_the_ending_notice_carries_the_cause_the_manager_records() -> None:
-    """Every termination ``Update`` the CASE_MANAGER sends carries the
-    termination it records, the direct notice to an unreached signatory
-    included (#4857, EMB-13-010)."""
+    """The announced ``Update`` carries the cause the CASE_MANAGER records."""
     manager = _Manager()
     cause = FixReadyCause(vendors=[ACTIVE])
 
@@ -377,68 +446,42 @@ def test_the_ending_notice_carries_the_cause_the_manager_records() -> None:
     )
 
     assert result.disposition is HandlerDisposition.APPLIED
-    notices = manager.notices("Update", EMBARGO_ID)
-    assert set(notices) == _unreached_signatories()
     recorded = cast(
         as_VulnerabilityCase, manager.dl.read(CASE_ID)
     ).embargo_termination
-    assert recorded is not None and recorded.cause == cause
-    for recipient in _unreached_signatories():
-        (notice,) = notices[recipient]
-        body = read_sealed_body_dict(manager.dl, notice.id_)
-        assert body is not None
-        assert body["object"]["termination"] == recorded.model_dump(
-            mode="json", by_alias=True, exclude_none=True
-        )
+    assert recorded is not None
+    assert recorded.cause == cause
+    announce = manager.announce_of(manager.last_routed_id)
+    body = read_sealed_body_dict(manager.dl, announce.id_)
+    assert body is not None
+    carried = EmbargoTermination.model_validate(
+        body["object"]["object"]["termination"]
+    )
+    assert carried.cause == cause
 
 
 @pytest.mark.spec("CM-31-009")
-def test_termination_notifies_nobody_who_is_not_bound_or_is_reached() -> None:
-    """AC-3: a decliner, a never-joined invitee and an active one get no ET."""
-    manager = _Manager()
-
-    manager.terminate_as_owner()
-
-    notices = manager.notices("Update", EMBARGO_ID)
-    assert DECLINER not in notices
-    assert INVITEE not in notices
-    assert ACTIVE not in notices
-    assert OWNER not in notices
-
-
-@pytest.mark.spec("EMB-19-001")
 @pytest.mark.spec("CM-23-004")
-def test_teardown_announce_reaches_active_participants_but_not_closed_ones() -> (
-    None
-):
-    """The teardown's Announce goes to the active others, never to RM CLOSED.
-
-    The closed signatory learns of the end from its CM-31-009 ET instead;
-    a removed one is not active and gets neither the announcement.
-    """
+def test_termination_notifies_nobody_who_is_not_bound_or_is_reached() -> None:
+    """A never-joined invitee is told nothing; the CASE_MANAGER neither."""
     manager = _Manager()
 
     manager.terminate_as_owner()
 
-    announced = manager.notices("Announce", EMBARGO_ID)
-    assert set(announced) == {OWNER, ACTIVE, DECLINER}
-    assert DEPARTED not in announced
-    assert REMOVED not in announced
-    assert MANAGER not in announced
-    assert set(manager.notices("Update", EMBARGO_ID)) == (
-        _unreached_signatories()
-    )
+    told = manager.announced_to(manager.last_routed_id)
+    assert INVITEE not in told
+    assert MANAGER not in told
 
 
 @pytest.mark.spec("CM-31-009")
 @pytest.mark.spec("CM-24-002")
 @pytest.mark.spec("EMB-04-002")
-def test_owner_ej_after_disclosure_sends_et_crediting_nobody() -> None:
+def test_owner_ej_after_disclosure_announces_the_managers_update() -> None:
     """The owner's EJ of a revision after P/X/A ends the embargo (EMB-04-002).
 
     That path runs the shared terminate tree from a received ``Update``;
-    the unreached signatories get the ET, following the CASE_MANAGER's own
-    ledgered termination ``Update`` and crediting no other actor.
+    the ``Announce`` carries the CASE_MANAGER's own ledgered termination
+    ``Update``, not the owner's rejection.
     """
     manager = _Manager()
     revision = manager.stage_revision(end_in_days=30)
@@ -473,23 +516,11 @@ def test_owner_ej_after_disclosure_sends_et_crediting_nobody() -> None:
     ended = manager.dl.read(CASE_ID)
     assert isinstance(ended, as_VulnerabilityCase)
     assert ended.active_embargo_id is None
-    notices = {
-        recipient: [a for a in sent if len(a.to) == 1]
-        for recipient, sent in manager.notices("Update", EMBARGO_ID).items()
-    }
-    ledgered = manager.ledger_object_ids()
-    for recipient in _unreached_signatories():
-        assert len(notices[recipient]) == 1
-        notice = notices[recipient][0]
-        assert getattr(notice, "attributed_to", None) is None
-        # It follows the CASE_MANAGER's own termination, which the ledger
-        # holds after the owner's rejection.
-        ended_by = _as_id(notice.in_reply_to)
-        assert ended_by in ledgered
-        assert ended_by != manager.last_routed_id
-        assert notice.id_ not in ledgered
-    for recipient in (DECLINER, INVITEE, ACTIVE):
-        assert not notices.get(recipient)
+    (ended_by,) = manager.committed_terminations()
+    assert ended_by != manager.last_routed_id
+    manager.announce_of(ended_by)
+    assert manager.announced_to(ended_by) == _TOLD_OF_THE_END
+    assert manager.last_routed_id not in manager.announces()
 
 
 def _cascade_terminate(manager: _Manager) -> None:
@@ -527,24 +558,35 @@ def _trigger_terminate(manager: _Manager) -> None:
     )
 
 
+def _expiry_terminate(manager: _Manager) -> None:
+    """The owner's late ``Update`` finds the end time passed (EMB-13-003).
+
+    The CASE_MANAGER's own end-time check ends the embargo first.
+    """
+    _expire(manager.dl)
+    manager.terminate_as_owner()
+
+
 @pytest.mark.spec("CM-31-009")
+@pytest.mark.spec("EMB-19-001")
+@pytest.mark.spec("EMB-19-003")
 @pytest.mark.parametrize(
     "terminate",
     [
         pytest.param(_cascade_terminate, id="pxa-cascade"),
         pytest.param(_trigger_terminate, id="trigger"),
+        pytest.param(_expiry_terminate, id="end-time"),
     ],
 )
-def test_case_manager_termination_sends_et_without_attribution(
+def test_case_manager_termination_announces_its_own_update(
     terminate: Callable[[_Manager], None],
 ) -> None:
-    """The shared terminate tree (P/X/A cascade, trigger) sends the ET too.
+    """A termination the CASE_MANAGER makes is announced as its own ``Update``.
 
-    The CASE_MANAGER decides the end itself here, so it credits nobody else.
-    Its committed ``Update`` is case content, so it goes to the active
-    participants and never to the closed signatory (CM-23-004).  Each
-    unreached signatory's only termination ``Update`` is therefore its own
-    notice.
+    The ``Update`` is addressed to nobody: every replica learns of it from
+    the entry (EP-09-007).  The ``Announce`` embeds it from the body the
+    outbox sealed, its author's proof included, and reaches everyone the
+    embargo may have bound, the end time included (ADR-0203).
     """
     manager = _Manager()
 
@@ -553,84 +595,23 @@ def test_case_manager_termination_sends_et_without_attribution(
     case = manager.dl.read(CASE_ID)
     assert isinstance(case, as_VulnerabilityCase)
     assert case.active_embargo_id is None
-    terminations = manager.notices("Update", EMBARGO_ID)
-    committed = {
-        a.id_
-        for a in terminations[ACTIVE]
-        if a.id_ in manager.ledger_object_ids()
-    }
-    assert len(committed) == 1
-    for recipient in _unreached_signatories():
-        assert len(terminations[recipient]) == 1
-        notice = terminations[recipient][0]
-        assert [_as_id(t) for t in notice.to] == [recipient]
-        assert getattr(notice, "attributed_to", None) is None
-        # It follows the CASE_MANAGER's committed Update in its thread,
-        # which its termination names (EMB-13-010).
-        assert {_as_id(notice.in_reply_to)} == committed
-        assert notice.id_ not in manager.ledger_object_ids()
-    for recipient in (OWNER, ACTIVE, DECLINER):
-        assert {a.id_ for a in terminations[recipient]} == committed
-    assert INVITEE not in terminations
-
-
-@pytest.mark.spec("CM-31-009")
-def test_expiry_on_or_after_the_agreed_end_sends_no_unreached_notice() -> None:
-    """Expiry on the agreed date owes no notice: the signatory knows it.
-
-    The CASE_MANAGER ends the expired embargo with its own end-time check
-    before it judges the owner's ``Update`` (EMB-13-003); its teardown
-    ``Update`` is case content for the active participants, and no
-    unreached signatory gets an ``Update`` of its own.
-    """
-    manager = _Manager()
-    # The agreed end passes after REMOVED was removed.
-    _expire(manager.dl)
-
-    manager.terminate_as_owner()
-
-    terminations = manager.notices("Update", EMBARGO_ID)
-    assert terminations, (
-        "the end-time teardown is announced to the participants"
-    )
-    assert not _unreached_signatories() & set(terminations)
-
-
-@pytest.mark.spec("EMB-19-001")
-@pytest.mark.parametrize(
-    "terminate",
-    [
-        pytest.param(_cascade_terminate, id="pxa-cascade"),
-        pytest.param(_trigger_terminate, id="trigger"),
-    ],
-)
-def test_case_manager_termination_sends_no_announce(
-    terminate: Callable[[_Manager], None],
-) -> None:
-    """Only a Case Owner's termination is announced.
-
-    A termination the CASE_MANAGER starts itself commits its ``Update`` as
-    case content and sends no ``Announce(EmbargoEvent)`` naming the embargo
-    (the ``announce-embargo-termination`` occasion).
-    """
-    manager = _Manager()
-
-    terminate(manager)
-
-    assert manager.notices("Update", EMBARGO_ID)
-    assert manager.notices("Announce", EMBARGO_ID) == {}
-
-
-@pytest.mark.spec("EMB-19-001")
-def test_owner_termination_after_the_end_time_sends_no_announce() -> None:
-    """The end-time check ends the embargo first, so nothing is announced."""
-    manager = _Manager()
-    _expire(manager.dl)
-
-    manager.terminate_as_owner()
-
-    assert manager.notices("Update", EMBARGO_ID)
-    assert manager.notices("Announce", EMBARGO_ID) == {}
+    # A late owner Update is ledgered too, ending nothing (CLP-02-013).
+    (ended_by,) = [
+        act_id
+        for act_id in manager.committed_terminations()
+        if _as_id(getattr(manager.dl.read(act_id), "actor", None)) == MANAGER
+    ]
+    update = manager.dl.read(ended_by)
+    assert not getattr(update, "to", None)
+    assert ended_by not in manager.dl.outbox_list()
+    announce = manager.announce_of(ended_by)
+    assert manager.announced_to(ended_by) == _TOLD_OF_THE_END
+    sealed = read_sealed_body_dict(manager.dl, ended_by)
+    body = read_sealed_body_dict(manager.dl, announce.id_)
+    assert sealed is not None
+    assert body is not None
+    assert body["object"] == sealed
+    assert announce.id_ not in manager.ledger_object_ids()
 
 
 # ---------------------------------------------------------------------------
@@ -638,7 +619,9 @@ def test_owner_termination_after_the_end_time_sends_no_announce() -> None:
 # ---------------------------------------------------------------------------
 
 
-def _activate_by_owner_decision(manager: _Manager, revision: Any) -> None:
+def _activate_by_owner_decision(
+    manager: _Manager, revision: as_EmbargoEvent
+) -> None:
     # The owner's Update(EmbargoEvent{status: ACTIVE}) is the one activation
     # path (ADR-0122); the revision must be an open proposal first.
     invite = em_propose_embargo_activity(
@@ -675,7 +658,11 @@ _ACTIVATIONS = [
 def test_shorter_revision_is_announced_to_each_unreached_signatory(
     activate: Callable[[_Manager, Any], None],
 ) -> None:
-    """A revision ending sooner sends ``Announce(EmbargoEvent)`` with it."""
+    """A revision ending sooner is announced as the owner's activating ``Update``.
+
+    Only the unreached signatories are told: an active participant learns
+    of the revision from the ledger entry (CM-31-030, ADR-0203).
+    """
     manager = _Manager()
     revision = manager.stage_revision(end_in_days=30)
 
@@ -684,14 +671,107 @@ def test_shorter_revision_is_announced_to_each_unreached_signatory(
     case = manager.dl.read(CASE_ID)
     assert isinstance(case, as_VulnerabilityCase)
     assert case.active_embargo_id == REVISION_ID
-    notices = manager.notices("Announce", REVISION_ID)
-    assert set(notices) == _unreached_signatories()
-    for recipient, sent in notices.items():
-        assert len(sent) == 1
-        assert [_as_id(t) for t in sent[0].to] == [recipient]
-        assert _as_id(sent[0].attributed_to) == OWNER
-        assert _as_id(sent[0].in_reply_to) == manager.last_routed_id
-        assert sent[0].id_ not in manager.ledger_object_ids()
+    activated_by = manager.last_routed_id
+    announce = manager.announce_of(activated_by)
+    assert manager.announced_to(activated_by) == _unreached_signatories()
+    assert _as_id(announce.in_reply_to) == activated_by
+    assert getattr(announce, "attributed_to", None) is None
+    assert announce.id_ not in manager.ledger_object_ids()
+
+
+class _OwnActivation(py_trees.behaviour.Behaviour):
+    """Stand-in for the CASE_MANAGER's own activation commit (``act_of``).
+
+    It puts *revision* in force, holds the CASE_MANAGER's ``Update`` that
+    activated it, and reports it in ``committed_activity_ids`` as the
+    commit node does; *commits* ``False`` reports nothing committed.
+    """
+
+    def __init__(
+        self, dl: SqliteDataLayer, revision: as_EmbargoEvent, *, commits: bool
+    ) -> None:
+        super().__init__(name="OwnActivation")
+        self._dl = dl
+        self._revision = revision
+        self._commits = commits
+        self.committed_activity_ids: list[str] = []
+        self.activation = activate_embargo_activity(
+            revision,
+            in_reply_to=SEEDED_PROPOSAL_ID,
+            context=CASE_ID,
+            actor=MANAGER,
+            at=authored_at(),
+        )
+
+    def update(self) -> Status:
+        case = cast(as_VulnerabilityCase, self._dl.read(CASE_ID))
+        embargo_register.activate(case, self._revision)
+        self._dl.save(case)
+        self._dl.create(self.activation)
+        if self._commits:
+            self.committed_activity_ids = [self.activation.id_]
+        return Status.SUCCESS
+
+
+def _run_own_activation(
+    manager: _Manager, *, commits: bool
+) -> tuple[_OwnActivation, Any]:
+    """Bracket the CASE_MANAGER's own activation of a 30-day revision."""
+    activation = _OwnActivation(
+        manager.dl, manager.stage_revision(end_in_days=30), commits=commits
+    )
+    capture, notices = embargo_ending_notice_nodes(
+        CASE_ID, act_of=cast(Any, activation)
+    )
+    result = run_tree(
+        BTBridge(
+            datalayer=manager.dl,
+            trigger_activity=TriggerActivityAdapter(manager.dl),
+            sync_port=SyncActivityAdapter(manager.dl),
+            wire_render_port=As2WireRenderAdapter(),
+        ),
+        tree=py_trees.composites.Sequence(
+            name="OwnActivationBT",
+            memory=False,
+            children=[capture, activation, notices],
+        ),
+        actor_id=MANAGER,
+    )
+    return activation, result
+
+
+@pytest.mark.spec("CM-31-030")
+def test_the_managers_own_shorter_revision_is_announced_as_its_own_update() -> (
+    None
+):
+    """``act_of``: an owner that is its own CASE_MANAGER announces its own act.
+
+    The trigger path commits the CASE_MANAGER's ``Update``; the notice
+    carries that act, not a received one (ADR-0203).
+    """
+    manager = _Manager()
+
+    activation, result = _run_own_activation(manager, commits=True)
+    assert result.status == Status.SUCCESS, result.feedback_message
+
+    act_id = activation.activation.id_
+    announce = manager.announce_of(act_id)
+    assert manager.announced_to(act_id) == _unreached_signatories()
+    assert _as_id(announce.in_reply_to) == act_id
+
+
+@pytest.mark.spec("BT-14-001")
+def test_a_notice_owed_for_an_act_that_committed_nothing_is_a_wiring_fault() -> (
+    None
+):
+    """``act_of`` that committed no act leaves the notice nothing to carry."""
+    manager = _Manager()
+
+    _, result = _run_own_activation(manager, commits=False)
+
+    assert result.internal_error
+    assert "committed no act" in result.feedback_message
+    assert manager.announces().get(REVISION_ID) is None
 
 
 @pytest.mark.spec("CM-31-030")
@@ -706,8 +786,7 @@ def test_longer_revision_sends_nothing(
 
     activate(manager, revision)
 
-    assert manager.notices("Announce", REVISION_ID) == {}
-    assert manager.notices("Update", EMBARGO_ID) == {}
+    assert manager.last_routed_id not in manager.announces()
 
 
 _CASE_CONTENT_TYPES = frozenset(
@@ -723,7 +802,7 @@ _CASE_CONTENT_TYPES = frozenset(
 )
 
 
-def _typed_objects(value: Any) -> list[str]:
+def _typed_objects(value: object) -> list[str]:
     """Every ``type`` carried by an inline object anywhere in *value*.
 
     A type list counts as its own type, the first term (VM-03-005).
@@ -740,16 +819,16 @@ def _typed_objects(value: Any) -> list[str]:
     return []
 
 
-def _end_the_embargo(manager: _Manager) -> tuple[str, str]:
+def _end_the_embargo(manager: _Manager) -> str:
     manager.terminate_as_owner()
-    return "Update", EMBARGO_ID
+    return EMBARGO_ID
 
 
-def _shorten_the_embargo(manager: _Manager) -> tuple[str, str]:
+def _shorten_the_embargo(manager: _Manager) -> str:
     _activate_by_owner_decision(
         manager, manager.stage_revision(end_in_days=30)
     )
-    return "Announce", REVISION_ID
+    return REVISION_ID
 
 
 @pytest.mark.spec("CM-31-031")
@@ -761,36 +840,33 @@ def _shorten_the_embargo(manager: _Manager) -> tuple[str, str]:
     ],
 )
 def test_an_ending_notice_carries_no_other_case_content(
-    end: Callable[[_Manager], tuple[str, str]],
+    end: Callable[[_Manager], str],
 ) -> None:
-    """A notice names only its recipient and carries the embargo alone.
+    """A notice carries the announced act, and the act carries the embargo alone.
 
-    Read from the sealed body the outbox delivers (OX-07-001): the stored
-    object rehydrates its ``origin`` reference into the whole case.
+    Read from the sealed body the outbox delivers (OX-07-001).
     """
     manager = _Manager()
 
-    type_, embargo_id = end(manager)
+    embargo_id = end(manager)
 
-    notices = manager.notices(type_, embargo_id)
-    assert set(notices) == _unreached_signatories()
-    for recipient, sent in notices.items():
-        (notice,) = sent
-        body = read_sealed_body_dict(manager.dl, notice.id_)
-        assert body is not None
-        assert body["to"] == [recipient]
-        assert not body.get("cc") and not body.get("bto")
-        assert _as_id(body["object"]) == embargo_id
-        # The proof is the sender's signature, not carried case content.
-        carried = _typed_objects(
-            {
-                key: value
-                for key, value in body.items()
-                if key not in ("type", "proof")
-            }
-        )
-        assert carried == ["EmbargoEvent"], carried
-        assert not _CASE_CONTENT_TYPES & set(carried)
+    announce = manager.announce_of(manager.last_routed_id)
+    body = read_sealed_body_dict(manager.dl, announce.id_)
+    assert body is not None
+    assert not body.get("cc")
+    assert not body.get("bto")
+    act = body["object"]
+    assert _as_id(act["object"]) == embargo_id
+    # Each proof is its author's signature, not carried case content.
+    carried = _typed_objects(
+        {
+            key: value
+            for key, value in act.items()
+            if key not in ("type", "proof")
+        }
+    )
+    assert carried == ["EmbargoEvent"], carried
+    assert not _CASE_CONTENT_TYPES & set(carried)
 
 
 @pytest.mark.spec("CM-31-009")
@@ -816,14 +892,13 @@ def test_embargo_ending_notice_decision() -> None:
         )
     a, same, short = (f"{CASE_ID}/e/{i}" for i in ("a", "same", "short"))
 
-    at = now_utc()
-    assert embargo_ending_notice(dl, before=None, after=a, at=at) is None
-    assert embargo_ending_notice(dl, before=a, after=a, at=at) is None
-    terminated = embargo_ending_notice(dl, before=a, after=None, at=at)
+    assert embargo_ending_notice(dl, before=None, after=a) is None
+    assert embargo_ending_notice(dl, before=a, after=a) is None
+    terminated = embargo_ending_notice(dl, before=a, after=None)
     assert terminated is not None
     assert terminated.kind is EmbargoEndingKind.TERMINATED
     assert terminated.notice_embargo_id == a
-    shortened = embargo_ending_notice(dl, before=a, after=short, at=at)
+    shortened = embargo_ending_notice(dl, before=a, after=short)
     assert shortened is not None
     assert shortened.kind is EmbargoEndingKind.SHORTENED
     assert (shortened.ended_embargo_id, shortened.notice_embargo_id) == (
@@ -831,18 +906,10 @@ def test_embargo_ending_notice_decision() -> None:
         short,
     )
     # Equal terms are contained: the EP-05-003 carry-over arm.
-    tie = embargo_ending_notice(dl, before=a, after=same, at=at)
-    assert tie is not None and tie.kind is EmbargoEndingKind.SHORTENED
-    assert embargo_ending_notice(dl, before=short, after=a, at=at) is None
-    # A termination judged at or after the agreed end is expiry: no notice,
-    # and the instant is the act's, not the clock's (ADR-0176).
-    assert embargo_ending_notice(dl, before=a, after=None, at=later) is None
-    assert (
-        embargo_ending_notice(
-            dl, before=a, after=None, at=later - timedelta(microseconds=1)
-        )
-        is not None
-    )
+    tie = embargo_ending_notice(dl, before=a, after=same)
+    assert tie is not None
+    assert tie.kind is EmbargoEndingKind.SHORTENED
+    assert embargo_ending_notice(dl, before=short, after=a) is None
 
 
 @pytest.mark.spec("CM-31-009")
@@ -860,6 +927,28 @@ def test_notice_recipients_are_the_joined_unreached_signatories() -> None:
     assert (
         embargo_ending_notice_recipients(case, manager.dl, REVISION_ID) == []
     )
+
+
+@pytest.mark.spec("EMB-19-003")
+@pytest.mark.spec("CM-10-007")
+def test_end_recipients_are_the_active_participants_and_unreached_signatories() -> (
+    None
+):
+    """The end's audience, read off the case as the termination left it."""
+    manager = _Manager()
+    manager.terminate_as_owner()
+    case = manager.dl.read(CASE_ID)
+    assert isinstance(case, as_VulnerabilityCase)
+
+    recipients = embargo_end_recipients(
+        case, manager.dl, EMBARGO_ID, excluding={MANAGER}
+    )
+
+    assert set(recipients) == _TOLD_OF_THE_END
+    assert len(recipients) == len(set(recipients))
+    assert recipients == [
+        a for a in case.actor_participant_index if a in set(recipients)
+    ]
 
 
 # ---------------------------------------------------------------------------
@@ -894,7 +983,7 @@ class _Replica:
         assert isinstance(case, as_VulnerabilityCase)
         return case
 
-    def receive(self, activity: Any) -> HandlerResult:
+    def receive(self, activity: as_Activity) -> HandlerResult:
         return route_received(
             self.dl, activity, receiving_actor_id=self.actor_id
         )
@@ -913,15 +1002,36 @@ class _Replica:
         )
 
 
-def _termination_from(sender: str, dl: SqliteDataLayer, to: str) -> Any:
+def _announced(
+    act: as_Activity, *, to: str, sender: str = MANAGER
+) -> as_Announce:
+    """*sender*'s ``Announce(<act>)`` to *to*, its id derived from *act*."""
+    return announce_admitted_act_activity(
+        act,
+        CASE_ID,
+        actor=sender,
+        to=[to],
+        id_=EmitAnnounceAdmittedActNode.announce_id(act.id_, to),
+        at=authored_at(),
+    )
+
+
+def _manager_update(dl: SqliteDataLayer) -> as_Update:
+    """The CASE_MANAGER's own termination ``Update``, addressed to nobody."""
     return terminate_embargo_activity(
         _embargo(dl),
         EmbargoTermination.other(),
         context=CASE_ID,
-        actor=sender,
-        to=[to],
+        actor=MANAGER,
         at=authored_at(),
     )
+
+
+def _termination_from(
+    sender: str, dl: SqliteDataLayer, to: str
+) -> as_Announce:
+    """*sender*'s ``Announce`` of the CASE_MANAGER's termination ``Update``."""
+    return _announced(_manager_update(dl), to=to, sender=sender)
 
 
 @pytest.mark.spec("CM-31-010")
@@ -939,12 +1049,17 @@ def test_paused_replica_applies_the_managers_termination(
     replica = _Replica(actor_id, removed=removed)
     assert ledger_stream_paused(replica.case(), replica.dl, actor_id)
 
-    result = replica.receive(_termination_from(MANAGER, replica.dl, actor_id))
+    announce = _termination_from(MANAGER, replica.dl, actor_id)
+    result = replica.receive(announce)
 
     assert result.disposition is HandlerDisposition.APPLIED
     case = replica.case()
     assert case.active_embargo_id is None
     assert case.current_status.em.state == EM.EXITED
+    # Stored as a replica copying the entry stores it (EMB-13-016).
+    assert case.embargo_termination == EmbargoTermination.other().ledgered(
+        cast(str, _as_id(announce.object_))
+    )
     # The teardown is the CASE_MANAGER's act: a replica re-announces
     # nothing (BT-17-008, EMB-19-001).
     assert replica.dl.outbox_list() == []
@@ -955,15 +1070,16 @@ def test_paused_replica_applies_the_managers_termination(
 @pytest.mark.spec("RSH-08-003")
 @pytest.mark.spec("VP-17-002")
 @pytest.mark.spec("VP-17-003")
-def test_active_replica_takes_a_termination_from_the_ledger_not_the_update() -> (
+@pytest.mark.spec("HP-01-014")
+def test_active_replica_takes_a_termination_from_the_ledger_not_the_announce() -> (
     None
 ):
     """An active replica's stream is not paused, so it writes nothing (#3814).
 
-    ``AwaitsEmbargoEndingNoticeNode`` refuses, so the participant-replica arm
-    does not tear down: the replica keeps its active embargo and takes the
-    teardown from the ``terminate_embargo_on_case`` ledger entry
-    (RSH-08-003, CM-31-010).  It still sends nothing.
+    ``AwaitsEmbargoEndingNoticeNode`` refuses, so the replica keeps its
+    active embargo and takes the teardown from the
+    ``terminate_embargo_on_case`` ledger entry (RSH-08-003, CM-31-010).  It
+    reports ``SKIPPED`` and sends nothing.
     """
     replica = _Replica(ACTIVE, removed=False)
     before = replica.embargo_state()
@@ -976,7 +1092,7 @@ def test_active_replica_takes_a_termination_from_the_ledger_not_the_update() -> 
         trigger_activity=TriggerActivityAdapter(replica.dl),
     )
 
-    assert result.disposition is HandlerDisposition.APPLIED
+    assert result.disposition is HandlerDisposition.SKIPPED
     assert replica.case().active_embargo_id is not None
     assert replica.embargo_state() == before
     assert replica.dl.outbox_list() == []
@@ -1005,15 +1121,22 @@ def _shorter_revision_announced_by(
     )
     # The inbox ingress stores no inline object (IO-03-004), so the apply
     # node stores the inline embargo when it is still missing (EMB-18-003).
-    return replica.receive(
-        announce_embargo_activity(
-            revision,
-            context=CASE_ID,
-            actor=sender,
-            to=[replica.actor_id],
-            at=authored_at(),
-        )
+    return replica.receive(_announced_activation(revision, sender, replica))
+
+
+def _announced_activation(
+    revision: as_EmbargoEvent, sender: str, replica: _Replica
+) -> as_Announce:
+    """*sender*'s ``Announce`` of the owner's activation of *revision*."""
+    activation = activate_embargo_activity(
+        revision,
+        in_reply_to=SEEDED_PROPOSAL_ID,
+        context=CASE_ID,
+        actor=OWNER,
+        to=[MANAGER],
+        at=authored_at(),
     )
+    return _announced(activation, to=replica.actor_id, sender=sender)
 
 
 @pytest.mark.spec("CM-31-010")
@@ -1050,7 +1173,7 @@ def test_paused_replica_ignores_an_update_of_the_superseded_embargo(
     activations: list[str] = []
     activate = EmbargoLifecycle.activate_embargo
 
-    def _spy(self: EmbargoLifecycle, **kwargs: Any) -> Any:
+    def _spy(self: EmbargoLifecycle, **kwargs: Any) -> EmbargoLifecycleResult:
         activations.append(kwargs["embargo_id"])
         return activate(self, **kwargs)
 
@@ -1063,14 +1186,16 @@ def test_paused_replica_ignores_an_update_of_the_superseded_embargo(
     assert replica.case().active_embargo_id == REVISION_ID
 
 
-def _termination_of(embargo: Any, *, to: str) -> Any:
-    return terminate_embargo_activity(
-        embargo,
-        EmbargoTermination.other(),
-        context=CASE_ID,
-        actor=MANAGER,
-        to=[to],
-        at=authored_at(),
+def _termination_of(embargo: as_EmbargoEvent, *, to: str) -> as_Announce:
+    return _announced(
+        terminate_embargo_activity(
+            embargo,
+            EmbargoTermination.other(),
+            context=CASE_ID,
+            actor=MANAGER,
+            at=authored_at(),
+        ),
+        to=to,
     )
 
 
@@ -1111,21 +1236,23 @@ def test_paused_replica_ends_a_longer_revision_it_was_not_told_of() -> None:
 
 def _ended_revision(
     cause: TerminationCause, *, end_in_days: int, to: str = REMOVED
-) -> Any:
-    """The CASE_MANAGER's ``Update`` ending a revision ending in *end_in_days*."""
+) -> as_Announce:
+    """The ``Announce`` of the ``Update`` ending a revision ending in *end_in_days*."""
     revision = make(
         as_EmbargoEvent,
         id_=REVISION_ID,
         context=CASE_ID,
         end_time=days_from_now(end_in_days),
     )
-    return terminate_embargo_activity(
-        revision,
-        EmbargoTermination(cause=cause),
-        context=CASE_ID,
-        actor=MANAGER,
-        to=[to],
-        at=authored_at(),
+    return _announced(
+        terminate_embargo_activity(
+            revision,
+            EmbargoTermination(cause=cause),
+            context=CASE_ID,
+            actor=MANAGER,
+            at=authored_at(),
+        ),
+        to=to,
     )
 
 
@@ -1159,10 +1286,10 @@ def test_paused_replica_ends_an_expired_revision_it_has_not_activated(
         (REVISION_ID, EmbargoRegisterStatus.TERMINATED),
     ]
     assert case.embargo_termination is not None
-    # Stored as the CASE_MANAGER's Update states it (EMB-13-010).
-    assert case.embargo_termination == EmbargoTermination(cause=cause).stated(
-        update.id_
-    )
+    # Stored as the entry carrying the Update records it (EMB-13-016).
+    assert case.embargo_termination == EmbargoTermination(
+        cause=cause
+    ).ledgered(cast(str, _as_id(update.object_)))
 
 
 @pytest.mark.spec("CM-31-042")
@@ -1220,13 +1347,15 @@ def test_paused_replica_refuses_an_expiry_update_of_another_case() -> None:
     )
 
     result = replica.receive(
-        terminate_embargo_activity(
-            foreign,
-            EmbargoTermination(cause=EndTimeReachedCause()),
-            context=CASE_ID,
-            actor=MANAGER,
-            to=[REMOVED],
-            at=authored_at(),
+        _announced(
+            terminate_embargo_activity(
+                foreign,
+                EmbargoTermination(cause=EndTimeReachedCause()),
+                context=CASE_ID,
+                actor=MANAGER,
+                at=authored_at(),
+            ),
+            to=REMOVED,
         )
     )
 
@@ -1266,8 +1395,9 @@ def test_redelivered_termination_after_the_embargo_ended_changes_nothing() -> (
     before = replica.embargo_state()
     assert before[0] == EM.EXITED
 
-    replica.receive(_termination_from(MANAGER, replica.dl, REMOVED))
+    result = replica.receive(_termination_from(MANAGER, replica.dl, REMOVED))
 
+    assert result.disposition is HandlerDisposition.SKIPPED
     assert replica.embargo_state() == before
 
 
@@ -1310,7 +1440,7 @@ def test_paused_replica_ignores_an_announced_longer_revision() -> None:
 
 
 def _entry_event(
-    activity: Any,
+    activity: as_Activity,
     *,
     semantic_type: str,
     log_index: int,
@@ -1383,7 +1513,8 @@ def test_replaying_the_termination_after_reinstatement_changes_nothing() -> (
     replay changes nothing further.
     """
     replica = _Replica(REMOVED)
-    notice = replica.receive(_termination_from(MANAGER, replica.dl, REMOVED))
+    ended_by = _manager_update(replica.dl)
+    notice = replica.receive(_announced(ended_by, to=REMOVED))
     assert notice.disposition is HandlerDisposition.APPLIED
     reinstatement, reinstatement_entry = _entry_event(
         reinstate_participant_activity(
@@ -1403,8 +1534,9 @@ def test_replaying_the_termination_after_reinstatement_changes_nothing() -> (
     assert not ledger_stream_paused(replica.case(), replica.dl, REMOVED)
     after_notice = replica.embargo_state()
 
+    # The entry carries the same act the notice announced.
     termination, _ = _entry_event(
-        _termination_from(MANAGER, replica.dl, REMOVED),
+        ended_by,
         semantic_type="terminate_embargo_on_case",
         log_index=1,
         prev_log_hash=reinstatement_entry.entry_hash,
@@ -1423,6 +1555,36 @@ def test_replaying_the_termination_after_reinstatement_changes_nothing() -> (
     assert after_notice[:2] == (EM.EXITED, None)
 
 
+@pytest.mark.spec("HP-01-014")
+@pytest.mark.spec("HP-01-003")
+@pytest.mark.spec("RSH-08-003")
+def test_active_replica_skips_the_announced_termination() -> None:
+    """AC-2a: a replica that applied the end from the ledger skips the notice.
+
+    It is an intended recipient with nothing left to change, so the
+    ``Announce`` reports ``SKIPPED``, never ``APPLIED`` and never
+    ``REFUSED`` (HP-01-003).
+    """
+    replica = _Replica(ACTIVE, removed=False)
+    ended_by = _manager_update(replica.dl)
+    entry, _ = _entry_event(
+        ended_by,
+        semantic_type="terminate_embargo_on_case",
+        log_index=0,
+        prev_log_hash=replica.case().genesis_hash,
+        to=replica.actor_id,
+    )
+    _replay(replica, entry)
+    after_ledger = replica.embargo_state()
+    assert after_ledger[:2] == (EM.EXITED, None)
+
+    result = replica.receive(_announced(ended_by, to=ACTIVE))
+
+    assert result.disposition is HandlerDisposition.SKIPPED
+    assert replica.embargo_state() == after_ledger
+    assert replica.dl.outbox_list() == []
+
+
 @pytest.mark.spec("CM-31-010")
 @pytest.mark.spec("EMB-18-003")
 def test_paused_replica_refuses_an_announced_embargo_of_another_case() -> None:
@@ -1436,15 +1598,7 @@ def test_paused_replica_refuses_an_announced_embargo_of_another_case() -> None:
         end_time=days_from_now(30),
     )
 
-    result = replica.receive(
-        announce_embargo_activity(
-            foreign,
-            context=CASE_ID,
-            actor=MANAGER,
-            to=[REMOVED],
-            at=authored_at(),
-        )
-    )
+    result = replica.receive(_announced_activation(foreign, MANAGER, replica))
 
     assert result.disposition is HandlerDisposition.REFUSED
     assert replica.dl.read(REVISION_ID) is None
@@ -1456,9 +1610,8 @@ def test_paused_replica_refuses_an_announced_embargo_of_another_case() -> None:
 def test_withheld_replica_does_not_apply_an_announced_revision() -> None:
     """A withheld replica is owed no notice, so it applies no Announce.
 
-    It is paused, but it is bound by no embargo in force; an
-    ``Announce(EmbargoEvent)`` reaching it from the CASE_MANAGER is the
-    teardown announcement, which must not activate the embargo it names.
+    It is paused, but it is bound by no embargo in force, so an
+    announcement reaching it must not activate the embargo it names.
     """
     replica = _Replica(DECLINER, removed=False)
     assert ledger_stream_paused(replica.case(), replica.dl, DECLINER)
@@ -1544,9 +1697,7 @@ def test_owed_notice_without_a_trigger_factory_is_an_internal_fault() -> None:
     """A notice owed but unbuildable is a wiring fault, not a silent skip."""
     manager = _Manager()
 
-    with pytest.raises(
-        VultronBTInternalError, match="trigger_activity_factory"
-    ):
+    with pytest.raises(VultronBTInternalError):
         route_received(
             manager.dl,
             terminate_embargo_activity(

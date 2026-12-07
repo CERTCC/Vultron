@@ -72,12 +72,15 @@ Spec: ``specs/demo-ci.yaml`` DEMOCI-01-011.
 """
 
 import ast
+import functools
 from collections import Counter
+from collections.abc import Iterable
 from pathlib import Path
 
 import pytest
 
-from test.architecture import _corpus
+from test.architecture import _corpus, _fact_record
+from test.architecture._fact_record import FileFacts
 
 _DEMO_DIR = _corpus.REPO_ROOT / "vultron" / "demo"
 _HELPERS_DIR = _DEMO_DIR / "helpers"
@@ -429,29 +432,68 @@ def _scenario_level_functions(
     return found
 
 
-def _scanned_trees() -> tuple[dict[Path, ast.AST], Counter[str]]:
-    """Return the trees holding scenario-level code and the shapes found.
+def _calls_a_wait(facts: FileFacts) -> bool:
+    """Whether a file's record shows a call of a ``wait_for_*`` or
+    ``find_*`` name, the only calls :func:`_bare_wait_violations` judges."""
+    return any(name.startswith(_WAIT_PREFIXES) for name in facts.calls)
 
-    Narrowing the parametrisation to the files that actually hold a subject
-    keeps the per-file test and its id meaningful, and makes the emptiness
-    assertion a real one: ``polling/`` mentions ``wait_for_`` on every line
-    and holds no scenario-level code at all.
+
+def _wait_callers(
+    files: Iterable[tuple[Path, FileFacts]] | None = None,
+) -> tuple[Path, ...]:
+    """The demo modules the fact record shows calling a wait helper.
+
+    Read from the record at collection, so a worker that collects this
+    module parses nothing for it (#6959).  Every raising wait is named with
+    a wait prefix, so a module calling none holds no violation, and the
+    per-file test below parses only these.  *files* replaces the record,
+    for the control below.
     """
-    trees: dict[Path, ast.AST] = {}
+    scanned = _fact_record.files_or_record(_DEMO_DIR, files)
+    return tuple(
+        path
+        for path, facts in scanned
+        if path.name != "__init__.py" and _calls_a_wait(facts)
+    )
+
+
+_SCANNED_MODULES = _wait_callers()
+
+
+@functools.cache
+def _shapes_found() -> Counter[str]:
+    """The shapes of scenario-level code found under ``vultron/demo/``.
+
+    Over every module that mentions a wait prefix, not only the ones that
+    call a wait, so a ``_phase_*`` function is found wherever such a module
+    defines it.  A summary, parsed on first demand and kept for the
+    process; no tree is kept.
+    """
     shapes: Counter[str] = Counter()
     for path, tree in _corpus.files_mentioning(
         *_WAIT_PREFIXES, under=_DEMO_DIR
     ):
-        if path.name == "__init__.py":
-            continue
-        found = Counter(shape for shape, _ in _scenario_level_functions(tree))
-        if found:
-            trees[path] = tree
-            shapes.update(found)
-    return trees, shapes
+        if path.name != "__init__.py":
+            shapes.update(
+                shape for shape, _ in _scenario_level_functions(tree)
+            )
+    return shapes
 
 
-_SCANNED_TREES, _SHAPES_FOUND = _scanned_trees()
+def test_the_record_picks_a_module_that_calls_a_wait() -> None:
+    """Control for the parametrization: a module calling a raising wait,
+    bare or through its module, is scanned; one that only imports it is
+    not."""
+    calls = _fact_record.facts_of_source(
+        "def f(story: StoryState):\n    polling.wait_for_case_participants()\n",
+        "vultron.demo.scenario",
+    )
+    imports = _fact_record.facts_of_source(
+        "from vultron.demo.helpers.polling import wait_for_case_participants\n",
+        "vultron.demo.scenario",
+    )
+    files = [(_DEMO_DIR / "a.py", calls), (_DEMO_DIR / "b.py", imports)]
+    assert _wait_callers(files) == (_DEMO_DIR / "a.py",)
 
 
 def _bare_wait_violations(
@@ -466,17 +508,17 @@ def _bare_wait_violations(
     parents = _parent_map(tree)
     violations: list[tuple[int, str, str]] = []
     for _, node in _scenario_level_functions(tree):
-        for call in ast.walk(node):
-            if (
-                isinstance(call, ast.Call)
-                and _callee_name(call) in raising
-                and not _call_in_demo_context(call, parents)
-            ):
-                violations.append((call.lineno, node.name, _callee_name(call)))
+        violations.extend(
+            (call.lineno, node.name, _callee_name(call))
+            for call in ast.walk(node)
+            if isinstance(call, ast.Call)
+            and _callee_name(call) in raising
+            and not _call_in_demo_context(call, parents)
+        )
     return violations
 
 
-def test_polling_module_has_raising_and_wrapping_helpers():
+def test_polling_module_has_raising_and_wrapping_helpers() -> None:
     """Sanity: the classifier finds real helpers of each kind.
 
     Guards against a silently-empty ``_RAISING_WAITS`` (which would make the
@@ -497,7 +539,7 @@ def test_polling_module_has_raising_and_wrapping_helpers():
     assert _WRAPPING_WAITS, "at least one real wrapping helper must exist"
 
 
-def test_every_scenario_level_subject_is_a_story_fragment():
+def test_every_scenario_level_subject_is_a_story_fragment() -> None:
     """The scan must resolve files, and every subject must be a fragment.
 
     A gate that resolves no target passes while checking nothing, and its
@@ -513,29 +555,29 @@ def test_every_scenario_level_subject_is_a_story_fragment():
     and this assertion is what says it must not be reintroduced; the inline
     samples below keep the arm itself honest.
     """
-    assert _SCANNED_TREES, (
-        "no module under vultron/demo/ holds scenario-level code, so"
-        " DEMOCI-01-011 is unchecked; the scan looks for _phase_* functions"
-        f" and for module-level functions taking a {_STORY_STATE}"
+    assert _SCANNED_MODULES, (
+        "no module under vultron/demo/ calls a wait helper, so"
+        " DEMOCI-01-011 is unchecked"
     )
-    assert _SHAPES_FOUND[_FRAGMENT], (
+    shapes = _shapes_found()
+    assert shapes[_FRAGMENT], (
         f"no {_FRAGMENT} was found under vultron/demo/, so the composed"
         " scenarios (#5533 through #5536) are unchecked; a fragment is a"
         f" module-level function taking a {_STORY_STATE}"
     )
-    assert not _SHAPES_FOUND[_PHASE], (
+    assert not shapes[_PHASE], (
         f"a {_PHASE} was found under vultron/demo/, and every scenario is"
         " written as composition (#5536): a step of a story is a fragment"
         f" taking a {_STORY_STATE}, so a {_PHASE_PREFIX}* function is either a"
         " scenario that regressed to phases or a helper that should not carry"
-        f" that name. Found {_SHAPES_FOUND[_PHASE]}"
+        f" that name. Found {shapes[_PHASE]}"
     )
 
 
 @pytest.mark.parametrize(
-    "scenario", sorted(_SCANNED_TREES), ids=lambda p: p.name
+    "scenario", sorted(_SCANNED_MODULES), ids=lambda p: p.name
 )
-def test_scenario_level_code_wraps_raising_waits(scenario: Path):
+def test_scenario_level_code_wraps_raising_waits(scenario: Path) -> None:
     """No scenario-level call of a raising ``wait_for_*`` outside a demo context.
 
     Wrap the call in ``demo_step`` / ``demo_check`` / ``demo_gate``, or route it
@@ -544,7 +586,7 @@ def test_scenario_level_code_wraps_raising_waits(scenario: Path):
     whole run at the first timeout (DEMOCI-01-011).
     """
     violations = _bare_wait_violations(
-        _SCANNED_TREES[scenario], _RAISING_WAITS
+        _corpus.tree_of(scenario), _RAISING_WAITS
     )
     assert not violations, (
         f"{scenario.relative_to(_corpus.REPO_ROOT)} calls raising wait helpers"
@@ -555,7 +597,7 @@ def test_scenario_level_code_wraps_raising_waits(scenario: Path):
     )
 
 
-def test_the_check_can_actually_fail():
+def test_the_check_can_actually_fail() -> None:
     """Guard: the detector must flag a genuine bare raising wait."""
     sample = _corpus.parse_inline(
         "def _phase_demo(client, case):\n"
@@ -573,7 +615,7 @@ def test_the_check_can_actually_fail():
     assert violations[0][2] == "wait_for_case_participants"
 
 
-def test_the_check_passes_when_wrapped():
+def test_the_check_passes_when_wrapped() -> None:
     """Guard: a wait inside a demo_check block is not a violation."""
     sample = _corpus.parse_inline(
         "def _phase_demo(client, case):\n"
@@ -608,7 +650,7 @@ _BARE_FRAGMENT = (
         "'StoryState | None'",
     ],
 )
-def test_the_check_can_fail_on_a_story_fragment(annotation: str):
+def test_the_check_can_fail_on_a_story_fragment(annotation: str) -> None:
     """Guard: a fragment's bare raising wait is flagged like a phase's.
 
     Parametrised over the annotation forms a module may write, so a scenario
@@ -624,7 +666,7 @@ def test_the_check_can_fail_on_a_story_fragment(annotation: str):
     ]
 
 
-def test_a_story_fragment_wait_in_a_demo_gate_is_not_a_violation():
+def test_a_story_fragment_wait_in_a_demo_gate_is_not_a_violation() -> None:
     """Guard: the same fragment wait inside a ``demo_gate`` is wrapped."""
     sample = _corpus.parse_inline(
         "def vendor_accepts_and_joins(state: StoryState) -> None:\n"
@@ -642,7 +684,7 @@ def test_a_story_fragment_wait_in_a_demo_gate_is_not_a_violation():
 )
 def test_a_function_taking_a_fragment_is_not_itself_a_fragment(
     annotation: str,
-):
+) -> None:
     """A composer takes a fragment; it does not take the state.
 
     The classification asks whether a parameter is annotated ``StoryState``,
@@ -659,7 +701,7 @@ def test_a_function_taking_a_fragment_is_not_itself_a_fragment(
     )
 
 
-def test_function_that_is_neither_phase_nor_fragment_is_not_scanned():
+def test_function_that_is_neither_phase_nor_fragment_is_not_scanned() -> None:
     """A plain demo helper is not scenario-level code, so it is not scanned.
 
     The check covers the code a story or a scenario runs as a step, which owns
@@ -676,7 +718,7 @@ def test_function_that_is_neither_phase_nor_fragment_is_not_scanned():
     )
 
 
-def test_partial_wrap_is_classified_raising_not_wrapping():
+def test_partial_wrap_is_classified_raising_not_wrapping() -> None:
     """A helper that leaves one raising call bare is not a safe wrapping helper.
 
     Guards ``_has_unwrapped_raising_call``: a body that wraps one poll in a
@@ -718,7 +760,7 @@ def _phase_violation_count(body: str, params: str = "client, case") -> int:
     return len(_bare_wait_violations(sample, _WAIT))
 
 
-def test_variable_bound_demo_context_counts_as_demo_context():
+def test_variable_bound_demo_context_counts_as_demo_context() -> None:
     """A ``with`` on a local name bound only to demo contexts is wrapped."""
     assert (
         _phase_violation_count(
@@ -749,7 +791,9 @@ def test_variable_bound_demo_context_counts_as_demo_context():
         "context = demo_gate\n    nonlocal context",
     ],
 )
-def test_name_bound_to_non_demo_context_is_not_a_demo_context(binding: str):
+def test_name_bound_to_non_demo_context_is_not_a_demo_context(
+    binding: str,
+) -> None:
     """A name bound (even once) to anything else does not count."""
     assert (
         _phase_violation_count(
@@ -760,12 +804,12 @@ def test_name_bound_to_non_demo_context_is_not_a_demo_context(binding: str):
     )
 
 
-def test_parameter_named_like_a_context_is_not_a_demo_context():
+def test_parameter_named_like_a_context_is_not_a_demo_context() -> None:
     """A parameter is not known to hold a demo context."""
     assert _phase_violation_count("", "client, case, context") == 1
 
 
-def test_outer_scope_demo_context_is_not_resolved():
+def test_outer_scope_demo_context_is_not_resolved() -> None:
     """A nested function does not inherit an outer function's context name."""
     sample = _corpus.parse_inline(
         "def _phase_demo(client, case):\n"
@@ -778,7 +822,7 @@ def test_outer_scope_demo_context_is_not_resolved():
     assert len(_bare_wait_violations(sample, _WAIT)) == 1
 
 
-def test_raising_helper_in_sync_module_is_flagged_when_called_bare():
+def test_raising_helper_in_sync_module_is_flagged_when_called_bare() -> None:
     """A raising helper defined in a ``sync/`` submodule is classified and flagged."""
     sync_like = _corpus.parse_inline(
         "def wait_for_thing_on_replicas(client, case):\n"
@@ -808,7 +852,7 @@ def test_raising_helper_in_sync_module_is_flagged_when_called_bare():
 )
 def test_call_deferred_in_closure_inside_demo_context_is_not_wrapped(
     deferred: str,
-):
+) -> None:
     """A closure defined inside a demo ``with`` may run outside it."""
     sample = _corpus.parse_inline(
         f"def _phase_demo(c):\n    with demo_check('x'):\n    {deferred}"

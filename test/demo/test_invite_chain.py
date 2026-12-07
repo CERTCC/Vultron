@@ -1,5 +1,7 @@
 """Unit tests for the shared case-invite chain (DEMOMA-17-001, #4192)."""
 
+from collections.abc import Callable, Iterator
+from contextlib import AbstractContextManager
 from types import SimpleNamespace
 from typing import Any
 from unittest.mock import MagicMock, patch
@@ -27,19 +29,19 @@ pytestmark = pytest.mark.usefixtures("fresh_demo_failures")
 
 
 @pytest.fixture(autouse=True)
-def stub_summary_seed():
+def stub_summary_seed() -> None:
     """Override the conftest stub: these tests exercise the real seed."""
-    yield
+    return
 
 
 @pytest.fixture(autouse=True)
-def stub_full_case_reply():
+def stub_full_case_reply() -> None:
     """Override the conftest stub: these tests exercise the real reply."""
-    yield
+    return
 
 
 @pytest.fixture
-def chain_mocks():
+def chain_mocks() -> Iterator[SimpleNamespace]:
     """Stub every collaborator the chain calls; yield them by name."""
     with (
         patch.object(
@@ -95,7 +97,7 @@ _ACCEPT_CHAIN_ORDER = (
 )
 
 
-def _in_call_order(chain_mocks) -> MagicMock:
+def _in_call_order(chain_mocks: SimpleNamespace) -> MagicMock:
     """Attach every chain mock to one parent, which records their order.
 
     Call before the chain runs: a parent mock records the calls its children
@@ -113,7 +115,7 @@ def _call_names(parent: MagicMock) -> list[str]:
     return [name for name, _args, _kwargs in parent.mock_calls]
 
 
-def _run(**overrides):
+def _run(**overrides: Any) -> None:
     kwargs: dict[str, Any] = dict(
         case=mock_case(),
         invitee_name="Vendor",
@@ -131,7 +133,9 @@ def _run(**overrides):
     run_case_invite_chain(**kwargs)
 
 
-def test_accept_path_invites_finds_accepts_and_waits_for_replica(chain_mocks):
+def test_accept_path_invites_finds_accepts_and_waits_for_replica(
+    chain_mocks: SimpleNamespace,
+) -> None:
     ran = []
     ordered = _in_call_order(chain_mocks)
     _run(then=lambda: ran.append(True))
@@ -162,7 +166,9 @@ def test_accept_path_invites_finds_accepts_and_waits_for_replica(chain_mocks):
     "role",
     [CVDRole.VENDOR, CVDRole.COORDINATOR, CVDRole.OBSERVER],
 )
-def test_every_invitee_replies_to_the_full_case_invite(chain_mocks, role):
+def test_every_invitee_replies_to_the_full_case_invite(
+    chain_mocks: SimpleNamespace, role: CVDRole
+) -> None:
     """Whatever its role, a joined invitee judges the case by replying."""
     _run(
         inviter=CaseInviter(
@@ -181,8 +187,8 @@ def test_every_invitee_replies_to_the_full_case_invite(chain_mocks, role):
 
 @pytest.mark.spec("SYNC-10-004")
 def test_reply_waits_for_ledger_coverage_against_the_inviters_container(
-    chain_mocks,
-):
+    chain_mocks: SimpleNamespace,
+) -> None:
     """The reply trigger fails closed below the floor, so coverage comes first."""
     order: list[str] = []
     chain_mocks.coverage.side_effect = lambda *a, **k: order.append("coverage")
@@ -203,7 +209,9 @@ def test_reply_waits_for_ledger_coverage_against_the_inviters_container(
 
 
 @pytest.mark.spec("SYNC-10-004")
-def test_recommend_path_waits_for_coverage_on_the_ledger_client(chain_mocks):
+def test_recommend_path_waits_for_coverage_on_the_ledger_client(
+    chain_mocks: SimpleNamespace,
+) -> None:
     """With no inviter (ADR-0026) the coverage wait still runs, never skipped."""
     ledger_client = MagicMock()
 
@@ -214,7 +222,9 @@ def test_recommend_path_waits_for_coverage_on_the_ledger_client(chain_mocks):
 
 
 @pytest.mark.spec("SYNC-10-004")
-def test_accepting_chain_without_any_ledger_client_is_refused(chain_mocks):
+def test_accepting_chain_without_any_ledger_client_is_refused(
+    chain_mocks: SimpleNamespace,
+) -> None:
     """A skipped coverage wait would race the fail-closed reply trigger."""
     with pytest.raises(ValueError, match="ledger coverage"):
         _run(inviter=None)
@@ -240,7 +250,9 @@ def _halves(**overrides: Any) -> dict[str, Any]:
     return kwargs
 
 
-def test_the_two_halves_invite_then_answer_like_the_whole_chain(chain_mocks):
+def test_the_two_halves_invite_then_answer_like_the_whole_chain(
+    chain_mocks: SimpleNamespace,
+) -> None:
     """The split form reaches the same acts, in the same order.
 
     Pinned against ``_ACCEPT_CHAIN_ORDER``, the sequence the whole chain is
@@ -277,8 +289,8 @@ def test_the_two_halves_invite_then_answer_like_the_whole_chain(chain_mocks):
 
 
 def test_an_undelivered_invite_leaves_the_second_half_nothing_to_answer(
-    chain_mocks,
-):
+    chain_mocks: SimpleNamespace,
+) -> None:
     """EDF-06-005: the answer is skipped and recorded, never attempted."""
     chain_mocks.find.side_effect = AssertionError("timed out")
     shared = _halves()
@@ -307,7 +319,9 @@ def test_an_undelivered_invite_leaves_the_second_half_nothing_to_answer(
 
 
 @pytest.mark.spec("SYNC-10-004")
-def test_the_second_half_refuses_an_accept_with_no_ledger_client(chain_mocks):
+def test_the_second_half_refuses_an_accept_with_no_ledger_client(
+    chain_mocks: SimpleNamespace,
+) -> None:
     """The same refusal the whole chain makes, at the other entry point."""
     with pytest.raises(ValueError, match="ledger coverage"):
         answer_case_invite(
@@ -319,7 +333,9 @@ def test_the_second_half_refuses_an_accept_with_no_ledger_client(chain_mocks):
     chain_mocks.accept.assert_not_called()
 
 
-def test_the_second_half_rejects_without_a_ledger_client(chain_mocks):
+def test_the_second_half_rejects_without_a_ledger_client(
+    chain_mocks: SimpleNamespace,
+) -> None:
     """A rejecting invitee waits on no coverage, so it needs none."""
     answer_case_invite(
         invite_id="urn:t:invite",
@@ -332,7 +348,9 @@ def test_the_second_half_rejects_without_a_ledger_client(chain_mocks):
     chain_mocks.accept.assert_not_called()
 
 
-def test_undelivered_full_case_invite_skips_the_reply(chain_mocks):
+def test_undelivered_full_case_invite_skips_the_reply(
+    chain_mocks: SimpleNamespace,
+) -> None:
     chain_mocks.full_invite.side_effect = AssertionError("timed out")
 
     _run()
@@ -341,7 +359,9 @@ def test_undelivered_full_case_invite_skips_the_reply(chain_mocks):
     assert len(_demo_failures) == 1
 
 
-def test_reject_path_rejects_and_awaits_no_replica(chain_mocks):
+def test_reject_path_rejects_and_awaits_no_replica(
+    chain_mocks: SimpleNamespace,
+) -> None:
     _run(respond="reject")
 
     chain_mocks.reject.assert_called_once_with(invite_id="urn:t:invite")
@@ -352,7 +372,9 @@ def test_reject_path_rejects_and_awaits_no_replica(chain_mocks):
     assert _demo_failures == []
 
 
-def test_recommend_path_has_no_inviter_and_triggers_no_invite(chain_mocks):
+def test_recommend_path_has_no_inviter_and_triggers_no_invite(
+    chain_mocks: SimpleNamespace,
+) -> None:
     _run(inviter=None, ledger_client=MagicMock())
 
     chain_mocks.invite.assert_not_called()
@@ -360,20 +382,24 @@ def test_recommend_path_has_no_inviter_and_triggers_no_invite(chain_mocks):
     chain_mocks.accept.assert_called_once_with(invite_id="urn:t:invite")
 
 
-def test_timeouts_are_forwarded(chain_mocks):
+def test_timeouts_are_forwarded(chain_mocks: SimpleNamespace) -> None:
     _run(invite_timeout=90.0, replica_timeout=42.0)
 
     assert chain_mocks.find.call_args.kwargs["timeout_seconds"] == 90.0
     assert chain_mocks.replica.call_args.kwargs["timeout_seconds"] == 42.0
 
 
-def test_replica_timeout_defaults_to_the_polling_default(chain_mocks):
+def test_replica_timeout_defaults_to_the_polling_default(
+    chain_mocks: SimpleNamespace,
+) -> None:
     _run()
 
     assert "timeout_seconds" not in chain_mocks.replica.call_args.kwargs
 
 
-def test_failed_invite_trigger_skips_every_dependent(chain_mocks):
+def test_failed_invite_trigger_skips_every_dependent(
+    chain_mocks: SimpleNamespace,
+) -> None:
     chain_mocks.invite.side_effect = RuntimeError("trigger failed")
     ran = []
 
@@ -389,7 +415,9 @@ def test_failed_invite_trigger_skips_every_dependent(chain_mocks):
     )
 
 
-def test_undelivered_invite_skips_the_answer_and_what_follows(chain_mocks):
+def test_undelivered_invite_skips_the_answer_and_what_follows(
+    chain_mocks: SimpleNamespace,
+) -> None:
     chain_mocks.find.side_effect = AssertionError("timed out")
     ran = []
 
@@ -404,7 +432,9 @@ def test_undelivered_invite_skips_the_answer_and_what_follows(chain_mocks):
     )
 
 
-def test_sender_check_runs_before_the_answer(chain_mocks):
+def test_sender_check_runs_before_the_answer(
+    chain_mocks: SimpleNamespace,
+) -> None:
     order: list[str] = []
     chain_mocks.received.side_effect = lambda *a, **k: order.append("check")
     chain_mocks.accept.side_effect = lambda *a, **k: order.append("accept")
@@ -425,8 +455,8 @@ def test_sender_check_runs_before_the_answer(chain_mocks):
 
 
 def test_failed_sender_check_is_recorded_but_does_not_block_the_answer(
-    chain_mocks,
-):
+    chain_mocks: SimpleNamespace,
+) -> None:
     chain_mocks.received.side_effect = AssertionError("emitted by participant")
 
     _run(
@@ -437,7 +467,9 @@ def test_failed_sender_check_is_recorded_but_does_not_block_the_answer(
     assert len(_demo_failures) == 1
 
 
-def test_failed_replica_wait_is_recorded_and_then_still_runs(chain_mocks):
+def test_failed_replica_wait_is_recorded_and_then_still_runs(
+    chain_mocks: SimpleNamespace,
+) -> None:
     chain_mocks.replica.side_effect = AssertionError("no replica")
     ran = []
 
@@ -447,7 +479,7 @@ def test_failed_replica_wait_is_recorded_and_then_still_runs(chain_mocks):
     assert len(_demo_failures) == 1
 
 
-def test_then_runs_after_a_reject(chain_mocks):
+def test_then_runs_after_a_reject(chain_mocks: SimpleNamespace) -> None:
     ran = []
 
     _run(respond="reject", then=lambda: ran.append(True))
@@ -456,7 +488,7 @@ def test_then_runs_after_a_reject(chain_mocks):
     chain_mocks.replica.assert_not_called()
 
 
-def test_the_chain_takes_no_hook_between_delivery_and_the_answer():
+def test_the_chain_takes_no_hook_between_delivery_and_the_answer() -> None:
     """An invitee's decision is a fragment boundary, not a hook (#5537).
 
     A story splits the chain into ``invite_and_await_delivery`` and
@@ -503,7 +535,7 @@ def test_the_chain_takes_no_hook_between_delivery_and_the_answer():
     }
 
 
-def test_step_and_gate_labels_are_pinned(chain_mocks):
+def test_step_and_gate_labels_are_pinned(chain_mocks: SimpleNamespace) -> None:
     """Scenario logs and CI triage grep these labels; changing one is visible."""
     labels: list[str] = []
     real_step, real_gate, real_check = (
@@ -512,8 +544,12 @@ def test_step_and_gate_labels_are_pinned(chain_mocks):
         invite_links.demo_check,
     )
 
-    def recording(real):
-        def wrapper(label, *a, **k):
+    def recording(
+        real: Callable[..., AbstractContextManager[None]],
+    ) -> Callable[..., AbstractContextManager[None]]:
+        def wrapper(
+            label: str, *a: Any, **k: Any
+        ) -> AbstractContextManager[None]:
             labels.append(label)
             return real(label, *a, **k)
 
@@ -541,7 +577,9 @@ def test_step_and_gate_labels_are_pinned(chain_mocks):
     ]
 
 
-def test_chain_seeds_stub_summary_on_case_manager_before_inviting(chain_mocks):
+def test_chain_seeds_stub_summary_on_case_manager_before_inviting(
+    chain_mocks: SimpleNamespace,
+) -> None:
     """The CASE_MANAGER and the inviter build their Invites from their own
     case copies, which have no ``stub_summary`` until seeded (CM-17-010,
     MV-10-001, #4285)."""
@@ -577,13 +615,15 @@ def test_chain_seeds_stub_summary_on_case_manager_before_inviting(chain_mocks):
     assert order == ["seed", "seed", "invite"]
 
 
-def test_chain_without_case_manager_client_does_not_seed(chain_mocks):
+def test_chain_without_case_manager_client_does_not_seed(
+    chain_mocks: SimpleNamespace,
+) -> None:
     with patch.object(ActorSession, "set_stub_summary") as seed:
         _run()
     seed.assert_not_called()
 
 
-def test_every_chain_with_an_inviter_is_ordered_after_a_seed():
+def test_every_chain_with_an_inviter_is_ordered_after_a_seed() -> None:
     """The first inviter-triggered chain of a story must seed ``stub_summary``.
 
     Docker CI is the only place a missing seed shows (the in-process demo

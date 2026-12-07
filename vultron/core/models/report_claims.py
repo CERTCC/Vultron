@@ -35,10 +35,9 @@ list is empty.
 """
 
 import json
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from datetime import datetime
 from enum import StrEnum
-from typing import Any
 
 from pydantic import (
     AwareDatetime,
@@ -59,6 +58,16 @@ from vultron.core.models.attached_document import AttachedDocument
 from vultron.core.models.base import (
     NonEmptyString,
     ValidatedAssignmentMixin,
+)
+from vultron.core.models.csaf import Flag, Remediation
+from vultron.core.models.product import (
+    ProductHelper,
+    ProductPathStep,
+    require_branch_path,
+)
+from vultron.core.models.product_status import (
+    ProductStatusList,
+    require_one_statement,
 )
 from vultron.core.models.vulnerability_item import (
     CveId,
@@ -174,6 +183,66 @@ class ClaimedNote(_ClaimsModel):
     audience: NonEmptyString | None = None
 
 
+def same_party_name(left: str, right: str) -> bool:
+    """Whether two party names are the same, ignoring case and outer space.
+
+    How a vendor name a document states is compared with an actor's
+    ``name`` (CSAF-04-007): the name is the link, and no other spelling of
+    it is guessed at.
+    """
+    return left.strip().casefold() == right.strip().casefold()
+
+
+class ClaimedProduct(_ClaimsModel):
+    """A product the document's product tree names below a vendor branch.
+
+    ``product_id`` is the CSAF token that names the product inside this one
+    document, by which its product statuses name it; it is not part of a
+    product (CM-36-003).  ``vendor`` is the name of the nearest ``vendor``
+    branch above it, and ``branches`` its path below that vendor, each step
+    one CSAF branch with its ``category`` and ``name``.  ``name`` and
+    ``product_identification_helper`` are the full product name's.  A
+    product with no vendor branch above it is not read as one: no vendor's
+    record could hold it (CM-36-001).
+    """
+
+    product_id: NonEmptyString
+    vendor: NonEmptyString
+    name: NonEmptyString
+    branches: list[ProductPathStep] = Field(default_factory=list)
+    product_identification_helper: ProductHelper | None = None
+
+    @model_validator(mode="after")
+    def _a_branch_path(self) -> ClaimedProduct:
+        require_branch_path(self.branches)
+        return self
+
+
+class ClaimedProductStatus(_ClaimsModel):
+    """What one vulnerability's entry states of one product.
+
+    ``product_status`` names the CSAF product status lists the entry puts
+    the product in, by their field names; ``remediations`` and ``flags`` are
+    those of the entry that name the product among their ``product_ids``,
+    with no ``product_ids`` or ``group_ids`` of their own, since a status is
+    about its one product (CM-37-004).  A product the entry puts in lists
+    that contradict each other (CSAF test 6.1.6) states nothing the case can
+    hold, and the reader skips it (CM-37-005, CSAF-04-003).
+    """
+
+    product_id: NonEmptyString
+    product_status: list[ProductStatusList] = Field(default_factory=list)
+    remediations: list[Remediation] = Field(default_factory=list)
+    flags: list[Flag] = Field(default_factory=list)
+
+    @model_validator(mode="after")
+    def _one_statement(self) -> ClaimedProductStatus:
+        require_one_statement(
+            self.product_status, self.remediations, self.flags
+        )
+        return self
+
+
 class VulnerabilityClaims(_ClaimsModel):
     """What the document states about one vulnerability.
 
@@ -188,7 +257,9 @@ class VulnerabilityClaims(_ClaimsModel):
     it as a string, and core maps it onto its own SSVC type, because wire
     code may not import the scoring package (ARCH-22-001).
     ``first_known_exploitation_dates`` lists the exploitation dates of the
-    document's entries, in order.
+    document's entries, in order.  ``product_statuses`` holds what the entry
+    states of each product of the document's product tree, one per product,
+    in the order the product is first named (ADR-0220).
     """
 
     cve: CveId | None = None
@@ -201,6 +272,7 @@ class VulnerabilityClaims(_ClaimsModel):
         default_factory=list
     )
     references: list[ClaimedReference] = Field(default_factory=list)
+    product_statuses: list[ClaimedProductStatus] = Field(default_factory=list)
 
     _serialize_disclosure_date = timestamp_serializer("disclosure_date")
 
@@ -208,8 +280,8 @@ class VulnerabilityClaims(_ClaimsModel):
         "first_known_exploitation_dates", mode="wrap", when_used="json"
     )
     def _serialize_exploitation_dates(
-        self, value: Any, handler: SerializerFunctionWrapHandler
-    ) -> Any:
+        self, value: object, handler: SerializerFunctionWrapHandler
+    ) -> object:
         """Write each date in the one fixed form (CS-13-007)."""
         # A lone datetime reaches here only through ``model_construct``, as
         # the CS-13-007 ratchet builds one; validated data is always a list.
@@ -228,7 +300,8 @@ class ReportClaims(_ClaimsModel):
     ``document_category`` is the kind of document the format says it is (for
     CSAF, ``document.category``).  ``known_affected_vendors`` names the vendors
     of the products the document lists as known affected, each once, in the
-    order first found (CSAF-04-007).
+    order first found (CSAF-04-007).  ``products`` are the products its
+    product tree names below a vendor branch, in tree order (ADR-0220).
 
     ``distribution_label`` (the TLP label), ``acknowledgments`` and
     ``involved_parties`` (the parties the document says are involved) set no
@@ -245,6 +318,20 @@ class ReportClaims(_ClaimsModel):
     references: list[ClaimedReference] = Field(default_factory=list)
     vulnerabilities: list[VulnerabilityClaims] = Field(default_factory=list)
     known_affected_vendors: list[NonEmptyString] = Field(default_factory=list)
+    products: list[ClaimedProduct] = Field(default_factory=list)
+
+    def products_of(self, vendor_names: Sequence[str]) -> list[ClaimedProduct]:
+        """The products whose vendor is one of *vendor_names*, in tree order.
+
+        A vendor name matches by :func:`same_party_name`; no other spelling
+        is guessed at, so an actor's link to a vendor branch is a name it
+        states (ADR-0220).
+        """
+        return [
+            product
+            for product in self.products
+            if any(same_party_name(product.vendor, n) for n in vendor_names)
+        ]
 
     def value_paths(self) -> list[str]:
         """Return the path of every value these claims hold, in field order.
@@ -459,6 +546,8 @@ __all__ = [
     "ClaimOutcome",
     "ClaimedAcknowledgment",
     "ClaimedNote",
+    "ClaimedProduct",
+    "ClaimedProductStatus",
     "ClaimedReference",
     "ClaimedVulnerabilityId",
     "ClaimsReading",
@@ -471,4 +560,5 @@ __all__ = [
     "VulnerabilityClaims",
     "claim_text",
     "csaf_document_text",
+    "same_party_name",
 ]

@@ -20,7 +20,7 @@ participant roles and case ownership transfer.
 
 from datetime import UTC, datetime
 
-from pydantic import BaseModel, ConfigDict, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from vultron.core.models._helpers import (
     require_aware,
@@ -132,10 +132,17 @@ class InviteActorToCaseRequest(CaseTriggerRequest):
 
     TRIG-03-001: Must include case_id and invitee_id.
     TRIG-03-002: Unknown fields are silently ignored (extra="ignore").
+
+    ``csaf_vendor_names`` are the CSAF vendor names the Case Owner says the
+    invitee is: the products the case's original report names under them,
+    and the reporter's statuses of them, ride on the Invite for the
+    invitee's record (ADR-0220).  Empty carries none.  The name is the link:
+    no vendor name is matched to the invitee by its spelling.
     """
 
     invitee_id: UriString
     roles: list[CVDRole] | None = None
+    csaf_vendor_names: list[NonEmptyString] = Field(default_factory=list)
 
     @field_validator("roles", mode="before")
     @classmethod

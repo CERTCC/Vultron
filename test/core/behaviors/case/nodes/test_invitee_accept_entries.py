@@ -162,7 +162,9 @@ def _accept(s: BTTestScenario, embargo: bool = True) -> Status:
 @pytest.mark.spec("CM-11-024")
 @pytest.mark.spec("CM-11-023")
 @pytest.mark.parametrize("roles", ROLES)
-def test_creating_the_record_emits_its_own_entry_carrying_it(roles):
+def test_creating_the_record_emits_its_own_entry_carrying_it(
+    roles: list[CVDRole],
+) -> None:
     s = _scenario(roles, embargo=True)
 
     created = [
@@ -187,7 +189,9 @@ def test_creating_the_record_emits_its_own_entry_carrying_it(roles):
 @pytest.mark.spec("CM-11-009")
 @pytest.mark.parametrize("roles", ROLES)
 @pytest.mark.parametrize("embargo", [True, False])
-def test_the_accept_commits_only_a_vendors_status_entry(roles, embargo):
+def test_the_accept_commits_only_a_vendors_status_entry(
+    roles: list[CVDRole], embargo: bool
+) -> None:
     """Consent and ``joined`` are the Accept's entry; only VF is a new entry."""
     s = _scenario(roles, embargo)
     before = len(_entries(s))
@@ -211,7 +215,7 @@ def test_the_accept_commits_only_a_vendors_status_entry(roles, embargo):
 
 
 @pytest.mark.spec("CM-31-012")
-def test_a_repeated_accept_that_changes_nothing_emits_nothing():
+def test_a_repeated_accept_that_changes_nothing_emits_nothing() -> None:
     s = _scenario([CVDRole.VENDOR], embargo=True)
     assert _accept(s) == Status.SUCCESS
     before = len(_entries(s))
@@ -227,7 +231,7 @@ def _of_type(s: BTTestScenario, semantic_type: str) -> list[CaseLedgerEntry]:
 
 @pytest.mark.spec("RF-08-005")
 @pytest.mark.spec("CM-24-023")
-def test_the_seating_entry_names_the_owners_invite():
+def test_the_seating_entry_names_the_owners_invite() -> None:
     """The seated record's ``Add`` names the received act that caused it."""
     s = _scenario([CVDRole.VENDOR], embargo=True)
 
@@ -237,7 +241,7 @@ def test_the_seating_entry_names_the_owners_invite():
 
 @pytest.mark.spec("RF-08-005")
 @pytest.mark.spec("RF-08-006")
-def test_a_seating_that_follows_no_act_names_none():
+def test_a_seating_that_follows_no_act_names_none() -> None:
     """Nothing was received and nothing committed before it in the run, so
     the seating starts the thread."""
     s = _scenario([CVDRole.VENDOR], embargo=True, received=None)
@@ -248,7 +252,7 @@ def test_a_seating_that_follows_no_act_names_none():
 
 @pytest.mark.spec("RF-08-005")
 @pytest.mark.spec("CM-24-023")
-def test_the_accepts_status_entry_names_the_accept():
+def test_the_accepts_status_entry_names_the_accept() -> None:
     s = _scenario([CVDRole.VENDOR], embargo=True)
     before = len(_of_type(s, "add_participant_status_to_participant"))
 
@@ -262,7 +266,7 @@ def test_the_accepts_status_entry_names_the_accept():
 
 @pytest.mark.spec("RF-08-005")
 @pytest.mark.spec("CM-24-023")
-def test_the_joiners_case_copy_names_the_accept():
+def test_the_joiners_case_copy_names_the_accept() -> None:
     """The ``Announce(VulnerabilityCase)`` to the joiner answers its Accept."""
     s = _scenario([CVDRole.VENDOR], embargo=False)
     s.assert_success(

@@ -69,7 +69,6 @@ import shutil
 from collections.abc import Container, Iterable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
 
 from vultron.demo.utils.check_tree import (
     CheckNode,
@@ -226,6 +225,11 @@ VERDICT_FIELDS: frozenset[str] = frozenset(
         "x_generic_uris",
         "namespace",
         "uri",
+        # The marks on a version range read from a report (CSAF-02-015,
+        # CSAF-02-016): snake case inside a path, camel case in a preview.
+        "as_written",
+        "asWritten",
+        "parsed",
         # Every author's product statuses (CM-37-002), and the CSAF lists,
         # remediations and flags each states, in CSAF's own spelling inside
         # the remediations and flags (CM-37-004).
@@ -245,6 +249,15 @@ VERDICT_FIELDS: frozenset[str] = frozenset(
         "exploitPublic",
         "proposedItems",
         "referenceLinks",
+        # The Case Owner's products and the reporter's statuses a proposal
+        # states, keyed by a proposal-local product key, and the report
+        # statements a Case Owner's Invite carries for its invitee
+        # (CSAF-02-009, CSAF-02-010, ADR-0220).
+        "ownerProducts",
+        "reporterStatuses",
+        "productKey",
+        "reportStatements",
+        "inviteeProducts",
         # Roles.
         "caseRoles",
         "cvdRole",
@@ -349,7 +362,7 @@ DATA_KEYED_MAPPINGS: frozenset[str] = frozenset(
 )
 
 
-def _project_data_keyed(value: Any, ids: _IdLabels) -> Any:
+def _project_data_keyed(value: object, ids: _IdLabels) -> object:
     """Project a :data:`DATA_KEYED_MAPPINGS` value: every key, each value."""
     if not isinstance(value, Mapping):
         return _project(value, ids)
@@ -359,7 +372,7 @@ def _project_data_keyed(value: Any, ids: _IdLabels) -> Any:
     }
 
 
-def _project(value: Any, ids: _IdLabels) -> Any:
+def _project(value: object, ids: _IdLabels) -> object:
     """Return *value* projected onto :data:`VERDICT_FIELDS`, at every depth.
 
     A mapping keeps only its verdict fields, in name order: the order a

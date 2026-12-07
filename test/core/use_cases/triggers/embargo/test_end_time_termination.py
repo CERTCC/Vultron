@@ -12,6 +12,7 @@ into the one tree that handles a received activity or a case-scoped trigger
 """
 
 import threading
+from collections.abc import Callable
 from datetime import datetime, timedelta
 from typing import cast
 
@@ -38,6 +39,9 @@ from vultron.adapters.driven.trigger_activity_adapter import (
 )
 from vultron.adapters.driven.wire_render.as2 import As2WireRenderAdapter
 from vultron.core.behaviors.bridge import BTBridge, BTExecutionResult
+from vultron.core.behaviors.case.nodes.announce_admitted_act import (
+    EmitAnnounceAdmittedActNode,
+)
 from vultron.core.behaviors.embargo.end_time_tree import (
     END_TIME_LEDGER_FRESH_NODE_NAME,
 )
@@ -48,7 +52,9 @@ from vultron.core.behaviors.status.nodes.threat_termination import (
 )
 from vultron.core.behaviors.sync.nodes import CheckLedgerFreshnessNode
 from vultron.core.models._helpers import now_utc
+from vultron.core.models.activity import VultronActivity
 from vultron.core.models.case import VulnerabilityCase
+from vultron.core.models.case_ledger_entry import CaseLedgerEntry
 from vultron.core.models.case_participant import (
     ReporterParticipant,
     VendorParticipant,
@@ -69,6 +75,7 @@ from vultron.core.models.events.status import (
 from vultron.core.models.use_case_result import (
     ActivityResult,
     HandlerDisposition,
+    HandlerResult,
 )
 from vultron.core.states.cs import CS_pxa
 from vultron.core.states.em import EM
@@ -178,13 +185,15 @@ class _World:
             "wire_render_port": As2WireRenderAdapter(),
         }
 
-    def lazy_check(self, now: datetime, actor_id: str | None = None):
+    def lazy_check(
+        self, now: datetime, actor_id: str | None = None
+    ) -> BTExecutionResult:
         """Run the end-time check as the clock-decision stage runs it."""
         return run_end_time_check(
             self.dl, self.case_id, actor_id or self.manager.id_, now
         )
 
-    def status_from(self, sender_id: str):
+    def status_from(self, sender_id: str) -> HandlerResult:
         """A received ``Add(ParticipantStatus)`` from *sender_id* to the
         CASE_MANAGER (PCR-08), handled by its real received use case."""
         # Restate the finder's recorded RM: a status is accepted whole or
@@ -218,7 +227,9 @@ class _World:
             )
         )
 
-    def sentinel_request(self, cause: TerminationCause | None = _END_TIME):
+    def sentinel_request(
+        self, cause: TerminationCause | None = _END_TIME
+    ) -> ActivityResult:
         return run_in_act(
             SvcTerminateEmbargoUseCase(
                 self.dl,
@@ -232,7 +243,7 @@ class _World:
             )
         )
 
-    def teardown_entries(self):
+    def teardown_entries(self) -> list[CaseLedgerEntry]:
         return [
             entry
             for entry in ledger_entries(self.dl, self.case_id)
@@ -240,7 +251,9 @@ class _World:
         ]
 
 
-def _assert_full_cascade(world: _World, termination: EmbargoTermination):
+def _assert_full_cascade(
+    world: _World, termination: EmbargoTermination
+) -> None:
     """AC-5: TERMINATED with its cause, proposals CANCELLED, EM EXITED, ET."""
     case = world.case()
     entry = case.registered_embargo(world.embargo.id_)
@@ -259,10 +272,23 @@ def _assert_full_cascade(world: _World, termination: EmbargoTermination):
         mode="json", by_alias=True, exclude_none=True
     )
     assert snapshot["actor"] == world.manager.id_
-    # The announcement reaches the other participant, never the manager.
-    assert world.finder.id_ in snapshot["to"]
-    assert world.manager.id_ not in snapshot["to"]
-    assert snapshot["id"] in world.dl.outbox_list()
+    # The Update is addressed to nobody: the entry carries it (EP-09-007).
+    assert not snapshot.get("to")
+    # Its Announce reaches the other participant, never the manager
+    # (EMB-19-003, EMB-19-004, ADR-0203).
+    # Point to point: the finder's Announce is addressed to it alone, and
+    # none is built for the manager.
+    announce_id = EmitAnnounceAdmittedActNode.announce_id(
+        snapshot["id"], world.finder.id_
+    )
+    announce = cast(VultronActivity, world.dl.read(announce_id))
+    assert announce is not None
+    assert announce.to == [world.finder.id_]
+    assert announce_id in world.dl.outbox_list()
+    to_manager = EmitAnnounceAdmittedActNode.announce_id(
+        snapshot["id"], world.manager.id_
+    )
+    assert world.dl.read(to_manager) is None
 
 
 # ---------------------------------------------------------------------------
@@ -383,7 +409,7 @@ def test_racing_lazy_check_and_sentinel_commit_one_termination() -> None:
     errors: list[BaseException] = []
     results: dict[str, object] = {}
 
-    def run(name: str, step) -> None:
+    def run(name: str, step: Callable[[], object]) -> None:
         start.wait()
         try:
             results[name] = step()

@@ -36,7 +36,7 @@ def _pull_request_paths() -> list[str]:
 
 @pytest.mark.spec("DOCBW-02-001")
 @pytest.mark.parametrize("source", RENDER_SOURCES)
-def test_docs_workflow_triggers_on_page_render_source(source: str):
+def test_docs_workflow_triggers_on_page_render_source(source: str) -> None:
     assert source in _pull_request_paths(), (
         f"{WORKFLOW.name} does not trigger on {source!r}, so a PR changing only "
         "the code or specs that render pages never builds the site "
@@ -60,12 +60,12 @@ PAGE_SOURCES = (
 
 @pytest.mark.spec("DOCBW-02-001")
 @pytest.mark.parametrize("source", PAGE_SOURCES)
-def test_docs_workflow_still_triggers_on_page_source(source: str):
+def test_docs_workflow_still_triggers_on_page_source(source: str) -> None:
     assert source in _pull_request_paths(), (
         f"{WORKFLOW.name} no longer triggers on {source!r} (DOCBW-02-001)."
     )
 
 
 @pytest.mark.spec("DOCBW-02-003")
-def test_docs_workflow_does_not_trigger_on_all_markdown():
+def test_docs_workflow_does_not_trigger_on_all_markdown() -> None:
     assert "**/*.md" not in _pull_request_paths()

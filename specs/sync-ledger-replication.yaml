@@ -290,7 +290,7 @@ groups:
       actor holding the CASE_MANAGER role, is addressed to each active participant
       individually, and is not addressed to an inert participant.
     adr:
-    - ADR-0114
+    - ADR-0213
     stories:
     - story_2026_075
     - story_2022_046
@@ -1080,8 +1080,7 @@ groups:
     verification: >-
       `test/core/use_cases/triggers/test_actor_triggers.py::TestStubInviteIsRecordedAfterItIsSent`,
       `test/core/use_cases/received/actor/test_invite.py::TestInviteActorUseCases::test_the_full_case_invite_is_recorded_after_the_accepts_entries`,
-      `test/core/behaviors/embargo/nodes/test_relay.py::TestRelayEmbargoInviteToEachNode::test_each_invite_is_queued_before_it_is_committed`,
-      `test/core/use_cases/triggers/embargo/test_terminate.py::test_manager_teardown_is_queued_before_it_is_committed`
+      `test/core/behaviors/embargo/nodes/test_relay.py::TestRelayEmbargoInviteToEachNode::test_each_invite_is_queued_before_it_is_committed`
       and
       `test/core/use_cases/triggers/case/test_create.py::TestCreateCaseTriggerLedger::test_the_create_is_queued_before_the_creation_entries`
       record each outbox write and each commit in order and assert that every sent
@@ -3486,7 +3485,7 @@ groups:
     - rel_type: uses_definition
       spec_id: SYNC-17-001
     adr:
-    - ADR-0114
+    - ADR-0213
     - ADR-0155
     verification: >-
       Tests marked `SYNC-17-002` send `Read(<case>/ledger)` with a lagging position

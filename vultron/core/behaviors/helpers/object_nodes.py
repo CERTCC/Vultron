@@ -27,6 +27,7 @@ from pydantic import BaseModel
 
 from vultron.core.behaviors.helpers.base import DataLayerAction
 from vultron.core.behaviors.helpers.ports_base import (
+    TRIGGER_PORT_REMAPPING,
     DataLayerActionWithPorts,
     DataLayerConditionWithPorts,
 )
@@ -43,7 +44,9 @@ class ReadObject(DataLayerConditionWithPorts):
     Stores retrieved object in blackboard with key "object_{last_path_segment}".
     """
 
-    def __init__(self, table: str, object_id: str, name: str | None = None):
+    def __init__(
+        self, table: str, object_id: str, name: str | None = None
+    ) -> None:
         """
         Initialize ReadObject node.
 
@@ -119,7 +122,7 @@ class UpdateObject(DataLayerActionWithPorts):
         object_id: str,
         updates: dict[str, Any],
         name: str | None = None,
-    ):
+    ) -> None:
         """
         Initialize UpdateObject node.
 
@@ -151,7 +154,7 @@ class UpdateObject(DataLayerActionWithPorts):
             port_remappings={
                 "datalayer": "/datalayer",
                 "actor_id": "/actor_id",
-                "trigger_activity_factory": "/trigger_activity_factory",
+                **TRIGGER_PORT_REMAPPING,
                 **self.bound_port_remappings(),
             },
             logger=port_wiring_logger(),
@@ -243,7 +246,7 @@ class CreateObject(DataLayerAction):
         table: str,
         object_data: dict,
         name: str | None = None,
-    ):
+    ) -> None:
         """
         Initialize CreateObject node.
 

@@ -116,7 +116,9 @@ def _case_dump(dl: SqliteDataLayer, case_id: str) -> dict[str, Any] | None:
 @pytest.mark.spec("MV-10-011")
 @pytest.mark.spec("AKM-05-007")
 @pytest.mark.spec("PCR-02-003")
-def test_an_invitee_fetches_nothing_and_seeds_no_replica_from_a_preview():
+def test_an_invitee_fetches_nothing_and_seeds_no_replica_from_a_preview() -> (
+    None
+):
     """The invitee holds no case: the preview is all it reads, so nothing is
     fetched, the activity is not unresolvable, and no case is stored."""
     dl = SqliteDataLayer("sqlite:///:memory:", actor_id=_REPLICA)
@@ -149,7 +151,7 @@ def _assert_read_as_a_reference(
 @pytest.mark.spec("MV-10-013")
 @pytest.mark.spec("MV-10-011")
 @pytest.mark.spec("PCR-02-004")
-def test_a_preview_of_a_held_case_leaves_the_replica_unchanged():
+def test_a_preview_of_a_held_case_leaves_the_replica_unchanged() -> None:
     """A replica holding the case is not updated from a preview of it, and
     the preview is never handed to a handler as the case."""
     dl, case = _replica()
@@ -169,7 +171,9 @@ def test_a_preview_of_a_held_case_leaves_the_replica_unchanged():
 @pytest.mark.spec("MV-10-013")
 @pytest.mark.spec("MV-10-011")
 @pytest.mark.spec("CM-11-003")
-def test_a_case_manager_holding_the_case_reads_an_accept_of_the_stub_invite_as_the_stub_answer():
+def test_a_case_manager_holding_the_case_reads_an_accept_of_the_stub_invite_as_the_stub_answer() -> (
+    None
+):
     """A CASE_MANAGER holding the case reads the embedded Invite's previewed
     reference as received, so the reply is the stub answer, not an answer
     to the full-case Invite, and nothing is fetched (ADR-0205)."""

@@ -121,7 +121,9 @@ class TestReceiverIsInviteeNode:
         assert _run(dl, node, CASE_MANAGER_ACTOR) is Status.SUCCESS
 
     @pytest.mark.spec("EP-09-010")
-    def test_another_store_keeps_the_invite_unanswered(self, caplog) -> None:
+    def test_another_store_keeps_the_invite_unanswered(
+        self, caplog: pytest.LogCaptureFixture
+    ) -> None:
         _, _, dl = make_case_with_manager("invitee-no")
         node = ReceiverIsInviteeNode(
             invitee_id=OTHER_PARTICIPANT_ACTOR, invite_id=_INVITE
@@ -137,7 +139,9 @@ class TestReceiverIsInviteeNode:
 
 class TestRefusalFactoryAvailableNode:
     @pytest.mark.spec("EMB-01-002")
-    def test_no_port_means_no_er(self, caplog) -> None:
+    def test_no_port_means_no_er(
+        self, caplog: pytest.LogCaptureFixture
+    ) -> None:
         _, _, dl = make_case_with_manager("er-port-none")
         node = RefusalFactoryAvailableNode(case_id="c", invite_id=_INVITE)
 
@@ -166,9 +170,13 @@ class TestSendEmbargoProposalRefusalNodeRecipient:
             f"er-to-{executing_actor.rsplit('/', 1)[-1]}",
             store_actor_id=store_actor,
         )
-        node = SendEmbargoProposalRefusalNode(
-            case_id=case.id_, invite_id=_INVITE, sender_id=_PROPOSER
-        )
+        node = SendEmbargoProposalRefusalNode()
+        # The resolver runs without initialise(), so stand in for its reads
+        # of /case_id, /invite_id and /sender_id.
+        node._case_id = case.id_
+        node._invite_id = _INVITE
+        node._recipient_id = None
+        node._sender_id = _PROPOSER
         node.datalayer = dl
         node.actor_id = executing_actor
         resolved = node._resolve_embargo_and_manager()

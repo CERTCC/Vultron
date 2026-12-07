@@ -19,6 +19,7 @@ Module under test: ``vultron/adapters/outbox_sealed_body.py``.
 """
 
 import json
+from collections.abc import Iterator
 
 import pytest
 
@@ -41,6 +42,7 @@ from vultron.wire.as2.errors import (
     VultronUnsignableJsonError,
 )
 from vultron.wire.as2.factories import rm_invite_to_case_activity
+from vultron.wire.as2.vocab.base.objects.activities.transitive import as_Invite
 from vultron.wire.as2.vocab.objects.vulnerability_case import (
     as_VulnerabilityCase,
 )
@@ -50,14 +52,14 @@ _INVITEE = "https://example.org/actors/vendor"
 
 
 @pytest.fixture
-def dl():
+def dl() -> Iterator[SqliteDataLayer]:
     _dl = SqliteDataLayer("sqlite:///:memory:", actor_id=_ACTOR)
     yield _dl
     _dl.clear_all()
     _dl.close()
 
 
-def _invite(actor: str = _ACTOR):
+def _invite(actor: str = _ACTOR) -> as_Invite:
     case = make(
         as_VulnerabilityCase,
         name="CVE-2026-0001",
@@ -98,7 +100,9 @@ def _unsigned(body: dict) -> dict:
 
 
 @pytest.mark.spec("VM-08-003")
-def test_seal_stores_the_factory_dump_with_its_proof(dl):
+def test_seal_stores_the_factory_dump_with_its_proof(
+    dl: SqliteDataLayer,
+) -> None:
     """The sealed text is the factory object's own dump, signed, and stored."""
     invite = _invite()
 
@@ -115,7 +119,9 @@ def test_seal_stores_the_factory_dump_with_its_proof(dl):
 
 @pytest.mark.spec("SIG-01-001")
 @pytest.mark.spec("SIG-01-002")
-def test_the_sealed_body_carries_its_authors_proof(dl):
+def test_the_sealed_body_carries_its_authors_proof(
+    dl: SqliteDataLayer,
+) -> None:
     """The seal is signed with the actor's key, and the proof verifies."""
     body = json.loads(seal_outbound_body(dl, _invite()))
 
@@ -129,7 +135,9 @@ def test_the_sealed_body_carries_its_authors_proof(dl):
 
 
 @pytest.mark.spec("SIG-01-003")
-def test_the_sealed_proof_covers_the_nested_objects(dl):
+def test_the_sealed_proof_covers_the_nested_objects(
+    dl: SqliteDataLayer,
+) -> None:
     """Changing the inline case preview after sealing breaks the proof."""
     body = json.loads(seal_outbound_body(dl, _invite()))
     body["object"]["preview"]["summary"] = "changed after sealing"
@@ -138,7 +146,7 @@ def test_the_sealed_proof_covers_the_nested_objects(dl):
         signing.verify(body, _published_key(_ACTOR))
 
 
-def test_seal_refuses_an_activity_naming_no_actor(dl):
+def test_seal_refuses_an_activity_naming_no_actor(dl: SqliteDataLayer) -> None:
     """An activity with no ``actor`` has no author to sign it, so no seal."""
     invite = _invite().model_copy(update={"actor": None})
 
@@ -148,7 +156,9 @@ def test_seal_refuses_an_activity_naming_no_actor(dl):
 
 
 @pytest.mark.spec("SIG-05-004")
-def test_seal_refuses_an_activity_another_actor_wrote(dl, monkeypatch):
+def test_seal_refuses_an_activity_another_actor_wrote(
+    dl: SqliteDataLayer, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """An actor's store never signs or seals an activity naming another actor.
 
     The refusal comes before the signer computes any key and before the
@@ -165,7 +175,9 @@ def test_seal_refuses_an_activity_another_actor_wrote(dl, monkeypatch):
 
 
 @pytest.mark.spec("SIG-05-004")
-def test_seal_refuses_an_inline_actor_naming_another_actor(dl):
+def test_seal_refuses_an_inline_actor_naming_another_actor(
+    dl: SqliteDataLayer,
+) -> None:
     """An inline ``actor`` object is read by its id, and refused the same way."""
     foreign = _invite().model_copy(update={"actor": {"id": _INVITEE}})
 
@@ -175,7 +187,9 @@ def test_seal_refuses_an_inline_actor_naming_another_actor(dl):
 
 
 @pytest.mark.spec("SIG-05-004")
-def test_seal_accepts_the_owner_spelled_with_a_trailing_slash(dl):
+def test_seal_accepts_the_owner_spelled_with_a_trailing_slash(
+    dl: SqliteDataLayer,
+) -> None:
     """``…/coordinator/`` is the store's own actor, signed with its own key."""
     invite = _invite(actor=f"{_ACTOR}/")
 
@@ -186,7 +200,7 @@ def test_seal_accepts_the_owner_spelled_with_a_trailing_slash(dl):
 
 
 @pytest.mark.spec("SIG-05-004")
-def test_sign_as_author_refuses_a_foreign_author():
+def test_sign_as_author_refuses_a_foreign_author() -> None:
     """The signer itself refuses a document its owner did not write."""
     document = {"id": "urn:uuid:x", "actor": _INVITEE}
 
@@ -195,7 +209,7 @@ def test_sign_as_author_refuses_a_foreign_author():
 
 
 @pytest.mark.spec("SIG-05-004")
-def test_sign_as_author_refuses_an_empty_owner():
+def test_sign_as_author_refuses_an_empty_owner() -> None:
     """No owner is no one to sign as, never every actor."""
     with pytest.raises(VultronForeignAuthorError):
         signing.sign_as_author(
@@ -204,7 +218,9 @@ def test_sign_as_author_refuses_an_empty_owner():
 
 
 @pytest.mark.spec("CS-13-002")
-def test_a_sealed_proof_is_created_at_the_activitys_published_time(dl):
+def test_a_sealed_proof_is_created_at_the_activitys_published_time(
+    dl: SqliteDataLayer,
+) -> None:
     """The proof takes the time the act wrote the activity, not a clock read.
 
     ADR-0176: an act reads the clock once, at its edge; the activity's
@@ -218,7 +234,7 @@ def test_a_sealed_proof_is_created_at_the_activitys_published_time(dl):
 
 
 @pytest.mark.spec("SIG-05-001")
-def test_one_activity_sealed_in_two_stores_carries_one_proof():
+def test_one_activity_sealed_in_two_stores_carries_one_proof() -> None:
     """Sealing reads no clock, so one activity always seals to one text."""
     invite = _invite()
     bodies = []
@@ -238,7 +254,9 @@ def test_one_activity_sealed_in_two_stores_carries_one_proof():
     [None, "", "2026-01-01", "2026-01-01T00:00:00", "not a time", 0],
     ids=["missing", "empty", "date-only", "no-offset", "text", "number"],
 )
-def test_sign_as_author_refuses_a_document_with_no_authored_time(published):
+def test_sign_as_author_refuses_a_document_with_no_authored_time(
+    published: int | str | None,
+) -> None:
     """No ``published`` timestamp is no time to create a proof at.
 
     The signer refuses rather than reading a clock in its place (ADR-0176,
@@ -252,7 +270,9 @@ def test_sign_as_author_refuses_a_document_with_no_authored_time(published):
         signing.sign_as_author(document, owner_id=_ACTOR)
 
 
-def test_seal_refuses_an_activity_with_no_authored_time(dl):
+def test_seal_refuses_an_activity_with_no_authored_time(
+    dl: SqliteDataLayer,
+) -> None:
     """A body with no ``published`` is refused, and nothing is stored."""
     invite = _invite().model_copy(update={"published": None})
 
@@ -262,7 +282,9 @@ def test_seal_refuses_an_activity_with_no_authored_time(dl):
 
 
 @pytest.mark.spec("VM-08-003")
-def test_sealed_body_keeps_the_case_preview_inline(dl):
+def test_sealed_body_keeps_the_case_preview_inline(
+    dl: SqliteDataLayer,
+) -> None:
     """What is sealed is what the factory built: the Invite's case preview.
 
     Delivery reads the sealed body and not the activity record (#2655), so
@@ -275,7 +297,7 @@ def test_sealed_body_keeps_the_case_preview_inline(dl):
     assert body["context"] == body["object"]["id"]
 
 
-def test_seal_is_write_once_per_activity_id(dl):
+def test_seal_is_write_once_per_activity_id(dl: SqliteDataLayer) -> None:
     """A second seal under the same id returns the first body unchanged."""
     invite = _invite()
     first = seal_outbound_body(dl, invite)
@@ -286,24 +308,28 @@ def test_seal_is_write_once_per_activity_id(dl):
     assert read_sealed_body(dl, invite.id_).body == first  # type: ignore[union-attr]
 
 
-def test_read_sealed_body_returns_none_when_unsealed(dl):
+def test_read_sealed_body_returns_none_when_unsealed(
+    dl: SqliteDataLayer,
+) -> None:
     assert read_sealed_body(dl, "urn:uuid:never-sealed") is None
 
 
-def test_seal_refuses_an_activity_without_an_id(dl):
+def test_seal_refuses_an_activity_without_an_id(dl: SqliteDataLayer) -> None:
     class _NoId:
-        def model_dump_json(self, **_kw):  # pragma: no cover - never reached
+        def model_dump_json(
+            self, **_kw: object
+        ) -> str:  # pragma: no cover - never reached
             return "{}"
 
-    with pytest.raises(ValueError):
+    with pytest.raises(VultronValidationError):
         seal_outbound_body(dl, _NoId())  # type: ignore[arg-type]
 
 
-def test_sealed_body_id_is_derived_from_the_activity_id():
+def test_sealed_body_id_is_derived_from_the_activity_id() -> None:
     assert sealed_body_id("urn:uuid:abc") == "urn:uuid:abc#sealed-body"
 
 
-def test_parse_sealed_body_refuses_text_that_is_not_json():
+def test_parse_sealed_body_refuses_text_that_is_not_json() -> None:
     """A seal that is not JSON is a defect, reported as one (not a bare
     ``JSONDecodeError`` the retry loop would treat as transient)."""
     sealed = SealedOutboundBody(
@@ -313,7 +339,7 @@ def test_parse_sealed_body_refuses_text_that_is_not_json():
         parse_sealed_body(sealed)
 
 
-def test_parse_sealed_body_refuses_a_json_scalar():
+def test_parse_sealed_body_refuses_a_json_scalar() -> None:
     sealed = SealedOutboundBody(
         id_=sealed_body_id("urn:uuid:a2"), activity_id="urn:uuid:a2", body="[]"
     )

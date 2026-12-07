@@ -32,10 +32,12 @@ mark one step twice, and that is what is forbidden here.
 
 import ast
 from collections import Counter
+from collections.abc import Iterable, Iterator
+from pathlib import Path
 
 import pytest
 
-from test.architecture import _corpus
+from test.architecture import _corpus, _fact_record
 from vultron.demo.scenario.registry import ScenarioSpec, discover_scenarios
 
 #: The module that is allowed to report a step: the story runner, which makes
@@ -65,15 +67,31 @@ _HELPER_MODULES = sorted(
 _REPORTERS = frozenset({"reach_step"})
 
 
+def _reporting(paths: Iterable[Path]) -> list[Path]:
+    """The *paths* whose fact record shows a reporter call.
+
+    Every call :func:`_steps_in` and :func:`_reporter_calls` count is a call
+    of a :data:`_REPORTERS` name, by its trailing name as the record keeps
+    it, so a file the record shows calling none holds nothing either can
+    find: only these are parsed.  A path the record does not hold (one
+    that does not parse, or is outside the corpus) fails the scan, as a
+    parse of it would, rather than leaving its steps unread.
+    """
+    wanted = list(paths)
+    known = list(_fact_record.facts_of_paths(wanted))
+    missing = sorted(set(wanted) - {path for path, _ in known})
+    assert not missing, f"the fact record holds no facts for {missing}"
+    return list(_fact_record.callers_of(_REPORTERS, known))
+
+
 def _scenario_trees(spec: ScenarioSpec) -> list[ast.AST]:
-    """The parse of every source file of *spec*: one module, or a package's
-    every submodule, so a mark placed in a package scenario's ``cli.py`` or
-    ``story.py`` is read as well as its ``__init__``."""
-    trees = [
-        _corpus.tree_of(path) for path in _corpus.in_repo(spec.source_files)
-    ]
-    assert trees, f"{spec.demo_path} has no source file to scan"
-    return trees
+    """The parse of every source file of *spec* that calls a reporter: one
+    module, or a package's every submodule, so a mark placed in a package
+    scenario's ``cli.py`` or ``story.py`` is read as well as its
+    ``__init__``."""
+    sources = _corpus.in_repo(spec.source_files)
+    assert sources, f"{spec.demo_path} has no source file to scan"
+    return [tree for _, tree in _corpus.trees_of(_reporting(sources))]
 
 
 def _reported_steps(spec: ScenarioSpec) -> Counter[tuple[str, str]]:
@@ -204,23 +222,50 @@ def test_at_least_one_scenario_is_registered() -> None:
     assert discover_scenarios(), "no scenario is registered"
 
 
+def _helper_trees() -> Iterator[tuple[Path, ast.AST]]:
+    """The helper modules other than the runner that call a reporter,
+    parsed (:func:`_reporting`)."""
+    assert _HELPER_MODULES, "no demo helper module found"
+    return _corpus.trees_of(_reporting(_HELPER_MODULES))
+
+
 def _helper_steps() -> Counter[tuple[str, str]]:
     """Every literal step a helper module other than the runner reports."""
-    assert _HELPER_MODULES, "no demo helper module found"
     total: Counter[tuple[str, str]] = Counter()
-    for path in _HELPER_MODULES:
-        total += _steps_in(_corpus.tree_of(path))
+    for _, tree in _helper_trees():
+        total += _steps_in(tree)
     return total
 
 
 def _helper_reporter_calls() -> dict[str, int]:
     """Reporter calls per helper module other than the runner, where nonzero."""
-    assert _HELPER_MODULES, "no demo helper module found"
     return {
         path.relative_to(_HELPERS_DIR).as_posix(): count
-        for path in _HELPER_MODULES
-        if (count := _reporter_calls(_corpus.tree_of(path)))
+        for path, tree in _helper_trees()
+        if (count := _reporter_calls(tree))
     }
+
+
+def test_the_record_picks_a_module_that_reports_a_step() -> None:
+    """Control for the narrowing: a module calling the reporter, in any
+    argument form, is one the scan parses, and the runner is one today."""
+    for source in ("h.reach_step(*step, by=v)", "reach_step('bp', 'c')"):
+        facts = _fact_record.facts_of_source(source, "vultron.demo.helpers")
+        sample = _HELPERS_DIR / "sample.py"
+        assert list(_fact_record.callers_of(_REPORTERS, [(sample, facts)]))
+    quiet = _fact_record.facts_of_source("reach(step)\n", "vultron.demo")
+    assert not list(_fact_record.callers_of(_REPORTERS, [(sample, quiet)]))
+    assert _reporting([_HELPERS_DIR / _RUNNER_MODULE]) == [
+        _HELPERS_DIR / _RUNNER_MODULE
+    ]
+
+
+def test_a_source_file_the_record_lacks_fails_the_scan() -> None:
+    """A scenario file the record does not hold is an error, never a file
+    with no steps."""
+    absent = _HELPERS_DIR / "no_such_module.py"
+    with pytest.raises(AssertionError, match="no_such_module"):
+        _reporting([absent])
 
 
 def test_the_runner_is_the_one_module_held_out_of_the_scan() -> None:
@@ -247,9 +292,8 @@ def test_the_runner_is_the_one_module_held_out_of_the_scan() -> None:
         path.relative_to(_HELPERS_DIR).as_posix() for path in _HELPER_MODULES
     }
     assert _RUNNER_MODULE not in names
-    assert (
-        "invite_chain/chain.py" in names and "workflow/report.py" in names
-    ), sorted(names)
+    assert "invite_chain/chain.py" in names, sorted(names)
+    assert "workflow/report.py" in names, sorted(names)
     # A subpackage's submodules are scanned too: a flat glob would pass over
     # every fragment a split moved, and the checks above would still pass.
     assert any(path.parent != _HELPERS_DIR for path in _HELPER_MODULES), (
@@ -303,8 +347,10 @@ def test_a_scenario_places_no_reach_step_by_hand(
         _reporter_calls(tree) for tree in _scenario_trees(spec)
     )
     offenders = _helper_reporter_calls()
-    assert scenario_calls == 0 and not offenders, (
+    failure = (
         f"{spec.demo_path} makes {scenario_calls} reporter call(s) and the "
         f"helpers make {offenders}; run_story is the only caller of "
         "ScenarioHarness.reach_step (DEMOCI-11-019)."
     )
+    assert scenario_calls == 0, failure
+    assert not offenders, failure

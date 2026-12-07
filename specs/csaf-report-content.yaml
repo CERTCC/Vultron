@@ -6,8 +6,9 @@ description: >-
   recognized, the one occasion on which a receiver may read it as the sender's
   statement (the initial Offer of a report), how its fields map onto the inputs of
   the case created from that report, and how this codebase checks documents
-  against a CSAF 2.1 draft that is still changing, and how a participant renders
-  a CSAF document from a cut of its case (a projection, ADR-0219).
+  against the one revision of CSAF 2.1 that it pins while CSAF 2.1 can still
+  change, and how a participant renders a CSAF document from a cut of its case
+  (a projection, ADR-0219).
 scope:
 - prototype
 - production
@@ -50,8 +51,8 @@ groups:
       The `Document` that carries a CSAF document MUST have the `mediaType`
       `application/json`.
     rationale: >-
-      CSAF registers no media type of its own, and the distribution feeds that the
-      CSAF draft defines label each CSAF document `application/json`. A media type
+      CSAF registers no media type of its own, and the distribution feeds that
+      CSAF 2.1 defines label each CSAF document `application/json`. A media type
       that only Vultron invented would mean nothing to other tools.
     verification: >-
       `test/adapters/driving/fastapi/routers/test_trigger_submit_report_csaf.py::test_a_valid_csaf_document_is_sent_as_an_attached_json_document`
@@ -136,8 +137,9 @@ groups:
     kind: protocol
     statement: >-
       A receiver MUST NOT change case data from a CSAF document other than the one
-      that CSAF-02-001 names: a document on another activity, on a report that
-      already belongs to a case, or of another category.
+      that CSAF-02-001 names: a document on another activity, or of another
+      category. The case's original report read again later (CSAF-02-008) is
+      still that document.
     rationale: >-
       Participants produce CSAF documents from their copies of a case and share
       draft advisories in CSAF. Such a document is a result of the case, so
@@ -149,21 +151,30 @@ groups:
       CSAF document on that Offer is still the initial report reaching it. The
       proposer may read it first and state the case inputs on its proposal, and
       the CASE_MANAGER reads the document only when the proposal states none.
+      A later Offer of a report that already belongs to a case is another
+      activity, so its document changes nothing; the original report's document
+      stays the sender's first statement, which an actor may read again
+      (CSAF-02-008, ADR-0220).
     verification: >-
       `test/core/use_cases/received/test_case_from_csaf_report.py::test_a_document_of_another_category_changes_no_case_data`
       and
       `::test_csaf_on_a_report_that_already_has_a_case_changes_no_case_data` send
-      a CSAF document of another category, and one on a report that already has a
-      case, and check that the case data does not change and no outcome is logged;
+      a CSAF document of another category, and one on a later Offer of a report
+      that already has a case, and check that the case data does not change and
+      no outcome is logged;
       `::test_csaf_on_the_proposal_itself_changes_no_case_data` checks that a
       document on a proposal's own report, with no carried Offer, fills nothing.
     adr:
     - ADR-0184
+    - ADR-0220
     stories:
     - story_2026_100
     relationships:
     - rel_type: uses_definition
       spec_id: CSAF-02-001
+    see_also:
+    - spec_id: CSAF-02-008
+      reason: 'a reading this rule does not forbid; neither constrains the other'
   - id: CSAF-02-003
     priority: MUST
     kind: protocol
@@ -268,6 +279,251 @@ groups:
     - ADR-0184
     stories:
     - story_2026_099
+  - id: CSAF-02-008
+    priority: MAY
+    kind: protocol
+    statement: >-
+      An actor MAY read a case's original report again when its information
+      becomes relevant, and take the sender's statements in it as that
+      sender's.
+    rationale: >-
+      A report can state more than the case needs when it is created, such as
+      the status of a product of a vendor that joins the case later (CM-37-006).
+      What it states is still the sender's first statement, so reading it again
+      later changes no author: a statement taken from it is the sender's, never
+      the reader's. No reading is stored (CSAF-04-014), so the report itself is
+      read again (CSAF-04-015).
+    verification: >-
+      `test/core/use_cases/received/test_report_statements_at_invitation.py::test_a_vendor_invited_later_gets_the_reporter_statuses`
+      invites the second vendor of a two-vendor report after the case exists and
+      checks that its record holds the reporter's status, authored by the
+      reporter;
+      `test/adapters/driving/fastapi/routers/test_trigger_invite_report_readings.py::test_the_route_reads_the_original_reports_csaf_document`
+      checks that the invite route reads the original report's CSAF document
+      again.
+    adr:
+    - ADR-0220
+    relationships:
+    - rel_type: refines
+      spec_id: CSAF-02-001
+  - id: CSAF-02-009
+    priority: MUST
+    kind: protocol
+    statement: >-
+      When the Case Owner holds the VENDOR role, the case inputs filled from the
+      initial report's CSAF document (CSAF-02-001) MUST give the Case Owner's
+      participant record the products the document names below a `vendor` branch
+      whose name is the Case Owner's own `name`, and each of the document's
+      `product_status` statements about them as a product status authored by
+      the report's sender.
+    rationale: >-
+      A case holds product statements only about a vendor that participates
+      (CM-37-006), and the Case Owner is a participant from the start. Its own
+      `name` is the one name the CASE_MANAGER can compare with the document
+      without guessing, as CSAF-04-007 already does; another vendor's products
+      stay in the report until that vendor joins (CSAF-02-010). The statements
+      are the reporter's, so their author is the reporter (CM-37-001). The case
+      inputs are all or nothing (CP-01-024): a proposal whose `caseInputs`
+      state no products gives the Case Owner none.
+    verification: >-
+      `test/core/use_cases/received/test_report_statements_at_case_creation.py::test_the_case_owner_record_holds_its_products_and_reporter_statuses`
+      checks the Case Owner's record holds its product and the reporter's status
+      and that the other vendor's product is on no record;
+      `::test_the_case_manager_fallback_reading_gives_the_owner_its_products`
+      checks the same when the proposal states no `caseInputs`;
+      `::test_case_inputs_without_products_give_the_owner_none`,
+      `::test_a_vendor_whose_name_the_document_lacks_gets_no_products` and
+      `::test_an_owner_without_vendor_gets_no_products` check that the owner gets
+      none otherwise.
+    adr:
+    - ADR-0220
+    stories:
+    - story_2022_111
+    - story_2026_099
+    relationships:
+    - rel_type: uses_definition
+      spec_id: CSAF-02-001
+  - id: CSAF-02-010
+    priority: MAY
+    kind: protocol
+    statement: >-
+      A Case Owner's Invite of a vendor (CM-17-007) MAY carry, as
+      `reportStatements`, the products the case's original report names below
+      the vendor branches the Case Owner says are the invitee's, and the
+      report's `product_status` statements about them as product statuses
+      authored by the report's sender.
+    rationale: >-
+      No vendor name is matched to an actor by spelling: the Case Owner states
+      the link, and may change the statements before it sends them. The Case
+      Owner reads the CSAF document, as it does for the case inputs, so CSAF is
+      read in one place and the CASE_MANAGER needs no CSAF reader.
+    verification: >-
+      `test/core/use_cases/received/test_report_statements_at_invitation.py::test_a_vendor_invited_later_gets_the_reporter_statuses`
+      checks that the Case Owner's Invite carries the invitee's product;
+      `::test_the_trigger_refuses_a_vendor_name_the_report_lacks` checks that a
+      vendor name the report does not name is refused before anything is sent.
+    adr:
+    - ADR-0220
+    relationships:
+    - rel_type: refines
+      spec_id: CSAF-02-008
+    - rel_type: uses_definition
+      spec_id: CM-17-007
+  - id: CSAF-02-011
+    priority: MUST
+    kind: protocol
+    statement: >-
+      The CASE_MANAGER MUST refuse a Case Owner's Invite that carries
+      `reportStatements` (CSAF-02-010) unless the invitee is offered VENDOR,
+      each product is new to the case, a combined product names only products
+      carried with it and never reaches itself, and each status names the case,
+      a vulnerability item the case holds and, as its author, the sender of the
+      case's original report.
+    rationale: >-
+      These are the checks an offered product and status meet (CM-36-002,
+      CM-36-004, CM-36-006, CM-37-003), asked of a record that does not exist
+      yet. The author check pins whom a status names: the Case Owner may change
+      what a status says (CSAF-02-010), but it can name no author other than the
+      original report's sender. None judges whether a statement is true.
+      Refusing whole and naming every check tells the Case Owner everything
+      wrong at once (RSH-09).
+    verification: >-
+      `test/core/use_cases/received/test_report_statements_at_invitation.py::test_the_case_manager_refuses_a_status_not_authored_by_the_reporter`
+      and `::test_the_case_manager_refuses_a_status_of_an_item_it_lacks`,
+      `::test_the_case_manager_refuses_a_status_of_another_case`,
+      `::test_the_case_manager_refuses_statements_for_an_invitee_not_a_vendor`,
+      `::test_the_case_manager_refuses_a_product_the_case_already_holds`,
+      `::test_the_case_manager_refuses_a_combination_of_products_not_carried`
+      and `::test_the_case_manager_refuses_products_that_combine_each_other`
+      check that the Invite is refused and no record is seated;
+      `::test_a_vendor_invited_later_gets_the_reporter_statuses` checks that an
+      admitted one seats the record with them.
+    adr:
+    - ADR-0220
+    stories:
+    - story_2022_111
+    - story_2026_099
+    relationships:
+    - rel_type: uses_definition
+      spec_id: CSAF-02-010
+  - id: CSAF-02-013
+    priority: MUST
+    kind: protocol
+    statement: >-
+      When the CASE_MANAGER admits a Case Owner's Invite that carries
+      `reportStatements`, the invitee's record it seats (CM-11-006) MUST hold
+      the carried products and product statuses.
+    rationale: >-
+      The record is born with them, so the entry that adds it carries them and
+      each replica copies them as it copies the record. Their author stays the
+      reporter, so no participant is credited with a statement it did not make.
+    verification: >-
+      `test/core/use_cases/received/test_report_statements_at_invitation.py::test_a_vendor_invited_later_gets_the_reporter_statuses`
+      checks that the seated record holds the product and the reporter's status;
+      `::test_a_case_manager_invite_seats_the_invitee_with_its_statements`
+      checks the same for an Owner that is the CASE_MANAGER, and
+      `::test_a_re_invite_keeps_the_record_it_seated` that a re-invite
+      leaves the record as it is.
+    adr:
+    - ADR-0220
+    stories:
+    - story_2022_111
+    relationships:
+    - rel_type: uses_definition
+      spec_id: CSAF-02-011
+    - rel_type: uses_definition
+      spec_id: CM-11-006
+  - id: CSAF-02-014
+    priority: MUST
+    kind: protocol
+    statement: >-
+      A CSAF reader MUST keep a product that holds an invalid identifier
+      (CM-36-008), leaving out an invalid PURL and naming each one as skipped.
+    rationale: >-
+      A report is taken as received (CLP-15-007): a malformed identifier says
+      nothing about the rest of the product, so refusing the report, the case or
+      the Invite would lose the reporter's statements. A PURL left out narrows
+      nothing; a version range is kept instead (CSAF-02-015, CSAF-02-016), as
+      leaving it out would read the product as every version.
+    verification: >-
+      `test/wire/csaf/test_reader_products.py::test_an_invalid_purl_is_left_out_and_its_product_kept`
+      and `::test_a_helper_of_only_invalid_purls_is_left_out` check the reader, and
+      `test/core/use_cases/received/test_report_statements_at_case_creation.py::test_an_invalid_report_identifier_is_left_out_of_the_owner_product`
+      checks a case is created with the product, without the invalid PURL.
+    adr:
+    - ADR-0220
+    stories:
+    - story_2022_111
+    relationships:
+    - rel_type: uses_definition
+      spec_id: CM-36-008
+  - id: CSAF-02-015
+    priority: MUST
+    kind: protocol
+    statement: >-
+      A CSAF reader MUST hold a readable VERS range that is not canonical
+      rewritten into canonical form, with the reporter's text beside it.
+    rationale: >-
+      Sorting the constraints, lowercasing the scheme or dropping a written `=`
+      or a redundant constraint keeps what the range means, so the product keeps
+      the reporter's range and a projection can render it (6.1.50). The
+      reporter's text stays, so a person can check the rewrite.
+    verification: >-
+      `test/wire/csaf/test_reader_products.py::test_a_non_canonical_vers_is_held_rewritten_with_what_was_written`
+      checks the reader,
+      `test/core/models/test_package_identifiers.py::test_a_readable_vers_is_rewritten_into_canonical_form`
+      each rewrite, tests marked `CSAF-02-015` in `test/core/models/test_product.py`
+      the held range, and
+      `test/wire/csaf/test_projection_products.py::test_a_rewritten_reporter_range_renders_its_canonical_form`
+      that a projection renders the canonical form alone.
+    adr:
+    - ADR-0220
+    stories:
+    - story_2022_111
+  - id: CSAF-02-016
+    priority: MUST
+    kind: protocol
+    statement: >-
+      A CSAF reader MUST hold a VERS range it cannot read as written, marked
+      unparsed, in its place in the product's path.
+    rationale: >-
+      Leaving the range out would read the product, and the reporter's statuses
+      of it, as every version; guessing would state a range the reporter did not.
+      A person can read the text and state the range in an update (CM-36-009). A
+      projection leaves the product out (CSAF-06-019), as no CSAF branch can name
+      the range.
+    verification: >-
+      `test/wire/csaf/test_reader_products.py::test_an_unreadable_vers_is_held_as_written_and_marked_unparsed`
+      checks the reader,
+      `test/core/models/test_package_identifiers.py::test_an_unreadable_vers_has_no_canonical_form`
+      which ranges cannot be read, and tests marked `CSAF-02-016` in
+      `test/core/models/test_product.py` the held range.
+    adr:
+    - ADR-0220
+    stories:
+    - story_2022_111
+  - id: CSAF-02-012
+    priority: MAY
+    kind: protocol
+    statement: >-
+      When a Case Owner's Invite of a vendor carries no `reportStatements`, the
+      CASE_MANAGER MAY take the invitee's statements from the case's original
+      report itself, as CSAF-02-010 describes.
+    rationale: >-
+      Another implementation can then serve a Case Owner that converts no CSAF.
+      It needs a CSAF reader and a vendor name for the invitee, which the
+      Invite does not state.
+    note: >-
+      This codebase does not do it: an Invite that carries no statements gives
+      the invitee none.
+    verification: >-
+      `test/core/use_cases/received/test_report_statements_at_invitation.py::test_an_invite_naming_no_vendor_gives_the_invitee_no_products`
+      checks that this codebase seats the invitee with no products.
+    adr:
+    - ADR-0220
+    relationships:
+    - rel_type: refines
+      spec_id: CSAF-02-010
 - id: CSAF-03
   title: Case Inputs From the Initial Report
   specs:
@@ -280,7 +536,7 @@ groups:
       created as the end of the sender's proposed embargo, when the Offer carries
       no `proposedEmbargo`.
     rationale: >-
-      The CSAF 2.1 draft says that a future disclosure date indicates the intended
+      CSAF 2.1 says that a future disclosure date indicates the intended
       date for disclosure, also called the embargo date, and the Vulnerability
       Report profile uses it to coordinate that date. It then competes with the
       receiver's own default as any proposed embargo does (EP-04-003).
@@ -338,7 +594,7 @@ groups:
       `disclosure_date` no later than the time the case is created, on any
       vulnerability, as a statement that the vulnerability is public (P).
     rationale: >-
-      The CSAF 2.1 draft defines a past disclosure date as the time the
+      CSAF 2.1 defines a past disclosure date as the time the
       vulnerability was disclosed to the public. A case cannot hold an embargo for
       one vulnerability while another in the same report is public, so a case
       created with P set starts with no embargo (EP-04-020).
@@ -517,7 +773,7 @@ groups:
     statement: >-
       The verdict of CSAF-04-001 MUST NOT call a document valid CSAF.
     rationale: >-
-      CSAF validity also needs the mandatory tests of the CSAF draft, which a schema
+      CSAF validity also needs the mandatory tests of CSAF 2.1, which a schema
       cannot express. Measured against the test documents of the CSAF Technical
       Committee, the schema catches few of the documents that fail a mandatory
       test.
@@ -764,23 +1020,22 @@ groups:
     - rel_type: refines
       spec_id: CSAF-04-014
 - id: CSAF-05
-  title: Following the CSAF 2.1 Draft
+  title: Pinning a Revision of CSAF 2.1
   specs:
   - id: CSAF-05-001
     priority: MUST
     kind: project
     statement: >-
-      This codebase MUST check CSAF documents against one pinned revision of the
-      CSAF 2.1 draft, recorded once with its source repository, commit and draft
-      stage.
+      This codebase MUST check CSAF documents against one pinned revision of CSAF
+      2.1, recorded once with its source repository, commit and OASIS stage.
     rationale: >-
-      Every CSAF 2.1 draft uses the same `$schema` value, so a document cannot say
-      which draft it follows. The crosswalk pages, the pinned local copy of the
-      schemas and the models generated from them read the one record, so they
-      cannot disagree about the draft.
+      Every revision of CSAF 2.1 uses the same `$schema` value, so a document
+      cannot say which revision it follows. The crosswalk pages, the pinned local
+      copy of the schemas and the models generated from them read the one record,
+      so they cannot disagree about the revision.
     verification: >-
       `test/metadata/test_csaf_pin.py::test_the_crosswalk_names_the_pinned_commit`
-      checks that the crosswalk version include names the commit, draft stage and
+      checks that the crosswalk version include names the commit, stage and
       repository of the pin record, `third_party/csaf/pin.json`.
       `test_the_pin_maps_every_file_of_the_pinned_local_copy` in the same module
       checks that the record lists exactly the files of the pinned local copy.
@@ -819,9 +1074,9 @@ groups:
       The test suite MUST NOT depend on the test documents of the CSAF Technical
       Committee.
     rationale: >-
-      Those documents are governed by the OASIS IPR policy and change with the
-      draft. An optional script that reads a local clone checks them when the pin
-      moves.
+      Those documents are governed by the OASIS IPR policy and change from one
+      revision of CSAF 2.1 to the next. An optional script that reads a local
+      clone checks them when the pin moves.
     verification: >-
       `test/architecture/test_csaf_test_documents.py::test_the_suite_never_reads_the_tc_test_documents`
       checks that no other test module names a path under the test data
@@ -832,20 +1087,27 @@ groups:
     priority: MUST
     kind: process
     statement: >-
-      A scheduled job MUST open an issue when an upstream change to the CSAF 2.1
-      draft would change the generated models, the profile text or the list of
-      mandatory tests.
+      A scheduled job MUST open an issue when upstream CSAF 2.1 names a new stage
+      or would change the generated models, profiles or mandatory tests.
     rationale: >-
       CSAF 2.1 is a draft that its Technical Committee can still change. Most
       upstream commits change neither the schema nor the profiles, so a filter on
-      what the models and profiles depend on keeps the job from reporting them.
+      what the models and profiles depend on keeps the job from reporting them. A
+      new stage, an OASIS stage other than the pinned one, can leave all of those
+      unchanged, as the move from CSD04 to CS01 did, and the pin and every
+      document that names the stage would then go stale without an issue.
     verification: >-
       `test/metadata/test_csaf_draft_watch.py::test_a_description_only_revision_reports_no_change`
       and `test_a_revision_that_changes_a_property_reports_a_change` in the same
       module feed the comparison script, `uv run csaf-draft-watch`
       (`vultron/metadata/csaf/draft_watch/`), an upstream schema that differs
       from the pinned local copy only in a description and one that differs in a
-      property, and check that only the second reports a change. The workflow is
+      property, and check that only the second reports a change.
+      `test_main_exits_3_and_names_both_stages_on_a_stage_change` gives it a
+      stand-in front matter naming another stage and checks that it exits 3 with
+      both stages in the issue body, and
+      `test_main_exits_3_on_an_unknown_stage_heading` checks that a heading it
+      cannot map is reported as an input the pin cannot follow. The workflow is
       `.github/workflows/csaf-draft-watch.yml`.
   - id: CSAF-05-006
     priority: MUST_NOT
@@ -961,15 +1223,19 @@ groups:
     priority: MUST
     kind: project
     statement: >-
-      While the case holds no products, a CSAF projection MUST be of category
-      `csaf_base` and MUST pass the pinned CSAF 2.1 schema.
+      A CSAF projection MUST pass the pinned CSAF 2.1 schema. Its category MUST
+      be the first of `csaf_security_advisory` and `csaf_vulnerability_report`
+      whose profile requirements it meets, else `csaf_base`.
     rationale: >-
-      The case holds no products (ADR-0187), and the Vulnerability Report and
-      Security Advisory profiles require a product tree and product status. The
-      call site passes the category, so a later category for a case that holds
-      products replaces this requirement rather than contradicting it.
+      Both profiles need a product tree and product status, which a case has
+      once a vendor's record holds products and statuses (ADR-0220). Every call
+      site takes the category from one selection, so the call sites cannot
+      disagree. A requirement the selection cannot show is met counts as
+      unmet, so a projection falls back to a lower category rather than claim
+      a profile it may break.
     adr:
     - ADR-0219
+    - ADR-0220
     lint_suppress:
     # the category and the schema together say what a valid projection is
     - compound_statement
@@ -978,9 +1244,20 @@ groups:
       validates a projection cut by each profile against the pinned local copy of
       the CSAF 2.1 schema and checks its category;
       `::test_the_schema_check_is_not_vacuous` checks that the same validator
-      refuses an invalid document. Both call sites take the category from one
-      selection: `::test_the_shared_selection_gives_csaf_base_while_no_case_holds_products`
-      checks it, and
+      refuses an invalid document, and
+      `::test_the_shared_selection_gives_csaf_base_while_no_case_holds_products`
+      that a case with no products gives `csaf_base`.
+      `test/wire/csaf/test_projection_products.py::test_a_projection_that_meets_the_security_advisory_profile_is_one`
+      checks a Security Advisory by each profile,
+      `::test_a_fixed_product_with_no_affected_version_is_no_advisory` a
+      Vulnerability Report, and
+      `::test_without_known_affected_the_projection_is_csaf_base`,
+      `::test_a_vul_item_with_no_identifier_gives_csaf_base` and
+      `::test_a_report_without_its_summary_note_is_no_vulnerability_report`
+      the fall back to `csaf_base`; `::test_a_category_the_projection_does_not_meet_is_refused`
+      checks that the renderer refuses a category the projection does not meet.
+      `test/wire/csaf/test_profiles.py` checks each profile requirement on its
+      own. Both call sites take the category from the one selection:
       `test/core/behaviors/report/test_publication_draft_projection.py::test_the_draft_takes_its_category_from_the_shared_selection`
       and
       `test/adapters/driving/fastapi/routers/test_case_csaf_route.py::test_the_endpoint_takes_its_category_from_the_shared_selection`
@@ -1010,6 +1287,9 @@ groups:
       different identifier, and
       `::test_the_default_credit_adds_no_digest_but_caller_credit_does` checks
       that only a caller's credit adds a digest.
+      `test/wire/csaf/test_projection_products.py::test_the_bumped_profile_name_changes_the_tracking_id`
+      checks that the profile versions bumped when products began to render
+      give each profile's projection another identifier.
   - id: CSAF-06-006
     priority: MUST
     kind: project
@@ -1202,3 +1482,159 @@ groups:
       and outbox queues before and after a request, and
       `::test_the_write_check_is_not_vacuous` checks that the comparison sees a
       write.
+  - id: CSAF-06-014
+    priority: MUST
+    kind: project
+    statement: >-
+      The public projection profile MUST show only the vendor's and the
+      projecting actor's own product statuses, and the joined profile MUST show
+      every author's.
+    rationale: >-
+      A vendor's record holds every author's statements about its products side
+      by side (ADR-0220). A public projection that showed another
+      participant's statement would name that participant in public, which
+      ADR-0218 leaves to the publisher's choice of credit; the coordination
+      document a joined participant sees holds them all.
+    adr:
+    - ADR-0220
+    - ADR-0218
+    lint_suppress:
+    # one rule: each profile names whose statements it shows
+    - compound_statement
+    verification: >-
+      `test/core/models/test_case_projection_profile.py::test_the_public_cut_shows_only_the_vendors_and_projectors_statuses`
+      and `::test_the_joined_cut_shows_every_authors_statuses` check each cut,
+      and `::test_the_public_cut_shows_a_vendor_record_by_its_products_alone`
+      that the public cut shows of a vendor record only its products and those
+      statuses;
+      `test/wire/csaf/test_projection_products.py::test_the_public_projection_shows_only_the_vendors_and_projectors_statuses`
+      checks that a public document names no other participant, and
+      `::test_the_joined_projection_shows_every_authors_statuses` the joined
+      one.
+  - id: CSAF-06-015
+    priority: MUST
+    kind: project
+    statement: >-
+      A CSAF projection MUST give each vendor record that holds products one
+      `vendor` branch of its `product_tree`. The products MUST sit below that
+      branch by their branch paths, and each combined product MUST be a
+      `product_paths` entry.
+    rationale: >-
+      A product is a CSAF full product name on its vendor's record, its path
+      below the vendor (CM-36-003), so the tree is the records' products
+      with the vendor branch each record implies. The document assigns each
+      product its `product_id`, a token that names a product inside one
+      document only, and a combined product names its parts by those tokens
+      (CM-36-004).
+    adr:
+    - ADR-0220
+    lint_suppress:
+    # one rule: the tree is the vendor records' products
+    - compound_statement
+    verification: >-
+      `test/wire/csaf/test_projection_products.py::test_each_vendor_record_is_one_vendor_branch_with_its_product_paths`
+      checks the tree a projection cut by each profile gives,
+      `::test_a_combined_product_is_a_product_path_of_its_parts_tokens` and
+      `::test_a_combination_of_a_combination_waits_for_its_part` the product
+      paths, and `::test_a_product_identification_helper_renders_on_its_full_product_name`
+      a product's helpers. `::test_a_path_that_fails_a_branch_test_leaves_its_product_out`
+      checks that a path failing mandatory test 6.1.57, 6.1.58, 6.1.34, 6.1.31,
+      6.1.50 (of a vls) or 6.1.59 leaves its product out,
+      `::test_a_helper_field_a_mandatory_test_refuses_is_left_out` that a helper
+      field failing one is left out, `::test_a_withheld_combination_is_left_out` and
+      `::test_a_wholly_withheld_path_leaves_its_product_out` the same of a
+      withheld path, and `::test_a_combined_product_two_records_hold_is_defined_once`
+      that no product id is defined twice;
+      `test/wire/csaf/test_conformance.py` checks each branch, name and helper
+      test.
+  - id: CSAF-06-016
+    priority: MUST
+    kind: project
+    statement: >-
+      A CSAF projection MUST give a product one status per vulnerability: the
+      vendor's own statement, else the projecting actor's, else the most recent
+      shown. Every other shown statement MUST be a note that names its author.
+    rationale: >-
+      Authors may disagree about a product, and CSAF mandatory test 6.1.6
+      (contradicting product status) refuses a document that puts one product
+      in two status groups for one vulnerability. The vendor answers for its
+      own products, and the publisher for its document, so their statements
+      come first; a note keeps every other statement. A statement that would
+      fail a mandatory test on its flags or remediations is a note too. A
+      shown statement is an author's current one (CM-37-002).
+    adr:
+    - ADR-0220
+    lint_suppress:
+    # the status and the notes are one rule: each statement shown once
+    - compound_statement
+    verification: >-
+      `test/wire/csaf/test_projection_products.py::test_the_vendors_own_statement_is_the_products_status`,
+      `::test_without_the_vendors_statement_the_projectors_is_the_status` and
+      `::test_else_the_most_recent_shown_statement_is_the_status` check the
+      order of choice and the notes, `::test_an_authors_later_status_supersedes_its_earlier_one`
+      the current statement, and
+      `::test_disagreeing_statements_pass_the_schema_and_test_6_1_6` renders
+      disagreeing statements by each profile and checks the schema, test 6.1.6
+      and that every product id the document names it defines;
+      `::test_the_6_1_6_check_is_not_vacuous` checks that the 6.1.6 check sees
+      a contradiction. `::test_a_vendor_statement_csaf_cannot_hold_is_a_note`
+      and `::test_a_product_with_no_statement_csaf_can_hold_has_only_notes`
+      check that a statement failing mandatory test 6.1.33, 6.1.35 or 6.1.36
+      is never chosen, and `test/wire/csaf/test_conformance.py` checks each of
+      those tests.
+  - id: CSAF-06-017
+    priority: MUST_NOT
+    kind: project
+    statement: >-
+      A CSAF projection MUST NOT be of category `csaf_vulnerability_report`
+      without acknowledgments unless its caller says that no one is credited.
+    rationale: >-
+      In the Vulnerability Report profile, a document with no acknowledgments
+      states that the discoverer does not want public credit (ADR-0218). A
+      projection whose caller supplies no credit, at a call site whose default
+      credits no one, has no basis for that statement, so it stays
+      `csaf_base`.
+    adr:
+    - ADR-0218
+    verification: >-
+      `test/wire/csaf/test_projection_products.py::test_a_vulnerability_report_has_no_unstated_absence_of_credit`
+      renders the same case with no credit stated, with a caller that credits
+      no one, with the call site's default credit and with the caller's
+      credit, and checks the category of each.
+  - id: CSAF-06-018
+    priority: MUST
+    kind: project
+    statement: >-
+      A CSAF projection MUST render the CSAF product status lists,
+      `remediations` and `flags` of a product's chosen statement as held, adding
+      only each entry's `product_ids`.
+    rationale: >-
+      A product status already holds CSAF's own record format (CM-37-004), so
+      a translation table could only lose what its author stated. A
+      remediation or flag in a status names no products, as the status is
+      about its own product; the document names that product by its token.
+    adr:
+    - ADR-0220
+    verification: >-
+      `test/wire/csaf/test_projection_products.py::test_lists_remediations_and_flags_render_as_held_with_the_products_token`
+      checks each list, remediation and flag of the chosen statements, and
+      `::test_a_statement_note_names_its_remediations_and_flags` the note an
+      unchosen statement with no list becomes.
+  - id: CSAF-06-019
+    priority: MUST
+    kind: project
+    statement: >-
+      A CSAF projection MUST leave out a product whose branch path holds a
+      version range marked unparsed (CSAF-02-016), and its statuses with it.
+    rationale: >-
+      No CSAF branch can name the range (6.1.50), and rendering the product
+      without it would state the reporter's statuses of every version. A range
+      rewritten into canonical form renders as its canonical name.
+    adr:
+    - ADR-0220
+    verification: >-
+      `test/wire/csaf/test_projection_products.py::test_an_unparsed_reporter_range_leaves_its_product_out`
+      checks the product and its status are left out and the other product stays.
+    relationships:
+    - rel_type: uses_definition
+      spec_id: CSAF-02-016

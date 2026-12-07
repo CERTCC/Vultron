@@ -18,11 +18,16 @@ from test.core.behaviors.sync.nodes.conftest import (
 from test.support.act_clock import ACT_AT
 from test.support.act_runner import run_tree
 from test.support.objects import make
+from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
+from vultron.core.behaviors.bridge import BTBridge, BTExecutionResult
 from vultron.core.behaviors.sync.nodes.note_effect import (
     ApplyNoteFromLedgerNode,
     ApplyRemoveNoteFromLedgerNode,
 )
+from vultron.core.models.actor import VultronService
+from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.case_ledger import HashChainLedgerRecord
+from vultron.core.models.case_ledger_entry import CaseLedgerEntry
 from vultron.wire.as2.vocab.objects.vulnerability_case import (
     as_VulnerabilityCase,
 )
@@ -30,7 +35,7 @@ from vultron.wire.as2.vocab.objects.vulnerability_case import (
 NOTE_ID = "https://example.org/notes/note-01"
 
 
-def _make_note_entry(note_id: str = NOTE_ID):
+def _make_note_entry(note_id: str = NOTE_ID) -> CaseLedgerEntry:
     return _to_persistable_entry(
         HashChainLedgerRecord(
             case_id=CASE_ID,
@@ -48,7 +53,7 @@ def _make_note_entry(note_id: str = NOTE_ID):
 
 
 @pytest.fixture
-def case_with_notes(datalayer):
+def case_with_notes(datalayer: SqliteDataLayer) -> VulnerabilityCase:
     case = make(
         as_VulnerabilityCase,
         id_=CASE_ID,
@@ -62,8 +67,11 @@ def case_with_notes(datalayer):
 @pytest.mark.spec("SYNC-12-001")
 @pytest.mark.spec("SYNC-12-002")
 def test_apply_note_adds_to_case(
-    bridge, datalayer, case_actor, case_with_notes
-):
+    bridge: BTBridge,
+    datalayer: SqliteDataLayer,
+    case_actor: VultronService,
+    case_with_notes: VulnerabilityCase,
+) -> None:
     """Note ID is appended to the case's notes list."""
     assert case_with_notes is not None
     entry = _make_note_entry(NOTE_ID)
@@ -78,7 +86,7 @@ def test_apply_note_adds_to_case(
 
     assert result.status == Status.SUCCESS
     updated = datalayer.read(CASE_ID)
-    assert updated is not None
+    assert isinstance(updated, VulnerabilityCase)
     note_ids = [
         n if isinstance(n, str) else getattr(n, "id_", str(n))
         for n in updated.notes
@@ -87,7 +95,12 @@ def test_apply_note_adds_to_case(
 
 
 @pytest.mark.spec("SYNC-12-003")
-def test_apply_note_idempotent(bridge, datalayer, case_actor, case_with_notes):
+def test_apply_note_idempotent(
+    bridge: BTBridge,
+    datalayer: SqliteDataLayer,
+    case_actor: VultronService,
+    case_with_notes: VulnerabilityCase,
+) -> None:
     """Applying the same note twice does not duplicate it."""
     assert case_with_notes is not None
     entry = _make_note_entry(NOTE_ID)
@@ -103,6 +116,7 @@ def test_apply_note_idempotent(bridge, datalayer, case_actor, case_with_notes):
         assert result.status == Status.SUCCESS
 
     updated = datalayer.read(CASE_ID)
+    assert isinstance(updated, VulnerabilityCase)
     note_ids = [
         n if isinstance(n, str) else getattr(n, "id_", str(n))
         for n in updated.notes
@@ -111,7 +125,9 @@ def test_apply_note_idempotent(bridge, datalayer, case_actor, case_with_notes):
 
 
 @pytest.mark.spec("SYNC-12-001")
-def test_apply_note_skips_missing_case(bridge, case_actor):
+def test_apply_note_skips_missing_case(
+    bridge: BTBridge, case_actor: VultronService
+) -> None:
     """Node returns SUCCESS when the case is not in the local DataLayer."""
     entry = _make_note_entry(NOTE_ID)
     event = _make_event(entry, actor_id=case_actor.id_)
@@ -126,7 +142,7 @@ def test_apply_note_skips_missing_case(bridge, case_actor):
     assert result.status == Status.SUCCESS
 
 
-def _make_remove_note_entry(note_id: str = NOTE_ID):
+def _make_remove_note_entry(note_id: str = NOTE_ID) -> CaseLedgerEntry:
     return _to_persistable_entry(
         HashChainLedgerRecord(
             case_id=CASE_ID,
@@ -143,7 +159,9 @@ def _make_remove_note_entry(note_id: str = NOTE_ID):
     )
 
 
-def _run_remove(bridge, case_actor):
+def _run_remove(
+    bridge: BTBridge, case_actor: VultronService
+) -> BTExecutionResult:
     event = _make_event(_make_remove_note_entry(), actor_id=case_actor.id_)
     return run_tree(
         bridge,
@@ -156,8 +174,11 @@ def _run_remove(bridge, case_actor):
 @pytest.mark.spec("SYNC-12-001")
 @pytest.mark.spec("RSH-08-004")
 def test_apply_remove_note_detaches_from_case(
-    bridge, datalayer, case_actor, case_with_notes
-):
+    bridge: BTBridge,
+    datalayer: SqliteDataLayer,
+    case_actor: VultronService,
+    case_with_notes: VulnerabilityCase,
+) -> None:
     """The note id leaves the replica's notes; other notes stay."""
     other = "https://example.org/notes/other"
     case_with_notes.notes.extend([NOTE_ID, other])
@@ -166,33 +187,38 @@ def test_apply_remove_note_detaches_from_case(
     assert _run_remove(bridge, case_actor).status == Status.SUCCESS
 
     updated = datalayer.read(CASE_ID)
-    assert updated is not None
+    assert isinstance(updated, VulnerabilityCase)
     assert list(updated.notes) == [other]
 
 
 @pytest.mark.spec("SYNC-12-003")
 def test_apply_remove_note_idempotent_when_absent(
-    bridge, datalayer, case_actor, case_with_notes
-):
+    bridge: BTBridge,
+    datalayer: SqliteDataLayer,
+    case_actor: VultronService,
+    case_with_notes: VulnerabilityCase,
+) -> None:
     assert case_with_notes is not None
 
     for _ in range(2):
         assert _run_remove(bridge, case_actor).status == Status.SUCCESS
 
     updated = datalayer.read(CASE_ID)
-    assert updated is not None
+    assert isinstance(updated, VulnerabilityCase)
     assert list(updated.notes) == []
 
 
 @pytest.mark.spec("SYNC-12-001")
-def test_apply_remove_note_skips_missing_case(bridge, case_actor):
+def test_apply_remove_note_skips_missing_case(
+    bridge: BTBridge, case_actor: VultronService
+) -> None:
     assert _run_remove(bridge, case_actor).status == Status.SUCCESS
 
 
 @pytest.mark.spec("CM-23-016")
 def test_apply_note_stores_a_note_the_seeded_case_already_names(
-    bridge, datalayer, case_actor
-):
+    bridge: BTBridge, datalayer: SqliteDataLayer, case_actor: VultronService
+) -> None:
     """A replica seeded from a case copy holds the note's id but not the note,
     which the copy names by id only; the replayed entry stores it (#5052)."""
     datalayer.save(
@@ -236,4 +262,6 @@ def test_apply_note_stores_a_note_the_seeded_case_already_names(
     note = datalayer.read(NOTE_ID)
     assert note is not None
     assert getattr(note, "content", None) == "seeded note"
-    assert datalayer.read(CASE_ID).notes == [NOTE_ID]
+    case = datalayer.read(CASE_ID)
+    assert isinstance(case, VulnerabilityCase)
+    assert case.notes == [NOTE_ID]

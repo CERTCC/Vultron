@@ -2,8 +2,8 @@
 name: work-issue
 description: >
   Universal entry point for any GitHub issue. Auto-detects issue type via
-  GraphQL and routes to the right workflow: Bug → bugfix (test-first, gated
-  clarification); Task/Feature → build (priority-queue, implementation);
+  GraphQL and routes to the right workflow: Bug → bugfix (investigate first,
+  test-first); Task/Feature → build (priority-queue, implementation);
   Idea/Concern/Epic → plan-issue (interview, docs, impl-issue creation).
   Use when the user says "work on", "fix", "implement", "plan", or "do" an
   issue number, or asks what to work on next.

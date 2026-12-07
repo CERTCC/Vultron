@@ -24,12 +24,15 @@ Covers:
 
 import py_trees
 import pytest
+from py_trees.common import Status
 from py_trees.ports import NoDataAvailable
 
 from test.core.behaviors.bt_harness import BTTestScenario
 from test.support.embargo_register import activate
 from test.support.objects import make
 from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
+from vultron.core.behaviors.act_key_scope import with_act_keys
+from vultron.core.behaviors.act_keys import REPORT_ID as REPORT_KEY
 from vultron.core.behaviors.helpers import (
     DataLayerActionWithPorts,
     DataLayerConditionWithPorts,
@@ -101,7 +104,7 @@ class TestDataLayerConditionWithPortsContract:
         """NoDataAvailable raised when required port not on blackboard (BTND-03-011)."""
 
         class _MinimalNode(DataLayerConditionWithPorts):
-            def update(self):
+            def update(self) -> Status:
                 return py_trees.common.Status.SUCCESS
 
         node = _MinimalNode(name="MinimalTest")
@@ -115,7 +118,7 @@ class TestDataLayerConditionWithPortsContract:
         _write_btbridge_keys(dl)
 
         class _MinimalNodeWithRemapping(DataLayerConditionWithPorts):
-            def update(self):
+            def update(self) -> Status:
                 return py_trees.common.Status.SUCCESS
 
         node = _MinimalNodeWithRemapping(name="MinimalTest")
@@ -159,7 +162,7 @@ class TestCheckRMStateValidPorts:
         assert CheckRMStateValid.output_ports() == {}
 
     def test_missing_datalayer_raises_no_data_available(self) -> None:
-        node = CheckRMStateValid(report_id=REPORT_ID)
+        node = CheckRMStateValid()
         node.setup_ports()
         with pytest.raises(NoDataAvailable):
             node.get_input("datalayer")
@@ -174,7 +177,8 @@ class TestCheckRMStateValidPorts:
         link = VultronReportCaseLink(report_id=REPORT_ID, rm_state=RM.VALID)
         bt_scenario.seed(actor, report, link)
         result = bt_scenario.run(
-            CheckRMStateValid(report_id=REPORT_ID), actor_id=ACTOR_ID
+            with_act_keys(CheckRMStateValid(), {REPORT_KEY: REPORT_ID}),
+            actor_id=ACTOR_ID,
         )
         bt_scenario.assert_success(result)
 
@@ -187,7 +191,8 @@ class TestCheckRMStateValidPorts:
         )
         bt_scenario.seed(actor, report)
         result = bt_scenario.run(
-            CheckRMStateValid(report_id=REPORT_ID), actor_id=ACTOR_ID
+            with_act_keys(CheckRMStateValid(), {REPORT_KEY: REPORT_ID}),
+            actor_id=ACTOR_ID,
         )
         bt_scenario.assert_failure(result)
 
@@ -206,7 +211,10 @@ class TestCheckRMStateValidPorts:
         # Tree runs under ACTOR_ID (blackboard actor_id = ACTOR_ID);
         # node must check SENDER_ID's RM state and return SUCCESS.
         result = bt_scenario.run(
-            CheckRMStateValid(report_id=REPORT_ID, sender_actor_id=SENDER_ID),
+            with_act_keys(
+                CheckRMStateValid(sender_actor_id=SENDER_ID),
+                {REPORT_KEY: REPORT_ID},
+            ),
             actor_id=ACTOR_ID,
         )
         bt_scenario.assert_success(result)
@@ -224,7 +232,7 @@ class TestCheckRMStateReceivedOrInvalidPorts:
         assert "actor_id" in ports
 
     def test_missing_datalayer_raises_no_data_available(self) -> None:
-        node = CheckRMStateReceivedOrInvalid(report_id=REPORT_ID)
+        node = CheckRMStateReceivedOrInvalid()
         node.setup_ports()
         with pytest.raises(NoDataAvailable):
             node.get_input("datalayer")
@@ -238,7 +246,9 @@ class TestCheckRMStateReceivedOrInvalidPorts:
         )
         bt_scenario.seed(actor, report)
         result = bt_scenario.run(
-            CheckRMStateReceivedOrInvalid(report_id=REPORT_ID),
+            with_act_keys(
+                CheckRMStateReceivedOrInvalid(), {REPORT_KEY: REPORT_ID}
+            ),
             actor_id=ACTOR_ID,
         )
         bt_scenario.assert_success(result)
@@ -253,7 +263,9 @@ class TestCheckRMStateReceivedOrInvalidPorts:
         link = VultronReportCaseLink(report_id=REPORT_ID, rm_state=RM.VALID)
         bt_scenario.seed(actor, report, link)
         result = bt_scenario.run(
-            CheckRMStateReceivedOrInvalid(report_id=REPORT_ID),
+            with_act_keys(
+                CheckRMStateReceivedOrInvalid(), {REPORT_KEY: REPORT_ID}
+            ),
             actor_id=ACTOR_ID,
         )
         bt_scenario.assert_failure(result)
@@ -274,7 +286,7 @@ class TestEnsureEmbargoExistsPorts:
         assert "case_id" in ports
 
     def test_missing_datalayer_raises_no_data_available(self) -> None:
-        node = EnsureEmbargoExists(report_id=REPORT_ID)
+        node = EnsureEmbargoExists()
         node.setup_ports()
         with pytest.raises(NoDataAvailable):
             node.get_input("datalayer")
@@ -288,7 +300,8 @@ class TestEnsureEmbargoExistsPorts:
         )
         bt_scenario.seed(actor, report)
         result = bt_scenario.run(
-            EnsureEmbargoExists(report_id=REPORT_ID), actor_id=ACTOR_ID
+            with_act_keys(EnsureEmbargoExists(), {REPORT_KEY: REPORT_ID}),
+            actor_id=ACTOR_ID,
         )
         bt_scenario.assert_failure(result)
 
@@ -308,7 +321,7 @@ class TestEnsureEmbargoExistsPorts:
         activate(case, "https://example.org/embargos/em-001")
         bt_scenario.seed(actor, report, case)
         result = bt_scenario.run(
-            EnsureEmbargoExists(report_id=REPORT_ID),
+            with_act_keys(EnsureEmbargoExists(), {REPORT_KEY: REPORT_ID}),
             actor_id=ACTOR_ID,
             case_id=case.id_,
         )
@@ -330,7 +343,7 @@ class TestEnsureEmbargoExistsPorts:
         # active_embargo defaults to None — no explicit assignment needed
         bt_scenario.seed(actor, report, case)
         result = bt_scenario.run(
-            EnsureEmbargoExists(report_id=REPORT_ID),
+            with_act_keys(EnsureEmbargoExists(), {REPORT_KEY: REPORT_ID}),
             actor_id=ACTOR_ID,
             case_id=case.id_,
         )
@@ -390,10 +403,11 @@ class TestTransitionRMtoValid:
         link = VultronReportCaseLink(report_id=REPORT_ID, rm_state=RM.RECEIVED)
         bt_scenario.seed(actor, report, offer, participant, case, link)
         result = bt_scenario.run(
-            TransitionRMtoValid(
-                report_id=REPORT_ID,
-                offer_id=OFFER_ID,
-                sender_actor_id=ACTOR_ID,
+            with_act_keys(
+                TransitionRMtoValid(
+                    offer_id=OFFER_ID, sender_actor_id=ACTOR_ID
+                ),
+                {REPORT_KEY: REPORT_ID},
             ),
             actor_id=ACTOR_ID,
             case_id=case.id_,

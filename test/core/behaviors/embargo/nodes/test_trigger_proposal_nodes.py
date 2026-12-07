@@ -23,6 +23,8 @@ from test.core.behaviors.embargo.nodes.conftest import (
     setup_blackboard,
 )
 from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
+from vultron.core.behaviors.act_key_scope import with_act_keys
+from vultron.core.behaviors.act_keys import CASE_ID, EMBARGO_ID, INVITE_ID
 from vultron.core.behaviors.embargo.nodes import (
     COMMITTED_ACTIVITY_KEY,
     IndexOwnEmbargoProposalNode,
@@ -54,7 +56,9 @@ def _tick(node: py_trees.behaviour.Behaviour) -> py_trees.common.Status:
 @pytest.mark.parametrize(
     "em_state", [EM.NONE, EM.PROPOSED, EM.ACTIVE, EM.REVISE]
 )
-def test_proposal_state_guard_admits_every_state_but_exited(em_state: EM):
+def test_proposal_state_guard_admits_every_state_but_exited(
+    em_state: EM,
+) -> None:
     _dl, case_id = _store_with_case(f"admit-{em_state.name}", em_state)
     result_out: dict[str, object] = {}
 
@@ -69,7 +73,7 @@ def test_proposal_state_guard_admits_every_state_but_exited(em_state: EM):
 
 
 @pytest.mark.spec("EP-09-001")
-def test_proposal_state_guard_refuses_exited_with_an_error():
+def test_proposal_state_guard_refuses_exited_with_an_error() -> None:
     _dl, case_id = _store_with_case("refuse-exited", EM.EXITED)
     result_out: dict[str, object] = {}
 
@@ -84,15 +88,16 @@ def test_proposal_state_guard_refuses_exited_with_an_error():
 
 
 @pytest.mark.spec("ID-04-005")
-def test_index_own_proposal_records_the_committed_proposal():
+def test_index_own_proposal_records_the_committed_proposal() -> None:
     dl, case_id = _store_with_case("index-own", EM.PROPOSED)
     embargo_id = f"{case_id}/embargo_events/e2"
     proposal_id = f"{case_id}/proposals/p2"
     result_out: dict[str, object] = {COMMITTED_ACTIVITY_KEY: proposal_id}
 
     status = _tick(
-        IndexOwnEmbargoProposalNode(
-            case_id=case_id, embargo_id=embargo_id, result_out=result_out
+        with_act_keys(
+            IndexOwnEmbargoProposalNode(result_out=result_out),
+            {CASE_ID: case_id, EMBARGO_ID: embargo_id},
         )
     )
 
@@ -102,13 +107,12 @@ def test_index_own_proposal_records_the_committed_proposal():
     assert case.pending_embargo_proposal_index[embargo_id] == proposal_id
 
 
-def test_index_own_proposal_raises_without_a_committed_proposal():
+def test_index_own_proposal_raises_without_a_committed_proposal() -> None:
     """A missing id is a fault in the tree, not a refusal (BT-14-001)."""
     _dl, case_id = _store_with_case("index-missing", EM.PROPOSED)
-    node = IndexOwnEmbargoProposalNode(
-        case_id=case_id,
-        embargo_id=f"{case_id}/embargo_events/e2",
-        result_out={},
+    node = with_act_keys(
+        IndexOwnEmbargoProposalNode(result_out={}),
+        {CASE_ID: case_id, EMBARGO_ID: f"{case_id}/embargo_events/e2"},
     )
     bt = py_trees.trees.BehaviourTree(root=node)
     bt.setup()
@@ -118,7 +122,7 @@ def test_index_own_proposal_raises_without_a_committed_proposal():
 
 
 @pytest.mark.spec("ID-04-005")
-def test_index_received_proposal_records_the_invite():
+def test_index_received_proposal_records_the_invite() -> None:
     from vultron.core.behaviors.embargo.nodes import (
         IndexReceivedEmbargoProposalNode,
     )
@@ -128,8 +132,9 @@ def test_index_received_proposal_records_the_invite():
     invite_id = f"{case_id}/invites/i3"
 
     status = _tick(
-        IndexReceivedEmbargoProposalNode(
-            case_id=case_id, embargo_id=embargo_id, invite_id=invite_id
+        with_act_keys(
+            IndexReceivedEmbargoProposalNode(),
+            {CASE_ID: case_id, EMBARGO_ID: embargo_id, INVITE_ID: invite_id},
         )
     )
 
@@ -139,7 +144,7 @@ def test_index_received_proposal_records_the_invite():
     assert case.pending_embargo_proposal_index[embargo_id] == invite_id
 
 
-def test_index_received_proposal_tolerates_a_case_not_held():
+def test_index_received_proposal_tolerates_a_case_not_held() -> None:
     """A partial replica keeps the Invite and indexes nothing (ADR-0087)."""
     from vultron.core.behaviors.embargo.nodes import (
         IndexReceivedEmbargoProposalNode,
@@ -147,17 +152,22 @@ def test_index_received_proposal_tolerates_a_case_not_held():
 
     _store_with_case("index-recv-none", EM.PROPOSED)
     status = _tick(
-        IndexReceivedEmbargoProposalNode(
-            case_id="https://example.org/cases/not-held",
-            embargo_id="urn:e",
-            invite_id="urn:i",
+        with_act_keys(
+            IndexReceivedEmbargoProposalNode(),
+            {
+                CASE_ID: "https://example.org/cases/not-held",
+                EMBARGO_ID: "urn:e",
+                INVITE_ID: "urn:i",
+            },
         )
     )
     assert status == py_trees.common.Status.SUCCESS
 
 
 @pytest.mark.spec("EP-08-003")
-def test_index_received_proposal_succeeds_without_indexing_a_decided_one():
+def test_index_received_proposal_succeeds_without_indexing_a_decided_one() -> (
+    None
+):
     """An Invite for a decided proposal is stored, its proposal not indexed."""
     from test.support.embargo_register import activate
     from vultron.core.behaviors.embargo.nodes import (
@@ -170,11 +180,18 @@ def test_index_received_proposal_succeeds_without_indexing_a_decided_one():
     assert case is not None
     activate(case, embargo_id)
     dl.save(case)
-    node = IndexReceivedEmbargoProposalNode(
-        case_id=case_id, embargo_id=embargo_id, invite_id="urn:late-invite"
-    )
+    node = IndexReceivedEmbargoProposalNode()
 
-    status = _tick(node)
+    status = _tick(
+        with_act_keys(
+            node,
+            {
+                CASE_ID: case_id,
+                EMBARGO_ID: embargo_id,
+                INVITE_ID: "urn:late-invite",
+            },
+        )
+    )
 
     assert status == py_trees.common.Status.SUCCESS
     assert "not indexed" in (node.feedback_message or "")

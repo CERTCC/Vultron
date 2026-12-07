@@ -93,7 +93,7 @@ class AcrossVendors(BaseModel):
             )
         return self
 
-    @computed_field  # type: ignore[prop-decorator]
+    @computed_field
     @property
     def spread(self) -> Fraction:
         """The highest score minus the lowest: zero when every vendor ties."""
@@ -157,19 +157,19 @@ class CaseScoreSummary(BaseModel):
             return None
         return AcrossVendors.of(read(t) for t in totals if t is not None)
 
-    @computed_field  # type: ignore[prop-decorator]
+    @computed_field
     @property
     def expected(self) -> AcrossVendors | None:
         """The vendors' expected totals across the case."""
         return self._across(lambda total: total.expected)
 
-    @computed_field  # type: ignore[prop-decorator]
+    @computed_field
     @property
     def best(self) -> AcrossVendors | None:
         """The vendors' best totals across the case."""
         return self._across(lambda total: total.best)
 
-    @computed_field  # type: ignore[prop-decorator]
+    @computed_field
     @property
     def worst(self) -> AcrossVendors | None:
         """The vendors' worst totals across the case."""

@@ -44,6 +44,7 @@ from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.config.app import config_override
 from vultron.core.behaviors import act_keys
 from vultron.core.behaviors.act_key_scope import with_act_keys
+from vultron.core.behaviors.bridge import BTBridge, BTExecutionResult
 from vultron.core.behaviors.sync.nodes import CreateLogEntryNode
 from vultron.core.behaviors.sync.nodes.chain import _to_persistable_entry
 from vultron.core.models.case import VulnerabilityCase
@@ -72,7 +73,7 @@ def _note_snapshot(actor_id: str, published: datetime) -> dict[str, object]:
 
 
 @pytest.fixture
-def datalayer():
+def datalayer() -> SqliteDataLayer:
     """Owner-scoped store, shadowing the package fixture.
 
     These trees execute as ``OWNER_ACTOR_ID``, and ``BTBridge._store_for_actor``
@@ -86,7 +87,7 @@ def datalayer():
 
 
 @pytest.fixture
-def timed_case(datalayer):
+def timed_case(datalayer: SqliteDataLayer) -> VulnerabilityCase:
     """A stored case whose ``published`` is a known hour in the past."""
     case = make(
         VulnerabilityCase,
@@ -99,7 +100,10 @@ def timed_case(datalayer):
 
 
 def _persist_prior_entry(
-    datalayer, actor_id: str, published: datetime, log_index: int = 0
+    datalayer: SqliteDataLayer,
+    actor_id: str,
+    published: datetime,
+    log_index: int = 0,
 ) -> None:
     """Store one recorded entry so the node has a per-actor predecessor."""
     entry = _to_persistable_entry(
@@ -117,11 +121,11 @@ def _persist_prior_entry(
 
 
 def _run(
-    bridge,
+    bridge: BTBridge,
     snapshot: dict[str, object],
     tail_index: int = -1,
     at: datetime | None = None,
-):
+) -> BTExecutionResult:
     return run_tree(
         bridge,
         tree=with_act_keys(
@@ -144,8 +148,8 @@ def _run(
 
 @pytest.mark.spec("CLP-14-013")
 def test_create_log_entry_node_rejects_payload_published_before_case_created(
-    bridge, timed_case
-):
+    bridge: BTBridge, timed_case: VulnerabilityCase
+) -> None:
     """An assertion stamped before the case existed is a CLP-14-013 violation."""
     result = _run(
         bridge,
@@ -160,8 +164,8 @@ def test_create_log_entry_node_rejects_payload_published_before_case_created(
 
 @pytest.mark.spec("CLP-14-013")
 def test_create_log_entry_node_tolerates_small_skew_before_case_created(
-    bridge, timed_case
-):
+    bridge: BTBridge, timed_case: VulnerabilityCase
+) -> None:
     """Clock skew within tolerance is not a violation (ADR-0079 option C)."""
     result = _run(
         bridge,
@@ -176,8 +180,11 @@ def test_create_log_entry_node_tolerates_small_skew_before_case_created(
 @pytest.mark.spec("CLP-15-003")
 @pytest.mark.spec("CLP-15-005")
 def test_create_log_entry_node_records_same_actor_timestamp_regression(
-    bridge, datalayer, timed_case, caplog
-):
+    bridge: BTBridge,
+    datalayer: SqliteDataLayer,
+    timed_case: VulnerabilityCase,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
     """A claimed-timestamp regression is recorded and reported, never refused.
 
     CLP-15-003 binds the *participant*, and CLP-15-005 forbids the CaseActor
@@ -222,8 +229,11 @@ def test_create_log_entry_node_records_same_actor_timestamp_regression(
 
 @pytest.mark.spec("CLP-15-003")
 def test_create_log_entry_node_logs_info_within_skew_tolerance(
-    bridge, datalayer, timed_case, caplog
-):
+    bridge: BTBridge,
+    datalayer: SqliteDataLayer,
+    timed_case: VulnerabilityCase,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
     """A regression inside the skew budget is the milder band, at INFO.
 
     Unsynchronised clocks and reordered delivery produce small regressions as a
@@ -260,8 +270,11 @@ def test_create_log_entry_node_logs_info_within_skew_tolerance(
 
 @pytest.mark.spec("CLP-15-003")
 def test_create_log_entry_node_silent_when_timestamps_do_not_regress(
-    bridge, datalayer, timed_case, caplog
-):
+    bridge: BTBridge,
+    datalayer: SqliteDataLayer,
+    timed_case: VulnerabilityCase,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
     """No report at all when the actor's claimed times are non-decreasing.
 
     Guards the two tests above against vacuity: they would still pass if the
@@ -291,8 +304,8 @@ def test_create_log_entry_node_silent_when_timestamps_do_not_regress(
 
 @pytest.mark.spec("CLP-15-003")
 def test_create_log_entry_node_accepts_cross_actor_clock_skew(
-    bridge, datalayer, timed_case
-):
+    bridge: BTBridge, datalayer: SqliteDataLayer, timed_case: VulnerabilityCase
+) -> None:
     """Monotonicity is per participant — never across participants.
 
     ADR-0079 rejected wall-clock ordering (option C) precisely because two
@@ -316,8 +329,8 @@ def test_create_log_entry_node_accepts_cross_actor_clock_skew(
 
 @pytest.mark.spec("CLP-15-003")
 def test_create_log_entry_node_accepts_redelivery_of_earlier_assertion(
-    bridge, datalayer, timed_case
-):
+    bridge: BTBridge, datalayer: SqliteDataLayer, timed_case: VulnerabilityCase
+) -> None:
     """A retry is a duplicate, not a regression (ADR-0037).
 
     Out-of-order and retried delivery is designed for.  If the ordering check
@@ -349,8 +362,8 @@ def test_create_log_entry_node_accepts_redelivery_of_earlier_assertion(
 
 @pytest.mark.spec("CLP-07-011")
 def test_create_log_entry_node_rejects_snapshot_without_published(
-    bridge, timed_case
-):
+    bridge: BTBridge, timed_case: VulnerabilityCase
+) -> None:
     """A snapshot missing ``published`` is not a verbatim AS2 activity."""
     snapshot = _note_snapshot(PARTICIPANT_ACTOR_ID, CASE_CREATED)
     del snapshot["published"]
@@ -363,8 +376,8 @@ def test_create_log_entry_node_rejects_snapshot_without_published(
 
 @pytest.mark.spec("CLP-14-007")
 def test_create_log_entry_node_rejects_far_future_payload_published(
-    bridge, timed_case
-):
+    bridge: BTBridge, timed_case: VulnerabilityCase
+) -> None:
     """A claimed timestamp far ahead of the CaseActor's clock is rejected."""
     result = _run(
         bridge,
@@ -385,8 +398,11 @@ def test_create_log_entry_node_rejects_far_future_payload_published(
     ],
 )
 def test_create_log_entry_node_judges_the_future_ceiling_at_the_acts_instant(
-    bridge, timed_case, act_offset: timedelta, refused: bool
-):
+    bridge: BTBridge,
+    timed_case: VulnerabilityCase,
+    act_offset: timedelta,
+    refused: bool,
+) -> None:
     """The ceiling is measured from the act's instant, not a clock read.
 
     The claim is in the past by the wall clock either way, so only the act's
@@ -409,8 +425,8 @@ def test_create_log_entry_node_judges_the_future_ceiling_at_the_acts_instant(
 
 @pytest.mark.spec("CLP-14-009")
 def test_create_log_entry_node_honours_configured_skew_tolerance(
-    bridge, timed_case
-):
+    bridge: BTBridge, timed_case: VulnerabilityCase
+) -> None:
     """CLP-14-009: the deployment can widen the clock-skew tolerance.
 
     The same snapshot that trips CLP-14-013 at the default tolerance is
@@ -439,7 +455,7 @@ OLD_CASE_CREATED = datetime.now(tz=UTC) - timedelta(days=365)
 
 
 @pytest.fixture
-def old_case(datalayer):
+def old_case(datalayer: SqliteDataLayer) -> VulnerabilityCase:
     """A stored case created a year ago, so stale claims clear CLP-14-013."""
     case = make(
         VulnerabilityCase,
@@ -453,8 +469,8 @@ def old_case(datalayer):
 
 @pytest.mark.spec("CLP-14-008")
 def test_create_log_entry_node_rejects_stale_payload_published(
-    bridge, old_case
-):
+    bridge: BTBridge, old_case: VulnerabilityCase
+) -> None:
     """A claimed timestamp older than the staleness window is refused.
 
     CLP-14-008 is a replay defence, so unlike CLP-15-003 this one does refuse:
@@ -476,8 +492,8 @@ def test_create_log_entry_node_rejects_stale_payload_published(
 @pytest.mark.spec("OX-06-002")
 @pytest.mark.spec("CLP-14-008")
 def test_create_log_entry_node_reuses_a_recorded_entry_past_the_staleness_window(
-    bridge, datalayer, old_case
-):
+    bridge: BTBridge, datalayer: SqliteDataLayer, old_case: VulnerabilityCase
+) -> None:
     """An act already recorded is reused, however old its claimed time.
 
     A retry that rebuilds an activity under its first id carries the first
@@ -515,8 +531,8 @@ def test_create_log_entry_node_reuses_a_recorded_entry_past_the_staleness_window
 
 @pytest.mark.spec("CLP-14-009")
 def test_create_log_entry_node_honours_configured_staleness_window(
-    bridge, old_case
-):
+    bridge: BTBridge, old_case: VulnerabilityCase
+) -> None:
     """CLP-14-009: the deployment can widen the staleness window.
 
     Asserts the override binds *and* changes the outcome — the same snapshot
@@ -537,8 +553,8 @@ def test_create_log_entry_node_honours_configured_staleness_window(
 
 @pytest.mark.spec("CLP-14-009")
 def test_create_log_entry_node_honours_configured_future_tolerance(
-    bridge, old_case
-):
+    bridge: BTBridge, old_case: VulnerabilityCase
+) -> None:
     """CLP-14-009: the deployment can widen the CLP-14-007 future ceiling."""
     snapshot = _note_snapshot(
         PARTICIPANT_ACTOR_ID,

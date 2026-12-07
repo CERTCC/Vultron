@@ -64,7 +64,7 @@ class TestOpenCoordinatedCast:
     ``coordinated_story.cast``, the only module that names it.
     """
 
-    def test_the_reset_covers_every_container(self):
+    def test_the_reset_covers_every_container(self) -> None:
         reporter_client = mock_client()
         coordinator_client = mock_client()
         vendor_client = mock_client()
@@ -115,7 +115,9 @@ class TestOpenCoordinatedCast:
         assert state.client(REPORTER) is reporter_client
         assert state.case_actor_client is case_actor_client
 
-    def test_a_character_actors_container_is_reset_but_not_seeded(self):
+    def test_a_character_actors_container_is_reset_but_not_seeded(
+        self,
+    ) -> None:
         """An unseated container is wiped here and seeded later (#5532).
 
         A run starts from a clean baseline on every container it will touch
@@ -168,7 +170,9 @@ class TestOpenCoordinatedCast:
         assert state.container(JOINER).client is joiner_client
         assert state.container(JOINER).actor_id == "urn:test:joiner"
 
-    def test_a_failed_seeding_leaves_no_cast_to_tell_the_story_with(self):
+    def test_a_failed_seeding_leaves_no_cast_to_tell_the_story_with(
+        self,
+    ) -> None:
         """The failure is recorded by demo_step; the story stops here."""
         with (
             patch.object(story_cast, "reset_datalayer"),
@@ -196,7 +200,7 @@ class TestCoordinatedSeats:
     """The three seats the shared opening hands ``open_story_cast``."""
 
     @pytest.mark.spec("DEMOMA-17-001")
-    def test_the_seats_are_in_the_seeders_return_order(self):
+    def test_the_seats_are_in_the_seeders_return_order(self) -> None:
         """Seat order is ``seed_containers_rcv``'s return order.
 
         ``open_story_cast`` zips the seats with what the seeder returned, so
@@ -232,7 +236,9 @@ class TestCoordinatedSeats:
             f"urn:test:{name}" for name in CAST
         ]
 
-    def test_an_undeclared_actor_id_leaves_the_container_to_derive_one(self):
+    def test_an_undeclared_actor_id_leaves_the_container_to_derive_one(
+        self,
+    ) -> None:
         """A run given no deterministic id passes none on (``CastSeat``)."""
         seats = coordinated_seats(
             reporter_client=mock_client(),

@@ -3,8 +3,8 @@ description: >
   Crosswalks of the Vultron Protocol against the International Organization
   for Standardization (ISO) standards on vulnerability handling and
   disclosure, against Stakeholder-Specific Vulnerability Categorization
-  (SSVC), and against the Common Security Advisory Framework (CSAF) 2.1
-  draft, each routed to the explanation that covers it and to the
+  (SSVC), and against the Common Security Advisory Framework (CSAF) 2.1,
+  each routed to the explanation that covers it and to the
   specification section that governs it.
 stakeholder_type: [cvd-practitioner]
 level: 200
@@ -30,11 +30,11 @@ The CSAF 2.1 crosswalk maps concepts instead of clauses, because CSAF is a docum
 - [ISO 29147](iso_29147_2018.md) — Clause-by-clause mapping of ISO/IEC 29147:2018 vulnerability disclosure to the Vultron Protocol's states, messages, and specification sections.
 - [ISO 5895](iso_5895_2022.md) — Clause-by-clause mapping of ISO/IEC TR 5895:2022 multi-party coordinated vulnerability disclosure to the Vultron Protocol's states, messages, and specification sections.
 - **CSAF 2.1 Crosswalk**
-    - [CSAF 2.1 and Vultron](../csaf_crosswalk/overview.md) — How the Common Security Advisory Framework (CSAF) 2.1 draft relates to a Vultron case, and a summary of where the two models are the same, close, or different.
-    - [Proposals](../csaf_crosswalk/proposals.md) — Changes that the Common Security Advisory Framework (CSAF) 2.1 draft and the Vultron Protocol could make, each with its reason and its cost if nothing changes.
-    - [Conclusions](../csaf_crosswalk/conclusion.md) — What the comparison of the Common Security Advisory Framework (CSAF) 2.1 draft with Vultron shows, and the follow-up work it opens on each side.
-    - [Concept Mapping](../csaf_crosswalk/concept_mapping.md) — Each Vultron concept with its counterpart in the Common Security Advisory Framework (CSAF) 2.1 draft, the granularity of the match, and the type of mapping in each direction.
-    - [Coverage Differences](../csaf_crosswalk/coverage.md) — Concepts that Vultron has and the Common Security Advisory Framework (CSAF) 2.1 draft does not, and concepts that CSAF has and Vultron does not.
+    - [CSAF 2.1 and Vultron](../csaf_crosswalk/overview.md) — How the Common Security Advisory Framework (CSAF) 2.1 relates to a Vultron case, and a summary of where the two models are the same, close, or different.
+    - [Proposals](../csaf_crosswalk/proposals.md) — Changes that the Common Security Advisory Framework (CSAF) 2.1 and the Vultron Protocol could make, each with its reason and its cost if nothing changes.
+    - [Conclusions](../csaf_crosswalk/conclusion.md) — What the comparison of the Common Security Advisory Framework (CSAF) 2.1 with Vultron shows, and the follow-up work it opens on each side.
+    - [Concept Mapping](../csaf_crosswalk/concept_mapping.md) — Each Vultron concept with its counterpart in the Common Security Advisory Framework (CSAF) 2.1, the granularity of the match, and the type of mapping in each direction.
+    - [Coverage Differences](../csaf_crosswalk/coverage.md) — Concepts that Vultron has and the Common Security Advisory Framework (CSAF) 2.1 does not, and concepts that CSAF has and Vultron does not.
 - [SSVC Crosswalk](../ssvc_crosswalk.md) — A crosswalk of the Vultron Protocol against Stakeholder-Specific Vulnerability Categorization (SSVC).
 - [VINCE Field Mapping](../vince_crosswalk.md) — How each field the VINCE API serves maps onto a Vultron case ledger: its Vultron counterpart, the type of mapping, the time it takes, and what VINCE never exposes.
 <!-- markdownlint-enable MD007 -->

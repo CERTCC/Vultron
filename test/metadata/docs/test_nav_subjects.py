@@ -58,12 +58,14 @@ def _failures(root: Path) -> tuple[MetadataLoadError, ...]:
 
 @pytest.mark.spec("DF-11-020")
 class TestSections:
-    def test_separated_nav_passes(self, tmp_path):
+    def test_separated_nav_passes(self, tmp_path: Path) -> None:
         result = check_nav_subjects(_repo(tmp_path, _NAV, _PAGES))
 
         assert (result.sections, result.pages) == (4, 7)
 
-    def test_neutral_pages_sit_beside_either_subject(self, tmp_path):
+    def test_neutral_pages_sit_beside_either_subject(
+        self, tmp_path: Path
+    ) -> None:
         nav = [
             {"Mixed": ["notes.md", "spec/a.md"]},
             {"M2": ["notes.md", "impl/x.md"]},
@@ -71,7 +73,9 @@ class TestSections:
 
         assert check_nav_subjects(_repo(tmp_path, nav, _PAGES)).sections == 2
 
-    def test_implementation_page_in_a_protocol_section_fails(self, tmp_path):
+    def test_implementation_page_in_a_protocol_section_fails(
+        self, tmp_path: Path
+    ) -> None:
         nav = [{"Protocol": ["spec/a.md", "spec/b.md", "impl/x.md"]}]
 
         [failure] = _failures(_repo(tmp_path, nav, _PAGES))
@@ -83,7 +87,7 @@ class TestSections:
         assert "beside 2 protocol page(s) (first: docs/spec/a.md)" in message
         assert "DF-11-020" in message
 
-    def test_a_tie_names_both_subjects(self, tmp_path):
+    def test_a_tie_names_both_subjects(self, tmp_path: Path) -> None:
         nav = [{"Mixed": ["spec/a.md", "impl/x.md"]}]
 
         [failure] = _failures(_repo(tmp_path, nav, _PAGES))
@@ -94,8 +98,8 @@ class TestSections:
         )
 
     def test_every_section_holding_both_is_reported_innermost_first(
-        self, tmp_path
-    ):
+        self, tmp_path: Path
+    ) -> None:
         nav = [
             {
                 "Protocol": [
@@ -113,8 +117,8 @@ class TestSections:
         ]
 
     def test_a_mix_across_subgroups_is_reported_at_their_parent(
-        self, tmp_path
-    ):
+        self, tmp_path: Path
+    ) -> None:
         nav = [
             {
                 "Tab": [
@@ -128,7 +132,7 @@ class TestSections:
 
         assert "'Tab'" in str(failure)
 
-    def test_every_mixing_section_is_reported(self, tmp_path):
+    def test_every_mixing_section_is_reported(self, tmp_path: Path) -> None:
         nav = [
             {"One": ["spec/a.md", "impl/x.md"]},
             {"Two": ["spec/b.md", "impl/y.md"]},
@@ -136,7 +140,9 @@ class TestSections:
 
         assert len(_failures(_repo(tmp_path, nav, _PAGES))) == 2
 
-    def test_a_page_without_a_valid_subject_counts_as_neither(self, tmp_path):
+    def test_a_page_without_a_valid_subject_counts_as_neither(
+        self, tmp_path: Path
+    ) -> None:
         """``docs-frontmatter`` reports it; one fault, one tool."""
         pages = {**_PAGES, "bare.md": None, "odd.md": "protocolish"}
         nav = [
@@ -147,8 +153,8 @@ class TestSections:
         assert check_nav_subjects(_repo(tmp_path, nav, pages)).pages == 4
 
     def test_unparsable_frontmatter_is_read_once_and_left_to_docs_frontmatter(
-        self, tmp_path
-    ):
+        self, tmp_path: Path
+    ) -> None:
         root = _repo(tmp_path, [{"P": ["spec/a.md", "bad.md"]}], _PAGES)
         (root / "docs/bad.md").write_text("---\ntitle: a: b\n---\n# T\n")
         nav = [{"P": ["spec/a.md", "bad.md"]}, {"Q": ["bad.md", "spec/b.md"]}]
@@ -159,15 +165,15 @@ class TestSections:
         assert result.pages == 3
 
     def test_every_page_missing_reports_them_with_the_empty_set(
-        self, tmp_path
-    ):
+        self, tmp_path: Path
+    ) -> None:
         root = _repo(tmp_path, [{"P": ["gone.md"]}], {})
 
         locations = sorted(str(f.location) for f in _failures(root))
 
         assert locations == ["docs/gone.md", "mkdocs.yml"]
 
-    def test_a_missing_nav_page_is_reported(self, tmp_path):
+    def test_a_missing_nav_page_is_reported(self, tmp_path: Path) -> None:
         nav = [{"P": ["spec/a.md", "spec/gone.md"]}, {"Q": ["spec/gone.md"]}]
 
         [failure] = _failures(_repo(tmp_path, nav, _PAGES))
@@ -175,14 +181,14 @@ class TestSections:
         assert failure.path == "docs/spec/gone.md"
         assert "does not exist" in str(failure)
 
-    def test_an_unreadable_nav_item_is_reported(self, tmp_path):
+    def test_an_unreadable_nav_item_is_reported(self, tmp_path: Path) -> None:
         nav = [{"P": ["spec/a.md", {"a": "x.md", "b": "y.md"}]}]
 
         [failure] = _failures(_repo(tmp_path, nav, _PAGES))
 
         assert "cannot read" in str(failure)
 
-    def test_a_top_level_page_is_in_no_section(self, tmp_path):
+    def test_a_top_level_page_is_in_no_section(self, tmp_path: Path) -> None:
         nav = ["spec/a.md", "impl/x.md", {"Home": ["index.md"]}]
 
         result = check_nav_subjects(_repo(tmp_path, nav, _PAGES))
@@ -192,15 +198,15 @@ class TestSections:
 
 @pytest.mark.spec("DF-09-009")
 class TestEmptyTargetSet:
-    def test_no_nav_fails(self, tmp_path):
+    def test_no_nav_fails(self, tmp_path: Path) -> None:
         with pytest.raises(MetadataLoadError, match="empty target set"):
             check_nav_subjects(_repo(tmp_path, None, {}))
 
-    def test_nav_with_no_section_fails(self, tmp_path):
+    def test_nav_with_no_section_fails(self, tmp_path: Path) -> None:
         with pytest.raises(MetadataLoadError, match="no sections"):
             check_nav_subjects(_repo(tmp_path, ["index.md"], _PAGES))
 
-    def test_sections_with_no_page_fail(self, tmp_path):
+    def test_sections_with_no_page_fail(self, tmp_path: Path) -> None:
         nav = [{"Links": ["https://example.org/"]}]
 
         with pytest.raises(MetadataLoadError, match="no pages"):
@@ -208,8 +214,10 @@ class TestEmptyTargetSet:
 
 
 def test_cli_reports_failures_without_a_traceback(
-    tmp_path, monkeypatch, capsys
-):
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
     root = _repo(tmp_path, [{"M": ["spec/a.md", "impl/x.md"]}], _PAGES)
     monkeypatch.setattr(nav_subjects, "_find_repo_root", lambda: root)
 
@@ -222,7 +230,11 @@ def test_cli_reports_failures_without_a_traceback(
     assert "'M'" in err
 
 
-def test_cli_summarizes_a_passing_nav(tmp_path, monkeypatch, capsys):
+def test_cli_summarizes_a_passing_nav(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
     root = _repo(tmp_path, _NAV, _PAGES)
     monkeypatch.setattr(nav_subjects, "_find_repo_root", lambda: root)
 
@@ -235,7 +247,7 @@ def test_cli_summarizes_a_passing_nav(tmp_path, monkeypatch, capsys):
 
 
 @pytest.mark.spec("DF-11-020")
-def test_the_committed_nav_passes():
+def test_the_committed_nav_passes() -> None:
     """The gate CI enforces, independent of whether the hook ran locally."""
     result = check_nav_subjects()
 
@@ -255,7 +267,7 @@ def test_the_committed_nav_passes():
         "vultron/metadata/file_loading.py",
     ],
 )
-def test_pre_commit_hook_runs_on_every_input(changed):
+def test_pre_commit_hook_runs_on_every_input(changed: str) -> None:
     config = yaml.safe_load(
         (repo_root() / ".pre-commit-config.yaml").read_text(encoding="utf-8")
     )

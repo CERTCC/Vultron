@@ -49,7 +49,7 @@ class LoadParticipantNode(DataLayerActionWithPorts):
     Returns FAILURE if participant not found or is not a participant model.
     """
 
-    def __init__(self, participant_id: str, name: str | None = None):
+    def __init__(self, participant_id: str, name: str | None = None) -> None:
         super().__init__(name=name or self.__class__.__name__)
         self.participant_id = participant_id
 
@@ -110,7 +110,7 @@ class ResolveAndPersistStatusObjectNode(
         status_id: str,
         status_obj_fallback: PersistableModel | None,
         name: str | None = None,
-    ):
+    ) -> None:
         super().__init__(name=name or self.__class__.__name__)
         self.status_id = status_id
         self.status_obj_fallback = status_obj_fallback
@@ -176,7 +176,7 @@ class AppendStatusAndSaveParticipantNode(
 
     def __init__(
         self, status_id: str, participant_id: str, name: str | None = None
-    ):
+    ) -> None:
         super().__init__(name=name or self.__class__.__name__)
         self.status_id = status_id
         self.participant_id = participant_id

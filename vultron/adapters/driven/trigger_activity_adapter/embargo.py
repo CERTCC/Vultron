@@ -29,7 +29,6 @@ from vultron.errors import VultronNotFoundError, VultronValidationError
 from vultron.primitives import same_actor_id
 from vultron.wire.as2.factories import (
     activate_embargo_activity,
-    announce_embargo_activity,
     em_accept_embargo_activity,
     em_propose_embargo_activity,
     em_reject_embargo_activity,
@@ -398,29 +397,6 @@ class _EmbargoMixin:
         return is_sealed(self._dl, _accept_id(actor, proposal_id)) or (
             is_sealed(self._dl, _reject_id(actor, proposal_id))
         )
-
-    def announce_embargo(
-        self,
-        embargo_id: str,
-        case_id: str,
-        actor: str,
-        to: list[str] | None = None,
-        attributed_to: str | None = None,
-        *,
-        at: datetime,
-        in_reply_to: str | None,
-    ) -> tuple[str, str]:
-        """Create and persist an ``Announce(EmbargoEvent)`` activity."""
-        embargo = _to_wire(self._dl.read(embargo_id), as_EmbargoEvent)
-        activity = announce_embargo_activity(
-            embargo=embargo,
-            context=case_id,
-            actor=actor,
-            to=to,
-            **_delegation(attributed_to, in_reply_to),
-            at=at,
-        )
-        return _create_and_seal(self._dl, activity, "announce_embargo")
 
     def terminate_embargo(
         self,

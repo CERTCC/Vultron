@@ -34,7 +34,7 @@ _PRODUCT = f"{_CASE}/participants/vendor/products/1"
 
 
 @pytest.mark.spec("CM-36-007")
-def test_an_update_body_passes_on_only_the_fields_it_sets():
+def test_an_update_body_passes_on_only_the_fields_it_sets() -> None:
     body = OfferProductUpdateRequest.model_validate(
         {
             "case_id": _CASE,

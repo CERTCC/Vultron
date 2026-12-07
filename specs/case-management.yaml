@@ -657,7 +657,7 @@ groups:
       register, so the derived EM state advances.
     adr:
     - ADR-0108
-    - ADR-0122
+    - ADR-0212
     stories:
     - story_2026_087
     - story_2022_023
@@ -1152,7 +1152,7 @@ groups:
     - rel_type: uses_definition
       spec_id: CM-10-004
     adr:
-    - ADR-0114
+    - ADR-0213
     stories:
     - story_2022_043
     - story_2022_098
@@ -1226,7 +1226,7 @@ groups:
     - rel_type: uses_definition
       spec_id: CM-10-004
     adr:
-    - ADR-0114
+    - ADR-0213
     stories:
     - story_2022_041
     - story_2022_083
@@ -1345,7 +1345,7 @@ groups:
     scope:
     - production
     adr:
-    - ADR-0114
+    - ADR-0213
     stories:
     - story_2022_033
     - story_2022_024
@@ -1381,7 +1381,7 @@ groups:
     - rel_type: uses_definition
       spec_id: CM-11-013
     adr:
-    - ADR-0114
+    - ADR-0213
 - id: CM-10
   title: Per-Participant Embargo Acceptance
   specs:
@@ -1413,7 +1413,7 @@ groups:
       spec_id: CM-18-001
     adr:
     - ADR-0093
-    - ADR-0122
+    - ADR-0212
     stories:
     - story_2026_001
     - story_2022_023
@@ -1477,9 +1477,8 @@ groups:
     - rel_type: uses_definition
       spec_id: CM-31-001
     adr:
-    - ADR-0114
-    - ADR-0116
-    - ADR-0122
+    - ADR-0212
+    - ADR-0213
     stories:
     - story_2022_023
     - story_2022_025
@@ -1552,7 +1551,7 @@ groups:
       caught up at that point too. The trigger is the active check itself, not any one message
       (ADR-0116).
     adr:
-    - ADR-0116
+    - ADR-0213
     verification: >-
       A received-side test confirms that when a participant accepts the active embargo,
       the CASE_MANAGER's outbox holds an `Add(CaseLedgerEntry)` addressed to it for each
@@ -1591,8 +1590,7 @@ groups:
     - rel_type: implements
       spec_id: CM-10-004
     adr:
-    - ADR-0114
-    - ADR-0116
+    - ADR-0213
     see_also:
     - spec_id: CM-31-009
       reason: 'scope boundary: the notice is not case content'
@@ -1617,7 +1615,7 @@ groups:
     - rel_type: extends
       spec_id: CM-10-007
     adr:
-    - ADR-0114
+    - ADR-0213
     see_also:
     - spec_id: CM-31-013
       reason: 'context for the reader'
@@ -1627,7 +1625,7 @@ groups:
     How an actor goes from invited to participating: the stub Invite creates an
     inert participant record, the participant's reply to it decides whether it
     joins, and a joined participant judges the case by replying to a full-case
-    Invite (ADR-0114, ADR-0121; notes/case-joining.md).
+    Invite (ADR-0213, ADR-0121; notes/case-joining.md).
   specs:
   - id: CM-11-001
     priority: MUST
@@ -1660,7 +1658,7 @@ groups:
     - rel_type: extends
       spec_id: BT-10-005
     adr:
-    - ADR-0114
+    - ADR-0213
     - ADR-0121
     stories:
     - story_2022_013
@@ -1750,7 +1748,7 @@ groups:
       the case reference that is the nested Invite's `object`.
     adr:
     - ADR-0205
-    - ADR-0114
+    - ADR-0213
     stories:
     - story_2026_016
   - id: CM-11-006
@@ -1771,7 +1769,7 @@ groups:
     - rel_type: uses_definition
       spec_id: CM-10-004
     adr:
-    - ADR-0114
+    - ADR-0213
     stories:
     - story_2022_052
     - story_2022_061
@@ -1795,7 +1793,7 @@ groups:
     - rel_type: extends
       spec_id: CM-11-006
     adr:
-    - ADR-0114
+    - ADR-0213
     stories:
     - story_2022_052
     - story_2022_061
@@ -1824,7 +1822,7 @@ groups:
     - rel_type: refines
       spec_id: CLP-07-021
     adr:
-    - ADR-0114
+    - ADR-0213
     - ADR-0124
     stories:
     - story_2022_052
@@ -1846,7 +1844,7 @@ groups:
     - rel_type: extends
       spec_id: CM-11-023
     adr:
-    - ADR-0114
+    - ADR-0213
     - ADR-0124
     stories:
     - story_2022_052
@@ -1877,7 +1875,7 @@ groups:
     - rel_type: depends_on
       spec_id: CM-11-024
     adr:
-    - ADR-0114
+    - ADR-0213
     - ADR-0124
     stories:
     - story_2022_052
@@ -1899,7 +1897,7 @@ groups:
       `test/core/use_cases/received/actor/test_case_joining_replies.py` drives the
       stub Reject and checks the participant record.
     adr:
-    - ADR-0114
+    - ADR-0213
     stories:
     - story_2022_052
     - story_2022_006
@@ -1929,7 +1927,7 @@ groups:
     - rel_type: extends
       spec_id: CM-11-007
     adr:
-    - ADR-0114
+    - ADR-0213
     - ADR-0124
     stories:
     - story_2022_052
@@ -1951,7 +1949,7 @@ groups:
     - rel_type: derives_from
       spec_id: CM-11-007
     adr:
-    - ADR-0114
+    - ADR-0213
     stories:
     - story_2022_052
   - id: CM-11-008
@@ -1975,7 +1973,7 @@ groups:
     - rel_type: uses_definition
       spec_id: CM-10-004
     adr:
-    - ADR-0114
+    - ADR-0213
     stories:
     - story_2022_023
     - story_2026_055
@@ -1989,7 +1987,7 @@ groups:
       Any reply is evidence the vendor is aware of the case.
     verification: Tests confirm each stub reply sets a vendor's VF to `V`.
     adr:
-    - ADR-0114
+    - ADR-0213
     - ADR-0121
     stories:
     - story_2022_061
@@ -2262,7 +2260,7 @@ groups:
       `CasePreview` preview.
     adr:
     - ADR-0205
-    - ADR-0114
+    - ADR-0213
     stories:
     - story_2022_052
   - id: CM-11-038
@@ -2287,7 +2285,7 @@ groups:
     - rel_type: depends_on
       spec_id: CM-11-013
     adr:
-    - ADR-0114
+    - ADR-0213
     stories:
     - story_2022_052
   - id: CM-11-014
@@ -2303,7 +2301,7 @@ groups:
       `test/core/use_cases/triggers/test_stub_invite_lifetime.py` finds the stub
       Invite's deadline.
     adr:
-    - ADR-0114
+    - ADR-0213
     stories:
     - story_2022_052
     - story_2022_006
@@ -2325,7 +2323,7 @@ groups:
     - rel_type: extends
       spec_id: CM-11-014
     adr:
-    - ADR-0114
+    - ADR-0213
     stories:
     - story_2022_052
   - id: CM-11-040
@@ -2348,7 +2346,7 @@ groups:
     - rel_type: extends
       spec_id: CM-11-039
     adr:
-    - ADR-0114
+    - ADR-0213
     - ADR-0121
     stories:
     - story_2022_052
@@ -2375,7 +2373,7 @@ groups:
     - rel_type: uses_definition
       spec_id: CM-14-001
     adr:
-    - ADR-0114
+    - ADR-0213
     stories:
     - story_2022_006
   - id: CM-11-015
@@ -2393,7 +2391,7 @@ groups:
       `test/core/use_cases/triggers/test_case_joining_trigger.py` confirms a
       re-invite reuses the existing record with a new deadline.
     adr:
-    - ADR-0114
+    - ADR-0213
     stories:
     - story_2022_052
   - id: CM-11-042
@@ -2415,7 +2413,7 @@ groups:
     - rel_type: extends
       spec_id: CM-11-015
     adr:
-    - ADR-0114
+    - ADR-0213
     stories:
     - story_2022_052
   - id: CM-11-043
@@ -2442,7 +2440,7 @@ groups:
     - rel_type: extends
       spec_id: CM-11-015
     adr:
-    - ADR-0114
+    - ADR-0213
     - ADR-0085
     stories:
     - story_2022_052
@@ -2473,7 +2471,7 @@ groups:
       embargo while a stub Invite is outstanding and find a replacement stub Invite
       with the current terms and a new deadline.
     adr:
-    - ADR-0114
+    - ADR-0213
     stories:
     - story_2026_097
     - story_2022_023
@@ -2496,7 +2494,7 @@ groups:
     - rel_type: extends
       spec_id: CM-11-016
     adr:
-    - ADR-0114
+    - ADR-0213
     stories:
     - story_2026_097
   - id: CM-11-045
@@ -2516,7 +2514,7 @@ groups:
     - rel_type: extends
       spec_id: CM-11-016
     adr:
-    - ADR-0114
+    - ADR-0213
     stories:
     - story_2026_097
   - id: CM-11-046
@@ -2535,7 +2533,7 @@ groups:
     - rel_type: extends
       spec_id: CM-11-016
     adr:
-    - ADR-0114
+    - ADR-0213
     stories:
     - story_2026_097
   - id: CM-11-017
@@ -2613,7 +2611,7 @@ groups:
     - rel_type: supersedes
       spec_id: CM-11-007
     adr:
-    - ADR-0114
+    - ADR-0213
   - id: CM-11-021
     priority: MUST
     kind: protocol
@@ -2641,7 +2639,7 @@ groups:
     - rel_type: supersedes
       spec_id: CM-11-001
     adr:
-    - ADR-0114
+    - ADR-0213
   - id: CM-11-052
     priority: MUST_NOT
     kind: protocol
@@ -2664,7 +2662,7 @@ groups:
     - rel_type: extends
       spec_id: CM-11-021
     adr:
-    - ADR-0114
+    - ADR-0213
     stories:
     - story_2022_052
   - id: CM-11-019
@@ -2682,7 +2680,7 @@ groups:
     stories:
     - story_2022_052
     adr:
-    - ADR-0114
+    - ADR-0213
   - id: CM-11-048
     priority: MUST
     kind: protocol
@@ -2701,7 +2699,7 @@ groups:
     - rel_type: implements
       spec_id: CM-11-019
     adr:
-    - ADR-0114
+    - ADR-0213
     stories:
     - story_2022_052
   - id: CM-11-049
@@ -2723,7 +2721,7 @@ groups:
     - rel_type: extends
       spec_id: CM-11-019
     adr:
-    - ADR-0114
+    - ADR-0213
     stories:
     - story_2022_052
   - id: CM-11-050
@@ -2748,7 +2746,7 @@ groups:
     - rel_type: extends
       spec_id: CM-11-019
     adr:
-    - ADR-0114
+    - ADR-0213
     stories:
     - story_2022_052
   - id: CM-11-020
@@ -3467,7 +3465,7 @@ groups:
     - rel_type: uses_definition
       spec_id: CM-10-004
     adr:
-    - ADR-0114
+    - ADR-0213
     stories:
     - story_2026_075
     - story_2022_053
@@ -3611,7 +3609,7 @@ groups:
     - rel_type: uses_definition
       spec_id: CM-17-001
     adr:
-    - ADR-0114
+    - ADR-0213
     stories:
     - story_2022_054
     - story_2022_052
@@ -3640,7 +3638,7 @@ groups:
     - rel_type: supersedes
       spec_id: CM-16-006
     adr:
-    - ADR-0114
+    - ADR-0213
     stories:
     - story_2022_054
   - id: CM-16-007
@@ -3916,7 +3914,7 @@ groups:
       spec_id: CM-11-013
     adr:
     - ADR-0205
-    - ADR-0114
+    - ADR-0213
     stories:
     - story_2022_053
     - story_2022_054
@@ -4025,7 +4023,7 @@ groups:
     - rel_type: extends
       spec_id: CM-17-001
     adr:
-    - ADR-0114
+    - ADR-0213
   - id: CM-17-004
     priority: MUST
     kind: protocol
@@ -4053,7 +4051,7 @@ groups:
       commit and fan-out, the CM-11-001 record update, full case snapshot and ledger
       replay, and the full-case Invite.
     adr:
-    - ADR-0114
+    - ADR-0213
     - ADR-0121
     relationships:
     - rel_type: uses_definition
@@ -4090,7 +4088,7 @@ groups:
     - rel_type: uses_definition
       spec_id: CM-17-010
     adr:
-    - ADR-0114
+    - ADR-0213
     stories:
     - story_2022_023
     see_also:
@@ -4327,7 +4325,7 @@ groups:
     - rel_type: extends
       spec_id: CM-11-006
     adr:
-    - ADR-0114
+    - ADR-0213
     see_also:
     - spec_id: CM-16-003
       reason: 'context for the reader'
@@ -4365,7 +4363,7 @@ groups:
     - rel_type: uses_definition
       spec_id: CM-10-004
     adr:
-    - ADR-0114
+    - ADR-0213
     stories:
     - story_2022_052
     - story_2026_056
@@ -4411,7 +4409,7 @@ groups:
     - story_2026_097
     adr:
     - ADR-0205
-    - ADR-0114
+    - ADR-0213
     - ADR-0217
   - id: CM-17-020
     priority: MAY
@@ -4479,7 +4477,7 @@ groups:
       `test/adapters/driven/trigger_activity_adapter/test_actors.py` confirms the
       stub embeds the registered embargo with no read of the inviter's store.
     adr:
-    - ADR-0202
+    - ADR-0212
     relationships:
     - rel_type: derives_from
       spec_id: CM-17-011
@@ -4600,8 +4598,7 @@ groups:
     - ADR-0091
     - ADR-0093
     - ADR-0118
-    - ADR-0122
-    - ADR-0202
+    - ADR-0212
     stories:
     - story_2022_023
     - story_2026_001
@@ -4623,7 +4620,7 @@ groups:
     - rel_type: implements
       spec_id: CM-18-001
     adr:
-    - ADR-0122
+    - ADR-0212
     stories:
     - story_2022_023
     - story_2026_001
@@ -4646,7 +4643,7 @@ groups:
     - rel_type: implements
       spec_id: CM-18-001
     adr:
-    - ADR-0122
+    - ADR-0212
     stories:
     - story_2022_023
     - story_2026_001
@@ -4669,7 +4666,7 @@ groups:
     - rel_type: extends
       spec_id: CM-18-001
     adr:
-    - ADR-0122
+    - ADR-0212
     stories:
     - story_2022_023
     - story_2026_001
@@ -4699,7 +4696,7 @@ groups:
       CM-18-016). A lapsed participant's deadline is the one on its re-invitation to the
       embargo in force (CM-28-013).
     rationale: >-
-      Per ADR-0093, ADR-0122 and `notes/participant-embargo-consent.md`, a participant
+      Per ADR-0093, ADR-0212 and `notes/participant-embargo-consent.md`, a participant
       has lapsed when the active embargo was replaced by longer terms it has not
       accepted. While a revision is only proposed, the prior embargo is still in force
       and binds every signatory, so nothing about their consent has changed. Per
@@ -4737,7 +4734,7 @@ groups:
     adr:
     - ADR-0093
     - ADR-0118
-    - ADR-0122
+    - ADR-0212
     - ADR-0065
     stories:
     - story_2022_027
@@ -4845,7 +4842,7 @@ groups:
     - ADR-0048
     - ADR-0093
     - ADR-0118
-    - ADR-0122
+    - ADR-0212
     stories:
     - story_2026_001
   - id: CM-18-004
@@ -4869,7 +4866,7 @@ groups:
     adr:
     - ADR-0093
     - ADR-0118
-    - ADR-0122
+    - ADR-0212
     stories:
     - story_2026_001
   - id: CM-18-005
@@ -4888,7 +4885,7 @@ groups:
       transition or a frozen row. Thus consent writes fail closed, whatever the upstream
       BT guard coverage. A soft-fail write path would let a site skip an illegal
       transition and nobody would see it. Thus `apply_pec_transition_if_legal()` is the
-      only place where an illegal trigger is a recorded no-op. Per ADR-0048, ADR-0122,
+      only place where an illegal trigger is a recorded no-op. Per ADR-0048, ADR-0212,
       ADR-0124.
     verification: >-
       Inspection of `vultron/core/` confirms that all consent-write sites call
@@ -4901,9 +4898,8 @@ groups:
       spec_id: CM-18-003
     adr:
     - ADR-0048
-    - ADR-0122
+    - ADR-0212
     - ADR-0124
-    - ADR-0202
   - id: CM-18-024
     priority: MUST
     kind: project
@@ -4922,7 +4918,7 @@ groups:
       spec_id: CM-18-005
     adr:
     - ADR-0048
-    - ADR-0122
+    - ADR-0212
   - id: CM-18-025
     priority: MUST
     kind: project
@@ -4970,7 +4966,7 @@ groups:
       spec_id: CM-18-005
     adr:
     - ADR-0048
-    - ADR-0122
+    - ADR-0212
   - id: CM-18-006
     priority: MUST
     kind: project
@@ -4983,13 +4979,13 @@ groups:
     rationale: 'Consent lives on the `CaseParticipant` rows, not on `ParticipantStatus`, so an
       `Add(ParticipantStatus)` entry carries no consent. The ledger entry of the causing activity is
       the record, and replaying it through the lifecycle operation gives every store the same rows.
-      Per ADR-0048, ADR-0122.'
+      Per ADR-0048, ADR-0212.'
     verification: Integration tests in `test/demo/` confirm that, after an embargo Invite, Accept,
       Reject and expiry, the participant's consent rows on a replica equal those on the
       CASE_MANAGER.
     adr:
     - ADR-0048
-    - ADR-0122
+    - ADR-0212
   - id: CM-18-007
     priority: MUST
     kind: project
@@ -5011,7 +5007,7 @@ groups:
       each initial participant record carries the correct rows.
     adr:
     - ADR-0048
-    - ADR-0122
+    - ADR-0212
   - id: CM-18-009
     priority: MUST
     kind: project
@@ -5061,10 +5057,10 @@ groups:
     rationale: >-
       A reader gets a lapse or an exit from the rows and the register (CM-18-001). A row
       written to record a lapse or an exit would be a second record of consent next to
-      the rows. That record could disagree with the rows, and ADR-0122 does not allow
-      this. Reconciliation writes at activation or termination would have nothing to
-      keep in step. One row for each embargo already gives all the information that
-      those writes would give.
+      the rows. That record could disagree with the rows, so consent is recorded in
+      the rows alone (ADR-0212). Reconciliation writes at activation or termination
+      would have nothing to keep in step. One row for each embargo already gives all
+      the information that those writes would give.
     verification: >-
       Unit tests in `test/core/services/embargo_lifecycle/` assert that activating a longer revision
       changes no row but the owner's, that terminating the embargo reports no participant consent
@@ -5074,7 +5070,7 @@ groups:
     - rel_type: refines
       spec_id: CM-18-001
     adr:
-    - ADR-0122
+    - ADR-0212
     see_also:
     - spec_id: EP-05-003
       reason: 'context for the reader'
@@ -5512,7 +5508,7 @@ groups:
       spec_id: PCR-08-001
     adr:
     - ADR-0053
-    - ADR-0114
+    - ADR-0213
     - ADR-0148
     - ADR-0199
     stories:
@@ -6601,7 +6597,7 @@ groups:
       spec_id: CM-23-021
     adr:
     - ADR-0108
-    - ADR-0114
+    - ADR-0213
     - ADR-0124
     stories:
     - story_2022_066
@@ -6640,7 +6636,7 @@ groups:
     - rel_type: refines
       spec_id: CM-23-016
     adr:
-    - ADR-0114
+    - ADR-0213
     - ADR-0124
     stories:
     - story_2022_066
@@ -6664,7 +6660,7 @@ groups:
     - rel_type: extends
       spec_id: CM-23-021
     adr:
-    - ADR-0114
+    - ADR-0213
     - ADR-0124
     stories:
     - story_2022_066
@@ -6764,7 +6760,7 @@ groups:
     - ADR-0050
     - ADR-0051
     - ADR-0085
-    - ADR-0114
+    - ADR-0213
     stories:
     - story_2022_066
     - story_2022_067
@@ -6932,7 +6928,7 @@ groups:
     - rel_type: extends
       spec_id: CM-10-004
     adr:
-    - ADR-0114
+    - ADR-0213
     - ADR-0050
     stories:
     - story_2022_068
@@ -6971,7 +6967,7 @@ groups:
     - rel_type: uses_definition
       spec_id: CM-23-022
     adr:
-    - ADR-0114
+    - ADR-0213
     - ADR-0050
     stories:
     - story_2022_068
@@ -6993,7 +6989,7 @@ groups:
     - rel_type: extends
       spec_id: CM-23-031
     adr:
-    - ADR-0114
+    - ADR-0213
     - ADR-0050
     stories:
     - story_2022_068
@@ -7350,7 +7346,7 @@ groups:
     adr:
     - ADR-0050
     - ADR-0121
-    - ADR-0114
+    - ADR-0213
     stories:
     - story_2022_066
   - id: CM-23-013
@@ -7614,7 +7610,7 @@ groups:
     adr:
     - ADR-0108
     - ADR-0124
-    - ADR-0114
+    - ADR-0213
     stories:
     - story_2022_066
   - id: CM-23-044
@@ -7825,7 +7821,7 @@ groups:
       spec_id: HP-01-006
     adr:
     - ADR-0085
-    - ADR-0114
+    - ADR-0213
     - ADR-0115
     stories:
     - story_2022_066
@@ -7857,7 +7853,7 @@ groups:
       spec_id: CM-23-031
     adr:
     - ADR-0085
-    - ADR-0114
+    - ADR-0213
     stories:
     - story_2022_066
     see_also:
@@ -8349,12 +8345,10 @@ groups:
       the recipient rules (PCR-08-001). It would also hide the corruption behind an
       apparent success. A failed act shows the corruption (ADR-0113).
     verification: >-
-      Tests of the close-case emit and the embargo teardown announce assert the act
-      fails, sending nothing, when no holder is found:
-      `test/core/behaviors/status/nodes/test_lifecycle.py::TestEmitCloseCaseNode::test_fails_when_case_manager_id_missing`
-      and
-      `test/core/behaviors/embargo/nodes/test_teardown.py::TestSendAnnounceEmbargoEventNode::test_fails_when_no_case_manager`.
-      Until the retirement lands these failure tests are strict `xfail`s naming their
+      The close-case emit's test asserts the act fails, sending nothing, when no holder
+      is found:
+      `test/core/behaviors/status/nodes/test_lifecycle.py::TestEmitCloseCaseNode::test_fails_when_case_manager_id_missing`.
+      Until the retirement lands that failure test is a strict `xfail` naming its
       tracking issue. `test_delegated_trigger_fails_when_no_case_manager_holds_the_role`
       in `test/core/use_cases/triggers/test_case_manager_never_unfilled.py` asserts a
       delegated trigger fails when no participant holds the role.
@@ -8375,10 +8369,9 @@ groups:
       activity goes around it (CM-24-014), as MS-12-010 directs. Trees, helpers and
       resolvers are this codebase's structure.
     verification: >-
-      Until #3964 retires the success-with-a-warning arms, the strict `xfail`s
+      Until #3964 retires the success-with-a-warning arms, the strict `xfail`
       `test/core/behaviors/status/nodes/test_lifecycle.py::TestEmitCloseCaseNode::test_fails_when_case_manager_id_missing`
-      and `test/core/behaviors/embargo/nodes/test_teardown.py::TestSendAnnounceEmbargoEventNode::test_fails_when_no_case_manager`
-      track the two that remain.
+      tracks the one that remains.
     relationships:
     - rel_type: implements
       spec_id: CM-24-014
@@ -8681,7 +8674,7 @@ groups:
       case only via the standard `Invite`/`Accept` flow defined in CM-17.
     adr:
     - ADR-0057
-    - ADR-0114
+    - ADR-0213
     stories:
     - story_2022_053
     - story_2022_054
@@ -8707,7 +8700,7 @@ groups:
       spec_id: CM-10-004
     adr:
     - ADR-0057
-    - ADR-0114
+    - ADR-0213
     stories:
     - story_2022_063
     - story_2022_082
@@ -8781,7 +8774,7 @@ groups:
       spec_id: CM-17-003
     adr:
     - ADR-0057
-    - ADR-0114
+    - ADR-0213
     stories:
     - story_2022_053
     - story_2022_063
@@ -8804,7 +8797,7 @@ groups:
       spec_id: CM-25-006
     adr:
     - ADR-0057
-    - ADR-0114
+    - ADR-0213
     stories:
     - story_2022_063
     see_also:
@@ -9459,7 +9452,7 @@ groups:
     adr:
     - ADR-0118
     - ADR-0214
-    - ADR-0180
+    - ADR-0212
     stories:
     - story_2026_092
     - story_2022_027
@@ -9957,9 +9950,10 @@ groups:
 - id: CM-31
   title: Participant Removal and Reinstatement
   description: >-
-    Removing a participant withdraws its entitlement to case content and keeps its record. The Case
-    Owner requests removal and reinstatement; the CASE_MANAGER applies them, records each as one ledger
-    entry, and tells the affected participant directly (ADR-0116).
+    Removing a participant withdraws its entitlement to case content and keeps its
+    record. The Case Owner decides removal and reinstatement and sends each as its
+    own act; the CASE_MANAGER admits it, records it as one ledger entry, and
+    announces it to the actor it names (ADR-0213).
   specs:
   - id: CM-31-001
     priority: MUST
@@ -9978,7 +9972,7 @@ groups:
       Owner's `Remove(<Actor>)` at the CASE_MANAGER and assert the record
       carries the removal fact.
     adr:
-    - ADR-0116
+    - ADR-0213
     stories:
     - story_2022_023
   - id: CM-31-015
@@ -9999,7 +9993,7 @@ groups:
     - rel_type: extends
       spec_id: CM-31-001
     adr:
-    - ADR-0116
+    - ADR-0213
     stories:
     - story_2022_023
   - id: CM-31-016
@@ -10021,7 +10015,7 @@ groups:
     - rel_type: extends
       spec_id: CM-31-001
     adr:
-    - ADR-0116
+    - ADR-0213
     stories:
     - story_2022_023
   - id: CM-31-017
@@ -10044,7 +10038,7 @@ groups:
     - rel_type: uses_definition
       spec_id: CM-10-004
     adr:
-    - ADR-0116
+    - ADR-0213
     stories:
     - story_2022_023
   - id: CM-31-002
@@ -10067,7 +10061,7 @@ groups:
     - rel_type: uses_definition
       spec_id: CM-10-004
     adr:
-    - ADR-0116
+    - ADR-0213
   - id: CM-31-018
     priority: MUST_NOT
     kind: architecture
@@ -10085,7 +10079,7 @@ groups:
     - rel_type: extends
       spec_id: CM-31-002
     adr:
-    - ADR-0116
+    - ADR-0213
   - id: CM-31-019
     priority: MUST_NOT
     kind: architecture
@@ -10103,7 +10097,7 @@ groups:
     - rel_type: extends
       spec_id: CM-31-002
     adr:
-    - ADR-0116
+    - ADR-0213
   - id: CM-31-003
     priority: MUST
     kind: protocol
@@ -10123,7 +10117,7 @@ groups:
     - rel_type: uses_definition
       spec_id: CM-31-002
     adr:
-    - ADR-0116
+    - ADR-0213
     stories:
     - story_2022_023
   - id: CM-31-020
@@ -10143,7 +10137,7 @@ groups:
     - rel_type: extends
       spec_id: CM-31-003
     adr:
-    - ADR-0116
+    - ADR-0213
     stories:
     - story_2022_023
   - id: CM-31-021
@@ -10164,7 +10158,7 @@ groups:
     - rel_type: extends
       spec_id: CM-31-003
     adr:
-    - ADR-0116
+    - ADR-0213
     stories:
     - story_2022_023
     see_also:
@@ -10207,7 +10201,7 @@ groups:
       Received-side tests assert a removal from a non-owner, of the CASE_MANAGER, and of the Case
       Owner is refused, and a removal from the Case Owner is applied.
     adr:
-    - ADR-0116
+    - ADR-0213
     - ADR-0199
     stories:
     - story_2022_023
@@ -10231,7 +10225,7 @@ groups:
     - rel_type: extends
       spec_id: CM-31-004
     adr:
-    - ADR-0116
+    - ADR-0213
     stories:
     - story_2022_023
   - id: CM-31-023
@@ -10251,7 +10245,7 @@ groups:
     - rel_type: extends
       spec_id: CM-31-004
     adr:
-    - ADR-0116
+    - ADR-0213
     - ADR-0108
     stories:
     - story_2022_023
@@ -10271,7 +10265,7 @@ groups:
       that an accepted removal grows the ledger by an entry whose snapshot is the
       Case Owner's activity.
     adr:
-    - ADR-0116
+    - ADR-0213
     - ADR-0199
     stories:
     - story_2022_023
@@ -10298,7 +10292,7 @@ groups:
     - rel_type: extends
       spec_id: CM-31-005
     adr:
-    - ADR-0116
+    - ADR-0213
     - ADR-0199
     stories:
     - story_2022_023
@@ -10324,7 +10318,7 @@ groups:
     - rel_type: extends
       spec_id: CM-31-005
     adr:
-    - ADR-0116
+    - ADR-0213
     - ADR-0199
     stories:
     - story_2022_023
@@ -10350,7 +10344,7 @@ groups:
     - rel_type: extends
       spec_id: CM-31-005
     adr:
-    - ADR-0116
+    - ADR-0213
     - ADR-0199
     stories:
     - story_2022_023
@@ -10371,7 +10365,7 @@ groups:
     - rel_type: extends
       spec_id: CM-31-006
     adr:
-    - ADR-0116
+    - ADR-0213
     - ADR-0199
     stories:
     - story_2022_023
@@ -10394,7 +10388,7 @@ groups:
     - rel_type: extends
       spec_id: CM-31-005
     adr:
-    - ADR-0116
+    - ADR-0213
     stories:
     - story_2022_023
     - story_2022_052
@@ -10416,7 +10410,7 @@ groups:
     - rel_type: extends
       spec_id: CM-31-005
     adr:
-    - ADR-0116
+    - ADR-0213
     stories:
     - story_2022_023
     - story_2022_052
@@ -10433,7 +10427,7 @@ groups:
       A test announces a removal entry to a replica and asserts the participant's record remains,
       carries the removal fact, and is not active on the replica.
     adr:
-    - ADR-0116
+    - ADR-0213
     stories:
     - story_2022_023
     - story_2022_052
@@ -10458,7 +10452,7 @@ groups:
     - rel_type: refines
       spec_id: RSH-08-003
     adr:
-    - ADR-0116
+    - ADR-0213
     - ADR-0199
     stories:
     - story_2022_023
@@ -10478,7 +10472,7 @@ groups:
     - rel_type: extends
       spec_id: CM-31-001
     adr:
-    - ADR-0116
+    - ADR-0213
     stories:
     - story_2026_096
     - story_2022_023
@@ -10489,33 +10483,34 @@ groups:
       This rule covers each signatory that the ledger fan-out does not reach: one
       removed (CM-31-001), or one at RM `CLOSED` that the CM-23-004 fan-out skips. When
       the active embargo is terminated, the CASE_MANAGER MUST send each such signatory
-      a direct notice: its own `Update(EmbargoEvent{status: TERMINATED})` carrying the
-      stored termination, with `inReplyTo` naming the ledgered termination `Update`.
-      Termination includes the case becoming public.
+      its own `Announce(<the termination Update>)` of EMB-19-001, addressed to it
+      alone: the ledgered `Update(EmbargoEvent{status: TERMINATED})`, inline as it was
+      ledgered. Termination includes the end time and the case becoming public.
     rationale: >-
       A participant that stopped receiving case content while bound stays bound, and
-      without this it never learns that the obligation ended early. A past-dated
-      `Announce(EmbargoEvent)` is not used: its meaning would depend on the receiver's
-      clock, and an early end is an event, not a date that passed. The notice is the
-      CASE_MANAGER's own act, so it credits no other sender; the stored termination's
-      `causedBy` and the `inReplyTo` both name the act that ended the embargo
-      (ADR-0203).
+      without this it never learns that the obligation ended. Announcing the act
+      itself carries who ended the embargo and why, with the author's proof, and a
+      receiver matches the notice to its ledger entry by the act's id. One `Announce`
+      to every signatory replaces a separate direct copy, so an unreached signatory
+      also hears of an expiry (ADR-0203).
     verification: >-
-      `test_owner_termination_sends_et_to_each_unreached_signatory` and
+      `test_owner_termination_announces_to_each_unreached_signatory` and
       `test_termination_notifies_nobody_who_is_not_bound_or_is_reached` in
       `test/core/use_cases/received/test_embargo_ending_notices.py` terminate the
       embargo on a case with a removed signatory and a departed signatory, and
-      assert each is sent the notice and no ledger entry; a declined or never-joined
-      participant is sent nothing.
+      assert each is sent the `Announce` and no ledger entry; a declined or
+      never-joined participant is sent nothing.
     relationships:
+    - rel_type: uses_definition
+      spec_id: EMB-19-001
     - rel_type: uses_definition
       spec_id: CM-31-001
     - rel_type: supersedes
       spec_id: CM-23-004
     adr:
-    - ADR-0116
+    - ADR-0213
     - ADR-0093
-    - ADR-0203
+    - ADR-0212
     stories:
     - story_2026_096
   - id: CM-31-030
@@ -10523,29 +10518,32 @@ groups:
     kind: protocol
     statement: >-
       When a shorter revision replaces the active embargo, the CASE_MANAGER MUST send
-      each signatory that CM-31-009 covers a direct `Announce(EmbargoEvent)` with the
-      new terms. No notice is owed for a longer revision, or for expiry on the agreed
-      date.
+      each signatory that CM-31-009 covers its own `Announce(<the act that activated
+      the revision>)`, addressed to it alone, the ledgered
+      `Update(EmbargoEvent{status: ACTIVE})` inline. No notice is owed for a longer
+      revision.
     rationale: >-
       A participant bound by the embargo must learn that its obligation shortened,
       and a paused replica cannot learn it from the ledger. A longer revision does not
-      bind a participant that never agreed to it, and expiry on the agreed date is
-      already known to it. A revision that ends at the same time as the embargo it
-      replaces is on the EP-05-003 carry-over arm, so it is sent like a shorter one.
+      bind a participant that never agreed to it. A revision that ends at the same
+      time as the embargo it replaces is on the EP-05-003 carry-over arm, so it is
+      sent like a shorter one. The notice announces the act that made the change, as
+      the end's notice does (ADR-0203).
     verification: >-
       `test_shorter_revision_is_announced_to_each_unreached_signatory`,
       `test_longer_revision_sends_nothing` and `test_embargo_ending_notice_decision`
       in `test/core/use_cases/received/test_embargo_ending_notices.py` assert that a
-      shorter or equal revision is announced to each unreached signatory and a longer
-      one sends nothing.
+      shorter or equal revision's activating `Update` is announced to each unreached
+      signatory and a longer one sends nothing.
     relationships:
     - rel_type: extends
       spec_id: CM-31-009
     - rel_type: supersedes
       spec_id: CM-23-004
     adr:
-    - ADR-0116
+    - ADR-0213
     - ADR-0093
+    - ADR-0212
     stories:
     - story_2026_096
   - id: CM-31-031
@@ -10561,14 +10559,14 @@ groups:
     verification: >-
       `test_an_ending_notice_carries_no_other_case_content` in
       `test/core/use_cases/received/test_embargo_ending_notices.py` asserts that each
-      notice names only its recipient and carries no case object but the embargo.
+      notice carries the announced act, whose only case object is the embargo.
     relationships:
     - rel_type: extends
       spec_id: CM-31-009
     - rel_type: extends
       spec_id: CM-31-030
     adr:
-    - ADR-0116
+    - ADR-0213
     stories:
     - story_2026_096
   - id: CM-31-010
@@ -10585,7 +10583,9 @@ groups:
       `test_paused_replica_applies_the_managers_termination` and
       `test_paused_replica_applies_the_managers_shorter_revision` in
       `test/core/use_cases/received/test_embargo_ending_notices.py` apply the notice
-      at a removed participant's replica and assert the embargo ended or shortened.
+      at a removed participant's replica and assert the embargo ended or shortened;
+      `test_active_replica_skips_the_announced_termination` there asserts an active
+      replica that already applied the end from the ledger reports `SKIPPED`.
     relationships:
     - rel_type: supersedes
       spec_id: RSH-08-003
@@ -10600,7 +10600,8 @@ groups:
     - rel_type: uses_definition
       spec_id: CM-31-030
     adr:
-    - ADR-0116
+    - ADR-0213
+    - ADR-0212
     stories:
     - story_2026_096
   - id: CM-31-032
@@ -10621,7 +10622,7 @@ groups:
     - rel_type: extends
       spec_id: CM-31-010
     adr:
-    - ADR-0116
+    - ADR-0213
     stories:
     - story_2026_096
     see_also:
@@ -10647,7 +10648,7 @@ groups:
     - rel_type: extends
       spec_id: CM-31-010
     adr:
-    - ADR-0116
+    - ADR-0213
     stories:
     - story_2026_096
     see_also:
@@ -10659,11 +10660,10 @@ groups:
     priority: MUST
     kind: protocol
     statement: >-
-      A CM-31-010 paused replica can receive a CM-31-009 termination
-      `Update(EmbargoEvent)` carrying a revision it has not activated. When its register
-      holds that revision
-      at no final status, the replica MUST activate the revision and then terminate
-      it.
+      A CM-31-010 paused replica can receive a CM-31-009 `Announce` whose termination
+      `Update(EmbargoEvent)` carries a revision it has not activated. When its register
+      holds that revision at no final status, the replica MUST activate the revision
+      and then terminate it.
     rationale: >-
       The CASE_MANAGER terminates only the embargo in force, so the named revision
       replaced the replica's. Its CM-31-030 `Announce` was overtaken (SYNC-19-003),
@@ -10673,14 +10673,15 @@ groups:
     verification: >-
       `test_paused_signatory_ending_notices_converge_in_either_order` in
       `test/core/use_cases/received/test_arrival_order.py` delivers the revision's
-      `Announce` and `Update` in both orders and asserts one EM state, register and
-      consent set; `test_paused_replica_ignores_an_update_of_the_superseded_embargo` in
+      activation `Announce` and termination `Announce` in both orders and asserts one
+      EM state, register and consent set;
+      `test_paused_replica_ignores_an_update_of_the_superseded_embargo` in
       `test/core/use_cases/received/test_embargo_ending_notices.py` asserts a stale
-      `Update` changes nothing and attempts no activation;
+      termination changes nothing and attempts no activation;
       `test_paused_replica_ends_a_longer_revision_it_was_not_told_of` in the same
-      file asserts an `Update` of a longer revision ends it;
+      file asserts a termination of a longer revision ends it;
       `test_paused_replica_ends_an_expired_revision_it_has_not_activated` there
-      asserts an `END_TIME_REACHED` `Update` of an expired revision ends it as an
+      asserts an `END_TIME_REACHED` termination of an expired revision ends it as an
       early one does, judged by the revision's own end time, and
       `test_paused_replica_refuses_an_early_expiry_update_of_a_revision` that one
       claimed before that end time is refused.
@@ -10688,9 +10689,9 @@ groups:
     - rel_type: refines
       spec_id: CM-31-010
     adr:
-    - ADR-0116
+    - ADR-0213
     - ADR-0161
-    - ADR-0203
+    - ADR-0212
     stories:
     - story_2026_096
     see_also:
@@ -10717,7 +10718,7 @@ groups:
     - rel_type: uses_definition
       spec_id: CM-31-004
     adr:
-    - ADR-0116
+    - ADR-0213
     - ADR-0199
     stories:
     - story_2022_052
@@ -10817,7 +10818,7 @@ groups:
     - rel_type: extends
       spec_id: CM-31-011
     adr:
-    - ADR-0116
+    - ADR-0213
     stories:
     - story_2022_052
   - id: CM-31-035
@@ -10837,7 +10838,7 @@ groups:
     - rel_type: extends
       spec_id: CM-31-011
     adr:
-    - ADR-0116
+    - ADR-0213
     stories:
     - story_2022_052
   - id: CM-31-036
@@ -10860,8 +10861,7 @@ groups:
     - rel_type: extends
       spec_id: CM-31-011
     adr:
-    - ADR-0116
-    - ADR-0114
+    - ADR-0213
     - ADR-0199
     stories:
     - story_2022_052
@@ -10886,7 +10886,7 @@ groups:
     - rel_type: constrains
       spec_id: CM-17-004
     adr:
-    - ADR-0116
+    - ADR-0213
     stories:
     - story_2022_052
   - id: CM-31-041
@@ -10914,7 +10914,7 @@ groups:
     - rel_type: refines
       spec_id: CM-11-009
     adr:
-    - ADR-0114
+    - ADR-0213
     - ADR-0124
     stories:
     - story_2022_052
@@ -10941,7 +10941,7 @@ groups:
     - rel_type: uses_definition
       spec_id: CM-31-012
     adr:
-    - ADR-0114
+    - ADR-0213
     - ADR-0124
     stories:
     - story_2022_052
@@ -10964,7 +10964,7 @@ groups:
     - rel_type: uses_definition
       spec_id: CM-18-003
     adr:
-    - ADR-0114
+    - ADR-0213
     - ADR-0124
     stories:
     - story_2022_052
@@ -10986,7 +10986,7 @@ groups:
     - rel_type: extends
       spec_id: CM-31-037
     adr:
-    - ADR-0114
+    - ADR-0213
     - ADR-0124
     stories:
     - story_2022_052
@@ -11008,7 +11008,7 @@ groups:
       `test/core/use_cases/received/test_participant_removal_planned.py` assert the
       Invite recipient selection excludes a removed participant.
     adr:
-    - ADR-0116
+    - ADR-0213
     stories:
     - story_2022_023
     see_also:
@@ -11035,7 +11035,7 @@ groups:
     - rel_type: extends
       spec_id: CM-31-011
     adr:
-    - ADR-0116
+    - ADR-0213
     stories:
     - story_2022_023
     - story_2022_052
@@ -11375,7 +11375,7 @@ groups:
       spec_id: CM-32-011
     adr:
     - ADR-0125
-    - ADR-0122
+    - ADR-0212
   - id: CM-32-026
     priority: MUST
     kind: protocol
@@ -11395,7 +11395,7 @@ groups:
       spec_id: CM-32-007
     adr:
     - ADR-0125
-    - ADR-0122
+    - ADR-0212
   - id: CM-32-027
     priority: MUST_NOT
     kind: protocol
@@ -11415,7 +11415,7 @@ groups:
       spec_id: CM-32-007
     adr:
     - ADR-0125
-    - ADR-0122
+    - ADR-0212
   - id: CM-32-028
     priority: MUST_NOT
     kind: protocol
@@ -11615,7 +11615,7 @@ groups:
       spec_id: CM-14-001
     adr:
     - ADR-0125
-    - ADR-0114
+    - ADR-0213
     see_also:
     - spec_id: CM-14-010
       reason: 'context for the reader'
@@ -11666,7 +11666,7 @@ groups:
       spec_id: CM-14-009
     adr:
     - ADR-0125
-    - ADR-0114
+    - ADR-0213
   - id: CM-32-036
     priority: MUST_NOT
     kind: protocol
@@ -11706,7 +11706,7 @@ groups:
       spec_id: CM-14-007
     adr:
     - ADR-0125
-    - ADR-0114
+    - ADR-0213
   - id: CM-32-012
     priority: MUST_NOT
     kind: protocol
@@ -11723,7 +11723,7 @@ groups:
     - story_2022_104
     adr:
     - ADR-0125
-    - ADR-0114
+    - ADR-0213
   - id: CM-32-038
     priority: MUST_NOT
     kind: protocol
@@ -11744,7 +11744,7 @@ groups:
       spec_id: CM-10-007
     adr:
     - ADR-0125
-    - ADR-0114
+    - ADR-0213
   - id: CM-32-039
     priority: MUST_NOT
     kind: protocol
@@ -11764,7 +11764,7 @@ groups:
       spec_id: CM-10-004
     adr:
     - ADR-0125
-    - ADR-0114
+    - ADR-0213
   - id: CM-32-013
     priority: MUST
     kind: protocol
@@ -12843,7 +12843,8 @@ groups:
       A product MUST be a CSAF 2.1 full product name in the structure of the pinned
       schema, with CSAF's field names and values: its `name`, its `branches` below its
       vendor, each with a branch `category` and `name`, and its
-      `product_identification_helper`. Vultron adds only the product's id.
+      `product_identification_helper`. Vultron adds only the product's id, and the
+      marks on a version range read from a report (CSAF-02-015, CSAF-02-016).
     rationale: >-
       CSAF already has a record format for products, and a parallel Vultron format would
       need a translation table kept in step with it (ADR-0220). CSAF's `product_id`
@@ -12856,6 +12857,11 @@ groups:
       product name and branches models generated from the pinned schema; and asserts a
       branch path holding a `vendor` branch, or a branch with branches of its own, is
       refused.
+    relationships:
+    - rel_type: uses_definition
+      spec_id: CSAF-02-015
+    - rel_type: uses_definition
+      spec_id: CSAF-02-016
     adr:
     - ADR-0220
     - ADR-0225
@@ -12971,6 +12977,62 @@ groups:
     stories:
     - story_2022_107
     - story_2022_111
+  - id: CM-36-008
+    priority: MUST
+    kind: protocol
+    statement: >-
+      A product MUST be refused at construction when it holds an invalid identifier.
+      It is a PURL failing ECMA-427 or its package type's rules (CSAF 2.1 test
+      6.1.13), or an unmarked VERS range not in canonical form (6.1.50).
+    rationale: >-
+      A CSAF document holding such an identifier fails a mandatory test, so the
+      product's field types hold the one definition of valid, and every model that
+      holds a product uses them. Each edge decides what an invalid one does: a
+      vendor's offer is refused, naming the field, and a report's product is kept,
+      its range rewritten or marked unparsed (CSAF-02-014 to CSAF-02-016). A
+      projection never renders one. A range that is not a VERS is a vls, which the
+      projection tests.
+    verification: >-
+      `test/core/models/test_package_identifiers.py` checks each PURL and VERS rule
+      with passing and failing values, and that an unsupported VERS type is logged as
+      a warning naming it. Tests marked `CM-36-008` in
+      `test/core/models/test_product.py` assert a product, a proposed product and a
+      claimed product refuse an invalid PURL and a non-canonical VERS, naming the
+      field; `test/core/use_cases/received/case/test_product_offer.py` asserts the
+      CASE_MANAGER's parse refuses a received offer of one, and
+      `test/core/use_cases/triggers/case/test_product_offer.py` that the trigger
+      request refuses it.
+    adr:
+    - ADR-0220
+    - ADR-0032
+    stories:
+    - story_2022_107
+  - id: CM-36-009
+    priority: MUST
+    kind: protocol
+    statement: >-
+      The CASE_MANAGER MUST decline a product offer or update whose branch path holds
+      a version range marked as read from a report (CSAF-02-015, CSAF-02-016).
+    rationale: >-
+      The marks record what a CSAF reader made of a reporter's text, so they are
+      never a vendor's own statement. A vendor states its range as a CSAF branch,
+      and an update stating one replaces a marked range, so a person who reads an
+      unparsed range can state what it meant. The sender is answered (CM-34-004).
+    verification: >-
+      Tests marked `CM-36-009` in
+      `test/core/use_cases/received/case/test_product_offer.py` deliver an offer and
+      an update stating a marked range and assert a `Reject` citing it, and in
+      `test/core/use_cases/triggers/case/test_product_offer.py` that the trigger
+      request refuses one.
+    relationships:
+    - rel_type: uses_definition
+      spec_id: CSAF-02-015
+    - rel_type: uses_definition
+      spec_id: CSAF-02-016
+    adr:
+    - ADR-0220
+    stories:
+    - story_2022_107
 - id: CM-37
   title: Product Statuses on a Vendor's Participant Record
   description: >-

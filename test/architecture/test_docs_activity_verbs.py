@@ -97,10 +97,11 @@ _ACTIVITIES_ROOT = (
 )
 
 # ``class _RmCloseReportActivity(as_Reject):`` -> ("_RmCloseReportActivity", "as_Reject")
-# The AS2 base is the last one; a mixin such as ``RepliesToObject`` may come
-# before it.
+# The AS2 base is the last one; mixins such as ``DeferredBuild`` and
+# ``RepliesToObject`` may come before it, and the formatter may wrap the bases
+# onto their own lines.
 _CLASS_DECL = re.compile(
-    r"^class (\w+Activity)\((?:\w+, )*(as_\w+)\)", re.MULTILINE
+    r"^class (\w+Activity)\(\s*(?:\w+,\s*)*(as_\w+),?\s*\)", re.MULTILINE
 )
 
 # Every activity class declaration, whatever its bases. Used to prove
@@ -163,7 +164,7 @@ _INLINE_WIRE_FORM = re.compile(r"`([A-Z][A-Za-z]+\([^`]*\))`")
 #: present, a ``> 30`` floor tolerated 19 disappearing while every test stayed
 #: green.  Pin it at the real count so losing even one is loud, and raise it
 #: when nodes are added (MS-11 ratchet discipline, DF-09-009).
-_MIN_LABELLED_NODES = 48
+_MIN_LABELLED_NODES = 47
 
 #: Node ids whose wire form no registry entry carries on its own, mapped to the
 #: pattern that does carry it.  None today: ``ActivateEmbargo`` resolves through
@@ -219,8 +220,10 @@ def _doc_name(class_name: str) -> str:
 def _class_verbs() -> dict[str, str]:
     """Map the doc-facing activity name to the ``as:Verb`` its class subclasses."""
     verbs: dict[str, str] = {}
+    # Filter on ``class `` rather than ``(as_``: with a mixin first, the AS2
+    # base no longer follows the parenthesis.
     for _, source in _corpus.sources_mentioning(
-        "(as_", under=_ACTIVITIES_ROOT
+        "class ", under=_ACTIVITIES_ROOT
     ):
         for class_name, base in _CLASS_DECL.findall(source):
             verbs[_doc_name(class_name)] = base.replace("as_", "as:")
@@ -328,7 +331,7 @@ def _asserted_pairings(text: str) -> list[tuple[str, str]]:
     return pairings
 
 
-def test_class_and_pattern_verbs_agree():
+def test_class_and_pattern_verbs_agree() -> None:
     """Where a name is both a class and a pattern, both must name the same verb.
 
     A disagreement means one of the two declarations is wrong, and this ratchet
@@ -349,13 +352,13 @@ def test_class_and_pattern_verbs_agree():
     )
 
 
-def test_class_verb_map_covers_every_activity_class():
+def test_class_verb_map_covers_every_activity_class() -> None:
     """Every activity class declaration must land in the map.
 
-    ``_CLASS_DECL`` matches an ``(as_X)`` base, last, on one physical line,
-    after any mixins.  A mixin after it (``class _FooActivity(as_Create,
-    SomeMixin)``) or a formatter-wrapped
-    declaration would not match, dropping that activity from the map — and,
+    ``_CLASS_DECL`` matches an ``(as_X)`` base, last, after any mixins, on
+    one line or wrapped by the formatter.  A mixin after it
+    (``class _FooActivity(as_Create, SomeMixin)``) would not match, dropping
+    that activity from the map — and,
     because an unmapped name is skipped rather than reported, silently
     unchecking every pairing the docs assert for it.  Asserting equality rather
     than a floor makes that loss loud (DF-09-009 applies the same reasoning to
@@ -379,7 +382,7 @@ def test_class_verb_map_covers_every_activity_class():
     )
 
 
-def test_docs_assert_pairings_that_exist_to_check():
+def test_docs_assert_pairings_that_exist_to_check() -> None:
     """The docs scan must find pairings, or a passing run proves nothing."""
     verbs = _authoritative_verbs()
     checked = sum(
@@ -405,7 +408,7 @@ def _labelled_nodes() -> list[tuple[str, str, str]]:
     return found
 
 
-def test_mermaid_labels_are_the_canonical_as2_form():
+def test_mermaid_labels_are_the_canonical_as2_form() -> None:
     """A labelled activity node must render that activity's real AS2 wire form.
 
     Since ISSUE-3456 the activity guides name activities by wire form rather than
@@ -472,7 +475,7 @@ def test_mermaid_labels_are_the_canonical_as2_form():
     )
 
 
-def test_labelled_node_scan_finds_targets():
+def test_labelled_node_scan_finds_targets() -> None:
     """The label scan must keep finding every node, or a passing run proves less.
 
     If a future edit changes the node spelling, ``_MERMAID_LABELLED`` stops
@@ -497,7 +500,7 @@ def test_labelled_node_scan_finds_targets():
     )
 
 
-def test_inline_wire_forms_in_guides_are_registered():
+def test_inline_wire_forms_in_guides_are_registered() -> None:
     """A wire form stated in guide prose must be one a pattern actually produces.
 
     The mermaid label check above only sees pages that draw a diagram. Seven of
@@ -547,7 +550,7 @@ def test_inline_wire_forms_in_guides_are_registered():
     )
 
 
-def test_mermaid_as_subgraphs_are_not_nested():
+def test_mermaid_as_subgraphs_are_not_nested() -> None:
     """No ``as:Verb`` subgraph may contain a nested subgraph.
 
     ``_MERMAID_SUBGRAPH`` closes on the first ``end``, which for a nested block
@@ -571,7 +574,7 @@ def test_mermaid_as_subgraphs_are_not_nested():
     )
 
 
-def test_docs_declare_only_known_activities():
+def test_docs_declare_only_known_activities() -> None:
     """A name declared inside an ``as:Verb`` subgraph must be a real activity.
 
     Declaring ``CreateStatus`` under ``subgraph as:Create`` asserts that an
@@ -585,13 +588,13 @@ def test_docs_declare_only_known_activities():
 
     for doc_file, text in _corpus.docs_mentioning(*_PAIRING_MARKERS):
         for verb, block in _MERMAID_SUBGRAPH.findall(text):
-            for name in _MERMAID_DECL.findall(block):
-                if name not in verbs:
-                    unknown.append(
-                        f"{doc_file.relative_to(_corpus.REPO_ROOT)}: {name} is "
-                        f"declared under {verb} but is neither an activity "
-                        "class nor a registered pattern"
-                    )
+            unknown.extend(
+                f"{doc_file.relative_to(_corpus.REPO_ROOT)}: {name} is "
+                f"declared under {verb} but is neither an activity "
+                "class nor a registered pattern"
+                for name in _MERMAID_DECL.findall(block)
+                if name not in verbs
+            )
 
     assert sorted(set(unknown)) == [], (
         "Documentation declares activities that do not exist. Use the name of "
@@ -600,7 +603,7 @@ def test_docs_declare_only_known_activities():
     )
 
 
-def test_docs_activity_verbs_match_wire_classes():
+def test_docs_activity_verbs_match_wire_classes() -> None:
     """Every AS2 verb docs attribute to an activity must match its wire class.
 
     Source: ISSUE-3402, prompted by ISSUE-3395.

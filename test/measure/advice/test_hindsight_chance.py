@@ -77,7 +77,7 @@ from vultron.measure.standing import (
 )
 
 
-def test_an_exploit_made_public_is_chance():
+def test_an_exploit_made_public_is_chance() -> None:
     advice = _advice(
         _TOP_HARM_FREE,
         unbanded=[UnbandedMove(move=_EXPLOIT, reason=CHANCE_EVENT)],
@@ -87,20 +87,20 @@ def test_an_exploit_made_public_is_chance():
     assert mark.move == _EXPLOIT
 
 
-def test_attacks_the_advice_lists_no_move_for_are_still_chance():
+def test_attacks_the_advice_lists_no_move_for_are_still_chance() -> None:
     mark = _mark(_state(pxa=CS_pxa.pxA), _advice(_TOP_HARM_FREE))
     assert mark.mark is HindsightMark.CHANCE
     assert mark.note == UNLISTED_CHANCE
 
 
-def test_making_the_vul_public_is_graded_as_the_move_it_is():
+def test_making_the_vul_public_is_graded_as_the_move_it_is() -> None:
     """After an embargo that ended on its own terms, the vul becoming public
     is a participant's publication: the case manager adopting the public
     state is graded by the advice's move."""
     advised = _advised(_PUBLISH, [(1, 0), (1, 0)], layer=1, top=True)
     case_managers = UnbandedMove(
         move=_PUBLISH.model_copy(update={"participant": _OWNER}),
-        reason="rm.close by the owner moves no vendor's state",
+        reason="rm.close by the owner changes no vendor's state",
     )
     advice = _advice(advised, unbanded=[case_managers])
     mark = _mark(_PUBLIC, advice, actor=_OWNER, ended_on_own_terms=True)
@@ -113,7 +113,9 @@ def test_making_the_vul_public_is_graded_as_the_move_it_is():
     [(CS_pxa.pXa, CS_pxa.PXa), (CS_pxa.pXA, CS_pxa.PXA)],
     ids=["after an exploit", "after an exploit and attacks"],
 )
-def test_public_awareness_a_public_exploit_forced_is_chance(before, after):
+def test_public_awareness_a_public_exploit_forced_is_chance(
+    before: CS_pxa, after: CS_pxa
+) -> None:
     """X forces P: the public is aware the vul exists, and no participant
     chose it, even where the advice lists a public-awareness move."""
 
@@ -125,7 +127,7 @@ def test_public_awareness_a_public_exploit_forced_is_chance(before, after):
     assert mark.move is None
 
 
-def test_the_vul_becoming_public_with_no_known_publisher_is_chance():
+def test_the_vul_becoming_public_with_no_known_publisher_is_chance() -> None:
     """With no public exploit and no embargo that ended on its own terms
     before it, the ledger cannot tell a publication from a leak (#6732)."""
 
@@ -185,17 +187,18 @@ _END_TIME_REACHED = {"kind": "END_TIME_REACHED"}
     ids=["its end time", "a fix ready"],
 )
 def test_publication_after_an_embargo_ended_on_its_own_terms_is_graded(
-    cause,
-):
+    cause: dict[str, str],
+) -> None:
     """ExOwn before P: the publication is the advice's move, graded."""
     ledger = _vendor_case()
     exit_embargo(ledger, cause=cause)
     mark = _publication_mark(ledger)
     assert mark.mark in GRADED
-    assert isinstance(mark.move, CSMove) and mark.move.event is CSEvent.P
+    assert isinstance(mark.move, CSMove)
+    assert mark.move.event is CSEvent.P
 
 
-def test_an_embargo_ended_on_its_own_terms_counts_from_its_own_entry():
+def test_an_embargo_ended_on_its_own_terms_counts_from_its_own_entry() -> None:
     """ExOwn counts at the entry that ends the embargo, not before it, so
     an entry at that log index is at or after it."""
     ledger = _vendor_case()
@@ -205,7 +208,7 @@ def test_an_embargo_ended_on_its_own_terms_counts_from_its_own_entry():
     assert not embargo_ended_on_own_terms(history, ended - 1)
 
 
-def test_publication_with_no_embargo_is_chance():
+def test_publication_with_no_embargo_is_chance() -> None:
     mark = _publication_mark(_vendor_case(with_embargo=False))
     assert (mark.mark, mark.note) == (
         HindsightMark.CHANCE,
@@ -218,7 +221,9 @@ def test_publication_with_no_embargo_is_chance():
     [None, {"kind": "THREAT_SIGNAL", "signals": ["X"]}, {"kind": "OTHER"}],
     ids=["no cause", "a threat signal", "another cause"],
 )
-def test_publication_after_an_early_terminated_embargo_is_chance(cause):
+def test_publication_after_an_early_terminated_embargo_is_chance(
+    cause: dict[str, list[str] | str] | dict[str, str] | None,
+) -> None:
     ledger = _vendor_case()
     exit_embargo(ledger, cause=cause)
     mark = _publication_mark(ledger)
@@ -249,7 +254,9 @@ _GAPPED = CaseAdvice(
     [CS_pxa.PXa, CS_pxa.pXa, CS_pxa.pxA],
     ids=["exploit and public awareness at once", "an exploit", "attacks"],
 )
-def test_chance_is_chance_whatever_advice_is_open(advice, after):
+def test_chance_is_chance_whatever_advice_is_open(
+    advice: CaseAdvice | None, after: CS_pxa
+) -> None:
     """D10: an exploit made public or attacks observed are chance, and so is
     the public becoming aware in the entry that makes the exploit public,
     even beside an advised publication; with no advice open, or none after
@@ -265,8 +272,8 @@ def test_chance_is_chance_whatever_advice_is_open(advice, after):
     ids=["ended on its own terms", "ended early"],
 )
 def test_the_vul_becoming_public_where_the_embargo_ended_is_graded_so(
-    cause, graded
-):
+    cause: dict[str, str] | None, graded: bool
+) -> None:
     """D18's fourth case: the embargo ends on its own terms in the very
     entry that makes the case public, so that entry is graded as the
     publication move; an early end there leaves it chance."""
@@ -290,15 +297,15 @@ def test_the_vul_becoming_public_where_the_embargo_ended_is_graded_so(
         )
 
 
-def test_a_later_publication_changes_no_state_and_is_not_a_move():
+def test_a_later_publication_changes_no_state_and_is_neutral() -> None:
     """D1: publishing is any publication, but only the first makes the case
-    public; a later one changes no state, so its line grades nothing."""
+    public; a later one changes no state, so its line is neutral (#6888)."""
     ledger = _vendor_case()
     exit_embargo(ledger, cause=_END_TIME_REACHED)
     first = _publication_mark(ledger)
     again = _publication_mark(ledger)
     assert first.mark in GRADED
     assert (again.mark, again.note) == (
-        HindsightMark.NOT_A_MOVE,
+        HindsightMark.NEUTRAL,
         NO_STATE_CHANGE,
     )

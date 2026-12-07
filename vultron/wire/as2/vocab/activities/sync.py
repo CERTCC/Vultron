@@ -37,6 +37,7 @@ from vultron.core.models.ledger_position import (
 )
 from vultron.errors import VultronCanonicalEntryError
 from vultron.primitives import NonEmptyString
+from vultron.wire.as2.vocab.activities.base import DeferredBuild
 from vultron.wire.as2.vocab.base.objects.activities.transitive import (
     as_Add,
     as_Read,
@@ -50,7 +51,7 @@ from vultron.wire.as2.vocab.objects.case_ledger_entry import (
 )
 
 
-class _AddLogEntryActivity(as_Add):
+class _AddLogEntryActivity(DeferredBuild, as_Add):
     """The CASE_MANAGER commits an entry: ``Add(CaseLedgerEntry)`` to the ledger.
 
     Sent to each active participant after the entry is committed to the case
@@ -113,7 +114,7 @@ class _AddLogEntryActivity(as_Add):
         return self
 
 
-class _RejectLogEntryActivity(as_Reject):
+class _RejectLogEntryActivity(DeferredBuild, as_Reject):
     """Participant rejects an ``Add(CaseLedgerEntry)`` it cannot apply: the gap NAK.
 
     Sent by a participant actor to the CaseActor when the incoming
@@ -150,7 +151,7 @@ class _RejectLogEntryActivity(as_Reject):
     in_reply_to: NonEmptyString = Field(default=...)
 
 
-class _ReadLedgerActivity(as_Read):
+class _ReadLedgerActivity(DeferredBuild, as_Read):
     """Participant states its ledger position: ``Read(<case>/ledger)``.
 
     Sent by a participant to the case's CASE_MANAGER to state how far it
@@ -171,19 +172,19 @@ class _ReadLedgerActivity(as_Read):
     Spec: SYNC-17-001, SYNC-16-027.
     """
 
-    object_: as_OrderedCollection = Field(  # type: ignore[assignment]
+    object_: as_OrderedCollection = Field(
         default=...,
         validation_alias="object",
         serialization_alias="object",
     )
-    context: NonEmptyString = Field(  # type: ignore[assignment]
+    context: NonEmptyString = Field(
         default=...,
     )
     #: The ledger is identity only and has no record of its own, so storage
     #: keeps it inline: collapsed to its id, it could not be read back
     #: (DL-08-001, ADR-0204).
     inline_required_refs: ClassVar[frozenset[str]] = frozenset({"object_"})
-    ledger_position: LedgerPosition = Field(  # type: ignore[assignment]
+    ledger_position: LedgerPosition = Field(
         default=...,
         validation_alias="ledgerPosition",
         serialization_alias="ledgerPosition",

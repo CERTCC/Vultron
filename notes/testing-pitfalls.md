@@ -45,8 +45,11 @@ description: >
   harness that fails for the environment — a filesystem that refuses the
   fixture, a bash the construct needs — hides real failures.
   Also: why the local gate runs only a change's own tests and leaves the
-  whole-repo rules to CI, and why a single-file re-run of an
-  `integration`-marked test needs `-m ""`.
+  whole-repo rules to CI, each test's time and memory budget and the
+  `ci_only` marker for a test that cannot fit it, why a worker over its
+  memory budget is fixed by releasing what tests cache, never by raising the
+  budget, and why a single-file
+  re-run of an `integration`- or `ci_only`-marked test needs `-m ""`.
   `test/AGENTS.md` keeps the short index and the rules you need on every run.
 related_specs:
   - specs/testability.yaml
@@ -110,10 +113,11 @@ timeout -k 30 1800 uv run pytest test/architecture/ --tb=short > /tmp/gate.log 2
 
 Read the `exit:` line first: it is authoritative. If the redirect cannot be
 opened, the command never runs and `tail` prints the *previous* run's summary.
-The canonical command is in
-[`.agents/skills/run-tests/SKILL.md`](../.agents/skills/run-tests/SKILL.md), and
-`test/metadata/test_instruction_command_hygiene.py` fails the suite if a masking
-form appears in an instruction file (#3518).
+The canonical gate command is in `test/metadata/test_gate_command_copies.py`,
+which fails naming each written copy that differs from it (PAD-18-033);
+[`.agents/skills/run-tests/SKILL.md`](../.agents/skills/run-tests/SKILL.md)
+explains it, and `test/metadata/test_instruction_command_hygiene.py` fails the
+suite if a masking form appears in an instruction file (#3518).
 
 ### A Dead xdist Worker Hung the Run
 
@@ -853,12 +857,67 @@ file, run that rule's test file by hand while you work. When CI reports one,
 pass its file to `targeted-tests --add`, never append it to the printed
 command, which is an `echo` when no test maps to the diff (PAD-18-013).
 
-### A Single-File Re-Run of an `integration` Test Needs `-m ""`
+### Each Test Fits a Time and Memory Budget
 
-`addopts` carries `-m 'not integration'`, so a bare `uv run pytest <file>` on an
-`integration`-marked test, by decorator or by a directory hook, deselects it and
-collects nothing (`N deselected`, exit 5). Add `-m ""` to re-run it by hand. The
-printed gate command carries it already (PAD-18-011).
+A test over its budget is a defect to fix, not host load to wait out: it is the
+test a loaded gate times out or loses to the memory killer (#6855). The budgets
+are named constants in `test/support/budgets.py`, each with its measurement:
+
+- **Time:** 15 s for a unit-tier test, 60 s for an `integration` one, setup and
+  teardown included. Each is half its tier's per-test timeout, so a test within
+  budget survives a twofold stretch under load.
+- **Memory:** a test may raise its process's peak resident set by 512 MiB.
+
+`--budget-report` prints every test over budget, the highest process peak, and
+the costliest tests under budget; `--budget-json=PATH` writes one record per
+test. CI's test parts pass it, so each CI log ends with the report. A module or
+session fixture's setup is charged to the first test that uses it, and load
+stretches times about twofold, so confirm an over-budget time with the file
+alone under `-n 0` before you fix it.
+
+Fix the cost first: share an expensive setup (a module fixture plus an
+`xdist_group`, so `--dist loadgroup` builds it once, not on each worker), run a
+render the way the build does, or call in process instead of spawning a child.
+Mark a test `@pytest.mark.ci_only("<why it cannot fit>")` only when it still
+cannot fit; a test whose mark gives no reason errors when it runs, which CI
+makes it do. Do not mark a heavy test `integration` to move it out of the unit
+run: the local gate runs that tier. A run whose every selected test is
+`ci_only` exits 0 and says so, as an empty selection does.
+
+The report is advisory, never a red build, because a time varies with load.
+An agent that meets an `OVER` line confirms it alone, then fixes the test or
+files an issue for it.
+
+### A Worker Over Its Budget Releases What Tests Cache
+
+When the report's highest process peak is over the worker budget
+(`WORKER_MEMORY_BYTES`, `test/support/xdist_workers.py`), release what the tests
+cache. Do not raise the budget. Worker counts are sized on that budget, so a
+larger one gives each agent fewer workers. A heavier worker is lost to the
+memory killer in a loaded container (#6944).
+
+No single test is the cause. An xdist worker lives for the whole run, and
+`--dist loadgroup` gives it tests from nearly every module. So each cache that a
+module or session keeps adds to every worker. To find the growth, run one
+process over the directory (`-n 0`) and read the resident set at the end of
+each module. Then give each cache that grows a scope that ends:
+
+- **A parsed tree lives for one call.** The ratchet corpus keeps no tree
+  (TB-13-014, #6959). A process-wide cache, a module global or a `parametrize`
+  value holds a path or a summary, never a tree, because pytest keeps every
+  parameter for the whole session; see
+  [architecture-ratchet-corpus](architecture-ratchet-corpus.md).
+- **State the scope and the reason** in the cache's docstring or comment, so
+  that the next author does not widen it again.
+
+### A Single-File Re-Run of an `integration` or `ci_only` Test Needs `-m ""`
+
+`addopts` carries `-m 'not integration and not ci_only'`, so a bare
+`uv run pytest <file>` on a test marked either way, by decorator or by a
+directory hook, deselects it and collects nothing (`N deselected`, exit 5). Add
+`-m ""` to re-run it by hand. The printed gate command carries
+`-m 'not ci_only'`: it runs the integration tier (PAD-18-011) and leaves the
+`ci_only` tier to CI, whose test parts run with `-m ""` (#6855).
 
 ### A Test MUST Not Assert Over the Whole Collection
 

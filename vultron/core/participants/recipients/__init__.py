@@ -15,7 +15,7 @@
 
 Every send that addresses a case's participants picks its recipients here,
 so the entitlement check cannot be forgotten at a send site.  Two audiences
-exist, and they differ on purpose (ADR-0114 § "Inert and active"):
+exist, and they differ on purpose (CM-10-004, CM-23-004; ADR-0213):
 
 - :func:`case_content_recipients` — *case content*: ledger entries, case
   announcements, status broadcasts, embargo announcements.  Only **active**
@@ -35,8 +35,11 @@ exist, and they differ on purpose (ADR-0114 § "Inert and active"):
   participant whose RM is not ``CLOSED`` and that is not removed, inert ones
   included (CM-10-007, CM-31-013).
 - :func:`embargo_ending_notice_recipients` — the bound signatories the
-  ledger fan-out no longer reaches, owed a direct notice when their embargo
+  ledger fan-out no longer reaches, owed a notice when their embargo
   ends or shortens (CM-31-009, CM-31-030).  Not case content (CM-10-007).
+- :func:`embargo_end_recipients` — the audience of the notice that an
+  embargo ended: the case-content recipients plus the bound signatories the
+  fan-out no longer reaches (EMB-19-003, CM-31-009, ADR-0203).
 - :func:`reporter_introduction_recipients` — the reporters the report
   receiver introduces the CASE_MANAGER to with its own
   ``Create(VulnerabilityCase)`` (CBT-01-001, ADR-0132).  The case-content
@@ -72,6 +75,7 @@ holds every other module to that.
 
 from vultron.core.participants.recipients.beyond_fan_out import (
     awaits_embargo_ending_notice,
+    embargo_end_recipients,
     embargo_ending_notice_recipients,
     inactive_joined_participants,
     inert_participants,
@@ -102,6 +106,7 @@ __all__ = [
     "case_content_recipients",
     "closed_participant_ledger_cutoff",
     "closure_recorded",
+    "embargo_end_recipients",
     "embargo_ending_notice_recipients",
     "entry_records_own_closure",
     "inactive_joined_participants",

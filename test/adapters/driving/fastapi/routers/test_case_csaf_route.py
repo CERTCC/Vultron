@@ -23,6 +23,7 @@ from typing import Any
 import pytest
 from fastapi import status
 from fastapi.testclient import TestClient
+from httpx2 import Response
 
 from test.support.case_projection import (
     CASE_ID,
@@ -56,7 +57,9 @@ def host() -> Iterator[SqliteDataLayer]:
     reset_datalayer(host_id)
 
 
-def _get(client: TestClient, case_key: str = strip_id_prefix(CASE_ID)):
+def _get(
+    client: TestClient, case_key: str = strip_id_prefix(CASE_ID)
+) -> Response:
     return client.get(f"/actors/{_SLUG}/cases/{case_key}/csaf")
 
 
@@ -126,7 +129,8 @@ def test_the_endpoint_takes_its_category_from_the_shared_selection(
     store_projected_replica(host)
     asked: list[object] = []
 
-    def selection(preview: object) -> str:
+    def selection(preview: object, inputs: object) -> str:
+        del inputs
         asked.append(preview)
         return "csaf_base"
 

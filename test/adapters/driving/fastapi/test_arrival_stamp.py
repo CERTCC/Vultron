@@ -26,7 +26,6 @@ import asyncio
 import json
 from collections.abc import Generator
 from datetime import UTC, datetime, timedelta
-from typing import Any
 from unittest.mock import Mock
 
 import pytest
@@ -61,12 +60,14 @@ from vultron.adapters.inbox_holding import InboxHolding
 from vultron.core.behaviors.bridge.act_instant import read_act_instant
 from vultron.core.behaviors.inbox import InboxOutcomeStatus, process_payload
 from vultron.core.models.actor import CoreActor
+from vultron.core.models.events import VultronEvent
 from vultron.core.models.pending_case_inbox import VultronPendingCaseInbox
 from vultron.core.models.received_activity_record import (
     ReceivedActivityRecord,
     ReceivedStage,
 )
 from vultron.core.models.use_case_result import HandlerResult
+from vultron.core.ports.datalayer import DataLayer
 from vultron.wire.as2.factories import (
     add_note_to_case_activity,
     rm_create_report_activity,
@@ -164,7 +165,7 @@ class _InstantProbe:
         self.instants: list[datetime] = []
         self.locked: list[bool] = []
 
-    def dispatch(self, event: Any, dl: Any) -> HandlerResult:
+    def dispatch(self, event: VultronEvent, dl: DataLayer) -> HandlerResult:
         self.instants.append(read_act_instant())
         self.locked.append(tree_lock_held())
         return HandlerResult.applied()
@@ -254,7 +255,7 @@ def test_a_delivery_runs_at_its_arrival_stamp_under_the_tree_lock(
     process_payload(
         delivered_body(_report_activity()),
         FastAPIIngressAdapter(dl=dl),
-        FastAPIDispatchAdapter(dl=dl, actor_id=_RECEIVER, dispatcher=probe),  # type: ignore[arg-type]
+        FastAPIDispatchAdapter(dl=dl, actor_id=_RECEIVER, dispatcher=probe),
         arrived_at=_ARRIVED,
     )
 
@@ -458,7 +459,7 @@ def test_every_retry_of_a_replay_runs_at_the_first_arrival_stamp(
     )
     instants: list[datetime] = []
 
-    def _raise(_event: Any, _dl: Any) -> HandlerResult:
+    def _raise(_event: VultronEvent, _dl: DataLayer) -> HandlerResult:
         instants.append(read_act_instant())
         raise RuntimeError("the use case raised")
 

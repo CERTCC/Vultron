@@ -22,6 +22,7 @@ from vultron.primitives import NonEmptyString
 from vultron.wire.as2.vocab.activities._status_history import (
     require_status_history_add,
 )
+from vultron.wire.as2.vocab.activities.base import DeferredBuild
 from vultron.wire.as2.vocab.base.objects.activities.transitive import (
     as_Add,
     as_Announce,
@@ -52,7 +53,7 @@ from vultron.wire.as2.vocab.objects.vulnerability_report import (
 ########################################################################################
 
 
-class _AddReportToCaseActivity(as_Add):
+class _AddReportToCaseActivity(DeferredBuild, as_Add):
     """Add a VulnerabilityReport to a VulnerabilityCase
     object_: as_VulnerabilityReport
     target: as_VulnerabilityCase
@@ -69,7 +70,7 @@ class _AddReportToCaseActivity(as_Add):
     # the Reporter's message to its receiver.  The Offer's sender is the
     # report's ``attributedTo``.  AS2's ``inReplyTo`` names it, as on
     # ``as_CaseProposal`` (#6419).
-    in_reply_to: NonEmptyString | None = Field(  # pyright: ignore[reportIncompatibleVariableOverride]
+    in_reply_to: NonEmptyString | None = Field(
         default=None,
         validation_alias="inReplyTo",
         serialization_alias="inReplyTo",
@@ -78,7 +79,7 @@ class _AddReportToCaseActivity(as_Add):
 
 
 # add CaseStatus to <case>/statuses
-class _AddStatusToCaseActivity(as_Add):
+class _AddStatusToCaseActivity(DeferredBuild, as_Add):
     """Add a CaseStatus to the case's status history (ADR-0204).
 
     Only the CASE_MANAGER sends it (RSH-04-001).  ``target`` is
@@ -90,7 +91,7 @@ class _AddStatusToCaseActivity(as_Add):
     object_: as_CaseStatus = Field(
         ..., validation_alias="object", serialization_alias="object"
     )
-    target: NonEmptyString  # type: ignore[assignment]
+    target: NonEmptyString
 
     @model_validator(mode="after")
     def _names_its_case_status_history(self) -> Self:
@@ -99,7 +100,7 @@ class _AddStatusToCaseActivity(as_Add):
 
 
 # add a VulnerabilityItem or a CaseReference to a VulnerabilityCase
-class _AddVulnerabilityItemToCaseActivity(as_Add):
+class _AddVulnerabilityItemToCaseActivity(DeferredBuild, as_Add):
     """The CASE_MANAGER added a vulnerability item to a VulnerabilityCase.
 
     The snapshot shape of a CASE_MANAGER-authored ledger entry carrying the
@@ -118,7 +119,7 @@ class _AddVulnerabilityItemToCaseActivity(as_Add):
     target: as_VulnerabilityCaseRef = None
 
 
-class _AddCaseReferenceToCaseActivity(as_Add):
+class _AddCaseReferenceToCaseActivity(DeferredBuild, as_Add):
     """The CASE_MANAGER added a case reference to a VulnerabilityCase.
 
     The snapshot shape of a CASE_MANAGER-authored ledger entry carrying the
@@ -136,7 +137,7 @@ class _AddCaseReferenceToCaseActivity(as_Add):
     target: as_VulnerabilityCaseRef = None
 
 
-class _UpdateVulnerabilityItemActivity(as_Update):
+class _UpdateVulnerabilityItemActivity(DeferredBuild, as_Update):
     """A change to one of a case's vulnerability items (CM-34-002, CM-34-007).
 
     Two acts take this shape.  A participant's proposed change, carried
@@ -155,7 +156,7 @@ class _UpdateVulnerabilityItemActivity(as_Update):
     )
 
 
-class _AddProductToParticipantActivity(as_Add):
+class _AddProductToParticipantActivity(DeferredBuild, as_Add):
     """A product added to its vendor's participant record (CM-36-001).
 
     The ``Add`` targets the vendor's participant record, which holds the
@@ -176,7 +177,7 @@ class _AddProductToParticipantActivity(as_Add):
     target: as_CaseParticipantRef = None
 
 
-class _AddProductStatusToParticipantActivity(as_Add):
+class _AddProductStatusToParticipantActivity(DeferredBuild, as_Add):
     """A product status added to its vendor's participant record (CM-37-003).
 
     ``Add(ProductStatus)[target=CaseParticipant]``: an author's status of a
@@ -195,7 +196,7 @@ class _AddProductStatusToParticipantActivity(as_Add):
     target: as_CaseParticipantRef = None
 
 
-class _UpdateProductActivity(as_Update):
+class _UpdateProductActivity(DeferredBuild, as_Update):
     """A change to a product a vendor's participant record holds (CM-36-007).
 
     Two acts take this shape.  A participant's proposed change, carried
@@ -221,7 +222,7 @@ class _UpdateProductActivity(as_Update):
 
 
 # create a VulnerabilityCase
-class _CreateCaseActivity(as_Create):
+class _CreateCaseActivity(DeferredBuild, as_Create):
     """Create a VulnerabilityCase.
     object_: as_VulnerabilityCase
     """
@@ -232,7 +233,7 @@ class _CreateCaseActivity(as_Create):
 
 
 # Add a Note to a VulnerabilityCase
-class _AddNoteToCaseActivity(as_Add):
+class _AddNoteToCaseActivity(DeferredBuild, as_Add):
     """Add a Note to a VulnerabilityCase.
     object_: Note
     target: as_VulnerabilityCase
@@ -245,7 +246,7 @@ class _AddNoteToCaseActivity(as_Add):
 
 
 # update a VulnerabilityCase
-class _UpdateCaseActivity(as_Update):
+class _UpdateCaseActivity(DeferredBuild, as_Update):
     """Update a VulnerabilityCase.
 
     The CASE_MANAGER's own act naming a new Case Owner, committed as its
@@ -261,7 +262,7 @@ class _UpdateCaseActivity(as_Update):
     )
 
 
-class _AnnounceVulnerabilityCaseActivity(as_Announce):
+class _AnnounceVulnerabilityCaseActivity(DeferredBuild, as_Announce):
     """The case owner announces full case details to a newly accepted invitee.
 
     Sent by the case owner after an ``Accept(Invite)`` is received and the

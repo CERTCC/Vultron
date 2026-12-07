@@ -20,8 +20,8 @@ the case and its ledger into a
 :class:`~vultron.core.models.case_projection.ProjectionCut`, and this module
 translates only that cut, with the inputs its call site passes
 (:class:`~vultron.core.models.case_projection.ProjectionInputs`),
-into a document of the category its call site passes, ``csaf_base`` while
-the case holds no products.  It reads no case and no ledger,
+into a document of the category its call site passes, the one
+:func:`csaf_category` selects.  It reads no case and no ledger,
 so it cannot show what the profile withheld; it selects, and may leave out a
 value the preview shows because CSAF cannot express it.
 
@@ -54,6 +54,14 @@ value the preview shows because CSAF cannot express it.
   the report.  A participant that has left, removed or in RM ``CLOSED``,
   answers nothing more, so each of its open actions is ``discontinued``,
   a deferral it closed the report from included.
+- **Products from the vendor records the preview shows** (ADR-0220): a
+  ``vendor`` branch per record, one status per product per vulnerability,
+  and every other shown statement a note
+  (:mod:`vultron.wire.csaf.projection_products`,
+  :mod:`vultron.wire.csaf.projection_statements`).
+- **The category is the most specific the document meets**: a Security
+  Advisory, else a Vulnerability Report, else CSAF Base
+  (:func:`csaf_category`, :mod:`vultron.wire.csaf.profiles`).
 
 The document is built with the generated models (CSAF-05-002).  This module
 imports only core models (ARCH-22-001).
@@ -67,7 +75,7 @@ from datetime import datetime
 from typing import Literal
 from urllib.parse import urlsplit
 
-from pydantic import AwareDatetime, JsonValue, TypeAdapter, ValidationError
+from pydantic import JsonValue
 
 from vultron.core.models.case_preview import CasePreview
 from vultron.core.models.case_preview_envelope import (
@@ -82,7 +90,6 @@ from vultron.core.models.case_projection import (
 from vultron.core.models.case_projection_profile import named_id
 from vultron.core.models.csaf import CommonSecurityAdvisoryFramework
 from vultron.core.models.events.base import MessageSemantics
-from vultron.core.models.redacted import Redacted
 from vultron.core.models.vulnerability_item import (
     VulnerabilityItemId,
     csaf_cve_and_ids,
@@ -94,27 +101,80 @@ from vultron.core.states.participant_embargo_consent import (
 from vultron.core.states.rm import RM
 from vultron.enums.roles import CVDRole
 from vultron.errors import VultronValidationError
+from vultron.wire.csaf._shown import (
+    shown as _shown,
+    shown_items as _shown_items,
+    shown_text as _shown_text,
+    shown_time,
+)
+from vultron.wire.csaf.profiles import (
+    PROFILE_CATEGORIES,
+    CsafCategory,
+    profile_faults,
+)
+from vultron.wire.csaf.projection_statements import (
+    ProductRendering,
+    render_products,
+)
 from vultron.wire.csaf.reader import CSAF_21_SCHEMA, CSAF_21_VERSION
 
-#: The categories a call site may pass.  While a case holds no products,
-#: the one category a projection can have is ``csaf_base``: the Vulnerability
-#: Report and Security Advisory profiles need a product tree and product
-#: statuses (ADR-0187, ADR-0219).
-CsafCategory = Literal["csaf_base"]
+
+def credit_unstated(inputs: ProjectionInputs) -> bool:
+    """Whether a projection with *inputs* would credit no one without its
+    caller saying so: the caller supplies no credit and the call site's
+    default credits no one.
+
+    A Vulnerability Report with no acknowledgments states that the
+    discoverer wants no public credit, so a projection takes that category
+    with none only when its caller says no one is credited (ADR-0218).
+    """
+    return not inputs.acknowledgments and inputs.caller_acknowledgments is None
 
 
-def csaf_category(preview: CasePreview) -> CsafCategory:
-    """The CSAF category a projection of *preview* takes.
+def _category_faults(
+    content: Mapping[str, JsonValue],
+    inputs: ProjectionInputs,
+    category: CsafCategory,
+) -> list[str]:
+    faults = list(profile_faults(content, category))
+    if category == "csaf_vulnerability_report" and credit_unstated(inputs):
+        faults.append(
+            "no acknowledgments, and the caller does not say no one is"
+            " credited (ADR-0218)"
+        )
+    return faults
+
+
+def category_faults(
+    preview: CasePreview, inputs: ProjectionInputs, category: CsafCategory
+) -> list[str]:
+    """Each requirement of *category*'s CSAF profile a projection of
+    *preview* with *inputs* does not meet; empty when it meets them all,
+    and always for ``csaf_base``."""
+    return _category_faults(_content(preview, inputs), inputs, category)
+
+
+def _first_met(
+    content: Mapping[str, JsonValue], inputs: ProjectionInputs
+) -> CsafCategory:
+    for category in PROFILE_CATEGORIES:
+        if not _category_faults(content, inputs, category):
+            return category
+    return "csaf_base"
+
+
+def csaf_category(
+    preview: CasePreview, inputs: ProjectionInputs
+) -> CsafCategory:
+    """The CSAF category a projection of *preview* with *inputs* takes.
 
     The one selection every call site uses, so the call sites cannot
-    disagree.  A case holds no products (ADR-0187), and the Vulnerability
-    Report and Security Advisory profiles need a product tree and product
-    statuses, so every preview gives ``csaf_base`` (CSAF-06-004).  The
-    category a preview whose case holds products meets is chosen here
-    (#6785), never at a call site.
+    disagree: ``csaf_security_advisory`` when the projection meets that
+    profile's requirements, else ``csaf_vulnerability_report`` when it meets
+    that one's, the acknowledgment rule of ADR-0218 included, else
+    ``csaf_base`` (:func:`category_faults`).
     """
-    del preview  # no case holds products yet (ADR-0187)
-    return "csaf_base"
+    return _first_met(_content(preview, inputs), inputs)
 
 
 #: The CSAF action category of each act with a CSAF meaning, by the
@@ -149,32 +209,6 @@ _ROLE_CATEGORIES: tuple[tuple[CVDRole, str], ...] = (
 #: The length, in hex digits, of the acknowledgments digest in a
 #: ``tracking.id``.
 ACKNOWLEDGMENTS_DIGEST_LENGTH = 12
-
-_AWARE: TypeAdapter[datetime] = TypeAdapter(AwareDatetime)
-
-
-def _shown(value: object) -> object | None:
-    """*value* as the document may use it: ``None`` for a marker."""
-    return None if isinstance(value, Redacted) else value
-
-
-def _shown_text(value: object) -> str | None:
-    """*value* when it is shown, non-empty text."""
-    value = _shown(value)
-    return value if isinstance(value, str) and value else None
-
-
-def _shown_items(value: object) -> list[object]:
-    """The items a shown list holds that are themselves shown objects: an
-    item named only by id, or a marker, has nothing to render."""
-    value = _shown(value)
-    if not isinstance(value, list):
-        return []
-    return [
-        item
-        for item in value
-        if item is not None and not isinstance(item, (Redacted, str))
-    ]
 
 
 def role_category(roles: Iterable[CVDRole]) -> str:
@@ -367,11 +401,17 @@ def _disclosure_date(preview: CasePreview) -> str | None:
     return end_time.isoformat() if isinstance(end_time, datetime) else None
 
 
-def _vulnerabilities(preview: CasePreview) -> list[dict[str, JsonValue]]:
-    """Each shown vul item with anything to show, in order."""
+def _vulnerabilities(
+    preview: CasePreview, products: ProductRendering
+) -> list[dict[str, JsonValue]]:
+    """Each shown vul item with anything to show, in order, with the
+    product statuses the preview shows about it."""
     disclosure_date = _disclosure_date(preview)
     rendered: list[dict[str, JsonValue]] = []
     for item in _shown_items(preview.vulnerability_items):
+        product_fields = products.vulnerability_fields(
+            _shown_text(getattr(item, "id_", None))
+        )
         cve, others = csaf_cve_and_ids(_item_ids(item))
         vulnerability: dict[str, JsonValue] = {}
         if cve is not None:
@@ -384,12 +424,16 @@ def _vulnerabilities(preview: CasePreview) -> list[dict[str, JsonValue]]:
         title = _shown_text(getattr(item, "name", None))
         if title is not None:
             vulnerability["title"] = title
-        notes = _item_notes(item)
+        notes: list[JsonValue] = [*_item_notes(item)]
+        statement_notes = product_fields.pop("notes", None)
+        if isinstance(statement_notes, list):
+            notes.extend(statement_notes)
         if notes:
-            vulnerability["notes"] = list[JsonValue](notes)
+            vulnerability["notes"] = notes
         references = _external_references(getattr(item, "references", None))
         if references:
             vulnerability["references"] = list[JsonValue](references)
+        vulnerability.update(product_fields)
         if not vulnerability:
             continue
         if disclosure_date is not None:
@@ -474,10 +518,9 @@ def _act_date(claimed: object, committed: object) -> str | None:
     CASE_MANAGER committed it at.
     """
     for value in (claimed, committed):
-        try:
-            return _AWARE.validate_python(value).isoformat()
-        except ValidationError:
-            continue
+        time = shown_time(value)
+        if time is not None:
+            return time.isoformat()
     return None
 
 
@@ -687,16 +730,16 @@ def _state_actions(
         current = history[-1][0] if history else None
         left = _has_left(participant, current)
         left_date = _act_date(_closed_at(history), None) or position_date
-        for embargo in _unanswered_invitations(participant, answerable):
-            actions.append(
-                _StateAction(
-                    actor=actor,
-                    category="confirmation",
-                    status="discontinued" if left else "outstanding",
-                    date=left_date if left else position_date,
-                    embargo=embargo,
-                )
+        actions.extend(
+            _StateAction(
+                actor=actor,
+                category="confirmation",
+                status="discontinued" if left else "outstanding",
+                date=left_date if left else position_date,
+                embargo=embargo,
             )
+            for embargo in _unanswered_invitations(participant, answerable)
+        )
         deferral = _deferral(history)
         if deferral is not None:
             category, began = deferral
@@ -787,6 +830,22 @@ def _sections(
         yield "involvement", involvement
 
 
+def _content(
+    preview: CasePreview, inputs: ProjectionInputs
+) -> dict[str, JsonValue]:
+    """The ``product_tree`` and ``vulnerabilities`` a projection of
+    *preview* holds, each only when it holds any."""
+    actor = inputs.projecting_actor
+    products = render_products(preview, actor.id_, actor.name)
+    content: dict[str, JsonValue] = {}
+    if products.product_tree is not None:
+        content["product_tree"] = products.product_tree
+    vulnerabilities = _vulnerabilities(preview, products)
+    if vulnerabilities:
+        content["vulnerabilities"] = list[JsonValue](vulnerabilities)
+    return content
+
+
 def render_csaf(
     cut: ProjectionCut,
     inputs: ProjectionInputs,
@@ -796,7 +855,8 @@ def render_csaf(
     """Render *cut* as a CSAF 2.1 document.
 
     Reads only *cut*, *inputs* and *category*, which the call site passes
-    (ADR-0219).  The preview's ``id`` is the
+    (ADR-0219); *category* is the one :func:`csaf_category` selects, or a
+    less specific one.  The preview's ``id`` is the
     case's, as both projection profiles include it, and its distribution
     label and identity name the profile that cut it.  The result has been
     checked by the generated models, written as JSON with no unset or
@@ -804,13 +864,20 @@ def render_csaf(
 
     Raises:
         VultronValidationError: When the preview shows no ledger position,
-            so the document has no identity, or the projecting actor's id
-            has no origin.
+            so the document has no identity; when the projecting actor's id
+            has no origin; or when the projection does not meet the profile
+            of *category* (:func:`category_faults`).
         pydantic.ValidationError: When the document the preview gives does
             not pass the generated models, which is a defect here.
     """
     preview = cut.preview
     position = _Position(preview)
+    content = _content(preview, inputs)
+    if faults := _category_faults(content, inputs, category):
+        raise VultronValidationError(
+            f"preview {preview.id_!r} does not meet the {category} profile:"
+            f" {'; '.join(faults)} (CSAF-06-004)"
+        )
     case_id = preview.id_
     references: list[JsonValue] = [
         _self_reference(case_id, position),
@@ -829,10 +896,8 @@ def render_csaf(
     data: dict[str, JsonValue] = {
         "$schema": CSAF_21_SCHEMA,
         "document": document,
+        **content,
     }
-    vulnerabilities = _vulnerabilities(preview)
-    if vulnerabilities:
-        data["vulnerabilities"] = list[JsonValue](vulnerabilities)
     parsed = CommonSecurityAdvisoryFramework.model_validate(data)
     rendered: dict[str, JsonValue] = parsed.model_dump(
         mode="json", by_alias=True, exclude_unset=True
@@ -849,6 +914,8 @@ __all__ = [
     "STATE_ACTION_SUMMARIES",
     "CsafCategory",
     "acknowledgments_digest",
+    "category_faults",
+    "credit_unstated",
     "csaf_category",
     "render_csaf",
     "role_category",

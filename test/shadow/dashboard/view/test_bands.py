@@ -47,7 +47,9 @@ def _views(advice: CaseAdvice) -> dict[Band, view.BandView]:
     return {b.band: b for b in view.band_views(advice, {})}
 
 
-def test_the_bands_read_in_order_with_the_unhelpful_band_collapsed(advice):
+def test_the_bands_read_in_order_with_the_unhelpful_band_collapsed(
+    advice: CaseAdvice,
+) -> None:
     """AC-1: harm-free, then trade-off, then the collapsed unhelpful band."""
     views = view.band_views(advice, {})
     assert [v.band for v in views] == [
@@ -61,13 +63,15 @@ def test_the_bands_read_in_order_with_the_unhelpful_band_collapsed(advice):
 
 
 @pytest.mark.spec("SHD-03-002")
-def test_each_band_keeps_the_advices_order_and_no_score_column(advice):
+def test_each_band_keeps_the_advices_order_and_no_score_column(
+    advice: CaseAdvice,
+) -> None:
     """The page reorders no move, and no column combines vendors."""
     for band, band_view in zip(
         advice.bands, view.band_views(advice, {}), strict=True
     ):
         assert band.moves
-        assert [r["Move"] for r in band_view.rows] == [
+        assert [r["Option"] for r in band_view.rows] == [
             m.move.name.partition(".")[2].replace("_", " ").capitalize()
             for m in band.moves
         ]
@@ -75,7 +79,9 @@ def test_each_band_keeps_the_advices_order_and_no_score_column(advice):
             assert not any("score" in column.lower() for column in row)
 
 
-def test_each_shaded_move_takes_its_layers_shade_in_its_bands_map(advice):
+def test_each_shaded_move_takes_its_layers_shade_in_its_bands_map(
+    advice: CaseAdvice,
+) -> None:
     """AC-2: layer 1 at the dark end of viridis or cividis."""
     deepest = max(m.layer or 1 for m in advice.moves)
     assert deepest > 1
@@ -98,7 +104,7 @@ def test_each_shaded_move_takes_its_layers_shade_in_its_bands_map(advice):
     assert top.background == view.COLOUR_STOPS[ColourMap.VIRIDIS][0]
 
 
-def test_only_a_top_move_carries_the_top_icon(advice):
+def test_only_a_top_move_carries_the_top_icon(advice: CaseAdvice) -> None:
     """AC-2: each top move is marked; no other move is."""
     for band, band_view in zip(
         advice.bands[:2], view.band_views(advice, {})[:2], strict=True
@@ -109,17 +115,20 @@ def test_only_a_top_move_carries_the_top_icon(advice):
     assert any(m.top for m in advice.moves)
 
 
-def test_the_unhelpful_band_has_no_shade_and_no_mark(advice):
+def test_the_unhelpful_band_has_no_shade_and_no_mark(
+    advice: CaseAdvice,
+) -> None:
     """AC-2: no layer, top icon or leading mark in the unhelpful band."""
     unhelpful = _views(advice)[Band.UNHELPFUL]
-    assert unhelpful.rows and not unhelpful.shades
+    assert unhelpful.rows
+    assert not unhelpful.shades
     for row in unhelpful.rows:
         assert not {"Layer", "Mark", "Yours"} & set(row)
         assert view.TOP_MARK not in row.values()
         assert view.LEADING_MARK not in row.values()
 
 
-def test_a_move_leading_among_yours_is_marked(advice):
+def test_a_move_leading_among_yours_is_marked(advice: CaseAdvice) -> None:
     """AC-3: the coordinator's undominated move says so; no other does."""
     marked = [
         row["Who"]
@@ -133,7 +142,9 @@ def test_a_move_leading_among_yours_is_marked(advice):
 
 
 @pytest.mark.spec("SHD-03-002")
-def test_each_move_shows_each_vendors_harm_with_its_size(advice):
+def test_each_move_shows_each_vendors_harm_with_its_size(
+    advice: CaseAdvice,
+) -> None:
     """AC-4: each negative part by vendor and size, never summed."""
     publication = next(m for m in advice.band(Band.TRADE_OFF).moves if m.harms)
     names = {BUILT_VENDOR: "Vendor", BUILT_VENDOR_2: "Second"}
@@ -150,7 +161,9 @@ def test_each_move_shows_each_vendors_harm_with_its_size(advice):
         assert all("Harms by vendor" in row for row in band_view.rows)
 
 
-def test_a_trade_off_move_a_harm_free_move_dominates_says_so(advice):
+def test_a_trade_off_move_a_harm_free_move_dominates_says_so(
+    advice: CaseAdvice,
+) -> None:
     """AC-5: the trade-off band names the domination, row by row."""
     trade_off = _views(advice)[Band.TRADE_OFF]
     assert [r["Dominated by"] for r in trade_off.rows] == [
@@ -164,7 +177,9 @@ def test_a_trade_off_move_a_harm_free_move_dominates_says_so(advice):
         assert all("Dominated by" not in r for r in _views(advice)[band].rows)
 
 
-def test_every_move_with_no_band_is_listed_with_its_reason(advice):
+def test_every_move_with_no_band_is_listed_with_its_reason(
+    advice: CaseAdvice,
+) -> None:
     """AC-6: each unbanded move and the reason it has none."""
     rows = view.unbanded_rows(advice, {})
     assert [r["Why no band"] for r in rows] == [
@@ -173,7 +188,9 @@ def test_every_move_with_no_band_is_listed_with_its_reason(advice):
     assert CHANCE_EVENT in {r["Why no band"] for r in rows}
 
 
-def test_an_unbanded_move_reads_its_own_reason_whatever_it_is(advice):
+def test_an_unbanded_move_reads_its_own_reason_whatever_it_is(
+    advice: CaseAdvice,
+) -> None:
     """A reason the page has never seen reads as it is given (#6563)."""
     move = advice.unbanded[0].move
     with_reason = advice.model_copy(
@@ -185,11 +202,13 @@ def test_an_unbanded_move_reads_its_own_reason_whatever_it_is(advice):
     )
     (row,) = view.unbanded_rows(with_reason, NAMES)
     assert row["Why no band"] == "it waits on an unseen event"
-    assert set(row) == {"Who", "Machine", "Move", "From → to", "Why no band"}
+    assert set(row) == {"Who", "Machine", "Option", "From → to", "Why no band"}
 
 
 @pytest.mark.spec("SHD-03-003")
-def test_a_bands_legend_holds_each_layers_shade_in_its_own_map(advice):
+def test_a_bands_legend_holds_each_layers_shade_in_its_own_map(
+    advice: CaseAdvice,
+) -> None:
     """#6673 AC-1: each shaded band's legend is drawn from its own map, and
     every row's shade is its layer's cell on that legend."""
     deepest = max(m.layer or 1 for m in advice.moves)
@@ -206,7 +225,7 @@ def test_a_bands_legend_holds_each_layers_shade_in_its_own_map(advice):
     assert views[Band.UNHELPFUL].legend == ()
 
 
-def test_a_shaded_band_has_a_legend_holding_its_rows_shades():
+def test_a_shaded_band_has_a_legend_holding_its_rows_shades() -> None:
     """A shaded band's legend is not optional, and a row shade that is not
     on it is refused; the unhelpful band has none."""
     dark, light = view.band_legend_shades(ColourMap.VIRIDIS, 2)
@@ -245,26 +264,30 @@ _SHADE = view.Shade(background="#440154", text="#ffffff")
 
 
 @pytest.mark.parametrize(
-    "band, shades, message",
+    ("band", "shades", "message"),
     [
         (Band.HARM_FREE, (_SHADE, _SHADE), "2 shades for 1 rows"),
         (Band.TRADE_OFF, (), "0 shades for 1 rows"),
         (Band.UNHELPFUL, (_SHADE,), "the unhelpful band is not shaded"),
     ],
 )
-def test_a_band_view_refuses_shades_that_miss_its_rows(band, shades, message):
+def test_a_band_view_refuses_shades_that_miss_its_rows(
+    band: Band,
+    shades: tuple[()] | tuple[view.Shade, view.Shade] | tuple[view.Shade],
+    message: str,
+) -> None:
     with pytest.raises(ValidationError, match=message):
         view.BandView(
             band=band,
             title="x",
             collapsed=band is Band.UNHELPFUL,
-            rows=({"Move": "x"},),
+            rows=({"Option": "x"},),
             shades=shades,
             empty="none",
         )
 
 
-def test_a_harm_free_move_shows_its_embargo_harm():
+def test_a_harm_free_move_shows_its_embargo_harm() -> None:
     """End parts decide the band, so a harm-free move can lower a vendor's
     embargo part, and the page shows that harm (ADR-0200)."""
     move = RMMove(participant=VENDOR, source=RM.RECEIVED, destination=RM.VALID)
@@ -295,7 +318,7 @@ def test_a_harm_free_move_shows_its_embargo_harm():
 
 
 @pytest.mark.spec("DRPT-03-009")
-def test_a_move_and_a_harm_by_an_unnamed_actor_read_as_unnamed():
+def test_a_move_and_a_harm_by_an_unnamed_actor_read_as_unnamed() -> None:
     """#6685: the move tables and the harm text name an opaque id as
     unnamed, as the participants table does."""
     opaque = "urn:uuid:1e7a421f-b727-4c1d-9a3e-0f6b2c9d8e71"

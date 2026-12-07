@@ -69,8 +69,8 @@ A participant-state move arrives in two layers: the **act** (an activity such as
   effect whose semantic type no replica replays blinds every replica (RSH-08-004
   before RSH-08-003).
 - **The one exception** is a signatory whose ledger stream is paused: the
-  CASE_MANAGER's direct termination `Update(EmbargoEvent)` or
-  `Announce(EmbargoEvent)` is its only channel, so it applies its own teardown
+  CASE_MANAGER's `Announce(<the Update>)` of the end or of a shorter revision is
+  its only channel (ADR-0212), so it applies its own teardown
   (through the one apply function, ADR-0124) or revision (through
   `EmbargoLifecycle`), gated on `AwaitsEmbargoEndingNoticeNode` (CM-31-010).
 
@@ -151,7 +151,7 @@ sent or refuses all of it; `CheckCaseStatusAcceptableNode` does the same for
   `refusal_effects` (CLP-10-041).
 - **`em` is never judged from a participant status.** EM is derived from the
   embargo register; a received `CaseStatus` whose EM differs from
-  `case.em_state` is refused (RSH-09-005, ADR-0122).
+  `case.em_state` is refused (RSH-09-005, ADR-0212).
 - **Emit, receive and replica-apply share one entailment evaluator**,
   `composite_state_violations()` in
   `vultron/core/states/composite_state_invariants.py`, evaluated on the status
@@ -164,8 +164,9 @@ sent or refuses all of it; `CheckCaseStatusAcceptableNode` does the same for
 ## Embargo teardown on P, X or A
 
 `ThreatTerminationBranchNode` fires `terminate_embargo_bt` when the canonical
-`CaseStatus` carries CS.P, CS.X or CS.A (RSH-03-001 to RSH-03-003). It does no
-sender check: authorization happened at adoption (ADR-0210).
+`CaseStatus` carries CS.P, CS.X or CS.A (RSH-03-001 to RSH-03-003; CS.A is this
+codebase's rule, RSH-03-007). It does no sender check: authorization happened
+at adoption (ADR-0210).
 
 - **Only the CASE_MANAGER runs the teardown.** The branch is built only by
   `add_participant_status_tree`, under its CASE_MANAGER gate

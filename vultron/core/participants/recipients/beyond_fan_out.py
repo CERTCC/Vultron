@@ -15,8 +15,9 @@
 
 Inert and inactive joined participants (CM-10-005, CM-10-006), the
 recipients of an Invite sent so that a participant can consent (EP-09-002),
-and the bound signatories owed a direct notice when their embargo ends or
-shortens (CM-31-009, CM-31-030).
+the bound signatories the ledger no longer reaches, owed a notice when their
+embargo ends or shortens (CM-31-009, CM-31-030), and the whole audience of
+the notice of an embargo's end (EMB-19-003, ADR-0203).
 """
 
 from collections.abc import Collection
@@ -124,14 +125,14 @@ def embargo_ending_notice_recipients(
     *,
     excluding: Collection[str] = (),
 ) -> list[str]:
-    """Return the actor IDs owed a direct notice that *embargo_id* ended.
+    """Return the actor IDs owed a notice that *embargo_id* ended.
 
     A joined participant that is a signatory to *embargo_id* — its row
     for it is ``AGREED`` — and that the ledger fan-out no longer reaches:
     removed (CM-31-001), or at RM ``CLOSED`` (CM-23-004).  Such a
     participant stays bound (CM-31-008) and cannot learn from the ledger
     that the embargo was terminated or shortened, so the CASE_MANAGER tells
-    it directly (CM-31-009).  A participant that declined, or an invitee
+    it by its ``Announce`` (CM-31-009).  A participant that declined, or an invitee
     that never joined, is not bound and is not sent anything.
 
     *embargo_id* is the embargo that is ending: the one terminated, or the
@@ -156,6 +157,36 @@ def embargo_ending_notice_recipients(
             lambda p: _owed_ending_notice(p, embargo_id),
             "embargo-ending notice",
         )
+    ]
+
+
+def embargo_end_recipients(
+    case: VulnerabilityCase,
+    dl: CasePersistence,
+    embargo_id: str,
+    *,
+    excluding: Collection[str] = (),
+) -> list[str]:
+    """Return the actor IDs told that *embargo_id* ended (EMB-19-003, ADR-0203).
+
+    The audience of the CASE_MANAGER's ``Announce(<the Update>)`` ending an
+    embargo: every active participant (:func:`case_content_recipients`,
+    CM-10-004) and every signatory of *embargo_id* the ledger fan-out no
+    longer reaches (:func:`embargo_ending_notice_recipients`, CM-31-009),
+    so everyone the embargo may have bound learns that it ended.  *case* is
+    the case as the termination leaves it.  Roster order is kept, each
+    actor once, minus *excluding* (the CASE_MANAGER, EMB-19-004).
+    """
+    told = {
+        *case_content_recipients(case, dl, excluding=excluding),
+        *embargo_ending_notice_recipients(
+            case, dl, embargo_id, excluding=excluding
+        ),
+    }
+    return [
+        actor_id
+        for actor_id in case.actor_participant_index
+        if actor_id in told
     ]
 
 
@@ -185,8 +216,8 @@ def awaits_embargo_ending_notice(
     so a replica applies only a notice the CASE_MANAGER would send it.  A
     participant withheld under CM-10-005 is paused too
     (:func:`ledger_stream_paused`) but is never a signatory of the embargo
-    in force, so no notice is owed to it: an ``Announce(EmbargoEvent)`` it
-    receives is the teardown announcement, not a shorter revision.  An
+    in force, so no notice is owed to it: an announcement of an embargo's
+    end or revision that reaches it changes nothing there.  An
     actor the case does not list, whose record does not resolve, or a case
     with no embargo in force, awaits nothing.
     """
@@ -206,7 +237,7 @@ def ledger_stream_paused(
     A participant is paused when it is not active (CM-10-005, CM-31-001) or
     when it is at RM ``CLOSED`` (CM-23-004): the ledger no longer brings it
     the case's changes.  Read in the participant's own replica, about
-    itself, to decide whether a direct embargo-ending notice from the
+    itself, to decide whether an embargo notice from the
     CASE_MANAGER is its only channel.  An actor the case does not list, or
     whose record does not resolve, is not a paused participant.
     """

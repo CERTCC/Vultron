@@ -98,7 +98,7 @@ class ConfigSetting:
         return env_var_name(self.path)
 
 
-def _non_null_args(annotation: Any) -> tuple[list[Any], bool]:
+def _non_null_args(annotation: object) -> tuple[list[Any], bool]:
     """Split an optional annotation into its non-``None`` members and nullability."""
     args = annotation_members(annotation)
     members = [arg for arg in args if arg is not type(None)]
@@ -109,21 +109,21 @@ def _choices(values: list[str]) -> str:
     return "one of " + ", ".join(f"`{value}`" for value in values)
 
 
-def _unlabeled(annotation: Any) -> ConfigReferenceError:
+def _unlabeled(annotation: object) -> ConfigReferenceError:
     return ConfigReferenceError(
         f"no reference-page type label for annotation {annotation!r}; add one"
         " to vultron.metadata.docs.config_reference.settings."
     )
 
 
-def _scalar_label(annotation: Any) -> str | None:
+def _scalar_label(annotation: object) -> str | None:
     for scalar, label in _SCALAR_LABELS:
         if isinstance(annotation, type) and issubclass(annotation, scalar):
             return label
     return None
 
 
-def _literal_label(annotation: Any) -> str:
+def _literal_label(annotation: object) -> str:
     values = get_args(annotation)
     labels = {_scalar_label(type(value)) for value in values}
     if len(labels) != 1 or None in labels:
@@ -132,7 +132,7 @@ def _literal_label(annotation: Any) -> str:
     return f"{label}, " + _choices([str(value) for value in values])
 
 
-def _member_label(annotation: Any) -> str:
+def _member_label(annotation: object) -> str:
     """Return the label for one non-``None`` member of a field's annotation.
 
     Raises:
@@ -158,7 +158,7 @@ def _member_label(annotation: Any) -> str:
     return label
 
 
-def _type_label(annotation: Any, bounds: str) -> str:
+def _type_label(annotation: object, bounds: str) -> str:
     """Return a reader-facing label for the values *annotation* accepts.
 
     Bounds attach to the value type, before any ``or unset``, so they never
@@ -193,7 +193,9 @@ def _bounds(model: type[BaseModel], name: str, field: FieldInfo) -> str:
     return ", ".join(parts)
 
 
-def _default_value(model: type[BaseModel], name: str, field: FieldInfo) -> Any:
+def _default_value(
+    model: type[BaseModel], name: str, field: FieldInfo
+) -> object:
     """Return the field's default in JSON form, as ``config.yaml`` holds it.
 
     The value is serialized through *model*, so a field serializer the model
@@ -215,7 +217,7 @@ def _default_value(model: type[BaseModel], name: str, field: FieldInfo) -> Any:
     return dumped[name]
 
 
-def _render_default(value: Any) -> str:
+def _render_default(value: object) -> str:
     """Render a JSON-form default as a code span: strings bare, others as JSON."""
     if value is None:
         return "unset"

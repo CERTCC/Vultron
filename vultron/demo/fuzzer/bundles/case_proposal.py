@@ -44,7 +44,7 @@ def _stochastic_evaluate_proposal(name: str) -> py_trees.behaviour.Behaviour:
 
 
 CASE_PROPOSAL_STOCHASTIC = CaseProposalCallOutBundle(
-    evaluate_proposal_factory=_stochastic_evaluate_proposal,  # type: ignore[arg-type]
+    evaluate_proposal_factory=_stochastic_evaluate_proposal,
 )
 """Stochastic bundle: admission uses the probabilistic fuzzer class."""
 

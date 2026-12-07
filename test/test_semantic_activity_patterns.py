@@ -1,11 +1,13 @@
 import importlib
 import itertools
+from collections.abc import Callable
 from typing import Any, cast
 
 import pytest
 
 from test.support.case_owner import CASE_OWNER_ID
 from test.support.objects import authored_at, make, with_times
+from vultron.core.models.case_proposal import CaseProposal
 from vultron.core.models.enums import VultronObjectType as VOtype
 from vultron.core.models.events import MessageSemantics
 from vultron.core.states.embargo_register import EmbargoRegisterStatus
@@ -75,7 +77,7 @@ def _example_semantics(module: str, example: str) -> MessageSemantics:
 
 @pytest.mark.spec("SE-03-001")
 @pytest.mark.spec("VAM-01-001")
-def test_all_message_semantics_have_activity_patterns():
+def test_all_message_semantics_have_activity_patterns() -> None:
     """Ensure every non-UNKNOWN* MessageSemantics member has a pattern in SEMANTIC_REGISTRY."""
     no_pattern_sentinels = {
         MessageSemantics.UNKNOWN,
@@ -90,7 +92,7 @@ def test_all_message_semantics_have_activity_patterns():
 
 
 @pytest.mark.spec("SE-03-003")
-def test_all_patterns_discriminate_on_activity_and_object():
+def test_all_patterns_discriminate_on_activity_and_object() -> None:
     """Every registered pattern must constrain both activity type and object type.
 
     SE-03-003. A pattern with no `object_` constraint matches every activity of
@@ -110,7 +112,7 @@ def test_all_patterns_discriminate_on_activity_and_object():
     )
 
 
-def _pattern_dump(pattern: Any) -> dict[str, Any]:
+def _pattern_dump(pattern: object) -> dict[str, Any]:
     """
     Return a top-level dict representation of the given pattern.
 
@@ -142,7 +144,7 @@ def _pattern_dump(pattern: Any) -> dict[str, Any]:
     return dumped
 
 
-def _elem_matches(a: Any, b: Any) -> bool:
+def _elem_matches(a: object, b: object) -> bool:
     """Return True if element 'a' can be considered matched by element 'b' (b is at least as specific)."""
     # dicts: all keys in a must be present in b and values must match recursively
     if isinstance(a, dict) and isinstance(b, dict):
@@ -209,7 +211,7 @@ def _subset_safe(
 
 @pytest.mark.spec("SE-03-002")
 @pytest.mark.spec("VAM-01-003")
-def test_non_overlapping_activity_patterns():
+def test_non_overlapping_activity_patterns() -> None:
     """Verify that no two patterns in the same activity_ group are ambiguous.
 
     A pair is ambiguous when one dump is a subset of the other AND the
@@ -274,7 +276,9 @@ def test_non_overlapping_activity_patterns():
 
 
 @pytest.mark.spec("AF-01-003")
-def test_offer_case_ownership_transfer_never_carries_a_bare_string_object():
+def test_offer_case_ownership_transfer_never_carries_a_bare_string_object() -> (
+    None
+):
     """OfferCaseOwnershipTransferActivity's object is a typed case reference.
 
     A bare string URI would cause pattern-matching ambiguity: both
@@ -298,7 +302,9 @@ def test_offer_case_ownership_transfer_never_carries_a_bare_string_object():
 
 @pytest.mark.spec("VAM-04-007")
 @pytest.mark.spec("SE-02-001")
-def test_offer_case_ownership_transfer_with_inline_case_dispatches_correctly():
+def test_offer_case_ownership_transfer_with_inline_case_dispatches_correctly() -> (
+    None
+):
     """An OfferCaseOwnershipTransferActivity with a full inline as_VulnerabilityCase
     must be classified as OFFER_CASE_OWNERSHIP_TRANSFER, not SUBMIT_REPORT."""
     case = make(
@@ -318,7 +324,7 @@ def test_offer_case_ownership_transfer_with_inline_case_dispatches_correctly():
 
 @pytest.mark.spec("SE-04-002")
 @pytest.mark.spec("VAM-01-009")
-def test_accept_with_bare_string_object_returns_unresolvable():
+def test_accept_with_bare_string_object_returns_unresolvable() -> None:
     """Accept with a bare string object_ (unrehydrated ref) must return
     UNKNOWN_UNRESOLVABLE_OBJECT, not UNKNOWN, because Accept is a registered
     activity type and the failure is due to an unresolvable URI.
@@ -337,7 +343,9 @@ def test_accept_with_bare_string_object_returns_unresolvable():
 
 @pytest.mark.spec("SE-01-003")
 @pytest.mark.spec("VAM-01-009")
-def test_matcher_only_classifies_an_unresolved_object(caplog):
+def test_matcher_only_classifies_an_unresolved_object(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
     """The matcher classifies an unresolved object and does nothing else.
 
     Logging the WARNING and storing the dead-letter record belong to
@@ -360,7 +368,9 @@ def test_matcher_only_classifies_an_unresolved_object(caplog):
 
 @pytest.mark.spec("SE-04-002")
 @pytest.mark.spec("VAM-01-007")
-def test_unknown_activity_type_with_bare_string_object_returns_unknown():
+def test_unknown_activity_type_with_bare_string_object_returns_unknown() -> (
+    None
+):
     """An activity type with no registered patterns returns UNKNOWN (not
     UNKNOWN_UNRESOLVABLE_OBJECT) even when object_ is a bare string.
 
@@ -433,8 +443,9 @@ def _previewed_case() -> as_TypedReference:
 @pytest.mark.spec("VAM-04-004")
 @pytest.mark.spec("SE-01-009")
 def test_only_a_stub_invite_matches_the_stub_invite_pattern(
-    case_object, invitee
-):
+    case_object: as_TypedReference | as_VulnerabilityCase | str,
+    invitee: as_Actor,
+) -> None:
     """The stub Invite pattern requires a previewed case reference (ADR-0205).
 
     Neither a case named by URI, nor a case reference with no preview, nor
@@ -469,7 +480,9 @@ def test_only_a_stub_invite_matches_the_stub_invite_pattern(
 )
 @pytest.mark.spec("SE-01-004")
 @pytest.mark.spec("VAM-04-004")
-def test_invite_actor_to_case_matches_all_actor_subtypes(actor_obj):
+def test_invite_actor_to_case_matches_all_actor_subtypes(
+    actor_obj: as_Actor,
+) -> None:
     """InviteActorToCasePattern matches Invite(VulnerabilityCase preview)[target=Actor].
 
     It matches for every actor subtype.
@@ -504,7 +517,9 @@ def test_invite_actor_to_case_matches_all_actor_subtypes(actor_obj):
 )
 @pytest.mark.spec("SE-01-004")
 @pytest.mark.spec("VAM-04-005")
-def test_accept_invite_actor_to_case_matches_all_actor_subtypes(actor_obj):
+def test_accept_invite_actor_to_case_matches_all_actor_subtypes(
+    actor_obj: as_Actor,
+) -> None:
     """AcceptInviteActorToCasePattern matches the Accept of a stub Invite, any subtype.
 
     The Accept is ``Accept(Invite(VulnerabilityCase preview)[target=Actor])``.
@@ -532,7 +547,7 @@ def test_accept_invite_actor_to_case_matches_all_actor_subtypes(actor_obj):
 
 
 @pytest.mark.spec("SE-01-004")
-def test_invite_actor_to_case_without_actor_target_does_not_match():
+def test_invite_actor_to_case_without_actor_target_does_not_match() -> None:
     """Invite(VulnerabilityCase preview)[target=Object] must NOT match
     INVITE_ACTOR_TO_CASE.
 
@@ -554,7 +569,7 @@ def test_invite_actor_to_case_without_actor_target_does_not_match():
 
 
 @pytest.mark.spec("SE-02-001")
-def test_announce_vulnerability_case_pattern_matches():
+def test_announce_vulnerability_case_pattern_matches() -> None:
     """AnnounceVulnerabilityCasePattern must match Announce(VulnerabilityCase).
 
     DR-10: the pattern must be registered so incoming AnnounceVulnerabilityCase
@@ -580,7 +595,7 @@ def test_announce_vulnerability_case_pattern_matches():
 @pytest.mark.spec("VM-07-001")
 @pytest.mark.spec("VM-07-002")
 @pytest.mark.spec("CM-17-010")
-def test_vulnerability_case_stub_serialises_minimally():
+def test_vulnerability_case_stub_serialises_minimally() -> None:
     """A bare stub serialises as only {id, type, summary} (CM-17-010).
 
     The stub is the case's preview: it names no case of its own, so it
@@ -595,7 +610,7 @@ def test_vulnerability_case_stub_serialises_minimally():
 
 
 @pytest.mark.spec("CM-11-038")
-def test_a_stub_that_claims_another_type_is_refused():
+def test_a_stub_that_claims_another_type_is_refused() -> None:
     """The type alone identifies a stub, so the stub class pins it."""
     from pydantic import ValidationError
 
@@ -609,7 +624,7 @@ def test_a_stub_that_claims_another_type_is_refused():
 
 
 @pytest.mark.spec("CM-17-002")
-def test_rm_invite_projects_full_vulnerability_case_to_stub():
+def test_rm_invite_projects_full_vulnerability_case_to_stub() -> None:
     """rm_invite_to_case_activity projects a full case to its preview.
 
     The wire activity's ``object`` is the case's typed reference carrying
@@ -657,7 +672,9 @@ def _make_case_manager_case() -> as_VulnerabilityCase:
 
 @pytest.mark.spec("SE-08-003")
 @pytest.mark.spec("VAM-04-007")
-def test_offer_case_manager_role_not_confused_with_ownership_transfer():
+def test_offer_case_manager_role_not_confused_with_ownership_transfer() -> (
+    None
+):
     """Offer(VulnerabilityCase) without a as_CaseParticipant target must be
     classified as OFFER_CASE_OWNERSHIP_TRANSFER, not OFFER_CASE_MANAGER_ROLE.
 
@@ -685,7 +702,7 @@ def _make_target_actor() -> as_Actor:
 
 
 @pytest.mark.spec("SE-08-003")
-def test_offer_case_participant_role_dispatches_correctly():
+def test_offer_case_participant_role_dispatches_correctly() -> None:
     """Offer(CaseParticipantRole)[context=VulnerabilityCase] must
     be classified as OFFER_CASE_PARTICIPANT_ROLE (ADR-0039, SE-08-003).
 
@@ -710,7 +727,9 @@ def test_offer_case_participant_role_dispatches_correctly():
 
 
 @pytest.mark.spec("SE-08-003")
-def test_offer_case_participant_role_not_confused_with_ownership_transfer():
+def test_offer_case_participant_role_not_confused_with_ownership_transfer() -> (
+    None
+):
     """Offer(CaseParticipantRole) must NOT be classified as
     OFFER_CASE_OWNERSHIP_TRANSFER or OFFER_CASE_MANAGER_ROLE.
 
@@ -735,7 +754,7 @@ def test_offer_case_participant_role_not_confused_with_ownership_transfer():
 
 
 @pytest.mark.spec("SE-08-003")
-def test_offer_case_participant_role_for_coordinator():
+def test_offer_case_participant_role_for_coordinator() -> None:
     """offer_case_participant_role_activity accepts any CVDRole, not just CASE_MANAGER."""
     from vultron.enums.roles import CVDRole
 
@@ -759,7 +778,7 @@ def test_offer_case_participant_role_for_coordinator():
 _CASE_ACTOR_URI = "https://example.org/case-actors/alpha"
 
 
-def _make_case_proposal():
+def _make_case_proposal() -> CaseProposal:
     """Return a minimal as_CaseProposal for pattern-matching tests."""
     from vultron.wire.as2.vocab.examples._base import gen_report
     from vultron.wire.as2.vocab.objects.case_proposal import as_CaseProposal
@@ -774,7 +793,7 @@ def _make_case_proposal():
 
 @pytest.mark.spec("SE-02-001")
 @pytest.mark.spec("CP-03-001")
-def test_create_case_proposal_dispatches_correctly():
+def test_create_case_proposal_dispatches_correctly() -> None:
     """Create(CaseProposal) must be classified as CREATE_CASE_PROPOSAL.
 
     CP-03-001, CP-07-001.
@@ -798,7 +817,7 @@ def test_create_case_proposal_dispatches_correctly():
 
 @pytest.mark.spec("SE-02-001")
 @pytest.mark.spec("CP-03-002")
-def test_accept_case_proposal_dispatches_correctly():
+def test_accept_case_proposal_dispatches_correctly() -> None:
     """Accept(CaseProposal) must be classified as ACCEPT_CASE_PROPOSAL.
 
     CP-03-002, CP-07-001.
@@ -822,7 +841,7 @@ def test_accept_case_proposal_dispatches_correctly():
 
 @pytest.mark.spec("SE-02-001")
 @pytest.mark.spec("CP-03-003")
-def test_reject_case_proposal_dispatches_correctly():
+def test_reject_case_proposal_dispatches_correctly() -> None:
     """Reject(CaseProposal) must be classified as REJECT_CASE_PROPOSAL.
 
     CP-03-003, CP-07-001.
@@ -846,7 +865,7 @@ def test_reject_case_proposal_dispatches_correctly():
 
 @pytest.mark.spec("SE-03-002")
 @pytest.mark.spec("VAM-01-003")
-def test_create_case_proposal_not_confused_with_create_case():
+def test_create_case_proposal_not_confused_with_create_case() -> None:
     """Create(CaseProposal) must NOT match CREATE_CASE.
 
     Ordering guard: CP-03-004 — CaseProposal patterns must not be shadowed
@@ -871,7 +890,9 @@ def test_create_case_proposal_not_confused_with_create_case():
 
 @pytest.mark.spec("SE-03-002")
 @pytest.mark.spec("VAM-01-003")
-def test_accept_case_proposal_not_confused_with_other_accept_semantics():
+def test_accept_case_proposal_not_confused_with_other_accept_semantics() -> (
+    None
+):
     """Accept(CaseProposal) must NOT match any non-CaseProposal semantic.
 
     CP-03-004 ordering invariant.
@@ -898,7 +919,7 @@ def test_accept_case_proposal_not_confused_with_other_accept_semantics():
 
 @pytest.mark.spec("VAM-01-009")
 @pytest.mark.spec("SE-04-002")
-def test_case_proposal_with_string_object_returns_unresolvable():
+def test_case_proposal_with_string_object_returns_unresolvable() -> None:
     """Accept with a bare CaseProposal URI returns UNKNOWN_UNRESOLVABLE_OBJECT.
 
     After rehydration, if the object_ is still a string the extractor cannot
@@ -949,14 +970,14 @@ def _offer_of_bare_case(**fields: Any) -> as_Activity:
 
 @pytest.mark.spec("VAM-01-012")
 @pytest.mark.spec("SE-01-006")
-def test_a_scalar_object_constraint_refuses_a_bare_uri_by_default():
+def test_a_scalar_object_constraint_refuses_a_bare_uri_by_default() -> None:
     """A default pattern's scalar ``object_`` does not accept an unresolved URI."""
     assert not _offer_case_pattern().match(_offer_of_bare_case())
 
 
 @pytest.mark.spec("VAM-01-012")
 @pytest.mark.spec("SE-01-006")
-def test_no_pattern_may_opt_in_to_a_bare_object():
+def test_no_pattern_may_opt_in_to_a_bare_object() -> None:
     """No pattern opts out of the bare-URI rule: the opt-in is refused."""
     with pytest.raises(ValueError, match="accepts_bare_object"):
         _offer_case_pattern(accepts_bare_object=True)
@@ -971,7 +992,7 @@ def _offer_pattern(**fields: Any) -> ActivityPattern:
 
 @pytest.mark.spec("VAM-01-013")
 @pytest.mark.spec("SE-01-007")
-def test_strict_governs_target_and_origin_alone():
+def test_strict_governs_target_and_origin_alone() -> None:
     """``strict`` tightens ``target_`` and leaves ``object_`` as it was."""
     from vultron.wire.as2.enums import as_ObjectType as AOtype
 
@@ -999,7 +1020,7 @@ def test_strict_governs_target_and_origin_alone():
 
 @pytest.mark.spec("VAM-01-013")
 @pytest.mark.spec("SE-08-004")
-def test_strict_without_a_target_or_origin_constraint_is_refused():
+def test_strict_without_a_target_or_origin_constraint_is_refused() -> None:
     """``strict`` on a pattern with no ``target_`` or ``origin_`` would
     tighten nothing."""
     with pytest.raises(
@@ -1010,7 +1031,7 @@ def test_strict_without_a_target_or_origin_constraint_is_refused():
 
 @pytest.mark.spec("VAM-01-013")
 @pytest.mark.spec("SE-08-004")
-def test_strict_with_only_an_origin_constraint_is_allowed():
+def test_strict_with_only_an_origin_constraint_is_allowed() -> None:
     """An ``origin_`` constraint is one ``strict`` can tighten."""
     from vultron.wire.as2.enums import as_ObjectType as AOtype
 
@@ -1059,7 +1080,7 @@ def _held_case() -> as_VulnerabilityCase:
 
 
 @pytest.mark.spec("SE-01-007")
-def test_origin_constraint_matches_a_case_in_origin():
+def test_origin_constraint_matches_a_case_in_origin() -> None:
     """A case in ``origin``, inline or as its bare URI, satisfies ``origin_``."""
     case = _held_case()
     pattern = _remove_note_pattern()
@@ -1071,7 +1092,7 @@ def test_origin_constraint_matches_a_case_in_origin():
 @pytest.mark.spec("SE-01-001")
 @pytest.mark.spec("SE-01-007")
 @pytest.mark.spec("VAM-07-003")
-def test_origin_constraint_refuses_a_case_only_in_target():
+def test_origin_constraint_refuses_a_case_only_in_target() -> None:
     """A pattern that requires ``origin_`` does not read the case from
     ``target``: an activity whose case is only there does not match."""
     case = _held_case()
@@ -1085,7 +1106,7 @@ def test_origin_constraint_refuses_a_case_only_in_target():
 
 
 @pytest.mark.spec("SE-01-001")
-def test_origin_constraint_refuses_an_origin_of_another_type():
+def test_origin_constraint_refuses_an_origin_of_another_type() -> None:
     """An ``origin`` whose type is not the constraint's does not match."""
     actor = make(as_Actor, id_="https://example.org/actors/alice")
     assert not _remove_note_pattern().match(_remove_note(origin=actor))
@@ -1093,7 +1114,7 @@ def test_origin_constraint_refuses_an_origin_of_another_type():
 
 @pytest.mark.spec("VAM-01-013")
 @pytest.mark.spec("SE-08-004")
-def test_strict_refuses_a_bare_origin_and_admits_a_typed_one():
+def test_strict_refuses_a_bare_origin_and_admits_a_typed_one() -> None:
     """``strict`` tightens ``origin_`` as it tightens ``target_``."""
     case = _held_case()
     strict = _remove_note_pattern(strict=True)
@@ -1102,7 +1123,7 @@ def test_strict_refuses_a_bare_origin_and_admits_a_typed_one():
     assert strict.match(_remove_note(origin=case))
 
 
-def test_a_nested_origin_pattern_matches_an_inline_activity_only():
+def test_a_nested_origin_pattern_matches_an_inline_activity_only() -> None:
     """An ``origin_`` that is itself a pattern needs an inline activity."""
     from vultron.wire.as2.enums import (
         as_ObjectType as AOtype,
@@ -1130,7 +1151,7 @@ def test_a_nested_origin_pattern_matches_an_inline_activity_only():
 
 @pytest.mark.spec("VAM-01-006")
 @pytest.mark.spec("SE-08-004")
-def test_strict_target_rejects_bare_string_uri():
+def test_strict_target_rejects_bare_string_uri() -> None:
     """ActivityPattern with strict=True must not match when target is a bare string URI.
 
     AC-1: The target_ field pair must use self.strict (not hardcoded False) so
@@ -1174,7 +1195,7 @@ def test_strict_target_rejects_bare_string_uri():
 
 @pytest.mark.spec("VAM-01-006")
 @pytest.mark.spec("SE-08-004")
-def test_strict_target_matches_typed_actor():
+def test_strict_target_matches_typed_actor() -> None:
     """ActivityPattern with strict=True must match when target is a typed Actor.
 
     Complement of test_strict_target_rejects_bare_string_uri — confirms that
@@ -1220,7 +1241,7 @@ def test_strict_target_matches_typed_actor():
 # ---------------------------------------------------------------------------
 
 
-def _make_role_offer():
+def _make_role_offer() -> as_Offer:
     """Build a valid Offer(CaseParticipantRole)[context=VulnerabilityCase] activity."""
     from vultron.enums.roles import CVDRole
 
@@ -1236,7 +1257,7 @@ def _make_role_offer():
 
 
 @pytest.mark.spec("SE-08-003")
-def test_accept_case_participant_role_dispatches_correctly():
+def test_accept_case_participant_role_dispatches_correctly() -> None:
     """Accept(Offer(CaseParticipantRole)[context=VulnerabilityCase]) must be classified as
     ACCEPT_CASE_PARTICIPANT_ROLE (ADR-0039, SE-08-003).
 
@@ -1254,7 +1275,7 @@ def test_accept_case_participant_role_dispatches_correctly():
 
 
 @pytest.mark.spec("SE-08-003")
-def test_reject_case_participant_role_dispatches_correctly():
+def test_reject_case_participant_role_dispatches_correctly() -> None:
     """Reject(Offer(CaseParticipantRole)[context=VulnerabilityCase]) must be classified as
     REJECT_CASE_PARTICIPANT_ROLE (ADR-0039, SE-08-003).
 
@@ -1273,7 +1294,9 @@ def test_reject_case_participant_role_dispatches_correctly():
 
 @pytest.mark.spec("SE-08-003")
 @pytest.mark.spec("SE-03-002")
-def test_accept_case_participant_role_not_confused_with_other_accepts():
+def test_accept_case_participant_role_not_confused_with_other_accepts() -> (
+    None
+):
     """Accept(Offer(CaseParticipantRole)) must NOT match any other Accept semantics.
 
     Ordering guard: the new ACCEPT_CASE_PARTICIPANT_ROLE entry must not be
@@ -1581,7 +1604,7 @@ def test_undo_of_an_embargo_invite_is_not_the_ownership_withdrawal() -> None:
 # ---------------------------------------------------------------------------
 
 
-def _owner_offer():
+def _owner_offer() -> as_Offer:
     return offer_case_ownership_transfer_activity(
         make(
             as_VulnerabilityCase, attributed_to=CASE_OWNER_ID, name="Proposed"
@@ -1595,7 +1618,7 @@ def _owner_offer():
 
 @pytest.mark.spec("VAM-04-015")
 @pytest.mark.spec("CM-21-015")
-def test_undo_of_the_owners_offer_matches_the_withdrawal_pattern():
+def test_undo_of_the_owners_offer_matches_the_withdrawal_pattern() -> None:
     undo = undo_case_ownership_transfer_activity(
         _owner_offer(), actor="https://example.org/vendor", at=authored_at()
     )
@@ -1613,7 +1636,9 @@ def test_undo_of_the_owners_offer_matches_the_withdrawal_pattern():
 
 @pytest.mark.spec("VAM-04-018")
 @pytest.mark.spec("CM-21-005")
-def test_the_owners_offer_and_the_case_managers_offer_share_one_pattern():
+def test_the_owners_offer_and_the_case_managers_offer_share_one_pattern() -> (
+    None
+):
     """The Owner's Offer is ``Offer(VulnerabilityCase)``, the shape of the
     CASE_MANAGER's Offer made from it, so both match the one ownership-transfer
     pattern and the receiver's path tells them apart (ADR-0199)."""
@@ -1644,8 +1669,8 @@ def test_the_owners_offer_and_the_case_managers_offer_share_one_pattern():
     ],
 )
 def test_the_case_managers_offer_and_its_answers_match_their_patterns(
-    factory, semantics
-):
+    factory: Callable[..., Any] | None, semantics: MessageSemantics
+) -> None:
     offer = _owner_offer()
     activity = (
         offer
@@ -1659,7 +1684,7 @@ def test_the_case_managers_offer_and_its_answers_match_their_patterns(
 
 
 @pytest.mark.spec("CLP-05-001")
-def test_refusal_notice_pattern_matches_the_notice_example():
+def test_refusal_notice_pattern_matches_the_notice_example() -> None:
     """Pattern unit test for ``RefusalNoticePattern`` (SE-05-003).
 
     The rest of its coverage — excluded verbs, bare URIs, routing, the
@@ -1770,8 +1795,14 @@ def test_case_manager_acts_map_to_their_semantics(
         ),
         pytest.param(
             "embargo",
-            "announce_embargo",
-            MessageSemantics.ANNOUNCE_EMBARGO_EVENT_TO_CASE,
+            "announce_embargo_termination",
+            MessageSemantics.ANNOUNCE_EMBARGO_TERMINATION,
+            marks=pytest.mark.spec("VAM-05-004"),
+        ),
+        pytest.param(
+            "embargo",
+            "announce_embargo_revision",
+            MessageSemantics.ANNOUNCE_EMBARGO_ACTIVATION,
             marks=pytest.mark.spec("VAM-05-004"),
         ),
         pytest.param(

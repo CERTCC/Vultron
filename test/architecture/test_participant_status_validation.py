@@ -58,7 +58,7 @@ _VALIDATING_NODE_MODULES: tuple[str, ...] = (
 # There are two kinds of entry here, and only the first kind is a *writer*:
 #
 #   1. WRITER exclusions (two after #3741): `participant_status_effect.py` (the
-#      replica-apply path) and `invite_inert_participant.py` (the ADR-0114
+#      replica-apply path) and `invite_inert_participant.py` (the ADR-0213
 #      birth write at invite-send time).  Both write a ParticipantStatus but
 #      under a disposition where the emit evaluator does not apply:
 #      - ADR-0089 named the replica-apply path as an end state;
@@ -152,7 +152,7 @@ _DECLARED_EXCLUSIONS: dict[str, str] = {
     # CaseParticipant record directly (not written through
     # CreateParticipantStatusNode, which is for transitions).
     "vultron/core/behaviors/case/nodes/invite_inert_participant.py": (
-        "ADR-0114 birth write — invitee's initial ParticipantStatus at"
+        "ADR-0213 birth write — invitee's initial ParticipantStatus at"
         " RM.RECEIVED; no prior state, so transition validator does not"
         " apply (BTND-10-001, CM-11-006)"
     ),
@@ -246,9 +246,11 @@ def test_validating_nodes_do_not_call_individual_predicates() -> None:
             for node in ast.walk(tree)
             if isinstance(node, ast.Attribute)
         }
-        for predicate in _COMPOSED_PREDICATES:
-            if predicate in names:
-                offenders.append(f"{rel_path}: {predicate}")
+        offenders.extend(
+            f"{rel_path}: {predicate}"
+            for predicate in _COMPOSED_PREDICATES
+            if predicate in names
+        )
 
     assert not offenders, (
         "These ParticipantStatus-write validators call an individual rule"

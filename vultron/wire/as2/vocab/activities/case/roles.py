@@ -19,7 +19,10 @@ from typing import ClassVar
 from pydantic import Field
 
 from vultron.primitives import NonEmptyString
-from vultron.wire.as2.vocab.activities.base import RepliesToObject
+from vultron.wire.as2.vocab.activities.base import (
+    DeferredBuild,
+    RepliesToObject,
+)
 from vultron.wire.as2.vocab.base.objects.activities.transitive import (
     as_Accept,
     as_Offer,
@@ -36,7 +39,7 @@ from vultron.wire.as2.vocab.objects.vulnerability_case import (
 )
 
 
-class _OfferCaseParticipantRoleActivity(as_Offer):
+class _OfferCaseParticipantRoleActivity(DeferredBuild, as_Offer):
     """Offer a CVDRole to an Actor in a VulnerabilityCase context (ADR-0039).
 
     Wire format: ``Offer(CaseParticipantRole)[context=VulnerabilityCase]``,
@@ -88,7 +91,9 @@ class _OfferCaseParticipantRoleActivity(as_Offer):
     )
 
 
-class _AcceptCaseParticipantRoleActivity(RepliesToObject, as_Accept):
+class _AcceptCaseParticipantRoleActivity(
+    DeferredBuild, RepliesToObject, as_Accept
+):
     """Target actor accepts the canonical role-delegation offer (ADR-0039).
 
     - object_: the ``_OfferCaseParticipantRoleActivity`` being accepted
@@ -100,7 +105,9 @@ class _AcceptCaseParticipantRoleActivity(RepliesToObject, as_Accept):
     )
 
 
-class _RejectCaseParticipantRoleActivity(RepliesToObject, as_Reject):
+class _RejectCaseParticipantRoleActivity(
+    DeferredBuild, RepliesToObject, as_Reject
+):
     """Target actor rejects the canonical role-delegation offer (ADR-0039).
 
     - object_: the ``_OfferCaseParticipantRoleActivity`` being rejected

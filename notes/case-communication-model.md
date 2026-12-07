@@ -6,7 +6,7 @@ description: >
   Rules for post-creation case messaging: every participant message routes
   through the CASE_MANAGER and state reaches replicas only via CaseLedgerEntry
   broadcast; which resolver to use; "active participant" excludes closed
-  participants (ADR-0172); Invite/Accept routing; the embargo relay
+  participants (ADR-0213); Invite/Accept routing; the embargo relay
   (EP-09, ADR-0113), where ledger entries carry state but never ask; the
   delegated-message pattern; case-content entitlement is derived, not a
   self-reported flag (CM-31-018); and identity-spoofing antipatterns, including
@@ -99,7 +99,7 @@ CASE_MANAGER cannot validate or order it.
 
 Never address `to:` from the roster (`case.actor_participant_index` or similar). From a
 participant it bypasses the CASE_MANAGER (PCR-08-001); from the CASE_MANAGER it reaches
-inert participants (CM-10-004, ADR-0114). A participant sends to the CASE_MANAGER only.
+inert participants (CM-10-004, ADR-0213). A participant sends to the CASE_MANAGER only.
 The one stated exception is RK: an addressee of the report's `Offer` sends it to the
 reporter directly, case or no case, because it answers that Offer outside the case
 (PCR-08-001, RMB-08-003, #4560).
@@ -111,19 +111,20 @@ and `invitation_recipients()` for consent Invites.
 `test/architecture/test_active_participant_recipient_selection.py` keeps every other
 module from listing roster ids for addressing.
 
-## "Active Participant" Excludes Closed Participants (ADR-0172)
+## "Active Participant" Excludes Closed Participants (ADR-0213)
 
 Write "active participant" for a participant that may still act and receive new case
-content, and never add "and not closed": an active participant is one whose closure
-the ledger does not record, so a closed participant is inert. A rule that needs a
-closed participant reached names the exception instead. There are three: the entries
-that record its own closure (CM-23-004), the capped replay that answers its
-`Reject(CaseLedgerEntry)` (SYNC-03-005, CM-23-018), and the direct notice to a closed
-signatory (CM-31-009). The first two admit it on "entitled apart from its closure",
-which never widens entitlement. The published `activeParticipants` follows the same
-meaning. Reason: while "active" included closed participants, a rule that said only
-"active" let a closed participant be offered the case (CM-21-021, #5189). Until #5661
-lands, CM-10-004 and the code still carry the broad meaning and the combined test.
+content, and never add "and not closed": an active participant is one whose closure the
+ledger does not record, so a closed participant is inert. A rule that needs a closed
+participant reached names the exception instead. There are three: the entries that
+record its own closure (CM-23-004), the capped replay that answers its
+`Reject(CaseLedgerEntry)` (SYNC-03-005, CM-23-018), and the `Announce` of an embargo's
+end to a closed signatory (CM-31-009). The first two admit it on "entitled apart from
+its closure", which never widens entitlement. The published `activeParticipants` follows
+the same meaning. Reason: while "active" included closed participants, a rule that said
+only "active" let a closed participant be offered the case (CM-21-021, #5189).
+Until #5661 lands, CM-10-004 and the code still carry the broad meaning and the
+combined test.
 
 ## Who Is Sent Case Content Is Derived, Not Reported
 
@@ -172,7 +173,7 @@ normal flow.
 
 The stub Invite creates an **inert** record, which receives no case content
 (CM-10-004), so the broadcast cannot deliver the invite; the CASE_MANAGER still owns the
-exchange. The full join model is in [case-joining](case-joining.md) (ADR-0114,
+exchange. The full join model is in [case-joining](case-joining.md) (ADR-0213,
 ADR-0121).
 
 ### Correct Flow
@@ -312,7 +313,7 @@ Owner answers Accept/Reject(Invite(B))                   → CASE_MANAGER
 |---|---|---|
 | proposal (`invite_to_embargo_on_case`, not a relay) | `EmbargoProposal` | stores B, copies the `PROPOSE` step (→ `PROPOSED`/`REVISE`), index recorded; the rows follow |
 | relayed Invite, re-invites included (same type, `actor` the CASE_MANAGER, `attributedTo` the proposer) | `EmbargoInviteRelay` | stores B, proposer's index; the invitee's `INVITED` row and RSVP deadline follow (CM-28-013) |
-| `accept_invite_to_embargo_on_case` | `EmbargoAcceptance` | stores B; copies the `AGREED` row the Accept states, the owner's included; no register change (ADR-0122) |
+| `accept_invite_to_embargo_on_case` | `EmbargoAcceptance` | stores B; copies the `AGREED` row the Accept states, the owner's included; no register change (ADR-0212) |
 | `reject_invite_to_embargo_on_case` from a participant | `EmbargoRejection` | stores B; copies the `DECLINED` row the Reject states; no register change |
 | `reject_invite_to_embargo_on_case` from the CASE_MANAGER | `EmbargoAbandonment` | copies the `CANCEL` step of the proposal it rejects (EMB-16-001, EMB-16-005, ADR-0152) |
 | `undo_invite_to_embargo_on_case` (the CASE_MANAGER's `Undo` of an Invite it sent) | `EmbargoInviteWithdrawal` | copies the `CANCEL` step of the proposal; in place after the abandonment's first entry (EMB-16-001, EMB-16-005) |

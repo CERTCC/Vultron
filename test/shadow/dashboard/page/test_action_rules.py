@@ -33,8 +33,8 @@ _CHECKED = [
     "Rule",
     "Roles",
     "Action",
-    "Move",
-    "Who moves",
+    "Option",
+    "Who",
     "Deciding part",
     "Named desiderata",
     "Note",
@@ -87,7 +87,9 @@ def rv_page(recordings_app: AppTest) -> AppTest:
 
 @pytest.mark.spec("SHD-06-001")
 @pytest.mark.spec("SHD-06-003")
-def test_the_rules_follow_the_picked_point_and_flag_the_extension(rv_page):
+def test_the_rules_follow_the_picked_point_and_flag_the_extension(
+    rv_page: AppTest,
+) -> None:
     """At the extension position the page shows the matching rules beside
     the bands and flags the #6492 rule disagreement; where the case stands
     now it shows that point's rules, and the flag is gone."""
@@ -102,7 +104,7 @@ def test_the_rules_follow_the_picked_point_and_flag_the_extension(rv_page):
     (extension,) = [
         r
         for r in at_point["checked"]
-        if r["Result"] == _DISAGREEMENT and r["Move"] == "em.propose"
+        if r["Result"] == _DISAGREEMENT and r["Option"] == "em.propose"
     ]
     assert "cites blind spot #6492" in str(extension["Note"])
     assert any(
@@ -115,7 +117,7 @@ def test_the_rules_follow_the_picked_point_and_flag_the_extension(rv_page):
 
 
 @pytest.mark.spec("SHD-06-006")
-def test_the_rules_with_no_number_are_shown_apart(rv_page):
+def test_the_rules_with_no_number_are_shown_apart(rv_page: AppTest) -> None:
     """An unscored rule is listed with why it has no number, never with a
     deciding part."""
     tables = _rule_tables(rv_page)
@@ -146,7 +148,7 @@ _show_action_rules(
 
 
 @pytest.mark.spec("SHD-06-003")
-def test_a_misplaced_rule_is_flagged_on_the_page():
+def test_a_misplaced_rule_is_flagged_on_the_page() -> None:
     """A rule naming a move neither vendor may make here is flagged."""
     at = AppTest.from_string(_MISPLACED_PAGE, default_timeout=TIMEOUT).run()
     assert not at.exception
@@ -173,7 +175,7 @@ _show_action_rules(case_standing(ledger.case_ledger()), {})
 """
 
 
-def test_a_case_with_no_vendor_says_so_in_both_tables():
+def test_a_case_with_no_vendor_says_so_in_both_tables() -> None:
     """No vendor has a position, so no rule matches: each table says so and
     nothing is flagged."""
     at = AppTest.from_string(_NO_VENDOR_PAGE, default_timeout=TIMEOUT).run()

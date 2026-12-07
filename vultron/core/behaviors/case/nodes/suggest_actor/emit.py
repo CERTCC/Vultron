@@ -42,6 +42,7 @@ from vultron.core.behaviors.helpers import (
     DataLayerActionWithPorts,
 )
 from vultron.core.behaviors.helpers.emit import _EmitSingleActivityBase
+from vultron.core.behaviors.helpers.ports_base import TRIGGER_PORT_REMAPPING
 from vultron.core.behaviors.node_logger import port_wiring_logger
 from vultron.core.behaviors.note.case_manager_note import (
     CaseManagerNote,
@@ -209,12 +210,12 @@ class EmitOfferCaseParticipantToOwnerNode(_EmitSingleActivityBase):
         "suggested_roles": PortInformation(data_type=list, required=False),
     }
 
-    def setup(self, **kwargs) -> None:
+    def setup(self, **kwargs: object) -> None:
         self.setup_ports(
             port_remappings={
                 "datalayer": "/datalayer",
                 "actor_id": "/actor_id",
-                "trigger_activity_factory": "/trigger_activity_factory",
+                **TRIGGER_PORT_REMAPPING,
                 ACT_INSTANT_KEY: f"/{ACT_INSTANT_KEY}",
                 **self.bound_port_remappings(),
             },
@@ -248,7 +249,8 @@ class EmitOfferCaseParticipantToOwnerNode(_EmitSingleActivityBase):
         Case Owner but this actor; the base ``update()`` reports it as
         ``FAILURE`` with nothing queued.
         """
-        assert self.datalayer is not None and self.actor_id is not None
+        assert self.datalayer is not None
+        assert self.actor_id is not None
         assert self.trigger_activity_factory is not None
         roles = self._read_suggested_roles()
         if not roles:

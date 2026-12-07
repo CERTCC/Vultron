@@ -27,12 +27,12 @@ The source scan names the offending file; the fresh-interpreter probe also
 catches an indirect import through a module outside ``vultron/core/states/``.
 """
 
-import ast
 from pathlib import Path
 
 import pytest
 
-from test.architecture import _corpus
+from test.architecture import _corpus, _fact_record
+from test.architecture._fact_record import FileFacts
 from test.support.fresh_imports import loaded_under
 
 _LEGACY = "vultron.core.case_states"
@@ -59,11 +59,9 @@ def _modules(package: str) -> list[str]:
     return sorted(names)
 
 
-def _imports_legacy(tree: ast.AST, package: str) -> bool:
-    return any(
-        name == _LEGACY or name.startswith(f"{_LEGACY}.")
-        for name in _corpus.imported_modules(tree, package)
-    )
+def _imports_legacy(facts: FileFacts) -> bool:
+    """Whether a file's record names the legacy package or a submodule."""
+    return _fact_record.imports_module(facts, _LEGACY)
 
 
 #: A module inside ``vultron/core/states/cs/`` and the package's own
@@ -104,8 +102,10 @@ _IN_STATES = "vultron.core.states"
         ),
     ],
 )
-def test_the_detector_catches_each_import_shape(source, package):
-    assert _imports_legacy(_corpus.parse_inline(source), package)
+def test_the_detector_catches_each_import_shape(
+    source: str, package: str
+) -> None:
+    assert _imports_legacy(_fact_record.facts_of_source(source, package))
 
 
 @pytest.mark.parametrize(
@@ -122,27 +122,23 @@ def test_the_detector_catches_each_import_shape(source, package):
         ),
     ],
 )
-def test_the_detector_ignores_near_misses(source, package):
-    assert not _imports_legacy(_corpus.parse_inline(source), package)
+def test_the_detector_ignores_near_misses(source: str, package: str) -> None:
+    assert not _imports_legacy(_fact_record.facts_of_source(source, package))
 
 
 @pytest.mark.parametrize("package", _GUARDED)
-def test_no_guarded_module_imports_the_legacy_case_state_package(package):
+def test_no_guarded_module_imports_the_legacy_case_state_package(
+    package: str,
+) -> None:
     root = _root(package)
-    trees = list(_corpus.all_trees(root))
-    assert trees, f"found no modules under {root}"
-    offending = sorted(
-        path.relative_to(_corpus.REPO_ROOT).as_posix()
-        for path, tree in trees
-        if _imports_legacy(tree, _corpus.package_of(path))
-    )
-    assert offending == []
+    offending = _fact_record.relative_importers(_LEGACY, under=root)
+    assert sorted(offending) == []
 
 
 @pytest.mark.parametrize("package", _GUARDED)
 def test_importing_a_guarded_package_loads_no_legacy_case_state_module(
-    package,
-):
+    package: str,
+) -> None:
     """Indirect imports count too, so ask a fresh interpreter, which
     imports every module under the package."""
     modules = _modules(package)

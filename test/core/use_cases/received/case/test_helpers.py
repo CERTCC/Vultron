@@ -23,6 +23,9 @@ Covers:
               whatever its snapshot claims (#4472).
 """
 
+from collections.abc import Callable
+from typing import Any
+
 import pytest
 
 from test.support.act_runner import run_in_act
@@ -53,7 +56,9 @@ from vultron.wire.as2.vocab.objects.vulnerability_case import (
 
 
 @pytest.mark.spec("CBT-05-007")
-def test_reporter_participant_stored_at_accepted_when_inline(make_payload):
+def test_reporter_participant_stored_at_accepted_when_inline(
+    make_payload: Callable[..., Any],
+) -> None:
     """Reporter participant at RM.ACCEPTED in inline payload is preserved (#589).
 
     CBT-01-008 requires the sender to include the reporter's participant inline
@@ -140,7 +145,9 @@ def test_reporter_participant_stored_at_accepted_when_inline(make_payload):
 
 @pytest.mark.spec("CBT-05-008")
 @pytest.mark.spec("AKM-05-007")
-def test_bootstrap_bare_uri_participant_is_refused(make_payload):
+def test_bootstrap_bare_uri_participant_is_refused(
+    make_payload: Callable[..., Any],
+) -> None:
     """Bootstrap with a bare-URI participant is refused (CBT-05-008)."""
     _VENDOR_ID = "https://vendor.example.org/actors/vendor-cbt05008"
     _FINDER_ID = "https://finder.example.org/actors/finder-cbt05008"
@@ -187,7 +194,8 @@ def test_bootstrap_bare_uri_participant_is_refused(make_payload):
 
     # Rejected before any write, as a refusal the inbox reports (#2255).
     assert result.disposition == HandlerDisposition.REFUSED
-    assert result.reason is not None and "CBT-05-008" in result.reason
+    assert result.reason is not None
+    assert "CBT-05-008" in result.reason
     assert dl.read(_CASE_ID) is None
 
 
@@ -234,8 +242,8 @@ def _anchor_already_bound() -> list[VultronReportCaseLink]:
     ],
 )
 def test_bootstrap_from_an_actor_no_anchor_names_is_refused(
-    make_payload, anchors
-):
+    make_payload: Callable[..., Any], anchors: Callable[..., Any] | type[list]
+) -> None:
     """A snapshot that names its sender CASE_MANAGER does not make it trusted.
 
     Whatever anchors the receiver holds, none names this sender, so the

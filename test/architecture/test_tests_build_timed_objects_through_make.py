@@ -143,16 +143,21 @@ def direct_builds_in_source(source: str, names: frozenset[str]) -> list[int]:
 
 
 def _direct_builds() -> dict[str, list[int]]:
+    """Each test file's direct builds of a timed class, by line.
+
+    One pass over most of ``test/``: each tree is parsed, read and dropped,
+    because the test tree's parses are about 690 MiB together (#6944).
+    """
     names = timed_names()
     spelled = _spelling(names)
     found: dict[str, list[int]] = {}
     for path, source in _corpus.all_sources(_TEST_ROOT):
         if not spelled.search(source):
             continue
-        tree = _corpus.tree_of(path)
         rel = Path(path).relative_to(_corpus.REPO_ROOT).as_posix()
         if rel == _FACTORY:
             continue
+        tree = _corpus.tree_of(path)
         lines = sorted(direct_builds_in(tree, names))
         if lines:
             found[rel] = lines

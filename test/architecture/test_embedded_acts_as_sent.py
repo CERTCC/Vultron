@@ -342,7 +342,7 @@ def _takes_an_activity(function: Callable[..., Any]) -> bool:
     return any(_names_an_activity(hint) for hint in hints.values())
 
 
-def _names_an_activity(hint: Any) -> bool:
+def _names_an_activity(hint: object) -> bool:
     if isinstance(hint, type):
         return issubclass(hint, as_Activity)
     return any(_names_an_activity(arg) for arg in typing.get_args(hint))
@@ -397,7 +397,7 @@ def _held_callers() -> set[str]:
 
 
 @pytest.mark.spec("SIG-01-004")
-def test_every_embedding_factory_is_checked():
+def test_every_embedding_factory_is_checked() -> None:
     """A factory that takes an activity or embeds through ``_held`` is
     checked below, unless it only reads the activity; and every entry below
     is such a factory, so a renamed or retired one cannot linger."""
@@ -414,7 +414,7 @@ def test_every_embedding_factory_is_checked():
 
 @pytest.mark.spec("SIG-01-004")
 @pytest.mark.parametrize("name", sorted(_EMBEDDERS))
-def test_every_embedding_factory_embeds_the_act_as_sent(name: str):
+def test_every_embedding_factory_embeds_the_act_as_sent(name: str) -> None:
     build_answered, build_reply = _EMBEDDERS[name]
     received = _as_sent(build_answered())
 
@@ -428,7 +428,7 @@ def test_every_embedding_factory_embeds_the_act_as_sent(name: str):
 
 
 @pytest.mark.spec("SIG-01-004")
-def test_only_the_shared_helper_embeds_a_copy_as_received():
+def test_only_the_shared_helper_embeds_a_copy_as_received() -> None:
     """No factory keeps a way of its own to embed an act (ADR-0222)."""
     elsewhere = {
         str(path.relative_to(_FACTORIES_DIR)): [
@@ -580,7 +580,6 @@ _OWN_OBJECT_FACTORIES = frozenset(
 _OWN_VERSION_FACTORIES = frozenset(
     {
         "activate_embargo_activity",
-        "announce_embargo_activity",
         "create_embargo_event_activity",
         "reject_embargo_proposal_activity",
         "terminate_embargo_activity",
@@ -624,7 +623,7 @@ _PROFILE_FACTORIES = frozenset(
 )
 
 
-def _names_an_object(hint: Any) -> bool:
+def _names_an_object(hint: object) -> bool:
     if isinstance(hint, type):
         return issubclass(hint, CoreObject | as_Object) and not issubclass(
             hint, as_Activity
@@ -651,7 +650,7 @@ def _object_factories() -> set[str]:
 
 
 @pytest.mark.spec("SIG-01-004")
-def test_every_object_embedding_factory_is_classified():
+def test_every_object_embedding_factory_is_classified() -> None:
     """A factory taking an object is checked below, embeds only its own
     actor's objects or versions, carries a case whose reports the adapter
     embeds as signed, or carries a profile."""
@@ -679,7 +678,7 @@ def test_every_object_embedding_factory_is_classified():
 
 @pytest.mark.spec("SIG-01-004")
 @pytest.mark.parametrize("name", sorted(_OBJECT_EMBEDDERS))
-def test_every_object_embedder_embeds_the_object_as_carried(name: str):
+def test_every_object_embedder_embeds_the_object_as_carried(name: str) -> None:
     """Built from another actor's object as a signed act carried it, the
     factory embeds the JSON the object had in its slot, not a re-dump."""
     build_carrier, slot, build = _OBJECT_EMBEDDERS[name]
@@ -712,17 +711,18 @@ def _in_slot(body: dict[str, Any], slot: tuple[str, ...]) -> dict[str, Any]:
     return node
 
 
-def _parsed_in_slot(activity: Any, slot: tuple[str, ...]) -> Any:
+def _parsed_in_slot(activity: object, slot: tuple[str, ...]) -> CoreObject:
     """The parsed object at the field path *slot*."""
     node = activity
     for step in slot:
         node = getattr(node, f"{step}_")
+    assert isinstance(node, CoreObject), node
     return node
 
 
 @pytest.mark.spec("SIG-01-004")
 @pytest.mark.parametrize("name", sorted(_OBJECT_EMBEDDERS))
-def test_a_decoy_sharing_the_objects_id_is_never_embedded(name: str):
+def test_a_decoy_sharing_the_objects_id_is_never_embedded(name: str) -> None:
     """Only the slot the parser validated is read: an extension key holding
     an object with the same id, which the parser set aside, never is."""
     build_carrier, slot, build = _OBJECT_EMBEDDERS[name]
@@ -746,7 +746,7 @@ def test_a_decoy_sharing_the_objects_id_is_never_embedded(name: str):
 
 
 @pytest.mark.spec("SIG-01-004")
-def test_a_slot_holding_another_object_is_refused():
+def test_a_slot_holding_another_object_is_refused() -> None:
     """The slot must hold the very object held: another id is refused."""
     body = delivered_body(_report_carrier())
     carrier = parse_activity(body)
@@ -758,7 +758,7 @@ def test_a_slot_holding_another_object_is_refused():
 
 
 @pytest.mark.spec("SIG-01-004")
-def test_a_held_object_that_differs_from_its_carried_copy_is_refused():
+def test_a_held_object_that_differs_from_its_carried_copy_is_refused() -> None:
     """A held copy changed since it was carried is not shipped as carried."""
     body = delivered_body(_report_carrier())
     carrier = parse_activity(body)
@@ -770,7 +770,9 @@ def test_a_held_object_that_differs_from_its_carried_copy_is_refused():
 
 
 @pytest.mark.spec("SIG-01-004")
-def test_only_the_shared_helper_makes_an_object_dump_json_it_was_given():
+def test_only_the_shared_helper_makes_an_object_dump_json_it_was_given() -> (
+    None
+):
     """``factories._held`` is the one caller of ``inlined_as_carried``, so
     every object embedded as carried goes through the one helper."""
     calls = {
@@ -795,7 +797,9 @@ def test_only_the_shared_helper_makes_an_object_dump_json_it_was_given():
 
 
 @pytest.mark.spec("SIG-01-004")
-def test_an_object_changed_after_it_was_made_to_embed_is_never_shipped():
+def test_an_object_changed_after_it_was_made_to_embed_is_never_shipped() -> (
+    None
+):
     """A copy changed after it was made to embed as carried refuses to dump
     the carried JSON, which no longer states it."""
     body = delivered_body(_report_carrier())

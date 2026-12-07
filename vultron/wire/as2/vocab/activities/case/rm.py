@@ -16,6 +16,7 @@
 
 from pydantic import Field
 
+from vultron.wire.as2.vocab.activities.base import DeferredBuild
 from vultron.wire.as2.vocab.activities.case.named_case import NamedCase
 from vultron.wire.as2.vocab.base.objects.activities.transitive import (
     as_Ignore,
@@ -29,7 +30,7 @@ from vultron.wire.as2.vocab.base.objects.activities.transitive import (
 
 
 # join a case
-class _RmEngageCaseActivity(as_Join):
+class _RmEngageCaseActivity(DeferredBuild, as_Join):
     """The actor is has joined (i.e., is actively working on) a case.
     This represents the Vultron Message Type RA, and indicates that the actor is now in the RM.ACCEPTED state.
     object_: the case, by typed reference (ADR-0165)
@@ -40,7 +41,7 @@ class _RmEngageCaseActivity(as_Join):
     )
 
 
-class _RmDeferCaseActivity(as_Ignore):
+class _RmDeferCaseActivity(DeferredBuild, as_Ignore):
     """The actor is deferring a case.
     This implies that the actor is no longer actively working on the case.
     Deferring a case does not imply that the actor is abandoning the case entirely,
@@ -55,7 +56,7 @@ class _RmDeferCaseActivity(as_Ignore):
     )
 
 
-class _RmCloseCaseActivity(as_Leave):
+class _RmCloseCaseActivity(DeferredBuild, as_Leave):
     """The actor is ending their participation in the case and closing their local copy of the case.
     This corresponds to the Vultron RC message type.
     Case closure is considered a permanent Leave from the case.

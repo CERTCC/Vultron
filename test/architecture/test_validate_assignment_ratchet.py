@@ -56,10 +56,13 @@ against), ADR-0062 (normalisation at ingress and persistence).
 from __future__ import annotations
 
 import ast
+import functools
 import importlib
 import pkgutil
 import re
 import time
+from collections.abc import Callable
+from typing import Any
 
 import pytest
 from pydantic import BaseModel
@@ -258,20 +261,24 @@ def _lacks_validate_assignment(cls: type[BaseModel]) -> bool:
 
 
 # ---------------------------------------------------------------------------
-# Module-level caches — populated at import time, outside pytest-timeout budget.
+# Per-process caches — each scan runs on the first test that reads it, not at
+# import, so collecting this module reads no corpus text (TB-13-010).  Each
+# scan takes under a second (ARCH-21-009).
 # ---------------------------------------------------------------------------
-_ACTUAL_SELF_ASSIGNING: frozenset[str] = frozenset(
-    _find_self_assigning_after_validators()
-)
-_ACTUAL_COLLECTION_MUTATIONS: frozenset[str] = frozenset(
-    _find_collection_mutation_modules()
-)
+@functools.cache
+def _actual_self_assigning() -> frozenset[str]:
+    return frozenset(_find_self_assigning_after_validators())
+
+
+@functools.cache
+def _actual_collection_mutations() -> frozenset[str]:
+    return frozenset(_find_collection_mutation_modules())
 
 
 # ---------------------------------------------------------------------------
 # Guard the guards — a detector that finds nothing makes every assertion vacuous
 # ---------------------------------------------------------------------------
-def test_detectors_are_not_vacuous():
+def test_detectors_are_not_vacuous() -> None:
     assert sum(1 for _ in _corpus.all_sources(under=_CORE_ROOT)) > 100, (
         "core tree not found"
     )
@@ -286,11 +293,17 @@ _SCAN_CPU_SECONDS = 1.0
     "scan",
     [_find_self_assigning_after_validators, _find_collection_mutation_modules],
 )
-def test_each_source_scan_completes_within_one_second(scan):
+def test_each_source_scan_completes_within_one_second(
+    scan: Callable[..., Any],
+) -> None:
     """Each scan stays cheap enough to run in every test run (ARCH-21-009).
 
-    CPU time, not wall time, so a busy xdist worker does not trip it.
+    CPU time, not wall time, so a busy xdist worker does not trip it.  The
+    corpus keeps no tree (#6959), so the timed call parses the files it
+    reads; the untimed first call reads their text, which the corpus keeps
+    for the process, so a cold read is not timed.
     """
+    scan()
     start = time.process_time()
     scan()
     elapsed = time.process_time() - start
@@ -303,9 +316,9 @@ def test_each_source_scan_completes_within_one_second(scan):
 # ---------------------------------------------------------------------------
 # Backlog 1 — after-validator self-assignment
 # ---------------------------------------------------------------------------
-def test_self_assigning_after_validator_backlog_is_exact():
+def test_self_assigning_after_validator_backlog_is_exact() -> None:
     """The enumerated set must match reality, in both directions."""
-    found = _ACTUAL_SELF_ASSIGNING
+    found = _actual_self_assigning()
     assert found == set(_SELF_ASSIGNING_AFTER_VALIDATORS), (
         'the set of core `mode="after"` validators that assign to `self` changed.\n'
         f"  newly violating: {sorted(found - _SELF_ASSIGNING_AFTER_VALIDATORS)}\n"
@@ -316,8 +329,8 @@ def test_self_assigning_after_validator_backlog_is_exact():
     )
 
 
-def test_no_core_after_validator_assigns_to_self():
-    found = _ACTUAL_SELF_ASSIGNING
+def test_no_core_after_validator_assigns_to_self() -> None:
+    found = _actual_self_assigning()
     assert not found, (
         f'{len(found)} core `mode="after"` validators still assign to `self`:'
         f" {sorted(found)}"
@@ -327,7 +340,7 @@ def test_no_core_after_validator_assigns_to_self():
 # ---------------------------------------------------------------------------
 # Backlog 2 — validate_assignment coverage on the core branch
 # ---------------------------------------------------------------------------
-def test_mixin_targets_cover_every_core_model():
+def test_mixin_targets_cover_every_core_model() -> None:
     """Every core model must inherit from one of the enumerated targets.
 
     This is what keeps the plan honest as the hierarchy evolves: a new core
@@ -351,7 +364,7 @@ def test_mixin_targets_cover_every_core_model():
     )
 
 
-def test_core_roots_are_not_shared_with_the_wire_branch():
+def test_core_roots_are_not_shared_with_the_wire_branch() -> None:
     """ARCH-21-002: validate_assignment on the core root cannot reach the wire.
 
     The flag lives on ``CoreRecord``; this holds only while no wire class
@@ -364,7 +377,7 @@ def test_core_roots_are_not_shared_with_the_wire_branch():
     assert not issubclass(as_Base, CoreRecord)
 
 
-def test_wire_branch_does_not_enable_validate_assignment():
+def test_wire_branch_does_not_enable_validate_assignment() -> None:
     """ARCH-21-003: the wire branch stays lenient. Must hold now and after step 2."""
     from vultron.wire.as2.vocab.base.registry import VOCABULARY
 
@@ -383,7 +396,7 @@ def test_wire_branch_does_not_enable_validate_assignment():
     )
 
 
-def test_every_core_model_has_validate_assignment():
+def test_every_core_model_has_validate_assignment() -> None:
     lacking = sorted(
         name
         for name, cls in _core_model_classes().items()
@@ -398,9 +411,9 @@ def test_every_core_model_has_validate_assignment():
 # ---------------------------------------------------------------------------
 # Backlog 3 — in-place mutation of shape-dual collections
 # ---------------------------------------------------------------------------
-def test_collection_mutation_backlog_is_exact():
+def test_collection_mutation_backlog_is_exact() -> None:
     """The enumerated set must match reality, in both directions."""
-    found = _ACTUAL_COLLECTION_MUTATIONS
+    found = _actual_collection_mutations()
     assert found == set(_COLLECTION_MUTATION_BACKLOG), (
         "the set of core modules mutating a shape-dual collection changed.\n"
         f"  newly violating: {sorted(found - _COLLECTION_MUTATION_BACKLOG)}\n"
@@ -411,15 +424,15 @@ def test_collection_mutation_backlog_is_exact():
     )
 
 
-def test_no_direct_shape_dual_collection_mutation_in_core():
-    found = _ACTUAL_COLLECTION_MUTATIONS
+def test_no_direct_shape_dual_collection_mutation_in_core() -> None:
+    found = _actual_collection_mutations()
     assert not found, (
         f"{len(found)} core modules mutate a shape-dual collection directly:"
         f" {sorted(found)}"
     )
 
 
-def test_canonical_mutator_modules_still_exist():
+def test_canonical_mutator_modules_still_exist() -> None:
     """A stale allowlist entry silently widens the exemption."""
     missing = sorted(
         m

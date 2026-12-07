@@ -35,10 +35,11 @@ holds the preview, so a consumer reads the case from the reference's ``id``
 and what the invitee decides on from the preview.
 """
 
-from collections.abc import Sequence
-from typing import TYPE_CHECKING, Any, ClassVar, Literal
+from collections.abc import Callable, Sequence
+from typing import TYPE_CHECKING, ClassVar, Literal
 
 from pydantic import Field, ValidationInfo, model_validator
+from pydantic.config import JsonDict
 
 from vultron.core.models._helpers import INBOUND_CONTEXT_KEY, new_object_id
 from vultron.core.models.base import (
@@ -100,7 +101,9 @@ else:
     VulnerabilityReportPreview = loose_form(VulnerabilityReport)
 
 
-def _case_property(name: str) -> Any:
+def _case_property(
+    name: str,
+) -> JsonDict | Callable[[JsonDict], None] | None:
     """The case's own description of its field *name*, for the same field
     of the preview, so both name one Vultron property."""
     return VulnerabilityCase.model_fields[name].json_schema_extra
@@ -183,7 +186,7 @@ class CasePreview(PreviewObject):
     # The preview's own identity: required on a received one, as on any
     # object (MV-10-001), and minted when built here.
     _received_without_id: ClassVar[bool] = False
-    id_: NonEmptyString = Field(  # type: ignore[assignment]
+    id_: NonEmptyString = Field(
         default_factory=new_object_id,
         validation_alias="id",
         serialization_alias="id",
@@ -195,7 +198,7 @@ class CasePreview(PreviewObject):
         validation_alias="type",
         serialization_alias="type",
     )
-    summary: NonEmptyString | None = None  # type: ignore[assignment]
+    summary: NonEmptyString | None = None
 
     case_participants: (
         Redactable[list[Redactable[NonEmptyString | CaseParticipantPreview]]]
@@ -252,7 +255,9 @@ class CasePreview(PreviewObject):
 
     @model_validator(mode="before")
     @classmethod
-    def _refuse_absent_summary(cls, data: Any, info: ValidationInfo) -> Any:
+    def _refuse_absent_summary(
+        cls, data: object, info: ValidationInfo
+    ) -> object:
         """Refuse a received preview whose ``summary`` is absent (MV-10-001).
 
         Blank values are already refused by the ``NonEmptyString`` type.
@@ -312,20 +317,31 @@ class CasePreview(PreviewObject):
         case: VulnerabilityCase,
         ledger: Sequence[CaseLedgerEntry],
         profile: ProjectionProfile,
+        *,
+        projector: str,
     ) -> CasePreview:
         """Cut *case* and its *ledger* by a projection *profile* (ADR-0219).
 
         Each case field takes its row's chosen operation, as
         :meth:`from_case` cuts it, and the ledger list holds the entries the
         profile keeps (:meth:`~vultron.core.models.case_projection_profile.
-        ProjectionProfile.cut_ledger`).  The invitation envelope does not
-        apply: the preview is rendered, never carried by a stub Invite.
+        ProjectionProfile.cut_ledger`).  A vendor record holds only the
+        authored product statuses the profile shows, the vendor's and
+        *projector*'s own or every author's (:meth:`~vultron.core.models.
+        case_projection_profile.ProjectionProfile.shown_statements`,
+        ADR-0220).  The invitation envelope does not apply: the preview is
+        rendered, never carried by a stub Invite.
+
+        Args:
+            projector: The projecting actor's id.
 
         Raises:
             VultronActivityConstructionError: When a substitution cannot be
                 made, such as a current status the case holds only by id.
         """
-        data = cut_case(case, profile.fields)
+        data = cut_case(
+            profile.shown_statements(case, projector), profile.fields
+        )
         entries = profile.cut_ledger(ledger)
         if entries is not None:
             data["ledger_entries"] = entries

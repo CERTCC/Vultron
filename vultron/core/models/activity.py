@@ -39,6 +39,10 @@ from vultron.core.models.base.core_object import (
 )
 from vultron.core.models.embargo_event import EmbargoEvent
 from vultron.core.models.ledger_position import LedgerPosition
+from vultron.core.models.report_statements import (
+    REPORT_STATEMENTS_PROPERTY,
+    ReportStatements,
+)
 from vultron.core.models.sender_sequence import SenderSequence
 from vultron.core.models.type_lookup import core_class_for_type
 from vultron.core.models.type_terms import type_terms
@@ -83,7 +87,7 @@ class VultronActivity(CoreObject):
     # one without it (CLP-15-011).
     published: datetime
 
-    type_: NonEmptyString = Field(  # pyright: ignore[reportGeneralTypeIssues]
+    type_: NonEmptyString = Field(
         validation_alias="type", serialization_alias="type"
     )
     #: Core activity classes share their ``type`` values (``"Create"``), so a
@@ -147,6 +151,13 @@ class VultronActivity(CoreObject):
     # Single-word, so the camelCase wire name is identical and no alias is
     # needed.
     roles: list[NonEmptyString] | None = None
+    # What a case's original report states about the actor a Case Owner's
+    # Invite invites: its products and the reporter's statuses of them
+    # (ADR-0220, CM-17-007).  The wire dump carries it as
+    # ``reportStatements``.
+    report_statements: ReportStatements | None = Field(
+        default=None, json_schema_extra=REPORT_STATEMENTS_PROPERTY
+    )
 
     @field_validator(
         "object_",

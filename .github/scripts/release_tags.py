@@ -204,7 +204,8 @@ def next_release_name(today: date, existing: Iterable[str]) -> str:
     latest = latest_release(names)
     if latest is not None:
         new, old = release_version(name), release_version(latest)
-        assert new is not None and old is not None
+        assert new is not None
+        assert old is not None
         if new <= old:
             raise ReleaseOrderError(
                 f"{name} would not be greater than the latest release {latest}"

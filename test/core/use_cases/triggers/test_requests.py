@@ -182,7 +182,10 @@ def test_static_binding_resolves_each_verbs_result_without_a_cast() -> None:
 
     synced = _trigger(
         SyncLogEntryTriggerRequest(
-            actor_id=_ACTOR, case_id=_CASE, object_id=_CASE
+            actor_id=_ACTOR,
+            case_id=_CASE,
+            object_id=_CASE,
+            committing_actor_id=_ACTOR,
         )
     )
     assert_type(synced, SyncLogEntryResult)
@@ -294,6 +297,13 @@ def test_every_core_request_adds_actor_id_to_a_body_model(
         # The edge's reading of the body's JSON object, so core judges the
         # CSAF document without importing wire (CSAF-04-009, ARCH-01-001).
         "SubmitReportTriggerRequest": {"csaf_document"},
+        # The edge's reading of the case's original report, so core builds
+        # the invitee's report statements without importing wire
+        # (CSAF-02-008, ARCH-01-001).
+        "InviteActorToCaseTriggerRequest": {"claims_readings"},
+        # The edge's lookup of the actor the commit runs as, which the runner
+        # needs before the tree runs (BT-25-009, ADR-0032).
+        "SyncLogEntryTriggerRequest": {"committing_actor_id"},
     }
     assert own <= allowed_extras.get(request_cls.__name__, set()), (
         f"{request_cls.__name__} declares fields its body model does not:"
@@ -336,11 +346,10 @@ def test_end_time_validator_is_declared_once() -> None:
 
 @pytest.mark.parametrize("model", _END_TIME_MODELS, ids=lambda m: m.__name__)
 def test_end_time_rejects_a_naive_datetime(model: type[BaseModel]) -> None:
+    naive = datetime(2099, 12, 1)  # noqa: DTZ001 — deliberately naive
+    payload = with_times(model, _end_time_payload(model, naive))
     with pytest.raises(ValidationError, match="timezone-aware"):
-        naive = datetime(2099, 12, 1)  # noqa: DTZ001 — deliberately naive
-        model.model_validate(
-            with_times(model, _end_time_payload(model, naive))
-        )
+        model.model_validate(payload)
 
 
 @pytest.mark.spec("CS-13-002")

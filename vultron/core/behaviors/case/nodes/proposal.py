@@ -69,6 +69,8 @@ from vultron.core.models.report import VulnerabilityReport
 from vultron.core.models.report_claims import ClaimsReading
 from vultron.core.services.report_case_proposal import (
     case_proposal_from_report,
+    owner_vendor,
+    receiver_name,
     used_claims,
 )
 from vultron.errors import (
@@ -159,7 +161,8 @@ class ConvertReportToCaseProposalNode(
     def update(self) -> Status:
         if (f := self._require_datalayer_and_actor()) is not None:
             return f
-        assert self.datalayer is not None and self.actor_id is not None
+        assert self.datalayer is not None
+        assert self.actor_id is not None
         report_id = act_value(self, REPORT_ID, str)
         case_actor_id = case_actor_identity()
         if case_actor_id is None:
@@ -168,6 +171,9 @@ class ConvertReportToCaseProposalNode(
                 "case_actor_service_url is not configured"
                 " (set VULTRON_ACTOR__CASE_ACTOR_SERVICE_URL)",
             )
+        roles = get_config().actor.default_case_roles
+        name = receiver_name(self.datalayer, self.actor_id)
+        vendor = owner_vendor(name, roles)
         try:
             report = self._held_report(report_id)
             converted = case_proposal_from_report(
@@ -180,7 +186,10 @@ class ConvertReportToCaseProposalNode(
                 offer_id=find_offer_for_report(self.datalayer, report_id),
                 # CP-01-013, ADR-0133: this actor's own roles, which the
                 # CASE_MANAGER cannot read from its own configuration.
-                proposer_case_roles=get_config().actor.default_case_roles,
+                proposer_case_roles=roles,
+                # ADR-0220: its products, when it is a vendor, are those the
+                # document names under its own name.
+                proposer_name=name,
                 at=self._require_act_instant(),
             )
         except (VultronRefusalError, ValidationError) as exc:
@@ -191,7 +200,9 @@ class ConvertReportToCaseProposalNode(
                 f" carries it whole (CP-01-004): {exc}",
             )
         self._set_output(CASE_PROPOSAL_KEY, converted.proposal)
-        reading, outcomes = used_claims(report, self._readings)
+        reading, outcomes = used_claims(
+            report, self._readings, owner_vendor=vendor
+        )
         if reading is not None:
             log_claim_outcomes(
                 self.logger,

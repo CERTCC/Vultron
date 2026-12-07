@@ -36,6 +36,7 @@ from test.support.owner_decision import owner_decision_body
 from test.support.received import extract_stamped, received_activity
 from test.support.signing import signed_body
 from vultron.adapters.outbox_sealed_body import dump_outbound_body
+from vultron.core.behaviors.act_key_scope import unscoped
 from vultron.core.behaviors.bridge import BTBridge
 from vultron.core.behaviors.case.received_run import find_node
 from vultron.core.behaviors.embargo.answer_trees import (
@@ -43,6 +44,7 @@ from vultron.core.behaviors.embargo.answer_trees import (
 )
 from vultron.core.behaviors.embargo.nodes.answer_repeat import (
     EmbargoAnswerNotRecordedNode,
+    case_manager_admits_embargo_answer_guard,
 )
 from vultron.core.models.case_ledger_entry import CaseLedgerEntry
 from vultron.core.models.case_participant import CaseParticipant
@@ -69,6 +71,7 @@ from vultron.wire.as2.factories import (
     withdraw_from_embargo_activity,
 )
 from vultron.wire.as2.parser import parse_activity
+from vultron.wire.as2.vocab.base.objects.activities.transitive import as_Invite
 
 from ._ledger_network import (
     BROADCAST,
@@ -111,6 +114,7 @@ def _answer_body(
     """*actor*'s answer to *invite_id* under a fresh id, addressed to *receiver*."""
     # The actor holds the Invite as the body intake archived (DL-06-006).
     proposal = received_activity(net.stores[actor], invite_id)
+    assert isinstance(proposal, as_Invite)
     build = (
         em_accept_embargo_activity if accept else em_reject_embargo_activity
     )
@@ -195,7 +199,7 @@ def _snapshot(net: LedgerNetwork) -> dict[str, Any]:
 @pytest.mark.spec("CM-13-005")
 @pytest.mark.spec("HP-01-003")
 @pytest.mark.parametrize("accept", [True, False], ids=["accept", "reject"])
-def test_a_repeat_answer_under_a_new_id_changes_nothing(accept: bool):
+def test_a_repeat_answer_under_a_new_id_changes_nothing(accept: bool) -> None:
     """A second identical answer adds no entry, no Announce, no state."""
     net = LedgerNetwork(
         f"https://example.org/cases/answer-repeat-{'a' if accept else 'r'}"
@@ -222,7 +226,9 @@ def test_a_repeat_answer_under_a_new_id_changes_nothing(accept: bool):
 
 @pytest.mark.spec("CM-13-005")
 @pytest.mark.parametrize("accept", [True, False], ids=["accept", "reject"])
-def test_another_participants_answer_is_still_its_own_consent(accept: bool):
+def test_another_participants_answer_is_still_its_own_consent(
+    accept: bool,
+) -> None:
     """The guard is per actor: a second participant's answer is recorded."""
     net = LedgerNetwork(
         f"https://example.org/cases/answer-other-{'a' if accept else 'r'}"
@@ -249,7 +255,7 @@ def test_another_participants_answer_is_still_its_own_consent(accept: bool):
 
 @pytest.mark.spec("CM-13-005")
 @pytest.mark.spec("MSM-07-004")
-def test_a_reject_after_an_accept_is_a_consent_change():
+def test_a_reject_after_an_accept_is_a_consent_change() -> None:
     """Accept → Reject of a *proposed* embargo is a consent change, not a repeat.
 
     The row becomes ``DECLINED`` and the answer is ledgered.
@@ -269,7 +275,9 @@ def test_a_reject_after_an_accept_is_a_consent_change():
 
 @pytest.mark.spec("MSM-07-014")
 @pytest.mark.spec("MSM-07-010")
-def test_a_reject_of_the_agreed_embargo_in_force_is_refused_leave_withdraws():
+def test_a_reject_of_the_agreed_embargo_in_force_is_refused_leave_withdraws() -> (
+    None
+):
     """Accept → activation → Reject is refused: a Reject never withdraws.
 
     The refusal is decided before the commit, so nothing is ledgered and the
@@ -306,7 +314,7 @@ def test_a_reject_of_the_agreed_embargo_in_force_is_refused_leave_withdraws():
 
 @pytest.mark.spec("CM-13-005")
 @pytest.mark.spec("EMB-02-004")
-def test_a_repeat_accept_on_a_public_case_sends_no_refusal():
+def test_a_repeat_accept_on_a_public_case_sends_no_refusal() -> None:
     """The repeat guard runs before the P/X/A refusal, which sends a Reject.
 
     An Accept recorded before the case went public, repeated after, changes
@@ -331,15 +339,10 @@ def test_a_repeat_accept_on_a_public_case_sends_no_refusal():
     assert _snapshot(net)["entries"] == before["entries"]
 
 
-def test_the_repeat_guard_takes_only_an_answer_state():
+def test_the_repeat_guard_takes_only_an_answer_state() -> None:
     """Only AGREED and DECLINED are answers (CM-18-003)."""
     with pytest.raises(VultronWiringError):
-        EmbargoAnswerNotRecordedNode(
-            case_id="https://example.org/cases/c",
-            embargo_id="https://example.org/cases/c/embargo_events/e",
-            answering_actor_id=BYSTANDER,
-            answer=EmbargoConsentState.INVITED,
-        )
+        EmbargoAnswerNotRecordedNode(answer=EmbargoConsentState.INVITED)
 
 
 @pytest.mark.spec("CM-13-005")
@@ -348,7 +351,9 @@ def test_the_repeat_guard_takes_only_an_answer_state():
 @pytest.mark.parametrize(
     "activated", [False, True], ids=["proposed", "active"]
 )
-def test_an_accept_after_a_reject_records_the_new_answer(activated: bool):
+def test_an_accept_after_a_reject_records_the_new_answer(
+    activated: bool,
+) -> None:
     """Reject → Accept by one actor changes the recorded answer to ``AGREED``.
 
     The participant has just said it accepts, so its row moves straight from
@@ -398,7 +403,9 @@ def test_an_accept_after_a_reject_records_the_new_answer(activated: bool):
 @pytest.mark.spec("EMB-17-003")
 @pytest.mark.spec("CM-18-003")
 @pytest.mark.spec("MSM-07-012")
-def test_an_accept_after_a_reject_of_replaced_terms_is_not_recorded_on_them():
+def test_an_accept_after_a_reject_of_replaced_terms_is_not_recorded_on_them() -> (
+    None
+):
     """A changed answer to terms no longer current is not recorded on them.
 
     The bystander withdraws from embargo B, and B is then replaced by C.  Its
@@ -434,7 +441,7 @@ def test_an_accept_after_a_reject_of_replaced_terms_is_not_recorded_on_them():
 
 @pytest.mark.spec("CM-13-005")
 @pytest.mark.spec("HP-01-005")
-def test_a_repeat_at_a_replica_is_refused_not_skipped():
+def test_a_repeat_at_a_replica_is_refused_not_skipped() -> None:
     """Only the CASE_MANAGER treats a repeat as a no-op.
 
     A replica that holds the recorded answer still refuses the copy, because
@@ -464,14 +471,13 @@ def _guard(
     embargo_id: str,
     answer: EmbargoConsentState,
 ) -> tuple[EmbargoAnswerNotRecordedNode, Status]:
-    node = EmbargoAnswerNotRecordedNode(
-        case_id=net.case_id,
-        embargo_id=embargo_id,
-        answering_actor_id=actor,
-        answer=answer,
+    guard = case_manager_admits_embargo_answer_guard(
+        net.case_id, embargo_id, actor, answer
     )
+    node = unscoped(guard)
+    assert isinstance(node, EmbargoAnswerNotRecordedNode)
     result = run_tree(
-        BTBridge(datalayer=net.stores[MANAGER]), tree=node, actor_id=MANAGER
+        BTBridge(datalayer=net.stores[MANAGER]), tree=guard, actor_id=MANAGER
     )
     return node, result.status
 
@@ -484,7 +490,7 @@ def _guard(
 )
 def test_the_repeat_guard_admits_an_answer_with_no_recorded_one(
     answer: EmbargoConsentState,
-):
+) -> None:
     """No participant record, or no row for the embargo, is not a repeat."""
     net = LedgerNetwork(f"https://example.org/cases/answer-guard-{answer}")
     embargo_id, _invite_id = _invited(net, BYSTANDER, "guard")
@@ -496,12 +502,14 @@ def test_the_repeat_guard_admits_an_answer_with_no_recorded_one(
         net, BYSTANDER, f"{net.case_id}/embargo_events/unknown", answer
     )
 
-    assert stranger_status is Status.SUCCESS and not stranger.is_repeat
-    assert unknown_status is Status.SUCCESS and not unknown.is_repeat
+    assert stranger_status is Status.SUCCESS
+    assert not stranger.is_repeat
+    assert unknown_status is Status.SUCCESS
+    assert not unknown.is_repeat
 
 
 @pytest.mark.spec("CM-13-005")
-def test_the_accept_trees_own_repeat_guard_stops_a_repeat():
+def test_the_accept_trees_own_repeat_guard_stops_a_repeat() -> None:
     """The in-tree guard is the one repeat check: no handler check precedes it."""
     net = LedgerNetwork("https://example.org/cases/answer-guard-tree")
     embargo_id, invite_id = _invited(net, BYSTANDER, "guard-tree")
@@ -535,7 +543,8 @@ def test_the_accept_trees_own_repeat_guard_stops_a_repeat():
 
     assert result.status is Status.FAILURE
     guard = find_node(tree, EmbargoAnswerNotRecordedNode)
-    assert guard is not None and guard.is_repeat
+    assert guard is not None
+    assert guard.is_repeat
     assert _entries(net) == entries
 
 
@@ -543,7 +552,7 @@ def test_the_accept_trees_own_repeat_guard_stops_a_repeat():
 @pytest.mark.spec("MSM-07-028")
 @pytest.mark.spec("CM-18-003")
 @pytest.mark.spec("CLP-05-001")
-def test_an_owner_that_declined_accepts_then_activates():
+def test_an_owner_that_declined_accepts_then_activates() -> None:
     """Reject, Accept, then Add: the order an owner that changes its mind uses.
 
     The owner's activation while its row reads ``DECLINED`` is refused with

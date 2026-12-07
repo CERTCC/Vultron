@@ -233,7 +233,7 @@ def _named_by(case: VulnerabilityCase) -> set[str]:
     return named
 
 
-def _names_its_case(value: dict[str, Any], key: str, child: Any) -> bool:
+def _names_its_case(value: dict[str, Any], key: str, child: object) -> bool:
     """Whether *child*, *value*'s ``object``, is a case the act only names.
 
     Such an act's case is its typed reference (ADR-0165).  One from another
@@ -248,7 +248,7 @@ def _names_its_case(value: dict[str, Any], key: str, child: Any) -> bool:
     )
 
 
-def _snapshot_objects(value: Any) -> Iterator[dict[str, Any]]:
+def _snapshot_objects(value: object) -> Iterator[dict[str, Any]]:
     """Every object dict, with an id and a type, inside *value*.
 
     The case an act only names is not descended into

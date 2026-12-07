@@ -20,6 +20,17 @@ from typing import cast
 from py_trees.common import Status
 from py_trees.ports import PortInformation
 
+from vultron.core.behaviors.act_key_ports import (
+    act_key_ports,
+    act_key_remappings,
+    act_value,
+)
+from vultron.core.behaviors.act_keys import (
+    CASE_ID,
+    EMBARGO_ID,
+    INVITE_ID,
+    SENDER_ID,
+)
 from vultron.core.behaviors.embargo.decided_entries import (
     EmbargoDecision,
     commit_and_apply_decision,
@@ -64,20 +75,27 @@ class IndexReceivedEmbargoProposalNode(DataLayerActionWithPorts):
     nothing (Regime 2, ADR-0087), so it still returns ``SUCCESS``.  An
     Invite whose proposal the case has already decided is stored but not
     indexed (EP-08-003): the index ends the same whichever arrived first
-    (SYNC-19-001).
+    (SYNC-19-001).  The case is read from ``/case_id``, the embargo from
+    ``/embargo_id`` and the Invite from ``/invite_id`` (BTND-01-008).
     """
 
-    def __init__(
-        self,
-        case_id: str,
-        embargo_id: str,
-        invite_id: str,
-        name: str | None = None,
-    ) -> None:
+    INPUT_PORTS: dict[str, PortInformation] = {
+        **DataLayerActionWithPorts.INPUT_PORTS,
+        **act_key_ports(CASE_ID, EMBARGO_ID, INVITE_ID),
+    }
+
+    @classmethod
+    def _domain_port_remappings(cls) -> dict[str, str]:
+        return act_key_remappings(CASE_ID, EMBARGO_ID, INVITE_ID)
+
+    def __init__(self, name: str | None = None) -> None:
         super().__init__(name=name or self.__class__.__name__)
-        self._case_id = case_id
-        self._embargo_id = embargo_id
-        self._invite_id = invite_id
+
+    def initialise(self) -> None:
+        super().initialise()
+        self._case_id = act_value(self, CASE_ID, str)
+        self._embargo_id = act_value(self, EMBARGO_ID, str)
+        self._invite_id = act_value(self, INVITE_ID, str)
 
     def update(self) -> Status:
         if (f := self._require_datalayer()) is not None:
@@ -123,31 +141,32 @@ class _RecordReceivedConsentNode(DataLayerActionWithPorts, StateWriteCapable):
     the commit, an act that would record nothing the case can take.
 
     A failed commit is not a refusal: it raises (BT-14-001).  A tree that
-    supplies no received act is a composition fault, and raises too.
+    supplies no received act is a composition fault, and raises too.  The
+    case is read from ``/case_id`` and the embargo from ``/embargo_id``
+    (BTND-01-008).
     """
 
     INPUT_PORTS: dict[str, PortInformation] = {
         **DataLayerActionWithPorts.INPUT_PORTS,
+        **act_key_ports(CASE_ID, EMBARGO_ID),
         "activity": PortInformation(data_type=object, required=False),
     }
 
     @classmethod
     def _domain_port_remappings(cls) -> dict[str, str]:
-        return {"activity": "/activity"}
+        return {
+            **act_key_remappings(CASE_ID, EMBARGO_ID),
+            "activity": "/activity",
+        }
 
-    def __init__(
-        self,
-        case_id: str,
-        embargo_id: str,
-        name: str | None = None,
-    ) -> None:
+    def __init__(self, name: str | None = None) -> None:
         super().__init__(name=name or self.__class__.__name__)
-        self.case_id = case_id
-        self.embargo_id = embargo_id
         self._event: object | None = None
 
     def initialise(self) -> None:
         super().initialise()
+        self.case_id: str = act_value(self, CASE_ID, str)
+        self.embargo_id: str = act_value(self, EMBARGO_ID, str)
         self._event = self._try_get_input("activity")
 
     def _received_id(self) -> str:
@@ -209,11 +228,28 @@ class _RecordParticipantAnswerNode(_RecordReceivedConsentNode):
     The answer's committed entry is the answerer's row's entry: the row it
     states (:meth:`ConsentRowChange.answer`) is applied by copying, and no
     second entry records it (ADR-0122, CLP-07-013).  The lifecycle operation
-    must write exactly that row (:func:`decide_answer`).
+    must write exactly that row (:func:`decide_answer`).  The answering
+    actor, the answer's sender, is read from ``/sender_id`` (BTND-01-008).
     """
 
     #: ``True`` for an ``Accept``, ``False`` for a ``Reject``.
     _ACCEPT: bool
+
+    INPUT_PORTS: dict[str, PortInformation] = {
+        **_RecordReceivedConsentNode.INPUT_PORTS,
+        **act_key_ports(SENDER_ID),
+    }
+
+    @classmethod
+    def _domain_port_remappings(cls) -> dict[str, str]:
+        return {
+            **super()._domain_port_remappings(),
+            **act_key_remappings(SENDER_ID),
+        }
+
+    def initialise(self) -> None:
+        super().initialise()
+        self.answering_actor_id: str = act_value(self, SENDER_ID, str)
 
     def _decide(self, actor_id: str) -> EmbargoDecision:
         assert self.datalayer is not None
@@ -234,28 +270,19 @@ class RecordParticipantAcceptanceNode(_RecordParticipantAnswerNode):
     (MSM-07-003, MSM-07-011, ADR-0122), and applies the ``AGREED`` row the
     committed Accept states (:class:`_RecordParticipantAnswerNode`).
 
-    ``accepting_actor_id`` names the message's actor: the tree executes as
-    the receiving CASE_MANAGER (ADR-0022), which authors the row's entry,
-    while the acceptance is recorded for the actual accepting actor.
+    The accepting actor is the message's actor, on ``/sender_id``: the tree
+    executes as the receiving CASE_MANAGER (ADR-0022), which authors the
+    row's entry, while the acceptance is recorded for the actual accepting
+    actor.
     """
 
     _ACCEPT = True
-
-    def __init__(
-        self,
-        case_id: str,
-        embargo_id: str,
-        accepting_actor_id: str,
-        name: str | None = None,
-    ):
-        super().__init__(case_id=case_id, embargo_id=embargo_id, name=name)
-        self.accepting_actor_id = accepting_actor_id
 
     def update(self) -> Status:
         if (f := self._require_datalayer_and_actor()) is not None:
             return f
         try:
-            self._record(self.accepting_actor_id)
+            self._record(self.answering_actor_id)
         except (VultronNotFoundError, VultronEntryRefusedError) as exc:
             # The case itself is missing, or it changed under the decision:
             # consent reads no embargo record (ADR-0122).
@@ -286,8 +313,8 @@ class RecordParticipantRejectionNode(_RecordParticipantAnswerNode):
     state: deciding the proposal is the CASE_MANAGER's adjudication
     (``DecideRejectedEmbargoProposalNode``, EP-09-005).
 
-    ``rejecting_actor_id`` names the message's actor (the tree executes as the
-    receiving actor, ADR-0022).  Returns SUCCESS when the rejection changes
+    The rejecting actor is the message's actor, on ``/sender_id`` (the tree
+    executes as the receiving actor, ADR-0022).  Returns SUCCESS when the rejection changes
     the row.  Returns FAILURE — so the handler reports a refusal — when the
     Reject names an embargo that is neither active nor an open proposal of
     the case (a protocol error, not a consent change), when it would withdraw
@@ -298,21 +325,11 @@ class RecordParticipantRejectionNode(_RecordParticipantAnswerNode):
 
     _ACCEPT = False
 
-    def __init__(
-        self,
-        case_id: str,
-        embargo_id: str,
-        rejecting_actor_id: str,
-        name: str | None = None,
-    ):
-        super().__init__(case_id=case_id, embargo_id=embargo_id, name=name)
-        self.rejecting_actor_id = rejecting_actor_id
-
     def _already_declined(self, case: VulnerabilityCase) -> bool:
         """True when the rejecting actor's row for the embargo is already DECLINED."""
         assert self.datalayer is not None
         resolved = find_actor_participant(
-            self.datalayer, case, self.rejecting_actor_id
+            self.datalayer, case, self.answering_actor_id
         )
         return (
             resolved is not None
@@ -330,7 +347,7 @@ class RecordParticipantRejectionNode(_RecordParticipantAnswerNode):
             return failure  # Regime 1 (ADR-0087)
 
         try:
-            decision = self._record(self.rejecting_actor_id)
+            decision = self._record(self.answering_actor_id)
         except (
             VultronNotFoundError,
             VultronValidationError,
@@ -345,7 +362,7 @@ class RecordParticipantRejectionNode(_RecordParticipantAnswerNode):
             # received tree's repeat guard stops one before the commit
             # (CM-13-005, #4597).
             self.feedback_message = (
-                f"{ALREADY_DECLINED_PREFIX}: '{self.rejecting_actor_id}'"
+                f"{ALREADY_DECLINED_PREFIX}: '{self.answering_actor_id}'"
                 f" had declined embargo '{self.embargo_id}' on case"
                 f" '{self.case_id}' before this Reject"
             )
@@ -353,7 +370,7 @@ class RecordParticipantRejectionNode(_RecordParticipantAnswerNode):
 
         self.feedback_message = (
             f"Recorded rejection of embargo '{self.embargo_id}' by"
-            f" '{self.rejecting_actor_id}' on case '{self.case_id}'"
+            f" '{self.answering_actor_id}' on case '{self.case_id}'"
         )
         self.logger.info("%s: %s", self.name, self.feedback_message)
         return Status.SUCCESS

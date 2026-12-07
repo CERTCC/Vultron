@@ -50,47 +50,53 @@ This means:
 The set is empty: the core→demo boundary is completely clean.  Keep it that way.
 """
 
-import ast
+from collections.abc import Iterable
+from pathlib import Path
 
 import pytest
 
-from test.architecture import _corpus
+from test.architecture import _corpus, _fact_record
+from test.architecture._fact_record import FileFacts
 
 _DEMO_MODULE = "vultron.demo"
 
 _CORE_ROOT = _corpus.REPO_ROOT / "vultron" / "core"
 
 
-def _imports_from_demo(tree: ast.AST) -> bool:
-    """Return True if *tree* contains any import from vultron.demo.
+def _collect_violations(
+    files: Iterable[tuple[Path, FileFacts]] | None = None,
+) -> frozenset[str]:
+    """Return repo-relative paths of core files that import from demo.
 
-    Detects both top-level and deferred (local) imports, catching violations
-    like ``from vultron.demo.fuzzer.bundles.validation import ...`` placed
-    inside a function body.
+    Read from the fact record, so a deferred (local) import inside a
+    function body counts too (``_fact_record.imports_module``).  *files*
+    replaces the record, for the control below.
     """
-    for node in ast.walk(tree):
-        if isinstance(node, ast.ImportFrom):
-            module = node.module or ""
-            if module == _DEMO_MODULE or module.startswith(_DEMO_MODULE + "."):
-                return True
-        elif isinstance(node, ast.Import):
-            for alias in node.names:
-                if alias.name == _DEMO_MODULE or alias.name.startswith(
-                    _DEMO_MODULE + "."
-                ):
-                    return True
-    return False
+    return _fact_record.relative_importers(
+        _DEMO_MODULE, under=_CORE_ROOT, files=files
+    )
 
 
-def _collect_violations() -> frozenset[str]:
-    """Return repo-relative paths of core files that import from demo."""
-    violations: set[str] = set()
-    for py_file, tree in _corpus.files_mentioning(
-        _DEMO_MODULE, under=_CORE_ROOT
-    ):
-        if _imports_from_demo(tree):
-            violations.add(py_file.relative_to(_corpus.REPO_ROOT).as_posix())
-    return frozenset(violations)
+def test_the_scan_flags_a_deferred_import() -> None:
+    """Control: a file importing from ``vultron.demo`` inside a function
+    is a violation, and a module that only shares its prefix is not."""
+    package = "vultron.core.sample"
+    files = [
+        (
+            _CORE_ROOT / "sample.py",
+            _fact_record.facts_of_source(
+                "def f():\n    from vultron.demo.helpers import name\n",
+                package,
+            ),
+        ),
+        (
+            _CORE_ROOT / "clean.py",
+            _fact_record.facts_of_source(
+                "import vultron.demo_lookalike\n", package
+            ),
+        ),
+    ]
+    assert _collect_violations(files) == {"vultron/core/sample.py"}
 
 
 # ---------------------------------------------------------------------------
@@ -102,7 +108,7 @@ def _collect_violations() -> frozenset[str]:
 KNOWN_VIOLATIONS: frozenset[str] = frozenset()
 
 
-def test_core_does_not_import_demo():
+def test_core_does_not_import_demo() -> None:
     """vultron/core/ must not import from vultron/demo/ at any code path.
 
     Spec: ARCH-01-001, BT-16-001
@@ -148,7 +154,7 @@ def _demo_capability_classes() -> list[type]:
 
 @pytest.mark.spec("BT-18-020")
 @pytest.mark.spec("BT-18-021")
-def test_no_capability_declaration_lives_in_demo():
+def test_no_capability_declaration_lives_in_demo() -> None:
     """A demo capability class binds to a core declaration; none is one.
 
     So nothing core reads as a capability's contract can come from
@@ -166,7 +172,7 @@ def test_no_capability_declaration_lives_in_demo():
 
 
 @pytest.mark.spec("BT-18-020")
-def test_every_declaration_is_core_owned():
+def test_every_declaration_is_core_owned() -> None:
     from vultron.core.behaviors.call_out.capabilities import (
         capability_declarations,
     )

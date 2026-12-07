@@ -4,7 +4,6 @@ Shared by the SYNC log-replication workflows.
 """
 
 from collections.abc import Sequence
-from typing import Any
 
 from pydantic import ValidationError
 
@@ -35,7 +34,7 @@ def sorted_case_ledger_entries(
     return entries
 
 
-def case_status_from_snapshot(status_data: Any) -> CaseStatus:
+def case_status_from_snapshot(status_data: object) -> CaseStatus:
     """The ``CaseStatus`` an ``add_case_status_to_case`` entry carries inline.
 
     Projected, not validated raw: the snapshot is AS2-shaped, and its

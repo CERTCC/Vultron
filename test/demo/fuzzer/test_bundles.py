@@ -25,15 +25,21 @@ Verifies:
 """
 
 import dataclasses
+from typing import TYPE_CHECKING, Any
 
 import pytest
+
+from vultron.demo.fuzzer.base import AlwaysSucceed
+
+if TYPE_CHECKING:
+    from _typeshed import DataclassInstance
 
 # ---------------------------------------------------------------------------
 # Helper
 # ---------------------------------------------------------------------------
 
 
-def _assert_frozen(instance):
+def _assert_frozen(instance: DataclassInstance) -> None:
     """Assert that frozen=True prevents field mutation."""
     fields = dataclasses.fields(instance)
     if not fields:
@@ -48,18 +54,18 @@ def _assert_frozen(instance):
 # ---------------------------------------------------------------------------
 
 
-def test_call_out_backend_factory_protocol_is_runtime_checkable():
+def test_call_out_backend_factory_protocol_is_runtime_checkable() -> None:
     """CallOutBackendFactory is @runtime_checkable — isinstance() usable at runtime."""
     from vultron.core.behaviors.call_out_point import CallOutBackendFactory
     from vultron.demo.fuzzer.base import AlwaysSucceed
 
-    def _factory(name):
+    def _factory(name: str) -> AlwaysSucceed:
         return AlwaysSucceed(name)
 
     assert isinstance(_factory, CallOutBackendFactory)
 
 
-def test_bundle_fields_satisfy_protocol():
+def test_bundle_fields_satisfy_protocol() -> None:
     """Each field default of DETERMINISTIC satisfies the CallOutBackendFactory Protocol."""
     from vultron.core.behaviors.call_out_point import CallOutBackendFactory
     from vultron.demo.fuzzer.bundles.validation import VALIDATION_DETERMINISTIC
@@ -83,7 +89,7 @@ def test_bundle_fields_satisfy_protocol():
 # guard already discovers bundles this way; this mirrors it.
 
 
-def _bundle_modules():
+def _bundle_modules() -> list[Any]:
     """Return every non-private module in ``vultron.demo.fuzzer.bundles``."""
     import importlib
     import pkgutil
@@ -104,7 +110,7 @@ def _bundle_modules():
     return mods
 
 
-def _discovered_bundle_classes():
+def _discovered_bundle_classes() -> list[Any]:
     """Return ``(module_path, class_name)`` for every bundle dataclass."""
     from vultron.core.behaviors.call_out.bundles.base import CallOutBundle
 
@@ -122,7 +128,7 @@ def _discovered_bundle_classes():
     return sorted(set(found))
 
 
-def _discovered_singletons():
+def _discovered_singletons() -> list[Any]:
     """Return ``(module_path, singleton_name)`` for every pre-built bundle."""
     from vultron.core.behaviors.call_out.bundles.base import CallOutBundle
 
@@ -141,9 +147,9 @@ def _discovered_singletons():
 
 
 @pytest.mark.parametrize(
-    "module_path,class_name", _discovered_bundle_classes()
+    ("module_path", "class_name"), _discovered_bundle_classes()
 )
-def test_bundle_is_frozen_dataclass(module_path, class_name):
+def test_bundle_is_frozen_dataclass(module_path: str, class_name: str) -> None:
     """Each bundle class is a frozen dataclass (mutation must raise FrozenInstanceError)."""
     import importlib
 
@@ -170,9 +176,11 @@ def test_bundle_is_frozen_dataclass(module_path, class_name):
 
 
 @pytest.mark.parametrize(
-    "module_path,singleton_name", _discovered_singletons()
+    ("module_path", "singleton_name"), _discovered_singletons()
 )
-def test_singletons_are_immutable(module_path, singleton_name):
+def test_singletons_are_immutable(
+    module_path: str, singleton_name: str
+) -> None:
     """Every pre-built bundle singleton is immutable, whatever its mode.
 
     Discovery covers PERMISSIVE and any future mode as well as DETERMINISTIC and
@@ -189,7 +197,7 @@ def test_singletons_are_immutable(module_path, singleton_name):
 # ---------------------------------------------------------------------------
 
 
-def test_bundles_init_re_exports_all_classes_and_singletons():
+def test_bundles_init_re_exports_all_classes_and_singletons() -> None:
     """vultron.demo.fuzzer.bundles re-exports every discovered name (BT-23-005).
 
     Derived from the modules on disk rather than a literal list, so a bundle

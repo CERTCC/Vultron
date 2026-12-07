@@ -33,6 +33,8 @@ from test.support.call_out import yes as call_out_yes
 from test.support.embargo_register import register
 from test.support.objects import make
 from test.support.participant_status import advance_participant_rm
+from vultron.core.behaviors.act_key_scope import with_act_keys
+from vultron.core.behaviors.act_keys import REPORT_ID
 from vultron.core.behaviors.bridge import BTBridge
 from vultron.core.behaviors.report.validate_tree import (
     create_validate_report_tree,
@@ -47,6 +49,7 @@ from vultron.core.models.case_participant import CaseParticipant
 from vultron.core.models.report import VulnerabilityReport
 from vultron.core.models.report_case_link import VultronReportCaseLink
 from vultron.core.states.rm import RM
+from vultron.demo.fuzzer.bundles.validation import ValidationCallOutBundle
 from vultron.enums.roles import CVDRole
 
 logger = logging.getLogger(__name__)
@@ -58,12 +61,12 @@ _PERF_ACTOR_ID = "https://example.org/vendor"
 _always_succeed_factory = call_out_yes
 
 
-def _make_always_succeed_bundle():
+def _make_always_succeed_bundle() -> ValidationCallOutBundle:
     from vultron.demo.fuzzer.bundles.validation import ValidationCallOutBundle
 
     return ValidationCallOutBundle(
-        credibility_factory=_always_succeed_factory,  # type: ignore[arg-type]
-        validity_factory=_always_succeed_factory,  # type: ignore[arg-type]
+        credibility_factory=_always_succeed_factory,
+        validity_factory=_always_succeed_factory,
     )
 
 
@@ -197,7 +200,7 @@ def _seed_mock_case(storage: dict) -> VulnerabilityCase:
 
 
 @pytest.fixture
-def mock_datalayer():
+def mock_datalayer() -> MagicMock:
     """Mock DataLayer for performance testing."""
     dl = MagicMock()  # Don't spec=DataLayer since we need read() method too
 
@@ -219,7 +222,7 @@ def mock_datalayer():
 
 
 @pytest.fixture
-def perf_bridge(mock_datalayer) -> BTBridge:
+def perf_bridge(mock_datalayer: MagicMock) -> BTBridge:
     """BTBridge with a stub TriggerActivityPort, so the emit step can send.
 
     The validate trigger's send is unmasked (RSH-08-006): without a port the
@@ -236,7 +239,7 @@ def perf_bridge(mock_datalayer) -> BTBridge:
 
 
 @pytest.fixture
-def sample_activity():
+def sample_activity() -> VultronAccept:
     """Sample validation activity for testing."""
     report = make(
         VulnerabilityReport,
@@ -257,7 +260,9 @@ def sample_activity():
     )
 
 
-def test_bt_execution_performance_single_run(perf_bridge, sample_activity):
+def test_bt_execution_performance_single_run(
+    perf_bridge: BTBridge, sample_activity: VultronAccept
+) -> None:
     """
     Test single BT execution for performance baseline.
 
@@ -265,11 +270,13 @@ def test_bt_execution_performance_single_run(perf_bridge, sample_activity):
     baseline performance. Target: < 100ms per BT_INTEGRATION.md.
     """
     bridge = perf_bridge
-    tree = create_validate_report_tree(
-        report_id="test-report-123",
-        offer_id="test-offer-456",
-        call_out=_make_always_succeed_bundle(),
-        sender_actor_id="https://example.org/vendor",
+    tree = with_act_keys(
+        create_validate_report_tree(
+            offer_id="test-offer-456",
+            call_out=_make_always_succeed_bundle(),
+            sender_actor_id="https://example.org/vendor",
+        ),
+        {REPORT_ID: "test-report-123"},
     )
 
     start = time.perf_counter()
@@ -296,7 +303,9 @@ def test_bt_execution_performance_single_run(perf_bridge, sample_activity):
         logger.info("Execution time within 100ms target")
 
 
-def test_bt_execution_performance_percentiles(perf_bridge, sample_activity):
+def test_bt_execution_performance_percentiles(
+    perf_bridge: BTBridge, sample_activity: VultronAccept
+) -> None:
     """
     Measure BT execution across multiple runs to calculate percentiles.
 
@@ -308,11 +317,13 @@ def test_bt_execution_performance_percentiles(perf_bridge, sample_activity):
     timings = []
 
     for _ in range(n_runs):
-        tree = create_validate_report_tree(
-            report_id="test-report-123",
-            offer_id="test-offer-456",
-            call_out=_make_always_succeed_bundle(),
-            sender_actor_id="https://example.org/vendor",
+        tree = with_act_keys(
+            create_validate_report_tree(
+                offer_id="test-offer-456",
+                call_out=_make_always_succeed_bundle(),
+                sender_actor_id="https://example.org/vendor",
+            ),
+            {REPORT_ID: "test-report-123"},
         )
 
         start = time.perf_counter()

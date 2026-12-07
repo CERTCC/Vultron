@@ -67,7 +67,7 @@ def _make_participant_mock(roles: list[CVDRole]) -> MagicMock:
 class TestVerifyFixReadyVendorGuard:
     """DEMOMA-15-001: verify_fix_ready raises when actor is not a VENDOR."""
 
-    def test_non_vendor_actor_raises_assertionerror(self):
+    def test_non_vendor_actor_raises_assertionerror(self) -> None:
         """Passing a Coordinator actor ID raises AssertionError."""
         participant = _make_participant_mock([CVDRole.COORDINATOR])
 
@@ -87,7 +87,7 @@ class TestVerifyFixReadyVendorGuard:
         assert _COORDINATOR_ACTOR_ID in msg
         assert "CVDRole.VENDOR" in msg
 
-    def test_non_vendor_error_includes_actual_roles(self):
+    def test_non_vendor_error_includes_actual_roles(self) -> None:
         """AssertionError message includes the actor's actual roles."""
         participant = _make_participant_mock(
             [CVDRole.COORDINATOR, CVDRole.CASE_MANAGER]
@@ -108,7 +108,7 @@ class TestVerifyFixReadyVendorGuard:
         msg = str(exc_info.value)
         assert "CVDRole.VENDOR" in msg
 
-    def test_vendor_actor_does_not_raise_guard(self):
+    def test_vendor_actor_does_not_raise_guard(self) -> None:
         """A VENDOR actor passes the guard (state check proceeds normally)."""
         participant = _make_participant_mock([CVDRole.VENDOR])
 
@@ -132,7 +132,7 @@ class TestVerifyFixReadyVendorGuard:
                 _VENDOR_ACTOR_ID,
             )
 
-    def test_missing_participant_raises(self):
+    def test_missing_participant_raises(self) -> None:
         """If the actor is not found in the case, AssertionError is raised."""
         with patch(
             "vultron.demo.helpers.milestones.lifecycle._fetch_participant",
@@ -148,7 +148,7 @@ class TestVerifyFixReadyVendorGuard:
 
         assert _VENDOR_ACTOR_ID in str(exc_info.value)
 
-    def test_case_owner_only_raises_assertionerror(self):
+    def test_case_owner_only_raises_assertionerror(self) -> None:
         """CASE_OWNER alone raises AssertionError (the CI regression scenario)."""
         participant = _make_participant_mock([CVDRole.CASE_OWNER])
 
@@ -168,7 +168,7 @@ class TestVerifyFixReadyVendorGuard:
         assert _VENDOR_ACTOR_ID in msg
         assert "CVDRole.VENDOR" in msg
 
-    def test_vendor_with_case_owner_passes_guard(self):
+    def test_vendor_with_case_owner_passes_guard(self) -> None:
         """VENDOR + CASE_OWNER (the real demo scenario after the fix) passes."""
         participant = _make_participant_mock(
             [CVDRole.VENDOR, CVDRole.CASE_OWNER]
@@ -207,7 +207,7 @@ class TestVerifyFixDeployedDeployerGuard:
     confusing state-check failure instead of a clear role-check failure.
     """
 
-    def test_coordinator_raises_assertionerror(self):
+    def test_coordinator_raises_assertionerror(self) -> None:
         """Passing a Coordinator actor ID raises AssertionError."""
         participant = _make_participant_mock([CVDRole.COORDINATOR])
 
@@ -227,7 +227,7 @@ class TestVerifyFixDeployedDeployerGuard:
         assert _COORDINATOR_ACTOR_ID in msg
         assert "CVDRole.DEPLOYER" in msg
 
-    def test_non_deployer_error_includes_actual_roles(self):
+    def test_non_deployer_error_includes_actual_roles(self) -> None:
         """AssertionError message includes the actor's actual roles."""
         participant = _make_participant_mock([CVDRole.REPORTER])
 
@@ -246,7 +246,7 @@ class TestVerifyFixDeployedDeployerGuard:
         msg = str(exc_info.value)
         assert "CVDRole.DEPLOYER" in msg
 
-    def test_vendor_only_raises_assertionerror(self):
+    def test_vendor_only_raises_assertionerror(self) -> None:
         """VENDOR-only actor raises AssertionError (CSB-15-002: stops at VFd)."""
         participant = _make_participant_mock([CVDRole.VENDOR])
 
@@ -266,7 +266,7 @@ class TestVerifyFixDeployedDeployerGuard:
         assert _VENDOR_ACTOR_ID in msg
         assert "CVDRole.DEPLOYER" in msg
 
-    def test_case_owner_only_raises_assertionerror(self):
+    def test_case_owner_only_raises_assertionerror(self) -> None:
         """CASE_OWNER alone raises AssertionError."""
         participant = _make_participant_mock([CVDRole.CASE_OWNER])
 
@@ -286,7 +286,7 @@ class TestVerifyFixDeployedDeployerGuard:
         assert _VENDOR_ACTOR_ID in msg
         assert "CVDRole.DEPLOYER" in msg
 
-    def test_missing_participant_raises(self):
+    def test_missing_participant_raises(self) -> None:
         """If the actor is not found in the case, AssertionError is raised."""
         with patch(
             "vultron.demo.helpers.milestones.lifecycle._fetch_participant",
@@ -302,7 +302,7 @@ class TestVerifyFixDeployedDeployerGuard:
 
         assert _DEPLOYER_ACTOR_ID in str(exc_info.value)
 
-    def test_deployer_only_passes_guard(self):
+    def test_deployer_only_passes_guard(self) -> None:
         """DEPLOYER-only actor passes the guard (state check proceeds normally)."""
         participant = _make_participant_mock([CVDRole.DEPLOYER])
 
@@ -322,7 +322,7 @@ class TestVerifyFixDeployedDeployerGuard:
                 _DEPLOYER_ACTOR_ID,
             )
 
-    def test_vendor_and_deployer_passes_guard(self):
+    def test_vendor_and_deployer_passes_guard(self) -> None:
         """VENDOR+DEPLOYER actor passes the guard — the V2 case in RCVCV."""
         participant = _make_participant_mock(
             [CVDRole.VENDOR, CVDRole.DEPLOYER]
@@ -348,7 +348,7 @@ class TestVerifyFixDeployedDeployerGuard:
 class TestVerifyFixReadyDeployerGuard:
     """verify_fix_ready raises for DEPLOYER-only actor (no VENDOR)."""
 
-    def test_deployer_only_raises_assertionerror(self):
+    def test_deployer_only_raises_assertionerror(self) -> None:
         """DEPLOYER-only actor raises AssertionError in verify_fix_ready.
 
         verify_fix_ready uses _assert_vendor_role which requires CVDRole.VENDOR.
@@ -387,7 +387,7 @@ class TestVerifyStopsAtFixReadyGuard:
     """
 
     @pytest.mark.spec("DEMOMA-15-004")
-    def test_non_vendor_raises_assertionerror(self):
+    def test_non_vendor_raises_assertionerror(self) -> None:
         """A Coordinator makes no fix-path claim at all."""
         participant = _make_participant_mock([CVDRole.COORDINATOR])
 
@@ -408,7 +408,9 @@ class TestVerifyStopsAtFixReadyGuard:
         assert "CVDRole.VENDOR" in msg
 
     @pytest.mark.spec("DEMOMA-15-004")
-    def test_vendor_that_is_also_a_deployer_raises_assertionerror(self):
+    def test_vendor_that_is_also_a_deployer_raises_assertionerror(
+        self,
+    ) -> None:
         """A DEPLOYER has a deploy path, so it does not stop at VFd."""
         participant = _make_participant_mock(
             [CVDRole.VENDOR, CVDRole.DEPLOYER]
@@ -431,7 +433,7 @@ class TestVerifyStopsAtFixReadyGuard:
         assert "CVDRole.DEPLOYER" in msg
 
     @pytest.mark.spec("DEMOMA-15-005")
-    def test_vendor_only_actor_is_read_on_both_replicas(self):
+    def test_vendor_only_actor_is_read_on_both_replicas(self) -> None:
         """Both replicas are read for the absent fix-deployed transition."""
         participant = _make_participant_mock([CVDRole.VENDOR])
         receiver, reporter = MagicMock(), MagicMock()
@@ -458,7 +460,7 @@ class TestVerifyStopsAtFixReadyGuard:
         ]
 
     @pytest.mark.spec("DEMOMA-15-005")
-    def test_a_vendor_with_no_d_dimension_passes(self):
+    def test_a_vendor_with_no_d_dimension_passes(self) -> None:
         """The claim is the absence of ``D``, not a ``d`` reading (#5602).
 
         A participant holding no DEPLOYER role carries no ``d`` dimension, so
@@ -488,7 +490,7 @@ class TestVerifyStopsAtFixReadyGuard:
             )
 
     @pytest.mark.spec("DEMOMA-15-005")
-    def test_a_vendor_that_did_deploy_fails(self):
+    def test_a_vendor_that_did_deploy_fails(self) -> None:
         """A recorded ``D`` is what the milestone exists to refuse."""
         participant = _make_participant_mock([CVDRole.VENDOR])
         object.__setattr__(

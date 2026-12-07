@@ -49,6 +49,13 @@ Operating rules: `vultron/wire/as2/factories/AGENTS.md`. Spec:
   (ADR-0176). A reply embeds the activity it answers as received
   (`read_received_as_received` + `as_answered`, DL-06-004), never a rebuild:
   a rebuild cannot carry the sender's `published`, which CLP-15-011 requires.
+- **Every internal activity class carries `DeferredBuild`**
+  (`vocab/activities/base.py`), listed or inherited, so its schema compiles on
+  first use: each copies much of the nested vocabulary, and built at import
+  they cost every process about 400 MiB (#6958). Nothing the app imports may
+  build an activity at import, so its routers import example modules, never
+  the `vocab_examples` aggregate, whose `sync` chain does.
+  `test_activities_defer_build.py` checks both.
 - **Factories build from primitives**, never from a dump of a domain object.
 - **Tests import from `vultron.wire.as2.factories`**, as all external code does.
   Examples: `test/wire/as2/factories/`.

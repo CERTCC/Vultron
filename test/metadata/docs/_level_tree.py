@@ -7,6 +7,7 @@ Shared by ``test_level_order.py``, ``test_concept_registry.py`` and
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from pathlib import Path
 
 import pytest
@@ -49,7 +50,9 @@ def leveled_page(
 LEDGER = leveled_page(400, "# Ledger\n", introduces="[Case Ledger Entry]")
 
 
-def make_repo(tmp_path: Path, files: dict[str, str], nav=None) -> Path:
+def make_repo(
+    tmp_path: Path, files: dict[str, str], nav: Sequence[object] | None = None
+) -> Path:
     """A checkout with a glossary, the 400-level ledger page, and *files*."""
     tree = {
         "reference/glossary.md": GLOSSARY,
@@ -71,7 +74,9 @@ def assert_passes(root: Path) -> None:
     assert check_level_order(root, baseline={}).baselined == []
 
 
-def failures(root: Path, baseline=None) -> tuple[MetadataLoadError, ...]:
+def failures(
+    root: Path, baseline: dict[tuple[str, str], str] | None = None
+) -> tuple[MetadataLoadError, ...]:
     with pytest.raises(MetadataLoadErrors) as info:
         check_level_order(root, baseline={} if baseline is None else baseline)
     return info.value.failures

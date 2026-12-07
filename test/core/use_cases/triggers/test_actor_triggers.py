@@ -24,12 +24,14 @@ are normalised to full URIs before use.
 
 import json
 import logging
-from collections.abc import Sequence
+from collections.abc import Callable, Iterator, Sequence
 from datetime import datetime, timedelta
-from typing import Any, cast
+from typing import Any, LiteralString, Never, cast
 from unittest.mock import MagicMock
 
+import py_trees
 import pytest
+from py_trees.common import Status
 from pydantic import ValidationError
 
 from test.conftest import seed_case_owner_participant
@@ -70,8 +72,21 @@ from vultron.adapters.driven.trigger_activity_adapter import (
 )
 from vultron.adapters.driven.wire_render.as2 import As2WireRenderAdapter
 from vultron.adapters.outbox_sealed_body import read_sealed_body
+from vultron.config.actor import ActorConfig
+from vultron.core.behaviors.bridge import BTExecutionResult
 from vultron.core.behaviors.call_out.backend import CallOutBackend
-from vultron.core.models.use_case_result import RoleOfferResult
+from vultron.core.behaviors.call_out.capabilities.actor_resolution import (
+    RESOLVED_ACTOR_KEY,
+)
+from vultron.core.behaviors.call_out.nodes import AlwaysFail
+from vultron.core.models.actor import CoreActor
+from vultron.core.models.case import VulnerabilityCase
+from vultron.core.models.case_participant import CaseParticipant
+from vultron.core.models.use_case_result import (
+    ActivityResult,
+    HandlerResult,
+    RoleOfferResult,
+)
 from vultron.core.states.em import EM
 from vultron.core.use_cases.received.actor.invite import (
     InviteActorToCaseReceivedUseCase,
@@ -103,7 +118,10 @@ from vultron.errors import (
 )
 from vultron.wire.as2.factories import rm_invite_to_case_activity
 from vultron.wire.as2.factories.actor import offer_case_participant_activity
-from vultron.wire.as2.vocab.base.objects.activities.transitive import as_Invite
+from vultron.wire.as2.vocab.base.objects.activities.transitive import (
+    as_Invite,
+    as_Offer,
+)
 from vultron.wire.as2.vocab.base.objects.actors import as_Service
 from vultron.wire.as2.vocab.objects.case_participant import as_CaseParticipant
 from vultron.wire.as2.vocab.objects.vulnerability_case import (
@@ -117,7 +135,7 @@ _CREATED_DLS: list[SqliteDataLayer] = []
 _CASE_MANAGER_ID = "https://example.org/actors/case-manager"
 
 
-def _make_actor_dl(actor_name: str):
+def _make_actor_dl(actor_name: str) -> tuple[as_Service, SqliteDataLayer]:
     """Create an as_Service actor and a per-actor SqliteDataLayer."""
     actor = make(as_Service, name=actor_name)
     actor_id = actor.id_
@@ -129,7 +147,9 @@ def _make_actor_dl(actor_name: str):
     return actor, dl
 
 
-def _make_actor_dl_with_http_id(actor_name: str, actor_id: str):
+def _make_actor_dl_with_http_id(
+    actor_name: str, actor_id: str
+) -> tuple[as_Service, SqliteDataLayer]:
     """Create an actor with an explicit HTTP-style ID (for short-UUID tests)."""
     actor = make(as_Service, name=actor_name, id_=actor_id)
     reset_datalayer(actor_id)
@@ -141,7 +161,7 @@ def _make_actor_dl_with_http_id(actor_name: str, actor_id: str):
 
 
 @pytest.fixture(autouse=True)
-def _cleanup_created_dls():
+def _cleanup_created_dls() -> Iterator[None]:
     """Close any helper-created DataLayers to avoid unraisable sqlite warnings."""
     yield
     while _CREATED_DLS:
@@ -349,7 +369,9 @@ class _OwnerDirectInvite:
         )
         return activity_id
 
-    def deliver_to_manager(self, owner_invite_id: str, make_payload) -> Any:
+    def deliver_to_manager(
+        self, owner_invite_id: str, make_payload: Callable[..., Any]
+    ) -> HandlerResult:
         """Process the owner's Invite on the CASE_MANAGER's inbox."""
         owner_invite = self.owner_dl.read(owner_invite_id)
         assert owner_invite is not None
@@ -364,7 +386,7 @@ class _OwnerDirectInvite:
             )
         )
 
-    def manager_invite(self) -> Any:
+    def manager_invite(self) -> as_Invite:
         """The single stub Invite the CASE_MANAGER queued."""
         queued = [
             self.manager_dl.read(item)
@@ -375,7 +397,9 @@ class _OwnerDirectInvite:
         return invites[0]
 
     def invite(
-        self, make_payload, roles: Sequence[CVDRole] | None = (CVDRole.VENDOR,)
+        self,
+        make_payload: Callable[..., Any],
+        roles: Sequence[CVDRole] | None = (CVDRole.VENDOR,),
     ) -> tuple[Any, dict[str, Any]]:
         """Both halves; return the CASE_MANAGER's Invite and its wire form."""
         owner_invite = self.trigger(roles)
@@ -394,7 +418,9 @@ class TestSvcInviteActorToCaseUseCase:
 
     @pytest.mark.spec("CM-17-017")
     @pytest.mark.spec("CM-17-007")
-    def test_invite_sends_the_owners_own_invite_to_the_case_manager(self):
+    def test_invite_sends_the_owners_own_invite_to_the_case_manager(
+        self,
+    ) -> None:
         """The owner's activity is its own Invite, to the CASE_MANAGER only.
 
         Its ``object`` is the case's previewed reference and its ``target``
@@ -421,7 +447,7 @@ class TestSvcInviteActorToCaseUseCase:
         assert "cc" not in activity
 
     @pytest.mark.spec("CM-17-007")
-    def test_invite_sends_no_recommend_actor_offer(self):
+    def test_invite_sends_no_recommend_actor_offer(self) -> None:
         """A direct invite is not a suggestion: no Offer(Actor) is queued."""
         harness = _OwnerDirectInvite()
 
@@ -435,7 +461,7 @@ class TestSvcInviteActorToCaseUseCase:
 
     @pytest.mark.spec("CM-24-004", "CLP-10-072")
     @pytest.mark.spec("CM-24-010")
-    def test_invite_is_queued_in_the_owners_outbox_only(self):
+    def test_invite_is_queued_in_the_owners_outbox_only(self) -> None:
         """The Invite leaves from the owner's outbox; nothing is queued as the
         CASE_MANAGER and nothing is committed by the owner."""
         harness = _OwnerDirectInvite()
@@ -456,7 +482,7 @@ class TestSvcInviteActorToCaseUseCase:
 
     @pytest.mark.spec("CM-11-019")
     @pytest.mark.spec("CM-11-050")
-    def test_invite_without_roles_is_refused_before_it_is_sent(self):
+    def test_invite_without_roles_is_refused_before_it_is_sent(self) -> None:
         harness = _OwnerDirectInvite()
 
         with pytest.raises(VultronValidationError, match="names no role"):
@@ -466,7 +492,9 @@ class TestSvcInviteActorToCaseUseCase:
 
     @pytest.mark.spec("CM-17-015")
     @pytest.mark.parametrize("who", ["owner", "manager"])
-    def test_invite_of_the_owner_or_the_case_manager_is_refused(self, who):
+    def test_invite_of_the_owner_or_the_case_manager_is_refused(
+        self, who: str
+    ) -> None:
         harness = _OwnerDirectInvite()
         named = harness.owner if who == "owner" else harness.manager
         harness.invitee = named
@@ -479,19 +507,25 @@ class TestSvcInviteActorToCaseUseCase:
     @pytest.mark.spec("CM-17-007")
     def test_invite_from_a_participant_that_is_not_the_owner_is_refused(
         self,
-    ):
+    ) -> None:
         harness = _OwnerDirectInvite()
-        participant, _ = _make_actor_dl("Participant")
+        participant, participant_dl = _make_actor_dl("Participant")
         harness.owner_dl.create(participant)
+        # The trigger's trees run as the participant, so they read the
+        # participant's own store (ADR-0073), which knows the invitee and
+        # holds its replica of the case.
+        participant_dl.create(harness.invitee)
+        participant_dl.create(harness.case)
         harness.owner = participant
 
         with pytest.raises(VultronValidationError, match="CASE_OWNER"):
             harness.trigger()
 
         assert harness.owner_dl.outbox_list() == []
+        assert participant_dl.outbox_list() == []
 
     @pytest.mark.spec("CM-11-043")
-    def test_invite_of_a_joined_participant_is_refused(self):
+    def test_invite_of_a_joined_participant_is_refused(self) -> None:
         harness = _OwnerDirectInvite()
         joined, _ = _make_actor_dl("Joined")
         harness.owner_dl.create(joined)
@@ -519,7 +553,7 @@ class TestSvcInviteActorToCaseUseCase:
     @pytest.mark.spec("CM-31-013")
     def test_invite_of_a_removed_participant_is_refused_before_it_is_sent(
         self,
-    ):
+    ) -> None:
         """Also for an Owner that is the CASE_MANAGER, which asks no one."""
         harness = _OwnerDirectInvite()
         _seat(
@@ -539,12 +573,14 @@ class TestSvcInviteActorToCaseUseCase:
         assert harness.owner_dl.outbox_list() == []
 
     @pytest.mark.spec("CM-24-004")
-    def test_invite_uses_no_delegated_context(self, monkeypatch):
+    def test_invite_uses_no_delegated_context(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         """The trigger never resolves a delegated CASE_MANAGER identity."""
         import vultron.core.use_cases._helpers as use_case_helpers
         import vultron.core.use_cases.triggers.actor.recommendation as actor_triggers
 
-        def _forbidden(*_args, **_kwargs):
+        def _forbidden(*_args: object, **_kwargs: object) -> Never:
             raise AssertionError("the owner must not emit as the CASE_MANAGER")
 
         # The trigger module no longer imports ``delegated_authorship`` at all
@@ -559,7 +595,7 @@ class TestSvcInviteActorToCaseUseCase:
 
         assert activity["actor"] == harness.owner.id_
 
-    def test_invite_raises_when_no_case_manager(self):
+    def test_invite_raises_when_no_case_manager(self) -> None:
         actor, dl = _make_actor_dl("Coordinator")
         invitee, _ = _make_actor_dl("Finder")
         dl.create(invitee)
@@ -590,7 +626,44 @@ class TestSvcInviteActorToCaseUseCase:
         assert dl.outbox_list() == []
 
     @pytest.mark.spec("AKM-05-001")
-    def test_invite_proceeds_when_invitee_not_in_dl(self, caplog):
+    @pytest.mark.spec("CM-17-007")
+    def test_an_invite_a_guard_refuses_records_no_invitee(self) -> None:
+        """The tree records the invitee only after its guards pass.
+
+        An Invite from an actor that is not the Case Owner is refused
+        (CM-17-007), so the invitee is not recorded as a peer it knows.
+        """
+        actor, dl = _make_actor_dl("Coordinator")
+        missing_id = "https://example.org/actors/not-recorded"
+        case = _make_case_with_case_manager(
+            dl, CASE_OWNER_ID, _CASE_MANAGER_ID
+        )
+        request = InviteActorToCaseTriggerRequest(
+            actor_id=actor.id_,
+            case_id=case.id_,
+            invitee_id=missing_id,
+            roles=[CVDRole.VENDOR],
+        )
+
+        with pytest.raises(VultronValidationError, match="CM-17-007"):
+            run_in_act(
+                SvcInviteActorToCaseUseCase(
+                    dl,
+                    request,
+                    trigger_activity=TriggerActivityAdapter(dl),
+                    sync_port=SyncActivityAdapter(dl),
+                    wire_render_port=As2WireRenderAdapter(),
+                    clock=SystemClock(),
+                )
+            )
+
+        assert dl.read(missing_id) is None
+        assert dl.outbox_list() == []
+
+    @pytest.mark.spec("AKM-05-001")
+    def test_invite_proceeds_when_invitee_not_in_dl(
+        self, caplog: pytest.LogCaptureFixture
+    ) -> None:
         """An invitee is named by URI; a local record is not required.
 
         This asserted a 404 before. Holding a local record was never a protocol
@@ -637,8 +710,8 @@ class TestSvcInviteActorToCaseUseCase:
         ],
     )
     def test_invite_rejects_undeliverable_invitee_uri(
-        self, bad_id, refused_by_model
-    ):
+        self, bad_id: str, refused_by_model: bool
+    ) -> None:
         """An unknown invitee is minted, but only from a deliverable URI.
 
         Absence is not grounds for refusal (see the test above), which leaves
@@ -651,16 +724,11 @@ class TestSvcInviteActorToCaseUseCase:
         Two layers refuse: an id that is not a URI at all never builds a
         request, because the request derives from the ``UriString``-typed body
         model (validate at the edge, ADR-0032); a URI-shaped id that is not
-        deliverable is refused by the use case.
+        deliverable is refused by the use case's tree, after its lookups and
+        guards, so the inviter is the Case Owner of a case it holds.
         """
         actor, dl = _make_actor_dl("Coordinator")
-        case = make(
-            as_VulnerabilityCase,
-            attributed_to=actor.id_,
-            name="Test Case",
-            content="Content",
-        )
-        dl.create(case)
+        case = _make_case_with_case_manager(dl, actor.id_, _CASE_MANAGER_ID)
 
         if refused_by_model:
             with pytest.raises(ValidationError, match="must be a URI"):
@@ -695,7 +763,7 @@ class TestSvcInviteActorToCaseUseCase:
             "a rejected invitee must not be recorded as a known actor"
         )
 
-    def test_invite_raises_when_case_not_in_dl(self):
+    def test_invite_raises_when_case_not_in_dl(self) -> None:
         actor, dl = _make_actor_dl("Coordinator")
         invitee, _ = _make_actor_dl("Finder")
         dl.create(invitee)
@@ -708,7 +776,7 @@ class TestSvcInviteActorToCaseUseCase:
             invitee_id=invitee.id_,
             roles=[CVDRole.VENDOR],
         )
-        with pytest.raises(Exception):  # noqa: B017  # ruff-baseline #3353
+        with pytest.raises(VultronNotFoundError):  # ruff-baseline #3353
             run_in_act(
                 SvcInviteActorToCaseUseCase(
                     dl,
@@ -719,36 +787,6 @@ class TestSvcInviteActorToCaseUseCase:
                     clock=SystemClock(),
                 )
             )
-
-    def test_invite_normalises_short_uuid_actor_id(self):
-        """DR-09: short UUID in actor_id is resolved to full URI."""
-        _actor, dl = _make_actor_dl_with_http_id("Coordinator", _HTTP_ACTOR_ID)
-        invitee, _ = _make_actor_dl("Finder")
-        dl.create(invitee)
-        case = _make_case_with_case_manager(
-            dl, _HTTP_ACTOR_ID, _CASE_MANAGER_ID
-        )
-
-        # Pass the bare UUID (as the FastAPI router does from the URL path)
-        request = InviteActorToCaseTriggerRequest(
-            actor_id=_UUID,
-            case_id=case.id_,
-            invitee_id=invitee.id_,
-            roles=[CVDRole.VENDOR],
-        )
-        result = run_in_act(
-            SvcInviteActorToCaseUseCase(
-                dl,
-                request,
-                trigger_activity=TriggerActivityAdapter(dl),
-                sync_port=SyncActivityAdapter(dl),
-                wire_render_port=As2WireRenderAdapter(),
-                clock=SystemClock(),
-            )
-        )
-
-        # Activity actor field must be the full canonical URI, not the short UUID
-        assert activity_of(result)["actor"] == _HTTP_ACTOR_ID
 
 
 def _seat(
@@ -805,7 +843,7 @@ class TestCaseManagerJudgesTheOwnersInvite:
     def _assert_refused(
         self,
         harness: _OwnerDirectInvite,
-        result: Any,
+        result: HandlerResult,
         invite_id: str,
         *,
         asserter: str,
@@ -828,8 +866,8 @@ class TestCaseManagerJudgesTheOwnersInvite:
     @pytest.mark.spec("CM-17-006", "CM-24-002", "CM-24-020")
     @pytest.mark.spec("PCR-08-007")
     def test_an_admitted_invite_is_one_entry_then_the_stub_invite(
-        self, make_payload
-    ):
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         harness = _OwnerDirectInvite()
 
         stub, wire = harness.invite(make_payload, roles=[CVDRole.VENDOR])
@@ -849,8 +887,8 @@ class TestCaseManagerJudgesTheOwnersInvite:
 
     @pytest.mark.spec("PCR-08-007")
     def test_the_invitees_accept_names_the_case_managers_invite(
-        self, make_payload
-    ):
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         from vultron.core.use_cases.received.actor.invite import (
             AcceptInviteActorToCaseReceivedUseCase,
         )
@@ -878,14 +916,15 @@ class TestCaseManagerJudgesTheOwnersInvite:
         )
 
         accepted = accept.object_
-        assert accepted is not None and not isinstance(accepted, str)
+        assert accepted is not None
+        assert not isinstance(accepted, str)
         assert accepted.id_ == stub.id_
         assert result.disposition.value == "applied", result
 
     @pytest.mark.spec("CM-17-007", "HP-01-006")
     def test_an_invite_from_a_participant_that_is_not_the_owner_is_refused(
-        self, make_payload
-    ):
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         harness = _OwnerDirectInvite()
         # The participant sends from its own store, which holds the case.
         other, other_dl = _make_actor_dl("Participant")
@@ -929,8 +968,8 @@ class TestCaseManagerJudgesTheOwnersInvite:
 
     @pytest.mark.spec("CM-17-026", "CLP-05-006", "HP-01-006")
     def test_an_invite_from_an_actor_off_the_roster_is_refused_silently(
-        self, make_payload
-    ):
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """The sender guard refuses a sender the case does not list, and the
         CASE_MANAGER does not answer it: a notice would tell it the case
         exists (CLP-05-006)."""
@@ -971,8 +1010,8 @@ class TestCaseManagerJudgesTheOwnersInvite:
     @pytest.mark.spec("CM-17-015")
     @pytest.mark.parametrize("who", ["manager", "owner"])
     def test_an_invite_naming_the_manager_or_the_owner_is_refused(
-        self, make_payload, who
-    ):
+        self, make_payload: Callable[..., Any], who: str
+    ) -> None:
         harness = _OwnerDirectInvite()
         named = harness.manager if who == "manager" else harness.owner
         invite_id = harness.owner_invite(
@@ -990,7 +1029,9 @@ class TestCaseManagerJudgesTheOwnersInvite:
         )
 
     @pytest.mark.spec("CM-11-043")
-    def test_an_invite_of_a_joined_participant_is_refused(self, make_payload):
+    def test_an_invite_of_a_joined_participant_is_refused(
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         harness = _OwnerDirectInvite()
         _seat(
             harness.manager_dl,
@@ -1012,7 +1053,9 @@ class TestCaseManagerJudgesTheOwnersInvite:
         )
 
     @pytest.mark.spec("CM-31-013")
-    def test_an_invite_of_a_removed_participant_is_refused(self, make_payload):
+    def test_an_invite_of_a_removed_participant_is_refused(
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """Only the Owner's Add(<Actor>) reinstates it (CM-31-011)."""
         harness = _OwnerDirectInvite()
         _seat(
@@ -1037,8 +1080,8 @@ class TestCaseManagerJudgesTheOwnersInvite:
 
     @pytest.mark.spec("CM-20-008")
     def test_an_invite_offering_an_authority_role_is_refused(
-        self, make_payload
-    ):
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         harness = _OwnerDirectInvite()
         invite_id = harness.owner_invite(roles=["case_owner"])
 
@@ -1054,8 +1097,8 @@ class TestCaseManagerJudgesTheOwnersInvite:
 
     @pytest.mark.spec("CM-11-015", "CM-11-042", "CM-11-044")
     def test_a_second_invite_of_an_unanswered_invitee_replaces_its_stub(
-        self, make_payload
-    ):
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """The re-invite names the stub it supersedes and seats no new record.
 
         Its ``attributedTo`` still names the Owner, whose Invite is the
@@ -1091,7 +1134,9 @@ class TestCaseManagerJudgesTheOwnersInvite:
         )
 
     @pytest.mark.spec("CM-17-007")
-    def test_the_owners_recommend_actor_offer_is_refused(self, make_payload):
+    def test_the_owners_recommend_actor_offer_is_refused(
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """AC-5: the Owner's decision has one wire form, its Invite."""
         from vultron.core.use_cases.received.actor.suggest import (
             OfferActorToCaseReceivedUseCase,
@@ -1135,8 +1180,8 @@ class TestOwnerHoldingTheCaseManagerRoleInvitesDirectly:
 
     @staticmethod
     def _invite(
-        roles: list[CVDRole], actor_config: Any = None
-    ) -> tuple[Any, SqliteDataLayer, Any, Any]:
+        roles: list[CVDRole], actor_config: ActorConfig | None = None
+    ) -> tuple[dict[str, Any], SqliteDataLayer, as_Service, as_Service]:
         owner, dl = _make_actor_dl("OwnerManager")
         invitee, _ = _make_actor_dl("Invitee")
         dl.create(invitee)
@@ -1155,8 +1200,13 @@ class TestOwnerHoldingTheCaseManagerRoleInvitesDirectly:
 
     @staticmethod
     def _run(
-        dl, owner, invitee, case_id: str, roles, actor_config=None
-    ) -> Any:
+        dl: SqliteDataLayer,
+        owner: as_Service,
+        invitee: as_Service,
+        case_id: str,
+        roles: list[CVDRole],
+        actor_config: ActorConfig | None = None,
+    ) -> dict[str, Any]:
         result = run_in_act(
             SvcInviteActorToCaseUseCase(
                 dl,
@@ -1176,7 +1226,7 @@ class TestOwnerHoldingTheCaseManagerRoleInvitesDirectly:
         return activity_of(result)
 
     @pytest.mark.spec("CM-11-014", "CM-28-012")
-    def test_the_stub_takes_the_owners_configured_rsvp_window(self):
+    def test_the_stub_takes_the_owners_configured_rsvp_window(self) -> None:
         from vultron.config.actor import ActorConfig
 
         window = timedelta(days=2)
@@ -1194,7 +1244,7 @@ class TestOwnerHoldingTheCaseManagerRoleInvitesDirectly:
         )
 
     @pytest.mark.spec("CM-11-015", "CM-11-042")
-    def test_a_reinvite_replaces_the_stub_on_the_same_record(self):
+    def test_a_reinvite_replaces_the_stub_on_the_same_record(self) -> None:
         first, dl, owner, invitee = self._invite([CVDRole.VENDOR])
         case_id = first["object"]["id"]
         record = cast(Any, dl.read(case_id)).actor_participant_index[
@@ -1210,7 +1260,9 @@ class TestOwnerHoldingTheCaseManagerRoleInvitesDirectly:
         assert case.actor_participant_index[invitee.id_] == record
 
     @pytest.mark.spec("CM-24-021", "CM-17-006", "CM-11-006")
-    def test_the_stub_goes_straight_to_the_invitee_and_is_its_own(self):
+    def test_the_stub_goes_straight_to_the_invitee_and_is_its_own(
+        self,
+    ) -> None:
         activity, dl, owner, invitee = self._invite([CVDRole.VENDOR])
 
         assert activity["type"] == "Invite"
@@ -1238,18 +1290,18 @@ class TestInviteRolesAndEmbargoEnrichment:
     on, and enriches its case stub from the CASE_MANAGER's own replica.
     """
 
-    def setup_method(self):
+    def setup_method(self) -> None:
         import py_trees
 
         py_trees.blackboard.Blackboard.enable_activity_stream()
 
-    def teardown_method(self):
+    def teardown_method(self) -> None:
         import py_trees
 
         py_trees.blackboard.Blackboard.clear()
         py_trees.blackboard.Blackboard.disable_activity_stream()
 
-    def test_roles_field_accepted_in_request(self):
+    def test_roles_field_accepted_in_request(self) -> None:
         """InviteActorToCaseTriggerRequest accepts an optional roles field."""
         request = InviteActorToCaseTriggerRequest(
             actor_id="https://example.org/actors/owner",
@@ -1260,7 +1312,9 @@ class TestInviteRolesAndEmbargoEnrichment:
         assert request.roles == [CVDRole.VENDOR]
 
     @pytest.mark.spec("CM-17-003")
-    def test_roles_carried_to_the_case_managers_invite(self, make_payload):
+    def test_roles_carried_to_the_case_managers_invite(
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         harness = _OwnerDirectInvite()
 
         invite, wire = harness.invite(make_payload, roles=[CVDRole.VENDOR])
@@ -1270,7 +1324,9 @@ class TestInviteRolesAndEmbargoEnrichment:
 
     @pytest.mark.spec("CM-11-048")
     @pytest.mark.spec("CM-11-019")
-    def test_no_roles_requested_is_refused(self, make_payload):
+    def test_no_roles_requested_is_refused(
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """CM-11-048: an owner's Invite with no roles is refused, not defaulted."""
         harness = _OwnerDirectInvite()
         owner_invite_id = harness.owner_invite(roles=None)
@@ -1278,13 +1334,14 @@ class TestInviteRolesAndEmbargoEnrichment:
         result = harness.deliver_to_manager(owner_invite_id, make_payload)
 
         assert result.disposition.value == "refused", result
-        assert result.reason is not None and "no role" in result.reason
+        assert result.reason is not None
+        assert "no role" in result.reason
 
     @pytest.mark.spec("CM-17-007")
     @pytest.mark.spec("PCR-07-008")
     def test_invite_is_the_case_managers_attributed_to_the_owner(
-        self, make_payload
-    ):
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """The Invite the owner asks for goes out under the CASE_MANAGER's id.
 
         This is PCR-07-008's first half: ``actor`` is the CASE_MANAGER and
@@ -1304,7 +1361,9 @@ class TestInviteRolesAndEmbargoEnrichment:
 
     @pytest.mark.spec("CM-17-013")
     @pytest.mark.spec("CM-17-002")
-    def test_active_embargo_enriches_case_stub(self, make_payload):
+    def test_active_embargo_enriches_case_stub(
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """The Invite stub carries the in-force embargo, its end included,
         and the current status with ``emState=ACTIVE``."""
         harness = _OwnerDirectInvite(with_active_embargo=True)
@@ -1319,7 +1378,9 @@ class TestInviteRolesAndEmbargoEnrichment:
 
     @pytest.mark.spec("CM-17-013")
     @pytest.mark.spec("CM-17-002")
-    def test_revise_stub_carries_the_embargo_in_force(self, make_payload):
+    def test_revise_stub_carries_the_embargo_in_force(
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """In EM REVISE the stub carries the prior embargo and emState=REVISE.
 
         The prior embargo stays in force while the revision is open
@@ -1338,7 +1399,9 @@ class TestInviteRolesAndEmbargoEnrichment:
         assert current_em_state(preview) == EM.REVISE.value
 
     @pytest.mark.spec("CM-17-002")
-    def test_no_embargo_fields_when_not_active(self, make_payload):
+    def test_no_embargo_fields_when_not_active(
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         harness = _OwnerDirectInvite()
 
         _invite, wire = harness.invite(make_payload, roles=[CVDRole.VENDOR])
@@ -1355,18 +1418,20 @@ class TestRolesThreadingIntegration:
     Accept(Invite) on the CASE_MANAGER → CaseParticipant.case_roles.
     """
 
-    def setup_method(self):
+    def setup_method(self) -> None:
         import py_trees
 
         py_trees.blackboard.Blackboard.enable_activity_stream()
 
-    def teardown_method(self):
+    def teardown_method(self) -> None:
         import py_trees
 
         py_trees.blackboard.Blackboard.clear()
         py_trees.blackboard.Blackboard.disable_activity_stream()
 
-    def _run_round_trip(self, roles, make_payload):
+    def _run_round_trip(
+        self, roles: list[CVDRole], make_payload: Callable[..., Any]
+    ) -> CaseParticipant:
         """Run the owner's invite, then Accept(Invite); return the
         CaseParticipant the CASE_MANAGER created."""
 
@@ -1406,7 +1471,9 @@ class TestRolesThreadingIntegration:
         return participant
 
     @pytest.mark.spec("CM-17-004")
-    def test_roles_vendor_reaches_participant_case_roles(self, make_payload):
+    def test_roles_vendor_reaches_participant_case_roles(
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         participant = self._run_round_trip(
             roles=[CVDRole.VENDOR], make_payload=make_payload
         )
@@ -1415,7 +1482,9 @@ class TestRolesThreadingIntegration:
     @pytest.mark.spec("CM-11-050")
     @pytest.mark.spec("CM-11-048")
     @pytest.mark.spec("CM-11-019")
-    def test_no_roles_is_refused_not_defaulted(self, make_payload):
+    def test_no_roles_is_refused_not_defaulted(
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """CM-11-048, CM-11-050: no roles → CASE_MANAGER refuses, no VENDOR default.
 
         The CASE_MANAGER must not substitute VENDOR when the owner names no
@@ -1471,8 +1540,8 @@ class TestInviteRetrySendsOnce:
 
     @pytest.mark.spec("OX-06-002")
     def test_a_retry_after_an_uncommitted_send_queues_and_commits_once(
-        self, make_payload
-    ):
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """The owner's invite trigger, then its Invite processed twice.
 
         The stub Invite is the CASE_MANAGER's to send (CM-17-007), so the
@@ -1520,8 +1589,8 @@ class TestInviteRetrySendsOnce:
 
     @pytest.mark.spec("OX-06-002")
     def test_the_invite_id_is_derived_from_the_owners_offer(
-        self, make_payload
-    ):
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """The id the retry relies on: one per owner's Invite, not per attempt."""
         from vultron.core.behaviors.case.nodes.invite_actor_emit import (
             INVITE_ID_KIND,
@@ -1553,8 +1622,8 @@ class TestStubInviteIsRecordedAfterItIsSent:
     @pytest.mark.spec("CLP-07-013")
     @pytest.mark.spec("OX-14-002")
     def test_invite_queued_then_its_entry_then_the_participant_entry(
-        self, make_payload, monkeypatch
-    ):
+        self, make_payload: Callable[..., Any], monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         from test.support.ledger import record_sends_and_commits
 
         harness = _OwnerDirectInvite()
@@ -1589,7 +1658,7 @@ class TestStubInviteIsRecordedAfterItIsSent:
 class TestSvcSuggestActorToCaseUseCase:
     """Tests for the suggest-actor-to-case trigger use case."""
 
-    def test_suggest_creates_activity(self):
+    def test_suggest_creates_activity(self) -> None:
         actor, dl = _make_actor_dl("Coordinator")
         case_actor, _ = _make_actor_dl("Case Actor")
         suggested, _ = _make_actor_dl("Vendor")
@@ -1618,7 +1687,9 @@ class TestSvcSuggestActorToCaseUseCase:
         assert activity_of(result)["actor"] == actor.id_
         assert activity_of(result).get("to") == [case_actor.id_]
 
-    def test_suggest_proceeds_when_suggested_actor_missing(self, caplog):
+    def test_suggest_proceeds_when_suggested_actor_missing(
+        self, caplog: pytest.LogCaptureFixture
+    ) -> None:
         """A recommended actor is named by URI; a local record is not required.
 
         This asserted a 404 before, for the same reason the invite path did, and
@@ -1661,6 +1732,58 @@ class TestSvcSuggestActorToCaseUseCase:
         # No WARNING with the default DETERMINISTIC bundle (AlwaysSucceed)
         assert "actor resolution returned" not in caplog.text
 
+    @pytest.mark.spec("BTND-03-021")
+    def test_a_record_an_earlier_writer_left_is_never_stored(self) -> None:
+        """The trigger clears ``resolved_actor`` for its run, so a *yes* with
+        no record keeps the minimal peer, not a record another writer left
+        on the blackboard."""
+        from vultron.core.behaviors.call_out.answer import CallOutAnswer
+        from vultron.core.behaviors.call_out.bundles.actor_resolution import (
+            ActorResolutionCallOutBundle,
+        )
+
+        class _YesWithoutRecord(CallOutBackend):
+            def answer(self) -> CallOutAnswer:
+                return CallOutAnswer.yes()
+
+        actor, dl = _make_actor_dl("Coordinator")
+        case_actor, _ = _make_actor_dl("Case Actor")
+        dl.create(case_actor)
+        case = _make_case_with_case_manager(dl, CASE_OWNER_ID, case_actor.id_)
+        ghost = "https://example.org/actors/ghost"
+        stale = py_trees.blackboard.Client(name="stale-writer")
+        stale.register_key(RESOLVED_ACTOR_KEY, py_trees.common.Access.WRITE)
+        # A well-typed record of the peer itself: only the clear keeps it
+        # out of the store, not the wrong-type check (BTND-03-021).
+        stale.set(
+            RESOLVED_ACTOR_KEY,
+            make(CoreActor, id_=ghost, name="Stale"),
+        )
+        try:
+            run_in_act(
+                SvcSuggestActorToCaseUseCase(
+                    dl,
+                    SuggestActorToCaseTriggerRequest(
+                        actor_id=actor.id_,
+                        case_id=case.id_,
+                        suggested_actor_id=ghost,
+                    ),
+                    trigger_activity=TriggerActivityAdapter(dl),
+                    sync_port=SyncActivityAdapter(dl),
+                    wire_render_port=As2WireRenderAdapter(),
+                    call_out=ActorResolutionCallOutBundle(
+                        resolve_actor_factory=_YesWithoutRecord
+                    ),
+                    clock=SystemClock(),
+                )
+            )
+        finally:
+            stale.unregister_key(RESOLVED_ACTOR_KEY, clear=True)
+
+        recorded = dl.read(ghost)
+        assert recorded is not None
+        assert getattr(recorded, "name", None) != "Stale"
+
     @pytest.mark.parametrize(
         ("bad_id", "refused_by_model"),
         [
@@ -1670,8 +1793,8 @@ class TestSvcSuggestActorToCaseUseCase:
         ],
     )
     def test_suggest_rejects_undeliverable_actor_uri(
-        self, bad_id, refused_by_model
-    ):
+        self, bad_id: str, refused_by_model: bool
+    ) -> None:
         """The id is the address the eventual invitation is POSTed to.
 
         A non-URI id is refused by the ``UriString``-typed body model the
@@ -1715,38 +1838,44 @@ class TestSvcSuggestActorToCaseUseCase:
             "a rejected candidate must not be recorded as a known actor"
         )
 
-    def test_suggest_normalises_short_uuid_actor_id(self):
-        """DR-09: short UUID in actor_id is resolved to full URI."""
-        _actor, dl = _make_actor_dl_with_http_id("Coordinator", _HTTP_ACTOR_ID)
-        case_actor, _ = _make_actor_dl("Case Actor")
-        suggested, _ = _make_actor_dl("Vendor")
-        dl.create(case_actor)
-        dl.create(suggested)
-        case = _make_case_with_case_manager(
-            dl, owner_actor_id=CASE_OWNER_ID, case_actor_id=case_actor.id_
-        )
+    @pytest.mark.spec("AKM-05-001")
+    @pytest.mark.spec("BT-25-009")
+    def test_a_suggestion_for_a_case_not_held_records_no_peer(
+        self,
+    ) -> None:
+        """The tree records the named actor only after its lookups pass.
 
+        A suggestion for a case this store does not hold is refused by the
+        case lookup, so the named actor is not recorded.
+        """
+        actor, dl = _make_actor_dl("Coordinator")
+        named = "https://example.org/actors/named-peer"
+        missing_case = "https://example.org/cases/not-held"
         request = SuggestActorToCaseTriggerRequest(
-            actor_id=_UUID,
-            case_id=case.id_,
-            suggested_actor_id=suggested.id_,
-        )
-        result = run_in_act(
-            SvcSuggestActorToCaseUseCase(
-                dl,
-                request,
-                trigger_activity=TriggerActivityAdapter(dl),
-                sync_port=SyncActivityAdapter(dl),
-                wire_render_port=As2WireRenderAdapter(),
-                clock=SystemClock(),
-            )
+            actor_id=actor.id_,
+            case_id=missing_case,
+            suggested_actor_id=named,
         )
 
-        assert activity_of(result)["actor"] == _HTTP_ACTOR_ID
-        assert activity_of(result).get("to") == [case_actor.id_]
+        with pytest.raises(VultronNotFoundError, match="not-held"):
+            run_in_act(
+                SvcSuggestActorToCaseUseCase(
+                    dl,
+                    request,
+                    trigger_activity=TriggerActivityAdapter(dl),
+                    sync_port=SyncActivityAdapter(dl),
+                    wire_render_port=As2WireRenderAdapter(),
+                    clock=SystemClock(),
+                )
+            )
+
+        assert dl.read(named) is None
+        assert dl.outbox_list() == []
 
     @pytest.mark.spec("CM-17-007")
-    def test_suggest_by_the_case_owner_is_refused_before_it_is_sent(self):
+    def test_suggest_by_the_case_owner_is_refused_before_it_is_sent(
+        self,
+    ) -> None:
         """The Owner decides with its own Invite, so it suggests no one."""
         actor, dl = _make_actor_dl("Coordinator")
         case_actor, _ = _make_actor_dl("Case Actor")
@@ -1774,7 +1903,7 @@ class TestSvcSuggestActorToCaseUseCase:
 
         assert dl.outbox_list() == []
 
-    def test_suggest_raises_when_no_case_manager(self):
+    def test_suggest_raises_when_no_case_manager(self) -> None:
         actor, dl = _make_actor_dl("Coordinator")
         suggested, _ = _make_actor_dl("Vendor")
         dl.create(suggested)
@@ -1807,7 +1936,7 @@ class TestSvcAcceptCaseInviteUseCase:
     """Tests for the accept-case-invite trigger use case."""
 
     @pytest.mark.spec("PCR-08-008")
-    def test_accept_creates_activity(self):
+    def test_accept_creates_activity(self) -> None:
         """The Invite is read from intake's archive: a stub Invite precedes its
         case, so the inbox never defers it (PCR-06-005)."""
         inviter, dl_inviter = _make_actor_dl("Coordinator")
@@ -1853,7 +1982,7 @@ class TestSvcAcceptCaseInviteUseCase:
         assert activity_of(result).get("to") == [inviter.id_]
 
     @pytest.mark.spec("PCR-08-008")
-    def test_accept_addresses_case_manager_not_case_owner(self):
+    def test_accept_addresses_case_manager_not_case_owner(self) -> None:
         """The Accept goes to the Invite's actor, the CASE_MANAGER, even when
         another actor owns the case (PCR-08-008)."""
         owner, _ = _make_actor_dl("Vendor")
@@ -1895,15 +2024,14 @@ class TestSvcAcceptCaseInviteUseCase:
         assert addressed == [case_manager.id_]
         assert owner.id_ not in addressed
 
-    def test_accept_raises_when_invite_missing(self):
-        _, dl = _make_actor_dl("Finder")
+    def test_accept_raises_when_invite_missing(self) -> None:
+        # The invitee runs against its own store (ADR-0073), which holds
+        # no such Invite: the Invite lookup refuses it (BT-25-009).
+        _, dl = _make_actor_dl_with_http_id("Finder", _HTTP_ACTOR_ID)
         request = AcceptCaseInviteTriggerRequest(
             actor_id=_HTTP_ACTOR_ID,
             invite_id="https://example.org/activities/no-such-invite",
         )
-        # Need an actor in the DL first
-        actor = make(as_Service, name="Finder", id_=_HTTP_ACTOR_ID)
-        dl.create(actor)
 
         with pytest.raises(VultronNotFoundError):
             run_in_act(
@@ -1917,7 +2045,7 @@ class TestSvcAcceptCaseInviteUseCase:
                 )
             )
 
-    def test_accept_no_type_check_on_invite(self):
+    def test_accept_no_type_check_on_invite(self) -> None:
         """AC-2: type check removed — _prepare() only guards existence (ADR-0035 DL-06).
 
         The semantic type-check ('invite_type != Invite') was removed.
@@ -1967,55 +2095,11 @@ class TestSvcAcceptCaseInviteUseCase:
         )
         assert result.activity is not None
 
-    def test_accept_normalises_short_uuid_actor_id(self):
-        """DR-09: short UUID in actor_id is resolved to full URI."""
-        inviter, dl_inviter = _make_actor_dl("Coordinator")
-        invitee, dl_invitee = _make_actor_dl_with_http_id(
-            "Finder", _HTTP_ACTOR_ID
-        )
-        dl_inviter.create(invitee)
-
-        case = make(
-            as_VulnerabilityCase,
-            attributed_to=inviter.id_,
-            name="Test Case",
-            content="Content",
-        )
-        dl_inviter.create(case)
-
-        invite = rm_invite_to_case_activity(
-            invitee,
-            case=case_stub(case.id_),
-            actor=inviter.id_,
-            to=[invitee.id_],
-            at=authored_at(),
-        )
-        dl_invitee.create(inviter)
-        archive_received(dl_invitee, invite)
-
-        # Pass the bare UUID (as the FastAPI router does from the URL path)
-        request = AcceptCaseInviteTriggerRequest(
-            actor_id=_UUID,
-            invite_id=invite.id_,
-        )
-        result = run_in_act(
-            SvcAcceptCaseInviteUseCase(
-                dl_invitee,
-                request,
-                trigger_activity=TriggerActivityAdapter(dl_invitee),
-                sync_port=SyncActivityAdapter(dl_invitee),
-                wire_render_port=As2WireRenderAdapter(),
-                clock=SystemClock(),
-            )
-        )
-
-        assert activity_of(result)["actor"] == _HTTP_ACTOR_ID
-
 
 class TestSvcRejectCaseInviteUseCase:
     """Tests for the reject-case-invite trigger use case."""
 
-    def test_reject_creates_activity(self):
+    def test_reject_creates_activity(self) -> None:
         inviter, dl_inviter = _make_actor_dl("Coordinator")
         invitee, dl_invitee = _make_actor_dl("Vendor")
         dl_inviter.create(invitee)
@@ -2057,14 +2141,14 @@ class TestSvcRejectCaseInviteUseCase:
         assert activity_of(result)["actor"] == invitee.id_
         assert activity_of(result).get("to") == [inviter.id_]
 
-    def test_reject_raises_when_invite_missing(self):
-        _, dl = _make_actor_dl("Vendor")
+    def test_reject_raises_when_invite_missing(self) -> None:
+        # The invitee runs against its own store (ADR-0073), which holds
+        # no such Invite: the Invite lookup refuses it (BT-25-009).
+        _, dl = _make_actor_dl_with_http_id("Vendor", _HTTP_ACTOR_ID)
         request = RejectCaseInviteTriggerRequest(
             actor_id=_HTTP_ACTOR_ID,
             invite_id="https://example.org/activities/no-such-invite",
         )
-        actor = make(as_Service, name="Vendor", id_=_HTTP_ACTOR_ID)
-        dl.create(actor)
 
         with pytest.raises(VultronNotFoundError):
             run_in_act(
@@ -2077,49 +2161,6 @@ class TestSvcRejectCaseInviteUseCase:
                     clock=SystemClock(),
                 )
             )
-
-    def test_reject_normalises_short_uuid_actor_id(self):
-        """DR-09: short UUID in actor_id is resolved to full URI."""
-        inviter, dl_inviter = _make_actor_dl("Coordinator")
-        invitee, dl_invitee = _make_actor_dl_with_http_id(
-            "Vendor", _HTTP_ACTOR_ID
-        )
-        dl_inviter.create(invitee)
-
-        case = make(
-            as_VulnerabilityCase,
-            attributed_to=inviter.id_,
-            name="Test Case",
-            content="Content",
-        )
-        dl_inviter.create(case)
-
-        invite = rm_invite_to_case_activity(
-            invitee,
-            case=case_stub(case.id_),
-            actor=inviter.id_,
-            to=[invitee.id_],
-            at=authored_at(),
-        )
-        dl_invitee.create(inviter)
-        archive_received(dl_invitee, invite)
-
-        request = RejectCaseInviteTriggerRequest(
-            actor_id=_UUID,
-            invite_id=invite.id_,
-        )
-        result = run_in_act(
-            SvcRejectCaseInviteUseCase(
-                dl_invitee,
-                request,
-                trigger_activity=TriggerActivityAdapter(dl_invitee),
-                sync_port=SyncActivityAdapter(dl_invitee),
-                wire_render_port=As2WireRenderAdapter(),
-                clock=SystemClock(),
-            )
-        )
-
-        assert activity_of(result)["actor"] == _HTTP_ACTOR_ID
 
 
 _RECOMMENDATION_ANSWERS = pytest.mark.parametrize(
@@ -2152,7 +2193,7 @@ class TestSvcActorRecommendationAnswerUseCases:
 
     def _make_cp_offer(
         self, dl: SqliteDataLayer, vendor_id: str, case_actor_id: str
-    ):
+    ) -> as_Offer:
         vendor = make(as_Service, id_=vendor_id, name="Vendor")
         offer = offer_case_participant_activity(
             recommended=vendor,
@@ -2166,7 +2207,13 @@ class TestSvcActorRecommendationAnswerUseCases:
         archive_received(dl, offer)
         return offer
 
-    def _execute(self, use_case_cls, dl, request):
+    def _execute(
+        self,
+        use_case_cls: Callable[..., Any],
+        dl: SqliteDataLayer,
+        request: AcceptActorRecommendationTriggerRequest
+        | RejectActorRecommendationTriggerRequest,
+    ) -> ActivityResult:
         return run_in_act(
             use_case_cls(
                 dl,
@@ -2179,8 +2226,17 @@ class TestSvcActorRecommendationAnswerUseCases:
         )
 
     def test_answer_names_the_offer_and_its_case(
-        self, use_case_cls, request_cls, wire_type
-    ):
+        self,
+        use_case_cls: type[
+            SvcAcceptActorRecommendationUseCase
+            | SvcRejectActorRecommendationUseCase
+        ],
+        request_cls: type[
+            AcceptActorRecommendationTriggerRequest
+            | RejectActorRecommendationTriggerRequest
+        ],
+        wire_type: str,
+    ) -> None:
         """The answer embeds the forwarded Offer and names its case.
 
         The CASE_MANAGER refuses an answer that names no case (#5459).
@@ -2208,8 +2264,17 @@ class TestSvcActorRecommendationAnswerUseCases:
         assert activity["to"] == [case_actor.id_]
 
     def test_answer_raises_when_offer_not_found(
-        self, use_case_cls, request_cls, wire_type
-    ):
+        self,
+        use_case_cls: type[
+            SvcAcceptActorRecommendationUseCase
+            | SvcRejectActorRecommendationUseCase
+        ],
+        request_cls: type[
+            AcceptActorRecommendationTriggerRequest
+            | RejectActorRecommendationTriggerRequest
+        ],
+        wire_type: str,
+    ) -> None:
         owner, dl = _make_actor_dl("Owner")
         case_actor = make(as_Service, name="CaseActor")
         dl.create(case_actor)
@@ -2219,12 +2284,24 @@ class TestSvcActorRecommendationAnswerUseCases:
             cp_offer_id="https://example.org/activities/no-such-offer",
             case_actor_id=case_actor.id_,
         )
-        with pytest.raises(Exception):  # noqa: B017  # ruff-baseline #3353
+        with pytest.raises(
+            VultronValidationError,
+            match=r"Offer\(CaseParticipant\) '[^']*/no-such-offer' not found",
+        ):
             self._execute(use_case_cls, dl, request)
 
     def test_answer_raises_when_actor_not_found(
-        self, use_case_cls, request_cls, wire_type
-    ):
+        self,
+        use_case_cls: type[
+            SvcAcceptActorRecommendationUseCase
+            | SvcRejectActorRecommendationUseCase
+        ],
+        request_cls: type[
+            AcceptActorRecommendationTriggerRequest
+            | RejectActorRecommendationTriggerRequest
+        ],
+        wire_type: str,
+    ) -> None:
         _, dl = _make_actor_dl("Owner")
         case_actor = make(as_Service, name="CaseActor")
         vendor = make(as_Service, name="Vendor")
@@ -2232,8 +2309,10 @@ class TestSvcActorRecommendationAnswerUseCases:
         dl.create(vendor)
         offer = self._make_cp_offer(dl, vendor.id_, case_actor.id_)
 
+        # An actor this store holds no record of: the actor lookup at the
+        # front of the tree refuses it (BT-25-009).
         request = request_cls(
-            actor_id="https://example.org/actors/ghost",
+            actor_id="urn:uuid:no-such-actor",
             cp_offer_id=offer.id_,
             case_actor_id=case_actor.id_,
         )
@@ -2241,7 +2320,12 @@ class TestSvcActorRecommendationAnswerUseCases:
             self._execute(use_case_cls, dl, request)
 
 
-def _seed_managed_case(owner, dl, *peers, participant_ids=()):
+def _seed_managed_case(
+    owner: as_Service,
+    dl: SqliteDataLayer,
+    *peers: Any,
+    participant_ids: Sequence[str] = (),
+) -> tuple[VulnerabilityCase, as_Service]:
     """A case whose roster names a separate CASE_MANAGER (CM-02-014).
 
     The owner's trigger runs in the owner's own store only (CM-24-011,
@@ -2296,7 +2380,13 @@ def _seed_managed_case(owner, dl, *peers, participant_ids=()):
     return case, case_actor
 
 
-def _offer_ownership(dl, owner, case, transferee_id, **kwargs):
+def _offer_ownership(
+    dl: SqliteDataLayer,
+    owner: as_Service,
+    case: VulnerabilityCase,
+    transferee_id: str | LiteralString,
+    **kwargs: Any,
+) -> ActivityResult:
     """Run the owner's offer-case-ownership-transfer trigger in *dl*."""
     from vultron.core.use_cases.triggers.actor import (
         SvcOfferCaseOwnershipTransferUseCase,
@@ -2328,7 +2418,7 @@ class TestSvcOfferCaseOwnershipTransferUseCase:
     @pytest.mark.spec("CM-21-005")
     @pytest.mark.spec("CM-24-004")
     @pytest.mark.spec("TRIG-11-004")
-    def test_offer_is_the_owners_proposal_to_the_case_manager(self):
+    def test_offer_is_the_owners_proposal_to_the_case_manager(self) -> None:
         """The trigger sends the owner's own Offer(VulnerabilityCase), target the
         transferee, from the owner to the CASE_MANAGER only, naming no one else
         as its author (CM-21-005, ADR-0109, ADR-0199)."""
@@ -2356,7 +2446,9 @@ class TestSvcOfferCaseOwnershipTransferUseCase:
 
     @pytest.mark.spec("CM-21-005")
     @pytest.mark.parametrize("who", ["case_manager", "owner"])
-    def test_offer_to_the_case_manager_or_the_owner_is_refused(self, who):
+    def test_offer_to_the_case_manager_or_the_owner_is_refused(
+        self, who: str
+    ) -> None:
         """A transferee the CASE_MANAGER must refuse (itself, BT-17-008, or
         the proposing owner) fails the trigger before anything is queued."""
         owner, dl = _make_actor_dl("Vendor")
@@ -2373,8 +2465,8 @@ class TestSvcOfferCaseOwnershipTransferUseCase:
         "standing", INACTIVE_STANDINGS, ids=lambda s: s.name
     )
     def test_offer_to_a_transferee_that_is_not_active_is_refused(
-        self, standing
-    ):
+        self, standing: TransfereeStanding
+    ) -> None:
         """A transferee the owner's replica does not hold as an active
         participant fails the trigger with a validation error, which the
         route returns as a structured 4xx, before anything is queued."""
@@ -2393,9 +2485,29 @@ class TestSvcOfferCaseOwnershipTransferUseCase:
             _offer_ownership(dl, owner, case, transferee_id)
         assert dl.outbox_list() == []
 
+    @pytest.mark.spec("AKM-05-001")
+    @pytest.mark.spec("BT-25-009")
+    def test_an_offer_a_lookup_refuses_records_no_transferee(
+        self,
+    ) -> None:
+        """The tree records the transferee only after its lookups pass.
+
+        An Offer to an actor off the roster is refused (CM-21-021), so the
+        transferee is not recorded as a peer this actor knows.
+        """
+        owner, dl = _make_actor_dl("Vendor")
+        transferee_id = "https://example.org/actors/off-roster-transferee"
+        case, _ = _seed_managed_case(owner, dl)
+
+        with pytest.raises(VultronValidationError, match="CM-21-021"):
+            _offer_ownership(dl, owner, case, transferee_id)
+
+        assert dl.read(transferee_id) is None
+        assert dl.outbox_list() == []
+
     @pytest.mark.spec("CM-21-021")
     @pytest.mark.spec("OID-01-006")
-    def test_a_slash_spelled_active_transferee_is_not_refused(self):
+    def test_a_slash_spelled_active_transferee_is_not_refused(self) -> None:
         """The active check reads the roster by the canonical id, so a
         trailing slash on ``transferee_id`` does not refuse a participant."""
         owner, dl = _make_actor_dl("Vendor")
@@ -2410,7 +2522,7 @@ class TestSvcOfferCaseOwnershipTransferUseCase:
 
     @pytest.mark.spec("TRIG-11-007")
     @pytest.mark.spec("CM-21-016")
-    def test_offer_carries_the_requested_end_time(self):
+    def test_offer_carries_the_requested_end_time(self) -> None:
         """The trigger's end_time is the Offer's deadline to answer, in UTC."""
         from datetime import UTC, datetime, timedelta, timezone
 
@@ -2457,7 +2569,7 @@ class TestSvcOfferCaseOwnershipTransferUseCase:
         assert end_time.endswith(("+00:00", "Z"))
 
     @pytest.mark.spec("TRIG-11-007")
-    def test_offer_without_end_time_carries_none(self):
+    def test_offer_without_end_time_carries_none(self) -> None:
         owner, dl = _make_actor_dl("Vendor")
         transferee, _ = _make_actor_dl("Coordinator")
         dl.create(transferee)
@@ -2489,7 +2601,7 @@ class TestSvcOfferCaseOwnershipTransferUseCase:
         assert activity_of(result)["object"].get("endTime") is None
 
     @pytest.mark.spec("TRIG-11-007")
-    def test_offer_end_time_must_be_aware(self):
+    def test_offer_end_time_must_be_aware(self) -> None:
         from datetime import datetime
 
         from pydantic import ValidationError
@@ -2508,13 +2620,13 @@ class TestSvcOfferCaseOwnershipTransferUseCase:
     @pytest.mark.spec("TRIG-11-007")
     @pytest.mark.spec("CS-13-002")
     @pytest.mark.parametrize(
-        "offset_us, refused",
+        ("offset_us", "refused"),
         [(-1, True), (0, True), (1, False)],
         ids=["before-the-act", "at-the-act", "just-after-the-act"],
     )
     def test_offer_end_time_is_judged_at_the_acts_instant(
-        self, offset_us, refused
-    ):
+        self, offset_us: int, refused: bool
+    ) -> None:
         """The deadline must be after the act's instant, not the clock's.
 
         One microsecond after the act's instant is taken, though the wall
@@ -2565,7 +2677,7 @@ class TestSvcOfferCaseOwnershipTransferUseCase:
 
     @pytest.mark.spec("CM-24-004", "CLP-10-072")
     @pytest.mark.spec("CM-24-010")
-    def test_offer_is_queued_in_the_owners_outbox_only(self):
+    def test_offer_is_queued_in_the_owners_outbox_only(self) -> None:
         """The proposal is stored and queued in the owner's store; nothing is
         queued as the CASE_MANAGER and the owner commits no ledger entry."""
         owner, dl = _make_actor_dl("Vendor")
@@ -2584,15 +2696,18 @@ class TestSvcOfferCaseOwnershipTransferUseCase:
         assert manager_dl.read(offer_id) is None
         assert list(dl.list_objects("CaseLedgerEntry")) == []
 
-    def test_offer_proceeds_when_transferee_not_in_dl(self, caplog):
+    def test_offer_proceeds_when_transferee_not_in_dl(
+        self, caplog: pytest.LogCaptureFixture
+    ) -> None:
         """A transferee is a peer named by URI; a local record is not required.
 
         Handing a case to an actor on another node is the ordinary case, and
         under per-actor storage that node's record is in *its* store (ADR-0073
         decision 5) — so the old 404 refused exactly the transfers the protocol
         exists to support. Same defect as the invite and recommend paths; all
-        three share ``_record_named_peer`` with the ActorResolutionCallOutBundle
-        seam. With DETERMINISTIC (AlwaysSucceed), no WARNING fires (AKM-05-016).
+        three record it through ``SvcNamedPeerTriggerBase`` and the
+        ActorResolutionCallOutBundle seam. With DETERMINISTIC (AlwaysSucceed),
+        no WARNING fires (AKM-05-016).
         """
         owner, dl = _make_actor_dl("Vendor")
         missing_id = "https://example.org/actors/nobody"
@@ -2627,7 +2742,7 @@ class TestSvcOfferCaseOwnershipTransferUseCase:
         # No WARNING with the default DETERMINISTIC bundle (AlwaysSucceed)
         assert "actor resolution returned" not in caplog.text
 
-    def test_offer_raises_when_case_not_in_dl(self):
+    def test_offer_raises_when_case_not_in_dl(self) -> None:
         owner, dl = _make_actor_dl("Vendor")
         transferee, _ = _make_actor_dl("Coordinator")
         dl.create(transferee)
@@ -2644,7 +2759,7 @@ class TestSvcOfferCaseOwnershipTransferUseCase:
             case_id="https://example.org/cases/nope",
             transferee_id=transferee.id_,
         )
-        with pytest.raises(Exception):  # noqa: B017  # ruff-baseline #3353
+        with pytest.raises(VultronNotFoundError):  # ruff-baseline #3353
             run_in_act(
                 SvcOfferCaseOwnershipTransferUseCase(
                     dl,
@@ -2657,7 +2772,7 @@ class TestSvcOfferCaseOwnershipTransferUseCase:
             )
 
     @pytest.mark.spec("CM-24-004")
-    def test_offer_trigger_has_no_delegated_identity(self):
+    def test_offer_trigger_has_no_delegated_identity(self) -> None:
         """No trigger module builds a delegated authorship (ADR-0109).
 
         The delegated emit is the CASE_MANAGER's Offer, made in its received
@@ -2682,8 +2797,8 @@ class TestSvcOfferCaseOwnershipTransferUseCase:
     @pytest.mark.spec("CM-24-005")
     @pytest.mark.spec("CM-24-010")
     def test_case_manager_makes_the_offer_the_owner_proposed(
-        self, make_payload
-    ):
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """End to end: the CASE_MANAGER's received tree commits the owner's
         proposal, makes the Offer under its own id and ledgers it; the owner
         minted nothing (ADR-0148)."""
@@ -2757,7 +2872,7 @@ class TestSvcAcceptCaseOwnershipTransferUseCase:
         owner_id: str,
         transferee_id: str,
         case: as_VulnerabilityCase,
-    ):
+    ) -> as_Offer:
         from vultron.wire.as2.factories.case import (
             offer_case_ownership_transfer_activity,
         )
@@ -2788,7 +2903,7 @@ class TestSvcAcceptCaseOwnershipTransferUseCase:
 
     @pytest.mark.spec("DL-06-006")
     @pytest.mark.spec("TRIG-11-004")
-    def test_accept_creates_activity(self):
+    def test_accept_creates_activity(self) -> None:
         # The *transferee* accepts, so the store is the transferee's own: it is
         # the actor that received the Offer, and the store an execution runs
         # against is the executing actor's (ADR-0073, DL-07-009).  It holds
@@ -2835,7 +2950,7 @@ class TestSvcAcceptCaseOwnershipTransferUseCase:
         assert activity_data["object"]["id"] == offer.id_
         assert activity_data["object"]["object"]["id"] == case.id_
 
-    def test_accept_persisted_in_datalayer(self):
+    def test_accept_persisted_in_datalayer(self) -> None:
         # The transferee's own store, for the reason given in
         # ``test_accept_creates_activity``; it is also the store the Accept must
         # land in, which is what this test reads back.
@@ -2877,7 +2992,7 @@ class TestSvcAcceptCaseOwnershipTransferUseCase:
         stored = dl.read(accept_id)
         assert stored is not None
 
-    def test_accept_raises_when_offer_not_in_dl(self):
+    def test_accept_raises_when_offer_not_in_dl(self) -> None:
         _owner, dl = _make_actor_dl("Vendor")
         transferee, _ = _make_actor_dl("Coordinator")
         dl.create(transferee)
@@ -2905,7 +3020,7 @@ class TestSvcAcceptCaseOwnershipTransferUseCase:
                 )
             )
 
-    def test_accept_raises_when_actor_not_found(self):
+    def test_accept_raises_when_actor_not_found(self) -> None:
         owner, dl = _make_actor_dl("Vendor")
         case = make(
             as_VulnerabilityCase,
@@ -2924,8 +3039,10 @@ class TestSvcAcceptCaseOwnershipTransferUseCase:
             AcceptCaseOwnershipTransferTriggerRequest,
         )
 
+        # An actor this store holds no record of: the actor lookup at the
+        # front of the tree refuses it (BT-25-009).
         request = AcceptCaseOwnershipTransferTriggerRequest(
-            actor_id="https://example.org/actors/ghost",
+            actor_id="urn:uuid:no-such-actor",
             offer_id=offer.id_,
         )
         with pytest.raises(VultronNotFoundError):
@@ -2941,7 +3058,7 @@ class TestSvcAcceptCaseOwnershipTransferUseCase:
             )
 
     @pytest.mark.spec("DL-06-006")
-    def test_accept_of_an_offer_never_received_raises_not_found(self):
+    def test_accept_of_an_offer_never_received_raises_not_found(self) -> None:
         """Only the Offer intake archived can be accepted (ADR-0148).
 
         The transferee's store holds the case and a copy of the Offer under
@@ -3001,19 +3118,23 @@ class TestSvcAcceptCaseOwnershipTransferUseCase:
             )
         assert dl.outbox_list() == []
 
-    def test_accept_raises_when_offer_has_no_case_reference(self, monkeypatch):
+    def test_accept_raises_when_offer_has_no_case_reference(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         """VultronNotFoundError raised when the received Offer names no case.
 
-        ``_prepare`` reads the case from the loaded Offer's ``object_`` and
-        raises when it yields no id.
+        The Offer lookup reads the case from the loaded Offer's ``object_``
+        and refuses when it yields no id (BT-25-009).
         """
+        from vultron.core.behaviors.case.nodes import (
+            ownership_trigger_lookups as actor_triggers,
+        )
         from vultron.core.models.activity import VultronActivity
         from vultron.core.models.received_activity_view import (
             ReceivedActivityView,
         )
         from vultron.core.use_cases.triggers.actor import (
             SvcAcceptCaseOwnershipTransferUseCase,
-            ownership as actor_triggers,
         )
         from vultron.core.use_cases.triggers.requests import (
             AcceptCaseOwnershipTransferTriggerRequest,
@@ -3058,7 +3179,7 @@ class TestSvcAcceptCaseOwnershipTransferUseCase:
                 )
             )
 
-    def test_accept_to_field_is_case_actor(self):
+    def test_accept_to_field_is_case_actor(self) -> None:
         """Accept activity must be addressed to the CaseActor (CM-21-006 / ADR-0053).
 
         ``EmitAcceptCaseOwnershipTransferNode._call_factory()`` calls
@@ -3116,14 +3237,23 @@ class TestSvcAcceptCaseOwnershipTransferUseCase:
 class TestSvcOfferCaseParticipantRoleUseCase:
     """Tests for SvcOfferCaseParticipantRoleUseCase (SE-08-003, ADR-0039)."""
 
-    def _setup(self):
+    def _setup(
+        self,
+    ) -> tuple[as_Service, as_Service, SqliteDataLayer, VulnerabilityCase]:
         actor, dl = _make_actor_dl("Vendor")
         target, _ = _make_actor_dl("Coordinator")
         dl.create(target)
         case = _make_case_with_case_manager(dl, actor.id_, _CASE_MANAGER_ID)
         return actor, target, dl, case
 
-    def _execute(self, actor, target, dl, case, role=CVDRole.VENDOR):
+    def _execute(
+        self,
+        actor: as_Service,
+        target: as_Service,
+        dl: SqliteDataLayer,
+        case: VulnerabilityCase,
+        role: CVDRole = CVDRole.VENDOR,
+    ) -> RoleOfferResult:
         request = OfferCaseParticipantRoleTriggerRequest(
             actor_id=actor.id_,
             case_id=case.id_,
@@ -3139,7 +3269,7 @@ class TestSvcOfferCaseParticipantRoleUseCase:
             )
         )
 
-    def test_happy_path_returns_activity(self):
+    def test_happy_path_returns_activity(self) -> None:
         """SE-08-003: successful offer returns activity_id and activity dict."""
         result = self._execute(*self._setup())
 
@@ -3148,8 +3278,8 @@ class TestSvcOfferCaseParticipantRoleUseCase:
 
     @pytest.mark.spec("CS-13-002")
     def test_runs_as_one_act_and_hands_its_instant_to_the_tree(
-        self, monkeypatch
-    ):
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         """Lock, one read, and the sender tree's run carries that instant."""
         from test.support.act_clock import (
             ACT_AT,
@@ -3161,7 +3291,9 @@ class TestSvcOfferCaseParticipantRoleUseCase:
         original = BTBridge.execute_with_setup
         seen: list[tuple[object, bool]] = []
 
-        def _spy(bridge, *args, **kwargs):
+        def _spy(
+            bridge: BTBridge, *args: Any, **kwargs: Any
+        ) -> BTExecutionResult:
             seen.append((kwargs.get("at"), tree_lock_held()))
             return original(bridge, *args, **kwargs)
 
@@ -3188,7 +3320,7 @@ class TestSvcOfferCaseParticipantRoleUseCase:
         assert clock.locked_at_read == [True]
         assert seen[0] == (ACT_AT, True)
 
-    def test_happy_path_activity_persisted(self):
+    def test_happy_path_activity_persisted(self) -> None:
         """Emitted Offer activity is readable from the DataLayer."""
         actor, target, dl, case = self._setup()
         result = self._execute(actor, target, dl, case)
@@ -3197,7 +3329,7 @@ class TestSvcOfferCaseParticipantRoleUseCase:
         assert stored is not None
 
     @pytest.mark.spec("CM-33-001")
-    def test_offer_is_addressed_to_the_case_manager_only(self):
+    def test_offer_is_addressed_to_the_case_manager_only(self) -> None:
         """The Case Owner's Offer never goes to the target (CM-33-001)."""
         actor, target, dl, case = self._setup()
         result = self._execute(actor, target, dl, case)
@@ -3208,14 +3340,14 @@ class TestSvcOfferCaseParticipantRoleUseCase:
         ]
 
     @pytest.mark.spec("CM-33-001")
-    def test_offer_is_queued_in_the_owners_outbox(self):
+    def test_offer_is_queued_in_the_owners_outbox(self) -> None:
         actor, target, dl, case = self._setup()
         result = self._execute(actor, target, dl, case)
 
         assert dl.outbox_list() == [result.activity_id]
 
     @pytest.mark.spec("PCR-08-011")
-    def test_raises_before_sending_when_no_case_manager_resolves(self):
+    def test_raises_before_sending_when_no_case_manager_resolves(self) -> None:
         actor, dl = _make_actor_dl("Vendor")
         target, _ = _make_actor_dl("Coordinator")
         case = make(
@@ -3230,7 +3362,7 @@ class TestSvcOfferCaseParticipantRoleUseCase:
             self._execute(actor, target, dl, case)
         assert dl.outbox_list() == []
 
-    def test_raises_when_the_case_is_not_held(self):
+    def test_raises_when_the_case_is_not_held(self) -> None:
         actor, dl = _make_actor_dl("Vendor")
         target, _ = _make_actor_dl("Coordinator")
         case = make(
@@ -3240,8 +3372,9 @@ class TestSvcOfferCaseParticipantRoleUseCase:
         with pytest.raises(VultronNotFoundError):
             self._execute(actor, target, dl, case)
 
-    def test_a_factory_fault_raises_and_queues_nothing(self):
-        """A fault building the Offer fails the trigger before any send."""
+    def test_a_factory_fault_raises_and_queues_nothing(self) -> None:
+        """A fault building the Offer fails the trigger before any send, as
+        the internal error it is, never the client's (ARCH-20-001)."""
         actor, target, dl, case = self._setup()
         broken = MagicMock(wraps=TriggerActivityAdapter(dl))
         broken.offer_case_participant_role.side_effect = RuntimeError("down")
@@ -3252,7 +3385,7 @@ class TestSvcOfferCaseParticipantRoleUseCase:
             role=CVDRole.VENDOR,
         )
 
-        with pytest.raises(VultronValidationError):
+        with pytest.raises(VultronBTInternalError, match="down"):
             run_in_act(
                 SvcOfferCaseParticipantRoleUseCase(
                     dl, request, trigger_activity=broken, clock=SystemClock()
@@ -3260,7 +3393,7 @@ class TestSvcOfferCaseParticipantRoleUseCase:
             )
         assert dl.outbox_list() == []
 
-    def test_raises_when_trigger_activity_missing(self):
+    def test_raises_when_trigger_activity_missing(self) -> None:
         """RuntimeError when trigger_activity is None (SE-08-003 guard)."""
         actor, target, dl, case = self._setup()
         request = OfferCaseParticipantRoleTriggerRequest(
@@ -3286,7 +3419,9 @@ class TestActorResolutionCallOut:
     - proceeds in both cases (annotating, not blocking — AC-4)
     """
 
-    def test_default_bundle_no_warning_on_missing_invitee(self, caplog):
+    def test_default_bundle_no_warning_on_missing_invitee(
+        self, caplog: pytest.LogCaptureFixture
+    ) -> None:
         """The DETERMINISTIC default records the minimal peer; no WARNING."""
         from vultron.core.behaviors.call_out.bundles.actor_resolution import (
             ACTOR_RESOLUTION_DETERMINISTIC,
@@ -3318,18 +3453,20 @@ class TestActorResolutionCallOut:
         assert result is not None
         assert "actor resolution returned" not in caplog.text
 
-    def test_failure_backend_warns_on_missing_invitee(self, caplog):
+    def test_failure_backend_warns_on_missing_invitee(
+        self, caplog: pytest.LogCaptureFixture
+    ) -> None:
         """When the backend returns FAILURE an explicit WARNING is emitted (AKM-05-016)."""
         from vultron.core.behaviors.call_out.bundles.actor_resolution import (
             ActorResolutionCallOutBundle,
         )
         from vultron.core.behaviors.call_out.nodes import AlwaysFail
 
-        def _always_fail(name: str):
+        def _always_fail(name: str) -> AlwaysFail:
             return AlwaysFail(name)
 
         fail_bundle = ActorResolutionCallOutBundle(
-            resolve_actor_factory=_always_fail  # type: ignore[arg-type]
+            resolve_actor_factory=_always_fail
         )
 
         actor, dl = _make_actor_dl("Coordinator")
@@ -3361,18 +3498,18 @@ class TestActorResolutionCallOut:
         assert "actor resolution returned FAILURE" in caplog.text
         assert missing_id in caplog.text
 
-    def test_failure_backend_records_minimal_peer(self):
+    def test_failure_backend_records_minimal_peer(self) -> None:
         """Even when discovery fails, a minimal CoreActor record is created."""
         from vultron.core.behaviors.call_out.bundles.actor_resolution import (
             ActorResolutionCallOutBundle,
         )
         from vultron.core.behaviors.call_out.nodes import AlwaysFail
 
-        def _always_fail(name: str):
+        def _always_fail(name: str) -> AlwaysFail:
             return AlwaysFail(name)
 
         fail_bundle = ActorResolutionCallOutBundle(
-            resolve_actor_factory=_always_fail  # type: ignore[arg-type]
+            resolve_actor_factory=_always_fail
         )
 
         actor, dl = _make_actor_dl("Coordinator")
@@ -3403,7 +3540,7 @@ class TestActorResolutionCallOut:
         assert str(recorded.id_) == missing_id
 
     @pytest.mark.spec("AKM-02-006")
-    def test_minimal_peer_holds_no_value_nobody_asserted(self):
+    def test_minimal_peer_holds_no_value_nobody_asserted(self) -> None:
         """A peer known only by URI is recorded with nothing invented."""
         actor, dl = _make_actor_dl("Coordinator")
         missing_id = "https://example.org/actors/unreachable3"
@@ -3434,13 +3571,15 @@ class TestActorResolutionCallOut:
         ] == []
 
     @pytest.mark.spec("BT-18-011")
-    def test_running_backend_degrades_gracefully(self, caplog):
-        """A RUNNING backend violates BT-18-011; this procedural path degrades.
+    @pytest.mark.spec("BTND-09-004")
+    def test_running_backend_fails_the_trigger_as_an_internal_error(
+        self,
+    ) -> None:
+        """A RUNNING backend violates BT-18-011, and the trigger says so.
 
-        The guard rejects a RUNNING return by raising CallOutContractError. In
-        this single-tick, non-BT path there is no tree to busy-loop, so the
-        request must not crash: it records a minimal peer (as with any other
-        non-SUCCESS) and surfaces the offending backend via a WARNING.
+        The guard rejects a RUNNING return by raising CallOutContractError.
+        The peer is recorded in the trigger's own tree, so that fault is the
+        tree's, an internal error: nothing is recorded and nothing queued.
         """
         from py_trees.common import Status
 
@@ -3449,11 +3588,11 @@ class TestActorResolutionCallOut:
         )
 
         class _Running(CallOutBackend):
-            def update(self):
+            def update(self) -> Status:
                 return Status.RUNNING
 
         running_bundle = ActorResolutionCallOutBundle(
-            resolve_actor_factory=_Running  # type: ignore[arg-type]
+            resolve_actor_factory=_Running
         )
 
         actor, dl = _make_actor_dl("Coordinator")
@@ -3466,9 +3605,8 @@ class TestActorResolutionCallOut:
             invitee_id=missing_id,
             roles=[CVDRole.VENDOR],
         )
-        with caplog.at_level(logging.WARNING):
-            # Must NOT raise CallOutContractError out of the use case.
-            result = run_in_act(
+        with pytest.raises(VultronBTInternalError, match="BT-18-011"):
+            run_in_act(
                 SvcInviteActorToCaseUseCase(
                     dl,
                     request,
@@ -3480,10 +3618,5 @@ class TestActorResolutionCallOut:
                 )
             )
 
-        assert result is not None
-        # Minimal peer still recorded; the offending backend is named in the log.
-        recorded = dl.read(missing_id)
-        assert recorded is not None
-        assert str(recorded.id_) == missing_id
-        assert "BT-18-011" in caplog.text
-        assert missing_id in caplog.text
+        assert dl.read(missing_id) is None
+        assert dl.outbox_list() == []

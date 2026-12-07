@@ -75,7 +75,8 @@ def _commit_latest_status(
     It names *in_reply_to*, the received Reject that caused it (ADR-0204,
     CM-24-023).
     """
-    assert node.datalayer is not None and actor_id is not None
+    assert node.datalayer is not None
+    assert actor_id is not None
     try:
         commit_participant_status_added(
             datalayer=cast(CaseOutboxPersistence, node.datalayer),

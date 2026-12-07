@@ -181,8 +181,13 @@ The dedicated object type is preferred over a `target`-field discriminator ([SE-
 - **Refusals:** the CASE_MANAGER answers with a refusal notice and records nothing when the sender is not the Case Owner, the `target` is the CASE_MANAGER or the Case Owner, or the invitee has joined, closed or been removed ([CM-17-026](../specs/project.md#cm-17-026)).
   It refuses the same way an Invite with no role or an authority role ([CM-11-050](../vultron-spec/requirements/case-management.md#cm-11-050), [CM-20-008](../vultron-spec/requirements/case-management.md#cm-20-008)).
   An `Offer(Actor)` from the Case Owner is refused too: the decision has one wire form ([CM-17-027](../specs/project.md#cm-17-027)).
+- **Report statements:** the Invite may carry `reportStatements`: the products the case's original CSAF report names for the invitee, and the reporter's statuses of them ([CSAF-02-010](../vultron-spec/requirements/messages.md#csaf-02-010), [ADR-0220](../../adr/0220-affected-products-live-on-the-vendors-participant-record-as-authored-status-claims-and-fix-readiness-stays-binary.md)).
+  The CASE_MANAGER refuses the Invite whole, naming every failed check ([CSAF-02-011](../vultron-spec/requirements/messages.md#csaf-02-011)).
+  It refuses when the invitee is not offered VENDOR, a product is one the case already holds, a combined product names a product not carried with it or reaches itself through its parts, or a status names another case, an item the case lacks, or an author other than the original report's sender.
+  Admitted, the invitee's new record holds them from the start ([CSAF-02-013](../vultron-spec/requirements/messages.md#csaf-02-013)).
 - **Case Owner that is the CASE_MANAGER:** it sends the Stub Invite straight to the invitee, with neither `attributedTo` nor `inReplyTo` ([CM-17-017](../specs/project.md#cm-17-017)).
 - **Trigger:** `POST /actors/{actor_id}/trigger/invite-actor-to-case`, whose body names the `invitee_id` and the `roles` ([Trigger API Reference](../trigger-api.md#actor-participation)).
+  An optional `csaf_vendor_names` names the invitee's vendor names in the original report; the trigger reads that report again and carries what it states about them ([CSAF-02-008](../vultron-spec/requirements/messages.md#csaf-02-008)).
 - **Example artifact:** [owner_invite_actor_to_case.json](../examples/owner_invite_actor_to_case.json).
 
 {% include-markdown "./_occasions/sections/invite-actor-to-case.md" %}
@@ -477,6 +482,8 @@ The dedicated object type is preferred over a `target`-field discriminator ([SE-
 - **On receipt:** the CASE_MANAGER records the offer, then admits or declines it, and answers either way ([CM-34-004](../vultron-spec/requirements/case-management.md#cm-34-004)).
   It holds each offer until it decides it, unless its deployment admits offers automatically ([CM-34-010](../vultron-spec/requirements/case-management.md#cm-34-010)).
   It declines at once an offer for a record that does not hold the VENDOR role, a combined product that names a product the case does not hold, and one that names itself through another held combination ([CM-36-006](../vultron-spec/requirements/case-management.md#cm-36-006)).
+  It refuses an offer whose product holds a package URL that is not valid, or a VERS version range not in canonical form, when it reads the offer: the refusal names the field, and nothing is recorded or answered ([CM-36-008](../vultron-spec/requirements/case-management.md#cm-36-008)).
+  It declines an offer whose product's path holds a version range marked as read from a report, which is a CSAF reader's record and never a vendor's statement ([CM-36-009](../vultron-spec/requirements/case-management.md#cm-36-009)).
   It refuses an offer from a sender that is not an active participant, records nothing and sends no answer ([CM-34-009](../vultron-spec/requirements/case-management.md#cm-34-009)).
 - **Triggering transition:** none — a proposal, decided by the CASE_MANAGER.
 
@@ -499,6 +506,8 @@ The dedicated object type is preferred over a `target`-field discriminator ([SE-
   It is addressed to the CASE_MANAGER alone, and the sender changes nothing on its own replica.
 - **On receipt:** the CASE_MANAGER records the offer, then admits or declines it, and answers either way ([CM-34-004](../vultron-spec/requirements/case-management.md#cm-34-004)).
   It declines an update of a product the case does not hold at once ([CM-36-006](../vultron-spec/requirements/case-management.md#cm-36-006)).
+  It refuses an update whose product holds a package URL that is not valid, or a VERS version range not in canonical form, when it reads the offer: the refusal names the field, and nothing is recorded or answered ([CM-36-008](../vultron-spec/requirements/case-management.md#cm-36-008)).
+  It declines an update whose product's path holds a version range marked as read from a report, which is a CSAF reader's record and never a vendor's statement ([CM-36-009](../vultron-spec/requirements/case-management.md#cm-36-009)).
   An admitted update replaces each single-valued field it supplies and merges the identification helpers, keeping each held entry of a helper list ([CM-36-007](../vultron-spec/requirements/case-management.md#cm-36-007)).
   It refuses an update from a sender that is not an active participant, records nothing and sends no answer ([CM-34-009](../vultron-spec/requirements/case-management.md#cm-34-009)).
 - **Triggering transition:** none — a proposal, decided by the CASE_MANAGER.

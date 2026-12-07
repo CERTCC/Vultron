@@ -74,14 +74,14 @@ _AS2_VOCAB_TERMS = frozenset(
 
 
 @pytest.mark.spec("VM-10-002")
-def test_as_vultron_object_context_defaults_to_the_list():
+def test_as_vultron_object_context_defaults_to_the_list() -> None:
     """AC-1: as_VultronObject.context_ defaults to the AS2-then-Vultron list."""
     obj = make(as_VultronObject)
     assert obj.context_ == _DEFAULT_CONTEXT
 
 
 @pytest.mark.spec("VM-10-002")
-def test_as_vultron_object_context_is_not_as2_namespace():
+def test_as_vultron_object_context_is_not_as2_namespace() -> None:
     """AC-1: as_VultronObject.context_ does NOT default to the AS2 namespace."""
     obj = make(as_VultronObject)
     assert obj.context_ != ACTIVITY_STREAMS_NS
@@ -92,7 +92,7 @@ def test_as_vultron_object_context_is_not_as2_namespace():
 
 @pytest.mark.spec("VM-10-001")
 @pytest.mark.spec("VM-10-002")
-def test_vultron_subclass_serializes_the_context_list():
+def test_vultron_subclass_serializes_the_context_list() -> None:
     """AC-3: A as_VultronObject subclass serializes @context as the list."""
     obj = make(as_VultronObject)
     data = json.loads(obj.to_json())
@@ -100,7 +100,7 @@ def test_vultron_subclass_serializes_the_context_list():
 
 
 @pytest.mark.spec("VM-10-001")
-def test_embargo_event_serializes_vultron_context():
+def test_embargo_event_serializes_vultron_context() -> None:
     """AC-3: as_EmbargoEvent is now a core class (ARCH-25-003, ADR-0099, issue #3487).
 
     The paired wire class was deleted; as_EmbargoEvent IS EmbargoEvent (core).
@@ -121,7 +121,7 @@ def test_embargo_event_serializes_vultron_context():
 
 
 @pytest.mark.spec("VM-10-001")
-def test_plain_as_base_serializes_the_context_list():
+def test_plain_as_base_serializes_the_context_list() -> None:
     """A plain AS2 class (not ``as_VultronObject``) also cites both contexts.
 
     Activities are plain AS2 classes, and VM-10-001 covers every outbound
@@ -139,7 +139,7 @@ def test_plain_as_base_serializes_the_context_list():
 
 @pytest.mark.spec("VM-10-001")
 @pytest.mark.spec("VM-10-002")
-def test_as_vultron_object_roundtrip_preserves_context():
+def test_as_vultron_object_roundtrip_preserves_context() -> None:
     """AC-4: from_json(obj.to_json()) preserves the @context list."""
     obj = make(as_VultronObject)
     restored = as_VultronObject.from_json(obj.to_json())
@@ -147,7 +147,7 @@ def test_as_vultron_object_roundtrip_preserves_context():
 
 
 @pytest.mark.spec("VM-10-001")
-def test_embargo_event_roundtrip_preserves_context():
+def test_embargo_event_roundtrip_preserves_context() -> None:
     """AC-4: as_EmbargoEvent is now a core class (ARCH-25-003, ADR-0099, issue #3487).
 
     Round-trip via model_dump/model_validate preserves the context field.
@@ -169,7 +169,7 @@ def test_embargo_event_roundtrip_preserves_context():
 
 
 @pytest.mark.spec("VM-10-002")
-def test_embargo_event_vocab_namespace_is_vultron():
+def test_embargo_event_vocab_namespace_is_vultron() -> None:
     """as_EmbargoEvent is now a core class (ARCH-25-003, ADR-0099, issue #3487).
 
     The paired wire class was deleted; _vocab_ns is a wire-layer concept and
@@ -185,7 +185,7 @@ def test_embargo_event_vocab_namespace_is_vultron():
 
 
 @pytest.mark.spec("VM-10-002")
-def test_all_non_as2_registered_types_are_vultron_namespaced():
+def test_all_non_as2_registered_types_are_vultron_namespaced() -> None:
     """AC-6: Every concrete wire type whose type_ value is not an AS2 vocab term
     must have _vocab_ns == VocabNamespace.VULTRON.
 

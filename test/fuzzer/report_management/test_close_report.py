@@ -66,7 +66,7 @@ def _run_trials(node_cls: type[WeightedBehavior], n: int = _TRIALS) -> float:
 
 
 class TestAllNodesAreWeightedBehavior:
-    @pytest.mark.parametrize("cls,_rate", _ALL_NODES)
+    @pytest.mark.parametrize(("cls", "_rate"), _ALL_NODES)
     def test_is_weighted_behavior_subclass(
         self, cls: type[WeightedBehavior], _rate: float
     ) -> None:
@@ -74,13 +74,13 @@ class TestAllNodesAreWeightedBehavior:
             f"{cls.__name__} must be a WeightedBehavior subclass"
         )
 
-    @pytest.mark.parametrize("cls,_rate", _ALL_NODES)
+    @pytest.mark.parametrize(("cls", "_rate"), _ALL_NODES)
     def test_is_py_trees_behaviour(
         self, cls: type[WeightedBehavior], _rate: float
     ) -> None:
         assert isinstance(cls(), py_trees.behaviour.Behaviour)
 
-    @pytest.mark.parametrize("cls,_rate", _ALL_NODES)
+    @pytest.mark.parametrize(("cls", "_rate"), _ALL_NODES)
     def test_default_name_is_class_name(
         self, cls: type[WeightedBehavior], _rate: float
     ) -> None:
@@ -98,7 +98,7 @@ class TestAllNodesAreWeightedBehavior:
 
 
 class TestDocstrings:
-    @pytest.mark.parametrize("cls,_rate", _ALL_NODES)
+    @pytest.mark.parametrize(("cls", "_rate"), _ALL_NODES)
     def test_has_non_empty_docstring(
         self, cls: type[WeightedBehavior], _rate: float
     ) -> None:
@@ -106,7 +106,7 @@ class TestDocstrings:
         assert len(doc.strip()) > 0, f"{cls.__name__} has an empty docstring"
 
     @pytest.mark.parametrize(
-        "cls,_rate,section",
+        ("cls", "_rate", "section"),
         [
             (cls, rate, section)
             for cls, rate in _ALL_NODES
@@ -133,7 +133,7 @@ class TestDocstrings:
 
 
 class TestSuccessRateAttributes:
-    @pytest.mark.parametrize("cls,expected_rate", _ALL_NODES)
+    @pytest.mark.parametrize(("cls", "expected_rate"), _ALL_NODES)
     def test_success_rate_attribute(
         self, cls: type[WeightedBehavior], expected_rate: float
     ) -> None:
@@ -144,7 +144,7 @@ class TestSuccessRateAttributes:
 
 
 class TestUpdateReturnsValidStatus:
-    @pytest.mark.parametrize("cls,_rate", _ALL_NODES)
+    @pytest.mark.parametrize(("cls", "_rate"), _ALL_NODES)
     def test_update_returns_success_or_failure(
         self, cls: type[WeightedBehavior], _rate: float
     ) -> None:
@@ -153,7 +153,7 @@ class TestUpdateReturnsValidStatus:
         result = tick_call_out(node)
         assert result in (Status.SUCCESS, Status.FAILURE)
 
-    @pytest.mark.parametrize("cls,_rate", _ALL_NODES)
+    @pytest.mark.parametrize(("cls", "_rate"), _ALL_NODES)
     def test_update_never_returns_running(
         self, cls: type[WeightedBehavior], _rate: float
     ) -> None:

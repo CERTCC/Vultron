@@ -23,6 +23,7 @@ import json
 from typing import Any
 
 import pytest
+from pydantic import BaseModel
 
 from test.support.objects import authored_at, make
 from vultron.adapters.outbox_sealed_body import signed_outbound_body
@@ -43,7 +44,7 @@ PEER = "https://peer.example/actors/peer"
 CASE_ID = "https://manager.example/cases/signed-objects"
 
 
-def _sealed(activity: Any, owner: str) -> dict[str, Any]:
+def _sealed(activity: BaseModel, owner: str) -> dict[str, Any]:
     body: dict[str, Any] = json.loads(signed_outbound_body(activity, owner))
     return body
 
@@ -53,7 +54,7 @@ def _key_of(actor: str) -> str:
 
 
 @pytest.mark.spec("SIG-01-005")
-def test_an_own_object_carries_its_authors_proof():
+def test_an_own_object_carries_its_authors_proof() -> None:
     report = make(
         as_VulnerabilityReport, name="Report", attributed_to=REPORTER
     )
@@ -72,7 +73,9 @@ def test_an_own_object_carries_its_authors_proof():
 
 
 @pytest.mark.spec("SIG-01-005")
-def test_another_authors_object_and_a_profile_are_not_signed_by_the_sender():
+def test_another_authors_object_and_a_profile_are_not_signed_by_the_sender() -> (
+    None
+):
     report = make(
         as_VulnerabilityReport, name="Report", attributed_to=REPORTER
     )
