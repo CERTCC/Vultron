@@ -201,10 +201,10 @@ class _TerminateEmbargoActivity(DeferredBuild, as_Update):
     inline with its terms unchanged, its ``status`` set to ``TERMINATED``
     and its termination: the required cause (``END_TIME_REACHED`` included),
     and a human reason (``summary``) (EMB-13-010, ADR-0202); the act that
-    caused the end is this activity's ``inReplyTo`` (RF-08-005).  The CASE_MANAGER sends it for an
-    end it makes itself, and the Case Owner sends it to the CASE_MANAGER for
-    its own early end, which the CASE_MANAGER admits as the ledger entry or
-    refuses (ADR-0199).
+    caused the end is this activity's ``inReplyTo`` (RF-08-005).  The
+    CASE_MANAGER sends it for an end it makes itself, and the Case Owner
+    sends it to the CASE_MANAGER for its own early end, which the
+    CASE_MANAGER admits as the ledger entry or refuses (ADR-0199).
 
     object_: the as_EmbargoEvent ended, inline, its ``status`` and
         ``termination`` set (VAM-05-010)

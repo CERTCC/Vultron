@@ -228,8 +228,9 @@ class ApplyEmbargoTeardownNode(ApplyEmbargoChangeFromLedgerNode):
     stores the termination the ``Update`` carries as the ledgered ``Update``
     records it (``EmbargoTermination.stated``): its cause
     (``END_TIME_REACHED`` included) copied as the entry states it and its
-    ``summary`` given or defaulted, as the CASE_MANAGER stores it: a replica never works a cause out from
-    its own case state (EMB-13-010, EMB-13-016, EMB-13-017, ADR-0202).
+    ``summary`` given or defaulted, as the CASE_MANAGER stores it: a
+    replica never works a cause out from its own case state (EMB-13-010,
+    EMB-13-016, EMB-13-017, ADR-0202).
 
     As on the CASE_MANAGER, where such an ``Update`` is ledgered with no
     effect (CLP-02-013), an entry naming an embargo that is not the one in
@@ -250,9 +251,6 @@ class ApplyEmbargoTeardownNode(ApplyEmbargoChangeFromLedgerNode):
             raise VultronValidationError(
                 "the Update carries no EmbargoEvent inline"
             )
-        activity_id = snapshot.get("id")
-        if not isinstance(activity_id, str) or not activity_id:
-            raise VultronValidationError("the Update names no id")
         # A missing termination is refused by validation, as a missing cause
         # is (ValidationError, EMB-13-012).
         termination = EmbargoTermination.model_validate(

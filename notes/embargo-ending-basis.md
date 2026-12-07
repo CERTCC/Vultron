@@ -5,7 +5,6 @@ kind: plan
 tracks:
   - "#6895"   # the public-state basis on a status update
   - "#6896"   # evidence becomes case references at the Case Owner's choice
-  - "#6897"   # the threat-signal termination names its cause
   - "#6898"   # breach path preferences
   - "#6899"   # the embargo does not outlive P, X or A (24-hour default)
   - "#6900"   # demos publish only after a normal end
@@ -25,6 +24,7 @@ related_specs:
   - specs/status-dimension-objects.yaml
   - specs/received-status-handling.yaml
   - specs/em-behavior.yaml
+  - specs/response-format.yaml
   - specs/case-management.yaml
   - specs/case-event-history.yaml
   - specs/case-shadow.yaml
@@ -52,8 +52,8 @@ relevant_packages:
 
 The measures judge an embargo by what made it end (ADR-0226). A planned
 disclosure follows a normal end; a P, X or A that arrives while the embargo is
-active is a bad end, and the status that raised it says why. Only the link from
-a teardown to its status update is built so far.
+active is a bad end, and the status that raised it says why. A teardown names
+the status update that started it in its `Update`'s `inReplyTo` (EMB-13-018).
 
 ## Rulings and Their Reasons
 
@@ -137,10 +137,9 @@ a teardown to its status update is built so far.
 
 ## Order
 
-- **Basis first** (#6895, #6897). The status basis and the teardown's
-  `inReplyTo` link to its status update are the facts the measures read; the
-  breach record (#6898), the lifted references (#6896) and the demos wait for
-  the basis.
+- **Basis first** (#6895). The status basis and the teardown's `inReplyTo`
+  link to its status update are the facts the measures read; the breach record
+  (#6898), the lifted references (#6896) and the demos wait for the basis.
 - **The outlive goal needs only the ledger** (#6899). It reads the commit stamps
   of the first status reporting the signal and of the exit, so it can land beside
   the basis; its configurability (#6901) follows it.
@@ -179,9 +178,9 @@ IDs are proposals; each Task takes the next free ID in the named group.
 
 ### The teardown's cause (em-behavior, EMB-13)
 
-Built as EMB-13-018 (#6897): a `THREAT_SIGNAL` termination's `Update` names the
-status update that started the teardown in `inReplyTo` (RF-08-005), and a
-replica copies it with the entry. The termination carries no caused-by field.
+Now EMB-13-018: a `THREAT_SIGNAL` termination's `Update` names the status
+update that started the teardown in `inReplyTo` (RF-08-005). The termination
+itself names no act, so a measure reads the cause from that `inReplyTo`.
 
 ### The measures (case-event-history)
 

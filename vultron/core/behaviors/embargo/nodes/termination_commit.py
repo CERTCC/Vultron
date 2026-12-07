@@ -170,8 +170,9 @@ class CommitAndApplyEmbargoTerminationNode(
 
         The step's termination is stored as the ``Update`` states it
         (EMB-13-010).  The helper repeats the trial on a fresh read, so a
-        case changed since the decision is still refused before the commit.  A commit that fails raises past this: it
-        is not a refusal (BT-14-001), and nothing has been written by then.
+        case changed since the decision is still refused before the commit.
+        A commit that fails raises past this: it is not a refusal
+        (BT-14-001), and nothing has been written by then.
         """
         assert self._step is not None  # decided before the commit runs
         recorded = cast(EmbargoTermination, self._step.termination)

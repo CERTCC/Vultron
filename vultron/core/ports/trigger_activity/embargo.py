@@ -235,8 +235,8 @@ class TriggerEmbargoPort(Protocol):
         its cause, ``END_TIME_REACHED`` included, and a ``summary``.  The
         CASE_MANAGER passes the termination it records on the ``TERMINATED``
         embargo, and stores ``termination.stated()``, so the embargo it
-        stores is the one it sends (EMB-13-010).  *in_reply_to* is the act the termination follows in
-        its thread, ``None`` when it starts one (ADR-0204).
+        stores is the one it sends (EMB-13-010).  *in_reply_to* is the act
+        the termination follows in its thread, ``None`` when it starts one (ADR-0204).
         Returns ``(activity_id, activity_dict)``.
         """
         ...

@@ -849,9 +849,8 @@ def test_terminate_embargo_names_no_causing_act(
         in_reply_to="urn:uuid:the-cause",
         at=authored_at(),
     )
-    termination = cast(EmbargoEvent, result.object_).termination
-    assert termination is not None
-    assert "caused_by" not in type(termination).model_fields
+    wire = result.model_dump(by_alias=True, exclude_none=True)
+    assert set(wire["object"]["termination"]) == {"cause", "summary"}
     assert _as_id(result.in_reply_to) == "urn:uuid:the-cause"
 
 

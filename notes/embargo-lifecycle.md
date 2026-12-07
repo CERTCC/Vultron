@@ -21,6 +21,7 @@ related_specs:
   - specs/datalayer.yaml
   - specs/embargo-policy.yaml
   - specs/em-behavior.yaml
+  - specs/response-format.yaml
   - specs/message-semantics-mapping.yaml
   - specs/participant-case-replica.yaml
   - specs/received-status-handling.yaml
