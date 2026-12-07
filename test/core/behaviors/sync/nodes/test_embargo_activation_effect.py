@@ -357,10 +357,14 @@ def test_the_rejection_entry_rejects_the_proposal_on_the_replica(
 
     result = _apply(bridge, _embargo_snapshot("REJECTED"), accept=False)
 
-    assert result.status == Status.SUCCESS
+    assert result.status == Status.SUCCESS, result.feedback_message
     case = _case(datalayer)
     assert case.em_state == em_after
     assert case.proposed_embargo_ids == []
+    # Rejected, not withdrawn or cancelled.
+    assert case.embargo_register_status(EMBARGO_ID) is (
+        EmbargoRegisterStatus.REJECTED
+    )
     if em_after is EM.ACTIVE:
         assert case.active_embargo_id == PRIOR_EMBARGO_ID
     # The replica copies the entry and sends nothing of its own.

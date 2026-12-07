@@ -66,11 +66,10 @@ from .conftest import (
     _persist_actor,
 )
 
-#: The refusals that keep a proposal from EM Exited at P, X or A: the EM
-#: state admits none (EP-09-001), or the P/X/A eligibility check refuses
-#: it.  Either one is the requirement met; a refusal for another reason
-#: is not.
-_REFUSAL = rf"'EXITED' admits no embargo proposal|{_PXA_REFUSAL}"
+#: The refusal that keeps a proposal from EM Exited at P, X or A: the EM
+#: state admits none (EP-09-001).  A refusal for another reason does not
+#: meet the requirement.
+_REFUSAL = r"'EXITED' admits no embargo proposal \(EP-09-001\)"
 
 _PARTICIPANT_SEEKS_AT_ATTACKS = (
     "CSB-14-003: a participant that is not the CASE_MANAGER sends its"

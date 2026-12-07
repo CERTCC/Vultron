@@ -2619,7 +2619,8 @@ def _cm_store_with_embargo(
     seats a non-owner reporter, a signatory like the others.
 
     The participants are attached before the embargo is registered, so each
-    holds a consent row for it (ADR-0122).
+    holds a consent row for it (ADR-0122).  At NONE there is no embargo and
+    so no consent row.
     """
     from test.support.embargo_register import (
         activate,
@@ -2663,17 +2664,19 @@ def _cm_store_with_embargo(
         )
         case.add_participant(reporter)
         seated.append(reporter)
-    embargo = make(
-        as_EmbargoEvent,
-        id_=f"{CASE_ID}/embargo_events/e1",
-        context=CASE_ID,
-        end_time=days_from_now(45),
-    )
-    embargoes = [] if em is EM.NONE else [embargo]
-    if em in (EM.ACTIVE, EM.REVISE):
-        activate(case, embargo)
-    elif em is EM.PROPOSED:
-        propose(case, embargo)
+    embargoes: list[as_EmbargoEvent] = []
+    if em is not EM.NONE:
+        embargo = make(
+            as_EmbargoEvent,
+            id_=f"{CASE_ID}/embargo_events/e1",
+            context=CASE_ID,
+            end_time=days_from_now(45),
+        )
+        embargoes.append(embargo)
+        if em in (EM.ACTIVE, EM.REVISE):
+            activate(case, embargo)
+        elif em is EM.PROPOSED:
+            propose(case, embargo)
     if em is EM.REVISE:
         revision = make(
             as_EmbargoEvent,

@@ -18,8 +18,8 @@ report, by inviting it to the case: the Case Owner's
 ``Invite(<case preview>)[target=<invitee>]``, the existing-case counterpart
 of the Report Submission a Reporter sends before a case exists.  VP-02-003,
 VP-03-001 and RMB-13-001 (constraint C-04) require the sender to be in RM
-Accepted, so an Owner at Received, Valid, Deferred or Closed is refused
-before anything is queued.
+Accepted, so an Owner at Received, Invalid, Valid, Deferred or Closed is
+refused before anything is queued.
 """
 
 from dataclasses import dataclass
@@ -29,6 +29,7 @@ import pytest
 from test.core.use_cases.triggers.conftest import ActorStore
 from test.support.act_runner import run_in_act
 from test.support.objects import make
+from test.support.rm_paths import RM_PATH_TO
 from vultron.adapters.driven.clock import SystemClock
 from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.adapters.driven.sync_activity_adapter import SyncActivityAdapter
@@ -51,14 +52,11 @@ from vultron.wire.as2.vocab.objects.vulnerability_case import (
     as_VulnerabilityCase,
 )
 
-#: The Case Owner's RM path to each state other than Accepted.  Deferred
-#: and Closed are reached without passing Accepted, so the owner never
-#: committed to the report there either.
+#: The Case Owner's RM path to each state other than Accepted.  Invalid,
+#: Deferred and Closed are reached without passing Accepted, so the owner
+#: never committed to the report there either.
 _STEPS_OTHER_THAN_ACCEPTED = {
-    RM.RECEIVED: (RM.RECEIVED,),
-    RM.VALID: (RM.RECEIVED, RM.VALID),
-    RM.DEFERRED: (RM.RECEIVED, RM.VALID, RM.DEFERRED),
-    RM.CLOSED: (RM.RECEIVED, RM.VALID, RM.DEFERRED, RM.CLOSED),
+    rm: path for rm, path in RM_PATH_TO.items() if rm is not RM.ACCEPTED
 }
 
 
@@ -132,8 +130,8 @@ def owner_store(
     reason=(
         "VP-02-003, VP-03-001, RMB-13-001: the invite trigger checks the"
         " inviter's role, never its RM state, so a Case Owner at RM"
-        " Received, Valid, Deferred or Closed can draw another actor into"
-        " the case. Tracked by #6987."
+        " Received, Invalid, Valid, Deferred or Closed can draw another"
+        " actor into the case. Tracked by #6987."
     ),
 )
 def test_an_owner_not_yet_accepted_cannot_invite(

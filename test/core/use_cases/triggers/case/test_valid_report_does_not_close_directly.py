@@ -34,6 +34,7 @@ from test.core.use_cases.triggers.conftest import ActorStore
 from test.support.act_runner import run_in_act
 from test.support.case_owner import CASE_OWNER_ID
 from test.support.objects import make
+from test.support.rm_paths import RM_PATH_TO
 from vultron.adapters.driven.clock import SystemClock
 from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.adapters.driven.trigger_activity_adapter import (
@@ -47,18 +48,12 @@ from vultron.core.use_cases.triggers.requests import (
 )
 from vultron.enums.roles import CVDRole
 from vultron.errors import VultronValidationError
+from vultron.wire.as2.vocab.base.objects.activities.transitive import as_Add
 from vultron.wire.as2.vocab.base.objects.actors import as_Service
 from vultron.wire.as2.vocab.objects.case_participant import as_CaseParticipant
 from vultron.wire.as2.vocab.objects.vulnerability_case import (
     as_VulnerabilityCase,
 )
-
-#: The RM states a participant's record holds on the way to *key*.
-_PATH_TO = {
-    RM.VALID: (RM.RECEIVED, RM.VALID),
-    RM.ACCEPTED: (RM.RECEIVED, RM.VALID, RM.ACCEPTED),
-    RM.DEFERRED: (RM.RECEIVED, RM.VALID, RM.DEFERRED),
-}
 
 
 @dataclass
@@ -92,7 +87,7 @@ def _vendor_at(actor_store: ActorStore, rm_state: RM) -> _VendorStore:
     dl.create(case)
     dl.create(participant)
     dl.create(manager_participant)
-    for step in _PATH_TO[rm_state]:
+    for step in RM_PATH_TO[rm_state]:
         _seed_copied_status(dl, participant.id_, rm=step)
     return _VendorStore(
         dl=dl,
@@ -148,8 +143,8 @@ def test_a_participant_closes_once_through_accepted_or_deferred(
     assert len(queued) == 1, queued
     (sent,) = queued
     # The one message sent is the vendor's own status, at RM Closed.
-    assert getattr(sent, "type_", None) == "Add", sent
-    assert getattr(sent, "actor", None) == store.vendor_id, sent
-    status = getattr(sent, "object_", None)
+    assert isinstance(sent, as_Add), sent
+    assert sent.actor == store.vendor_id, sent
+    status = sent.object_
     assert isinstance(status, ParticipantStatus), status
     assert status.rm.state is RM.CLOSED
