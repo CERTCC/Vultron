@@ -84,6 +84,7 @@ from vultron.enums.roles import CVDRole
 from vultron.errors import (
     VultronError,
     VultronNotFoundError,
+    VultronOwnStateError,
     VultronValidationError,
     VultronWiringError,
 )
@@ -315,12 +316,14 @@ class RequireTriggerCaseNode(TriggerLookupNode):
 
 
 class RequireCaseManagerNode(TriggerLookupNode):
-    """Refuse a trigger whose case names no CASE_MANAGER to address.
+    """Fail a trigger whose held case names no CASE_MANAGER to address.
 
-    A case always has a CASE_MANAGER (CM-02-014), so a trigger whose act
-    goes to it or nowhere (PCR-08-011) refuses a case that names none with
-    ``VultronNotFoundError("CASE_MANAGER", …)`` (HTTP 404), and never sends
-    the act to anyone else (CM-24-014).  Reads ``/case_id``, seeded as
+    A case always has a CASE_MANAGER (CM-02-014), so a held case that names
+    none is this actor's own corrupt state, not the client's request: the
+    node raises :class:`~vultron.errors.VultronOwnStateError`, which leaves
+    the tree as an internal error (#6922).  A trigger whose act goes to the
+    CASE_MANAGER or nowhere (PCR-08-011) thus never sends the act to anyone
+    else (CM-24-014).  Reads ``/case_id``, seeded as
     :class:`RequireTriggerCaseNode`'s is; a missing case is that node's to
     refuse, ahead of this one.
     """
@@ -335,10 +338,9 @@ class RequireCaseManagerNode(TriggerLookupNode):
         if failure is not None:
             return failure
         if resolve_case_manager_id(case, self.datalayer) is None:
-            return self._refuse(
-                VultronNotFoundError(
-                    "CASE_MANAGER", f"(for case '{case.id_}')"
-                )
+            raise VultronOwnStateError(
+                f"Held case '{case.id_}' names no CASE_MANAGER"
+                " (CM-02-014): the act has no one to go to (CM-24-014)."
             )
         return Status.SUCCESS
 

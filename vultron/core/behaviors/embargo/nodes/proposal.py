@@ -285,8 +285,9 @@ class RecordParticipantAcceptanceNode(_RecordParticipantAnswerNode):
         try:
             self._record(self.answering_actor_id)
         except (VultronNotFoundError, VultronEntryRefusedError) as exc:
-            # The case itself is missing, or it changed under the decision:
-            # consent reads no embargo record (ADR-0122).
+            # The answer names an embargo record this store does not hold,
+            # or the case changed under the decision.  A missing case or
+            # consent row is our own fault and leaves the tree (#6922).
             self.feedback_message = str(exc)
             self.logger.warning("%s: %s", self.name, self.feedback_message)
             return Status.FAILURE

@@ -160,7 +160,8 @@ class _InviteExpiryOperationsMixin(_PecEffectsMixin):
             case_id: ID of the ``VulnerabilityCase``.
 
         Raises:
-            VultronNotFoundError: If *case_id* does not resolve to a case.
+            VultronOwnRecordMissingError: If *case_id* does not resolve to a
+                case.
         """
         case = self._read_case(case_id)
         pending: list[tuple[CaseParticipant, str]] = []
@@ -195,7 +196,8 @@ class _InviteExpiryOperationsMixin(_PecEffectsMixin):
                 against.
 
         Raises:
-            VultronNotFoundError: If *case_id* does not resolve to a case.
+            VultronOwnRecordMissingError: If *case_id* does not resolve to a
+                case.
         """
         overdue: list[tuple[CaseParticipant, str]] = []
         for participant, embargo_id in self.pending_invitations(case_id):

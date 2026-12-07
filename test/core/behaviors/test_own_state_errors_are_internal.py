@@ -39,6 +39,7 @@ from vultron.core.behaviors.embargo.rsvp_stamp import (
     stamp_invite_rsvp_deadline,
 )
 from vultron.core.behaviors.embargo_case_file import read_embargo_case_file
+from vultron.core.behaviors.helpers.object_nodes import CreateObject
 from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.report import VulnerabilityReport
 from vultron.enums.roles import CVDRole
@@ -162,3 +163,21 @@ def test_a_duplicate_create_is_not_a_refusal(
         bt_scenario.dl.create(report)
 
     assert not isinstance(raised.value, VultronRefusalError)
+
+
+def test_create_object_still_fails_a_duplicate_create(
+    bt_scenario: BTTestScenario,
+) -> None:
+    """``CreateObject`` names a duplicate a domain FAILURE in its contract;
+    the class moving off the refusal side does not turn it into a crash."""
+    record = {"id_": "https://example.org/notes/dup-001", "type_": "Note"}
+    first = bt_scenario.run(
+        CreateObject("Note", dict(record)), actor_id=ACTOR_ID
+    )
+    bt_scenario.assert_success(first)
+
+    second = bt_scenario.run(
+        CreateObject("Note", dict(record)), actor_id=ACTOR_ID
+    )
+
+    bt_scenario.assert_failure(second, reason="Error creating object")

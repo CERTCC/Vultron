@@ -175,16 +175,19 @@ def test_a_case_naming_its_case_manager_passes(
 
 
 @pytest.mark.spec("PCR-08-011")
-def test_a_case_naming_no_case_manager_is_not_found(
+def test_a_held_case_naming_no_case_manager_is_internal(
     bt_scenario: BTTestScenario, case: VulnerabilityCase
 ) -> None:
+    """Our own case breaks CM-02-014: an internal error, not the client's
+    404, and no refusal recorded for the trigger to re-raise (#6922)."""
     out: dict[str, object] = {}
     result = bt_scenario.run(RequireCaseManagerNode(out), case_id=case.id_)
-    bt_scenario.assert_failure(result)
-    error = out["error"]
-    assert isinstance(error, VultronNotFoundError)
-    assert "CASE_MANAGER" in str(error)
-    assert case.id_ in str(error)
+    bt_scenario.assert_failure(
+        result, reason="VultronOwnStateError", allow_internal=True
+    )
+    assert result.internal_error is True
+    assert case.id_ in (result.feedback_message or "")
+    assert "error" not in out
 
 
 def test_a_case_gone_since_the_case_lookup_is_a_failure_not_a_refusal(

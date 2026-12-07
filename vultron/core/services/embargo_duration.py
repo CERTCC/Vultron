@@ -78,8 +78,8 @@ def stored_actor_profile(store: CasePersistence, actor_id: str) -> CoreActor:
 
     Raises:
         VultronOwnRecordMissingError: when *store* holds no actor record for
-            *actor_id*, the actor's own (#6922) — an actor default is read from a profile, so there is
-            nothing to read it from.
+            *actor_id*, the actor's own (#6922) — an actor default is read
+            from a profile, so there is nothing to read it from.
     """
     record = store.read(actor_id)
     if not isinstance(record, CoreActor):

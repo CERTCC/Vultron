@@ -27,6 +27,7 @@ import json
 from typing import Any
 
 import pytest
+from pydantic import ValidationError
 
 import vultron.semantic_registry as registry
 from test.architecture._vocab_example_corpus import (
@@ -47,6 +48,7 @@ from vultron.semantic_registry import extract_event, find_matching_semantics
 from vultron.wire.as2.enums import as_TransitiveActivityType as TAtype
 from vultron.wire.as2.extractor._instances import RefusalNoticePattern
 from vultron.wire.as2.factories import (
+    fault as fault_factories,
     refusal_notice_activity,
     rm_close_case_activity,
 )
@@ -115,6 +117,22 @@ def test_a_refused_body_that_is_not_an_activity_is_a_refusal() -> None:
             {"type": "Nonsense"}, "reason", at=authored_at()
         )
     assert isinstance(raised.value, VultronRefusalError)
+
+
+def test_a_refused_body_that_will_not_embed_is_a_refusal(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A body that parses but does not validate as the inline activity the
+    notice embeds is still the sender's body: a refusal (#6922, AF-04-001)."""
+
+    def _invalid(*_args: object, **_kwargs: object) -> object:
+        raise ValidationError.from_exception_data("as_Activity", [])
+
+    monkeypatch.setattr(fault_factories, "as_answered", _invalid)
+    with pytest.raises(VultronUnembeddableActivityError) as raised:
+        refusal_notice_activity(_refused(), "reason", at=authored_at())
+    assert isinstance(raised.value, VultronRefusalError)
+    assert isinstance(raised.value.__cause__, ValidationError)
 
 
 def test_a_blank_reason_is_a_construction_error() -> None:

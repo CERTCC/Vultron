@@ -210,7 +210,9 @@ class OwnerMayAutoAcceptEmbargoNode(DataLayerConditionWithPorts):
                 stored_actor_profile(self.datalayer, self.actor_id)
             )
         except VultronOwnRecordMissingError:
-            # No stored profile publishes no policy (#6922 keeps this as it was).
+            # A store with no profile of this actor publishes no policy, so
+            # nothing is auto-accepted; the auto-accept is optional, and
+            # #6922 kept this answer as it was before the class moved.
             policy = None
         if policy is None:
             self.feedback_message = (

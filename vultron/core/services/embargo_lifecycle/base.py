@@ -36,7 +36,7 @@ from vultron.core.states.cs import CS_pxa
 from vultron.core.states.embargo_register import RegisterTrigger
 from vultron.errors import (
     VultronInvalidStateTransitionError,
-    VultronNotFoundError,
+    VultronOwnRecordMissingError,
 )
 
 logger = logging.getLogger(__name__)
@@ -51,12 +51,17 @@ class _LifecycleBase:
     def _read_case(self, case_id: str) -> VulnerabilityCase:
         """Return the case for *case_id*, raising when it does not resolve.
 
+        Every caller passes a case id its own run already read from this
+        store (a path door, a trigger's case lookup, or the node's own case
+        read), so a miss here is this actor's own fault (#6922).
+
         Raises:
-            VultronNotFoundError: If *case_id* does not resolve to a case.
+            VultronOwnRecordMissingError: If *case_id* does not resolve to
+                a case.
         """
         case = self._persistence.read_case(case_id)
         if case is None:
-            raise VultronNotFoundError("VulnerabilityCase", case_id)
+            raise VultronOwnRecordMissingError("VulnerabilityCase", case_id)
         return case
 
     @staticmethod

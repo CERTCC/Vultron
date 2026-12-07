@@ -23,6 +23,8 @@ ADR-0141, ADR-0196).
 from datetime import datetime
 from typing import Any
 
+from pydantic import ValidationError
+
 from vultron.errors import VultronUnembeddableActivityError
 from vultron.wire.as2.errors import VultronParseError
 from vultron.wire.as2.factories._construct import build_activity
@@ -107,20 +109,21 @@ def refusal_notice_activity(
 
     Raises:
         VultronUnembeddableActivityError: If *refused* is not an activity
-            the vocabulary parses.  The body is the asserter's, so this is a
+            the vocabulary parses, or does not validate as the inline
+            activity the notice embeds.  The body is the asserter's, so this is a
             refusal (#6922).
         VultronActivityConstructionError: If Pydantic validation of the
             notice fails: its other arguments are this actor's own.
     """
     try:
         activity = parse_activity(refused)
-    except VultronParseError as exc:
+        # Embedded as the asserter sent it, every key included (DL-06-004).
+        embedded = as_answered(as_Activity, activity)
+    except (VultronParseError, ValidationError) as exc:
         raise VultronUnembeddableActivityError(
-            "refusal_notice_activity: the refused body does not parse as an"
-            " activity"
+            "refusal_notice_activity: the refused body does not rebuild as"
+            " an inline activity"
         ) from exc
-    # Embedded as the asserter sent it, every key included (DL-06-004).
-    embedded = as_answered(as_Activity, activity)
     return build_activity(
         "refusal_notice_activity",
         _RefusalNoticeActivity,

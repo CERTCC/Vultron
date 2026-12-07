@@ -98,13 +98,16 @@ BT node helper methods MUST complete or raise a domain exception (e.g.
 returns `FAILURE`. A helper returning `None` fails silently with no
 `feedback_message` (ADR-0032).
 
-The helper picks the side by whose state is at fault. A precondition on what the
-sender sent or named raises a refusal (`BtNodePreconditionError`,
-`VultronNotFoundError`). One on this actor's own state raises
-`VultronOwnStateError`, or `VultronOwnRecordMissingError` for a missing record.
-The reason: our own fault must not reach the sender as a refusal (#6922). A shared
-lookup that also serves a sender's reference keeps `VultronNotFoundError`, and the
-caller whose id is its own wraps the call in `own_record_expected()`.
+When a helper raises for an unmet precondition, choose the class by where the
+failing value came from. If the sender's message or a client's request named it,
+raise a refusal (`BtNodePreconditionError`, `VultronNotFoundError`). If this
+actor's own state holds it (its case, ledger or stored records, or a key an
+earlier node of the run set), raise `VultronOwnStateError`, or
+`VultronOwnRecordMissingError` for a missing record. Otherwise our own defect
+reaches the sender as a refusal, with a refusal notice that blames it, and
+`BTBridge` never reports the bug as internal (BTND-09-004, #6922). When a shared
+lookup serves both kinds of caller, keep it on `VultronNotFoundError`, and wrap
+each call whose id is our own in `own_record_expected()`.
 
 `update()` catches only the specific error types that say its condition is
 unmet, plus the parser's validation error at a node that validates received data.
