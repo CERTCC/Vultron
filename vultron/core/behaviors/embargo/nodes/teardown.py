@@ -236,8 +236,9 @@ class ApplyEmbargoTeardownNode(ApplyEmbargoChangeFromLedgerNode):
     effect (CLP-02-013), an entry naming an embargo that is not the one in
     force changes nothing: SUCCESS, nothing written.  An entry whose
     termination is missing or malformed (EMB-13-012), whose ``Update``
-    names no id, that names no embargo, or that claims ``END_TIME_REACHED`` before the embargo's end
-    time (its ``published`` time, ADR-0122), is refused: FAILURE, which
+    names no id, that names no embargo, or that claims
+    ``END_TIME_REACHED`` before the embargo's end time (its ``published``
+    time, ADR-0122), is refused: FAILURE, which
     keeps the entry from being persisted (SYNC-12-001).  A step the apply function
     refuses is held for gap handling, as the frame does for every copied
     entry.
