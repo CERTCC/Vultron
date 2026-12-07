@@ -33,17 +33,13 @@ ledger entry
 so the same nodes serve the received tree and the CASE_MANAGER's triggers.
 """
 
-from typing import Any, ClassVar, cast
+from typing import ClassVar, cast
 
 from py_trees.common import Status
 
-from vultron.core.behaviors.act_key_ports import (
-    act_key_ports,
-    act_key_remappings,
-    act_value,
-    optional_act_value,
+from vultron.core.behaviors.case.nodes.content_offer_keys import (
+    _OfferKeysMixin,
 )
-from vultron.core.behaviors.act_keys import CASE_ID, OFFER_ID
 from vultron.core.behaviors.helpers import (
     DataLayerActionWithPorts,
     DataLayerConditionWithPorts,
@@ -69,7 +65,6 @@ from vultron.core.services.case_content import (
 )
 from vultron.core.services.case_content_offer import (
     RecordedContentOffer,
-    recorded_content_offer,
 )
 from vultron.core.services.case_products import (
     attach_product,
@@ -82,65 +77,7 @@ from vultron.core.services.content_offer_admission import (
 )
 from vultron.errors import (
     VultronInvalidStateTransitionError,
-    VultronWiringError,
 )
-
-#: The per-act keys every decision node reads.
-_OFFER_KEYS = (CASE_ID, OFFER_ID)
-
-
-class _OfferKeysMixin:
-    """Read ``/case_id`` and ``/offer_id`` (BTND-01-008).
-
-    Mix it in, with :class:`ReceivedRequestInputMixin`, before the node's
-    ports base.  It adds one optional port per
-    key, bound to the key's path, to whatever ``INPUT_PORTS`` the class ends
-    up with.  Both are read in ``initialise()`` and kept, since a seeding
-    scope may end before ``update()`` of a later node reads them; an unseeded
-    ``/case_id`` is a wiring error (BT-25-008).  The offer is ``/offer_id``
-    where a trigger names it, and otherwise the offer the run received, read
-    off ``/activity``: in the received tree the offer is the act itself.
-    """
-
-    # Annotation only, as in ``ReceivedRequestInputMixin``.
-    INPUT_PORTS: dict[str, Any]
-    #: The case and the offer, read in ``initialise()``.
-    case_id: str = ""
-    offer_id: str = ""
-
-    def __init_subclass__(cls, **kwargs: Any) -> None:
-        cls.INPUT_PORTS = {**cls.INPUT_PORTS, **act_key_ports(*_OFFER_KEYS)}
-        super().__init_subclass__(**kwargs)
-
-    @classmethod
-    def _domain_port_remappings(cls) -> dict[str, str]:
-        remappings = dict(super()._domain_port_remappings())  # type: ignore[misc]
-        remappings.update(act_key_remappings(*_OFFER_KEYS))
-        return remappings
-
-    def initialise(self) -> None:
-        super().initialise()  # type: ignore[misc]
-        self.case_id = act_value(self, CASE_ID, str)  # type: ignore[arg-type]
-        offer_id = (
-            optional_act_value(self, OFFER_ID, str)  # type: ignore[arg-type]
-            or self._received_request_id()  # type: ignore[attr-defined]
-        )
-        if offer_id is None:
-            raise VultronWiringError(
-                f"{type(self).__name__}: the run names no offer: nothing"
-                " seeded /offer_id and it received no activity (BT-25-008)"
-            )
-        self.offer_id = offer_id
-
-    def _recorded_offer(self) -> RecordedContentOffer:
-        """The offer this node decides, as the case ledger records it."""
-        datalayer = getattr(self, "datalayer", None)
-        if datalayer is None:
-            raise VultronWiringError(
-                f"{type(self).__name__}: no datalayer to read offer"
-                f" '{self.offer_id}' from"
-            )
-        return recorded_content_offer(datalayer, self.case_id, self.offer_id)
 
 
 class _AnswerCaseContentOfferNode(
