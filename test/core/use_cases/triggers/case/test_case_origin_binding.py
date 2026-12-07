@@ -133,7 +133,13 @@ def test_a_created_case_stores_its_genesis_hash_and_its_ledger_starts_there(
 def test_a_case_cannot_be_held_without_a_genesis_hash(
     owner_store: tuple[str, SqliteDataLayer],
 ) -> None:
-    """The field is required: no stored case can be made to carry none."""
+    """The field is required: no case is held without its genesis hash.
+
+    Blanking it on a held case is refused.  A stored record that states
+    none, null or an empty string is read back with the hash computed from
+    its own creation data, so a receiver always has the hash to check the
+    ledger's first entry against.
+    """
     owner_id, dl = owner_store
     case = _create_case(owner_id, dl, "Required Hash Case")
 
@@ -141,9 +147,15 @@ def test_a_case_cannot_be_held_without_a_genesis_hash(
         with pytest.raises(ValidationError, match="genesis_hash"):
             case.genesis_hash = blank  # type: ignore[assignment]
 
+    key = wire_key("genesis_hash", VulnerabilityCase)
     stored = dl.read(case.id_)
     assert isinstance(stored, VulnerabilityCase)
-    assert stored.genesis_hash == case.genesis_hash
+    record = stored.model_dump(mode="json", by_alias=True)
+    assert record[key] == case.genesis_hash
+    without = {k: v for k, v in record.items() if k != key}
+    for variant in (without, {**record, key: None}, {**record, key: ""}):
+        read_back = VulnerabilityCase.model_validate(variant)
+        assert read_back.genesis_hash == case.genesis_hash
 
 
 @pytest.mark.spec("CLP-08-006")

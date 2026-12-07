@@ -572,13 +572,13 @@ def test_a_rerun_of_a_refused_rm_regression_records_no_second_note() -> None:
     from vultron.core.states.em import EM
     from vultron.core.states.rm import RM
 
-    from .test_case_manager_note_replay import _notes, _set_rm
+    from .test_case_manager_note_replay import _notes
 
     net = LedgerNetwork(
         "https://example.org/cases/refusal-notice-rm-regression-rerun",
         em_state=EM.NONE,
     )
-    _set_rm(net, BYSTANDER, RM.ACCEPTED)
+    net.set_rm(BYSTANDER, RM.ACCEPTED)
     manager_dl = net.stores[MANAGER]
     participant = manager_dl.read(
         net.case(MANAGER).actor_participant_index[BYSTANDER]
@@ -1087,13 +1087,13 @@ def test_a_refused_rm_regression_gets_the_notice_and_the_note() -> None:
     from vultron.core.states.em import EM
     from vultron.core.states.rm import RM
 
-    from .test_case_manager_note_replay import _declare_rm, _notes, _set_rm
+    from .test_case_manager_note_replay import _declare_rm, _notes
 
     net = LedgerNetwork(
         "https://example.org/cases/refusal-notice-rm-regression",
         em_state=EM.NONE,
     )
-    _set_rm(net, BYSTANDER, RM.ACCEPTED)
+    net.set_rm(BYSTANDER, RM.ACCEPTED)
 
     verdict = _declare_rm(net, BYSTANDER, RM.VALID)
 

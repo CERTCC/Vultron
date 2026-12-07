@@ -65,7 +65,6 @@ from .._ledger_network import (
     LedgerNetwork,
 )
 from ..test_case_diverged_reseed import _diverged
-from ..test_case_manager_note_replay import _set_rm
 from ..test_participant_removal_planned import (
     CASE_ID as _REMOVAL_CASE_ID,
     MANAGER as _REMOVAL_MANAGER,
@@ -120,7 +119,7 @@ def add_participant_status_regression() -> Scenario:
     net = LedgerNetwork(
         f"{_BASE}/add-participant-status-refused", em_state=EM.NONE
     )
-    _set_rm(net, BYSTANDER, RM.ACCEPTED)
+    net.set_rm(BYSTANDER, RM.ACCEPTED)
     return _rm_declaration(net, BYSTANDER, RM.VALID)
 
 

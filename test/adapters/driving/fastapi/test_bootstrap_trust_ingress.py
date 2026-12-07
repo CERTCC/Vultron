@@ -27,36 +27,30 @@ from __future__ import annotations
 import asyncio
 from collections.abc import Callable, Iterator
 from typing import Any
-from unittest.mock import AsyncMock
 
 import pytest
 
+from test.adapters.driving.fastapi._ledger_inbox import (
+    ReplicaInbox,
+    case_with_roster,
+    replica_inbox,
+)
 from test.support.act_clock import ACT_AT
-from test.support.objects import authored_at, make
+from test.support.objects import authored_at
 from test.support.received import delivered_body
 from test.support.signing import PublishedProfileFetcher, signed_body
 from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
-from vultron.adapters.driven.sync_activity_adapter import (
-    ledger_entry_to_wire,
-)
-from vultron.adapters.driving.fastapi.inbox_handler import make_dispatcher
-from vultron.adapters.driving.fastapi.inbox_orchestration import (
-    pipeline,
-    run_inbox_pipeline,
-)
 from vultron.adapters.driving.fastapi.inbox_verification import (
     ProfileKeyProofVerifier,
 )
 from vultron.core.behaviors.sync.nodes.chain import _to_persistable_entry
 from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.case_ledger import HashChainLedgerRecord
-from vultron.core.models.case_participant import CaseParticipant
 from vultron.core.models.pending_case_inbox import VultronPendingCaseInbox
 from vultron.core.models.report_case_link import VultronReportCaseLink
 from vultron.core.models.verified_proof import VerifiedProof
 from vultron.enums.roles import CVDRole
 from vultron.wire.as2.factories import (
-    add_log_entry_activity,
     announce_vulnerability_case_activity,
     create_case_activity,
 )
@@ -70,59 +64,37 @@ _CASE_ID = "https://example.org/cases/case-cbt"
 _REPORT_ID = "https://example.org/reports/report-cbt"
 
 
-@pytest.fixture(autouse=True)
-def clear_actor_locks() -> Iterator[None]:
-    pipeline._actor_inbox_locks.clear()
-    yield
-    pipeline._actor_inbox_locks.clear()
-
-
 @pytest.fixture
-def dl() -> Iterator[SqliteDataLayer]:
+def inbox() -> Iterator[ReplicaInbox]:
     """The receiver's own store (ADR-0073), holding no case yet."""
-    db = SqliteDataLayer("sqlite:///:memory:", actor_id=_RECEIVER)
-    yield db
-    db.close()
+    with replica_inbox(_RECEIVER, _CASE_MANAGER) as replica:
+        yield replica
 
 
 def _case(manager: str) -> VulnerabilityCase:
     """The case as *manager* sends it: its roster inline, naming *manager*
     CASE_MANAGER and the receiver a reporter of the case's report."""
-    manager_record = make(
-        CaseParticipant,
-        attributed_to=manager,
-        context=_CASE_ID,
-        case_roles=[CVDRole.CASE_MANAGER],
-    )
-    owner = make(
-        CaseParticipant,
-        attributed_to=_REPORT_RECEIVER,
-        context=_CASE_ID,
-        case_roles=[CVDRole.CASE_OWNER],
-    )
-    reporter = make(
-        CaseParticipant,
-        attributed_to=_RECEIVER,
-        context=_CASE_ID,
-        case_roles=[CVDRole.REPORTER],
-    )
-    return make(
-        VulnerabilityCase,
-        id_=_CASE_ID,
-        attributed_to=_REPORT_RECEIVER,
-        case_participants=[manager_record, owner, reporter],
-        actor_participant_index={
-            manager: manager_record.id_,
-            _REPORT_RECEIVER: owner.id_,
-            _RECEIVER: reporter.id_,
+    return case_with_roster(
+        _CASE_ID,
+        _REPORT_RECEIVER,
+        {
+            manager: CVDRole.CASE_MANAGER,
+            _REPORT_RECEIVER: CVDRole.CASE_OWNER,
+            _RECEIVER: CVDRole.REPORTER,
         },
         vulnerability_reports=[_REPORT_ID],
     )
 
 
-def _body(activity: as_Activity) -> dict[str, Any]:
-    """The body its sender delivers: stamped and signed by its actor."""
-    return delivered_body(activity)
+def _announce(case: VulnerabilityCase, actor: str) -> as_Activity:
+    """*actor*'s ``Announce`` of *case* to the receiver."""
+    return announce_vulnerability_case_activity(
+        case,
+        actor=actor,
+        to=[_RECEIVER],
+        context=_CASE_ID,
+        at=authored_at(),
+    )
 
 
 def _authenticated(body: dict[str, Any]) -> tuple[VerifiedProof, ...]:
@@ -140,19 +112,9 @@ def _authenticated(body: dict[str, Any]) -> tuple[VerifiedProof, ...]:
     return proofs
 
 
-def _deliver(dl: SqliteDataLayer, body: dict[str, Any]) -> None:
+def _deliver(inbox: ReplicaInbox, body: dict[str, Any]) -> None:
     """One authenticated inbound POST's background task, run to completion."""
-    asyncio.run(
-        run_inbox_pipeline(
-            body,
-            dl,
-            _RECEIVER,
-            make_dispatcher(),
-            AsyncMock(),
-            arrived_at=ACT_AT,
-            verified_proofs=_authenticated(body),
-        )
-    )
+    inbox.deliver(body, verified_proofs=_authenticated(body))
 
 
 def _case_state(dl: SqliteDataLayer) -> dict[str, int]:
@@ -194,80 +156,64 @@ def _trusted_manager(dl: SqliteDataLayer) -> str | None:
     return None
 
 
+def _stranger_announce(case: VulnerabilityCase) -> as_Activity:
+    return _announce(case, _STRANGER)
+
+
+def _stranger_create(case: VulnerabilityCase) -> as_Activity:
+    return create_case_activity(
+        case, actor=_STRANGER, to=[_RECEIVER], at=authored_at()
+    )
+
+
 @pytest.mark.spec("CBT-02-002")
 @pytest.mark.parametrize(
     "case_message",
     [
-        pytest.param(
-            lambda case: announce_vulnerability_case_activity(
-                case,
-                actor=_STRANGER,
-                to=[_RECEIVER],
-                context=_CASE_ID,
-                at=authored_at(),
-            ),
-            id="announce",
-        ),
-        pytest.param(
-            lambda case: create_case_activity(
-                case, actor=_STRANGER, to=[_RECEIVER], at=authored_at()
-            ),
-            id="create",
-        ),
+        pytest.param(_stranger_announce, id="announce"),
+        pytest.param(_stranger_create, id="create"),
     ],
 )
 def test_an_authenticated_stranger_is_not_trusted_as_case_manager(
-    dl: SqliteDataLayer,
+    inbox: ReplicaInbox,
     case_message: Callable[[VulnerabilityCase], as_Activity],
 ) -> None:
     """A case message whose proof verifies as its sender's, from an actor no
     trust anchor names, makes the sender no CASE_MANAGER and stores no case,
     though the case it carries names the sender CASE_MANAGER."""
-    body = _body(case_message(_case(_STRANGER)))
+    body = delivered_body(case_message(_case(_STRANGER)))
 
-    _deliver(dl, body)
+    _deliver(inbox, body)
 
-    assert dl.read(_CASE_ID) is None
-    assert _case_state(dl) == _NO_CASE_STATE
-    assert _trusted_manager(dl) is None
+    inbox.assert_refused(body)
+    assert inbox.dl.read(_CASE_ID) is None
+    assert _case_state(inbox.dl) == _NO_CASE_STATE
+    assert _trusted_manager(inbox.dl) is None
 
 
 @pytest.mark.spec("CBT-02-002")
 def test_the_same_authenticated_case_message_is_trusted_after_the_handoff(
-    dl: SqliteDataLayer,
+    inbox: ReplicaInbox,
 ) -> None:
-    """The explicit handoff is what admits the CASE_MANAGER: with the trust
-    anchor its stub Invite leaves (PCR-03-004), the same kind of signed
-    ``Announce`` seeds the case."""
-    dl.save(
-        VultronPendingCaseInbox(
-            case_id=_CASE_ID,
-            case_actor_id=_CASE_MANAGER,
-            invite_anchored=True,
-            queued_at=ACT_AT,
-        )
-    )
+    """The explicit handoff is what admits the CASE_MANAGER: the stranger's
+    own signed ``Announce``, refused above, seeds the case once the
+    receiver holds the trust anchor a stub Invite from that actor leaves
+    (PCR-03-004).  Only the anchor differs."""
+    inbox.expect_case_from(_CASE_ID, _STRANGER)
+    body = delivered_body(_stranger_announce(_case(_STRANGER)))
 
-    _deliver(
-        dl,
-        _body(
-            announce_vulnerability_case_activity(
-                _case(_CASE_MANAGER),
-                actor=_CASE_MANAGER,
-                to=[_RECEIVER],
-                context=_CASE_ID,
-                at=authored_at(),
-            )
-        ),
-    )
+    _deliver(inbox, body)
 
-    assert isinstance(dl.read(_CASE_ID), VulnerabilityCase)
+    inbox.assert_applied(body)
+    seeded = inbox.dl.read(_CASE_ID)
+    assert isinstance(seeded, VulnerabilityCase)
+    assert _STRANGER in seeded.actor_participant_index
 
 
-def _expect_introduction(dl: SqliteDataLayer) -> None:
+def _expect_introduction(inbox: ReplicaInbox) -> None:
     """The receiver submitted the report to the report receiver, so it
     expects the case to be introduced by that actor (CBT-01-005)."""
-    dl.save(
+    inbox.dl.save(
         VultronReportCaseLink(
             report_id=_REPORT_ID,
             case_id=None,
@@ -276,7 +222,9 @@ def _expect_introduction(dl: SqliteDataLayer) -> None:
     )
 
 
-def _ledger_add(case: VulnerabilityCase) -> dict[str, Any]:
+def _ledger_add(
+    inbox: ReplicaInbox, case: VulnerabilityCase
+) -> dict[str, Any]:
     """The CASE_MANAGER's fan-out of the case's genesis-anchored entry."""
     entry = _to_persistable_entry(
         HashChainLedgerRecord(
@@ -305,54 +253,40 @@ def _ledger_add(case: VulnerabilityCase) -> dict[str, Any]:
             received_at=ACT_AT,
         )
     )
-    return _body(
-        add_log_entry_activity(
-            ledger_entry_to_wire(entry),
-            actor=_CASE_MANAGER,
-            to=[_RECEIVER],
-            at=authored_at(),
-        )
-    )
+    return inbox.add_entry(entry)
 
 
 @pytest.mark.spec("CBT-03-002")
 def test_case_manager_messages_before_the_introduction_change_no_case_state(
-    dl: SqliteDataLayer,
+    inbox: ReplicaInbox,
 ) -> None:
     """The CASE_MANAGER's ``Announce`` and ledger ``Add`` reach the reporter
     before the report receiver's introduction (CBT-01-010).  Neither writes
     any case state until that bootstrap is validated; then the case is
     seeded and the held entry applies."""
-    _expect_introduction(dl)
+    _expect_introduction(inbox)
     case = _case(_CASE_MANAGER)
+    early_announce = delivered_body(_announce(case, _CASE_MANAGER))
+    early_add = _ledger_add(inbox, case)
 
-    _deliver(
-        dl,
-        _body(
-            announce_vulnerability_case_activity(
-                case,
-                actor=_CASE_MANAGER,
-                to=[_RECEIVER],
-                context=_CASE_ID,
-                at=authored_at(),
-            )
-        ),
+    _deliver(inbox, early_announce)
+    _deliver(inbox, early_add)
+
+    inbox.assert_refused(early_announce)
+    inbox.assert_held(early_add)
+    assert _case_state(inbox.dl) == _NO_CASE_STATE
+    assert inbox.dl.read("https://example.org/notes/cbt-0") is None
+    assert _trusted_manager(inbox.dl) is None
+
+    introduction = delivered_body(
+        create_case_activity(
+            case, actor=_REPORT_RECEIVER, to=[_RECEIVER], at=authored_at()
+        )
     )
-    _deliver(dl, _ledger_add(case))
+    _deliver(inbox, introduction)
 
-    assert _case_state(dl) == _NO_CASE_STATE
-    assert dl.read("https://example.org/notes/cbt-0") is None
-    assert _trusted_manager(dl) is None
-
-    _deliver(
-        dl,
-        _body(
-            create_case_activity(
-                case, actor=_REPORT_RECEIVER, to=[_RECEIVER], at=authored_at()
-            )
-        ),
-    )
-
-    assert isinstance(dl.read(_CASE_ID), VulnerabilityCase)
-    assert _trusted_manager(dl) == _CASE_MANAGER
-    assert _case_state(dl)["CaseLedgerEntry"] == 1
+    inbox.assert_applied(introduction)
+    inbox.assert_applied(early_add)
+    assert isinstance(inbox.dl.read(_CASE_ID), VulnerabilityCase)
+    assert _trusted_manager(inbox.dl) == _CASE_MANAGER
+    assert _case_state(inbox.dl)["CaseLedgerEntry"] == 1

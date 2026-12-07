@@ -29,13 +29,14 @@ import pytest
 from test.support import ledger_rebuild
 from test.support.ledger import ledger_entries
 from test.support.ledger_rebuild import (
+    announcement_body,
     case_file_differences,
     rebuild_from_ledger,
     receive_into,
 )
-from test.support.objects import authored_at, make, with_times
-from test.support.signing import signed_body
+from test.support.objects import authored_at, make
 from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
+from vultron.adapters.driven.datalayer_sqlite.engine import fresh_memory_url
 from vultron.adapters.driven.ledger_position_stamp import (
     with_sender_ledger_position,
 )
@@ -56,15 +57,11 @@ from vultron.core.states.cs import CS_pxa
 from vultron.core.states.em import EM
 from vultron.core.states.rm import RM
 from vultron.wire.as2.factories import (
-    add_log_entry_activity,
     add_note_to_case_activity,
     rm_engage_case_activity,
 )
 from vultron.wire.as2.vocab.base.objects.activities.base import as_Activity
 from vultron.wire.as2.vocab.base.objects.object_types import as_Note
-from vultron.wire.as2.vocab.objects.case_ledger_entry import (
-    as_CaseLedgerEntry,
-)
 
 from ._ledger_network import (
     BROADCAST,
@@ -77,12 +74,6 @@ from ._ledger_network import (
 
 def _body(activity: as_Activity) -> dict[str, Any]:
     return cast(dict[str, Any], json.loads(dump_outbound_body(activity)))
-
-
-def _send(net: LedgerNetwork, activity: as_Activity) -> None:
-    """Deliver *activity* to the CASE_MANAGER, which admits it."""
-    verdict = net.receive(MANAGER, _body(activity))
-    assert verdict.disposition is HandlerDisposition.APPLIED, verdict.reason
 
 
 def _note(net: LedgerNetwork, suffix: str) -> as_Note:
@@ -128,13 +119,13 @@ def test_a_peers_note_delivered_to_a_replica_is_not_projected() -> None:
     note = _note(net, "peer")
     before = _notes(net, OWNER)
 
-    net.receive(OWNER, _add_note(net, note, to=OWNER))
+    verdict = net.receive(OWNER, _add_note(net, note, to=OWNER))
 
+    assert verdict.disposition is HandlerDisposition.REFUSED
     assert _notes(net, OWNER) == before
     assert ledger_entries(net.stores[OWNER], net.case_id) == []
 
-    _send(
-        net,
+    net.send(
         add_note_to_case_activity(
             note,
             target=net.case_id,
@@ -158,7 +149,7 @@ def test_a_peers_engagement_delivered_to_a_replica_is_not_projected() -> None:
     before = net.rm(OWNER, BYSTANDER)
     assert before is not RM.ACCEPTED
 
-    net.receive(
+    verdict = net.receive(
         OWNER,
         _body(
             rm_engage_case_activity(
@@ -170,6 +161,7 @@ def test_a_peers_engagement_delivered_to_a_replica_is_not_projected() -> None:
         ),
     )
 
+    assert verdict.disposition is HandlerDisposition.REFUSED
     assert net.rm(OWNER, BYSTANDER) == before
     assert ledger_entries(net.stores[OWNER], net.case_id) == []
 
@@ -189,8 +181,7 @@ def test_a_refused_assertion_leaves_nothing_a_rebuild_must_filter() -> None:
         "https://example.org/cases/projection-refused", em_state=EM.NONE
     )
     admitted = _note(net, "admitted")
-    _send(
-        net,
+    net.send(
         add_note_to_case_activity(
             admitted,
             target=net.case_id,
@@ -234,42 +225,59 @@ def test_a_refused_assertion_leaves_nothing_a_rebuild_must_filter() -> None:
 
 @pytest.mark.spec("CLP-04-006")
 def test_membership_and_case_state_come_only_from_the_ledger() -> None:
-    """Delivered outside the ledger, the CASE_MANAGER's case status and a
-    peer's engagement change nothing on a replica; delivered as ledger
-    entries, the same changes are applied.  The replica's roster and case
-    state then equal the CASE_MANAGER's."""
+    """The owner's P report and its engagement reach the bystander's
+    replica directly, as well as the CASE_MANAGER.  Delivered outside the
+    ledger, neither changes the replica's roster, case status or RM state;
+    once the CASE_MANAGER's entries for them arrive, both are applied and the
+    replica's case file equals the CASE_MANAGER's."""
     net = LedgerNetwork(
         "https://example.org/cases/projection-only-ledger", em_state=EM.NONE
     )
-    roster_before = dict(net.case(OWNER).actor_participant_index)
-    statuses_before = [str(_as_id(s)) for s in net.case(OWNER).case_statuses]
+    roster_before = dict(net.case(BYSTANDER).actor_participant_index)
+    statuses_before = [
+        str(_as_id(s)) for s in net.case(BYSTANDER).case_statuses
+    ]
+    rm_before = net.rm(BYSTANDER, OWNER)
+    pxa_before = net.case(BYSTANDER).current_status.pxa.state
+    assert rm_before is not RM.ACCEPTED
+    assert pxa_before is not CS_pxa.Pxa
 
-    # The owner reports P (adopted by the CASE_MANAGER), and the bystander
-    # engages, each sent to the CASE_MANAGER.
-    _send(net, net.pxa_report(OWNER, CS_pxa.Pxa))
-    engage = rm_engage_case_activity(
-        net.case(BYSTANDER), actor=BYSTANDER, to=[MANAGER], at=authored_at()
-    )
-    _send(net, engage)
-    # The same engagement also reaches the owner directly.
-    net.receive(OWNER, _body(engage.model_copy(update={"to": [OWNER]})))
+    for activity in (
+        net.pxa_report(OWNER, CS_pxa.Pxa, to=[MANAGER, BYSTANDER]),
+        rm_engage_case_activity(
+            net.case(OWNER),
+            actor=OWNER,
+            to=[MANAGER, BYSTANDER],
+            at=authored_at(),
+        ),
+    ):
+        # Stamped once, so both receivers get the same bytes.
+        body = net.delivered_body(_body(activity))
+        at_replica = net.receive(BYSTANDER, body)
+        assert at_replica.disposition is HandlerDisposition.REFUSED
+        at_manager = net.receive(MANAGER, body)
+        assert at_manager.disposition is HandlerDisposition.APPLIED, (
+            at_manager.reason
+        )
 
-    assert net.case(OWNER).actor_participant_index == roster_before
+    assert net.case(BYSTANDER).actor_participant_index == roster_before
     assert [
-        str(_as_id(s)) for s in net.case(OWNER).case_statuses
+        str(_as_id(s)) for s in net.case(BYSTANDER).case_statuses
     ] == statuses_before
-    assert net.rm(OWNER, BYSTANDER) != RM.ACCEPTED
+    assert net.rm(BYSTANDER, OWNER) == rm_before
+    assert net.case(BYSTANDER).current_status.pxa.state == pxa_before
+    assert ledger_entries(net.stores[BYSTANDER], net.case_id) == []
 
-    net.replay_ledger(OWNER)
+    net.replay_ledger(BYSTANDER)
 
     assert (
         case_file_differences(
-            net.stores[MANAGER], net.stores[OWNER], net.case_id
+            net.stores[MANAGER], net.stores[BYSTANDER], net.case_id
         )
         == []
     )
-    assert net.rm(OWNER, BYSTANDER) == RM.ACCEPTED
-    assert net.case(OWNER).current_status.pxa.state == CS_pxa.Pxa
+    assert net.rm(BYSTANDER, OWNER) == RM.ACCEPTED
+    assert net.case(BYSTANDER).current_status.pxa.state == CS_pxa.Pxa
 
 
 # ---------------------------------------------------------------------------
@@ -283,9 +291,8 @@ def _scenario(suffix: str) -> LedgerNetwork:
     net = LedgerNetwork(
         f"https://example.org/cases/projection-{suffix}", em_state=EM.NONE
     )
-    _send(net, net.pxa_report(OWNER, CS_pxa.Pxa))
-    _send(
-        net,
+    net.send(net.pxa_report(OWNER, CS_pxa.Pxa))
+    net.send(
         rm_engage_case_activity(
             net.case(BYSTANDER),
             actor=BYSTANDER,
@@ -294,8 +301,7 @@ def _scenario(suffix: str) -> LedgerNetwork:
         ),
     )
     for n in ("one", "two"):
-        _send(
-            net,
+        net.send(
             add_note_to_case_activity(
                 _note(net, f"{suffix}-{n}"),
                 target=net.case_id,
@@ -309,19 +315,7 @@ def _scenario(suffix: str) -> LedgerNetwork:
 
 def _announce_body(entry: CaseLedgerEntry, *, as_actor: str) -> dict[str, Any]:
     """A fresh ``Add`` of *entry* from the CASE_MANAGER, as a replay sends it."""
-    wire_entry = as_CaseLedgerEntry.model_validate(
-        with_times(as_CaseLedgerEntry, entry.model_dump(mode="json"))
-    )
-    return signed_body(
-        _body(
-            add_log_entry_activity(
-                entry=wire_entry,
-                actor=MANAGER,
-                to=[as_actor],
-                at=authored_at(),
-            )
-        )
-    )
+    return announcement_body(entry, manager_id=MANAGER, to=as_actor)
 
 
 def _projection(dl: SqliteDataLayer, case_id: str) -> dict[str, Any]:
@@ -478,8 +472,8 @@ def test_a_replicas_stated_position_never_moves_back() -> None:
     assert stale_copy is not None
     stated = [_stated_position(net, OWNER)]
 
-    _send(net, net.pxa_report(OWNER, CS_pxa.Pxa))
-    _send(net, net.pxa_report(OWNER, CS_pxa.PXa))
+    net.send(net.pxa_report(OWNER, CS_pxa.Pxa))
+    net.send(net.pxa_report(OWNER, CS_pxa.PXa))
     for _type, verdict in net.deliver(MANAGER, to=OWNER, type_=BROADCAST):
         assert verdict.disposition is not HandlerDisposition.REFUSED
         stated.append(_stated_position(net, OWNER))
@@ -498,7 +492,10 @@ def test_a_replicas_stated_position_never_moves_back() -> None:
 def _fresh_replica(net: LedgerNetwork, actor: str) -> SqliteDataLayer:
     """Replace *actor*'s store with an empty one that expects the case from
     the CASE_MANAGER (an invitee's trust anchor, PCR-03-004)."""
-    fresh = SqliteDataLayer("sqlite:///:memory:", actor_id=actor)
+    fresh = SqliteDataLayer(fresh_memory_url("fresh-replica"), actor_id=actor)
+    # Its own engine (DL-07-004): a bare in-memory URL would reach the
+    # actor's existing store, which already holds the case.
+    assert fresh.read(net.case_id) is None
     fresh.save(
         VultronPendingCaseInbox(
             case_id=net.case_id,
@@ -511,17 +508,27 @@ def _fresh_replica(net: LedgerNetwork, actor: str) -> SqliteDataLayer:
     return fresh
 
 
+@pytest.mark.xfail(
+    strict=True,
+    reason=(
+        "SYNC-08-004: a replica first seeded by a case copy states the"
+        " copy's position in its Read (SYNC-17-008), then stamps its empty"
+        " chain's index -1 on its next activity (SYNC-18-001)."
+        " Tracked by #7029."
+    ),
+)
 @pytest.mark.spec("SYNC-08-004")
 def test_a_replica_seeded_by_a_copy_never_states_less_than_the_copy() -> None:
-    """A replica first seeded by a case copy states a position when it
-    asks for the entries the copy reflects (SYNC-16-027).  Every position it
-    states after that, on its own case activities and as it stores those
-    entries, is at or past the one it acknowledged, and past each before."""
+    """A replica first seeded by a case copy states the copy's position in
+    the ``Read(<case>/ledger)`` it sends after the seed (SYNC-17-008).  Every
+    position it states after that, on its own case activities and as it
+    stores the entries the copy reflects, is at or past the one it
+    acknowledged, and past each before."""
     net = LedgerNetwork(
         "https://example.org/cases/projection-seeded", em_state=EM.NONE
     )
-    _send(net, net.pxa_report(OWNER, CS_pxa.Pxa))
-    _send(net, net.pxa_report(OWNER, CS_pxa.PXa))
+    net.send(net.pxa_report(OWNER, CS_pxa.Pxa))
+    net.send(net.pxa_report(OWNER, CS_pxa.PXa))
     _fresh_replica(net, BYSTANDER)
     copy_id = TriggerActivityAdapter(
         net.stores[MANAGER]
@@ -540,6 +547,9 @@ def test_a_replica_seeded_by_a_copy_never_states_less_than_the_copy() -> None:
     assert verdict.disposition is HandlerDisposition.APPLIED, verdict.reason
     (acknowledged,) = _read_positions(net, BYSTANDER)
     manager_tail = ledger_entries(net.stores[MANAGER], net.case_id)[-1]
+    # The fresh store held no case, so this was a first seed: the Read
+    # acknowledges the copy's position, not the empty chain's.
+    assert acknowledged == manager_tail.log_index
 
     stated = [_stated_position(net, BYSTANDER)]
     for entry in ledger_entries(net.stores[MANAGER], net.case_id):

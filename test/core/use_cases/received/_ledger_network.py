@@ -60,7 +60,10 @@ from vultron.adapters.driven.trigger_activity_adapter import (
 from vultron.adapters.driving.fastapi.sender_sequence_holds import (
     end_expired_holds,
 )
-from vultron.adapters.outbox_sealed_body import read_sealed_body_dict
+from vultron.adapters.outbox_sealed_body import (
+    dump_outbound_body,
+    read_sealed_body_dict,
+)
 from vultron.core.behaviors.embargo.copy_commit import (
     PlannedEmbargoEntry,
     commit_and_apply_embargo_entries,
@@ -102,6 +105,7 @@ from vultron.core.states.rm import RM
 from vultron.enums.roles import CVDRole
 from vultron.wire.as2.factories import add_status_to_participant_activity
 from vultron.wire.as2.parser import parse_activity
+from vultron.wire.as2.vocab.base.objects.activities.base import as_Activity
 from vultron.wire.as2.vocab.base.objects.activities.transitive import as_Add
 from vultron.wire.as2.vocab.objects.case_participant import (
     as_CaseParticipant,
@@ -320,6 +324,17 @@ class LedgerNetwork:
         )
         return self.receive_event(receiver, event, without=without)
 
+    def send(self, activity: as_Activity) -> HandlerResult:
+        """Deliver *activity* to the CASE_MANAGER, as its sender's outbox
+        would, and require that it is applied."""
+        verdict = self.receive(
+            MANAGER, json.loads(dump_outbound_body(activity))
+        )
+        assert verdict.disposition is HandlerDisposition.APPLIED, (
+            verdict.reason
+        )
+        return verdict
+
     def delivered_body(
         self, body: dict[str, Any], *, receiver: str | None = None
     ) -> dict[str, Any]:
@@ -525,8 +540,12 @@ class LedgerNetwork:
             semantic_types.append(entry["semanticType"])
         return semantic_types
 
-    def pxa_report(self, member: str, pxa: CS_pxa) -> as_Add:
+    def pxa_report(
+        self, member: str, pxa: CS_pxa, *, to: Sequence[str] = (MANAGER,)
+    ) -> as_Add:
         """*member*'s own ``Add(ParticipantStatus)`` reporting the case at *pxa*.
+
+        Addressed to the CASE_MANAGER unless *to* names other recipients.
 
         A participant reports P, X or A only in the case status its
         participant status embeds (RSH-04-007); every other dimension
@@ -564,7 +583,7 @@ class LedgerNetwork:
                 attributed_to=member,
             ),
             actor=member,
-            to=[MANAGER],
+            to=list(to),
             at=authored_at(),
         )
 

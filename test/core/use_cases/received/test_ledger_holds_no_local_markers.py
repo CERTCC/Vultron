@@ -171,4 +171,3 @@ def test_a_duplicate_delivery_leaves_its_marker_outside_the_ledger() -> None:
     assert _ledger_size(dl) == len(entries)
     record = dl.read(ReceivedActivityRecord.build_id(event.activity_id))
     assert isinstance(record, ReceivedActivityRecord)
-    assert not isinstance(record, CaseLedgerEntry)

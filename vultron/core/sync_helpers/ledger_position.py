@@ -39,9 +39,15 @@ def store_ledger_entry(
     position as idempotent no-ops (SYNC-16-023): the entry is stored and the
     case stays at the copy's position, which already reflects it.  An entry
     at the position's index with another hash is refused, not stored: the
-    chain would name one entry there and the case another.  So is a
-    different entry under the id of one already stored, at any index: a
-    stored entry never changes (SYNC-08-001).
+    chain would name one entry there and the case another.
+
+    A stored entry never changes (SYNC-08-001): a different entry under the
+    id of one already stored, at any index, is refused too.  That leaves
+    SYNC-16-023's no-ops alone, since the entries a copy reflects are the
+    canonical ones and a re-store of the same entry is still a no-op.  No
+    path reaches the refusal today, because a commit takes the tail plus one
+    and a replica's already-stored door skips a stored id before this runs.
+    It is defence in depth for the one write every path shares.
 
     Returns:
         The case as stored, at its new position.

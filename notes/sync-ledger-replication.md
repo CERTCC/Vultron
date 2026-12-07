@@ -488,12 +488,18 @@ same entry forever (ADR-0142).
   position leaves the position where it is: a replica seeded ahead of its chain
   stores the replayed entries as no-ops, and moving back would make the next
   copy look ahead again (SYNC-16-024).
-- **A different entry at the position is refused, never stored.** The entries
-  before the position carry no hash the case names, so a divergence among them
-  shows only at the position's index. `CheckEntryAgreesWithCasePositionNode`
+- **A different entry at the position is refused, never stored.** The case
+  names no hash for the entries before its position, so it shows a divergence
+  among them only at the position's index. `CheckEntryAgreesWithCasePositionNode`
   refuses that entry at ERROR before any effect, and `store_ledger_entry()`
   raises for it, so the chain never names one entry and the case another
   (SYNC-16-025, SYNC-16-026).
+- **A stored entry is never replaced.** `store_ledger_entry()` also raises for
+  a different entry under the id of one already stored, at any index, so a
+  committed entry stays immutable at the one write every path shares
+  (SYNC-08-001, #7021). No path reaches it today: a commit takes the tail
+  plus one, and a replica's already-stored door skips a stored id first. It is
+  defence in depth, so the next caller cannot overwrite an entry.
 - **A case copy is judged by the position it names.** Chain already past it:
   stale, `SKIPPED`, because an old copy can arrive late. A different entry at its
   index: `REFUSED` at ERROR. Otherwise the copy replaces the case, position

@@ -106,7 +106,6 @@ from vultron.wire.as2.factories import (
     rm_engage_case_activity,
     terminate_embargo_activity,
 )
-from vultron.wire.as2.vocab.base.objects.activities.base import as_Activity
 from vultron.wire.as2.vocab.base.objects.activities.transitive import (
     as_Create,
 )
@@ -124,12 +123,6 @@ from ._ledger_network import (
     OWNER,
     LedgerNetwork,
 )
-
-
-def _send(net: LedgerNetwork, activity: as_Activity) -> None:
-    """Deliver *activity* to the CASE_MANAGER, as its sender's outbox would."""
-    verdict = net.receive(MANAGER, json.loads(dump_outbound_body(activity)))
-    assert verdict.disposition is HandlerDisposition.APPLIED, verdict.reason
 
 
 def _replay(net: LedgerNetwork, replica: str) -> list[str]:
@@ -202,8 +195,7 @@ def test_a_replica_follows_the_owners_embargo_activation() -> None:
             "https://example.org/cases/replay-activation", em_state=EM.PROPOSED
         )
     )
-    _send(
-        net,
+    net.send(
         seeded_activation(
             _embargo(net),
             context=net.case_id,
@@ -232,8 +224,7 @@ def test_a_replica_follows_the_owners_rejection_of_a_proposal() -> None:
             "https://example.org/cases/replay-rejection", em_state=EM.PROPOSED
         )
     )
-    _send(
-        net,
+    net.send(
         seeded_proposal_rejection(
             _embargo(net),
             context=net.case_id,
@@ -270,7 +261,7 @@ def _report_pxa(
     em = net.case(MANAGER).em_state
     with monkeypatch.context() as patch:
         fail_pxa_teardown(patch)
-        _send(net, net.pxa_report(OWNER, pxa))
+        net.send(net.pxa_report(OWNER, pxa))
     assert net.case(MANAGER).em_state == em
     assert net.case(MANAGER).current_status.pxa.state == pxa
 
@@ -308,8 +299,7 @@ def test_a_replica_carries_signatories_over_to_a_shorter_activated_revision() ->
     net = _owned(LedgerNetwork("https://example.org/cases/replay-revision"))
     revision = _propose_revision_everywhere(net, days=10)
 
-    _send(
-        net,
+    net.send(
         seeded_activation(
             revision,
             context=net.case_id,
@@ -351,8 +341,7 @@ def test_a_replica_follows_the_owners_rejection_of_a_revision_after_disclosure(
     revision = _propose_revision_everywhere(net, days=120)
     _report_pxa(net, CS_pxa.Pxa, monkeypatch)
 
-    _send(
-        net,
+    net.send(
         seeded_proposal_rejection(
             revision,
             context=net.case_id,
@@ -479,8 +468,7 @@ def test_a_redelivered_owner_activation_entry_changes_nothing() -> None:
             "https://example.org/cases/replay-redelivery", em_state=EM.PROPOSED
         )
     )
-    _send(
-        net,
+    net.send(
         seeded_activation(
             _embargo(net),
             context=net.case_id,
@@ -526,8 +514,7 @@ def test_the_owners_accept_of_an_invite_is_only_its_own_consent() -> None:
         at=authored_at(),
     )
     net.stores[MANAGER].create(invite)
-    _send(
-        net,
+    net.send(
         em_accept_embargo_activity(
             invite,
             context=net.case_id,
@@ -552,8 +539,7 @@ def test_the_owners_accept_of_an_invite_is_only_its_own_consent() -> None:
 def test_a_replica_follows_the_owners_embargo_removal() -> None:
     """Termination Update(EmbargoEvent): ACTIVE → EXITED in both stores."""
     net = _owned(LedgerNetwork("https://example.org/cases/replay-removal"))
-    _send(
-        net,
+    net.send(
         terminate_embargo_activity(
             _embargo(net),
             EmbargoTermination.other(),
@@ -582,7 +568,7 @@ def test_a_replica_follows_a_participants_adopted_case_status() -> None:
             "https://example.org/cases/replay-case-status", em_state=EM.NONE
         )
     )
-    _send(net, net.pxa_report(OWNER, CS_pxa.Pxa))
+    net.send(net.pxa_report(OWNER, CS_pxa.Pxa))
 
     assert "add_case_status_to_case" in _replay(net, BYSTANDER)
     manager, replica = net.case(MANAGER), net.case(BYSTANDER)
@@ -617,8 +603,7 @@ def test_a_replica_follows_a_participants_engagement_decision(
     )
     net.set_rm(BYSTANDER, RM.VALID)
     owner_before = {s: net.rm(s, OWNER) for s in (MANAGER, OWNER)}
-    _send(
-        net,
+    net.send(
         factory(
             net.case(BYSTANDER),
             actor=BYSTANDER,

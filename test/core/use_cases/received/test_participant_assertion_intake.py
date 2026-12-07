@@ -64,18 +64,21 @@ def _entries(net: LedgerNetwork, actor_id: str) -> list[CaseLedgerEntry]:
 
 @pytest.mark.spec("CLP-01-001")
 def test_a_participants_act_waits_for_the_case_manager_to_process_it() -> None:
-    """The replica holds the bystander's act as an unprocessed assertion.
+    """The bystander's act is a claim only the CASE_MANAGER can settle.
 
-    Delivered to the owner's replica first, the engage moves nothing there
-    and adds no entry.  Only once the CASE_MANAGER has processed it into the
+    Delivered to the owner's replica first, the engage is refused there,
+    since the owner is not the case's CASE_MANAGER, and it moves nothing and
+    adds no entry.  Only once the CASE_MANAGER has processed it into the
     ledger, and the replica has the resulting entry, does the replica record
     the bystander at ``ACCEPTED``.
     """
     net, body = _engaging("https://example.org/cases/assertion-awaits-cm")
     replica_entries = _entries(net, OWNER)
 
-    net.receive(OWNER, body)
+    at_replica = net.receive(OWNER, body)
 
+    assert at_replica.disposition is HandlerDisposition.REFUSED
+    assert "not the CASE_MANAGER" in (at_replica.reason or "")
     assert net.rm(OWNER, BYSTANDER) == RM.VALID
     assert _entries(net, OWNER) == replica_entries
 
@@ -120,9 +123,11 @@ def test_the_receivers_role_alone_reads_the_act_as_an_assertion() -> None:
     assert not [key for key in body if "assert" in key.lower()]
     manager_before = len(_entries(net, MANAGER))
 
-    net.receive(OWNER, body)
+    at_replica = net.receive(OWNER, body)
     verdict = net.receive(MANAGER, body)
 
+    assert at_replica.disposition is HandlerDisposition.REFUSED
+    assert "not the CASE_MANAGER" in (at_replica.reason or "")
     assert verdict.disposition is HandlerDisposition.APPLIED, verdict.reason
     assert [
         entry.log_object_id

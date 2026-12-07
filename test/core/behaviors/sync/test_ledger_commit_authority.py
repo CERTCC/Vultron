@@ -35,8 +35,9 @@ from test.core.use_cases.received.conftest import (
 )
 from test.support.act_clock import ACT_AT
 from test.support.act_runner import run_in_act, run_tree
+from test.support.inbox_replay import ledger_announce_event
 from test.support.ledger import ledger_entries
-from test.support.objects import authored_at, make, with_times
+from test.support.objects import authored_at, make
 from test.support.received import received_event
 from test.support.signatures import signature_of
 from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
@@ -53,7 +54,6 @@ from vultron.core.behaviors.sync.commit_tree import (
 from vultron.core.behaviors.sync.nodes import CreateLogEntryNode
 from vultron.core.behaviors.sync.nodes.chain import _to_persistable_entry
 from vultron.core.models._helpers import now_utc
-from vultron.core.models.activity import VultronActivity
 from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.case_ledger import (
     HashChainLedgerRecord,
@@ -72,13 +72,9 @@ from vultron.core.use_cases.received.sync import (
 )
 from vultron.errors import VultronEntryRefusedError
 from vultron.wire.as2.factories import (
-    add_log_entry_activity,
     add_note_to_case_activity,
 )
 from vultron.wire.as2.vocab.base.objects.object_types import as_Note
-from vultron.wire.as2.vocab.objects.case_ledger_entry import (
-    as_CaseLedgerEntry as WireCaseLedgerEntry,
-)
 from vultron.wire.as2.vocab.objects.vulnerability_case import (
     as_VulnerabilityCase,
 )
@@ -179,22 +175,7 @@ def _announce(
     entry: CaseLedgerEntry, sender: str, to: str
 ) -> AddLogEntryReceivedEvent:
     """*sender*'s ``Add(CaseLedgerEntry)`` carrying *entry*, addressed to *to*."""
-    wire_entry = WireCaseLedgerEntry.model_validate(
-        with_times(WireCaseLedgerEntry, entry.model_dump(mode="json"))
-    )
-    activity = add_log_entry_activity(
-        entry=wire_entry, actor=sender, to=[to], at=authored_at()
-    )
-    event = cast(AddLogEntryReceivedEvent, received_event(activity))
-    event.activity = make(
-        VultronActivity,
-        id_=event.activity_id,
-        type_="Add",
-        actor=sender,
-        to=[to],
-        object_=entry,
-    )
-    return event
+    return ledger_announce_event(entry, actor=sender, to=to)
 
 
 def _deliver(
@@ -317,9 +298,15 @@ def _forged_entry(genesis_hash: str) -> CaseLedgerEntry:
 
 
 @pytest.mark.spec("SYNC-01-004")
-@pytest.mark.parametrize(("receiver", "entries"), [(MANAGER, 1), (REPLICA, 0)])
+@pytest.mark.parametrize(
+    ("receiver", "entries", "disposition"),
+    [
+        (MANAGER, 1, HandlerDisposition.APPLIED),
+        (REPLICA, 0, HandlerDisposition.REFUSED),
+    ],
+)
 def test_only_the_case_manager_commits_a_participant_assertion(
-    receiver: str, entries: int
+    receiver: str, entries: int, disposition: HandlerDisposition
 ) -> None:
     """A participant's ``Add(Note)`` becomes an entry where the CASE_MANAGER
     receives it, and nowhere else: a replica that receives the same act
@@ -341,7 +328,7 @@ def test_only_the_case_manager_commits_a_participant_assertion(
     )
 
     py_trees.blackboard.Blackboard.storage.clear()
-    run_in_act(
+    result = run_in_act(
         AddNoteToCaseReceivedUseCase(
             dl,
             event,
@@ -350,6 +337,7 @@ def test_only_the_case_manager_commits_a_participant_assertion(
         )
     )
 
+    assert result.disposition is disposition, result.reason
     assert len(ledger_entries(dl, CASE_ID)) == entries
 
 
@@ -484,6 +472,39 @@ def test_an_announced_rewrite_of_a_committed_entry_changes_nothing(
         _deliver(manager_dl, _announce(rewrite, sender, MANAGER))
 
     assert ledger_entries(manager_dl, CASE_ID) == committed
+
+
+@pytest.mark.spec("SYNC-08-001")
+def test_a_replica_keeps_the_entry_it_stored_under_a_reused_index() -> None:
+    """A replica that stored the CASE_MANAGER's entry 0 keeps it when an
+    ``Add`` from the CASE_MANAGER carries different content at index 0: the
+    stored entry is not replaced."""
+    dl = SqliteDataLayer("sqlite:///:memory:", actor_id=REPLICA)
+    case = _seed_case(dl)
+    first = _forged_entry(case.genesis_hash)
+    assert (
+        _deliver(dl, _announce(first, MANAGER, REPLICA))
+        is HandlerDisposition.APPLIED
+    )
+    other = _to_persistable_entry(
+        HashChainLedgerRecord(
+            case_id=CASE_ID,
+            log_index=0,
+            object_id="https://example.org/activities/other",
+            semantic_type="add_note_to_case",
+            payload_snapshot=_note_snapshot(VENDOR, 77),
+            prev_log_hash=case.genesis_hash,
+            received_at=ACT_AT,
+        )
+    )
+    assert other.id_ == first.id_
+    assert other.entry_hash != first.entry_hash
+
+    _deliver(dl, _announce(other, MANAGER, REPLICA))
+
+    assert [e.entry_hash for e in ledger_entries(dl, CASE_ID)] == [
+        first.entry_hash
+    ]
 
 
 @pytest.mark.spec("SYNC-08-001")
