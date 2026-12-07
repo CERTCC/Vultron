@@ -32,24 +32,19 @@ from test.core.behaviors.embargo.nodes.conftest import (
     make_case_with_manager,
 )
 from test.core.behaviors.embargo.test_announce_teardown_tree import (
-    _REMOVE_RULE,
-    _carried,
     _make_factory,
     _make_termination_event,
+    _teardown_tree,
 )
 from test.support.act_runner import run_tree
 from test.support.ledger import committed_semantic_types
 from vultron.adapters.driven.sync_activity_adapter import SyncActivityAdapter
 from vultron.adapters.driven.wire_render.as2 import As2WireRenderAdapter
 from vultron.core.behaviors.bridge import BTBridge
-from vultron.core.behaviors.embargo.announce_teardown_tree import (
-    terminate_embargo_on_case_tree,
-)
 from vultron.core.behaviors.embargo.nodes import (
     EMBARGO_TEARDOWN_SEMANTIC_TYPE,
 )
 from vultron.core.models.case import VulnerabilityCase
-from vultron.core.models.embargo_termination import EmbargoTermination
 from vultron.core.states.em import EM
 
 
@@ -70,15 +65,7 @@ def test_a_teardown_with_only_the_case_manager_announces_nothing() -> None:
             wire_render_port=As2WireRenderAdapter(),
             sync_port=SyncActivityAdapter(dl),
         ),
-        tree=terminate_embargo_on_case_tree(
-            sender_rule=_REMOVE_RULE,
-            case_id=case.id_,
-            embargo_id=embargo.id_,
-            termination=EmbargoTermination.other(),
-            embargo=_carried(case, embargo.id_),
-            sender_actor_id=CASE_MANAGER_ACTOR,
-            terminated_at=None,
-        ),
+        tree=_teardown_tree(case, embargo.id_),
         actor_id=CASE_MANAGER_ACTOR,
         activity=_make_termination_event(
             case, embargo, "https://example.org/activities/emb19002"

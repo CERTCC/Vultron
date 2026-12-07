@@ -2614,9 +2614,9 @@ def _cm_store_with_embargo(
     em: EM, *, with_reporter: bool = False
 ) -> SqliteDataLayer:
     """The CASE_MANAGER's store: the vendor (Case Owner) and the CASE_MANAGER
-    seated on a case whose embargo is proposed, active, or active under an
-    open revision (REVISE).  *with_reporter* also seats a non-owner reporter,
-    a signatory like the others.
+    seated on a case with no embargo (NONE), or whose embargo is proposed,
+    active, or active under an open revision (REVISE).  *with_reporter* also
+    seats a non-owner reporter, a signatory like the others.
 
     The participants are attached before the embargo is registered, so each
     holds a consent row for it (ADR-0122).
@@ -2669,10 +2669,10 @@ def _cm_store_with_embargo(
         context=CASE_ID,
         end_time=days_from_now(45),
     )
-    embargoes = [embargo]
+    embargoes = [] if em is EM.NONE else [embargo]
     if em in (EM.ACTIVE, EM.REVISE):
         activate(case, embargo)
-    else:
+    elif em is EM.PROPOSED:
         propose(case, embargo)
     if em is EM.REVISE:
         revision = make(

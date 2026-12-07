@@ -75,27 +75,47 @@ def _rows(record: CaseParticipant) -> dict[str, ECS]:
 
 @pytest.mark.spec("EP-06-001")
 def test_adding_a_seated_participant_again_keeps_its_rows() -> None:
-    """The second add writes no row and changes none."""
+    """The record is seated, its rows move on, and the add runs again on a
+    fresh read of the stored record, as a retry does: it writes no row,
+    changes none, and the stored record keeps every row."""
+    datalayer = SqliteDataLayer("sqlite:///:memory:", actor_id=OWNER_ACTOR_ID)
     case = make(VulnerabilityCase, id_=CASE_ID, attributed_to=OWNER_ACTOR_ID)
     agreed, *open_ids = _MOVED_ROWS
     activate(case, agreed)
     propose(case, *open_ids)
-    record = make(
+    seated = make(
         CaseParticipant,
         attributed_to=INVITEE_ACTOR_ID,
         context=CASE_ID,
     )
-    assert case.add_participant(record) is True
-    record.embargo_consents = [
-        EmbargoConsent(embargo_id=embargo_id, state=state)
-        for embargo_id, state in _MOVED_ROWS.items()
-    ]
+    assert case.add_participant(seated) is True
+    datalayer.create(case)
+    # The rows have since left UNINVITED: the participant was invited to,
+    # answered, or let lapse each embargo.
+    datalayer.create(
+        make(
+            CaseParticipant,
+            id_=seated.id_,
+            attributed_to=INVITEE_ACTOR_ID,
+            context=CASE_ID,
+            embargo_consents=[
+                EmbargoConsent(embargo_id=embargo_id, state=state)
+                for embargo_id, state in _MOVED_ROWS.items()
+            ],
+        )
+    )
 
-    wrote = case.add_participant(record)
+    retried = datalayer.read(seated.id_)
+    assert isinstance(retried, CaseParticipant)
+    wrote = case.add_participant(retried)
+    datalayer.save(case)
+    datalayer.save(retried)
 
     assert wrote is False
-    assert _rows(record) == _MOVED_ROWS
-    assert case.actor_participant_index == {INVITEE_ACTOR_ID: record.id_}
+    stored = datalayer.read(seated.id_)
+    assert isinstance(stored, CaseParticipant)
+    assert _rows(stored) == _MOVED_ROWS
+    assert case.actor_participant_index == {INVITEE_ACTOR_ID: seated.id_}
 
 
 def _replica() -> tuple[SqliteDataLayer, BTBridge, VultronService]:

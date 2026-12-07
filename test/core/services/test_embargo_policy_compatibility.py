@@ -22,8 +22,12 @@ one inside it compatible.  A bound the policy does not declare limits
 nothing.
 
 No evaluator exists yet: EP-03 is production scope, and #424 tracks
-building it.  The test names the evaluator it expects; the implementing
-change may name it otherwise and update this import.
+building it.  The evaluator's name is this test's contract:
+``vultron.core.services.embargo_compatibility.duration_is_compatible(policy,
+duration) -> bool``.  Building it under that name makes every case below
+run, and the strict ``xfail`` then fails loudly until it is removed.  #424
+records the same name, so building it under another one is a change to this
+test, made in the same pull request.
 """
 
 import importlib

@@ -32,16 +32,15 @@ import pytest
 from py_trees.common import Status
 
 from test.core.behaviors.status.test_add_participant_status_bt import (
-    ACTOR_ID,
     CASE_ID,
     CASE_MANAGER_ID,
-    CM_PARTICIPANT_ID,
-    PARTICIPANT_ID,
+    _cm_store_with_embargo,
     _pxa_report,
     _run_at_case_manager,
 )
 from test.core.use_cases.triggers.embargo.test_negotiation_refused_at_pxa import (
     _PXA_REFUSAL,
+    _PXA_STATES,
     _propose,
     _set_pxa,
 )
@@ -51,13 +50,11 @@ from test.support.received import received_event
 from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.core.models.actor import VultronService
 from vultron.core.models.case import VulnerabilityCase
-from vultron.core.models.case_participant import CaseParticipant
 from vultron.core.models.events.status import (
     AddParticipantStatusToParticipantReceivedEvent,
 )
 from vultron.core.states.cs import CS_pxa
 from vultron.core.states.em import EM
-from vultron.enums.roles import CVDRole
 from vultron.errors import VultronInvalidStateTransitionError
 from vultron.wire.as2.vocab.base.objects.actors import as_Service
 
@@ -69,11 +66,11 @@ from .conftest import (
     _persist_actor,
 )
 
-#: The three CS conditions EMB-13-002 names.  X is stored as ``PXa``: a
-#: public exploit makes the vul public (CSB-17), so ``pXa`` does not last.
-_PXA_STATES = pytest.mark.parametrize(
-    "pxa", [CS_pxa.Pxa, CS_pxa.PXa, CS_pxa.pxA], ids=["P", "X", "A"]
-)
+#: The refusals that keep a proposal from EM Exited at P, X or A: the EM
+#: state admits none (EP-09-001), or the P/X/A eligibility check refuses
+#: it.  Either one is the requirement met; a refusal for another reason
+#: is not.
+_REFUSAL = rf"'EXITED' admits no embargo proposal|{_PXA_REFUSAL}"
 
 _PARTICIPANT_SEEKS_AT_ATTACKS = (
     "CSB-14-003: a participant that is not the CASE_MANAGER sends its"
@@ -105,7 +102,7 @@ def test_the_case_manager_seeks_no_embargo_after_an_exit_at_pxa(
     register_before = _case(dl, case.id_).embargo_register
     embargoes_before = dl.list_objects("EmbargoEvent")
 
-    with pytest.raises(VultronInvalidStateTransitionError):
+    with pytest.raises(VultronInvalidStateTransitionError, match=_REFUSAL):
         _propose(dl, owner.id_, case.id_)
 
     stored = _case(dl, case.id_)
@@ -132,7 +129,7 @@ def test_a_participant_seeks_no_embargo_after_an_exit_at_pxa(
     assert _case(dl, case.id_).em_state == EM.EXITED
     embargoes_before = dl.list_objects("EmbargoEvent")
 
-    with pytest.raises(VultronInvalidStateTransitionError):
+    with pytest.raises(VultronInvalidStateTransitionError, match=_REFUSAL):
         _propose(dl, finder.id_, case.id_)
 
     assert _case(dl, case.id_).em_state == EM.EXITED
@@ -147,35 +144,10 @@ def test_a_participant_seeks_no_embargo_after_an_exit_at_pxa(
 
 def _cm_store_without_embargo() -> SqliteDataLayer:
     """The CASE_MANAGER's store: the vendor (Case Owner) and the
-    CASE_MANAGER seated on a case with no embargo (EM None)."""
-    dl = SqliteDataLayer("sqlite:///:memory:", actor_id=CASE_MANAGER_ID)
+    CASE_MANAGER seated on a case with no embargo (EM None), with the
+    CASE_MANAGER's own actor record, which its propose trigger reads."""
+    dl = _cm_store_with_embargo(EM.NONE)
     dl.create(make(VultronService, id_=CASE_MANAGER_ID))
-    vendor = make(
-        CaseParticipant,
-        id_=PARTICIPANT_ID,
-        context=CASE_ID,
-        attributed_to=ACTOR_ID,
-        case_roles=[CVDRole.CASE_OWNER, CVDRole.VENDOR],
-    )
-    manager = make(
-        CaseParticipant,
-        id_=CM_PARTICIPANT_ID,
-        context=CASE_ID,
-        attributed_to=CASE_MANAGER_ID,
-        case_roles=[CVDRole.CASE_MANAGER],
-    )
-    case = make(
-        VulnerabilityCase,
-        id_=CASE_ID,
-        name="Attacks case",
-        attributed_to=CASE_MANAGER_ID,
-    )
-    case.add_participant(vendor)
-    case.add_participant(manager)
-    dl.create(case)
-    dl.create(vendor)
-    dl.create(manager)
-    assert case.em_state == EM.NONE
     return dl
 
 

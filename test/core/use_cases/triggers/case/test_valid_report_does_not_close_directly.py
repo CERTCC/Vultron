@@ -39,6 +39,7 @@ from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.adapters.driven.trigger_activity_adapter import (
     TriggerActivityAdapter,
 )
+from vultron.core.models.participant_status import ParticipantStatus
 from vultron.core.states.rm import RM
 from vultron.core.use_cases.triggers.case import SvcAddParticipantStatusUseCase
 from vultron.core.use_cases.triggers.requests import (
@@ -143,4 +144,12 @@ def test_a_participant_closes_once_through_accepted_or_deferred(
 
     _request_closure(store)
 
-    assert len(store.dl.outbox_list()) == 1
+    queued = [store.dl.read(i) for i in store.dl.outbox_list()]
+    assert len(queued) == 1, queued
+    (sent,) = queued
+    # The one message sent is the vendor's own status, at RM Closed.
+    assert getattr(sent, "type_", None) == "Add", sent
+    assert getattr(sent, "actor", None) == store.vendor_id, sent
+    status = getattr(sent, "object_", None)
+    assert isinstance(status, ParticipantStatus), status
+    assert status.rm.state is RM.CLOSED

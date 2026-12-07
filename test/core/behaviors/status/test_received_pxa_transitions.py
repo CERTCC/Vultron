@@ -34,10 +34,8 @@ import pytest
 from py_trees.common import Status
 
 from test.core.behaviors.status.test_add_participant_status_bt import (
-    ACTOR_ID,
     CASE_ID,
     CASE_MANAGER_ID,
-    CM_PARTICIPANT_ID,
     PARTICIPANT_ID,
     _case_status_entries,
     _cm_store_with_embargo,
@@ -46,7 +44,8 @@ from test.core.behaviors.status.test_add_participant_status_bt import (
     _seed_case_pxa,
 )
 from test.support.embargo_register import terminate
-from test.support.objects import authored_at, make
+from test.support.ledger import ledger_entries
+from test.support.objects import authored_at
 from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.adapters.driven.trigger_activity_adapter import (
     TriggerActivityAdapter,
@@ -57,45 +56,11 @@ from vultron.core.models.case_status import CaseStatus
 from vultron.core.states.cs import CS_pxa
 from vultron.core.states.em import EM
 from vultron.core.states.rm import RM
-from vultron.enums.roles import CVDRole
-from vultron.wire.as2.vocab.objects.case_participant import as_CaseParticipant
 
 #: A received CP, CX and CA, by shorthand: the ``pxa`` each one reports.
 _CP = CS_pxa.Pxa
 _CX = CS_pxa.pXa
 _CA = CS_pxa.pxA
-
-
-def _store_without_embargo() -> SqliteDataLayer:
-    """The CASE_MANAGER's store: the vendor (Case Owner) and the
-    CASE_MANAGER seated on a case that has never had an embargo (EM N)."""
-    dl = SqliteDataLayer("sqlite:///:memory:", actor_id=CASE_MANAGER_ID)
-    vendor = make(
-        as_CaseParticipant,
-        id_=PARTICIPANT_ID,
-        context=CASE_ID,
-        attributed_to=ACTOR_ID,
-        case_roles=[CVDRole.CASE_OWNER],
-    )
-    manager = make(
-        as_CaseParticipant,
-        id_=CM_PARTICIPANT_ID,
-        context=CASE_ID,
-        attributed_to=CASE_MANAGER_ID,
-        case_roles=[CVDRole.CASE_MANAGER],
-    )
-    case = make(
-        VulnerabilityCase,
-        id_=CASE_ID,
-        name="Received threat case",
-        attributed_to=CASE_MANAGER_ID,
-    )
-    case.add_participant(vendor)
-    case.add_participant(manager)
-    dl.create(case)
-    dl.create(vendor)
-    dl.create(manager)
-    return dl
 
 
 def _store_at(em: EM) -> SqliteDataLayer:
@@ -104,9 +69,7 @@ def _store_at(em: EM) -> SqliteDataLayer:
     EM ``EXITED`` is an embargo that was in force and was terminated early,
     so the case reached X through A, as the EM grammar allows.
     """
-    if em is EM.NONE:
-        dl = _store_without_embargo()
-    elif em is EM.EXITED:
+    if em is EM.EXITED:
         dl = _cm_store_with_embargo(EM.ACTIVE)
         case = _case(dl)
         terminate(case)
@@ -160,10 +123,22 @@ def _sender_rm(dl: SqliteDataLayer) -> RM:
 def _receive(
     dl: SqliteDataLayer, make_payload: Callable[..., Any], pxa: CS_pxa
 ) -> VulnerabilityCase:
-    """Deliver the Case Owner's *pxa* report to the CASE_MANAGER."""
+    """Deliver the Case Owner's *pxa* report to the CASE_MANAGER.
+
+    The CASE_MANAGER commits the received activity to the case ledger, and
+    that commit, fanned out as ``Add(CaseLedgerEntry)``, is the CK the
+    requirements discharge (MSM-03-008, MSM-05-002), so every delivery here
+    checks for it.
+    """
     assert _sender_rm(dl) is not RM.CLOSED
-    result = _run_at_case_manager(dl, make_payload(_pxa_report(pxa)))
+    report = _pxa_report(pxa)
+    result = _run_at_case_manager(dl, make_payload(report))
     assert result.status == Status.SUCCESS, result.feedback_message
+    committed = [
+        entry.payload_snapshot.get("id")
+        for entry in ledger_entries(dl, CASE_ID)
+    ]
+    assert report.id_ in committed, committed
     return _case(dl)
 
 
@@ -174,9 +149,11 @@ def _open_proposal_ids(case: VulnerabilityCase) -> list[str]:
 def _assert_committed_unchanged(
     dl: SqliteDataLayer, before: CaseStatus
 ) -> None:
-    """Any case status the CASE_MANAGER commits for a duplicate restates the
+    """The case status the CASE_MANAGER commits for a duplicate restates the
     P/X/A and EM it already held, so no replica moves either."""
-    for entry in _case_status_entries(dl):
+    entries = _case_status_entries(dl)
+    assert entries, "the duplicate committed no case status to compare"
+    for entry in entries:
         committed = entry.payload_snapshot["object"]
         assert committed["pxaState"] == before.pxa.state.name, committed
         assert committed["emState"] == before.em.state.value, committed

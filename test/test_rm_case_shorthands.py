@@ -26,13 +26,11 @@ from typing import Any
 
 import pytest
 
+from test.metadata.test_msm_mapping import _occasions_carrying
 from test.support.objects import authored_at
 from test.support.received import received_event
 from vultron.core.models.events import MessageSemantics
-from vultron.semantic_registry import (
-    SEMANTIC_REGISTRY,
-    find_matching_semantics,
-)
+from vultron.semantic_registry import find_matching_semantics
 from vultron.semantic_registry._occasion import ProtocolShorthand
 from vultron.wire.as2.factories.case.rm import (
     rm_defer_case_activity,
@@ -49,12 +47,7 @@ _Factory = Callable[..., as_Activity]
 
 def _semantics_naming(shorthand: ProtocolShorthand) -> set[MessageSemantics]:
     """Every semantic type with an occasion that carries *shorthand*."""
-    return {
-        entry.semantics
-        for entry in SEMANTIC_REGISTRY
-        for occasion in entry.occasions
-        if occasion.shorthand is shorthand
-    }
+    return {semantics for semantics, _ in _occasions_carrying(shorthand)}
 
 
 def _built(factory: _Factory) -> as_Activity:

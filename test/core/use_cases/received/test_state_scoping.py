@@ -91,7 +91,6 @@ _OWNER = "https://example.org/actors/owner-sm10"
 _VENDOR = "https://example.org/actors/vendor-sm10"
 _REPORTER = "https://example.org/actors/reporter-sm10"
 _CASE_ID = "https://example.org/cases/case-sm10"
-_CASE_ACTOR_SERVICE_URL = "http://case-actor:7999/api/v2"
 
 
 def _participant_id(actor_id: str) -> str:
@@ -247,23 +246,8 @@ def test_a_status_message_moves_its_senders_rm_and_vf_and_no_one_elses(
     } == others_before
 
 
-@pytest.fixture
-def case_actor_url(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
-    """Name a Case Actor service, so the receiver can propose its case."""
-    from vultron.config.app import reload_config
-
-    monkeypatch.setenv(
-        "VULTRON_ACTOR__CASE_ACTOR_SERVICE_URL", _CASE_ACTOR_SERVICE_URL
-    )
-    reload_config()
-    yield
-    # Undo before reloading, so the URL is not cached for later tests (#2086).
-    monkeypatch.undo()
-    reload_config()
-
-
 @pytest.mark.spec("SM-10-001")
-@pytest.mark.usefixtures("case_actor_url")
+@pytest.mark.usefixtures("case_actor_service_url")
 def test_a_report_receipt_records_the_receiver_at_rm_received() -> None:
     """The receiver of a report ``Offer`` holds the report at RM Received in
     its own store; the Reporter that sent it is not the one recorded."""
