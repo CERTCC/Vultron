@@ -43,17 +43,15 @@ from vultron.adapters.outbox_sealed_body import (
     dump_outbound_body,
     read_sealed_body_dict,
 )
+from vultron.adapters.utils import strip_id_prefix
 from vultron.core.models.use_case_result import HandlerDisposition
 from vultron.core.states.cs import CS_pxa
 
 pytestmark = pytest.mark.integration
 
 CASE_ID = "https://example.org/cases/case-copy-proof"
-#: The served Owner's inbox route; the app takes the actor's short name
-#: under its own users base (``LedgerNetwork``'s actors).
-_OWNER_INBOX = (
-    f"/api/v2/actors/{OWNER.removeprefix('https://example.org/users/')}/inbox/"
-)
+#: The served Owner's inbox route.
+_OWNER_INBOX = f"/api/v2/actors/{strip_id_prefix(OWNER)}/inbox/"
 
 
 @pytest.fixture

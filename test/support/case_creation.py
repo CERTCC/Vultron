@@ -213,8 +213,15 @@ def accept_case_proposal(
     fresh one when not given, seeded with the report either way.
     *call_out* is the CASE_MANAGER's admission policy (CP-05-002); the
     default admits the proposal.  *event* is a received proposal to deliver
-    again, byte for byte; a new one is built when not given.
+    again, byte for byte; a new one is built when not given.  *event*
+    already fixes the proposal's shape, so passing it with *with_policy*
+    or *exploit_public* raises ``ValueError``.
     """
+    if event is not None and (with_policy or exploit_public):
+        raise ValueError(
+            "event already fixes the proposal; build it with"
+            " case_proposal_event(with_policy=..., exploit_public=...)"
+        )
     dl = dl if dl is not None else CreationOrderStore()
     if dl.read(REPORT) is None:
         dl.save(make(VulnerabilityReport, id_=REPORT, attributed_to=REPORTER))
