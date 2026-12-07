@@ -45,6 +45,7 @@ groups:
       A test asserts the port's declared methods equal a list of read methods
       written out in the test, so any method added to the port fails it.
     stories:
+    - story_2026_102
     - story_2026_108
   - id: CRD-01-003
     priority: MUST
@@ -137,6 +138,7 @@ groups:
       fake, asserts each result carries all five parts.
     stories:
     - story_2026_102
+    - story_2026_104
   - id: CRD-02-002
     priority: MUST
     kind: architecture
@@ -284,6 +286,7 @@ groups:
       untranslated fact naming that field with the unknown-value reason.
     stories:
     - story_2026_102
+    - story_2026_104
   - id: CRD-03-004
     priority: MUST
     kind: project
@@ -300,7 +303,7 @@ groups:
       and carries the unknown-value reason, and a second case whose own
       `status` holds an unknown value is returned the same way.
     stories:
-    - story_2026_102
+    - story_2026_104
   - id: CRD-03-005
     priority: MUST
     kind: project
@@ -315,4 +318,4 @@ groups:
       The CRD-03-001 test asserts every inference's rule identifier is a row
       identifier on the VINCE crosswalk page.
     stories:
-    - story_2026_102
+    - story_2026_104

@@ -33,6 +33,7 @@ groups:
       any request to a host other than the chosen outside system or the Vultron
       node, configured or typed on the page.
     stories:
+    - story_2026_102
     - story_2026_107
   - id: SHD-01-002
     priority: MUST_NOT
@@ -145,8 +146,6 @@ groups:
       and asserts no image layer contains it, asserts the Compose file names the
       credential only through `${VAR}` interpolation, and asserts the tool reads
       it from the environment and refuses to read a case without it.
-    stories:
-    - story_2026_107
   - id: SHD-02-004
     priority: MUST_NOT
     kind: project
@@ -277,7 +276,7 @@ groups:
       A run against a recorded transport fails on any request that is not a GET,
       or whose path is not a node's case ledger list or event-stream endpoint.
     stories:
-    - story_2026_107
+    - story_2026_102
   - id: SHD-04-002
     priority: MUST
     kind: project
@@ -522,6 +521,8 @@ groups:
     verification: >-
       A test runs the command into a temporary directory and asserts it writes
       the generated rules and the docs page.
+    stories:
+    - story_2026_106
   - id: SHD-05-009
     priority: MUST
     kind: project
@@ -539,6 +540,8 @@ groups:
     verification: >-
       A currency test builds the generated rules and the page and asserts they
       equal the committed files.
+    stories:
+    - story_2026_106
   - id: SHD-05-010
     priority: MUST
     kind: project
