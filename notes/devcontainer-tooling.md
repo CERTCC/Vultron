@@ -6,8 +6,10 @@ description: >
   Environment-level pitfalls specific to this devcontainer: why every tool must
   run under `uv run`, why the image exports no `PYTHONPATH` and what to do in
   a container built before that fix, the `UV_NO_SYNC=1`
-  workaround for a root-owned venv, why an editor diagnostic on another
-  worktree's file is unverified until `pyright-changed` runs there, running `ruff`
+  workaround for a root-owned venv, the hooks that keep the launch checkout on
+  `origin/main` and the question checker reading `main` itself, why an editor
+  diagnostic is unverified until `pyright-changed` runs in the file's worktree,
+  running `ruff`
   bare, why every heavy local
   check goes through the per-host `run-heavy.py` lock and where its slots file
   lives, the hanging
@@ -57,16 +59,41 @@ A test's child Python process takes its environment from `child_env()`
 regardless ([testing-pitfalls](testing-pitfalls.md) § "A Child Python
 Process Gets Its Environment From `child_env()`").
 
-## An Editor Diagnostic on Another Worktree's File Is Unverified
+## The Launch Checkout Follows `origin/main` by Hook
 
-An editor diagnostic on a file in another worktree is unverified until
-`PYTHONPATH= uv run pyright-changed`, run in that worktree, reports it; report
-only what pyright confirms. `pyright-changed` checks the files the worktree's
-branch changed, the files an agent edits there. The editor's language server is
-rooted at the session's launch directory and resolves every import against
-that checkout's code, so a launch checkout behind `main` flags names the
-worktree defines (#7060). A launch checkout on a merged branch is the usual
-cause: `orient-agent` reports one, and the user switches it.
+Read `main` from `origin/main`, never from a working tree. Every session starts in
+the launch checkout (`$CLAUDE_PROJECT_DIR`, `/app` in a slot), and anything reading
+its tree — `spec-dump`, `targeted-tests`, a grep — reads that tree's commit, which
+nothing but these hooks moves (#6866). `.claude/settings.json` runs
+`vultron/metadata/main_checkout.py` at `SessionStart`, at `UserPromptSubmit` and
+before each `ask_check` hook. It fast-forwards only a checkout that is on `main`,
+has no staged or unstaged change and no merge in progress, whose `main` no other
+worktree has checked out (the host may share `.git`), and that `origin/main`
+contains; otherwise it prints why and changes nothing. A checkout on another
+branch is never moved: `orient-agent` reports one whose PR has merged, and the user
+switches it. A `main-checkout: ... was not moved` line means the checkout is still
+behind: read `git show origin/main:<path>` or a worktree instead, and tell the user
+why it stays. The question checker's
+premise reader never reads a working tree: it reads a `git archive` snapshot of
+`origin/main` (`ask_check/main_tree.py`).
+
+## An Editor Diagnostic Is Unverified Until `pyright-changed` Confirms It
+
+An editor diagnostic on a file is unverified until
+`PYTHONPATH= uv run pyright-changed`, run in that file's worktree, reports it;
+report only what pyright confirms. Claude Code starts one `pyright-langserver` per
+session, rooted at the launch checkout, and no config change fixes what it reports
+(#6866, #7060):
+
+- **Imports resolve against the launch checkout.** The venv's editable install is a
+  setuptools import-hook finder, which pyright cannot follow, so a `vultron` import
+  resolves only through the server's root. An `executionEnvironments` root must be a
+  literal path, never a glob such as `/tmp/wt-*`, so a tracked config cannot name
+  worktrees that come and go. A name new on a worktree's branch is "unknown".
+- **The index is the one from server start.** The server does not re-read files
+  that `git` changes on disk, so even after the launch checkout moves, it answers
+  from the old tree until the session restarts: after a fast-forward it still put
+  `path_preferences` at its old line and found no `EMBARGO_OUTLIVE_ALLOWANCE`.
 
 ## `uv run` Fails With "Permission Denied": Rebuild, or `UV_NO_SYNC=1`
 

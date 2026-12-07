@@ -52,6 +52,10 @@ from vultron.metadata.planning.ask_check.hooks import (
     ask_user_question_hook,
     stop_hook,
 )
+from vultron.metadata.planning.ask_check.main_tree import (
+    MainTreeSource,
+    main_snapshot,
+)
 from vultron.metadata.planning.ask_check.model_call import (
     SKIP_ENV,
     ClaudeCliModelCall,
@@ -87,14 +91,18 @@ def _parser() -> argparse.ArgumentParser:
     return parser
 
 
-def _checker(model_call: ModelCall, root: Path) -> Checker:
-    return partial(_check, model_call=model_call, root=root)
+def _checker(model_call: ModelCall, main_tree: MainTreeSource) -> Checker:
+    return partial(_check, model_call=model_call, main_tree=main_tree)
 
 
 def _check(
-    text: str, kind: ItemKind, *, model_call: ModelCall, root: Path
+    text: str,
+    kind: ItemKind,
+    *,
+    model_call: ModelCall,
+    main_tree: MainTreeSource,
 ) -> CheckReport:
-    return check_text(text, kind, model_call=model_call, repo_root=root)
+    return check_text(text, kind, model_call=model_call, main_tree=main_tree)
 
 
 def _dispatch(
@@ -129,10 +137,15 @@ def main(
     argv: Sequence[str] | None = None,
     *,
     model_call: ModelCall | None = None,
-    root: Path | None = None,
+    main_tree: MainTreeSource | None = None,
 ) -> int:
     args = _parser().parse_args(argv)
-    check = _checker(model_call or ClaudeCliModelCall(), root or repo_root())
+    # The premise checker reads origin/main from this checkout's git
+    # objects, never its working tree, which may be behind main (#6866).
+    check = _checker(
+        model_call or ClaudeCliModelCall(),
+        main_tree or partial(main_snapshot, repo_root()),
+    )
     if args.command == "hook":
         output = run_hook(args.event, sys.stdin.read(), check)
         if output:

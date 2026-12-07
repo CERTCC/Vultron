@@ -9,7 +9,12 @@ from pathlib import Path
 
 import pytest
 
-from test.metadata.ask_check._fakes import TIMEOUT, FakeModelCall, cold_finding
+from test.metadata.ask_check._fakes import (
+    TIMEOUT,
+    FakeModelCall,
+    cold_finding,
+    fake_main_tree,
+)
 from vultron.metadata.base import repo_root
 from vultron.metadata.planning.ask_check import (
     CheckReport,
@@ -25,7 +30,7 @@ from vultron.metadata.planning.ask_check.model_call import SKIP_ENV
 def _run(
     capsys: pytest.CaptureFixture[str], fake: FakeModelCall, argv: list[str]
 ) -> tuple[int, str, str]:
-    code = main(argv, model_call=fake, root=Path("/repo"))
+    code = main(argv, model_call=fake, main_tree=fake_main_tree)
     out, err = capsys.readouterr()
     return code, out, err
 
@@ -141,7 +146,7 @@ def test_check_unexpected_failure_lets_text_through(
     capsys: pytest.CaptureFixture[str], item: Path
 ) -> None:
     code = main(
-        ["check", str(item)], model_call=_Crashing(), root=Path("/repo")
+        ["check", str(item)], model_call=_Crashing(), main_tree=fake_main_tree
     )
     out, err = capsys.readouterr()
     assert code == 0
@@ -208,4 +213,4 @@ def _fake_check(text: str, kind: ItemKind, *, blocked: bool) -> CheckReport:
     fake = FakeModelCall(
         cold=cold_finding("jargon") if blocked else {"findings": []}
     )
-    return check_text(text, kind, model_call=fake, repo_root=Path("/repo"))
+    return check_text(text, kind, model_call=fake, main_tree=fake_main_tree)
