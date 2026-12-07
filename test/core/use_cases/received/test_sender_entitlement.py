@@ -1573,23 +1573,49 @@ def test_owner_embargo_decision_from_a_non_owner_is_refused(
 
 #: Termination authority stays with the Case Owner whether or not attacks are
 #: known (VP-11-006): a known attack does not open teardown to any participant.
-_ATTACKS_UNKNOWN_AND_KNOWN = pytest.mark.parametrize(
-    "pxa", [CS_pxa.pxa, CS_pxa.pxA], ids=["attacks-unknown", "attacks-known"]
+#: It stays there too once the vul or an exploit is public (VP-11-002), with
+#: the embargo still in force, the state a failed teardown leaves.  X is
+#: stored as ``PXa``: a public exploit makes the vul public (CSB-17).
+_TERMINATION_AUTHORITY_STATES = pytest.mark.parametrize(
+    "pxa",
+    [
+        pytest.param(
+            CS_pxa.pxa,
+            id="attacks-unknown",
+            marks=pytest.mark.spec("VP-11-006"),
+        ),
+        pytest.param(
+            CS_pxa.pxA,
+            id="attacks-known",
+            marks=pytest.mark.spec("VP-11-006"),
+        ),
+        pytest.param(
+            CS_pxa.Pxa, id="vul-public", marks=pytest.mark.spec("VP-11-002")
+        ),
+        pytest.param(
+            CS_pxa.PXa,
+            id="exploit-public",
+            marks=pytest.mark.spec("VP-11-002"),
+        ),
+    ],
 )
 
 
 @pytest.mark.spec("EP-09-005")
 @pytest.mark.spec("HP-01-006")
-@pytest.mark.spec("VP-11-006")
 @pytest.mark.spec("VP-11-012")
-@_ATTACKS_UNKNOWN_AND_KNOWN
+@_TERMINATION_AUTHORITY_STATES
 def test_embargo_termination_from_a_non_owner_is_refused(
     cm_store: SqliteDataLayer,
     owned_case: VulnerabilityCase,
     make_payload: Callable[..., Any],
     pxa: CS_pxa,
 ) -> None:
-    """A participant that is not the Case Owner cannot terminate the embargo."""
+    """A participant that is not the Case Owner cannot terminate the embargo.
+
+    Its termination is refused, the embargo stays in force with nothing
+    committed, and the sender is told why and nothing else is sent
+    (CLP-05-006)."""
     owned_case.current_status.pxa.state = pxa
     embargo = _embargo_case(
         cm_store, owned_case, em_state=EM.ACTIVE, active=True
@@ -1611,6 +1637,8 @@ def test_embargo_termination_from_a_non_owner_is_refused(
         TerminateEmbargoOnCaseReceivedUseCase(
             cm_store,
             event,
+            # The refusal notice goes out through the CASE_MANAGER's outbox.
+            trigger_activity=TriggerActivityAdapter(cm_store),
             **_embargo_ports(cm_store),
         )
     )
@@ -1623,14 +1651,14 @@ def test_embargo_termination_from_a_non_owner_is_refused(
         em_state=EM.ACTIVE,
         embargo_id=embargo.id_,
         active=True,
+        notified=_BYSTANDER_ID,
     )
 
 
 @pytest.mark.spec("EP-09-005")
 @pytest.mark.spec("HP-01-006")
-@pytest.mark.spec("VP-11-006")
 @pytest.mark.spec("VP-11-011")
-@_ATTACKS_UNKNOWN_AND_KNOWN
+@_TERMINATION_AUTHORITY_STATES
 def test_embargo_termination_from_the_owner_is_applied(
     cm_store: SqliteDataLayer,
     owned_case: VulnerabilityCase,

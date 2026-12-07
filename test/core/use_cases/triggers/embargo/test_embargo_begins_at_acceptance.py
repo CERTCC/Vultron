@@ -20,7 +20,7 @@ authored (``embargo_authored_times``) and an activation keeps every term as
 proposed, so the embargo in force reads as begun at its proposal.
 """
 
-from datetime import timedelta
+from datetime import datetime, timedelta
 from typing import cast
 
 import pytest
@@ -43,8 +43,30 @@ from vultron.wire.as2.vocab.base.objects.actors import as_Service
 from .conftest import _case_with_open_proposal
 
 
+def _start_of(case: VulnerabilityCase, embargo_id: str) -> datetime:
+    """The registered embargo's start, raising ``LookupError`` when the case
+    holds no such entry or it has no start.
+
+    The test's preconditions use this rather than ``assert``, so a broken
+    setup cannot pass as the strict xfail's expected ``AssertionError``.
+    """
+    entry = case.registered_embargo(embargo_id)
+    if entry is None or entry.start_time is None:
+        raise LookupError(
+            f"{embargo_id} has no registered start in {case.id_}"
+        )
+    return entry.start_time
+
+
+def _require_em(case: VulnerabilityCase, expected: EM) -> None:
+    """Raise ``LookupError`` unless the case's EM state is *expected*."""
+    if case.em_state != expected:
+        raise LookupError(f"{case.id_} is at {case.em_state}, not {expected}")
+
+
 @pytest.mark.xfail(
     strict=True,
+    raises=AssertionError,
     reason=(
         "VP-05-003: an embargo's start_time is the instant it was authored,"
         " and activation keeps it as proposed, so an embargo accepted after"
@@ -61,10 +83,7 @@ def test_an_embargo_accepted_after_its_proposal_begins_at_the_acceptance(
     owner, dl = owner_actor_and_dl
     case, proposal_id = _case_with_open_proposal(dl, owner.id_)
     embargo_id = case.proposed_embargo_ids[0]
-    proposed = case.registered_embargo(embargo_id)
-    assert proposed is not None
-    assert proposed.start_time is not None
-    accepted_at = proposed.start_time + timedelta(days=1)
+    accepted_at = _start_of(case, embargo_id) + timedelta(days=1)
 
     run_in_act(
         SvcAcceptEmbargoUseCase(
@@ -80,7 +99,5 @@ def test_an_embargo_accepted_after_its_proposal_begins_at_the_acceptance(
     )
 
     updated = cast(VulnerabilityCase, dl.read(case.id_))
-    assert updated.em_state == EM.ACTIVE
-    in_force = updated.registered_embargo(embargo_id)
-    assert in_force is not None
-    assert in_force.start_time == accepted_at
+    _require_em(updated, EM.ACTIVE)
+    assert _start_of(updated, embargo_id) == accepted_at

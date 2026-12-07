@@ -13,10 +13,9 @@
 
 """Attacks are an event that can occur at any time.
 
-These tests check the first half of VP-14-004.  They carry no spec marker
-because the requirement joins that rule to a judgment no test can check
-("adapt their process as needed"); #6988 splits it, and the attack half's
-new ID then marks these tests.
+These tests check the attack-at-any-time half of VP-14-004 and carry no
+spec marker: the requirement joins that rule to a judgment no test can check
+("adapt their process as needed").  #6988 tracks the split.
 
 The case-state model admits the attack event **A** from every state in
 which no attacks have been observed yet, whatever the vendor, fix, public and

@@ -24,20 +24,18 @@ those pending terms (VP-06-007).  Each test runs the CASE_MANAGER's
 with the owner's profile carrying a default.
 """
 
-from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import pytest
 
 from test.core.behaviors.case.test_case_proposal_received_tree import (
-    _CASE_ACTOR_URI,
     _REPORTER_URI,
     _run_full_bt,
-    _seed_report,
+    _seeded_store,
     _vendor_profile,
 )
-from test.support.received import MakePayload, received_event
+from test.support.received import received_event
 from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.core.models._helpers import _as_id
 from vultron.core.models.case import VulnerabilityCase
@@ -55,18 +53,6 @@ from vultron.core.states.participant_embargo_consent import (
 #: and 5 days (EP-04-018), so an embargo of this length can only be the default.
 _DEFAULT = timedelta(days=30)
 _SLACK = timedelta(seconds=1)
-
-
-@pytest.fixture
-def make_payload() -> MakePayload:
-    """Return a helper that extracts the received event for an AS2 activity."""
-    return received_event
-
-
-def _store() -> SqliteDataLayer:
-    dl = SqliteDataLayer("sqlite:///:memory:", actor_id=_CASE_ACTOR_URI)
-    _seed_report(dl)
-    return dl
 
 
 def _the_case(dl: SqliteDataLayer) -> VulnerabilityCase:
@@ -90,7 +76,7 @@ def _active_embargo(
 @pytest.mark.spec("VP-07-002")
 @pytest.mark.spec("VP-07-003")
 def test_the_owners_default_is_proposed_then_accepted(
-    make_payload: Callable[..., Any], monkeypatch: pytest.MonkeyPatch
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """VP-07-002, VP-07-003: the default enters the case as a proposal.
 
@@ -114,9 +100,9 @@ def test_the_owners_default_is_proposed_then_accepted(
         return apply_step(self, case, changes, **kwargs)
 
     monkeypatch.setattr(EmbargoLifecycle, "_apply_register_step", _recording)
-    dl = _store()
+    dl = _seeded_store()
     before = datetime.now(tz=UTC)
-    _run_full_bt(make_payload, dl, actor=_vendor_profile(_DEFAULT))
+    _run_full_bt(received_event, dl, actor=_vendor_profile(_DEFAULT))
     after = datetime.now(tz=UTC)
 
     case = _the_case(dl)
@@ -132,17 +118,17 @@ def test_the_owners_default_is_proposed_then_accepted(
 
 
 @pytest.mark.spec("VP-06-007")
-def test_submitting_the_report_is_the_reporters_acceptance_of_the_default(
-    make_payload: Callable[..., Any],
-) -> None:
+def test_submitting_the_report_is_the_reporters_acceptance_of_the_default() -> (
+    None
+):
     """VP-06-007: the submission, not an Accept, makes the Reporter agree.
 
     The owner's default was pending when the Reporter submitted its report
     with no terms.  The Reporter sent nothing but the report, yet its
     consent row for the default the case now runs under reads ``AGREED``.
     """
-    dl = _store()
-    _run_full_bt(make_payload, dl, actor=_vendor_profile(_DEFAULT))
+    dl = _seeded_store()
+    _run_full_bt(received_event, dl, actor=_vendor_profile(_DEFAULT))
 
     case = _the_case(dl)
     embargo = _active_embargo(dl, case)

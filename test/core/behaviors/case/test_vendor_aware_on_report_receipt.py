@@ -22,82 +22,46 @@ learning of the vul, so the Vendor's CS state in that case is Vendor Aware
 
 import pytest
 
-from test.support.act_runner import run_in_act
-from test.support.objects import make
-from test.support.received import received_event
-from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
-from vultron.adapters.driven.sync_activity_adapter import SyncActivityAdapter
-from vultron.adapters.driven.trigger_activity_adapter import (
-    TriggerActivityAdapter,
+from test.core.behaviors.case.test_case_proposal_received_tree import (
+    _VENDOR_URI,
+    _run_full_bt,
+    _seeded_store,
 )
-from vultron.adapters.driven.wire_render.as2 import As2WireRenderAdapter
-from vultron.core.models.actor import VultronOrganization
+from test.support.received import received_event
 from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.case_participant import CaseParticipant
-from vultron.core.models.events.case_proposal import (
-    CreateCaseProposalReceivedEvent,
-)
-from vultron.core.models.report import VulnerabilityReport
 from vultron.core.models.use_case_result import HandlerDisposition
 from vultron.core.states.cs import CS_vf
-from vultron.core.use_cases.received.case_proposal import (
-    CreateCaseProposalReceivedUseCase,
-)
 from vultron.enums.roles import CVDRole
-from vultron.wire.as2.vocab.base.objects.activities.transitive import (
-    as_Create,
-)
-from vultron.wire.as2.vocab.objects.case_proposal import as_CaseProposal
-from vultron.wire.as2.vocab.objects.vulnerability_report import (  # noqa: F401
-    as_VulnerabilityReport,
-)
-
-_CASE_MANAGER = "https://example.org/case-actors/vp-03-002"
-_VENDOR = "https://example.org/vendors/vp-03-002"
-_REPORTER = "https://example.org/actors/vp-03-002-reporter"
-_REPORT = "https://example.org/reports/vp-03-002"
 
 
 def _vendor_participant_after_receipt() -> CaseParticipant:
     """Run the CASE_MANAGER's creation for the Vendor's received report.
 
     The Vendor states ``VENDOR`` among its roles on the proposal, so it is a
-    Vendor Recipient of the report, and the case's Case Owner.
+    Vendor Recipient of the report, and the case's Case Owner.  A setup that
+    does not get that far raises ``LookupError`` or ``TypeError``, never
+    ``AssertionError``, so it cannot pass as the strict xfail's expected
+    failure.
     """
-    dl = SqliteDataLayer("sqlite:///:memory:", actor_id=_CASE_MANAGER)
-    dl.save(make(VulnerabilityReport, id_=_REPORT, attributed_to=_REPORTER))
-    proposal = make(
-        as_CaseProposal,
-        attributed_to=_VENDOR,
-        object_=_REPORT,
-        target=_CASE_MANAGER,
-        proposer_case_roles=[CVDRole.VENDOR],
+    dl = _seeded_store()
+    result = _run_full_bt(
+        received_event, dl, proposer_case_roles=[CVDRole.VENDOR]
     )
-    activity = make(
-        as_Create,
-        actor=make(VultronOrganization, id_=_VENDOR),
-        object_=proposal,
-        to=[_CASE_MANAGER],
-    )
-    event = received_event(activity).model_copy(
-        update={"receiving_actor_id": _CASE_MANAGER}
-    )
-    assert isinstance(event, CreateCaseProposalReceivedEvent)
-    result = run_in_act(
-        CreateCaseProposalReceivedUseCase(
-            dl,
-            event,
-            wire_render_port=As2WireRenderAdapter(),
-            trigger_activity=TriggerActivityAdapter(dl),
-            sync_port=SyncActivityAdapter(dl),
-        )
-    )
-    assert result.disposition is HandlerDisposition.APPLIED, result
-    (case,) = dl.list_objects("VulnerabilityCase")
-    assert isinstance(case, VulnerabilityCase)
-    participant = dl.read(case.actor_participant_index[_VENDOR])
-    assert isinstance(participant, CaseParticipant)
-    assert CVDRole.VENDOR in participant.case_roles
+    if result.disposition is not HandlerDisposition.APPLIED:
+        raise LookupError(f"case creation was not applied: {result}")
+    cases = [
+        c
+        for c in dl.list_objects("VulnerabilityCase")
+        if isinstance(c, VulnerabilityCase)
+    ]
+    if len(cases) != 1:
+        raise LookupError(f"expected one case, found {len(cases)}")
+    participant = dl.read(cases[0].actor_participant_index[_VENDOR_URI])
+    if not isinstance(participant, CaseParticipant):
+        raise TypeError(f"no participant record for {_VENDOR_URI}")
+    if CVDRole.VENDOR not in participant.case_roles:
+        raise LookupError(f"{_VENDOR_URI} was not seated as a Vendor")
     return participant
 
 

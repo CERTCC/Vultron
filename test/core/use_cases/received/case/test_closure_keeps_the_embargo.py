@@ -13,11 +13,12 @@
 
 """One participant's closure or deferral leaves the embargo in force (VP-13-009).
 
-The CASE_MANAGER holds a case under an ``ACTIVE`` embargo with two engaged
-participants: the Case Owner and a vendor, both at RM ``ACCEPTED`` and both
+The CASE_MANAGER holds a case under an embargo that remains active, EM
+``ACTIVE`` or ``REVISE`` (a revision open beside the embargo in force), with
+two engaged participants: the Case Owner and a vendor, both at RM ``ACCEPTED`` and both
 signatories.  The vendor closes (``Leave``, RM → ``CLOSED``) or defers
 (``Ignore``, RM → ``DEFERRED``) its report.  Its own RM state moves, and the
-embargo does not: EM stays ``ACTIVE`` under the same embargo, the register is
+embargo does not: EM stays where it was under the same embargo, the register is
 as it was, nothing ends the embargo, and the Case Owner is still bound by it.
 """
 
@@ -30,7 +31,11 @@ import pytest
 from test.core.use_cases.received.actor.test_case_joining_replies import (
     route_received,
 )
-from test.support.embargo_register import activate, write_consent_rows
+from test.support.embargo_register import (
+    activate,
+    propose,
+    write_consent_rows,
+)
 from test.support.future_dates import days_from_now
 from test.support.ledger import committed_semantic_types
 from test.support.objects import authored_at, make
@@ -57,6 +62,7 @@ _OWNER = "https://example.org/actors/owner-vp13"
 _VENDOR = "https://example.org/actors/vendor-vp13"
 _CASE_ID = "https://example.org/cases/case-vp13-009"
 _EMBARGO_ID = f"{_CASE_ID}/embargoes/1"
+_REVISION_ID = f"{_CASE_ID}/embargoes/2"
 
 #: The semantic types that would end or replace the embargo in force.
 _ENDING_TYPES = {
@@ -86,9 +92,12 @@ def _engaged(actor_id: str, roles: list[CVDRole]) -> CaseParticipant:
     )
 
 
-@pytest.fixture
-def embargoed_case() -> Iterator[SqliteDataLayer]:
-    """The CASE_MANAGER's store: an ``ACTIVE`` embargo every party signed."""
+@pytest.fixture(params=[EM.ACTIVE, EM.REVISE], ids=["active", "revise"])
+def embargoed_case(
+    request: pytest.FixtureRequest,
+) -> Iterator[SqliteDataLayer]:
+    """The CASE_MANAGER's store: an embargo in force that every party signed,
+    with a revision open beside it when the param is ``REVISE``."""
     dl = SqliteDataLayer("sqlite:///:memory:", actor_id=_MANAGER)
     dl.create(make(VultronService, id_=_MANAGER, context=_CASE_ID))
     case = make(
@@ -119,6 +128,16 @@ def embargoed_case() -> Iterator[SqliteDataLayer]:
             end_time=days_from_now(45),
         ),
     )
+    if request.param is EM.REVISE:
+        revision = make(
+            as_EmbargoEvent,
+            id_=_REVISION_ID,
+            context=_CASE_ID,
+            end_time=days_from_now(60),
+        )
+        dl.create(revision)
+        propose(case, revision)
+    assert case.em_state is request.param
     dl.create(case)
     write_consent_rows(dl, case)
     for party in parties:
@@ -155,9 +174,10 @@ def test_one_participants_exit_leaves_the_embargo_in_force(
     embargoed_case: SqliteDataLayer, build: _Build, rm_after: RM
 ) -> None:
     """The vendor's closure or deferral moves its own RM state and leaves
-    EM ``ACTIVE``, the register, and the Case Owner's signature as they were,
+    the EM state, the register, and the Case Owner's signature as they were,
     with nothing committed that ends the embargo."""
     dl = embargoed_case
+    em_before = _case(dl).em_state
     register_before = _case(dl).embargo_register
     committed_before = committed_semantic_types(dl, _CASE_ID)
     at: datetime = authored_at()
@@ -171,7 +191,7 @@ def test_one_participants_exit_leaves_the_embargo_in_force(
     vendor = _participant(dl, _VENDOR)
     assert vendor.participant_statuses[-1].rm.state == rm_after
     case = _case(dl)
-    assert case.em_state == EM.ACTIVE
+    assert case.em_state == em_before
     assert case.active_embargo_id == _EMBARGO_ID
     assert case.embargo_register == register_before
     assert _participant(dl, _OWNER).is_signatory(_EMBARGO_ID)

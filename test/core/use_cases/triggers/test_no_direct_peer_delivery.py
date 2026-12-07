@@ -22,22 +22,21 @@ second vendor, and check every activity each one queues: it is addressed to
 the CASE_MANAGER and to no other participant, in any addressing field.
 """
 
-from collections.abc import Callable, Iterator
+from collections.abc import Callable
 from dataclasses import dataclass
 
 import pytest
 
+from test.core.use_cases.triggers.conftest import ActorStore
 from test.support.act_runner import run_in_act
 from test.support.objects import make
 from vultron.adapters.driven.clock import SystemClock
-from vultron.adapters.driven.datalayer_sqlite import (
-    SqliteDataLayer,
-    reset_datalayer,
-)
+from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.adapters.driven.trigger_activity_adapter import (
     TriggerActivityAdapter,
 )
 from vultron.core.models.dimensions import RmDimension
+from vultron.core.models.participant_status import ParticipantStatus
 from vultron.core.states.rm import RM
 from vultron.core.use_cases.triggers.case import SvcAddParticipantStatusUseCase
 from vultron.core.use_cases.triggers.note import SvcAddNoteToCaseUseCase
@@ -51,7 +50,6 @@ from vultron.wire.as2.vocab.objects.case_participant import (
     ReporterParticipant,
     as_CaseParticipant,
 )
-from vultron.wire.as2.vocab.objects.case_status import as_ParticipantStatus
 from vultron.wire.as2.vocab.objects.vulnerability_case import (
     as_VulnerabilityCase,
 )
@@ -82,13 +80,9 @@ def _participant(
 
 
 @pytest.fixture
-def roster() -> Iterator[_Roster]:
+def roster(actor_store: ActorStore) -> _Roster:
     """The vendor at RM VALID, beside a reporter, a peer vendor and the manager."""
-    vendor = make(as_Service, name="Vendor")
-    reset_datalayer(vendor.id_)
-    dl = SqliteDataLayer("sqlite:///:memory:", actor_id=vendor.id_)
-    dl.clear_all()
-    dl.create(vendor)
+    vendor, dl = actor_store("Vendor")
     finder_id = make(as_Service, name="Finder").id_
     peer_vendor_id = make(as_Service, name="Peer Vendor").id_
     case_manager_id = make(as_Service, name="Case Manager").id_
@@ -98,9 +92,9 @@ def roster() -> Iterator[_Roster]:
     )
     own = _participant(case.id_, vendor.id_, [CVDRole.VENDOR])
     for rm_state in (RM.RECEIVED, RM.VALID):
-        own.participant_statuses.append(
+        own.add_participant_status(
             make(
-                as_ParticipantStatus,
+                ParticipantStatus,
                 context=case.id_,
                 rm=RmDimension(state=rm_state),
             )
@@ -111,22 +105,16 @@ def roster() -> Iterator[_Roster]:
         _participant(case.id_, case_manager_id, [CVDRole.CASE_MANAGER]),
     ]
     for participant in [own, *others]:
-        assert isinstance(participant.attributed_to, str)
-        case.actor_participant_index[participant.attributed_to] = (
-            participant.id_
-        )
-        case.case_participants.append(participant.id_)
+        case.add_participant(participant)
         dl.create(participant)
     dl.create(case)
-    yield _Roster(
+    return _Roster(
         dl=dl,
         vendor_id=vendor.id_,
         case_id=case.id_,
         case_manager_id=case_manager_id,
         peer_ids=(finder_id, peer_vendor_id),
     )
-    dl.close()
-    reset_datalayer(vendor.id_)
 
 
 def _add_note(roster: _Roster) -> None:

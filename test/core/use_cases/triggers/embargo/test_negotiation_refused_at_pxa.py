@@ -53,6 +53,7 @@ from vultron.errors import VultronInvalidStateTransitionError
 from vultron.wire.as2.vocab.base.objects.actors import as_Service
 
 from .conftest import (
+    _add_participant,
     _build_active_embargo_case,
     _build_unbound_case_with_case_manager,
     _case_with_open_proposal,
@@ -60,10 +61,19 @@ from .conftest import (
     _persist_actor,
 )
 
-#: Each of the three conditions that end embargo eligibility, alone.
+#: Each of the three conditions that end embargo eligibility.  X is stored
+#: as ``PXa``: a public exploit makes the vul public (CSB-17), so ``pXa``
+#: does not last.
 _PXA_STATES = pytest.mark.parametrize(
-    "pxa", [CS_pxa.Pxa, CS_pxa.pXa, CS_pxa.pxA], ids=["P", "X", "A"]
+    "pxa", [CS_pxa.Pxa, CS_pxa.PXa, CS_pxa.pxA], ids=["P", "X", "A"]
 )
+
+#: A second participant, so a CASE_MANAGER act that went ahead would queue
+#: a message for it and the empty-outbox check can tell the two apart.
+_PEER = "https://example.org/actors/vp-06-001-peer-vendor"
+
+#: The refusal reason the P/X/A eligibility check gives.
+_PXA_REFUSAL = "public awareness, exploit publication, or attack observation"
 
 _PARTICIPANT_TRIGGERS_DO_NOT_CHECK_PXA = (
     "VP-06-001: a participant that is not the CASE_MANAGER sends its embargo"
@@ -129,9 +139,10 @@ def test_the_case_manager_does_not_propose_an_embargo_at_pxa(
     """
     owner, dl = owner_actor_and_dl
     case = _build_unbound_case_with_case_manager(dl, owner.id_)
+    _add_participant(dl, case.id_, _PEER)
     _set_pxa(dl, case.id_, pxa)
 
-    with pytest.raises(VultronInvalidStateTransitionError, match="propose"):
+    with pytest.raises(VultronInvalidStateTransitionError, match=_PXA_REFUSAL):
         _propose(dl, owner.id_, case.id_)
 
     assert _em(dl, case.id_) == EM.NONE
@@ -151,9 +162,10 @@ def test_the_case_owner_does_not_accept_an_embargo_at_pxa(
     """
     owner, dl = owner_actor_and_dl
     case, proposal_id = _case_with_open_proposal(dl, owner.id_)
+    _add_participant(dl, case.id_, _PEER)
     _set_pxa(dl, case.id_, pxa)
 
-    with pytest.raises(VultronInvalidStateTransitionError, match="activate"):
+    with pytest.raises(VultronInvalidStateTransitionError, match=_PXA_REFUSAL):
         _accept(dl, owner.id_, case.id_, proposal_id)
 
     stored = cast(VulnerabilityCase, dl.read(case.id_))
@@ -163,7 +175,11 @@ def test_the_case_owner_does_not_accept_an_embargo_at_pxa(
 
 
 @pytest.mark.spec("VP-06-001")
-@pytest.mark.xfail(strict=True, reason=_PARTICIPANT_TRIGGERS_DO_NOT_CHECK_PXA)
+@pytest.mark.xfail(
+    strict=True,
+    raises=pytest.fail.Exception,
+    reason=_PARTICIPANT_TRIGGERS_DO_NOT_CHECK_PXA,
+)
 @_PXA_STATES
 def test_a_participant_does_not_propose_an_embargo_at_pxa(
     finder_actor_and_dl: tuple[as_Service, SqliteDataLayer], pxa: CS_pxa
@@ -186,7 +202,11 @@ def test_a_participant_does_not_propose_an_embargo_at_pxa(
 
 
 @pytest.mark.spec("VP-06-001")
-@pytest.mark.xfail(strict=True, reason=_PARTICIPANT_TRIGGERS_DO_NOT_CHECK_PXA)
+@pytest.mark.xfail(
+    strict=True,
+    raises=pytest.fail.Exception,
+    reason=_PARTICIPANT_TRIGGERS_DO_NOT_CHECK_PXA,
+)
 @_PXA_STATES
 def test_a_participant_does_not_accept_an_embargo_at_pxa(
     finder_actor_and_dl: tuple[as_Service, SqliteDataLayer], pxa: CS_pxa

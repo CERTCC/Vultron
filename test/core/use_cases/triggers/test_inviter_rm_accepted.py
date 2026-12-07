@@ -21,24 +21,22 @@ and VP-03-001 require the sender to be in RM Accepted, so an Owner still at
 Received or Valid is refused before anything is queued.
 """
 
-from collections.abc import Iterator
 from dataclasses import dataclass
 
 import pytest
 
+from test.core.use_cases.triggers.conftest import ActorStore
 from test.support.act_runner import run_in_act
 from test.support.objects import make
 from vultron.adapters.driven.clock import SystemClock
-from vultron.adapters.driven.datalayer_sqlite import (
-    SqliteDataLayer,
-    reset_datalayer,
-)
+from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.adapters.driven.sync_activity_adapter import SyncActivityAdapter
 from vultron.adapters.driven.trigger_activity_adapter import (
     TriggerActivityAdapter,
 )
 from vultron.adapters.driven.wire_render.as2 import As2WireRenderAdapter
 from vultron.core.models.dimensions import RmDimension
+from vultron.core.models.participant_status import ParticipantStatus
 from vultron.core.states.rm import RM
 from vultron.core.use_cases.triggers.actor import SvcInviteActorToCaseUseCase
 from vultron.core.use_cases.triggers.requests import (
@@ -48,7 +46,6 @@ from vultron.enums.roles import CVDRole
 from vultron.errors import VultronValidationError
 from vultron.wire.as2.vocab.base.objects.actors import as_Service
 from vultron.wire.as2.vocab.objects.case_participant import as_CaseParticipant
-from vultron.wire.as2.vocab.objects.case_status import as_ParticipantStatus
 from vultron.wire.as2.vocab.objects.vulnerability_case import (
     as_VulnerabilityCase,
 )
@@ -67,15 +64,12 @@ class _OwnerStore:
     invitee_id: str
 
 
-def _owner_at(rm_state: RM) -> _OwnerStore:
+def _owner_at(actor_store: ActorStore, rm_state: RM) -> _OwnerStore:
     """The Case Owner's store, its own RM state *rm_state* in the case."""
-    owner = make(as_Service, name="Case Owner")
+    owner, dl = actor_store("Case Owner")
     manager = make(as_Service, name="Case Manager")
     invitee = make(as_Service, name="Invitee")
-    reset_datalayer(owner.id_)
-    dl = SqliteDataLayer("sqlite:///:memory:", actor_id=owner.id_)
-    dl.clear_all()
-    for actor in (owner, manager, invitee):
+    for actor in (manager, invitee):
         dl.create(actor)
     case = make(
         as_VulnerabilityCase,
@@ -91,9 +85,9 @@ def _owner_at(rm_state: RM) -> _OwnerStore:
         case_roles=[CVDRole.CASE_OWNER, CVDRole.VENDOR],
     )
     for step in _STEPS_BEFORE_ACCEPTED[rm_state]:
-        owner_participant.participant_statuses.append(
+        owner_participant.add_participant_status(
             make(
-                as_ParticipantStatus,
+                ParticipantStatus,
                 context=case.id_,
                 rm=RmDimension(state=step),
             )
@@ -105,11 +99,7 @@ def _owner_at(rm_state: RM) -> _OwnerStore:
         case_roles=[CVDRole.CASE_MANAGER],
     )
     for participant in (owner_participant, manager_participant):
-        assert isinstance(participant.attributed_to, str)
-        case.actor_participant_index[participant.attributed_to] = (
-            participant.id_
-        )
-        case.case_participants.append(participant.id_)
+        case.add_participant(participant)
         dl.create(participant)
     dl.create(case)
     return _OwnerStore(
@@ -118,17 +108,17 @@ def _owner_at(rm_state: RM) -> _OwnerStore:
 
 
 @pytest.fixture(params=[RM.RECEIVED, RM.VALID], ids=["received", "valid"])
-def owner_store(request: pytest.FixtureRequest) -> Iterator[_OwnerStore]:
-    store = _owner_at(request.param)
-    yield store
-    store.dl.close()
-    reset_datalayer(store.owner_id)
+def owner_store(
+    request: pytest.FixtureRequest, actor_store: ActorStore
+) -> _OwnerStore:
+    return _owner_at(actor_store, request.param)
 
 
 @pytest.mark.spec("VP-02-003")
 @pytest.mark.spec("VP-03-001")
 @pytest.mark.xfail(
     strict=True,
+    raises=pytest.fail.Exception,
     reason=(
         "VP-02-003, VP-03-001: the invite trigger checks the inviter's role,"
         " never its RM state, so a Case Owner at RM Received or Valid can"

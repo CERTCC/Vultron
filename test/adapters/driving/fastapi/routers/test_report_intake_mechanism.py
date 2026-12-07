@@ -16,18 +16,24 @@
 Three parts make the mechanism: a Reporter finds the Coordinator's inbox in
 its public profile, which needs no proof to read (SIG-02-002); the API's
 OpenAPI document, served to anyone, documents the inbox ``POST``; and a
-report ``Offer`` posted there is taken as a report submission from any
-actor, since a new report precedes any case (HP-01-010).
+report ``Offer`` posted there by an actor the Coordinator has never met is
+accepted and taken as a report submission, since a new report precedes any
+case (HP-01-010).
 """
 
-from collections.abc import Iterator
 from typing import Any
 
 import pytest
+from _pytest.monkeypatch import MonkeyPatch
 from fastapi import status
+from fastapi.encoders import jsonable_encoder
 from fastapi.testclient import TestClient
 
+from test.adapters.driving.fastapi.routers.test_actors import (
+    _record_scheduled_pipelines,
+)
 from test.support.objects import authored_at, make
+from test.support.signing import signed_body
 from vultron.adapters.driven.actor_hosts import canonical_actor_uri
 from vultron.adapters.driven.datalayer_sqlite import get_datalayer
 from vultron.adapters.driven.db_record import object_to_record
@@ -50,15 +56,29 @@ from vultron.wire.as2.vocab.objects.vulnerability_report import (
 
 _COORDINATOR = canonical_actor_uri("vp-02-001-coordinator")
 _INBOX_PATH = "/api/v2/actors/{actor_id}/inbox/"
+_UNKNOWN_FINDER = "https://example.org/actors/unknown-finder"
 
 
 @pytest.fixture(scope="module")
-def openapi_document() -> Iterator[dict[str, Any]]:
-    """The API description the app serves, fetched with no credentials."""
+def openapi_document() -> dict[str, Any]:
+    """The API description the app serves, fetched with no credentials.
+
+    The app is shut down once the document is read, so its lifespan does
+    not stay open for the rest of the module.
+    """
     with TestClient(create_app()) as client:
         response = client.get("/openapi/v2.json")
-        assert response.status_code == status.HTTP_200_OK
-        yield response.json()
+    assert response.status_code == status.HTTP_200_OK
+    return response.json()
+
+
+def _store_coordinator() -> None:
+    """Put the Coordinator in its own store, as a running actor is."""
+    get_datalayer(_COORDINATOR, db_url="sqlite:///:memory:").create(
+        object_to_record(
+            make(VultronOrganization, id_=_COORDINATOR, name="Coordinator")
+        )
+    )
 
 
 @pytest.mark.spec("VP-02-001")
@@ -66,11 +86,7 @@ def test_a_coordinators_public_profile_names_its_inbox(
     client_actors: TestClient,
 ) -> None:
     """Anyone may read the Coordinator's profile, and it names the inbox."""
-    get_datalayer(_COORDINATOR, db_url="sqlite:///:memory:").create(
-        object_to_record(
-            make(VultronOrganization, id_=_COORDINATOR, name="Coordinator")
-        )
-    )
+    _store_coordinator()
 
     response = client_actors.get(
         f"/actors/{strip_id_prefix(_COORDINATOR)}/profile"
@@ -93,17 +109,30 @@ def test_the_inbox_post_is_formally_documented(
 
 
 @pytest.mark.spec("VP-02-001")
-def test_a_report_offer_from_any_actor_is_taken_as_a_submission() -> None:
-    """The inbox takes an ``Offer(VulnerabilityReport)`` from any sender."""
+def test_a_report_offer_from_an_unknown_actor_is_taken_as_a_submission(
+    client_actors: TestClient, monkeypatch: MonkeyPatch
+) -> None:
+    """An actor the Coordinator has never met posts a report ``Offer`` to
+    the inbox: it is accepted (202) and put on the processing path, and the
+    pipeline routes it to report receipt, whose sender rule admits any
+    actor before a case exists."""
+    _store_coordinator()
+    scheduled = _record_scheduled_pipelines(monkeypatch)
     offer = rm_submit_report_activity(
         make(as_VulnerabilityReport, name="Report", content="Details"),
         _COORDINATOR,
-        actor="https://example.org/actors/unknown-finder",
+        actor=_UNKNOWN_FINDER,
         at=authored_at(),
     )
 
-    semantics = find_matching_semantics(offer)
+    response = client_actors.post(
+        f"/actors/{strip_id_prefix(_COORDINATOR)}/inbox/",
+        json=signed_body(jsonable_encoder(offer, exclude_none=True)),
+    )
 
+    assert response.status_code == status.HTTP_202_ACCEPTED
+    assert scheduled == [offer.id_]
+    semantics = find_matching_semantics(offer)
     assert semantics is MessageSemantics.SUBMIT_REPORT
     assert use_case_map()[semantics] is SubmitReportReceivedUseCase
     assert SubmitReportReceivedUseCase.sender_entitlement == (
