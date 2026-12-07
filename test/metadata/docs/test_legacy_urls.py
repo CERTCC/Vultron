@@ -523,11 +523,16 @@ def test_cli_require_recorded_needs_no_built_site(
 
 
 @pytest.mark.spec("DOCBW-03-012")
+@pytest.mark.spec("PAD-18-035")
 def test_cli_require_recorded_passes_when_every_page_is_recorded(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
+    """A check that needed ``site/`` could not pass without one, so this
+    pass is what shows the pre-push mirror can run it with no site build.
+    """
     repo = tmp_path / "repo"
     _git_repo(repo, ["docs/index.md"])
+    assert not (repo / "site").exists()
     baseline = _baseline(tmp_path, ["index.md", "old/gone.md"])
     _require_recorded(repo, baseline)
     assert "Every page HEAD builds is recorded" in capsys.readouterr().out

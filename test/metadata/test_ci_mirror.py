@@ -245,7 +245,7 @@ _CI_OWNED_STEPS = (
 @pytest.mark.spec("PAD-18-023")
 def test_the_pin_covers_every_built_site_reader() -> None:
     """Non-vacuity: the pin is built from the registry's own label list, so a
-    sixth reader joins it without an edit here — and a shortened list cannot
+    new reader joins it without an edit here — and a shortened list cannot
     quietly drop one.
     """
     pinned = {s for s in _CI_OWNED_STEPS if s.startswith(SITE_READER_PREFIX)}

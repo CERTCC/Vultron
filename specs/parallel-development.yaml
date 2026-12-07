@@ -3438,7 +3438,8 @@ groups:
           `run:` script, that no exclusion covers it, and that a diff adding a
           `docs/` page plans it to run.
           `test/metadata/docs/test_legacy_urls.py` checks that
-          `--require-recorded` fails on an unrecorded page with no `site/`.
+          `--require-recorded` passes when every page is recorded, and fails
+          on an unrecorded page, with no `site/`.
         relationships:
         - rel_type: extends
           spec_id: PAD-18-021
