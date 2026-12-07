@@ -77,7 +77,7 @@ def test_every_mark_label_is_one_of_the_seven_and_none_is_empty() -> None:
     label says "not a move"."""
     assert set(marks.HINDSIGHT_ICONS.values()) == MARK_ICONS
     assert all(
-        mark.value and "option" not in mark.value for mark in HindsightMark
+        mark.value and "move" not in mark.value for mark in HindsightMark
     )
 
 

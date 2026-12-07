@@ -247,7 +247,7 @@ def test_two_steps_to_one_state_as_different_events_are_refused() -> None:
         (EM.REVISE, K.REVISION_SETTLED, EM.ACTIVE),
     ],
 )
-def test_each_embargo_option_is_its_named_event(
+def test_each_embargo_step_is_its_named_event(
     em: EM, event: EventKind, after: EM
 ) -> None:
     before = _state(RM.RECEIVED, CS_vf.Vf, em=em)
@@ -255,7 +255,7 @@ def test_each_embargo_option_is_its_named_event(
 
 
 def test_accepting_one_of_several_proposals_starts_the_embargo() -> None:
-    # EM_TRANSITIONS lets ACCEPT option PROPOSED to REVISE: one proposal is
+    # EM_TRANSITIONS lets ACCEPT move PROPOSED to REVISE: one proposal is
     # accepted while another stays pending, so the embargo starts.
     before = _state(RM.RECEIVED, CS_vf.Vf, em=EM.PROPOSED)
     starts = {

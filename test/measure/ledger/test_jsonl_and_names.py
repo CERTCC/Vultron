@@ -154,7 +154,7 @@ class TestDisplayNames:
     def test_a_uri_with_no_word_shows_its_raw_segment(
         self, uri: str, expected: str
     ) -> None:
-        """The pre-option behavior: never the no-actor dash for a real URI."""
+        """The pre-move behavior: never the no-actor dash for a real URI."""
         assert friendly_actor_name(uri) == expected
 
     @pytest.mark.parametrize("uri", [None, ""])

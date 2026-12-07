@@ -88,7 +88,7 @@ def test_every_line_has_a_mark_and_none_calls_an_activity_not_a_move(
 ) -> None:
     """#6888 AC-1, AC-3: every line's mark is one of ⭐ 👍 ⚠️ ➖ 👎 🎲 🔘,
     none is empty, and no text or table cell on the page shows 💬, a word
-    naming an option, or an issue number."""
+    naming a move, or an issue number."""
     at = recordings_app.run()
     at.selectbox[0].select("rcvv-embargo/case-actor.jsonl").run()
     assert not at.exception

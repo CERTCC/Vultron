@@ -209,8 +209,8 @@ def _case_state_reading(
 def _readings(prefix: CasePrefix) -> Mapping[VendorDesideratum, ChanceReading]:
     """Each vendor's reading of each desideratum from *prefix*.
 
-    Kept for the most recent prefixes: a step's advice reads the prefix
-    before the step once for each step from it (:func:`outcome_change`).
+    Kept for the most recent prefixes: an option's advice reads the prefix
+    before the option once for each option from it (:func:`outcome_change`).
     """
     keys = vendor_desiderata(len(prefix.state.vendors))
     return MappingProxyType({key: _reading(key, prefix) for key in keys})
@@ -260,7 +260,7 @@ def expected_outcomes(prefix: CasePrefix) -> Outcomes:
     a case is not marked down for not taking a path that would have put a
     desideratum in scope.  So a validation-scoped desideratum of a report
     that can no longer be validated reads ``1``, where
-    :func:`desiderata_values` reads ``None``.  This is the reading a step's
+    :func:`desiderata_values` reads ``None``.  This is the reading an option's
     advice is scored on; call it rather than combining
     :func:`scope_chances` and :func:`desiderata_values` by hand.
 
