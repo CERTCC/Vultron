@@ -546,7 +546,7 @@ def scope_desiderata() -> tuple[Desideratum, ...]:
     Those of the :data:`SCOPE_GROUPS`, less each one equivalent to one
     before it (:func:`count_once`): ``E ≺ P`` stands for the three ``E``
     desiderata and ``Ex_own ≺ P`` for the three ``Ex_own`` ones.  This is
-    the one list of the desiderata the measures score: move advice sums it,
+    the one list of the desiderata the measures score: case advice sums it,
     a vendor's case score scores it, and the case shadow tool's Desiderata
     table shows it, so a desideratum added to the catalog reaches all three
     at once.  Computed on first use: finding the equivalent pairs walks the

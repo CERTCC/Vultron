@@ -58,7 +58,7 @@ from vultron.measure.advice import (
     case_advice,
     hindsight_mark,
 )
-from vultron.measure.advice.case import UnbandedMove
+from vultron.measure.advice.case import UnbandedOption
 from vultron.measure.advice.hindsight import (
     FORCED_BY_EXPLOIT,
     GRADED,
@@ -71,7 +71,7 @@ from vultron.measure.history import (
     derive_case_steps,
 )
 from vultron.measure.standing import (
-    CSMove,
+    CSOption,
     StandingGap,
     case_standing,
 )
@@ -80,32 +80,32 @@ from vultron.measure.standing import (
 def test_an_exploit_made_public_is_chance() -> None:
     advice = _advice(
         _TOP_HARM_FREE,
-        unbanded=[UnbandedMove(move=_EXPLOIT, reason=CHANCE_EVENT)],
+        unbanded=[UnbandedOption(option=_EXPLOIT, reason=CHANCE_EVENT)],
     )
     mark = _mark(_state(pxa=CS_pxa.pXa), advice)
     assert mark.mark is HindsightMark.CHANCE
-    assert mark.move == _EXPLOIT
+    assert mark.option == _EXPLOIT
 
 
-def test_attacks_the_advice_lists_no_move_for_are_still_chance() -> None:
+def test_attacks_the_advice_lists_no_option_for_are_still_chance() -> None:
     mark = _mark(_state(pxa=CS_pxa.pxA), _advice(_TOP_HARM_FREE))
     assert mark.mark is HindsightMark.CHANCE
     assert mark.note == UNLISTED_CHANCE
 
 
-def test_making_the_vul_public_is_graded_as_the_move_it_is() -> None:
+def test_making_the_vul_public_is_graded_as_the_option_it_is() -> None:
     """After an embargo that ended on its own terms, the vul becoming public
     is a participant's publication: the case manager adopting the public
-    state is graded by the advice's move."""
+    state is graded by the advice's option."""
     advised = _advised(_PUBLISH, [(1, 0), (1, 0)], layer=1, top=True)
-    case_managers = UnbandedMove(
-        move=_PUBLISH.model_copy(update={"participant": _OWNER}),
+    case_managers = UnbandedOption(
+        option=_PUBLISH.model_copy(update={"participant": _OWNER}),
         reason="rm.close by the owner changes no vendor's state",
     )
     advice = _advice(advised, unbanded=[case_managers])
     mark = _mark(_PUBLIC, advice, actor=_OWNER, ended_on_own_terms=True)
     assert mark.mark is HindsightMark.BEST
-    assert mark.move == _PUBLISH
+    assert mark.option == _PUBLISH
 
 
 @pytest.mark.parametrize(
@@ -117,14 +117,14 @@ def test_public_awareness_a_public_exploit_forced_is_chance(
     before: CS_pxa, after: CS_pxa
 ) -> None:
     """X forces P: the public is aware the vul exists, and no participant
-    chose it, even where the advice lists a public-awareness move."""
+    chose it, even where the advice lists a public-awareness option."""
 
     no_advice_wanted = _no_advice_wanted("a forced event reads no advice")
     mark = hindsight_mark(
         3, _state(pxa=before), _state(pxa=after), no_advice_wanted
     )
     assert (mark.mark, mark.note) == (HindsightMark.CHANCE, FORCED_BY_EXPLOIT)
-    assert mark.move is None
+    assert mark.option is None
 
 
 def test_the_vul_becoming_public_with_no_known_publisher_is_chance() -> None:
@@ -189,13 +189,13 @@ _END_TIME_REACHED = {"kind": "END_TIME_REACHED"}
 def test_publication_after_an_embargo_ended_on_its_own_terms_is_graded(
     cause: dict[str, str],
 ) -> None:
-    """ExOwn before P: the publication is the advice's move, graded."""
+    """ExOwn before P: the publication is the advice's option, graded."""
     ledger = _vendor_case()
     exit_embargo(ledger, cause=cause)
     mark = _publication_mark(ledger)
     assert mark.mark in GRADED
-    assert isinstance(mark.move, CSMove)
-    assert mark.move.event is CSEvent.P
+    assert isinstance(mark.option, CSOption)
+    assert mark.option.event is CSEvent.P
 
 
 def test_an_embargo_ended_on_its_own_terms_counts_from_its_own_entry() -> None:
@@ -263,7 +263,7 @@ def test_chance_is_chance_whatever_advice_is_open(
     a hole, they are still chance, not unadvised acts."""
     mark = _mark(_state(pxa=after), advice)
     assert (mark.mark, mark.note) == (HindsightMark.CHANCE, UNLISTED_CHANCE)
-    assert mark.move is None
+    assert mark.option is None
 
 
 @pytest.mark.parametrize(
@@ -276,7 +276,7 @@ def test_the_vul_becoming_public_where_the_embargo_ended_is_graded_so(
 ) -> None:
     """D18's fourth case: the embargo ends on its own terms in the very
     entry that makes the case public, so that entry is graded as the
-    publication move; an early end there leaves it chance."""
+    publication option; an early end there leaves it chance."""
     ledger = _vendor_case()
     ended = exit_embargo(ledger, cause=cause)
     advice = _advice(_advised(_PUBLISH, [(1, 0), (1, 0)], layer=1, top=True))
@@ -289,7 +289,7 @@ def test_the_vul_becoming_public_where_the_embargo_ended_is_graded_so(
         ended_on_own_terms=embargo_ended_on_own_terms(ledger.history(), ended),
     )
     if graded:
-        assert (mark.mark, mark.move) == (HindsightMark.BEST, _PUBLISH)
+        assert (mark.mark, mark.option) == (HindsightMark.BEST, _PUBLISH)
     else:
         assert (mark.mark, mark.note) == (
             HindsightMark.CHANCE,

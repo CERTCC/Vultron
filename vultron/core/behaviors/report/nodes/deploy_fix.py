@@ -41,17 +41,15 @@ import logging
 
 from py_trees.common import Status
 
-from vultron.core.behaviors.bridge import BTBridge
 from vultron.core.behaviors.case.nodes.participant.common import (
     resolve_participant_state_from_dl,
 )
 from vultron.core.behaviors.case.nodes.participant.status import (
     CreateParticipantStatusNode,
 )
-from vultron.core.behaviors.helpers import (
-    DataLayerActionWithPorts,
-    DataLayerConditionWithPorts,
-)
+from vultron.core.behaviors.case_id_scope import with_case_id
+from vultron.core.behaviors.helpers import DataLayerConditionWithPorts
+from vultron.core.behaviors.named_subtree import NamedSubtree
 from vultron.core.behaviors.report.nodes.conditions import (
     _CheckParticipantRMStateBase,
 )
@@ -236,7 +234,7 @@ class RMinStateDeferred(_CheckParticipantRMStateBase):
     _target_rm = RM.DEFERRED
 
 
-class TransitionCStoFixDeployed(DataLayerActionWithPorts, StateWriteCapable):
+class TransitionCStoFixDeployed(NamedSubtree, StateWriteCapable):
     """Store the D=D ParticipantStatus snapshot the actor reports.
 
     Validates the move of the actor's D dimension to ``CS_d.D`` (fix
@@ -244,6 +242,19 @@ class TransitionCStoFixDeployed(DataLayerActionWithPorts, StateWriteCapable):
     carries, without appending it to the participant record: the
     CASE_MANAGER appends it when it accepts it, and the actor's replica copies
     it from the ledger (RSH-08-003, CLP-07-013, CM-23-016).
+
+    The node is one fixed subtree, its writer composed as a child
+    (BT-25-001, ADR-0089)::
+
+        TransitionCStoFixDeployed
+        └── [/case_id seeded]
+            └── <name>._Create        # d → D write
+
+    The writer reads the case from ``/case_id`` and the actor from the run's
+    ``actor_id`` (BT-25-003).
+    The constructor's *actor_id* names the same actor, the one the tree
+    runs as; the node uses it only in its log line, and it goes with the
+    rest of the family's per-act parameters (#6581).
 
     Per AC-5 (issue #1825); follows the ``TransitionCStoFixReady`` pattern from
     ``develop_fix.py`` but targets the d→D transition.
@@ -257,13 +268,11 @@ class TransitionCStoFixDeployed(DataLayerActionWithPorts, StateWriteCapable):
         name: str | None = None,
     ) -> None:
         _name = name or self.__class__.__name__
-        super().__init__(name=_name)
         self._case_id = case_id
         self._actor_id = actor_id
         self._result_out = result_out if result_out is not None else {}
-        # Pre-build status node (BTND-10-004: no construction in update()).
         self._fix_deployed_node = CreateParticipantStatusNode(
-            actor_id=actor_id,
+            actor_id="",
             rm_state=None,
             vf_state=None,
             d_state=CS_d.D,
@@ -272,25 +281,13 @@ class TransitionCStoFixDeployed(DataLayerActionWithPorts, StateWriteCapable):
             name=f"{_name}._Create",
             attach=False,
         )
+        super().__init__(
+            child=with_case_id(self._fix_deployed_node, case_id), name=_name
+        )
 
     def update(self) -> Status:
-        if (f := self._require_datalayer()) is not None:
-            return f
-        assert self.datalayer is not None
-
-        # No catch: the nested bridge returns every error as a result, and
-        # an internal one is passed on so the outer bridge flags it too
-        # (BTND-09-004, ADR-0223).
-        result = BTBridge(datalayer=self.datalayer).execute_with_setup(
-            tree=self._fix_deployed_node,
-            actor_id=self._actor_id,
-            case_id=self._case_id,
-        )
-        result.raise_if_internal(
-            f"{self.name}: nested d → D status write for actor"
-            f" '{self._actor_id}' in case '{self._case_id}'"
-        )
-        if result.status == Status.SUCCESS:
+        status = super().update()
+        if status == Status.SUCCESS:
             # The narrative INFO line (SL-04-006) is emitted by
             # CreateParticipantStatusNode, which knows the before-state.
             self.logger.debug(
@@ -299,7 +296,7 @@ class TransitionCStoFixDeployed(DataLayerActionWithPorts, StateWriteCapable):
                 self._actor_id,
                 self._case_id,
             )
-        return result.status
+        return status
 
 
 class EmitCDActivity(_EmitParticipantStatusActivityBase):

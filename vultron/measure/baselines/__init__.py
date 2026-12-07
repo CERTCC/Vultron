@@ -20,8 +20,9 @@ the protocol, and writes nothing (CEH-01-001, CEH-01-002).
 
 * :mod:`~vultron.measure.baselines.walk` — the walk as an absorbing Markov
   chain: :func:`frequency` for one query, :func:`implies` for whether one
-  query implies another, and :class:`ChanceValues` for a query's value from
-  any :class:`WalkPrefix`, not only the start.
+  query implies another, :class:`ChanceValues` for a query's value from
+  any :class:`WalkPrefix`, not only the start, and :class:`ExpectedCounts`
+  for the expected totals of counts a walk adds up.
 * :mod:`~vultron.measure.baselines.case_state` — the six-event case-state
   model, with per-history and from-a-prefix probabilities for scoring an
   incomplete sequence.
@@ -30,7 +31,7 @@ the protocol, and writes nothing (CEH-01-001, CEH-01-002).
   invariants.
 * :mod:`~vultron.measure.baselines.desiderata` — every desideratum with its
   model, its baseline, and the implication pairs; and the desiderata of a
-  vendor's scope (:func:`scope_desiderata`), the one list move advice, the
+  vendor's scope (:func:`scope_desiderata`), the one list case advice, the
   case scores and the case shadow tool all read.
 * :mod:`~vultron.measure.baselines.values` — each vendor's desiderata
   values from any point of a joint walk (:func:`desiderata_values`), and a
@@ -38,6 +39,9 @@ the protocol, and writes nothing (CEH-01-001, CEH-01-002).
   entered (:func:`scope_chances`), and the expected outcome that counts a
   scope never entered as met (:func:`expected_outcomes`,
   :func:`outcome_change`).
+* :mod:`~vultron.measure.baselines.consent` — embargo consent and joining
+  added to a joint model, and the path preferences' chance values: the
+  expected counts of a walk (:func:`path_counts`).
 * :mod:`~vultron.measure.baselines.render` — the Markdown tables the
   Measuring CVD pages print.
 """
@@ -49,6 +53,24 @@ from vultron.measure.baselines.case_state import (
     history_probability,
     prefix_probability,
     step_probability,
+)
+from vultron.measure.baselines.consent import (
+    REVISION_MODEL,
+    SEATED_INVITEE_MODEL,
+    STUB_INVITEE_MODEL,
+    ConsentEvent,
+    ConsentKind,
+    ConsentModel,
+    ConsentState,
+    ConsentStep,
+    Invitee,
+    Join,
+    PathCounts,
+    RevisionOutcome,
+    Row,
+    WalkEvent,
+    path_count_values,
+    path_counts,
 )
 from vultron.measure.baselines.desiderata import (
     EXTENDED,
@@ -91,18 +113,23 @@ from vultron.measure.baselines.walk import (
     ChanceModel,
     ChanceReading,
     ChanceValues,
-    Move,
+    ExpectedCounts,
+    ModelSize,
     Ordering,
     OrderingQuery,
     Step,
+    StepRef,
     WalkNeverEndsError,
     WalkPrefix,
+    expected_counts,
     expected_outcome,
     find_step,
     frequency,
     implies,
+    model_size,
     ordering,
     reachable_ends,
+    reachable_states,
     replay,
     take_step,
 )
@@ -113,28 +140,44 @@ __all__ = [
     "NEAR_EQUAL_RATIO",
     "ONE_VENDOR_MODEL",
     "ORIGINAL",
+    "REVISION_MODEL",
     "RM_EVENTS",
     "SCOPE_GROUPS",
+    "SEATED_INVITEE_MODEL",
+    "STUB_INVITEE_MODEL",
     "TWO_VENDOR_MODEL",
     "CaseStateModel",
     "ChanceModel",
     "ChanceReading",
     "ChanceValues",
+    "ConsentEvent",
+    "ConsentKind",
+    "ConsentModel",
+    "ConsentState",
+    "ConsentStep",
     "Desideratum",
     "EmbargoEnd",
     "Event",
     "EventKind",
+    "ExpectedCounts",
     "Group",
     "Implication",
+    "Invitee",
+    "Join",
     "JointModel",
     "JointState",
     "ModelName",
-    "Move",
+    "ModelSize",
     "Ordering",
     "OrderingQuery",
+    "PathCounts",
+    "RevisionOutcome",
+    "Row",
     "Step",
+    "StepRef",
     "VendorDesideratum",
     "VendorPath",
+    "WalkEvent",
     "WalkNeverEndsError",
     "WalkPrefix",
     "baseline",
@@ -144,18 +187,23 @@ __all__ = [
     "desiderata_values",
     "desideratum_by_notation",
     "expected_change",
+    "expected_counts",
     "expected_outcome",
     "expected_outcomes",
     "find_step",
     "frequency",
     "history_probability",
-    "implies",
-    "reachable_ends",
     "implications",
+    "implies",
+    "model_size",
     "ordered_cs_events",
     "ordering",
     "outcome_change",
+    "path_count_values",
+    "path_counts",
     "prefix_probability",
+    "reachable_ends",
+    "reachable_states",
     "replay",
     "scope_chances",
     "scope_desiderata",

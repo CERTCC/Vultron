@@ -33,6 +33,7 @@ from vultron.core.behaviors.act_transaction import (
     ActTransaction,
     RefusalActTransaction,
 )
+from vultron.core.behaviors.call_out.guard import SynchronousCallOut
 from vultron.core.behaviors.case.embargo_tree import (
     InitializeDefaultEmbargoNode,
 )
@@ -82,6 +83,7 @@ from vultron.core.models.report import VulnerabilityReport
 from vultron.core.models.report_claims import ClaimsReading
 from vultron.core.services.report_case_inputs import StatedReportFields
 from vultron.enums.roles import CVDRole
+from vultron.errors import VultronWiringError
 
 if TYPE_CHECKING:
     from vultron.core.behaviors.call_out.bundles.case_proposal import (
@@ -318,6 +320,21 @@ def decline_proposal_arm(
     # call-out point's "declined" FAILURE into the SUCCESS this arm needs to
     # proceed, so the Evaluator keeps the BT-18-007 contract (a refusal is a
     # FAILURE return, never a "rejected" value written alongside SUCCESS).
+    # The seam returns FAILURE only for a *no*, having written its reason to
+    # the blackboard for RecordProposalDeclineNode; an *error* answer, an
+    # overrun or a contract breach raises (ADR-0183, BT-18-027), so an
+    # unreachable policy service fails the run and the proposal stays in
+    # holding rather than being declined for good.
+    evaluate = bundle.evaluate_proposal_factory("EvaluateCaseProposal")
+    if not isinstance(evaluate, SynchronousCallOut):
+        # Every bundle field sits behind the seam (CallOutBundle), so this
+        # is a composition fault: without the seam there is no *no* reason
+        # to record and no *error* to hold the proposal on.
+        raise VultronWiringError(
+            f"EvaluateCaseProposal is {type(evaluate).__name__}, not a"
+            " call-out seam; build the bundle as a CaseProposalCallOutBundle"
+            " (ADR-0183)"
+        )
     return py_trees.composites.Sequence(
         name="DeclineProposalArm",
         memory=False,
@@ -333,7 +350,7 @@ def decline_proposal_arm(
             ),
             py_trees.decorators.Inverter(
                 name="ProposalDeclined",
-                child=bundle.evaluate_proposal_factory("EvaluateCaseProposal"),
+                child=evaluate,
             ),
             # The decision and its Reject are one act; a failure fails the
             # tree, so the Selector never tries the accept arm with a decline
@@ -341,9 +358,12 @@ def decline_proposal_arm(
             RefusalActTransaction(
                 name="DeclineProposalAct",
                 children=[
+                    # The record takes the admission backend's *no* reason,
+                    # and the Reject carries it as its summary (CP-06-004).
                     RecordProposalDeclineNode(
                         proposal_id=proposal_id,
                         proposer_uri=proposer_uri,
+                        reason_key=evaluate.refusal_reason_key,
                     ),
                     EmitRejectCaseProposalNode(
                         proposal_id=proposal_id,

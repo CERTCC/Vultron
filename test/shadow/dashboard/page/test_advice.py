@@ -1,6 +1,6 @@
-"""The page's move advice, run headless with Streamlit's ``AppTest``: it
+"""The page's case advice, run headless with Streamlit's ``AppTest``: it
 reads band by band, with its shades, marks, legends, harms and
-unbanded moves (#6603, #6673).
+unbanded options (#6603, #6673).
 
 Spec: SHD-03-002, SHD-03-003, SHD-03-004.
 """
@@ -46,7 +46,7 @@ _show_advice(case_advice(case_standing(two_vendors_ledger().case_ledger())), {})
 
 @pytest.fixture(scope="module")
 def advice_app() -> AppTest:
-    """The advice section for a case with a move in every band."""
+    """The advice section for a case with an option in every band."""
     at = AppTest.from_string(_ADVICE_PAGE, default_timeout=TIMEOUT).run()
     assert not at.exception
     return at
@@ -75,7 +75,7 @@ def test_the_bands_are_shown_in_order_with_the_unhelpful_one_collapsed(
     assert headings == ["Case advice", "Options with no band"]
 
 
-def test_each_shaded_band_is_filled_by_layer_and_marks_top_moves(
+def test_each_shaded_band_is_filled_by_layer_and_marks_top_options(
     advice_app: AppTest,
 ) -> None:
     """AC-2: the harm-free and trade-off rows carry their shades; the
@@ -140,9 +140,9 @@ def test_each_shaded_band_shows_a_legend_in_its_rows_shades(
         assert row_backgrounds <= set(cells)
 
 
-def test_the_moves_with_no_band_are_listed_with_why(
+def test_the_options_with_no_band_are_listed_with_why(
     advice_app: AppTest,
 ) -> None:
-    """AC-6: each unbanded move, with its reason."""
+    """AC-6: each unbanded option, with its reason."""
     unbanded = page_table(advice_app, "Options with no band")
     assert CHANCE_EVENT in unbanded["Why no band"].tolist()

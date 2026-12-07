@@ -439,7 +439,7 @@ def _attacks_before_public_awareness_ledger() -> Ledger:
     """A vendor becomes aware, the exploit is published, and attacks are
     observed while the public is still unaware: recorded ``V, X, A``.
 
-    Each case status is a forward move in the public-state machine on its
+    Each case status is a forward step in the public-state machine on its
     own, but ``pX`` obliges ``P`` next (CSB-17-003) and no ``P`` is recorded.
     """
     ledger = Ledger()
@@ -494,7 +494,7 @@ def _recordable_orders() -> list[tuple[CSEvent, ...]]:
 
     The vendor's own events keep ``V, F, D`` order, which the derivation's
     forward-only reading and CSB-17-001 guarantee; the case's public-state
-    events are each a forward move in their own machine, so any order of any
+    events are each a forward step in their own machine, so any order of any
     subset.  It is a superset of what a CASE_MANAGER admits.
     """
     orders: set[tuple[CSEvent, ...]] = set()

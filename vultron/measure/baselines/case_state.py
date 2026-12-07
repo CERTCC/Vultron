@@ -60,7 +60,7 @@ class CaseStateModel:
         found = []
         for dest in next_cs_states(state):
             event = cs_transition_event(state, dest)
-            # next_cs_states only returns one-event moves.
+            # next_cs_states only returns one-event steps.
             assert event is not None
             found.append(Step(event, dest))
         return tuple(found)

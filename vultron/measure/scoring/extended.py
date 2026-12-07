@@ -26,7 +26,7 @@ parts (ADR-0200):
 
 The multi-party desiderata are left out.  ``F_i ≺ P`` is the original
 twelve's ``F ≺ P`` for each vendor, which the vendor's score already counts,
-and move advice does not use ``V_i ≺ F_j`` (ADR-0200, #6502).
+and case advice does not use ``V_i ≺ F_j`` (ADR-0200, #6502).
 
 A part counts each group of equivalent desiderata once
 (:func:`scope_parts`, through
@@ -98,7 +98,7 @@ def scope_parts() -> ScopeDesiderata:
     of equivalent ones once.
 
     Read from :func:`~vultron.measure.baselines.scope_desiderata`, the one
-    list move advice and the case shadow tool read too, less the original
+    list case advice and the case shadow tool read too, less the original
     twelve, which the vendor's sequence score already counts.
 
     Raises:
